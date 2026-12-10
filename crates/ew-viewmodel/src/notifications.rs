@@ -10,7 +10,7 @@
 //! until it is dismissed, replaced or pushed out. Every toast goes after its time, whatever its tone or offer: its
 //! tone says what happened, and nothing else; its offer stays usable in the log. An entry's offer is valid while what
 //! it acts on still holds: Undo while the step it undoes is the next undo step of the same project session, Open while
-//! the file the job wrote in this session is known. The shell judges the validity ([`crate::shell::ShellModel::notification_valid`]) and runs an
+//! the file the job wrote in this session is known. The shell judges the validity (`Whole::notification_valid`) and runs an
 //! offer; this module keeps the entries. Nothing here reads a clock, a path or a `Session`.
 //!
 //! **An offer** is Undo, Open, Swap, Route these too…, or the one generic offer: actions of the table with their

@@ -803,7 +803,7 @@ impl Area<State> {
     }
 
     /// The symbol in hand saved with his parts, as every Save of it does (the strip's, Ctrl+S and File ▸ Save through
-    /// [`ShellModel::save_drawing`], a question's Save, Use it for every part): refused in words while it is not his
+    /// [`Self::save_drawing`], a question's Save, Use it for every part): refused in words while it is not his
     /// (Make my own from it) or To do lists a step, the refusal shown on the drawing. Its address.
     pub(crate) fn symbol_save_checked(&mut self) -> Result<String, String> {
         let editor = self

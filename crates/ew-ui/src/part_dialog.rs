@@ -561,7 +561,7 @@ fn offer_row(
 /// The right side of the dialog (doc 07 §5.11, doc 16a §6.27): for the row under the cursor, what follows before
 /// anything is chosen: the values now and then, what moves on the layout or leaves it (with the choice to take the
 /// device off its rail instead), the wires whose size or colour follows another value, and the parts list's lines.
-/// Planned once per row ([`ShellModel::part_replace_words`]), kept in the window's memory while the row stays.
+/// Planned once per row (`Whole::part_replace_words`), kept in the window's memory while the row stays.
 fn what_follows(
     ui: &mut Ui,
     (shell, c): (&ShellModel, &PartChooser),

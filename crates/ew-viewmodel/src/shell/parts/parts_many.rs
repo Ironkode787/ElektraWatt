@@ -188,7 +188,7 @@ impl Area<State> {
     }
 
     /// Save of the sheet of many (Save, or Keep in my parts and save where parts only in this project are among them):
-    /// one Save of them all ([`ShellModel::save_own`]): the parts of My parts as their next versions, the parts only
+    /// one Save of them all ([`Self::save_own`]): the parts of My parts as their next versions, the parts only
     /// in this project kept in My parts with the values typed, and the parts only in this project that any of them
     /// names kept once with them. A part that is not his is refused in words that name it.
     pub(in crate::shell) fn save_many(&mut self, confirm: bool) -> Outcome {

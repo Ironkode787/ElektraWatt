@@ -176,7 +176,7 @@ pub(in crate::shell) enum Named {
     Library(Uuid, Uuid),
 }
 
-/// A part's right-click menu in the list of Parts ([`ShellModel::part_menu`]).
+/// A part's right-click menu in the list of Parts ([`Whole::part_menu`](crate::shell::whole::Whole::part_menu)).
 #[derive(Clone, PartialEq, Debug)]
 pub struct PartMenu {
     /// What the toolbar offers for the part: Like this, Make my own, Keep in my parts, Remove, each enabled as its
@@ -263,7 +263,7 @@ impl Area<State> {
     }
 
     /// The session the place works on: the libraries alone where it was opened with no project, else the project's.
-    /// [`ShellModel::parts_session_mut`] is the same, to change.
+    /// [`Self::parts_session_mut`] is the same, to change.
     pub(crate) fn parts_session(&self) -> Option<&ew_api::Session> {
         match &self.parts_alone {
             Some(alone) => Some(alone),
@@ -271,7 +271,7 @@ impl Area<State> {
         }
     }
 
-    /// [`ShellModel::parts_session`] to change, with the place beside it.
+    /// [`Self::parts_session`] to change, with the place beside it.
     pub(crate) fn parts_session_mut(&mut self) -> (Option<&mut ew_api::Session>, Option<&mut PartsPlace>) {
         let frame: &mut Frame = self;
         let session = match &mut frame.parts_alone {
@@ -562,7 +562,7 @@ impl Area<State> {
     }
 
     /// `parts.open {part?, field?}` (Parts, Edit part…, Open part): shows the place, on the part named (see
-    /// [`ShellModel::named_part`]) when there is one, else on its list; with `field` (a field's path, as an outcome's
+    /// [`Self::named_part`]) when there is one, else on its list; with `field` (a field's path, as an outcome's
     /// part lack names it), at that field, ringed.
     pub(crate) fn act_parts_open(&mut self, p: &Map<String, Value>) -> Outcome {
         // A row of the set an import brought, shown as it will be.
@@ -674,7 +674,7 @@ impl Area<State> {
     }
 
     /// The outcome `out` of a commit that command error `e` refused: a refusal for a part's missing datum is said in a
-    /// toast that offers Edit part… ([`ShellModel::say_lacking`]).
+    /// toast that offers Edit part… ([`Self::say_lacking`]).
     pub(crate) fn command_refused(&mut self, e: &ew_api::CmdError, out: Outcome) -> Outcome {
         if let (Some(lack), Outcome::Failed { message }) = (e.part_lack(), &out) {
             self.say_lacking(message.clone(), lack);
@@ -1549,7 +1549,7 @@ impl Area<State> {
         out
     }
 
-    /// Save of a part of My parts ([`ShellModel::save_own`]): its next version written and the project's copy brought to
+    /// Save of a part of My parts ([`Self::save_own`]): its next version written and the project's copy brought to
     /// it in one step, or the question first where that changes what is drawn or connected.
     fn parts_save_mine(&mut self, confirm: bool) -> Outcome {
         let Some(open) = self.parts_place.as_deref().and_then(|p| p.sheet.as_ref()) else {

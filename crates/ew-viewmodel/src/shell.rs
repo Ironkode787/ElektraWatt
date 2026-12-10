@@ -1743,7 +1743,7 @@ impl Whole {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// Answers the unsaved-changes dialog with Save (save, then the pending action), Discard (the pending action with
     /// `discard`) or Cancel (nothing).
     pub fn answer_confirm(&mut self, answer: ConfirmAnswer) -> Outcome {

@@ -12,7 +12,7 @@
 //!
 //! **The Macros navigator** has a detail block under its rows for the macro under the cursor: its name
 //! (`type.body.strong`), version and library, description, the thumbnail (the macro drawn on a blank page
-//! of a throwaway copy, `ShellModel::macro_thumbnail`, rendered by the CPU renderer once per macro version and shown
+//! of a throwaway copy, `Whole::macro_thumbnail`, rendered by the CPU renderer once per macro version and shown
 //! on the white sheet with a 1-px `color.border.default` frame; "No preview" when there is none), the devices, the
 //! variables and Insert macro… (Primary), which arms the macro tool. The thumbnail is an `Image` named "Preview of
 //! the macro".

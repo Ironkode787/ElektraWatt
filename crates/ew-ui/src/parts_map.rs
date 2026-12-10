@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The column mapping of an EPLAN report spreadsheet: a card floating in the window's centre, where a dialog stands
-//! (at the top of the window it read as a strip left behind), while `ShellModel::parts_map` is open (doc 16a §6.9,
+//! (at the top of the window it read as a strip left behind), while `Whole::parts_map` is open (doc 16a §6.9,
 //! `elevation.1`). Its column table is the one Parts shows as the first step of a parts table's set ([`columns`]).
 //!
 //! **Layout.** "Map columns" in `type.title`, one line naming the file, the report's kind, the Source field (the key

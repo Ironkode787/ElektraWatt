@@ -854,7 +854,7 @@ impl Area<State> {
     }
 }
 
-/// An EPLAN parts file's read, for its end ([`ShellModel::eplan_set_read`]): the set against My parts, the file read
+/// An EPLAN parts file's read, for its end (`eplan_set_read` of parts' lens): the set against My parts, the file read
 /// for the open project's copies, and the function definitions it was read with.
 pub(in crate::shell) struct EplanRead {
     set: catalog::PartsImport,

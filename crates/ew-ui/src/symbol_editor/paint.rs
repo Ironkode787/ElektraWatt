@@ -150,7 +150,7 @@ pub(super) fn paint(painter: &egui::Painter, draft: &SymbolDraft, opts: PaintOpt
 }
 
 thread_local! {
-    // The tag the drawing shows as its sample (`ShellModel::drawing_sample_tag`), set as each frame begins.
+    // The tag the drawing shows as its sample (`Whole::drawing_sample_tag`), set as each frame begins.
     static SAMPLE_TAG: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) };
 }
 

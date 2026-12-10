@@ -132,7 +132,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// Whether the open project has a step to undo.
     pub fn can_undo(&self) -> bool {
         if let Some(editor) = self.symbol_editor() {

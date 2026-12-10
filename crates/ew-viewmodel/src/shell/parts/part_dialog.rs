@@ -37,7 +37,7 @@ use crate::tools::{Chooser, ChooserRow, ChooserValue};
 mod targets;
 
 /// What another part for the dialog's devices would change, in words (doc 07 §5.11): the right side of the dialog for
-/// the row under the cursor ([`ShellModel::part_replace_words`]).
+/// the row under the cursor ([`Whole::part_replace_words`](crate::shell::whole::Whole::part_replace_words)).
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct ReplaceWords {
     /// Whether it can stand there, and the sentence that says so or why not; in the dialog that adds (Add part…), what

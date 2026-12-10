@@ -163,7 +163,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// Whether `n`'s action is valid now: Undo while the step it reports is the next undo step of the same
     /// project session; Open while the file it names was written in this session. `false` without an action.
     pub fn notification_valid(&self, n: &Notification) -> bool {
@@ -459,7 +459,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// `notifications.run {entry?, action}`: a log entry's action while it is valid; without `entry`, the newest
     /// entry's that offers `action`.
     pub(crate) fn act_notifications_run(&mut self, p: &Map<String, Value>) -> Outcome {
@@ -696,7 +696,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// `toast.undo`: the newest visible toast's Undo (the registry's undo); the toast goes.
     pub(crate) fn act_toast_undo(&mut self) -> Outcome {
         let Some(toast) = self.notes.newest_visible().cloned() else {

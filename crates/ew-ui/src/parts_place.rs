@@ -913,7 +913,7 @@ pub(super) fn part_picker(
     }
 }
 
-/// A part's right-click menu (doc 07 §5.3): [`ShellModel::part_menu`] of the open part, once the row's part `copy` is
+/// A part's right-click menu (doc 07 §5.3): `Whole::part_menu` of the open part, once the row's part `copy` is
 /// the open one (the right-click opened it); Show where it is used a submenu of the devices, greyed with why where none
 /// uses it.
 fn part_menu(

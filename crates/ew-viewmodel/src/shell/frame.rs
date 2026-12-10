@@ -31,7 +31,7 @@ pub struct Frame {
     /// Parts, the one place for parts, while it is shown.
     pub(in crate::shell) parts_place: Option<Box<parts_place::PartsPlace>>,
     /// The libraries alone, the session of Parts opened with no project (from the start page); the place's only other
-    /// session is the project's ([`ShellModel::parts_session`](super::ShellModel::parts_session)).
+    /// session is the project's (parts' `parts_session`).
     pub(in crate::shell) parts_alone: Option<Box<Session>>,
     pub(in crate::shell) mode: Mode,
     pub(in crate::shell) config: ShellConfig,

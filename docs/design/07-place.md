@@ -561,7 +561,7 @@ whatever the list showed before (the list's search, Kind, Maker and Lacks someth
 there; they stand as they were for the other scopes): a heading per kind the
 stock holds that says the rule ("Ferrules · the first that fits"), each row numbered among its kind, with Up, Down and
 Take out at its right, and under each kind **Add…**, a picker of his parts and the libraries' of that kind that the
-stock does not hold, his own first (`ShellModel::stock_offers`, of the kinds `PartKind::in_stock` names). A part added
+stock does not hold, his own first (`Whole::stock_offers`, of the kinds `PartKind::in_stock` names). A part added
 stands first of its kind: a shop adds a part because it prefers it. A row is dragged to another place among its kind,
 and a click on it opens its part; while none is open the middle says that the stock is changed in the list. The card
 beside it holds Add the generic stock and **Use this stock for new projects**. The sheet of a wire, a ferrule, a marker

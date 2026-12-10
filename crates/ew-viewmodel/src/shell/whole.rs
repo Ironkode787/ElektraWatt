@@ -183,10 +183,6 @@ impl Whole {
     ) -> Outcome {
         ShellModel::ask_put_station(&mut self.shell, pending)
     }
-    /// [`ShellModel::run_logged`].
-    pub(in crate::shell) fn run_logged(&mut self, cmd: &dyn ew_api::DynCommand) -> Outcome {
-        ShellModel::run_logged(&mut self.shell, cmd)
-    }
     /// [`ShellModel::sync_tool_context`].
     pub(in crate::shell) fn sync_tool_context(&mut self) {
         ShellModel::sync_tool_context(&mut self.shell)
