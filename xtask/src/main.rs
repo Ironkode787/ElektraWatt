@@ -409,7 +409,7 @@ const RULES: &[(&str, &str, Rule)] = &[
     ),
     (
         "shell-areas",
-        "a finished area of the shell that reaches past its lens, or a crossing the shell hides (ci/dep-rules.toml)",
+        "an area past its lens, a crossing the shell hides, or an impl ShellModel outside shell.rs (ci/dep-rules.toml)",
         |_, ws| {
             Ok(match &ws.policy.shell_areas {
                 Some(policy) => shell_areas::check(&ws.files, policy),

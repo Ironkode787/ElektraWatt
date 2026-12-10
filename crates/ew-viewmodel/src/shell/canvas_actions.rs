@@ -5,7 +5,7 @@
 //! pane size, the grid and the frame statistics, and the page content the canvas shows.
 //!
 //! The page content is fetched once per (revision, folio) at the end of a dispatch that changed either
-//! ([`ShellModel::sync_canvas`]): the sheet display list through the session's memo store, its entity rectangles and
+//! (`Whole::sync_views`): the sheet display list through the session's memo store, its entity rectangles and
 //! the page grid. Zoom, pan, pointer and resize steps never reach the session again (NFR-PERF-20: they re-execute
 //! no query). View actions never touch the model (doc 16 section 1 rule 1).
 
