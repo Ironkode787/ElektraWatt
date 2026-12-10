@@ -29,25 +29,19 @@ use serde_json::{Map, Value};
 
 use crate::canvas::PageId;
 use crate::key;
+use crate::shell::forms::{BUS_CABLE, CABLE_FROM_WIRES, CABLE_NEW};
 use crate::shell::{Dialog, FormDialog, FormField, Mode, Outcome, ShellModel, failed};
 use crate::strings;
 use crate::strings::Key;
 use crate::tools::{EntityKind, SelectionChange, selection_kinds};
 use ew_api::commands::DeleteCable;
 
-/// The action of New cable….
-const NEW: &str = "cable.new";
 /// The action of Connect cores….
 const CONNECT: &str = "cable.connect_cores";
 
 /// The value of New cable type…, the last entry of a Cable form's list of cable types: it opens Parts on a new cable
 /// part (the start `cable`), never names a part (a part number has no angle brackets).
 pub const NEW_CABLE_TYPE: &str = "<new cable type>";
-
-/// Whether `form` is a Cable form whose list of cable types ends in New cable type… (Cable… from wires, New cable…).
-pub(in crate::shell) fn chooses_cable_type(form: &FormDialog) -> bool {
-    [NEW, FROM_WIRES].contains(&form.action) && form.fields.iter().any(|f| f.name == "part")
-}
 
 /// The list entry of New cable type….
 fn new_type_entry() -> (String, String) {
@@ -106,14 +100,14 @@ impl ShellModel {
         let Some(part) = given(p, "part") else {
             return match self.mode {
                 Mode::Headless => failed(key!("error-missing-param"), &["part"]),
-                Mode::Gui if self.in_form_of(NEW) => {
+                Mode::Gui if self.in_form_of(CABLE_NEW) => {
                     let message = self.missing_text("part");
-                    self.form_failed(NEW, message)
+                    self.form_failed(CABLE_NEW, message)
                 }
                 Mode::Gui => {
                     let options = new_cable_options(&project.session);
                     let form = Self::cable_form(
-                        NEW,
+                        CABLE_NEW,
                         key!("cable-new-title"),
                         key!("dialog-create"),
                         "part",
@@ -129,11 +123,11 @@ impl ShellModel {
             .find(|o| o.part.to_string() == part || o.number == part)
         else {
             let message = strings::format(key!("error-no-cable-part"), &[&part]);
-            return self.form_failed(NEW, message);
+            return self.form_failed(CABLE_NEW, message);
         };
         let Some(cmd) = project.session.create_cable(offer.part) else {
             let message = strings::format(key!("error-no-cable-part"), &[&part]);
-            return self.form_failed(NEW, message);
+            return self.form_failed(CABLE_NEW, message);
         };
         let cores = cmd.conductors.len();
         match self.host_create(&cmd) {
@@ -155,12 +149,12 @@ impl ShellModel {
                     ),
                     true,
                 );
-                if self.in_form_of(NEW) {
+                if self.in_form_of(CABLE_NEW) {
                     self.dialog = None;
                 }
                 Outcome::Done
             }
-            Outcome::Failed { message } => self.form_failed(NEW, message),
+            Outcome::Failed { message } => self.form_failed(CABLE_NEW, message),
             other => other,
         }
     }
@@ -300,9 +294,6 @@ impl ShellModel {
         }
     }
 }
-
-/// The action of Cable….
-const FROM_WIRES: &str = "cable.from_wires";
 
 /// The rows' cores of Cable…'s table after its type changed: a wire that is a cable's core already keeps it where
 /// the new type has that core, and every other wire takes a core as the form proposes it for the new type
@@ -504,7 +495,7 @@ impl ShellModel {
                 _ => {
                     let such_as = proposed.unwrap_or_else(|| "-W1".to_owned());
                     let message = strings::format(key!("error-strip-tag"), &[&tag, &such_as]);
-                    return self.form_failed(FROM_WIRES, message);
+                    return self.form_failed(CABLE_FROM_WIRES, message);
                 }
             },
         };
@@ -520,7 +511,7 @@ impl ShellModel {
                     .filter(|v| v.get("manual").is_some());
                 let Some(value) = parsed else {
                     let message = strings::format(key!("error-bus-cable-length"), &[&text]);
-                    return self.form_failed(FROM_WIRES, message);
+                    return self.form_failed(CABLE_FROM_WIRES, message);
                 };
                 Some(value)
             }
@@ -537,7 +528,7 @@ impl ShellModel {
                 .map(|(w, core)| (self.wire_words(*w), core.clone()))
                 .collect();
             if let Some(message) = coreless(&cores, &words).filter(|_| !cores.is_empty()) {
-                return self.form_failed(FROM_WIRES, message);
+                return self.form_failed(CABLE_FROM_WIRES, message);
             }
         }
         // One `cable.apply`, the length with it: one undo step, whole or not at all.
@@ -549,13 +540,13 @@ impl ShellModel {
             Err(refused) => {
                 let args: Vec<&str> = refused.args.iter().map(String::as_str).collect();
                 let message = strings::format(Key::run_time(refused.key), &args);
-                return self.form_failed(FROM_WIRES, message);
+                return self.form_failed(CABLE_FROM_WIRES, message);
             }
         };
         if let Some(cmd) = &command {
             match self.commit_from_host(cmd) {
                 Outcome::Done => {}
-                Outcome::Failed { message } => return self.form_failed(FROM_WIRES, message),
+                Outcome::Failed { message } => return self.form_failed(CABLE_FROM_WIRES, message),
                 other => return other,
             }
         }
@@ -580,7 +571,7 @@ impl ShellModel {
             key!("toast-cable-wires")
         };
         self.notify(strings::format(said, &[&tag, &wires]), true);
-        if self.in_form_of(FROM_WIRES) {
+        if self.in_form_of(CABLE_FROM_WIRES) {
             self.dialog = None;
         }
         Outcome::Done
@@ -597,9 +588,9 @@ impl ShellModel {
         let project = or_return!(crate::shell::gated(&self.project));
         match self.mode {
             Mode::Headless => failed(key!("error-missing-param"), &["type"]),
-            Mode::Gui if self.in_form_of(FROM_WIRES) => {
+            Mode::Gui if self.in_form_of(CABLE_FROM_WIRES) => {
                 let message = self.missing_text("type");
-                self.form_failed(FROM_WIRES, message)
+                self.form_failed(CABLE_FROM_WIRES, message)
             }
             Mode::Gui => {
                 let text = |name: &'static str, label_key, value: String| FormField {
@@ -648,7 +639,7 @@ impl ShellModel {
                 fields.push(text("type", key!("form-cable-type"), type_text));
                 fields.push(text("length", key!("form-bus-cable-length"), form.length.clone()));
                 let mut dialog = FormDialog {
-                    action: FROM_WIRES,
+                    action: CABLE_FROM_WIRES,
                     title_key: key!("bar-cable"),
                     ok_key: key!("dialog-apply"),
                     fields,
@@ -707,7 +698,7 @@ impl ShellModel {
         let Some(project) = &self.project else {
             return;
         };
-        let (mut options, value) = if form.action == NEW {
+        let (mut options, value) = if form.action == CABLE_NEW {
             let offers = project.session.layout_part_offers("cable");
             let value = offers
                 .iter()
@@ -742,9 +733,6 @@ impl ShellModel {
         self.set_form_field("part", &value);
     }
 }
-
-/// The action of a bus line's Cable form.
-pub(in crate::shell) const BUS_CABLE: &str = "bus.cable";
 
 /// The value of New bus cable… and New plug…, the last entry of a bus line's Cable form's lists of cables and plugs:
 /// it opens Parts on a new cable or plug for the bus, never names a part.

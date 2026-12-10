@@ -444,7 +444,7 @@ impl ShellModel {
                             CardOrigin::PasteUpdate { text: pending.text },
                         )
                     }
-                    Err(e) => super::parts::part_dialog::library_item_refusal(e),
+                    Err(e) => super::refusals::library_item_refusal(e),
                 }
             }
             other => failed(key!("error-bad-param"), &[&format!("choice {other}")]),

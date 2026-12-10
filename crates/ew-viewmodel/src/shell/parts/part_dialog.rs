@@ -18,12 +18,12 @@
 use ew_api::commands::{AssignPart, KindName, OnRail, SetFields};
 use ew_api::output::{Id, NavKind, Uuid};
 use ew_api::{
-    AnyCommand, ApiError, AssignMode, Fit, OfferView, PartDraftError, PartOffer, PartOfferQuery, PartPick,
-    PartTarget,
+    AnyCommand, AssignMode, Fit, OfferView, PartDraftError, PartOffer, PartOfferQuery, PartPick, PartTarget,
 };
 use serde_json::{Map, Value};
 
 use crate::key;
+use crate::shell::refusals::api_refusal;
 use crate::shell::{Dialog, Outcome, ShellModel, failed, flag, string_param};
 use crate::strings;
 use crate::strings::Key;
@@ -370,87 +370,6 @@ pub(in crate::shell) fn matches_text(
     t.eq_ignore_ascii_case(number)
         || t.eq_ignore_ascii_case(&short)
         || t.eq_ignore_ascii_case(&format!("{short} \u{b7} {description}"))
-}
-
-/// What a typed text names a part as being for (doc 07 §4.3): the function categories and the contact kinds
-/// whose words take every word of the text, each word the start of one of theirs (or, from four letters, inside one:
-/// a Dutch compound). A category's words are its `function-category-<key>` text in each shipped language and its key
-/// split at its capitals ("Fluid Sensor"); a contact kind's are its `symbol-kind-<kind>` text in each. Nothing for a
-/// text without words.
-pub(crate) fn purposes(text: &str) -> (Vec<String>, Vec<String>) {
-    let words = |t: &str| -> Vec<String> {
-        t.split(|c: char| !c.is_alphanumeric())
-            .filter(|w| !w.is_empty())
-            .map(str::to_lowercase)
-            .collect()
-    };
-    let typed = words(text);
-    if typed.is_empty() {
-        return (Vec::new(), Vec::new());
-    }
-    let names = |texts: Vec<String>| {
-        let theirs: Vec<String> = texts.iter().flat_map(|t| words(t)).collect();
-        typed.iter().all(|w| {
-            theirs
-                .iter()
-                .any(|t| t.starts_with(w.as_str()) || (w.chars().count() >= 4 && t.contains(w.as_str())))
-        })
-    };
-    let shipped = |key: &str| -> Vec<String> {
-        strings::shipped_texts(key)
-            .into_iter()
-            .map(|(_, t)| t.to_owned())
-            .collect()
-    };
-    let categories = strings::source_keys("function-category-")
-        .into_iter()
-        .filter(|k| {
-            let mut texts = shipped(&format!("function-category-{k}"));
-            let mut split = String::new();
-            for c in k.chars() {
-                if c.is_uppercase() && !split.is_empty() {
-                    split.push(' ');
-                }
-                split.push(c);
-            }
-            texts.push(split);
-            names(texts)
-        })
-        .map(str::to_owned)
-        .collect();
-    let kinds = strings::source_keys("symbol-kind-")
-        .into_iter()
-        .filter(|k| !k.ends_with("-help") && names(shipped(&format!("symbol-kind-{k}"))))
-        .map(str::to_owned)
-        .collect();
-    (categories, kinds)
-}
-
-/// [`api_refusal`] for an operation on a library item that is not a part (an update, a macro's insert, a paste's
-/// update): the reasons of a library not installed and an item at another version name an item, not a part.
-pub(in crate::shell) fn library_item_refusal(e: ApiError) -> Outcome {
-    match e {
-        ApiError::OtherVersionHeld { .. } => Outcome::refused(key!("reason-lib-other-version")),
-        ApiError::Library { .. } => Outcome::refused(key!("reason-lib-not-installed")),
-        other => api_refusal(other),
-    }
-}
-
-/// A library operation's refusal in the window's words: a refusal of the command by the window's own function for those,
-/// a reference that no library holds, an item at another version or nothing to bring in by its reason (a person can
-/// act on those); a copy the project does not hold or an item of the wrong kind is a failure of the program's own
-/// composing, which says so.
-pub(in crate::shell) fn api_refusal(e: ApiError) -> Outcome {
-    match e {
-        ApiError::Cmd(command) => crate::shell::tools::command_failed(&command, &Value::Null),
-        ApiError::OtherVersionHeld { .. } => Outcome::refused(key!("reason-part-other-version")),
-        ApiError::Library { .. } => Outcome::refused(key!("reason-part-not-installed")),
-        ApiError::NotHeld(_) => failed(key!("error-lib-not-held"), &[]),
-        ApiError::NotAPart(_) => failed(key!("error-lib-not-part"), &[]),
-        ApiError::NotAMacro(_) => failed(key!("error-lib-not-macro"), &[]),
-        ApiError::NothingToDo => Outcome::refused(key!("reason-lib-nothing-to-do")),
-        ApiError::Strip(e) => crate::shell::schematic::strip_editor::strip_refusal(e),
-    }
 }
 
 pub(in crate::shell) fn draft_refusal(e: PartDraftError) -> Outcome {

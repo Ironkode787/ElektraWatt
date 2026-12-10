@@ -748,7 +748,7 @@ impl ShellModel {
         };
         let plan = match project.session.update_parts_from_import(held) {
             Ok(u) => u.plan,
-            Err(e) => return super::part_dialog::api_refusal(e),
+            Err(e) => return crate::shell::refusals::api_refusal(e),
         };
         let Some(plan) = plan else {
             return Outcome::refused(key!("reason-eplan-no-change"));

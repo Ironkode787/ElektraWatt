@@ -213,6 +213,20 @@ pub(in crate::shell) fn new_location_field(form: &mut FormDialog, code: &str) {
     }
 }
 
+/// The action of New cable….
+pub(in crate::shell) const CABLE_NEW: &str = "cable.new";
+
+/// The action of Cable….
+pub(in crate::shell) const CABLE_FROM_WIRES: &str = "cable.from_wires";
+
+/// The action of a bus line's Cable form.
+pub(in crate::shell) const BUS_CABLE: &str = "bus.cable";
+
+/// Whether `form` is a Cable form whose list of cable types ends in New cable type… (Cable… from wires, New cable…).
+pub(in crate::shell) fn chooses_cable_type(form: &FormDialog) -> bool {
+    [CABLE_NEW, CABLE_FROM_WIRES].contains(&form.action) && form.fields.iter().any(|f| f.name == "part")
+}
+
 impl Frame {
     /// Descriptive hover tooltip for one option `choice` of a form field (`page.new` types and
     /// `report_block.new` kinds).
@@ -374,7 +388,7 @@ impl ShellModel {
         // back with the new type chosen.
         if name == "part"
             && value == super::schematic::cables::NEW_CABLE_TYPE
-            && matches!(&self.dialog, Some(Dialog::Form(f)) if super::schematic::cables::chooses_cable_type(f))
+            && matches!(&self.dialog, Some(Dialog::Form(f)) if chooses_cable_type(f))
         {
             let _ = self.act_parts_new(&Map::from_iter([("start".to_owned(), Value::from("cable"))]));
             return;
@@ -382,7 +396,7 @@ impl ShellModel {
         // A bus line's Cable form: New bus cable… and New plug… open Parts on a new cable or plug for the
         // line's bus; another cable chosen shows its tag.
         if let Some(Dialog::Form(f)) = &self.dialog
-            && f.action == super::schematic::cables::BUS_CABLE
+            && f.action == BUS_CABLE
         {
             if value == super::schematic::cables::NEW_BUS_PART && ["part", "plug_a", "plug_b"].contains(&name)
             {

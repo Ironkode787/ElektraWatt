@@ -3,10 +3,11 @@
 
 //! What the part dialog gives a part to: the terminals of a strip and the cells of a grid, and the dialog's refresh.
 
-use super::{Target, parse_items, purposes};
+use super::{Target, parse_items};
 use crate::key;
 use crate::navigators::table::{accessory_index, strip_route};
 use crate::shell::Frame;
+use crate::shell::what_picker::purposes;
 use crate::shell::{Dialog, Outcome, ShellModel, failed};
 use crate::strings;
 use crate::strings::Key;

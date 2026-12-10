@@ -45,9 +45,6 @@ use crate::tools::{MacroTool, PreviewRefusal, PreviewState};
 /// The action of Save as macro… (its dialog dispatches it).
 const SAVE: &str = "macros.save";
 
-/// The kinds Save as macro… offers.
-pub(in crate::shell) const MACRO_KINDS: [&str; 2] = ["window", "page"];
-
 /// A variable Make variable remembered for the next Save as macro… (doc 07 §2.7 `VarDef` with one binding).
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct MacroVariable {
@@ -348,45 +345,6 @@ fn save_error(e: &ew_api::MacroError, sets: &[String]) -> Outcome {
         }
     }
     failed(key!("error-macro-save"), &[&e.to_string()])
-}
-
-/// The words of a row badge in the UI language: the Libraries and Macros navigators' codes, the other
-/// navigators' fixed badge words by their `nav-badge-<word>` text (`unplaced`, `frozen`, `spare`, `main`, a
-/// severity, ...) and a strip's `<n> spare`; any other badge (a rule group's count) as given.
-pub(in crate::shell) fn badge_word(code: &str) -> String {
-    let text = match code {
-        "update_available" => strings::text(key!("badge-update-available")),
-        "source_missing" => strings::text(key!("badge-source-missing")),
-        "deprecated" => strings::text(key!("badge-deprecated")),
-        "local_fork" => strings::text(key!("badge-local-fork")),
-        "index_failed" => strings::text(key!("badge-index-failed")),
-        "profile_unreadable" => strings::text(key!("badge-profile-unreadable")),
-        other => {
-            if let Some(n) = other
-                .strip_suffix(" spare")
-                .filter(|n| n.parse::<usize>().is_ok())
-            {
-                return strings::format(key!("nav-badge-spares"), &[n]);
-            }
-            if let Some(n) = other
-                .strip_suffix(" consumers")
-                .and_then(|n| n.parse::<usize>().ok())
-            {
-                return strings::format_count(crate::count_key!("nav-badge-consumers"), n);
-            }
-            // A bus port's station address, as the drawing prints it ("Node 3", "Knooppunt 3").
-            if let Some(address) = other.strip_prefix("Node ") {
-                return strings::format(key!("nav-badge-node"), &[address]);
-            }
-            // A station's role among them (`I/O device` is `nav-badge-io-device`).
-            let key = format!(
-                "nav-badge-{}",
-                other.to_lowercase().replace([' ', '_'], "-").replace('/', "")
-            );
-            strings::lookup(&key).unwrap_or(other)
-        }
-    };
-    text.to_owned()
 }
 
 /// A macro key from a name: lower case, letters and digits of any script kept, every run of other characters one `-`
@@ -711,7 +669,7 @@ impl ShellModel {
             .insert_macro(&reference, &place, &values, instance)
         {
             Ok(c) => c,
-            Err(e) => return super::part_dialog::library_item_refusal(e),
+            Err(e) => return crate::shell::refusals::library_item_refusal(e),
         };
         let conflicts = project.session.macro_conflicts(&cmd).unwrap_or_default();
         bump(calls, |c| c.preview_with += 1);
@@ -854,7 +812,7 @@ impl ShellModel {
         };
         let plan = match project.session.update_from_library(&copies, &[]) {
             Ok(plan) => plan,
-            Err(e) => return super::part_dialog::library_item_refusal(e),
+            Err(e) => return crate::shell::refusals::library_item_refusal(e),
         };
         if plan.copies.is_empty() {
             return Outcome::refused(key!("reason-no-updates"));

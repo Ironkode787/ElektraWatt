@@ -631,10 +631,7 @@ impl Frame {
                         if finding.is_some_and(|f| f.pending) {
                             badge_codes.push("pending".to_owned());
                         }
-                        let badges: Vec<String> = badge_codes
-                            .iter()
-                            .map(|b| super::parts::macros::badge_word(b))
-                            .collect();
+                        let badges: Vec<String> = badge_codes.iter().map(|b| badge_word(b)).collect();
                         // A strip without a tag yet reads in words, not by its underived tag.
                         let label = if node.role == ew_api::output::NavRole::Strip {
                             crate::navigators::strip_label(&node.label)
@@ -2327,6 +2324,45 @@ pub(super) fn nav_words(text: &ew_api::Text) -> String {
         (true, [ew_api::TextArg::Plain(value)]) => value.clone(),
         _ => strings::render(text),
     }
+}
+
+/// The words of a row badge in the UI language: the Libraries and Macros navigators' codes, the other
+/// navigators' fixed badge words by their `nav-badge-<word>` text (`unplaced`, `frozen`, `spare`, `main`, a
+/// severity, ...) and a strip's `<n> spare`; any other badge (a rule group's count) as given.
+pub(super) fn badge_word(code: &str) -> String {
+    let text = match code {
+        "update_available" => strings::text(key!("badge-update-available")),
+        "source_missing" => strings::text(key!("badge-source-missing")),
+        "deprecated" => strings::text(key!("badge-deprecated")),
+        "local_fork" => strings::text(key!("badge-local-fork")),
+        "index_failed" => strings::text(key!("badge-index-failed")),
+        "profile_unreadable" => strings::text(key!("badge-profile-unreadable")),
+        other => {
+            if let Some(n) = other
+                .strip_suffix(" spare")
+                .filter(|n| n.parse::<usize>().is_ok())
+            {
+                return strings::format(key!("nav-badge-spares"), &[n]);
+            }
+            if let Some(n) = other
+                .strip_suffix(" consumers")
+                .and_then(|n| n.parse::<usize>().ok())
+            {
+                return strings::format_count(crate::count_key!("nav-badge-consumers"), n);
+            }
+            // A bus port's station address, as the drawing prints it ("Node 3", "Knooppunt 3").
+            if let Some(address) = other.strip_prefix("Node ") {
+                return strings::format(key!("nav-badge-node"), &[address]);
+            }
+            // A station's role among them (`I/O device` is `nav-badge-io-device`).
+            let key = format!(
+                "nav-badge-{}",
+                other.to_lowercase().replace([' ', '_'], "-").replace('/', "")
+            );
+            strings::lookup(&key).unwrap_or(other)
+        }
+    };
+    text.to_owned()
 }
 
 // -----------------------------------------------------------------------------------------------------------------

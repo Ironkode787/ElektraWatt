@@ -83,7 +83,7 @@ closed_choices! {
     /// Renumber devices…' schemes.
     SCHEMES = ew_api::commands::NumberingScheme::NAMES;
     /// Save as macro's kinds.
-    MACRO_KINDS = &super::parts::macros::MACRO_KINDS;
+    MACRO_KINDS = &["window", "page"];
     /// The revision forms' roles.
     ROLES = super::pages::revision::ROLES;
     /// A fluid line's kinds (T25; not a form field).
