@@ -50,6 +50,8 @@ The `Arrange`, `Part` and `Cabinet` cards are the three variants of cabinet's ow
 `Part` and `Route`, in `shell/cabinet/dialogs.rs`), held by `CardOrigin::Cabinet`. The `Macro` card is the one variant of
 parts' own enum, `PartsCardOrigin` (in `shell/parts/dialogs.rs`), held by `CardOrigin::Parts`. The `PageCopy` card is the
 one variant of pages' own enum, `PagesCardOrigin` (in `shell/pages/dialogs.rs`), held by `CardOrigin::Pages`.
+The `Properties` card is the one variant of properties' own enum, `PropertiesCardOrigin` (in
+`shell/properties/dialogs.rs`), held by `CardOrigin::Properties`.
 
 | Card (`CardOrigin`) | Opened by | What it says | Where it comes from today | From the preview | Shape | The audit |
 |---|---|---|---|---|---|---|
