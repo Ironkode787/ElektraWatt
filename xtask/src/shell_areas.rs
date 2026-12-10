@@ -1846,7 +1846,11 @@ mod tests {
             ("tools.rs", "impl crate::shell::ShellModel { fn go(&self) {} }", 9),
             ("tools.rs", "#[path = \"shell/whole/tools.rs\"] mod tools;", 1),
             // The whole's files but the shell's module and `shell/whole.rs`.
-            ("command_bar.rs", "impl crate::shell::ShellModel { fn go(&self) {} }", 9),
+            (
+                "command_bar.rs",
+                "impl crate::shell::ShellModel { fn go(&self) {} }",
+                9,
+            ),
             (
                 "describe/lines.rs",
                 "use crate::shell::ShellModel; impl ShellModel { fn go(&self) {} }",
