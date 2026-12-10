@@ -23,7 +23,7 @@ use serde_json::{Map, Value};
 use crate::alias::ParamForm;
 use crate::command_bar::{CommandSize, Group, Placement, Tab, place};
 use crate::key;
-use crate::shell::{Outcome, ShellModel};
+use crate::shell::{Outcome, ShellModel, Whole};
 use crate::strings;
 use crate::strings::Key;
 
@@ -277,11 +277,11 @@ pub struct MenuSlot {
 pub(crate) type Handler = fn(&mut ShellModel, &Map<String, Value>) -> Outcome;
 
 /// Whether an action can run now: `Err` carries the reason key of its refusal (the checks are in `actions/enabled.rs`).
-pub type Enabled = fn(&ShellModel) -> Result<(), ew_api::Text>;
+pub type Enabled = fn(&Whole) -> Result<(), ew_api::Text>;
 
 /// Whether an action can run now with the parameters of a call that names its record ([`ActionMeta::enabled_when_named`]):
 /// `Err` carries the reason of its refusal.
-pub type EnabledFor = fn(&ShellModel, &Map<String, Value>) -> Result<(), ew_api::Text>;
+pub type EnabledFor = fn(&Whole, &Map<String, Value>) -> Result<(), ew_api::Text>;
 
 /// One action of the registry.
 ///

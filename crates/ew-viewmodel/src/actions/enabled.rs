@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The actions' enable checks: each `fn(&ShellModel) -> Result<(), Key>` that an entry of the action table names as
+//! The actions' enable checks: each `fn(&Whole) -> Result<(), Key>` that an entry of the action table names as
 //! its `enabled` or `enabled_when_named`, the reason key of a refusal in its error, and [`enabled_with`], which
 //! decides with the parameters of a call and holds the one rule that is not in the rows (the symbol editor's).
 //!
@@ -12,7 +12,7 @@ use serde_json::{Map, Value};
 
 use super::{ActionKind, ActionMeta};
 use crate::key;
-use crate::shell::ShellModel;
+use crate::shell::Whole;
 use crate::shell::cabinet;
 use crate::shell::fluid;
 use crate::shell::outputs;
@@ -25,11 +25,11 @@ use crate::shell::start;
 use crate::strings;
 use ew_api::Text;
 
-pub(super) fn always(_: &ShellModel) -> Result<(), Text> {
+pub(super) fn always(_: &Whole) -> Result<(), Text> {
     Ok(())
 }
 
-pub(super) fn project_open(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn project_open(m: &Whole) -> Result<(), Text> {
     if m.has_project() {
         Ok(())
     } else {
@@ -38,7 +38,7 @@ pub(super) fn project_open(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// An open project outside the template wizard: the left rail's entries by their keys.
-pub(super) fn rail_entries(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn rail_entries(m: &Whole) -> Result<(), Text> {
     project_open(m)?;
     if m.lens::<start::State>().wizard().is_some() {
         return Err(key!("reason-dialog-open").into());
@@ -46,7 +46,7 @@ pub(super) fn rail_entries(m: &ShellModel) -> Result<(), Text> {
     Ok(())
 }
 
-pub(super) fn writable(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn writable(m: &Whole) -> Result<(), Text> {
     project_open(m)?;
     if m.is_writable() {
         Ok(())
@@ -56,13 +56,13 @@ pub(super) fn writable(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// The project can be written and shows a page (Title block fields…).
-pub(super) fn writable_page(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn writable_page(m: &Whole) -> Result<(), Text> {
     writable(m)?;
     has_pages(m)
 }
 
 /// The project can be written and shows a page of a list (List columns…, Rows of your own…).
-pub(super) fn writable_list(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn writable_list(m: &Whole) -> Result<(), Text> {
     writable(m)?;
     if m.lens::<pages::State>().shows_list() {
         Ok(())
@@ -72,7 +72,7 @@ pub(super) fn writable_list(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// The project can be written and shows a page of a list, or a legend is selected on its page (List columns…).
-pub(super) fn writable_columns(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn writable_columns(m: &Whole) -> Result<(), Text> {
     writable(m)?;
     if m.lens::<pages::State>().shows_list() || m.lens::<pages::State>().selected_legend().is_some() {
         Ok(())
@@ -81,7 +81,7 @@ pub(super) fn writable_columns(m: &ShellModel) -> Result<(), Text> {
     }
 }
 
-pub(super) fn writable_columns_named(m: &ShellModel, p: &Map<String, Value>) -> Result<(), Text> {
+pub(super) fn writable_columns_named(m: &Whole, p: &Map<String, Value>) -> Result<(), Text> {
     if p.contains_key("block") {
         writable(m)
     } else {
@@ -90,7 +90,7 @@ pub(super) fn writable_columns_named(m: &ShellModel, p: &Map<String, Value>) -> 
 }
 
 /// A list page is on show (Export list…), else why not in words.
-pub(super) fn list_shown(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn list_shown(m: &Whole) -> Result<(), Text> {
     project_open(m)?;
     if m.lens::<pages::State>().shows_list() {
         Ok(())
@@ -99,7 +99,7 @@ pub(super) fn list_shown(m: &ShellModel) -> Result<(), Text> {
     }
 }
 
-pub(super) fn list_shown_named(m: &ShellModel, p: &Map<String, Value>) -> Result<(), Text> {
+pub(super) fn list_shown_named(m: &Whole, p: &Map<String, Value>) -> Result<(), Text> {
     if p.contains_key("block") {
         project_open(m)
     } else {
@@ -108,7 +108,7 @@ pub(super) fn list_shown_named(m: &ShellModel, p: &Map<String, Value>) -> Result
 }
 
 /// The selection is one valve terminal (Generate overview… without a row), else why not in words.
-pub(super) fn valve_terminal_selected(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn valve_terminal_selected(m: &Whole) -> Result<(), Text> {
     writable(m)?;
     m.lens::<fluid::State>()
         .selected_valve_terminal()
@@ -118,14 +118,14 @@ pub(super) fn valve_terminal_selected(m: &ShellModel) -> Result<(), Text> {
 
 /// The project can be written and the cursor of a station's view stands on a module or a valve (the PLC tab's
 /// Replace, Remove and Move), else why not in words.
-pub(super) fn station_module(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn station_module(m: &Whole) -> Result<(), Text> {
     writable(m)?;
     m.lens::<plc::State>().station_module().map_err(Into::into)
 }
 
 /// The project can be written, and the module or the head under the cursor of a station's view is drawn on no page
 /// yet (Draw on a page).
-pub(super) fn station_module_undrawn(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn station_module_undrawn(m: &Whole) -> Result<(), Text> {
     writable(m)?;
     match m.lens::<plc::State>().station_taken()? {
         _ if m.lens::<plc::State>().station_draft().is_some() => Err(key!("reason-rack-draft").into()),
@@ -137,7 +137,7 @@ pub(super) fn station_module_undrawn(m: &ShellModel) -> Result<(), Text> {
 
 /// The project can be written, and the module or the head under the cursor of a made station's view is drawn on a page
 /// (Move to page); a valve is drawn in its terminal's cell.
-pub(super) fn station_module_movable(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn station_module_movable(m: &Whole) -> Result<(), Text> {
     writable(m)?;
     match m.lens::<plc::State>().station_taken()? {
         _ if m.lens::<plc::State>().station_draft().is_some() => Err(key!("reason-rack-draft").into()),
@@ -149,7 +149,7 @@ pub(super) fn station_module_movable(m: &ShellModel) -> Result<(), Text> {
 
 /// The project can be written and, in a station's view, the page the view stands on takes the device under its
 /// cursor (Place here); a navigator's row names its device and says the same itself.
-pub(super) fn station_module_placeable(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn station_module_placeable(m: &Whole) -> Result<(), Text> {
     writable(m)?;
     if m.lens::<plc::State>().station_tab().is_none() {
         return Ok(());
@@ -166,7 +166,7 @@ pub(super) fn station_module_placeable(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// Whether the cursor of a station's view stands on a valve terminal's position.
-pub(super) fn on_valve_position(m: &ShellModel) -> bool {
+pub(super) fn on_valve_position(m: &Whole) -> bool {
     m.lens::<plc::State>()
         .station_tab()
         .and_then(|t| t.cursor)
@@ -175,7 +175,7 @@ pub(super) fn on_valve_position(m: &ShellModel) -> bool {
 
 /// [`station_module`], and the cursor stands on a slot, not on a valve position, which takes no move (Move left,
 /// Move right).
-pub(super) fn station_module_slot(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn station_module_slot(m: &Whole) -> Result<(), Text> {
     station_module(m)?;
     if on_valve_position(m) {
         return Err(key!("reason-rack-position").into());
@@ -184,7 +184,7 @@ pub(super) fn station_module_slot(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// The cursor of a station's view stands on a module that is drawn on a page (Go to page).
-pub(super) fn station_module_drawn(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn station_module_drawn(m: &Whole) -> Result<(), Text> {
     match m.lens::<plc::State>().station_taken()? {
         true => Ok(()),
         false => Err(key!("reason-nav-not-placed").into()),
@@ -192,7 +192,7 @@ pub(super) fn station_module_drawn(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// The project can be written and the selection is one multipin valve terminal (Draw the plug).
-pub(super) fn multipin_terminal_selected(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn multipin_terminal_selected(m: &Whole) -> Result<(), Text> {
     writable(m)?;
     m.lens::<fluid::State>()
         .selected_multipin_terminal()
@@ -201,7 +201,7 @@ pub(super) fn multipin_terminal_selected(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// The project can be written and a selected valve has open working ports (Plug ports).
-pub(super) fn open_ports_selected(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn open_ports_selected(m: &Whole) -> Result<(), Text> {
     writable(m)?;
     m.lens::<fluid::State>()
         .selected_open_ports()
@@ -210,7 +210,7 @@ pub(super) fn open_ports_selected(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// The project can be written and has an open revision (Approve, Release, Set author).
-pub(super) fn open_revision(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn open_revision(m: &Whole) -> Result<(), Text> {
     writable(m)?;
     if m.lens::<pages::State>().open_revision_label().is_some() {
         Ok(())
@@ -220,7 +220,7 @@ pub(super) fn open_revision(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// The project can be written and the selection holds terminals (Swap sides).
-pub(super) fn two_strip_terminals_or_one(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn two_strip_terminals_or_one(m: &Whole) -> Result<(), Text> {
     writable(m)?;
     if m.has_selected_terminals() {
         Ok(())
@@ -230,13 +230,13 @@ pub(super) fn two_strip_terminals_or_one(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// The project can be written and a bridge reaches a selected terminal (Take out of the bridge).
-pub(super) fn bridged_terminals(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn bridged_terminals(m: &Whole) -> Result<(), Text> {
     writable(m)?;
     m.unbridge_commands().map(|_| ()).map_err(Text::from)
 }
 
 /// The project can be written and has a released revision that is not withdrawn (Withdraw).
-pub(super) fn released_revision(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn released_revision(m: &Whole) -> Result<(), Text> {
     writable(m)?;
     if m.lens::<pages::State>().released_labels().is_empty() {
         Err(key!("reason-no-released-revision").into())
@@ -246,7 +246,7 @@ pub(super) fn released_revision(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// An incomplete release was found when the project opened and is not settled yet.
-pub(super) fn incomplete_release(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn incomplete_release(m: &Whole) -> Result<(), Text> {
     writable(m)?;
     if m.lens::<pages::State>().has_incomplete_release() {
         Ok(())
@@ -256,7 +256,7 @@ pub(super) fn incomplete_release(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// The project has a parts list to open (a `parts_summary` or `parts_list` report block with pages).
-pub(super) fn has_parts_list(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn has_parts_list(m: &Whole) -> Result<(), Text> {
     project_open(m)?;
     if m.parts_list_folio().is_some() {
         Ok(())
@@ -265,7 +265,7 @@ pub(super) fn has_parts_list(m: &ShellModel) -> Result<(), Text> {
     }
 }
 
-pub(super) fn has_pages(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn has_pages(m: &Whole) -> Result<(), Text> {
     project_open(m)?;
     if m.page_count() > 0 {
         Ok(())
@@ -277,13 +277,13 @@ pub(super) fn has_pages(m: &ShellModel) -> Result<(), Text> {
 /// Export table… and Import table…: a project with a navigator shown as its table, the
 /// one the actions read (`Frame::table_file_nav`); the Messages pane passes, and its action refuses as
 /// `navigator.table` does.
-pub(super) fn table_shown(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn table_shown(m: &Whole) -> Result<(), Text> {
     project_open(m)?;
     m.table_file_nav().map(|_| ()).map_err(Into::into)
 }
 
 /// The history panel's row moves and Show changes: a project with the panel open.
-pub(super) fn history_open(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn history_open(m: &Whole) -> Result<(), Text> {
     project_open(m)?;
     if m.history_shown() {
         Ok(())
@@ -293,12 +293,12 @@ pub(super) fn history_open(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// Undo to here: a writable project with the panel open.
-pub(super) fn history_writable(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn history_writable(m: &Whole) -> Result<(), Text> {
     writable(m)?;
     history_open(m)
 }
 
-pub(super) fn can_undo(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn can_undo(m: &Whole) -> Result<(), Text> {
     if m.lens::<parts::State>().symbol_editor().is_none() {
         writable(m)?;
     }
@@ -310,7 +310,7 @@ pub(super) fn can_undo(m: &ShellModel) -> Result<(), Text> {
     }
 }
 
-pub(super) fn can_redo(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn can_redo(m: &Whole) -> Result<(), Text> {
     if m.lens::<parts::State>().symbol_editor().is_none() {
         writable(m)?;
     }
@@ -321,7 +321,7 @@ pub(super) fn can_redo(m: &ShellModel) -> Result<(), Text> {
     }
 }
 
-pub(super) fn has_next(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn has_next(m: &Whole) -> Result<(), Text> {
     has_pages(m)?;
     if m.page_index() + 1 < m.page_count() {
         Ok(())
@@ -330,7 +330,7 @@ pub(super) fn has_next(m: &ShellModel) -> Result<(), Text> {
     }
 }
 
-pub(super) fn has_previous(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn has_previous(m: &Whole) -> Result<(), Text> {
     has_pages(m)?;
     if m.page_index() > 0 {
         Ok(())
@@ -339,7 +339,7 @@ pub(super) fn has_previous(m: &ShellModel) -> Result<(), Text> {
     }
 }
 
-pub(super) fn has_recent(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn has_recent(m: &Whole) -> Result<(), Text> {
     if m.settings().recent.is_empty() {
         Err(key!("reason-no-recent").into())
     } else {
@@ -348,7 +348,7 @@ pub(super) fn has_recent(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// A recent project whose folder the last look did not find (the start page's Not found line).
-pub(super) fn has_missing_recent(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn has_missing_recent(m: &Whole) -> Result<(), Text> {
     if m.lens::<start::State>().has_missing_recent() {
         Ok(())
     } else {
@@ -356,7 +356,7 @@ pub(super) fn has_missing_recent(m: &ShellModel) -> Result<(), Text> {
     }
 }
 
-pub(super) fn page_shown(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn page_shown(m: &Whole) -> Result<(), Text> {
     // The wizard's preview page is a page on show too (`view.snapshot` writes it).
     if m.page_count() > 0 || m.lens::<start::State>().wizard().is_some() {
         Ok(())
@@ -365,7 +365,7 @@ pub(super) fn page_shown(m: &ShellModel) -> Result<(), Text> {
     }
 }
 
-pub(super) fn can_zoom_in(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn can_zoom_in(m: &Whole) -> Result<(), Text> {
     has_pages(m)?;
     match m.canvas() {
         Some(c) if c.zoom() >= crate::canvas::ZOOM_MAX => Err(key!("reason-zoom-max").into()),
@@ -373,7 +373,7 @@ pub(super) fn can_zoom_in(m: &ShellModel) -> Result<(), Text> {
     }
 }
 
-pub(super) fn can_zoom_out(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn can_zoom_out(m: &Whole) -> Result<(), Text> {
     has_pages(m)?;
     match m.canvas() {
         Some(c) if c.zoom() <= crate::canvas::ZOOM_MIN => Err(key!("reason-zoom-min").into()),
@@ -381,7 +381,7 @@ pub(super) fn can_zoom_out(m: &ShellModel) -> Result<(), Text> {
     }
 }
 
-pub(super) fn can_add_tab(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn can_add_tab(m: &Whole) -> Result<(), Text> {
     has_pages(m)?;
     match m.area() {
         Some(a) if a.tab_count() >= crate::area::MAX_TABS => Err(key!("reason-tabs-full").into()),
@@ -389,7 +389,7 @@ pub(super) fn can_add_tab(m: &ShellModel) -> Result<(), Text> {
     }
 }
 
-pub(super) fn can_close_tab(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn can_close_tab(m: &Whole) -> Result<(), Text> {
     has_pages(m)?;
     match m.area() {
         // A station's view closes even as the last tab: its tab shows its page again.
@@ -398,7 +398,7 @@ pub(super) fn can_close_tab(m: &ShellModel) -> Result<(), Text> {
     }
 }
 
-pub(super) fn can_cycle_tabs(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn can_cycle_tabs(m: &Whole) -> Result<(), Text> {
     has_pages(m)?;
     match m.area() {
         Some(a) if a.focused_group().tabs.len() <= 1 => Err(key!("reason-one-tab").into()),
@@ -406,7 +406,7 @@ pub(super) fn can_cycle_tabs(m: &ShellModel) -> Result<(), Text> {
     }
 }
 
-pub(super) fn two_groups(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn two_groups(m: &Whole) -> Result<(), Text> {
     has_pages(m)?;
     match m.area() {
         Some(a) if a.side_by_side() => Ok(()),
@@ -414,7 +414,7 @@ pub(super) fn two_groups(m: &ShellModel) -> Result<(), Text> {
     }
 }
 
-pub(super) fn can_go_back(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn can_go_back(m: &Whole) -> Result<(), Text> {
     has_pages(m)?;
     match m.area() {
         Some(a) if a.current().history.back_len() > 0 => Ok(()),
@@ -423,7 +423,7 @@ pub(super) fn can_go_back(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// Back in the tab group `group` (a tab strip's own Back): its active tab has somewhere to go back to.
-pub(super) fn back_in_group(m: &ShellModel, p: &Map<String, Value>) -> Result<(), Text> {
+pub(super) fn back_in_group(m: &Whole, p: &Map<String, Value>) -> Result<(), Text> {
     has_pages(m)?;
     let group = p
         .get("group")
@@ -443,7 +443,7 @@ pub(super) fn back_in_group(m: &ShellModel, p: &Map<String, Value>) -> Result<()
 }
 
 /// The sample project is installed (File ▸ Open sample).
-pub(super) fn sample_present(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn sample_present(m: &Whole) -> Result<(), Text> {
     if m.lens::<start::State>().has_sample() {
         Ok(())
     } else {
@@ -451,7 +451,7 @@ pub(super) fn sample_present(m: &ShellModel) -> Result<(), Text> {
     }
 }
 
-pub(super) fn can_go_forward(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn can_go_forward(m: &Whole) -> Result<(), Text> {
     has_pages(m)?;
     match m.area() {
         Some(a) if a.current().history.forward_len() > 0 => Ok(()),
@@ -460,7 +460,7 @@ pub(super) fn can_go_forward(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// A panel-layout page of a project that can be changed is on show (the reason: "Open a panel layout page").
-pub(crate) fn panel_page(m: &ShellModel) -> Result<(), Text> {
+pub(crate) fn panel_page(m: &Whole) -> Result<(), Text> {
     has_pages(m)?;
     writable(m)?;
     match m.page_rows().get(m.page_index()).map(|r| &r.kind) {
@@ -472,7 +472,7 @@ pub(crate) fn panel_page(m: &ShellModel) -> Result<(), Text> {
 /// A panel-layout page with a surface view is on show in a project that can be changed (Draw ▸ Layout is
 /// disabled elsewhere with "Open a panel layout page; make one with New page…", and on a panel page that shows no
 /// enclosure yet with how to show one).
-pub(crate) fn panel_view(m: &ShellModel) -> Result<(), Text> {
+pub(crate) fn panel_view(m: &Whole) -> Result<(), Text> {
     panel_page(m)?;
     if m.lens::<cabinet::State>().panel_tables().is_some() {
         Ok(())
@@ -484,7 +484,7 @@ pub(crate) fn panel_view(m: &ShellModel) -> Result<(), Text> {
 /// A placement is selected on a panel page that can be changed.
 /// Add legend: a panel page that shows a surface whose layout has no legend yet, on the page or as its page (where
 /// the room beside the layout does not hold it whole, the legend gets its page).
-pub(super) fn legend_addable(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn legend_addable(m: &Whole) -> Result<(), Text> {
     panel_page(m)?;
     match m.lens::<cabinet::State>().legend_offer() {
         ew_api::output::LegendOffer::At(_) | ew_api::output::LegendOffer::NoRoom => Ok(()),
@@ -496,7 +496,7 @@ pub(super) fn legend_addable(m: &ShellModel) -> Result<(), Text> {
 
 /// Fit the layout to the sheet: a panel page with a view and no legend box beside the layout, whose room the plate
 /// would take (doc 12 §5.4: the box goes to its own page first).
-pub(super) fn sheet_fittable(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn sheet_fittable(m: &Whole) -> Result<(), Text> {
     panel_view(m)?;
     match m.lens::<cabinet::State>().legend_offer() {
         ew_api::output::LegendOffer::Exists(_) => Err(key!("reason-layout-fit-legend").into()),
@@ -505,7 +505,7 @@ pub(super) fn sheet_fittable(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// Move the legend to its own page: a panel page that holds a legend box.
-pub(super) fn legend_movable(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn legend_movable(m: &Whole) -> Result<(), Text> {
     panel_page(m)?;
     match m.lens::<cabinet::State>().legend_offer() {
         ew_api::output::LegendOffer::Exists(_) => Ok(()),
@@ -514,7 +514,7 @@ pub(super) fn legend_movable(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// Hide text: one symbol selected on a writable page.
-pub(super) fn one_rep_selected(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn one_rep_selected(m: &Whole) -> Result<(), Text> {
     writable_page(m)?;
     if m.lens::<cabinet::State>().selected_rep_texts().is_some() {
         Ok(())
@@ -524,7 +524,7 @@ pub(super) fn one_rep_selected(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// Put the text back: a selected symbol has a text moved or turned.
-pub(super) fn texts_moved(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn texts_moved(m: &Whole) -> Result<(), Text> {
     writable_page(m)?;
     if m.lens::<cabinet::State>()
         .selected_reps_with_moved_texts()
@@ -537,7 +537,7 @@ pub(super) fn texts_moved(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// Keep in place: the selection holds a symbol of a drawn page.
-pub(super) fn reps_selected(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn reps_selected(m: &Whole) -> Result<(), Text> {
     writable_page(m)?;
     if m.lens::<cabinet::State>().selected_rep_rows().is_empty() {
         Err(key!("reason-keep-in-place-no-symbol").into())
@@ -547,7 +547,7 @@ pub(super) fn reps_selected(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// Function text over its path (doc 06 §3.8): the selection is one symbol of a device.
-pub(super) fn one_device_symbol(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn one_device_symbol(m: &Whole) -> Result<(), Text> {
     writable_page(m)?;
     match m.lens::<cabinet::State>().selected_rep_rows().as_slice() {
         [one] if one.device.is_some() => Ok(()),
@@ -556,7 +556,7 @@ pub(super) fn one_device_symbol(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// Name the strip here (doc 06 §3.8): the selection is one terminal's symbol.
-pub(super) fn one_terminal_symbol(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn one_terminal_symbol(m: &Whole) -> Result<(), Text> {
     writable_page(m)?;
     match m.lens::<cabinet::State>().selected_rep_rows().as_slice() {
         [one] if one.terminal => Ok(()),
@@ -565,7 +565,7 @@ pub(super) fn one_terminal_symbol(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// Reset label position: the selected placement's label was moved.
-pub(super) fn label_moved(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn label_moved(m: &Whole) -> Result<(), Text> {
     panel_selection(m)?;
     if m.lens::<cabinet::State>().selected_label_moved() {
         Ok(())
@@ -575,7 +575,7 @@ pub(super) fn label_moved(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// Draw ▸ Layout ▸ Plate: a panel layout page is on show and the project has a mounting plate to show.
-pub(super) fn plate_choosable(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn plate_choosable(m: &Whole) -> Result<(), Text> {
     panel_page(m)?;
     if m.lens::<cabinet::State>().has_plates() {
         Ok(())
@@ -585,7 +585,7 @@ pub(super) fn plate_choosable(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// Add hole here…: a panel page is shown in a project that can be changed.
-pub(super) fn panel_page_shown(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn panel_page_shown(m: &Whole) -> Result<(), Text> {
     has_pages(m)?;
     writable(m)?;
     if m.lens::<cabinet::State>().panel_tables().is_some() {
@@ -596,7 +596,7 @@ pub(super) fn panel_page_shown(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// Drilling…: a surface of the project has holes.
-pub(super) fn has_holes(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn has_holes(m: &Whole) -> Result<(), Text> {
     has_pages(m)?;
     if m.lens::<cabinet::State>().has_holes() {
         Ok(())
@@ -606,7 +606,7 @@ pub(super) fn has_holes(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// Surface…: a project that can be changed has a cabinet (an enclosure brings its plate).
-pub(super) fn surfaces_offered(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn surfaces_offered(m: &Whole) -> Result<(), Text> {
     has_pages(m)?;
     writable(m)?;
     if m.lens::<cabinet::State>().has_plates() {
@@ -617,7 +617,7 @@ pub(super) fn surfaces_offered(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// Reset label positions: a label of the panel page shown was moved.
-pub(super) fn labels_moved(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn labels_moved(m: &Whole) -> Result<(), Text> {
     panel_page(m)?;
     if m.lens::<cabinet::State>().moved_labels().is_empty() {
         Err(key!("reason-labels-not-moved").into())
@@ -626,7 +626,7 @@ pub(super) fn labels_moved(m: &ShellModel) -> Result<(), Text> {
     }
 }
 
-pub(super) fn panel_selection(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn panel_selection(m: &Whole) -> Result<(), Text> {
     panel_page(m)?;
     if m.lens::<cabinet::State>().selected_placements() == 0 {
         Err(key!("reason-no-placement").into())
@@ -638,7 +638,7 @@ pub(super) fn panel_selection(m: &ShellModel) -> Result<(), Text> {
 /// Why the page on show takes no symbols or wires, by its type, its kind in the commands' words (a panel layout
 /// page says where its devices come from instead); `None` for a page that takes them. One mapping for the refusal of
 /// the editing tools and the canvas HUD's prompt.
-pub(crate) fn page_type_reason(m: &ShellModel) -> Option<Text> {
+pub(crate) fn page_type_reason(m: &Whole) -> Option<Text> {
     use ew_api::PageType;
     let kind = &m.page_rows().get(m.page_index())?.kind;
     match kind {
@@ -657,7 +657,7 @@ pub(crate) fn page_type_reason(m: &ShellModel) -> Option<Text> {
 }
 
 /// Route's page (doc 12 §12.5): a page that shows a drawing, or a panel page that shows a cabinet's plate.
-pub(crate) fn route_page(m: &ShellModel) -> Result<(), Text> {
+pub(crate) fn route_page(m: &Whole) -> Result<(), Text> {
     let cabinet = || {
         m.current_folio().is_some_and(|f| {
             m.project_session()
@@ -675,7 +675,7 @@ pub(crate) fn route_page(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// A drawn page of a project that can be changed is on show (the editing tools).
-pub(crate) fn editable_page(m: &ShellModel) -> Result<(), Text> {
+pub(crate) fn editable_page(m: &Whole) -> Result<(), Text> {
     has_pages(m)?;
     writable(m)?;
     // The page types without wire or symbol tools (doc 06 §2.2: title page, panel layout, model view, external
@@ -692,7 +692,7 @@ pub(crate) fn editable_page(m: &ShellModel) -> Result<(), Text> {
 
 /// The device browser (Draw ▸ Device, the right rail's Device browser): an editable page; on a page that takes no
 /// devices the refusal says where they go and, for a person who came looking for parts, where those are seen and made.
-pub(super) fn device_page(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn device_page(m: &Whole) -> Result<(), Text> {
     has_pages(m)?;
     writable(m)?;
     match m.page_rows().get(m.page_index()).map(|r| &r.kind) {
@@ -708,7 +708,7 @@ pub(super) fn device_page(m: &ShellModel) -> Result<(), Text> {
 
 /// A drawn page of a writable project for Paste (window check, item 3), of a kind that takes a paste: a kind that takes
 /// none names itself in the reason (a generated report has no canvas at all, and says so rather than the general one).
-pub(super) fn paste_page(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn paste_page(m: &Whole) -> Result<(), Text> {
     has_pages(m)?;
     writable(m)?;
     if let Some(reason) = m.paste_page_refusal() {
@@ -721,14 +721,14 @@ pub(super) fn paste_page(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// An editable page whose type has a connection kind the Wire tool draws.
-pub(super) fn wire_page(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn wire_page(m: &Whole) -> Result<(), Text> {
     editable_page(m)?;
     m.wire_kind().map(|_| ()).map_err(Into::into)
 }
 
 /// An editable bus-topology page that does not draw a station or bus device of the project yet (Put a station on this
 /// page…).
-pub(super) fn put_station_page(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn put_station_page(m: &Whole) -> Result<(), Text> {
     editable_page(m)?;
     if m.page_rows().get(m.page_index()).map(|r| &r.kind) != Some(&ew_api::PageType::BusTopology) {
         return Err(key!("reason-put-station-bus-page").into());
@@ -741,7 +741,7 @@ pub(super) fn put_station_page(m: &ShellModel) -> Result<(), Text> {
 
 /// An editable fluid page (Draw ▸ Fluid line…); elsewhere (another page, a station's view) the reason names the
 /// fluid page (in a station's view the Tube's hover spoke of symbols on drawn pages).
-pub(super) fn fluid_page(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn fluid_page(m: &Whole) -> Result<(), Text> {
     writable(m)?;
     match m.wire_kind() {
         Ok(Some(crate::tools::WireKind::Fluid)) => editable_page(m),
@@ -750,7 +750,7 @@ pub(super) fn fluid_page(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// An editable page with two or more terminals of one row selected (Spacing…).
-pub(super) fn terminal_row(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn terminal_row(m: &Whole) -> Result<(), Text> {
     editable_page(m)?;
     if m.terminal_row_selected() {
         Ok(())
@@ -762,7 +762,7 @@ pub(super) fn terminal_row(m: &ShellModel) -> Result<(), Text> {
 /// An editable page whose selection gives a bond its two ends: exactly one selected connection, a wire and no tube
 /// (Draw ▸ Bond). The headless form that names the two ends (`a` and `b`) needs only the editable page
 /// ([`enabled_with`]).
-pub(super) fn bond_ends(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn bond_ends(m: &Whole) -> Result<(), Text> {
     editable_page(m)?;
     if !m.one_connection_selected() {
         Err(key!("reason-bond-selection").into())
@@ -774,7 +774,7 @@ pub(super) fn bond_ends(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// An editable page whose selection names one point a potential is defined at (Draw ▸ Define potential…).
-pub(super) fn potential_point(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn potential_point(m: &Whole) -> Result<(), Text> {
     // A Potentials row's form defines at the row's point, whatever page is on show.
     if m.lens::<schematic::State>().potential_pinned() {
         return writable(m);
@@ -799,11 +799,7 @@ pub(super) fn potential_point(m: &ShellModel) -> Result<(), Text> {
 /// # Errors
 ///
 /// The reason key of the refusal.
-pub fn enabled_with(
-    meta: &ActionMeta,
-    m: &ShellModel,
-    p: &serde_json::Map<String, Value>,
-) -> Result<(), Text> {
+pub fn enabled_with(meta: &ActionMeta, m: &Whole, p: &serde_json::Map<String, Value>) -> Result<(), Text> {
     // Save saves what is in front ([`save_front`]): the drawing or the part is Parts' to refuse, not the project's.
     if meta.id == "file.save" && save_front(m) != SaveFront::Project {
         return Ok(());
@@ -831,13 +827,13 @@ impl ActionMeta {
     /// # Errors
     ///
     /// The reason key of the refusal.
-    pub fn enabled_now(&self, m: &ShellModel) -> Result<(), Text> {
+    pub fn enabled_now(&self, m: &Whole) -> Result<(), Text> {
         enabled_with(self, m, &serde_json::Map::new())
     }
 }
 
 /// The command bar's collapse: a screen with no project keeps the bar at its tab row.
-pub(super) fn bar_choosable(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn bar_choosable(m: &Whole) -> Result<(), Text> {
     if m.lens::<start::State>().bar_without_project() {
         Err(key!("reason-bar-needs-project").into())
     } else {
@@ -846,7 +842,7 @@ pub(super) fn bar_choosable(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// A command tab (`tab`): a tab that needs a project has one ([`crate::command_bar::tab_reason`]).
-pub(super) fn tab_named(m: &ShellModel, p: &Map<String, Value>) -> Result<(), Text> {
+pub(super) fn tab_named(m: &Whole, p: &Map<String, Value>) -> Result<(), Text> {
     let tab = p
         .get("tab")
         .and_then(Value::as_str)
@@ -861,7 +857,7 @@ pub(super) fn tab_named(m: &ShellModel, p: &Map<String, Value>) -> Result<(), Te
 
 /// Update… of the Libraries pane: while its table is on show, a copy it would update has an update (the marked rows,
 /// else the cursor's, else every copy); without the table the handler counts.
-pub(super) fn libraries_updatable(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn libraries_updatable(m: &Whole) -> Result<(), Text> {
     writable(m)?;
     let shown = m
         .nav(ew_api::output::NavKind::Libraries)
@@ -883,7 +879,7 @@ fn named_record(p: &Map<String, Value>, name: &str) -> Option<ew_api::output::Uu
 }
 
 /// A row's Cable… (`cable`): the page can be changed and the cable has wires to take.
-pub(super) fn cable_named(m: &ShellModel, p: &Map<String, Value>) -> Result<(), Text> {
+pub(super) fn cable_named(m: &Whole, p: &Map<String, Value>) -> Result<(), Text> {
     writable_page(m)?;
     match (m.project_session(), named_record(p, "cable")) {
         (Some(s), Some(cable)) if s.cable_wires(cable).is_empty() => Err(key!("reason-cable-no-wire").into()),
@@ -891,7 +887,7 @@ pub(super) fn cable_named(m: &ShellModel, p: &Map<String, Value>) -> Result<(), 
     }
 }
 
-pub(super) fn cable_deletable(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn cable_deletable(m: &Whole) -> Result<(), Text> {
     writable(m)?;
     if m.lens::<schematic::State>().selected_cable().is_some() {
         Ok(())
@@ -900,7 +896,7 @@ pub(super) fn cable_deletable(m: &ShellModel) -> Result<(), Text> {
     }
 }
 
-pub(super) fn cable_deletable_named(m: &ShellModel, p: &Map<String, Value>) -> Result<(), Text> {
+pub(super) fn cable_deletable_named(m: &Whole, p: &Map<String, Value>) -> Result<(), Text> {
     if p.contains_key("cable") {
         writable(m)
     } else {
@@ -909,7 +905,7 @@ pub(super) fn cable_deletable_named(m: &ShellModel, p: &Map<String, Value>) -> R
 }
 
 /// Place port (`device` and `port`): an editable bus-topology page, where a port is the box of its interface.
-pub(super) fn port_named(m: &ShellModel, _: &Map<String, Value>) -> Result<(), Text> {
+pub(super) fn port_named(m: &Whole, _: &Map<String, Value>) -> Result<(), Text> {
     editable_page(m)?;
     if m.page_rows().get(m.page_index()).map(|r| &r.kind) == Some(&ew_api::PageType::BusTopology) {
         Ok(())
@@ -919,7 +915,7 @@ pub(super) fn port_named(m: &ShellModel, _: &Map<String, Value>) -> Result<(), T
 }
 
 /// Attach cards to a station (`station`): a card waits for a CPU.
-pub(super) fn cards_named(m: &ShellModel, _: &Map<String, Value>) -> Result<(), Text> {
+pub(super) fn cards_named(m: &Whole, _: &Map<String, Value>) -> Result<(), Text> {
     writable(m)?;
     if m.project_session()
         .is_some_and(|s| s.plc_cards_without_cpu().is_empty())
@@ -931,7 +927,7 @@ pub(super) fn cards_named(m: &ShellModel, _: &Map<String, Value>) -> Result<(), 
 }
 
 /// Add valve (`module`): the module has a valve part to add.
-pub(super) fn valve_part_named(m: &ShellModel, p: &Map<String, Value>) -> Result<(), Text> {
+pub(super) fn valve_part_named(m: &Whole, p: &Map<String, Value>) -> Result<(), Text> {
     writable(m)?;
     match (m.project_session(), named_record(p, "module")) {
         (Some(s), Some(module)) if s.fluid_menu(module).valve_part.is_none() => {
@@ -942,7 +938,7 @@ pub(super) fn valve_part_named(m: &ShellModel, p: &Map<String, Value>) -> Result
 }
 
 /// Go to a thing by its drawing (`record`): the record is drawn.
-pub(super) fn drawn_named(m: &ShellModel, p: &Map<String, Value>) -> Result<(), Text> {
+pub(super) fn drawn_named(m: &Whole, p: &Map<String, Value>) -> Result<(), Text> {
     has_pages(m)?;
     match (m.project_session(), named_record(p, "record")) {
         (Some(s), Some(record)) if s.first_drawing(record).is_none() => {
@@ -953,7 +949,7 @@ pub(super) fn drawn_named(m: &ShellModel, p: &Map<String, Value>) -> Result<(), 
 }
 
 /// Add to a PLC (`device`): a station names its PLC, a device with passive bus ports only takes no part.
-pub(super) fn plc_device_named(m: &ShellModel, p: &Map<String, Value>) -> Result<(), Text> {
+pub(super) fn plc_device_named(m: &Whole, p: &Map<String, Value>) -> Result<(), Text> {
     writable(m)?;
     let offer = m
         .project_session()
@@ -969,7 +965,7 @@ pub(super) fn plc_device_named(m: &ShellModel, p: &Map<String, Value>) -> Result
 }
 
 /// Choose part… for a strip (`strip`): a terminal of the strip has no part yet.
-pub(super) fn strip_parts_named(m: &ShellModel, p: &Map<String, Value>) -> Result<(), Text> {
+pub(super) fn strip_parts_named(m: &Whole, p: &Map<String, Value>) -> Result<(), Text> {
     writable(m)?;
     match named_record(p, "strip") {
         Some(strip)
@@ -984,7 +980,7 @@ pub(super) fn strip_parts_named(m: &ShellModel, p: &Map<String, Value>) -> Resul
 }
 
 /// An editable page with exactly one junction selected (Edit ▸ Junction sequence…; window check).
-pub(super) fn one_junction(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn one_junction(m: &Whole) -> Result<(), Text> {
     editable_page(m)?;
     if m.one_junction_selected() {
         Ok(())
@@ -994,7 +990,7 @@ pub(super) fn one_junction(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// An editable page with exactly one interruption point selected (Edit ▸ Continue on page…).
-pub(super) fn one_ip(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn one_ip(m: &Whole) -> Result<(), Text> {
     editable_page(m)?;
     if m.selected_ip_count() == 1 {
         Ok(())
@@ -1005,7 +1001,7 @@ pub(super) fn one_ip(m: &ShellModel) -> Result<(), Text> {
 
 /// A writable project with interruption points selected (Supply comes in here…): without them the command search
 /// says how to make them ("supply" found it and nothing said what it needs).
-pub(super) fn ips_selected(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn ips_selected(m: &Whole) -> Result<(), Text> {
     writable(m)?;
     if m.selected_ip_count() >= 1 {
         Ok(())
@@ -1015,7 +1011,7 @@ pub(super) fn ips_selected(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// An editable page with at least two interruption points selected (Edit ▸ Arrange interruption points).
-pub(super) fn two_ips(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn two_ips(m: &Whole) -> Result<(), Text> {
     editable_page(m)?;
     if m.selected_ip_count() >= 2 {
         Ok(())
@@ -1025,14 +1021,14 @@ pub(super) fn two_ips(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// An editable page with exactly one black box selected (Edit ▸ Add connection point, the grips).
-pub(super) fn one_box(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn one_box(m: &Whole) -> Result<(), Text> {
     editable_page(m)?;
     m.selected_box().map(|_| ()).map_err(Into::into)
 }
 
 /// An editable page with a box selected that draws a port function, as earlier versions drew a bus device (Draw as
 /// one symbol, doc 10 §2.7).
-pub(super) fn bus_box(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn bus_box(m: &Whole) -> Result<(), Text> {
     editable_page(m)?;
     if m.selected_bus_devices().is_empty() {
         return Err(key!("reason-not-bus-box").into());
@@ -1041,7 +1037,7 @@ pub(super) fn bus_box(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// An editable page with one box of a PLC card in the older form selected (Draw the card in one row).
-pub(super) fn older_card(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn older_card(m: &Whole) -> Result<(), Text> {
     editable_page(m)?;
     m.lens::<plc::State>()
         .older_card()
@@ -1050,7 +1046,7 @@ pub(super) fn older_card(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// An editable page with one box of a PLC card selected (Terminal wires to card side).
-pub(super) fn card_box(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn card_box(m: &Whole) -> Result<(), Text> {
     editable_page(m)?;
     m.lens::<plc::State>()
         .card_box(key!("reason-not-card-box"))
@@ -1059,7 +1055,7 @@ pub(super) fn card_box(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// An editable page with exactly one unbound free text selected (Edit ▸ Edit text).
-pub(super) fn one_free_text(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn one_free_text(m: &Whole) -> Result<(), Text> {
     editable_page(m)?;
     m.lens::<schematic::State>()
         .text_edit_target()
@@ -1069,7 +1065,7 @@ pub(super) fn one_free_text(m: &ShellModel) -> Result<(), Text> {
 
 /// An editable page whose selection is two or more terminals of one strip not all bridged yet (Edit ▸ Bridge
 /// terminals).
-pub(super) fn two_strip_terminals(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn two_strip_terminals(m: &Whole) -> Result<(), Text> {
     // A writable project, not an editable page (the selection may be records).
     writable(m)?;
     m.bridge_connections().map(|_| ())
@@ -1077,7 +1073,7 @@ pub(super) fn two_strip_terminals(m: &ShellModel) -> Result<(), Text> {
 
 /// The strip editor's gestures: a writable project with the Terminal strips navigator open and focused
 /// (headless: open).
-pub(super) fn strips_editor(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn strips_editor(m: &Whole) -> Result<(), Text> {
     writable(m)?;
     m.lens::<schematic::State>()
         .strip_editor_shown()
@@ -1085,13 +1081,13 @@ pub(super) fn strips_editor(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// Swap cores: a writable project with the Cables navigator open and focused (headless: open).
-pub(super) fn cables_editor(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn cables_editor(m: &Whole) -> Result<(), Text> {
     writable(m)?;
     m.cables_shown().map_err(Into::into)
 }
 
 /// The junction sequence editor is open on a project that can be changed.
-pub(super) fn junction_editor_open(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn junction_editor_open(m: &Whole) -> Result<(), Text> {
     writable(m)?;
     if m.junction_editor().is_some() {
         Ok(())
@@ -1101,7 +1097,7 @@ pub(super) fn junction_editor_open(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// A project with a page is open: `page.describe` reads a page.
-pub(super) fn page_describable(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn page_describable(m: &Whole) -> Result<(), Text> {
     project_open(m)?;
     if m.page_count() > 0 {
         Ok(())
@@ -1112,7 +1108,7 @@ pub(super) fn page_describable(m: &ShellModel) -> Result<(), Text> {
 
 /// The Place tool is active and its symbol can be an auxiliary function, or the Select tool holds one placed symbol of
 /// a device (J offers the Join chooser).
-pub(super) fn place_joinable(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn place_joinable(m: &Whole) -> Result<(), Text> {
     editable_page(m)?;
     if m.lens::<schematic::State>().place_joinable() || m.lens::<schematic::State>().join_rep().is_some() {
         Ok(())
@@ -1124,7 +1120,7 @@ pub(super) fn place_joinable(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// The Join chooser is open.
-pub(super) fn chooser_open(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn chooser_open(m: &Whole) -> Result<(), Text> {
     if m.lens::<schematic::State>().chooser().is_some() {
         Ok(())
     } else {
@@ -1133,7 +1129,7 @@ pub(super) fn chooser_open(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// A column mapping is open: a table's in Parts (the set's first step), else the EPLAN report's card.
-pub(super) fn mapping_open(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn mapping_open(m: &Whole) -> Result<(), Text> {
     if m.lens::<parts::State>()
         .import_set()
         .is_some_and(|s| s.map.is_some())
@@ -1144,7 +1140,7 @@ pub(super) fn mapping_open(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// The EPLAN report's column mapping card is open on a writable project.
-pub(super) fn parts_map_open(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn parts_map_open(m: &Whole) -> Result<(), Text> {
     writable(m)?;
     if m.lens::<parts::State>().parts_map().is_some() {
         Ok(())
@@ -1154,7 +1150,7 @@ pub(super) fn parts_map_open(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// The picker is open.
-pub(super) fn picker_open(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn picker_open(m: &Whole) -> Result<(), Text> {
     if m.lens::<schematic::State>().picker().is_some() {
         Ok(())
     } else {
@@ -1162,7 +1158,7 @@ pub(super) fn picker_open(m: &ShellModel) -> Result<(), Text> {
     }
 }
 
-pub(super) fn has_link_preview(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn has_link_preview(m: &Whole) -> Result<(), Text> {
     has_pages(m)?;
     if m.link_preview().is_some() {
         Ok(())
@@ -1171,7 +1167,7 @@ pub(super) fn has_link_preview(m: &ShellModel) -> Result<(), Text> {
     }
 }
 
-pub(super) fn can_discard_journal(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn can_discard_journal(m: &Whole) -> Result<(), Text> {
     if m.can_discard_journal() {
         Ok(())
     } else {
@@ -1180,7 +1176,7 @@ pub(super) fn can_discard_journal(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// Update from library needs the damaged-copy banner that offers it.
-pub(super) fn damaged_update_offered(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn damaged_update_offered(m: &Whole) -> Result<(), Text> {
     if m.lens::<start::State>().damaged_update_offered() {
         Ok(())
     } else {
@@ -1189,7 +1185,7 @@ pub(super) fn damaged_update_offered(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// The recovery dialog's answers need the dialog.
-pub(super) fn recovery_open(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn recovery_open(m: &Whole) -> Result<(), Text> {
     if matches!(m.dialog(), Some(crate::shell::Dialog::Recovery { .. })) {
         Ok(())
     } else {
@@ -1197,7 +1193,7 @@ pub(super) fn recovery_open(m: &ShellModel) -> Result<(), Text> {
     }
 }
 
-pub(super) fn wizard_open(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn wizard_open(m: &Whole) -> Result<(), Text> {
     if m.lens::<start::State>().wizard().is_some() {
         Ok(())
     } else {
@@ -1205,7 +1201,7 @@ pub(super) fn wizard_open(m: &ShellModel) -> Result<(), Text> {
     }
 }
 
-pub(super) fn first_run_open(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn first_run_open(m: &Whole) -> Result<(), Text> {
     if m.lens::<start::State>().first_run().is_some() {
         Ok(())
     } else {
@@ -1214,7 +1210,7 @@ pub(super) fn first_run_open(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// The property grid's actions need a project; the grid's own controls also need the pane.
-pub(super) fn grid_shown(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn grid_shown(m: &Whole) -> Result<(), Text> {
     project_open(m)?;
     if m.lens::<properties::State>().properties_shown() {
         Ok(())
@@ -1224,13 +1220,13 @@ pub(super) fn grid_shown(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// A grid action that may commit: a writable project with the pane shown.
-pub(super) fn grid_writable(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn grid_writable(m: &Whole) -> Result<(), Text> {
     writable(m)?;
     grid_shown(m)
 }
 
 /// The find pane's own controls need the pane.
-pub(super) fn find_shown(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn find_shown(m: &Whole) -> Result<(), Text> {
     project_open(m)?;
     if m.find_shown() {
         Ok(())
@@ -1240,14 +1236,14 @@ pub(super) fn find_shown(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// A replace: a writable project with the find pane shown.
-pub(super) fn find_writable(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn find_writable(m: &Whole) -> Result<(), Text> {
     writable(m)?;
     find_shown(m)
 }
 
 /// The card's buttons: the card sits in the property grid or the find pane, so one of them is shown; an import card
 ///  is a window of its own and needs neither.
-pub(super) fn card_shown(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn card_shown(m: &Whole) -> Result<(), Text> {
     project_open(m)?;
     // The Preview tab shows every card: a table card is in its navigator.
     if m.lens::<properties::State>().properties_shown()
@@ -1262,14 +1258,14 @@ pub(super) fn card_shown(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// Apply on the card: a writable project with the property grid or the find pane shown, or an import card open.
-pub(super) fn card_writable(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn card_writable(m: &Whole) -> Result<(), Text> {
     writable(m)?;
     card_shown(m)
 }
 
 /// `navigator.apply`: a writable project with the Pages pane's reorder card, the Messages pane's
 /// quick-fix card or a navigator's table card on show.
-pub(super) fn reorder_card(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn reorder_card(m: &Whole) -> Result<(), Text> {
     writable(m)?;
     if m.lens::<properties::State>()
         .property_grid()
@@ -1290,7 +1286,7 @@ pub(super) fn reorder_card(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// `table.resolve` and `table.drop`: a writable project with a table card on show.
-pub(super) fn table_card(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn table_card(m: &Whole) -> Result<(), Text> {
     writable(m)?;
     if m.table_gesture().is_some() {
         Ok(())
@@ -1300,7 +1296,7 @@ pub(super) fn table_card(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// View ▸ Clear highlights: a highlight is shown.
-pub(super) fn has_highlights(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn has_highlights(m: &Whole) -> Result<(), Text> {
     project_open(m)?;
     if m.highlights().is_empty() {
         Err(key!("reason-no-highlights").into())
@@ -1310,13 +1306,13 @@ pub(super) fn has_highlights(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// The page reorder actions: a writable project with pages.
-pub(super) fn pages_writable(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn pages_writable(m: &Whole) -> Result<(), Text> {
     writable(m)?;
     has_pages(m)
 }
 
 /// Copy and Copy tag list: a page is shown and something is selected (a read-only project copies too).
-pub(super) fn selection_shown(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn selection_shown(m: &Whole) -> Result<(), Text> {
     page_shown(m)?;
     if m.selection().is_empty() {
         Err(key!("reason-nothing-selected").into())
@@ -1327,7 +1323,7 @@ pub(super) fn selection_shown(m: &ShellModel) -> Result<(), Text> {
 
 /// Edit ▸ Delete (M39): an editable page with something selected; it deletes the canvas selection only (a navigator's
 /// rows have their own Delete, `table.clear`), so with nothing selected it is disabled for that reason, as Cut is.
-pub(super) fn editable_selection(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn editable_selection(m: &Whole) -> Result<(), Text> {
     // In a station's view Delete takes out what stands under the cursor: a module, a valve.
     if m.lens::<plc::State>().station_tab().is_some() {
         writable(m)?;
@@ -1357,7 +1353,7 @@ pub(super) fn editable_selection(m: &ShellModel) -> Result<(), Text> {
 
 /// Save as macro…: a page on show with something selected (a window macro) or pages
 /// marked in the Pages navigator (a page macro).
-pub(super) fn macro_scope_shown(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn macro_scope_shown(m: &Whole) -> Result<(), Text> {
     page_shown(m)?;
     if m.selection().is_empty() && m.navigator().marked().is_empty() {
         Err(key!("reason-nothing-selected").into())
@@ -1367,14 +1363,14 @@ pub(super) fn macro_scope_shown(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// Cut and Duplicate: an editable page with something selected.
-pub(super) fn selection_editable(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn selection_editable(m: &Whole) -> Result<(), Text> {
     editable_page(m)?;
     selection_shown(m)
 }
 
 /// Move to page: an editable page with symbols among its selection; with none, it says to select them (a move takes
 /// the selected symbols only).
-pub(super) fn symbols_selected(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn symbols_selected(m: &Whole) -> Result<(), Text> {
     editable_page(m)?;
     let symbols = m
         .canvas()
@@ -1387,7 +1383,7 @@ pub(super) fn symbols_selected(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// An editable page whose selection is shown and holds no tube: a cable's cores are wires (Cable…).
-pub(super) fn cable_wires(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn cable_wires(m: &Whole) -> Result<(), Text> {
     editable_page(m)?;
     // Nothing selected says what to select.
     match selection_shown(m) {
@@ -1404,7 +1400,7 @@ pub(super) fn cable_wires(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// The keymap editor's controls need the keyboard shortcuts dialog.
-pub(super) fn keymap_editor_open(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn keymap_editor_open(m: &Whole) -> Result<(), Text> {
     if matches!(m.dialog(), Some(crate::shell::Dialog::Shortcuts)) {
         Ok(())
     } else {
@@ -1413,7 +1409,7 @@ pub(super) fn keymap_editor_open(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// The paste choice card's choices need the card and a writable project.
-pub(super) fn paste_choice_open(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn paste_choice_open(m: &Whole) -> Result<(), Text> {
     writable(m)?;
     if matches!(
         m.lens::<properties::State>()
@@ -1429,7 +1425,7 @@ pub(super) fn paste_choice_open(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// Export PDF's own step: the choice of pages while its dialog is open.
-pub(super) fn export_pdf_dialog_open(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn export_pdf_dialog_open(m: &Whole) -> Result<(), Text> {
     project_open(m)?;
     if matches!(
         m.dialog(),
@@ -1444,7 +1440,7 @@ pub(super) fn export_pdf_dialog_open(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// The print pre-dialog's own steps.
-pub(super) fn print_dialog_open(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn print_dialog_open(m: &Whole) -> Result<(), Text> {
     project_open(m)?;
     if m.lens::<outputs::State>().print_dialog().is_some() {
         Ok(())
@@ -1454,7 +1450,7 @@ pub(super) fn print_dialog_open(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// The part selection dialog's own actions need the dialog.
-pub(super) fn part_dialog_open(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn part_dialog_open(m: &Whole) -> Result<(), Text> {
     project_open(m)?;
     if matches!(
         m.dialog(),
@@ -1468,7 +1464,7 @@ pub(super) fn part_dialog_open(m: &ShellModel) -> Result<(), Text> {
 
 /// Replace part… and Replace in this project… (doc 07 §5.11): a project open and writable; in Parts on a part, one this
 /// project uses; else a device selected, as Choose part… takes it.
-pub(super) fn part_replaceable(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn part_replaceable(m: &Whole) -> Result<(), Text> {
     if m.project_session().is_none() {
         return Err(key!("reason-no-project").into());
     }
@@ -1488,7 +1484,7 @@ pub(super) fn part_replaceable(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// Add to a device… on a part of Parts (doc 07 §5.11): a project open and writable, a part open in Parts.
-pub(super) fn part_addable(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn part_addable(m: &Whole) -> Result<(), Text> {
     if m.project_session().is_none() {
         return Err(key!("reason-no-project").into());
     }
@@ -1504,7 +1500,7 @@ pub(super) fn part_addable(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// Parts is shown (doc 07 §5).
-pub(super) fn parts_shown(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn parts_shown(m: &Whole) -> Result<(), Text> {
     if m.lens::<parts::State>().parts_place().is_some() {
         Ok(())
     } else {
@@ -1514,12 +1510,12 @@ pub(super) fn parts_shown(m: &ShellModel) -> Result<(), Text> {
 
 /// Parts' drawing: while Parts shows, and from a page whose project he can write, where a placed box's Arrange its
 /// box… and the device browser's Arrange… open Parts on that part's box first.
-pub(super) fn parts_drawing(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn parts_drawing(m: &Whole) -> Result<(), Text> {
     parts_shown(m).or_else(|_| writable(m))
 }
 
 /// New part…: Parts over the libraries alone (no project), else a writable project.
-pub(super) fn parts_writable(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn parts_writable(m: &Whole) -> Result<(), Text> {
     if m.lens::<parts::State>().parts_without_project() {
         Ok(())
     } else {
@@ -1528,7 +1524,7 @@ pub(super) fn parts_writable(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// The open sheet of Parts, over the libraries alone or in a writable project.
-fn open_sheet(m: &ShellModel) -> Result<&crate::shell::parts_place_state::OpenSheet, Text> {
+fn open_sheet(m: &Whole) -> Result<&crate::shell::parts_place_state::OpenSheet, Text> {
     parts_writable(m)?;
     m.lens::<parts::State>()
         .parts_place()
@@ -1537,7 +1533,7 @@ fn open_sheet(m: &ShellModel) -> Result<&crate::shell::parts_place_state::OpenSh
 }
 
 /// The open part is the person's to change: his own, or new.
-pub(super) fn part_editable(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn part_editable(m: &Whole) -> Result<(), Text> {
     if open_sheet(m)?.editable() {
         Ok(())
     } else {
@@ -1547,7 +1543,7 @@ pub(super) fn part_editable(m: &ShellModel) -> Result<(), Text> {
 
 /// A field may be typed: on the drawing, the symbol's short sheet (refused in words where the symbol is not his); else
 /// the open part's, where it is his to change.
-pub(super) fn field_editable(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn field_editable(m: &Whole) -> Result<(), Text> {
     if m.lens::<parts::State>().symbol_editor().is_some() {
         return Ok(());
     }
@@ -1558,7 +1554,7 @@ pub(super) fn field_editable(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// The parts selected together are all the person's to change (a starter part among them refuses, naming it).
-fn many_editable(m: &ShellModel) -> Result<(), Text> {
+fn many_editable(m: &Whole) -> Result<(), Text> {
     parts_writable(m)?;
     let not_his = m
         .lens::<parts::State>()
@@ -1576,7 +1572,7 @@ fn many_editable(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// Export as a table…: several parts selected, or a part open that is saved.
-pub(super) fn part_exportable(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn part_exportable(m: &Whole) -> Result<(), Text> {
     let place = m
         .lens::<parts::State>()
         .parts_place()
@@ -1590,7 +1586,7 @@ pub(super) fn part_exportable(m: &ShellModel) -> Result<(), Text> {
 
 /// Save: the open part is his to change and was changed (a new part always is); on the drawing, the symbol is his
 /// (what it has left to do, Save says above the drawing).
-pub(super) fn part_savable(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn part_savable(m: &Whole) -> Result<(), Text> {
     if let Some(editor) = m.lens::<parts::State>().symbol_editor() {
         return match &editor.locked {
             Some(why) => Err(ew_api::Text::bare(ew_api::TextArg::Plain(why.clone()))),
@@ -1654,7 +1650,7 @@ impl SaveFront {
 /// What Save saves: what is in front of the person. The drawing while Parts shows it; Parts' sheet while it holds
 /// something to save (Parts' own Save would act, [`part_savable`]); else the project, as with nothing changed on the
 /// sheet. One rule for the action, its label and whether it is enabled.
-pub(crate) fn save_front(m: &ShellModel) -> SaveFront {
+pub(crate) fn save_front(m: &Whole) -> SaveFront {
     if m.lens::<parts::State>().symbol_editor().is_some() {
         SaveFront::Drawing
     } else if m.lens::<parts::State>().parts_place().is_some() && part_savable(m).is_ok() {
@@ -1665,7 +1661,7 @@ pub(crate) fn save_front(m: &ShellModel) -> SaveFront {
 }
 
 /// Discard: the open part was changed since it was opened or saved; on the drawing, the symbol.
-pub(super) fn part_changed(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn part_changed(m: &Whole) -> Result<(), Text> {
     if let Some(editor) = m.lens::<parts::State>().symbol_editor() {
         return if editor.dirty() {
             Ok(())
@@ -1696,7 +1692,7 @@ pub(super) fn part_changed(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// Make my own from it: the open part is not his; on the drawing, the symbol.
-pub(super) fn part_not_mine(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn part_not_mine(m: &Whole) -> Result<(), Text> {
     if let Some(editor) = m.lens::<parts::State>().symbol_editor() {
         return match editor.locked {
             Some(_) => Ok(()),
@@ -1710,7 +1706,7 @@ pub(super) fn part_not_mine(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// Keep in my parts: the open part is only in this project.
-pub(super) fn part_only_here(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn part_only_here(m: &Whole) -> Result<(), Text> {
     match open_sheet(m)?.lives {
         ew_api::parts::Lives::OnlyHere if !m.lens::<parts::State>().parts_without_project() => Ok(()),
         _ => Err(key!("reason-part-keep").into()),
@@ -1718,7 +1714,7 @@ pub(super) fn part_only_here(m: &ShellModel) -> Result<(), Text> {
 }
 
 /// Remove…: the open part is in My parts, or only in this project and used by no device.
-pub(super) fn part_removable(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn part_removable(m: &Whole) -> Result<(), Text> {
     let open = open_sheet(m)?;
     match open.lives {
         ew_api::parts::Lives::Mine => Ok(()),
@@ -1739,7 +1735,7 @@ pub(super) fn part_removable(m: &ShellModel) -> Result<(), Text> {
 
 /// Edit frame: the project can be written and a page is in view whose frame the project holds ("Open a page: a frame
 /// is changed on a page that prints it").
-pub(super) fn frame_editable(m: &ShellModel) -> Result<(), Text> {
+pub(super) fn frame_editable(m: &Whole) -> Result<(), Text> {
     writable(m)?;
     if m.canvas().is_none() {
         return Err(key!("reason-frame-open-page").into());

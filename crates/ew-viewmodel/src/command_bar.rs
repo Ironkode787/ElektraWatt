@@ -21,7 +21,7 @@ use crate::shell::pages;
 use crate::shell::parts;
 use crate::shell::schematic;
 use crate::shell::start;
-use crate::shell::{Frame, ShellModel};
+use crate::shell::{Frame, ShellModel, Whole};
 use crate::strings;
 use crate::strings::Key;
 use crate::tools::{self, Ghost};
@@ -124,7 +124,7 @@ impl Tab {
 
 /// Why `tab` is greyed in the state of `model` (no project is open for a tab that needs one; over the symbol editor,
 /// whose bar has its one tab, none is greyed); `None` while it can be chosen.
-pub fn tab_reason(model: &ShellModel, tab: Tab) -> Option<&'static str> {
+pub fn tab_reason(model: &Whole, tab: Tab) -> Option<&'static str> {
     (tab.needs_project() && !model.has_project() && model.lens::<parts::State>().symbol_editor().is_none())
         .then(|| strings::text(key!("reason-tab-needs-project")))
 }
