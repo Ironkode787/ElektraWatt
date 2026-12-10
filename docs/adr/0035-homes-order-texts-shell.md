@@ -310,9 +310,9 @@ on. A later package that writes into this ADR takes the next amendment's number.
    4. a job's end: `later`;
    5. a thing that reads no field of the model (a type, a constant, a word, a function of its arguments alone)
       used by two areas or the frame: down into the frame's shared modules, with the items of its area it needs,
-      its users' paths changing with it (of the 45 items that frame files and other areas name, 15 need one to
-      seven others by a textual count: `StationDraft` takes `StationKind`, parts' `Origin` takes `PartChooser`,
-      cabinet's `CabinetCard` takes `chip_words`). A builder tells
+      its users' paths changing with it (of about 45 items that frame files and other areas name, about 15 need one
+      to seven others by a textual count: `StationDraft` takes `StationKind`, parts' `Origin` takes `PartChooser`,
+      cabinet's `new_location_field` takes `NEW_LOCATION`). A builder tells
       it from the item: a function by its body never naming `self`; a type, a constant or a word by holding no
       field of the model, and no function of it taking the model;
    6. everything else: the callee stays in its area, and the area offers it on `Whole`, in its face
