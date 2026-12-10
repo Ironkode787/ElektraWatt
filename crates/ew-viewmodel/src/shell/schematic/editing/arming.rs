@@ -260,7 +260,9 @@ impl Area<State> {
                         again.insert("symbol".to_owned(), json!(copy));
                         self.act_place_pick(&again)
                     }
-                    Err(message) => Outcome::Failed { message },
+                    Err(why) => Outcome::Failed {
+                        message: crate::strings::render(&why),
+                    },
                 };
             }
             return Outcome::Failed {

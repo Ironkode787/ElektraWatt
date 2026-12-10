@@ -229,8 +229,10 @@ impl Area<State> {
         };
         self.tools.picker = None;
         let back = self.current_folio().map(str::to_owned);
-        if let Err(message) = self.new_page_with_grid(json!({"num": num, "den": den}), None) {
-            return Outcome::Failed { message };
+        if let Err(why) = self.new_page_with_grid(json!({"num": num, "den": den}), None) {
+            return Outcome::Failed {
+                message: crate::strings::render(&why),
+            };
         }
         // The canvas and the tool's context follow the new page now, so the placement's tool is not escaped by it.
         self.sync_views();
