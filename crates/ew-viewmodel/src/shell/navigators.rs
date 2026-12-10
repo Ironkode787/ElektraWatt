@@ -1394,7 +1394,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// Navigator → canvas (doc 16 §5.4): the window selection becomes the marked rows' drawables on the shown page, else their
     /// records; the page is never switched; the drawables elsewhere become the chips.
     fn apply_marks(&mut self, kind: NavKind) {
@@ -1727,7 +1727,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// `navigator.row {kind, key?, step?, to?, extend?}`: moves the cursor (a `key` under a collapsed node expands its
     /// path); `extend` marks the range from the anchor to the new cursor in visible order (Shift+Up,
     /// Shift+Down, Shift+click).
@@ -1797,7 +1797,9 @@ impl ShellModel {
         self.apply_marks(kind);
         out
     }
+}
 
+impl ShellModel {
     /// `navigator.open {kind, key?, column?, new_tab?}`: opens a row's target in the focused tab as a jump (a page row its
     /// page; a device row the page of its first drawable with its drawables there selected); a node without a target
     /// toggles. On a link cell that names another thing than the row (`column`, else the table's cursor cell), it goes
@@ -1960,7 +1962,9 @@ impl ShellModel {
         self.chips.clear();
         Outcome::Done
     }
+}
 
+impl Whole {
     /// `navigator.select {kind, keys, add?}`: marks the rows (`add`: to the marked ones) and synchronises the selection.
     pub(crate) fn act_navigator_select(&mut self, p: &Map<String, Value>) -> Outcome {
         let kind = or_return!(self.open_kind(p));

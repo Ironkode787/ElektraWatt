@@ -1108,7 +1108,7 @@ pub fn canvas_menu(model: &ShellModel, spot: MenuSpot, at: Option<(i64, i64)>) -
 pub const PASTE: [&str; 2] = ["edit.paste_clip", "edit.paste_in_place"];
 
 /// The context menu of the Pages tree's row `row`: on a page, what the Page tab offers for it
-/// (`ShellModel::page_row_fits`); elsewhere what the project can gain there, New page… (its folio proposed after the
+/// (`Whole::page_row_fits`); elsewhere what the project can gain there, New page… (its folio proposed after the
 /// row's section's last page) and New section…. Each
 /// in the state of `model` (disabled with its reason in a read-only project).
 pub fn pages_tree_menu(model: &ShellModel, row: &crate::shell::ShownRow) -> Vec<ActionItem> {

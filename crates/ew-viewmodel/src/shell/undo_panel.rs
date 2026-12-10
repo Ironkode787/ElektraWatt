@@ -11,7 +11,7 @@
 //!
 //! **Context restore.** [`Frame::take_context`] runs before every action; [`Frame::keep_contexts`] after it
 //! keeps that context under the revision of every history entry the action committed (same project session only).
-//! Undo and redo record the revision of the step they cross and the pages it changed; [`ShellModel::restore_context`]
+//! Undo and redo record the revision of the step they cross and the pages it changed; [`Whole::restore_context`]
 //! then opens that step's page in the focused tab as a jump (one back-history entry), sets its viewport (a fitted view
 //! fits again) and selects the items of its selection that still exist (`select.set`'s resolution), or, where the step
 //! was made from a page it did not change, keeps the page on show when the step changed it and else opens the first
@@ -384,7 +384,7 @@ impl Whole {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// After an undo or redo that crossed `step` (the revision it was committed at and the folios of the pages it
     /// changed): shows the page it changed ([`Self::restore_context`]), unless Undo to here walks (it shows the last
     /// step's only).
@@ -419,7 +419,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// After an undo or redo of the step committed at `rev`, which changed the pages `pages` (folios): the page the step
     /// changed is shown. The context kept under `rev` comes back (the page as a jump if it still exists, its viewport,
     /// and the items of its selection that still exist) when its page is one the step changed, or no page the step

@@ -205,7 +205,9 @@ impl ShellModel {
         }
         out
     }
+}
 
+impl Whole {
     /// A fluid line's medium entries: Medium `<name>` for each medium of the project, checked for the medium its net
     /// carries (`fluid.set_medium` on the line), then New medium….
     fn medium_entries(&self, line: Uuid, out: &mut Vec<ActionItem>) {
@@ -225,7 +227,9 @@ impl ShellModel {
             .usual_medium_entries("connection/derived.medium", session, out);
         out.extend(self.menu_item("fluid.medium_new"));
     }
+}
 
+impl ShellModel {
     /// The item of action `id` in the present state, with no parameters.
     pub(crate) fn menu_item(&self, id: &str) -> Option<ActionItem> {
         actions::find(id).map(|m| actions::item_of(m, self))
@@ -235,7 +239,9 @@ impl ShellModel {
     fn heading(&self, label: String) -> Option<ActionItem> {
         actions::find("props.focus").map(|m| actions::heading(m, self, label))
     }
+}
 
+impl Whole {
     /// The item of action `id` aimed by `params`, labelled `label`, enabled as the action is with them.
     /// What a finding asks the person to do, where the window can take him there: a cable without a part,
     /// Choose a cable type… (its part dialog); a cable without a length, Type the length… (its Length row). The
@@ -280,7 +286,9 @@ impl ShellModel {
             _ => None,
         }
     }
+}
 
+impl ShellModel {
     pub(crate) fn aimed(&self, id: &str, params: Value, label: String) -> Option<ActionItem> {
         let meta = actions::find(id)?;
         let mut i = actions::item_of(meta, self);
@@ -441,7 +449,7 @@ impl ShellModel {
     }
 
     /// A valve terminal's box: drawn as its positions, the cell at `at` (the sheet point the menu was opened
-    /// at), or on its body each position, under a heading "Position 2: empty", with [`Self::position_entries`]; a free box
+    /// at), or on its body each position, under a heading "Position 2: empty", with [`Whole::position_entries`]; a free box
     /// on a fluid page offers Draw as slots. Whether the box is drawn as its positions (its menu then lists no position
     /// of the device's own).
     fn terminal_box_entries(
@@ -489,7 +497,9 @@ impl ShellModel {
         }
         true
     }
+}
 
+impl Whole {
     /// The entries of one position of a valve terminal drawn as its positions: Fill position n… (empty), Replace… (a
     /// valve or a blanking plate), Empty and Blanking plate.
     fn position_entries(&self, terminal: Uuid, cell: &ew_api::output::SlotCell, out: &mut Vec<ActionItem>) {
@@ -532,7 +542,9 @@ impl ShellModel {
                 }),
         );
     }
+}
 
+impl ShellModel {
     /// What a device offers, on the page and on a navigator's row alike: on a coil Add contact per free
     /// contact; on the page's contact Go to coil; on the page's symbol Join device… where another device can take it;
     /// Choose part…; on the page's box of a part Arrange its box…, on another of its symbols Draw a symbol like this one…; on the
@@ -644,7 +656,7 @@ impl ShellModel {
     ///   its first placement's function and symbol, Properties of selection.
     /// - **A PLC channel:** Go to its place, Properties of selection.
     /// - **A cable:** Cable… on its wires, Go to its first wire.
-    /// - **A page** (the Pages table's row; the tree's in `command_bar::pages_tree_menu`): [`Self::page_row_fits`].
+    /// - **A page** (the Pages table's row; the tree's in `command_bar::pages_tree_menu`): [`Whole::page_row_fits`].
     pub(crate) fn row_fits(&self, kind: NavKind, node: &NavNode) -> Vec<ActionItem> {
         let mut out = Vec::new();
         match (kind, node.role, node.records.first().copied()) {
@@ -843,7 +855,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// Context menu entries for a row in the Project Structure navigator (`aspect:*`, `StructureNode`,
     /// `LayoutSpace`, `Section`, `Page`).
     fn structure_row_fits(&self, node: &NavNode, out: &mut Vec<ActionItem>) {
@@ -1101,7 +1113,9 @@ impl ShellModel {
         let label = strings::text(key!("action-plc-instrument-list")).to_owned();
         out.extend(self.aimed("plc.instrument_list", json!({ "config": cfg.to_string() }), label));
     }
+}
 
+impl ShellModel {
     /// A device's fluid actions, on its row and on its symbol alike (doc 11 §7,; `Session::fluid_menu`): on a
     /// valve terminal Generate overview… (FR-FLU-033); on a valve module Add valve at each blank or empty position (the
     /// part of its other valves, else the libraries' valve; `fluid.valve_add` puts its symbol on the pointer) and Blank
@@ -1260,7 +1274,9 @@ impl ShellModel {
             );
         }
     }
+}
 
+impl Whole {
     /// The entry of solenoid `s` of valve `device`, on the valve's symbol, its rows and its coil's row alike: a terminal
     /// valve's Go to output or its plug pin (never Draw solenoid); a stand-alone valve's Go to solenoid 14
     /// where its coil is drawn, else Draw solenoid 14 on this page… while an electrical page is in front,
@@ -1344,7 +1360,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// The row of a valve's coil in the Devices list (it offered Location… only): its solenoid's entry
     /// ([`Self::solenoid_entry`]) and Go to the valve, as the coil's own symbol offers; nothing for another function.
     fn coil_row_entries(&self, function: Uuid, out: &mut Vec<ActionItem>) {
@@ -1378,7 +1394,9 @@ impl ShellModel {
         let label = strings::format(key!("canvas-valve-go"), &[&tag]);
         out.extend(self.aimed("nav.show", params, label));
     }
+}
 
+impl ShellModel {
     /// A fluid device's medium: a source chooses it, Medium: `<medium>` for each medium of the project (its
     /// own checked, through its Properties row `device/derived.medium`), then New medium…; any other fluid device names
     /// each medium its ports carry, or that one carries none, each opening its Properties, where the port rows say from
@@ -1421,7 +1439,9 @@ impl ShellModel {
             }
         }
     }
+}
 
+impl Whole {
     /// Delete on a Devices row: `navigator.delete`, greyed
     /// with `edit.delete`'s words where it refuses the device: a strip whose terminal is still drawn, the first in strip
     /// order, and its page.
@@ -1472,7 +1492,7 @@ impl ShellModel {
     /// properties, New page…, then by the row: on a drawn page Copy pages… and Delete page; on a generated page Delete
     /// report block “<name>” (<folios>), which deletes the block its page is of; on a section's divider page Delete
     /// greyed with the reason (it goes with its section). On a row of a marking of several rows, the marking's entries
-    /// instead ([`ShellModel::marking_fits`]).
+    /// instead ([`Whole::marking_fits`]).
     pub(crate) fn page_row_fits(&self, key: &str, out: &mut Vec<ActionItem>) {
         let rows = self.page_rows();
         let row = crate::navigator::PageNavigator::page_of(key, rows).map(|i| &rows[i]);

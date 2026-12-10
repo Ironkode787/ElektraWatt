@@ -526,7 +526,9 @@ impl ShellModel {
         }
         self.end_editing_tool();
     }
+}
 
+impl Whole {
     /// Ends an editing tool (Wire, Place, Change symbol, and the part-4b Text, Text edit, Graphic, Wire marker,
     /// Structure box and part-5 Image tools): Select takes over, the selection survives. Such a tool holds what it
     /// was armed with (a function, a symbol copy, a page, the copies it embeds), which a page or tab change leaves
@@ -1196,7 +1198,9 @@ impl ShellModel {
             }
         }
     }
+}
 
+impl Whole {
     /// After a committed command of the layout (`done`): the device it placed, the quiet pick stack under the drop
     /// point, the layout's announcement, and a moved placement selected.
     fn layout_committed(&mut self, done: bool, layout: &crate::tools::LayoutCommit) {
@@ -1518,7 +1522,7 @@ impl Whole {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// After a committed placement of the schematic Place tool: the representations the page tables
     /// hold now and did not before the commit are the selection, one selection change; the tool stays armed.
     pub(super) fn after_place(&mut self) {
@@ -1559,7 +1563,9 @@ impl ShellModel {
         self.tools.selection_announced = Some((self.revision(), strings::generation(), text.clone()));
         self.tools.announcement = Some(text);
     }
+}
 
+impl Whole {
     /// Words the selection's announcement again at another revision or in another language while the live region
     /// still holds it (a rename in Properties keeps the selection); the end of every dispatch.
     pub(super) fn sync_selection_announcement(&mut self) {

@@ -38,6 +38,7 @@ use super::forms::{Field, FormDialog, Spec, field, text_param};
 use super::{Dialog, Outcome, ShellModel};
 use crate::key;
 use crate::shell::Frame;
+use crate::shell::whole::Whole;
 use crate::strings;
 
 mod pages;
@@ -864,7 +865,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// New page's Place choices in words: "After 103 Wiring", the page the folio of that place stands after (the
     /// folio in the field while the place is chosen, else the proposal for it), so that the choice and the line under
     /// the folio always name the same page; "First in section 1 …" where none comes before it; and "At the end of
