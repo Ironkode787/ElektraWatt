@@ -66,7 +66,7 @@ type Thumbnail = Arc<MacroThumbnail>;
 
 /// The shell's macro state: the detail of the Macros navigator's cursor row, the variables of the next save.
 #[derive(Default, Debug)]
-pub(crate) struct MacroState {
+pub(super) struct MacroState {
     /// The cursor row's key, its detail (`None`: no macro row) and its thumbnail (`None`: none drawn).
     detail: Option<(String, Option<Arc<MacroDetail>>, Option<Thumbnail>)>,
     /// The variables Make variable remembered.
@@ -450,7 +450,7 @@ impl Area<State> {
 
     /// Drops what reads the libraries (after a library write): the tables of the Macros and Libraries navigators and
     /// the detail; the next sync fetches them again.
-    pub(in crate::shell) fn libraries_changed(&mut self) {
+    pub(super) fn libraries_changed(&mut self) {
         self.tools.catalogue = None;
         self.tools.shapes = None;
         for k in [NavKind::Macros, NavKind::Libraries] {

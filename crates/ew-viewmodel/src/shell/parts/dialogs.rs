@@ -73,7 +73,7 @@ impl PartsCardOrigin {
     }
 
     /// The macro's insertion that the card is for.
-    pub fn macro_insert(&self) -> Option<&MacroInsert> {
+    pub(in crate::shell) fn macro_insert(&self) -> Option<&MacroInsert> {
         match self {
             PartsCardOrigin::Macro(insert) => Some(insert),
         }

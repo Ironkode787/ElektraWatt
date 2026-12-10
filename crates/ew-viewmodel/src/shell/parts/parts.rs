@@ -388,7 +388,7 @@ impl Area<State> {
     }
 
     /// The shown row of the set as its sheet reads it, and its Ready for.
-    pub(in crate::shell) fn set_row_shown(&mut self) {
+    pub(super) fn set_row_shown(&mut self) {
         let (Some(session), Some(place)) = self.parts_session_mut() else {
             return;
         };
@@ -456,7 +456,7 @@ impl Area<State> {
 
     /// The end of an EPLAN parts file's read: its set in the place, with how many of its parts the open project holds a
     /// copy of and how many of those would change.
-    pub(in crate::shell) fn eplan_set_read(
+    fn eplan_set_read(
         &mut self,
         name: &str,
         input: catalog::ImportInput,
@@ -510,7 +510,7 @@ impl Area<State> {
 
     /// Save of the set (Save n to My parts): its new and changed parts written into My parts, read again as My parts is
     /// now; a table's map saved for its source. The list then shows My parts.
-    pub(crate) fn save_set(&mut self) -> Outcome {
+    pub(super) fn save_set(&mut self) -> Outcome {
         let Some(shown) = self.import_set() else {
             return Outcome::refused(key!("reason-no-import-set"));
         };
@@ -573,7 +573,7 @@ impl Area<State> {
     }
 
     /// Discard of the set: it goes, nothing of it saved; the list shows All again.
-    pub(crate) fn discard_set(&mut self) -> Outcome {
+    pub(super) fn discard_set(&mut self) -> Outcome {
         if let Some(place) = self.parts_place.as_deref_mut() {
             place.set = None;
             if place.scope == ew_api::parts::PartScope::Import {
@@ -856,7 +856,7 @@ impl Area<State> {
 
 /// An EPLAN parts file's read, for its end (`eplan_set_read` of parts' lens): the set against My parts, the file read
 /// for the open project's copies, and the function definitions it was read with.
-pub(in crate::shell) struct EplanRead {
+struct EplanRead {
     set: catalog::PartsImport,
     held: Option<catalog::PartsImport>,
     fndefs: eplan::FndefMap,
@@ -875,7 +875,7 @@ impl Area<State> {
     }
 
     /// The part copy of device `device`'s own part; `None` without a project or a part of its own.
-    pub fn device_part(&self, device: ew_api::output::Uuid) -> Option<ew_api::output::Uuid> {
+    pub(crate) fn device_part(&self, device: ew_api::output::Uuid) -> Option<ew_api::output::Uuid> {
         self.project.as_ref()?.session.device_part(device)
     }
 }

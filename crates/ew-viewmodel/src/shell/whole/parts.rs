@@ -38,7 +38,7 @@ impl Whole {
         self.lens_mut::<parts::State>().arm_macro(key)
     }
     /// parts' `arrange_box`.
-    pub(crate) fn arrange_box(&mut self, part: Option<&str>) -> Outcome {
+    pub(in crate::shell) fn arrange_box(&mut self, part: Option<&str>) -> Outcome {
         self.lens_mut::<parts::State>().arrange_box(part)
     }
     /// parts' `ask_symbol_discard`.
@@ -46,7 +46,7 @@ impl Whole {
         self.lens_mut::<parts::State>().ask_symbol_discard(action, params)
     }
     /// parts' `command_refused`.
-    pub(crate) fn command_refused(&mut self, e: &ew_api::CmdError, out: Outcome) -> Outcome {
+    pub(in crate::shell) fn command_refused(&mut self, e: &ew_api::CmdError, out: Outcome) -> Outcome {
         self.lens_mut::<parts::State>().command_refused(e, out)
     }
     /// parts' `device_part_card`.
@@ -62,7 +62,7 @@ impl Whole {
         self.lens::<parts::State>().drawing_sample_tag()
     }
     /// parts' `enter_place`.
-    pub(crate) fn enter_place(&mut self) {
+    pub(in crate::shell) fn enter_place(&mut self) {
         self.lens_mut::<parts::State>().enter_place()
     }
     /// parts' `import_set`.
@@ -110,11 +110,15 @@ impl Whole {
         self.lens::<parts::State>().many_sheet()
     }
     /// parts' `new_page_with_grid`.
-    pub(crate) fn new_page_with_grid(&mut self, grid: Value, title: Option<String>) -> Result<(), String> {
+    pub(in crate::shell) fn new_page_with_grid(
+        &mut self,
+        grid: Value,
+        title: Option<String>,
+    ) -> Result<(), String> {
         self.lens_mut::<parts::State>().new_page_with_grid(grid, title)
     }
     /// parts' `open_at_lack`.
-    pub(crate) fn open_at_lack(&mut self, lack: PartLack, origin: Option<Origin>) -> Outcome {
+    pub(in crate::shell) fn open_at_lack(&mut self, lack: PartLack, origin: Option<Origin>) -> Outcome {
         self.lens_mut::<parts::State>().open_at_lack(lack, origin)
     }
     /// parts' `open_report_map`.
@@ -130,7 +134,7 @@ impl Whole {
         self.lens::<parts::State>().open_stock_place()
     }
     /// parts' `page_words`.
-    pub(crate) fn page_words(&self, page: Uuid) -> Option<String> {
+    pub(in crate::shell) fn page_words(&self, page: Uuid) -> Option<String> {
         self.lens::<parts::State>().page_words(page)
     }
     /// parts' `part_bus_symbol`.
@@ -178,7 +182,7 @@ impl Whole {
         self.lens::<parts::State>().reads_as_parts_table(path, input)
     }
     /// parts' `remove_part_use`.
-    pub(crate) fn remove_part_use(&mut self, index: usize) -> Outcome {
+    pub(in crate::shell) fn remove_part_use(&mut self, index: usize) -> Outcome {
         self.lens_mut::<parts::State>().remove_part_use(index)
     }
     /// parts' `stock_offers`.

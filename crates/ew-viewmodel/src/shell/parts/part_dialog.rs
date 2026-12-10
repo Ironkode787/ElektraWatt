@@ -88,7 +88,7 @@ fn drawing_words(tag: &str, d: &ew_api::part_replace::DrawnChange) -> ew_api::Te
 
 /// A new plug's description in words: `PROFIBUS DP plug, angled cable outlet, programming socket, switchable
 /// terminating resistor`, from its bus, its cable outlet, its socket and its terminating resistor.
-pub(crate) fn plug_description(draft: &ew_api::PartSheet, plug: BusPart) -> String {
+pub(super) fn plug_description(draft: &ew_api::PartSheet, plug: BusPart) -> String {
     let bus = strings::field_choice_text("function", "bus_port.bus", draft.text("bus.0.bus"));
     let mut words = vec![strings::format(key!("part-plug-description"), &[&bus])];
     words.push(
@@ -135,7 +135,7 @@ pub fn part_kind_word(kind: &str) -> String {
 }
 
 /// A draft's refusal in the window's words.
-pub(in crate::shell) fn draft_words(e: &PartDraftError) -> String {
+pub(super) fn draft_words(e: &PartDraftError) -> String {
     match e {
         PartDraftError::Refused(key) => strings::text(Key::run_time(key)).to_owned(),
         PartDraftError::Field(m) => strings::render(&m.text),
@@ -159,12 +159,7 @@ fn parse_items(list: &[String]) -> Vec<(Uuid, Uuid)> {
 
 /// A part text of the forms against an offer or a copy: `<part number> (<manufacturer>)`, with ` · <description>`,
 /// or the bare part number.
-pub(in crate::shell) fn matches_text(
-    text: &str,
-    number: &str,
-    manufacturer: &str,
-    description: &str,
-) -> bool {
+pub(super) fn matches_text(text: &str, number: &str, manufacturer: &str, description: &str) -> bool {
     let t = text.trim();
     let short = format!("{number} ({manufacturer})");
     t.eq_ignore_ascii_case(number)
@@ -172,7 +167,7 @@ pub(in crate::shell) fn matches_text(
         || t.eq_ignore_ascii_case(&format!("{short} \u{b7} {description}"))
 }
 
-pub(in crate::shell) fn draft_refusal(e: PartDraftError) -> Outcome {
+pub(super) fn draft_refusal(e: PartDraftError) -> Outcome {
     match e {
         PartDraftError::Refused(reason_key) => Outcome::Refused {
             reason: Key::run_time(reason_key).into(),
@@ -352,7 +347,7 @@ impl Area<State> {
 
     /// The devices a part's change draws otherwise, each in words ([`drawing_words`]), then why one is still drawn as
     /// before (the command's notices).
-    pub(crate) fn drawing_lines<'a>(
+    pub(super) fn drawing_lines<'a>(
         &self,
         drawn: impl IntoIterator<Item = (Uuid, &'a ew_api::part_replace::DrawnChange)>,
         kept: &[ew_api::Text],
@@ -366,7 +361,7 @@ impl Area<State> {
     /// Each device whose pins a part's change names otherwise on its pages, by its tag, with its line in words
     /// ("-103Q1 on page 103: pin 13 becomes 23, pin 14 becomes 24; the 2 wires on them, 103.6, 103.7, stay connected;
     /// its cross-references on page 103 follow"), as Save's question says it (doc 07 §5.4).
-    pub(crate) fn pin_lines<'a>(
+    pub(super) fn pin_lines<'a>(
         &self,
         pins: impl IntoIterator<Item = (Uuid, &'a ew_api::PinChange)>,
     ) -> Vec<(String, ew_api::Text)> {
@@ -413,7 +408,7 @@ impl Area<State> {
     }
 
     /// The boxes a part's change draws anew, each in words ("Drawn anew: -201A3 on page 105, …").
-    pub(crate) fn box_words(&self, boxes: &[ew_api::RedrawnBox]) -> Vec<ew_api::Text> {
+    pub(in crate::shell) fn box_words(&self, boxes: &[ew_api::RedrawnBox]) -> Vec<ew_api::Text> {
         boxes
             .iter()
             .map(|b| {
@@ -432,7 +427,7 @@ impl Area<State> {
 
     /// The bus symbols a part's change draws anew, each in words ("Drawn anew: -105A1 on page 105, its bus symbol with X1
     /// P3 added"): a line for the sockets it gains, one for those it loses, one when they only stand elsewhere.
-    pub(crate) fn symbol_words(&self, symbols: &[ew_api::RedrawnSymbol]) -> Vec<ew_api::Text> {
+    pub(super) fn symbol_words(&self, symbols: &[ew_api::RedrawnSymbol]) -> Vec<ew_api::Text> {
         let mut out = Vec::new();
         for s in symbols {
             let (tag, folio) = (self.tag_of(s.device.as_uuid()), s.folio.as_str());
@@ -460,7 +455,7 @@ impl Area<State> {
 
     /// The parts' own bus symbols a change leaves out of step, each in words ("HS-2's own bus symbol does not draw X1
     /// P3: draw it there, or use the program's symbol again"): the program never redraws them.
-    pub(crate) fn own_symbol_words(&self, gaps: &[ew_api::OwnSymbolGap]) -> Vec<ew_api::Text> {
+    pub(super) fn own_symbol_words(&self, gaps: &[ew_api::OwnSymbolGap]) -> Vec<ew_api::Text> {
         let mut out = Vec::new();
         for g in gaps {
             if !g.missing.is_empty() {
@@ -709,7 +704,7 @@ impl Area<State> {
     /// Remove part on the Part row of the added part `index` of the property grid's devices (doc 07 §5.11): their
     /// part uses without it (`fields.set` of `parts`); its functions that are neither drawn nor wired go with it, one
     /// that is drawn or wired refuses the step in words.
-    pub(crate) fn remove_part_use(&mut self, index: usize) -> Outcome {
+    pub(in crate::shell) fn remove_part_use(&mut self, index: usize) -> Outcome {
         let Some(section) = self
             .property_grid
             .sheet()
@@ -1088,7 +1083,7 @@ impl Area<State> {
 /// ("Mounts on: TS 35 × 7.5", a part by its number, [`declared_changes`]); the sections' interfaces and PLC fields as
 /// [`section_changes`] says them; the pins made again as their designations (their function template following
 /// them, unlisted); any other member by its label. `session` words a reference to a part by its number.
-pub(in crate::shell) fn card_fields(
+pub(super) fn card_fields(
     session: Option<&ew_api::Session>,
     fields: &[ew_api::FieldChange],
 ) -> Vec<(ew_api::Text, ew_api::Text, ew_api::Text)> {

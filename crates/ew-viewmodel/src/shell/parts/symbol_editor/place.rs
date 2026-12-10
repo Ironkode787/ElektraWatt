@@ -143,7 +143,7 @@ impl Area<State> {
     /// Opens `draft` as the drawing of the place, for `purpose`: the place shows over the project (entered when it was
     /// not), on its Drawing tab, with the drawing grid, Snap and the tool he left the last time; `home` is the library
     /// it is saved back to (his own, writable; `None`: My parts), `locked` why it is not his to change.
-    pub(crate) fn open_drawing(
+    pub(in crate::shell::parts) fn open_drawing(
         &mut self,
         draft: SymbolDraft,
         purpose: Drawing,
@@ -251,7 +251,7 @@ impl Area<State> {
     /// New symbol's menu (doc 07 §5.6): Like the last one (the symbol he saved last, by name), Like the selected one
     /// (Draw a symbol like this one…), and Go on with the drawing in hand; each as its `like`, its words and why it cannot be
     /// chosen now.
-    pub fn new_symbol_starts(&self) -> Vec<(&'static str, String, Option<String>)> {
+    pub(crate) fn new_symbol_starts(&self) -> Vec<(&'static str, String, Option<String>)> {
         let last = self.settings.symbols_recent.first().and_then(|address| {
             self.with_symbol_registry(|registry| {
                 let draft =
@@ -449,7 +449,7 @@ impl Area<State> {
     /// drawing of the place, as a symbol of his own: his own (My parts, or another library he can write) is changed
     /// where it lives; another reads as it is, with Make my own from it. A symbol a library holds opens as that library
     /// holds it now, whatever version the project embeds; the project's copy only where no library has it.
-    pub(crate) fn open_symbol(&mut self, address: &str) -> Outcome {
+    pub(in crate::shell::parts) fn open_symbol(&mut self, address: &str) -> Outcome {
         let prepared = self.with_symbol_registry(|registry| {
             let current = self.library_symbol_address(address, registry);
             let address = current.as_deref().unwrap_or(address);
@@ -585,7 +585,7 @@ impl Area<State> {
     }
 
     /// The libraries changed: Parts drawn with it is read again.
-    pub(crate) fn forget_drawn_parts(&self) {
+    pub(in crate::shell::parts) fn forget_drawn_parts(&self) {
         if let Some(editor) = &self.symbol_editor {
             editor.drawn_parts.replace(None);
         }
@@ -665,7 +665,7 @@ impl Area<State> {
 
     /// Make my own from it, on a drawing that is not his: the same drawing as a new symbol of his own, a key from its
     /// name, saved into My parts.
-    pub(crate) fn own_drawing(&mut self) -> Outcome {
+    pub(in crate::shell::parts) fn own_drawing(&mut self) -> Outcome {
         let Some(editor) = &mut self.symbol_editor else {
             return Outcome::refused(key!("reason-no-drawing-in-hand"));
         };
@@ -681,7 +681,7 @@ impl Area<State> {
     }
 
     /// Discard on the drawing: its changes since it was opened or saved go.
-    pub(crate) fn discard_drawing(&mut self) -> Outcome {
+    pub(in crate::shell::parts) fn discard_drawing(&mut self) -> Outcome {
         let Some(editor) = &mut self.symbol_editor else {
             return Outcome::refused(key!("reason-no-drawing-in-hand"));
         };
@@ -694,7 +694,11 @@ impl Area<State> {
 
     /// Before a way in replaces the drawing in hand that has changes not saved: the window asks Save symbol, Discard
     /// or Cancel (the action then runs with `discard`), a script is refused in words; `None` where the action goes on.
-    pub(crate) fn in_hand_asks(&mut self, action: &'static str, p: &Map<String, Value>) -> Option<Outcome> {
+    pub(in crate::shell::parts) fn in_hand_asks(
+        &mut self,
+        action: &'static str,
+        p: &Map<String, Value>,
+    ) -> Option<Outcome> {
         let unsaved = self.symbol_editor.as_ref().is_some_and(SymbolEditor::dirty);
         if !unsaved || crate::shell::flag(p, "discard") {
             return None;
@@ -715,7 +719,7 @@ impl Area<State> {
     /// `parts.save` on the drawing: the symbol saved with his parts, then its errand finished: placed on the page it
     /// was drawn for with the Place tool armed (`Save and place on 102`), exchanged for the symbol it was drawn like
     /// (`Save and use for -102S1`), given to the piece it was drawn for (`Done`); a symbol of his own stays open.
-    pub(crate) fn save_drawing(&mut self) -> Outcome {
+    pub(in crate::shell::parts) fn save_drawing(&mut self) -> Outcome {
         let Some(editor) = &self.symbol_editor else {
             return Outcome::refused(key!("reason-no-drawing-in-hand"));
         };
@@ -805,7 +809,7 @@ impl Area<State> {
     /// The symbol in hand saved with his parts, as every Save of it does (the strip's, Ctrl+S and File ▸ Save through
     /// [`Self::save_drawing`], a question's Save, Use it for every part): refused in words while it is not his
     /// (Make my own from it) or To do lists a step, the refusal shown on the drawing. Its address.
-    pub(crate) fn symbol_save_checked(&mut self) -> Result<String, String> {
+    pub(in crate::shell) fn symbol_save_checked(&mut self) -> Result<String, String> {
         let editor = self
             .symbol_editor
             .as_ref()
@@ -887,7 +891,11 @@ impl Area<State> {
     /// The Symbols shelf (doc 07 §5.3): the symbols of the installed libraries and those only in the project, whose
     /// name or what it is holds every word of `query`, in `scope` (`project`: those the project holds; `mine`: his
     /// own); those he drew lately first, the rest by name.
-    pub(crate) fn symbols_found(&self, query: &str, scope: ew_api::parts::PartScope) -> Vec<SymbolFound> {
+    pub(in crate::shell::parts) fn symbols_found(
+        &self,
+        query: &str,
+        scope: ew_api::parts::PartScope,
+    ) -> Vec<SymbolFound> {
         use ew_api::parts::PartScope;
         use schema::{Kind, LibDocument};
         let Some(session) = self.parts_session() else {
@@ -978,7 +986,7 @@ impl Area<State> {
 
     /// `parts.back` on the drawing: from a page, back to it without the symbol, the drawing kept in hand (New symbol
     /// offers to go on with it); from a piece, back to the part; a symbol of his own, back to the list.
-    pub(crate) fn back_from_drawing(&mut self) -> Outcome {
+    pub(in crate::shell::parts) fn back_from_drawing(&mut self) -> Outcome {
         if self
             .symbol_editor
             .as_ref()

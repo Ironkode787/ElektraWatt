@@ -56,7 +56,7 @@ impl Area<State> {
     /// `parts.open {part, add?, range?}` of a row of the list with Ctrl (`add`, the part in or out of the selection) or
     /// Shift (`range`, the rows from the open part to it, in the list's order): two or more parts make the sheet of
     /// many; one left opens as its own sheet.
-    pub(in crate::shell) fn select_many(&mut self, part: &str, range: bool) -> Outcome {
+    pub(super) fn select_many(&mut self, part: &str, range: bool) -> Outcome {
         let Some(place) = self.parts_place.as_deref() else {
             return Outcome::refused(key!("reason-no-parts-place"));
         };
@@ -142,7 +142,7 @@ impl Area<State> {
 
     /// `parts.field` on the sheet of many: the value goes to every part, and the shared field reads it; a text that
     /// does not read is said under the sheet, and none of the parts takes it.
-    pub(in crate::shell) fn many_field(&mut self, field: &str, value: &str) -> Outcome {
+    pub(super) fn many_field(&mut self, field: &str, value: &str) -> Outcome {
         let (Some(session), Some(place)) = self.parts_session_mut() else {
             return Outcome::refused(key!("reason-no-parts-place"));
         };
@@ -191,7 +191,7 @@ impl Area<State> {
     /// one Save of them all ([`Self::save_own`]): the parts of My parts as their next versions, the parts only
     /// in this project kept in My parts with the values typed, and the parts only in this project that any of them
     /// names kept once with them. A part that is not his is refused in words that name it.
-    pub(in crate::shell) fn save_many(&mut self, confirm: bool) -> Outcome {
+    pub(super) fn save_many(&mut self, confirm: bool) -> Outcome {
         let Some(many) = self.many_sheet() else {
             return Outcome::refused(key!("reason-no-part-open"));
         };
@@ -239,7 +239,7 @@ impl Area<State> {
     /// ([`PartsDialog::SavePart`](super::dialogs::PartsDialog::SavePart)) whose yes is this Save with `confirm`, and a script is refused in words that say what it
     /// would change. Else My parts is written and the project's step committed at once, one undo step; the toast says
     /// what was saved and which devices have the change. `title` heads the question, `said` is the toast of several.
-    pub(in crate::shell) fn save_own(
+    pub(super) fn save_own(
         &mut self,
         sheets: &[PartSheet],
         (title, said): (&ew_api::Text, String),
@@ -369,7 +369,7 @@ impl Area<State> {
     }
 
     /// The devices `devices` (by their IDs) in words, by their tags.
-    pub(in crate::shell) fn device_words(
+    pub(super) fn device_words(
         &self,
         devices: impl IntoIterator<Item = ew_api::output::Uuid>,
     ) -> Vec<String> {
@@ -380,7 +380,7 @@ impl Area<State> {
     /// in words to a script, which answers it with `parts.save {confirm: true}`. A change the project refuses
     /// ([`PartCard::blocked`]) is said in the dialog in the error colour, its button greyed, and refused in the same
     /// words to a script and to a `confirm`ed Save.
-    pub(in crate::shell) fn ask_save(&mut self, card: PartCard, confirm: bool) -> Outcome {
+    pub(super) fn ask_save(&mut self, card: PartCard, confirm: bool) -> Outcome {
         let blocked = card.blocked_words();
         if let (true, Some(why)) = (confirm, &blocked) {
             return Outcome::Failed { message: why.clone() };
@@ -449,7 +449,7 @@ impl Area<State> {
         self.parts_refresh();
     }
     /// The sheet of many read again from where the parts live now (after a Save, a Discard).
-    pub(in crate::shell) fn reopen_many(&mut self) -> Outcome {
+    pub(super) fn reopen_many(&mut self) -> Outcome {
         let Some(parts) = self.many_sheet().map(|m| m.parts.clone()) else {
             return Outcome::Done;
         };

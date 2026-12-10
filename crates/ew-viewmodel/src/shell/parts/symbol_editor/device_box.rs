@@ -32,7 +32,7 @@ impl Area<State> {
     /// it by `part`; Arrange its box… and Add pin on a placed box, which name it by the device in Properties): the
     /// part's box as the drawing of the place, its pins the sheet's. A part that is not his opens in Parts as it is,
     /// and a line says that Make my own from it is the way to its pins; on the open sheet it is refused in words.
-    pub(crate) fn arrange_box(&mut self, part: Option<&str>) -> Outcome {
+    pub(in crate::shell) fn arrange_box(&mut self, part: Option<&str>) -> Outcome {
         let open_here = part.is_some()
             || self
                 .parts_place
@@ -78,7 +78,7 @@ impl Area<State> {
 
     /// Done and To the part on the box: the open sheet takes the box's pins and their places, and the place shows the
     /// part again; a drawing of a symbol in hand under the box stays in hand.
-    pub(crate) fn close_box(&mut self) -> Outcome {
+    pub(in crate::shell::parts) fn close_box(&mut self) -> Outcome {
         let Some(b) = self.symbol_editor.as_mut().and_then(|e| e.device_box.take()) else {
             return Outcome::refused(key!("reason-no-device-box"));
         };
@@ -317,7 +317,7 @@ impl Area<State> {
     /// removes the selected ones, an arrow moves them a grid step along their edge, Select all), Undo and Redo step
     /// the box's history, and Test on a page waits for the part's Save. `None` for an action that is the symbol's
     /// alone.
-    pub(super) fn box_operation(
+    pub(in crate::shell::parts) fn box_operation(
         &mut self,
         action: &str,
         p: &Map<String, Value>,

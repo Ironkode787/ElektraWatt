@@ -546,7 +546,7 @@ impl CardOrigin {
     }
 
     /// The macro's insertion that the card is for, if it is a macro's card.
-    pub fn macro_insert(&self) -> Option<&MacroInsert> {
+    pub(crate) fn macro_insert(&self) -> Option<&MacroInsert> {
         match self {
             CardOrigin::Parts(origin) => origin.macro_insert(),
             _ => None,

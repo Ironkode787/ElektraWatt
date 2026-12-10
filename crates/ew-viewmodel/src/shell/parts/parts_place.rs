@@ -264,7 +264,7 @@ impl Area<State> {
 
     /// The session the place works on: the libraries alone where it was opened with no project, else the project's.
     /// [`Self::parts_session_mut`] is the same, to change.
-    pub(crate) fn parts_session(&self) -> Option<&ew_api::Session> {
+    pub(in crate::shell) fn parts_session(&self) -> Option<&ew_api::Session> {
         match &self.parts_alone {
             Some(alone) => Some(alone),
             None => self.project.as_ref().map(|p| &p.session),
@@ -272,7 +272,7 @@ impl Area<State> {
     }
 
     /// [`Self::parts_session`] to change, with the place beside it.
-    pub(crate) fn parts_session_mut(&mut self) -> (Option<&mut ew_api::Session>, Option<&mut PartsPlace>) {
+    pub(super) fn parts_session_mut(&mut self) -> (Option<&mut ew_api::Session>, Option<&mut PartsPlace>) {
         let frame: &mut Frame = self;
         let session = match &mut frame.parts_alone {
             Some(alone) => Some(&mut **alone),
@@ -285,7 +285,7 @@ impl Area<State> {
     /// without it, the Libraries navigator's part row when it has the focus, else the part of the property grid's one
     /// function where it belongs to an added part (an auxiliary block's contact), else the grid's device's own part,
     /// else that navigator's cursor row.
-    pub(in crate::shell) fn named_part(&self, p: &Map<String, Value>) -> Result<Option<Named>, Outcome> {
+    pub(super) fn named_part(&self, p: &Map<String, Value>) -> Result<Option<Named>, Outcome> {
         let Some(session) = self.parts_session() else {
             return Ok(None);
         };
@@ -365,7 +365,7 @@ impl Area<State> {
 
     /// The place shown over the project, from where the person is now: the part dialog (the strip names its target)
     /// or a form that needs a part; it keeps its list when it is shown already.
-    pub(crate) fn enter_place(&mut self) {
+    pub(in crate::shell) fn enter_place(&mut self) {
         if let Some(place) = self.parts_place.as_deref_mut() {
             place.aside = false;
             return;
@@ -419,14 +419,14 @@ impl Area<State> {
 
     /// The place steps aside for the page (a test placement of the drawing): the page shows, the place and its drawing
     /// wait.
-    pub(crate) fn step_aside(&mut self) {
+    pub(super) fn step_aside(&mut self) {
         if let Some(place) = self.parts_place.as_deref_mut() {
             place.aside = true;
         }
     }
 
     /// The list again, from the place's query.
-    pub(crate) fn parts_refresh(&mut self) {
+    pub(in crate::shell) fn parts_refresh(&mut self) {
         // The Symbols shelf, while it shows.
         if let Some((query, scope)) = (self.parts_place.as_deref())
             .filter(|p| p.shelf_symbols)
@@ -658,7 +658,7 @@ impl Area<State> {
 
     /// Edit part… of an outcome that comes from a part's missing datum (a finding, a refusal): Parts on the part at the
     /// field, ringed; opened from a finding in Messages (`origin`), its strip says so and Back returns there.
-    pub(crate) fn open_at_lack(&mut self, lack: PartLack, origin: Option<Origin>) -> Outcome {
+    pub(in crate::shell) fn open_at_lack(&mut self, lack: PartLack, origin: Option<Origin>) -> Outcome {
         let shown = self.parts_place.is_some();
         let out = self.dispatch(
             "parts.open",
@@ -675,7 +675,7 @@ impl Area<State> {
 
     /// The outcome `out` of a commit that command error `e` refused: a refusal for a part's missing datum is said in a
     /// toast that offers Edit part… ([`Self::say_lacking`]).
-    pub(crate) fn command_refused(&mut self, e: &ew_api::CmdError, out: Outcome) -> Outcome {
+    pub(in crate::shell) fn command_refused(&mut self, e: &ew_api::CmdError, out: Outcome) -> Outcome {
         if let (Some(lack), Outcome::Failed { message }) = (e.part_lack(), &out) {
             self.say_lacking(message.clone(), lack);
         }
@@ -710,7 +710,7 @@ impl Area<State> {
     }
 
     /// Page `page` in words as the page list names it: its folio and its title ("904 Door").
-    pub(crate) fn page_words(&self, page: Uuid) -> Option<String> {
+    pub(in crate::shell) fn page_words(&self, page: Uuid) -> Option<String> {
         let row = self.page_rows().iter().find(|r| r.id == page)?;
         Some(format!("{} {}", row.folio, row.title).trim().to_owned())
     }
@@ -943,7 +943,7 @@ impl Area<State> {
     }
 
     /// After a text of the open sheet changed: changed, and what it lacks again.
-    pub(crate) fn sheet_changed(&mut self) {
+    pub(super) fn sheet_changed(&mut self) {
         let (Some(session), Some(place)) = self.parts_session_mut() else {
             return;
         };

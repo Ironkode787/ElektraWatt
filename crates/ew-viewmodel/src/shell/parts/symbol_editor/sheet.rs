@@ -19,7 +19,7 @@ impl Area<State> {
 
     /// `parts.field {field: symbol.<key>, value}` on the drawing: sets a field of the symbol's short sheet (`name`,
     /// `what`; `reviewed`, an import's review); one undo step. A value it does not take is refused in words.
-    pub(crate) fn set_symbol_field(&mut self, key: &str, value: &str) -> Result<(), String> {
+    pub(in crate::shell::parts) fn set_symbol_field(&mut self, key: &str, value: &str) -> Result<(), String> {
         let editor = self
             .symbol_editor
             .as_mut()
@@ -46,7 +46,7 @@ impl Area<State> {
 
     /// `symbol.prop {key, value}`: sets a row of the drawing's Properties for every selected thing that has it; one
     /// undo step. A value the row does not take, or nothing selected, is refused in words.
-    pub(super) fn symbol_prop(&mut self, p: &Map<String, Value>) -> Result<(), String> {
+    pub(in crate::shell::parts) fn symbol_prop(&mut self, p: &Map<String, Value>) -> Result<(), String> {
         let key = super::text(p, "key");
         let value = p.get("value").cloned().unwrap_or(Value::Null);
         let refused = || words(key!("symbol-prop-invalid"));

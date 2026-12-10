@@ -78,7 +78,7 @@ fn lead_direction(draft: &SymbolDraft, [x, y]: [i64; 2]) -> Option<&'static str>
 
 /// The style a new free text takes when none was chosen in the draft: the small style pin designations use
 /// (`ew_scene`'s default for a connection point's designation).
-pub const NEW_TEXT_STYLE: &str = "cp.small";
+const NEW_TEXT_STYLE: &str = "cp.small";
 
 /// A suffix that only the same content repeats: FNV-1a over the draft's document, without its key and identity.
 fn content_suffix(draft: &SymbolDraft) -> String {
@@ -317,7 +317,11 @@ impl Area<State> {
 
     /// A new page with the connection grid `grid` (`{num, den}`), at the first free whole folio, titled `title`, then
     /// shown: Test on a new page's and Place on a new page with its grid's page.
-    pub(crate) fn new_page_with_grid(&mut self, grid: Value, title: Option<String>) -> Result<(), String> {
+    pub(in crate::shell) fn new_page_with_grid(
+        &mut self,
+        grid: Value,
+        title: Option<String>,
+    ) -> Result<(), String> {
         let labels = self.page_labels();
         let mut index = 1;
         while labels.iter().any(|l| l == &index.to_string()) {
@@ -971,7 +975,7 @@ impl Area<State> {
     /// Saves the drawing with his parts (doc 07 §5.6): the valid draft published to the library it came from where
     /// he can write it, else to My parts (made when missing); the draft and its history marked as saved there. Its
     /// address (`library:<library>:<item>`), which the Insert symbol picker and a piece name it by.
-    pub(crate) fn symbol_save(&mut self) -> Result<String, String> {
+    pub(super) fn symbol_save(&mut self) -> Result<String, String> {
         let tiers = self
             .symbol_tiers()
             .ok_or_else(|| strings::text(key!("error-part-no-my-parts")).to_owned())?;
