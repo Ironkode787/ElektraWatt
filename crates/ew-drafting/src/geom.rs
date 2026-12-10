@@ -314,13 +314,26 @@ impl Buckets {
         }
     }
 
-    /// The numbers filed near `r`, each once, in increasing order.
+    /// The numbers filed near `r`, each once, in increasing order. Where `r` spans more buckets than are filled (the
+    /// search of a text whose part stands far from it, as one beyond the layout's reach does, §2.1), the filled buckets
+    /// are read instead of the spanned ones: the same answer, at the cost of the page's boxes rather than of `r`'s area.
     pub fn near(&self, r: Rect) -> Vec<usize> {
+        let (xs, ys) = (self.span(r.x0, r.x1), self.span(r.y0, r.y1));
+        let across = |s: &std::ops::RangeInclusive<i64>| (s.end() - s.start() + 1).max(0);
+        let filled = i64::try_from(self.cells.len()).unwrap_or(i64::MAX);
         let mut out = Vec::new();
-        for x in self.span(r.x0, r.x1) {
-            for y in self.span(r.y0, r.y1) {
-                if let Some(v) = self.cells.get(&(x, y)) {
+        if across(&xs).saturating_mul(across(&ys)) > filled {
+            for ((x, y), v) in &self.cells {
+                if xs.contains(x) && ys.contains(y) {
                     out.extend_from_slice(v);
+                }
+            }
+        } else {
+            for x in xs {
+                for y in ys.clone() {
+                    if let Some(v) = self.cells.get(&(x, y)) {
+                        out.extend_from_slice(v);
+                    }
                 }
             }
         }
@@ -374,5 +387,22 @@ mod tests {
         assert_eq!(buckets.near(text), vec![7]);
         let far = Pt::new(1_000_000_000, 1_000_000_000);
         assert!(buckets.near(Rect::new(far, far)).is_empty());
+    }
+
+    /// A box that spans more buckets than are filled reads the filled ones, and finds what a walk over its own would:
+    /// a box in the bucket at either end of its span, not one in the bucket just past either end.
+    #[test]
+    fn a_box_over_more_buckets_than_are_filled_finds_what_it_spans() {
+        let mut buckets = Buckets::over(Rect::new(Pt::new(0, 0), Pt::new(640, 640)));
+        let at = |x, y| Rect::new(Pt::new(x, y), Pt::new(x, y));
+        let (lo, hi) = (-64, 1 << 20);
+        buckets.insert(1, at(lo, lo));
+        buckets.insert(2, at(lo - 1, 0));
+        buckets.insert(3, at(hi, hi));
+        buckets.insert(4, at(0, hi + 64));
+        assert_eq!(
+            buckets.near(Rect::new(Pt::new(lo, lo), Pt::new(hi, hi))),
+            vec![1, 3]
+        );
     }
 }

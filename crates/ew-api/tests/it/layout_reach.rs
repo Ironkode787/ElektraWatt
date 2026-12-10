@@ -52,8 +52,7 @@ fn project() -> (Session, String, String) {
     (s, page, coil)
 }
 
-/// Page `1`'s tables. (Asked once a far coil stands on the page, each change builds the page's texts again, which is
-/// slow over the gap: the tests ask after their last command.)
+/// Page `1`'s tables.
 fn page(s: &Session) -> PageTables {
     s.page_tables("1").expect("page 1")
 }
@@ -92,13 +91,9 @@ fn rep_of(t: &PageTables, function: Uuid) -> (Uuid, (i64, i64)) {
     (rep, t.reps.iter().find(|r| r.id == rep).expect("its symbol").pos)
 }
 
-/// Page `1` as the layout sees it, without its texts: the measure is slow over the gap to a far symbol's texts (a
-/// cause of its own), and the texts play no part in what is tested here.
-fn bare(s: &Session) -> DraftPage {
-    let mut draft = s.page_draft("1").expect("page 1");
-    draft.labels.clear();
-    draft.fixed_texts.clear();
-    draft
+/// Page `1` as the layout sees it, its texts with it.
+fn layout(s: &Session) -> DraftPage {
+    s.page_draft("1").expect("page 1")
 }
 
 /// The stored point of a wire's end.
@@ -141,7 +136,7 @@ fn a_symbol_far_inside_the_drawable_range_draws() {
 fn arrange_leaves_a_symbol_beyond_the_reach_and_names_it() {
     let (mut s, k1, k2, wire) = pair(20, (FAR, 20));
     let before = page(&s);
-    let arranged = arrange(&bare(&s), Scope::Page, &[]);
+    let arranged = arrange(&layout(&s), Scope::Page, &[]);
     let (far, _) = rep_of(&before, k2);
     assert_eq!(arranged.beyond, [PartId(far)]);
     if let Some(params) = s.plan_params(&before, &arranged.plan, &arranged.moves) {
@@ -163,7 +158,7 @@ fn arrange_leaves_a_symbol_beyond_the_reach_and_names_it() {
 /// Route of the wire of [`pair`]`(c, d)`: it is named as left as it is, and no route is laid.
 fn route_names(c: i64, d: (i64, i64)) {
     let (s, _, _, wire) = pair(c, d);
-    let draft = bare(&s);
+    let draft = layout(&s);
     let plan = route(&draft, &jobs(&draft, Scope::Page));
     assert_eq!(plan.unrouted, [(WireId(wire), Reason::Reach)]);
     assert!(plan.routes.is_empty(), "{:?}", plan.routes);
@@ -187,7 +182,7 @@ fn route_names_a_wire_wholly_beyond_the_reach() {
 fn a_move_does_not_lay_a_wire_beyond_the_reach() {
     let (s, k1, _, wire) = pair(FAR, (FAR + 3, 45));
     let t = page(&s);
-    let draft = bare(&s);
+    let draft = layout(&s);
     let (rep, _) = rep_of(&t, k1);
     let down = (0, qet(0, 2).1);
     let route = t.connections[0].polyline.clone();
@@ -201,7 +196,7 @@ fn a_move_does_not_lay_a_wire_beyond_the_reach() {
 fn the_wire_tool_routes_nothing_beyond_the_reach() {
     let (s, k1, k2, _) = pair(FAR, (FAR + 3, 45));
     let t = page(&s);
-    let draft = bare(&s);
+    let draft = layout(&s);
     let at = |function, idx| end_at(&t, &TableEnd::Cp { function, idx }).expect("a CP");
     let point = |c| (ToolEnd::Point(qet(c, 40)), qet(c, 40));
     for (from, to) in [
