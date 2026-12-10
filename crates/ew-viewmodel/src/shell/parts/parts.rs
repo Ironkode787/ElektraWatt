@@ -245,6 +245,11 @@ impl Area<State> {
             _ => drawing,
         };
         if symbol {
+            // A drawing in hand with changes not saved: the window asks Save symbol, Discard or Cancel first, as every
+            // way in that replaces it does.
+            if let Some(out) = self.in_hand_asks("parts.import", p) {
+                return out;
+            }
             let mut q = p.clone();
             if let Some(path) = q.remove("path") {
                 q.insert("file".to_owned(), path);

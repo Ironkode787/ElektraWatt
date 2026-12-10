@@ -462,34 +462,82 @@ fn a_path_without_its_points_names_the_missing_parameter() {
     shell.shutdown();
 }
 
-/// An import over a drawing in hand with unsaved changes, made while the drawing is out of sight (Parts shows its
-/// lists), says in the banner why nothing happened; while the drawing shows, it says it under its controls instead.
+/// In the window, an import on the Symbols shelf over a drawing in hand with unsaved changes, made while Parts shows
+/// its lists, asks Save symbol, Discard or Cancel as New symbol does: Cancel keeps the drawing and imports nothing,
+/// Discard and Save symbol import the file after it.
 #[test]
-fn an_import_over_an_unsaved_drawing_says_why() {
-    let sentence = "This symbol has unsaved changes. Save it or choose Discard changes.";
-    let tmp = Tmp::new("symbol-import-unsaved");
+fn an_import_over_an_unsaved_drawing_asks_save_discard_or_cancel() {
+    use ew_viewmodel::shell::{ConfirmAnswer, Dialog};
+    let tmp = Tmp::new("symbol-import-ask");
+    let mut shell = tmp.empty_shell(Mode::Gui);
+    let name = |shell: &ShellModel| {
+        ew_viewmodel::shell::symbol_document::display_name(&shell.kept_symbol_editor().unwrap().draft)
+    };
+    let file = tmp.0.join("other.symbol.json");
+    drawn(&mut shell, "Other");
+    done(&mut shell, "symbol.export", json!({ "file": file }));
+    let unsaved_aside = |shell: &mut ShellModel| {
+        done(shell, "parts.new_symbol", json!({ "discard": true }));
+        drawn(shell, "Kept");
+        done(shell, "parts.back", json!({}));
+        assert!(shell.symbol_editor().is_none(), "Parts shows its lists");
+    };
+    let import = |shell: &mut ShellModel| {
+        done(shell, "parts.import", json!({ "path": file }));
+        assert!(matches!(
+            shell.dialog(),
+            Some(Dialog::ConfirmDiscard { symbol: true, .. })
+        ));
+    };
+    // Cancel: the drawing stands, nothing is imported.
+    unsaved_aside(&mut shell);
+    import(&mut shell);
+    assert_eq!(shell.answer_confirm(ConfirmAnswer::Cancel), Outcome::Done);
+    assert_eq!(name(&shell), "Kept");
+    assert!(shell.kept_symbol_editor().unwrap().dirty());
+    assert!(shell.banner().is_none());
+    // Discard: the file's drawing replaces it.
+    import(&mut shell);
+    assert_eq!(shell.answer_confirm(ConfirmAnswer::Discard), Outcome::Done);
+    assert_eq!(name(&shell), "Other");
+    assert!(shell.symbol_editor().is_some(), "the imported drawing shows");
+    // Save symbol: the drawing is saved first, then the file's drawing replaces it.
+    unsaved_aside(&mut shell);
+    import(&mut shell);
+    assert!(shell.settings().symbols_recent.is_empty());
+    assert_eq!(shell.answer_confirm(ConfirmAnswer::Save), Outcome::Done);
+    assert!(shell.dialog().is_none());
+    assert_eq!(name(&shell), "Other");
+    assert!(
+        !shell.settings().symbols_recent.is_empty(),
+        "the drawing was saved first"
+    );
+    shell.shutdown();
+}
+
+/// An import that fails while the drawing in hand is out of sight (Parts shows its lists) says why in the banner: the
+/// line under the drawing's controls cannot be seen there.
+#[test]
+fn a_failed_import_with_the_drawing_out_of_sight_says_why_in_the_banner() {
+    let tmp = Tmp::new("symbol-import-aside");
     let mut shell = tmp.empty_shell(Mode::Headless);
     drawn(&mut shell, "Kept");
-    let file = json!({"path": tmp.0.join("other.symbol.json")});
-    let import = |shell: &mut ShellModel| {
-        shell.run_said(
-            Some("parts.import"),
-            |s| s.dispatch("parts.import", &file),
-            |_| false,
-        )
-    };
-    // The drawing shows: its own line under its controls says it, not the banner.
-    assert!(matches!(import(&mut shell), Outcome::Failed { .. }));
-    assert_eq!(
-        shell.symbol_editor().and_then(|e| e.error.as_deref()),
-        Some(sentence)
-    );
-    assert!(shell.banner().is_none());
-    // The drawing is out of sight: the banner says it.
+    done(&mut shell, "parts.save", json!({}));
     done(&mut shell, "parts.back", json!({}));
     assert!(shell.symbol_editor().is_none());
-    assert!(matches!(import(&mut shell), Outcome::Failed { .. }));
-    assert_eq!(shell.banner(), Some(sentence));
+    let bad = tmp.0.join("bad.symbol.json");
+    std::fs::write(&bad, "{ \"format\": ").unwrap();
+    let file = json!({ "path": bad });
+    let out = shell.run_said(
+        Some("parts.import"),
+        |s| s.dispatch("parts.import", &file),
+        |_| false,
+    );
+    assert!(matches!(out, Outcome::Failed { .. }));
+    assert_eq!(
+        shell.banner(),
+        Some("This file cannot be read as a symbol. It may be damaged, or not a symbol file.")
+    );
     shell.shutdown();
 }
 
@@ -584,7 +632,9 @@ fn the_window_asks_the_pickers_for_a_missing_symbol_path() {
     use ew_viewmodel::shell::Prompt;
     let tmp = Tmp::new("symbol-pickers");
     let mut shell = tmp.empty_shell(Mode::Gui);
-    new_drawing(&mut shell, "Pick");
+    drawn(&mut shell, "Pick");
+    // Saved: an import over unsaved changes asks Save symbol, Discard or Cancel before the picker.
+    done(&mut shell, "parts.save", json!({}));
     for (action, prompt) in [
         ("parts.import", Prompt::OpenSymbol),
         ("symbol.export", Prompt::SaveSymbol),
