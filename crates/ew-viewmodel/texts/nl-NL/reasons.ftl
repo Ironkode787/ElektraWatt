@@ -473,6 +473,7 @@ error-page-copy-node-unknown = Geen structuurknooppunt is { $p0 }: kies er een u
 error-no-section = Het project heeft geen pagina's in sectie { $p0 }.
 error-no-front-matter = Het project heeft geen pagina's buiten een sectie.
 error-unknown-entry = Er is geen geschiedenisitem { $p0 }; de geschiedenis bevat { $p1 }.
+reason-station-not-found = Dit station bestaat niet in dit project
 reason-no-devices-selected = Er is geen apparaat geselecteerd
 reason-no-wires-selected = Er is geen draad geselecteerd
 reason-history-closed = Het geschiedenispaneel is gesloten

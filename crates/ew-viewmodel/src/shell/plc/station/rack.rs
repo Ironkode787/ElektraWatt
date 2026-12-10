@@ -48,6 +48,10 @@ impl Area<State> {
             None => None,
         };
         let project = or_return!(crate::shell::gated(&self.project));
+        // A station the project does not hold (a script's, a stale row's) is refused as one, not named by an empty tag.
+        if project.session.device_natures(station).is_none() {
+            return Outcome::refused(key!("reason-station-not-found"));
+        }
         // A card dropped on a station's row: one that cannot go there says why.
         let station_tag = project.session.device_tag(station).unwrap_or_default();
         if !project

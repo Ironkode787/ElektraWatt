@@ -499,7 +499,11 @@ fn the_station_chooser_closes_when_its_station_s_button_attached_the_card() {
         |s| s.dispatch("plc.attach_cards", &refused),
         |_| false,
     );
-    assert_ne!(outcome, Outcome::Done);
+    // Refused as a station the project does not hold, never as one named by an empty tag.
+    assert!(
+        format!("{outcome:?}").contains("reason-station-not-found"),
+        "{outcome:?}"
+    );
     d.settle();
     assert_eq!(
         d.shell_mut().dialog().cloned(),
