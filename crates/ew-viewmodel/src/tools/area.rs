@@ -95,12 +95,18 @@ pub(crate) fn fit_on_page(
     pos: (i64, i64),
     outline: &[(i64, i64)],
 ) -> Result<(i64, i64), ToolOutput> {
-    fit_page(page, pos, outline).map_err(|sizes| ToolOutput::RefusedWith(key!("reason-box-too-large"), too_large(sizes)))
+    fit_page(page, pos, outline)
+        .map_err(|sizes| ToolOutput::RefusedWith(key!("reason-box-too-large"), too_large(sizes)))
 }
 
 /// [`fit_in_area`] on the drawing area and the grid of `page`.
 fn fit_page(page: &CanvasPage, pos: (i64, i64), outline: &[(i64, i64)]) -> Result<(i64, i64), [i64; 4]> {
-    fit_in_area(drawing_area(page), PageGridMap::new(page.tables.grid), pos, outline)
+    fit_in_area(
+        drawing_area(page),
+        PageGridMap::new(page.tables.grid),
+        pos,
+        outline,
+    )
 }
 
 /// The words of a thing larger than the page's drawing area, with both sizes in whole millimetres

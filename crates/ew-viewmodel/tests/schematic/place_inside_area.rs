@@ -106,7 +106,11 @@ fn a_row_of_terminals_wider_than_the_area_is_refused_with_its_size() {
     let tmp = Tmp::new("place-inside-area-row");
     let mut s = common::new_project(&tmp);
     let (area, out) = past_the_right_edge(&s);
-    done(&mut s, "tool.place_terminal", json!({"strip": "new", "count": 60}));
+    done(
+        &mut s,
+        "tool.place_terminal",
+        json!({"strip": "new", "count": 60}),
+    );
     cursor(&mut s, (area[0] + 20_000_000, out.1));
     let before = tables(&s).reps.len();
     let _ = s.dispatch("canvas.activate", &json!({"alt": true}));
