@@ -5,7 +5,7 @@
 //! all), move by the pointer or the arrow keys, delete, copy, cut, paste, duplicate, line up, and drag a shape's
 //! handle. Each change of the draft is one step of the editor's undo history.
 
-use super::{SymbolEditor, damaged, edit_error, nm, text, words};
+use super::{SymbolEditor, Why, as_it_reads, damaged, edit_error, nm, text, why};
 use crate::{key, strings};
 use ew_api::part_box::Dir4;
 use ew_api::symbols::SymbolDraft;
@@ -359,21 +359,20 @@ impl SymbolEditor {
     }
 
     /// The draft as its document, to change it; the editor takes the changed one with [`SymbolEditor::take`].
-    fn document(&self) -> Result<Value, String> {
-        serde_json::to_value(&self.draft).map_err(|e| e.to_string())
+    fn document(&self) -> Result<Value, Why> {
+        serde_json::to_value(&self.draft).map_err(as_it_reads)
     }
 
     /// Takes the changed document `doc` as the draft, one undo step.
-    pub(in crate::shell) fn take(&mut self, doc: &Value) -> Result<(), String> {
-        let draft =
-            SymbolDraft::parse(&serde_json::to_vec(doc).map_err(|e| e.to_string())?).map_err(edit_error)?;
+    pub(in crate::shell) fn take(&mut self, doc: &Value) -> Result<(), Why> {
+        let draft = SymbolDraft::parse(&serde_json::to_vec(doc).map_err(as_it_reads)?).map_err(edit_error)?;
         self.replace(draft);
         Ok(())
     }
 
     /// `symbol.select {items, mode?}`: `items` a list of item words or `all`; `mode` `replace` (the default), `add`
     /// (Shift) or `toggle` (Ctrl).
-    pub(in crate::shell) fn select(&mut self, p: &Map<String, Value>) -> Result<(), String> {
+    pub(in crate::shell) fn select(&mut self, p: &Map<String, Value>) -> Result<(), Why> {
         let all = self.items();
         let named: Vec<Item> = match p.get("items") {
             Some(Value::String(s)) if s == "all" => all.clone(),
@@ -381,8 +380,8 @@ impl SymbolEditor {
                 .iter()
                 .map(|v| v.as_str().and_then(Item::parse).filter(|i| all.contains(i)))
                 .collect::<Option<_>>()
-                .ok_or_else(|| words(key!("symbol-select-invalid")))?,
-            _ => return Err(words(key!("symbol-select-invalid"))),
+                .ok_or_else(|| why(key!("symbol-select-invalid"), &[]))?,
+            _ => return Err(why(key!("symbol-select-invalid"), &[])),
         };
         match text(p, "mode") {
             "add" => {
@@ -405,9 +404,9 @@ impl SymbolEditor {
         Ok(())
     }
 
-    fn selected(&self) -> Result<Vec<Item>, String> {
+    fn selected(&self) -> Result<Vec<Item>, Why> {
         if self.selection.is_empty() {
-            return Err(words(key!("symbol-nothing-selected")));
+            return Err(why(key!("symbol-nothing-selected"), &[]));
         }
         Ok(self.selection.clone())
     }
@@ -418,7 +417,7 @@ impl SymbolEditor {
         &mut self,
         p: &Map<String, Value>,
         steps: bool,
-    ) -> Result<(), String> {
+    ) -> Result<(), Why> {
         let items = self.selected()?;
         let (dx, dy) = if steps {
             let count = |name: &str| p.get(name).and_then(Value::as_i64).unwrap_or(0);
@@ -487,7 +486,7 @@ impl SymbolEditor {
     }
 
     /// `symbol.delete`: the selection removed, one undo step.
-    pub(in crate::shell) fn delete_selection(&mut self) -> Result<(), String> {
+    pub(in crate::shell) fn delete_selection(&mut self) -> Result<(), Why> {
         let items = self.selected()?;
         let mut doc = self.document()?;
         self.remove(&mut doc, &items);
@@ -496,7 +495,7 @@ impl SymbolEditor {
     }
 
     /// What Copy holds of the selection.
-    pub(in crate::shell) fn copied(&self) -> Result<Clipboard, String> {
+    pub(in crate::shell) fn copied(&self) -> Result<Clipboard, Why> {
         let doc = self.document()?;
         let mut items = self.selected()?;
         items.sort();
@@ -524,9 +523,9 @@ impl SymbolEditor {
     /// `symbol.paste` and `symbol.duplicate`: the things of `clip` added one connection-grid step right and down of
     /// where they were copied (so a connection point stays on its grid), and selected. A connection point takes the
     /// next free number and, in a draft that owns its function, a function pin of its own with the copied one's name.
-    pub(in crate::shell) fn paste(&mut self, clip: &Clipboard) -> Result<(), String> {
+    pub(in crate::shell) fn paste(&mut self, clip: &Clipboard) -> Result<(), Why> {
         if clip.0.is_empty() {
-            return Err(words(key!("symbol-nothing-copied")));
+            return Err(why(key!("symbol-nothing-copied"), &[]));
         }
         let step = self.draft.symbol.grid.at(1).map_or(4_000_000, |n| n.0);
         let mut doc = self.document()?;
@@ -551,7 +550,7 @@ impl SymbolEditor {
             if list == "cps" {
                 let idx = next(&doc["symbol"]["cps"], "idx");
                 if idx > u64::from(u16::MAX) {
-                    return Err(words(key!("symbol-cp-index-invalid")));
+                    return Err(why(key!("symbol-cp-index-invalid"), &[]));
                 }
                 v["idx"] = json!(idx);
                 if own_function && let Some(pin) = pin {
@@ -589,7 +588,7 @@ impl SymbolEditor {
 
     /// `symbol.align {to}`: the selected things lined up on the left, centre or right, or the top, middle or bottom,
     /// of what they span together; one undo step. Refused with fewer than two things.
-    pub(in crate::shell) fn align(&mut self, p: &Map<String, Value>) -> Result<(), String> {
+    pub(in crate::shell) fn align(&mut self, p: &Map<String, Value>) -> Result<(), Why> {
         let items = self.selected()?;
         let mut doc = self.document()?;
         let each: Vec<(Item, [i64; 4])> = items
@@ -597,7 +596,7 @@ impl SymbolEditor {
             .filter_map(|i| Some((*i, bounds(value_of(&doc, *i)?)?)))
             .collect();
         if each.len() < 2 {
-            return Err(words(key!("symbol-align-two")));
+            return Err(why(key!("symbol-align-two"), &[]));
         }
         let all = each.iter().fold(each[0].1, |a, (_, b)| {
             [a[0].min(b[0]), a[1].min(b[1]), a[2].max(b[2]), a[3].max(b[3])]
@@ -610,7 +609,7 @@ impl SymbolEditor {
                 "top" => (0, all[1] - b[1]),
                 "middle" => (0, (all[1] + all[3] - b[1] - b[3]) / 2),
                 "bottom" => (0, all[3] - b[3]),
-                _ => return Err(words(key!("symbol-align-invalid"))),
+                _ => return Err(why(key!("symbol-align-invalid"), &[])),
             };
             if let Some(v) = value_mut(&mut doc, item) {
                 translate(v, dx, dy);
@@ -620,27 +619,27 @@ impl SymbolEditor {
     }
 
     /// `symbol.grip {grip, x, y}`: handle `grip` of the one selected shape put at `x`/`y` (millimetres), one undo step.
-    pub(in crate::shell) fn grip(&mut self, p: &Map<String, Value>) -> Result<(), String> {
+    pub(in crate::shell) fn grip(&mut self, p: &Map<String, Value>) -> Result<(), Why> {
         let [item @ Item::Graphic(_)] = self.selection[..] else {
-            return Err(words(key!("symbol-grip-one")));
+            return Err(why(key!("symbol-grip-one"), &[]));
         };
         let grip = p
             .get("grip")
             .and_then(Value::as_u64)
             .and_then(|g| usize::try_from(g).ok())
-            .ok_or_else(|| words(key!("symbol-grip-one")))?;
+            .ok_or_else(|| why(key!("symbol-grip-one"), &[]))?;
         let to = [nm(p, "x")?, nm(p, "y")?];
         let mut doc = self.document()?;
         let moved = value_mut(&mut doc, item).is_some_and(|v| move_grip(v, grip, to));
         if !moved {
-            return Err(words(key!("symbol-grip-one")));
+            return Err(why(key!("symbol-grip-one"), &[]));
         }
         self.take(&doc)
     }
 
     /// `symbol.grid {step?, snap?}`: the drawing grid's step, the offered one nearest to `step` millimetres, and
     /// whether the drawing tools snap to it.
-    pub(in crate::shell) fn set_grid(&mut self, p: &Map<String, Value>) -> Result<(), String> {
+    pub(in crate::shell) fn set_grid(&mut self, p: &Map<String, Value>) -> Result<(), Why> {
         if p.contains_key("step") {
             let want = nm(p, "step")?;
             self.grid = (0..super::GRID_STEPS.len())

@@ -83,7 +83,7 @@ pub(super) fn middle(ui: &mut Ui, many: &ManySheet, width: f32, events: &mut Vec
                 let editable = not_his.is_empty();
                 let mixed = strings::text(key!("parts-many-mixed"));
                 groups(ui, many, editable, mixed, events);
-                if let Some(e) = &many.error {
+                if let Some(e) = many.error_words() {
                     ui.add_space(t.space_3);
                     ui.label(RichText::new(e).color(t.error.color32()));
                 }

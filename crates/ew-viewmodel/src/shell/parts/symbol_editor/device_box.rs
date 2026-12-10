@@ -9,7 +9,7 @@ use crate::shell::Frame;
 use crate::shell::Outcome;
 use crate::shell::parts::State;
 use crate::shell::symbol_document::{
-    DeviceBox, SIDES, SymbolEditor, from_words, names_locked, trim_mm, words,
+    DeviceBox, SIDES, SymbolEditor, Why, as_it_reads, from_words, names_locked, trim_mm, why,
 };
 use crate::shell::whole::Area;
 use crate::{key, strings};
@@ -21,11 +21,11 @@ fn side_of(word: &str) -> Option<Dir4> {
     SIDES.iter().find(|(w, ..)| *w == word).map(|(_, d, _)| d.clone())
 }
 
-fn outcome_words(out: Outcome) -> Result<(), String> {
+fn outcome_words(out: Outcome) -> Result<(), Why> {
     match out {
         Outcome::Done => Ok(()),
-        Outcome::Failed { message } => Err(message),
-        Outcome::Refused { reason: reason_key } => Err(strings::render(&reason_key)),
+        Outcome::Failed { message } => Err(as_it_reads(message)),
+        Outcome::Refused { reason } => Err(reason),
     }
 }
 
@@ -177,32 +177,32 @@ impl Area<State> {
             }
             true
         };
-        let change = |d: &mut PartSheet| -> Result<Option<u16>, String> {
+        let change = |d: &mut PartSheet| -> Result<Option<u16>, Why> {
             if p.get("add") == Some(&Value::Bool(true)) {
                 return Ok(Some(d.add_pin(text("name"))));
             }
             if p.contains_key("remove") {
-                let idx = index("remove").ok_or_else(|| words(key!("box-pin-unknown")))?;
+                let idx = index("remove").ok_or_else(|| why(key!("box-pin-unknown"), &[]))?;
                 return if d.remove_pin(idx) {
                     Ok(None)
                 } else {
-                    Err(words(key!("box-pin-unknown")))
+                    Err(why(key!("box-pin-unknown"), &[]))
                 };
             }
-            let idx = index("pin").ok_or_else(|| words(key!("box-pin-unknown")))?;
+            let idx = index("pin").ok_or_else(|| why(key!("box-pin-unknown"), &[]))?;
             if text("name").is_some() || text("role").is_some() {
                 let role = text("role").map(|r| if r == "none" { "" } else { r });
                 d.set_pin(idx, text("name"), role)
-                    .map_err(|e| crate::shell::parts::part_dialog::draft_words(&e))?;
+                    .map_err(|e| crate::shell::parts::part_dialog::draft_why(&e))?;
             }
             if let Some(word) = text("side") {
-                let side = side_of(word).ok_or_else(|| words(key!("box-side-invalid")))?;
+                let side = side_of(word).ok_or_else(|| why(key!("box-side-invalid"), &[]))?;
                 let done = match p.get("at").and_then(Value::as_f64) {
                     Some(mm) => place(d, idx, side, mm),
                     None => d.move_pin(idx, side, index("before")),
                 };
                 if !done {
-                    return Err(words(key!("box-pin-unknown")));
+                    return Err(why(key!("box-pin-unknown"), &[]));
                 }
             } else if let Some(mm) = p.get("at").and_then(Value::as_f64) {
                 let side = d
@@ -211,7 +211,7 @@ impl Area<State> {
                     .into_iter()
                     .find(|pin| pin.0 == idx)
                     .map(|pin| pin.1)
-                    .ok_or_else(|| words(key!("box-pin-unknown")))?;
+                    .ok_or_else(|| why(key!("box-pin-unknown"), &[]))?;
                 place(d, idx, side, mm);
             }
             Ok(None)
@@ -252,7 +252,9 @@ impl Area<State> {
         }
         match result {
             Ok(_) => Outcome::Done,
-            Err(message) => Outcome::Failed { message },
+            Err(why) => Outcome::Failed {
+                message: strings::render(&why),
+            },
         }
     }
 
@@ -323,7 +325,7 @@ impl Area<State> {
         &mut self,
         action: &str,
         p: &Map<String, Value>,
-    ) -> Option<Result<(), String>> {
+    ) -> Option<Result<(), Why>> {
         let (frame, state) = self.split();
         let b = frame.symbol_editor.as_mut()?.device_box.as_mut()?;
         let done = match action {
@@ -334,7 +336,7 @@ impl Area<State> {
             "delete" => {
                 let gone = b.selection.clone();
                 if names_locked(&b.draft).is_some() {
-                    Err(b.pins_from().unwrap_or_default())
+                    Err(b.pins_refusal().unwrap_or_else(|| as_it_reads("")))
                 } else {
                     b.edit(|d| {
                         for idx in gone {
@@ -380,11 +382,11 @@ impl Area<State> {
             }
             "prop" => return Some(self.box_prop(p)),
             // A device of the part is placed from the device browser once the part is saved.
-            "scratch" => Err(words(key!("box-test-save-first"))),
+            "scratch" => Err(why(key!("box-test-save-first"), &[])),
             // The clipboard holds pins: their names, what they carry and their edges; a pasted pin stands last on its
             // edge, and the pasted pins are selected.
             "copy" | "cut" | "duplicate" | "paste" if names_locked(&b.draft).is_some() => {
-                Err(b.pins_from().unwrap_or_default())
+                Err(b.pins_refusal().unwrap_or_else(|| as_it_reads("")))
             }
             "copy" | "cut" | "duplicate" | "paste" => {
                 let pins: Vec<(String, String, Dir4)> = b
@@ -407,9 +409,9 @@ impl Area<State> {
                     _ => Vec::new(),
                 };
                 if action == "paste" && paste.is_empty() {
-                    Err(words(key!("symbol-nothing-copied")))
+                    Err(why(key!("symbol-nothing-copied"), &[]))
                 } else if action != "paste" && pins.is_empty() {
-                    Err(words(key!("reason-nothing-selected")))
+                    Err(why(key!("reason-nothing-selected"), &[]))
                 } else {
                     if matches!(action, "copy" | "cut") {
                         state.symbol_clipboard = super::Clipboard::of_pins(pins);
@@ -455,10 +457,10 @@ impl Area<State> {
     }
 
     /// A row of the box's Properties: of the selected pins, or of the part and its box.
-    fn box_prop(&mut self, p: &Map<String, Value>) -> Result<(), String> {
+    fn box_prop(&mut self, p: &Map<String, Value>) -> Result<(), Why> {
         let key = super::text(p, "key");
         let value = p.get("value").cloned().unwrap_or(Value::Null);
-        let invalid = || words(key!("symbol-prop-invalid"));
+        let invalid = || why(key!("symbol-prop-invalid"), &[]);
         let selection = self
             .symbol_editor
             .as_ref()

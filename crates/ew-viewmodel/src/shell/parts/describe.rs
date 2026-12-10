@@ -133,8 +133,8 @@ fn parts_lines(place: &crate::shell::parts_place_state::PartsPlace, lines: &mut 
                 None => lines.push(format!("    field {field} mixed")),
             }
         }
-        if let Some(e) = &many.error {
-            lines.push(format!("    error \"{}\"", user(e)));
+        if let Some(e) = many.error_words() {
+            lines.push(format!("    error \"{}\"", user(&e)));
         }
     }
     let Some(open) = &place.sheet else {
@@ -286,7 +286,11 @@ fn parts_lines(place: &crate::shell::parts_place_state::PartsPlace, lines: &mut 
             user(&crate::strings::render(&m.text))
         ));
     }
-    if let Some(err) = &open.error {
+    if let Some(err) = open
+        .error
+        .as_ref()
+        .map(|e| e.words(crate::shell::parts_place_state::field_label))
+    {
         lines.push(format!("  error: {err}"));
     }
 }

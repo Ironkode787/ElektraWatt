@@ -381,7 +381,7 @@ impl EditorView {
                         label: label(key!("symbol-anchor-centre")).to_owned(),
                         shortcut: String::new(),
                         enabled: editor.locked.is_none(),
-                        reason: editor.locked.clone(),
+                        reason: editor.locked.as_ref().map(strings::render),
                         checked: matches!(
                             editor.draft.symbol.anchor,
                             ew_viewmodel::ew_api::symbols::schema::AnchorPolicy::GraphicCentre
@@ -605,7 +605,10 @@ impl EditorView {
                         .show(ui, |ui| {
                             ui.set_width(rect.width() - 2.0 * t.space_4);
                             // A refusal is a part of a message: standing alone here, it starts with a capital.
-                            ui.colored_label(t.error.color32(), strings::sentence_start(error).as_ref());
+                            ui.colored_label(
+                                t.error.color32(),
+                                strings::sentence_start(&strings::render(error)).as_ref(),
+                            );
                             // A page on another connection grid offers a new page with the symbol's grid: the
                             // published symbol placed there, or a test copy.
                             let (text, offer) = if editor.published().is_some() {
@@ -990,7 +993,7 @@ impl EditorView {
                 true,
             ) {
                 for todo in &outline.todo {
-                    if panels::todo_row(ui, &todo.text).clicked() {
+                    if panels::todo_row(ui, &strings::render(&todo.text)).clicked() {
                         let items: Vec<String> = todo.item.iter().map(|i| i.word()).collect();
                         action(events, "symbol.select", json!({ "items": items }));
                     }
@@ -1072,7 +1075,7 @@ fn short_sheet(ui: &mut Ui, shell: &ShellModel, editor: &SymbolEditor, events: &
             .inner_margin(egui::Margin::symmetric(t.space_3 as i8, t.space_2 as i8))
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
-                ui.add(egui::Label::new(why).wrap());
+                ui.add(egui::Label::new(strings::render(why)).wrap());
                 if components::button(ui, Kind::Secondary, label(key!("parts-own-from")), None, 0.0).clicked()
                 {
                     action(events, "parts.own", json!({}));
@@ -1438,7 +1441,8 @@ fn menu_entries(shell: &ShellModel, editor: &SymbolEditor) -> Vec<MenuEntry> {
             let (id, params) = shell.shortcut_action(page_action);
             let reason = id
                 .strip_prefix("symbol.")
-                .and_then(|word| shell.symbol_refusal(word));
+                .and_then(|word| shell.symbol_refusal(word))
+                .map(|why| strings::render(&why));
             entries.push(MenuEntry::Item(ew_viewmodel::actions::ActionItem {
                 id,
                 params,

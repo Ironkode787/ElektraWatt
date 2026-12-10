@@ -1355,7 +1355,10 @@ fn the_symbol_editors_refusal_answers_above_the_drawing_and_in_to_do() {
     h.run_ok();
     let text = "Connection point 13 is off the connection grid. Move it onto the grid before saving.";
     let shell = h.state().shell();
-    assert_eq!(shell.symbol_editor().unwrap().error.as_deref(), Some(text));
+    assert_eq!(
+        shell.symbol_editor().unwrap().error.as_ref().map(ew_viewmodel::strings::render).as_deref(),
+        Some(text)
+    );
     assert_eq!(shell.banner(), None);
     assert_eq!(h.query_all_by_label_contains(text).count(), 2);
     // The sentence in To do goes to the thing it is about.

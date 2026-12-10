@@ -143,6 +143,17 @@ pub(super) fn draft_words(e: &PartDraftError) -> String {
     }
 }
 
+/// [`draft_words`] by key, worded where it is read; a command's refusal in the words it was given.
+pub(in crate::shell) fn draft_why(e: &PartDraftError) -> ew_api::Text {
+    match e {
+        PartDraftError::Refused(key) => {
+            strings::static_key(key).map_or_else(|| ew_api::Text::bare(key.to_string()), Into::into)
+        }
+        PartDraftError::Field(m) => m.text.clone(),
+        PartDraftError::Command(e) => ew_api::Text::bare(crate::shell::tools::command_error_words(e)),
+    }
+}
+
 /// `<library ID>/<item ID>`, the settings' form of a library item.
 fn item_text((library, item): (Uuid, Uuid)) -> String {
     format!("{library}/{item}")

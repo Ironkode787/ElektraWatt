@@ -14,8 +14,8 @@ use crate::shell::Frame;
 use crate::shell::parts::State;
 use crate::shell::parts_place_state::{Origin, SymbolFound};
 use crate::shell::symbol_document::{
-    BOX, BusDrawing, Drawing, GRID_STEPS, PageDrawing, PieceDrawing, SymbolEditor, name_words, symbol_error,
-    what_kinds, words,
+    BOX, BusDrawing, Drawing, GRID_STEPS, PageDrawing, PieceDrawing, SymbolEditor, Why, as_it_reads,
+    name_words, symbol_error, what_kinds, why, words,
 };
 use crate::shell::whole::Area;
 use crate::shell::{Outcome, failed, string_param};
@@ -58,9 +58,9 @@ fn what_for(word: Option<&str>, discipline: &str) -> String {
 /// A new drawing on connection grid `grid`, as what `what` is: its function set as what it is, and the texts its kind
 /// needs already where the standard puts them (doc 07a): the device tag at the upper left, and under it the
 /// cross-reference of a coil or a contact. Its points take the discipline of its page as they are drawn.
-fn new_draft(grid: (u64, u64), what: &str) -> Result<SymbolDraft, String> {
+fn new_draft(grid: (u64, u64), what: &str) -> Result<SymbolDraft, Why> {
     let draft = SymbolDraft::new("", strings::text(key!("symbol-untitled"))).map_err(symbol_error)?;
-    let mut d = serde_json::to_value(&draft).map_err(|e| e.to_string())?;
+    let mut d = serde_json::to_value(&draft).map_err(as_it_reads)?;
     d["symbol"]["grid"] = json!({"num": grid.0, "den": grid.1});
     // A starter function: the symbol draws it; a box: a function of its own, its pins as drawn.
     match (
@@ -68,8 +68,8 @@ fn new_draft(grid: (u64, u64), what: &str) -> Result<SymbolDraft, String> {
         ew_api::symbols::piece_function(what),
     ) {
         (Some(def), Some(r)) => {
-            d["function"] = serde_json::to_value(def).map_err(|e| e.to_string())?;
-            d["function_ref"] = serde_json::to_value(r).map_err(|e| e.to_string())?;
+            d["function"] = serde_json::to_value(def).map_err(as_it_reads)?;
+            d["function_ref"] = serde_json::to_value(r).map_err(as_it_reads)?;
         }
         _ => {
             d["function"]["contact_kind"] = json!("black_box");
@@ -92,7 +92,7 @@ fn new_draft(grid: (u64, u64), what: &str) -> Result<SymbolDraft, String> {
         slots.push(json!({"kind": "xref", "pos": [-1_000_000, line], "align": "top_right", "visible": true}));
     }
     d["symbol"]["text_slots"] = json!(slots);
-    SymbolDraft::parse(&serde_json::to_vec(&d).map_err(|e| e.to_string())?).map_err(symbol_error)
+    SymbolDraft::parse(&serde_json::to_vec(&d).map_err(as_it_reads)?).map_err(symbol_error)
 }
 
 impl Area<State> {
@@ -148,7 +148,7 @@ impl Area<State> {
         draft: SymbolDraft,
         purpose: Drawing,
         home: Option<Uuid>,
-        locked: Option<String>,
+        locked: Option<Why>,
     ) {
         let mut editor = SymbolEditor::new(draft);
         let (grid, snap) = (
@@ -224,7 +224,11 @@ impl Area<State> {
         };
         let (draft, exchange) = match made {
             Ok(made) => made,
-            Err(message) => return Outcome::Failed { message },
+            Err(why) => {
+                return Outcome::Failed {
+                    message: strings::render(&why),
+                };
+            }
         };
         let purpose = match page {
             Some(mut p) => {
@@ -318,7 +322,7 @@ impl Area<State> {
 
     /// A copy of the symbol `source` (a library address, a starter key or a copy the project holds) as a new symbol
     /// of his own: a key from its name, no identity of its source, its name ready to type over.
-    fn copy_draft(&self, source: &str) -> Result<SymbolDraft, String> {
+    fn copy_draft(&self, source: &str) -> Result<SymbolDraft, Why> {
         let key = "user.symbol";
         let mut draft = match self.parts_session() {
             Some(session) => session.symbol_draft(source, key).map_err(symbol_error)?,
@@ -335,8 +339,8 @@ impl Area<State> {
     /// configured tiers (or the compiled-in starter) without competing with an open session index handle.
     fn with_symbol_registry<T>(
         &self,
-        f: impl FnOnce(&ew_api::library::Registry) -> Result<T, String>,
-    ) -> Result<T, String> {
+        f: impl FnOnce(&ew_api::library::Registry) -> Result<T, Why>,
+    ) -> Result<T, Why> {
         let tiers = self.symbol_tiers();
         if let Some(session) = self.parts_session()
             && session.library_error().is_none()
@@ -441,7 +445,9 @@ impl Area<State> {
                 self.open_drawing(draft, Drawing::Piece(of), None, None);
                 Outcome::Done
             }
-            Err(message) => Outcome::Failed { message },
+            Err(why) => Outcome::Failed {
+                message: strings::render(&why),
+            },
         }
     }
 
@@ -495,12 +501,12 @@ impl Area<State> {
                 Some(l) => (
                     None,
                     Some(if l.id == schema::starter::LIBRARY {
-                        words(key!("parts-symbol-lock-starter"))
+                        why(key!("parts-symbol-lock-starter"), &[])
                     } else {
-                        strings::format(key!("parts-symbol-lock-library"), &[&l.name])
+                        why(key!("parts-symbol-lock-library"), &[&l.name])
                     }),
                 ),
-                None => (None, Some(words(key!("parts-symbol-lock-project")))),
+                None => (None, Some(why(key!("parts-symbol-lock-project"), &[]))),
             };
             if home.is_none() {
                 draft.identity = None;
@@ -509,7 +515,11 @@ impl Area<State> {
         });
         let (draft, home, locked, address) = match prepared {
             Ok(v) => v,
-            Err(message) => return Outcome::Failed { message },
+            Err(why) => {
+                return Outcome::Failed {
+                    message: strings::render(&why),
+                };
+            }
         };
         self.open_drawing(draft, Drawing::Symbol, home, locked);
         if let Some(editor) = &mut self.symbol_editor {
@@ -620,7 +630,11 @@ impl Area<State> {
             Some(a) => a,
             None => match self.symbol_save_checked() {
                 Ok(a) => a,
-                Err(message) => return Outcome::Failed { message },
+                Err(why) => {
+                    return Outcome::Failed {
+                        message: strings::render(&why),
+                    };
+                }
             },
         };
         let (Some(symbol), Some(fndef)) = (address_ref(&address), ew_api::symbols::piece_function(&row.what))
@@ -729,7 +743,11 @@ impl Area<State> {
         let purpose = editor.purpose.clone();
         let address = match self.symbol_save_checked() {
             Ok(a) => a,
-            Err(message) => return Outcome::Failed { message },
+            Err(why) => {
+                return Outcome::Failed {
+                    message: strings::render(&why),
+                };
+            }
         };
         // What it is, kept for the next symbol he draws.
         if let Some(what) = self.symbol_editor.as_ref().and_then(SymbolEditor::what) {
@@ -781,7 +799,11 @@ impl Area<State> {
         }
         let mut draft = match self.copy_draft(ew_api::symbols::schema::starter::GEN_BUS) {
             Ok(d) => d,
-            Err(message) => return Outcome::Failed { message },
+            Err(why) => {
+                return Outcome::Failed {
+                    message: strings::render(&why),
+                };
+            }
         };
         let name = strings::format(key!("parts-bus-symbol-name"), &[&part]);
         let named = SymbolDraft::new("", &name)
@@ -809,11 +831,11 @@ impl Area<State> {
     /// The symbol in hand saved with his parts, as every Save of it does (the strip's, Ctrl+S and File ▸ Save through
     /// [`Self::save_drawing`], a question's Save, Use it for every part): refused in words while it is not his
     /// (Make my own from it) or To do lists a step, the refusal shown on the drawing. Its address.
-    pub(in crate::shell) fn symbol_save_checked(&mut self) -> Result<String, String> {
+    pub(in crate::shell) fn symbol_save_checked(&mut self) -> Result<String, Why> {
         let editor = self
             .symbol_editor
             .as_ref()
-            .ok_or_else(|| words(key!("reason-no-drawing-in-hand")))?;
+            .ok_or_else(|| why(key!("reason-no-drawing-in-hand"), &[]))?;
         let saved = match editor.save_refusal() {
             Some(why) => Err(why),
             None => self.symbol_save(),
@@ -855,7 +877,7 @@ impl Area<State> {
             Ok(d) => d,
             Err(e) => {
                 return Outcome::Failed {
-                    message: super::library_error(&e),
+                    message: strings::render(&super::library_error(&e)),
                 };
             }
         };

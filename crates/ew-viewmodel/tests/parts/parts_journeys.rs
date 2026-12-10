@@ -602,6 +602,31 @@ fn a_part_that_exists_is_refused_by_its_maker_and_number() {
     assert!(words.contains("Example CON-18-24"), "{words}");
 }
 
+/// The refusal at the foot of an open sheet follows a language switch, as an open card does: it is kept by key and
+/// worded where the sheet is drawn.
+#[test]
+fn a_sheets_refusal_follows_a_language_switch() {
+    let tmp = Tmp::new("journey-refused-language");
+    let mut s = project(&tmp);
+    make(&mut s, "device", "CON-18-24", &[]);
+    done(&mut s, "parts.new", json!({"start": "device"}));
+    fill(&mut s, &[("manufacturer", "Example"), ("part_number", "CON-18-24")]);
+    assert!(s.dispatch("parts.save", &json!({})) != ew_viewmodel::shell::Outcome::Done);
+    let foot = |s: &ShellModel| {
+        s.parts_place()
+            .and_then(|p| p.sheet.as_ref())
+            .and_then(|o| o.foot_message())
+            .expect("the refusal in words")
+    };
+    let english = foot(&s);
+    assert!(english.contains("is in My parts"), "{english}");
+    done(&mut s, "view.language", json!({"value": "nl"}));
+    let dutch = foot(&s);
+    assert!(dutch.contains("staat al in Mijn artikelen"), "{dutch}");
+    done(&mut s, "view.language", json!({"value": "en"}));
+    assert_eq!(foot(&s), english);
+}
+
 /// Back with changes not saved asks, as every program does: Stay keeps the sheet, Save saves and leaves (doc 07 §5.2).
 #[test]
 fn back_with_changes_not_saved_asks_save_discard_or_stay() {

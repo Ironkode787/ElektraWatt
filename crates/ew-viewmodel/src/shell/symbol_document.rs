@@ -132,7 +132,7 @@ pub struct SymbolEditor {
     pub(in crate::shell) home: Option<ew_api::output::Uuid>,
     /// Why the drawing is not his to change (a symbol of the starter or of a library he cannot write): it reads as it
     /// is, with Make my own from it; `None` for his own.
-    pub locked: Option<String>,
+    pub locked: Option<Why>,
     /// Whether What it is is still the one taken from the symbol he saved last (a new drawing's start): the short
     /// sheet says so under it.
     pub kept_what: bool,
@@ -153,7 +153,7 @@ pub struct SymbolEditor {
     /// The drawing tool chosen, one of [`TOOLS`].
     pub tool: &'static str,
     /// Last operation's error, also shown under the editor controls.
-    pub error: Option<String>,
+    pub error: Option<Why>,
     /// Whether that error is the page's other connection grid, which offers Place on a new page with its grid.
     pub offer_new_page: bool,
     /// The draft as last published and the published symbol's picker address (`library:<library>:<item>`).
@@ -458,9 +458,29 @@ pub(in crate::shell) fn words(key: strings::Key<'static>) -> String {
     strings::text(key).to_owned()
 }
 
+/// Why an action of the drawing did nothing, or why the drawing is not his to change: a text by key, worded where it
+/// is read, so the line under the drawing, its note and the greyed entries of its menu follow a language switch.
+pub type Why = ew_api::Text;
+
+/// The [`Why`] of `key` with the values `args`, which no language changes (a name, a key, a number as typed).
+pub(in crate::shell) fn why(key: strings::Key<'static>, args: &[&str]) -> Why {
+    strings::keyed(
+        key,
+        args.iter()
+            .map(|a| ew_api::TextArg::Plain((*a).to_owned()))
+            .collect(),
+    )
+}
+
+/// A message that is not the window's own (a parser's, the system's, a failure worded where it happened) as a
+/// [`Why`]: it reads as it is in every language.
+pub(in crate::shell) fn as_it_reads(message: impl std::fmt::Display) -> Why {
+    ew_api::Text::bare(message.to_string())
+}
+
 /// A draft whose own document lacks a member it always has: in words, never the member's name.
-pub(in crate::shell) fn damaged() -> String {
-    words(key!("symbol-draft-damaged"))
+pub(in crate::shell) fn damaged() -> Why {
+    why(key!("symbol-draft-damaged"), &[])
 }
 
 pub(in crate::shell) fn text<'a>(p: &'a Map<String, Value>, key: &str) -> &'a str {
@@ -469,7 +489,7 @@ pub(in crate::shell) fn text<'a>(p: &'a Map<String, Value>, key: &str) -> &'a st
 
 /// The coordinate `name` of `p` in nanometres: a number of millimetres, or a length typed as every typed length is
 /// read (`parse_mm`), within a kilometre of the origin.
-pub(in crate::shell) fn nm(p: &Map<String, Value>, name: &str) -> Result<i64, String> {
+pub(in crate::shell) fn nm(p: &Map<String, Value>, name: &str) -> Result<i64, Why> {
     const LIMIT_NM: f64 = 1_000_000.0 * 1_000_000.0;
     let value = p
         .get(name)
@@ -478,28 +498,30 @@ pub(in crate::shell) fn nm(p: &Map<String, Value>, name: &str) -> Result<i64, St
                 .map(|mm| mm * 1_000_000.0)
                 .or_else(|| ew_api::output::parse_mm(v.as_str()?).map(|nm| nm as f64))
         })
-        .ok_or_else(|| strings::text(key!("symbol-coordinate-required")).to_owned())?;
+        .ok_or_else(|| why(key!("symbol-coordinate-required"), &[]))?;
     if !value.is_finite() || value.abs() > LIMIT_NM {
-        return Err(strings::text(key!("symbol-geometry-limit")).into());
+        return Err(why(key!("symbol-geometry-limit"), &[]));
     }
     Ok(value.round() as i64)
 }
 
 /// A symbol error in the window's words: an invalid draft's issues one per line, a refusal of the reader in its
 /// words, a taken key named, anything else as it reads.
-pub(in crate::shell) fn symbol_error(e: symbols::Error) -> String {
+pub(in crate::shell) fn symbol_error(e: symbols::Error) -> Why {
     match e {
-        symbols::Error::Invalid(issues) => issues
-            .iter()
-            .map(|i| strings::format(strings::Key::run_time(i.code), &[&i.detail]))
-            .collect::<Vec<_>>()
-            .join("\n"),
+        symbols::Error::Invalid(issues) => ew_api::Text::bare(strings::joined(
+            issues
+                .iter()
+                .map(|i| ew_api::TextArg::Text(issue_why(i)))
+                .collect(),
+            "\n",
+        )),
         // A DXF reader's refusal reads in English here, as it always has: the open gives it its own words
         // (`file_error`).
         // A pointer in it is a place in the person's own symbol file, shown as it is: `text_words` names members of a
         // command's parameters, and a symbol's `slots` is no PLC's.
-        symbols::Error::Refused(t) if !t.key().starts_with("dxf-") => strings::render(&t),
-        symbols::Error::KeyTaken { key, function } => strings::format(
+        symbols::Error::Refused(t) if !t.key().starts_with("dxf-") => t,
+        symbols::Error::KeyTaken { key, function } => why(
             if function {
                 key!("symbol-function-key-taken")
             } else {
@@ -508,40 +530,46 @@ pub(in crate::shell) fn symbol_error(e: symbols::Error) -> String {
             &[&key],
         ),
         symbols::Error::Library(e) => library_error(&e),
-        e => e.to_string(),
+        e => ew_api::Text::bare(e.to_string()),
+    }
+}
+
+/// An issue of an invalid draft by its code with its detail; a code the window has no words for, its detail as it
+/// reads.
+pub(in crate::shell) fn issue_why(issue: &symbols::Issue) -> Why {
+    match strings::static_key(issue.code) {
+        Some(key) => why(key, &[&issue.detail]),
+        None => as_it_reads(&issue.detail),
     }
 }
 
 /// A library error in helpful, localised sentences saying what failed and what to do.
-pub(in crate::shell) fn library_error(e: &ew_api::library::LibraryError) -> String {
+pub(in crate::shell) fn library_error(e: &ew_api::library::LibraryError) -> Why {
     use ew_api::library::LibraryError;
+    let version = |key, args: &[&String]| {
+        let the_symbol = ew_api::TextArg::Text(key!("symbol-the-symbol").into());
+        let args = args.iter().map(|a| ew_api::TextArg::Plain((*a).clone()));
+        strings::keyed(key, std::iter::once(the_symbol).chain(args).collect())
+    };
     match e {
-        LibraryError::ReadOnly => words(key!("symbol-library-read-only")),
-        LibraryError::NotFound => words(key!("symbol-library-not-found")),
-        LibraryError::Locked { holder, host, .. } => {
-            strings::format(key!("symbol-library-locked"), &[holder, host])
-        }
-        LibraryError::Stale { holder, host, .. } => {
-            strings::format(key!("symbol-library-stale"), &[holder, host])
-        }
-        LibraryError::Immutable { version, .. } => strings::format(
-            key!("symbol-version-taken"),
-            &[&words(key!("symbol-the-symbol")), version],
-        ),
-        LibraryError::Downgrade { version, held, .. } => strings::format(
-            key!("symbol-version-older"),
-            &[&words(key!("symbol-the-symbol")), version, held],
-        ),
-        LibraryError::Format(_) => words(key!("symbol-library-format")),
-        LibraryError::Index(_) => words(key!("symbol-library-index")),
-        LibraryError::Io(_) => words(key!("symbol-library-io")),
+        LibraryError::ReadOnly => why(key!("symbol-library-read-only"), &[]),
+        LibraryError::NotFound => why(key!("symbol-library-not-found"), &[]),
+        LibraryError::Locked { holder, host, .. } => why(key!("symbol-library-locked"), &[holder, host]),
+        LibraryError::Stale { holder, host, .. } => why(key!("symbol-library-stale"), &[holder, host]),
+        LibraryError::Immutable { version: v, .. } => version(key!("symbol-version-taken"), &[v]),
+        LibraryError::Downgrade { version: v, held, .. } => version(key!("symbol-version-older"), &[v, held]),
+        LibraryError::Format(_) => why(key!("symbol-library-format"), &[]),
+        LibraryError::Index(_) => why(key!("symbol-library-index"), &[]),
+        LibraryError::Io(_) => why(key!("symbol-library-io"), &[]),
     }
 }
 
-pub(in crate::shell) fn edit_error(e: symbols::Error) -> String {
+pub(in crate::shell) fn edit_error(e: symbols::Error) -> Why {
     match e {
-        symbols::Error::Input(_) => words(key!("symbol-change-invalid")),
-        symbols::Error::Refused(t) if !t.key().starts_with("symbol-") => words(key!("symbol-change-invalid")),
+        symbols::Error::Input(_) => why(key!("symbol-change-invalid"), &[]),
+        symbols::Error::Refused(t) if !t.key().starts_with("symbol-") => {
+            why(key!("symbol-change-invalid"), &[])
+        }
         e => symbol_error(e),
     }
 }

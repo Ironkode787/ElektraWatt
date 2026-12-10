@@ -9,8 +9,8 @@ use super::State;
 use crate::notifications::{Note, NoteTone, back_to_editor};
 use crate::shell::Frame;
 use crate::shell::symbol_document::{
-    Clipboard, DISCIPLINES, Drawing, Item, SymbolEditor, TOOLS, damaged, edit_error, key_from_name,
-    key_of_name, library_error, name_words, nm, symbol_error, text, words,
+    Clipboard, DISCIPLINES, Drawing, Item, SymbolEditor, TOOLS, Why, as_it_reads, damaged, edit_error,
+    key_from_name, key_of_name, library_error, name_words, nm, symbol_error, text, why,
 };
 use crate::shell::whole::{Area, run_handler};
 use crate::shell::{Mode, Outcome, Prompt, failed};
@@ -95,9 +95,9 @@ fn content_suffix(draft: &SymbolDraft) -> String {
 /// The error of reading or writing a symbol file in the window's words: the reader's or the system's own message
 /// (a parser's line and column, an operating system's error text) gives way to `words`, which say what a person
 /// can do; a refusal that is already in words stays.
-fn file_error(e: symbols::Error, words: strings::Key<'static>) -> String {
+fn file_error(e: symbols::Error, words: strings::Key<'static>) -> Why {
     match e {
-        symbols::Error::Input(_) => strings::text(words).to_owned(),
+        symbols::Error::Input(_) => why(words, &[]),
         e => symbol_error(e),
     }
 }
@@ -121,20 +121,22 @@ impl Area<State> {
     /// Why the drawing's action `symbol.<action>` does nothing now, in words, or `None` where it runs: what changes the
     /// drawing is refused while the drawing is not his to change, what acts on the selection while nothing is selected,
     /// a paste while nothing was copied. The action's own refusal and the context menu's greyed entry say it alike.
-    pub fn symbol_refusal(&self, action: &str) -> Option<String> {
+    pub fn symbol_refusal(&self, action: &str) -> Option<Why> {
         let editor = self.symbol_editor.as_ref()?;
         let changes = !matches!(
             action,
             "tool" | "variant" | "validate" | "select" | "copy" | "export" | "grid" | "what_filter"
         );
-        if changes && let Some(why) = &editor.locked {
-            return Some(why.clone());
+        if changes && let Some(locked) = &editor.locked {
+            return Some(locked.clone());
         }
         match action {
             "copy" | "cut" | "delete" | "duplicate" if editor.selection.is_empty() => {
-                Some(words(key!("symbol-nothing-selected")))
+                Some(why(key!("symbol-nothing-selected"), &[]))
             }
-            "paste" if self.state().symbol_clipboard.is_empty() => Some(words(key!("symbol-nothing-copied"))),
+            "paste" if self.state().symbol_clipboard.is_empty() => {
+                Some(why(key!("symbol-nothing-copied"), &[]))
+            }
             _ => None,
         }
     }
@@ -148,19 +150,16 @@ impl Area<State> {
 
     /// A path the user typed or picked: refused in words when empty, before any file system call; a relative path
     /// resolves against the default user library's folder, never the working directory.
-    fn symbol_path(&self, text: &str, required: strings::Key<'static>) -> Result<PathBuf, String> {
+    fn symbol_path(&self, text: &str, required: strings::Key<'static>) -> Result<PathBuf, Why> {
         if text.trim().is_empty() {
-            return Err(strings::text(required).into());
+            return Err(why(required, &[]));
         }
         let path = Path::new(text);
         if path.is_absolute() {
             return Ok(path.to_path_buf());
         }
-        let base = self
-            .symbol_tiers()
-            .ok_or_else(|| strings::text(required).to_owned())?
-            .user;
-        std::path::absolute(base.join(path)).map_err(|e| e.to_string())
+        let base = self.symbol_tiers().ok_or_else(|| why(required, &[]))?.user;
+        std::path::absolute(base.join(path)).map_err(as_it_reads)
     }
 
     /// Text styles used by both the project and the editor preview.
@@ -212,7 +211,7 @@ impl Area<State> {
                 editor.revision = editor.revision.wrapping_add(1);
                 editor.prune_selection();
             }
-            result = Err(words(key!("symbol-bus-text-outside")));
+            result = Err(why(key!("symbol-bus-text-outside"), &[]));
         }
         match result {
             Ok(()) => {
@@ -225,15 +224,16 @@ impl Area<State> {
                 }
                 Outcome::Done
             }
-            Err(message) => {
-                // The drawing says it under its controls only while it shows; an import on the Symbols shelf over a
-                // drawing in hand with unsaved changes fails with the drawing out of sight, so the banner says it.
+            Err(why) => {
+                // The drawing says it under its controls only while it shows; an import that fails while Parts shows
+                // its lists fails with the drawing out of sight, so the banner says it.
                 let shown = self.symbol_editor().is_some();
+                let message = strings::render(&why);
                 if let Some(editor) = &mut self.symbol_editor {
                     match &mut editor.device_box {
-                        Some(b) => b.error = Some(message.clone()),
+                        Some(b) => b.error = Some(why),
                         None => {
-                            editor.error = Some(message.clone());
+                            editor.error = Some(why);
                             if shown {
                                 self.said_at(crate::shell::said::Said::Editor);
                             }
@@ -293,14 +293,14 @@ impl Area<State> {
     /// since, placed on a new page with its grid at 40/40 mm (Test on a new page's point) and selected, as the Insert
     /// symbol picker's offer places it; the editor steps aside as after a test placement. Any other draft is refused:
     /// its offer is Test on a new page.
-    fn place_published_on_new_page(&mut self) -> Result<(), String> {
+    fn place_published_on_new_page(&mut self) -> Result<(), Why> {
         let editor = self
             .symbol_editor
             .as_ref()
-            .ok_or_else(|| strings::text(key!("symbol-not-open")).to_owned())?;
+            .ok_or_else(|| why(key!("symbol-not-open"), &[]))?;
         let address = editor
             .published()
-            .ok_or_else(|| strings::text(key!("symbol-not-published")).to_owned())?
+            .ok_or_else(|| why(key!("symbol-not-published"), &[]))?
             .to_owned();
         let grid = json!(editor.draft.symbol.grid);
         let back = self.current_folio().map(str::to_owned);
@@ -318,8 +318,8 @@ impl Area<State> {
         ] {
             let refusal = match self.dispatch(action, &params) {
                 Outcome::Done => continue,
-                Outcome::Failed { message } => message,
-                Outcome::Refused { reason: reason_key } => strings::render(&reason_key),
+                Outcome::Failed { message } => as_it_reads(message),
+                Outcome::Refused { reason } => reason,
             };
             // The page was made for this symbol alone: a refused placement takes it back.
             self.take_back_new_page(back.as_deref());
@@ -347,7 +347,7 @@ impl Area<State> {
         &mut self,
         grid: Value,
         title: Option<String>,
-    ) -> Result<(), String> {
+    ) -> Result<(), Why> {
         let labels = self.page_labels();
         let mut index = 1;
         while labels.iter().any(|l| l == &index.to_string()) {
@@ -360,8 +360,8 @@ impl Area<State> {
         let command = ew_api::AnyCommand::named::<ew_api::commands::CreatePage>(params);
         match self.host_create(&command) {
             Outcome::Done => {}
-            Outcome::Failed { message } => return Err(message),
-            Outcome::Refused { reason: reason_key } => return Err(strings::render(&reason_key)),
+            Outcome::Failed { message } => return Err(as_it_reads(message)),
+            Outcome::Refused { reason } => return Err(reason),
         }
         if let Some(id) = self.tools.last_primary.clone() {
             self.tools.selection.clear();
@@ -370,7 +370,7 @@ impl Area<State> {
         Ok(())
     }
 
-    fn symbol_operation(&mut self, action: &str, p: &Map<String, Value>) -> Result<(), String> {
+    fn symbol_operation(&mut self, action: &str, p: &Map<String, Value>) -> Result<(), Why> {
         // While a device box is edited, the editor's actions are the box's.
         if let Some(done) = self.box_operation(action, p) {
             return done;
@@ -396,7 +396,7 @@ impl Area<State> {
         let editor = frame
             .symbol_editor
             .as_mut()
-            .ok_or_else(|| strings::text(key!("symbol-not-open")).to_owned())?;
+            .ok_or_else(|| why(key!("symbol-not-open"), &[]))?;
         match action {
             // A connection point's function pin and discipline, which its Properties rows set.
             "map_cp" => Self::symbol_map_cp(editor, p)?,
@@ -423,14 +423,14 @@ impl Area<State> {
                 editor.tool = TOOLS
                     .into_iter()
                     .find(|t| *t == text(p, "tool"))
-                    .ok_or_else(|| strings::text(key!("symbol-tool-invalid")).to_owned())?;
+                    .ok_or_else(|| why(key!("symbol-tool-invalid"), &[]))?;
             }
             "variant" => {
                 editor.variant =
                     p.get("variant")
                         .and_then(Value::as_u64)
                         .filter(|v| *v < 8)
-                        .ok_or_else(|| words(key!("symbol-variant-invalid")))? as u8;
+                        .ok_or_else(|| why(key!("symbol-variant-invalid"), &[]))? as u8;
             }
             "what_filter" => {
                 editor.what_filter = text(p, "text").to_owned();
@@ -490,7 +490,7 @@ impl Area<State> {
                 let variant = editor.variant;
                 self.symbol_place(draft, variant, p)?;
             }
-            _ => return Err(strings::text(key!("symbol-tool-invalid")).into()),
+            _ => return Err(why(key!("symbol-tool-invalid"), &[])),
         }
         Ok(())
     }
@@ -499,10 +499,10 @@ impl Area<State> {
     /// symbol file, a DXF drawing): its
     /// first drawing as the drawing in Parts, a symbol of his own, the file's other drawings beside it. The drawing in
     /// hand with unsaved changes is kept unless `discard` (the window asks first).
-    fn symbol_import(&mut self, p: &Map<String, Value>) -> Result<(), String> {
+    fn symbol_import(&mut self, p: &Map<String, Value>) -> Result<(), Why> {
         let discard = p.get("discard") == Some(&Value::Bool(true));
         if self.symbol_editor.as_ref().is_some_and(SymbolEditor::dirty) && !discard {
-            return Err(strings::text(key!("symbol-unsaved")).into());
+            return Err(why(key!("symbol-unsaved"), &[]));
         }
         let path = self.symbol_path(text(p, "file"), key!("symbol-file-required"))?;
         let key = match text(p, "key") {
@@ -514,7 +514,7 @@ impl Area<State> {
         let draft = candidates
             .first()
             .cloned()
-            .ok_or_else(|| strings::text(key!("eplan-no-symbols")).to_owned())?;
+            .ok_or_else(|| why(key!("eplan-no-symbols"), &[]))?;
         // An import opened on a drawing for a page or a piece is drawn for the same errand.
         let purpose = (self
             .symbol_editor
@@ -530,16 +530,16 @@ impl Area<State> {
 
     /// Test on a new page: the draft checked, a page with its grid and the draft's name made, and the draft placed
     /// on it at 40/40 mm.
-    fn symbol_scratch(&mut self) -> Result<(), String> {
+    fn symbol_scratch(&mut self) -> Result<(), Why> {
         let draft = &self
             .symbol_editor
             .as_ref()
-            .ok_or_else(|| strings::text(key!("symbol-not-open")).to_owned())?
+            .ok_or_else(|| why(key!("symbol-not-open"), &[]))?
             .draft;
         let project = self
             .project
             .as_ref()
-            .ok_or_else(|| strings::text(key!("reason-no-project")).to_owned())?;
+            .ok_or_else(|| why(key!("reason-no-project"), &[]))?;
         draft
             .documents(symbols::DRAFT_LIBRARY, &mut project.session.ids())
             .map_err(symbol_error)?;
@@ -554,14 +554,14 @@ impl Area<State> {
 
     /// Maps connection point `cp` to function pin `fn_cp`, swapping with the one other point that held the pin;
     /// both pins must be physical and of the point's discipline.
-    fn symbol_map_cp(editor: &mut SymbolEditor, p: &Map<String, Value>) -> Result<(), String> {
+    fn symbol_map_cp(editor: &mut SymbolEditor, p: &Map<String, Value>) -> Result<(), Why> {
         let index = |key: &str| {
             p.get(key)
                 .and_then(Value::as_u64)
                 .and_then(|i| u16::try_from(i).ok())
         };
         let (Some(cp), Some(fn_cp)) = (index("cp"), index("fn_cp")) else {
-            return Err(strings::text(key!("symbol-mapping-incompatible")).to_owned());
+            return Err(why(key!("symbol-mapping-incompatible"), &[]));
         };
         let mut draft = editor.draft.clone();
         let compatible = |c: &symbols::schema::SymbolCp, pin| {
@@ -576,9 +576,9 @@ impl Area<State> {
             .cps
             .get(&cp)
             .cloned()
-            .ok_or_else(|| strings::text(key!("symbol-mapping-incompatible")).to_owned())?;
+            .ok_or_else(|| why(key!("symbol-mapping-incompatible"), &[]))?;
         if !compatible(&target, fn_cp) {
-            return Err(strings::text(key!("symbol-mapping-incompatible")).to_owned());
+            return Err(why(key!("symbol-mapping-incompatible"), &[]));
         }
         let occupied: Vec<_> = draft
             .symbol
@@ -588,11 +588,11 @@ impl Area<State> {
             .cloned()
             .collect();
         if occupied.len() > 1 {
-            return Err(strings::text(key!("symbol-mapping-incompatible")).to_owned());
+            return Err(why(key!("symbol-mapping-incompatible"), &[]));
         }
         if let Some(mut other) = occupied.into_iter().next() {
             if !compatible(&other, target.fn_cp) {
-                return Err(strings::text(key!("symbol-mapping-incompatible")).to_owned());
+                return Err(why(key!("symbol-mapping-incompatible"), &[]));
             }
             other.fn_cp = target.fn_cp;
             draft.symbol.cps.insert(other);
@@ -606,15 +606,15 @@ impl Area<State> {
     /// Sets the discipline the symbol is drawn for: every connection point and function pin takes it, and a
     /// function type it does not offer ([`function_kinds`]) becomes a black box; with `cp`, that one point and the pin it
     /// draws only (a point that differs). Refused while the draft uses a library's function definition.
-    fn symbol_discipline(editor: &mut SymbolEditor, p: &Map<String, Value>) -> Result<(), String> {
+    fn symbol_discipline(editor: &mut SymbolEditor, p: &Map<String, Value>) -> Result<(), Why> {
         let Some(&word) = DISCIPLINES.iter().find(|d| **d == text(p, "discipline")) else {
-            return Err(words(key!("symbol-discipline-invalid")));
+            return Err(why(key!("symbol-discipline-invalid"), &[]));
         };
         if editor.draft.function_ref.is_some() {
-            return Err(words(key!("symbol-function-locked")));
+            return Err(why(key!("symbol-function-locked"), &[]));
         }
         let one = p.get("cp").and_then(Value::as_u64);
-        let before = serde_json::to_value(&editor.draft).map_err(|e| e.to_string())?;
+        let before = serde_json::to_value(&editor.draft).map_err(as_it_reads)?;
         let mut d = before.clone();
         let mut pins = Vec::new();
         for point in d
@@ -648,21 +648,20 @@ impl Area<State> {
         // A symbol with nothing to change (no point yet) keeps its draft: the choice waits for its first point.
         if d != before {
             editor.replace(
-                SymbolDraft::parse(&serde_json::to_vec(&d).map_err(|e| e.to_string())?)
-                    .map_err(edit_error)?,
+                SymbolDraft::parse(&serde_json::to_vec(&d).map_err(as_it_reads)?).map_err(edit_error)?,
             );
         }
         Ok(())
     }
 
     /// Adds a polyline, or a polygon when `closed`, through `points`.
-    fn symbol_add_path(editor: &mut SymbolEditor, p: &Map<String, Value>) -> Result<(), String> {
+    fn symbol_add_path(editor: &mut SymbolEditor, p: &Map<String, Value>) -> Result<(), Why> {
         let points = p
             .get("points")
             .and_then(Value::as_array)
-            .ok_or_else(|| strings::format(key!("error-missing-param"), &["points"]))?;
+            .ok_or_else(|| why(key!("error-missing-param"), &["points"]))?;
         if points.len() > symbols::MAX_ITEMS {
-            return Err(strings::text(key!("symbol-input-limit")).into());
+            return Err(why(key!("symbol-input-limit"), &[]));
         }
         let mut converted = Vec::new();
         for point in points {
@@ -677,7 +676,7 @@ impl Area<State> {
         } else {
             "polyline"
         };
-        let mut d = serde_json::to_value(&editor.draft).map_err(|e| e.to_string())?;
+        let mut d = serde_json::to_value(&editor.draft).map_err(as_it_reads)?;
         d["symbol"]
             .as_object_mut()
             .ok_or_else(damaged)?
@@ -686,9 +685,8 @@ impl Area<State> {
             .as_array_mut()
             .ok_or_else(damaged)?
             .push(json!({kind:{"points":converted,"closed":kind=="polygon","stroke":{"pen":"p026"}}}));
-        editor.replace(
-            SymbolDraft::parse(&serde_json::to_vec(&d).map_err(|e| e.to_string())?).map_err(edit_error)?,
-        );
+        editor
+            .replace(SymbolDraft::parse(&serde_json::to_vec(&d).map_err(as_it_reads)?).map_err(edit_error)?);
         editor.select_last(Item::Graphic(0));
         Ok(())
     }
@@ -699,20 +697,20 @@ impl Area<State> {
         editor: &mut SymbolEditor,
         generation: &mut u64,
         p: &Map<String, Value>,
-    ) -> Result<(), String> {
+    ) -> Result<(), Why> {
         if editor.dirty() && p.get("discard") != Some(&Value::Bool(true)) {
-            return Err(strings::text(key!("symbol-unsaved")).into());
+            return Err(why(key!("symbol-unsaved"), &[]));
         }
         let index = p
             .get("index")
             .and_then(Value::as_u64)
             .and_then(|i| usize::try_from(i).ok())
-            .ok_or_else(|| words(key!("symbol-candidate-invalid")))?;
+            .ok_or_else(|| why(key!("symbol-candidate-invalid"), &[]))?;
         let draft = editor
             .candidates
             .get(index)
             .cloned()
-            .ok_or_else(|| words(key!("symbol-candidate-invalid")))?;
+            .ok_or_else(|| why(key!("symbol-candidate-invalid"), &[]))?;
         editor.replace(draft.clone());
         editor.saved = Some(draft);
         editor.stored = false;
@@ -722,7 +720,7 @@ impl Area<State> {
     }
 
     /// Draws a graphic with drawing tool `tool` from `x`/`y` to `x2`/`y2`, a text or the anchor at `x`/`y`.
-    fn symbol_draw(editor: &mut SymbolEditor, p: &Map<String, Value>) -> Result<(), String> {
+    fn symbol_draw(editor: &mut SymbolEditor, p: &Map<String, Value>) -> Result<(), Why> {
         let tool = text(p, "tool");
         let (x, y) = (nm(p, "x")?, nm(p, "y")?);
         let (x2, y2) = if matches!(tool, "text" | "anchor") {
@@ -730,7 +728,7 @@ impl Area<State> {
         } else {
             (nm(p, "x2")?, nm(p, "y2")?)
         };
-        let mut d = serde_json::to_value(&editor.draft).map_err(|e| e.to_string())?;
+        let mut d = serde_json::to_value(&editor.draft).map_err(as_it_reads)?;
         let object = d["symbol"].as_object_mut().ok_or_else(damaged)?;
         let stroke = json!({"pen":"p026"});
         let value = match tool {
@@ -745,13 +743,13 @@ impl Area<State> {
                 json!({"ellipse":{"rect":[[x.min(x2),y.min(y2)],[x.max(x2),y.max(y2)]],"stroke":stroke}})
             }
             "arc" => {
-                let angle = |key: &str, default: i64| -> Result<i32, String> {
+                let angle = |key: &str, default: i64| -> Result<i32, Why> {
                     let degrees = match p.get(key) {
-                        Some(v) => v.as_i64().ok_or_else(|| words(key!("symbol-angle-invalid")))?,
+                        Some(v) => v.as_i64().ok_or_else(|| why(key!("symbol-angle-invalid"), &[]))?,
                         None => default,
                     };
                     if !(-360..=360).contains(&degrees) {
-                        return Err(words(key!("symbol-angle-invalid")));
+                        return Err(why(key!("symbol-angle-invalid"), &[]));
                     }
                     Ok((degrees * 1000) as i32)
                 };
@@ -771,7 +769,7 @@ impl Area<State> {
                 object.insert("anchor".into(), json!({"named":[x,y]}));
                 Value::Null
             }
-            _ => return Err(strings::text(key!("symbol-tool-invalid")).into()),
+            _ => return Err(why(key!("symbol-tool-invalid"), &[])),
         };
         if !value.is_null() {
             object
@@ -781,9 +779,8 @@ impl Area<State> {
                 .ok_or_else(damaged)?
                 .push(value);
         }
-        editor.replace(
-            SymbolDraft::parse(&serde_json::to_vec(&d).map_err(|e| e.to_string())?).map_err(edit_error)?,
-        );
+        editor
+            .replace(SymbolDraft::parse(&serde_json::to_vec(&d).map_err(as_it_reads)?).map_err(edit_error)?);
         editor.select_last(if tool == "anchor" {
             Item::Anchor
         } else {
@@ -794,9 +791,9 @@ impl Area<State> {
 
     /// Adds or moves connection point `idx` (else the next free one) to `x`/`y`, with its function pin, direction
     /// and, while the draft owns its function, the pin's designation. A new point and pin take the symbol's discipline.
-    fn symbol_cp(editor: &mut SymbolEditor, p: &Map<String, Value>) -> Result<(), String> {
+    fn symbol_cp(editor: &mut SymbolEditor, p: &Map<String, Value>) -> Result<(), Why> {
         let discipline = editor.discipline();
-        let mut d = serde_json::to_value(&editor.draft).map_err(|e| e.to_string())?;
+        let mut d = serde_json::to_value(&editor.draft).map_err(as_it_reads)?;
         let index = p.get("idx").and_then(Value::as_u64).unwrap_or_else(|| {
             editor
                 .draft
@@ -808,7 +805,7 @@ impl Area<State> {
                 .unwrap_or(1)
         });
         if index > u64::from(u16::MAX) {
-            return Err(words(key!("symbol-cp-index-invalid")));
+            return Err(why(key!("symbol-cp-index-invalid"), &[]));
         }
         let points = d["symbol"]
             .as_object_mut()
@@ -852,7 +849,7 @@ impl Area<State> {
         cp["pos"] = json!(pos);
         let fn_cp = cp["fn_cp"]
             .as_u64()
-            .ok_or_else(|| words(key!("symbol-function-pin-invalid")))?;
+            .ok_or_else(|| why(key!("symbol-function-pin-invalid"), &[]))?;
         let dir = cp["dir"].clone();
         points.retain(|v| v["idx"] != index);
         points.push(cp);
@@ -901,7 +898,7 @@ impl Area<State> {
         // A new point's number is written by a text of its own, clear of the wire line (horizontal by default), so the
         // drawing shows what the page prints.
         if new {
-            let dir: symbols::schema::Dir4 = serde_json::from_value(dir).map_err(|e| e.to_string())?;
+            let dir: symbols::schema::Dir4 = serde_json::from_value(dir).map_err(as_it_reads)?;
             if let Some((off, rot, align)) = symbols::symbol_pin_text_place(&dir) {
                 let slot = json!({"kind":{"cp_designation":index},"pos":[pos[0] + off.x.0, pos[1] + off.y.0],
                     "rot":rot,"align":align,"visible":true});
@@ -915,9 +912,8 @@ impl Area<State> {
                     .push(slot);
             }
         }
-        editor.replace(
-            SymbolDraft::parse(&serde_json::to_vec(&d).map_err(|e| e.to_string())?).map_err(edit_error)?,
-        );
+        editor
+            .replace(SymbolDraft::parse(&serde_json::to_vec(&d).map_err(as_it_reads)?).map_err(edit_error)?);
         if let Some(at) = editor
             .draft
             .symbol
@@ -932,34 +928,34 @@ impl Area<State> {
 
     /// `symbol.reset_pins`: restores a standalone symbol's forked function back to its matching starter function and
     /// standard pin designations.
-    fn symbol_reset_pins(editor: &mut SymbolEditor) -> Result<(), String> {
+    fn symbol_reset_pins(editor: &mut SymbolEditor) -> Result<(), Why> {
         if matches!(editor.purpose, Drawing::Piece(_) | Drawing::BusSymbol(_)) {
-            return Err(words(key!("symbol-prop-invalid")));
+            return Err(why(key!("symbol-prop-invalid"), &[]));
         }
         let Some(what) = editor.standard_what() else {
-            return Err(words(key!("symbol-prop-invalid")));
+            return Err(why(key!("symbol-prop-invalid"), &[]));
         };
         let (Some(def), Some(r)) = (
             ew_api::symbols::starter_function(&what),
             ew_api::symbols::piece_function(&what),
         ) else {
-            return Err(words(key!("symbol-prop-invalid")));
+            return Err(why(key!("symbol-prop-invalid"), &[]));
         };
-        let mut d = serde_json::to_value(&editor.draft).map_err(|e| e.to_string())?;
+        let mut d = serde_json::to_value(&editor.draft).map_err(as_it_reads)?;
         let pins: Vec<u16> = def.cps.iter().map(|c| c.idx).collect();
         if let Some(points) = d.pointer_mut("/symbol/cps").and_then(Value::as_array_mut) {
             for (point, pin) in points.iter_mut().zip(&pins) {
                 point["fn_cp"] = json!(pin);
             }
         }
-        d["function"] = serde_json::to_value(def).map_err(|e| e.to_string())?;
-        d["function_ref"] = serde_json::to_value(r).map_err(|e| e.to_string())?;
+        d["function"] = serde_json::to_value(def).map_err(as_it_reads)?;
+        d["function_ref"] = serde_json::to_value(r).map_err(as_it_reads)?;
         editor.take(&d)
     }
 
     /// Adds a text slot of `kind` (a tag by default) at `x`/`y`.
-    fn symbol_slot(editor: &mut SymbolEditor, p: &Map<String, Value>) -> Result<(), String> {
-        let mut d = serde_json::to_value(&editor.draft).map_err(|e| e.to_string())?;
+    fn symbol_slot(editor: &mut SymbolEditor, p: &Map<String, Value>) -> Result<(), Why> {
+        let mut d = serde_json::to_value(&editor.draft).map_err(as_it_reads)?;
         let slots = d["symbol"]
             .as_object_mut()
             .ok_or_else(damaged)?
@@ -969,16 +965,15 @@ impl Area<State> {
             .ok_or_else(damaged)?;
         let kind = p.get("kind").cloned().unwrap_or(json!("tag"));
         slots.push(json!({"kind":kind,"pos":[nm(p,"x")?,nm(p,"y")?],"align":"top_left","visible":true}));
-        editor.replace(
-            SymbolDraft::parse(&serde_json::to_vec(&d).map_err(|e| e.to_string())?).map_err(edit_error)?,
-        );
+        editor
+            .replace(SymbolDraft::parse(&serde_json::to_vec(&d).map_err(as_it_reads)?).map_err(edit_error)?);
         editor.select_last(Item::Slot(0));
         Ok(())
     }
 
     /// Adds a link point named `name` at `x`/`y`.
-    fn symbol_link(editor: &mut SymbolEditor, p: &Map<String, Value>) -> Result<(), String> {
-        let mut d = serde_json::to_value(&editor.draft).map_err(|e| e.to_string())?;
+    fn symbol_link(editor: &mut SymbolEditor, p: &Map<String, Value>) -> Result<(), Why> {
+        let mut d = serde_json::to_value(&editor.draft).map_err(as_it_reads)?;
         let points = d["symbol"]
             .as_object_mut()
             .ok_or_else(damaged)?
@@ -987,9 +982,8 @@ impl Area<State> {
             .as_array_mut()
             .ok_or_else(damaged)?;
         points.push(json!({"name":text(p,"name"),"pos":[nm(p,"x")?,nm(p,"y")?]}));
-        editor.replace(
-            SymbolDraft::parse(&serde_json::to_vec(&d).map_err(|e| e.to_string())?).map_err(edit_error)?,
-        );
+        editor
+            .replace(SymbolDraft::parse(&serde_json::to_vec(&d).map_err(as_it_reads)?).map_err(edit_error)?);
         editor.select_last(Item::Link(0));
         Ok(())
     }
@@ -997,10 +991,10 @@ impl Area<State> {
     /// Saves the drawing with his parts (doc 07 §5.6): the valid draft published to the library it came from where
     /// he can write it, else to My parts (made when missing); the draft and its history marked as saved there. Its
     /// address (`library:<library>:<item>`), which the Insert symbol picker and a piece name it by.
-    pub(super) fn symbol_save(&mut self) -> Result<String, String> {
+    pub(super) fn symbol_save(&mut self) -> Result<String, Why> {
         let tiers = self
             .symbol_tiers()
-            .ok_or_else(|| strings::text(key!("error-part-no-my-parts")).to_owned())?;
+            .ok_or_else(|| why(key!("error-part-no-my-parts"), &[]))?;
         let use_session = self
             .parts_session()
             .is_some_and(|s| s.library_error().is_none() && s.libraries().tiers() == &tiers);
@@ -1008,12 +1002,12 @@ impl Area<State> {
         let mut ids = self
             .parts_session()
             .map(ew_api::Session::ids)
-            .ok_or_else(|| strings::text(key!("symbol-not-open")).to_owned())?;
+            .ok_or_else(|| why(key!("symbol-not-open"), &[]))?;
         let frame: &mut Frame = self;
         let editor = frame
             .symbol_editor
             .as_mut()
-            .ok_or_else(|| strings::text(key!("symbol-not-open")).to_owned())?;
+            .ok_or_else(|| why(key!("symbol-not-open"), &[]))?;
         let mut draft = editor.draft.clone();
         let issues = draft.validate();
         if !issues.is_empty() {
@@ -1040,7 +1034,7 @@ impl Area<State> {
         let target = match home {
             Some(h) => h,
             None => ew_api::eplan::user_parts_library(registry, &ids)
-                .map_err(|_| strings::text(key!("error-part-no-my-parts")).to_owned())?,
+                .map_err(|_| why(key!("error-part-no-my-parts"), &[]))?,
         };
         let before = draft.identity.clone();
         // The writer's version refusals in words, the item named by the symbol, without its UUID.
@@ -1052,7 +1046,7 @@ impl Area<State> {
             } else {
                 key!("symbol-item-symbol")
             };
-            strings::format(kind, &[&name])
+            ew_api::TextArg::Text(why(kind, &[&name]))
         };
         // Save saves. A key made from the name that the library holds for another symbol takes the next free number,
         // and a changed symbol whose version the library already holds takes the next patch version: neither is a
@@ -1077,13 +1071,16 @@ impl Area<State> {
         };
         published.map_err(|e| match e {
             symbols::Error::Library(ew_api::library::LibraryError::Immutable { item: id, version }) => {
-                strings::format(key!("symbol-version-taken"), &[&item(id), &version])
+                strings::keyed(key!("symbol-version-taken"), vec![item(id), version.into()])
             }
             symbols::Error::Library(ew_api::library::LibraryError::Downgrade {
                 item: id,
                 version,
                 held,
-            }) => strings::format(key!("symbol-version-older"), &[&item(id), &version, &held]),
+            }) => strings::keyed(
+                key!("symbol-version-older"),
+                vec![item(id), version.into(), held.into()],
+            ),
             e => symbol_error(e),
         })?;
         // A key other than the one the library holds for the draft's items published new ones.
@@ -1149,7 +1146,7 @@ impl Area<State> {
         mut draft: SymbolDraft,
         variant: u8,
         p: &Map<String, Value>,
-    ) -> Result<(), String> {
+    ) -> Result<(), Why> {
         if let Some(project) = &self.project {
             draft
                 .check_function(project.session.libraries())
@@ -1158,19 +1155,21 @@ impl Area<State> {
         let (docs, symbol) = self.placed_copies(&mut draft, "test")?;
         let page = self
             .current_page()
-            .ok_or_else(|| strings::text(key!("reason-no-page")).to_owned())?;
-        let canvas = self
-            .canvas()
-            .ok_or_else(|| strings::text(key!("reason-no-page")).to_owned())?;
+            .ok_or_else(|| why(key!("reason-no-page"), &[]))?;
+        let canvas = self.canvas().ok_or_else(|| why(key!("reason-no-page"), &[]))?;
         let snapper = &canvas.page().snapper;
         let (num, den) = snapper.grid();
         if (num, den) != (draft.symbol.grid.num() as i64, draft.symbol.grid.den() as i64) {
             // The picker's words, both grids named; the editor then offers Place on a new page
             // with its grid.
-            let words = crate::tools::grid_words([
-                (draft.symbol.grid.num(), draft.symbol.grid.den()),
-                (num.unsigned_abs(), den.unsigned_abs()),
-            ]);
+            let grid = |(num, den): (u64, u64)| crate::status::grid_words(num as i64, den as i64);
+            let words = why(
+                key!("reason-symbol-grid"),
+                &[
+                    &grid((draft.symbol.grid.num(), draft.symbol.grid.den())),
+                    &grid((num.unsigned_abs(), den.unsigned_abs())),
+                ],
+            );
             if let Some(editor) = &mut self.symbol_editor {
                 editor.offer_new_page = true;
             }
@@ -1183,8 +1182,8 @@ impl Area<State> {
             "pos":[pos.0,pos.1],"orient":crate::tools::orient2(variant),"target":{"new_device":{"letter":"U"}}}});
         match run_handler!(self, "command.run", params.as_object().ok_or_else(damaged)?) {
             Outcome::Done => {}
-            Outcome::Failed { message } => return Err(message),
-            Outcome::Refused { reason: reason_key } => return Err(strings::render(&reason_key)),
+            Outcome::Failed { message } => return Err(as_it_reads(message)),
+            Outcome::Refused { reason } => return Err(reason),
         }
         Ok(())
     }
@@ -1196,12 +1195,12 @@ impl Area<State> {
         &mut self,
         source: &str,
         (num, den): (u64, u64),
-    ) -> Result<String, String> {
+    ) -> Result<String, Why> {
         let project = self
             .project
             .as_ref()
-            .ok_or_else(|| strings::text(key!("reason-no-project")).to_owned())?;
-        let grid = symbols::units::Grid::new(num, den).map_err(|e| e.to_string())?;
+            .ok_or_else(|| why(key!("reason-no-project"), &[]))?;
+        let grid = symbols::units::Grid::new(num, den).map_err(as_it_reads)?;
         let held = project
             .session
             .symbol_draft(source, "user.symbol")
@@ -1212,7 +1211,7 @@ impl Area<State> {
         let project = self
             .project
             .as_ref()
-            .ok_or_else(|| strings::text(key!("reason-no-project")).to_owned())?;
+            .ok_or_else(|| why(key!("reason-no-project"), &[]))?;
         let q = project.session.query();
         let lacking: Vec<Value> = docs
             .iter()
@@ -1228,8 +1227,8 @@ impl Area<State> {
             let command = EmbedLibraryCopies { copies: lacking };
             match self.run_commit(&command) {
                 Outcome::Done => {}
-                Outcome::Failed { message } => return Err(message),
-                Outcome::Refused { reason: reason_key } => return Err(strings::render(&reason_key)),
+                Outcome::Failed { message } => return Err(as_it_reads(message)),
+                Outcome::Refused { reason } => return Err(reason),
             }
         }
         Ok(symbol.to_string())
@@ -1241,7 +1240,7 @@ impl Area<State> {
         &self,
         draft: &mut SymbolDraft,
         tag: &str,
-    ) -> Result<(Vec<symbols::schema::LibDocument>, ew_api::output::Uuid), String> {
+    ) -> Result<(Vec<symbols::schema::LibDocument>, ew_api::output::Uuid), Why> {
         // Each content placed embeds its own copies, after a draft edit, a reopen or a trimmed history too: the
         // suffix is derived from the content.
         let suffix = content_suffix(draft);
@@ -1257,13 +1256,12 @@ impl Area<State> {
         };
         let fndef = draft.function_ref.is_none().then(|| item("fndef"));
         draft.identity = Some(
-            serde_json::from_value(json!({"symbol": item("symbol"), "fndef": fndef}))
-                .map_err(|e| e.to_string())?,
+            serde_json::from_value(json!({"symbol": item("symbol"), "fndef": fndef})).map_err(as_it_reads)?,
         );
         let project = self
             .project
             .as_ref()
-            .ok_or_else(|| strings::text(key!("reason-no-project")).to_owned())?;
+            .ok_or_else(|| why(key!("reason-no-project"), &[]))?;
         let mut docs = draft
             .documents(symbols::DRAFT_LIBRARY, &mut project.session.ids())
             .map_err(symbol_error)?;

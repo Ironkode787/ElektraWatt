@@ -21,13 +21,13 @@ use ew_api::parts::{Lives, PartScope, start_named};
 use ew_api::{OfferView, PartDraftError, PartOfferQuery, PartPick, PartSheet};
 use serde_json::{Map, Value};
 
-use super::part_dialog::{card_fields, draft_refusal, matches_text, plug_description};
+use super::part_dialog::{card_fields, draft_refusal, draft_why, matches_text, plug_description};
 use crate::key;
 use crate::layout::PaneKind;
 use crate::properties::PartCard;
 use crate::shell::Frame;
 use crate::shell::parts_place_state::{
-    Asking, BusPart, LIST_ROWS, ListCounts, OpenSheet, Origin, PartsPlace, field_label, lives_word,
+    Asking, BusPart, LIST_ROWS, ListCounts, OpenSheet, Origin, PartsPlace, SheetRefusal, lives_word,
 };
 use crate::shell::whole::{Area, run_handler};
 use crate::shell::{Dialog, Outcome, Prompt, Screen, failed, flag, string_param};
@@ -1006,7 +1006,9 @@ impl Area<State> {
         {
             return match self.set_symbol_field(key, &value) {
                 Ok(()) => Outcome::Done,
-                Err(message) => Outcome::Failed { message },
+                Err(why) => Outcome::Failed {
+                    message: strings::render(&why),
+                },
             };
         }
         let (Some(session), Some(place)) = self.parts_session_mut() else {
@@ -1174,7 +1176,7 @@ impl Area<State> {
             }
             Err(why) => {
                 let message = strings::render(&why);
-                open.error = Some(message.clone());
+                open.error = Some(SheetRefusal { field: None, why });
                 Outcome::Failed { message }
             }
         }
@@ -1555,22 +1557,14 @@ impl Area<State> {
         }
         // A row's cell left empty is named by its column's word ("Name: Row 1 needs a value here…").
         let column = match &e {
-            PartDraftError::Field(m) if m.text.key() == "error-part-cell-needed" => {
-                Some(field_label(&m.field))
-            }
+            PartDraftError::Field(m) if m.text.key() == "error-part-cell-needed" => Some(m.field.clone()),
             _ => None,
         };
-        let out = draft_refusal(e);
-        let words = match &out {
-            Outcome::Refused { reason } => strings::render(reason),
-            Outcome::Failed { message } => message.clone(),
-            Outcome::Done => String::new(),
-        };
-        open.error = Some(match column {
-            Some(c) => strings::format(key!("part-form-message"), &[&c, &words]),
-            None => words,
+        open.error = Some(SheetRefusal {
+            field: column,
+            why: draft_why(&e),
         });
-        out
+        draft_refusal(e)
     }
 
     /// Save of a part of My parts ([`Self::save_own`]): its next version written and the project's copy brought to
@@ -1681,11 +1675,7 @@ impl Area<State> {
         let out = command.as_ref().map_or(Outcome::Done, |c| self.run_commit(c));
         if out != Outcome::Done {
             if let Some(open) = self.open_mut() {
-                open.error = Some(match &out {
-                    Outcome::Refused { reason } => strings::render(reason),
-                    Outcome::Failed { message } => message.clone(),
-                    Outcome::Done => String::new(),
-                });
+                open.error = Some(SheetRefusal::of(&out, None));
             }
             return out;
         }

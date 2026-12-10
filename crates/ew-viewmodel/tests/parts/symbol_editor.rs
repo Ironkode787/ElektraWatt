@@ -1150,7 +1150,7 @@ fn an_edit_the_reader_refuses_is_refused_in_words() {
     );
     let editor = shell.symbol_editor().unwrap();
     assert_eq!(
-        (editor.error.as_deref(), &editor.draft),
+        (editor.error.as_ref().map(ew_viewmodel::strings::render).as_deref(), &editor.draft),
         (Some(sentence), &before)
     );
     shell.shutdown();

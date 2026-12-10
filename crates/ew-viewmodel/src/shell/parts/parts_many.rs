@@ -15,10 +15,10 @@ use ew_api::parts::Lives;
 use ew_api::{PartDraftError, PartSheet};
 use serde_json::{Map, Value};
 
-use super::part_dialog::{card_fields, draft_refusal};
+use super::part_dialog::{card_fields, draft_refusal, draft_why};
 use crate::key;
 use crate::properties::PartCard;
-use crate::shell::parts_place_state::ManySheet;
+use crate::shell::parts_place_state::{ManySheet, SheetRefusal};
 use crate::shell::whole::Area;
 use crate::shell::{Outcome, Prompt, failed, flag, string_param};
 use crate::strings;
@@ -167,12 +167,13 @@ impl Area<State> {
             match session.set_draft_field(s, field, value) {
                 Ok(()) => {}
                 Err(PartDraftError::Field(m)) => {
-                    let words = strings::format(
-                        key!("part-form-message"),
-                        &[&many.words(field), &strings::render(&m.text)],
-                    );
-                    many.error = Some(words.clone());
-                    return Outcome::Failed { message: words };
+                    let refusal = SheetRefusal {
+                        field: Some(field.to_owned()),
+                        why: m.text,
+                    };
+                    let message = refusal.words(|f| many.words(f));
+                    many.error = Some(refusal);
+                    return Outcome::Failed { message };
                 }
                 Err(e) => return draft_refusal(e),
             }
@@ -214,19 +215,21 @@ impl Area<State> {
                     .get(i)
                     .map(|s| s.text("part_number").to_owned())
                     .unwrap_or_default();
-                let out = draft_refusal(e);
-                let why = match &out {
-                    Outcome::Refused { reason } => strings::render(reason),
-                    Outcome::Failed { message } => message.clone(),
-                    Outcome::Done => String::new(),
+                let why = draft_why(&e);
+                let refusal = SheetRefusal {
+                    field: None,
+                    why: strings::keyed(
+                        key!("parts-many-refused"),
+                        vec![ew_api::TextArg::Plain(number), ew_api::TextArg::Text(why)],
+                    ),
                 };
-                let message = strings::format(key!("parts-many-refused"), &[&number, &why]);
+                let message = strings::render(&refusal.why);
                 if let Some(m) = self
                     .parts_place
                     .as_deref_mut()
                     .and_then(|p| p.many.as_deref_mut())
                 {
-                    m.error = Some(message.clone());
+                    m.error = Some(refusal);
                 }
                 Outcome::Failed { message }
             }

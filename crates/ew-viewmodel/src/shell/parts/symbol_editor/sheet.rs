@@ -6,7 +6,7 @@
 
 use crate::key;
 use crate::shell::parts::State;
-use crate::shell::symbol_document::{Item, Sheet, cp_texts_follow, value_of, words};
+use crate::shell::symbol_document::{Item, Sheet, Why, as_it_reads, cp_texts_follow, value_of, why};
 use crate::shell::whole::Area;
 use serde_json::{Map, Value, json};
 
@@ -19,11 +19,11 @@ impl Area<State> {
 
     /// `parts.field {field: symbol.<key>, value}` on the drawing: sets a field of the symbol's short sheet (`name`,
     /// `what`; `reviewed`, an import's review); one undo step. A value it does not take is refused in words.
-    pub(in crate::shell::parts) fn set_symbol_field(&mut self, key: &str, value: &str) -> Result<(), String> {
+    pub(in crate::shell::parts) fn set_symbol_field(&mut self, key: &str, value: &str) -> Result<(), Why> {
         let editor = self
             .symbol_editor
             .as_mut()
-            .ok_or_else(|| words(key!("symbol-not-open")))?;
+            .ok_or_else(|| why(key!("symbol-not-open"), &[]))?;
         if let Some(why) = &editor.locked {
             return Err(why.clone());
         }
@@ -31,9 +31,9 @@ impl Area<State> {
             "reviewed" => Value::Bool(value == "true"),
             _ => Value::String(value.to_owned()),
         };
-        let mut doc = serde_json::to_value(&editor.draft).map_err(|e| e.to_string())?;
+        let mut doc = serde_json::to_value(&editor.draft).map_err(as_it_reads)?;
         if !editor.set_symbol(&mut doc, key, &value) {
-            return Err(words(key!("symbol-prop-invalid")));
+            return Err(why(key!("symbol-prop-invalid"), &[]));
         }
         if key == "what" {
             editor.kept_what = false;
@@ -46,14 +46,14 @@ impl Area<State> {
 
     /// `symbol.prop {key, value}`: sets a row of the drawing's Properties for every selected thing that has it; one
     /// undo step. A value the row does not take, or nothing selected, is refused in words.
-    pub(in crate::shell::parts) fn symbol_prop(&mut self, p: &Map<String, Value>) -> Result<(), String> {
+    pub(in crate::shell::parts) fn symbol_prop(&mut self, p: &Map<String, Value>) -> Result<(), Why> {
         let key = super::text(p, "key");
         let value = p.get("value").cloned().unwrap_or(Value::Null);
-        let refused = || words(key!("symbol-prop-invalid"));
+        let refused = || why(key!("symbol-prop-invalid"), &[]);
         let editor = self
             .symbol_editor
             .as_ref()
-            .ok_or_else(|| words(key!("symbol-not-open")))?;
+            .ok_or_else(|| why(key!("symbol-not-open"), &[]))?;
         let selection = editor.selection.clone();
         // A part's piece: a connection point's Name is the part's pin, the same value as Pins on the Part tab
         // (`parts.field pieces[i].pins`, doc 07 §5.6); the drawing's function stays as it is.
@@ -84,7 +84,7 @@ impl Area<State> {
                     }
                     Ok(())
                 }
-                crate::shell::Outcome::Failed { message } => Err(message),
+                crate::shell::Outcome::Failed { message } => Err(as_it_reads(message)),
                 _ => Err(refused()),
             };
         }
@@ -131,8 +131,8 @@ impl Area<State> {
         let editor = self
             .symbol_editor
             .as_mut()
-            .ok_or_else(|| words(key!("symbol-not-open")))?;
-        let mut doc = serde_json::to_value(&editor.draft).map_err(|e| e.to_string())?;
+            .ok_or_else(|| why(key!("symbol-not-open"), &[]))?;
+        let mut doc = serde_json::to_value(&editor.draft).map_err(as_it_reads)?;
         if selection.is_empty() {
             return Err(refused());
         } else {

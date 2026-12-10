@@ -254,7 +254,7 @@ impl EditorView {
                 panels::ready_line(ui, label(key!("box-ready")));
             } else {
                 for todo in &outline.todo {
-                    if panels::todo_row(ui, &todo.text).clicked() {
+                    if panels::todo_row(ui, &strings::render(&todo.text)).clicked() {
                         action(events, "part.box_select", json!({ "pins": [] }));
                     }
                 }
@@ -291,7 +291,7 @@ impl EditorView {
         let t = theme::current(ui.ctx());
         let mut top = crate::parts_place::drawing_strip(ui, rect, editor, events);
         // Why the last action did nothing (where the pins come from stands with the pin table).
-        for (text, error) in [(b.error.clone(), true)] {
+        for (text, error) in [(b.error.as_ref().map(strings::render), true)] {
             let Some(text) = text else { continue };
             let banner = ui.scope_builder(
                 UiBuilder::new().max_rect(Rect::from_min_max(Pos2::new(rect.left(), top), rect.max)),

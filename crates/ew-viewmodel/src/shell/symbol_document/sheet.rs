@@ -100,7 +100,7 @@ pub struct OutlineGroup {
 #[derive(Clone, PartialEq, Debug)]
 pub struct Todo {
     /// What to do, in a sentence.
-    pub text: String,
+    pub text: super::Why,
     /// The thing it is about, which a click selects; `None` for the symbol itself.
     pub item: Option<Item>,
 }
@@ -516,7 +516,7 @@ impl SymbolEditor {
             .validate()
             .iter()
             .map(|i| Todo {
-                text: strings::format(strings::Key::run_time(i.code), &[&i.detail]),
+                text: super::issue_why(i),
                 item: Item::of_pointer(&i.path).or_else(|| {
                     // An issue of a function pin is shown at the connection point that draws it.
                     let pin = i.path.strip_prefix("/function/cps/")?.parse::<usize>().ok()?;
@@ -530,14 +530,14 @@ impl SymbolEditor {
             todo.insert(
                 0,
                 Todo {
-                    text: label("symbol-todo-name"),
+                    text: super::why(key!("symbol-todo-name"), &[]),
                     item: None,
                 },
             );
         }
         if !self.draft.import_notes.is_empty() && !self.draft.import_reviewed {
             todo.push(Todo {
-                text: label("symbol-import-review"),
+                text: super::why(key!("symbol-import-review"), &[]),
                 item: None,
             });
         }
@@ -545,16 +545,16 @@ impl SymbolEditor {
         if let Some(b) = bus {
             let (missing, extra) = ew_api::socket_mismatch(s, &b.ports);
             todo.extend(missing.iter().map(|m| Todo {
-                text: strings::format(key!("symbol-todo-socket"), &[m]),
+                text: super::why(key!("symbol-todo-socket"), &[m]),
                 item: None,
             }));
             todo.extend(extra.iter().map(|m| Todo {
-                text: strings::format(key!("symbol-todo-socket-extra"), &[m]),
+                text: super::why(key!("symbol-todo-socket-extra"), &[m]),
                 item: None,
             }));
             if !ew_api::texts_clear(s) {
                 todo.push(Todo {
-                    text: label("symbol-bus-text-outside"),
+                    text: super::why(key!("symbol-bus-text-outside"), &[]),
                     item: None,
                 });
             }

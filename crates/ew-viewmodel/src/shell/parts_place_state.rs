@@ -76,8 +76,8 @@ pub struct OpenSheet {
     /// The symbols each piece can be drawn with, by its address and its name, the starter's first
     /// (`Session::piece_symbols`): the Symbol cell's choices.
     pub piece_symbols: Vec<Vec<(String, String)>>,
-    /// The refusal of the last Save, in words.
-    pub error: Option<String>,
+    /// The refusal of the last Save.
+    pub error: Option<SheetRefusal>,
     /// What is typed at the top of a piece's What it is (`parts.piece_filter`): the piece (from 0) and the text that
     /// narrows its list ([`OpenSheet::piece_choices`]).
     pub piece_filter: Option<(usize, String)>,
@@ -155,7 +155,7 @@ impl OpenSheet {
     /// The words of the last Save's refusal, else the newest message of a field after the field's words.
     pub fn foot_message(&self) -> Option<String> {
         if let Some(error) = &self.error {
-            return Some(error.clone());
+            return Some(error.words(field_label));
         }
         let m = (self.sheet.messages.iter().rev()).find(|m| !m.field.starts_with("plc."))?;
         Some(strings::format(
@@ -597,11 +597,16 @@ pub struct ManySheet {
     pub fields: Vec<(String, Option<String>)>,
     /// Whether a value was typed since they were opened or saved.
     pub changed: bool,
-    /// The refusal of the last Save or of a value, in words.
-    pub error: Option<String>,
+    /// The refusal of the last Save or of a value.
+    pub error: Option<SheetRefusal>,
 }
 
 impl ManySheet {
+    /// The refusal of the last Save or of a value in the window's words, its field named as the sheet names it.
+    pub fn error_words(&self) -> Option<String> {
+        self.error.as_ref().map(|e| e.words(|f| self.words(f)))
+    }
+
     /// The parts that are not the person's to change (a starter part, a library he cannot write), by number.
     pub fn not_his(&self) -> Vec<String> {
         self.sheets
@@ -726,4 +731,37 @@ pub fn cable_label(member: &str) -> String {
 /// The label of the sheet's bus member `member` (`part-bus-<member>`).
 pub fn bus_label(member: &str) -> &'static str {
     strings::text(Key::run_time(&format!("part-bus-{member}")))
+}
+
+/// Why the last Save or value of a sheet was refused: the field it is about by its path, and why by key. Both are
+/// worded where the sheet is drawn, so an open sheet's refusal follows a language switch.
+#[derive(Clone, PartialEq, Debug)]
+pub struct SheetRefusal {
+    /// The field it names, by its path; `None` where it names none.
+    pub field: Option<String>,
+    /// Why: by key where the refusal has one, a command's failure in the words it was given.
+    pub why: ew_api::Text,
+}
+
+impl SheetRefusal {
+    /// The refusal of the outcome `out` of a Save or a value (a refusal by key, a failure in its words), naming `field`.
+    pub(in crate::shell) fn of(out: &super::Outcome, field: Option<String>) -> Self {
+        let why = match out {
+            super::Outcome::Refused { reason } => reason.clone(),
+            super::Outcome::Failed { message } => ew_api::Text::bare(message.clone()),
+            super::Outcome::Done => ew_api::Text::bare(""),
+        };
+        Self { field, why }
+    }
+
+    /// In the window's words, the field first as `field_words` names it.
+    pub fn words(&self, field_words: impl Fn(&str) -> String) -> String {
+        match &self.field {
+            Some(field) => strings::format(
+                key!("part-form-message"),
+                &[&field_words(field), &strings::render(&self.why)],
+            ),
+            None => strings::render(&self.why),
+        }
+    }
 }

@@ -66,7 +66,7 @@ pub struct DeviceBox {
     /// Counts the changes, so the window reads the box again.
     pub revision: u64,
     /// Why the last action did nothing.
-    pub error: Option<String>,
+    pub error: Option<super::Why>,
     /// The pin table's order held while the same pins are edited (a pin given another edge jumped to that
     /// edge's rows under the pointer): the selection it was taken for and the pins in that order.
     held: Option<(Vec<u16>, Vec<u16>)>,
@@ -115,6 +115,11 @@ impl DeviceBox {
     /// (a bus device's pins among them: its sockets come from its ports, its other pins are its own).
     pub fn pins_from(&self) -> Option<String> {
         names_locked(&self.draft).map(from_words)
+    }
+
+    /// [`Self::pins_from`] by key, worded where it is read: why the pins are not added, named or removed here.
+    pub fn pins_refusal(&self) -> Option<super::Why> {
+        names_locked(&self.draft).map(from_why)
     }
 
     /// The sentence that says where the pins come from, also for a bus device whose pins are named here.
@@ -218,7 +223,7 @@ impl DeviceBox {
         d.messages
             .iter()
             .map(|m| Todo {
-                text: strings::render(&m.text),
+                text: m.text.clone(),
                 item: None,
             })
             .collect()
@@ -368,8 +373,13 @@ pub fn names_locked(draft: &PartSheet) -> Option<PinsFrom> {
 
 /// Where a part's pins come from, in a sentence that says what is changed where.
 pub(in crate::shell) fn from_words(from: PinsFrom) -> String {
-    words(match from {
-        PinsFrom::Channels => key!("box-pins-from-channels"),
-        PinsFrom::Symbol => key!("box-pins-from-symbol"),
-    })
+    strings::render(&from_why(from))
+}
+
+/// [`from_words`] by key, worded where it is read.
+pub(in crate::shell) fn from_why(from: PinsFrom) -> super::Why {
+    match from {
+        PinsFrom::Channels => key!("box-pins-from-channels").into(),
+        PinsFrom::Symbol => key!("box-pins-from-symbol").into(),
+    }
 }

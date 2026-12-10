@@ -1819,10 +1819,11 @@ impl Whole {
                 ConfirmAnswer::Save => match self.lens_mut::<parts::State>().symbol_save_checked() {
                     Ok(_) => self.dispatch(pending.action, &params),
                     // The refusal shows on the drawing.
-                    Err(message) => {
+                    Err(why) => {
+                        let message = strings::render(&why);
                         if let Some(editor) = &mut self.symbol_editor {
                             editor.shown = true;
-                            editor.error = Some(message.clone());
+                            editor.error = Some(why);
                         }
                         Outcome::Failed { message }
                     }

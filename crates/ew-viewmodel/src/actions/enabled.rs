@@ -1590,7 +1590,7 @@ pub(super) fn part_exportable(m: &Whole) -> Result<(), Text> {
 pub(super) fn part_savable(m: &Whole) -> Result<(), Text> {
     if let Some(editor) = m.lens::<parts::State>().symbol_editor() {
         return match &editor.locked {
-            Some(why) => Err(ew_api::Text::bare(ew_api::TextArg::Plain(why.clone()))),
+            Some(why) => Err(why.clone()),
             None => Ok(()),
         };
     }

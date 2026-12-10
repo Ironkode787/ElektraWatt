@@ -391,7 +391,7 @@ fn a_new_symbol_from_a_page_asks_a_name_keeps_the_last_and_warns_of_another_grid
         "Name shows empty"
     );
     let todo = editor.outline().todo;
-    assert_eq!(todo[0].text, "Give it a name");
+    assert_eq!(ew_viewmodel::strings::render(&todo[0].text), "Give it a name");
     assert!(!editor.kept_what, "nothing drawn before");
     assert_eq!(s.drawing_sample_tag(), "-K?", "a contact's device, unnumbered");
     assert_eq!(
@@ -635,13 +635,13 @@ fn the_drawing_menu_greys_what_the_drawing_refuses_in_the_actions_own_words() {
     done(&mut s, "parts.open", json!({"symbol": coil}));
     let locked = s
         .symbol_editor()
-        .and_then(|e| e.locked.clone())
+        .and_then(|e| e.locked.as_ref().map(ew_viewmodel::strings::render))
         .expect("a starter symbol is not his");
     done(&mut s, "symbol.select", json!({"items": "all"}));
     for action in ["cut", "paste", "duplicate", "delete"] {
         assert_eq!(
-            s.symbol_refusal(action).as_deref(),
-            Some(locked.as_str()),
+            s.symbol_refusal(action).as_ref().map(ew_viewmodel::strings::render),
+            Some(locked.clone()),
             "{action}"
         );
     }
@@ -656,14 +656,14 @@ fn the_drawing_menu_greys_what_the_drawing_refuses_in_the_actions_own_words() {
     );
     done(&mut s, "symbol.select", json!({"items": []}));
     for action in ["copy", "cut", "duplicate", "delete"] {
-        let said = s.symbol_refusal(action).expect(action);
+        let said = ew_viewmodel::strings::render(&s.symbol_refusal(action).expect(action));
         assert_eq!(
             said,
             crate::common::failed(&mut s, &format!("symbol.{action}"), json!({})),
             "{action}"
         );
     }
-    let nothing_copied = s.symbol_refusal("paste").expect("nothing copied yet");
+    let nothing_copied = ew_viewmodel::strings::render(&s.symbol_refusal("paste").expect("nothing copied yet"));
     assert_eq!(
         crate::common::failed(&mut s, "symbol.paste", json!({})),
         nothing_copied
@@ -677,6 +677,34 @@ fn the_drawing_menu_greys_what_the_drawing_refuses_in_the_actions_own_words() {
     }
 }
 
+/// A starter symbol's note and the drawing menu's reasons follow a language switch: they are kept by key and worded
+/// where they are drawn, not in the language the symbol was opened in.
+#[test]
+fn a_starter_symbols_note_and_menu_follow_a_language_switch() {
+    let tmp = Tmp::new("drawing-language");
+    let mut s = project(&tmp);
+    let coil = ew_viewmodel::ew_api::output::starter_piece_symbol("ew.fn.coil").expect("the starter coil");
+    done(&mut s, "parts.open", json!({"symbol": coil}));
+    done(&mut s, "symbol.select", json!({"items": "all"}));
+    let said = |s: &ShellModel| {
+        let note = s
+            .symbol_editor()
+            .and_then(|e| e.locked.as_ref().map(ew_viewmodel::strings::render))
+            .expect("a starter symbol is not his");
+        let cut = s.symbol_refusal("cut").as_ref().map(ew_viewmodel::strings::render);
+        (note, cut)
+    };
+    let (english, cut) = said(&s);
+    assert!(english.starts_with("A starter symbol."), "{english}");
+    assert_eq!(cut.as_deref(), Some(english.as_str()));
+    done(&mut s, "view.language", json!({"value": "nl"}));
+    let (dutch, cut) = said(&s);
+    assert!(dutch.starts_with("Een startsymbool."), "{dutch}");
+    assert_eq!(cut.as_deref(), Some(dutch.as_str()));
+    done(&mut s, "view.language", json!({"value": "en"}));
+    assert_eq!(said(&s).0, english);
+}
+
 /// Save by any way on the drawing is the strip's: Ctrl+S (File ▸ Save) on a starter symbol he only views publishes
 /// nothing into My parts and says why, and on a box he arranges finishes the box (Done), never the symbol in hand
 /// under it.
@@ -688,7 +716,7 @@ fn file_save_on_the_drawing_is_the_strip_s_save() {
     done(&mut s, "parts.open", json!({"symbol": coil}));
     let locked = s
         .symbol_editor()
-        .and_then(|e| e.locked.clone())
+        .and_then(|e| e.locked.as_ref().map(ew_viewmodel::strings::render))
         .expect("a starter symbol is not his");
     assert_eq!(crate::common::failed(&mut s, "file.save", json!({})), locked);
     assert!(
@@ -1081,7 +1109,7 @@ fn open_in_parts_opens_the_library_s_current_version_of_a_placed_symbol() {
         .expect("the test copy");
     done(&mut s, "parts.open", json!({"symbol": format!("id:{test_copy}")}));
     assert_eq!(
-        s.symbol_editor().expect("the drawing").locked.as_deref(),
+        s.symbol_editor().expect("the drawing").locked.as_ref().map(ew_viewmodel::strings::render).as_deref(),
         Some(ew_viewmodel::strings::text(ew_viewmodel::key!(
             "parts-symbol-lock-project"
         ))),

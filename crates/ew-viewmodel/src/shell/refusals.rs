@@ -70,7 +70,9 @@ pub(in crate::shell) fn api_refusal(e: ApiError) -> Outcome {
 pub(in crate::shell) fn catalog_error_words(e: &ew_api::catalog::CatalogError) -> String {
     use ew_api::import::Said;
     match e {
-        ew_api::catalog::CatalogError::Library(library) => super::symbol_document::library_error(library),
+        ew_api::catalog::CatalogError::Library(library) => {
+            strings::render(&super::symbol_document::library_error(library))
+        }
         other => other.said(strings::rule_language()),
     }
 }

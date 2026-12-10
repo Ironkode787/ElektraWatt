@@ -115,7 +115,9 @@ impl Whole {
         grid: Value,
         title: Option<String>,
     ) -> Result<(), String> {
-        self.lens_mut::<parts::State>().new_page_with_grid(grid, title)
+        self.lens_mut::<parts::State>()
+            .new_page_with_grid(grid, title)
+            .map_err(|why| crate::strings::render(&why))
     }
     /// parts' `open_at_lack`.
     pub(in crate::shell) fn open_at_lack(&mut self, lack: PartLack, origin: Option<Origin>) -> Outcome {
@@ -203,10 +205,12 @@ impl Whole {
         source: &str,
         grid: (u64, u64),
     ) -> Result<String, String> {
-        self.lens_mut::<parts::State>().symbol_on_page_grid(source, grid)
+        self.lens_mut::<parts::State>()
+            .symbol_on_page_grid(source, grid)
+            .map_err(|why| crate::strings::render(&why))
     }
     /// parts' `symbol_refusal`.
-    pub fn symbol_refusal(&self, action: &str) -> Option<String> {
+    pub fn symbol_refusal(&self, action: &str) -> Option<ew_api::Text> {
         self.lens::<parts::State>().symbol_refusal(action)
     }
     /// parts' `symbol_sheet`.

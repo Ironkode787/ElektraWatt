@@ -126,9 +126,9 @@ impl SymbolEditor {
 
     /// Why the symbol in hand cannot be saved now, in words: it is not his (Make my own from it), or the first thing
     /// To do lists, which Save says above the drawing.
-    pub fn save_refusal(&self) -> Option<String> {
-        if let Some(why) = &self.locked {
-            return Some(why.clone());
+    pub fn save_refusal(&self) -> Option<super::Why> {
+        if let Some(locked) = &self.locked {
+            return Some(locked.clone());
         }
         self.outline().todo.into_iter().next().map(|t| t.text)
     }
