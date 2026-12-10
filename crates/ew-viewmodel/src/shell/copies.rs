@@ -20,7 +20,7 @@ pub(in crate::shell) fn valve_copies(session: &ew_api::Session, module: Uuid, pa
 
 /// The `valve_terminal.draw_valves` for `terminal`, with the symbols it draws with: its menu's
 /// Draw its valves in the terminal and EW-CORE-047's fix run it.
-pub(crate) fn draw_valves_params(session: &ew_api::Session, terminal: Uuid) -> DrawValves {
+pub(in crate::shell) fn draw_valves_params(session: &ew_api::Session, terminal: Uuid) -> DrawValves {
     DrawValves {
         terminal: Id::from_uuid(terminal),
         copies: session.cell_copies(Some(terminal), &[], None),

@@ -228,7 +228,7 @@ impl Area<State> {
     /// Places valve part `part` in the cell `fill` names: one `device.place` of the part's main function with its
     /// symbol at the cell's point, into the terminal (the cell is its position; `replace` removes the cell's valve or
     /// blanking plate), one undo step; the toast says where it sits.
-    pub(crate) fn fill_cell(&mut self, fill: crate::tools::CellFill, part: Uuid) -> Outcome {
+    pub(in crate::shell) fn fill_cell(&mut self, fill: crate::tools::CellFill, part: Uuid) -> Outcome {
         self.tools.picker = None;
         let Some(cat) = self.catalogue() else {
             return Outcome::refused(key!("reason-no-catalogue"));
@@ -490,7 +490,7 @@ impl Area<State> {
     /// The fluid page a fluid command works on: the page shown when it is one, else the nearest
     /// ([`Self::show_page_of_kind`]), else a new one made there and then, asking nothing, as the station's Put it on a
     /// bus page makes its page; a toast names the page made.
-    pub(crate) fn fluid_page_here(&mut self) -> Outcome {
+    pub(in crate::shell) fn fluid_page_here(&mut self) -> Outcome {
         if self.page_rows().iter().any(|r| r.kind == ew_api::PageType::Fluid) {
             return self.show_page_of_kind(&ew_api::PageType::Fluid, key!("reason-no-fluid-page-terminal"));
         }

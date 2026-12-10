@@ -15,7 +15,7 @@ use crate::tools::CellFill;
 
 impl Whole {
     /// fluid's `fluid_page_here`.
-    pub(crate) fn fluid_page_here(&mut self) -> Outcome {
+    pub(in crate::shell) fn fluid_page_here(&mut self) -> Outcome {
         self.lens_mut::<fluid::State>().fluid_page_here()
     }
     /// fluid's `new_fluid_page`.
@@ -27,7 +27,7 @@ impl Whole {
         self.lens_mut::<fluid::State>().show_page_of_kind(kind, none)
     }
     /// fluid's `fill_cell`.
-    pub(crate) fn fill_cell(&mut self, fill: CellFill, part: Uuid) -> Outcome {
+    pub(in crate::shell) fn fill_cell(&mut self, fill: CellFill, part: Uuid) -> Outcome {
         self.lens_mut::<fluid::State>().fill_cell(fill, part)
     }
 }

@@ -115,8 +115,9 @@ impl Whole {
     }
 }
 
-/// The frame-file functions a converted area calls that still reach another area, one forward each (decision 6, test
-/// 6): each goes when the areas it reaches are converted and it becomes the whole's where it stands.
+/// The functions of `ShellModel` in a frame or a whole file that a converted area calls and that still reach an area not
+/// converted yet, one forward each (decision 6, test 6): each goes when the areas it reaches are converted and it
+/// becomes the whole's where it stands.
 impl Whole {
     /// [`ShellModel::run_finding_fix`].
     pub(in crate::shell) fn run_finding_fix(&mut self, finding: ew_api::checks::Finding) -> Outcome {
