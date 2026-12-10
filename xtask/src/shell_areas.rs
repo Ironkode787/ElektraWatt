@@ -40,7 +40,7 @@
 //!    `shell/whole.rs` or a face (its body the one call `ShellModel::<name>(…)`, `self.shell.<name>(…)` or through
 //!    a lens): through `Deref` the nearer would hide the other with no error;
 //! 8. a file names `run_handler` after `.` or `::` (a call of, or a path to, `Whole::run_handler`) outside the
-//!    definition of the `run_handler!` macro and a `use` of it.
+//!    definition of the `run_handler!` macro, a `use` of it and the macro called by its path.
 //!
 //! **Not seen:** a path or an `impl` a macro builds; a field of `areas` reached through a binding of `areas` itself
 //! (`let a = &self.areas; a.plc`); a bare lower-case name that is no call (a function passed as a value); a path
@@ -1366,10 +1366,11 @@ pub(crate) fn check(files: &[(String, Vec<u8>)], policy: &Policy) -> Vec<String>
             }
         }
         for (k, inside) in in_macro.iter().enumerate().skip(1) {
-            // A `use` of the macro names its path; a method cannot be `use`d.
+            // A `use` of the macro names its path, as does the macro called by it; a method cannot be either.
             if !f.test[k]
                 && !inside
                 && !f.in_use[k]
+                && !p.is_p(k + 1, '!')
                 && p.is_ident(k, "run_handler")
                 && (p.is_p(k - 1, '.') || (k >= 2 && is_path_sep(p, k - 2)))
             {
@@ -1748,5 +1749,11 @@ mod tests {
              impl Whole { pub fn dispatch(&mut self) { self.shell.dispatch() } pub fn mode(&self) -> u8 { ShellModel::mode(&self.shell) } }",
         )]);
         assert!(!forward.iter().any(|v| v.ends_with("item 7)")), "{forward:#?}");
+        // The macro called by its path is the macro, not the method.
+        let by_path = run_with(&[(
+            "shell/navigation.rs",
+            "fn x(w: &mut Whole) { crate::shell::whole::run_handler!(w); }",
+        )]);
+        assert!(!by_path.iter().any(|v| v.ends_with("item 8)")), "{by_path:#?}");
     }
 }

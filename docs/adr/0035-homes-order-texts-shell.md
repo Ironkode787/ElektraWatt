@@ -460,7 +460,8 @@ on. A later package that writes into this ADR takes the next amendment's number.
       trait the crate defines, but where one of the two is a forward of the other in `shell/whole.rs` or a face:
       through `Deref` the nearer would hide the other with no error;
    8. a file names `run_handler` after `.` or `::` (`w.run_handler(…)`, `Whole::run_handler(w, …)`) outside the
-      definition of the `run_handler!` macro and a `use` of it (decision 2).
+      definition of the `run_handler!` macro, a `use` of it and the macro called by its path
+      (`crate::shell::whole::run_handler!(…)`) (decision 2).
 
    Each finding names its remedy. The rule does not see, and a reviewer covers: a path or an `impl` that a macro
    builds; a field of `areas` reached through a binding of `areas` itself (`let a = &self.areas; a.plc`); a
