@@ -40,7 +40,7 @@ use crate::navigators::{NavView, Navigator, SortBy, starts_with_folded};
 use crate::properties::{Card, PendingEdit};
 use crate::shell::CardOrigin;
 use crate::shell::Frame;
-use crate::shell::whole::run_handler;
+use crate::shell::whole::{Whole, run_handler};
 use crate::strings;
 use crate::tools::{OverlayItem, PreviewState, SelectionChange};
 
@@ -342,7 +342,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// The action and parameters a keyboard shortcut bound to `action` runs with the current focus:
     /// Alt+Up and Alt+Down (`pages.move_up`, `pages.move_down`) run `strip.move {step: -1 | 1}` while the
     /// Terminal strips navigator has the focus; Delete and F2 (`table.clear`, `table.edit`) run `navigator.delete` and
@@ -2053,7 +2053,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// `navigator.apply` (Ctrl+Enter with a card in the pane): applies the reorder card, the
     /// quick-fix card or a table card.
     pub(crate) fn act_navigator_apply(&mut self) -> Outcome {
@@ -2221,7 +2221,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// Apply on a reorder card: a fresh card commits one transaction; a stale one previews the same parameters again
     /// and shows a fresh card (a second Apply).
     pub(super) fn apply_reorder_card(&mut self, card: Card) -> Outcome {

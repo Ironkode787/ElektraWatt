@@ -1271,7 +1271,9 @@ impl ShellModel {
         self.land(g, page, &open.select, open.pin);
         Outcome::Done
     }
+}
 
+impl Whole {
     /// Runs the actions of the link beside the value of the row `key`, in order, as a click on it does; the first that
     /// is not done ends it.
     pub(crate) fn follow_row_link(&mut self, key: &str) -> Outcome {
@@ -1291,7 +1293,9 @@ impl ShellModel {
         }
         Outcome::Done
     }
+}
 
+impl ShellModel {
     pub(crate) fn act_link_step(&mut self, p: &Map<String, Value>, forward: bool) -> Outcome {
         let g = or_return!(self.group_param(p));
         let Some(c) = self.canvas_mut(g) else {
@@ -1991,7 +1995,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// F6 (`step` 1) and Shift+F6 (`step` −1): the command bar, navigator, canvas group 1, canvas
     /// group 2, then the property grid and the find pane while their panes are in the layout, cyclic. Without a focus
     /// the cycle starts from the navigator, as before the command bar.

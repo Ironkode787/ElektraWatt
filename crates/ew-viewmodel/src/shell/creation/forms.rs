@@ -998,9 +998,10 @@ impl ShellModel {
                 let Some((form, copies)) = self.list_form() else {
                     return Outcome::refused(key!("reason-no-project"));
                 };
+                let section = section_of(self, number);
                 let out = self.host_create(&CreateReportBlock {
                     first_folio: Some(number),
-                    section: section_of(self, number),
+                    section,
                     title: report_kind_title("profile_tables"),
                     form_copies: copies,
                     ..report_block(ReportSource::Kind(ReportKind::ProfileTables), form)

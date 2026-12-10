@@ -21,6 +21,7 @@ use crate::key;
 use crate::layout::Layout;
 use crate::settings::{BUILT_IN_WORKSPACES, valid_workspace_name};
 use crate::shell::Frame;
+use crate::shell::whole::Whole;
 
 /// How long after the last layout change the workspace file is written, in seconds (doc 16 section 3.4).
 pub const PERSIST_DELAY: f64 = 1.0;
@@ -223,7 +224,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// The user changed the layout in the frame (a splitter, a tab drag): remembers it and the time `now` (seconds
     /// on the frame's clock). Does not bump [`Frame::layout_version`], because the frame already shows it.
     pub fn set_layout(&mut self, layout: Layout, now: f64) {

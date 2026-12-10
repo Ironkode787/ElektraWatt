@@ -12,7 +12,7 @@
 //!
 //! **The renumber dialogs** build `page.renumber` and `numbering.renumber` with explicit values (UUIDs, never
 //! references), preview them through the host's path and open the `bulk` card; Apply commits one transaction through
-//! [`ShellModel::commit`] (headless one command-log line, so `--record` replays it). Like the creation dialogs,
+//! `Whole::commit` (headless one command-log line, so `--record` replays it). Like the creation dialogs,
 //! a dialog opens only in the window, when the action lacks its required parameter (`start`, `scheme`);
 //! headless the step fails naming it.
 //!
@@ -353,7 +353,7 @@ impl Frame {
     }
 
     /// Previews the command `cmd` that a host action built (a renumber dialog, Draw ▸ Bond) and shows its card with
-    /// the reason `reason`; Apply goes through [`ShellModel::apply_bulk_card`]. A refused preview opens no card and is
+    /// the reason `reason`; Apply goes through `Whole::apply_bulk_card`. A refused preview opens no card and is
     /// the outcome's message.
     pub(super) fn preview_host_card(&mut self, cmd: &dyn DynCommand, reason: Key<'static>) -> Outcome {
         let origin = CardOrigin::Bulk {
@@ -364,7 +364,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// A value of the company standard set in its own form (Colour profile, Wire cross-sections, Numbering): committed
     /// at once when its whole effect is that value (the project record alone, no tag, cross-reference text or wire
     /// number changes), as a Properties row is; else its card, which names what else changes.
@@ -435,7 +435,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// Apply on a bulk card: a fresh card commits one transaction; a stale one previews the same parameters again and
     /// shows a fresh card (a second Apply), as the reorder card does.
     pub(super) fn apply_bulk_card(&mut self, card: Card) -> Outcome {

@@ -11,7 +11,7 @@
 //!
 //! **The export** is a job ([`crate::jobs::JobKind::Table`]) under the PDF export's file rule and refusals; the
 //! **import** reads the file (the reader's `Limits`) and opens [`CardOrigin::TableImport`] in the Preview tab, whose
-//! Apply commits the kept preview of the import's one `fields.set_many` ([`ShellModel::commit`]).
+//! Apply commits the kept preview of the import's one `fields.set_many` (`Whole::commit`).
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -28,13 +28,14 @@ use super::jobs::{absolute_target, bool_param, inside};
 use super::navigation::bump;
 use super::said::Banner;
 use super::tools::Kept;
-use super::{Mode, Outcome, Prompt, ShellModel, failed, string_param};
+use super::{Mode, Outcome, Prompt, failed, string_param};
 use crate::jobs::TableFile;
 use crate::key;
 use crate::layout::PaneKind;
 use crate::properties::{Card, PendingEdit, TableImportCard};
 use crate::shell::CardOrigin;
 use crate::shell::Frame;
+use crate::shell::whole::Whole;
 use crate::strings;
 use crate::strings::Key;
 use crate::tools::{PreviewRefusal, PreviewState};
@@ -403,7 +404,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// Apply on a table import card: the import's one `fields.set_many`, one undo step, committed from the kept
     /// preview the card showed, as every card commits; with nothing to apply it is refused and the card stays; a
     /// project changed since the read is refused in words and the card stays (the cells' values before are those of

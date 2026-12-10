@@ -669,14 +669,14 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// One command through the host with a preview (module documentation): `Session::preview_with` once, kept as the
     /// host keeps a tool's preview, then the host's commit. A refusal of the preview is the outcome's message.
     pub(super) fn host_create(&mut self, cmd: &dyn DynCommand) -> Outcome {
         self.host_create_noticed(cmd).0
     }
 
-    /// [`ShellModel::host_create`] with the notices of the command's outcome (what it left out instead of refusing),
+    /// `Whole::host_create` with the notices of the command's outcome (what it left out instead of refusing),
     /// read on its preview (Auto-fill rail's toast).
     pub(super) fn host_create_noticed(&mut self, cmd: &dyn DynCommand) -> (Outcome, Vec<String>) {
         let json = match cmd.to_json() {

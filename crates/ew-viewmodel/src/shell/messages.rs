@@ -29,7 +29,7 @@ use crate::notifications::NoteTone;
 use crate::properties::{Card, PendingEdit};
 use crate::shell::CardOrigin;
 use crate::shell::Frame;
-use crate::shell::whole::run_handler;
+use crate::shell::whole::{Whole, run_handler};
 use crate::strings;
 use crate::strings::Key;
 use crate::tools::{PreviewRefusal, PreviewState};
@@ -812,7 +812,9 @@ impl ShellModel {
             other => other,
         }
     }
+}
 
+impl Whole {
     /// `messages.unwaive {key?}` (Unwaive in the Messages detail): on a waived finding row (default the cursor
     /// row) commits one `check.unwaive` of its waiver, after which the finding is open again. Headless it refuses
     /// (`HumanOnly`).
@@ -838,7 +840,9 @@ impl ShellModel {
 
     // -----------------------------------------------------------------------------------------------------------
     // Quick fixes
+}
 
+impl Whole {
     /// `messages.fix {key?}`: previews the quick fix of a finding row (default the cursor row) and opens its card in the
     /// Messages pane, whatever FR-UI-044's policy would say; a finding from a part's missing datum opens Parts at the
     /// field (Edit part…); a finding without either refuses `reason-no-fix`.
@@ -937,7 +941,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// Opening a finding (`navigator.open` on a Messages row: a double click, Enter) that has no place on a page opens
     /// where it is mended: a text style's finding (EW-CORE-061) the Text styles page at that
     /// style; a finding of the project record Project properties; a finding of other records those records, selected,
@@ -1131,7 +1135,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// Apply on a quick-fix card: a fresh card commits one transaction and records the origin annotation `quick fix
     /// <rule ID>`; a stale one previews the same command again and shows a fresh card (a second Apply).
     pub(super) fn apply_fix_card(&mut self, card: Card) -> Outcome {

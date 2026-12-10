@@ -146,7 +146,7 @@ it is, for the reason given, until that reason goes:
 3. The command parameters' schema types stay in `ew-commands/src/proxy.rs`: sharing them renames entries of the
    published schemas.
 4. A toast's button keeps its own short word (amendment 3), and an offer of a toast runs with its own parameters.
-5. The window's commit and the headless one stay two named forms (`ShellModel::commit`, `run_logged`), as do the
+5. The window's commit and the headless one stay two named forms (`Whole::commit`, `run_logged`), as do the
    two preview-then-commit helpers: each records and words a refusal its own way.
 6. The describe text and the state's JSON of a headless run stay two forms (`ew-viewmodel/src/describe.rs`,
    `script.rs`): each prints other members in other units, and one view for both changes bytes of every

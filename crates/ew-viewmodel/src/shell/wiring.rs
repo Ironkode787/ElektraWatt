@@ -468,7 +468,7 @@ impl Whole {
 // -----------------------------------------------------------------------------------------------------------
 // Crossings
 
-impl ShellModel {
+impl Whole {
     /// `project.crossings {on?}`: commits the drawing setting (`project.settings.set`) with `crossings: hops`, or with `null` (the
     /// member removed: plain, as a project without the setting) to turn it off; without `on` it toggles.
     pub(crate) fn act_crossings(&mut self, p: &Map<String, Value>) -> Outcome {
@@ -593,7 +593,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// Show wire numbers on the pages ticked or cleared in the project's Properties: `project.wire_numbers` with `on`; `None` for
     /// another row.
     pub(super) fn commit_wire_numbers_row(&mut self, key: &str, text: &str) -> Option<Outcome> {
@@ -668,7 +668,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// `navigator.bind {channel, x_mm, y_mm, group?}` (FR-PLC-020): a PLC channel row dropped on the
     /// canvas at the sheet point. The connection point under it, resolved as the Wire tool resolves its targets (the
     /// nearest CP within [`crate::pointer::CP_SNAP_PT`] screen points), takes the channel: one `plc.bind_channel` with `endpoint: {cp: {function,
@@ -876,7 +876,9 @@ impl ShellModel {
 
     // -----------------------------------------------------------------------------------------------------------
     // Route (docs/design/06a-drafting.md §7.1, §7.2)
+}
 
+impl Whole {
     /// `layout.route` (Route): the plan of the selected wires and every wire with an end on a selected symbol, or with
     /// nothing of the page selected, of the page's wires that are unrouted, broken or routed by the program (doc 06a §3.2).
     /// Nothing to do: a toast says so, and names the number of wires a page-wide Route left as the person's; where
@@ -1213,7 +1215,7 @@ impl Whole {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// Apply on a Route card: the plan's `layout.apply` commits as a bulk card's command does, and the toast says how
     /// many wires it routed.
     pub(super) fn apply_route_card(&mut self, card: crate::properties::Card) -> Outcome {

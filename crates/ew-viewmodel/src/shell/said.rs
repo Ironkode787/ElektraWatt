@@ -8,6 +8,7 @@
 
 use super::{Outcome, ShellModel};
 use crate::shell::Frame;
+use crate::shell::whole::Whole;
 use crate::strings::Key;
 use crate::{key, strings};
 
@@ -155,7 +156,9 @@ impl ShellModel {
         self.report(outcome, action.or(form), said, drew_row);
         said_outcome
     }
+}
 
+impl Whole {
     /// A failure or incomplete Cut refusal becomes a banner when the shell shows none of its own; a banner this raised
     /// before is replaced by the new failure (a second refusal kept the first's banner, which named the wrong
     /// point). One fact in one place (doc 16a P3): a refusal the navigator's inline field shows under itself (an F2

@@ -446,7 +446,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// Apply on a replace card: a fresh card commits one transaction; a stale one runs the search again and shows
     /// a fresh card.
     pub(super) fn apply_find_card(&mut self, card: Card) -> Outcome {

@@ -39,6 +39,7 @@ use crate::navigators::table::{
 use crate::properties::{Card, Decision, PendingEdit, policy};
 use crate::shell::CardOrigin;
 use crate::shell::Frame;
+use crate::shell::whole::Whole;
 use crate::strings;
 use crate::strings::Key;
 use crate::tools::{PreviewRefusal, PreviewState};
@@ -555,7 +556,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     // -----------------------------------------------------------------------------------------------------------
     // The commit path
 
@@ -722,7 +723,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// Commits a kept, fresh preview of a gesture's command and shows the toast.
     fn commit_gesture(&mut self, state: PreviewState, c: &Compiled, gesture: &Gesture) -> Outcome {
         let out = self.commit(&c.command, Kept::Card(state, None));
@@ -769,7 +770,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// Apply on a table card: refused while a cell blocks; a fresh card commits; a stale one retargets its rows
     /// on the current table and shows a fresh card.
     pub(super) fn apply_table_card(&mut self, card: Card) -> Outcome {
@@ -1183,7 +1184,9 @@ impl ShellModel {
         }
         self.begin_cell_edit(kind, Some(text))
     }
+}
 
+impl Whole {
     /// `table.commit {all?}` (Enter, Ctrl+Enter while editing): the buffer for the cursor row, or (`all`) for every
     /// marked row; with the pattern dialog open, the pattern fill.
     pub(crate) fn act_table_commit(&mut self, p: &Map<String, Value>) -> Outcome {
@@ -1676,7 +1679,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// `table.resolve {cell, choice}`: picks reading `choice` (from 1) of the card's ambiguous cell `cell` (from 1)
     /// and rebuilds the command and its preview.
     pub(crate) fn act_table_resolve(&mut self, p: &Map<String, Value>) -> Outcome {

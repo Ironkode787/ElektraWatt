@@ -342,7 +342,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// The rows of Project properties the search finds by their words ([`SettingRow`]), ranked as an action is.
     fn setting_hits(&self, query: &str) -> Vec<Ranked> {
         self.setting_rows()

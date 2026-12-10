@@ -23,7 +23,7 @@
 //!   Other rows refuse `reason-nav-not-renamable`.
 //!
 //! In tree mode the navigator's Delete and F2 (bound to `table.clear` and `table.edit`, which act in table mode) run
-//! these actions ([`ShellModel::shortcut_action`]).
+//! these actions (`Whole::shortcut_action`).
 
 use std::sync::Arc;
 
@@ -36,6 +36,7 @@ use super::{Mode, Outcome, ShellModel, failed, flag, string_param};
 use crate::key;
 use crate::navigators::table::row_targets;
 use crate::shell::Frame;
+use crate::shell::whole::Whole;
 use crate::strings;
 use crate::strings::Key;
 use ew_api::commands::SetFields;
@@ -558,7 +559,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// F2 on a device row. Without `text` it opens the inline field on the whole tag (`-K12`, the
     /// Properties grid showing the device); with `text` the typed tag goes through the Properties Tag field's own
     /// path (`Whole::tag_rename_commit`): committed, the field closes; refused, it stays open on the typed text

@@ -769,7 +769,8 @@ impl ShellModel {
         else {
             return Outcome::refused(key!("reason-no-page"));
         };
-        let out = self.host_create(&self.set_grid(page, grid));
+        let cmd = self.set_grid(page, grid);
+        let out = self.host_create(&cmd);
         let out = self.form_done(PAGE_GRID_FIT.action, out);
         if out != Outcome::Done {
             return out;

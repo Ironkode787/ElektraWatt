@@ -319,7 +319,7 @@ impl FindPane {
     }
 
     /// Enter in a field runs the search; Ctrl+Enter replaces: the first builds the card (`find.replace_all`), the
-    /// next applies it (the shell's [`ShellModel::shortcut_action`]), as with no field focused and in `app.rs`.
+    /// next applies it (the shell's `Whole::shortcut_action`), as with no field focused and in `app.rs`.
     fn enter_keys(ui: &Ui, shell: &ShellModel, response: &egui::Response, events: &mut Vec<Event>) {
         if response.has_focus()
             && ui

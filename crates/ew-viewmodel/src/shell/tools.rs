@@ -1258,7 +1258,9 @@ impl ShellModel {
             self.announce_selection();
         }
     }
+}
 
+impl Whole {
     /// Routes the wires at the pins of the representations `reps` (ID texts) of the page on show, as Route routes a
     /// selection's, and folds the routes into the step before (the turn).
     fn route_turned(&mut self, reps: &[String]) {
@@ -1691,8 +1693,8 @@ impl Frame {
     }
 }
 
-impl ShellModel {
-    /// `Commit(cmd)` of the tool host: [`ShellModel::commit`] with the tool's kept preview of `cmd` when it is
+impl Whole {
+    /// `Commit(cmd)` of the tool host: `Whole::commit` with the tool's kept preview of `cmd` when it is
     /// fresh, else `cmd` executed. A read-only project refuses before anything runs.
     pub(super) fn run_commit(&mut self, cmd: &dyn DynCommand) -> Outcome {
         if !self.is_writable() {
@@ -1808,7 +1810,9 @@ impl ShellModel {
         self.refresh_rows();
         outcome
     }
+}
 
+impl ShellModel {
     /// Makes `tool` the active tool: the current one is cancelled (sent `Escape`), the overlay and the preview are
     /// cleared, the new tool is announced and learns where the grid cursor is.
     pub(super) fn activate_tool(&mut self, tool: Box<dyn Tool>) {
@@ -2150,7 +2154,7 @@ impl ShellModel {
     }
 }
 
-/// What [`ShellModel::commit`] commits in the window, and how a refusal of it reads: the one difference between the
+/// What `Whole::commit` commits in the window, and how a refusal of it reads: the one difference between the
 /// tool host's commits and the cards'.
 #[allow(clippy::large_enum_variant)] // a transient argument, moved once into the commit
 pub(super) enum Kept<'a> {

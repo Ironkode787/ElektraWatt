@@ -21,7 +21,7 @@ use super::{Outcome, ShellModel, failed, string_param};
 use crate::key;
 use crate::navigators::NavKind;
 use crate::shell::Frame;
-use crate::shell::whole::run_handler;
+use crate::shell::whole::{Whole, run_handler};
 use crate::tools::PickerMode;
 
 /// A JSON object value as a parameter map.
@@ -44,7 +44,7 @@ impl Frame {
     }
 }
 
-impl ShellModel {
+impl Whole {
     /// The guide of a discipline: the help topic `topic`.
     pub(crate) fn act_discipline_guide(&mut self, topic: &str) -> Outcome {
         run_handler!(self, "help.documentation", &params(json!({ "topic": topic })))

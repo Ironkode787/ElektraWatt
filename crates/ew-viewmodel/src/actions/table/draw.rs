@@ -735,7 +735,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         |s, _| s.send_proposal_key(),
     )))),
     // Placing on a panel page (doc 12 §12.4). Tab, R, X and the arrows keep their bindings:
-    // on a panel page the shell maps them to these hidden actions (`ShellModel::shortcut_action`); Shift+Tab is
+    // on a panel page the shell maps them to these hidden actions (`Whole::shortcut_action`); Shift+Tab is
     // `layout.previous`'s own canvas binding.
     with_params(
         "device:ref, part?:ref",
@@ -781,7 +781,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         |s, _| s.lens_mut::<cabinet::State>().act_layout_step(-1),
     ))),
     // Placing by keys (doc 12-3d §12.7): the next thing that waits for this face floats; I on a panel page, Tab and
-    // Shift+Tab while it floats (`ShellModel::shortcut_action`), the HUD's button and the palette.
+    // Shift+Tab while it floats (`Whole::shortcut_action`), the HUD's button and the palette.
     with_params(
         "step?:int",
         act(
@@ -1255,7 +1255,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         None,
         |s, _| s.act_wire_dot(),
     )))),
-    // The selected wire's handles by keyboard: Tab and Shift+Tab (`ShellModel::shortcut_action` maps them while
+    // The selected wire's handles by keyboard: Tab and Shift+Tab (`Whole::shortcut_action` maps them while
     // one wire is selected) give a handle the focus, the arrows move it.
     with_params(
         "step?:int",
@@ -1685,7 +1685,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     ),
     // Alt+Arrow Up and Alt+Arrow Down stay bound to `pages.move_up` and `pages.move_down` (the keymap test forbids a
     // second binding); while the Terminal strips navigator has the focus they run this action with `step` -1 or 1
-    // (`ShellModel::shortcut_action`). Kept hidden from Ctrl+K; explicit `strip.move_up` and `strip.move_down` stand
+    // (`Whole::shortcut_action`). Kept hidden from Ctrl+K; explicit `strip.move_up` and `strip.move_down` stand
     // in the palette instead.
     with_params(
         "step?:int, before?:text",
@@ -1775,7 +1775,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         |s, _| s.act_cable_swap_cores(),
     )),
     // The generic half: Delete and F2 in a navigator tree (`table.clear` and `table.edit` in tree mode run these,
-    // `ShellModel::shortcut_action`).
+    // `Whole::shortcut_action`).
     with_params(
         "kind?:text",
         hidden(in_navigator(with_icon(
