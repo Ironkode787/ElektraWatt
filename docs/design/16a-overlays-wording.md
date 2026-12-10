@@ -109,7 +109,9 @@ HUD; chips avoid it (§7.4).
    A reason (`reason-*`, the words a refused or disabled
    command shows in the status line, a tooltip or a menu) ends without a full stop, also when it holds two clauses
    ("That action does not apply to this row; its menu shows the ones that do"); an error message (`error-*`), a toast
-   and a banner are sentences and end with one.
+   and a banner are sentences and end with one. A command's words are lower-case, to stand after a title; a refusal
+   shown alone (in a banner, a toast, the status line, beside a dialog's buttons or under a form's fields) starts as a
+   sentence, where the window draws it (`strings::sentence_start`).
 6. **Numbers**: a space between value and unit ("2.5 mm²", "69 %"); counts with their noun ("3 devices",
    "1 selected"); "of" for positions ("Page 6 of 36", "2 of 4 placed").
 7. **Keys** are written as on the keyboard with "+" ("Ctrl+Shift+H") in text and tooltips, and as spaced keys in a key
