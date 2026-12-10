@@ -385,21 +385,25 @@ start, properties, cabinet, plc, outputs, fluid) with its `State` (§9.1). The *
   `run_handler!`, runs the handler alone: no gate, no log entry, no closing steps.
 - An area's functions are methods of `Area<State>`: an area calls the frame's methods, reads its fields and
   dispatches, reaches its own state by `state()` and `state_mut()`, and never reaches `ShellModel`. The whole calls
-  an area through `lens::<S>()`.
-- **An area names no other, and code stays in the area it is about.** What an area offers the others, the frame
-  and the window is its face on `Whole`, `shell/whole/<area>.rs`: one forward per function, a single call through
-  the lens under the function's own name, so the caller's line reads as a call of the function. Only what reads no
-  field of the model (a type, a word, a function of its arguments alone) and two areas or the frame use stands in
-  the frame. When an area's call fails with "no method named `x` found for `&mut Area<State>`", `x` is another
-  area's function that its face does not offer yet: add the forward to that face, never a path to `ShellModel` or
-  to the other area in the area's file.
+  an area through `lens::<S>()`. Inside the area's own functions a field of its state is read through
+  `self.state()`, not through its face.
+- **An area names no other, and code stays in the area it is about.** What an area offers the others, the frame and
+  the window is its face on `Whole`, `shell/whole/<area>.rs`: one forward per function, a single call through the
+  lens under the function's own name, so the caller's line reads as a call of the function. A reader the window or
+  another area calls at the whole's level (`symbol_editor`, `symbol_refusal`) is such a forward on the area's face,
+  never a method of `Whole` of its own. Only what reads no field of the model (a type, a word, a function of its
+  arguments alone) and two areas or the frame use stands in the frame. When an area's call fails with "no method
+  named `x` found for `&mut Area<State>`", `x` is another area's function that its face does not offer yet: add the
+  forward to that face, never a path to `ShellModel` or to the other area in the area's file.
 - The action table keeps its rows by menu group, each reaching its area through the lens. A builder of the
   context menu, a navigator row's menu or the selection's prompt whose entries are all one area's is the area's
   (`shell/<area>/menus.rs`), called by the whole where its rows stand.
-- `Dialog` and `CardOrigin` (both in `shell.rs`) are the whole's, with one variant per area holding that area's
-  own enum; `Prompt` (`shell/prompts.rs`) is the frame's. A dialog's spec and describe lines are reads of its
-  area's lens that the whole's match calls; its help topic is a method of the area's enum, as `help::dialog_topic`
-  has no model to make a lens from.
+- `Dialog` and `CardOrigin` (both in `shell.rs`) are the whole's, with one variant per area holding that area's own
+  enum; `Prompt` (`shell/prompts.rs`) is the frame's. The Preview tab, the cards and the banner are the frame's,
+  with their files (`shell/bulk.rs` the tab that follows a card, `shell/said.rs` where an outcome is said, the
+  banner among its places): an area opens a card and says an outcome through them. A dialog's spec and describe
+  lines are reads of its area's lens that the whole's match calls; its help topic is a method of the area's enum, as
+  `help::dialog_topic` has no model to make a lens from.
 - The rule holds every area: its folder holds only `impl Area<State>`, its own items without `self` and the
   `impl`s of its own types, and names no `ShellModel` and no other area's module (no glob of the shell); its face
   holds forwards alone; no file but its own and the whole's names its module; no method name stands both on an
