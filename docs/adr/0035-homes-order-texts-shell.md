@@ -276,9 +276,11 @@ on. A later package that writes into this ADR takes the next amendment's number.
    a path the rule sees: today frame files name area variants of `Dialog` 11 times (outputs 6, start 3, plc 2) and
    of `CardOrigin` 15 times (cabinet 10, parts 5), other areas 9 times. Nesting rewrites 460 sites, each in its
    area's package: 109 in the owning areas, 110 in whole files, 26 in frame files, 9 in other areas, 49 in the
-   window and 157 in the tests. The arms of a dialog's spec, describe lines and help topic move with it into a read
-   of the area's lens, which the whole's match calls. `Prompt`, the words of the file dialogs, holds no value of
-   an area: it stays flat and moves to `shell/prompts.rs`. No transcript prints a dialog's `Debug` form.
+   window and 157 in the tests. The arms of a dialog's spec and describe lines move with it into a read of the
+   area's lens, which the whole's match calls, whether or not the arm's body reads the model today; its help topic
+   becomes a method of the area's own enum (`PlcDialog::help_topic`), as `help::dialog_topic` takes the dialog
+   alone and has no model to make a lens from. `Prompt`, the words of the file dialogs, holds no value of an area:
+   it stays flat and moves to `shell/prompts.rs`. No transcript prints a dialog's `Debug` form.
 5. **An area's rows.** The action table stays in `actions/table/` by menu group: a row's handler and gate take
    `&mut ShellModel` and `&ShellModel`, and one area's rows stand in up to ten runs across the groups (626 rows;
    plc 29 in 3 runs, start and pages 10 runs each). A row reaches its area through the lens. A builder of the
