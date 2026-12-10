@@ -38,7 +38,7 @@ pub(super) const TERMINAL_ROW_MAX: u32 = 100;
 pub(super) const TERMINAL_SPACING_MAX: u32 = 8;
 
 /// The terminal designation of `p`: `terminal_designation`, else its old name `designation`.
-pub(in crate::shell) fn terminal_designation(p: &Map<String, Value>) -> Result<Option<&str>, Outcome> {
+pub(super) fn terminal_designation(p: &Map<String, Value>) -> Result<Option<&str>, Outcome> {
     match string_param(p, TERMINAL_DESIGNATION[0])? {
         Some(d) => Ok(Some(d)),
         None => string_param(p, TERMINAL_DESIGNATION[1]),
@@ -558,7 +558,7 @@ impl Area<State> {
 
     /// The spacing of the next terminal row in grid steps: the one last chosen, in this session or an earlier one
     /// (the user setting `terminal_spacing`), else the default.
-    pub(crate) fn terminal_spacing(&self) -> u32 {
+    fn terminal_spacing(&self) -> u32 {
         self.settings
             .terminal_spacing
             .unwrap_or(crate::shell::TERMINAL_SPACING_DEFAULT)
@@ -846,7 +846,7 @@ impl Area<State> {
 
     /// The line under Terminal…'s Part after a choice of Kind or Levels replaced a part that was not of them: which part
     /// it was and which it is now; `None` otherwise.
-    pub fn terminal_part_note(&self) -> Option<&str> {
+    pub(in crate::shell) fn terminal_part_note(&self) -> Option<&str> {
         self.tools.terminal_part_note.as_deref()
     }
 

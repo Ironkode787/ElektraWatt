@@ -38,7 +38,7 @@ mod arming;
 mod actions;
 
 /// What a choice of the picker or a `place.pick` arms.
-pub(in crate::shell) enum Pick {
+pub(in crate::shell::schematic) enum Pick {
     /// A symbol row: its index in the catalogue.
     Symbol(usize),
     /// A template function: the part's and the function's indices.

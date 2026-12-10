@@ -195,7 +195,7 @@ impl Whole {
         self.lens_mut::<schematic::State>().sync_ip_project()
     }
     /// schematic's `take_back_new_page`.
-    pub(crate) fn take_back_new_page(&mut self, back: Option<&str>) {
+    pub(in crate::shell) fn take_back_new_page(&mut self, back: Option<&str>) {
         self.lens_mut::<schematic::State>().take_back_new_page(back)
     }
     /// schematic's `terminal_form_follow`.
@@ -203,7 +203,7 @@ impl Whole {
         self.lens_mut::<schematic::State>().terminal_form_follow(changed)
     }
     /// schematic's `terminal_part_note`.
-    pub fn terminal_part_note(&self) -> Option<&str> {
+    pub(in crate::shell) fn terminal_part_note(&self) -> Option<&str> {
         self.lens::<schematic::State>().terminal_part_note()
     }
     /// schematic's `text_bind`.

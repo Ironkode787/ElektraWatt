@@ -160,7 +160,7 @@ impl Area<State> {
         self.arm_ports(cat, target, label, &interfaces, shape, Some(copy))
     }
 
-    pub(in crate::shell) fn arm(
+    pub(in crate::shell::schematic) fn arm(
         &mut self,
         cat: Arc<PlaceCatalogue>,
         pick: Pick,

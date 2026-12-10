@@ -42,7 +42,7 @@ use crate::strings;
 use crate::tools::{Chooser, ChooserRow, ChooserValue, PlaceTarget, PlaceTool, ToolOutput};
 
 /// What `place.pick` arms for a join.
-pub(in crate::shell) struct JoinPick {
+pub(in crate::shell::schematic) struct JoinPick {
     /// The device's ID text.
     pub device: String,
     /// Its tag as printed.
