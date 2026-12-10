@@ -1308,11 +1308,11 @@ fn fix_command(fix: &ew_api::checks::QuickFix, params: Value) -> AnyCommand {
 
 /// A quick fix's parameters with the library documents its command draws with: EW-CORE-047's Draw its valves in
 /// the terminal takes the symbols of the terminal's valves and its supply
-/// ([`super::fluid::draw_valves_params`]); any other fix's are the rule's.
+/// ([`super::copies::draw_valves_params`]); any other fix's are the rule's.
 fn fix_params(session: &ew_api::Session, fix: &ew_api::checks::QuickFix) -> Value {
     let command = fix_command(fix, fix.params.clone());
     match command.parse::<DrawValves>() {
-        Ok(Some(draw)) => serde_json::json!(super::fluid::fluid::draw_valves_params(
+        Ok(Some(draw)) => serde_json::json!(super::copies::draw_valves_params(
             session,
             draw.terminal.as_uuid(),
         )),

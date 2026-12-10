@@ -9,8 +9,8 @@
 //! terminal's rack in the station view in `shell/plc/station.rs`.
 
 use ew_api::commands::{
-    ClosePort, ClosureKindParam, ClosureParam, Command as _, DrawSlots, DrawValves, FixCommand, PlaceSymbol,
-    PlaceTarget, SetValveOccupancy,
+    ClosePort, ClosureKindParam, ClosureParam, Command as _, DrawSlots, FixCommand, PlaceSymbol, PlaceTarget,
+    SetValveOccupancy,
 };
 use ew_api::output::{Id, Uuid};
 use ew_api::symbols::{MlText, ident};
@@ -18,7 +18,7 @@ use ew_units::{Nm, Orient2, Pt2};
 use serde_json::{Map, Value, json};
 
 use crate::key;
-use crate::shell::copies::valve_copies;
+use crate::shell::copies::{draw_valves_params, valve_copies};
 use crate::shell::{Outcome, ShellModel, failed};
 use crate::strings;
 use crate::strings::Key;
@@ -557,14 +557,5 @@ pub(crate) fn plug_fix(function: Uuid, idx: u16) -> FixCommand {
     FixCommand {
         cmd: ClosePort::NAME.to_owned(),
         params: json!(close),
-    }
-}
-
-/// The `valve_terminal.draw_valves` for `terminal`, with the symbols it draws with: its menu's
-/// Draw its valves in the terminal and EW-CORE-047's fix run it.
-pub(crate) fn draw_valves_params(session: &ew_api::Session, terminal: Uuid) -> DrawValves {
-    DrawValves {
-        terminal: Id::from_uuid(terminal),
-        copies: session.cell_copies(Some(terminal), &[], None),
     }
 }
