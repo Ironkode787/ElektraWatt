@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The action table, section `disciplines`: the PLC and Fluid tabs' own entries (doc 16a §5.3), each an action the
-//! window already has with its discipline's parameters (`ShellModel::act_discipline_*`). The PLC and fluid commands
+//! window already has with its discipline's parameters (`Whole::act_discipline_*`). The PLC and fluid commands
 //! themselves are placed where they are declared (section `automation`, `tool.fluid_line` in `draw`).
 
 use super::super::enabled::*;

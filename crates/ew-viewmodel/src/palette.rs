@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The command palette's matching (FR-UI-012): the scorer and the ranking (doc 16 §15.1), the
-//! recents, the prefixes and the parameter forms. [`crate::shell::ShellModel::palette_entries`]
+//! recents, the prefixes and the parameter forms. `Whole::palette_entries`
 //! builds the entries with these pieces; this module holds no shell state.
 //!
 //! **Score** (`score`): the best subsequence alignment of the query in a text, by dynamic programming over at most 64

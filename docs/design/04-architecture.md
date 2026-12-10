@@ -312,8 +312,8 @@ size, the time of a frame); anything a script must be able to do is an action.
 - **The selection, the active tool and its host, the clipboard's content, the jobs.**
 - **An area's own state** is the private fields of the `State` in its folder (`shell/<area>/state.rs`), which
   `ShellModel` holds as one field of its `Areas`. The frame never names a `State`'s fields: it calls the area's
-  functions (the print build's end, `Area<outputs::State>::stop_print`), or a `State`'s method named for what it does
-  (`schematic::State::close_supply_panel`). What the frame or two areas name stays a field of the `Frame` (§9.6).
+  functions through its face (the print build's end, `stop_print`; the Potential panel's close,
+  `close_supply_panel`). What the frame or two areas name stays a field of the `Frame` (§9.6).
 
 ### 9.2 What a tool owns
 
@@ -357,48 +357,39 @@ its tools are tools of §9.2, as every other tool's; the window holds no tool fr
 
 The shell has three levels inside its crate. An **area** is a folder `shell/<area>/` (schematic, parts, pages,
 start, properties, cabinet, plc, outputs, fluid) with its `State` (§9.1). The **whole** is `ShellModel` with
-`dispatch` and what runs after an action (`shell.rs`), the action table (`actions/`), the describe text
-(`describe/`), the command bar (`command_bar.rs`) and what the window reads. The **frame** is what every area
-uses: the other files directly under `shell/` and the crate's other root modules.
-
-- **What runs after an action.** `dispatch` runs the action's handler, then the closing steps: one list, in a
-  fixed order, in `ShellModel::dispatch` and `dispatch_unlogged`. The whole owns that list; an area's step is a
-  line at its place in it.
-- **A nested dispatch** (a handler that runs another action through `dispatch`) runs that action's gate, log entry
-  and closing steps inside the outer handler, at its point. **A direct call of another area's handler** runs the
-  handler alone: no gate, no log entry, no closing steps. Each stays what it is.
+`dispatch` and what runs after an action (`shell.rs`), the lens and the areas' faces (`shell/whole.rs`,
+`shell/whole/`), the action table (`actions/`), the describe text (`describe/`), the command bar
+(`command_bar.rs`), the context menu's assembler (`shell/context_menu.rs`) and the dialogs' and the help's matches
+(`dialogs.rs`, `help.rs`). The **frame** is what every area uses: the crate's other files.
+[ADR-0035](../adr/0035-homes-order-texts-shell.md) amendment 5 holds the decisions; the rule `shell-areas` of
+`cargo xtask rules` holds the code to them, and `[shell_areas]` of `ci/dep-rules.toml` lists the whole's files.
 
 - **The three levels as types.** `ShellModel` is `{ frame: Frame, areas: Areas }`: `Frame` (`shell/frame.rs`)
   holds every field but the areas' states, `Areas` one `State` per area. `Whole` and `Area<S>` (`shell/whole.rs`)
   are views of the same `ShellModel`; `ShellModel` derefs to `Whole`, `Whole` to `Frame`, `Area<S>` to `Whole`, and
-  nothing derefs to `ShellModel`. A method that uses only the frame is `Frame`'s; one that dispatches, runs a
-  job's end or reaches areas only through their faces is `Whole`'s, in its file; one that reaches an unconverted
-  area is still `ShellModel`'s, in its file, until that area is converted, and so is one that reaches no area itself but hands the shell to a function that takes
-  `&ShellModel` (a row's gate, `rail::rail`, `status::fields`). A helper that reads only the frame or the faces takes `&Frame` or
-  `&Whole` (`command_bar::key_name`, `status::selection_text`), and its callers stay as they were. `Frame`
+  nothing derefs to `ShellModel`. A method that uses only the frame is `Frame`'s; every other method of a frame or
+  a whole file is `Whole`'s, in its file. A helper takes the level it reads: `&Frame` (`command_bar::key_name`) or
+  `&Whole` (a row's gate, `status::fields`, `rail::rail`). `ShellModel` keeps, in `shell.rs`, what needs the shell
+  itself: its constructors, `dispatch`, `dispatch_unlogged` and `run_said`, which hands an act the shell. `Frame`
   cannot call an area: it has no field of `Areas`, no lens and no face, so such a call does not compile. `Whole`
   adds `dispatch`, `run_handler!` (a row's handler alone, its action's id checked against the table when it
   compiles) and `lens::<S>()`; `Area<S>` adds `state()`, `state_mut()`, `split()` (the frame and the state apart)
   and `later()`, a job's end on the area's view: a job's `Finish` runs on `&mut Whole`.
-
-**Built for plc, outputs, fluid, start, cabinet, parts, pages and properties, decided for the others** (the areas are converted one at a time, plc first;
-[ADR-0035](../adr/0035-homes-order-texts-shell.md) amendment 5 holds the decisions, the frame's surface and the rule;
-the rule is `shell-areas` of `cargo xtask rules`, and `[shell_areas]` of `ci/dep-rules.toml` lists the whole's files and the finished areas):
-
+- **What runs after an action.** `dispatch` runs the action's handler, then the closing steps: one list, in a
+  fixed order, in `ShellModel::dispatch` and `dispatch_unlogged`. The whole owns that list; an area's step is a
+  line at its place in it, through the area's lens.
+- **A nested dispatch** (a handler that runs another action through `dispatch`) runs that action's gate, log entry
+  and closing steps inside the outer handler, at its point. **A direct call of another area's handler**,
+  `run_handler!`, runs the handler alone: no gate, no log entry, no closing steps.
 - An area's functions are methods of `Area<State>`: an area calls the frame's methods, reads its fields and
-  dispatches as it does today, reaches its own state by `state()` and `state_mut()`, and never reaches
-  `ShellModel`. A field is the frame's unless the amendment gives it to an area; the whole calls an area through
-  `lens::<S>()`.
+  dispatches, reaches its own state by `state()` and `state_mut()`, and never reaches `ShellModel`. The whole calls
+  an area through `lens::<S>()`.
 - **An area names no other, and code stays in the area it is about.** What an area offers the others, the frame
   and the window is its face on `Whole`, `shell/whole/<area>.rs`: one forward per function, a single call through
-  the lens under the function's own name, so the caller's line does not change (`ShellModel` derefs to `Whole`).
-  Only what reads no field of the model (a type, a word, a function of its arguments alone) and two areas or the
-  frame use goes down into the frame, with what of its area it needs. Seven functions of frame files that the
-  amendment names as an area's own move into that area; every other function of a frame file stays and reaches an
-  area through its face. `Frame` cannot call an area: it has no lens and no face.
-- When a converted area's call fails with "no method named `x` found for `&mut Area<State>`", `x` is another
-  area's function that its face does not offer yet, or a frame method still on `ShellModel`. The builder adds the
-  forward to that area's face, or the frame method's forward in `shell/whole.rs`; never a path to `ShellModel` or
+  the lens under the function's own name, so the caller's line reads as a call of the function. Only what reads no
+  field of the model (a type, a word, a function of its arguments alone) and two areas or the frame use stands in
+  the frame. When an area's call fails with "no method named `x` found for `&mut Area<State>`", `x` is another
+  area's function that its face does not offer yet: add the forward to that face, never a path to `ShellModel` or
   to the other area in the area's file.
 - The action table keeps its rows by menu group, each reaching its area through the lens. A builder of the
   context menu, a navigator row's menu or the selection's prompt whose entries are all one area's is the area's
@@ -407,13 +398,11 @@ the rule is `shell-areas` of `cargo xtask rules`, and `[shell_areas]` of `ci/dep
   own enum; `Prompt` (`shell/prompts.rs`) is the frame's. A dialog's spec and describe lines are reads of its
   area's lens that the whole's match calls; its help topic is a method of the area's enum, as `help::dialog_topic`
   has no model to make a lens from.
-- The whole's files are also `shell/whole.rs` and `shell/whole/` (the lens and the faces), the context menu's
-  assembler (`shell/context_menu.rs`) and the dialogs' and the help's matches (`dialogs.rs`, `help.rs`).
-- A path rule holds a finished area: its folder holds only `impl Area<State>`, its own items without `self` and
-  the `impl`s of its own types, and names no `ShellModel` and no other area's module (no glob of the shell); its
-  face holds forwards alone; no file but its own and the whole's names its module; no method name stands both on
-  an area and on the frame or the whole; and `run_handler` is called only through its macro. Once all nine are
-  finished, no file outside the whole has an `impl ShellModel`.
+- The rule holds every area: its folder holds only `impl Area<State>`, its own items without `self` and the
+  `impl`s of its own types, and names no `ShellModel` and no other area's module (no glob of the shell); its face
+  holds forwards alone; no file but its own and the whole's names its module; no method name stands both on an
+  area and on the frame or the whole; `run_handler` is called only through its macro; and no frame file has an
+  `impl ShellModel`.
 
 ---
 

@@ -249,17 +249,11 @@ on. A later package that writes into this ADR takes the next amendment's number.
      frame's canvas area); the areas' faces (decision 6); and a frame file's method that reaches areas only through
      their faces, `impl Whole` where it stands: `canvas(&self) -> Option<&CanvasModel>` 24/93 and
      `current_folio(&self) -> Option<&str>` 14/24 read plc's `station_tab` and become `Whole`'s in plc's package.
-     `menu_item(&self, id: &str) -> Option<ActionItem>` and `aimed` stay methods of `ShellModel`: they hand the
-     shell to `actions::item_of`, and a row's gate takes `&ShellModel` (decision 5); an area that needs one reaches
-     it through a forward in `shell/whole.rs`, written as `dispatch`'s is, which the first package that needs it
-     adds. While the areas they reach are not converted, a forward for each frame method that a converted area
-     needs and that still calls an unconverted area: `open_dialog(&mut self, dialog: Dialog) -> Outcome` 35/58
-     (schematic: it closes schematic's Potential panel, so it stays on `ShellModel` until schematic is converted,
-     and `Whole::open_dialog` forwards to it), `run_commit(&mut self, cmd: &dyn DynCommand) -> Outcome` 22/48
-     (parts, properties), `activate_tool(&mut self, tool: Box<dyn Tool>)` 13/27 (every area, through the tool
-     host's steps), for plc also `move_keep` (schematic). Such a forward is one line in `shell/whole.rs`,
-     `ShellModel::run_commit(&mut self.shell, cmd)`, which stops compiling when the method leaves `ShellModel`, and
-     is then deleted.
+     `menu_item(&self, id: &str) -> Option<ActionItem>` and `aimed` are the whole's: they hand it to
+     `actions::item_of`, and a row's gate takes `&Whole` (decision 5). So are `open_dialog(&mut self, dialog:
+     Dialog) -> Outcome` 35/58 (it closes schematic's Potential panel), `run_commit(&mut self, cmd: &dyn
+     DynCommand) -> Outcome` 22/48 and `activate_tool(&mut self, tool: Box<dyn Tool>)` 13/27 (every area, through
+     the tool host's steps), each in its file.
    - `Area<S>`: `state(&self) -> &S`, `state_mut(&mut self) -> &mut S`, `split(&mut self) -> (&mut Frame, &mut
      S)`, and `later(f: impl FnOnce(&mut Area<S>) -> Outcome + Send + 'static) -> Finish`, a job's end run on the
      shell seen as the area's. `Finish` (`read_jobs.rs`) takes `&mut Whole`: a closure over it reaches no more
@@ -267,9 +261,11 @@ on. A later package that writes into this ADR takes the next amendment's number.
    - Not on it: `ShellModel`'s own methods (the closing steps), which no lens reaches; another area's functions,
      but those it offers. Of the methods of the frame files and of `shell.rs` (its constructors, `dispatch` and
      `dispatch_unlogged` aside), the frame's package found 565 that use the frame alone (`Frame`'s), 8 that
-     dispatch or run a job's end and reach no area (`Whole`'s), and 277 that stay `ShellModel`'s: 255 reach an
-     area, and 22 reach none but hand the shell to a function that takes `&ShellModel` (a row's gate,
-     `command_bar::key_name`, `status::selection_text`, `creation::section_of`) (decision 10).
+     dispatch or run a job's end and reach no area (`Whole`'s), and 277 that reach an area (255) or hand the
+     shell to a function that took `&ShellModel` (22: a row's gate, `command_bar::key_name`,
+     `status::selection_text`, `creation::section_of`), which are `Whole`'s, each function taking the level it
+     reads. `ShellModel` keeps, in `shell.rs`, its constructors, `dispatch`, `dispatch_unlogged` and `run_said`,
+     which hands an act of the window or a step of a script the shell itself (decision 9, item 9).
 4. **`Dialog` and `CardOrigin` are the whole's; `Prompt` is the frame's.** `Dialog` stays in `shell.rs`;
    `CardOrigin` moves there from `properties/card.rs`. A variant that one area alone makes moves into that area's
    own enum, under its name, held by one variant per area: `Dialog::Plc(PlcDialog::PlcImport(card))`; a variant
@@ -285,7 +281,7 @@ on. A later package that writes into this ADR takes the next amendment's number.
    alone and has no model to make a lens from. `Prompt`, the words of the file dialogs, holds no value of an area:
    it stays flat and moves to `shell/prompts.rs`. No transcript prints a dialog's `Debug` form.
 5. **An area's rows.** The action table stays in `actions/table/` by menu group: a row's handler and gate take
-   `&mut ShellModel` and `&ShellModel`, and one area's rows stand in up to ten runs across the groups (626 rows;
+   `&mut ShellModel` and `&Whole`, and one area's rows stand in up to ten runs across the groups (626 rows;
    plc 29 in 3 runs, start and pages 10 runs each). A row reaches its area through the lens. A builder of the
    context menu, of a navigator row's menu or of the selection's prompt whose entries are all one area's moves into
    `shell/<area>/menus.rs`, a read of `&Area<State>` that pushes `ActionItem`s; the whole's assembler (`menu_fits`
@@ -327,9 +323,6 @@ on. A later package that writes into this ADR takes the next amendment's number.
       self.lens::<plc::State>().station_tab() }` (`lens_mut` for an act), with the function's visibility (`pub`
       for what the window reads). The caller's line does not change: an area, a frame file's method and the
       window reach the face through `Deref`; a caller in a whole file uses the lens itself.
-      Until the area is converted, its face's forward goes through `ShellModel` instead
-      (`ShellModel::catalogue(&mut self.shell)` in schematic's face), which stops compiling when the function leaves
-      `ShellModel` and is then written through the lens.
 
    A forward whose function left its area or was renamed finds itself through `Deref`: rustc warns
    `unconditional_recursion`, an error under the check's `-D warnings` (tried in the prototype). Two areas that
@@ -411,21 +404,21 @@ on. A later package that writes into this ADR takes the next amendment's number.
    `properties` go); the frame's Parts place `parts` becomes `parts_place`, beside its getter `parts_place()`;
    the property grid `props` becomes `property_grid` and its getter `properties()` becomes `property_grid()`
    (`grid` is the drawing's).
-9. **The rule that holds a finished area**, built with the pilot into the repository's rules, read from paths,
+9. **The rule that holds the areas**, built with the pilot into the repository's rules, read from paths,
    `use` trees, `type` aliases and `impl` headers alone, outside comments, strings and test modules (`#[cfg(test)]`
    and the test programs may name any area). An area is a folder `shell/<area>/` that holds `state.rs`, with its
    module file `shell/<area>.rs`. The whole's files are `shell.rs`, `shell/whole.rs`, `shell/whole/` (one face per
    area), `shell/context_menu.rs`, `actions.rs`, `actions/`, `command_bar.rs`, `describe.rs`, `describe/`,
-   `dialogs.rs` and `help.rs`, listed in `[shell_areas]` of `ci/dep-rules.toml` beside the finished areas; the
-   frame's are the crate's other files. A name is followed to what it names through every file's bindings: a `use`
+   `dialogs.rs` and `help.rs`, listed in `[shell_areas]` of `ci/dep-rules.toml`; the frame's are the crate's
+   other files. A name is followed to what it names through every file's bindings: a `use`
    at any visibility, a `type` alias, a glob and a chain of globs, a child module, `crate::`, `super::` and `self::`.
-   For each area in the list of finished areas the rule fails when:
+   For each area the rule fails when:
    1. a file of the area names `ShellModel`, or holds anything but its `use` and `mod` lines and: `impl
       Area<State>` blocks; the area's own types, constants, statics and functions without `self`; `impl` blocks on
       types the area's folder defines, and trait `impl`s for those types. No other `impl`, at any depth (one inside
       a `const _: () = { … }` or a function body counts): no blanket `impl<T …>`, no `impl` on a name the folder
       does not define (so an alias of `Whole` carries none), no `impl<S> Area<S>` (it would give every area's lens
-      its functions). No file of the shell carries `#[path]`, which would put a module of an area outside its folder;
+      its functions). No file of the crate carries `#[path]`, which would put a module outside its place;
    2. a file of the area names another area's module or item: a path through `shell::<other>`, `<other>` in a group
       `shell::{…}`, a chain of `super::` that reaches another area (`super::Outcome` in `shell/<area>.rs` names
       `shell.rs` and passes), a `type` alias of it, or a name that any file of the crate binds to another area's
@@ -476,16 +469,17 @@ on. A later package that writes into this ADR takes the next amendment's number.
       through `Deref` the nearer would hide the other with no error;
    8. a file names `run_handler` after `.` or `::` (`w.run_handler(…)`, `Whole::run_handler(w, …)`) outside the
       definition of the `run_handler!` macro, a `use` of it and the macro called by its path
-      (`crate::shell::whole::run_handler!(…)`) (decision 2).
+      (`crate::shell::whole::run_handler!(…)`) (decision 2);
+   9. a frame file holds an `impl` of `ShellModel`, inherent or of a trait, at any depth, the type named alone, by
+      a path into the shell or through a `use` or a `type` alias.
 
    Each finding names its remedy. The rule does not see, and a reviewer covers: a path or an `impl` that a macro
    builds; a field of `areas` reached through a binding of `areas` itself (`let a = &self.areas; a.plc`); a
    lower-case name used bare and not called (a function passed as a value); a path inside an inline module, read as
    the file's own.
 
-   An area not in the list is held by nothing of its own, but (3) keeps it from naming a finished one. When the
-   ninth is in, the list is deleted: the rule holds for every area, and fails on an `impl ShellModel` in a file
-   that is not the whole's.
+   Until the ninth area was converted, the section listed the converted ones, and items 1 to 4 held for them
+   alone; with schematic's package the list was deleted and item 9 added.
 10. **The pilot.** Before plc is converted, the frame's package builds:
     - `Frame` in `shell/frame.rs` (`pub`, as the target of a public `Deref`) with the shared fields, and the
       methods of `shell.rs` that use only them (`need_path`, `record_param` among them), so that
