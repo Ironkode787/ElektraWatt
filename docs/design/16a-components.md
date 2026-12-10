@@ -355,7 +355,9 @@ and, where they have a title row, by a close button (the `x` icon button at the 
 the key of `ui.dismiss`); the click beside lands on a backdrop under the overlay (clear, the browser's
 `color.backdrop`), so it reaches nothing below, and is `ui.dismiss` as Escape is; while a list of the overlay is open
 (a palette form's Type, Strip or Kind) the click beside closes the list only, and what was typed stays. One
-component does it (`components::overlay_backdrop`, `close_button`). A dialog that asks keeps asking.
+component does it (`components::overlay_backdrop`, `close_button`). A dialog that asks keeps asking. An overlay's
+field that opens with it (the text popup's, the title-block cell editor's caption) takes the keyboard whichever gesture
+opened it, a key, a click or a press on the page whose release falls beside the field.
 
 Every dialog is drawn modal over the `color.backdrop` scrim. **In a confirmation of a destructive step (journal discard, purge) Cancel is the Primary**, so Enter keeps the data; the step is the danger button, and the Primary is drawn as a Secondary beside it. The button order on Linux and macOS has no test.
 

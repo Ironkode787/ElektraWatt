@@ -53,12 +53,18 @@ pub fn show(ctx: &egui::Context, shell: &ShellModel, buffer: &mut Option<String>
             ui.set_width(t.size_dialog_small);
             crate::components::overlay_title(ui, title, shell, events);
             ui.label(strings::text(key!("action-text-input")));
-            let edit = ui.add(egui::TextEdit::singleline(text).desired_width(ui.available_width()));
+            let field = id.with("field");
+            let opening = take_keyboard(ui, field, first);
+            let edit = ui.add(
+                egui::TextEdit::singleline(text)
+                    .id(field)
+                    .desired_width(ui.available_width()),
+            );
             // Named for assistive technology (and the tests), as the tool strip's fields are.
             let label = strings::text(key!("action-text-input")).to_owned();
             edit.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, &label));
             // A name the tool could not take keeps the field focused, to type on at once.
-            if first || (popup.error.is_some() && !edit.has_focus()) {
+            if opening || (popup.error.is_some() && !edit.has_focus()) {
                 edit.request_focus();
             }
             // Why the text cannot be taken, whole, under the field, which stays open to type on.
@@ -123,14 +129,15 @@ fn show_frame_cell(
             crate::components::overlay_title(ui, title, shell, events);
             // Field (`Shows`) selector.
             let field_label = strings::text(key!("frame-row-shows"));
-            ui.label(crate::components::body_secondary(&t, field_label));
+            let named = ui.label(crate::components::body_secondary(&t, field_label));
             let current_shows = cell.shows.as_deref().unwrap_or("");
             let selected_label = cell
                 .choices
                 .iter()
                 .find(|(_, v)| v == current_shows)
                 .map_or(current_shows, |(l, _)| l.as_str());
-            let _ = crate::components::choice(
+            // Named by the label above it, as a choice list's caller names it.
+            crate::components::choice(
                 ui,
                 egui::ComboBox::from_id_salt("frame-cell-shows")
                     .selected_text(selected_label)
@@ -142,25 +149,33 @@ fn show_frame_cell(
                         }
                     }
                 },
-            );
+            )
+            .response
+            .labelled_by(named.id);
             // Caption (`Text`) input, pre-selected on open.
             let caption_label = strings::text(key!("frame-row-text"));
             ui.label(crate::components::body_secondary(&t, caption_label));
-            let edit = ui.add(
-                egui::TextEdit::singleline(caption)
-                    .desired_width(ui.available_width())
-                    .min_size(egui::vec2(0.0, t.size_control)),
-            );
-            edit.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, caption_label));
-            if first {
-                edit.request_focus();
-                let mut state = egui::TextEdit::load_state(ui.ctx(), edit.id).unwrap_or_default();
+            let field = id.with("caption");
+            let opening = take_keyboard(ui, field, first);
+            // Selected whole while it opens, so that what is typed first replaces it.
+            if opening {
+                let mut state = egui::TextEdit::load_state(ui.ctx(), field).unwrap_or_default();
                 let chars = caption.chars().count();
                 state.cursor.set_char_range(Some(egui::text::CCursorRange::two(
                     egui::text::CCursor::new(0),
                     egui::text::CCursor::new(chars),
                 )));
-                egui::TextEdit::store_state(ui.ctx(), edit.id, state);
+                egui::TextEdit::store_state(ui.ctx(), field, state);
+            }
+            let edit = ui.add(
+                egui::TextEdit::singleline(caption)
+                    .id(field)
+                    .desired_width(ui.available_width())
+                    .min_size(egui::vec2(0.0, t.size_control)),
+            );
+            edit.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, caption_label));
+            if opening {
+                edit.request_focus();
             }
             if edit.changed() {
                 events.push(Event::Action("text.input", json!({ "text": caption.clone() })));
@@ -204,4 +219,27 @@ fn show_frame_cell(
         events.push(Event::Action("text.input", json!({ "text": caption.clone() })));
         events.push(Event::Action("tool.finish", json!({})));
     }
+}
+
+/// Whether the field `id` that opens with its popup is still opening, its focus asked for here, before it reads the
+/// frame's keys; the caller asks again after adding it, which a click beside it or its window's first (sizing) pass
+/// has given up in the adding. It is opening in its first frame and in each frame after until the frame after the
+/// release of the pointer that may have opened it: a popup opened on a press (the Text tool's, a box pin's, a double
+/// click's second press on a title-block cell) took that release beside its field (the popup stands centred, not
+/// under the pointer) as a click elsewhere, which gave the focus up, and the keys typed then went to the page.
+fn take_keyboard(ui: &egui::Ui, id: Id, first: bool) -> bool {
+    let key = id.with("opening-gesture");
+    let opening = first || ui.ctx().data(|d| d.get_temp::<bool>(key)).unwrap_or(false);
+    if opening {
+        ui.memory_mut(|m| m.request_focus(id));
+    }
+    let gesture = ui.input(|i| i.pointer.any_down() || i.pointer.any_released());
+    ui.ctx().data_mut(|d| {
+        if opening && gesture {
+            d.insert_temp(key, true);
+        } else {
+            d.remove::<bool>(key);
+        }
+    });
+    opening
 }

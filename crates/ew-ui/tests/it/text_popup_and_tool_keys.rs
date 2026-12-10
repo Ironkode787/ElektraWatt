@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! In the window without rendering: the text popup takes the focus when the Text tool
-//! opens it, Enter sends the text to the tool and places it, and Escape closes it without a commit. The Wire marker
+//! In the window without rendering: the text popup and the title-block cell editor take the focus whichever gesture
+//! opens them (a click's release falls beside their field), Enter sends the text to the tool and places it, and Escape closes it without a commit. The Wire marker
 //! and Structure box tools arm on their shortcuts, and the marker's cross-section field in the tool strip sends
 //! `marker.fields`.
 
@@ -35,17 +35,20 @@ fn label() -> &'static str {
     strings::text(key!("action-text-input"))
 }
 
-/// Opened by a click on the page, as a user opens it (the press and the release in
-/// frames of their own), the popup's field takes the focus, so the first typing, in the next frame, lands in it.
+/// Opened by a click on the page, as a user opens it (the press and the release in frames of their own, the popup on
+/// show between them), the popup's field takes the focus, so the first typing, in the next frame, lands in it: the
+/// release falls beside the centred field, where egui gave its focus up after the first frame.
 #[test]
 fn a_click_with_the_text_tool_gives_the_popup_s_field_the_focus() {
     let tmp = Tmp::new();
     let mut h = on_sample(&tmp, "101");
     dispatch(&mut h, "tool.text", json!({}));
     settle(&mut h);
-    let pos = screen(&h, (100_000_000, 100_000_000));
+    let pos = screen(&h, (20_000_000, 20_000_000));
     h.event(egui::Event::PointerMoved(pos));
     h.run_ok();
+    // The press opens the popup, which shows (its field focused) while the button is still down, as a person's click
+    // lasts a few frames; the release follows soon enough to end a click (one frame each).
     for pressed in [true, false] {
         h.event(egui::Event::PointerButton {
             pos,
@@ -53,7 +56,8 @@ fn a_click_with_the_text_tool_gives_the_popup_s_field_the_focus() {
             pressed,
             modifiers: Modifiers::NONE,
         });
-        h.run_ok();
+        h.step();
+        h.step();
     }
     h.event(egui::Event::Text("a".to_owned()));
     h.run_ok();
@@ -63,11 +67,73 @@ fn a_click_with_the_text_tool_gives_the_popup_s_field_the_focus() {
         .get_all_by_role(egui::Role::TextInput)
         .find(|n| n.accesskit_node().label().as_deref() == Some(label()))
         .expect("the text popup's field");
+    assert!(!field.rect().contains(pos), "the release fell beside the field");
     assert!(field.is_focused(), "the popup's field keeps the focus");
     assert!(
         matches!(h.state().shell().tool_ghost(), Some(Ghost::Text { text, .. }) if text == "a"),
         "the first typing reaches the field"
     );
+    h.state_mut().shell_mut().shutdown();
+}
+
+/// The title-block cell editor opens on a double click's second press (the Frame tool finishes on it); its release
+/// falls on the cell in the title block, beside the centred editor, and the caption field keeps the keyboard: what is
+/// typed next replaces its pre-selected caption.
+#[test]
+fn a_double_click_on_a_title_block_cell_gives_the_caption_field_the_keyboard() {
+    let tmp = Tmp::new();
+    let mut h = on_sample(&tmp, "101");
+    dispatch(&mut h, "frame.edit", json!({}));
+    settle(&mut h);
+    let [x0, y0, x1, y1] = h
+        .state()
+        .shell()
+        .frame_facts()
+        .expect("the frame")
+        .cells
+        .iter()
+        .find(|c| c.printed.starts_with("End user"))
+        .expect("the End user cell")
+        .rect;
+    let pos = screen(&h, ((x0 + x1) / 2, (y0 + y1) / 2));
+    h.event(egui::Event::PointerMoved(pos));
+    h.run_ok();
+    // The click and the second press in one frame (a double click by the window's clock), then a frame with the
+    // editor on show, and the release soon enough to end a click (one frame each).
+    for pressed in [true, false, true] {
+        h.event(egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        });
+    }
+    h.step();
+    assert!(h.state().shell().frame_cell_editor().is_some(), "the second press opened the editor");
+    h.step();
+    h.event(egui::Event::PointerButton {
+        pos,
+        button: egui::PointerButton::Primary,
+        pressed: false,
+        modifiers: Modifiers::NONE,
+    });
+    h.step();
+    h.event(egui::Event::Text("Z".to_owned()));
+    h.run_ok();
+    settle(&mut h);
+    let caption = strings::text(key!("frame-row-text"));
+    let field = h
+        .get_all_by_role(egui::Role::TextInput)
+        .find(|n| n.accesskit_node().label().as_deref() == Some(caption))
+        .expect("the cell editor's caption field");
+    assert!(!field.rect().contains(pos), "the release fell beside the field");
+    assert!(field.is_focused(), "the caption field keeps the keyboard");
+    assert_eq!(
+        h.state().shell().frame_cell_editor().map(|e| e.caption),
+        Some("Z".to_owned()),
+        "the typing replaced the pre-selected caption"
+    );
+    h.state_mut().shell_mut().shutdown();
 }
 
 #[test]
