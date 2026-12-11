@@ -360,6 +360,18 @@ fn supply_marks_placed_in_one_go_ask_their_potential() {
     d.input(&Input::Hover { at: (4, 4) });
     d.settle();
     assert!(d.find("Not now").is_some(), "the panel is shown");
+    // A voltage the row does not take keeps the panel open with its refusal, which follows a language switch while it
+    // is on show (it was kept in English).
+    let shell = d.shell_mut();
+    let _ = shell.dispatch("ip.supply_potential", &json!({"row": 0, "voltage": "lots"}));
+    let _ = shell.dispatch("ip.supply_apply", &json!({}));
+    assert_eq!(shell.dispatch("view.language", &json!({"value": "nl"})), Outcome::Done);
+    let dutch = shell.supply_panel().and_then(|p| p.error_words());
+    assert_eq!(shell.dispatch("view.language", &json!({"value": "en"})), Outcome::Done);
+    assert_eq!(
+        dutch.as_deref(),
+        Some("L1: \"lots\" is geen spanning; typ die als 24 V DC, 230 V AC of 24.")
+    );
     // A voltage typed in the L1 row, then Enter.
     assert_eq!(
         d.shell_mut()

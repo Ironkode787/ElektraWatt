@@ -1944,6 +1944,11 @@ fn a_device_is_placed_in_the_door_by_keys_alone() {
         shell.layout_place_card().unwrap().error.as_deref(),
         Some("Type a length in millimetres, such as 370")
     );
+    // The refusal under the field follows a language switch while it is on show (it was kept in English).
+    done(&mut shell, "view.language", json!({"value": "nl"}));
+    let dutch = shell.layout_place_card().unwrap().error;
+    done(&mut shell, "view.language", json!({"value": "en"}));
+    assert_eq!(dutch.as_deref(), Some("Typ een lengte in millimeter, zoals 370"));
     done(&mut shell, "layout.measure", json!({"field": "x", "text": "440"}));
     done(&mut shell, "canvas.activate", json!({}));
     assert_eq!(key(&mut shell, "tool.place"), Outcome::Done);

@@ -588,8 +588,7 @@ impl Area<State> {
             return Outcome::refused(key!("reason-layout-no-ghost"));
         };
         let Some(mm) = ew_api::output::parse_mm(&text) else {
-            let why = strings::text(key!("layout-measure-unread")).to_owned();
-            self.tools.layout_measure = Some((field, text, Some(why)));
+            self.tools.layout_measure = Some((field, text));
             return Outcome::Done;
         };
         let surface = match place {
@@ -625,23 +624,30 @@ impl Area<State> {
                 ..crate::tools::Mods::default()
             },
         });
-        let why = self
-            .tools
+        self.tools.layout_measure = Some((field, text));
+        Outcome::Done
+    }
+
+    /// Why the measure typed cannot be, in the window's language, read when it is shown: a text that does not read as
+    /// millimetres, else the floating ghost's own refusal where it stands now; `None` when it can be.
+    fn layout_measure_refusal(&self, text: &str) -> Option<String> {
+        if ew_api::output::parse_mm(text).is_none() {
+            return Some(strings::text(key!("layout-measure-unread")).to_owned());
+        }
+        self.tools
             .tool
             .layout_gesture()
             .and_then(crate::tools::layout::LayoutGesture::refusal)
-            .filter(|t| !t.is_empty());
-        self.tools.layout_measure = Some((field, text, why));
-        Outcome::Done
+            .filter(|t| !t.is_empty())
     }
 
     /// Enter while the layout place tool floats a ghost (doc 12-3d §12.7 item 6): it places where the ghost stands,
     /// wherever the grid cursor is; a measure typed that does not read places nothing and says so under its field.
     pub(in crate::shell) fn layout_enter(&mut self) -> Outcome {
-        if let Some((_, text, Some(why))) = &self.tools.layout_measure
+        if let Some((_, text)) = &self.tools.layout_measure
             && ew_api::output::parse_mm(text).is_none()
         {
-            let why = why.clone();
+            let why = strings::text(key!("layout-measure-unread")).to_owned();
             return self.refuse_with(why, key!("reason-layout-refused"));
         }
         self.send_tool(&CanvasEvent::Activate)
@@ -657,7 +663,7 @@ impl Area<State> {
         let mm = |n: i128| ew_api::output::mm_words(n, panel.decimal_comma);
         let typed = self.tools.layout_measure.as_ref();
         let value = |field: &'static str, v: i128| match typed {
-            Some((f, text, _)) if *f == field => text.clone(),
+            Some((f, text)) if *f == field => text.clone(),
             _ => mm(v),
         };
         let (fields, from) = match place {
@@ -686,8 +692,8 @@ impl Area<State> {
             label: label.to_owned(),
             fields,
             from,
-            typing: typed.map(|(f, _, _)| *f),
-            error: typed.and_then(|(_, _, e)| e.clone()),
+            typing: typed.map(|(f, _)| *f),
+            error: typed.and_then(|(_, text)| self.layout_measure_refusal(text)),
         })
     }
 

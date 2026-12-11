@@ -487,7 +487,7 @@ fn find_lines(model: &Whole, lines: &mut Vec<String>) {
         lines.push(format!("  focus result {}", row + 1));
     }
     if let Some(note) = f.note() {
-        lines.push(format!("find status \"{}\"", user(note)));
+        lines.push(format!("find status \"{}\"", user(&note)));
     }
 }
 

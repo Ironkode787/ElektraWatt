@@ -413,7 +413,7 @@ impl FindPane {
             if !line.is_empty() {
                 line.push_str(" · ");
             }
-            line.push_str(note);
+            line.push_str(&note);
         }
         if line.is_empty() {
             return;

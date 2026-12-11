@@ -31,6 +31,7 @@ use super::{
 };
 use crate::key;
 use crate::strings;
+use crate::strings::Key;
 use ew_api::commands::{AddCarrier, CarrierKindParam, CarrierParamsParam};
 use ew_api::symbols::schema::MountKind;
 
@@ -98,7 +99,8 @@ pub(crate) struct DrawMeasure {
     pub end_x: Option<String>,
     pub end_y: Option<String>,
     pub typing: Option<&'static str>,
-    pub error: Option<String>,
+    /// Why a typed measure cannot be taken, by key, worded when the card is built.
+    pub error: Option<Key<'static>>,
 }
 
 impl DrawMeasure {
@@ -192,7 +194,7 @@ pub(crate) fn build_draw_card(input: DrawCardInput<'_>) -> DrawCard {
         end_x,
         end_y,
         typing: measure.typing,
-        error: measure.error.clone(),
+        error: measure.error.map(|k| strings::text(k).to_owned()),
         can_finish,
     }
 }
@@ -391,12 +393,11 @@ pub(crate) fn resolve_armed_start(
     panel: &PanelTables,
     measure: &DrawMeasure,
     cursor: Option<(i128, i128)>,
-) -> Result<(i128, i128), String> {
+) -> Result<(i128, i128), Key<'static>> {
     let (bx, by) = cursor.map(|c| panel.measured(c)).unwrap_or((0, 0));
-    let parse_or = |typed: &Option<String>, fallback: i128| -> Result<i128, String> {
+    let parse_or = |typed: &Option<String>, fallback: i128| -> Result<i128, Key<'static>> {
         match typed {
-            Some(t) => ew_api::output::parse_mm(t)
-                .ok_or_else(|| strings::text(key!("layout-measure-unread")).to_owned()),
+            Some(t) => ew_api::output::parse_mm(t).ok_or(key!("layout-measure-unread")),
             None => Ok(fallback),
         }
     };
@@ -406,12 +407,12 @@ pub(crate) fn resolve_armed_start(
 }
 
 /// Parses a positive typed length in millimetres from `text`.
-pub(crate) fn parse_positive_mm(text: &str) -> Result<i128, String> {
+pub(crate) fn parse_positive_mm(text: &str) -> Result<i128, Key<'static>> {
     let Some(nm) = ew_api::output::parse_mm(text) else {
-        return Err(strings::text(key!("layout-measure-unread")).to_owned());
+        return Err(key!("layout-measure-unread"));
     };
     if nm <= 0 {
-        return Err(strings::text(key!("draw-measure-positive")).to_owned());
+        return Err(key!("draw-measure-positive"));
     }
     Ok(nm)
 }
@@ -634,7 +635,7 @@ pub(crate) fn apply_drawing_measure(
                 measure.end_y = None;
                 measure.error = None;
                 if commit {
-                    measure.error = Some(strings::text(key!("draw-measure-positive")).to_owned());
+                    measure.error = Some(key!("draw-measure-positive"));
                 }
                 return None;
             }
@@ -667,7 +668,7 @@ pub(crate) fn apply_drawing_measure(
             }
             measure.length = None;
             let Some(val) = ew_api::output::parse_mm(text) else {
-                measure.error = Some(strings::text(key!("layout-measure-unread")).to_owned());
+                measure.error = Some(key!("layout-measure-unread"));
                 return None;
             };
             let (ax, ay) = panel.measured(anchor);
@@ -675,7 +676,7 @@ pub(crate) fn apply_drawing_measure(
             *cursor = Some(end);
             *snap = None;
             if commit && end == anchor {
-                measure.error = Some(strings::text(key!("draw-measure-positive")).to_owned());
+                measure.error = Some(key!("draw-measure-positive"));
                 return None;
             }
             measure.error = None;
@@ -702,7 +703,7 @@ pub(crate) fn apply_drawing_measure(
                 measure.error = None;
                 Some(c)
             } else {
-                measure.error = Some(strings::text(key!("draw-measure-positive")).to_owned());
+                measure.error = Some(key!("draw-measure-positive"));
                 None
             }
         }

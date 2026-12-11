@@ -1279,9 +1279,9 @@ mod tests {
             Dialog::Start(crate::shell::start::dialogs::StartDialog::ConfirmUpgrade { from: text() }),
             Dialog::Start(crate::shell::start::dialogs::StartDialog::ImportQet {
                 file: text(),
-                summary: text(),
-                verdict: text(),
-                note: None,
+                summary: ew_api::Text::bare(text()),
+                verdict: ew_api::Text::bare(text()),
+                notes: Vec::new(),
                 groups: Vec::new(),
             }),
             Dialog::Start(crate::shell::start::dialogs::StartDialog::ReimportMatch {

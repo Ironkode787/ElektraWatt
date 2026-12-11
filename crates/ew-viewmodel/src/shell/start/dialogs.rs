@@ -48,12 +48,13 @@ pub enum StartDialog {
     ImportQet {
         /// The source's file name.
         file: String,
-        /// What the import makes, in words: the folder and the counts of pages, devices and wires.
-        summary: String,
-        /// The verdict, in words.
-        verdict: String,
-        /// A note the reader needs before creating the project (the starter library was not found).
-        note: Option<String>,
+        /// What the import makes: the folder and the counts of pages, devices and wires, worded when the card is drawn.
+        summary: ew_api::Text,
+        /// The verdict, worded when the card is drawn.
+        verdict: ew_api::Text,
+        /// The notes the reader needs before creating the project (the starter library was not found, a symbol map
+        /// read), each a line of its own, worded when the card is drawn.
+        notes: Vec<ew_api::Text>,
         /// The kinds of findings, grouped by what they ask of the reader.
         groups: Vec<ImportGroup>,
     },
@@ -148,9 +149,9 @@ impl Area<State> {
                 file,
                 summary,
                 verdict,
-                note,
+                notes,
                 groups,
-            } => import_card_spec(file, summary, verdict, note.as_deref(), !groups.is_empty()),
+            } => import_card_spec(file, summary, verdict, notes, !groups.is_empty()),
             // The proposal T6 (Re-import, Cancel).
             StartDialog::ReimportMatch {
                 path,
@@ -370,13 +371,13 @@ fn upgrade_spec(from: &str) -> DialogSpec {
 /// The import card of `file`: a form with its summary, the pages past the listed ones counted, Apply and Cancel.
 fn import_card_spec(
     file: &str,
-    summary: &str,
-    verdict: &str,
-    note: Option<&str>,
+    summary: &ew_api::Text,
+    verdict: &ew_api::Text,
+    notes: &[ew_api::Text],
     findings: bool,
 ) -> DialogSpec {
-    let mut body = vec![summary.to_owned(), verdict.to_owned()];
-    body.extend(note.map(str::to_owned));
+    let mut body = vec![strings::render(summary), strings::render(verdict)];
+    body.extend(notes.iter().map(strings::render));
     // Where the findings are read in full, once the project exists.
     if findings {
         body.push(strings::text(key!("import-card-where")).to_owned());

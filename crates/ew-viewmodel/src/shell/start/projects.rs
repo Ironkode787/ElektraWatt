@@ -479,7 +479,7 @@ impl Area<State> {
         let Ok(bytes) = std::fs::read(&file) else {
             return failed(key!("error-import-read"), &[&name]);
         };
-        let (library, library_note) = match self.mapped_library(&file) {
+        let (library, library_notes) = match self.mapped_library(&file) {
             Ok(l) => l,
             Err(why) => return failed(key!("error-import"), &[&name, &why]),
         };
@@ -504,7 +504,7 @@ impl Area<State> {
             job,
             name,
             dir,
-            library_note,
+            library_notes,
         };
         // A script (headless or driving the window) waits for the job, so its next step finds the card.
         if self.mode == Mode::Headless || !self.is_person() {
@@ -512,9 +512,9 @@ impl Area<State> {
                 job,
                 name,
                 dir,
-                library_note,
+                library_notes,
             } = pending;
-            return self.finish_import(job.wait(), name, dir, library_note);
+            return self.finish_import(job.wait(), name, dir, library_notes);
         }
         self.banner = Some(Banner::of(key!("banner-importing"), &[&pending.name]));
         self.import.job = Some(pending);
@@ -539,7 +539,7 @@ impl Area<State> {
         if let Some(end) = ended
             && let Some(pending) = self.import.job.take()
         {
-            let _ = self.finish_import(end, pending.name, pending.dir, pending.library_note);
+            let _ = self.finish_import(end, pending.name, pending.dir, pending.library_notes);
         }
         // And the re-import's.
         let ended = self
@@ -561,7 +561,7 @@ impl Area<State> {
         end: JobEnd<Result<ew_api::import::ImportBatch, Refusal>>,
         name: String,
         dir: PathBuf,
-        library_note: Option<String>,
+        library_notes: Vec<ew_api::Text>,
     ) -> Outcome {
         let batch = match end {
             JobEnd::Done(Ok(batch)) => Ok(batch),
@@ -606,31 +606,33 @@ impl Area<State> {
                 ),
             ],
         );
-        if let Some(note) = &library_note {
-            banner = banner.and(note);
+        for note in &library_notes {
+            banner = banner.and(&strings::render(note));
         }
         let importing = strings::format(key!("banner-importing"), &[&name]);
         if self.message_banner() == Some(importing.as_str()) {
             self.banner = None;
         }
-        // What Create project makes: the folder and each count with its plural form ("1 page").
-        let summary = strings::format(
+        // What Create project makes: the folder and each count with its plural form ("1 page"), worded where the card is
+        // drawn.
+        let count = |key, n| ew_api::TextArg::Text(strings::counted(key, n, Vec::new()));
+        let summary = strings::keyed(
             key!("import-card-does"),
-            &[
-                &dir_name(&dir),
-                &strings::format_count(crate::count_key!("import-card-pages"), counts.pages),
-                &strings::format_count(crate::count_key!("import-card-devices"), counts.devices),
-                &strings::format_count(crate::count_key!("import-card-connections"), counts.connections),
+            vec![
+                dir_name(&dir).into(),
+                count(crate::count_key!("import-card-pages"), counts.pages),
+                count(crate::count_key!("import-card-devices"), counts.devices),
+                count(crate::count_key!("import-card-connections"), counts.connections),
             ],
         );
         // The verdict: what the findings as a whole ask of the reader.
-        let points = |n: usize| strings::format_count(crate::count_key!("import-card-points"), n);
+        let points = |n: usize| count(crate::count_key!("import-card-points"), n);
         let verdict = if errors > 0 {
-            strings::format(key!("import-card-verdict-errors"), &[&points(errors)])
+            strings::keyed(key!("import-card-verdict-errors"), vec![points(errors)])
         } else if warnings > 0 {
-            strings::format(key!("import-card-verdict-warnings"), &[&points(warnings)])
+            strings::keyed(key!("import-card-verdict-warnings"), vec![points(warnings)])
         } else {
-            strings::text(key!("import-card-verdict-clean")).to_owned()
+            key!("import-card-verdict-clean").into()
         };
         // The kinds of findings under what they ask: one row per rule, its count and its title in the window's
         // language, the most frequent first.
@@ -665,7 +667,7 @@ impl Area<State> {
             file: name.clone(),
             summary,
             verdict,
-            note: library_note,
+            notes: library_notes,
             groups,
         });
         // A dialog open when the job ends stays; the card waits until it closes (`poll_import`).
@@ -727,42 +729,39 @@ impl Area<State> {
     }
 
     /// The starter library an import resolves its built-in keys in, and the banner's note when there is none.
-    fn import_library(&self) -> (StarterLibrary, Option<&'static str>) {
+    fn import_library(&self) -> (StarterLibrary, Option<ew_api::Text>) {
         match self.config.resources.content_dir.as_deref() {
             Some(content) => match StarterLibrary::from_dir(content) {
                 Ok(l) => (l, None),
                 Err(_) => (
                     StarterLibrary::compiled(),
-                    Some(strings::text(key!("banner-import-no-content"))),
+                    Some(key!("banner-import-no-content").into()),
                 ),
             },
             None => (
                 StarterLibrary::compiled(),
-                Some(strings::text(key!("banner-import-no-content"))),
+                Some(key!("banner-import-no-content").into()),
             ),
         }
     }
 
     /// [`Self::import_library`] with the symbol map beside the QElectroTech file `file` (doc 14 §4.17), and the note of
-    /// the banner and the card: no starter content, the map read. Err: why the map is refused, in its words.
-    fn mapped_library(&self, file: &std::path::Path) -> Result<(StarterLibrary, Option<String>), String> {
+    /// the banner and the card, each a sentence of its own: no starter content, the map read. Err: why the map is
+    /// refused, in its words.
+    fn mapped_library(&self, file: &std::path::Path) -> Result<(StarterLibrary, Vec<ew_api::Text>), String> {
         let (library, note) = self.import_library();
         let library = library.with_symbol_map_beside(file)?;
         let rows = library.symbol_map_rows();
         let map = (rows > 0).then(|| {
-            strings::format(
+            strings::keyed(
                 key!("banner-import-map"),
-                &[
-                    ew_api::import::MAP_FILE,
-                    &strings::format_count(crate::count_key!("import-map-rows"), rows),
+                vec![
+                    ew_api::import::MAP_FILE.into(),
+                    strings::counted(crate::count_key!("import-map-rows"), rows, Vec::new()).into(),
                 ],
             )
         });
-        let note = match (note, map) {
-            (Some(a), Some(b)) => Some(format!("{a} {b}")),
-            (a, b) => a.map(str::to_owned).or(b),
-        };
-        Ok((library, note))
+        Ok((library, note.into_iter().chain(map).collect()))
     }
 
     /// `file.reimport_qet {file?, accept?}`: the QElectroTech file re-imported into its earlier
@@ -1672,7 +1671,7 @@ mod tests {
                 JobEnd::Cancelled,
                 "example.qet".to_owned(),
                 dir.join("p.ew"),
-                None
+                Vec::new()
             ),
             Outcome::Failed {
                 message: text.to_owned()

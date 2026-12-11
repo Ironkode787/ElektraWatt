@@ -541,6 +541,15 @@ pub fn shipped_mltext_of(pairs: impl IntoIterator<Item = (&'static str, String)>
     )
 }
 
+/// What an error of the session that words itself in a language it is given (`ew_api::import::Said`, a finding's
+/// `Say`) says, kept as a text that a state holds and the window words when it draws it: the error worded in every
+/// shipped language at once, read in the window's language, so a kept refusal follows a language switch.
+pub fn said_text(words: impl Fn(&str) -> String) -> ew_api::Text {
+    ew_api::Text::bare(ew_api::TextArg::Ml(shipped_mltext_of(
+        shipped_tags().map(|tag| (tag, words(tag))),
+    )))
+}
+
 /// The line kinds of a fluid line (T25), in schema order: the Line kind row shows each as its
 /// `choice-<kind>` text.
 pub const LINE_KINDS: &[&str] = &["working", "pilot", "exhaust", "drain", "flexible"];

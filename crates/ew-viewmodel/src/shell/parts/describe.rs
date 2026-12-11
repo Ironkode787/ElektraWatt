@@ -84,7 +84,10 @@ impl Area<State> {
             ));
         }
         if let Some(e) = &map.error {
-            lines.push(format!("  error \"{}\"", user(e)));
+            lines.push(format!(
+                "  error \"{}\"",
+                user(&crate::shell::tools::rejected_words(e))
+            ));
         }
     }
 }

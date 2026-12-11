@@ -203,7 +203,7 @@ impl Whole {
         self.lens_mut::<schematic::State>().terminal_form_follow(changed)
     }
     /// schematic's `terminal_part_note`.
-    pub(in crate::shell) fn terminal_part_note(&self) -> Option<&str> {
+    pub(in crate::shell) fn terminal_part_note(&self) -> Option<String> {
         self.lens::<schematic::State>().terminal_part_note()
     }
     /// schematic's `text_bind`.

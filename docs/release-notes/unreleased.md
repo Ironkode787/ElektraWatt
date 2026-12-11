@@ -113,3 +113,4 @@ change here.
 - `api-add`: `ew-api`: `parts_set::column_map` makes a column map as the program takes it; `ew-import-catalog`: `MapError::ReadOnlyMember`; `ew-interop-api`: `RefuseSay::MapReadOnlyMember`.
 - `api-break`: `ew-api`: `catalog::read_column_map` and `catalog::load_column_map` give the map with what they left out of it.
 - `api-break`: `ew-derive`: `text::end_treatment` takes the size of the wire the end is made on.
+- `behaviour-change`: a line that stays on show follows a switch of the window's language: the refusal under a measure typed for a floating layout ghost, a duct's or a rail's measure and a box pin's name, the supply marks' panel's refusal, a parts table's mapping refusal, the QElectroTech import card's summary, verdict and notes, Find's note and the note under Terminal…'s Part, and the Parts list's descriptions; they kept the language they were made in.

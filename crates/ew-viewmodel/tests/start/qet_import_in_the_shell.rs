@@ -98,7 +98,16 @@ fn the_import_card_names_a_missing_library_and_groups_its_findings() {
     } else {
         "The file was imported. "
     };
+    let verdict = ew_viewmodel::strings::render(verdict);
     assert!(verdict.starts_with(expected), "{verdict}");
+    // The card's summary, verdict and note follow a language switch while it is open (they were kept in English).
+    done(&mut shell, "view.language", json!({"value": "nl"}));
+    let dutch = ew_viewmodel::dialogs::spec(shell.dialog().expect("the import card"), &shell).body;
+    done(&mut shell, "view.language", json!({"value": "en"}));
+    let missing = "De starterbibliotheek is niet gevonden; symbolen waarnaar het project verwijst, kunnen ontbreken.";
+    assert!(dutch.iter().any(|l| l == missing), "{dutch:?}");
+    assert!(dutch[0].starts_with("Project maken "), "{dutch:?}");
+    assert!(dutch[1].starts_with("Het bestand is geïmporteerd"), "{dutch:?}");
     shell.shutdown();
 }
 
@@ -127,14 +136,14 @@ fn a_qelectrotech_project_is_imported_into_a_new_directory() {
     assert_eq!(spec.primary.label, "Create project");
     assert!(!dir.exists(), "the card writes nothing");
     // A file without findings lists no group.
-    let Some(ew_viewmodel::shell::Dialog::Start(StartDialog::ImportQet { groups, note, .. })) =
+    let Some(ew_viewmodel::shell::Dialog::Start(StartDialog::ImportQet { groups, notes, .. })) =
         shell.dialog()
     else {
         panic!("the import card");
     };
     assert!(groups.is_empty(), "{groups:?}");
     // This shell finds the starter library, so the card has no note about it.
-    assert_eq!(note, &None);
+    assert!(notes.is_empty(), "{notes:?}");
     match run(&mut shell, "file.import_qet_apply", json!({})) {
         Outcome::Failed { message } => assert_eq!(
             message,

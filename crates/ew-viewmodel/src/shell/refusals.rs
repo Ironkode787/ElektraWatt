@@ -65,14 +65,18 @@ pub(in crate::shell) fn api_refusal(e: ApiError) -> Outcome {
     }
 }
 
-/// A parts table's error in the window's language: a library error as the window words every library error
-/// ([`super::symbol_document::library_error`]), any other by the error's own words.
-pub(in crate::shell) fn catalog_error_words(e: &ew_api::catalog::CatalogError) -> String {
+/// A parts table's error as a text worded where it is shown: a library error as the window words every library error
+/// ([`super::symbol_document::library_error`]), any other by the error's own words in every language
+/// ([`strings::said_text`]), so a kept refusal (the mapping's) follows a language switch.
+pub(in crate::shell) fn catalog_error_text(e: &ew_api::catalog::CatalogError) -> ew_api::Text {
     use ew_api::import::Said;
     match e {
-        ew_api::catalog::CatalogError::Library(library) => {
-            strings::render(&super::symbol_document::library_error(library))
-        }
-        other => other.said(strings::rule_language()),
+        ew_api::catalog::CatalogError::Library(library) => super::symbol_document::library_error(library),
+        other => strings::said_text(|lang| other.said(lang)),
     }
+}
+
+/// [`catalog_error_text`] in the window's language, for a sentence said at once.
+pub(in crate::shell) fn catalog_error_words(e: &ew_api::catalog::CatalogError) -> String {
+    super::tools::rejected_words(&catalog_error_text(e))
 }

@@ -31,7 +31,7 @@ use super::State;
 use crate::key;
 use crate::shell::parts_map::{MapColumn, MapKind, PartsMap};
 use crate::shell::parts_place_state::ImportSet;
-use crate::shell::refusals::catalog_error_words;
+use crate::shell::refusals::{catalog_error_text, catalog_error_words};
 use crate::shell::whole::Area;
 use crate::shell::{Dialog, EplanStep, Outcome, Prompt, failed, flag, string_param};
 use crate::strings;
@@ -344,7 +344,7 @@ impl Area<State> {
                     Some(set)
                 }
                 Err(e) => {
-                    map.error = Some(catalog_error_words(&e));
+                    map.error = Some(catalog_error_text(&e));
                     None
                 }
             },
@@ -736,16 +736,20 @@ impl Area<State> {
     fn report_map_import(&mut self, map: PartsMap, p: &Map<String, Value>) -> Outcome {
         let report = match map.report_map() {
             Ok(m) => m,
-            Err(message) => return Outcome::Failed { message },
+            Err(message) => {
+                return Outcome::Failed {
+                    message: crate::shell::tools::rejected_words(&message),
+                };
+            }
         };
         if let Some(dir) = self.config.config_dir.as_deref()
             && let Err(e) = eplan::save_report_map(dir, &map.source, &report)
         {
-            return self.map_failed(catalog_error_words(&e));
+            return self.map_failed(catalog_error_text(&e));
         }
         let input = match catalog::read_input(&map.path, &catalog::table_limits()) {
             Ok(i) => i,
-            Err(e) => return self.map_failed(catalog_error_words(&e)),
+            Err(e) => return self.map_failed(catalog_error_text(&e)),
         };
         let outcome = self.run_report_import(p, &map.file, &input, report, &map.source);
         if outcome == Outcome::Done && self.dialog.is_none() && self.prompt.is_none() {
@@ -873,11 +877,12 @@ impl Area<State> {
     }
 
     /// A failed import of the mapping step: the message under the table, the card stays open.
-    fn map_failed(&mut self, message: String) -> Outcome {
+    fn map_failed(&mut self, message: ew_api::Text) -> Outcome {
+        let words = crate::shell::tools::rejected_words(&message);
         if let Some(m) = self.parts_map.as_mut() {
-            m.error = Some(message.clone());
+            m.error = Some(message);
         }
-        Outcome::Failed { message }
+        Outcome::Failed { message: words }
     }
 }
 

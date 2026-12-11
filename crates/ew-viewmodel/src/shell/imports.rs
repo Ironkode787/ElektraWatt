@@ -62,8 +62,9 @@ pub(crate) struct ImportJob {
     pub(in crate::shell) name: String,
     /// The folder the user chose.
     pub(in crate::shell) dir: PathBuf,
-    /// The banner's and the card's note: no starter content, a symbol map read (doc 14 §4.17).
-    pub(in crate::shell) library_note: Option<String>,
+    /// The banner's and the card's notes, each a sentence of its own worded where it is shown: no starter content, a
+    /// symbol map read (doc 14 §4.17).
+    pub(in crate::shell) library_notes: Vec<ew_api::Text>,
 }
 
 /// A running re-import job of the window: the importer on its own thread, with what its end needs.

@@ -48,9 +48,9 @@ pub struct PartsMap {
     pub saved: bool,
     /// The columns in table order.
     pub columns: Vec<MapColumn>,
-    /// Why the table is not read: the importer's words for the map in the window's language (`the column map needs a
-    /// column for Identity ▸ Part number`), or the last read's failure.
-    pub error: Option<String>,
+    /// Why the table is not read: the importer's words for the map (`the column map needs a column for Identity ▸ Part
+    /// number`), or the last read's failure, kept as a text and worded when it is shown ([`PartsMap::error_text`]).
+    pub error: Option<ew_api::Text>,
 }
 
 /// The identifier a header gives a technical value or a free property of its own (`Rated current` gives
@@ -112,16 +112,16 @@ impl PartsMap {
 
     /// The report map of the chosen members, as the importer checks it (a required member without a column, a member
     /// of another kind of report).
-    pub(in crate::shell) fn report_map(&self) -> Result<ReportMap, String> {
+    pub(in crate::shell) fn report_map(&self) -> Result<ReportMap, ew_api::Text> {
         let MapKind::Report(target) = self.kind else {
-            return Err(String::new());
+            return Err(ew_api::Text::bare(String::new()));
         };
         let mut columns = std::collections::BTreeMap::new();
         for c in &self.columns {
             if let Some(m) = &c.member
                 && columns.insert(m.clone(), c.header.clone()).is_some()
             {
-                return Err(strings::format(key!("parts-map-twice"), &[m]));
+                return Err(strings::keyed(key!("parts-map-twice"), vec![m.into()]));
             }
         }
         let map = ReportMap {
@@ -130,11 +130,15 @@ impl PartsMap {
             header_row: Some(self.header_row),
             columns,
         };
-        ReportMap::from_toml(&map.to_toml()).map(|_| map)
+        // The map is made of the target's own members, so the reader's English (a member of another report) is not met
+        // here; a required member without a column is worded by `error_text`.
+        ReportMap::from_toml(&map.to_toml())
+            .map(|_| map)
+            .map_err(ew_api::Text::bare)
     }
 
     /// The column map of the chosen members, or the importer's message why it is not usable.
-    pub(in crate::shell) fn column_map(&self) -> Result<catalog::ColumnMap, String> {
+    pub(in crate::shell) fn column_map(&self) -> Result<catalog::ColumnMap, ew_api::Text> {
         let mut chosen = std::collections::BTreeSet::new();
         if let Some(twice) = self
             .columns
@@ -142,14 +146,14 @@ impl PartsMap {
             .filter_map(|c| c.member.as_deref())
             .find(|m| !chosen.insert(*m))
         {
-            return Err(strings::format(key!("parts-map-twice"), &[twice]));
+            return Err(strings::keyed(key!("parts-map-twice"), vec![twice.into()]));
         }
         let pairs = self
             .columns
             .iter()
             .filter_map(|c| c.member.as_deref().map(|m| (m, c.header.as_str())));
         ew_api::parts_set::column_map(None, pairs)
-            .map_err(|e| ew_api::import::said(&e.say(), strings::rule_language()))
+            .map_err(|e| strings::said_text(|lang| ew_api::import::said(&e.say(), lang)))
     }
 
     /// Whether Import can run: the importer takes the map.
@@ -197,7 +201,7 @@ impl PartsMap {
                     &[&self.member_words(m, "")],
                 ));
             }
-            return Some(error.clone());
+            return Some(super::tools::rejected_words(error));
         }
         let mut chosen = std::collections::BTreeSet::new();
         if let Some(c) = self
@@ -220,7 +224,7 @@ impl PartsMap {
                 strings::format(key!("parts-map-missing"), &[&Self::member_text(m, "")])
             }
             Err(catalog::MapError::MixedDescription) => strings::text(key!("parts-map-mixed")).to_owned(),
-            _ => error.clone(),
+            _ => super::tools::rejected_words(error),
         })
     }
 

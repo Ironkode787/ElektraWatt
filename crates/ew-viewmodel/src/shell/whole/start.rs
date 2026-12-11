@@ -48,10 +48,10 @@ impl Whole {
         end: JobEnd<Result<ew_api::import::ImportBatch, Refusal>>,
         name: String,
         dir: PathBuf,
-        library_note: Option<String>,
+        library_notes: Vec<ew_api::Text>,
     ) -> Outcome {
         self.lens_mut::<start::State>()
-            .finish_import(end, name, dir, library_note)
+            .finish_import(end, name, dir, library_notes)
     }
     /// start's `finish_reimport`.
     pub(in crate::shell) fn finish_reimport(

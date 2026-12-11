@@ -50,8 +50,8 @@ pub struct PinNameTool {
     named: bool,
     /// Whether the pin still follows the pointer (armed, before the click that puts it).
     armed: bool,
-    /// Why the name typed cannot be taken, said under the field.
-    error: Option<String>,
+    /// Why the name typed cannot be taken, by key, said under the field in the window's language when it is drawn.
+    error: Option<crate::strings::Key<'static>>,
     /// Whether the host returns to Select (or to the wire).
     finished: bool,
     /// The Wire tool whose wire ends at the new pin, handed back by the host once it is named.
@@ -169,7 +169,7 @@ impl PinNameTool {
             }
             // Said under the field, which stays open to type on (a banner covered it and took the typing).
             Err(reason) => {
-                self.error = Some(crate::strings::text(reason).to_owned());
+                self.error = Some(reason);
                 ToolOutput::None
             }
         }
@@ -254,7 +254,7 @@ impl Tool for PinNameTool {
     }
 
     fn field_error(&self) -> Option<String> {
-        self.error.clone()
+        self.error.map(|k| crate::strings::text(k).to_owned())
     }
 
     fn on_event(&mut self, ev: &CanvasEvent, cx: &ToolCx<'_>) -> ToolOutput {

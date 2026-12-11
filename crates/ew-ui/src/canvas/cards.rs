@@ -344,7 +344,7 @@ impl CanvasHost {
                                 ui.end_row();
                             }
                         });
-                    if let Some(error) = &panel.error {
+                    if let Some(error) = panel.error_words() {
                         ui.add_space(t.space_2);
                         ui.label(egui::RichText::new(error).color(t.error.color32()));
                     }

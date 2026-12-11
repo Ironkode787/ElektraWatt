@@ -466,7 +466,10 @@ impl Whole {
             let Card { preview, edit, .. } = card;
             let outcome = self.commit(&edit.command, Kept::Card(preview, None));
             if outcome == Outcome::Done {
-                self.find.note = Some(strings::format(key!("find-replaced"), &[&hits.to_string()]));
+                self.find.note = Some(strings::keyed(
+                    key!("find-replaced"),
+                    vec![hits.to_string().into()],
+                ));
             }
             return outcome;
         }

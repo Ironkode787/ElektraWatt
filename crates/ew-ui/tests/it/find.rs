@@ -119,7 +119,7 @@ fn find_and_replace_from_the_keyboard() {
     assert!(h.state().shell().property_grid().card().is_none());
     assert_eq!(h.state().shell().recorded_commands().len(), steps + 1);
     assert_eq!(
-        h.state().shell().find_state().note(),
+        h.state().shell().find_state().note().as_deref(),
         Some("Replaced 2; run again to refresh")
     );
     // Ctrl+Z undoes the replace.

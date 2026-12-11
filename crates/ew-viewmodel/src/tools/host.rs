@@ -210,7 +210,7 @@ pub(crate) struct ToolHost {
     pub row_levels: u8,
     /// The line under Terminal…'s Part after a choice of Kind or Levels replaced a part that was not of them;
     /// cleared by the next choice and when the form opens.
-    pub terminal_part_note: Option<String>,
+    pub terminal_part_note: Option<ew_api::Text>,
     /// The devices the last Cut left unplaced (a terminal's strip, not the terminal), with their tags as they read
     /// before it: a paste that brings them back to another page says how their tags followed it (doc 06 §3.6). It
     /// outlives the clipboard's content: an Undo of the Cut and a later copy leave it until the next paste.
@@ -266,9 +266,10 @@ pub(crate) struct ToolHost {
     /// The last arrow nudge of a placement: the placement, its direction and the revision it left. The next nudge of
     /// it that way from that revision (a held key) folds into its undo step.
     pub last_nudge: Option<(ew_api::output::Uuid, (i64, i64), Option<u64>)>,
-    /// The measure typed for a floating layout ghost (doc 12-3d §12.7): its field (`x`, `y`, `position`), the text as
-    /// typed and why it cannot be, if it cannot; `None` while nothing is typed.
-    pub layout_measure: Option<(&'static str, String, Option<String>)>,
+    /// The measure typed for a floating layout ghost (doc 12-3d §12.7): its field (`x`, `y`, `position`) and the text as
+    /// typed; `None` while nothing is typed. Why it cannot be is read when the card is drawn (`layout_place_card`), so it
+    /// follows a language switch.
+    pub layout_measure: Option<(&'static str, String)>,
     /// What Place next floats now (`layout.place_next`): Tab and Shift+Tab float the next and the one before.
     pub layout_waiting: Option<super::layout::Waiting>,
     /// The schematic Place tool committed: at the end of the dispatch the representations it made are the selection.

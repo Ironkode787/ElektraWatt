@@ -206,7 +206,7 @@ fn a_count_of_one_reads_in_the_singular() {
         assert!(strings::set_locale("en"));
     }
     assert_eq!(
-        ew_viewmodel::find::updated_note(3, 2),
+        ew_viewmodel::strings::render(&ew_viewmodel::find::updated_note(3, 2)),
         "Preview updated: 1 fewer result"
     );
 }

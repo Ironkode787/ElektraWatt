@@ -818,14 +818,14 @@ impl Area<State> {
                 let proposal = self.terminal_part_proposal(&cat, strip, k, levels);
                 let words = |i: Option<usize>| {
                     i.map_or_else(
-                        || strings::text(key!("draw-options-no-part")).to_owned(),
-                        |i| cat.parts[i].part_number.clone(),
+                        || ew_api::TextArg::Text(key!("draw-options-no-part").into()),
+                        |i| cat.parts[i].part_number.clone().into(),
                     )
                 };
                 let now = proposal.and_then(|c| cat.parts.iter().position(|r| r.copy == c));
-                self.tools.terminal_part_note = Some(strings::format(
+                self.tools.terminal_part_note = Some(strings::keyed(
                     key!("form-terminal-part-replaced"),
-                    &[&words(held), &words(now)],
+                    vec![words(held), words(now)],
                 ));
                 (
                     "part",
@@ -846,8 +846,8 @@ impl Area<State> {
 
     /// The line under Terminal…'s Part after a choice of Kind or Levels replaced a part that was not of them: which part
     /// it was and which it is now; `None` otherwise.
-    pub(in crate::shell) fn terminal_part_note(&self) -> Option<&str> {
-        self.tools.terminal_part_note.as_deref()
+    pub(in crate::shell) fn terminal_part_note(&self) -> Option<String> {
+        self.tools.terminal_part_note.as_ref().map(strings::render)
     }
 
     /// The strip tag of a terminal placement after a new revision: read from the place catalogue (cached per

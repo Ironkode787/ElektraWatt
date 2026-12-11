@@ -19,7 +19,7 @@ use super::State;
 use crate::actions::ActionItem;
 use crate::key;
 use crate::shell::whole::Area;
-use crate::shell::{Mode, Outcome, failed, string_param};
+use crate::shell::{Mode, Outcome, string_param};
 use crate::strings;
 use ew_api::commands::DefinePotential;
 use ew_api::commands::{KindName, SetFields, SetManyFields};
@@ -49,8 +49,16 @@ pub struct SupplyRow {
 pub struct SupplyPanel {
     /// The rows, one per mark, in the order of the marks on the page.
     pub rows: Vec<SupplyRow>,
-    /// Why the last Enter took nothing, in words.
-    pub error: Option<String>,
+    /// Why the last Enter took nothing, worded when the panel is drawn ([`SupplyPanel::error_words`]).
+    error: Option<ew_api::Text>,
+}
+
+impl SupplyPanel {
+    /// Why the last Enter took nothing, in the window's language when the panel is drawn; `None` while nothing was
+    /// refused.
+    pub fn error_words(&self) -> Option<String> {
+        self.error.as_ref().map(crate::shell::tools::rejected_words)
+    }
 }
 
 /// The kind of conductor and the voltage a mark's name tells (H9): the part before a dash (`L1-EXT` is `L1`), read as
@@ -326,10 +334,11 @@ impl Area<State> {
                 if committed {
                     let _ = self.step_history(false);
                 }
+                // A refused command's sentence, which the commit worded as it failed.
                 let why = match &out {
-                    Outcome::Failed { message } => message.clone(),
-                    Outcome::Refused { reason: reason_key } => strings::render(reason_key),
-                    _ => String::new(),
+                    Outcome::Failed { message } => ew_api::Text::bare(message.clone()),
+                    Outcome::Refused { reason } => reason.clone(),
+                    Outcome::Done => ew_api::Text::bare(String::new()),
                 };
                 panel.error = Some(why);
                 self.state_mut().supply_panel = Some(panel);
@@ -347,17 +356,16 @@ impl Area<State> {
     }
 
     /// The panel stays open with the refusal of `row`'s cell, which names the mark.
-    fn refuse_supply_panel(&mut self, row: &SupplyRow, out: Outcome) -> Outcome {
-        let why = match &out {
-            Outcome::Failed { message } => message.clone(),
-            Outcome::Refused { reason: reason_key } => strings::render(reason_key),
-            _ => String::new(),
-        };
-        let message = strings::format(key!("supply-potential-refused"), &[&row.name, &why]);
+    fn refuse_supply_panel(&mut self, row: &SupplyRow, why: ew_api::Text) -> Outcome {
+        let refusal = strings::keyed(
+            key!("supply-potential-refused"),
+            vec![row.name.as_str().into(), why.into()],
+        );
+        let message = crate::shell::tools::rejected_words(&refusal);
         if let Some(panel) = &mut self.state_mut().supply_panel {
-            panel.error = Some(message.clone());
+            panel.error = Some(refusal);
         }
-        failed(key!("supply-potential-refused"), &[&row.name, &why])
+        Outcome::Failed { message }
     }
 }
 

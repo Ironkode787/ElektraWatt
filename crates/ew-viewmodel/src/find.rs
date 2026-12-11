@@ -91,8 +91,8 @@ pub struct FindState {
     pub(crate) ran: Option<Ran>,
     /// The result cursor (0-based).
     pub(crate) row: Option<usize>,
-    /// The pane's note: "Replaced 20; run again to refresh", "Preview updated: 2 fewer results".
-    pub(crate) note: Option<String>,
+    /// The pane's note ("Replaced 20; run again to refresh", "Preview updated: 2 fewer results"), worded when read.
+    pub(crate) note: Option<ew_api::Text>,
 }
 
 impl Default for FindState {
@@ -161,9 +161,9 @@ impl FindState {
         self.row.filter(|r| *r < n)
     }
 
-    /// The pane's note.
-    pub fn note(&self) -> Option<&str> {
-        self.note.as_deref()
+    /// The pane's note, in the window's language when it is read, so it follows a language switch.
+    pub fn note(&self) -> Option<String> {
+        self.note.as_ref().map(strings::render)
     }
 
     /// Whether the results were made at another revision than `rev` (the stale badge).
@@ -200,15 +200,17 @@ pub fn marked(hit: &FindHit) -> String {
 }
 
 /// "Preview updated: 2 fewer results" (or more, or the same count) after a stale replace card was rebuilt.
-pub fn updated_note(before: usize, after: usize) -> String {
+pub fn updated_note(before: usize, after: usize) -> ew_api::Text {
     match after.cmp(&before) {
-        std::cmp::Ordering::Less => {
-            strings::format_count(crate::count_key!("find-updated-fewer"), before - after)
-        }
+        std::cmp::Ordering::Less => strings::counted(
+            crate::count_key!("find-updated-fewer"),
+            before - after,
+            Vec::new(),
+        ),
         std::cmp::Ordering::Greater => {
-            strings::format_count(crate::count_key!("find-updated-more"), after - before)
+            strings::counted(crate::count_key!("find-updated-more"), after - before, Vec::new())
         }
-        std::cmp::Ordering::Equal => strings::text(key!("find-updated-same")).to_owned(),
+        std::cmp::Ordering::Equal => key!("find-updated-same").into(),
     }
 }
 
@@ -240,8 +242,17 @@ mod tests {
             replaceable: Ok(()),
         };
         assert_eq!(marked(&hit), "[[Spare]] [[spare]]");
-        assert_eq!(updated_note(20, 18), "Preview updated: 2 fewer results");
-        assert_eq!(updated_note(2, 3), "Preview updated: 1 more result");
-        assert_eq!(updated_note(2, 2), "Preview updated: the same results");
+        assert_eq!(
+            strings::render(&updated_note(20, 18)),
+            "Preview updated: 2 fewer results"
+        );
+        assert_eq!(
+            strings::render(&updated_note(2, 3)),
+            "Preview updated: 1 more result"
+        );
+        assert_eq!(
+            strings::render(&updated_note(2, 2)),
+            "Preview updated: the same results"
+        );
     }
 }

@@ -846,7 +846,7 @@ impl Whole {
         // A running import job ends in its card.
         if let Some(pending) = self.import.job.take() {
             let end = pending.job.wait();
-            let _ = self.finish_import(end, pending.name, pending.dir, pending.library_note);
+            let _ = self.finish_import(end, pending.name, pending.dir, pending.library_notes);
         }
         // So does a running re-import job.
         if let Some(pending) = self.import.reimport_job.take() {

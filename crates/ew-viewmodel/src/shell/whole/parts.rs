@@ -169,6 +169,10 @@ impl Whole {
     pub fn parts_place(&self) -> Option<&PartsPlace> {
         self.lens::<parts::State>().parts_place()
     }
+    /// parts' `parts_refresh`.
+    pub(in crate::shell) fn parts_refresh(&mut self) {
+        self.lens_mut::<parts::State>().parts_refresh();
+    }
     /// parts' `parts_without_project`.
     pub fn parts_without_project(&self) -> bool {
         self.lens::<parts::State>().parts_without_project()

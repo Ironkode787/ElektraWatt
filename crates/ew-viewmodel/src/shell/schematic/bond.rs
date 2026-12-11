@@ -259,7 +259,11 @@ impl Area<State> {
             };
             let (value, ac_dc) = match self.potential_field(param, path, text) {
                 Ok(v) => v,
-                Err(out) => return out,
+                Err(why) => {
+                    return Outcome::Failed {
+                        message: crate::shell::tools::rejected_words(&why),
+                    };
+                }
             };
             params[path] = value;
             if let Some(ac_dc) = ac_dc {
@@ -272,14 +276,17 @@ impl Area<State> {
 
     /// One field of a potential definition as typed (`name`, `ptype` as printed, `L+`; `voltage` as printed, `24 V
     /// DC`), as the command's value, with the `env.ac_dc` the voltage's current sets; a text the field does not take
-    /// fails with the field's words (`param`, as the form labels it). Define potential… and the supply marks' panel.
+    /// fails with the field's words (`param`, as the form labels it), a text worded where it is shown, so the supply
+    /// marks' panel that keeps it follows a language switch. Define potential… and the supply marks' panel.
     pub(super) fn potential_field(
         &self,
         param: &str,
         path: &str,
         text: &str,
-    ) -> Result<(Value, Option<Value>), Outcome> {
-        let project = crate::shell::gated(&self.project)?;
+    ) -> Result<(Value, Option<Value>), ew_api::Text> {
+        let Some(project) = self.project.as_ref() else {
+            return Err(key!("reason-no-project").into());
+        };
         let field = crate::palette::PaletteField {
             name: param.to_owned(),
             ty: "text".to_owned(),
@@ -293,27 +300,34 @@ impl Area<State> {
             Ok(parsed) => parsed.value,
             // The form takes the printed forms: its refusal names them, not the stored words.
             Err(InputError::Invalid(_) | InputError::NotOneOf { .. }) if path == "ptype" => {
-                return Err(failed(key!("error-potential-type"), &[text]));
+                return Err(strings::keyed(key!("error-potential-type"), vec![text.into()]));
             }
             Err(InputError::Invalid(_)) if path == "voltage" => {
-                return Err(failed(key!("error-potential-voltage"), &[text]));
+                return Err(strings::keyed(key!("error-potential-voltage"), vec![text.into()]));
             }
             Err(InputError::Invalid(why)) => {
-                let why = crate::shell::tools::rejected_words(&why);
-                let title = strings::text(key!("command-potential-define"));
-                return Err(Outcome::Failed {
-                    message: strings::format(key!("error-command-field"), &[title, &field, &why]),
-                });
+                return Err(strings::keyed(
+                    key!("error-command-field"),
+                    vec![
+                        strings::command_title_arg("potential.define"),
+                        field.into(),
+                        ew_api::TextArg::Text(why),
+                    ],
+                ));
             }
             Err(InputError::NotOneOf { typed, options }) => {
-                let why = crate::properties::not_one_of_text("potential_def", path, &typed, &options);
-                let title = strings::text(key!("command-potential-define"));
-                return Err(Outcome::Failed {
-                    message: strings::format(key!("error-command-field"), &[title, &field, &why]),
-                });
+                let why = crate::properties::not_one_of_words("potential_def", path, &typed, &options);
+                return Err(strings::keyed(
+                    key!("error-command-field"),
+                    vec![
+                        strings::command_title_arg("potential.define"),
+                        field.into(),
+                        why.into(),
+                    ],
+                ));
             }
             Err(InputError::UnknownPart(_) | InputError::Ambiguous { .. }) => {
-                return Err(failed(key!("error-bad-param"), &[&field]));
+                return Err(strings::keyed(key!("error-bad-param"), vec![field.into()]));
             }
         };
         Ok((value, extra.map(|(_, ac_dc)| ac_dc)))

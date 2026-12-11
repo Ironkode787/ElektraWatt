@@ -431,7 +431,7 @@ fn find_json(shell: &Whole) -> String {
         ),
         member("row", &f.row().map_or(Value::Null, |r| Value::from(r + 1))),
         member("stale", &Value::from(f.stale(shell.revision()))),
-        member("note", &opt(f.note())),
+        member("note", &opt(f.note().as_deref())),
     ])
 }
 
