@@ -137,7 +137,7 @@ pub(crate) fn symbol_copy(tx: &TxBuilder<'_>, id: ew_ids::Id<ew_schema::SymbolDe
 }
 
 /// Any record by the words of its kind (EW-IMP-010 and EW-IMP-011, the re-import card's rows): a device
-/// by its tag, a function or an interruption point, a page, a symbol, a wire or a junction as above, else its kind with
+/// by its tag, a function or an interruption point, a page, a symbol, a wire, a junction or a channel as above, else its kind with
 /// its article (`a conductor`… `an enclosure`). Keyed, so the window shows it in its language.
 pub(crate) fn record(tx: &TxBuilder<'_>, key: ew_model::AnyKey) -> TextArg {
     let (kind, id) = key;
@@ -148,6 +148,7 @@ pub(crate) fn record(tx: &TxBuilder<'_>, key: ew_model::AnyKey) -> TextArg {
         Kind::Representation => symbol(tx, id.cast()).into(),
         Kind::Connection => wire(tx, id.cast()).into(),
         Kind::Junction => junction(tx, id.cast()).into(),
+        Kind::Channel => channel(tx, id.cast()).into(),
         Kind::Part => tx
             .get::<ew_schema::LibCopy<ew_schema::Part>>(id.cast())
             .map_or_else(

@@ -570,7 +570,7 @@ refusal-paste-grid = the copied content uses another grid ({ $p0 }/{ $p1 } nm); 
 refusal-paste-too-many = { $p0 } records; a paste takes at most { $p1 }
 refusal-paste-schema-version = the record is of schema version { $p0 }, this version reads { $p1 }
 refusal-paste-format = the fragment is of project format { $p0 }, this version writes { $p1 }
-refusal-paste-channel-module = a channel's module is not in the fragment; copy them together
+refusal-paste-channel-module = { $p0 } is in the copy without its module: select the module with it and copy again
 refusal-paste-generated-page-inserted = a generated page is not inserted
 refusal-paste-generated-page = a generated page takes no paste
 refusal-paste-page-macro = a page macro's pages are inserted with macro.insert, not pasted
@@ -593,7 +593,7 @@ refusal-paste-kind = a record of kind { $p0 } { $p1 }
 refusal-paste-kinds = is not pasted (only devices, functions, representations, connections, junctions, potential definitions, page items and structure boxes)
 refusal-paste-adapt-major = the project's version of { $p0 } differs from the pasted one in a major way ({ $p1 }); update instead
 refusal-paste-held-other-version = the project holds another version of { $p0 }; update from library first
-refusal-paste-reference-missing = the { $p0 }'s { $p1 } names a { $p2 } that is neither in the fragment nor in this project; copy them together
+refusal-paste-reference-missing = { $p0 } needs { $p1 }, which is not in the copy: select { $p1 } with it and copy again
 # page.copy (a copy of pages, doc 06 §3.6).
 refusal-page-copy-other-project = the pages come from another project; a copy of pages stays in its project
 refusal-page-copy-no-page = name at least one page to copy

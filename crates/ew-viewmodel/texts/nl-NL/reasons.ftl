@@ -229,6 +229,7 @@ error-part-fndef-missing = Het artikel vraagt om de functiedefinities { $p0 }, d
 error-command = { $p0 }
 # end of the command refusals.
 error-command-field = { $p0 }: { $p1 }: { $p2 }
+error-command-copied = { $p0 }: { $p1 }
 error-param-item = { $p0 }, item { $p1 }
 error-param-whole = De parameters
 error-render = De pagina kon niet worden getekend: { $p0 }

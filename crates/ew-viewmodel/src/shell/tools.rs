@@ -2180,9 +2180,17 @@ pub(crate) fn command_error_message(e: &CmdError, params: &Value) -> String {
 
 /// A command error with `params` as a text made of keys, worded where it is drawn ([`rejected_words`]): the one path of
 /// a command's error, which a toast, a card and a table cell all word. An invalid parameter names its command and its
-/// field; any other reason is [`reason_text`].
+/// field, but a record of a fragment the program built (a copy's or a paste's, `/fragment/…`) is no field a person
+/// typed, so its refusal names the copied things itself; any other reason is [`reason_text`].
 pub(crate) fn command_error_text(e: &CmdError, params: &Value) -> ew_api::Text {
     match e {
+        CmdError::InvalidParams { command, path, text } if path.starts_with("/fragment/") => strings::keyed(
+            key!("error-command-copied"),
+            vec![
+                strings::command_title_arg(command),
+                ew_api::TextArg::Text((**text).clone()),
+            ],
+        ),
         CmdError::InvalidParams { command, path, text } => strings::keyed(
             key!("error-command-field"),
             vec![
@@ -2474,6 +2482,17 @@ mod ft779 {
         assert_eq!(
             message(command_failed(&e, &Value::Null)),
             "Delete wire: Connections: give at least one connection"
+        );
+        // A record of a copy the program built is no field: the refusal alone names what it is about (FT-2554 read
+        // "Copy pages: Records, item 73: …").
+        let e = CmdError::invalid_params(
+            "page.copy",
+            "/fragment/records/72",
+            keyed("refusal-paste-reference-missing", vec!["-104A1".into(), "-201Y1".into()]),
+        );
+        assert_eq!(
+            message(command_failed(&e, &Value::Null)),
+            "Copy pages: -104A1 needs -201Y1, which is not in the copy: select -201Y1 with it and copy again"
         );
     }
 

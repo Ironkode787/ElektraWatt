@@ -112,9 +112,11 @@ pub(super) fn reads(v: &Value) -> bool {
 
 /// Clears the reference at `path` of record `v`: the list element it is (`name[]`), else the
 /// member holding it (a CP endpoint's `cp` for `name[n]`), else the object member directly around that member
-/// when that object is not the record itself (`overrides.wire_part` for `overrides.wire_part.copy`); the first
-/// removal after which the record still reads. `None`: the reference is mandatory.
-pub(crate) fn cleared(v: &Value, path: &[Step]) -> Option<Value> {
+/// when that object is not the record itself (`overrides.wire_part` for `overrides.wire_part.copy`), or, for a link
+/// whose policy is `Unlink`, when it holds that member alone (an endpoint such as a channel's `binding`, which is the
+/// reference whole, as the model unlinks it when its target goes); the first removal after which the record still
+/// reads. `None`: the reference is mandatory.
+pub(crate) fn cleared(v: &Value, path: &[Step], policy: Policy) -> Option<Value> {
     let target: &[Step] = match path.last() {
         Some(Step::At(_)) => &path[..path.len() - 1],
         _ => path,
@@ -123,12 +125,16 @@ pub(crate) fn cleared(v: &Value, path: &[Step]) -> Option<Value> {
     if remove_at(&mut first, target) && reads(&first) {
         return Some(first);
     }
-    // The object member around a member (never around a list element, never a member of the record itself).
-    if let [.., Step::Key(_), Step::Key(_)] = target
-        && target.len() >= 3
-    {
+    // The object member around a member (never around a list element; a member of the record itself only when it
+    // is an unlinked reference's endpoint).
+    if let [.., Step::Key(_), Step::Key(_)] = target {
         let around = &target[..target.len() - 1];
         let mut second = v.clone();
+        let endpoint = policy == Policy::Unlink
+            && at_path(&mut second, around).and_then(|o| o.as_object().map(serde_json::Map::len)) == Some(1);
+        if target.len() < 3 && !endpoint {
+            return None;
+        }
         if remove_at(&mut second, around) && reads(&second) {
             return Some(second);
         }
@@ -141,5 +147,5 @@ pub(crate) fn cleared(v: &Value, path: &[Step]) -> Option<Value> {
 #[cfg(test)]
 pub(super) fn mandatory_in(decl: &LinkDecl, v: &Value) -> Option<bool> {
     let (path, _) = occurrences(v, decl.field).into_iter().next()?;
-    Some(decl.policy == Policy::Cascade || cleared(v, &path).is_none())
+    Some(decl.policy == Policy::Cascade || cleared(v, &path, decl.policy).is_none())
 }

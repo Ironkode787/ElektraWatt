@@ -119,7 +119,12 @@ command it commits is `page.copy` (`CopyPages`), whose parameters are the pages 
 - A **cable** with a core on a copied page comes whole with all its conductors; its cores on the copied pages are the
   copy's cores, its cores elsewhere stay the original's. A bus line keeps its cable the same way.
 - A **bond** whose two ends are copied comes along, and so do PLC channels and device links between copied devices, as
-  a page macro takes them.
+  a page macro takes them. A channel bound to what the copy does not hold (a valve terminal on 104 whose channels bind
+  the coils of its valves on 201, which are not copied) is in the copy unbound, with a notice, as a deletion of those
+  coils would leave it: every page copies alone (decided 2026-12-12, FT-2554; it was refused). Where a copied record
+  truly cannot stand without what the copy leaves out, the refusal names both by their tags and says to select them
+  together ("the symbol of -102F1 needs -102F1, which is not in the copy: …"), never a record by its place in the
+  fragment; the window gives no field for a record of a copy it built.
 - **Interruption points** keep their names unless Rename changes them; external points keep their name and their
   reference, since they never pair. The copy is refused, naming the points, where a copied point would join the points
   it was copied from: a name whose points all lie on the copied pages, or whose copied points include a source, that

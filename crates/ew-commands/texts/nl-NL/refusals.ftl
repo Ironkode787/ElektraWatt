@@ -570,7 +570,7 @@ refusal-paste-grid = de gekopieerde inhoud gebruikt een ander raster ({ $p0 }/{ 
 refusal-paste-too-many = { $p0 } records; plakken neemt er ten hoogste { $p1 }
 refusal-paste-schema-version = het record heeft schemaversie { $p0 }, deze versie leest { $p1 }
 refusal-paste-format = het fragment heeft projectformaat { $p0 }, deze versie schrijft { $p1 }
-refusal-paste-channel-module = de module van een kanaal zit niet in het fragment; kopieer ze samen
+refusal-paste-channel-module = { $p0 } zit zonder zijn module in de kopie: selecteer de module erbij en kopieer opnieuw
 refusal-paste-generated-page-inserted = een gegenereerde pagina wordt niet ingevoegd
 refusal-paste-generated-page = op een gegenereerde pagina kan niets worden geplakt
 refusal-paste-page-macro = de pagina's van een paginamacro worden ingevoegd met macro.insert, niet geplakt
@@ -593,7 +593,7 @@ refusal-paste-kind = een record van de soort { $p0 } { $p1 }
 refusal-paste-kinds = wordt niet geplakt (alleen apparaten, functies, symbolen, verbindingen, aftakkingen, potentiaaldefinities, pagina-elementen en structuurkaders)
 refusal-paste-adapt-major = de versie van { $p0 } in het project verschilt sterk van de geplakte ({ $p1 }); werk in plaats daarvan bij
 refusal-paste-held-other-version = het project bevat een andere versie van { $p0 }; werk eerst bij vanuit de bibliotheek
-refusal-paste-reference-missing = het veld { $p1 } van de { $p0 } noemt een { $p2 } die niet in het fragment en niet in dit project staat; kopieer ze samen
+refusal-paste-reference-missing = { $p0 } heeft { $p1 } nodig, maar dat zit niet in de kopie: selecteer { $p1 } erbij en kopieer opnieuw
 # page.copy (een kopie van pagina's, doc 06 §3.6).
 refusal-page-copy-other-project = de pagina's komen uit een ander project; een kopie van pagina's blijft in haar project
 refusal-page-copy-no-page = noem ten minste één pagina om te kopiëren

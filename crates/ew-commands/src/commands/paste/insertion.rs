@@ -762,7 +762,10 @@ impl Insertion<'_> {
                     id.as_uuid()
                 }
                 None => {
-                    return Err(self.invalid(self.pointer(index), text!("refusal-paste-channel-module")));
+                    return Err(self.invalid(
+                        self.pointer(index),
+                        text!("refusal-paste-channel-module", named(tx, kind, old)),
+                    ));
                 }
             };
             ids.insert((kind, old), new);
@@ -840,7 +843,7 @@ impl Insertion<'_> {
             if let Some(id) = v.get_mut("id") {
                 *id = Value::from(plan.ids[&(kind, old)].hyphenated().to_string());
             }
-            let mut unresolved: Vec<(Vec<Step>, &LinkDecl, Option<Text>)> = Vec::new();
+            let mut unresolved: Vec<(Vec<Step>, &LinkDecl, Uuid, Option<Text>)> = Vec::new();
             for decl in LINKS.iter().filter(|d| d.from == kind) {
                 for (path, target) in occurrences(&v, decl.field) {
                     match self.resolve(tx, &plan, decl, target) {
@@ -850,25 +853,25 @@ impl Insertion<'_> {
                             }
                         }
                         Resolved::Keep => {}
-                        Resolved::Nothing(why) => unresolved.push((path, decl, why)),
+                        Resolved::Nothing(why) => unresolved.push((path, decl, target, why)),
                     }
                 }
             }
             // Later list elements first, so the earlier paths stay valid.
             unresolved.sort_by(|a, b| b.0.cmp(&a.0));
             let mut parent_cleared = false;
-            for (path, decl, why) in unresolved {
+            for (path, decl, target, why) in unresolved {
                 let cleared = (decl.policy != Policy::Cascade)
-                    .then(|| cleared(&v, &path))
+                    .then(|| cleared(&v, &path, decl.policy))
                     .flatten();
                 let Some(next) = cleared else {
+                    // What the copy cannot carry, named as the project names it where it holds it.
                     return Err(self.invalid(
                         &at,
                         text!(
                             "refusal-paste-reference-missing",
-                            kind.to_string(),
-                            decl.field.to_string(),
-                            decl.to.to_string()
+                            named(tx, kind, old),
+                            named(tx, decl.to, target)
                         ),
                     ));
                 };
@@ -1201,6 +1204,17 @@ impl Insertion<'_> {
             tx.put(next);
         }
         Ok(())
+    }
+}
+
+/// A record of the fragment by the words the project names it with where it holds it (a copy of its own pages or
+/// selection: `channel 3 of -104A2`, `-201Y1`), else by its kind (`a function`).
+fn named(tx: &TxBuilder<'_>, kind: Kind, id: Uuid) -> ew_l10n::TextArg {
+    let key = (kind, Id::from_uuid(id));
+    if tx.row(&key).is_some() {
+        crate::words::record(tx, key)
+    } else {
+        crate::words::kind_words(kind)
     }
 }
 

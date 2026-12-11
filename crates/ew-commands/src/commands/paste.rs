@@ -139,8 +139,10 @@ pub struct Fragment {
 /// connections take the pasted connections' IDs, a structure box's `assigns` rebinds as a device's slots do, and an
 /// `external` reference stays only in its own project. (4) A reference that resolves to nothing is cleared when it
 /// can be: a `Cascade` link never can; otherwise the member holding it, or the optional object directly around it
-/// (never a member of the record itself other than the reference), is removed when the record still reads
-/// without it, with a notice; else the paste is refused. A child device whose parent is cleared also loses its
+/// (a member of the record itself only when it is the endpoint of an `Unlink` link, as a channel's `binding` to a coil
+/// that is not copied), is removed when the record still reads without it, with a notice; else the paste is refused,
+/// in words that name the record and what it needs by their tags where the project holds them. A child device whose
+/// parent is cleared also loses its
 /// `position`, and a `child` tag scheme. (5) Translation in grid steps: `Δk = index(at) − index(anchor)` per
 /// axis; a grid coordinate becomes the grid point at its index plus `Δk`, any other moves by
 /// `round_half_away(Δk × num / den)`; routes follow their ends as `rep.move`'s `steps` move them, and a page
@@ -309,8 +311,8 @@ mod tests {
     /// The other rows are: the record's own page
     /// (retargeted, never unresolved), the structure slots (cleared: the record inherits), an import lineage (`None`:
     /// the paste drops `source_ref`, a pasted record is new, not imported), a strip accessory's part (mandatory like a part use), an assembly configuration's part and covers (optional), the PLC
-    /// station's configuration project (mandatory: copy drops the aspect), a cable core or bus cable (mandatory and
-    /// optional: copy makes a core a plain wire), a junction's sequence entries (optional), a function's device
+    /// station's configuration project (mandatory: copy drops the aspect), a cable core or bus cable (optional: a core
+    /// whose conductor is not copied is a plain wire, as the model unlinks it), a junction's sequence entries (optional), a function's device
     /// (mandatory: copy brings it), a wire marker's connections (optional: a marker left empty is dropped) and a
     /// structure box's assigns and external (optional, as a device's slots and an external reference).
     const ORACLE: &[(&str, Option<bool>)] = &[
@@ -353,7 +355,7 @@ mod tests {
         ("connection.b.cp[0]", Some(true)),
         ("connection.b.junction", Some(true)),
         ("connection.page", Some(true)),
-        ("connection.kind.core", Some(true)),
+        ("connection.kind.core", Some(false)),
         ("connection.kind.bus.cable", Some(false)),
         ("connection.overrides.wire_part.copy", Some(false)),
         ("connection.overrides.end_a.part.copy", Some(false)),
@@ -440,14 +442,14 @@ mod tests {
     fn a_cleared_optional_object_leaves_its_siblings() {
         let v = &samples()[3];
         let (path, _) = occurrences(v, "overrides.wire_part.copy").remove(0);
-        let out = cleared(v, &path).unwrap();
+        let out = cleared(v, &path, Policy::Forbid).unwrap();
         // The wire part goes; the ends beside it stay.
         let mut kept = v["overrides"].clone();
         kept.as_object_mut().unwrap().remove("wire_part");
         assert_eq!(out["overrides"], kept);
         assert!(kept.get("end_a").is_some());
         let (path, _) = occurrences(v, "source_ref.lineage").remove(0);
-        assert!(cleared(v, &path).is_none());
+        assert!(cleared(v, &path, Policy::Forbid).is_none());
     }
 
     #[test]
@@ -455,7 +457,7 @@ mod tests {
         let v = &samples()[5];
         let occ = occurrences(v, "sequence[]");
         assert_eq!(occ.len(), 2);
-        let out = cleared(v, &occ[1].0).unwrap();
+        let out = cleared(v, &occ[1].0, Policy::Unlink).unwrap();
         assert_eq!(out["sequence"], json!([B]));
     }
 

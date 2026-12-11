@@ -624,10 +624,19 @@ fn every_rejection_at_its_pointer() {
         other => panic!("expected InvalidParams, got {other:?}"),
     }
     // A mandatory reference that resolves to nothing: the representation's function is not in the fragment.
+    // The refusal names both by their tags and says what to select (FT-2554: it named the format's members).
     let mut orphan = frag.clone();
     orphan["records"].as_array_mut().unwrap().remove(1);
-    let p = pointer(run(page, at, &orphan).unwrap_err());
-    assert_eq!(p, "/fragment/records/1", "the representation, now second");
+    match run(page, at, &orphan).unwrap_err() {
+        CmdError::InvalidParams { path, text, .. } => {
+            assert_eq!(path, "/fragment/records/1", "the representation, now second");
+            assert_eq!(
+                text.english(),
+                "the symbol of -102F1 needs -102F1, which is not in the copy: select -102F1 with it and copy again"
+            );
+        }
+        other => panic!("expected InvalidParams, got {other:?}"),
+    }
     // Another version of a held copy; a copy library.embed refuses; the same copy twice.
     let mut other = frag.clone();
     other["copies"][0]["sha256"] = json!(format!("sha256:{}", "0".repeat(64)));

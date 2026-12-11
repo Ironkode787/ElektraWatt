@@ -652,3 +652,51 @@ fn a_copy_offers_the_nodes_its_pages_stand_in_and_refuses_another() {
         other => panic!("refused: {other:?}"),
     }
 }
+
+/// Every page of the sample that a copy of pages takes copies, alone after itself and all together at an offset, with a
+/// rename that gives the copies interruption points of their own and renames the PLC page's title (FT-2554: page 104,
+/// whose valve terminal's channels bind the coils of valves on 201, was refused in the format's words). A page a copy
+/// does not take (a title page, a panel layout) is refused for its kind alone.
+#[test]
+fn every_page_of_the_sample_copies_alone_and_all_together() {
+    let s = sample();
+    let drawn: Vec<Uuid> = s
+        .query()
+        .get::<ew_derive::PageOrder>(())
+        .entries
+        .iter()
+        .filter_map(|e| match e.page {
+            ew_derive::PageRef::Drawn(p) => Some(p.as_uuid()),
+            _ => None,
+        })
+        .collect();
+    let mut rename = rename();
+    rename.push(("PLC".to_owned(), "Control".to_owned()));
+    let attempt = |pages: Vec<Uuid>, folios: CopyFolios| -> (Session, Result<(), CmdError>) {
+        let mut s = sample();
+        let spec = PageCopySpec {
+            pages,
+            folios,
+            structure: Vec::new(),
+            rename: rename.clone(),
+        };
+        let result = s.copy_pages(&spec).and_then(|plan| run(&mut s, &plan.command));
+        (s, result)
+    };
+    let mut copied = Vec::new();
+    let mut failed = Vec::new();
+    for p in &drawn {
+        match attempt(vec![*p], CopyFolios::After(*p)) {
+            (_, Ok(())) => copied.push(*p),
+            (_, Err(CmdError::InvalidParams { text, .. })) if text.key() == "refusal-page-copy-kind" => {}
+            (s, Err(e)) => failed.push(format!("{}: {e}", folio_label(s.query().pages().get(Id::from_uuid(*p)).unwrap()))),
+        }
+    }
+    assert!(failed.is_empty(), "refused:\n{}", failed.join("\n"));
+    let plc = page(&s, "104").as_uuid();
+    assert!(copied.contains(&plc), "104 copies");
+    let (s, all) = attempt(copied.clone(), CopyFolios::Offset(500));
+    all.expect("every page a copy takes copies together");
+    let title = s.query().pages().get(page(&s, "604")).unwrap().title.clone();
+    assert_eq!(title.neutral_or_first(), Some("Control"), "104's copy takes the renamed title");
+}
