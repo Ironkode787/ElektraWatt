@@ -1190,6 +1190,7 @@ impl Area<State> {
             Err(why) => {
                 let message = strings::render(&why);
                 open.error = Some(SheetRefusal { field: None, why });
+                self.said_at(crate::shell::said::Said::Sheet);
                 Outcome::Failed { message }
             }
         }
@@ -1577,6 +1578,7 @@ impl Area<State> {
             field: column,
             why: draft_why(&e),
         });
+        self.said_at(crate::shell::said::Said::Sheet);
         draft_refusal(e)
     }
 
@@ -1689,6 +1691,7 @@ impl Area<State> {
         if out != Outcome::Done {
             if let Some(open) = self.open_mut() {
                 open.error = Some(SheetRefusal::of(&out, None));
+                self.said_at(crate::shell::said::Said::Sheet);
             }
             return out;
         }

@@ -7,31 +7,16 @@
 use super::*;
 
 impl App {
-    /// The banner of doc 16a §6.11 as an overlay: along the top edge of the canvas below the
-    /// page tabs when a page view is shown, else under the command bar, full width of that area. Showing or dismissing
-    /// it never moves the canvas or a panel. Returns its
-    /// rectangle.
-    fn banner_overlay(
+    /// The banner of doc 16a §6.11: a band across the window under the command bar and the template band. It takes its
+    /// own room, so what is under it (every screen's panes, rails and controls) stands lower while it shows and it
+    /// covers none; the text is the banner's as the shell made it. Returns its rectangle.
+    fn banner_band(
         &self,
-        ctx: &egui::Context,
+        ui: &mut Ui,
         tokens: &crate::theme::Tokens,
-        bar_bottom: f32,
         events: &mut Vec<Event>,
     ) -> Option<egui::Rect> {
         let banner = self.shell.banner()?;
-        let area = match self.page_pane {
-            Some(pane) => egui::Rect::from_min_max(
-                egui::pos2(
-                    pane.left(),
-                    (pane.top() + tokens.size_dock_tab_bar).min(pane.bottom()),
-                ),
-                pane.max,
-            ),
-            None => {
-                let content = ctx.content_rect();
-                egui::Rect::from_min_max(egui::pos2(content.left(), bar_bottom), content.max)
-            }
-        };
         let frame = crate::components::band_frame(tokens, tokens.warning_subtle);
         let mut buttons = Vec::new();
         if self.shell.can_discard_journal() {
@@ -66,30 +51,23 @@ impl App {
                 Event::DismissBanner,
             ));
         }
-        let inner_width = (area.width() - 2.0 * tokens.space_4).max(0.0);
-        let response = egui::Area::new(egui::Id::unique("banner"))
-            .fixed_pos(area.min)
-            .order(egui::Order::Middle)
-            .show(ctx, |ui| {
-                ui.set_clip_rect(area);
-                frame.show(ui, |ui| {
-                    ui.set_width(inner_width);
-                    ui.horizontal_wrapped(|ui| {
-                        crate::components::band_row(
-                            ui,
-                            tokens,
-                            (crate::icons::IconId::alert_triangle, tokens.warning_icon),
-                            // A refusal shown alone starts as a sentence, as its command's words are lower-case to
-                            // stand after a title.
-                            egui::RichText::new(strings::sentence_start(banner))
-                                .color(tokens.text_primary.color32()),
-                            buttons,
-                            events,
-                        );
-                    });
+        let band = Panel::top("banner")
+            .resizable(false)
+            .show_separator_line(false)
+            .frame(frame)
+            .show(ui, |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    crate::components::band_row(
+                        ui,
+                        tokens,
+                        (crate::icons::IconId::alert_triangle, tokens.warning_icon),
+                        egui::RichText::new(banner).color(tokens.text_primary.color32()),
+                        buttons,
+                        events,
+                    );
                 });
             });
-        Some(response.response.rect)
+        Some(band.response.rect)
     }
 
     /// Paints one frame into the root `ui` of the window: the settings it follows, the periodic tasks, the input,
@@ -110,13 +88,13 @@ impl App {
         let (form_key, held_for_picker) = self.input(&ctx, &mut events);
         // The chrome paints `color.surface.chrome` itself (doc 16a §4.14); panels take `color.surface.panel`.
         let tokens = crate::theme::current(&ctx);
-        self.chrome_panels(ui, &ctx, &tokens, hide_job, &mut events);
+        let banner = self.chrome_panels(ui, &ctx, &tokens, hide_job, &mut events);
         self.follow_tool_epoch();
         let (page_pane, hud_strip, canvas_shown, new_layout) =
             self.central(ui, &ctx, &tokens, now, &mut events);
         self.over_page(&ctx, (page_pane, hud_strip, canvas_shown), &mut events);
         self.popups(&ctx, held_for_picker, &mut events);
-        self.said_and_asked(&ctx, &tokens, form_key, &mut events);
+        self.said_and_asked(&ctx, &tokens, form_key, banner, &mut events);
         self.keys_to_sheet_after_command(&ctx, &mut events);
         self.dispatch_events(&ctx, &tokens, canvas_shown, events);
         self.platform_requests(&ctx);
@@ -335,7 +313,8 @@ impl App {
         (form_key, held_for_picker)
     }
 
-    /// The chrome around the screen: the command bar, the template band, the status bar.
+    /// The chrome around the screen: the command bar, the template band, the banner, the status bar. Returns the
+    /// banner's rectangle while one shows.
     fn chrome_panels(
         &mut self,
         ui: &mut Ui,
@@ -343,7 +322,7 @@ impl App {
         tokens: &crate::theme::Tokens,
         hide_job: bool,
         events: &mut Vec<Event>,
-    ) {
+    ) -> Option<egui::Rect> {
         let chrome = tokens.surface_chrome.color32();
         // The command bar replaces the menu bar (doc 16a §5.2); the app button opens the app menu.
         let bar_height =
@@ -388,6 +367,8 @@ impl App {
                     });
                 });
         }
+        // The banner takes its own room under them, on every screen: it covers no control.
+        let banner = self.banner_band(ui, tokens, events);
         // F6 reached the command bar: its active tab takes egui's keyboard focus.
         let bar_has_focus = self.shell.focus() == Some(Focus::CommandBar);
         if crate::components::opened(
@@ -405,6 +386,7 @@ impl App {
             .show_separator_line(false)
             .frame(egui::Frame::NONE.fill(chrome))
             .show(ui, |ui| status_bar::show(ui, &self.shell, hide_job, events));
+        banner
     }
 
     /// The drawing tools' option fields start empty with each new tool.
@@ -686,19 +668,19 @@ impl App {
         crate::history::show_changes(ctx, &self.shell, events);
     }
 
-    /// What is said and asked: the banner, the toasts, the notifications log, the dialog (`form_key`: a form's
-    /// Ctrl+Enter), the start-up offer, and F1 with what is under the pointer.
+    /// What is said and asked: the toasts (under the `banner` band where one shows), the notifications log, the dialog
+    /// (`form_key`: a form's Ctrl+Enter), the start-up offer, and F1 with what is under the pointer.
     fn said_and_asked(
         &mut self,
         ctx: &egui::Context,
         tokens: &crate::theme::Tokens,
         form_key: bool,
+        banner: Option<egui::Rect>,
         events: &mut Vec<Event>,
     ) {
         // The toasts and the notifications log.
         // At the canvas's top right (doc 16a §6.10).
         let bar_bottom = self.command_bar.bar_rect().map_or(0.0, |r| r.bottom());
-        let banner = self.banner_overlay(ctx, tokens, bar_bottom, events);
         let place = crate::notifications::ToastPlace {
             page_pane: self.page_pane,
             station_pane: self.station_pane,

@@ -173,6 +173,7 @@ impl Area<State> {
                     };
                     let message = refusal.words(|f| many.words(f));
                     many.error = Some(refusal);
+                    self.said_at(crate::shell::said::Said::Sheet);
                     return Outcome::Failed { message };
                 }
                 Err(e) => return draft_refusal(e),
@@ -230,6 +231,7 @@ impl Area<State> {
                     .and_then(|p| p.many.as_deref_mut())
                 {
                     m.error = Some(refusal);
+                    self.said_at(crate::shell::said::Said::Sheet);
                 }
                 Outcome::Failed { message }
             }

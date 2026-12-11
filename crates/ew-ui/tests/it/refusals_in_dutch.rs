@@ -19,9 +19,8 @@ fn refused_in_window(h: &mut Harness<'_, App>, cmd: &str, params: Value) -> Stri
         .dispatch_from_window("command.run", &json!({"cmd": cmd, "params": params}));
     settle(h);
     let banner = h.state().shell().banner().expect("a banner").to_owned();
-    // The banner shows a refusal alone as a sentence, the model keeps the command's words.
-    let shown = ew_viewmodel::strings::sentence_start(&banner).into_owned();
-    assert!(h.query_by_label(&shown).is_some(), "the window shows {shown:?}");
+    // The shell starts the command's words as a sentence where it makes the banner; the window shows it as it is.
+    assert!(h.query_by_label(&banner).is_some(), "the window shows {banner:?}");
     banner
 }
 
@@ -46,7 +45,7 @@ fn a_refused_command_shows_its_reason_in_dutch_in_the_window() {
     );
     assert_eq!(
         refused_in_window(&mut h, "potential.define", json!({"at": at, "name": "FT1241-B"})),
-        "dit punt definieert de potentiaal FT1241 al; wijzig in plaats daarvan die definitie"
+        "Dit punt definieert de potentiaal FT1241 al; wijzig in plaats daarvan die definitie"
     );
     h.state_mut().shell_mut().shutdown();
 }

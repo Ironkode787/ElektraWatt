@@ -470,7 +470,7 @@ impl ToastHost {
         events: &mut Vec<Event>,
     ) {
         let mut anchor = toast_anchor(tokens, ctx, place.page_pane, place.bar_bottom);
-        // The banner lies over the top edge of the canvas; the toasts start below it.
+        // The banner is a band of its own under the command bar; where no pane stands under it the toasts start below it.
         if let Some(banner) = place.banner {
             anchor.y = anchor.y.max(banner.bottom() + tokens.space_4);
         }

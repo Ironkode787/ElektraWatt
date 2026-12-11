@@ -979,7 +979,7 @@ impl Area<State> {
         if !self.in_form_of(SAVE)
             && let Outcome::Refused { reason: reason_key } = &out
         {
-            self.banner = Some(Banner::keyed(reason_key.key(), strings::render(reason_key)));
+            self.banner = Some(Banner::refusal(reason_key));
         }
         if self.in_form_of(SAVE) {
             let text = strings::Kept::of(&out);

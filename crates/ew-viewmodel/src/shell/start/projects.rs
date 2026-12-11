@@ -1260,7 +1260,7 @@ impl Area<State> {
             .session
             .undrawn_image_notices()
             .iter()
-            .map(|t| Banner::keyed(t.key(), tools::rejected_words(t)))
+            .map(|t| Banner::keyed(t.key(), tools::row_words(t)))
             .collect()
     }
 

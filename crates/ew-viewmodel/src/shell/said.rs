@@ -38,9 +38,10 @@ impl Banner {
     }
 
     /// The banner of a failure's message, which keeps no key ([`Outcome::Failed`], a refusal another crate words):
-    /// its kind is `failed`.
+    /// its kind is `failed`. A command's words are lower-case to stand after a title, so the banner starts them as a
+    /// sentence ([`strings::sentence_start`]): the window shows a banner as it is.
     pub(crate) fn failed(message: String) -> Banner {
-        Banner::keyed("failed", message)
+        Banner::keyed("failed", strings::sentence_start(&message).into_owned())
     }
 
     /// The banner with the sentence `note` after its own; its key stays.
@@ -52,7 +53,13 @@ impl Banner {
 
     /// The banner of a check rule's hint, which the rules' catalogue words: its kind is `hint`.
     pub(crate) fn hint(hint: String) -> Banner {
-        Banner::keyed("hint", hint)
+        Banner::keyed("hint", strings::sentence_start(&hint).into_owned())
+    }
+
+    /// The banner of a refusal's reason, the text of its key as a sentence of its own ([`strings::sentence_of`]: a
+    /// reason that opens with one of its values keeps the value's case).
+    pub(crate) fn refusal(reason: &ew_api::Text) -> Banner {
+        Banner::keyed(reason.key(), strings::sentence_of(reason))
     }
 }
 
@@ -83,6 +90,8 @@ pub(super) enum Said {
     Toast,
     /// On the company-standard wizard's step, under the field it refused.
     Wizard,
+    /// At the foot of the open part's sheet in Parts, where a refused Save or value stands.
+    Sheet,
 }
 
 impl Frame {
@@ -156,7 +165,7 @@ impl Whole {
         let (banner, refused) = match outcome {
             Outcome::Failed { message } => (Banner::failed(message), false),
             Outcome::Refused { reason: reason_key } => (
-                Banner::keyed(reason_key.key(), strings::render(&reason_key)),
+                Banner::refusal(&reason_key),
                 reason_key != key!("reason-cut-incomplete-items"),
             ),
             // An action that opened its parameter form has not run: its banner stays.
@@ -177,13 +186,13 @@ impl Whole {
             _ => return,
         };
         // What the step said itself, under the palette's form, under a drawn Properties row (a `props.*` action's),
-        // under a station's rack, with the symbol editor's draft, in a toast that offers the way on or under the
-        // wizard's field, is not made a banner as well (P3).
+        // under a station's rack, with the symbol editor's draft, in a toast that offers the way on, under the
+        // wizard's field or at the foot of Parts' sheet, is not made a banner as well (P3).
         match self.reported.placed.take() {
             Some(Said::Row(row)) if action.is_some_and(|a| a.starts_with("props.")) && drew_row(&row) => {
                 return;
             }
-            Some(Said::Form | Said::Station | Said::Editor | Said::Toast | Said::Wizard) => return,
+            Some(Said::Form | Said::Station | Said::Editor | Said::Toast | Said::Wizard | Said::Sheet) => return,
             _ => {}
         }
         if refused {
