@@ -196,9 +196,13 @@ Cross-references, Pages** as collapsible sections with headers in the style of t
 (§6.8: 28 px, `type.small` SemiBold `color.text.secondary`, a chevron) and a count badge (§6.16) instead of "(n)".
 A command's notices stand first as **Details**, without a badge (its rows say different things); a notice that names a
 list ("Devices moved: -101F1, -101F2 and 52 more") shows as many items as its row has room for, each whole, and how
-many more, and the whole list, wrapped, when it is clicked. What a copy leaves unbound (work a person loses,
-[16](16-panels.md) §4) stands whole, wrapped, never cut: it is read before Apply.
-List rows are `size.row` in `type.small`: an entity row shows the change word ("Changed", in sentence case as the
+many more, and the whole list, wrapped, when it is clicked.
+**A list row is never cut.** It is `size.row` high where its text is one line and wraps at its words onto further lines
+where it is not (a reason, a long label, what a copy leaves unbound: work a person loses, [16](16-panels.md) §4, read
+before Apply), the row as high as its text with `space.2` above and below; the lists of a card
+that say a sentence a person must read (a group of the Route and Renumber cards, Show changes) wrap the same way, and the
+cells of a card's row that fit on one line keep their columns, the last at the right. List rows are in `type.small`: an
+entity row shows the change word ("Changed", in sentence case as the
 row's first word) in `color.text.tertiary` in a 64-px
 column, the kind in `color.text.secondary`, the label in `color.text.primary` and the changed fields in
 `color.text.tertiary`; a wire's way is said by its wire alone, in the label's place ("101.4: a way through Duct 1,

@@ -10,9 +10,10 @@
 //! badge, each virtualised and at most `size.preview_list` rows high before it scrolls: the one that carries the change
 //! first and open (Tags for a renumber, Changes otherwise), then the others closed, Xrefs and Pages last. A command's
 //! notices come first as Details, without a badge; a notice that names a list shows the items its row has room for,
-//! whole, and how many more, and the whole list when it is clicked; what a copy left unbound wraps, never cut. List
-//! rows are `size.row` in `type.small`: an entity row shows the change word in `color.text.tertiary` in a 64-px column,
-//! the kind in `color.text.secondary`, the label in `color.text.primary` and the changed fields in tertiary; a tag or
+//! whole, and how many more, and the whole list when it is clicked. List rows are
+//! at least `size.row` high, as high as their text, which wraps at the room the row has and is never cut, in
+//! `type.small`: an entity row shows the change word in `color.text.tertiary` in a 64-px column, the
+//! kind in `color.text.secondary`, the label in `color.text.primary` and the changed fields in tertiary; a tag or
 //! cross-reference row "old → new" with the arrow in tertiary, a cross-reference with its folio first. Without a card
 //! the tab shows its empty state ("No preview is open"). The lists are the shell's (`Frame::preview_pane`).
 //!
@@ -47,8 +48,9 @@ fn row_text(row: &Row) -> String {
 }
 
 /// The rows of one list in a collapsible section titled `title` with a count badge, open at first when `open`; at most
-/// `size.preview_list` rows on show, then it scrolls. Returns the height its rows would take while it is closed (0
-/// while open).
+/// `size.preview_list` rows high on show, then it scrolls. A row wraps at the room it has and is as high as its text
+/// ([`row_ui`]: a reason is never cut), so only the rows on show are laid out, from the heights kept by
+/// [`row_heights`]. Returns the height its rows would take while it is closed, at one line each (0 while open).
 fn list(ui: &mut Ui, title: &str, rows: &[Row], open: bool) -> f32 {
     if rows.is_empty() {
         return 0.0;
@@ -63,22 +65,30 @@ fn list(ui: &mut Ui, title: &str, rows: &[Row], open: bool) -> f32 {
         .id_salt(title)
         .max_height(row * t.size_preview_list_rows as f32)
         .auto_shrink([false, true])
-        .show_rows(ui, row, rows.len(), |ui, range| {
+        .show_viewport(ui, |ui, viewport| {
             ui.spacing_mut().item_spacing.y = 0.0;
-            for r in rows.iter().take(range.end).skip(range.start) {
-                let width = ui.available_width();
-                // Left-aligned in the row (`add_sized` centred them).
-                ui.allocate_ui_with_layout(
-                    egui::vec2(width, row),
-                    Layout::left_to_right(Align::Center),
-                    |ui| {
-                        ui.add_space(t.space_4);
-                        let text = row_text(r);
-                        let response = ui.add(egui::Label::new(job_of(&t, r)).truncate());
-                        response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, &text));
-                    },
-                );
+            let heights = row_heights(ui, id.with("heights"), &t, rows, ui.available_width());
+            ui.set_height(heights.iter().sum());
+            // The rows the viewport meets, and the strip of the content they stand in.
+            let (mut first, mut top) = (0, 0.0);
+            while first < rows.len() && top + heights[first] <= viewport.min.y {
+                top += heights[first];
+                first += 1;
             }
+            let (mut end, mut bottom) = (first, top);
+            while end < rows.len() && bottom < viewport.max.y {
+                bottom += heights[end];
+                end += 1;
+            }
+            let origin = ui.max_rect().top();
+            let strip = egui::Rect::from_x_y_ranges(ui.max_rect().x_range(), origin + top..=origin + bottom);
+            ui.scope_builder(egui::UiBuilder::new().max_rect(strip), |ui| {
+                // The same ids for the same rows as the list scrolls.
+                ui.skip_ahead_auto_ids(first);
+                for r in &rows[first..end] {
+                    row_ui(ui, &t, r, t.space_4);
+                }
+            });
         });
     0.0
 }
@@ -96,12 +106,60 @@ fn job_of(t: &Tokens, r: &Row) -> LayoutJob {
     job
 }
 
+/// A row's text wrapped at `width`, at its words.
+fn row_galley(ui: &Ui, t: &Tokens, r: &Row, width: f32) -> std::sync::Arc<egui::Galley> {
+    let mut job = job_of(t, r);
+    job.wrap.max_width = width.max(0.0);
+    ui.painter().layout_job(job)
+}
+
+/// The height of a row of `galley`: `size.row`, or its text and `space.2` above and below where that is more.
+fn row_height(t: &Tokens, galley: &egui::Galley) -> f32 {
+    t.size_row.max(galley.size().y + 2.0 * t.space_2)
+}
+
+/// One row of a list, `indent` in from the left: its text wrapped at the room it has, as high as the text
+/// ([`row_height`]), never cut. Its accessible name is the whole text.
+fn row_ui(ui: &mut Ui, t: &Tokens, r: &Row, indent: f32) {
+    let width = ui.available_width();
+    let galley = row_galley(ui, t, r, width - indent - t.space_4);
+    let (rect, response) =
+        ui.allocate_exact_size(egui::vec2(width, row_height(t, &galley)), egui::Sense::hover());
+    let at = egui::pos2(rect.left() + indent, rect.center().y - galley.size().y / 2.0);
+    ui.painter().galley(at, galley, t.text_primary.color32());
+    let text = row_text(r);
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, &text));
+}
+
+/// The heights of a list's rows at `width` ([`row_ui`] draws them so), kept under `id` while neither the rows nor the
+/// width change: a list of thousands of rows is laid out once, not in every frame.
+fn row_heights(ui: &Ui, id: egui::Id, t: &Tokens, rows: &[Row], width: f32) -> std::sync::Arc<Vec<f32>> {
+    use std::hash::{Hash as _, Hasher as _};
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    width.to_bits().hash(&mut hasher);
+    rows.iter().flatten().for_each(|(s, _)| s.hash(&mut hasher));
+    let key = hasher.finish();
+    if let Some((kept, heights)) = ui.data(|d| d.get_temp::<(u64, std::sync::Arc<Vec<f32>>)>(id))
+        && kept == key
+    {
+        return heights;
+    }
+    let text_width = width - 2.0 * t.space_4;
+    let heights = std::sync::Arc::new(
+        rows.iter()
+            .map(|r| row_height(t, &row_galley(ui, t, r, text_width)))
+            .collect::<Vec<f32>>(),
+    );
+    ui.data_mut(|d| d.insert_temp(id, (key, heights.clone())));
+    heights
+}
+
 /// The command's notices in a section titled `title`, open at first and without a count badge (its rows say different
 /// things), one row each: a change with its arrow, a notice under the one before it indented. A notice that names a
 /// list shows as many of its items as its row has room for, each whole, and how many more ("Devices moved: -101F1,
-/// -101F2 and 52 more"); a click on it shows the whole list, wrapped, and a second click shortens it again. What a copy
-/// left unbound wraps, never cut ([`PreviewNotice::whole`]). Returns the height its rows would take while it is closed
-/// (0 while open).
+/// -101F2 and 52 more"); a click on it shows the whole list, wrapped, and a second click shortens it again. Every other
+/// notice wraps, never cut ([`row_ui`]): what a copy left unbound too ([`PreviewNotice::whole`]). Returns the height its
+/// rows would take while it is closed (0 while open).
 fn notices(ui: &mut Ui, title: &str, notices: &[PreviewNotice]) -> f32 {
     if notices.is_empty() {
         return 0.0;
@@ -113,32 +171,29 @@ fn notices(ui: &mut Ui, title: &str, notices: &[PreviewNotice]) -> f32 {
     }
     ui.spacing_mut().item_spacing.y = 0.0;
     for (i, n) in notices.iter().enumerate() {
-        let width = ui.available_width();
-        ui.allocate_ui_with_layout(
-            egui::vec2(width, t.size_row),
-            Layout::left_to_right(Align::Center),
-            |ui| {
-                ui.set_min_height(t.size_row);
-                ui.add_space(t.space_4 + if n.under { t.space_5 } else { 0.0 });
-                let row: Row = match n.change() {
-                    Some((a, b)) => vec![
-                        (a, t.text_secondary),
-                        (" → ".to_owned(), t.text_tertiary),
-                        (b, t.text_primary),
-                    ],
-                    None if n.items.is_empty() => vec![(n.words(), t.text_primary)],
-                    None => {
+        let indent = t.space_4 + if n.under { t.space_5 } else { 0.0 };
+        let row: Row = match n.change() {
+            Some((a, b)) => vec![
+                (a, t.text_secondary),
+                (" → ".to_owned(), t.text_tertiary),
+                (b, t.text_primary),
+            ],
+            None if n.items.is_empty() => vec![(n.words(), t.text_primary)],
+            None => {
+                let width = ui.available_width();
+                ui.allocate_ui_with_layout(
+                    egui::vec2(width, t.size_row),
+                    Layout::left_to_right(Align::Center),
+                    |ui| {
+                        ui.set_min_height(t.size_row);
+                        ui.add_space(indent);
                         list_notice(ui, &t, id.with(("open", i)), n);
-                        return;
-                    }
-                };
-                let text = row_text(&row);
-                let label = egui::Label::new(job_of(&t, &row));
-                let label = if n.whole() { label.wrap() } else { label.truncate() };
-                let response = ui.add(label);
-                response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, &text));
-            },
-        );
+                    },
+                );
+                continue;
+            }
+        };
+        row_ui(ui, &t, &row, indent);
     }
     0.0
 }
@@ -428,8 +483,9 @@ fn card_columns(
     hovered
 }
 
-/// One group of a card: its heading with its count, its rows (the first cell, the middle ones cut at the room left,
-/// the last at the right; a line under a row in the secondary colour), and its tick.
+/// One group of a card: its heading with its count, its rows (the first cell, the middle ones, the last at the right
+/// where the row fits on one line; else the cells one after the other, wrapped at the room there is, never cut; a line
+/// under a row in the secondary colour), and its tick.
 fn card_group(
     ui: &mut Ui,
     t: &theme::Tokens,
@@ -455,32 +511,41 @@ fn card_group(
                     .cells
                     .split_first()
                     .map_or((None, &[][..]), |(f, r)| (Some(f), r));
-                if let Some(f) = first {
-                    ui.add(egui::Label::new(text(f)).extend());
-                }
                 let (middle, last) = match rest {
                     [] => (&[][..], None),
                     [one] => (&[][..], Some(one)),
                     [m @ .., l] => (m, Some(l)),
                 };
-                let last_w = last.map_or(0.0, |l| {
+                let middle = middle.join(" · ");
+                let width = |s: &str| {
                     ui.painter()
-                        .layout_no_wrap(l.clone(), theme::font(&t.type_small), colour.color32())
+                        .layout_no_wrap(s.to_owned(), theme::font(&t.type_small), colour.color32())
                         .size()
                         .x
-                });
-                if !middle.is_empty() {
-                    let w = (ui.available_width() - last_w - t.space_2).max(0.0);
-                    ui.allocate_ui(egui::vec2(w, ui.available_height()), |ui| {
-                        ui.add(egui::Label::new(text(&middle.join(" · "))).truncate());
-                    });
-                }
-                // The last cell keeps to the room the first leaves: a long reason ("its end -103F1:1 is on a device
-                // without a location: …") is cut short, whole on hover, never drawn over the wire's number.
-                if let Some(l) = last {
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        ui.add(egui::Label::new(text(l)).truncate());
-                    });
+                };
+                let cells: Vec<&str> = [first.map(String::as_str), Some(middle.as_str()), last.map(String::as_str)]
+                    .into_iter()
+                    .flatten()
+                    .filter(|c| !c.is_empty())
+                    .collect();
+                let gaps = cells.len().saturating_sub(1) as f32 * ui.spacing().item_spacing.x;
+                if cells.iter().map(|c| width(c)).sum::<f32>() + gaps <= ui.available_width() {
+                    // On one line: the first cell, the middle ones, the last at the right.
+                    if let Some(f) = first {
+                        ui.add(egui::Label::new(text(f)).extend());
+                    }
+                    if !middle.is_empty() {
+                        ui.add(egui::Label::new(text(&middle)).extend());
+                    }
+                    if let Some(l) = last {
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            ui.add(egui::Label::new(text(l)).extend());
+                        });
+                    }
+                } else {
+                    // A long reason ("its end -103F1:1 is on a device without a location: …") goes on over further
+                    // lines, the row as high as its text.
+                    ui.add(egui::Label::new(text(&cells.join("  "))).wrap());
                 }
             })
             .response;
@@ -1117,5 +1182,83 @@ mod value_column_tests {
         assert_eq!(l_long, t.size_dialog_label + 60.0);
         let (l_narrow, f_narrow) = value_columns(&t, 40.0, 1920.0, 300.0);
         assert!(l_narrow + t.space_3 + f_narrow <= 300.0 + 0.01);
+    }
+}
+
+#[cfg(test)]
+mod wrap_tests {
+    use super::*;
+    use ew_viewmodel::properties::{CardGroup, CardGroupRow};
+
+    /// A reason of the length a wire's refusal has, for a pane of 420 points: several lines.
+    fn reason() -> String {
+        "its end -103F1:1 is on a device without a location: place the device in the cabinet, or give the wire's end a \
+         location of its own, before the wire can be routed through the ducts. "
+            .repeat(2)
+    }
+
+    /// One frame of a window 420 points wide, `body` drawn in it.
+    fn frame(mut body: impl FnMut(&mut Ui, &Tokens)) {
+        let ctx = egui::Context::default();
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(420.0, 600.0))),
+            ..Default::default()
+        };
+        let mut out = ctx.run_ui(input, |ui| {
+            let t = components::tokens(ui);
+            // As the lists have it: nothing between two rows.
+            ui.spacing_mut().item_spacing.y = 0.0;
+            body(ui, &t);
+        });
+        out.textures_delta.clear();
+    }
+
+    /// The height `draw` takes in `ui`.
+    fn taken(ui: &mut Ui, draw: impl FnOnce(&mut Ui)) -> f32 {
+        let before = ui.cursor().top();
+        draw(ui);
+        ui.cursor().top() - before
+    }
+
+    /// A list row with a long reason wraps and is as high as its text, a short one is one line high, and the heights
+    /// a list keeps for scrolling are the heights its rows are drawn with.
+    #[test]
+    fn a_list_row_wraps_and_is_as_high_as_its_text() {
+        frame(|ui, t| {
+            let rows: Vec<Row> = vec![
+                vec![("-X1:1".to_owned(), t.text_primary)],
+                vec![(reason(), t.text_primary)],
+            ];
+            let heights = row_heights(ui, egui::Id::unique("heights"), t, &rows, ui.available_width());
+            assert!(heights[1] > 2.0 * heights[0], "the reason wraps: {heights:?}");
+            assert_eq!(taken(ui, |ui| row_ui(ui, t, &rows[0], t.space_4)), heights[0]);
+            assert_eq!(taken(ui, |ui| row_ui(ui, t, &rows[1], t.space_4)), heights[1]);
+        });
+    }
+
+    /// A card's group row whose reason does not fit on its line goes on over further lines, where it was cut.
+    #[test]
+    fn a_card_group_row_with_a_long_reason_wraps() {
+        frame(|ui, t| {
+            let group = |last: String| CardGroup {
+                heading: String::new(),
+                count: None,
+                rows: vec![CardGroupRow {
+                    id: None,
+                    cells: vec!["W12".to_owned(), "-101F1:1 → -103F2:4".to_owned(), last],
+                    note: None,
+                    picked: false,
+                    action: None,
+                }],
+                tick: None,
+            };
+            let (mut events, mut hovered) = (Vec::new(), None);
+            let mut group_height = |last: String| {
+                taken(ui, |ui| card_group(ui, t, &group(last), &mut events, &mut hovered))
+            };
+            let short = group_height("1.2 m".to_owned());
+            let long = group_height(reason());
+            assert!(long > 2.0 * short, "the reason wraps: {short} against {long}");
+        });
     }
 }

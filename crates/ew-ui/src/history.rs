@@ -435,7 +435,8 @@ pub fn show_changes(ctx: &Context, shell: &ShellModel, events: &mut Vec<Event>) 
         })
         .collect();
     // The popup is as wide as its longest line, from `size.dialog.small` up to a share of the window
-    // (`dialog::small_width`); past that a line elides. A short list keeps the small width, nothing is stretched.
+    // (`dialog::small_width`); past that a line wraps onto further lines. A short list keeps the small width, nothing
+    // is stretched.
     let font = theme::font(&t.type_body);
     let longest = lines
         .iter()
@@ -460,7 +461,7 @@ pub fn show_changes(ctx: &Context, shell: &ShellModel, events: &mut Vec<Event>) 
                     for line in lines {
                         ui.horizontal(|ui| {
                             ui.set_min_height(t.size_row);
-                            ui.add(egui::Label::new(crate::components::body(&t, line)).truncate());
+                            ui.add(egui::Label::new(crate::components::body(&t, line)).wrap());
                         });
                     }
                 });
