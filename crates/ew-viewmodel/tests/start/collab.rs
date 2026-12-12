@@ -496,10 +496,12 @@ fn every_window_writer_of_an_unreleased_format_says_so() {
                 done(&mut s, "tools.company_standard", json!({}));
             }
             done(&mut s, action, json!({ "dir": dir.to_string_lossy() }));
+            // The last sentence of the action's toast (the company standard's first says where it was written).
             if marked {
-                assert_eq!(s.toast().map(|n| n.lines().0), Some(s1), "{action}");
+                let toast = s.toast().map(|n| n.lines().0.to_owned()).unwrap_or_default();
+                assert!(toast.ends_with(s1), "{action}: {toast}");
             }
-            let shown = s.notifications().entries().filter(|n| n.lines().0 == s1).count();
+            let shown = s.notifications().entries().filter(|n| n.lines().0.ends_with(s1)).count();
             assert_eq!(shown, if marked { n + 1 } else { 0 }, "{action} {released:?}");
             let manifest = std::fs::read_to_string(dir.join("manifest.json")).unwrap();
             assert_eq!(

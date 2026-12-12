@@ -707,3 +707,44 @@ fn every_page_of_the_sample_copies_alone_and_all_together() {
         "104's copy takes the renamed title"
     );
 }
+
+/// A copy of page 104 alone leaves its valve terminal's channels unbound, as their coils on 201 are not copied, and the
+/// copy card says which, naming both ends as the page prints them, in English and in Dutch (it said "a reference from
+/// a channel to a function was cleared").
+#[test]
+fn a_copy_of_104_names_the_channels_it_leaves_unbound_and_what_they_drove() {
+    let mut s = sample();
+    let plc = page(&s, "104");
+    let spec = PageCopySpec {
+        pages: vec![plc.as_uuid()],
+        folios: CopyFolios::After(plc.as_uuid()),
+        structure: Vec::new(),
+        rename: Vec::new(),
+    };
+    let plan = s.copy_pages(&spec).expect("the copy composes");
+    let preview = s.preview(&plan.command).expect("made, not refused");
+    let cat = ew_api::catalogue();
+    let said = |lang: &str| -> Vec<String> {
+        preview
+            .outcome()
+            .notices
+            .iter()
+            .filter(|n| n.key().starts_with("notice-paste-reference"))
+            .map(|n| cat.text_or_english(n, lang))
+            .collect()
+    };
+    let (en, nl) = (said("en-GB"), said("nl-NL"));
+    let channels = "in the copy, channel 2 of -201K1 from -201K1-Q2, channel 4 of -201K1 from -201K1-Q3, channel 0 of \
+                    -201K1 from -201K1-Q1 and channel 6 of -201K1 from -201K1-Q4 are unbound: what they were bound to is \
+                    not in it";
+    assert!(en.iter().any(|t| t == channels), "{en:#?}");
+    let kanalen = "in de kopie zijn kanaal 2 van -201K1 (aan -201K1-Q2), kanaal 4 van -201K1 (aan -201K1-Q3), kanaal 0 \
+                   van -201K1 (aan -201K1-Q1) en kanaal 6 van -201K1 (aan -201K1-Q4) ontkoppeld: waaraan ze gekoppeld \
+                   waren, zit er niet in";
+    assert!(nl.iter().any(|t| t == kanalen), "{nl:#?}");
+    // The bus port's networks by their names, never by the format's kind of record.
+    assert!(
+        en.iter().all(|t| !t.contains("a reference") && !t.contains(" net ") && !t.contains(" a function")),
+        "{en:#?}"
+    );
+}

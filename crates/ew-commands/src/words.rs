@@ -137,7 +137,8 @@ pub(crate) fn symbol_copy(tx: &TxBuilder<'_>, id: ew_ids::Id<ew_schema::SymbolDe
 }
 
 /// Any record by the words of its kind (EW-IMP-010 and EW-IMP-011, the re-import card's rows): a device
-/// by its tag, a function or an interruption point, a page, a symbol, a wire, a junction or a channel as above, else its kind with
+/// by its tag, a function or an interruption point, a page, a symbol, a wire, a junction or a channel as above, a part, a
+/// bus network by its name, else its kind with
 /// its article (`a conductor`… `an enclosure`). Keyed, so the window shows it in its language.
 pub(crate) fn record(tx: &TxBuilder<'_>, key: ew_model::AnyKey) -> TextArg {
     let (kind, id) = key;
@@ -155,6 +156,14 @@ pub(crate) fn record(tx: &TxBuilder<'_>, key: ew_model::AnyKey) -> TextArg {
                 || kind_words(Kind::Part),
                 |c| text!("refusal-words-part-named", c.item.part_number.as_str()).into(),
             ),
+        Kind::PhysicalNet => tx.get::<ew_schema::PhysicalNet>(id.cast()).map_or_else(
+            || kind_words(kind),
+            |n| text!("refusal-words-physical-net-named", n.name.as_str()).into(),
+        ),
+        Kind::LogicalNet => tx.get::<ew_schema::LogicalNet>(id.cast()).map_or_else(
+            || kind_words(kind),
+            |n| text!("refusal-words-logical-net-named", n.name.as_str()).into(),
+        ),
         other => kind_words(other),
     }
 }

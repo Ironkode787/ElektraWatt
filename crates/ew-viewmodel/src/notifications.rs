@@ -326,6 +326,46 @@ impl Notification {
         }
     }
 
+    /// Takes in `note`, a later toast of its key that the same action said: its sentences after these (one said already
+    /// once), the more severe
+    /// of the two tones, and its offers where this one has room (at most two) and offers none of that word. Where it
+    /// offers Undo, every offer of this one that was valid while this one's Undo was follows it: the step it reports
+    /// now (a fitted paste folds its routes into the paste's step, and Keep goes with Undo).
+    fn take_in(&mut self, note: Note) {
+        let rank = |t: Option<NoteTone>| match t {
+            None => 0,
+            Some(NoteTone::Success) => 1,
+            Some(NoteTone::Info) => 2,
+            Some(NoteTone::Warning) => 3,
+            Some(NoteTone::Error) => 4,
+        };
+        let new: Vec<String> = note
+            .sentences
+            .into_iter()
+            .filter(|s| !self.sentences.contains(s))
+            .collect();
+        if self.brief.is_some() || note.brief.is_some() {
+            let later = note.brief.unwrap_or_else(|| new.join(" "));
+            self.brief = Some(format!("{} {later}", self.shown()));
+        }
+        self.sentences.extend(new);
+        self.text = self.sentences.join(" ");
+        if rank(note.tone) > rank(self.tone) {
+            self.tone = note.tone;
+        }
+        let undo = |offers: &[Offer]| offers.iter().find(|o| o.word == "undo").map(|o| o.validity.clone());
+        if let (Some(was), Some(now)) = (undo(&self.offers), undo(&note.offers)) {
+            for o in self.offers.iter_mut().filter(|o| o.validity == was) {
+                o.validity = now.clone();
+            }
+        }
+        for offer in note.offers {
+            if self.offers.len() < 2 && !self.offers.iter().any(|o| o.word == offer.word) {
+                self.offers.push(offer);
+            }
+        }
+    }
+
     /// What its toast shows: its brief where it has one, else its text.
     pub fn shown(&self) -> &str {
         self.brief.as_deref().unwrap_or(&self.text)
@@ -370,6 +410,9 @@ pub struct NotificationLog {
     /// The serials of the visible toasts, oldest first.
     visible: Vec<u64>,
     serials: u64,
+    /// The newest serial when the action on hand began, while one runs ([`Self::begin_action`]): a toast the action
+    /// said is newer.
+    action_from: Option<u64>,
     /// Whether the log popup is open.
     pub(crate) popup: bool,
 }
@@ -409,7 +452,23 @@ impl NotificationLog {
     /// its key says counts the times in a row on its brief ("… (2×)"), so that a second run that changes nothing is
     /// seen to have run (Arrange and route with nothing to arrange); the log keeps the text. A toast that names a pane
     /// of the left rail offers it ([`place_offers`]).
+    ///
+    /// A toast of a key the action on hand said already adds its sentences to that one, and its offers where the
+    /// toast has room ([`Notification::take_in`]): no sentence of one action hides another (a paste's notices and the
+    /// interruption points it continues); a refusal ([`DISABLED`]) replaces the one before.
     pub(crate) fn push(&mut self, mut note: Note) -> u64 {
+        let from = self.action_from.unwrap_or(u64::MAX);
+        let same_action = self.visible.iter().copied().filter(|s| *s > from).find(|s| {
+            self.entries
+                .iter()
+                .any(|n| n.serial == *s && n.key == note.key && n.key != DISABLED)
+        });
+        if let Some(serial) = same_action
+            && let Some(earlier) = self.entries.iter_mut().find(|n| n.serial == serial)
+        {
+            earlier.take_in(note);
+            return serial;
+        }
         self.serials += 1;
         let serial = self.serials;
         let text = note.sentences.join(" ");
@@ -454,6 +513,25 @@ impl NotificationLog {
             }
         }
         serial
+    }
+
+    /// Marks the start of an action: the toasts it says until [`Self::end_action`] are its own
+    /// ([`Self::said_in_action`], [`Self::push`]). An action run inside another is part of it. Returns what
+    /// [`Self::end_action`] restores.
+    pub(crate) fn begin_action(&mut self) -> Option<u64> {
+        let outer = self.action_from;
+        self.action_from = Some(outer.unwrap_or(self.serials));
+        outer
+    }
+
+    /// Marks the end of the action [`Self::begin_action`] began, restoring `outer`.
+    pub(crate) fn end_action(&mut self, outer: Option<u64>) {
+        self.action_from = outer;
+    }
+
+    /// Whether the action on hand has said a toast.
+    pub(crate) fn said_in_action(&self) -> bool {
+        self.action_from.is_some_and(|from| self.serials > from)
     }
 
     /// Ends the newest notification with `sentence` and offers `offer` after its own: what one step says in one toast
@@ -586,6 +664,35 @@ mod tests {
         assert!(log.dismiss(4));
         assert!(!log.dismiss(4));
         assert_eq!(texts(&log), ["c", "e"]);
+    }
+
+    /// Within one action a later toast of a key it said already adds its sentences to that toast, its Undo renewing the
+    /// earlier's offers that went with the step (Keep); a refusal replaces; after the action a toast of the key
+    /// replaces again.
+    #[test]
+    fn a_later_toast_of_the_same_action_adds_to_the_earlier() {
+        let mut log = NotificationLog::default();
+        let undo = |cursor| Offer::undo(Validity::Undo { epoch: 1, cursor, rev: 1 });
+        let keep = Offer::new("keep_tag", "Keep".into(), Validity::Undo { epoch: 1, cursor: 1, rev: 1 }, Run::Undo);
+        let outer = log.begin_action();
+        let pasted = log.push(Note::new("edit", "Pasted: -1041K1 is unbound.".into()).offering([Some(undo(1)), Some(keep)]));
+        log.push(Note::new("edit", "Interruption point 0V continues 0V.".into()).offering([Some(undo(2))]));
+        let toast = log.newest_visible().expect("the toast");
+        assert_eq!(toast.serial, pasted, "one toast");
+        assert_eq!(toast.text, "Pasted: -1041K1 is unbound. Interruption point 0V continues 0V.");
+        assert_eq!(toast.actions(), ["undo", "keep_tag"]);
+        assert!(
+            toast.offers.iter().all(|o| o.validity == Validity::Undo { epoch: 1, cursor: 2, rev: 1 }),
+            "both follow the step as it stands: {:?}",
+            toast.offers
+        );
+        log.push(Note::new(DISABLED, "a".into()));
+        log.push(Note::new(DISABLED, "b".into()));
+        assert_eq!(log.newest_visible().map(|n| n.text.as_str()), Some("b"), "a refusal replaces");
+        log.end_action(outer);
+        log.push(Note::new("edit", "Placed -K1.".into()));
+        let edits: Vec<&str> = log.visible().iter().filter(|n| n.key == "edit").map(|n| n.text.as_str()).collect();
+        assert_eq!(edits, ["Placed -K1."], "the next action's toast replaces");
     }
 
     #[test]

@@ -11,8 +11,9 @@ pub(super) enum Resolved {
     To(Uuid),
     /// It stays as it is.
     Keep,
-    /// It names nothing; the notice says why when it is cleared.
-    Nothing(Option<Text>),
+    /// It names nothing; when it is cleared, the notice names the structure this project lacks by its path, else the
+    /// record it named.
+    Nothing(Option<String>),
 }
 
 /// Library copies by (kind, copy ID).
@@ -170,12 +171,7 @@ impl Insertion<'_> {
             // A node the project lacks leaves the slot empty: a page then follows its section, anything else its page.
             Kind::StructureNode => match plan.nodes.get(&old) {
                 Some((Some(node), _)) => Resolved::To(*node),
-                Some((None, path)) if decl.from == Kind::Page => {
-                    Resolved::Nothing(Some(text!("notice-paste-structure-gone-page", path.to_string())))
-                }
-                Some((None, path)) => {
-                    Resolved::Nothing(Some(text!("notice-paste-structure-gone", path.to_string())))
-                }
+                Some((None, path)) => Resolved::Nothing(Some(path.to_string())),
                 None => Resolved::Nothing(None),
             },
             Kind::ExternalRef
@@ -401,7 +397,7 @@ impl Insertion<'_> {
     /// Reads the records: kind, schema version, distinct IDs. Returns each record's index in [`Insertion::all`],
     /// kind and source ID; a page item of a kind this version does not know is left out here (before any ID is
     /// minted), with its notice.
-    fn records(&self) -> Result<(Vec<RecordAt>, Vec<Text>), CmdError> {
+    fn records(&self, tx: &TxBuilder<'_>) -> Result<(Vec<RecordAt>, Vec<Text>), CmdError> {
         let records = &self.fragment.records;
         if records.is_empty() && !self.has_pages() {
             return Err(self.invalid(format!("{}/records", self.prefix), text!("refusal-paste-empty")));
@@ -472,21 +468,18 @@ impl Insertion<'_> {
             if !seen.insert(id) {
                 return Err(self.invalid(&at, text!("refusal-params-record-twice")));
             }
+            // A page item left out, named by the page it stands on.
             if let Record::PageItem(item) = &record {
-                if matches!(item.kind, PageItemKind::Unknown(_)) {
-                    notices.push(text!("notice-paste-unknown-item"));
-                    continue;
-                }
-                if matches!(item.kind, PageItemKind::Image(_)) {
-                    notices.push(text!("notice-paste-image"));
-                    continue;
-                }
-                if matches!(item.kind, PageItemKind::SurfaceView(_)) {
-                    notices.push(text!("notice-paste-surface-view"));
-                    continue;
-                }
-                if matches!(item.kind, PageItemKind::Underlay(_)) {
-                    notices.push(text!("notice-paste-underlay"));
+                let page = || named(tx, Kind::Page, item.page.as_uuid());
+                let left_out = match item.kind {
+                    PageItemKind::Unknown(_) => Some(text!("notice-paste-unknown-item", page())),
+                    PageItemKind::Image(_) => Some(text!("notice-paste-image", page())),
+                    PageItemKind::SurfaceView(_) => Some(text!("notice-paste-surface-view", page())),
+                    PageItemKind::Underlay(_) => Some(text!("notice-paste-underlay", page())),
+                    _ => None,
+                };
+                if let Some(text) = left_out {
+                    notices.push(text);
                     continue;
                 }
             }
@@ -804,7 +797,7 @@ impl Insertion<'_> {
                 ),
             ));
         }
-        let (keys, skipped_items) = self.records()?;
+        let (keys, skipped_items) = self.records(tx)?;
         let (page, grid, steps, fit) = self.place(tx)?;
         let (copies, embed) = self.copies(tx)?;
         let nodes = self.nodes(tx)?;
@@ -847,6 +840,9 @@ impl Insertion<'_> {
         let mut new_pages: BTreeMap<Uuid, PageType> = BTreeMap::new();
         // Effects 3 and 4 on each record's JSON, then the typed record.
         let mut typed: Vec<(usize, Uuid, Record)> = Vec::with_capacity(keys.len());
+        // What a cleared reference left unbound and what it named, by the kinds of the two; said after the records,
+        // one notice per pair of kinds, so that no kind hides behind another's count.
+        let mut unbound: BTreeMap<(Kind, Kind), Vec<(ew_l10n::TextArg, ew_l10n::TextArg)>> = BTreeMap::new();
         for &i in &minted {
             let (record_index, kind, old) = keys[i];
             let at = self.pointer(record_index);
@@ -861,7 +857,7 @@ impl Insertion<'_> {
             if let Some(id) = v.get_mut("id") {
                 *id = Value::from(plan.ids[&(kind, old)].hyphenated().to_string());
             }
-            let mut unresolved: Vec<(Vec<Step>, &LinkDecl, Uuid, Option<Text>)> = Vec::new();
+            let mut unresolved: Vec<(Vec<Step>, &LinkDecl, Uuid, Option<String>)> = Vec::new();
             for decl in LINKS.iter().filter(|d| d.from == kind) {
                 for (path, target) in occurrences(&v, decl.field) {
                     match self.resolve(tx, &plan, decl, target) {
@@ -877,7 +873,7 @@ impl Insertion<'_> {
             }
             // Later list elements first, so the earlier paths stay valid.
             unresolved.sort_by(|a, b| b.0.cmp(&a.0));
-            let mut parent_cleared = false;
+            let mut parent_cleared = None;
             for (path, decl, target, why) in unresolved {
                 let cleared = (decl.policy != Policy::Cascade)
                     .then(|| cleared(&v, &path, decl.policy))
@@ -894,19 +890,21 @@ impl Insertion<'_> {
                     ));
                 };
                 v = next;
+                // Each end named as the project names it where it holds it (`channel 0 of -1041K1`, `-201K1-Q1`).
                 if decl.from == Kind::Device && decl.field == "parent" {
-                    parent_cleared = true;
+                    parent_cleared = Some(named(tx, Kind::Device, target));
+                } else if let Some(path) = why {
+                    let text = if kind == Kind::Page {
+                        text!("notice-paste-structure-gone-page", named(tx, kind, old), path)
+                    } else {
+                        text!("notice-paste-structure-gone", named(tx, kind, old), path)
+                    };
+                    notice(text, &mut notices);
                 } else {
-                    notice(
-                        why.unwrap_or_else(|| {
-                            text!(
-                                "notice-paste-reference-cleared",
-                                crate::words::kind_words(kind),
-                                crate::words::kind_words(decl.to)
-                            )
-                        }),
-                        &mut notices,
-                    );
+                    unbound
+                        .entry((kind, decl.to))
+                        .or_default()
+                        .push((named(tx, kind, old), named(tx, decl.to, target)));
                 }
             }
             let mut record = Record::from_value(v).map_err(|e| {
@@ -919,7 +917,7 @@ impl Insertion<'_> {
             if let Record::PageItem(item) = &record
                 && item.kind.wire_marker().is_some_and(|m| m.connections.is_empty())
             {
-                notice(text!("notice-paste-marker"), &mut notices);
+                notice(text!("notice-paste-marker", named(tx, Kind::Page, item.page.as_uuid())), &mut notices);
                 continue;
             }
             match &mut record {
@@ -927,10 +925,10 @@ impl Insertion<'_> {
                     new_pages.insert(p.id.as_uuid(), p.kind.clone());
                 }
                 Record::Device(d) => {
-                    if parent_cleared {
+                    if let Some(parent) = parent_cleared {
                         // The printed tag of the record before the paste clears its counter.
                         notice(
-                            text!("notice-paste-child", ew_derive::text::letter_counter_tag(&d.tag)),
+                            text!("notice-paste-child", ew_derive::text::letter_counter_tag(&d.tag), parent),
                             &mut notices,
                         );
                         d.position = None;
@@ -988,6 +986,20 @@ impl Insertion<'_> {
                 _ => {}
             }
             typed.push((record_index, old, record));
+        }
+        for mut pairs in unbound.into_values() {
+            let text = if pairs.len() == 1
+                && let Some((record, target)) = pairs.pop()
+            {
+                text!("notice-paste-reference-cleared", record, target)
+            } else {
+                let each = pairs
+                    .into_iter()
+                    .map(|(record, target)| text!("notice-paste-unbound-from", record, target).into())
+                    .collect();
+                text!("notice-paste-references-cleared", few(each))
+            };
+            notice(text, &mut notices);
         }
         // Effect 1: the copies the project does not hold, in this transaction.
         for doc in embed {
@@ -1106,11 +1118,12 @@ impl Insertion<'_> {
             for (p, wires) in &open {
                 gone.extend(wires.iter().map(|c| (Kind::Connection, c.cast())));
                 let on = crate::words::page(tx, *p);
+                let named: Vec<ew_l10n::TextArg> = wires.iter().map(|c| crate::words::wire(tx, *c).into()).collect();
                 notice(
                     if wires.len() == 1 {
-                        text!("notice-paste-moved-wire-removed", on)
+                        text!("notice-paste-moved-wire-removed", few(named), on)
                     } else {
-                        text!("notice-paste-moved-wires-removed", wires.len().to_string(), on)
+                        text!("notice-paste-moved-wires-removed", few(named), on)
                     },
                     &mut notices,
                 );
@@ -1243,6 +1256,20 @@ fn named(tx: &TxBuilder<'_>, kind: Kind, id: Uuid) -> ew_l10n::TextArg {
     } else {
         crate::words::kind_words(kind)
     }
+}
+
+/// The most things a notice names before it counts the rest.
+const NAMED_FEW: usize = 3;
+
+/// Things a notice names: all of them in a sentence (`a, b and c`), or the first [`NAMED_FEW`] and how many more where
+/// that is more than one.
+fn few(mut items: Vec<ew_l10n::TextArg>) -> ew_l10n::TextArg {
+    if items.len() <= NAMED_FEW + 1 {
+        return crate::words::and_list(items);
+    }
+    let more = items.len() - NAMED_FEW;
+    items.truncate(NAMED_FEW);
+    text!("notice-words-and-more", crate::words::comma_list(items), more.to_string()).into()
 }
 
 /// Drops a record's import lineage (`source_ref`): a pasted record is new, not imported, so its lineage is not a

@@ -226,7 +226,11 @@ fn the_paste_names_the_wires_it_removes_on_the_old_page() {
         .iter()
         .map(ew_api::Text::english)
         .collect();
-    let said = format!("{left} wires on page 102 that ended at the moved devices are removed");
+    // Each wire by its number, the first three and how many more.
+    let said = format!(
+        "wire 102.1, wire 102.2, wire 102.6 and {} more on page 102, which ended at the moved devices, are removed",
+        left - 3
+    );
     assert!(notices.contains(&said), "{notices:?}");
 }
 

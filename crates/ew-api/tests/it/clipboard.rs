@@ -691,7 +691,7 @@ fn a_child_whose_parent_is_not_copied() {
             .outcome
             .notices
             .iter()
-            .any(|n| n.english() == "-Q2 was a child of a device that was not copied"),
+            .any(|n| n.english() == "-Q2 was a child of -201K1, which was not copied"),
         "{:?}",
         receipt.outcome.notices
     );
@@ -912,7 +912,7 @@ fn structure_rebinds_by_path_and_alias_or_clears() {
             .outcome
             .notices
             .iter()
-            .any(|n| n.english() == "structure +FLD is not in this project: inherits the page"),
+            .any(|n| n.english() == "a device takes its page's structure: structure +FLD is not in this project"),
         "{:?}",
         receipt.outcome.notices
     );
@@ -1269,7 +1269,7 @@ fn cb_items_an_unknown_page_item_is_skipped_on_copy_and_on_paste() {
             .outcome
             .notices
             .iter()
-            .any(|n| n.english() == "a page item of a kind this version does not know was left out"),
+            .any(|n| n.english() == "an item on page 101 of a kind this version does not know was left out"),
         "{:?}",
         receipt.outcome.notices
     );
@@ -1335,7 +1335,7 @@ fn cb_items_a_structure_box_keeps_its_external_in_its_own_project_only() {
             .outcome
             .notices
             .iter()
-            .any(|n| n.english() == "structure +UP is not in this project: inherits the page"),
+            .any(|n| n.english() == "a structure box takes its page's structure: structure +UP is not in this project"),
         "{:?}",
         receipt.outcome.notices
     );
@@ -1344,7 +1344,7 @@ fn cb_items_a_structure_box_keeps_its_external_in_its_own_project_only() {
             .outcome
             .notices
             .iter()
-            .any(|n| n.english().contains("external") && n.english().contains("cleared")),
+            .any(|n| n.english() == "in the copy, a structure box is unbound: an external reference is not in it"),
         "{:?}",
         receipt.outcome.notices
     );

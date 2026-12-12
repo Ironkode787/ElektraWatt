@@ -38,9 +38,11 @@ fn the_picker_puts_a_terminal_on_a_new_strip_when_the_project_has_none() {
     choose(&mut s, "EW-GEN-TRM-1");
     assert!(s.picker().is_none(), "no strip chooser");
     assert_eq!(s.tool().name(), "place");
-    assert_eq!(
-        toast(&s),
-        "The terminal goes on a new terminal strip: click where it is to stand."
+    // After what made the strip said, in one toast.
+    assert!(
+        toast(&s).ends_with("The terminal goes on a new terminal strip: click where it is to stand."),
+        "{}",
+        toast(&s)
     );
     let ghost = &state(&s)["canvas"]["ghost"];
     assert_eq!(ghost["target"], "terminal", "{ghost}");

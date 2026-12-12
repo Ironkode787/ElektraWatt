@@ -1424,7 +1424,7 @@ fn a_block_title_that_reads_as_a_kind_code_stays_as_typed() {
 /// "0.5" and the Dutch window writes "0,5", as the rule messages do (`DECIMAL`).
 #[test]
 fn a_misfit_sentence_writes_its_sizes_in_the_windows_language() {
-    let args = ["1", "0.5", "1.5", "7", "2.5"]
+    let args = ["1", "0.5", "1.5", "7", "2.5 mm²"]
         .into_iter()
         .map(|a| ew_api::TextArg::Plain(a.to_owned()))
         .collect();

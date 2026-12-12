@@ -1164,7 +1164,7 @@ impl Area<State> {
                 landed.side.unwrap_or_default(),
             ],
         );
-        if self.notes.newest_serial() > self.tools.notes_before {
+        if self.notes.said_in_action() {
             self.notes.extend_newest(text, None);
         } else {
             self.notes.push(Note::new("terminal_turned", text));
@@ -1214,7 +1214,7 @@ impl Area<State> {
             vec![("project.wire_numbers", json!({ "on": true }))],
         );
         // A toast this step said already (a placement's, Route's) ends with it; else it is a toast of its own.
-        if self.notes.newest_serial() > self.tools.notes_before {
+        if self.notes.said_in_action() {
             self.notes.extend_newest(text, show);
         } else {
             self.notes.push(Note::new("wire_numbers", text).offering([show]));

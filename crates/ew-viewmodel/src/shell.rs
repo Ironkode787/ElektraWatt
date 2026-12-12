@@ -1289,7 +1289,7 @@ impl ShellModel {
         let before = self.epoch_rev();
         // The context before the action is kept for the history entries it commits.
         let context = self.take_context();
-        self.tools.notes_before = self.notes.newest_serial();
+        let outer = self.notes.begin_action();
         // The dialog a button of it answers with this action closes when the action is done and leaves it as it was;
         // refused, it stays with the refusal in words (`run_said`).
         let answered = self.answered_dialog(action);
@@ -1327,6 +1327,7 @@ impl ShellModel {
         self.lens_mut::<parts::State>().sync_library_copy();
         // The live region's selection words follow the revision.
         self.sync_selection_announcement();
+        self.notes.end_action(outer);
         outcome
     }
 }
