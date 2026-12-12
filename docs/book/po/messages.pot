@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: ElektraWatt User Guide\n"
-"POT-Creation-Date: 2026-12-12T20:50:01+01:00\n"
+"POT-Creation-Date: 2026-12-12T21:00:34+01:00\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -857,11 +857,11 @@ msgstr ""
 msgid ""
 "Wire colour and standard wire size tables come directly from the project's "
 "**Colour profile** and **Size profile**. A project made from a company "
-"standard with a profile has them on page 3, after the table of contents. In "
-"another project, choose **Output ▸ Lists ▸ Wire colours and sizes…** (or "
-"right-click the cover page and choose **Wire colours and sizes…**) to place "
-"the tables on the cover page or on a dedicated report page (see [Wire colour "
-"and size standard "
+"standard of this version with a profile has them on page 3, after the table "
+"of contents. In another project, choose **Output ▸ Lists ▸ Wire colours and "
+"sizes…** (or right-click the cover page and choose **Wire colours and "
+"sizes…**) to place the tables on the cover page or on a dedicated report "
+"page (see [Wire colour and size standard "
 "tables](../how-to/start-a-project.md#wire-colour-and-size-standard-tables))."
 msgstr ""
 
@@ -2914,20 +2914,22 @@ msgstr ""
 
 #: src/how-to/start-a-project.md:117
 msgid ""
-"A project made from a company standard with a colour or size profile has the "
-"tables on a page of their own, page 3, after the table of contents (the "
-"reports step of the wizard lists it). **Output ▸ Lists ▸ Wire colours and "
-"sizes…** shows them. A project without them asks where to place them (or "
+"A company standard the wizard makes from this version on, with a colour or "
+"size profile, gives its new projects the tables on a page of their own, page "
+"3, after the table of contents (the reports step of the wizard lists it); a "
+"standard made with an earlier version, and a project made from one, have no "
+"such page until you add it. **Output ▸ Lists ▸ Wire colours and sizes…** "
+"shows the tables. A project without them asks where to place them (or "
 "right-click the cover page and choose **Wire colours and sizes…**):"
 msgstr ""
 
-#: src/how-to/start-a-project.md:122
+#: src/how-to/start-a-project.md:123
 msgid ""
 "**On the cover page**: choose **Cover page** and press **Create**; EW draws "
 "the three formatted tables and note on the front page."
 msgstr ""
 
-#: src/how-to/start-a-project.md:124
+#: src/how-to/start-a-project.md:125
 msgid ""
 "**On a dedicated report page**: choose **Separate report page**, enter the "
 "starting folio number, and press **Create** so the colour and size rows "
@@ -2935,7 +2937,7 @@ msgid ""
 "command line with `ew export report --kind profile_tables`)."
 msgstr ""
 
-#: src/how-to/start-a-project.md:128
+#: src/how-to/start-a-project.md:129
 msgid ""
 "Because the block reads the project's **Colour profile** and **Size "
 "profile**, any change to either profile updates the printed tables "
@@ -2944,11 +2946,11 @@ msgid ""
 "project never adds the tables by itself."
 msgstr ""
 
-#: src/how-to/start-a-project.md:132
+#: src/how-to/start-a-project.md:133
 msgid "Text styles"
 msgstr ""
 
-#: src/how-to/start-a-project.md:134
+#: src/how-to/start-a-project.md:135
 msgid ""
 "Every text on a drawing prints in a text style: device tags in **Device "
 "tag**, wire numbers in **Wire marker**, the number beside a terminal in "
@@ -2958,7 +2960,7 @@ msgid ""
 "the style prints and has:"
 msgstr ""
 
-#: src/how-to/start-a-project.md:139
+#: src/how-to/start-a-project.md:140
 msgid ""
 "**Typeface**: Standard (Noto Sans), Narrow (Noto Sans Condensed), Mono (Noto "
 "Sans Mono, every character equally wide) or Technical drawing (Routed "
@@ -2968,7 +2970,7 @@ msgid ""
 "bold: with it, **B** is off and the style prints regular."
 msgstr ""
 
-#: src/how-to/start-a-project.md:143
+#: src/how-to/start-a-project.md:144
 msgid ""
 "**Height**: the height of a capital letter on paper, in millimetres, as "
 "drawing standards give a text's size. Type a value, or choose one of the "
@@ -2977,17 +2979,17 @@ msgid ""
 "project then warns about it too."
 msgstr ""
 
-#: src/how-to/start-a-project.md:146
+#: src/how-to/start-a-project.md:147
 msgid "**B**: bold."
 msgstr ""
 
-#: src/how-to/start-a-project.md:147
+#: src/how-to/start-a-project.md:148
 msgid ""
 "A sample in the style, in proportion to the others, and **Reset**, which "
 "brings the style back to what a new project has."
 msgstr ""
 
-#: src/how-to/start-a-project.md:150
+#: src/how-to/start-a-project.md:151
 msgid ""
 "Above the styles, **Standard typeface** says what prints the Standard "
 "typeface. **Choose a font file…** takes a TrueType or OpenType file (`.ttf`, "
@@ -3000,7 +3002,7 @@ msgid ""
 "takes it back."
 msgstr ""
 
-#: src/how-to/start-a-project.md:157
+#: src/how-to/start-a-project.md:158
 msgid ""
 "A change shows on the open page at once and is one step of **Undo**. "
 "**Standard sizes** gives every style the height a new project has and keeps "
@@ -3010,7 +3012,7 @@ msgid ""
 "from it."
 msgstr ""
 
-#: src/how-to/start-a-project.md:162
+#: src/how-to/start-a-project.md:163
 msgid ""
 "The warning \"Wire annotation prints 0.94 mm high, too small to read on "
 "paper\" opens **Text styles** at that style when you open it in Messages "
@@ -3018,35 +3020,35 @@ msgid ""
 "step."
 msgstr ""
 
-#: src/how-to/start-a-project.md:165
+#: src/how-to/start-a-project.md:166
 msgid ""
 "A free text has its own **Style** in its Properties, chosen by name, and its "
 "own **Height** for that one text. The Properties of a text or a device also "
 "say which style it prints in, with **Change styles…** beside it."
 msgstr ""
 
-#: src/how-to/start-a-project.md:168
+#: src/how-to/start-a-project.md:169
 msgid "The check level"
 msgstr ""
 
-#: src/how-to/start-a-project.md:170
+#: src/how-to/start-a-project.md:171
 msgid ""
 "Before drawings go out, the program checks them. The check level says how "
 "strict that check is:"
 msgstr ""
 
-#: src/how-to/start-a-project.md:172
+#: src/how-to/start-a-project.md:173
 msgid ""
 "**Pre-delivery**: what must be right before drawings go out, such as an "
 "interruption point without its partner on another page. A few tidiness "
 "checks are left out, such as a structure code with a separator in it."
 msgstr ""
 
-#: src/how-to/start-a-project.md:174
+#: src/how-to/start-a-project.md:175
 msgid "**Full**: every check, the tidiness checks too."
 msgstr ""
 
-#: src/how-to/start-a-project.md:176
+#: src/how-to/start-a-project.md:177
 msgid ""
 "While you draw, the Messages panel shows every check whatever the level. A "
 "project made with an earlier version may have the level **Drafting**: it "
@@ -3054,7 +3056,7 @@ msgid ""
 "Full."
 msgstr ""
 
-#: src/how-to/start-a-project.md:179
+#: src/how-to/start-a-project.md:180
 msgid ""
 "The wizard's step **Reports and checks** sets it for a company standard, and "
 "**Create the company standard** writes it. In a project (or an open company "

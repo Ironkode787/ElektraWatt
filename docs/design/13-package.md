@@ -193,8 +193,8 @@ V1.0: not released", so that a page of the shop never passes for a released one.
 
 ### 8.5 Where it is in the window
 
-**Output ▸ Workshop ▸ Package…** (`package.export`), the last command of the Workshop group and its second large one,
-with the icon of a parcel. Its tooltip: "One file for the workshop: the drawings, the lists, the label files and the
+**Output ▸ Workshop ▸ Package…** (`package.export`), the last command of the Workshop group, a small one under
+Drilling…, with the icon of a parcel. Its tooltip: "One file for the workshop: the drawings, the lists, the label files and the
 drawings for drilling". Greyed in a project without pages: "This project has no pages yet".
 
 The dialog **"Package for the workshop"** has two panes, so that what the check found is always in view; it is as
