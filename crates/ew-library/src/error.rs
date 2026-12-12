@@ -113,8 +113,8 @@ pub enum FormatError {
     Invalid {
         /// The item.
         item: Uuid,
-        /// The encoding's error.
-        error: ew_schema::SchemaError,
+        /// The encoding's error (boxed: it is the largest a registry operation returns).
+        error: Box<ew_schema::SchemaError>,
     },
     /// A document with no canonical record line, with the writer's message.
     Record(String),
@@ -153,7 +153,9 @@ impl fmt::Display for FormatError {
                 f,
                 "item {item} has a line in its shard that this reader cannot type (a newer format?); it is not replaced"
             ),
-            FormatError::Key(key) => write!(f, "library key \"{key}\": use 1 to 64 of a-z, 0-9, '.', '_', '-'"),
+            FormatError::Key(key) => {
+                write!(f, "library key \"{key}\": use 1 to 64 of a-z, 0-9, '.', '_', '-'")
+            }
             FormatError::NameLicence => f.write_str("a library needs a name and a licence"),
             FormatError::NotEmpty(dir) => write!(f, "{} is not empty", dir.display()),
         }

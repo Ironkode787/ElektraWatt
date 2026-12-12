@@ -255,16 +255,31 @@ fn eplan_symbol_inputs() {
         &[
             ("billion-laughs.xml", DECLARED),
             ("depth-10000.xml", DEPTH),
-            ("element-of-200000-attributes.xml", "input exceeds the XML attributes per element limit of 256"),
+            (
+                "element-of-200000-attributes.xml",
+                "input exceeds the XML attributes per element limit of 256",
+            ),
             (
                 "entry-parent.edz",
                 "The EPLAN archive has unsafe or duplicate member names.",
             ),
             ("external-entity.xml", DECLARED),
-            ("parts-pins-over-the-budget.xml", "input exceeds the graphics per import limit of 65536"),
-            ("ratio-over-200.edz", "input exceeds the archive entry expansion ratio limit of 200"),
-            ("seven-zip-dictionary-4-gib.edz", "input exceeds the expanded archive size limit of 67108864"),
-            ("seven-zip-entries-over-the-limit.edz", "input exceeds the archive entry count limit of 4096"),
+            (
+                "parts-pins-over-the-budget.xml",
+                "input exceeds the graphics per import limit of 65536",
+            ),
+            (
+                "ratio-over-200.edz",
+                "input exceeds the archive entry expansion ratio limit of 200",
+            ),
+            (
+                "seven-zip-dictionary-4-gib.edz",
+                "input exceeds the expanded archive size limit of 67108864",
+            ),
+            (
+                "seven-zip-entries-over-the-limit.edz",
+                "input exceeds the archive entry count limit of 4096",
+            ),
         ],
         |name, bytes| match ew_api::symbols::import_eplan(bytes, name, "hostile") {
             Ok(drafts) => format!("imported {} drafts", drafts.len()),
@@ -329,17 +344,17 @@ fn xlsx_parts_tables() {
             ),
             (
                 "entry-absolute.xlsx",
-                "malformed input: not a readable XLSX workbook: the archive entry name is an absolute path: `/x`",
+                "malformed input: not a readable XLSX workbook: the archive entry name is an absolute path: “/x”",
             ),
             (
                 "entry-drive.xlsx",
                 "malformed input: not a readable XLSX workbook: the archive entry name contains ':' (a drive \
-                 path): `C:x`",
+                 path): “C:x”",
             ),
             (
                 "entry-parent.xlsx",
                 "malformed input: not a readable XLSX workbook: the archive entry name leads out of the archive \
-                 (`..`): `../../x`",
+                 (`..`): “../../x”",
             ),
             (
                 "external-entity.xlsx",

@@ -978,7 +978,9 @@ impl Registry {
             let kinds = crate::record::kind_dirs().into_iter().map(|(_, k)| k);
             for kind in kinds.chain([Kind::Manufacturer]) {
                 for p in shards.get(&ShardKey::of(kind, item)).into_iter().flatten() {
-                    let (entries, _, _) = self.load_file(lib, p).map_err(|m| LibraryError::Format(FormatError::Shard(m)))?;
+                    let (entries, _, _) = self
+                        .load_file(lib, p)
+                        .map_err(|m| LibraryError::Format(FormatError::Shard(m)))?;
                     if let Some(e) = entries.into_iter().find(|e| e.item == item) {
                         found = Some(e.doc);
                         break;
@@ -1110,9 +1112,7 @@ impl Registry {
         // The new lines by shard, checked before anything is locked or read.
         let mut incoming: Incoming = BTreeMap::new();
         for doc in docs {
-            let kind = doc
-                .kind()
-                .ok_or(LibraryError::Format(FormatError::UnknownKind))?;
+            let kind = doc.kind().ok_or(LibraryError::Format(FormatError::UnknownKind))?;
             let (lib_id, item, version) =
                 identity(doc).ok_or(LibraryError::Format(FormatError::NoIdentity))?;
             if lib_id != library {
@@ -1122,8 +1122,12 @@ impl Registry {
                     library,
                 }));
             }
-            doc.validate()
-                .map_err(|error| LibraryError::Format(FormatError::Invalid { item, error }))?;
+            doc.validate().map_err(|error| {
+                LibraryError::Format(FormatError::Invalid {
+                    item,
+                    error: Box::new(error),
+                })
+            })?;
             let line = record_line(doc).map_err(|m| LibraryError::Format(FormatError::Record(m)))?;
             let shard = incoming.entry(ShardKey::of(kind, item)).or_default();
             if shard.insert(item, Some((version, line))).is_some() {
@@ -1183,7 +1187,8 @@ impl Registry {
         incoming: Incoming,
     ) -> Result<WriteReport, LibraryError> {
         // The manifest on disk now, not the one of the open: another writer may have written since.
-        let base = open_manifest(dir, &self.limits).map_err(|m| LibraryError::Format(FormatError::Manifest(m)))?;
+        let base =
+            open_manifest(dir, &self.limits).map_err(|m| LibraryError::Format(FormatError::Manifest(m)))?;
         if base.id != self.libs[i].info.id {
             return Err(LibraryError::Format(FormatError::ManifestOtherLibrary));
         }
