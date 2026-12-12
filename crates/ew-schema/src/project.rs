@@ -24,7 +24,7 @@ use crate::proxy::{AspectS, Dec3S, IdentS, LangTagS, MlTextS, NmS, UuidS};
 use crate::revision::LabelFormat;
 use crate::set::Set;
 use crate::text_style::TextStyleSpec;
-use crate::track::{invalid, malformed, open_enum};
+use crate::track::{caused, malformed, open_enum};
 use crate::value::{AnyId, Date, PartRef, Quantity, Sha256, SourceRef, StructureAssignment};
 
 // ---------------------------------------------------------------------------------------------------------
@@ -1323,7 +1323,7 @@ fn de_structure_aspect<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Ope
     if matches!(aspect, Open::Known(Aspect::Product)) {
         return malformed(
             "product",
-            invalid("the product aspect is the device tree and never a structure node (doc 03 §5)"),
+            caused(crate::Cause::Value(crate::ValueCause::ProductAspect)),
             Value::String("product".into()),
             Open::Unknown,
         );

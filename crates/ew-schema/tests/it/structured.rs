@@ -80,14 +80,19 @@ fn expect_malformed(line: &str, path: &str, variant: &str) {
     );
 }
 
+/// The record `line` is refused at `path`: by a reader's message, or by its own cause (a value of no variant's shape).
 fn expect_invalid(line: &str, path: &str) {
     match record_err(line) {
-        SchemaError::Invalid { path: p, .. } => assert_eq!(p, path, "{line}"),
+        SchemaError::Invalid { path: p, .. } | SchemaError::Cause { path: p, .. } => {
+            assert_eq!(p, path, "{line}")
+        }
         other => panic!("expected Invalid at {path}, got {other:?}: {line}"),
     }
     let value = parse_value(line).unwrap();
     match Record::load(value) {
-        Err(SchemaError::Invalid { path: p, .. }) => assert_eq!(p, path, "{line}"),
+        Err(SchemaError::Invalid { path: p, .. } | SchemaError::Cause { path: p, .. }) => {
+            assert_eq!(p, path, "{line}")
+        }
         other => panic!("the loader must fail with Invalid at {path}, got {other:?}: {line}"),
     }
 }

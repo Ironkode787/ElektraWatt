@@ -906,7 +906,7 @@ mod tests {
         // A value that is no JSON is said once, in the JSON reader's words.
         assert_eq!(
             parse(FieldType::List(Box::new(FieldType::Text)), "x").map_err(|e| e.why("x").english()),
-            Err("not valid JSON at line 1 column 1".to_owned())
+            Err("this is no readable JSON text (line 1, column 1)".to_owned())
         );
         // A length an import or a split made shows two decimals, as every sheet shows a length.
         assert_eq!(

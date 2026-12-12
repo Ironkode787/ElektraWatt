@@ -132,6 +132,16 @@ pub enum ValueCause {
     Digest(String),
     /// A conflict record of no shape a conflict has.
     ConflictShape,
+    /// A structure node of the product aspect, which is the device tree and never a node (doc 03 §5).
+    ProductAspect,
+    /// A value of a closed or open choice that is neither the choice's name nor an object of one member.
+    NotAVariant,
+    /// A PLC map that is neither an expression nor a list.
+    NotAMap,
+    /// A pin map that is neither a pattern nor a list of pin designations.
+    NotAPinMap,
+    /// A library document that is no object.
+    NotADocument,
 }
 
 thread_local! {
@@ -175,6 +185,13 @@ impl fmt::Display for ValueCause {
                 "a conflict record holds `base` (an object), `ours` and `theirs` (objects or \"deleted\"), or \
                  `kind` \"file\" with `path`, `side` and `lines`",
             ),
+            ValueCause::ProductAspect => {
+                f.write_str("the product aspect is the device tree and never a structure node (doc 03 §5)")
+            }
+            ValueCause::NotAVariant => f.write_str("expected a variant name or a one-member object"),
+            ValueCause::NotAMap => f.write_str("expected a map expression or a list"),
+            ValueCause::NotAPinMap => f.write_str("expected a pin pattern or a list of pin designations"),
+            ValueCause::NotADocument => f.write_str("a library document is an object"),
         }
     }
 }

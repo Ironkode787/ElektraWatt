@@ -285,22 +285,26 @@ fn invariant_text(id: &str) -> Option<Text> {
     })
 }
 
-/// A parameter that does not deserialise, by key: the words of **the one function that makes words of a serde error**,
-/// which every place that shows one to a person calls. A type of this workspace that refused the value inside its own
-/// `Deserialize` is worded by its own error first ([`ew_schema::refused_cause`], [`cause_text`]); any other message is
-/// serde's sentence, what it got and the expected value in words where serde names a plain kind (a number by its kind,
-/// not its Rust type), any other part as serde writes it, and a foreign type's own message framed as the reader's
-/// words.
+/// A value that does not deserialise, by key: the words of **the one function that makes words of a serde error**,
+/// which every place that shows one to a person calls. A text that is no JSON says so by its kind (not JSON, or ended
+/// too early) and its place; a type of this workspace that refused the value inside its own `Deserialize` is worded by
+/// its own error ([`ew_schema::refused_cause`], [`cause_text`]); any other message by [`serde_message_text`].
 pub fn serde_error_text(e: &serde_json::Error) -> Text {
+    use serde_json::error::Category;
     let full = e.to_string();
     let at = format!(" at line {} column {}", e.line(), e.column());
     let (body, place) = match full.strip_suffix(&at) {
         Some(body) if e.line() > 0 => (body, Some((e.line(), e.column()))),
         _ => (full.as_str(), None),
     };
-    let words = match ew_schema::refused_cause(body) {
-        Some(cause) => cause_text(&cause),
-        None => serde_message_text(body),
+    let words = match e.classify() {
+        Category::Syntax => text!("refusal-serde-syntax"),
+        Category::Eof => text!("refusal-serde-eof"),
+        Category::Io => text!("refusal-serde-unreadable"),
+        Category::Data => match ew_schema::refused_cause(body) {
+            Some(cause) => cause_text(&cause),
+            None => serde_message_text(body),
+        },
     };
     match place {
         Some((line, column)) => text!("refusal-serde-at", words, line.to_string(), column.to_string()),
@@ -321,100 +325,188 @@ fn clip(s: &str) -> String {
     out
 }
 
-/// [`serde_error_text`] of a message without its position; a value or a name it quotes is clipped ([`clip`]).
+/// The words of a message a reader of another crate gave (serde's sentence of a wrong type, a missing, unknown or
+/// doubled member, an unknown variant, a value out of range): **the one function that words a foreign sentence**, which
+/// every error that carries one calls ([`serde_error_text`], [`params_words`], [`schema_error_text`]). Each part is
+/// worded by key: what was given (a value quoted in curly quotes, clipped by [`clip`]), what belongs there by its kind
+/// or by the names it may be (in curly quotes, joined with the language's "or"). A sentence or a part this function
+/// does not know falls to the one honest sentence, `refusal-serde-unreadable`, never to the reader's own words.
 fn serde_message_text(m: &str) -> Text {
-    let pair = |rest: &str| {
+    serde_sentence(m).unwrap_or_else(|| text!("refusal-serde-unreadable"))
+}
+
+/// [`serde_message_text`] of a sentence it knows every part of; `None` for any other.
+fn serde_sentence(m: &str) -> Option<Text> {
+    fn pair(rest: &str) -> Option<(&str, &str)> {
         rest.rsplit_once(", expected ")
-            .map(|(a, b)| (clip(a), b.to_owned()))
-    };
-    let named = |rest: &str, tail: &str| rest.strip_suffix(tail).map(clip);
+    }
+    let quoted = |rest: &str, tail: &str| rest.strip_suffix(tail).map(clip);
     if let Some((got, want)) = m.strip_prefix("invalid type: ").and_then(pair) {
-        return text!("refusal-serde-invalid-type", serde_got(&got), serde_want(&want));
+        return Some(text!(
+            "refusal-serde-invalid-type",
+            serde_got(got)?,
+            serde_want(want)?
+        ));
     }
     if let Some((got, want)) = m.strip_prefix("invalid value: ").and_then(pair) {
-        return text!("refusal-serde-invalid-value", serde_got(&got), serde_want(&want));
+        return Some(text!(
+            "refusal-serde-invalid-value",
+            serde_got(got)?,
+            serde_want(want)?
+        ));
     }
     if let Some((n, want)) = m.strip_prefix("invalid length ").and_then(pair) {
-        return text!("refusal-serde-invalid-length", n, serde_want(&want));
+        let n = n.bytes().all(|b| b.is_ascii_digit()).then(|| n.to_owned())?;
+        return Some(text!("refusal-serde-invalid-length", n, serde_want(want)?));
     }
     if let Some(rest) = m.strip_prefix("unknown variant `") {
         if let Some((name, want)) = rest.split_once("`, expected ") {
-            return text!("refusal-serde-unknown-variant", clip(name), want);
+            return Some(text!(
+                "refusal-serde-unknown-variant",
+                clip(name),
+                serde_names(want)?
+            ));
         }
-        if let Some(name) = named(rest, "`, there are no variants") {
-            return text!("refusal-serde-unknown-variant-none", name);
-        }
+        return quoted(rest, "`, there are no variants")
+            .map(|n| text!("refusal-serde-unknown-variant-none", n));
     }
     if let Some(rest) = m.strip_prefix("unknown field `") {
         if let Some((name, want)) = rest.split_once("`, expected ") {
-            return text!("refusal-serde-unknown-field", clip(name), want);
+            return Some(text!(
+                "refusal-serde-unknown-field",
+                clip(name),
+                serde_names(want)?
+            ));
         }
-        if let Some(name) = named(rest, "`, there are no fields") {
-            return text!("refusal-serde-unknown-field-none", name);
-        }
+        return quoted(rest, "`, there are no fields").map(|n| text!("refusal-serde-unknown-field-none", n));
     }
-    if let Some(name) = m.strip_prefix("missing field `").and_then(|r| named(r, "`")) {
-        return text!("refusal-serde-missing-field", name);
+    if let Some(name) = m.strip_prefix("missing field `").and_then(|r| quoted(r, "`")) {
+        return Some(text!("refusal-serde-missing-field", name));
     }
-    if let Some(name) = m.strip_prefix("duplicate field `").and_then(|r| named(r, "`")) {
-        return text!("refusal-serde-duplicate-field", name);
+    if let Some(name) = m.strip_prefix("duplicate field `").and_then(|r| quoted(r, "`")) {
+        return Some(text!("refusal-serde-duplicate-field", name));
     }
-    // A type's own message (`Error::custom`): the reader's words, framed as its.
-    text!("refusal-serde-said", clip(m))
+    None
 }
 
-/// What serde got (its `Unexpected`), in words where it is a plain kind.
-fn serde_got(got: &str) -> ew_l10n::TextArg {
-    let value = |prefix: &str| got.strip_prefix(prefix).map(str::to_owned);
-    if let Some(v) = value("string ") {
-        return text!("refusal-serde-got-string", v).into();
+/// What serde got (its `Unexpected`) by key, the value it quotes without serde's backticks or quotes (each key quotes it
+/// in curly quotes); `None` for a kind of value a JSON reader never meets.
+fn serde_got(got: &str) -> Option<ew_l10n::TextArg> {
+    let value = |prefix: &str| {
+        got.strip_prefix(prefix)
+            .and_then(|v| v.strip_prefix('`')?.strip_suffix('`'))
+            .map(clip)
+    };
+    if let Some(v) = got.strip_prefix("string \"").and_then(|v| v.strip_suffix('"')) {
+        // serde writes the text as Rust's debug form: its quotes and backslashes escaped.
+        return Some(
+            text!(
+                "refusal-serde-got-string",
+                clip(&v.replace("\\\"", "\"").replace("\\\\", "\\"))
+            )
+            .into(),
+        );
     }
     if let Some(v) = value("integer ") {
-        return text!("refusal-serde-got-integer", v).into();
+        return Some(text!("refusal-serde-got-integer", v).into());
     }
     if let Some(v) = value("floating point ") {
-        return text!("refusal-serde-got-float", v).into();
+        return Some(text!("refusal-serde-got-float", v).into());
     }
     if let Some(v) = value("boolean ") {
-        return text!("refusal-serde-got-boolean", v).into();
+        let said = if v == "true" {
+            text!("refusal-serde-got-true")
+        } else {
+            text!("refusal-serde-got-false")
+        };
+        return Some(said.into());
     }
     match got {
-        "null" => text!("refusal-serde-got-null").into(),
-        "sequence" => text!("refusal-serde-got-sequence").into(),
-        "map" => text!("refusal-serde-got-map").into(),
-        other => other.into(),
+        "null" | "unit value" => Some(text!("refusal-serde-got-null").into()),
+        "sequence" => Some(text!("refusal-serde-got-sequence").into()),
+        "map" => Some(text!("refusal-serde-got-map").into()),
+        _ => None,
     }
 }
 
-/// What serde expected, in words where it is a plain kind; a Rust type it names alone (`struct NumberingSettings`, a
-/// tagged enum) as the JSON object it reads from.
-fn serde_want(want: &str) -> ew_l10n::TextArg {
+/// What belongs where serde names it by key: a plain kind (a whole number with its range, not its Rust type), a Rust
+/// type it names alone (`struct NumberingSettings`, a tagged enum) as the JSON object it reads from, a type of this
+/// workspace by what its reader expects; `None` for any other.
+fn serde_want(want: &str) -> Option<ew_l10n::TextArg> {
     let rust_object = ["struct ", "internally tagged enum ", "adjacently tagged enum "]
         .iter()
         .any(|p| want.strip_prefix(p).is_some_and(|name| !name.contains(' ')));
-    match want {
-        "u8" | "u16" | "u32" | "u64" | "u128" | "usize" | "i8" | "i16" | "i32" | "i64" | "i128" | "isize" => {
-            text!("refusal-serde-want-whole").into()
-        }
-        "f32" | "f64" => text!("refusal-serde-want-number").into(),
-        "a string" => text!("refusal-serde-want-string").into(),
-        "a boolean" => text!("refusal-serde-want-boolean").into(),
-        "a sequence" => text!("refusal-serde-want-sequence").into(),
-        "a map" => text!("refusal-serde-want-map").into(),
-        _ if rust_object => text!("refusal-serde-want-map").into(),
-        // The types of this workspace, by what their readers expect.
-        ew_ids::ID_EXPECTED => text!("refusal-serde-want-id").into(),
-        ew_mltext::IDENT_EXPECTED => text!("refusal-serde-want-ident").into(),
-        ew_mltext::LANGTAG_EXPECTED => text!("refusal-serde-want-langtag").into(),
-        ew_mltext::MLTEXT_EXPECTED => text!("refusal-serde-want-mltext").into(),
-        ew_rds::ASPECT_EXPECTED => text!("refusal-serde-want-aspect").into(),
-        ew_rds::LETTER_EXPECTED => text!("refusal-serde-want-letter").into(),
-        ew_units::DEC3_EXPECTED => text!("refusal-serde-want-decimal").into(),
-        ew_units::GRID_EXPECTED => text!("refusal-serde-want-grid").into(),
-        ew_units::SAFE_INTEGER_EXPECTED => text!("refusal-serde-want-safe-integer").into(),
-        ew_units::POSE_EXPECTED => text!("refusal-serde-want-pose").into(),
-        other => other.into(),
+    // A tuple, an array or a struct read from a list, of a fixed length (`a tuple of size 2`, `an array of length 2`,
+    // `struct Pose with 2 elements`), by its length.
+    let fixed_length = ["a tuple of size ", "an array of length "]
+        .iter()
+        .find_map(|p| want.strip_prefix(p))
+        .or_else(|| {
+            want.strip_suffix(" elements")?
+                .rsplit_once(" with ")
+                .map(|(_, n)| n)
+        })
+        .filter(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()));
+    if let Some(n) = fixed_length {
+        return Some(text!("refusal-serde-want-length", n).into());
     }
+    let range = |min: i128, max: i128| {
+        Some(text!("refusal-serde-want-range", min.to_string(), max.to_string()).into())
+    };
+    match want {
+        "u8" => range(0, u8::MAX.into()),
+        "u16" => range(0, u16::MAX.into()),
+        "u32" => range(0, u32::MAX.into()),
+        "i8" => range(i8::MIN.into(), i8::MAX.into()),
+        "i16" => range(i16::MIN.into(), i16::MAX.into()),
+        "i32" => range(i32::MIN.into(), i32::MAX.into()),
+        "u64" | "usize" => range(0, ew_units::MAX_SAFE_INTEGER.into()),
+        "i64" | "isize" => range(
+            (-ew_units::MAX_SAFE_INTEGER).into(),
+            ew_units::MAX_SAFE_INTEGER.into(),
+        ),
+        "u128" | "i128" => Some(text!("refusal-serde-want-whole").into()),
+        "f32" | "f64" => Some(text!("refusal-serde-want-number").into()),
+        "a string" | "a borrowed string" | "a character" => Some(text!("refusal-serde-want-string").into()),
+        "a boolean" => Some(text!("refusal-serde-want-boolean").into()),
+        "a sequence" => Some(text!("refusal-serde-want-sequence").into()),
+        "a map" => Some(text!("refusal-serde-want-map").into()),
+        "string or map" => Some(text!("refusal-serde-want-text-or-map").into()),
+        _ if rust_object => Some(text!("refusal-serde-want-map").into()),
+        // The types of this workspace, by what their readers expect.
+        ew_ids::ID_EXPECTED => Some(text!("refusal-serde-want-id").into()),
+        ew_mltext::IDENT_EXPECTED => Some(text!("refusal-serde-want-ident").into()),
+        ew_mltext::LANGTAG_EXPECTED => Some(text!("refusal-serde-want-langtag").into()),
+        ew_mltext::MLTEXT_EXPECTED => Some(text!("refusal-serde-want-mltext").into()),
+        ew_rds::ASPECT_EXPECTED => Some(text!("refusal-serde-want-aspect").into()),
+        ew_rds::LETTER_EXPECTED => Some(text!("refusal-serde-want-letter").into()),
+        ew_units::DEC3_EXPECTED => Some(text!("refusal-serde-want-decimal").into()),
+        ew_units::GRID_EXPECTED => Some(text!("refusal-serde-want-grid").into()),
+        ew_units::SAFE_INTEGER_EXPECTED => Some(text!("refusal-serde-want-safe-integer").into()),
+        ew_units::POSE_EXPECTED => Some(text!("refusal-serde-want-pose").into()),
+        _ => serde_names(want),
+    }
+}
+
+/// The names serde lists for a member or a variant (`` `a` ``, `` `a` or `b` ``, `` one of `a`, `b`, `c` ``), each in
+/// curly quotes and joined by the language's comma and "or"; `None` for any other list.
+fn serde_names(want: &str) -> Option<ew_l10n::TextArg> {
+    let names: Vec<&str> = match want.strip_prefix("one of ") {
+        Some(rest) => rest.split(", ").collect(),
+        None => want.split(" or ").collect(),
+    };
+    let names = names
+        .into_iter()
+        .map(|n| {
+            let name = n.strip_prefix('`')?.strip_suffix('`')?;
+            (!name.contains('`')).then(|| text!("refusal-serde-name", clip(name)).into())
+        })
+        .collect::<Option<Vec<ew_l10n::TextArg>>>()?;
+    Some(ew_l10n::TextArg::List(ew_l10n::List::new(
+        names,
+        text!("refusal-join-comma"),
+        text!("refusal-join-or"),
+    )))
 }
 
 /// A parameter document that does not read into its command struct ([`ew_schema::from_value_tracked`]), as the
@@ -443,23 +535,31 @@ pub(crate) fn params_pointer(at: &str, e: &ew_schema::SchemaError) -> String {
     pointer
 }
 
-/// What a parameter error of [`params_error`] says, without its place.
+/// What a parameter error of [`params_error`] says, without its place, which the error names apart.
 pub(crate) fn params_words(e: &ew_schema::SchemaError) -> Text {
-    match e {
-        ew_schema::SchemaError::Invalid { message, .. } => serde_message_text(message),
-        // A type of ours refused the value: the words of its own error, not the reader's message.
-        ew_schema::SchemaError::Cause { cause, .. } => cause_text(cause),
-        other => schema_error_text(other),
+    schema_reason(e)
+}
+
+/// A violation of the value encodings, by key ([`schema_reason`]), with the place it holds: a JSON Pointer is an
+/// argument of its own key, `refusal-words-pointer`, so the window names the member in words; its English is the
+/// pointer. A value read alone (an empty pointer) names no place.
+pub fn schema_error_text(e: &ew_schema::SchemaError) -> Text {
+    let reason = schema_reason(e);
+    match e.path() {
+        // A slot listed twice names its arrangement and slot: they are the place.
+        _ if matches!(e, ew_schema::SchemaError::SlotListedTwice { .. }) => reason,
+        Some(path) if !path.is_empty() => {
+            text!("refusal-schema-at", reason, text!("refusal-words-pointer", path))
+        }
+        _ => reason,
     }
 }
 
-/// A violation of the value encodings, by key: every [`ew_schema::SchemaError`], its English the
-/// error's own text, but text that is not JSON, which is named by the line and column it fails at where the parser
-/// gives them, never by the parser's reason. A JSON Pointer is an argument of its own key, `refusal-words-pointer`, so the window names the
-/// member in words; its English is the pointer.
-pub fn schema_error_text(e: &ew_schema::SchemaError) -> Text {
+/// A violation of the value encodings, by key and without its place: every [`ew_schema::SchemaError`]; text that is
+/// not JSON is named by the line and column it fails at where the parser gives them, never by the parser's reason; a
+/// sentence of a reader of another crate by [`serde_message_text`].
+fn schema_reason(e: &ew_schema::SchemaError) -> Text {
     use ew_schema::SchemaError as E;
-    let pointer = |p: &String| text!("refusal-words-pointer", p);
     match e {
         E::Float => text!("refusal-schema-float"),
         E::IntegerOutOfRange => text!("refusal-schema-integer-range"),
@@ -485,39 +585,23 @@ pub fn schema_error_text(e: &ew_schema::SchemaError) -> Text {
             Some((line, column)) => text!("refusal-schema-json", line, column),
             None => text!("refusal-schema-json-unplaced"),
         },
-        E::DuplicateMember { path, key } => text!("refusal-schema-duplicate-member", key, pointer(path)),
-        E::UnsortedList { path } => text!("refusal-schema-unsorted", pointer(path)),
-        E::DuplicateKey { path, key } => text!("refusal-schema-duplicate-key", key, pointer(path)),
+        E::DuplicateMember { key, .. } => text!("refusal-schema-duplicate-member", key),
+        E::UnsortedList { .. } => text!("refusal-schema-unsorted"),
+        E::DuplicateKey { key, .. } => text!("refusal-schema-duplicate-key", key),
         // The arrangement and the slot by their names, as the symbol editor says them: they are the place.
         E::SlotListedTwice {
             arrangement, slot, ..
         } => text!("refusal-schema-slot-twice", arrangement, slot.to_string()),
-        E::MalformedVariant(m) => match &m.cause {
-            Some(cause) => text!(
-                "refusal-schema-malformed-variant",
-                &m.variant,
-                pointer(&m.path),
-                cause_text(cause)
-            ),
-            None => text!(
-                "refusal-schema-malformed-variant",
-                &m.variant,
-                pointer(&m.path),
-                &m.message
-            ),
-        },
-        // A value the strict reader refused has serde's sentence: worded as any serde error is; a sentence of this
-        // workspace's own stays as it is.
-        E::Invalid { path, message } => {
-            match Some(serde_message_text(message)).filter(|t| t.key() != "refusal-serde-said") {
-                Some(words) if path.is_empty() => words,
-                Some(words) => text!("refusal-schema-invalid", words, pointer(path)),
-                None => text!("refusal-schema-invalid", message, pointer(path)),
-            }
+        E::MalformedVariant(m) => {
+            let why = m
+                .cause
+                .as_ref()
+                .map_or_else(|| serde_message_text(&m.message), cause_text);
+            text!("refusal-schema-malformed-variant", &m.variant, why)
         }
-        // A cause at the root of what was read (a value read alone, as Properties' row is) has no place to name.
-        E::Cause { path, cause } if path.is_empty() => cause_text(cause),
-        E::Cause { path, cause } => text!("refusal-schema-invalid", cause_text(cause), pointer(path)),
+        // A value the strict reader refused has a reader's sentence: worded as any such sentence is.
+        E::Invalid { message, .. } => serde_message_text(message),
+        E::Cause { cause, .. } => cause_text(cause),
         E::CompanyCodeIsIec(code) => text!("refusal-schema-company-code-iec", code),
     }
 }
@@ -541,7 +625,13 @@ pub fn cause_text(cause: &ew_schema::Cause) -> Text {
         C::Value(V::Rgb(s)) => text!("refusal-schema-rgb", clip(s)),
         C::Value(V::Digest(s)) => text!("refusal-schema-digest", clip(s)),
         C::Value(V::ConflictShape) => text!("refusal-schema-conflict-shape"),
-        C::Schema(e) => schema_error_text(e),
+        C::Value(V::ProductAspect) => text!("refusal-schema-product-aspect"),
+        C::Value(V::NotAVariant) => text!("refusal-schema-not-a-variant"),
+        C::Value(V::NotAMap) => text!("refusal-schema-not-a-map"),
+        C::Value(V::NotAPinMap) => text!("refusal-schema-not-a-pin-map"),
+        C::Value(V::NotADocument) => text!("refusal-schema-not-a-document"),
+        // A read without a place passed it on: the error that carries the cause names the place.
+        C::Schema(e) => schema_reason(e),
     }
 }
 
@@ -695,7 +785,7 @@ mod tests {
     /// `text` with each quote mark one: a worded refusal quotes a value in curly double quotes (doc 16 §12) where the
     /// source's English writes backticks or straight quotes; the words are the same.
     fn quotes_alike(text: impl AsRef<str>) -> String {
-        text.as_ref().replace(['`', '"', '“', '”'], "\"")
+        text.as_ref().replace(['`', '"', '\'', '“', '”'], "\"")
     }
 
     /// Every rule of the model's invariant catalogue has its statement in words, so its refusal reads as its
@@ -812,10 +902,11 @@ mod tests {
         }
     }
 
-    /// Serde's errors keep their English through their keys, a position included; a plain kind is worded (a number
-    /// by its kind, not its Rust type; a struct as a map), any other part kept as serde writes it.
+    /// Serde's errors are worded by their kind, a position included: what was given and what belongs there each by
+    /// key (a number by its kind and range, not its Rust type; a struct as a map; the names a member may have), a text
+    /// that is no JSON by its kind, and a message no key knows by the one honest sentence.
     #[test]
-    fn every_serde_refusal_keeps_its_english() {
+    fn every_serde_refusal_is_worded_by_its_kind() {
         #[derive(serde::Deserialize, Debug)]
         #[serde(deny_unknown_fields)]
         #[allow(dead_code)]
@@ -848,26 +939,39 @@ mod tests {
         let mut keys = Vec::new();
         for case in cases {
             let e = serde_json::from_value::<S>(case).unwrap_err();
-            let t = serde_error_text(&e);
-            // serde's own English, a whole number in words where serde names its Rust type.
-            assert_eq!(
-                quotes_alike(t.english()),
-                quotes_alike(e.to_string().replace("expected u32", "expected a whole number"))
-            );
-            keys.push(t.key());
+            keys.push(serde_error_text(&e).key());
         }
         let e = serde_json::from_str::<S>("{\"n\": 1, \"n\": 2}").unwrap_err();
-        assert_eq!(
-            quotes_alike(serde_error_text(&e).english()),
-            quotes_alike(e.to_string())
+        let t = serde_error_text(&e);
+        assert_eq!(t.key(), "refusal-serde-at");
+        assert!(
+            matches!(&t.args()[0], ew_l10n::TextArg::Text(w) if w.key() == "refusal-serde-duplicate-field")
         );
-        assert_eq!(serde_error_text(&e).key(), "refusal-serde-at");
-        // A struct serde names by its Rust type is the object it reads from.
+        // A struct serde names by its Rust type is the object it reads from; a whole number by its range.
         let e = serde_json::from_value::<S>(serde_json::json!(12)).unwrap_err();
         assert_eq!(
             serde_error_text(&e).english(),
-            "invalid type: integer `12`, expected a map"
+            "the whole number “12” stands where an object belongs"
         );
+        let e = serde_json::from_value::<S>(serde_json::json!({"n": -1, "b": true, "s": "", "l": []}))
+            .unwrap_err();
+        assert_eq!(
+            serde_error_text(&e).english(),
+            "the whole number “-1” cannot stand here: it takes a whole number from 0 to 4294967295"
+        );
+        // Text that is no JSON, and a message no key knows.
+        let e = serde_json::from_str::<serde_json::Value>("{} x").unwrap_err();
+        assert_eq!(
+            serde_error_text(&e).english(),
+            "this is no readable JSON text (line 1, column 4)"
+        );
+        let e = serde_json::from_str::<serde_json::Value>("").unwrap_err();
+        assert_eq!(
+            serde_error_text(&e).english(),
+            "the text ends too early (line 1, column 0)"
+        );
+        let custom = <serde_json::Error as serde::de::Error>::custom("a decimal has at most three places");
+        assert_eq!(serde_error_text(&custom).key(), "refusal-serde-unreadable");
         assert_eq!(
             keys,
             [
@@ -886,10 +990,10 @@ mod tests {
         );
     }
 
-    /// Every encoding error, identifier error and carrier path error keeps its English through its key, but text that
-    /// is not JSON, which is named by its place alone.
+    /// Every encoding error is worded by its own key, its place apart; text that is not JSON by its place alone. An
+    /// identifier error and a carrier path error keep their English through their keys.
     #[test]
-    fn every_parse_refusal_keeps_its_english() {
+    fn every_parse_refusal_is_worded_by_its_key() {
         use ew_schema::{MalformedVariant, SchemaError as S};
         let schema = [
             S::Float,
@@ -942,25 +1046,46 @@ mod tests {
             },
             S::CompanyCodeIsIec("RD".into()),
         ];
-        for e in &schema {
-            assert_eq!(
-                quotes_alike(schema_error_text(e).english()),
-                quotes_alike(e.to_string())
-            );
-        }
-        // A type's own message reads as the reader's words, never bare (review pass 4).
-        let custom = <serde_json::Error as serde::de::Error>::custom("a decimal has at most three places");
-        let said = serde_error_text(&custom);
-        assert_eq!(said.key(), "refusal-serde-said");
+        // Each by its own key, its place apart where it has one; a reader's sentence no key knows by the honest one.
+        let keys: Vec<&str> = schema
+            .iter()
+            .map(|e| {
+                let t = schema_error_text(e);
+                match (t.key(), t.args()) {
+                    ("refusal-schema-at", [ew_l10n::TextArg::Text(reason), _]) => reason.key(),
+                    (key, _) => key,
+                }
+            })
+            .collect();
         assert_eq!(
-            said.english(),
-            "the reader says: a decimal has at most three places"
+            keys,
+            [
+                "refusal-schema-float",
+                "refusal-schema-integer-range",
+                "refusal-schema-reversed-rect",
+                "refusal-schema-date",
+                "refusal-schema-hash",
+                "refusal-schema-colour-count",
+                "refusal-schema-missing-kind",
+                "refusal-schema-unknown-kind",
+                "refusal-schema-wrong-family",
+                "refusal-schema-version",
+                "refusal-schema-duplicate-member",
+                "refusal-schema-unsorted",
+                "refusal-schema-duplicate-key",
+                "refusal-schema-slot-twice",
+                "refusal-schema-malformed-variant",
+                "refusal-schema-malformed-variant",
+                "refusal-serde-unreadable",
+                "refusal-ident-not-nfc",
+                "refusal-schema-company-code-iec",
+            ]
         );
         // Text that is not JSON is named by its place: serde_json's reason is never passed on.
         let e = ew_schema::parse_value("abc").unwrap_err();
         assert_eq!(
             schema_error_text(&e).english(),
-            "not valid JSON at line 1 column 1"
+            "this is no readable JSON text (line 1, column 1)"
         );
         use ew_mltext::TextError as T;
         for e in [
@@ -1022,7 +1147,7 @@ mod tests {
             message,
         };
         let text = schema_error_text(&placed);
-        assert_eq!(text.key(), "refusal-schema-invalid");
+        assert_eq!(text.key(), "refusal-schema-at");
         assert!(
             matches!(&text.args()[0], ew_l10n::TextArg::Text(t) if t.key() == "refusal-serde-invalid-type"),
             "{text:?}"

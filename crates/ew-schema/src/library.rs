@@ -27,7 +27,7 @@ use crate::json::{Extra, de_extra, is_default, is_false, is_true, is_v1, r#true,
 use crate::part_sections::PartSections;
 use crate::proxy::{Angle2S, Dec3S, GridS, IdentS, MlTextS, NmS, Pt2S, UuidS, Vec2NmS};
 use crate::set::{KeyedList, Set, keyed};
-use crate::track::{buffer, de_here, de_member, invalid, open_enum, path_of, push_token, raise};
+use crate::track::{buffer, caused, de_here, de_member, invalid, open_enum, path_of, push_token, raise};
 use crate::value::{AnyId, Bounds, Date, LibRef, Sha256, TechValue};
 use crate::{SchemaError, ValueCause};
 
@@ -80,7 +80,9 @@ impl<'de, T: DeserializeOwned> Deserialize<'de> for LibCopy<T> {
             }
         }
         let Value::Object(mut map) = buffer(deserializer)? else {
-            return Err(raise(invalid("a library document is an object")));
+            return Err(raise(caused(crate::Cause::Value(
+                crate::ValueCause::NotADocument,
+            ))));
         };
         let mut read = || -> Result<LibCopy<T>, SchemaError> {
             let v = match map.remove("$v") {

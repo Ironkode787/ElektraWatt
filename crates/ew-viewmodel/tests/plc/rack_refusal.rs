@@ -66,7 +66,8 @@ fn a_valve_added_past_a_terminals_range_is_the_engines_refusal() {
         "fluid.valve_add",
         &json!({"module": terminal.to_string(), "position": 4_294_967_297_u64}),
     );
-    let words = "Set valve position: Position: invalid value: integer `4294967297`, expected a whole number";
+    let words = "Set valve position: Position: the whole number “4294967297” cannot stand here: it takes a whole number \
+                 from 0 to 4294967295";
     assert_eq!(
         out,
         Outcome::Failed {

@@ -318,9 +318,10 @@ pub fn refused_cause(message: &str) -> Option<Cause> {
 /// [`check_value`] with the JSON Pointer of the offending number.
 pub(crate) fn check_value_at(value: &Value, path: &mut String) -> Result<(), SchemaError> {
     match value {
-        Value::Number(_) => check_value(value).map_err(|e| SchemaError::Invalid {
+        // The number rule's own error, typed, at its place (a float, a number beyond the format's).
+        Value::Number(_) => check_value(value).map_err(|e| SchemaError::Cause {
             path: path.clone(),
-            message: e.to_string(),
+            cause: Cause::Schema(Box::new(e)),
         }),
         Value::Array(items) => items.iter().enumerate().try_for_each(|(i, v)| {
             let len = path.len();
@@ -859,7 +860,7 @@ pub(crate) fn malformed<T, E: de::Error>(
     let (message, cause) = match inner {
         SchemaError::Invalid { path: p, message } if p == path => (message, None),
         SchemaError::Cause { path: p, cause } if p == path => (cause.to_string(), Some(cause)),
-        other => (other.to_string(), None),
+        other => (other.to_string(), Some(Cause::Schema(Box::new(other)))),
     };
     let finding = MalformedVariant {
         path,
@@ -883,7 +884,7 @@ pub(crate) fn malformed<T, E: de::Error>(
 
 /// The error for a value that is neither a string nor a one-member object where an enum is expected.
 pub(crate) fn not_a_variant<E: de::Error>() -> E {
-    raise(invalid("expected a variant name or a one-member object"))
+    raise(caused(crate::Cause::Value(crate::ValueCause::NotAVariant)))
 }
 
 /// The tag-first reader of an open enum (doc 05 §10.3 rule 3). `names` are the known variant names,

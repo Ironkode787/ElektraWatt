@@ -2225,24 +2225,43 @@ pub(crate) fn command_error_message(e: &CmdError, params: &Value) -> String {
 /// ("Records, item 73"), which the machine's form of the error keeps. Any other reason is [`reason_text`].
 pub(crate) fn command_error_text(e: &CmdError, params: &Value) -> ew_api::Text {
     match e {
-        CmdError::InvalidParams { command, path, text } => match field_text(params, path) {
-            Some(field) => strings::keyed(
-                key!("error-command-field"),
-                vec![
-                    strings::command_title_arg(command),
-                    field.into(),
-                    ew_api::TextArg::Text((**text).clone()),
-                ],
-            ),
-            None => strings::keyed(
-                key!("error-command-reason"),
-                vec![
-                    strings::command_title_arg(command),
-                    ew_api::TextArg::Text((**text).clone()),
-                ],
-            ),
-        },
+        // A member the parameters do not take is quoted by its reason as it was typed: the place is named once.
+        CmdError::InvalidParams { command, path, text } => {
+            match field_text(params, path).filter(|_| !names_a_stray(text)) {
+                Some(field) => strings::keyed(
+                    key!("error-command-field"),
+                    vec![
+                        strings::command_title_arg(command),
+                        field.into(),
+                        ew_api::TextArg::Text((**text).clone()),
+                    ],
+                ),
+                None => strings::keyed(
+                    key!("error-command-reason"),
+                    vec![
+                        strings::command_title_arg(command),
+                        ew_api::TextArg::Text((**text).clone()),
+                    ],
+                ),
+            }
+        }
         other => reason_text(other),
+    }
+}
+
+/// Whether a parameter's reason is a member the parameters do not take or a field the kind does not set, which it
+/// quotes as it was typed.
+fn names_a_stray(text: &ew_api::Text) -> bool {
+    match (text.key(), text.args()) {
+        (
+            "refusal-serde-unknown-field"
+            | "refusal-serde-unknown-field-none"
+            | "refusal-fields-not-settable"
+            | "refusal-fields-not-settable-kind",
+            _,
+        ) => true,
+        ("refusal-params-detail", [ew_api::TextArg::Text(reason)]) => names_a_stray(reason),
+        _ => false,
     }
 }
 
@@ -2273,6 +2292,9 @@ fn own_words(t: &ew_api::Text) -> Option<String> {
         }
         ("refusal-words-part-kind", [ew_api::TextArg::Plain(kind)]) => {
             Some(strings::in_sentence(&strings::choice_text(kind)))
+        }
+        ("refusal-words-field", [ew_api::TextArg::Plain(kind), ew_api::TextArg::Plain(path)]) => {
+            Some(strings::render(&strings::field_label_text(kind, path)))
         }
         _ => None,
     }
@@ -2428,9 +2450,9 @@ fn reason_text(e: &CmdError) -> ew_api::Text {
 /// The field a command's parameter at the JSON Pointer `path` names, as a person reads it where he typed it: for a
 /// command that sets a field of a record kind (`kind` and `path` members, as `fields.set`), its `/value` and `/path` are
 /// that field's label in the property grid's words; a member of the parameters (`/title`) is humanised as field labels
-/// are ([`member_text`]); `None` for a place in a list (`/records/73`) or the whole document, which names no field, and
-/// for a record of a fragment the program built (a copy's or a paste's, `/fragment/…`), which no person typed: its
-/// refusal names the copied things itself.
+/// are ([`member_text`]); `None` for a place in a list (`/records/73`) or the whole document, which names no field, for
+/// a path the kind has no field of, which the reason quotes as it was typed, and for a record of a fragment the program
+/// built (a copy's or a paste's, `/fragment/…`), which no person typed: its refusal names the copied things itself.
 fn field_text(params: &Value, path: &str) -> Option<ew_api::Text> {
     if path.starts_with("/fragment/") {
         return None;
@@ -2441,7 +2463,7 @@ fn field_text(params: &Value, path: &str) -> Option<ew_api::Text> {
             params.get("path").and_then(Value::as_str),
         )
     {
-        return Some(strings::field_label_text(kind, field));
+        return strings::field_label_key(kind, field).map(|_| strings::field_label_text(kind, field));
     }
     let segments: Vec<&str> = path.split('/').filter(|s| !s.is_empty()).collect();
     (!segments.is_empty() && segments.iter().all(|s| s.parse::<usize>().is_err())).then(|| member_text(path))
@@ -2576,8 +2598,11 @@ mod ft779 {
     fn a_schema_violation_names_its_member_in_words() {
         // `schema_error_text` of `SchemaError::UnsortedList { path: "/ports/1" }`.
         let violation = keyed(
-            "refusal-schema-unsorted",
-            vec![keyed("refusal-words-pointer", vec!["/ports/1".into()]).into()],
+            "refusal-schema-at",
+            vec![
+                keyed("refusal-schema-unsorted", vec![]).into(),
+                keyed("refusal-words-pointer", vec!["/ports/1".into()]).into(),
+            ],
         );
         let e = CmdError::invalid_params(
             "parts.import",
@@ -2588,7 +2613,8 @@ mod ft779 {
         let shown = message(command_failed(&e, &Value::Null));
         assert!(!shown.contains("/ports"), "{shown}");
         assert!(
-            shown.contains("element at “Ports” is out of order") && !shown.contains("item"),
+            shown.contains("an element stands out of order (sets and keyed lists are sorted), in “Ports”")
+                && !shown.contains("item"),
             "{shown}"
         );
     }
@@ -2608,14 +2634,15 @@ mod ft779 {
         );
         assert_eq!(
             e.to_string(),
-            "fields.set: invalid parameters at `/value`: invalid type: string \"x\", expected a whole number"
+            "fields.set: invalid parameters at `/value`: the text “x” stands where a whole number from 0 to 4294967295 \
+             belongs"
         );
         assert!(strings::set_locale("nl"));
         let nl = reason_args(&e);
         assert!(strings::set_locale("en"));
         assert_eq!(
             nl,
-            vec!["ongeldig type: de tekst \"x\", verwacht: een geheel getal".to_owned()]
+            vec!["de tekst “x” staat waar een geheel getal van 0 tot en met 4294967295 hoort".to_owned()]
         );
     }
 
@@ -2908,3 +2935,7 @@ mod refused_card {
         shell.shutdown();
     }
 }
+
+/// Every refusal of a command's parameters in the window's words (review of FT-2547).
+#[cfg(test)]
+mod parameter_refusal_words;

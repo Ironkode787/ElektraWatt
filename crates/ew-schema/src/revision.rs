@@ -318,14 +318,11 @@ impl FromStr for Digest128 {
 
     fn from_str(s: &str) -> Result<Digest128, SchemaError> {
         let b = s.as_bytes();
+        let refused = || crate::track::caused(crate::Cause::Value(ValueCause::Digest(s.to_owned())));
         if b.len() != 32 || !b.iter().all(|c| matches!(c, b'0'..=b'9' | b'a'..=b'f')) {
-            return Err(crate::track::invalid(format!(
-                "`{s}` is not a 128-bit digest (32 lower-case hexadecimal digits)"
-            )));
+            return Err(refused());
         }
-        u128::from_str_radix(s, 16)
-            .map(Digest128)
-            .map_err(crate::track::invalid)
+        u128::from_str_radix(s, 16).map(Digest128).map_err(|_| refused())
     }
 }
 

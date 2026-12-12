@@ -22,7 +22,7 @@ use serde_json::Value;
 
 use crate::json::{Extra, de_extra, is_default, is_false, is_true, is_v1, r#true, v1};
 use crate::proxy::{IdentS, MlTextS, UuidS};
-use crate::track::{buffer, de_here, invalid, kept_unknown, malformed, not_a_variant, open_enum, raise};
+use crate::track::{buffer, caused, de_here, kept_unknown, malformed, not_a_variant, open_enum, raise};
 use crate::value::{Date, Endpoint, Sha256, SourceRef};
 use crate::{Device, Function};
 
@@ -1034,7 +1034,7 @@ impl<'de> Deserialize<'de> for MapSpec {
             },
             Value::Object(map) if map.len() == 1 => Ok(MapSpec::Unknown(kept_unknown(value))),
             Value::Object(_) => Err(not_a_variant()),
-            _ => Err(raise(invalid("expected a map expression or a list"))),
+            _ => Err(raise(caused(crate::Cause::Value(crate::ValueCause::NotAMap)))),
         }
     }
 }
@@ -1093,9 +1093,7 @@ impl<'de> Deserialize<'de> for PinMap {
             },
             Value::Object(map) if map.len() == 1 => Ok(PinMap::Unknown(kept_unknown(value))),
             Value::Object(_) => Err(not_a_variant()),
-            _ => Err(raise(invalid(
-                "expected a pin pattern or a list of pin designations",
-            ))),
+            _ => Err(raise(caused(crate::Cause::Value(crate::ValueCause::NotAPinMap)))),
         }
     }
 }

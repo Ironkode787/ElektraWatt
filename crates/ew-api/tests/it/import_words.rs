@@ -749,6 +749,11 @@ fn every_variant_below_the_importers_has_words_in_both_languages() {
             Cause::Value(ValueCause::Rgb("red".into())),
             Cause::Value(ValueCause::Digest("xyz".into())),
             Cause::Value(ValueCause::ConflictShape),
+            Cause::Value(ValueCause::ProductAspect),
+            Cause::Value(ValueCause::NotAVariant),
+            Cause::Value(ValueCause::NotAMap),
+            Cause::Value(ValueCause::NotAPinMap),
+            Cause::Value(ValueCause::NotADocument),
             Cause::Schema(Box::new(SchemaError::UnsortedList { path: path() })),
         ])
         .map(|c| ew_api::cause_text(&c)),

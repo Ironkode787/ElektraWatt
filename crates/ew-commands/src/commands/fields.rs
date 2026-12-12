@@ -526,19 +526,28 @@ impl SetFields {
             .find(|(k, _)| *k == self.kind)
             .map_or(&[][..], |(_, paths)| *paths);
         if !allowed.contains(&self.path.as_str()) {
+            // The kind by its name and the settable fields by their labels, as the window words them.
             let kind = self.kind.kind();
             let message = if allowed.is_empty() {
                 text!(
                     "refusal-fields-not-settable-kind",
                     self.path.clone(),
-                    kind.to_string()
+                    ew_derive::text::record(kind)
                 )
             } else {
+                let fields = allowed
+                    .iter()
+                    .map(|p| text!("refusal-words-field", kind.to_string(), *p).into())
+                    .collect();
                 text!(
                     "refusal-fields-not-settable",
                     self.path.clone(),
-                    kind.to_string(),
-                    allowed.join(", ")
+                    ew_derive::text::record(kind),
+                    ew_l10n::TextArg::List(ew_l10n::List::new(
+                        fields,
+                        text!("refusal-join-comma"),
+                        text!("refusal-join-and"),
+                    ))
                 )
             };
             return Err(CmdError::invalid_params(Self::NAME, "/path", message));

@@ -109,7 +109,7 @@ fn a_selected_symbols_text_drags_alone_turns_hides_and_goes_back() {
     );
     // A script's slot past a symbol's slots is the engine's to refuse, in its words; nothing is hidden.
     let out = shell.dispatch("rep.hide_text", &json!({"slot": 70_000}));
-    let words = "Move a symbol's text: Slot: invalid value: integer `70000`, expected a whole number";
+    let words = "Move a symbol's text: Slot: the whole number “70000” cannot stand here: it takes a whole number from 0 to 65535";
     assert_eq!(
         out,
         Outcome::Failed {

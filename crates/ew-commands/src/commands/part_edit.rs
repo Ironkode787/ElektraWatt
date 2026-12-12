@@ -443,7 +443,7 @@ mod tests {
     }
 
     /// A technical value that does not deserialise is refused with serde's sentence by key, so the
-    /// window words it in its language; its English is serde's own text, the struct it names as the object it is.
+    /// window words it in its language; the struct serde names is the object it is.
     #[test]
     fn a_bad_technical_value_is_refused_by_key() {
         let raw = json!({"manufacturer": "x", "part_number": "P1", "tech_data": [5]});
@@ -452,7 +452,7 @@ mod tests {
         };
         assert_eq!(
             text.english(),
-            "not a technical value: invalid type: integer `5`, expected a map"
+            "not a technical value: the whole number “5” stands where an object belongs"
         );
         match text.args() {
             [ew_l10n::TextArg::Text(t)] => assert_eq!(t.key(), "refusal-serde-invalid-type"),

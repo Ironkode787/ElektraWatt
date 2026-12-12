@@ -1074,7 +1074,7 @@ fn an_invalid_parameter_names_its_field_in_words_on_every_path() {
     );
     assert_eq!(
         message,
-        "Create page: Number: invalid type: string \"x\", expected a whole number"
+        "Create page: Number: the text “x” stands where a whole number from 0 to 4294967295 belongs"
     );
     shell.shutdown();
 

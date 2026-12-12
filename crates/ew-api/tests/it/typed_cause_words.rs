@@ -278,8 +278,11 @@ fn serde_error_text_names_the_type_and_frames_a_foreign_message() {
     );
     let foreign = text_of(serde_json::from_value::<u8>(json!(300)).unwrap_err());
     assert_eq!(foreign.key(), "refusal-serde-invalid-value");
-    assert!(said(&foreign, "nl-NL").starts_with("ongeldige waarde: "));
-    // A type's own message that no type of ours owns is the reader's, framed as such.
+    assert_eq!(
+        said(&foreign, "nl-NL"),
+        "het gehele getal “300” kan hier niet staan: hier hoort een geheel getal van 0 tot en met 255"
+    );
+    // A type's own message that no type of ours owns falls to the one honest sentence, never the reader's words.
     let custom = <serde_json::Error as serde::de::Error>::custom(CONTROL.1);
-    assert_eq!(text_of(custom).key(), "refusal-serde-said");
+    assert_eq!(text_of(custom).key(), "refusal-serde-unreadable");
 }

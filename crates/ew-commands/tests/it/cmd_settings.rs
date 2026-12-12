@@ -163,7 +163,7 @@ fn settings_set_refuses_a_profile_without_rows_and_keeps_the_stored_one() {
         let rev = e.world().rev.0;
         let (path, message) = invalid(&mut e, &set(member, json!({"a": 1})));
         assert_eq!(path, "/value", "{member}");
-        assert!(message.contains("missing field “rows”"), "{member}: {message}");
+        assert!(message.contains("“rows” is missing"), "{member}: {message}");
         assert_eq!(stored(&e, member), Some(profile), "{member}");
         assert_eq!(e.world().rev.0, rev, "{member}: nothing committed");
     }

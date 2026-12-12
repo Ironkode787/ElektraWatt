@@ -383,12 +383,12 @@ fn a_templates_notice_that_does_not_read_is_refused_as_the_command_refuses_it() 
     let nl = refused(&mut s);
     assert!(strings::set_locale("en"));
     assert!(
-        en.starts_with("Use the frames of a company standard: Notice: invalid type: integer `42`"),
+        en.starts_with("Use the frames of a company standard: Notice: the whole number “42” stands where"),
         "{en}"
     );
     assert!(
         nl.starts_with(
-            "De kaders van een bedrijfsstandaard gebruiken: Mededeling: ongeldig type: het gehele getal `42`"
+            "De kaders van een bedrijfsstandaard gebruiken: Mededeling: het gehele getal “42” staat waar"
         ),
         "{nl}"
     );
