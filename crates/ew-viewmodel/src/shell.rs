@@ -1305,6 +1305,8 @@ impl ShellModel {
         self.track_editing_page(before);
         self.sync_tool_context();
         self.lens_mut::<schematic::State>().after_commit();
+        // What a paste, a macro or a copy of pages left unbound, last: its toast stands above what the action made.
+        self.say_lost();
         // A finished text edit returns to Select, the selection kept.
         self.lens_mut::<schematic::State>().after_text_edit();
         // A named pin returns to Select, or to the wire that waits for it.
@@ -1946,13 +1948,13 @@ impl Whole {
             },
             _ => None,
         };
-        self.tools.commit_notices = match &result {
-            Ok(receipts) => receipts
-                .last()
-                .map(|r| tools::notices_words(&r.outcome.notices))
-                .unwrap_or_default(),
-            Err(_) => Vec::new(),
-        };
+        self.took_notices(
+            result
+                .as_ref()
+                .ok()
+                .and_then(|r| r.last())
+                .map_or(&[], |r| r.outcome.notices.as_slice()),
+        );
         let outcome = match result {
             Ok(receipts) => {
                 if let Some(primary) = receipts.last().and_then(|r| r.outcome.primary) {

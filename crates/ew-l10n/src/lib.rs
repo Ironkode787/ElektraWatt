@@ -146,6 +146,23 @@ impl Text {
     pub fn home(&self) -> Option<&'static render::Catalogue> {
         self.home.map(|home| home())
     }
+
+    /// The same text with each list among its arguments that holds more than `few` + 1 items cut to its first `few`
+    /// and `more(n)` for the `n` it leaves out (`a, b, c and 5 more`): what a toast shows of a text the log keeps whole.
+    #[must_use]
+    pub fn with_lists_cut(&self, few: usize, more: &dyn Fn(usize) -> TextArg) -> Text {
+        let mut out = self.clone();
+        for arg in &mut out.args {
+            if let TextArg::List(list) = arg
+                && list.items.len() > few + 1
+            {
+                let n = list.items.len() - few;
+                list.items.truncate(few);
+                list.items.push(more(n));
+            }
+        }
+        out
+    }
 }
 
 impl Text {

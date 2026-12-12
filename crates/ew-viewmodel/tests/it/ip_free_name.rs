@@ -10,6 +10,7 @@ use crate::common;
 
 use common::{Tmp, at, done, tables};
 use ew_api::output::PageTables;
+use ew_viewmodel::notifications::NoteTone;
 use ew_viewmodel::shell::{Mode, ShellModel};
 use serde_json::json;
 
@@ -184,11 +185,13 @@ fn a_pasted_point_keeps_its_name_and_says_which_point_it_continues() {
     s.shutdown();
 }
 
-/// A paste in its own project that leaves channels unbound and continues an interruption point says both in one toast:
-/// the paste's notices, naming each channel and the coil it drove, then the point it continues (whose sentence replaced
-/// the notices, so the person never learnt which output drives nothing).
+/// A paste in its own project that leaves channels unbound and continues an interruption point: what it left unbound
+/// stands in a toast of its own in the warning tone, the newest, so it is read first; its first line says so and its
+/// list names the copy's channels by the copy's tag and the coils they drove by theirs, the first few on the toast and
+/// all of them in the log, which Show all opens. The point it continues is said in the paste's toast below it (the
+/// channels were the sentence that toast cut, in the success tone).
 #[test]
-fn a_paste_says_its_notices_and_the_point_it_continues_in_one_toast() {
+fn a_paste_says_what_it_left_unbound_first_in_the_warning_tone() {
     let tmp = Tmp::new("paste-both-sentences");
     let mut s = shell(&tmp, "201");
     assert_eq!(place_ip(&mut s, (46, 40), "source").1, "IP");
@@ -204,11 +207,33 @@ fn a_paste_says_its_notices_and_the_point_it_continues_in_one_toast() {
     done(&mut s, "edit.paste_clip", json!({}));
     cursor_k(&mut s, (46, 120));
     done(&mut s, "canvas.activate", json!({}));
-    let toast = s.toast().map(|n| n.text.clone()).unwrap_or_default();
-    assert!(
-        toast.contains("channel 0 of -201K1 from -201K1-Q1")
-            && toast.contains(&format!("keeps its name, so it continues {name} at")),
-        "{toast}"
+    let visible = s.notifications().visible();
+    let lost = visible.last().expect("the newest toast");
+    assert_eq!(lost.tone(), NoteTone::Warning, "{lost:?}");
+    assert_eq!(
+        lost.lines().0,
+        "Left unbound, because what they were bound to was not copied",
+        "the first line"
     );
+    assert!(lost.text.contains("(bound to -201K1-Q1)"), "{}", lost.text);
+    assert!(
+        !lost.text.contains("of -201K1 "),
+        "the copy's channels, not the original's: {}",
+        lost.text
+    );
+    assert!(lost.shown().ends_with(" more."), "the toast cuts the list: {}", lost.shown());
+    assert_eq!(lost.actions(), ["show_all", "undo"]);
+    let pasted = visible[visible.len() - 2];
+    assert!(
+        pasted
+            .text
+            .contains(&format!("keeps its name, so it continues {name} at")),
+        "{}",
+        pasted.text
+    );
+    done(&mut s, "notifications.show", json!({ "on": true }));
+    assert!(s.notifications().popup_open(), "Show all's log");
+    // -201K1 is a PLC station: its paste leaves the person on his page (it opened the rack in a tab over it).
+    assert!(s.station_tab().is_none(), "a paste opens no rack tab");
     s.shutdown();
 }

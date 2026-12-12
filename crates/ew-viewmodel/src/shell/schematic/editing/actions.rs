@@ -1016,8 +1016,11 @@ impl Area<State> {
             .filter(|ip| !ip.continuation.is_empty())
             .map(|ip| strings::format(key!("toast-paste-ip-continues"), &[&ip.name, &ip.continuation]))
             .collect();
+        // The paste's toast takes them in: a sentence more of its step.
         if !continued.is_empty() {
-            self.notify(continued.join("; "), true);
+            let undo = self.undo_offer();
+            self.notes
+                .push(Note::new("edit", continued.join("; ")).offering([undo]).joining());
         }
         if let Some(select) = tool_named("select") {
             self.activate_tool(select);

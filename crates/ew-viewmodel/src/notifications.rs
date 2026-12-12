@@ -239,6 +239,9 @@ pub(crate) struct Note {
     /// What its toast shows where that is shorter than its text ([`Notification::shown`]); the log may add the times
     /// in a row ([`NotificationLog::push`]).
     pub(crate) brief: Option<String>,
+    /// Whether it adds its sentences to the toast of its key that the same action said ([`Note::joining`]); else it
+    /// replaces that toast.
+    pub(crate) joins: bool,
 }
 
 impl Note {
@@ -255,6 +258,7 @@ impl Note {
             offers: Vec::new(),
             tone: None,
             brief: None,
+            joins: false,
         }
     }
 
@@ -269,6 +273,24 @@ impl Note {
     #[must_use]
     pub(crate) fn toned(mut self, tone: NoteTone) -> Note {
         self.tone = Some(tone);
+        self
+    }
+
+    /// The same notification, showing `brief` on its toast where that differs from its text (the log keeps the text).
+    #[must_use]
+    pub(crate) fn briefly(mut self, brief: String) -> Note {
+        if brief != self.sentences.join(" ") {
+            self.brief = Some(brief);
+        }
+        self
+    }
+
+    /// The same notification, adding its sentences to the toast of its key that the same action said instead of
+    /// replacing it: a sentence more of the same step (the interruption points a paste continues), never a hint
+    /// the step has overtaken.
+    #[must_use]
+    pub(crate) fn joining(mut self) -> Note {
+        self.joins = true;
         self
     }
 }
@@ -458,15 +480,18 @@ impl NotificationLog {
     /// seen to have run (Arrange and route with nothing to arrange); the log keeps the text. A toast that names a pane
     /// of the left rail offers it ([`place_offers`]).
     ///
-    /// A toast of a key the action on hand said already adds its sentences to that one, and its offers where the
-    /// toast has room ([`Notification::take_in`]): no sentence of one action hides another (a paste's notices and the
-    /// interruption points it continues); a refusal ([`DISABLED`]) replaces the one before.
+    /// A joining toast ([`Note::joining`]) of a key the action on hand said already adds its sentences to that one,
+    /// and its offers where the toast has room ([`Notification::take_in`]): the interruption points a paste continues
+    /// stand beside its notices. Any other toast of a visible key replaces it, also within one action: a later toast
+    /// of an action says where its step now stands (the strip a placement made, then the terminal it waits for).
     pub(crate) fn push(&mut self, mut note: Note) -> u64 {
         let from = self.action_from.unwrap_or(u64::MAX);
         let same_action = self.visible.iter().copied().filter(|s| *s > from).find(|s| {
-            self.entries
-                .iter()
-                .any(|n| n.serial == *s && n.key == note.key && n.key != DISABLED)
+            note.joins
+                && self
+                    .entries
+                    .iter()
+                    .any(|n| n.serial == *s && n.key == note.key && n.key != DISABLED)
         });
         if let Some(serial) = same_action
             && let Some(earlier) = self.entries.iter_mut().find(|n| n.serial == serial)
@@ -671,9 +696,9 @@ mod tests {
         assert_eq!(texts(&log), ["c", "e"]);
     }
 
-    /// Within one action a later toast of a key it said already adds its sentences to that toast, its Undo renewing the
-    /// earlier's offers that went with the step (Keep); a refusal replaces; after the action a toast of the key
-    /// replaces again.
+    /// Within one action a later joining toast of a key it said already adds its sentences to that toast, its Undo
+    /// renewing the earlier's offers that went with the step (Keep); a toast that does not join replaces it (the hint
+    /// the step overtook goes); a refusal replaces; after the action a toast of the key replaces again.
     #[test]
     fn a_later_toast_of_the_same_action_adds_to_the_earlier() {
         let mut log = NotificationLog::default();
@@ -698,7 +723,11 @@ mod tests {
         let pasted = log.push(
             Note::new("edit", "Pasted: -1041K1 is unbound.".into()).offering([Some(undo(1)), Some(keep)]),
         );
-        log.push(Note::new("edit", "Interruption point 0V continues 0V.".into()).offering([Some(undo(2))]));
+        log.push(
+            Note::new("edit", "Interruption point 0V continues 0V.".into())
+                .offering([Some(undo(2))])
+                .joining(),
+        );
         let toast = log.newest_visible().expect("the toast");
         assert_eq!(toast.serial, pasted, "one toast");
         assert_eq!(
@@ -715,6 +744,25 @@ mod tests {
                 }),
             "both follow the step as it stands: {:?}",
             toast.offers
+        );
+        log.push(Note::new(
+            "edit",
+            "New terminal strip -X1: Draw ▸ Terminal… places its terminals.".into(),
+        ));
+        log.push(Note::new(
+            "edit",
+            "The terminal goes on a new terminal strip: click where it stands.".into(),
+        ));
+        let edits: Vec<&str> = log
+            .visible()
+            .iter()
+            .filter(|n| n.key == "edit")
+            .map(|n| n.text.as_str())
+            .collect();
+        assert_eq!(
+            edits,
+            ["The terminal goes on a new terminal strip: click where it stands."],
+            "a toast that does not join replaces the hint it overtook"
         );
         log.push(Note::new(DISABLED, "a".into()));
         log.push(Note::new(DISABLED, "b".into()));

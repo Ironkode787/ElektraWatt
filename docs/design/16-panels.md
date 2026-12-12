@@ -500,10 +500,14 @@ History                                        oldest kept: step 1 · 12 MB of 2
   no sounds. OS notifications are a 1.x Could, opt-in.
 
 `notify_with(text, key, undo)` raises a
-toast and logs it; at most three toasts show, a toast of a visible key replaces it, except that one of a key the same
-action said already adds its sentences to that toast (and its offers where it has room for them; Keep follows Undo to
-the step as it stands, a fitted paste folding its routes into it), so a paste's notices and the interruption points it
-continues stand in one toast, and only a refusal replaces one of its own action; each lasts 8 s on the window's
+toast and logs it; at most three toasts show, a toast of a visible key replaces it, also within one action (a later
+toast says where the step now stands, and the hint it overtook goes), except that a joining one, a sentence more of the
+same step, adds its sentences to the toast of its key the same action said (and its offers where it has room for them;
+Keep follows Undo to the step as it stands, a fitted paste folding its routes into it): the interruption points a paste
+continues stand in the paste's toast. What a paste, a duplicate, a macro or a copy of pages left unbound (work a person
+lost) is said last in the action, in a toast of its own in the warning tone, so it stands above what the action made
+and is read first: its first few things and how many more, with Show all opening the log, which holds them all, and
+Undo; each lasts 8 s on the window's
 clock, and the log holds the session's last 100 notifications, newest first, opened from the `Notifications <n>` field
 (§3.6) and View ▸ Notifications. Undo stays usable while the step it undoes is the next undo step of the same project
 session; closing the project removes the visible toasts and expires their Undo; Open stays usable while the exported

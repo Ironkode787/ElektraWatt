@@ -1060,7 +1060,51 @@ impl Frame {
     }
 }
 
+/// The most things the toast of lost work names before it counts the rest ([`Whole::say_lost`]).
+const LOST_FEW: usize = 3;
+
 impl Whole {
+    /// Keeps the notices of the command just committed: what it left unbound ([`ew_api::lost_work`]) for its own toast
+    /// at the end of the action ([`Self::say_lost`]; a later commit of the action, a fitted paste's routes, keeps it),
+    /// the rest in the window's words for the toasts that say them.
+    pub(super) fn took_notices(&mut self, notices: &[ew_api::Text]) {
+        let (lost, said): (Vec<&ew_api::Text>, Vec<&ew_api::Text>) =
+            notices.iter().partition(|n| ew_api::lost_work(n));
+        if let Some(lost) = lost.first() {
+            self.tools.commit_lost = Some((*lost).clone());
+        }
+        self.tools.commit_notices = said.into_iter().map(rejected_words).collect();
+    }
+
+    /// What the action's paste, duplicate, macro or copy of pages left unbound, as a toast of its own in the warning
+    /// tone, said last so that it stands above what the action made and is read first: the first few things and how
+    /// many more, with Show all opening the log, which holds them all; with Undo of the step.
+    pub(super) fn say_lost(&mut self) {
+        let Some(lost) = self.tools.commit_lost.take() else {
+            return;
+        };
+        let more = |n: usize| -> ew_api::TextArg {
+            strings::keyed(key!("note-list-more"), vec![n.to_string().into()]).into()
+        };
+        let whole = strings::sentence(&rejected_words(&lost));
+        let brief = strings::sentence(&rejected_words(&lost.with_lists_cut(LOST_FEW, &more)));
+        let show_all = (brief != whole).then(|| {
+            crate::notifications::Offer::steps(
+                "show_all",
+                key!("note-action-show-all"),
+                crate::notifications::Validity::Always,
+                vec![("notifications.show", serde_json::json!({ "on": true }))],
+            )
+        });
+        let undo = self.undo_offer();
+        self.notes.push(
+            Note::new("lost", whole)
+                .briefly(brief)
+                .toned(NoteTone::Warning)
+                .offering([show_all, undo]),
+        );
+    }
+
     /// A commit that changed tags says so: a paste first what it moved back from a cut, then the tags it changed, then
     /// what it did besides (the wires it removed with the devices it brought back), and offers to keep the tags it
     /// changed as they read, beside Undo; another commit the tags its boxes changed.
@@ -1751,10 +1795,7 @@ impl Whole {
             Err(CmdError::Prevented { rule, .. }) => Some(rule.to_string()),
             _ => None,
         };
-        self.tools.commit_notices = match &result {
-            Ok(receipt) => notices_words(&receipt.outcome.notices),
-            Err(_) => Vec::new(),
-        };
+        self.took_notices(result.as_ref().map_or(&[], |r| r.outcome.notices.as_slice()));
         let outcome = match result {
             Ok(receipt) => {
                 self.tools.last_primary = receipt
