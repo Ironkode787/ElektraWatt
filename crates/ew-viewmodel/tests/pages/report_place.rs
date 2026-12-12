@@ -474,3 +474,62 @@ fn rename_on_a_generated_page_renames_its_block_and_keeps_n() {
         );
     }
 }
+
+/// The stored title of the report block that the page `folio` is of, read from the saved project.
+fn stored_block_title(s: &mut ShellModel, folio: &str) -> serde_json::Value {
+    let block = s
+        .page_rows()
+        .iter()
+        .find(|r| r.folio == folio)
+        .and_then(|r| r.block)
+        .unwrap_or_else(|| panic!("{folio} is a page of a report block"));
+    done(s, "file.save", json!({}));
+    let folder = s.project_folder().expect("a project").to_owned();
+    let (session, _) = ew_api::Session::open_read_only(&folder, "test").expect("the saved project");
+    session
+        .stored_field_json("report_block", block, "title")
+        .expect("a title")
+}
+
+/// FT-2515: a block the window titled in every shipped language keeps its other languages when a person types a new
+/// title through a field of one language, F2 in Pages and the Title row of Properties alike: the typed text writes the
+/// language the field opened on (the project's source language, English in the sample), and the Dutch title stays.
+#[test]
+fn a_rename_writes_the_language_it_opened_on_and_keeps_the_others() {
+    let tmp = Tmp::new("report-place-languages");
+    let mut s = sample_with_a_place(&tmp);
+    let before = stored_block_title(&mut s, "960");
+    let dutch = before.get("nl-NL").cloned().expect("a Dutch title");
+    let key = key_of(&s, "960");
+    done(&mut s, "pages.row", json!({ "key": key }));
+    done(&mut s, "navigator.rename", json!({"kind": "pages"}));
+    assert_eq!(s.nav_rename().map(|r| r.text.as_str()), Some("Safety I/O list"));
+    done(
+        &mut s,
+        "navigator.rename",
+        json!({"kind": "pages", "text": "Safety channels"}),
+    );
+    let after = stored_block_title(&mut s, "960");
+    assert_eq!(
+        (after.get("en-GB"), after.get("nl-NL")),
+        (Some(&json!("Safety channels")), Some(&dutch)),
+        "{after}"
+    );
+    // The Title row of the block's Properties, the block selected as Report blocks selects it.
+    let block = s
+        .page_rows()
+        .iter()
+        .find(|r| r.folio == "960")
+        .and_then(|r| r.block)
+        .expect("960's block");
+    done(&mut s, "select.set", json!({ "ids": [block.to_string()] }));
+    done(&mut s, "props.edit", json!({"row": "report_block/title"}));
+    done(&mut s, "props.input", json!({"text": "Safety I/O"}));
+    done(&mut s, "props.commit", json!({}));
+    let after = stored_block_title(&mut s, "960");
+    assert_eq!(
+        (after.get("en-GB"), after.get("nl-NL")),
+        (Some(&json!("Safety I/O")), Some(&dutch)),
+        "{after}"
+    );
+}

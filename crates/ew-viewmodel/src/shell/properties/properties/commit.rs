@@ -191,26 +191,18 @@ impl Area<State> {
                 return Outcome::Failed { message };
             }
         };
-        // A language object: the text replaces the source language's and the other languages stay; an empty
-        // text removes the source language, and with it the last one the value.
-        let value = match (self.mltext_object(&section, &row), parsed.value) {
-            (Some(mut object), v @ (Value::String(_) | Value::Null)) => {
-                let lang = self.source_language(&object);
-                match v {
-                    Value::String(t) if !t.is_empty() => {
-                        object.insert(lang, Value::String(t));
-                    }
-                    _ => {
-                        object.remove(&lang);
-                    }
-                }
-                if object.is_empty() {
-                    Value::Null
-                } else {
-                    Value::Object(object)
-                }
+        // A language object: the text replaces the one of the language the field opened on and the others stay; an
+        // empty text removes that language, and with it the last one the value (the one rule, `compose_leaf`).
+        let value = match self.mltext_object(&section, &row) {
+            Some(object) => {
+                let base = ew_api::output::table_edit::MemberBase {
+                    language: self.source_language(&object),
+                    value: Some(Value::Object(object)),
+                };
+                ew_api::output::table_edit::compose_leaf("", "", &base, &parsed.value, true)
+                    .unwrap_or(parsed.value)
             }
-            (_, v) => v,
+            None => parsed.value,
         };
         let out = self.commit_value(key, value, text.to_owned(), parsed.notes);
         // A panel page's scale at which its layout runs over the frame says so, with Fit the layout to the sheet.

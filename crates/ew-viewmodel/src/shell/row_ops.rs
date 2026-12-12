@@ -27,10 +27,9 @@
 
 use std::sync::Arc;
 
-use ew_api::AnyCommand;
 use ew_api::commands::{DeleteSelection, KindName, TargetRef};
 use ew_api::output::{Id, InputError, NavKind, NavNode, NavRole, NavTable, PageRow, Uuid};
-use serde_json::{Map, Value, json};
+use serde_json::{Map, Value};
 
 use super::{Mode, Outcome, failed, flag, string_param};
 use crate::key;
@@ -519,10 +518,8 @@ impl Whole {
                 };
             }
         };
-        let targets: Vec<String> = targets.iter().map(ToString::to_string).collect();
-        let cmd = AnyCommand::named::<SetFields>(
-            json!({"kind": route_kind, "targets": targets, "path": path, "value": value}),
-        );
+        // A title in several languages keeps the others: the typed text writes the one the field opened on.
+        let cmd = project.session.typed_edit(route_kind, path, &targets, &value);
         let outcome = self.commit_from_host(&cmd);
         if matches!(outcome, Outcome::Done) {
             self.rename = None;
@@ -533,7 +530,8 @@ impl Whole {
 
 impl Frame {
     /// The editable text of the sheet row `row` of `records` (one `Session::property_sheet` call); for a
-    /// multi-language `MlText` object, returns the project's source-language text without `[+n]`.
+    /// multi-language `MlText` object, the text of the language the field opens on and writes
+    /// (`ew_api::output::table_edit::opened_language`), without `[+n]`.
     fn field_text(&self, records: &[Uuid], row: &str) -> Option<String> {
         let sheet = self.project.as_ref()?.session.property_sheet(records);
         let (_, prop_row) = crate::properties::find_row(&sheet, row)?;
@@ -542,16 +540,11 @@ impl Frame {
                 json: Value::Object(map),
                 ..
             } if matches!(prop_row.ty.inner(), crate::properties::FieldType::MlText) => {
-                let lang = sheet
-                    .languages
-                    .first()
-                    .map(String::as_str)
-                    .or_else(|| map.keys().next().map(String::as_str))
-                    .unwrap_or("en");
-                map.get(lang)
-                    .or_else(|| map.values().next())
-                    .and_then(Value::as_str)
-                    .map(str::to_owned)
+                let lang = ew_api::output::table_edit::opened_language(
+                    map,
+                    sheet.languages.first().map(String::as_str),
+                );
+                map.get(&lang).and_then(Value::as_str).map(str::to_owned)
             }
             ew_api::output::RowValue::One { text, .. } => Some(text.clone()),
             _ => None,

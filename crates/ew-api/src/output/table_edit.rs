@@ -551,19 +551,33 @@ pub struct Compiled {
     pub identifier: bool,
 }
 
-/// What composing a leaf needs about one target: the stored value of its settable member, and the project's source
-/// language (a language object's text is replaced in the source language).
+/// What composing a leaf needs about one target: the stored value of its settable member, and the language a field of
+/// it opens on ([`opened_language`]; a language object's text is replaced in that language).
 #[derive(Clone, PartialEq, Debug, Default)]
 pub struct MemberBase {
     /// The member's stored value (`None`: absent).
     pub value: Option<Value>,
-    /// The source language (`en` when the project names none).
+    /// The language a one-language field of the value opens on and writes (`en` when the project names none).
     pub language: String,
 }
 
+/// The language a one-language field of the multi-language text `object` opens on, and so the one a text typed in it
+/// writes (FT-2515): the project's `source` language where the text holds it, else the text's first language (the one
+/// the lists and the sheet show it in); the source language, else `en`, for an empty object.
+pub fn opened_language(object: &serde_json::Map<String, Value>, source: Option<&str>) -> String {
+    source
+        .filter(|s| object.contains_key(*s))
+        .or_else(|| object.keys().next().map(String::as_str))
+        .or(source)
+        .unwrap_or("en")
+        .to_owned()
+}
+
 /// The value a target's member gets from a leaf (`path` below `member`) or a whole value (`path == member`), composed
-/// onto `base` (the leaf rule): a text for a language object replaces the source language's text, and an
-/// empty text removes it (the last one, the value).
+/// onto `base` (the leaf rule): a text typed for a language object replaces the text of the language its field opened
+/// on and keeps the others, and an empty text removes that language (the last one, the value). Every place a person
+/// types a multi-language text through a one-language field writes through it: the tables' cells, F2 in the lists
+/// ([`crate::Session::typed_edit`]) and Properties' rows.
 pub fn compose_leaf(
     member: &str,
     path: &str,

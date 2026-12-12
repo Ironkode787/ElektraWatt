@@ -534,25 +534,15 @@ impl Frame {
         }
     }
 
-    /// A target's stored member and the project's source language, for a composed leaf or a language text: one
-    /// record read per target (a fill over hundreds of rows asks it for each).
+    /// A target's stored member and the language a field of it opens on (`Session::member_base`).
     pub(super) fn member_base(&self, kind: &str, target: Uuid, member: &str) -> MemberBase {
-        let Some(project) = &self.project else {
-            return MemberBase {
+        match &self.project {
+            Some(project) => project.session.member_base(kind, target, member),
+            None => MemberBase {
                 value: None,
                 language: "en".to_owned(),
-            };
-        };
-        let value = project.session.stored_field_json(kind, target, member);
-        let language = project
-            .session
-            .source_language()
-            .or_else(|| match &value {
-                Some(Value::Object(o)) => o.keys().next().cloned(),
-                _ => None,
-            })
-            .unwrap_or_else(|| "en".to_owned());
-        MemberBase { value, language }
+            },
+        }
     }
 }
 

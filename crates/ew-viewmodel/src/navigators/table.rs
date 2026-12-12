@@ -602,6 +602,17 @@ mod tests {
             compose_leaf("function_text", "function_text", &plain, &json!("New"), true),
             Some(json!("New"))
         );
+        // FT-2515: a text without the source language opens on its first and writes it, adding none.
+        let foreign = json!({"de": "Alt", "nl": "Oud"});
+        let language = ew_api::output::table_edit::opened_language(foreign.as_object().unwrap(), Some("en"));
+        let b = MemberBase {
+            value: Some(foreign),
+            language,
+        };
+        assert_eq!(
+            compose_leaf("function_text", "function_text", &b, &json!("Neu"), true),
+            Some(json!({"de": "Neu", "nl": "Oud"}))
+        );
     }
 
     /// The G-PP triage's row 8: the printed Type and Voltage forms parse; `AC`/`DC` also set `env.ac_dc`.

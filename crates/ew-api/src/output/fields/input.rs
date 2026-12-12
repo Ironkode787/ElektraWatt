@@ -400,6 +400,9 @@ pub(crate) fn parse_input(
                 notes,
             })
         }
+        // The text of one language, which knows no record: a place that writes it over a stored text composes it with
+        // `table_edit::compose_leaf` (`Session::typed_value`), which writes the language the field opened on and keeps
+        // the others (FT-2515).
         FieldType::MlText => {
             if text.chars().any(char::is_control) {
                 return Err(invalid(text!("refusal-input-text-control")));

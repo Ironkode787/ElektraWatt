@@ -39,12 +39,11 @@ use ew_reports::{CellType, RowId, RowKey};
 use ew_schema::Device;
 use serde_json::{Value, json};
 
-use super::RowValue;
 use super::navigators::{NavKind, NavNode, NavRole, NavTable, Uuid};
 use super::rows::{RowsError, sha256_hex};
 use super::table_edit::{
     CellText, CellValue, Gesture, GestureCell, GestureKind, MemberBase, cell_reason_key, compile,
-    define_point, mark_conflicts, potential_input, row_targets, strip_route,
+    compose_leaf, define_point, mark_conflicts, opened_language, potential_input, row_targets, strip_route,
 };
 use crate::{AnyCommand, CmdError, Receipt, Session, Submit};
 
@@ -693,29 +692,56 @@ impl Session {
         self.commit(preview).map(Some).map_err(TableApplyError::Command)
     }
 
-    /// A target's stored member and the project's source language, for a composed leaf or a language text (one
-    /// property sheet of that record, as the grid reads it).
-    fn member_base(&self, kind: &str, target: Uuid, member: &str) -> MemberBase {
-        let sheet = self.property_sheet(&[target]);
-        let key = format!("{kind}/{member}");
-        let value = sheet
-            .sections
-            .iter()
-            .find_map(|s| s.rows.iter().find(|r| r.key == key))
-            .and_then(|r| match &r.value {
-                RowValue::One { json, .. } => Some(json.clone()),
-                _ => None,
-            });
-        let language = sheet
-            .languages
-            .first()
-            .cloned()
-            .or_else(|| match &value {
-                Some(Value::Object(o)) => o.keys().next().cloned(),
-                _ => None,
-            })
-            .unwrap_or_else(|| "en".to_owned());
+    /// A target's stored member and the language a field of it opens on ([`opened_language`]), for a composed leaf or
+    /// a language text: one record read per target (a fill over hundreds of rows asks it for each).
+    pub fn member_base(&self, kind: &str, target: Uuid, member: &str) -> MemberBase {
+        let value = self.stored_field_json(kind, target, member);
+        let source = self.source_language();
+        let language = match &value {
+            Some(Value::Object(o)) => opened_language(o, source.as_deref()),
+            _ => source.unwrap_or_else(|| "en".to_owned()),
+        };
         MemberBase { value, language }
+    }
+
+    /// The value `typed`, a value typed in one field of the settable row `path` of `target` of `kind` (an F2 rename, a
+    /// form's field), writes: composed onto what the target holds by the leaf rule ([`compose_leaf`]), so a
+    /// multi-language text typed through its one-language field writes the language the field opened on and keeps the
+    /// others (FT-2515); any other value as it is.
+    pub fn typed_value(&self, kind: &str, path: &str, target: Uuid, typed: &Value) -> Value {
+        let mltext = super::field_catalogue(kind)
+            .and_then(|c| {
+                super::fields::spec_of(&c, path).map(|s| matches!(s.ty.inner(), super::FieldType::MlText))
+            })
+            .unwrap_or(false);
+        match mltext {
+            true => compose_leaf(path, path, &self.member_base(kind, target, path), typed, true),
+            false => None,
+        }
+        .unwrap_or_else(|| typed.clone())
+    }
+
+    /// The command that writes `typed`, a value typed in one field (an F2 rename in a list), into the settable row
+    /// `path` of `targets` of `kind`, each target's value by [`Session::typed_value`]: one `fields.set` where every
+    /// target gets the same value, else one `fields.set_many`.
+    pub fn typed_edit(&self, kind: &str, path: &str, targets: &[Uuid], typed: &Value) -> AnyCommand {
+        let mut edits: Vec<(Value, Vec<String>)> = Vec::new();
+        for t in targets {
+            let value = self.typed_value(kind, path, *t, typed);
+            match edits.iter_mut().find(|(v, _)| *v == value) {
+                Some((_, ts)) => ts.push(t.to_string()),
+                None => edits.push((value, vec![t.to_string()])),
+            }
+        }
+        match edits.as_slice() {
+            [(value, ts)] => AnyCommand::named::<SetFields>(
+                json!({"kind": kind, "targets": ts, "path": path, "value": value}),
+            ),
+            _ => AnyCommand::named::<SetManyFields>(json!({ "edits": edits
+                .iter()
+                .map(|(value, ts)| json!({"kind": kind, "targets": ts, "path": path, "value": value}))
+                .collect::<Vec<_>>() })),
+        }
     }
 }
 

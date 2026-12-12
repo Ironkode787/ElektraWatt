@@ -417,29 +417,42 @@ impl Area<State> {
                     Value::String(t.to_owned())
                 }
             };
+            // A text of several languages keeps the others: the typed text writes the one its field opens on
+            // (`Session::typed_value`, FT-2515).
+            let typed = |kind: &str, target: Uuid, path: &str, text: &str| match self.project_session() {
+                Some(session) => session.typed_value(kind, path, target, &Value::String(text.to_owned())),
+                None => Value::String(text.to_owned()),
+            };
             match *source {
                 Source::PageText(member) => {
                     if let Some((sec_id, _)) = facts.section {
                         if member == "title" {
-                            edits.push(edit(KindName::Section, sec_id, "title", Value::String(text)));
+                            let value = typed("section", sec_id, "title", &text);
+                            edits.push(edit(KindName::Section, sec_id, "title", value));
                         }
                     } else {
-                        edits.push(edit(KindName::Page, page, member, Value::String(text)));
+                        edits.push(edit(
+                            KindName::Page,
+                            page,
+                            member,
+                            typed("page", page, member, &text),
+                        ));
                     }
                 }
                 Source::Description if facts.description_overridden => {
                     edits.push(edit(KindName::Page, page, "description_override", or_null(&text)));
                 }
                 Source::Description => {
+                    let value = typed("project", project, "master.description", &text);
+                    edits.push(edit(KindName::Project, project, "master.description", value));
+                }
+                Source::ProjectText(member) => {
                     edits.push(edit(
                         KindName::Project,
                         project,
-                        "master.description",
-                        Value::String(text),
+                        member,
+                        typed("project", project, member, &text),
                     ));
-                }
-                Source::ProjectText(member) => {
-                    edits.push(edit(KindName::Project, project, member, Value::String(text)));
                 }
                 Source::ProjectIdent(member) => {
                     edits.push(edit(KindName::Project, project, member, or_null(&text)))
@@ -579,16 +592,16 @@ impl Area<State> {
         let existing = prj.extra.get("ew.company").and_then(|c| c.get("notice")).cloned();
         drop(q);
         match (existing, source) {
-            (Some(Value::Object(mut map)), Some(lang)) => {
-                if notice.is_empty() {
-                    map.remove(&lang);
-                } else {
-                    map.insert(lang, Value::String(notice.to_owned()));
-                }
-                if map.is_empty() {
-                    Value::String(String::new())
-                } else {
-                    Value::Object(map)
+            // The one rule of a text typed through a one-language field (FT-2515).
+            (Some(Value::Object(map)), source) => {
+                let base = ew_api::output::table_edit::MemberBase {
+                    language: ew_api::output::table_edit::opened_language(&map, source.as_deref()),
+                    value: Some(Value::Object(map)),
+                };
+                let typed = Value::String(notice.to_owned());
+                match ew_api::output::table_edit::compose_leaf("", "", &base, &typed, true) {
+                    Some(Value::Null) | None => Value::String(String::new()),
+                    Some(value) => value,
                 }
             }
             (_, Some(lang)) if !notice.is_empty() => {

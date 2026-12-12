@@ -2488,7 +2488,10 @@ mod ft779 {
         let e = CmdError::invalid_params(
             "page.copy",
             "/fragment/records/72",
-            keyed("refusal-paste-reference-missing", vec!["-104A1".into(), "-201Y1".into()]),
+            keyed(
+                "refusal-paste-reference-missing",
+                vec!["-104A1".into(), "-201Y1".into()],
+            ),
         );
         assert_eq!(
             message(command_failed(&e, &Value::Null)),

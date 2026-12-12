@@ -389,21 +389,21 @@ impl Area<State> {
         }
     }
 
-    /// The project's source language (the sheet's first language), else the object's first.
+    /// The language a field of a language object opens on and writes (`ew_api::output::table_edit::opened_language`):
+    /// the project's source language (the sheet's first language) where the object holds it, else the object's first.
     pub(super) fn source_language(&self, object: &serde_json::Map<String, Value>) -> String {
-        self.property_grid
-            .sheet()
-            .and_then(|s| s.languages.first().cloned())
-            .or_else(|| object.keys().next().cloned())
-            .unwrap_or_else(|| "en".to_owned())
+        let sheet = self.property_grid.sheet();
+        ew_api::output::table_edit::opened_language(
+            object,
+            sheet.and_then(|s| s.languages.first()).map(String::as_str),
+        )
     }
 
-    /// The source language's text of a language object.
+    /// The text of a language object in the language its field opens on.
     pub(super) fn source_text(&self, object: &serde_json::Map<String, Value>) -> String {
         let lang = self.source_language(object);
         object
             .get(&lang)
-            .or_else(|| object.values().next())
             .and_then(Value::as_str)
             .unwrap_or_default()
             .to_owned()
