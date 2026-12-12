@@ -121,3 +121,5 @@ change here.
 - `text-change`: a refusal says the reason it holds: a table file of another format names the format it holds, and a table of a terminal strip the project lacks names the strip, a CSV file that does not say its table is told apart from a workbook; a part of My parts whose version cannot be counted on names the version; Export DXF names the file in the way in a folder of other files; a symbol import over the size it may have names the limit and its value. Each said one fixed sentence.
 - `text-change`: a library that cannot be used says why: a key or a folder a new library cannot have, a damaged file, a library.json that names another library, an item held in a newer format; each said "its format is damaged".
 - `api-break`: `ew_library::LibraryError::Format` carries a typed `FormatError` instead of a sentence.
+- `text-change`: a project that needs a newer version says which format it needs and which this version reads, and unreadable format stamps say so, instead of "the file format is not supported".
+- `api-break`: `ew_format::Access::Refuse` carries a typed `ew_format::Refusal`, and the store's `OpenError::Refused` holds it.

@@ -881,3 +881,33 @@ fn the_same_edit_on_both_sides_takes_nothing() {
         "The change on disk equals your version: nothing to take."
     );
 }
+
+/// A project that needs a newer reader is refused with the format it needs and the one this version reads, in both
+/// languages; unreadable stamps say so instead of "the file format is not supported".
+#[test]
+fn a_project_for_a_newer_reader_says_which_format_it_needs() {
+    let tmp = Tmp::new("collab-newer-reader");
+    let dir = tmp.0.join("sample.ew");
+    copy_dir(Path::new(SAMPLE), &dir);
+    let manifest = std::fs::read_to_string(dir.join("manifest.json")).unwrap();
+    let newer = manifest.replace("\"min_reader\": \"0.1\"", "\"min_reader\": \"9.0\"");
+    assert_ne!(newer, manifest);
+    std::fs::write(dir.join("manifest.json"), &newer).unwrap();
+    let mut s = shell(&tmp);
+    let mut said = |s: &mut ShellModel| {
+        let failed = s.dispatch("file.open", &json!({ "dir": dir.to_string_lossy(), "read_only": true }));
+        let Outcome::Failed { message } = failed else {
+            panic!("{failed:?}");
+        };
+        message
+    };
+    let english = said(&mut s);
+    assert!(english.contains("it needs a version of ElektraWatt that reads the format 9.0 or newer"), "{english}");
+    done(&mut s, "view.language", json!({"value": "nl"}));
+    let dutch = said(&mut s);
+    assert!(dutch.contains("het heeft een versie van ElektraWatt nodig die het formaat 9.0 of nieuwer leest"), "{dutch}");
+    done(&mut s, "view.language", json!({"value": "en"}));
+    std::fs::write(dir.join("manifest.json"), newer.replace("\"min_reader\": \"9.0\"", "\"min_reader\": \"x\"")).unwrap();
+    let stamps = said(&mut s);
+    assert!(stamps.contains("its format stamps in manifest.json cannot be read"), "{stamps}");
+}

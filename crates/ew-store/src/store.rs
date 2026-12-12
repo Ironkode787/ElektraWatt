@@ -241,7 +241,9 @@ pub enum OpenError {
     },
     /// The path is not a project directory.
     NotADirectory(PathBuf),
-    /// The format refuses (doc 05 §10.1: `min_reader` above this reader, unreadable stamps).
+    /// The format refuses (doc 05 §10.1: `min_reader` above this reader, unreadable stamps), by its cause.
+    Refused(ew_format::Refusal),
+    /// The files cannot be read or written in the format, with the reason.
     Format(String),
     /// An older major's migration failed: a step's error, or no step where one is needed, with the
     /// file and the JSON Pointer.
@@ -268,6 +270,7 @@ impl fmt::Display for OpenError {
         match self {
             OpenError::Io { path, error } => write!(f, "{}: {error}", path.display()),
             OpenError::NotADirectory(p) => write!(f, "{} is not a project directory", p.display()),
+            OpenError::Refused(r) => write!(f, "the project cannot be opened: {r}"),
             OpenError::Format(m) => write!(f, "the project cannot be opened: {m}"),
             OpenError::Migration(e) => write!(f, "the project cannot be migrated from its older format: {e}"),
             OpenError::NoProject(_) => f.write_str("the project holds no project record"),

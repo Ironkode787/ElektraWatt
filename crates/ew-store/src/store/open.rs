@@ -344,7 +344,7 @@ impl Store {
         if let Some(m) = &manifest {
             format = ew_format::reader_access(m, FORMAT, self.opts.release_build);
             match &format {
-                FormatAccess::Refuse(why) => return Err(OpenError::Format(why.clone())),
+                FormatAccess::Refuse(why) => return Err(OpenError::Refused(why.clone())),
                 FormatAccess::Migrate => {
                     let way = self
                         .opts

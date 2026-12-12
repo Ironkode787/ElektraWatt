@@ -22,7 +22,40 @@ pub enum Access {
     /// Migrate in memory first (an older major) through the migration chain ([`crate::Migrations`]).
     Migrate,
     /// Do not open: nothing may be written, nothing is read.
-    Refuse(String),
+    Refuse(Refusal),
+}
+
+/// Why a reader does not open a project ([`Access::Refuse`]), by its cause, so that a window words it.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum Refusal {
+    /// The manifest's `format` or `min_reader` does not parse.
+    Stamps {
+        /// The manifest's `format`, as written.
+        format: String,
+        /// The manifest's `min_reader`, as written.
+        min_reader: String,
+    },
+    /// The project needs a newer reader than this one.
+    NewerReader {
+        /// The format the project's reader must read at least.
+        min_reader: String,
+        /// The format this reader reads.
+        reader: String,
+    },
+}
+
+impl std::fmt::Display for Refusal {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Refusal::Stamps { format, min_reader } => {
+                write!(f, "unreadable format stamps \"{format}\" / \"{min_reader}\"")
+            }
+            Refusal::NewerReader { min_reader, reader } => write!(
+                f,
+                "the project needs a reader of format {min_reader} or newer; this one reads {reader}"
+            ),
+        }
+    }
 }
 
 /// Whether two formats are compatible as "same major" (doc 05 §10.1: before 1.0 every step counts as
@@ -63,16 +96,16 @@ pub fn reader_access(manifest: &Manifest, reader: &str, release_build: bool) -> 
         parse_format(&manifest.format),
         parse_format(&manifest.min_reader),
     ) else {
-        return Access::Refuse(format!(
-            "unreadable format stamps \"{}\" / \"{}\"",
-            manifest.format, manifest.min_reader
-        ));
+        return Access::Refuse(Refusal::Stamps {
+            format: manifest.format.clone(),
+            min_reader: manifest.min_reader.clone(),
+        });
     };
     if m > r {
-        return Access::Refuse(format!(
-            "the project needs a reader of format {} or newer; this one reads {reader}",
-            manifest.min_reader
-        ));
+        return Access::Refuse(Refusal::NewerReader {
+            min_reader: manifest.min_reader.clone(),
+            reader: reader.to_owned(),
+        });
     }
     // An unreleased format opens read-write only in a development build of that very format.
     if manifest.unstable && (release_build || manifest.format != reader) {

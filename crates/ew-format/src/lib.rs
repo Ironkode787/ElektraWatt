@@ -119,5 +119,5 @@ pub use read::{
     EntryKind, Kept, KeptDocument, KeptLine, Loaded, ReadPlan, crlf_to_lf, library_copy_hash, load,
     load_migrated, plan, rehash_migrated_copy,
 };
-pub use version::{Access, reader_access};
+pub use version::{Access, Refusal, reader_access};
 pub use write::{manifest_of, project_files, render_records};
