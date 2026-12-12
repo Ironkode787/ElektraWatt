@@ -404,6 +404,16 @@ pub fn writes_decimal_comma() -> bool {
     text(key!("number-decimal-point")) == ","
 }
 
+/// A text with measured values in it (`5G1.5`, `17.5 mm`, written with a point) with each decimal point between two
+/// digits written as the UI language writes it (`5G1,5` in Dutch): a part's data and width in the part dialog.
+pub fn measured(text: &str) -> String {
+    if writes_decimal_comma() {
+        ew_l10n::render::decimal_with_comma(text)
+    } else {
+        text.to_owned()
+    }
+}
+
 /// The language tag of the UI language now, `nl-NL` for Dutch, else `en-GB`: the language of the check rules'
 /// messages (`ew-checks` falls back to en-GB per message) and of a field's value typed in the window.
 pub fn rule_language() -> &'static str {

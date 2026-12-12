@@ -290,6 +290,11 @@ impl Area<State> {
                 c.offers
                     .retain(|o| project.session.chooser_takes_kind(devices, &o.kind));
             }
+            // A part's data and width with the window's decimal mark (`5G1,5`, `17,5 mm` in Dutch).
+            for o in &mut c.offers {
+                o.data = strings::measured(&o.data);
+                o.width = strings::measured(&o.width);
+            }
             // A cable's parts that do not fit it come after those that do, each with the reason (greyed, not
             // hidden).
             let cable = match &c.target {

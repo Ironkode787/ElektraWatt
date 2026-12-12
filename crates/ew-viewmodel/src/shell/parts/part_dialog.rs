@@ -256,7 +256,7 @@ impl Area<State> {
                     } else if x.is_empty() {
                         "\u{2014}".to_owned()
                     } else {
-                        x.to_owned()
+                        strings::measured(x)
                     }
                 };
                 let what = if v.field == "data" {

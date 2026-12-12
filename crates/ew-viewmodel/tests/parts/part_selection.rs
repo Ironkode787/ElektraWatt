@@ -911,3 +911,45 @@ fn the_part_rows_menu_says_replace_part() {
     );
     s.shutdown();
 }
+
+/// A part's Data and Width in a Dutch window have the window's decimal mark, in the list and in what the choice
+/// changes: the 4G0.75 starter cable reads `4G0,75` there, and a breaker of his own 17.5 mm wide `17,5 mm`, as every
+/// other number of that window.
+#[test]
+fn a_parts_data_has_the_windows_decimal_mark() {
+    let tmp = Tmp::new("part-sel-data-mark");
+    let mut s = writable(&tmp);
+    common::import_parts(
+        &mut s,
+        &tmp,
+        "OWN-W,Own,OWN-W,device,,Own breaker,piece,,,17.5,,,,,,,,\n",
+    );
+    done(&mut s, "view.language", json!({ "value": "nl" }));
+    done(&mut s, "select.set", json!({ "refs": ["tag:-101W1"] }));
+    done(&mut s, "part.choose", json!({}));
+    done(
+        &mut s,
+        "part.search",
+        json!({ "text": "EW-GEN-CBL-6", "fits": false }),
+    );
+    let offer = |s: &ShellModel, pn: &str| {
+        let Some(Dialog::Parts(PartsDialog::PartChoose(c))) = s.dialog() else {
+            panic!("no part dialog")
+        };
+        (c.offers.iter().enumerate())
+            .find(|(_, o)| o.part_number == pn)
+            .map(|(i, o)| (i, o.data.clone(), o.width.clone()))
+            .expect("the part")
+    };
+    let (_, cable_data, _) = offer(&s, "EW-GEN-CBL-6");
+    done(&mut s, "ui.dismiss", json!({}));
+    select(&mut s, "-102F1");
+    done(&mut s, "part.replace", json!({}));
+    let (at, _, width) = offer(&s, "OWN-W");
+    let then = (s.part_replace_words(at).expect("what follows").values.iter())
+        .find(|(_, now, _)| now == "18 mm")
+        .map(|(_, _, then)| then.clone());
+    done(&mut s, "view.language", json!({ "value": "en" }));
+    assert_eq!(cable_data, "4G0,75");
+    assert_eq!((width.as_str(), then.as_deref()), ("17,5 mm", Some("17,5 mm")));
+}

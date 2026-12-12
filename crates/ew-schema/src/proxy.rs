@@ -8,7 +8,7 @@
 //! proxies with `#[schemars(with = "…")]`; each proxy describes the strict encoding the foreign type's
 //! serde implementation accepts (doc 05 §3.2) and is never laxer than it where JSON Schema can say so.
 //! What a schema cannot express (NFC, reduced fractions, subtag uniqueness, the exact `i64` bound of a
-//! `Dec3`) is named in the proxy's `description`; the readers enforce it. Patterns are ECMA-262 regular
+//! `Dec3`) is named in the proxy's `description`; the readers enforce it (text that is not NFC they normalise, doc 05 §3.1). Patterns are ECMA-262 regular
 //! expressions without `\p{..}`: code-point ranges are written as `\uXXXX`.
 
 use std::borrow::Cow;
@@ -230,7 +230,7 @@ proxy!(
     MlTextS,
     "MlText",
     {
-        "description": "Multilingual text: a neutral string, or an object keyed by canonical BCP 47 tags with non-empty string values (doc 05 §3.2). JSON Schema cannot express that all text is NFC or that the keys are in ascending byte order; the reader rejects both.",
+        "description": "Multilingual text: a neutral string, or an object keyed by canonical BCP 47 tags with non-empty string values (doc 05 §3.2). JSON Schema cannot express that all text is NFC or that the keys are in ascending byte order; the reader normalises text that is not NFC (its file is rewritten at the next save) and rejects keys out of order.",
         "anyOf": [
             {"type": "string"},
             {
@@ -251,7 +251,7 @@ proxy!(
         "type": "string",
         "minLength": 1,
         "pattern": IDENT_PATTERN,
-        "description": "An identifier: non-empty, one line (no control character U+0000 to U+001F or U+007F to U+009F), without leading or trailing white space (the Unicode White_Space set); interior spaces are allowed (doc 05 §3.2). JSON Schema cannot express Unicode Normalization Form C; the reader rejects non-NFC text."
+        "description": "An identifier: non-empty, one line (no control character U+0000 to U+001F or U+007F to U+009F), without leading or trailing white space (the Unicode White_Space set); interior spaces are allowed (doc 05 §3.2). JSON Schema cannot express Unicode Normalization Form C; the reader normalises text that is not NFC (its file is rewritten at the next save)."
     }
 );
 
