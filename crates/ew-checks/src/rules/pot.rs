@@ -838,7 +838,11 @@ impl Rule for WirePartMismatch {
             let size = props
                 .csa
                 .as_ref()
-                .filter(|c| c.value.area_mm2().is_some_and(|a| a != section.csa))
+                .filter(|c| {
+                    c.value
+                        .area_mm2()
+                        .is_some_and(|a| !Csa::same_area(a, section.csa))
+                })
                 .and_then(|c| csa_with_unit(&c.value));
             let colour = match (props.colour.as_ref().map(|c| &c.value), section.colour.as_ref()) {
                 (Some(wire), Some(stock)) if wire != stock => Some(colour_text(wire)),

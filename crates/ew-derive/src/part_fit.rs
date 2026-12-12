@@ -115,7 +115,7 @@ pub fn fit_report(q: &Q, device: Id<Device>, part: &Part, function_fits: bool) -
                     else {
                         continue;
                     };
-                    if csa < min || csa > max {
+                    if !Csa::area_in(csa, Some(min), Some(max)) {
                         return (
                             Some(Misfit::ClampTooSmall {
                                 pin: cp.designation.clone(),

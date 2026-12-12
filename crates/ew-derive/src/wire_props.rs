@@ -785,7 +785,7 @@ pub fn wire_part_of(q: &Q, props: &EffectiveProps) -> Option<PartRef> {
                         .sections
                         .wire
                         .as_ref()
-                        .is_some_and(|w| w.csa == csa && w.colour.as_ref() == colour)
+                        .is_some_and(|w| Csa::same_area(w.csa, csa) && w.colour.as_ref() == colour)
             })
         })
         .cloned()

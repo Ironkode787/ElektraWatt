@@ -11,7 +11,7 @@ use ew_derive::{
     csa_with_unit, stock_part,
 };
 use ew_l10n::TextArg;
-use ew_schema::Kind;
+use ew_schema::{Csa, Kind};
 
 use crate::finding::{Finding, QuickFix, Severity, Target};
 use crate::rule::{Modes, Release, Rule, RuleKind, RuleMeta, Scope, ScopeKind};
@@ -227,7 +227,7 @@ impl Rule for EndSetByHandMisfits {
                     .and_then(|id| parts.get(id))
                     .and_then(|c| c.item.sections.ferrule.clone());
                 let (form, args) = match (&end.treatment, &ferrule, csa) {
-                    (_, Some(f), Some(size)) if size < f.csa_min || f.csa_max < size => {
+                    (_, Some(f), Some(size)) if !Csa::area_in(size, Some(f.csa_min), Some(f.csa_max)) => {
                         let size = &given;
                         let range = if f.csa_min == f.csa_max {
                             f.csa_min.to_string()
@@ -410,7 +410,7 @@ impl Rule for ClampCapacity {
                         .ends
                         .iter()
                         .any(|e| e.cp == at && e.kind == ew_derive::EndKind::Device);
-                    let outside = min.is_some_and(|m| size < m) || max.is_some_and(|m| size > m);
+                    let outside = !Csa::area_in(size, min, max);
                     if !lands || !outside {
                         continue;
                     }

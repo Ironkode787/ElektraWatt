@@ -237,6 +237,43 @@ impl Csa {
             Csa::Unknown(_) => None,
         }
     }
+
+    /// Whether the areas `a` and `b` in mm² are one size: at most [`Csa::AREA_TOLERANCE`] apart. The one way a rule
+    /// compares a wire's area with a part's wire section ([`Csa::area_in`] for a range), so that a part a datasheet
+    /// gives as 2.08 mm² is AWG 14's 2.081.
+    ///
+    /// ```
+    /// use ew_schema::Csa;
+    /// use ew_units::Dec3;
+    ///
+    /// let awg14 = Csa::Awg(14).area_mm2().unwrap();
+    /// assert!(Csa::same_area(awg14, Dec3(2_080)));
+    /// assert!(!Csa::same_area(awg14, Dec3(2_500)));
+    /// ```
+    pub fn same_area(a: Dec3, b: Dec3) -> bool {
+        (i128::from(a.0) - i128::from(b.0)).abs() <= i128::from(Self::AREA_TOLERANCE.0)
+    }
+
+    /// Whether the area `a` in mm² lies in the range from `min` to `max` (`None`: open at that end), each end
+    /// [`Csa::AREA_TOLERANCE`] wider: a ferrule's or a clamp's range a datasheet rounds to the hundredth (`0.5–2.08`)
+    /// takes AWG 14's 2.081, one up to 2.07 does not.
+    ///
+    /// ```
+    /// use ew_schema::Csa;
+    /// use ew_units::Dec3;
+    ///
+    /// let awg14 = Csa::Awg(14).area_mm2().unwrap();
+    /// assert!(Csa::area_in(awg14, Some(Dec3(500)), Some(Dec3(2_080))));
+    /// assert!(!Csa::area_in(awg14, Some(Dec3(500)), Some(Dec3(2_070))));
+    /// ```
+    pub fn area_in(a: Dec3, min: Option<Dec3>, max: Option<Dec3>) -> bool {
+        let (a, t) = (i128::from(a.0), i128::from(Self::AREA_TOLERANCE.0));
+        min.is_none_or(|m| i128::from(m.0) - t <= a) && max.is_none_or(|m| a <= i128::from(m.0) + t)
+    }
+
+    /// How far apart two areas in mm² may lie and still be one size (FT-2549): 0.005 mm², half the hundredth a
+    /// datasheet rounds a gauge's area to (AWG 14 is 2.081 mm², written 2.08).
+    pub const AREA_TOLERANCE: Dec3 = Dec3(5);
 }
 
 impl Serialize for Csa {

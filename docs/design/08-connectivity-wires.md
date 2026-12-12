@@ -799,7 +799,9 @@ wire annotation item draws no marker of its own. The per-page mode of FR-CON-024
 and prints with its zeros wherever it prints (`AWG2/0`, `ew_derive::csa_text`). At 1.0 it is shown with its metric
 equivalent, for example "14 AWG (2.08 mm²)" (FR-CON-032). Every rule compares a size by its area in mm²
 (`Csa::area_mm2`): an AWG gauge by its standard area (ASTM B258, a table from 4/0 to 40, rounded to
-the thousandth, never a float at run time), kcmil at 0.506 707 479 mm² each. So a wire in AWG takes the stock's wire
+the thousandth, never a float at run time), kcmil at 0.506 707 479 mm² each. A wire's area matches a part's within
+0.005 mm² (`Csa::same_area`, `Csa::area_in`), half the hundredth a datasheet rounds to, so a wire part of 2.08 mm² or a
+clamp up to 2.08 mm² is AWG 14's 2.081. So a wire in AWG takes the stock's wire
 part of that area and a ferrule whose range holds it, a clamp's range and the PE sizing judge it, and a list's column
 headed mm² prints the area; a message prints the wire's size as given (`AWG14`, `250 kcmil`). Duct fill takes the
 default diameter of the table's row nearest to the area; an area above the table's last row (6 mm²) takes none, so

@@ -560,8 +560,7 @@ pub fn stock_part(q: &Q, treatment: &EndTreatment, csa: Option<Dec3>) -> Option<
                 .is_some_and(|f| {
                     f.stud.is_some() == stud
                         && (stud || f.twin == twin)
-                        && f.csa_min <= csa
-                        && csa <= f.csa_max
+                        && ew_schema::Csa::area_in(csa, Some(f.csa_min), Some(f.csa_max))
                 })
         })
 }

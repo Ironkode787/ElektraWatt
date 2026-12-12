@@ -153,6 +153,24 @@ fn pot010_reports_more_conductors_than_the_clamp_takes() {
                     &json!({"overrides": {"csa": {"awg": 14}}}),
                 ),
             ),
+            // A range as a datasheet rounds it to the hundredth: AWG 14 is 2.081 mm², within 0.005 mm² of 2.08, not of 2.07.
+            Case::silent(
+                "an AWG 14 wire on a clamp up to 2.08 mm²",
+                clamp_with(
+                    &json!({"clamp_type": "screw", "csa_min": "0.5", "csa_max": "2.08"}),
+                    1,
+                    &json!({"overrides": {"csa": {"awg": 14}}}),
+                ),
+            ),
+            Case::reports(
+                "an AWG 14 wire on a clamp up to 2.07 mm²",
+                clamp_with(
+                    &json!({"clamp_type": "screw", "csa_min": "0.5", "csa_max": "2.07"}),
+                    1,
+                    &json!({"overrides": {"csa": {"awg": 14}}}),
+                ),
+                |c, f| assert_eq!(f.len(), 1, "case {c}: {f:#?}"),
+            ),
         ],
     );
 }

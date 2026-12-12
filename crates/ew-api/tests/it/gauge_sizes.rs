@@ -99,6 +99,76 @@ fn an_awg_wire_takes_its_own_wire_part_and_ferrule_by_their_size() {
     assert!(ferrules.iter().all(|p| *p == Some(own_ferrule)), "{ferrules:?}");
 }
 
+/// A part's size as a datasheet rounds it to the hundredth is the gauge's size (0.005 mm² apart at most): an AWG 14
+/// wire (2.081 mm²) is cut from a wire part of 2.08 mm² and takes a ferrule for 1.31 to 2.08 mm², and EW-MFG-022 finds
+/// no other size; a part of 2.07 mm² is another size.
+#[test]
+fn a_part_sized_as_a_datasheet_rounds_it_takes_its_gauge() {
+    let mut s = common::sample();
+    let (wire, colour) = {
+        let q = s.query();
+        let records = q.get::<WireRecordSet>(());
+        let r = records
+            .iter()
+            .find(|r| {
+                r.wire.core.is_none()
+                    && r.colour.is_some()
+                    && r.ends
+                        .iter()
+                        .any(|e| matches!(e.treatment, EndTreatment::Ferrule { .. }))
+            })
+            .expect("a wire with a ferrule end");
+        (
+            r.wire.id,
+            serde_json::to_value(&r.colour.as_ref().expect("its colour").value).unwrap(),
+        )
+    };
+    let (rounded, rounded_doc) = common::wire_part(0x7401, "WIRE-208", "2.08", &colour);
+    let (other, other_doc) = common::wire_part(0x7402, "WIRE-207", "2.07", &colour);
+    let (ferrule, ferrule_doc) = ferrule_part(0x7403, "FER-131-208", "1.31", "2.08");
+    common::run_cmd(
+        &mut s,
+        "workshop.stock",
+        json!({
+            "stock": [{"copy": rounded.to_string()}, {"copy": ferrule.to_string()}, {"copy": other.to_string()}],
+            "copies": [rounded_doc, ferrule_doc, other_doc],
+        }),
+    );
+    let set = |s: &mut ew_api::Session, path: &str, value: Value| {
+        common::run_cmd(
+            s,
+            "fields.set",
+            json!({"kind": "connection", "targets": [wire.as_uuid().to_string()], "path": path, "value": value}),
+        );
+    };
+    set(&mut s, "overrides.csa", json!({"awg": 14}));
+    {
+        let q = s.query();
+        let records = q.get::<WireRecordSet>(());
+        let r = records.iter().find(|r| r.wire.id == wire).expect("its record");
+        assert_eq!(r.wire_part.as_ref().map(|p| p.copy), Some(rounded), "the stock's part of 2.08 mm²");
+        let ferrules: Vec<Option<Id<Part>>> = r
+            .ends
+            .iter()
+            .filter(|e| matches!(e.treatment, EndTreatment::Ferrule { .. }))
+            .map(|e| e.part)
+            .collect();
+        assert!(ferrules.iter().all(|p| *p == Some(ferrule)), "{ferrules:?}");
+    }
+    let mfg022 = |s: &ew_api::Session| -> usize {
+        let q = s.query();
+        ew_checks::run(&q, &ew_checks::FULL, ew_checks::CheckMode::Online)
+            .findings
+            .into_iter()
+            .filter(|f| f.rule == "EW-MFG-022" && f.targets.iter().any(|t| t.id == wire.cast()))
+            .count()
+    };
+    set(&mut s, "overrides.wire_part", json!({"copy": rounded.to_string()}));
+    assert_eq!(mfg022(&s), 0, "2.08 mm² is AWG 14");
+    set(&mut s, "overrides.wire_part", json!({"copy": other.to_string()}));
+    assert_eq!(mfg022(&s), 1, "2.07 mm² is another size");
+}
+
 /// EW-MFG-022 compares a wire's size with its wire part's by area and prints the wire's size as given: a wire of AWG
 /// 14 cut from a part of 2.081 mm² is silent; one of AWG 12 or 250 kcmil is a finding naming that size.
 #[test]
