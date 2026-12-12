@@ -131,7 +131,7 @@ fn primary_index(q: &Q, device: &Device) -> Option<usize> {
 
 /// A part use of `device` as every text names it to a person (the Unplaced devices rows, EW-LAY-001 and EW-LAY-003, the
 /// assembly list, the Realised part row): its printed part number, and for an added part of a copy the device uses
-/// more than once its number after it ("EW-GEN-MCB-4 · added part 2"), so that two identical blocks read apart; the
+/// more than once its number after it ("EW-GEN-MCB-4 (added part 2)"), so that two identical blocks read apart; the
 /// device's own use, and an added part of a copy it uses once, by the part number alone. The use is named as a
 /// placement names it (`part`, `added`), so one that left the device reads by what the placement names.
 pub fn use_name(q: &Q, device: &Device, part: &PartRef, added: Option<u16>) -> ew_l10n::Text {
@@ -143,7 +143,7 @@ pub fn use_name(q: &Q, device: &Device, part: &PartRef, added: Option<u16>) -> e
 }
 
 /// An added part by its part number and its added-part number, as [`use_name`] names one of two of one copy
-/// ("EW-GEN-MCB-4 · added part 2").
+/// ("EW-GEN-MCB-4 (added part 2)").
 pub fn added_use_name(number: String, n: u16) -> ew_l10n::Text {
     text!("word-added-use", number, n.to_string())
 }

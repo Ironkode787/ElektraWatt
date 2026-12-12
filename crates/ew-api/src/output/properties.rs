@@ -994,11 +994,12 @@ fn added_numbers_read_only(built: &mut [Built]) {
     }
 }
 
-/// The Parts row of one device names each part use as every text names it to a person (`ew_derive::layout::use_name`,
-/// as the Unplaced devices rows do), so that two uses of one part read apart ("A9F78116 · added part 1 × 1"), in the
-/// window's language: a phrase a use, which a window keeps whole; its text is their English.
+/// The Parts row of a device names each part use as every text names it to a person (`ew_derive::layout::use_name`,
+/// as the Unplaced devices rows do), so that two uses of one part read apart ("A9F78116 (added part 1) × 1"), in the
+/// window's language: a phrase a use, which a window keeps whole; its text is their English. A selection whose
+/// devices hold the same uses reads as one of them does.
 fn part_uses_in_words(q: &Q, targets: &[Uuid], built: &mut [Built]) {
-    let [device] = targets else {
+    let Some(device) = targets.first() else {
         return;
     };
     let Some(device) = q

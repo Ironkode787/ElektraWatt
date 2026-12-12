@@ -294,7 +294,7 @@ fn a_block_moved_replaced_or_removed_keeps_its_placement_apart() {
         assert_eq!(
             said,
             [format!(
-                "EW-GEN-MCB-1 \u{b7} added part {n2} is taken off -102F1, and its placement out of the cabinet layout with it"
+                "EW-GEN-MCB-1 (added part {n2}) is taken off -102F1, and its placement out of the cabinet layout with it"
             )]
         );
         assert!(
@@ -322,7 +322,7 @@ fn a_removed_block_takes_its_placement_and_a_part_added_after_waits() {
         assert_eq!(
             b.remove(n1),
             [format!(
-                "{number} \u{b7} added part {n1} is taken off -102F1, and its placement out of the cabinet layout with it"
+                "{number} (added part {n1}) is taken off -102F1, and its placement out of the cabinet layout with it"
             )]
         );
         assert!(b.placement(first).is_none(), "block 1's placement went with it");
@@ -354,7 +354,7 @@ fn a_removed_block_takes_its_placement_and_a_part_added_after_waits() {
         assert_eq!(lay001.len(), 1, "{lay001:?}");
         assert!(
             lay001[0].starts_with(&format!(
-                "+CAB-102F1 with its part EW-GEN-MCB-1 \u{b7} added part {m} is not placed"
+                "+CAB-102F1 with its part EW-GEN-MCB-1 (added part {m}) is not placed"
             )),
             "{lay001:?}"
         );
@@ -465,7 +465,7 @@ fn a_placement_naming_a_use_the_device_lacks_realises_nothing() {
     };
     assert_eq!(
         found.message(),
-        "the placement of +CAB-102F1 realises part EW-GEN-MCB-4 \u{b7} added part 7, which the device no longer uses or another \
+        "the placement of +CAB-102F1 realises part EW-GEN-MCB-4 (added part 7), which the device no longer uses or another \
          of its placements realises; place the device with one of its parts, or give it the part back"
     );
     // Its Realised part row names the use as EW-LAY-003 does.
@@ -1112,7 +1112,7 @@ fn replace_all_and_a_paste_put_no_block_where_it_was_never_placed() {
             .collect();
         for n in [n1, n2] {
             let gone = format!(
-                "added part {n} is taken off -102F1, and its placement out of the cabinet layout with it"
+                "(added part {n}) is taken off -102F1, and its placement out of the cabinet layout with it"
             );
             assert!(said.iter().any(|s| s.ends_with(&gone)), "{gone}: {said:?}");
         }
@@ -1149,7 +1149,7 @@ fn the_second_block_placed_first_by_its_number() {
 }
 
 /// The two blocks read apart in every text that names them, in English and in Dutch: their Unplaced devices rows
-/// ("-102F1 · EW-GEN-MCB-4 · added part 1"), EW-LAY-001, the assembly list's note, and a placement's Realised part
+/// ("-102F1 · EW-GEN-MCB-4 (added part 1)"), EW-LAY-001, the assembly list's note, and a placement's Realised part
 /// row, whose choices are one per block and whose choice of the other block realises that one.
 #[test]
 fn the_two_blocks_read_apart_and_the_realised_part_chooses_one() {
@@ -1167,17 +1167,17 @@ fn the_two_blocks_read_apart_and_the_realised_part_chooses_one() {
         };
         assert_eq!(
             labels(&b, "en-GB"),
-            [n1, n2].map(|n| format!("-102F1 \u{b7} {number} \u{b7} added part {n}"))
+            [n1, n2].map(|n| format!("-102F1 \u{b7} {number} (added part {n})"))
         );
         assert_eq!(
             labels(&b, "nl-NL"),
-            [n1, n2].map(|n| format!("-102F1 \u{b7} {number} \u{b7} toegevoegd artikel {n}"))
+            [n1, n2].map(|n| format!("-102F1 \u{b7} {number} (toegevoegd artikel {n})"))
         );
         let lay001: Vec<String> = (b.findings("EW-LAY-001").iter())
             .map(ew_checks::Finding::message)
             .collect();
         for n in [n1, n2] {
-            let named = format!("+CAB-102F1 with its part {number} \u{b7} added part {n} is not placed");
+            let named = format!("+CAB-102F1 with its part {number} (added part {n}) is not placed");
             assert!(
                 lay001.iter().any(|m| m.starts_with(&named)),
                 "{named}: {lay001:?}"
@@ -1191,7 +1191,7 @@ fn the_two_blocks_read_apart_and_the_realised_part_chooses_one() {
         .expect("the assembly list")
         .csv;
         for n in [n1, n2] {
-            let note = format!("{number} \u{b7} added part {n}");
+            let note = format!("{number} (added part {n})");
             assert!(
                 csv.lines().any(|l| l.contains("-102F1") && l.contains(&note)),
                 "{note}: {csv}"
@@ -1217,7 +1217,7 @@ fn the_two_blocks_read_apart_and_the_realised_part_chooses_one() {
         let words = ew_api::output::realised_part_choice_words(text).expect("its words");
         assert_eq!(
             cat.text_or_english(&words, "nl-NL"),
-            format!("{number} \u{b7} toegevoegd artikel {n1}")
+            format!("{number} (toegevoegd artikel {n1})")
         );
         let cmd =
             b.s.layout_edit(&ew_api::output::LayoutEdit {

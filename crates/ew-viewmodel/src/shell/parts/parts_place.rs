@@ -282,7 +282,8 @@ impl Area<State> {
         (session, frame.parts_place.as_deref_mut())
     }
 
-    /// The part `parts.open`'s `part` names: `id:<copy>`, `lib:<library>/<item>`, or a part number the project holds;
+    /// The part `parts.open`'s `part` names: `id:<copy>` or the bare ID (its alias `@n` resolved to `id:` before),
+    /// `lib:<library>/<item>`, or a part number the project holds;
     /// without it, the Libraries navigator's part row when it has the focus, else the part of the property grid's one
     /// function where it belongs to an added part (an auxiliary block's contact), else the grid's device's own part,
     /// else that navigator's cursor row.
@@ -293,7 +294,13 @@ impl Area<State> {
         if let Some(text) = string_param(p, "part")? {
             let text = text.trim();
             if let Some(id) = text.strip_prefix("id:") {
-                return Ok(id.parse().ok().map(Named::Held));
+                return match id.parse() {
+                    Ok(id) => Ok(Some(Named::Held(id))),
+                    Err(_) => Err(failed(key!("error-bad-param"), &["part"])),
+                };
+            }
+            if let Ok(id) = text.parse() {
+                return Ok(Some(Named::Held(id)));
             }
             if let Some((library, item)) = text.strip_prefix("lib:").and_then(|r| r.split_once('/')) {
                 return match (library.parse(), item.parse()) {

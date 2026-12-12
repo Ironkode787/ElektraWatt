@@ -232,8 +232,9 @@ identifier (the Tag value beside its chip in a narrow column, for one) keeps its
 yielding first, its labels wrapping and a single overlong label word cut with its tooltip. A
 prose value wraps at its words onto up to three lines, its row growing with it, and only a value longer than three
 lines is cut, with its whole text as its tooltip. A device's Part row names its part uses joined by " · "
-("EW-GEN-MCB-4 × 1 · EW-GEN-MCB-4 · added part 1 × 1"), an identifier by its first part number, never cut: where they
-do not stand on one line they wrap between uses, each use whole on its line (one wider than the cell at its own
+("EW-GEN-MCB-4 × 1 · EW-GEN-MCB-4 (added part 1) × 1"), an identifier by its first part number, never cut; a
+selection whose devices hold the same uses reads the same, and one whose uses differ reads ‹varies›. Where they do
+not stand on one line they stand one use a line, with no separator (one wider than the cell wrapped at its own
 words), the row growing with them, and Part details stands under them.
 
 **Labels give way to

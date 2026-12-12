@@ -24,9 +24,9 @@ fn uses(s: &Session, device: Id<Device>) -> Uses {
         .collect()
 }
 
-/// The text of `device`'s Parts row in Properties (its English, which the command line prints).
-fn parts_row(s: &Session, device: Id<Device>) -> String {
-    let sheet = s.property_sheet(&[device.as_uuid()]);
+/// The text of the Parts row in Properties of `devices` (its English, which the command line prints).
+fn parts_row(s: &Session, devices: &[Id<Device>]) -> String {
+    let sheet = s.property_sheet(&devices.iter().map(|d| d.as_uuid()).collect::<Vec<_>>());
     let row = (sheet.sections.iter().flat_map(|x| x.rows.iter()))
         .find(|r| r.key == "device/parts")
         .expect("the Parts row");
@@ -359,12 +359,20 @@ fn a_part_of_ones_own_given_twice_and_listed_again_is_told_apart() {
         );
     }
     assert_eq!(uses(&s, device), [own, (part, Some(1)), (part, Some(2))]);
+    let one = parts_row(&s, &[device]);
     assert!(
-        parts_row(&s, device)
-            .ends_with(" × 1 · OWN-AUX-11 · added part 1 × 1 · OWN-AUX-11 · added part 2 × 1"),
-        "the Parts row reads the two apart: {}",
-        parts_row(&s, device)
+        one.ends_with(" × 1 · OWN-AUX-11 (added part 1) × 1 · OWN-AUX-11 (added part 2) × 1"),
+        "the Parts row reads the two apart: {one}"
     );
+    // A selection whose devices hold the same uses reads them as one device does.
+    let other = Id::<Device>::from_uuid(s.resolve_reference("tag:-101F1").expect("-101F1"));
+    let same = serde_json::to_value(&s.query().devices().get(device).expect("-102F1").parts).expect("its uses");
+    common::run_cmd(
+        &mut s,
+        "fields.set",
+        json!({"kind": "device", "targets": [other.to_string()], "path": "parts", "value": same}),
+    );
+    assert_eq!(parts_row(&s, &[device, other]), one);
     common::add_part_use_to(&mut s, device.as_uuid(), part.as_uuid(), "1");
     common::add_part_use_to(&mut s, device.as_uuid(), part.as_uuid(), "1");
     assert_eq!(

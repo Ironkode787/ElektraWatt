@@ -401,3 +401,48 @@ fn a_typed_link_value_and_references_take_the_id_form() {
     assert!(log.contains(&format!("{{\"ref\":\"id:{device}\"}}")), "{log}");
     shell.shutdown();
 }
+
+/// `parts.open` opens a part the project holds by its bare ID as well as by `id:`, and by the alias of either: the
+/// ID is never taken for a part number.
+#[test]
+fn parts_open_takes_a_parts_bare_id_and_its_alias() {
+    let tmp = Tmp::new("alias-parts-open");
+    let (mut shell, dir) = shell(&tmp);
+    let (copy, number) = {
+        let (s, _) = ew_api::Session::open_read_only(std::path::Path::new(&dir), "test").unwrap();
+        let q = s.query();
+        let (id, part) = q.parts().iter().last().unwrap();
+        let found = (id.to_string(), part.item.part_number.as_str().to_owned());
+        drop(q);
+        drop(s);
+        found
+    };
+    // The alias table lives for one run: the copy printed first is `@1`.
+    let lines = run(
+        &mut shell,
+        &[
+            ("file.open", json!({ "dir": dir, "read_only": true })),
+            ("select.set", json!({ "ids": [copy] })),
+            ("parts.open", json!({ "part": "@1" })),
+            ("parts.back", json!({})),
+            ("parts.open", json!({ "part": "id:@1" })),
+        ],
+    );
+    for i in [3, 5] {
+        assert_eq!(step(&lines[i])["outcome"], "done", "{}", lines[i]);
+    }
+    let open = |shell: &ShellModel| {
+        let open = shell.parts_place().and_then(|p| p.sheet.as_ref()).expect("the part");
+        open.sheet.text("part_number").to_owned()
+    };
+    assert_eq!(open(&shell), number);
+    for part in [copy.clone(), format!("id:{copy}")] {
+        let lines = run(
+            &mut shell,
+            &[("parts.back", json!({})), ("parts.open", json!({ "part": part }))],
+        );
+        assert_eq!(step(&lines[2])["outcome"], "done", "{part}: {}", lines[2]);
+        assert_eq!(open(&shell), number, "{part}");
+    }
+    shell.shutdown();
+}

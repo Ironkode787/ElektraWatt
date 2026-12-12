@@ -1634,7 +1634,7 @@ fn the_second_of_two_identical_blocks_is_placed_from_its_row_and_selected() {
     let [n1, n2] = numbers[..] else {
         panic!("two blocks wait: {numbers:?}")
     };
-    let label = |n: u16| format!("-102F1 \u{b7} EW-GEN-MCB-4 \u{b7} added part {n}");
+    let label = |n: u16| format!("-102F1 \u{b7} EW-GEN-MCB-4 (added part {n})");
     let second = row(&shell, &label(n2));
     let Some(ew_viewmodel::shell::DragSource::Device(dragged)) = second.drag.clone() else {
         panic!("the row drags: {:?}", second.drag)

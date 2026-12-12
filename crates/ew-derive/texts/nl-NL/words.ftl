@@ -345,7 +345,7 @@ accessory-marker-plural = Markeringsdragers
 accessory-cover-plural = Afdekkingen
 accessory-other-plural = Toebehoren
 ## Een toegevoegd artikel van een kopie die het apparaat meer dan eens gebruikt, met zijn nummer (doc 12 §2.3)
-word-added-use = { $p0 } · toegevoegd artikel { $p1 }
+word-added-use = { $p0 } (toegevoegd artikel { $p1 })
 ## De vlakken van een kast (doc 12 §2.8)
 
 surface-plate = Montageplaat

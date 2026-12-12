@@ -1062,14 +1062,17 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         placed(
             place(Group::Parts, 0, CommandSize::Large, Some(key!("bar-parts"))),
             "packages",
-            act(
-                "parts.open",
-                View,
-                Menu::Edit,
-                &["F9"],
-                always,
-                slot(Menu::Edit),
-                |s, p| s.lens_mut::<parts::State>().act_parts_open(p),
+            with_aliases(
+                &[("part", ParamForm::Ref)],
+                act(
+                    "parts.open",
+                    View,
+                    Menu::Edit,
+                    &["F9"],
+                    always,
+                    slot(Menu::Edit),
+                    |s, p| s.lens_mut::<parts::State>().act_parts_open(p),
+                ),
             ),
         ),
     ),

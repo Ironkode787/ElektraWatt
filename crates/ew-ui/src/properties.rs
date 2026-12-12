@@ -2257,34 +2257,22 @@ fn prose_layout(
     Some(wrapped(ui, t, value.to_owned(), room, 3, chip.is_some()))
 }
 
-/// The Part row's uses ([`PropRow::words`], "EW-GEN-MCB-4 · added part 1 × 1") where they do not stand on one line
-/// beside its chip, in a value cell `value_w` wide: whole uses on each line, a line that goes on ending in its
-/// separator, and a use wider than the cell wrapped at its own words; never cut, so a part number stands whole. The
-/// chip, when it shows, stands under them. `None` where they stand on one line, as an identifier does.
+/// The Part row's uses ([`PropRow::words`], "EW-GEN-MCB-4 (added part 1) × 1") where they do not stand on one line
+/// beside its chip, in a value cell `value_w` wide: one use a line, with no separator, and a use wider than the cell
+/// wrapped at its own words; never cut, so a part number stands whole. The chip, when it shows, stands under them.
+/// `None` where they stand on one line, as an identifier does.
 fn uses_layout(ui: &Ui, t: &crate::theme::Tokens, row: &PropRow, value_w: f32) -> Option<Prose> {
     let room = value_w.max(t.size_control_inline) - 2.0 * t.space_icon;
     let chip = chip_room(ui, t, row);
-    let between = PropRow::BETWEEN_WORDS;
     let uses: Vec<String> = row.words.iter().map(strings::render).collect();
-    if body_width(ui, t, &uses.join(between)) + chip.unwrap_or(0.0) <= room {
+    if body_width(ui, t, &uses.join(PropRow::BETWEEN_WORDS)) + chip.unwrap_or(0.0) <= room {
         return None;
     }
-    let mut lines: Vec<String> = Vec::new();
-    for u in uses {
-        match lines.last_mut() {
-            Some(line) if body_width(ui, t, &format!("{line}{between}{u}")) <= room => {
-                line.push_str(between);
-                line.push_str(&u);
-            }
-            _ => lines.push(u),
-        }
-    }
-    let text = lines.join(&format!("{}\n", between.trim_end()));
-    Some(wrapped(ui, t, text, room, usize::MAX, chip.is_some()))
+    Some(wrapped(ui, t, uses.join("\n"), room, usize::MAX, chip.is_some()))
 }
 
-/// Whether `row` is the Part row of one device, whose uses ([`PropRow::words`]) stand whole: never cut, and wrapped
-/// between uses where they do not stand on one line.
+/// Whether `row` is the Part row of a device or of a selection that holds the same uses, whose uses
+/// ([`PropRow::words`]) stand whole: never cut, and one a line where they do not stand on one line.
 fn whole_uses(row: &PropRow) -> bool {
     row.key == PART_ROW && !row.words.is_empty() && matches!(row.value, RowValue::One { .. })
 }

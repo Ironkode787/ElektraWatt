@@ -161,7 +161,7 @@ pub(crate) fn format_with(cx: &dyn DisplayCx, ty: &FieldType, value: &Value) -> 
                             format!("{number} × {qty}")
                         })
                         .collect::<Vec<_>>()
-                        .join(", ")
+                        .join(crate::output::PropRow::BETWEEN_WORDS)
                 } else if items.len() == 1 {
                     "1 item".into()
                 } else {

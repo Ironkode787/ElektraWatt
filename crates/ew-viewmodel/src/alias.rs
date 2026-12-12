@@ -240,6 +240,9 @@ pub enum ParamForm {
     List,
     /// A list of command-log reference texts (`tag:…`, `id:…`): each `"@3"` or `"id:@3"` becomes `id:<uuid>`.
     RefList,
+    /// One such reference text among the other names a parameter takes (`parts.open`'s `part`): `"@3"` or `"id:@3"`
+    /// becomes `id:<uuid>`; any other text stays.
+    Ref,
     /// A field value typed into the property grid: only a whole `id:@3` (trimmed) becomes `id:<uuid>`, the form the
     /// printer gives a link field's value; free text that merely contains `@3` stays text.
     IdRef,
@@ -268,6 +271,7 @@ pub fn resolve_params(
             (ParamForm::Whole, Value::String(s)) => resolve_whole(table, s)?.map(Value::String),
             (ParamForm::Embedded, Value::String(s)) => resolve_embedded(table, s)?.map(Value::String),
             (ParamForm::IdRef, Value::String(s)) => resolve_id_ref(table, s)?.map(Value::String),
+            (ParamForm::Ref, Value::String(s)) => resolve_ref_text(table, s)?.map(Value::String),
             (ParamForm::EmbeddedList, Value::Array(items)) => {
                 let mut list: Option<Vec<Value>> = None;
                 for (i, v) in items.iter().enumerate() {
