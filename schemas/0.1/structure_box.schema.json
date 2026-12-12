@@ -33,7 +33,7 @@
           "type": "object"
         }
       ],
-      "description": "Multilingual text: a neutral string, or an object keyed by canonical BCP 47 tags with non-empty string values (doc 05 §3.2). JSON Schema cannot express that all text is NFC or that the keys are in ascending byte order; the reader rejects both."
+      "description": "Multilingual text: a neutral string, or an object keyed by canonical BCP 47 tags with non-empty string values (doc 05 §3.2). JSON Schema cannot express that all text is NFC or that the keys are in ascending byte order; the reader normalises text that is not NFC (its file is rewritten at the next save) and rejects keys out of order."
     },
     "Pt2": {
       "description": "A point [x, y] in nanometres, y downwards (doc 05 §3.2).",
