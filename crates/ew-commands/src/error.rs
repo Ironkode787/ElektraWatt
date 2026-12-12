@@ -506,7 +506,15 @@ pub fn schema_error_text(e: &ew_schema::SchemaError) -> Text {
                 &m.message
             ),
         },
-        E::Invalid { path, message } => text!("refusal-schema-invalid", message, pointer(path)),
+        // A value the strict reader refused has serde's sentence: worded as any serde error is; a sentence of this
+        // workspace's own stays as it is.
+        E::Invalid { path, message } => {
+            match Some(serde_message_text(message)).filter(|t| t.key() != "refusal-serde-said") {
+                Some(words) if path.is_empty() => words,
+                Some(words) => text!("refusal-schema-invalid", words, pointer(path)),
+                None => text!("refusal-schema-invalid", message, pointer(path)),
+            }
+        }
         // A cause at the root of what was read (a value read alone, as Properties' row is) has no place to name.
         E::Cause { path, cause } if path.is_empty() => cause_text(cause),
         E::Cause { path, cause } => text!("refusal-schema-invalid", cause_text(cause), pointer(path)),
@@ -985,6 +993,28 @@ mod tests {
         let id = serde_json::from_str::<ew_ids::Id<()>>("1").unwrap_err();
         let words = serde_error_text(&id).english();
         assert!(words.contains("an ID: a UUID in lower case"), "{words}");
+    }
+
+    /// A value the strict reader refused carries serde's sentence; it is worded as any serde error is, with its place
+    /// where it has one.
+    #[test]
+    fn a_value_the_strict_reader_refused_is_worded_as_a_serde_error() {
+        let message = "invalid type: integer `5`, expected a string".to_owned();
+        let alone = ew_schema::SchemaError::Invalid {
+            path: String::new(),
+            message: message.clone(),
+        };
+        assert_eq!(schema_error_text(&alone).key(), "refusal-serde-invalid-type");
+        let placed = ew_schema::SchemaError::Invalid {
+            path: "/title".to_owned(),
+            message,
+        };
+        let text = schema_error_text(&placed);
+        assert_eq!(text.key(), "refusal-schema-invalid");
+        assert!(
+            matches!(&text.args()[0], ew_l10n::TextArg::Text(t) if t.key() == "refusal-serde-invalid-type"),
+            "{text:?}"
+        );
     }
 
     #[test]
