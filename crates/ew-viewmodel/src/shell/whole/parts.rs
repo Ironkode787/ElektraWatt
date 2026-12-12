@@ -171,7 +171,7 @@ impl Whole {
     }
     /// parts' `parts_refresh`.
     pub(in crate::shell) fn parts_refresh(&mut self) {
-        self.lens_mut::<parts::State>().parts_refresh();
+        self.lens_mut::<parts::State>().parts_refresh()
     }
     /// parts' `parts_without_project`.
     pub fn parts_without_project(&self) -> bool {

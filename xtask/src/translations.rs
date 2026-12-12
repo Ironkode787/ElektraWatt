@@ -49,7 +49,9 @@ fn other_quotes(files: &[(String, Vec<u8>)]) -> Vec<String> {
             continue;
         }
         for (n, line) in String::from_utf8_lossy(bytes).lines().enumerate() {
-            if !line.trim_start().starts_with('#') && quotes_otherwise(line) {
+            // The describe text is a machine form with its own quoting (doc 16 §12).
+            let machine = line.starts_with("describe-");
+            if !line.trim_start().starts_with('#') && !machine && quotes_otherwise(line) {
                 out.push(format!(
                     "{path}:{}: a quoted value stands in curly double quotes, “{{ $p0 }}” (doc 16 §12): {}",
                     n + 1,
