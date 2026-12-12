@@ -200,10 +200,14 @@ fn typed_refusal(value: &Value) -> Option<Error> {
     }
 }
 
-/// A refusal of the EPLAN reader, which refuses by a key of this crate's texts (`eplan-…`): in its words; any other
-/// error of the reader as its own message.
+/// A refusal of the EPLAN reader, which refuses by a key: a bound's as the importers' limits are worded, with the
+/// limit and its value; another as this crate's text of that key (`eplan-…`); any other error of the reader as its own
+/// message.
 fn eplan_refusal(e: impl std::fmt::Display) -> Error {
     let e = e.to_string();
+    if let Some((what, value)) = ew_import_eplan::limit_of(&e) {
+        return refused(ew_interop_api::ImportError::limit(what, value));
+    }
     match crate::TEXTS.iter().find(|(key, _)| *key == e) {
         Some((key, english)) => Error::Refused(crate::Text::checked_by_macro(
             key,
@@ -1426,7 +1430,10 @@ pub fn open(path: &Path, key: &str) -> Result<Vec<SymbolDraft>, Error> {
             let bytes = read_bounded_file(&file, ew_import_eplan::MAX_FILE)?;
             total += bytes.len() as u64;
             if total > ew_import_eplan::MAX_TOTAL {
-                return Err(Error::Refused(text!("eplan-input-limit")));
+                return Err(refused(ew_interop_api::ImportError::limit(
+                    ew_interop_api::LimitWhat::CollectionSize,
+                    ew_import_eplan::MAX_TOTAL,
+                )));
             }
             hash.update(name.as_bytes());
             hash.update((bytes.len() as u64).to_le_bytes());

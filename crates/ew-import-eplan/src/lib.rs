@@ -33,6 +33,47 @@ pub const MAX_FILE: u64 = 4 * 1024 * 1024;
 /// Maximum total unpacked archive bytes.
 pub const MAX_TOTAL: u64 = 64 * 1024 * 1024;
 
+/// The refusal keys of the reader's bounds, one per limit; [`limit_of`] names each with its value.
+pub(crate) const OVER_INPUT: &str = "eplan-limit-input";
+pub(crate) const OVER_MEMBER: &str = "eplan-limit-member";
+pub(crate) const OVER_TOTAL: &str = "eplan-limit-total";
+pub(crate) const OVER_FILES: &str = "eplan-limit-files";
+pub(crate) const OVER_RATIO: &str = "eplan-limit-ratio";
+pub(crate) const OVER_ENTRIES: &str = "eplan-limit-entries";
+pub(crate) const OVER_DESCRIPTOR: &str = "eplan-limit-descriptor";
+pub(crate) const OVER_XML_NODES: &str = "eplan-limit-xml-nodes";
+pub(crate) const OVER_XML_ATTRIBUTES: &str = "eplan-limit-xml-attributes";
+pub(crate) const OVER_XML_DEPTH: &str = "eplan-limit-xml-depth";
+pub(crate) const OVER_XML_PER_ELEMENT: &str = "eplan-limit-xml-per-element";
+pub(crate) const OVER_XML_VALUE: &str = "eplan-limit-xml-value";
+pub(crate) const OVER_SYMBOL_ITEMS: &str = "eplan-limit-symbol-items";
+pub(crate) const OVER_READ_ITEMS: &str = "eplan-limit-read-items";
+pub(crate) const OVER_SYMBOLS: &str = "eplan-limit-symbols";
+
+/// The limit a refusal key of this reader names, with its value; `None` for a key of another refusal. The window
+/// words it as the importers' limits are worded ("input exceeds the … limit of …").
+pub fn limit_of(key: &str) -> Option<(ew_interop_api::LimitWhat, u64)> {
+    use ew_interop_api::LimitWhat as W;
+    Some(match key {
+        OVER_INPUT => (W::FileSize, MAX_INPUT),
+        OVER_MEMBER => (W::ArchiveEntrySize, MAX_FILE),
+        OVER_TOTAL => (W::ExpandedArchiveSize, MAX_TOTAL),
+        OVER_FILES => (W::CollectionSize, MAX_TOTAL),
+        OVER_RATIO => (W::ArchiveEntryExpansionRatio, seven::RATIO),
+        OVER_ENTRIES => (W::ArchiveEntryCount, seven::MAX_COUNT),
+        OVER_DESCRIPTOR => (W::FileSize, slk::MAX_DESCRIPTOR as u64),
+        OVER_XML_NODES => (W::XmlNodeCount, pxf::MAX_TAGS as u64),
+        OVER_XML_ATTRIBUTES => (W::XmlAttributeCount, pxf::MAX_EQUALS as u64),
+        OVER_XML_DEPTH => (W::XmlDepth, pxf::MAX_DEPTH as u64),
+        OVER_XML_PER_ELEMENT => (W::XmlAttributesPerElement, pxf::MAX_ATTRIBUTES as u64),
+        OVER_XML_VALUE => (W::XmlAttributeSize, pxf::MAX_VALUE as u64),
+        OVER_SYMBOL_ITEMS => (W::SymbolGraphics, SYMBOL_ITEMS as u64),
+        OVER_READ_ITEMS => (W::ReadGraphics, READ_ITEMS as u64),
+        OVER_SYMBOLS => (W::Symbols, SYMBOLS as u64),
+        _ => return None,
+    })
+}
+
 /// One editable drawing recovered from a source file. Geometry is in EW nanometres, y down.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct ImportedSymbol {
@@ -68,7 +109,7 @@ pub struct Pin {
 /// Stable diagnostic key for unsupported, unsafe, malformed or oversized input.
 pub fn read(bytes: &[u8], name: &str) -> Result<Vec<ImportedSymbol>, String> {
     if bytes.len() as u64 > MAX_INPUT {
-        return Err("eplan-input-limit".into());
+        return Err(OVER_INPUT.into());
     }
     let is_archive = bytes.starts_with(b"7z\xbc\xaf\x27\x1c") || bytes.starts_with(b"PK");
     let files = if is_archive {
@@ -93,7 +134,7 @@ pub fn read(bytes: &[u8], name: &str) -> Result<Vec<ImportedSymbol>, String> {
             continue;
         }
         if data.len() as u64 > MAX_FILE {
-            return Err("eplan-input-limit".into());
+            return Err(OVER_MEMBER.into());
         }
         let text = text(&data)?;
         if !text.trim_start_matches('\u{feff}').trim_start().starts_with('<') {
@@ -157,8 +198,11 @@ pub(crate) struct Budget {
 impl Budget {
     /// One more graphic or connection point, for a symbol that holds `held` of its kind already.
     pub(crate) fn item(&mut self, held: usize) -> Result<(), String> {
-        if held >= SYMBOL_ITEMS || self.items >= READ_ITEMS {
-            return Err("eplan-input-limit".into());
+        if held >= SYMBOL_ITEMS {
+            return Err(OVER_SYMBOL_ITEMS.into());
+        }
+        if self.items >= READ_ITEMS {
+            return Err(OVER_READ_ITEMS.into());
         }
         self.items += 1;
         Ok(())
@@ -167,7 +211,7 @@ impl Budget {
     /// One more symbol.
     pub(crate) fn symbol(&mut self) -> Result<(), String> {
         if self.symbols >= SYMBOLS {
-            return Err("eplan-input-limit".into());
+            return Err(OVER_SYMBOLS.into());
         }
         self.symbols += 1;
         Ok(())

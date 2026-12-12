@@ -762,6 +762,12 @@ words! {
         CollectionSize = "collection-size",
         /// The files of a collection.
         CollectionFiles = "collection-files",
+        /// The graphics and connection points of one symbol.
+        SymbolGraphics = "symbol-graphics",
+        /// The graphics and connection points of one read, all its symbols together.
+        ReadGraphics = "read-graphics",
+        /// The symbols of one read.
+        Symbols = "symbols",
     }
 }
 

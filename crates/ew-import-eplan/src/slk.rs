@@ -23,15 +23,16 @@ pub const FILES: [&str; 8] = [
 ];
 
 const INVALID: &str = "eplan-slk-invalid";
-const LIMIT: &str = "eplan-input-limit";
+/// The largest descriptor (`.slk`) read.
+pub(crate) const MAX_DESCRIPTOR: usize = 8192;
 
 /// The single sibling database directory named by an SLK 1.2 descriptor.
 ///
 /// # Errors
 /// Unknown encoding/version, absolute paths, traversal and paths outside a single sibling directory.
 pub fn directory(bytes: &[u8]) -> Result<String, String> {
-    if bytes.len() > 8192 {
-        return Err(LIMIT.into());
+    if bytes.len() > MAX_DESCRIPTOR {
+        return Err(crate::OVER_DESCRIPTOR.into());
     }
     let text = if bytes.starts_with(&[0xff, 0xfe]) {
         if !bytes.len().is_multiple_of(2) {
@@ -147,7 +148,7 @@ fn stream(row: &[u8], offset: usize, table: u16, blobs: &Blobs<'_>) -> Result<Ve
             }
             data.extend_from_slice(chunk);
             if data.len() as u64 > MAX_FILE {
-                return Err(LIMIT.into());
+                return Err(crate::OVER_MEMBER.into());
             }
         }
     }
@@ -158,11 +159,11 @@ fn stream(row: &[u8], offset: usize, table: u16, blobs: &Blobs<'_>) -> Result<Ve
                 u32::from_le_bytes(data.get(2..6).ok_or(INVALID)?.try_into().map_err(|_| INVALID)?) as usize;
             let length =
                 u32::from_le_bytes(data.get(6..10).ok_or(INVALID)?.try_into().map_err(|_| INVALID)?) as usize;
-            if capacity as u64 > MAX_FILE
-                || length as u64 > MAX_FILE
-                || capacity > length.saturating_mul(200).max(1024)
-            {
-                return Err(LIMIT.into());
+            if capacity as u64 > MAX_FILE || length as u64 > MAX_FILE {
+                return Err(crate::OVER_MEMBER.into());
+            }
+            if capacity as u64 > (length as u64).saturating_mul(crate::seven::RATIO).max(1024) {
+                return Err(crate::OVER_RATIO.into());
             }
             let compressed = data.get(10..10 + length).ok_or(INVALID)?;
             miniz_oxide::inflate::decompress_to_vec_zlib_with_limit(compressed, capacity)
@@ -310,10 +311,11 @@ fn pins(data: &[u8], budget: &mut Budget) -> Result<Vec<Pin>, String> {
 /// # Errors
 /// Malformed/unsupported tables, duplicate identities, broken continuation streams or resource limits.
 pub fn read(files: &BTreeMap<String, Vec<u8>>) -> Result<Vec<ImportedSymbol>, String> {
-    if files.values().any(|b| b.len() as u64 > MAX_FILE)
-        || files.values().map(|b| b.len() as u64).sum::<u64>() > MAX_TOTAL
-    {
-        return Err(LIMIT.into());
+    if files.values().any(|b| b.len() as u64 > MAX_FILE) {
+        return Err(crate::OVER_MEMBER.into());
+    }
+    if files.values().map(|b| b.len() as u64).sum::<u64>() > MAX_TOTAL {
+        return Err(crate::OVER_FILES.into());
     }
     let symbols = records(files, "Symbol")?;
     let variants = records(files, "Variant")?;
@@ -356,7 +358,7 @@ pub fn read(files: &BTreeMap<String, Vec<u8>>) -> Result<Vec<ImportedSymbol>, St
         let data = stream(r, 32, 16, &blobs)?;
         decoded += data.len() as u64;
         if decoded > MAX_TOTAL {
-            return Err(LIMIT.into());
+            return Err(crate::OVER_FILES.into());
         }
         let mut notes = vec![
             "eplan-slk-subset".into(),
@@ -397,7 +399,7 @@ pub fn read(files: &BTreeMap<String, Vec<u8>>) -> Result<Vec<ImportedSymbol>, St
         let data = stream(r, 31, 7, &blobs)?;
         decoded += data.len() as u64;
         if decoded > MAX_TOTAL {
-            return Err(LIMIT.into());
+            return Err(crate::OVER_FILES.into());
         }
         match graphic(&data, be16(r, 4)?)? {
             Some(g) => {
@@ -530,7 +532,7 @@ mod tests {
         row[41] ^= 255;
         assert_eq!(stream(&row, 31, 7, &BTreeMap::new()).unwrap_err(), INVALID);
         row[33..37].copy_from_slice(&u32::MAX.to_le_bytes());
-        assert_eq!(stream(&row, 31, 7, &BTreeMap::new()).unwrap_err(), LIMIT);
+        assert_eq!(stream(&row, 31, 7, &BTreeMap::new()).unwrap_err(), crate::OVER_MEMBER);
     }
 
     #[test]

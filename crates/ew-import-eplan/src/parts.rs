@@ -923,8 +923,10 @@ fn hex(sha: [u8; 32]) -> String {
 
 /// The error of an archive or a text of the old readers, as the contract's.
 fn refusal(key: &str) -> ImportError {
+    if let Some((what, value)) = crate::limit_of(key) {
+        return limit(what, value);
+    }
     match key {
-        "eplan-input-limit" => limit(ew_interop_api::LimitWhat::ArchiveSize, crate::MAX_TOTAL),
         "eplan-archive-method" => ImportError::unsupported(RefuseSay::EplanArchiveMethod),
         "eplan-archive-path" => ImportError::malformed(RefuseSay::EplanArchivePath, None),
         "eplan-binary-unsupported" => ImportError::malformed(RefuseSay::EplanBinaryPart, None),

@@ -4,15 +4,24 @@
 //! EPLAN PXF 1.23 macro drawing subset, verified against manufacturer exports.
 //! Unknown drawable records are reported, never interpreted as successful geometry.
 
-use crate::{Budget, ImportedSymbol, Pin};
+use crate::{
+    Budget, ImportedSymbol, OVER_MEMBER, OVER_XML_ATTRIBUTES, OVER_XML_DEPTH, OVER_XML_NODES, OVER_XML_PER_ELEMENT,
+    OVER_XML_VALUE, Pin,
+};
 use roxmltree::{Document, Node, ParsingOptions};
 use serde_json::json;
 
 /// The deepest element nesting read: the tree check below allows 65 ancestors with the document root.
-const MAX_DEPTH: usize = 64;
+pub(crate) const MAX_DEPTH: usize = 64;
 /// The most attributes of one element, counted before parsing as well as after it: the parser's duplicate-attribute
 /// check is quadratic in the attributes of one element (M25-p4#3).
-const MAX_ATTRIBUTES: usize = 256;
+pub(crate) const MAX_ATTRIBUTES: usize = 256;
+/// The most tags (`<`) of one document, counted before parsing; the parser's own node limit is the same.
+pub(crate) const MAX_TAGS: usize = 100_000;
+/// The most `=` of one document, counted before parsing.
+pub(crate) const MAX_EQUALS: usize = 200_000;
+/// The longest attribute value.
+pub(crate) const MAX_VALUE: usize = 65536;
 
 /// The index just past the first `pattern` at or after `from`, else the end of `b`.
 fn after(b: &[u8], from: usize, pattern: &[u8]) -> usize {
@@ -21,11 +30,11 @@ fn after(b: &[u8], from: usize, pattern: &[u8]) -> usize {
         .map_or(b.len(), |at| from + at + pattern.len())
 }
 
-/// Whether the element nesting of `text` exceeds `limit`, or one element has more than `attributes` attributes (an
+/// The refusal when the element nesting of `text` exceeds `limit`, or one element has more than `attributes` attributes (an
 /// `=` outside its quoted values), by a flat scan before the parser reads it (SM25#1, M25-p4#3): comments, CDATA
 /// sections, processing instructions and declarations are skipped, and a quoted attribute value may hold `>`, `/` and
 /// `=`. A malformed input gives some answer; the parser reports it.
-fn over_limits(text: &str, limit: usize, attributes: usize) -> bool {
+fn over_limits(text: &str, limit: usize, attributes: usize) -> Option<&'static str> {
     let b = text.as_bytes();
     let (mut at, mut depth) = (0, 0usize);
     while let Some(open) = b.get(at..).and_then(|rest| rest.iter().position(|&c| c == b'<')) {
@@ -58,43 +67,51 @@ fn over_limits(text: &str, limit: usize, attributes: usize) -> bool {
                 end += 1;
             }
             if held > attributes {
-                return true;
+                return Some(OVER_XML_PER_ELEMENT);
             }
             if !(end > at && b[end - 1] == b'/' && b.get(end) == Some(&b'>')) {
                 depth += 1;
                 if depth > limit {
-                    return true;
+                    return Some(OVER_XML_DEPTH);
                 }
             }
             at = end + 1;
         }
     }
-    false
+    None
 }
 
 pub(crate) fn xml(text: &str) -> Result<Document<'_>, String> {
-    if text.len() as u64 > crate::MAX_FILE
-        || text.bytes().filter(|b| *b == b'<').count() > 100_000
-        || text.bytes().filter(|b| *b == b'=').count() > 200_000
-        || over_limits(text, MAX_DEPTH, MAX_ATTRIBUTES)
-    {
-        return Err("eplan-input-limit".into());
+    if text.len() as u64 > crate::MAX_FILE {
+        return Err(OVER_MEMBER.into());
+    }
+    if text.bytes().filter(|b| *b == b'<').count() > MAX_TAGS {
+        return Err(OVER_XML_NODES.into());
+    }
+    if text.bytes().filter(|b| *b == b'=').count() > MAX_EQUALS {
+        return Err(OVER_XML_ATTRIBUTES.into());
+    }
+    if let Some(over) = over_limits(text, MAX_DEPTH, MAX_ATTRIBUTES) {
+        return Err(over.into());
     }
     let doc = Document::parse_with_options(
         text,
         ParsingOptions {
             allow_dtd: false,
-            nodes_limit: 100_000,
+            nodes_limit: MAX_TAGS as u32,
             ..Default::default()
         },
     )
     .map_err(|_| "eplan-xml-invalid")?;
     for n in doc.descendants() {
-        if n.ancestors().take(66).count() > 65
-            || n.attributes().len() > MAX_ATTRIBUTES
-            || n.attributes().any(|a| a.value().len() > 65536)
-        {
-            return Err("eplan-input-limit".into());
+        if n.ancestors().take(66).count() > 65 {
+            return Err(OVER_XML_DEPTH.into());
+        }
+        if n.attributes().len() > MAX_ATTRIBUTES {
+            return Err(OVER_XML_PER_ELEMENT.into());
+        }
+        if n.attributes().any(|a| a.value().len() > MAX_VALUE) {
+            return Err(OVER_XML_VALUE.into());
         }
     }
     Ok(doc)

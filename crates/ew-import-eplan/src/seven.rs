@@ -8,20 +8,19 @@
 
 use std::io::Read;
 
-use crate::{MAX_FILE, MAX_TOTAL};
+use crate::{MAX_FILE, MAX_TOTAL, OVER_ENTRIES, OVER_MEMBER, OVER_RATIO, OVER_TOTAL};
 
 const INVALID: &str = "eplan-archive-invalid";
-const LIMIT: &str = "eplan-input-limit";
 const METHOD: &str = "eplan-archive-method";
 
 /// The most entries, folders, packed streams and unpacked streams of one archive.
-const MAX_COUNT: u64 = 4096;
+pub(crate) const MAX_COUNT: u64 = 4096;
 /// The most coders of one folder.
 const MAX_CODERS: u64 = 4;
 /// The largest dictionary of a coder: the decoder allocates it whole (LZMA2) or up to the unpacked size (LZMA).
 const MAX_DICTIONARY: u64 = MAX_TOTAL;
 /// The most unpacked bytes per packed byte of a folder; a folder of at most 1 KiB is exempt.
-const RATIO: u64 = 200;
+pub(crate) const RATIO: u64 = 200;
 
 const SIGNATURE: usize = 32;
 const END: u8 = 0x00;
@@ -83,7 +82,7 @@ impl<'a> Bytes<'a> {
     fn count(&mut self) -> Result<usize, String> {
         let n = self.number()?;
         if n > MAX_COUNT {
-            return Err(LIMIT.into());
+            return Err(OVER_ENTRIES.into());
         }
         Ok(n as usize)
     }
@@ -153,7 +152,7 @@ fn dictionary(method: &[u8], props: &[u8]) -> Result<(), String> {
         _ => return Err(METHOD.into()),
     };
     if size > MAX_DICTIONARY {
-        return Err(LIMIT.into());
+        return Err(OVER_TOTAL.into());
     }
     Ok(())
 }
@@ -164,7 +163,7 @@ fn folder<'a>(r: &mut Bytes<'a>) -> Result<Folder<'a>, String> {
         return Err(INVALID.into());
     }
     if n > MAX_CODERS {
-        return Err(LIMIT.into());
+        return Err(METHOD.into());
     }
     let n = n as usize;
     let mut f = Folder::default();
@@ -245,7 +244,7 @@ fn streams<'a>(r: &mut Bytes<'a>, max_unpack: u64, input: usize) -> Result<Strea
             for _ in 0..f.coders.len() {
                 let size = r.number()?;
                 if size > max_unpack {
-                    return Err(LIMIT.into());
+                    return Err(if max_unpack == MAX_FILE { OVER_MEMBER } else { OVER_TOTAL }.into());
                 }
                 f.sizes.push(size);
             }
@@ -271,7 +270,7 @@ fn streams<'a>(r: &mut Bytes<'a>, max_unpack: u64, input: usize) -> Result<Strea
                 *c = r.count()?;
                 total += *c;
                 if total as u64 > MAX_COUNT {
-                    return Err(LIMIT.into());
+                    return Err(OVER_ENTRIES.into());
                 }
             }
             id = r.byte()?;
@@ -320,7 +319,7 @@ fn streams<'a>(r: &mut Bytes<'a>, max_unpack: u64, input: usize) -> Result<Strea
     }
     for (f, &p) in s.folders.iter().zip(&s.packs) {
         if f.unpack() > p.saturating_mul(RATIO).max(1024) {
-            return Err(LIMIT.into());
+            return Err(OVER_RATIO.into());
         }
     }
     Ok(s)
@@ -337,7 +336,7 @@ fn header(r: &mut Bytes<'_>, input: usize) -> Result<(), String> {
         let s = streams(r, MAX_TOTAL, input)?;
         let total = s.folders.iter().try_fold(0u64, |a, f| a.checked_add(f.unpack()));
         if total.is_none_or(|t| t > MAX_TOTAL) {
-            return Err(LIMIT.into());
+            return Err(OVER_TOTAL.into());
         }
         id = r.byte()?;
     }
@@ -396,7 +395,8 @@ fn decode(s: &Streams<'_>, bytes: &[u8]) -> Result<Vec<u8>, String> {
 ///
 /// # Errors
 /// `eplan-archive-invalid` for a damaged or inconsistent header, `eplan-archive-method` for a method other than
-/// copy, LZMA and LZMA2 (encryption included), `eplan-input-limit` for a count, size, dictionary or ratio over
+/// copy, LZMA and LZMA2 (encryption included) or more coders than four, an `eplan-limit-…` key for a count, size,
+/// dictionary or ratio over
 /// its bound.
 pub(crate) fn check(bytes: &[u8]) -> Result<(), String> {
     let start = bytes.get(8..SIGNATURE).ok_or(INVALID)?;
@@ -412,7 +412,7 @@ pub(crate) fn check(bytes: &[u8]) -> Result<(), String> {
     );
     let crc = r.u32()?;
     if size > MAX_FILE {
-        return Err(LIMIT.into());
+        return Err(OVER_MEMBER.into());
     }
     let begin = offset
         .checked_add(SIGNATURE as u64)

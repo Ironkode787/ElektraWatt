@@ -6,7 +6,8 @@
 use std::collections::BTreeSet;
 use std::io::{Cursor, Read};
 
-use crate::{MAX_FILE, MAX_INPUT, MAX_TOTAL};
+use crate::seven::{MAX_COUNT, RATIO};
+use crate::{MAX_FILE, MAX_INPUT, MAX_TOTAL, OVER_ENTRIES, OVER_INPUT, OVER_MEMBER, OVER_RATIO, OVER_TOTAL};
 
 pub(crate) fn safe_name(name: &str) -> Result<String, String> {
     let name = name.replace('\\', "/");
@@ -31,7 +32,7 @@ pub(crate) fn read(bytes: &[u8]) -> Result<Vec<(String, Vec<u8>)>, String> {
 /// opened: a member above [`MAX_FILE`] that nobody reads (a 3D model, a picture) does not refuse the archive.
 pub(crate) fn read_matching(bytes: &[u8], keep: &dyn Fn(&str) -> bool) -> Result<Members, String> {
     if bytes.len() as u64 > MAX_INPUT {
-        return Err("eplan-input-limit".into());
+        return Err(OVER_INPUT.into());
     }
     if bytes.starts_with(b"PK") {
         return zip(bytes, keep);
@@ -45,14 +46,14 @@ pub(crate) fn read_matching(bytes: &[u8], keep: &dyn Fn(&str) -> bool) -> Result
     for block in &reader.archive().blocks {
         decoded = decoded
             .checked_add(block.get_unpack_size())
-            .ok_or("eplan-input-limit")?;
+            .ok_or(OVER_TOTAL)?;
         if decoded > MAX_TOTAL
             || block
                 .coders
                 .iter()
                 .any(|c| block.get_unpack_size_for_coder(c) > MAX_TOTAL)
         {
-            return Err("eplan-input-limit".into());
+            return Err(OVER_TOTAL.into());
         }
     }
     let mut total = 0u64;
@@ -65,13 +66,16 @@ pub(crate) fn read_matching(bytes: &[u8], keep: &dyn Fn(&str) -> bool) -> Result
         if !names.insert(name.to_ascii_lowercase()) || file.is_anti_item {
             return Err("eplan-archive-path".into());
         }
-        total = total.checked_add(file.size).ok_or("eplan-input-limit")?;
-        if (file.size > MAX_FILE && keep(&name)) || total > MAX_TOTAL {
-            return Err("eplan-input-limit".into());
+        total = total.checked_add(file.size).ok_or(OVER_TOTAL)?;
+        if file.size > MAX_FILE && keep(&name) {
+            return Err(OVER_MEMBER.into());
+        }
+        if total > MAX_TOTAL {
+            return Err(OVER_TOTAL.into());
         }
     }
-    if total > (bytes.len() as u64).saturating_mul(200) {
-        return Err("eplan-input-limit".into());
+    if total > (bytes.len() as u64).saturating_mul(RATIO) {
+        return Err(OVER_RATIO.into());
     }
     let mut files = Vec::new();
     let mut skipped = Vec::new();
@@ -120,8 +124,12 @@ fn zip(b: &[u8], keep: &dyn Fn(&str) -> bool) -> Result<Members, String> {
         })
         .ok_or("eplan-archive-invalid")?;
     let count = u16_at(b, end + 10)?;
-    if count > 4096 || u16_at(b, end + 4)? != 0 || u16_at(b, end + 6)? != 0 || u16_at(b, end + 8)? != count {
-        return Err("eplan-input-limit".into());
+    if count as u64 > MAX_COUNT {
+        return Err(OVER_ENTRIES.into());
+    }
+    // A split archive (its disk numbers) or a count that differs from its disk's: not an archive this reader reads.
+    if u16_at(b, end + 4)? != 0 || u16_at(b, end + 6)? != 0 || u16_at(b, end + 8)? != count {
+        return Err("eplan-archive-invalid".into());
     }
     let start = u32_at(b, end + 16)?;
     if start.checked_add(u32_at(b, end + 12)?) != Some(end) {
@@ -162,13 +170,16 @@ fn zip(b: &[u8], keep: &dyn Fn(&str) -> bool) -> Result<Members, String> {
         if !names.insert(name.to_ascii_lowercase()) {
             return Err("eplan-archive-path".into());
         }
-        total = total.checked_add(size as u64).ok_or("eplan-input-limit")?;
+        total = total.checked_add(size as u64).ok_or(OVER_TOTAL)?;
         let wanted = keep(&name);
-        if (size as u64 > MAX_FILE && wanted)
-            || total > MAX_TOTAL
-            || size > compressed.saturating_mul(200).max(1024)
-        {
-            return Err("eplan-input-limit".into());
+        if size as u64 > MAX_FILE && wanted {
+            return Err(OVER_MEMBER.into());
+        }
+        if total > MAX_TOTAL {
+            return Err(OVER_TOTAL.into());
+        }
+        if size as u64 > (compressed as u64).saturating_mul(RATIO).max(1024) {
+            return Err(OVER_RATIO.into());
         }
         if b.get(local..local + 4) != Some(b"PK\x03\x04")
             || u16_at(b, local + 6)? != flags

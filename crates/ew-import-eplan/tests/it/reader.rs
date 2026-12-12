@@ -28,7 +28,7 @@ fn ordinary_zip_crc_paths_and_declared_bombs_are_checked() {
     let mut bomb = zip("parts.xml", xml);
     let centre = 39 + xml.len();
     bomb[centre + 24..centre + 28].copy_from_slice(&u32::MAX.to_le_bytes());
-    assert_eq!(read(&bomb, "sample.edz").unwrap_err(), "eplan-input-limit");
+    assert_eq!(read(&bomb, "sample.edz").unwrap_err(), "eplan-limit-member");
 }
 
 /// One ZIP entry: its name, method, flags, the stored bytes, the declared size and CRC.
@@ -124,7 +124,7 @@ fn zip_ratio_overlap_encryption_and_case_duplicates_are_refused() {
     };
     assert_eq!(
         read(&zip_of(&[bomb], None), "a.edz").unwrap_err(),
-        "eplan-input-limit"
+        "eplan-limit-ratio"
     );
     let encrypted = Entry {
         flags: 1,
@@ -276,13 +276,13 @@ fn seven_zip_members_read_and_its_header_is_bounded_before_decoding() {
     files.extend([0x00, 0x00]);
     assert_eq!(
         read(&seven_of(&[], &files), "a.edz").unwrap_err(),
-        "eplan-input-limit"
+        "eplan-limit-entries"
     );
     // LZMA2 with its 4 GiB dictionary (property 40), and the AES method.
     let lzma2 = one_folder(&[0x21, 0x21, 0x01, 40], 16, 16);
     assert_eq!(
         read(&seven_of(&[0; 16], &lzma2), "a.edz").unwrap_err(),
-        "eplan-input-limit"
+        "eplan-limit-total"
     );
     let aes = one_folder(&[0x04, 0x06, 0xf1, 0x07, 0x01], 16, 16);
     assert_eq!(
@@ -292,13 +292,13 @@ fn seven_zip_members_read_and_its_header_is_bounded_before_decoding() {
     let ratio = one_folder(&[0x01, 0x00], 16, 1024 * 1024);
     assert_eq!(
         read(&seven_of(&[0; 16], &ratio), "a.edz").unwrap_err(),
-        "eplan-input-limit"
+        "eplan-limit-ratio"
     );
     let mut big = vec![0x17];
     big.extend(&one_folder(&[0x01, 0x00], 16, 1 << 30)[2..]);
     assert_eq!(
         read(&seven_of(&[0; 16], &big), "a.edz").unwrap_err(),
-        "eplan-input-limit"
+        "eplan-limit-member"
     );
 }
 
@@ -312,7 +312,7 @@ fn the_items_of_a_read_share_one_budget() {
     assert_eq!(read(doc(8).as_bytes(), "parts.xml").unwrap().len(), 8);
     assert_eq!(
         read(doc(9).as_bytes(), "parts.xml").unwrap_err(),
-        "eplan-input-limit"
+        "eplan-limit-read-items"
     );
     let a = doc(4);
     let b = doc(5);
@@ -323,7 +323,7 @@ fn the_items_of_a_read_share_one_budget() {
         ],
         None,
     );
-    assert_eq!(read(&archive, "a.edz").unwrap_err(), "eplan-input-limit");
+    assert_eq!(read(&archive, "a.edz").unwrap_err(), "eplan-limit-read-items");
 }
 
 /// SM25#1: a 10,000-level XML is refused before the parser recurses into it, and 64 levels still parse.
@@ -333,7 +333,7 @@ fn deep_xml_is_refused_before_parsing() {
     for n in [65, 1000, 10_000] {
         assert_eq!(
             read(deep(n).as_bytes(), "deep.xml").unwrap_err(),
-            "eplan-input-limit"
+            "eplan-limit-xml-depth"
         );
     }
     assert_eq!(
@@ -371,7 +371,7 @@ fn an_elements_attributes_are_counted_before_parsing() {
     let repeated = format!("{} a0='x'", attributes(256));
     assert_eq!(
         read(parts(&repeated).as_bytes(), "parts.xml").unwrap_err(),
-        "eplan-input-limit"
+        "eplan-limit-xml-per-element"
     );
 }
 

@@ -248,23 +248,23 @@ fn dxf_drawings() {
 /// (`import_eplan`, M25-p2#3), its refusal in the words `ew` prints.
 #[test]
 fn eplan_symbol_inputs() {
-    const LIMIT: &str = "The EPLAN input exceeds the supported size or complexity.";
+    const DEPTH: &str = "input exceeds the XML depth limit of 64";
     const DECLARED: &str = "The EPLAN XML is malformed or contains forbidden declarations.";
     class(
         "eplan",
         &[
             ("billion-laughs.xml", DECLARED),
-            ("depth-10000.xml", LIMIT),
-            ("element-of-200000-attributes.xml", LIMIT),
+            ("depth-10000.xml", DEPTH),
+            ("element-of-200000-attributes.xml", "input exceeds the XML attributes per element limit of 256"),
             (
                 "entry-parent.edz",
                 "The EPLAN archive has unsafe or duplicate member names.",
             ),
             ("external-entity.xml", DECLARED),
-            ("parts-pins-over-the-budget.xml", LIMIT),
-            ("ratio-over-200.edz", LIMIT),
-            ("seven-zip-dictionary-4-gib.edz", LIMIT),
-            ("seven-zip-entries-over-the-limit.edz", LIMIT),
+            ("parts-pins-over-the-budget.xml", "input exceeds the graphics per import limit of 65536"),
+            ("ratio-over-200.edz", "input exceeds the archive entry expansion ratio limit of 200"),
+            ("seven-zip-dictionary-4-gib.edz", "input exceeds the expanded archive size limit of 67108864"),
+            ("seven-zip-entries-over-the-limit.edz", "input exceeds the archive entry count limit of 4096"),
         ],
         |name, bytes| match ew_api::symbols::import_eplan(bytes, name, "hostile") {
             Ok(drafts) => format!("imported {} drafts", drafts.len()),

@@ -384,7 +384,7 @@ fn optional_native_slk_sample_opens_without_eplan() {
 
 const PARTS: &str =
     r#"<partsmanagement><part><functiontemplate connectionDesignation="1"/></part></partsmanagement>"#;
-const LIMIT: &str = "The EPLAN input exceeds the supported size or complexity.";
+const DEPTH: &str = "input exceeds the XML depth limit of 64";
 const COMPANION: &str = "Keep the SLK file beside its complete .sdb folder, then open it again. A required drawing table is missing.";
 const PATH: &str = "The EPLAN archive has unsafe or duplicate member names.";
 
@@ -405,7 +405,7 @@ fn stored_zip(data: &[u8], count: usize) -> Vec<u8> {
 fn symbol_imports_pass_the_front_door_and_refuse_in_words() {
     let deep = format!("{}{}", "<a>".repeat(10_000), "</a>".repeat(10_000));
     let e = symbols::import_eplan(deep.as_bytes(), "deep.xml", "k").unwrap_err();
-    assert_eq!(e.to_string(), LIMIT);
+    assert_eq!(e.to_string(), DEPTH);
     let member = PARTS.replace("</part>", &format!("</part>{}", " ".repeat(3_500_000)));
     let big = stored_zip(member.as_bytes(), 5);
     assert!(big.len() > 16 * 1024 * 1024);

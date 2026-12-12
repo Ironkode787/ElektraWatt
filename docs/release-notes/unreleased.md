@@ -123,3 +123,5 @@ change here.
 - `api-break`: `ew_library::LibraryError::Format` carries a typed `FormatError` instead of a sentence.
 - `text-change`: a project that needs a newer version says which format it needs and which this version reads, and unreadable format stamps say so, instead of "the file format is not supported".
 - `api-break`: `ew_format::Access::Refuse` carries a typed `ew_format::Refusal`, and the store's `OpenError::Refused` holds it.
+- `text-change`: an EPLAN symbol or parts file over one of the reader's bounds says which limit it passed and its value (the XML depth, the archive entry count, the expansion ratio, the graphics per import…), instead of "the supported size or complexity"; a split ZIP archive is refused as damaged, not as too large.
+- `api-add`: `ew_import_eplan::limit_of` names the limit of a bound's refusal; `LimitWhat` gains `SymbolGraphics`, `ReadGraphics` and `Symbols`.

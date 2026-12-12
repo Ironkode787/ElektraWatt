@@ -19,7 +19,7 @@ fn hostile_eplan_input_is_refused_in_words_and_pxf_is_read() {
     assert_eq!(out.status.code(), Some(2));
     assert_eq!(
         stderr(&out),
-        "error: The EPLAN input exceeds the supported size or complexity.\n"
+        "error: input exceeds the XML depth limit of 64\n"
     );
     let pxf = t.0.join("macro.pxf");
     std::fs::write(

@@ -412,7 +412,6 @@ symbol-graphics-required = Draw at least one graphic before saving.
 symbol-link-duplicate = Link point { $p0 } needs a unique name.
 symbol-extra-variants = Stored alternative drawings require separate review; fork the required drawing first.
 symbol-qet-review = The QElectroTech reader reported conversion limitations. Compare the draft with the source before use.
-eplan-input-limit = The EPLAN input exceeds the supported size or complexity.
 eplan-archive-path = The EPLAN archive has unsafe or duplicate member names.
 eplan-archive-invalid = The EPLAN archive is damaged, encrypted or unsupported.
 eplan-archive-method = This archive compression method is unsupported.

@@ -393,7 +393,6 @@ symbol-graphics-required = Teken ten minste één grafisch element voordat u ops
 symbol-link-duplicate = Koppelingspunt { $p0 } moet een unieke naam hebben.
 symbol-extra-variants = Opgeslagen alternatieve tekeningen moeten afzonderlijk worden gecontroleerd; maak eerst een kopie van de gewenste tekening.
 symbol-qet-review = De QElectroTech-lezer heeft beperkingen bij de conversie gemeld. Vergelijk het concept vóór gebruik met de bron.
-eplan-input-limit = De EPLAN-invoer overschrijdt de ondersteunde grootte of complexiteit.
 eplan-archive-path = Het EPLAN-archief bevat onveilige of dubbele bestandsnamen.
 eplan-archive-invalid = Het EPLAN-archief is beschadigd, versleuteld of niet ondersteund.
 eplan-archive-method = Deze compressiemethode wordt niet ondersteund.

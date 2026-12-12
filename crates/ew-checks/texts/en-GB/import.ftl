@@ -590,6 +590,9 @@ import-word-limit_what-expanded-input-size = expanded input size
 import-word-limit_what-archive-size = archive size
 import-word-limit_what-collection-size = collection size
 import-word-limit_what-collection-files = collection files
+import-word-limit_what-symbol-graphics = graphics per symbol
+import-word-limit_what-read-graphics = graphics per import
+import-word-limit_what-symbols = symbol count
 
 import-refused-dwg-no-converter = DWG files are read through the ODA File Converter, which ElektraWatt does not include. Install it from the Open Design Alliance, then give its program: with --converter, or in the window when it asks for it.
 import-refused-dwg-failed = The ODA File Converter failed: { $why }.
