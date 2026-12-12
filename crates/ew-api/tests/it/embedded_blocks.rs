@@ -621,6 +621,38 @@ fn wire_table_page(s: &mut Session) -> Id<ReportBlock> {
     receipt.outcome.primary.expect("block").1.cast()
 }
 
+/// Where a project holds two wire colour and size tables, its table is the first in page order, whichever was made
+/// first: Wire colours and sizes… goes to that page.
+#[test]
+fn the_wire_tables_place_is_the_first_in_page_order() {
+    // The sample with its profiles and without its own table, which the two made here take the place of.
+    let (project, mut records, lib) = common::sample_records();
+    records.retain(|r| {
+        !matches!(r, Record::ReportBlock(b) if b.source == ReportSource::Kind(ReportKind::ProfileTables))
+    });
+    let mut s = common::session_of(project, records, lib);
+    let nogrid = content("content/forms/ew.frame.qet-a4-landscape-nogrid.json");
+    let title_block = content("content/forms/ew.titleblock.qet-a4.json");
+    let copies = json!([nogrid, title_block]);
+    for (folio, copies) in [(920, copies), (3, json!([]))] {
+        common::run_cmd(
+            &mut s,
+            "report_block.create",
+            json!({
+                "source": {"kind": "profile_tables"},
+                "form": nogrid["id"],
+                "form_copies": copies,
+                "first_folio": folio,
+                "title": "Wire colours and sizes",
+            }),
+        );
+    }
+    assert_eq!(
+        ew_api::output::profile_table_place(&s.query()),
+        Some(("3".to_owned(), false))
+    );
+}
+
 /// The first page of `block` in the cover's arrangement: its one embedded view.
 fn generated_cover(s: &Session, block: Id<ReportBlock>) -> ew_scene::embedded::EmbeddedView {
     let page = PageRef::Generated { block, index: 0 };

@@ -1125,7 +1125,8 @@ pub fn cover_page_info(q: &Q) -> Option<(ew_ids::Uuid, bool)> {
 }
 
 /// Where the project's wire colour and size table (its `profile_tables` block) prints: the folio of the page that
-/// embeds it (`true`, the cover) or of the first of its own pages (`false`); `None` when the project holds none.
+/// embeds it (`true`, the cover) or of the first of its own pages (`false`), of the first such table in page order
+/// where the project holds more than one; `None` when the project holds none.
 pub fn profile_table_place(q: &Q) -> Option<(String, bool)> {
     let order = q.get::<PageOrder>(());
     q.report_blocks()
@@ -1136,19 +1137,18 @@ pub fn profile_table_place(q: &Q) -> Option<(String, bool)> {
                 ew_schema::ReportSource::Kind(ew_schema::ReportKind::ProfileTables)
             )
         })
-        .find_map(|(id, b)| {
+        .filter_map(|(id, b)| {
             let at = b
                 .embedded
                 .as_ref()
                 .map_or(PageRef::Generated { block: id, index: 0 }, |e| {
                     PageRef::Drawn(e.page)
                 });
-            order
-                .entries
-                .iter()
-                .find(|e| e.page == at)
-                .map(|e| (e.folio.clone(), b.embedded.is_some()))
+            let position = order.entries.iter().position(|e| e.page == at)?;
+            Some((position, b.embedded.is_some()))
         })
+        .min()
+        .map(|(position, cover)| (order.entries[position].folio.clone(), cover))
 }
 
 /// The devices the parts list leaves out because they have no part (those EW-CORE-041 names), in natural order of
