@@ -3,8 +3,9 @@
 
 //! A cross-section in AWG is compared by its standard area (FT-2549): a person's own wire part of AWG 14, typed so on
 //! its sheet, is kept as 2.081 mm²; a wire of the sample set to AWG 14 is cut from it and its ferrule ends take his
-//! own ferrule for AWG 16 to AWG 14 by size, where an AWG wire took neither. (The 4/0 core on a 2.5 mm² clamp is
-//! EW-POT-010's table in `ew-checks`.)
+//! own ferrule for AWG 16 to AWG 14 by size, where an AWG wire took neither; EW-MFG-022 compares it with its part by
+//! area. (The 4/0 core on a 2.5 mm² clamp is EW-POT-010's table in `ew-checks`; EW-POT-022 in AWG and kcmil is beside
+//! its helpers in `csa_below_protection.rs`; the duct fill's default diameter is in `ew-derive`'s ways.)
 
 use crate::common;
 
@@ -96,4 +97,58 @@ fn an_awg_wire_takes_its_own_wire_part_and_ferrule_by_their_size() {
         .collect();
     assert!(!ferrules.is_empty(), "{:?}", r.ends);
     assert!(ferrules.iter().all(|p| *p == Some(own_ferrule)), "{ferrules:?}");
+}
+
+/// EW-MFG-022 compares a wire's size with its wire part's by area and prints the wire's size as given: a wire of AWG
+/// 14 cut from a part of 2.081 mm² is silent; one of AWG 12 or 250 kcmil is a finding naming that size.
+#[test]
+fn a_gauge_wire_cut_from_a_part_of_another_size_is_mfg022_in_its_own_unit() {
+    let mut s = common::sample();
+    let (wire, colour) = {
+        let q = s.query();
+        let records = q.get::<WireRecordSet>(());
+        let r = records
+            .iter()
+            .find(|r| r.wire.core.is_none() && r.colour.is_some())
+            .expect("a wire with a colour");
+        (
+            r.wire.id,
+            serde_json::to_value(&r.colour.as_ref().expect("its colour").value).unwrap(),
+        )
+    };
+    let (own_wire, wire_doc) = common::wire_part(0x7301, "WIRE-AWG14", "2.081", &colour);
+    common::run_cmd(
+        &mut s,
+        "workshop.stock",
+        json!({"stock": [{"copy": own_wire.to_string()}], "copies": [wire_doc]}),
+    );
+    let set = |s: &mut ew_api::Session, path: &str, value: Value| {
+        common::run_cmd(
+            s,
+            "fields.set",
+            json!({"kind": "connection", "targets": [wire.as_uuid().to_string()], "path": path, "value": value}),
+        );
+    };
+    set(&mut s, "overrides.wire_part", json!({"copy": own_wire.to_string()}));
+    let found = |s: &ew_api::Session| -> Vec<String> {
+        let q = s.query();
+        ew_checks::run(&q, &ew_checks::FULL, ew_checks::CheckMode::Online)
+            .findings
+            .into_iter()
+            .filter(|f| f.rule == "EW-MFG-022" && f.targets.iter().any(|t| t.id == wire.cast()))
+            .map(|f| f.message())
+            .collect()
+    };
+    set(&mut s, "overrides.csa", json!({"awg": 14}));
+    assert_eq!(found(&s), Vec::<String>::new(), "AWG 14 is the part's 2.081 mm²");
+    for (size, text) in [(json!({"awg": 12}), "AWG12"), (json!({"kcmil": "250"}), "250 kcmil")] {
+        set(&mut s, "overrides.csa", size);
+        let found = found(&s);
+        assert_eq!(found.len(), 1, "{text}: {found:?}");
+        assert!(
+            found[0].ends_with(&format!("whose size is not the wire's {text}")),
+            "{}",
+            found[0]
+        );
+    }
 }

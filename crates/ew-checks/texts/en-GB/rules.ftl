@@ -986,7 +986,7 @@ rule-ew-mfg-008 = The end of { $wire } at { $at } cannot be made: { $reason ->
     .hint = Give the wire a part of a solid or stranded wire, or land it on a clamp that takes fine strands.
 
 rule-ew-mfg-009 = The end of { $wire } at { $at } set by hand does not fit: { $form ->
-        [size] a ferrule for { $range } mm² on a { $csa } mm² wire
+        [size] a ferrule for { $range } mm² on a { $csa } wire
         [twin] a twin ferrule with no second wire
        *[colour] a ferrule of colour { $colour } where the stock's for it is { $stock }
     }
@@ -1005,9 +1005,9 @@ rule-ew-mfg-021 = The bridge { $bridge } of { $strip } (terminals { $over ->
     .hint = Choose a part in the strip editor's Bridge part cell; the parts list and the assembly list name it then.
 
 rule-ew-mfg-022 = Wire { $wire } is cut from { $part }, whose { $form ->
-        [size] size is not the wire's { DECIMAL($csa) } mm²
+        [size] size is not the wire's { DECIMAL($csa) }
         [colour] colour is not the wire's { $colour }
-       *[both] size and colour are not the wire's { DECIMAL($csa) } mm² { $colour }
+       *[both] size and colour are not the wire's { DECIMAL($csa) } { $colour }
     }
     .title = Wire part does not match the wire
     .hint = Give the wire a part of its size and colour, or leave its part empty so that it takes the first one of the workshop stock; the lists print the wire's own size and colour.
@@ -1026,7 +1026,7 @@ rule-ew-pot-005 = Wire { $wire } is blue but carries { $potential }{ $type ->
     .title = BU on a non-N conductor
     .hint = Use another colour for the wire, or a cable whose blue core carries the neutral.
 
-rule-ew-pot-006 = PE wire { $wire } has { DECIMAL($pe) } mm², below the { DECIMAL($required) } mm² required for the { DECIMAL($line) } mm² line conductors at { $at }{ $verified ->
+rule-ew-pot-006 = PE wire { $wire } has { DECIMAL($pe) }, below the { DECIMAL($required) } mm² required for the { DECIMAL($line) } mm² line conductors at { $at }{ $verified ->
         [yes] {""}
        *[no] {" "}(the sizing table is not verified against the standard)
     }. Make it at least { DECIMAL($required) } mm² in its Properties.
@@ -1065,7 +1065,7 @@ rule-ew-pot-010 = { $form ->
         [size] { $cp }{ $has_part ->
             [yes] { " (" }{ $part_number }{ ")" }
            *[no] { "" }
-        } takes { $range } mm²; { $wire } of { $csa } mm² lands on it. Land it on a clamp made for its size.
+        } takes { $range } mm²; { $wire } of { DECIMAL($csa) } lands on it. Land it on a clamp made for its size.
        *[count] { $cp }{ $has_part ->
             [yes] { " (" }{ $part_number }{ ")" }
            *[no] { "" }

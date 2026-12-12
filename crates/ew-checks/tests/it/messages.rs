@@ -170,7 +170,7 @@ fn every_word_is_in_every_language_and_nl_nl_words_names_and_decimals() {
         "",
         &[
             ("wire", "101.3".into()),
-            ("pe", "1.5".into()),
+            ("pe", "1.5 mm²".into()),
             ("required", "2.5".into()),
             ("line", "2.5".into()),
             ("at", "-X1:PE".into()),

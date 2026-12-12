@@ -125,7 +125,8 @@ fn pot010_reports_more_conductors_than_the_clamp_takes() {
                     &json!({"overrides": {"csa": "2.5"}}),
                 ),
             ),
-            // A gauge by its standard area (FT-2549): 4/0 AWG is 107.219 mm², AWG 14 is 2.081 mm².
+            // A gauge by its standard area (FT-2549): 4/0 AWG is 107.219 mm², AWG 14 is 2.081 mm²; the message prints
+            // the wire's size as given.
             Case::reports(
                 "a 4/0 AWG wire on a 2.5 mm² clamp",
                 clamp_with(
@@ -137,7 +138,7 @@ fn pot010_reports_more_conductors_than_the_clamp_takes() {
                     assert_eq!(f.len(), 1, "case {c}: {f:#?}");
                     assert!(
                         f[0].message()
-                            .ends_with("of 107.219 mm² lands on it. Land it on a clamp made for its size."),
+                            .ends_with("of AWG4/0 lands on it. Land it on a clamp made for its size."),
                         "{}",
                         f[0].message()
                     );

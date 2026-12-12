@@ -9,13 +9,13 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use ew_ids::Id;
-use ew_schema::{Carrier, CommittedRoute, Connection, Csa, WayStep};
+use ew_schema::{Carrier, CommittedRoute, Connection, WayStep};
 use ew_units::{Dec3, Nm};
 
 use super::ways::{DuctLine, fill_limit, stored_way};
 use crate::query::{Policy, Query};
 use crate::wire_record::{WireRecord, WireRecordSet};
-use crate::{Q, wire_props::Prov};
+use crate::Q;
 
 /// A wire's outer diameter by its cross-section in mm², where its wire part gives none (doc 12 §8.6; PM §6.7: H05V-K to
 /// 1 mm², H07V-K above). Data, not verified: a fill that read it says so.
@@ -69,7 +69,7 @@ pub fn inner_area(q: &Q, carrier: Id<Carrier>) -> (i128, InnerFrom) {
 }
 
 /// A wire's outer diameter and whether it is the table's default: its wire part's `sections.wire.outer_diameter`, else
-/// [`WIRE_OD`] by its cross-section; `None` without either.
+/// [`WIRE_OD`]'s row nearest to its cross-section's area ([`ew_schema::Csa::area_mm2`]); `None` without either.
 pub fn wire_od(q: &Q, r: &WireRecord) -> Option<(Nm, bool)> {
     let own = r
         .wire_part
@@ -81,13 +81,13 @@ pub fn wire_od(q: &Q, r: &WireRecord) -> Option<(Nm, bool)> {
     if let Some(d) = own {
         return Some((d, false));
     }
-    let Some(Prov {
-        value: Csa::Mm2(csa), ..
-    }) = &r.csa
-    else {
-        return None;
-    };
-    WIRE_OD.iter().find(|(c, _)| c == csa).map(|(_, d)| (*d, true))
+    // A size in any unit by its area, the table's row nearest to it (the larger of two as near): an AWG 14 wire takes
+    // 2.5 mm²'s diameter as its default.
+    let area = r.csa.as_ref().and_then(|c| c.value.area_mm2())?;
+    WIRE_OD
+        .iter()
+        .min_by_key(|(c, _)| ((c.0 - area.0).abs(), std::cmp::Reverse(c.0)))
+        .map(|(_, d)| (*d, true))
 }
 
 /// A wire's area `π/4 · OD²` in square nanometres and whether its diameter is the table's default ([`wire_od`]).

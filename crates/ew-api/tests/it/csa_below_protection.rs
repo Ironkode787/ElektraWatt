@@ -52,6 +52,31 @@ fn set_csa(s: &mut ew_api::Session, wire: Id<Connection>, value: serde_json::Val
     );
 }
 
+/// A size set by hand in AWG or kcmil is judged by its area and printed as given: AWG 18 (0.823 mm²) and 1 kcmil
+/// (0.507 mm²) fall short of 16 A; AWG 12 (3.309 mm²) and 250 kcmil carry it.
+#[test]
+fn a_gauge_set_by_hand_below_its_breakers_rating_is_pot022_in_its_own_unit() {
+    let mut s = common::sample();
+    let wire = *behind_breakers(&s).first().expect("a wire behind a C16 breaker");
+    for (size, short) in [
+        (json!({"awg": 18}), Some("AWG18")),
+        (json!({"kcmil": "1"}), Some("1 kcmil")),
+        (json!({"awg": 12}), None),
+        (json!({"kcmil": "250"}), None),
+    ] {
+        set_csa(&mut s, wire, size.clone());
+        let found = findings_on(&s, wire);
+        assert_eq!(found.len(), usize::from(short.is_some()), "{size}: {found:?}");
+        if let (Some(f), Some(text)) = (found.first(), short) {
+            assert!(
+                f.message().contains(&format!("has its cross-section {text} set by hand")),
+                "{}",
+                f.message()
+            );
+        }
+    }
+}
+
 #[test]
 fn a_size_set_by_hand_below_its_breakers_rating_is_pot022_and_its_fix_takes_the_proposal() {
     let mut s = common::sample();

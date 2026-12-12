@@ -722,13 +722,8 @@ impl Ctx<'_> {
         // (a PE wire: the highest rating at its ends; no bond wire) takes the table's least size that carries it; a
         // size below the table stays (doc 08 §4.2).
         let below = pick([csa2, csa0]);
-        let size = match &below {
-            Some(Prov {
-                value: Csa::Mm2(size),
-                ..
-            }) => Some(*size),
-            _ => None,
-        };
+        // A size row in AWG or kcmil by its area, as one in mm² (FT-2549).
+        let size = below.as_ref().and_then(|p| p.value.area_mm2());
         let raised = size.and_then(|size| {
             let (device, current) = rating(q, wire, key, rule)?;
             let (table, csa) = csa_raised(size, current)?;

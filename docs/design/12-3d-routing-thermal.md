@@ -329,8 +329,9 @@ printed in whole percent rounded up, so that a fill over the limit never reads a
 61 %, over 60 %).
 
 - A wire's area is π/4 · OD². Its outer diameter comes from its wire part (`sections.wire.outer_diameter`,
-  [07](07-symbols-parts-macros.md) §2.5), else from the table below by its cross-section, else the wire is not
-  counted and the fill says so ("1 wire without a diameter not counted").
+  [07](07-symbols-parts-macros.md) §2.5), else from the table below, the row nearest to its cross-section's area (in
+  any unit, [08](08-connectivity-wires.md) §4.6; of two as near the larger), else (a size without an area) the wire
+  is not counted and the fill says so ("1 wire without a diameter not counted").
 - The inner area is the duct part's inner width × inner height (`sections.duct`), else 0.85 × the nominal width ×
   height (PM §5.3, unverified).
 - The **fill limit** is the shop's (`workshop.fill_limit`, §9): 60 % unless set.

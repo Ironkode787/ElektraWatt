@@ -33,6 +33,7 @@ pub fn letter_counter_tag(tag: &TagSpec) -> String {
 /// The printed text of a cross-section on a wire marker (`2.5`, `AWG18`, `AWG2/0`, `250 kcmil`); `None` for a value of a
 /// newer format.
 pub fn csa_text(c: &Csa) -> Option<String> {
+    // csa-form: a size printed as given.
     match c {
         Csa::Mm2(d) => Some(d.to_string()),
         Csa::Awg(n) => Some(format!("AWG{}", awg_gauge(*n))),
@@ -45,6 +46,7 @@ pub fn csa_text(c: &Csa) -> Option<String> {
 /// checks' messages' form, where [`csa_text`] is a wire marker's, without the unit of square millimetres; `None` for a
 /// value of a newer format.
 pub fn csa_with_unit(c: &Csa) -> Option<String> {
+    // csa-form: a size printed as given, with its unit.
     match c {
         Csa::Mm2(_) => csa_text(c).map(|t| format!("{t} mm²")),
         other => csa_text(other),

@@ -8,7 +8,7 @@
 
 use ew_derive::{
     CpRef, EndTreatment, FunctionCps, Q, TreatedBy, Undecided, WireRecordSet, clamp_conductors, cp_label,
-    stock_part,
+    csa_with_unit, stock_part,
 };
 use ew_l10n::TextArg;
 use ew_schema::Kind;
@@ -206,6 +206,8 @@ impl Rule for EndSetByHandMisfits {
             .filter(|r| owns_wire(q, p, &r.wire))
         {
             let csa = r.csa.as_ref().and_then(|c| c.value.area_mm2());
+            // The wire's size as given (`2.5 mm²`, `AWG14`), as a message prints it.
+            let given = r.csa.as_ref().and_then(|c| csa_with_unit(&c.value)).unwrap_or_default();
             for (i, end) in r.ends.iter().enumerate() {
                 if end.treated_by != TreatedBy::Hand && !end.part_by_hand {
                     continue;
@@ -222,6 +224,7 @@ impl Rule for EndSetByHandMisfits {
                     .and_then(|c| c.item.sections.ferrule.clone());
                 let (form, args) = match (&end.treatment, &ferrule, csa) {
                     (_, Some(f), Some(size)) if size < f.csa_min || f.csa_max < size => {
+                        let size = &given;
                         let range = if f.csa_min == f.csa_max {
                             f.csa_min.to_string()
                         } else {
@@ -229,7 +232,7 @@ impl Rule for EndSetByHandMisfits {
                         };
                         (
                             "size".to_owned(),
-                            vec![("range", range), ("csa", size.to_string())],
+                            vec![("range", range), ("csa", size.clone())],
                         )
                     }
                     (EndTreatment::TwinFerrule { partner: None, .. }, _, _) => {
@@ -417,7 +420,7 @@ impl Rule for ClampCapacity {
                             .arg("count", TextArg::Number(0))
                             .arg("range", range.clone())
                             .arg("wire", wire)
-                            .arg("csa", size.to_string()),
+                            .arg("csa", r.csa.as_ref().and_then(|c| csa_with_unit(&c.value)).unwrap_or_default()),
                     );
                 }
             }

@@ -982,7 +982,7 @@ rule-ew-mfg-008 = Het einde van { $wire } op { $at } kan niet worden gemaakt: { 
     .hint = Geef de draad een draadartikel van massieve of meerdradige draad, of leg hem op een klem die fijne aders neemt.
 
 rule-ew-mfg-009 = Het met de hand gezette einde van { $wire } op { $at } past niet: { $form ->
-        [size] een adereindhuls voor { $range } mm² op een draad van { $csa } mm²
+        [size] een adereindhuls voor { $range } mm² op een draad van { $csa }
         [twin] een twin-adereindhuls zonder tweede draad
        *[colour] een adereindhuls in de kleur { $colour } waar die uit de voorraad { $stock } is
     }
@@ -1001,9 +1001,9 @@ rule-ew-mfg-021 = De brug { $bridge } van { $strip } (klemmen { $over ->
     .hint = Kies een artikel in de cel Brugartikel van de klemmenstrookeditor; de stuklijst en de montagelijst noemen het dan.
 
 rule-ew-mfg-022 = Draad { $wire } wordt gesneden van { $part }, waarvan { $form ->
-        [size] de doorsnede niet de { DECIMAL($csa) } mm² van de draad is
+        [size] de doorsnede niet de { DECIMAL($csa) } van de draad is
         [colour] de kleur niet het { $colour } van de draad is
-       *[both] doorsnede en kleur niet de { DECIMAL($csa) } mm² { $colour } van de draad zijn
+       *[both] doorsnede en kleur niet de { DECIMAL($csa) } { $colour } van de draad zijn
     }
     .title = Draadartikel past niet bij de draad
     .hint = Geef de draad een artikel van zijn doorsnede en kleur, of laat zijn artikel leeg zodat hij het eerste uit de werkplaatsvoorraad neemt; de lijsten drukken de eigen doorsnede en kleur van de draad af.
@@ -1022,7 +1022,7 @@ rule-ew-pot-005 = Draad { $wire } is blauw maar voert { $potential }{ $type ->
     .title = BU op een geleider die geen N is
     .hint = Gebruik een andere kleur voor de draad, of een kabel waarvan de blauwe ader de nulleider voert.
 
-rule-ew-pot-006 = PE-draad { $wire } heeft { DECIMAL($pe) } mm², minder dan de { DECIMAL($required) } mm² die nodig is voor de lijngeleiders van { DECIMAL($line) } mm² bij { $at }{ $verified ->
+rule-ew-pot-006 = PE-draad { $wire } heeft { DECIMAL($pe) }, minder dan de { DECIMAL($required) } mm² die nodig is voor de lijngeleiders van { DECIMAL($line) } mm² bij { $at }{ $verified ->
         [yes] {""}
        *[no] {" "}(de dimensioneringstabel is niet getoetst aan de norm)
     }. Maak hem minstens { DECIMAL($required) } mm² in zijn Eigenschappen.
@@ -1056,7 +1056,7 @@ rule-ew-pot-010 = { $form ->
         [size] { $cp }{ $has_part ->
             [yes] { " (" }{ $part_number }{ ")" }
            *[no] { "" }
-        } neemt { $range } mm²; { $wire } van { $csa } mm² komt erop. Leg hem op een klem die voor zijn doorsnede gemaakt is.
+        } neemt { $range } mm²; { $wire } van { DECIMAL($csa) } komt erop. Leg hem op een klem die voor zijn doorsnede gemaakt is.
        *[count] { $cp }{ $has_part ->
             [yes] { " (" }{ $part_number }{ ")" }
            *[no] { "" }

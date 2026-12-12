@@ -946,6 +946,7 @@ impl Session {
         // ferrule's, a clamp's) is its standard area, the measure every rule compares by (FT-2549).
         if unit_of(field) == Some("mm²")
             && !matches!(ty.inner(), FieldType::Csa)
+            // csa-form: only a size typed as a gauge is turned into its area; one in mm² stays as typed.
             && let Some(c @ (ew_schema::Csa::Awg(_) | ew_schema::Csa::Kcmil(_))) = crate::output::given_csa(t)
             && let Some(area) = c.area_mm2()
         {

@@ -408,7 +408,7 @@ impl Rule for PeUndersized {
                     text.clone(),
                 )
                 .arg("wire", text)
-                .arg("pe", pe.to_string())
+                .arg("pe", props.csa.as_ref().and_then(|c| csa_with_unit(&c.value)).unwrap_or_default())
                 .arg("required", required.to_string())
                 .arg("line", line.to_string())
                 .arg("at", at)

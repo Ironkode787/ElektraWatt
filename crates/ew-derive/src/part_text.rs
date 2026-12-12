@@ -186,6 +186,7 @@ pub fn cores_text<'a>(
             csas.push(csa);
         }
     }
+    // csa-form: the cores' size printed as given, a gauge after a space.
     let csa = match csas.as_slice() {
         [Some(one @ ew_schema::Csa::Mm2(_))] => crate::text::csa_text(one).unwrap_or_default(),
         [Some(one)] => crate::text::csa_text(one)

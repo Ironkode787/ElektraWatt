@@ -592,9 +592,9 @@ fn a_duct_fill_counts_the_stored_ways_along_its_pieces() {
     );
     wire(&mut fx, 0x4005, cp(K1, 0), cp(K3, 1));
     fx.record(0x4005)["overrides"] = json!({"wire_part": {"copy": uid(PART_WIRE)}});
-    // W6, from K3:2 back across its front into duct 1, has a size the table of diameters does not hold.
+    // W6, from K3:2 back across its front into duct 1, has a size of a newer format, which has no area.
     wire(&mut fx, 0x4006, cp(K3, 1), cp(K1, 1));
-    fx.record(0x4006)["overrides"] = json!({"csa": {"awg": 18}});
+    fx.record(0x4006)["overrides"] = json!({"csa": {"sqin": "0.002"}});
     let base = routed(fx);
     let m = base.build();
     let q = Q::new(&m);
@@ -632,6 +632,26 @@ fn a_duct_fill_counts_the_stored_ways_along_its_pieces() {
         fill.inner,
         (i128::from(mm(36)) * i128::from(mm(55)), InnerFrom::Part)
     );
+}
+
+/// A wire sized in AWG or kcmil takes the default diameter of the table's row nearest to its area, so a duct's fill
+/// counts it: AWG 16 (1.309 mm²) that of 1.5 mm², 250 kcmil (126.677 mm²) that of the table's largest, 6 mm².
+#[test]
+fn a_gauge_wire_takes_the_diameter_of_the_row_nearest_its_area() {
+    let mut fx = cabinet(false);
+    fx.record(W1)["overrides"] = json!({"csa": {"awg": 16}});
+    fx.record(W4)["overrides"] = json!({"csa": {"kcmil": "250"}});
+    let m = routed(fx).build();
+    let q = Q::new(&m);
+    let records = q.get::<WireRecordSet>(());
+    let od = |n: u128| {
+        let r = records.iter().find(|r| r.wire.id == id(n)).expect("its record");
+        ew_derive::layout::wire_od(&q, r)
+    };
+    assert_eq!(od(W1), Some((Nm(3_300_000), true)));
+    assert_eq!(od(W4), Some((Nm(5_300_000), true)));
+    let fill = q.get::<DuctFill>(id(D1)).as_ref().clone().expect("a fill");
+    assert!(fill.default_diameter && fill.without_diameter == 0, "{fill:?}");
 }
 
 /// Sizes at the format's edge (±(2^53 − 1) nm): a duct as wide and a wire part as thick are planned, filled and judged

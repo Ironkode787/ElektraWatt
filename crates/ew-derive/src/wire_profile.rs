@@ -274,6 +274,7 @@ pub(crate) fn check_member(member: crate::Member, value: &Value) -> Result<(), c
             let profile: SizeProfileRaw = parse(value)?;
             has_rows()?;
             for (i, row) in profile.rows.iter().enumerate() {
+                // csa-form: a row's own check, its number above zero as written; a gauge is always one.
                 let positive = match &row.csa {
                     ew_schema::Csa::Mm2(d) | ew_schema::Csa::Kcmil(d) => d.0 > 0,
                     ew_schema::Csa::Awg(_) => true,

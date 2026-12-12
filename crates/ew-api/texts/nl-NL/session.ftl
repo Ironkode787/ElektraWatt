@@ -723,8 +723,8 @@ misfit-of = Past niet bij { $p0 } van { $p1 }; { $p2 }: { $p3 }
 misfit-function = Een artikel van een andere soort: zijn functie is niet die van het apparaat
 misfit-function-kinds = Een artikel van een andere soort: { $p0 }, geen { $p1 }
 misfit-pin = Het heeft geen aansluiting { $p0 }; { $p1 }:{ $p0 } is bedraad
-misfit-clamp = Zijn klem { $p0 } neemt { DECIMAL($p1) } tot { DECIMAL($p2) } mm²; draad { $p3 } is { DECIMAL($p4) } mm²
-misfit-clamp-unnumbered = Zijn klem { $p0 } neemt { DECIMAL($p1) } tot { DECIMAL($p2) } mm²; een draad erop is { DECIMAL($p3) } mm²
+misfit-clamp = Zijn klem { $p0 } neemt { DECIMAL($p1) } tot { DECIMAL($p2) } mm²; draad { $p3 } is { DECIMAL($p4) }
+misfit-clamp-unnumbered = Zijn klem { $p0 } neemt { DECIMAL($p1) } tot { DECIMAL($p2) } mm²; een draad erop is { DECIMAL($p3) }
 
 ## Hoe de wartel van een kabel en zijn gat afgeleid zijn (doc 12 §3.9): de woorden van een herkomstlabel
 via-gland-proposed = voorgesteld

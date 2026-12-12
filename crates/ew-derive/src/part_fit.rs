@@ -9,7 +9,7 @@
 use ew_ids::Id;
 use ew_mltext::natural_key;
 use ew_model::EndpointKey;
-use ew_schema::{Connection, Device, LibRef, Part};
+use ew_schema::{Connection, Csa, Device, LibRef, Part};
 use ew_units::Dec3;
 
 use crate::Q;
@@ -31,7 +31,7 @@ pub enum Misfit {
         /// The designation as the device prints it.
         pin: String,
     },
-    /// The clamp `pin` takes `takes` (mm²); the wire `wire` on it is `csa` mm².
+    /// The clamp `pin` takes `takes` (mm²); the wire `wire` on it is `csa`, compared by its area.
     ClampTooSmall {
         /// The clamp's designation.
         pin: String,
@@ -39,8 +39,8 @@ pub enum Misfit {
         takes: (Dec3, Dec3),
         /// The wire that does not fit (its carrier connection).
         wire: Id<Connection>,
-        /// The wire's effective cross-section in mm².
-        csa: Dec3,
+        /// The wire's effective cross-section as given (mm², AWG or kcmil).
+        csa: Csa,
     },
 }
 
@@ -107,11 +107,11 @@ pub fn fit_report(q: &Q, device: Id<Device>, part: &Part, function_fits: bool) -
             for c in conns {
                 for wire in props.by_connection.get(&c).into_iter().flatten() {
                     // A size in AWG or kcmil by its standard area (FT-2549).
-                    let Some(csa) = props
+                    let Some((given, csa)) = props
                         .wires
                         .get(wire)
                         .and_then(|e| e.csa.as_ref())
-                        .and_then(|p| p.value.area_mm2())
+                        .and_then(|p| Some((p.value.clone(), p.value.area_mm2()?)))
                     else {
                         continue;
                     };
@@ -121,7 +121,7 @@ pub fn fit_report(q: &Q, device: Id<Device>, part: &Part, function_fits: bool) -
                                 pin: cp.designation.clone(),
                                 takes: (min, max),
                                 wire: *wire,
-                                csa,
+                                csa: given,
                             }),
                             false,
                         );

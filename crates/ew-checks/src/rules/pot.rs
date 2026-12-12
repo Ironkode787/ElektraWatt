@@ -834,10 +834,12 @@ impl Rule for WirePartMismatch {
             let Some(section) = copy.item.sections.wire.as_ref() else {
                 continue;
             };
-            let size = match props.csa.as_ref().map(|c| &c.value) {
-                Some(ew_schema::Csa::Mm2(csa)) if *csa != section.csa => Some(csa.to_string()),
-                _ => None,
-            };
+            // By area, in whatever unit the wire's size is given; the message prints it as given (FT-2549).
+            let size = props
+                .csa
+                .as_ref()
+                .filter(|c| c.value.area_mm2().is_some_and(|a| a != section.csa))
+                .and_then(|c| csa_with_unit(&c.value));
             let colour = match (props.colour.as_ref().map(|c| &c.value), section.colour.as_ref()) {
                 (Some(wire), Some(stock)) if wire != stock => Some(colour_text(wire)),
                 _ => None,
@@ -2087,7 +2089,7 @@ pub const CSA_BELOW_PROTECTION: RuleMeta = RuleMeta {
     release: Release::Mvp,
 };
 
-/// EW-POT-022: a wire whose cross-section set by hand (level 7, in mm²) is below what the rating of its protecting
+/// EW-POT-022: a wire whose cross-section set by hand (level 7, in any unit, by its area) is below what the rating of its protecting
 /// device needs by the current table (doc 08 §4.2, §8.1): the size the derivation proposes for that rating
 /// (`wire_rating`, `csa_short_of`; a size below the table's first row falls short of a rating above that row's
 /// current). A core takes its cable's size and a bond wire no rating, so neither is checked. One finding per wire,
@@ -2107,7 +2109,11 @@ impl Rule for CsaBelowProtection {
         };
         let mut out = Vec::new();
         for (w, _) in owned_wires(q, p) {
-            let Some(Csa::Mm2(size)) = w.overrides.csa.clone() else {
+            // A size set by hand in any unit, by its area (FT-2549).
+            let Some(given) = w.overrides.csa.clone() else {
+                continue;
+            };
+            let Some(size) = given.area_mm2() else {
                 continue;
             };
             if w.core.is_some() {
@@ -2120,13 +2126,14 @@ impl Rule for CsaBelowProtection {
                 continue;
             };
             let below = wire_props_below_overrides(q, p, &w);
-            let carried = match below.csa.as_ref().map(|c| &c.value) {
-                Some(Csa::Mm2(s)) => csa_short_of(*s, current).is_none(),
-                _ => false,
-            };
+            let carried = below
+                .csa
+                .as_ref()
+                .and_then(|c| c.value.area_mm2())
+                .is_some_and(|s| csa_short_of(s, current).is_none());
             let at = w.override_sources.csa.unwrap_or(w.id);
             let mm2 = |c: &Csa| csa_with_unit(c).unwrap_or_default();
-            let size_text = mm2(&Csa::Mm2(size));
+            let size_text = mm2(&given);
             let needed_text = mm2(&needed);
             let tag = q
                 .get::<DeviceTag>(device)

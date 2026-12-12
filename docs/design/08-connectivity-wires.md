@@ -801,8 +801,11 @@ equivalent, for example "14 AWG (2.08 mm²)" (FR-CON-032). Every rule compares a
 (`Csa::area_mm2`): an AWG gauge by its standard area (ASTM B258, a table from 4/0 to 40, rounded to
 the thousandth, never a float at run time), kcmil at 0.506 707 479 mm² each. So a wire in AWG takes the stock's wire
 part of that area and a ferrule whose range holds it, a clamp's range and the PE sizing judge it, and a list's column
-headed mm² prints the area. A part's wire, ferrule and clamp sizes stay mm² in the format; a gauge typed there on the
-part's sheet or in a parts table (`AWG 14`) is kept as its area (`2.081`). Mixing units within one potential is reported as a warning at 1.0 (EW-POT-019,
+headed mm² prints the area; a message prints the wire's size as given (`AWG14`, `250 kcmil`). Duct fill takes the
+default diameter of the table's row nearest to the area. Outside `ew-schema`, a place that takes a size apart by its
+form says why in a `// csa-form:` comment (to print it as given), and `cargo xtask rules` (`csa-forms`) names one that
+does not, so a reader of mm² alone cannot hide. A part's wire, ferrule and clamp sizes stay mm² in the format; a gauge
+typed there on the part's sheet or in a parts table (`AWG 14`) is kept as its area (`2.081`). Mixing units within one potential is reported as a warning at 1.0 (EW-POT-019,
 §8.1). A colour prints its codes as written, a code of a newer format as `?`, in every place
 (`ew_derive::colour_text`).
 

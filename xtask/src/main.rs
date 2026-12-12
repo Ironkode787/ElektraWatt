@@ -21,6 +21,7 @@ mod check;
 mod code_map;
 mod command_names;
 mod crate_map;
+mod csa_forms;
 mod deps;
 mod design_docs;
 mod docs_gen;
@@ -470,6 +471,11 @@ const RULES: &[(&str, &str, Rule)] = &[
         "mints",
         "a new ID made beside a session's source without its reason (doc 16 §3.11)",
         |_, ws| Ok(mints::check(&ws.files)),
+    ),
+    (
+        "csa-forms",
+        "a cross-section taken apart by its form, not compared by its area, without its reason (doc 08 §4.6)",
+        |_, ws| Ok(csa_forms::check(&ws.files)),
     ),
 ];
 

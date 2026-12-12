@@ -143,6 +143,7 @@ pub(crate) fn ml_json(ml: &MlText) -> String {
 
 /// A cross-section as (value, unit): `("0.75", "mm²")`, `("14", "AWG")`, `("2/0", "AWG")`, `("250", "kcmil")`.
 pub(crate) fn csa_parts(c: &Csa) -> Option<(String, &'static str)> {
+    // csa-form: a size's value and unit as given, two columns of the view.
     match c {
         Csa::Mm2(d) => Some((d.to_string(), "mm\u{00B2}")),
         Csa::Awg(n) => Some((ew_derive::awg_gauge(*n), "AWG")),

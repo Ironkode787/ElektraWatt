@@ -252,12 +252,8 @@ pub(crate) fn parse_csa(text: &str) -> Result<Value, InputError> {
 pub(crate) fn given_csa(text: &str) -> Option<ew_schema::Csa> {
     use ew_schema::Csa;
     let csa: Csa = serde_json::from_value(parse_csa(text).ok()?).ok()?;
-    let some = match &csa {
-        Csa::Mm2(d) | Csa::Kcmil(d) => *d > Dec3(0),
-        Csa::Awg(_) => true,
-        Csa::Unknown(_) => false,
-    };
-    some.then_some(csa)
+    // Above nothing by its area: a gauge without a standard area is none either.
+    csa.area_mm2().is_some_and(|a| a > Dec3(0)).then_some(csa)
 }
 
 /// Whether `text` is a cross-section that reads two ways (`1,500`, `1,000 kcmil`: doc 16 §6.3), which Properties asks
