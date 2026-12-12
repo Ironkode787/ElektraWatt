@@ -1746,3 +1746,44 @@ fn a_pastes_sentences_name_the_copy_by_its_own_tag_in_every_setting() {
         paste(&mut w, "301", at_steps(&frag, (0, 0)), &frag).expect("the paste into another project");
     check(&w, &receipt, "another project");
 }
+
+/// The words a clipboard carries for what a copy was bound to (its `$name` lines) are only words: one written decomposed
+/// reads composed, one that looks like a record or a placeholder reads as written and makes nothing, and a clipboard of
+/// an older build, which has no such lines, still pastes and says "what it was bound to".
+#[test]
+fn a_clipboards_carried_names_are_words_and_an_older_clipboard_without_them_pastes() {
+    let g = common::sample();
+    let frag = fragment(&g, &reps_of(&g, "201", &["-201K1"]));
+    let into_another = |frag: &Value| -> (Vec<String>, usize) {
+        let mut w = wizard(51);
+        run(
+            &mut w,
+            "page.create",
+            json!({"number": 301, "title": "Valves", "kind": frag["page_kind"]}),
+        );
+        let receipt = paste(&mut w, "301", at_steps(frag, (0, 0)), frag).expect("the paste");
+        let said = receipt.outcome.notices.iter().map(|n| n.english()).collect();
+        (said, created(&receipt, Kind::Device).len())
+    };
+    let q2 = frag["names"]
+        .as_array()
+        .and_then(|names| names.iter().position(|n| n["name"] == "-201K1-Q2"))
+        .expect("the clipboard names -201K1-Q2");
+    let mut odd = frag.clone();
+    odd["names"][q2]["name"] = json!("{\"$k\":\"device\"} { $p0 } -Ku\u{308}hl");
+    let (said, devices) = into_another(&odd);
+    assert!(
+        said.iter()
+            .any(|t| t.contains("(bound to {\"$k\":\"device\"} { $p0 } -K\u{fc}hl)")),
+        "{said:#?}"
+    );
+    assert_eq!(devices, 1, "the name made no record");
+    let mut older = frag;
+    older.as_object_mut().expect("params").remove("names");
+    let (said, devices) = into_another(&older);
+    assert!(
+        said.iter().any(|t| t.contains("(bound to what it was bound to)")),
+        "{said:#?}"
+    );
+    assert_eq!(devices, 1);
+}

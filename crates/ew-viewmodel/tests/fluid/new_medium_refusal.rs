@@ -33,3 +33,19 @@ fn a_medium_code_that_does_not_read_is_refused_as_the_command_refuses_it() {
     assert_eq!(nl, "Medium bewerken: Code: de identificatie bevat een stuurteken");
     assert_eq!(form(&s).error.as_deref(), Some(nl.as_str()));
 }
+
+/// A Name that does not read is refused at the Name, under the fields; one typed in a decomposed form is taken composed
+/// (FT-2543).
+#[test]
+fn a_medium_name_that_does_not_read_is_refused_under_the_fields() {
+    let tmp = Tmp::new("medium-name-refusal");
+    let mut s = tmp.new_project_in(Mode::Gui, &[]);
+    done(&mut s, "fluid.medium_new", json!({}));
+    let en = refused(&mut s, json!({"name": "", "p_nom": "6"}));
+    assert!(en.starts_with("Name"), "{en}");
+    assert_eq!(form(&s).error.as_deref(), Some(en.as_str()));
+    assert_eq!(
+        s.dispatch("fluid.medium_new", &json!({"name": "Cafe\u{301}", "p_nom": "6"})),
+        Outcome::Done
+    );
+}

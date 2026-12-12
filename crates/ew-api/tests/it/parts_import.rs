@@ -96,6 +96,39 @@ fn a_parts_table_above_the_size_limit_is_refused_before_it_is_read() {
     );
 }
 
+/// A cell of a parts table that a spreadsheet wrote with its accent as a character of its own comes in composed
+/// (FT-2543): the part copy holds the composed text and none of the decomposed.
+#[test]
+fn a_decomposed_cell_of_a_parts_table_comes_in_composed() {
+    let dir = ew_testdir::Tmp::new("ew-parts-nfc");
+    let plain_path = table_parts();
+    let tables = plain_path.parent().unwrap();
+    for file in [
+        "parts.csv",
+        "part_cps.csv",
+        "part_templates.csv",
+        "cable_cores.csv",
+        "part_plc.csv",
+    ] {
+        let mut text = std::fs::read_to_string(tables.join(file)).unwrap();
+        if file == "parts.csv" {
+            text = text.replacen(
+                "Miniature circuit breaker 1P+N",
+                "Miniature circuit breaker 1P+N Cafe\u{301}",
+                1,
+            );
+        }
+        std::fs::write(dir.join(file), text).unwrap();
+    }
+    let read = read_parts_tables(&dir.join("parts.csv"), &session());
+    std::fs::remove_dir_all(&dir).unwrap();
+    let copies = serde_json::to_string(&read.expect("the tables read").copies).unwrap();
+    assert!(
+        copies.contains("1P+N Caf\u{e9}") && !copies.contains('\u{301}'),
+        "the composed text"
+    );
+}
+
 /// A `parts.csv` and sibling tables that a spreadsheet saved with a byte-order mark import the same copies
 /// as the tables without it, through the user's path (`read_parts_tables`, which `parts.import` and `ew import parts`
 /// both call); the bootstrap's own reader stays strict.
