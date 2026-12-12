@@ -334,12 +334,9 @@ fn parse_pe_sizing(text: &str) -> Result<PeSizing, String> {
     })
 }
 
-/// The cross-section in mm², when it is given in mm².
+/// The cross-section's area in mm², in whatever unit it is given ([`Csa::area_mm2`]).
 fn mm2(c: &Csa) -> Option<Dec3> {
-    match c {
-        Csa::Mm2(d) => Some(*d),
-        _ => None,
-    }
+    c.area_mm2()
 }
 
 /// EW-POT-006: a PE wire whose cross-section is below what the sizing table requires for its associated line

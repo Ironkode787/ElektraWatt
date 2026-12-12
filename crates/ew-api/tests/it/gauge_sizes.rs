@@ -1,0 +1,97 @@
+// SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! A cross-section in AWG is compared by its standard area (FT-2549): a person's own wire part of AWG 14, typed so on
+//! its sheet, is kept as 2.081 mm²; a wire of the sample set to AWG 14 is cut from it and its ferrule ends take his
+//! own ferrule for AWG 16 to AWG 14 by size, where an AWG wire took neither. (The 4/0 core on a 2.5 mm² clamp is
+//! EW-POT-010's table in `ew-checks`.)
+
+use crate::common;
+
+use ew_derive::{EndTreatment, WireRecordSet};
+use ew_ids::Id;
+use ew_schema::{Csa, LibDocument, Part};
+use serde_json::{Value, json};
+
+/// A ferrule part of a library of its own taking `min` to `max` mm², as a library document, its ID from `n`.
+fn ferrule_part(n: u128, number: &str, min: &str, max: &str) -> (Id<Part>, Value) {
+    let library = ew_ids::Uuid::from_u128(0x5e47_0000_0000_4000_8000_0000_0000_0001);
+    let item = ew_ids::Uuid::from_u128(n);
+    let id: Id<Part> = ew_ids::v5::lib_copy_id(library, item);
+    let mut doc = json!({
+        "$k": "part", "id": id.to_string(), "library_id": library.to_string(), "item_id": item.to_string(),
+        "version": "1.0.0", "sha256": format!("sha256:{}", "0".repeat(64)),
+        "kind": "ferrule", "part_number": number,
+        "manufacturer": {"library": library.to_string(), "item": library.to_string(), "version_req": "*"},
+        "sections": {"ferrule": {"csa_min": min, "csa_max": max}},
+    });
+    let parsed = LibDocument::from_value(doc.clone()).expect("a part document");
+    doc["sha256"] = json!(ew_schema::Sha256(ew_format::library_copy_hash(&parsed).unwrap()).to_string());
+    (id, doc)
+}
+
+#[test]
+fn an_awg_wire_takes_its_own_wire_part_and_ferrule_by_their_size() {
+    let mut s = common::sample();
+    // His wire part typed as a gauge on its sheet is kept as the gauge's area.
+    let mut sheet = s.new_part_draft().expect("a new part");
+    for (f, v) in [
+        ("manufacturer", "Example"),
+        ("part_number", "WIRE-AWG14"),
+        ("kind", "wire"),
+        ("sections.wire.csa", "AWG 14"),
+    ] {
+        s.set_draft_field(&mut sheet, f, v).expect(f);
+    }
+    let made = s.new_part_command(&sheet).expect("its command").command;
+    assert!(
+        made.params.to_string().contains(r#""csa":"2.081""#),
+        "{}",
+        made.params
+    );
+    // A wire of the sample, no cable's core, with a plain ferrule on an end.
+    let (wire, colour) = {
+        let q = s.query();
+        let records = q.get::<WireRecordSet>(());
+        let r = records
+            .iter()
+            .find(|r| {
+                r.wire.core.is_none()
+                    && r.colour.is_some()
+                    && r.ends.iter().any(|e| matches!(e.treatment, EndTreatment::Ferrule { .. }))
+            })
+            .expect("a wire with a ferrule end");
+        (
+            r.wire.id,
+            serde_json::to_value(&r.colour.as_ref().expect("its colour").value).unwrap(),
+        )
+    };
+    let (own_wire, wire_doc) = common::wire_part(0x7201, "WIRE-AWG14", "2.081", &colour);
+    let (own_ferrule, ferrule_doc) = ferrule_part(0x7202, "FER-AWG16-14", "1.309", "2.081");
+    common::run_cmd(
+        &mut s,
+        "workshop.stock",
+        json!({
+            "stock": [{"copy": own_wire.to_string()}, {"copy": own_ferrule.to_string()}],
+            "copies": [wire_doc, ferrule_doc],
+        }),
+    );
+    common::run_cmd(
+        &mut s,
+        "fields.set",
+        json!({"kind": "connection", "targets": [wire.as_uuid().to_string()], "path": "overrides.csa", "value": {"awg": 14}}),
+    );
+    let q = s.query();
+    let records = q.get::<WireRecordSet>(());
+    let r = records.iter().find(|r| r.wire.id == wire).expect("its record");
+    assert_eq!(r.csa.as_ref().map(|c| &c.value), Some(&Csa::Awg(14)));
+    assert_eq!(r.wire_part.as_ref().map(|p| p.copy), Some(own_wire));
+    let ferrules: Vec<Option<Id<Part>>> = r
+        .ends
+        .iter()
+        .filter(|e| matches!(e.treatment, EndTreatment::Ferrule { .. }))
+        .map(|e| e.part)
+        .collect();
+    assert!(!ferrules.is_empty(), "{:?}", r.ends);
+    assert!(ferrules.iter().all(|p| *p == Some(own_ferrule)), "{ferrules:?}");
+}

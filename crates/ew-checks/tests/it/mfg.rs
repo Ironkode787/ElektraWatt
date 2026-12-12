@@ -125,6 +125,32 @@ fn pot010_reports_more_conductors_than_the_clamp_takes() {
                     &json!({"overrides": {"csa": "2.5"}}),
                 ),
             ),
+            // A gauge by its standard area (FT-2549): 4/0 AWG is 107.219 mm², AWG 14 is 2.081 mm².
+            Case::reports(
+                "a 4/0 AWG wire on a 2.5 mm² clamp",
+                clamp_with(
+                    &json!({"clamp_type": "screw", "csa_min": "0.5", "csa_max": "2.5"}),
+                    1,
+                    &json!({"overrides": {"csa": {"awg": -3}}}),
+                ),
+                |c, f| {
+                    assert_eq!(f.len(), 1, "case {c}: {f:#?}");
+                    assert!(
+                        f[0].message().ends_with("of 107.219 mm² lands on it. Land it on a clamp made for its size."),
+                        "{}",
+                        f[0].message()
+                    );
+                    assert_worded(f);
+                },
+            ),
+            Case::silent(
+                "an AWG 14 wire on a 2.5 mm² clamp",
+                clamp_with(
+                    &json!({"clamp_type": "screw", "csa_min": "0.5", "csa_max": "2.5"}),
+                    1,
+                    &json!({"overrides": {"csa": {"awg": 14}}}),
+                ),
+            ),
         ],
     );
 }

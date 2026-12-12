@@ -299,7 +299,7 @@ fn wire_rows(q: &Q) -> Vec<CutRow> {
 
 /// The order of a wire row of the cut list and the consumables (doc 13 §3.6, §9.3): its size in mm², its colour, then
 /// its part number. A row of a wire part takes its size and colour from the part's wire section, so that it stands
-/// among the rows of its size; a size in another unit (AWG) or none sorts first.
+/// among the rows of its size; a size in AWG or kcmil by its standard area ([`Csa::area_mm2`]); none sorts first.
 pub(crate) type WireOrder = (Option<Dec3>, String, Option<NaturalKey>);
 
 /// The [`WireOrder`] of a row of the wire part `part`, else of the size `csa` and the colour `colour`.
@@ -311,10 +311,7 @@ pub(crate) fn wire_order(
 ) -> WireOrder {
     let Some(part) = part else {
         return (
-            csa.and_then(|c| match c {
-                Csa::Mm2(d) => Some(*d),
-                _ => None,
-            }),
+            csa.and_then(Csa::area_mm2),
             colour.map(crate::colour_text).unwrap_or_default(),
             None,
         );

@@ -233,7 +233,7 @@ fn parts_lines(place: &crate::shell::parts_place_state::PartsPlace, lines: &mut 
         for r in &d.cable.table {
             lines.push(format!("  core \"{}\" \"{}\"", user(&r.core), user(&r.colour)));
         }
-        if let Some(reads) = d.cable.preview() {
+        if let Some(reads) = d.cable.preview(strings::writes_decimal_comma()) {
             lines.push(format!("  reads \"{}\"", user(&reads)));
         }
     }

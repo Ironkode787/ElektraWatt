@@ -437,7 +437,7 @@ pub(super) fn cable_section(
     save |= labelled_field(ui, &label("diameter"), d.text("cable.diameter"), false, |text| {
         send(events, "cable.diameter", text);
     });
-    if let Some(reads) = d.cable.preview() {
+    if let Some(reads) = d.cable.preview(strings::writes_decimal_comma()) {
         ui.add_space(t.space_2);
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 0.0;

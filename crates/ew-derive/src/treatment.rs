@@ -12,9 +12,7 @@ use std::cmp::Ordering;
 use std::collections::BTreeMap;
 
 use ew_ids::Id;
-use ew_schema::{
-    ClampType, Connection, Csa, EndOverride, Endpoint, FerruleRule, Part, TreatmentKind, TwoWires,
-};
+use ew_schema::{ClampType, Connection, EndOverride, Endpoint, FerruleRule, Part, TreatmentKind, TwoWires};
 use ew_units::Dec3;
 
 use crate::cps::{ClampData, FunctionCps};
@@ -262,12 +260,9 @@ pub fn rule_for(
     (rule, assumed)
 }
 
-/// The wire's size in mm², for a size given in mm².
+/// The wire's area in mm², in whatever unit its size is given ([`Csa::area_mm2`]).
 fn mm2(r: &WireRecord) -> Option<Dec3> {
-    match r.csa.as_ref().map(|c| &c.value) {
-        Some(Csa::Mm2(d)) => Some(*d),
-        _ => None,
-    }
+    r.csa.as_ref().and_then(|c| c.value.area_mm2())
 }
 
 /// The clamp data of a CP.

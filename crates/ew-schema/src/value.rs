@@ -202,6 +202,43 @@ pub enum Csa {
     Unknown(Value),
 }
 
+/// The standard area of AWG 4/0 (−3) to 40 in thousandths of a square millimetre: `π/4 · d²` with `d = 0.127 mm ·
+/// 92^((36 − n) / 39)` (ASTM B258), rounded; a table, so that every platform reads the same.
+const AWG_AREA: [i64; 44] = [
+    107_219, 85_029, 67_431, 53_475, 42_408, 33_631, 26_670, 21_151, 16_773, 13_302, 10_549, 8_366, 6_634,
+    5_261, 4_172, 3_309, 2_624, 2_081, 1_650, 1_309, 1_038, 823, 653, 518, 410, 326, 258, 205, 162, 129, 102,
+    81, 64, 51, 40, 32, 25, 20, 16, 13, 10, 8, 6, 5,
+];
+
+impl Csa {
+    /// The cross-section's area in square millimetres, the one measure a size in any unit is compared by (FT-2549):
+    /// mm² as given, an AWG gauge by its standard area, kcmil at 0.506 707 479 mm² each (rounded to the thousandth);
+    /// `None` for a gauge beyond 4/0 or 40 and for a form of a newer format.
+    ///
+    /// ```
+    /// use ew_schema::Csa;
+    /// use ew_units::Dec3;
+    ///
+    /// assert_eq!(Csa::Awg(24).area_mm2(), Some(Dec3(205)));
+    /// assert_eq!(Csa::Awg(-3).area_mm2(), Some(Dec3(107_219))); // 4/0 AWG
+    /// assert_eq!(Csa::Kcmil(Dec3(250_000)).area_mm2(), Some(Dec3(126_677)));
+    /// ```
+    pub fn area_mm2(&self) -> Option<Dec3> {
+        match self {
+            Csa::Mm2(d) => Some(*d),
+            Csa::Awg(n) => usize::try_from(i16::from(*n) + 3)
+                .ok()
+                .and_then(|i| AWG_AREA.get(i))
+                .map(|a| Dec3(*a)),
+            Csa::Kcmil(d) => {
+                let area = (i128::from(d.0) * 506_707_479 + 500_000_000).div_euclid(1_000_000_000);
+                i64::try_from(area).ok().map(Dec3)
+            }
+            Csa::Unknown(_) => None,
+        }
+    }
+}
+
 impl Serialize for Csa {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         match self {

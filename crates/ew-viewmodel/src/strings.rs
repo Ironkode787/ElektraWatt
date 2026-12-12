@@ -398,6 +398,12 @@ pub fn decimal(number: &str) -> String {
     number.replace('.', text(key!("number-decimal-point")))
 }
 
+/// Whether the UI language writes a decimal comma ([`decimal`]'s separator): a number the window words itself, not a
+/// project's (FT-2549: the cable form's Reads as).
+pub fn writes_decimal_comma() -> bool {
+    text(key!("number-decimal-point")) == ","
+}
+
 /// The language tag of the UI language now, `nl-NL` for Dutch, else `en-GB`: the language of the check rules'
 /// messages (`ew-checks` falls back to en-GB per message) and of a field's value typed in the window.
 pub fn rule_language() -> &'static str {

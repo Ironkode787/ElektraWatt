@@ -942,6 +942,15 @@ impl Session {
         if t.is_empty() {
             return Ok(Value::Null);
         }
+        // A size typed as a gauge (`AWG 18`, `250 kcmil`) where the format keeps square millimetres (a wire's, a
+        // ferrule's, a clamp's) is its standard area, the measure every rule compares by (FT-2549).
+        if unit_of(field) == Some("mm²")
+            && !matches!(ty.inner(), FieldType::Csa)
+            && let Some(c @ (ew_schema::Csa::Awg(_) | ew_schema::Csa::Kcmil(_))) = crate::output::given_csa(t)
+            && let Some(area) = c.area_mm2()
+        {
+            return Ok(Value::String(area.to_string()));
+        }
         if is_part_ref(ty) {
             let (r, kind, more) = self
                 .part_by_number(q, t)

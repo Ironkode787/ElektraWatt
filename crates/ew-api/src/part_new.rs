@@ -302,7 +302,8 @@ impl Session {
             }
             if draft.new
                 && draft.text("description").trim().is_empty()
-                && let Some(reads) = draft.cable.preview()
+                // Stored: one form in every language, with the point.
+                && let Some(reads) = draft.cable.preview(false)
             {
                 let series = draft.text("type_designation").trim();
                 p.description.set_neutral(format!("{series} {reads}").trim());

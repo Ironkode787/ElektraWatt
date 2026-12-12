@@ -205,10 +205,7 @@ impl Rule for EndSetByHandMisfits {
             .iter()
             .filter(|r| owns_wire(q, p, &r.wire))
         {
-            let csa = match r.csa.as_ref().map(|c| &c.value) {
-                Some(ew_schema::Csa::Mm2(d)) => Some(*d),
-                _ => None,
-            };
+            let csa = r.csa.as_ref().and_then(|c| c.value.area_mm2());
             for (i, end) in r.ends.iter().enumerate() {
                 if end.treated_by != TreatedBy::Hand && !end.part_by_hand {
                     continue;
@@ -400,7 +397,8 @@ impl Rule for ClampCapacity {
                     (None, None) => String::new(),
                 };
                 for r in records.iter() {
-                    let Some(ew_schema::Csa::Mm2(size)) = r.csa.as_ref().map(|c| &c.value) else {
+                    // A size in AWG or kcmil by its standard area (FT-2549).
+                    let Some(size) = r.csa.as_ref().and_then(|c| c.value.area_mm2()) else {
                         continue;
                     };
                     let lands = r
@@ -408,7 +406,7 @@ impl Rule for ClampCapacity {
                         .ends
                         .iter()
                         .any(|e| e.cp == at && e.kind == ew_derive::EndKind::Device);
-                    let outside = min.is_some_and(|m| *size < m) || max.is_some_and(|m| *size > m);
+                    let outside = min.is_some_and(|m| size < m) || max.is_some_and(|m| size > m);
                     if !lands || !outside {
                         continue;
                     }

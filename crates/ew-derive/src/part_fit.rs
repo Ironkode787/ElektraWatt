@@ -9,7 +9,7 @@
 use ew_ids::Id;
 use ew_mltext::natural_key;
 use ew_model::EndpointKey;
-use ew_schema::{Connection, Csa, Device, LibRef, Part};
+use ew_schema::{Connection, Device, LibRef, Part};
 use ew_units::Dec3;
 
 use crate::Q;
@@ -106,21 +106,22 @@ pub fn fit_report(q: &Q, device: Id<Device>, part: &Part, function_fits: bool) -
             conns.sort();
             for c in conns {
                 for wire in props.by_connection.get(&c).into_iter().flatten() {
-                    let Some(Csa::Mm2(csa)) = props
+                    // A size in AWG or kcmil by its standard area (FT-2549).
+                    let Some(csa) = props
                         .wires
                         .get(wire)
                         .and_then(|e| e.csa.as_ref())
-                        .map(|p| &p.value)
+                        .and_then(|p| p.value.area_mm2())
                     else {
                         continue;
                     };
-                    if *csa < min || *csa > max {
+                    if csa < min || csa > max {
                         return (
                             Some(Misfit::ClampTooSmall {
                                 pin: cp.designation.clone(),
                                 takes: (min, max),
                                 wire: *wire,
-                                csa: *csa,
+                                csa,
                             }),
                             false,
                         );

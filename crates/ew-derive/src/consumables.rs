@@ -90,12 +90,9 @@ pub struct Consumables {
     pub markers: Vec<MarkerUse>,
 }
 
-/// A cross-section's square millimetres, for the order of the rows; `None` for another unit.
+/// A cross-section's area in square millimetres ([`Csa::area_mm2`]), for the order of the rows.
 fn mm2(c: &Csa) -> Option<ew_units::Dec3> {
-    match c {
-        Csa::Mm2(d) => Some(*d),
-        _ => None,
-    }
+    c.area_mm2()
 }
 
 /// `consumable_rows()`: what the wires consume (see the module documentation).

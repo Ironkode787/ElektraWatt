@@ -210,7 +210,8 @@ its unit (`3G AWG18`). A project whose colour profile does not take a foreign co
 the form ("core -102W1/2 has the colour BR: …"), and the cable is not made without it. A cable's type has one wording
 wherever it is written (the form's type, its list of parts, the cable's mark on the page, the part dialog's Data
 column, the part editor's preview): the cores' count, `G` or `X`, and the cross-section they share, in mm² as a bare
-number and in another unit after a space (`2X AWG20`, `4G 250 kcmil`; `5G` for mixed ones). The form reads back
+number and in another unit after a space (`2X AWG20`, `4G 250 kcmil`; `5G` for mixed ones); the part editor's
+preview writes the window's decimal mark (`3G0,205` in Dutch), a stored description the point. The form reads back
 each: a written type's cross-section is read as Properties reads one (`1,5`, `AWG 20`, `250 kcmil`), and a cable's
 own type, unchanged, is its own cores with every value kept (a foreign colour, a shield, mixed cross-sections), so
 Apply on the form as it opens changes nothing. A table's cross-section cell, and a cable part's cores in the part
@@ -422,7 +423,7 @@ BFS from main; every PE-typed CP not reached → error with the nearest reached 
   has only the 1.5 mm² W1 next to it and is not.
 - The table ships as rule data, `crates/ew-checks/data/pe_sizing.toml`, with
   the clauses cited and not reproduced and `verified = false` (NFR-COMP-05); while it is unverified every finding says
-  so. Cross-sections in AWG or kcmil are not compared. One finding per PE wire, at the end with the largest
+  so. Cross-sections in AWG or kcmil are compared by their area in mm² (doc 08-connectivity §4.6). One finding per PE wire, at the end with the largest
   requirement, targeting the wire's carrier connection.
 
 **EW-POT-009, unconnected CPs (D-23).** The rule leaves out:

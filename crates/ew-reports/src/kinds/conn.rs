@@ -299,14 +299,12 @@ pub(super) fn colour_cell(c: Option<&ColourSpec>) -> Cell {
     c.map_or(Cell::Empty, |c| Cell::Colour(c.clone()))
 }
 
-/// The cross-section as a cell under the heading "mm²": mm² as a number (the heading carries the unit, so a page prints
-/// `2.5` and an Excel file a number to sort and sum), AWG and kcmil as identifiers with their unit, `Empty` without one.
+/// The cross-section as a cell under the heading "mm²": its area in mm² as a number (the heading carries the unit, so a
+/// page prints `2.5` and an Excel file a number to sort and sum), an AWG gauge or kcmil by its standard area, as every
+/// rule compares it ([`Csa::area_mm2`], FT-2549); `Empty` without one.
 pub(super) fn csa_cell(c: Option<&Csa>) -> Cell {
-    match c {
-        Some(Csa::Mm2(d)) => Cell::Qty(*d, QtyUnit::None),
-        Some(c @ (Csa::Awg(_) | Csa::Kcmil(_))) => ew_derive::csa_text(c).map_or(Cell::Empty, Cell::Ident),
-        Some(Csa::Unknown(_)) | None => Cell::Empty,
-    }
+    c.and_then(Csa::area_mm2)
+        .map_or(Cell::Empty, |d| Cell::Qty(d, QtyUnit::None))
 }
 
 /// Where a wire's effective cross-section and colour come from: `cdp` (an
