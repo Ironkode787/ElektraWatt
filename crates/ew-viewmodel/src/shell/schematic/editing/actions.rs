@@ -869,6 +869,8 @@ impl Area<State> {
         // A box armed with records this dispatch took away (a Delete in a navigator, as an Undo would) ends.
         self.end_tool_without_records();
         self.after_layout_commit();
+        // A paste opens no station's view ([`Self::say_card_waits`]).
+        let pasted = self.tools.pasted;
         self.after_paste();
         self.after_place();
         self.refresh_place_shape();
@@ -886,7 +888,7 @@ impl Area<State> {
             return;
         };
         self.say_result(&before, &now);
-        self.say_card_waits(&before, &now);
+        self.say_card_waits(&before, &now, pasted);
         // A bus line just drawn without a cable asks for one.
         let drawn = now
             .connections
