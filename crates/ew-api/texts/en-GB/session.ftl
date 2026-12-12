@@ -98,7 +98,7 @@ error-not-one-of = “{ $p0 }” is not one of the choices: { $p1 }.
 # A word of a file that is not one of an enumerated field's, the values listed as a file holds them: a field's
 # (a part's sheet, a row of a parts table), a column's (a table round trip).
 refusal-input-not-a-value = “{ $p0 }” is not one of this field's values: { $p1 }
-refusal-input-not-a-column-value = “{ $p0 }” is not one of this column's values: { $p1 }
+refusal-input-not-a-column-value = “{ $p0 }” is not one of the values: { $p1 }
 refusal-input-ambiguous = “{ $p0 }” reads in more than one way: write it so that it reads one way
 refusal-input-quantity = “{ $p0 }” is not a quantity above 0
 refusal-input-not-a-field = “{ $p0 }” is not a field of { $p1 }

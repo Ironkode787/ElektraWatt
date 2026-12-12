@@ -70,12 +70,8 @@ impl Area<State> {
         let config = config.to_string();
         let cmd = match session.instrument_list(Some(&config), &file, &bytes) {
             Ok(cmd) => cmd,
-            Err(e) => {
-                return failed(
-                    key!("error-plc-import-file"),
-                    &[&file, &e.said(strings::rule_language())],
-                );
-            }
+            // The importer's stop names the file already ("the file cannot be read: ..."): named once.
+            Err(e) => return failed(key!("error-plc-import"), &[&e.said(strings::rule_language())]),
         };
         self.preview_bulk(&cmd)
     }

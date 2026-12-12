@@ -121,11 +121,11 @@ impl InputError {
     }
 
     fn words(&self, typed: &str, column: bool) -> crate::Text {
-        // Stored words as a file holds them, each quoted: "`used`, `spare`".
+        // Stored words as a file holds them, each quoted: “used”, “spare”.
         let quoted = |options: &[String]| {
             options
                 .iter()
-                .map(|o| format!("`{o}`"))
+                .map(|o| format!("“{o}”"))
                 .collect::<Vec<_>>()
                 .join(", ")
         };

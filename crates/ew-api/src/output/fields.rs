@@ -825,16 +825,16 @@ mod tests {
         let e = parse(state, "gebruikt").unwrap_err();
         assert_eq!(
             e.why("gebruikt").english(),
-            "“gebruikt” is not one of this field's values: `used`, `spare`"
+            "“gebruikt” is not one of this field's values: “used”, “spare”"
         );
         assert_eq!(
             e.why_in_column("gebruikt").english(),
-            "“gebruikt” is not one of this column's values: `used`, `spare`"
+            "“gebruikt” is not one of the values: “used”, “spare”"
         );
         let dutch = |t: crate::Text| crate::catalogue().text_or_english(&t, "nl-NL");
         assert_eq!(
             dutch(e.why_in_column("gebruikt")),
-            "“gebruikt” is geen van de waarden voor deze kolom: `used`, `spare`"
+            "“gebruikt” is geen van de waarden: “used”, “spare”"
         );
         assert_eq!(
             dutch(parse(int(Some(0), None), "-5").unwrap_err().why("-5")),
