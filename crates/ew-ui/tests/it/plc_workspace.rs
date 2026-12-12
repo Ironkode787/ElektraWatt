@@ -339,6 +339,9 @@ fn the_report_block_form_offers_the_plc_bus_and_fluid_lists() {
         .expect("the Report list")
         .click();
     settle(&mut h);
+    // The list is longer than its popup: the kind is scrolled into view first.
+    h.get_by_label("Bus overview").scroll_to_me();
+    settle(&mut h);
     h.get_by_label("Bus overview").click();
     settle(&mut h);
     h.get_by_label("Create").click();

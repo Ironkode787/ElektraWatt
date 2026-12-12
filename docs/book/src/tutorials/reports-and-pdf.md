@@ -51,8 +51,9 @@ drawn: EW generates them from the schematic, so they follow every change.
   **Pages** and choose **Delete report block**.
 - Report pages follow the drawing: change a device, a terminal or a cable, and its report pages change with it.
 - Wire colour and standard wire size tables come directly from the project's **Colour profile** and **Size profile**.
-  Choose **Output ▸ Wire colour & size table…** (or right-click the cover page and choose **Wire colour & size
-  table…**) to place the tables on the cover page or on a dedicated report page (see
+  A project made from a company standard with a profile has them on page 3, after the table of contents. In another
+  project, choose **Output ▸ Lists ▸ Wire colour & size table…** (or right-click the cover page and choose **Wire
+  colour & size table…**) to place the tables on the cover page or on a dedicated report page (see
   [Wire colour and size standard tables](../how-to/start-a-project.md#wire-colour-and-size-standard-tables)).
 - **Output ▸ Export PDF…** writes the pages you choose (every page by default) into one PDF; **Output ▸ Print…**
   shows each page before it prints.

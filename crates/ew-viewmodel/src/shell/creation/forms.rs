@@ -5,8 +5,8 @@
 
 use super::{
     CHANNEL_SETTINGS, EXTERNAL_REF_NEW, FLUID_SETTINGS, MEDIUM_NEW, MEDIUM_PRESETS, MODULE_SAFETY,
-    PROCESS_TAG_SCHEME, PUT_STATION, REPORT_NEW, SYMBOL_POLICY, TUBE_MATERIAL, WIRE_STANDARD, medium_preset,
-    report_block, report_kind_title, report_kind_words, report_kinds, section_of,
+    PROCESS_TAG_SCHEME, PUT_STATION, REPORT_NEW, SYMBOL_POLICY, TUBE_MATERIAL, WIRE_STANDARD, folio_after_last,
+    medium_preset, report_block, report_kind_title, report_kind_words, report_kinds, section_of,
 };
 use crate::key;
 use crate::shell::Frame;
@@ -772,15 +772,12 @@ impl Whole {
         for (name, value) in [("kind", &kind), ("folio", &folio)] {
             if value.is_empty() {
                 if self.mode == Mode::Gui && !self.in_form_of(REPORT_NEW.action) {
-                    let next = self
-                        .page_labels()
-                        .iter()
-                        .filter_map(|l| l.split('.').next()?.parse::<u32>().ok())
-                        .max()
-                        .map_or(1, |n| n.saturating_add(1));
                     let mut filled = p.clone();
                     if folio.is_empty() {
-                        filled.insert("folio".into(), Value::String(next.to_string()));
+                        filled.insert(
+                            "folio".into(),
+                            Value::String(folio_after_last(self).to_string()),
+                        );
                     }
                     let mut dialog = REPORT_NEW.dialog(&filled);
                     if let Some(f) = dialog.fields.iter_mut().find(|f| f.name == "kind") {
@@ -875,10 +872,10 @@ impl Whole {
         self.form_done(REPORT_NEW.action, out)
     }
 
-    /// `report_block.wire_standard {place?, folio?}` (Output ▸ Reports ▸ Wire colour & size table…, Cover context menu):
-    /// embeds `profile_tables` on the cover page or creates it as a separate report page, guarded when the project has
-    /// no colour or size profile rows. A project holds one such table: where it has one, the action goes to its page
-    /// and says where it is instead of making a second.
+    /// `report_block.wire_standard {place?, folio?}` (Output ▸ Lists ▸ Wire colours and sizes, Cover context menu):
+    /// embeds `profile_tables` on the cover page or creates it as a separate report page. A project holds one such
+    /// table: where it has one, the action goes to its page and says where it is instead of making a second. A project
+    /// without colour or size profile rows is refused in a toast that offers Project properties at its Colour profile.
     pub(crate) fn act_report_block_wire_standard(&mut self, p: &Map<String, Value>) -> Outcome {
         let (has_rows, held) = {
             let project = or_return!(crate::shell::gated(&self.project));
@@ -898,7 +895,24 @@ impl Whole {
             self.notify(text, false);
             return Outcome::Done;
         }
+        if !self.is_writable() {
+            return Outcome::refused(key!("reason-read-only"));
+        }
         if !has_rows {
+            // The entry stays on show in a project without a profile: its toast says so and offers the Colour profile
+            // row of Project properties, where the profiles are set.
+            let offer = self.session_offer(
+                "project_properties",
+                key!("action-props-project"),
+                vec![
+                    ("props.project", json!({})),
+                    ("props.row", json!({ "to": "project/settings.colour_profile" })),
+                ],
+            );
+            let words = strings::text(key!("reason-no-wire-profile")).to_owned();
+            self.notes
+                .push(crate::notifications::Note::new("refusal", words).offering([offer]));
+            self.said_at(crate::shell::said::Said::Toast);
             return Outcome::refused(key!("reason-no-wire-profile"));
         }
         let place = match text_param(p, "place") {
@@ -915,15 +929,12 @@ impl Whole {
                     ew_api::output::cover_page_info(&project.session.query())
                         .is_some_and(|(cover, _)| cover_wire_table_rect(&project.session, cover).is_some())
                 });
-                let next = self
-                    .page_labels()
-                    .iter()
-                    .filter_map(|l| l.split('.').next()?.parse::<u32>().ok())
-                    .max()
-                    .map_or(1, |n| n.saturating_add(1));
                 let mut filled = p.clone();
                 if folio.is_empty() {
-                    filled.insert("folio".into(), Value::String(next.to_string()));
+                    filled.insert(
+                        "folio".into(),
+                        Value::String(folio_after_last(self).to_string()),
+                    );
                 }
                 let mut dialog = WIRE_STANDARD.dialog(&filled);
                 if let Some(f) = dialog.fields.iter_mut().find(|f| f.name == "place") {

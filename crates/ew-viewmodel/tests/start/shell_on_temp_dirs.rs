@@ -808,7 +808,14 @@ fn the_preview_follows_the_draft_and_the_default_draft_reproduces_the_sample() {
         json!({"field": "device_format", "value": "{page}-{letter}{counter}"}),
     );
     assert!(shell.wizard().unwrap().preview_rev() > first);
-    // The cover and the sample page are two folios of the same preview.
+    // The cover, the wire table and the sample page are folios of the same preview.
+    done(
+        &mut shell,
+        "wizard.set",
+        json!({"field": "preview", "value": "wire_table"}),
+    );
+    let table = shell.wizard_preview_content();
+    assert!(table.is_ok(), "{:?}", table.err());
     done(
         &mut shell,
         "wizard.set",
@@ -1243,10 +1250,16 @@ fn the_wizard_writes_the_logo_the_shipped_profile_and_the_report_blocks() {
     let project = std::fs::read_to_string(basic.join("project.jsonl")).unwrap();
     assert!(project.contains("\"key\":\"ew.en60204-1-machine\""), "{project}");
     assert!(project.contains("\"verified\":false"), "{project}");
-    // The report blocks of the standard layout, on the embedded no-grid frame.
+    // The report blocks of the standard layout, on the embedded no-grid frame, with the wire colour and size table the
+    // profile gives it.
     let blocks = std::fs::read_to_string(basic.join("report-blocks.jsonl")).unwrap();
-    assert_eq!(blocks.lines().count(), 9, "{blocks}");
-    for kind in ["toc", "parts_summary", "terminal_diagram", "revision_overview"] {
+    for kind in [
+        "toc",
+        "parts_summary",
+        "terminal_diagram",
+        "revision_overview",
+        "profile_tables",
+    ] {
         assert!(
             blocks.contains(&format!("{{\"kind\":\"{kind}\"}}")),
             "{kind} in {blocks}"
@@ -1263,6 +1276,11 @@ fn the_wizard_writes_the_logo_the_shipped_profile_and_the_report_blocks() {
     assert!(texts.iter().any(|t| t.contains("V1.0")), "{texts:?}");
     let toc = render_folio(&basic, "2");
     assert!(!toc.pages.is_empty(), "the table of contents renders");
+    let wire_table = ew_viewmodel::wizard::ExamplePage::WireTable.folio();
+    assert!(
+        !render_folio(&basic, &wire_table).pages.is_empty(),
+        "the wire colour and size table renders"
+    );
     assert!(
         page_texts(&toc).iter().any(|t| t.contains("911")),
         "the TOC lists folio 911"

@@ -604,6 +604,10 @@ fn form_fields(
                     |ui| {
                         menu_rows(ui, &t);
                         for (value, words) in &f.options {
+                            // A group's heading over its first option (Report block…'s kinds, New page…'s types).
+                            if let Some(heading) = shell.form_option_heading(form, &f.name, value) {
+                                ui.label(crate::components::small_secondary(&t, &heading));
+                            }
                             let mut item = ui.selectable_label(f.value == *value, words);
                             if let Some(tip) = shell.form_choice_tip(form, &f.name, value) {
                                 item = item.on_hover_text(tip);

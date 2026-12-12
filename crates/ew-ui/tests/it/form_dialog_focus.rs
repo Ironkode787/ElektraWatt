@@ -287,6 +287,26 @@ fn every_form_dialog_focuses_its_first_text_field_or_its_primary() {
     dispatch(&mut h, "select.set", json!({ "ids": row }));
     checked.insert(check_form(&mut h, "terminals.spacing", json!({})));
     dispatch(&mut h, "select.set", json!({ "ids": [] }));
+    // Wire colours and sizes… asks only in a project with a profile and no table yet: the sample's table (page 3) goes
+    // first, as a person deletes it on its row of the Blocks navigator.
+    dispatch(&mut h, "navigator.show", json!({"kind": "blocks"}));
+    let table = h
+        .state()
+        .shell()
+        .nav(NavKind::Blocks)
+        .and_then(|n| n.table())
+        .and_then(|t| {
+            t.nodes
+                .iter()
+                .find(|n| n.role == NavRole::ReportBlock && n.cells[2] == "3")
+                .map(|n| n.key.clone())
+        })
+        .expect("the sample's wire colour and size table");
+    dispatch(&mut h, "navigator.select", json!({"kind": "blocks", "keys": [table]}));
+    dispatch(&mut h, "navigator.delete", json!({"kind": "blocks"}));
+    dispatch(&mut h, "preview.apply", json!({}));
+    checked.insert(check_form(&mut h, "report_block.wire_standard", json!({})));
+    goto(&mut h, "102");
     // Every form that opens here from no parameters (New page…, New section…, the renumber forms, New cable…): the
     // source's forms are walked, so a new plain form needs no line in this test.
     check_plain_forms(&mut h, &listed, &mut checked);

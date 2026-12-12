@@ -592,10 +592,8 @@ fn example(
     let label_width = label_galley.size().x;
     ui.painter()
         .galley(label_at, label_galley, t.text_secondary.color32());
-    let labels = [
-        strings::text(key!("wizard-preview-cover")),
-        strings::text(key!("wizard-preview-page")),
-    ];
+    let examples = ew_viewmodel::wizard::ExamplePage::ALL;
+    let labels = examples.map(|e| strings::text(e.label_key()));
     let small = theme::font(&t.type_small);
     let each = labels
         .iter()
@@ -607,11 +605,14 @@ fn example(
             head_rect.center().y - (t.size_control_inline + 2.0 * t.space_1) / 2.0,
         ),
         Vec2::new(
-            2.0 * each + 2.0 * t.space_1,
+            labels.len() as f32 * each + 2.0 * t.space_1,
             t.size_control_inline + 2.0 * t.space_1,
         ),
     );
-    let chosen = usize::from(!wizard.preview_is_cover());
+    let chosen = examples
+        .iter()
+        .position(|e| *e == wizard.example_page())
+        .unwrap_or_default();
     if let Some(i) = components::segmented(
         ui,
         track,
@@ -620,7 +621,7 @@ fn example(
         &labels,
         chosen,
     ) {
-        set(events, "preview", if i == 0 { "cover" } else { "page" });
+        set(events, "preview", examples[i].word());
     }
     let pane = egui::Rect::from_min_max(egui::pos2(full.left(), head_rect.bottom()), full.max);
     ui.painter()
@@ -628,7 +629,7 @@ fn example(
     let sheet = pane.shrink(t.space_6);
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(sheet));
     let folio = wizard.preview_folio();
-    preview.show_source(&mut child, wizard.preview_rev(), folio, &|_| {
+    preview.show_source(&mut child, wizard.preview_rev(), &folio, &|_| {
         shell.wizard_preview_content()
     });
 }

@@ -190,7 +190,6 @@ reason-bar-needs-project = The command bar shows its commands with a project ope
 reason-no-missing-recent = every listed project was found
 reason-no-tag-proposal = No refused tag edit has a proposal to accept
 reason-no-pages = The project has no pages
-reason-no-parts-list = The project has no parts list: it needs a parts list report block
 reason-no-list = The project has no { $p0 } yet: Report… on the Output tab makes one
 reason-no-wire-profile = This project has no wire colour or size profile yet: set one in Project properties.
 reason-no-cover-page = This project has no cover page yet: add a Title page or choose Separate report page.

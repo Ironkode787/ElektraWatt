@@ -334,23 +334,10 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             ),
         ),
     ),
-    with_params(
-        "place?:enum(cover|page), folio?:text",
-        with_icon(
-            "sparkles",
-            act(
-                "report_block.wire_standard",
-                Command,
-                Menu::Output,
-                &[],
-                writable,
-                slot(Menu::Output),
-                |s, p| s.act_report_block_wire_standard(p),
-            ),
-        ),
-    ),
-    // Output ▸ Parts list opens the first page of the project's parts list (the first `parts_summary` block,
-    // else the first `parts_list` block, in page order).
+    // Output ▸ Lists: every button opens its list where the project holds it, else leads straight to making it; none
+    // is greyed because the list does not exist yet (doc 16a §5.3). Parts list opens the first page of the project's
+    // parts list (the first `parts_summary` block, else the first `parts_list` block, in page order), else Report
+    // block… on the parts list.
     placed(
         place(Group::Lists, 1, CommandSize::Large, Some(key!("bar-lists-parts"))),
         "list-details",
@@ -359,15 +346,15 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             View,
             Menu::Output,
             &[],
-            has_parts_list,
+            project_open,
             None,
             |s, _| s.act_lists_parts(),
         ),
     ),
-    // Output ▸ Order list, beside Parts list, opens the project's order list, else Report block… on that kind (doc 13
-    // §3.7), and says how many of its parts have no order number.
+    // Output ▸ Order list, beside Parts list over Wire colours and sizes, opens the project's order list, else Report
+    // block… on that kind (doc 13 §3.7), and says how many of its parts have no order number.
     placed(
-        place(Group::Lists, 2, CommandSize::Large, Some(key!("bar-lists-order"))),
+        place(Group::Lists, 2, CommandSize::Small, Some(key!("bar-lists-order"))),
         "clipboard-list",
         act(
             "lists.order",
@@ -377,6 +364,30 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             project_open,
             None,
             |s, _| s.act_lists_order(),
+        ),
+    ),
+    // Output ▸ Lists ▸ Wire colours and sizes, under Order list: the project's wire colour and size table, else its
+    // form (on the cover where it has room, else on a page of its own); without a profile its toast offers Project
+    // properties, in a read-only project it says why it makes none. The cover's menu offers it too.
+    with_params(
+        "place?:enum(cover|page), folio?:text",
+        placed(
+            place(
+                Group::Lists,
+                3,
+                CommandSize::Small,
+                Some(key!("bar-lists-wire-table")),
+            ),
+            "sparkles",
+            act(
+                "report_block.wire_standard",
+                Command,
+                Menu::Output,
+                &[],
+                project_open,
+                None,
+                |s, p| s.act_report_block_wire_standard(p),
+            ),
         ),
     ),
     // Output ▸ Workshop ▸ Wire list, Assembly lists, Cut list and Consumables open the first page of the project's list
@@ -594,12 +605,13 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             ),
         ),
     ),
-    // Output ▸ Workshop ▸ Package…: one file for the workshop, the group's second large command (doc 13-package §8.5);
-    // the dialog's ticks, Show, fixes, Open Messages and Choose….
+    // Output ▸ Workshop ▸ Package…: one file for the workshop, under Drilling… (doc 13-package §8.5; small since the
+    // Lists group took Wire colours and sizes, so the Output tab keeps within 1920 in the pseudo-locale); the dialog's
+    // ticks, Show, fixes, Open Messages and Choose….
     with_params(
         "leave_out?:json, personal?:bool, path?:path, replace?:bool, wait?:bool",
         placed(
-            place(Group::Workshop, 11, CommandSize::Large, Some(key!("bar-package"))),
+            place(Group::Workshop, 11, CommandSize::Small, Some(key!("bar-package"))),
             "package-export",
             act(
                 "package.export",

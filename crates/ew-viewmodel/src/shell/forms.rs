@@ -139,17 +139,13 @@ impl FormDialog {
                 .iter()
                 .find(|f| f.name == "level")
                 .and_then(|f| crate::wizard::level_sentence(&f.value)),
-            // What the chosen type is for (`form-page-type-note-<type>`), else,
-            // a list being no page type, where lists are made.
-            ("page.new", "type") => Some(
-                self.fields
-                    .iter()
-                    .find(|f| f.name == "type")
-                    .and_then(|f| {
-                        strings::lookup(&format!("form-page-type-note-{}", f.value.replace('_', "-")))
-                    })
-                    .unwrap_or_else(|| strings::text(key!("form-page-type-note"))),
-            ),
+            // What the chosen type is for: a page's (`form-page-type-note-<type>`) or a list's (its tip in Report
+            // block…).
+            ("page.new", "type") => self
+                .fields
+                .iter()
+                .find(|f| f.name == "type")
+                .and_then(|f| page_type_tip(&f.value)),
             // Add hole here…'s Size says its unit and an example for the kind chosen (`form-hint-feature-size-<kind>`).
             ("layout.feature_add", "size") => self
                 .fields
@@ -163,9 +159,15 @@ impl FormDialog {
     }
 
     /// Whether the field `field` shows for what the form holds now: Label file…'s Delimiter for a CSV only;
-    /// Wire colour & size table's First folio for a separate page only; every other field always.
+    /// Wire colour & size table's First folio for a separate page only; New page…'s section, place, grid and structure
+    /// for a page only, not for a list (a list's pages are in the section that holds its folio); every other field
+    /// always.
     pub fn shows(&self, field: &str) -> bool {
         match (self.action, field) {
+            ("page.new", "section" | "place" | "grid" | "function" | "location" | "surface") => !self
+                .fields
+                .iter()
+                .any(|f| f.name == "type" && super::creation::is_list_kind(&f.value)),
             ("labels.columns", "delimiter") => {
                 self.fields.iter().any(|f| f.name == "file" && f.value == "csv")
             }
@@ -358,21 +360,49 @@ pub(in crate::shell) fn coreless(
     })
 }
 
+/// What a type of New page… is for: a page type's note (`form-page-type-note-<type>`), a list's tip as Report block…
+/// gives it (`report-kind-tip-<kind>`).
+fn page_type_tip(value: &str) -> Option<&'static str> {
+    let word = value.replace('_', "-");
+    strings::lookup(&format!("form-page-type-note-{word}"))
+        .or_else(|| strings::lookup(&format!("report-kind-tip-{word}")))
+}
+
 impl Frame {
     /// Descriptive hover tooltip for one option `choice` of a form field (`page.new` types and
     /// `report_block.new` kinds).
     pub fn form_choice_tip(&self, form: &FormDialog, field: &str, choice: &str) -> Option<String> {
         match (form.action, field) {
-            ("page.new", "type") => {
-                strings::lookup(&format!("form-page-type-note-{}", choice.replace('_', "-")))
-                    .or_else(|| Some(strings::text(key!("form-page-type-note"))))
-                    .map(str::to_owned)
-            }
+            ("page.new", "type") => page_type_tip(choice).map(str::to_owned),
             ("report_block.new", "kind") => {
                 strings::lookup(&format!("report-kind-tip-{}", choice.replace('_', "-"))).map(str::to_owned)
             }
             _ => None,
         }
+    }
+
+    /// The heading a form's list shows over its option `choice` where the option starts a group: Report block…'s
+    /// kinds and the lists of New page…'s types under the headings of the lists
+    /// ([`super::creation::report_kind_heading`]), New page…'s page types under Pages; `None` for an option of the
+    /// group of the option before it and for every other list.
+    pub fn form_option_heading(&self, form: &FormDialog, field: &str, choice: &str) -> Option<String> {
+        if !matches!(
+            (form.action, field),
+            ("report_block.new", "kind") | ("page.new", "type")
+        ) {
+            return None;
+        }
+        let heading = |value: &str| {
+            super::creation::report_kind_heading(value).map_or_else(
+                || strings::text(key!("form-page-type-heading-pages")).to_owned(),
+                |(_, words)| words,
+            )
+        };
+        let options = &form.fields.iter().find(|f| f.name == field)?.options;
+        let at = options.iter().position(|(value, _)| value == choice)?;
+        let this = heading(choice);
+        let before = at.checked_sub(1).map(|i| heading(&options[i].0));
+        (before.as_ref() != Some(&this)).then_some(this)
     }
 }
 

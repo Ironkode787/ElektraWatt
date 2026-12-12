@@ -62,8 +62,8 @@ company standard is and offers **New company standard…**.
 the colour profile, the wire cross-sections, identifiers and numbering, structure and sections, revisions, languages
 and formats, reports and checks, and a review. Each step says what it is, and under its fields its **Result** shows
 what your choices make, such as the name of the third contactor on page 102, and where you can change it later. The
-**Example** in the rest of the window shows a cover page or a schematic page with your choices, large enough to read
-the title block. The logo of the first step is a file: **Browse…** beside it chooses an SVG, PNG or JPEG file. Your choices are kept until you finish: **Close** asks first, and keeps them unless you
+**Example** in the rest of the window shows a cover page, the wire colour and size table or a schematic page with
+your choices, large enough to read the title block; the colour and size steps turn it to the table. The logo of the first step is a file: **Browse…** beside it chooses an SVG, PNG or JPEG file. Your choices are kept until you finish: **Close** asks first, and keeps them unless you
 choose **Close and drop my answers**; **New company standard…** then opens the wizard where you left off.
 
 A new company standard's texts print readably: no style is lower than 1.2 mm. Their heights and typefaces are on
@@ -114,8 +114,10 @@ standard wire tables directly from those profiles so you never type the rows by 
 - **Standard wire sizes**: the default cross-sections (in mm²) for **control** and **mains** circuits, with the
   standard note below them.
 
-Choose **Output ▸ Wire colour & size table…** (or right-click the cover page and choose **Wire colour & size
-table…**) to place the tables in the project:
+A project made from a company standard with a colour or size profile has the tables on a page of their own, page 3,
+after the table of contents (the reports step of the wizard lists it). **Output ▸ Lists ▸ Wire colour & size table…**
+shows them. A project without them asks where to place them (or right-click the cover page and choose **Wire colour &
+size table…**):
 
 - **On the cover page**: choose **Cover page** and press **Create**; EW draws the three formatted tables and note on
   the front page.
@@ -124,7 +126,8 @@ table…**) to place the tables in the project:
   line with `ew export report --kind profile_tables`).
 
 Because the block reads the project's **Colour profile** and **Size profile**, any change to either profile updates
-the printed tables automatically.
+the printed tables automatically. A project with neither profile says so when you press the button, with **Project
+properties**, where the profiles are set. Opening a project never adds the tables by itself.
 
 ## Text styles
 

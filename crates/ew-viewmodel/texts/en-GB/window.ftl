@@ -99,6 +99,7 @@ pane-page-view = Page view
 pane-properties = Properties
 bar-lists-parts = Parts list
 bar-lists-order = Order list
+bar-lists-wire-table = Wire colours and sizes
 bar-lists-wires = Wire list
 bar-package = Package
 bar-lists-assembly = Assembly lists

@@ -557,12 +557,12 @@ fn new_page_proposes_the_next_free_folio_and_the_section() {
         ("106".to_owned(), "1".to_owned())
     );
     done(&mut shell, "page.goto", json!({"folio": "1"}));
-    // 2 (and 2.1) is the generated table of contents.
-    assert_eq!(shell.new_page_proposal(None, None).0, "3");
-    done(&mut shell, "page.goto", json!({"folio": "2"}));
+    // 2 (and 2.1) is the generated table of contents, 3 the wire colour and size table.
+    assert_eq!(shell.new_page_proposal(None, None).0, "4");
+    done(&mut shell, "page.goto", json!({"folio": "3"}));
     assert_eq!(
         shell.new_page_proposal(None, None).0,
-        "3",
+        "4",
         "after a generated page too"
     );
     done(&mut shell, "page.goto", json!({"folio": "103"}));

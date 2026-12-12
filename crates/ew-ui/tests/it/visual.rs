@@ -1146,8 +1146,11 @@ fn the_wizard_shows_each_steps_result_by_clicks_and_keys_and_creates_the_standar
         );
         assert!(result(&mut d, text), "{title}: {}", d.shell_mut().describe());
         if step == Step::Colour {
-            // The colour step shows the cover page, which prints the table, and its rows follow the profile.
-            assert!(d.shell_mut().wizard().unwrap().preview_is_cover());
+            // The colour step shows the wire colour and size table, and its rows follow the profile.
+            assert_eq!(
+                d.shell_mut().wizard().unwrap().example_page(),
+                ew_viewmodel::wizard::ExamplePage::WireTable
+            );
             press(&mut d, "EN 60204-1 machine");
             assert!(result(&mut d, "AC control: Control red"));
             assert!(!result(&mut d, "24 VDC: Positive dark blue"));

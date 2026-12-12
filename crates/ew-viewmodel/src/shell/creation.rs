@@ -492,12 +492,41 @@ static STRIP_NEW: Spec = Spec {
 };
 
 /// The report kinds Output ▸ Reports ▸ Report block… adds: every registered kind whose blocks fill pages of their own
-/// (`ew_api::output::page_report_kinds`), the parts list first, as the Output tab leads with its Parts list,
-/// then ordered by their words in the UI language (the form opened on the first, which was "Bus cable list").
+/// (`ew_api::output::page_report_kinds`), by the headings they stand under ([`report_kind_heading`]), in each the
+/// parts list first, as the Output tab leads with its Parts list, then ordered by their words in the UI language (the
+/// form opened on the first, which was "Bus cable list").
 pub fn report_kinds() -> Vec<&'static str> {
     let mut kinds = ew_api::output::page_report_kinds();
-    kinds.sort_by_cached_key(|k| (*k != "parts_list", report_kind_words(k).to_lowercase()));
+    kinds.sort_by_cached_key(|k| {
+        (
+            report_kind_heading(k).map(|(group, _)| group),
+            *k != "parts_list",
+            report_kind_words(k).to_lowercase(),
+        )
+    });
     kinds
+}
+
+/// The heading a report kind stands under where the window offers the kinds, with its words in the window's language
+/// (`ew-reports`' group of the kind); `None` for a word that is no kind.
+pub(super) fn report_kind_heading(kind: &str) -> Option<(ew_api::ReportKindGroup, String)> {
+    ew_api::report_kind_group(kind, strings::rule_language())
+}
+
+/// Whether `word` is a list Report block… offers ([`report_kinds`]), which New page… makes as Report block… does.
+pub(super) fn is_list_kind(word: &str) -> bool {
+    ew_api::output::page_report_kinds().contains(&word)
+}
+
+/// The first folio after the project's last page (its highest page number), 1 in a project without pages: where
+/// Report block…, the wire colour and size table and a list of New page… propose a list's first page.
+pub(super) fn folio_after_last(frame: &Frame) -> u32 {
+    frame
+        .page_labels()
+        .iter()
+        .filter_map(|l| l.split('.').next()?.parse::<u32>().ok())
+        .max()
+        .map_or(1, |n| n.saturating_add(1))
 }
 
 /// The kind of [`report_kinds`] that the command search's `query` finds best, by its words or by its search words
@@ -835,8 +864,9 @@ impl Whole {
 
 impl Frame {
     /// New page's folio and section for a kind or a place chosen in the dialog: `None` where the person typed
-    /// a number of his own (the folio is no longer the one proposed). `place` `end`: the next free number after the
-    /// section's last page; `after` or a kind: the proposal for the row the menu was opened on, else the open page.
+    /// a number of his own (the folio is no longer the one proposed). A list: the folio after the last page, as Report
+    /// block… proposes it. `place` `end`: the next free number after the section's last page; `after` or a kind: the
+    /// proposal for the row the menu was opened on, else the open page.
     pub(super) fn page_refolio(&self, name: &str, value: &str) -> Option<(String, String)> {
         let Some(Dialog::Form(form)) = &self.dialog else {
             return None;
@@ -856,12 +886,38 @@ impl Frame {
         } else {
             field("place").unwrap_or_default()
         };
+        if is_list_kind(&kind) {
+            return Some((folio_after_last(self).to_string(), String::new()));
+        }
         let (folio, section) = self.new_page_proposal(at.as_deref(), Some(&kind));
         if place == "end" {
             let end = self.section_free_folio(&section)?;
             return Some((end.to_string(), section));
         }
         Some((folio, section))
+    }
+}
+
+impl Frame {
+    /// New page…'s types in words: the page types, then every list Report block… offers ([`report_kinds`]), each
+    /// under its heading (`Frame::form_option_heading`), so that a person makes a list where he makes a page. A page
+    /// type named as a list is offered once, as the list, which fills itself (Table of contents).
+    pub(super) fn page_type_options(&mut self) {
+        let lists: Vec<(String, String)> = report_kinds()
+            .into_iter()
+            .map(|k| (k.to_owned(), report_kind_words(k)))
+            .collect();
+        let options: Vec<(String, String)> = PAGE_TYPES
+            .iter()
+            .map(|t| ((*t).to_owned(), strings::choice_text(t)))
+            .filter(|(_, words)| !lists.iter().any(|(_, list)| list.eq_ignore_ascii_case(words)))
+            .chain(lists.iter().cloned())
+            .collect();
+        if let Some(Dialog::Form(form)) = &mut self.dialog
+            && let Some(f) = form.fields.iter_mut().find(|f| f.name == "type")
+        {
+            f.options = options;
+        }
     }
 }
 

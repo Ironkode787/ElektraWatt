@@ -438,11 +438,12 @@ fn prev_and_next_follow_the_page_order_with_the_report_pages() {
         assert_eq!(text(g.entry.page, "page.prev"), prev, "Prev of {}", folios[i]);
         assert_eq!(text(g.entry.page, "page.next"), next, "Next of {}", folios[i]);
     }
-    // The pages the review named: the cover's Next is the table of contents, the divider 100 follows its
-    // continuation, 902 is followed by its legend pages, then 903.
+    // The pages the review named: the cover's Next is the table of contents, the wire colour and size table follows
+    // its continuation and the divider 100 the table, 902 is followed by its legend pages, then 903.
     let at = |f: &str| folios.iter().position(|x| *x == f).expect("the folio exists");
     assert_eq!(folios[at("1") + 1], "2");
-    assert_eq!(folios[at("100") - 1], "2.2");
+    assert_eq!(folios[at("3") - 1], "2.2");
+    assert_eq!(folios[at("100") - 1], "3");
     assert_eq!(folios[at("902") + 1], "902.1");
     assert_eq!(folios[at("902.2") + 1], "903");
     let mut ids: Vec<ew_dl::Destination> = pages.iter().map(|g| destination(g.entry.page)).collect();

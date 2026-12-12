@@ -85,15 +85,16 @@ left, on `color.surface.chrome`, the step list: over it "New company standard" i
 of the company standard being made; then a row per step (its number, its name, a check once it is passed), the current
 one in the Selected state across the column. In the middle the step, 624 wide: its title in `type.display`, its
 sentences, its fields in one column, the Result under them, and the bar at its foot. The Example takes the rest of the
-window, 1032 at 1920 × 1080 and 1672 at 2560 × 1440: a head row with the segmented control Cover page and Schematic page
-(16a §6.20), and under it the page on `canvas.surround` with `elevation.1`, as the canvas shows a sheet, fitted to the
+window, 1032 at 1920 × 1080 and 1672 at 2560 × 1440: a head row with the segmented control Cover page, Wire colours and
+sizes and Schematic page (16a §6.20), and under it the page on `canvas.surround` with `elevation.1`, as the canvas shows a sheet, fitted to the
 pane with `space.6` around it. At 1920 × 1080 the sheet is 984 wide, so the title block a person is setting up can be
 read: the example is the largest thing on the screen because it is what the choices are for.
 
 Ten steps, numbered 1 to 10 on the screen (the table's step 10 is 1.0, so Review and create shows as 10), each with its
 fields validated as typed (a text a field refuses stays in it with why under it, and Next, Back and the step list
 keep to the step until the field holds a value it takes); the draft `ew.wizard-draft/1` lives in the configuration directory until the wizard finishes;
-the right column, **Example**, renders the cover page and a schematic page (folio 102 of the sample project) with the
+the right column, **Example**, renders the cover page, the wire colour and size table (folio 3) and a schematic page (folio 102 of the
+sample project) with the
 current choices on a fork, and never names the sample project: without it, the column is left out rather than saying it
 has nothing to show. **Each step explains itself:** under its title one or two sentences say what it is and what the
 choice changes, and a quieter line says whether and where it can be changed later (Project ▸ Setup ▸ Project properties
@@ -104,12 +105,14 @@ rows by group, read from its data, with its basis and why DBU/WH 24 V is presele
 numbering tokens with their meaning, the third contactor and the first strip on page 102 and both cross-reference
 styles; the page tree the sections make, with the report pages in them; the revision label; a date and a number in the
 chosen formats; each report page in one line and what each check level finds, with one example finding each. The Colour
-and Size steps turn the example to the cover page; Frame and Numbering turn it to the schematic page. **The wire colour
-and size table** is the one thing the wizard does not put on a page: a new project does not print it by itself, the
-example stays the sample's own cover (so the defaults still reproduce the sample), and the Colour and Size steps show
-the table in their own Result lines. In a project one command, Output ▸ Wire colour & size table…, places it: on a page
-of its own, or on the cover page where the project has one; where the project holds it already, the command goes to
-its page and says where it is instead of making a second. Choices are
+and Size steps turn the example to the wire colour and size table; Frame and Numbering turn it to the schematic page.
+**The wire colour and size table** is a block of the standard layout whenever the standard has a colour or a size
+profile: on a page of its own at folio 3, after the table of contents (the basic project has no cover page, and a project
+made from it without its pages keeps its blocks, not what a page holds, so the cover is no place for it); a standard
+with neither profile holds no table, and the example's table says so. In a project one command, Output ▸ Lists ▸ Wire
+colour & size table…, places one where the project has none: on a page of its own, or on the cover page where the
+project has one with room; where the project holds it already, the command goes to its page and says where it is
+instead of making a second. A project opened is never given one by itself. Choices are
 radio groups; a placeholder is an example value, never the label. The step list marks the steps passed with a check. A
 bar at the foot of the step holds Close and Start over as Subtle buttons at the left (their tooltips say the choices are
 kept, or put back) and Back (Secondary) and Next or Create the company standard (Primary) at the right; after Create,
@@ -148,7 +151,7 @@ form. The table shows each field's state:
 | 6 Structure and sections | `structure.create_node`, `section.create` | — |
 | 7 Revisions | `revision.create` (the first revision) | — |
 | 8 Languages and formats | `project.settings.set`, member `languages`: the source and translation languages (`Project.languages`) and the date format and decimal separator (`settings.formatting`); the decimal separator prints in the tables of the generated pages when no output language is set | — |
-| 9 Reports and checks | report blocks: the standard layout through `report_block.create`, each call with `form_copies` (the form and the title block the form names, embedded from the library in the same transaction; a copy already held at the same version is reused, another version is refused; one undo step removes the block and its new copies): the table of contents on folio 2, the part list on 901, **one** terminal-diagram block on 903 (a basic project has no terminal strips and one block covers all of them, so 904 and 905 are absent), and 906 to 911 (cables, wires, PLC, potentials, device tags, revisions); a title that named a strip or a device uses `{n}`; in the window the check level (`project.checks.set`, below) | a script's company standard: the check level, which no script sets |
+| 9 Reports and checks | report blocks: the standard layout through `report_block.create`, each call with `form_copies` (the form and the title block the form names, embedded from the library in the same transaction; a copy already held at the same version is reused, another version is refused; one undo step removes the block and its new copies): the table of contents on folio 2, the wire colour and size table on folio 3 where the standard has a colour or a size profile, the part list on 901, **one** terminal-diagram block on 903 (a basic project has no terminal strips and one block covers all of them, so 904 and 905 are absent), and 906 to 911 (cables, wires, PLC, potentials, device tags, revisions); a title that named a strip or a device uses `{n}`; in the window the check level (`project.checks.set`, below) | a script's company standard: the check level, which no script sets |
 | 11 Review and create | the basic project directory; the default basic project in the user settings | — |
 
 **The check level is part of what Create makes in the window.** `project.checks.set` is a registered `HumanOnly` command

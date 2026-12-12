@@ -270,7 +270,7 @@ fn the_wizard_shows_a_preview_follows_a_typed_value_and_writes_the_basic_project
     settle(&mut h);
     h.get_by_label("Back").click();
     settle(&mut h);
-    // The cover is the other page of the preview.
+    // The cover is another page of the preview.
     h.get_by_label("Cover page").click();
     settle(&mut h);
     assert_eq!(h.state().shell().wizard().unwrap().preview_folio(), "1");

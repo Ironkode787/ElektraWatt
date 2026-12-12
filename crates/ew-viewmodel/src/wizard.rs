@@ -41,7 +41,7 @@ use crate::strings;
 use crate::strings::Key;
 use crate::wizard_data::{
     A3_GRID_FRAME, COLOUR_PROFILE_SAMPLE, GRID_FRAME, NOGRID_FRAME, SHIPPED_COLOUR_PROFILES, SHIPPED_FORMS,
-    SIZE_PROFILE_SAMPLE, STANDARD_REPORT_LAYOUT, TITLE_BLOCK,
+    SIZE_PROFILE_SAMPLE, STANDARD_REPORT_LAYOUT, STANDARD_WIRE_TABLE, TITLE_BLOCK,
 };
 
 /// The field of the check level, the one field the draft's script does not write (Create writes it in the window).
@@ -130,13 +130,13 @@ impl Step {
         self.index() + 1
     }
 
-    /// Which example page the step turns to: the cover page (`true`) for the Colour and Size steps, whose table a new
-    /// project does not print by itself (their own example lines show it), the schematic page (`false`) for the frame
-    /// and the device names; `None` keeps the page the reader chose.
-    pub fn example_on_cover(self) -> Option<bool> {
+    /// Which example page the step turns to: the wire colour and size table for the Colour and Size steps, whose
+    /// table the standard's report blocks hold, the schematic page for the frame and the device names; `None` keeps
+    /// the page the reader chose.
+    pub fn example_page(self) -> Option<ExamplePage> {
         match self {
-            Step::Colour | Step::Size => Some(true),
-            Step::Frame | Step::Numbering => Some(false),
+            Step::Colour | Step::Size => Some(ExamplePage::WireTable),
+            Step::Frame | Step::Numbering => Some(ExamplePage::Page),
             _ => None,
         }
     }
@@ -1123,12 +1123,32 @@ impl Draft {
         out
     }
 
-    /// The report blocks of the standard layout ([`STANDARD_REPORT_LAYOUT`]) when the `report_blocks` field says so:
-    /// one `report_block.create` per block, on the shipped frame without the grid, with that form and the title
-    /// block it names as `form_copies` (the form comes from the library with the block), in the section
-    /// whose folio range holds the block's first folio (a `{"ref": "section:<n>"}`), else in none.
-    fn report_commands(&self, sections: &[SectionRow]) -> Vec<Box<dyn DynCommand>> {
+    /// Whether the standard has a colour or a size profile, which its wire colour and size table shows.
+    pub fn has_wire_profile(&self) -> bool {
+        self.colour_value().is_some() || self.size_value().is_some()
+    }
+
+    /// The report blocks the draft's basic project holds, by first folio: when the `report_blocks` field says so the
+    /// standard layout ([`STANDARD_REPORT_LAYOUT`]), with the wire colour and size table ([`STANDARD_WIRE_TABLE`])
+    /// where the standard has a profile for it; else none. The table stands on a page of its own: the basic project
+    /// has no cover page, and a project made from it without its pages keeps the blocks, not what a page holds.
+    fn report_layout(&self) -> Vec<&'static (ReportKind, u32, Key<'static>)> {
         if self.get("report_blocks") != "standard" {
+            return Vec::new();
+        }
+        let wire_table = self.has_wire_profile().then_some(&STANDARD_WIRE_TABLE);
+        let mut out: Vec<_> = STANDARD_REPORT_LAYOUT.iter().chain(wire_table).collect();
+        out.sort_by_key(|(_, folio, _)| *folio);
+        out
+    }
+
+    /// The report blocks of [`Draft::report_layout`]: one `report_block.create` per block, on the shipped frame
+    /// without the grid, with that form and the title block it names as `form_copies` (the form comes from the
+    /// library with the block), in the section whose folio range holds the block's first folio (a
+    /// `{"ref": "section:<n>"}`), else in none.
+    fn report_commands(&self, sections: &[SectionRow]) -> Vec<Box<dyn DynCommand>> {
+        let layout = self.report_layout();
+        if layout.is_empty() {
             return Vec::new();
         }
         let copies: Vec<Value> = [NOGRID_FRAME, TITLE_BLOCK]
@@ -1138,8 +1158,8 @@ impl Draft {
         let Some(form) = shipped_form_id(NOGRID_FRAME) else {
             return Vec::new();
         };
-        STANDARD_REPORT_LAYOUT
-            .iter()
+        layout
+            .into_iter()
             .map(|(kind, folio, title)| {
                 let mut params = json!({
                     "source": { "kind": kind },
@@ -1526,11 +1546,7 @@ impl Draft {
                 return out;
             }
         };
-        let reports: &[(ReportKind, u32, Key<'static>)] = if self.get("report_blocks") == "standard" {
-            &STANDARD_REPORT_LAYOUT
-        } else {
-            &[]
-        };
+        let reports = self.report_layout();
         let page = |folio: &u32, title: &str| format!("    {folio} {}", title.replace(" {n}", ""));
         let outside: Vec<String> = reports
             .iter()
@@ -1569,8 +1585,8 @@ impl Draft {
     /// stops.
     fn reports_example(&self) -> Vec<String> {
         let mut out: Vec<String> = if self.get("report_blocks") == "standard" {
-            STANDARD_REPORT_LAYOUT
-                .iter()
+            self.report_layout()
+                .into_iter()
                 .map(|(kind, folio, _)| {
                     strings::format(
                         key!("wizard-example-report"),
@@ -1616,7 +1632,7 @@ pub struct Wizard {
     /// The furthest step reached since the wizard opened: the steps before it are done.
     pub(crate) furthest: Step,
     pub(crate) draft: Draft,
-    pub(crate) preview_cover: bool,
+    pub(crate) example: ExamplePage,
     preview: Option<Preview>,
     preview_rev: u64,
     pub(crate) error: Option<String>,
@@ -1636,11 +1652,55 @@ pub struct Wizard {
     pub(crate) closing: bool,
 }
 
-/// The folio of the preview's cover page and of its sample page (the title page and folio 102 of the sample
-/// project).
-pub const PREVIEW_COVER: &str = "1";
-/// See [`PREVIEW_COVER`].
-pub const PREVIEW_PAGE: &str = "102";
+/// The example pages of the sample project the preview shows, in the order of the switch over it: the cover page
+/// (the title page, folio 1), the wire colour and size table (the page the standard's report blocks give it,
+/// [`STANDARD_WIRE_TABLE`]) and a schematic page (folio 102).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum ExamplePage {
+    /// The cover page.
+    Cover,
+    /// The wire colour and size table.
+    WireTable,
+    /// A schematic page.
+    Page,
+}
+
+impl ExamplePage {
+    /// Every example page, in the order of the switch.
+    pub const ALL: [ExamplePage; 3] = [ExamplePage::Cover, ExamplePage::WireTable, ExamplePage::Page];
+
+    /// Its word, as `wizard.set {"field": "preview", "value": <word>}` takes it.
+    pub fn word(self) -> &'static str {
+        match self {
+            ExamplePage::Cover => "cover",
+            ExamplePage::WireTable => "wire_table",
+            ExamplePage::Page => "page",
+        }
+    }
+
+    /// The example page of `word` ([`Self::word`]).
+    pub fn from_word(word: &str) -> Option<ExamplePage> {
+        Self::ALL.into_iter().find(|e| e.word() == word)
+    }
+
+    /// The key of its name on the switch.
+    pub fn label_key(self) -> Key<'static> {
+        match self {
+            ExamplePage::Cover => key!("wizard-preview-cover"),
+            ExamplePage::WireTable => key!("wizard-preview-wire-table"),
+            ExamplePage::Page => key!("wizard-preview-page"),
+        }
+    }
+
+    /// The folio of the sample project it shows.
+    pub fn folio(self) -> String {
+        match self {
+            ExamplePage::Cover => "1".to_owned(),
+            ExamplePage::WireTable => STANDARD_WIRE_TABLE.1.to_string(),
+            ExamplePage::Page => "102".to_owned(),
+        }
+    }
+}
 
 impl Wizard {
     /// A wizard at `step` over `draft`.
@@ -1649,7 +1709,7 @@ impl Wizard {
             step,
             furthest: step,
             draft,
-            preview_cover: step.example_on_cover().unwrap_or(false),
+            example: step.example_page().unwrap_or(ExamplePage::Page),
             preview: None,
             preview_rev: 0,
             error: None,
@@ -1715,8 +1775,8 @@ impl Wizard {
     pub(crate) fn go_to(&mut self, step: Step) {
         self.step = step;
         self.furthest = self.furthest.max(step);
-        if let Some(cover) = step.example_on_cover() {
-            self.preview_cover = cover;
+        if let Some(example) = step.example_page() {
+            self.example = example;
         }
     }
 
@@ -1753,18 +1813,14 @@ impl Wizard {
         self.refused.as_ref().map(|(f, t)| (f.as_str(), t.as_str()))
     }
 
-    /// Whether the preview shows the cover (else the sample page).
-    pub fn preview_is_cover(&self) -> bool {
-        self.preview_cover
+    /// The example page the preview shows.
+    pub fn example_page(&self) -> ExamplePage {
+        self.example
     }
 
     /// The folio the preview shows.
-    pub fn preview_folio(&self) -> &'static str {
-        if self.preview_cover {
-            PREVIEW_COVER
-        } else {
-            PREVIEW_PAGE
-        }
+    pub fn preview_folio(&self) -> String {
+        self.example.folio()
     }
 
     /// A number that changes whenever the preview session is rebuilt (the page view's cache tag).
@@ -1792,8 +1848,12 @@ impl Wizard {
     ///
     /// # Errors
     ///
-    /// The text of why there is no preview.
+    /// The text of why there is no preview, and on the wire table, a standard without a colour or size profile, whose
+    /// projects hold no such table.
     pub fn preview_content(&self) -> Result<ExportPages, String> {
+        if self.example == ExamplePage::WireTable && !self.draft.has_wire_profile() {
+            return Err(strings::text(key!("wizard-preview-no-wire-table")).to_owned());
+        }
         let Some(Preview {
             session: Ok(session), ..
         }) = &self.preview
@@ -1805,7 +1865,7 @@ impl Wizard {
         };
         session
             .export_pages(&ExportOptions {
-                pages: PageSelection::Folios(vec![self.preview_folio().to_owned()]),
+                pages: PageSelection::Folios(vec![self.preview_folio()]),
                 ..ExportOptions::default()
             })
             .map_err(|e| e.to_string())
@@ -2033,7 +2093,7 @@ mod tests {
             assert!(strings::lookup(s.hint_key().as_str()).is_some());
             assert!(strings::lookup(s.later_key().as_str()).is_some());
         }
-        for (kind, _, _) in STANDARD_REPORT_LAYOUT {
+        for (kind, _, _) in STANDARD_REPORT_LAYOUT.iter().chain([&STANDARD_WIRE_TABLE]) {
             let kind = kind.name().unwrap_or_default();
             assert!(
                 strings::lookup(&format!("wizard-report-{kind}")).is_some(),
@@ -2136,10 +2196,10 @@ mod tests {
             "{half}"
         );
         assert!(half.contains("-102K3"), "the committed value stays: {half}");
-        // Going forward marks the steps passed as done, and the colour step turns the example to the cover page.
+        // Going forward marks the steps passed as done, and the colour step turns the example to the wire table.
         assert!(w.is_done(Step::Company) && !w.is_done(Step::Numbering));
         w.go_to(Step::Colour);
-        assert!(w.preview_is_cover());
+        assert_eq!(w.example_page(), ExamplePage::WireTable);
         w.go_to(Step::Reports);
         w.go_to(Step::Company);
         assert!(w.is_done(Step::Structure) && !w.is_done(Step::Reports));
@@ -2224,6 +2284,7 @@ mod tests {
                 "report_block.create",
                 "report_block.create",
                 "report_block.create",
+                "report_block.create",
                 "revision.create"
             ]
         );
@@ -2246,6 +2307,7 @@ mod tests {
             layout,
             [
                 (2, "toc"),
+                (3, "profile_tables"),
                 (901, "parts_summary"),
                 (903, "terminal_diagram"),
                 (906, "cable_overview_diagrams"),
@@ -2257,9 +2319,10 @@ mod tests {
             ]
         );
         assert_eq!(blocks[0].get("section"), None, "no section holds folio 2");
-        assert_eq!(blocks[1]["section"], json!({"ref": "section:9"}));
-        assert_eq!(blocks[1]["form"], json!(shipped_form_id(NOGRID_FRAME).unwrap()));
-        let copies: Vec<&str> = blocks[1]["form_copies"]
+        assert_eq!(blocks[1].get("section"), None, "no section holds folio 3");
+        assert_eq!(blocks[2]["section"], json!({"ref": "section:9"}));
+        assert_eq!(blocks[2]["form"], json!(shipped_form_id(NOGRID_FRAME).unwrap()));
+        let copies: Vec<&str> = blocks[2]["form_copies"]
             .as_array()
             .unwrap()
             .iter()
@@ -2410,6 +2473,39 @@ mod tests {
             assert_eq!(v["basis"], json!("standard"), "{choice}");
             assert!(v["rows"].as_array().is_some_and(|r| r.len() >= 8), "{choice}");
         }
+    }
+
+    /// A standard with a colour or a size profile gives its projects the wire colour and size table on a page of its
+    /// own, and its reports step and page tree say so; a standard with neither gives none, and the example's wire table
+    /// says why.
+    #[test]
+    fn the_wire_table_is_a_block_of_the_standard_where_it_has_a_profile() {
+        let table = |d: &Draft| {
+            pairs(d.commands().unwrap())
+                .into_iter()
+                .filter(|(n, p)| *n == "report_block.create" && p["source"]["kind"] == "profile_tables")
+                .map(|(_, p)| p["first_folio"].clone())
+                .collect::<Vec<_>>()
+        };
+        let mut d = Draft::default();
+        assert_eq!(table(&d), [json!(STANDARD_WIRE_TABLE.1)]);
+        let reports = d.example(Step::Reports).join("\n");
+        assert!(
+            reports.contains(&format!("Page {}, wire colours and sizes", STANDARD_WIRE_TABLE.1)),
+            "{reports}"
+        );
+        d.set("colour", "default").unwrap();
+        assert_eq!(table(&d).len(), 1, "the size profile alone has a table");
+        d.set("size", "default").unwrap();
+        assert!(table(&d).is_empty());
+        assert!(!d.example(Step::Reports).join("\n").contains("wire colours and sizes"));
+        let mut w = Wizard::new(d, Step::Colour);
+        assert_eq!(w.example_page(), ExamplePage::WireTable);
+        w.ensure_preview(None, "0");
+        assert_eq!(
+            w.preview_content().err().as_deref(),
+            Some(strings::text(key!("wizard-preview-no-wire-table")))
+        );
     }
 
     #[test]

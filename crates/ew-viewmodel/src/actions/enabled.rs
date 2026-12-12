@@ -256,16 +256,6 @@ pub(super) fn incomplete_release(m: &Whole) -> Result<(), Text> {
     }
 }
 
-/// The project has a parts list to open (a `parts_summary` or `parts_list` report block with pages).
-pub(super) fn has_parts_list(m: &Whole) -> Result<(), Text> {
-    project_open(m)?;
-    if m.parts_list_folio().is_some() {
-        Ok(())
-    } else {
-        Err(key!("reason-no-parts-list").into())
-    }
-}
-
 pub(super) fn has_pages(m: &Whole) -> Result<(), Text> {
     project_open(m)?;
     if m.page_count() > 0 {

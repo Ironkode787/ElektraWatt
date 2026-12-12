@@ -1516,23 +1516,22 @@ impl Frame {
 
 impl Whole {
     /// `lists.parts`: opens the first page of the parts list in the focused group, as `page.goto` does, and
-    /// a toast says it opened the set's list (it makes none).
+    /// a toast says it opened the set's list; a project without one is led to making it as
+    /// [`Self::act_open_list`] leads, on the parts list.
     /// The command ends with that page fitted in the canvas and its row selected in the page tree,
     /// and the earlier export's toast dismissed, so its effect is in view.
     pub(crate) fn act_lists_parts(&mut self) -> Outcome {
-        match self.parts_list_folio() {
-            Some(folio) => {
-                let out = self.open_list(&folio);
-                if out != Outcome::Done {
-                    return out;
-                }
-                // It opens the list the set has, never a second one, and says so.
-                self.notify(strings::format(key!("toast-parts-list-opened"), &[&folio]), false);
-                self.notify_unlisted();
-                Outcome::Done
-            }
-            None => Outcome::refused(key!("reason-no-parts-list")),
+        let Some(folio) = self.parts_list_folio() else {
+            return self.act_open_list("parts_list");
+        };
+        let out = self.open_list(&folio);
+        if out != Outcome::Done {
+            return out;
         }
+        // It opens the list the set has, never a second one, and says so.
+        self.notify(strings::format(key!("toast-parts-list-opened"), &[&folio]), false);
+        self.notify_unlisted();
+        Outcome::Done
     }
 
     /// The workshop lists of the Output tab's Workshop group (doc 13 §12, 13-workshop-lists): `lists.wires` (the wire

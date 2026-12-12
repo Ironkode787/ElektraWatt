@@ -44,8 +44,10 @@ drawn and what the program's features still lack of it. **Back** returns to wher
 
 ### New page…
 
-Makes a page: its number, its type (multi-line, single-line, panel layout, fluid, report and others), its title and
-its grid. See [Pages](panels.md#pages).
+Makes a page: its number, its type (multi-line, single-line, panel layout, fluid and others), its title and its grid.
+Its Type offers the lists too, each under its heading (Lists, Terminals and cables, PLC and bus, Fluid, Workshop,
+Project): a list chosen there is made as Report block… makes it, from the number given. See
+[Pages](panels.md#pages).
 
 ### New section…
 
@@ -100,7 +102,8 @@ number and description. See [Draw a panel layout](../../how-to/panel-layout.md).
 ### Report block…
 
 Puts a list on a page: a parts list, a terminal diagram, a cable list and the others, generated from the project and
-kept up to date. See [Lists on a page](things.md#lists-on-a-page).
+kept up to date. The kinds stand under the headings New page… shows them under. See
+[Lists on a page](things.md#lists-on-a-page).
 
 ### List columns…
 
@@ -115,7 +118,8 @@ note; they stay in the list however often it is made again from the drawing. See
 
 ### Open parts list
 
-Shows the project's parts list: every part with its quantity, its description and the tags of its devices.
+Shows the project's parts list: every part with its quantity, its description and the tags of its devices. A project
+without one opens Report block… on it.
 
 ### Open order list
 
@@ -124,6 +128,14 @@ quantity is counted from, the parts under a heading per kind and then the wires,
 project without one opens Report block… on it. Where parts have no order number, a toast says how many, with Parts:
 it opens on In this project with only the parts that lack an order number, the first of them open at its Order
 number.
+
+### Wire colour & size table…
+
+Shows the project's wire colour and size table: which colour and cross section each kind of wire gets, from the
+project's colour and size profiles. A project made from a company standard with a profile has it on a page of its own
+after the table of contents. A project without one asks where to put it: on the cover page where there is room, else
+on a page of its own. A project without a colour or size profile says so, with Project properties, where the profiles
+are set.
 
 ## Draw
 

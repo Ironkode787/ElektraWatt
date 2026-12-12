@@ -50,9 +50,10 @@ fn the_sample_page_order_includes_the_generated_pages_with_three_toc_pages() {
     let q = s.query();
     let order = q.get::<PageOrder>(());
 
-    // Front matter 1, 2, 2.1, 2.2; sections 1, 2 and 9 with their dividers; the generated folios of section 9 around 902.
+    // Front matter 1, 2, 2.1, 2.2 and the wire colour and size table 3; sections 1, 2 and 9 with their dividers; the
+    // generated folios of section 9 around 902.
     let labels = order.labels();
-    assert_eq!(&labels[..5], ["1", "2", "2.1", "2.2", "100"]);
+    assert_eq!(&labels[..6], ["1", "2", "2.1", "2.2", "3", "100"]);
     let at = |l: &str| {
         labels
             .iter()

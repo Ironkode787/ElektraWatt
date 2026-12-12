@@ -5,8 +5,8 @@
 
 use super::{
     PAGE_GRIDS, PAGE_NEW, PAGE_TYPES, SECTION_EDIT, SECTION_NEW, SIGNS, STRUCTURE_KINDS, STRUCTURE_NEW,
-    aspect_sign, aspect_word, page_grid_value, page_grid_word, parse_folio, section_of, slot_node_uuid,
-    strip_sign, structure_node_options,
+    aspect_sign, aspect_word, folio_after_last, is_list_kind, page_grid_value, page_grid_word, parse_folio,
+    report_kinds, section_of, slot_node_uuid, strip_sign, structure_node_options,
 };
 use crate::key;
 use crate::shell::Frame;
@@ -23,7 +23,8 @@ impl Whole {
     // The actions
 
     /// `page.new {folio, type?, title?, section?, grid?, at?}`: one `page.create` with the explicit folio and the
-    /// connection grid given, else the current page's, then the new page is shown. Without a folio the dialog opens
+    /// connection grid given, else the current page's, then the new page is shown; a `type` that is a list Report
+    /// block… offers makes that list from the folio as `report_block.new` does. Without a folio the dialog opens
     /// with the folio proposed after the Pages row `at` the menu was opened on, else after the open page
     /// ([`Frame::new_page_proposal`]).
     pub(crate) fn act_page_new(&mut self, p: &Map<String, Value>) -> Outcome {
@@ -62,7 +63,12 @@ impl Whole {
                 // The Pages row the menu was opened on, when it was.
                 let at = p.get("at").and_then(Value::as_str);
                 let kind = if ty.is_empty() { "multi_line" } else { ty.as_str() };
-                let (mut proposal, proposed_section) = self.new_page_proposal(at, Some(kind));
+                // A list's first page goes after the last page, as Report block… proposes it.
+                let (mut proposal, proposed_section) = if is_list_kind(kind) {
+                    (folio_after_last(self).to_string(), String::new())
+                } else {
+                    self.new_page_proposal(at, Some(kind))
+                };
                 if place == "end"
                     && let Some(end) = self.section_free_folio(&proposed_section)
                 {
@@ -81,12 +87,24 @@ impl Whole {
                 }
                 if self.mode == Mode::Gui {
                     let out = self.open_dialog(Dialog::Form(PAGE_NEW.dialog(&filled)));
+                    self.page_type_options();
                     self.page_place_options();
                     self.page_structure_options();
                     return out;
                 }
             }
             return self.form_missing(&PAGE_NEW, p, "folio");
+        }
+        // A list is made as Report block… makes it: its report block from the folio, titled as given, else by its
+        // name; the section is the one that holds the folio.
+        if is_list_kind(&ty) {
+            let list = Map::from_iter([
+                ("kind".to_owned(), Value::String(ty)),
+                ("folio".to_owned(), Value::String(folio)),
+                ("title".to_owned(), Value::String(title)),
+            ]);
+            let out = self.act_report_block_new(&list);
+            return self.form_done(PAGE_NEW.action, out);
         }
         let (number, label) = match parse_folio(&folio) {
             Ok(f) => f,
@@ -108,9 +126,10 @@ impl Whole {
         }
         if !ty.is_empty() {
             if !PAGE_TYPES.contains(&ty.as_str()) {
+                let types: Vec<&str> = PAGE_TYPES.iter().copied().chain(report_kinds()).collect();
                 return self.form_failed(
                     PAGE_NEW.action,
-                    strings::format(key!("error-page-type"), &[&ty, &PAGE_TYPES.join(", ")]),
+                    strings::format(key!("error-page-type"), &[&ty, &types.join(", ")]),
                 );
             }
             params["kind"] = Value::String(ty.clone());

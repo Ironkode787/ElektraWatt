@@ -1277,9 +1277,13 @@ fn each_list_is_measured_once_for_all_its_pages() {
     let draw_every_page = |s: &Session| {
         let q = s.query();
         let mut lists = std::collections::BTreeSet::new();
+        // The wire colour and size table draws its profiles' own tables, which no list measure counts.
+        let profile = ew_schema::ReportSource::Kind(ew_schema::ReportKind::ProfileTables);
         for e in &q.get::<PageOrder>(()).entries {
             let _ = q.get::<PageTableOf>(e.page);
-            if let PageRef::Generated { block, .. } = e.page {
+            if let PageRef::Generated { block, .. } = e.page
+                && q.report_blocks().get(block).is_some_and(|b| b.source != profile)
+            {
                 lists.insert(block);
             }
         }

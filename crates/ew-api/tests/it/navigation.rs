@@ -376,8 +376,8 @@ fn the_navigators_page_index_is_the_xref_engines() {
     }
     assert!(compared > 0, "{compared}");
     assert!(
-        indices.contains("4"),
-        "folio 101 is the fourth page record: {indices:?}"
+        indices.contains("5"),
+        "folio 101 is the fifth page record (after 1, 2, 3 and 100): {indices:?}"
     );
     assert!(indices.len() >= 3, "{indices:?}");
 }
@@ -576,19 +576,19 @@ fn v1_resolve_goto() {
     let e = s.resolve_goto("/103.A1").unwrap();
     assert_eq!((e.folio.as_str(), e.rect_nm), ("103", Some(rect)));
     assert_eq!(s.resolve_goto("103-A1"), Err(GotoError::NotFound));
-    // A `{page_index}` format (QET `%f`, 1-based): folio 102 is the fifth page record (after 1, 2, 100 and 101).
+    // A `{page_index}` format (QET `%f`, 1-based): folio 102 is the sixth page record (after 1, 2, 3, 100 and 101).
     set_xref_format(&mut s, "qet", "%f-%l%c", "({page}-{row}{column})");
-    let five = s.resolve_goto("5-A1").unwrap();
-    assert_eq!(five.folio, "102");
+    let six = s.resolve_goto("6-A1").unwrap();
+    assert_eq!(six.folio, "102");
     assert_eq!(
-        s.page_cells("102").unwrap().text(five.cell.as_ref().unwrap()),
-        "5-A1"
+        s.page_cells("102").unwrap().text(six.cell.as_ref().unwrap()),
+        "6-A1"
     );
-    // A continuation page ("2.1") has no index of its own: with `%f`, "4-Z9" reads once, as folio 101 (the fourth
-    // page record after 1, 2 and 100), and names no cell of it.
+    // A continuation page ("2.1") has no index of its own: with `%f`, "5-Z9" reads once, as folio 101 (the fifth
+    // page record after 1, 2, 3 and 100), and names no cell of it.
     assert!(s.page_labels().contains(&"2.1".to_owned()));
     assert_eq!(
-        s.resolve_goto("4-Z9"),
+        s.resolve_goto("5-Z9"),
         Err(GotoError::NoSuchCell {
             folio: "101".into(),
             cell: "Z9".into()

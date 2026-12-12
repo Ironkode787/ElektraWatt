@@ -895,6 +895,10 @@ mod choice_word_tests {
             .collect();
         let mut missing = std::collections::BTreeSet::new();
         for v in &values {
+            // A list New page… offers is named by its kind (`creation::report_kind_words`), not by a choice key.
+            if ew_api::output::page_report_kinds().contains(&v.as_str()) {
+                continue;
+            }
             let key = format!("choice-{}", v.replace('_', "-"));
             if !strings::has_key(&key) {
                 missing.insert(format!("en-GB: {key}"));

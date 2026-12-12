@@ -12,9 +12,9 @@ use crate::shell::cabinet;
 use crate::shell::pages;
 
 pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
-    // Page, New page.
+    // Page, New page: a page, or a list as Report block… makes it.
     with_params(
-        "folio?:text, type?:enum(@PAGE_TYPES), title?:text, section?:text, place?:enum(after|end), grid?:enum(@PAGE_GRIDS), function?:text, location?:text, at?:text",
+        "folio?:text, type?:enum(@NEW_PAGE_TYPES), title?:text, section?:text, place?:enum(after|end), grid?:enum(@PAGE_GRIDS), function?:text, location?:text, at?:text",
         placed(
             place(Group::Pages, 1, CommandSize::Large, None),
             "file-plus",

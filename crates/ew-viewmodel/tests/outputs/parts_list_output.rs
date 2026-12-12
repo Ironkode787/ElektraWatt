@@ -7,7 +7,7 @@ use crate::common;
 use ew_viewmodel::key;
 use ew_viewmodel::strings::Key;
 
-use common::{Tmp, done, refused};
+use common::{Tmp, done};
 use ew_viewmodel::actions;
 use ew_viewmodel::shell::{Mode, ShellModel};
 use ew_viewmodel::strings;
@@ -35,29 +35,53 @@ fn parts_list_opens_the_first_page_of_the_bom_block() {
     assert!(row.generated, "the parts list is a generated report page");
 }
 
-/// A project without a parts list report block refuses Parts list with its reason in words.
+/// The Lists group's rule (doc 16a-layout §5.3): a project without a parts list is not greyed out of Parts list; in a
+/// window it leads straight to making one (Report block… on the parts list), headless it says in words where one is
+/// made. A part a person made himself is listed as the starter's are, so no part of the project is needed for the way.
 #[test]
-fn parts_list_without_a_bom_block_is_refused_in_words() {
+fn parts_list_without_a_bom_block_leads_to_making_one() {
     let tmp = Tmp::new("h40-noparts");
-    let mut shell = tmp.empty_shell(Mode::Headless);
+    let mut shell = tmp.empty_shell(Mode::Gui);
     let meta = actions::find("lists.parts").expect("registered");
     assert_eq!((meta.enabled)(&shell), Err(key!("reason-no-project").into()));
     crate::common::make_project(&mut shell, &tmp.0.join("new.ew"), &[]);
-    done(
-        &mut shell,
-        "page.new",
-        json!({"folio": "101", "type": "multi_line", "title": "Power"}),
-    );
     assert_eq!(shell.parts_list_folio(), None);
-    assert_eq!((meta.enabled)(&shell), Err(key!("reason-no-parts-list").into()));
+    assert_eq!((meta.enabled)(&shell), Ok(()));
+    done(&mut shell, "lists.parts", json!({}));
+    let f = common::form(&shell);
+    assert_eq!(f.action, "report_block.new");
+    assert_eq!(f.fields[0].value, "parts_list");
+
+    let tmp = Tmp::new("h40-noparts-headless");
+    let mut shell = tmp.empty_shell(Mode::Headless);
+    crate::common::make_project(&mut shell, &tmp.0.join("new.ew"), &[]);
+    let ew_viewmodel::shell::Outcome::Refused { reason } = shell.dispatch("lists.parts", &json!({})) else {
+        panic!("headless, there is no form to lead to")
+    };
     assert_eq!(
-        strings::text(key!("reason-no-parts-list")),
-        "The project has no parts list: it needs a parts list report block"
+        strings::render(&reason),
+        "The project has no parts list yet: Report… on the Output tab makes one"
     );
-    assert_eq!(
-        refused(&mut shell, "lists.parts", json!({})),
-        "reason-no-parts-list"
+}
+
+/// Every button of the Output tab's Lists group is on show and pressable in a new project that has none of its lists
+/// yet: none is greyed because its list does not exist.
+#[test]
+fn the_lists_buttons_are_pressable_before_their_lists_exist() {
+    let tmp = Tmp::new("lists-pressable");
+    let mut shell = tmp.empty_shell(Mode::Gui);
+    crate::common::make_project(&mut shell, &tmp.0.join("new.ew"), &[]);
+    let lists: Vec<_> = actions::ACTIONS
+        .iter()
+        .filter(|m| m.placement.is_some_and(|p| p.group == ew_viewmodel::command_bar::Group::Lists))
+        .collect();
+    assert!(
+        lists.iter().any(|m| m.id == "report_block.wire_standard"),
+        "Wire colours and sizes is a button of Lists"
     );
+    for meta in lists {
+        assert_eq!((meta.enabled)(&shell), Ok(()), "{}", meta.id);
+    }
 }
 
 /// "the command ends with the BOM's first page fitted in the canvas and its row selected in the page

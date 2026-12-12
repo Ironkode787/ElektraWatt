@@ -176,7 +176,6 @@ reason-bar-needs-project = De opdrachtbalk toont haar opdrachten als er een proj
 reason-no-missing-recent = elk project in de lijst is gevonden
 reason-no-tag-proposal = Geen geweigerde kenmerkwijziging heeft een voorstel om te aanvaarden
 reason-no-pages = Het project heeft geen pagina's
-reason-no-parts-list = Het project heeft geen stuklijst: daarvoor is een rapportblok voor de stuklijst nodig
 reason-no-list = Het project heeft nog geen { $p0 }: Rapport… op het tabblad Uitvoer maakt er een
 reason-no-wire-profile = Dit project heeft nog geen aderkleur- of aderdoorsnedeprofiel: stel er een in bij Projecteigenschappen.
 reason-no-cover-page = Dit project heeft nog geen voorpagina: voeg een Titelblad toe of kies Aparte rapportpagina.

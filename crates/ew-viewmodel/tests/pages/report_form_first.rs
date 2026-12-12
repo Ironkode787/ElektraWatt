@@ -18,6 +18,17 @@ fn report_opens_on_the_parts_list_and_cable_list_finds_the_cable_overview() {
     let kind = &form(&s).fields[0];
     assert_eq!(kind.value, "parts_list");
     assert_eq!(kind.options[0].1, "Parts list", "first in the list");
+    // The kinds stand under the headings a draughtsman knows, the lists first.
+    let f = form(&s);
+    assert_eq!(
+        s.form_option_heading(&f, "kind", "parts_list").as_deref(),
+        Some("Lists")
+    );
+    assert_eq!(
+        s.form_option_heading(&f, "kind", "cable_overview_diagrams").as_deref(),
+        Some("Terminals and cables")
+    );
+    assert_eq!(s.form_option_heading(&f, "kind", "parts_summary"), None, "under Lists");
     done(&mut s, "ui.dismiss", json!({}));
 
     done(&mut s, "tools.palette", json!({}));
@@ -83,9 +94,8 @@ fn wizard_reports_divider_and_context_menus() {
     let tree_menu = ew_viewmodel::command_bar::pages_tree_menu(&s, &front_row);
     assert!(tree_menu.iter().any(|i| i.id == "props.project"));
 
-    // Wire colour & size table… embeds on the cover page; asked again, for any place, it makes no second table but
-    // goes to the one there is and says where it is.
-    done(&mut s, "report_block.wire_standard", json!({ "place": "cover" }));
+    // The sample holds the wire colour and size table the company standard gives it; asked for, for any place, the
+    // action makes no second table but goes to the one there is and says where it is.
     done(
         &mut s,
         "report_block.wire_standard",
@@ -93,7 +103,7 @@ fn wizard_reports_divider_and_context_menus() {
     );
     assert_eq!(
         common::toast(&s),
-        "The wire colour and size table is on the cover page."
+        "The wire colour and size table is on page 3."
     );
     assert!(!s.page_labels().iter().any(|l| l == "955"));
 
@@ -372,6 +382,29 @@ fn report_kind_hover_tooltips_exist_in_english_and_dutch() {
             );
         }
     }
+}
+
+/// A blank project (no colour or size profile) keeps Wire colours and sizes on show; pressed, the toast says there is
+/// no profile yet and offers Project properties, where the profiles are set.
+#[test]
+fn wire_standard_without_a_profile_offers_the_way_to_set_one() {
+    let tmp = Tmp::new("wire-std-no-profile");
+    let mut s = tmp.empty_shell(Mode::Gui);
+    common::make_project(&mut s, &tmp.0.join("new.ew"), &[]);
+    let meta = ew_viewmodel::actions::find("report_block.wire_standard").expect("registered");
+    assert_eq!((meta.enabled)(&s), Ok(()));
+    assert_eq!(
+        common::refused(&mut s, "report_block.wire_standard", json!({})),
+        "reason-no-wire-profile"
+    );
+    let toast = s.toast().cloned().expect("a toast");
+    assert_eq!(toast.actions(), ["project_properties"]);
+    assert_eq!(toast.label("project_properties"), "Project properties");
+    done(
+        &mut s,
+        "notifications.run",
+        json!({"entry": toast.serial, "action": "project_properties"}),
+    );
 }
 
 #[test]

@@ -938,7 +938,7 @@ fn the_dialog_describes_itself() {
         &lines[at + 1..],
         [
             "  field \"Folio\": \"A1\"",
-            "  field \"Type\": \"multi_line\"",
+            "  field \"Type\": \"Multi-line\"",
             "  field \"Title\": \"\"",
             "  field \"Section number\": \"\"",
             "  field \"Place\": \"After 1\"",
@@ -1092,5 +1092,51 @@ fn an_invalid_parameter_names_its_field_in_words_on_every_path() {
     );
     let form = common::form(&shell);
     assert_eq!(form.error.as_deref(), Some(message.as_str()));
+    shell.shutdown();
+}
+
+/// New page…'s Type offers the lists as well as the pages, each group under its heading; a list chosen hides the
+/// page's own fields, proposes the folio after the last page, says what the list is, and Create makes it as Report
+/// block… does.
+#[test]
+fn new_page_makes_a_list_chosen_as_its_type() {
+    let tmp = Tmp::new("pagenew-list");
+    let mut shell = new_project(&tmp, Mode::Gui);
+    done(&mut shell, "page.new", json!({}));
+    let form = common::form(&shell);
+    let types = &form.fields.iter().find(|f| f.name == "type").unwrap().options;
+    let heading = |value: &str| shell.form_option_heading(&form, "type", value);
+    assert_eq!(heading(&types[0].0).as_deref(), Some("Pages"));
+    assert_eq!(heading(&types[1].0), None, "one heading per group");
+    assert!(types.iter().any(|(v, w)| v == "parts_list" && w == "Parts list"));
+    // The parts list leads the lists; every group stands together, so each heading is shown once.
+    assert_eq!(heading("parts_list").as_deref(), Some("Lists"));
+    let shown: Vec<String> = types.iter().filter_map(|(v, _)| heading(v)).collect();
+    assert!(shown.iter().any(|h| h == "Workshop"), "{shown:?}");
+    let once: std::collections::BTreeSet<&String> = shown.iter().collect();
+    assert_eq!(once.len(), shown.len(), "a heading twice: {shown:?}");
+
+    shell.set_form_field("type", "parts_list");
+    let form = common::form(&shell);
+    assert!(!form.shows("section") && !form.shows("place") && form.shows("folio"));
+    assert_eq!(
+        shell.form_note(&form, "type").unwrap(),
+        "Lists every device instance that carries a part, with its tag, manufacturer, and order number."
+    );
+    let folio = form.fields.iter().find(|f| f.name == "folio").unwrap().value.clone();
+    let after: u32 = shell
+        .page_labels()
+        .iter()
+        .filter_map(|l| l.parse::<u32>().ok())
+        .max()
+        .unwrap()
+        + 1;
+    assert_eq!(folio, after.to_string(), "after the last page");
+    assert_eq!(shell.submit_form(), Outcome::Done);
+    assert!(shell.dialog().is_none(), "the form closed");
+    let made = shell.recorded_commands().last().expect("a command").clone();
+    assert_eq!(made.cmd, "report_block.create");
+    assert_eq!(made.params["source"]["kind"], "parts_list");
+    assert_eq!(made.params["first_folio"], json!(after));
     shell.shutdown();
 }

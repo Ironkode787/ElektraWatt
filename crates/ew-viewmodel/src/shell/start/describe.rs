@@ -233,11 +233,7 @@ impl Area<State> {
         };
         lines.push(format!(
             "  preview \"{}\": {preview}",
-            strings::text(if w.preview_is_cover() {
-                key!("wizard-preview-cover")
-            } else {
-                key!("wizard-preview-page")
-            })
+            strings::text(w.example_page().label_key())
         ));
         if w.finished_dir().is_some() {
             // The template is written; what is left is Close.

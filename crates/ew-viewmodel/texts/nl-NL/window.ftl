@@ -94,6 +94,7 @@ pane-page-view = Paginaweergave
 pane-properties = Eigenschappen
 bar-lists-parts = Stuklijst
 bar-lists-order = Bestellijst
+bar-lists-wire-table = Aderkleuren en doorsneden
 bar-lists-wires = Draadlijst
 bar-package = Pakket
 bar-lists-assembly = Montagelijsten

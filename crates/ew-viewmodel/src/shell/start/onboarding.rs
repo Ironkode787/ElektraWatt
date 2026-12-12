@@ -459,10 +459,9 @@ impl Area<State> {
             return Outcome::refused(key!("reason-no-wizard"));
         };
         if field == "preview" {
-            match value.as_str() {
-                "cover" => w.preview_cover = true,
-                "page" => w.preview_cover = false,
-                _ => return failed(key!("error-bad-param"), &["value"]),
+            match crate::wizard::ExamplePage::from_word(&value) {
+                Some(example) => w.example = example,
+                None => return failed(key!("error-bad-param"), &["value"]),
             }
             return Outcome::Done;
         }

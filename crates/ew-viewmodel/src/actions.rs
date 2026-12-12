@@ -726,10 +726,18 @@ pub static ACTIONS: &[ActionMeta] = &JOINED;
 pub use ew_signature::ParamSpec;
 
 /// The words of the closed set a signature names as `enum(@<name>)`: a set of [`crate::shell::choices`] by its name,
-/// the command bar's tabs (`TABS`) or the navigators (`NAVIGATORS`), in their order; `None` for another name.
+/// the command bar's tabs (`TABS`), the navigators (`NAVIGATORS`) or New page…'s types (`NEW_PAGE_TYPES`: the page
+/// types, then the lists Report block… offers), in their order; `None` for another name.
 fn named_set(name: &str) -> Option<Vec<&'static str>> {
     match name {
         "TABS" => Some(crate::command_bar::Tab::ALL.iter().map(|t| t.word()).collect()),
+        "NEW_PAGE_TYPES" => Some(
+            crate::shell::PAGE_TYPES
+                .iter()
+                .copied()
+                .chain(ew_api::output::page_report_kinds())
+                .collect(),
+        ),
         "NAVIGATORS" => Some(crate::navigators::NavKind::ALL.iter().map(|k| k.word()).collect()),
         _ => crate::shell::choices::by_name(name).map(|c| c.values().to_vec()),
     }

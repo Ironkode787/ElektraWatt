@@ -79,3 +79,11 @@ pub const STANDARD_REPORT_LAYOUT: [(ReportKind, u32, Key<'static>); 9] = [
         key!("wizard-title-revision-overview"),
     ),
 ];
+
+/// The wire colour and size table the standard layout adds where the standard has a colour or a size profile
+/// (doc 16 section 9.2, step 9): on a page of its own after the table of contents, in the front matter.
+pub const STANDARD_WIRE_TABLE: (ReportKind, u32, Key<'static>) = (
+    ReportKind::ProfileTables,
+    3,
+    key!("wizard-title-profile-tables"),
+);
