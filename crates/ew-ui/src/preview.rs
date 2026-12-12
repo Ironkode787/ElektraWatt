@@ -966,9 +966,9 @@ pub fn show(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
             // A question card (the paste choice) previews nothing: its head is the command alone,
             // with no "Preview:" and no revision.
             let title = if choice {
-                command.to_owned()
+                command.to_string()
             } else {
-                strings::format(key!("preview-title"), &[command])
+                strings::format(key!("preview-title"), &[&command])
             };
             let response = ui.label(crate::components::body_strong(&t, &title));
             let mut header = if choice {
@@ -976,7 +976,7 @@ pub fn show(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
             } else {
                 strings::format(
                     key!("preview-header"),
-                    &[command, &card.preview.base_rev.to_string()],
+                    &[&command, &card.preview.base_rev.to_string()],
                 )
             };
             if status == CardStatus::Stale {

@@ -188,7 +188,11 @@ as-built "[stale]" text; the summary line in `type.small` `color.text.secondary`
 (Secondary) right-aligned.
 
 **The Preview tab** (bottom dock): a header row with the title, revision and badge at the left and Apply and Cancel at
-the right, so the actions stay visible above long lists (the tab draws them under the summary); the summary line under
+the right, so the actions stay visible above long lists (the tab draws them under the summary); the title names what the
+card previews, and **a table card is named by its gesture** ("Preview: Paste", "Preview: Fill down", "Preview: Pattern
+fill", "Preview: Clear", "Voorbeeld: plakken" in Dutch), not by the one command all of them run; **a gesture that cannot
+run is a refusal**, not a failure: under its title stands the reason as a sentence ("No cell can be applied."), never
+"failed: …" (`Card::failed_lead`); the summary line under
 it ("12 items · 4 tags · 6 cross-reference texts · 3 pages", a count of none left out, as
 in the cards' lines; an import's created and skipped counts); then the
 lists **Changes (the records it writes, as many as the status bar's "n changes wait for Apply"), Tags,

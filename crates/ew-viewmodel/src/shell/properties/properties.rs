@@ -459,7 +459,7 @@ impl Area<State> {
                 .card
                 .take_if(|c| matches!(c.origin, CardOrigin::Properties(_)))
             {
-                let text = strings::format(key!("toast-preview-left"), &[card.command()]);
+                let text = strings::format(key!("toast-preview-left"), &[&card.command()]);
                 self.notify(text, false);
             }
             self.property_grid.row = None;

@@ -8,6 +8,7 @@ use ew_api::commands::{RenumberDevices, RenumberPages};
 use ew_api::{AnyCommand, MacroConflict};
 
 use super::*;
+use crate::navigators::table::GestureKindText as _;
 use crate::shell::CardOrigin;
 
 /// An edit compiled into a command, kept with the card so that a stale card can be checked and rebuilt.
@@ -547,22 +548,28 @@ impl Card {
     }
 
     /// What the card's title names (`Preview: <it>`): the command's title, but for a route card the button that opened
-    /// it, Route (the window check's C3).
-    pub fn command(&self) -> &str {
+    /// it, Route (the window check's C3), and for a table card the gesture ("Paste", "Fill down"): the command it runs
+    /// is the same few for every gesture, and a gesture that cannot run has none.
+    pub fn command(&self) -> std::borrow::Cow<'_, str> {
+        use std::borrow::Cow::{Borrowed, Owned};
         match &self.origin {
-            CardOrigin::Route { .. } => strings::text(key!("action-layout-route")),
-            CardOrigin::Cabinet(origin) => origin
-                .command()
-                .unwrap_or_else(|| strings::command_title(&self.preview.name)),
-            CardOrigin::Wires(_) => strings::text(key!("wires-renumber-title")),
-            _ => strings::command_title(&self.preview.name),
+            CardOrigin::Route { .. } => Borrowed(strings::text(key!("action-layout-route"))),
+            CardOrigin::Cabinet(origin) => Borrowed(
+                origin
+                    .command()
+                    .unwrap_or_else(|| strings::command_title(&self.preview.name)),
+            ),
+            CardOrigin::Wires(_) => Borrowed(strings::text(key!("wires-renumber-title"))),
+            CardOrigin::Table { gesture } => Owned(strings::sentence_start(gesture.kind.word()).into_owned()),
+            _ => Borrowed(strings::command_title(&self.preview.name)),
         }
     }
 
     /// The lead line of a failed card (doc 16a P3, words not IDs) and the rule code that may follow it
     /// in secondary text; `None` while the preview stands. A macro card leads with a sentence that says what blocks
-    /// the apply and how many conflicts its list shows (the list is the detail, so the lead never repeats a row); the
-    /// other cards keep `card-failed` with the command's message.
+    /// the apply and how many conflicts its list shows (the list is the detail, so the lead never repeats a row); a
+    /// table card, whose gesture cannot run, with its reason alone; the other cards keep `card-failed` with the
+    /// command's message.
     pub fn failed_lead(&self) -> Option<FailedLead> {
         let refusal = self.preview.result.as_ref().err()?;
         let message = refusal.sentence(&self.preview.command);
@@ -570,6 +577,13 @@ impl Card {
         if matches!(self.origin, CardOrigin::PasteVersions(_)) {
             return Some(FailedLead {
                 text: strings::text(key!("card-paste-versions-title")).to_owned(),
+                rule: None,
+            });
+        }
+        // A gesture of a table that cannot run is refused, not failed: its reason, as the sentence it is.
+        if matches!(self.origin, CardOrigin::Table { .. }) {
+            return Some(FailedLead {
+                text: strings::sentence_start(&message).into_owned(),
                 rule: None,
             });
         }

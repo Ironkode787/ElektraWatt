@@ -979,15 +979,17 @@ pub fn card_summary(shell: &Whole) -> Option<String> {
             c.counts_line()
         ));
     }
-    if let Some(message) = card.preview.refusal_words() {
-        return Some(strings::format(key!("card-failed"), &[&message]));
+    // A failed card's lead as the window shows it (a table card's gesture that cannot run: its reason alone).
+    if let Some(lead) = card.failed_lead() {
+        return Some(lead.text);
     }
     Some(match &card.origin {
         CardOrigin::Properties(_) => crate::properties::card_line(card),
         CardOrigin::Find { .. } => crate::properties::find_line(card),
         CardOrigin::Reorder { notices } => crate::properties::reorder_line(card, notices),
         CardOrigin::QuickFix { .. } => crate::properties::fix_line(card),
-        // The Preview tab's title (a table card's gesture title) and its summary line, as the window shows them.
+        // The Preview tab's title (a table card's gesture title with its counts, as its pane's card has it) and its
+        // summary line, as the window shows them.
         CardOrigin::Bulk { .. }
         | CardOrigin::Table { .. }
         | CardOrigin::Parts(_)
@@ -1000,7 +1002,7 @@ pub fn card_summary(shell: &Whole) -> Option<String> {
         | CardOrigin::Pages(_) => format!(
             "{} · {}",
             shell.table_gesture().map_or_else(
-                || strings::format(key!("preview-title"), &[card.command()]),
+                || strings::format(key!("preview-title"), &[&card.command()]),
                 |g| g.title()
             ),
             shell.preview_summary().unwrap_or_default()
