@@ -1226,7 +1226,12 @@ impl Draft {
         }
         sections.iter().find_map(|s| {
             let (_, _, key) = layout.iter().find(|(_, folio, _)| *folio == s.first)?;
-            Some(words(key!("wizard-error-sections-divider"), s, title(*key).into(), None))
+            Some(words(
+                key!("wizard-error-sections-divider"),
+                s,
+                title(*key).into(),
+                None,
+            ))
         })
     }
 
@@ -2358,7 +2363,10 @@ mod tests {
         for (_, folio, title) in &STANDARD_REPORT_LAYOUT[1..] {
             let words = refused_words(&mut d, "sections", &format!("9 {folio}-999 Lists"));
             let name = strings::text(*title).replace(" {n}", "");
-            assert!(words.contains(&format!("folio {folio}, the first page of the report {name}")), "{words}");
+            assert!(
+                words.contains(&format!("folio {folio}, the first page of the report {name}")),
+                "{words}"
+            );
         }
         // A section that holds the blocks after its divider takes them in, as the standard's own section 9 does.
         d.set("sections", "1 100-199 Power\n9 900-999 Lists").unwrap();

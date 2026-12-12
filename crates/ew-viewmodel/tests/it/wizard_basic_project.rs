@@ -221,7 +221,11 @@ fn sections_the_wizard_allows_are_built_by_create() {
     for (choice, fields) in [
         (
             "no-profile",
-            &[("colour", "default"), ("size", "default"), ("sections", "1 3-99 Power")][..],
+            &[
+                ("colour", "default"),
+                ("size", "default"),
+                ("sections", "1 3-99 Power"),
+            ][..],
         ),
         ("profile", &[("sections", "1 4-99 Power")][..]),
     ] {
@@ -231,10 +235,18 @@ fn sections_the_wizard_allows_are_built_by_create() {
         );
         done(&mut shell, "tools.company_standard", json!({}));
         for (field, value) in fields {
-            done(&mut shell, "wizard.set", json!({ "field": field, "value": value }));
+            done(
+                &mut shell,
+                "wizard.set",
+                json!({ "field": field, "value": value }),
+            );
         }
         let basic = tmp.0.join(format!("company-{choice}.ew"));
-        done(&mut shell, "wizard.finish", json!({ "dir": basic.to_string_lossy() }));
+        done(
+            &mut shell,
+            "wizard.finish",
+            json!({ "dir": basic.to_string_lossy() }),
+        );
         shell.shutdown();
         let sections: Vec<Value> = records(&basic, &["structure.jsonl"])
             .into_iter()
