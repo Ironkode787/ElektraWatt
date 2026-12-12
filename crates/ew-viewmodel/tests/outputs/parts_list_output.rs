@@ -122,7 +122,7 @@ fn the_lists_and_workshop_buttons_make_nothing_in_a_read_only_project() {
             let action = f.action;
             let form = actions::find(action).expect("registered");
             assert_eq!((form.enabled)(&shell), Ok(()), "{} opened {action}", meta.id);
-            done(&mut shell, action, json!({"cancel": true}));
+            done(&mut shell, "ui.dismiss", json!({}));
         }
         if let ew_viewmodel::shell::Outcome::Refused { reason } = out {
             assert_eq!(strings::render(&reason), read_only, "{}", meta.id);
