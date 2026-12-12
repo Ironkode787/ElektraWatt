@@ -844,6 +844,7 @@ fn link_chip(ui: &mut Ui, text: &str) -> egui::Response {
         .rect_filled(rect, theme::radius(t.radius_sm), t.accent_subtle.color32());
     ui.painter()
         .galley(rect.center() - galley.size() / 2.0, galley, t.accent.color32());
+    components::focus_ring(ui, &response, t.radius_sm);
     response.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 

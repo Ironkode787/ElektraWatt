@@ -205,7 +205,7 @@ pub fn show(
                 ui.horizontal_wrapped(|ui| {
                     ui.spacing_mut().item_spacing.x = crate::theme::current(ui.ctx()).space_4;
                     for b in &links {
-                        if ui.link(&b.label).clicked() {
+                        if crate::components::link(ui, egui::Link::new(&b.label)).clicked() {
                             link_clicked = Some(b.answer.clone());
                         }
                     }
@@ -629,7 +629,6 @@ fn form_fields(
                 if std::mem::take(&mut first_control) {
                     combo.request_focus();
                 }
-                crate::components::focus_ring(ui, &combo, t.radius_md);
             } else if f.choices.is_empty() {
                 let mut text = f.value.clone();
                 let edit = ui
@@ -675,7 +674,6 @@ fn form_fields(
                 if std::mem::take(&mut first_control) {
                     combo.request_focus();
                 }
-                crate::components::focus_ring(ui, &combo, t.radius_md);
             }
         });
         // A field's line under it, in the field column, `type.small` secondary (doc 16a

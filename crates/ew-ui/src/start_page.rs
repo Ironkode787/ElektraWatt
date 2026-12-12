@@ -262,8 +262,7 @@ fn group(ui: &mut Ui, t: &Tokens, heading: &str, rows: impl FnOnce(&mut Ui)) {
 
 /// A link: `text` in `color.accent`, the hover overlay of a link.
 fn link(ui: &mut Ui, t: &Tokens, text: &str) -> bool {
-    ui.link(components::styled(text, &t.type_body, t.accent))
-        .clicked()
+    components::link(ui, egui::Link::new(components::styled(text, &t.type_body, t.accent))).clicked()
 }
 
 /// The heading row over the list: the heading in `type.display`, Open… and New project… at its right.
@@ -518,13 +517,15 @@ fn list_column(
                     let _ = named.tip(&paths);
                 }
                 ui.label(components::small_tertiary(&t, "\u{b7}"));
-                if ui
-                    .link(components::styled(
+                if components::link(
+                    ui,
+                    egui::Link::new(components::styled(
                         strings::text(key!("start-recent-remove")),
                         &t.type_small,
                         t.accent,
-                    ))
-                    .clicked()
+                    )),
+                )
+                .clicked()
                 {
                     events.push(Event::Action("file.recent_forget", Value::Null));
                 }

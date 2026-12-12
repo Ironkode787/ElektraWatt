@@ -1096,7 +1096,7 @@ fn short_sheet(ui: &mut Ui, shell: &ShellModel, editor: &SymbolEditor, events: &
         ui.add_space(t.space_1);
         ui.add(egui::Label::new(crate::components::small_secondary(&t, line.as_str())).wrap());
         let link = egui::Link::new(crate::components::styled(&back, &t.type_small, t.accent));
-        if ui.add(link).clicked() {
+        if crate::components::link(ui, link).clicked() {
             action(events, "symbol.reset_pins", json!({}));
         }
     }

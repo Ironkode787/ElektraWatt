@@ -782,11 +782,14 @@ fn severity_pill(ui: &mut Ui, t: &Tokens, word: &str) {
 
 /// Paints the "Rule page" link button.
 fn rule_page_link(ui: &mut Ui, t: &Tokens, events: &mut Vec<Event>) {
-    let link = ui.add(egui::Link::new(components::styled(
-        strings::text(key!("messages-rule-page")),
-        &t.type_small,
-        t.accent,
-    )));
+    let link = components::link(
+        ui,
+        egui::Link::new(components::styled(
+            strings::text(key!("messages-rule-page")),
+            &t.type_small,
+            t.accent,
+        )),
+    );
     if link.clicked() {
         events.push(Event::Action(
             "ui.focus",
@@ -818,6 +821,7 @@ fn small_action_link(
                 .color(colour.color32()),
         ),
     );
+    components::focus_ring(ui, &link, t.radius_sm);
     match reason {
         Some(r) => link.disabled_tip(r),
         None => link,

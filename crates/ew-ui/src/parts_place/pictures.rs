@@ -186,9 +186,11 @@ fn on_a_bus_page(
                     ));
                 }
                 if bus.own
-                    && ui
-                        .link(strings::text(key!("parts-use-program-bus-symbol")))
-                        .clicked()
+                    && crate::components::link(
+                        ui,
+                        egui::Link::new(strings::text(key!("parts-use-program-bus-symbol"))),
+                    )
+                    .clicked()
                 {
                     events.push(Event::Action(
                         "parts.field",

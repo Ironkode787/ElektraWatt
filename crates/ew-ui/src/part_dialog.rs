@@ -188,7 +188,7 @@ pub(crate) fn chooser(
                         } else {
                             (strings::text(key!("part-choose-only-fits")).to_owned(), true)
                         };
-                        if ui.link(said).clicked() {
+                        if crate::components::link(ui, egui::Link::new(said)).clicked() {
                             set_active(&ctx, None);
                             events.push(Event::Action("part.search", json!({ "fits": fits })));
                         }
@@ -630,7 +630,7 @@ fn what_follows(
             if let Some(instead) = &w.add_instead {
                 ui.add_space(t.space_1);
                 let link = egui::Link::new(crate::components::styled(instead, &t.type_small, t.accent));
-                if ui.add(link).clicked() {
+                if crate::components::link(ui, link).clicked() {
                     events.push(Event::Action("part.pick", json!({ "index": i + 1, "add": true })));
                 }
             }

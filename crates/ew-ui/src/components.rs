@@ -237,6 +237,8 @@ pub(crate) fn choice<R>(
         .height(room.max(t.size_control * 4.0))
         .show_ui(ui, list);
     let id = shown.response.id;
+    // The keyboard focus ring of a button (doc 16a §6.1), wherever the choice list stands.
+    focus_ring(ui, &shown.response, t.radius_md);
     let open = egui::ComboBox::is_open(ui.ctx(), id);
     let was = ui
         .ctx()
@@ -384,6 +386,15 @@ pub(crate) fn focus_ring(ui: &Ui, response: &Response, radius: f32) {
         theme::stroke(t.focus_width, t.focus),
         kind,
     );
+}
+
+/// A link (doc 16a §6.8: text in `color.accent`, underlined on hover): `link` added, with the focus ring a button
+/// shows while it has the keyboard.
+pub(crate) fn link(ui: &mut Ui, link: egui::Link) -> Response {
+    let response = ui.add(link);
+    let radius = tokens(ui).radius_sm;
+    focus_ring(ui, &response, radius);
+    response
 }
 
 /// A button of `kind` labelled `label`, `size.control` high, `radius.md`; `min_width` is 72 px in dialogs (0

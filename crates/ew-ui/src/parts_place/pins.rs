@@ -135,9 +135,11 @@ pub(super) fn connections_table(
         );
         if editable
             && d.drawn_as_pieces()
-            && ui
-                .link(strings::text(key!("parts-connections-name-pins")))
-                .clicked()
+            && crate::components::link(
+                ui,
+                egui::Link::new(strings::text(key!("parts-connections-name-pins"))),
+            )
+            .clicked()
         {
             super::symbols::ask_first_empty_pin(ui.ctx());
         }

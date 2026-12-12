@@ -91,7 +91,7 @@ pub(crate) fn what_selector(
                             .find(|k| k.key == main_pole_key)
                             .map(|k| strings::render(&k.words))
                             .unwrap_or_else(|| main_pole_key.to_owned());
-                        if ui.link(no_words).clicked() {
+                        if components::link(ui, egui::Link::new(no_words)).clicked() {
                             picked = Some(main_pole_key.to_owned());
                             close = true;
                         }

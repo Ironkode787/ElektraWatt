@@ -1199,7 +1199,7 @@ fn table(
             ui.scope(|ui| match &p.page {
                 Some(folio) => {
                     let label = strings::format(key!("rack-page"), &[folio]);
-                    let link = ui.add(egui::Link::new(small(t, label, t.accent)));
+                    let link = crate::components::link(ui, egui::Link::new(small(t, label, t.accent)));
                     if link.clicked() {
                         events.push(Event::Action("nav.show", json!({ "record": device.to_string() })));
                     }
@@ -1207,7 +1207,7 @@ fn table(
                 None if matches!(p.cursor, StationCursor::Position { .. }) => {}
                 None => {
                     let label = strings::text(key!("rack-draw-on-page"));
-                    let draw = ui.add(egui::Link::new(small(t, label, t.accent)));
+                    let draw = crate::components::link(ui, egui::Link::new(small(t, label, t.accent)));
                     let draw_name = format!("{label} {}", p.tag);
                     draw.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Link, true, &draw_name));
                     page_menu(
@@ -1233,7 +1233,7 @@ fn table(
 fn choose_part(ui: &mut Ui, shell: &ShellModel, p: &Place, events: &mut Vec<Event>) {
     let t = theme::current(ui.ctx());
     let label = strings::text(key!("rack-choose-part"));
-    let button = ui.add(egui::Link::new(small(&t, label, t.accent)));
+    let button = crate::components::link(ui, egui::Link::new(small(&t, label, t.accent)));
     let name = format!("{label} {}", p.tag);
     button.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Link, true, &name));
     if button.clicked() {
@@ -1446,7 +1446,7 @@ fn channels(
         if let Some(target) = c.target {
             in_cell(ui, wired, |ui| {
                 ui.scope(|ui| {
-                    let link = ui.add(egui::Link::new(small(t, c.wired.clone(), t.accent)));
+                    let link = crate::components::link(ui, egui::Link::new(small(t, c.wired.clone(), t.accent)));
                     let name = strings::format(key!("rack-channel-goto"), &[&c.wired]);
                     link.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Link, true, &name));
                     if link.clicked() {
@@ -1563,11 +1563,10 @@ fn todo(ui: &mut Ui, t: &Tokens, shell: &ShellModel, shown: &StationShown, event
         if let Some(TodoFix::OwnPages { pages, .. }) = &item.fix {
             ui.horizontal(|ui| {
                 ui.add_space(t.icon_sm + ui.spacing().item_spacing.x);
-                let one = ui.add(egui::Link::new(small(
-                    t,
-                    strings::text(key!("rack-draw-one-page")),
-                    t.accent,
-                )));
+                let one = crate::components::link(
+                    ui,
+                    egui::Link::new(small(t, strings::text(key!("rack-draw-one-page")), t.accent)),
+                );
                 let next =
                     |folio: &str| Event::Action("plc.rack_next", json!({ "step": "draw", "folio": folio }));
                 page_menu(t, &one, pages, next, events);

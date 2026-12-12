@@ -50,16 +50,15 @@ pub(crate) fn body(ui: &mut Ui, d: &ReworkDialog, events: &mut Vec<Event>) {
             Against::Nothing => String::new(),
         };
         if !d.releases.is_empty() {
-            egui::ComboBox::from_id_salt("rework-compare-with")
-                .selected_text(&chosen)
-                .show_ui(ui, |ui| {
-                    for (i, (release, words)) in d.releases.iter().enumerate() {
-                        let on = d.against == Against::Release(i);
-                        if ui.selectable_label(on, words).clicked() && !on {
-                            events.push(Event::Action("rework.show", json!({ "revision": release.label })));
-                        }
+            let combo = egui::ComboBox::from_id_salt("rework-compare-with").selected_text(&chosen);
+            components::choice(ui, combo, |ui| {
+                for (i, (release, words)) in d.releases.iter().enumerate() {
+                    let on = d.against == Against::Release(i);
+                    if ui.selectable_label(on, words).clicked() && !on {
+                        events.push(Event::Action("rework.show", json!({ "revision": release.label })));
                     }
-                });
+                }
+            });
         }
         if ui.button(strings::text(key!("rework-archive-file"))).clicked() {
             events.push(Event::Action("rework.archive", json!({})));

@@ -294,9 +294,11 @@ fn review(ui: &mut Ui, shell: &ShellModel, wizard: &Wizard, events: &mut Vec<Eve
                 }
             });
             if !finished
-                && ui
-                    .link(components::styled(change, &t.type_small, t.accent))
-                    .clicked()
+                && components::link(
+                    ui,
+                    egui::Link::new(components::styled(change, &t.type_small, t.accent)),
+                )
+                .clicked()
             {
                 events.push(Event::Action("wizard.goto", json!({ "step": step.index() })));
             }

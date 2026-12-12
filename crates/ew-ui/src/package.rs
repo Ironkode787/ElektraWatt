@@ -167,7 +167,7 @@ fn goes_in(ui: &mut Ui, t: &Tokens, d: &PackageDialog, events: &mut Vec<Event>) 
             cell(ui, w3, |ui| {
                 if !labels {
                     ui.add(egui::Label::new(components::body_secondary(t, &r.form)).wrap());
-                } else if ui.link(change).clicked() {
+                } else if components::link(ui, egui::Link::new(change)).clicked() {
                     events.push(Event::Action("labels.columns", json!({})));
                 }
             });
@@ -184,7 +184,7 @@ fn goes_in(ui: &mut Ui, t: &Tokens, d: &PackageDialog, events: &mut Vec<Event>) 
                         ui.add(egui::Label::new(components::small_secondary(t, &lack.text)).wrap());
                     });
                 });
-                if ui.link(&lack.offer).clicked() {
+                if components::link(ui, egui::Link::new(&lack.offer)).clicked() {
                     events.push(Event::Action(lack.action.0, lack.action.1.clone()));
                 }
             });
@@ -218,7 +218,9 @@ fn before(ui: &mut Ui, t: &Tokens, d: &PackageDialog, events: &mut Vec<Event>) {
         };
         icon(ui, t, glyph, colour);
         ui.label(components::body(t, &d.ready));
-        if !d.clean && ui.link(strings::text(key!("package-open-messages"))).clicked() {
+        if !d.clean
+            && components::link(ui, egui::Link::new(strings::text(key!("package-open-messages")))).clicked()
+        {
             events.push(Event::Action("package.messages", json!({})));
         }
     });
@@ -281,7 +283,7 @@ fn finding(ui: &mut Ui, t: &Tokens, f: &PackageFinding, events: &mut Vec<Event>)
                 } else {
                     key!("package-show")
                 };
-                if ui.link(strings::text(word)).clicked() {
+                if components::link(ui, egui::Link::new(strings::text(word))).clicked() {
                     events.push(Event::Action(
                         "package.show_finding",
                         json!({ "key": f.key, "on": !f.shown }),
