@@ -68,12 +68,20 @@ pub(crate) fn note_pane(ctx: &Context, focus: Focus, rect: Rect, node: Option<Id
 }
 
 /// A pane's own node (the focusable widget the window gives egui's keyboard focus to while the shell's focus is the
-/// pane): notes the pane for [`reconcile`] and draws the pane's ring while the node holds egui's focus.
+/// pane): notes the pane for [`reconcile`] and draws the pane's ring while the node holds egui's focus. The ring is
+/// painted over the pane, on a layer above the panes: the canvas paints its page after its node, which would cover it.
 pub(crate) fn pane(ui: &Ui, shell: &ShellModel, focus: Focus, node: &Response) {
     note_pane(ui.ctx(), focus, node.rect, Some(node.id));
-    if shell.focus() == Some(focus) && shell.dialog().is_none() && visible(ui.ctx()) {
-        let radius = components::tokens(ui).radius_sm;
-        components::focus_ring(ui, node, radius);
+    if node.has_focus() && shell.focus() == Some(focus) && shell.dialog().is_none() && visible(ui.ctx()) {
+        let t = components::tokens(ui);
+        ui.ctx()
+            .layer_painter(egui::LayerId::new(egui::Order::Middle, Id::unique("focus-pane-ring")))
+            .rect_stroke(
+                node.rect,
+                crate::theme::radius(t.radius_sm),
+                crate::theme::stroke(t.focus_width, t.focus),
+                egui::StrokeKind::Inside,
+            );
     }
 }
 
