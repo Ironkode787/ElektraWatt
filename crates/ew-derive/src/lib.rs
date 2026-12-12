@@ -208,8 +208,8 @@ pub use numbering::{
 };
 pub use pages::{
     GeneratedPage, Origin, PageEntry, PageKey, PageOrder, PageOrderV, PageRef, PageRefStructure, PageTitle,
-    SectionStructure, drawn_page_key, folio_label, map_ml, print_language, printed_tag, section_ranks,
-    text_in,
+    SectionStructure, drawn_page_key, folio_label, map_ml, print_language, printed_tag, printed_text,
+    section_ranks, text_in,
 };
 pub use part_text::{
     cores_text, main_part, manufacturer_copy, manufacturer_name, part_confidence, part_data_text,

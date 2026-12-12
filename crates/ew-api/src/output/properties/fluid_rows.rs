@@ -32,7 +32,7 @@ pub(super) fn fluid_line_rows(q: &Q, cx: &SheetCx<'_>, targets: &[Uuid]) -> Vec<
     let name = |m: Id<Medium>| {
         media
             .get(m)
-            .map(|m| m.name.neutral_or_first().unwrap_or_default().to_owned())
+            .map(|m| ew_derive::printed_text(q, &m.name).to_owned())
             .unwrap_or_default()
     };
     let nets = q.get::<FluidNets>(());
@@ -238,7 +238,7 @@ pub(super) fn source_medium_row(q: &Q, cx: &SheetCx<'_>, device: Id<Device>) -> 
         RowValue::One { json, .. } => {
             let text = medium
                 .and_then(|m| media.get(m))
-                .map(|m| medium_words(m))
+                .map(|m| medium_words(q, m))
                 .unwrap_or_default();
             RowValue::One { json, text }
         }
@@ -298,7 +298,7 @@ impl Session {
         for (_, at) in ports {
             let one = medium_at(&q, at)
                 .0
-                .and_then(|m| media.get(m).map(|x| (m.as_uuid(), medium_words(x))));
+                .and_then(|m| media.get(m).map(|x| (m.as_uuid(), medium_words(&q, x))));
             if !carried.contains(&one) {
                 carried.push(one);
             }
@@ -335,13 +335,13 @@ impl Session {
     pub fn medium_text(&self, medium: Uuid) -> Option<String> {
         let q = self.query();
         let media = q.table::<ew_schema::Medium>();
-        media.get(Id::from_uuid(medium)).map(|m| medium_words(m))
+        media.get(Id::from_uuid(medium)).map(|m| medium_words(&q, m))
     }
 }
 
 /// A medium in words: its name and its nominal pressure (`Compressed air, 6 bar`).
-pub(crate) fn medium_words(m: &ew_schema::Medium) -> String {
-    let name = m.name.neutral_or_first().unwrap_or_default().to_owned();
+pub(crate) fn medium_words(q: &Q, m: &ew_schema::Medium) -> String {
+    let name = ew_derive::printed_text(q, &m.name).to_owned();
     if m.p_nom == ew_units::Dec3::ZERO {
         name
     } else {
@@ -398,7 +398,7 @@ pub(super) fn fluid_port_rows(q: &Q, device: Id<Device>) -> Vec<Built> {
                 }),
                 text: medium
                     .and_then(|m| media.get(m))
-                    .map(|m| medium_words(m))
+                    .map(|m| medium_words(q, m))
                     .unwrap_or_default(),
             };
             let mut b = derived(DerivedRow {

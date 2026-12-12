@@ -239,12 +239,7 @@ impl ParseCx for SheetCx<'_> {
                     .ok()
                     .and_then(|v| v.as_str().map(str::to_owned))
                     .unwrap_or_default(),
-                description: p
-                    .item
-                    .description
-                    .neutral_or_first()
-                    .unwrap_or_default()
-                    .to_owned(),
+                description: ew_derive::printed_text(self.q, &p.item.description).to_owned(),
             })
             .collect()
     }

@@ -57,7 +57,7 @@ impl Session {
             .table::<ew_schema::Medium>()
             .iter()
             .map(|(id, m)| {
-                let name = m.name.neutral_or_first().unwrap_or_default().to_owned();
+                let name = ew_derive::printed_text(&q, &m.name).to_owned();
                 (natural_key(&name), id.as_uuid(), name)
             })
             .collect();
@@ -244,7 +244,7 @@ pub(super) fn fluid_table(q: &Q, b: &mut Builder) {
     let mut ranked_m: Vec<(NaturalKey, Id<Medium>, String)> = media
         .iter()
         .map(|(id, m)| {
-            let name = m.name.neutral_or_first().unwrap_or_default().to_owned();
+            let name = ew_derive::printed_text(q, &m.name).to_owned();
             (natural_key(&name), id, name)
         })
         .collect();

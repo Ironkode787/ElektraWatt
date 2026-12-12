@@ -73,6 +73,12 @@ pub fn printed_tag<'a>(src: &'a MlText, lang: Option<&LangTag>) -> Option<&'a La
         .or_else(|| src.languages().next())
 }
 
+/// `src` as the project's pages print it ([`text_in`] in [`print_language`]): the one way the window reads a text a
+/// person wrote in several languages, so that a pane shows it as the page and its lists print it.
+pub fn printed_text<'a>(q: &Q, src: &'a MlText) -> &'a str {
+    text_in(src, print_language(q).as_ref())
+}
+
 /// The language a project's pages print in (doc 09 §4.7): its source language; `None` for a project that names none
 /// (the neutral text and the first language print, as before).
 pub fn print_language(q: &Q) -> Option<LangTag> {

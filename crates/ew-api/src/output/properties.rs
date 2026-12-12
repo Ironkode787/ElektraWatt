@@ -604,16 +604,18 @@ pub(crate) fn folio_of(q: &Q, page: Id<Page>) -> Option<String> {
         .map(|e| e.folio.clone())
 }
 
-/// The neutral text of a multi-language value, else its source language's, else its first.
+/// A multi-language value as the project's pages print it in its source language `source` ([`ew_derive::text_in`]:
+/// the neutral text, else that language, else English, else the first), so that Properties shows a title as the page
+/// and its lists show it.
 pub(super) fn ml_text(value: &Value, source: Option<&str>) -> String {
     match value {
         Value::String(s) => s.clone(),
-        Value::Object(m) => source
-            .and_then(|s| m.get(s))
-            .or_else(|| m.values().next())
-            .and_then(Value::as_str)
-            .unwrap_or("")
-            .to_owned(),
+        Value::Object(_) => serde_json::from_value::<ew_mltext::MlText>(value.clone())
+            .map(|ml| {
+                let lang = source.and_then(|s| s.parse::<ew_mltext::LangTag>().ok());
+                ew_derive::text_in(&ml, lang.as_ref()).to_owned()
+            })
+            .unwrap_or_default(),
         _ => String::new(),
     }
 }
@@ -861,7 +863,7 @@ fn terminal_rows(q: &Q, cx: &SheetCx<'_>, targets: &[Uuid], built: &mut Vec<Buil
                 .get(*strip)
                 .and_then(|d| d.aspects.strip.as_ref())
                 .and_then(|a| a.groups.iter().find(|g| g.from_seq <= *seq && *seq <= g.to_seq))
-                .map(|g| g.label.neutral_or_first().unwrap_or_default().to_owned())
+                .map(|g| ew_derive::printed_text(q, &g.label).to_owned())
                 .filter(|l| !l.is_empty());
             (
                 label.map(Value::String),

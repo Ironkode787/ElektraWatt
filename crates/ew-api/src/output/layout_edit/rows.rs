@@ -307,11 +307,7 @@ fn feature_rows(q: &Q, id: Id<ew_schema::SurfaceFeature>) -> Option<Vec<PropRow>
         .collect();
     let kind = f.hole.kind().map(ew_schema::HoleKind::word).unwrap_or_default();
     let centre = ew_derive::layout::from_datum(q, s, (i128::from(f.at.x.0), i128::from(f.at.y.0)));
-    let purpose = f
-        .purpose
-        .neutral_or_first()
-        .map(str::to_owned)
-        .unwrap_or_default();
+    let purpose = ew_derive::printed_text(q, &f.purpose).to_owned();
     let cable = f.cable.filter(|c| q.devices().get(*c).is_some());
     let made_words = match cable {
         Some(c) => text!("hole-made-for-cable", tag(q, c)),

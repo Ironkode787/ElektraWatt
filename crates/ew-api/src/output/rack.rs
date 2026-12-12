@@ -619,7 +619,7 @@ impl Session {
                     .iter()
                     .map(|c| {
                         (
-                            c.label.neutral_or_first().unwrap_or_default().to_owned(),
+                            ew_derive::printed_text(&q, &c.label).to_owned(),
                             c.order_code.to_string(),
                         )
                     })
@@ -762,7 +762,7 @@ impl Session {
                     symbol: text.and_then(|t| t.symbol.clone()).unwrap_or_default(),
                     function_text: text
                         .and_then(|t| t.function_text.as_ref())
-                        .map(|t| t.neutral_or_first().unwrap_or_default().to_owned())
+                        .map(|t| ew_derive::printed_text(&q, t).to_owned())
                         .unwrap_or_default(),
                     device: device.map(|d| d.as_uuid()),
                     // Against the card, as the lists print it: `+FLD-106B1` outside the card's location.

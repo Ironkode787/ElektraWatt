@@ -295,7 +295,7 @@ fn card_cells(q: &Q, rep: &Representation, function: Id<Function>, pins: &mut [P
                 // Until a device is wired to it the channel prints its own text, its symbol name.
                 t.function_text
                     .as_ref()
-                    .map(|t| t.neutral_or_first().unwrap_or_default().to_owned())
+                    .map(|t| ew_derive::printed_text(q, t).to_owned())
                     .filter(|f| !f.is_empty())
                     .or_else(|| t.symbol.clone())
             })

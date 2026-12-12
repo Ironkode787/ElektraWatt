@@ -1472,20 +1472,9 @@ fn wire_numbers(cx: &Cx<'_>, key: &str) -> Result<Answer, String> {
     })
 }
 
-/// A multi-language text in the project's source language, else its neutral text, else its first language.
+/// A multi-language text as the project's pages print it ([`ew_derive::text_in`] in [`ew_derive::print_language`]).
 fn ml_text(q: &Q, text: &ew_mltext::MlText) -> String {
-    let source = q.project().languages.as_ref().map(|l| l.source.to_string());
-    match serde_json::to_value(text).unwrap_or(Value::Null) {
-        Value::String(s) => s,
-        Value::Object(m) => source
-            .as_deref()
-            .and_then(|s| m.get(s))
-            .or_else(|| m.values().next())
-            .and_then(Value::as_str)
-            .unwrap_or_default()
-            .to_owned(),
-        _ => String::new(),
-    }
+    ew_derive::text_in(text, ew_derive::print_language(q).as_ref()).to_owned()
 }
 
 /// A title-block value as printed text.
