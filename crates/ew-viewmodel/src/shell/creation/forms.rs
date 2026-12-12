@@ -910,8 +910,11 @@ impl Whole {
                 ],
             );
             let words = strings::text(key!("reason-no-wire-profile")).to_owned();
-            self.notes
-                .push(crate::notifications::Note::new("refusal", words).offering([offer]));
+            self.notes.push(
+                crate::notifications::Note::new("refusal", words)
+                    .offering([offer])
+                    .toned(crate::notifications::NoteTone::Warning),
+            );
             self.said_at(crate::shell::said::Said::Toast);
             return Outcome::refused(key!("reason-no-wire-profile"));
         }

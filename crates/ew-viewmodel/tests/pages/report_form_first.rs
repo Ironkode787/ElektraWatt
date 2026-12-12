@@ -400,6 +400,11 @@ fn wire_standard_without_a_profile_offers_the_way_to_set_one() {
     let toast = s.toast().cloned().expect("a toast");
     assert_eq!(toast.actions(), ["project_properties"]);
     assert_eq!(toast.label("project_properties"), "Project properties");
+    assert_eq!(
+        toast.tone(),
+        ew_viewmodel::notifications::NoteTone::Warning,
+        "a refusal, not a success"
+    );
     done(
         &mut s,
         "notifications.run",
