@@ -69,7 +69,8 @@ pub fn inner_area(q: &Q, carrier: Id<Carrier>) -> (i128, InnerFrom) {
 }
 
 /// A wire's outer diameter and whether it is the table's default: its wire part's `sections.wire.outer_diameter`, else
-/// [`WIRE_OD`]'s row nearest to its cross-section's area ([`ew_schema::Csa::area_mm2`]); `None` without either.
+/// [`WIRE_OD`]'s row nearest to its cross-section's area ([`ew_schema::Csa::area_mm2`]); `None` without either, and for
+/// an area above the table's last row (10 mm², 250 kcmil), which the table gives no diameter for (the fill says so).
 pub fn wire_od(q: &Q, r: &WireRecord) -> Option<(Nm, bool)> {
     let own = r
         .wire_part
@@ -84,6 +85,9 @@ pub fn wire_od(q: &Q, r: &WireRecord) -> Option<(Nm, bool)> {
     // A size in any unit by its area, the table's row nearest to it (the larger of two as near): an AWG 14 wire takes
     // 2.5 mm²'s diameter as its default.
     let area = r.csa.as_ref().and_then(|c| c.value.area_mm2())?;
+    if WIRE_OD.last().is_some_and(|(largest, _)| area.0 > largest.0) {
+        return None;
+    }
     WIRE_OD
         .iter()
         .min_by_key(|(c, _)| ((c.0 - area.0).abs(), std::cmp::Reverse(c.0)))

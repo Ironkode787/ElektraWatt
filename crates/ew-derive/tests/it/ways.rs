@@ -635,12 +635,14 @@ fn a_duct_fill_counts_the_stored_ways_along_its_pieces() {
 }
 
 /// A wire sized in AWG or kcmil takes the default diameter of the table's row nearest to its area, so a duct's fill
-/// counts it: AWG 16 (1.309 mm²) that of 1.5 mm², 250 kcmil (126.677 mm²) that of the table's largest, 6 mm².
+/// counts it: AWG 16 (1.309 mm²) that of 1.5 mm². A size above the table's last row (6 mm²) takes none, never the last
+/// row's, so the fill says it has a wire without a diameter: 250 kcmil (126.677 mm²) and 10 mm².
 #[test]
 fn a_gauge_wire_takes_the_diameter_of_the_row_nearest_its_area() {
     let mut fx = cabinet(false);
     fx.record(W1)["overrides"] = json!({"csa": {"awg": 16}});
     fx.record(W4)["overrides"] = json!({"csa": {"kcmil": "250"}});
+    fx.record(W2)["overrides"] = json!({"csa": "10"});
     let m = routed(fx).build();
     let q = Q::new(&m);
     let records = q.get::<WireRecordSet>(());
@@ -649,9 +651,13 @@ fn a_gauge_wire_takes_the_diameter_of_the_row_nearest_its_area() {
         ew_derive::layout::wire_od(&q, r)
     };
     assert_eq!(od(W1), Some((Nm(3_300_000), true)));
-    assert_eq!(od(W4), Some((Nm(5_300_000), true)));
+    assert_eq!(od(W4), None, "250 kcmil is above the table");
+    assert_eq!(od(W2), None, "10 mm² is above the table");
     let fill = q.get::<DuctFill>(id(D1)).as_ref().clone().expect("a fill");
-    assert!(fill.default_diameter && fill.without_diameter == 0, "{fill:?}");
+    assert!(
+        fill.default_diameter && fill.without_diameter > 0,
+        "W4 in duct 1 has no diameter: {fill:?}"
+    );
 }
 
 /// Sizes at the format's edge (±(2^53 − 1) nm): a duct as wide and a wire part as thick are planned, filled and judged
