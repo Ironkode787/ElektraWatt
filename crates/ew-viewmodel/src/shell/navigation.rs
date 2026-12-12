@@ -64,6 +64,10 @@ pub enum Focus {
     CommandBar,
     /// The history panel (its row cursor's keys).
     History,
+    /// The navigator rail at the left (the project screen's): its entries take the arrows, Enter and Space.
+    Rail,
+    /// The status bar: its clickable fields take Tab, Enter and Space.
+    StatusBar,
 }
 
 /// How many times the shell has asked the `Session` for each of the viewer's reads (the exact-count tests, spec
@@ -1984,6 +1988,14 @@ impl Frame {
                 self.focus = Some(Focus::CommandBar);
                 Outcome::Done
             }
+            "rail" => {
+                self.focus = Some(Focus::Rail);
+                Outcome::Done
+            }
+            "statusbar" => {
+                self.focus = Some(Focus::StatusBar);
+                Outcome::Done
+            }
             "history" if self.history_shown() => {
                 self.focus = Some(Focus::History);
                 Outcome::Done
@@ -2002,9 +2014,9 @@ impl Frame {
 }
 
 impl Whole {
-    /// F6 (`step` 1) and Shift+F6 (`step` −1): the command bar, navigator, canvas group 1, canvas
-    /// group 2, then the property grid and the find pane while their panes are in the layout, cyclic. Without a focus
-    /// the cycle starts from the navigator, as before the command bar.
+    /// F6 (`step` 1) and Shift+F6 (`step` −1): the command bar, navigator, the rail and the status bar, canvas group 1,
+    /// canvas group 2, then the property grid, the find pane and the history while their panes are in the layout,
+    /// cyclic. Without a focus the cycle starts from the navigator, as before the command bar.
     pub(crate) fn act_focus_cycle(&mut self, step: isize) -> Outcome {
         let groups = self.area.as_ref().map_or(0, |a| a.groups.len());
         // The command bar first (doc 16a §5.9).
@@ -2014,6 +2026,9 @@ impl Whole {
             )))
             // The open navigators after Pages.
             .chain(self.navs.keys().map(|k| Focus::Navigator(*k)))
+            // The rail stands on the project screen alone; the status bar on every screen.
+            .chain((self.screen() == crate::shell::Screen::Project).then_some(Focus::Rail))
+            .chain(std::iter::once(Focus::StatusBar))
             .chain((0..groups).map(Focus::Canvas))
             .chain(self.properties_shown().then_some(Focus::Properties))
             .chain(self.find_shown().then_some(Focus::Find))

@@ -688,8 +688,14 @@ fn the_transcript_members_and_describe_lines() {
     assert!(nav < tabs && tabs < pv);
     assert!(!d.contains("page list"));
     assert_eq!(state(&shell)["focus"], "navigator");
-    // F6 cycles navigator, group 1, group 2 and the property grid (in the Schematic workspace), then the
-    // command bar (doc 16a §5.9: first in the ring).
+    // F6 cycles navigator, the rail, the status bar, group 1, group 2 and the property grid (in the Schematic
+    // workspace), then the command bar (doc 16a §5.9: first in the ring).
+    done(&mut shell, "ui.focus_next", json!({}));
+    assert_eq!(shell.focus(), Some(Focus::Rail));
+    assert_eq!(state(&shell)["focus"], "rail");
+    done(&mut shell, "ui.focus_next", json!({}));
+    assert_eq!(shell.focus(), Some(Focus::StatusBar));
+    assert_eq!(state(&shell)["focus"], "statusbar");
     done(&mut shell, "ui.focus_next", json!({}));
     assert_eq!(shell.focus(), Some(Focus::Canvas(0)));
     done(&mut shell, "ui.focus_next", json!({}));

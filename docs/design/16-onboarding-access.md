@@ -274,7 +274,12 @@ popup has no node (the status hint names the target).
 Every action is reachable through the palette and the keymap (§4.3, §4.4); every tool works without a pointer
 ([06](06-schematic-editor.md) §4.4: arrows move the grid cursor, `]`, `[` and N jump between CPs, Enter acts as a
 click). Focus is visible and moves in a logical order: menu → toolbar → left dock → canvas → right dock → bottom
-dock → status bar (F6). Nothing traps focus, and Escape closes every dialog (NFR-A11Y-01). A screen that takes the
+dock → status bar (F6). **F6 and Shift+F6 cycle** the canvas, Properties (and the find pane and the history while they
+show), the command bar, the navigator, the rail and the status bar, round and back; the rail's active entry and the
+status bar's first field take the keyboard when F6 reaches them. **Nothing traps focus:** Tab and Shift+Tab on the canvas
+step what the canvas has to step (a placed symbol's autoconnect proposals while it has any, a cabinet page's things, a
+selected wire's handles) and with nothing to step they move the focus on, as they do everywhere else; and Escape closes
+every dialog (NFR-A11Y-01). A screen that takes the
 whole window as a flow of its own (the first run, the company-standard wizard) is modal as a dialog is: every key is its
 own, and Escape is its way out where it has one (the wizard's Close; Parts' Back, also when opened from the start
 page). Escape in one of its fields typed in leaves the field and keeps what was typed; the next Escape is the way out
@@ -283,7 +288,8 @@ their Cancel, field or not, as an editor's in a pane is (a table cell, the tool 
 the window (Parts, the start page, the first run, the wizard) takes none of the keys of the page or the panel it
 covers: R, Delete, Tab and the other keys of a pane do nothing there, the global shortcuts still run on Parts, and on
 the first run and the wizard none does (the command search's key chip is greyed). Every button shows the focus ring while it has the keyboard, the bar's own controls too (the app menu, quick
-access, the tabs, a greyed one included, and the command search), which Tab passes before the window below.
+access, the tabs, a greyed one included, and the command search), which Tab passes before the window below; so does
+every link and every choice list, wherever it stands (one helper each, `components::link` and `components::choice`).
 
 ### 10.3 Colour, patterns and icons
 

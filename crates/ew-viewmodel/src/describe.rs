@@ -409,6 +409,8 @@ fn tab_lines(model: &Whole, lines: &mut Vec<String>) {
         Some(Focus::Find) => lines.push("focus find".to_owned()),
         Some(Focus::CommandBar) => lines.push("focus commandbar".to_owned()),
         Some(Focus::History) => lines.push("focus history".to_owned()),
+        Some(Focus::Rail) => lines.push("focus rail".to_owned()),
+        Some(Focus::StatusBar) => lines.push("focus statusbar".to_owned()),
         None => {}
     }
 }

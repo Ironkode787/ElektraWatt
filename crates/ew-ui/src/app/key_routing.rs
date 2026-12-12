@@ -399,7 +399,13 @@ impl App {
             // here, as the physical-key loop matches one.
             let escape =
                 binding.shortcut.logical_key == Key::Escape && binding.shortcut.modifiers == Modifiers::NONE;
+            // Tab and Shift+Tab step what the canvas has to step; with nothing to step they stay the window's own and
+            // move the focus on (doc 16 §10.2: nothing traps the focus).
+            let tab_on_nothing = binding.shortcut.logical_key == Key::Tab
+                && matches!(binding.action, "tool.next_proposal" | "layout.previous")
+                && !self.shell.canvas_takes_tab();
             if binding.action == "help.documentation"
+                || tab_on_nothing
                 || (binding.action == "ui.dismiss" && escape)
                 || (palette_open && binding.action != "tools.palette")
                 || (focused == Context::Navigator && keys::is_navigator_key(&binding.shortcut))

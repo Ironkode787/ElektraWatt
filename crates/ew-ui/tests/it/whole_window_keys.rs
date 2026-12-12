@@ -376,3 +376,156 @@ fn every_stop_of_tab_on_parts_shows_its_ring() {
     }
     panic!("Tab never reached the stock's first row {first}");
 }
+
+/// Whether a focus ring (2-px `color.focus`) stands round `rect` or a little way off it: a field draws its own, a
+/// control with a frame of its own draws it on that frame.
+fn ringed_near(h: &Harness<'_, App>, rect: egui::Rect) -> bool {
+    let t = ew_ui::theme::current(&h.ctx);
+    shapes(h).iter().any(|(s, _)| {
+        let egui::Shape::Rect(r) = s else {
+            return false;
+        };
+        r.stroke.width == t.focus_width
+            && r.stroke.color == t.focus.color32()
+            && r.rect.expand(r.stroke.width).contains_rect(rect.shrink(1.0))
+            && r.rect.area() < 2.0 * rect.area() + 400.0
+    })
+}
+
+/// A stop of Tab: the role and the label of the node that took the keyboard, its place, and whether the focus ring of
+/// doc 16a §6.1 stands round it.
+struct Stop {
+    role: egui::accesskit::Role,
+    label: String,
+    rect: egui::Rect,
+    ring: bool,
+}
+
+/// Every stop Tab makes on `h`'s surface, once round (until it comes back to the first stop, at most `limit` presses).
+fn tab_round(h: &mut Harness<'_, App>, limit: usize) -> Vec<Stop> {
+    let mut stops: Vec<Stop> = Vec::new();
+    for _ in 0..limit {
+        press(h, Modifiers::NONE, Key::Tab);
+        let Some((role, label, rect)) = h
+            .root()
+            .children_recursive()
+            .find(|n| n.is_focused())
+            .map(|n| (n.accesskit_node().role(), n.accesskit_node().label().unwrap_or_default(), n.rect()))
+        else {
+            continue;
+        };
+        if stops.first().is_some_and(|s| s.label == label && s.rect == rect) {
+            break;
+        }
+        let ring = ringed(h, rect) || ringed_near(h, rect);
+        stops.push(Stop { role, label, rect, ring });
+    }
+    stops
+}
+
+/// Every link and every choice list that takes the keyboard on the start page, the project screen, Parts, a dialog and
+/// About shows the focus ring a button shows (doc 16a §6.1). A stop without one is named by its surface, its label and
+/// its place. The other stops (a button of its own frame, a field, a radio button, a row of a list or a tree with its
+/// cursor, a splitter) are not asserted here.
+#[test]
+fn every_link_and_choice_list_that_takes_tab_shows_its_ring() {
+    use egui::accesskit::Role;
+    let tmp = Tmp::new();
+    let mut unringed: Vec<String> = Vec::new();
+    let mut stopped = 0;
+    let mut visit = |h: &mut Harness<'_, App>, surface: &str| {
+        let stops = tab_round(h, 120);
+        assert!(stops.len() > 3, "{surface}: Tab stops somewhere ({} stops)", stops.len());
+        for s in stops.into_iter().filter(|s| matches!(s.role, Role::Link | Role::ComboBox)) {
+            stopped += 1;
+            if !s.ring {
+                unringed.push(format!("{surface}: {:?} `{}` at {:?}", s.role, s.label, s.rect));
+            }
+        }
+    };
+    let mut h = start_page(&tmp);
+    visit(&mut h, "the start page");
+    dispatch(&mut h, "help.about", json!({}));
+    settle(&mut h);
+    visit(&mut h, "About");
+    dispatch(&mut h, "ui.dismiss", json!({}));
+    settle(&mut h);
+    dispatch(&mut h, "file.new", json!({}));
+    settle(&mut h);
+    visit(&mut h, "the New project dialog");
+    h.state_mut().shell_mut().shutdown();
+    let mut h = on_sample(&tmp, "101");
+    visit(&mut h, "the project screen");
+    dispatch(&mut h, "parts.open", json!({}));
+    settle(&mut h);
+    visit(&mut h, "Parts");
+    dispatch(&mut h, "parts.new", json!({"start": "device"}));
+    settle(&mut h);
+    visit(&mut h, "Parts' sheet");
+    h.state_mut().shell_mut().shutdown();
+    assert!(stopped > 5, "Tab stopped at {stopped} links and choice lists");
+    assert!(
+        unringed.is_empty(),
+        "links and choice lists that take Tab without a ring:\n{}",
+        unringed.join("\n")
+    );
+}
+
+/// Tab on the canvas steps what the canvas has to step and leaves the rest to the window (doc 16 §10.2: nothing traps
+/// the focus): with Select idle and nothing selected it moves the keyboard focus on and no tool hears it; on a cabinet
+/// page, whose things Tab steps through, it is still `layout.next`.
+#[test]
+fn tab_on_the_canvas_leaves_it_where_it_has_nothing_to_step() {
+    let tmp = Tmp::new();
+    let mut h = on_sample(&tmp, "102");
+    dispatch(&mut h, "ui.focus", json!({"area": "canvas"}));
+    settle(&mut h);
+    let canvas = focused(&h).map(|(_, rect)| rect);
+    crate::support::sent(&mut h);
+    press(&mut h, Modifiers::NONE, Key::Tab);
+    let sent = crate::support::sent_ids(&mut h);
+    assert!(
+        !sent.iter().any(|a| a == "tool.next_proposal" || a == "route.handle"),
+        "no tool took Tab: {sent:?}"
+    );
+    assert!(
+        focused(&h).map(|(_, rect)| rect) != canvas,
+        "Tab moved the focus off the canvas"
+    );
+    h.state_mut().shell_mut().shutdown();
+    // A cabinet page has things to step to: Tab is the canvas's.
+    let mut h = on_sample(&tmp, "902");
+    dispatch(&mut h, "ui.focus", json!({"area": "canvas"}));
+    settle(&mut h);
+    crate::support::sent(&mut h);
+    press(&mut h, Modifiers::NONE, Key::Tab);
+    let sent = crate::support::sent_ids(&mut h);
+    assert!(sent.iter().any(|a| a == "layout.next"), "Tab stepped the page's things: {sent:?}");
+    h.state_mut().shell_mut().shutdown();
+}
+
+/// F6 takes the rail and the status bar into its cycle (doc 16 §10.2): after the navigator come the rail and then the
+/// status bar, each giving the keyboard focus to a control that shows its ring, and Shift+F6 goes back.
+#[test]
+fn f6_reaches_the_rail_and_the_status_bar() {
+    let tmp = Tmp::new();
+    let mut h = on_sample(&tmp, "101");
+    dispatch(&mut h, "ui.focus", json!({"area": "navigator"}));
+    settle(&mut h);
+    press(&mut h, Modifiers::NONE, Key::F6);
+    settle(&mut h);
+    assert_eq!(h.state().shell().focus(), Some(ew_viewmodel::shell::Focus::Rail));
+    let (rail, rect) = focused(&h).expect("the rail's entry has the keyboard focus");
+    assert!(rect.right() < 140.0, "{rail} stands in the rail at the left: {rect:?}");
+    assert!(ringed(&h, rect), "{rail} shows its ring");
+    press(&mut h, Modifiers::NONE, Key::F6);
+    settle(&mut h);
+    assert_eq!(h.state().shell().focus(), Some(ew_viewmodel::shell::Focus::StatusBar));
+    let (field, rect) = focused(&h).expect("a field of the status bar has the keyboard focus");
+    assert!(rect.top() > h.ctx.content_rect().bottom() - 40.0, "{field} stands in the status bar: {rect:?}");
+    assert!(ringed(&h, rect), "{field} shows its ring");
+    press(&mut h, Modifiers::SHIFT, Key::F6);
+    settle(&mut h);
+    assert_eq!(h.state().shell().focus(), Some(ew_viewmodel::shell::Focus::Rail));
+    h.state_mut().shell_mut().shutdown();
+}

@@ -379,13 +379,19 @@ impl App {
             let tab = crate::command_bar::tab_id(self.shell.command_tab());
             ctx.memory_mut(|m| m.request_focus(tab));
         }
+        // F6 reached the status bar: its first clickable field takes the focus.
+        let bar_focus = crate::components::opened(
+            ctx,
+            egui::Id::unique("status-bar-focus"),
+            (self.shell.focus() == Some(Focus::StatusBar)).then_some(()),
+        );
         // `size.status` high (doc 16a §5.8).
         Panel::bottom("status-bar")
             .exact_size(tokens.size_status)
             .resizable(false)
             .show_separator_line(false)
             .frame(egui::Frame::NONE.fill(chrome))
-            .show(ui, |ui| status_bar::show(ui, &self.shell, hide_job, events));
+            .show(ui, |ui| status_bar::show(ui, &self.shell, hide_job, bar_focus, events));
         banner
     }
 
@@ -426,6 +432,12 @@ impl App {
         self.area_splitters = 0;
         if screen == Screen::Project {
             let chrome = tokens.surface_chrome.color32();
+            // F6 reached the rail: its active entry takes the keyboard's focus.
+            let rail_focus = crate::components::opened(
+                ctx,
+                egui::Id::unique("rail-focus"),
+                (self.shell.focus() == Some(Focus::Rail)).then_some(()),
+            );
             // Doc 16a §5.4, §5.6: the navigator rail at the left, the palettes rail at the right.
             for (side, left) in [("rail-left", true), ("rail-right", false)] {
                 let panel = if left {
@@ -445,7 +457,7 @@ impl App {
                     .frame(egui::Frame::NONE.fill(chrome))
                     .show(ui, |ui| {
                         if left {
-                            crate::rail::show_left(ui, &self.shell, events);
+                            crate::rail::show_left(ui, &self.shell, rail_focus, events);
                         } else {
                             crate::rail::show_right(ui, &self.shell, events);
                         }

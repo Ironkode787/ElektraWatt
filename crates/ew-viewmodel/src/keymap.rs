@@ -320,7 +320,7 @@ pub fn key_contexts(shell: &crate::shell::Whole) -> Vec<Context> {
             Some(Focus::Canvas(_)) => out.push(Context::Canvas),
             Some(Focus::Properties) => out.push(Context::Properties),
             Some(Focus::Find) => out.push(Context::Find),
-            Some(Focus::CommandBar | Focus::History) | None => {}
+            Some(Focus::CommandBar | Focus::History | Focus::Rail | Focus::StatusBar) | None => {}
         }
     }
     out.push(Context::Global);

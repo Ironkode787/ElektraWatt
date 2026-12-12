@@ -258,10 +258,14 @@ fn slot(t: &Tokens, rect: Rect, i: usize) -> Rect {
 
 /// Paints the left rail into `ui` (a side panel of `size.rail`): the navigator entries from the top, History at the
 /// foot. The entries scroll (the wheel over the rail) where a short window or a large UI scale leaves them less room
-/// than they need above History, so every entry stays reachable and none lies under History (doc 16a §5.10).
-pub(crate) fn show_left(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
+/// than they need above History, so every entry stays reachable and none lies under History (doc 16a §5.10). With
+/// `take_focus` (F6 reached the rail) the active entry takes the keyboard's focus, the first where none is active.
+pub(crate) fn show_left(ui: &mut Ui, shell: &ShellModel, take_focus: bool, events: &mut Vec<Event>) {
     let t = theme::current(ui.ctx());
     let model: RailModel = ew_viewmodel::rail::rail(shell);
+    if take_focus && let Some(b) = model.left.iter().find(|b| b.active).or(model.left.first()) {
+        ui.ctx().memory_mut(|m| m.request_focus(button_id(Side::Left, b.word)));
+    }
     let rect = ui.max_rect();
     strip(ui, &t, Side::Left, rect);
     let names = labelled(ui.ctx());

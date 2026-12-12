@@ -542,7 +542,7 @@ holds.
 | Bottom dock | Messages, Find, Jobs, History and Preview, closed by default, each with an empty state. |
 | Status bar | The state and the revision ("V1.0 released 20-11-2026") at the left; findings, job, selection, cursor, grid, zoom, save state ("Saved", "Unsaved changes", "Read-only"), renderer and notifications at the right (16a §5.8). |
 
-F6 cycles command bar, navigator, canvas and Properties (and History while it is shown). The headless describe output
+F6 cycles command bar, navigator, the rail (on the project screen), the status bar, canvas and Properties (and the find pane and History while they show). The headless describe output
 has the `commandbar` section and the `hud` line; the dock tabs' restyle is not built.
 
 ### 3.11 The session record

@@ -1002,6 +1002,10 @@ impl Tool for PlaceTool {
         "floating"
     }
 
+    fn takes_next_proposal(&self) -> bool {
+        !self.proposals.list.is_empty() || !self.proposals.far.is_empty()
+    }
+
     fn on_event(&mut self, ev: &CanvasEvent, cx: &ToolCx<'_>) -> ToolOutput {
         match ev {
             CanvasEvent::PointerMove { at, mods } => self.moved(*at, mods.alt, cx),

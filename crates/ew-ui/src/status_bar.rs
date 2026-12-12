@@ -99,6 +99,7 @@ fn field(
     shell: &ShellModel,
     f: &StatusField,
     narrow: bool,
+    take_focus: &mut bool,
     events: &mut Vec<Event>,
 ) {
     let (colour, ty) = look(t, f.tone);
@@ -124,6 +125,10 @@ fn field(
         Sense::hover()
     };
     let (rect, response) = ui.allocate_exact_size(size, sense);
+    // F6 reached the status bar: its first clickable field takes the keyboard's focus.
+    if event.is_some() && std::mem::take(take_focus) {
+        response.request_focus();
+    }
     let name = f.text.clone();
     let role = if event.is_some() {
         egui::Role::Button
@@ -166,8 +171,9 @@ fn field(
 }
 
 /// Paints the status bar of `shell` into `ui` (the bottom panel); `hide_job` leaves the job field out (a job younger
-/// than 200 ms).
-pub fn show(ui: &mut Ui, shell: &ShellModel, hide_job: bool, events: &mut Vec<Event>) {
+/// than 200 ms); with `take_focus` (F6 reached the bar) its first clickable field takes the keyboard's focus.
+pub fn show(ui: &mut Ui, shell: &ShellModel, hide_job: bool, take_focus: bool, events: &mut Vec<Event>) {
+    let mut take_focus = take_focus;
     let t = theme::current(ui.ctx());
     let rect = ui.max_rect();
     ui.painter().hline(
@@ -193,11 +199,11 @@ pub fn show(ui: &mut Ui, shell: &ShellModel, hide_job: bool, events: &mut Vec<Ev
         ui.spacing_mut().item_spacing.x = 0.0;
         ui.horizontal_centered(|ui| {
             for f in left {
-                field(ui, &t, shell, f, narrow, events);
+                field(ui, &t, shell, f, narrow, &mut take_focus, events);
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 for f in rest.iter().rev() {
-                    field(ui, &t, shell, f, narrow, events);
+                    field(ui, &t, shell, f, narrow, &mut take_focus, events);
                 }
             });
         });

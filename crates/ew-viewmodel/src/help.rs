@@ -1027,7 +1027,7 @@ fn focus_topic(model: &Whole) -> Option<String> {
             _ => "command-bar",
         }
         .to_owned(),
-        Focus::Canvas(_) => return None,
+        Focus::Canvas(_) | Focus::Rail | Focus::StatusBar => return None,
     })
 }
 

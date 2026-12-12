@@ -899,7 +899,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         ))),
     ),
     keeps_banner(with_params(
-        "area:enum(navigator|canvas|properties|find|commandbar|history), group?:uint, kind?:text",
+        "area:enum(navigator|canvas|properties|find|commandbar|history|rail|statusbar), group?:uint, kind?:text",
         hidden(act(
             "ui.focus",
             View,

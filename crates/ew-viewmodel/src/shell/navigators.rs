@@ -343,6 +343,24 @@ impl Frame {
 }
 
 impl Whole {
+    /// Whether the canvas takes Tab and Shift+Tab now ([`Whole::shortcut_action`] gives them their meaning): a tool has
+    /// a proposal to step ([`crate::tools::Tool::takes_next_proposal`]), a cabinet page has a thing to step to or a layout floating
+    /// (`layout.next`, `layout.place_next`), or one wire's handles are shown (`route.handle`). Otherwise the keys are
+    /// the window's own and move the keyboard focus on, as everywhere else (doc 16 §10.2: nothing traps the focus).
+    pub fn canvas_takes_tab(&self) -> bool {
+        use ew_api::output::ThingKind;
+        let floating = self.tools.layout_waiting.is_some()
+            && matches!(self.tools.tool.name(), "layout_place" | "gland_place");
+        let things = self.panel_tables().is_some_and(|p| {
+            p.things
+                .iter()
+                .any(|t| matches!(t.kind, ThingKind::Device | ThingKind::Gland | ThingKind::Hole))
+        });
+        (self.panel_tables().is_some() && (floating || things))
+            || self.wire_handles().is_some()
+            || self.tools.tool.takes_next_proposal()
+    }
+
     /// The action and parameters a keyboard shortcut bound to `action` runs with the current focus:
     /// Alt+Up and Alt+Down (`pages.move_up`, `pages.move_down`) run `strip.move {step: -1 | 1}` while the
     /// Terminal strips navigator has the focus; Delete and F2 (`table.clear`, `table.edit`) run `navigator.delete` and

@@ -164,7 +164,7 @@ fn clicking_a_late_contents_link_scrolls_its_group_to_the_top() {
 #[test]
 fn a_narrow_sheet_wraps_no_value_by_the_character_and_overlaps_nothing() {
     use crate::support::{self, dispatch, settle};
-    use egui_kittest::kittest::{NodeT as _, Queryable as _};
+    use egui_kittest::kittest::Queryable as _;
     let tmp = Tmp::new();
     for width in [1280.0, 1296.0, 1920.0] {
         let mut h = support::on_sample(&tmp, "101");

@@ -698,6 +698,12 @@ pub trait Tool {
         None
     }
 
+    /// Whether the tool has a proposal for Tab (`tool.next_proposal`) to step now (the Place tool's autoconnect
+    /// proposals); a tool that answers `false` leaves Tab to the window, which moves the keyboard focus on.
+    fn takes_next_proposal(&self) -> bool {
+        false
+    }
+
     /// Whether the window sends a double click's second press as `tool.finish`. Only a tool whose
     /// keymap (doc 16) or status hint names the double click answers `true`; every other tool sees two plain presses,
     /// so two quick clicks of the Place tool place twice.

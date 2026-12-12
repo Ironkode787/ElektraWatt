@@ -399,6 +399,8 @@ fn a_contact_between_two_facing_free_cps_proposes_two_connections_and_alt_commit
     // The contact's CP 1 lies `span` grid rows below its CP 0.
     let p0 = right_half(&s, (0, 0));
     cursor(&mut s, p0);
+    // A ghost with no proposal has nothing for Tab to step: the key is the window's.
+    assert!(!s.canvas_takes_tab(), "no proposal yet");
     let rel = ghost_cps(&s, p0);
     assert_eq!(rel.len(), 2, "{rel:?}");
     let g = s.canvas().unwrap().page().snapper.page_of_index(1);
@@ -416,6 +418,7 @@ fn a_contact_between_two_facing_free_cps_proposes_two_connections_and_alt_commit
     assert_eq!(canvas(&s)["ghost"]["hints"], 2, "{}", s.describe());
     let line_text = describe_line(&s, "canvas proposals ").expect("the proposals line");
     assert!(line_text.starts_with("canvas proposals 2 "), "{line_text}");
+    assert!(s.canvas_takes_tab(), "two proposals are to step");
     // Tab cycles each ray to its next hit (one hit each: the same proposals).
     done(&mut s, "tool.next_proposal", json!({}));
     assert_eq!(canvas(&s)["ghost"]["hints"], 2);
@@ -1077,8 +1080,11 @@ fn tab_and_the_arrows_move_a_handle_of_the_selected_wire() {
         &s,
         (wire.polyline[1].0, (wire.polyline[1].1 + wire.polyline[2].1) / 2),
     );
+    // Nothing to step: Tab is the window's, and moves the focus on.
+    assert!(!s.canvas_takes_tab(), "Select idle with nothing selected");
     done(&mut s, "canvas.press", at(mid, json!({})));
     done(&mut s, "canvas.release", at(mid, json!({})));
+    assert!(s.canvas_takes_tab(), "the selected wire's handles are to step");
     // The pointer away from the wire, so that only the keyboard's handle is hot.
     let away = sheet(&s, grid_point(&s, (20, 10)));
     done(&mut s, "canvas.pointer", at(away, json!({})));

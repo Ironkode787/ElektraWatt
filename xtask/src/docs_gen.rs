@@ -1166,7 +1166,11 @@ fn keymaps_text(sheet: &Value) -> Result<String> {
          one. `Ctrl` reads `Cmd` on macOS. A punctuation key (`]`, `[`) is the key at that place on a US keyboard, \
          whatever your layout prints on it. A key written `phys:<code>` (`Ctrl+phys:Digit0`, `phys:BracketRight`) binds \
          that physical key by its W3C key code, as your own `keymap.toml` writes it; the window shows its key cap \
-         (`Ctrl+0`, `]`). The table is generated from the action registry.\n\n\
+         (`Ctrl+0`, `]`). Tab and Shift+Tab on the canvas step what the canvas has to step (a placed symbol's autoconnect \
+         proposals, the things of a cabinet page, the handles of a selected wire); with nothing to step they move the \
+         keyboard focus on, as everywhere else. F6 and Shift+F6 cycle the command bar, the navigator, the rail, the \
+         status bar, the canvas and Properties (and the find pane and the history while they show). The table is \
+         generated from the action registry.\n\n\
          | Action | ID | Where | {} |\n|---|---|---|{}\n{rows}",
         header("the action registry's keymap presets"),
         names.join(" | "),

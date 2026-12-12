@@ -784,6 +784,8 @@ fn an_assembly_member_defaults_to_push_at_its_slot() {
 fn tab_cycles_the_rail_with_the_live_region() {
     let tmp = Tmp::new("layout-pw6-tab");
     let mut shell = writable(&tmp);
+    // The face has things to step to: Tab is the canvas's.
+    assert!(shell.canvas_takes_tab());
     let mut seen = Vec::new();
     for _ in 0..3 {
         assert_eq!(key(&mut shell, "tool.next_proposal"), Outcome::Done);
