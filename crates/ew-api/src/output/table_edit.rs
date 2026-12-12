@@ -562,15 +562,19 @@ pub struct MemberBase {
 }
 
 /// The language a one-language field of the multi-language text `object` opens on, and so the one a text typed in it
-/// writes (FT-2515): the project's `source` language where the text holds it, else the text's first language (the one
-/// the lists and the sheet show it in); the source language, else `en`, for an empty object.
+/// writes (FT-2515): the one the window shows the text in, as the project's pages print it in its `source` language
+/// ([`ew_derive::printed_tag`]: that language, else one of its language, `nl-NL` for `nl`; else English; else the
+/// text's first), so that a project that names no language opens on the English its pages and lists show; the source
+/// language, else `en`, for an empty object.
 pub fn opened_language(object: &serde_json::Map<String, Value>, source: Option<&str>) -> String {
-    source
-        .filter(|s| object.contains_key(*s))
-        .or_else(|| object.keys().next().map(String::as_str))
-        .or(source)
-        .unwrap_or("en")
-        .to_owned()
+    let lang = source.and_then(|s| s.parse::<ew_mltext::LangTag>().ok());
+    let text = serde_json::from_value::<ew_mltext::MlText>(Value::Object(object.clone())).ok();
+    text.as_ref()
+        .and_then(|t| ew_derive::printed_tag(t, lang.as_ref()))
+        .map(ToString::to_string)
+        .or_else(|| object.keys().next().cloned())
+        .or_else(|| source.map(str::to_owned))
+        .unwrap_or_else(|| "en".to_owned())
 }
 
 /// The value a target's member gets from a leaf (`path` below `member`) or a whole value (`path == member`), composed

@@ -53,18 +53,23 @@ pub fn text_in<'a>(src: &'a MlText, lang: Option<&LangTag>) -> &'a str {
     if let Some(n) = src.as_neutral() {
         return n;
     }
+    printed_tag(src, lang)
+        .and_then(|t| src.get(t))
+        .unwrap_or_default()
+}
+
+/// The language of `src` that [`text_in`] prints in `lang`, and so the one a field of one language shows it in and a
+/// text typed there writes; `None` for a neutral text or one without a language.
+pub fn printed_tag<'a>(src: &'a MlText, lang: Option<&LangTag>) -> Option<&'a LangTag> {
     let in_language = |l: &LangTag| {
-        src.get(l).or_else(|| {
-            src.languages()
-                .find(|t| t.language().eq_ignore_ascii_case(l.language()))
-                .and_then(|t| src.get(t))
-        })
+        src.languages()
+            .find(|t| *t == l)
+            .or_else(|| src.languages().find(|t| t.language().eq_ignore_ascii_case(l.language())))
     };
     let english = "en".parse::<LangTag>().ok();
     lang.and_then(in_language)
         .or_else(|| english.as_ref().and_then(in_language))
-        .or_else(|| src.languages().next().and_then(|l| src.get(l)))
-        .unwrap_or_default()
+        .or_else(|| src.languages().next())
 }
 
 /// The language a project's pages print in (doc 09 §4.7): its source language; `None` for a project that names none

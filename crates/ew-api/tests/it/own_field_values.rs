@@ -50,3 +50,20 @@ fn a_typed_value_sets_the_windows_language_and_keeps_the_others() {
     assert_eq!(order.get(&lang("nl-NL")), None);
     assert_eq!(order.get(&lang("en-GB")), Some("Order 1"));
 }
+
+/// A field of one language opens on the language the window shows its text in, as the pages print it, and a text typed
+/// there writes that one: a project whose language is `nl` shows `nl-NL`; one that names none shows English, not the
+/// first of the text's languages.
+#[test]
+fn a_field_opens_on_the_language_its_text_is_shown_in() {
+    use ew_api::output::table_edit::opened_language;
+    let object = |v: serde_json::Value| v.as_object().cloned().expect("an object");
+    let both = object(serde_json::json!({"en-GB": "Contents", "nl-NL": "Inhoud"}));
+    assert_eq!(opened_language(&both, Some("nl")), "nl-NL");
+    assert_eq!(opened_language(&both, Some("en-GB")), "en-GB");
+    assert_eq!(opened_language(&both, None), "en-GB");
+    let german_first = object(serde_json::json!({"de": "Inhalt", "en-GB": "Contents"}));
+    assert_eq!(opened_language(&german_first, None), "en-GB");
+    assert_eq!(opened_language(&serde_json::Map::new(), Some("nl-NL")), "nl-NL");
+    assert_eq!(opened_language(&serde_json::Map::new(), None), "en");
+}

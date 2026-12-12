@@ -533,3 +533,46 @@ fn a_rename_writes_the_language_it_opened_on_and_keeps_the_others() {
         "{after}"
     );
 }
+
+/// A project that names no language shows and prints its texts in English, in a Dutch window too (doc 09 §4.7), so a
+/// block's title typed anew there opens on and writes English, the language the window shows it in: the exported page
+/// prints the typed title, the Dutch title stays, and an English window shows the typed title where it showed the
+/// English one.
+#[test]
+fn a_title_typed_in_a_dutch_window_of_a_project_without_languages_prints_as_typed() {
+    let tmp = Tmp::new("report-title-no-languages");
+    let mut s = common::new_project(&tmp);
+    done(&mut s, "view.language", json!({ "value": "nl" }));
+    done(&mut s, "report_block.new", json!({"kind": "toc", "folio": "960"}));
+    done(&mut s, "navigator.show", json!({"kind": "pages"}));
+    let title = |s: &ShellModel| {
+        s.page_rows()
+            .iter()
+            .find(|r| r.folio == "960")
+            .map(|r| r.title.clone())
+    };
+    let shown = title(&s);
+    let key = key_of(&s, "960");
+    done(&mut s, "pages.row", json!({ "key": key }));
+    done(&mut s, "navigator.rename", json!({"kind": "pages"}));
+    assert_eq!(s.nav_rename().map(|r| r.text.clone()), shown, "it opens on what the window shows");
+    done(&mut s, "navigator.rename", json!({"kind": "pages", "text": "Overzicht van de bladen"}));
+    let stored = stored_block_title(&mut s, "960");
+    done(&mut s, "view.language", json!({ "value": "en" }));
+    let english = title(&s);
+    let folder = s.project_folder().expect("a project").to_owned();
+    s.shutdown();
+    assert_eq!(english.as_deref(), Some("Overzicht van de bladen"), "{stored}");
+    assert_eq!(stored.get("nl-NL"), Some(&json!("Inhoudsopgave")), "{stored}");
+    let (session, _) = ew_api::Session::open_read_only(&folder, "test").expect("the saved project");
+    let svg = session
+        .export_svg(&ew_api::output::ExportOptions {
+            pages: ew_api::output::PageSelection::Folios(vec!["960".to_owned()]),
+            ..ew_api::output::ExportOptions::default()
+        })
+        .expect("the page exports");
+    assert!(
+        svg.files.iter().any(|f| f.text.contains("Overzicht van de bladen")),
+        "the exported page prints the typed title"
+    );
+}
