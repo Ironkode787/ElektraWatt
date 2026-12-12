@@ -1176,6 +1176,26 @@ mod tests {
         );
     }
 
+    /// A row of two numbers in a project that writes a decimal comma shows it, with a semicolon between them, which
+    /// cannot be taken for the mark; its editor reads that row back, and the point's form as well.
+    #[test]
+    fn a_point_and_a_rectangle_show_the_decimal_comma_and_read_back() {
+        struct Comma;
+        impl DisplayCx for Comma {
+            fn decimal_comma(&self) -> bool {
+                true
+            }
+        }
+        let point = json!([112_180_000, 71_970_000]);
+        assert_eq!(format_with(&Comma, &FieldType::Point, &point), "112,18; 71,97 mm");
+        assert_eq!(parse(FieldType::Point, "112,18; 71,97 mm").unwrap(), point);
+        assert_eq!(parse(FieldType::Point, "112.18, 71.97 mm").unwrap(), point);
+        let rect = json!([[20_000_000, 15_500_000], [80_000_000, 55_500_000]]);
+        let shown = format_with(&Comma, &FieldType::Json, &rect);
+        assert_eq!(shown, "20; 15,5 mm · 60 × 40 mm");
+        assert_eq!(format_with(&Cx, &FieldType::Json, &rect), "20, 15.5 mm · 60 × 40 mm");
+    }
+
     #[test]
     fn choices_follow_their_orders() {
         let c = choices(&Cx, &FieldType::Colour, "", "");

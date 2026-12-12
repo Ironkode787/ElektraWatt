@@ -115,7 +115,7 @@ pub(crate) fn format_with(cx: &dyn DisplayCx, ty: &FieldType, value: &Value) -> 
             Some([x, y]) => x
                 .as_i64()
                 .zip(y.as_i64())
-                .map_or_else(|| compact_json(value), |(x, y)| point_text(x, y)),
+                .map_or_else(|| compact_json(value), |(x, y)| point_text(x, y, cx.decimal_comma())),
             _ => compact_json(value),
         },
         FieldType::Date => match value.as_str().map(str::parse::<ew_schema::Date>) {
@@ -180,7 +180,7 @@ pub(crate) fn format_with(cx: &dyn DisplayCx, ty: &FieldType, value: &Value) -> 
         | FieldType::Any
         | FieldType::Json => length_source_text(cx, value)
             .or_else(|| scale_text(value))
-            .or_else(|| rect_text(value))
+            .or_else(|| rect_text(value, cx.decimal_comma()))
             // A connection that is a cable's core by its cable and core (`-1W1 BN`), as the strip editor
             // names it.
             .or_else(|| cx.record_label(value.get("core")?.as_str()?))
@@ -217,10 +217,12 @@ pub fn json_words(value: &Value) -> String {
 }
 
 /// A point (`[x, y]` in nanometres) in millimetres as a sheet shows a length ([`ew_derive::text::mm_sheet`], at most
-/// two decimals), as its editor reads it back: `20, 15.5 mm`.
-fn point_text(x: i64, y: i64) -> String {
-    let mm = |nm: i64| ew_derive::text::mm_sheet(i128::from(nm), false);
-    format!("{}, {} mm", mm(x), mm(y))
+/// two decimals, with the project's decimal mark), as its editor reads it back: `20, 15.5 mm`, and with a decimal comma
+/// `20; 15,5 mm`, a separator that cannot be taken for the mark.
+pub(crate) fn point_text(x: i64, y: i64, comma: bool) -> String {
+    let mm = |nm: i64| ew_derive::text::mm_sheet(i128::from(nm), comma);
+    let between = if comma { "; " } else { ", " };
+    format!("{}{between}{} mm", mm(x), mm(y))
 }
 
 /// A page's drawing scale in the words its title block prints and its editor reads back:
@@ -267,8 +269,9 @@ fn length_source_text(cx: &dyn DisplayCx, value: &Value) -> Option<String> {
 }
 
 /// A rectangle (`[[x1, y1], [x2, y2]]` in nanometres, a legend's area) as its place and size in millimetres, as its
-/// editor reads it back, each length as a sheet shows it: `20, 15 mm · 60 × 40 mm`; `None` for any other JSON value.
-fn rect_text(value: &Value) -> Option<String> {
+/// editor reads it back, each length as a sheet shows it: `20, 15 mm · 60 × 40 mm` (`20; 15 mm · …` with a decimal
+/// comma, [`point_text`]); `None` for any other JSON value.
+fn rect_text(value: &Value, comma: bool) -> Option<String> {
     let corner = |i: usize| -> Option<(i64, i64)> {
         let p = value.get(i)?.as_array().filter(|p| p.len() == 2)?;
         Some((p[0].as_i64()?, p[1].as_i64()?))
@@ -279,9 +282,9 @@ fn rect_text(value: &Value) -> Option<String> {
     }
     Some(format!(
         "{} · {} × {} mm",
-        point_text(x1, y1),
-        ew_derive::text::mm_sheet(i128::from(x2.checked_sub(x1)?), false),
-        ew_derive::text::mm_sheet(i128::from(y2.checked_sub(y1)?), false)
+        point_text(x1, y1, comma),
+        ew_derive::text::mm_sheet(i128::from(x2.checked_sub(x1)?), comma),
+        ew_derive::text::mm_sheet(i128::from(y2.checked_sub(y1)?), comma)
     ))
 }
 

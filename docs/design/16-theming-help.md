@@ -45,6 +45,9 @@ renderer's final pass, applied to the screen only. Thumbnails, PNG export, PDF a
   in curly double quotes, “…”, in every language: never in backticks, straight double or single quotes. A sentence
   names a place once and a file once. `cargo xtask rules` refuses a placeholder quoted another way, and a
   `{ $value }` in no quotes. The describe text and the command line's machine forms keep their own quoting.
+- **A row of several numbers** (a point, a rectangle's place and size) shows each with the decimal mark a length of
+  the project shows, and between them a separator that cannot be taken for it: `112.18, 71.97 mm` with a point,
+  `112,18; 71,97 mm` with a comma. Its editor reads either form.
 - **Locales.** English is the source; Dutch is complete at MVP and German by 1.0 (FR-UI-032). A locale is listed as
   supported only with ≥ 95 % of strings and 100 % of core-flow strings translated (NFR-I18N-01). Translation runs
   through Weblate, with a terminology glossary per locale.

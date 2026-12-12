@@ -28,15 +28,15 @@ fn scale_input(text: &str) -> Option<Result<Value, InputError>> {
     })
 }
 
-/// A rectangle typed in the words [`rect_text`] shows: its place, a comma and a space, its other coordinate, then `·`
-/// and its width `×` (or `x`) its height, each in millimetres or with its unit; `None` for any other text (a JSON
-/// value, parsed as before).
+/// A rectangle typed in the words [`rect_text`] shows: its place as a point reads ([`point_place`]), then `·` and its
+/// width `×` (or `x`) its height, each in millimetres or with its unit; `None` for any other text (a JSON value, parsed
+/// as before).
 fn rect_input(text: &str) -> Option<Result<Value, InputError>> {
     let t = text.trim();
     let (place, size) = t.split_once('·')?;
     let place = place.trim();
     let place = place.strip_suffix("mm").unwrap_or(place);
-    let (x, y) = place.split_once(", ")?;
+    let (x, y) = point_place(place)?;
     let (w, h) = size.split_once(['×', 'x'])?;
     let bad = || invalid(text!("refusal-input-rect", t));
     let nm = |s: &str| parse_nm(s).ok().and_then(|v| v.as_i64());
@@ -51,14 +51,19 @@ fn rect_input(text: &str) -> Option<Result<Value, InputError>> {
     })
 }
 
-/// A point typed in the words [`point_text`] shows: its two coordinates separated by a comma and a space, each in
-/// millimetres or with its unit, `mm` after both allowed (`20, 15 mm`).
+/// A point's two coordinates as [`point_text`] shows them in either decimal mark: separated by a semicolon (`20; 15,5`),
+/// or by a comma and a space (`20, 15.5`).
+fn point_place(place: &str) -> Option<(&str, &str)> {
+    place.split_once(';').or_else(|| place.split_once(", "))
+}
+
+/// A point typed in the words [`point_text`] shows: its two coordinates ([`point_place`]), each in millimetres or with
+/// its unit, `mm` after both allowed (`20, 15 mm`, `20; 15,5 mm`).
 fn point_input(text: &str) -> Result<Value, InputError> {
     let t = text.trim();
     let place = t.strip_suffix("mm").unwrap_or(t);
     let nm = |s: &str| parse_nm(s).ok().and_then(|v| v.as_i64());
-    place
-        .split_once(", ")
+    point_place(place)
         .and_then(|(x, y)| Some(serde_json::json!([nm(x)?, nm(y)?])))
         .ok_or_else(|| invalid(text!("refusal-input-point", t)))
 }
