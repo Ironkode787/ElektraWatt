@@ -215,6 +215,24 @@ fn a_repeated_free_property_keeps_the_last_value() {
     );
 }
 
+/// A free property's name the file writes with its accent as a character of its own is the composed name (NFC): given
+/// both ways it is one property, its last value kept and said so, under the composed name.
+#[test]
+fn a_free_property_named_decomposed_is_the_composed_one() {
+    let xml = "<part P_ARTICLE_PARTNR=\"F1\" P_ARTICLE_MANUFACTURER=\"Acme\"><freeproperty name=\"Ku\u{308}hlung\" \
+               value=\"air\"/>\n<freeproperty name=\"K\u{fc}hlung\" value=\"water\"/></part>";
+    let read = read("f.xml", xml.as_bytes()).unwrap();
+    let props = read.drafts[0].body["free_props"].as_array().expect("free properties");
+    assert_eq!(props.len(), 1, "{props:?}");
+    assert_eq!(props[0]["key"], "K\u{fc}hlung");
+    assert_eq!(props[0]["value"], "water");
+    assert!(
+        read.entries
+            .iter()
+            .any(|e| e.say.kind == "eplan-part-free-property-twice")
+    );
+}
+
 /// FR-IMP-028: a parts XML of 50 parts with variants, accessories and free properties; its `length-unit` scales the
 /// sizes to nanometres (EW-IMP-205 when it is not mm) and an unknown unit refuses the file.
 #[test]

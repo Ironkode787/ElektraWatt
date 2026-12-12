@@ -772,11 +772,13 @@ fn draft(
         body.insert("mech".into(), Value::Object(mech));
     }
     pins(article, fndefs, notes, member, &mut body);
-    // Free properties, keyed by name; a repeated name keeps its last value.
+    // Free properties, keyed by name composed (NFC), so that a name written with its accent as a character of its own
+    // is the composed one's; a repeated name keeps its last value.
     let mut free: BTreeMap<String, &str> = BTreeMap::new();
     for (k, v) in &article.free {
         let k = k.trim();
-        if Ident::from_input(k).is_err() {
+        let key = Ident::from_input(k);
+        if key.is_err() {
             notes.push(
                 Code::MALFORMED_ITEM,
                 Severity::Warning,
@@ -787,7 +789,9 @@ fn draft(
                 Some(member),
                 at,
             );
-        } else if free.insert(k.to_owned(), v.trim()).is_some() {
+        } else if let Ok(key) = key
+            && free.insert(key.as_str().to_owned(), v.trim()).is_some()
+        {
             notes.push(
                 Code::DROPPED_BY_DESIGN,
                 Severity::Info,

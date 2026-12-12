@@ -156,7 +156,10 @@ fn structure_node(ids: &Ids, aspect: &str, sign: char, value: &str) -> Option<St
     if code.is_empty() || code.contains(['=', '+', '&', '#', '%']) {
         return None;
     }
-    Ident::from_input(code).ok()?;
+    // Composed (NFC), as every text a foreign file brings: a code whose accent the file writes as a character of its
+    // own is the composed one's node.
+    let code = Ident::from_input(code).ok()?;
+    let code = code.as_str();
     let key = format!("qet:structure:{aspect}:{code}");
     let id: Id<StructureNode> = ids.id(&key);
     serde_json::from_value(json!({

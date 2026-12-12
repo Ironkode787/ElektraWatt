@@ -157,6 +157,47 @@ fn the_title_block_prints_the_fields_the_import_writes() {
     );
 }
 
+/// A text the file writes with its accent as a character of its own comes in composed (NFC), as every text a foreign
+/// file brings: a page's title, and a location code, which names the one node the composed code names, where it stayed
+/// a cell's text before.
+#[test]
+fn a_title_and_a_code_written_decomposed_come_in_composed() {
+    let page = |folio: u32, title: &str, locmach: &str| {
+        format!(
+            r#"<diagram folio="{folio}" order="{folio}" title="{title}" plant="=P01" locmach="{locmach}" indexrev="B" author="JD" filename="DWG-1" titleblocktemplate="tb" titleblocktemplateCollection="embedded"/>"#
+        )
+    };
+    let xml = format!(
+        "<project title=\"Fields\">{TEMPLATE}{}{}</project>",
+        page(1, "Cafe\u{301}", "+Ku\u{308}hl"),
+        page(2, "Caf\u{e9}", "+K\u{fc}hl")
+    );
+    let input = ImportInput::new("x.qet", xml.into_bytes()).unwrap();
+    let b = QetProjectImporter::new()
+        .import(&input, &mut new_project_context())
+        .unwrap();
+    let locations: Vec<&StructureNode> = b
+        .records
+        .iter()
+        .filter_map(|r| match r {
+            Record::StructureNode(n) if serde_json::to_value(&n.aspect).unwrap() == "location" => Some(n),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        locations.iter().map(|n| n.code.to_string()).collect::<Vec<_>>(),
+        ["K\u{fc}hl"],
+        "one node, composed"
+    );
+    for p in b.records.iter().filter_map(|r| match r {
+        Record::Page(p) => Some(p),
+        _ => None,
+    }) {
+        assert_eq!(p.title.neutral_or_first(), Some("Caf\u{e9}"), "page {}", p.folio.number);
+        assert_eq!(p.structure.location, Some(Slot::Node(locations[0].id)), "page {}", p.folio.number);
+    }
+}
+
 #[test]
 fn a_value_the_folios_do_not_share_stays_text() {
     let b = import(["A", "B"]);

@@ -286,7 +286,8 @@ and the next Route removes it.
   non-canonical, so it is rewritten at the next save; `ew fmt --check` reports it. A person's text is brought into
   NFC by the program before any type checks it, and nothing is said: what is typed or
   pasted in the window and a command's parameters (`CommandRegistry::resolve`, a script's lines at `ew apply`), and a
-  foreign file's texts (a parts table, a project table read back, a PLC exchange file). An accent written as a
+  foreign file's texts (a parts table, a project table read back, a PLC exchange file, a QET, EPLAN or DXF file). An
+  accent written as a
   character of its own is the same text as the composed one, so it is stored, compared and logged composed, and
   typing it either way saves the same bytes. What a type refuses for another reason (a control character in an
   identifier, a text over its limit, measured after normalising) is still refused.
