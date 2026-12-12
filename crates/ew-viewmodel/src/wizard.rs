@@ -699,6 +699,8 @@ pub enum Refusal {
     Reason(Key<'static>),
     /// The asset gate's refusal of an SVG logo: what was found and how to export it again.
     Logo(ew_api::Text),
+    /// A reason of the wizard with what it is about: the sections that take a report block's folio.
+    Said(ew_api::Text),
 }
 
 impl From<Key<'static>> for Refusal {
@@ -716,6 +718,7 @@ impl Refusal {
                 key!("wizard-error-logo-refused"),
                 &[&crate::shell::tools::rejected_words(why)],
             ),
+            Refusal::Said(why) => strings::render(why),
         }
     }
 }
@@ -773,7 +776,8 @@ impl Draft {
     /// # Errors
     ///
     /// The reason key when the name is no field or the value is not valid for it (for the logo: a file that cannot
-    /// be read, or that is no SVG, PNG or JPEG file within the asset store's limits).
+    /// be read, or that is no SVG, PNG or JPEG file within the asset store's limits; sections, or a value that
+    /// would leave them, on a report block's folio, [`Draft::sections_refusal`]).
     pub fn set(&mut self, key: &str, value: &str) -> Result<(), Refusal> {
         let meta = field_meta(key).ok_or(key!("wizard-error-field"))?;
         // A cross-section is kept in its canonical dot-decimal form ("1.0" -> "1", "1,5" -> "1.5"), so the size
@@ -784,18 +788,28 @@ impl Draft {
         };
         let value = canonical.as_deref().unwrap_or(value);
         validate(meta, value)?;
-        if key == "colour" && value == "custom" && self.custom_colour.is_none() {
-            let preset = self.get("colour").to_owned();
-            self.seed_custom_colour(&preset);
+        let mut after = self.clone();
+        if key == "colour" && value == "custom" && after.custom_colour.is_none() {
+            let preset = after.get("colour").to_owned();
+            after.seed_custom_colour(&preset);
         }
         if key == LOGO_FIELD {
-            self.logo = if value.is_empty() {
+            after.logo = if value.is_empty() {
                 None
             } else {
                 Some(Logo::read(value)?)
             };
         }
-        self.values.insert(key.to_owned(), value.to_owned());
+        after.values.insert(key.to_owned(), value.to_owned());
+        // The sections and the report blocks are checked together in the step, never first at Create: the sections
+        // as they are typed, and any other field (the profile that adds the wire table, Report blocks) where its
+        // value would put a block on a section's folio that was free before.
+        if let Some(why) = after.sections_refusal()
+            && (key == "sections" || self.sections_refusal().is_none())
+        {
+            return Err(why);
+        }
+        *self = after;
         Ok(())
     }
 
@@ -1174,6 +1188,46 @@ impl Draft {
                 Box::new(AnyCommand::named::<CreateReportBlock>(params)) as Box<dyn DynCommand>
             })
             .collect()
+    }
+
+    /// Why the draft's sections cannot stand beside the report blocks of [`Draft::report_layout`], or `None` when
+    /// they can (or the sections do not parse, which [`validate`] says). The front matter, the blocks before the
+    /// standard's first section ([`DEFAULT_SECTIONS`]: the table of contents, the wire table where there is one),
+    /// comes before every section; and no section's divider page takes the first folio of another block, which
+    /// `report_block.create` would refuse.
+    fn sections_refusal(&self) -> Option<Refusal> {
+        let sections = parse_sections(self.get("sections")).ok()?;
+        let layout = self.report_layout();
+        let front_end = parse_sections(DEFAULT_SECTIONS)
+            .ok()?
+            .iter()
+            .map(|s| s.first)
+            .min()?;
+        let words = |key: Key<'static>, s: &SectionRow, what: ew_api::TextArg, folio: Option<u32>| {
+            let mut args = vec![s.number.to_string().into(), s.first.to_string().into(), what];
+            args.extend(folio.map(|f| f.to_string().into()));
+            Refusal::Said(strings::keyed(key, args))
+        };
+        let title = |key: Key<'static>| strings::text(key).replace(" {n}", "");
+        let front: Vec<_> = layout.iter().filter(|(_, folio, _)| *folio < front_end).collect();
+        if let Some(last) = front.iter().map(|(_, folio, _)| *folio).max()
+            && let Some(s) = sections.iter().find(|s| s.first <= last)
+        {
+            let pages = front
+                .iter()
+                .map(|(_, folio, key)| format!("{folio} {}", title(*key)).into())
+                .collect();
+            return Some(words(
+                key!("wizard-error-sections-front"),
+                s,
+                strings::joined(pages, "; "),
+                Some(last + 1),
+            ));
+        }
+        sections.iter().find_map(|s| {
+            let (_, _, key) = layout.iter().find(|(_, folio, _)| *folio == s.first)?;
+            Some(words(key!("wizard-error-sections-divider"), s, title(*key).into(), None))
+        })
     }
 
     /// The settings commands of the draft (`project.settings.set`), in order.
@@ -2254,6 +2308,62 @@ mod tests {
         assert_eq!(d.set("sections", "1 100-199 A\n2 200-299 B"), Ok(()));
         assert_eq!(d.set("nope", "x"), Err(key!("wizard-error-field").into()));
         assert_eq!(d.get("csa_control"), "0.5");
+    }
+
+    /// The words of the refusal of `value` in `field`, which the draft keeps out.
+    fn refused_words(d: &mut Draft, field: &str, value: &str) -> String {
+        let before = d.get(field).to_owned();
+        let words = d.set(field, value).unwrap_err().words();
+        assert_eq!(d.get(field), before);
+        words
+    }
+
+    #[test]
+    fn a_section_stays_clear_of_the_front_matter_that_the_report_blocks_make() {
+        let mut d = Draft::default();
+        assert!(d.has_wire_profile());
+        let front = format!(
+            "{} {}; {} {}",
+            STANDARD_REPORT_LAYOUT[0].1,
+            strings::text(STANDARD_REPORT_LAYOUT[0].2).replace(" {n}", ""),
+            STANDARD_WIRE_TABLE.1,
+            strings::text(STANDARD_WIRE_TABLE.2)
+        );
+        let after = format!("folio {} or later", STANDARD_WIRE_TABLE.1 + 1);
+        // On the table of contents, on the wire table, and from before them: refused while typed, in words.
+        for sections in ["1 2-99 Power", "1 3-99 Power", "1 1-99 Power"] {
+            let words = refused_words(&mut d, "sections", sections);
+            assert!(words.contains(&front) && words.contains(&after), "{words}");
+        }
+        // Clear of them, the project builds its divider page on a folio of its own.
+        d.set("sections", "1 4-99 Power").unwrap();
+        // Without a profile there is no wire table: folio 3 is free, and the wire table cannot come back over it.
+        d.set("colour", "default").unwrap();
+        d.set("size", "default").unwrap();
+        assert!(!d.has_wire_profile());
+        d.set("sections", "1 3-99 Power").unwrap();
+        let words = refused_words(&mut d, "colour", "sample");
+        assert!(words.contains("folio 4 or later"), "{words}");
+        let words = refused_words(&mut d, "sections", "1 2-99 Power");
+        assert!(words.contains("folio 3 or later"), "{words}");
+        // Without the report blocks there is no front matter at all, and the blocks cannot come back over it.
+        d.set("report_blocks", "none").unwrap();
+        d.set("sections", "1 1-99 Power").unwrap();
+        refused_words(&mut d, "report_blocks", "standard");
+    }
+
+    #[test]
+    fn a_section_divider_never_takes_the_first_folio_of_a_report_block() {
+        let mut d = Draft::default();
+        for (_, folio, title) in &STANDARD_REPORT_LAYOUT[1..] {
+            let words = refused_words(&mut d, "sections", &format!("9 {folio}-999 Lists"));
+            let name = strings::text(*title).replace(" {n}", "");
+            assert!(words.contains(&format!("folio {folio}, the first page of the report {name}")), "{words}");
+        }
+        // A section that holds the blocks after its divider takes them in, as the standard's own section 9 does.
+        d.set("sections", "1 100-199 Power\n9 900-999 Lists").unwrap();
+        d.set("report_blocks", "none").unwrap();
+        d.set("sections", "9 901-999 Lists").unwrap();
     }
 
     #[test]

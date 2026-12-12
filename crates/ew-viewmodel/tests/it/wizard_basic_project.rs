@@ -213,6 +213,37 @@ fn the_sample_from_the_basic_project() {
     assert_eq!(differ, Vec::<String>::new(), "excluded: {EXCLUDED:?}");
 }
 
+/// What the Sections field lets through Create builds: a section from folio 3 where no profile makes the wire table,
+/// and one right after the front matter where one does (the reviewer's "1 3-99 Power" was refused at Create).
+#[test]
+fn sections_the_wizard_allows_are_built_by_create() {
+    let tmp = Tmp::new("wizard-sections");
+    for (choice, fields) in [
+        (
+            "no-profile",
+            &[("colour", "default"), ("size", "default"), ("sections", "1 3-99 Power")][..],
+        ),
+        ("profile", &[("sections", "1 4-99 Power")][..]),
+    ] {
+        let mut shell = ShellModel::new(
+            Mode::Headless,
+            ShellConfig::in_dir(&tmp.0.join(format!("config-{choice}")), "0.0.0-test"),
+        );
+        done(&mut shell, "tools.company_standard", json!({}));
+        for (field, value) in fields {
+            done(&mut shell, "wizard.set", json!({ "field": field, "value": value }));
+        }
+        let basic = tmp.0.join(format!("company-{choice}.ew"));
+        done(&mut shell, "wizard.finish", json!({ "dir": basic.to_string_lossy() }));
+        shell.shutdown();
+        let sections: Vec<Value> = records(&basic, &["structure.jsonl"])
+            .into_iter()
+            .filter(|r| r["$k"] == "section")
+            .collect();
+        assert_eq!(sections.len(), 1, "{choice}");
+    }
+}
+
 /// SC-8: a project made from a template the wizard wrote carries the readable text styles of a new project: no style of
 /// it prints under the readable minimum.
 #[test]
