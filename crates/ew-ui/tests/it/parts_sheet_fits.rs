@@ -157,3 +157,57 @@ fn clicking_a_late_contents_link_scrolls_its_group_to_the_top() {
     );
     d.shell_mut().shutdown();
 }
+
+/// At a narrow window (1280 × 800 and the 1296 of its real window) the sheet of a starter part reads whole (doc 16a
+/// §6.27): no value wraps by the character ("D e v i c e"), the contents list stands above the fields, and the heading's
+/// chips and the note's button stand clear of the title and the note's words, as they do at 1920 × 1080.
+#[test]
+fn a_narrow_sheet_wraps_no_value_by_the_character_and_overlaps_nothing() {
+    use crate::support::{self, dispatch, settle};
+    use egui_kittest::kittest::{NodeT as _, Queryable as _};
+    let tmp = Tmp::new();
+    for width in [1280.0, 1296.0, 1920.0] {
+        let mut h = support::on_sample(&tmp, "101");
+        h.set_size(egui::Vec2::new(width, 800.0));
+        dispatch(&mut h, "parts.open", json!({"part": "EW-GEN-MCB-4"}));
+        settle(&mut h);
+        settle(&mut h);
+        // A value is one line: the part's number in the heading, in the list and in the field, and its kind.
+        for word in ["EW-GEN-MCB-4", "Device"] {
+            let wrapped: Vec<_> = support::texts(&h)
+                .iter()
+                .filter(|t| t.galley.text() == word && t.galley.rows.len() > 1)
+                .map(|t| t.galley.rows.len())
+                .collect();
+            assert!(wrapped.is_empty(), "{width}: `{word}` wraps over {wrapped:?} lines");
+        }
+        let rect = |label: &str| h.get_by_label_contains(label).rect();
+        let note = rect("A starter part. It comes with the program");
+        let own = h.get_by_label("Make my own from it").rect();
+        assert!(!own.intersects(note), "{width}: the button {own:?} over the note {note:?}");
+        // The heading: the topmost "EW-GEN-MCB-4" right of the list, and the chips' texts, as painted.
+        let texts = support::texts(&h);
+        let painted = |text: &str| {
+            texts
+                .iter()
+                .filter(|t| t.galley.text() == text && t.pos.x > 370.0)
+                .map(|t| egui::Rect::from_min_size(t.pos, t.galley.size()))
+                .min_by(|a, b| a.top().total_cmp(&b.top()))
+                .unwrap_or_else(|| panic!("{width}: `{text}` is painted"))
+        };
+        let title = painted("EW-GEN-MCB-4");
+        for chip in ["Starter part", "-101F1 uses it"] {
+            let chip = painted(chip);
+            assert!(!chip.intersects(title), "{width}: the chip {chip:?} over the title {title:?}");
+        }
+        // The contents list: beside the fields at 1920, above them where the card is narrow.
+        let identity = h.get_by_label("Identity section").rect();
+        let kind = painted("Kind");
+        assert_eq!(
+            width < 1400.0,
+            kind.left() < identity.right(),
+            "{width}: the contents list {identity:?}, the fields from {kind:?}"
+        );
+        h.state_mut().shell_mut().shutdown();
+    }
+}

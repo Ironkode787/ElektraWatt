@@ -1211,6 +1211,11 @@ fn the_label_column_does_not_move_while_a_topic_opens() {
                     assert!(!cut, "{language} {size:?} More {expanded}: the label `{label}` is cut");
                 }
                 if one_line && !expanded {
+                    // The closed sheet fits at 1920 × 1080: nothing in a row is cut, a label stands on one line.
+                    for (_, label) in &edges {
+                        let cut: Vec<_> = texts_in_row(&h, label).into_iter().filter(|(_, e)| *e).collect();
+                        assert!(cut.is_empty(), "{language}: the closed sheet cuts {cut:?} in `{label}`");
+                    }
                     let line = ew_ui::theme::current(&h.ctx).size_control_inline;
                     for (_, label) in &edges {
                         let tall = h

@@ -57,6 +57,9 @@ const CONTENTS_WIDTH: f32 = 168.0;
 const SHEET_WIDTH: [f32; 2] = [1000.0, 1380.0];
 /// The window width from which the place is laid out for 2560 × 1440.
 pub(crate) const WIDE: f32 = 2200.0;
+/// The narrowest the value of a sheet field is where the contents list stands beside the fields: narrower, the list
+/// stacks above them and the fields take the card's width.
+const FIELD_MIN: f32 = 200.0;
 
 /// The place's view state: the group the sheet scrolls to on the next frame.
 #[derive(Default)]
@@ -377,56 +380,39 @@ impl PlaceView {
         ui.painter()
             .rect_filled(rect, theme::radius(t.radius_lg), t.surface_panel.color32());
         let groups = sheet_groups(open);
+        // Where the card is too narrow for the contents list beside the sheet's fields, the list stands above them as a
+        // wrapped row: a column of the sheet never wraps by the character (doc 16a §6.27).
+        let beside = CONTENTS_WIDTH
+            + t.space_4
+            + crate::parts_sheet::LABEL
+            + t.space_3
+            + FIELD_MIN
+            + ui.spacing().scroll.bar_width
+            + t.space_2;
+        let stacked = rect.width() - 2.0 * t.space_4 < beside;
         ui.scope_builder(UiBuilder::new().max_rect(rect.shrink(t.space_4)), |ui| {
-            ui.horizontal_top(|ui| {
-                ui.allocate_ui_with_layout(
-                    vec2(CONTENTS_WIDTH, ui.available_height()),
-                    egui::Layout::top_down(egui::Align::Min),
-                    |ui| {
-                        ui.set_width(CONTENTS_WIDTH);
-                        ui.add_space(t.space_7);
-                        for g in &groups {
-                            let lacks = open
-                                .lacks
-                                .iter()
-                                .any(|l| l.is_warning() && l.fields.iter().any(|f| f.group == *g));
-                            let name = strings::text(strings::Key::run_time(g.word()));
-                            let spoken = strings::format(key!("part-section-name"), &[name]);
-                            let r = ui.horizontal(|ui| {
-                                let r = head_chip(ui, false, name);
-                                if lacks {
-                                    dot(ui, t.warning.color32());
-                                }
-                                r
-                            });
-                            let r = r.inner;
-                            r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Link, true, &spoken));
-                            if r.clicked() {
-                                self.scroll_to = Some(*g);
-                                self.anchored_group = Some(*g);
-                            }
-                        }
-                        // The groups a part of its kind may have and does not show yet (network ports, a PLC section).
-                        if open.editable() {
-                            for g in open.sheet.groups_to_add() {
-                                let name = strings::text(strings::Key::run_time(g.word()));
-                                let words = strings::format(key!("parts-add-group"), &[name]);
-                                if ui
-                                    .add(
-                                        egui::Button::new(
-                                            RichText::new(words).color(t.text_secondary.color32()),
-                                        )
-                                        .frame(false),
-                                    )
-                                    .clicked()
-                                {
-                                    events.push(Event::Action("parts.row", json!({ "group": g.name() })));
-                                }
-                            }
-                        }
-                    },
-                );
-                ui.add_space(t.space_4);
+            ui.with_layout(
+                if stacked {
+                    egui::Layout::top_down(egui::Align::Min)
+                } else {
+                    egui::Layout::left_to_right(egui::Align::TOP)
+                },
+                |ui| {
+                if stacked {
+                    ui.horizontal_wrapped(|ui| self.contents(ui, open, &groups, true, events));
+                    ui.add_space(t.space_3);
+                } else {
+                    ui.allocate_ui_with_layout(
+                        vec2(CONTENTS_WIDTH, ui.available_height()),
+                        egui::Layout::top_down(egui::Align::Min),
+                        |ui| {
+                            ui.set_width(CONTENTS_WIDTH);
+                            ui.add_space(t.space_7);
+                            self.contents(ui, open, &groups, false, events);
+                        },
+                    );
+                    ui.add_space(t.space_4);
+                }
                 // Scroll once to the group chosen in the contents list (or opened at), then clear so a group near the
                 // bottom that cannot reach the top edge does not keep requesting repaints every frame.
                 let scroll_to = self.scroll_to.take();
@@ -538,8 +524,56 @@ impl PlaceView {
                 {
                     self.anchored_group = None;
                 }
-            });
+                },
+            );
         });
+    }
+
+    /// The sheet's contents list: a link to each group, with the dot of what it lacks, then the groups a part of its
+    /// kind may have and does not show yet; one to a line, or, `inline`, one after the other in the row `ui` wraps.
+    fn contents(
+        &mut self,
+        ui: &mut Ui,
+        open: &OpenSheet,
+        groups: &[Group],
+        inline: bool,
+        events: &mut Vec<Event>,
+    ) {
+        let t = theme::current(ui.ctx());
+        for g in groups {
+            let lacks = open
+                .lacks
+                .iter()
+                .any(|l| l.is_warning() && l.fields.iter().any(|f| f.group == *g));
+            let name = strings::text(strings::Key::run_time(g.word()));
+            let spoken = strings::format(key!("part-section-name"), &[name]);
+            let chip = |ui: &mut Ui| {
+                let r = head_chip(ui, false, name);
+                if lacks {
+                    dot(ui, t.warning.color32());
+                }
+                r
+            };
+            let r = if inline { chip(ui) } else { ui.horizontal(chip).inner };
+            r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Link, true, &spoken));
+            if r.clicked() {
+                self.scroll_to = Some(*g);
+                self.anchored_group = Some(*g);
+            }
+        }
+        // The groups a part of its kind may have and does not show yet (network ports, a PLC section).
+        if open.editable() {
+            for g in open.sheet.groups_to_add() {
+                let name = strings::text(strings::Key::run_time(g.word()));
+                let words = strings::format(key!("parts-add-group"), &[name]);
+                if ui
+                    .add(egui::Button::new(RichText::new(words).color(t.text_secondary.color32())).frame(false))
+                    .clicked()
+                {
+                    events.push(Event::Action("parts.row", json!({ "group": g.name() })));
+                }
+            }
+        }
     }
 }
 
@@ -647,46 +681,69 @@ fn dot(ui: &mut Ui, colour: egui::Color32) {
 fn heading(ui: &mut Ui, shell: &ShellModel, place: &PartsPlace, open: &OpenSheet, events: &mut Vec<Event>) {
     let _ = place;
     let t = theme::current(ui.ctx());
-    ui.horizontal(|ui| {
-        ui.vertical(|ui| {
-            ui.label(RichText::new(open.title()).font(theme::font(&t.type_title)));
-            let sub = [open.sheet.text("description"), open.sheet.text("manufacturer")]
-                .into_iter()
-                .filter(|s| !s.trim().is_empty())
-                .collect::<Vec<_>>()
-                .join(" \u{b7} ");
-            // The subtitle keeps one line's height, empty or not, so the sheet under it does not jump when the
-            // description or the maker is typed or emptied; a long one is cut to the line, leaving the chips room.
-            let row = ui.text_style_height(&egui::TextStyle::Body);
-            ui.allocate_ui_with_layout(
-                vec2(ui.available_width() * 0.6, row),
-                egui::Layout::left_to_right(egui::Align::Center),
-                |ui| {
-                    ui.set_min_height(row);
-                    ui.add(egui::Label::new(RichText::new(sub).color(t.text_secondary.color32())).truncate());
-                },
-            );
-        });
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
-            // Right to left: where it is used last, so that it stands at the right edge.
-            let shown = open.used_by.len().min(USERS_SHOWN);
-            if open.used_by.len() > shown {
-                components::caption_chip(
-                    ui,
-                    &strings::format_count(count_key!("parts-used-by"), open.used_by.len() - shown),
-                );
-            }
-            for (device, tag) in open.used_by.iter().take(shown).rev() {
-                let words = strings::format(key!("parts-uses-it"), &[tag]);
-                if link_chip(ui, &words).clicked() {
+    let title = open.title();
+    let chips = heading_chips(open);
+    // The chips stand at the title's right where title and chips fit on one line, else under the title as a wrapped
+    // row: never over it.
+    let chips_width: f32 = chips
+        .iter()
+        .map(|(words, _)| components::caption_chip_layout(ui, &t, words).1.x)
+        .sum::<f32>()
+        + chips.len().saturating_sub(1) as f32 * ui.spacing().item_spacing.x;
+    let title_width = ui.fonts_mut(|f| {
+        f.layout_no_wrap(title.clone(), theme::font(&t.type_title), theme::NONE)
+            .size()
+            .x
+    });
+    let beside = title_width + t.space_4 + chips_width <= ui.available_width();
+    let title_lines = |ui: &mut Ui| {
+        ui.label(RichText::new(title.clone()).font(theme::font(&t.type_title)));
+        let sub = [open.sheet.text("description"), open.sheet.text("manufacturer")]
+            .into_iter()
+            .filter(|s| !s.trim().is_empty())
+            .collect::<Vec<_>>()
+            .join(" \u{b7} ");
+        // The subtitle keeps one line's height, empty or not, so the sheet under it does not jump when the
+        // description or the maker is typed or emptied; a long one is cut to the line, leaving the chips room.
+        let row = ui.text_style_height(&egui::TextStyle::Body);
+        ui.allocate_ui_with_layout(
+            vec2(ui.available_width() * 0.6, row),
+            egui::Layout::left_to_right(egui::Align::Center),
+            |ui| {
+                ui.set_min_height(row);
+                ui.add(egui::Label::new(RichText::new(sub).color(t.text_secondary.color32())).truncate());
+            },
+        );
+    };
+    let draw_chip = |ui: &mut Ui, (words, device): &(String, Option<Uuid>), events: &mut Vec<Event>| {
+        match device {
+            Some(device) => {
+                if link_chip(ui, words).clicked() {
                     events.push(Event::Action("parts.back", json!({ "show": device.to_string() })));
                 }
             }
-            for chip in heading_chips(open) {
-                components::caption_chip(ui, &chip);
+            None => {
+                components::caption_chip(ui, words);
+            }
+        }
+    };
+    if beside {
+        ui.horizontal(|ui| {
+            ui.vertical(title_lines);
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
+                for chip in chips.iter().rev() {
+                    draw_chip(ui, chip, events);
+                }
+            });
+        });
+    } else {
+        ui.vertical(title_lines);
+        ui.horizontal_wrapped(|ui| {
+            for chip in &chips {
+                draw_chip(ui, chip, events);
             }
         });
-    });
+    }
     if open.read_only {
         ui.add_space(t.space_2);
         egui::Frame::NONE
@@ -705,27 +762,46 @@ fn heading(ui: &mut Ui, shell: &ShellModel, place: &PartsPlace, open: &OpenSheet
             .inner_margin(egui::Margin::symmetric(t.space_3 as i8, t.space_2 as i8))
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
-                ui.horizontal(|ui| {
-                    let line = if *starter {
-                        strings::text(key!("parts-lock-starter"))
-                    } else {
-                        strings::text(key!("parts-lock-library"))
-                    };
-                    ui.add(egui::Label::new(line).wrap());
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if components::button(
-                            ui,
-                            components::Kind::Secondary,
-                            strings::text(key!("parts-own-from")),
-                            None,
-                            0.0,
-                        )
-                        .clicked()
-                        {
-                            events.push(Event::Action("parts.own", json!({})));
-                        }
+                let line = if *starter {
+                    strings::text(key!("parts-lock-starter"))
+                } else {
+                    strings::text(key!("parts-lock-library"))
+                };
+                let own = |ui: &mut Ui, events: &mut Vec<Event>| {
+                    if components::button(
+                        ui,
+                        components::Kind::Secondary,
+                        strings::text(key!("parts-own-from")),
+                        None,
+                        0.0,
+                    )
+                    .clicked()
+                    {
+                        events.push(Event::Action("parts.own", json!({})));
+                    }
+                };
+                // The button stands at the note's right where the note and it fit on one line, else under the
+                // note, never over its words.
+                let width = |s: &str| {
+                    ui.painter()
+                        .layout_no_wrap(s.to_owned(), theme::font(&t.type_body), theme::NONE)
+                        .size()
+                        .x
+                };
+                let button = (width(strings::text(key!("parts-own-from"))) + 2.0 * t.space_4)
+                    .max(t.size_button_min_width);
+                if width(line) + t.space_3 + button <= ui.available_width() {
+                    ui.horizontal(|ui| {
+                        ui.add(egui::Label::new(line).wrap());
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            own(ui, events)
+                        });
                     });
-                });
+                } else {
+                    ui.add(egui::Label::new(line).wrap());
+                    ui.add_space(t.space_2);
+                    own(ui, events);
+                }
             });
     }
     // A wire, a ferrule, a marker or a gland: where it stands in the project's workshop stock.
@@ -736,15 +812,23 @@ fn heading(ui: &mut Ui, shell: &ShellModel, place: &PartsPlace, open: &OpenSheet
 /// The most devices the heading names by their tags; the others are counted.
 const USERS_SHOWN: usize = 2;
 
-/// The chips at the heading's right, right to left: whether the part is saved, and where it lives.
-fn heading_chips(open: &OpenSheet) -> Vec<String> {
-    let mut out = Vec::new();
+/// The chips of the heading, left to right: where the part lives, whether it is saved, the devices that use it (the
+/// first [`USERS_SHOWN`], each a link to its device, with the device's ID) and how many more.
+fn heading_chips(open: &OpenSheet) -> Vec<(String, Option<Uuid>)> {
+    let mut out = vec![(lives_words(&open.lives, open.mine_too), None)];
     if open.changed {
-        out.push(strings::text(key!("parts-changed")).to_owned());
+        out.push((strings::text(key!("parts-changed")).to_owned(), None));
     } else if open.saved {
-        out.push(strings::text(key!("parts-saved")).to_owned());
+        out.push((strings::text(key!("parts-saved")).to_owned(), None));
     }
-    out.push(lives_words(&open.lives, open.mine_too));
+    let shown = open.used_by.len().min(USERS_SHOWN);
+    for (device, tag) in open.used_by.iter().take(shown) {
+        out.push((strings::format(key!("parts-uses-it"), &[tag]), Some(*device)));
+    }
+    if open.used_by.len() > shown {
+        let more = strings::format_count(count_key!("parts-used-by"), open.used_by.len() - shown);
+        out.push((more, None));
+    }
     out
 }
 

@@ -350,7 +350,12 @@ The place for parts and symbols ([07](07-place.md) §5) is built from the compon
   as a Selected tree row (§6.6), a 7-px `color.warning` dot at the right of a group that lacks something. The
   heading is the part number in `type.title` over the description in `color.text.secondary`, with state chips
   (§6.16) at its right. A group is a `type.body.strong` heading over its fields, a `color.border.subtle` hairline
-  and `space.4` above it.
+  and `space.4` above it. **A column of the sheet never wraps by the character.** Where the sheet's card is too narrow
+  for the contents list beside the fields (a label of 150 px and a value of at least 200 px beside it, as in a window of
+  1280 × 800), the list stacks above them as a wrapped row of the same links and the fields take the card's width; where
+  the heading's chips do not fit beside the part number they stand under it as a wrapped row, and where the note of a
+  part that is not the person's own does not fit with its button on one line the button stands under the note, never
+  over it.
 - **A sheet field**: a property row (§6.8) with a 150-px label, two to a line. Its value has no frame at rest but a
   `color.border.subtle` underline; hover shows the hover overlay, focus the focus ring; an empty value that a
   feature needs has a dashed `color.border.control` frame and its hint in `color.text.disabled`. Nothing stands
