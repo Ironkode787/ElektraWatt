@@ -606,8 +606,9 @@ impl Area<State> {
                 ),
             ],
         );
+        // The library's notes as notices of their own, worded again at a language switch as the banner is.
         for note in &library_notes {
-            banner = banner.and(&strings::render(note));
+            banner = banner.and(&Banner::notice(note));
         }
         let importing = strings::format(key!("banner-importing"), &[&name]);
         if self.message_banner() == Some(importing.as_str()) {
@@ -1193,7 +1194,7 @@ impl Area<State> {
         self.banner = banner;
         if findings > 0 {
             let key = crate::count_key!("banner-findings");
-            self.note_banner(Banner::keyed(key.as_str(), strings::format_count(key, findings)));
+            self.note_banner(Banner::counted(key, findings));
         }
         let labels = session.page_labels();
         if self.record.dir.as_deref() != Some(dir) {
@@ -1260,7 +1261,7 @@ impl Area<State> {
             .session
             .undrawn_image_notices()
             .iter()
-            .map(|t| Banner::keyed(t.key(), tools::row_words(t)))
+            .map(Banner::notice)
             .collect()
     }
 

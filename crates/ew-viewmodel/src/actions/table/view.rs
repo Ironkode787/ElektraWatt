@@ -985,8 +985,8 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         ),
     ),
     // View ▸ Language switches the UI language at run time; `value` is a
-    // value of the `language` setting.
-    with_params(
+    // value of the `language` setting. A banner that is up stays and says its words in the new language.
+    keeps_banner(with_params(
         "value:text",
         // The palette row's icon (doc 16a §6.14).
         with_icon(
@@ -1001,7 +1001,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 |s, p| s.lens_mut::<start::State>().act_view_setting("language", p),
             ),
         ),
-    ),
+    )),
     // The command bar's tab and its collapse (Ctrl+F1, a tab's double click), view actions.
     keeps_banner(with_params(
         "tab:enum(@TABS)",

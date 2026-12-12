@@ -16,50 +16,115 @@ use crate::{key, strings};
 /// A banner: the sentence it shows, and its key, which is no sentence in a language and by which a line of a session
 /// record names it (doc 16 §3.11): the key of its text (of its first sentence, where notes follow it:
 /// [`Banner::and`]), or the word of its kind where no key says its text ([`Banner::failed`], [`Banner::hint`]).
+///
+/// It holds what it says as keyed lines ([`Line`]), and words them from those: `text` is their sentences in the language
+/// that is set, and is worded again when the language switches ([`Banner::reword`]), so a banner that is up changes its
+/// words with the window's, as a card's refusal does ([`strings::render`]).
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub(crate) struct Banner {
+    /// The lines in the language that is set, one sentence after the other.
     pub(crate) text: String,
     pub(crate) key: String,
+    /// What it says: the first sentence, then each note after it.
+    lines: Vec<Line>,
+}
+
+/// One sentence of a banner, by what words it.
+#[derive(Clone, PartialEq, Eq, Debug)]
+enum Line {
+    /// The text of a key with its arguments, as they were given.
+    Key(String, Vec<String>),
+    /// A counted text: the words for one or for any other count.
+    Count(strings::CountKey, usize),
+    /// A refusal's reason, a keyed text, as a sentence of its own ([`strings::sentence_of`]: a reason that opens with
+    /// one of its values keeps the value's case).
+    Reason(ew_api::Text),
+    /// A notice of the session on a line of its own ([`super::tools::row_words`]).
+    Notice(ew_api::Text),
+    /// A failure's or a rule's words as they came, started as a sentence ([`strings::sentence_start`]): a command's
+    /// words are lower-case to stand after a title, and the window shows a banner as it is.
+    Words(String),
+    /// A sentence worded by the caller and taken as it is (a note whose words the caller made).
+    Given(String),
+}
+
+impl Line {
+    /// The sentence in the language that is set.
+    fn words(&self) -> String {
+        match self {
+            Line::Key(key, args) => {
+                let args: Vec<&str> = args.iter().map(String::as_str).collect();
+                strings::format(Key::run_time(key), &args)
+            }
+            Line::Count(key, n) => strings::format_count(*key, *n),
+            Line::Reason(reason) => strings::sentence_of(reason),
+            Line::Notice(text) => super::tools::row_words(text),
+            Line::Words(words) => strings::sentence_start(words).into_owned(),
+            Line::Given(words) => words.clone(),
+        }
+    }
 }
 
 impl Banner {
-    /// The banner that says the text of `key` with `args`.
-    pub(crate) fn of(key: Key<'_>, args: &[&str]) -> Banner {
-        Banner::keyed(key.as_str(), strings::format(key, args))
-    }
-
-    /// The banner that says `text`, the text of `key` made another way than [`Banner::of`] makes it (a counted text,
-    /// a refusal's reason).
-    pub(crate) fn keyed(key: &str, text: String) -> Banner {
+    fn from(key: &str, line: Line) -> Banner {
         Banner {
-            text,
+            text: line.words(),
             key: key.to_owned(),
+            lines: vec![line],
         }
     }
 
+    /// The banner that says the text of `key` with `args`.
+    pub(crate) fn of(key: Key<'_>, args: &[&str]) -> Banner {
+        Banner::from(
+            key.as_str(),
+            Line::Key(key.as_str().to_owned(), args.iter().map(|a| (*a).to_owned()).collect()),
+        )
+    }
+
+    /// The banner that says the counted text `key` of `count`.
+    pub(crate) fn counted(key: strings::CountKey, count: usize) -> Banner {
+        Banner::from(key.as_str(), Line::Count(key, count))
+    }
+
+    /// The banner of a notice of the session, a keyed text on a line of its own.
+    pub(crate) fn notice(text: &ew_api::Text) -> Banner {
+        Banner::from(text.key(), Line::Notice(text.clone()))
+    }
+
     /// The banner of a failure's message, which keeps no key ([`Outcome::Failed`], a refusal another crate words):
-    /// its kind is `failed`. A command's words are lower-case to stand after a title, so the banner starts them as a
-    /// sentence ([`strings::sentence_start`]): the window shows a banner as it is.
+    /// its kind is `failed`.
     pub(crate) fn failed(message: String) -> Banner {
-        Banner::keyed("failed", strings::sentence_start(&message).into_owned())
+        Banner::from("failed", Line::Words(message))
     }
 
     /// The banner with the sentence `note` after its own; its key stays.
-    pub(crate) fn and(mut self, note: &str) -> Banner {
-        self.text.push(' ');
-        self.text.push_str(note);
+    pub(crate) fn and(mut self, note: &Banner) -> Banner {
+        self.lines.extend(note.lines.iter().cloned());
+        self.reword();
+        self
+    }
+
+    /// The banner with the sentence `note`, worded by the caller, after its own.
+    pub(crate) fn and_given(mut self, note: &str) -> Banner {
+        self.lines.push(Line::Given(note.to_owned()));
+        self.reword();
         self
     }
 
     /// The banner of a check rule's hint, which the rules' catalogue words: its kind is `hint`.
     pub(crate) fn hint(hint: String) -> Banner {
-        Banner::keyed("hint", strings::sentence_start(&hint).into_owned())
+        Banner::from("hint", Line::Words(hint))
     }
 
-    /// The banner of a refusal's reason, the text of its key as a sentence of its own ([`strings::sentence_of`]: a
-    /// reason that opens with one of its values keeps the value's case).
+    /// The banner of a refusal's reason, the text of its key as a sentence of its own.
     pub(crate) fn refusal(reason: &ew_api::Text) -> Banner {
-        Banner::keyed(reason.key(), strings::sentence_of(reason))
+        Banner::from(reason.key(), Line::Reason(reason.clone()))
+    }
+
+    /// Says its lines again in the language that is set now: a language switch with the banner up.
+    pub(crate) fn reword(&mut self) {
+        self.text = self.lines.iter().map(Line::words).collect::<Vec<_>>().join(" ");
     }
 }
 
@@ -123,9 +188,24 @@ impl Frame {
     /// project just opened says of itself, one note after the other).
     pub(super) fn note_banner(&mut self, note: Banner) {
         self.banner = Some(match self.banner.take() {
-            Some(b) => b.and(&note.text),
+            Some(b) => b.and(&note),
             None => note,
         });
+    }
+
+    /// A language switch: the banners that are up, the message's and the state's under it, say their lines again in the
+    /// new language.
+    pub(super) fn reword_banners(&mut self) {
+        let ours = self.reported.message.is_some() && self.banner() == self.reported.message.as_deref();
+        for banner in [self.banner.as_mut(), self.collab.state_banner.as_mut()]
+            .into_iter()
+            .flatten()
+        {
+            banner.reword();
+        }
+        if ours {
+            self.reported.message = self.banner().map(str::to_owned);
+        }
     }
 
     /// Shows `banner` and fails with its text: a failure that says itself in the banner.

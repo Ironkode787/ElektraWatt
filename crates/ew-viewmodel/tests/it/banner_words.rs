@@ -21,6 +21,42 @@ fn a_name_that_opens_a_keyed_banner_keeps_its_case() {
     assert_eq!(s.banner(), Some("wire failed: no room"));
 }
 
+/// A banner holds what it says as keyed lines, not a finished sentence: with one up, a language switch gives it the new
+/// language's words (its key's text; a refusal's reason; a failure's words keep the language they came in).
+#[test]
+fn a_banner_that_is_up_changes_its_words_with_the_language() {
+    use crate::common::done;
+    use ew_viewmodel::strings;
+    use serde_json::json;
+    let tmp = Tmp::new("banner-language");
+    let mut s = shell(&tmp);
+    // A keyed banner.
+    s.show_banner(key!("banner-settings-write"), &[]);
+    let english = s.banner().map(str::to_owned).expect("a banner");
+    assert_eq!(english, strings::text(key!("banner-settings-write")));
+    done(&mut s, "view.language", json!({"value": "nl"}));
+    let dutch = s.banner().map(str::to_owned).expect("the banner stands");
+    assert_eq!(dutch, strings::text(key!("banner-settings-write")), "worded in the new language");
+    assert_ne!(dutch, english);
+    // A refusal's banner, worded as a sentence of its own.
+    s.dismiss_banner();
+    let out = s.run_said(
+        Some("edit.cut"),
+        |_| Outcome::refused(key!("reason-cut-incomplete-items")),
+        |_| false,
+    );
+    assert!(matches!(out, Outcome::Refused { .. }));
+    let refused_nl = s.banner().map(str::to_owned).expect("the refusal's banner");
+    done(&mut s, "view.language", json!({"value": "en"}));
+    let refused_en = s.banner().map(str::to_owned).expect("the refusal's banner stands");
+    assert_ne!(refused_nl, refused_en, "{refused_nl} / {refused_en}");
+    assert_eq!(
+        refused_en,
+        strings::sentence_of(&strings::keyed(key!("reason-cut-incomplete-items"), Vec::new()))
+    );
+    s.shutdown();
+}
+
 #[test]
 fn a_failure_banner_starts_as_a_sentence() {
     let tmp = Tmp::new("banner-failure-case");

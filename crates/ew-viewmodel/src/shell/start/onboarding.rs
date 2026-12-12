@@ -85,6 +85,7 @@ impl Area<State> {
                 if self.parts_place.is_some() {
                     self.parts_refresh();
                 }
+                self.reword_banners();
                 // The Place tool's label in the new language at once, not at the pointer's next move.
                 let relabelled = self.with_tool(|t, cx| {
                     t.as_any_mut()
