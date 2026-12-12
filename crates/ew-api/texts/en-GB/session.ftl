@@ -551,6 +551,9 @@ lib-macro-page = Page
 lib-macro-symbol = Symbol
 lib-macro-other = Other
 lib-in-project = In this project
+lib-my-parts = My parts
+# The note of a company's own colour code among a colour row's choices: the IEC colour it is based on.
+choice-note-company-code = company code on { $p0 }
 lib-access-writable = Writable
 status-bar-read-only = Read-only
 

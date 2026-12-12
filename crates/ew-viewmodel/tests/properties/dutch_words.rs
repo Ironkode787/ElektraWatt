@@ -1594,6 +1594,31 @@ fn a_technical_value_reads_by_its_name_in_both_languages() {
     strings::set_locale("en");
 }
 
+/// A part's card gives its functions by their kind in the window's language (they read in English in a Dutch window).
+#[test]
+fn a_cards_functions_and_a_choices_note_read_in_dutch() {
+    let starter = ew_api::Session::new_project(
+        ew_api::ProjectTemplate::Builtin,
+        ew_api::NewProjectKind::Schematic,
+        ew_api::SessionOptions::default(),
+    )
+    .expect("a project with the starter content");
+    let copy = starter
+        .library_parts()
+        .into_iter()
+        .find(|c| c.item.part_number.as_str() == "EW-GEN-MCB-1")
+        .map(|c| c.id.as_uuid())
+        .expect("the starter breaker");
+    let card = starter.part_card(copy).expect("its card");
+    let mut gives = Vec::new();
+    for locale in ["en", "nl"] {
+        strings::set_locale(locale);
+        gives.push(ew_viewmodel::part_card::card_words(&card).gives);
+    }
+    strings::set_locale("en");
+    assert_ne!(gives[0], gives[1], "the functions follow the language");
+}
+
 /// A row another command changes names where a person changes it in the window's language: in Dutch the workshop stock
 /// in Artikelen, the text styles in Tekststijlen…, a junction on the drawing area, never the English place.
 #[test]

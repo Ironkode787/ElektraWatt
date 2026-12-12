@@ -1690,11 +1690,12 @@ impl Area<State> {
         let toast = match &library {
             // With no project open it is in My parts alone.
             Some(_) if alone => strings::format(key!("parts-saved-mine"), &[&number]),
+            // The library as the window names it (My parts in its words).
             Some(name) if !with.is_empty() => strings::format(
                 key!("toast-part-new-library-with"),
-                &[&number, name, &with.join(", ")],
+                &[&number, &strings::render(name), &with.join(", ")],
             ),
-            Some(name) => strings::format(key!("toast-part-new-library"), &[&number, name]),
+            Some(name) => strings::format(key!("toast-part-new-library"), &[&number, &strings::render(name)]),
             None => strings::format(key!("toast-part-new"), &[&number]),
         };
         self.notify(toast, true);

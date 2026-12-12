@@ -160,14 +160,13 @@ fn copy_detail(ui: &mut Ui, d: &ew_viewmodel::ew_api::output::LibraryCopyDetail)
             strings::format(key!("library-copy-kind-key"), &[&words, &d.key])
         };
         line(ui, &kind, &t.type_small, t.text_secondary);
-        let library = if d.library.is_empty() {
-            strings::text(key!("library-copy-not-installed"))
-        } else {
-            &d.library
-        };
+        let library = d.library.as_ref().map_or_else(
+            || strings::text(key!("library-copy-not-installed")).to_owned(),
+            strings::render,
+        );
         line(
             ui,
-            &strings::format(key!("macro-version"), &[&d.version, library]),
+            &strings::format(key!("macro-version"), &[&d.version, &library]),
             &t.type_small,
             t.text_secondary,
         );

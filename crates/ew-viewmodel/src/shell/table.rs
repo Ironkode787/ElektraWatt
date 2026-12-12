@@ -260,7 +260,7 @@ impl Frame {
                 key!("error-accessory-part-ambiguous"),
                 &[&choices
                     .iter()
-                    .map(|c| c.text.as_str())
+                    .map(|c| strings::render(&c.text))
                     .collect::<Vec<_>>()
                     .join("; ")],
             )),
@@ -487,7 +487,7 @@ impl Frame {
             Err(StripEditError::Invalid(message)) => CellValue::Invalid(message),
             Err(StripEditError::Command(e)) => CellValue::Invalid(error_text(&e)),
             Err(StripEditError::Ambiguous(choices)) => {
-                CellValue::Ambiguous(choices.into_iter().map(|c| (c.text, c.value)).collect())
+                CellValue::Ambiguous(choices.into_iter().map(|c| (strings::render(&c.text), c.value)).collect())
             }
         }
     }

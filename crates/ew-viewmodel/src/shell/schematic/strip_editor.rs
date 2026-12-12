@@ -646,7 +646,7 @@ impl Area<State> {
             Err(StripEditError::Ambiguous(choices)) => {
                 let list = choices
                     .iter()
-                    .map(|c| c.text.as_str())
+                    .map(|c| strings::render(&c.text))
                     .collect::<Vec<_>>()
                     .join("; ");
                 // The window: the chooser list at the row (16a §6.22); its pick dispatches this action again.
@@ -654,7 +654,7 @@ impl Area<State> {
                     let row = rows.node(cursor).key.clone();
                     let items = choices
                         .into_iter()
-                        .map(|c| (c.text, c.value.as_str().unwrap_or_default().to_owned()))
+                        .map(|c| (strings::render(&c.text), c.value.as_str().unwrap_or_default().to_owned()))
                         .collect();
                     if let Some(m) = self
                         .generic_mut(NavKind::Strips)

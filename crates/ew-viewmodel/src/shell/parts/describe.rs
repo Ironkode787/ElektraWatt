@@ -244,7 +244,7 @@ fn parts_lines(place: &crate::shell::parts_place_state::PartsPlace, lines: &mut 
     let functions = if d.functions.is_empty() {
         none()
     } else {
-        d.functions.join(", ")
+        d.functions.iter().map(strings::render).collect::<Vec<_>>().join(", ")
     };
     let cps = if d.pins.is_empty() {
         none()
@@ -273,7 +273,7 @@ fn parts_lines(place: &crate::shell::parts_place_state::PartsPlace, lines: &mut 
         ));
     }
     let source = match &d.library {
-        Some(name) => format!("library \"{}\"", user(name)),
+        Some(name) => format!("library \"{}\"", user(&strings::render(name))),
         None => "project".to_owned(),
     };
     lines.push(format!(

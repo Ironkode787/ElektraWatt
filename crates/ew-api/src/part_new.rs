@@ -35,8 +35,9 @@ use crate::{AnyCommand, Session};
 pub struct NewPart {
     /// `library.embed` of the library copy, or `parts.import` of a project-local part.
     pub command: AnyCommand,
-    /// The name of the library the part was added to; `None` for a project-local part.
-    pub library: Option<String>,
+    /// The name of the library the part was added to, as a person reads it ([`crate::parts::library_words`]); `None`
+    /// for a project-local part.
+    pub library: Option<crate::Text>,
     /// The parts only in this project that it names, kept in that library with it, each by its maker and number.
     pub with: Vec<String>,
 }
@@ -403,12 +404,12 @@ impl Session {
     }
 
     /// Saves a new part into My parts alone, no project taking it (Parts without a project, doc 07 §5.8): the library
-    /// it was added to, its ID and name; the part's item there is the draft's `copy`.
+    /// it was added to, its ID and its name as a person reads it; the part's item there is the draft's `copy`.
     ///
     /// # Errors
     ///
     /// As [`Session::new_part_command`]; on `part` (`error-part-no-my-parts`) when My parts cannot be made here.
-    pub fn new_part_in_my_parts(&mut self, draft: &PartSheet) -> Result<(Uuid, String), PartDraftError> {
+    pub fn new_part_in_my_parts(&mut self, draft: &PartSheet) -> Result<(Uuid, crate::Text), PartDraftError> {
         let part = self.new_part_item(draft)?;
         let ids = self.ids();
         let lib = crate::eplan::user_parts_library(self.libraries_mut(), &ids)
@@ -423,7 +424,7 @@ impl Session {
 
     /// The new part `part` of `draft` as an item of My parts `lib`, its maker made there where it has none (into
     /// `kept`'s documents) and the parts only in this project that it names kept with it ([`Session::keep_named`]),
-    /// with the library's name; nothing is written. Refused on `part_number` (`error-part-exists`) where My parts holds
+    /// with the library's name as a person reads it; nothing is written. Refused on `part_number` (`error-part-exists`) where My parts holds
     /// a part of that number and maker.
     fn my_part(
         &self,
@@ -431,7 +432,7 @@ impl Session {
         lib: Uuid,
         draft: &PartSheet,
         kept: &mut crate::parts::Kept,
-    ) -> Result<(String, LibCopy<Part>), PartDraftError> {
+    ) -> Result<(crate::Text, LibCopy<Part>), PartDraftError> {
         let maker = draft.text("manufacturer").trim().to_owned();
         let number = part.part_number.as_str().to_owned();
         let item = draft.copy;
@@ -468,12 +469,8 @@ impl Session {
             LibDocument::Part,
         );
         let name = self
-            .libraries()
-            .libraries()
-            .into_iter()
-            .find(|l| l.id == lib)
-            .map(|l| l.name)
-            .unwrap_or_default();
+            .library_words(lib)
+            .unwrap_or_else(|| crate::Text::bare(String::new()));
         Ok((name, copy))
     }
 

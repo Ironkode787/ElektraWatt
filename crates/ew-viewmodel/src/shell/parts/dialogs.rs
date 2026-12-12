@@ -383,7 +383,7 @@ fn part_choose_lines(c: &crate::shell::part_chooser::PartChooser, lines: &mut Ve
         } else {
             format!(
                 "library \"{}\"",
-                user(&o.library.as_ref().map_or_else(String::new, |l| l.1.clone()))
+                user(&o.library.as_ref().map_or_else(String::new, |l| strings::render(&l.1)))
             )
         };
         let mut line = format!(

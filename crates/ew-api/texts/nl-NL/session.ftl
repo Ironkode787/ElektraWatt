@@ -530,6 +530,8 @@ lib-macro-page = Pagina
 lib-macro-symbol = Symbool
 lib-macro-other = Overig
 lib-in-project = In dit project
+lib-my-parts = Mijn artikelen
+choice-note-company-code = bedrijfscode op { $p0 }
 lib-access-writable = Beschrijfbaar
 status-bar-read-only = Alleen-lezen
 

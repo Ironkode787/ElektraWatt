@@ -94,13 +94,13 @@ pub struct PartSheet {
     pub messages: Vec<DraftMessage>,
     /// Whether saving forks the copy (a copy from a library).
     pub fork: bool,
-    /// The source library's name of a copy from a library (its ID when it is not installed); `None` for a
-    /// project-local copy.
-    pub library: Option<String>,
+    /// The source library's name of a copy from a library, as a person reads it ([`crate::parts::library_words`]; its
+    /// ID when it is not installed); `None` for a project-local copy.
+    pub library: Option<crate::Text>,
     /// The copy's version.
     pub version: String,
-    /// The template's function names (read-only).
-    pub functions: Vec<String>,
+    /// The template's function names (read-only), texts the window words in its language.
+    pub functions: Vec<crate::Text>,
     /// The part's pins (its CP pattern): added to, removed from and renamed while they are the person's to change
     /// ([`PartSheet::pins_from`]).
     pub pins: Vec<crate::part_box::PinRow>,
@@ -1011,11 +1011,8 @@ impl Session {
                 .iter()
                 .any(|l| l.id == lib && l.key == crate::eplan::USER_PARTS_KEY && l.writable);
         let library = (lib != project).then(|| {
-            self.libraries()
-                .libraries()
-                .into_iter()
-                .find(|l| l.id == lib)
-                .map_or_else(|| lib.to_string(), |l| l.name)
+            self.library_words(lib)
+                .unwrap_or_else(|| crate::Text::bare(lib.to_string()))
         });
         let fields = identity_fields()
             .map(|f| {

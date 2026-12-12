@@ -370,7 +370,7 @@ fn the_part_resolver_filters_by_kind_and_lists_every_match() {
     let StripEditError::Ambiguous(choices) = err else {
         panic!("ambiguous: {err:?}")
     };
-    let texts: Vec<&str> = choices.iter().map(|c| c.text.as_str()).collect();
+    let texts: Vec<String> = choices.iter().map(|c| c.text.english()).collect();
     assert_eq!(
         texts,
         [

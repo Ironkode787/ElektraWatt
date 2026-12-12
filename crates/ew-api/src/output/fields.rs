@@ -1180,10 +1180,10 @@ mod tests {
     fn choices_follow_their_orders() {
         let c = choices(&Cx, &FieldType::Colour, "", "");
         assert_eq!(c.len(), 15);
-        assert_eq!(c[0].text, "BK");
-        assert_eq!(c[14].text, "DBU");
+        assert_eq!(c[0].text.english(), "BK");
+        assert_eq!(c[14].text.english(), "DBU");
         let c = choices(&Cx, &FieldType::Colour, "", "b");
-        assert!(c.iter().all(|x| x.text.to_lowercase().contains('b')));
+        assert!(c.iter().all(|x| x.text.english().to_lowercase().contains('b')));
         assert!(choices(&Cx, &FieldType::Text, "", "").is_empty());
     }
 
@@ -1218,7 +1218,7 @@ mod tests {
     fn the_parts_row_takes_the_choosers_order() {
         let texts: Vec<String> = choices(&LibCx, &part_uses(), "", "")
             .into_iter()
-            .map(|c| c.text)
+            .map(|c| c.text.english())
             .collect();
         assert_eq!(
             texts,
@@ -1273,7 +1273,7 @@ mod tests {
         // The options: one part use of quantity 1 per copy, filtered by the typed text.
         let c = choices(&Cx, &ty, "parts", "p52");
         assert_eq!(c.len(), 1);
-        assert_eq!(c[0].text, "A9P52610 (Schneider)");
+        assert_eq!(c[0].text.english(), "A9P52610 (Schneider)");
         assert_eq!(c[0].value, json!([one("c2", "1")]));
     }
 

@@ -136,7 +136,7 @@ impl PartChooser {
         if o.held {
             strings::text(key!("part-choose-view-project")).to_owned()
         } else {
-            o.library.as_ref().map_or_else(String::new, |l| l.1.clone())
+            o.library.as_ref().map_or_else(String::new, |l| crate::strings::render(&l.1))
         }
     }
 }

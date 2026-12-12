@@ -352,7 +352,7 @@ impl Area<State> {
                 .session
                 .field_choices(&section.kind, &row.path, filter)
                 .into_iter()
-                .map(|c| (c.text, c.value))
+                .map(|c| (strings::render(&c.text), c.value))
                 .collect(),
         };
         Some(Choices {

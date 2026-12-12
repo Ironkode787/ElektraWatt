@@ -23,10 +23,11 @@ use crate::Session;
 pub struct JoinMisfit {
     /// The named device's tag.
     pub tag: String,
-    /// Its unplaced functions in words (`solenoid 14`, `NO contact 13-14`); empty when it has none.
-    pub free: Vec<String>,
+    /// Its unplaced functions in words (`solenoid 14`, `NO contact 13-14`), texts the window words in its language;
+    /// empty when it has none.
+    pub free: Vec<crate::Text>,
     /// What the symbol's function is, in the same words.
-    pub this: String,
+    pub this: crate::Text,
 }
 
 /// What a symbol drawing one FnDef can join.
@@ -199,10 +200,10 @@ impl Session {
                 .filter_map(|g| {
                     q.functions()
                         .get(g)
-                        .map(|g| super::navigators::function_kind_text(&q, g).english())
+                        .map(|g| super::navigators::function_kind_text(&q, g))
                 })
                 .collect(),
-            this: super::navigators::function_kind_text(&q, function).english(),
+            this: super::navigators::function_kind_text(&q, function),
         })
     }
 

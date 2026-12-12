@@ -203,9 +203,9 @@ pub struct PartOffer {
     pub width: String,
     /// Whether the project holds the part.
     pub held: bool,
-    /// The library the part comes from, as installed: (ID, name, tier); `None` for a project-local copy or a library
-    /// that is not installed.
-    pub library: Option<(Uuid, String, Tier)>,
+    /// The library the part comes from, as installed: (ID, name as a person reads it, tier); `None` for a project-local
+    /// copy or a library that is not installed.
+    pub library: Option<(Uuid, crate::Text, Tier)>,
     /// `(library, item)` of a library part (the favourites' and recent list's key); `None` for a project-local copy.
     pub item: Option<(Uuid, Uuid)>,
     /// The version.
@@ -479,7 +479,7 @@ impl Session {
         let lib_of = |id: Uuid| {
             libs.iter()
                 .find(|l| l.id == id)
-                .map(|l| (l.id, l.name.clone(), l.tier))
+                .map(|l| (l.id, crate::parts::library_words(l), l.tier))
         };
         let text = q.text.trim();
         let favourite = |k: Option<(Uuid, Uuid)>| k.is_some_and(|k| q.favourites.contains(&k));
@@ -738,12 +738,12 @@ impl Session {
     /// entry in words, as the Properties grid's Part function row reads it ("NO contact 13-14", "Coil A1-A2"), else
     /// its FnDef's key; an entry whose FnDef does not resolve has no name and is left out (the line printed
     /// "functions ew.fn.mcb-1pn", or an item ID).
-    pub fn part_offer_functions(&self, pick: &PartPick) -> Vec<String> {
+    pub fn part_offer_functions(&self, pick: &PartPick) -> Vec<crate::Text> {
         let q = self.query();
         self.offer_part(pick)
             .map(|p| {
                 (p.function_template.iter())
-                    .filter_map(|t| self.template_text(&q, &p, t).map(|t| t.english()))
+                    .filter_map(|t| self.template_text(&q, &p, t))
                     .collect()
             })
             .unwrap_or_default()

@@ -158,6 +158,15 @@ impl Session {
         self.libraries().libraries().iter().any(|l| l.id == library)
     }
 
+    /// The name a person reads for the installed library `library` ([`library_words`]); `None` for one not installed.
+    pub fn library_words(&self, library: Uuid) -> Option<crate::Text> {
+        self.libraries()
+            .libraries()
+            .iter()
+            .find(|l| l.id == library)
+            .map(library_words)
+    }
+
     /// Where the open sheet's part lives.
     pub fn sheet_lives(&self, sheet: &PartSheet) -> Lives {
         match (sheet.new, sheet.source) {
@@ -775,6 +784,17 @@ pub(crate) struct Kept {
     pub(crate) items: Vec<Uuid>,
     /// The version of each item kept in this write.
     versions: std::collections::BTreeMap<Uuid, String>,
+}
+
+/// The name a person reads for library `l`, as the window shows it everywhere (the Parts list's scope, a toast, a part's
+/// card, the Libraries navigator): My parts in the reader's words, which the person never named, any other library by
+/// its own name ([`ew_library::LibraryInfo::display_name`]).
+pub fn library_words(l: &ew_library::LibraryInfo) -> crate::Text {
+    if l.key == crate::eplan::USER_PARTS_KEY && l.writable {
+        text!("lib-my-parts")
+    } else {
+        crate::Text::bare(l.display_name())
+    }
 }
 
 /// The `part.keep` of the kept copies: `first` the step's own, `also` the others.

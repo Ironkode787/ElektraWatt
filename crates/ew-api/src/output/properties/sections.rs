@@ -684,7 +684,9 @@ fn label_file_row(q: &Q, built: &mut Vec<Built>) {
         .position(|b| workshop(b) && b.row.path.as_str() > PATH)
         .or_else(|| built.iter().rposition(workshop).map(|i| i + 1));
     let held = q.project().settings.workshop.label_profile.is_some();
-    let text = crate::labels::LabelProfile::of(q).summary().english();
+    // Worded where the row is drawn (`words`); its English is the value the command line prints.
+    let summary = crate::labels::LabelProfile::of(q).summary();
+    let text = summary.english();
     let mut row = derived(DerivedRow {
         kind: "project",
         name: "label_file",
@@ -707,6 +709,7 @@ fn label_file_row(q: &Q, built: &mut Vec<Built>) {
     });
     row.row.key = format!("project/{PATH}");
     row.row.depth = depth;
+    row.row.words = vec![summary];
     // A row of the stored settings, in their order, not a derived row first in its category.
     row.derived = false;
     row.row.link = Some(super::RowLink {

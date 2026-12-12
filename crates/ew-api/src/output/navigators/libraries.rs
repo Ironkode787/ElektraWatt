@@ -544,8 +544,9 @@ pub struct LibraryCopyDetail {
     pub kind: crate::Text,
     /// The item's key (`ew.titleblock.qet-a4`), empty without one: secondary text, after the name.
     pub key: String,
-    /// The installed library's name, empty when no installed library holds the item.
-    pub library: String,
+    /// The installed library's name as a person reads it ([`crate::parts::library_words`]); `None` when no installed
+    /// library holds the item.
+    pub library: Option<crate::Text>,
     /// The copy's version (`1.0.0`).
     pub version: String,
     /// The copy's state (`Current`, `Only in this project`), its words in the UI language from its text.
@@ -583,7 +584,7 @@ impl Session {
             let LibDocument::Macro(c) = doc else { return None };
             return Some(MacroDetail::of(
                 &c,
-                plain(info.name),
+                crate::parts::library_words(&info),
                 Some(installed(library, item)),
             ));
         }
@@ -600,7 +601,7 @@ impl Session {
                     && c.id.as_uuid() == copy
                 {
                     let reference = installed(info.id, c.item_id.as_uuid());
-                    return Some(MacroDetail::of(&c, plain(info.name), Some(reference)));
+                    return Some(MacroDetail::of(&c, crate::parts::library_words(&info), Some(reference)));
                 }
             }
         }
@@ -663,7 +664,7 @@ impl Session {
             let kind = kind.name();
             let rows = vec![
                 read_only_row(kind, "name", text!("choice-name"), plain(d.name.clone())),
-                read_only_row(kind, "library", text!("choice-library"), plain(d.library)),
+                read_only_row(kind, "library", text!("choice-library"), d.library.unwrap_or_else(|| plain(String::new()))),
                 read_only_row(kind, "version", text!("column-version"), plain(d.version)),
                 read_only_row(kind, "state", text!("column-state"), d.state),
             ];
@@ -851,13 +852,7 @@ impl Session {
             ),
             _ => String::new(),
         };
-        let library = self
-            .libraries()
-            .libraries()
-            .into_iter()
-            .find(|l| l.id == s.library)
-            .map(|l| l.name)
-            .unwrap_or_default();
+        let library = self.library_words(s.library);
         Some((
             s.kind,
             LibraryCopyDetail {
@@ -919,7 +914,7 @@ impl Session {
                     tnode,
                     &segment,
                     &c,
-                    plain(lib.name.clone()),
+                    crate::parts::library_words(&lib),
                     Some(tier),
                     state(&c),
                 );
@@ -972,7 +967,7 @@ impl Session {
                 let between = || text!("lib-notes-between");
                 let state = crate::Text::bare(ew_l10n::List::new(notes, between(), between()));
                 let cells = vec![
-                    plain(lib.name.clone()),
+                    crate::parts::library_words(lib),
                     text!("choice-library"),
                     tier_text(tier),
                     plain(lib.version.clone()),
@@ -992,7 +987,7 @@ impl Session {
                     Some(tnode),
                     NavRole::Library,
                     &format!("library:{}", lib.id),
-                    plain(lib.name.clone()),
+                    crate::parts::library_words(lib),
                     badges,
                     Vec::new(),
                     Vec::new(),

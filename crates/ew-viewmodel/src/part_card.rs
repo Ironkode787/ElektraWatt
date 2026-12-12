@@ -83,7 +83,7 @@ pub fn card_words(card: &PartCard) -> CardWords {
     let mut gives: Vec<String> = card
         .functions
         .iter()
-        .map(|(kind, n)| format!("{n} \u{d7} {kind}"))
+        .map(|(kind, n)| format!("{n} \u{d7} {}", strings::render(kind)))
         .collect();
     for (kind, n) in &card.channels {
         gives.push(format!("{n} \u{d7} {}", strings::choice_text(kind)));
@@ -97,10 +97,12 @@ pub fn card_words(card: &PartCard) -> CardWords {
     if card.cps > 0 {
         gives.push(strings::format_count(crate::count_key!("card-cps"), card.cps));
     }
-    let library = if card.library.is_empty() {
-        strings::text(key!("card-project-only")).to_owned()
-    } else {
-        strings::format(key!("card-library-version"), &[&card.library, &card.version])
+    let library = match &card.library {
+        None => strings::text(key!("card-project-only")).to_owned(),
+        Some(name) => strings::format(
+            key!("card-library-version"),
+            &[&strings::render(name), &card.version],
+        ),
     };
     let source = match card.checked {
         Some(true) => strings::format(key!("card-source-checked"), &[&library]),
@@ -109,7 +111,7 @@ pub fn card_words(card: &PartCard) -> CardWords {
     };
     CardWords {
         title,
-        description: card.description.clone(),
+        description: strings::render(&card.description),
         rows,
         size,
         gives,

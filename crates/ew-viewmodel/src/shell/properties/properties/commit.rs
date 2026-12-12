@@ -125,10 +125,13 @@ impl Area<State> {
                 let free = if m.free.is_empty() {
                     strings::text(key!("props-join-misfit-none")).to_owned()
                 } else {
-                    m.free.join(", ")
+                    m.free.iter().map(strings::render).collect::<Vec<_>>().join(", ")
                 };
                 self.notify(
-                    strings::format(key!("props-join-misfit"), &[&m.tag, &free, &m.this]),
+                    strings::format(
+                        key!("props-join-misfit"),
+                        &[&m.tag, &free, &strings::render(&m.this)],
+                    ),
                     false,
                 );
             }

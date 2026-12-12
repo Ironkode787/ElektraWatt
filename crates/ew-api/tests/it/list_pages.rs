@@ -377,16 +377,16 @@ fn a_new_list_starts_on_the_frame_most_pages_print_on() {
         .find(|c| c.value == json!(own))
         .expect("the own frame is offered");
     assert!(
-        named.text.starts_with("Frame A4 landscape, on "),
+        named.text.english().starts_with("Frame A4 landscape, on "),
         "{}",
-        named.text
+        named.text.english()
     );
-    assert!(!choices.iter().any(|c| c.text.contains(&own)), "no ID is a name");
-    let texts: std::collections::BTreeSet<&String> = choices.iter().map(|c| &c.text).collect();
+    assert!(!choices.iter().any(|c| c.text.english().contains(&own)), "no ID is a name");
+    let texts: std::collections::BTreeSet<String> = choices.iter().map(|c| c.text.english()).collect();
     assert_eq!(texts.len(), choices.len(), "every form reads apart");
     // Typed by its name, the row takes it.
     let parsed = s
-        .parse_field_input("page", "form", &named.text)
+        .parse_field_input("page", "form", &named.text.english())
         .expect("its name");
     assert_eq!(parsed.value, json!(own));
     assert!(!rest.is_empty());

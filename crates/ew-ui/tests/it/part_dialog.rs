@@ -142,7 +142,7 @@ fn the_part_editor_by_keyboard() {
         .shell()
         .parts_place()
         .and_then(|p| p.sheet.as_ref())
-        .map(|o| o.sheet.functions.join(", "))
+        .map(|o| o.sheet.functions.iter().map(ew_viewmodel::strings::render).collect::<Vec<_>>().join(", "))
         .expect("the part");
     assert!(!functions.is_empty(), "the breaker's functions");
     // The starter part is made the person's own, where its fields are typed into; its functions come with it.

@@ -36,24 +36,26 @@ pub struct PartCard {
     pub number: String,
     /// The type designation, else empty.
     pub type_designation: String,
-    /// The description in its neutral text, else its first language.
-    pub description: String,
+    /// The description as it was written, in several languages where it was: the window shows the reader's.
+    pub description: crate::Text,
     /// The order number, else empty.
     pub order_number: String,
     /// Every technical value: its key and its value as written (`24 V`), in the part's order.
     pub tech: Vec<(String, String)>,
     /// Its size, when the part has one.
     pub size: Option<PartSize>,
-    /// Its functions by kind (`NO contact`, `Coil`), each with how many the template has, in template order.
-    pub functions: Vec<(String, usize)>,
+    /// Its functions by kind (`NO contact`, `Coil`) as texts the window words in its language, each with how many the
+    /// template has, in template order.
+    pub functions: Vec<(crate::Text, usize)>,
     /// The number of its connection points (the CP pattern).
     pub cps: usize,
     /// Its PLC channels, by spec: their kind's file word (`digital_input`) and how many (two for a card of two kinds).
     pub channels: Vec<(String, u16)>,
     /// Its bus interfaces: the bus system in words and the number of ports when it has several.
     pub interfaces: Vec<(String, Option<u16>)>,
-    /// The library it comes from by name; empty for a part only the project holds.
-    pub library: String,
+    /// The library it comes from, by its name as a person reads it ([`crate::parts::library_words`]); `None` for a part
+    /// only the project holds.
+    pub library: Option<crate::Text>,
     /// The version of the part.
     pub version: String,
     /// Whether its data are checked against a source: every section's confidence verified (`Some(true)`), one not
@@ -117,7 +119,7 @@ impl Session {
             mass: m.mass,
         });
         // The template's functions by kind, counted, in the order each kind first appears.
-        let mut functions: Vec<(String, usize)> = Vec::new();
+        let mut functions: Vec<(crate::Text, usize)> = Vec::new();
         for t in &part.function_template {
             let def: Option<FnDef> = q
                 .fndefs()
@@ -135,11 +137,10 @@ impl Session {
             let fluid = def
                 .as_ref()
                 .is_some_and(|d| d.cps.iter().any(|c| ew_derive::is_fluid(&c.discipline)));
-            let description = part.description.neutral_or_first().unwrap_or_default().to_owned();
-            let kind = if fluid && !description.is_empty() {
-                Some(description)
+            let kind = if fluid && part.description.neutral_or_first().is_some_and(|d| !d.is_empty()) {
+                Some(crate::Text::bare(crate::TextArg::Ml(part.description.clone())))
             } else {
-                def.and_then(|d| crate::output::navigators::kind_text(&d, &[]).map(|t| t.english()))
+                def.and_then(|d| crate::output::navigators::kind_text(&d, &[]))
             };
             let Some(kind) = kind else {
                 continue;
@@ -169,19 +170,13 @@ impl Session {
         let confidence = &part.meta.confidence;
         let checked =
             (!confidence.is_empty()).then(|| confidence.values().all(|c| matches!(c, Confidence::Verified)));
-        let library = self
-            .libraries()
-            .libraries()
-            .into_iter()
-            .find(|l| l.id == copy.library_id.as_uuid())
-            .map(|l| l.name.clone())
-            .unwrap_or_default();
+        let library = self.library_words(copy.library_id.as_uuid());
         Some(PartCard {
             part: id,
             manufacturer: self.library_manufacturer(&part.manufacturer),
             number: part.part_number.as_str().to_owned(),
             type_designation: text(&part.type_designation),
-            description: part.description.neutral_or_first().unwrap_or_default().to_owned(),
+            description: crate::Text::bare(crate::TextArg::Ml(part.description.clone())),
             order_number: text(&part.order_number),
             tech,
             size,

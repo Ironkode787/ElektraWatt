@@ -31,7 +31,7 @@ pub(in crate::shell) fn strip_refusal(e: StripEditError) -> Outcome {
             key!("error-accessory-part-ambiguous"),
             &[&choices
                 .iter()
-                .map(|c| c.text.as_str())
+                .map(|c| strings::render(&c.text))
                 .collect::<Vec<_>>()
                 .join("; ")],
         ),

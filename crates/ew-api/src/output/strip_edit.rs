@@ -488,7 +488,7 @@ fn resolve(cx: &dyn ParseCx, text: &str, kinds: &[&str]) -> Result<String, Strip
 fn choices(hits: Vec<PartCopyText>) -> Vec<FieldChoice> {
     hits.into_iter()
         .map(|c| FieldChoice {
-            text: c.long(),
+            text: crate::Text::bare(c.long()),
             value: Value::String(format!("id:{}", c.id)),
             note: None,
         })

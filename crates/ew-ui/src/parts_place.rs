@@ -2030,13 +2030,13 @@ fn about_facts(d: &ew_viewmodel::ew_api::PartSheet) -> Vec<(&'static str, String
         let functions = if d.functions.is_empty() {
             strings::text(key!("part-none")).to_owned()
         } else {
-            d.functions.join(", ")
+            d.functions.iter().map(strings::render).collect::<Vec<_>>().join(", ")
         };
         out.push((strings::text(key!("part-field-functions")), functions));
     }
     if !d.new {
         let source = match &d.library {
-            Some(name) => format!("{name} \u{b7} {}", d.version),
+            Some(name) => format!("{} \u{b7} {}", strings::render(name), d.version),
             None => format!(
                 "{} \u{b7} {}",
                 strings::text(key!("part-choose-view-project")),

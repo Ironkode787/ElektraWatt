@@ -147,15 +147,16 @@ impl InputError {
     }
 }
 
-/// One option of a choice editor.
+/// One option of a choice editor: its words are texts the window words in its language when it shows them (a form's
+/// name, a colour's name), or a value as it is written (a part's number, a node's path, a colour's code).
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct FieldChoice {
     /// The text shown.
-    pub text: String,
+    pub text: crate::Text,
     /// The value it writes.
     pub value: Value,
     /// A note (a colour's name, a node's description), if any.
-    pub note: Option<String>,
+    pub note: Option<crate::Text>,
 }
 
 /// One part copy as the part resolver reads it.
@@ -848,12 +849,14 @@ fn script_name(ch: char) -> &'static str {
 /// The options of a choice editor matching the case-folded `filter`: empty for other types.
 pub(crate) fn choices(cx: &dyn ParseCx, ty: &FieldType, member: &str, filter: &str) -> Vec<FieldChoice> {
     let filter = filter.to_lowercase();
-    let keep = |c: &FieldChoice| filter.is_empty() || c.text.to_lowercase().contains(&filter);
+    // The filter reads a choice's words as the session has them (a value as written, a name's English); the window
+    // filters a choice it words itself in its own language (a form's name, an enumeration's word).
+    let keep = |c: &FieldChoice| filter.is_empty() || c.text.english().to_lowercase().contains(&filter);
     let all: Vec<FieldChoice> = match ty.inner() {
         FieldType::Enum { options } => options
             .iter()
             .map(|o| FieldChoice {
-                text: o.clone(),
+                text: crate::Text::bare(o.clone()),
                 value: Value::String(o.clone()),
                 note: None,
             })
@@ -862,15 +865,15 @@ pub(crate) fn choices(cx: &dyn ParseCx, ty: &FieldType, member: &str, filter: &s
             let mut out: Vec<FieldChoice> = IecColour::ALL
                 .iter()
                 .map(|c| FieldChoice {
-                    text: c.as_str().to_owned(),
+                    text: crate::Text::bare(c.as_str()),
                     value: Value::Array(vec![Value::String(c.as_str().to_owned())]),
-                    note: Some(iec_colour_name(*c)),
+                    note: Some(ew_derive::text::iec_colour_word(*c)),
                 })
                 .collect();
             out.extend(cx.company_codes().into_iter().map(|(code, base)| FieldChoice {
-                text: code.clone(),
+                text: crate::Text::bare(code.clone()),
                 value: Value::Array(vec![Value::String(code)]),
-                note: Some(format!("company code on {base}")),
+                note: Some(text!("choice-note-company-code", base)),
             }));
             out
         }
@@ -894,7 +897,7 @@ pub(crate) fn choices(cx: &dyn ParseCx, ty: &FieldType, member: &str, filter: &s
             .frame_forms()
             .into_iter()
             .map(|(id, name)| FieldChoice {
-                text: name.english(),
+                text: name,
                 value: Value::String(id),
                 note: None,
             })
@@ -909,7 +912,7 @@ pub(crate) fn choices(cx: &dyn ParseCx, ty: &FieldType, member: &str, filter: &s
             .slot_nodes(member)
             .into_iter()
             .map(|(id, path, _)| FieldChoice {
-                text: path,
+                text: crate::Text::bare(path),
                 value: Value::String(id),
                 note: None,
             })
@@ -929,7 +932,7 @@ fn part_choices(cx: &dyn ParseCx, value: impl Fn(&str) -> Value) -> Vec<FieldCho
     copies
         .into_iter()
         .map(|c| FieldChoice {
-            text: c.short(),
+            text: crate::Text::bare(c.short()),
             value: value(&c.id),
             note: None,
         })
