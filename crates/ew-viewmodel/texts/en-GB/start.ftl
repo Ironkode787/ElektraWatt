@@ -235,6 +235,7 @@ wizard-preview-page = Schematic page
 wizard-error-draft-write = Your choices could not be saved in the configuration folder.
 wizard-preview-no-sample = The example pages do not come with this installation; the result under each step still shows what your choices make.
 wizard-preview-no-wire-table = This standard has no colour or size profile, so its projects hold no wire colour and size table.
+wizard-preview-no-report-blocks = This standard makes no report pages (Report blocks: None), so its projects hold no wire colour and size table.
 glossary-term = EW term
 glossary-eplan = EPLAN
 glossary-qet = QET

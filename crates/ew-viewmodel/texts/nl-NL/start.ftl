@@ -229,6 +229,7 @@ wizard-preview-page = Schemapagina
 wizard-error-draft-write = Uw keuzes konden niet in de configuratiemap worden opgeslagen.
 wizard-preview-no-sample = De voorbeeldpagina's komen niet mee met deze installatie; het resultaat bij elke stap laat nog steeds zien wat uw keuzes opleveren.
 wizard-preview-no-wire-table = Deze standaard heeft geen kleur- of doorsnedeprofiel, dus zijn projecten hebben geen tabel aderkleuren en -doorsneden.
+wizard-preview-no-report-blocks = Deze standaard maakt geen rapportpagina's (Rapportblokken: Geen), dus zijn projecten hebben geen tabel aderkleuren en -doorsneden.
 glossary-term = EW-term
 glossary-eplan = EPLAN
 glossary-qet = QET

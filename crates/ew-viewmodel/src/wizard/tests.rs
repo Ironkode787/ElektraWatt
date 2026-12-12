@@ -630,6 +630,21 @@ fn the_wire_table_is_a_block_of_the_standard_where_it_has_a_profile() {
     );
 }
 
+/// Report blocks None makes no wire colour and size table, profile or not, and the example's wire table says so
+/// rather than showing the sample's.
+#[test]
+fn without_report_blocks_the_example_holds_no_wire_table() {
+    let mut d = Draft::default();
+    d.set("report_blocks", "none").unwrap();
+    assert!(d.has_wire_profile());
+    let mut w = Wizard::new(d, Step::Colour);
+    w.ensure_preview(None, "0");
+    assert_eq!(
+        w.preview_content().err().as_deref(),
+        Some(strings::text(key!("wizard-preview-no-report-blocks")))
+    );
+}
+
 #[test]
 fn the_logo_field_reads_its_file_and_reaches_the_company_command() {
     let dir = ew_testdir::Tmp::new("ew-wizard-logo");

@@ -1180,6 +1180,18 @@ impl Draft {
         self.colour_value().is_some() || self.size_value().is_some()
     }
 
+    /// Why the standard's projects hold no wire colour and size table, or `None` when [`Draft::report_layout`] gives
+    /// them one: no colour or size profile, or no report blocks at all.
+    fn no_wire_table(&self) -> Option<Key<'static>> {
+        if self.report_layout().contains(&&STANDARD_WIRE_TABLE) {
+            None
+        } else if self.has_wire_profile() {
+            Some(key!("wizard-preview-no-report-blocks"))
+        } else {
+            Some(key!("wizard-preview-no-wire-table"))
+        }
+    }
+
     /// The report blocks the draft's basic project holds, by first folio: when the `report_blocks` field says so the
     /// standard layout ([`STANDARD_REPORT_LAYOUT`]), with the wire colour and size table ([`STANDARD_WIRE_TABLE`])
     /// where the standard has a profile for it; else none. The table stands on a page of its own: the basic project
@@ -1972,11 +1984,12 @@ impl Wizard {
     ///
     /// # Errors
     ///
-    /// The text of why there is no preview, and on the wire table, a standard without a colour or size profile, whose
-    /// projects hold no such table.
+    /// The text of why there is no preview, and on the wire table, why the standard's projects hold no such table.
     pub fn preview_content(&self) -> Result<ExportPages, String> {
-        if self.example == ExamplePage::WireTable && !self.draft.has_wire_profile() {
-            return Err(strings::text(key!("wizard-preview-no-wire-table")).to_owned());
+        if self.example == ExamplePage::WireTable
+            && let Some(why) = self.draft.no_wire_table()
+        {
+            return Err(strings::text(why).to_owned());
         }
         let Some(Preview {
             session: Ok(session), ..
