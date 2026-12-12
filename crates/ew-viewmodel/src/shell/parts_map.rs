@@ -224,8 +224,9 @@ impl PartsMap {
         })
     }
 
-    /// The member a header names by its words or its member's name, without regard to case (a table exported from
-    /// Parts, a supplier's "Description"): what a column without a saved map is pre-filled with.
+    /// The member a header names by its words in any shipped language or its member's name, without regard to case (a
+    /// table exported from Parts, a supplier's "Description", "Maker" in a Dutch window, FT-2545): what a column without a
+    /// saved map is pre-filled with. The words of the fields are the table of names, one per column and language.
     pub(in crate::shell) fn named_by(header: &str) -> Option<String> {
         let h = header.trim().to_lowercase();
         if h.is_empty() {
@@ -241,15 +242,20 @@ impl PartsMap {
             m.to_lowercase() == h
                 // A cable's cores by their own name ("Cores").
                 || (ew_api::part_fields::cable_word(m).is_some() && m.rsplit('.').next() == Some(h.as_str()))
-                || Self::member_text(m, header).to_lowercase() == h
-                || Self::plain_word(m).is_some_and(|w| w.to_lowercase() == h)
+                || strings::shipped_renders(&ew_api::part_fields::member_text(m, header))
+                    .iter()
+                    .chain(&Self::plain_words(m))
+                    .any(|w| w.to_lowercase() == h)
         })
     }
 
-    /// A field's word without its group ("Maker", "Part number"), as a header names it.
-    fn plain_word(member: &str) -> Option<String> {
+    /// A field's word without its group ("Maker", "Fabrikant", "Part number"), as a header names it, in every shipped
+    /// language.
+    fn plain_words(member: &str) -> Vec<String> {
         ew_api::part_fields::field(member)
-            .map(|f| strings::render(&ew_api::part_fields::word(f.word)))
-            .or_else(|| ew_api::part_fields::cable_word(member).map(|w| strings::render(&w)))
+            .map(|f| ew_api::part_fields::word(f.word))
+            .or_else(|| ew_api::part_fields::cable_word(member))
+            .map(|w| strings::shipped_renders(&w))
+            .unwrap_or_default()
     }
 }

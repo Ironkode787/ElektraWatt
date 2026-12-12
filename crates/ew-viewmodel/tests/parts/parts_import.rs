@@ -562,3 +562,32 @@ fn a_map_that_cannot_be_kept_after_the_parts_were_saved_is_said_beside_them() {
     );
     shell.shutdown();
 }
+
+/// A column is pre-filled by its header in either shipped language, whatever the window's language (FT-2545): "Maker"
+/// and "Artikelnummer" in a Dutch window, "Fabrikant" and "Part number" in an English one.
+#[test]
+fn a_header_names_its_field_in_either_language() {
+    for (locale, maker, number) in [("nl", "Maker", "Artikelnummer"), ("en", "Fabrikant", "Part number")] {
+        let tmp = Tmp::new(&format!("parts-set-headers-{locale}"));
+        let file = tmp.0.join("headers.csv");
+        std::fs::write(&file, format!("{maker};{number}\nExample;Q-2\n")).unwrap();
+        let mut shell = with_my_parts(&tmp, Mode::Headless);
+        common::make_project(&mut shell, &tmp.0.join("proj.ew"), &[]);
+        assert!(ew_viewmodel::strings::set_locale(locale));
+        done(
+            &mut shell,
+            "parts.import",
+            json!({"path": file.to_string_lossy()}),
+        );
+        let columns = lines_with(&shell, "column ");
+        assert!(ew_viewmodel::strings::set_locale("en"));
+        assert!(
+            columns.contains(&format!("column \"{maker}\" \"Example\" manufacturer")),
+            "{locale}: {columns:?}"
+        );
+        assert!(
+            columns.contains(&format!("column \"{number}\" \"Q-2\" part_number")),
+            "{locale}: {columns:?}"
+        );
+    }
+}
