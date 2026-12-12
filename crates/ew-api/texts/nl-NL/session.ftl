@@ -142,6 +142,7 @@ refusal-fragment-free = `free` is een lijst van nummers van rechthoeken van `gho
 refusal-fragment-node-object = `$node` is een object
 refusal-fragment-node-members = `$node` heeft de leden id, aspect, path en aliases
 refusal-fragment-node-needs = `$node` vraagt een identiteit, een aspect en een pad
+refusal-fragment-name-needs = `$name` heeft de leden id en name, een identiteit en een tekst
 refusal-fragment-node-aliases = `aliases` is een lijst van teksten
 refusal-page-copy-page-twice = de pagina staat er twee keer
 refusal-page-copy-grids = de gekopieerde pagina's hebben verschillende verbindingsrasters; kopieer de pagina's van elk raster apart

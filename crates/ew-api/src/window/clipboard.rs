@@ -9,14 +9,16 @@
 //! final LF: line 1 `#ew-fragment v1`; line 2 the header `{"$fragment": {"format", "project", "grid": [num, den],
 //! "page_kind", "anchor": [x, y], "ghost": [[x0, y0, x1, y1], …], "free"?: [i, …]}}` (`free`: the indices of the ghost
 //! rectangles of free texts and graphics, which may lie outside the drawing area); then one canonical record line per record, one
-//! `{"$lib": <libdoc>}` line per library copy and one `{"$node": {"id", "aspect", "path", "aliases"}}` line per
-//! structure node. The record kinds a fragment carries are devices, functions, representations, connections,
+//! `{"$lib": <libdoc>}` line per library copy, one `{"$node": {"id", "aspect", "path", "aliases"}}` line per
+//! structure node and one `{"$name": {"id", "name"}}` line per record outside the copy that a copied record names (a
+//! coil a copied channel is bound to, a parent, a bus network), by the words this project names it with: a paste into
+//! another project, where the ID names nothing, says by them what the copy left unbound. The record kinds a fragment carries are devices, functions, representations, connections,
 //! junctions, PLC channels, potential definitions, device links, page items and structure boxes: a copied module's
 //! channels and the device links between copied devices come with them ([`carried_with`]). Another application sees JSON Lines after one
 //! comment line (FR-UI-040).
 //! Within v1 the `$fragment` header is open (a member this version does not know is ignored, room for later minor
 //! additions such as macros), while a `$node` line's members are closed (`id`, `aspect`, `path`,
-//! `aliases`; any other is refused).
+//! `aliases`; any other is refused), and so are a `$name` line's (`id`, `name`).
 //!
 //! **Order** (machine text is not ordered by UUID): records by (kind rank, position,
 //! ID): a representation's insertion point (x, then y), a junction's point, a function's and a device's first copied
@@ -39,7 +41,7 @@ use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
-use ew_commands::commands::{PASTE_KINDS, PASTE_MAX_RECORDS};
+use ew_commands::commands::{PASTE_KINDS, PASTE_MAX_RECORDS, named_outside};
 use ew_derive::{PageOrder, PageRef, Q};
 use ew_format::{MIGRATIONS, Migration, Migrations, rehash_migrated_copy};
 use ew_ids::{Id, Uuid};
@@ -316,6 +318,7 @@ pub fn parse_fragment_with(text: &str, chain: &Migrations) -> Result<ParsedFragm
     let mut records: Vec<Value> = Vec::new();
     let mut copies: Vec<Value> = Vec::new();
     let mut nodes: Vec<Value> = Vec::new();
+    let mut names: Vec<Value> = Vec::new();
     let mut ids: BTreeSet<Uuid> = BTreeSet::new();
     for (n, line) in lines.enumerate() {
         let line_no = n + 2;
@@ -367,6 +370,8 @@ pub fn parse_fragment_with(text: &str, chain: &Migrations) -> Result<ParsedFragm
             copies.push(doc);
         } else if obj.len() == 1 && obj.contains_key("$node") {
             nodes.push(read_node(&obj["$node"], line_no)?);
+        } else if obj.len() == 1 && obj.contains_key("$name") {
+            names.push(read_name(&obj["$name"], line_no)?);
         } else if let Some(k) = obj.get("$k").and_then(Value::as_str) {
             let Some(kind) = Kind::from_name(k).filter(|k| PASTE_KINDS.contains(k)) else {
                 return Err(invalid(line_no, text!("refusal-fragment-kind", k)));
@@ -419,7 +424,7 @@ pub fn parse_fragment_with(text: &str, chain: &Migrations) -> Result<ParsedFragm
         .filter_map(|i| usize::try_from(i.as_u64()?).ok())
         .collect();
     let count = records.len();
-    let params = json!({
+    let mut params = json!({
         "format": ew_schema::FORMAT,
         "project": header["project"],
         "grid": header["grid"],
@@ -429,6 +434,10 @@ pub fn parse_fragment_with(text: &str, chain: &Migrations) -> Result<ParsedFragm
         "copies": copies,
         "nodes": nodes,
     });
+    // As the typed fragment writes it: no `names` where it carries none.
+    if !names.is_empty() {
+        params["names"] = Value::Array(names);
+    }
     let anchor = pair(&header["anchor"]).unwrap_or_default();
     Ok(ParsedFragment {
         params,
@@ -544,6 +553,54 @@ fn read_node(v: &Value, line: usize) -> Result<Value, FragmentError> {
         return Err(invalid(text!("refusal-fragment-node-aliases")));
     }
     Ok(v.clone())
+}
+
+/// A `$name` line's value: `{"id", "name"}`.
+fn read_name(v: &Value, line: usize) -> Result<Value, FragmentError> {
+    let obj = v.as_object().filter(|o| {
+        o.len() == 2
+            && o.get("id")
+                .and_then(Value::as_str)
+                .is_some_and(|s| s.parse::<Id<()>>().is_ok())
+            && o.get("name").is_some_and(Value::is_string)
+    });
+    match obj {
+        Some(_) => Ok(v.clone()),
+        None => Err(FragmentError::Invalid {
+            line,
+            message: text!("refusal-fragment-name-needs"),
+        }),
+    }
+}
+
+/// The words a fragment carries for the record `id` of kind `kind` outside the copy ([`named_outside`]): a device's
+/// printed tag, a function's device's tag (an interruption point's name), a bus network's name; `None` for a record of
+/// another kind or one without words.
+fn carried_name(q: &Q, kind: Kind, id: Uuid) -> Option<String> {
+    let name = match kind {
+        Kind::Device => ew_derive::short_tag(q, Id::from_uuid(id)),
+        Kind::Function => {
+            let f = q.functions().get(Id::from_uuid(id))?;
+            match &f.kind {
+                ew_schema::FunctionKind::Ip(ip) => ip.name.as_str().to_owned(),
+                _ => ew_derive::short_tag(q, f.device?),
+            }
+        }
+        Kind::PhysicalNet => q
+            .table::<ew_schema::PhysicalNet>()
+            .get(Id::from_uuid(id))?
+            .name
+            .as_str()
+            .to_owned(),
+        Kind::LogicalNet => q
+            .table::<ew_schema::LogicalNet>()
+            .get(Id::from_uuid(id))?
+            .name
+            .as_str()
+            .to_owned(),
+        _ => return None,
+    };
+    (!name.is_empty()).then_some(name)
 }
 
 /// What a copy carries with its devices `devices` besides their own records: the PLC channels of those that are modules
@@ -1161,6 +1218,21 @@ impl Session {
             node_lines.push(((aspect, path, n.as_uuid()), line));
         }
         node_lines.sort_by(|a, b| a.0.cmp(&b.0));
+        // The records outside the copy that it names, by their words, in the order the record lines first name them.
+        let values: Vec<Value> = lines
+            .iter()
+            .filter_map(|(_, r)| serde_json::to_value(r).ok())
+            .collect();
+        let name_lines: Vec<String> = named_outside(&values)
+            .into_iter()
+            .filter_map(|(kind, id)| {
+                let name = carried_name(&q, kind, id)?;
+                Some(format!(
+                    "{{\"$name\":{}}}",
+                    ordered(&[("id", json!(id.hyphenated().to_string())), ("name", json!(name)),])
+                ))
+            })
+            .collect();
         // The anchor and the ghost from the copied representations' bodies, the page items' bounds and the boxes'
         // outlines.
         let folio = q
@@ -1234,6 +1306,10 @@ impl Session {
             text.push('\n');
         }
         for (_, l) in &node_lines {
+            text.push_str(l);
+            text.push('\n');
+        }
+        for l in &name_lines {
             text.push_str(l);
             text.push('\n');
         }

@@ -661,6 +661,93 @@ impl CopyPages {
     }
 }
 
+impl CopyPages {
+    /// What copies of devices draw or need otherwise than their originals, as notices that name the copies by their
+    /// tags once numbered (`members` maps the fragment's IDs to the copy's): the copies of devices also drawn on pages
+    /// that are not copied (a function, a strip's terminal, a cable's core) draw only what stood on the copied pages;
+    /// the copies whose frozen tag the rename left as it was take the scheme's tag ([`Self::rename_names`] cleared it);
+    /// the copies of bus devices (a function with a bus port) join no bus and have no address yet.
+    fn say_copies(&self, tx: &mut TxBuilder<'_>, members: &[(Uuid, Uuid)]) -> Result<(), CmdError> {
+        let q = ew_derive::Q::new(tx.base_model());
+        let new_of: BTreeMap<Uuid, Uuid> = members.iter().copied().collect();
+        let on_pages: BTreeSet<Id<Page>> = self.pages()?.iter().map(|p| p.id).collect();
+        let swapped: BTreeSet<Id<StructureNode>> = self.structure.iter().map(|s| s.from).collect();
+        let ids = |kind: Kind| -> Vec<Uuid> {
+            self.fragment
+                .records
+                .iter()
+                .filter(|r| r.get("$k").and_then(Value::as_str) == Some(kind.name()))
+                .filter_map(|r| r.get("id")?.as_str()?.parse().ok())
+                .collect()
+        };
+        let devices = ids(Kind::Device);
+        let connections: BTreeSet<Uuid> = ids(Kind::Connection).into_iter().collect();
+        let elsewhere =
+            |r: Id<ew_schema::Representation>| q.reps().get(r).is_some_and(|r| !on_pages.contains(&r.page));
+        let (mut drawn, mut cleared) = (Vec::new(), Vec::new());
+        for d in &devices {
+            let (Some(dev), Some(copy)) = (q.devices().get(Id::from_uuid(*d)), new_of.get(d)) else {
+                continue;
+            };
+            let d = dev.id;
+            let functions = q
+                .idx()
+                .functions_of_device(d)
+                .any(|f| q.idx().reps_of_function(f).any(&elsewhere));
+            let terminals = q
+                .idx()
+                .terminals_of_strip(d)
+                .any(|t| !devices.contains(&t.as_uuid()));
+            let cores = dev.aspects.cable.is_some()
+                && q.connections().iter().any(|(id, c)| {
+                    !connections.contains(&id.as_uuid())
+                        && matches!(&c.kind, ew_schema::ConnectionKind::Core(k)
+                            if q.table::<ew_schema::Conductor>().get(*k).is_some_and(|k| k.cable == d))
+                });
+            if functions || terminals || cores {
+                drawn.push(*copy);
+            }
+            if let Some(frozen) = &dev.tag.frozen
+                && renamed(frozen.text.as_str(), &self.rename) == frozen.text.as_str()
+                && !designation_moves(&q, d, &swapped)
+            {
+                cleared.push(*copy);
+            }
+        }
+        let mut bus: Vec<Uuid> = Vec::new();
+        for r in &self.fragment.records {
+            let device = (r.get("$k").and_then(Value::as_str) == Some(Kind::Function.name())
+                && r.get("bus_port").is_some_and(|p| !p.is_null()))
+            .then(|| r.get("device")?.as_str()?.parse::<Uuid>().ok())
+            .flatten()
+            .and_then(|d| new_of.get(&d).copied());
+            if let Some(d) = device.filter(|d| !bus.contains(d)) {
+                bus.push(d);
+            }
+        }
+        drop(q);
+        // Each named as the page shows the copy, once the transaction is done.
+        let copies = |tx: &TxBuilder<'_>, copies: &[Uuid]| {
+            crate::words::and_list(
+                copies
+                    .iter()
+                    .map(|d| crate::words::device(tx, Id::from_uuid(*d)))
+                    .collect(),
+            )
+        };
+        if !drawn.is_empty() {
+            tx.notice_named(move |tx| Some(text!("notice-page-copy-drawn-elsewhere", copies(tx, &drawn))));
+        }
+        if !cleared.is_empty() {
+            tx.notice_named(move |tx| Some(text!("notice-page-copy-frozen-cleared", copies(tx, &cleared))));
+        }
+        if !bus.is_empty() {
+            tx.notice_named(move |tx| Some(text!("notice-page-copy-bus", copies(tx, &bus))));
+        }
+        Ok(())
+    }
+}
+
 impl Command for CopyPages {
     const NAME: &'static str = "page.copy";
 
@@ -738,11 +825,15 @@ impl Command for CopyPages {
         };
         let out = insertion.run(tx)?;
         self.retext(tx, &out.members)?;
-        made.extend(out.notices);
+        self.say_copies(tx, &out.members)?;
+        // The sections made for the copies, after what the insertion says (what it left unbound first).
+        for text in made {
+            tx.notice(text);
+        }
         Ok(Outcome {
             primary: out.pages.first().map(|p| (Kind::Page, p.cast())),
             counts: None,
-            notices: made,
+            notices: Vec::new(),
         })
     }
 }

@@ -202,7 +202,8 @@ fn a_script_copies_a_relay_a_strip_over_two_pages_and_a_cable_together() {
     ));
     assert_eq!(s.preview_summary().as_deref(), Some("Copy 2 pages: 11, 12"));
     done(&mut s, "preview.apply", json!({}));
-    assert_eq!(common::toast(&s), "Copied 2 pages: 21, 22.");
+    let said = common::toast(&s);
+    assert!(said.starts_with("Copied 2 pages: 21, 22."), "{said}");
     assert_eq!(labels(&mut s, "21"), moved(&on11, "11", "21"));
     assert_eq!(labels(&mut s, "22"), moved(&on12, "11", "21"));
     let copy = device_of(&mut s, "21", COIL);
@@ -271,11 +272,18 @@ fn the_form_takes_the_rule_and_the_card_names_what_stays_on_other_pages() {
     assert_eq!(s.submit_form(), Outcome::Done);
     assert!(s.dialog().is_none(), "the form closes on its card");
     let notices = s.preview_pane().notice_words().join("\n");
+    let row = notices
+        .lines()
+        .find(|l| l.starts_with("Copies that draw only what stood on the copied pages"))
+        .unwrap_or_else(|| panic!("the card names the relay's and the strip's copies: {notices}"))
+        .to_owned();
     assert!(
-        notices.contains("-11K1") && notices.contains(&x),
-        "the card names the relay and the strip: {notices}"
+        !row.contains("-11K1") && !row.contains(&x),
+        "the copies, not the originals: {row}"
     );
     done(&mut s, "preview.apply", json!({}));
+    let said = common::toast(&s);
+    assert!(said.contains(&row[1..]), "the toast says the card's sentence: {said}");
     assert_eq!(labels(&mut s, "32"), moved(&on12, "11", "32"));
     s.shutdown();
 }

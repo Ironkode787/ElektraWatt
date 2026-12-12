@@ -305,53 +305,66 @@ impl Normaliser for ChannelInstantiation {
                 .filter_map(|c| Some((c, kind_of(c.number)?)))
                 .filter(|(c, kind)| c.kind != *kind)
             {
-                // The module by its tag and the binding in words, as N2's notices name them
+                // The module by its tag and the binding in words, as N2's notices name them, once numbering has
+                // given a new module its tag.
+                let (number, module) = (c.number.to_string(), dev.id);
                 if let ChannelKind::Unknown(_) = c.kind {
-                    tx.notice(text!(
-                        "notice-channel-kind-newer",
-                        c.number.to_string(),
-                        words::device(tx, dev.id),
-                        kind_name(&kind)
-                    ));
+                    let to = kind_name(&kind);
+                    tx.notice_named(move |tx| {
+                        Some(text!(
+                            "notice-channel-kind-newer",
+                            number.clone(),
+                            words::device(tx, module),
+                            to.clone()
+                        ))
+                    });
                     continue;
                 }
-                tx.notice(text!(
-                    "notice-channel-kind-changes",
-                    c.number.to_string(),
-                    words::device(tx, dev.id),
-                    kind_name(&c.kind),
-                    kind_name(&kind),
-                    binding_words(tx, c.binding.as_ref())
-                ));
+                let (from, to, binding) = (kind_name(&c.kind), kind_name(&kind), c.binding.clone());
+                tx.notice_named(move |tx| {
+                    Some(text!(
+                        "notice-channel-kind-changes",
+                        number.clone(),
+                        words::device(tx, module),
+                        from.clone(),
+                        to.clone(),
+                        binding_words(tx, binding.as_ref())
+                    ))
+                });
                 tx.update::<Channel>(c.id, |c| c.kind = kind)?;
                 changed = true;
             }
             // Surplus channels stay until `plc.set_module_part` is confirmed
             let surplus: Vec<&Arc<Channel>> = present.values().filter(|c| c.number >= count).collect();
             if !surplus.is_empty() {
-                let list = words::comma_list(
-                    surplus
-                        .iter()
-                        .map(|c| {
-                            text!(
-                                "notice-channel-item",
-                                c.number.to_string(),
-                                binding_words(tx, c.binding.as_ref())
-                            )
-                            .into()
-                        })
-                        .collect(),
-                );
-                let module = words::device(tx, dev.id);
-                tx.notice(match surplus.len() {
-                    1 => text!("notice-channel-surplus-one", module, count.to_string(), list),
-                    n => text!(
-                        "notice-channel-surplus-many",
-                        module,
-                        n.to_string(),
-                        count.to_string(),
-                        list
-                    ),
+                let surplus: Vec<(u16, Option<Endpoint>)> =
+                    surplus.iter().map(|c| (c.number, c.binding.clone())).collect();
+                let id = dev.id;
+                tx.notice_named(move |tx| {
+                    let list = words::comma_list(
+                        surplus
+                            .iter()
+                            .map(|(number, binding)| {
+                                text!(
+                                    "notice-channel-item",
+                                    number.to_string(),
+                                    binding_words(tx, binding.as_ref())
+                                )
+                                .into()
+                            })
+                            .collect(),
+                    );
+                    let module = words::device(tx, id);
+                    Some(match surplus.len() {
+                        1 => text!("notice-channel-surplus-one", module, count.to_string(), list),
+                        n => text!(
+                            "notice-channel-surplus-many",
+                            module,
+                            n.to_string(),
+                            count.to_string(),
+                            list
+                        ),
+                    })
                 });
             }
         }

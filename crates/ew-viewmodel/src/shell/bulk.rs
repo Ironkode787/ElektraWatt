@@ -459,16 +459,23 @@ impl Whole {
             return Outcome::Failed { message };
         }
         if card.preview.base_rev == rev {
+            let copied = self.page_copy_toast(&card);
+            let pages_copied = copied.is_some();
             let toast = self
                 .plc_addressing_toast(&card)
-                .or_else(|| self.page_copy_toast(&card))
+                .or(copied)
                 .or_else(|| self.libraries_update_toast(&card));
             let moved_to = self.moved_to(&card);
             let Card { preview, edit, .. } = card;
             let out = self.commit(&edit.command, Kept::Card(preview, None));
             if out == Outcome::Done
-                && let Some(text) = toast
+                && let Some(mut text) = toast
             {
+                // A copy of pages says what its command said of the copies, as its card did.
+                if pages_copied && !self.tools.commit_notices.is_empty() {
+                    let said = self.tools.commit_notices.join("; ");
+                    text = format!("{text} {}", strings::format(key!("toast-copy-notices"), &[&said]));
+                }
                 self.notify(text, true);
             }
             if out == Outcome::Done

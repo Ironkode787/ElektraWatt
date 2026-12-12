@@ -242,20 +242,9 @@ impl Area<State> {
                 }
             });
         }
-        // A list of names a row holds, joined by commas as it is: a name is no sentence.
+        // A list of names a row holds, joined by commas as it is: a name is no sentence. What the copies draw or need
+        // otherwise than their originals is among the command's notices, naming the copies (the toast says them too).
         let names = |names: &[String]| vec![names.join(", ").into()];
-        if !plan.drawn_elsewhere.is_empty() {
-            rows.push(strings::keyed(
-                key!("page-copy-drawn-elsewhere"),
-                names(&plan.drawn_elsewhere),
-            ));
-        }
-        if !plan.cleared_frozen.is_empty() {
-            rows.push(strings::keyed(
-                key!("page-copy-frozen-cleared"),
-                names(&plan.cleared_frozen),
-            ));
-        }
         if !plan.continued.is_empty() {
             rows.push(strings::keyed(
                 key!("page-copy-continued"),
@@ -282,9 +271,6 @@ impl Area<State> {
                 vec![strings::joined(titles, "; ")],
             ));
         }
-        if !plan.bus_devices.is_empty() {
-            rows.push(strings::keyed(key!("page-copy-bus"), names(&plan.bus_devices)));
-        }
         if !plan.texts_left.is_empty() {
             rows.push(strings::keyed(
                 key!("page-copy-texts-left"),
@@ -305,18 +291,14 @@ impl Area<State> {
         copy_refused(self.preview_host_card_as(
             &plan.command,
             key!("reason-bulk"),
-            CardOrigin::Pages(PagesCardOrigin::PageCopy {
-                lead,
-                rows,
-                bus: plan.bus_devices,
-            }),
+            CardOrigin::Pages(PagesCardOrigin::PageCopy { lead, rows }),
         ))
     }
 
-    /// The toast of a copy of pages' Apply, read from its card before the commit: the new pages' folios, and what the
-    /// copies of bus devices still need (a bus line, an address); `None` for another card.
+    /// The toast of a copy of pages' Apply, read from its card before the commit: the new pages' folios (the command's
+    /// notices follow it, `apply_bulk_card`); `None` for another card.
     pub(in crate::shell) fn page_copy_toast(&self, card: &Card) -> Option<String> {
-        let CardOrigin::Pages(PagesCardOrigin::PageCopy { bus, .. }) = &card.origin else {
+        let CardOrigin::Pages(PagesCardOrigin::PageCopy { .. }) = &card.origin else {
             return None;
         };
         let preview = card.preview.result.as_ref().ok()?;
@@ -328,18 +310,10 @@ impl Area<State> {
             .filter(|(id, _)| !rows.iter().any(|r| r.id == *id))
             .map(|(_, folio)| folio)
             .collect();
-        let copied = strings::format_counted(
+        Some(strings::format_counted(
             crate::count_key!("toast-pages-copied"),
             new.len(),
             &[&new.join(", ")],
-        );
-        Some(if bus.is_empty() {
-            copied
-        } else {
-            format!(
-                "{copied} {}",
-                strings::format(key!("toast-pages-copied-bus"), &[&bus.join(", ")])
-            )
-        })
+        ))
     }
 }

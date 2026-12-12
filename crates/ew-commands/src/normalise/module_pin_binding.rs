@@ -44,7 +44,6 @@ use crate::error::CmdError;
 use crate::normalise::Normaliser;
 use crate::normalise::channel_instantiation::{channels_by_number, module_part_copy, module_section};
 use crate::tx::TxBuilder;
-use crate::words;
 
 /// Normaliser #14.
 #[derive(Clone, Copy, Debug, Default)]
@@ -152,21 +151,22 @@ fn repin(
     for (c, _) in &moves {
         tx.update::<Channel>(c.id, |c| c.binding = None)?;
     }
-    let module = words::device(tx, dev.id);
+    let module = dev.id;
     for (c, target) in moves {
+        let number = c.number.to_string();
         match target {
-            None => tx.notice(text!(
-                "notice-pin-no-pin",
-                c.number.to_string(),
-                module.clone(),
-                new.item.part_number.as_str()
-            )),
-            Some((pin, idx)) if !tx.channels_at_cp(main.id, idx).is_empty() => tx.notice(text!(
-                "notice-pin-taken",
-                c.number.to_string(),
-                module.clone(),
-                pin.to_string()
-            )),
+            None => {
+                let part = new.item.part_number.as_str().to_owned();
+                tx.notice_naming(module, move |m| {
+                    text!("notice-pin-no-pin", number.clone(), m, part.clone())
+                });
+            }
+            Some((pin, idx)) if !tx.channels_at_cp(main.id, idx).is_empty() => {
+                let pin = pin.to_string();
+                tx.notice_naming(module, move |m| {
+                    text!("notice-pin-taken", number.clone(), m, pin.clone())
+                });
+            }
             Some((_, idx)) => {
                 tx.update::<Channel>(c.id, |c| c.binding = Some(Endpoint::Cp(main.id, idx)))?;
             }
@@ -252,40 +252,37 @@ fn bind_channel(tx: &mut TxBuilder<'_>, c: &Channel) -> Result<bool, CmdError> {
         return Ok(false); // no physical pins: an internal channel (N2 binds valve coils)
     };
     let Some(pin) = ew_derive::channel_pin(&pin_of, c.number) else {
-        let (number, module) = (c.number.to_string(), words::device(tx, c.module));
-        tx.notice(match ew_derive::pin_pattern_error(&pin_of, c.number) {
-            Some(e) => text!("notice-pin-map-none-why", number, module, e.to_string()),
-            None => text!("notice-pin-map-none", number, module),
+        let (number, why) = (
+            c.number.to_string(),
+            ew_derive::pin_pattern_error(&pin_of, c.number).map(|e| e.to_string()),
+        );
+        tx.notice_naming(c.module, move |module| match &why {
+            Some(e) => text!("notice-pin-map-none-why", number.clone(), module, e.clone()),
+            None => text!("notice-pin-map-none", number.clone(), module),
         });
         return Ok(false);
     };
     let Some(main) = main_function(tx, c.module) else {
-        tx.notice(text!(
-            "notice-pin-no-main",
-            c.number.to_string(),
-            words::device(tx, c.module),
-            pin.to_string()
-        ));
+        let (number, pin) = (c.number.to_string(), pin.to_string());
+        tx.notice_naming(c.module, move |m| {
+            text!("notice-pin-no-main", number.clone(), m, pin.clone())
+        });
         return Ok(false);
     };
     let part = module_part_copy(tx, &dev);
     let Some(idx) = pin_idx(tx, part.as_deref(), &main, &pin) else {
-        tx.notice(text!(
-            "notice-pin-no-cp",
-            c.number.to_string(),
-            words::device(tx, c.module),
-            pin.to_string()
-        ));
+        let (number, pin) = (c.number.to_string(), pin.to_string());
+        tx.notice_naming(c.module, move |m| {
+            text!("notice-pin-no-cp", number.clone(), m, pin.clone())
+        });
         return Ok(false);
     };
     // whether some channel binds the pin: an index lookup with read-your-writes
     if !tx.channels_at_cp(main.id, idx).is_empty() {
-        tx.notice(text!(
-            "notice-pin-bound-other",
-            c.number.to_string(),
-            words::device(tx, c.module),
-            pin.to_string()
-        ));
+        let (number, pin) = (c.number.to_string(), pin.to_string());
+        tx.notice_naming(c.module, move |m| {
+            text!("notice-pin-bound-other", number.clone(), m, pin.clone())
+        });
         return Ok(false);
     }
     let endpoint = Endpoint::Cp(main.id, idx);

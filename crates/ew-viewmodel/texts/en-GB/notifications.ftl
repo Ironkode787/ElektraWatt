@@ -249,6 +249,7 @@ toast-one-symbol-many = { $p0 } devices are drawn as one symbol each.
 toast-retagged = { $p0 }: a device takes its tag from the page that draws its own box, not from a bus page, which shows its interfaces.
 toast-paste-retagged = { $p0 }: a tag follows the page its device is drawn on, and the paste put the cut devices back on this one.
 toast-paste-notices = The paste: { $p0 }.
+note-list-more = { $p0 } more
 toast-paste-moved-terminals = Moved { $p0 } terminals of { $p1 } to { $p2 }.
 toast-paste-moved-terminal = Moved 1 terminal of { $p1 } to { $p2 }.
 toast-paste-moved = Moved { $p0 } symbols to { $p2 }.
@@ -458,7 +459,7 @@ toast-pages-copied = { $p0 ->
         [one] Copied 1 page: { $p1 }
        *[other] Copied { $p0 } pages: { $p1 }
     }.
-toast-pages-copied-bus = The copies of { $p0 } join no bus yet: draw their bus line on a bus page and give each its address.
+toast-copy-notices = The copy: { $p0 }.
 history-header-kept = oldest kept: step { $p0 } · { $p1 } MB of { $p2 } MB
 note-macro-saved = Saved { $p0 } { $p1 } into { $p2 }
 announce-variable = { $p0 } is a variable of the next macro
@@ -484,6 +485,7 @@ toast-revision-discarded = Discarded the incomplete release of { $p0 }.
 toast-release-troubles = The release left housekeeping warnings ({ $p0 }): see Messages.
 toast-bus-line-no-cable = Bus line drawn: it has no cable yet.
 note-action-choose-cable = Choose cable…
+note-action-show-all = Show all
 note-action-choose-bridge-part = Choose bridge part…
 toast-locate-devices = Gave { $p0 } the location { $p1 }; Unplaced devices now lists what to drag onto the plate.
 toast-legend-tags = Legend added. The devices show their tags, not the numbers it lists.

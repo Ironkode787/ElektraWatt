@@ -129,21 +129,20 @@ fn unbind_device(tx: &mut TxBuilder<'_>, device: Id<Device>, moved: Id<Device>) 
             continue;
         }
         tx.update::<Channel>(id, |c| c.binding = None)?;
-        let (number, module, left) = (
-            c.number.to_string(),
-            words::device(tx, c.module),
-            words::device(tx, device.id),
-        );
-        tx.notice(if moved == device.id {
-            text!("notice-solenoid-left", number, module, left)
-        } else {
-            text!(
-                "notice-solenoid-left-with",
-                number,
-                module,
-                left,
-                words::device(tx, moved)
-            )
+        let (number, module, left) = (c.number.to_string(), c.module, device.id);
+        tx.notice_named(move |tx| {
+            let (m, l) = (words::device(tx, module), words::device(tx, left));
+            Some(if moved == left {
+                text!("notice-solenoid-left", number.clone(), m, l)
+            } else {
+                text!(
+                    "notice-solenoid-left-with",
+                    number.clone(),
+                    m,
+                    l,
+                    words::device(tx, moved)
+                )
+            })
         });
         changed = true;
     }
@@ -266,14 +265,17 @@ impl Normaliser for SolenoidBinding {
                         ew_derive::solenoid_channel(entry, position - 1).filter(|n| *n < count)
                     else {
                         if valve_triggered {
-                            tx.notice(text!(
-                                "notice-solenoid-no-channel",
-                                entry.solenoid.to_string(),
-                                words::device(tx, valve),
-                                words::device(tx, module),
-                                count.to_string(),
-                                position.to_string()
-                            ));
+                            let solenoid = entry.solenoid.to_string();
+                            tx.notice_named(move |tx| {
+                                Some(text!(
+                                    "notice-solenoid-no-channel",
+                                    solenoid.clone(),
+                                    words::device(tx, valve),
+                                    words::device(tx, module),
+                                    count.to_string(),
+                                    position.to_string()
+                                ))
+                            });
                         }
                         continue;
                     };
@@ -293,27 +295,33 @@ impl Normaliser for SolenoidBinding {
                             .get::<Channel>(channel.id)
                             .is_some_and(|c| c.binding == Some(Endpoint::Cp(coil.0, coil.1)));
                         if valve_triggered && !on_map {
-                            tx.notice(text!(
-                                "notice-solenoid-stays",
-                                entry.solenoid.to_string(),
-                                words::device(tx, valve),
-                                words::device(tx, module),
-                                number.to_string(),
-                                position.to_string()
-                            ));
+                            let solenoid = entry.solenoid.to_string();
+                            tx.notice_named(move |tx| {
+                                Some(text!(
+                                    "notice-solenoid-stays",
+                                    solenoid.clone(),
+                                    words::device(tx, valve),
+                                    words::device(tx, module),
+                                    number.to_string(),
+                                    position.to_string()
+                                ))
+                            });
                         }
                         continue;
                     }
                     let current = tx.get::<Channel>(channel.id).and_then(|c| c.binding.clone());
                     if current.is_some() {
-                        tx.notice(text!(
-                            "notice-solenoid-channel-taken",
-                            entry.solenoid.to_string(),
-                            words::device(tx, valve),
-                            number.to_string(),
-                            words::device(tx, module),
-                            binding_words(tx, current.as_ref())
-                        ));
+                        let solenoid = entry.solenoid.to_string();
+                        tx.notice_named(move |tx| {
+                            Some(text!(
+                                "notice-solenoid-channel-taken",
+                                solenoid.clone(),
+                                words::device(tx, valve),
+                                number.to_string(),
+                                words::device(tx, module),
+                                binding_words(tx, current.as_ref())
+                            ))
+                        });
                         continue;
                     }
                     tx.update::<Channel>(channel.id, |c| c.binding = Some(Endpoint::Cp(coil.0, coil.1)))?;

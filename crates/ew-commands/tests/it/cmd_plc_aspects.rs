@@ -109,6 +109,11 @@ fn notices(r: &Receipt) -> Vec<String> {
     r.outcome.notices.iter().map(ew_l10n::Text::english).collect()
 }
 
+/// The printed tag of a device, as the notices name it once the step is done (`-?A1` on no page).
+fn tag(e: &Engine, device: Id<Device>) -> String {
+    ew_derive::short_tag(&ew_derive::Q::new(e.model()), device)
+}
+
 fn has_notice(r: &Receipt, needle: &str) -> bool {
     r.outcome.notices.iter().any(|n| n.english().contains(needle))
 }
@@ -172,7 +177,7 @@ fn the_first_station_creates_plc1() {
     assert_eq!(c.cpu, Some(cpu));
     assert!(r.created.contains(&(Kind::PlcConfigProject, cfg.cast())));
     assert!(
-        has_notice(&r, "configuration project PLC1 created for station -A1"),
+        has_notice(&r, &format!("configuration project PLC1 created for station {}", tag(&e, cpu))),
         "{:?}",
         notices(&r)
     );
@@ -195,7 +200,7 @@ fn a_second_station_joins_plc1() {
     );
     assert_eq!(e.model().table::<PlcConfigProject>().iter().count(), 1);
     assert!(
-        has_notice(&r, "station -A2 joins configuration project PLC1"),
+        has_notice(&r, &format!("station {} joins configuration project PLC1", tag(&e, second))),
         "{:?}",
         notices(&r)
     );
@@ -322,7 +327,11 @@ fn waiting_modules_attach_when_the_first_station_arrives() {
             notices(&r)
         );
     }
-    assert!(has_notice(&r, "attached to -A3 as module 2"), "{:?}", notices(&r));
+    assert!(
+        has_notice(&r, &format!("attached to {} as module 2", tag(&e, cpu))),
+        "{:?}",
+        notices(&r)
+    );
     // One undo takes the station and the attachments back together.
     e.undo(&Origin::Gui).expect("undo");
     assert_eq!(row(&e, m1).parent, None);

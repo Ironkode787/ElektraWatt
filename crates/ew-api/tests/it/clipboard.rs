@@ -663,6 +663,11 @@ fn every_rejection_at_its_pointer() {
     );
 }
 
+/// The printed tag of device `id` as the page shows it.
+fn short_tag(s: &Session, id: Uuid) -> String {
+    ew_derive::short_tag(&s.query(), Id::from_uuid(id))
+}
+
 /// CB3: a child device whose parent is not copied loses its parent, position and child scheme, with a notice.
 #[test]
 fn a_child_whose_parent_is_not_copied() {
@@ -691,7 +696,7 @@ fn a_child_whose_parent_is_not_copied() {
             .outcome
             .notices
             .iter()
-            .any(|n| n.english() == "-Q2 was a child of -201K1, which was not copied"),
+            .any(|n| n.english() == format!("{} is unbound: -201K1 was not copied", short_tag(&s, new[0]))),
         "{:?}",
         receipt.outcome.notices
     );
@@ -905,15 +910,17 @@ fn structure_rebinds_by_path_and_alias_or_clears() {
     let nodes = w.query().structure_nodes().len();
     let receipt = paste(&mut w, "1", at_steps(&frag, (0, 0)), &frag).unwrap();
     assert_eq!(w.query().structure_nodes().len(), nodes, "no node is created");
-    let d = device(&w, created(&receipt, Kind::Device)[0]);
+    let copy = created(&receipt, Kind::Device)[0];
+    let d = device(&w, copy);
     assert_eq!(d.structure.location, None, "unmatched: the slot is cleared");
+    let copy_tag = short_tag(&w, copy);
     assert!(
         receipt
             .outcome
             .notices
             .iter()
             .any(|n| n.english()
-                == "a device takes its page's structure: structure +FLD is not in this project"),
+                == format!("{copy_tag} takes its page's structure: structure +FLD is not in this project")),
         "{:?}",
         receipt.outcome.notices
     );
@@ -1270,7 +1277,7 @@ fn cb_items_an_unknown_page_item_is_skipped_on_copy_and_on_paste() {
             .outcome
             .notices
             .iter()
-            .any(|n| n.english() == "an item on page 101 of a kind this version does not know was left out"),
+            .any(|n| n.english() == "an item on page 102 of a kind this version does not know was left out"),
         "{:?}",
         receipt.outcome.notices
     );
@@ -1343,7 +1350,7 @@ fn cb_items_a_structure_box_keeps_its_external_in_its_own_project_only() {
             .notices
             .iter()
             .any(|n| n.english()
-                == "in the copy, a structure box is unbound: an external reference is not in it"),
+                == "a structure box is unbound: an external reference was not copied"),
         "{:?}",
         receipt.outcome.notices
     );
@@ -1673,4 +1680,71 @@ fn a_paste_keeps_the_main_representation_of_a_device_drawn_twice() {
         below_right,
         "the copy of the first representation is the main one"
     );
+}
+
+/// The sentences a paste says of what it carried and left (the channels it left unbound, the station it made) name the
+/// copy by the tag its page shows once numbered and what the copy was bound to by the tag it has where it lives: in the
+/// copy's own project, in another project (by the words the fragment carries, as the ID names nothing there) and on a
+/// second paste of the same clipboard, whose copy has a tag of its own; in English and in Dutch, and never with a tag
+/// of the original as the subject (it said "channel 2 of -201K1 from -201K1-Q2" while the copy was another device).
+#[test]
+fn a_pastes_sentences_name_the_copy_by_its_own_tag_in_every_setting() {
+    let g = common::sample();
+    let frag = fragment(&g, &reps_of(&g, "201", &["-201K1"]));
+    let cat = ew_api::catalogue();
+    let check = |s: &Session, receipt: &Receipt, setting: &str| -> String {
+        let [copy] = created(receipt, Kind::Device)[..] else {
+            panic!("{setting}: one device: {:?}", receipt.created);
+        };
+        let tag = short_tag(s, copy);
+        assert_ne!(tag, "-201K1", "{setting}");
+        let said = |lang: &str| -> Vec<String> {
+            receipt
+                .outcome
+                .notices
+                .iter()
+                .map(|n| cat.text_or_english(n, lang))
+                .collect()
+        };
+        let (en, nl) = (said("en-GB"), said("nl-NL"));
+        assert!(
+            en.iter().any(|t| t.contains(&format!("channel 2 of {tag} (bound to -201K1-Q2)"))),
+            "{setting}: {en:#?}"
+        );
+        assert!(
+            nl.iter().any(|t| t.contains(&format!("kanaal 2 van {tag} (gekoppeld aan -201K1-Q2)"))),
+            "{setting}: {nl:#?}"
+        );
+        assert!(
+            en.iter().any(|t| t.contains(&format!("station {tag}"))),
+            "{setting}: the station by the copy's tag: {en:#?}"
+        );
+        assert!(
+            nl.iter().any(|t| t.contains(&format!("station {tag}"))),
+            "{setting}: {nl:#?}"
+        );
+        for t in en.iter().chain(&nl) {
+            assert!(
+                !t.contains("of -201K1 ") && !t.contains("van -201K1 ") && !t.contains("station -201K1"),
+                "{setting}: no tag of the original as the subject: {t}"
+            );
+        }
+        tag
+    };
+    let mut s = common::sample();
+    let receipt = paste(&mut s, "201", at_steps(&frag, (0, 4)), &frag).expect("the paste");
+    let first = check(&s, &receipt, "the same project");
+    let receipt = paste(&mut s, "201", at_steps(&frag, (0, 8)), &frag).expect("the second paste");
+    let second = check(&s, &receipt, "a second paste");
+    assert_ne!(first, second, "each copy its own tag");
+    // Another project, on a page of the kind the valve terminal's page is (its pneumatic symbol is drawn there), under
+    // another number, so that the copy's tag is not its original's.
+    let mut w = wizard(51);
+    run(
+        &mut w,
+        "page.create",
+        json!({"number": 301, "title": "Valves", "kind": frag["page_kind"]}),
+    );
+    let receipt = paste(&mut w, "301", at_steps(&frag, (0, 0)), &frag).expect("the paste into another project");
+    check(&w, &receipt, "another project");
 }

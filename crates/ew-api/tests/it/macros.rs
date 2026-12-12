@@ -912,6 +912,7 @@ fn a_page_macro_carries_its_sections_function_into_another_project() {
         }
         let before: std::collections::BTreeSet<Uuid> =
             second.s.query().pages().ids().map(|p| p.as_uuid()).collect();
+        let labels_before = second.s.page_labels();
         let cmd = second
             .s
             .insert_macro(
@@ -933,6 +934,13 @@ fn a_page_macro_carries_its_sections_function_into_another_project() {
             .map(ew_api::Text::english)
             .collect();
         second.s.commit(preview).unwrap();
+        // The inserted page by the folio it has once numbered.
+        let label = second
+            .s
+            .page_labels()
+            .into_iter()
+            .find(|l| !labels_before.contains(l))
+            .expect("the inserted page's folio");
         let q = second.s.query();
         let page = q
             .pages()
@@ -962,8 +970,8 @@ fn a_page_macro_carries_its_sections_function_into_another_project() {
         } else {
             assert_eq!(stored.location, None, "no node of the first project");
             assert!(
-                notices.iter().any(|n| n
-                    == "a page follows its section's structure: structure +FIELD is not in this project"),
+                notices.iter().any(|n| *n
+                    == format!("page {label} follows its section's structure: structure +FIELD is not in this project")),
                 "the notice names +FIELD and says the page follows its section: {notices:?}"
             );
             assert_eq!(printed, "=PUMP1+CAB1", "the page follows its section");

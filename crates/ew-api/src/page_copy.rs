@@ -13,11 +13,11 @@ use std::collections::BTreeSet;
 use ew_commands::commands::{
     CopyPages, Fragment, NodeSwap, Rename, TextNames, designation_moves, renamed, renamed_mltext, text_names,
 };
-use ew_derive::{IpPairingQ, Q, short_tag};
+use ew_derive::{IpPairingQ, Q};
 use ew_ids::{Id, Uuid};
 use ew_schema::{
     Bond, Conductor, Connection, ConnectionKind, Device, Endpoint, Function, IpDirection, Kind, Page, Record,
-    Representation, StructureNode,
+    StructureNode,
 };
 use serde_json::Value;
 
@@ -50,12 +50,6 @@ pub struct PageCopySpec {
 pub struct PageCopyPlan {
     /// The `page.copy` command.
     pub command: AnyCommand,
-    /// The devices, strips and cables also drawn on pages that are not copied, by their tags in natural order: their
-    /// copies draw only what stands on the copied pages.
-    pub drawn_elsewhere: Vec<String>,
-    /// The frozen tags the rename leaves as they were where the copy's full designation would be its original's: the
-    /// copy clears them and takes the scheme's tags.
-    pub cleared_frozen: Vec<String>,
     /// The interruption-point names whose copies continue points outside the copy (a shared supply, an incoming
     /// supply of targets only).
     pub continued: Vec<String>,
@@ -65,9 +59,6 @@ pub struct PageCopyPlan {
     pub texts_left: Vec<String>,
     /// The page titles the rename changes, each old and new, in page order.
     pub titles: Vec<(String, String)>,
-    /// The bus devices of the copy (a valve terminal's bus node, a PLC station), by their tags in natural order: their
-    /// copies join no bus and take no address of their own until a person gives them one.
-    pub bus_devices: Vec<String>,
     /// Where copies keep a node their section gave their originals and their new section does not give; their tags
     /// stay as their originals', and the swap is the way to put them in another node.
     pub kept: Vec<KeptNode>,
@@ -203,7 +194,6 @@ impl Session {
             ));
         }
         let swapped: BTreeSet<Id<StructureNode>> = structure.iter().map(|s| s.from).collect();
-        let (drawn_elsewhere, cleared_frozen) = left_out(&q, &pages, &fragment, &rename, &swapped);
         // The texts that name what is copied: those naming one device or a renamed point change (a frozen tag kept
         // as it is prints as before); those naming devices that shared a tag are left.
         let kept_frozen = |d: &Uuid| {
@@ -236,26 +226,14 @@ impl Session {
                 }
             }
         }
-        // The titles the rename changes, in the text the page shows first (its neutral text, else its first language).
-        let shown = |t: &ew_mltext::MlText| t.neutral_or_first().unwrap_or_default().to_owned();
+        // The titles the rename changes, as the pages print them.
+        let shown = |t: &ew_mltext::MlText| ew_derive::printed_text(&q, t).to_owned();
         let titles = pages
             .iter()
             .filter_map(|p| q.pages().get(*p))
             .map(|p| (shown(&p.title), shown(&renamed_mltext(&p.title, &rename))))
             .filter(|(old, new)| old != new)
             .collect();
-        // The devices whose functions carry a bus port: the copy needs its bus line and its address.
-        let bus_devices = sorted(
-            fragment
-                .records
-                .iter()
-                .filter(|r| r.get("$k").and_then(Value::as_str) == Some(Kind::Function.name()))
-                .filter(|r| r.get("bus_port").is_some_and(|p| !p.is_null()))
-                .filter_map(|r| r.get("device")?.as_str()?.parse::<Uuid>().ok())
-                .map(|d| short_tag(&q, Id::from_uuid(d)))
-                .filter(|t| !t.is_empty())
-                .collect(),
-        );
         let kept = kept_nodes(&q, &pages, spec.folios, &structure);
         let (offset, after) = match spec.folios {
             CopyFolios::Offset(n) => (Some(n), None),
@@ -270,13 +248,10 @@ impl Session {
         })?;
         Ok(PageCopyPlan {
             command,
-            drawn_elsewhere,
-            cleared_frozen,
             continued,
             texts_named,
             texts_left: sorted(texts_left),
             titles,
-            bus_devices,
             kept,
         })
     }
@@ -531,51 +506,4 @@ fn ip_groups(
         }
     }
     (sorted(continued), sorted(joins))
-}
-
-/// What the copy leaves out, for the card: the devices drawn also on other pages (a function, a strip's terminal, a
-/// cable's core), and the frozen tags the copy clears: the rename does not change them and no swapped node in
-/// `swapped` gives the copy another full designation.
-fn left_out(
-    q: &Q,
-    pages: &[Id<Page>],
-    fragment: &Fragment,
-    rename: &[Rename],
-    swapped: &BTreeSet<Id<StructureNode>>,
-) -> (Vec<String>, Vec<String>) {
-    let on_pages: BTreeSet<Id<Page>> = pages.iter().copied().collect();
-    let devices = ids_of(fragment, Kind::Device);
-    let connections = ids_of(fragment, Kind::Connection);
-    let elsewhere = |r: Id<Representation>| q.reps().get(r).is_some_and(|r| !on_pages.contains(&r.page));
-    let mut drawn = BTreeSet::new();
-    let mut cleared = BTreeSet::new();
-    for d in &devices {
-        let d: Id<Device> = Id::from_uuid(*d);
-        let Some(dev) = q.devices().get(d) else { continue };
-        let functions = q
-            .idx()
-            .functions_of_device(d)
-            .any(|f| q.idx().reps_of_function(f).any(&elsewhere));
-        let terminals = q
-            .idx()
-            .terminals_of_strip(d)
-            .any(|t| !devices.contains(&t.as_uuid()));
-        let cores = dev.aspects.cable.is_some()
-            && q.connections().iter().any(|(id, c)| {
-                !connections.contains(&id.as_uuid())
-                    && matches!(&c.kind, ConnectionKind::Core(k)
-                        if q.table::<Conductor>().get(*k).is_some_and(|k| k.cable == d))
-            });
-        if functions || terminals || cores {
-            drawn.insert(short_tag(q, d));
-        }
-        if let Some(frozen) = &dev.tag.frozen
-            && renamed(frozen.text.as_str(), rename) == frozen.text.as_str()
-            && !designation_moves(q, d, swapped)
-        {
-            cleared.insert(frozen.text.as_str().to_owned());
-        }
-    }
-    drawn.remove("");
-    (sorted(drawn), sorted(cleared))
 }

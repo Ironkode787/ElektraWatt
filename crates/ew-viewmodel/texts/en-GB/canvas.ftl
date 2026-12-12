@@ -462,8 +462,6 @@ page-copy-lead = { $p0 ->
         [one] Copy page { $p1 }
        *[other] Copy { $p0 } pages: { $p1 }
     }
-page-copy-drawn-elsewhere = Also drawn on pages that are not copied, so their copies draw only what stands on these pages: { $p0 }
-page-copy-frozen-cleared = Frozen tags the rename leaves as they are; the copies take the scheme's tag on their new page: { $p0 }
 page-copy-continued = Interruption points whose copies continue the points outside the copy: { $p0 }
 page-copy-texts = { $p0 ->
         [one] 1 text that names a copied device or interruption point takes the copy's name
@@ -471,7 +469,6 @@ page-copy-texts = { $p0 ->
     }
 page-copy-texts-left = Texts left as they are, because copied devices shared the tag they name: { $p0 }
 page-copy-titles = Page titles that change: { $p0 }
-page-copy-bus = Bus devices whose copies need a bus line and an address of their own: { $p0 }
 page-copy-title-renamed = { $p0 } → { $p1 }
 # The word of a structure aspect in a sentence ("Created location +K1", "as the location to replace").
 structure-aspect = { $p0 ->

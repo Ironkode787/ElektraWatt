@@ -131,7 +131,8 @@ fn follow_part(tx: &mut TxBuilder<'_>, dev: &Device, part: &LibCopy<Part>) -> Re
     }
     let mut has_main = held.iter().any(|(f, _)| f.role == FnRole::Main);
     let mut changed = false;
-    let name = words::device(tx, dev.id);
+    // The device is named in a notice as the transaction leaves it (`TxBuilder::notice_naming`), a refusal now.
+    let device = dev.id;
 
     // (a) and (d): the valve function
     let valve_entry = entries.iter().find(|e| e.2 == ContactKind::Valve);
@@ -151,7 +152,7 @@ fn follow_part(tx: &mut TxBuilder<'_>, dev: &Device, part: &LibCopy<Part>) -> Re
                 .map(|(f, _)| f.clone())
                 .collect();
             for f in old {
-                replace_valve(tx, &f, *def, &name)?;
+                replace_valve(tx, &f, *def, device)?;
             }
             changed = true;
         }
@@ -210,21 +211,24 @@ fn follow_part(tx: &mut TxBuilder<'_>, dev: &Device, part: &LibCopy<Part>) -> Re
             .collect();
         bound.sort();
         bound.dedup();
-        let unbound: Vec<(Id<ew_schema::Channel>, ew_l10n::Text)> =
-            bound.iter().map(|c| (*c, words::channel(tx, *c))).collect();
-        for c in bound {
-            tx.update::<ew_schema::Channel>(c, |c| c.binding = None)?;
+        for c in &bound {
+            tx.update::<ew_schema::Channel>(*c, |c| c.binding = None)?;
         }
         if f.role == FnRole::Main {
             has_main = false;
         }
         tx.delete((Kind::Function, f.id.cast()))?;
         // N2 may bind the new coil to the same channel in this step; the notice then goes.
-        for (id, c) in unbound {
-            tx.notice_while_unbound(
-                id,
-                text!("notice-valve-solenoid-gone", solenoid.clone(), name.clone(), c),
-            );
+        for id in bound {
+            let solenoid = solenoid.clone();
+            tx.notice_while_unbound(id, move |tx| {
+                text!(
+                    "notice-valve-solenoid-gone",
+                    solenoid.clone(),
+                    words::device(tx, device),
+                    words::channel(tx, id)
+                )
+            });
         }
         changed = true;
     }
@@ -268,7 +272,11 @@ fn follow_part(tx: &mut TxBuilder<'_>, dev: &Device, part: &LibCopy<Part>) -> Re
             id = ew_ids::v5::template_function_id(id.cast::<Device>(), index);
         }
         if tx.exists::<Function>(id) {
-            return tx.reject(text!("refusal-valve-functions-no-id", name, number));
+            return tx.reject(text!(
+                "refusal-valve-functions-no-id",
+                words::device(tx, device),
+                number
+            ));
         }
         tx.insert(Function {
             id,
@@ -294,7 +302,7 @@ fn replace_valve(
     tx: &mut TxBuilder<'_>,
     f: &Function,
     def: Id<FnDef>,
-    name: &ew_l10n::TextArg,
+    device: Id<Device>,
 ) -> Result<(), CmdError> {
     let old_def = tx.require::<LibCopy<FnDef>>(f.def)?;
     let new_def = tx.require::<LibCopy<FnDef>>(def)?;
@@ -367,27 +375,26 @@ fn replace_valve(
         .collect();
     defs.sort_by_key(|(idx, d)| (*idx, d.id));
     let mut defined: BTreeSet<u16> = BTreeSet::new();
-    let mut notices: Vec<ew_l10n::Text> = Vec::new();
+    // Each notice worded with the device's tag ([`TxBuilder::notice_naming`]).
+    let mut notices: Vec<Box<dyn Fn(ew_l10n::TextArg) -> ew_l10n::Text>> = Vec::new();
     for (idx, d) in defs {
         match map(idx) {
             // Two old ports of one designation become one new port: it keeps one definition (FI-04).
             Some(n) if !defined.insert(n) => {
                 tx.delete((Kind::MediumDef, d.id.cast()))?;
-                notices.push(text!(
-                    "notice-valve-second-definition",
-                    designation(idx),
-                    name.clone()
-                ));
+                let port = designation(idx);
+                notices.push(Box::new(move |name| {
+                    text!("notice-valve-second-definition", port.clone(), name)
+                }));
             }
             Some(n) if n != idx => tx.update::<MediumDef>(d.id, |x| x.at = Endpoint::Cp(f.id, n))?,
             Some(_) => {}
             None => {
                 tx.delete((Kind::MediumDef, d.id.cast()))?;
-                notices.push(text!(
-                    "notice-valve-definition-gone",
-                    designation(idx),
-                    name.clone()
-                ));
+                let port = designation(idx);
+                notices.push(Box::new(move |name| {
+                    text!("notice-valve-definition-gone", port.clone(), name)
+                }));
             }
         }
     }
@@ -429,13 +436,17 @@ fn replace_valve(
         let port = designation(o.idx);
         match map(o.idx) {
             Some(n) if overrides.get(&n).is_some() => {
-                notices.push(text!("notice-valve-second-settings", port, name.clone()))
+                notices.push(Box::new(move |name| {
+                    text!("notice-valve-second-settings", port.clone(), name)
+                }));
             }
             Some(n) => {
                 overrides.insert(CpOverride { idx: n, ..o.clone() });
             }
             None if o.closure.is_some() => {
-                notices.push(text!("notice-valve-closure-gone", port, name.clone()))
+                notices.push(Box::new(move |name| {
+                    text!("notice-valve-closure-gone", port.clone(), name)
+                }));
             }
             None => {}
         }
@@ -444,12 +455,14 @@ fn replace_valve(
         x.def = def;
         x.cp_overrides = overrides;
     })?;
-    tx.notice(text!("notice-valve-function", name.clone()));
+    tx.notice_naming(device, |name| text!("notice-valve-function", name));
     for port in dropped {
-        tx.notice(text!("notice-valve-line-gone", port, name.clone()));
+        tx.notice_naming(device, move |name| {
+            text!("notice-valve-line-gone", port.clone(), name)
+        });
     }
     for n in notices {
-        tx.notice(n);
+        tx.notice_naming(device, n);
     }
     Ok(())
 }

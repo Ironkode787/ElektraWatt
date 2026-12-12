@@ -149,6 +149,7 @@ refusal-fragment-free = `free` is a list of indices of `ghost`'s rectangles
 refusal-fragment-node-object = `$node` is an object
 refusal-fragment-node-members = `$node` has the members id, aspect, path and aliases
 refusal-fragment-node-needs = `$node` needs an ID, an aspect and a path
+refusal-fragment-name-needs = `$name` has the members id and name, an ID and a text
 refusal-fragment-node-aliases = `aliases` is a list of texts
 refusal-page-copy-page-twice = the page is named twice
 refusal-page-copy-grids = the copied pages use different connection grids; copy the pages of each grid on their own

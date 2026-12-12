@@ -147,13 +147,6 @@ fn attach(parent: Id<Device>, valve: Id<Device>, position: Option<u32>) -> Attac
     }
 }
 
-/// A device made in the notice's own transaction, as `words::device` names it: its letter and counter (`-Q3`), since
-/// the base snapshot derives no tag for it.
-fn new_tag(e: &Engine, device: Id<Device>) -> String {
-    let d = row(e, device);
-    format!("-{}{}", d.tag.letter.as_str(), d.tag.counter.expect("a counter"))
-}
-
 /// The printed tag of a device, as the notices name it.
 fn tag(e: &Engine, device: Id<Device>) -> String {
     let q = ew_derive::Q::new(e.model());
@@ -174,10 +167,13 @@ fn a_valve_attached_elsewhere_unbinds_its_coil_and_undo_restores_it() {
     make_module(&mut e, MODULE_H1);
     let (_, valve, f) = add_valve(&mut e, 1);
     assert_eq!(binding(&e, 0), Some(Endpoint::Cp(f, 0)));
-    let (module_tag, valve_tag) = (tag(&e, DEV_102F2), tag(&e, valve));
+    let module_tag = tag(&e, DEV_102F2);
     let r = e
         .execute(&attach(DEV_101F1, valve, None))
         .expect("attach elsewhere");
+    // The valve by the tag it has after the step, under its new parent.
+    let valve_tag = tag(&e, valve);
+    assert!(valve_tag.starts_with(&tag(&e, DEV_101F1)), "{valve_tag}");
     assert!(
         (0..8u16).all(|n| binding(&e, n) != Some(Endpoint::Cp(f, 0))),
         "no channel stays bound to the valve"
@@ -207,10 +203,12 @@ fn a_valve_moved_to_another_module_rebinds_there() {
     make_module(&mut e, MODULE_H1);
     make_module_on(&mut e, DEV_101F1, MODULE_H1);
     let (_, valve, f) = add_valve(&mut e, 1);
-    let (module_tag, valve_tag) = (tag(&e, DEV_102F2), tag(&e, valve));
+    let module_tag = tag(&e, DEV_102F2);
     let r = e
         .execute(&attach(DEV_101F1, valve, Some(1)))
         .expect("attach to the other module");
+    let valve_tag = tag(&e, valve);
+    assert!(valve_tag.starts_with(&tag(&e, DEV_101F1)), "{valve_tag}");
     assert!((0..8u16).all(|n| binding(&e, n) != Some(Endpoint::Cp(f, 0))));
     assert_eq!(
         row(&e, channel_id(DEV_101F1, 0)).binding,
@@ -236,10 +234,11 @@ fn a_move_within_the_module_keeps_the_binding() {
     let mut e = engine(model_with(vec![], vec![]));
     make_module(&mut e, MODULE_H1);
     let (_, valve, f) = add_valve(&mut e, 1);
-    let (module_tag, valve_tag) = (tag(&e, DEV_102F2), tag(&e, valve));
+    let module_tag = tag(&e, DEV_102F2);
     let r = e
         .execute(&attach(DEV_102F2, valve, Some(2)))
         .expect("move to position 2");
+    let valve_tag = tag(&e, valve);
     assert_eq!(binding(&e, 0), Some(Endpoint::Cp(f, 0)));
     assert_eq!(
         r.outcome
@@ -502,7 +501,7 @@ fn notices_name_the_records_in_words() {
         [format!(
             "solenoid 14 of valve {} stays unbound: the position map of module {module} gives no channel below 4 at \
              position 3",
-            new_tag(&e, valve)
+            tag(&e, valve)
         )]
     );
 
@@ -520,7 +519,7 @@ fn notices_name_the_records_in_words() {
         [format!(
             "solenoid 14 of valve {} stays unbound: channel 4 of module {module}, which the position map assigns, is \
              bound to {module}:24VDC (EW-FL-002)",
-            new_tag(&e, valve)
+            tag(&e, valve)
         )]
     );
 }

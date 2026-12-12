@@ -314,6 +314,7 @@ impl Session {
                         records: Vec::new(),
                         copies: Vec::new(),
                         nodes: Vec::new(),
+                        names: Vec::new(),
                         pages: Vec::new(),
                         lib: Vec::new(),
                     });
@@ -448,6 +449,9 @@ impl Session {
             .parse()
             .map_err(|_| spec("key", format!("`{}` is not an identifier", spec_in.key)))?;
         let (mut fragment, pages) = self.macro_fragment(&spec_in.scope)?;
+        // A macro carries no words of the records outside it (the clipboard's `$name` lines): it is inserted into any
+        // project, and an end it left is named by what it is.
+        fragment.names.clear();
         let q = self.query();
         let open_ends = self.open_ends(&q, &fragment);
         // Records: page-relative structure, frozen tags.

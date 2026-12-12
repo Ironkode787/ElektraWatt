@@ -164,7 +164,7 @@ fn the_reproduced_rules_are_prevent_rules() {
 }
 
 /// C: a frozen strip tag is cleared where the copy would print its original's designation, and kept where the copy
-/// stands in a location of its own; the card counts only the cleared one.
+/// stands in a location of its own; the copy says so of the cleared one only, naming the copy by its new tag.
 #[test]
 fn a_frozen_tag_keeps_in_a_node_of_its_own_and_is_cleared_without_one() {
     let frozen_of = |s: &Session, original: Uuid| -> Option<String> {
@@ -177,10 +177,35 @@ fn a_frozen_tag_keeps_in_a_node_of_its_own_and_is_cleared_without_one() {
             .expect("the copied strip");
         copy.tag.frozen.as_ref().map(|f| f.text.to_string())
     };
+    let cleared = |s: &mut Session, plan: &ew_api::PageCopyPlan| -> Vec<String> {
+        let preview = s.preview(&plan.command).expect("previewed");
+        preview
+            .outcome()
+            .notices
+            .iter()
+            .filter(|n| n.key() == "notice-page-copy-frozen-cleared")
+            .map(ew_api::Text::english)
+            .collect()
+    };
     let (mut s, page, strip, _) = small(true);
     let plan = s.copy_pages(&spec(page, Vec::new())).expect("composed");
-    assert_eq!(plan.cleared_frozen, ["X5"]);
+    let said = cleared(&mut s, &plan);
     run(&mut s, &plan.command).expect("the copy commits");
+    let copy = s
+        .query()
+        .devices()
+        .iter()
+        .find(|(id, d)| d.aspects.strip.is_some() && id.as_uuid() != strip)
+        .map(|(id, _)| id)
+        .expect("the copied strip");
+    let tag = ew_derive::short_tag(&s.query(), copy);
+    assert_eq!(
+        said,
+        [format!(
+            "copies that take the scheme's tag on their new page, as the rename left their frozen tags as they were: {tag}"
+        )]
+    );
+    assert_ne!(tag, "-X5", "the copy's own tag, not its original's");
     assert_eq!(
         frozen_of(&s, strip),
         None,
@@ -190,7 +215,7 @@ fn a_frozen_tag_keeps_in_a_node_of_its_own_and_is_cleared_without_one() {
     let plan = s
         .copy_pages(&spec(page, vec![(location, "CAB2".to_owned())]))
         .expect("composed");
-    assert!(plan.cleared_frozen.is_empty(), "{:?}", plan.cleared_frozen);
+    assert_eq!(cleared(&mut s, &plan), Vec::<String>::new());
     run(&mut s, &plan.command).expect("the copy commits");
     assert_eq!(
         frozen_of(&s, strip).as_deref(),

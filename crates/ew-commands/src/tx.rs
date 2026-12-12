@@ -207,6 +207,9 @@ impl ReadSet {
     }
 }
 
+/// A notice of a transaction, worded on its state once the normalisers are done ([`TxBuilder::notice_named`]).
+type Said = Box<dyn Fn(&TxBuilder<'_>) -> Option<Text>>;
+
 /// Lends a `&mut dyn IdSource` to a [`V7Generator`].
 struct ByRef<'s>(&'s mut dyn IdSource);
 
@@ -249,10 +252,9 @@ pub struct TxBuilder<'a> {
     scratch: Option<Model>,
     /// The keys written since `scratch` was last brought up to date.
     stale: BTreeSet<AnyKey>,
-    /// The notices of the normalisers ([`TxBuilder::notice`]), in first-emission order, without repeats.
-    notices: Vec<Text>,
-    /// The notices that hold only while a channel stays unbound ([`TxBuilder::notice_while_unbound`]).
-    while_unbound: Vec<(Text, Id<Channel>)>,
+    /// The notices of the command and the normalisers ([`TxBuilder::notice`], [`TxBuilder::notice_named`]), in
+    /// emission order, worded when the transaction is done ([`TxBuilder::take_notices`]).
+    notices: Vec<Said>,
     /// The assets this transaction brings ([`TxBuilder::put_asset`]), by hash.
     assets: BTreeMap<Sha256, Asset>,
 }
@@ -280,37 +282,75 @@ impl<'a> TxBuilder<'a> {
             scratch: None,
             stale: BTreeSet::new(),
             notices: Vec::new(),
-            while_unbound: Vec::new(),
             assets: BTreeMap::new(),
         }
     }
 
-    /// Records a notice for the command's outcome (`Outcome::notices`): what a normaliser left undone and
-    /// why (a coil that stays unbound, surplus channels kept). A notice equal to one already recorded is
-    /// dropped, so a normaliser that runs in several passes reports a condition once.
+    /// Records a notice for the command's outcome (`Outcome::notices`) whose words name nothing the transaction makes
+    /// or numbers (a page's folio, a wire it removes, a count): what a normaliser left undone and why (surplus channels
+    /// kept). A notice that names a record of the transaction is [`TxBuilder::notice_named`]. A notice equal to one
+    /// recorded already is dropped, so a normaliser that runs in several passes reports a condition once.
     pub fn notice(&mut self, text: Text) {
-        if !self.notices.contains(&text) {
-            self.notices.push(text);
-        }
+        self.notices.push(Box::new(move |_| Some(text.clone())));
+    }
+
+    /// Records a notice worded from the records as the transaction leaves them: `said` runs once the normalisers are
+    /// done, on the transaction's state, so a record the transaction makes or renumbers is named as its page shows it
+    /// (a pasted device by the tag online numbering gave it, `-106A1`, never its source's `-201K1` or a bare `-K`);
+    /// `None` where what it reports no longer holds.
+    pub fn notice_named(&mut self, said: impl Fn(&TxBuilder<'_>) -> Option<Text> + 'static) {
+        self.notices.push(Box::new(said));
+    }
+
+    /// Records a notice that names the device `device` by its tag as the transaction leaves it ([`notice_named`]):
+    /// `said` words the notice with that tag.
+    ///
+    /// [`notice_named`]: TxBuilder::notice_named
+    pub(crate) fn notice_naming(
+        &mut self,
+        device: Id<Device>,
+        said: impl Fn(ew_l10n::TextArg) -> Text + 'static,
+    ) {
+        self.notice_named(move |tx| Some(said(crate::words::device(tx, device))));
     }
 
     /// Records a notice that `channel` is unbound, dropped when the channel is bound again before the transaction
-    /// ends: a normaliser later in the pipeline may bind it in the same step.
-    pub fn notice_while_unbound(&mut self, channel: Id<Channel>, text: Text) {
-        self.while_unbound.push((text.clone(), channel));
-        self.notice(text);
+    /// ends (a normaliser later in the pipeline may bind it in the same step); worded as [`TxBuilder::notice_named`].
+    pub fn notice_while_unbound(
+        &mut self,
+        channel: Id<Channel>,
+        said: impl Fn(&TxBuilder<'_>) -> Text + 'static,
+    ) {
+        self.notice_named(move |tx| {
+            let bound = tx.get::<Channel>(channel).is_some_and(|c| c.binding.is_some());
+            (!bound).then(|| said(tx))
+        });
     }
 
-    /// Takes the recorded notices, without those of [`TxBuilder::notice_while_unbound`] whose channel is bound now.
-    pub(crate) fn take_notices(&mut self) -> Vec<Text> {
-        let rebound: Vec<Text> = std::mem::take(&mut self.while_unbound)
-            .into_iter()
-            .filter(|(_, c)| self.get::<Channel>(*c).is_some_and(|c| c.binding.is_some()))
-            .map(|(text, _)| text)
-            .collect();
-        let mut notices = std::mem::take(&mut self.notices);
-        notices.retain(|n| !rebound.contains(n));
-        notices
+    /// The recorded notices, each worded on the transaction's state as the normalisers left it, in their order,
+    /// without repeats.
+    ///
+    /// # Errors
+    ///
+    /// [`CmdError::Internal`] where that state cannot be built.
+    pub(crate) fn take_notices(&mut self) -> Result<Vec<Text>, CmdError> {
+        let notices = std::mem::take(&mut self.notices);
+        if notices.is_empty() {
+            return Ok(Vec::new());
+        }
+        let done = self.planning_model()?.clone();
+        // mint: a transaction that only reads (the notices' words); it makes no new ID.
+        let mut ids = ew_ids::SystemSource;
+        let view = TxBuilder::new(&done, &mut ids);
+        let mut out: Vec<Text> = Vec::new();
+        for said in &notices {
+            if let Some(text) = said(&view)
+                && !out.contains(&text)
+            {
+                out.push(text);
+            }
+        }
+        Ok(out)
     }
 
     /// Names the command or normaliser now writing, for [`TxBuilder::reject`].

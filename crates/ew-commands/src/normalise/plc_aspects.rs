@@ -196,21 +196,20 @@ fn config_project_for(
 ) -> Result<Id<PlcConfigProject>, CmdError> {
     let mut all = tx.iter::<PlcConfigProject>();
     all.sort_by(|a, b| (a.name.as_str(), a.id).cmp(&(b.name.as_str(), b.id)));
-    let tag = ew_derive::text::letter_counter_tag(&station.tag);
     let cpu = (*role == StationRole::Cpu).then_some(station.id);
     if let Some(first) = all.first() {
         if first.cpu.is_none() && cpu.is_some() {
             tx.update::<PlcConfigProject>(first.id, |c| c.cpu = cpu)?;
         }
-        tx.notice(if all.len() > 1 {
-            text!(
-                "notice-station-joins-first",
-                tag,
-                first.name.to_string(),
-                all.len().to_string()
-            )
-        } else {
-            text!("notice-station-joins", tag, first.name.to_string())
+        // The station by the tag numbering gives it, which runs after this normaliser.
+        let (id, name, count) = (station.id, first.name.to_string(), all.len());
+        tx.notice_named(move |tx| {
+            let tag = crate::words::device(tx, id);
+            Some(if count > 1 {
+                text!("notice-station-joins-first", tag, name.clone(), count.to_string())
+            } else {
+                text!("notice-station-joins", tag, name.clone())
+            })
         });
         return Ok(first.id);
     }
@@ -225,7 +224,6 @@ pub(crate) fn create_config_project(
     cpu: Option<Id<Device>>,
 ) -> Result<Id<PlcConfigProject>, CmdError> {
     let all = tx.iter::<PlcConfigProject>();
-    let tag = ew_derive::text::letter_counter_tag(&station.tag);
     let taken: std::collections::BTreeSet<&str> = all.iter().map(|c| c.name.as_str()).collect();
     let n = (1u32..)
         .find(|n| !taken.contains(format!("PLC{n}").as_str()))
@@ -248,7 +246,15 @@ pub(crate) fn create_config_project(
         source_ref: None,
         extra: Extra::new(),
     })?;
-    tx.notice(text!("notice-config-created", name.to_string(), tag, profile));
+    let (station, name) = (station.id, name.to_string());
+    tx.notice_named(move |tx| {
+        Some(text!(
+            "notice-config-created",
+            name.clone(),
+            crate::words::device(tx, station),
+            profile.clone()
+        ))
+    });
     Ok(id)
 }
 
@@ -329,11 +335,13 @@ fn attach_module(tx: &mut TxBuilder<'_>, module: Id<Device>) -> Result<bool, Cmd
         d.parent = Some(parent);
         d.position = Some(position);
     })?;
-    tx.notice(text!(
-        "notice-attached",
-        crate::words::device(tx, station.id),
-        position.to_string()
-    ));
+    tx.notice_named(move |tx| {
+        Some(text!(
+            "notice-attached",
+            crate::words::device(tx, parent),
+            position.to_string()
+        ))
+    });
     Ok(true)
 }
 

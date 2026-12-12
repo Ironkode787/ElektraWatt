@@ -717,7 +717,7 @@ impl Command for InsertMacro {
         Ok(Outcome {
             primary,
             counts: None,
-            notices: out.notices,
+            notices: Vec::new(),
         })
     }
 }

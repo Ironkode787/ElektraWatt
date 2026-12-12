@@ -81,11 +81,14 @@ impl Normaliser for BondWires {
             }
             tx.update::<Bond>(bond.id, |b| b.via = None)?;
             if ran {
-                tx.notice(text!(
-                    "notice-bond-wire-lost",
-                    crate::words::endpoint(tx, &bond.a),
-                    crate::words::endpoint(tx, &bond.b)
-                ));
+                let (a, b) = (bond.a.clone(), bond.b.clone());
+                tx.notice_named(move |tx| {
+                    Some(text!(
+                        "notice-bond-wire-lost",
+                        crate::words::endpoint(tx, &a),
+                        crate::words::endpoint(tx, &b)
+                    ))
+                });
             }
             changed = true;
         }

@@ -217,6 +217,7 @@ toast-one-symbol-many = { $p0 } apparaten zijn elk als één symbool getekend.
 toast-retagged = { $p0 }: een apparaat krijgt zijn kenmerk van de pagina met zijn eigen kader, niet van een buspagina, die zijn interfaces toont.
 toast-paste-retagged = { $p0 }: een kenmerk volgt de pagina waarop zijn apparaat getekend staat, en het plakken zette de geknipte apparaten op deze terug.
 toast-paste-notices = Het plakken: { $p0 }.
+note-list-more = nog { $p0 }
 toast-paste-moved-terminals = { $p0 } klemmen van { $p1 } verplaatst naar { $p2 }.
 toast-paste-moved-terminal = 1 klem van { $p1 } verplaatst naar { $p2 }.
 toast-paste-moved = { $p0 } symbolen verplaatst naar { $p2 }.
@@ -407,7 +408,7 @@ toast-pages-copied = { $p0 ->
         [one] 1 pagina gekopieerd: { $p1 }
        *[other] { $p0 } pagina's gekopieerd: { $p1 }
     }.
-toast-pages-copied-bus = De kopieën van { $p0 } zitten nog op geen bus: teken hun buslijn op een buspagina en geef elk zijn adres.
+toast-copy-notices = De kopie: { $p0 }.
 history-header-kept = oudste bewaard: stap { $p0 } · { $p1 } MB van { $p2 } MB
 note-macro-saved = { $p0 } { $p1 } opgeslagen in { $p2 }
 announce-variable = { $p0 } is een variabele van de volgende macro
@@ -433,6 +434,7 @@ toast-revision-discarded = De onvolledige vrijgave van { $p0 } verworpen.
 toast-release-troubles = De vrijgave liet onderhoudswaarschuwingen achter ({ $p0 }): zie Meldingen.
 toast-bus-line-no-cable = Buslijn getekend: er is nog geen kabel.
 note-action-choose-cable = Kabel kiezen…
+note-action-show-all = Alles tonen
 note-action-choose-bridge-part = Brugartikel kiezen…
 toast-locate-devices = Locatie { $p1 } gegeven aan { $p0 }; Ongeplaatste apparaten toont nu wat op de plaat moet.
 toast-legend-tags = Legenda toegevoegd. De apparaten tonen hun kenmerken, niet de nummers die de legenda opsomt.

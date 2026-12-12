@@ -155,18 +155,26 @@ impl Normaliser for DrivesLink {
                             source_ref: None,
                             extra: Extra::new(),
                         })?;
-                        tx.notice(text!(
-                            "notice-drives-now",
-                            words::device(tx, valve),
-                            words::device(tx, *device)
-                        ));
+                        let device = *device;
+                        tx.notice_named(move |tx| {
+                            Some(text!(
+                                "notice-drives-now",
+                                words::device(tx, valve),
+                                words::device(tx, device)
+                            ))
+                        });
                         changed = true;
                     }
-                    several => tx.notice(text!(
-                        "notice-drives-several",
-                        words::device(tx, valve),
-                        listed(tx, several)
-                    )),
+                    several => {
+                        let several = several.to_vec();
+                        tx.notice_named(move |tx| {
+                            Some(text!(
+                                "notice-drives-several",
+                                words::device(tx, valve),
+                                listed(tx, &several)
+                            ))
+                        });
+                    }
                 }
             }
         }

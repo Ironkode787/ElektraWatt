@@ -2033,11 +2033,16 @@ fn audit_page_copy(s: &mut Session, case: &str, spec: &ew_api::PageCopySpec) -> 
         .collect();
     drop(q);
     elsewhere.sort_by(|x, y| ew_mltext::natural_cmp(x, y));
-    let mut said = plan.drawn_elsewhere.clone();
-    said.sort_by(|x, y| ew_mltext::natural_cmp(x, y));
+    // The copy names the copies of these (`page.copy`'s notice), so it says one where there are any.
+    let said = s.preview(&plan.command).is_ok_and(|p| {
+        p.outcome()
+            .notices
+            .iter()
+            .any(|n| n.key() == "notice-page-copy-drawn-elsewhere")
+    });
     a.says(
-        format!("drawn also elsewhere: {said:?}"),
-        said == elsewhere,
+        format!("drawn also elsewhere: {said}"),
+        said == !elsewhere.is_empty(),
         &elsewhere,
     );
     common::run_cmd(s, &plan.command.name, plan.command.params.clone());
@@ -2054,12 +2059,10 @@ fn audit_page_copy(s: &mut Session, case: &str, spec: &ew_api::PageCopySpec) -> 
     }
     a.cannot(
         &format!(
-            "the frozen tags it clears ({}), the points it continues ({}), the texts it names ({}) and leaves ({}), the bus devices ({})",
-            plan.cleared_frozen.len(),
+            "the points it continues ({}), the texts it names ({}) and leaves ({})",
             plan.continued.len(),
             plan.texts_named,
             plan.texts_left.len(),
-            plan.bus_devices.len()
         ),
         "the copy's records do not name their originals; page_copy.rs tests them on the sample by place",
     );

@@ -427,8 +427,6 @@ page-copy-lead = { $p0 ->
         [one] Pagina { $p1 } kopiëren
        *[other] { $p0 } pagina's kopiëren: { $p1 }
     }
-page-copy-drawn-elsewhere = Ook getekend op pagina's die niet gekopieerd worden, dus hun kopieën tekenen alleen wat op deze pagina's staat: { $p0 }
-page-copy-frozen-cleared = Vastgezette kenmerken die het hernoemen laat zoals ze zijn; de kopieën krijgen het kenmerk van het schema op hun nieuwe pagina: { $p0 }
 page-copy-continued = Onderbrekingspunten waarvan de kopieën de punten buiten de kopie voortzetten: { $p0 }
 page-copy-texts = { $p0 ->
         [one] 1 tekst die een gekopieerd apparaat of onderbrekingspunt noemt, krijgt de naam van de kopie
@@ -436,7 +434,6 @@ page-copy-texts = { $p0 ->
     }
 page-copy-texts-left = Teksten die blijven zoals ze zijn, omdat gekopieerde apparaten het kenmerk deelden dat ze noemen: { $p0 }
 page-copy-titles = Paginatitels die wijzigen: { $p0 }
-page-copy-bus = Busapparaten waarvan de kopieën een eigen buslijn en adres nodig hebben: { $p0 }
 page-copy-title-renamed = { $p0 } → { $p1 }
 # The word of a structure aspect in a sentence ("Created location +K1", "as the location to replace").
 structure-aspect = { $p0 ->

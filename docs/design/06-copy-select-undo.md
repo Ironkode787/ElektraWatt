@@ -106,8 +106,14 @@ pasted by `edit.paste`'s engine with the pages' positions kept: no second machin
   text, text to change 2", "Remove text to change 2" (Save as macro…'s rows read "value set 2").
 
 The Preview card names the new pages and tags and what the copy leaves out; Apply makes the copy, one undo step, and a
-toast names the new folios. A copied bus device (a valve terminal's bus node, a PLC station) joins no bus and takes no
-address of its own: the card lists the bus devices, and the toast says to draw their bus line and give each its address. A script runs `pages.copy {pages, offset | after, node, code, rename: {old: new}}`; the
+toast names the new folios and says what the command said of the copies, the card's sentences. A copied bus device (a
+valve terminal's bus node, a PLC station) joins no bus and takes no address of its own: the card and the toast name
+its copy, to have its bus line drawn on a bus page. **Every sentence a paste, a duplicate, a macro or a copy of pages
+says of what it carried, left, renamed or left unbound** is worded once the transaction is numbered, from the records
+as they stand in the project then: the copy by the tag its page shows ("channel 2 of -1041K1"), what it was bound to by
+the tag it has where it lives ("-201K1-Q2"; a paste into another project by the words the fragment carries for it, as
+the ID names nothing there, else by what it is), never the original's tag as the subject. What the copy left unbound is
+one sentence, said first, in a toast of its own ([16-panels](16-panels.md), the toasts). A script runs `pages.copy {pages, offset | after, node, code, rename: {old: new}}`; the
 command it commits is `page.copy` (`CopyPages`), whose parameters are the pages as a fragment (built by
 `Session::copy_pages`) and the rule, so a command log replays it exactly.
 
@@ -115,7 +121,7 @@ command it commits is `page.copy` (`CopyPages`), whose parameters are the pages 
 - A **device** drawn on a copied page comes whole: all its functions, its part and its data, and every representation
   of it on a copied page. A coil and its contacts on copied pages are one device in the copy, and their
   cross-references point between the copies. A function drawn only on pages that are not copied is in the copy without
-  a place: the card names those devices (decided: not refused, since an installation may share a page with another; the
+  a place: the card names those devices' copies (decided: not refused, since an installation may share a page with another; the
   person sees which copies to complete).
 - A **strip** comes with its terminals on the copied pages, which keep their designations, order and bridges; its
   terminals on other pages stay with the original strip only.

@@ -280,14 +280,17 @@ fn run_device(
                 continue;
             };
             if have.bus != port.bus || have.role != port.role {
-                let text = text!(
-                    "notice-bus-port-keeps",
-                    port_text(tx, device, key),
-                    part_words.clone(),
-                    stored_name(&port.bus),
-                    stored_name(&port.role)
-                );
-                tx.notice(text);
+                let (key, part_words) = (key.clone(), part_words.clone());
+                let (bus, role) = (stored_name(&port.bus), stored_name(&port.role));
+                tx.notice_named(move |tx| {
+                    Some(text!(
+                        "notice-bus-port-keeps",
+                        port_text(tx, device, &key),
+                        part_words.clone(),
+                        bus.clone(),
+                        role.clone()
+                    ))
+                });
             }
         }
     }

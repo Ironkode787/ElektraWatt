@@ -443,7 +443,7 @@ impl Engine {
             cmd.after_normalise(&mut tx)?;
         }
         // the normalisers' notices follow the command's own
-        for notice in tx.take_notices() {
+        for notice in tx.take_notices()? {
             if !outcome.notices.contains(&notice) {
                 outcome.notices.push(notice);
             }

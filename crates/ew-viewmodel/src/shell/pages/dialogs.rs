@@ -41,11 +41,8 @@ pub enum PagesCardOrigin {
     PageCopy {
         /// "Copy 3 pages: 101, 102, 103"
         lead: ew_api::Text,
-        /// The devices drawn also on pages not copied, the frozen tags cleared, the names whose points continue.
+        /// The nodes copies keep, the names whose points continue, the texts and titles the copy changes or leaves.
         rows: Vec<ew_api::Text>,
-        /// The bus devices of the copy, whose copies need a bus line and an address of their own (the toast after Apply
-        /// says so too).
-        bus: Vec<String>,
     },
 }
 

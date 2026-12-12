@@ -38,6 +38,7 @@ mod paths;
 
 use motion::*;
 
+pub use insertion::lost_work;
 pub(crate) use insertion::{Insertion, NewIds};
 pub(crate) use paths::{Step, at_path, cleared, occurrences};
 
@@ -76,6 +77,50 @@ pub struct FragmentNode {
     pub aliases: Vec<String>,
 }
 
+/// A record outside a fragment that its records name, by the words its project names it with (`-201K1-Q2`, a bus
+/// network's name): a paste into another project, where its ID names nothing, says what a cleared reference was bound
+/// to by them.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FragmentName {
+    /// The record's ID in the source project.
+    #[schemars(with = "UuidS")]
+    pub id: Id<()>,
+    /// Its words: a device's or a function's printed tag, a network's or a potential's name.
+    pub name: String,
+}
+
+/// The records outside the fragment records `records` (their JSON values) that they name through `ew_model::LINKS`, by
+/// kind and ID, in the order they are first named, without the kinds a paste resolves itself (a page, a library copy, a
+/// structure node): the records a fragment carries the words of ([`FragmentName`]).
+pub fn named_outside(records: &[Value]) -> Vec<(Kind, Uuid)> {
+    let inside: BTreeSet<Uuid> = records
+        .iter()
+        .filter_map(|v| v.get("id")?.as_str()?.parse().ok())
+        .collect();
+    let mut out: Vec<(Kind, Uuid)> = Vec::new();
+    for v in records {
+        let Some(kind) = v.get("$k").and_then(Value::as_str).and_then(Kind::from_name) else {
+            continue;
+        };
+        let decls = LINKS.iter().filter(|d| {
+            d.from == kind
+                && !matches!(
+                    d.to,
+                    Kind::Page | Kind::Part | Kind::Symbol | Kind::Fndef | Kind::Form | Kind::StructureNode
+                )
+        });
+        for decl in decls {
+            for (_, id) in occurrences(v, decl.field) {
+                if !inside.contains(&id) && !out.contains(&(decl.to, id)) {
+                    out.push((decl.to, id));
+                }
+            }
+        }
+    }
+    out
+}
+
 /// A project fragment as one JSON object: the `$fragment` header's known members, the records,
 /// the library copies and the structure nodes. The ghost rectangles of the text form are not part of it.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
@@ -102,6 +147,10 @@ pub struct Fragment {
     /// The structure nodes the records name.
     #[serde(default)]
     pub nodes: Vec<FragmentNode>,
+    /// The records outside the fragment that its records name, by their words ([`FragmentName`]); empty for a
+    /// fragment that names none, or one written before they were carried.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub names: Vec<FragmentName>,
     /// The page records of a page macro (ADR-0011 amendment 5): `macro.insert` creates the pages after
     /// its target page with proposed folios; `edit.paste` refuses them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -238,7 +287,7 @@ impl Command for PasteFragment {
         Ok(Outcome {
             primary: out.first_rep,
             counts: None,
-            notices: out.notices,
+            notices: Vec::new(),
         })
     }
 }

@@ -95,7 +95,7 @@ pub use merge::record_file_of;
 pub use page_copy::{
     PAGE_COPY_KINDS, REPRODUCED, TextNames, designation_moves, names_tag, renamed, renamed_mltext, text_names,
 };
-pub use paste::{PASTE_KINDS, PASTE_MAX_RECORDS};
+pub use paste::{PASTE_KINDS, PASTE_MAX_RECORDS, lost_work, named_outside};
 pub use plc::is_on_module;
 pub use plc_exchange::{field_text, object_text};
 pub use revision::LABEL_ORDER_RULE;
@@ -345,7 +345,7 @@ commands! {
     page::{LabelModeParam, LabelsParam, PageScope},
     page_copy::{NodeSwap, Rename},
     part_keep::{KeptCopy},
-    paste::{Fragment, FragmentNode},
+    paste::{Fragment, FragmentName, FragmentNode},
     plc::{StartDir, StationBox, StationModule},
     plc_exchange::{Resolution},
     renumber::{DeviceScope, NumberingScheme, RenumberOptions, WireScope},
