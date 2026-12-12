@@ -113,6 +113,8 @@ fn ring_the_rest(ctx: &Context, now: Option<Id>, panes: &Panes) {
         || ringed.contains(&id)
         || ctx.text_edit_focused()
         || panes.iter().any(|(_, _, node)| *node == Some(id))
+        // The response is not read in a frame of a press ([`reconcile`]).
+        || ctx.input(|i| i.pointer.any_pressed() || i.pointer.any_click())
     {
         return;
     }
@@ -155,6 +157,12 @@ pub(crate) fn reconcile(ctx: &Context, shell: &ShellModel, events: &mut Vec<Even
         return;
     }
     let pane = panes.iter().find(|(_, _, node)| *node == Some(id)).or_else(|| {
+        // Reading a widget's response makes it surrender the focus when the pointer pressed elsewhere in this frame
+        // (egui's `get_response`): a field that a click has just given the focus would lose it. A press says where the
+        // person is itself, and the pane it landed in tells the shell, so none is read in its frame.
+        if ctx.input(|i| i.pointer.any_pressed() || i.pointer.any_click()) {
+            return None;
+        }
         // The pane that holds most of the widget (a row at the foot of a list lies partly outside it), the smallest
         // of those that hold it whole.
         let rect = ctx
