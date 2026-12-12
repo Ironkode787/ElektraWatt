@@ -34,7 +34,7 @@ pub mod starter;
 mod starter_parts;
 mod tiers;
 
-pub use error::LibraryError;
+pub use error::{FormatError, LibraryError};
 pub use index::{INDEX_FILE, IndexState};
 pub use lock::LockPolicy;
 pub use manifest::{LibManifest, MANIFEST};

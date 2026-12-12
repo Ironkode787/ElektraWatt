@@ -21,7 +21,7 @@ use crate::record::{
     records_file,
 };
 use crate::search::{ItemHit, ItemQuery, PartHit, PartQuery};
-use crate::{LibraryError, LibraryTiers, Tier};
+use crate::{FormatError, LibraryError, LibraryTiers, Tier};
 use crate::{starter, starter_parts};
 use ew_store::file::{Staged, temp_beside, write_replacing};
 use ew_store::lock::Identity;
@@ -978,7 +978,7 @@ impl Registry {
             let kinds = crate::record::kind_dirs().into_iter().map(|(_, k)| k);
             for kind in kinds.chain([Kind::Manufacturer]) {
                 for p in shards.get(&ShardKey::of(kind, item)).into_iter().flatten() {
-                    let (entries, _, _) = self.load_file(lib, p).map_err(LibraryError::Format)?;
+                    let (entries, _, _) = self.load_file(lib, p).map_err(|m| LibraryError::Format(FormatError::Shard(m)))?;
                     if let Some(e) = entries.into_iter().find(|e| e.item == item) {
                         found = Some(e.doc);
                         break;
@@ -1112,20 +1112,22 @@ impl Registry {
         for doc in docs {
             let kind = doc
                 .kind()
-                .ok_or_else(|| LibraryError::Format("a document of an unknown kind".into()))?;
+                .ok_or(LibraryError::Format(FormatError::UnknownKind))?;
             let (lib_id, item, version) =
-                identity(doc).ok_or_else(|| LibraryError::Format("no identity".into()))?;
+                identity(doc).ok_or(LibraryError::Format(FormatError::NoIdentity))?;
             if lib_id != library {
-                return Err(LibraryError::Format(format!(
-                    "item {item} names library {lib_id}, not {library}"
-                )));
+                return Err(LibraryError::Format(FormatError::OtherLibrary {
+                    item,
+                    names: lib_id,
+                    library,
+                }));
             }
             doc.validate()
-                .map_err(|e| LibraryError::Format(format!("item {item}: {e}")))?;
-            let line = record_line(doc).map_err(LibraryError::Format)?;
+                .map_err(|error| LibraryError::Format(FormatError::Invalid { item, error }))?;
+            let line = record_line(doc).map_err(|m| LibraryError::Format(FormatError::Record(m)))?;
             let shard = incoming.entry(ShardKey::of(kind, item)).or_default();
             if shard.insert(item, Some((version, line))).is_some() {
-                return Err(LibraryError::Format(format!("item {item} is given twice")));
+                return Err(LibraryError::Format(FormatError::Twice(item)));
             }
         }
         self.write_lines(i, &dir, incoming)
@@ -1181,9 +1183,9 @@ impl Registry {
         incoming: Incoming,
     ) -> Result<WriteReport, LibraryError> {
         // The manifest on disk now, not the one of the open: another writer may have written since.
-        let base = open_manifest(dir, &self.limits).map_err(LibraryError::Format)?;
+        let base = open_manifest(dir, &self.limits).map_err(|m| LibraryError::Format(FormatError::Manifest(m)))?;
         if base.id != self.libs[i].info.id {
-            return Err(LibraryError::Format("library.json names another library".into()));
+            return Err(LibraryError::Format(FormatError::ManifestOtherLibrary));
         }
         self.libs[i].manifest = Some(base.clone());
         let shards = self.libs[i].shards();
@@ -1198,20 +1200,16 @@ impl Registry {
             let mut lines: BTreeMap<Uuid, (String, String)> = BTreeMap::new();
             let mut kept: Vec<String> = Vec::new();
             for p in shards.get(key).into_iter().flatten() {
-                let (entries, _, raw) = self.load_file(&self.libs[i], p).map_err(|m| {
-                    LibraryError::Format(format!("{m}; the shard must be repaired before a write"))
-                })?;
+                let (entries, _, raw) = self
+                    .load_file(&self.libs[i], p)
+                    .map_err(|m| LibraryError::Format(FormatError::Shard(m)))?;
                 for e in entries {
                     lines.insert(e.item, (e.version, e.line));
                 }
                 kept.extend(raw);
             }
             if let Some(line) = kept.iter().find(|l| items.contains_key(&kept_line_id(l))) {
-                return Err(LibraryError::Format(format!(
-                    "item {} has a line in its shard that this reader cannot type (a newer format?); it is not \
-                     replaced",
-                    kept_line_id(line)
-                )));
+                return Err(LibraryError::Format(FormatError::Untyped(kept_line_id(line))));
             }
             let mut changed = false;
             for (item, change) in items {
@@ -1393,17 +1391,13 @@ impl Registry {
                 .bytes()
                 .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b"._-".contains(&b));
         if !key_ok {
-            return Err(LibraryError::Format(format!(
-                "library key \"{key}\": use 1 to 64 of a-z, 0-9, '.', '_', '-'"
-            )));
+            return Err(LibraryError::Format(FormatError::Key(key.to_owned())));
         }
         if name.trim().is_empty() || licence.trim().is_empty() {
-            return Err(LibraryError::Format(
-                "a library needs a name and a licence".into(),
-            ));
+            return Err(LibraryError::Format(FormatError::NameLicence));
         }
         if dir.exists() && std::fs::read_dir(dir).map_err(io)?.next().is_some() {
-            return Err(LibraryError::Format(format!("{} is not empty", dir.display())));
+            return Err(LibraryError::Format(FormatError::NotEmpty(dir.to_path_buf())));
         }
         std::fs::create_dir_all(dir).map_err(io)?;
         let manifest = LibManifest::new(id, key, name.trim(), licence.trim());

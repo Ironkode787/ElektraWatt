@@ -558,9 +558,37 @@ pub(in crate::shell) fn library_error(e: &ew_api::library::LibraryError) -> Why 
         LibraryError::Stale { holder, host, .. } => why(key!("symbol-library-stale"), &[holder, host]),
         LibraryError::Immutable { version: v, .. } => version(key!("symbol-version-taken"), &[v]),
         LibraryError::Downgrade { version: v, held, .. } => version(key!("symbol-version-older"), &[v, held]),
-        LibraryError::Format(_) => why(key!("symbol-library-format"), &[]),
+        LibraryError::Format(e) => library_format_error(e),
         LibraryError::Index(_) => why(key!("symbol-library-index"), &[]),
         LibraryError::Io(_) => why(key!("symbol-library-io"), &[]),
+    }
+}
+
+/// Why a library or a document in it cannot be used, by its typed reason ([`ew_api::library::FormatError`]): a
+/// reader's message underneath (a damaged file's hash or line) stays with the command line, the reason is said.
+fn library_format_error(e: &ew_api::library::FormatError) -> Why {
+    use ew_api::library::FormatError as F;
+    match e {
+        F::UnknownKind => why(key!("symbol-library-format-kind"), &[]),
+        F::NoIdentity => why(key!("symbol-library-format-identity"), &[]),
+        F::OtherLibrary { .. } => why(key!("symbol-library-format-other"), &[]),
+        F::Invalid { error, .. } => strings::keyed(
+            key!("symbol-library-format-invalid"),
+            vec![ew_api::TextArg::Text(ew_api::schema_error_text(error))],
+        ),
+        F::Record(_) => why(key!("symbol-library-format-record"), &[]),
+        F::Twice(_) => why(key!("symbol-library-format-twice"), &[]),
+        F::Manifest(_) => why(key!("symbol-library-format-manifest"), &[]),
+        F::ManifestOtherLibrary => why(key!("symbol-library-format-manifest-other"), &[]),
+        F::Shard(_) => why(key!("symbol-library-format-shard"), &[]),
+        F::Untyped(_) => why(key!("symbol-library-format-untyped"), &[]),
+        F::Key(key) => why(key!("symbol-library-format-key"), &[key]),
+        F::NameLicence => why(key!("symbol-library-format-name"), &[]),
+        // The folder by its name: a path is never a user text.
+        F::NotEmpty(dir) => why(
+            key!("symbol-library-format-not-empty"),
+            &[&dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()],
+        ),
     }
 }
 
@@ -571,5 +599,41 @@ pub(in crate::shell) fn edit_error(e: symbols::Error) -> Why {
             why(key!("symbol-change-invalid"), &[])
         }
         e => symbol_error(e),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ew_api::library::{FormatError, LibraryError};
+
+    /// A library that cannot be used says why, by its typed reason, in both languages: a key it cannot have and a
+    /// folder that is not empty (each read "its format is damaged"), the folder by its name alone.
+    #[test]
+    fn a_library_format_error_says_its_reason_in_both_languages() {
+        let key = LibraryError::Format(FormatError::Key("My Parts".into()));
+        let folder = LibraryError::Format(FormatError::NotEmpty(std::path::Path::new("x").join("mine")));
+        let words = |locale| {
+            strings::set_locale(locale);
+            [strings::render(&library_error(&key)), strings::render(&library_error(&folder))]
+        };
+        let (english, dutch) = (words("en"), words("nl"));
+        strings::set_locale("en");
+        assert_eq!(
+            english,
+            [
+                "“My Parts” is no library key: use 1 to 64 of a to z, 0 to 9, the full stop, the underscore and the \
+                 hyphen.",
+                "The folder “mine” is not empty: choose an empty folder for the new library."
+            ]
+        );
+        assert_eq!(
+            dutch,
+            [
+                "“My Parts” is geen bibliotheeksleutel: gebruik 1 tot 64 van a tot z, 0 tot 9, de punt, het liggende \
+                 streepje en het koppelteken.",
+                "De map “mine” is niet leeg: kies een lege map voor de nieuwe bibliotheek."
+            ]
+        );
     }
 }

@@ -53,8 +53,8 @@ pub enum LibraryError {
         /// The newer version the library holds.
         held: String,
     },
-    /// A library directory or document that cannot be used, with the reason.
-    Format(String),
+    /// A library directory or document that cannot be used, by its typed reason.
+    Format(FormatError),
     /// The search index failed, with SQLite's message.
     Index(String),
     /// A file-system error, with its message.
@@ -91,6 +91,74 @@ impl fmt::Display for LibraryError {
 }
 
 impl std::error::Error for LibraryError {}
+
+/// Why a library directory or document cannot be used ([`LibraryError::Format`]): each reason by its variant, so a
+/// window words it; a message of a reader underneath (a shard's hash or parse, the manifest's) as that reader gives it.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum FormatError {
+    /// A document of a kind the library does not file.
+    UnknownKind,
+    /// A document without the identity a library files it by.
+    NoIdentity,
+    /// A document of another library than the one written to.
+    OtherLibrary {
+        /// The item.
+        item: Uuid,
+        /// The library the document names.
+        names: Uuid,
+        /// The library written to.
+        library: Uuid,
+    },
+    /// A document whose serialisation the canonical encoding refuses.
+    Invalid {
+        /// The item.
+        item: Uuid,
+        /// The encoding's error.
+        error: ew_schema::SchemaError,
+    },
+    /// A document with no canonical record line, with the writer's message.
+    Record(String),
+    /// One item given twice in one write.
+    Twice(Uuid),
+    /// The library's `library.json` cannot be read or checked, with the reader's message.
+    Manifest(String),
+    /// The library's `library.json` names another library than the one opened.
+    ManifestOtherLibrary,
+    /// A records file is damaged (its hash or its lines), with the reader's message: repaired before a write.
+    Shard(String),
+    /// The item's line in its shard is one this reader cannot type (a newer format?): it is not replaced.
+    Untyped(Uuid),
+    /// A key a new library cannot have (1 to 64 of a-z, 0-9, `.`, `_`, `-`).
+    Key(String),
+    /// A new library without a name or a licence.
+    NameLicence,
+    /// The folder of a new library holds files already.
+    NotEmpty(std::path::PathBuf),
+}
+
+impl fmt::Display for FormatError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            FormatError::UnknownKind => f.write_str("a document of an unknown kind"),
+            FormatError::NoIdentity => f.write_str("no identity"),
+            FormatError::OtherLibrary { item, names, library } => {
+                write!(f, "item {item} names library {names}, not {library}")
+            }
+            FormatError::Invalid { item, error } => write!(f, "item {item}: {error}"),
+            FormatError::Record(m) | FormatError::Manifest(m) => f.write_str(m),
+            FormatError::Twice(item) => write!(f, "item {item} is given twice"),
+            FormatError::ManifestOtherLibrary => f.write_str("library.json names another library"),
+            FormatError::Shard(m) => write!(f, "{m}; the shard must be repaired before a write"),
+            FormatError::Untyped(item) => write!(
+                f,
+                "item {item} has a line in its shard that this reader cannot type (a newer format?); it is not replaced"
+            ),
+            FormatError::Key(key) => write!(f, "library key \"{key}\": use 1 to 64 of a-z, 0-9, '.', '_', '-'"),
+            FormatError::NameLicence => f.write_str("a library needs a name and a licence"),
+            FormatError::NotEmpty(dir) => write!(f, "{} is not empty", dir.display()),
+        }
+    }
+}
 
 impl From<std::io::Error> for LibraryError {
     fn from(e: std::io::Error) -> LibraryError {

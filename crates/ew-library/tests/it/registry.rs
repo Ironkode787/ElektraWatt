@@ -522,7 +522,7 @@ fn an_untyped_line_of_an_item_being_written_refuses_the_write() {
     };
     let e = reg.write(lib, &[newer.doc(lib)]).unwrap_err();
     assert!(
-        matches!(&e, LibraryError::Format(m) if m.contains(&id(A9P52616).to_string())),
+        matches!(&e, LibraryError::Format(m) if m.to_string().contains(&id(A9P52616).to_string())),
         "{e:?}"
     );
     assert_eq!(reg.libraries()[2].generation, 3, "nothing written");
