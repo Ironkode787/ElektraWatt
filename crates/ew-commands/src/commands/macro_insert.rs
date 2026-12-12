@@ -27,28 +27,13 @@ use serde_json::Value;
 use super::device::allowed_rep_types;
 use super::fields::SETTABLE;
 use super::library::check_copy;
-use super::paste::{Fragment, Insertion, NewIds, cleared, occurrences};
+use super::paste::{Fragment, Insertion, NewIds, PASTE_KINDS, cleared, occurrences};
 use crate::command::{Command, Outcome};
 use crate::error::CmdError;
 use crate::meta::CommandMeta;
 use crate::proxy::{IdentS, Orient2S, Pt2S, UuidS};
 use crate::tx::TxBuilder;
 use ew_l10n::Text;
-
-/// The record kinds a macro fragment may carry (ADR-0011 amendment 5): those of a paste, PLC channels and device
-/// links; a page macro's page records come in the fragment's `pages`.
-pub const MACRO_KINDS: [Kind; 10] = [
-    Kind::Device,
-    Kind::Function,
-    Kind::Representation,
-    Kind::Connection,
-    Kind::Junction,
-    Kind::Channel,
-    Kind::PotentialDef,
-    Kind::DeviceLink,
-    Kind::PageItem,
-    Kind::StructureBox,
-];
 
 /// The field paths a macro variable may bind beyond the field catalogue (`SETTABLE`, which `fields.set` edits):
 /// an assembly child's position and parent (a `DeviceRef`), and a channel's authored members (doc 07 §9.3: the
@@ -682,7 +667,8 @@ impl Command for InsertMacro {
             at,
             orient: self.orient,
             fragment: &inst.fragment,
-            kinds: &MACRO_KINDS,
+            // a macro's records are a paste's; a page macro's page records come in the fragment's `pages`
+            kinds: &PASTE_KINDS,
             kinds_refusal: text!("refusal-macro-kinds"),
             ids: NewIds::Instance(self.instance.as_uuid()),
             adapt: &[],

@@ -3,8 +3,9 @@
 
 //! Normaliser #0, PLC aspects from the part (N0; doc 06 §3.2, doc 10 §3.3).
 //!
-//! **Trigger.** A device of this transaction that carries neither `plc_module` nor `plc_station` and whose part
-//! with a PLC section is new: the first part use whose part has a PLC section (the rule of
+//! **Trigger.** A device of this transaction that carries neither `plc_module` nor `plc_station`, or only a station's
+//! own module (`plc_module {integrated: true}`, as a pasted station brings it), and whose part with a PLC section is
+//! new: the first part use whose part has a PLC section (the rule of
 //! `ew_derive::module_part` for a device without `plc_module`) names another part copy than it did in the base
 //! snapshot, or the device is new. So placing a part, creating a device with parts, `part.assign`, `fields.set` on
 //! `parts`, a paste or a macro all reach it through the registry; a device whose aspect a person removed keeps no
@@ -22,7 +23,8 @@
 //!   else "attach the module to a station". A station that lies below the module (a part change on an assembly) is never chosen: that parent
 //!   would close a cycle (EW-INV-009).
 //! - `station`: `plc_station {config_project, role}` and, when the section declares I/O ranges,
-//!   `plc_module {integrated: true}` on the same device. The role is `valve_terminal` when the section maps solenoids
+//!   `plc_module {integrated: true}` on the same device, unless it holds its own module already (a paste), which keeps
+//!   its settings. A device that holds only a station's own module is left alone by a part whose section is a module's. The role is `valve_terminal` when the section maps solenoids
 //!   to valve positions (`positions`: the part carries valves); else `head_station` when the device's parts declare
 //!   bus ports and none of them is a `master` or a `controller` port (a remote I/O head); else `cpu`. The
 //!   configuration project: with none in the project, one is created in the same transaction, named `PLC<n>`
@@ -96,12 +98,22 @@ fn plc_part(tx: &TxBuilder<'_>, parts: &[PartUse]) -> Option<(Id<Part>, PlcSecti
     })
 }
 
+/// Whether `dev` holds a station's own module without the station: a copy of a station brings its module with its
+/// settings and leaves the station aspect, which names a configuration project, behind.
+fn own_module_alone(dev: &Device) -> bool {
+    dev.aspects.plc_station.is_none() && dev.aspects.plc_module.as_ref().is_some_and(|m| m.integrated)
+}
+
 /// The PLC section N0 applies to `dev`, when the device is triggered (see the module documentation).
 fn triggered(tx: &TxBuilder<'_>, dev: &Device) -> Option<PlcSection> {
-    if dev.aspects.plc_module.is_some() || dev.aspects.plc_station.is_some() {
+    let alone = own_module_alone(dev);
+    if !alone && (dev.aspects.plc_module.is_some() || dev.aspects.plc_station.is_some()) {
         return None;
     }
     let (copy, section) = plc_part(tx, &dev.parts)?;
+    if alone && !matches!(section.role, PlcRole::Station) {
+        return None;
+    }
     let before = tx
         .base_row(&(Kind::Device, dev.id.cast()))
         .and_then(|r| r.get::<Device>().cloned())
@@ -400,7 +412,10 @@ impl Normaliser for PlcAspects {
                     firmware: None,
                     extra: Extra::new(),
                 });
-                if let Some(m) = integrated {
+                // a copied station's own module keeps its settings
+                if let Some(m) = integrated
+                    && d.aspects.plc_module.is_none()
+                {
                     d.aspects.plc_module = Some(m);
                 }
             })?;

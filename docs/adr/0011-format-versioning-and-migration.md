@@ -189,7 +189,10 @@ Accepted on 2026-10-18. The decision text above is unchanged; these entries refi
      and `lib`; the cycle-34 macro copy (WP-S1.19 part 1) keeps a variant's fragment as an opaque JSON value, so it
      round-trips it byte-equal without reading it. A clipboard fragment written without the new content is unchanged
      byte for byte, and `edit.paste` keeps its eight kinds: the macro-only content is taken by `macro.insert` alone,
-     and `edit.paste` refuses a fragment with page records.
+     and `edit.paste` refuses a fragment with page records. *Applied again 2026-12-12 (FT-2553):* the clipboard
+     fragment carries a copied module's channels and the device links between copied devices too, as record lines of
+     those two kinds, which a reader before it refuses with "is not pasted"; `edit.paste` and `macro.insert` take the
+     same ten kinds, and a clipboard fragment of no module and no linked devices is unchanged byte for byte.
    - **The text form is unchanged by this widening.** A macro stores its fragment in the object form inside the macro
      document (doc 07 §2.7). When a text export of a macro fragment is built, its new content is written as record
      lines and `$` lines that a v1 clipboard reader refuses, never as header members.

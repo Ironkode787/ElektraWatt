@@ -21,11 +21,14 @@ Paste (`edit.paste`, FR-DEV-029, FR-UI-036):
    the devices the cut left unplaced are the exception: a cut and its paste are a move, and they come back with
    their IDs (below). A PLC card whose module holds no setting (no slot, start, part use or integrated I/O) is not
    left unplaced: it goes with its last symbol, its channels with it, and its paste makes a new card
-   ([10](10-plc-and-bus.md) §6).
+   ([10](10-plc-and-bus.md) §6). What a step after the paste would otherwise make anew with defaults comes with the
+   copy: a station's own module with its settings (the station aspect is made again around it), a copied module's
+   channels and the device links between copied devices (decided 2026-12-12, FT-2553).
 2. **Numbering.** Tag counters are re-assigned by the target's scheme through the online-numbering normaliser, in
    the order of the fragment's anchor cells, so the result does not depend on record or creation order
-   (FR-NUM-028). Frozen tags are not copied: a pasted "S51" is derived like any new device. The ghost shows the
-   resulting tags.
+   (FR-NUM-028). Frozen tags are not copied: a pasted "S51" is derived like any new device; nor are a channel's own
+   PLC symbol and manual address, which name one place of the PLC as a frozen tag names one device. The ghost shows
+   the resulting tags.
 3. **Structure.** Nodes rebind by (aspect, code) or alias; unknown nodes map to the target page's structure, and the
    ghost lists the mapping.
 4. **Library copies.** A copy of an item the target already embeds in the same version (same `sha256`) is reused,

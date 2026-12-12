@@ -618,7 +618,7 @@ fn every_rejection_at_its_pointer() {
             assert_eq!(
                 text.english(),
                 "a record of kind section is not pasted (only devices, functions, representations, connections, \
-                 junctions, potential definitions, page items and structure boxes)"
+                 junctions, channels, potential definitions, device links, page items and structure boxes)"
             );
         }
         other => panic!("expected InvalidParams, got {other:?}"),

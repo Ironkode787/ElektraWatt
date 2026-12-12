@@ -11,7 +11,8 @@
 //! rectangles of free texts and graphics, which may lie outside the drawing area); then one canonical record line per record, one
 //! `{"$lib": <libdoc>}` line per library copy and one `{"$node": {"id", "aspect", "path", "aliases"}}` line per
 //! structure node. The record kinds a fragment carries are devices, functions, representations, connections,
-//! junctions, potential definitions, page items and structure boxes. Another application sees JSON Lines after one
+//! junctions, PLC channels, potential definitions, device links, page items and structure boxes: a copied module's
+//! channels and the device links between copied devices come with them ([`carried_with`]). Another application sees JSON Lines after one
 //! comment line (FR-UI-040).
 //! Within v1 the `$fragment` header is open (a member this version does not know is ignored, room for later minor
 //! additions such as macros), while a `$node` line's members are closed (`id`, `aspect`, `path`,
@@ -26,8 +27,8 @@
 //! the place of their main representations, not by ID.
 //!
 //! **What a copy drops**: an import lineage (`source_ref`: a pasted record is new, not imported), a
-//! PLC station aspect with the station's own module (its configuration project is not copied; the paste is a station
-//! again by normaliser N0, which joins it to the project's configuration project), a cable core (the copy is a plain wire), a bus
+//! PLC station aspect (its configuration project is not copied; the station's own module stays with its settings, and
+//! the paste is a station again by normaliser N0, which joins it to the project's configuration project), a cable core (the copy is a plain wire), a bus
 //! line's cable, an assembly cover outside the copy and a junction's sequence entries outside the copy. A page item
 //! of a kind this version does not know, and an image (its asset is not in the fragment), is dropped as `page_item`, and a wire marker that keeps none of its copied
 //! connections as `wire_marker`. Bonds, cables and conductors are listed in [`CopiedFragment::skipped`]. The
@@ -545,6 +546,28 @@ fn read_node(v: &Value, line: usize) -> Result<Value, FragmentError> {
     Ok(v.clone())
 }
 
+/// What a copy carries with its devices `devices` besides their own records: the PLC channels of those that are modules
+/// and the device links between two of them, without their import lineage, in ID order. Copy, a macro and a copy of
+/// pages carry them alike.
+pub(crate) fn carried_with(q: &Q, devices: &BTreeSet<Id<Device>>) -> Vec<Record> {
+    let mut out: Vec<Record> = Vec::new();
+    for (_, ch) in q.table::<ew_schema::Channel>().iter() {
+        if devices.contains(&ch.module) {
+            let mut ch = (**ch).clone();
+            ch.source_ref = None;
+            out.push(Record::Channel(ch));
+        }
+    }
+    for (_, l) in q.table::<ew_schema::DeviceLink>().iter() {
+        if devices.contains(&l.from) && devices.contains(&l.to) {
+            let mut l = (**l).clone();
+            l.source_ref = None;
+            out.push(Record::DeviceLink(l));
+        }
+    }
+    out
+}
+
 /// The order of a record line: (kind rank, position, ID).
 type RecordKey = (u8, (bool, i64, i64), Uuid);
 
@@ -936,13 +959,11 @@ impl Session {
             let Some(dev) = q.devices().get(*d) else { continue };
             let mut dev = (**dev).clone();
             dev.source_ref = None;
+            // The station aspect names the configuration project, which is not copied; the station's own module
+            // stays with its settings, and normaliser N0 makes the paste a station again around it (FT-2553: N0 made
+            // the module anew with defaults, so the module's part use and settings were lost).
             if dev.aspects.plc_station.take().is_some() {
                 stations += 1;
-                // The station's own module goes with it, so that the paste is a station again by normaliser N0 (F17 of
-                // a test: a copy kept the module alone, waited as a card and was attached to a CPU).
-                if dev.aspects.plc_module.as_ref().is_some_and(|m| m.integrated) {
-                    dev.aspects.plc_module = None;
-                }
             }
             if let Some(a) = dev.aspects.assembly.as_mut() {
                 for c in &mut a.configs {
@@ -974,6 +995,16 @@ impl Session {
         // A wire and a junction are copied as read: a point within 1 nm of a grid position on the grid's own number
         // (06a §2.1), so a paste stores the grid's numbers.
         let grid = ew_derive::page_grid(&q, page_id);
+        // The PLC channels of the copied modules and the device links between copied devices, which a paste would
+        // otherwise make anew with defaults or not at all.
+        for r in carried_with(&q, &devices) {
+            let (kind, at, id) = match &r {
+                Record::Channel(c) => (Kind::Channel, c.module, c.id.as_uuid()),
+                Record::DeviceLink(l) => (Kind::DeviceLink, l.from, l.id.as_uuid()),
+                _ => continue,
+            };
+            lines.push(((rank(kind), key_of(pos_of_device(at)), id), r));
+        }
         for c in &connections {
             let Some(con) = q.connections().get(*c) else {
                 continue;

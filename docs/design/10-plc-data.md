@@ -155,8 +155,11 @@ slot, or a chooser asks which station takes it when several could and none is dr
 slot: moving a module up or down swaps two modules' positions (`assembly.attach`) or slots (`fields.set_many`), and the
 view says when addresses moved. Only a module part goes into a rack: the window refuses any other device in words,
 `plc.remove_from_rack` takes a device out again (and, for a device that nothing describes as a module, its aspect and
-its channels), and EW-PLC-017 reports a device in that state with that command as its fix. A copy of a station drops the
-station's own module with `plc_station`, so N0 makes the paste a station again. **Draw on a page puts each card on a
+its channels), and EW-PLC-017 reports a device in that state with that command as its fix. A copy of a station drops
+`plc_station`, which names the configuration project, and keeps the station's own module with its settings (its part
+use, start, slot, safety), so N0 makes the paste a station again around it; a copied module's channels come with it,
+each with what a person set on it but its own symbol and manual address, which a paste clears as it clears a frozen tag
+(decided 2026-12-12, FT-2553: N0 made the module and the channels anew with defaults). **Draw on a page puts each card on a
 page of its own** (Draw each card on a page of its own, `plc.rack_next {step: draw}`): a page that holds a CPU, its
 cards, their terminals and the field devices is more than a sheet reads. Each module the electrical pages do not draw
 gets a new page, in slot order, the station's head on the first; the pages are made in the station's section, after

@@ -238,8 +238,8 @@ fn local_kinds(f: &Fragment) -> BTreeMap<Uuid, Kind> {
 
 impl Session {
     /// The project's records of a window selection or of whole pages, as a macro fragment (doc 07 §3.5): the
-    /// fragment Copy writes, widened by the PLC channels of its modules and the device links between its devices
-    /// (ADR-0011 amendment 5); a page macro adds its page records. Returns the fragment and the source pages. A copy
+    /// fragment Copy writes, with its modules' PLC channels and the device links between its devices (ADR-0011
+    /// amendment 5), over all its pages; a page macro adds its page records. Returns the fragment and the source pages. A copy
     /// of pages starts from it (`Session::copy_pages`).
     pub(crate) fn macro_fragment(&self, scope: &MacroScope) -> Result<(Fragment, Vec<Page>), MacroError> {
         let q = self.query();
@@ -341,28 +341,18 @@ impl Session {
                 (merged.expect("one page at least"), pages)
             }
         };
-        // The PLC channels of the fragment's modules and the device links between its devices.
-        let devices: BTreeSet<Uuid> = local_kinds(&fragment)
-            .into_iter()
-            .filter(|(_, k)| *k == Kind::Device)
-            .map(|(id, _)| id)
+        // Each copy carries its modules' channels and the device links between its devices; a link between devices
+        // that only the pages together hold comes here, once.
+        let locals = local_kinds(&fragment);
+        let devices: BTreeSet<Id<Device>> = locals
+            .iter()
+            .filter(|(_, k)| **k == Kind::Device)
+            .map(|(id, _)| Id::from_uuid(*id))
             .collect();
-        let mut extra: Vec<Record> = Vec::new();
-        for (_, ch) in q.table::<ew_schema::Channel>().iter() {
-            if devices.contains(&ch.module.as_uuid()) {
-                let mut ch = (**ch).clone();
-                ch.source_ref = None;
-                extra.push(Record::Channel(ch));
-            }
-        }
-        for (_, l) in q.table::<ew_schema::DeviceLink>().iter() {
-            if devices.contains(&l.from.as_uuid()) && devices.contains(&l.to.as_uuid()) {
-                let mut l = (**l).clone();
-                l.source_ref = None;
-                extra.push(Record::DeviceLink(l));
-            }
-        }
-        fragment.records.extend(extra.into_iter().map(record_value));
+        let extra = crate::window::clipboard::carried_with(&q, &devices)
+            .into_iter()
+            .filter(|r| r.id().is_some_and(|id| !locals.contains_key(&id)));
+        fragment.records.extend(extra.map(record_value));
         // A page macro's page records; their forms and structure nodes travel with them.
         for p in &pages {
             if !matches!(scope, MacroScope::Pages(_)) {

@@ -89,7 +89,7 @@ pub use import::{
 };
 pub use join::{JoinClass, JoinWay, slot_order, takes_no_function};
 pub use library_update::{ChangeClass, CopyDiff, FieldChange, classify_update};
-pub use macro_insert::{MACRO_KINDS, binding_field_ok, coerce_value, instantiate};
+pub use macro_insert::{binding_field_ok, coerce_value, instantiate};
 #[cfg(debug_assertions)]
 pub use merge::record_file_of;
 pub use page_copy::{

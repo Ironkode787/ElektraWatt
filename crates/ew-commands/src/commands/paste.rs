@@ -44,14 +44,17 @@ pub(crate) use paths::{Step, at_path, cleared, occurrences};
 /// The most records one fragment (and so one paste) may hold.
 pub const PASTE_MAX_RECORDS: usize = 10_000;
 
-/// The record kinds a fragment may carry.
-pub const PASTE_KINDS: [Kind; 8] = [
+/// The record kinds a fragment may carry, a clipboard's and a macro's alike (ADR-0011 amendment 5): a copied module's
+/// PLC channels and the device links between copied devices come with them.
+pub const PASTE_KINDS: [Kind; 10] = [
     Kind::Device,
     Kind::Function,
     Kind::Representation,
     Kind::Connection,
     Kind::Junction,
+    Kind::Channel,
     Kind::PotentialDef,
+    Kind::DeviceLink,
     Kind::PageItem,
     Kind::StructureBox,
 ];
@@ -118,8 +121,8 @@ pub struct Fragment {
 /// fragment's for a macro inserted with an orientation (a paste is fitted, effect 5); `/at` a point that is not a
 /// grid point of the page; `/fragment/anchor` an anchor off the fragment's grid;
 /// `/fragment/records` none or more than 10,000; `/fragment/records/<i>` a record that does not read, of a kind
-/// outside device, function, representation, connection, junction, potential definition, page item and structure
-/// box, of another schema version, listed twice, a representation off the grid (neither its position nor its first
+/// outside device, function, representation, connection, junction, PLC channel, potential definition, device link, page
+/// item and structure box, of another schema version, a channel whose module is not in the fragment, listed twice, a representation off the grid (neither its position nor its first
 /// connection point a grid point; a fitted symbol steps by its first pin) or of a representation type the page
 /// does not take, or a mandatory reference that resolves to nothing; `/fragment/copies/<i>` a copy that
 /// `library.embed` refuses, listed twice, or one the project holds in another version that `adapt` does not name;
@@ -153,15 +156,16 @@ pub struct Fragment {
 /// it nearer what it faces than it stood (`geometry::fit`, doc 06 §8 item 3), each structure box's outline vertex to
 /// its nearest grid point; page items keep their place relative to the rest (a representation's texts stand
 /// relative to it), and every pasted connection loses its route, to be routed anew between the same ends (the window
-/// does it in the same undo step). (6) Frozen tags
-/// are cleared and wire numbers become unassigned; tag counters are cleared and the copies that take part in
+/// does it in the same undo step). (6) Frozen tags, and a PLC channel's own symbol and manual address,
+/// are cleared and wire numbers become unassigned (a channel takes the ID of its new module and number, and keeps its
+/// other settings, as the module keeps its own); tag counters are cleared and the copies that take part in
 /// page-based numbering get the next free counter of their main page's scope from online numbering, in the order of
 /// their anchor cells (FR-NUM-028), so the tags follow the pasted positions and not the minted IDs. (7) A page item of a kind this
 /// version does not know is left out before any ID is minted, and a wire marker whose connection list is empty
 /// after effect 4 is not inserted, each with a notice. (8) A cut and its paste are a move: a device of the target
 /// project that the fragment's symbols drew and no symbol draws now (Cut left it unplaced) comes back itself
-/// (`Insertion::unplaced_devices`): it, its functions and the strip of such a terminal keep their IDs, parts, frozen
-/// tags, counters, levels and data and are not inserted again; the pasted symbols, wires and bridges draw them. What
+/// (`Insertion::unplaced_devices`): it, its functions, the strip of such a terminal, a module's channels and the device
+/// links between such devices keep their IDs, parts, frozen tags, counters, levels and data and are not inserted again; the pasted symbols, wires and bridges draw them. What
 /// the cut left of them goes in the same transaction: the fragment's wires and junctions the project still holds (they
 /// are pasted anew) and a wire drawn on another page than the target that ends at such a device, which a notice per
 /// page counts. A wire on the target page that ends at such a device follows its new pin as a drag's wires do
@@ -297,6 +301,13 @@ mod tests {
                 "kind": {"surface_view": {"surface": B, "datum_at": [0, 0]}}}),
             json!({"$k": "page_item", "id": A, "page": C,
                 "kind": {"free_text": {"bind": "strip.tag", "of": B, "at": [0, 0]}}}),
+            json!({"$k": "channel", "id": A, "module": B, "number": 0, "kind": "di", "binding": {"cp": [C, 0]},
+                "target": C, "safety": {"evaluation": "1oo2", "pair": F, "test_pulse": {"cp": [C, 1]}},
+                "source_ref": {"lineage": E, "key": "k"}}),
+            json!({"$k": "channel", "id": A, "module": B, "number": 1, "kind": "di", "binding": {"junction": C},
+                "safety": {"evaluation": "1oo1", "test_pulse": {"junction": C}}}),
+            json!({"$k": "device_link", "id": A, "from": B, "to": C, "kind": "linkage",
+                "source_ref": {"lineage": E, "key": "k"}}),
             // last, as the tests above index the samples
             json!({"$k": "function", "id": A, "device": B, "def": D,
                 "bus_port": {"interface": "DP", "bus": "profibus_dp", "role": "slave", "address": "tbd",
@@ -314,7 +325,9 @@ mod tests {
     /// station's configuration project (mandatory: copy drops the aspect), a cable core or bus cable (optional: a core
     /// whose conductor is not copied is a plain wire, as the model unlinks it), a junction's sequence entries (optional), a function's device
     /// (mandatory: copy brings it), a wire marker's connections (optional: a marker left empty is dropped) and a
-    /// structure box's assigns and external (optional, as a device's slots and an external reference).
+    /// structure box's assigns and external (optional, as a device's slots and an external reference), a channel's module
+    /// and a device link's ends (mandatory: they stand on them) and a channel's binding, target, pair and test pulse
+    /// (optional: unlinked, as when what they name is deleted).
     const ORACLE: &[(&str, Option<bool>)] = &[
         ("device.parent", Some(false)),
         ("device.parts[].part.copy", Some(true)),
@@ -390,6 +403,17 @@ mod tests {
         ("structure_box.assigns.user_defined", Some(false)),
         ("structure_box.external", Some(false)),
         ("structure_box.page", Some(true)),
+        ("channel.module", Some(true)),
+        ("channel.binding.cp[0]", Some(false)),
+        ("channel.binding.junction", Some(false)),
+        ("channel.target", Some(false)),
+        ("channel.safety.pair", Some(false)),
+        ("channel.safety.test_pulse.cp[0]", Some(false)),
+        ("channel.safety.test_pulse.junction", Some(false)),
+        ("channel.source_ref.lineage", None),
+        ("device_link.from", Some(true)),
+        ("device_link.to", Some(true)),
+        ("device_link.source_ref.lineage", None),
     ];
 
     /// CB3: the mechanical rule (the link's policy, then whether the record reads without the reference) agrees

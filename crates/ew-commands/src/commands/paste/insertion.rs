@@ -634,7 +634,8 @@ impl Insertion<'_> {
     /// The devices of the fragment that a cut left unplaced, with their functions, by (kind, source ID) (doc 06 §3.6):
     /// a device the project holds with every function the fragment gives it, some of them drawn by the fragment's
     /// symbols and none of those drawn by a symbol of the project now. The strip of such a terminal comes along with
-    /// its functions, so that a terminal comes back to its own strip.
+    /// its functions, so that a terminal comes back to its own strip, and so do the channels of such a module and the
+    /// device links between such devices that the project holds.
     fn unplaced_devices(&self, tx: &TxBuilder<'_>, keys: &[RecordAt]) -> BTreeSet<(Kind, Uuid)> {
         let typed = |kind: Kind| {
             keys.iter()
@@ -696,6 +697,23 @@ impl Insertion<'_> {
                 );
             }
         }
+        // A kept module's channels and a link between kept devices are the project's records still.
+        let device_kept = |d: ew_ids::Id<Device>| kept.contains(&(Kind::Device, d.as_uuid()));
+        let mut records = BTreeSet::new();
+        for r in typed(Kind::Channel).chain(typed(Kind::DeviceLink)) {
+            let (key, with) = match &r {
+                Record::Channel(c) => ((Kind::Channel, c.id.as_uuid()), device_kept(c.module)),
+                Record::DeviceLink(l) => (
+                    (Kind::DeviceLink, l.id.as_uuid()),
+                    device_kept(l.from) && device_kept(l.to),
+                ),
+                _ => continue,
+            };
+            if with && tx.row(&(key.0, Id::from_uuid(key.1))).is_some() {
+                records.insert(key);
+            }
+        }
+        kept.extend(records);
         kept
     }
 
@@ -935,6 +953,15 @@ impl Insertion<'_> {
                     // macro may list a copy twice without a number, or one number twice.
                     if let Some(parts) = crate::normalise::part_numbers::numbered_uses(d, true) {
                         d.parts = parts;
+                    }
+                }
+                // A channel's own PLC symbol and address name one place of the PLC, as a frozen tag names one device:
+                // where frozen tags are cleared, the copy takes the derived ones (EW-PLC-001 and EW-PLC-007 would refuse
+                // the same again in the configuration project); its other settings stay.
+                Record::Channel(c) if !self.keep_frozen => {
+                    c.symbol = None;
+                    if matches!(c.address, ew_schema::AddrSpec::Manual(_)) {
+                        c.address = ew_schema::AddrSpec::Auto;
                     }
                 }
                 // A copy is a new wire with the next free number of its page (doc 08 §5.3), unless it keeps its counter.
