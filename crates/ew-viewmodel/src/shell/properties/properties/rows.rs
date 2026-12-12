@@ -663,6 +663,24 @@ impl Area<State> {
                 return Outcome::Failed { message };
             }
         };
+        // A new item that needs a choice opens that choice (FT-2569): a part use, the part chooser the row's own Add
+        // part… opens (Choose part… on a device without a part, which takes no further one); a list whose item the
+        // window cannot choose says so. A default that does not read is never written.
+        if op == "add" && list.ty.is_part_uses() {
+            let takes = self
+                .project_session()
+                .is_some_and(|s| section.targets.iter().all(|d| s.takes_added_part(*d)));
+            let mut params = Map::new();
+            if takes {
+                params.insert("add".to_owned(), Value::Bool(true));
+            } else if !items.is_empty() {
+                return Outcome::refused(key!("reason-list-part-no-further"));
+            }
+            return run_handler!(self, "part.choose", &params);
+        }
+        if op == "add" && crate::properties::item_needs_choice(item) {
+            return Outcome::refused(key!("reason-list-item-needs-choice"));
+        }
         match (op.as_str(), index) {
             ("add", _) => items.push(item_default(item)),
             ("remove", Some(i)) if i < items.len() => {

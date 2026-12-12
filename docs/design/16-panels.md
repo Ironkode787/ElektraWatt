@@ -288,7 +288,10 @@ Every state is distinguished by icon and text, not by colour (FR-UI-025).
   a derived tag offers "Freeze as 'S51'" or "Change numbering rule…" and never edits silently.
 - **Lists and refused actions.** Insert adds an item to a list, Delete removes the one with the cursor and Alt+Up or
   Alt+Down move it wherever the list's route lets a person write it; on a list another place sets they name that place,
-  and on a row that is no list they say so. An action a row
+  and on a row that is no list they say so. A new item that needs a choice opens that choice: Insert on a device's
+  Parts opens the part chooser its Add part… opens (Choose part… on a device without a part that takes no further
+  one; on a terminal, a strip or a cable with a part it says that it takes no further part); a list whose new item the
+  window cannot choose says so, and no default that does not read is written (decided 2026-12-12, FT-2569). An action a row
   does not offer is not in its menu (Go to source only on a value with a source, Next free address only while an
   address is free); one asked for all the same (a script, a key) says why the row does not take it in its own words
   (a heading's members are set under it, a value that is not derived has nothing to override, a value without an

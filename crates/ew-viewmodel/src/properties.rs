@@ -847,6 +847,18 @@ pub fn item_default(ty: &FieldType) -> Value {
     }
 }
 
+/// Whether a new list item of type `ty` needs a choice [`item_default`] cannot make (FT-2569): a link, or a member that
+/// must be there and has no default (a group's required link, a reference, a form of several), so that its default
+/// would not read.
+pub fn item_needs_choice(ty: &FieldType) -> bool {
+    match ty.inner() {
+        FieldType::Group(children) => children
+            .iter()
+            .any(|c| !c.ty.is_optional() && item_needs_choice(&c.ty)),
+        inner => !ty.is_optional() && item_default(inner).is_null(),
+    }
+}
+
 /// Writes a free text's Style row in words: the style's name as the Text styles page lists it ("Device tag"), the
 /// default style's name for a text without one. Its JSON value is unchanged.
 pub fn style_in_words(sheet: &mut PropertySheet) {
