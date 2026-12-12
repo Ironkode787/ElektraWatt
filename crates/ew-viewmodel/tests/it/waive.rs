@@ -438,7 +438,13 @@ fn a_scripted_window_shows_the_waive_refusal_in_words() {
     let Some(Dialog::Form(form)) = shell.dialog() else {
         panic!("the prompt stays");
     };
-    assert_eq!(form.error.as_deref(), Some(message.as_str()));
+    assert_eq!(
+        form.error
+            .as_ref()
+            .and_then(ew_viewmodel::strings::Kept::words)
+            .as_deref(),
+        Some(message.as_str())
+    );
     shell.shutdown();
 }
 

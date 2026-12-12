@@ -322,7 +322,7 @@ fn a_point_on_another_point_is_refused() {
     assert_eq!(*tables(&s), *before);
     assert_eq!(s.tool().name(), "ip");
     assert_eq!(s.tool_overlay().items.len(), items, "the ghost stays");
-    assert_eq!(s.tool_notice(), Some(words));
+    assert_eq!(s.tool_notice().as_deref(), Some(words));
     assert_eq!(toast(&s), words);
 }
 
@@ -402,7 +402,7 @@ fn a_point_on_a_junction_or_inside_a_wire_is_refused() {
         assert_eq!(s.revision(), rev, "{name}: nothing committed");
         assert_eq!(*tables(&s), *before);
         assert_eq!(s.tool().name(), "ip");
-        assert_eq!(s.tool_notice(), Some(WORDS), "{name}");
+        assert_eq!(s.tool_notice().as_deref(), Some(WORDS), "{name}");
         assert_eq!(toast(&s), WORDS, "{name}");
         done(&mut s, "ui.dismiss", json!({}));
         done(&mut s, "ui.dismiss", json!({}));
@@ -466,7 +466,7 @@ fn a_point_inside_an_older_drawing_s_wire_is_on_it() {
         "reason-ip-not-placed"
     );
     assert_eq!(
-        s.tool_notice(),
+        s.tool_notice().as_deref(),
         Some(
             "Not placed: the point would sit on a wire without joining it; place it on a pin or a free grid point"
         )
@@ -560,7 +560,7 @@ fn a_second_source_on_a_pin_keeps_ft822s_refusal() {
     );
     assert_eq!(*tables(&s), *before, "nothing committed");
     assert_eq!(s.tool_overlay().items.len(), items, "the ghost stays");
-    assert_eq!(s.tool_notice(), Some(words.as_str()));
+    assert_eq!(s.tool_notice().as_deref(), Some(words.as_str()));
     assert_eq!(toast(&s), words);
 }
 
@@ -890,7 +890,7 @@ fn a_supply_mark_on_a_mark_is_refused_as_the_ip_tool_refuses_it() {
     assert_eq!(*tables(&s), *before);
     assert_eq!(s.tool().name(), "supply");
     assert!(!s.tool_overlay().items.is_empty(), "the ghost stays");
-    assert_eq!(s.tool_notice(), Some(words));
+    assert_eq!(s.tool_notice().as_deref(), Some(words));
     assert_eq!(toast(&s), words);
 }
 
@@ -928,7 +928,7 @@ fn a_lower_supply_mark_on_a_mark_is_named() {
     );
     assert_eq!(s.revision(), rev, "nothing committed");
     assert_eq!(
-        s.tool_notice(),
+        s.tool_notice().as_deref(),
         Some(
             "Not placed: the interruption point L is already here; place it on a pin or a free grid point (mark N \
              of the supply marks, which stand one under the other)"

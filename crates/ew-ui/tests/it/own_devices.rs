@@ -512,7 +512,7 @@ fn the_station_chooser_closes_when_its_station_s_button_attached_the_card() {
     );
     let shell = d.shell_mut();
     assert!(
-        shell.dialog_refusal().or(shell.message_banner()).is_some(),
+        shell.dialog_refusal().is_some() || shell.message_banner().is_some(),
         "with the refusal in words"
     );
     let station = {

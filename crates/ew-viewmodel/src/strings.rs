@@ -371,6 +371,57 @@ pub fn locale() -> &'static str {
     }
 }
 
+/// A line a state keeps for a person to read while it is on show (a dialog's refusal, the note after an action, an
+/// import's summary): **the one form of such a line**, so that none reads in a language the window left. A text by key
+/// is worded each time it is shown; the words of a failed action ([`crate::shell::Outcome::Failed`], worded when it
+/// was made) are shown only in the language they were made in, and a switch of the language drops them, as it drops a
+/// toast.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum Kept {
+    /// A text by key, worded when shown.
+    Text(ew_api::Text),
+    /// Words made in the language `locale` ([`locale`]).
+    Said {
+        /// The words.
+        words: String,
+        /// The tag of the language they were made in.
+        locale: &'static str,
+    },
+}
+
+impl Kept {
+    /// The words of a failed action, made in the window's language now.
+    pub fn said(words: impl Into<String>) -> Kept {
+        Kept::Said {
+            words: words.into(),
+            locale: locale(),
+        }
+    }
+
+    /// The line in the window's language now; `None` for words made in another language.
+    pub fn words(&self) -> Option<String> {
+        match self {
+            Kept::Text(t) => Some(crate::shell::text_words(t)),
+            Kept::Said { words, locale: made } => (*made == locale()).then(|| words.clone()),
+        }
+    }
+
+    /// The line of the outcome of an action: its refusal's text, its failure's words; `None` for an action that ran.
+    pub fn of(out: &crate::shell::Outcome) -> Option<Kept> {
+        match out {
+            crate::shell::Outcome::Refused { reason } => Some(Kept::Text(reason.clone())),
+            crate::shell::Outcome::Failed { message } => Some(Kept::said(message.clone())),
+            crate::shell::Outcome::Done => None,
+        }
+    }
+}
+
+impl From<ew_api::Text> for Kept {
+    fn from(text: ew_api::Text) -> Kept {
+        Kept::Text(text)
+    }
+}
+
 /// The languages View ▸ Language offers, as (settings value, the language's own name): the shipped ones
 /// ([`crate::settings::LANGUAGES`]), then the test languages of a debug build under another tag. The pseudo-locale is never
 /// offered.
@@ -1265,6 +1316,25 @@ pub fn elapsed_text(last_ms: u64, now_ms: u64) -> String {
 mod tests {
     use super::*;
     use std::collections::BTreeSet;
+
+    /// A kept line by key reads in the language on show; the words of a failed action read only in the language they
+    /// were made in, so a switch drops them and a switch back shows them again.
+    #[test]
+    fn a_kept_line_follows_the_language_or_is_dropped() {
+        assert!(set_locale("en"));
+        let text = Kept::from(keyed(key!("print-pages-error"), Vec::new()));
+        let said = Kept::said(text.words().expect("a text has words"));
+        let english = said.words();
+        assert!(set_locale("nl"));
+        assert_ne!(text.words(), english, "the text is worded again");
+        assert_eq!(
+            text.words().as_deref(),
+            Some(super::text(key!("print-pages-error")))
+        );
+        assert_eq!(said.words(), None, "the English words are dropped");
+        assert!(set_locale("en"));
+        assert_eq!(said.words(), english);
+    }
 
     /// Every word of the list names its kind, as the schema spells it.
     #[test]

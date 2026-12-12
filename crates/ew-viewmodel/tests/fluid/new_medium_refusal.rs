@@ -26,12 +26,26 @@ fn a_medium_code_that_does_not_read_is_refused_as_the_command_refuses_it() {
     let typed = json!({"name": "Air", "p_nom": "6", "code": "E\tX"});
     let en = refused(&mut s, typed.clone());
     assert_eq!(en, "Edit medium: Code: identifier contains a control character");
-    assert_eq!(form(&s).error.as_deref(), Some(en.as_str()));
+    assert_eq!(
+        form(&s)
+            .error
+            .as_ref()
+            .and_then(ew_viewmodel::strings::Kept::words)
+            .as_deref(),
+        Some(en.as_str())
+    );
     assert!(strings::set_locale("nl"));
     let nl = refused(&mut s, typed);
-    assert!(strings::set_locale("en"));
     assert_eq!(nl, "Medium bewerken: Code: de identificatie bevat een stuurteken");
-    assert_eq!(form(&s).error.as_deref(), Some(nl.as_str()));
+    assert_eq!(
+        form(&s)
+            .error
+            .as_ref()
+            .and_then(ew_viewmodel::strings::Kept::words)
+            .as_deref(),
+        Some(nl.as_str())
+    );
+    assert!(strings::set_locale("en"));
 }
 
 /// A Name that does not read is refused at the Name, under the fields; one typed in a decomposed form is taken composed
@@ -43,7 +57,14 @@ fn a_medium_name_that_does_not_read_is_refused_under_the_fields() {
     done(&mut s, "fluid.medium_new", json!({}));
     let en = refused(&mut s, json!({"name": "", "p_nom": "6"}));
     assert!(en.starts_with("Name"), "{en}");
-    assert_eq!(form(&s).error.as_deref(), Some(en.as_str()));
+    assert_eq!(
+        form(&s)
+            .error
+            .as_ref()
+            .and_then(ew_viewmodel::strings::Kept::words)
+            .as_deref(),
+        Some(en.as_str())
+    );
     assert_eq!(
         s.dispatch("fluid.medium_new", &json!({"name": "Cafe\u{301}", "p_nom": "6"})),
         Outcome::Done

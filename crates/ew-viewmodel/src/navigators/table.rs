@@ -206,7 +206,7 @@ pub struct TableMode {
     /// The cell being edited.
     pub(crate) edit: Option<CellEdit>,
     /// The parse error or refusal under the edited cell.
-    pub(crate) error: Option<String>,
+    pub(crate) error: Option<crate::strings::Kept>,
     /// The pattern fill dialog's pattern, while the dialog is open.
     pub(crate) pattern: Option<String>,
     /// The chooser list of `strip.add_accessory` while several parts fit (doc 16a §6.22).
@@ -272,8 +272,8 @@ impl TableMode {
     }
 
     /// The error under the edited cell.
-    pub fn error(&self) -> Option<&str> {
-        self.error.as_deref()
+    pub fn error(&self) -> Option<String> {
+        self.error.as_ref().and_then(crate::strings::Kept::words)
     }
 
     /// The pattern fill dialog's pattern, while it is open.

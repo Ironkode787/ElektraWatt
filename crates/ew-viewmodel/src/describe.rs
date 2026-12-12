@@ -354,7 +354,7 @@ fn table_lines(
         }
     }
     if let Some(message) = mode.error() {
-        lines.push(format!("  error \"{}\"", user(message)));
+        lines.push(format!("  error \"{}\"", user(&message)));
     }
 }
 
@@ -834,7 +834,7 @@ fn history_lines(model: &Frame, lines: &mut Vec<String>) {
     ));
     for line in pane.lines(model.markers()) {
         match line {
-            HistoryLine::Marker(m) => lines.push(format!("  marker \"{}\"", user(&m.text))),
+            HistoryLine::Marker(m) => lines.push(format!("  marker \"{}\"", user(&strings::render(&m.text)))),
             HistoryLine::Entry { row, state, origin } => {
                 let mut text = format!(
                     "  entry {} {} \"{}\" origin \"{}\"",
@@ -1545,7 +1545,7 @@ pub fn describe(model: &Whole) -> String {
             for f in &form.fields {
                 lines.push(format!("  field \"{}\": \"{}\"", f.label(), f.value));
             }
-            if let Some(e) = &form.error {
+            if let Some(e) = form.error.as_ref().and_then(strings::Kept::words) {
                 lines.push(format!("  error: {e}"));
             }
         }

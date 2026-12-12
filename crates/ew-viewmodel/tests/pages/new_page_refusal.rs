@@ -39,13 +39,24 @@ fn a_new_page_refused_is_refused_under_the_fields_in_either_language() {
     let en = refused(&mut s);
     assert!(en.contains("102"), "{en}");
     assert_eq!(
-        form(&s).error.as_deref(),
+        form(&s)
+            .error
+            .as_ref()
+            .and_then(ew_viewmodel::strings::Kept::words)
+            .as_deref(),
         Some(en.as_str()),
         "the red line under the fields"
     );
     assert!(strings::set_locale("nl"));
     let nl = refused(&mut s);
-    assert!(strings::set_locale("en"));
     assert!(nl.contains("102") && nl != en, "in Dutch: {nl}");
-    assert_eq!(form(&s).error.as_deref(), Some(nl.as_str()));
+    assert_eq!(
+        form(&s)
+            .error
+            .as_ref()
+            .and_then(ew_viewmodel::strings::Kept::words)
+            .as_deref(),
+        Some(nl.as_str())
+    );
+    assert!(strings::set_locale("en"));
 }

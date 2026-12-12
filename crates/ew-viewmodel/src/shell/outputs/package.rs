@@ -89,14 +89,21 @@ pub struct PackageFinding {
     pub rule: &'static str,
     /// Its severity.
     pub severity: Severity,
-    /// Its message in the window's language.
-    pub message: String,
+    /// The finding, whose message is worded where it is shown ([`Self::message`]).
+    pub finding: ew_api::checks::Finding,
     /// Its records by their numbers and tags, which Show lists.
     pub targets: Vec<String>,
     /// Its fix's words ("Route"); `None` without one.
     pub fix: Option<String>,
     /// Whether Show lists its records.
     pub shown: bool,
+}
+
+impl PackageFinding {
+    /// Its message in the window's language.
+    pub fn message(&self) -> String {
+        ew_api::checks::render(&self.finding, strings::rule_language())
+    }
 }
 
 /// The dialog "Package for the workshop".
@@ -243,7 +250,7 @@ impl Area<State> {
                 PackageFinding {
                     rule: f.rule,
                     severity: f.severity,
-                    message: ew_api::checks::render(f, lang),
+                    finding: f.clone(),
                     // Its wires and devices; the cabinet a finding is about (its layout space) is in its message.
                     targets: f
                         .targets

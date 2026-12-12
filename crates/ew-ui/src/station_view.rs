@@ -897,7 +897,7 @@ fn rack(
     let line = vec2(ui.available_width(), ui.spacing().interact_size.y);
     ui.allocate_ui_with_layout(line, egui::Layout::left_to_right(egui::Align::Center), |ui| {
         ui.set_min_size(line);
-        if let Some((_, why)) = &tab.error {
+        if let Some(why) = tab.error.as_ref().and_then(|(_, why)| why.words()) {
             let (rect, _) = ui.allocate_exact_size(vec2(t.icon_sm, t.icon_sm), Sense::hover());
             icons::paint(
                 ui.painter(),
@@ -907,13 +907,13 @@ fn rack(
                 t.icon_stroke,
             );
             ui.add(
-                egui::Label::new(small(t, why.clone(), t.error))
+                egui::Label::new(small(t, why, t.error))
                     .selectable(false)
                     .truncate(),
             );
-        } else if let Some(note) = &tab.note {
+        } else if let Some(note) = tab.note.as_ref().and_then(ew_viewmodel::strings::Kept::words) {
             ui.add(
-                egui::Label::new(small(t, note.clone(), t.text_secondary))
+                egui::Label::new(small(t, note, t.text_secondary))
                     .selectable(false)
                     .truncate(),
             );

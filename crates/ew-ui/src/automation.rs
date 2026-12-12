@@ -40,8 +40,8 @@ pub(crate) fn plc_import(
             json!({ "path": card.path, "complete": complete }),
         ));
     }
-    if let Some(why) = &card.refusal {
-        ui.label(small(why.clone(), t.error));
+    if let Some(why) = card.refusal.as_ref().and_then(ew_viewmodel::strings::Kept::words) {
+        ui.label(small(strings::sentence_start(&why).into_owned(), t.error));
     }
     ui.horizontal(|ui| {
         for tab in ImportTab::ALL {
@@ -70,7 +70,7 @@ pub(crate) fn plc_import(
                     &card.conflicts
                 };
                 for c in rows {
-                    ui.label(small(c.text.clone(), t.text_primary));
+                    ui.label(small(ew_viewmodel::shell::text_words(&c.text), t.text_primary));
                     ui.horizontal_wrapped(|ui| {
                         // Which value is the project's and which the file's, in words.
                         let none = || strings::text(key!("plc-import-no-value")).to_owned();
@@ -82,9 +82,9 @@ pub(crate) fn plc_import(
                         ui.label(small(format!("· {state}"), t.text_tertiary));
                     });
                     if card.tab == ImportTab::Changed
-                        && let Some(why) = &c.refused
+                        && let Some(why) = c.refused_words()
                     {
-                        ui.label(small(why.clone(), t.error));
+                        ui.label(small(why, t.error));
                     }
                     if card.tab == ImportTab::Conflicts {
                         // The side Apply takes: the one chosen, else the merge's default (the file's value
@@ -96,9 +96,9 @@ pub(crate) fn plc_import(
                                 ("theirs", key!("plc-import-take-theirs")),
                             ] {
                                 if word == "theirs"
-                                    && let Some(why) = &c.refused
+                                    && let Some(why) = c.refused_words()
                                 {
-                                    ui.label(small(why.clone(), t.text_secondary));
+                                    ui.label(small(why, t.text_secondary));
                                     continue;
                                 }
                                 if ui.radio(chosen == word, strings::text(key)).clicked() {
@@ -115,13 +115,13 @@ pub(crate) fn plc_import(
             }
             ImportTab::Removed => {
                 for r in &card.removed {
-                    ui.label(small(r.clone(), t.text_primary));
+                    ui.label(small(ew_viewmodel::shell::text_words(r), t.text_primary));
                 }
             }
             ImportTab::Parking => {
                 for p in &card.parking {
                     ui.horizontal_wrapped(|ui| {
-                        ui.label(small(p.text.clone(), t.text_primary));
+                        ui.label(small(ew_viewmodel::shell::text_words(&p.text), t.text_primary));
                         let why = if p.ambiguous {
                             key!("plc-import-ambiguous")
                         } else {

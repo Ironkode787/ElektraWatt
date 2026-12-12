@@ -82,7 +82,7 @@ fn ctrl_z_puts_away_a_wire_begun_and_takes_back_a_finished_one() {
         "the wire begun is put away"
     );
     assert_eq!(
-        h.state().shell().tool_notice(),
+        h.state().shell().tool_notice().as_deref(),
         Some("Undo put away what was on the pointer and undid nothing; Undo again takes back the last step.")
     );
     // A wire drawn to its end; the Wire tool stays armed with nothing begun.

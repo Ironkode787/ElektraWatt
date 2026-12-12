@@ -830,10 +830,10 @@ impl Area<State> {
             let kind = if t.error { "finding" } else { "todo" };
             lines.push(format!("  {kind} \"{}\"", t.text));
         }
-        if let Some(n) = &tab.note {
+        if let Some(n) = tab.note.as_ref().and_then(strings::Kept::words) {
             lines.push(format!("  note \"{n}\""));
         }
-        if let Some((at, e)) = &tab.error {
+        if let Some((at, e)) = tab.error.as_ref().and_then(|(at, e)| Some((at, e.words()?))) {
             let at = at
                 .as_ref()
                 .map(|c| format!(" at {}", place(c)))

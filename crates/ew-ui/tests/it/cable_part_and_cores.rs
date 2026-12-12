@@ -196,7 +196,11 @@ fn every_selected_wire_becomes_a_core_or_the_form_says_which_cannot() {
     d.settle();
     assert_eq!(cores(&mut d)[2], "");
     let said = match d.shell_mut().dialog() {
-        Some(Dialog::Form(f)) => f.error.clone().unwrap_or_default(),
+        Some(Dialog::Form(f)) => f
+            .error
+            .as_ref()
+            .and_then(ew_viewmodel::strings::Kept::words)
+            .unwrap_or_default(),
         _ => String::new(),
     };
     assert!(

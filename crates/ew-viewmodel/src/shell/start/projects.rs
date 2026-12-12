@@ -219,7 +219,7 @@ impl Area<State> {
         // The dialog says why Create failed; it closes once the project is made.
         match (&out, &mut self.dialog) {
             (Outcome::Failed { message }, Some(Dialog::Start(StartDialog::NewProject(d)))) => {
-                d.error = Some(message.clone());
+                d.error = Some(strings::Kept::said(message.clone()));
                 self.banner = None;
             }
             (Outcome::Done, Some(Dialog::Start(StartDialog::NewProject(_)))) => self.dialog = None,
@@ -420,7 +420,7 @@ impl Area<State> {
             self.state_mut().doc_request = None;
             let epoch = self.project.as_ref().map(|p| p.epoch);
             self.status_note = Some((
-                strings::text(key!("status-guide-missing")).to_owned(),
+                strings::keyed(key!("status-guide-missing"), Vec::new()).into(),
                 epoch,
                 self.revision(),
                 None,
@@ -634,8 +634,7 @@ impl Area<State> {
         } else {
             key!("import-card-verdict-clean").into()
         };
-        // The kinds of findings under what they ask: one row per rule, its count and its title in the window's
-        // language, the most frequent first.
+        // The kinds of findings under what they ask: one row per rule, its count and its title, the most frequent first.
         let kinds = ew_api::import::migration_kinds(&session);
         let groups = [
             (ew_api::checks::Severity::Error, key!("import-card-group-errors")),
@@ -647,19 +646,14 @@ impl Area<State> {
         ]
         .into_iter()
         .filter_map(|(severity, heading)| {
-            let rows: Vec<String> = kinds
+            let rows: Vec<(usize, String)> = kinds
                 .iter()
                 .filter(|k| k.severity == severity)
-                .map(|k| {
-                    let title = ew_api::checks::messages::title(&k.rule, strings::rule_language())
-                        .or_else(|| ew_api::checks::rule(&k.rule).map(|r| r.meta().title()))
-                        .unwrap_or_else(|| k.rule.clone());
-                    strings::format(key!("import-card-row"), &[&k.count.to_string(), &title])
-                })
+                .map(|k| (k.count, k.rule.clone()))
                 .collect();
-            (!rows.is_empty()).then(|| crate::shell::ImportGroup {
-                heading: strings::text(heading).to_owned(),
-                rows,
+            (!rows.is_empty()).then_some(crate::shell::ImportGroup {
+                heading_key: heading,
+                kinds: rows,
             })
         })
         .collect();
@@ -905,27 +899,27 @@ impl Area<State> {
             Ok(r) => r,
             Err(e) => return self.reimport_refused(&name, &e),
         };
-        let n = |c: ReimportClass| reimport.plan.count(c).to_string();
+        let n = |c: ReimportClass| ew_api::TextArg::from(reimport.plan.count(c).to_string());
         // A file that writes nothing says so, as a table import does, and its Apply is disabled.
         let nothing = reimport.preview.is_none();
         // The file has not changed since its last import (records the user edited are kept, and
         // counted).
         let kept = reimport.plan.count(ReimportClass::EwChanged);
         let summary = if nothing && kept > 0 {
-            strings::format(key!("reimport-card-nothing-kept"), &[&kept.to_string()])
+            strings::keyed(key!("reimport-card-nothing-kept"), vec![kept.to_string().into()])
         } else if nothing {
-            strings::text(key!("reimport-card-nothing")).to_owned()
+            strings::keyed(key!("reimport-card-nothing"), Vec::new())
         } else {
-            strings::format(
+            strings::keyed(
                 key!("reimport-card-summary"),
-                &[
-                    &name,
-                    &n(ReimportClass::Added),
-                    &n(ReimportClass::SourceChanged),
-                    &n(ReimportClass::EwChanged),
-                    &n(ReimportClass::Conflict),
-                    &n(ReimportClass::Removed),
-                    &n(ReimportClass::Unchanged),
+                vec![
+                    name.clone().into(),
+                    n(ReimportClass::Added),
+                    n(ReimportClass::SourceChanged),
+                    n(ReimportClass::EwChanged),
+                    n(ReimportClass::Conflict),
+                    n(ReimportClass::Removed),
+                    n(ReimportClass::Unchanged),
                 ],
             )
         };
@@ -941,20 +935,15 @@ impl Area<State> {
                 ReimportClass::Removed => key!("reimport-row-removed"),
                 ReimportClass::EwChanged | ReimportClass::Unchanged => continue,
             };
-            // The record's words in the window's language.
-            let record = match &row.record {
-                ew_api::TextArg::Text(t) => crate::shell::tools::rejected_words(t),
-                other => strings::render(&ew_api::Text::bare(other.clone())),
-            };
-            rows.push(strings::format(key, &[&record]));
+            rows.push(strings::keyed(key, vec![row.record.clone()]));
             for m in &row.members {
-                rows.push(strings::format(
+                rows.push(strings::keyed(
                     key!("reimport-row-member"),
-                    &[
-                        &strings::field_label(row.key.0.name(), &m.path),
-                        &value(&m.path, m.ours.as_ref(), row.key.0.name()),
-                        &name,
-                        &value(&m.path, m.theirs.as_ref(), row.key.0.name()),
+                    vec![
+                        strings::field_label_text(row.key.0.name(), &m.path).into(),
+                        value(&m.path, m.ours.as_ref(), row.key.0.name()).into(),
+                        name.clone().into(),
+                        value(&m.path, m.theirs.as_ref(), row.key.0.name()).into(),
                     ],
                 ));
             }
@@ -1477,7 +1466,7 @@ impl Area<State> {
                 let rev = p.session.world().rev.0;
                 self.markers.push(HistoryMarker {
                     rev,
-                    text: strings::text(key!("marker-saved")).to_owned(),
+                    text: strings::keyed(key!("marker-saved"), Vec::new()),
                 });
                 // Every save that wrote an unreleased format says so.
                 self.warn_unreleased(saved.unstable);

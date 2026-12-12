@@ -189,7 +189,14 @@ fn a_new_cable_takes_its_parts_cores_and_the_selected_wires_become_its_cores() {
         message,
         format!("{tag} has 3 free cores for 4 wires: select fewer wires, or choose another cable.")
     );
-    assert_eq!(form(&s).error.as_deref(), Some(message.as_str()));
+    assert_eq!(
+        form(&s)
+            .error
+            .as_ref()
+            .and_then(ew_viewmodel::strings::Kept::words)
+            .as_deref(),
+        Some(message.as_str())
+    );
     assert_eq!(s.revision(), rev2);
     done(&mut s, "ui.dismiss", json!({}));
     // One undo takes the connection back.
@@ -282,7 +289,14 @@ fn a_report_block_from_its_form_adds_its_pages() {
         panic!("not a number")
     };
     assert_eq!(message, "The first folio is a number: “9x” is not.");
-    assert_eq!(form(&s).error.as_deref(), Some(message.as_str()));
+    assert_eq!(
+        form(&s)
+            .error
+            .as_ref()
+            .and_then(ew_viewmodel::strings::Kept::words)
+            .as_deref(),
+        Some(message.as_str())
+    );
     s.shutdown();
 }
 
@@ -317,14 +331,30 @@ fn report_block_refuses_a_bad_kind_and_a_bad_folio_in_both_languages() {
             panic!("{language}: not a report")
         };
         assert_eq!(message, format!("{kind}{}.", words.join(", ")), "{language}");
-        assert_eq!(form(&s).error.as_deref(), Some(message.as_str()), "{language}");
+        assert_eq!(
+            form(&s)
+                .error
+                .as_ref()
+                .and_then(ew_viewmodel::strings::Kept::words)
+                .as_deref(),
+            Some(message.as_str()),
+            "{language}"
+        );
         s.set_form_field("kind", "terminal_diagram");
         s.set_form_field("folio", "9x");
         let Outcome::Failed { message } = s.submit_form() else {
             panic!("{language}: not a number")
         };
         assert_eq!(message, folio, "{language}");
-        assert_eq!(form(&s).error.as_deref(), Some(folio), "{language}");
+        assert_eq!(
+            form(&s)
+                .error
+                .as_ref()
+                .and_then(ew_viewmodel::strings::Kept::words)
+                .as_deref(),
+            Some(folio),
+            "{language}"
+        );
         assert_eq!(s.revision(), rev, "{language}: nothing added");
         done(&mut s, "ui.dismiss", json!({}));
     }
@@ -354,7 +384,15 @@ fn report_block_refuses_a_folio_a_page_holds_in_both_languages() {
             panic!("{language}: folio 102 is taken")
         };
         assert_eq!(message, refusal, "{language}");
-        assert_eq!(form(&s).error.as_deref(), Some(refusal), "{language}");
+        assert_eq!(
+            form(&s)
+                .error
+                .as_ref()
+                .and_then(ew_viewmodel::strings::Kept::words)
+                .as_deref(),
+            Some(refusal),
+            "{language}"
+        );
         assert_eq!(s.revision(), rev, "{language}: nothing added");
         assert_eq!(s.page_labels(), pages, "{language}");
         done(&mut s, "ui.dismiss", json!({}));

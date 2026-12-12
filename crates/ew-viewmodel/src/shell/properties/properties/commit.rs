@@ -351,7 +351,7 @@ impl Area<State> {
             return Outcome::Done;
         }
         let edit = self.pending_edit(&section, &row, &member, value, new, base, typed);
-        self.property_grid.notes = notes;
+        self.property_grid.notes = notes.into_iter().map(strings::Kept::said).collect();
         self.run_edit(edit, false)
     }
 
@@ -1000,7 +1000,7 @@ impl Area<State> {
     }
 
     /// The refusal under a device row's F2 field (the grid's error line of the tag's rows) and its proposal.
-    pub fn nav_rename_error(&self) -> Option<(&str, Option<&crate::properties::TagProposal>)> {
+    pub fn nav_rename_error(&self) -> Option<(String, Option<&crate::properties::TagProposal>)> {
         self.rename.as_ref().filter(|r| r.tag)?;
         let (row, message) = self.property_grid.error()?;
         if !matches!(row, TAG_ROW | "device/tag.letter" | "device/tag.counter") {

@@ -62,7 +62,7 @@ fn form(shell: &ShellModel) -> (&'static str, Vec<(String, String)>, Option<Stri
                 .iter()
                 .map(|x| (x.name.to_string(), x.value.clone()))
                 .collect(),
-            f.error.clone(),
+            f.error.as_ref().and_then(ew_viewmodel::strings::Kept::words),
         ),
         other => panic!("no form: {other:?}"),
     }

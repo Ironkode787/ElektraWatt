@@ -1069,7 +1069,7 @@ impl CanvasHost {
     /// A page without a canvas: its message, or the waiting text.
     fn no_canvas(&mut self, ui: &mut Ui, rect: Rect, shell: &ShellModel) {
         let text = match (shell.canvas_error(), shell.current_folio()) {
-            (Some(message), _) => strings::format(key!("message-no-canvas"), &[message]),
+            (Some(message), _) => strings::format(key!("message-no-canvas"), &[&message]),
             (None, Some(folio)) => strings::format(key!("page-rendering"), &[folio]),
             (None, None) => strings::text(key!("page-no-pages")).to_owned(),
         };

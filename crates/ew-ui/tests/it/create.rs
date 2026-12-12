@@ -115,7 +115,8 @@ fn a_refusal_stays_in_the_dialog_and_the_type_is_a_choice() {
     match h.state().shell().dialog() {
         Some(Dialog::Form(f)) => assert!(
             f.error
-                .as_deref()
+                .as_ref()
+                .and_then(ew_viewmodel::strings::Kept::words)
                 .is_some_and(|e| e.contains("already; choose a free folio")),
             "{f:?}"
         ),

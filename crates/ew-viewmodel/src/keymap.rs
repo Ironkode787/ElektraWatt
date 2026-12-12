@@ -948,7 +948,7 @@ pub struct Refusal {
     /// The chord recorded, as text; empty for a reset.
     pub chord: String,
     /// The errors, as the editor lists them.
-    pub errors: Vec<String>,
+    pub errors: Vec<crate::strings::Kept>,
 }
 
 /// The state of the keymap editor (Help ▸ Keyboard shortcuts): transient, reset when the dialog opens.

@@ -610,7 +610,7 @@ impl NavigatorPane {
                         rename_ui(ui, kind, row, &r.text, error.is_some(), events);
                         // A refused device tag shows the Properties grid's refusal and proposal under it.
                         if let Some((message, proposal)) = error {
-                            rename_error_ui(ui, row, message, proposal, events);
+                            rename_error_ui(ui, row, &message, proposal, events);
                         }
                         continue;
                     }

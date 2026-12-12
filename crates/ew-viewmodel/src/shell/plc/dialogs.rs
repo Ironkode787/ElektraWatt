@@ -83,17 +83,20 @@ fn plc_import_dialog_lines(
         let choice = card.choices.get(&c.id).map_or(c.default, String::as_str);
         lines.push(format!(
             "  change \"{}\" \"{}\" \"{}\" {} {choice}",
-            user(&c.text),
+            user(&crate::shell::text_words(&c.text)),
             user(&c.ours),
             user(&c.theirs),
             c.state.word()
         ));
     }
     for r in &card.removed {
-        lines.push(format!("  removed \"{}\"", user(r)));
+        lines.push(format!("  removed \"{}\"", user(&crate::shell::text_words(r))));
     }
     for p in &card.parking {
         let choice = card.choices.get(&p.id).map(String::as_str).unwrap_or("default");
-        lines.push(format!("  parked \"{}\" {choice}", user(&p.text)));
+        lines.push(format!(
+            "  parked \"{}\" {choice}",
+            user(&crate::shell::text_words(&p.text))
+        ));
     }
 }

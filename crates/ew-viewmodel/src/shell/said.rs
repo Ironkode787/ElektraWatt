@@ -176,7 +176,10 @@ impl Whole {
         }
         if refused {
             // The pointer's moves over a canvas (`canvas.pointer`, sent while it moves) are no act of the person.
-            if !said && action != Some("canvas.pointer") && self.tool_notice() != Some(banner.text.as_str()) {
+            if !said
+                && action != Some("canvas.pointer")
+                && self.tool_notice().as_deref() != Some(banner.text.as_str())
+            {
                 self.say_refusal(banner.text);
             }
             return;

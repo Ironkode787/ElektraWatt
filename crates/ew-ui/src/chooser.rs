@@ -160,7 +160,7 @@ pub(crate) fn show(
                     events.push(Event::Action("chooser.choose", json!({ "row": i })));
                 }
                 // What choosing a row does, said before it runs (doc 16a §6.22): one caption line above the key chips.
-                if let Some(note) = &ch.note {
+                if let Some(note) = ch.note.as_ref().and_then(ew_viewmodel::strings::Kept::words) {
                     ui.add_space(t.space_1);
                     ui.add(egui::Label::new(components::small_secondary(&t, note.as_str())).wrap());
                 }

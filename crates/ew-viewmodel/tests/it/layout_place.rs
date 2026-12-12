@@ -497,7 +497,7 @@ fn a_refused_drop_says_why_and_the_way() {
         "reason-layout-refused"
     );
     assert_eq!(
-        shell.tool_notice(),
+        shell.tool_notice().as_deref(),
         Some(
             "-101F1 sits on rail 1 and mounts on a TS 35×7.5 rail, so it moves along a rail only: drag it along \
              rail 1 or onto another rail."
@@ -623,7 +623,7 @@ fn refused_drops_and_a_plate_placement() {
     );
     // The refused drop says why in the bar, as its ghost did.
     assert_eq!(
-        shell.tool_notice(),
+        shell.tool_notice().as_deref(),
         Some(
             format!(
                 "-102F1 mounts on a TS 35×7.5 rail and does not fit {rail}: drop it on a TS 35×7.5 rail."
@@ -647,7 +647,7 @@ fn refused_drops_and_a_plate_placement() {
         "reason-layout-refused"
     );
     assert_eq!(
-        shell.tool_notice(),
+        shell.tool_notice().as_deref(),
         Some("-102F1 mounts on a TS 35×7.5 rail; drop it on a rail.")
     );
     assert_eq!(shell.revision(), revision);
@@ -952,7 +952,7 @@ fn a_refused_turn_names_the_rebound_keys_on_every_path() {
     // The shell: the selected placement -101F1 on Rail 1.
     select_placement(&mut shell, "-101F1");
     assert_eq!(key(&mut shell, "tool.rotate_cw"), turn_refused);
-    assert_eq!(shell.tool_notice(), Some(TEXT));
+    assert_eq!(shell.tool_notice().as_deref(), Some(TEXT));
     assert_eq!(shell.tool_announcement(), Some(TEXT));
     done(&mut shell, "ui.dismiss", json!({}));
 
@@ -967,7 +967,7 @@ fn a_refused_turn_names_the_rebound_keys_on_every_path() {
     done(&mut shell, "canvas.pointer", at(over, json!({})));
     assert_eq!(ghost(&shell)["carrier"], "Rail 1");
     assert_eq!(key(&mut shell, "tool.rotate_cw"), turn_refused);
-    assert_eq!(shell.tool_notice(), Some(TEXT));
+    assert_eq!(shell.tool_notice().as_deref(), Some(TEXT));
     done(&mut shell, "ui.dismiss", json!({}));
     done(&mut shell, "tool.select", json!({}));
     assert_eq!(shell.tool().name(), "select");
@@ -981,7 +981,7 @@ fn a_refused_turn_names_the_rebound_keys_on_every_path() {
     done(&mut shell, "canvas.pointer", at(to, json!({})));
     assert_eq!(ghost(&shell)["kind"], "layout", "{}", ghost(&shell));
     assert_eq!(key(&mut shell, "tool.rotate_cw"), turn_refused);
-    assert_eq!(shell.tool_notice(), Some(TEXT));
+    assert_eq!(shell.tool_notice().as_deref(), Some(TEXT));
     assert_eq!(shell.revision(), revision, "nothing committed");
     shell.shutdown();
 }
@@ -1034,7 +1034,7 @@ fn a_refused_turn_keeps_the_ghost_and_its_gesture() {
     let overlay = shell.tool_overlay().clone();
     assert!(!overlay.items.is_empty());
     assert_eq!(key(&mut shell, "tool.rotate_cw"), turn_refused);
-    assert_eq!(shell.tool_notice(), Some(TURN_TEXT));
+    assert_eq!(shell.tool_notice().as_deref(), Some(TURN_TEXT));
     assert_eq!(ghost(&shell), floating, "the ghost stays");
     assert_eq!(shell.tool_overlay(), &overlay, "and so does its overlay");
     assert_eq!(shell.tool().state(), "placing");
@@ -1054,7 +1054,7 @@ fn a_refused_turn_keeps_the_ghost_and_its_gesture() {
     assert_eq!(dragged["kind"], "layout");
     let overlay = shell.tool_overlay().clone();
     assert_eq!(key(&mut shell, "tool.rotate_cw"), turn_refused);
-    assert_eq!(shell.tool_notice(), Some(TURN_TEXT));
+    assert_eq!(shell.tool_notice().as_deref(), Some(TURN_TEXT));
     assert_eq!(ghost(&shell), dragged);
     assert_eq!(shell.tool_overlay(), &overlay);
     done(&mut shell, "canvas.release", at(to, json!({})));
@@ -1097,19 +1097,19 @@ fn the_arrows_stop_a_floating_ghost_at_the_rail_end_and_at_a_neighbour() {
     assert_eq!(ghost(&shell)["carrier"], "Rail 1");
     assert_eq!(ghost(&shell)["at_nm"], json!([0]));
     assert_eq!(press_until_refused(&mut shell, "cursor.left"), 0);
-    assert_eq!(shell.tool_notice(), Some("At the rail end"));
+    assert_eq!(shell.tool_notice().as_deref(), Some("At the rail end"));
     assert_eq!(shell.tool_announcement(), Some("At the rail end"));
     assert_eq!(ghost(&shell)["at_nm"], json!([0]), "the ghost stays");
     // Right: up to -101Q1, then blocked by it.
     assert!(press_until_refused(&mut shell, "cursor.right") > 0);
-    assert_eq!(shell.tool_notice(), Some("Blocked by -101Q1"));
+    assert_eq!(shell.tool_notice().as_deref(), Some("Blocked by -101Q1"));
     assert_eq!(ghost(&shell)["carrier"], "Rail 1");
     assert_eq!(ghost(&shell)["refused"], Value::Null, "it stops touching -101Q1");
     // From the free end of the rail: right to the end, never onto the plate.
     let free = on_rail(&shell, "Rail 1", 400 * MM);
     done(&mut shell, "canvas.pointer", at(free, json!({})));
     assert!(press_until_refused(&mut shell, "cursor.right") > 0);
-    assert_eq!(shell.tool_notice(), Some("At the rail end"));
+    assert_eq!(shell.tool_notice().as_deref(), Some("At the rail end"));
     assert_eq!(ghost(&shell)["carrier"], "Rail 1");
     assert_eq!(ghost(&shell)["refused"], Value::Null);
     let predicted = shell.layout_predicted_poses();
@@ -1124,7 +1124,7 @@ fn the_arrows_stop_a_floating_ghost_at_the_rail_end_and_at_a_neighbour() {
     done(&mut shell, "edit.undo", json!({}));
     select_placement(&mut shell, "-101G1");
     assert!(press_until_refused(&mut shell, "cursor.right") > 0);
-    assert_eq!(shell.tool_notice(), Some("At the rail end"));
+    assert_eq!(shell.tool_notice().as_deref(), Some("At the rail end"));
     assert_eq!(shell.tool_announcement(), Some("At the rail end"));
     shell.shutdown();
 }
@@ -1311,7 +1311,7 @@ fn blocked_by_clears_on_lock_unlock_and_enter() {
             key(shell, "cursor.right"),
             Outcome::refused(key!("reason-layout-blocked"))
         );
-        assert_eq!(shell.tool_notice(), Some("Blocked by -101G1"));
+        assert_eq!(shell.tool_notice().as_deref(), Some("Blocked by -101G1"));
         assert_eq!(hud(shell).prompt, "Blocked by -101G1");
     };
     // The behaviour first: each action clears the notice and the HUD's "Blocked by"; the HUD's text after it,
@@ -1383,7 +1383,10 @@ fn the_selected_things_move_together_and_a_held_key_is_one_undo_step() {
         shell.tool_announcement(),
         Some("Moved 5 mm to the right: 2 devices.")
     );
-    assert_eq!(shell.status_note(), Some("Moved 5 mm to the right: 2 devices."));
+    assert_eq!(
+        shell.status_note().as_deref(),
+        Some("Moved 5 mm to the right: 2 devices.")
+    );
     assert_eq!(
         shell.recorded_commands().len(),
         lines + 1,
@@ -1415,7 +1418,10 @@ fn the_selected_things_move_together_and_a_held_key_is_one_undo_step() {
         json!({"ids": [f1.to_string(), g1.to_string()]}),
     );
     assert_eq!(key(&mut shell, "cursor.right"), Outcome::Done);
-    assert_eq!(shell.status_note(), Some("Moved 5 mm to the right: 2 devices."));
+    assert_eq!(
+        shell.status_note().as_deref(),
+        Some("Moved 5 mm to the right: 2 devices.")
+    );
     done(&mut shell, "page.goto", json!({"folio": "101"}));
     assert_eq!(shell.status_note(), None);
     shell.shutdown();
@@ -1927,7 +1933,7 @@ fn a_device_is_placed_in_the_door_by_keys_alone() {
         Some(format!("{first} placed on the door at X 370, Y 300 · 2 wait").as_str())
     );
     assert_eq!(
-        shell.status_note(),
+        shell.status_note().as_deref(),
         shell.tool_announcement(),
         "the status line says it too"
     );

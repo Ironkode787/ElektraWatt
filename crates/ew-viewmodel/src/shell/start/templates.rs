@@ -134,7 +134,7 @@ pub struct NewProjectDialog {
     /// yet (Create makes it).
     projects: Option<PathBuf>,
     /// Why the last Create failed.
-    pub error: Option<String>,
+    pub error: Option<strings::Kept>,
     /// What [`NewProjectDialog::problem`] and [`NewProjectDialog::note`] found for the fields as they stand.
     checked: Checked,
 }
@@ -333,7 +333,7 @@ pub struct TemplatesDialog {
     /// The row whose name is being changed.
     pub renaming: Option<usize>,
     /// The line under the list after an action: what changed, or why it did not.
-    pub note: Option<String>,
+    pub note: Option<strings::Kept>,
 }
 
 /// What a folder holds as a template, in words, or why it cannot be used; with its pages. A folder that is gone reads
@@ -598,7 +598,7 @@ impl Area<State> {
                     key!("new-project-other-unreadable"),
                     &[strings::text(open_error_key(&e))],
                 );
-                d.error = Some(message.clone());
+                d.error = Some(strings::Kept::said(message.clone()));
                 Outcome::Failed { message }
             }
         }
@@ -608,7 +608,7 @@ impl Area<State> {
     // Templates
 
     /// The Templates dialog of the settings' list, with `note` under the list.
-    fn templates_dialog(&self, note: Option<String>) -> TemplatesDialog {
+    fn templates_dialog(&self, note: Option<strings::Kept>) -> TemplatesDialog {
         let rows: Vec<TemplateRow> = self
             .settings
             .templates
@@ -632,7 +632,7 @@ impl Area<State> {
     }
 
     /// Shows the Templates dialog again after a change of the list, `note` under the list.
-    fn show_templates(&mut self, note: Option<String>) -> Outcome {
+    fn show_templates(&mut self, note: Option<strings::Kept>) -> Outcome {
         let dialog = self.templates_dialog(note);
         if let Some(Dialog::Start(StartDialog::Templates(d))) = &mut self.dialog {
             **d = dialog;
@@ -661,15 +661,15 @@ impl Area<State> {
         let on = or_return!(yes_no(p, "on", true));
         let note = if on {
             self.settings.basic_project = Some(t.dir.clone());
-            strings::format(key!("templates-note-used"), &[&t.name])
+            strings::keyed(key!("templates-note-used"), vec![t.name.clone().into()])
         } else {
             if self.settings.basic_project.as_deref() == Some(t.dir.as_str()) {
                 self.settings.basic_project = None;
             }
-            strings::format(key!("templates-note-not-used"), &[&t.name])
+            strings::keyed(key!("templates-note-not-used"), vec![t.name.clone().into()])
         };
         self.save_settings();
-        self.show_templates(Some(note))
+        self.show_templates(Some(note.into()))
     }
 
     /// `templates.edit {index}`: opens the template to change it; the band across the window says it is a template.
@@ -712,17 +712,20 @@ impl Area<State> {
         };
         if let Some(message) = why {
             if let Some(Dialog::Start(StartDialog::Templates(d))) = &mut self.dialog {
-                d.note = Some(message.clone());
+                d.note = Some(strings::Kept::said(message.clone()));
             }
             return Outcome::Failed { message };
         }
         let name = name.to_owned();
         self.settings.templates[i].name.clone_from(&name);
         self.save_settings();
-        self.show_templates(Some(strings::format(
-            key!("templates-note-renamed"),
-            &[&t.name, &name],
-        )))
+        self.show_templates(Some(
+            strings::keyed(
+                key!("templates-note-renamed"),
+                vec![t.name.clone().into(), name.into()],
+            )
+            .into(),
+        ))
     }
 
     /// `templates.remove {index}`: takes the template out of the list; its folder stays on the disk, and the dialog
@@ -731,7 +734,9 @@ impl Area<State> {
         let (i, t) = or_return!(self.template_param(p));
         self.settings.remove_template(i);
         self.save_settings();
-        self.show_templates(Some(strings::format(key!("templates-note-removed"), &[&t.name])))
+        self.show_templates(Some(
+            strings::keyed(key!("templates-note-removed"), vec![t.name.clone().into()]).into(),
+        ))
     }
 
     /// `templates.show {index}`: Show in folder, the folder the template lies in, in the system's file manager (as a
@@ -755,14 +760,16 @@ impl Area<State> {
                 &[strings::text(open_error_key(&e))],
             );
             if let Some(Dialog::Start(StartDialog::Templates(d))) = &mut self.dialog {
-                d.note = Some(message.clone());
+                d.note = Some(strings::Kept::said(message.clone()));
             }
             return Outcome::Failed { message };
         }
         let i = self.settings.add_template(&dir, None);
         self.save_settings();
         let name = self.settings.templates[i].name.clone();
-        self.show_templates(Some(strings::format(key!("templates-note-added"), &[&name])))
+        self.show_templates(Some(
+            strings::keyed(key!("templates-note-added"), vec![name.clone().into()]).into(),
+        ))
     }
 
     /// The name of the open project when it is a template (a folder of the list, or a project of kind template), for

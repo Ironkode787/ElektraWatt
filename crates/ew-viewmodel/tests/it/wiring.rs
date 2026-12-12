@@ -495,7 +495,7 @@ fn a_contact_between_two_facing_free_cps_proposes_two_connections_and_alt_commit
     done(&mut s, "edit.undo", json!({}));
     // `tool.connect_on_move` turns it off for the session, and the status bar says so with the key.
     done(&mut s, "tool.connect_on_move", json!({}));
-    assert_eq!(s.tool_notice(), Some("C Connect on move: off"));
+    assert_eq!(s.tool_notice().as_deref(), Some("C Connect on move: off"));
     drag_back(&mut s);
     let line_text = describe_line(&s, "canvas proposals ").expect("a move's proposals");
     assert!(line_text.ends_with(" connect none"), "{line_text}");
@@ -1215,7 +1215,7 @@ fn tab_starts_at_the_wires_left_end_and_an_arrow_that_cannot_move_says_so() {
     key(&mut s, "cursor.up");
     assert_eq!(s.revision(), rev, "nothing moved");
     assert_eq!(
-        s.status_note(),
+        s.status_note().as_deref(),
         Some("This handle moves left and right only: press \u{2190} or \u{2192}.")
     );
     // Tab goes on along the wire: the bend after it.

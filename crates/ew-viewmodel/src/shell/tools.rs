@@ -511,7 +511,7 @@ impl Whole {
             key!("status-put-away-undo")
         };
         // As a refused Enter's notice: it stands until the pointer or the grid cursor moves.
-        self.tools.notice = Some(strings::text(words).to_owned());
+        self.tools.notice = Some(strings::keyed(words, Vec::new()).into());
         self.tools.notice_sticky = true;
         self.tools.notice_at = Some((i64::MIN, i64::MIN));
     }
@@ -768,7 +768,7 @@ impl Whole {
             ToolOutput::RefusedWith(reason_key, text) => {
                 self.tools.overlay = Overlay::default();
                 self.tools.preview = None;
-                self.tools.notice = Some(text.clone());
+                self.tools.notice = Some(crate::strings::Kept::said(text.clone()));
                 self.tools.notice_sticky = true;
                 // A part in a cut-out dropped on the plate or a rail: the toast offers the door's page (doc 12 §3.3).
                 if reason_key == key!("reason-layout-cutout") {
@@ -793,7 +793,7 @@ impl Whole {
                     self.tools.overlay = Overlay::default();
                     self.tools.preview = None;
                 }
-                self.tools.notice = Some(self.refusal_text(reason_key));
+                self.tools.notice = Some(crate::strings::Kept::said(self.refusal_text(reason_key)));
                 self.tools.notice_sticky = true;
                 Outcome::Refused {
                     reason: reason_key.into(),

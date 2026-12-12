@@ -193,7 +193,7 @@ impl Frame {
                 self.keymap.editor.refusal = Some(Refusal {
                     action: meta.id,
                     chord: keys.to_owned(),
-                    errors: vec![reason],
+                    errors: vec![strings::Kept::said(reason)],
                 });
                 return Outcome::refused(key!("reason-keymap-conflict"));
             }
@@ -232,7 +232,10 @@ impl Frame {
             self.keymap.editor.refusal = Some(Refusal {
                 action,
                 chord: chord.to_owned(),
-                errors: errors.iter().map(|f| keymap::refusal_text(f, action)).collect(),
+                errors: errors
+                    .iter()
+                    .map(|f| strings::Kept::said(keymap::refusal_text(f, action)))
+                    .collect(),
             });
             return Outcome::refused(key!("reason-keymap-conflict"));
         }

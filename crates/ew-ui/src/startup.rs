@@ -53,7 +53,11 @@ pub(crate) fn show(ctx: &egui::Context, shell: &ShellModel, events: &mut Vec<Eve
             // Doc 05 §8.3: the project's path under its row.
             ui.label(crate::components::small_secondary(&t, p.path.to_string_lossy()));
         }
-        if let Some(refusal) = &offer.refusal {
+        if let Some(refusal) = offer
+            .refusal
+            .as_ref()
+            .and_then(ew_viewmodel::strings::Kept::words)
+        {
             ui.colored_label(t.error.color32(), refusal);
         }
     });

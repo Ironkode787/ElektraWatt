@@ -230,7 +230,7 @@ fn a_failed_define_stays_in_its_form_and_no_banner_follows() {
             .shell()
             .palette()
             .and_then(|p| p.form.as_ref())
-            .and_then(|f| f.error.clone())
+            .and_then(|f| f.error.as_ref().and_then(ew_viewmodel::strings::Kept::words))
     };
     let shell = h.state_mut().shell_mut();
     shell.set_palette_field(0, "FEED-A");

@@ -65,7 +65,7 @@ fn the_import_card_names_a_missing_library_and_groups_its_findings() {
     };
     // The headings in the order of what they ask, each kind as "<count> × <rule's title>".
     let known = ["Needs a fix", "Worth a look", "For your information"];
-    let headings: Vec<&str> = groups.iter().map(|g| g.heading.as_str()).collect();
+    let headings: Vec<&str> = groups.iter().map(|g| g.heading()).collect();
     assert!(!headings.is_empty(), "the tutorial's file has findings");
     let order: Vec<usize> = headings
         .iter()
@@ -79,7 +79,7 @@ fn the_import_card_names_a_missing_library_and_groups_its_findings() {
     assert!(order.windows(2).all(|w| w[0] < w[1]), "{headings:?}");
     for group in groups {
         let counts: Vec<usize> = group
-            .rows
+            .rows()
             .iter()
             .map(|r| {
                 let (count, title) = r.split_once(" × ").unwrap_or_else(|| panic!("row {r}"));
@@ -90,7 +90,7 @@ fn the_import_card_names_a_missing_library_and_groups_its_findings() {
                 count.parse().unwrap_or_else(|_| panic!("row {r}"))
             })
             .collect();
-        assert!(counts.windows(2).all(|w| w[0] >= w[1]), "{:?}", group.rows);
+        assert!(counts.windows(2).all(|w| w[0] >= w[1]), "{:?}", group.rows());
     }
     // The verdict follows the most severe group.
     let expected = if headings[0] == known[0] {
@@ -425,7 +425,12 @@ fn a_qelectrotech_file_is_re_imported_into_the_open_project() {
     let Some(ew_viewmodel::shell::Dialog::Start(StartDialog::Reimport { rows, .. })) = shell.dialog() else {
         panic!("the re-import card");
     };
-    assert_eq!(rows, &["Changed in the source: page 1".to_owned()]);
+    assert_eq!(
+        rows.iter()
+            .map(ew_viewmodel::shell::text_words)
+            .collect::<Vec<_>>(),
+        ["Changed in the source: page 1"]
+    );
     done(&mut shell, "ui.dismiss", json!({}));
     // A Dutch window names the record in Dutch.
     assert!(ew_viewmodel::strings::set_locale("nl"));
@@ -437,7 +442,12 @@ fn a_qelectrotech_file_is_re_imported_into_the_open_project() {
     let Some(ew_viewmodel::shell::Dialog::Start(StartDialog::Reimport { rows, .. })) = shell.dialog() else {
         panic!("the re-import card");
     };
-    assert_eq!(rows, &["Gewijzigd in de bron: pagina 1".to_owned()]);
+    assert_eq!(
+        rows.iter()
+            .map(ew_viewmodel::shell::text_words)
+            .collect::<Vec<_>>(),
+        ["Gewijzigd in de bron: pagina 1"]
+    );
     assert!(ew_viewmodel::strings::set_locale("en"));
     done(&mut shell, "ui.dismiss", json!({}));
     assert_eq!(shell.revision(), rev, "Cancel changes nothing");
@@ -602,7 +612,12 @@ fn the_window_re_imports_as_a_job() {
     let Some(Dialog::Start(StartDialog::Reimport { rows, .. })) = gui.dialog() else {
         panic!("the re-import card: {:?}", gui.dialog());
     };
-    assert_eq!(rows, &["Changed in the source: page 1".to_owned()]);
+    assert_eq!(
+        rows.iter()
+            .map(ew_viewmodel::shell::text_words)
+            .collect::<Vec<_>>(),
+        ["Changed in the source: page 1"]
+    );
     assert_eq!(gui.banner(), None, "the job's end takes its banner away");
     gui.shutdown();
 }

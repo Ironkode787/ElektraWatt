@@ -270,7 +270,7 @@ fn finding(ui: &mut Ui, t: &Tokens, f: &PackageFinding, events: &mut Vec<Event>)
                 ));
             }
         });
-        ui.add(egui::Label::new(components::body(t, &f.message)).wrap());
+        ui.add(egui::Label::new(components::body(t, f.message())).wrap());
         if f.shown && !f.targets.is_empty() {
             ui.add(egui::Label::new(components::small_secondary(t, f.targets.join(", "))).wrap());
         }

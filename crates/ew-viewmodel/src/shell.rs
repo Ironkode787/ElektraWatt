@@ -294,7 +294,8 @@ pub enum Outcome {
     },
     /// The action ran and failed, or its parameters were wrong.
     Failed {
-        /// What went wrong, in English, without file system paths.
+        /// What went wrong, without file system paths: worded in the window's language when it is made, so a state that
+        /// keeps it ([`strings::Kept::said`]) drops it on a language switch.
         message: String,
     },
 }
@@ -335,10 +336,30 @@ pub struct Pending {
 /// A group of the import card: the kinds of findings of one severity.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct ImportGroup {
-    /// The group's heading: what its findings ask of the reader.
-    pub heading: String,
-    /// One row per kind, the most frequent first: the count and the rule's title.
-    pub rows: Vec<String>,
+    /// The key of the group's heading: what its findings ask of the reader.
+    pub heading_key: Key<'static>,
+    /// One kind a row, the most frequent first: its count and its rule's code.
+    pub kinds: Vec<(usize, String)>,
+}
+
+impl ImportGroup {
+    /// The group's heading in the window's language.
+    pub fn heading(&self) -> &'static str {
+        strings::text(self.heading_key)
+    }
+
+    /// The group's rows in the window's language: the count and the rule's title.
+    pub fn rows(&self) -> Vec<String> {
+        self.kinds
+            .iter()
+            .map(|(count, rule)| {
+                let title = ew_api::checks::messages::title(rule, strings::rule_language())
+                    .or_else(|| ew_api::checks::rule(rule).map(|r| r.meta().title()))
+                    .unwrap_or_else(|| rule.clone());
+                strings::format(key!("import-card-row"), &[&count.to_string(), &title])
+            })
+            .collect()
+    }
 }
 
 /// A dialog of the shell.
@@ -389,7 +410,7 @@ pub enum Dialog {
         /// The time of the last change, epoch milliseconds (the window shows it; never in the transcript).
         last_change_ms: u64,
         /// Why the last Recover failed.
-        failed: Option<String>,
+        failed: Option<Key<'static>>,
     },
     /// Tools, Purge unused images: the image files that go, which undo does not bring back;
     /// Purge (`project.assets.purge` with `confirm`) or Cancel (Escape).
@@ -564,8 +585,8 @@ impl CardOrigin {
 pub struct HistoryMarker {
     /// The revision it belongs after.
     pub rev: u64,
-    /// The text (`Exported PDF to sample.pdf`).
-    pub text: String,
+    /// The text (`Exported PDF to sample.pdf`), worded where it is shown.
+    pub text: ew_api::Text,
 }
 
 /// A request to the window to open a page of the user guide in the system browser (F1).
@@ -609,7 +630,7 @@ pub struct PaletteState {
 
 /// A status bar note ([`Whole::status_note`]): its text, the project's epoch and revision it was made at, and the
 /// page it speaks of (`None`: every page).
-type StatusNote = (String, Option<u64>, Option<u64>, Option<Uuid>);
+type StatusNote = (strings::Kept, Option<u64>, Option<u64>, Option<Uuid>);
 
 /// One `command.run` step that committed, as the command log writes it.
 #[derive(Clone, PartialEq, Debug)]
@@ -1362,7 +1383,7 @@ impl ShellModel {
         });
         // What the screen shows before the step, so that a refusal the step said there itself is not said again.
         let toast = self.notifications().entries().next().map(|n| n.serial);
-        let notice = self.tool_notice().map(str::to_owned);
+        let notice = self.tool_notice();
         let dialog = self.dialog().cloned();
         let generation = self.dialog_generation();
         self.reported.placed = None;
@@ -1374,7 +1395,7 @@ impl ShellModel {
         }
         let said = banner_changed
             || self.notifications().entries().next().map(|n| n.serial) != toast
-            || self.tool_notice().is_some_and(|n| Some(n) != notice.as_deref())
+            || self.tool_notice().is_some_and(|n| Some(n) != notice)
             || (dialog.is_some()
                 && self.dialog().is_some()
                 && (self.dialog_generation() != generation || self.dialog() != dialog.as_ref()));
@@ -1436,7 +1457,7 @@ impl Whole {
             key!("hud-connect-on-move-off")
         };
         let key = crate::command_bar::key_name(self, "tool.connect_on_move");
-        self.tools.notice = Some(strings::format(state, &[&key]));
+        self.tools.notice = Some(crate::strings::Kept::said(strings::format(state, &[&key])));
         self.tools.notice_sticky = false;
         Outcome::Done
     }

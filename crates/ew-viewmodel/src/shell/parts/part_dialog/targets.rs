@@ -306,26 +306,20 @@ impl Area<State> {
             };
             // What does not fit the devices says why, and for how many (doc 07 §4.3, `PartOffer::misfit`); a cable's
             // part that does not fit it, and a part a device would hold as its own twice, cannot stand there.
-            let mut rows: Vec<(bool, Option<String>, PartOffer)> = std::mem::take(&mut c.offers)
+            let mut rows: Vec<(bool, Option<ew_api::Text>, PartOffer)> = std::mem::take(&mut c.offers)
                 .into_iter()
                 .map(|mut o| {
                     let cable_why = cable
                         .and_then(|cable| project.session.cable_part_misfit(cable, &o.pick))
                         .map(|r| {
-                            let args: Vec<&str> = r.args.iter().map(String::as_str).collect();
-                            strings::format(Key::run_time(r.key), &args)
+                            let args = r.args.iter().map(|a| a.clone().into()).collect();
+                            strings::keyed(Key::run_time(r.key), args)
                         })
                         // A part the device has as its own already cannot be its own a second time.
-                        .or_else(|| {
-                            let why = project.session.own_twice_text(&c.target, &o.pick)?;
-                            Some(crate::shell::text_words(&why))
-                        });
+                        .or_else(|| project.session.own_twice_text(&c.target, &o.pick));
                     o.stands &= cable_why.is_none();
-                    let why = cable_why.or_else(|| {
-                        Some(crate::shell::text_words(
-                            &project.session.offer_misfit_text(o.misfit.as_ref()?),
-                        ))
-                    });
+                    let why =
+                        cable_why.or_else(|| Some(project.session.offer_misfit_text(o.misfit.as_ref()?)));
                     (c.is_in_use(&o), why, o)
                 })
                 .collect();
@@ -338,7 +332,7 @@ impl Area<State> {
             c.notes = (rows.iter())
                 .map(|(in_use, _, o)| {
                     let now = c.in_use.filter(|_| !in_use)?;
-                    Some(strings::render(&project.session.offer_note(&o.pick, now)?))
+                    project.session.offer_note(&o.pick, now)
                 })
                 .collect();
             (c.misfits, c.offers) = rows.into_iter().map(|(_, why, o)| (why, o)).unzip();

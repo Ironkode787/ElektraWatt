@@ -283,8 +283,8 @@ impl Area<State> {
                 user(&p.path.to_string_lossy())
             ));
         }
-        if let Some(e) = &offer.refusal {
-            lines.push(format!("  error: {}", user(e)));
+        if let Some(e) = offer.refusal.as_ref().and_then(strings::Kept::words) {
+            lines.push(format!("  error: {}", user(&e)));
         }
         for b in spec.buttons() {
             lines.push(format!("  button \"{}\"", b.label));

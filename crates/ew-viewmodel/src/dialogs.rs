@@ -153,7 +153,7 @@ pub const IMPORT_KINDS_LISTED: usize = 5;
 /// The line that counts the kinds of a group beyond [`IMPORT_KINDS_LISTED`]; `None` when all are listed.
 pub fn import_more_kinds(group: &crate::shell::ImportGroup) -> Option<String> {
     let more = group
-        .rows
+        .kinds
         .len()
         .checked_sub(IMPORT_KINDS_LISTED)
         .filter(|n| *n > 0)?;
@@ -520,7 +520,12 @@ fn import_eplan_spec(path: &str, name: &str, step: &crate::shell::EplanStep) -> 
 
 /// Recovering the journal of project `name`: its unsaved `transactions` counted, a moved project said; Recover,
 /// Open read-only, Discard… apart.
-fn recovery_spec(name: &str, transactions: usize, base_matches: bool, failed: Option<&String>) -> DialogSpec {
+fn recovery_spec(
+    name: &str,
+    transactions: usize,
+    base_matches: bool,
+    failed: Option<&Key<'static>>,
+) -> DialogSpec {
     let mut body = vec![
         strings::format(key!("recovery-text"), &[name]),
         strings::format(key!("recovery-count"), &[&transactions.to_string()]),

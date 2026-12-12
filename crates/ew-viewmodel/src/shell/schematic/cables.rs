@@ -452,7 +452,7 @@ impl Area<State> {
                 .map(|(w, core)| (self.wire_words(*w), core.clone()))
                 .collect();
             if let Some(message) = coreless(&cores, &words).filter(|_| !cores.is_empty()) {
-                return self.form_failed(CABLE_FROM_WIRES, message);
+                return self.form_failed(CABLE_FROM_WIRES, strings::render(&message));
             }
         }
         // One `cable.apply`, the length with it: one undo step, whole or not at all.

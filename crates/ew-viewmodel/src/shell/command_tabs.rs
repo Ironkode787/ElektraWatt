@@ -67,10 +67,10 @@ impl Frame {
                 self.chrome.rail_collapsed = false;
             }
             self.focus = Some(super::Focus::Navigator(kind));
-            let name = crate::strings::text(pane.title_key());
+            let name = crate::strings::keyed(pane.title_key(), Vec::new());
             let epoch = self.project.as_ref().map(|p| p.epoch);
             self.status_note = Some((
-                crate::strings::format(key!("status-panel-front"), &[name]),
+                crate::strings::keyed(key!("status-panel-front"), vec![name.into()]).into(),
                 epoch,
                 self.revision(),
                 None,

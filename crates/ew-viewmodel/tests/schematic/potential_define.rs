@@ -403,7 +403,7 @@ fn define_potential_from_the_menu_the_context_menu_and_the_palette() {
         shell
             .palette()
             .and_then(|p| p.form.as_ref())
-            .and_then(|f| f.error.clone()),
+            .and_then(|f| f.error.as_ref().and_then(ew_viewmodel::strings::Kept::words)),
         Some("Name the potential first".to_owned())
     );
     shell.set_palette_field(0, "FEED-A");

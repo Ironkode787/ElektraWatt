@@ -63,7 +63,7 @@ pub struct LabelsDialog {
     pub releases: Vec<(ReworkRelease, String)>,
     /// Why "Changed since a release" cannot be chosen, where no release's archive is found: the reason the rework list
     /// gives (`Session::why_no_release`), so that both say the same; its place in the choice says it.
-    pub since_note: Option<String>,
+    pub since_note: Option<strings::Kept>,
     /// Which labels.
     pub which: Which,
     /// The files, or why there are none, in words.
@@ -268,9 +268,12 @@ impl Area<State> {
         let since_note = match &self.project {
             Some(project) if releases.is_empty() => Some(match project.session.why_no_release() {
                 ew_api::ReworkError::NoRelease | ew_api::ReworkError::NotReleased(_) => {
-                    strings::text(key!("labels-no-release")).to_owned()
+                    strings::keyed(key!("labels-no-release"), Vec::new()).into()
                 }
-                e => strings::format(key!("labels-since-unavailable"), &[&super::rework::reason(&e)]),
+                e => strings::Kept::said(strings::format(
+                    key!("labels-since-unavailable"),
+                    &[&super::rework::reason(&e)],
+                )),
             }),
             _ => None,
         };

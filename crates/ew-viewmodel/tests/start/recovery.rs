@@ -161,7 +161,10 @@ fn recover_opens_the_project_editable_and_dirty_with_the_edits() {
     assert!(title(&s).contains("Unsaved"), "the edit is back: {}", title(&s));
     assert_eq!(s.toast().unwrap().text, "Recovered 1 change; save to keep it.");
     assert_eq!(s.markers().len(), 1);
-    assert_eq!(s.markers()[0].text, "Recovered 1 change from the journal");
+    assert_eq!(
+        ew_viewmodel::strings::render(&s.markers()[0].text),
+        "Recovered 1 change from the journal"
+    );
     assert_eq!(s.banner(), None);
     done(&mut s, "file.save", json!({}));
     done(&mut s, "file.close", json!({}));

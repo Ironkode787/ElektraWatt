@@ -97,7 +97,7 @@ fn refuse_ip_on_ip(s: &mut ShellModel) {
         common::refused(s, "canvas.activate", json!({})),
         "reason-ip-not-placed"
     );
-    assert_eq!(s.tool_notice(), Some(ON_IP));
+    assert_eq!(s.tool_notice().as_deref(), Some(ON_IP));
 }
 
 /// A headless shell on a writable copy of the sample, folio 101, with -101F1 selected and the IP tool's refusal in the
@@ -108,7 +108,7 @@ fn refused(tmp: &Tmp) -> ShellModel {
     refuse_ip_on_ip(&mut s);
     // An action that changes neither the project nor the selection leaves it.
     done(&mut s, "view.zoom_actual", json!({}));
-    assert_eq!(s.tool_notice(), Some(ON_IP));
+    assert_eq!(s.tool_notice().as_deref(), Some(ON_IP));
     s
 }
 
@@ -148,7 +148,7 @@ fn undo_and_redo_clear_the_refusal() {
             common::refused(s, "canvas.activate", json!({})),
             "reason-ip-not-placed"
         );
-        assert_eq!(s.tool_notice(), Some(ON_IP));
+        assert_eq!(s.tool_notice().as_deref(), Some(ON_IP));
     };
     refuse_again(&mut s);
     done(&mut s, "edit.undo", json!({}));

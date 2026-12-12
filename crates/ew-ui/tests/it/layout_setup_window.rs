@@ -386,7 +386,10 @@ fn two_clicks_and_enter_with_the_duct_tool_draw_a_duct() {
     h.key_press(egui::Key::Enter);
     settle(&mut h);
     assert_eq!(ducts(&h), 1);
-    assert_eq!(h.state().shell().tool_notice(), Some("A duct needs two points"));
+    assert_eq!(
+        h.state().shell().tool_notice().as_deref(),
+        Some("A duct needs two points")
+    );
 }
 
 #[test]
@@ -408,7 +411,11 @@ fn the_create_enclosure_dialog_keeps_its_refusal_under_the_fields() {
     h.get_by_label("Create").click();
     settle(&mut h);
     let message = match h.state().shell().dialog() {
-        Some(Dialog::Form(f)) => f.error.clone().expect("the refusal"),
+        Some(Dialog::Form(f)) => f
+            .error
+            .as_ref()
+            .and_then(ew_viewmodel::strings::Kept::words)
+            .expect("the refusal"),
         other => panic!("{other:?}"),
     };
     assert!(

@@ -316,7 +316,13 @@ fn create_enclosure_on_a_new_location_and_its_refusal_on_one_with_an_enclosure()
     let Some(Dialog::Form(form)) = s.dialog() else {
         panic!("the dialog stays")
     };
-    assert_eq!(form.error.as_deref(), Some(message.as_str()));
+    assert_eq!(
+        form.error
+            .as_ref()
+            .and_then(ew_viewmodel::strings::Kept::words)
+            .as_deref(),
+        Some(message.as_str())
+    );
     assert_eq!(s.revision(), rev);
     done(&mut s, "ui.dismiss", json!({}));
     // A new location: one undo step creates the enclosure with its plate.
@@ -1033,14 +1039,14 @@ fn far_points_of_the_draw_tools_are_refused_in_words() {
     done(&mut s, "canvas.pointer", at(b, json!({})));
     let out = s.dispatch("canvas.press", &at(b, json!({})));
     assert_eq!(out, far_refused);
-    assert_eq!(s.tool_notice(), Some(FAR_REFUSAL));
+    assert_eq!(s.tool_notice().as_deref(), Some(FAR_REFUSAL));
     done(&mut s, "ui.dismiss", json!({}));
     done(&mut s, "tool.duct_draw", json!({}));
     common::click(&mut s, a, json!({}));
     common::click(&mut s, b, json!({}));
     let out = s.dispatch("tool.finish", &json!({}));
     assert_eq!(out, far_refused);
-    assert_eq!(s.tool_notice(), Some(FAR_REFUSAL));
+    assert_eq!(s.tool_notice().as_deref(), Some(FAR_REFUSAL));
     assert_eq!(s.revision(), rev, "nothing drawn");
     s.shutdown();
 }
@@ -1130,7 +1136,10 @@ fn the_draw_tools_texts_read_whole() {
     }
     let out = free_click_mm(&mut s, 900.0, 740.0);
     assert_eq!(out, Outcome::refused(key!("reason-duct-vertices")));
-    assert_eq!(s.tool_notice(), Some("A duct takes at most 256 points"));
+    assert_eq!(
+        s.tool_notice().as_deref(),
+        Some("A duct takes at most 256 points")
+    );
     done(&mut s, "ui.dismiss", json!({}));
     done(&mut s, "tool.duct_draw", json!({}));
     assert_eq!(free_click_mm(&mut s, 100.0, 100.0), Outcome::Done);
@@ -1138,7 +1147,7 @@ fn the_draw_tools_texts_read_whole() {
         refused(&mut s, "tool.finish", json!({})),
         "reason-duct-two-points"
     );
-    assert_eq!(s.tool_notice(), Some("A duct needs two points"));
+    assert_eq!(s.tool_notice().as_deref(), Some("A duct needs two points"));
     // The refusals of a rail tool without a usable part (no fixture holds such a project).
     assert_eq!(
         ew_viewmodel::strings::text(key!("reason-no-rail-part")),

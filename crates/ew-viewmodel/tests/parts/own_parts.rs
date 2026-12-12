@@ -206,7 +206,11 @@ fn a_save_the_project_refuses_asks_greyed_and_writes_nothing() {
         .clone()
         .expect("Save and change stands greyed");
     assert!(why.contains(":L+"), "names the pin: {why}");
-    assert_eq!(s.dialog_refusal(), Some(why.as_str()), "said in the error colour");
+    assert_eq!(
+        s.dialog_refusal().as_deref(),
+        Some(why.as_str()),
+        "said in the error colour"
+    );
     let words = failed(&mut s, "parts.save", json!({"confirm": true}));
     assert_eq!(words, why, "a confirmed Save is refused in the same words");
     assert_eq!(

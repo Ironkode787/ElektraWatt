@@ -793,7 +793,7 @@ fn another_part_lists_what_can_stand_there_with_its_data() {
         .position(|o| o.part_number == "OWN-1")
         .expect("OWN-1");
     assert!(own >= c.shown(), "OWN-1 cannot stand there");
-    let note = c.notes[own].clone().unwrap_or_default();
+    let note = c.note(own).unwrap_or_default();
     assert!(note.contains("rated current"), "{note}");
     let mcb3 = c
         .offers

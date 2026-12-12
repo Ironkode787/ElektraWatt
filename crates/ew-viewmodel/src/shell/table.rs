@@ -633,7 +633,7 @@ impl Whole {
                 if gesture.kind == GestureKind::Edit
                     && let Some(m) = self.mode_mut(gesture.nav)
                 {
-                    m.error = Some(message.clone());
+                    m.error = Some(strings::Kept::said(message.clone()));
                 }
                 Outcome::Failed { message }
             }
@@ -743,7 +743,7 @@ impl Whole {
             }
             Outcome::Failed { message } if gesture.kind == GestureKind::Edit => {
                 if let Some(m) = self.mode_mut(gesture.nav) {
-                    m.error = Some(message.clone());
+                    m.error = Some(strings::Kept::said(message.clone()));
                 }
             }
             _ => {}
@@ -1221,7 +1221,7 @@ impl Whole {
         {
             let message = super::tools::rejected_words(message);
             if let Some(m) = self.mode_mut(kind) {
-                m.error = Some(message.clone());
+                m.error = Some(strings::Kept::said(message.clone()));
             }
             return Outcome::Failed { message };
         }
@@ -1374,7 +1374,7 @@ impl Whole {
                 if let Some(m) = self.mode_mut(kind)
                     && m.pattern.is_some()
                 {
-                    m.error = Some(message.clone());
+                    m.error = Some(strings::Kept::said(message.clone()));
                 }
                 return Outcome::Failed { message };
             }

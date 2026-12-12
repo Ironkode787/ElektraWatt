@@ -401,8 +401,8 @@ fn part_choose_lines(c: &crate::shell::part_chooser::PartChooser, lines: &mut Ve
         if o.favourite {
             line.push_str(" favourite");
         }
-        if let Some(Some(why)) = c.misfits.get(i) {
-            line.push_str(&format!(" greyed \"{}\"", user(why)));
+        if let Some(why) = c.misfit(i) {
+            line.push_str(&format!(" greyed \"{}\"", user(&why)));
         }
         if c.is_in_use(o) {
             line.push_str(" in-use");

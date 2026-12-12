@@ -26,8 +26,8 @@ pub struct PartChooser {
     pub query: PartOfferQuery,
     /// The offers of the query.
     pub offers: Vec<PartOffer>,
-    /// Why each offer does not fit a cable, in the offers' order; `None` where it fits.
-    pub misfits: Vec<Option<String>>,
+    /// Why each offer does not fit, worded where it is shown ([`Self::misfit`]), in the offers' order; `None` where it fits.
+    pub misfits: Vec<Option<ew_api::Text>>,
     /// The active row (0-based); `None` until the person chooses one (Enter took a first row the person had
     /// not chosen).
     pub cursor: Option<usize>,
@@ -46,8 +46,8 @@ pub struct PartChooser {
     /// The copy the devices use now, its row first and greyed ("in use now"); `None` where no part is replaced.
     pub in_use: Option<Uuid>,
     /// The line under each offer that lacks a value the part in use gives ([`ew_api::Session::offer_note`]), in the
-    /// offers' order.
-    pub notes: Vec<Option<String>>,
+    /// offers' order, worded where it is shown ([`Self::note`]).
+    pub notes: Vec<Option<ew_api::Text>>,
 }
 
 impl PartChooser {
@@ -91,6 +91,16 @@ impl PartChooser {
     /// Whether `o` is the part in use now.
     pub fn is_in_use(&self, o: &PartOffer) -> bool {
         matches!(o.pick, PartPick::Held(copy) if Some(copy) == self.in_use)
+    }
+
+    /// Why offer `i` does not fit, in the window's language; `None` where it fits.
+    pub fn misfit(&self, i: usize) -> Option<String> {
+        self.misfits.get(i)?.as_ref().map(crate::shell::text_words)
+    }
+
+    /// The line under offer `i` that names a value the part in use gives, in the window's language.
+    pub fn note(&self, i: usize) -> Option<String> {
+        self.notes.get(i)?.as_ref().map(crate::shell::text_words)
     }
 
     /// The kind filter's word: `all`, or the kinds joined by `|`.

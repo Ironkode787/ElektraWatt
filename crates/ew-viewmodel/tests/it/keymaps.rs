@@ -219,7 +219,14 @@ fn the_editor_records_refuses_shadows_resets_and_round_trips() {
     assert_eq!(refusal.action, "tool.wire");
     assert_eq!(refusal.chord, "M");
     // The refusal says what is in the way, not the double binding it prevented.
-    assert_eq!(refusal.errors, ["M is already Move in the canvas."]);
+    assert_eq!(
+        refusal
+            .errors
+            .iter()
+            .filter_map(ew_viewmodel::strings::Kept::words)
+            .collect::<Vec<_>>(),
+        ["M is already Move in the canvas."]
+    );
     let wire = actions::find("tool.wire").unwrap();
     assert_eq!(shell.shortcuts_of(wire), ["Ctrl+Shift+W"]);
     // A chord bound by physical key reads as its key cap, never in the `phys:` grammar.
@@ -229,7 +236,14 @@ fn the_editor_records_refuses_shadows_resets_and_round_trips() {
         json!({"action": "file.open", "keys": "Ctrl+phys:Digit0"}),
     );
     let refusal = shell.keymap_editor().refusal.clone().unwrap();
-    assert_eq!(refusal.errors, ["Ctrl+0 is already Actual size everywhere."]);
+    assert_eq!(
+        refusal
+            .errors
+            .iter()
+            .filter_map(ew_viewmodel::strings::Kept::words)
+            .collect::<Vec<_>>(),
+        ["Ctrl+0 is already Actual size everywhere."]
+    );
     // Ctrl+Alt and the reserved chords are errors too.
     refused(
         &mut shell,

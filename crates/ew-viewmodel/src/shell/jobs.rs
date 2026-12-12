@@ -1051,7 +1051,7 @@ impl Frame {
             _ => key!("marker-export"),
         };
         let marker = matches!(status, JobStatus::Done { .. })
-            .then(|| strings::format(marker_key, &[&entry.name]))
+            .then(|| strings::keyed(marker_key, vec![entry.name.clone().into()]))
             .filter(|_| same_session)
             .map(|text| HistoryMarker { rev: entry.rev, text });
         entry.status = status;
@@ -1210,9 +1210,9 @@ impl Whole {
             // Its own (empty) journal goes, the leftover stays.
             session.close();
             let reason = if base_matches {
-                strings::text(key!("recovery-failed-replay"))
+                key!("recovery-failed-replay")
             } else {
-                strings::text(key!("recovery-failed-moved"))
+                key!("recovery-failed-moved")
             };
             let fresh = report
                 .recovery
@@ -1240,7 +1240,7 @@ impl Whole {
                 transactions,
                 base_matches,
                 last_change_ms,
-                failed: Some(reason.to_owned()),
+                failed: Some(reason),
             });
             return Outcome::Done;
         }
@@ -1255,7 +1255,7 @@ impl Whole {
         if let Some(rev) = self.revision() {
             self.markers.push(HistoryMarker {
                 rev,
-                text: strings::format_count(count_key!("marker-recovered"), count),
+                text: strings::counted(count_key!("marker-recovered"), count, Vec::new()),
             });
         }
         Outcome::Done

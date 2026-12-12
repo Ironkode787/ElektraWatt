@@ -413,7 +413,14 @@ fn the_page_choice_says_that_a_place_does_not_print() {
         choice.ranges()
     );
     assert_eq!(
-        (choice.pages_error.as_deref(), choice.selection()),
+        (
+            choice
+                .pages_error
+                .as_ref()
+                .and_then(ew_viewmodel::strings::Kept::words)
+                .as_deref(),
+            choice.selection()
+        ),
         (Some("960 is not printed: its report has no rows yet."), None)
     );
     done(&mut s, "ui.dismiss", json!({}));

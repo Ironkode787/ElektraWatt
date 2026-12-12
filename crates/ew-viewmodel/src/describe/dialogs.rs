@@ -80,7 +80,7 @@ pub(super) fn dialog(model: &Whole, lines: &mut Vec<String>) {
             let base = if *base_matches { "matches" } else { "moved" };
             let mut line = format!("  recovery transactions {transactions} base {base}");
             if let Some(reason) = failed {
-                line.push_str(&format!(" failed \"{}\"", user(reason)));
+                line.push_str(&format!(" failed \"{}\"", user(strings::text(*reason))));
             }
             lines.push(line);
         }
@@ -165,7 +165,7 @@ fn form_dialog_lines(
             .map_or(f.value.as_str(), |(_, w)| w.as_str());
         lines.push(format!("  field \"{}\": \"{}\"", f.label_text(), value));
     }
-    if let Some(e) = &form.error {
+    if let Some(e) = form.error.as_ref().and_then(strings::Kept::words) {
         lines.push(format!("  error: {e}"));
     }
 }

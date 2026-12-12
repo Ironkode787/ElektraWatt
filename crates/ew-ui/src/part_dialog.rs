@@ -411,8 +411,8 @@ fn offer_row(
 ) -> egui::Response {
     let t = theme::current(ui.ctx());
     let in_use = c.is_in_use(o);
-    let why = c.misfits.get(i).cloned().flatten();
-    let note = c.notes.get(i).cloned().flatten();
+    let why = c.misfit(i);
+    let note = c.note(i);
     let under = why.or(note).or_else(|| {
         o.clamps_unsized
             .then(|| strings::text(key!("badge-clamps-unsized")).to_owned())

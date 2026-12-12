@@ -373,10 +373,7 @@ fn the_tag_field_proposes_join_for_an_existing_tag_and_commits_it() {
     let (error_row, shown) = s.property_grid().error().expect("the error line");
     assert_eq!(
         (error_row, shown),
-        (
-            row,
-            format!("{relay} exists. Join it as an auxiliary contact?").as_str()
-        )
+        (row, format!("{relay} exists. Join it as an auxiliary contact?"))
     );
     let proposal = s.property_grid().tag_proposal().expect("the proposal").clone();
     assert!(proposal.join());

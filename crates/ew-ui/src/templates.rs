@@ -179,8 +179,11 @@ pub(crate) fn new_project(
     // Why Create cannot run, or why the last Create failed, over Create: a disabled button said it only on hover; else
     // what Create makes besides the project (a folder not there yet). The line keeps its room while there is nothing
     // to say, so the dialog does not move when one appears.
-    let (reason, colour) = match (&d.error, d.problem()) {
-        (Some(error), _) => (error.clone(), t.error),
+    let (reason, colour) = match (
+        d.error.as_ref().and_then(ew_viewmodel::strings::Kept::words),
+        d.problem(),
+    ) {
+        (Some(error), _) => (error, t.error),
         (None, Some(problem)) => (problem, t.text_secondary),
         (None, None) => (d.note().unwrap_or_else(|| " ".to_owned()), t.text_secondary),
     };
@@ -307,8 +310,8 @@ pub(crate) fn templates(ui: &mut Ui, d: &TemplatesDialog, events: &mut Vec<Event
                 }
             });
         });
-    if let Some(note) = &d.note {
-        small(ui, &t, note);
+    if let Some(note) = d.note.as_ref().and_then(ew_viewmodel::strings::Kept::words) {
+        small(ui, &t, &note);
     }
 }
 

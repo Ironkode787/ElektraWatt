@@ -969,7 +969,11 @@ fn a_complete_imports_apply_removes_what_its_preview_listed() {
     std::fs::write(&file, foreign).expect("the file");
     let import = json!({"path": file.to_string_lossy(), "complete": true});
     let removed = |h: &egui_kittest::Harness<'_, ew_ui::app::App>| match h.state().shell().dialog() {
-        Some(Dialog::Plc(PlcDialog::PlcImport(card))) => card.removed.clone(),
+        Some(Dialog::Plc(PlcDialog::PlcImport(card))) => card
+            .removed
+            .iter()
+            .map(ew_viewmodel::shell::text_words)
+            .collect::<Vec<_>>(),
         other => panic!("{other:?}"),
     };
     dispatch(&mut h, "plc.import", import.clone());
@@ -1119,12 +1123,17 @@ fn the_import_preview_says_what_apply_refuses_and_takes_the_file_complete() {
         other => panic!("{other:?}"),
     };
     let shown = card(&h);
-    let why = shown.refusal.clone().expect("Apply's refusal in the preview");
+    let why = shown
+        .refusal
+        .as_ref()
+        .and_then(ew_viewmodel::strings::Kept::words)
+        .expect("Apply's refusal in the preview");
+    let why = ew_viewmodel::strings::sentence_start(&why).into_owned();
     assert!(
         shown
             .changes
             .iter()
-            .any(|c| c.refused.as_deref() == Some(why.as_str())),
+            .any(|c| c.refused_words().as_deref() == Some(why.as_str())),
         "the start's row is marked: {:?}",
         shown.changes
     );
@@ -1289,7 +1298,10 @@ fn the_plc_export_form_refuses_a_bad_date_before_the_file() {
     match h.state().shell().dialog() {
         Some(Dialog::Form(f)) if f.action == "plc.export" => {
             assert!(
-                f.error.as_deref().is_some_and(|e| e.contains("is no date")),
+                f.error
+                    .as_ref()
+                    .and_then(ew_viewmodel::strings::Kept::words)
+                    .is_some_and(|e| e.contains("is no date")),
                 "{:?}",
                 f.error
             );

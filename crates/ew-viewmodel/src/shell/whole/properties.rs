@@ -61,7 +61,7 @@ impl Whole {
         self.lens::<properties::State>().joined_toast(rep, notices)
     }
     /// properties' `nav_rename_error`.
-    pub fn nav_rename_error(&self) -> Option<(&str, Option<&crate::properties::TagProposal>)> {
+    pub fn nav_rename_error(&self) -> Option<(String, Option<&crate::properties::TagProposal>)> {
         self.lens::<properties::State>().nav_rename_error()
     }
     /// properties' `notice_sentences`.

@@ -190,7 +190,7 @@ pub fn show(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
                 ui.spacing_mut().item_spacing.y = 0.0;
                 for line in history.lines(shell.markers()) {
                     match line {
-                        HistoryLine::Marker(m) => marker_row(ui, &t, &m.text),
+                        HistoryLine::Marker(m) => marker_row(ui, &t, &ew_viewmodel::strings::render(&m.text)),
                         HistoryLine::Entry { row, state, origin } => {
                             let selected = history.row_cursor() == Some(row.index);
                             let entry = Entry {

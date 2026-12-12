@@ -606,7 +606,7 @@ fn a_refused_format_keeps_the_wizard_on_its_step() {
     let w = shell.wizard().unwrap();
     assert_eq!(w.step(), Step::Numbering);
     assert_eq!(w.refused(), Some(("strip_format", "{letter}{counter}")));
-    assert_eq!(w.error(), Some(message.as_str()));
+    assert_eq!(w.error().as_deref(), Some(message.as_str()));
     assert_eq!(w.draft().get("strip_format"), "{letter}{page}{counter}");
     done(
         &mut shell,

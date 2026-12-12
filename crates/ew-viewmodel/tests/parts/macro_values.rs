@@ -401,7 +401,14 @@ fn an_invalid_cell_is_refused_naming_the_set_and_the_variable() {
         message,
         "Value set \u{201c}Set 1\u{201d}, variable \u{201c}n\u{201d}: \"abc\" is not a tag counter (an integer from 1)"
     );
-    assert_eq!(save_form(&shell).error.as_deref(), Some(message.as_str()));
+    assert_eq!(
+        save_form(&shell)
+            .error
+            .as_ref()
+            .and_then(ew_viewmodel::strings::Kept::words)
+            .as_deref(),
+        Some(message.as_str())
+    );
     // A set without a name.
     shell.set_form_table_cell(0, Some(0), "3");
     shell.set_form_table_cell(0, None, " ");

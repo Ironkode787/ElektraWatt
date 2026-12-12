@@ -183,7 +183,10 @@ fn the_replace_rule_and_the_marker() {
     assert!(bytes.starts_with(b"%PDF-"));
     let rev = s.revision().unwrap();
     assert_eq!(s.markers().len(), 1);
-    assert_eq!(s.markers()[0].text, "Exported PDF to out.pdf");
+    assert_eq!(
+        ew_viewmodel::strings::render(&s.markers()[0].text),
+        "Exported PDF to out.pdf"
+    );
     assert_eq!(s.markers()[0].rev, rev);
     let kib = bytes.len().div_ceil(1024);
     assert_eq!(

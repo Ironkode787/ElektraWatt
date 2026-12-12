@@ -26,7 +26,10 @@ fn type_keys(h: &mut Harness<'_, App>, text: &str) {
 /// The open form's action and refusal, if a form is open.
 fn form(h: &Harness<'_, App>) -> Option<(&'static str, Option<String>)> {
     match h.state().shell().dialog() {
-        Some(Dialog::Form(f)) => Some((f.action, f.error.clone())),
+        Some(Dialog::Form(f)) => Some((
+            f.action,
+            f.error.as_ref().and_then(ew_viewmodel::strings::Kept::words),
+        )),
         _ => None,
     }
 }

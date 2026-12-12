@@ -272,7 +272,7 @@ fn two_quick_clicks_with_the_place_tool_place_once_and_refuse_the_stacked_twin()
     );
     assert_eq!(reps(&h), before + 1, "the stacked twin is refused");
     assert_eq!(
-        h.state().shell().tool_notice(),
+        h.state().shell().tool_notice().as_deref(),
         Some("An identical symbol already stands here; move the pointer to place another"),
         "{sent:?}"
     );

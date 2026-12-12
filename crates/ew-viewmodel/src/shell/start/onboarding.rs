@@ -383,7 +383,7 @@ impl Area<State> {
             return;
         }
         let text = w.draft.to_json(w.step);
-        let failed_text = strings::text(key!("wizard-error-draft-write")).to_owned();
+        let failed_text = strings::keyed(key!("wizard-error-draft-write"), Vec::new());
         let written = path
             .parent()
             .map_or(Ok(()), |dir| {
@@ -396,7 +396,7 @@ impl Area<State> {
             && let Some(w) = &mut self.state_mut().onboarding.wizard
         {
             // The wizard says so itself; it is not the settings file that failed.
-            w.error = Some(failed_text);
+            w.error = Some(failed_text.into());
         }
     }
 
@@ -441,7 +441,7 @@ impl Area<State> {
         let lost = draft.logo_lost();
         let mut wizard = Wizard::new(draft, step);
         if lost {
-            wizard.error = Some(strings::text(key!("wizard-notice-logo-gone")).to_owned());
+            wizard.error = Some(strings::keyed(key!("wizard-notice-logo-gone"), Vec::new()).into());
         }
         self.state_mut().onboarding.wizard = Some(wizard);
         self.wizard_prepare_preview();
@@ -489,7 +489,7 @@ impl Area<State> {
                 return Outcome::refused(key!("reason-wizard-finished"));
             }
             if let Some(message) = why {
-                w.error = Some(message.clone());
+                w.error = Some(strings::Kept::said(message.clone()));
                 return Outcome::Failed { message };
             }
             w.name = (!name.is_empty()).then(|| name.to_owned());
@@ -522,7 +522,7 @@ impl Area<State> {
             // person to another step. The draft keeps its value either way.
             Err(why) => {
                 let message = why.words();
-                w.error = Some(message.clone());
+                w.error = Some(strings::Kept::said(message.clone()));
                 let choice = crate::wizard::field_meta(&field)
                     .is_some_and(|f| matches!(f.kind, crate::wizard::FieldKind::Choice(_)));
                 w.refused = (!choice).then_some((field, value));
@@ -561,7 +561,7 @@ impl Area<State> {
             }
             Err(why) => {
                 let message = why.words();
-                w.error = Some(message.clone());
+                w.error = Some(strings::Kept::said(message.clone()));
                 self.said_at(crate::shell::said::Said::Wizard);
                 Outcome::Failed { message }
             }
@@ -590,7 +590,7 @@ impl Area<State> {
             }
             Err(why) => {
                 let message = why.words();
-                w.error = Some(message.clone());
+                w.error = Some(strings::Kept::said(message.clone()));
                 self.said_at(crate::shell::said::Said::Wizard);
                 Outcome::Failed { message }
             }
@@ -602,7 +602,11 @@ impl Area<State> {
     fn wizard_refused(&mut self) -> Option<Outcome> {
         let w = self.state().onboarding.wizard.as_ref()?;
         w.refused.as_ref()?;
-        let message = w.error.clone().unwrap_or_default();
+        let message = w
+            .error
+            .as_ref()
+            .and_then(strings::Kept::words)
+            .unwrap_or_default();
         self.said_at(crate::shell::said::Said::Wizard);
         Some(Outcome::Failed { message })
     }
@@ -622,7 +626,7 @@ impl Area<State> {
         if let Some(w) = &mut self.state_mut().onboarding.wizard {
             if delta > 0 && w.step == Step::Company && w.draft.get("company_name").trim().is_empty() {
                 let message = strings::text(key!("wizard-error-company-name")).to_owned();
-                w.error = Some(message.clone());
+                w.error = Some(strings::keyed(key!("wizard-error-company-name"), Vec::new()).into());
                 return Outcome::Failed { message };
             }
             let index = w.step.index().saturating_add_signed(delta);
@@ -821,7 +825,7 @@ impl Area<State> {
         if let Some(outcome) = self.require_free_dir(&dir) {
             let (frame, state) = self.split();
             if let Some(w) = &mut state.onboarding.wizard {
-                w.error = frame.banner.as_ref().map(|b| b.text.clone());
+                w.error = frame.banner.as_ref().map(|b| strings::Kept::said(b.text.clone()));
             }
             return outcome;
         }
@@ -874,7 +878,7 @@ impl Area<State> {
             }
             Err(message) => {
                 if let Some(w) = &mut self.state_mut().onboarding.wizard {
-                    w.error = Some(message.clone());
+                    w.error = Some(strings::Kept::said(message.clone()));
                 }
                 Outcome::Failed { message }
             }

@@ -177,20 +177,21 @@ impl Frame {
 }
 
 impl Whole {
-    /// Shows `text` as the status bar's note of the page on show ([`Self::status_note`]).
-    pub(crate) fn note_status(&mut self, text: String) {
+    /// Shows `line` as the status bar's note of the page on show ([`Self::status_note`]).
+    pub(crate) fn note_status(&mut self, line: strings::Kept) {
         let epoch = self.project.as_ref().map(|p| p.epoch);
-        self.status_note = Some((text, epoch, self.revision(), self.focused_page_id()));
+        self.status_note = Some((line, epoch, self.revision(), self.focused_page_id()));
     }
 
     /// The status bar's note: shown once, until the project changes or another one opens, and a note of a page while
     /// that page is on show ("Moved 5 mm down: 4 devices" said of another page would not hold there).
-    pub fn status_note(&self) -> Option<&str> {
-        let (text, epoch, rev, page) = self.status_note.as_ref()?;
+    pub fn status_note(&self) -> Option<String> {
+        let (line, epoch, rev, page) = self.status_note.as_ref()?;
         (*epoch == self.project.as_ref().map(|p| p.epoch)
             && *rev == self.revision()
             && page.is_none_or(|p| self.focused_page_id() == Some(p)))
-        .then_some(text.as_str())
+        .then(|| line.words())
+        .flatten()
     }
 }
 
@@ -241,16 +242,16 @@ impl Frame {
     /// toast and the status line a click on a greyed command gives ([`Whole::explain_disabled`]).
     pub fn say_refusal(&mut self, text: String) {
         if self.dialog.is_some() {
-            self.dialog_refusal = Some((self.dialog_gen, text));
+            self.dialog_refusal = Some((self.dialog_gen, strings::Kept::said(text)));
         } else {
             self.disabled_toast(text);
         }
     }
 
-    /// Why the last action pressed in the open dialog did nothing ([`Frame::say_refusal`]).
-    pub fn dialog_refusal(&self) -> Option<&str> {
+    /// Why the last action pressed in the open dialog did nothing ([`Frame::say_refusal`]), in the window's language.
+    pub fn dialog_refusal(&self) -> Option<String> {
         match (&self.dialog, &self.dialog_refusal) {
-            (Some(_), Some((generation, text))) if *generation == self.dialog_gen => Some(text),
+            (Some(_), Some((generation, text))) if *generation == self.dialog_gen => text.words(),
             _ => None,
         }
     }

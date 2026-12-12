@@ -34,7 +34,7 @@ pub(super) struct CanvasViewState {
     /// Where the canvas draws (set by the host).
     pub(super) backend: CanvasBackend,
     /// The (session epoch, revision, folio) whose content could not be built, and why.
-    pub(super) error: Option<(u64, u64, String, String)>,
+    pub(super) error: Option<(u64, u64, String, crate::strings::Kept)>,
 }
 
 /// A positive finite number parameter.
@@ -88,12 +88,13 @@ impl Whole {
     }
 
     /// The message of a page whose content could not be built, for the page on show.
-    pub fn canvas_error(&self) -> Option<&str> {
+    pub fn canvas_error(&self) -> Option<String> {
         let (epoch, rev, folio, message) = self.view.error.as_ref()?;
         (Some(*epoch) == self.project_epoch()
             && Some(*rev) == self.revision()
             && Some(folio.as_str()) == self.current_folio())
-        .then_some(message.as_str())
+        .then(|| message.words())
+        .flatten()
     }
 }
 

@@ -75,10 +75,10 @@ pub enum StartDialog {
     Reimport {
         /// The file's name.
         file: String,
-        /// The summary (T8), or that there is nothing to re-import.
-        summary: String,
-        /// The rows, in words.
-        rows: Vec<String>,
+        /// The summary (T8), or that there is nothing to re-import, worded where it is shown.
+        summary: ew_api::Text,
+        /// The rows, worded where they are shown.
+        rows: Vec<ew_api::Text>,
         /// Whether the re-import writes nothing (W52 F8): Apply is disabled.
         nothing: bool,
     },
@@ -211,7 +211,7 @@ impl Area<State> {
                     lines.push(format!("  label \"{}\"", user(line)));
                 }
                 for row in rows.iter().take(IMPORT_PAGES_LISTED) {
-                    lines.push(format!("  row \"{}\"", user(row)));
+                    lines.push(format!("  row \"{}\"", user(&crate::shell::text_words(row))));
                 }
             }
             StartDialog::ExternalChange { rows } => {
@@ -416,8 +416,8 @@ fn reimport_match_spec(path: &str, file: &str, source: &str, percent: u32) -> Di
 }
 
 /// The re-import card of `file`: a form with its summary, the rows past the listed ones counted, Apply and Cancel.
-fn reimport_spec(file: &str, summary: &str, rows: &[String], nothing: bool) -> DialogSpec {
-    let mut body = vec![summary.to_owned()];
+fn reimport_spec(file: &str, summary: &ew_api::Text, rows: &[ew_api::Text], nothing: bool) -> DialogSpec {
+    let mut body = vec![crate::shell::text_words(summary)];
     if rows.len() > IMPORT_PAGES_LISTED {
         let more = (rows.len() - IMPORT_PAGES_LISTED).to_string();
         body.push(strings::format(key!("reimport-card-more"), &[&more]));
@@ -542,8 +542,8 @@ fn import_qet_dialog_lines(
         lines.push(format!("  label \"{}\"", user(line)));
     }
     for group in groups {
-        lines.push(format!("  group \"{}\"", user(&group.heading)));
-        for row in group.rows.iter().take(crate::dialogs::IMPORT_KINDS_LISTED) {
+        lines.push(format!("  group \"{}\"", user(group.heading())));
+        for row in group.rows().iter().take(crate::dialogs::IMPORT_KINDS_LISTED) {
             lines.push(format!("    kind \"{}\"", user(row)));
         }
         if let Some(more) = crate::dialogs::import_more_kinds(group) {
@@ -584,7 +584,11 @@ fn new_project_dialog_lines(d: &crate::shell::NewProjectDialog, lines: &mut Vec<
             if d.pages { "on" } else { "off" }
         ));
     }
-    for e in d.problem().iter().chain(&d.error) {
+    for e in d
+        .problem()
+        .into_iter()
+        .chain(d.error.as_ref().and_then(strings::Kept::words))
+    {
         lines.push(format!("  error: {e}"));
     }
     if let Some(note) = d.note().filter(|_| d.error.is_none()) {
@@ -629,7 +633,7 @@ fn templates_dialog_lines(d: &crate::shell::TemplatesDialog, lines: &mut Vec<Str
             lines.push(format!("  row button \"{}\"", user(&b.label)));
         }
     }
-    if let Some(note) = &d.note {
-        lines.push(format!("  note \"{}\"", user(note)));
+    if let Some(note) = d.note.as_ref().and_then(strings::Kept::words) {
+        lines.push(format!("  note \"{}\"", user(&note)));
     }
 }

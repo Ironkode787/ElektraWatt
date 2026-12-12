@@ -501,7 +501,11 @@ fn the_forms_refusals_name_its_fields() {
     done(&mut s, "pages.copy", json!({}));
     let error = |s: &mut ShellModel| {
         assert_ne!(s.submit_form(), Outcome::Done);
-        common::form(s).error.unwrap_or_default()
+        common::form(s)
+            .error
+            .as_ref()
+            .and_then(ew_viewmodel::strings::Kept::words)
+            .unwrap_or_default()
     };
     s.set_form_field("offset", "ten");
     assert_eq!(

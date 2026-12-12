@@ -213,7 +213,7 @@ fn a_cable_without_a_part_offers_its_cable_types_the_misfits_greyed() {
                 "then the others"
             );
             assert_eq!(
-                c.misfits[first_misfit].as_deref(),
+                c.misfit(first_misfit).as_deref(),
                 Some("no protective conductor for its PE wire")
             );
         }

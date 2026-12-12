@@ -198,7 +198,7 @@ pub fn show(
         &spec,
         width,
         focus_primary,
-        refusal,
+        refusal.as_deref(),
         foot.as_deref(),
         |ui| match d {
             Dialog::About => {
@@ -302,8 +302,12 @@ pub fn show(
                 let t = crate::theme::current(ui.ctx());
                 for group in groups {
                     ui.add_space(t.space_2);
-                    ui.label(egui::RichText::new(&group.heading).strong());
-                    for row in group.rows.iter().take(ew_viewmodel::dialogs::IMPORT_KINDS_LISTED) {
+                    ui.label(egui::RichText::new(group.heading()).strong());
+                    for row in group
+                        .rows()
+                        .iter()
+                        .take(ew_viewmodel::dialogs::IMPORT_KINDS_LISTED)
+                    {
                         ui.label(crate::components::small_secondary(&t, row));
                     }
                     if let Some(more) = ew_viewmodel::dialogs::import_more_kinds(group) {
@@ -316,7 +320,10 @@ pub fn show(
             Dialog::Start(StartDialog::Reimport { rows, .. }) => {
                 let t = crate::theme::current(ui.ctx());
                 for row in rows.iter().take(ew_viewmodel::dialogs::IMPORT_PAGES_LISTED) {
-                    ui.label(crate::components::small_secondary(&t, row));
+                    ui.label(crate::components::small_secondary(
+                        &t,
+                        ew_viewmodel::shell::text_words(row),
+                    ));
                 }
             }
             Dialog::ConfirmPurge { files, .. } => {
@@ -344,7 +351,7 @@ pub fn show(
                 if let Some(reason) = failed {
                     ui.colored_label(
                         t.error.color32(),
-                        strings::format(key!("recovery-failed"), &[reason]),
+                        strings::format(key!("recovery-failed"), &[strings::text(*reason)]),
                     );
                 }
             }
@@ -698,9 +705,9 @@ fn form_fields(
     }
     let room = ui.data(|d| d.get_temp::<f32>(room_id)).unwrap_or(0.0);
     let top = ui.cursor().top();
-    if let Some(error) = &form.error {
+    if let Some(error) = form.error.as_ref().and_then(strings::Kept::words) {
         // A command's refusal is lower-case to stand after a title; alone under the fields it starts as a sentence.
-        ui.colored_label(t.error.color32(), strings::sentence_start(error).as_ref());
+        ui.colored_label(t.error.color32(), strings::sentence_start(&error).as_ref());
     }
     let used = ui.cursor().top() - top;
     if used < room {

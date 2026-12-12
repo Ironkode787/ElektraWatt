@@ -205,7 +205,12 @@ fn check_form(h: &mut Harness<'_, App>, action: &str, params: Value) -> String {
         // A release refused for unsaved changes offers Save and go on: Enter saves and opens it again.
         let saved = unsaved && !h.state().shell().is_dirty();
         assert!(
-            saved || after.error.as_ref().is_some_and(|e| !e.is_empty()),
+            saved
+                || after
+                    .error
+                    .as_ref()
+                    .and_then(ew_viewmodel::strings::Kept::words)
+                    .is_some_and(|e| !e.is_empty()),
             "{action}: Enter neither submitted the form nor said why"
         );
         assert_eq!(toggles(after), toggles(&form), "{action}: no check box toggled");

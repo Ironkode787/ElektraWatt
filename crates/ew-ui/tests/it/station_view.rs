@@ -359,7 +359,10 @@ fn what_is_wrong_is_said_at_the_place_with_its_fix() {
     assert!(matches!(refused, Outcome::Failed { .. }), "{refused:?}");
     settle(&mut h);
     let tab = h.state().shell().station_tab().cloned().expect("the view");
-    let (place, why) = tab.error.expect("the refusal stays in the view");
+    let (place, why) = tab
+        .error
+        .and_then(|(at, e)| Some((at, e.words()?)))
+        .expect("the refusal stays in the view");
     assert_eq!(
         place,
         Some(ew_viewmodel::area::StationCursor::Slot { rack: 0, slot: 3 }),
@@ -566,7 +569,7 @@ fn a_tag_is_changed_in_the_station_view() {
         .state()
         .shell()
         .station_tab()
-        .and_then(|t| t.error.clone())
+        .and_then(|t| t.error.clone().and_then(|(at, e)| Some((at, e.words()?))))
         .expect("refused under the rack");
     h.get_by_label(&why);
     assert!(why.contains(&first), "a sentence that names the tag: {why}");
@@ -635,7 +638,7 @@ fn a_cards_channels_are_named_in_the_station_view() {
         .state()
         .shell()
         .station_tab()
-        .and_then(|t| t.error.clone())
+        .and_then(|t| t.error.clone().and_then(|(at, e)| Some((at, e.words()?))))
         .expect("said under the rack");
     assert!(why.starts_with("Nothing is wired to this channel yet"), "{why}");
     h.get_by_label(&why);
@@ -666,7 +669,7 @@ fn the_new_station_form_takes_a_tag() {
         .state()
         .shell()
         .station_tab()
-        .and_then(|t| t.error.clone())
+        .and_then(|t| t.error.clone().and_then(|(at, e)| Some((at, e.words()?))))
         .expect("a tag another device has");
     assert!(why.contains(&taken), "{why}");
     h.get_by_label("Tag of the new station").focus();
@@ -725,7 +728,7 @@ fn the_plcs_name_is_changed_in_the_station_view() {
         .state()
         .shell()
         .station_tab()
-        .and_then(|t| t.error.clone())
+        .and_then(|t| t.error.clone().and_then(|(at, e)| Some((at, e.words()?))))
         .expect("refused under the rack");
     assert!(
         why.starts_with(&format!("{taken} is the name of another PLC")),
@@ -817,7 +820,7 @@ fn a_refused_channel_text_keeps_its_field_and_the_lists_in_place() {
         .state()
         .shell()
         .station_tab()
-        .and_then(|t| t.error.clone())
+        .and_then(|t| t.error.clone().and_then(|(at, e)| Some((at, e.words()?))))
         .expect("refused under the rack");
     h.get_by_label(&why);
     let fields: Vec<String> = h

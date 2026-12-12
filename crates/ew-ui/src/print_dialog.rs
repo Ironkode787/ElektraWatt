@@ -308,7 +308,11 @@ fn pages_field(ui: &mut Ui, d: &PageChoice, action: &'static str, events: &mut V
         }
         // A refused text is shown once, here, in doc 16a §6.1's Error state: the field's boundary in
         // `color.error` and the sentence under it after the error icon.
-        if let Some(e) = &d.pages_error {
+        if let Some(e) = d
+            .pages_error
+            .as_ref()
+            .and_then(ew_viewmodel::strings::Kept::words)
+        {
             ui.painter().rect_stroke(
                 edit.rect,
                 ui.visuals().widgets.inactive.corner_radius,
@@ -325,7 +329,7 @@ fn pages_field(ui: &mut Ui, d: &PageChoice, action: &'static str, events: &mut V
                     t.error.color32(),
                     t.icon_stroke,
                 );
-                components::live_line(ui, e, true);
+                components::live_line(ui, &e, true);
             });
         }
     });

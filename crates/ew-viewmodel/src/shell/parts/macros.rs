@@ -982,14 +982,10 @@ impl Area<State> {
             self.banner = Some(Banner::keyed(reason_key.key(), strings::render(reason_key)));
         }
         if self.in_form_of(SAVE) {
-            let text = match &out {
-                Outcome::Done => {
-                    self.dialog = None;
-                    None
-                }
-                Outcome::Failed { message } => Some(message.clone()),
-                Outcome::Refused { reason: reason_key } => Some(strings::render(reason_key)),
-            };
+            let text = strings::Kept::of(&out);
+            if text.is_none() {
+                self.dialog = None;
+            }
             if let (Some(text), Some(Dialog::Form(f))) = (text, &mut self.dialog) {
                 f.error = Some(text);
             }

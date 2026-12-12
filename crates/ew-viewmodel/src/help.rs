@@ -1292,7 +1292,7 @@ mod tests {
             }),
             Dialog::Start(crate::shell::start::dialogs::StartDialog::Reimport {
                 file: text(),
-                summary: text(),
+                summary: ew_api::Text::bare(text()),
                 rows: Vec::new(),
                 nothing: false,
             }),

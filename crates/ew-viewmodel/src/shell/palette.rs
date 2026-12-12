@@ -790,7 +790,9 @@ impl Whole {
             Ok(p) => p,
             Err(name) => {
                 let message = strings::format(key!("error-bad-param"), &[&name]);
-                self.set_palette_form_error(Some(message.clone()));
+                self.set_palette_form_error(Some(
+                    strings::keyed(key!("error-bad-param"), vec![name.clone().into()]).into(),
+                ));
                 return Outcome::Failed { message };
             }
         };
@@ -802,16 +804,18 @@ impl Whole {
                 self.palette = None;
             }
             Outcome::Refused { reason: reason_key } => {
-                self.set_palette_form_error(Some(strings::render(reason_key)))
+                self.set_palette_form_error(Some(reason_key.clone().into()))
             }
-            Outcome::Failed { message } => self.set_palette_form_error(Some(message.clone())),
+            Outcome::Failed { message } => {
+                self.set_palette_form_error(Some(strings::Kept::said(message.clone())))
+            }
         }
         out
     }
 }
 
 impl Frame {
-    fn set_palette_form_error(&mut self, error: Option<String>) {
+    fn set_palette_form_error(&mut self, error: Option<strings::Kept>) {
         if let Some(form) = self.palette.as_mut().and_then(|p| p.form.as_mut()) {
             let said = error.is_some();
             form.error = error;

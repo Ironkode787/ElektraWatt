@@ -201,7 +201,11 @@ fn page_new_from_a_rows_right_click_proposes_the_folio_after_it() {
     let note = shell.form_note(&common::form(&shell), "folio").unwrap();
     assert_eq!(note, "Page 102 Motors has this folio already; choose a free one");
     assert_ne!(shell.submit_form(), Outcome::Done);
-    let error = common::form(&shell).error.unwrap_or_default();
+    let error = common::form(&shell)
+        .error
+        .as_ref()
+        .and_then(ew_viewmodel::strings::Kept::words)
+        .unwrap_or_default();
     assert!(error.contains("page 102 Motors has folio 102 already"), "{error}");
     done(&mut shell, "ui.dismiss", json!({}));
     // On the section: after its last page.
@@ -838,7 +842,13 @@ fn the_window_asks_for_the_fields_and_keeps_a_refusal_in_the_dialog() {
     shell.set_form_field("folio", "");
     assert!(matches!(shell.submit_form(), Outcome::Failed { .. }));
     let form = common::form(&shell);
-    assert_eq!(form.error.as_deref(), Some("Folio is empty: fill it in."));
+    assert_eq!(
+        form.error
+            .as_ref()
+            .and_then(ew_viewmodel::strings::Kept::words)
+            .as_deref(),
+        Some("Folio is empty: fill it in.")
+    );
     shell.set_form_field("folio", "101");
     shell.set_form_field("type", "single_line");
     assert!(matches!(shell.dialog(), Some(Dialog::Form(f)) if f.error.is_none()));
@@ -854,7 +864,13 @@ fn the_window_asks_for_the_fields_and_keeps_a_refusal_in_the_dialog() {
     };
     assert!(message.contains("has folio 101 already"), "{message}");
     let form = common::form(&shell);
-    assert_eq!(form.error.as_deref(), Some(message.as_str()));
+    assert_eq!(
+        form.error
+            .as_ref()
+            .and_then(ew_viewmodel::strings::Kept::words)
+            .as_deref(),
+        Some(message.as_str())
+    );
     assert_eq!(shell.page_labels().len(), before + 1);
     // Escape cancels.
     done(&mut shell, "ui.dismiss", json!({}));
@@ -909,13 +925,27 @@ fn a_form_names_the_missing_field_and_the_next_step() {
         shell.set_form_field("start", "");
         assert!(matches!(shell.submit_form(), Outcome::Failed { .. }));
         let form = common::form(&shell);
-        assert_eq!(form.error.as_deref(), Some(missing), "{language}");
+        assert_eq!(
+            form.error
+                .as_ref()
+                .and_then(ew_viewmodel::strings::Kept::words)
+                .as_deref(),
+            Some(missing),
+            "{language}"
+        );
         done(&mut shell, "ui.dismiss", json!({}));
         done(&mut shell, "devices.renumber", json!({}));
         shell.set_form_field("scope", "selection");
         assert!(matches!(shell.submit_form(), Outcome::Refused { .. }));
         let form = common::form(&shell);
-        assert_eq!(form.error.as_deref(), Some(refusal), "{language}");
+        assert_eq!(
+            form.error
+                .as_ref()
+                .and_then(ew_viewmodel::strings::Kept::words)
+                .as_deref(),
+            Some(refusal),
+            "{language}"
+        );
         done(&mut shell, "ui.dismiss", json!({}));
     }
     shell.shutdown();
@@ -1091,7 +1121,13 @@ fn an_invalid_parameter_names_its_field_in_words_on_every_path() {
         "Create page: Title: the string is 1048577 bytes long; the limit is 1048576 bytes"
     );
     let form = common::form(&shell);
-    assert_eq!(form.error.as_deref(), Some(message.as_str()));
+    assert_eq!(
+        form.error
+            .as_ref()
+            .and_then(ew_viewmodel::strings::Kept::words)
+            .as_deref(),
+        Some(message.as_str())
+    );
     shell.shutdown();
 }
 

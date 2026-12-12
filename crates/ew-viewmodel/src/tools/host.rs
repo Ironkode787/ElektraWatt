@@ -172,7 +172,7 @@ pub(crate) struct ToolHost {
     /// The text of a canvas key the host or a tool refused (C, connect on move; an inside-out grip): the status bar
     /// shows it in place of the tool's hint until the next canvas input (window check). A tool's
     /// refusal is sticky for the rest of its gesture, so a dwell or the release cannot wipe it before it is read.
-    pub notice: Option<String>,
+    pub notice: Option<crate::strings::Kept>,
     /// Whether `notice` is a tool refusal that survives the gesture's dwell, moves and release: the next primary
     /// press, key press, page change or tool change clears it.
     pub notice_sticky: bool,

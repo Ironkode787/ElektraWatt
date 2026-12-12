@@ -104,7 +104,7 @@ impl Area<State> {
                         "  finding {} {} \"{}\"",
                         f.rule,
                         f.severity.name(),
-                        f.message
+                        f.message()
                     ));
                     if f.shown {
                         lines.push(format!("    shows \"{}\"", f.targets.join(", ")));
@@ -134,7 +134,7 @@ impl Area<State> {
                     Which::File(_) => "since archive file".to_owned(),
                 };
                 lines.push(format!("  labels {which}"));
-                if let Some(note) = &d.since_note {
+                if let Some(note) = d.since_note.as_ref().and_then(strings::Kept::words) {
                     lines.push(format!("  note \"{note}\""));
                 }
                 lines.push(format!("  profile \"{}\"", d.profile));
@@ -358,8 +358,8 @@ fn choice_lines(c: &PageChoice, lines: &mut Vec<String>) {
             strings::text(key!("print-range-pages")),
             user(&c.pages)
         ));
-        if let Some(e) = &c.pages_error {
-            lines.push(format!("  error: {}", user(e)));
+        if let Some(e) = c.pages_error.as_ref().and_then(strings::Kept::words) {
+            lines.push(format!("  error: {}", user(&e)));
         }
     }
 }

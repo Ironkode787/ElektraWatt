@@ -321,7 +321,11 @@ fn changed_since_a_release_says_why_it_cannot_be_chosen() {
     let mut s = tmp.sample_in(ew_viewmodel::shell::Mode::Gui, true, "101");
     done(&mut s, "labels.show", json!({}));
     assert_eq!(
-        labels(&s).since_note.as_deref(),
+        labels(&s)
+            .since_note
+            .as_ref()
+            .and_then(ew_viewmodel::strings::Kept::words)
+            .as_deref(),
         Some("Changed since a release: none yet, the project has no released revision")
     );
     assert!(
@@ -351,7 +355,11 @@ fn changed_since_a_release_says_why_it_cannot_be_chosen() {
     }
     std::fs::remove_dir_all(tmp.0.join("release-min.ew-archive")).expect("the archive moved away");
     done(&mut s, "labels.show", json!({}));
-    let note = labels(&s).since_note.clone().unwrap_or_default();
+    let note = labels(&s)
+        .since_note
+        .as_ref()
+        .and_then(ew_viewmodel::strings::Kept::words)
+        .unwrap_or_default();
     assert!(
         note.starts_with("Changed since a release: V1.0 is released, but its archive, "),
         "{note}"

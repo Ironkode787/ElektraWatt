@@ -416,7 +416,7 @@ pub struct PaletteForm {
     /// The rows, in signature order.
     pub fields: Vec<PaletteField>,
     /// The message of the last refused or failed run.
-    pub error: Option<String>,
+    pub error: Option<crate::strings::Kept>,
 }
 
 impl PaletteForm {

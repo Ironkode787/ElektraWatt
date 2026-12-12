@@ -453,8 +453,9 @@ impl Frame {
         if let Some((e, r, f, message)) = &self.view.error
             && (*e, *r) == (epoch, rev)
             && f == folio
+            && let Some(words) = message.words()
         {
-            return Err(message.clone());
+            return Err(words);
         }
         match self.build_page(folio, epoch, rev) {
             Ok(page) => {
@@ -465,7 +466,12 @@ impl Frame {
                 Ok(page)
             }
             Err(message) => {
-                self.view.error = Some((epoch, rev, folio.to_owned(), message.clone()));
+                self.view.error = Some((
+                    epoch,
+                    rev,
+                    folio.to_owned(),
+                    crate::strings::Kept::said(message.clone()),
+                ));
                 Err(message)
             }
         }

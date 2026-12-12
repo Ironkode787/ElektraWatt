@@ -62,7 +62,7 @@ pub struct Chooser {
     pub typed: String,
     /// One caption line above the key chips that says beforehand what choosing a row does ("-S2 and its part AUX-N
     /// become part of the device you choose."); `None` for none.
-    pub note: Option<String>,
+    pub note: Option<crate::strings::Kept>,
 }
 
 impl Chooser {

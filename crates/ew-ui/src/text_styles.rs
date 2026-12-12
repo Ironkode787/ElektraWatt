@@ -115,8 +115,8 @@ pub(crate) fn text_styles(
         strings::text(key!("text-styles-faces-note")),
         t.text_secondary.color32(),
     );
-    if let Some(note) = &d.note {
-        small(ui, &t, note, t.text_primary.color32());
+    if let Some(note) = d.note.as_ref().and_then(ew_viewmodel::strings::Kept::words) {
+        small(ui, &t, &note, t.text_primary.color32());
     }
 }
 

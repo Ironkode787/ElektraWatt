@@ -98,7 +98,7 @@ fn the_bus_panel_comes_to_the_front() {
         "in front, not closed"
     );
     assert_eq!(
-        s.status_note(),
+        s.status_note().as_deref(),
         Some("The Bus panel was open already: it is in front now.")
     );
     s.shutdown();

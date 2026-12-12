@@ -310,11 +310,11 @@ mod tests {
         let markers = [
             HistoryMarker {
                 rev: 4,
-                text: "Exported PDF to a.pdf".into(),
+                text: ew_api::Text::bare("Exported PDF to a.pdf".to_owned()),
             },
             HistoryMarker {
                 rev: 0,
-                text: "Saved".into(),
+                text: ew_api::Text::bare("Saved".to_owned()),
             },
         ];
         let got: Vec<String> = pane
@@ -324,7 +324,7 @@ mod tests {
                 HistoryLine::Entry { row, state, origin } => {
                     format!("{} {} {origin}", row.index, state.word())
                 }
-                HistoryLine::Marker(m) => m.text.clone(),
+                HistoryLine::Marker(m) => crate::strings::render(&m.text),
             })
             .collect();
         assert_eq!(

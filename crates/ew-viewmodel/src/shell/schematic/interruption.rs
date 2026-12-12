@@ -298,7 +298,7 @@ impl Area<State> {
             }
         };
         if key == ToolKey::ToggleStar && external {
-            self.tools.notice = Some(strings::text(key!("reason-external-never-pairs")).to_owned());
+            self.tools.notice = Some(strings::keyed(key!("reason-external-never-pairs"), Vec::new()).into());
             self.tools.notice_sticky = false;
             return Outcome::refused(key!("reason-external-never-pairs"));
         }
@@ -590,7 +590,7 @@ impl Area<State> {
             })
             .flatten()?;
         self.tools.overlay = overlay;
-        self.tools.notice = Some(text.clone());
+        self.tools.notice = Some(crate::strings::Kept::said(text.clone()));
         self.tools.notice_sticky = true;
         // As a refused tool output's: the press's point, or (Enter) kept until the pointer or the cursor moves.
         self.tools.notice_at = Some(at.map_or((i64::MIN, i64::MIN), |(at, _)| at));
@@ -614,7 +614,7 @@ impl Area<State> {
         let text = self
             .second_source_words()
             .unwrap_or_else(|| strings::format(key!("notice-ip-not-placed"), &[message]));
-        self.tools.notice = Some(text.clone());
+        self.tools.notice = Some(crate::strings::Kept::said(text.clone()));
         self.tools.notice_sticky = true;
         self.notify_toned(text, crate::notifications::NoteTone::Warning);
         (Outcome::refused(key!("reason-ip-not-placed")), true)

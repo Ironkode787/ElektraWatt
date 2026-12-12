@@ -64,9 +64,9 @@ pub struct StationTab {
     /// The catalogue's filter text.
     pub filter: String,
     /// A line under the rack after a change: the addresses that moved, or what comes next after Create.
-    pub note: Option<String>,
+    pub note: Option<crate::strings::Kept>,
     /// The last refusal of a change, with the place it was refused at; `None` after a change went through.
-    pub error: Option<(Option<StationCursor>, String)>,
+    pub error: Option<(Option<StationCursor>, crate::strings::Kept)>,
     /// The tag being changed in place: the device (the station in the header, a card in its row) and the
     /// text the field opens with, which is the typed text after a refusal.
     pub rename: Option<(ew_api::output::Uuid, String)>,

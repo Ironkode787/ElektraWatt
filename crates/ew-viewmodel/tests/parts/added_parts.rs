@@ -126,7 +126,10 @@ fn a_block_of_ones_own_joined_to_the_main_switch_is_said_before_and_after() {
     done(&mut s, "place.join", json!({}));
     let ch = s.chooser().expect("the Join chooser").clone();
     assert_eq!(
-        ch.note.as_deref(),
+        ch.note
+            .as_ref()
+            .and_then(ew_viewmodel::strings::Kept::words)
+            .as_deref(),
         Some(format!("{own} and its part AUX-N become part of the device you choose.").as_str())
     );
     let row = ch
@@ -414,7 +417,7 @@ fn replace_part_on_a_row_changes_that_use_alone_on_every_kind_of_device() {
         let Some(Dialog::Parts(PartsDialog::PartChoose(c))) = s.dialog() else {
             panic!("{reference}: the part dialog");
         };
-        let why = c.misfits[idx].clone().unwrap_or_default();
+        let why = c.misfit(idx).unwrap_or_default();
         assert!(
             !c.offers[idx].stands && why.contains("has it as its own part already"),
             "{reference}: {why}"

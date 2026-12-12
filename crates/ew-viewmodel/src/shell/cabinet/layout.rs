@@ -346,7 +346,7 @@ impl Area<State> {
     /// Refuses with `text` in the HUD and the live region (a reason in words that names devices or keys), under the
     /// static `reason_key` for the transcript.
     fn refuse_with(&mut self, text: String, reason_key: Key<'static>) -> Outcome {
-        self.tools.notice = Some(text.clone());
+        self.tools.notice = Some(crate::strings::Kept::said(text.clone()));
         self.tools.notice_sticky = false;
         self.tools.announcement = Some(text);
         Outcome::Refused {
@@ -906,7 +906,7 @@ impl Area<State> {
                 self.tools.announcement = Some(said.clone());
                 let first = ew_api::output::thing_uuid(things[0].record);
                 self.fold_nudge(first, (dx, dy), before, after);
-                self.note_status(said);
+                self.note_status(strings::Kept::said(said));
                 Outcome::Done
             }
             Outcome::Failed { message } => {
@@ -1597,7 +1597,7 @@ impl Area<State> {
             if let Some(said) = self.placed_said(id) {
                 self.tools.layout_announce = false;
                 self.tools.announcement = Some(said.clone());
-                self.note_status(said);
+                self.note_status(strings::Kept::said(said));
             }
         }
         if std::mem::take(&mut self.tools.layout_announce)

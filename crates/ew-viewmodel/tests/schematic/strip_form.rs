@@ -63,7 +63,7 @@ fn form(
             .iter()
             .map(|x| (strings::text(x.label_key), x.value.clone()))
             .collect(),
-        f.error.clone(),
+        f.error.as_ref().and_then(ew_viewmodel::strings::Kept::words),
     )
 }
 

@@ -106,7 +106,7 @@ impl Area<State> {
             ));
         }
         if let Some((row, message)) = props.error() {
-            lines.push(format!("  error \"{}\" \"{}\"", user(row), user(message)));
+            lines.push(format!("  error \"{}\" \"{}\"", user(row), user(&message)));
         }
         if let Some(c) = props.choices() {
             let texts: Vec<String> = c.items.iter().map(|(t, _)| format!("\"{}\"", user(t))).collect();

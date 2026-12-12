@@ -72,7 +72,7 @@ pub struct StartupOffer {
     /// The crash log, until it is deleted.
     pub log: Option<OfferedLog>,
     /// The refusal of the last answer (S7), shown in the offer.
-    pub refusal: Option<String>,
+    pub refusal: Option<strings::Kept>,
     /// The older logs that also ended their session and were not offered (a crash loop at start): marked offered with
     /// the offered one, so that no later start shows an older crash.
     pub earlier_logs: Vec<PathBuf>,
@@ -286,10 +286,13 @@ impl Area<State> {
     /// The window could not open the log folder: the offer says where it is (S7).
     pub fn log_folder_failed(&mut self, folder: &Path) {
         if let Some(offer) = &mut self.state_mut().onboarding.startup {
-            offer.refusal = Some(strings::format(
-                key!("startup-log-folder-failed"),
-                &[&folder.to_string_lossy()],
-            ));
+            offer.refusal = Some(
+                strings::keyed(
+                    key!("startup-log-folder-failed"),
+                    vec![folder.to_string_lossy().into_owned().into()],
+                )
+                .into(),
+            );
         }
     }
 
@@ -335,7 +338,7 @@ impl Area<State> {
         let path = project.path.clone();
         if !path.is_dir() {
             let message = strings::format(key!("startup-project-missing"), &[&path.to_string_lossy()]);
-            offer.refusal = Some(message.clone());
+            offer.refusal = Some(strings::Kept::said(message.clone()));
             return Outcome::Failed { message };
         }
         self.close_startup();

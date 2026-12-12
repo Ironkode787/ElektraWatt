@@ -518,7 +518,9 @@ fn title_block_fields_say_the_revision_rule_first_and_apply_stays_put() {
     h.get_by_label("Apply").click();
     settle(&mut h);
     let refused = match h.state().shell().dialog() {
-        Some(ew_viewmodel::shell::Dialog::Form(f)) => f.error.clone(),
+        Some(ew_viewmodel::shell::Dialog::Form(f)) => {
+            f.error.as_ref().and_then(ew_viewmodel::strings::Kept::words)
+        }
         other => panic!("{other:?}"),
     };
     let refused = refused.expect("B is refused");

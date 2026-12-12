@@ -131,8 +131,8 @@ pub(crate) fn show(ui: &mut Ui, shell: &ShellModel, just_opened: bool, events: &
             )
         };
         components::live_line(ui, &strings::format(key!("keymap-refused"), &[&what]), true);
-        for e in &refusal.errors {
-            components::live_line(ui, e, true);
+        for e in refusal.errors.iter().filter_map(strings::Kept::words) {
+            components::live_line(ui, &e, true);
         }
     }
     let rows = shell.keymap_rows();

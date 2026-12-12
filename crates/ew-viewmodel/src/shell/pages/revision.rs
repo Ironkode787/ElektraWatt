@@ -444,7 +444,7 @@ impl Area<State> {
         if self.in_revision_form()
             && let Some(Dialog::Form(f)) = &mut self.dialog
         {
-            f.error = Some(message.clone());
+            f.error = Some(strings::Kept::said(message.clone()));
         }
         Outcome::Failed { message }
     }
@@ -665,7 +665,7 @@ impl Area<State> {
             let rev = p.session.world().rev.0;
             self.markers.push(crate::shell::HistoryMarker {
                 rev,
-                text: strings::text(key!("marker-saved")).to_owned(),
+                text: strings::keyed(key!("marker-saved"), Vec::new()),
             });
         }
     }

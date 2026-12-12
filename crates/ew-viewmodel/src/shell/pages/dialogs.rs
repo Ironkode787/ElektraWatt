@@ -126,7 +126,7 @@ fn text_styles_dialog_lines(model: &Area<State>, d: &TextStylesDialog, lines: &m
             row.small.as_ref().map(|s| format!(" ({s})")).unwrap_or_default(),
         ));
     }
-    if let Some(note) = &d.note {
-        lines.push(format!("  note \"{}\"", user(note)));
+    if let Some(note) = d.note.as_ref().and_then(strings::Kept::words) {
+        lines.push(format!("  note \"{}\"", user(&note)));
     }
 }

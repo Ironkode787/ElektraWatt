@@ -124,7 +124,7 @@ pub struct PageChoice {
     /// The Pages field's text.
     pub pages: String,
     /// The refusal of the Pages field's text, shown under the field.
-    pub pages_error: Option<String>,
+    pub pages_error: Option<strings::Kept>,
     /// The current page's folio when the dialog opened.
     pub current: Option<String>,
     /// The folios of the pages selected in the Pages navigator when the dialog opened, in page order.
@@ -189,15 +189,15 @@ impl PageChoice {
 
     /// The refusal of a Pages text in words: one that does not read, one that names a report block's place, which
     /// prints nothing; `None` for any other.
-    fn parse_error(&self) -> Option<String> {
+    fn parse_error(&self) -> Option<strings::Kept> {
         if self.range != PrintRange::Pages || self.pages.trim().is_empty() {
             return None;
         }
         if PageSelection::parse(&self.pages).is_err() {
-            return Some(strings::text(key!("print-pages-error")).to_owned());
+            return Some(strings::keyed(key!("print-pages-error"), Vec::new()).into());
         }
         self.place_named()
-            .map(|folio| strings::format(key!("print-pages-place"), &[folio]))
+            .map(|folio| strings::keyed(key!("print-pages-place"), vec![folio.to_owned().into()]).into())
     }
 
     /// The parameters that give this choice to `file.export_pdf` (`range`, `sections`, `pages`): the selected pages
@@ -890,7 +890,7 @@ impl Area<State> {
             JobEnd::Done(Err(OutputError::Selection(_))) if pages => (
                 PrintBuild::Empty,
                 None,
-                Some(strings::text(key!("print-pages-error")).to_owned()),
+                Some(strings::keyed(key!("print-pages-error"), Vec::new()).into()),
             ),
             JobEnd::Done(Err(e)) => (PrintBuild::Failed(e.to_string()), None, None),
             JobEnd::Failed(cause) => (PrintBuild::Failed(cause), None, None),

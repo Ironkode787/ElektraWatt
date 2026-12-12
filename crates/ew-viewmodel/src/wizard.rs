@@ -1771,7 +1771,8 @@ pub struct Wizard {
     pub(crate) example: ExamplePage,
     preview: Option<Preview>,
     preview_rev: u64,
-    pub(crate) error: Option<String>,
+    /// The last refused edit or failed finish, worded where it is shown.
+    pub(crate) error: Option<crate::strings::Kept>,
     /// A field's text the draft refused (field, text): the field keeps showing it with [`Wizard::error`] under it, and
     /// the wizard stays on its step until the field holds a value it takes.
     pub(crate) refused: Option<(String, String)>,
@@ -1939,9 +1940,9 @@ impl Wizard {
         &self.draft
     }
 
-    /// The text of the last refused edit or failed finish, if any.
-    pub fn error(&self) -> Option<&str> {
-        self.error.as_deref()
+    /// The text of the last refused edit or failed finish in the window's language, if any.
+    pub fn error(&self) -> Option<String> {
+        self.error.as_ref().and_then(crate::strings::Kept::words)
     }
 
     /// The field whose text the draft refused, with that text (the field shows it, the error under it).

@@ -135,8 +135,8 @@ impl ImportTab {
 pub struct ImportChange {
     /// Its key in the resolutions.
     pub id: String,
-    /// The object and the field in words (`channel Q0.1 · symbol`).
-    pub text: String,
+    /// The object and the field (`channel Q0.1 · symbol`), worded where they are shown.
+    pub text: ew_api::Text,
     /// The project's value, and the file's.
     pub ours: String,
     /// The file's value.
@@ -145,8 +145,16 @@ pub struct ImportChange {
     pub state: ew_api::plc_exchange::State,
     /// The side Apply takes without a choice: `ours` or `theirs`.
     pub default: &'static str,
-    /// Why the file's value cannot be taken, in words; `None` when it can.
-    pub refused: Option<String>,
+    /// Why the file's value cannot be taken; `None` when it can.
+    pub refused: Option<strings::Kept>,
+}
+
+impl ImportChange {
+    /// Why the file's value cannot be taken, in the window's language and as a sentence of its own; `None` when it can.
+    pub fn refused_words(&self) -> Option<String> {
+        let words = self.refused.as_ref()?.words()?;
+        Some(strings::sentence_start(&words).into_owned())
+    }
 }
 
 /// One parked object of the import's preview.
@@ -154,8 +162,8 @@ pub struct ImportChange {
 pub struct ImportParked {
     /// Its ID in the file: its key in the resolutions.
     pub id: String,
-    /// Its kind and name in words.
-    pub text: String,
+    /// Its kind and name, worded where they are shown.
+    pub text: ew_api::Text,
     /// Whether several objects of the project match it (else none does).
     pub ambiguous: bool,
     /// Whether "create unplaced" applies.
@@ -172,7 +180,7 @@ pub struct PlcImportCard {
     /// Whether the file is complete (doc 10 §4.4): an object of the last exchange it lacks is removed.
     pub complete: bool,
     /// Why Apply would be refused (its prevent rules, tried on the preview), in words; `None` when it commits.
-    pub refusal: Option<String>,
+    pub refusal: Option<strings::Kept>,
     /// The `plc.apply_exchange` the preview was made of, with every option it was made with (`complete`); Apply
     /// commits it under the choices, and the file is neither read nor merged again here.
     pub apply: PreviewedCommand,
@@ -182,8 +190,8 @@ pub struct PlcImportCard {
     pub changes: Vec<ImportChange>,
     /// The conflicts.
     pub conflicts: Vec<ImportChange>,
-    /// The removed objects in words.
-    pub removed: Vec<String>,
+    /// The removed objects, worded where they are shown.
+    pub removed: Vec<ew_api::Text>,
     /// The parked objects.
     pub parking: Vec<ImportParked>,
     /// The choices: a change's key or a parked object's ID to `ours`, `theirs` or `create`.
@@ -225,13 +233,9 @@ fn plc_import_card(
     refusal: Option<&(ew_api::CmdError, Vec<String>)>,
 ) -> PlcImportCard {
     let words = |v: &Option<String>| v.clone().unwrap_or_default();
-    // Apply's refusal in the window's words; the rows of the changes it concerns say so.
-    let why = refusal.map(
-        |(e, _)| match crate::shell::tools::command_failed(e, &Value::Null) {
-            Outcome::Failed { message } => message,
-            _ => crate::shell::tools::command_error_words(e),
-        },
-    );
+    // Apply's refusal; the rows of the changes it concerns say so.
+    let why: Option<strings::Kept> =
+        refusal.map(|(e, _)| crate::shell::tools::command_error_text(e, &Value::Null).into());
     let named: &[String] = refusal.map_or(&[], |(_, changes)| changes.as_slice());
     let (conflicts, changes): (Vec<_>, Vec<_>) = import
         .plan
@@ -246,12 +250,18 @@ fn plc_import_card(
                 } else {
                     key!("refusal-plc-exchange-not-acceptable")
                 };
-                strings::sentence_start(&strings::format(key, &[&field, &c.subject])).into_owned()
+                strings::Kept::from(strings::keyed(
+                    key,
+                    vec![field.clone().into(), c.subject.clone().into()],
+                ))
             });
             let refused = refused.or_else(|| why.clone().filter(|_| named.contains(&c.id)));
             ImportChange {
                 id: c.id.clone(),
-                text: strings::format(key!("plc-import-row"), &[&c.subject, &field]),
+                text: strings::keyed(
+                    key!("plc-import-row"),
+                    vec![c.subject.clone().into(), field.into()],
+                ),
                 ours: words(&c.ours),
                 theirs: words(&c.theirs),
                 state: c.state,
@@ -264,7 +274,10 @@ fn plc_import_card(
         })
         .partition(|c| c.state == ew_api::plc_exchange::State::Conflict);
     let object = |o: &ew_api::plc_exchange::ExchangeObject, name: &str| {
-        strings::format(key!("plc-import-object"), &[&plc_object_text(o), name])
+        strings::keyed(
+            key!("plc-import-object"),
+            vec![plc_object_text(o).into(), name.to_owned().into()],
+        )
     };
     PlcImportCard {
         file,
@@ -296,19 +309,24 @@ fn plc_import_card(
     }
 }
 
-/// The kind of an exchanged object in the window's words: the text of its key (`ew_plc::object_key`).
-pub fn plc_object_text(object: &ew_api::plc_exchange::ExchangeObject) -> String {
-    strings::text(Key::run_time(ew_api::plc_exchange::object_key(object))).to_owned()
+/// The kind of an exchanged object, worded where it is shown: the text of its key (`ew_plc::object_key`).
+pub fn plc_object_text(object: &ew_api::plc_exchange::ExchangeObject) -> ew_api::Text {
+    strings::keyed(
+        Key::run_time(ew_api::plc_exchange::object_key(object)),
+        Vec::new(),
+    )
 }
 
-/// A field of an exchanged object in the window's words: the text of its key (`ew_plc::field_name`), a comment in a
-/// language with the language; a field this version does not name as it is written.
-pub fn plc_field_text(object: &ew_api::plc_exchange::ExchangeObject, field: &str) -> String {
+/// A field of an exchanged object, worded where it is shown: the text of its key (`ew_plc::field_name`), a comment in
+/// a language with the language; a field this version does not name as it is written.
+pub fn plc_field_text(object: &ew_api::plc_exchange::ExchangeObject, field: &str) -> ew_api::Text {
     use ew_api::plc_exchange::FieldName;
     match ew_api::plc_exchange::field_name(object, field) {
-        FieldName::Key(key) => strings::text(Key::run_time(key)).to_owned(),
-        FieldName::Comment(lang) => strings::format(key!("plc-field-comment-in"), &[lang]),
-        FieldName::Unknown(field) => field.to_owned(),
+        FieldName::Key(key) => strings::keyed(Key::run_time(key), Vec::new()),
+        FieldName::Comment(lang) => {
+            strings::keyed(key!("plc-field-comment-in"), vec![lang.to_owned().into()])
+        }
+        FieldName::Unknown(field) => ew_api::Text::bare(field.to_owned()),
     }
 }
 

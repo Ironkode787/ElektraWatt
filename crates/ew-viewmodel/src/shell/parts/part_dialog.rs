@@ -212,7 +212,7 @@ impl Area<State> {
         let offer = c.offers.get(i)?;
         let session = self.project_session()?;
         let Some(plan) = session.replace_plan(&c.target, &offer.pick, c.unplace) else {
-            let why = c.misfits.get(i).cloned().flatten().filter(|_| !offer.stands)?;
+            let why = c.misfit(i).filter(|_| !offer.stands)?;
             return Some(ReplaceWords {
                 stands: (false, strings::format(key!("part-replace-cannot"), &[&why])),
                 values: Vec::new(),
@@ -231,7 +231,7 @@ impl Area<State> {
             .adds()
             .then(|| self.add_words(&c.target, &offer.pick, &tag))
             .flatten();
-        let stands = match c.misfits.get(i).cloned().flatten() {
+        let stands = match c.misfit(i) {
             _ if let Some(words) = added => (true, words),
             Some(why) if !offer.stands => (false, strings::format(key!("part-replace-cannot"), &[&why])),
             _ => (

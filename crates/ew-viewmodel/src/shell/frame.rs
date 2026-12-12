@@ -54,7 +54,7 @@ pub struct Frame {
     pub(in crate::shell) dialog_gen: u64,
     /// Why the last action pressed in the open dialog did nothing, beside its buttons: the dialog's generation and
     /// the sentence. The next action that runs takes it away.
-    pub(in crate::shell) dialog_refusal: Option<(u64, String)>,
+    pub(in crate::shell) dialog_refusal: Option<(u64, strings::Kept)>,
     /// The banner [`ShellModel::run_said`](super::ShellModel::run_said) raised for a failure, and the action that
     /// failed.
     pub(in crate::shell) reported: said::Reported,
@@ -275,7 +275,7 @@ impl Frame {
         if let Some(Dialog::Form(f)) = &mut self.dialog
             && f.action == action
         {
-            f.error = Some(message.clone());
+            f.error = Some(strings::Kept::said(message.clone()));
         }
         Outcome::Failed { message }
     }

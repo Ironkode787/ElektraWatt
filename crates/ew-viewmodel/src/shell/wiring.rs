@@ -57,8 +57,8 @@ impl Frame {
     }
 
     /// The text of a canvas key the host refused, shown in place of the tool's hint until the next canvas input.
-    pub fn tool_notice(&self) -> Option<&str> {
-        self.tools.notice.as_deref()
+    pub fn tool_notice(&self) -> Option<String> {
+        self.tools.notice.as_ref().and_then(crate::strings::Kept::words)
     }
 }
 
@@ -1173,19 +1173,19 @@ impl Whole {
                 GripMove::Sideways => key!("status-handle-moves-sideways"),
                 _ => key!("status-handle-moves-up-down"),
             };
-            self.note_status(strings::text(note).to_owned());
+            self.note_status(strings::keyed(note, Vec::new()).into());
             return Outcome::Done;
         }
         let moved = moved_part(&line, part, steps, grid).filter(|m| *m != line);
         let (Some(moved), Some(at)) = (moved, handle_at(&line, part)) else {
-            self.note_status(strings::text(key!("status-handle-cannot-move")).to_owned());
+            self.note_status(strings::keyed(key!("status-handle-cannot-move"), Vec::new()).into());
             return Outcome::Done;
         };
         let out = self.commit_from_host(&route_command(wire, &moved));
         // A route the page refuses (an end off its point, a corner no longer square) moves nothing and says why.
         if let Outcome::Failed { message } = &out {
             let note = strings::format(key!("status-handle-refused"), &[message]);
-            self.note_status(note);
+            self.note_status(strings::Kept::said(note));
             return Outcome::Done;
         }
         if out == Outcome::Done {

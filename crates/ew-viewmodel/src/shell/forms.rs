@@ -110,8 +110,8 @@ pub struct FormDialog {
     pub ok_key: Key<'static>,
     /// The fields in order.
     pub fields: Vec<FormField>,
-    /// What the last attempt was refused with, shown under the fields.
-    pub error: Option<String>,
+    /// What the last attempt was refused with, shown under the fields ([`strings::Kept::words`]).
+    pub error: Option<strings::Kept>,
     /// The table under the fields (Save as macro's value sets), `None` for a form without one.
     pub table: Option<FormTable>,
 }
@@ -333,7 +333,7 @@ pub(in crate::shell) fn retype(
             .map(|r| (r.key.clone(), r.cells.first().cloned().unwrap_or_default()))
             .collect();
         if let Some(message) = coreless(&cores, &rows) {
-            form.error = Some(message);
+            form.error = Some(message.into());
         }
     }
 }
@@ -344,18 +344,18 @@ pub(in crate::shell) fn retype(
 pub(in crate::shell) fn coreless(
     cores: &[ew_api::window::TypeCore],
     rows: &[(String, String)],
-) -> Option<String> {
+) -> Option<ew_api::Text> {
     let (wire, _) = rows.iter().find(|(_, core)| core.trim().is_empty())?;
     let free_green_yellow = cores
         .iter()
         .filter(|c| !rows.iter().any(|(_, core)| core.trim() == c.core))
         .any(ew_api::window::TypeCore::green_yellow);
     Some(if free_green_yellow {
-        strings::format(key!("error-cable-wire-no-core-pe"), &[wire])
+        strings::keyed(key!("error-cable-wire-no-core-pe"), vec![wire.clone().into()])
     } else {
-        strings::format(
+        strings::keyed(
             key!("error-cable-wire-no-core"),
-            &[wire, &cores.len().to_string()],
+            vec![wire.clone().into(), cores.len().to_string().into()],
         )
     })
 }
@@ -532,13 +532,13 @@ const NEXT_STEPS: [(Key<'static>, Key<'static>); 3] = [
 ];
 
 /// The text a refused form shows: the reason, and what to do next where [`NEXT_STEPS`] has it.
-fn refusal_text(reason: &ew_api::Text) -> String {
+fn refusal_text(reason: &ew_api::Text) -> ew_api::Text {
     match NEXT_STEPS.iter().find(|(r, _)| reason == r) {
-        Some(&(_, step)) => strings::format(
+        Some(&(_, step)) => strings::keyed(
             key!("form-refused-step"),
-            &[&strings::render(reason), strings::text(step)],
+            vec![reason.clone().into(), strings::keyed(step, Vec::new()).into()],
         ),
-        None => strings::render(reason),
+        None => reason.clone(),
     }
 }
 
@@ -790,7 +790,7 @@ impl Whole {
             && let Some(Dialog::Form(f)) = &mut self.dialog
             && f.action == action
         {
-            f.error = Some(refusal_text(reason_key));
+            f.error = Some(refusal_text(reason_key).into());
         }
         // The project closed under the open dialog: nothing is left to create in.
         if matches!(out, Outcome::Refused { .. }) && !self.has_project() {
@@ -888,7 +888,10 @@ mod tests {
     /// language.
     #[test]
     fn a_refused_form_names_the_next_step() {
-        let texts = || [key!("reason-read-only"), key!("reason-no-page")].map(|k| refusal_text(&k.into()));
+        let texts = || {
+            [key!("reason-read-only"), key!("reason-no-page")]
+                .map(|k| strings::render(&refusal_text(&k.into())))
+        };
         assert_eq!(
             texts(),
             [

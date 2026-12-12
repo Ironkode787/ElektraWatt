@@ -805,7 +805,7 @@ impl PropertiesPane {
         }
         if selected && !props.notes().is_empty() {
             for n in props.notes() {
-                ui.label(RichText::new(strings::format(key!("props-notes"), &[n])).small());
+                ui.label(RichText::new(strings::format(key!("props-notes"), &[&n])).small());
             }
         }
     }

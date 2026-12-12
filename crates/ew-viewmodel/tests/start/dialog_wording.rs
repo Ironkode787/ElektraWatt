@@ -53,7 +53,7 @@ fn every_dialog(tmp: &Tmp) -> (ShellModel, Vec<Dialog>) {
             transactions: 2,
             base_matches: true,
             last_change_ms: 0,
-            failed: Some("the journal could not be replayed".into()),
+            failed: Some(ew_viewmodel::key!("recovery-failed-replay")),
         },
         // Quitting with an unsaved symbol draft.
         Dialog::ConfirmDiscard {
@@ -219,6 +219,54 @@ fn every_dialog_has_one_primary_never_destructive_and_asks_with_a_question_mark(
     assert!(remove.confirms_destruction());
     assert_eq!(remove.title, "Remove SW-6 from your parts library?");
     assert_eq!(remove.danger.as_ref().map(|b| b.label.as_str()), Some("Remove"));
+    shell.shutdown();
+}
+
+/// A form's refusal follows a language switch: every action whose label ends with "…" opens its form in English (the
+/// registry walked as [`every_dialog`] walks it), each field is given a text that does not read and the form is
+/// submitted, so that it says why under its fields; View ▸ Language then switches to Dutch, and the form shows what
+/// it shows when it is submitted again in Dutch, or no line where its line was the words of a failed action (worded
+/// when made, dropped on a switch). No list of the forms is kept here.
+#[test]
+fn a_forms_refusal_follows_a_language_switch() {
+    let tmp = Tmp::new("kept-switch");
+    let mut shell = tmp.sample_in(Mode::Gui, true, "101");
+    let shown = |s: &ShellModel| match s.dialog() {
+        Some(Dialog::Form(f)) => f.error.as_ref().and_then(strings::Kept::words),
+        _ => None,
+    };
+    let mut said = 0;
+    for meta in ACTIONS {
+        if !strings::text(Key::run_time(&meta.label_key())).ends_with('…') {
+            continue;
+        }
+        let _ = shell.dispatch(meta.id, &json!({}));
+        let names: Vec<String> = match shell.dialog() {
+            Some(Dialog::Form(f)) => f.fields.iter().map(|f| f.name.to_string()).collect(),
+            _ => Vec::new(),
+        };
+        for name in &names {
+            shell.set_form_field(name, "?");
+        }
+        let _ = shell.submit_form();
+        let Some(english) = shown(&shell) else {
+            back_to_rest(&mut shell);
+            continue;
+        };
+        done(&mut shell, "view.language", json!({ "value": "nl" }));
+        let switched = shown(&shell);
+        let _ = shell.submit_form();
+        let dutch = shown(&shell);
+        assert!(
+            switched.is_none() || switched == dutch,
+            "{}: “{english}” became {switched:?} on the switch; in Dutch it says {dutch:?}",
+            meta.id
+        );
+        said += 1;
+        done(&mut shell, "view.language", json!({ "value": "en" }));
+        back_to_rest(&mut shell);
+    }
+    assert!(said > 0, "a form says why it refuses");
     shell.shutdown();
 }
 

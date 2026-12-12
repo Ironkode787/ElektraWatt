@@ -233,7 +233,12 @@ fn a_project_that_is_gone_is_refused_in_words() {
             message: text.clone()
         }
     );
-    assert_eq!(shell.startup_offer().and_then(|o| o.refusal.clone()), Some(text));
+    assert_eq!(
+        shell
+            .startup_offer()
+            .and_then(|o| o.refusal.as_ref().and_then(ew_viewmodel::strings::Kept::words)),
+        Some(text)
+    );
     assert!(offer_lines(&shell).contains(&format!(
         "  error: The project is no longer at {}.",
         path.to_string_lossy()
@@ -373,7 +378,9 @@ fn open_log_folder_asks_for_the_folder_and_names_it_when_it_fails() {
         folder.to_string_lossy()
     );
     assert_eq!(
-        shell.startup_offer().and_then(|o| o.refusal.clone()),
+        shell
+            .startup_offer()
+            .and_then(|o| o.refusal.as_ref().and_then(ew_viewmodel::strings::Kept::words)),
         Some(message.clone())
     );
     assert!(offer_lines(&shell).contains(&format!("  error: {message}")));

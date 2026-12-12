@@ -399,7 +399,7 @@ impl Area<State> {
             rows,
             0,
         );
-        chooser.note = self.join_note_words(rep);
+        chooser.note = self.join_note_words(rep).map(strings::Kept::said);
         self.tools.chooser = Some(chooser);
         Outcome::Done
     }

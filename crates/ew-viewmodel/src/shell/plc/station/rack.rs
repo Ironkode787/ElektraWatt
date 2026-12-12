@@ -562,7 +562,7 @@ impl Area<State> {
     /// Writes `why` at `place` of the rack on show and fails with it.
     pub(super) fn rack_refuse(&mut self, place: Option<StationCursor>, why: String) -> Outcome {
         if let Some(tab) = self.station_tab_mut() {
-            tab.error = Some((place, why.clone()));
+            tab.error = Some((place, strings::Kept::said(why.clone())));
             self.said_at(crate::shell::said::Said::Station);
         }
         Outcome::Failed { message: why }
@@ -578,11 +578,7 @@ impl Area<State> {
         };
         let before = addresses(self);
         let out = self.run_commit(cmd);
-        let error = match &out {
-            Outcome::Done => None,
-            Outcome::Failed { message } => Some(message.clone()),
-            Outcome::Refused { reason: reason_key } => Some(strings::render(reason_key)),
-        };
+        let error = strings::Kept::of(&out);
         let after = addresses(self);
         let moved = out == Outcome::Done
             && before
@@ -591,7 +587,7 @@ impl Area<State> {
         if let Some(tab) = self.station_tab_mut() {
             let said = error.is_some();
             tab.error = error.map(|e| (place, e));
-            tab.note = moved.then(|| strings::text(key!("rack-addresses-moved")).to_owned());
+            tab.note = moved.then(|| strings::keyed(key!("rack-addresses-moved"), Vec::new()).into());
             if said {
                 self.said_at(crate::shell::said::Said::Station);
             }

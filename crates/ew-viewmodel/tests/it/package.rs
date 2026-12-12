@@ -325,7 +325,7 @@ fn the_dialog_comes_back_after_a_fix_without_the_finding_it_mended() {
         package(&s)
             .findings
             .iter()
-            .map(|f| f.message.clone())
+            .map(|f| f.message())
             .collect::<Vec<_>>()
     );
     assert!(package(&s).left_out().contains(&"drilling"));

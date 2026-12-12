@@ -90,7 +90,7 @@ fn an_interruption_point_past_the_frame_is_refused_in_words() {
     let _ = s.dispatch("canvas.activate", &json!({}));
     assert_eq!(s.revision(), rev, "nothing placed");
     assert_eq!(
-        s.tool_notice(),
+        s.tool_notice().as_deref(),
         Some("It would stand past the edge of the page's drawing area there; place it further in")
     );
     cursor(&mut s, (area[2] - 20_000_000, out.1));

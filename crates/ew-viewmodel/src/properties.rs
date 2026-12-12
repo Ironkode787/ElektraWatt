@@ -273,11 +273,11 @@ pub struct PropertiesState {
     pub(crate) key: Option<SheetKey>,
     pub(crate) row: Option<String>,
     pub(crate) edit: Option<EditBuffer>,
-    pub(crate) error: Option<(String, String)>,
+    pub(crate) error: Option<(String, crate::strings::Kept)>,
     pub(crate) choices: Option<Choices>,
     pub(crate) popup: Option<Popup>,
     pub(crate) card: Option<Card>,
-    pub(crate) notes: Vec<String>,
+    pub(crate) notes: Vec<crate::strings::Kept>,
     /// `props.project` shows the project record until the selection changes or another page shows (the selection's
     /// generation and the page on show then).
     pub(crate) project_mode: Option<(u64, Option<PageId>)>,
@@ -342,15 +342,14 @@ impl PropertiesState {
     /// Shows `message` as the error under the row `row`, starting with a capital: the line stands on its own under the
     /// row, and the commands' texts are lowercase ([`crate::strings::sentence_start`]).
     pub(crate) fn set_error(&mut self, row: impl Into<String>, message: impl AsRef<str>) {
-        self.error = Some((
-            row.into(),
-            crate::strings::sentence_start(message.as_ref()).into_owned(),
-        ));
+        self.error = Some((row.into(), crate::strings::Kept::said(message.as_ref())));
     }
 
-    /// The error under a field: (row key, message).
-    pub fn error(&self) -> Option<(&str, &str)> {
-        self.error.as_ref().map(|(r, m)| (r.as_str(), m.as_str()))
+    /// The error under a field in the window's language: (row key, message).
+    pub fn error(&self) -> Option<(&str, String)> {
+        let (row, message) = self.error.as_ref()?;
+        let words = message.words()?;
+        Some((row.as_str(), crate::strings::sentence_start(&words).into_owned()))
     }
 
     /// The proposal of a refused tag-letter edit, if any.
@@ -373,9 +372,12 @@ impl PropertiesState {
         self.card.as_ref()
     }
 
-    /// The notes of the last commit (confusable code points, an alias that resolved a node).
-    pub fn notes(&self) -> &[String] {
-        &self.notes
+    /// The notes of the last commit (confusable code points, an alias that resolved a node) in the window's language.
+    pub fn notes(&self) -> Vec<String> {
+        self.notes
+            .iter()
+            .filter_map(crate::strings::Kept::words)
+            .collect()
     }
 
     /// The text of the filter field; `Whole::properties_filter` is the filter in force.

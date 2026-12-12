@@ -145,7 +145,7 @@ pub struct TextStylesDialog {
     /// The style the page opened at (a finding's style): it is marked and scrolled to.
     pub focus: Option<String>,
     /// The line after the last change: what changed, or why it did not.
-    pub note: Option<String>,
+    pub note: Option<strings::Kept>,
 }
 
 /// Where a style prints, in words: a built-in style's `text-styles-prints-<key>`, an imported or a project's own style
@@ -256,7 +256,7 @@ impl Area<State> {
 
     /// Writes `styles` (style key → the style it prints as) into the project's text styles in one step, every other
     /// entry kept; `done` is the note the page shows after it.
-    fn commit_text_styles(&mut self, styles: &[EffectiveStyle], done: String) -> Outcome {
+    fn commit_text_styles(&mut self, styles: &[EffectiveStyle], done: strings::Kept) -> Outcome {
         let p = or_return!(crate::shell::gated(&self.project));
         let mut value = p.session.query().project().settings.text_styles.clone();
         for s in styles {
@@ -279,7 +279,7 @@ impl Area<State> {
     }
 
     /// Commits `cmd` in one step; the page's note is `done`, or why it did not commit.
-    fn commit_noted(&mut self, cmd: &dyn ew_api::DynCommand, done: Option<String>) -> Outcome {
+    fn commit_noted(&mut self, cmd: &dyn ew_api::DynCommand, done: Option<strings::Kept>) -> Outcome {
         let out = self.run_commit(cmd);
         // What the change did besides (a bus symbol drawn in the new sizes, its bus lines following): a toast with Undo.
         if out == Outcome::Done && !self.tools.commit_notices.is_empty() {
@@ -288,7 +288,7 @@ impl Area<State> {
         }
         let note = match &out {
             Outcome::Done => done,
-            Outcome::Failed { message } => Some(message.clone()),
+            Outcome::Failed { message } => Some(strings::Kept::said(message.clone())),
             _ => None,
         };
         if let Some(Dialog::Pages(PagesDialog::TextStyles(d))) = &mut self.dialog {
@@ -446,13 +446,13 @@ impl Area<State> {
                 &face_words(&style.face),
             ],
         );
-        self.commit_text_styles(&[style], note)
+        self.commit_text_styles(&[style], strings::Kept::said(note))
     }
 
     /// The page's note `message`, as the refusal of the change.
     fn text_styles_refused(&mut self, message: String) -> Outcome {
         if let Some(Dialog::Pages(PagesDialog::TextStyles(d))) = &mut self.dialog {
-            d.note = Some(message.clone());
+            d.note = Some(strings::Kept::said(message.clone()));
         }
         Outcome::Failed { message }
     }
@@ -473,14 +473,14 @@ impl Area<State> {
                 .collect(),
         };
         let note = match &key {
-            Some(k) => strings::format(
+            Some(k) => strings::Kept::said(strings::format(
                 key!("text-styles-note-reset"),
                 &[&ew_api::checks::messages::text_style_name(
                     k,
                     strings::rule_language(),
                 )],
-            ),
-            None => strings::text(key!("text-styles-note-reset-all")).to_owned(),
+            )),
+            None => strings::keyed(key!("text-styles-note-reset-all"), Vec::new()).into(),
         };
         self.commit_text_styles(&styles, note)
     }
@@ -498,7 +498,7 @@ impl Area<State> {
                 .collect();
         self.commit_text_styles(
             &styles,
-            strings::text(key!("text-styles-note-standard")).to_owned(),
+            strings::keyed(key!("text-styles-note-standard"), Vec::new()).into(),
         )
     }
 }
