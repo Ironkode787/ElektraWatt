@@ -294,3 +294,28 @@ fn a_station_with_pins_of_its_own_keeps_them_and_their_clamps_on_save() {
     let opened = s.part_draft(copy_of(&s, "RIO-16")).expect("its sheet");
     assert_eq!(pin_rows(&opened), before, "the part reads as the sheet showed it");
 }
+
+/// A value the sheet refuses says why, not the value alone: a number of levels out of range, a kind of piece that
+/// is none, and a pin's name that is no name (by the identifier's own reason).
+#[test]
+fn a_refused_value_on_the_sheet_says_why() {
+    let tmp = ew_testdir::Tmp::new("part-pins-why");
+    let s = project(&tmp.0);
+    let words = |r: Result<(), PartDraftError>| match r {
+        Err(PartDraftError::Field(m)) => m.text.english(),
+        other => panic!("{other:?}"),
+    };
+    let mut t = sheet(&s, "terminal", "T-WHY");
+    let most = ew_api::part_pieces::MOST_LEVELS;
+    assert_eq!(
+        words(s.set_draft_field(&mut t, "levels", "99")),
+        format!("“99” is no number of levels from 1 to {most}")
+    );
+    let mut d = contactor(&s, "K-WHY", true);
+    assert_eq!(
+        words(s.set_draft_field(&mut d, "pieces[0].what", "nonsense")),
+        "“nonsense” is not one of the kinds of piece"
+    );
+    let why = words(s.set_draft_field(&mut d, "pieces[0].pins[0]", "A\u{7}1"));
+    assert!(!why.is_empty() && !why.contains("A\u{7}1"), "{why}");
+}

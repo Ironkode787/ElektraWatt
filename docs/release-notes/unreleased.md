@@ -125,3 +125,5 @@ change here.
 - `api-break`: `ew_format::Access::Refuse` carries a typed `ew_format::Refusal`, and the store's `OpenError::Refused` holds it.
 - `text-change`: an EPLAN symbol or parts file over one of the reader's bounds says which limit it passed and its value (the XML depth, the archive entry count, the expansion ratio, the graphics per import…), instead of "the supported size or complexity"; a split ZIP archive is refused as damaged, not as too large.
 - `api-add`: `ew_import_eplan::limit_of` names the limit of a bound's refusal; `LimitWhat` gains `SymbolGraphics`, `ReadGraphics` and `Symbols`.
+- `text-change`: Find's "not replaced" reasons read in the window's language and say what to do ("a copy of a library part: update it from the library"); a value a part's sheet refuses says why (a number of levels out of range, a kind of piece or a pin's role that is none, a symbol no library holds, a name that is no name) instead of repeating the value or the program's English.
+- `api-break`: `FindHit::replaceable` is `Result<(), Text>`, worded when shown.

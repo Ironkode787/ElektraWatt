@@ -468,7 +468,7 @@ impl Session {
         if !CABLE_MARKINGS.contains(&rows.marking.as_str()) {
             out.push(message(
                 "cable.marking",
-                key!("error-part-value"),
+                key!("error-part-cable-marking"),
                 &[&rows.marking],
             ));
         }

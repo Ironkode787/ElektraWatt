@@ -433,9 +433,8 @@ impl Session {
             .iter()
             .position(|(from, _)| *from == held[0].id.as_uuid())
             .map_or_else(|| (held[0].id.as_uuid(), tos[0]), |i| moves.remove(i));
-        let command = AnyCommand::of(&keep_command(first, &moves, copies)).map_err(|e| {
-            PartDraftError::Field(message("part", key!("error-part-value"), &[&e.to_string()]))
-        })?;
+        let command = AnyCommand::of(&keep_command(first, &moves, copies))
+            .map_err(|_| PartDraftError::Field(crate::part_editor::said("part", text!("error-part-internal"))))?;
         Ok(KeptParts {
             command,
             with: kept.with.into_iter().map(|(_, w)| w).collect(),

@@ -477,7 +477,7 @@ fn find_lines(model: &Whole, lines: &mut Vec<String>) {
             ));
             match (&hit.after, &hit.replaceable) {
                 (Some(after), _) => l.push_str(&format!(" -> \"{}\"", user(after))),
-                (None, Err(why)) => l.push_str(&format!(" read-only \"{}\"", user(why))),
+                (None, Err(why)) => l.push_str(&format!(" read-only \"{}\"", user(&strings::render(why)))),
                 (None, Ok(())) => {}
             }
             lines.push(l);

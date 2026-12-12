@@ -238,6 +238,13 @@ find-field-part-number = Part number
 find-error-regex = The regular expression cannot be used: check its brackets, repeats and escapes, or make it simpler
 find-error-too-long = The regular expression is longer than { $p0 } characters
 find-error-no-page = No page has the folio { $p0 }
+find-fixed-frozen-tail = the tag shown does not end with its frozen text
+find-fixed-derived = the tag is derived: change the numbering or freeze the tag
+find-fixed-quantity = a quantity: edit it in Properties
+find-fixed-library-copy = a copy of a library part: update it from the library
+find-fixed-prefix = the match reaches into the structure prefix or the :cp suffix: change the structure
+find-fixed-key = the match reaches into the property's key: edit it in Properties
+find-fixed-merge = the replacement would merge with the part of the text that is not stored: edit it in Properties
 
 # A cell whose row has no record of the column's kind (a CP-only potential's definition cells).
 table-no-record = no record of this kind
@@ -339,7 +346,14 @@ error-part-piece-half-named = Piece { $p0 } has { $p1 } of its { $p2 } pins name
 error-part-manufacturer = No manufacturer is called “{ $p0 }”; choose one from the list
 error-part-kind = “{ $p0 }” is not a part kind
 error-part-category = A category has three levels: category/group/definition
-error-part-value = { $p0 }
+error-part-internal = An internal error stopped the change of the part; nothing was changed
+error-part-bus-symbol = No library holds the symbol “{ $p0 }”
+error-part-bus-symbol-library = The library of the symbol “{ $p0 }” cannot be read
+error-part-cable-marking = “{ $p0 }” is not one of the ways a cable’s cores are marked
+error-part-levels = “{ $p0 }” is no number of levels from 1 to { $p1 }
+error-part-piece-what = “{ $p0 }” is not one of the kinds of piece
+error-part-piece-symbol = “{ $p0 }” is not one of the symbols of this kind of piece
+error-part-pin-role = “{ $p0 }” is not one of the roles of a pin
 error-part-field = A part's sheet has no field { $p0 }
 # A new part and its bus interfaces, made in the part editor (Edit ▸ New part…).
 error-part-bus-interface = An interface needs a name, such as X1 or DP

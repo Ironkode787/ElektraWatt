@@ -307,8 +307,8 @@ impl Session {
                     ))
                 })
                 .transpose()
-                .map_err(|e| {
-                    let words = message("part", key!("error-part-value"), &[&e.to_string()]);
+                .map_err(|_| {
+                    let words = crate::part_editor::said("part", text!("error-part-internal"));
                     (0, PartDraftError::Field(words))
                 })?;
             (None, command)

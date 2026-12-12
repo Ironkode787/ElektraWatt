@@ -274,7 +274,7 @@ fn check_bus_member(field: &str, m: &str, t: &str) -> Result<(), DraftMessage> {
     let ident = |t: &str| {
         Ident::from_input(t)
             .map(|_| ())
-            .map_err(|e| message(field, key!("error-part-value"), &[&e.to_string()]))
+            .map_err(|e| said(field, crate::ident_error_text(&e)))
     };
     match m {
         "interface" if t.is_empty() => Err(message(field, key!("error-part-bus-interface"), &[])),
@@ -1231,7 +1231,7 @@ impl Session {
             }
             let kept = draft.original.bus_symbol.as_ref().map(symbol_address);
             if !t.is_empty() && kept.as_deref() != Some(t) && self.library_symbol_ref(t).is_none() {
-                let m = message(field, key!("error-part-value"), &[t]);
+                let m = message(field, key!("error-part-bus-symbol"), &[t]);
                 draft.set_message(field, Some(m.clone()));
                 return Err(PartDraftError::Field(m));
             }
@@ -1480,16 +1480,12 @@ impl Session {
                 None
             } else {
                 let r = self.library_symbol_ref(named).ok_or_else(|| {
-                    PartDraftError::Field(message("bus_symbol", key!("error-part-value"), &[named]))
+                    PartDraftError::Field(message("bus_symbol", key!("error-part-bus-symbol"), &[named]))
                 })?;
                 let held = self.query().parts().contains(Id::from_uuid(draft.copy));
                 if held {
-                    let copies = self.closure_docs(std::slice::from_ref(&r)).map_err(|e| {
-                        PartDraftError::Field(message(
-                            "bus_symbol",
-                            key!("error-part-value"),
-                            &[&e.to_string()],
-                        ))
+                    let copies = self.closure_docs(std::slice::from_ref(&r)).map_err(|_| {
+                        PartDraftError::Field(message("bus_symbol", key!("error-part-bus-symbol-library"), &[named]))
                     })?;
                     docs.extend(copies.iter().filter_map(|d| serde_json::to_value(d).ok()));
                 }
@@ -1569,7 +1565,7 @@ impl Session {
             redraw: self.box_redraws(draft.copy, &draft.original, &part),
         };
         AnyCommand::of(&cmd)
-            .map_err(|e| PartDraftError::Field(message("part", key!("error-part-value"), &[&e.to_string()])))
+            .map_err(|_| PartDraftError::Field(said("part", text!("error-part-internal"))))
     }
 
     /// [`Session::part_edit_command`] with what the card shows: the field diff, the devices that use the copy

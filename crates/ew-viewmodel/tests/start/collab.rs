@@ -894,7 +894,7 @@ fn a_project_for_a_newer_reader_says_which_format_it_needs() {
     assert_ne!(newer, manifest);
     std::fs::write(dir.join("manifest.json"), &newer).unwrap();
     let mut s = shell(&tmp);
-    let mut said = |s: &mut ShellModel| {
+    let said = |s: &mut ShellModel| {
         let failed = s.dispatch("file.open", &json!({ "dir": dir.to_string_lossy(), "read_only": true }));
         let Outcome::Failed { message } = failed else {
             panic!("{failed:?}");

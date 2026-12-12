@@ -561,9 +561,9 @@ impl Session {
         {
             return Some(Err(PartDraftError::Refused(key!("error-part-field"))));
         }
-        let bad = |why: &str| PartDraftError::Field(message(field, key!("error-part-value"), &[why]));
-        let names_ok = |s: &str| -> Result<(), String> {
-            split(s).try_for_each(|n| Ident::from_input(n).map(|_| ()).map_err(|e| e.to_string()))
+        let bad = |why: crate::Text| PartDraftError::Field(crate::part_editor::said(field, why));
+        let names_ok = |s: &str| -> Result<(), crate::Text> {
+            split(s).try_for_each(|n| Ident::from_input(n).map(|_| ()).map_err(|e| crate::ident_error_text(&e)))
         };
         let result = if field == "levels" {
             match t.parse::<usize>() {
@@ -571,7 +571,7 @@ impl Session {
                     draft.set_levels(n);
                     Ok(())
                 }
-                _ => Err(bad(t)),
+                _ => Err(bad(text!("error-part-levels", t.to_owned(), MOST_LEVELS.to_string()))),
             }
         } else if let Some(rest) = field.strip_prefix("pieces[") {
             let (i, member) = rest.split_once("].")?;
@@ -591,7 +591,7 @@ impl Session {
                         &[t],
                     )))
                 } else if let Err(why) = names_ok(t) {
-                    Err(bad(&why))
+                    Err(bad(why))
                 } else {
                     if row.pins.len() <= k {
                         row.pins.resize(k + 1, String::new());
@@ -623,12 +623,12 @@ impl Session {
                     draft.pins_from_rows();
                     Ok(())
                 }
-                "what" => Err(bad(t)),
+                "what" => Err(bad(text!("error-part-piece-what", t.to_owned()))),
                 "symbol" if symbols.iter().any(|(a, _)| a == t) => {
                     t.clone_into(&mut row.symbol);
                     Ok(())
                 }
-                "symbol" => Err(bad(t)),
+                "symbol" => Err(bad(text!("error-part-piece-symbol", t.to_owned()))),
                 // The pins as one text, joined by commas (scripts, tutorials): one name per cell.
                 "pins" => match names_ok(t) {
                     Ok(()) => {
@@ -636,7 +636,7 @@ impl Session {
                         draft.pins_from_rows();
                         Ok(())
                     }
-                    Err(why) => Err(bad(&why)),
+                    Err(why) => Err(bad(why)),
                 },
                 _ => return None,
             }
@@ -645,7 +645,7 @@ impl Session {
             let (i, member) = rest.split_once("].")?;
             let i: usize = i.parse().ok()?;
             if let Err(why) = names_ok(t) {
-                return Some(Err(bad(&why)));
+                return Some(Err(bad(why)));
             }
             let row = draft.levels.get_mut(i)?;
             match member {
@@ -794,7 +794,7 @@ impl Session {
                 let def = crate::output::starter_fndef_by_key(&row.what).ok_or_else(|| {
                     PartDraftError::Field(message(
                         &format!("pieces[{i}].what"),
-                        key!("error-part-value"),
+                        key!("error-part-piece-what"),
                         &[&row.what],
                     ))
                 })?;

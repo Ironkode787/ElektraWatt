@@ -648,18 +648,18 @@ impl Session {
         if draft.pins_from() == Some(PinsFrom::Symbol) {
             return Ok(());
         }
-        let bad = |why: String| PartDraftError::Field(message("pins", key!("error-part-value"), &[&why]));
+        let bad = |why: crate::Text| PartDraftError::Field(crate::part_editor::said("pins", why));
         let rows = draft.drawn_pins();
         if rows != pin_rows(&draft.original) {
             // A kept pin keeps what the draft gave it besides its name and role (its clamp, from the Pins table).
             let current = p.cp_pattern.clone();
             let mut pattern = Vec::with_capacity(rows.len());
             for row in &rows {
-                let designation = Ident::from_input(row.name.trim()).map_err(|e| bad(e.to_string()))?;
+                let designation = Ident::from_input(row.name.trim()).map_err(|e| bad(crate::ident_error_text(&e)))?;
                 let role = (!row.role.is_empty())
                     .then(|| serde_json::from_value(serde_json::Value::String(row.role.clone())))
                     .transpose()
-                    .map_err(|e| bad(e.to_string()))?;
+                    .map_err(|_| bad(text!("error-part-pin-role", row.role.clone())))?;
                 let cp = match current.iter().find(|c| c.idx == row.idx) {
                     Some(held) => CpData {
                         designation,
@@ -671,14 +671,14 @@ impl Session {
                             "idx": row.idx,
                             "designation": designation.as_str(),
                         }))
-                        .map_err(|e| bad(e.to_string()))?;
+                        .map_err(|_| bad(text!("error-part-internal")))?;
                         cp.potential_role = role;
                         cp
                     }
                 };
                 pattern.push(cp);
             }
-            p.cp_pattern = ew_schema::KeyedList::from_vec(pattern).map_err(|e| bad(e.to_string()))?;
+            p.cp_pattern = ew_schema::KeyedList::from_vec(pattern).map_err(|e| bad(crate::schema_error_text(&e)))?;
             let pins: Vec<u16> = p.cp_pattern.iter().map(|c| c.idx).collect();
             if p.function_template.is_empty() {
                 if !pins.is_empty()

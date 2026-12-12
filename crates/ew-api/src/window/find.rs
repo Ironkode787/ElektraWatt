@@ -103,7 +103,7 @@ pub struct FindHit {
     /// The string after the replacement, when the query has one and the hit is replaceable.
     pub after: Option<String>,
     /// Whether a replace writes this hit, else why not.
-    pub replaceable: Result<(), String>,
+    pub replaceable: Result<(), crate::Text>,
 }
 
 /// The result of [`Session::find`].
@@ -212,7 +212,7 @@ struct Candidate {
     /// The byte range of `text` a replace writes (a tag's product designation, a technical value).
     span: (usize, usize),
     /// Why a replace never writes this string.
-    fixed: Option<&'static str>,
+    fixed: Option<crate::Text>,
     target: Option<Target>,
 }
 
@@ -518,10 +518,10 @@ impl Session {
                                 c.span = (prefix.len(), prefix.len() + t.product.len());
                                 c.target = Some(Target::Frozen);
                             }
-                            None => c.fixed = Some("the displayed tag does not end with the frozen text"),
+                            None => c.fixed = Some(text!("find-fixed-frozen-tail")),
                         }
                     }
-                    _ => c.fixed = Some("derived: change the numbering or freeze the tag"),
+                    _ => c.fixed = Some(text!("find-fixed-derived")),
                 }
                 candidates.push(c);
             }
@@ -545,7 +545,7 @@ impl Session {
                             let shown = format_field_value(&FieldType::Quantity, v);
                             let text = ew_mltext::to_nfc(&format!("{key}={shown}")).into_owned();
                             let mut c = base(row_path, key!("find-field-property"), text);
-                            c.fixed = Some("a quantity: edit it in the property grid");
+                            c.fixed = Some(text!("find-fixed-quantity"));
                             candidates.push(c);
                         }
                         _ => {}
@@ -582,7 +582,7 @@ impl Session {
                     ))
                     .into_owned();
                     let mut c = base(format!("parts[{i}].part"), key!("find-field-part-number"), text);
-                    c.fixed = Some("library copy: update from library");
+                    c.fixed = Some(text!("find-fixed-library-copy"));
                     candidates.push(c);
                 }
             }
@@ -638,16 +638,13 @@ impl Session {
             if matches.is_empty() {
                 continue;
             }
-            let replaceable = match c.fixed {
-                Some(why) => Err(why.to_owned()),
+            let replaceable = match &c.fixed {
+                Some(why) => Err(why.clone()),
                 None if matches.iter().any(|((s, e), _)| *s < c.span.0 || *e > c.span.1) => {
                     Err(match c.target {
-                        Some(Target::Frozen) => {
-                            "the match reaches into the structure prefix or the :cp suffix: change the structure"
-                        }
-                        _ => "the match reaches into the key: edit it in the property grid",
-                    }
-                    .to_owned())
+                        Some(Target::Frozen) => text!("find-fixed-prefix"),
+                        _ => text!("find-fixed-key"),
+                    })
                 }
                 None => Ok(()),
             };
@@ -663,11 +660,7 @@ impl Session {
                     && a.len() >= c.span.0 + (c.text.len() - c.span.1)
                     && a.ends_with(&c.text[c.span.1..]))
             {
-                replaceable = Err(
-                    "the replacement would merge with the part of the string that is not stored: \
-                     edit it in the property grid"
-                        .to_owned(),
-                );
+                replaceable = Err(text!("find-fixed-merge"));
                 after = None;
             }
             let hit = FindHit {

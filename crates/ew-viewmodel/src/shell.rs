@@ -1927,7 +1927,8 @@ impl Whole {
         );
         let log = match CmdLog::parse(&text) {
             Ok(log) => log,
-            Err(e) => return failed(key!("error-command"), &[&e.to_string()]),
+            // The log of a kept command always reads; a fault of the program if not, the log's line kept for the log.
+            Err(_) => return failed(key!("error-command-unrecorded"), &[]),
         };
         let file = self.origin_file.clone();
         let project = or_return!(gated_mut(&mut self.project));
@@ -1978,7 +1979,9 @@ impl Whole {
             Err(CmdLogError::Reference { text: Some(why), .. }) => {
                 failed(key!("error-command"), &[&tools::rejected_words(&why)])
             }
-            Err(e) => failed(key!("error-command"), &[&e.to_string()]),
+            // A reference no record answers (a script's tag form), or a line that does not read: the reason alone.
+            Err(CmdLogError::Reference { .. }) => failed(key!("error-command-reference"), &[]),
+            Err(_) => failed(key!("error-command-unrecorded"), &[]),
         };
         if committed && outcome == Outcome::Done {
             self.record.undone.clear();

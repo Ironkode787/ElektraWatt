@@ -395,7 +395,7 @@ impl Session {
             None => AnyCommand::of(&EmbedLibraryCopies { copies }),
             Some((first, also)) => AnyCommand::of(&crate::parts::keep_command(*first, also, copies)),
         }
-        .map_err(|e| PartDraftError::Field(message("part", key!("error-part-value"), &[&e.to_string()])))?;
+        .map_err(|_| PartDraftError::Field(crate::part_editor::said("part", text!("error-part-internal"))))?;
         Ok(NewPart {
             command,
             library: Some(name),
@@ -636,9 +636,8 @@ impl Session {
             0,
             serde_json::to_value(LibDocument::Part(copy)).expect("a part has a JSON form"),
         );
-        let command = AnyCommand::of(&ImportParts { copies }).map_err(|e| {
-            PartDraftError::Field(message("part", key!("error-part-value"), &[&e.to_string()]))
-        })?;
+        let command = AnyCommand::of(&ImportParts { copies })
+            .map_err(|_| PartDraftError::Field(crate::part_editor::said("part", text!("error-part-internal"))))?;
         Ok(NewPart {
             command,
             library: None,
@@ -672,13 +671,8 @@ fn maker_named(c: &LibCopy<Manufacturer>, name: &str) -> bool {
 
 /// A new manufacturer record `name` in library `library`: item `v5(library, "manufacturer:<name>")`.
 fn new_maker(library: Uuid, name: &str) -> Result<LibCopy<Manufacturer>, PartDraftError> {
-    let key = Ident::from_input(name).map_err(|e| {
-        PartDraftError::Field(message(
-            "manufacturer",
-            key!("error-part-value"),
-            &[&e.to_string()],
-        ))
-    })?;
+    let key = Ident::from_input(name)
+        .map_err(|e| PartDraftError::Field(crate::part_editor::said("manufacturer", crate::ident_error_text(&e))))?;
     let item = v5::manufacturer_item_id(library, name);
     Ok(finish(
         LibCopy {

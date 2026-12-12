@@ -193,14 +193,27 @@ fn regex_technical_value_and_library_copy() {
         .iter()
         .find(|h| h.before == "EW-GEN-PSU-1 (Generic)")
         .expect("EW-GEN-PSU-1");
-    assert_eq!(psu.replaceable, Err("library copy: update from library".into()));
+    assert_eq!(
+        psu.replaceable.clone().map_err(|t| ew_viewmodel::strings::render(&t)),
+        Err("a copy of a library part: update it from the library".into())
+    );
     let d = shell.describe();
     assert!(
         d.contains(
-            "\"Part number\" \"EW-GEN-PSU-1 (Generic)\" read-only \"library copy: update from library\""
+            "\"Part number\" \"EW-GEN-PSU-1 (Generic)\" read-only \"a copy of a library part: update it from the library\""
         ),
         "{d}"
     );
+    // The reason is worded when it is shown: in Dutch after a switch, the results unchanged.
+    done(&mut shell, "view.language", json!({"value": "nl"}));
+    assert!(
+        shell.describe().contains(
+            "read-only \"een kopie van een bibliotheekartikel: werk deze bij vanuit de bibliotheek\""
+        ),
+        "{}",
+        shell.describe()
+    );
+    done(&mut shell, "view.language", json!({"value": "en"}));
     assert_eq!(
         refused(&mut shell, "find.replace_all", json!({})),
         "reason-find-nothing"
