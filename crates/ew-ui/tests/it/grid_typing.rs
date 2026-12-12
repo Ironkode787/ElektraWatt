@@ -113,9 +113,16 @@ fn the_plc_grids_function_text_is_typed_and_its_keys_stay_in_the_grid() {
         .iter()
         .map(|e| e.action.as_str())
         .filter(|a| {
-            !["table.", "navigator.", "ui.", "plc.rack_channel", "props.", "view.canvas_resize"]
-                .iter()
-                .any(|p| a.starts_with(p))
+            ![
+                "table.",
+                "navigator.",
+                "ui.",
+                "plc.rack_channel",
+                "props.",
+                "view.canvas_resize",
+            ]
+            .iter()
+            .any(|p| a.starts_with(p))
         })
         .collect();
     assert!(leaked.is_empty(), "keys that reached other shortcuts: {leaked:?}");

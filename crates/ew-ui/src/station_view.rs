@@ -1446,7 +1446,8 @@ fn channels(
         if let Some(target) = c.target {
             in_cell(ui, wired, |ui| {
                 ui.scope(|ui| {
-                    let link = crate::components::link(ui, egui::Link::new(small(t, c.wired.clone(), t.accent)));
+                    let link =
+                        crate::components::link(ui, egui::Link::new(small(t, c.wired.clone(), t.accent)));
                     let name = strings::format(key!("rack-channel-goto"), &[&c.wired]);
                     link.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Link, true, &name));
                     if link.clicked() {

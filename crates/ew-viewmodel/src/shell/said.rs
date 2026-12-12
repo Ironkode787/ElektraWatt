@@ -192,7 +192,9 @@ impl Whole {
             Some(Said::Row(row)) if action.is_some_and(|a| a.starts_with("props.")) && drew_row(&row) => {
                 return;
             }
-            Some(Said::Form | Said::Station | Said::Editor | Said::Toast | Said::Wizard | Said::Sheet) => return,
+            Some(Said::Form | Said::Station | Said::Editor | Said::Toast | Said::Wizard | Said::Sheet) => {
+                return;
+            }
             _ => {}
         }
         if refused {

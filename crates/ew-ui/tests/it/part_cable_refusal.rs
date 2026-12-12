@@ -38,7 +38,10 @@ fn a_refused_cable_text_shows_in_its_field() {
     ] {
         dispatch(&mut h, "parts.field", json!({"field": field, "value": text}));
         settle(&mut h);
-        assert!(refused(&h, label), "{label} typed as {text:?} is refused in the field");
+        assert!(
+            refused(&h, label),
+            "{label} typed as {text:?} is refused in the field"
+        );
     }
     h.state_mut().shell_mut().shutdown();
 }

@@ -41,9 +41,7 @@ fn under_the_banner(h: &Harness<'_, App>, text: &str) -> Vec<String> {
 /// A banner on the screen the harness shows: no control stands under it.
 #[track_caller]
 fn banner_covers_nothing(h: &mut Harness<'_, App>, what: &str) {
-    h.state_mut()
-        .shell_mut()
-        .show_banner(key!("banner-sample"), &[]);
+    h.state_mut().shell_mut().show_banner(key!("banner-sample"), &[]);
     settle(h);
     let text = h.state().shell().banner().expect("the banner shows").to_owned();
     let under = under_the_banner(h, &text);

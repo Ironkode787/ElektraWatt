@@ -179,12 +179,18 @@ fn a_narrow_sheet_wraps_no_value_by_the_character_and_overlaps_nothing() {
                 .filter(|t| t.galley.text() == word && t.galley.rows.len() > 1)
                 .map(|t| t.galley.rows.len())
                 .collect();
-            assert!(wrapped.is_empty(), "{width}: `{word}` wraps over {wrapped:?} lines");
+            assert!(
+                wrapped.is_empty(),
+                "{width}: `{word}` wraps over {wrapped:?} lines"
+            );
         }
         let rect = |label: &str| h.get_by_label_contains(label).rect();
         let note = rect("A starter part. It comes with the program");
         let own = h.get_by_label("Make my own from it").rect();
-        assert!(!own.intersects(note), "{width}: the button {own:?} over the note {note:?}");
+        assert!(
+            !own.intersects(note),
+            "{width}: the button {own:?} over the note {note:?}"
+        );
         // The heading: the topmost "EW-GEN-MCB-4" right of the list, and the chips' texts, as painted.
         let texts = support::texts(&h);
         let painted = |text: &str| {
@@ -198,7 +204,10 @@ fn a_narrow_sheet_wraps_no_value_by_the_character_and_overlaps_nothing() {
         let title = painted("EW-GEN-MCB-4");
         for chip in ["Starter part", "-101F1 uses it"] {
             let chip = painted(chip);
-            assert!(!chip.intersects(title), "{width}: the chip {chip:?} over the title {title:?}");
+            assert!(
+                !chip.intersects(title),
+                "{width}: the chip {chip:?} over the title {title:?}"
+            );
         }
         // The contents list: beside the fields at 1920, above them where the card is narrow.
         let identity = h.get_by_label("Identity section").rect();

@@ -17,7 +17,11 @@ use serde_json::json;
 fn terminal(shell: &ShellModel, n: &str) -> String {
     let nav = shell.nav(NavKind::Strips).expect("the navigator");
     let t = nav.table().expect("a table");
-    let column = t.columns.iter().position(|c| c.label == "Terminal").expect("Terminal");
+    let column = t
+        .columns
+        .iter()
+        .position(|c| c.label == "Terminal")
+        .expect("Terminal");
     nav.visible()
         .iter()
         .map(|r| &t.nodes[r.node as usize])
@@ -46,7 +50,11 @@ fn a_table_card_is_named_by_its_gesture_and_a_refusal_reads_as_a_sentence() {
     let tmp = Tmp::new("table-card-names");
     let mut shell = tmp.sample_in(Mode::Headless, true, "102");
     done(&mut shell, "navigator.show", json!({"kind": "strips"}));
-    done(&mut shell, "navigator.table", json!({"kind": "strips", "on": true}));
+    done(
+        &mut shell,
+        "navigator.table",
+        json!({"kind": "strips", "on": true}),
+    );
     done(
         &mut shell,
         "navigator.filter",
@@ -55,8 +63,16 @@ fn a_table_card_is_named_by_its_gesture_and_a_refusal_reads_as_a_sentence() {
     // The Side 1 column is derived, so no cell of it can be set, filled or cleared (the Strip column would be a key
     // column, whose Delete deletes the rows).
     let state = {
-        let t = shell.nav(NavKind::Strips).and_then(|n| n.table()).expect("a table");
-        t.columns.iter().find(|c| c.label == "Side 1 (clamp a)").expect("Side 1").key.clone()
+        let t = shell
+            .nav(NavKind::Strips)
+            .and_then(|n| n.table())
+            .expect("a table");
+        t.columns
+            .iter()
+            .find(|c| c.label == "Side 1 (clamp a)")
+            .expect("Side 1")
+            .key
+            .clone()
     };
     let (first, second) = (terminal(&shell, "2"), terminal(&shell, "3"));
     done(
@@ -66,7 +82,12 @@ fn a_table_card_is_named_by_its_gesture_and_a_refusal_reads_as_a_sentence() {
     );
     let gestures = [
         ("table.fill_down", json!({}), "Fill down", "Omlaag vullen"),
-        ("table.pattern_fill", json!({"pattern": "x"}), "Pattern fill", "Patroon vullen"),
+        (
+            "table.pattern_fill",
+            json!({"pattern": "x"}),
+            "Pattern fill",
+            "Patroon vullen",
+        ),
         ("table.clear", json!({}), "Clear", "Wissen"),
         ("table.paste", json!({"text": "x"}), "Paste", "Plakken"),
     ];

@@ -2401,9 +2401,15 @@ mod tests {
         use crate::theme::{Density, Theme, tokens};
         let t = tokens(Theme::Light, Density::Comfortable);
         // Short labels: the floor. A long label: its width, up to the cap; its widest word, up to half the row.
-        assert_eq!(super::label_column(&t, 600.0, (40.0, 40.0), &[]), t.size_property_label);
+        assert_eq!(
+            super::label_column(&t, 600.0, (40.0, 40.0), &[]),
+            t.size_property_label
+        );
         assert_eq!(super::label_column(&t, 600.0, (150.0, 150.0), &[]), 150.0);
-        assert_eq!(super::label_column(&t, 600.0, (400.0, 100.0), &[]), 600.0 * super::LABEL_CAP);
+        assert_eq!(
+            super::label_column(&t, 600.0, (400.0, 100.0), &[]),
+            600.0 * super::LABEL_CAP
+        );
         assert_eq!(super::label_column(&t, 600.0, (400.0, 280.0), &[]), 280.0);
         assert_eq!(super::label_column(&t, 600.0, (400.0, 400.0), &[]), 300.0);
         assert_eq!(
@@ -2436,10 +2442,7 @@ mod tests {
         // A long description whose first word fits beside the labels: the labels keep their width.
         assert_eq!(super::label_column(&t, row, want, &[tag, (900.0, 70.0)]), labels);
         // A single word too wide even at the least label width takes nothing from them.
-        assert_eq!(
-            super::label_column(&t, row, want, &[tag, (900.0, 900.0)]),
-            labels
-        );
+        assert_eq!(super::label_column(&t, row, want, &[tag, (900.0, 900.0)]), labels);
         // A short value that fits beside the labels changes nothing.
         assert_eq!(super::label_column(&t, row, want, &[(90.0, 40.0)]), labels);
         // At 1920 (a 455-point row) the same part number fits beside the labels' own width.

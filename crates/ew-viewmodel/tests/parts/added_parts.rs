@@ -439,7 +439,11 @@ fn replace_part_on_a_row_changes_that_use_alone_on_every_kind_of_device() {
         assert_eq!(button.disabled.as_deref(), Some(said.as_str()), "{reference}");
         if let Some(fits) = (0..on_it.offers.len()).find(|i| on_it.offers[*i].stands) {
             on_it.cursor = Some(fits);
-            assert_eq!(grey(on_it).disabled, None, "{reference}: a part that can stand there");
+            assert_eq!(
+                grey(on_it).disabled,
+                None,
+                "{reference}: a part that can stand there"
+            );
         }
         match s.dispatch("part.pick", &json!({"index": idx + 1})) {
             Outcome::Failed { message } => assert!(

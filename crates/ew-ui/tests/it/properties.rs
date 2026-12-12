@@ -565,7 +565,10 @@ fn property_rows_are_left_aligned_with_one_word_chips() {
                 let depth = tokens.space_3 * f32::from(v.row.depth.saturating_sub(base)).min(6.0);
                 let label = row_label(v.section, v.row);
                 need = need.max(depth + width(&label));
-                word = label.split_whitespace().map(|w| depth + width(w)).fold(word, f32::max);
+                word = label
+                    .split_whitespace()
+                    .map(|w| depth + width(w))
+                    .fold(word, f32::max);
             }
         }
         (need, word)
@@ -1202,7 +1205,10 @@ fn the_label_column_does_not_move_while_a_topic_opens() {
                 settle(&mut h);
                 settle(&mut h);
                 let edges = value_edges(&h);
-                assert!(edges.len() > 3, "{language} {size:?}: rows with values: {edges:?}");
+                assert!(
+                    edges.len() > 3,
+                    "{language} {size:?}: rows with values: {edges:?}"
+                );
                 let first = edges[0].0;
                 assert!(
                     edges.iter().all(|(x, _)| (x - first).abs() < 0.5),
@@ -1212,13 +1218,19 @@ fn the_label_column_does_not_move_while_a_topic_opens() {
                     let cut = texts_in_row(&h, label)
                         .into_iter()
                         .any(|(text, elided)| elided && text == *label);
-                    assert!(!cut, "{language} {size:?} More {expanded}: the label `{label}` is cut");
+                    assert!(
+                        !cut,
+                        "{language} {size:?} More {expanded}: the label `{label}` is cut"
+                    );
                 }
                 if one_line && !expanded {
                     // The closed sheet fits at 1920 × 1080: nothing in a row is cut, a label stands on one line.
                     for (_, label) in &edges {
                         let cut: Vec<_> = texts_in_row(&h, label).into_iter().filter(|(_, e)| *e).collect();
-                        assert!(cut.is_empty(), "{language}: the closed sheet cuts {cut:?} in `{label}`");
+                        assert!(
+                            cut.is_empty(),
+                            "{language}: the closed sheet cuts {cut:?} in `{label}`"
+                        );
                     }
                     let line = ew_ui::theme::current(&h.ctx).size_control_inline;
                     for (_, label) in &edges {
@@ -1233,7 +1245,10 @@ fn the_label_column_does_not_move_while_a_topic_opens() {
                                     .collect::<Vec<_>>()
                             })
                             .any(|n| n.rect().height() > line + 0.5);
-                        assert!(!tall, "{language}: the label `{label}` of the closed sheet is on one line");
+                        assert!(
+                            !tall,
+                            "{language}: the label `{label}` of the closed sheet is on one line"
+                        );
                     }
                 }
                 columns.push(first);

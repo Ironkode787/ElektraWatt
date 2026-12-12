@@ -406,19 +406,25 @@ fn tab_round(h: &mut Harness<'_, App>, limit: usize) -> Vec<Stop> {
     let mut stops: Vec<Stop> = Vec::new();
     for _ in 0..limit {
         press(h, Modifiers::NONE, Key::Tab);
-        let Some((role, label, rect)) = h
-            .root()
-            .children_recursive()
-            .find(|n| n.is_focused())
-            .map(|n| (n.accesskit_node().role(), n.accesskit_node().label().unwrap_or_default(), n.rect()))
-        else {
+        let Some((role, label, rect)) = h.root().children_recursive().find(|n| n.is_focused()).map(|n| {
+            (
+                n.accesskit_node().role(),
+                n.accesskit_node().label().unwrap_or_default(),
+                n.rect(),
+            )
+        }) else {
             continue;
         };
         if stops.first().is_some_and(|s| s.label == label && s.rect == rect) {
             break;
         }
         let ring = ringed(h, rect) || ringed_near(h, rect);
-        stops.push(Stop { role, label, rect, ring });
+        stops.push(Stop {
+            role,
+            label,
+            rect,
+            ring,
+        });
     }
     stops
 }
@@ -435,8 +441,15 @@ fn every_link_and_choice_list_that_takes_tab_shows_its_ring() {
     let mut stopped = 0;
     let mut visit = |h: &mut Harness<'_, App>, surface: &str| {
         let stops = tab_round(h, 120);
-        assert!(stops.len() > 3, "{surface}: Tab stops somewhere ({} stops)", stops.len());
-        for s in stops.into_iter().filter(|s| matches!(s.role, Role::Link | Role::ComboBox)) {
+        assert!(
+            stops.len() > 3,
+            "{surface}: Tab stops somewhere ({} stops)",
+            stops.len()
+        );
+        for s in stops
+            .into_iter()
+            .filter(|s| matches!(s.role, Role::Link | Role::ComboBox))
+        {
             stopped += 1;
             if !s.ring {
                 unringed.push(format!("{surface}: {:?} `{}` at {:?}", s.role, s.label, s.rect));
@@ -485,7 +498,9 @@ fn tab_on_the_canvas_leaves_it_where_it_has_nothing_to_step() {
     press(&mut h, Modifiers::NONE, Key::Tab);
     let sent = crate::support::sent_ids(&mut h);
     assert!(
-        !sent.iter().any(|a| a == "tool.next_proposal" || a == "route.handle"),
+        !sent
+            .iter()
+            .any(|a| a == "tool.next_proposal" || a == "route.handle"),
         "no tool took Tab: {sent:?}"
     );
     assert!(
@@ -500,7 +515,10 @@ fn tab_on_the_canvas_leaves_it_where_it_has_nothing_to_step() {
     crate::support::sent(&mut h);
     press(&mut h, Modifiers::NONE, Key::Tab);
     let sent = crate::support::sent_ids(&mut h);
-    assert!(sent.iter().any(|a| a == "layout.next"), "Tab stepped the page's things: {sent:?}");
+    assert!(
+        sent.iter().any(|a| a == "layout.next"),
+        "Tab stepped the page's things: {sent:?}"
+    );
     h.state_mut().shell_mut().shutdown();
 }
 
@@ -516,13 +534,22 @@ fn f6_reaches_the_rail_and_the_status_bar() {
     settle(&mut h);
     assert_eq!(h.state().shell().focus(), Some(ew_viewmodel::shell::Focus::Rail));
     let (rail, rect) = focused(&h).expect("the rail's entry has the keyboard focus");
-    assert!(rect.right() < 140.0, "{rail} stands in the rail at the left: {rect:?}");
+    assert!(
+        rect.right() < 140.0,
+        "{rail} stands in the rail at the left: {rect:?}"
+    );
     assert!(ringed(&h, rect), "{rail} shows its ring");
     press(&mut h, Modifiers::NONE, Key::F6);
     settle(&mut h);
-    assert_eq!(h.state().shell().focus(), Some(ew_viewmodel::shell::Focus::StatusBar));
+    assert_eq!(
+        h.state().shell().focus(),
+        Some(ew_viewmodel::shell::Focus::StatusBar)
+    );
     let (field, rect) = focused(&h).expect("a field of the status bar has the keyboard focus");
-    assert!(rect.top() > h.ctx.content_rect().bottom() - 40.0, "{field} stands in the status bar: {rect:?}");
+    assert!(
+        rect.top() > h.ctx.content_rect().bottom() - 40.0,
+        "{field} stands in the status bar: {rect:?}"
+    );
     assert!(ringed(&h, rect), "{field} shows its ring");
     press(&mut h, Modifiers::SHIFT, Key::F6);
     settle(&mut h);

@@ -398,44 +398,44 @@ impl PlaceView {
                     egui::Layout::left_to_right(egui::Align::TOP)
                 },
                 |ui| {
-                if stacked {
-                    ui.horizontal_wrapped(|ui| self.contents(ui, open, &groups, true, events));
-                    ui.add_space(t.space_3);
-                } else {
-                    ui.allocate_ui_with_layout(
-                        vec2(CONTENTS_WIDTH, ui.available_height()),
-                        egui::Layout::top_down(egui::Align::Min),
-                        |ui| {
-                            ui.set_width(CONTENTS_WIDTH);
-                            ui.add_space(t.space_7);
-                            self.contents(ui, open, &groups, false, events);
-                        },
-                    );
-                    ui.add_space(t.space_4);
-                }
-                // Scroll once to the group chosen in the contents list (or opened at), then clear so a group near the
-                // bottom that cannot reach the top edge does not keep requesting repaints every frame.
-                let scroll_to = self.scroll_to.take();
-                // The field that has the focus names itself again as it is drawn (Ready for lights its features).
-                crate::parts_sheet::forget_focus(ui.ctx());
-                let sent = events.len();
-                // Each opening has a scroll of its own: a part opened anew starts at its top.
-                let min_pad = 2.0 * t.size_row;
-                let gutter = ui.spacing().scroll.bar_width + t.space_2;
-                let shown = ScrollArea::vertical()
-                    .id_salt(("parts-sheet", open.opened))
-                    .auto_shrink([false, false])
-                    .show(ui, |ui| {
-                        egui::Frame::new()
-                            .inner_margin(egui::Margin {
-                                right: crate::theme::margin_px(gutter),
-                                ..egui::Margin::ZERO
-                            })
-                            .show(ui, |ui| {
-                                ui.vertical(|ui| {
-                                    heading(ui, shell, place, open, events);
-                                    let mut anchored_top = None;
-                                    let body =
+                    if stacked {
+                        ui.horizontal_wrapped(|ui| self.contents(ui, open, &groups, true, events));
+                        ui.add_space(t.space_3);
+                    } else {
+                        ui.allocate_ui_with_layout(
+                            vec2(CONTENTS_WIDTH, ui.available_height()),
+                            egui::Layout::top_down(egui::Align::Min),
+                            |ui| {
+                                ui.set_width(CONTENTS_WIDTH);
+                                ui.add_space(t.space_7);
+                                self.contents(ui, open, &groups, false, events);
+                            },
+                        );
+                        ui.add_space(t.space_4);
+                    }
+                    // Scroll once to the group chosen in the contents list (or opened at), then clear so a group near the
+                    // bottom that cannot reach the top edge does not keep requesting repaints every frame.
+                    let scroll_to = self.scroll_to.take();
+                    // The field that has the focus names itself again as it is drawn (Ready for lights its features).
+                    crate::parts_sheet::forget_focus(ui.ctx());
+                    let sent = events.len();
+                    // Each opening has a scroll of its own: a part opened anew starts at its top.
+                    let min_pad = 2.0 * t.size_row;
+                    let gutter = ui.spacing().scroll.bar_width + t.space_2;
+                    let shown = ScrollArea::vertical()
+                        .id_salt(("parts-sheet", open.opened))
+                        .auto_shrink([false, false])
+                        .show(ui, |ui| {
+                            egui::Frame::new()
+                                .inner_margin(egui::Margin {
+                                    right: crate::theme::margin_px(gutter),
+                                    ..egui::Margin::ZERO
+                                })
+                                .show(ui, |ui| {
+                                    ui.vertical(|ui| {
+                                        heading(ui, shell, place, open, events);
+                                        let mut anchored_top = None;
+                                        let body =
                                         |ui: &mut Ui,
                                          groups: &[Group],
                                          anchored_top: &mut Option<f32>,
@@ -473,57 +473,69 @@ impl PlaceView {
                                                 });
                                             }
                                         };
-                                    // In two columns the groups between two that span both stand side by side, the first
-                                    // half on the left; a group of its own spans both.
-                                    let mut rest = &groups[..];
-                                    while !rest.is_empty() {
-                                        let side = if two {
-                                            rest.iter().take_while(|g| !spans_both_columns(open, **g)).count()
-                                        } else {
-                                            rest.len()
-                                        };
-                                        let (run, after) = rest.split_at(side.max(1));
-                                        if two && run.len() > 1 {
-                                            let half = run.len().div_ceil(2);
-                                            ui.columns(2, |cols| {
-                                                body(&mut cols[0], &run[..half], &mut anchored_top, events);
-                                                body(&mut cols[1], &run[half..], &mut anchored_top, events);
-                                            });
-                                        } else {
-                                            body(ui, run, &mut anchored_top, events);
+                                        // In two columns the groups between two that span both stand side by side, the first
+                                        // half on the left; a group of its own spans both.
+                                        let mut rest = &groups[..];
+                                        while !rest.is_empty() {
+                                            let side = if two {
+                                                rest.iter()
+                                                    .take_while(|g| !spans_both_columns(open, **g))
+                                                    .count()
+                                            } else {
+                                                rest.len()
+                                            };
+                                            let (run, after) = rest.split_at(side.max(1));
+                                            if two && run.len() > 1 {
+                                                let half = run.len().div_ceil(2);
+                                                ui.columns(2, |cols| {
+                                                    body(
+                                                        &mut cols[0],
+                                                        &run[..half],
+                                                        &mut anchored_top,
+                                                        events,
+                                                    );
+                                                    body(
+                                                        &mut cols[1],
+                                                        &run[half..],
+                                                        &mut anchored_top,
+                                                        events,
+                                                    );
+                                                });
+                                            } else {
+                                                body(ui, run, &mut anchored_top, events);
+                                            }
+                                            rest = after;
                                         }
-                                        rest = after;
-                                    }
-                                    // The foot keeps its line, empty or not, so that a message moves no field.
-                                    ui.add_space(t.space_3);
-                                    let foot = open.foot_message().map(|m| {
-                                        ew_viewmodel::shell::parts_place_state::Says {
-                                            kind: ew_viewmodel::shell::parts_place_state::SaysKind::Error,
-                                            line: m.clone(),
-                                            whole: m,
-                                        }
-                                    });
-                                    crate::parts_sheet::message_line(ui, foot.as_ref());
-                                    // Breathing room past the foot message, or runway so a late Contents link can align to the top.
-                                    let pad = anchored_top.map_or(min_pad, |top| {
-                                        (ui.clip_rect().height() - (ui.cursor().top() - top)).max(min_pad)
-                                    });
-                                    ui.add_space(pad);
-                                    keep_in_place(ui, sent, events);
-                                    pad
+                                        // The foot keeps its line, empty or not, so that a message moves no field.
+                                        ui.add_space(t.space_3);
+                                        let foot = open.foot_message().map(|m| {
+                                            ew_viewmodel::shell::parts_place_state::Says {
+                                                kind: ew_viewmodel::shell::parts_place_state::SaysKind::Error,
+                                                line: m.clone(),
+                                                whole: m,
+                                            }
+                                        });
+                                        crate::parts_sheet::message_line(ui, foot.as_ref());
+                                        // Breathing room past the foot message, or runway so a late Contents link can align to the top.
+                                        let pad = anchored_top.map_or(min_pad, |top| {
+                                            (ui.clip_rect().height() - (ui.cursor().top() - top)).max(min_pad)
+                                        });
+                                        ui.add_space(pad);
+                                        keep_in_place(ui, sent, events);
+                                        pad
+                                    })
+                                    .inner
                                 })
                                 .inner
-                            })
-                            .inner
-                    });
-                let pad = shown.inner;
-                if scroll_to.is_none()
-                    && pad > min_pad
-                    && shown.state.clamped_offset().y + shown.inner_rect.height()
-                        <= shown.content_size.y - (pad - min_pad)
-                {
-                    self.anchored_group = None;
-                }
+                        });
+                    let pad = shown.inner;
+                    if scroll_to.is_none()
+                        && pad > min_pad
+                        && shown.state.clamped_offset().y + shown.inner_rect.height()
+                            <= shown.content_size.y - (pad - min_pad)
+                    {
+                        self.anchored_group = None;
+                    }
                 },
             );
         });
@@ -554,7 +566,11 @@ impl PlaceView {
                 }
                 r
             };
-            let r = if inline { chip(ui) } else { ui.horizontal(chip).inner };
+            let r = if inline {
+                chip(ui)
+            } else {
+                ui.horizontal(chip).inner
+            };
             r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Link, true, &spoken));
             if r.clicked() {
                 self.scroll_to = Some(*g);
@@ -567,7 +583,10 @@ impl PlaceView {
                 let name = strings::text(strings::Key::run_time(g.word()));
                 let words = strings::format(key!("parts-add-group"), &[name]);
                 if ui
-                    .add(egui::Button::new(RichText::new(words).color(t.text_secondary.color32())).frame(false))
+                    .add(
+                        egui::Button::new(RichText::new(words).color(t.text_secondary.color32()))
+                            .frame(false),
+                    )
                     .clicked()
                 {
                     events.push(Event::Action("parts.row", json!({ "group": g.name() })));
@@ -715,8 +734,8 @@ fn heading(ui: &mut Ui, shell: &ShellModel, place: &PartsPlace, open: &OpenSheet
             },
         );
     };
-    let draw_chip = |ui: &mut Ui, (words, device): &(String, Option<Uuid>), events: &mut Vec<Event>| {
-        match device {
+    let draw_chip =
+        |ui: &mut Ui, (words, device): &(String, Option<Uuid>), events: &mut Vec<Event>| match device {
             Some(device) => {
                 if link_chip(ui, words).clicked() {
                     events.push(Event::Action("parts.back", json!({ "show": device.to_string() })));
@@ -725,8 +744,7 @@ fn heading(ui: &mut Ui, shell: &ShellModel, place: &PartsPlace, open: &OpenSheet
             None => {
                 components::caption_chip(ui, words);
             }
-        }
-    };
+        };
     if beside {
         ui.horizontal(|ui| {
             ui.vertical(title_lines);

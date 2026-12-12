@@ -264,7 +264,8 @@ pub(crate) fn show_left(ui: &mut Ui, shell: &ShellModel, take_focus: bool, event
     let t = theme::current(ui.ctx());
     let model: RailModel = ew_viewmodel::rail::rail(shell);
     if take_focus && let Some(b) = model.left.iter().find(|b| b.active).or(model.left.first()) {
-        ui.ctx().memory_mut(|m| m.request_focus(button_id(Side::Left, b.word)));
+        ui.ctx()
+            .memory_mut(|m| m.request_focus(button_id(Side::Left, b.word)));
     }
     let rect = ui.max_rect();
     strip(ui, &t, Side::Left, rect);

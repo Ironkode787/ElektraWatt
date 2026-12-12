@@ -391,7 +391,9 @@ impl App {
             .resizable(false)
             .show_separator_line(false)
             .frame(egui::Frame::NONE.fill(chrome))
-            .show(ui, |ui| status_bar::show(ui, &self.shell, hide_job, bar_focus, events));
+            .show(ui, |ui| {
+                status_bar::show(ui, &self.shell, hide_job, bar_focus, events)
+            });
         banner
     }
 

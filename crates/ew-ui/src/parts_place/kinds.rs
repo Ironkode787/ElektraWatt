@@ -438,9 +438,16 @@ pub(super) fn cable_section(
     }
     toggle(ui, "shield", events);
     let says = Says::refused(d, "cable.diameter");
-    save |= labelled_field(ui, &label("diameter"), d.text("cable.diameter"), false, says.as_ref(), |text| {
-        send(events, "cable.diameter", text);
-    });
+    save |= labelled_field(
+        ui,
+        &label("diameter"),
+        d.text("cable.diameter"),
+        false,
+        says.as_ref(),
+        |text| {
+            send(events, "cable.diameter", text);
+        },
+    );
     if let Some(reads) = d.cable.preview(strings::writes_decimal_comma()) {
         ui.add_space(t.space_2);
         ui.horizontal(|ui| {

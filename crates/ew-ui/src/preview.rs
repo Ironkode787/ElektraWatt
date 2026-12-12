@@ -523,11 +523,15 @@ fn card_group(
                         .size()
                         .x
                 };
-                let cells: Vec<&str> = [first.map(String::as_str), Some(middle.as_str()), last.map(String::as_str)]
-                    .into_iter()
-                    .flatten()
-                    .filter(|c| !c.is_empty())
-                    .collect();
+                let cells: Vec<&str> = [
+                    first.map(String::as_str),
+                    Some(middle.as_str()),
+                    last.map(String::as_str),
+                ]
+                .into_iter()
+                .flatten()
+                .filter(|c| !c.is_empty())
+                .collect();
                 let gaps = cells.len().saturating_sub(1) as f32 * ui.spacing().item_spacing.x;
                 if cells.iter().map(|c| width(c)).sum::<f32>() + gaps <= ui.available_width() {
                     // On one line: the first cell, the middle ones, the last at the right.
@@ -1201,7 +1205,10 @@ mod wrap_tests {
     fn frame(mut body: impl FnMut(&mut Ui, &Tokens)) {
         let ctx = egui::Context::default();
         let input = egui::RawInput {
-            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(420.0, 600.0))),
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(420.0, 600.0),
+            )),
             ..Default::default()
         };
         let mut out = ctx.run_ui(input, |ui| {
@@ -1254,7 +1261,9 @@ mod wrap_tests {
             };
             let (mut events, mut hovered) = (Vec::new(), None);
             let mut group_height = |last: String| {
-                taken(ui, |ui| card_group(ui, t, &group(last), &mut events, &mut hovered))
+                taken(ui, |ui| {
+                    card_group(ui, t, &group(last), &mut events, &mut hovered)
+                })
             };
             let short = group_height("1.2 m".to_owned());
             let long = group_height(reason());

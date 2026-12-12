@@ -141,7 +141,13 @@ impl Area<State> {
                 }
                 // A number the program words (a PLC module's Part use, by the name of the use) is typed as the number,
                 // which its reader reads.
-                (RowValue::One { json: Value::Number(n), .. }, None) if !row.words.is_empty() => n.to_string(),
+                (
+                    RowValue::One {
+                        json: Value::Number(n),
+                        ..
+                    },
+                    None,
+                ) if !row.words.is_empty() => n.to_string(),
                 // The Connection grid is edited in its words ("4 mm"), as its choices show it.
                 (RowValue::One { text, .. }, None) if row.key == GRID_ROW || row.key == STYLE_ROW => {
                     text.clone()

@@ -223,7 +223,8 @@ fn a_cable_without_a_part_offers_its_cable_types_the_misfits_greyed() {
     }
     // On the first of those that do not fit, Choose is greyed with why, over the buttons as at the right of the list.
     assert_eq!(
-        d.shell_mut().dispatch("part.search", &serde_json::json!({"fits": false})),
+        d.shell_mut()
+            .dispatch("part.search", &serde_json::json!({"fits": false})),
         Outcome::Done
     );
     shown(&mut d);
@@ -232,7 +233,10 @@ fn a_cable_without_a_part_offers_its_cable_types_the_misfits_greyed() {
     }
     let said = "It cannot stand there. no protective conductor for its PE wire";
     let seen = d.texts().iter().filter(|t| t.as_str() == said).count();
-    assert!(seen >= 2, "the reason stands at the right and over the buttons: {seen}");
+    assert!(
+        seen >= 2,
+        "the reason stands at the right and over the buttons: {seen}"
+    );
     // The cable has no length yet, a warning (not an error) whose offer opens its Length row to type it.
     d.input(&key("escape"));
     shown(&mut d);
