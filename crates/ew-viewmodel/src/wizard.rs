@@ -832,7 +832,10 @@ impl Draft {
         if let Some(why) = after.sections_refusal()
             && (key == "sections" || self.sections_refusal().is_none())
         {
-            let Some(step) = field_meta("sections").map(|f| f.step).filter(|_| key != "sections") else {
+            let Some(step) = field_meta("sections")
+                .map(|f| f.step)
+                .filter(|_| key != "sections")
+            else {
                 return Err(Refusal::Said(why));
             };
             return Err(Refusal::Said(strings::keyed(
@@ -1200,7 +1203,10 @@ impl Draft {
         let dividers = sections.iter().map(Planned::Divider);
         let blocks = self.report_layout().into_iter().map(|block| {
             let folio = block.1;
-            Planned::Block(block, sections.iter().find(|s| s.first <= folio && folio <= s.last))
+            Planned::Block(
+                block,
+                sections.iter().find(|s| s.first <= folio && folio <= s.last),
+            )
         });
         template.chain(dividers).chain(blocks).collect()
     }
@@ -1277,7 +1283,9 @@ impl Draft {
             };
             let folio = s.first.to_string();
             let what = plan.iter().find_map(|other| match other {
-                Planned::Template(f) if *f == folio => Some(strings::keyed(key!("wizard-folio-template"), Vec::new())),
+                Planned::Template(f) if *f == folio => {
+                    Some(strings::keyed(key!("wizard-folio-template"), Vec::new()))
+                }
                 Planned::Block((_, f, key), _) if *f == s.first => Some(strings::keyed(
                     key!("wizard-folio-report"),
                     vec![title(*key).into()],
@@ -1665,14 +1673,13 @@ impl Draft {
         let plan = self.plan(&sections);
         // The report pages of the plan in the section `of` (`None`: outside the sections).
         let pages = |of: Option<u16>| {
-            plan.iter()
-                .filter_map(move |p| match p {
-                    Planned::Block((_, folio, title), s) if s.map(|s| s.number) == of => Some(format!(
-                        "    {folio} {}",
-                        strings::text(*title).replace(" {n}", "")
-                    )),
-                    _ => None,
-                })
+            plan.iter().filter_map(move |p| match p {
+                Planned::Block((_, folio, title), s) if s.map(|s| s.number) == of => Some(format!(
+                    "    {folio} {}",
+                    strings::text(*title).replace(" {n}", "")
+                )),
+                _ => None,
+            })
         };
         let outside: Vec<String> = pages(None).collect();
         if !outside.is_empty() {

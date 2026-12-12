@@ -168,7 +168,11 @@ fn a_refused_choice_is_not_kept_and_the_steps_stay_free() {
     let mut h = harness_with(gui_shell(&tmp), Scripted::default(), None);
     settle(&mut h);
     crate::support::dispatch(&mut h, "tools.company_standard", json!({}));
-    for (field, value) in [("colour", "default"), ("size", "default"), ("sections", "1 3-99 Power")] {
+    for (field, value) in [
+        ("colour", "default"),
+        ("size", "default"),
+        ("sections", "1 3-99 Power"),
+    ] {
         crate::support::dispatch(&mut h, "wizard.set", json!({"field": field, "value": value}));
     }
     crate::support::dispatch(&mut h, "wizard.goto", json!({"step": 2}));
@@ -182,7 +186,10 @@ fn a_refused_choice_is_not_kept_and_the_steps_stay_free() {
     h.get_by_role_and_label(egui::Role::RadioButton, "EN 60204-1 machine")
         .click();
     settle(&mut h);
-    assert_eq!(h.state().shell().wizard().unwrap().draft().get("colour"), "default");
+    assert_eq!(
+        h.state().shell().wizard().unwrap().draft().get("colour"),
+        "default"
+    );
     assert!(picked(&h, "None") && !picked(&h, "EN 60204-1 machine"));
     assert!(
         h.query_by_label_contains("change the sections first, in step 6, Structure and sections")

@@ -245,14 +245,23 @@ fn a_section_stays_clear_of_the_front_matter_that_the_report_blocks_make() {
         sections_step.number(),
         strings::text(sections_step.title_key())
     );
-    assert!(words.contains("folio 4 or later") && words.ends_with(&go_to), "{words}");
+    assert!(
+        words.contains("folio 4 or later") && words.ends_with(&go_to),
+        "{words}"
+    );
     let words = refused_words(&mut d, "sections", "1 2-99 Power");
-    assert!(words.contains("folio 3 or later") && !words.contains(&go_to), "{words}");
+    assert!(
+        words.contains("folio 3 or later") && !words.contains(&go_to),
+        "{words}"
+    );
     // Without the report blocks there is no front matter, and the blocks cannot come back over a section; folio 1
     // is still the basic project's own page.
     d.set("report_blocks", "none").unwrap();
     let words = refused_words(&mut d, "sections", "1 1-99 Power");
-    assert!(words.contains("folio 1, where every new project already has a page"), "{words}");
+    assert!(
+        words.contains("folio 1, where every new project already has a page"),
+        "{words}"
+    );
     d.set("sections", "1 2-99 Power").unwrap();
     refused_words(&mut d, "report_blocks", "standard");
 }
@@ -268,7 +277,13 @@ fn whatever_the_sections_step_takes_create_builds() {
     starts.extend(blocks.flat_map(|(_, f, _)| [f - 1, *f, f + 1]));
     let mut specs: Vec<String> = starts
         .iter()
-        .map(|f| if *f < 100 { format!("1 {f}-99 A") } else { format!("9 {f}-999 B") })
+        .map(|f| {
+            if *f < 100 {
+                format!("1 {f}-99 A")
+            } else {
+                format!("9 {f}-999 B")
+            }
+        })
         .collect();
     specs.extend(
         [
@@ -306,7 +321,9 @@ fn whatever_the_sections_step_takes_create_builds() {
                     // A refusal is the wizard's own words, never a command's.
                     if let Some(why) = steps.iter().find_map(|(f, v)| d.set(f, v).err()) {
                         match why {
-                            Refusal::Reason(key) => assert!(key.as_str().starts_with("wizard-error-"), "{key:?}"),
+                            Refusal::Reason(key) => {
+                                assert!(key.as_str().starts_with("wizard-error-"), "{key:?}")
+                            }
                             Refusal::Said(_) => {}
                             Refusal::Logo(_) => panic!("{spec:?}: a logo refusal"),
                         }
@@ -331,7 +348,11 @@ fn whatever_the_sections_step_takes_create_builds() {
             }
         }
     }
-    assert!(failed.is_empty(), "the step took what Create refuses:\n{}", failed.join("\n"));
+    assert!(
+        failed.is_empty(),
+        "the step took what Create refuses:\n{}",
+        failed.join("\n")
+    );
     // The spread holds both kinds of draft.
     assert!(taken > 0 && refused > 0);
 }
