@@ -488,6 +488,7 @@ reason-strip-all-parts = Every terminal of the strip has a part
 error-folio-number = A folio starts with its number: "{ $p0 }" does not.
 error-page-type = "{ $p0 }" is not a page type; use one of: { $p1 }.
 error-page-grid = "{ $p0 }" is not a connection grid; use one of: { $p1 }.
+error-list-grid = A list prints on the frame of the lists, which has no connection grid: leave the grid out for a list.
 error-structure-kind = "{ $p0 }" is not a structure kind; use one of: { $p1 }.
 error-no-node = The project has no { $p0 } node "{ $p1 }".
 error-ambiguous-node = { $p0 } nodes share the designation "{ $p1 }": { $p2 }. Give the alias of one of them instead.

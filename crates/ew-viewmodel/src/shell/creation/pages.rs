@@ -24,7 +24,8 @@ impl Whole {
 
     /// `page.new {folio, type?, title?, section?, grid?, at?}`: one `page.create` with the explicit folio and the
     /// connection grid given, else the current page's, then the new page is shown; a `type` that is a list Report
-    /// block… offers makes that list from the folio as `report_block.new` does. Without a folio the dialog opens
+    /// block… offers makes that list from the folio, in the section given, as `report_block.new` does, and refuses a
+    /// grid, which a list's frame does not have. Without a folio the dialog opens
     /// with the folio proposed after the Pages row `at` the menu was opened on, else after the open page
     /// ([`Frame::new_page_proposal`]).
     pub(crate) fn act_page_new(&mut self, p: &Map<String, Value>) -> Outcome {
@@ -82,7 +83,7 @@ impl Whole {
                 if section.is_empty() && !proposed_section.is_empty() {
                     filled.insert("section".into(), Value::String(proposed_section));
                 }
-                if grid.is_empty() && !current_grid.is_empty() {
+                if grid.is_empty() && !current_grid.is_empty() && !is_list_kind(kind) {
                     filled.insert("grid".into(), Value::String(current_grid.to_owned()));
                 }
                 if self.mode == Mode::Gui {
@@ -96,12 +97,20 @@ impl Whole {
             return self.form_missing(&PAGE_NEW, p, "folio");
         }
         // A list is made as Report block… makes it: its report block from the folio, titled as given, else by its
-        // name; the section is the one that holds the folio.
+        // name, in the section given, else the one that holds the folio. It prints on the list frame, which has no
+        // connection grid: a grid given is refused, never dropped.
         if is_list_kind(&ty) {
+            if !grid.is_empty() {
+                return self.form_failed(
+                    PAGE_NEW.action,
+                    strings::text(key!("error-list-grid")).to_owned(),
+                );
+            }
             let list = Map::from_iter([
                 ("kind".to_owned(), Value::String(ty)),
                 ("folio".to_owned(), Value::String(folio)),
                 ("title".to_owned(), Value::String(title)),
+                ("section".to_owned(), Value::String(section)),
             ]);
             let out = self.act_report_block_new(&list);
             return self.form_done(PAGE_NEW.action, out);

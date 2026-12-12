@@ -279,7 +279,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     // every list page is made, and on the Page tab beside New page,
     // since a report block is put on a page (the owner looked for it there).
     with_params(
-        "kind?:text, folio?:text, title?:text",
+        "kind?:text, folio?:text, title?:text, section?:text",
         placed_also(
             place(Group::Pages, 5, CommandSize::Large, Some(key!("bar-report"))),
             placed(

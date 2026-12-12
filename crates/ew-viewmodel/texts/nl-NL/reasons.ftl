@@ -459,6 +459,7 @@ reason-strip-all-parts = Elke klem van de strook heeft een artikel
 error-folio-number = Een folio begint met zijn nummer: "{ $p0 }" niet.
 error-page-type = "{ $p0 }" is geen paginatype; gebruik een van: { $p1 }.
 error-page-grid = "{ $p0 }" is geen verbindingsraster; gebruik een van: { $p1 }.
+error-list-grid = Een lijst wordt afgedrukt op het kader van de lijsten, dat geen verbindingsraster heeft: geef voor een lijst geen raster op.
 error-structure-kind = "{ $p0 }" is geen structuursoort; gebruik een van: { $p1 }.
 error-no-node = Het project heeft geen knooppunt { $p0 } "{ $p1 }".
 error-ambiguous-node = { $p0 } knooppunten delen de aanduiding "{ $p1 }": { $p2 }. Geef in plaats daarvan de alias van een ervan.

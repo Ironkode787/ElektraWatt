@@ -1146,3 +1146,52 @@ fn new_page_makes_a_list_chosen_as_its_type() {
     assert_eq!(made.params["first_folio"], json!(after));
     shell.shutdown();
 }
+
+/// What New page… is given for a list is applied or refused in words, never dropped: the section stands, a grid is
+/// refused (a list's frame has none), and the section and grid a page's proposal put in the hidden fields are not
+/// made the list's. Choosing a list the set has already says so under Type before Create, as Report block… says it.
+#[test]
+fn new_page_applies_or_refuses_what_a_list_is_given() {
+    let tmp = Tmp::new("pagenew-list-given");
+    let mut shell = new_project(&tmp, Mode::Gui);
+    let create = json!({"cmd": "section.create", "params": {
+        "number": 9, "folio_range": [900, 999], "title": "Lists", "divider": true}});
+    done(&mut shell, "command.run", create);
+    let section_of_last = |shell: &ShellModel| {
+        let made = shell.recorded_commands().last().expect("a command").clone();
+        assert_eq!(made.cmd, "report_block.create");
+        made.params.get("section").cloned()
+    };
+    // Folio 500 is in no section; the section given puts the list in section 9.
+    done(
+        &mut shell,
+        "page.new",
+        json!({"type": "order_list", "folio": "500", "section": "9"}),
+    );
+    assert!(section_of_last(&shell).is_some(), "the section given");
+    let message = failed(
+        &mut shell,
+        "page.new",
+        json!({"type": "cut_list", "folio": "501", "grid": "mm4"}),
+    );
+    assert_eq!(message, ew_viewmodel::strings::text(key!("error-list-grid")));
+    // In the window: a folio typed, then a list chosen; the page's proposed section and grid go with the page.
+    done(&mut shell, "page.new", json!({}));
+    let grid = common::form(&shell).fields.iter().find(|f| f.name == "grid").map(|f| f.value.clone());
+    assert!(grid.is_some_and(|g| !g.is_empty()), "the open page's grid proposed");
+    shell.set_form_field("folio", "502");
+    shell.set_form_field("type", "cut_list");
+    assert_eq!(shell.submit_form(), Outcome::Done);
+    assert_eq!(section_of_last(&shell), None, "folio 502 is in no section");
+    // The order list is a page of the set: New page… says so as Report block… does.
+    done(&mut shell, "page.new", json!({}));
+    shell.set_form_field("type", "order_list");
+    let note = shell.form_note(&common::form(&shell), "type");
+    done(&mut shell, "ui.dismiss", json!({}));
+    done(&mut shell, "report_block.new", json!({}));
+    shell.set_form_field("kind", "order_list");
+    let report = shell.form_note(&common::form(&shell), "kind");
+    assert!(note.as_deref().is_some_and(|n| n.contains("500")), "{note:?}");
+    assert_eq!(note, report);
+    shell.shutdown();
+}

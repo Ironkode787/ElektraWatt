@@ -672,6 +672,14 @@ impl Whole {
                     }
                 }
             }
+            // A list hides New page's section and grid: what a page's proposal put in them is not made the list's.
+            if form.action == PAGE_NEW.action && name == "type" && super::creation::is_list_kind(value) {
+                for f in &mut form.fields {
+                    if matches!(&*f.name, "section" | "grid") {
+                        f.value.clear();
+                    }
+                }
+            }
             // New medium…'s usual medium fills its name and pressure, both still to be changed.
             if form.action == MEDIUM_NEW.action
                 && name == "preset"

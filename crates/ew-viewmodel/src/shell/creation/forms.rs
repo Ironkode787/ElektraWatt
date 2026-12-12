@@ -11,7 +11,7 @@ use super::{
 };
 use crate::key;
 use crate::shell::Frame;
-use crate::shell::forms::{FormDialog, Spec, given_flag, given_text, text_param};
+use crate::shell::forms::{Spec, given_flag, given_text, text_param};
 use crate::shell::{Dialog, Mode, Outcome, Whole, failed};
 use crate::strings;
 use crate::tools::pt2;
@@ -741,14 +741,13 @@ impl Frame {
         out.into_iter().map(|(_, folio, page)| (folio, page)).collect()
     }
 
-    /// The Report form's line under its Report field while a list of the kind chosen is already a page of the set:
-    /// where, and that Create adds another; `None` otherwise.
-    pub(in crate::shell) fn report_had_note(&self, form: &FormDialog) -> Option<String> {
-        let kind = form.fields.iter().find(|f| f.name == "kind")?.value.clone();
-        let (folio, _) = self.list_pages_of(&kind).into_iter().next()?;
+    /// The line under the field that chooses a list (Report block…'s Report, New page…'s Type) while a list of the
+    /// kind `kind` is already a page of the set: where, and that Create adds another; `None` otherwise.
+    pub(in crate::shell) fn report_had_note(&self, kind: &str) -> Option<String> {
+        let (folio, _) = self.list_pages_of(kind).into_iter().next()?;
         Some(strings::format(
             key!("form-report-had"),
-            &[&report_kind_words(&kind), &folio],
+            &[&report_kind_words(kind), &folio],
         ))
     }
 }
@@ -759,8 +758,8 @@ impl Whole {
     /// the report's name in every shipped language), on the set's own frame (`Session::new_list_form`, doc 09 §3.8), else
     /// on the shipped frame without the grid (embedded
     /// with its title block where the project does not hold it, as the company-standard wizard's blocks are), in the
-    /// section whose folio range holds the folio. In the window without a kind or a folio its form opens, the first
-    /// folio after the last page proposed.
+    /// section `section` (its number, as New page… gives it), else in the section whose folio range holds the folio.
+    /// In the window without a kind or a folio its form opens, the first folio after the last page proposed.
     pub(crate) fn act_report_block_new(&mut self, p: &Map<String, Value>) -> Outcome {
         let mut v = Vec::new();
         for f in REPORT_NEW.fields {
@@ -770,6 +769,10 @@ impl Whole {
             }
         }
         let [kind, folio, title] = <[String; 3]>::try_from(v).expect("three fields");
+        let section = match text_param(p, "section") {
+            Ok(t) => t,
+            Err(e) => return e,
+        };
         for (name, value) in [("kind", &kind), ("folio", &folio)] {
             if value.is_empty() {
                 if self.mode == Mode::Gui && !self.in_form_of(REPORT_NEW.action) {
@@ -832,8 +835,22 @@ impl Whole {
         } else {
             Value::String(title)
         };
-        if let Some(id) = section_of(self, number) {
-            params["section"] = Value::String(id.as_uuid().to_string());
+        let section = if section.trim().is_empty() {
+            section_of(self, number).map(|id| id.as_uuid())
+        } else {
+            let project = or_return!(crate::shell::gated(&self.project));
+            match project
+                .session
+                .resolve_reference(&format!("section:{}", section.trim()))
+            {
+                Ok(id) => Some(id),
+                Err(why) => {
+                    return self.form_failed(REPORT_NEW.action, crate::shell::tools::rejected_words(&why));
+                }
+            }
+        };
+        if let Some(id) = section {
+            params["section"] = Value::String(id.to_string());
         }
         let had = self.list_pages_of(&kind);
         let command = AnyCommand::named::<CreateReportBlock>(params);
