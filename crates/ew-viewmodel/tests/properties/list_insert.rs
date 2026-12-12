@@ -9,8 +9,10 @@ use std::collections::BTreeMap;
 use crate::common;
 
 use common::{Tmp, done};
-use ew_viewmodel::properties::{FieldType, RowValue};
+use ew_api::output::FieldNode;
+use ew_viewmodel::properties::{FieldType, RowValue, item_default, item_needs_choice};
 use ew_viewmodel::shell::{Mode, Outcome, ShellModel};
+use ew_viewmodel::{key, strings};
 use serde_json::{Value, json};
 
 /// The records whose Properties the walk opens: the first of every kind, and of the devices one of each sort (a
@@ -85,7 +87,8 @@ fn insert_on_every_list_of_the_sample_adds_an_item_or_says_why() {
         }
         for (row, before) in lists(&s) {
             let revision = s.revision();
-            let out = s.dispatch("props.list", &json!({"row": row, "op": "add"}));
+            let add = json!({"row": row, "op": "add"});
+            let out = s.dispatch("props.list", &add);
             match &out {
                 Outcome::Done if s.revision() != revision => {
                     let after = lists(&s)
@@ -105,22 +108,67 @@ fn insert_on_every_list_of_the_sample_adds_an_item_or_says_why() {
                     done(&mut s, "ui.dismiss", json!({}));
                 }
                 Outcome::Failed { message } => {
-                    assert!(
-                        !message.contains('`') && !message.contains("missing field"),
-                        "{kind} {row}: {message}"
-                    );
+                    // The row's own refusal: where it is changed, or that the program sets it, in either language.
+                    assert!(names_its_place(message), "{kind} {row}: {message}");
+                    assert!(strings::set_locale("nl"));
+                    let nl = s.dispatch("props.list", &add);
+                    let dutch = matches!(&nl, Outcome::Failed { message: m } if m != message && names_its_place(m));
+                    assert!(strings::set_locale("en"));
+                    assert!(dutch, "{kind} {row}: in Dutch: {nl:?}");
                 }
                 other => assert!(
-                    matches!(other, Outcome::Refused { .. }),
+                    [
+                        key!("reason-list-part-no-further"),
+                        key!("reason-list-item-needs-choice")
+                    ]
+                    .into_iter()
+                    .any(|k| *other == Outcome::refused(k)),
                     "{kind} {row}: {other:?}"
                 ),
             }
         }
     }
     // The row's case: a device's parts list opens the part chooser its Add part… opens. (No other list of the sample
-    // takes Insert: each is set in a place of its own, which its refusal names.)
+    // takes Insert: each is set in a place of its own, which its refusal names; what a new item needs is
+    // `a_new_item_needs_a_choice_only_where_it_has_no_default`.)
     assert!(
         chose.iter().any(|r| r == "device/parts"),
         "added {added:?}, chose {chose:?}"
     );
+}
+
+/// A refusal of Properties that names where its row is changed (`This row is changed with …`) or that the program sets
+/// it, in the window's language.
+fn names_its_place(message: &str) -> bool {
+    let action = strings::format(key!("props-refused-action"), &["\u{1}"]);
+    let (head, tail) = action.split_once('\u{1}').expect("the place");
+    message == strings::text(key!("props-refused-no-command"))
+        || (message.len() > head.len() + tail.len() && message.starts_with(head) && message.ends_with(tail))
+}
+
+/// What a new item needs (FT-2569): a text, or a group of members with a default, takes its default; a link, or a group
+/// with a link it must have, needs a choice Insert cannot make; a link it may leave out is left out.
+#[test]
+fn a_new_item_needs_a_choice_only_where_it_has_no_default() {
+    let link = || FieldType::Link {
+        kind: "part".into(),
+    };
+    let group = |part: FieldType| {
+        FieldType::Group(vec![
+            FieldNode {
+                name: "note".into(),
+                ty: FieldType::Text,
+            },
+            FieldNode {
+                name: "part".into(),
+                ty: part,
+            },
+        ])
+    };
+    assert!(!item_needs_choice(&FieldType::Text));
+    assert!(item_needs_choice(&link()));
+    assert!(item_needs_choice(&group(link())));
+    let optional = group(FieldType::Optional(Box::new(link())));
+    assert!(!item_needs_choice(&optional));
+    assert_eq!(item_default(&optional), json!({"note": ""}));
 }
