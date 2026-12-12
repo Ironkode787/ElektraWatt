@@ -627,9 +627,9 @@ fn wire_table_page(s: &mut Session) -> Id<ReportBlock> {
 fn the_wire_tables_place_is_the_first_in_page_order() {
     // The sample with its profiles and without its own table, which the two made here take the place of.
     let (project, mut records, lib) = common::sample_records();
-    records.retain(|r| {
-        !matches!(r, Record::ReportBlock(b) if b.source == ReportSource::Kind(ReportKind::ProfileTables))
-    });
+    records.retain(
+        |r| !matches!(r, Record::ReportBlock(b) if b.source == ReportSource::Kind(ReportKind::ProfileTables)),
+    );
     let mut s = common::session_of(project, records, lib);
     let nogrid = content("content/forms/ew.frame.qet-a4-landscape-nogrid.json");
     let title_block = content("content/forms/ew.titleblock.qet-a4.json");

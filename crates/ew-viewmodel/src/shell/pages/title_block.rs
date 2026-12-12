@@ -264,10 +264,12 @@ impl Area<State> {
             return Some(note.to_owned());
         }
         // A list the set already has, under the field that chooses it, before what the choice is for.
-        if matches!((form.action, field), ("report_block.new", "kind") | ("page.new", "type"))
-            && let Some(note) = (form.fields.iter())
-                .find(|f| f.name == field)
-                .and_then(|f| self.report_had_note(&f.value))
+        if matches!(
+            (form.action, field),
+            ("report_block.new", "kind") | ("page.new", "type")
+        ) && let Some(note) = (form.fields.iter())
+            .find(|f| f.name == field)
+            .and_then(|f| self.report_had_note(&f.value))
         {
             return Some(note);
         }

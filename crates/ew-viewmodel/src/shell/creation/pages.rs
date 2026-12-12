@@ -101,10 +101,7 @@ impl Whole {
         // connection grid: a grid given is refused, never dropped.
         if is_list_kind(&ty) {
             if !grid.is_empty() {
-                return self.form_failed(
-                    PAGE_NEW.action,
-                    strings::text(key!("error-list-grid")).to_owned(),
-                );
+                return self.form_failed(PAGE_NEW.action, strings::text(key!("error-list-grid")).to_owned());
             }
             let list = Map::from_iter([
                 ("kind".to_owned(), Value::String(ty)),

@@ -1179,8 +1179,15 @@ fn new_page_applies_or_refuses_what_a_list_is_given() {
     assert_eq!(message, ew_viewmodel::strings::text(key!("error-list-grid")));
     // In the window: a folio typed, then a list chosen; the page's proposed section and grid go with the page.
     done(&mut shell, "page.new", json!({}));
-    let grid = common::form(&shell).fields.iter().find(|f| f.name == "grid").map(|f| f.value.clone());
-    assert!(grid.is_some_and(|g| !g.is_empty()), "the open page's grid proposed");
+    let grid = common::form(&shell)
+        .fields
+        .iter()
+        .find(|f| f.name == "grid")
+        .map(|f| f.value.clone());
+    assert!(
+        grid.is_some_and(|g| !g.is_empty()),
+        "the open page's grid proposed"
+    );
     shell.set_form_field("folio", "502");
     shell.set_form_field("type", "cut_list");
     assert_eq!(shell.submit_form(), Outcome::Done);
