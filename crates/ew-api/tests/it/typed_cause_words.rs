@@ -79,7 +79,10 @@ fn a_page_title_refused_by_its_type_is_refused_in_the_words_of_its_error() {
     assert!(CommandRegistry::builtin().resolve(&decomposed).is_ok());
     let (path, en) = page_create_refusal(json!({"nl_NL": "x"}), "en-GB");
     assert_eq!(path, "/title");
-    assert!(en.contains(NOT_CANONICAL.1) && !en.contains("the reader says"), "{en}");
+    assert!(
+        en.contains(NOT_CANONICAL.1) && !en.contains("the reader says"),
+        "{en}"
+    );
     // Each reason of a text is worded alike: a language that is no tag, one that is no canonical tag, a language without
     // text, a text without a language.
     for (title, nl) in [

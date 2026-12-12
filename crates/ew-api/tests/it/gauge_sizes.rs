@@ -58,7 +58,9 @@ fn an_awg_wire_takes_its_own_wire_part_and_ferrule_by_their_size() {
             .find(|r| {
                 r.wire.core.is_none()
                     && r.colour.is_some()
-                    && r.ends.iter().any(|e| matches!(e.treatment, EndTreatment::Ferrule { .. }))
+                    && r.ends
+                        .iter()
+                        .any(|e| matches!(e.treatment, EndTreatment::Ferrule { .. }))
             })
             .expect("a wire with a ferrule end");
         (

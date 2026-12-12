@@ -39,8 +39,18 @@ fn content(q: &Q, p: Id<Page>) -> Vec<Uuid> {
         .map(|r| r.as_uuid())
         .chain(q.idx().connections_by_page(p).map(|c| c.as_uuid()))
         .chain(q.idx().junctions_by_page(p).map(|j| j.as_uuid()))
-        .chain(q.page_items().iter().filter(|(_, i)| i.page == p).map(|(i, _)| i.as_uuid()))
-        .chain(q.structure_boxes().iter().filter(|(_, b)| b.page == p).map(|(b, _)| b.as_uuid()))
+        .chain(
+            q.page_items()
+                .iter()
+                .filter(|(_, i)| i.page == p)
+                .map(|(i, _)| i.as_uuid()),
+        )
+        .chain(
+            q.structure_boxes()
+                .iter()
+                .filter(|(_, b)| b.page == p)
+                .map(|(b, _)| b.as_uuid()),
+        )
         .collect()
 }
 
@@ -119,7 +129,9 @@ fn a_paste_keeps_what_every_module_station_channel_and_link_held() {
         let Ok(copied) = s.copy_fragment(&ids) else {
             continue;
         };
-        let fragment = ew_api::window::parse_fragment(&copied.text).expect("reads").params;
+        let fragment = ew_api::window::parse_fragment(&copied.text)
+            .expect("reads")
+            .params;
         let made = run(
             &mut s,
             "page.create",
@@ -136,7 +148,10 @@ fn a_paste_keeps_what_every_module_station_channel_and_link_held() {
         let (from, to) = (drawn(&q, page), drawn(&q, Id::from_uuid(target)));
         let mut copy_of: BTreeMap<Id<Device>, Id<Device>> = BTreeMap::new();
         for (at, d) in &from {
-            copy_of.insert(*d, *to.get(at).unwrap_or_else(|| panic!("{page}: a copy at {at:?}")));
+            copy_of.insert(
+                *d,
+                *to.get(at).unwrap_or_else(|| panic!("{page}: a copy at {at:?}")),
+            );
         }
         let channels = |d: Id<Device>| -> BTreeMap<u16, Channel> {
             q.table::<Channel>()
@@ -163,7 +178,10 @@ fn a_paste_keeps_what_every_module_station_channel_and_link_held() {
             for (n, ch) in &mine {
                 let pasted = &theirs[n];
                 assert_eq!(kept_of(pasted), kept_of(ch), "{tag} channel {n}");
-                assert_eq!(pasted.symbol, None, "{tag} channel {n}: a paste takes the derived symbol");
+                assert_eq!(
+                    pasted.symbol, None,
+                    "{tag} channel {n}: a paste takes the derived symbol"
+                );
                 // A binding to a pin or coil the copy holds is the copy's; one to a coil it does not hold is cleared.
                 let bound_in_copy = match &ch.binding {
                     Some(Endpoint::Cp(f, _)) => q
@@ -173,7 +191,11 @@ fn a_paste_keeps_what_every_module_station_channel_and_link_held() {
                         .is_some_and(|b| copy_of.contains_key(&b)),
                     _ => false,
                 };
-                assert_eq!(pasted.binding.is_some(), bound_in_copy, "{tag} channel {n}'s binding");
+                assert_eq!(
+                    pasted.binding.is_some(),
+                    bound_in_copy,
+                    "{tag} channel {n}'s binding"
+                );
             }
             compared += usize::from(!mine.is_empty() || dev.aspects.plc_module.is_some());
         }

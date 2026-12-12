@@ -404,8 +404,8 @@ the window hands each row's texts to the session, which types them into the shee
 parts' part of that maker and number, else the part Like names, else a new part of its kind), so a text is read and
 refused as the sheet reads it. A column without a saved map is pre-filled with the field its header names by the
 field's word in any shipped language or by its member's name, whatever the window's language ("Maker" and
-"Fabrikant" both name the maker, FT-2545): the fields' words are the one table of names. A map is refused when it is made, or read from its file, if it names a field no part
-has, or one a part has that no column fills, as a value shown and derived (`mech.rail_offset`) (FT-2546); a value of
+"Fabrikant" both name the maker): the fields' words are the one table of names. A map is refused when it is made, or read from its file, if it names a field no part
+has, or one a part has that no column fills, as a value shown and derived (`mech.rail_offset`); a value of
 a part held already that its sheet does not let a person change is refused at its row as staying as it is, never as
 a field the sheet lacks. The command line's reader takes the plain members only. **Export as a table…** in Parts writes the selected parts with the same columns, so a
 table exported and read back unchanged brings every row as the same (§5.9).

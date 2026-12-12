@@ -25,17 +25,11 @@ fn a_medium_code_that_does_not_read_is_refused_as_the_command_refuses_it() {
     done(&mut s, "fluid.medium_new", json!({}));
     let typed = json!({"name": "Air", "p_nom": "6", "code": "E\tX"});
     let en = refused(&mut s, typed.clone());
-    assert_eq!(
-        en,
-        "Edit medium: Code: identifier contains a control character"
-    );
+    assert_eq!(en, "Edit medium: Code: identifier contains a control character");
     assert_eq!(form(&s).error.as_deref(), Some(en.as_str()));
     assert!(strings::set_locale("nl"));
     let nl = refused(&mut s, typed);
     assert!(strings::set_locale("en"));
-    assert_eq!(
-        nl,
-        "Medium bewerken: Code: de identificatie bevat een stuurteken"
-    );
+    assert_eq!(nl, "Medium bewerken: Code: de identificatie bevat een stuurteken");
     assert_eq!(form(&s).error.as_deref(), Some(nl.as_str()));
 }

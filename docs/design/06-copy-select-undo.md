@@ -23,7 +23,7 @@ Paste (`edit.paste`, FR-DEV-029, FR-UI-036):
    left unplaced: it goes with its last symbol, its channels with it, and its paste makes a new card
    ([10](10-plc-and-bus.md) §6). What a step after the paste would otherwise make anew with defaults comes with the
    copy: a station's own module with its settings (the station aspect is made again around it), a copied module's
-   channels and the device links between copied devices (decided 2026-12-12, FT-2553).
+   channels and the device links between copied devices.
 2. **Numbering.** Tag counters are re-assigned by the target's scheme through the online-numbering normaliser, in
    the order of the fragment's anchor cells, so the result does not depend on record or creation order
    (FR-NUM-028). Frozen tags are not copied: a pasted "S51" is derived like any new device; nor are a channel's own
@@ -124,7 +124,7 @@ command it commits is `page.copy` (`CopyPages`), whose parameters are the pages 
 - A **bond** whose two ends are copied comes along, and so do PLC channels and device links between copied devices, as
   a page macro takes them. A channel bound to what the copy does not hold (a valve terminal on 104 whose channels bind
   the coils of its valves on 201, which are not copied) is in the copy unbound, with a notice, as a deletion of those
-  coils would leave it: every page copies alone (decided 2026-12-12, FT-2554; it was refused). Where a copied record
+  coils would leave it: every page copies alone. Where a copied record
   truly cannot stand without what the copy leaves out, the refusal names both by their tags and says to select them
   together ("the symbol of -102F1 needs -102F1, which is not in the copy: …"), never a record by its place in the
   fragment; the window gives no field for a record of a copy it built.

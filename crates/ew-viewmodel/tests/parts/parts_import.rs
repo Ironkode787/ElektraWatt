@@ -567,7 +567,10 @@ fn a_map_that_cannot_be_kept_after_the_parts_were_saved_is_said_beside_them() {
 /// and "Artikelnummer" in a Dutch window, "Fabrikant" and "Part number" in an English one.
 #[test]
 fn a_header_names_its_field_in_either_language() {
-    for (locale, maker, number) in [("nl", "Maker", "Artikelnummer"), ("en", "Fabrikant", "Part number")] {
+    for (locale, maker, number) in [
+        ("nl", "Maker", "Artikelnummer"),
+        ("en", "Fabrikant", "Part number"),
+    ] {
         let tmp = Tmp::new(&format!("parts-set-headers-{locale}"));
         let file = tmp.0.join("headers.csv");
         std::fs::write(&file, format!("{maker};{number}\nExample;Q-2\n")).unwrap();

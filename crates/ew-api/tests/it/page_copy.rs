@@ -689,7 +689,10 @@ fn every_page_of_the_sample_copies_alone_and_all_together() {
         match attempt(vec![*p], CopyFolios::After(*p)) {
             (_, Ok(())) => copied.push(*p),
             (_, Err(CmdError::InvalidParams { text, .. })) if text.key() == "refusal-page-copy-kind" => {}
-            (s, Err(e)) => failed.push(format!("{}: {e}", folio_label(s.query().pages().get(Id::from_uuid(*p)).unwrap()))),
+            (s, Err(e)) => failed.push(format!(
+                "{}: {e}",
+                folio_label(s.query().pages().get(Id::from_uuid(*p)).unwrap())
+            )),
         }
     }
     assert!(failed.is_empty(), "refused:\n{}", failed.join("\n"));
@@ -698,5 +701,9 @@ fn every_page_of_the_sample_copies_alone_and_all_together() {
     let (s, all) = attempt(copied.clone(), CopyFolios::Offset(500));
     all.expect("every page a copy takes copies together");
     let title = s.query().pages().get(page(&s, "604")).unwrap().title.clone();
-    assert_eq!(title.neutral_or_first(), Some("Control"), "104's copy takes the renamed title");
+    assert_eq!(
+        title.neutral_or_first(),
+        Some("Control"),
+        "104's copy takes the renamed title"
+    );
 }

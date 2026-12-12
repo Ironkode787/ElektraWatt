@@ -36,20 +36,45 @@ fn a_decomposed_text_through_a_command_is_stored_composed() {
     let mut s = common::sample();
     // A multi-language text (Properties' Function text) and an identifier (a frozen tag).
     set(&mut s, "device", "tag:-102F1", "function_text", json!(CAFE));
-    assert_eq!(stored(&s, "device", "tag:-102F1", "function_text"), json!(CAFE_NFC));
-    let logged = s.history().entries().last().expect("a step").command().params.to_string();
+    assert_eq!(
+        stored(&s, "device", "tag:-102F1", "function_text"),
+        json!(CAFE_NFC)
+    );
+    let logged = s
+        .history()
+        .entries()
+        .last()
+        .expect("a step")
+        .command()
+        .params
+        .to_string();
     assert!(logged.contains(CAFE_NFC) && !logged.contains(CAFE), "{logged}");
-    set(&mut s, "device", "tag:-102F1", "tag.frozen", json!({"text": format!("K{HAN}")}));
+    set(
+        &mut s,
+        "device",
+        "tag:-102F1",
+        "tag.frozen",
+        json!({"text": format!("K{HAN}")}),
+    );
     let frozen = json!({"text": format!("K{HAN_NFC}")});
-    assert_eq!(stored(&s, "device", &format!("tag:-K{HAN_NFC}"), "tag.frozen"), frozen);
+    assert_eq!(
+        stored(&s, "device", &format!("tag:-K{HAN_NFC}"), "tag.frozen"),
+        frozen
+    );
     s.undo(&Origin::Gui).expect("undo");
     s.redo(&Origin::Gui).expect("redo");
-    assert_eq!(stored(&s, "device", &format!("tag:-K{HAN}"), "tag.frozen"), frozen);
+    assert_eq!(
+        stored(&s, "device", &format!("tag:-K{HAN}"), "tag.frozen"),
+        frozen
+    );
     // A page title.
     set(&mut s, "page", "folio:102", "title", json!(HAN));
     assert_eq!(stored(&s, "page", "folio:102", "title"), json!(HAN_NFC));
     // What is refused for another reason still is: a control character in an identifier.
-    let target = s.resolve_reference(&format!("tag:-K{HAN_NFC}")).unwrap().to_string();
+    let target = s
+        .resolve_reference(&format!("tag:-K{HAN_NFC}"))
+        .unwrap()
+        .to_string();
     let refused = s.execute(&AnyCommand {
         name: "fields.set".into(),
         params: json!({"kind": "device", "targets": [target], "path": "tag.frozen", "value": {"text": "K\u{1}"}}),
@@ -62,7 +87,13 @@ fn a_decomposed_text_through_a_command_is_stored_composed() {
 #[test]
 fn a_script_line_in_a_decomposed_form_runs_composed() {
     let mut s = common::sample();
-    set(&mut s, "device", "tag:-102F1", "tag.frozen", json!({"text": CAFE_NFC}));
+    set(
+        &mut s,
+        "device",
+        "tag:-102F1",
+        "tag.frozen",
+        json!({"text": CAFE_NFC}),
+    );
     let text = format!(
         "{{\"$schema\":\"ew.cmdlog/1\"}}\n{{\"cmd\":\"fields.set\",\"params\":{{\"kind\":\"device\",\"targets\":[{{\"ref\":\"tag:-{CAFE}\"}}],\"path\":\"function_text\",\"value\":\"{HAN}\"}}}}\n"
     );

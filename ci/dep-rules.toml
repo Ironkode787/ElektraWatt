@@ -454,10 +454,6 @@ path = "crates/ew-viewmodel/src/shell/properties/own_fields.rs"
 reason = "a field of your own: its label typed (`MlText`) and its key (`Ident`) read from the row (`DefineUserProp`, `RenameUserProp`, `RemoveUserProp`)"
 
 [[command_names.bridge]]
-path = "crates/ew-viewmodel/src/shell/row_ops.rs"
-reason = "a table row's cell: the route holds the record kind as text: `EditRoute::FieldsSet`"
-
-[[command_names.bridge]]
 path = "crates/ew-viewmodel/src/shell/schematic/bond.rs"
 reason = "the potential's name typed in its form: an `Ident` the engine reads (`DefinePotential`)"
 

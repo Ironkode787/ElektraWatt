@@ -929,7 +929,11 @@ fn a_map_naming_a_field_no_column_fills_is_refused_when_it_is_made() {
     let with = |member: &'static str| {
         column_map(
             None,
-            [("manufacturer", "Maker"), ("part_number", "Article"), (member, "X")],
+            [
+                ("manufacturer", "Maker"),
+                ("part_number", "Article"),
+                (member, "X"),
+            ],
         )
     };
     assert!(with("mech.width").is_ok());
@@ -940,14 +944,22 @@ fn a_map_naming_a_field_no_column_fills_is_refused_when_it_is_made() {
     let Err(unknown) = with("sections.nothing.here") else {
         panic!("a field no part has is taken")
     };
-    assert_eq!(unknown, MapError::UnknownMember("sections.nothing.here".to_owned()));
+    assert_eq!(
+        unknown,
+        MapError::UnknownMember("sections.nothing.here".to_owned())
+    );
     let said = |e: &MapError, lang| ew_api::import::said(&e.say(), lang);
     for lang in ["en-GB", "nl-NL"] {
         let words = said(&read_only, lang);
         assert!(!words.contains("mech.rail_offset"), "{words}");
     }
-    assert!(said(&read_only, "en-GB").ends_with("is not typed into a part's sheet as one value, so no column can fill it"));
-    assert!(said(&read_only, "nl-NL").ends_with("wordt niet als één waarde in het blad van een artikel getypt, dus geen kolom kan het vullen"));
+    assert!(
+        said(&read_only, "en-GB")
+            .ends_with("is not typed into a part's sheet as one value, so no column can fill it")
+    );
+    assert!(said(&read_only, "nl-NL").ends_with(
+        "wordt niet als één waarde in het blad van een artikel getypt, dus geen kolom kan het vullen"
+    ));
     // The same map read from its file.
     let tmp = ew_testdir::Tmp::new("parts-map-read-only");
     let file = tmp.0.join("map.toml");

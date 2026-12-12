@@ -29,10 +29,17 @@ fn walked(s: &ShellModel) -> Vec<(String, String)> {
         };
         let kind = kind.to_string();
         let sort = match kind.as_str() {
-            "device" => ["terminal", "cable", "strip", "plc_module", "plc_station", "assembly"]
-                .into_iter()
-                .find(|a| v.get(*a).is_some())
-                .unwrap_or("plain"),
+            "device" => [
+                "terminal",
+                "cable",
+                "strip",
+                "plc_module",
+                "plc_station",
+                "assembly",
+            ]
+            .into_iter()
+            .find(|a| v.get(*a).is_some())
+            .unwrap_or("plain"),
             _ => "",
         };
         if first.insert(format!("{kind}/{sort}"), id.to_owned()).is_none() {
@@ -81,13 +88,19 @@ fn insert_on_every_list_of_the_sample_adds_an_item_or_says_why() {
             let out = s.dispatch("props.list", &json!({"row": row, "op": "add"}));
             match &out {
                 Outcome::Done if s.revision() != revision => {
-                    let after = lists(&s).into_iter().find(|(k, _)| *k == row).map_or(0, |(_, n)| n);
+                    let after = lists(&s)
+                        .into_iter()
+                        .find(|(k, _)| *k == row)
+                        .map_or(0, |(_, n)| n);
                     assert_eq!(after, before + 1, "{kind} {row}: one item more");
                     added.push(row.clone());
                     done(&mut s, "edit.undo", json!({}));
                 }
                 Outcome::Done => {
-                    assert!(s.dialog().is_some() || s.chooser().is_some(), "{kind} {row}: a choice opens");
+                    assert!(
+                        s.dialog().is_some() || s.chooser().is_some(),
+                        "{kind} {row}: a choice opens"
+                    );
                     chose.push(row.clone());
                     done(&mut s, "ui.dismiss", json!({}));
                 }
@@ -97,11 +110,17 @@ fn insert_on_every_list_of_the_sample_adds_an_item_or_says_why() {
                         "{kind} {row}: {message}"
                     );
                 }
-                other => assert!(matches!(other, Outcome::Refused { .. }), "{kind} {row}: {other:?}"),
+                other => assert!(
+                    matches!(other, Outcome::Refused { .. }),
+                    "{kind} {row}: {other:?}"
+                ),
             }
         }
     }
     // The row's case: a device's parts list opens the part chooser its Add part… opens. (No other list of the sample
     // takes Insert: each is set in a place of its own, which its refusal names.)
-    assert!(chose.iter().any(|r| r == "device/parts"), "added {added:?}, chose {chose:?}");
+    assert!(
+        chose.iter().any(|r| r == "device/parts"),
+        "added {added:?}, chose {chose:?}"
+    );
 }

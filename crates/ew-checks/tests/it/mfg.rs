@@ -136,7 +136,8 @@ fn pot010_reports_more_conductors_than_the_clamp_takes() {
                 |c, f| {
                     assert_eq!(f.len(), 1, "case {c}: {f:#?}");
                     assert!(
-                        f[0].message().ends_with("of 107.219 mm² lands on it. Land it on a clamp made for its size."),
+                        f[0].message()
+                            .ends_with("of 107.219 mm² lands on it. Land it on a clamp made for its size."),
                         "{}",
                         f[0].message()
                     );
