@@ -713,23 +713,6 @@ pub fn topic_keys(s: &ShellModel, topic: Option<&str>) -> Vec<String> {
         .collect()
 }
 
-/// `sheet` laid out by its face with every topic open, Advanced `advanced`.
-pub fn every_topic_open(
-    sheet: &ew_viewmodel::properties::PropertySheet,
-    advanced: bool,
-) -> Vec<ew_viewmodel::properties::Block<'_>> {
-    use ew_viewmodel::properties::{Block, face_of, lay_out};
-    let face = face_of(sheet);
-    let closed: std::collections::BTreeSet<String> = lay_out(sheet, face, &Default::default(), false, "")
-        .into_iter()
-        .filter_map(|b| match b {
-            Block::Topic(t) if !t.open => Some(t.key),
-            _ => None,
-        })
-        .collect();
-    lay_out(sheet, face, &closed, advanced, "")
-}
-
 /// The rows of the sheet on show laid out with every topic at its face's default and Advanced `advanced`, under the
 /// filter `filter`: (label, value) pairs.
 pub fn rows_shown(s: &ShellModel, advanced: bool, filter: &str) -> Vec<(String, String)> {

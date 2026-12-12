@@ -80,6 +80,10 @@ impl Whole {
     pub fn properties_layout(&self) -> Vec<Block<'_>> {
         self.lens::<properties::State>().properties_layout()
     }
+    /// properties' `properties_layout_open`.
+    pub fn properties_layout_open(&self) -> Vec<Block<'_>> {
+        self.lens::<properties::State>().properties_layout_open()
+    }
     /// properties' `properties_row`.
     pub fn properties_row(&self) -> Option<String> {
         self.lens::<properties::State>().properties_row()

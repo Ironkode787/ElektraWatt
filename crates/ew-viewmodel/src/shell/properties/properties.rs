@@ -28,7 +28,8 @@ use crate::key;
 use crate::navigators::NavKind;
 use crate::properties::{
     Block, Place, PropRow, PropertiesState, PropertySheet, RowAction, RowValue, SheetKey, SheetSection,
-    TopicLine, VisibleRow, face_of, find_row, is_advanced, is_derived, lay_out, place_of, rows_on_show,
+    TopicLine, VisibleRow, face_of, find_row, is_advanced, is_derived, lay_out, lay_out_open, place_of,
+    rows_on_show,
 };
 use crate::shell::CardOrigin;
 use crate::shell::navigation::{Focus, bump};
@@ -269,6 +270,15 @@ impl Area<State> {
             self.settings.properties_show_advanced,
             self.properties_filter(),
         )
+    }
+
+    /// The sheet on show laid out with every topic open and no filter ([`lay_out_open`]): every row it can show, the
+    /// Advanced rows while they are on. What the label column is decided over; empty without a sheet.
+    pub fn properties_layout_open(&self) -> Vec<Block<'_>> {
+        let Some(sheet) = self.property_grid.sheet() else {
+            return Vec::new();
+        };
+        lay_out_open(sheet, self.settings.properties_show_advanced)
     }
 
     /// The rows on show, top to bottom: what the row cursor moves through.

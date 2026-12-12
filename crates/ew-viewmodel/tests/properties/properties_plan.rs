@@ -11,9 +11,11 @@ use std::collections::BTreeSet;
 
 use crate::common;
 
-use common::{Tmp, done, every_topic_open, topic_keys};
+use common::{Tmp, done, topic_keys};
 use ew_viewmodel::properties::plan::{At, FACES, Tier, generic_key, under};
-use ew_viewmodel::properties::{Block, face_of, is_header, lay_out, row_label, rows_on_show, value_text};
+use ew_viewmodel::properties::{
+    Block, face_of, is_header, lay_out, lay_out_open, row_label, rows_on_show, value_text,
+};
 use ew_viewmodel::shell::{Mode, ShellModel};
 use serde_json::json;
 
@@ -66,7 +68,7 @@ fn every_row_has_one_place_and_every_line_names_a_real_field() {
                 .filter(|(_, t)| t.starts_with(['{', '[', '"']))
                 .map(|(r, t)| format!("{what}: {} = {t}", r.key)),
         );
-        let blocks = every_topic_open(sheet, true);
+        let blocks = lay_out_open(sheet, true);
         let mut laid: Vec<&str> = rows_on_show(&blocks).iter().map(|v| v.row.key.as_str()).collect();
         // A group whose heading repeats its topic's title is not drawn; its members are.
         let titles: Vec<String> = blocks
@@ -1049,7 +1051,7 @@ fn a_cable_mark_says_where_it_stands_and_its_cable_topic_has_no_second_heading()
         .map(|f| f.text)
         .collect();
     assert!(facts.contains(&on_page), "{facts:?}");
-    let cable: Vec<&str> = every_topic_open(sheet, false)
+    let cable: Vec<&str> = lay_out_open(sheet, false)
         .iter()
         .find_map(|b| match b {
             Block::Rows {

@@ -1173,6 +1173,72 @@ fn the_label_column_gives_way_to_no_count_and_no_prose() {
     }
 }
 
+/// The label column is the sheet's, decided over every row it can show (doc 16a §6.8): the project's sheet with More
+/// closed and with More open has its values at one x, at 1920 × 1080 and 1280 × 800 in both languages, and no label of
+/// a row on show is cut (a long one wraps at its words); at 1920 × 1080 the closed sheet's labels stand on one line.
+#[test]
+fn the_label_column_does_not_move_while_a_topic_opens() {
+    for (size, one_line) in [
+        (egui::Vec2::new(1920.0, 1080.0), true),
+        (egui::Vec2::new(1280.0, 800.0), false),
+    ] {
+        let tmp = Tmp::new();
+        let mut h = support::on_sample(&tmp, "101");
+        h.set_size(size);
+        dispatch(&mut h, "props.project", json!({}));
+        for language in ["en", "nl"] {
+            dispatch(&mut h, "view.language", json!({ "value": language }));
+            let mut columns = Vec::new();
+            for expanded in [false, true] {
+                dispatch(
+                    &mut h,
+                    "props.category",
+                    json!({"category": "more", "expanded": expanded}),
+                );
+                settle(&mut h);
+                settle(&mut h);
+                let edges = value_edges(&h);
+                assert!(edges.len() > 3, "{language} {size:?}: rows with values: {edges:?}");
+                let first = edges[0].0;
+                assert!(
+                    edges.iter().all(|(x, _)| (x - first).abs() < 0.5),
+                    "{language} {size:?} More {expanded}: every value at one x: {edges:?}"
+                );
+                for (_, label) in &edges {
+                    let cut = texts_in_row(&h, label)
+                        .into_iter()
+                        .any(|(text, elided)| elided && text == *label);
+                    assert!(!cut, "{language} {size:?} More {expanded}: the label `{label}` is cut");
+                }
+                if one_line && !expanded {
+                    let line = ew_ui::theme::current(&h.ctx).size_control_inline;
+                    for (_, label) in &edges {
+                        let tall = h
+                            .get_all_by_role(egui::Role::Group)
+                            .filter(|g| g.accesskit_node().label().as_deref() == Some(label.as_str()))
+                            .flat_map(|g| {
+                                let row = g.rect();
+                                h.get_all_by_role(egui::Role::Button)
+                                    .filter(move |n| row.contains_rect(n.rect()))
+                                    .filter(|n| n.accesskit_node().label().as_deref() == Some(label.as_str()))
+                                    .collect::<Vec<_>>()
+                            })
+                            .any(|n| n.rect().height() > line + 0.5);
+                        assert!(!tall, "{language}: the label `{label}` of the closed sheet is on one line");
+                    }
+                }
+                columns.push(first);
+            }
+            assert!(
+                (columns[0] - columns[1]).abs() < 0.5,
+                "{language} {size:?}: the column moved from {} to {} when More opened",
+                columns[0],
+                columns[1]
+            );
+        }
+    }
+}
+
 /// Doc 16a §6.8: in a narrow window (1280 × 800, the left column at `size.panel.left`) folio 101's prose values (its
 /// Description beside its "inherited" chip, its Title) wrap at their words onto further lines, their rows growing,
 /// and none is cut; at 1920 × 1080 they stand on one line.
@@ -1890,8 +1956,8 @@ fn a_symbols_key_rows_and_topics_fit_the_pane_and_read_only_values_have_no_borde
 /// No word of a label is cut where no identifier takes the room, at 1920 × 1080 in both languages: for every field the
 /// catalogues have, at the deepest indent a row gets (six levels), the indent and the label's widest word fit in the
 /// label column the window lays out with no value beside it (`label_column`, the function the rows use, in the width a
-/// row of the pane really has; its cap is half the row). Beside an identifier the labels give way and a word may be
-/// cut, its whole label in the tooltip (doc 16a §6.8).
+/// row of the pane really has; a word has up to half the row). Beside an identifier the labels give way and a word may
+/// be cut, its whole label in the tooltip (doc 16a §6.8).
 #[test]
 fn every_label_word_fits_the_column_at_the_deepest_indent() {
     let tmp = Tmp::new();
@@ -1928,7 +1994,8 @@ fn every_label_word_fits_the_column_at_the_deepest_indent() {
                     worst = worst.max(width);
                     // The sheet's widest label is this one at the deepest indent: that is the column's need; no
                     // value stands beside it.
-                    let column = ew_ui::properties::label_column(&t, row, indent + width, &[]);
+                    let need = indent + width;
+                    let column = ew_ui::properties::label_column(&t, row, (need, need), &[]);
                     assert!(
                         indent + width <= column,
                         "{language}: {kind} {}: `{word}` is {width} wide in a column of {column} (indent {indent})",

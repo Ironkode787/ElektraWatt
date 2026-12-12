@@ -60,8 +60,9 @@ pub struct PropertiesPane {
     choices_rect: Option<(String, egui::Rect)>,
     /// The nesting level of the shallowest rows of the group being drawn (their labels are not indented).
     base_depth: u8,
-    /// The width the widest label of the rows on show needs this frame (the label column fits its labels).
-    label_need: f32,
+    /// The width the widest label of every row the sheet can show needs this frame, whole and by its widest word (the
+    /// label column fits its labels).
+    label_need: (f32, f32),
     /// The widths each value of the rows on show needs in its cell this frame, whole and by its first word, with its
     /// chip (the label column gives way to them).
     value_needs: Vec<(f32, f32)>,
@@ -312,31 +313,44 @@ impl PropertiesPane {
                 }
                 return;
             }
-            // The label column fits the widest label of the rows on show (with its indent); what each value
-            // needs, so that the label column gives way to it.
-            self.value_needs.clear();
+            // The label column fits the widest label of every row the sheet can show, a closed topic's too (with its
+            // indent), so that it stays where it is while a topic opens.
             self.label_need = {
                 let font = crate::theme::font(&t.type_small);
-                let mut need = 0.0_f32;
-                for block in &blocks {
+                let width = |text: &str| {
+                    ui.painter()
+                        .layout_no_wrap(text.to_owned(), font.clone(), crate::theme::NONE)
+                        .size()
+                        .x
+                };
+                let (mut whole, mut word) = (0.0_f32, 0.0_f32);
+                for block in &shell.properties_layout_open() {
                     let Block::Rows { rows, base, .. } = block else {
                         continue;
                     };
                     for v in rows {
                         let depth = t.space_3 * f32::from(v.row.depth.saturating_sub(*base)).min(6.0);
                         let label = row_label(v.section, v.row);
-                        let width = ui
-                            .painter()
-                            .layout_no_wrap(label, font.clone(), crate::theme::NONE)
-                            .size()
-                            .x;
-                        need = need.max(depth + width);
-                        let menu = !v.row.actions.is_empty() || !shell.row_menu(&v.row.key).is_empty();
-                        self.value_needs.push(value_need(ui, &t, v.section, v.row, menu));
+                        whole = whole.max(depth + width(&label));
+                        word = label
+                            .split_whitespace()
+                            .map(|w| depth + width(w))
+                            .fold(word, f32::max);
                     }
                 }
-                need
+                (whole, word)
             };
+            // What each value of the rows on show needs, so that the label column gives way to it.
+            self.value_needs.clear();
+            for block in &blocks {
+                let Block::Rows { rows, .. } = block else {
+                    continue;
+                };
+                for v in rows {
+                    let menu = !v.row.actions.is_empty() || !shell.row_menu(&v.row.key).is_empty();
+                    self.value_needs.push(value_need(ui, &t, v.section, v.row, menu));
+                }
+            }
             // The one device's part card, which the Part row's Details opens under that row.
             let part_card = sheet
                 .sections
@@ -635,8 +649,8 @@ impl PropertiesPane {
         // `space.3` per level (16a sets no property indent).
         let t = crate::theme::current(ui.ctx());
         let width = ui.available_width();
-        // The label column fits the widest label on show, between
-        // `size.property_label` and half the row; it gives way to the widest value it can make
+        // The label column fits the widest label the sheet can show, between
+        // `size.property_label` and `LABEL_CAP` of the row; it gives way to the widest value it can make
         // whole (a tag, a part number), below the widest single word of a label too. A label longer than its column
         // wraps at its words onto a second line and the row grows; one that still does not fit elides with
         // the whole label in its tooltip.
@@ -2119,18 +2133,32 @@ fn caption(ui: &mut Ui, t: &crate::theme::Tokens, title: &str) {
     );
 }
 
-/// The Properties label column's width in a row `row` wide whose widest label on show needs `need` and whose values
-/// need `values` (each with its chip, [`value_need`]).
+/// The share of a row the label column takes at most (doc 16a §6.8): the project's closed sheet has all its labels on
+/// one line within it at 1920 × 1080; a longer label wraps at its words onto a second line.
+const LABEL_CAP: f32 = 0.4;
+
+/// The Properties label column's width in a row `row` wide whose widest label the sheet can show needs `need` whole and
+/// `word` by its widest word (both with their indent), and whose values need `values` (each with its chip,
+/// [`value_need`]).
 ///
-/// `need`, never below `size.property_label` and never above half the row (a longer label wraps
-/// at its words; the floor wins in a row too narrow for both). The value column gets the width first: the
+/// `need`, never below `size.property_label` and never above [`LABEL_CAP`] of the row, a longer label wrapping at its
+/// words, never below `word` (up to half the row) where no word of a label is cut; the floor wins in a row too
+/// narrow for both. The value column gets the width first: the
 /// column then gives way, down to half of `size.property_label` (below a label's widest word too), to the widest value
 /// it can make whole that way. Each value counts whole, or, when it is too
 /// wide for that, by its first word if that is an identifier (a part number before its name, "EW-GEN-CPU-1
 /// (Generic)"), so that the tag or the number is never cut while the labels have room; a value or first word too wide
 /// even then, prose and a list's count take nothing from the labels.
-pub fn label_column(t: &crate::theme::Tokens, row: f32, need: f32, values: &[(f32, f32)]) -> f32 {
-    let labels = need.min(row * 0.5).max(t.size_property_label);
+pub fn label_column(
+    t: &crate::theme::Tokens,
+    row: f32,
+    (need, word): (f32, f32),
+    values: &[(f32, f32)],
+) -> f32 {
+    let labels = need
+        .min(row * LABEL_CAP)
+        .max(word.min(row * 0.5))
+        .max(t.size_property_label);
     // The label, the `space.3` gap and the value cell share the row inside its `space.4` padding.
     let inner = row - 2.0 * t.space_4 - t.space_3;
     let least = t.size_property_label / 2.0;
@@ -2366,16 +2394,22 @@ mod tests {
 
     use super::choices_placement;
 
-    /// The label column scales with the row (up to half of it), never under `size.property_label`.
+    /// The label column scales with the row (up to `LABEL_CAP` of it, a label of one long word up to half of it), never
+    /// under `size.property_label`.
     #[test]
     fn the_label_column_scales_with_the_panel() {
         use crate::theme::{Density, Theme, tokens};
         let t = tokens(Theme::Light, Density::Comfortable);
-        // Short labels: the floor. A long label: its width, up to half the row.
-        assert_eq!(super::label_column(&t, 600.0, 40.0, &[]), t.size_property_label);
-        assert_eq!(super::label_column(&t, 600.0, 150.0, &[]), 150.0);
-        assert_eq!(super::label_column(&t, 600.0, 400.0, &[]), 300.0);
-        assert_eq!(super::label_column(&t, 100.0, 400.0, &[]), t.size_property_label);
+        // Short labels: the floor. A long label: its width, up to the cap; its widest word, up to half the row.
+        assert_eq!(super::label_column(&t, 600.0, (40.0, 40.0), &[]), t.size_property_label);
+        assert_eq!(super::label_column(&t, 600.0, (150.0, 150.0), &[]), 150.0);
+        assert_eq!(super::label_column(&t, 600.0, (400.0, 100.0), &[]), 600.0 * super::LABEL_CAP);
+        assert_eq!(super::label_column(&t, 600.0, (400.0, 280.0), &[]), 280.0);
+        assert_eq!(super::label_column(&t, 600.0, (400.0, 400.0), &[]), 300.0);
+        assert_eq!(
+            super::label_column(&t, 100.0, (400.0, 400.0), &[]),
+            t.size_property_label
+        );
     }
 
     /// At the floor the value column gets the width first. The label column gives way to the widest value it
@@ -2388,28 +2422,29 @@ mod tests {
         // The floor's grid: a 275-point row, labels that want 150 (half is 137.5).
         let row = 275.0;
         let inner = row - 2.0 * t.space_4 - t.space_3;
-        let labels = super::label_column(&t, row, 150.0, &[]);
+        let want = (150.0, 150.0);
+        let labels = super::label_column(&t, row, want, &[]);
         assert_eq!(labels, 137.5);
         let tag = (60.0, 60.0);
         // A part number with its chip wanting 180: the labels give way so that it is whole.
-        let part = super::label_column(&t, row, 150.0, &[tag, (180.0, 180.0)]);
+        let part = super::label_column(&t, row, want, &[tag, (180.0, 180.0)]);
         assert_eq!(part, inner - 180.0);
         assert!(part >= t.size_property_label / 2.0);
         // A part number with its name, too wide to be whole even at the least label width: by its first word.
-        let named = super::label_column(&t, row, 150.0, &[tag, (260.0, 170.0)]);
+        let named = super::label_column(&t, row, want, &[tag, (260.0, 170.0)]);
         assert_eq!(named, inner - 170.0);
         // A long description whose first word fits beside the labels: the labels keep their width.
-        assert_eq!(super::label_column(&t, row, 150.0, &[tag, (900.0, 70.0)]), labels);
+        assert_eq!(super::label_column(&t, row, want, &[tag, (900.0, 70.0)]), labels);
         // A single word too wide even at the least label width takes nothing from them.
         assert_eq!(
-            super::label_column(&t, row, 150.0, &[tag, (900.0, 900.0)]),
+            super::label_column(&t, row, want, &[tag, (900.0, 900.0)]),
             labels
         );
         // A short value that fits beside the labels changes nothing.
-        assert_eq!(super::label_column(&t, row, 150.0, &[(90.0, 40.0)]), labels);
+        assert_eq!(super::label_column(&t, row, want, &[(90.0, 40.0)]), labels);
         // At 1920 (a 455-point row) the same part number fits beside the labels' own width.
         assert_eq!(
-            super::label_column(&t, 455.0, 115.0, &[tag, (180.0, 180.0)]),
+            super::label_column(&t, 455.0, (115.0, 115.0), &[tag, (180.0, 180.0)]),
             115.0
         );
     }

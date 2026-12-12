@@ -6,7 +6,7 @@
 
 use std::collections::BTreeSet;
 
-use crate::common::{Tmp, done, every_topic_open};
+use crate::common::{Tmp, done};
 use ew_api::checks::RuleKind;
 use ew_viewmodel::actions;
 use ew_viewmodel::navigators::NavKind;
@@ -784,7 +784,7 @@ fn a_fluid_line_sheet_shows_its_ends_in_words_and_its_route_under_advanced() {
     done(&mut shell, "select.set", json!({"refs": [TUBE]}));
     let rows = |s: &ShellModel, advanced: bool| -> Vec<String> {
         let sheet = s.property_grid().sheet().expect("a sheet");
-        ew_viewmodel::properties::rows_on_show(&every_topic_open(sheet, advanced))
+        ew_viewmodel::properties::rows_on_show(&ew_viewmodel::properties::lay_out_open(sheet, advanced))
             .iter()
             .map(|v| {
                 format!(
@@ -847,7 +847,7 @@ fn the_scheme_grid_factor_surface_view_and_sizes_read_in_words() {
     let mut shell = tmp.sample_in(Mode::Headless, true, "902");
     let rows = |s: &ShellModel| -> Vec<String> {
         let sheet = s.property_grid().sheet().expect("a sheet");
-        ew_viewmodel::properties::rows_on_show(&every_topic_open(sheet, true))
+        ew_viewmodel::properties::rows_on_show(&ew_viewmodel::properties::lay_out_open(sheet, true))
             .iter()
             .filter(|v| ["grid.num", "derived.label_mode", "derived.surface"].contains(&v.row.path.as_str()))
             .map(|v| {

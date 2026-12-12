@@ -34,8 +34,8 @@ pub mod plan;
 
 pub use card::*;
 pub use plan::{
-    Block, Face, FactPart, Place, TopicLine, empty_act, face_of, fact_line, is_advanced, lay_out, place_of,
-    rows_on_show,
+    Block, Face, FactPart, Place, TopicLine, empty_act, face_of, fact_line, is_advanced, lay_out, lay_out_open,
+    place_of, rows_on_show,
 };
 
 /// What the edit policy decides on a preview.

@@ -1267,6 +1267,19 @@ pub fn lay_out<'s>(
     out
 }
 
+/// `sheet` laid out by its face as [`lay_out`] does with every topic open and no filter: every row it can show,
+/// whatever the person opened or closed. What the window decides the label column over (doc 16a §6.8), so that the
+/// column stays where it is while a topic opens.
+pub fn lay_out_open(sheet: &PropertySheet, advanced: bool) -> Vec<Block<'_>> {
+    let face = face_of(sheet);
+    let shut: BTreeSet<String> = topics(sheet, face)
+        .into_iter()
+        .filter(|d| !d.open_default)
+        .map(|d| d.key)
+        .collect();
+    lay_out(sheet, face, &shut, advanced, "")
+}
+
 /// The rows on show in `blocks`, top to bottom: what the row cursor moves through.
 pub fn rows_on_show<'s>(blocks: &[Block<'s>]) -> Vec<VisibleRow<'s>> {
     blocks
