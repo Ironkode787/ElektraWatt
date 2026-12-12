@@ -112,15 +112,18 @@ made from it without its pages keeps its blocks, not what a page holds, so the c
 with neither profile holds no table, and the example's table says so. In a project one command, Output ▸ Lists ▸ Wire
 colour & size table…, places one where the project has none: on a page of its own, or on the cover page where the
 project has one with room; where the project holds it already, the command goes to its page and says where it is
-instead of making a second. A project opened is never given one by itself. **The sections keep clear of the report
-blocks**, checked in the step, never first at Create: the front matter (the blocks before the standard's own first
-section: the table of contents, and the wire table where there is one) comes before every section, and no section's
-divider page takes the first folio of another block (901 and on). A section that breaks either is refused under the
-field in words that name the front matter's folios and the first folio a section may start at, or the report whose
-first page the divider would take; both come from the one list that makes the blocks, so Report blocks None or a
-standard without a profile frees their folios. A later field that would bring a block back over a section (a profile,
-Report blocks) is refused the same way. After the fields pass, Create can still fail only on writing the folder.
-Choices are
+instead of making a second. A project opened is never given one by itself. **The sections keep clear of the other
+pages**, judged in the step from the one plan Create builds from (`Draft::plan`: the pages of the built-in project the
+standard starts from, read from it, a divider page per section, and the first page of each report block): the front
+matter (the blocks before the standard's own first section: the table of contents, and the wire table where there is
+one) comes before every section, and no section's divider page prints a folio another page of the plan prints (the
+built-in project's page at folio 1, a block from 901 on). A section that breaks either is refused under the field in
+words that name the front matter's folios and the first folio a section may start at, or what already stands on the
+divider's folio; Report blocks None or a standard without a profile frees the blocks' folios. A later choice that
+would bring a block back over a section (a profile, Report blocks) is refused in the same words, which add the step
+the sections are on; a refused choice is not kept (the radio shows the draft's value) and the steps stay free. A
+test runs Create over a spread of sections, Report blocks and profiles and holds that whatever the fields take, Create
+builds: past the fields, what can still stop Create is writing the folder. Choices are
 radio groups; a placeholder is an example value, never the label. The step list marks the steps passed with a check. A
 bar at the foot of the step holds Close and Start over as Subtle buttons at the left (their tooltips say the choices are
 kept, or put back) and Back (Secondary) and Next or Create the company standard (Primary) at the right; after Create,

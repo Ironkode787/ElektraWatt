@@ -513,11 +513,15 @@ impl Area<State> {
                 self.wizard_prepare_preview();
                 Outcome::Done
             }
-            // The field keeps the text with why under it; the draft keeps its value.
+            // A typed text stays in its field with why under it, and the wizard keeps to the step; a refused choice
+            // is not kept (the field shows the draft's value) and the steps stay free, as its words may send the
+            // person to another step. The draft keeps its value either way.
             Err(why) => {
                 let message = why.words();
                 w.error = Some(message.clone());
-                w.refused = Some((field, value));
+                let choice = crate::wizard::field_meta(&field)
+                    .is_some_and(|f| matches!(f.kind, crate::wizard::FieldKind::Choice(_)));
+                w.refused = (!choice).then_some((field, value));
                 self.said_at(crate::shell::said::Said::Wizard);
                 Outcome::Failed { message }
             }

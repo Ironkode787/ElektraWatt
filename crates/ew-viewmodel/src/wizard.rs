@@ -510,6 +510,31 @@ pub fn parse_sections(text: &str) -> Result<Vec<SectionRow>, Key<'static>> {
     Ok(rows)
 }
 
+/// One page of a [`Draft::plan`].
+#[derive(Clone, Copy)]
+enum Planned<'s> {
+    /// A page of the built-in project every company standard starts from, by its printed folio.
+    Template(&'static str),
+    /// The divider page of a section, at the section's first folio.
+    Divider(&'s SectionRow),
+    /// The first page of a report block, in the section whose folio range holds it.
+    Block(&'static (ReportKind, u32, Key<'static>), Option<&'s SectionRow>),
+}
+
+/// The printed folios of the pages of the built-in basic project the wizard builds on, read from that project once.
+fn template_folios() -> &'static [String] {
+    static FOLIOS: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
+    FOLIOS.get_or_init(|| {
+        Session::new_project(
+            ew_api::ProjectTemplate::Builtin,
+            ew_api::NewProjectKind::Basic,
+            ew_api::SessionOptions::default(),
+        )
+        .map(|s| s.page_labels())
+        .unwrap_or_default()
+    })
+}
+
 /// The canonical dot-decimal text of a cross-section typed with a point or a comma ("1,50" and "1.50" -> "1.5",
 /// "1.0" -> "1"): the `Dec3` form the project stores, never a locale comma. `None` when it is no cross-section
 /// ([`is_csa`] of the dotted text).
@@ -699,7 +724,7 @@ pub enum Refusal {
     Reason(Key<'static>),
     /// The asset gate's refusal of an SVG logo: what was found and how to export it again.
     Logo(ew_api::Text),
-    /// A reason of the wizard with what it is about: the sections that take a report block's folio.
+    /// A reason of the wizard with what it is about: the sections that take a folio of another page.
     Said(ew_api::Text),
 }
 
@@ -777,7 +802,7 @@ impl Draft {
     ///
     /// The reason key when the name is no field or the value is not valid for it (for the logo: a file that cannot
     /// be read, or that is no SVG, PNG or JPEG file within the asset store's limits; sections, or a value that
-    /// would leave them, on a report block's folio, [`Draft::sections_refusal`]).
+    /// would leave them, on a folio of another page of the project, [`Draft::sections_refusal`]).
     pub fn set(&mut self, key: &str, value: &str) -> Result<(), Refusal> {
         let meta = field_meta(key).ok_or(key!("wizard-error-field"))?;
         // A cross-section is kept in its canonical dot-decimal form ("1.0" -> "1", "1,5" -> "1.5"), so the size
@@ -803,11 +828,21 @@ impl Draft {
         after.values.insert(key.to_owned(), value.to_owned());
         // The sections and the report blocks are checked together in the step, never first at Create: the sections
         // as they are typed, and any other field (the profile that adds the wire table, Report blocks) where its
-        // value would put a block on a section's folio that was free before.
+        // value would put a block on a section's folio that was free before; that refusal says where the sections are.
         if let Some(why) = after.sections_refusal()
             && (key == "sections" || self.sections_refusal().is_none())
         {
-            return Err(why);
+            let Some(step) = field_meta("sections").map(|f| f.step).filter(|_| key != "sections") else {
+                return Err(Refusal::Said(why));
+            };
+            return Err(Refusal::Said(strings::keyed(
+                key!("wizard-error-sections-first"),
+                vec![
+                    why.into(),
+                    step.number().to_string().into(),
+                    strings::keyed(step.title_key(), Vec::new()).into(),
+                ],
+            )));
         }
         *self = after;
         Ok(())
@@ -1156,15 +1191,24 @@ impl Draft {
         out
     }
 
-    /// The report blocks of [`Draft::report_layout`]: one `report_block.create` per block, on the shipped frame
-    /// without the grid, with that form and the title block it names as `form_copies` (the form comes from the
-    /// library with the block), in the section whose folio range holds the block's first folio (a
-    /// `{"ref": "section:<n>"}`), else in none.
-    fn report_commands(&self, sections: &[SectionRow]) -> Vec<Box<dyn DynCommand>> {
-        let layout = self.report_layout();
-        if layout.is_empty() {
-            return Vec::new();
-        }
+    /// Every page the basic project holds once Create has run, by the folio it prints: the pages of the built-in
+    /// project it starts from ([`template_folios`]), a divider page per section at its first folio, and the first
+    /// page of each block of [`Draft::report_layout`] in the section whose range holds it. Create makes the sections
+    /// and the blocks from it ([`Draft::commands`]) and the Sections step judges it ([`Draft::sections_refusal`]).
+    fn plan<'s>(&self, sections: &'s [SectionRow]) -> Vec<Planned<'s>> {
+        let template = template_folios().iter().map(|f| Planned::Template(f.as_str()));
+        let dividers = sections.iter().map(Planned::Divider);
+        let blocks = self.report_layout().into_iter().map(|block| {
+            let folio = block.1;
+            Planned::Block(block, sections.iter().find(|s| s.first <= folio && folio <= s.last))
+        });
+        template.chain(dividers).chain(blocks).collect()
+    }
+
+    /// The report blocks of [`Draft::plan`]: one `report_block.create` per block, on the shipped frame without the
+    /// grid, with that form and the title block it names as `form_copies` (the form comes from the library with the
+    /// block), in its section (a `{"ref": "section:<n>"}`), else in none.
+    fn report_commands(plan: &[Planned<'_>]) -> Vec<Box<dyn DynCommand>> {
         let copies: Vec<Value> = [NOGRID_FRAME, TITLE_BLOCK]
             .iter()
             .filter_map(|key| shipped_form(key))
@@ -1172,9 +1216,12 @@ impl Draft {
         let Some(form) = shipped_form_id(NOGRID_FRAME) else {
             return Vec::new();
         };
-        layout
-            .into_iter()
-            .map(|(kind, folio, title)| {
+        plan.iter()
+            .filter_map(|p| match p {
+                Planned::Block((kind, folio, title), section) => Some((kind, folio, title, section)),
+                _ => None,
+            })
+            .map(|(kind, folio, title, section)| {
                 let mut params = json!({
                     "source": { "kind": kind },
                     "form": form,
@@ -1182,7 +1229,7 @@ impl Draft {
                     "first_folio": folio,
                     "title": strings::shipped_render_map(&strings::keyed(*title, Vec::new())),
                 });
-                if let Some(s) = sections.iter().find(|s| s.first <= *folio && *folio <= s.last) {
+                if let Some(s) = section {
                     params["section"] = json!({ "ref": format!("section:{}", s.number) });
                 }
                 Box::new(AnyCommand::named::<CreateReportBlock>(params)) as Box<dyn DynCommand>
@@ -1190,12 +1237,11 @@ impl Draft {
             .collect()
     }
 
-    /// Why the draft's sections cannot stand beside the report blocks of [`Draft::report_layout`], or `None` when
-    /// they can (or the sections do not parse, which [`validate`] says). The front matter, the blocks before the
-    /// standard's first section ([`DEFAULT_SECTIONS`]: the table of contents, the wire table where there is one),
-    /// comes before every section; and no section's divider page takes the first folio of another block, which
-    /// `report_block.create` would refuse.
-    fn sections_refusal(&self) -> Option<Refusal> {
+    /// Why the draft's sections cannot stand in its [`Draft::plan`], or `None` when they can (or the sections do not
+    /// parse, which [`validate`] says): the front matter, the blocks before the standard's first section
+    /// ([`DEFAULT_SECTIONS`]: the table of contents, the wire table where there is one), comes before every section;
+    /// and a section's divider page prints a folio no other page of the plan prints.
+    fn sections_refusal(&self) -> Option<ew_api::Text> {
         let sections = parse_sections(self.get("sections")).ok()?;
         let layout = self.report_layout();
         let front_end = parse_sections(DEFAULT_SECTIONS)
@@ -1206,7 +1252,7 @@ impl Draft {
         let words = |key: Key<'static>, s: &SectionRow, what: ew_api::TextArg, folio: Option<u32>| {
             let mut args = vec![s.number.to_string().into(), s.first.to_string().into(), what];
             args.extend(folio.map(|f| f.to_string().into()));
-            Refusal::Said(strings::keyed(key, args))
+            strings::keyed(key, args)
         };
         let title = |key: Key<'static>| strings::text(key).replace(" {n}", "");
         let front: Vec<_> = layout.iter().filter(|(_, folio, _)| *folio < front_end).collect();
@@ -1224,14 +1270,21 @@ impl Draft {
                 Some(last + 1),
             ));
         }
-        sections.iter().find_map(|s| {
-            let (_, _, key) = layout.iter().find(|(_, folio, _)| *folio == s.first)?;
-            Some(words(
-                key!("wizard-error-sections-divider"),
-                s,
-                title(*key).into(),
-                None,
-            ))
+        let plan = self.plan(&sections);
+        plan.iter().find_map(|p| {
+            let Planned::Divider(s) = p else {
+                return None;
+            };
+            let folio = s.first.to_string();
+            let what = plan.iter().find_map(|other| match other {
+                Planned::Template(f) if *f == folio => Some(strings::keyed(key!("wizard-folio-template"), Vec::new())),
+                Planned::Block((_, f, key), _) if *f == s.first => Some(strings::keyed(
+                    key!("wizard-folio-report"),
+                    vec![title(*key).into()],
+                )),
+                _ => None,
+            })?;
+            Some(words(key!("wizard-error-sections-divider"), s, what.into(), None))
         })
     }
 
@@ -1283,7 +1336,11 @@ impl Draft {
             }
         }
         let sections = parse_sections(self.get("sections"))?;
-        for s in &sections {
+        let plan = self.plan(&sections);
+        for p in &plan {
+            let Planned::Divider(s) = p else {
+                continue;
+            };
             out.push(Box::new(AnyCommand::named::<CreateSection>(json!({
                 "number": s.number,
                 "folio_range": [s.first, s.last],
@@ -1291,7 +1348,7 @@ impl Draft {
                 "divider": true,
             }))));
         }
-        out.extend(self.report_commands(&sections));
+        out.extend(Draft::report_commands(&plan));
         out.push(Box::new(AnyCommand::named::<CreateRevision>(
             json!({ "label": self.get("first_revision") }),
         )));
@@ -1605,13 +1662,19 @@ impl Draft {
                 return out;
             }
         };
-        let reports = self.report_layout();
-        let page = |folio: &u32, title: &str| format!("    {folio} {}", title.replace(" {n}", ""));
-        let outside: Vec<String> = reports
-            .iter()
-            .filter(|(_, folio, _)| !sections.iter().any(|s| s.first <= *folio && *folio <= s.last))
-            .map(|(_, folio, title)| page(folio, strings::text(*title)))
-            .collect();
+        let plan = self.plan(&sections);
+        // The report pages of the plan in the section `of` (`None`: outside the sections).
+        let pages = |of: Option<u16>| {
+            plan.iter()
+                .filter_map(move |p| match p {
+                    Planned::Block((_, folio, title), s) if s.map(|s| s.number) == of => Some(format!(
+                        "    {folio} {}",
+                        strings::text(*title).replace(" {n}", "")
+                    )),
+                    _ => None,
+                })
+        };
+        let outside: Vec<String> = pages(None).collect();
         if !outside.is_empty() {
             out.push(strings::text(key!("wizard-example-outside")).to_owned());
             out.extend(outside);
@@ -1630,12 +1693,7 @@ impl Draft {
                 "    {}",
                 strings::format(key!("wizard-example-divider"), &[&s.first.to_string()])
             ));
-            out.extend(
-                reports
-                    .iter()
-                    .filter(|(_, folio, _)| s.first <= *folio && *folio <= s.last)
-                    .map(|(_, folio, title)| page(folio, strings::text(*title))),
-            );
+            out.extend(pages(Some(s.number)));
         }
         out
     }

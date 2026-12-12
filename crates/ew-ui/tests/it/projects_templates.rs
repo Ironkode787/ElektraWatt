@@ -160,6 +160,40 @@ fn the_wizard_names_its_wire_step_and_shows_no_empty_example() {
     }
 }
 
+/// A profile the sections leave no room for is refused when its radio is picked: the radio keeps showing what the
+/// draft holds, the words name the step the sections are on, and the steps stay free (Back works).
+#[test]
+fn a_refused_choice_is_not_kept_and_the_steps_stay_free() {
+    let tmp = Tmp::new();
+    let mut h = harness_with(gui_shell(&tmp), Scripted::default(), None);
+    settle(&mut h);
+    crate::support::dispatch(&mut h, "tools.company_standard", json!({}));
+    for (field, value) in [("colour", "default"), ("size", "default"), ("sections", "1 3-99 Power")] {
+        crate::support::dispatch(&mut h, "wizard.set", json!({"field": field, "value": value}));
+    }
+    crate::support::dispatch(&mut h, "wizard.goto", json!({"step": 2}));
+    settle(&mut h);
+    let picked = |h: &egui_kittest::Harness<'_, ew_ui::app::App>, label: &str| {
+        h.get_by_role_and_label(egui::Role::RadioButton, label)
+            .accesskit_node()
+            .toggled()
+            == Some(egui::accesskit::Toggled::True)
+    };
+    h.get_by_role_and_label(egui::Role::RadioButton, "EN 60204-1 machine")
+        .click();
+    settle(&mut h);
+    assert_eq!(h.state().shell().wizard().unwrap().draft().get("colour"), "default");
+    assert!(picked(&h, "None") && !picked(&h, "EN 60204-1 machine"));
+    assert!(
+        h.query_by_label_contains("change the sections first, in step 6, Structure and sections")
+            .is_some()
+    );
+    h.get_by_label("Back").click();
+    settle(&mut h);
+    assert_eq!(h.state().shell().wizard().unwrap().step().index(), 1);
+    crate::support::dispatch(&mut h, "wizard.cancel", json!({"answer": "discard"}));
+}
+
 /// New project: Browse… that comes back with nothing leaves what was typed; Create's reason
 /// stands over it for each thing missing or wrong; a folder typed without its whole path is read from the projects
 /// folder; and the dialog's rows stay where they were drawn while it is filled in.

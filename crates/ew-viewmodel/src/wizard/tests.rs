@@ -237,14 +237,103 @@ fn a_section_stays_clear_of_the_front_matter_that_the_report_blocks_make() {
     d.set("size", "default").unwrap();
     assert!(!d.has_wire_profile());
     d.set("sections", "1 3-99 Power").unwrap();
+    // A choice on another step that is refused for the sections names the step the sections are on.
+    let sections_step = field_meta("sections").unwrap().step;
     let words = refused_words(&mut d, "colour", "sample");
-    assert!(words.contains("folio 4 or later"), "{words}");
+    let go_to = format!(
+        "in step {}, {}.",
+        sections_step.number(),
+        strings::text(sections_step.title_key())
+    );
+    assert!(words.contains("folio 4 or later") && words.ends_with(&go_to), "{words}");
     let words = refused_words(&mut d, "sections", "1 2-99 Power");
-    assert!(words.contains("folio 3 or later"), "{words}");
-    // Without the report blocks there is no front matter at all, and the blocks cannot come back over it.
+    assert!(words.contains("folio 3 or later") && !words.contains(&go_to), "{words}");
+    // Without the report blocks there is no front matter, and the blocks cannot come back over a section; folio 1
+    // is still the basic project's own page.
     d.set("report_blocks", "none").unwrap();
-    d.set("sections", "1 1-99 Power").unwrap();
+    let words = refused_words(&mut d, "sections", "1 1-99 Power");
+    assert!(words.contains("folio 1, where every new project already has a page"), "{words}");
+    d.set("sections", "1 2-99 Power").unwrap();
     refused_words(&mut d, "report_blocks", "standard");
+}
+
+/// The Sections step and Create are one judgement: for a spread of drafts (a section from each folio 0 to 5, from
+/// each report block's folio and the folios beside it, with Report blocks standard and None, with and without a
+/// profile, set before the sections and after them; sections that touch or overlap; no sections), whatever the
+/// fields take, Create builds.
+#[test]
+fn whatever_the_sections_step_takes_create_builds() {
+    let blocks = STANDARD_REPORT_LAYOUT.iter().chain([&STANDARD_WIRE_TABLE]);
+    let mut starts: std::collections::BTreeSet<u32> = (0..=5).collect();
+    starts.extend(blocks.flat_map(|(_, f, _)| [f - 1, *f, f + 1]));
+    let mut specs: Vec<String> = starts
+        .iter()
+        .map(|f| if *f < 100 { format!("1 {f}-99 A") } else { format!("9 {f}-999 B") })
+        .collect();
+    specs.extend(
+        [
+            "",
+            "1 1-1 A",
+            "1 0-0 A",
+            "1 100-199 A\n2 200-299 B",
+            "1 100-199 A\n2 199-299 B",
+            "1 4-99 A\n9 900-999 B",
+            "8 850-999 A",
+        ]
+        .map(str::to_owned),
+    );
+    let choices = |blocks: &str, profile: bool| {
+        let mut out = vec![("report_blocks", blocks.to_owned())];
+        if !profile {
+            out.extend([("colour", "default".to_owned()), ("size", "default".to_owned())]);
+        }
+        out
+    };
+    let mut built = std::collections::BTreeSet::new();
+    let (mut taken, mut refused, mut failed) = (0, 0, Vec::new());
+    for spec in &specs {
+        for blocks in ["standard", "none"] {
+            for profile in [true, false] {
+                for sections_first in [false, true] {
+                    let mut steps = choices(blocks, profile);
+                    let sections = ("sections", spec.clone());
+                    if sections_first {
+                        steps.insert(0, sections);
+                    } else {
+                        steps.push(sections);
+                    }
+                    let mut d = Draft::default();
+                    // A refusal is the wizard's own words, never a command's.
+                    if let Some(why) = steps.iter().find_map(|(f, v)| d.set(f, v).err()) {
+                        match why {
+                            Refusal::Reason(key) => assert!(key.as_str().starts_with("wizard-error-"), "{key:?}"),
+                            Refusal::Said(_) => {}
+                            Refusal::Logo(_) => panic!("{spec:?}: a logo refusal"),
+                        }
+                        refused += 1;
+                        continue;
+                    }
+                    taken += 1;
+                    let commands = d.commands().unwrap();
+                    if !built.insert(Draft::cmdlog("spread", &commands).unwrap()) {
+                        continue;
+                    }
+                    let mut session = Session::new_project(
+                        ew_api::ProjectTemplate::Builtin,
+                        ew_api::NewProjectKind::Basic,
+                        ew_api::SessionOptions::default(),
+                    )
+                    .unwrap();
+                    if let Err(why) = run_commands(&mut session, "spread", &commands) {
+                        failed.push(format!("{spec:?}, blocks {blocks}, profile {profile}: {why}"));
+                    }
+                }
+            }
+        }
+    }
+    assert!(failed.is_empty(), "the step took what Create refuses:\n{}", failed.join("\n"));
+    // The spread holds both kinds of draft.
+    assert!(taken > 0 && refused > 0);
 }
 
 #[test]
