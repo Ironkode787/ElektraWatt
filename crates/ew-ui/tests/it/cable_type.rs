@@ -199,6 +199,7 @@ fn a_cable_without_a_part_offers_its_cable_types_the_misfits_greyed() {
     let offer = d.shell_mut().finding_offer(&row.key).expect("an offer");
     assert_eq!(offer.label, "Choose a cable type…");
     assert_eq!(d.shell_mut().dispatch(offer.id, &offer.params), Outcome::Done);
+    let misfit_row;
     match d.shell_mut().dialog() {
         Some(Dialog::Parts(PartsDialog::PartChoose(c))) => {
             assert!(c.offers.iter().all(|o| o.kind == "cable"), "cable parts only");
@@ -207,6 +208,7 @@ fn a_cable_without_a_part_offers_its_cable_types_the_misfits_greyed() {
                 .iter()
                 .position(Option::is_some)
                 .expect("a cable that does not fit");
+            misfit_row = first_misfit;
             assert!(first_misfit > 0, "those that fit come first");
             assert!(
                 c.misfits[first_misfit..].iter().all(Option::is_some),
@@ -219,6 +221,18 @@ fn a_cable_without_a_part_offers_its_cable_types_the_misfits_greyed() {
         }
         other => panic!("no part dialog: {other:?}"),
     }
+    // On the first of those that do not fit, Choose is greyed with why, over the buttons as at the right of the list.
+    assert_eq!(
+        d.shell_mut().dispatch("part.search", &serde_json::json!({"fits": false})),
+        Outcome::Done
+    );
+    shown(&mut d);
+    for _ in 0..=misfit_row {
+        d.input(&key("down"));
+    }
+    let said = "It cannot stand there. no protective conductor for its PE wire";
+    let seen = d.texts().iter().filter(|t| t.as_str() == said).count();
+    assert!(seen >= 2, "the reason stands at the right and over the buttons: {seen}");
     // The cable has no length yet, a warning (not an error) whose offer opens its Length row to type it.
     d.input(&key("escape"));
     shown(&mut d);

@@ -385,7 +385,9 @@ The place for parts and symbols ([07](07-place.md) §5) is built from the compon
   under the cursor and holds its sections under headings in the style of the property categories (§6.8); a line
   of a section is a 16-px icon (check, warning, a dash) and a sentence, its second sentence in `type.small`,
   `color.text.secondary`; a choice the preview offers is a radio group of §6.1. Cancel and the Primary stand at
-  the right of the foot, the key chips before them.
+  the right of the foot, the key chips before them. **The Primary (Choose, Replace, Add) is greyed on a row that
+  cannot stand there**, with the reason where a greyed button's reason shows (§6.2): the right side's sentence
+  ("It cannot stand there. …"), one wording for both (`PartChooser::cannot_stand`).
 - **The strip**: one line of `size.panel_header` + 4 px over the sheet or the drawing, `color.accent.subtle` with a
   hairline under it (`color.warning.subtle` when it speaks of a finding), a sentence in `type.body` with the names
   in SemiBold, and at its right one Secondary button, the way back. At most one strip shows.

@@ -81,8 +81,9 @@ field to stand in, ends in one **message line** that is there whether or not it 
 `type.small`: the icon, then its words in `type.small` in the icon's colour, cut with an ellipsis, the whole in its
 tooltip; a form with one message for the whole (a dialog's error line) keeps that line the same way. What a person
 asks for may change a form (another kind chosen): the control he used then keeps its place on the screen; a row he
-adds leaves the rows above it in place and takes the keys, scrolled into view no further than it must. The sheet of Parts is built so ([07](07-place.md) §5.4); a form that still builds its fields by hand takes the
-mark when it is moved onto the one form renderer.
+adds leaves the rows above it in place and takes the keys, scrolled into view no further than it must. The sheet of Parts is built so ([07](07-place.md) §5.4), the fields of its cable and PLC sections included: a text
+refused there stands in its field, in view where it was typed, never only at the foot of the sheet under the core
+table; a form that still builds its fields by hand takes the mark when it is moved onto the one form renderer.
 
 ---
 

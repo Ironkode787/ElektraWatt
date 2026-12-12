@@ -5,6 +5,7 @@
 //! carries, a PLC part's role and channels, a cable's cores, a plug, and the bus interfaces.
 
 use super::*;
+use ew_viewmodel::shell::parts_place_state::Says;
 
 /// The part's pins: each with its name and the potential it carries, added and removed here, and Arrange…, which
 /// opens its box as the drawing of the place to say where they stand (doc 07 §5.6). A part whose pins come from its
@@ -248,7 +249,8 @@ pub(super) fn plc_section(ui: &mut Ui, d: &ew_viewmodel::ew_api::PartSheet, even
     );
     let field = |ui: &mut Ui, m: &str, events: &mut Vec<Event>| -> bool {
         let name = format!("plc.{m}");
-        labelled_field(ui, &label(m), d.plc.text(m), false, |text| {
+        let says = Says::refused(d, &name);
+        labelled_field(ui, &label(m), d.plc.text(m), false, says.as_ref(), |text| {
             events.push(Event::Action(
                 "parts.field",
                 json!({ "field": name, "value": text }),
@@ -365,7 +367,8 @@ pub(super) fn cable_section(
     );
     for m in ["cores", "csa"] {
         let field = format!("cable.{m}");
-        save |= labelled_field(ui, &label(m), d.text(&field), false, |text| {
+        let says = Says::refused(d, &field);
+        save |= labelled_field(ui, &label(m), d.text(&field), false, says.as_ref(), |text| {
             send(events, &field, text)
         });
     }
@@ -434,7 +437,8 @@ pub(super) fn cable_section(
         }
     }
     toggle(ui, "shield", events);
-    save |= labelled_field(ui, &label("diameter"), d.text("cable.diameter"), false, |text| {
+    let says = Says::refused(d, "cable.diameter");
+    save |= labelled_field(ui, &label("diameter"), d.text("cable.diameter"), false, says.as_ref(), |text| {
         send(events, "cable.diameter", text);
     });
     if let Some(reads) = d.cable.preview(strings::writes_decimal_comma()) {

@@ -212,9 +212,9 @@ impl Area<State> {
         let offer = c.offers.get(i)?;
         let session = self.project_session()?;
         let Some(plan) = session.replace_plan(&c.target, &offer.pick, c.unplace) else {
-            let why = c.misfit(i).filter(|_| !offer.stands)?;
+            let said = c.cannot_stand(i)?;
             return Some(ReplaceWords {
-                stands: (false, strings::format(key!("part-replace-cannot"), &[&why])),
+                stands: (false, said),
                 values: Vec::new(),
                 drawing: None,
                 layout: Vec::new(),
@@ -231,10 +231,10 @@ impl Area<State> {
             .adds()
             .then(|| self.add_words(&c.target, &offer.pick, &tag))
             .flatten();
-        let stands = match c.misfit(i) {
+        let stands = match c.cannot_stand(i) {
             _ if let Some(words) = added => (true, words),
-            Some(why) if !offer.stands => (false, strings::format(key!("part-replace-cannot"), &[&why])),
-            _ => (
+            Some(said) => (false, said),
+            None => (
                 true,
                 strings::format(
                     match offer.fit {

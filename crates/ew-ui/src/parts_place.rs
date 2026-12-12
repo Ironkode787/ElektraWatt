@@ -1484,12 +1484,15 @@ fn named_edit(before: &str, now: &str, name: &str) -> egui::WidgetInfo {
 }
 
 /// A text field of the sheet's forms (the PLC, the cable, the ports) in the sheet field's style
-/// ([`crate::parts_sheet::line`]); `on_change` takes the text typed. `true` when Enter was pressed in it.
+/// ([`crate::parts_sheet::line`]), with what the sheet `says` of its text as the field's own mark (doc 16a §6.5: a
+/// refusal stands in the field that was typed in, in view where the person is, never at the foot of the form);
+/// `on_change` takes the text typed. `true` when Enter was pressed in it.
 fn labelled_field(
     ui: &mut Ui,
     label_text: &str,
     value: &str,
     focus: bool,
+    says: Option<&ew_viewmodel::shell::parts_place_state::Says>,
     on_change: impl FnOnce(String),
 ) -> bool {
     let (changed, enter) = crate::parts_sheet::line(
@@ -1499,7 +1502,7 @@ fn labelled_field(
         None,
         None,
         (true, focus),
-        None,
+        says,
     );
     if let Some(text) = changed {
         on_change(text);

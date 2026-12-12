@@ -427,6 +427,20 @@ fn replace_part_on_a_row_changes_that_use_alone_on_every_kind_of_device() {
             .expect("why it cannot stand there")
             .stands;
         assert!(!stands && said.contains(&why), "{reference}: {said}");
+        // Replace is greyed on that row with the same words, and not on a row that can stand there.
+        let mut on_it = (**c).clone();
+        on_it.cursor = Some(idx);
+        let grey = |chooser| {
+            let dialog = Dialog::Parts(PartsDialog::PartChoose(Box::new(chooser)));
+            ew_viewmodel::dialogs::spec(&dialog, &s).primary
+        };
+        let button = grey(on_it.clone());
+        assert_eq!(button.label, "Replace");
+        assert_eq!(button.disabled.as_deref(), Some(said.as_str()), "{reference}");
+        if let Some(fits) = (0..on_it.offers.len()).find(|i| on_it.offers[*i].stands) {
+            on_it.cursor = Some(fits);
+            assert_eq!(grey(on_it).disabled, None, "{reference}: a part that can stand there");
+        }
         match s.dispatch("part.pick", &json!({"index": idx + 1})) {
             Outcome::Failed { message } => assert!(
                 message.contains("as its own part already") && !message.contains("item"),

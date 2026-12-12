@@ -1677,6 +1677,19 @@ fn a_modules_named_part_use_follows_its_use() {
         (named, ew_derive::module_part(&q, module).map(|(c, _)| c.id))
     };
     assert_eq!(read(&s), (Some(2), Some(dout)));
+    // The module's Part use row names the use as the Parts row does, and keeps the number it stores.
+    let sheet = s.property_sheet(&[module.as_uuid()]);
+    let row = (sheet.sections.iter().flat_map(|x| x.rows.iter()))
+        .find(|r| r.path == "plc_module.part_use")
+        .expect("the Part use row");
+    let ew_api::output::RowValue::One { json: stored, text } = &row.value else {
+        panic!("one value: {:?}", row.value);
+    };
+    assert_eq!(stored, &json!(2));
+    assert!(
+        text == "EW-GEN-DO-1" && row.words.len() == 1,
+        "the use by its part's number, not its position: {text}"
+    );
     let without = |s: &Session, n: u16| {
         let mut list =
             serde_json::to_value(&s.query().devices().get(module).expect("-201K1").parts).expect("JSON");

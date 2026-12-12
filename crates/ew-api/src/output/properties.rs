@@ -1033,6 +1033,34 @@ fn part_uses_in_words(q: &Q, targets: &[Uuid], built: &mut [Built]) {
     b.row.words = uses;
 }
 
+/// A PLC module's Part use names the use it reads as every text names a use (`ew_derive::layout::use_name`: "EW-GEN-DI-1
+/// · added part 1"), not the number of its place in the Parts row, in the window's language: a phrase, and its text
+/// the English. Its number is still what the row stores and what is typed.
+fn module_use_in_words(q: &Q, targets: &[Uuid], built: &mut [Built]) {
+    let [device] = targets else {
+        return;
+    };
+    let Some(device) = q.devices().get(Id::from_uuid(*device)) else {
+        return;
+    };
+    let Some(b) = built.iter_mut().find(|b| b.row.path == "plc_module.part_use") else {
+        return;
+    };
+    let RowValue::One { json, text } = &mut b.row.value else {
+        return;
+    };
+    let Some(used) = json
+        .as_u64()
+        .and_then(|i| usize::try_from(i).ok())
+        .and_then(|i| device.parts.get(i))
+    else {
+        return;
+    };
+    let name = ew_derive::layout::use_name(q, device, &used.part, used.added);
+    *text = name.english();
+    b.row.words = vec![name];
+}
+
 /// A configuration project's address profile is a choice of the profiles at hand (the built-ins and
 /// the project's copies) by their references, which `plc.set_profile` pins through
 /// [`Session::layout_edit`].

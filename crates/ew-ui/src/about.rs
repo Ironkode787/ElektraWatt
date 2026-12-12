@@ -169,7 +169,8 @@ pub fn show(
     {
         spec.primary.answer = DialogAnswer::Action("part.pick", json!({ "index": i + 1 }));
         if !c.offers.is_empty() {
-            spec.primary.disabled = None;
+            // The row the person is on: greyed with its reason where it cannot stand there.
+            spec.primary.disabled = c.cannot_stand(i);
         }
     }
     // What Submit sends (the field's text as typed this frame) and whether Enter in a field submitted.

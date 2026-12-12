@@ -77,6 +77,15 @@ impl PartChooser {
         }
     }
 
+    /// Why offer `i` (0-based) cannot stand there, as a sentence ("It cannot stand there. …"); `None` for one that can,
+    /// and for a row that is none. The one wording of a greyed offer: the right side of the dialog says it, and Choose
+    /// (Replace, Add) is greyed with it.
+    pub fn cannot_stand(&self, i: usize) -> Option<String> {
+        let offer = self.offers.get(i)?;
+        let why = self.misfit(i)?;
+        (!offer.stands).then(|| strings::format(key!("part-replace-cannot"), &[&why]))
+    }
+
     /// Whether the dialog adds a part to its devices (Add part…: `part.assign` mode `append`), not one of their own.
     pub fn adds(&self) -> bool {
         matches!(
