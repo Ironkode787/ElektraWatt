@@ -68,6 +68,8 @@ pub(crate) struct PlaceView {
     anchored_group: Option<Group>,
     /// The open part the view last showed, so that a part opened at a group scrolls there once.
     seen: Option<(Uuid, u64, Option<Group>)>,
+    /// The opening and how many of its refused Saves the view has brought the cell of into view.
+    refusals_shown: (u64, u64),
 }
 
 /// One command of the place's bar: a large or small button by its action and label; greyed with `reason`.
@@ -422,9 +424,27 @@ impl PlaceView {
                     // Each opening has a scroll of its own: a part opened anew starts at its top.
                     let min_pad = 2.0 * t.size_row;
                     let gutter = ui.spacing().scroll.bar_width + t.space_2;
+                    // A Save that was refused brings the cell it names into view, once for each refusal.
+                    if (open.opened, open.refused.0) != self.refusals_shown {
+                        self.refusals_shown = (open.opened, open.refused.0);
+                        if let Some(field) = &open.refused.1 {
+                            crate::parts_sheet::bring(ui.ctx(), field);
+                        }
+                    }
+                    // The message line stands under the scrolling sheet, always in view (doc 16a §6.5): what the last
+                    // Save refused, else the newest message of a field.
+                    let foot = open.foot_message().map(|m| ew_viewmodel::shell::parts_place_state::Says {
+                        kind: ew_viewmodel::shell::parts_place_state::SaysKind::Error,
+                        line: m.clone(),
+                        whole: m,
+                    });
+                    let line_h = crate::parts_sheet::message_line_height(ui);
+                    let shown = ui.vertical(|ui| {
+                    let room = (ui.available_height() - line_h - t.space_3).max(t.size_row);
                     let shown = ScrollArea::vertical()
                         .id_salt(("parts-sheet", open.opened))
                         .auto_shrink([false, false])
+                        .max_height(room)
                         .show(ui, |ui| {
                             egui::Frame::new()
                                 .inner_margin(egui::Margin {
@@ -506,17 +526,7 @@ impl PlaceView {
                                             }
                                             rest = after;
                                         }
-                                        // The foot keeps its line, empty or not, so that a message moves no field.
-                                        ui.add_space(t.space_3);
-                                        let foot = open.foot_message().map(|m| {
-                                            ew_viewmodel::shell::parts_place_state::Says {
-                                                kind: ew_viewmodel::shell::parts_place_state::SaysKind::Error,
-                                                line: m.clone(),
-                                                whole: m,
-                                            }
-                                        });
-                                        crate::parts_sheet::message_line(ui, foot.as_ref());
-                                        // Breathing room past the foot message, or runway so a late Contents link can align to the top.
+                                        // Breathing room past the last group, or runway so a late Contents link can align to the top.
                                         let pad = anchored_top.map_or(min_pad, |top| {
                                             (ui.clip_rect().height() - (ui.cursor().top() - top)).max(min_pad)
                                         });
@@ -528,6 +538,13 @@ impl PlaceView {
                                 })
                                 .inner
                         });
+                    // The sheet's one rule for its cells: each whose text the sheet refuses carries the mark.
+                    crate::parts_sheet::mark_cells(ui, &open.sheet, shown.inner_rect);
+                    ui.add_space(t.space_3);
+                    crate::parts_sheet::message_line(ui, foot.as_ref());
+                    shown
+                    })
+                    .inner;
                     let pad = shown.inner;
                     if scroll_to.is_none()
                         && pad > min_pad
@@ -2351,6 +2368,7 @@ pub(crate) fn pin_cell(
         edit.scroll_to_me(Some(egui::Align::Center));
     }
     crate::parts_sheet::note_focus(ui, &edit, field);
+    crate::parts_sheet::cell(ui, field, &edit);
     let r = edit.rect;
     let radius = theme::radius(t.radius_sm);
     if edit.has_focus() {

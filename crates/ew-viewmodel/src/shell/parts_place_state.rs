@@ -78,6 +78,9 @@ pub struct OpenSheet {
     pub piece_symbols: Vec<Vec<(String, String)>>,
     /// The refusal of the last Save.
     pub error: Option<SheetRefusal>,
+    /// How many Saves of this opening were refused, and the field of the last refusal that names one, which the window
+    /// brings into view once for each: a cell far down a table is not left out of sight.
+    pub refused: (u64, Option<String>),
     /// What is typed at the top of a piece's What it is (`parts.piece_filter`): the piece (from 0) and the text that
     /// narrows its list ([`OpenSheet::piece_choices`]).
     pub piece_filter: Option<(usize, String)>,

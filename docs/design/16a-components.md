@@ -83,7 +83,12 @@ tooltip; a form with one message for the whole (a dialog's error line) keeps tha
 asks for may change a form (another kind chosen): the control he used then keeps its place on the screen; a row he
 adds leaves the rows above it in place and takes the keys, scrolled into view no further than it must. The sheet of Parts is built so ([07](07-place.md) §5.4), the fields of its cable and PLC sections included: a text
 refused there stands in its field, in view where it was typed, never only at the foot of the sheet under the core
-table; a form that still builds its fields by hand takes the mark when it is moved onto the one form renderer.
+table. **The sheet's message line is under the scrolling sheet, always in view**: it holds what the last Save refused,
+else the newest message of a field, wherever that field stands. **Every cell of every table of the sheet** (a core's
+colour, an accessory's part, a variant's, a hole's, a pin's) is drawn through one rule of the sheet's renderer
+(`parts_sheet::cell`, `mark_cells`): a cell whose text the sheet refuses carries the error colour and the mark, and a
+Save that was refused brings the cell it names into view, once for each refusal. A form that still builds its fields by
+hand takes the mark when it is moved onto the one form renderer.
 
 ---
 
@@ -337,7 +342,7 @@ width under the command bar, `size.control` + `space.3` padding, the semantic su
 Primary action and at most one Subtle action, a close button when it may be dismissed. One banner at a time; a second
 state queues behind it with a count ("1 more").
 
-**The banner takes a band of its own** across the whole window, under the command bar and the template band, on every screen (the project, Parts, the symbol editor, the start page): what is under it, the rails, the panes and a screen's own controls, stands lower while it shows, and it never lies over a control. The toasts start below it. It shows its text as the shell made it: a banner of a keyed text keeps the case of a name that opens it, and a banner made of a command's words (a failure, a refusal's reason, a rule's hint), which are lower-case to stand after a title, starts as a sentence where the shell makes it. A refusal that Parts' sheet shows at its foot is not made a banner as well (one fact in one place, P3). A refused canvas click (an interruption point that EW-CORE-052's prevent mode refuses) is no project state: it says why in the HUD and a toast, not in the banner. The refusal is said once, in words, with the source's page and the way out ("Not placed: 0V already has a source on page 101. Press D for a target, or mark one source as the star."): no canvas-top preview strip, the HUD and a toast carry it, and Messages keeps the rule's code.
+**The banner takes a band of its own** across the whole window, under the command bar and the template band, on every screen (the project, Parts, the symbol editor, the start page): what is under it, the rails, the panes and a screen's own controls, stands lower while it shows, and it never lies over a control. The toasts start below it. It shows its text as the shell made it: a banner of a keyed text keeps the case of a name that opens it, and a banner made of a command's words (a failure, a refusal's reason, a rule's hint), which are lower-case to stand after a title, starts as a sentence where the shell makes it. **A banner holds what it says as keyed lines**, not a finished sentence, and says them again at a language switch (`view.language` keeps the banner that is up): a banner of a key, a counted text, a refusal's reason or a notice follows the window's language; a failure's words keep the language they came in. A refusal that Parts' sheet shows on its message line is not made a banner as well (one fact in one place, P3). A refused canvas click (an interruption point that EW-CORE-052's prevent mode refuses) is no project state: it says why in the HUD and a toast, not in the banner. The refusal is said once, in words, with the source's page and the way out ("Not placed: 0V already has a source on page 101. Press D for a target, or mark one source as the star."): no canvas-top preview strip, the HUD and a toast carry it, and Messages keeps the rule's code.
 
 **A state banner stays while its state holds:** the
 held-saves banner (an external change with collisions waiting) and the cloud-folder banner are kept through every

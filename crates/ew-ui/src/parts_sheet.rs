@@ -232,10 +232,78 @@ pub(crate) fn field_edit(
         egui::StrokeKind::Inside,
     );
     note_focus(ui, &edit, field);
+    bring_if_asked(ui.ctx(), field, &edit);
     if let Some(s) = says {
         mark_in(ui, &edit, s);
     }
     edit
+}
+
+fn cells_key() -> egui::Id {
+    egui::Id::unique("parts-sheet-cells")
+}
+
+fn bring_key() -> egui::Id {
+    egui::Id::unique("parts-sheet-bring")
+}
+
+/// A text cell of one of the sheet's tables (a core's colour, a pin, a variant's number, a hole's size) drawn this
+/// frame, by the field `parts.field` names: the cell tells the sheet where it stands and nothing else. The sheet's one
+/// rule does the rest ([`mark_cells`]): every cell whose text it refuses carries the mark, whatever table it is of.
+pub(crate) fn cell(ui: &Ui, field: &str, response: &egui::Response) {
+    ui.ctx().data_mut(|d| {
+        d.get_temp_mut_or_default::<Vec<(String, egui::Rect)>>(cells_key())
+            .push((field.to_owned(), response.rect));
+    });
+    bring_if_asked(ui.ctx(), field, response);
+}
+
+/// Asks the field `field` to bring itself into view when it is drawn next: what a failed Save does for the field it
+/// names, so that a cell far down a table is not left out of sight.
+pub(crate) fn bring(ctx: &egui::Context, field: &str) {
+    ctx.data_mut(|d| d.insert_temp(bring_key(), field.to_owned()));
+}
+
+/// Scrolls `response`, the field `field`, into view when [`bring`] asked for it (once).
+fn bring_if_asked(ctx: &egui::Context, field: &str, response: &egui::Response) {
+    let asked = ctx.data(|d| d.get_temp::<String>(bring_key())).is_some_and(|f| f == field);
+    if asked {
+        ctx.data_mut(|d| d.remove_temp::<String>(bring_key()));
+        response.scroll_to_me(Some(Align::Center));
+    }
+}
+
+/// The sheet's cells, once a frame after the sheet is drawn: every cell [`cell`] noted whose text `sheet` refuses carries
+/// the error colour round it and the mark at its right end, inside it, and the sentence as the tooltip of the mark's
+/// cell, as a field does ([`field_edit`]). `view` is what the scroll area shows: a cell scrolled out of it is not
+/// marked. A request to bring a field into view that no cell answered is dropped.
+pub(crate) fn mark_cells(ui: &mut Ui, sheet: &ew_viewmodel::ew_api::PartSheet, view: egui::Rect) {
+    let cells: Vec<(String, egui::Rect)> = ui.ctx().data_mut(|d| d.remove_temp(cells_key()).unwrap_or_default());
+    ui.ctx().data_mut(|d| d.remove_temp::<String>(bring_key()));
+    let t = theme::current(ui.ctx());
+    for (field, rect) in cells {
+        let Some(says) = Says::refused(sheet, &field).filter(|s| s.kind == SaysKind::Error) else {
+            continue;
+        };
+        if !view.contains(rect.center()) {
+            continue;
+        }
+        ui.painter().with_clip_rect(view).rect_stroke(
+            rect,
+            theme::radius(t.radius_sm),
+            theme::stroke(t.border_width, t.error),
+            egui::StrokeKind::Inside,
+        );
+        let mark = egui::Rect::from_center_size(
+            egui::pos2(rect.right() - t.space_2 - t.icon_sm / 2.0, rect.center().y),
+            vec2(t.icon_sm, t.icon_sm),
+        );
+        paint_mark(ui, mark, says.kind);
+        let r = ui.interact(rect, egui::Id::unique(("parts-cell-mark", &field)), Sense::hover());
+        if r.hovered() {
+            crate::components::show_tip(ui.ctx(), egui::containers::Tooltip::for_widget(&r), &says.whole);
+        }
+    }
 }
 
 /// The mark of what a field says, at the right end of its rect, inside it; its sentence in a bubble over the field
@@ -402,14 +470,19 @@ pub(crate) fn ringed<R>(ui: &mut Ui, on: bool, body: impl FnOnce(&mut Ui) -> R) 
     inner.inner
 }
 
+/// The height of a message line: a line of `type.small`, at least the icon.
+pub(crate) fn message_line_height(ui: &Ui) -> f32 {
+    let t = theme::current(ui.ctx());
+    ui.fonts_mut(|f| f.row_height(&theme::font(&t.type_small)))
+        .max(t.icon_sm)
+}
+
 /// The one message line at the foot of a table or a form (doc 16a §6.5): as high as a line of `type.small`, there
 /// whether or not it speaks, so that nothing under it moves when a message comes or goes; the icon of what it says
 /// and its words in the icon's colour, cut with an ellipsis, the whole in its tooltip.
 pub(crate) fn message_line(ui: &mut Ui, says: Option<&Says>) {
     let t = theme::current(ui.ctx());
-    let h = ui
-        .fonts_mut(|f| f.row_height(&theme::font(&t.type_small)))
-        .max(t.icon_sm);
+    let h = message_line_height(ui);
     let (rect, r) = ui.allocate_exact_size(vec2(ui.available_width(), h), Sense::hover());
     let Some(s) = says else {
         return;

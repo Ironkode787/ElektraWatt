@@ -101,6 +101,7 @@ pub(super) fn table_cell_scaled(
                     json!({ "field": field, "value": c }),
                 ));
             }
+            crate::parts_sheet::cell(ui, field, &r);
             r
         }
         FieldType::Bool => {
@@ -112,6 +113,7 @@ pub(super) fn table_cell_scaled(
                     json!({ "field": field, "value": on.to_string() }),
                 ));
             }
+            crate::parts_sheet::cell(ui, field, &r);
             r
         }
         _ => {
@@ -131,6 +133,7 @@ pub(super) fn table_cell_scaled(
                     json!({ "field": field, "value": value }),
                 ));
             }
+            crate::parts_sheet::cell(ui, field, &r);
             r
         }
     }

@@ -556,6 +556,7 @@ impl Area<State> {
                 manufacturers,
                 piece_symbols,
                 error: None,
+                refused: (0, None),
                 piece_filter: None,
                 bus_part,
                 group: None,
@@ -1578,6 +1579,12 @@ impl Area<State> {
             field: column,
             why: draft_why(&e),
         });
+        // The window brings the cell the refusal names into view, once for this refusal.
+        let at = match &e {
+            PartDraftError::Field(m) => Some(m.field.clone()),
+            _ => None,
+        };
+        open.refused = (open.refused.0 + 1, at);
         self.said_at(crate::shell::said::Said::Sheet);
         draft_refusal(e)
     }

@@ -427,6 +427,7 @@ pub(super) fn cable_section(
                                 .hint_text(label(m)),
                         );
                         edit.widget_info(|| named_edit(value, &text, &name));
+                        crate::parts_sheet::cell(ui, &field, &edit);
                         save |= edit.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
                         if text != *value {
                             send(events, &field, text);
