@@ -544,7 +544,7 @@ impl SymbolDraft {
         let value = ew_schema::parse_value(text).map_err(input)?;
         let draft = match Self::deserialize(&value) {
             Ok(draft) => draft,
-            Err(e) => return Err(typed_refusal(&value).unwrap_or_else(|| input(e))),
+            Err(e) => return Err(typed_refusal(&value).unwrap_or_else(|| Error::Refused(crate::serde_error_text(&e)))),
         };
         if draft.format != FORMAT {
             return Err(Error::Refused(text!("symbol-input-version")));
@@ -952,7 +952,7 @@ impl SymbolDraft {
         doc["grid"] = json!(grid);
         let mut out = self.clone();
         out.symbol =
-            serde_json::from_value(doc).map_err(|e| Error::Input(crate::serde_error_text(&e).english()))?;
+            serde_json::from_value(doc).map_err(|e| Error::Refused(crate::serde_error_text(&e)))?;
         let suffix = if grid == units::Grid::QET_10PX {
             ew_schema::starter::QET10_EDITION.to_owned()
         } else {

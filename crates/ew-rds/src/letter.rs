@@ -11,6 +11,10 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::RdsError;
 
+/// What the reader of a letter code expects, as a reader's error names it: the one text its `expecting` and the
+/// window's words of the error both read.
+pub const LETTER_EXPECTED: &str = "a letter code of 1 to 3 letters A-Z";
+
 /// A letter code of 1–3 letters `A`–`Z`: `F`, `FC`, `QMB` (IEC 81346-2; FR-NUM-016 "letter codes
 /// restricted to A–Z").
 ///
@@ -143,7 +147,7 @@ impl Visitor<'_> for LetterCodeVisitor {
     type Value = LetterCode;
 
     fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("a letter code of 1 to 3 letters A-Z")
+        f.write_str(LETTER_EXPECTED)
     }
 
     fn visit_str<E: de::Error>(self, v: &str) -> Result<LetterCode, E> {

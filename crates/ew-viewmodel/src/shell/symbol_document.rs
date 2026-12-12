@@ -506,7 +506,7 @@ pub(in crate::shell) fn nm(p: &Map<String, Value>, name: &str) -> Result<i64, Wh
 }
 
 /// A symbol error in the window's words: an invalid draft's issues one per line, a refusal of the reader in its
-/// words, a taken key named, anything else as it reads.
+/// words, a taken key named, a reader's or the system's own message by the reason alone.
 pub(in crate::shell) fn symbol_error(e: symbols::Error) -> Why {
     match e {
         symbols::Error::Invalid(issues) => ew_api::Text::bare(strings::joined(
@@ -516,11 +516,9 @@ pub(in crate::shell) fn symbol_error(e: symbols::Error) -> Why {
                 .collect(),
             "\n",
         )),
-        // A DXF reader's refusal reads in English here, as it always has: the open gives it its own words
-        // (`file_error`).
         // A pointer in it is a place in the person's own symbol file, shown as it is: `text_words` names members of a
         // command's parameters, and a symbol's `slots` is no PLC's.
-        symbols::Error::Refused(t) if !t.key().starts_with("dxf-") => t,
+        symbols::Error::Refused(t) => t,
         symbols::Error::KeyTaken { key, function } => why(
             if function {
                 key!("symbol-function-key-taken")
@@ -530,7 +528,7 @@ pub(in crate::shell) fn symbol_error(e: symbols::Error) -> Why {
             &[&key],
         ),
         symbols::Error::Library(e) => library_error(&e),
-        e => ew_api::Text::bare(e.to_string()),
+        symbols::Error::Input(_) => why(key!("symbol-input-unreadable"), &[]),
     }
 }
 

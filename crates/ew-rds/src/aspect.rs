@@ -10,6 +10,10 @@ use std::str::FromStr;
 use serde::de::{self, Visitor};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
+/// What the reader of an aspect expects, as a reader's error names it: the one text its `expecting` and the
+/// window's words of the error both read.
+pub const ASPECT_EXPECTED: &str = "an aspect name such as \"location\"";
+
 /// An aspect of a reference designation (IEC 81346-1; domain model §5, "Aspects and their signs").
 ///
 /// The declaration order is the **canonical order** of a full designation, `[==FA][=P01][++SITE]
@@ -182,7 +186,7 @@ impl Visitor<'_> for AspectVisitor {
     type Value = Aspect;
 
     fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("an aspect name such as \"location\"")
+        f.write_str(ASPECT_EXPECTED)
     }
 
     fn visit_str<E: de::Error>(self, v: &str) -> Result<Aspect, E> {

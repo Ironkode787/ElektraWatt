@@ -12,6 +12,10 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::{LangTag, TextError, is_nfc, to_nfc};
 
+/// What the reader of a multilingual text expects, as a reader's error names it: the one text its `expecting` and the
+/// window's words of the error both read.
+pub const MLTEXT_EXPECTED: &str = "a neutral text string or an object of language strings keyed by sorted BCP 47 tags";
+
 /// A translatable text: **either** one language-neutral string **or** a set of strings keyed by
 /// [`LangTag`], never both (ADR-0005, FR-I18N-001). This is EPLAN's `MultiLangString` semantics.
 ///
@@ -230,7 +234,7 @@ impl<'de> Visitor<'de> for MlTextVisitor {
     type Value = MlText;
 
     fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("a neutral text string or an object of language strings keyed by sorted BCP 47 tags")
+        f.write_str(MLTEXT_EXPECTED)
     }
 
     fn visit_str<E: de::Error>(self, v: &str) -> Result<MlText, E> {

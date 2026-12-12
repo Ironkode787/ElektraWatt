@@ -11,6 +11,10 @@ use serde::{Deserialize, Deserializer, Serialize};
 use crate::json::{MAX_SAFE_INTEGER, SafeInt};
 use crate::{Nm, Pt2, UnitsError, arith};
 
+/// What the reader of a grid expects, as a reader's error names it: the one text its `expecting` and the
+/// window's words of the error both read.
+pub const GRID_EXPECTED: &str = r#"an object {"num": …, "den": …}"#;
+
 /// A rational grid step of `num / den` nanometres (ADR-0005).
 ///
 /// Stored in lowest terms with `den ≥ 1` and `num ≥ den` (a step of at least 1 nm, since coordinates are
@@ -73,7 +77,7 @@ impl<'de> Visitor<'de> for GridVisitor {
     type Value = GridRepr;
 
     fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(r#"an object {"num": …, "den": …}"#)
+        f.write_str(GRID_EXPECTED)
     }
 
     fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<GridRepr, A::Error> {

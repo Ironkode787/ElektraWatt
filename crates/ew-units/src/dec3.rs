@@ -11,6 +11,10 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::{UnitsError, arith};
 
+/// What the reader of a decimal expects, as a reader's error names it: the one text its `expecting` and the
+/// window's words of the error both read.
+pub const DEC3_EXPECTED: &str = "a canonical decimal string such as \"0.75\"";
+
 /// A fixed-point decimal with three fraction digits, stored as `i64` thousandths (ADR-0005).
 ///
 /// Holds cross-sections (mm²), currents (A), voltages (V), frequencies (Hz), pressures, temperatures,
@@ -273,7 +277,7 @@ impl Visitor<'_> for Dec3Visitor {
     type Value = Dec3;
 
     fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("a canonical decimal string such as \"0.75\"")
+        f.write_str(DEC3_EXPECTED)
     }
 
     fn visit_str<E: de::Error>(self, v: &str) -> Result<Dec3, E> {

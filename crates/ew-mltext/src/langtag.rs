@@ -11,6 +11,10 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::TextError;
 
+/// What the reader of a language tag expects, as a reader's error names it: the one text its `expecting` and the
+/// window's words of the error both read.
+pub const LANGTAG_EXPECTED: &str = "a canonical BCP 47 language tag such as \"nl-NL\"";
+
 /// A BCP 47 language tag such as `nl-NL`, `de-DE`, `en-GB` or `sr-Latn-RS` (ADR-0005, FR-I18N-003).
 ///
 /// The tag keys the language strings of an [`MlText`](crate::MlText) and is the display-language key of
@@ -272,7 +276,7 @@ impl Visitor<'_> for LangTagVisitor {
     type Value = LangTag;
 
     fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("a canonical BCP 47 language tag such as \"nl-NL\"")
+        f.write_str(LANGTAG_EXPECTED)
     }
 
     fn visit_str<E: de::Error>(self, v: &str) -> Result<LangTag, E> {

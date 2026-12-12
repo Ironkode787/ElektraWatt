@@ -86,14 +86,14 @@ pub enum MacroError {
     /// The selection could not be copied.
     Copy(CopyError),
     /// A page macro names no page, or a page that is not a drawn page of this project, or pages of different
-    /// grids.
-    Pages(String),
+    /// grids: why, by key.
+    Pages(Text),
     /// The specification is not consistent: where (`variables/0/bindings/1`) and why.
     Spec {
-        /// The member of the specification.
+        /// The member of the specification, for the command line and the log.
         at: String,
-        /// The reason.
-        message: String,
+        /// The reason, by key.
+        message: Text,
     },
     /// The library refused the write, or is not installed.
     Library(library::LibraryError),
@@ -103,8 +103,8 @@ impl std::fmt::Display for MacroError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             MacroError::Copy(e) => write!(f, "{e}"),
-            MacroError::Pages(m) => f.write_str(m),
-            MacroError::Spec { at, message } => write!(f, "{at}: {message}"),
+            MacroError::Pages(m) => f.write_str(&crate::checks::messages::text(m, "en-GB")),
+            MacroError::Spec { at, message } => write!(f, "{at}: {}", crate::checks::messages::text(message, "en-GB")),
             MacroError::Library(e) => write!(f, "{e}"),
         }
     }
@@ -175,10 +175,10 @@ impl std::fmt::Display for MacroConflict {
     }
 }
 
-fn spec(at: impl Into<String>, message: impl Into<String>) -> MacroError {
+fn spec(at: impl Into<String>, message: Text) -> MacroError {
     MacroError::Spec {
         at: at.into(),
-        message: message.into(),
+        message,
     }
 }
 
@@ -245,9 +245,9 @@ impl Session {
         let q = self.query();
         let parse = |ids: &[Uuid]| -> Result<Fragment, MacroError> {
             let copied = self.copy_fragment(ids).map_err(MacroError::Copy)?;
-            let parsed = parse_fragment(&copied.text).map_err(|e| MacroError::Pages(e.to_string()))?;
-            serde_json::from_value(parsed.params)
-                .map_err(|e| MacroError::Pages(crate::serde_error_text(&e).english()))
+            // The fragment Copy just wrote always reads; a fault of the program if not.
+            let parsed = parse_fragment(&copied.text).map_err(|_| MacroError::Pages(text!("macro-pages-copy")))?;
+            serde_json::from_value(parsed.params).map_err(|e| MacroError::Pages(crate::serde_error_text(&e)))
         };
         let (mut fragment, pages) = match scope {
             MacroScope::Window(ids) => {
@@ -262,21 +262,19 @@ impl Session {
             }
             MacroScope::Pages(ids) => {
                 if ids.is_empty() {
-                    return Err(MacroError::Pages("a page macro needs at least one page".into()));
+                    return Err(MacroError::Pages(text!("macro-pages-none")));
                 }
                 let mut pages: Vec<Page> = Vec::new();
                 let mut merged: Option<Fragment> = None;
                 let mut seen: BTreeSet<Uuid> = BTreeSet::new();
                 for id in ids {
                     let page = carried_page(&q, Id::from_uuid(*id))
-                        .ok_or_else(|| MacroError::Pages(format!("no drawn page {id}")))?;
+                        .ok_or_else(|| MacroError::Pages(text!("macro-pages-not-drawn")))?;
                     if pages.iter().any(|p| p.id == page.id) {
-                        return Err(MacroError::Pages(format!("page {id} is named twice")));
+                        return Err(MacroError::Pages(text!("macro-pages-twice")));
                     }
                     if pages.first().is_some_and(|p| p.grid != page.grid) {
-                        return Err(MacroError::Pages(
-                            "the pages of a page macro share one connection grid".into(),
-                        ));
+                        return Err(MacroError::Pages(text!("macro-pages-grid")));
                     }
                     let content: Vec<Uuid> = q
                         .idx()
@@ -447,7 +445,7 @@ impl Session {
         let key: Ident = spec_in
             .key
             .parse()
-            .map_err(|_| spec("key", format!("`{}` is not an identifier", spec_in.key)))?;
+            .map_err(|e| spec("key", crate::ident_error_text(&e)))?;
         let (mut fragment, pages) = self.macro_fragment(&spec_in.scope)?;
         // A macro carries no words of the records outside it (the clipboard's `$name` lines): it is inserted into any
         // project, and an end it left is named by what it is.
@@ -505,7 +503,8 @@ impl Session {
         // The anchor.
         if let (Some(origin), MacroScope::Window(_)) = (spec_in.origin, &spec_in.scope) {
             let [num, den] = fragment.grid;
-            let grid = ew_units::Grid::new(num, den).map_err(|e| spec("origin", e.to_string()))?;
+            let grid = ew_units::Grid::new(num, den)
+                .map_err(|e| spec("origin", crate::cause_text(&ew_schema::Cause::Units(e))))?;
             let floor = |v: ew_units::Nm| {
                 let k = grid.snap(v);
                 match grid.at(k) {
@@ -514,7 +513,7 @@ impl Session {
                 }
             };
             let (Some(x), Some(y)) = (floor(origin.x), floor(origin.y)) else {
-                return Err(spec("origin", "the point is outside the drawable range"));
+                return Err(spec("origin", text!("macro-spec-origin")));
             };
             fragment.anchor = Pt2::new(x, y);
         }
@@ -530,7 +529,7 @@ impl Session {
             };
             let r: LibRef =
                 serde_json::from_value(json!({"library": l, "item": i, "version_req": format!("^{v}")}))
-                    .map_err(|e| spec("scope", format!("a library copy's reference: {e}")))?;
+                    .map_err(|e| spec("scope", crate::serde_error_text(&e)))?;
             if !lib.contains(&r) {
                 lib.push(r);
             }
@@ -548,31 +547,25 @@ impl Session {
         let mut names = BTreeSet::new();
         for (i, var) in spec_in.variables.iter().enumerate() {
             if !names.insert(var.name.as_str()) {
-                return Err(spec(format!("variables/{i}"), "the variable is named twice"));
+                return Err(spec(format!("variables/{i}"), text!("macro-spec-variable-twice", var.name.as_str())));
             }
             for (j, b) in var.bindings.iter().enumerate() {
                 let at = format!("variables/{i}/bindings/{j}");
                 let kind = locals
                     .get(&b.record.as_uuid())
-                    .ok_or_else(|| spec(&at, format!("record {} is not in the macro", b.record)))?;
+                    .ok_or_else(|| spec(&at, text!("macro-spec-binding-record")))?;
                 if !binding_field_ok(*kind, &b.field) {
-                    return Err(spec(
-                        &at,
-                        format!("`{}` is no field of the field catalogue for a {kind}", b.field),
-                    ));
+                    return Err(spec(&at, text!("macro-spec-binding-field")));
                 }
             }
             if let Some(d) = &var.default {
-                coerce_value(&var.ty, d).map_err(|m| spec(format!("variables/{i}/default"), m.english()))?;
+                coerce_value(&var.ty, d).map_err(|m| spec(format!("variables/{i}/default"), m))?;
             }
         }
         for (i, g) in spec_in.groups.iter().enumerate() {
             for m in &g.members {
                 if !locals.contains_key(&m.as_uuid()) {
-                    return Err(spec(
-                        format!("groups/{i}"),
-                        format!("record {m} is not in the macro"),
-                    ));
+                    return Err(spec(format!("groups/{i}"), text!("macro-spec-group-member")));
                 }
             }
             if let Some(inc) = &g.include {
@@ -581,10 +574,7 @@ impl Session {
                     .iter()
                     .any(|v| v.name.as_str() == inc && v.ty == VarType::Bool);
                 if !ok {
-                    return Err(spec(
-                        format!("groups/{i}"),
-                        format!("`{inc}` is no boolean variable"),
-                    ));
+                    return Err(spec(format!("groups/{i}"), text!("macro-spec-group-include", inc.as_str())));
                 }
             }
         }
@@ -625,25 +615,25 @@ impl Session {
         let mut set_names = BTreeSet::new();
         for (i, set) in spec_in.value_sets.iter().enumerate() {
             if !set_names.insert(set.name.as_str()) {
-                return Err(spec(format!("value_sets/{i}"), "the value set is named twice"));
+                return Err(spec(format!("value_sets/{i}"), text!("macro-spec-set-twice", set.name.as_str())));
             }
             for (name, v) in &set.values {
                 let var = spec_in
                     .variables
                     .iter()
                     .find(|x| x.name.as_str() == name)
-                    .ok_or_else(|| spec(format!("value_sets/{i}"), format!("no variable `{name}`")))?;
-                coerce_value(&var.ty, v).map_err(|m| spec(format!("value_sets/{i}/{name}"), m.english()))?;
+                    .ok_or_else(|| spec(format!("value_sets/{i}"), text!("macro-spec-set-variable", name.as_str())))?;
+                coerce_value(&var.ty, v).map_err(|m| spec(format!("value_sets/{i}/{name}"), m))?;
             }
         }
         def.value_sets.clone_from(&spec_in.value_sets);
         // Every value set (and the defaults) applied once.
         let variant = def.variants[0].clone();
         instantiate(&def, &variant, None, &BTreeMap::new())
-            .map_err(|(at, m)| spec(format!("variables{at}"), m.english()))?;
+            .map_err(|(at, m)| spec(format!("variables{at}"), m))?;
         for (i, set) in def.value_sets.iter().enumerate() {
             instantiate(&def, &variant, Some(set.name.as_str()), &BTreeMap::new())
-                .map_err(|(_, m)| spec(format!("value_sets/{i}"), m.english()))?;
+                .map_err(|(_, m)| spec(format!("value_sets/{i}"), m))?;
         }
         // The document.
         let item = ew_ids::v5::kind_item_id(target, "macro", key.as_str());
@@ -655,10 +645,7 @@ impl Session {
         });
         let version = match held {
             Ok(LibDocument::Macro(c)) => next_minor(&c.version).ok_or_else(|| {
-                spec(
-                    "version",
-                    format!("the held version {} has no next minor version", c.version),
-                )
+                spec("version", text!("macro-spec-version", c.version.as_str()))
             })?,
             _ => "1.0.0".to_owned(),
         };

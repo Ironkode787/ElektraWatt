@@ -14,6 +14,10 @@ use serde::de::{self, Visitor};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use uuid::Uuid;
 
+/// What the reader of an ID expects, as a reader's error names it: the one text its `expecting` and the
+/// window's words of the error both read.
+pub const ID_EXPECTED: &str = "a canonical lower-case hyphenated UUID string";
+
 /// A UUID that names a record of kind `T` (ADR-0004). Every reference in the model is an `Id<T>`.
 ///
 /// `T` is a marker only: the type holds a [`Uuid`] and a `PhantomData<fn() -> T>`, so it is `Copy`,
@@ -227,7 +231,7 @@ impl<T> Visitor<'_> for IdVisitor<T> {
     type Value = Id<T>;
 
     fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("a canonical lower-case hyphenated UUID string")
+        f.write_str(ID_EXPECTED)
     }
 
     fn visit_str<E: de::Error>(self, v: &str) -> Result<Id<T>, E> {

@@ -298,9 +298,10 @@ fn value_sets_param(p: &Map<String, Value>) -> Result<Option<Vec<ValueSetParam>>
 }
 
 /// A refused save in words: a value set's refusal names the set and, for a cell, the variable; any other
-/// refusal as the library gave it. `sets` are the value sets' names in the order saved.
+/// refusal by its reason, never by its place in the parameters. `sets` are the value sets' names in the order saved.
 fn save_error(e: &ew_api::MacroError, sets: &[String]) -> Outcome {
-    if let ew_api::MacroError::Spec { at, message } = e
+    use ew_api::MacroError as E;
+    if let E::Spec { at, message } = e
         && let Some(rest) = at.strip_prefix("value_sets/")
     {
         let (index, variable) = match rest.split_once('/') {
@@ -308,14 +309,20 @@ fn save_error(e: &ew_api::MacroError, sets: &[String]) -> Outcome {
             None => (rest, None),
         };
         if let Some(set) = index.parse::<usize>().ok().and_then(|i| sets.get(i)) {
+            let message = strings::render(message);
             let message = match variable {
-                Some(v) => strings::format(key!("error-value-set-cell"), &[set, v, message]),
-                None => strings::format(key!("error-value-set"), &[set, message]),
+                Some(v) => strings::format(key!("error-value-set-cell"), &[set, v, &message]),
+                None => strings::format(key!("error-value-set"), &[set, &message]),
             };
             return Outcome::Failed { message };
         }
     }
-    failed(key!("error-macro-save"), &[&e.to_string()])
+    let why = match e {
+        E::Copy(e) => strings::text(crate::clipboard::copy_refusal(*e)).to_owned(),
+        E::Pages(t) | E::Spec { message: t, .. } => strings::render(t),
+        E::Library(e) => strings::render(&crate::shell::symbol_document::library_error(e)),
+    };
+    failed(key!("error-macro-save"), &[&why])
 }
 
 /// A macro key from a name: lower case, letters and digits of any script kept, every run of other characters one `-`

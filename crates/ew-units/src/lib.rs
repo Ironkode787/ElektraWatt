@@ -75,11 +75,11 @@ mod pose;
 mod pt;
 
 pub use angle::Angle2;
-pub use dec3::Dec3;
+pub use dec3::{DEC3_EXPECTED, Dec3};
 pub use error::UnitsError;
-pub use grid::Grid;
-pub use json::MAX_SAFE_INTEGER;
+pub use grid::{GRID_EXPECTED, Grid};
+pub use json::{MAX_SAFE_INTEGER, SAFE_INTEGER_EXPECTED};
 pub use nm::Nm;
 pub use orient::Orient2;
-pub use pose::{Pose3, Quat9};
+pub use pose::{POSE_EXPECTED, Pose3, Quat9};
 pub use pt::{Pt2, Rect, Vec2Nm};

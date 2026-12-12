@@ -610,7 +610,7 @@ fn a_hand_written_arrangement_in_any_order_is_accepted_and_a_slot_twice_is_refus
 /// The second read of a refused draft, which names a cause, keeps a variant of a newer format as the first read does and
 /// never refuses a draft the first read took, nor replaces the first refusal by one of its own: a draft with such a
 /// variant is taken; one that also lists a slot twice is refused for the slot, not for the variant; one that also has a
-/// member no draft has is refused by the reader's own message, which the second read names no cause for.
+/// member no draft has is refused by the reader's error in words, which the second read names no cause for.
 #[test]
 fn the_second_read_of_a_draft_keeps_a_newer_variant_and_never_loses_the_first_refusal() {
     let parse = |draft: &serde_json::Value| SymbolDraft::parse(&serde_json::to_vec(draft).unwrap());
@@ -627,8 +627,9 @@ fn the_second_read_of_a_draft_keeps_a_newer_variant_and_never_loses_the_first_re
     }
     draft["bogus"] = json!(1);
     match parse(&draft) {
-        Err(symbols::Error::Input(message)) => {
-            assert!(message.contains("unknown field `bogus`"), "{message}")
+        Err(symbols::Error::Refused(text)) => {
+            assert_eq!(text.key(), "refusal-serde-unknown-field");
+            assert_eq!(text.args()[0].english(), "bogus");
         }
         other => panic!("{other:?}"),
     }

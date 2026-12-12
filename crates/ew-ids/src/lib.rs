@@ -60,7 +60,7 @@ mod tape;
 pub mod v5;
 pub mod v7;
 
-pub use id::{Id, ParseIdError};
+pub use id::{ID_EXPECTED, Id, ParseIdError};
 pub use tape::IdTape;
 pub use uuid::Uuid;
 pub use v7::{EntropyError, IdSource, SystemSource, UnixTime, V7Generator};

@@ -647,8 +647,15 @@ fn an_inconsistent_spec_is_refused_with_its_pointer() {
         {"name": "x", "ty": "text", "bindings": [{"record": g1.to_string(), "field": "device.id"}]}
     ]))
     .unwrap();
+    // The pointer is the command line's; the reason is in words, with no record's ID.
     match s.save_macro(lib, &spec).unwrap_err() {
-        MacroError::Spec { at, .. } => assert_eq!(at, "variables/0/bindings/0"),
+        MacroError::Spec { at, message } => {
+            assert_eq!(at, "variables/0/bindings/0");
+            assert_eq!(
+                message.english(),
+                "A variable is bound to a field its record does not have"
+            );
+        }
         other => panic!("{other:?}"),
     }
     spec.variables = serde_json::from_value(json!([

@@ -189,6 +189,7 @@ symbol-cp-index-invalid = Number a connection point from 1 to 65535.
 symbol-function-pin-invalid = Give the function pin as a number.
 symbol-draft-damaged = The symbol draft is damaged. Undo the last change, or open the draft again.
 symbol-change-invalid = That change would leave the symbol incomplete, so it was not made. Fill in what it needs and try again.
+symbol-input-unreadable = The file cannot be read as a symbol.
 symbol-image = Image
 symbol-kind-black_box-help = A box with connection points of its own, for a device the program has no type for, such as a drive or a module.
 symbol-kind-no-help = A contact that closes when its device is actuated; it is listed with the coil or device that switches it.

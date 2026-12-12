@@ -402,6 +402,17 @@ fn serde_want(want: &str) -> ew_l10n::TextArg {
         "a sequence" => text!("refusal-serde-want-sequence").into(),
         "a map" => text!("refusal-serde-want-map").into(),
         _ if rust_object => text!("refusal-serde-want-map").into(),
+        // The types of this workspace, by what their readers expect.
+        ew_ids::ID_EXPECTED => text!("refusal-serde-want-id").into(),
+        ew_mltext::IDENT_EXPECTED => text!("refusal-serde-want-ident").into(),
+        ew_mltext::LANGTAG_EXPECTED => text!("refusal-serde-want-langtag").into(),
+        ew_mltext::MLTEXT_EXPECTED => text!("refusal-serde-want-mltext").into(),
+        ew_rds::ASPECT_EXPECTED => text!("refusal-serde-want-aspect").into(),
+        ew_rds::LETTER_EXPECTED => text!("refusal-serde-want-letter").into(),
+        ew_units::DEC3_EXPECTED => text!("refusal-serde-want-decimal").into(),
+        ew_units::GRID_EXPECTED => text!("refusal-serde-want-grid").into(),
+        ew_units::SAFE_INTEGER_EXPECTED => text!("refusal-serde-want-safe-integer").into(),
+        ew_units::POSE_EXPECTED => text!("refusal-serde-want-pose").into(),
         other => other.into(),
     }
 }
@@ -963,6 +974,19 @@ mod tests {
     }
 
     /// An address or a start text that does not parse, and a profile not at hand, keep the parsers' English.
+    /// A value one of this workspace's types refuses names what its reader expects in words, not in the reader's
+    /// own English ("a canonical decimal string", "an integer within ±(2^53 - 1)").
+    #[test]
+    fn a_type_of_ours_is_named_by_what_its_reader_expects() {
+        let decimal = serde_json::from_str::<ew_units::Dec3>("0.5").unwrap_err();
+        let words = serde_error_text(&decimal).english();
+        assert!(words.contains("a decimal number written as a text"), "{words}");
+        assert!(!words.contains(ew_units::DEC3_EXPECTED), "{words}");
+        let id = serde_json::from_str::<ew_ids::Id<()>>("1").unwrap_err();
+        let words = serde_error_text(&id).english();
+        assert!(words.contains("an ID: a UUID in lower case"), "{words}");
+    }
+
     #[test]
     fn the_plc_text_refusals_keep_their_english() {
         let at_hand = ew_derive::builtin_profiles();

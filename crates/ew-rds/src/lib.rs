@@ -75,11 +75,11 @@ mod parse;
 mod sets;
 mod syntax;
 
-pub use aspect::{Aspect, UnknownAspect};
+pub use aspect::{ASPECT_EXPECTED, Aspect, UnknownAspect};
 pub use designation::{Designation, Level};
 pub use error::{ParseError, ParseErrorKind, RdsError};
 pub use known::{KnownCodes, NodeMatch, code_has_separators, spelling_key};
-pub use letter::LetterCode;
+pub use letter::{LETTER_EXPECTED, LetterCode};
 pub use parse::{LenientParse, Tolerance, level_text, parse_lenient, parse_strict};
 pub use sets::{
     CategoryFlags, EN_81346_2_2009, IEC_60750_LEGACY, IEC_81346_2_2019, IdentifierSet, LetterCheck, Mapping,

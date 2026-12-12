@@ -13,6 +13,10 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::{IdentFinding, NaturalKey, TextError, ident_findings, is_nfc, natural_key, to_nfc};
 
+/// What the reader of an identifier expects, as a reader's error names it: the one text its `expecting` and the
+/// window's words of the error both read.
+pub const IDENT_EXPECTED: &str = "a non-empty NFC identifier string without surrounding white space";
+
 /// An identifier: a tag, folio label, CP or terminal designation, part number, wire number, PLC symbol or
 /// process tag (ADR-0005, domain model §3.3). Identifiers are **never translated** (FR-I18N-002).
 ///
@@ -244,7 +248,7 @@ impl Visitor<'_> for IdentVisitor {
     type Value = Ident;
 
     fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("a non-empty NFC identifier string without surrounding white space")
+        f.write_str(IDENT_EXPECTED)
     }
 
     fn visit_str<E: de::Error>(self, v: &str) -> Result<Ident, E> {

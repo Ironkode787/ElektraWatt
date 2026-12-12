@@ -187,6 +187,7 @@ symbol-cp-index-invalid = Nummer een aansluitpunt van 1 tot en met 65535.
 symbol-function-pin-invalid = Geef de functiepin als nummer.
 symbol-draft-damaged = Het symboolconcept is beschadigd. Maak de laatste wijziging ongedaan of open het concept opnieuw.
 symbol-change-invalid = Die wijziging zou het symbool onvolledig laten en is daarom niet doorgevoerd. Vul in wat nodig is en probeer het opnieuw.
+symbol-input-unreadable = Het bestand is niet als symbool te lezen.
 symbol-image = Afbeelding
 symbol-kind-black_box-help = Een kader met eigen aansluitpunten, voor een apparaat waarvoor het programma geen type heeft, zoals een aandrijving of een module.
 symbol-kind-no-help = Een contact dat sluit als zijn apparaat wordt bediend; het staat vermeld bij de spoel of het apparaat dat het schakelt.

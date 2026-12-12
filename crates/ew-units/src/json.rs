@@ -10,6 +10,10 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::UnitsError;
 
+/// What the reader of a JSON-safe integer expects, as a reader's error names it: the one text its `expecting` and the
+/// window's words of the error both read.
+pub const SAFE_INTEGER_EXPECTED: &str = "an integer within ±(2^53 - 1)";
+
 /// The largest integer magnitude a persisted integer may have: 2⁵³ − 1, exact in JavaScript and jq
 /// (doc 05 §3.2).
 pub const MAX_SAFE_INTEGER: i64 = (1 << 53) - 1;
@@ -48,7 +52,7 @@ impl Visitor<'_> for SafeIntVisitor {
     type Value = SafeInt;
 
     fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("an integer within ±(2^53 - 1)")
+        f.write_str(SAFE_INTEGER_EXPECTED)
     }
 
     fn visit_i64<E: de::Error>(self, v: i64) -> Result<SafeInt, E> {

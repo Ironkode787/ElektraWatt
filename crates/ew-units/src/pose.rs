@@ -11,6 +11,10 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use crate::json::SafeInt;
 use crate::{Nm, UnitsError};
 
+/// What the reader of a pose expects, as a reader's error names it: the one text its `expecting` and the
+/// window's words of the error both read.
+pub const POSE_EXPECTED: &str = r#"an object {"t": [x, y, z], "q": [w, x, y, z]}"#;
+
 /// A unit quaternion `(w, x, y, z)` with components stored as integers in units of 10⁻⁹ (ADR-0005), so
 /// files never carry floats.
 ///
@@ -201,7 +205,7 @@ impl<'de> Visitor<'de> for PoseVisitor {
     type Value = Pose3;
 
     fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(r#"an object {"t": [x, y, z], "q": [w, x, y, z]}"#)
+        f.write_str(POSE_EXPECTED)
     }
 
     fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Pose3, A::Error> {
