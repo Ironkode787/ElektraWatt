@@ -750,11 +750,24 @@ impl Whole {
         if inside(&project.dir, &dir) {
             return Outcome::refused(key!("reason-export-into-project"));
         }
-        if !matches!(
-            ew_api::file::foreign_entry(&dir, &ew_api::output::DXF_SET_EXTENSIONS),
-            Ok(None)
-        ) {
-            return Outcome::refused(key!("reason-export-dxf-folder"));
+        // The first file no earlier set wrote, by its name; a folder that cannot be read, by the cause.
+        match ew_api::file::foreign_entry(&dir, &ew_api::output::DXF_SET_EXTENSIONS) {
+            Ok(None) => {}
+            Ok(Some(name)) => {
+                return Outcome::Refused {
+                    reason: strings::keyed(key!("reason-export-dxf-folder"), vec![name.into()]),
+                };
+            }
+            Err(ew_api::file::FileSetError::Io { error, .. }) => {
+                return Outcome::Failed {
+                    message: crate::jobs::io_cause(&error),
+                };
+            }
+            Err(ew_api::file::FileSetError::Foreign(name)) => {
+                return Outcome::Refused {
+                    reason: strings::keyed(key!("reason-export-dxf-folder"), vec![name.into()]),
+                };
+            }
         }
         // An earlier set's files may hold a person's later edits in a CAD program: the window asks before they go
         // (doc 16a §6.12), a script says `confirm`.

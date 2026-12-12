@@ -45,6 +45,21 @@ fn is_csv(path: &std::path::Path) -> bool {
     path.extension().is_some_and(|e| e.eq_ignore_ascii_case("csv"))
 }
 
+/// Why the table a file holds is not one of this project's, by its typed cause (no key, no option name).
+fn table_error(e: &ew_api::output::TableError) -> String {
+    use ew_api::output::TableError as T;
+    match e {
+        T::UnknownNavigator(word) => strings::format(key!("error-table-import-navigator"), &[word]),
+        T::StripElsewhere => strings::text(key!("error-table-import-strip-elsewhere")).to_owned(),
+        T::UnknownStrip(tag, _) => strings::format(key!("error-table-import-no-strip"), &[tag]),
+        T::AmbiguousStrip(tag, _) => strings::format(key!("error-table-import-strip-twice"), &[tag]),
+        T::UnknownTable(_) => strings::text(key!("error-table-import-table")).to_owned(),
+        T::Sql => strings::text(key!("error-table-import-sql")).to_owned(),
+        // The report layer's own sentence is English: the reason stays with the command line.
+        T::Rows(_) => strings::text(key!("error-table-import-rows")).to_owned(),
+    }
+}
+
 /// A whole-file refusal of an import in words (no ID, no option name).
 fn import_error(e: &TableImportError) -> String {
     match e {
@@ -52,11 +67,11 @@ fn import_error(e: &TableImportError) -> String {
             key!("error-table-import-read"),
             &[&ew_api::import::refusal_said(why, strings::rule_language())],
         ),
-        TableImportError::Format(_) => strings::text(key!("error-table-import-format")).to_owned(),
+        TableImportError::Format(found) => strings::format(key!("error-table-import-format"), &[found]),
         TableImportError::OtherProject(_) => strings::text(key!("error-table-import-project")).to_owned(),
-        TableImportError::CsvNoTable | TableImportError::NoTable | TableImportError::Table(_) => {
-            strings::text(key!("error-table-import-table")).to_owned()
-        }
+        TableImportError::CsvNoTable => strings::text(key!("error-table-import-csv-no-table")).to_owned(),
+        TableImportError::NoTable => strings::text(key!("error-table-import-no-table")).to_owned(),
+        TableImportError::Table(e) => table_error(e),
         TableImportError::NoIdColumn => strings::text(key!("error-table-import-id")).to_owned(),
         TableImportError::TooManyCells(n) => {
             strings::format(key!("error-table-import-many"), &[&n.to_string()])
@@ -456,6 +471,37 @@ mod tests {
         assert_eq!(
             import_error(&e),
             "The importer stopped on an internal error while reading parts.csv; nothing was imported."
+        );
+    }
+
+    /// A whole-file refusal says the reason it holds, in both languages: the format found, the strip named (each read
+    /// "not a table of this project" or "not a table that ElektraWatt exported").
+    #[test]
+    fn a_refused_file_says_its_reason_in_both_languages() {
+        use ew_api::output::TableError;
+        let format = TableImportError::Format("ew-table 9".into());
+        let strip = TableImportError::Table(TableError::UnknownStrip("-X9".into(), Vec::new()));
+        let words = |locale| {
+            strings::set_locale(locale);
+            [import_error(&format), import_error(&strip)]
+        };
+        let (english, dutch) = (words("en"), words("nl"));
+        strings::set_locale("en");
+        assert_eq!(
+            english,
+            [
+                "The workbook holds a table of the format “ew-table 9”, which this version does not read; export the \
+                 table again.",
+                "The file holds the table of the terminal strip “-X9”, which this project does not have."
+            ]
+        );
+        assert_eq!(
+            dutch,
+            [
+                "De werkmap bevat een tabel in het formaat “ew-table 9”, dat deze versie niet leest; exporteer de tabel \
+                 opnieuw.",
+                "Het bestand bevat de tabel van klemmenstrook “-X9”, die dit project niet heeft."
+            ]
         );
     }
 }

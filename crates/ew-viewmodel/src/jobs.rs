@@ -595,7 +595,7 @@ fn dxf_body(job: DxfExportJob, ctl: &JobCtl, dir: &Path, hooks: &TestHooks) -> R
     ctl.checkpoint(RENAME)?;
     write_file_set(dir, &DXF_SET_EXTENSIONS, &files).map_err(|e| {
         JobError::Failed(match e {
-            FileSetError::Foreign(_) => strings::text(key!("reason-export-dxf-folder")).to_owned(),
+            FileSetError::Foreign(name) => strings::format(key!("reason-export-dxf-folder"), &[&name]),
             FileSetError::Io { error, .. } => io_cause(&error),
         })
     })?;

@@ -9,7 +9,7 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
-use crate::common::{Tmp, done, refused};
+use crate::common::{Tmp, done};
 use ew_api::file::FILE_SET_MARK;
 use ew_api::output::PageSelection;
 use ew_viewmodel::shell::Outcome;
@@ -87,25 +87,24 @@ fn the_dxf_set_goes_into_its_folder_and_a_folder_of_other_files_is_refused() {
     let mine = tmp.0.join("mine");
     std::fs::create_dir_all(&mine).unwrap();
     std::fs::write(mine.join("shot.png"), b"mine").unwrap();
-    let reason = refused(&mut s, "file.export_dxf", json!({"dir": path_text(&mine)}));
+    // The refusal names the file that is in the way (it said "files" alone).
+    let Outcome::Refused { reason } = s.dispatch("file.export_dxf", &json!({"dir": path_text(&mine)})) else {
+        panic!("a folder of other files is refused");
+    };
     assert_eq!(names(&mine), BTreeSet::from(["shot.png".to_owned()]));
     assert_eq!(std::fs::read(mine.join("shot.png")).unwrap(), b"mine");
     assert_eq!(
-        strings::lookup(reason),
-        Some(
-            "The folder holds files that no earlier DXF export wrote there; choose an empty folder or one an earlier \
-             DXF export wrote"
-        )
+        strings::render(&reason),
+        "The folder holds “shot.png”, which no earlier DXF export wrote there; choose an empty folder or one an \
+         earlier DXF export wrote"
     );
     assert!(strings::set_locale("nl"));
-    let dutch = strings::lookup(reason);
+    let dutch = strings::render(&reason);
     assert!(strings::set_locale("en"));
     assert_eq!(
         dutch,
-        Some(
-            "De map bevat bestanden die geen eerdere DXF-export daar schreef; kies een lege map of een map die een \
-             eerdere DXF-export schreef"
-        )
+        "De map bevat “shot.png”, dat geen eerdere DXF-export daar schreef; kies een lege map of een map die een \
+         eerdere DXF-export schreef"
     );
     s.shutdown();
 }

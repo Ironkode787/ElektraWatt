@@ -50,7 +50,7 @@ fn set_refusal_words(why: &SetRefusal) -> String {
             R::MakerWithoutLetters(t) => strings::format(key!("parts-set-maker-letters"), &[t]),
             R::NumberWithoutLetters(t) => strings::format(key!("parts-set-number-letters"), &[t]),
             R::Repeats { line } => strings::format(key!("parts-set-repeats-other"), &[&line.to_string()]),
-            R::NoNextVersion(_) => strings::text(key!("parts-set-no-version")).to_owned(),
+            R::NoNextVersion(version) => strings::format(key!("parts-set-no-version"), &[version]),
             // What the reader or the host said of the row (its column, its cell and why).
             R::Value(_) | R::Host(_) => ew_api::import::rejected_row_said(r, strings::rule_language()),
         },

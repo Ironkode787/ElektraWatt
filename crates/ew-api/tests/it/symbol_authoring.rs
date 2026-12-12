@@ -413,7 +413,7 @@ fn symbol_imports_pass_the_front_door_and_refuse_in_words() {
         symbols::import_eplan(&big, "big.edz", "k")
             .unwrap_err()
             .to_string(),
-        LIMIT
+        "input exceeds the input size limit of 16777216"
     );
     assert_eq!(
         symbols::import_eplan(&stored_zip(member.as_bytes(), 4), "a.edz", "k")

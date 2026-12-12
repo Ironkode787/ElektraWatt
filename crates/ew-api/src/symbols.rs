@@ -221,21 +221,19 @@ struct Drafts(Result<Vec<SymbolDraft>, Error>);
 impl crate::import::FrontDoorOutput for Drafts {}
 
 /// One symbol import through the front door under `Limits::element_definition()`: the sizes of
-/// its inputs are checked before `run`, a size over the preset refused as `limit`, and a panic in `run` is refused
-/// in words, so the window keeps its draft. `file` names the source.
+/// its inputs are checked before `run`, a size over the preset refused in the importer's words, which name the limit
+/// and its value, and a panic in `run` is refused in words, so the window keeps its draft. `file` names the source.
 fn front_door(
     file: &str,
     sizes: &[u64],
-    limit: crate::Text,
     run: impl FnOnce() -> Result<Vec<SymbolDraft>, Error>,
 ) -> Result<Vec<SymbolDraft>, Error> {
-    use crate::import::{Limits, Refusal};
+    use crate::import::Limits;
     match crate::import::front_door(file, sizes, &Limits::element_definition(), None, || {
         Ok(Drafts(run()))
     }) {
         Ok(Drafts(drafts)) => drafts,
-        Err(Refusal::Import(_)) => Err(Error::Refused(limit)),
-        // The stop of an importer, in its one set of words.
+        // The limit it is over, or the stop of an importer, in its one set of words.
         Err(refusal) => Err(Error::Refused(refusal.text())),
     }
 }
@@ -1294,7 +1292,7 @@ pub fn json_schema() -> Value {
 /// # Errors
 /// Invalid or oversized XML, or an unresolved built-in function.
 pub fn import_qet(bytes: &[u8], name: &str, key: &str) -> Result<SymbolDraft, Error> {
-    front_door(name, &[bytes.len() as u64], text!("symbol-input-limit"), || {
+    front_door(name, &[bytes.len() as u64], || {
         qet(bytes, name, key).map(|d| vec![d])
     })?
     .pop()
@@ -1438,7 +1436,7 @@ pub fn open(path: &Path, key: &str) -> Result<Vec<SymbolDraft>, Error> {
         }
         let name = path.file_name().and_then(|e| e.to_str()).unwrap_or("symbol");
         let hash = format!("{:x}", hash.finalize());
-        return front_door(name, &sizes, text!("eplan-input-limit"), || {
+        return front_door(name, &sizes, || {
             eplan_drafts(
                 ew_import_eplan::slk::read(&files).map_err(eplan_refusal)?,
                 key,
@@ -1469,7 +1467,7 @@ pub fn open(path: &Path, key: &str) -> Result<Vec<SymbolDraft>, Error> {
         // A drawing without a unit is read in millimetres here, with EW-IMP-251 among its details.
         import_dxf(&bytes, name, key, Some(ew_import_dxf::Unit::Millimetre))
     } else {
-        front_door(name, &[bytes.len() as u64], text!("symbol-input-limit"), || {
+        front_door(name, &[bytes.len() as u64], || {
             Ok(vec![SymbolDraft::parse(&bytes)?])
         })
     }
@@ -1482,7 +1480,7 @@ pub fn open(path: &Path, key: &str) -> Result<Vec<SymbolDraft>, Error> {
 /// Any importer refusal or a recovered object outside the native format.
 pub fn import_eplan(bytes: &[u8], name: &str, key: &str) -> Result<Vec<SymbolDraft>, Error> {
     use sha2::{Digest, Sha256};
-    front_door(name, &[bytes.len() as u64], text!("eplan-input-limit"), || {
+    front_door(name, &[bytes.len() as u64], || {
         let hash = format!("{:x}", Sha256::digest(bytes));
         eplan_drafts(
             ew_import_eplan::read(bytes, name).map_err(eplan_refusal)?,
@@ -1510,7 +1508,7 @@ pub fn import_dxf(
     use ew_interop_api::Limits;
     use sha2::{Digest, Sha256};
     let limits = Limits::default();
-    front_door(name, &[bytes.len() as u64], text!("dxf-input-limit"), || {
+    front_door(name, &[bytes.len() as u64], || {
         let blocks =
             ew_import_dxf::symbols(bytes, &limits, unit, ew_units::Grid::MM4, name).map_err(|e| {
                 if ew_import_dxf::is_no_unit(&e) {
@@ -1581,24 +1579,19 @@ fn eplan_drafts(
 mod tests {
     use super::*;
 
-    /// A panic inside a symbol import is the front door's refusal, in words.
+    /// A panic inside a symbol import is the front door's refusal, in words; an input over the limit is refused by the
+    /// limit it is over, named (it said "the supported size or complexity").
     #[test]
     fn a_panic_in_a_symbol_import_is_refused_in_words() {
-        let e = front_door("x.edz", &[1], text!("eplan-input-limit"), || {
-            panic!("decoder fault")
-        })
-        .unwrap_err();
+        let e = front_door("x.edz", &[1], || panic!("decoder fault")).unwrap_err();
         assert_eq!(
             e.to_string(),
             "The importer stopped on an internal error while reading x.edz; nothing was imported."
         );
-        let e = front_door("x.edz", &[17 * 1024 * 1024], text!("eplan-input-limit"), || {
-            Ok(Vec::new())
-        })
-        .unwrap_err();
-        assert_eq!(
-            e.to_string(),
-            "The EPLAN input exceeds the supported size or complexity."
+        let e = front_door("x.edz", &[17 * 1024 * 1024], || Ok(Vec::new())).unwrap_err();
+        assert!(
+            e.to_string().starts_with("input exceeds the input size limit of "),
+            "{e}"
         );
     }
 }
