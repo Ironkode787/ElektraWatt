@@ -406,6 +406,7 @@ choice-canvas = Tekenvlak
 choice-properties = Eigenschappen
 choice-find = Zoeken
 choice-commandbar = Opdrachtbalk
+choice-statusbar = Statusbalk
 choice-history = Geschiedenis
 choice-wizard = Wizard
 choice-sample = Voorbeeldproject

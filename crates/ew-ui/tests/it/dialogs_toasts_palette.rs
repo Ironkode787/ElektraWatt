@@ -40,9 +40,14 @@ fn a_refusal_shown_alone_starts_as_a_sentence() {
         "the text is not in normal form C",
         "The text is not in normal form C",
     );
-    h.state_mut()
-        .shell_mut()
-        .show_banner(ew_viewmodel::key!("error-command"), &[words]);
+    // A step that fails with a command's words: the banner is made as a sentence, and the window shows it as it is.
+    let _ = h.state_mut().shell_mut().run_said(
+        Some("page.goto"),
+        |_| ew_viewmodel::shell::Outcome::Failed {
+            message: words.to_owned(),
+        },
+        |_| false,
+    );
     settle(&mut h);
     assert!(has_text(&h, sentence), "the banner: {sentence}");
     assert!(!has_text(&h, words), "the banner in lower case");

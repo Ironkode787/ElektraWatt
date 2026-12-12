@@ -447,10 +447,11 @@ fn every_icon_key_resolves() {
     }
 }
 
-/// The banner lies over the top edge of the canvas below the page tabs; showing and
-/// dismissing it moves neither the page view nor the command bar, so a click aimed before it appears still lands.
+/// The banner takes a band of its own under the command bar and above the page view (doc 16a §6.11): the command bar
+/// stays, the page view starts under the banner and ends where it ended, nothing lies under the banner, and
+/// dismissing it gives the room back.
 #[test]
-fn the_banner_overlays_the_canvas_and_moves_nothing() {
+fn the_banner_takes_its_own_room_above_the_page_view() {
     let tmp = Tmp::new();
     let mut h = window(&tmp, "comfortable");
     let (bar, _, pane) = h.state().command_surface_rects();
@@ -461,12 +462,16 @@ fn the_banner_overlays_the_canvas_and_moves_nothing() {
         .show_banner(ew_viewmodel::key!("banner-settings-write"), &[]);
     settle(&mut h);
     let (bar2, _, pane2) = h.state().command_surface_rects();
+    let pane2 = pane2.expect("the page view");
     assert_eq!(bar2, Some(bar), "the command bar stays");
-    assert_eq!(pane2, Some(pane), "the page view stays");
     let text = h.get_by_label(read).rect();
     assert!(
-        pane.contains(text.center()) && text.top() >= pane.top(),
-        "the banner lies over the page view: {text:?} in {pane:?}"
+        text.top() >= bar.bottom() && text.bottom() <= pane2.top() + 0.5,
+        "the banner lies between the command bar and the page view: {text:?}, bar {bar:?}, view {pane2:?}"
+    );
+    assert!(
+        pane2.top() > pane.top() && (pane2.bottom() - pane.bottom()).abs() < 0.5,
+        "the page view starts under the banner and ends where it did: {pane:?} then {pane2:?}"
     );
     h.get_by_label("Dismiss").click();
     settle(&mut h);
@@ -474,7 +479,7 @@ fn the_banner_overlays_the_canvas_and_moves_nothing() {
     assert_eq!(
         h.state().command_surface_rects().2,
         Some(pane),
-        "dismissing moves nothing"
+        "dismissing gives the room back"
     );
     h.state_mut().shell_mut().shutdown();
 }

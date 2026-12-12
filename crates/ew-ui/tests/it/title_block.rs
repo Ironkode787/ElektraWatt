@@ -35,6 +35,9 @@ fn printed(h: &mut Harness<'_, App>, path: &str) -> String {
         other => panic!("the form: {other:?}"),
     };
     support::dispatch(h, "ui.dismiss", serde_json::json!({}));
+    // The dismiss reached the shell without a frame, and it clears a banner that stands (an import's), which takes its
+    // room: a frame lays the window out again before the next click aims at it.
+    settle(h);
     text
 }
 

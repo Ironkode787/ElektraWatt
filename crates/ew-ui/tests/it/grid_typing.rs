@@ -108,11 +108,12 @@ fn the_plc_grids_function_text_is_typed_and_its_keys_stay_in_the_grid() {
     click_function_text(&mut h, spare);
     type_keys(&mut h, "Start");
     let log = h.state_mut().shell_mut().take_dispatch_log();
+    // `view.canvas_resize` is the window reporting the canvas's size, which the banner's own room changes: no key.
     let leaked: Vec<&str> = log
         .iter()
         .map(|e| e.action.as_str())
         .filter(|a| {
-            !["table.", "navigator.", "ui.", "plc.rack_channel", "props."]
+            !["table.", "navigator.", "ui.", "plc.rack_channel", "props.", "view.canvas_resize"]
                 .iter()
                 .any(|p| a.starts_with(p))
         })
