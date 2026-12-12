@@ -899,7 +899,7 @@ fn a_file_that_is_no_exchange_file_is_refused() {
         .expect_err("no signal type");
     assert!(
         e.said_by_default()
-            .contains("the signal type of CV-V-40 is `relay`"),
+            .contains("the signal type of CV-V-40 is “relay”"),
         "{e}"
     );
 }
@@ -932,8 +932,8 @@ fn the_reasons_a_plc_exchange_is_refused_read_in_dutch() {
         .expect_err("no tag table");
     both(
         &e,
-        "the file cannot be read: the sheet has no column `Name` or no column `Logical Address`: it is not a tag table",
-        "het bestand kan niet worden gelezen: het blad heeft geen kolom `Name` of geen kolom `Logical Address`: het is geen PLC-kenmerkentabel",
+        "the file cannot be read: the sheet has no column “Name” or no column “Logical Address”: it is not a tag table",
+        "het bestand kan niet worden gelezen: het blad heeft geen kolom “Name” of geen kolom “Logical Address”: het is geen PLC-kenmerkentabel",
     );
     // An instrument list without its columns, and one with a signal type that is none.
     let e = s
@@ -947,8 +947,8 @@ A,B
         .expect_err("no instrument list");
     both(
         &e,
-        "the file cannot be read: the table has no column `tag` or no column `signal type`: it is not an instrument list",
-        "het bestand kan niet worden gelezen: de tabel heeft geen kolom `tag` of geen kolom `signal type`: het is geen instrumentenlijst",
+        "the file cannot be read: the table has no column “tag” or no column “signal type”: it is not an instrument list",
+        "het bestand kan niet worden gelezen: de tabel heeft geen kolom “tag” of geen kolom “signal type”: het is geen instrumentenlijst",
     );
     let e = s
         .instrument_list(
@@ -961,8 +961,8 @@ CV-V-40,relay
         .expect_err("no signal type");
     both(
         &e,
-        "the file cannot be read: row 2: the signal type of CV-V-40 is `relay`; it is DI, DO, AI or AO",
-        "het bestand kan niet worden gelezen: rij 2: het signaaltype van CV-V-40 is `relay`; het is DI, DO, AI of AO",
+        "the file cannot be read: row 2: the signal type of CV-V-40 is “relay”; it is DI, DO, AI or AO",
+        "het bestand kan niet worden gelezen: rij 2: het signaaltype van CV-V-40 is “relay”; het is DI, DO, AI of AO",
     );
     // A project that has no PLC configuration project, and a name it does not have.
     let blank = common::new_project(7);
@@ -983,8 +983,8 @@ CV-V-40,relay
         .expect_err("no such configuration");
     both(
         &e,
-        "The project has no PLC configuration project `Line 9`; it has none.",
-        "Het project heeft geen PLC-configuratieproject `Line 9`; het heeft er geen.",
+        "The project has no PLC configuration project “Line 9”; it has none.",
+        "Het project heeft geen PLC-configuratieproject “Line 9”; het heeft er geen.",
     );
 }
 
@@ -1088,7 +1088,7 @@ fn a_station_address_of_the_plc_is_applied_and_protected() {
         .expect_err("no station address")
         .to_string();
     assert!(
-        e.contains("the file's value `three` for address of -201K1 DP cannot be written"),
+        e.contains("the file's value “three” for address of -201K1 DP cannot be written"),
         "{e}"
     );
 }

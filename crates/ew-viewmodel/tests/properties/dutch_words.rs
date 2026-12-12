@@ -631,9 +631,9 @@ fn a_grid_parse_error_reads_in_the_windows_language() {
         ew_viewmodel::shell::Outcome::Failed { message } => message,
         other => panic!("{other:?}"),
     };
-    assert_eq!(refusal(&mut shell), "`x1` is not a whole number");
+    assert_eq!(refusal(&mut shell), "“x1” is not a whole number");
     done(&mut shell, "view.language", json!({ "value": "nl" }));
-    assert_eq!(refusal(&mut shell), "`x1` is geen geheel getal");
+    assert_eq!(refusal(&mut shell), "“x1” is geen geheel getal");
     done(&mut shell, "view.language", json!({ "value": "en" }));
     shell.shutdown();
 }
@@ -664,17 +664,17 @@ fn an_unresolved_reference_reads_in_the_windows_language() {
         failed(&mut shell, "select.set", select),
     );
     done(&mut shell, "view.language", json!({ "value": "en" }));
-    assert!(en.0.contains("`tag:-Q99`: no device prints this tag"), "{en:?}");
+    assert!(en.0.contains("“tag:-Q99”: no device prints this tag"), "{en:?}");
     assert!(
-        en.1.starts_with("`-Q99`: no device prints this tag; a reference is a tag"),
+        en.1.starts_with("“-Q99”: no device prints this tag; a reference is a tag"),
         "{en:?}"
     );
     assert!(
-        nl.0.contains("`tag:-Q99`: geen apparaat drukt dit kenmerk af"),
+        nl.0.contains("“tag:-Q99”: geen apparaat drukt dit kenmerk af"),
         "{nl:?}"
     );
     assert!(
-        nl.1.starts_with("`-Q99`: geen apparaat drukt dit kenmerk af; een verwijzing is"),
+        nl.1.starts_with("“-Q99”: geen apparaat drukt dit kenmerk af; een verwijzing is"),
         "{nl:?}"
     );
     shell.shutdown();
@@ -704,7 +704,7 @@ fn an_enumerated_row_reads_and_takes_its_words() {
     };
     assert_eq!(
         refusal(&mut shell),
-        "\"xx\" is not one of the choices: Used, Spare, Reserved, Not fitted."
+        "“xx” is not one of the choices: Used, Spare, Reserved, Not fitted."
     );
     done(&mut shell, "view.language", json!({"value": "nl"}));
     assert_eq!(
@@ -724,7 +724,7 @@ fn an_enumerated_row_reads_and_takes_its_words() {
     done(&mut shell, "props.cancel", json!({}));
     assert_eq!(
         refusal(&mut shell),
-        "\"xx\" is geen van de keuzes: Gebruikt, Reserve, Gereserveerd, Niet geplaatst."
+        "“xx” is geen van de keuzes: Gebruikt, Reserve, Gereserveerd, Niet geplaatst."
     );
     done(
         &mut shell,
@@ -914,7 +914,7 @@ fn the_w51_dutch_texts_read_word_for_word() {
     };
     assert_eq!(
         member(),
-        "Title: here \"Bench\", in lamp-circuit.qet \"Lamp and switch\""
+        "Title: here “Bench”, in lamp-circuit.qet “Lamp and switch”"
     );
     done(&mut shell, "view.language", json!({"value": "nl"}));
     let cores = |n: usize| {
@@ -940,12 +940,12 @@ fn the_w51_dutch_texts_read_word_for_word() {
             ),
         ],
         [
-            "Title: hier \"Bench\", in lamp-circuit.qet \"Lamp and switch\"",
-            "Het eerste folio moet een nummer zijn; \"9x\" is dat niet.",
+            "Title: hier “Bench”, in lamp-circuit.qet “Lamp and switch”",
+            "Het eerste folio moet een nummer zijn; “9x” is dat niet.",
             "Kabel -1W1 gemaakt met 5 aders.",
             "Kabel -1W1 gemaakt met 1 ader.",
             "Duwen",
-            "een knooppunt op hetzelfde niveau met code \"K1\" bestaat al in dit aspect; kies een andere code",
+            "een knooppunt op hetzelfde niveau met code “K1” bestaat al in dit aspect; kies een andere code",
             "Herimport van a.qet: 0 toegevoegd, 1 gewijzigd in de bron, 0 behouden met uw wijzigingen, 0 aan beide \
              kanten gewijzigd en behouden, 0 verwijderd in de bron en behouden, 0 ongewijzigd.",
         ]

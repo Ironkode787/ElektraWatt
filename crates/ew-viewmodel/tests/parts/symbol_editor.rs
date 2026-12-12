@@ -457,7 +457,7 @@ fn a_path_without_its_points_names_the_missing_parameter() {
     drawn(&mut shell, "Words");
     assert_eq!(
         failed(&mut shell, "symbol.path", json!({})),
-        "Missing parameter `points`."
+        "Missing parameter “points”."
     );
     shell.shutdown();
 }

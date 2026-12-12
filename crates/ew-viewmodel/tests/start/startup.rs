@@ -241,7 +241,7 @@ fn a_project_that_is_gone_is_refused_in_words() {
     assert_eq!(
         shell.dispatch("startup.recover", &json!({ "project": 2 })),
         Outcome::Failed {
-            message: "Parameter `project` is not valid.".to_owned()
+            message: "Parameter “project” is not valid.".to_owned()
         }
     );
 }

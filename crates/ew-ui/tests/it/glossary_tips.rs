@@ -86,7 +86,7 @@ fn the_glossary_pane_is_named_and_folio_reports_insert_arms_the_ip_tool_in_engli
     dispatch(&mut h, "glossary.filter", json!({"text": "zzqx"}));
     settle(&mut h);
     // The search quoted, and Clear, as in the navigators.
-    assert!(group(&h, "Niets komt overeen met \"zzqx\""), "the empty state");
+    assert!(group(&h, "Niets komt overeen met “zzqx”"), "the empty state");
     h.get_by_label("Filter wissen").click();
     settle(&mut h);
     assert_eq!(h.state().shell().glossary_filter(), "");

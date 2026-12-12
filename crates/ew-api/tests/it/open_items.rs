@@ -455,7 +455,7 @@ fn the_open_items_block_paginates_inside_the_page_order() {
             &row([
                 "TBD value",
                 "TBD Power supply 24 V",
-                "placeholder part \"Power supply 24 V\" (part number TBD) is used by +CAB-101G1; choose the part \
+                "placeholder part “Power supply 24 V” (part number TBD) is used by +CAB-101G1; choose the part \
                  before release",
                 "EW-CORE-043",
                 "error",

@@ -118,9 +118,9 @@ prop-source-size-profile = size profile { $p0 }
 prop-source-built-in = built-in default of derivation profile { $p0 }
 prop-via-core = from cable { $p0 }, core { $p1 }
 prop-via-potential = potential definition { $p0 }
-prop-via-colour-profile = potential { $p0 } · colour profile '{ $p1 }'
+prop-via-colour-profile = potential { $p0 } · colour profile “{ $p1 }”
 prop-via-rating = potential { $p0 } · protected by { $p1 }, rated { $p2 } A · { $p3 }
-prop-via-size-profile = potential { $p0 } · size profile '{ $p1 }' · class { $p2 }
+prop-via-size-profile = potential { $p0 } · size profile “{ $p1 }” · class { $p2 }
 prop-via-built-in = built-in default: the project has no profile that sets it
 prop-via-override = override
 
@@ -466,10 +466,10 @@ carrier-duct-in-sentence = duct { $p0 }
 ## Why a hole's size does not read (doc 12 §2.5)
 
 hole-error-no-number = Give the size in millimetres, as 4.5 or 22.
-hole-error-not-a-screw = "{ $p0 }" is no screw size: type one of { $p1 }.
-hole-error-not-a-cutout = "{ $p0 }" is no round cut-out: type one of { $p1 } mm.
-hole-error-not-a-gland = "{ $p0 }" is no gland thread: type one of { $p1 }.
-hole-error-not-rect = "{ $p0 }" is no rectangular cut-out: type width × height, then R and the corner radius if it has one, as 92 × 92 R 2.
+hole-error-not-a-screw = “{ $p0 }” is no screw size: type one of { $p1 }.
+hole-error-not-a-cutout = “{ $p0 }” is no round cut-out: type one of { $p1 } mm.
+hole-error-not-a-gland = “{ $p0 }” is no gland thread: type one of { $p1 }.
+hole-error-not-rect = “{ $p0 }” is no rectangular cut-out: type width × height, then R and the corner radius if it has one, as 92 × 92 R 2.
 hole-error-not-positive = A size must be greater than 0 mm.
 
 ## How a hole is made and what it is (doc 13 §9.2)

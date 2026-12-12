@@ -631,7 +631,7 @@ fn go_to_and_its_errors_at_the_model() {
         other => panic!("{other:?}"),
     };
     assert_eq!(fail(&mut shell, " "), "Type a folio or a cell.");
-    assert_eq!(fail(&mut shell, "999-A1"), "No page or cell matches \"999-A1\".");
+    assert_eq!(fail(&mut shell, "999-A1"), "No page or cell matches “999-A1”.");
     assert_eq!(fail(&mut shell, "103-Z9"), "Page 103 has no cell Z9.");
     assert!(matches!(
         shell.dispatch("nav.goto", &json!({})),

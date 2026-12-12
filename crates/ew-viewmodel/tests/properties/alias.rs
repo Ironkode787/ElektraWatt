@@ -56,7 +56,7 @@ fn no_uuid(text: &str) {
     assert_eq!(alias::find_uuid(text), None, "a UUID in: {text}");
 }
 
-/// Acceptance 4: `select.set` with `ids: ["@2"]` selects the second-aliased record; `@9` that the table does not hold
+/// Acceptance 4: `select.set` with `ids: ["@2"]` selects the second-aliased record; “@9” that the table does not hold
 /// is refused with a text naming it; the transcript names records only by alias.
 #[test]
 fn select_set_takes_an_alias_and_refuses_an_unknown_one_naming_it() {
@@ -89,15 +89,15 @@ fn select_set_takes_an_alias_and_refuses_an_unknown_one_naming_it() {
         describe.contains(&format!("canvas selection 2 {} {}", selected[0], selected[1])),
         "{describe}"
     );
-    // The second-aliased record: what `@2` names in the table.
+    // The second-aliased record: what “@2” names in the table.
     let second = shell.alias_uuid(2).unwrap();
     assert!(shell.alias_count() < 9, "the table holds {}", shell.alias_count());
-    // A new run starts a new table (the table lives for one script run): `@2` before anything printed names nothing.
+    // A new run starts a new table (the table lives for one script run): “@2” before anything printed names nothing.
     let more = run(&mut shell, &[("select.set", json!({"ids": ["@2"]}))]);
     assert_eq!(step(&more[1])["outcome"], "failed", "{}", more[1]);
     assert_eq!(
         step(&more[1])["message"],
-        "No record has the alias `@2` in this session."
+        "No record has the alias “@2” in this session."
     );
     // Within one run: the alias printed by an earlier step selects that record.
     let lines = run(
@@ -133,8 +133,8 @@ fn select_set_takes_an_alias_and_refuses_an_unknown_one_naming_it() {
     let unknown = step(&lines[5]);
     assert_eq!(unknown["outcome"], "failed");
     let message = unknown["message"].as_str().unwrap();
-    assert!(message.contains("`@9`"), "{message}");
-    assert_eq!(message, "No record has the alias `@9` in this session.");
+    assert!(message.contains("“@9”"), "{message}");
+    assert_eq!(message, "No record has the alias “@9” in this session.");
     // The refused step changed nothing.
     assert_eq!(unknown["state"]["canvas"]["selection"], json!(["@2"]));
     shell.shutdown();
@@ -220,7 +220,7 @@ fn a_command_reference_alias_is_recorded_as_its_uuid() {
     assert_eq!(refused["outcome"], "failed");
     assert_eq!(
         refused["message"],
-        "No record has the alias `@7` in this session."
+        "No record has the alias “@7” in this session."
     );
     // The record holds the real UUID as an `id:` reference, never the alias.
     let log = script::record_log(&shell);
@@ -255,12 +255,12 @@ fn the_table_lives_for_the_run_across_projects() {
     }
     assert_eq!(step(&lines[2])["state"]["canvas"]["selection"], json!(["@1"]));
     let device = shell.alias_uuid(1).unwrap();
-    // After the reopen the next record gets the next number, and `@1` is still -101F1.
+    // After the reopen the next record gets the next number, and “@1” is still -101F1.
     assert_eq!(step(&lines[4])["state"]["canvas"]["selection"], json!(["@2"]));
     let again = step(&lines[5]);
     assert_eq!(again["outcome"], "done", "{again}");
     assert_eq!(again["state"]["canvas"]["selection"], json!(["@1"]));
-    // In a new project `@1` still means -101F1, which that project lacks: refused by the resolver, naming `id:@1`.
+    // In a new project “@1” still means -101F1, which that project lacks: refused by the resolver, naming `id:@1`.
     let gone = step(&lines[7]);
     assert_eq!(gone["outcome"], "failed", "{gone}");
     let message = gone["message"].as_str().unwrap();
@@ -286,7 +286,7 @@ fn the_table_lives_for_the_run_across_projects() {
     assert_eq!(shell.alias_count(), 0);
     assert_eq!(
         step(&out[1])["message"],
-        "No record has the alias `@1` in this session."
+        "No record has the alias “@1” in this session."
     );
     shell.shutdown();
 }
@@ -392,7 +392,7 @@ fn a_typed_link_value_and_references_take_the_id_form() {
     assert_eq!(unknown["outcome"], "failed");
     assert_eq!(
         unknown["message"],
-        "No record has the alias `@9` in this session."
+        "No record has the alias “@9” in this session."
     );
     // The record: the free text as typed, the command's reference as `id:<uuid>`.
     let device = shell.alias_uuid(2).unwrap();

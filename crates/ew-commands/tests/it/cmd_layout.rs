@@ -223,7 +223,7 @@ fn a_location_has_one_layout_space() {
     }));
     assert_eq!(
         second,
-        "location J-E-206 already has layout space \"Cabinet 206\"; a location has one layout space"
+        "location J-E-206 already has layout space “Cabinet 206”; a location has one layout space"
     );
     let not_location = reason(e.execute(&CreateLayoutSpace {
         location: FUNC_P01,

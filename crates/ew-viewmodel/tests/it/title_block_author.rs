@@ -118,7 +118,7 @@ fn the_designer_is_a_plain_row_that_the_author_cell_prints() {
     let note = s
         .form_note(&form, "revision.current.author.name")
         .unwrap_or_default();
-    assert!(note.contains("Prints in the cell \"Author\""), "{note}");
+    assert!(note.contains("Prints in the cell “Author”"), "{note}");
     let note = s.form_note(&form, "project.reference").unwrap_or_default();
-    assert!(note.contains("Prints in the cell \"Project\""), "{note}");
+    assert!(note.contains("Prints in the cell “Project”"), "{note}");
 }

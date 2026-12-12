@@ -383,7 +383,7 @@ fn length_lengthens_the_rail_and_a_bad_text_is_refused_in_words() {
 fn a_length_longer_than_a_project_holds_is_refused_at_its_row() {
     let mut s = common::sample();
     let r1 = carrier(&s, CarrierKind::Rail, 0);
-    let out = |typed: &str| format!("`{typed}` is out of range");
+    let out = |typed: &str| format!("“{typed}” is out of range");
     for row in ["length", "start_x"] {
         for typed in ["9007199254740 mm", "9007199254 mm"] {
             assert_eq!(
@@ -1327,7 +1327,7 @@ fn a_hole_by_hand_is_refused_in_words_or_made() {
     let refused = |s: &mut Session, cmd: AnyCommand| s.execute(&cmd).unwrap_err().to_string();
     let m7 = refused(&mut s, add([100_000_000, 100_000_000], "M7"));
     assert!(
-        m7.contains("\"M7\" is no screw size: type one of M3, M4, M5, M6, M8"),
+        m7.contains("“M7” is no screw size: type one of M3, M4, M5, M6, M8"),
         "{m7}"
     );
     let off = refused(&mut s, add([-1_000_000, 100_000_000], "M6"));

@@ -239,7 +239,7 @@ fn a_failed_define_stays_in_its_form_and_no_banner_follows() {
     settle(&mut h);
     assert_eq!(
         error(&h).as_deref(),
-        Some("\"abc\" is not a voltage; type it as 24 V DC, 230 V AC or 24.")
+        Some("“abc” is not a voltage; type it as 24 V DC, 230 V AC or 24.")
     );
     assert_eq!(h.state().shell().banner(), None, "the form shows it");
     h.state_mut().shell_mut().set_palette_field(2, "24 V DC");
@@ -260,7 +260,7 @@ fn a_failed_define_stays_in_its_form_and_no_banner_follows() {
     settle(&mut h);
     assert_eq!(
         h.state().shell().banner(),
-        Some("\"abc\" is not a voltage; type it as 24 V DC, 230 V AC or 24.")
+        Some("“abc” is not a voltage; type it as 24 V DC, 230 V AC or 24.")
     );
     // Reopening its form is no success: the banner stays, the form open over it.
     h.state_mut().dispatch_from_window("potential.draw", &json!({}));
@@ -271,7 +271,7 @@ fn a_failed_define_stays_in_its_form_and_no_banner_follows() {
     );
     assert_eq!(
         h.state().shell().banner(),
-        Some("\"abc\" is not a voltage; type it as 24 V DC, 230 V AC or 24."),
+        Some("“abc” is not a voltage; type it as 24 V DC, 230 V AC or 24."),
         "opening the form keeps the banner"
     );
     h.key_press(egui::Key::Escape);

@@ -357,14 +357,14 @@ fn density_and_theme_round_trip_through_settings_toml() {
         (
             "view.density",
             "dense",
-            "\"dense\" is not one of the choices: comfortable, compact.",
+            "“dense” is not one of the choices: comfortable, compact.",
         ),
         (
             "view.theme",
             "purple",
-            "\"purple\" is not one of the choices: system, light, dark, hc-dark, hc-light.",
+            "“purple” is not one of the choices: system, light, dark, hc-dark, hc-light.",
         ),
-        ("view.language", "fr", "\"fr\" is not one of the choices: en, nl."),
+        ("view.language", "fr", "“fr” is not one of the choices: en, nl."),
     ] {
         assert_eq!(
             shell.dispatch(action, &json!({"value": value})),

@@ -419,7 +419,7 @@ fn core023_and_core065_quote_a_text_in_the_projects_language() {
     let m = fx.build_in("nl-NL");
     let f = findings_of(&m, "EW-CORE-023");
     assert_eq!(f.len(), 1, "{f:#?}");
-    assert!(f[0].message().contains("\"Voeding\""), "{}", f[0].message());
+    assert!(f[0].message().contains("“Voeding”"), "{}", f[0].message());
 
     let mut fx = Fx::base();
     fx.lib.push(part_doc(json!({
@@ -429,7 +429,7 @@ fn core023_and_core065_quote_a_text_in_the_projects_language() {
     assert!(!f.is_empty());
     for finding in &f {
         assert!(
-            finding.message().contains("\"Installatieautomaat, 10A C\""),
+            finding.message().contains("“Installatieautomaat, 10A C”"),
             "{}",
             finding.message()
         );

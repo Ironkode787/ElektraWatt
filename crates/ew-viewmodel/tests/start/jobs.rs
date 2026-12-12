@@ -881,6 +881,6 @@ fn an_unknown_station_is_named_as_typed() {
         "plc.export",
         json!({"format": "aml-1.4.0", "path": path_text(&aml), "stations": "nope"}),
     );
-    assert!(message.contains("the tag `nope`."), "{message}");
+    assert!(message.contains("the tag “nope”."), "{message}");
     s.shutdown();
 }

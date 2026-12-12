@@ -487,7 +487,7 @@ fn the_part_editor_refuses_with_a_message() {
             "tech:rated_current",
             "4 Amp",
             "Rated current",
-            "\"4 Amp\" is no value in A",
+            "“4 Amp” is no value in A",
         ),
     ];
     for (field, value, label, message) in cases {

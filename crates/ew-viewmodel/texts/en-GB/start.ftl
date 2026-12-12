@@ -274,7 +274,7 @@ guide-fluid-workspace = Work in the Fluid workspace
 guide-upgrade-a-project = Upgrade a project
 template-own-frames = its own frame and title block
 template-program-frames = the program's frame and title block
-template-check-level = check level "{ $p0 }"
+template-check-level = check level “{ $p0 }”
 template-text-styles = its text styles
 template-sections = { $p0 ->
         [one] 1 section
@@ -303,13 +303,13 @@ templates-more = More
 templates-add = Add from a folder…
 templates-folder = Folder: { $p0 }
 templates-need-name = Type a name for the company standard.
-templates-note-used = New projects now start from "{ $p0 }".
-templates-note-not-used = New projects no longer start from "{ $p0 }": they start empty unless you choose a company standard.
-templates-note-renamed = "{ $p0 }" is now called "{ $p1 }" in the list. Its folder keeps its name.
-templates-note-removed = "{ $p0 }" is no longer in the list. Its folder stays on the disk; Add from a folder… brings it back.
-templates-note-added = "{ $p0 }" is in the list.
+templates-note-used = New projects now start from “{ $p0 }”.
+templates-note-not-used = New projects no longer start from “{ $p0 }”: they start empty unless you choose a company standard.
+templates-note-renamed = “{ $p0 }” is now called “{ $p1 }” in the list. Its folder keeps its name.
+templates-note-removed = “{ $p0 }” is no longer in the list. Its folder stays on the disk; Add from a folder… brings it back.
+templates-note-added = “{ $p0 }” is in the list.
 templates-add-unreadable = That folder holds no project the program can read: { $p0 }
-template-band = You are editing the company standard "{ $p0 }". Projects made from it later start like this.
+template-band = You are editing the company standard “{ $p0 }”. Projects made from it later start like this.
 template-band-close = Close the company standard
 wizard-use-for-new = New projects start from this company standard
 wizard-use-for-new-note = The New project dialog then chooses it first. You can change this in Company standards….
@@ -338,7 +338,7 @@ help-thing-list = Lists on a page
 help-thing-panel-layout = Panel layout
 
 # New project, templates, the wizard, the people of a project and sections
-templates-name-taken = Another company standard is called "{ $p0 }" already: choose another name.
+templates-name-taken = Another company standard is called “{ $p0 }” already: choose another name.
 wizard-template-default-name = Company standard
 wizard-made-in = The company standard is made in { $p0 }
 wizard-review-change = Change

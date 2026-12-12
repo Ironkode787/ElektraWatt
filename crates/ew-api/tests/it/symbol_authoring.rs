@@ -86,11 +86,11 @@ fn qet_conversion_details_survive_a_portable_round_trip() {
     assert!(finding.message.is_empty());
     assert_eq!(
         finding.words("en-GB"),
-        "line end square not supported, drawn without marker"
+        "line end “square” not supported, drawn without marker"
     );
     assert_eq!(
         finding.words("nl-NL"),
-        "lijneinde square wordt niet ondersteund, getekend zonder markering"
+        "lijneinde “square” wordt niet ondersteund, getekend zonder markering"
     );
     assert!(finding.line.is_some());
     let reopened = SymbolDraft::parse(&serde_json::to_vec(&draft).unwrap()).unwrap();
@@ -594,10 +594,10 @@ fn a_hand_written_arrangement_in_any_order_is_accepted_and_a_slot_twice_is_refus
     // A slot twice names the arrangement and the slot, as the symbol editor says its own labels.
     draft["symbol"]["arrangements"][1]["slots"] = json!([2, 10, 2]);
     let en = said(&draft, "en-GB");
-    assert_eq!(en, "text arrangement \"some\" lists slot 2 twice");
+    assert_eq!(en, "text arrangement “some” lists slot 2 twice");
     assert_eq!(
         said(&draft, "nl-NL"),
-        "tekstindeling \"some\" noemt tekstvak 2 twee keer"
+        "tekstindeling “some” noemt tekstvak 2 twee keer"
     );
     // What the command line prints.
     assert_eq!(parse(&draft).unwrap_err().to_string(), en);
@@ -621,7 +621,7 @@ fn the_second_read_of_a_draft_keeps_a_newer_variant_and_never_loses_the_first_re
     match parse(&draft) {
         Err(symbols::Error::Refused(text)) => assert_eq!(
             ew_api::catalogue().text_or_english(&text, "en-GB"),
-            "text arrangement \"some\" lists slot 2 twice"
+            "text arrangement “some” lists slot 2 twice"
         ),
         other => panic!("{other:?}"),
     }

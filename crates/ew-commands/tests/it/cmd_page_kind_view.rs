@@ -194,7 +194,7 @@ fn a_batch_judges_the_final_kind() {
         .unwrap_err();
     assert_eq!(
         refused.to_string(),
-        "fields.set_many: invalid parameters at `/edits/1/targets/0`: an earlier entry already sets `kind` on this \
+        "fields.set_many: invalid parameters at `/edits/1/targets/0`: an earlier entry already sets “kind” on this \
          target; give each (target, path) once"
     );
     assert_eq!(lines(e.model()), before, "away and back keeps the view");

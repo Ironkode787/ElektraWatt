@@ -90,7 +90,7 @@ fn device_tag_prints_its_text_and_its_json_result() {
         e.policy,
         "Memo · device_tag · verified at rev 0 (miss) · changed at rev 0"
     );
-    assert_eq!(e.provenance.as_deref(), Some("numbering scheme 'Page-based'"));
+    assert_eq!(e.provenance.as_deref(), Some("numbering scheme “Page-based”"));
     assert!(
         e.depends_on
             .contains(&"main representation of -101F1 on folio 101 (rev 0)".to_owned()),
@@ -141,7 +141,7 @@ fn failures_exit_2_with_their_message() {
         ),
         (
             args([&"query", &p, &"device_tag", &"tag:-999Z9"]),
-            "error: `tag:-999Z9`: no device prints this tag\n",
+            "error: “tag:-999Z9”: no device prints this tag\n",
         ),
         (
             args([&"query", &p, &"device_tag", &"folio:101"]),
@@ -159,11 +159,11 @@ fn failures_exit_2_with_their_message() {
         ),
         (
             args([&"query", &p, &"wire_numbers", &"folio:901"]),
-            "error: `folio:901`: no drawn page has this folio label\n",
+            "error: “folio:901”: no drawn page has this folio label\n",
         ),
         (
             args([&"query", &p, &"device_tag", &"id:not-a-uuid", &"--explain"]),
-            "error: `id:not-a-uuid`: not a UUID\n",
+            "error: “id:not-a-uuid”: not a UUID\n",
         ),
     ] {
         let o = t.ew(&cmd);

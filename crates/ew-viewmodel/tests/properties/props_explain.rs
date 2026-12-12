@@ -613,11 +613,11 @@ fn a_tags_chip_names_its_numbering_scheme_by_its_words() {
     for (language, words) in [
         (
             "en",
-            ["numbering scheme 'Page-based'", "numbering scheme 'By sheet'"],
+            ["numbering scheme “Page-based”", "numbering scheme “By sheet”"],
         ),
         (
             "nl",
-            ["nummeringsschema 'Per pagina'", "nummeringsschema 'Per blad'"],
+            ["nummeringsschema “Per pagina”", "nummeringsschema “Per blad”"],
         ),
     ] {
         assert!(strings::set_locale(language));

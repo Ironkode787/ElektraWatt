@@ -132,7 +132,7 @@ fn escape_cancels_the_form_and_a_refused_tag_stays_in_it() {
     assert_eq!(fields, vec![("Tag", "-".to_owned())]);
     assert_eq!(
         error.as_deref(),
-        Some("\"-\" is not a tag. Type the tag as the page is to print it, such as -101X1.")
+        Some("“-” is not a tag. Type the tag as the page is to print it, such as -101X1.")
     );
     assert_eq!(s.revision(), rev);
     // Escape closes the form and makes no strip.

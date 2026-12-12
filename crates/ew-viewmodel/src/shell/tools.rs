@@ -2582,7 +2582,7 @@ mod ft779 {
             "/copy",
             keyed("refusal-params-detail", vec![violation.into()]),
         );
-        assert!(e.to_string().contains("\"/ports/1\""), "{e}");
+        assert!(e.to_string().contains("“/ports/1”"), "{e}");
         let shown = message(command_failed(&e, &Value::Null));
         assert!(!shown.contains("/ports"), "{shown}");
         assert!(shown.contains("Ports, item 2"), "{shown}");

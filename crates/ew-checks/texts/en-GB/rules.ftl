@@ -123,7 +123,7 @@ rule-ew-core-022 = folio { $page } is printed by { $count } pages ({ $kinds }); 
     .title = Folio collision
     .hint = Give one of the pages another folio; two pages never share a folio.
 
-rule-ew-core-023 = folio { $page } overrides the project description in its title block with "{ $text }"
+rule-ew-core-023 = folio { $page } overrides the project description in its title block with “{ $text }”
     .title = Title-block override
     .hint = Remove the override to print the bound project value again, or keep it if the page needs its own text.
 
@@ -196,7 +196,7 @@ rule-ew-core-042 = part { $part } of { $device } has no { $missing ->
     .title = Incomplete part data
     .hint = Complete the part's data in the library and update the embedded copy.
 
-rule-ew-core-043 = placeholder part "{ $part }" (part number TBD) is used by { $users }; choose the part before release
+rule-ew-core-043 = placeholder part “{ $part }” (part number TBD) is used by { $users }; choose the part before release
     .title = Placeholder part
     .hint = Replace the placeholder with the real part before the release.
 
@@ -270,7 +270,7 @@ rule-ew-core-063 = a text on folio { $page } has the size { $style }, which no t
     .title = Unstyled text size
     .hint = Give the text one of the project's text styles instead of a free size.
 
-rule-ew-core-065 = description "{ $text }" of part { $part }{ $form ->
+rule-ew-core-065 = description “{ $text }” of part { $part }{ $form ->
         [rating] {" "}holds the rating { $matches }: move it to the technical data
        *[unit-format] : unit formatting { $matches } (a space between number and unit, units as written in SI)
     }
@@ -309,12 +309,12 @@ rule-ew-core-070 = { $line ->
         [tube] Tube
        *[wire] Wire
     } { $wire } runs through { $owner ->
-        [free-text] the free text "{ $text }"
-        [structure-box] the caption "{ $text }" of a structure box
-        [ip] the text "{ $text }" of interruption point { $device }
-        [wire] the number "{ $text }" of { $device }
-        [mark] the cable mark "{ $text }"
-       *[symbol] the text "{ $text }" of { $device }
+        [free-text] the free text “{ $text }”
+        [structure-box] the caption “{ $text }” of a structure box
+        [ip] the text “{ $text }” of interruption point { $device }
+        [wire] the number “{ $text }” of { $device }
+        [mark] the cable mark “{ $text }”
+       *[symbol] the text “{ $text }” of { $device }
     }.
     .title = Wire through a text
     .hint = Select the wire and use Route, or move the text.
@@ -348,13 +348,13 @@ rule-ew-core-074 = { $line ->
     .hint = Open the message: both wires are selected. Route one of them again, or drag a bend a grid step away.
 
 rule-ew-core-075 = { $owner ->
-        [free-text] The free text "{ $text }"
-        [structure-box] The caption "{ $text }" of a structure box
-        [ip] The text "{ $text }" of interruption point { $device }
-        [wire] The number "{ $text }" of { $device }
-        [mark] The cable mark "{ $text }"
-       *[symbol] The text "{ $text }" of { $device }
-    } lies on the text "{ $other }" { $place ->
+        [free-text] The free text “{ $text }”
+        [structure-box] The caption “{ $text }” of a structure box
+        [ip] The text “{ $text }” of interruption point { $device }
+        [wire] The number “{ $text }” of { $device }
+        [mark] The cable mark “{ $text }”
+       *[symbol] The text “{ $text }” of { $device }
+    } lies on the text “{ $other }” { $place ->
         [off-grid] on folio { $page }
        *[cell] at { $cell }
     }, so neither can be read. Move one of them.
@@ -362,12 +362,12 @@ rule-ew-core-075 = { $owner ->
     .hint = Drag one of the texts to a free place, or move its symbol; a text you moved stays where you put it.
 
 rule-ew-core-076 = { $owner ->
-        [free-text] The free text "{ $text }"
-        [structure-box] The caption "{ $text }" of a structure box
-        [ip] The text "{ $text }" of interruption point { $device }
-        [wire] The number "{ $text }" of { $device }
-        [mark] The cable mark "{ $text }"
-       *[symbol] The text "{ $text }" of { $device }
+        [free-text] The free text “{ $text }”
+        [structure-box] The caption “{ $text }” of a structure box
+        [ip] The text “{ $text }” of interruption point { $device }
+        [wire] The number “{ $text }” of { $device }
+        [mark] The cable mark “{ $text }”
+       *[symbol] The text “{ $text }” of { $device }
     } lies on { $symbol ->
         [ip] interruption point { $part }
        *[device] { $part }
@@ -862,8 +862,8 @@ rule-ew-bus-002 = { $port }: the station address { $address } is outside { $min 
 rule-ew-bus-003 = { $form ->
         [name] { $port }: the device name { $name } is not DNS-compatible; use lower-case letters, digits, hyphens and dots
         [subnet] { $port }: the IP address { $ip } is outside the subnet of the master, { $master_ip } with mask { $mask }; enter an address of that subnet
-        [duplicate_name] the device name { $value } is used by { $ports } in logical net { $net }; give each port its own
-       *[duplicate_ip] the IP address { $value } is used by { $ports } in logical net { $net }; give each port its own
+        [duplicate_name] the device name “{ $value }” is used by { $ports } in logical net { $net }; give each port its own
+       *[duplicate_ip] the IP address “{ $value }” is used by { $ports } in logical net { $net }; give each port its own
     }
     .title = PROFINET name or IP
     .hint = Give every PROFINET device its own DNS-compatible name and its own IP address in the master's subnet.
@@ -1120,7 +1120,7 @@ rule-ew-pot-015 = Wire number { $number } is printed on { $count } wires that ar
 
 rule-ew-pot-016 = Wire { $wire } has { $member ->
         [csa] its cross-section { DECIMAL($value) }
-        [colour] its colour { $value }
+        [colour] its colour “{ $value }”
         [wire_part] its wire part
         [insulation] its insulation
         [function] its wire function
@@ -1180,7 +1180,7 @@ rule-ew-rds-003 = { $device }: the letter code { $letter } does not match its fu
     .title = Letter code against function
     .hint = Use the suggested letter code, or keep the tag if the classification is intended.
 
-rule-ew-rds-004 = `{ $tag }` is printed by { $count } devices
+rule-ew-rds-004 = “{ $tag }” is printed by { $count } devices
     .title = Duplicate designation
     .hint = Give one of the devices another designation.
 

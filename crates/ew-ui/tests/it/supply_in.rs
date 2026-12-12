@@ -370,7 +370,7 @@ fn supply_marks_placed_in_one_go_ask_their_potential() {
     assert_eq!(shell.dispatch("view.language", &json!({"value": "en"})), Outcome::Done);
     assert_eq!(
         dutch.as_deref(),
-        Some("L1: \"lots\" is geen spanning; typ die als 24 V DC, 230 V AC of 24.")
+        Some("L1: “lots” is geen spanning; typ die als 24 V DC, 230 V AC of 24.")
     );
     // A voltage typed in the L1 row, then Enter.
     assert_eq!(

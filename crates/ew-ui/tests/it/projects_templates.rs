@@ -49,7 +49,7 @@ fn the_templates_list_chooses_renames_and_edits() {
         Some(second.as_str())
     );
     assert!(
-        h.query_by_label_contains("New projects now start from \"Second job\"")
+        h.query_by_label_contains("New projects now start from “Second job”")
             .is_some()
     );
     h.get_by_role_and_label(egui::Role::RadioButton, "No company standard")
@@ -97,7 +97,7 @@ fn the_templates_list_chooses_renames_and_edits() {
     h.key_press(Key::Enter);
     settle(&mut h);
     assert!(
-        h.query_by_label_contains("Another company standard is called \"First job\" already")
+        h.query_by_label_contains("Another company standard is called “First job” already")
             .is_some()
     );
     let names: Vec<String> = h

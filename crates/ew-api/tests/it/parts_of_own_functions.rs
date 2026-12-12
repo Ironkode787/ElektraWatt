@@ -89,7 +89,7 @@ fn a_key_no_function_definition_has_stays_refused() {
     let e = read.expect_err("an unknown FnDef");
     assert!(
         e.said_by_default()
-            .contains("unknown function definition `own.fn.nowhere`"),
+            .contains("unknown function definition “own.fn.nowhere”"),
         "{e}"
     );
 }

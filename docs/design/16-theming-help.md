@@ -41,6 +41,10 @@ renderer's final pass, applied to the screen only. Thumbnails, PNG export, PDF a
   take arguments (`{ $tag }`, `{ $count }` with plural selectors) and are never concatenated. Bidi isolation marks
   are disabled (`set_use_isolating(false)`): v1 has no right-to-left UI locale, and the marks would otherwise end up
   in copied messages.
+- **A quoted value.** A value a sentence quotes (what was typed, a name read from a file, a column's heading) stands
+  in curly double quotes, “…”, in every language: never in backticks, straight double or single quotes. A sentence
+  names a place once and a file once. `cargo xtask rules` refuses a placeholder quoted another way, and a
+  `{ $value }` in no quotes. The describe text and the command line's machine forms keep their own quoting.
 - **Locales.** English is the source; Dutch is complete at MVP and German by 1.0 (FR-UI-032). A locale is listed as
   supported only with ≥ 95 % of strings and 100 % of core-flow strings translated (NFR-I18N-01). Translation runs
   through Weblate, with a terminology glossary per locale.

@@ -150,7 +150,7 @@ fn a_wires_colour_through_the_editor_and_undo() {
         row(&h, "connection/derived.colour"),
         (
             "DBU".to_owned(),
-            "derived · potential 24V/102F1:2 · colour profile 'DBU/WH 24 V'".to_owned()
+            "derived · potential 24V/102F1:2 · colour profile “DBU/WH 24 V”".to_owned()
         )
     );
     // The row's group names it with its value and chip.
@@ -229,7 +229,7 @@ fn the_description_override_from_the_keyboard() {
         row(&h, "page/derived.description"),
         (
             "Control Cabinet Expansion".to_owned(),
-            "overridden · override · project description is 'Conveyor drive with a pneumatic clamp'"
+            "overridden · override · project description is “Conveyor drive with a pneumatic clamp”"
                 .to_owned()
         )
     );
@@ -959,7 +959,7 @@ fn the_properties_filter_stands_in_the_header() {
     settle(&mut h);
     settle(&mut h);
     assert!(
-        h.query_all_by_label("Nothing matches \"zzzz-no-such-row\"")
+        h.query_all_by_label("Nothing matches “zzzz-no-such-row”")
             .next()
             .is_some(),
         "the empty state names the filter"

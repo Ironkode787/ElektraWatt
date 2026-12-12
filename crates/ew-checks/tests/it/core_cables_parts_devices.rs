@@ -452,7 +452,7 @@ fn core043_reports_each_placeholder_part_once() {
     assert_eq!(f[0].subject_english(), "TBD Wiring duct");
     assert_eq!(
         f[0].message(),
-        "placeholder part \"Wiring duct\" (part number TBD) is used by -1K1, -1K2; choose the part before release"
+        "placeholder part “Wiring duct” (part number TBD) is used by -1K1, -1K2; choose the part before release"
     );
     assert_eq!(
         targets(&f[0]),
@@ -499,7 +499,7 @@ fn core043_names_the_placeholder_in_the_projects_language() {
     let f = findings_of(&fx.build_in("nl-NL"), "EW-CORE-043");
     assert_eq!(f.len(), 1, "{f:#?}");
     assert!(
-        f[0].message().contains("\"Bedradingskoker\""),
+        f[0].message().contains("“Bedradingskoker”"),
         "{}",
         f[0].message()
     );

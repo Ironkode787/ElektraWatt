@@ -111,8 +111,8 @@ fn an_eplan_report_says_what_it_left_out_in_both_languages() {
     reads(
         entries,
         "EW-IMP-002",
-        "the level `x` of `-X1:2` is no number: taken as 1",
-        "het niveau `x` van `-X1:2` is geen getal: als 1 genomen",
+        "the level “x” of “-X1:2” is no number: taken as 1",
+        "het niveau “x” van “-X1:2” is geen getal: als 1 genomen",
     );
 }
 
@@ -207,8 +207,8 @@ fn the_files_each_importer_refuses_are_refused_in_both_languages() {
     let e = ew_caex::read_aml(b"<html/>", &ew_api::import::Limits::default()).unwrap_err();
     refused(
         &e,
-        "unsupported input: the root element is `html`, not `CAEXFile`: this is no AutomationML file",
-        "niet-ondersteunde invoer: het hoofdelement is `html`, niet `CAEXFile`: dit is geen AutomationML-bestand",
+        "unsupported input: the root element is “html”, not `CAEXFile`: this is no AutomationML file",
+        "niet-ondersteunde invoer: het hoofdelement is “html”, niet `CAEXFile`: dit is geen AutomationML-bestand",
     );
     // An AutomationML file the XML reader refuses: its words, framed as the reader's (review pass 1).
     let e = ew_caex::read_aml(
@@ -251,11 +251,11 @@ fn the_files_each_importer_refuses_are_refused_in_both_languages() {
     };
     assert_eq!(
         said(not_his(), "en-GB"),
-        "row rejected: `P-1` is not his to change"
+        "row rejected: “P-1” is not his to change"
     );
     assert_eq!(
         said(not_his(), "nl-NL"),
-        "rij geweigerd: `P-1` hoort niet bij uw eigen artikelen"
+        "rij geweigerd: “P-1” hoort niet bij uw eigen artikelen"
     );
     let e = ew_api::import::ImportError::unsupported(ew_interop_api::Say::from(
         ew_interop_api::InputNameError::NotAFileName,
@@ -281,8 +281,8 @@ fn an_eplan_report_without_a_column_the_map_needs_is_refused_in_both_languages()
     assert_eq!(e.say().kind, "refused-report-column-missing");
     refused(
         &e,
-        "malformed input: the map's column `Terminal` (Designation) is not in the table",
-        "onjuiste invoer: de kolom `Terminal` (Aanduiding) van de koppeling staat niet in de tabel",
+        "malformed input: the map's column “Terminal” (Designation) is not in the table",
+        "onjuiste invoer: de kolom “Terminal” (Aanduiding) van de koppeling staat niet in de tabel",
     );
 }
 
@@ -453,8 +453,8 @@ fn every_way_a_refusal_reaches_a_person_words_it_in_dutch() {
         (
             "a column map",
             Box::new(CatalogError::Map(MapError::BadKey("free_props.a b".to_owned()))),
-            "`free_props.a b`: the key is not an identifier".into(),
-            "`free_props.a b`: de sleutel is geen geldige naam".into(),
+            "“free_props.a b”: the key is not an identifier".into(),
+            "“free_props.a b”: de sleutel is geen geldige naam".into(),
         ),
     ];
     for (way, error, english, dutch) in &ways {
@@ -503,11 +503,11 @@ fn a_member_of_a_map_reads_in_an_import_sentence_as_the_mapping_names_it() {
     ] {
         assert_eq!(
             said(member, "en-GB"),
-            format!("the map's column `EAN` ({en}) is not in the table")
+            format!("the map's column “EAN” ({en}) is not in the table")
         );
         assert_eq!(
             said(member, "nl-NL"),
-            format!("de kolom `EAN` ({nl}) van de koppeling staat niet in de tabel")
+            format!("de kolom “EAN” ({nl}) van de koppeling staat niet in de tabel")
         );
     }
 }
@@ -526,7 +526,7 @@ fn the_program_s_own_errors_read_in_dutch_with_no_english_in_them() {
             number_why: NumberWhy::NotCanonical,
         }
         .into()),
-        "rij overgeslagen: kolom `parts`: `1.50` is geen decimaal getal: het staat niet in de canonieke vorm (hoogstens 3 decimalen, geen nullen aan het eind, geen '+', geen '-0', geen voorloopnullen)"
+        "rij overgeslagen: kolom “parts”: “1.50” is geen decimaal getal: het staat niet in de canonieke vorm (hoogstens 3 decimalen, geen nullen aan het eind, geen '+', geen '-0', geen voorloopnullen)"
     );
     assert_eq!(
         nl(TablesSay::CellNotDate {
@@ -534,7 +534,7 @@ fn the_program_s_own_errors_read_in_dutch_with_no_english_in_them() {
             value: from_file("31-12-2026"),
         }
         .into()),
-        "rij overgeslagen: kolom `created`: `31-12-2026` is geen datum (JJJJ-MM-DD)"
+        "rij overgeslagen: kolom “created”: “31-12-2026” is geen datum (JJJJ-MM-DD)"
     );
     assert_eq!(
         nl(TablesSay::CellColourInvalid {
@@ -543,14 +543,14 @@ fn the_program_s_own_errors_read_in_dutch_with_no_english_in_them() {
             colour_why: ColourWhy::Count,
         }
         .into()),
-        "rij overgeslagen: kolom `colour`: `BKBNRD` is geen kleurcode: een kleur heeft een of twee codes"
+        "rij overgeslagen: kolom “colour”: “BKBNRD” is geen kleurcode: een kleur heeft een of twee codes"
     );
     assert_eq!(
         nl(TablesSay::RectReversed {
             value: from_file("10;10;0;0")
         }
         .into()),
-        "rij overgeslagen: kolom `embedded_rect`: `10;10;0;0` heeft een tweede hoek die kleiner is dan de eerste"
+        "rij overgeslagen: kolom `embedded_rect`: “10;10;0;0” heeft een tweede hoek die kleiner is dan de eerste"
     );
     assert_eq!(
         nl(QetSay::ImageRefused {
@@ -585,11 +585,11 @@ fn a_source_key_a_refused_drawing_and_a_parts_error_read_in_dutch() {
     assert!(matches!(e, CatalogError::SourceKey(_)));
     assert_eq!(
         e.said("nl-NL"),
-        "`a b/c` is geen bronsleutel (1 tot 64 van a-z, 0-9, `-`, `_`, `.`; niet beginnend met `.`)"
+        "“a b/c” is geen bronsleutel (1 tot 64 van a-z, 0-9, `-`, `_`, `.`; niet beginnend met `.`)"
     );
     assert_eq!(
         e.said("en-GB"),
-        "`a b/c` is not a source key (1 to 64 of a-z, 0-9, `-`, `_`, `.`; not starting with `.`)"
+        "“a b/c” is not a source key (1 to 64 of a-z, 0-9, `-`, `_`, `.`; not starting with `.`)"
     );
     assert_eq!(
         DxfError::Cache.said("nl-NL"),
@@ -821,20 +821,20 @@ fn a_tab_in_a_catalogue_cell_is_refused_with_its_reason_in_both_languages() {
         .collect();
     for (en_words, nl_words) in [
         (
-            "row rejected: column `Curve`: `C\tD` is not an identifier: the identifier contains a control character",
-            "rij geweigerd: kolom `Curve`: `C\tD` is geen identificatie: de identificatie bevat een stuurteken",
+            "row rejected: column “Curve”: “C\tD” is not an identifier: the identifier contains a control character",
+            "rij geweigerd: kolom “Curve”: “C\tD” is geen identificatie: de identificatie bevat een stuurteken",
         ),
         (
-            "row rejected: column `Type`: `A\tB` is not an identifier: the identifier contains a control character",
-            "rij geweigerd: kolom `Type`: `A\tB` is geen identificatie: de identificatie bevat een stuurteken",
+            "row rejected: column “Type”: “A\tB” is not an identifier: the identifier contains a control character",
+            "rij geweigerd: kolom “Type”: “A\tB” is geen identificatie: de identificatie bevat een stuurteken",
         ),
         (
-            "row rejected: the part number `T\t3` is not an identifier: the identifier contains a control character",
-            "rij geweigerd: het artikelnummer `T\t3` is geen identificatie: de identificatie bevat een stuurteken",
+            "row rejected: the part number “T\t3” is not an identifier: the identifier contains a control character",
+            "rij geweigerd: het artikelnummer “T\t3” is geen identificatie: de identificatie bevat een stuurteken",
         ),
         (
-            "row rejected: column `In`: the number of `99999999999999999999 A` does not read: it is out of range",
-            "rij geweigerd: kolom `In`: het getal van `99999999999999999999 A` is niet te lezen: het ligt buiten het bereik",
+            "row rejected: column “In”: the number of “99999999999999999999 A” does not read: it is out of range",
+            "rij geweigerd: kolom “In”: het getal van “99999999999999999999 A” is niet te lezen: het ligt buiten het bereik",
         ),
     ] {
         assert!(en.iter().any(|w| w == en_words), "{en_words} in {en:#?}");

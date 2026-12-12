@@ -210,7 +210,7 @@ fn connect_cores_needs_selected_wires_and_new_cable_its_part() {
     let Outcome::Failed { message } = s.dispatch("cable.new", &json!({})) else {
         panic!("needs its part")
     };
-    assert_eq!(message, "Missing parameter `part`.");
+    assert_eq!(message, "Missing parameter “part”.");
     let Outcome::Failed { message } = s.dispatch("cable.new", &json!({"part": "NO-SUCH-CABLE"})) else {
         panic!("no such part")
     };
@@ -281,7 +281,7 @@ fn a_report_block_from_its_form_adds_its_pages() {
     let Outcome::Failed { message } = s.submit_form() else {
         panic!("not a number")
     };
-    assert_eq!(message, "The first folio is a number: \"9x\" is not.");
+    assert_eq!(message, "The first folio is a number: “9x” is not.");
     assert_eq!(form(&s).error.as_deref(), Some(message.as_str()));
     s.shutdown();
 }
@@ -295,13 +295,13 @@ fn report_block_refuses_a_bad_kind_and_a_bad_folio_in_both_languages() {
     for (language, kind, folio) in [
         (
             "en",
-            "\"bogus\" is not a report; use one of: ",
-            "The first folio is a number: \"9x\" is not.",
+            "“bogus” is not a report; use one of: ",
+            "The first folio is a number: “9x” is not.",
         ),
         (
             "nl",
-            "\"bogus\" is geen rapport; gebruik een van: ",
-            "Het eerste folio moet een nummer zijn; \"9x\" is dat niet.",
+            "“bogus” is geen rapport; gebruik een van: ",
+            "Het eerste folio moet een nummer zijn; “9x” is dat niet.",
         ),
     ] {
         done(&mut s, "view.language", json!({ "value": language }));

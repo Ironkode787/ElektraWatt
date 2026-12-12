@@ -673,6 +673,12 @@ pub fn asset_error_text(e: &ew_schema::AssetError) -> Text {
 mod tests {
     use super::*;
 
+    /// `text` with each quote mark one: a worded refusal quotes a value in curly double quotes (doc 16 §12) where the
+    /// source's English writes backticks or straight quotes; the words are the same.
+    fn quotes_alike(text: impl AsRef<str>) -> String {
+        text.as_ref().replace(['`', '"', '“', '”'], "\"")
+    }
+
     /// Every rule of the model's invariant catalogue has its statement in words, so its refusal reads as its
     /// siblings' do, never as the code and the English message of the model error.
     #[test]
@@ -826,13 +832,13 @@ mod tests {
             let t = serde_error_text(&e);
             // serde's own English, a whole number in words where serde names its Rust type.
             assert_eq!(
-                t.english(),
-                e.to_string().replace("expected u32", "expected a whole number")
+                quotes_alike(t.english()),
+                quotes_alike(e.to_string().replace("expected u32", "expected a whole number"))
             );
             keys.push(t.key());
         }
         let e = serde_json::from_str::<S>("{\"n\": 1, \"n\": 2}").unwrap_err();
-        assert_eq!(serde_error_text(&e).english(), e.to_string());
+        assert_eq!(quotes_alike(serde_error_text(&e).english()), quotes_alike(e.to_string()));
         assert_eq!(serde_error_text(&e).key(), "refusal-serde-at");
         // A struct serde names by its Rust type is the object it reads from.
         let e = serde_json::from_value::<S>(serde_json::json!(12)).unwrap_err();
@@ -915,7 +921,7 @@ mod tests {
             S::CompanyCodeIsIec("RD".into()),
         ];
         for e in &schema {
-            assert_eq!(schema_error_text(e).english(), e.to_string());
+            assert_eq!(quotes_alike(schema_error_text(e).english()), quotes_alike(e.to_string()));
         }
         // A type's own message reads as the reader's words, never bare (review pass 4).
         let custom = <serde_json::Error as serde::de::Error>::custom("a decimal has at most three places");
@@ -943,7 +949,7 @@ mod tests {
             T::NoLanguages,
             T::UnsortedLanguages,
         ] {
-            assert_eq!(ident_error_text(&e).english(), e.to_string());
+            assert_eq!(quotes_alike(ident_error_text(&e).english()), quotes_alike(e.to_string()));
         }
         use ew_derive::layout::PathError as P;
         for e in [
@@ -952,7 +958,7 @@ mod tests {
             P::ZeroLength(0),
             P::Diagonal(2),
         ] {
-            assert_eq!(path_error_text(&e).english(), e.to_string());
+            assert_eq!(quotes_alike(path_error_text(&e).english()), quotes_alike(e.to_string()));
         }
     }
 
@@ -965,13 +971,13 @@ mod tests {
             for area in [ew_plcaddr::Area::I, ew_plcaddr::Area::Q] {
                 let e = ew_derive::parse_plc_address(at_hand, profile, area, typed).unwrap_err();
                 assert_eq!(
-                    plc_text_refusal(at_hand, profile, typed, (false, area)).english(),
-                    e
+                    quotes_alike(plc_text_refusal(at_hand, profile, typed, (false, area)).english()),
+                    quotes_alike(e)
                 );
                 let e = ew_derive::parse_plc_start(at_hand, profile, area, typed).unwrap_err();
                 assert_eq!(
-                    plc_text_refusal(at_hand, profile, typed, (true, area)).english(),
-                    e
+                    quotes_alike(plc_text_refusal(at_hand, profile, typed, (true, area)).english()),
+                    quotes_alike(e)
                 );
             }
         }

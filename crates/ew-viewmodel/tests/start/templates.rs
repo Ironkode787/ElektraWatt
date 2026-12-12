@@ -164,7 +164,7 @@ fn templates_are_a_list_the_person_manages() {
     let text = shell.describe();
     assert!(
         text.contains("template none (for new projects) \"No company standard\"")
-            && text.contains("note \"New projects no longer start from 'company.ew'"),
+            && text.contains("note \"New projects no longer start from “company.ew”"),
         "{text}"
     );
     done(

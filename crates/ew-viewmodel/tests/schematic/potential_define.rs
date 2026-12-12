@@ -418,7 +418,7 @@ fn define_potential_from_the_menu_the_context_menu_and_the_palette() {
     assert_eq!(
         shell.run_palette_selection(),
         Outcome::Failed {
-            message: "\"lots\" is not a voltage; type it as 24 V DC, 230 V AC or 24.".to_owned()
+            message: "“lots” is not a voltage; type it as 24 V DC, 230 V AC or 24.".to_owned()
         }
     );
     assert_eq!(shell.recorded_commands().len(), steps, "nothing commits");

@@ -189,7 +189,7 @@ fn the_pages_field_shows_the_parsers_and_the_page_orders_refusal() {
     );
     assert_eq!(
         s.print_disabled_reason().as_deref(),
-        Some("\"100,,101\" is not a page range of this project")
+        Some("“100,,101” is not a page range of this project")
     );
     // The page order's refusal is the same sentence, once, under the field; the preview is empty.
     done(&mut s, "print.set", json!({"pages": "999"}));
@@ -207,7 +207,7 @@ fn the_pages_field_shows_the_parsers_and_the_page_orders_refusal() {
     // Print… says why in words; the refusal is told by its kind.
     assert_eq!(
         s.print_disabled_reason().as_deref(),
-        Some("\"999\" is not a page range of this project")
+        Some("“999” is not a page range of this project")
     );
     done(&mut s, "print.set", json!({"pages": "101-102"}));
     assert_eq!(s.print_page_text().as_deref(), Some("1 of 2"));

@@ -634,7 +634,7 @@ fn messages_of(s: &mut ShellModel, rule: &str) -> Vec<String> {
 #[test]
 fn the_messages_pane_lists_ew_core_013_after_a_merge() {
     let expected = vec![
-        "+CAB-102S1: `+CAB-102S1` is printed by 2 devices after a merge; the oldest record keeps it, \
+        "+CAB-102S1: “+CAB-102S1” is printed by 2 devices after a merge; the oldest record keeps it, \
          and the other must change"
             .to_owned(),
     ];

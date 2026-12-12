@@ -1217,7 +1217,7 @@ fn import_parts_refusals_name_line_and_column() {
     let o = run(&d2.join("parts.csv"));
     assert_eq!(o.status.code(), Some(2), "{}", stderr(&o));
     assert!(
-        stderr(&o).contains("line 3") && stderr(&o).contains("column `kind`"),
+        stderr(&o).contains("line 3") && stderr(&o).contains("column “kind”"),
         "{}",
         stderr(&o)
     );

@@ -110,7 +110,7 @@ fn the_picker_lists_the_grid_family_places_a_starter_symbol_in_one_step_and_disa
     assert_eq!(s.picker().unwrap().row, 0);
     // A word outside the signature is refused by name.
     match s.dispatch("picker.row", &json!({"to": "middle"})) {
-        Outcome::Failed { message } => assert!(message.contains("`to`"), "{message}"),
+        Outcome::Failed { message } => assert!(message.contains("“to”"), "{message}"),
         other => panic!("{other:?}"),
     }
     // A starter symbol (the sample has no heater): choosing it commits nothing, the tool floats it.

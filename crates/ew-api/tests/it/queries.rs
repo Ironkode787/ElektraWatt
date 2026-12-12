@@ -284,9 +284,9 @@ fn refusals_name_the_key_and_what_the_query_takes() {
     );
     assert_eq!(
         err("device_tag", "tag:-999Z9"),
-        "`tag:-999Z9`: no device prints this tag"
+        "“tag:-999Z9”: no device prints this tag"
     );
-    assert_eq!(err("device_tag", "id:not-a-uuid"), "`id:not-a-uuid`: not a UUID");
+    assert_eq!(err("device_tag", "id:not-a-uuid"), "“id:not-a-uuid”: not a UUID");
     assert_eq!(
         err("device_tag", "folio:101"),
         "`folio:101` names page 101 Supply 400 V AC; `device_tag` takes a device (`tag:-101F1` or \
@@ -320,7 +320,7 @@ fn refusals_name_the_key_and_what_the_query_takes() {
     );
     assert_eq!(
         err("wire_numbers", "folio:901"),
-        "`folio:901`: no drawn page has this folio label"
+        "“folio:901”: no drawn page has this folio label"
     );
     assert_eq!(
         err("title_block", "tag:-101F1"),
@@ -333,7 +333,7 @@ fn refusals_name_the_key_and_what_the_query_takes() {
     );
     assert_eq!(
         err("cell_of", "-X99"),
-        "`-X99`: no device prints this tag; a reference is a tag (`-101Q1`, a terminal as `-X1031:5`), \
+        "“-X99”: no device prints this tag; a reference is a tag (`-101Q1`, a terminal as `-X1031:5`), \
          `tag:<tag>`, `section:<number>`, `folio:<label>` or `id:<uuid>`"
     );
 }
@@ -367,7 +367,7 @@ fn explain_names_the_dependencies_of_a_device_tag() {
     section Wiring Definition (rev 0)
     structure node +CAB (rev 0)
     project settings · identifier set, numbering rules, master data and derivation profile (rev 0)
-  provenance numbering scheme 'Page-based'
+  provenance numbering scheme “Page-based”
 "
     );
     let e = a.explain.unwrap();
@@ -376,7 +376,7 @@ fn explain_names_the_dependencies_of_a_device_tag() {
         (e.hit, e.verified_at, e.changed_at),
         (Some(false), Some(0), Some(0))
     );
-    assert_eq!(e.provenance.as_deref(), Some("numbering scheme 'Page-based'"));
+    assert_eq!(e.provenance.as_deref(), Some("numbering scheme “Page-based”"));
 }
 
 /// The hit flag reads the memo store as the query found it: a second query of one session finds the memo.

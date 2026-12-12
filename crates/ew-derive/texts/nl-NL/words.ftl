@@ -114,9 +114,9 @@ prop-source-size-profile = maatprofiel { $p0 }
 prop-source-built-in = ingebouwde standaard van afleidingsprofiel { $p0 }
 prop-via-core = van kabel { $p0 }, ader { $p1 }
 prop-via-potential = potentiaaldefinitie { $p0 }
-prop-via-colour-profile = potentiaal { $p0 } · kleurprofiel '{ $p1 }'
+prop-via-colour-profile = potentiaal { $p0 } · kleurprofiel “{ $p1 }”
 prop-via-rating = potentiaal { $p0 } · beveiligd door { $p1 }, { $p2 } A · { $p3 }
-prop-via-size-profile = potentiaal { $p0 } · maatprofiel '{ $p1 }' · klasse { $p2 }
+prop-via-size-profile = potentiaal { $p0 } · maatprofiel “{ $p1 }” · klasse { $p2 }
 prop-via-built-in = ingebouwde standaard: het project heeft geen profiel dat deze waarde bepaalt
 prop-via-override = overschreven
 
@@ -461,10 +461,10 @@ carrier-duct-in-sentence = kabelgoot { $p0 }
 ## Waarom de maat van een gat niet te lezen is (doc 12 §2.5)
 
 hole-error-no-number = Geef de maat in millimeter, zoals 4,5 of 22.
-hole-error-not-a-screw = "{ $p0 }" is geen schroefmaat: typ een van { $p1 }.
-hole-error-not-a-cutout = "{ $p0 }" is geen ronde uitsparing: typ een van { $p1 } mm.
-hole-error-not-a-gland = "{ $p0 }" is geen wartelschroefdraad: typ een van { $p1 }.
-hole-error-not-rect = "{ $p0 }" is geen rechthoekige uitsparing: typ breedte × hoogte, en daarna R en de hoekstraal als die er is, zoals 92 × 92 R 2.
+hole-error-not-a-screw = “{ $p0 }” is geen schroefmaat: typ een van { $p1 }.
+hole-error-not-a-cutout = “{ $p0 }” is geen ronde uitsparing: typ een van { $p1 } mm.
+hole-error-not-a-gland = “{ $p0 }” is geen wartelschroefdraad: typ een van { $p1 }.
+hole-error-not-rect = “{ $p0 }” is geen rechthoekige uitsparing: typ breedte × hoogte, en daarna R en de hoekstraal als die er is, zoals 92 × 92 R 2.
 hole-error-not-positive = Een maat moet groter zijn dan 0 mm.
 
 ## Hoe een gat gemaakt wordt en wat het is (doc 13 §9.2)

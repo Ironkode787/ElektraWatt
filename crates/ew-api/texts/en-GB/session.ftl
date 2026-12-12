@@ -5,7 +5,7 @@
 # pane's fields, the symbol importers, the libraries' states. One message per key; `{ $p0 }`, `{ $p1 }`, ... are the
 # arguments, always strings. The source language and the fallback of every other.
 
-error-part-length = "{ $p0 }" is not a length: give millimetres, as 45 or 22.5.
+error-part-length = “{ $p0 }” is not a length: give millimetres, as 45 or 22.5.
 error-part-hole-incomplete = Hole { $p0 } needs its X, its Y, its kind and its size.
 error-part-cell-needed = Row { $p0 } needs a value here: only a value that may stay empty can be left out.
 error-parts-written-partly = { $p0 } saved; { $p1 } not saved, as their library could not be written: { $p2 }
@@ -32,10 +32,10 @@ reason-no-accessory-part = The project has no part for this accessory; embed one
 refusal-strip-nothing = nothing to edit
 refusal-strip-no-accessory = the strip has no accessory { $p0 }
 refusal-strip-accessory-part = an accessory needs a part
-refusal-strip-accessory-kind = `{ $p0 }` is not one of { $p1 }
+refusal-strip-accessory-kind = “{ $p0 }” is not one of { $p1 }
 refusal-strip-gesture-alone = an insert or a move is a gesture of its own
-refusal-strip-no-part = the project has no part `{ $p0 }` of kind { $p1 }
-refusal-strip-no-part-either = the project has no part `{ $p0 }` of kind { $p1 } or { $p2 }
+refusal-strip-no-part = the project has no part “{ $p0 }” of kind { $p1 }
+refusal-strip-no-part-either = the project has no part “{ $p0 }” of kind { $p1 } or { $p2 }
 refusal-strip-not-strip = the device is not a terminal strip
 refusal-strip-not-terminal = the row is not a terminal
 refusal-strip-terminal-strip = the terminal's strip is not a strip
@@ -52,29 +52,29 @@ refusal-words-copy-at-version = { $p0 } at version { $p1 }
 refusal-words-part-kind = { $p0 }
 refusal-words-cp-other-page = a connection point of another page
 # The property grid's own parse errors: a typed value that is not one of its field's type.
-refusal-input-scale = `{ $p0 }` is not a scale; type 1:n with n a whole number from 1 to 4294967295
-refusal-input-decimal = `{ $p0 }` is not a decimal number
+refusal-input-scale = “{ $p0 }” is not a scale; type 1:n with n a whole number from 1 to 4294967295
+refusal-input-decimal = “{ $p0 }” is not a decimal number
 # A number too large or too small for any value.
-refusal-input-out-of-range = `{ $p0 }` is out of range
-refusal-input-awg = `{ $p0 }` is not an AWG size
-refusal-input-mm = `{ $p0 }` is not a length: type millimetres (at most 6 decimals), or the length with its unit, such as 2 m or 35 cm
-refusal-input-rect = `{ $p0 }` is not a rectangle: type its place and its size in millimetres, such as 20, 15 mm · 60 × 40 mm
-refusal-input-point = `{ $p0 }` is not a point: type its two coordinates in millimetres, such as 20, 15 mm
-refusal-input-colour-alias = `{ $p0 }` is not a colour code; did you mean { $p1 } { $p2 }? Accepted: { $p3 }
-refusal-input-colour = `{ $p0 }` is not a colour code; accepted: { $p1 }
+refusal-input-out-of-range = “{ $p0 }” is out of range
+refusal-input-awg = “{ $p0 }” is not an AWG size
+refusal-input-mm = “{ $p0 }” is not a length: type millimetres (at most 6 decimals), or the length with its unit, such as 2 m or 35 cm
+refusal-input-rect = “{ $p0 }” is not a rectangle: type its place and its size in millimetres, such as 20, 15 mm · 60 × 40 mm
+refusal-input-point = “{ $p0 }” is not a point: type its two coordinates in millimetres, such as 20, 15 mm
+refusal-input-colour-alias = “{ $p0 }” is not a colour code; did you mean { $p1 } { $p2 }? Accepted: { $p3 }
+refusal-input-colour = “{ $p0 }” is not a colour code; accepted: { $p1 }
 refusal-input-colour-none = give one or two colour codes
 refusal-input-colour-count = a colour has one or two codes
 refusal-input-text-control = a text has no line breaks or control characters
-refusal-input-yes-no = `{ $p0 }` is not yes or no
-refusal-input-whole = `{ $p0 }` is not a whole number
-refusal-input-bus-address = `{ $p0 }` is no bus address: type a station number, a PROFINET name with its IP address, pos and alias (EtherCAT), port and number (IO-Link), or TBD
+refusal-input-yes-no = “{ $p0 }” is not yes or no
+refusal-input-whole = “{ $p0 }” is not a whole number
+refusal-input-bus-address = “{ $p0 }” is no bus address: type a station number, a PROFINET name with its IP address, pos and alias (EtherCAT), port and number (IO-Link), or TBD
 refusal-input-range = { $p0 } is out of range: a value must lie between { $p1 } and { $p2 }
 refusal-input-below = { $p0 } is below { $p1 }
 refusal-input-above = { $p0 } is above { $p1 }
-refusal-input-no-unit = `{ $p0 }` has no unit; units: { $p1 }
-refusal-input-ac-dc = `{ $p0 }`: type the number and its unit alone, such as 24 V; DC or AC is a potential's type, set at its definition
-refusal-input-no-node = no structure node `{ $p0 }` of this aspect
-refusal-input-form = no form of the project is called "{ $p0 }"; its forms: { $p1 }
+refusal-input-no-unit = “{ $p0 }” has no unit; units: { $p1 }
+refusal-input-ac-dc = “{ $p0 }”: type the number and its unit alone, such as 24 V; DC or AC is a potential's type, set at its definition
+refusal-input-no-node = no structure node “{ $p0 }” of this aspect
+refusal-input-form = no form of the project is called “{ $p0 }”; its forms: { $p1 }
 library-form-frame = Frame
 library-form-title-block = Title block
 library-form-cover = Cover
@@ -90,35 +90,35 @@ library-form-numbered = { $p0 } ({ $p1 })
 refusal-input-shown = this field is shown, not edited
 refusal-tech-value = { $p0 } does not read as a technical value ({ $p1 }): type a number with its unit, such as 16 A, or a word, such as C
 refusal-tech-value-device = the device is not in the project
-refusal-input-no-part-copy = the project has no part copy `{ $p0 }`
+refusal-input-no-part-copy = the project has no part copy “{ $p0 }”
 error-no-part = The project has no part with the part number { $p0 }: choose one of the project's parts from the list
 # A word typed in the window that is not one of an enumerated field's, the field's words listed as the window
 # shows them.
-error-not-one-of = "{ $p0 }" is not one of the choices: { $p1 }.
+error-not-one-of = “{ $p0 }” is not one of the choices: { $p1 }.
 # A word of a file that is not one of an enumerated field's, the values listed as a file holds them: a field's
 # (a part's sheet, a row of a parts table), a column's (a table round trip).
-refusal-input-not-a-value = `{ $p0 }` is not one of this field's values: { $p1 }
-refusal-input-not-a-column-value = `{ $p0 }` is not one of this column's values: { $p1 }
-refusal-input-ambiguous = `{ $p0 }` reads in more than one way: write it so that it reads one way
-refusal-input-quantity = `{ $p0 }` is not a quantity above 0
-refusal-input-not-a-field = `{ $p0 }` is not a field of { $p1 }
+refusal-input-not-a-value = “{ $p0 }” is not one of this field's values: { $p1 }
+refusal-input-not-a-column-value = “{ $p0 }” is not one of this column's values: { $p1 }
+refusal-input-ambiguous = “{ $p0 }” reads in more than one way: write it so that it reads one way
+refusal-input-quantity = “{ $p0 }” is not a quantity above 0
+refusal-input-not-a-field = “{ $p0 }” is not a field of { $p1 }
 refusal-input-plc-address = give an address (for example Q0.1), auto, excluded or tbd
-refusal-input-plc-target = `{ $p0 }` names no device with a function to target
-refusal-ref-not-uuid = `{ $p0 }`: not a UUID
-refusal-ref-no-record = `{ $p0 }`: the project has no such record
-refusal-ref-section-number = `{ $p0 }`: a section number is a whole number
+refusal-input-plc-target = “{ $p0 }” names no device with a function to target
+refusal-ref-not-uuid = “{ $p0 }”: not a UUID
+refusal-ref-no-record = “{ $p0 }”: the project has no such record
+refusal-ref-section-number = “{ $p0 }”: a section number is a whole number
 refusal-ref-no-section = The project has no section { $p1 } yet: make it with New section… (the folder button over the Pages list, or Page ▸ New section…), then choose it here.
-refusal-ref-no-folio = `{ $p0 }`: no drawn page has this folio label
-refusal-ref-folio-many = `{ $p0 }`: { $p1 } matches (more than one drawn page has this folio label); use `id:<uuid>`
-refusal-ref-no-tag = `{ $p0 }`: no device prints this tag
-refusal-ref-no-tag-forms = `{ $p0 }`: no device prints this tag; a reference is a tag (`-101Q1`, a terminal as `-X1031:5`), `tag:<tag>`, `section:<number>`, `folio:<label>` or `id:<uuid>`
-refusal-ref-ambiguous = `{ $p0 }` is ambiguous: { $p1 } devices print this tag ({ $p2 }); name one by its full designation or its `id:<uuid>`
-refusal-ref-candidate = { $p0 } as `id:{ $p1 }`
+refusal-ref-no-folio = “{ $p0 }”: no drawn page has this folio label
+refusal-ref-folio-many = “{ $p0 }”: { $p1 } matches (more than one drawn page has this folio label); use `id:<uuid>`
+refusal-ref-no-tag = “{ $p0 }”: no device prints this tag
+refusal-ref-no-tag-forms = “{ $p0 }”: no device prints this tag; a reference is a tag (`-101Q1`, a terminal as `-X1031:5`), `tag:<tag>`, `section:<number>`, `folio:<label>` or `id:<uuid>`
+refusal-ref-ambiguous = “{ $p0 }” is ambiguous: { $p1 } devices print this tag ({ $p2 }); name one by its full designation or its `id:<uuid>`
+refusal-ref-candidate = { $p0 } as “id:{ $p1 }”
 refusal-ref-not-text = `ref` is a text `<kind>:<value>`
 # A tag file exported while no import from the PLC software has set the module starts.
 plc-export-unconfirmed = No import has set the module starts yet, so the addresses are the project's own: check them in the PLC software, or import its file with Import from PLC
-refusal-input-plc-slot = `{ $p0 }` is not a slot; give a slot number (3), a rack and a slot (1.3) or auto
-refusal-input-metres = `{ $p0 }` is not a length in metres (for example 12.5 m)
+refusal-input-plc-slot = “{ $p0 }” is not a slot; give a slot number (3), a rack and a slot (1.3) or auto
+refusal-input-metres = “{ $p0 }” is not a length in metres (for example 12.5 m)
 # A clipboard fragment that does not read: its kind of failure and each line's reason.
 refusal-fragment-not = the clipboard holds no ElektraWatt fragment
 refusal-fragment-newer = copied from a newer ElektraWatt, which writes a newer format ({ $p0 })
@@ -137,7 +137,7 @@ refusal-fragment-unknown-line = an unknown `$` line
 refusal-fragment-no-kind = a line without `$k` is no record
 refusal-fragment-no-header = the `$fragment` header is missing
 refusal-fragment-header-object = the `$fragment` header is an object
-refusal-fragment-header-member = the header has no `{ $p0 }`
+refusal-fragment-header-member = the header has no “{ $p0 }”
 refusal-fragment-format-text = `format` is a text
 refusal-fragment-format-version = `format` { $p0 } is no version
 refusal-fragment-project = `project` is a UUID
@@ -155,8 +155,8 @@ refusal-page-copy-page-twice = the page is named twice
 refusal-page-copy-grids = the copied pages use different connection grids; copy the pages of each grid on their own
 refusal-page-copy-code = { $p0 } is not a structure code
 refusal-page-copy-ip-join = the copy's interruption points { $p0 } would join the points they were copied from; give them other names under Rename (for example { $p1 } = { $p1 }.2)
-refusal-macro-value-set-none = no value set `{ $p0 }`: the macro has none
-refusal-macro-value-set-unknown = no value set `{ $p0 }`: the macro has { $p1 }
+refusal-macro-value-set-none = no value set “{ $p0 }”: the macro has none
+refusal-macro-value-set-unknown = no value set “{ $p0 }”: the macro has { $p1 }
 # revision.approve, revision.release and project.assets.purge: the refusals of ew-api's own.
 refusal-revision-approve-direct = the approval is recorded only by Approve revision… on the saved project, which runs the release gate first
 refusal-revision-release-direct = the release is written only by Release revision…, after the release gate, the as-built archive and the git tag
@@ -317,7 +317,7 @@ reason-part-no-number = A part needs a part number
 reason-part-unit = Choose the unit: piece, m or set
 reason-part-unchanged = Nothing to save: the part is unchanged
 error-part-tech-key = “{ $p0 }” is no name for a technical value
-error-part-tech-unit = "{ $p0 }" is no value in { $p1 }: give it in { $p1 }, as 7.5 or 7.5 k{ $p1 }.
+error-part-tech-unit = “{ $p0 }” is no value in { $p1 }: give it in { $p1 }, as 7.5 or 7.5 k{ $p1 }.
 error-part-tech-twice = { $p0 } is given twice
 replace-moves = { $p0 } move up to { $p1 } along the rail, to make room.
 replace-leaves-rail = { $p0 } leaves its rail: it waits among the unplaced devices, the rest untouched.
@@ -382,7 +382,7 @@ saveerr-external-unreadable = the project on disk changed and cannot be read; yo
 reason-cores-no-wires = Select the wires that become the cable's cores
 reason-cores-no-cable = The project has no cable yet; create one first
 error-cores-too-few = { $p0 } has { $p1 } free cores for { $p2 } wires: select fewer wires, or choose another cable.
-error-cable-type = "{ $p0 }" is not a cable type. Write it as 3G1.5 or 4x0.75, or give a cable part's number.
+error-cable-type = “{ $p0 }” is not a cable type. Write it as 3G1.5 or 4x0.75, or give a cable part's number.
 error-cable-core-unknown = The cable has no core { $p0 }: its cores are { $p1 }.
 error-cable-core-twice = Core { $p0 } is given to two wires: give each wire its own core.
 error-cable-core-not-in-type = Core { $p0 } still has a wire, but { $p1 } has no such core: give that wire one of the type's cores ({ $p2 }) or none.
@@ -437,7 +437,7 @@ dxf-no-page = The project has no drawn page { $p0 }.
 dxf-outline-empty = { $p0 } holds no line to make an outline of.
 
 # A date typed in the project's date format.
-refusal-input-date = `{ $p0 }` is not a date: type it as { $p1 }
+refusal-input-date = “{ $p0 }” is not a date: type it as { $p1 }
 
 # The Libraries pane's states and its Update button in words.
 library-state-current = Current
@@ -820,7 +820,7 @@ note-action-show-wire-numbers = Show wire numbers
 note-wire-number-stays = It stays with this wire. Renumber wires… puts a page's numbers back in drawing order.
 note-wire-number-own = Typed by hand: it stays as written, through Renumber wires too. Empty the field and the wire takes the next free number of its page.
 via-numbering = numbering
-via-numbering-scheme = numbering scheme '{ $p0 }'
+via-numbering-scheme = numbering scheme “{ $p0 }”
 via-child-of = child of { $p0 }
 via-terminal-of-strip = terminal of strip { $p0 }
 via-earth-connection = an earth symbol: a connection to earth, no device, so no tag
@@ -846,7 +846,7 @@ via-rule-verified-assumed-clamp = rule: clamp kind not known
 via-rule-verified-assumed-both = rule: fine-stranded wire, clamp kind not known
 via-project-default = project default
 via-project-description = project description
-via-project-description-is = project description is '{ $p0 }'
+via-project-description-is = project description is “{ $p0 }”
 via-section-structure = section { $p0 }
 via-cross-reference-format = cross-reference format
 via-page = page { $p0 }
@@ -1100,8 +1100,8 @@ package-contents-made-on = Package for the workshop, revision { $p0 }, made on {
 package-contents-made-on-none = Package for the workshop, made on { $p0 }
 package-contents-undated = Package for the workshop, revision { $p0 }; the project carries no date
 package-contents-undated-none = Package for the workshop; the project carries no date
-package-contents-draft = DRAFT: revision { $p0 } is open, not released. Every page of the drawings says "{ $p1 }".
-package-contents-draft-none = DRAFT: the project has no revision. Every page of the drawings says "{ $p0 }".
+package-contents-draft = DRAFT: revision { $p0 } is open, not released. Every page of the drawings says “{ $p1 }”.
+package-contents-draft-none = DRAFT: the project has no revision. Every page of the drawings says “{ $p0 }”.
 package-contents-release = The package of the release: its pages carry no mark.
 package-contents-ready = Before it went to the workshop the project was checked: the release check found no error, no warning and no info.
 package-contents-stood = Before it went to the workshop the project was checked: { $count ->
@@ -1173,7 +1173,7 @@ package-about-labels-folder = One file per kind of label and marker, for the lab
 package-about-labels-folder-change = One file per kind of label and marker, for the label program: { $count ->
         [one] 1 label
        *[many] { $n } labels
-    } for the whole cabinet, and in the files named "changed since { $since }" { $count2 ->
+    } for the whole cabinet, and in the files named “changed since { $since }” { $count2 ->
         [one] 1 label
        *[many] { $m } labels
     } of the change only.
@@ -1238,15 +1238,15 @@ human-only-step = its own confirmed step
 clearance-none = none
 clearance-sides = left { $p0 }, right { $p1 }, top { $p2 }, bottom { $p3 }, in front { $p4 } mm
 footprint-unknown = unknown
-refusal-input-pin-form = `{ $p0 }` is no connection point: type its device's tag and the point's designation, as -104A1:A
+refusal-input-pin-form = “{ $p0 }” is no connection point: type its device's tag and the point's designation, as -104A1:A
 refusal-input-pin-none = { $p0 } has no connection point { $p1 }; its points are { $p2 }
 refusal-input-pin-many = { $p0 } has more than one connection point { $p1 }: name the point of one device
 refusal-input-form-elsewhere = This is not made here; it is made with { $p0 }
 refusal-input-form-needs = The value goes after the word: type the word, a space and the value
 where-edited-cable-cores = Connect cores… (Draw ▸ Connect)
 where-edited-bridge = Bridge terminals (Draw ▸ Connect)
-refusal-input-range-words = "{ $p0 }" is no range: type two whole numbers, as 100–199
-refusal-input-grid-words = "{ $p0 }" is no grid of the list: choose one of the grids offered, such as 4 mm
+refusal-input-range-words = “{ $p0 }” is no range: type two whole numbers, as 100–199
+refusal-input-grid-words = “{ $p0 }” is no grid of the list: choose one of the grids offered, such as 4 mm
 where-edited-renumber-pages = Renumber pages… (Page ▸ Order)
 where-edited-crossings = Show crossings as hops (Draw ▸ Connect)
 where-edited-rack = the station's rack: drag the card or the valve to its position
@@ -1413,15 +1413,15 @@ field-word-params = Parameters
 
 plc-no-config = The project has no PLC configuration project: there is nothing to exchange.
 plc-config-several = The project has several PLC configuration projects ({ $p0 }); name one.
-plc-config-named = The project has no PLC configuration project `{ $p0 }`; it has { $p1 }.
-plc-config-named-none = The project has no PLC configuration project `{ $p0 }`; it has none.
-plc-no-station = No station of the configuration project has the tag `{ $p0 }`.
+plc-config-named = The project has no PLC configuration project “{ $p0 }”; it has { $p1 }.
+plc-config-named-none = The project has no PLC configuration project “{ $p0 }”; it has none.
+plc-no-station = No station of the configuration project has the tag “{ $p0 }”.
 plc-invalid-symbols = The export is blocked by EW-PLC-005: { $p0 }
 plc-tag-table-empty = the sheet is empty: a tag table starts with the header row
-plc-tag-table-columns = the sheet has no column `{ $p0 }` or no column `{ $p1 }`: it is not a tag table
+plc-tag-table-columns = the sheet has no column “{ $p0 }” or no column “{ $p1 }”: it is not a tag table
 plc-instrument-empty = the table is empty: an instrument list starts with the header row
-plc-instrument-columns = the table has no column `{ $p0 }` or no column `{ $p1 }`: it is not an instrument list
-plc-instrument-signal = row { $p0 }: the signal type of { $p1 } is `{ $p2 }`; it is DI, DO, AI or AO
+plc-instrument-columns = the table has no column “{ $p0 }” or no column “{ $p1 }”: it is not an instrument list
+plc-instrument-signal = row { $p0 }: the signal type of { $p1 } is “{ $p2 }”; it is DI, DO, AI or AO
 plc-instrument-twice = row { $p0 }: the tag { $p1 } is in the list twice
 plc-unwritable-rows = The tag table would have { $p0 } rows; a sheet holds at most { $p1 }: export fewer stations.
 plc-unwritable = The tag table cannot be written as a workbook.

@@ -258,7 +258,7 @@ fn the_export_is_the_clis_and_an_accepted_import_is_one_undo_step() {
     assert_eq!(
         c.cell_line(first),
         format!(
-            "-X1021:1 · Function text · \"{}\" → \"Valve 1\" · Apply takes the file's value",
+            "-X1021:1 · Function text · “{}” → “Valve 1” · Apply takes the file's value",
             first.ew
         )
     );

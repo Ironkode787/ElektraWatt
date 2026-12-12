@@ -410,7 +410,7 @@ fn the_empty_states_of_messages_find_history_and_the_navigators() {
     settle(&mut h);
     settle(&mut h);
     assert!(
-        group_named(&h, "Nothing matches \"k32nomatch\""),
+        group_named(&h, "Nothing matches “k32nomatch”"),
         "{:?} {:?}",
         labels(&h, egui::Role::Group),
         h.state().shell().shown_rows(NavKind::Pages)
@@ -454,7 +454,7 @@ fn the_empty_states_of_messages_find_history_and_the_navigators() {
     dispatch(&mut h, "find.run", json!({}));
     settle(&mut h);
     assert!(
-        group_named(&h, "Nothing matches \"zzqqk32\""),
+        group_named(&h, "Nothing matches “zzqqk32”"),
         "Find's empty result"
     );
     // It says so once, with the next step, and a screen reader hears it.
@@ -464,7 +464,7 @@ fn the_empty_states_of_messages_find_history_and_the_navigators() {
             .is_some()
     );
     assert!(
-        h.get_all_by_label("Nothing matches \"zzqqk32\"")
+        h.get_all_by_label("Nothing matches “zzqqk32”")
             .any(|n| n.accesskit_node().live() == egui::accesskit::Live::Polite),
         "the empty state is a live region"
     );

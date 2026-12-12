@@ -824,11 +824,11 @@ fn a_target_that_names_no_device_is_refused_in_the_window_language() {
         }
     };
     let en = refusal(&mut s);
-    assert!(en.contains("`-Q99`: no device prints this tag"), "{en}");
+    assert!(en.contains("“-Q99”: no device prints this tag"), "{en}");
     done(&mut s, "view.language", json!({ "value": "nl" }));
     let nl = refusal(&mut s);
     done(&mut s, "view.language", json!({ "value": "en" }));
-    assert!(nl.contains("`-Q99`: geen apparaat drukt dit kenmerk af"), "{nl}");
+    assert!(nl.contains("“-Q99”: geen apparaat drukt dit kenmerk af"), "{nl}");
 }
 
 /// A parts librarian's run: a channel of a station drawn on no schematic page, dragged onto paper and onto a terminal,

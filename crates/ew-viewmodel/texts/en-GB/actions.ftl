@@ -734,12 +734,12 @@ action-parts-back = Back
 action-paste-resolve = Resolve paste
 
 # The keymap files, their rules and the editor.
-keymap-error-key = Unknown key in "{ $p0 }".
-keymap-error-modifier = Unknown or repeated modifier { $p0 } in "{ $p1 }".
+keymap-error-key = Unknown key in “{ $p0 }”.
+keymap-error-modifier = Unknown or repeated modifier { $p0 } in “{ $p1 }”.
 keymap-error-toml = It is not valid TOML.
 keymap-error-meta = The file has no [meta] table with version = 1.
 keymap-error-bind = Binding { $p0 } needs keys, action and context as texts.
-keymap-error-context = Binding { $p0 } names the unknown context "{ $p1 }".
+keymap-error-context = Binding { $p0 } names the unknown context “{ $p1 }”.
 keymap-conflict = { $p0 } is bound twice in the { $p1 } context: { $p2 }
 keymap-shadow = { $p0 } in the { $p1 } context shadows { $p2 }
 keymap-ctrl-alt = { $p0 } uses Ctrl+Alt, which is AltGr on many layouts

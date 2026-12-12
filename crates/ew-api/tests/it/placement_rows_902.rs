@@ -51,7 +51,7 @@ fn the_placement_rows_of_902_read_in_words() {
     assert_eq!(rows, want);
 }
 
-/// The scale's editor reads the words it shows: `1:5` and `1 : 20`, `not to scale`; JSON as before; `1:0` refused in
+/// The scale's editor reads the words it shows: `1:5` and `1 : 20`, `not to scale`; JSON as before; “1:0” refused in
 /// words.
 #[test]
 fn the_scale_is_typed_as_it_shows() {
@@ -65,7 +65,7 @@ fn the_scale_is_typed_as_it_shows() {
     match value("1:0") {
         Err(e @ InputError::Invalid(_)) => assert_eq!(
             e.why("1:0").english(),
-            "`1:0` is not a scale; type 1:n with n a whole number from 1 to 4294967295"
+            "“1:0” is not a scale; type 1:n with n a whole number from 1 to 4294967295"
         ),
         other => panic!("{other:?}"),
     }
@@ -76,7 +76,7 @@ fn the_scale_is_typed_as_it_shows() {
                 assert!(
                     e.why(typed)
                         .english()
-                        .starts_with(&format!("`{typed}` is not a scale")),
+                        .starts_with(&format!("“{typed}” is not a scale")),
                     "{typed}"
                 );
             }

@@ -718,12 +718,12 @@ action-parts-keep = In mijn artikelen bewaren
 action-parts-remove = Verwijderen…
 action-parts-back = Terug
 action-paste-resolve = Plakken afhandelen
-keymap-error-key = Onbekende toets in "{ $p0 }".
-keymap-error-modifier = Onbekende of herhaalde modificatietoets { $p0 } in "{ $p1 }".
+keymap-error-key = Onbekende toets in “{ $p0 }”.
+keymap-error-modifier = Onbekende of herhaalde modificatietoets { $p0 } in “{ $p1 }”.
 keymap-error-toml = Het is geen geldige TOML.
 keymap-error-meta = Het bestand heeft geen tabel [meta] met version = 1.
 keymap-error-bind = Toewijzing { $p0 } heeft keys, action en context als teksten nodig.
-keymap-error-context = Toewijzing { $p0 } noemt de onbekende context "{ $p1 }".
+keymap-error-context = Toewijzing { $p0 } noemt de onbekende context “{ $p1 }”.
 keymap-conflict = { $p0 } is twee keer toegewezen in de context { $p1 }: { $p2 }
 keymap-shadow = { $p0 } in de context { $p1 } overschaduwt { $p2 }
 keymap-ctrl-alt = { $p0 } gebruikt Ctrl+Alt, wat op veel indelingen AltGr is

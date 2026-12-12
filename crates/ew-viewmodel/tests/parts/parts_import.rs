@@ -377,7 +377,7 @@ fn a_description_s_language_is_named_in_the_window_s_language() {
 }
 
 /// A row the part sheet refuses reads in the window's language, its column named once (review pass 3): a technical
-/// value without a unit the format knows, a number beyond the format's, a part number with a tab, a supplier's `24 VDC`.
+/// value without a unit the format knows, a number beyond the format's, a part number with a tab, a supplier's “24 VDC”.
 #[test]
 fn a_refused_row_reads_in_dutch_with_its_column_named_once() {
     let tmp = Tmp::new("parts-set-dutch");
@@ -414,15 +414,15 @@ fn a_refused_row_reads_in_dutch_with_its_column_named_once() {
         .split_first()
         .unwrap_or_else(|| panic!("the refused rows in {described}"));
     assert!(
-        first.starts_with("\"Rij 2 is geweigerd: in kolom In: `10 Qx` heeft geen eenheid; eenheden: "),
+        first.starts_with("\"Rij 2 is geweigerd: in kolom In: “10 Qx” heeft geen eenheid; eenheden: "),
         "{first}"
     );
     assert_eq!(
         rest,
         [
-            "\"Rij 3 is geweigerd: in kolom In: `99999999999999999999 A` ligt buiten het bereik\"",
+            "\"Rij 3 is geweigerd: in kolom In: “99999999999999999999 A” ligt buiten het bereik\"",
             "\"Rij 4 is geweigerd: in kolom Article: de identificatie bevat een stuurteken\"",
-            "\"Rij 5 is geweigerd: in kolom In: `24 VDC`: typ alleen het getal en de eenheid, zoals 24 V; DC of AC is \
+            "\"Rij 5 is geweigerd: in kolom In: “24 VDC”: typ alleen het getal en de eenheid, zoals 24 V; DC of AC is \
              het type van een potentiaal, in te stellen bij haar definitie\"",
         ]
     );
@@ -455,7 +455,7 @@ fn a_row_the_reader_refuses_says_why_in_dutch() {
     assert_eq!(
         refused,
         [
-            "\"Rij 2 is geweigerd: de fabrikant `\u{2}Example` kan niet worden vastgelegd: de identificatie bevat een \
+            "\"Rij 2 is geweigerd: de fabrikant “\u{2}Example” kan niet worden vastgelegd: de identificatie bevat een \
           stuurteken\""
         ]
     );

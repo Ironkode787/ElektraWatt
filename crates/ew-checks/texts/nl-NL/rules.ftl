@@ -118,7 +118,7 @@ rule-ew-core-022 = folio { $page } wordt door { $count } pagina's afgedrukt ({ $
     .title = Dubbel folio
     .hint = Geef een van de pagina's een ander folio; twee pagina's delen nooit een folio.
 
-rule-ew-core-023 = folio { $page } overschrijft de projectomschrijving in zijn titelblok met "{ $text }"
+rule-ew-core-023 = folio { $page } overschrijft de projectomschrijving in zijn titelblok met “{ $text }”
     .title = Overschrijving in het titelblok
     .hint = Verwijder de overschrijving om de gekoppelde projectwaarde weer af te drukken, of behoud haar als de pagina een eigen tekst nodig heeft.
 
@@ -197,7 +197,7 @@ rule-ew-core-042 = artikel { $part } van { $device } heeft geen { $missing ->
     .title = Onvolledige artikelgegevens
     .hint = Vul de gegevens van het artikel aan in de bibliotheek en werk de ingebedde kopie bij.
 
-rule-ew-core-043 = tijdelijk artikel "{ $part }" (artikelnummer TBD) wordt gebruikt door { $users }; kies het artikel vóór de vrijgave
+rule-ew-core-043 = tijdelijk artikel “{ $part }” (artikelnummer TBD) wordt gebruikt door { $users }; kies het artikel vóór de vrijgave
     .title = Tijdelijk artikel
     .hint = Vervang vóór de vrijgave elk tijdelijk artikel door het echte artikel.
 
@@ -271,7 +271,7 @@ rule-ew-core-063 = een tekst op folio { $page } heeft de grootte { $style }, die
     .title = Tekstgrootte zonder tekststijl
     .hint = Geef de tekst een van de tekststijlen van het project in plaats van een vrije grootte.
 
-rule-ew-core-065 = omschrijving "{ $text }" van artikel { $part }{ $form ->
+rule-ew-core-065 = omschrijving “{ $text }” van artikel { $part }{ $form ->
         [rating] {" "}bevat de nominale waarde { $matches }: verplaats die naar de technische gegevens
        *[unit-format] : eenheidsnotatie { $matches } (een spatie tussen getal en eenheid, eenheden geschreven zoals in SI)
     }
@@ -310,12 +310,12 @@ rule-ew-core-070 = { $line ->
         [tube] Slang
        *[wire] Draad
     } { $wire } loopt door { $owner ->
-        [free-text] de vrije tekst "{ $text }"
-        [structure-box] het bijschrift "{ $text }" van een structuurkader
-        [ip] de tekst "{ $text }" van onderbrekingspunt { $device }
-        [wire] het nummer "{ $text }" van { $device }
-        [mark] de kabelmarkering "{ $text }"
-       *[symbol] de tekst "{ $text }" van { $device }
+        [free-text] de vrije tekst “{ $text }”
+        [structure-box] het bijschrift “{ $text }” van een structuurkader
+        [ip] de tekst “{ $text }” van onderbrekingspunt { $device }
+        [wire] het nummer “{ $text }” van { $device }
+        [mark] de kabelmarkering “{ $text }”
+       *[symbol] de tekst “{ $text }” van { $device }
     }.
     .title = Draad door een tekst
     .hint = Selecteer de draad en gebruik Routeren, of verplaats de tekst.
@@ -349,13 +349,13 @@ rule-ew-core-074 = { $line ->
     .hint = Open de melding: beide draden zijn geselecteerd. Routeer er een opnieuw, of sleep een bocht een rasterstap verder.
 
 rule-ew-core-075 = { $owner ->
-        [free-text] De vrije tekst "{ $text }"
-        [structure-box] Het bijschrift "{ $text }" van een structuurkader
-        [ip] De tekst "{ $text }" van onderbrekingspunt { $device }
-        [wire] Het nummer "{ $text }" van { $device }
-        [mark] De kabelmarkering "{ $text }"
-       *[symbol] De tekst "{ $text }" van { $device }
-    } staat op de tekst "{ $other }" { $place ->
+        [free-text] De vrije tekst “{ $text }”
+        [structure-box] Het bijschrift “{ $text }” van een structuurkader
+        [ip] De tekst “{ $text }” van onderbrekingspunt { $device }
+        [wire] Het nummer “{ $text }” van { $device }
+        [mark] De kabelmarkering “{ $text }”
+       *[symbol] De tekst “{ $text }” van { $device }
+    } staat op de tekst “{ $other }” { $place ->
         [off-grid] op folio { $page }
        *[cell] in { $cell }
     }, zodat geen van beide te lezen is. Verplaats een van beide.
@@ -363,12 +363,12 @@ rule-ew-core-075 = { $owner ->
     .hint = Sleep een van de teksten naar een vrije plek, of verplaats het symbool; een tekst die u verplaatst, blijft waar u hem zet.
 
 rule-ew-core-076 = { $owner ->
-        [free-text] De vrije tekst "{ $text }"
-        [structure-box] Het bijschrift "{ $text }" van een structuurkader
-        [ip] De tekst "{ $text }" van onderbrekingspunt { $device }
-        [wire] Het nummer "{ $text }" van { $device }
-        [mark] De kabelmarkering "{ $text }"
-       *[symbol] De tekst "{ $text }" van { $device }
+        [free-text] De vrije tekst “{ $text }”
+        [structure-box] Het bijschrift “{ $text }” van een structuurkader
+        [ip] De tekst “{ $text }” van onderbrekingspunt { $device }
+        [wire] Het nummer “{ $text }” van { $device }
+        [mark] De kabelmarkering “{ $text }”
+       *[symbol] De tekst “{ $text }” van { $device }
     } staat op { $symbol ->
         [ip] onderbrekingspunt { $part }
        *[device] { $part }
@@ -859,8 +859,8 @@ rule-ew-bus-002 = { $port }: het stationsadres { $address } ligt buiten { $min }
 rule-ew-bus-003 = { $form ->
         [name] { $port }: de apparaatnaam { $name } is niet DNS-compatibel; gebruik kleine letters, cijfers, koppeltekens en punten
         [subnet] { $port }: het IP-adres { $ip } ligt buiten het subnet van de master, { $master_ip } met masker { $mask }; vul een adres van dat subnet in
-        [duplicate_name] de apparaatnaam { $value } wordt gebruikt door { $ports } in logisch net { $net }; geef elke poort een eigen naam
-       *[duplicate_ip] het IP-adres { $value } wordt gebruikt door { $ports } in logisch net { $net }; geef elke poort een eigen adres
+        [duplicate_name] de apparaatnaam “{ $value }” wordt gebruikt door { $ports } in logisch net { $net }; geef elke poort een eigen naam
+       *[duplicate_ip] het IP-adres “{ $value }” wordt gebruikt door { $ports } in logisch net { $net }; geef elke poort een eigen adres
     }
     .title = PROFINET-naam of IP
     .hint = Geef elk PROFINET-apparaat een eigen DNS-compatibele naam en een eigen IP-adres in het subnet van de master.
@@ -1111,7 +1111,7 @@ rule-ew-pot-015 = Draadnummer { $number } staat op { $count } draden die niet é
 
 rule-ew-pot-016 = Draad { $wire } heeft { $member ->
         [csa] zijn doorsnede { DECIMAL($value) }
-        [colour] zijn kleur { $value }
+        [colour] zijn kleur “{ $value }”
         [wire_part] zijn draadartikel
         [insulation] zijn isolatie
         [function] zijn draadfunctie
@@ -1164,7 +1164,7 @@ rule-ew-rds-003 = { $device }: de lettercode { $letter } past niet bij de functi
     .title = Lettercode tegen functie
     .hint = Gebruik de voorgestelde lettercode, of behoud het kenmerk als de classificatie bedoeld is.
 
-rule-ew-rds-004 = `{ $tag }` wordt afgedrukt door { $count } apparaten
+rule-ew-rds-004 = “{ $tag }” wordt afgedrukt door { $count } apparaten
     .title = Dubbel kenmerk
     .hint = Geef een van de apparaten een ander kenmerk.
 

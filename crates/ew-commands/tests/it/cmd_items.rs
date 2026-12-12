@@ -685,7 +685,7 @@ fn fields_set_refuses_a_colour_the_profile_does_not_know() {
     };
     assert_eq!(
         refused(&mut e, json!(["DBU"])),
-        "`DBU` is neither an IEC 60757 colour code nor a company code of the project's colour profile"
+        "“DBU” is neither an IEC 60757 colour code nor a company code of the project's colour profile"
     );
     assert!(
         refused(&mut e, json!(["BK", {"foreign": "XX"}])).contains("is a foreign colour code"),
@@ -741,7 +741,7 @@ fn fields_set_refuses_a_conductor_colour_the_profile_does_not_know() {
         |e: &mut Engine, value: Value| refused_value(e, KindName::Conductor, target, "colour", value);
     assert_eq!(
         refused(&mut e, json!(["DBU"])),
-        "`DBU` is neither an IEC 60757 colour code nor a company code of the project's colour profile"
+        "“DBU” is neither an IEC 60757 colour code nor a company code of the project's colour profile"
     );
     assert!(refused(&mut e, json!(["BK", {"foreign": "XX"}])).contains("is a foreign colour code"));
     assert_eq!(colour(&e), before, "a refusal changes nothing");

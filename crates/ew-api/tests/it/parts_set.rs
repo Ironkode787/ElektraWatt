@@ -178,7 +178,7 @@ fn a_row_whose_length_does_not_read_is_refused_at_its_column() {
 
 /// A row the sheet refuses carries the sheet's refusal itself, which says why in either language without naming the
 /// column again: a technical value without a unit the format knows, a number beyond the format's, a part number with a
-/// tab, a supplier's `24 VDC` (review pass 3).
+/// tab, a supplier's “24 VDC” (review pass 3).
 #[test]
 fn a_refused_row_says_why_in_either_language_and_names_no_column() {
     let tmp = ew_testdir::Tmp::new("parts-set-words");
@@ -214,15 +214,15 @@ fn a_refused_row_says_why_in_either_language_and_names_no_column() {
     // The units the format knows follow, as symbols.
     let (column, en, nl) = &words[0];
     assert_eq!(column, "In");
-    assert!(en.starts_with("`10 Qx` has no unit; units: "), "{en}");
-    assert!(nl.starts_with("`10 Qx` heeft geen eenheid; eenheden: "), "{nl}");
+    assert!(en.starts_with("“10 Qx” has no unit; units: "), "{en}");
+    assert!(nl.starts_with("“10 Qx” heeft geen eenheid; eenheden: "), "{nl}");
     assert_eq!(
         words[1..],
         [
             (
                 "In".to_owned(),
-                "`99999999999999999999 A` is out of range".to_owned(),
-                "`99999999999999999999 A` ligt buiten het bereik".to_owned(),
+                "“99999999999999999999 A” is out of range".to_owned(),
+                "“99999999999999999999 A” ligt buiten het bereik".to_owned(),
             ),
             (
                 "Article".to_owned(),
@@ -231,10 +231,10 @@ fn a_refused_row_says_why_in_either_language_and_names_no_column() {
             ),
             (
                 "In".to_owned(),
-                "`24 VDC`: type the number and its unit alone, such as 24 V; DC or AC is a potential's type, set at its \
+                "“24 VDC”: type the number and its unit alone, such as 24 V; DC or AC is a potential's type, set at its \
                  definition"
                     .to_owned(),
-                "`24 VDC`: typ alleen het getal en de eenheid, zoals 24 V; DC of AC is het type van een potentiaal, in te \
+                "“24 VDC”: typ alleen het getal en de eenheid, zoals 24 V; DC of AC is het type van een potentiaal, in te \
                  stellen bij haar definitie"
                     .to_owned(),
             ),
@@ -277,8 +277,8 @@ fn a_refused_cell_is_quoted_as_typed() {
     assert_eq!(
         words,
         [
-            "`1,5,5 kg` is not a whole number",
-            "`1,5,5 g` is not a whole number"
+            "“1,5,5 kg” is not a whole number",
+            "“1,5,5 g” is not a whole number"
         ]
     );
 }
@@ -643,17 +643,17 @@ Example;Q-4;device;16 V
         words[..2],
         [
             (
-                "`99999999999999999999 A` is out of range".to_owned(),
-                "`99999999999999999999 A` ligt buiten het bereik".to_owned()
+                "“99999999999999999999 A” is out of range".to_owned(),
+                "“99999999999999999999 A” ligt buiten het bereik".to_owned()
             ),
             (
-                "`10000000000000 kA` is out of range".to_owned(),
-                "`10000000000000 kA` ligt buiten het bereik".to_owned()
+                "“10000000000000 kA” is out of range".to_owned(),
+                "“10000000000000 kA” ligt buiten het bereik".to_owned()
             ),
         ]
     );
     assert!(
-        words[2].0.starts_with("\"16 V\" is no value in A"),
+        words[2].0.starts_with("“16 V” is no value in A"),
         "{:?}",
         words[2]
     );
@@ -791,7 +791,7 @@ fn a_left_out_cell_is_worded_in_both_languages() {
     assert_eq!(en.len(), 1, "{en:?}");
     for (words, why) in [(&en[0], "no such field"), (&nl[0], "zo'n veld niet")] {
         assert!(
-            words.contains("`Cores`") && words.contains("`7`") && words.contains(why),
+            words.contains("“Cores”") && words.contains("“7”") && words.contains(why),
             "{words}"
         );
     }

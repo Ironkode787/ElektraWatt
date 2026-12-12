@@ -801,7 +801,7 @@ fn the_package_of_a_change_holds_the_rework_list() {
         .find(|l| l.trim_start().starts_with("Labels/"))
         .expect("the Labels folder's line");
     assert!(
-        folder.contains(" labels for the whole cabinet, and in the files named \"changed since V1.0\" ")
+        folder.contains(" labels for the whole cabinet, and in the files named “changed since V1.0” ")
             && folder.contains(" of the change only. Their columns keep the names the label program reads: "),
         "{folder}"
     );

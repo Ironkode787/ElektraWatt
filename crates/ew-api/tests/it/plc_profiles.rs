@@ -143,7 +143,7 @@ fn a_library_profile_is_chosen_without_a_code_change_and_stays_with_the_project(
     };
     assert_eq!(
         refusal(error),
-        "`no-such-profile` is not an address profile of this build or of the project; the profiles at hand are \
+        "“no-such-profile” is not an address profile of this build or of the project; the profiles at hand are \
          siemens-tia-intl@2027.1, iec-61131-3@2027.1, rockwell-logix@2027.1"
     );
     // The library's profile that does not render is noted in its listing and left out of the profiles at hand.
@@ -167,7 +167,7 @@ fn a_library_profile_is_chosen_without_a_code_change_and_stays_with_the_project(
     };
     assert_eq!(
         refusal(error),
-        "`fixture-hex` is not an address profile of this build or of the project; the profiles at hand are \
+        "“fixture-hex” is not an address profile of this build or of the project; the profiles at hand are \
          siemens-tia-intl@2027.1, iec-61131-3@2027.1, rockwell-logix@2027.1"
     );
     // ... and refused by `library.embed`, so it never reaches a project.
@@ -265,5 +265,5 @@ fn an_edited_copy_of_a_builtin_profile_prints_and_parses_in_its_own_notation() {
     set(&mut s, "A9.7").unwrap();
     assert_eq!(module_texts(&s)[2], "A9.7");
     let e = set(&mut s, "Q4.6").unwrap_err();
-    assert_eq!(refusal(&e), "`Q4.6` is not an address: type one such as A0.1");
+    assert_eq!(refusal(&e), "“Q4.6” is not an address: type one such as A0.1");
 }

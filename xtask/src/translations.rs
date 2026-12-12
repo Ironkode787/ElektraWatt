@@ -9,6 +9,9 @@
 //!   with a letter, as the crates' key tables read them (`ew_l10n::build`); terms (`-…`) and attributes are not keys.
 //! - **The guide.** The Dutch guide translates every message of the introduction and of the tutorials (the pages of
 //!   `src/tutorials/`) that the template `messages.pot` holds, none of them empty or fuzzy.
+//!
+//! And of every text file, in each language: a quoted value stands in curly double quotes (“{ $p0 }”, doc 16 §12), never
+//! in backticks, straight double or single quotes; a placeholder named `value` is always quoted so.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -32,8 +35,51 @@ pub(crate) fn check(root: &Path, files: &[(String, Vec<u8>)]) -> Result<Vec<Stri
     let template = crate::book_po::parse(&read(TEMPLATE)?)?;
     let dutch = crate::book_po::parse(&read(DUTCH)?)?;
     let mut out = missing_keys(files);
+    out.extend(other_quotes(files));
     out.extend(untranslated(&template, &dutch));
     Ok(out)
+}
+
+/// Each line of a text file among `files` that quotes a placeholder otherwise than in curly double quotes: in backticks
+/// (a span holding it), in straight double or single quotes around it alone, or a `{ $value }` in no quotes at all.
+fn other_quotes(files: &[(String, Vec<u8>)]) -> Vec<String> {
+    let mut out = Vec::new();
+    for (path, bytes) in files {
+        if !path.contains("/texts/") || !path.ends_with(".ftl") {
+            continue;
+        }
+        for (n, line) in String::from_utf8_lossy(bytes).lines().enumerate() {
+            if !line.trim_start().starts_with('#') && quotes_otherwise(line) {
+                out.push(format!(
+                    "{path}:{}: a quoted value stands in curly double quotes, “{{ $p0 }}” (doc 16 §12): {}",
+                    n + 1,
+                    line.trim()
+                ));
+            }
+        }
+    }
+    out
+}
+
+/// Whether `line` quotes a placeholder otherwise than in curly double quotes ([`other_quotes`]).
+fn quotes_otherwise(line: &str) -> bool {
+    let mut rest = 0;
+    while let Some(at) = line[rest..].find("{ $").map(|i| i + rest) {
+        let Some(end) = line[at..].find('}').map(|i| i + at + 1) else {
+            return false;
+        };
+        let (before, after) = (&line[..at], &line[end..]);
+        let name = line[at + 3..end - 1].trim();
+        let (left, right) = (before.chars().last(), after.chars().next());
+        let ticked = before.matches('`').count() % 2 == 1 && after.contains('`');
+        let straight = left.is_some_and(|c| c == '"' || c == '\'') && left == right;
+        let curly = before.matches('“').count() > before.matches('”').count();
+        if ticked || straight || (name == "value" && !curly) {
+            return true;
+        }
+        rest = end;
+    }
+    false
 }
 
 /// The keys of the English text files among `files` (path and bytes) that a language folder beside them lacks, each
@@ -110,7 +156,7 @@ fn untranslated(template: &[crate::book_po::Entry], dutch: &[crate::book_po::Ent
 
 #[cfg(test)]
 mod tests {
-    use super::{missing_keys, untranslated};
+    use super::{missing_keys, quotes_otherwise, untranslated};
     use crate::book_po::parse;
 
     /// A key of a crate's English texts that its Dutch folder lacks is named with the folder and the English file; a
@@ -142,6 +188,29 @@ mod tests {
             missing_keys(&files),
             [named("menu-edit", "menu.ftl"), named("tool-wire", "tools.ftl")]
         );
+    }
+
+    /// A placeholder in backticks, in straight double or single quotes, and a value's in none are refused; curly double
+    /// quotes, a possessive and a placeholder that is no quoted value are not.
+    #[test]
+    fn a_value_is_quoted_in_curly_double_quotes() {
+        for refused in [
+            "a = `{ $p0 }` is not a number",
+            "a = type `id:{ $p0 }`",
+            "a = \"{ $p0 }\" is not a number",
+            "a = '{ $p0 }' is not a number",
+            "a = pen style { $value } drawn solid",
+        ] {
+            assert!(quotes_otherwise(refused), "{refused}");
+        }
+        for taken in [
+            "a = “{ $p0 }” is not a number",
+            "a = style “{ $name }:{ $value }” not supported",
+            "a = { $p0 }'s pin { $p1 } is drawn",
+            "a = { $count } pages",
+        ] {
+            assert!(!quotes_otherwise(taken), "{taken}");
+        }
     }
 
     /// A tutorial's message without a translation or with a fuzzy one is named; one of another page is not.

@@ -324,7 +324,7 @@ fn a_representation_reaches_three_sections_with_derived_rows() {
     let tag = row(&sheet, "device/derived.tag");
     assert_eq!(one(tag), "-101F1");
     assert!(
-        matches!(&tag.provenance, Provenance::Derived { via } if via.english().starts_with("numbering scheme '")),
+        matches!(&tag.provenance, Provenance::Derived { via } if via.english().starts_with("numbering scheme “")),
         "{:?}",
         tag.provenance
     );
@@ -386,7 +386,7 @@ fn frozen_tags_wire_chips_and_the_page_description() {
         crate::common::chip(&colour.provenance),
         (
             "derived",
-            "potential 24V/102F1:2 · colour profile 'DBU/WH 24 V'".into()
+            "potential 24V/102F1:2 · colour profile “DBU/WH 24 V”".into()
         )
     );
     // The shield wire with its cross-section overridden on the connection (CDP).
@@ -611,7 +611,7 @@ fn the_project_has_its_settings_rows_and_d06_shows_its_finding() {
         crate::common::chip(&d.provenance),
         (
             "overridden",
-            "override · project description is 'Conveyor drive with a pneumatic clamp'".into()
+            "override · project description is “Conveyor drive with a pneumatic clamp”".into()
         )
     );
     assert_eq!(d.actions, [RowAction::Override, RowAction::Reset]);
@@ -875,13 +875,13 @@ fn a_bare_tag_is_a_reference() {
     }
     let err = s.resolve_reference("-K9").unwrap_err().english();
     assert!(
-        err.starts_with("`-K9` is ambiguous: 2 devices print this tag ("),
+        err.starts_with("“-K9” is ambiguous: 2 devices print this tag ("),
         "{err}"
     );
     for id in ids {
-        assert!(err.contains(&format!("`id:{id}`")), "{err}");
+        assert!(err.contains(&format!("“id:{id}”")), "{err}");
     }
-    assert_eq!(err.matches("+CAB-K9 as `id:").count(), 2, "{err}");
+    assert_eq!(err.matches("+CAB-K9 as “id:").count(), 2, "{err}");
 }
 
 /// The page item and structure box placement members read their narrowing reasons (a page item's kind and a

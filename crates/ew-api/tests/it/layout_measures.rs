@@ -397,8 +397,8 @@ fn a_wire_through_a_text_fires_ew_core_070() {
     assert_eq!(
         findings(&s, "EW-CORE-070"),
         [(
-            "Wire -103K1:A2 → -103K2:A1 runs through the free text \"Note\".".to_owned(),
-            "Draad -103K1:A2 → -103K2:A1 loopt door de vrije tekst \"Note\".".to_owned(),
+            "Wire -103K1:A2 → -103K2:A1 runs through the free text “Note”.".to_owned(),
+            "Draad -103K1:A2 → -103K2:A1 loopt door de vrije tekst “Note”.".to_owned(),
             Warning
         )]
     );
@@ -422,8 +422,8 @@ fn a_wire_through_a_text_fires_ew_core_070() {
     assert_eq!(
         (f.message().as_str(), ew_api::checks::render(&f, "nl-NL")),
         (
-            "Wire -103K1:A2 → -103K2:A1 runs through the text \"-103K3\" of -103K3.",
-            "Draad -103K1:A2 → -103K2:A1 loopt door de tekst \"-103K3\" van -103K3.".to_owned()
+            "Wire -103K1:A2 → -103K2:A1 runs through the text “-103K3” of -103K3.",
+            "Draad -103K1:A2 → -103K2:A1 loopt door de tekst “-103K3” van -103K3.".to_owned()
         )
     );
 }
@@ -451,7 +451,7 @@ fn ew_core_070_quotes_the_crossed_line() {
             .map(|f| f.0.as_str())
             .filter(|m| m.contains("-103K1"))
             .collect::<Vec<_>>(),
-        ["Wire -103K1:A2 → -103K2:A1 runs through the free text \"Lower\"."]
+        ["Wire -103K1:A2 → -103K2:A1 runs through the free text “Lower”."]
     );
 }
 
@@ -672,8 +672,8 @@ fn a_wire_through_an_interruption_point_names_it_in_each_language() {
     assert_eq!(
         (f.message().as_str(), ew_api::checks::render(&f, "nl-NL")),
         (
-            "Wire -103K1:A2 → -103K2:A2 runs through the text \"X-9\" of interruption point X-9.",
-            "Draad -103K1:A2 → -103K2:A2 loopt door de tekst \"X-9\" van onderbrekingspunt X-9.".to_owned()
+            "Wire -103K1:A2 → -103K2:A2 runs through the text “X-9” of interruption point X-9.",
+            "Draad -103K1:A2 → -103K2:A2 loopt door de tekst “X-9” van onderbrekingspunt X-9.".to_owned()
         )
     );
 }

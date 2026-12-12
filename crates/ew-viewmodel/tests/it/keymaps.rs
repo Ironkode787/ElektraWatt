@@ -428,7 +428,7 @@ fn a_refused_keymap_that_cannot_be_copied_aside_is_not_written_over() {
         shell.banner(),
         Some(
             "The keymap file was refused: binding 1 needs keys, action and context as texts. Unknown key in \
-             \"Ctrl+Nope\". The EW preset applies; the file is left as it is because it could not be copied aside."
+             “Ctrl+Nope”. The EW preset applies; the file is left as it is because it could not be copied aside."
         )
     );
     record_wire(&mut shell);

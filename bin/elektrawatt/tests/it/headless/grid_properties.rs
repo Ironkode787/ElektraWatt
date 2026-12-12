@@ -364,7 +364,7 @@ pub(crate) fn pg10_the_pilot_script_is_deterministic_and_replays_case(twice: boo
     );
     let d = describe(32);
     assert!(
-        d.contains("row \"page/derived.description\" \"Description\" \"Control Cabinet Expansion\" overridden \"override · project description is 'Conveyor drive with a pneumatic clamp'\""),
+        d.contains("row \"page/derived.description\" \"Description\" \"Control Cabinet Expansion\" overridden \"override · project description is “Conveyor drive with a pneumatic clamp”\""),
         "{d}"
     );
     assert!(d.contains("properties finding info \"EW-CORE-023\""), "{d}");
@@ -492,7 +492,7 @@ pub(crate) fn pg9_d06_headless_case(twice: bool) {
     let t = all_done(&out);
     let d = |i: usize| t[i]["describe"].as_str().unwrap().to_owned();
     let inherited = "row \"page/derived.description\" \"Description\" \"Conveyor drive with a pneumatic clamp\" inherited \"project description\" actions override";
-    let overridden = "row \"page/derived.description\" \"Description\" \"Control Cabinet Expansion\" overridden \"override · project description is 'Conveyor drive with a pneumatic clamp'\" actions override reset";
+    let overridden = "row \"page/derived.description\" \"Description\" \"Control Cabinet Expansion\" overridden \"override · project description is “Conveyor drive with a pneumatic clamp”\" actions override reset";
     assert!(d(2).contains(inherited), "{}", d(2));
     assert!(!d(2).contains("EW-CORE-023"));
     assert!(d(8).contains(overridden), "{}", d(8));

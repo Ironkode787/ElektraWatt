@@ -268,7 +268,7 @@ guide-fluid-workspace = Werken in de werkruimte fluïdtechniek
 guide-upgrade-a-project = Een project omzetten
 template-own-frames = een eigen kader en titelblok
 template-program-frames = het kader en titelblok van het programma
-template-check-level = controleniveau "{ $p0 }"
+template-check-level = controleniveau “{ $p0 }”
 template-text-styles = eigen tekststijlen
 template-sections = { $p0 ->
         [one] 1 sectie
@@ -297,13 +297,13 @@ templates-more = Meer
 templates-add = Uit een map toevoegen…
 templates-folder = Map: { $p0 }
 templates-need-name = Typ een naam voor de bedrijfsstandaard.
-templates-note-used = Nieuwe projecten beginnen nu met "{ $p0 }".
-templates-note-not-used = Nieuwe projecten beginnen niet meer met "{ $p0 }": ze beginnen leeg, tenzij u een bedrijfsstandaard kiest.
-templates-note-renamed = "{ $p0 }" heet nu "{ $p1 }" in de lijst. De map houdt haar naam.
-templates-note-removed = "{ $p0 }" staat niet meer in de lijst. De map blijft op de schijf staan; Uit een map toevoegen… haalt de bedrijfsstandaard terug.
-templates-note-added = "{ $p0 }" staat in de lijst.
+templates-note-used = Nieuwe projecten beginnen nu met “{ $p0 }”.
+templates-note-not-used = Nieuwe projecten beginnen niet meer met “{ $p0 }”: ze beginnen leeg, tenzij u een bedrijfsstandaard kiest.
+templates-note-renamed = “{ $p0 }” heet nu “{ $p1 }” in de lijst. De map houdt haar naam.
+templates-note-removed = “{ $p0 }” staat niet meer in de lijst. De map blijft op de schijf staan; Uit een map toevoegen… haalt de bedrijfsstandaard terug.
+templates-note-added = “{ $p0 }” staat in de lijst.
 templates-add-unreadable = Die map bevat geen project dat het programma kan lezen: { $p0 }
-template-band = U bewerkt de bedrijfsstandaard "{ $p0 }". Projecten die er later uit gemaakt worden, beginnen zo.
+template-band = U bewerkt de bedrijfsstandaard “{ $p0 }”. Projecten die er later uit gemaakt worden, beginnen zo.
 template-band-close = De bedrijfsstandaard sluiten
 wizard-use-for-new = Nieuwe projecten beginnen met deze bedrijfsstandaard
 wizard-use-for-new-note = Het venster Nieuw project kiest haar dan als eerste. U kunt dit wijzigen in Bedrijfsstandaarden….
@@ -332,7 +332,7 @@ help-thing-list = Lijsten op een pagina
 help-thing-panel-layout = Paneellayout
 
 # Nieuw project, sjablonen, de wizard, de personen van een project en secties
-templates-name-taken = Er is al een bedrijfsstandaard die "{ $p0 }" heet: kies een andere naam.
+templates-name-taken = Er is al een bedrijfsstandaard die “{ $p0 }” heet: kies een andere naam.
 wizard-template-default-name = Bedrijfsstandaard
 wizard-made-in = De bedrijfsstandaard komt in { $p0 }
 wizard-review-change = Wijzigen

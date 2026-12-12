@@ -45,7 +45,7 @@ fn the_cursor_goes_to_a_pin_or_a_symbol_by_its_name() {
     // What the page shown does not draw, and two ways at once, in words.
     assert_eq!(
         failed(&mut s, "cursor.set", json!({"pin": "-102F1:9"})),
-        "No pin \"-102F1:9\" is drawn on the page shown; name one as the page text does: -102F1:2"
+        "No pin “-102F1:9” is drawn on the page shown; name one as the page text does: -102F1:2"
     );
     assert_eq!(
         failed(&mut s, "cursor.set", json!({"tag": "-101F1"})),

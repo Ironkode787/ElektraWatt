@@ -93,19 +93,19 @@ fn a_label_a_section_and_the_refusals_of_page_new() {
     let m = failed(&mut shell, "page.new", json!({"folio": "101"}));
     assert!(m.contains("has folio 101 already"), "{m}");
     let m = failed(&mut shell, "page.new", json!({"folio": "A1"}));
-    assert_eq!(m, "A folio starts with its number: \"A1\" does not.");
+    assert_eq!(m, "A folio starts with its number: “A1” does not.");
     let m = failed(&mut shell, "page.new", json!({"folio": "105", "type": "report"}));
     assert!(
-        m.starts_with("\"report\" is not a page type; use one of: title_page"),
+        m.starts_with("“report” is not a page type; use one of: title_page"),
         "{m}"
     );
     assert_eq!(
         failed(&mut shell, "page.new", json!({})),
-        "Missing parameter `folio`."
+        "Missing parameter “folio”."
     );
     assert_eq!(
         failed(&mut shell, "page.new", json!({"folio": 105, "title": true})),
-        "Parameter `title` is not valid."
+        "Parameter “title” is not valid."
     );
     // Nothing of the refusals was committed.
     assert_eq!(shell.recorded_commands().len(), 2);
@@ -376,7 +376,7 @@ fn page_new_takes_a_connection_grid_and_properties_changes_an_empty_pages() {
     assert_eq!(grid(&headless), qet);
     assert_eq!(
         failed(&mut headless, "page.new", json!({"folio": "204", "grid": "5mm"})),
-        "\"5mm\" is not a connection grid; use one of: mm4, qet_10px."
+        "“5mm” is not a connection grid; use one of: mm4, qet_10px."
     );
     // Properties: the empty page 203's Connection grid row is on show without Advanced and takes "4 mm".
     done(&mut headless, "select.set", json!({"ids": []}));
@@ -613,7 +613,7 @@ fn structure_designations_are_refused_when_unknown_wrong_or_ambiguous() {
     );
     assert_eq!(
         m,
-        "2 nodes share the designation \"X\": @1 (under A), @2 (under B). Give the alias of one of them instead."
+        "2 nodes share the designation “X”: @1 (under A), @2 (under B). Give the alias of one of them instead."
     );
     // The aliases the refusal printed are the nodes: the next step names one as the parent.
     done(
@@ -623,7 +623,7 @@ fn structure_designations_are_refused_when_unknown_wrong_or_ambiguous() {
     );
     // Another aspect's sign is refused naming both, in the designation, the parent and the location.
     let wrong =
-        "\"=P01\" starts with =, the sign of the function aspect, but this node is in the location aspect.";
+        "“=P01” starts with =, the sign of the function aspect, but this node is in the location aspect.";
     for (action, params) in [
         (
             "structure.new",
@@ -644,7 +644,7 @@ fn structure_designations_are_refused_when_unknown_wrong_or_ambiguous() {
     );
     assert_eq!(
         m,
-        "\"==P01\" starts with ==, the sign of the functional assignment aspect, but this node is in the function aspect."
+        "“==P01” starts with ==, the sign of the functional assignment aspect, but this node is in the function aspect."
     );
     assert_eq!(
         failed(
@@ -652,14 +652,14 @@ fn structure_designations_are_refused_when_unknown_wrong_or_ambiguous() {
             "structure.new",
             json!({"kind": "location", "designation": "+"})
         ),
-        "Missing parameter `designation`."
+        "Missing parameter “designation”."
     );
     let m = failed(
         &mut shell,
         "structure.new",
         json!({"kind": "location", "designation": "Y", "parent": "Q"}),
     );
-    assert_eq!(m, "The project has no location node \"Q\".");
+    assert_eq!(m, "The project has no location node “Q”.");
     // A node of another aspect is no parent, and a location is the only place of an external reference.
     done(
         &mut shell,
@@ -671,20 +671,20 @@ fn structure_designations_are_refused_when_unknown_wrong_or_ambiguous() {
         "structure.new",
         json!({"kind": "location", "designation": "Y", "parent": "P01"}),
     );
-    assert_eq!(m, "The project has no location node \"P01\".");
+    assert_eq!(m, "The project has no location node “P01”.");
     let m = failed(
         &mut shell,
         "external_ref.new",
         json!({"location": "P01", "device": "d"}),
     );
-    assert_eq!(m, "The project has no location node \"P01\".");
+    assert_eq!(m, "The project has no location node “P01”.");
     let m = failed(
         &mut shell,
         "structure.new",
         json!({"kind": "product", "designation": "Y"}),
     );
     assert!(
-        m.starts_with("\"product\" is not a structure kind; use one of: functional_assignment"),
+        m.starts_with("“product” is not a structure kind; use one of: functional_assignment"),
         "{m}"
     );
     // The command's own refusals reach the step: a repeated sibling code.
@@ -705,7 +705,7 @@ fn structure_designations_are_refused_when_unknown_wrong_or_ambiguous() {
     );
     assert_eq!(
         failed(&mut shell, "external_ref.new", json!({"location": "A"})),
-        "Missing parameter `device`."
+        "Missing parameter “device”."
     );
     shell.shutdown();
 }
@@ -762,7 +762,7 @@ fn a_second_aspect_sign_is_refused_and_one_sign_still_creates() {
                 "structure.new",
                 json!({"kind": "location", "designation": text}),
             ),
-            format!("\"{text}\" contains a second aspect sign {sign}; give one designation")
+            format!("“{text}” contains a second aspect sign {sign}; give one designation")
         );
     }
     // The parent and the location text are checked the same way.
@@ -775,7 +775,7 @@ fn a_second_aspect_sign_is_refused_and_one_sign_still_creates() {
     ] {
         assert_eq!(
             failed(&mut shell, action, params),
-            "\"+K1+K2\" contains a second aspect sign +; give one designation",
+            "“+K1+K2” contains a second aspect sign +; give one designation",
             "{action}"
         );
     }
@@ -945,7 +945,7 @@ fn the_dialog_describes_itself() {
             "  field \"Connection grid\": \"qet_10px\"",
             "  field \"Function (=)\": \"(None)\"",
             "  field \"Location (+)\": \"(None)\"",
-            "  error: A folio starts with its number: \"A1\" does not.",
+            "  error: A folio starts with its number: “A1” does not.",
             "  button \"Create\"",
             "  button \"Cancel\"",
         ]

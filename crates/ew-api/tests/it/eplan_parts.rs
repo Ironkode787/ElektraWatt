@@ -429,7 +429,7 @@ fn a_report_import_says_what_it_leaves_out_and_reads_what_the_map_names() {
         "{text:?}"
     );
     assert!(
-        text.iter().any(|m| m.contains("`x`") && m.contains("taken as 1")),
+        text.iter().any(|m| m.contains("“x”") && m.contains("taken as 1")),
         "{text:?}"
     );
     let parts: Vec<_> = batch

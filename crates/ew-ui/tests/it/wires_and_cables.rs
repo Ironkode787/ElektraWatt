@@ -249,7 +249,7 @@ fn the_marker_tool_marks_two_wires_with_a_typed_colour() {
     fill(&mut d, "Colours", "black-ish");
     let said = banner(&mut d);
     assert!(
-        said.contains("\"black-ish\" is not a colour") && said.contains("BK, BN") && !said.contains('/'),
+        said.contains("“black-ish” is not a colour") && said.contains("BK, BN") && !said.contains('/'),
         "{said:?}"
     );
     fill(&mut d, "Colours", "bk");

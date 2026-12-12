@@ -750,7 +750,7 @@ fn table_mode_without_rows_shows_the_empty_state() {
         "no row matches"
     );
     assert!(
-        group_named(&h, "Nothing matches \"ft532nomatch\""),
+        group_named(&h, "Nothing matches “ft532nomatch”"),
         "the filter's empty state"
     );
     assert!(

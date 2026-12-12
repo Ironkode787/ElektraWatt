@@ -962,8 +962,8 @@ fn a_refused_potential_type_names_the_types_in_words() {
     assert_eq!(
         said,
         [
-            "\"XX\" is not a potential type; type L1, L2, L3, L, N, PE, PEN, FE, L+, L-, M or signal.",
-            "\"XX\" is geen potentiaaltype; typ L1, L2, L3, L, N, PE, PEN, FE, L+, L-, M of signal.",
+            "“XX” is not a potential type; type L1, L2, L3, L, N, PE, PEN, FE, L+, L-, M or signal.",
+            "“XX” is geen potentiaaltype; typ L1, L2, L3, L, N, PE, PEN, FE, L+, L-, M of signal.",
         ]
     );
     shell.shutdown();

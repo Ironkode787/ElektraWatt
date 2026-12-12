@@ -705,7 +705,7 @@ fn the_automatic_revision_chains_a_taken_id_and_skips_a_newer_format() {
     );
 }
 
-/// `fields.set` refuses `author` and `checker` from every origin with the text; an open revision
+/// `fields.set` refuses “author” and `checker` from every origin with the text; an open revision
 /// takes no checker when created.
 #[test]
 fn the_roles_are_not_set_by_fields_set() {
@@ -727,7 +727,7 @@ fn the_roles_are_not_set_by_fields_set() {
                     assert_eq!(
                         message,
                         format!(
-                            "`{path}` of a revision is not set here: set by Check ▸ Revision ▸ Set author or by \
+                            "“{path}” of a revision is not set here: set by Check ▸ Revision ▸ Set author or by \
                              approval (four eyes need one confirmed path per role)"
                         )
                     );

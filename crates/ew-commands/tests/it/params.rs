@@ -519,7 +519,7 @@ fn a_rejection_points_at_the_culprit() {
             "connection.route",
             json!({"connection": CON_W22.to_string()}),
             "",
-            "`route`",
+            "“route”",
         ),
         ("fields.set", json!({}), "", ""),
         // An unknown member is reported at the member, inside a nested variant object as well.

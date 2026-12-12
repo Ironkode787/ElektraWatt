@@ -305,7 +305,7 @@ fn the_banner_over_the_drawing_starts_its_refusal_with_a_capital() {
     assert!(
         texts
             .iter()
-            .any(|l| l.starts_with("Text arrangement \"tag\" lists slot 0 twice")),
+            .any(|l| l.starts_with("Text arrangement “tag” lists slot 0 twice")),
         "{texts:?}"
     );
     assert!(

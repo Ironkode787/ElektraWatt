@@ -344,10 +344,10 @@ fn the_dialogs_refuse_in_place_and_headless_names_the_missing_parameter() {
     let mut s = tmp.sample_in(Mode::Headless, true, "101");
     // The missing scheme's refusal names the schemes it takes.
     for (action, text) in [
-        ("pages.renumber", "Missing parameter `start`."),
+        ("pages.renumber", "Missing parameter “start”."),
         (
             "devices.renumber",
-            "Missing parameter `scheme`; use one of page_based.",
+            "Missing parameter “scheme”; use one of page_based.",
         ),
     ] {
         match s.dispatch(action, &json!({})) {
