@@ -1709,6 +1709,8 @@ says! {
         MapSyntax { reason: ReaderSaid } = "refused-map-syntax",
         /// A column map names a member that is no part member.
         MapUnknownMember { member } = "refused-map-unknown-member",
+        /// A column map names a field of a part that is not typed into its sheet as one value.
+        MapReadOnlyMember { member: PartMember } = "refused-map-read-only-member",
         /// A technical-data or free-property key of a column map is not an identifier.
         MapBadKey { member } = "refused-map-bad-key",
         /// A description language of a column map is not a canonical language tag.

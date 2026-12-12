@@ -977,8 +977,9 @@ impl Session {
         text: &str,
     ) -> Option<Result<(), PartDraftError>> {
         let group = group_of(field)?;
+        // A section the sheet does not let a person change says so, not that the sheet has no such field (FT-2546).
         if !draft.section_editable(group) {
-            return Some(Err(PartDraftError::Refused(key!("error-part-field"))));
+            return Some(Err(PartDraftError::Refused(key!("reason-part-section-held"))));
         }
         let q = self.query();
         let mut pair = None;

@@ -861,6 +861,7 @@ via-hole-left-out = weggelaten
 
 ## Bewaren in Mijn artikelen (doc 07 §5.8)
 reason-part-keep = Alleen een artikel dat alleen in dit project staat, wordt in Mijn artikelen bewaard.
+reason-part-section-held = Deze waarde van een artikel dat al aanwezig is, blijft zoals ze is: ze wordt hier niet gewijzigd.
 reason-part-edit-not-yours = Dit artikel is niet het uwe om te wijzigen: maak er een eigen artikel van (Mijn eigen maken in Artikelen)
 reason-part-edit-mine = Dit artikel staat in Mijn artikelen: wijzig het in Artikelen, waar Opslaan er de volgende versie van maakt
 

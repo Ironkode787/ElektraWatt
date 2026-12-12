@@ -1169,7 +1169,10 @@ impl Session {
         let text = &*ew_mltext::to_nfc(text);
         let t = text.trim();
         if let Some(m) = crate::part_plc::plc_field(field) {
-            let Some(slot) = draft.plc.slot(m).filter(|_| draft.new || draft.own) else {
+            if !(draft.new || draft.own) {
+                return Err(PartDraftError::Refused(key!("reason-part-section-held")));
+            }
+            let Some(slot) = draft.plc.slot(m) else {
                 return Err(PartDraftError::Refused(key!("error-part-field")));
             };
             *slot = text.to_owned();
@@ -1185,7 +1188,7 @@ impl Session {
         }
         if let Some(f) = crate::part_cable::cable_field(field) {
             if !draft.new && !draft.own {
-                return Err(PartDraftError::Refused(key!("error-part-field")));
+                return Err(PartDraftError::Refused(key!("reason-part-section-held")));
             }
             let held = draft.original.sections.cable_cores.clone();
             let found = self.set_cable_field(&mut draft.cable, f, text, &held);
@@ -1208,12 +1211,10 @@ impl Session {
             };
         }
         if let Some((row, m)) = bus_field(field) {
-            let Some(slot) = draft
-                .bus
-                .get_mut(row)
-                .filter(|_| draft.new || draft.own)
-                .and_then(|r| r.slot(m))
-            else {
+            if !(draft.new || draft.own) {
+                return Err(PartDraftError::Refused(key!("reason-part-section-held")));
+            }
+            let Some(slot) = draft.bus.get_mut(row).and_then(|r| r.slot(m)) else {
                 return Err(PartDraftError::Refused(key!("error-part-field")));
             };
             *slot = text.to_owned();
@@ -1229,7 +1230,7 @@ impl Session {
         // His own bus symbol, by its library address; empty: the program's (doc 10 §2.7).
         if field == "bus_symbol" {
             if !(draft.new || draft.own) {
-                return Err(PartDraftError::Refused(key!("error-part-field")));
+                return Err(PartDraftError::Refused(key!("reason-part-section-held")));
             }
             let kept = draft.original.bus_symbol.as_ref().map(symbol_address);
             if !t.is_empty() && kept.as_deref() != Some(t) && self.library_symbol_ref(t).is_none() {

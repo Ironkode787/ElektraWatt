@@ -614,6 +614,7 @@ import-word-property_set-title-block = title-block
 import-word-property_set-folio-property = folio property
 import-refused-map-syntax = the column map cannot be read: { $reason }
 import-refused-map-unknown-member = `{ $member }` is not a part member (manufacturer, part_number, type_designation, order_number, gtin, description[.<language>], kind, unit, tech_data.<key>, free_props.<key>, like, or a field's path)
+import-refused-map-read-only-member = { $member } is not typed into a part's sheet as one value, so no column can fill it
 import-refused-map-bad-key = `{ $member }`: the key is not an identifier
 import-refused-map-bad-language = `description.{ $language }`: `{ $language }` is not a canonical language tag
 import-refused-map-missing = the column map needs a column for { $member }

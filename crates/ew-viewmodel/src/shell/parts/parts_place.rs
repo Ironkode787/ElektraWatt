@@ -1061,7 +1061,9 @@ impl Area<State> {
             return Outcome::Done;
         }
         let out = match session.set_draft_field(&mut open.sheet, &field, &value) {
-            Err(PartDraftError::Refused(_)) => failed(key!("error-part-field"), &[&field]),
+            Err(PartDraftError::Refused("error-part-field")) => failed(key!("error-part-field"), &[&field]),
+            // A refusal that says what is the matter (a section a part held already keeps, FT-2546).
+            Err(e @ PartDraftError::Refused(_)) => super::part_dialog::draft_refusal(e),
             Err(PartDraftError::Command(e)) => Outcome::Failed {
                 message: crate::shell::tools::command_error_words(&e),
             },

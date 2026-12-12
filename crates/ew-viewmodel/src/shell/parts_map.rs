@@ -148,7 +148,7 @@ impl PartsMap {
             .columns
             .iter()
             .filter_map(|c| c.member.as_deref().map(|m| (m, c.header.as_str())));
-        catalog::ColumnMap::new(None, pairs)
+        ew_api::parts_set::column_map(None, pairs)
             .map_err(|e| ew_api::import::said(&e.say(), strings::rule_language()))
     }
 
@@ -215,7 +215,7 @@ impl PartsMap {
             .columns
             .iter()
             .filter_map(|c| c.member.as_deref().map(|m| (m, c.header.as_str())));
-        Some(match catalog::ColumnMap::new(None, pairs) {
+        Some(match ew_api::parts_set::column_map(None, pairs) {
             Err(catalog::MapError::Missing(m)) => {
                 strings::format(key!("parts-map-missing"), &[&Self::member_text(m, "")])
             }

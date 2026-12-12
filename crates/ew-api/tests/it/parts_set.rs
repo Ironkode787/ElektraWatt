@@ -918,3 +918,87 @@ fn a_cell_that_is_left_out_never_refuses_its_row_and_two_equal_cells_say_nothing
     assert_eq!(width(1), Some(ew_units::Nm(45_000_000)));
     assert!(set.rows[1].left_out.is_empty(), "{:?}", set.rows[1].left_out);
 }
+
+/// A column map naming a field no part has, or one a part has that is not typed as one value (its clip point on the
+/// rail, shown and derived), is refused when the map is made, in words, read from a file as made in the window; a map
+/// of the fields a column goes to is taken (FT-2546).
+#[test]
+fn a_map_naming_a_field_no_column_fills_is_refused_when_it_is_made() {
+    use ew_api::catalog::MapError;
+    use ew_api::parts_set::column_map;
+    let with = |member: &'static str| {
+        column_map(
+            None,
+            [("manufacturer", "Maker"), ("part_number", "Article"), (member, "X")],
+        )
+    };
+    assert!(with("mech.width").is_ok());
+    let Err(read_only) = with("mech.rail_offset") else {
+        panic!("the clip point is taken")
+    };
+    assert_eq!(read_only, MapError::ReadOnlyMember("mech.rail_offset".to_owned()));
+    let Err(unknown) = with("sections.nothing.here") else {
+        panic!("a field no part has is taken")
+    };
+    assert_eq!(unknown, MapError::UnknownMember("sections.nothing.here".to_owned()));
+    let said = |e: &MapError, lang| ew_api::import::said(&e.say(), lang);
+    for lang in ["en-GB", "nl-NL"] {
+        let words = said(&read_only, lang);
+        assert!(!words.contains("mech.rail_offset"), "{words}");
+    }
+    assert!(said(&read_only, "en-GB").ends_with("is not typed into a part's sheet as one value, so no column can fill it"));
+    assert!(said(&read_only, "nl-NL").ends_with("wordt niet als één waarde in het blad van een artikel getypt, dus geen kolom kan het vullen"));
+    // The same map read from its file.
+    let tmp = ew_testdir::Tmp::new("parts-map-read-only");
+    let file = tmp.0.join("map.toml");
+    std::fs::write(
+        &file,
+        "[columns]\nmanufacturer = \"Maker\"\npart_number = \"Article\"\n\"mech.rail_offset\" = \"X\"\n",
+    )
+    .expect("written");
+    assert!(matches!(
+        ew_api::catalog::read_column_map(&file),
+        Err(ew_api::catalog::CatalogError::Map(MapError::ReadOnlyMember(_)))
+    ));
+}
+
+/// A row over a wire part held already, with a column of the wire's own data, is refused at that column in words that
+/// say the value stays as it is, never that the sheet has no such field (FT-2546).
+#[test]
+fn a_row_over_a_held_wire_part_says_its_wire_data_is_kept() {
+    let tmp = ew_testdir::Tmp::new("parts-set-held-wire");
+    let mut s = project(&tmp.0);
+    let mut sheet = s.new_part_draft().expect("a new part");
+    sheet.to_library = true;
+    for (f, v) in [
+        ("manufacturer", "Example"),
+        ("part_number", "H07-1.5-BU"),
+        ("kind", "wire"),
+    ] {
+        s.set_draft_field(&mut sheet, f, v).expect(f);
+    }
+    let cmd = s.new_part_command(&sheet).expect("its command").command;
+    let preview = s.preview(&cmd).expect("previewed");
+    s.commit(preview).expect("committed");
+    let table = "Maker;Article;Kind;Colour\nExample;H07-1.5-BU;wire;BU\n";
+    let input = ImportInput::new("t.csv", table.as_bytes().to_vec()).expect("an input");
+    let map = ColumnMap::new(
+        None,
+        [
+            ("manufacturer", "Maker"),
+            ("part_number", "Article"),
+            ("kind", "Kind"),
+            ("sections.wire.colour", "Colour"),
+        ],
+    )
+    .expect("the map");
+    let set = s.table_set(&input, &map).expect("the set");
+    let SetStatus::Refused(SetRefusal::Field { column, why }) = &set.rows[0].status else {
+        panic!("{:#?}", set.rows)
+    };
+    assert_eq!(column, "Colour");
+    assert_eq!(
+        why.as_ref(),
+        &ew_api::PartDraftError::Refused("reason-part-section-held")
+    );
+}

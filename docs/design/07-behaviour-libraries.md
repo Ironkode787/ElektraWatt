@@ -402,7 +402,10 @@ unmapped columns EW-IMP-004. A map's member is a declared field by its path (`Me
 language, a technical value, a free property or Like; the reader reads the identity's plain members itself, and in
 the window hands each row's texts to the session, which types them into the sheet of the part the row lays over (My
 parts' part of that maker and number, else the part Like names, else a new part of its kind), so a text is read and
-refused as the sheet reads it. The command line's reader takes the plain members only. **Export as a table…** in Parts writes the selected parts with the same columns, so a
+refused as the sheet reads it. A map is refused when it is made, or read from its file, if it names a field no part
+has, or one a part has that no column fills, as a value shown and derived (`mech.rail_offset`) (FT-2546); a value of
+a part held already that its sheet does not let a person change is refused at its row as staying as it is, never as
+a field the sheet lacks. The command line's reader takes the plain members only. **Export as a table…** in Parts writes the selected parts with the same columns, so a
 table exported and read back unchanged brings every row as the same (§5.9).
 
 **The command line** reads the same sources into a library or a project: `ew lib import parts` and `ew import

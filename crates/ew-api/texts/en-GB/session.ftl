@@ -886,6 +886,7 @@ via-hole-left-out = left out
 
 ## Keep in my parts (doc 07 §5.8)
 reason-part-keep = Only a part that is only in this project is kept in My parts.
+reason-part-section-held = This value of a part that is held already stays as it is: it is not changed here.
 reason-part-edit-not-yours = This part is not yours to change: make a part of your own from it (Make my own in Parts)
 reason-part-edit-mine = This part is in My parts: change it in Parts, where Save gives its next version
 

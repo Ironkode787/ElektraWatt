@@ -165,6 +165,9 @@ pub enum MapError {
     Syntax(String),
     /// A member name that is no part member.
     UnknownMember(String),
+    /// A field of a part that is not typed into its sheet as one value (`mech.rail_offset`, shown and derived): the host
+    /// refuses it as the map is made, as it knows the fields.
+    ReadOnlyMember(String),
     /// A technical-data or free-property key that is not an identifier.
     BadKey(String),
     /// A description language that is not a canonical language tag (`en`, `de`, `nl-NL`).
@@ -187,6 +190,9 @@ impl MapError {
             },
             MapError::UnknownMember(m) => R::MapUnknownMember {
                 member: Datum::from_file(m),
+            },
+            MapError::ReadOnlyMember(m) => R::MapReadOnlyMember {
+                member: PartMember::of(&Member::field(m)),
             },
             MapError::BadKey(m) => R::MapBadKey {
                 member: Datum::from_file(m),

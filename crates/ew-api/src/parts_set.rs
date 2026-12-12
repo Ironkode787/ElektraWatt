@@ -14,7 +14,7 @@ use std::cell::RefCell;
 use std::collections::BTreeMap;
 
 use ew_ids::Uuid;
-use ew_import_catalog::{Build, Built, Member, RowRefusal, RowStatus};
+use ew_import_catalog::{Build, Built, MapError, Member, RowRefusal, RowStatus};
 use ew_interop_api::{CatalogSay, Datum, PartMember, Say};
 use ew_schema::{Kind, LibCopy, LibDocument, Manufacturer, Part};
 use serde_json::{Map, Value};
@@ -43,14 +43,9 @@ const OUTER_DIAMETER: &str = "sections.cable.outer_diameter";
 /// technical values as `tech_data.<key>`. A reference to another part (a cabinet's plate) is chosen in the place, not
 /// typed in a table.
 pub fn field_columns() -> Vec<&'static str> {
-    use ew_derive::part_fields::{Entry, Form, PART_FIELDS};
     let mut out: Vec<&'static str> = Vec::new();
-    for f in PART_FIELDS {
-        if f.path.contains('[') || !matches!(f.entry, Entry::Field | Entry::Form(Form::Maker)) {
-            continue;
-        }
-        // The maker is typed by name; another part is chosen.
-        if f.entry == Entry::Field && crate::part_rows::names_a_part(f.path) {
+    for f in ew_derive::part_fields::PART_FIELDS {
+        if !a_column_fills(f) {
             continue;
         }
         let last = f.path.rsplit('.').next().unwrap_or(f.path);
@@ -67,6 +62,52 @@ pub fn field_columns() -> Vec<&'static str> {
         }
     }
     out
+}
+
+/// Whether a column of a table fills field `f`: one value typed or chosen, the maker by name; never another part, which
+/// is chosen in the place, nor a list's member.
+fn a_column_fills(f: &ew_derive::part_fields::PartField) -> bool {
+    use ew_derive::part_fields::{Entry, Form};
+    !f.path.contains('[')
+        && match f.entry {
+            Entry::Form(Form::Maker) => true,
+            Entry::Field => !crate::part_rows::names_a_part(f.path),
+            _ => false,
+        }
+}
+
+/// The column map `member ← header` of `pairs` as the program takes it (FT-2546): [`ColumnMap::new`], and every field it
+/// names that the reader does not read itself is one a column goes to ([`field_columns`], or a field such a word stands
+/// for, as `mech.width`). A field no part has
+/// (`sections.nothing.here`) is refused as no part member, one a part has that is not typed as one value
+/// (`mech.rail_offset`) as such, when the map is made, so no row of the table is refused for it later.
+///
+/// # Errors
+///
+/// As [`ColumnMap::new`]; [`MapError::UnknownMember`] and [`MapError::ReadOnlyMember`] for such a field.
+pub fn column_map<'a>(
+    sheet: Option<&str>,
+    pairs: impl IntoIterator<Item = (&'a str, &'a str)>,
+) -> Result<ColumnMap, MapError> {
+    let map = ColumnMap::new(sheet, pairs)?;
+    checked_map(map)
+}
+
+/// `map` when every field it names is one a column goes to ([`column_map`]).
+pub(crate) fn checked_map(map: ColumnMap) -> Result<ColumnMap, MapError> {
+    let columns = field_columns();
+    for (m, _) in map.columns() {
+        let Member::Field(f) = m else { continue };
+        let declared = ew_derive::part_fields::field(f);
+        if m.plain() || columns.contains(&f.as_str()) || declared.is_some_and(a_column_fills) {
+            continue;
+        }
+        return Err(match declared {
+            Some(_) => MapError::ReadOnlyMember(f.clone()),
+            None => MapError::UnknownMember(f.clone()),
+        });
+    }
+    Ok(map)
 }
 
 /// The field of a shared size `word` ([`SHARED_SIZES`]) a part of kind `kind` has (`sections.enclosure.width` of a

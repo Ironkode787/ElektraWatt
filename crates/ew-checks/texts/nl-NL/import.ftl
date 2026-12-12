@@ -624,6 +624,7 @@ import-word-property_set-title-block = het titelblok
 import-word-property_set-folio-property = de folio-eigenschappen
 import-refused-map-syntax = de koppeling kan niet worden gelezen: { $reason }
 import-refused-map-unknown-member = `{ $member }` is geen veld van een artikel (manufacturer, part_number, type_designation, order_number, gtin, description[.<taal>], kind, unit, tech_data.<sleutel>, free_props.<sleutel>, like, of het pad van een veld)
+import-refused-map-read-only-member = { $member } wordt niet als één waarde in het blad van een artikel getypt, dus geen kolom kan het vullen
 import-refused-map-bad-key = `{ $member }`: de sleutel is geen geldige naam
 import-refused-map-bad-language = `description.{ $language }`: `{ $language }` is geen canonieke taalcode
 import-refused-map-missing = de koppeling heeft een kolom nodig voor { $member }

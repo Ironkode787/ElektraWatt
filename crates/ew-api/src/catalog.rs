@@ -185,7 +185,7 @@ pub fn read_column_map(path: &Path) -> Result<ColumnMap, CatalogError> {
         ));
     }
     let text = std::fs::read_to_string(path).map_err(|e| CatalogError::Io(name, e))?;
-    Ok(ColumnMap::from_toml(&text)?)
+    Ok(crate::parts_set::checked_map(ColumnMap::from_toml(&text)?)?)
 }
 
 /// The map saved for `source_key` ([`save_column_map`]).
