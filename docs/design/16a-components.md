@@ -201,7 +201,7 @@ whole text selected, so typing replaces it.
 
 **The label column fits its labels,
 then gives way to a value.** It is as wide as the widest label of **every row the sheet can show**, a closed topic's
-rows (More's) too, with its indent, from `size.property_label` up to 40 % of the row (a cap that keeps the project's
+rows (More's) too, with its indent, from `size.property_label` up to 30 % of the row (a cap that keeps the project's
 closed sheet whole at 1920 × 1080), decided once for the whole sheet: it stays where it is while a topic opens or
 closes, every value starts at one x, and a nested row's indent comes out of
 the label's share of the column, never out of the value's; then it gives way, down to half of `size.property_label`, to the widest value it can make
@@ -226,7 +226,7 @@ only when it is cut.
 
 **The
 label column takes what its labels need, up to its cap.** It is as wide as the widest label of every row the sheet can
-show, up to 40 % of the row (a label's widest word, up to half the row, whatever the cap), the values keeping the
+show, up to 30 % of the row (a label's widest word, up to half the row, whatever the cap), the values keeping the
 rest; a label longer than its column wraps at its word boundaries
 onto further lines instead of being cut, so no nested Dutch label is cut, in a 1280 × 800 window either. The identifier
 rule above never narrows the column below the widest single word of a label with its indent, and prose values and

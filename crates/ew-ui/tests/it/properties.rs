@@ -530,8 +530,8 @@ fn property_rows_are_left_aligned_with_one_word_chips() {
             at.x
         );
     }
-    // The column fits the widest label on show (its indent included), never under `size.property_label`, never
-    // over 40 % of the row; a label cut at that maximum (painted with an ellipsis) means the maximum.
+    // The column fits the widest label of every row the sheet can show (its indent included), never under
+    // `size.property_label`, never over its cap's share of the row; a longer label wraps.
     let number = h
         .get_all_by_role(egui::Role::Group)
         .find(|n| n.accesskit_node().label().as_deref() == Some("Number"))
@@ -543,32 +543,36 @@ fn property_rows_are_left_aligned_with_one_word_chips() {
         .expect("the Number label")
         .rect();
     let row_width = number.width();
-    // The widest label of the rows on show (scrolled out of view or not), as the sheet lists them, with its indent:
-    // `space.3` per level below the shallowest row of its topic (at most six; the Key rows are not indented).
-    let need = {
+    // The widest label of every row the sheet can show, a closed topic's too, whole and by its widest word, with its
+    // indent: `space.3` per level below the shallowest row of its topic (at most six; the Key rows are not indented).
+    let (need, word) = {
         use ew_viewmodel::properties::{Block, row_label};
         let shell = h.state().shell();
         let font = ew_ui::theme::font(&tokens.type_small);
-        let mut need = 0.0_f32;
-        for block in shell.properties_layout() {
+        let width = |text: &str| {
+            h.ctx.fonts_mut(|f| {
+                f.layout_no_wrap(text.to_owned(), font.clone(), egui::Color32::WHITE)
+                    .size()
+                    .x
+            })
+        };
+        let (mut need, mut word) = (0.0_f32, 0.0_f32);
+        for block in shell.properties_layout_open() {
             let Block::Rows { rows, base, .. } = block else {
                 continue;
             };
             for v in rows {
                 let depth = tokens.space_3 * f32::from(v.row.depth.saturating_sub(base)).min(6.0);
-                let w = h.ctx.fonts_mut(|f| {
-                    f.layout_no_wrap(row_label(v.section, v.row), font.clone(), egui::Color32::WHITE)
-                        .size()
-                        .x
-                });
-                need = need.max(depth + w);
+                let label = row_label(v.section, v.row);
+                need = need.max(depth + width(&label));
+                word = label.split_whitespace().map(|w| depth + width(w)).fold(word, f32::max);
             }
         }
-        need
+        (need, word)
     };
     // The column then gives way to the widest value it can make whole (or its first word), never
     // under half of `size.property_label`.
-    let expected = need.min(row_width * 0.5).max(tokens.size_property_label);
+    let expected = ew_ui::properties::label_column(&tokens, row_width, (need, word), &[]);
     assert!(
         column.width() <= expected + 0.5 && column.width() >= tokens.size_property_label / 2.0 - 0.5,
         "the label column {} against the rule's {expected} (widest label {need}, row {row_width})",

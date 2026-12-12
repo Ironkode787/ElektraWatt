@@ -856,8 +856,8 @@ impl PropertiesPane {
         description
     }
 
-    /// The label laid out in its column `label_width` wide after the indent `depth`: wrapped at its words onto two
-    /// lines when that makes it fit, else cut on one line.
+    /// The label laid out in its column `label_width` wide after the indent `depth`: wrapped at its words onto as many
+    /// lines as it needs when its words fit the column (the row grows with them), else cut on one line.
     fn label_galley(
         ui: &Ui,
         t: &crate::theme::Tokens,
@@ -888,9 +888,9 @@ impl PropertiesPane {
         job.wrap = if depth + natural > label_width && depth + widest_word <= label_width {
             egui::text::TextWrapping {
                 max_width: label_width - depth,
-                max_rows: 2,
+                max_rows: usize::MAX,
                 break_anywhere: false,
-                overflow_character: Some('…'),
+                overflow_character: None,
             }
         } else {
             egui::text::TextWrapping::truncate_at_width(label_width - depth)
@@ -2135,7 +2135,7 @@ fn caption(ui: &mut Ui, t: &crate::theme::Tokens, title: &str) {
 
 /// The share of a row the label column takes at most (doc 16a §6.8): the project's closed sheet has all its labels on
 /// one line within it at 1920 × 1080; a longer label wraps at its words onto a second line.
-const LABEL_CAP: f32 = 0.4;
+const LABEL_CAP: f32 = 0.3;
 
 /// The Properties label column's width in a row `row` wide whose widest label the sheet can show needs `need` whole and
 /// `word` by its widest word (both with their indent), and whose values need `values` (each with its chip,
