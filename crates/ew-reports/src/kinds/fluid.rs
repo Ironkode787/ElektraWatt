@@ -58,6 +58,10 @@ impl ReportKindDef for TubeList {
         ReportKind::TubeList
     }
 
+    fn group(&self) -> crate::KindGroup {
+        crate::KindGroup::Fluid
+    }
+
     fn columns(&self) -> Vec<ColumnDef> {
         vec![
             ColumnDef::new("tag", CellType::Ident, text!("column-tag")).weighted(8),
@@ -176,6 +180,10 @@ impl ReportKindDef for TubeLabels {
         ReportKind::TubeLabels
     }
 
+    fn group(&self) -> crate::KindGroup {
+        crate::KindGroup::Fluid
+    }
+
     /// The label list's columns (doc 13 §5.3): the tube markers are labels of the one label engine.
     fn columns(&self) -> Vec<ColumnDef> {
         super::labels::label_columns()
@@ -199,6 +207,10 @@ pub struct ValveTerminalConfig;
 impl ReportKindDef for ValveTerminalConfig {
     fn kind(&self) -> ReportKind {
         ReportKind::ValveTerminalConfig
+    }
+
+    fn group(&self) -> crate::KindGroup {
+        crate::KindGroup::Fluid
     }
 
     fn columns(&self) -> Vec<ColumnDef> {
@@ -291,6 +303,10 @@ pub struct MediumOverview;
 impl ReportKindDef for MediumOverview {
     fn kind(&self) -> ReportKind {
         ReportKind::MediumOverview
+    }
+
+    fn group(&self) -> crate::KindGroup {
+        crate::KindGroup::Fluid
     }
 
     fn columns(&self) -> Vec<ColumnDef> {

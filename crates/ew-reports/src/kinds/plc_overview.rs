@@ -34,6 +34,10 @@ impl ReportKindDef for PlcOverview {
         ReportKind::PlcOverview
     }
 
+    fn group(&self) -> crate::KindGroup {
+        crate::KindGroup::Plc
+    }
+
     fn columns(&self) -> Vec<ColumnDef> {
         vec![
             ColumnDef::new("module", CellType::Ident, text!("column-module")).weighted(9),

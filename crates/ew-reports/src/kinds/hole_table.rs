@@ -24,6 +24,10 @@ impl ReportKindDef for HoleTable {
         ReportKind::HoleTable
     }
 
+    fn group(&self) -> crate::KindGroup {
+        crate::KindGroup::Workshop
+    }
+
     fn workshop(&self) -> bool {
         true
     }

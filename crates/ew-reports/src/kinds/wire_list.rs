@@ -53,6 +53,10 @@ impl ReportKindDef for WireList {
         ReportKind::WireList
     }
 
+    fn group(&self) -> crate::KindGroup {
+        crate::KindGroup::Workshop
+    }
+
     fn workshop(&self) -> bool {
         true
     }

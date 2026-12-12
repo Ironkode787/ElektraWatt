@@ -39,6 +39,10 @@ impl ReportKindDef for EnclosureLegend {
         ReportKind::EnclosureLegend
     }
 
+    fn group(&self) -> crate::KindGroup {
+        crate::KindGroup::Lists
+    }
+
     fn columns(&self) -> Vec<ColumnDef> {
         vec![
             ColumnDef::new("pos", CellType::Ident, text!("column-pos")).weighted(4),

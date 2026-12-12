@@ -39,6 +39,10 @@ impl ReportKindDef for TerminalOverview {
         ReportKind::TerminalOverview
     }
 
+    fn group(&self) -> crate::KindGroup {
+        crate::KindGroup::Connections
+    }
+
     /// The weights are millimetres of the house table's 260.96 mm: each column holds the widest text of its kind (the
     /// header or a cell: "-X1031", "Location (+)", "Terminals", "Used", "Spare", "Other", "2 × UK 5 N, 1 × USLKG 5",
     /// "103-A3, 103-A10") at the house cap height, the free-text columns Parts and Segments with the most room.

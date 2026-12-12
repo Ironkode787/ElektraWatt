@@ -39,6 +39,10 @@ impl ReportKindDef for OpenItems {
         ReportKind::OpenItems
     }
 
+    fn group(&self) -> crate::KindGroup {
+        crate::KindGroup::Project
+    }
+
     /// The weights are millimetres of the house table's 260.96 mm. Each short column holds its widest text at
     /// the 1.8 mm floor with the cell padding (probed: "Unconnected connection point" 37.46 mm,
     /// "=P01+J-E-2416-201U1:DP" 30.30, "EW-CORE-043" 17.24, "warning" 10.81, "Page" 6.97), and the description takes

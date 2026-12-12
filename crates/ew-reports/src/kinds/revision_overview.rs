@@ -21,6 +21,10 @@ impl ReportKindDef for RevisionOverview {
         ReportKind::RevisionOverview
     }
 
+    fn group(&self) -> crate::KindGroup {
+        crate::KindGroup::Project
+    }
+
     fn columns(&self) -> Vec<ColumnDef> {
         vec![
             ColumnDef::new("label", CellType::Ident, text!("column-revision")),

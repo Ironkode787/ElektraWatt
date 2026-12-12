@@ -40,6 +40,10 @@ impl ReportKindDef for PartData {
         ReportKind::PartData
     }
 
+    fn group(&self) -> crate::KindGroup {
+        crate::KindGroup::Lists
+    }
+
     /// Embedded on a drawn page only.
     fn page_oriented(&self) -> bool {
         false

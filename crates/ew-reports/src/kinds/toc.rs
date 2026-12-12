@@ -22,6 +22,10 @@ impl ReportKindDef for Toc {
         ReportKind::Toc
     }
 
+    fn group(&self) -> crate::KindGroup {
+        crate::KindGroup::Project
+    }
+
     fn columns(&self) -> Vec<ColumnDef> {
         vec![
             // The widths of the reference form (doc 09 §2.5): 63.42 | 135.17 | 62.37 mm; the function column

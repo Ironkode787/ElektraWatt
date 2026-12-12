@@ -33,6 +33,9 @@ pub trait ReportKindDef: Send + Sync {
     /// The kind (doc 09 §2.4); its stored spelling (`parts_summary`) is its name ([`ReportKind::name`]).
     fn kind(&self) -> ReportKind;
 
+    /// The heading the window offers the kind under (Report block…, New page…), as a draughtsman looks for it.
+    fn group(&self) -> KindGroup;
+
     /// The column schema.
     fn columns(&self) -> Vec<ColumnDef>;
 
@@ -101,6 +104,38 @@ pub trait ReportKindDef: Send + Sync {
     /// the workshop builds the cabinet from. `false` by default.
     fn workshop(&self) -> bool {
         false
+    }
+}
+
+/// The headings the window offers the kinds under ([`ReportKindDef::group`]), in the order they stand: the lists of the
+/// Output tab's Lists group first, its Workshop group's last but one.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+pub enum KindGroup {
+    /// The parts, the devices and the wire colours and sizes.
+    Lists,
+    /// Terminals, cables and potentials.
+    Connections,
+    /// The PLC and the bus.
+    Plc,
+    /// Tubes, valve terminals and media.
+    Fluid,
+    /// What the workshop builds the cabinet from.
+    Workshop,
+    /// The drawing set itself: its contents, revisions and open items.
+    Project,
+}
+
+impl KindGroup {
+    /// The heading's text.
+    pub fn heading(self) -> ew_l10n::Text {
+        match self {
+            KindGroup::Lists => text!("report-group-lists"),
+            KindGroup::Connections => text!("report-group-connections"),
+            KindGroup::Plc => text!("report-group-plc"),
+            KindGroup::Fluid => text!("report-group-fluid"),
+            KindGroup::Workshop => text!("report-group-workshop"),
+            KindGroup::Project => text!("report-group-project"),
+        }
     }
 }
 

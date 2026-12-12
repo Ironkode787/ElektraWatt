@@ -37,6 +37,10 @@ impl ReportKindDef for CableOverview {
         ReportKind::CableOverviewDiagrams
     }
 
+    fn group(&self) -> crate::KindGroup {
+        crate::KindGroup::Connections
+    }
+
     fn columns(&self) -> Vec<ColumnDef> {
         vec![
             ColumnDef::new("cable", CellType::Tag, text!("column-cable")).weighted(10),

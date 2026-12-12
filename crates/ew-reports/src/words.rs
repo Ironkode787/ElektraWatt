@@ -58,6 +58,13 @@ pub fn kind_search_words(kind: &str, tag: &str) -> Option<String> {
     kind_text(kind, true).map(|t| crate::catalogue().text_or_english(&t, tag))
 }
 
+/// The heading the window offers the list kind `kind` under ([`crate::ReportKindDef::group`]) with its words in the
+/// shipped language `tag` (en-GB where it has none); `None` for a kind this build does not register.
+pub fn kind_group(kind: &str, tag: &str) -> Option<(crate::KindGroup, String)> {
+    let group = crate::Registry::builtin().by_name(kind)?.group();
+    Some((group, crate::catalogue().text_or_english(&group.heading(), tag)))
+}
+
 /// The name of the list kind `kind` in every language of this crate's text files, by tag (en-GB first); empty for a
 /// kind without a name.
 pub fn kind_names(kind: &str) -> Vec<(&'static str, String)> {

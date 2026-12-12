@@ -416,6 +416,15 @@ report-kind-order-list-words = order, purchase, buying list, bestellijst
 report-kind-sql = SQL query
 report-kind-unknown = Unknown kind
 
+## The headings the window offers the list kinds under
+
+report-group-lists = Lists
+report-group-connections = Terminals and cables
+report-group-plc = PLC and bus
+report-group-fluid = Fluid
+report-group-workshop = Workshop
+report-group-project = Project
+
 ## The labels list (doc 13 §5.3)
 
 cell-label-for = { $p0 } at { $p1 }

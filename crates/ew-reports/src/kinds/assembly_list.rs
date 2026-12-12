@@ -54,6 +54,10 @@ impl ReportKindDef for AssemblyList {
         ReportKind::AssemblyList
     }
 
+    fn group(&self) -> crate::KindGroup {
+        crate::KindGroup::Workshop
+    }
+
     fn workshop(&self) -> bool {
         true
     }

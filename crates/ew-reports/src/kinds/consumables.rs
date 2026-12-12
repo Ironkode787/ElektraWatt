@@ -34,6 +34,10 @@ impl ReportKindDef for Consumables {
         ReportKind::Consumables
     }
 
+    fn group(&self) -> crate::KindGroup {
+        crate::KindGroup::Workshop
+    }
+
     fn workshop(&self) -> bool {
         true
     }

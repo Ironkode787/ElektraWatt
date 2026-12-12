@@ -39,6 +39,10 @@ impl ReportKindDef for PartsSummary {
         ReportKind::PartsSummary
     }
 
+    fn group(&self) -> crate::KindGroup {
+        crate::KindGroup::Lists
+    }
+
     fn columns(&self) -> Vec<ColumnDef> {
         vec![
             ColumnDef::new("pos", CellType::Ident, text!("column-pos")).weighted(4),
@@ -232,6 +236,10 @@ pub struct PartsList;
 impl ReportKindDef for PartsList {
     fn kind(&self) -> ReportKind {
         ReportKind::PartsList
+    }
+
+    fn group(&self) -> crate::KindGroup {
+        crate::KindGroup::Lists
     }
 
     fn columns(&self) -> Vec<ColumnDef> {

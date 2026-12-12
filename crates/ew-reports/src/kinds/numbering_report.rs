@@ -31,6 +31,10 @@ impl ReportKindDef for NumberingReport {
         ReportKind::NumberingReport
     }
 
+    fn group(&self) -> crate::KindGroup {
+        crate::KindGroup::Project
+    }
+
     fn columns(&self) -> Vec<ColumnDef> {
         vec![
             ColumnDef::new("item", CellType::Tag, text!("column-item")).weighted(15),

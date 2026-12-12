@@ -44,6 +44,10 @@ impl ReportKindDef for TerminalDiagram {
         ReportKind::TerminalDiagram
     }
 
+    fn group(&self) -> crate::KindGroup {
+        crate::KindGroup::Connections
+    }
+
     fn columns(&self) -> Vec<ColumnDef> {
         vec![
             ColumnDef::new("strip", CellType::Tag, text!("column-strip")).weighted(8),

@@ -35,6 +35,10 @@ impl ReportKindDef for PotentialOverview {
         ReportKind::PotentialOverview
     }
 
+    fn group(&self) -> crate::KindGroup {
+        crate::KindGroup::Connections
+    }
+
     fn columns(&self) -> Vec<ColumnDef> {
         vec![
             ColumnDef::new("potential", CellType::Ident, text!("column-potential")).weighted(14),

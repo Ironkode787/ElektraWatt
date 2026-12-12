@@ -66,8 +66,8 @@ pub mod xlsx;
 
 pub use arrange::{Arrangement, arrange};
 pub use kind::{
-    EmbeddedLayout, KindParams, ParamDef, ParamKind, ParamValue, Registry, ReportKindDef, kind_params,
-    page_head,
+    EmbeddedLayout, KindGroup, KindParams, ParamDef, ParamKind, ParamValue, Registry, ReportKindDef,
+    kind_params, page_head,
 };
 pub use kinds::{cable_length_words, hole_owner_words, length_source_cell};
 pub use layout::{Layouts, PageLayout};

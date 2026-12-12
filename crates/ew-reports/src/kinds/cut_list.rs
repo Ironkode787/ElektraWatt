@@ -42,6 +42,10 @@ impl ReportKindDef for CutList {
         ReportKind::CutList
     }
 
+    fn group(&self) -> crate::KindGroup {
+        crate::KindGroup::Workshop
+    }
+
     fn workshop(&self) -> bool {
         true
     }
@@ -81,6 +85,10 @@ pub struct TubeCutList;
 impl ReportKindDef for TubeCutList {
     fn kind(&self) -> ReportKind {
         ReportKind::TubeCutList
+    }
+
+    fn group(&self) -> crate::KindGroup {
+        crate::KindGroup::Fluid
     }
 
     /// The cut list's columns, each answering the key a block of the tube cut list of 0.3.5 stored for it

@@ -37,6 +37,10 @@ impl ReportKindDef for DeviceList {
         ReportKind::DeviceList
     }
 
+    fn group(&self) -> crate::KindGroup {
+        crate::KindGroup::Lists
+    }
+
     /// The weights are millimetres of the house table's 260.96 mm: each column holds the widest text of its kind (the
     /// header or a cell: "=P01+J-E-2416-UC1-plate", "Function text", "NEBU-G78W5-K-2-N-LE5",
     /// "Technical data", "Location (+)", "Main representation") at the house cap height, about 1.5 mm a character,

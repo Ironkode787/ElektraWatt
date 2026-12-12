@@ -28,6 +28,10 @@ impl ReportKindDef for Labels {
         ReportKind::Labels
     }
 
+    fn group(&self) -> crate::KindGroup {
+        crate::KindGroup::Workshop
+    }
+
     fn columns(&self) -> Vec<ColumnDef> {
         label_columns()
     }

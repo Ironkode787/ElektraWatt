@@ -48,6 +48,10 @@ impl ReportKindDef for ProfileTables {
         ReportKind::ProfileTables
     }
 
+    fn group(&self) -> crate::KindGroup {
+        crate::KindGroup::Lists
+    }
+
     fn printed(&self) -> Option<&'static [&'static str]> {
         Some(&[
             "voltage_class",

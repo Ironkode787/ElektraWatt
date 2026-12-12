@@ -26,6 +26,10 @@ impl ReportKindDef for StructureOverview {
         ReportKind::StructureOverview
     }
 
+    fn group(&self) -> crate::KindGroup {
+        crate::KindGroup::Lists
+    }
+
     fn columns(&self) -> Vec<ColumnDef> {
         vec![
             ColumnDef::new("designation", CellType::Ident, text!("column-designation")).weighted(28),

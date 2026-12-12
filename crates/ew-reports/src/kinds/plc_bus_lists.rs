@@ -68,6 +68,10 @@ impl ReportKindDef for PlcCardList {
         ReportKind::PlcCardList
     }
 
+    fn group(&self) -> crate::KindGroup {
+        crate::KindGroup::Plc
+    }
+
     fn columns(&self) -> Vec<ColumnDef> {
         vec![
             ColumnDef::new("station", CellType::Ident, text!("column-station")).weighted(10),
@@ -175,6 +179,10 @@ pub struct NetworkAddressList;
 impl ReportKindDef for NetworkAddressList {
     fn kind(&self) -> ReportKind {
         ReportKind::NetworkAddressList
+    }
+
+    fn group(&self) -> crate::KindGroup {
+        crate::KindGroup::Plc
     }
 
     fn columns(&self) -> Vec<ColumnDef> {
@@ -357,6 +365,10 @@ impl ReportKindDef for BusOverview {
         ReportKind::BusOverview
     }
 
+    fn group(&self) -> crate::KindGroup {
+        crate::KindGroup::Plc
+    }
+
     fn columns(&self) -> Vec<ColumnDef> {
         vec![
             ColumnDef::new("net", CellType::Ident, text!("column-logical-net")).weighted(10),
@@ -499,6 +511,10 @@ impl ReportKindDef for BusCableList {
         ReportKind::BusCableList
     }
 
+    fn group(&self) -> crate::KindGroup {
+        crate::KindGroup::Plc
+    }
+
     fn columns(&self) -> Vec<ColumnDef> {
         vec![
             ColumnDef::new("cable", CellType::Ident, text!("column-cable")).weighted(9),
@@ -593,6 +609,10 @@ pub struct IolinkPortList;
 impl ReportKindDef for IolinkPortList {
     fn kind(&self) -> ReportKind {
         ReportKind::IolinkPortList
+    }
+
+    fn group(&self) -> crate::KindGroup {
+        crate::KindGroup::Plc
     }
 
     fn columns(&self) -> Vec<ColumnDef> {
@@ -697,6 +717,10 @@ pub struct SafetyIoList;
 impl ReportKindDef for SafetyIoList {
     fn kind(&self) -> ReportKind {
         ReportKind::SafetyIoList
+    }
+
+    fn group(&self) -> crate::KindGroup {
+        crate::KindGroup::Plc
     }
 
     fn columns(&self) -> Vec<ColumnDef> {
