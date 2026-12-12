@@ -1123,7 +1123,13 @@ fn new_page_makes_a_list_chosen_as_its_type() {
         shell.form_note(&form, "type").unwrap(),
         "Lists every device instance that carries a part, with its tag, manufacturer, and order number."
     );
-    let folio = form.fields.iter().find(|f| f.name == "folio").unwrap().value.clone();
+    let folio = form
+        .fields
+        .iter()
+        .find(|f| f.name == "folio")
+        .unwrap()
+        .value
+        .clone();
     let after: u32 = shell
         .page_labels()
         .iter()

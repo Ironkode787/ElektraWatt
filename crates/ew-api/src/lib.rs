@@ -190,6 +190,8 @@ pub use ew_commands::commands::{
     BULK_ABOVE, ChangeClass, FieldChange, JoinWay, MAX_AXIS, MAX_FIRST, MIN_CELL, classify_update,
     next_in_series,
 };
+/// The headings the window offers the list kinds under, in their order.
+pub use ew_reports::KindGroup as ReportKindGroup;
 /// The name of a list kind and the words it is searched for by, in a shipped language: the window offers the kinds
 /// by them; and the sentence of what gives a list of the kind its rows, the kind's hint, which an empty list's page
 /// shows after "No rows yet."; and the heading the window offers a kind under.
@@ -197,8 +199,6 @@ pub use ew_reports::words::{
     fills_in as report_fills, kind_group as report_kind_group, kind_name as report_kind_name,
     kind_names as report_kind_names, kind_search_words,
 };
-/// The headings the window offers the list kinds under, in their order.
-pub use ew_reports::KindGroup as ReportKindGroup;
 pub use library_ops::{
     ApiError, AssignMode, CopyState, CpMap, UpdatePlan, VersionConflict, copies_updated, unreadable_profiles,
     updated_copies,

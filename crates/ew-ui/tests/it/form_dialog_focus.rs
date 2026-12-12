@@ -302,7 +302,11 @@ fn every_form_dialog_focuses_its_first_text_field_or_its_primary() {
                 .map(|n| n.key.clone())
         })
         .expect("the sample's wire colour and size table");
-    dispatch(&mut h, "navigator.select", json!({"kind": "blocks", "keys": [table]}));
+    dispatch(
+        &mut h,
+        "navigator.select",
+        json!({"kind": "blocks", "keys": [table]}),
+    );
     dispatch(&mut h, "navigator.delete", json!({"kind": "blocks"}));
     dispatch(&mut h, "preview.apply", json!({}));
     checked.insert(check_form(&mut h, "report_block.wire_standard", json!({})));

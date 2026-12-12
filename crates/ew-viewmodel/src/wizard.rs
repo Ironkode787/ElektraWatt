@@ -2498,7 +2498,11 @@ mod tests {
         assert_eq!(table(&d).len(), 1, "the size profile alone has a table");
         d.set("size", "default").unwrap();
         assert!(table(&d).is_empty());
-        assert!(!d.example(Step::Reports).join("\n").contains("wire colours and sizes"));
+        assert!(
+            !d.example(Step::Reports)
+                .join("\n")
+                .contains("wire colours and sizes")
+        );
         let mut w = Wizard::new(d, Step::Colour);
         assert_eq!(w.example_page(), ExamplePage::WireTable);
         w.ensure_preview(None, "0");

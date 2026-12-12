@@ -73,7 +73,10 @@ fn the_lists_buttons_are_pressable_before_their_lists_exist() {
     crate::common::make_project(&mut shell, &tmp.0.join("new.ew"), &[]);
     let lists: Vec<_> = actions::ACTIONS
         .iter()
-        .filter(|m| m.placement.is_some_and(|p| p.group == ew_viewmodel::command_bar::Group::Lists))
+        .filter(|m| {
+            m.placement
+                .is_some_and(|p| p.group == ew_viewmodel::command_bar::Group::Lists)
+        })
         .collect();
     assert!(
         lists.iter().any(|m| m.id == "report_block.wire_standard"),

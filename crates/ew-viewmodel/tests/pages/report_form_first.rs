@@ -25,10 +25,15 @@ fn report_opens_on_the_parts_list_and_cable_list_finds_the_cable_overview() {
         Some("Lists")
     );
     assert_eq!(
-        s.form_option_heading(&f, "kind", "cable_overview_diagrams").as_deref(),
+        s.form_option_heading(&f, "kind", "cable_overview_diagrams")
+            .as_deref(),
         Some("Terminals and cables")
     );
-    assert_eq!(s.form_option_heading(&f, "kind", "parts_summary"), None, "under Lists");
+    assert_eq!(
+        s.form_option_heading(&f, "kind", "parts_summary"),
+        None,
+        "under Lists"
+    );
     done(&mut s, "ui.dismiss", json!({}));
 
     done(&mut s, "tools.palette", json!({}));
@@ -101,10 +106,7 @@ fn wizard_reports_divider_and_context_menus() {
         "report_block.wire_standard",
         json!({ "place": "page", "folio": "955" }),
     );
-    assert_eq!(
-        common::toast(&s),
-        "The wire colour and size table is on page 3."
-    );
+    assert_eq!(common::toast(&s), "The wire colour and size table is on page 3.");
     assert!(!s.page_labels().iter().any(|l| l == "955"));
 
     // Report blocks navigator row context menu offers Open, Rename…, Edit columns…, Export list…, Delete, Properties.

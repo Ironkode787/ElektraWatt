@@ -5,8 +5,9 @@
 
 use super::{
     CHANNEL_SETTINGS, EXTERNAL_REF_NEW, FLUID_SETTINGS, MEDIUM_NEW, MEDIUM_PRESETS, MODULE_SAFETY,
-    PROCESS_TAG_SCHEME, PUT_STATION, REPORT_NEW, SYMBOL_POLICY, TUBE_MATERIAL, WIRE_STANDARD, folio_after_last,
-    medium_preset, report_block, report_kind_title, report_kind_words, report_kinds, section_of,
+    PROCESS_TAG_SCHEME, PUT_STATION, REPORT_NEW, SYMBOL_POLICY, TUBE_MATERIAL, WIRE_STANDARD,
+    folio_after_last, medium_preset, report_block, report_kind_title, report_kind_words, report_kinds,
+    section_of,
 };
 use crate::key;
 use crate::shell::Frame;
@@ -774,10 +775,7 @@ impl Whole {
                 if self.mode == Mode::Gui && !self.in_form_of(REPORT_NEW.action) {
                     let mut filled = p.clone();
                     if folio.is_empty() {
-                        filled.insert(
-                            "folio".into(),
-                            Value::String(folio_after_last(self).to_string()),
-                        );
+                        filled.insert("folio".into(), Value::String(folio_after_last(self).to_string()));
                     }
                     let mut dialog = REPORT_NEW.dialog(&filled);
                     if let Some(f) = dialog.fields.iter_mut().find(|f| f.name == "kind") {
@@ -934,10 +932,7 @@ impl Whole {
                 });
                 let mut filled = p.clone();
                 if folio.is_empty() {
-                    filled.insert(
-                        "folio".into(),
-                        Value::String(folio_after_last(self).to_string()),
-                    );
+                    filled.insert("folio".into(), Value::String(folio_after_last(self).to_string()));
                 }
                 let mut dialog = WIRE_STANDARD.dialog(&filled);
                 if let Some(f) = dialog.fields.iter_mut().find(|f| f.name == "place") {
