@@ -244,7 +244,7 @@ find-fixed-quantity = a quantity: edit it in Properties
 find-fixed-library-copy = a copy of a library part: update it from the library
 find-fixed-prefix = the match reaches into the structure prefix or the :cp suffix: change the structure
 find-fixed-key = the match reaches into the property's key: edit it in Properties
-find-fixed-merge = the replacement would merge with the part of the text that is not stored: edit it in Properties
+find-fixed-merge = the replacement would merge with the text beside what is stored: edit it in Properties
 
 # A cell whose row has no record of the column's kind (a CP-only potential's definition cells).
 table-no-record = no record of this kind

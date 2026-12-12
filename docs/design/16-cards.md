@@ -136,7 +136,10 @@ The rule is built in two steps.
   label, a changed member's value, a text-slots placeholder) are keyed too; what is left as a `String` is a name or a
   person's own text. A command's error is worded by one path: it is made a text of keys (`command_error_text`, which
   a toast, a `PreviewRefusal`, `api_refusal` and a table cell's reason all word through `rejected_words`), never by its
-  `Display`. A `Text` has no `Display` and equals no string (`Text::english()` names the English the command line
+  `Display`. A person never reads a place in a command's parameters ("Records, item 73"): an invalid parameter is
+  named by the field it sets (its label, or a member of the parameters humanised, "Title"), and a place in a list by
+  the reason alone; the machine's form of the error (`ew apply`, the scripts, the log) keeps the pointer.
+  A `Text` has no `Display` and equals no string (`Text::english()` names the English the command line
   prints), so the window cannot word a statement by formatting it; the draw and `describe` call the same accessor
   where one exists (`column_words`, `reason`, `conflict_lines`, `preview_summary`, `PreviewNotice::words`) and
   otherwise the one renderer `strings::render` on the same member. Every kind follows a language switch, the Properties card too: the sheet's key holds the

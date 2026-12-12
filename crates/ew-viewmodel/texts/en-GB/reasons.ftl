@@ -252,9 +252,8 @@ error-command = { $p0 }
 
 # A refused parameter named by its field's words: the command's title, the field, the refusal.
 error-command-field = { $p0 }: { $p1 }: { $p2 }
-# A refusal of a record of a copy the program built, which names no field: the command's title and the refusal.
-error-command-copied = { $p0 }: { $p1 }
-error-param-item = { $p0 }, item { $p1 }
+# A refusal that names no field (a place in a list, a record of a copy the program built): the command's title and the refusal.
+error-command-reason = { $p0 }: { $p1 }
 error-param-whole = The parameters
 error-render = The page could not be drawn: { $p0 }
 openerr-io = the files cannot be read

@@ -2220,26 +2220,28 @@ pub(crate) fn command_error_message(e: &CmdError, params: &Value) -> String {
 }
 
 /// A command error with `params` as a text made of keys, worded where it is drawn ([`rejected_words`]): the one path of
-/// a command's error, which a toast, a card and a table cell all word. An invalid parameter names its command and its
-/// field, but a record of a fragment the program built (a copy's or a paste's, `/fragment/…`) is no field a person
-/// typed, so its refusal names the copied things itself; any other reason is [`reason_text`].
+/// a command's error, which a toast, a card and a table cell all word. An invalid parameter names its command, the field
+/// it sets where it is a record's field ([`field_text`]), and its reason; a person never reads a place in the parameters
+/// ("Records, item 73"), which the machine's form of the error keeps. Any other reason is [`reason_text`].
 pub(crate) fn command_error_text(e: &CmdError, params: &Value) -> ew_api::Text {
     match e {
-        CmdError::InvalidParams { command, path, text } if path.starts_with("/fragment/") => strings::keyed(
-            key!("error-command-copied"),
-            vec![
-                strings::command_title_arg(command),
-                ew_api::TextArg::Text((**text).clone()),
-            ],
-        ),
-        CmdError::InvalidParams { command, path, text } => strings::keyed(
-            key!("error-command-field"),
-            vec![
-                strings::command_title_arg(command),
-                param_text(params, path).into(),
-                ew_api::TextArg::Text((**text).clone()),
-            ],
-        ),
+        CmdError::InvalidParams { command, path, text } => match field_text(params, path) {
+            Some(field) => strings::keyed(
+                key!("error-command-field"),
+                vec![
+                    strings::command_title_arg(command),
+                    field.into(),
+                    ew_api::TextArg::Text((**text).clone()),
+                ],
+            ),
+            None => strings::keyed(
+                key!("error-command-reason"),
+                vec![
+                    strings::command_title_arg(command),
+                    ew_api::TextArg::Text((**text).clone()),
+                ],
+            ),
+        },
         other => reason_text(other),
     }
 }
@@ -2267,7 +2269,7 @@ fn own_words(t: &ew_api::Text) -> Option<String> {
     }
     match (t.key(), t.args()) {
         ("refusal-words-pointer", [ew_api::TextArg::Plain(pointer)]) => {
-            Some(param_words(&Value::Null, pointer))
+            Some(strings::render(&member_text(pointer)))
         }
         ("refusal-words-part-kind", [ew_api::TextArg::Plain(kind)]) => {
             Some(strings::in_sentence(&strings::choice_text(kind)))
@@ -2423,42 +2425,42 @@ fn reason_text(e: &CmdError) -> ew_api::Text {
     }
 }
 
-/// The words of the parameter at the JSON Pointer `path` of a command's `params`, in the window's language
-/// ([`param_text`]).
-pub(crate) fn param_words(params: &Value, path: &str) -> String {
-    strings::render(&param_text(params, path))
-}
-
-/// The parameter at the JSON Pointer `path` of a command's `params` as a text made of keys: for a command that sets a
-/// field of a record kind (`kind` and `path` members, as `fields.set`), its `/value` and `/path` are that field's label
-/// in the property grid's words; any other parameter is its last member humanised as field labels are, with a list
-/// position kept (`/ips/2` is "Interruption points, item 3").
-pub(crate) fn param_text(params: &Value, path: &str) -> ew_api::Text {
+/// The field a command's parameter at the JSON Pointer `path` names, as a person reads it where he typed it: for a
+/// command that sets a field of a record kind (`kind` and `path` members, as `fields.set`), its `/value` and `/path` are
+/// that field's label in the property grid's words; a member of the parameters (`/title`) is humanised as field labels
+/// are ([`member_text`]); `None` for a place in a list (`/records/73`) or the whole document, which names no field, and
+/// for a record of a fragment the program built (a copy's or a paste's, `/fragment/…`), which no person typed: its
+/// refusal names the copied things itself.
+fn field_text(params: &Value, path: &str) -> Option<ew_api::Text> {
+    if path.starts_with("/fragment/") {
+        return None;
+    }
     if matches!(path, "/value" | "/path")
         && let (Some(kind), Some(field)) = (
             params.get("kind").and_then(Value::as_str),
             params.get("path").and_then(Value::as_str),
         )
     {
-        return strings::field_label_text(kind, field);
+        return Some(strings::field_label_text(kind, field));
     }
     let segments: Vec<&str> = path.split('/').filter(|s| !s.is_empty()).collect();
-    let Some(at) = segments.iter().rposition(|s| s.parse::<usize>().is_err()) else {
-        return strings::keyed(key!("error-param-whole"), Vec::new());
-    };
-    let base = match segments[at] {
-        "ips" => strings::keyed(key!("param-ips"), Vec::new()),
-        "cps" => strings::keyed(key!("param-cps"), Vec::new()),
-        "reps" => strings::keyed(key!("param-reps"), Vec::new()),
-        "rep" => strings::keyed(key!("param-rep"), Vec::new()),
-        other => strings::field_label_text("", other),
-    };
-    match segments.get(at + 1).and_then(|s| s.parse::<usize>().ok()) {
-        Some(i) => strings::keyed(
-            key!("error-param-item"),
-            vec![base.into(), ew_api::TextArg::Plain((i + 1).to_string())],
-        ),
-        None => base,
+    (!segments.is_empty() && segments.iter().all(|s| s.parse::<usize>().is_err())).then(|| member_text(path))
+}
+
+/// The member a JSON Pointer inside a reason names (`/ports/1`), humanised as field labels are, without its place in
+/// a list ("Ports"); "the parameters" for the whole document.
+pub(crate) fn member_text(path: &str) -> ew_api::Text {
+    let member = path
+        .split('/')
+        .filter(|s| !s.is_empty())
+        .rfind(|s| s.parse::<usize>().is_err());
+    match member {
+        None => strings::keyed(key!("error-param-whole"), Vec::new()),
+        Some("ips") => strings::keyed(key!("param-ips"), Vec::new()),
+        Some("cps") => strings::keyed(key!("param-cps"), Vec::new()),
+        Some("reps") => strings::keyed(key!("param-reps"), Vec::new()),
+        Some("rep") => strings::keyed(key!("param-rep"), Vec::new()),
+        Some(other) => strings::field_label_text("", other),
     }
 }
 
@@ -2495,8 +2497,8 @@ mod ft779 {
         )
     }
 
-    /// The toast of an invalid parameter names the field in words: a field set by `fields.set` by its label,
-    /// any other parameter by its member humanised with its list position; never a JSON Pointer.
+    /// The toast of an invalid parameter names the field in words: a field set by `fields.set` by its label, a member
+    /// by its name humanised; a place in a list is never named (the reason alone), nor a JSON Pointer.
     #[test]
     fn an_invalid_parameter_toast_names_the_field_in_words() {
         let set =
@@ -2513,7 +2515,7 @@ mod ft779 {
         let e = CmdError::invalid_params("ip.arrange", "/ips/2", keyed("refusal-params-ip-twice", vec![]));
         assert_eq!(
             message(command_failed(&e, &Value::Null)),
-            "Arrange interruption points: Interruption points, item 3: the interruption point is listed twice"
+            "Arrange interruption points: the interruption point is listed twice"
         );
         let e = CmdError::invalid_params(
             "connection.delete",
@@ -2585,7 +2587,10 @@ mod ft779 {
         assert!(e.to_string().contains("“/ports/1”"), "{e}");
         let shown = message(command_failed(&e, &Value::Null));
         assert!(!shown.contains("/ports"), "{shown}");
-        assert!(shown.contains("Ports, item 2"), "{shown}");
+        assert!(
+            shown.contains("element at “Ports” is out of order") && !shown.contains("item"),
+            "{shown}"
+        );
     }
 
     /// Another crate's error under `refusal-params-detail` (here serde's) reads in a
