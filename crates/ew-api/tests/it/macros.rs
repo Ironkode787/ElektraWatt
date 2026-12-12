@@ -962,9 +962,8 @@ fn a_page_macro_carries_its_sections_function_into_another_project() {
         } else {
             assert_eq!(stored.location, None, "no node of the first project");
             assert!(
-                notices
-                    .iter()
-                    .any(|n| n == "a page follows its section's structure: structure +FIELD is not in this project"),
+                notices.iter().any(|n| n
+                    == "a page follows its section's structure: structure +FIELD is not in this project"),
                 "the notice names +FIELD and says the page follows its section: {notices:?}"
             );
             assert_eq!(printed, "=PUMP1+CAB1", "the page follows its section");

@@ -1058,14 +1058,7 @@ impl Session {
                 // The wire's size as given (`2.5 mm²`, `AWG14`).
                 let csa = ew_derive::csa_with_unit(csa).unwrap_or_default();
                 match q.get::<ew_derive::WireNumbers>(()).number(*wire) {
-                    Some(n) => text!(
-                        "misfit-clamp",
-                        pin.clone(),
-                        min,
-                        max,
-                        n.label.clone(),
-                        csa
-                    ),
+                    Some(n) => text!("misfit-clamp", pin.clone(), min, max, n.label.clone(), csa),
                     None => text!("misfit-clamp-unnumbered", pin.clone(), min, max, csa),
                 }
             }

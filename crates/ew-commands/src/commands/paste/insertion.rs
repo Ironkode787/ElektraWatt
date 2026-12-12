@@ -917,7 +917,10 @@ impl Insertion<'_> {
             if let Record::PageItem(item) = &record
                 && item.kind.wire_marker().is_some_and(|m| m.connections.is_empty())
             {
-                notice(text!("notice-paste-marker", named(tx, Kind::Page, item.page.as_uuid())), &mut notices);
+                notice(
+                    text!("notice-paste-marker", named(tx, Kind::Page, item.page.as_uuid())),
+                    &mut notices,
+                );
                 continue;
             }
             match &mut record {
@@ -928,7 +931,11 @@ impl Insertion<'_> {
                     if let Some(parent) = parent_cleared {
                         // The printed tag of the record before the paste clears its counter.
                         notice(
-                            text!("notice-paste-child", ew_derive::text::letter_counter_tag(&d.tag), parent),
+                            text!(
+                                "notice-paste-child",
+                                ew_derive::text::letter_counter_tag(&d.tag),
+                                parent
+                            ),
                             &mut notices,
                         );
                         d.position = None;
@@ -1118,7 +1125,8 @@ impl Insertion<'_> {
             for (p, wires) in &open {
                 gone.extend(wires.iter().map(|c| (Kind::Connection, c.cast())));
                 let on = crate::words::page(tx, *p);
-                let named: Vec<ew_l10n::TextArg> = wires.iter().map(|c| crate::words::wire(tx, *c).into()).collect();
+                let named: Vec<ew_l10n::TextArg> =
+                    wires.iter().map(|c| crate::words::wire(tx, *c).into()).collect();
                 notice(
                     if wires.len() == 1 {
                         text!("notice-paste-moved-wire-removed", few(named), on)
@@ -1269,7 +1277,12 @@ fn few(mut items: Vec<ew_l10n::TextArg>) -> ew_l10n::TextArg {
     }
     let more = items.len() - NAMED_FEW;
     items.truncate(NAMED_FEW);
-    text!("notice-words-and-more", crate::words::comma_list(items), more.to_string()).into()
+    text!(
+        "notice-words-and-more",
+        crate::words::comma_list(items),
+        more.to_string()
+    )
+    .into()
 }
 
 /// Drops a record's import lineage (`source_ref`): a pasted record is new, not imported, so its lineage is not a

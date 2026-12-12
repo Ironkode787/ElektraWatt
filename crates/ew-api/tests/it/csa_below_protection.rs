@@ -69,7 +69,8 @@ fn a_gauge_set_by_hand_below_its_breakers_rating_is_pot022_in_its_own_unit() {
         assert_eq!(found.len(), usize::from(short.is_some()), "{size}: {found:?}");
         if let (Some(f), Some(text)) = (found.first(), short) {
             assert!(
-                f.message().contains(&format!("has its cross-section {text} set by hand")),
+                f.message()
+                    .contains(&format!("has its cross-section {text} set by hand")),
                 "{}",
                 f.message()
             );

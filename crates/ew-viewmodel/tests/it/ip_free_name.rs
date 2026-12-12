@@ -195,14 +195,19 @@ fn a_paste_says_its_notices_and_the_point_it_continues_in_one_toast() {
     done(&mut s, "ip.name", json!({"text": "IP"}));
     let (point, name) = place_ip(&mut s, (56, 40), "target");
     done(&mut s, "ui.dismiss", json!({}));
-    done(&mut s, "select.set", json!({"refs": ["tag:-201K1", format!("id:{point}")]}));
+    done(
+        &mut s,
+        "select.set",
+        json!({"refs": ["tag:-201K1", format!("id:{point}")]}),
+    );
     done(&mut s, "edit.copy", json!({}));
     done(&mut s, "edit.paste_clip", json!({}));
     cursor_k(&mut s, (46, 120));
     done(&mut s, "canvas.activate", json!({}));
     let toast = s.toast().map(|n| n.text.clone()).unwrap_or_default();
     assert!(
-        toast.contains("channel 0 of -201K1 from -201K1-Q1") && toast.contains(&format!("keeps its name, so it continues {name} at")),
+        toast.contains("channel 0 of -201K1 from -201K1-Q1")
+            && toast.contains(&format!("keeps its name, so it continues {name} at")),
         "{toast}"
     );
     s.shutdown();

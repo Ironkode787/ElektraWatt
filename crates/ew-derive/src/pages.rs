@@ -62,9 +62,10 @@ pub fn text_in<'a>(src: &'a MlText, lang: Option<&LangTag>) -> &'a str {
 /// text typed there writes; `None` for a neutral text or one without a language.
 pub fn printed_tag<'a>(src: &'a MlText, lang: Option<&LangTag>) -> Option<&'a LangTag> {
     let in_language = |l: &LangTag| {
-        src.languages()
-            .find(|t| *t == l)
-            .or_else(|| src.languages().find(|t| t.language().eq_ignore_ascii_case(l.language())))
+        src.languages().find(|t| *t == l).or_else(|| {
+            src.languages()
+                .find(|t| t.language().eq_ignore_ascii_case(l.language()))
+        })
     };
     let english = "en".parse::<LangTag>().ok();
     lang.and_then(in_language)

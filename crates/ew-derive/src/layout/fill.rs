@@ -13,9 +13,9 @@ use ew_schema::{Carrier, CommittedRoute, Connection, WayStep};
 use ew_units::{Dec3, Nm};
 
 use super::ways::{DuctLine, fill_limit, stored_way};
+use crate::Q;
 use crate::query::{Policy, Query};
 use crate::wire_record::{WireRecord, WireRecordSet};
-use crate::Q;
 
 /// A wire's outer diameter by its cross-section in mm², where its wire part gives none (doc 12 §8.6; PM §6.7: H05V-K to
 /// 1 mm², H07V-K above). Data, not verified: a fill that read it says so.

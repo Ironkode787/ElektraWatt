@@ -744,7 +744,8 @@ fn a_copy_of_104_names_the_channels_it_leaves_unbound_and_what_they_drove() {
     assert!(nl.iter().any(|t| t == kanalen), "{nl:#?}");
     // The bus port's networks by their names, never by the format's kind of record.
     assert!(
-        en.iter().all(|t| !t.contains("a reference") && !t.contains(" net ") && !t.contains(" a function")),
+        en.iter()
+            .all(|t| !t.contains("a reference") && !t.contains(" net ") && !t.contains(" a function")),
         "{en:#?}"
     );
 }

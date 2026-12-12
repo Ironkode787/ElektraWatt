@@ -353,7 +353,12 @@ impl Notification {
         if rank(note.tone) > rank(self.tone) {
             self.tone = note.tone;
         }
-        let undo = |offers: &[Offer]| offers.iter().find(|o| o.word == "undo").map(|o| o.validity.clone());
+        let undo = |offers: &[Offer]| {
+            offers
+                .iter()
+                .find(|o| o.word == "undo")
+                .map(|o| o.validity.clone())
+        };
         if let (Some(was), Some(now)) = (undo(&self.offers), undo(&note.offers)) {
             for o in self.offers.iter_mut().filter(|o| o.validity == was) {
                 o.validity = now.clone();
@@ -672,26 +677,60 @@ mod tests {
     #[test]
     fn a_later_toast_of_the_same_action_adds_to_the_earlier() {
         let mut log = NotificationLog::default();
-        let undo = |cursor| Offer::undo(Validity::Undo { epoch: 1, cursor, rev: 1 });
-        let keep = Offer::new("keep_tag", "Keep".into(), Validity::Undo { epoch: 1, cursor: 1, rev: 1 }, Run::Undo);
+        let undo = |cursor| {
+            Offer::undo(Validity::Undo {
+                epoch: 1,
+                cursor,
+                rev: 1,
+            })
+        };
+        let keep = Offer::new(
+            "keep_tag",
+            "Keep".into(),
+            Validity::Undo {
+                epoch: 1,
+                cursor: 1,
+                rev: 1,
+            },
+            Run::Undo,
+        );
         let outer = log.begin_action();
-        let pasted = log.push(Note::new("edit", "Pasted: -1041K1 is unbound.".into()).offering([Some(undo(1)), Some(keep)]));
+        let pasted = log.push(
+            Note::new("edit", "Pasted: -1041K1 is unbound.".into()).offering([Some(undo(1)), Some(keep)]),
+        );
         log.push(Note::new("edit", "Interruption point 0V continues 0V.".into()).offering([Some(undo(2))]));
         let toast = log.newest_visible().expect("the toast");
         assert_eq!(toast.serial, pasted, "one toast");
-        assert_eq!(toast.text, "Pasted: -1041K1 is unbound. Interruption point 0V continues 0V.");
+        assert_eq!(
+            toast.text,
+            "Pasted: -1041K1 is unbound. Interruption point 0V continues 0V."
+        );
         assert_eq!(toast.actions(), ["undo", "keep_tag"]);
         assert!(
-            toast.offers.iter().all(|o| o.validity == Validity::Undo { epoch: 1, cursor: 2, rev: 1 }),
+            toast.offers.iter().all(|o| o.validity
+                == Validity::Undo {
+                    epoch: 1,
+                    cursor: 2,
+                    rev: 1
+                }),
             "both follow the step as it stands: {:?}",
             toast.offers
         );
         log.push(Note::new(DISABLED, "a".into()));
         log.push(Note::new(DISABLED, "b".into()));
-        assert_eq!(log.newest_visible().map(|n| n.text.as_str()), Some("b"), "a refusal replaces");
+        assert_eq!(
+            log.newest_visible().map(|n| n.text.as_str()),
+            Some("b"),
+            "a refusal replaces"
+        );
         log.end_action(outer);
         log.push(Note::new("edit", "Placed -K1.".into()));
-        let edits: Vec<&str> = log.visible().iter().filter(|n| n.key == "edit").map(|n| n.text.as_str()).collect();
+        let edits: Vec<&str> = log
+            .visible()
+            .iter()
+            .filter(|n| n.key == "edit")
+            .map(|n| n.text.as_str())
+            .collect();
         assert_eq!(edits, ["Placed -K1."], "the next action's toast replaces");
     }
 

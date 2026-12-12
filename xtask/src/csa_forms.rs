@@ -136,7 +136,10 @@ mod tests {
                  #[cfg(test)]\nmod tests {\n    let Some(Csa::Mm2(t)) = c else { return };\n}\n",
             ),
             file("crates/ew-schema/src/value.rs", "    Csa::Mm2(d) => Some(*d),\n"),
-            file("crates/ew-a/tests/it.rs", "let Some(Csa::Mm2(t)) = c else { return };\n"),
+            file(
+                "crates/ew-a/tests/it.rs",
+                "let Some(Csa::Mm2(t)) = c else { return };\n",
+            ),
         ];
         let found: Vec<String> = check(&files)
             .iter()

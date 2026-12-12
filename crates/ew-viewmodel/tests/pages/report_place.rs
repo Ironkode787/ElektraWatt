@@ -555,8 +555,16 @@ fn a_title_typed_in_a_dutch_window_of_a_project_without_languages_prints_as_type
     let key = key_of(&s, "960");
     done(&mut s, "pages.row", json!({ "key": key }));
     done(&mut s, "navigator.rename", json!({"kind": "pages"}));
-    assert_eq!(s.nav_rename().map(|r| r.text.clone()), shown, "it opens on what the window shows");
-    done(&mut s, "navigator.rename", json!({"kind": "pages", "text": "Overzicht van de bladen"}));
+    assert_eq!(
+        s.nav_rename().map(|r| r.text.clone()),
+        shown,
+        "it opens on what the window shows"
+    );
+    done(
+        &mut s,
+        "navigator.rename",
+        json!({"kind": "pages", "text": "Overzicht van de bladen"}),
+    );
     let stored = stored_block_title(&mut s, "960");
     done(&mut s, "view.language", json!({ "value": "en" }));
     let english = title(&s);
@@ -572,7 +580,9 @@ fn a_title_typed_in_a_dutch_window_of_a_project_without_languages_prints_as_type
         })
         .expect("the page exports");
     assert!(
-        svg.files.iter().any(|f| f.text.contains("Overzicht van de bladen")),
+        svg.files
+            .iter()
+            .any(|f| f.text.contains("Overzicht van de bladen")),
         "the exported page prints the typed title"
     );
 }

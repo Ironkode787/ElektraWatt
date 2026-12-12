@@ -207,7 +207,11 @@ impl Rule for EndSetByHandMisfits {
         {
             let csa = r.csa.as_ref().and_then(|c| c.value.area_mm2());
             // The wire's size as given (`2.5 mm²`, `AWG14`), as a message prints it.
-            let given = r.csa.as_ref().and_then(|c| csa_with_unit(&c.value)).unwrap_or_default();
+            let given = r
+                .csa
+                .as_ref()
+                .and_then(|c| csa_with_unit(&c.value))
+                .unwrap_or_default();
             for (i, end) in r.ends.iter().enumerate() {
                 if end.treated_by != TreatedBy::Hand && !end.part_by_hand {
                     continue;
@@ -230,10 +234,7 @@ impl Rule for EndSetByHandMisfits {
                         } else {
                             format!("{}–{}", f.csa_min, f.csa_max)
                         };
-                        (
-                            "size".to_owned(),
-                            vec![("range", range), ("csa", size.clone())],
-                        )
+                        ("size".to_owned(), vec![("range", range), ("csa", size.clone())])
                     }
                     (EndTreatment::TwinFerrule { partner: None, .. }, _, _) => {
                         ("twin".to_owned(), Vec::new())
@@ -420,7 +421,13 @@ impl Rule for ClampCapacity {
                             .arg("count", TextArg::Number(0))
                             .arg("range", range.clone())
                             .arg("wire", wire)
-                            .arg("csa", r.csa.as_ref().and_then(|c| csa_with_unit(&c.value)).unwrap_or_default()),
+                            .arg(
+                                "csa",
+                                r.csa
+                                    .as_ref()
+                                    .and_then(|c| csa_with_unit(&c.value))
+                                    .unwrap_or_default(),
+                            ),
                     );
                 }
             }

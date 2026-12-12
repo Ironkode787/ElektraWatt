@@ -912,7 +912,8 @@ fn structure_rebinds_by_path_and_alias_or_clears() {
             .outcome
             .notices
             .iter()
-            .any(|n| n.english() == "a device takes its page's structure: structure +FLD is not in this project"),
+            .any(|n| n.english()
+                == "a device takes its page's structure: structure +FLD is not in this project"),
         "{:?}",
         receipt.outcome.notices
     );
@@ -1331,11 +1332,8 @@ fn cb_items_a_structure_box_keeps_its_external_in_its_own_project_only() {
     assert_eq!(pasted.external, None);
     assert_eq!(pasted.assigns.location, None);
     assert!(
-        receipt
-            .outcome
-            .notices
-            .iter()
-            .any(|n| n.english() == "a structure box takes its page's structure: structure +UP is not in this project"),
+        receipt.outcome.notices.iter().any(|n| n.english()
+            == "a structure box takes its page's structure: structure +UP is not in this project"),
         "{:?}",
         receipt.outcome.notices
     );
@@ -1344,7 +1342,8 @@ fn cb_items_a_structure_box_keeps_its_external_in_its_own_project_only() {
             .outcome
             .notices
             .iter()
-            .any(|n| n.english() == "in the copy, a structure box is unbound: an external reference is not in it"),
+            .any(|n| n.english()
+                == "in the copy, a structure box is unbound: an external reference is not in it"),
         "{:?}",
         receipt.outcome.notices
     );

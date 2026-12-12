@@ -129,7 +129,11 @@ fn a_gauge_wire_cut_from_a_part_of_another_size_is_mfg022_in_its_own_unit() {
             json!({"kind": "connection", "targets": [wire.as_uuid().to_string()], "path": path, "value": value}),
         );
     };
-    set(&mut s, "overrides.wire_part", json!({"copy": own_wire.to_string()}));
+    set(
+        &mut s,
+        "overrides.wire_part",
+        json!({"copy": own_wire.to_string()}),
+    );
     let found = |s: &ew_api::Session| -> Vec<String> {
         let q = s.query();
         ew_checks::run(&q, &ew_checks::FULL, ew_checks::CheckMode::Online)
@@ -141,7 +145,10 @@ fn a_gauge_wire_cut_from_a_part_of_another_size_is_mfg022_in_its_own_unit() {
     };
     set(&mut s, "overrides.csa", json!({"awg": 14}));
     assert_eq!(found(&s), Vec::<String>::new(), "AWG 14 is the part's 2.081 mm²");
-    for (size, text) in [(json!({"awg": 12}), "AWG12"), (json!({"kcmil": "250"}), "250 kcmil")] {
+    for (size, text) in [
+        (json!({"awg": 12}), "AWG12"),
+        (json!({"kcmil": "250"}), "250 kcmil"),
+    ] {
         set(&mut s, "overrides.csa", size);
         let found = found(&s);
         assert_eq!(found.len(), 1, "{text}: {found:?}");
