@@ -16,7 +16,7 @@ use std::sync::Arc;
 
 use ew_api::output::{GotoError, PageRow};
 use ew_dl::{Destination, EntityRef};
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 
 use super::canvas_actions::point_mm;
 use super::{Dialog, Mode, Outcome, failed, flag, string_param};
@@ -68,6 +68,23 @@ pub enum Focus {
     Rail,
     /// The status bar: its clickable fields take Tab, Enter and Space.
     StatusBar,
+}
+
+impl Focus {
+    /// The parameters of `ui.focus` that give the keyboard to this pane: what the window sends when egui's own
+    /// traversal lands in it, so that the shell's focus and egui's are one.
+    pub fn params(self) -> Value {
+        match self {
+            Focus::Navigator(kind) => json!({ "area": "navigator", "kind": kind.word() }),
+            Focus::Canvas(group) => json!({ "area": "canvas", "group": group }),
+            Focus::Properties => json!({ "area": "properties" }),
+            Focus::Find => json!({ "area": "find" }),
+            Focus::CommandBar => json!({ "area": "commandbar" }),
+            Focus::History => json!({ "area": "history" }),
+            Focus::Rail => json!({ "area": "rail" }),
+            Focus::StatusBar => json!({ "area": "statusbar" }),
+        }
+    }
 }
 
 /// How many times the shell has asked the `Session` for each of the viewer's reads (the exact-count tests, spec
@@ -2047,6 +2064,14 @@ impl Whole {
             self.bring_navigator_to_front(kind);
         }
         Outcome::Done
+    }
+
+    /// Tab (`step` 1) or Shift+Tab (−1) with nothing more on the canvas to step to ([`Whole::canvas_steps`]): the
+    /// keyboard leaves the canvas for the next pane, or the previous, as F6 and Shift+F6 go, and a handle of a wire that
+    /// had it lets it go. The shell's focus moves, and the window gives egui's after it.
+    pub(crate) fn leave_canvas(&mut self, step: i64) -> Outcome {
+        self.tools.handle = None;
+        self.act_focus_cycle(step.signum() as isize)
     }
 }
 

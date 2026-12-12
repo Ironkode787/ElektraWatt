@@ -36,7 +36,7 @@ pub use dialog::FooterPlatform;
 pub mod dock;
 pub mod find;
 pub mod first_run;
-mod focus;
+pub mod focus;
 pub mod fonts;
 pub mod glossary;
 pub mod gpu;

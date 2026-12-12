@@ -501,7 +501,7 @@ impl CanvasHost {
         let (rect, response) = ui.allocate_exact_size(ui.available_size(), Sense::click_and_drag());
         let ppp = ui.ctx().pixels_per_point();
         self.describe_node(ui, &response, shell, group, rect);
-        self.focus_node(ui, &response, shell, group, events);
+        self.focus_node(ui, &response, shell, group);
         let (pane, model_ppp) = shell.group_pane(group);
         let size = rect.size();
         // The pane within the shell's bounds (a window wider than them shows the canvas in its top-left part).
@@ -923,16 +923,10 @@ impl CanvasHost {
         });
     }
 
-    /// Keeps egui's keyboard focus on the canvas while the shell's focus is there, and tells the shell when egui's
-    /// own traversal lands on it. The arrow keys stay with the canvas (they move the grid cursor).
-    fn focus_node(
-        &self,
-        ui: &Ui,
-        response: &egui::Response,
-        shell: &ShellModel,
-        group: usize,
-        events: &mut Vec<Event>,
-    ) {
+    /// Keeps egui's keyboard focus on the canvas while the shell's focus is there, and notes the canvas as a pane of the
+    /// frame ([`crate::focus::pane`]: the ring, and the shell told when egui's own traversal lands on it). The arrow
+    /// keys stay with the canvas (they move the grid cursor).
+    fn focus_node(&self, ui: &Ui, response: &egui::Response, shell: &ShellModel, group: usize) {
         let ours = shell.focus() == Some(Focus::Canvas(group));
         // A toast's control that holds the keyboard focus keeps it until the toast goes or Escape returns it.
         // (Only while a toast is on show, and evaluated last: reading another widget's response is kept off
@@ -966,18 +960,15 @@ impl CanvasHost {
                     egui::EventFilter {
                         horizontal_arrows: true,
                         vertical_arrows: true,
-                        tab: false,
+                        // Tab is the canvas's (it steps, or hands the keyboard to the next pane: the shell moves the
+                        // focus), never egui's own traversal, which would leave the shell's focus behind.
+                        tab: shell.canvas_takes_tab(),
                         escape: false,
                     },
                 );
             });
         }
-        if response.gained_focus() && !ours {
-            events.push(Event::Action(
-                "ui.focus",
-                json!({"area": "canvas", "group": group}),
-            ));
-        }
+        crate::focus::pane(ui, shell, Focus::Canvas(group), response);
     }
 
     /// Lets go of the tiles while no canvas is shown (no page, the project closed, the wizard or the start page in

@@ -20,10 +20,26 @@ use egui_tiles::{Container, Linear, LinearDir, Tabs, Tile, TileId, Tiles, Tree, 
 use ew_viewmodel::key;
 use ew_viewmodel::layout::{Layout, LayoutNode, PaneKind, SplitDir};
 use ew_viewmodel::rail::{LEFT, PROJECT_PANES};
+use ew_viewmodel::shell::Focus;
 use ew_viewmodel::strings;
 use serde_json::json;
 
 use crate::app::Event;
+
+/// The shell's focus a pane of the dock is, where it is one (the jobs, the preview and the glossary are none): the page
+/// view is the canvas.
+fn focus_of(pane: PaneKind) -> Option<Focus> {
+    use ew_viewmodel::navigators::NavKind;
+    match pane {
+        PaneKind::Pages => Some(Focus::Navigator(NavKind::Pages)),
+        PaneKind::Navigator(kind) => Some(Focus::Navigator(kind)),
+        PaneKind::Properties => Some(Focus::Properties),
+        PaneKind::Find => Some(Focus::Find),
+        PaneKind::History => Some(Focus::History),
+        PaneKind::PageView => Some(Focus::Canvas(0)),
+        _ => None,
+    }
+}
 
 /// The key of what a bottom pane's list reported in the last frame.
 fn content_id(pane: PaneKind) -> egui::Id {
@@ -960,6 +976,10 @@ impl DockBehavior<'_> {
 
 impl egui_tiles::Behavior<PaneKind> for DockBehavior<'_> {
     fn pane_ui(&mut self, ui: &mut Ui, tile_id: TileId, pane: &mut PaneKind) -> UiResponse {
+        // The pane's whole tile, its header too, is the shell's focus the pane is (the canvas notes its own).
+        if let Some(focus) = focus_of(*pane).filter(|f| !matches!(f, Focus::Canvas(_))) {
+            crate::focus::note_pane(ui.ctx(), focus, ui.max_rect(), None);
+        }
         // The panel header is the drag handle; a pane in a tab bar is dragged by its tab.
         let header = self.chrome.headers.remove(&tile_id.0);
         let dragged = match &header {
@@ -1058,6 +1078,12 @@ impl egui_tiles::Behavior<PaneKind> for DockBehavior<'_> {
             Sense::click()
         };
         let response = ui.interact(rect, id, sense);
+        // The tab is of the pane it shows: the page tabs are the canvas's.
+        if let Some(Tile::Pane(p)) = tiles.get(tile_id)
+            && let Some(focus) = focus_of(*p)
+        {
+            crate::focus::note_pane(ui.ctx(), focus, rect, None);
+        }
         let response = if draggable {
             response.on_hover_cursor(self.tab_hover_cursor_icon())
         } else {
@@ -1104,6 +1130,7 @@ impl egui_tiles::Behavior<PaneKind> for DockBehavior<'_> {
                     .rect_filled(line, crate::theme::radius(t.radius_mark), t.accent.color32());
             }
             if response.has_focus() {
+                crate::focus::note_ring(ui.ctx(), response.id);
                 ui.painter().rect_stroke(
                     rect,
                     crate::theme::radius(t.radius_sm),

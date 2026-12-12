@@ -400,7 +400,7 @@ fn a_contact_between_two_facing_free_cps_proposes_two_connections_and_alt_commit
     let p0 = right_half(&s, (0, 0));
     cursor(&mut s, p0);
     // A ghost with no proposal has nothing for Tab to step: the key is the window's.
-    assert!(!s.canvas_takes_tab(), "no proposal yet");
+    assert!(!s.canvas_steps(1), "no proposal yet: Tab hands the keyboard to the next pane");
     let rel = ghost_cps(&s, p0);
     assert_eq!(rel.len(), 2, "{rel:?}");
     let g = s.canvas().unwrap().page().snapper.page_of_index(1);
@@ -418,7 +418,7 @@ fn a_contact_between_two_facing_free_cps_proposes_two_connections_and_alt_commit
     assert_eq!(canvas(&s)["ghost"]["hints"], 2, "{}", s.describe());
     let line_text = describe_line(&s, "canvas proposals ").expect("the proposals line");
     assert!(line_text.starts_with("canvas proposals 2 "), "{line_text}");
-    assert!(s.canvas_takes_tab(), "two proposals are to step");
+    assert!(s.canvas_steps(1), "two proposals are to step");
     // Tab cycles each ray to its next hit (one hit each: the same proposals).
     done(&mut s, "tool.next_proposal", json!({}));
     assert_eq!(canvas(&s)["ghost"]["hints"], 2);
@@ -1081,10 +1081,11 @@ fn tab_and_the_arrows_move_a_handle_of_the_selected_wire() {
         (wire.polyline[1].0, (wire.polyline[1].1 + wire.polyline[2].1) / 2),
     );
     // Nothing to step: Tab is the window's, and moves the focus on.
-    assert!(!s.canvas_takes_tab(), "Select idle with nothing selected");
+    assert!(!s.canvas_steps(1), "Select idle with nothing selected");
+    assert_eq!(s.shortcut_action("tool.next_proposal").0, "ui.focus_next");
     done(&mut s, "canvas.press", at(mid, json!({})));
     done(&mut s, "canvas.release", at(mid, json!({})));
-    assert!(s.canvas_takes_tab(), "the selected wire's handles are to step");
+    assert!(s.canvas_steps(1), "the selected wire's handles are to step");
     // The pointer away from the wire, so that only the keyboard's handle is hot.
     let away = sheet(&s, grid_point(&s, (20, 10)));
     done(&mut s, "canvas.pointer", at(away, json!({})));
@@ -1117,13 +1118,10 @@ fn tab_and_the_arrows_move_a_handle_of_the_selected_wire() {
     key(&mut s, "tool.next_proposal");
     assert_eq!(hot(&s), [mid(&s, p[0], p[1])]);
     assert!(prompt(&s).starts_with("Handle 1 of "), "{}", prompt(&s));
-    // Shift+Tab from the first goes round to the last: the middle of the last segment.
-    key(&mut s, "layout.previous");
-    let n = p.len();
-    assert_eq!(hot(&s), [mid(&s, p[n - 2], p[n - 1])]);
-    // Tab round to the first, then the bend after it, then the second segment; Down moves it a step, one undo step,
-    // and the focus stays on it.
-    key(&mut s, "tool.next_proposal");
+    // Shift+Tab from the first does not go round to the last: the walk ends, the keyboard leaves the canvas for the
+    // pane before it, and the handle lets go.
+    assert_eq!(s.shortcut_action("layout.previous").0, "ui.focus_previous");
+    // Tab on to the bend after the first handle; Down moves it a step, one undo step, and the focus stays on it.
     key(&mut s, "tool.next_proposal");
     assert_eq!(hot(&s), [sheet(&s, p[1])]);
     key(&mut s, "tool.next_proposal");
@@ -1158,6 +1156,25 @@ fn tab_and_the_arrows_move_a_handle_of_the_selected_wire() {
         Some(wire.polyline.clone()),
         "one undo takes it back"
     );
+    // A second Esc deselects the wire (the first gave its handle back): the walk over, nothing is held.
+    done(&mut s, "ui.dismiss", json!({}));
+    assert!(!s.selection().contains(ew_dl::EntityRef(wire.id)));
+    // Tab walks the handles to the last and the next Tab leaves the canvas: it does not go round.
+    let on_wire = mid(&s, p[0], p[1]);
+    done(&mut s, "canvas.press", at(on_wire, json!({})));
+    done(&mut s, "canvas.release", at(on_wire, json!({})));
+    let mut steps = 0;
+    while s.canvas_steps(1) {
+        key(&mut s, "tool.next_proposal");
+        steps += 1;
+        assert!(steps < 50, "the walk ends");
+    }
+    assert!(steps >= 2, "the wire has handles to walk: {steps}");
+    assert_eq!(s.shortcut_action("tool.next_proposal").0, "ui.focus_next");
+    done(&mut s, "route.handle", json!({"step": 1}));
+    assert_eq!(s.focus(), Some(ew_viewmodel::shell::Focus::Properties));
+    done(&mut s, "canvas.pointer", at(away, json!({})));
+    assert!(hot(&s).is_empty(), "the handle let go");
 }
 
 /// Tab must not land on a handle at the wire's far end, and an arrow that cannot move the handle must say so. A wire

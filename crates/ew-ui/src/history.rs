@@ -127,9 +127,7 @@ pub fn show(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
     if want_focus && !pane.has_focus() && (!was_want || ui.memory(|m| m.focused().is_none())) {
         pane.request_focus();
     }
-    if pane.gained_focus() && !ours {
-        events.push(Event::Action("ui.focus", json!({"area": "history"})));
-    }
+    crate::focus::pane(ui, shell, ew_viewmodel::shell::Focus::History, &pane);
     if pane.has_focus() {
         // The arrows stay with the panel (`keys`).
         ui.memory_mut(|m| {

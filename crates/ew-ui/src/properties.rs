@@ -260,9 +260,7 @@ impl PropertiesPane {
         } else {
             self.follow_letter = false;
         }
-        if pane.gained_focus() && !ours {
-            events.push(Event::Action("ui.focus", json!({"area": "properties"})));
-        }
+        crate::focus::pane(ui, shell, Focus::Properties, &pane);
         // What the pane says in place of rows, at the rows' side inset, wrapped.
         let sentence = |ui: &mut Ui, text: &str| {
             let t = crate::theme::current(ui.ctx());
@@ -1728,12 +1726,6 @@ impl PropertiesPane {
                 // The text centred in its field, as the value's is in its cell.
                 .align(egui::Align2::LEFT_CENTER)
                 .hint_text(hint),
-        );
-        crate::focus::report_focus(
-            &response,
-            shell.focus() == Some(Focus::Properties),
-            "properties",
-            events,
         );
         let name = label.to_owned();
         response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, &name));

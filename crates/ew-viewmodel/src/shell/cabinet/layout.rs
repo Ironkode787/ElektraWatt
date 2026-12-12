@@ -790,25 +790,25 @@ impl Area<State> {
         self.send_tool(&CanvasEvent::CursorMove { at })
     }
 
-    /// `layout.next` (Tab on a panel page) and `layout.previous` (Shift+Tab): the next or previous device, gland or hole
-    /// of the face in reading order (`face_things`: row by row from the top, a rail's devices as one row), wrapping
-    /// (doc 12-3d §12.6); on a face that holds none, said in words.
-    pub(crate) fn act_layout_step(&mut self, step: i64) -> Outcome {
+    /// The devices, glands and holes of the face in reading order (`face_things`: row by row from the top, a rail's
+    /// devices as one row), which Tab steps through; empty off a panel page.
+    fn steppable_things(&self) -> Vec<Uuid> {
         use ew_api::output::{ThingKind, thing_uuid};
-        let Some(panel) = self.panel_tables() else {
-            return Outcome::refused(key!("reason-no-panel-page"));
-        };
-        let on: Vec<Uuid> = panel
-            .things
-            .iter()
-            .filter(|t| matches!(t.kind, ThingKind::Device | ThingKind::Gland | ThingKind::Hole))
-            .map(|t| thing_uuid(t.record))
-            .collect();
-        if on.is_empty() {
-            let text = strings::text(key!("reason-no-things")).to_owned();
-            return self.refuse_with(text, key!("reason-no-things"));
-        }
-        let n = on.len();
+        self.panel_tables().map_or_else(Vec::new, |panel| {
+            panel
+                .things
+                .iter()
+                .filter(|t| matches!(t.kind, ThingKind::Device | ThingKind::Gland | ThingKind::Hole))
+                .map(|t| thing_uuid(t.record))
+                .collect()
+        })
+    }
+
+    /// The thing that a step of `step` (1 or −1) from the selection reaches: with none of them selected the first
+    /// (the last for −1), else the one after (before) the selected; `None` past an end, where the walk stops: it does not
+    /// wrap. `layout.next` takes it, and the keyboard leaves the canvas where there is none ([`Whole::canvas_steps`]).
+    pub(crate) fn thing_after(&self, step: i64) -> Option<Uuid> {
+        let on = self.steppable_things();
         let sel = &self.tools.selection;
         let current = sel
             .primary
@@ -816,14 +816,35 @@ impl Area<State> {
             .filter(|id| on.contains(id))
             .or_else(|| sel.items.iter().map(|e| e.0).find(|id| on.contains(id)));
         let at = current.and_then(|c| on.iter().position(|p| *p == c));
-        let next = match at {
-            Some(i) if step > 0 => (i + 1) % n,
-            Some(i) => (i + n - 1) % n,
-            None if step > 0 => 0,
-            None => n - 1,
+        match at {
+            Some(i) if step > 0 => on.get(i + 1),
+            Some(i) => i.checked_sub(1).and_then(|j| on.get(j)),
+            None if step > 0 => on.first(),
+            None => on.last(),
+        }
+        .copied()
+    }
+
+    /// `layout.next` (Tab on a panel page) and `layout.previous` (Shift+Tab): the next or previous device, gland or hole
+    /// of the face in reading order ([`Self::thing_after`], doc 12-3d §12.6); past the last (before the first) the
+    /// keyboard leaves the canvas for the next pane (the previous), and nothing wraps. On a face that holds none, said in
+    /// words.
+    pub(crate) fn act_layout_step(&mut self, step: i64) -> Outcome {
+        if self.panel_tables().is_none() {
+            return Outcome::refused(key!("reason-no-panel-page"));
+        }
+        if self.steppable_things().is_empty() {
+            let text = strings::text(key!("reason-no-things")).to_owned();
+            return self.refuse_with(text, key!("reason-no-things"));
+        }
+        let Some(next) = self.thing_after(step) else {
+            return self.leave_canvas(step);
         };
-        let e = EntityRef(on[next]);
-        if self.tools.selection.apply(&SelectionChange::Replace(vec![e])) {
+        if self
+            .tools
+            .selection
+            .apply(&SelectionChange::Replace(vec![EntityRef(next)]))
+        {
             self.announce_selection();
         }
         Outcome::Done

@@ -276,10 +276,19 @@ Every action is reachable through the palette and the keymap (§4.3, §4.4); eve
 click). Focus is visible and moves in a logical order: menu → toolbar → left dock → canvas → right dock → bottom
 dock → status bar (F6). **F6 and Shift+F6 cycle** the canvas, Properties (and the find pane and the history while they
 show), the command bar, the navigator, the rail and the status bar, round and back; the rail's active entry and the
-status bar's first field take the keyboard when F6 reaches them. **Nothing traps focus:** Tab and Shift+Tab on the canvas
-step what the canvas has to step (a placed symbol's autoconnect proposals while it has any, a cabinet page's things, a
-selected wire's handles) and with nothing to step they move the focus on, as they do everywhere else; and Escape closes
-every dialog (NFR-A11Y-01). A screen that takes the
+status bar's first field take the keyboard when F6 reaches them. **The keyboard is in one place, and nothing traps it:**
+the shell's focus says which pane has the keyboard (it decides the keymap's context, so what R, Delete and the arrows
+reach), and egui's follows it. A key that moves the focus moves the shell's: F6, and Tab and Shift+Tab on the canvas,
+which step what the canvas has to step (a placed symbol's autoconnect proposals while it has any, a cabinet page's things
+from the first to the last, a selected wire's handles from its first to its last) and, past the last (before the first)
+or with nothing to step, hand the keyboard to the next pane (the previous), as F6 does: nothing wraps, and the page
+hears no key after. Where egui's own traversal lands in another pane (Tab over the controls of a pane) the window tells
+the shell in the same frame (`ui.focus`), so that no frame ends with the two apart. Every stop shows where the keyboard
+is: a control its focus ring, and a pane no control of which holds the focus (the canvas, the navigator, Properties,
+the find pane, the history) a 2 px ring round itself, from the first Tab or F6 until the pointer is pressed
+(`focus.rs`). Escape closes
+every dialog (NFR-A11Y-01); with a handle of a selected wire in the keyboard's focus it gives the focus back to the wire,
+and the next Escape deselects the wire. A screen that takes the
 whole window as a flow of its own (the first run, the company-standard wizard) is modal as a dialog is: every key is its
 own, and Escape is its way out where it has one (the wizard's Close; Parts' Back, also when opened from the start
 page). Escape in one of its fields typed in leaves the field and keeps what was typed; the next Escape is the way out

@@ -85,6 +85,7 @@ impl App {
         // Whether a popup was open as the frame began: Enter or a backdrop click that closes it is its own.
         crate::dialog::note_popups(&ctx);
         self.properties.begin_frame();
+        crate::focus::track_input(&ctx);
         let (form_key, held_for_picker) = self.input(&ctx, &mut events);
         // The chrome paints `color.surface.chrome` itself (doc 16a §4.14); panels take `color.surface.panel`.
         let tokens = crate::theme::current(&ctx);
@@ -96,6 +97,7 @@ impl App {
         self.popups(&ctx, held_for_picker, &mut events);
         self.said_and_asked(&ctx, &tokens, form_key, banner, &mut events);
         self.keys_to_sheet_after_command(&ctx, &mut events);
+        crate::focus::reconcile(&ctx, &self.shell, &mut events);
         self.dispatch_events(&ctx, &tokens, canvas_shown, events);
         self.platform_requests(&ctx);
         self.end_frame(&ctx, new_layout);
@@ -329,7 +331,7 @@ impl App {
             crate::command_bar::bar_height(tokens, ew_viewmodel::command_bar::shown_collapsed(&self.shell));
         let command_bar = &mut self.command_bar;
         let shell = &self.shell;
-        Panel::top("command-bar")
+        let bar = Panel::top("command-bar")
             .exact_size(bar_height)
             .resizable(false)
             .show_separator_line(false)
@@ -337,6 +339,7 @@ impl App {
             .show(ui, |ui| {
                 command_bar.show(ui, shell, events, &mut self.symbol_editor_view)
             });
+        crate::focus::note_pane(ctx, Focus::CommandBar, bar.response.rect, None);
         // An open template says so in a band across the window, under the command bar: it cannot be mistaken for a
         // project. The band takes its own room, so it covers no drawing.
         let template = matches!(self.shell.screen(), Screen::Project | Screen::Start)
@@ -386,7 +389,7 @@ impl App {
             (self.shell.focus() == Some(Focus::StatusBar)).then_some(()),
         );
         // `size.status` high (doc 16a §5.8).
-        Panel::bottom("status-bar")
+        let status = Panel::bottom("status-bar")
             .exact_size(tokens.size_status)
             .resizable(false)
             .show_separator_line(false)
@@ -394,6 +397,7 @@ impl App {
             .show(ui, |ui| {
                 status_bar::show(ui, &self.shell, hide_job, bar_focus, events)
             });
+        crate::focus::note_pane(ctx, Focus::StatusBar, status.response.rect, None);
         banner
     }
 
@@ -452,7 +456,7 @@ impl App {
                 } else {
                     tokens.size_rail
                 };
-                panel
+                let rail = panel
                     .exact_size(width)
                     .resizable(false)
                     .show_separator_line(false)
@@ -464,6 +468,9 @@ impl App {
                             crate::rail::show_right(ui, &self.shell, events);
                         }
                     });
+                // Both rails are the rail: F6 goes to the navigator rail's entry, and a Tab that lands on the palettes
+                // rail's is the rail's too.
+                crate::focus::note_pane(ctx, Focus::Rail, rail.response.rect, None);
             }
         }
         let mut page_pane = None;

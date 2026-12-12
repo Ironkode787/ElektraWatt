@@ -373,6 +373,7 @@ pub(crate) fn focus_ring(ui: &Ui, response: &Response, radius: f32) {
     if !response.has_focus() {
         return;
     }
+    crate::focus::note_ring(ui.ctx(), response.id);
     let t = tokens(ui);
     let outside = response.rect.expand(1.0);
     let (rect, radius, kind) = if ui.clip_rect().contains_rect(outside.expand(t.focus_width)) {
@@ -594,6 +595,7 @@ pub(crate) fn icon_toggle_tip(
     }
     crate::command_bar::state_overlay(ui, &t, &response, enabled, t.radius_sm);
     if response.has_focus() {
+        crate::focus::note_ring(ui.ctx(), response.id);
         ui.painter().rect_stroke(
             rect,
             theme::radius(t.radius_sm),
@@ -934,6 +936,7 @@ pub(crate) fn jump_chip(ui: &mut Ui, text: &str, name: &str) -> Response {
     crate::command_bar::state_overlay(ui, &t, &response, true, t.radius_pill);
     let painter = ui.painter();
     let (width, colour) = if response.has_focus() {
+        crate::focus::note_ring(ui.ctx(), response.id);
         (t.focus_width, t.focus)
     } else {
         (t.border_width, t.border_default)
@@ -1408,6 +1411,7 @@ pub(crate) fn segmented(
             colour.color32(),
         );
         if response.has_focus() {
+            crate::focus::note_ring(ui.ctx(), response.id);
             ui.painter().rect_stroke(
                 rect,
                 theme::radius(t.radius_sm),

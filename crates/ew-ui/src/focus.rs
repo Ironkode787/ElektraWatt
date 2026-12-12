@@ -1,19 +1,179 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The shell's focus follows egui's for the panes with their own fields (the find pane, the property grid): a widget
-//! that gains egui's focus while the shell's focus is elsewhere makes its pane the shell's focus, so the keys of the
-//! canvas context (Tab for the wire proposals, Shift+Enter for `tool.finish`) are not offered while the user types
-//! in the pane.
+//! The one keyboard focus (doc 16 §10.2, architecture §9.6). The shell's `Focus` says which pane has the keyboard: it
+//! decides the keymap's context, and what R, Delete and the arrows reach. egui has a focus of its own, the widget that
+//! takes Tab and Enter. They are kept one, in three places here:
+//!
+//! - **The shell moves, the window follows.** A pane's own node asks egui for its focus while the shell's is the pane
+//!   (each pane's `show`); F6, and Tab where the canvas has nothing more to step, move the shell's focus
+//!   (`ui.focus_next`, `ui.focus_previous`).
+//! - **A landing of egui's is told to the shell** ([`reconcile`]): when egui's focus comes to a widget that lies in
+//!   another pane than the shell's focus, the frame sends `ui.focus` for that pane at its end, so that no frame
+//!   ends with the two apart, whatever moved egui's focus (Tab over the controls of a pane, the pointer).
+//! - **The ring shows where the keyboard is** ([`pane`]): a control shows its own, and a pane with no control in it that
+//!   holds egui's focus shows the 2 px ring round itself, after a key (Tab, F6) moved the focus and until the pointer
+//!   is pressed.
 
-use egui::Response;
-use serde_json::json;
+use egui::{Context, Id, Rect, Response, Ui};
+use ew_viewmodel::shell::{Focus, ShellModel};
 
 use crate::app::Event;
+use crate::components;
 
-/// Reports `ui.focus {"area": area}` when `response` gains the focus and the pane (`ours`) is not the shell's focus.
-pub(crate) fn report_focus(response: &Response, ours: bool, area: &'static str, events: &mut Vec<Event>) {
-    if response.gained_focus() && !ours {
-        events.push(Event::Action("ui.focus", json!({ "area": area })));
+/// The panes of this frame: the shell's focus each is, its rectangle, and the id of its own node where it has one (the
+/// node the pane gives egui's focus to).
+type Panes = Vec<(Focus, Rect, Option<Id>)>;
+
+fn panes_key() -> Id {
+    Id::unique("focus-panes")
+}
+
+fn landed_key() -> Id {
+    Id::unique("focus-landed")
+}
+
+fn visible_key() -> Id {
+    Id::unique("focus-visible")
+}
+
+fn seen_key() -> Id {
+    Id::unique("focus-panes-seen")
+}
+
+fn ringed_key() -> Id {
+    Id::unique("focus-ringed")
+}
+
+/// A control draws its own ring this frame: [`reconcile`] draws none round it (a control with a ring of its own, and a
+/// field that shows its focus in its border, say so; every other control that holds the keyboard gets the ring there).
+pub(crate) fn note_ring(ctx: &Context, id: Id) {
+    ctx.data_mut(|d| d.get_temp_mut_or_default::<Vec<Id>>(ringed_key()).push(id));
+}
+
+/// The panes the last frame drew, each as the shell's focus it is and the rectangle it fills: what a test asks to see
+/// that the shell's focus lies where egui's does.
+pub fn panes_seen(ctx: &Context) -> Vec<(Focus, Rect)> {
+    ctx.data(|d| d.get_temp::<Vec<(Focus, Rect)>>(seen_key()))
+        .unwrap_or_default()
+}
+
+/// Notes a pane of this frame: the focus it is and the rectangle it fills, and the id of its own node. A control of a
+/// pane that has no node of its own (the command bar, the rail, the status bar) lies in its rectangle.
+pub(crate) fn note_pane(ctx: &Context, focus: Focus, rect: Rect, node: Option<Id>) {
+    ctx.data_mut(|d| {
+        d.get_temp_mut_or_default::<Panes>(panes_key())
+            .push((focus, rect, node));
+    });
+}
+
+/// A pane's own node (the focusable widget the window gives egui's keyboard focus to while the shell's focus is the
+/// pane): notes the pane for [`reconcile`] and draws the pane's ring while the node holds egui's focus.
+pub(crate) fn pane(ui: &Ui, shell: &ShellModel, focus: Focus, node: &Response) {
+    note_pane(ui.ctx(), focus, node.rect, Some(node.id));
+    if shell.focus() == Some(focus) && shell.dialog().is_none() && visible(ui.ctx()) {
+        let radius = components::tokens(ui).radius_sm;
+        components::focus_ring(ui, node, radius);
+    }
+}
+
+/// The frame's start: a key that moves the focus (Tab, F6) makes the rings show, a press of the pointer hides the ring
+/// of a pane, as a pointer's press says where the person is.
+pub(crate) fn track_input(ctx: &Context) {
+    let seen = ctx.input(|i| {
+        i.events.iter().rev().find_map(|e| match e {
+            egui::Event::Key {
+                key: egui::Key::Tab | egui::Key::F6,
+                pressed: true,
+                ..
+            } => Some(true),
+            egui::Event::PointerButton { pressed: true, .. } => Some(false),
+            _ => None,
+        })
+    });
+    if let Some(shown) = seen {
+        ctx.data_mut(|d| d.insert_temp(visible_key(), shown));
+    }
+}
+
+/// Whether the panes show their rings: a key moved the focus since the pointer was last pressed.
+fn visible(ctx: &Context) -> bool {
+    ctx.data(|d| d.get_temp::<bool>(visible_key())).unwrap_or(false)
+}
+
+/// Every control that holds egui's focus shows where the keyboard is (doc 16a §6.1: a visible focus ring on every
+/// focusable element): the one that drew no ring of its own ([`note_ring`], a pane's node, a text field, which shows it in
+/// its border) gets the 2 px ring round it, after a key moved the focus.
+fn ring_the_rest(ctx: &Context, now: Option<Id>, panes: &Panes) {
+    let ringed: Vec<Id> = ctx.data_mut(|d| d.remove_temp(ringed_key()).unwrap_or_default());
+    let Some(id) = now else {
+        return;
+    };
+    if !visible(ctx)
+        || ringed.contains(&id)
+        || ctx.text_edit_focused()
+        || panes.iter().any(|(_, _, node)| *node == Some(id))
+    {
+        return;
+    }
+    let Some(rect) = ctx.read_response(id).map(|r| r.rect) else {
+        return;
+    };
+    let t = crate::theme::current(ctx);
+    ctx.layer_painter(egui::LayerId::new(egui::Order::Foreground, Id::unique("focus-ring")))
+        .rect_stroke(
+            rect.expand(1.0),
+            crate::theme::radius(t.radius_sm + 1.0),
+            crate::theme::stroke(t.focus_width, t.focus),
+            egui::StrokeKind::Outside,
+        );
+}
+
+/// The frame's end: when egui's focus came to a widget since the frame before, and the widget lies in a pane that is
+/// not the shell's focus, tells the shell (`ui.focus`). Only a landing is told, never a focus that stayed: the shell's
+/// own move (F6, Tab out of the canvas) leaves egui's focus where it was for the frame in which the pane takes it.
+pub(crate) fn reconcile(ctx: &Context, shell: &ShellModel, events: &mut Vec<Event>) {
+    let panes: Panes = ctx.data_mut(|d| d.remove_temp(panes_key()).unwrap_or_default());
+    ctx.data_mut(|d| {
+        d.insert_temp(
+            seen_key(),
+            panes.iter().map(|(f, r, _)| (*f, *r)).collect::<Vec<_>>(),
+        );
+    });
+    let now = ctx.memory(|m| m.focused());
+    ring_the_rest(ctx, now, &panes);
+    let before = ctx.data_mut(|d| {
+        let before = d.get_temp::<Option<Id>>(landed_key()).flatten();
+        d.insert_temp(landed_key(), now);
+        before
+    });
+    let Some(id) = now.filter(|id| Some(*id) != before) else {
+        return;
+    };
+    // A dialog, a popup or the palette holds the keys itself, and what it holds is no pane's.
+    if shell.dialog().is_some() || shell.palette().is_some() || egui::Popup::is_any_open(ctx) {
+        return;
+    }
+    let pane = panes.iter().find(|(_, _, node)| *node == Some(id)).or_else(|| {
+        // The pane that holds most of the widget (a row at the foot of a list lies partly outside it), the smallest
+        // of those that hold it whole.
+        let rect = ctx
+            .read_response(id)
+            .filter(|r| r.layer_id.order == egui::Order::Background)?
+            .rect;
+        let share = |pane: &Rect| rect.intersect(*pane).area();
+        panes
+            .iter()
+            .filter(|(_, pane, _)| share(pane) > 0.0)
+            .max_by(|a, b| {
+                share(&a.1)
+                    .total_cmp(&share(&b.1))
+                    .then(b.1.area().total_cmp(&a.1.area()))
+            })
+    });
+    if let Some((focus, ..)) = pane
+        && shell.focus() != Some(*focus)
+    {
+        events.push(Event::Action("ui.focus", focus.params()));
     }
 }

@@ -343,21 +343,23 @@ impl Frame {
 }
 
 impl Whole {
-    /// Whether the canvas takes Tab and Shift+Tab now ([`Whole::shortcut_action`] gives them their meaning): a tool has
-    /// a proposal to step ([`crate::tools::Tool::takes_next_proposal`]), a cabinet page has a thing to step to or a layout floating
-    /// (`layout.next`, `layout.place_next`), or one wire's handles are shown (`route.handle`). Otherwise the keys are
-    /// the window's own and move the keyboard focus on, as everywhere else (doc 16 §10.2: nothing traps the focus).
+    /// Whether Tab and Shift+Tab are the canvas's while it has the keyboard ([`Whole::shortcut_action`] gives them their
+    /// meaning: they step what there is to step, and past the last or before the first, or with nothing, they hand the
+    /// keyboard to the next pane or the previous, as F6 does), and not the window's own, which move egui's focus from
+    /// control to control: so on every screen with panes, the symbol editor's drawing excepted.
     pub fn canvas_takes_tab(&self) -> bool {
-        use ew_api::output::ThingKind;
+        self.symbol_editor().is_none()
+    }
+
+    /// Whether Tab (`step` 1) or Shift+Tab (−1) has something on the canvas to step to now: a tool has a proposal to
+    /// step ([`crate::tools::Tool::takes_next_proposal`]), a cabinet page has a thing after (before) the selected, or
+    /// a layout is floating (`layout.next`, `layout.place_next`), or one wire has a handle after (before) its
+    /// focused one (`route.handle`). Nothing wraps: past the last the keyboard leaves ([`Whole::leave_canvas`]).
+    pub fn canvas_steps(&self, step: i64) -> bool {
         let floating = self.tools.layout_waiting.is_some()
             && matches!(self.tools.tool.name(), "layout_place" | "gland_place");
-        let things = self.panel_tables().is_some_and(|p| {
-            p.things
-                .iter()
-                .any(|t| matches!(t.kind, ThingKind::Device | ThingKind::Gland | ThingKind::Hole))
-        });
-        (self.panel_tables().is_some() && (floating || things))
-            || self.wire_handles().is_some()
+        (self.panel_tables().is_some() && (floating || self.thing_after(step).is_some()))
+            || self.handle_after(step).is_some()
             || self.tools.tool.takes_next_proposal()
     }
 
@@ -388,6 +390,20 @@ impl Whole {
                 _ => json!({}),
             };
             return (edit, params);
+        }
+        // Tab and Shift+Tab step what the canvas has to step; past the last, before the first, or with nothing, they
+        // hand the keyboard to the next pane or the previous, as F6 and Shift+F6 do (doc 16 §10.2: nothing traps the
+        // focus, nothing wraps).
+        let tab = match action {
+            "tool.next_proposal" => Some(1),
+            "layout.previous" => Some(-1),
+            _ => None,
+        };
+        if let Some(step) = tab
+            && self.canvas_takes_tab()
+            && !self.canvas_steps(step)
+        {
+            return (if step > 0 { "ui.focus_next" } else { "ui.focus_previous" }, Value::Null);
         }
         // Replace all's keys in the find pane apply its open replace card.
         if action == "find.replace_all"

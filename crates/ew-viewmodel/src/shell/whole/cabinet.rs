@@ -236,6 +236,10 @@ impl Whole {
     pub fn text_under_pointer(&self) -> Option<u16> {
         self.lens::<cabinet::State>().text_under_pointer()
     }
+    /// cabinet's `thing_after`.
+    pub(crate) fn thing_after(&self, step: i64) -> Option<Uuid> {
+        self.lens::<cabinet::State>().thing_after(step)
+    }
     /// cabinet's `typed_position_said`.
     pub(in crate::shell) fn typed_position_said(
         &self,

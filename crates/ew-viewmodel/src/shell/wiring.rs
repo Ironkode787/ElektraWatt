@@ -1111,31 +1111,44 @@ impl Frame {
 }
 
 impl Whole {
-    /// `route.handle {step}` (Tab +1, Shift+Tab −1): the focus goes to the next or the previous handle of the
-    /// one selected wire along the wire as a person reads it, from its end that comes first (the upper, else the left
-    /// one) to the other, round at its ends; the first
-    /// Tab takes the first, the first Shift+Tab the last. Refused without one wire selected.
-    pub(crate) fn act_route_handle(&mut self, p: &Map<String, Value>) -> Outcome {
-        let Some((wire, line)) = self.wire_handles() else {
-            return Outcome::refused(key!("reason-route-handle"));
-        };
-        let step = p.get("step").and_then(Value::as_i64).unwrap_or(1)
+    /// The handle that a step of `step` (1 or −1) reaches on the one selected wire, along the wire as a person reads it,
+    /// from its end that comes first (the upper, else the left one) to the other: the first Tab takes the first, the
+    /// first Shift+Tab the last, then the next or the previous; `None` past an end, where the walk stops: it does not
+    /// wrap. `route.handle` takes it, and the keyboard leaves the canvas where there is none ([`Whole::canvas_steps`]).
+    pub(crate) fn handle_after(&self, step: i64) -> Option<(EntityRef, usize)> {
+        let (wire, line) = self.wire_handles()?;
+        let n = i64::try_from(crate::tools::route_edit::handle_parts(&line).len()).unwrap_or(0);
+        let step = step.signum()
             * if crate::tools::route_edit::reads_backwards(&line) {
                 -1
             } else {
                 1
             };
-        let n = i64::try_from(crate::tools::route_edit::handle_parts(&line).len()).unwrap_or(0);
-        if n == 0 {
-            return Outcome::refused(key!("reason-route-handle"));
-        }
         let next = match self.tools.handle {
-            Some((w, k)) if w == wire => i64::try_from(k).unwrap_or(0) + step.signum(),
+            Some((w, k)) if w == wire => i64::try_from(k).unwrap_or(0) + step,
             _ if step < 0 => n - 1,
             _ => 0,
         };
-        self.tools.handle = Some((wire, usize::try_from(next.rem_euclid(n)).unwrap_or(0)));
-        Outcome::Done
+        (0..n)
+            .contains(&next)
+            .then(|| (wire, usize::try_from(next).unwrap_or(0)))
+    }
+
+    /// `route.handle {step}` (Tab +1, Shift+Tab −1): the focus goes to the next or the previous handle of the
+    /// one selected wire ([`Whole::handle_after`]); past its last (before its first) the keyboard leaves the canvas for
+    /// the next pane (the previous). Refused without one wire selected.
+    pub(crate) fn act_route_handle(&mut self, p: &Map<String, Value>) -> Outcome {
+        if self.wire_handles().is_none() {
+            return Outcome::refused(key!("reason-route-handle"));
+        }
+        let step = p.get("step").and_then(Value::as_i64).unwrap_or(1);
+        match self.handle_after(step) {
+            Some(handle) => {
+                self.tools.handle = Some(handle);
+                Outcome::Done
+            }
+            None => self.leave_canvas(step),
+        }
     }
 }
 

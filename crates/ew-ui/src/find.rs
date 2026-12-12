@@ -101,9 +101,7 @@ impl FindPane {
             });
             Self::keys(ui, shell, events);
         }
-        if pane.gained_focus() && !ours {
-            events.push(Event::Action("ui.focus", json!({"area": "find"})));
-        }
+        crate::focus::pane(ui, shell, Focus::Find, &pane);
         // The fields follow the shell when they are not being typed into (a script or another window changed them).
         if !ui.ctx().text_edit_focused() {
             self.text = f.text().to_owned();
@@ -156,7 +154,7 @@ impl FindPane {
                         width,
                         events,
                         "find.text",
-                        (shell, ours),
+                        shell,
                     );
                     if arrived {
                         response.request_focus();
@@ -170,7 +168,7 @@ impl FindPane {
                             width,
                             events,
                             "find.replacement",
-                            (shell, ours),
+                            shell,
                         );
                     }
                     let mut buttons = 0.0;
@@ -276,7 +274,6 @@ impl FindPane {
                             .hint_text(&name),
                     );
                     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, &name));
-                    Self::report_focus(&response, ours, events);
                     if response.changed() {
                         let folios: Vec<&str> = self
                             .folios
@@ -294,11 +291,6 @@ impl FindPane {
         });
     }
 
-    /// A field that gains the focus (a click, Tab) makes the pane the shell's focus (see `focus.rs`).
-    fn report_focus(response: &egui::Response, ours: bool, events: &mut Vec<Event>) {
-        crate::focus::report_focus(response, ours, "find", events);
-    }
-
     /// A text field labelled `name`, `width` wide, whose changes go to `action`; Enter runs the search, Ctrl+Enter
     /// replaces.
     fn field(
@@ -308,10 +300,9 @@ impl FindPane {
         width: f32,
         events: &mut Vec<Event>,
         action: &'static str,
-        (shell, ours): (&ShellModel, bool),
+        shell: &ShellModel,
     ) -> egui::Response {
         let response = ui.add(TextEdit::singleline(text).desired_width(width).hint_text(name));
-        Self::report_focus(&response, ours, events);
         let label = name.to_owned();
         response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, &label));
         if response.changed() {

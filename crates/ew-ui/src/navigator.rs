@@ -510,11 +510,11 @@ impl NavigatorPane {
                 None => self.keys(ui, shell, visible, cursor, events),
             }
         }
-        if list.gained_focus() && !ours {
-            events.push(Event::Action(
-                "ui.focus",
-                json!({"area": "navigator", "kind": self.kind_word()}),
-            ));
+        // A navigator in table mode draws the ring of its focused grid itself (doc 16a §6.7).
+        if in_table {
+            crate::focus::note_pane(ui.ctx(), Focus::Navigator(self.kind), list_rect, Some(list_id));
+        } else {
+            crate::focus::pane(ui, shell, Focus::Navigator(self.kind), &list);
         }
         // A navigator in table mode is drawn as its table.
         if let Some(nav) = table_nav {

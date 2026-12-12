@@ -785,7 +785,7 @@ fn tab_cycles_the_rail_with_the_live_region() {
     let tmp = Tmp::new("layout-pw6-tab");
     let mut shell = writable(&tmp);
     // The face has things to step to: Tab is the canvas's.
-    assert!(shell.canvas_takes_tab());
+    assert!(shell.canvas_steps(1));
     let mut seen = Vec::new();
     for _ in 0..3 {
         assert_eq!(key(&mut shell, "tool.next_proposal"), Outcome::Done);

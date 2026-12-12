@@ -11,7 +11,7 @@ use egui::{Key, Modifiers};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use ew_ui::app::App;
-use ew_viewmodel::shell::{Mode, Screen, ShellModel};
+use ew_viewmodel::shell::{Focus, Mode, Screen, ShellModel};
 use ew_viewmodel::{key, strings};
 use serde_json::json;
 
@@ -484,41 +484,235 @@ fn every_link_and_choice_list_that_takes_tab_shows_its_ring() {
     );
 }
 
-/// Tab on the canvas steps what the canvas has to step and leaves the rest to the window (doc 16 §10.2: nothing traps
-/// the focus): with Select idle and nothing selected it moves the keyboard focus on and no tool hears it; on a cabinet
-/// page, whose things Tab steps through, it is still `layout.next`.
+/// The invariant of the one focus (doc 16 §10.2, architecture §9.6), asked after every key: the shell has a focus, it is
+/// a pane on show, egui's keyboard focus lies in that pane, and, once a key has moved the focus (`rings`), the 2 px ring
+/// stands round what holds it: the control, or the pane's own node. Returns the shell's focus.
+#[track_caller]
+fn one_focus(h: &Harness<'_, App>, after: &str, rings: bool) -> Focus {
+    let focus = h
+        .state()
+        .shell()
+        .focus()
+        .unwrap_or_else(|| panic!("{after}: the shell has a focus"));
+    let panes = ew_ui::focus::panes_seen(&h.ctx);
+    let of_focus: Vec<egui::Rect> = panes
+        .iter()
+        .filter(|(f, _)| *f == focus)
+        .map(|(_, rect)| *rect)
+        .collect();
+    assert!(!of_focus.is_empty(), "{after}: {focus:?} is no pane on show: {panes:?}");
+    let (label, rect) =
+        focused(h).unwrap_or_else(|| panic!("{after}: egui holds no focus while the shell's is {focus:?}"));
+    assert!(
+        of_focus.iter().any(|pane| pane.intersects(rect)),
+        "{after}: the shell's focus is {focus:?} at {of_focus:?}, egui's is `{label}` at {rect:?}"
+    );
+    if rings {
+        assert!(
+            ringed(h, rect) || ringed_near(h, rect),
+            "{after}: no ring round `{label}` at {rect:?}, where {focus:?} holds the keyboard"
+        );
+    }
+    focus
+}
+
+/// The action ids sent to the shell since the last call.
+fn sent_now(h: &mut Harness<'_, App>) -> Vec<String> {
+    crate::support::sent_ids(h)
+}
+
+/// Tab on the canvas steps what the canvas has to step, and past the last (here: with nothing) the shell moves its
+/// focus to the next pane, as F6 does: egui's follows, the ring shows it, and a letter or Delete that the canvas takes
+/// does not reach the page any more (doc 16 §10.2: nothing traps the focus).
 #[test]
-fn tab_on_the_canvas_leaves_it_where_it_has_nothing_to_step() {
+fn tab_on_the_canvas_leaves_it_with_the_shell_s_focus_and_the_page_hears_nothing_after() {
     let tmp = Tmp::new();
-    let mut h = on_sample(&tmp, "102");
+    let mut h = on_sample(&tmp, "101");
+    dispatch(&mut h, "select.set", json!({"refs": ["tag:-101Q1"]}));
     dispatch(&mut h, "ui.focus", json!({"area": "canvas"}));
     settle(&mut h);
-    let canvas = focused(&h).map(|(_, rect)| rect);
-    crate::support::sent(&mut h);
+    assert_eq!(one_focus(&h, "the canvas at the start", false), Focus::Canvas(0));
+    let selected = h.state().shell().selection().items.len();
+    assert!(selected > 0, "a device is selected");
+    sent_now(&mut h);
     press(&mut h, Modifiers::NONE, Key::Tab);
-    let sent = crate::support::sent_ids(&mut h);
+    let sent = sent_now(&mut h);
     assert!(
-        !sent
-            .iter()
-            .any(|a| a == "tool.next_proposal" || a == "route.handle"),
-        "no tool took Tab: {sent:?}"
+        sent.iter().any(|a| a == "ui.focus_next") && !sent.iter().any(|a| a == "tool.next_proposal"),
+        "Tab handed the keyboard on, no tool took it: {sent:?}"
     );
-    assert!(
-        focused(&h).map(|(_, rect)| rect) != canvas,
-        "Tab moved the focus off the canvas"
+    assert_eq!(one_focus(&h, "Tab out of the canvas", true), Focus::Properties);
+    // The keys of the page are not heard now: R turns, Delete deletes only where the canvas holds the keyboard.
+    for (name, key) in [("R", Key::R), ("Delete", Key::Delete)] {
+        press(&mut h, Modifiers::NONE, key);
+        let sent = sent_now(&mut h);
+        assert!(
+            !sent.iter().any(|a| matches!(
+                a.as_str(),
+                "tool.rotate_cw" | "layout.rotate" | "edit.delete_selection" | "edit.delete"
+            )),
+            "{name} reached the page after Tab left it: {sent:?}"
+        );
+    }
+    assert_eq!(
+        h.state().shell().selection().items.len(),
+        selected,
+        "the page's selection is as it was"
     );
+    assert_eq!(one_focus(&h, "after R and Delete", true), Focus::Properties);
     h.state_mut().shell_mut().shutdown();
-    // A cabinet page has things to step to: Tab is the canvas's.
+}
+
+/// A cabinet page's things are stepped by Tab from the first to the last, and Tab after the last, as Shift+Tab before
+/// the first, leaves the canvas: nothing wraps (doc 16 §10.2), and every stop is one focus.
+#[test]
+fn a_cabinet_page_s_things_are_stepped_from_the_first_to_the_last_and_the_walk_ends() {
+    use ew_viewmodel::ew_api::output::ThingKind;
+    let tmp = Tmp::new();
     let mut h = on_sample(&tmp, "902");
     dispatch(&mut h, "ui.focus", json!({"area": "canvas"}));
     settle(&mut h);
-    crate::support::sent(&mut h);
+    let things = h
+        .state()
+        .shell()
+        .panel_tables()
+        .expect("a cabinet page")
+        .things
+        .iter()
+        .filter(|t| matches!(t.kind, ThingKind::Device | ThingKind::Gland | ThingKind::Hole))
+        .count();
+    assert!(things > 1, "the page holds things to walk ({things})");
+    sent_now(&mut h);
+    for n in 1..=things {
+        press(&mut h, Modifiers::NONE, Key::Tab);
+        let sent = sent_now(&mut h);
+        assert!(
+            sent.iter().any(|a| a == "layout.next") && !sent.iter().any(|a| a == "ui.focus_next"),
+            "Tab {n} of {things} steps a thing: {sent:?}"
+        );
+        assert_eq!(one_focus(&h, &format!("Tab {n}"), true), Focus::Canvas(0));
+    }
     press(&mut h, Modifiers::NONE, Key::Tab);
-    let sent = crate::support::sent_ids(&mut h);
+    let sent = sent_now(&mut h);
     assert!(
-        sent.iter().any(|a| a == "layout.next"),
-        "Tab stepped the page's things: {sent:?}"
+        sent.iter().any(|a| a == "ui.focus_next") && !sent.iter().any(|a| a == "layout.next"),
+        "Tab after the last thing leaves, it does not wrap: {sent:?}"
     );
+    assert_eq!(one_focus(&h, "Tab after the last", true), Focus::Properties);
+    // Back on the canvas at the last thing, Shift+Tab walks to the first and the next one leaves backwards.
+    dispatch(&mut h, "ui.focus", json!({"area": "canvas"}));
+    settle(&mut h);
+    for n in 1..things {
+        press(&mut h, Modifiers::SHIFT, Key::Tab);
+        let sent = sent_now(&mut h);
+        assert!(
+            sent.iter().any(|a| a == "layout.previous" || a == "layout.next"),
+            "Shift+Tab {n} steps back: {sent:?}"
+        );
+        assert_eq!(one_focus(&h, &format!("Shift+Tab {n}"), true), Focus::Canvas(0));
+    }
+    press(&mut h, Modifiers::SHIFT, Key::Tab);
+    let sent = sent_now(&mut h);
+    assert!(
+        sent.iter().any(|a| a == "ui.focus_previous"),
+        "Shift+Tab before the first thing leaves: {sent:?}"
+    );
+    assert_eq!(one_focus(&h, "Shift+Tab before the first", true), Focus::StatusBar);
+    h.state_mut().shell_mut().shutdown();
+}
+
+/// F6 and Shift+F6 go round every stop of the window, each showing where the keyboard is: the bar, the navigator, the
+/// rail, the status bar, the canvas and Properties (16-interaction: one focused pane, shown by a 2 px ring).
+#[test]
+fn every_stop_of_f6_shows_where_the_keyboard_is() {
+    let tmp = Tmp::new();
+    let mut h = on_sample(&tmp, "101");
+    dispatch(&mut h, "ui.focus", json!({"area": "canvas"}));
+    settle(&mut h);
+    let mut stops = Vec::new();
+    for n in 1..=9 {
+        press(&mut h, Modifiers::NONE, Key::F6);
+        stops.push(one_focus(&h, &format!("F6 {n}"), true));
+    }
+    for want in [
+        Focus::CommandBar,
+        Focus::Navigator(ew_viewmodel::navigators::NavKind::Pages),
+        Focus::Rail,
+        Focus::StatusBar,
+        Focus::Canvas(0),
+        Focus::Properties,
+    ] {
+        assert!(stops.contains(&want), "F6 reaches {want:?}: {stops:?}");
+    }
+    for n in 1..=9 {
+        press(&mut h, Modifiers::SHIFT, Key::F6);
+        one_focus(&h, &format!("Shift+F6 {n}"), true);
+    }
+    h.state_mut().shell_mut().shutdown();
+}
+
+/// Tab over the controls of a pane and past its last control moves egui's focus into another pane; the shell's focus
+/// follows in the same frame, so the two are never apart: walked from the navigator, Properties, the rail and the status
+/// bar, with every stop one focus and its ring.
+#[test]
+fn tab_over_the_panes_keeps_the_shell_s_focus_where_egui_s_is() {
+    let tmp = Tmp::new();
+    let mut h = on_sample(&tmp, "101");
+    // The pane to start in and how many stops to walk: Properties has more controls than a walk need cover, so it is
+    // walked for its first stops only; the others until Tab has gone on to another pane.
+    let from = [
+        (json!({"area": "navigator"}), 150),
+        (json!({"area": "properties"}), 30),
+        (json!({"area": "rail"}), 150),
+        (json!({"area": "statusbar"}), 150),
+    ];
+    for (start, stops) in from {
+        dispatch(&mut h, "ui.focus", start.clone());
+        settle(&mut h);
+        press(&mut h, Modifiers::NONE, Key::F6);
+        press(&mut h, Modifiers::SHIFT, Key::F6);
+        dispatch(&mut h, "ui.focus", start.clone());
+        settle(&mut h);
+        let mut seen = Vec::new();
+        for n in 1..=stops {
+            press(&mut h, Modifiers::NONE, Key::Tab);
+            let focus = one_focus(&h, &format!("Tab {n} from {start}"), true);
+            if !seen.contains(&focus) {
+                seen.push(focus);
+            }
+            if seen.len() >= 2 {
+                break;
+            }
+        }
+        assert!(
+            seen.len() >= 2 || stops < 100,
+            "Tab from {start} goes on to another pane: {seen:?}"
+        );
+    }
+    h.state_mut().shell_mut().shutdown();
+}
+
+/// A dialog that closes and a screen that covers the window and goes leave the keyboard in one place: the shell's focus
+/// is the pane it was, egui's is in it, and the ring is back.
+#[test]
+fn a_dialog_closing_and_a_covering_screen_going_leave_one_focus() {
+    let tmp = Tmp::new();
+    let mut h = on_sample(&tmp, "101");
+    dispatch(&mut h, "ui.focus", json!({"area": "canvas"}));
+    settle(&mut h);
+    press(&mut h, Modifiers::NONE, Key::F6);
+    press(&mut h, Modifiers::SHIFT, Key::F6);
+    let before = one_focus(&h, "before the dialog", true);
+    dispatch(&mut h, "help.about", json!({}));
+    settle(&mut h);
+    press(&mut h, Modifiers::NONE, Key::Escape);
+    assert!(h.state().shell().dialog().is_none(), "Escape closed About");
+    assert_eq!(one_focus(&h, "About closed", true), before);
+    dispatch(&mut h, "parts.open", json!({}));
+    settle(&mut h);
+    press(&mut h, Modifiers::NONE, Key::Escape);
+    assert_eq!(h.state().shell().screen(), Screen::Project, "Escape left Parts");
+    assert_eq!(one_focus(&h, "Parts left", true), before);
     h.state_mut().shell_mut().shutdown();
 }
 
@@ -532,7 +726,7 @@ fn f6_reaches_the_rail_and_the_status_bar() {
     settle(&mut h);
     press(&mut h, Modifiers::NONE, Key::F6);
     settle(&mut h);
-    assert_eq!(h.state().shell().focus(), Some(ew_viewmodel::shell::Focus::Rail));
+    assert_eq!(h.state().shell().focus(), Some(Focus::Rail));
     let (rail, rect) = focused(&h).expect("the rail's entry has the keyboard focus");
     assert!(
         rect.right() < 140.0,
@@ -543,7 +737,7 @@ fn f6_reaches_the_rail_and_the_status_bar() {
     settle(&mut h);
     assert_eq!(
         h.state().shell().focus(),
-        Some(ew_viewmodel::shell::Focus::StatusBar)
+        Some(Focus::StatusBar)
     );
     let (field, rect) = focused(&h).expect("a field of the status bar has the keyboard focus");
     assert!(
@@ -553,6 +747,6 @@ fn f6_reaches_the_rail_and_the_status_bar() {
     assert!(ringed(&h, rect), "{field} shows its ring");
     press(&mut h, Modifiers::SHIFT, Key::F6);
     settle(&mut h);
-    assert_eq!(h.state().shell().focus(), Some(ew_viewmodel::shell::Focus::Rail));
+    assert_eq!(h.state().shell().focus(), Some(Focus::Rail));
     h.state_mut().shell_mut().shutdown();
 }
