@@ -127,6 +127,9 @@ enum LeftOut {
     Underlay,
 }
 
+/// The page items a copy leaves out, each with the source page it stood on.
+type LeftOutItems = Vec<(LeftOut, Uuid)>;
+
 /// The end of a reference the copy cleared: what it named, by its source ID, and the words the fragment carries for it
 /// (a paste into another project names it so, as its source project names it); worded by [`end_words`].
 #[derive(Clone)]
@@ -423,7 +426,7 @@ impl Insertion<'_> {
     /// Reads the records: kind, schema version, distinct IDs. Returns each record's index in [`Insertion::all`],
     /// kind and source ID; a page item of a kind this version does not know is left out here (before any ID is
     /// minted), with its notice.
-    fn records(&self) -> Result<(Vec<RecordAt>, Vec<(LeftOut, Uuid)>), CmdError> {
+    fn records(&self) -> Result<(Vec<RecordAt>, LeftOutItems), CmdError> {
         let records = &self.fragment.records;
         if records.is_empty() && !self.has_pages() {
             return Err(self.invalid(format!("{}/records", self.prefix), text!("refusal-paste-empty")));

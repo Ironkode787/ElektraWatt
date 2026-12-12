@@ -221,7 +221,11 @@ fn a_paste_says_what_it_left_unbound_first_in_the_warning_tone() {
         "the copy's channels, not the original's: {}",
         lost.text
     );
-    assert!(lost.shown().ends_with(" more."), "the toast cuts the list: {}", lost.shown());
+    assert!(
+        lost.shown().ends_with(" more."),
+        "the toast cuts the list: {}",
+        lost.shown()
+    );
     assert_eq!(lost.actions(), ["show_all", "undo"]);
     let pasted = visible[visible.len() - 2];
     assert!(

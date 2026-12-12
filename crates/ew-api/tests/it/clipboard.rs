@@ -915,12 +915,8 @@ fn structure_rebinds_by_path_and_alias_or_clears() {
     assert_eq!(d.structure.location, None, "unmatched: the slot is cleared");
     let copy_tag = short_tag(&w, copy);
     assert!(
-        receipt
-            .outcome
-            .notices
-            .iter()
-            .any(|n| n.english()
-                == format!("{copy_tag} takes its page's structure: structure +FLD is not in this project")),
+        receipt.outcome.notices.iter().any(|n| n.english()
+            == format!("{copy_tag} takes its page's structure: structure +FLD is not in this project")),
         "{:?}",
         receipt.outcome.notices
     );
@@ -1349,8 +1345,7 @@ fn cb_items_a_structure_box_keeps_its_external_in_its_own_project_only() {
             .outcome
             .notices
             .iter()
-            .any(|n| n.english()
-                == "a structure box is unbound: an external reference was not copied"),
+            .any(|n| n.english() == "a structure box is unbound: an external reference was not copied"),
         "{:?}",
         receipt.outcome.notices
     );
@@ -1708,11 +1703,13 @@ fn a_pastes_sentences_name_the_copy_by_its_own_tag_in_every_setting() {
         };
         let (en, nl) = (said("en-GB"), said("nl-NL"));
         assert!(
-            en.iter().any(|t| t.contains(&format!("channel 2 of {tag} (bound to -201K1-Q2)"))),
+            en.iter()
+                .any(|t| t.contains(&format!("channel 2 of {tag} (bound to -201K1-Q2)"))),
             "{setting}: {en:#?}"
         );
         assert!(
-            nl.iter().any(|t| t.contains(&format!("kanaal 2 van {tag} (gekoppeld aan -201K1-Q2)"))),
+            nl.iter()
+                .any(|t| t.contains(&format!("kanaal 2 van {tag} (gekoppeld aan -201K1-Q2)"))),
             "{setting}: {nl:#?}"
         );
         assert!(
@@ -1745,6 +1742,7 @@ fn a_pastes_sentences_name_the_copy_by_its_own_tag_in_every_setting() {
         "page.create",
         json!({"number": 301, "title": "Valves", "kind": frag["page_kind"]}),
     );
-    let receipt = paste(&mut w, "301", at_steps(&frag, (0, 0)), &frag).expect("the paste into another project");
+    let receipt =
+        paste(&mut w, "301", at_steps(&frag, (0, 0)), &frag).expect("the paste into another project");
     check(&w, &receipt, "another project");
 }

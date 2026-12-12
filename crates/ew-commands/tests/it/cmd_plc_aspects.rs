@@ -177,7 +177,10 @@ fn the_first_station_creates_plc1() {
     assert_eq!(c.cpu, Some(cpu));
     assert!(r.created.contains(&(Kind::PlcConfigProject, cfg.cast())));
     assert!(
-        has_notice(&r, &format!("configuration project PLC1 created for station {}", tag(&e, cpu))),
+        has_notice(
+            &r,
+            &format!("configuration project PLC1 created for station {}", tag(&e, cpu))
+        ),
         "{:?}",
         notices(&r)
     );
@@ -200,7 +203,10 @@ fn a_second_station_joins_plc1() {
     );
     assert_eq!(e.model().table::<PlcConfigProject>().iter().count(), 1);
     assert!(
-        has_notice(&r, &format!("station {} joins configuration project PLC1", tag(&e, second))),
+        has_notice(
+            &r,
+            &format!("station {} joins configuration project PLC1", tag(&e, second))
+        ),
         "{:?}",
         notices(&r)
     );

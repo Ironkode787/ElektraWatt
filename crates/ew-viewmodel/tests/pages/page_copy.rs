@@ -283,7 +283,10 @@ fn the_form_takes_the_rule_and_the_card_names_what_stays_on_other_pages() {
     );
     done(&mut s, "preview.apply", json!({}));
     let said = common::toast(&s);
-    assert!(said.contains(&row[1..]), "the toast says the card's sentence: {said}");
+    assert!(
+        said.contains(&row[1..]),
+        "the toast says the card's sentence: {said}"
+    );
     assert_eq!(labels(&mut s, "32"), moved(&on12, "11", "32"));
     s.shutdown();
 }
