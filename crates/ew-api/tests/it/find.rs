@@ -192,7 +192,10 @@ fn derived_tags_and_part_numbers_are_found_but_not_replaced() {
         .find(|h| h.before.starts_with("EW-GEN-MCB-1"))
         .expect("EW-GEN-MCB-1");
     assert_eq!(h.before, "EW-GEN-MCB-1 (Generic)");
-    assert_eq!(h.replaceable.clone().map_err(|t| t.english()), Err("a copy of a library part: update it from the library".into()));
+    assert_eq!(
+        h.replaceable.clone().map_err(|t| t.english()),
+        Err("a copy of a library part: update it from the library".into())
+    );
     assert_eq!(h.after, None);
     assert!(h.row_path.starts_with("parts[") && h.row_path.ends_with("].part"));
     assert_eq!(mcb.replace_command(), None, "nothing replaceable");

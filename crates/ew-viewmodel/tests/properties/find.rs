@@ -194,7 +194,9 @@ fn regex_technical_value_and_library_copy() {
         .find(|h| h.before == "EW-GEN-PSU-1 (Generic)")
         .expect("EW-GEN-PSU-1");
     assert_eq!(
-        psu.replaceable.clone().map_err(|t| ew_viewmodel::strings::render(&t)),
+        psu.replaceable
+            .clone()
+            .map_err(|t| ew_viewmodel::strings::render(&t)),
         Err("a copy of a library part: update it from the library".into())
     );
     let d = shell.describe();

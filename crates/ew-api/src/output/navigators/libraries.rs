@@ -601,7 +601,11 @@ impl Session {
                     && c.id.as_uuid() == copy
                 {
                     let reference = installed(info.id, c.item_id.as_uuid());
-                    return Some(MacroDetail::of(&c, crate::parts::library_words(&info), Some(reference)));
+                    return Some(MacroDetail::of(
+                        &c,
+                        crate::parts::library_words(&info),
+                        Some(reference),
+                    ));
                 }
             }
         }
@@ -664,7 +668,12 @@ impl Session {
             let kind = kind.name();
             let rows = vec![
                 read_only_row(kind, "name", text!("choice-name"), plain(d.name.clone())),
-                read_only_row(kind, "library", text!("choice-library"), d.library.unwrap_or_else(|| plain(String::new()))),
+                read_only_row(
+                    kind,
+                    "library",
+                    text!("choice-library"),
+                    d.library.unwrap_or_else(|| plain(String::new())),
+                ),
                 read_only_row(kind, "version", text!("column-version"), plain(d.version)),
                 read_only_row(kind, "state", text!("column-state"), d.state),
             ];

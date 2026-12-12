@@ -381,7 +381,10 @@ fn a_new_list_starts_on_the_frame_most_pages_print_on() {
         "{}",
         named.text.english()
     );
-    assert!(!choices.iter().any(|c| c.text.english().contains(&own)), "no ID is a name");
+    assert!(
+        !choices.iter().any(|c| c.text.english().contains(&own)),
+        "no ID is a name"
+    );
     let texts: std::collections::BTreeSet<String> = choices.iter().map(|c| c.text.english()).collect();
     assert_eq!(texts.len(), choices.len(), "every form reads apart");
     // Typed by its name, the row takes it.

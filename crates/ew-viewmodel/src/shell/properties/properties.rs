@@ -130,9 +130,11 @@ fn message_of(result: &Result<AnyCommand, ew_api::output::StripEditError>) -> St
     match result {
         Err(ew_api::output::StripEditError::Invalid(m)) => crate::shell::tools::rejected_words(m),
         Err(ew_api::output::StripEditError::Refused(k)) => strings::text(Key::run_time(k)).to_owned(),
-        Err(ew_api::output::StripEditError::Ambiguous(c)) => {
-            c.iter().map(|x| strings::render(&x.text)).collect::<Vec<_>>().join("; ")
-        }
+        Err(ew_api::output::StripEditError::Ambiguous(c)) => c
+            .iter()
+            .map(|x| strings::render(&x.text))
+            .collect::<Vec<_>>()
+            .join("; "),
         Err(ew_api::output::StripEditError::Command(e)) => {
             crate::shell::tools::command_error_message(e, &Value::Null)
         }

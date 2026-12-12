@@ -498,11 +498,7 @@ fn core043_names_the_placeholder_in_the_projects_language() {
     fx.with_parts(0x301, &[0x7300]);
     let f = findings_of(&fx.build_in("nl-NL"), "EW-CORE-043");
     assert_eq!(f.len(), 1, "{f:#?}");
-    assert!(
-        f[0].message().contains("“Bedradingskoker”"),
-        "{}",
-        f[0].message()
-    );
+    assert!(f[0].message().contains("“Bedradingskoker”"), "{}", f[0].message());
 }
 
 /// A PLC module `-A1` with its input start `input` and channel 0's address `address`.

@@ -44,9 +44,7 @@ pub(crate) fn read_matching(bytes: &[u8], keep: &dyn Fn(&str) -> bool) -> Result
     reader.set_thread_count(1);
     let mut decoded = 0u64;
     for block in &reader.archive().blocks {
-        decoded = decoded
-            .checked_add(block.get_unpack_size())
-            .ok_or(OVER_TOTAL)?;
+        decoded = decoded.checked_add(block.get_unpack_size()).ok_or(OVER_TOTAL)?;
         if decoded > MAX_TOTAL
             || block
                 .coders

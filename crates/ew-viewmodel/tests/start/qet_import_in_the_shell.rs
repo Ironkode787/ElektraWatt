@@ -104,7 +104,8 @@ fn the_import_card_names_a_missing_library_and_groups_its_findings() {
     done(&mut shell, "view.language", json!({"value": "nl"}));
     let dutch = ew_viewmodel::dialogs::spec(shell.dialog().expect("the import card"), &shell).body;
     done(&mut shell, "view.language", json!({"value": "en"}));
-    let missing = "De starterbibliotheek is niet gevonden; symbolen waarnaar het project verwijst, kunnen ontbreken.";
+    let missing =
+        "De starterbibliotheek is niet gevonden; symbolen waarnaar het project verwijst, kunnen ontbreken.";
     assert!(dutch.iter().any(|l| l == missing), "{dutch:?}");
     assert!(dutch[0].starts_with("Project maken "), "{dutch:?}");
     assert!(dutch[1].starts_with("Het bestand is geïmporteerd"), "{dutch:?}");

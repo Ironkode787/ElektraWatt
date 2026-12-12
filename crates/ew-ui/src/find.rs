@@ -57,7 +57,10 @@ fn hit_line(hit: &FindHit, text: &str) -> String {
         (Some(after), _) => strings::format(key!("find-hit-replaced"), &[&line, after]),
         (None, Err(why)) => strings::format(
             key!("find-hit-not-replaced"),
-            &[&line, &strings::format(key!("find-not-replaced"), &[&strings::render(why)])],
+            &[
+                &line,
+                &strings::format(key!("find-not-replaced"), &[&strings::render(why)]),
+            ],
         ),
         (None, Ok(())) => line,
     }

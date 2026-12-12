@@ -585,7 +585,10 @@ fn library_format_error(e: &ew_api::library::FormatError) -> Why {
         // The folder by its name: a path is never a user text.
         F::NotEmpty(dir) => why(
             key!("symbol-library-format-not-empty"),
-            &[&dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()],
+            &[&dir
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default()],
         ),
     }
 }
@@ -613,7 +616,10 @@ mod tests {
         let folder = LibraryError::Format(FormatError::NotEmpty(std::path::Path::new("x").join("mine")));
         let words = |locale| {
             strings::set_locale(locale);
-            [strings::render(&library_error(&key)), strings::render(&library_error(&folder))]
+            [
+                strings::render(&library_error(&key)),
+                strings::render(&library_error(&folder)),
+            ]
         };
         let (english, dutch) = (words("en"), words("nl"));
         strings::set_locale("en");

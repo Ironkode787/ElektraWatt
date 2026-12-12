@@ -258,7 +258,9 @@ pub(crate) fn check_plc(rows: &PlcRows) -> Vec<DraftMessage> {
         return out;
     }
     let mut say = |m: &str, text: crate::Text| out.push(said(&format!("plc.{m}"), text));
-    let words = |key: &'static str, args: &[&str]| crate::keyed(key, args.iter().map(|a| crate::TextArg::from(*a)).collect());
+    let words = |key: &'static str, args: &[&str]| {
+        crate::keyed(key, args.iter().map(|a| crate::TextArg::from(*a)).collect())
+    };
     let word_ok = |t: &str, words: &[String]| words.iter().any(|w| w == t);
     if !word_ok(role, &plc_role_words()) {
         say("role", words(key!("error-part-plc-role"), &[role]));
@@ -277,8 +279,7 @@ pub(crate) fn check_plc(rows: &PlcRows) -> Vec<DraftMessage> {
         }
         _ => say(
             "count",
-            words(key!("error-part-plc-count"),
-            &[count, &MAX_CHANNELS.to_string()]),
+            words(key!("error-part-plc-count"), &[count, &MAX_CHANNELS.to_string()]),
         ),
     }
     if !kind.is_empty() && count.is_empty() {
@@ -298,8 +299,7 @@ pub(crate) fn check_plc(rows: &PlcRows) -> Vec<DraftMessage> {
         }
         _ => say(
             "count2",
-            words(key!("error-part-plc-count"),
-            &[count2, &MAX_CHANNELS.to_string()]),
+            words(key!("error-part-plc-count"), &[count2, &MAX_CHANNELS.to_string()]),
         ),
     }
     if !kind2.is_empty() && count2.is_empty() {
@@ -315,8 +315,7 @@ pub(crate) fn check_plc(rows: &PlcRows) -> Vec<DraftMessage> {
     if rows.all_channels().is_some_and(|n| n > MAX_CHANNELS) {
         say(
             "count2",
-            words(key!("error-part-plc-count"),
-            &[count2, &MAX_CHANNELS.to_string()]),
+            words(key!("error-part-plc-count"), &[count2, &MAX_CHANNELS.to_string()]),
         );
     }
     let t = rows.data_type.trim();
@@ -338,8 +337,10 @@ pub(crate) fn check_plc(rows: &PlcRows) -> Vec<DraftMessage> {
     } else if rows.supply_pairs().is_none() {
         say(
             "m",
-            words(key!("error-part-plc-supply-pairs"),
-            &[&l_plus.len().to_string(), &m.len().to_string()]),
+            words(
+                key!("error-part-plc-supply-pairs"),
+                &[&l_plus.len().to_string(), &m.len().to_string()],
+            ),
         );
     }
     if let Some(n) = rows.all_channels().filter(|n| (1..=MAX_CHANNELS).contains(n)) {
@@ -350,7 +351,10 @@ pub(crate) fn check_plc(rows: &PlcRows) -> Vec<DraftMessage> {
             for c in 0..n {
                 match channel_pin(&map, c) {
                     None => {
-                        say("pin_of", words(key!("error-part-plc-pin"), &[pattern, &c.to_string()]));
+                        say(
+                            "pin_of",
+                            words(key!("error-part-plc-pin"), &[pattern, &c.to_string()]),
+                        );
                         break;
                     }
                     Some(p) if seen.contains(&p) => {

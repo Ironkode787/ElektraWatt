@@ -790,7 +790,12 @@ fn editors_parse_and_format_on_the_sample() {
         .unwrap();
     assert!(p.value.get("copy").is_some(), "{}", p.value);
     let choices = s.field_choices("device", "parts[0].part", "gen-mcb");
-    assert!(!choices.is_empty() && choices.iter().all(|c| c.text.english().to_lowercase().contains("gen-mcb")));
+    assert!(
+        !choices.is_empty()
+            && choices
+                .iter()
+                .all(|c| c.text.english().to_lowercase().contains("gen-mcb"))
+    );
     let colours = s.field_choices("connection", "overrides.colour", "");
     assert_eq!(colours.first().map(|c| c.text.english()).as_deref(), Some("BK"));
     assert_eq!(colours.last().map(|c| c.text.english()).as_deref(), Some("DBU"));

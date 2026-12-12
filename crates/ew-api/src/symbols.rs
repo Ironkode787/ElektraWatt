@@ -544,7 +544,11 @@ impl SymbolDraft {
         let value = ew_schema::parse_value(text).map_err(input)?;
         let draft = match Self::deserialize(&value) {
             Ok(draft) => draft,
-            Err(e) => return Err(typed_refusal(&value).unwrap_or_else(|| Error::Refused(crate::serde_error_text(&e)))),
+            Err(e) => {
+                return Err(
+                    typed_refusal(&value).unwrap_or_else(|| Error::Refused(crate::serde_error_text(&e)))
+                );
+            }
         };
         if draft.format != FORMAT {
             return Err(Error::Refused(text!("symbol-input-version")));
@@ -951,8 +955,7 @@ impl SymbolDraft {
         }
         doc["grid"] = json!(grid);
         let mut out = self.clone();
-        out.symbol =
-            serde_json::from_value(doc).map_err(|e| Error::Refused(crate::serde_error_text(&e)))?;
+        out.symbol = serde_json::from_value(doc).map_err(|e| Error::Refused(crate::serde_error_text(&e)))?;
         let suffix = if grid == units::Grid::QET_10PX {
             ew_schema::starter::QET10_EDITION.to_owned()
         } else {
@@ -1597,7 +1600,8 @@ mod tests {
         );
         let e = front_door("x.edz", &[17 * 1024 * 1024], || Ok(Vec::new())).unwrap_err();
         assert!(
-            e.to_string().starts_with("input exceeds the input size limit of "),
+            e.to_string()
+                .starts_with("input exceeds the input size limit of "),
             "{e}"
         );
     }

@@ -532,7 +532,10 @@ mod tests {
         row[41] ^= 255;
         assert_eq!(stream(&row, 31, 7, &BTreeMap::new()).unwrap_err(), INVALID);
         row[33..37].copy_from_slice(&u32::MAX.to_le_bytes());
-        assert_eq!(stream(&row, 31, 7, &BTreeMap::new()).unwrap_err(), crate::OVER_MEMBER);
+        assert_eq!(
+            stream(&row, 31, 7, &BTreeMap::new()).unwrap_err(),
+            crate::OVER_MEMBER
+        );
     }
 
     #[test]

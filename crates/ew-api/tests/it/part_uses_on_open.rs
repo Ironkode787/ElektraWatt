@@ -366,7 +366,8 @@ fn a_part_of_ones_own_given_twice_and_listed_again_is_told_apart() {
     );
     // A selection whose devices hold the same uses reads them as one device does.
     let other = Id::<Device>::from_uuid(s.resolve_reference("tag:-101F1").expect("-101F1"));
-    let same = serde_json::to_value(&s.query().devices().get(device).expect("-102F1").parts).expect("its uses");
+    let same =
+        serde_json::to_value(&s.query().devices().get(device).expect("-102F1").parts).expect("its uses");
     common::run_cmd(
         &mut s,
         "fields.set",

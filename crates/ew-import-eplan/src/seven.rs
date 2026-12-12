@@ -244,7 +244,12 @@ fn streams<'a>(r: &mut Bytes<'a>, max_unpack: u64, input: usize) -> Result<Strea
             for _ in 0..f.coders.len() {
                 let size = r.number()?;
                 if size > max_unpack {
-                    return Err(if max_unpack == MAX_FILE { OVER_MEMBER } else { OVER_TOTAL }.into());
+                    return Err(if max_unpack == MAX_FILE {
+                        OVER_MEMBER
+                    } else {
+                        OVER_TOTAL
+                    }
+                    .into());
                 }
                 f.sizes.push(size);
             }

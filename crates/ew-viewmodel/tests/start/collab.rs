@@ -895,19 +895,35 @@ fn a_project_for_a_newer_reader_says_which_format_it_needs() {
     std::fs::write(dir.join("manifest.json"), &newer).unwrap();
     let mut s = shell(&tmp);
     let said = |s: &mut ShellModel| {
-        let failed = s.dispatch("file.open", &json!({ "dir": dir.to_string_lossy(), "read_only": true }));
+        let failed = s.dispatch(
+            "file.open",
+            &json!({ "dir": dir.to_string_lossy(), "read_only": true }),
+        );
         let Outcome::Failed { message } = failed else {
             panic!("{failed:?}");
         };
         message
     };
     let english = said(&mut s);
-    assert!(english.contains("it needs a version of ElektraWatt that reads the format 9.0 or newer"), "{english}");
+    assert!(
+        english.contains("it needs a version of ElektraWatt that reads the format 9.0 or newer"),
+        "{english}"
+    );
     done(&mut s, "view.language", json!({"value": "nl"}));
     let dutch = said(&mut s);
-    assert!(dutch.contains("het heeft een versie van ElektraWatt nodig die het formaat 9.0 of nieuwer leest"), "{dutch}");
+    assert!(
+        dutch.contains("het heeft een versie van ElektraWatt nodig die het formaat 9.0 of nieuwer leest"),
+        "{dutch}"
+    );
     done(&mut s, "view.language", json!({"value": "en"}));
-    std::fs::write(dir.join("manifest.json"), newer.replace("\"min_reader\": \"9.0\"", "\"min_reader\": \"x\"")).unwrap();
+    std::fs::write(
+        dir.join("manifest.json"),
+        newer.replace("\"min_reader\": \"9.0\"", "\"min_reader\": \"x\""),
+    )
+    .unwrap();
     let stamps = said(&mut s);
-    assert!(stamps.contains("its format stamps in manifest.json cannot be read"), "{stamps}");
+    assert!(
+        stamps.contains("its format stamps in manifest.json cannot be read"),
+        "{stamps}"
+    );
 }

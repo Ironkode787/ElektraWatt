@@ -258,7 +258,10 @@ fn f55_offers_the_same_function_first() {
     assert!(mcb.library.is_some(), "{:?}", mcb.library);
     // The catalogue part names its library.
     let fx = offer(&offers, "FX-MCB-1PN");
-    assert_eq!(fx.library.as_ref().map(|l| l.1.english()), Some("Fixture parts".to_owned()));
+    assert_eq!(
+        fx.library.as_ref().map(|l| l.1.english()),
+        Some("Fixture parts".to_owned())
+    );
     // Only parts that fit hides `other`.
     let fits = s.part_offers(&PartOfferQuery {
         fits_only: true,

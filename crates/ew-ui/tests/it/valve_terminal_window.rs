@@ -728,7 +728,10 @@ fn a_terminals_menu_lists_its_positions_from_the_body() {
     }]
     .description;
     assert!(
-        card.card.functions.iter().any(|(k, _)| &ew_viewmodel::strings::render(k) == words),
+        card.card
+            .functions
+            .iter()
+            .any(|(k, _)| &ew_viewmodel::strings::render(k) == words),
         "{:?}",
         card.card.functions
     );

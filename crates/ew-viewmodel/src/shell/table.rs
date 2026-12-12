@@ -486,9 +486,12 @@ impl Frame {
             }
             Err(StripEditError::Invalid(message)) => CellValue::Invalid(message),
             Err(StripEditError::Command(e)) => CellValue::Invalid(error_text(&e)),
-            Err(StripEditError::Ambiguous(choices)) => {
-                CellValue::Ambiguous(choices.into_iter().map(|c| (strings::render(&c.text), c.value)).collect())
-            }
+            Err(StripEditError::Ambiguous(choices)) => CellValue::Ambiguous(
+                choices
+                    .into_iter()
+                    .map(|c| (strings::render(&c.text), c.value))
+                    .collect(),
+            ),
         }
     }
 

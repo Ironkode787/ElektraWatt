@@ -2030,7 +2030,11 @@ fn about_facts(d: &ew_viewmodel::ew_api::PartSheet) -> Vec<(&'static str, String
         let functions = if d.functions.is_empty() {
             strings::text(key!("part-none")).to_owned()
         } else {
-            d.functions.iter().map(strings::render).collect::<Vec<_>>().join(", ")
+            d.functions
+                .iter()
+                .map(strings::render)
+                .collect::<Vec<_>>()
+                .join(", ")
         };
         out.push((strings::text(key!("part-field-functions")), functions));
     }

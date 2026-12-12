@@ -654,7 +654,12 @@ impl Area<State> {
                     let row = rows.node(cursor).key.clone();
                     let items = choices
                         .into_iter()
-                        .map(|c| (strings::render(&c.text), c.value.as_str().unwrap_or_default().to_owned()))
+                        .map(|c| {
+                            (
+                                strings::render(&c.text),
+                                c.value.as_str().unwrap_or_default().to_owned(),
+                            )
+                        })
                         .collect();
                     if let Some(m) = self
                         .generic_mut(NavKind::Strips)

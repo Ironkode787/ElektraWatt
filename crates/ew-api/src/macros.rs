@@ -104,7 +104,9 @@ impl std::fmt::Display for MacroError {
         match self {
             MacroError::Copy(e) => write!(f, "{e}"),
             MacroError::Pages(m) => f.write_str(&crate::checks::messages::text(m, "en-GB")),
-            MacroError::Spec { at, message } => write!(f, "{at}: {}", crate::checks::messages::text(message, "en-GB")),
+            MacroError::Spec { at, message } => {
+                write!(f, "{at}: {}", crate::checks::messages::text(message, "en-GB"))
+            }
             MacroError::Library(e) => write!(f, "{e}"),
         }
     }
@@ -246,7 +248,8 @@ impl Session {
         let parse = |ids: &[Uuid]| -> Result<Fragment, MacroError> {
             let copied = self.copy_fragment(ids).map_err(MacroError::Copy)?;
             // The fragment Copy just wrote always reads; a fault of the program if not.
-            let parsed = parse_fragment(&copied.text).map_err(|_| MacroError::Pages(text!("macro-pages-copy")))?;
+            let parsed =
+                parse_fragment(&copied.text).map_err(|_| MacroError::Pages(text!("macro-pages-copy")))?;
             serde_json::from_value(parsed.params).map_err(|e| MacroError::Pages(crate::serde_error_text(&e)))
         };
         let (mut fragment, pages) = match scope {
@@ -547,7 +550,10 @@ impl Session {
         let mut names = BTreeSet::new();
         for (i, var) in spec_in.variables.iter().enumerate() {
             if !names.insert(var.name.as_str()) {
-                return Err(spec(format!("variables/{i}"), text!("macro-spec-variable-twice", var.name.as_str())));
+                return Err(spec(
+                    format!("variables/{i}"),
+                    text!("macro-spec-variable-twice", var.name.as_str()),
+                ));
             }
             for (j, b) in var.bindings.iter().enumerate() {
                 let at = format!("variables/{i}/bindings/{j}");
@@ -574,7 +580,10 @@ impl Session {
                     .iter()
                     .any(|v| v.name.as_str() == inc && v.ty == VarType::Bool);
                 if !ok {
-                    return Err(spec(format!("groups/{i}"), text!("macro-spec-group-include", inc.as_str())));
+                    return Err(spec(
+                        format!("groups/{i}"),
+                        text!("macro-spec-group-include", inc.as_str()),
+                    ));
                 }
             }
         }
@@ -615,14 +624,22 @@ impl Session {
         let mut set_names = BTreeSet::new();
         for (i, set) in spec_in.value_sets.iter().enumerate() {
             if !set_names.insert(set.name.as_str()) {
-                return Err(spec(format!("value_sets/{i}"), text!("macro-spec-set-twice", set.name.as_str())));
+                return Err(spec(
+                    format!("value_sets/{i}"),
+                    text!("macro-spec-set-twice", set.name.as_str()),
+                ));
             }
             for (name, v) in &set.values {
                 let var = spec_in
                     .variables
                     .iter()
                     .find(|x| x.name.as_str() == name)
-                    .ok_or_else(|| spec(format!("value_sets/{i}"), text!("macro-spec-set-variable", name.as_str())))?;
+                    .ok_or_else(|| {
+                        spec(
+                            format!("value_sets/{i}"),
+                            text!("macro-spec-set-variable", name.as_str()),
+                        )
+                    })?;
                 coerce_value(&var.ty, v).map_err(|m| spec(format!("value_sets/{i}/{name}"), m))?;
             }
         }
@@ -644,9 +661,8 @@ impl Session {
             extra: ew_schema::Extra::new(),
         });
         let version = match held {
-            Ok(LibDocument::Macro(c)) => next_minor(&c.version).ok_or_else(|| {
-                spec("version", text!("macro-spec-version", c.version.as_str()))
-            })?,
+            Ok(LibDocument::Macro(c)) => next_minor(&c.version)
+                .ok_or_else(|| spec("version", text!("macro-spec-version", c.version.as_str())))?,
             _ => "1.0.0".to_owned(),
         };
         let copy: Id<MacroDef> = v5::lib_copy_id(target, item);

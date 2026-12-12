@@ -365,9 +365,15 @@ fn supply_marks_placed_in_one_go_ask_their_potential() {
     let shell = d.shell_mut();
     let _ = shell.dispatch("ip.supply_potential", &json!({"row": 0, "voltage": "lots"}));
     let _ = shell.dispatch("ip.supply_apply", &json!({}));
-    assert_eq!(shell.dispatch("view.language", &json!({"value": "nl"})), Outcome::Done);
+    assert_eq!(
+        shell.dispatch("view.language", &json!({"value": "nl"})),
+        Outcome::Done
+    );
     let dutch = shell.supply_panel().and_then(|p| p.error_words());
-    assert_eq!(shell.dispatch("view.language", &json!({"value": "en"})), Outcome::Done);
+    assert_eq!(
+        shell.dispatch("view.language", &json!({"value": "en"})),
+        Outcome::Done
+    );
     assert_eq!(
         dutch.as_deref(),
         Some("L1: “lots” is geen spanning; typ die als 24 V DC, 230 V AC of 24.")

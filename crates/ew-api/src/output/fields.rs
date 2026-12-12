@@ -1193,7 +1193,10 @@ mod tests {
         let rect = json!([[20_000_000, 15_500_000], [80_000_000, 55_500_000]]);
         let shown = format_with(&Comma, &FieldType::Json, &rect);
         assert_eq!(shown, "20; 15,5 mm · 60 × 40 mm");
-        assert_eq!(format_with(&Cx, &FieldType::Json, &rect), "20, 15.5 mm · 60 × 40 mm");
+        assert_eq!(
+            format_with(&Cx, &FieldType::Json, &rect),
+            "20, 15.5 mm · 60 × 40 mm"
+        );
     }
 
     #[test]

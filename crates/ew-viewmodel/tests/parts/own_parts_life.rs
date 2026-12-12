@@ -131,7 +131,10 @@ fn a_cabinet_and_its_plate_made_in_passing_are_his() {
     let dutch = toast(&s);
     done(&mut s, "view.language", json!({"value": "en"}));
     assert_eq!(open(&s), ("EX-CAB-8".to_owned(), Lives::Mine));
-    assert_eq!(dutch, "Artikel EX-CAB-8 staat in het project en in Mijn artikelen.");
+    assert_eq!(
+        dutch,
+        "Artikel EX-CAB-8 staat in het project en in Mijn artikelen."
+    );
     one_row_mine(&mut s, "EX-CAB-8");
     one_row_mine(&mut s, "EX-CAB-8-MP");
     done(&mut s, "parts.find", json!({"text": "EX-CAB-8", "scope": "all"}));

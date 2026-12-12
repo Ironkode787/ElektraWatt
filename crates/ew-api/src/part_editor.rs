@@ -1485,7 +1485,11 @@ impl Session {
                 let held = self.query().parts().contains(Id::from_uuid(draft.copy));
                 if held {
                     let copies = self.closure_docs(std::slice::from_ref(&r)).map_err(|_| {
-                        PartDraftError::Field(message("bus_symbol", key!("error-part-bus-symbol-library"), &[named]))
+                        PartDraftError::Field(message(
+                            "bus_symbol",
+                            key!("error-part-bus-symbol-library"),
+                            &[named],
+                        ))
                     })?;
                     docs.extend(copies.iter().filter_map(|d| serde_json::to_value(d).ok()));
                 }
@@ -1564,8 +1568,7 @@ impl Session {
             copies,
             redraw: self.box_redraws(draft.copy, &draft.original, &part),
         };
-        AnyCommand::of(&cmd)
-            .map_err(|_| PartDraftError::Field(said("part", text!("error-part-internal"))))
+        AnyCommand::of(&cmd).map_err(|_| PartDraftError::Field(said("part", text!("error-part-internal"))))
     }
 
     /// [`Session::part_edit_command`] with what the card shows: the field diff, the devices that use the copy

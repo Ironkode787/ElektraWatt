@@ -5,8 +5,8 @@
 //! Unknown drawable records are reported, never interpreted as successful geometry.
 
 use crate::{
-    Budget, ImportedSymbol, OVER_MEMBER, OVER_XML_ATTRIBUTES, OVER_XML_DEPTH, OVER_XML_NODES, OVER_XML_PER_ELEMENT,
-    OVER_XML_VALUE, Pin,
+    Budget, ImportedSymbol, OVER_MEMBER, OVER_XML_ATTRIBUTES, OVER_XML_DEPTH, OVER_XML_NODES,
+    OVER_XML_PER_ELEMENT, OVER_XML_VALUE, Pin,
 };
 use roxmltree::{Document, Node, ParsingOptions};
 use serde_json::json;

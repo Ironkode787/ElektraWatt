@@ -52,9 +52,7 @@ pub(super) fn route_in_cells(q: &Q, c: Id<Connection>, built: &mut [Built]) {
             .page
             .and_then(|page| q.get::<ew_derive::CellOf>((page, *point)).as_ref().clone());
         *text = cell.map_or_else(
-            || {
-                crate::output::fields::point_text(point.x.0, point.y.0, crate::output::layout_edit::comma(q))
-            },
+            || crate::output::fields::point_text(point.x.0, point.y.0, crate::output::layout_edit::comma(q)),
             |cell| cell.to_string(),
         );
     }

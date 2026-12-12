@@ -244,7 +244,11 @@ fn parts_lines(place: &crate::shell::parts_place_state::PartsPlace, lines: &mut 
     let functions = if d.functions.is_empty() {
         none()
     } else {
-        d.functions.iter().map(strings::render).collect::<Vec<_>>().join(", ")
+        d.functions
+            .iter()
+            .map(strings::render)
+            .collect::<Vec<_>>()
+            .join(", ")
     };
     let cps = if d.pins.is_empty() {
         none()

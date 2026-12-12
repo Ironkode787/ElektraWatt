@@ -655,7 +655,8 @@ impl Session {
             let current = p.cp_pattern.clone();
             let mut pattern = Vec::with_capacity(rows.len());
             for row in &rows {
-                let designation = Ident::from_input(row.name.trim()).map_err(|e| bad(crate::ident_error_text(&e)))?;
+                let designation =
+                    Ident::from_input(row.name.trim()).map_err(|e| bad(crate::ident_error_text(&e)))?;
                 let role = (!row.role.is_empty())
                     .then(|| serde_json::from_value(serde_json::Value::String(row.role.clone())))
                     .transpose()
@@ -678,7 +679,8 @@ impl Session {
                 };
                 pattern.push(cp);
             }
-            p.cp_pattern = ew_schema::KeyedList::from_vec(pattern).map_err(|e| bad(crate::schema_error_text(&e)))?;
+            p.cp_pattern =
+                ew_schema::KeyedList::from_vec(pattern).map_err(|e| bad(crate::schema_error_text(&e)))?;
             let pins: Vec<u16> = p.cp_pattern.iter().map(|c| c.idx).collect();
             if p.function_template.is_empty() {
                 if !pins.is_empty()

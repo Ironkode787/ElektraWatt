@@ -432,7 +432,10 @@ fn parts_open_takes_a_parts_bare_id_and_its_alias() {
         assert_eq!(step(&lines[i])["outcome"], "done", "{}", lines[i]);
     }
     let open = |shell: &ShellModel| {
-        let open = shell.parts_place().and_then(|p| p.sheet.as_ref()).expect("the part");
+        let open = shell
+            .parts_place()
+            .and_then(|p| p.sheet.as_ref())
+            .expect("the part");
         open.sheet.text("part_number").to_owned()
     };
     assert_eq!(open(&shell), number);

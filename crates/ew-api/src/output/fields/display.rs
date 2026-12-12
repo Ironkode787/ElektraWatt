@@ -112,10 +112,10 @@ pub(crate) fn format_with(cx: &dyn DisplayCx, ty: &FieldType, value: &Value) -> 
             |nm| ew_derive::text::mm_sheet_with_unit(i128::from(nm), cx.decimal_comma()),
         ),
         FieldType::Point => match value.as_array().map(Vec::as_slice) {
-            Some([x, y]) => x
-                .as_i64()
-                .zip(y.as_i64())
-                .map_or_else(|| compact_json(value), |(x, y)| point_text(x, y, cx.decimal_comma())),
+            Some([x, y]) => x.as_i64().zip(y.as_i64()).map_or_else(
+                || compact_json(value),
+                |(x, y)| point_text(x, y, cx.decimal_comma()),
+            ),
             _ => compact_json(value),
         },
         FieldType::Date => match value.as_str().map(str::parse::<ew_schema::Date>) {

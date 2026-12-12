@@ -563,7 +563,11 @@ impl Session {
         }
         let bad = |why: crate::Text| PartDraftError::Field(crate::part_editor::said(field, why));
         let names_ok = |s: &str| -> Result<(), crate::Text> {
-            split(s).try_for_each(|n| Ident::from_input(n).map(|_| ()).map_err(|e| crate::ident_error_text(&e)))
+            split(s).try_for_each(|n| {
+                Ident::from_input(n)
+                    .map(|_| ())
+                    .map_err(|e| crate::ident_error_text(&e))
+            })
         };
         let result = if field == "levels" {
             match t.parse::<usize>() {
@@ -571,7 +575,11 @@ impl Session {
                     draft.set_levels(n);
                     Ok(())
                 }
-                _ => Err(bad(text!("error-part-levels", t.to_owned(), MOST_LEVELS.to_string()))),
+                _ => Err(bad(text!(
+                    "error-part-levels",
+                    t.to_owned(),
+                    MOST_LEVELS.to_string()
+                ))),
             }
         } else if let Some(rest) = field.strip_prefix("pieces[") {
             let (i, member) = rest.split_once("].")?;
