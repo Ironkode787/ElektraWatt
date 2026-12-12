@@ -1622,17 +1622,17 @@ fn an_unrouted_wire_says_why_it_is_dashed() {
     );
 }
 
-/// A name the reader of `ip.place` refuses (typed in a script, not in NFC) is not read back by the tool host: the
+/// A name the reader of `ip.place` refuses (typed in a script, with a control character) is not read back by the tool host: the
 /// dwell previews the command as built and the engine refuses it, and the activation is refused with the tool's own
 /// reason, as before the read-backs were typed.
 #[test]
 fn an_ip_name_the_reader_refuses_goes_to_the_engine() {
-    let tmp = Tmp::new("ip-name-nfc");
+    let tmp = Tmp::new("ip-name-control");
     let mut s = actual_size(&tmp, "103");
     done(&mut s, "tool.ip", json!({}));
     let at = grid_point(&s, (20, 40));
     cursor(&mut s, at);
-    done(&mut s, "ip.name", json!({"text": "Ke\u{301}"}));
+    done(&mut s, "ip.name", json!({"text": "K\u{1}"}));
     let rev = s.revision();
     done(&mut s, "canvas.dwell", json!({"ms": 80}));
     let preview = s.preview_state().expect("a preview");

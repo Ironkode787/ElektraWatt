@@ -283,7 +283,13 @@ and the next Route removes it.
   switch every `Map` in the build to insertion order, is banned by `ci/dep-rules.toml` and guarded by a unit test
  .
 - **Strings are NFC** (ARCH §7.3). A non-NFC string read from disk is normalised in memory, and its file counts as
-  non-canonical, so it is rewritten at the next save; `ew fmt --check` reports it.
+  non-canonical, so it is rewritten at the next save; `ew fmt --check` reports it. A person's text is brought into
+  NFC by the program before any type checks it, and nothing is said (decided 2026-12-12, FT-2543): what is typed or
+  pasted in the window and a command's parameters (`CommandRegistry::resolve`, a script's lines at `ew apply`), and a
+  foreign file's texts (a parts table, a project table read back, a PLC exchange file). An accent written as a
+  character of its own is the same text as the composed one, so it is stored, compared and logged composed, and
+  typing it either way saves the same bytes. What a type refuses for another reason (a control character in an
+  identifier, a text over its limit, measured after normalising) is still refused.
 - **Member order:**
   1. `"$k"`, `"id"`, `"$v"` (per-kind schema version, omitted when 1, §10.2);
   2. known members in **schema declaration order**;

@@ -462,7 +462,10 @@ fn drop_records(fragment: &mut Fragment, dropped: &mut BTreeSet<Uuid>) {
                     .collect();
                 hits.sort_by(|a, b| b.0.cmp(&a.0));
                 for (path, policy) in hits {
-                    match (policy != Policy::Cascade).then(|| cleared(r, &path, policy)).flatten() {
+                    match (policy != Policy::Cascade)
+                        .then(|| cleared(r, &path, policy))
+                        .flatten()
+                    {
                         Some(next) => *r = next,
                         None => {
                             if let Some(id) = id_of(r) {

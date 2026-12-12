@@ -78,6 +78,17 @@ fn params_schema<C: Command>() -> Value {
     schema
 }
 
+/// `params`, the parameters of a command from outside the program's types (a person's text through
+/// [`AnyCommand::named`], a script's line, `ew apply`), with every text in Unicode Normalization Form C (FT-2543): an
+/// accent typed or pasted as a character of its own is the same text as the composed one, so it is taken as the formats
+/// store it, never refused for its form (doc 05 §3.1). The one door of a person's text into a command. An ID, a hash,
+/// base64 bytes and a number are ASCII, which the form leaves as it is, and no command names a file on disk, so only
+/// text changes.
+fn composed(mut params: Value) -> Value {
+    ew_schema::normalize_nfc(&mut params);
+    params
+}
+
 fn parse<C: Command>(params: Value) -> Result<Box<dyn DynCommand>, ew_schema::SchemaError> {
     let cmd: C = ew_schema::from_value_tracked(&params)?;
     Ok(Box::new(cmd))
@@ -160,12 +171,14 @@ impl CommandRegistry {
     }
 
     /// Deserialises an untyped command into the typed command. The name is looked up first (an unknown name is
-    /// [`CmdError::UnknownCommand`] whatever the parameters are), then the size limits of [`crate::check_limits`]
-    /// are applied to the parameter document, then it is read into the command struct, which refuses a wrong
+    /// [`CmdError::UnknownCommand`] whatever the parameters are), then every text of the parameters is brought into
+    /// the composed form ([`composed`]), then the size limits of [`crate::check_limits`] are applied to the parameter
+    /// document (a text's length measured composed), then it is read into the command struct, which refuses a wrong
     /// parameter at the JSON Pointer of the offending value ([`crate::error::params_error`]).
     pub fn resolve(&self, cmd: &AnyCommand) -> Result<Box<dyn DynCommand>, CmdError> {
         let (entry, params) = self.entry_and_params(cmd)?;
         let name = entry.meta.name;
+        let params = composed(params);
         crate::limits::refuse_over_limits(name, &params)?;
         (entry.parse)(params).map_err(|e| crate::error::params_error(name, "", &e))
     }
@@ -276,7 +289,7 @@ impl AnyCommand {
         } else {
             return Ok(None);
         };
-        ew_schema::from_value_tracked(&params)
+        ew_schema::from_value_tracked(&composed(params))
             .map(Some)
             .map_err(|e| crate::error::params_error(C::NAME, "", &e))
     }

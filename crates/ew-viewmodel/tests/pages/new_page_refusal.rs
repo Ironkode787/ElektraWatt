@@ -1,43 +1,24 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! A form hands its text to the command unread: a title the command refuses is shown under the fields of the New page
-//! form, which stays open on it, as the command's own refusal in the window's language.
+//! A form hands its text to the command unread, which reads a person's text composed: a title typed in a decomposed form
+//! is taken.
 
-use crate::common::{Tmp, done, form};
+use crate::common::{Tmp, done};
 use ew_viewmodel::shell::{Mode, Outcome};
-use ew_viewmodel::strings;
 use serde_json::json;
 
-/// A title that is not in normal form (an `e` and its combining acute) is refused by `page.create`, and the refusal
-/// stands under the fields of the open form, not only in a banner.
+/// A title typed in a decomposed form (an `e` and its combining acute) is taken as the composed text (FT-2543): the form
+/// closes and the page bears the composed title.
 #[test]
-fn a_new_page_with_a_title_that_is_not_normalised_is_refused_under_the_fields() {
-    let tmp = Tmp::new("new-page-refusal");
+fn a_new_page_with_a_decomposed_title_takes_it_composed() {
+    let tmp = Tmp::new("new-page-decomposed");
     let mut s = tmp.sample_in(Mode::Gui, true, "101");
     done(&mut s, "page.new", json!({}));
     s.set_form_field("title", "Cafe\u{301}");
-    let Outcome::Failed { message } = s.submit_form() else {
-        panic!("the title is refused");
-    };
-    assert_eq!(
-        message,
-        "Create page: Title: text is not in Unicode Normalization Form C"
+    assert_eq!(s.submit_form(), Outcome::Done);
+    assert!(
+        s.page_rows().iter().any(|r| r.title == "Caf\u{e9}"),
+        "the composed title"
     );
-    assert_eq!(
-        form(&s).error.as_deref(),
-        Some(message.as_str()),
-        "the red line under the fields"
-    );
-    assert!(strings::set_locale("nl"));
-    let nl = s.submit_form();
-    assert!(strings::set_locale("en"));
-    let Outcome::Failed { message: nl } = nl else {
-        panic!("refused again");
-    };
-    assert_eq!(
-        nl,
-        "Pagina maken: Titel: de tekst is niet in Unicode-normalisatievorm C"
-    );
-    assert_eq!(form(&s).error.as_deref(), Some(nl.as_str()));
 }

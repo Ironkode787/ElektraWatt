@@ -82,7 +82,7 @@ devices, terminals, functions, representations, the connectivity tables, PLC and
 colour and size profiles and the panel layout; fluid has no table. The importer never
 repairs a table: a malformed or duplicate row is dropped with EW-IMP-002, a row with an unresolved reference with
 EW-IMP-003, and a position or symbol anchor off the page's connection grid is an EW-IMP-002 error that drops the
-row, never a snap, because the grid rule binds every origin ([06](06-schematic-editor.md) §5.7); a key that is not in NFC is refused with EW-IMP-002 as well. A function is template-origin when its device carries a part whose template declares a function
+row, never a snap, because the grid rule binds every origin ([06](06-schematic-editor.md) §5.7); a key, as every cell, is read in NFC, so a key whose accent the file writes as a character of its own names the same row as the composed one (decided 2026-12-12, FT-2543: such a row was dropped with EW-IMP-002). A function is template-origin when its device carries a part whose template declares a function
 with the same FnDef (and role, if given); the part's CP pattern then defines its CP index space. A
 manufacturer is referenced by its name in a `LibRef`'s `extra.key`.
 

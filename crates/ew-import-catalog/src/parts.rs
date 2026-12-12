@@ -296,6 +296,29 @@ fn caret(version: &str) -> String {
     }
 }
 
+/// `src` with every text in the composed form (NFC, FT-2543): a source's texts are a person's input, so a part number, a
+/// manufacturer or a description whose accent the file writes as a character of its own is placed as the format stores
+/// it, never refused for its form. The one door of every parts source (a table's rows, EPLAN's articles).
+fn composed(src: &PartDraft) -> PartDraft {
+    let mut v = serde_json::json!([src.part_number, src.manufacturer, src.body, src.meta, src.sources]);
+    if !normalize_nfc(&mut v) {
+        return src.clone();
+    }
+    let text = |v: &Value| v.as_str().unwrap_or_default().to_owned();
+    let map = |v: &Value| v.as_object().cloned().unwrap_or_default();
+    PartDraft {
+        line: src.line,
+        part_number: text(&v[0]),
+        manufacturer: text(&v[1]),
+        body: map(&v[2]),
+        meta: map(&v[3]),
+        sources: v[4]
+            .as_array()
+            .map(|a| a.iter().map(text).collect())
+            .unwrap_or_default(),
+    }
+}
+
 /// A cell's text as the format stores text: trimmed, NFC.
 fn clean(s: &str) -> String {
     let mut v = Value::String(s.trim().to_owned());
@@ -1178,6 +1201,7 @@ impl<'a> Placer<'a> {
     }
 
     fn place_with(&mut self, src: &PartDraft, built: Option<(&BTreeMap<Member, String>, &Build<'_>)>) {
+        let src = &composed(src);
         let (line, pn) = (src.line, src.part_number.as_str());
         if pn.trim().is_empty() {
             self.reject(line, "", false, RowRefusal::NoPartNumber);

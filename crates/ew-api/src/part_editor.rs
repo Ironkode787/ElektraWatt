@@ -1165,6 +1165,8 @@ impl Session {
         field: &str,
         text: &str,
     ) -> Result<(), PartDraftError> {
+        // Typed in the window: composed, as the part's file stores it (FT-2543).
+        let text = &*ew_mltext::to_nfc(text);
         let t = text.trim();
         if let Some(m) = crate::part_plc::plc_field(field) {
             let Some(slot) = draft.plc.slot(m).filter(|_| draft.new || draft.own) else {

@@ -85,7 +85,6 @@ import-unknown = Een bevinding van een nieuwere versie van ElektraWatt die deze 
 
 import-tables-column-unknown = onbekende kolom `{ $column }` genegeerd
 import-tables-columns-missing = tabel geweigerd: verplichte kolom(men) ontbreken: { $columns }
-import-tables-row-key-not-nfc = { -dropped } de sleutel staat niet in Unicode NFC (sleutels worden byte voor byte gehasht)
 import-tables-row-key-empty = { -dropped } lege sleutel
 import-tables-row-key-duplicate = { -dropped } dubbele sleutel
 import-tables-findings-capped = { $count } verdere bevindingen zijn niet vermeld (hoogstens { $limit } per import)

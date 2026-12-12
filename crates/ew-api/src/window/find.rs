@@ -259,10 +259,12 @@ impl Matcher {
     /// The matcher of `q`, or why a pattern cannot run: it is too long or does not compile.
     fn new(q: &FindQuery) -> Result<Matcher, FindError> {
         if q.regex {
-            if q.text.chars().count() > MAX_PATTERN {
+            // Composed as the stored texts are, as the plain needle is (FT-2543).
+            let pattern = ew_mltext::to_nfc(&q.text);
+            if pattern.chars().count() > MAX_PATTERN {
                 return Err(FindError::TooLong);
             }
-            regex::RegexBuilder::new(&q.text)
+            regex::RegexBuilder::new(&pattern)
                 .case_insensitive(!q.match_case)
                 .size_limit(1 << 20)
                 .dfa_size_limit(1 << 20)

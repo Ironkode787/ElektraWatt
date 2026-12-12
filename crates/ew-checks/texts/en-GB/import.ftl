@@ -84,7 +84,6 @@ import-unknown = A finding of a newer version of ElektraWatt that this version c
 
 import-tables-column-unknown = unknown column `{ $column }` ignored
 import-tables-columns-missing = table refused: required column(s) missing: { $columns }
-import-tables-row-key-not-nfc = { -dropped } the key is not in Unicode NFC (keys are hashed byte for byte)
 import-tables-row-key-empty = { -dropped } empty key
 import-tables-row-key-duplicate = { -dropped } duplicate key
 import-tables-findings-capped = { $count } further findings were not listed (at most { $limit } per import)

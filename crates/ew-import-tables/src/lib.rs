@@ -49,8 +49,9 @@
 //! ([`ImportError::LimitExceeded`](ew_interop_api::ImportError)). The cell budget bounds the memory of a
 //! table: a cell is an 8-byte span into the input, so a file of commas costs at most 8 bytes per input byte
 //! ([`csv`]). A table that is not of the dialect, or lacks a required column, is refused with EW-IMP-002 and
-//! the import continues. Row-level problems drop the row: EW-IMP-002 for a malformed or duplicate row or a key
-//! that is not in Unicode NFC (keys are hashed byte for byte), EW-IMP-003 for a reference that does not
+//! the import continues. Every cell, a key among them, is read in Unicode NFC (a key is hashed byte for byte in that
+//! form). Row-level problems drop the row: EW-IMP-002 for a malformed or duplicate row, EW-IMP-003 for a reference
+//! that does not
 //! resolve (structural invariants are never relaxed, doc 14 §3.3); a position off the page grid is refused
 //! with EW-IMP-002 (error) and the row is dropped (doc 06 §5.7, doc 14 §9 strict mode). At most
 //! [`MAX_REPORT_ENTRIES`] findings are listed; the rest are counted in one EW-IMP-001 entry.

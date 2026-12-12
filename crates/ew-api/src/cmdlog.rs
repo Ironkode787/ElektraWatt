@@ -192,8 +192,11 @@ impl CmdLog {
             if raw.trim().is_empty() {
                 continue;
             }
-            let value: Value =
+            let mut value: Value =
                 serde_json::from_str(raw).map_err(|e| malformed(line, format!("not JSON: {e}")))?;
+            // A script is a person's text (FT-2543): its references and tag forms are matched, and its commands read,
+            // composed, as the engine reads a command (`CommandRegistry::resolve`).
+            ew_schema::normalize_nfc(&mut value);
             let Value::Object(mut object) = value else {
                 return Err(malformed(line, "a line is a JSON object"));
             };
@@ -391,7 +394,9 @@ impl Session {
     ///
     /// The reason the reference names no record, or more than one, by key (its English the command log's message).
     pub fn resolve_reference(&self, text: &str) -> Result<ew_ids::Uuid, crate::Text> {
-        self.reference_target(text).map(|id| id.as_uuid())
+        // A tag typed in the window matches as the pages print it, composed (FT-2543).
+        self.reference_target(&ew_mltext::to_nfc(text))
+            .map(|id| id.as_uuid())
     }
 
     /// [`Session::resolve_reference`] as the record's ID.

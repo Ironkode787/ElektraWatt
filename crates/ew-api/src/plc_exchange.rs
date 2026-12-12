@@ -664,8 +664,21 @@ fn read_exchange_file(
         let rows =
             read_rows(bytes, SourceFormat::Xlsx, ew_plc::tia::SHEET, &limits).map_err(|e| unreadable(&e))?;
         let image = ew_plc::tia::read_tags(&rows, lang).map_err(PlcExchangeError::TagTable)?;
-        return Ok((image, ExchangeFormat::TiaXlsx, None));
+        return Ok((composed(image), ExchangeFormat::TiaXlsx, None));
     }
     let image = read_aml(bytes, &Limits::default()).map_err(|e| unreadable(&e))?;
-    Ok((image, ExchangeFormat::Aml, None))
+    Ok((composed(image), ExchangeFormat::Aml, None))
+}
+
+/// `image` with every text in the composed form (NFC, FT-2543): a foreign file's texts are a person's input, so a symbol
+/// or a comment whose accent the file writes as a character of its own is compared with the project's, and applied, as
+/// the same text. The image is plain data, so its JSON form is normalised as the loader normalises a file's line.
+fn composed(image: ExchangeImage) -> ExchangeImage {
+    let Ok(mut value) = serde_json::to_value(&image) else {
+        return image;
+    };
+    if !ew_schema::normalize_nfc(&mut value) {
+        return image;
+    }
+    serde_json::from_value(value).unwrap_or(image)
 }

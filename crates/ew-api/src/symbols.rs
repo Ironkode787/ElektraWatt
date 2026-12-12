@@ -510,6 +510,8 @@ impl SymbolDraft {
     /// # Errors
     /// Invalid text in the supplied name or key.
     pub fn new(key: &str, name: &str) -> Result<Self, Error> {
+        // Typed in the window: composed, as the draft's file stores it (FT-2543).
+        let (key, name) = (&*ew_mltext::to_nfc(key), &*ew_mltext::to_nfc(name));
         let reference = reference(DRAFT_LIBRARY, &format!("{key}.function"), "1.0.0");
         let mut meta = json!({"licence": "CC-BY-SA-4.0", "sources": ["original"], "status": "draft"});
         if !key.is_empty() {

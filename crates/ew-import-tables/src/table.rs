@@ -11,7 +11,7 @@ use std::sync::Arc;
 use ew_interop_api::{
     Code, ImportMode, QuickFixProposal, ReportEntry, Say, Severity, SourceLocation, TablesSay,
 };
-use ew_mltext::{Ident, MlText, is_nfc, to_nfc};
+use ew_mltext::{Ident, MlText, to_nfc};
 use ew_schema::{
     ColourCode, ColourSpec, Csa, Date, IecColour, KeyedList, Quantity, TechVal, TechValue, Unit,
 };
@@ -124,9 +124,10 @@ impl Table {
     /// The table `csv`, parsed from `input`, of `file` under `spec` and import `mode`, or `None` when a required
     /// column is missing (reported as EW-IMP-002). Unknown columns are reported (EW-IMP-004) and ignored.
     ///
-    /// Keys are hashed byte for byte (doc 14 §9 strict mode): a row whose `key`
-    /// cell is not in NFC is dropped with EW-IMP-002. Every other cell of a known column is NFC-normalised,
-    /// only when it is not NFC already; the table keeps the input and the spans, so nothing else is copied.
+    /// Every cell of a known column, the `key` among them, is NFC-normalised, only when it is not NFC already (FT-2543): a
+    /// file's texts are a person's input, and a key is hashed byte for byte in its composed form, so a key whose accent
+    /// the file writes as a character of its own names the same row as the composed one. The table keeps the input and
+    /// the spans, so nothing else is copied.
     pub(crate) fn new(
         spec: TableSpec,
         file: &str,
@@ -173,34 +174,14 @@ impl Table {
         }
         let CsvTable {
             ncols,
-            mut lines,
+            lines,
             mut cells,
             mut owned,
             ..
         } = csv;
-        let key_col = columns.get("key").copied();
-        let used: Vec<usize> = columns
-            .values()
-            .copied()
-            .filter(|&i| Some(i) != key_col)
-            .collect();
-        let mut kept = 0usize;
+        let used: Vec<usize> = columns.values().copied().collect();
         for row in 0..lines.len() {
             let base = row * ncols;
-            if let Some(k) = key_col {
-                let key = cell_text(&input, &owned, cells[base + k]);
-                if !is_nfc(key) {
-                    findings.at(
-                        Code::MALFORMED_ITEM,
-                        Severity::Error,
-                        file,
-                        Some(key),
-                        Some(lines[row]),
-                        TablesSay::RowKeyNotNfc,
-                    );
-                    continue;
-                }
-            }
             for &c in &used {
                 let nfc = match to_nfc(cell_text(&input, &owned, cells[base + c])) {
                     Cow::Borrowed(_) => continue,
@@ -209,14 +190,7 @@ impl Table {
                 cells[base + c] = Cell::owned(owned.len(), nfc.len());
                 owned.push_str(&nfc);
             }
-            if kept != row {
-                cells.copy_within(base..base + ncols, kept * ncols);
-                lines[kept] = lines[row];
-            }
-            kept += 1;
         }
-        lines.truncate(kept);
-        cells.truncate(kept * ncols);
         Some(Table {
             file: file.to_owned(),
             columns,
@@ -237,12 +211,6 @@ impl Table {
     /// The rows in file order.
     pub(crate) fn rows(&self) -> impl Iterator<Item = Row<'_>> {
         (0..self.lines.len()).map(move |index| Row { table: self, index })
-    }
-
-    /// The number of rows.
-    #[cfg(test)]
-    pub(crate) fn len(&self) -> usize {
-        self.lines.len()
     }
 }
 
@@ -884,23 +852,16 @@ mod tests {
     }
 
     #[test]
-    fn a_key_that_is_not_nfc_drops_its_row() {
+    fn a_decomposed_key_is_composed_and_keeps_its_row() {
         let mut findings = Findings::default();
-        // Row 2 has a decomposed e-acute key ("e" + U+0301), rows 1 and 3 are fine.
-        let t = table_of("key,name\nA,x\ne\u{301},y\nB,z\n", &mut findings);
+        // Row 2 has a decomposed e-acute key ("e" + U+0301), row 3 a Hangul syllable given as its jamo.
+        let t = table_of(
+            "key,name\nA,x\ne\u{301},y\n\u{1112}\u{1161}\u{11ab},z\n",
+            &mut findings,
+        );
         let keys: Vec<(&str, u32)> = t.rows().map(|r| (r.key(), r.line())).collect();
-        assert_eq!(keys, [("A", 2), ("B", 4)]);
-        assert_eq!(t.len(), 2);
-        let entries = findings.finish();
-        assert_eq!(entries.len(), 1);
-        let e = &entries[0];
-        assert_eq!(e.code, Code::MALFORMED_ITEM);
-        assert_eq!(e.severity, Severity::Error);
-        assert_eq!(e.say, Say::from(TablesSay::RowKeyNotNfc));
-        let loc = e.location.as_ref().unwrap();
-        assert_eq!(loc.file, "t.csv");
-        assert_eq!(loc.item.as_deref(), Some("e\u{301}"));
-        assert_eq!(loc.line, Some(3));
+        assert_eq!(keys, [("A", 2), ("\u{e9}", 3), ("\u{d55c}", 4)]);
+        assert!(findings.finish().is_empty());
     }
 
     #[test]
@@ -920,20 +881,6 @@ mod tests {
         assert!(findings.finish().is_empty());
         // Only the decomposed cell went to the side buffer.
         assert_eq!(t.owned, "\u{e9}");
-    }
-
-    #[test]
-    fn dropped_rows_do_not_shift_the_cells_of_the_rows_after_them() {
-        let mut findings = Findings::default();
-        let t = table_of(
-            "key,name\ne\u{301},a\nB,b\ne\u{301}2,c\nC,\"d\"\"d\"\n",
-            &mut findings,
-        );
-        let rows: Vec<(&str, &str, u32)> = t
-            .rows()
-            .map(|r| (r.key(), r.get("name").unwrap(), r.line()))
-            .collect();
-        assert_eq!(rows, [("B", "b", 3), ("C", "d\"d", 5)]);
     }
 
     /// A cross-section cell reads as the window's fields read one (FT-2544): mm², AWG and kcmil, a gauge that is none

@@ -831,8 +831,6 @@ says! {
         ColumnUnknown { column } = "tables-column-unknown",
         /// A table is refused: columns it requires are missing (`columns` joined by commas).
         ColumnsMissing { columns } = "tables-columns-missing",
-        /// A row is dropped: its key is not in Unicode NFC.
-        RowKeyNotNfc = "tables-row-key-not-nfc",
         /// A row is dropped: its key is empty.
         RowKeyEmpty = "tables-row-key-empty",
         /// A row is dropped: its key is used by an earlier row.

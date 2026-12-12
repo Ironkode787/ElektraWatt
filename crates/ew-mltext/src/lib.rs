@@ -21,7 +21,9 @@
 //! Deserialisation is strict: non-NFC text, a non-canonical, unsorted or duplicate language key, an empty
 //! language string or language object, and an identifier with surrounding white space are all rejected.
 //! Setters and [`Ident::from_input`] normalise instead, and [`LangTag::parse_lenient`] reads EPLAN's
-//! `de_DE` spelling for importers. Omitting the empty default text is the record writer's job
+//! `de_DE` spelling for importers. A person's text is never refused for its form: the reader of a command's
+//! parameters, a script's lines and the foreign imports bring every text into NFC ([`to_nfc`]) before a type of this
+//! crate reads it (doc 05 §3.1, FT-2543), so [`TextError::NotNfc`] is met only where a file is read as it is. Omitting the empty default text is the record writer's job
 //! (`ew-schema`); [`MlText::is_empty`] serves its `skip_serializing_if`.
 //!
 //! # What is not persisted

@@ -49,10 +49,7 @@ fn assert_in_words(s: &mut Session, name: &str, params: Value, nl: &str, en: &st
     );
 }
 
-const NOT_NFC: (&str, &str) = (
-    "de tekst is niet in Unicode-normalisatievorm C",
-    "text is not in Unicode Normalization Form C",
-);
+const NOT_CANONICAL: (&str, &str) = ("de taalcode is niet canoniek", "language tag is not canonical");
 const CONTROL: (&str, &str) = (
     "de identificatie bevat een stuurteken",
     "identifier contains a control character",
@@ -71,15 +68,18 @@ fn page_create_refusal(title: Value, lang: &str) -> (String, String) {
     }
 }
 
-/// A page title that is not in Unicode normalisation form C is refused at the title in the words of the text's own
-/// error, in either language, not in the reader's English.
+/// A page title a type of ours refuses is refused at the title in the words of the text's own error, in either
+/// language, not in the reader's English; one in a decomposed Unicode form is taken composed (FT-2543).
 #[test]
-fn a_page_title_that_is_not_nfc_is_refused_in_the_words_of_its_error() {
-    let (path, nl) = page_create_refusal(json!("e\u{301}"), "nl-NL");
+fn a_page_title_refused_by_its_type_is_refused_in_the_words_of_its_error() {
+    let decomposed = AnyCommand {
+        name: "page.create".into(),
+        params: json!({"section": "00000000-0000-7000-8000-000000000001", "number": 1, "title": "e\u{301}"}),
+    };
+    assert!(CommandRegistry::builtin().resolve(&decomposed).is_ok());
+    let (path, en) = page_create_refusal(json!({"nl_NL": "x"}), "en-GB");
     assert_eq!(path, "/title");
-    assert!(nl.contains(NOT_NFC.0) && !nl.contains("lezer"), "{nl}");
-    let (_, en) = page_create_refusal(json!("e\u{301}"), "en-GB");
-    assert!(en.contains(NOT_NFC.1) && !en.contains("the reader says"), "{en}");
+    assert!(en.contains(NOT_CANONICAL.1) && !en.contains("the reader says"), "{en}");
     // Each reason of a text is worded alike: a language that is no tag, one that is no canonical tag, a language without
     // text, a text without a language.
     for (title, nl) in [
@@ -121,8 +121,8 @@ fn an_id_that_is_no_id_is_refused_in_the_words_of_its_error() {
 }
 
 /// Properties: a text typed into a row is set by `fields.set`, which reads the whole record again untracked. A function
-/// text and an identifier that a type of ours refuses are worded by their errors, the one in a decomposed form (an `e`
-/// and its combining accent) and the other with a control character, in either language.
+/// text and an identifier that a type of ours refuses are worded by their errors, the one with a language that is no
+/// canonical tag and the other with a control character, in either language.
 #[test]
 fn a_properties_row_refused_by_its_type_is_worded_by_its_error() {
     let mut s = common::sample_without_ways();
@@ -133,32 +133,26 @@ fn a_properties_row_refused_by_its_type_is_worded_by_its_error() {
         .next()
         .map(|(id, _)| id.as_uuid().to_string())
         .expect("a device");
-    let set = |path: &str, value: &str| json!({"kind": "device", "targets": [device.clone()], "path": path, "value": value});
+    let set = |path: &str, value: Value| json!({"kind": "device", "targets": [device.clone()], "path": path, "value": value});
+    let foreign = || json!({"nl_NL": "Cafe"});
     assert_in_words(
         &mut s,
         "fields.set",
-        set("function_text", "Cafe\u{301}"),
-        NOT_NFC.0,
-        NOT_NFC.1,
+        set("function_text", foreign()),
+        NOT_CANONICAL.0,
+        NOT_CANONICAL.1,
     );
     // The row is the place: the refusal names no other ("op "De parameters"" was the empty place of the value read).
     for (lang, at) in [("nl-NL", " op \""), ("en-GB", " at \"")] {
-        let (_, words) = refusal(&mut s, "fields.set", set("function_text", "Cafe\u{301}"), lang);
+        let (_, words) = refusal(&mut s, "fields.set", set("function_text", foreign()), lang);
         assert!(!words.contains(at), "{words}");
     }
     assert_in_words(
         &mut s,
         "fields.set",
-        set("process_tag", "a\tb"),
+        set("process_tag", json!("a\tb")),
         CONTROL.0,
         CONTROL.1,
-    );
-    assert_in_words(
-        &mut s,
-        "fields.set",
-        set("process_tag", "e\u{301}"),
-        NOT_NFC.0,
-        NOT_NFC.1,
     );
 }
 
@@ -222,11 +216,17 @@ fn a_revision_note_refused_by_its_type_is_worded_by_its_error() {
         .next()
         .map(|(id, _)| id.as_uuid().to_string())
         .expect("a page");
-    let note = |description: &str| {
+    let note = |description: Value| {
         json!({"kind": "revision", "targets": [revision.clone()], "path": "page_notes",
             "value": [{"page": page.clone(), "description": description}]})
     };
-    assert_in_words(&mut s, "fields.set", note("Cafe\u{301}"), NOT_NFC.0, NOT_NFC.1);
+    assert_in_words(
+        &mut s,
+        "fields.set",
+        note(json!({"nl_NL": "Cafe"})),
+        NOT_CANONICAL.0,
+        NOT_CANONICAL.1,
+    );
 }
 
 /// A part's field is typed into its sheet, which normalises a text on input (a decomposed form is taken as its
