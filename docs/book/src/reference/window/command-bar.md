@@ -129,7 +129,7 @@ project without one opens Report block… on it. Where parts have no order numbe
 it opens on In this project with only the parts that lack an order number, the first of them open at its Order
 number.
 
-### Wire colour & size table…
+### Wire colours and sizes…
 
 Shows the project's wire colour and size table: which colour and cross section each kind of wire gets, from the
 project's colour and size profiles. A project made from a company standard with a profile has it on a page of its own

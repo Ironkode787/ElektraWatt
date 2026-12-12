@@ -115,9 +115,9 @@ standard wire tables directly from those profiles so you never type the rows by 
   standard note below them.
 
 A project made from a company standard with a colour or size profile has the tables on a page of their own, page 3,
-after the table of contents (the reports step of the wizard lists it). **Output ▸ Lists ▸ Wire colour & size table…**
-shows them. A project without them asks where to place them (or right-click the cover page and choose **Wire colour &
-size table…**):
+after the table of contents (the reports step of the wizard lists it). **Output ▸ Lists ▸ Wire colours and sizes…**
+shows them. A project without them asks where to place them (or right-click the cover page and choose **Wire colours
+and sizes…**):
 
 - **On the cover page**: choose **Cover page** and press **Create**; EW draws the three formatted tables and note on
   the front page.

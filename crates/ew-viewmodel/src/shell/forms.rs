@@ -159,7 +159,7 @@ impl FormDialog {
     }
 
     /// Whether the field `field` shows for what the form holds now: Label file…'s Delimiter for a CSV only;
-    /// Wire colour & size table's First folio for a separate page only; New page…'s section, place, grid and structure
+    /// Wire colours and sizes…' First folio for a separate page only; New page…'s section, place, grid and structure
     /// for a page only, not for a list (a list's pages are in the section that holds its folio); every other field
     /// always.
     pub fn shows(&self, field: &str) -> bool {

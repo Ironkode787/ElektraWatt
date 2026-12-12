@@ -555,7 +555,7 @@ static REPORT_NEW: Spec = Spec {
     ],
 };
 
-/// Output ▸ Reports ▸ Wire colour & size table… (`report_block.wire_standard`).
+/// Output ▸ Lists ▸ Wire colours and sizes… (`report_block.wire_standard`).
 static WIRE_STANDARD: Spec = Spec {
     action: "report_block.wire_standard",
     title_key: key!("report-wire-standard-title"),

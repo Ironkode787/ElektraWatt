@@ -110,7 +110,7 @@ and Size steps turn the example to the wire colour and size table; Frame and Num
 profile: on a page of its own at folio 3, after the table of contents (the basic project has no cover page, and a project
 made from it without its pages keeps its blocks, not what a page holds, so the cover is no place for it); a standard
 with neither profile holds no table, and the example's table says so. In a project one command, Output ▸ Lists ▸ Wire
-colour & size table…, places one where the project has none: on a page of its own, or on the cover page where the
+colours and sizes…, places one where the project has none: on a page of its own, or on the cover page where the
 project has one with room; where the project holds it already, the command goes to its page and says where it is
 instead of making a second. A project opened is never given one by itself. **The sections keep clear of the other
 pages**, judged in the step from the one plan Create builds from (`Draft::plan`: the pages of the built-in project the
