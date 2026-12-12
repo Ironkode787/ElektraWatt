@@ -403,7 +403,14 @@ impl Whole {
             && self.canvas_takes_tab()
             && !self.canvas_steps(step)
         {
-            return (if step > 0 { "ui.focus_next" } else { "ui.focus_previous" }, Value::Null);
+            return (
+                if step > 0 {
+                    "ui.focus_next"
+                } else {
+                    "ui.focus_previous"
+                },
+                Value::Null,
+            );
         }
         // Replace all's keys in the find pane apply its open replace card.
         if action == "find.replace_all"

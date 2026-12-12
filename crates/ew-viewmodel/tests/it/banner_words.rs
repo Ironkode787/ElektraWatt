@@ -36,7 +36,11 @@ fn a_banner_that_is_up_changes_its_words_with_the_language() {
     assert_eq!(english, strings::text(key!("banner-settings-write")));
     done(&mut s, "view.language", json!({"value": "nl"}));
     let dutch = s.banner().map(str::to_owned).expect("the banner stands");
-    assert_eq!(dutch, strings::text(key!("banner-settings-write")), "worded in the new language");
+    assert_eq!(
+        dutch,
+        strings::text(key!("banner-settings-write")),
+        "worded in the new language"
+    );
     assert_ne!(dutch, english);
     // A refusal's banner, worded as a sentence of its own.
     s.dismiss_banner();
@@ -48,7 +52,10 @@ fn a_banner_that_is_up_changes_its_words_with_the_language() {
     assert!(matches!(out, Outcome::Refused { .. }));
     let refused_nl = s.banner().map(str::to_owned).expect("the refusal's banner");
     done(&mut s, "view.language", json!({"value": "en"}));
-    let refused_en = s.banner().map(str::to_owned).expect("the refusal's banner stands");
+    let refused_en = s
+        .banner()
+        .map(str::to_owned)
+        .expect("the refusal's banner stands");
     assert_ne!(refused_nl, refused_en, "{refused_nl} / {refused_en}");
     assert_eq!(
         refused_en,

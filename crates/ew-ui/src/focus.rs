@@ -75,7 +75,10 @@ pub(crate) fn pane(ui: &Ui, shell: &ShellModel, focus: Focus, node: &Response) {
     if node.has_focus() && shell.focus() == Some(focus) && shell.dialog().is_none() && visible(ui.ctx()) {
         let t = components::tokens(ui);
         ui.ctx()
-            .layer_painter(egui::LayerId::new(egui::Order::Middle, Id::unique("focus-pane-ring")))
+            .layer_painter(egui::LayerId::new(
+                egui::Order::Middle,
+                Id::unique("focus-pane-ring"),
+            ))
             .rect_stroke(
                 node.rect,
                 crate::theme::radius(t.radius_sm),
@@ -130,13 +133,16 @@ fn ring_the_rest(ctx: &Context, now: Option<Id>, panes: &Panes) {
         return;
     };
     let t = crate::theme::current(ctx);
-    ctx.layer_painter(egui::LayerId::new(egui::Order::Foreground, Id::unique("focus-ring")))
-        .rect_stroke(
-            rect.expand(1.0),
-            crate::theme::radius(t.radius_sm + 1.0),
-            crate::theme::stroke(t.focus_width, t.focus),
-            egui::StrokeKind::Outside,
-        );
+    ctx.layer_painter(egui::LayerId::new(
+        egui::Order::Foreground,
+        Id::unique("focus-ring"),
+    ))
+    .rect_stroke(
+        rect.expand(1.0),
+        crate::theme::radius(t.radius_sm + 1.0),
+        crate::theme::stroke(t.focus_width, t.focus),
+        egui::StrokeKind::Outside,
+    );
 }
 
 /// The frame's end: when egui's focus came to a widget since the frame before, and the widget lies in a pane that is
@@ -152,25 +158,28 @@ pub(crate) fn reconcile(ctx: &Context, shell: &ShellModel, events: &mut Vec<Even
     });
     let now = ctx.memory(|m| m.focused());
     ring_the_rest(ctx, now, &panes);
-    let before = ctx.data_mut(|d| {
-        let before = d.get_temp::<Option<Id>>(landed_key()).flatten();
-        d.insert_temp(landed_key(), now);
-        before
-    });
+    let landed = |ctx: &Context, id: Option<Id>| ctx.data_mut(|d| d.insert_temp(landed_key(), id));
+    let before = ctx.data(|d| d.get_temp::<Option<Id>>(landed_key())).flatten();
     let Some(id) = now.filter(|id| Some(*id) != before) else {
+        landed(ctx, now);
         return;
     };
     // A dialog, a popup or the palette holds the keys itself, and what it holds is no pane's.
     if shell.dialog().is_some() || shell.palette().is_some() || egui::Popup::is_any_open(ctx) {
+        landed(ctx, now);
         return;
     }
-    let pane = panes.iter().find(|(_, _, node)| *node == Some(id)).or_else(|| {
-        // Reading a widget's response makes it surrender the focus when the pointer pressed elsewhere in this frame
-        // (egui's `get_response`): a field that a click has just given the focus would lose it. A press says where the
-        // person is itself, and the pane it landed in tells the shell, so none is read in its frame.
-        if ctx.input(|i| i.pointer.any_pressed() || i.pointer.any_click()) {
-            return None;
-        }
+    // Reading a widget's response makes it surrender the focus when the pointer pressed elsewhere in this frame
+    // (egui's `get_response`): a field that a click has just given the focus would lose it. So none is read in a frame
+    // of a press: a landing whose pane is found by the widget's place is decided in the frame after, and stays
+    // unrecorded until then.
+    let pressed = ctx.input(|i| i.pointer.any_pressed() || i.pointer.any_click());
+    let by_node = panes.iter().find(|(_, _, node)| *node == Some(id));
+    if by_node.is_none() && pressed {
+        return;
+    }
+    landed(ctx, now);
+    let pane = by_node.or_else(|| {
         // The pane that holds most of the widget (a row at the foot of a list lies partly outside it), the smallest
         // of those that hold it whole.
         let rect = ctx

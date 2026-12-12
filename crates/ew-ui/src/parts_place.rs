@@ -433,29 +433,32 @@ impl PlaceView {
                     }
                     // The message line stands under the scrolling sheet, always in view (doc 16a §6.5): what the last
                     // Save refused, else the newest message of a field.
-                    let foot = open.foot_message().map(|m| ew_viewmodel::shell::parts_place_state::Says {
-                        kind: ew_viewmodel::shell::parts_place_state::SaysKind::Error,
-                        line: m.clone(),
-                        whole: m,
-                    });
+                    let foot = open
+                        .foot_message()
+                        .map(|m| ew_viewmodel::shell::parts_place_state::Says {
+                            kind: ew_viewmodel::shell::parts_place_state::SaysKind::Error,
+                            line: m.clone(),
+                            whole: m,
+                        });
                     let line_h = crate::parts_sheet::message_line_height(ui);
-                    let shown = ui.vertical(|ui| {
-                    let room = (ui.available_height() - line_h - t.space_3).max(t.size_row);
-                    let shown = ScrollArea::vertical()
-                        .id_salt(("parts-sheet", open.opened))
-                        .auto_shrink([false, false])
-                        .max_height(room)
-                        .show(ui, |ui| {
-                            egui::Frame::new()
-                                .inner_margin(egui::Margin {
-                                    right: crate::theme::margin_px(gutter),
-                                    ..egui::Margin::ZERO
-                                })
+                    let shown = ui
+                        .vertical(|ui| {
+                            let room = (ui.available_height() - line_h - t.space_3).max(t.size_row);
+                            let shown = ScrollArea::vertical()
+                                .id_salt(("parts-sheet", open.opened))
+                                .auto_shrink([false, false])
+                                .max_height(room)
                                 .show(ui, |ui| {
-                                    ui.vertical(|ui| {
-                                        heading(ui, shell, place, open, events);
-                                        let mut anchored_top = None;
-                                        let body =
+                                    egui::Frame::new()
+                                        .inner_margin(egui::Margin {
+                                            right: crate::theme::margin_px(gutter),
+                                            ..egui::Margin::ZERO
+                                        })
+                                        .show(ui, |ui| {
+                                            ui.vertical(|ui| {
+                                                heading(ui, shell, place, open, events);
+                                                let mut anchored_top = None;
+                                                let body =
                                         |ui: &mut Ui,
                                          groups: &[Group],
                                          anchored_top: &mut Option<f32>,
@@ -493,58 +496,59 @@ impl PlaceView {
                                                 });
                                             }
                                         };
-                                        // In two columns the groups between two that span both stand side by side, the first
-                                        // half on the left; a group of its own spans both.
-                                        let mut rest = &groups[..];
-                                        while !rest.is_empty() {
-                                            let side = if two {
-                                                rest.iter()
-                                                    .take_while(|g| !spans_both_columns(open, **g))
-                                                    .count()
-                                            } else {
-                                                rest.len()
-                                            };
-                                            let (run, after) = rest.split_at(side.max(1));
-                                            if two && run.len() > 1 {
-                                                let half = run.len().div_ceil(2);
-                                                ui.columns(2, |cols| {
-                                                    body(
-                                                        &mut cols[0],
-                                                        &run[..half],
-                                                        &mut anchored_top,
-                                                        events,
-                                                    );
-                                                    body(
-                                                        &mut cols[1],
-                                                        &run[half..],
-                                                        &mut anchored_top,
-                                                        events,
-                                                    );
+                                                // In two columns the groups between two that span both stand side by side, the first
+                                                // half on the left; a group of its own spans both.
+                                                let mut rest = &groups[..];
+                                                while !rest.is_empty() {
+                                                    let side = if two {
+                                                        rest.iter()
+                                                            .take_while(|g| !spans_both_columns(open, **g))
+                                                            .count()
+                                                    } else {
+                                                        rest.len()
+                                                    };
+                                                    let (run, after) = rest.split_at(side.max(1));
+                                                    if two && run.len() > 1 {
+                                                        let half = run.len().div_ceil(2);
+                                                        ui.columns(2, |cols| {
+                                                            body(
+                                                                &mut cols[0],
+                                                                &run[..half],
+                                                                &mut anchored_top,
+                                                                events,
+                                                            );
+                                                            body(
+                                                                &mut cols[1],
+                                                                &run[half..],
+                                                                &mut anchored_top,
+                                                                events,
+                                                            );
+                                                        });
+                                                    } else {
+                                                        body(ui, run, &mut anchored_top, events);
+                                                    }
+                                                    rest = after;
+                                                }
+                                                // Breathing room past the last group, or runway so a late Contents link can align to the top.
+                                                let pad = anchored_top.map_or(min_pad, |top| {
+                                                    (ui.clip_rect().height() - (ui.cursor().top() - top))
+                                                        .max(min_pad)
                                                 });
-                                            } else {
-                                                body(ui, run, &mut anchored_top, events);
-                                            }
-                                            rest = after;
-                                        }
-                                        // Breathing room past the last group, or runway so a late Contents link can align to the top.
-                                        let pad = anchored_top.map_or(min_pad, |top| {
-                                            (ui.clip_rect().height() - (ui.cursor().top() - top)).max(min_pad)
-                                        });
-                                        ui.add_space(pad);
-                                        keep_in_place(ui, sent, events);
-                                        pad
-                                    })
-                                    .inner
-                                })
-                                .inner
-                        });
-                    // The sheet's one rule for its cells: each whose text the sheet refuses carries the mark.
-                    crate::parts_sheet::mark_cells(ui, &open.sheet, shown.inner_rect);
-                    ui.add_space(t.space_3);
-                    crate::parts_sheet::message_line(ui, foot.as_ref());
-                    shown
-                    })
-                    .inner;
+                                                ui.add_space(pad);
+                                                keep_in_place(ui, sent, events);
+                                                pad
+                                            })
+                                            .inner
+                                        })
+                                        .inner
+                                });
+                            // The sheet's one rule for its cells: each whose text the sheet refuses carries the mark.
+                            crate::parts_sheet::mark_cells(ui, &open.sheet, shown.inner_rect);
+                            ui.add_space(t.space_3);
+                            crate::parts_sheet::message_line(ui, foot.as_ref());
+                            shown
+                        })
+                        .inner;
                     let pad = shown.inner;
                     if scroll_to.is_none()
                         && pad > min_pad

@@ -400,7 +400,10 @@ fn a_contact_between_two_facing_free_cps_proposes_two_connections_and_alt_commit
     let p0 = right_half(&s, (0, 0));
     cursor(&mut s, p0);
     // A ghost with no proposal has nothing for Tab to step: the key is the window's.
-    assert!(!s.canvas_steps(1), "no proposal yet: Tab hands the keyboard to the next pane");
+    assert!(
+        !s.canvas_steps(1),
+        "no proposal yet: Tab hands the keyboard to the next pane"
+    );
     let rel = ghost_cps(&s, p0);
     assert_eq!(rel.len(), 2, "{rel:?}");
     let g = s.canvas().unwrap().page().snapper.page_of_index(1);

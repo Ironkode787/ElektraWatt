@@ -266,7 +266,9 @@ pub(crate) fn bring(ctx: &egui::Context, field: &str) {
 
 /// Scrolls `response`, the field `field`, into view when [`bring`] asked for it (once).
 fn bring_if_asked(ctx: &egui::Context, field: &str, response: &egui::Response) {
-    let asked = ctx.data(|d| d.get_temp::<String>(bring_key())).is_some_and(|f| f == field);
+    let asked = ctx
+        .data(|d| d.get_temp::<String>(bring_key()))
+        .is_some_and(|f| f == field);
     if asked {
         ctx.data_mut(|d| d.remove_temp::<String>(bring_key()));
         response.scroll_to_me(Some(Align::Center));
@@ -278,7 +280,9 @@ fn bring_if_asked(ctx: &egui::Context, field: &str, response: &egui::Response) {
 /// cell, as a field does ([`field_edit`]). `view` is what the scroll area shows: a cell scrolled out of it is not
 /// marked. A request to bring a field into view that no cell answered is dropped.
 pub(crate) fn mark_cells(ui: &mut Ui, sheet: &ew_viewmodel::ew_api::PartSheet, view: egui::Rect) {
-    let cells: Vec<(String, egui::Rect)> = ui.ctx().data_mut(|d| d.remove_temp(cells_key()).unwrap_or_default());
+    let cells: Vec<(String, egui::Rect)> = ui
+        .ctx()
+        .data_mut(|d| d.remove_temp(cells_key()).unwrap_or_default());
     ui.ctx().data_mut(|d| d.remove_temp::<String>(bring_key()));
     let t = theme::current(ui.ctx());
     for (field, rect) in cells {
@@ -299,7 +303,11 @@ pub(crate) fn mark_cells(ui: &mut Ui, sheet: &ew_viewmodel::ew_api::PartSheet, v
             vec2(t.icon_sm, t.icon_sm),
         );
         paint_mark(ui, mark, says.kind);
-        let r = ui.interact(rect, egui::Id::unique(("parts-cell-mark", &field)), Sense::hover());
+        let r = ui.interact(
+            rect,
+            egui::Id::unique(("parts-cell-mark", &field)),
+            Sense::hover(),
+        );
         if r.hovered() {
             crate::components::show_tip(ui.ctx(), egui::containers::Tooltip::for_widget(&r), &says.whole);
         }

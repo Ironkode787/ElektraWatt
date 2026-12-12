@@ -500,7 +500,10 @@ fn one_focus(h: &Harness<'_, App>, after: &str, rings: bool) -> Focus {
         .filter(|(f, _)| *f == focus)
         .map(|(_, rect)| *rect)
         .collect();
-    assert!(!of_focus.is_empty(), "{after}: {focus:?} is no pane on show: {panes:?}");
+    assert!(
+        !of_focus.is_empty(),
+        "{after}: {focus:?} is no pane on show: {panes:?}"
+    );
     let (label, rect) =
         focused(h).unwrap_or_else(|| panic!("{after}: egui holds no focus while the shell's is {focus:?}"));
     assert!(
@@ -617,7 +620,10 @@ fn a_cabinet_page_s_things_are_stepped_from_the_first_to_the_last_and_the_walk_e
         sent.iter().any(|a| a == "ui.focus_previous"),
         "Shift+Tab before the first thing leaves: {sent:?}"
     );
-    assert_eq!(one_focus(&h, "Shift+Tab before the first", true), Focus::StatusBar);
+    assert_eq!(
+        one_focus(&h, "Shift+Tab before the first", true),
+        Focus::StatusBar
+    );
     h.state_mut().shell_mut().shutdown();
 }
 
@@ -735,10 +741,7 @@ fn f6_reaches_the_rail_and_the_status_bar() {
     assert!(ringed(&h, rect), "{rail} shows its ring");
     press(&mut h, Modifiers::NONE, Key::F6);
     settle(&mut h);
-    assert_eq!(
-        h.state().shell().focus(),
-        Some(Focus::StatusBar)
-    );
+    assert_eq!(h.state().shell().focus(), Some(Focus::StatusBar));
     let (field, rect) = focused(&h).expect("a field of the status bar has the keyboard focus");
     assert!(
         rect.top() > h.ctx.content_rect().bottom() - 40.0,

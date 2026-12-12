@@ -78,7 +78,10 @@ impl Banner {
     pub(crate) fn of(key: Key<'_>, args: &[&str]) -> Banner {
         Banner::from(
             key.as_str(),
-            Line::Key(key.as_str().to_owned(), args.iter().map(|a| (*a).to_owned()).collect()),
+            Line::Key(
+                key.as_str().to_owned(),
+                args.iter().map(|a| (*a).to_owned()).collect(),
+            ),
         )
     }
 

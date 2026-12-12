@@ -9,7 +9,7 @@
 
 use crate::support::{self, Tmp, dispatch, settle};
 use egui_kittest::Harness;
-use egui_kittest::kittest::{NodeT as _, Queryable as _};
+use egui_kittest::kittest::Queryable as _;
 use ew_ui::app::App;
 use serde_json::json;
 
@@ -39,8 +39,13 @@ fn identity(number: &str) -> Vec<(String, String)> {
 fn cases() -> Vec<Case> {
     let mut cores = identity("CABLE-24");
     cores.extend(
-        [("cable.cores", "24"), ("cable.csa", "0.75"), ("cable.marking", "own"), ("cable.colour.19", "BR")]
-            .map(|(f, v)| (f.to_owned(), v.to_owned())),
+        [
+            ("cable.cores", "24"),
+            ("cable.csa", "0.75"),
+            ("cable.marking", "own"),
+            ("cable.colour.19", "BR"),
+        ]
+        .map(|(f, v)| (f.to_owned(), v.to_owned())),
     );
     let mut accessories = identity("DEV-ACC");
     accessories.push(("accessories[27].part".to_owned(), "NOPE-X".to_owned()));
@@ -83,9 +88,10 @@ fn a_refused_cell_far_down_a_table_is_on_the_message_line_marked_and_in_view() {
         dispatch(&mut h, "parts.open", json!({}));
         dispatch(&mut h, "parts.new", json!({"start": case.start}));
         settle(&mut h);
-        let (identity, rest): (Vec<_>, Vec<_>) = case.fields.iter().partition(|(f, _)| {
-            f == "manufacturer" || f == "part_number"
-        });
+        let (identity, rest): (Vec<_>, Vec<_>) = case
+            .fields
+            .iter()
+            .partition(|(f, _)| f == "manufacturer" || f == "part_number");
         for (field, value) in identity {
             dispatch(&mut h, "parts.field", json!({"field": field, "value": value}));
         }
@@ -130,7 +136,11 @@ fn a_refused_cell_far_down_a_table_is_on_the_message_line_marked_and_in_view() {
             "{}: the cell {cell:?} is above the message line {line:?}, in the sheet",
             case.name
         );
-        assert!(marked(&h, cell), "{}: the cell {cell:?} carries the error mark", case.name);
+        assert!(
+            marked(&h, cell),
+            "{}: the cell {cell:?} carries the error mark",
+            case.name
+        );
         dispatch(&mut h, "parts.discard", json!({}));
         dispatch(&mut h, "parts.back", json!({}));
         settle(&mut h);

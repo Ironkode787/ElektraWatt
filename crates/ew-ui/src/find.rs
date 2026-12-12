@@ -147,15 +147,7 @@ impl FindPane {
                     let each = ((row - self.buttons - gap * fields) / fields).floor();
                     let width = if each >= least { each } else { row };
                     let name = strings::text(key!("find-text")).to_owned();
-                    let response = Self::field(
-                        ui,
-                        &mut self.text,
-                        &name,
-                        width,
-                        events,
-                        "find.text",
-                        shell,
-                    );
+                    let response = Self::field(ui, &mut self.text, &name, width, events, "find.text", shell);
                     if arrived {
                         response.request_focus();
                     }
