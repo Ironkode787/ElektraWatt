@@ -1109,6 +1109,8 @@ fn new_page_makes_a_list_chosen_as_its_type() {
     assert_eq!(heading(&types[0].0).as_deref(), Some("Pages"));
     assert_eq!(heading(&types[1].0), None, "one heading per group");
     assert!(types.iter().any(|(v, w)| v == "parts_list" && w == "Parts list"));
+    // The table of contents is offered once, as the list that fills itself.
+    assert!(types.iter().any(|(v, _)| v == "toc") && !types.iter().any(|(v, _)| v == "table_of_contents"));
     // The parts list leads the lists; every group stands together, so each heading is shown once.
     assert_eq!(heading("parts_list").as_deref(), Some("Lists"));
     let shown: Vec<String> = types.iter().filter_map(|(v, _)| heading(v)).collect();

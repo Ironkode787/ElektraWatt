@@ -86,17 +86,17 @@ of the company standard being made; then a row per step (its number, its name, a
 one in the Selected state across the column. In the middle the step, 624 wide: its title in `type.display`, its
 sentences, its fields in one column, the Result under them, and the bar at its foot. The Example takes the rest of the
 window, 1032 at 1920 × 1080 and 1672 at 2560 × 1440: a head row with the segmented control Cover page, Wire colours and
-sizes and Schematic page (16a §6.20), and under it the page on `canvas.surround` with `elevation.1`, as the canvas shows a sheet, fitted to the
-pane with `space.6` around it. At 1920 × 1080 the sheet is 984 wide, so the title block a person is setting up can be
-read: the example is the largest thing on the screen because it is what the choices are for.
+sizes and Schematic page (16a §6.20), and under it the page on `canvas.surround` with `elevation.1`, as the canvas
+shows a sheet, fitted to the pane with `space.6` around it. At 1920 × 1080 the sheet is 984 wide, so the title block a
+person is setting up can be read: the example is the largest thing on the screen because it is what the choices are
+for.
 
 Ten steps, numbered 1 to 10 on the screen (the table's step 10 is 1.0, so Review and create shows as 10), each with its
 fields validated as typed (a text a field refuses stays in it with why under it, and Next, Back and the step list
-keep to the step until the field holds a value it takes); the draft `ew.wizard-draft/1` lives in the configuration directory until the wizard finishes;
-the right column, **Example**, renders the cover page, the wire colour and size table (folio 3) and a schematic page (folio 102 of the
-sample project) with the
-current choices on a fork, and never names the sample project: without it, the column is left out rather than saying it
-has nothing to show. **Each step explains itself:** under its title one or two sentences say what it is and what the
+keep to the step until the field holds a value it takes); the draft `ew.wizard-draft/1` lives in the configuration
+directory until the wizard finishes; the right column, **Example**, renders the cover page, the wire colour and size
+table (folio 3) and a schematic page (folio 102 of the sample project) with the current choices on a fork, and never
+names the sample project: without it, the column is left out rather than saying it has nothing to show. **Each step explains itself:** under its title one or two sentences say what it is and what the
 choice changes, and a quieter line says whether and where it can be changed later (Project ▸ Setup ▸ Project properties
 for the colour and size profiles, the numbering and the cross-reference format; Structure node… and Report block… in a
 project; the wizard again for the rest). Under the fields, over a hairline and a `type.label` heading, the **Result**
@@ -109,7 +109,8 @@ and Size steps turn the example to the wire colour and size table; Frame and Num
 **The wire colour and size table** is a block of the standard layout whenever the standard has a colour or a size
 profile: on a page of its own at folio 3, after the table of contents (the basic project has no cover page, and a project
 made from it without its pages keeps its blocks, not what a page holds, so the cover is no place for it); a standard
-with neither profile holds no table, and the example's table says so. In a project one command, Output ▸ Lists ▸ Wire
+with neither profile, or with Report blocks None, holds no table, and the example's table says which of the two it is,
+asking the same list Create makes the blocks from. In a project one command, Output ▸ Lists ▸ Wire
 colours and sizes…, places one where the project has none: on a page of its own, or on the cover page where the
 project has one with room; where the project holds it already, the command goes to its page and says where it is
 instead of making a second. A project opened is never given one by itself. **The sections keep clear of the other
@@ -123,8 +124,8 @@ divider's folio; Report blocks None or a standard without a profile frees the bl
 would bring a block back over a section (a profile, Report blocks) is refused in the same words, which add the step
 the sections are on; a refused choice is not kept (the radio shows the draft's value) and the steps stay free. A
 test runs Create over a spread of sections, Report blocks and profiles and holds that whatever the fields take, Create
-builds: past the fields, what can still stop Create is writing the folder. Choices are
-radio groups; a placeholder is an example value, never the label. The step list marks the steps passed with a check. A
+builds: past the fields, what can still stop Create is writing the folder. Choices are radio groups; a placeholder is
+an example value, never the label. The step list marks the steps passed with a check. A
 bar at the foot of the step holds Close and Start over as Subtle buttons at the left (their tooltips say the choices are
 kept, or put back) and Back (Secondary) and Next or Create the company standard (Primary) at the right; after Create,
 Close. Close with answers in the wizard asks in the bar first: Close keeps the draft for the next time, Back to the

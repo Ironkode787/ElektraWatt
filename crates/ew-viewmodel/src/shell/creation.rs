@@ -898,19 +898,27 @@ impl Frame {
     }
 }
 
+/// The page types a list stands for: New page… offers the list, which fills itself, rather than the page drawn by hand.
+const PAGE_TYPE_LISTS: [(&str, &str); 1] = [("table_of_contents", "toc")];
+
 impl Frame {
     /// New page…'s types in words: the page types, then every list Report block… offers ([`report_kinds`]), each
     /// under its heading (`Frame::form_option_heading`), so that a person makes a list where he makes a page. A page
-    /// type named as a list is offered once, as the list, which fills itself (Table of contents).
+    /// type a list stands for ([`PAGE_TYPE_LISTS`]) is offered once, as the list (Table of contents).
     pub(super) fn page_type_options(&mut self) {
         let lists: Vec<(String, String)> = report_kinds()
             .into_iter()
             .map(|k| (k.to_owned(), report_kind_words(k)))
             .collect();
+        let listed = |t: &str| {
+            PAGE_TYPE_LISTS
+                .iter()
+                .any(|(ty, list)| *ty == t && lists.iter().any(|(k, _)| k == list))
+        };
         let options: Vec<(String, String)> = PAGE_TYPES
             .iter()
+            .filter(|t| !listed(t))
             .map(|t| ((*t).to_owned(), strings::choice_text(t)))
-            .filter(|(_, words)| !lists.iter().any(|(_, list)| list.eq_ignore_ascii_case(words)))
             .chain(lists.iter().cloned())
             .collect();
         if let Some(Dialog::Form(form)) = &mut self.dialog

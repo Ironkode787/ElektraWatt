@@ -344,7 +344,7 @@ fn the_wizards_defaults_reproduce_the_sample_pages_and_a_choice_changes_the_prev
         &[
             ("tools.company_standard", json!({})),
             ("ui.describe", json!({})),
-            // The preview's two pages with the default draft: the sample project's folio 1 and 102.
+            // Two of the preview's pages with the default draft: the sample project's folio 1 and 102.
             ("wizard.set", json!({"field": "preview", "value": "cover"})),
             ("view.snapshot", json!({"path": path(&cover), "dpi": 150})),
             ("wizard.set", json!({"field": "preview", "value": "page"})),
