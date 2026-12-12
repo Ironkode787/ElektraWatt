@@ -87,6 +87,51 @@ fn the_lists_buttons_are_pressable_before_their_lists_exist() {
     }
 }
 
+/// In a project open read-only no button of Lists or Workshop opens a form whose Create would be refused: a button
+/// that makes a list the project lacks says at once that the project is read-only, as Wire colours and sizes… does,
+/// and a form any other button opens is one the project takes.
+#[test]
+fn the_lists_and_workshop_buttons_make_nothing_in_a_read_only_project() {
+    let tmp = Tmp::new("lists-read-only");
+    let mut shell = tmp.empty_shell(Mode::Gui);
+    let dir = tmp.0.join("new.ew");
+    crate::common::make_project(&mut shell, &dir, &[]);
+    done(&mut shell, "file.close", json!({}));
+    done(
+        &mut shell,
+        "file.open",
+        json!({"dir": dir.to_string_lossy(), "read_only": true}),
+    );
+    let read_only = strings::text(key!("reason-read-only"));
+    let buttons = actions::ACTIONS.iter().filter(|m| {
+        m.placement.is_some_and(|p| {
+            matches!(
+                p.group,
+                ew_viewmodel::command_bar::Group::Lists | ew_viewmodel::command_bar::Group::Workshop
+            )
+        })
+    });
+    let mut refused = Vec::new();
+    for meta in buttons {
+        // A greyed button says its own reason in its tooltip.
+        if (meta.enabled)(&shell).is_err() {
+            continue;
+        }
+        let out = shell.dispatch(meta.id, &json!({}));
+        if let Some(ew_viewmodel::shell::Dialog::Form(f)) = shell.dialog() {
+            let action = f.action;
+            let form = actions::find(action).expect("registered");
+            assert_eq!((form.enabled)(&shell), Ok(()), "{} opened {action}", meta.id);
+            done(&mut shell, action, json!({"cancel": true}));
+        }
+        if let ew_viewmodel::shell::Outcome::Refused { reason } = out {
+            assert_eq!(strings::render(&reason), read_only, "{}", meta.id);
+            refused.push(meta.id);
+        }
+    }
+    assert!(refused.contains(&"lists.parts"), "{refused:?}");
+}
+
 /// "the command ends with the BOM's first page fitted in the canvas and its row selected in the page
 /// tree", and "dismiss the earlier export toast". After a PDF export on 102, zoomed in, Parts list shows 901 at the
 /// fit zoom, marks its row (the row cursor on it) and leaves no export toast on screen.

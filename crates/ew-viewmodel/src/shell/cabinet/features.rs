@@ -11,7 +11,7 @@ use serde_json::{Map, Value, json};
 
 use super::State;
 use crate::key;
-use crate::shell::whole::{Area, run_handler};
+use crate::shell::whole::Area;
 use crate::shell::{Mode, Outcome, failed, string_param};
 use crate::strings;
 
@@ -343,20 +343,10 @@ impl Area<State> {
         }
     }
 
-    /// `lists.holes` (Output ▸ Workshop ▸ Hole tables, doc 13 §9): the first page of the project's hole table, else
-    /// Report block… on that kind, whose Create makes it.
+    /// `lists.holes` (Output ▸ Workshop ▸ Hole tables, doc 13 §9): the project's hole table, as every Workshop list
+    /// opens ([`Whole::act_open_list`]).
     pub(crate) fn act_lists_holes(&mut self) -> Outcome {
-        match self.list_folio(&["hole_table"]) {
-            Some(folio) => self.open_list(&folio),
-            None if self.mode == Mode::Gui => {
-                run_handler!(
-                    self,
-                    "report_block.new",
-                    &Map::from_iter([("kind".to_owned(), Value::from("hole_table"))])
-                )
-            }
-            None => Outcome::refused(key!("reason-no-hole-table")),
-        }
+        self.act_open_list("hole_table")
     }
 }
 

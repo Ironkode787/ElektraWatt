@@ -1538,7 +1538,7 @@ impl Whole {
     /// list), `lists.assembly` (the assembly lists), `lists.cut` (the cut list) and `lists.consumables` open the first
     /// page of the project's list of `kind` as `lists.parts` opens the parts list, with a toast that names it and its
     /// page; a project without one opens Report block… on that kind (headless: refused in words, as there is no form to
-    /// open).
+    /// open), and a project open read-only, which cannot take one, is refused at once as Wire colours and sizes… is.
     pub(crate) fn act_open_list(&mut self, kind: &str) -> Outcome {
         let words = strings::in_sentence(&super::creation::report_kind_words(kind));
         match self.list_folio(&[kind]) {
@@ -1552,6 +1552,7 @@ impl Whole {
                 }
                 out
             }
+            None if !self.is_writable() => Outcome::refused(key!("reason-read-only")),
             None if self.mode == Mode::Gui => {
                 self.act_report_block_new(&Map::from_iter([("kind".to_owned(), Value::from(kind))]))
             }

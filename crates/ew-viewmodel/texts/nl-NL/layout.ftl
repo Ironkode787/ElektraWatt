@@ -418,7 +418,6 @@ feature-form-size = Grootte
 feature-form-purpose = Voor
 feature-form-xy = Geef X en Y van het midden van het gat in millimeter vanaf de hoek waarvandaan het vlak gemeten wordt.
 feature-form-size-missing = Geef de grootte van het gat: een diameter voor een gat, M3 tot M8 voor een bevestiging, 16, 22 of 30 voor een ronde uitsparing, M12 tot M63 voor een wartel, breedte × hoogte voor een rechthoekige uitsparing.
-reason-no-hole-table = Het project heeft nog geen gatentabel: voeg er een toe met Rapportblok… (Gatentabel).
 reason-no-glands = Geen kabelwartel van deze kast wacht op plaatsing.
 reason-glands-wrong-surface = Kabelwartels kunnen alleen op een wand-, boven- of ondervlak van een kast worden geplaatst.
 reason-glands-no-cables = Het project bevat nog geen kabels.

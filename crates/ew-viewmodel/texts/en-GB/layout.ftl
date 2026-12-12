@@ -419,7 +419,6 @@ feature-form-size = Size
 feature-form-purpose = For
 feature-form-xy = Give the X and Y of the hole's centre in millimetres from the corner the surface is measured from.
 feature-form-size-missing = Give the hole's size: a diameter for a hole, M3 to M8 for a fixing, 16, 22 or 30 for a round cut-out, M12 to M63 for a gland, width × height for a rectangular cut-out.
-reason-no-hole-table = The project has no hole table yet: add one with Report block… (Hole table).
 reason-no-glands = No cable gland of this cabinet waits to be placed.
 reason-glands-wrong-surface = Cable glands can only be placed on an enclosure wall, top or bottom surface.
 reason-glands-no-cables = The project has no cables yet.
