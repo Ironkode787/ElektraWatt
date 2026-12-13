@@ -414,7 +414,11 @@ placed while another is undrawn says so in its placement toast. A valve placed o
 position (`seat_on_terminal`: a valve of the terminal swaps with the cell's holder through `assembly.attach {swap}`;
 `device.place {replace}` replaces it); every command that changes a position (`assembly.attach`,
 `valve.set_occupancy`, `box.black`, `device.place`) moves the valve's symbols on the box's page into their cells and
-the supply plate into the supply end, their tubes following (`seat_reps`). Only a valve for a terminal is seated
+the supply plate into the supply end, their tubes following (`seat_reps`). `device.place` seats as well on every
+placing of a function of a device the terminal holds, a valve's coil placed on a circuit page too: the box shows
+every valve and the supply, so a valve drawn on no page or a supply whose symbol was deleted is drawn again on the
+terminal's first box drawn as its positions (`ew_derive::first_slotted_box`: the lowest box ID). Only a valve for a
+terminal is seated
 (`fits_terminal`: a valve function and no coil FnDef with a physical CP); anything else dropped in the box stays its
 own. The browser an empty cell opens lists the valves made for a terminal alone (a part that names solenoids and fits),
 the first chosen. The box's menu lists, on a cell, that position, and on its body every position, each under a heading

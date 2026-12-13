@@ -297,8 +297,10 @@ pub struct ConnectHint {
 ///   terminal as `assembly::seat_on_terminal` says (a valve in the cell it is placed in when the terminal is drawn as
 ///   its positions, else at the first free position; a supply plate without one), in the same transaction; any other
 ///   device is left as it is. With `replace`, a held cell's valve or blanking plate is removed for the new valve.
-///   Without `into`, a function of a terminal's valve drawn on a page where the terminal is drawn as its positions
-///   stands in its cell.
+///   Without `into`, a placing of any function of a device a valve terminal holds (a valve's coil as well) seats the
+///   terminal (`assembly::seat_reps`): a valve's symbol on a page where the terminal is drawn as its positions stands
+///   in its cell, and on the terminal's first box drawn as its positions every valve and the supply that are drawn on
+///   no page are drawn again, the terminal without a supply getting a supply function of its own.
 ///
 /// Rejected besides: a missing part copy or template index; a template without exactly one main entry (a device
 /// has one main function); a template FnDef that is neither embedded nor in `copies` (embed it
