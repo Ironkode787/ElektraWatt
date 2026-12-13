@@ -580,7 +580,7 @@ mod tests {
         assert_eq!(text(none), "2 errors · 1 warning · 1 info");
         assert_eq!(
             text(on_101),
-            "1 error · 1 warning · 1 info · 1 pending on this page"
+            "1 error · 1 warning · 1 info · 1 not counted yet on this page"
         );
     }
 

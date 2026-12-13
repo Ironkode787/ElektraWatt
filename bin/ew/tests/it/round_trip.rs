@@ -591,11 +591,11 @@ fn read_only_cells_numbers_and_refusals() {
         format!(
             "-X1021:1.10, Terminal: exported \"1.10\", project \"1.10\", file \"1.1\": applied\n-X1021:1.10, Group: \
              project \"{group}\", file \"Spare\": read-only (edit in the window)\n-X1021:1.10, Potential: project \
-             \"{potential}\", file \"24VDC-9\": read-only (derived)\nEW-IMP-305: Terminal of -X1021:1.10 reads \
+             \"{potential}\", file \"24VDC-9\": read-only (computed)\nEW-IMP-305: Terminal of -X1021:1.10 reads \
              \"1.1\" where the export wrote \"1.10\": a spreadsheet stored the text as a number; \"1.1\" is \
              imported\nEW-IMP-301: Group of -X1021:1.10 is read-only in a round trip (edit in the window): the \
              file's value is not imported\nEW-IMP-301: Potential of -X1021:1.10 is read-only in a round trip \
-             (derived): the file's value is not imported\n1 changed, 0 kept, 0 conflicts, 2 refused, 0 unknown, 0 \
+             (computed): the file's value is not imported\n1 changed, 0 kept, 0 conflicts, 2 refused, 0 unknown, 0 \
              missing; applied in one step; saved\n",
             group = first[5],
             potential = first[7]

@@ -183,7 +183,12 @@ fn a_pages_pending_badge_counts_what_the_status_bar_counts() {
     let bar = count_before(&d, "not counted yet on this page")
         .unwrap_or_else(|| panic!("the status bar's count: {:?}", d.labels()));
     assert!(bar > 0);
-    assert_eq!(count_before(&d, ", not counted yet"), Some(bar), "{:?}", d.labels());
+    assert_eq!(
+        count_before(&d, ", not counted yet"),
+        Some(bar),
+        "{:?}",
+        d.labels()
+    );
     d.shell_mut().shutdown();
 }
 

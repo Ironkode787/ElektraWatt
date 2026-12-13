@@ -243,7 +243,9 @@ fn messages_rows_badges_and_header() {
         .rect();
     assert!(list.expand(0.5).contains_rect(row), "{row:?} inside {list:?}");
     assert!(
-        labels(&h, egui::Role::Label).iter().any(|l| l == "Not counted yet"),
+        labels(&h, egui::Role::Label)
+            .iter()
+            .any(|l| l == "Not counted yet"),
         "the not-counted badge node: {:?}",
         h.query_all_by_label_contains("Not counted")
             .map(|n| (n.accesskit_node().role(), n.accesskit_node().label()))

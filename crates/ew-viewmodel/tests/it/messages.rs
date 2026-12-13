@@ -286,7 +286,7 @@ fn a_new_unpaired_point_on_the_editing_page_is_pending_until_the_tab_moves() {
             .is_some_and(|f| f.pending && f.severity.name() == "error")
     );
     assert!(
-        shown.name.ends_with(", finding, error, pending"),
+        shown.name.ends_with(", finding, error, not counted yet"),
         "{}",
         shown.name
     );
@@ -357,7 +357,11 @@ fn the_toast_the_status_bar_and_the_chip_agree() {
         );
         assert_eq!(count_in(&status, "info", "infos"), c.infos, "{state}: {status}");
         assert_eq!(
-            count_in(&status, "not counted yet on this page", "not counted yet on this page"),
+            count_in(
+                &status,
+                "not counted yet on this page",
+                "not counted yet on this page"
+            ),
             c.pending,
             "{state}: {status}"
         );

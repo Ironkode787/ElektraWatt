@@ -775,7 +775,9 @@ fn the_part_dialog_says_what_replacing_every_terminal_does() {
 #[test]
 fn the_page_bar_counts_the_ways_the_replace_preview_counted() {
     let mut s = common::sample();
-    let (_, doc) = own_part(&s, "EW-GEN-TRM-1", "OWN-TRM-6.2", |d| d["mech"]["width"] = json!(6_200_000));
+    let (_, doc) = own_part(&s, "EW-GEN-TRM-1", "OWN-TRM-6.2", |d| {
+        d["mech"]["width"] = json!(6_200_000)
+    });
     embed(&mut s, vec![doc]);
     let from = held(&s, "EW-GEN-TRM-1");
     let devices: Vec<Uuid> = s.part_users(from).into_iter().map(|(d, _)| d).collect();

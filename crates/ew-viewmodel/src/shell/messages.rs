@@ -1387,7 +1387,7 @@ mod tests {
         // Waived and pending qualify the title; the line keeps the severities.
         assert_eq!(
             check_summary(c(2, 3, 1, 4, 1), None),
-            "Check · 4 waived · 1 pending: 2 errors, 3 warnings, 1 info."
+            "Check · 4 waived · 1 not counted yet: 2 errors, 3 warnings, 1 info."
         );
         assert_eq!(
             check_summary(c(0, 25, 0, 1, 0), None),

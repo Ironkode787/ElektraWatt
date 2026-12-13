@@ -748,7 +748,9 @@ fn a_computed_value_is_never_called_derived() {
             let nl_file = en_dir.join("../nl-NL").join(file.file_name().unwrap());
             let nl = read(&nl_file).map(|t| messages_of(&t)).unwrap_or_default();
             let words = |text: &str| -> Vec<String> {
-                text.split(|c: char| !c.is_alphabetic()).map(str::to_owned).collect()
+                text.split(|c: char| !c.is_alphabetic())
+                    .map(str::to_owned)
+                    .collect()
             };
             for (key, text) in &en {
                 if words(text).iter().any(|w| w == "derived") {
@@ -756,7 +758,9 @@ fn a_computed_value_is_never_called_derived() {
                 }
             }
             for (key, text) in &nl {
-                let inferred = en.get(key).is_some_and(|t| words(t).iter().any(|w| w == "inferred"));
+                let inferred = en
+                    .get(key)
+                    .is_some_and(|t| words(t).iter().any(|w| w == "inferred"));
                 if words(text).iter().any(|w| w.starts_with("afgeleid")) && !inferred {
                     found.push(format!("nl-NL {key} says afgeleid"));
                 }
