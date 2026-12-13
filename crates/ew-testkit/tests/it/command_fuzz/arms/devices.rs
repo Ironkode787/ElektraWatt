@@ -406,7 +406,8 @@ pub(super) fn placed_and_seated(
     use std::collections::BTreeSet;
     move |before, after| {
         let page = typed::<Page>(&page).ok_or("a page ID")?;
-        let device_of = |q: &ew_derive::Q, f: ew_ids::Id<Function>| q.functions().get(f).and_then(|f| f.device);
+        let device_of =
+            |q: &ew_derive::Q, f: ew_ids::Id<Function>| q.functions().get(f).and_then(|f| f.device);
         let new_functions: Vec<ew_ids::Id<Function>> = (after.functions().ids())
             .filter(|f| before.functions().get(*f).is_none())
             .collect();
@@ -431,17 +432,25 @@ pub(super) fn placed_and_seated(
             at = parent(a);
         }
         let of_terminal = |f: ew_ids::Id<Function>| {
-            device_of(after, f).is_some_and(|d| ancestors.contains(&d) || parent(d).is_some_and(|p| ancestors.contains(&p)))
+            device_of(after, f)
+                .is_some_and(|d| ancestors.contains(&d) || parent(d).is_some_and(|p| ancestors.contains(&p)))
         };
         let box_pages: BTreeSet<ew_ids::Id<Page>> = (after.reps().iter())
             .filter(|(_, r)| r.box_.as_ref().is_some_and(|b| b.slots.is_some()))
-            .filter(|(_, r)| (r.functions.iter()).any(|f| device_of(after, *f).is_some_and(|d| ancestors.contains(&d))))
+            .filter(|(_, r)| {
+                (r.functions.iter()).any(|f| device_of(after, *f).is_some_and(|d| ancestors.contains(&d)))
+            })
             .map(|(_, r)| r.page)
             .collect();
-        let drawn: BTreeSet<ew_ids::Id<Function>> =
-            (before.reps().iter()).flat_map(|(_, r)| r.functions.iter().copied()).collect();
+        let drawn: BTreeSet<ew_ids::Id<Function>> = (before.reps().iter())
+            .flat_map(|(_, r)| r.functions.iter().copied())
+            .collect();
         let mut placings = 0;
-        for (id, r) in after.reps().iter().filter(|(id, _)| before.reps().get(*id).is_none()) {
+        for (id, r) in after
+            .reps()
+            .iter()
+            .filter(|(id, _)| before.reps().get(*id).is_none())
+        {
             if r.page == page && r.functions.as_slice() == [function] {
                 placings += 1;
             } else if !(box_pages.contains(&r.page)
@@ -453,10 +462,14 @@ pub(super) fn placed_and_seated(
             }
         }
         if placings != 1 {
-            return Err(format!("{placings} new representations draw the placed function on the page"));
+            return Err(format!(
+                "{placings} new representations draw the placed function on the page"
+            ));
         }
         match (new_functions.iter()).find(|f| **f != function && !of_terminal(**f)) {
-            Some(f) => Err(format!("the new function {f} is no function of the placed device's valve terminal")),
+            Some(f) => Err(format!(
+                "the new function {f} is no function of the placed device's valve terminal"
+            )),
             None => Ok(()),
         }
     }

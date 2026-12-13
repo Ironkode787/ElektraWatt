@@ -2467,7 +2467,8 @@ fn a_placing_on_a_valve_of_a_terminal_whose_supply_is_undrawn_passes_the_law() {
         .find(|(_, r)| {
             r.page == page
                 && r.box_.is_none()
-                && (r.functions.iter()).any(|f| q.functions().get(*f).and_then(|f| f.device) == Some(terminal))
+                && (r.functions.iter())
+                    .any(|f| q.functions().get(*f).and_then(|f| f.device) == Some(terminal))
         })
         .map(|(id, _)| id)
         .expect("the terminal's supply is drawn");
@@ -2488,7 +2489,10 @@ fn a_placing_on_a_valve_of_a_terminal_whose_supply_is_undrawn_passes_the_law() {
     let committed = commit_picked(&mut session, "device.place", |_, c| {
         held.contains(&json(c.params["target"]["existing_function"]["function"].clone()))
     });
-    assert!(committed > 0, "the arm placed a function of a valve the terminal holds");
+    assert!(
+        committed > 0,
+        "the arm placed a function of a valve the terminal holds"
+    );
 }
 
 // ---------------------------------------------------------------------------------------------------------
