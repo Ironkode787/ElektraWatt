@@ -157,10 +157,11 @@ pub struct PartSheet {
     /// The names of the pins the PLC form gave when it last read: those it may take back when its channels change
     /// ([`PartSheet::pins_follow_plc`]); every other pin is the person's.
     pub(crate) formed: Vec<String>,
-    /// The pins a change took away, each with its index and its row of Connection points (its texts and where it
-    /// stood when opened): a pin of the same name that comes back takes them again ([`PartSheet::pins_to_table`]), so
-    /// a count typed digit by digit ("1" on the way to "16") loses nothing.
-    pub(crate) set_aside: Vec<(String, u16, Vec<String>, Option<usize>)>,
+    /// The pins a change took away, each with its index where it is known (a pin of the item opened), and its row of
+    /// Connection points (its texts and where it stood when opened): a pin of the same name that comes back takes them
+    /// again ([`PartSheet::pins_to_table`]), so a count typed digit by digit ("1" on the way to "16") loses nothing,
+    /// on a part saved or never saved.
+    pub(crate) set_aside: Vec<(String, Option<u16>, Vec<String>, Option<usize>)>,
     /// The new pins whose Connection points took the values the pins like them agree on (doc 07 §5.4), which the
     /// table's line names.
     pub taken_over: Vec<String>,

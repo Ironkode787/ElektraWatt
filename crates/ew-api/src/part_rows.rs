@@ -342,7 +342,7 @@ impl PartSheet {
                         let (_, idx, texts, from) = self.set_aside.remove(k);
                         rows.push(texts);
                         // Written over the item it was opened from only where the pin kept its index.
-                        origin.push(from.filter(|o| idx == pin.idx && held.get(*o) == Some(&pin.idx)));
+                        origin.push(from.filter(|o| idx == Some(pin.idx) && held.get(*o) == Some(&pin.idx)));
                     }
                     None => {
                         rows.push(vec![String::new(); t.columns.len()]);
@@ -352,13 +352,15 @@ impl PartSheet {
                 },
             }
         }
+        // Every row of a pin that went is set aside by its name, also one of a pin never saved (no origin, its pin gone):
+        // with the index its pin had where it is still known.
         for (i, row) in t.rows.iter().enumerate().filter(|(i, _)| !used[*i]) {
-            let (Some(name), Some(idx)) = (t.keys.get(i), current[i]) else {
+            let Some(name) = t.keys.get(i) else {
                 continue;
             };
             self.set_aside.retain(|(n, ..)| n != name);
             let from = t.origin.get(i).copied().flatten();
-            self.set_aside.push((name.clone(), idx, row.clone(), from));
+            self.set_aside.push((name.clone(), current[i], row.clone(), from));
         }
         t.keys = pins.iter().map(|p| p.name.clone()).collect();
         t.rows = rows;

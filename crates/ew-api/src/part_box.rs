@@ -384,7 +384,7 @@ impl PartSheet {
         for k in had..self.pins.len() {
             let back = (self.set_aside.iter())
                 .find(|(n, ..)| *n == self.pins[k].name)
-                .map(|(_, idx, ..)| *idx)
+                .and_then(|(_, idx, ..)| *idx)
                 .filter(|idx| !self.pins.iter().any(|p| p.idx == *idx));
             if let Some(idx) = back {
                 self.pins[k].idx = idx;

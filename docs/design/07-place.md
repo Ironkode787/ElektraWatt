@@ -210,10 +210,11 @@ same pins after it.
   a box's: a role never drops a pin a person gave. The pins follow the PLC form as it is typed: a pin of a name the
   part holds keeps its index, what it carries and its clamp values; a pin the form gave and gives no more goes; one
   named anew in the place of one it gave (L+ typed as 24V) is that pin renamed, so what is wired to it stays. A pin
-  the form takes away and gives back (a count typed digit by digit, "1" on the way to "16") is the one it took, with
-  its index and its row of Connection points; a new pin takes, column by column, the values the pins like it agree on
-  (a channel pin the channels', a supply pin the supply's; a terminal's new level the other levels' clamps'), and a
-  line under Connection points names the pins that took them. A card's pins stand as its form numbers them: its
+  the form takes away and gives back (a count typed digit by digit, "1" on the way to "16"; a terminal's levels
+  typed 3, 1, 3) is the one it took, with its index (where the item opened had it) and its row of Connection points,
+  on a part saved or never saved; a new pin takes, column by column, the values the pins like it agree on (a channel
+  pin the channels', a supply pin the supply's; a terminal's new level the other levels' clamps'), and a line under
+  Connection points names the pins that took them. A card's pins stand as its form numbers them: its
   channels, then its supply, then the person's own. What the sheet shows before Save is what Save writes. A network port's sockets are no pins of the box: they stand under Network ports
   (their bus symbol pictured "On a bus page", with Make my own from it…), and a line under the pins says so.
 - *A terminal* is its levels and their clamps: What it is (feed-through, protective earth), Levels (1, 2 or 3), and

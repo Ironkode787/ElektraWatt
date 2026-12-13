@@ -490,6 +490,81 @@ fn the_pins_a_typed_count_takes_and_gives_back_keep_their_rows() {
     assert_eq!(pin_rows(&opened), rows, "the part reads as the sheet showed it");
 }
 
+/// The Up to of each row of `d`'s Connection points by its pin.
+fn up_to(d: &PartSheet) -> Vec<(String, String)> {
+    pin_rows(d)
+        .into_iter()
+        .map(|(n, _, v)| (n, v[1].clone()))
+        .collect()
+}
+
+/// A card never saved, its count typed down and up again ("1" on the way to "16"): every Up to typed on its pins is
+/// there again, none of them taken over from the other channels.
+#[test]
+fn a_count_typed_digit_by_digit_on_a_card_never_saved_keeps_every_typed_value() {
+    let tmp = ew_testdir::Tmp::new("part-pins-unsaved-card");
+    let s = project(&tmp.0);
+    let mut c = sheet(&s, "device", "DI-8-NEW");
+    for (f, v) in [
+        ("plc.role", "module"),
+        ("plc.kind", "di"),
+        ("plc.count", "8"),
+        ("plc.pin_of", "{n+1}"),
+        ("plc.l_plus", "L+"),
+        ("plc.m", "M"),
+    ] {
+        set(&s, &mut c, f, v);
+    }
+    for (row, pin) in c.table("cp_pattern").expect("the pins' table").keys.clone().iter().enumerate() {
+        let max = if pin == "2" { "2.5" } else { "1.5" };
+        set(&s, &mut c, &format!("cp_pattern[{row}].csa_max"), max);
+    }
+    let typed = up_to(&c);
+    for count in ["", "1", "16"] {
+        let _ = s.set_draft_field(&mut c, "plc.count", count);
+    }
+    let now = up_to(&c);
+    for row in &typed {
+        assert!(now.contains(row), "{row:?} in {now:?}");
+    }
+    assert!(!c.taken_over.iter().any(|n| n == "2"), "{:?}", c.taken_over);
+}
+
+/// A terminal never saved, its levels typed 3, then 1, then 3: each level's clamps keep what was typed on them, not
+/// the first level's.
+#[test]
+fn levels_typed_down_and_up_on_a_terminal_never_saved_keep_every_typed_value() {
+    let tmp = ew_testdir::Tmp::new("part-pins-unsaved-levels");
+    let s = project(&tmp.0);
+    let mut t = sheet(&s, "terminal", "T-NEW");
+    set(&s, &mut t, "levels", "3");
+    for (row, max) in ["1.5", "2.5", "4", "6", "10", "16"].into_iter().enumerate() {
+        set(&s, &mut t, &format!("cp_pattern[{row}].csa_max"), max);
+    }
+    let typed = up_to(&t);
+    for levels in ["1", "3"] {
+        set(&s, &mut t, "levels", levels);
+    }
+    assert_eq!(up_to(&t), typed);
+}
+
+/// A saved card whose count grows in the session (8 to 16): a value typed on a pin it gained (12) is there again
+/// after the count is typed down and up.
+#[test]
+fn a_pin_gained_in_the_session_keeps_its_typed_value_through_a_retyped_count() {
+    let mut s = common::new_project(5_418);
+    let mut d = own_card_with_clamps(&mut s);
+    let _ = s.set_draft_field(&mut d, "plc.count", "16");
+    let row = (d.table("cp_pattern").expect("the pins' table").keys.iter())
+        .position(|k| k == "12")
+        .expect("pin 12");
+    set(&s, &mut d, &format!("cp_pattern[{row}].csa_max"), "4");
+    for count in ["", "1", "16"] {
+        let _ = s.set_draft_field(&mut d, "plc.count", count);
+    }
+    assert!(up_to(&d).contains(&("12".to_owned(), "4".to_owned())), "{:?}", up_to(&d));
+}
+
 /// A terminal's new level takes the clamp values its other levels agree on, named as taken over.
 #[test]
 fn a_new_level_takes_the_values_of_the_other_levels() {
