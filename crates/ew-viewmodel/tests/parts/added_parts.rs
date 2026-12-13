@@ -334,6 +334,48 @@ fn parts_json(s: &mut ShellModel, reference: &str) -> serde_json::Value {
     }
 }
 
+/// A selection of two devices whose uses differ names each device's uses as that device alone reads them, in the
+/// window's language: the switch given its own part again as an added part reads "(toegevoegd artikel …)" in Dutch.
+#[test]
+fn a_selection_whose_uses_differ_names_each_device_in_the_windows_language() {
+    use ew_api::output::RowValue;
+    let tmp = Tmp::new("added-parts-varies");
+    let mut s = shell(&tmp);
+    let mut uses = parts_json(&mut s, &format!("tag:{SWITCH}"));
+    let next = (uses.as_array().expect("its uses").iter())
+        .filter_map(|u| u["added"].as_u64())
+        .max()
+        .unwrap_or(0)
+        + 1;
+    let mut added = uses[0].clone();
+    added["added"] = json!(next);
+    uses.as_array_mut().expect("its uses").push(added);
+    done(
+        &mut s,
+        "command.run",
+        json!({"cmd": "fields.set", "params": {"kind": "device", "targets": [{"ref": format!("tag:{SWITCH}")}],
+            "path": "parts", "value": uses}}),
+    );
+    done(&mut s, "view.language", json!({"value": "nl"}));
+    let parts_text = |s: &mut ShellModel, refs: &[&str]| -> RowValue {
+        done(s, "select.set", json!({ "refs": refs }));
+        let sheet = s.property_grid().sheet().expect("a sheet");
+        let (_, row) = ew_viewmodel::properties::find_row(sheet, "device/parts").expect("the Parts row");
+        row.value.clone()
+    };
+    let switch = format!("tag:{SWITCH}");
+    let RowValue::One { text: alone, .. } = parts_text(&mut s, &[&switch]) else {
+        panic!("one device reads one value")
+    };
+    assert!(alone.contains(&format!(" (toegevoegd artikel {next}) × 1")), "{alone}");
+    let RowValue::Varies { texts, .. } = parts_text(&mut s, &[&switch, "tag:-101F1"]) else {
+        panic!("the two devices hold different uses")
+    };
+    assert!(texts.contains(&alone), "{texts:?}");
+    done(&mut s, "view.language", json!({"value": "en"}));
+    s.shutdown();
+}
+
 /// Replace part… on the Part row of use `index` of the device `reference`, picking part `number`.
 fn replace_on_row(s: &mut ShellModel, reference: &str, index: usize, number: &str) -> Outcome {
     let idx = offer_on_row(s, reference, index, number);

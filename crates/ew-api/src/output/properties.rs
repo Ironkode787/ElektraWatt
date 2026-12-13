@@ -224,8 +224,8 @@ pub struct PropRow {
     pub note: Option<crate::Text>,
     /// The value as the program words it, phrases a window renders in its language and joins by
     /// [`PropRow::BETWEEN_WORDS`] (architecture §18: a text stays a text until the window renders it; `value`'s text is
-    /// their English, which the command line prints): a duct's Fill, a placement's Ways, a device's part uses. Empty for
-    /// a value that is no phrase.
+    /// their English, which the command line prints): a duct's Fill, a placement's Ways, a device's part uses. Of a
+    /// value that varies, a phrase whose English is a text of [`RowValue::Varies`]. Empty for a value that is no phrase.
     pub words: Vec<crate::Text>,
 }
 
@@ -997,40 +997,53 @@ fn added_numbers_read_only(built: &mut [Built]) {
 /// The Parts row of a device names each part use as every text names it to a person (`ew_derive::layout::use_name`,
 /// as the Unplaced devices rows do), so that two uses of one part read apart ("A9F78116 (added part 1) × 1"), in the
 /// window's language: a phrase a use, which a window keeps whole; its text is their English. A selection whose
-/// devices hold the same uses reads as one of them does.
+/// devices hold the same uses reads as one of them does. A selection whose devices hold different uses names each
+/// device's uses so too: a phrase a text of [`RowValue::Varies`], whose English is that text.
 fn part_uses_in_words(q: &Q, targets: &[Uuid], built: &mut [Built]) {
-    let Some(device) = targets.first() else {
-        return;
-    };
-    let Some(device) = q
-        .devices()
-        .get(Id::from_uuid(*device))
-        .filter(|d| !d.parts.is_empty())
-    else {
-        return;
-    };
     let Some(b) = built.iter_mut().find(|b| b.row.path == "parts") else {
         return;
     };
-    let RowValue::One { text, .. } = &mut b.row.value else {
-        return;
-    };
-    let times = || crate::Text::bare(crate::TextArg::Plain(" × ".to_owned()));
-    let uses: Vec<crate::Text> = (device.parts.iter())
-        .map(|u| {
+    let plain = |s: &str| crate::Text::bare(crate::TextArg::Plain(s.to_owned()));
+    let uses_of = |id: &Uuid| -> Option<Vec<crate::Text>> {
+        let device = q.devices().get(Id::from_uuid(*id))?;
+        let uses = (device.parts.iter()).map(|u| {
             let name = ew_derive::layout::use_name(q, device, &u.part, u.added);
             let qty = crate::TextArg::Plain(u.qty.to_string());
             crate::Text::bare(ew_l10n::List::new(
                 vec![crate::TextArg::Text(name), qty],
-                times(),
-                times(),
+                plain(" × "),
+                plain(" × "),
             ))
-        })
-        .collect();
-    *text = (uses.iter().map(crate::Text::english))
-        .collect::<Vec<_>>()
-        .join(PropRow::BETWEEN_WORDS);
-    b.row.words = uses;
+        });
+        Some(uses.collect())
+    };
+    match &mut b.row.value {
+        RowValue::One { text, .. } => {
+            let Some(uses) = targets.first().and_then(uses_of).filter(|u| !u.is_empty()) else {
+                return;
+            };
+            *text = (uses.iter().map(crate::Text::english))
+                .collect::<Vec<_>>()
+                .join(PropRow::BETWEEN_WORDS);
+            b.row.words = uses;
+        }
+        RowValue::Varies { texts, .. } => {
+            let mut words: Vec<(String, crate::Text)> = (targets.iter().filter_map(uses_of))
+                .map(|uses| {
+                    let between = || plain(PropRow::BETWEEN_WORDS);
+                    let items = uses.into_iter().map(crate::TextArg::Text).collect();
+                    let words = crate::Text::bare(ew_l10n::List::new(items, between(), between()));
+                    (words.english(), words)
+                })
+                .collect();
+            words.sort_by(|(a, _), (b, _)| ew_mltext::natural_cmp(a, b).then_with(|| a.cmp(b)));
+            words.dedup_by(|(a, _), (b, _)| a == b);
+            words.truncate(texts.len());
+            *texts = words.iter().map(|(english, _)| english.clone()).collect();
+            b.row.words = words.into_iter().map(|(_, w)| w).collect();
+        }
+        RowValue::Absent => {}
+    }
 }
 
 /// A PLC module's Part use names the use it reads as every text names a use (`ew_derive::layout::use_name`: "EW-GEN-DI-1

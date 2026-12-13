@@ -386,4 +386,16 @@ fn a_part_of_ones_own_given_twice_and_listed_again_is_told_apart() {
             (part, Some(3))
         ]
     );
+    // A selection whose devices now hold different uses reads each device's uses as that device alone does.
+    let sheet = s.property_sheet(&[device.as_uuid(), other.as_uuid()]);
+    let row = (sheet.sections.iter().flat_map(|x| x.rows.iter()))
+        .find(|r| r.key == "device/parts")
+        .expect("the Parts row");
+    let ew_api::output::RowValue::Varies { texts, .. } = &row.value else {
+        panic!("{:?}", row.value)
+    };
+    let mut alone = vec![parts_row(&s, &[device]), parts_row(&s, &[other])];
+    alone.sort_by(|a, b| ew_mltext::natural_cmp(a, b).then_with(|| a.cmp(b)));
+    assert_eq!(*texts, alone);
+    assert!(texts.iter().all(|t| t.contains("(added part 1)")), "{texts:?}");
 }

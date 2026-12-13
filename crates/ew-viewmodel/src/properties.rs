@@ -1125,20 +1125,28 @@ pub fn command_choice_text(path: &str, option: &str) -> String {
 }
 
 /// Writes every row whose value the program words (`PropRow::words`) in the UI language: its phrases rendered and
-/// joined by [`PropRow::BETWEEN_WORDS`]. A value that differs over the targets keeps its texts, and a device's
-/// connection point its pin's name: its words are its function's kind, which its label names ([`row_label`]).
+/// joined by [`PropRow::BETWEEN_WORDS`]. Of a value that differs over the targets, each text the phrase whose English
+/// it is; a device's connection point keeps its pin's name: its words are its function's kind, which its label names
+/// ([`row_label`]).
 pub fn words_in_language(sheet: &mut PropertySheet) {
     for row in sheet.sections.iter_mut().flat_map(|s| s.rows.iter_mut()) {
         if row.words.is_empty() || row.key.starts_with("device/derived.cp[") {
             continue;
         }
-        if let RowValue::One { text, .. } = &mut row.value {
-            *text = row
-                .words
-                .iter()
-                .map(crate::strings::render)
-                .collect::<Vec<_>>()
-                .join(PropRow::BETWEEN_WORDS);
+        match &mut row.value {
+            RowValue::One { text, .. } => {
+                *text = (row.words.iter().map(crate::strings::render))
+                    .collect::<Vec<_>>()
+                    .join(PropRow::BETWEEN_WORDS);
+            }
+            RowValue::Varies { texts, .. } => {
+                for text in texts {
+                    if let Some(words) = row.words.iter().find(|w| w.english() == *text) {
+                        *text = crate::strings::render(words);
+                    }
+                }
+            }
+            RowValue::Absent => {}
         }
     }
 }
