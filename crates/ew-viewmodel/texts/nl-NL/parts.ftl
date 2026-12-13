@@ -594,6 +594,7 @@ parts-connections-channels = Kanalen
 parts-connections-supply = Voeding
 parts-connections-none = Nog geen aansluitingen. Een aansluiting wordt benoemd waar het artikel getekend wordt: in de cellen Aansluitingen van zijn delen, hierboven.
 parts-connections-name-pins = Benoem de aansluitingen
+parts-connections-taken = De nieuwe aansluitingen { $p0 } kregen de waarden waarin de gelijksoortige aansluitingen overeenkomen: controleer ze aan de hand van het gegevensblad.
 # Opslaan in één stap (doc 07 §5.4): de melding, en de vraag waar het wijzigt wat getekend of verbonden is.
 parts-saved-mine-project = { $p0 ->
     [one] { $p1 } is opgeslagen in Mijn artikelen. Dit project heeft de wijziging: { $p2 } gebruikt het.

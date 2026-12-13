@@ -311,12 +311,13 @@ static ON_DEMAND: [(Group, Holds); 2] = [
 
 impl PartSheet {
     /// The pins' table of Connections follows the pins (doc 07 §5.4): one row per pin in the pins' order, named by it; a
-    /// pin's row keeps its texts, a new pin's row is empty but for its name, and a pin removed takes its row with it.
-    pub(crate) fn pins_to_table(&mut self) {
+    /// pin's row keeps its texts, a pin removed sets its row aside, a new pin takes the row set aside under its name,
+    /// else a row empty but for its name. The names of the pins that got an empty row.
+    pub(crate) fn pins_to_table(&mut self) -> Vec<String> {
         let held: Vec<u16> = self.original.cp_pattern.iter().map(|c| c.idx).collect();
         let pins = &self.pins;
         let Some(t) = self.tables.iter_mut().find(|t| t.key.is_some()) else {
-            return;
+            return Vec::new();
         };
         let current: Vec<Option<u16>> = (0..t.rows.len())
             .map(|i| match t.origin.get(i).copied().flatten() {
@@ -327,22 +328,86 @@ impl PartSheet {
                     .map(|p| p.idx),
             })
             .collect();
-        let (mut rows, mut origin) = (Vec::new(), Vec::new());
+        let (mut rows, mut origin, mut empty) = (Vec::new(), Vec::new(), Vec::new());
+        let mut used = vec![false; t.rows.len()];
         for pin in pins {
             match current.iter().position(|c| *c == Some(pin.idx)) {
                 Some(i) => {
+                    used[i] = true;
                     rows.push(t.rows[i].clone());
                     origin.push(t.origin.get(i).copied().flatten());
                 }
-                None => {
-                    rows.push(vec![String::new(); t.columns.len()]);
-                    origin.push(None);
-                }
+                None => match self.set_aside.iter().position(|(n, ..)| *n == pin.name) {
+                    Some(k) => {
+                        let (_, idx, texts, from) = self.set_aside.remove(k);
+                        rows.push(texts);
+                        // Written over the item it was opened from only where the pin kept its index.
+                        origin.push(from.filter(|o| idx == pin.idx && held.get(*o) == Some(&pin.idx)));
+                    }
+                    None => {
+                        rows.push(vec![String::new(); t.columns.len()]);
+                        origin.push(None);
+                        empty.push(pin.name.clone());
+                    }
+                },
             }
+        }
+        for (i, row) in t.rows.iter().enumerate().filter(|(i, _)| !used[*i]) {
+            let (Some(name), Some(idx)) = (t.keys.get(i), current[i]) else {
+                continue;
+            };
+            self.set_aside.retain(|(n, ..)| n != name);
+            let from = t.origin.get(i).copied().flatten();
+            self.set_aside.push((name.clone(), idx, row.clone(), from));
         }
         t.keys = pins.iter().map(|p| p.name.clone()).collect();
         t.rows = rows;
         t.origin = origin;
+        empty
+    }
+
+    /// Each new pin of `new` takes, column by column, the value the pins like it agree on (doc 07 §5.4): a PLC card's
+    /// channel pin the other channels', a supply pin the supply's, a terminal's new level the other levels' clamps'.
+    /// A pin of a box or of a piece is a pin of its own and takes nothing. The pins that took a value are named under
+    /// the table ([`PartSheet::taken_over`]).
+    pub(crate) fn take_from_like(&mut self, new: &[String]) {
+        use crate::part_pieces::ConnOf;
+        let groups = self.connection_groups();
+        let Some(t) = self.tables.iter_mut().find(|t| t.key.is_some()) else {
+            return;
+        };
+        let alike = |a: &ConnOf, b: &ConnOf| match (a, b) {
+            (ConnOf::Level(_), ConnOf::Level(_)) => true,
+            (ConnOf::Channels, ConnOf::Channels) | (ConnOf::Supply, ConnOf::Supply) => true,
+            _ => false,
+        };
+        for name in new {
+            let Some(row) = t.keys.iter().position(|k| k == name) else {
+                continue;
+            };
+            let Some(of) = groups.iter().find(|g| g.rows.contains(&row)).map(|g| &g.of) else {
+                continue;
+            };
+            let like: Vec<usize> = (groups.iter())
+                .filter(|g| alike(of, &g.of))
+                .flat_map(|g| g.rows.iter().copied())
+                .filter(|i| t.keys.get(*i).is_some_and(|k| !new.contains(k)))
+                .collect();
+            let mut took = false;
+            for c in 0..t.columns.len() {
+                let mut texts = like.iter().filter_map(|i| t.rows.get(*i).and_then(|r| r.get(c)));
+                let Some(first) = texts.next().cloned() else {
+                    continue;
+                };
+                if !first.is_empty() && texts.all(|x| *x == first) {
+                    t.rows[row][c] = first;
+                    took = true;
+                }
+            }
+            if took && !self.taken_over.contains(name) {
+                self.taken_over.push(name.clone());
+            }
+        }
     }
 
     /// The groups the sheet and its contents list, in the sheet's order: Identity always, Technical data where it shows

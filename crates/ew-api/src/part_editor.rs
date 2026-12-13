@@ -157,6 +157,13 @@ pub struct PartSheet {
     /// The names of the pins the PLC form gave when it last read: those it may take back when its channels change
     /// ([`PartSheet::pins_follow_plc`]); every other pin is the person's.
     pub(crate) formed: Vec<String>,
+    /// The pins a change took away, each with its index and its row of Connection points (its texts and where it
+    /// stood when opened): a pin of the same name that comes back takes them again ([`PartSheet::pins_to_table`]), so
+    /// a count typed digit by digit ("1" on the way to "16") loses nothing.
+    pub(crate) set_aside: Vec<(String, u16, Vec<String>, Option<usize>)>,
+    /// The new pins whose Connection points took the values the pins like them agree on (doc 07 §5.4), which the
+    /// table's line names.
+    pub taken_over: Vec<String>,
 }
 
 /// The members of a bus interface row, in the form's order (`parts.field`'s `bus.<row>.<member>`): the declaration's
@@ -1058,7 +1065,7 @@ impl Session {
                     })
             });
         let (rows, tables) = self.part_rows(q, p);
-        PartSheet {
+        let mut sheet = PartSheet {
             source: Some((lib, c.item_id.as_uuid())),
             start: None,
             pieces: crate::part_pieces::pieces_of(p),
@@ -1109,13 +1116,19 @@ impl Session {
             formed: (p.sections.plc.as_ref())
                 .map(crate::part_plc::section_pins)
                 .unwrap_or_default(),
+            set_aside: Vec::new(),
+            taken_over: Vec::new(),
             drawn_with: None,
             drawn_faces: drawn_faces(q, copy, p),
             fndef: None,
             manufacturer: (p.manufacturer.clone(), Vec::new()),
             read: c.item.clone(),
             original: c.item,
+        };
+        if !sheet.formed.is_empty() {
+            sheet.order_pins();
         }
+        sheet
     }
 
     /// The manufacturer named `name`: a held copy (no documents), else a catalogue manufacturer with the documents

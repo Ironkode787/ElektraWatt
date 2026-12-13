@@ -368,7 +368,8 @@ impl PartSheet {
     }
 
     /// The pins follow the pieces or the levels: a pin a row names is kept with its index and what it carries, a new
-    /// name is a new pin, a pin no row names any more goes; the Connections table follows the pins.
+    /// name is a new pin, a pin no row names any more goes; the Connections table follows the pins, a new level's
+    /// clamps with the values the other levels' agree on ([`PartSheet::take_from_like`]).
     fn pins_from_rows(&mut self) {
         let named = self.named_pins();
         let mut next = self.pins.iter().map(|p| p.idx + 1).max().unwrap_or(0);
@@ -398,7 +399,8 @@ impl PartSheet {
             })
             .collect();
         self.pins = pins;
-        self.pins_to_table();
+        let new = self.pins_to_table();
+        self.take_from_like(&new);
     }
 
     /// The rows of Connection points by what they belong to (doc 07 §5.4), in On the schematic's order: per piece its

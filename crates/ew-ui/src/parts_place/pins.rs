@@ -304,6 +304,20 @@ pub(super) fn connections_table(
                 }
             }
         });
+    // New pins that took the values the pins like them agree on: said, so that they are checked.
+    let taken: Vec<&str> = (d.taken_over.iter())
+        .filter(|n| table.keys.contains(n))
+        .map(String::as_str)
+        .collect();
+    if !taken.is_empty() {
+        ui.add(
+            egui::Label::new(crate::components::small_secondary(
+                &t,
+                strings::format(key!("parts-connections-taken"), &[&taken.join(", ")]),
+            ))
+            .wrap(),
+        );
+    }
     let width = shown.response.rect.width();
     if ui.data(|m| m.get_temp::<(f32, f32)>(measured)) != Some((pins_width, width)) {
         ui.data_mut(|m| m.insert_temp(measured, (pins_width, width)));

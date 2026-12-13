@@ -295,6 +295,212 @@ fn a_station_with_pins_of_its_own_keeps_them_and_their_clamps_on_save() {
     assert_eq!(pin_rows(&opened), before, "the part reads as the sheet showed it");
 }
 
+/// An input card of eight channels of the person's own (pins 1 to 8, L+, M) in a station with the starter CPU, drawn
+/// on the first page as one box, with a wire from pin 2 to pin 5 and one from pin 7 to L+: its copy and the card.
+fn own_card_wired(s: &mut Session) -> (Uuid, Uuid) {
+    use serde_json::json;
+    let mut c = sheet(s, "device", "DI-8-OWN");
+    for (f, v) in [
+        ("plc.role", "module"),
+        ("plc.kind", "di"),
+        ("plc.count", "8"),
+        ("plc.pin_of", "{n+1}"),
+        ("plc.l_plus", "L+"),
+        ("plc.m", "M"),
+    ] {
+        set(s, &mut c, f, v);
+    }
+    let made = s.new_part_command(&c).expect("the card saves");
+    run(s, &made.command);
+    let own = copy_of(s, "DI-8-OWN");
+    let cpu = common::library_part(s, "EW-GEN-CPU-1");
+    let part = |p: Uuid| json!({"part": {"copy": p.to_string()}, "qty": "1"});
+    run(
+        s,
+        &AnyCommand {
+            name: "plc.add_station".into(),
+            params: json!({"part": part(cpu), "modules": [{"part": part(own)}],
+                "copies": s.module_part_copies(cpu)}),
+        },
+    );
+    let q = s.query();
+    let users = |p: Uuid| {
+        q.devices()
+            .iter()
+            .find(|(_, d)| d.parts.iter().any(|u| u.part.copy.as_uuid() == p))
+            .map(|(id, _)| id.as_uuid())
+    };
+    let (station, card) = (users(cpu).expect("the station"), users(own).expect("the card"));
+    drop(q);
+    let page = common::first_page(s);
+    let params = s.station_draw_params(station, page).expect("the page's frame");
+    let step3 = 7_937_500_i64;
+    let cps: Vec<serde_json::Value> = (0..10_u16)
+        .map(|i| json!({"idx": i, "pos": [(i64::from(i) + 1) * step3, 0], "dir": "up"}))
+        .collect();
+    run(
+        s,
+        &AnyCommand {
+            name: "plc.draw_station".into(),
+            params: json!({
+                "station": station.to_string(), "page": page.to_string(), "symbol": params.symbol.to_string(),
+                "copies": params.copies,
+                "boxes": [{"device": card.to_string(), "pos": [2 * step3, 20 * step3],
+                    "box": {"outline": [[0, 0], [11 * step3, 0], [11 * step3, 2 * step3], [0, 2 * step3]],
+                        "cps": cps}}],
+            }),
+        },
+    );
+    let function = s
+        .query()
+        .idx()
+        .functions_of_device(ew_ids::Id::from_uuid(card))
+        .next()
+        .expect("the card's function")
+        .as_uuid();
+    let end = |idx: u16| json!({"cp": {"function": function.to_string(), "idx": idx}});
+    for (a, b) in [(1, 4), (6, 8)] {
+        run(
+            s,
+            &AnyCommand {
+                name: "connection.draw".into(),
+                params: json!({"a": end(a), "b": end(b), "page": page.to_string()}),
+            },
+        );
+    }
+    (own, card)
+}
+
+/// Every wire on the pins of `device`'s functions, as (wire, the pins it ends on by their names), in wire order.
+fn wired_pins(s: &Session, device: Uuid) -> Vec<(Uuid, Vec<String>)> {
+    let q = s.query();
+    let functions: Vec<ew_ids::Id<ew_schema::Function>> =
+        q.idx().functions_of_device(ew_ids::Id::from_uuid(device)).collect();
+    let name = |e: &ew_schema::Endpoint| match e {
+        ew_schema::Endpoint::Cp(f, i) if functions.contains(f) => Some(
+            q.get::<ew_derive::FunctionCps>(*f)
+                .iter()
+                .find(|c| c.idx == *i)
+                .map_or_else(|| format!("no pin {i}"), |c| c.designation.to_string()),
+        ),
+        _ => None,
+    };
+    let mut out: Vec<(Uuid, Vec<String>)> = q
+        .connections()
+        .iter()
+        .filter_map(|(id, c)| {
+            let ends: Vec<String> = [&c.a, &c.b].into_iter().filter_map(name).collect();
+            (!ends.is_empty()).then(|| (id.as_uuid(), ends))
+        })
+        .collect();
+    out.sort();
+    out
+}
+
+/// A channel count typed digit by digit on a card in use, as the window sends each keystroke: the form reads "1" on
+/// the way to "16". Saved, every wire on the card's pins ends on the pins it ended on.
+#[test]
+fn a_count_typed_digit_by_digit_on_a_card_in_use_keeps_its_wires() {
+    // Without a user library, the person's own part is the project's.
+    let mut s = common::new_project(5_416);
+    let (copy, card) = own_card_wired(&mut s);
+    let before = wired_pins(&s, card);
+    assert_eq!(before.len(), 2, "the card is wired: {before:?}");
+    let mut d = s.part_draft(copy).expect("its sheet");
+    for typed in ["", "1", "16"] {
+        let _ = s.set_draft_field(&mut d, "plc.count", typed);
+    }
+    let plan = s.part_edit_plan(&d).expect("the card saves");
+    assert!(plan.refused.is_none(), "{:?}", plan.refused);
+    run(&mut s, &plan.command);
+    let opened = s.part_draft(copy).expect("its sheet");
+    assert!(opened.pins.iter().any(|p| p.name == "16"), "{:?}", opened.pins);
+    assert_eq!(wired_pins(&s, card), before);
+}
+
+/// The person's own input card of eight channels, its channels' clamps 0.14 to 1.5 mm² but pin 2's up to 2.5, its
+/// supply's 0.5 to 2.5, saved and opened again.
+fn own_card_with_clamps(s: &mut Session) -> PartSheet {
+    let mut c = sheet(s, "device", "DI-8-CLAMPS");
+    for (f, v) in [
+        ("plc.role", "module"),
+        ("plc.kind", "di"),
+        ("plc.count", "8"),
+        ("plc.pin_of", "{n+1}"),
+        ("plc.l_plus", "L+"),
+        ("plc.m", "M"),
+    ] {
+        set(s, &mut c, f, v);
+    }
+    let table = c.table("cp_pattern").expect("the pins' table");
+    for (row, pin) in table.keys.clone().iter().enumerate() {
+        let supply = pin == "L+" || pin == "M";
+        let max = if supply || pin == "2" { "2.5" } else { "1.5" };
+        let min = if supply { "0.5" } else { "0.14" };
+        set(s, &mut c, &format!("cp_pattern[{row}].csa_min"), min);
+        set(s, &mut c, &format!("cp_pattern[{row}].csa_max"), max);
+    }
+    let made = s.new_part_command(&c).expect("the card saves");
+    run(s, &made.command);
+    s.part_draft(copy_of(s, "DI-8-CLAMPS")).expect("its sheet")
+}
+
+/// A channel count typed digit by digit on a card of one's own ("3" on the way to "32"): the pins it takes away and
+/// gives back keep their rows of Connection points, each new channel pin takes the values the card's channels agree
+/// on (the cross-section From, not pin 2's Up to) and is named under the table as taken over, and the pins stand as
+/// a person numbers them: the channels in order, then the supply; Save keeps them so.
+#[test]
+fn the_pins_a_typed_count_takes_and_gives_back_keep_their_rows() {
+    // Without a user library, the person's own part is the project's.
+    let mut s = common::new_project(5_417);
+    let mut d = own_card_with_clamps(&mut s);
+    for typed in ["", "3", "32"] {
+        let _ = s.set_draft_field(&mut d, "plc.count", typed);
+    }
+    let rows = pin_rows(&d);
+    let names: Vec<&str> = rows.iter().map(|(n, ..)| n.as_str()).collect();
+    let mut numbered: Vec<String> = (1..=32).map(|n: u32| n.to_string()).collect();
+    numbered.extend(["L+", "M"].map(String::from));
+    assert_eq!(names, numbered, "as a person numbers them");
+    let values = |pin: &str| {
+        (rows.iter())
+            .find(|(n, ..)| n == pin)
+            .map(|(_, _, v)| v[..2].to_vec())
+            .expect(pin)
+    };
+    let pair = |a: &str, b: &str| [a, b].map(String::from).to_vec();
+    assert_eq!(values("2"), pair("0.14", "2.5"), "pin 2 kept its own row");
+    assert_eq!(values("8"), pair("0.14", "1.5"), "pin 8 kept its row");
+    assert_eq!(values("9"), pair("0.14", ""), "a new channel pin took what the channels agree on");
+    assert_eq!(values("M"), pair("0.5", "2.5"), "the supply kept its own");
+    assert!(
+        d.taken_over.iter().any(|n| n == "32") && !d.taken_over.iter().any(|n| n == "8"),
+        "{:?}",
+        d.taken_over
+    );
+    let plan = s.part_edit_plan(&d).expect("the card saves");
+    run(&mut s, &plan.command);
+    let opened = s.part_draft(copy_of(&s, "DI-8-CLAMPS")).expect("its sheet");
+    assert_eq!(pin_rows(&opened), rows, "the part reads as the sheet showed it");
+}
+
+/// A terminal's new level takes the clamp values its other levels agree on, named as taken over.
+#[test]
+fn a_new_level_takes_the_values_of_the_other_levels() {
+    let tmp = ew_testdir::Tmp::new("part-pins-level");
+    let s = project(&tmp.0);
+    let mut t = sheet(&s, "terminal", "T-LEVELS");
+    set(&s, &mut t, "levels", "2");
+    for row in 0..4 {
+        set(&s, &mut t, &format!("cp_pattern[{row}].csa_max"), "4");
+    }
+    set(&s, &mut t, "levels", "3");
+    let rows = pin_rows(&t);
+    assert_eq!(rows.len(), 6, "{rows:?}");
+    assert!(rows.iter().all(|(_, _, v)| v[1] == "4"), "{rows:?}");
+    assert_eq!(t.taken_over.len(), 2, "{:?}", t.taken_over);
+}
+
 /// A value the sheet refuses says why, not the value alone: a number of levels out of range, a kind of piece that
 /// is none, and a pin's name that is no name (by the identifier's own reason).
 #[test]

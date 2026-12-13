@@ -153,6 +153,8 @@ impl Session {
             users: 0,
             plc: crate::part_plc::PlcRows::new_part(),
             formed: Vec::new(),
+            set_aside: Vec::new(),
+            taken_over: Vec::new(),
             cable: crate::part_cable::CableRows::new_cable(),
             drawn_with: None,
             drawn_faces: Vec::new(),

@@ -378,9 +378,37 @@ impl PartSheet {
             }
         }
         self.pins.retain(|p| !before.contains(&p.name) || gives(&p.name));
+        let had = self.pins.len();
         self.pins = merged_pins(&self.pins, &formed);
+        // A pin the form gave back ("16" typed by way of "1") is the one it took: its index again where it is free.
+        for k in had..self.pins.len() {
+            let back = (self.set_aside.iter())
+                .find(|(n, ..)| *n == self.pins[k].name)
+                .map(|(_, idx, ..)| *idx)
+                .filter(|idx| !self.pins.iter().any(|p| p.idx == *idx));
+            if let Some(idx) = back {
+                self.pins[k].idx = idx;
+            }
+        }
         self.formed = formed.iter().map(|c| c.designation.as_str().to_owned()).collect();
-        self.pins_to_table();
+        let new = self.order_pins();
+        self.take_from_like(&new);
+    }
+
+    /// The pins in the order a person numbers them (doc 07 §5.4): a PLC card's or station's as its form gives them,
+    /// its channels' then its supply pins, then each pin of his own in its order; Connection points follows. The names
+    /// of the pins that got an empty row there ([`PartSheet::pins_to_table`]).
+    pub(crate) fn order_pins(&mut self) -> Vec<String> {
+        let at: Vec<usize> = (self.pins.iter())
+            .map(|p| self.formed.iter().position(|n| *n == p.name).unwrap_or(usize::MAX))
+            .collect();
+        let mut order: Vec<usize> = (0..self.pins.len()).collect();
+        order.sort_by_key(|i| at[*i]);
+        if self.drawn_faces.len() == self.pins.len() {
+            self.drawn_faces = order.iter().map(|i| self.drawn_faces[*i].clone()).collect();
+        }
+        self.pins = order.iter().map(|i| self.pins[*i].clone()).collect();
+        self.pins_to_table()
     }
 
     fn pin_indices(&self) -> Vec<u16> {
