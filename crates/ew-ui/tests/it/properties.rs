@@ -1490,6 +1490,46 @@ fn a_value_on_more_lines_is_labelled_at_its_first_line() {
     );
 }
 
+/// A value whose chip stands on a line under it (a page's Description, inherited, in the column of 1920 × 1080) is a
+/// value on more lines: its label stands at the value's line, not at the middle of the two.
+#[test]
+fn a_value_with_its_chip_under_it_is_labelled_at_its_line() {
+    let tmp = Tmp::new();
+    let mut h = support::on_sample(&tmp, "101");
+    h.set_size(egui::Vec2::new(1920.0, 1080.0));
+    settle(&mut h);
+    settle(&mut h);
+    let row = h
+        .get_all_by_role(egui::Role::Group)
+        .find(|g| g.accesskit_node().label().as_deref() == Some("Description"))
+        .expect("the Description row")
+        .rect();
+    let texts = support::texts(&h);
+    let in_row: Vec<_> = texts.iter().filter(|t| row.contains(t.pos)).collect();
+    let value = in_row
+        .iter()
+        .find(|t| t.galley.text().starts_with("Conveyor drive"))
+        .expect("the value");
+    let chip = in_row
+        .iter()
+        .find(|t| t.galley.text() == "inherited")
+        .expect("the chip");
+    assert!(
+        chip.pos.y > value.pos.y + value.galley.size().y,
+        "the chip stands under the value in this column"
+    );
+    let label = in_row
+        .iter()
+        .find(|t| t.galley.text() == "Description")
+        .expect("the label");
+    let first_line = value.pos.y + value.galley.rows[0].rect().center().y;
+    let label_line = label.pos.y + label.galley.size().y / 2.0;
+    assert!(
+        (label_line - first_line).abs() < 4.0,
+        "the label at {label_line}, the value's line at {first_line}"
+    );
+}
+
 /// In a narrow window (1280 × 800) the header's fact line leaves out whole facts from the end where they do not fit:
 /// the facts it shows are painted whole, and the device's main location, a link, is either whole or not there.
 #[test]

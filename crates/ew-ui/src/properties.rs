@@ -169,10 +169,11 @@ impl RowParts<'_> {
         }
     }
 
-    /// Whether the label, the chooser's mark and the "…" button stand at the value's first line: a value on more than
-    /// one line, or with the Details link under it. A one-line value centres them.
+    /// Whether the label, the chooser's mark and the "…" button stand at the value's first line: a cell of more than one
+    /// line (a value on more lines, its chip on a line under it, the Details link under it). A one-line cell centres
+    /// them.
     fn first_line(&self) -> bool {
-        self.details_below || self.prose.is_some_and(|p| p.rows > 1)
+        self.cell_height() > self.t.size_control_inline
     }
 }
 
