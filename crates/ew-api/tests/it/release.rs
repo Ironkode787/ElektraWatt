@@ -1507,7 +1507,10 @@ fn a_copy_of_the_project_never_discards_the_other_copys_archive() {
         .expect("B finds A's archive");
     assert_eq!(found.foreign, None, "it names B's project and revision");
     assert_eq!(found.refusal, None, "the same generation: B could complete it");
-    assert_eq!(found.unproven.as_ref().map(ToString::to_string).as_deref(), Some(NO_RECORD));
+    assert_eq!(
+        found.unproven.as_ref().map(ToString::to_string).as_deref(),
+        Some(NO_RECORD)
+    );
     let refused = b.discard_incomplete_release(&options(&git, Some(&root)));
     let Err(e @ ReleaseError::Unproven { .. }) = refused else {
         panic!("expected Unproven, got {refused:?}")
@@ -1600,7 +1603,10 @@ fn a_crashed_run_without_its_record_is_kept() {
         .incomplete_release(None)
         .expect("looked")
         .expect("the incomplete release");
-    assert_eq!(found.unproven.as_ref().map(ToString::to_string).as_deref(), Some(NO_RECORD));
+    assert_eq!(
+        found.unproven.as_ref().map(ToString::to_string).as_deref(),
+        Some(NO_RECORD)
+    );
     let refused = r.discard_incomplete_release(&options(&fake, None));
     let Err(e @ ReleaseError::Unproven { .. }) = refused else {
         panic!("expected Unproven, got {refused:?}")
@@ -1652,7 +1658,10 @@ fn a_record_of_other_bytes_with_the_same_time_is_kept() {
         .incomplete_release(None)
         .expect("looked")
         .expect("the incomplete release");
-    assert_eq!(found.unproven.as_ref().map(ToString::to_string).as_deref(), Some(OTHER_FILE));
+    assert_eq!(
+        found.unproven.as_ref().map(ToString::to_string).as_deref(),
+        Some(OTHER_FILE)
+    );
     let refused = r.discard_incomplete_release(&options(&fake, None));
     let Err(e @ ReleaseError::Unproven { .. }) = refused else {
         panic!("expected Unproven, got {refused:?}")
@@ -1712,7 +1721,11 @@ fn a_rolled_forward_release_leaves_no_record_for_a_restored_copy() {
             .incomplete_release(None)
             .expect("looked")
             .expect("the released archive, found by the restored copy");
-        assert_eq!(found.unproven.as_ref().map(ToString::to_string).as_deref(), Some(NO_RECORD), "call {n}");
+        assert_eq!(
+            found.unproven.as_ref().map(ToString::to_string).as_deref(),
+            Some(NO_RECORD),
+            "call {n}"
+        );
         let refused = c.discard_incomplete_release(&options(&NoGit, None));
         assert!(
             matches!(refused, Err(ReleaseError::Unproven { .. })),

@@ -370,7 +370,9 @@ fn print_failure(e: &ew_print::PrintError) -> String {
             strings::format(key!("print-cause-spawn"), &[&name(program), &cause(c)])
         }
         PrintError::Stopped { .. } => text(key!("print-cause-stopped")),
-        PrintError::NotOpened { code } => strings::format(key!("print-cause-not-opened"), &[&code.to_string()]),
+        PrintError::NotOpened { code } => {
+            strings::format(key!("print-cause-not-opened"), &[&code.to_string()])
+        }
         PrintError::Failed {
             program,
             status,
@@ -398,10 +400,7 @@ fn print_failure(e: &ew_print::PrintError) -> String {
                 PrintStep::Paper(page) => strings::format(key!("print-step-paper"), &[page]),
                 PrintStep::Resolution => text(key!("print-step-resolution")),
                 PrintStep::StartPage(page) => strings::format(key!("print-step-start-page"), &[page]),
-                PrintStep::Render {
-                    page,
-                    error: ew_print::RenderError::Size { width, height },
-                } => strings::format(
+                PrintStep::Render { page, width, height } => strings::format(
                     key!("print-step-render"),
                     &[page, &width.to_string(), &height.to_string()],
                 ),
@@ -1230,7 +1229,8 @@ mod tests {
             PrintStep::StartPage(page()),
             PrintStep::Render {
                 page: page(),
-                error: ew_print::RenderError::Size { width: 0, height: 0 },
+                width: 0,
+                height: 0,
             },
             PrintStep::Band(page()),
             PrintStep::EndPage(page()),

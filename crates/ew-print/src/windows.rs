@@ -176,14 +176,20 @@ fn error(step: PrintStep, cause: Option<OsCause>) -> PrintError {
 
 /// `step` failed for the system's error `code` (an `HRESULT`, which the system's messages also know).
 fn refused(step: PrintStep, code: HRESULT) -> PrintError {
-    error(step, Some(OsCause::from(&std::io::Error::from_raw_os_error(code.0))))
+    error(
+        step,
+        Some(OsCause::from(&std::io::Error::from_raw_os_error(code.0))),
+    )
 }
 
 /// `step` failed; the cause is the thread's last error, `None` when the call set none (each call below clears it
 /// first).
 fn failed(step: PrintStep) -> PrintError {
     let last = std::io::Error::last_os_error();
-    error(step, (last.raw_os_error() != Some(0)).then(|| OsCause::from(&last)))
+    error(
+        step,
+        (last.raw_os_error() != Some(0)).then(|| OsCause::from(&last)),
+    )
 }
 
 /// `s` as a NUL-terminated wide string.
@@ -250,9 +256,12 @@ fn send_page(dc: &Dc, mode: &mut DevMode, page: &PdfPage, job: &PrintJob) -> Res
             content, &placement, &options, first_row, BAND_ROWS, &job.fonts, None,
         )
         .map_err(|error| PrintError::Windows {
-            step: PrintStep::Render {
-                page: label.to_owned(),
-                error,
+            step: match error {
+                ew_render_cpu::RenderError::Size { width, height } => PrintStep::Render {
+                    page: label.to_owned(),
+                    width,
+                    height,
+                },
             },
             cause: None,
         })?;

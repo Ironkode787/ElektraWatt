@@ -426,12 +426,19 @@ fn the_errors_read_as_words() {
         (
             PrintStep::Render {
                 page: "103".to_owned(),
-                error: RenderError::Size { width: 0, height: 0 },
+                width: 0,
+                height: 0,
             },
             "page 103 could not be rendered: a 0 × 0 pixel image is outside 1..=65535 per side",
         ),
-        (PrintStep::Band("103".to_owned()), "the printer did not take page 103"),
-        (PrintStep::EndPage("103".to_owned()), "the printer did not finish page 103"),
+        (
+            PrintStep::Band("103".to_owned()),
+            "the printer did not take page 103",
+        ),
+        (
+            PrintStep::EndPage("103".to_owned()),
+            "the printer did not finish page 103",
+        ),
         (PrintStep::EndDoc, "the printer did not finish the document"),
     ];
     for (step, words) in steps {

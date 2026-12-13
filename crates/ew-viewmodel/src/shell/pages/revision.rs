@@ -25,8 +25,8 @@ use ew_api::commands::{SetRevisionAuthor, WithdrawRevision};
 use ew_api::output::Parallelism;
 use ew_api::{
     AnyCommand, Approval, ApproveError, ArchiveRootWhy, CmdError, DynCommand, GateError, IncompleteReason,
-    IncompleteWhy, PartyRole, ReleaseContext, ReleaseError, ReleaseOptions, ReleasePlan, ReleaseTrouble, Submit,
-    TroubleKind,
+    IncompleteWhy, PartyRole, ReleaseContext, ReleaseError, ReleaseOptions, ReleasePlan, ReleaseTrouble,
+    Submit, TroubleKind,
 };
 use serde_json::{Map, Value, json};
 
@@ -282,15 +282,16 @@ fn release_words(e: &ReleaseError) -> String {
         ReleaseError::Stamp(_) => text(key!("release-error-stamp")),
         ReleaseError::Unsettled(_) => text(key!("release-error-unsettled")),
         ReleaseError::Undecided(_) => text(key!("release-error-undecided")),
-        ReleaseError::Io { path, error } => strings::format(
-            key!("release-error-io"),
-            &[&file_name(path), &read_cause(error)],
-        ),
+        ReleaseError::Io { path, error } => {
+            strings::format(key!("release-error-io"), &[&file_name(path), &read_cause(error)])
+        }
         ReleaseError::NoIncomplete => text(key!("release-error-no-incomplete")),
         ReleaseError::NotCompletable(why) => {
             strings::format(key!("release-error-not-completable"), &[&incomplete_words(why)])
         }
-        ReleaseError::Foreign(why) => strings::format(key!("release-error-foreign"), &[&incomplete_words(why)]),
+        ReleaseError::Foreign(why) => {
+            strings::format(key!("release-error-foreign"), &[&incomplete_words(why)])
+        }
         ReleaseError::Unproven { why, completable } => strings::format(
             if *completable {
                 key!("release-error-unproven")
@@ -1067,9 +1068,9 @@ impl Area<State> {
         if self.settle_stage() != Some(how) {
             let refusal = self.revision.incomplete.as_ref().and_then(|f| {
                 if how == COMPLETE {
-                    f.refusal
-                        .as_ref()
-                        .map(|why| strings::format(key!("revision-incomplete-refused"), &[&incomplete_words(why)]))
+                    f.refusal.as_ref().map(|why| {
+                        strings::format(key!("revision-incomplete-refused"), &[&incomplete_words(why)])
+                    })
                 } else {
                     f.unproven
                         .as_ref()
@@ -1426,8 +1427,8 @@ mod tests {
 
     use ew_api::checks::{CheckMode, CheckReport, Counts, Finding, FindingState, Target};
     use ew_api::{
-        ApproveError, ArchiveRootWhy, CmdError, GateError, IncompleteReason, IncompleteWhy, Origin, ReleaseError,
-        ReleaseTrouble, TroubleKind,
+        ApproveError, ArchiveRootWhy, CmdError, GateError, IncompleteReason, IncompleteWhy, Origin,
+        ReleaseError, ReleaseTrouble, TroubleKind,
     };
     use serde_json::Value;
 

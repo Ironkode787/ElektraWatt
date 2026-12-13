@@ -606,7 +606,10 @@ impl fmt::Display for IncompleteReason {
         };
         match &self.why {
             IncompleteWhy::Damaged(e) => {
-                write!(f, "the archive {name} in that folder is damaged ({e}), so it names no project")
+                write!(
+                    f,
+                    "the archive {name} in that folder is damaged ({e}), so it names no project"
+                )
             }
             IncompleteWhy::NoDescription => write!(
                 f,
@@ -624,7 +627,10 @@ impl fmt::Display for IncompleteReason {
             ),
             IncompleteWhy::Gate(e) => e.fmt(f),
             IncompleteWhy::ChangedOnDisk(path) => {
-                write!(f, "{path} changed on disk since it was saved (an external change)")
+                write!(
+                    f,
+                    "{path} changed on disk since it was saved (an external change)"
+                )
             }
             IncompleteWhy::Pending(path) => write!(
                 f,
@@ -633,7 +639,10 @@ impl fmt::Display for IncompleteReason {
             IncompleteWhy::Unreadable { path, kind } => write!(f, "{}: {kind}", path.display()),
             IncompleteWhy::NotSaved(e) => e.fmt(f),
             IncompleteWhy::TagElsewhere(tag) => {
-                write!(f, "the git tag {tag} exists and names another archive; it is kept")
+                write!(
+                    f,
+                    "the git tag {tag} exists and names another archive; it is kept"
+                )
             }
             IncompleteWhy::NoStateDir => unproven(
                 f,
@@ -1542,13 +1551,13 @@ impl Session {
         } else if of != revision {
             foreign(&mut found, IncompleteWhy::OtherRevision);
         } else {
-            found.refusal = self
-                .completable(&entries, generation, &record)
-                .err()
-                .map(|why| IncompleteReason {
-                    archive: name.clone(),
-                    why,
-                });
+            found.refusal =
+                self.completable(&entries, generation, &record)
+                    .err()
+                    .map(|why| IncompleteReason {
+                        archive: name.clone(),
+                        why,
+                    });
             found.unproven = self.run_evidence(&found).err();
         }
         Ok(Some(found))

@@ -50,8 +50,6 @@ pub use crate::windows::{Windows, attach_parent_console, ctrl_c_cancels};
 use ew_dl::FontKey;
 use ew_export::PdfPage;
 use ew_render_cpu::FontBytes;
-/// Why a page could not be rendered, in [`PrintStep::Render`].
-pub use ew_render_cpu::RenderError;
 pub use lp::Lp;
 #[cfg(target_os = "linux")]
 pub use portal::Portal;
@@ -202,12 +200,15 @@ pub enum PrintStep {
     Resolution,
     /// `StartPage`.
     StartPage(String),
-    /// Rendering a band of the page.
+    /// Rendering a band of the page: the renderer refused its size in pixels at the printer's resolution
+    /// (`ew_render_cpu::RenderError::Size`).
     Render {
         /// The page's label.
         page: String,
-        /// Why it could not be rendered.
-        error: RenderError,
+        /// The width in pixels.
+        width: u64,
+        /// The height in pixels.
+        height: u64,
     },
     /// `StretchDIBits` with a band of the page.
     Band(String),
@@ -221,13 +222,23 @@ impl fmt::Display for PrintStep {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             PrintStep::Dialog => write!(f, "the Windows print dialog could not be shown"),
-            PrintStep::NoPrinter => write!(f, "the Windows print dialog could not be shown: it gave no printer"),
+            PrintStep::NoPrinter => write!(
+                f,
+                "the Windows print dialog could not be shown: it gave no printer"
+            ),
             PrintStep::Open(printer) => write!(f, "the printer `{printer}` could not be opened"),
             PrintStep::StartDoc => write!(f, "the printer did not start the document"),
             PrintStep::Paper(page) => write!(f, "the printer did not take the paper of page {page}"),
             PrintStep::Resolution => write!(f, "the printer reports no resolution"),
             PrintStep::StartPage(page) => write!(f, "the printer did not start page {page}"),
-            PrintStep::Render { page, error } => write!(f, "page {page} could not be rendered: {error}"),
+            PrintStep::Render { page, width, height } => write!(
+                f,
+                "page {page} could not be rendered: {}",
+                ew_render_cpu::RenderError::Size {
+                    width: *width,
+                    height: *height,
+                }
+            ),
             PrintStep::Band(page) => write!(f, "the printer did not take page {page}"),
             PrintStep::EndPage(page) => write!(f, "the printer did not finish page {page}"),
             PrintStep::EndDoc => write!(f, "the printer did not finish the document"),
@@ -284,9 +295,14 @@ impl fmt::Display for PrintError {
                  dialog"
             ),
             PrintError::Spawn { program, cause } => write!(f, "`{program}` could not be started: {cause}"),
-            PrintError::Stopped { adapter } => write!(f, "`{adapter}` could not be started: it stopped unexpectedly"),
+            PrintError::Stopped { adapter } => {
+                write!(f, "`{adapter}` could not be started: it stopped unexpectedly")
+            }
             PrintError::NotOpened { code } => {
-                write!(f, "`ShellExecuteW` could not be started: ShellExecuteW answered {code}")
+                write!(
+                    f,
+                    "`ShellExecuteW` could not be started: ShellExecuteW answered {code}"
+                )
             }
             PrintError::Failed {
                 program,

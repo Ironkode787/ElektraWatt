@@ -103,7 +103,7 @@ pub fn io_cause(e: &std::io::Error) -> Text {
         std::io::ErrorKind::StorageFull => text!("job-cause-full"),
         std::io::ErrorKind::InvalidInput => text!("job-cause-file-name"),
         std::io::ErrorKind::NotADirectory => text!("job-cause-not-folder"),
-        kind =>text!("job-cause-other", kind.to_string()),
+        kind => text!("job-cause-other", kind.to_string()),
     }
 }
 

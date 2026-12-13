@@ -234,10 +234,12 @@ fn four_placed_pages_print_to_microsoft_print_to_pdf() {
     let out = dir.0.join("wn3.pdf");
     let pages: Vec<PdfPage> = (1..=4).map(placed_page).collect();
     match Windows::to_file(out.clone()).print(&job(PDF_PRINTER, pages)) {
-        Err(e @ PrintError::Windows {
-            step: PrintStep::Open(_),
-            ..
-        }) => {
+        Err(
+            e @ PrintError::Windows {
+                step: PrintStep::Open(_),
+                ..
+            },
+        ) => {
             println!("skipped: {e}");
             return;
         }
@@ -322,10 +324,12 @@ fn a_cancelled_print_aborts_before_its_first_band() {
     let job = job(PDF_PRINTER, vec![placed_page(1)]);
     job.clone().cancel.cancel();
     match Windows::to_file(out.clone()).print(&job) {
-        Err(e @ PrintError::Windows {
-            step: PrintStep::Open(_),
-            ..
-        }) => {
+        Err(
+            e @ PrintError::Windows {
+                step: PrintStep::Open(_),
+                ..
+            },
+        ) => {
             println!("skipped: {e}");
         }
         printed => {
