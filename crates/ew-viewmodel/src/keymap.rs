@@ -563,8 +563,9 @@ impl Keymap {
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum UserFileError {
     /// The file is there but could not be read (locked by an antivirus or another instance, no permission): it may
-    /// be valid, so it is neither copied aside nor written over. The I/O error in words.
-    Read(String),
+    /// be valid, so it is neither copied aside nor written over. The I/O error by key, worded in the language that
+    /// is set when it is shown.
+    Read(ew_api::Text),
     /// The file was read but is not a keymap: the reason of [`Keymap::parse`], or that it is not UTF-8.
     Invalid(String),
 }
@@ -578,7 +579,7 @@ pub fn read_user(dir: &Path) -> Result<Option<Keymap>, UserFileError> {
     let bytes = match std::fs::read(dir.join(USER_FILE)) {
         Ok(bytes) => bytes,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-        Err(e) => return Err(UserFileError::Read(crate::jobs::read_cause(&e))),
+        Err(e) => return Err(UserFileError::Read(ew_api::output::read_cause(&e))),
     };
     let text = std::str::from_utf8(&bytes)
         .map_err(|_| UserFileError::Invalid(strings::text(key!("keymap-error-toml")).to_owned()))?;

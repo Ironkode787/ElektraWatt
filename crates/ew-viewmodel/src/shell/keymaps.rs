@@ -72,8 +72,16 @@ pub(super) fn load_user_keymap(dir: &Path, preset_word: &str) -> Result<Option<K
                 .join("; ")
         }
         Err(keymap::UserFileError::Read(error)) => {
+            // Keyed with its cause, so that a language switch with the banner up words both again.
+            let unread = strings::keyed(
+                key!("banner-keymap-unread"),
+                vec![
+                    ew_api::TextArg::Text(error),
+                    ew_api::TextArg::Plain(preset.name().to_owned()),
+                ],
+            );
             return Err(KeymapTrouble {
-                banner: Banner::of(key!("banner-keymap-unread"), &[&error, preset.name()]),
+                banner: Banner::refusal(&unread),
                 keep_file: true,
             });
         }

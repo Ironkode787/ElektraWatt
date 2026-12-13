@@ -401,8 +401,8 @@ fn an_unreadable_user_keymap_is_reported_and_kept() {
     std::fs::create_dir_all(&file).unwrap();
     std::fs::write(file.join("inside"), "kept").unwrap();
     // The read error in words, by its kind: never the system's text.
-    let error =
-        ew_viewmodel::strings::render(&ew_api::output::read_cause(&std::fs::read(&file).unwrap_err()));
+    let cause = ew_api::output::read_cause(&std::fs::read(&file).unwrap_err());
+    let error = ew_viewmodel::strings::render(&cause);
     let mut shell = shell_in(&dir);
     assert_eq!(
         shell.banner(),
@@ -414,6 +414,22 @@ fn an_unreadable_user_keymap_is_reported_and_kept() {
             .as_str()
         )
     );
+    // A switch of the language with the banner up words the cause again with the sentence around it.
+    done(&mut shell, "view.language", json!({"value": "nl"}));
+    let oorzaak = ew_viewmodel::strings::render(&cause);
+    assert_ne!(oorzaak, error, "the cause in Dutch");
+    assert_eq!(
+        shell.banner(),
+        Some(
+            format!(
+                "Het toetsenindelingsbestand kon niet worden gelezen ({oorzaak}); de voorinstelling {} geldt en het \
+                 bestand is gelaten zoals het is.",
+                shell.keymap_preset().name()
+            )
+            .as_str()
+        )
+    );
+    done(&mut shell, "view.language", json!({"value": "en"}));
     assert!(shell.user_keymap().is_none(), "the preset applies");
     record_wire(&mut shell);
     assert_eq!(
