@@ -355,7 +355,7 @@ pub enum ReleaseError {
         /// The root.
         root: PathBuf,
         /// Why.
-        why: &'static str,
+        why: ArchiveRootWhy,
     },
     /// An archive of the label exists: an incomplete release, discarded or completed first.
     Incomplete {
@@ -501,6 +501,29 @@ impl fmt::Display for ReleaseError {
 
 impl std::error::Error for ReleaseError {}
 
+/// Why an archive root cannot be used ([`ReleaseError::ArchiveRoot`]): its `Display` is the command line's English, a
+/// window words it by its kind.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum ArchiveRootWhy {
+    /// The project directory has no parent (it is a drive's root), so there is no default root beside it.
+    NoParent,
+    /// The root lies inside the project directory (ADR-0013).
+    InsideProject,
+}
+
+impl fmt::Display for ArchiveRootWhy {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            ArchiveRootWhy::NoParent => {
+                "the project directory has no parent, so there is no default archive root; name one"
+            }
+            ArchiveRootWhy::InsideProject => {
+                "it lies inside the project directory; an archive is kept outside the project"
+            }
+        })
+    }
+}
+
 /// The archive's description, `ARCHIVE.json` (doc 05 §14.2).
 fn archive_json(
     session: &Session,
@@ -614,14 +637,14 @@ impl Session {
             Some(r) => r.to_path_buf(),
             None => archive::default_root(project).ok_or_else(|| ReleaseError::ArchiveRoot {
                 root: project.to_path_buf(),
-                why: "the project directory has no parent, so there is no default archive root; name one",
+                why: ArchiveRootWhy::NoParent,
             })?,
         };
         let vfs = self.release_vfs()?;
         if archive::lies_inside(&*vfs, &chosen, project) {
             return Err(ReleaseError::ArchiveRoot {
                 root: chosen,
-                why: "it lies inside the project directory; an archive is kept outside the project",
+                why: ArchiveRootWhy::InsideProject,
             });
         }
         Ok(chosen)

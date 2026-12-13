@@ -336,8 +336,8 @@ pub use package::{
 };
 pub use release::{Approval, ApproveError, FOUR_EYES_RULE, Gate, GateError, RevisionStanding, role_name};
 pub use release_run::{
-    ArchiveOpenError, Discarded, IncompleteRelease, OpenedArchive, ReleaseContext, ReleaseError,
-    ReleaseOptions, ReleasePlan, ReleaseTrouble, Released, TroubleKind,
+    ArchiveOpenError, ArchiveRootWhy, Discarded, IncompleteRelease, OpenedArchive, ReleaseContext,
+    ReleaseError, ReleaseOptions, ReleasePlan, ReleaseTrouble, Released, TroubleKind,
 };
 pub use rework::{Rework, ReworkBase, ReworkError, ReworkRelease};
 pub use transport::{EwzExport, ExportEwzError, ewz_refusal, export_ewz_refusal, extract_refusal};

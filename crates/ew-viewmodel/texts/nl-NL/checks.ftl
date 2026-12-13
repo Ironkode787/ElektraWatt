@@ -112,6 +112,8 @@ release-error-blocked = { $p0 ->
        *[other] de vrijgavepoort heeft { $p0 } bevindingen die haar blokkeren
     }
 release-error-archive-root = de archiefmap { $p0 } kan niet worden gebruikt: { $p1 }
+release-error-archive-root-inside = ze ligt in de projectmap, en een archief wordt buiten het project bewaard
+release-error-archive-root-no-parent = de projectmap heeft geen map erboven, dus er is geen archiefmap ernaast
 release-error-incomplete = het archief { $p0 } bestaat al: een eerdere vrijgave stopte vóór haar stempel; handel die eerst af (De onvolledige vrijgave afhandelen…)
 release-error-tag-exists = de git-tag { $p0 } bestaat al, en een vrijgave verplaatst nooit een tag
 release-error-git = een git-stap is mislukt voordat het archief werd geschreven; er is niets vrijgegeven

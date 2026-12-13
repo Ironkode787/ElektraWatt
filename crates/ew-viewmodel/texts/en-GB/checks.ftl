@@ -119,6 +119,8 @@ release-error-blocked = { $p0 ->
        *[other] the release gate has { $p0 } findings that block it
     }
 release-error-archive-root = the archive folder { $p0 } cannot be used: { $p1 }
+release-error-archive-root-inside = it lies inside the project folder, and an archive is kept outside the project
+release-error-archive-root-no-parent = the project folder has no folder above it, so there is no archive folder beside it
 release-error-incomplete = the archive { $p0 } exists already: an earlier release stopped before its stamp; settle it first (Settle the incomplete release…)
 release-error-tag-exists = the git tag { $p0 } exists already, and a release never moves a tag
 release-error-git = a git step failed before the archive was written; nothing was released

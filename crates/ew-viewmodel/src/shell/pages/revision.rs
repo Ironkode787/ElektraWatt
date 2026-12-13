@@ -24,8 +24,8 @@ use ew_api::checks::{CheckReport, Finding, FindingState, IntegrityItem};
 use ew_api::commands::{SetRevisionAuthor, WithdrawRevision};
 use ew_api::output::Parallelism;
 use ew_api::{
-    AnyCommand, Approval, ApproveError, CmdError, DynCommand, GateError, PartyRole, ReleaseContext,
-    ReleaseError, ReleaseOptions, ReleasePlan, ReleaseTrouble, Submit, TroubleKind,
+    AnyCommand, Approval, ApproveError, ArchiveRootWhy, CmdError, DynCommand, GateError, PartyRole,
+    ReleaseContext, ReleaseError, ReleaseOptions, ReleasePlan, ReleaseTrouble, Submit, TroubleKind,
 };
 use serde_json::{Map, Value, json};
 
@@ -256,7 +256,11 @@ fn release_words(e: &ReleaseError, paths: &[PathBuf]) -> String {
             strings::format_count(crate::count_key!("release-error-blocked"), list.len())
         }
         ReleaseError::ArchiveRoot { root, why } => {
-            strings::format(key!("release-error-archive-root"), &[&file_name(root), why])
+            let why = match why {
+                ArchiveRootWhy::NoParent => text(key!("release-error-archive-root-no-parent")),
+                ArchiveRootWhy::InsideProject => text(key!("release-error-archive-root-inside")),
+            };
+            strings::format(key!("release-error-archive-root"), &[&file_name(root), &why])
         }
         ReleaseError::Incomplete { archive } => {
             strings::format(key!("release-error-incomplete"), &[&file_name(archive)])
@@ -1439,7 +1443,9 @@ mod tests {
     use std::path::PathBuf;
 
     use ew_api::checks::{CheckMode, CheckReport, Counts, Finding, FindingState, Target};
-    use ew_api::{ApproveError, CmdError, GateError, Origin, ReleaseError, ReleaseTrouble, TroubleKind};
+    use ew_api::{
+        ApproveError, ArchiveRootWhy, CmdError, GateError, Origin, ReleaseError, ReleaseTrouble, TroubleKind,
+    };
     use serde_json::Value;
 
     use super::{approve_words, command_failed, refusal_text, release_words, trouble_text};
@@ -1630,9 +1636,20 @@ mod tests {
             (
                 ReleaseError::ArchiveRoot {
                     root: PathBuf::from("projects").join("archives"),
-                    why: "it is a file",
+                    why: ArchiveRootWhy::InsideProject,
                 },
-                "the archive folder archives cannot be used: it is a file".to_owned(),
+                "the archive folder archives cannot be used: it lies inside the project folder, and an archive is \
+                 kept outside the project"
+                    .to_owned(),
+            ),
+            (
+                ReleaseError::ArchiveRoot {
+                    root: PathBuf::from("projects"),
+                    why: ArchiveRootWhy::NoParent,
+                },
+                "the archive folder projects cannot be used: the project folder has no folder above it, so there is \
+                 no archive folder beside it"
+                    .to_owned(),
             ),
             (
                 ReleaseError::Incomplete {
@@ -1702,6 +1719,19 @@ mod tests {
         for (e, text) in cases {
             assert_eq!(release_words(&e, &paths), text, "{e:?}");
         }
+        // Why an archive folder cannot be used is worded in the window's language, as the sentence around it.
+        let inside = ReleaseError::ArchiveRoot {
+            root: PathBuf::from("archives"),
+            why: ArchiveRootWhy::InsideProject,
+        };
+        assert!(strings::set_locale("nl"));
+        let words = release_words(&inside, &paths);
+        assert!(strings::set_locale("en"));
+        assert_eq!(
+            words,
+            "de archiefmap archives kan niet worden gebruikt: ze ligt in de projectmap, en een archief wordt buiten \
+             het project bewaard"
+        );
     }
 
     /// A refused withdrawal goes through `command_failed`, as the action shows it: the command by its
