@@ -939,10 +939,13 @@ impl CanvasHost {
                         .is_some_and(|r| r.layer_id.id == egui::Id::unique(crate::notifications::TOASTS_AREA))
                 })
         };
-        // The canvas takes the keyboard's focus when the shell's focus comes to it, or when no control has it; a control
-        // that took it since, with Tab (nothing on the canvas to step), keeps it (doc 16 §10.2: nothing traps the focus).
+        // The canvas takes the keyboard's focus when the shell's focus comes to it (by F6; not when egui's own focus
+        // landed in its page view first, on a page tab by Tab), or when no control has it; a control that took it since,
+        // with Tab (nothing on the canvas to step), keeps it (doc 16 §4: nothing traps the focus). As
+        // [`crate::focus::claim`], but the arrival is the shell's focus coming, and a toast's hold is read last.
         let was_ours = response.id.with("shell-focus-was-here");
-        let came = !ui.data(|d| d.get_temp::<bool>(was_ours)).unwrap_or(false);
+        let came = !ui.data(|d| d.get_temp::<bool>(was_ours)).unwrap_or(false)
+            && !crate::focus::landed_in(ui.ctx(), Focus::Canvas(group));
         ui.data_mut(|d| d.insert_temp(was_ours, ours));
         if ours
             && !response.has_focus()

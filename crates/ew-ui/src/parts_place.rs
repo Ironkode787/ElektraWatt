@@ -1307,7 +1307,9 @@ fn list_column(ui: &mut Ui, shell: &ShellModel, place: &PartsPlace, events: &mut
                             }
                         };
                         let count = place.group_count(&group, rows.len());
-                        if list_group(ui, &word, count, shut).clicked() {
+                        let head = list_group(ui, &word, count, shut);
+                        crate::focus::in_view(&head);
+                        if head.clicked() {
                             events.push(Event::Action("parts.find", json!({ "fold": group.id() })));
                         }
                         if shut {
@@ -1318,6 +1320,7 @@ fn list_column(ui: &mut Ui, shell: &ShellModel, place: &PartsPlace, events: &mut
                             let chosen = open == Some(row.copy)
                                 || place.many.as_ref().is_some_and(|m| m.parts.contains(&param));
                             let r = list_row(ui, row, chosen, None);
+                            crate::focus::in_view(&r);
                             // A right-click opens the row's part, as a click does, and its menu offers for it what
                             // the toolbar offers, and the devices that use it (doc 07 §5.3).
                             if r.secondary_clicked() && !chosen {

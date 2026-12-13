@@ -221,7 +221,6 @@ impl PropertiesPane {
         let pane = ui.interact(rect, pane_id, Sense::focusable_noninteractive());
         let pane_name = strings::text(key!("pane-properties")).to_owned();
         pane.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Group, true, &pane_name));
-        let ours = shell.focus() == Some(Focus::Properties);
         // A field is being typed into (its own keys), unless choices wait for a number key or a popup is open; a choice
         // editor's options keep the field focused (Up, Down and Enter are the field's).
         let options = props.choices().is_some_and(|c| c.kind == ChoiceKind::Options);
@@ -229,19 +228,13 @@ impl PropertiesPane {
             props.edit().is_some() && (props.choices().is_none() || options) && props.popup().is_none();
         let headings = std::mem::take(&mut self.headings);
         let heading_focused = ui.memory(|m| m.focused()).is_some_and(|f| headings.contains(&f));
-        let want_focus = ours
-            && !editing
-            && !heading_focused
-            && !self.filter_last
-            && !egui::Popup::is_any_open(ui.ctx())
-            && !ui.ctx().text_edit_focused()
-            && shell.dialog().is_none();
-        let was_want_id = pane_id.with("was-want-focus");
-        let was_want = ui.data(|d| d.get_temp::<bool>(was_want_id).unwrap_or(false));
-        ui.data_mut(|d| d.insert_temp(was_want_id, want_focus));
-        if want_focus && !pane.has_focus() && (!was_want || ui.memory(|m| m.focused().is_none())) {
-            pane.request_focus();
-        }
+        crate::focus::claim(
+            ui,
+            shell,
+            Focus::Properties,
+            &pane,
+            !editing && !heading_focused && !self.filter_last,
+        );
         if pane.has_focus() {
             ui.memory_mut(|m| {
                 m.set_focus_lock_filter(

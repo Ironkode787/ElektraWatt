@@ -25,7 +25,7 @@ use egui_tiles::{
 };
 use ew_viewmodel::area::CanvasArea;
 use ew_viewmodel::key;
-use ew_viewmodel::shell::ShellModel;
+use ew_viewmodel::shell::{Focus, ShellModel};
 use ew_viewmodel::strings;
 use serde_json::json;
 
@@ -373,6 +373,8 @@ impl Behavior<TabPane> for AreaBehavior<'_> {
             why.as_deref(),
             None,
         );
+        // The tab strip is the chrome of its group's page view: a landing on Back, a tab or a tab's Close is the canvas's.
+        crate::focus::note_pane(ui.ctx(), Focus::Canvas(g), response.rect, None);
         if enabled && response.clicked() {
             self.events
                 .push(Event::Action("tab.activate", json!({"group": g, "index": i})));
@@ -428,6 +430,9 @@ impl Behavior<TabPane> for AreaBehavior<'_> {
         let width = galley.size().x + chips_w + 2.0 * margin + t.space_2 + close.x;
         let (_, rect) = ui.allocate_space(vec2(width, ui.available_height()));
         let response = ui.interact(rect, id, Sense::click_and_drag());
+        if let Some((g, _)) = pane.and_then(|p| self.place(p.0)) {
+            crate::focus::note_pane(ui.ctx(), Focus::Canvas(g), rect, None);
+        }
         let mut name = title.clone();
         for b in &badges {
             name.push_str(", ");

@@ -115,27 +115,50 @@ pub(crate) fn node(ui: &Ui, shell: &ShellModel, focus: Focus, name: &str) -> Res
     )
 }
 
-/// What a pane's node does each frame: gives the node egui's focus on the frame after the shell's focus came to the pane
-/// (by F6; not when egui's own focus landed in the pane first, by Tab or a click: the control that has it keeps it), or
-/// while none holds it, never over a popup, a field being typed in or a dialog; the pane's ring and landing as
-/// [`pane`] has them. The focus lock leaves Tab to egui, which walks the pane's controls.
+/// What a pane's node does each frame ([`claim`]), with the pane's ring and landing as [`pane`] has them.
 pub(crate) fn keep(ui: &Ui, shell: &ShellModel, focus: Focus, node: &Response) {
+    claim(ui, shell, focus, node, true);
+    pane(ui, shell, focus, node);
+}
+
+/// The one rule by which a pane's own node takes egui's focus, for every pane with a node but the canvas (which keeps
+/// Tab itself, `Canvas::focus_node`): on the frame after the shell's focus came to the pane (by F6; not when egui's own
+/// focus landed in the pane first, by Tab or a click, [`landed_in`]: the control that has it keeps it), or while none
+/// holds it, never over a popup, a field being typed in or a dialog, nor while the pane leaves its controls the keyboard
+/// (`free` false: Properties' open editor, a heading it walks). Tab is egui's: it walks the pane's controls and goes on
+/// past the last into the next pane, never back to the node (doc 16 §4).
+pub(crate) fn claim(ui: &Ui, shell: &ShellModel, focus: Focus, node: &Response, free: bool) {
     let ours = shell.focus() == Some(focus);
     let want = ours
+        && free
         && !egui::Popup::is_any_open(ui.ctx())
         && !ui.ctx().text_edit_focused()
         && shell.dialog().is_none();
     let was_id = node.id.with("was-want-focus");
     let was = ui.data(|d| d.get_temp::<bool>(was_id).unwrap_or(false));
     ui.data_mut(|d| d.insert_temp(was_id, want));
-    let landed_here = ui
-        .data(|d| d.get_temp::<Option<Focus>>(landed_pane_key()))
-        .flatten()
-        == Some(focus);
-    if want && !node.has_focus() && ((!was && !landed_here) || ui.memory(|m| m.focused().is_none())) {
+    if want
+        && !node.has_focus()
+        && ((!was && !landed_in(ui.ctx(), focus)) || ui.memory(|m| m.focused().is_none()))
+    {
         node.request_focus();
     }
-    pane(ui, shell, focus, node);
+}
+
+/// A control of a scrolled list that took the keyboard (Tab walked to it) scrolls into view: the focus is never out of
+/// sight.
+pub(crate) fn in_view(control: &Response) {
+    if control.gained_focus() {
+        control.scroll_to_me(None);
+    }
+}
+
+/// Whether egui's focus last landed in `focus`'s pane by itself (Tab or a click, told by [`reconcile`]): the shell's
+/// focus that followed it there is no arrival for the pane's node.
+pub(crate) fn landed_in(ctx: &Context, focus: Focus) -> bool {
+    ctx.data(|d| d.get_temp::<Option<Focus>>(landed_pane_key()))
+        .flatten()
+        == Some(focus)
 }
 
 /// The frame's start: a key that moves the focus (Tab, F6) makes the rings show, a press of the pointer hides the ring
@@ -228,14 +251,23 @@ pub(crate) fn reconcile(ctx: &Context, shell: &ShellModel, events: &mut Vec<Even
     if by_node.is_none() && pressed {
         return;
     }
+    // The widget's place is the part of it that shows: a row Tab reached below the fold of a list lies at its place
+    // under the list, over the pane below, until it has scrolled into view ([`in_view`]); it is decided then.
+    let shown = match by_node {
+        Some(_) => None,
+        None => ctx
+            .read_response(id)
+            .filter(|r| r.layer_id.order == egui::Order::Background)
+            .map(|r| r.interact_rect),
+    };
+    if shown.is_some_and(|r| !r.is_positive()) {
+        return;
+    }
     landed(ctx, now);
     let pane = by_node.or_else(|| {
         // The pane that holds most of the widget (a row at the foot of a list lies partly outside it), the smallest
         // of those that hold it whole.
-        let rect = ctx
-            .read_response(id)
-            .filter(|r| r.layer_id.order == egui::Order::Background)?
-            .rect;
+        let rect = shown?;
         let share = |pane: &Rect| rect.intersect(*pane).area();
         panes
             .iter()

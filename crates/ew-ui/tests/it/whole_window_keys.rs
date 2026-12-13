@@ -660,22 +660,27 @@ fn every_stop_of_f6_shows_where_the_keyboard_is() {
     h.state_mut().shell_mut().shutdown();
 }
 
-/// Tab over the controls of a pane and past its last control moves egui's focus into another pane; the shell's focus
-/// follows in the same frame, so the two are never apart: walked from the navigator, Properties, the rail and the status
-/// bar, with every stop one focus and its ring.
+/// Tab over the controls of a pane and past its last control moves egui's focus into another pane, never back into the
+/// pane's own (doc 16 §4: nothing wraps); the shell's focus follows in the same frame, so the two are never apart: walked
+/// from the navigator, Properties, History, Find, the rail and the status bar, with every stop one focus and its ring.
 #[test]
 fn tab_over_the_panes_keeps_the_shell_s_focus_where_egui_s_is() {
     let tmp = Tmp::new();
     let mut h = on_sample(&tmp, "101");
-    // The pane to start in and how many stops to walk: Properties has more controls than a walk need cover, so it is
-    // walked for its first stops only; the others until Tab has gone on to another pane.
+    // The pane to start in, after what shows it.
     let from = [
-        (json!({"area": "navigator"}), 150),
-        (json!({"area": "properties"}), 30),
-        (json!({"area": "rail"}), 150),
-        (json!({"area": "statusbar"}), 150),
+        (None, json!({"area": "navigator"})),
+        (None, json!({"area": "properties"})),
+        (Some(("history.show", json!({"on": true}))), json!({"area": "history"})),
+        (Some(("find.open", json!({}))), json!({"area": "find"})),
+        (None, json!({"area": "rail"})),
+        (None, json!({"area": "statusbar"})),
     ];
-    for (start, stops) in from {
+    for (show, start) in from {
+        if let Some((action, params)) = show {
+            dispatch(&mut h, action, params);
+            settle(&mut h);
+        }
         dispatch(&mut h, "ui.focus", start.clone());
         settle(&mut h);
         press(&mut h, Modifiers::NONE, Key::F6);
@@ -683,7 +688,7 @@ fn tab_over_the_panes_keeps_the_shell_s_focus_where_egui_s_is() {
         dispatch(&mut h, "ui.focus", start.clone());
         settle(&mut h);
         let mut seen = Vec::new();
-        for n in 1..=stops {
+        for n in 1..=150 {
             press(&mut h, Modifiers::NONE, Key::Tab);
             let focus = one_focus(&h, &format!("Tab {n} from {start}"), true);
             if !seen.contains(&focus) {
@@ -693,10 +698,7 @@ fn tab_over_the_panes_keeps_the_shell_s_focus_where_egui_s_is() {
                 break;
             }
         }
-        assert!(
-            seen.len() >= 2 || stops < 100,
-            "Tab from {start} goes on to another pane: {seen:?}"
-        );
+        assert!(seen.len() >= 2, "Tab from {start} goes on to another pane: {seen:?}");
     }
     h.state_mut().shell_mut().shutdown();
 }
@@ -910,9 +912,9 @@ fn f6_walks_the_project_with_each_pane_and_navigator_opened() {
 }
 
 /// Tab over the controls of every screen of the shell ([`Screen::ALL`]) but the project (walked above), and of the symbol
-/// editor, up to a limit (a long list is walked for its first stops): after each Tab the shell's focus is the pane that
-/// egui's focus lies in (Parts' list and sheet, the start page's list, the editor's panels, the bars), and the ring stands
-/// round what holds it. The shell's focus follows the landing, never the other way.
+/// editor: after each Tab the shell's focus is the pane that egui's focus lies in (Parts' list and sheet, the start page's
+/// list, the editor's panels, the bars), and the ring stands round what holds it; the walk comes to every stop of F6 on
+/// the screen, no pane keeping Tab inside it. The shell's focus follows the landing, never the other way.
 #[test]
 fn tab_over_every_screen_keeps_the_shell_s_focus_where_egui_s_is() {
     let mut walks: Vec<(String, Screen, bool)> = Screen::ALL
@@ -928,15 +930,23 @@ fn tab_over_every_screen_keeps_the_shell_s_focus_where_egui_s_is() {
             dispatch(&mut h, "parts.new_symbol", json!({}));
             settle(&mut h);
         }
+        let stops = h.state().shell().stops();
         let mut seen: Vec<Focus> = Vec::new();
-        for n in 1..=60 {
+        // Every row of a list is a control of its own (Parts' list holds every part).
+        for n in 1..=2000 {
             press(&mut h, Modifiers::NONE, Key::Tab);
             let focus = one_focus(&h, &format!("{label}: Tab {n}"), true);
             if !seen.contains(&focus) {
                 seen.push(focus);
             }
+            if stops.iter().all(|s| seen.contains(s)) {
+                break;
+            }
         }
-        assert!(seen.len() >= 2, "{label}: Tab goes on to another pane: {seen:?}");
+        let missed: Vec<_> = stops.iter().filter(|s| !seen.contains(s)).collect();
+        assert!(missed.is_empty(), "{label}: Tab never comes to {missed:?}; it came to {seen:?}");
         h.state_mut().shell_mut().shutdown();
     }
 }
+
+

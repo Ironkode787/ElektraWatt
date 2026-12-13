@@ -83,10 +83,8 @@ impl FindPane {
         let ours = shell.focus() == Some(Focus::Find);
         let arrived = ours && !self.was_ours;
         self.was_ours = ours;
-        if ours && !arrived && !pane.has_focus() && !ui.ctx().text_edit_focused() && shell.dialog().is_none()
-        {
-            pane.request_focus();
-        }
+        // On its arrival the text field takes the focus (below, after the node's claim).
+        crate::focus::claim(ui, shell, Focus::Find, &pane, true);
         if pane.has_focus() {
             ui.memory_mut(|m| {
                 m.set_focus_lock_filter(

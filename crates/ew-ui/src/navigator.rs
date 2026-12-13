@@ -479,16 +479,7 @@ impl NavigatorPane {
         };
         list.widget_info(|| egui::WidgetInfo::labeled(role, true, &tree_name));
         let ours = shell.focus() == Some(Focus::Navigator(self.kind));
-        let want_focus = ours
-            && !egui::Popup::is_any_open(ui.ctx())
-            && !ui.ctx().text_edit_focused()
-            && shell.dialog().is_none();
-        let was_want_id = list_id.with("was-want-focus");
-        let was_want = ui.data(|d| d.get_temp::<bool>(was_want_id).unwrap_or(false));
-        ui.data_mut(|d| d.insert_temp(was_want_id, want_focus));
-        if want_focus && !list.has_focus() && (!was_want || ui.memory(|m| m.focused().is_none())) {
-            list.request_focus();
-        }
+        crate::focus::claim(ui, shell, Focus::Navigator(self.kind), &list, true);
         if list.has_focus() {
             ui.memory_mut(|m| {
                 m.set_focus_lock_filter(

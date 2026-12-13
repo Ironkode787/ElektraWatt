@@ -54,7 +54,8 @@ fn row_key(h: &Harness<'_, App>, label: &str) -> Option<String> {
 }
 
 /// From the grid, Tab stops at the header's controls, each Key row's label, value and "…", and each topic's line, in
-/// reading order, then the grid again; a stop in a row puts the row cursor there.
+/// reading order, then goes on into the next pane (doc 16 §4: no pane wraps Tab); a stop in a row puts the row cursor
+/// there.
 #[test]
 fn tab_walks_the_pane_in_reading_order_and_the_cursor_follows() {
     let tmp = Tmp::new();
@@ -80,10 +81,11 @@ fn tab_walks_the_pane_in_reading_order_and_the_cursor_follows() {
     loop {
         press(&mut h, Key::Tab);
         let stop = focused(&h);
-        if stop.1 == "Properties" {
+        assert_ne!(stop.1, "Properties", "Tab comes back to the grid: {stops:?}");
+        if h.state().shell().focus() != Some(Focus::Properties) {
             break;
         }
-        assert!(stops.len() < 60, "Tab comes back to the grid: {stops:?}");
+        assert!(stops.len() < 60, "Tab stays in the pane: {stops:?}");
         // A row's "…" names its row; its value and its label stand in it. A topic's line is no row, though its
         // sheet may hold a heading row of its name (Structure's, which the topic does not draw twice).
         let row = stop.1.strip_prefix("Actions of ").unwrap_or(&stop.1).to_owned();
