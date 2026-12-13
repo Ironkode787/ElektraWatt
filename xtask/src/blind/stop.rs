@@ -80,13 +80,50 @@ const POTENTIALS_SQL: &str = "SELECT name, aliases, ptype, voltage, ac_dc, circu
 /// The authored pages of a project in page order.
 const FOLIOS_SQL: &str = "SELECT folio FROM api_v1_page WHERE generated = 0 ORDER BY physical_index";
 
-/// Runs one `ew sql` over `work/project` and returns its CSV, `None` when it fails.
-fn sql(run: &Run, query: &str) -> Option<String> {
+/// The project that was open in the session when it ended, as a path from the run folder: the folder under `work/`
+/// named by the last transcript state that names a project (a state gives the folder's name, never its path), found
+/// breadth first; `work/project`, the prelude's, when no state names one or no such project is there. A person who
+/// made and saved a project of another name had the prelude's empty project exported as the run's result.
+fn session_project(run: &Run) -> String {
+    let prelude = "work/project".to_owned();
+    let name = run.transcript().ok().and_then(|lines| {
+        lines.iter().rev().find_map(|l| {
+            let v: Value = serde_json::from_str(l).ok()?;
+            v["state"]["project"].as_str().map(str::to_owned)
+        })
+    });
+    let Some(name) = name else {
+        return prelude;
+    };
+    let mut queue = std::collections::VecDeque::from(["work".to_owned()]);
+    while let Some(rel) = queue.pop_front() {
+        let Ok(entries) = std::fs::read_dir(run.path(&rel)) else {
+            continue;
+        };
+        let mut dirs: Vec<String> = entries
+            .flatten()
+            .filter(|e| e.path().is_dir())
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .collect();
+        dirs.sort();
+        for dir in dirs {
+            let child = format!("{rel}/{dir}");
+            if dir == name && run.path(&format!("{child}/manifest.json")).is_file() {
+                return child;
+            }
+            queue.push_back(child);
+        }
+    }
+    prelude
+}
+
+/// Runs one `ew sql` over `project` (from the run folder) and returns its CSV, `None` when it fails.
+fn sql(run: &Run, project: &str, query: &str) -> Option<String> {
     let ew = run.product_exe("ew");
     let (code, out, _) = super::session::run_tool(
         run,
         &ew,
-        &["sql", "work/project", query, "--format", "csv"],
+        &["sql", project, query, "--format", "csv"],
         &run.dir,
     )
     .ok()?;
@@ -94,8 +131,8 @@ fn sql(run: &Run, query: &str) -> Option<String> {
 }
 
 /// The folios of the saved project, for a brief's epilogue (a brief has no folios of its own).
-fn saved_folios(run: &Run) -> Vec<String> {
-    sql(run, FOLIOS_SQL)
+fn saved_folios(run: &Run, project: &str) -> Vec<String> {
+    sql(run, project, FOLIOS_SQL)
         .map(|csv| {
             csv.lines()
                 .skip(1)
@@ -118,15 +155,15 @@ struct Exports {
 fn run_exports(run: &Run) -> Result<Exports> {
     let mut ex = Exports::default();
     let ew = run.product_exe("ew");
-    let project = run.path("work/project");
+    let project = session_project(run);
     if !ew.is_file() {
         ex.notes
             .push("the copied `ew` is not there: no export was made".to_owned());
         return Ok(ex);
     }
-    if !project.is_dir() {
+    if !run.path(&project).is_dir() {
         ex.notes
-            .push("the run has no project (`work/project`): no export was made".to_owned());
+            .push(format!("the run has no project (`{project}`): no export was made"));
         return Ok(ex);
     }
     let dir = run.dir.clone();
@@ -144,7 +181,7 @@ fn run_exports(run: &Run) -> Result<Exports> {
         &[
             "export",
             "pdf",
-            "work/project",
+            &project,
             "--out",
             "out/project-t1.pdf",
             "--threads",
@@ -156,7 +193,7 @@ fn run_exports(run: &Run) -> Result<Exports> {
         &[
             "export",
             "pdf",
-            "work/project",
+            &project,
             "--out",
             "out/project-t4.pdf",
             "--threads",
@@ -168,7 +205,7 @@ fn run_exports(run: &Run) -> Result<Exports> {
         &[
             "export",
             "bom",
-            "work/project",
+            &project,
             "--mode",
             "parts",
             "--format",
@@ -181,7 +218,7 @@ fn run_exports(run: &Run) -> Result<Exports> {
         "ew check --format text",
         &[
             "check",
-            "work/project",
+            &project,
             "--format",
             "text",
             "--out",
@@ -192,7 +229,7 @@ fn run_exports(run: &Run) -> Result<Exports> {
         "ew check --format json",
         &[
             "check",
-            "work/project",
+            &project,
             "--format",
             "json",
             "--out",
@@ -207,8 +244,8 @@ fn run_exports(run: &Run) -> Result<Exports> {
     Ok(ex)
 }
 
-/// The exports `stop` makes (the two PDFs, the parts list, the check reports) for a run whose project is in
-/// `work/project`, as the facts the score reads (used by `rescore`).
+/// The exports `stop` makes (the two PDFs, the parts list, the check reports) of the project open in the run's session
+/// at its end ([`session_project`]), as the facts the score reads (used by `rescore`).
 ///
 /// # Errors
 ///
@@ -224,10 +261,11 @@ pub fn exports_of(run: &Run) -> Result<ExportFacts> {
 /// The checker's text exports of a stopped run (visual spec §6.2): `out/connections.txt` (the wires and the potentials
 /// of the saved project) and `out/pages.txt` (the epilogue's page texts). They are not in a recording.
 fn write_checker_exports(run: &Run, range: [usize; 2]) -> Result<()> {
+    let project = session_project(run);
     let mut text = String::from("== wires ==\n");
-    text.push_str(&sql(run, WIRES_SQL).unwrap_or_else(|| "(no project)\n".to_owned()));
+    text.push_str(&sql(run, &project, WIRES_SQL).unwrap_or_else(|| "(no project)\n".to_owned()));
     text.push_str("\n== potentials ==\n");
-    text.push_str(&sql(run, POTENTIALS_SQL).unwrap_or_else(|| "(no project)\n".to_owned()));
+    text.push_str(&sql(run, &project, POTENTIALS_SQL).unwrap_or_else(|| "(no project)\n".to_owned()));
     std::fs::create_dir_all(run.path("out"))?;
     super::run::write_atomic(&run.path("out/connections.txt"), &text)?;
     let prelude = super::run::read_script(&run.path("prelude.uiscript"))?;
@@ -263,6 +301,7 @@ pub fn stop(root: &Path, run: &Run, backend: &mut dyn Backend, reason: &str) -> 
     let closed = rj.end.as_deref() == Some("app-closed");
     let dirty = last_dirty(run, rj.visual());
     let first = run.steps()?.len() + 1;
+    let project = session_project(run);
     let mut texts = 0usize;
     let mut send = |step: &Step| -> Result<()> {
         let sent: Sent = backend.execute(step)?;
@@ -276,10 +315,10 @@ pub fn stop(root: &Path, run: &Run, backend: &mut dyn Backend, reason: &str) -> 
         }
         Ok(())
     };
-    if closed && run.path("work/project").is_dir() {
+    if closed && run.path(&project).is_dir() {
         send(&Step {
             action: "file.open".to_owned(),
-            params: json!({"dir": "project"}),
+            params: json!({"dir": project.strip_prefix("work/").unwrap_or(&project)}),
         })?;
     }
     if rj.kind == "brief" {
@@ -289,7 +328,7 @@ pub fn stop(root: &Path, run: &Run, backend: &mut dyn Backend, reason: &str) -> 
         for step in save {
             send(step)?;
         }
-        for folio in saved_folios(run) {
+        for folio in saved_folios(run, &project) {
             send(&Step {
                 action: "page.describe".to_owned(),
                 params: json!({ "folio": folio }),
@@ -485,6 +524,38 @@ mod tests {
             epilogue_steps(&folios, false, false).last().unwrap().params,
             json!({"discard": true})
         );
+    }
+
+    /// The project `stop` exports is the one open in the session at its end, by the name its last state gives, found
+    /// under `work/`: a person's own project saved beside the prelude's, in a folder of its own too; the prelude's when
+    /// the state names no project or its name is not found.
+    #[test]
+    fn stop_takes_the_project_open_in_the_session() {
+        let f = fixture(Kind::Free);
+        let transcript = |project: &str| {
+            std::fs::write(
+                f.run.path("transcript.jsonl"),
+                format!(
+                    "{{\"$schema\":\"ew.uitranscript/1\",\"version\":\"0\"}}\n\
+                     {{\"step\":1,\"state\":{{\"project\":\"project\"}}}}\n\
+                     {{\"step\":2,\"state\":{{\"project\":{project}}}}}\n{{\"frame\":\"t0002.png\"}}\n"
+                ),
+            )
+            .unwrap();
+        };
+        for dir in ["work/project", "work/jobs/Job 7", "work/Other"] {
+            std::fs::create_dir_all(f.run.path(dir)).unwrap();
+            std::fs::write(f.run.path(&format!("{dir}/manifest.json")), "{}").unwrap();
+        }
+        transcript("\"Job 7\"");
+        assert_eq!(session_project(&f.run), "work/jobs/Job 7");
+        transcript("\"Other\"");
+        assert_eq!(session_project(&f.run), "work/Other");
+        // A name with no project of it under `work/` (not saved yet), and no state naming one: the prelude's.
+        transcript("\"Unsaved\"");
+        assert_eq!(session_project(&f.run), "work/project");
+        transcript("null");
+        assert_eq!(session_project(&f.run), "work/project");
     }
 
     #[test]
