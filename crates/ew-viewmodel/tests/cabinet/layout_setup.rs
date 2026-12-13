@@ -997,9 +997,10 @@ fn the_starter_enclosure_is_offered_by_the_create_dialog() {
     s.shutdown();
 }
 
-/// Off a panel layout page, the Create enclosure dialog's line on what it draws.
-const NOT_LAYOUT: &str = "This page is not a panel layout page. The enclosure is drawn on a new panel layout page \
-                          after it; Create only makes the enclosure without drawing it.";
+/// Off a panel layout page of a new project, the Create enclosure dialog's line on what it draws, naming the page it
+/// makes.
+const NOT_LAYOUT: &str = "This page is not a panel layout page. The enclosure is drawn on a new panel layout page, \
+                          page 2; Create only makes the enclosure without drawing it.";
 
 /// The description's line of the dialog's Primary, off a panel layout page.
 fn create_line(s: &ShellModel) -> String {

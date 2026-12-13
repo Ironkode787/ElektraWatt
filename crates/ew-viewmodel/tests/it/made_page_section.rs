@@ -130,12 +130,16 @@ fn the_layout_page_of_create_enclosure_goes_to_its_section() {
     let tmp = Tmp::new("made-page-layout");
     let mut s = job(&tmp);
     done(&mut s, "layout.enclosure_new", json!({}));
-    let DialogAnswer::Action(action, params) = spec(s.dialog().unwrap(), &s).primary.answer else {
+    let dialog = spec(s.dialog().unwrap(), &s);
+    let DialogAnswer::Action(action, params) = dialog.primary.answer else {
         panic!("the Primary is its own action")
     };
     assert_eq!(s.dispatch(action, &params), Outcome::Done);
-    let (_, section) = shown(&s);
+    let (folio, section) = shown(&s);
     assert_eq!(section, Some(9), "{:?}", shown(&s));
+    // The dialog named the page it makes and its section.
+    let said = format!("on a new panel layout page, page {folio} in section 9;");
+    assert!(dialog.body.iter().any(|l| l.contains(&said)), "{said}: {:?}", dialog.body);
     s.shutdown();
 }
 

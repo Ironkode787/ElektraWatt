@@ -500,19 +500,24 @@ impl Area<State> {
             .is_some_and(|r| r.kind == ew_api::PageType::PanelLayout)
     }
 
-    /// A panel layout page where a made page of its kind goes (New page…'s proposed folio, else the first free number),
-    /// titled after the location `code` and shown: one undo step.
+    /// The folio and the section number text (empty: no section) of the panel layout page [`Self::new_layout_page`]
+    /// makes: where a made page of its kind goes (New page…'s proposal), else the first free number.
+    fn new_layout_place(&self) -> (String, String) {
+        let (proposal, section) = self.new_page_proposal(None, Some("panel_layout"));
+        if !proposal.is_empty() {
+            return (proposal, section);
+        }
+        let labels = self.page_labels();
+        let free = (1u64..)
+            .map(|n| n.to_string())
+            .find(|n| !labels.contains(n))
+            .unwrap_or_default();
+        (free, String::new())
+    }
+
+    /// A panel layout page at [`Self::new_layout_place`], titled after the location `code` and shown: one undo step.
     fn new_layout_page(&mut self, code: &str) -> Outcome {
-        let (proposal, _) = self.new_page_proposal(None, Some("panel_layout"));
-        let folio = if proposal.is_empty() {
-            let labels = self.page_labels();
-            (1u64..)
-                .map(|n| n.to_string())
-                .find(|n| !labels.contains(n))
-                .unwrap_or_default()
-        } else {
-            proposal
-        };
+        let (folio, _) = self.new_layout_place();
         let mut p = Map::new();
         p.insert("folio".into(), Value::String(folio));
         p.insert("type".into(), Value::String("panel_layout".into()));
@@ -925,12 +930,21 @@ impl Area<State> {
                 Some((strings::format(key, &[&tag, &code]), !on_panel, false, Some(line)))
             }
             _ if on_panel => None,
-            _ => Some((
-                strings::text(key!("enclosure-create-new-page")).to_owned(),
-                true,
-                true,
-                Some(strings::text(key!("enclosure-not-layout")).to_owned()),
-            )),
+            _ => {
+                // The line names the folio and the section the new page takes.
+                let (folio, section) = self.new_layout_place();
+                let line = if section.is_empty() {
+                    strings::format(key!("enclosure-not-layout-front"), &[&folio])
+                } else {
+                    strings::format(key!("enclosure-not-layout"), &[&folio, &section])
+                };
+                Some((
+                    strings::text(key!("enclosure-create-new-page")).to_owned(),
+                    true,
+                    true,
+                    Some(line),
+                ))
+            }
         }
     }
 
