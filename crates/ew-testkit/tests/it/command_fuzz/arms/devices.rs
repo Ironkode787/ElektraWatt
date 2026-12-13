@@ -449,14 +449,15 @@ pub(crate) fn placed_and_seated(
                     .filter_map(|r| reps.get(r))
                     .collect();
                 let first = ew_derive::first_slotted_box(mine.iter().map(|r| &***r)).map(|r| r.page);
-                let mut seatable: BTreeSet<ew_ids::Id<Function>> = (ew_derive::terminal_cells(after, t).into_iter())
-                    .filter_map(|c| match c.slot {
-                        ew_derive::ValveSlot::Valve { device, .. } => {
-                            ew_derive::valve_functions(after, device).first().copied()
-                        }
-                        _ => None,
-                    })
-                    .collect();
+                let mut seatable: BTreeSet<ew_ids::Id<Function>> = (ew_derive::terminal_cells(after, t)
+                    .into_iter())
+                .filter_map(|c| match c.slot {
+                    ew_derive::ValveSlot::Valve { device, .. } => {
+                        ew_derive::valve_functions(after, device).first().copied()
+                    }
+                    _ => None,
+                })
+                .collect();
                 seatable.extend(ew_derive::terminal_supply(after, t));
                 (first, seatable)
             }
@@ -476,7 +477,9 @@ pub(crate) fn placed_and_seated(
             }
             if r.functions.as_slice() == [function] {
                 if r.page != page {
-                    return Err(format!("the placed function's new representation {id} is on another page"));
+                    return Err(format!(
+                        "the placed function's new representation {id} is on another page"
+                    ));
                 }
             } else if !(seat_page == Some(r.page)
                 && (r.functions.iter()).all(|f| seatable.contains(f) && !drawn.contains(f)))

@@ -2478,7 +2478,10 @@ fn terminal_with_its_supply_undrawn(session: &mut Session) -> BTreeSet<String> {
         .expect("the sample draws a valve terminal as its positions");
     let supply_of_terminal = |f: &ew_ids::Id<ew_schema::Function>| {
         q.functions().get(*f).is_some_and(|f| {
-            f.device == Some(terminal) && q.fndefs().get(f.def).is_some_and(|d| ew_derive::is_supply_def(&d.item))
+            f.device == Some(terminal)
+                && q.fndefs()
+                    .get(f.def)
+                    .is_some_and(|d| ew_derive::is_supply_def(&d.item))
         })
     };
     let supply: Vec<serde_json::Value> = (q.reps().iter())
@@ -2541,10 +2544,7 @@ fn the_placing_law_refuses_what_the_seating_never_draws() {
     let function = step::typed::<Function>(&function).expect("a function ID");
     let new: Vec<Representation> = (qa.reps().iter())
         .filter(|(id, _)| qb.reps().get(*id).is_none())
-        .map(|(_, r)| {
-            let r: &Representation = &r;
-            r.clone()
-        })
+        .map(|(_, r)| Representation::clone(r))
         .collect();
     let placed = (new.iter())
         .find(|r| r.functions == [function])
@@ -2556,10 +2556,7 @@ fn the_placing_law_refuses_what_the_seating_never_draws() {
         .clone();
     let terminal_box = (qa.reps().iter())
         .find(|(_, r)| r.box_.as_ref().is_some_and(|b| b.slots.is_some()) && r.page == seated.page)
-        .map(|(_, r)| {
-            let r: &Representation = &r;
-            r.clone()
-        })
+        .map(|(_, r)| Representation::clone(r))
         .expect("the terminal's box on the seated page");
     let other_page = (qa.pages().ids())
         .find(|p| *p != seated.page)
@@ -2573,7 +2570,7 @@ fn the_placing_law_refuses_what_the_seating_never_draws() {
     };
     let coil = Function {
         id: fresh(3),
-        ..Function::clone(&qa.functions().get(function).expect("the placed function"))
+        ..Function::clone(qa.functions().get(function).expect("the placed function"))
     };
     // A box of the terminal on another page with a lower ID than its box: the terminal's first box, in both models.
     let first_box = Representation {
@@ -2585,7 +2582,13 @@ fn the_placing_law_refuses_what_the_seating_never_draws() {
         (
             "the seated supply drawn twice",
             before.clone(),
-            with(&after, vec![AnyRow::of(Representation { id: fresh(1), ..seated.clone() })]),
+            with(
+                &after,
+                vec![AnyRow::of(Representation {
+                    id: fresh(1),
+                    ..seated.clone()
+                })],
+            ),
         ),
         (
             "a second representation of the placed function in the box",
@@ -2611,7 +2614,11 @@ fn the_placing_law_refuses_what_the_seating_never_draws() {
             with(
                 &after,
                 vec![
-                    AnyRow::of(Representation { id: fresh(4), functions: vec![coil.id], ..seated.clone() }),
+                    AnyRow::of(Representation {
+                        id: fresh(4),
+                        functions: vec![coil.id],
+                        ..seated.clone()
+                    }),
                     AnyRow::of(coil),
                 ],
             ),
