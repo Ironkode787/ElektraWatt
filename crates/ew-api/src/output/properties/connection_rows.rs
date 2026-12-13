@@ -273,6 +273,15 @@ impl Session {
                 let unrated = (name == "csa" && !pe)
                     .then(|| ew_derive::unrated(q, *c))
                     .flatten();
+                // A colour of the built-in default in a project with a colour profile, where no supply reaches the
+                // potential, which then has no type a row of the profile could match: said as the size says it.
+                let unsupplied = name == "colour"
+                    && source.level() == 0
+                    && q.project().settings.extra.contains_key("colour_profile")
+                    && matches!(
+                        ew_derive::unrated(q, *c),
+                        Some(ew_derive::Unrated::NoSupply | ew_derive::Unrated::UnfedProtection(_))
+                    );
                 let provenance = match &source {
                     // A size set by hand behind a breaker no supply reaches is checked against no rating: said.
                     PropSource::Override(at) if at == c => {
@@ -302,7 +311,11 @@ impl Session {
                     },
                     other => {
                         can_override = true;
-                        let via = prop_via(q, other, &potential, class.as_ref());
+                        let via = if unsupplied {
+                            text!("via-no-supply-colour")
+                        } else {
+                            prop_via(q, other, &potential, class.as_ref())
+                        };
                         // A size from the profile that no protective device's rating sizes says why at the size: a
                         // device that nothing feeds, no supply, or no protective device upstream.
                         let why = unrated.filter(|_| other.level() < 3).map(|why| match why {

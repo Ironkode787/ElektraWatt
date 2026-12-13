@@ -87,6 +87,61 @@ fn a_wire_no_protective_device_sizes_says_why_at_its_size() {
     shell.shutdown();
 }
 
+/// The Colour rows of every wire of the page shown whose colour is derived, as (chip word, whole text).
+fn page_colours(shell: &mut ew_viewmodel::shell::ShellModel) -> Vec<(String, String)> {
+    let ids: Vec<String> = tables(shell)
+        .connections
+        .iter()
+        .map(|c| c.id.to_string())
+        .collect();
+    let mut out = Vec::new();
+    for id in ids {
+        done(shell, "select.set", json!({"ids": [id]}));
+        let Some(sheet) = shell.property_grid().sheet() else {
+            continue;
+        };
+        if let Some((_, row)) = find_row(sheet, "connection/derived.colour")
+            && matches!(row.provenance, Provenance::Derived { .. })
+        {
+            let word = ew_viewmodel::properties::chip_word(&row.provenance).to_owned();
+            out.push((word, ew_viewmodel::properties::chip_text(&row.provenance)));
+        }
+    }
+    out
+}
+
+/// A wire whose colour falls to the built-in default because no supply gives its potential a type that a row of the
+/// colour profile matches says so at its Colour row as the size does ("no supply", the reason in its text); it said
+/// "default" without one.
+#[test]
+fn a_colour_no_row_gives_for_want_of_a_supply_says_why() {
+    let tmp = Tmp::new("colour-unfed");
+    let mut shell = tmp.sample_in(Mode::Headless, true, "102");
+    assert!(
+        !page_colours(&mut shell).iter().any(|(w, _)| w == "no supply"),
+        "fed"
+    );
+    let feed: Vec<String> = tables(&shell)
+        .cps
+        .iter()
+        .filter(|c| c.label == "-102F1:1")
+        .flat_map(|c| c.connections.iter().map(ToString::to_string))
+        .collect();
+    done(&mut shell, "select.set", json!({"ids": feed}));
+    done(&mut shell, "edit.delete_selection", json!({}));
+    let colours = page_colours(&mut shell);
+    let unfed = colours
+        .iter()
+        .find(|(w, _)| w == "no supply")
+        .unwrap_or_else(|| panic!("a colour said for want of a supply: {colours:?}"));
+    assert!(
+        unfed.1.contains("no type that a row of the colour profile matches"),
+        "{}",
+        unfed.1
+    );
+    shell.shutdown();
+}
+
 #[test]
 fn a_wire_behind_an_unfed_breaker_says_why_its_rating_is_not_used() {
     let tmp = Tmp::new("csa-unfed");

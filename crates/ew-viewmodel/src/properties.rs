@@ -2024,8 +2024,10 @@ pub fn chip_word(p: &Provenance) -> &'static str {
         }
         Provenance::Inherited { .. } => strings::text(key!("chip-word-inherited")),
         // A size that no protective device's rating sizes says why where it shows: for want of a supply, or of a
-        // protective device upstream.
-        Provenance::Derived { via } if says(via, &["via-no-supply-upstream", "via-no-supply"]) => {
+        // protective device upstream; a colour that no row of the profile gives for want of a supply says it the same.
+        Provenance::Derived { via }
+            if says(via, &["via-no-supply-upstream", "via-no-supply", "via-no-supply-colour"]) =>
+        {
             strings::text(key!("chip-word-no-supply"))
         }
         Provenance::Derived { via } if says(via, &["via-no-protection"]) => {
@@ -2075,7 +2077,12 @@ pub fn provenance_tone(p: &Provenance) -> ProvenanceTone {
         Provenance::Derived { via }
             if says(
                 via,
-                &["via-no-supply-upstream", "via-no-supply", "via-no-protection"],
+                &[
+                    "via-no-supply-upstream",
+                    "via-no-supply",
+                    "via-no-supply-colour",
+                    "via-no-protection",
+                ],
             ) =>
         {
             ProvenanceTone::Warning

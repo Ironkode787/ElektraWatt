@@ -844,6 +844,7 @@ via-override-on = override on { $p0 }
 via-override-on-another = override on another connection
 via-no-supply-upstream = no supply found upstream of { $p0 }, so its rating is not used
 via-no-supply = no supply found upstream, so no protective device sizes it
+via-no-supply-colour = built-in default: no supply found upstream, so its potential has no type that a row of the colour profile matches
 via-no-protection = no protective device upstream sizes it
 via-frozen = frozen
 via-frozen-sign-hidden = frozen (sign hidden)

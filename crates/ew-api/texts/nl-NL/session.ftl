@@ -818,6 +818,7 @@ via-override-on = overschrijving op { $p0 }
 via-override-on-another = overschrijving op een andere verbinding
 via-no-supply-upstream = geen voeding gevonden vóór { $p0 }, dus de nominale stroom ervan wordt niet gebruikt
 via-no-supply = geen voeding gevonden vóór de draad, dus bepaalt geen beveiligingsapparaat de doorsnede
+via-no-supply-colour = ingebouwde standaard: geen voeding gevonden vóór de draad, dus heeft zijn potentiaal geen potentiaaltype waarop een regel van het kleurprofiel past
 via-no-protection = geen beveiligingsapparaat vóór de draad bepaalt de doorsnede
 via-frozen = vastgezet
 via-frozen-sign-hidden = vastgezet (teken verborgen)
