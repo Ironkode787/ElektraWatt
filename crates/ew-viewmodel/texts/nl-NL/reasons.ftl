@@ -245,6 +245,7 @@ openerr-newer-reader = het heeft een versie van ElektraWatt nodig die het formaa
 openerr-format = het bestandsformaat wordt niet ondersteund
 openerr-migration = een migratiestap is mislukt, of geen stap bereikt dit formaat
 openerr-no-project = het bevat geen project
+openerr-project-damaged = { $p0 }, regel { $p1 }, is beschadigd
 openerr-model = de projectgegevens zijn niet geldig
 openerr-takeover = de vergrendeling kon niet worden overgenomen
 openerr-exists = de map bevat al een project

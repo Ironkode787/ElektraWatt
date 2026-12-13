@@ -896,6 +896,11 @@ pub(super) fn open_error_text(e: &OpenError) -> String {
         OpenError::Refused(ew_api::FormatRefusal::Stamps { format, min_reader }) => {
             strings::format(key!("openerr-stamps"), &[format, min_reader])
         }
+        // A project record that is there but does not read is no folder without a project: its file and line.
+        OpenError::NoProject(_) => match e.damaged_project() {
+            Some((file, line)) => strings::format(key!("openerr-project-damaged"), &[file, &line.to_string()]),
+            None => strings::text(open_error_key(e)).to_owned(),
+        },
         _ => strings::text(open_error_key(e)).to_owned(),
     }
 }

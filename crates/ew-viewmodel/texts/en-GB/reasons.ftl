@@ -267,6 +267,7 @@ openerr-stamps = the format versions in manifest.json cannot be read: “{ $p0 }
 openerr-newer-reader = it needs a version of ElektraWatt that reads the format { $p0 } or newer; this one reads { $p1 }
 openerr-migration = a migration step failed, or no step reaches this format
 openerr-no-project = it holds no project
+openerr-project-damaged = { $p0 }, line { $p1 }, is damaged
 openerr-model = the project data is not valid
 openerr-takeover = the lock could not be taken over
 openerr-exists = the directory already holds a project

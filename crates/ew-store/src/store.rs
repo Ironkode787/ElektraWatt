@@ -273,7 +273,10 @@ impl fmt::Display for OpenError {
             OpenError::Refused(r) => write!(f, "the project cannot be opened: {r}"),
             OpenError::Format(m) => write!(f, "the project cannot be opened: {m}"),
             OpenError::Migration(e) => write!(f, "the project cannot be migrated from its older format: {e}"),
-            OpenError::NoProject(_) => f.write_str("the project holds no project record"),
+            OpenError::NoProject(_) => match self.damaged_project() {
+                Some((file, line)) => write!(f, "{file}, line {line}, is damaged"),
+                None => f.write_str("it holds no project"),
+            },
             OpenError::Model { error, .. } => write!(f, "the project does not load: {error}"),
             OpenError::Takeover(e) => write!(f, "takeover failed: {e:?}"),
             OpenError::Exists(p) => write!(f, "{} already holds a project", p.display()),
@@ -283,6 +286,24 @@ impl fmt::Display for OpenError {
 }
 
 impl std::error::Error for OpenError {}
+
+impl OpenError {
+    /// Where the project record lies damaged when the files hold no project for that reason: the file and line of the
+    /// first error the reader found in `project.jsonl`; `None` for any other error and for files that hold none.
+    pub fn damaged_project(&self) -> Option<(&str, u32)> {
+        let OpenError::NoProject(findings) = self else {
+            return None;
+        };
+        findings.iter().find_map(|f| match (&f.file, f.line) {
+            (Some(file), Some(line))
+                if *file == ew_format::FilePath::project() && f.severity() == ew_format::Severity::Error =>
+            {
+                Some((file.as_str(), line))
+            }
+            _ => None,
+        })
+    }
+}
 
 fn io_err(path: &Path) -> impl FnOnce(io::Error) -> OpenError + '_ {
     move |error| OpenError::Io {

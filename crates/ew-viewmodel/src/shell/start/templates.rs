@@ -349,7 +349,8 @@ fn summary_words(dir: &Path) -> (String, usize, bool, bool) {
     }
     match template_summary(dir) {
         Ok(s) => (brings(&s), s.pages, true, s.wire_numbers),
-        Err(ew_api::OpenError::NoProject(_)) => (
+        // A project record that is there but damaged is no empty folder: it reads as unreadable, with its line.
+        Err(ref e @ ew_api::OpenError::NoProject(_)) if e.damaged_project().is_none() => (
             strings::text(key!("template-no-project")).to_owned(),
             0,
             false,

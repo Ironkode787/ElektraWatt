@@ -749,3 +749,35 @@ fn a_window_exit_merges_only_its_geometry_into_the_settings_on_disk() {
     let now = std::fs::read(config.join(FILE_NAME)).unwrap();
     assert!(now.ends_with(b"# kept\n"), "{}", String::from_utf8_lossy(&now));
 }
+
+/// A project whose project record is there but does not read says so with its file and line, in both languages; a
+/// folder that holds no project still says that.
+#[test]
+fn a_damaged_project_record_is_named_by_its_file_and_line() {
+    let tmp = Tmp::new("damaged-project");
+    let dir = tmp.0.join("damaged.ew");
+    crate::common::copy_dir(Path::new(crate::common::SAMPLE), &dir);
+    let file = dir.join("project.jsonl");
+    let text = std::fs::read_to_string(&file).unwrap();
+    let rest = text.split_once('\n').map_or("", |(_, rest)| rest);
+    std::fs::write(&file, format!("{{\"$k\": \"project\", damaged\n{rest}")).unwrap();
+    let mut shell = tmp.empty_shell(Mode::Headless);
+    let open = |shell: &mut ShellModel, dir: &Path| match shell.dispatch(
+        "file.open",
+        &json!({"dir": dir.to_string_lossy(), "read_only": true}),
+    ) {
+        Outcome::Failed { message } => message,
+        other => panic!("{other:?}"),
+    };
+    assert_eq!(
+        open(&mut shell, &dir),
+        "Cannot open damaged.ew: project.jsonl, line 1, is damaged."
+    );
+    assert!(ew_viewmodel::strings::set_locale("nl"));
+    let dutch = open(&mut shell, &dir);
+    assert!(ew_viewmodel::strings::set_locale("en"));
+    assert_eq!(dutch, "Kan damaged.ew niet openen: project.jsonl, regel 1, is beschadigd.");
+    // A folder with no project in it.
+    std::fs::remove_file(&file).unwrap();
+    assert!(open(&mut shell, &dir).ends_with(": it holds no project."));
+}
