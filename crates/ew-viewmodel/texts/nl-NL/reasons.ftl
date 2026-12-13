@@ -226,7 +226,6 @@ error-export = Exporteren mislukt: { $p0 }.
 error-write = Het bestand kon niet worden geschreven.
 error-unsaved = Het project heeft niet-opgeslagen wijzigingen; de stap vraagt om "discard": true.
 error-unsaved-at-end = Het script eindigde met niet-opgeslagen wijzigingen; hun journaal is bewaard voor herstel. Beëindig een script dat bewerkt met "app.quit" en "discard": true, of sla eerst op.
-error-no-folio = Geen pagina heeft het folio { $p0 }.
 error-part-fndef-missing = Het artikel vraagt om de functiedefinities { $p0 }, die noch het project noch de starterbibliotheek bevat.
 error-command = { $p0 }
 # end of the command refusals.

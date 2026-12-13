@@ -235,7 +235,8 @@ find-field-part-number = Artikelnummer
 # Why a search cannot run, in words, never the parser's own text.
 find-error-regex = De reguliere expressie is niet bruikbaar: controleer haar haakjes, herhalingen en escapetekens, of maak haar eenvoudiger
 find-error-too-long = De reguliere expressie is langer dan { $p0 } tekens
-find-error-no-page = Geen pagina heeft het folio { $p0 }
+# Find's page, Go to page and every other place a folio names no page.
+error-no-folio = Geen pagina heeft het folio “{ $p0 }”.
 find-fixed-frozen-tail = het getoonde kenmerk eindigt niet op zijn vastgezette tekst
 find-fixed-derived = het kenmerk is afgeleid: wijzig de nummering of zet het kenmerk vast
 find-fixed-quantity = een grootheid: bewerk deze in Eigenschappen

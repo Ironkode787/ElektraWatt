@@ -159,7 +159,7 @@ impl FindError {
         match self {
             FindError::TooLong => key!("find-error-too-long"),
             FindError::Regex => key!("find-error-regex"),
-            FindError::NoPage(_) => key!("find-error-no-page"),
+            FindError::NoPage(_) => key!("error-no-folio"),
         }
     }
 

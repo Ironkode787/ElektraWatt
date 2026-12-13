@@ -559,7 +559,7 @@ impl Frame {
     }
 
     /// The palette's line when it lists nothing (M39): for the `:` prefix the page jump's refusal ("No page has the
-    /// folio 999.", "Page 101 has no cell Z9."), else "No matching command".
+    /// folio “999”.", "Page 101 has no cell Z9."), else "No matching command".
     pub fn palette_empty_text(&self) -> String {
         let query = self.palette.as_ref().map(|p| p.query.as_str()).unwrap_or("");
         let (prefix, rest) = split_prefix(query);

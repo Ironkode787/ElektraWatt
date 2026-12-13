@@ -400,12 +400,13 @@ fn exact_counts_the_jump_the_escape_chain_and_errors() {
     done(&mut shell, "find.option", json!({"option": "regex", "on": false}));
     done(&mut shell, "find.folios", json!({"folios": ["999"]}));
     done(&mut shell, "find.run", json!({}));
-    assert_eq!(state(&shell)["find"]["error"], "No page has the folio 999");
+    // Find's sentence is the page jump's: one key, the typed folio quoted.
+    assert_eq!(state(&shell)["find"]["error"], "No page has the folio “999”.");
     assert!(strings::set_locale("nl"));
     done(&mut shell, "find.run", json!({}));
     let dutch = state(&shell)["find"]["error"].clone();
     assert!(strings::set_locale("en"));
-    assert_eq!(dutch, "Geen pagina heeft het folio 999");
+    assert_eq!(dutch, "Geen pagina heeft het folio “999”.");
     // In selection with nothing selected.
     done(&mut shell, "select.set", json!({"ids": []}));
     done(

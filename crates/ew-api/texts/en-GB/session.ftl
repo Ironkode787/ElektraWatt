@@ -242,7 +242,8 @@ find-field-part-number = Part number
 # Why a search cannot run, in words, never the parser's own text.
 find-error-regex = The regular expression cannot be used: check its brackets, repeats and escapes, or make it simpler
 find-error-too-long = The regular expression is longer than { $p0 } characters
-find-error-no-page = No page has the folio { $p0 }
+# Find's page, Go to page and every other place a folio names no page.
+error-no-folio = No page has the folio “{ $p0 }”.
 find-fixed-frozen-tail = the tag shown does not end with its frozen text
 find-fixed-derived = the tag is derived: change the numbering or freeze the tag
 find-fixed-quantity = a quantity: edit it in Properties

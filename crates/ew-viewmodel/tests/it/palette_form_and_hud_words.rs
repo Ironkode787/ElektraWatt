@@ -29,7 +29,7 @@ fn a_missing_folio_says_no_page_has_it() {
     let tmp = Tmp::new("m39-folio");
     let mut shell = tmp.sample_in(Mode::Gui, true, "103");
     assert!(query(&mut shell, ":999").is_empty());
-    assert_eq!(shell.palette_empty_text(), "No page has the folio 999.");
+    assert_eq!(shell.palette_empty_text(), "No page has the folio “999”.");
     assert!(query(&mut shell, "zzzzqqqq").is_empty());
     assert_eq!(
         shell.palette_empty_text(),

@@ -245,7 +245,6 @@ error-export = Export failed: { $p0 }.
 error-write = The file could not be written.
 error-unsaved = The project has unsaved changes; the step needs "discard": true.
 error-unsaved-at-end = The script ended with unsaved changes; their journal was kept for recovery. End a script that edits with              "app.quit" and "discard": true, or save first.
-error-no-folio = No page has the folio { $p0 }.
 error-part-fndef-missing = The part needs the function definitions { $p0 }, which neither the project nor the starter library holds.
 error-command = { $p0 }
 # end of the command refusals.
