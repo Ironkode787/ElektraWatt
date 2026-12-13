@@ -90,7 +90,8 @@ impl Member {
 ///   profile's scheme applies silently); every format must use only the known tokens
 ///   (an unknown one prints into tags); every scheme must be one that `device_tag` applies (the
 ///   rule of [`scheme_issue`](crate::tag): counter scope `"page"` and formats with `{page}`,
-///   `{letter}` and `{counter}`);
+///   `{letter}` and `{counter}`); every format must make tags the check accepts as designations
+///   ([`crate::format_issue`]);
 /// - `xref_format`: the `XrefFormat` shape, its `structure` and `same_page` values, and only known tokens in
 ///   `ip`, `aux_to_main` and `main_to_aux`;
 /// - `colour_profile` and `size_profile`: their `rows` there (a profile without them would be read as empty);
@@ -127,6 +128,16 @@ pub fn check_member(member: Member, value: &Value) -> Result<(), SettingsIssue> 
                         scheme: scheme.key.clone(),
                         issue,
                     });
+                }
+                let formats = std::iter::once(&scheme.format).chain(scheme.rules.iter().map(|r| &r.format));
+                for f in formats {
+                    if let Some(crate::FormatIssue::NotDesignation { sample }) = crate::format_issue(f) {
+                        return Err(SettingsIssue::FormatNotDesignation {
+                            scheme: scheme.key.clone(),
+                            format: f.clone(),
+                            sample,
+                        });
+                    }
                 }
             }
             Ok(())
@@ -174,6 +185,16 @@ pub enum SettingsIssue {
         scheme: String,
         /// Why it would not be applied.
         issue: crate::note::SchemeIssue,
+    },
+    /// `numbering`: a scheme's format makes tags that are no designation the check accepts
+    /// ([`crate::FormatIssue::NotDesignation`]).
+    FormatNotDesignation {
+        /// The scheme's key.
+        scheme: String,
+        /// The format.
+        format: String,
+        /// A tag it makes.
+        sample: String,
     },
     /// `xref_format`: the value does not read as an xref format (serde's error).
     NotXrefFormat(serde_json::Error),
@@ -458,6 +479,54 @@ mod tests {
             matches!(&issue, SettingsIssue::SchemeNotApplied { scheme, .. } if scheme == "plain"),
             "{issue:?}"
         );
+    }
+
+    /// The one rule of a numbering format: why one is refused, in order (a code that is none, no `{page}`, no
+    /// `{letter}` or `{counter}`, tags the check refuses, shown by one it makes); `check_member` refuses a format whose
+    /// tags the check refuses in a scheme's own format and in each rule's, a strip's and a cable's.
+    #[test]
+    fn a_format_whose_tags_the_check_refuses_is_refused_with_a_tag_it_makes() {
+        use crate::FormatIssue as F;
+        let good = "{page}{letter}{counter}";
+        for ok in [good, "{page}-{letter}{counter}", "{letter}{page}{counter}", "A{page}{letter}{counter}"] {
+            assert_eq!(crate::format_issue(ok), None, "{ok}");
+        }
+        assert_eq!(
+            crate::format_issue("{page}{let"),
+            Some(F::UnknownToken("{let".to_owned()))
+        );
+        assert_eq!(crate::format_issue("{letter}{counter}"), Some(F::WithoutPage));
+        assert_eq!(crate::format_issue("{page}{counter}"), Some(F::WithoutCounter));
+        assert_eq!(
+            crate::format_issue("{letter}{page}.{counter}"),
+            Some(F::NotDesignation {
+                sample: "-K101.1".to_owned()
+            })
+        );
+        for bad in ["{page}_{letter}{counter}", "x{page}{letter}{counter}", "{page}{letter} {counter}", "{page}+{letter}{counter}"] {
+            assert!(
+                matches!(crate::format_issue(bad), Some(F::NotDesignation { .. })),
+                "{bad}"
+            );
+        }
+        let scheme = |format: &str, strip: &str, cable: &str| {
+            json!({"default": "s", "schemes": [{"key": "s", "format": format, "rules": [
+                {"select": {"aspect": "strip"}, "format": strip},
+                {"select": {"aspect": "cable"}, "format": cable}]}]})
+        };
+        assert!(check_member(Member::Numbering, &scheme(good, "{letter}{page}-{counter}", good)).is_ok());
+        for (kind, value) in [
+            ("device", scheme("{page}/{letter}{counter}", good, good)),
+            ("strip", scheme(good, "{letter}{page}.{counter}", good)),
+            ("cable", scheme(good, good, "{letter}{page}_{counter}")),
+        ] {
+            let issue = err(Member::Numbering, value);
+            assert!(
+                matches!(&issue, SettingsIssue::FormatNotDesignation { scheme, sample, .. }
+                    if scheme == "s" && sample.starts_with('-') && sample.contains("K1")),
+                "{kind}: {issue:?}"
+            );
+        }
     }
 
     #[test]

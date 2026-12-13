@@ -867,7 +867,7 @@ impl Area<State> {
         self.form_done(ACTION, out)
     }
 
-    /// `project.numbering {device_format, strip_format}`: validates formats with `wizard::is_format` and sets
+    /// `project.numbering {device_format, strip_format}`: validates formats with `wizard::format_refusal` and sets
     /// `project.settings.set { member: "numbering" }` (`Whole::set_standard`: a format that renames devices
     /// shows its card), patching only the default scheme's format and its strip rule.
     pub(crate) fn act_project_numbering(&mut self, p: &Map<String, Value>) -> Outcome {
@@ -889,8 +889,10 @@ impl Area<State> {
             }
             Err(e) => return e,
         };
-        if !crate::wizard::is_format(&device_format) || !crate::wizard::is_format(&strip_format) {
-            return self.form_failed(ACTION, strings::text(key!("wizard-error-format")).to_owned());
+        if let Some(why) =
+            crate::wizard::format_refusal(&device_format).or_else(|| crate::wizard::format_refusal(&strip_format))
+        {
+            return self.form_failed(ACTION, strings::text(why).to_owned());
         }
         let existing = self.project_setting_extra("numbering");
         let value = patch_numbering(existing, &device_format, &strip_format);

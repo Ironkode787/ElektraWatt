@@ -407,15 +407,66 @@ pub(crate) fn scheme_issue(scheme: &NumberingScheme) -> Option<SchemeIssue> {
     }
     let formats =
         std::iter::once(scheme.format.as_str()).chain(scheme.rules.iter().map(|r| r.format.as_str()));
-    for f in formats {
-        if !f.contains("{page}") {
-            return Some(SchemeIssue::FormatWithoutPage);
-        }
-        if !(f.contains("{letter}") && f.contains("{counter}")) {
-            return Some(SchemeIssue::FormatWithoutCounter);
-        }
+    formats.into_iter().find_map(counted_issue)
+}
+
+/// Why the command layer's counters would not make the tags of `format` unique: it lacks `{page}` (the counter counts
+/// on each page) or `{letter}` or `{counter}`.
+fn counted_issue(format: &str) -> Option<SchemeIssue> {
+    if !format.contains("{page}") {
+        return Some(SchemeIssue::FormatWithoutPage);
+    }
+    if !(format.contains("{letter}") && format.contains("{counter}")) {
+        return Some(SchemeIssue::FormatWithoutCounter);
     }
     None
+}
+
+/// Why a numbering format typed for a project (a device's, a strip's, a cable's) would make tags it does not keep:
+/// the one rule the company-standard wizard, Properties' numbering and `settings.set` ask.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum FormatIssue {
+    /// A `{…}` that is no token, or a `{` without its `}`: it would print into the tags as typed.
+    UnknownToken(String),
+    /// No `{page}`: the counter counts on each page, so two pages would make the same tags
+    /// ([`SchemeIssue::FormatWithoutPage`]).
+    WithoutPage,
+    /// No `{letter}` or no `{counter}` ([`SchemeIssue::FormatWithoutCounter`]).
+    WithoutCounter,
+    /// The tag it makes is no designation the check accepts (EW-RDS-001, `ew_rds::parse_strict`): the tag of a device
+    /// lettered K, counted 1, on page 101 (column 1, row A), with its product sign.
+    NotDesignation {
+        /// That tag.
+        sample: String,
+    },
+}
+
+/// Why the numbering format `format` would make tags a project does not keep ([`FormatIssue`]); `None` when it makes
+/// good ones.
+pub fn format_issue(format: &str) -> Option<FormatIssue> {
+    if let Some(token) = unknown_numbering_token(format) {
+        return Some(FormatIssue::UnknownToken(token));
+    }
+    match counted_issue(format) {
+        Some(SchemeIssue::FormatWithoutPage) => return Some(FormatIssue::WithoutPage),
+        Some(_) => return Some(FormatIssue::WithoutCounter),
+        None => {}
+    }
+    let sample = render_tokens(format, |token| {
+        let value = match token {
+            "letter" => "K",
+            "counter" | "column" => "1",
+            "page" => "101",
+            "row" => "A",
+            "subcounter" => "",
+            _ => return None,
+        };
+        Some(value.to_owned())
+    });
+    let sample = format!("{}{sample}", Aspect::Product.default_sign());
+    ew_rds::parse_strict(&sample, &RdsSyntax::default(), &ew_rds::KnownCodes::new())
+        .is_err()
+        .then_some(FormatIssue::NotDesignation { sample })
 }
 
 /// The scheme that formats a numbered tag: the requested one ([`profile::scheme_for`]: the named scheme,
@@ -615,6 +666,28 @@ fn render_format(q: &Q, id: Id<Device>, dev: &Device, format: &str) -> String {
                 .iter()
                 .any(|(_, e)| e.device == id));
     let cell = || main_rep.and_then(|r| (*q.get::<RepAnchorCell>(r)).clone());
+    render_tokens(format, |token| {
+        let value = match token {
+            "letter" => dev.tag.letter.as_str().to_owned(),
+            "counter" => counter_text(dev.tag.counter),
+            "subcounter" => String::new(),
+            // The page's folio label as a designation level takes it: `104.1` prints `1041`.
+            "page" => match page {
+                Some(p) => ew_rds::level_text(&folio_label(p)),
+                None if pageless => String::new(),
+                None => "?".to_owned(),
+            },
+            "column" => cell().map_or_else(|| "?".to_owned(), |c| c.column_label),
+            "row" => cell().map_or_else(|| "?".to_owned(), |c| c.row_label),
+            _ => return None,
+        };
+        Some(value)
+    })
+}
+
+/// A numbering format with each `{token}` replaced by `value(token)`; a token `value` does not know (`None`) and a `{`
+/// without its `}` print as written.
+fn render_tokens(format: &str, mut value: impl FnMut(&str) -> Option<String>) -> String {
     let mut out = String::new();
     let mut rest = format;
     while let Some(open) = rest.find('{') {
@@ -625,26 +698,9 @@ fn render_format(q: &Q, id: Id<Device>, dev: &Device, format: &str) -> String {
             rest = "";
             break;
         };
-        let token = &after[1..close];
-        match token {
-            "letter" => out.push_str(dev.tag.letter.as_str()),
-            "counter" => out.push_str(&counter_text(dev.tag.counter)),
-            "subcounter" => {}
-            // The page's folio label as a designation level takes it: `104.1` prints `1041`.
-            "page" => match page {
-                Some(p) => out.push_str(&ew_rds::level_text(&folio_label(p))),
-                None if pageless => {}
-                None => out.push('?'),
-            },
-            "column" => match cell() {
-                Some(c) => out.push_str(&c.column_label),
-                None => out.push('?'),
-            },
-            "row" => match cell() {
-                Some(c) => out.push_str(&c.row_label),
-                None => out.push('?'),
-            },
-            _ => out.push_str(&after[..=close]),
+        match value(&after[1..close]) {
+            Some(v) => out.push_str(&v),
+            None => out.push_str(&after[..=close]),
         }
         rest = &after[close + 1..];
     }

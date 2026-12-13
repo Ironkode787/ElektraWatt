@@ -11,7 +11,7 @@ use crate::common;
 use ew_viewmodel::key;
 use ew_viewmodel::shell::parts::dialogs::PartsDialog;
 
-use common::{Tmp, done, refused, state};
+use common::{Tmp, done, failed, refused, state};
 use ew_viewmodel::properties::{Provenance, RowValue, find_row};
 use ew_viewmodel::shell::{Mode, Outcome, ShellModel};
 use serde_json::{Value, json};
@@ -350,8 +350,16 @@ fn the_policy_card_and_its_stale_rule() {
     assert_eq!(json_of(&shell, "project/settings.colour_profile"), renamed);
     done(&mut shell, "edit.undo", json!({}));
     assert_eq!(json_of(&shell, "project/settings.colour_profile"), colour);
-    // A numbering format that renames devices shows them on the card first.
+    // A format whose names the check would refuse is refused here as in the wizard and `settings.set`.
     let before = steps(&shell);
+    let why = failed(
+        &mut shell,
+        "project.numbering",
+        json!({"device_format": "{page}{letter}{counter}", "strip_format": "{letter}{page}.{counter}"}),
+    );
+    assert_eq!(why, ew_viewmodel::strings::text(key!("wizard-error-format-designation")));
+    assert_eq!(steps(&shell), before);
+    // A numbering format that renames devices shows them on the card first.
     done(
         &mut shell,
         "project.numbering",

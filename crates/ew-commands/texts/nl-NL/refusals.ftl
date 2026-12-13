@@ -384,6 +384,7 @@ refusal-settings-issue-scheme-unused = schema “{ $p0 }” zou niet worden toeg
 refusal-settings-issue-counter-scope = het tellerbereik is niet "page" (per pagina)
 refusal-settings-issue-no-page = het formaat heeft geen element {"{"}page{"}"}
 refusal-settings-issue-no-counter = het formaat mist {"{"}letter{"}"} of {"{"}counter{"}"}
+refusal-settings-issue-not-designation = schema “{ $p0 }”: het formaat { $p1 } maakt kenmerken zoals { $p2 }, die de controle als aanduiding weigert; tussen de elementen mag een formaat alleen hoofdletters, cijfers en - bevatten
 refusal-settings-issue-unknown-key = de instellingen van het project bevatten geen schema met deze sleutel
 refusal-settings-issue-xref = geen kruisverwijzingsnotatie ({ $p0 })
 refusal-settings-issue-xref-structure = structure { $p0 } is niet "when_different" of "always"

@@ -329,6 +329,16 @@ fn settings_issue_text(issue: &ew_derive::SettingsIssue) -> Text {
                 S::UnknownKey => text!("refusal-settings-issue-unknown-key"),
             }
         ),
+        I::FormatNotDesignation {
+            scheme,
+            format,
+            sample,
+        } => text!(
+            "refusal-settings-issue-not-designation",
+            scheme.clone(),
+            format!("{format:?}"),
+            sample.clone()
+        ),
         I::NotXrefFormat(e) => text!("refusal-settings-issue-xref", crate::error::serde_error_text(e)),
         I::XrefStructure(s) => text!("refusal-settings-issue-xref-structure", format!("{s:?}")),
         I::XrefSamePage(s) => text!("refusal-settings-issue-xref-same-page", format!("{s:?}")),

@@ -252,6 +252,8 @@ pub use ew_checks as checks;
 pub use ew_derive::BINDABLE;
 pub use ew_derive::part_fields;
 pub use ew_derive::{BomMode, DeriveNote, MemoStore, StripSides};
+/// The one rule of a numbering format a project keeps (the wizard's, Properties' and `settings.set`'s).
+pub use ew_derive::{FormatIssue, format_issue};
 pub use ew_derive::{LabelColumn, LabelSet, ReworkAction};
 pub use ew_derive::{socket_mismatch, texts_clear};
 /// The layout of a schematic page: the page as it sees it (`Session::page_draft`), its measure and its text placer

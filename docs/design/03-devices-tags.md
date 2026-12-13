@@ -355,7 +355,12 @@ derived:
    verbatim. `ew-derive` applies only the
    schemes the command layer's numbering implements: a project or named scheme whose `counter_scope` is not
    `"page"`, or whose format has no `{page}` token, is not applied; the device keeps the profile's default scheme
-   (`project.settings.set` refuses such a scheme).
+   (`project.settings.set` refuses such a scheme). A format typed for a project (a scheme's, a strip's or a cable's
+   rule's) is asked one rule, `ew_derive::format_issue`, in the company-standard wizard, in Properties' Numbering and
+   by `project.settings.set` alike: every token known, `{page}`, `{letter}` and `{counter}` in it, and the tag it
+   makes (a device lettered K, counted 1, on page 101) a designation `ew_rds::parse_strict` accepts, as EW-RDS-001
+   asks of the tags: between the codes only capital letters, digits and `-`. A project saved with another format
+   keeps it and its tags; the check reports them.
 4. **Main representation:** the smallest-ID representation of the smallest-ID main function, where a `ContactImage`
    representation never counts, in the command layer's numbering and `ew-derive` alike, so that tags stay unique
    wherever the counters are (`ew-commands`' agreement tests pin the two rules equal). The smallest ID is the one made

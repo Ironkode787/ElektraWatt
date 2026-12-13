@@ -164,9 +164,14 @@ fn validation_refuses_bad_values_with_a_reason() {
         d.set("device_format", "{page}{letter}"),
         Err(key!("wizard-error-format").into())
     );
+    // Without {page} two pages would give the same names: said so, as is a format whose names the check refuses.
     assert_eq!(
         d.set("device_format", "{letter}{counter}"),
-        Err(key!("wizard-error-format").into())
+        Err(key!("wizard-error-format-page").into())
+    );
+    assert_eq!(
+        d.set("strip_format", "{letter}{page}.{counter}"),
+        Err(key!("wizard-error-format-designation").into())
     );
     assert_eq!(d.set("device_format", "{page}-{letter}{counter}"), Ok(()));
     assert_eq!(

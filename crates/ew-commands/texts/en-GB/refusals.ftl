@@ -387,6 +387,7 @@ refusal-settings-issue-scheme-unused = scheme “{ $p0 }” would not be applied
 refusal-settings-issue-counter-scope = its counter scope is not "page"
 refusal-settings-issue-no-page = its format has no {"{"}page{"}"} token
 refusal-settings-issue-no-counter = its format lacks {"{"}letter{"}"} or {"{"}counter{"}"}
+refusal-settings-issue-not-designation = scheme “{ $p0 }”: format { $p1 } makes tags such as { $p2 }, which the check refuses as a designation; between the codes a format may hold only capital letters, digits and -
 refusal-settings-issue-unknown-key = the project's settings define no scheme of this key
 refusal-settings-issue-xref = not an xref format ({ $p0 })
 refusal-settings-issue-xref-structure = structure { $p0 } is not "when_different" or "always"

@@ -568,33 +568,19 @@ fn is_node_code(text: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
 }
 
-/// Whether `text` is a numbering format the command layer's counters keep unique: balanced `{token}`s that
-/// include `{page}`, `{letter}` and `{counter}` (`ew_derive` applies no other scheme).
-pub(crate) fn is_format(text: &str) -> bool {
-    let mut depth = false;
-    let mut token = String::new();
-    let mut seen: Vec<String> = Vec::new();
-    for c in text.chars() {
-        match (c, depth) {
-            ('{', false) => {
-                depth = true;
-                token.clear();
-            }
-            ('}', true) => {
-                depth = false;
-                if token.is_empty() {
-                    return false;
-                }
-                seen.push(token.clone());
-            }
-            ('{' | '}', _) => return false,
-            (c, true) if c.is_ascii_lowercase() || c == '_' => token.push(c),
-            (_, true) => return false,
-            _ => {}
-        }
+/// Why `text` is refused as a numbering format (a device's, a strip's), by the one rule `settings.set` asks
+/// ([`ew_api::format_issue`]): a code that is none or lacks a brace, no `{page}` (the counter starts again on each
+/// page), no `{letter}` or `{counter}`, tags the check refuses; and more than 60 characters. `None` when it is good.
+pub(crate) fn format_refusal(text: &str) -> Option<Key<'static>> {
+    use ew_api::FormatIssue as F;
+    if text.len() > 60 {
+        return Some(key!("wizard-error-format"));
     }
-    let has = |t: &str| seen.iter().any(|s| s == t);
-    !depth && has("page") && has("letter") && has("counter") && text.len() <= 60
+    Some(match ew_api::format_issue(text)? {
+        F::UnknownToken(_) | F::WithoutCounter => key!("wizard-error-format"),
+        F::WithoutPage => key!("wizard-error-format-page"),
+        F::NotDesignation { .. } => key!("wizard-error-format-designation"),
+    })
 }
 
 /// Checks a value for a field.
@@ -618,13 +604,7 @@ pub fn validate(meta: &FieldMeta, value: &str) -> Result<(), Key<'static>> {
                 Err(key!("wizard-error-csa"))
             }
         }
-        (_, "device_format" | "strip_format") => {
-            if is_format(value) {
-                Ok(())
-            } else {
-                Err(key!("wizard-error-format"))
-            }
-        }
+        (_, "device_format" | "strip_format") => format_refusal(value).map_or(Ok(()), Err),
         (_, "function_node") => {
             if is_node_code(value) {
                 Ok(())

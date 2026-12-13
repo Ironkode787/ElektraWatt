@@ -257,8 +257,8 @@ pub use structure::{
     structure_order, would_print_location,
 };
 pub use tag::{
-    DeviceTag, DisplayedTag, MainFunction, MainRep, MainRepRows, Tag, TagSource, cable_core_page,
-    level_short_tag, main_rep_with, numbering_format, rep_level, rule_product, short_tag, tag_against,
+    DeviceTag, DisplayedTag, FormatIssue, MainFunction, MainRep, MainRepRows, Tag, TagSource, cable_core_page,
+    level_short_tag, format_issue, main_rep_with, numbering_format, rep_level, rule_product, short_tag, tag_against,
 };
 pub use terminal_side::{StripSides, strip_sides, wanted_side};
 // How a value of the domain is printed.
