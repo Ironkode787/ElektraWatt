@@ -904,6 +904,8 @@ fn every_kind_of_failure_of_a_list_a_rework_and_an_ewz_reads_in_each_language() 
             assert!(!words.contains('{') && !words.contains('?'), "{words}");
             assert!(!words.contains("the-folder"), "{words}");
         }
+        // Not even a part of it: an I/O kind without words of its own is no English detail in the Dutch.
+        assert!(!nl.contains(&english), "{nl}");
     }
     // A list by its kind's name, in the reader's language; a reason of the reports in this sentence's words.
     let cycle = rows_refusal(&R::NotDerived {

@@ -1672,7 +1672,7 @@ mod tests {
                     path: archive.clone(),
                     error: std::io::Error::other("(os error 1117)"),
                 },
-                "V1.0.ewarchive could not be used: the system reports \u{201c}other error\u{201d}".to_owned(),
+                "V1.0.ewarchive could not be used: the system reports an error".to_owned(),
             ),
             (ReleaseError::NoIncomplete, "there is no incomplete release".to_owned()),
             (
@@ -1860,8 +1860,7 @@ mod tests {
             (
                 TroubleKind::RecordsNotRead,
                 std::io::ErrorKind::Other,
-                "The release records in the folder releases could not be read: the system reports \u{201c}other \
-                 error\u{201d}.",
+                "The release records in the folder releases could not be read: the system reports an error.",
             ),
             (
                 TroubleKind::RecordNotRemoved,

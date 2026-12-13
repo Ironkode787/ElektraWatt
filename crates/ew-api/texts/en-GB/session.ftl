@@ -1022,8 +1022,8 @@ job-cause-denied = access to the folder or the file was denied
 job-cause-full = the disk is full
 job-cause-file-name = a file's name, made from the project's codes, holds a / or a \ or another character a file name cannot hold
 job-cause-not-folder = the path holds a file where a folder should be
-# Another kind of system error: $p0 the system's own name for it.
-job-cause-other = the system reports “{ $p0 }”
+# Another kind of system error, which no text here names.
+job-cause-other = the system reports an error
 rework-no-release = This project has no released revision yet: the rework list compares with a release. Release it on the Check tab, or choose an archive file.
 rework-no-archive = { $p0 } is released, but its archive, { $p1 }, is not in the folder beside the project: choose it with Archive file…
 rework-archive-name = { $p0 } is released, but its release names the archive by a path, not by a file name, so it is not read: a release's archive is { $p1 } in the folder beside the project. Choose it with Archive file…

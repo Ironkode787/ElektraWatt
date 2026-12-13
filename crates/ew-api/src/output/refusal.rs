@@ -91,7 +91,8 @@ pub fn rework_refusal(e: &crate::ReworkError) -> Text {
 }
 
 /// Why a file could not be written or read, in words by the error's kind (a file in use on Windows has its own), never
-/// a path; a kind without words of its own is said with the system's name for it as a detail.
+/// a path; a kind without words of its own is said as an error of the system, without the standard library's English
+/// name for it ("other error", "uncategorized error"), which tells the reader nothing in any language.
 pub fn io_cause(e: &std::io::Error) -> Text {
     // ERROR_SHARING_VIOLATION: another program holds the file open (a PDF viewer).
     if cfg!(windows) && e.raw_os_error() == Some(32) {
@@ -103,7 +104,7 @@ pub fn io_cause(e: &std::io::Error) -> Text {
         std::io::ErrorKind::StorageFull => text!("job-cause-full"),
         std::io::ErrorKind::InvalidInput => text!("job-cause-file-name"),
         std::io::ErrorKind::NotADirectory => text!("job-cause-not-folder"),
-        kind => text!("job-cause-other", kind.to_string()),
+        _ => text!("job-cause-other"),
     }
 }
 
