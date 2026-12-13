@@ -2201,13 +2201,13 @@ impl Whole {
 
     /// F6 (`step` 1) and Shift+F6 (`step` −1): the next stop of the screen on show ([`Whole::stops`]), or the one
     /// before, cyclic. It moves the keyboard and nothing else: no tab opens, no pane comes forward. Without a stop of
-    /// this screen in the focus the cycle starts from the first pane after the command bar.
+    /// this screen in the focus the cycle starts at the command bar: F6 goes to the first pane after it, Shift+F6 to the last.
     pub(crate) fn act_focus_cycle(&mut self, step: isize) -> Outcome {
         let ring = self.stops();
         let here = self
             .focus
             .and_then(|f| ring.iter().position(|r| *r == f))
-            .unwrap_or(1.min(ring.len() - 1));
+            .unwrap_or(0);
         let next = ring[(here as isize + step).rem_euclid(ring.len() as isize) as usize];
         if let (Focus::Canvas(g), Some(a)) = (next, &mut self.area) {
             a.focused = g;

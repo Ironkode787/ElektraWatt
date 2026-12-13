@@ -65,3 +65,32 @@ fn a_screens_stops_are_the_panes_it_has() {
         "one tab of the group shows: {stops:?}"
     );
 }
+
+/// F6 on Parts goes to its panes and no other, from a focus that is a pane of the page behind it: the list first, then
+/// the sheet, then the status bar, the command bar and the list again; Shift+F6 goes the other way, and none of it
+/// touches the layout of the page behind.
+#[test]
+fn f6_on_parts_goes_to_its_list_then_its_sheet() {
+    use ew_viewmodel::shell::Stop;
+    let tmp = Tmp::new("focus-parts");
+    let mut s = tmp.sample_in(Mode::Headless, true, "101");
+    done(&mut s, "parts.open", json!({}));
+    let layout = s.layout().clone();
+    let mut visited = Vec::new();
+    for _ in 0..4 {
+        done(&mut s, "ui.focus_next", json!({}));
+        visited.push(s.focus().expect("a focus"));
+    }
+    assert_eq!(
+        visited,
+        [
+            Focus::Stop(Stop::PartsList),
+            Focus::Stop(Stop::PartsSheet),
+            Focus::StatusBar,
+            Focus::CommandBar
+        ]
+    );
+    done(&mut s, "ui.focus_previous", json!({}));
+    assert_eq!(s.focus(), Some(Focus::StatusBar));
+    assert_eq!(*s.layout(), layout, "F6 changed no layout");
+}
