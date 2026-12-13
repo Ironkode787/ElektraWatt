@@ -934,6 +934,7 @@ impl Insertion<'_> {
                             "refusal-paste-reference-missing",
                             named(tx, kind, old),
                             end_words(tx, &self.end(tx, decl.to, target))
+                                .unwrap_or_else(|| text!("notice-paste-end-unnamed").into())
                         ),
                     ));
                 };
@@ -1304,33 +1305,39 @@ impl Insertion<'_> {
 /// The end of a cleared reference in words: as the project names it where it holds it (a paste or a copy in its own
 /// project: `-201K1-Q2`, `logical bus network PROFIBUS DP`), else by the words the fragment carries, as its source
 /// project named it (a paste into another project), else by what it is in the window's words (`an external
-/// reference`); a device or a function without words is "what it was bound to", never `a function`.
-fn end_words(tx: &TxBuilder<'_>, end: &End) -> ew_l10n::TextArg {
+/// reference`); a device or a function without words (a clipboard of an earlier build, which carries none) is `None`,
+/// never `a function`.
+fn end_words(tx: &TxBuilder<'_>, end: &End) -> Option<ew_l10n::TextArg> {
     let key = (end.kind, Id::from_uuid(end.id));
     if tx.row(&key).is_some() {
-        return crate::words::record(tx, key);
+        return Some(crate::words::record(tx, key));
     }
-    match (&end.carried, end.kind) {
+    Some(match (&end.carried, end.kind) {
         (Some(name), Kind::PhysicalNet) => text!("refusal-words-physical-net-named", name.as_str()).into(),
         (Some(name), Kind::LogicalNet) => text!("refusal-words-logical-net-named", name.as_str()).into(),
         (Some(name), _) => ew_l10n::TextArg::Plain(name.clone()),
-        (None, Kind::Device | Kind::Function) => text!("notice-paste-end-unnamed").into(),
+        (None, Kind::Device | Kind::Function) => return None,
         (None, kind) => crate::words::kind_words(kind),
-    }
+    })
 }
 
 /// The notice of what a copy left unbound (`unbound`: the copy's record by kind and new ID, and the end it was bound to):
 /// one thing as a sentence of its own (`channel 2 of -106A1 is unbound: -201K1-Q2 was not copied`), several as one list
-/// the log shows whole and a toast cuts to its first few (`ew_l10n::Text::with_lists_cut`).
+/// the log shows whole and a toast cuts to its first few (`ew_l10n::Text::with_lists_cut`). An end without words
+/// ([`end_words`]) is not spoken of: `channel 2 of -201K2 is not bound`, an item of the list by the copy alone.
 fn unbound_notice(tx: &TxBuilder<'_>, unbound: &[(Kind, Uuid, End)]) -> Text {
     let copy = |kind: Kind, id: Uuid| crate::words::record(tx, (kind, Id::from_uuid(id)));
     if let [(kind, id, end)] = unbound {
-        return text!("notice-paste-unbound", copy(*kind, *id), end_words(tx, end));
+        return match end_words(tx, end) {
+            Some(end) => text!("notice-paste-unbound", copy(*kind, *id), end),
+            None => text!("notice-paste-unbound-unnamed", copy(*kind, *id)),
+        };
     }
     let items = unbound
         .iter()
-        .map(|(kind, id, end)| {
-            text!("notice-paste-unbound-item", copy(*kind, *id), end_words(tx, end)).into()
+        .map(|(kind, id, end)| match end_words(tx, end) {
+            Some(end) => text!("notice-paste-unbound-item", copy(*kind, *id), end).into(),
+            None => copy(*kind, *id),
         })
         .collect();
     let list = ew_l10n::List::new(
@@ -1344,7 +1351,10 @@ fn unbound_notice(tx: &TxBuilder<'_>, unbound: &[(Kind, Uuid, End)]) -> Text {
 /// Whether `notice` says what a paste, a macro or a copy of pages left unbound: work a person lost, which the window
 /// says first, in the warning tone, and never cuts away (doc 16 §4).
 pub fn lost_work(notice: &Text) -> bool {
-    matches!(notice.key(), "notice-paste-unbound" | "notice-paste-unbound-many")
+    matches!(
+        notice.key(),
+        "notice-paste-unbound" | "notice-paste-unbound-unnamed" | "notice-paste-unbound-many"
+    )
 }
 
 /// A record of the fragment by the words the project names it with where it holds it (a copy of its own pages or

@@ -65,6 +65,7 @@ notice-paste-underlay = de onderlegger op { $p0 } is weggelaten: die wordt door 
 notice-paste-structure-gone = { $p0 } neemt de structuur van de pagina over: structuur { $p1 } staat niet in dit project
 notice-paste-structure-gone-page = { $p0 } volgt de structuur van de sectie: structuur { $p1 } staat niet in dit project
 notice-paste-unbound = { $p0 } is ontkoppeld: { $p1 } is niet gekopieerd
+notice-paste-unbound-unnamed = { $p0 } is niet gekoppeld
 notice-paste-unbound-many = ontkoppeld, omdat waaraan ze gekoppeld waren niet is gekopieerd: { $p0 }
 notice-paste-unbound-item = { $p0 } (gekoppeld aan { $p1 })
 notice-paste-end-unnamed = waaraan het gekoppeld was

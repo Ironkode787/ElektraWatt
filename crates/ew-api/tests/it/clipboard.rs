@@ -1749,12 +1749,15 @@ fn a_pastes_sentences_name_the_copy_by_its_own_tag_in_every_setting() {
 
 /// The words a clipboard carries for what a copy was bound to (its `$name` lines) are only words: one written decomposed
 /// reads composed, one that looks like a record or a placeholder reads as written and makes nothing, and a clipboard of
-/// an older build, which has no such lines, still pastes and says "what it was bound to".
+/// an older build, which has no such lines, still pastes and names the copy alone where it does not know what the copy
+/// was bound to ("channel 2 of -301K1" in the list, "-301Q1 is not bound" for one thing), in English and in Dutch.
 #[test]
 fn a_clipboards_carried_names_are_words_and_an_older_clipboard_without_them_pastes() {
     let g = common::sample();
     let frag = fragment(&g, &reps_of(&g, "201", &["-201K1"]));
-    let into_another = |frag: &Value| -> (Vec<String>, usize) {
+    let cat = ew_api::catalogue();
+    // What the paste into another project said in English and in Dutch, and its devices' tags.
+    let in_both = |frag: &Value| -> (Vec<String>, Vec<String>, Vec<String>) {
         let mut w = wizard(51);
         run(
             &mut w,
@@ -1762,8 +1765,17 @@ fn a_clipboards_carried_names_are_words_and_an_older_clipboard_without_them_past
             json!({"number": 301, "title": "Valves", "kind": frag["page_kind"]}),
         );
         let receipt = paste(&mut w, "301", at_steps(frag, (0, 0)), frag).expect("the paste");
-        let said = receipt.outcome.notices.iter().map(|n| n.english()).collect();
-        (said, created(&receipt, Kind::Device).len())
+        let said = |lang: &str| -> Vec<String> {
+            let notices = receipt.outcome.notices.iter();
+            notices.map(|n| cat.text_or_english(n, lang)).collect()
+        };
+        let tags = created(&receipt, Kind::Device);
+        let tags = tags.into_iter().map(|d| short_tag(&w, d)).collect();
+        (said("en-GB"), said("nl-NL"), tags)
+    };
+    let into_another = |frag: &Value| -> (Vec<String>, usize) {
+        let (en, _, devices) = in_both(frag);
+        (en, devices.len())
     };
     let q2 = frag["names"]
         .as_array()
@@ -1778,12 +1790,38 @@ fn a_clipboards_carried_names_are_words_and_an_older_clipboard_without_them_past
         "{said:#?}"
     );
     assert_eq!(devices, 1, "the name made no record");
-    let mut older = frag;
-    older.as_object_mut().expect("params").remove("names");
-    let (said, devices) = into_another(&older);
+    let older = |mut frag: Value| {
+        frag.as_object_mut().expect("params").remove("names");
+        frag
+    };
+    // Several things in the list, each named alone where its end has no words: no "(bound to …)" after it.
+    let (en, nl, tags) = in_both(&older(frag));
+    let [terminal] = tags.as_slice() else {
+        panic!("one device: {tags:?}");
+    };
+    let named_alone = |said: &[String], copy: &str| {
+        said.iter()
+            .any(|t| t.contains(copy) && !t.contains(&format!("{copy} (")))
+    };
     assert!(
-        said.iter().any(|t| t.contains("(bound to what it was bound to)")),
-        "{said:#?}"
+        named_alone(&en, &format!("channel 2 of {terminal}")),
+        "{en:#?}"
     );
-    assert_eq!(devices, 1);
+    assert!(
+        named_alone(&nl, &format!("kanaal 2 van {terminal}")),
+        "{nl:#?}"
+    );
+    // One thing alone: its sentence says nothing of what it was bound to.
+    let (en, nl, tags) = in_both(&older(fragment(&g, &reps_of(&g, "201", &["-201K1-Q2"]))));
+    let [valve] = tags.as_slice() else {
+        panic!("one device: {tags:?}");
+    };
+    assert!(en.contains(&format!("{valve} is not bound")), "{en:#?}");
+    assert!(nl.contains(&format!("{valve} is niet gekoppeld")), "{nl:#?}");
+    for t in en.iter().chain(&nl) {
+        assert!(
+            !t.contains("what it was bound to") && !t.contains("waaraan het gekoppeld was"),
+            "{t}"
+        );
+    }
 }

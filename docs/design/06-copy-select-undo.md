@@ -112,7 +112,8 @@ its copy, to have its bus line drawn on a bus page. **Every sentence a paste, a 
 says of what it carried, left, renamed or left unbound** is worded once the transaction is numbered, from the records
 as they stand in the project then: the copy by the tag its page shows ("channel 2 of -1041K1"), what it was bound to by
 the tag it has where it lives ("-201K1-Q2"; a paste into another project by the words the fragment carries for it, as
-the ID names nothing there, else by what it is), never the original's tag as the subject. What the copy left unbound is
+the ID names nothing there, else by what it is; a device or a function a clipboard of an earlier build carries no
+words for is not spoken of: "channel 2 of -201K2 is not bound"), never the original's tag as the subject. What the copy left unbound is
 one sentence, said first, in a toast of its own ([16-panels](16-panels.md), the toasts). A script runs `pages.copy {pages, offset | after, node, code, rename: {old: new}}`; the
 command it commits is `page.copy` (`CopyPages`), whose parameters are the pages as a fragment (built by
 `Session::copy_pages`) and the rule, so a command log replays it exactly.

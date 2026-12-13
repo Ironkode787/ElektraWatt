@@ -65,6 +65,7 @@ notice-paste-underlay = the underlay on { $p0 } was left out: it is placed by an
 notice-paste-structure-gone = { $p0 } takes its page's structure: structure { $p1 } is not in this project
 notice-paste-structure-gone-page = { $p0 } follows its section's structure: structure { $p1 } is not in this project
 notice-paste-unbound = { $p0 } is unbound: { $p1 } was not copied
+notice-paste-unbound-unnamed = { $p0 } is not bound
 notice-paste-unbound-many = left unbound, because what they were bound to was not copied: { $p0 }
 notice-paste-unbound-item = { $p0 } (bound to { $p1 })
 notice-paste-end-unnamed = what it was bound to
