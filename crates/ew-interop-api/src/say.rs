@@ -791,10 +791,20 @@ words! {
     }
 }
 
+/// What kind of number a limit of an import is, which decides its form.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum LimitForm {
+    /// A size in bytes ("32 MiB").
+    Size,
+    /// A count of things or levels ("20 000").
+    Count,
+    /// A ratio to one ("200 : 1").
+    Ratio,
+}
+
 impl LimitWhat {
-    /// Whether the limit is a size in bytes, which is worded as a size ("32 MiB"); else it is a count of things or
-    /// levels ("20 000").
-    pub fn in_bytes(self) -> bool {
+    /// What kind of number the limit is: a size in bytes, a ratio to one, else a count of things or levels.
+    pub fn form(self) -> LimitForm {
         use LimitWhat as L;
         match self {
             L::InputSize
@@ -814,7 +824,8 @@ impl LimitWhat {
             | L::UnpackedSize
             | L::ExpandedInputSize
             | L::ArchiveSize
-            | L::CollectionSize => true,
+            | L::CollectionSize => LimitForm::Size,
+            L::ArchiveEntryExpansionRatio => LimitForm::Ratio,
             L::XmlDepth
             | L::XmlNodeCount
             | L::XmlAttributesPerElement
@@ -825,7 +836,6 @@ impl LimitWhat {
             | L::DxfBlockExpansion
             | L::TableFiles
             | L::ArchiveEntryCount
-            | L::ArchiveEntryExpansionRatio
             | L::SharedStringCount
             | L::RowCount
             | L::ColumnCount
@@ -835,7 +845,7 @@ impl LimitWhat {
             | L::CollectionFiles
             | L::SymbolGraphics
             | L::ReadGraphics
-            | L::Symbols => false,
+            | L::Symbols => LimitForm::Count,
         }
     }
 }

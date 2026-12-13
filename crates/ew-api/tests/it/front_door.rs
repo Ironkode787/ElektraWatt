@@ -154,9 +154,13 @@ fn each_new_limit_refuses_the_smallest_input_above_it() {
         .max()
         .unwrap();
     assert!(ratio >= 1, "a deflated entry");
+    // A ratio in the one form of a ratio ("3 : 1").
     assert_eq!(
         below(&|l| l.max_entry_ratio = ratio as u32),
-        limit_text("archive entry expansion ratio", ratio)
+        format!(
+            "input exceeds the archive entry expansion ratio limit of {}",
+            ew_l10n::render::ratio_words(ratio)
+        )
     );
     assert_eq!(below(&|l| l.max_table_rows = 2), limit_text("row count", 2));
     assert_eq!(below(&|l| l.max_table_columns = 1), limit_text("column count", 1));

@@ -168,18 +168,20 @@ fn kind_text(say: &Say) -> Text {
     else {
         return text!("import-unknown");
     };
-    // A limit of an import is a size or a count by what it bounds.
-    let limit_in_bytes = match say.arg(<ew_interop_api::LimitWhat as ew_interop_api::Word>::ARG) {
+    // A limit of an import is a size, a count or a ratio by what it bounds.
+    let limit_form = match say.arg(<ew_interop_api::LimitWhat as ew_interop_api::Word>::ARG) {
         Some(Arg::Text(what)) => <ew_interop_api::LimitWhat as ew_interop_api::Word>::ALL
             .iter()
             .find(|w| ew_interop_api::Word::stored(**w) == what)
-            .map(|w| w.in_bytes()),
+            .map(|w| w.form()),
         _ => None,
     };
     say.args.iter().fold(keyed(key), |text, &(name, ref arg)| {
-        let arg = match (arg, limit_in_bytes) {
-            (Arg::Number(n), Some(true)) if name == "limit" => ew_l10n::TextArg::Size(*n),
-            (Arg::Number(n), Some(false)) if name == "limit" => ew_l10n::TextArg::Count(*n),
+        use ew_interop_api::LimitForm;
+        let arg = match (arg, limit_form) {
+            (Arg::Number(n), Some(LimitForm::Size)) if name == "limit" => ew_l10n::TextArg::Size(*n),
+            (Arg::Number(n), Some(LimitForm::Count)) if name == "limit" => ew_l10n::TextArg::Count(*n),
+            (Arg::Number(n), Some(LimitForm::Ratio)) if name == "limit" => ew_l10n::TextArg::Ratio(*n),
             _ => arg_of(say.kind, name, arg),
         };
         text.with(name, arg)
@@ -471,27 +473,39 @@ mod tests {
         }
     }
 
-    /// Every limit an importer can exceed is worded by what it bounds: a size in the one form of a size ("32 MiB"), a
-    /// count as a count, never a size as a count of bytes; the limits are walked from their type.
+    /// Every limit an importer can exceed is worded by what it bounds, in both languages: a size in the one form of a
+    /// size ("32 MiB"), a count as a count, a ratio as a ratio ("200 : 1"), never a size as a count of bytes; and the
+    /// Dutch frame takes the word with its article ("de grens voor het aantal rijen"). The limits are walked from their
+    /// type.
     #[test]
-    fn every_limit_is_a_size_or_a_count_by_what_it_bounds() {
-        use ew_interop_api::{ImportError, LimitWhat, Word};
+    fn every_limit_reads_by_what_it_bounds_in_both_languages() {
+        use ew_interop_api::{ImportError, LimitForm, LimitWhat, Word};
         let limit = 32 << 20;
         for what in <LimitWhat as Word>::ALL {
-            let said = crate::messages::bundle("en-GB")
-                .and_then(|b| {
-                    b.text(
-                        &import_text(ImportError::limit(*what, limit).say()),
-                        ew_l10n::render::OnError::Miss,
-                    )
-                })
-                .expect("worded");
-            let words = if what.in_bytes() {
-                ew_l10n::render::size_words("en-GB", limit)
-            } else {
-                ew_l10n::render::count_words(limit)
+            let said = |lang: &str| {
+                crate::messages::bundle(lang)
+                    .and_then(|b| {
+                        b.text(
+                            &import_text(ImportError::limit(*what, limit).say()),
+                            ew_l10n::render::OnError::Miss,
+                        )
+                    })
+                    .expect("worded")
             };
-            assert!(said.contains(&words), "{what:?}: {words} in {said}");
+            let words = match what.form() {
+                LimitForm::Size => ew_l10n::render::size_words("en-GB", limit),
+                LimitForm::Count => ew_l10n::render::count_words(limit),
+                LimitForm::Ratio => ew_l10n::render::ratio_words(limit),
+            };
+            let (en, nl) = (said("en-GB"), said("nl-NL"));
+            assert!(en.contains(&words) && nl.contains(&words), "{what:?}: {words} in {en} / {nl}");
+            let frame = "de invoer overschrijdt de grens voor ";
+            assert!(
+                [frame.to_owned() + "de ", frame.to_owned() + "het "]
+                    .iter()
+                    .any(|start| nl.starts_with(start)),
+                "{what:?}: {nl}"
+            );
         }
     }
 
@@ -572,7 +586,7 @@ mod tests {
             words(&ImportError::limit(LimitWhat::RowCount, 5)),
             (
                 "input exceeds the row count limit of 5".to_owned(),
-                "de invoer overschrijdt de grens voor aantal rijen: 5".to_owned()
+                "de invoer overschrijdt de grens voor het aantal rijen: 5".to_owned()
             )
         );
         assert_eq!(

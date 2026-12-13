@@ -120,7 +120,7 @@ window's parts import); the round trip's read takes the same reader.
 | `entry-drive.xlsx` | an entry named `C:x` | Refused: the entry name contains `:` (a drive path) |
 | `entry-parent.xlsx` | an entry named `../../x` | Refused: the entry name leads out of the archive |
 | `external-entity.xlsx` | an external entity in the package relationships | Refused: a part declares a DOCTYPE |
-| `ratio-over-200.xlsx` | an entry honestly declared at 1 MiB, packed about 1,000 : 1 | Refused: the archive entry expansion ratio limit of 200 |
+| `ratio-over-200.xlsx` | an entry honestly declared at 1 MiB, packed about 1,000 : 1 | Refused: the archive entry expansion ratio limit of 200 : 1 |
 | `zip-bomb.xlsx` | an entry declared at 4,096 bytes whose deflate stream unpacks to 10 MiB | Refused when the inflation passes the declared size |
 
 ## `ewz/`: transport archives

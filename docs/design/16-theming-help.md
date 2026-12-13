@@ -51,6 +51,11 @@ renderer's final pass, applied to the screen only. Thumbnails, PNG export, PDF a
   language's), whatever the window's language. A length of a symbol or a part, which no project owns, takes the
   window's. A sentence that compares a symbol's grid with a page's names both in the window's mark, one mark a
   sentence.
+- **A size, a count, a ratio** each have one form, written by `ew_l10n::render` from the argument's kind
+  (`TextArg::Size`, `Count`, `Ratio`): a size in its binary unit after a no-break space ("32 MiB", "1,5 GiB" in
+  Dutch), a count with its thousands set apart by a no-break space from 10 000 on ("20 000"), a ratio as a count to
+  one with a colon between no-break spaces ("200 : 1") in every language. A limit of an import takes the form of
+  what it bounds (`LimitWhat::form`).
 - **A row of several numbers** (a point, a rectangle's place and size) shows each with the decimal mark a length of
   the project shows, and between them a separator that cannot be taken for it: `112.18, 71.97 mm` with a point,
   `112,18; 71,97 mm` with a comma. Its editor reads either form.

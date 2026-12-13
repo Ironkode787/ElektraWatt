@@ -198,7 +198,7 @@ fn dxf_drawings() {
         &[
             (
                 "block-doubling.dxf",
-                "input exceeds the DXF memory budget limit of 192\u{a0}MiB",
+                "input exceeds the DXF memory limit of 192\u{a0}MiB",
             ),
             (
                 "code-not-a-number.dxf",
@@ -206,7 +206,7 @@ fn dxf_drawings() {
             ),
             (
                 "entities-over-the-limit.dxf",
-                "input exceeds the DXF memory budget limit of 192\u{a0}MiB",
+                "input exceeds the DXF memory limit of 192\u{a0}MiB",
             ),
             ("hatch-empty-loops.dxf", UNIT_CHOSEN),
             (
@@ -225,7 +225,7 @@ fn dxf_drawings() {
             ),
             (
                 "minsert-nested.dxf",
-                "input exceeds the DXF memory budget limit of 192\u{a0}MiB",
+                "input exceeds the DXF memory limit of 192\u{a0}MiB",
             ),
             (
                 "nan-coordinate.dxf",
@@ -270,7 +270,7 @@ fn eplan_symbol_inputs() {
             ),
             (
                 "ratio-over-200.edz",
-                "input exceeds the archive entry expansion ratio limit of 200",
+                "input exceeds the archive entry expansion ratio limit of 200\u{a0}:\u{a0}1",
             ),
             (
                 "seven-zip-dictionary-4-gib.edz",
@@ -362,7 +362,7 @@ fn xlsx_parts_tables() {
             ),
             (
                 "ratio-over-200.xlsx",
-                "input exceeds the archive entry expansion ratio limit of 200",
+                "input exceeds the archive entry expansion ratio limit of 200\u{a0}:\u{a0}1",
             ),
             (
                 "zip-bomb.xlsx",

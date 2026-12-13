@@ -233,7 +233,7 @@ fn the_files_each_importer_refuses_are_refused_in_both_languages() {
     refused(
         &ew_api::import::ImportError::limit(ew_api::import::LimitWhat::XmlDepth, 256),
         "input exceeds the XML depth limit of 256",
-        "de invoer overschrijdt de grens voor XML-diepte: 256",
+        "de invoer overschrijdt de grens voor de XML-diepte: 256",
     );
     // The host: a converter that did not finish, a row the set import refuses, a refused file name.
     let timed_out = ew_api::dxf::DwgError::TimedOut;
@@ -404,7 +404,7 @@ fn every_way_a_refusal_reaches_a_person_words_it_in_dutch() {
     let limit = || ImportError::limit(LimitWhat::RowCount, 5);
     let (en, nl) = (
         "input exceeds the row count limit of 5",
-        "de invoer overschrijdt de grens voor aantal rijen: 5",
+        "de invoer overschrijdt de grens voor het aantal rijen: 5",
     );
     let ways: Vec<(&str, Box<dyn Said>, String, String)> = vec![
         ("a parts table", Box::new(CatalogError::Import(limit())), en.into(), nl.into()),

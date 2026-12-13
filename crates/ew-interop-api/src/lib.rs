@@ -78,7 +78,7 @@ pub use report::{
 pub use say::{
     ArchiveNameWhy, Arg, ArgClass, ArgType, Arrow, Breach, CatalogSay, ColourWhy, Datum, DecimalWhy,
     Dimension, Direction, DropReason, DxfSay, EndReason, EplanSay, FromSource, IdentWhy, ImageWhy,
-    LengthUnit, LimitWhat, LogoReason, MemberName, NumberWhy, PartIdent, PartMember, PropertySet, QetSay,
+    LengthUnit, LimitForm, LimitWhat, LogoReason, MemberName, NumberWhy, PartIdent, PartMember, PropertySet, QetSay,
     ReaderSaid, RefuseSay, ReportMember, Role, RouteReason, RunLeaf, RunSay, Say, TableRows, TablesSay,
     Thing, Word, words,
 };

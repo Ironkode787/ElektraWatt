@@ -55,6 +55,8 @@ pub enum TextArg {
     Size(u64),
     /// A count of things (elements, rows), written by [`render::count_words`] ("20 000").
     Count(u64),
+    /// A ratio of `n` to one (an archive entry's expansion), written by [`render::ratio_words`] ("200 : 1").
+    Ratio(u64),
     /// Arguments joined by the joining rule of the reader's language.
     List(List),
 }
@@ -238,6 +240,7 @@ impl TextArg {
             TextArg::Number(n) => write!(f, "{n}"),
             TextArg::Size(n) => f.write_str(&render::size_words(render::DEFAULT_LANGUAGE, *n)),
             TextArg::Count(n) => f.write_str(&render::count_words(*n)),
+            TextArg::Ratio(n) => f.write_str(&render::ratio_words(*n)),
             TextArg::Ml(m) => f.write_str(&in_language(m, "en-GB")),
             TextArg::List(list) => {
                 let n = list.items.len();

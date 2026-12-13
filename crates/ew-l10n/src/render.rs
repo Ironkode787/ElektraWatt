@@ -207,6 +207,7 @@ impl Language {
             TextArg::Number(n) => Some(n.to_string()),
             TextArg::Size(n) => Some(size_words(&self.tag, *n)),
             TextArg::Count(n) => Some(count_words(*n)),
+            TextArg::Ratio(n) => Some(ratio_words(*n)),
             TextArg::Ml(m) => Some(crate::in_language(m, &self.tag)),
             TextArg::Text(t) => text(t),
             TextArg::List(list) => {
@@ -456,6 +457,12 @@ pub fn count_words(n: u64) -> String {
     out
 }
 
+/// `n` to one as a person reads a ratio, **the one form of a ratio**, in every language: the count ([`count_words`]), a
+/// colon between no-break spaces and the one ("200 : 1", "20 000 : 1"), so that it never reads as a bare number.
+pub fn ratio_words(n: u64) -> String {
+    format!("{}\u{a0}:\u{a0}1", count_words(n))
+}
+
 /// `text` with each decimal point between two digits written as a comma (`1.5 mm²` is `1,5 mm²`): what [`decimal`]
 /// writes in a language that writes a decimal comma, and a message of a project that sets the comma in every language.
 pub fn decimal_with_comma(text: &str) -> String {
@@ -506,7 +513,8 @@ mod tests {
     use super::*;
     use crate::List;
 
-    /// A size reads in its unit, whole or to one decimal in the reader's decimal mark; a count sets its thousands apart.
+    /// A size reads in its unit, whole or to one decimal in the reader's decimal mark; a count sets its thousands apart;
+    /// a ratio is a count to one.
     #[test]
     fn a_size_and_a_count_read_as_a_person_writes_them() {
         let nb = |s: &str| s.replace(' ', "\u{a0}");
@@ -518,6 +526,8 @@ mod tests {
         assert_eq!(count_words(4096), "4096");
         assert_eq!(count_words(20_000), nb("20 000"));
         assert_eq!(count_words(1_500_000), nb("1 500 000"));
+        assert_eq!(ratio_words(200), nb("200 : 1"));
+        assert_eq!(ratio_words(20_000), nb("20 000 : 1"));
     }
 
     /// A reader's tag takes its own language, else the first of its primary language, else en-GB.
