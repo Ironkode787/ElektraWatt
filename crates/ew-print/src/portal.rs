@@ -16,7 +16,7 @@ use std::path::PathBuf;
 use ashpd::desktop::ResponseError;
 use ashpd::desktop::print::{PageSetup, PreparePrintOptions, PrintOptions, PrintProxy, Settings};
 
-use crate::{PrintAdapter, PrintError, PrintJob, PrintOutcome, fresh_file};
+use crate::{OsCause, PrintAdapter, PrintError, PrintJob, PrintOutcome, fresh_file};
 
 /// The portal adapter: the set written to a fresh file `ew-print-<process>-<n>.pdf` in [`Portal::temp_dir`], the
 /// system's print dialog shown, the file handed over, the file removed.
@@ -65,7 +65,7 @@ impl PrintAdapter for Portal {
         let ran = File::open(&path)
             .map_err(|e| PrintError::Io {
                 path: path.clone(),
-                reason: e.to_string(),
+                cause: OsCause::from(&e),
             })
             .and_then(|file| {
                 ashpd::zbus::block_on(async {

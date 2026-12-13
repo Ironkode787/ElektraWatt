@@ -50,6 +50,8 @@ pub use crate::windows::{Windows, attach_parent_console, ctrl_c_cancels};
 use ew_dl::FontKey;
 use ew_export::PdfPage;
 use ew_render_cpu::FontBytes;
+/// Why a page could not be rendered, in [`PrintStep::Render`].
+pub use ew_render_cpu::RenderError;
 pub use lp::Lp;
 #[cfg(target_os = "linux")]
 pub use portal::Portal;
@@ -123,7 +125,8 @@ pub enum PrintOutcome {
     },
 }
 
-/// Why a job was not printed; the texts are the CLI's refusals.
+/// Why a job was not printed, typed: the window words each kind (`print_failure` of the window program); the
+/// `Display` texts are the CLI's refusals and the log's.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum PrintError {
     /// The CUPS command `lp` is not installed.
@@ -135,14 +138,24 @@ pub enum PrintError {
         /// The program.
         program: String,
         /// The system's reason.
-        reason: String,
+        cause: OsCause,
+    },
+    /// The adapter stopped unexpectedly (it panicked; the chain caught it).
+    Stopped {
+        /// The adapter's name.
+        adapter: &'static str,
+    },
+    /// The system's open call (`ShellExecuteW`, Windows) answered that it opened nothing, with this code.
+    NotOpened {
+        /// The open call's answer (32 or less).
+        code: usize,
     },
     /// The program ran and failed.
     Failed {
         /// The program.
         program: String,
-        /// Its exit status in words ("exit code 1").
-        status: String,
+        /// Its exit code; `None` when it has none (the system ended it).
+        status: Option<i32>,
         /// What it wrote on its error output, trimmed and at most [`MAX_MESSAGE`] characters.
         message: String,
     },
@@ -151,25 +164,108 @@ pub enum PrintError {
         /// The file.
         path: PathBuf,
         /// The system's reason.
-        reason: String,
+        cause: OsCause,
     },
     /// The person cancelled the system's print dialog (the portal or the Windows print dialog); nothing was printed
     /// and no other adapter is tried.
     Cancelled,
     /// The system's print dialog (the portal) could not be used.
     Portal {
-        /// The portal's reason.
+        /// The portal's reason, its own English (for the log).
         reason: String,
     },
     /// Printing through Windows failed (the Windows adapter).
     Windows {
-        /// What failed, in words ("the printer `office` could not be opened").
-        what: String,
-        /// The system's reason; empty when it gave none.
-        reason: String,
+        /// What failed.
+        step: PrintStep,
+        /// The system's reason; `None` when it gave none.
+        cause: Option<OsCause>,
     },
     /// The system has no program that opens a file of this kind ([`open_with_system`] on Windows).
     NoProgram,
+}
+
+/// A step of a print through Windows that failed ([`PrintError::Windows`]); a page by its label.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum PrintStep {
+    /// The print dialog.
+    Dialog,
+    /// The print dialog answered Print but gave no printer or no settings.
+    NoPrinter,
+    /// Opening the named printer.
+    Open(String),
+    /// `StartDocW`.
+    StartDoc,
+    /// `ResetDCW` with the page's paper.
+    Paper(String),
+    /// The device's resolution.
+    Resolution,
+    /// `StartPage`.
+    StartPage(String),
+    /// Rendering a band of the page.
+    Render {
+        /// The page's label.
+        page: String,
+        /// Why it could not be rendered.
+        error: RenderError,
+    },
+    /// `StretchDIBits` with a band of the page.
+    Band(String),
+    /// `EndPage`.
+    EndPage(String),
+    /// `EndDoc`.
+    EndDoc,
+}
+
+impl fmt::Display for PrintStep {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            PrintStep::Dialog => write!(f, "the Windows print dialog could not be shown"),
+            PrintStep::NoPrinter => write!(f, "the Windows print dialog could not be shown: it gave no printer"),
+            PrintStep::Open(printer) => write!(f, "the printer `{printer}` could not be opened"),
+            PrintStep::StartDoc => write!(f, "the printer did not start the document"),
+            PrintStep::Paper(page) => write!(f, "the printer did not take the paper of page {page}"),
+            PrintStep::Resolution => write!(f, "the printer reports no resolution"),
+            PrintStep::StartPage(page) => write!(f, "the printer did not start page {page}"),
+            PrintStep::Render { page, error } => write!(f, "page {page} could not be rendered: {error}"),
+            PrintStep::Band(page) => write!(f, "the printer did not take page {page}"),
+            PrintStep::EndPage(page) => write!(f, "the printer did not finish page {page}"),
+            PrintStep::EndDoc => write!(f, "the printer did not finish the document"),
+        }
+    }
+}
+
+/// A system error as its kind and its code, which compare and clone (an `std::io::Error` does neither): the window's
+/// words come from [`OsCause::error`], the log's from the system.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct OsCause {
+    /// The error's kind.
+    pub kind: std::io::ErrorKind,
+    /// The system's error code, when the system gave one.
+    pub code: Option<i32>,
+}
+
+impl OsCause {
+    /// The error again: the system's own by its code, else one of its kind.
+    pub fn error(&self) -> std::io::Error {
+        self.code
+            .map_or_else(|| self.kind.into(), std::io::Error::from_raw_os_error)
+    }
+}
+
+impl From<&std::io::Error> for OsCause {
+    fn from(e: &std::io::Error) -> OsCause {
+        OsCause {
+            kind: e.kind(),
+            code: e.raw_os_error(),
+        }
+    }
+}
+
+impl fmt::Display for OsCause {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.error().fmt(f)
+    }
 }
 
 /// The most characters of a program's error output a [`PrintError::Failed`] keeps.
@@ -187,22 +283,35 @@ impl fmt::Display for PrintError {
                 "`--printer` needs `--via lp` or `--via windows`; with the viewer, choose the printer in its print \
                  dialog"
             ),
-            PrintError::Spawn { program, reason } => write!(f, "`{program}` could not be started: {reason}"),
+            PrintError::Spawn { program, cause } => write!(f, "`{program}` could not be started: {cause}"),
+            PrintError::Stopped { adapter } => write!(f, "`{adapter}` could not be started: it stopped unexpectedly"),
+            PrintError::NotOpened { code } => {
+                write!(f, "`ShellExecuteW` could not be started: ShellExecuteW answered {code}")
+            }
             PrintError::Failed {
                 program,
                 status,
                 message,
-            } if message.is_empty() => write!(f, "`{program}` failed with {status}"),
-            PrintError::Failed {
-                program,
-                status,
-                message,
-            } => write!(f, "`{program}` failed with {status}: {message}"),
-            PrintError::Io { path, reason } => write!(f, "{}: {reason}", path.display()),
+            } => {
+                write!(f, "`{program}` failed with ")?;
+                match status {
+                    Some(c) => write!(f, "exit code {c}")?,
+                    None => write!(f, "no exit code")?,
+                }
+                if message.is_empty() {
+                    Ok(())
+                } else {
+                    write!(f, ": {message}")
+                }
+            }
+            PrintError::Io { path, cause } => write!(f, "{}: {cause}", path.display()),
             PrintError::Cancelled => write!(f, "printing was cancelled"),
             PrintError::Portal { reason } => write!(f, "the system print dialog could not be used: {reason}"),
-            PrintError::Windows { what, reason } if reason.is_empty() => write!(f, "{what}"),
-            PrintError::Windows { what, reason } => write!(f, "{what}: {reason}"),
+            PrintError::Windows { step, cause: None } => write!(f, "{step}"),
+            PrintError::Windows {
+                step,
+                cause: Some(cause),
+            } => write!(f, "{step}: {cause}"),
             PrintError::NoProgram => write!(f, "no program on this system opens a file of this kind"),
         }
     }
@@ -304,12 +413,7 @@ impl Chain {
                 return Err(failed);
             }
             let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| adapter.print(job)))
-                .unwrap_or_else(|_| {
-                    Err(PrintError::Spawn {
-                        program: name.to_owned(),
-                        reason: "it stopped unexpectedly".to_owned(),
-                    })
-                });
+                .unwrap_or(Err(PrintError::Stopped { adapter: name }));
             match result {
                 Ok(outcome) => {
                     let fallback = (!failed.is_empty()).then(|| Fallback {
@@ -354,10 +458,7 @@ pub fn open_with_system(target: &std::ffi::OsStr) -> Result<(), PrintError> {
         windows::shell_open(target).map_err(|code| match code {
             // SE_ERR_NOASSOC and SE_ERR_ASSOCINCOMPLETE: no program is set for the file's kind.
             27 | 31 => PrintError::NoProgram,
-            _ => PrintError::Spawn {
-                program: "ShellExecuteW".to_owned(),
-                reason: format!("ShellExecuteW answered {code}"),
-            },
+            _ => PrintError::NotOpened { code },
         })
     }
     #[cfg(not(windows))]
@@ -412,7 +513,7 @@ impl Program {
                     Some(m) if e.kind() == std::io::ErrorKind::NotFound => m,
                     _ => PrintError::Spawn {
                         program: self.label(),
-                        reason: e.to_string(),
+                        cause: OsCause::from(&e),
                     },
                 });
             }
@@ -420,10 +521,7 @@ impl Program {
         if !out.status.success() {
             return Err(PrintError::Failed {
                 program: self.label(),
-                status: match out.status.code() {
-                    Some(c) => format!("exit code {c}"),
-                    None => "no exit code".to_owned(),
-                },
+                status: out.status.code(),
                 message: bounded(&out.stderr),
             });
         }
@@ -445,7 +543,7 @@ impl Program {
             .spawn()
             .map_err(|e| PrintError::Spawn {
                 program: self.label(),
-                reason: e.to_string(),
+                cause: OsCause::from(&e),
             })?;
         let _ = std::thread::Builder::new()
             .name("ew-print-opener".to_owned())
@@ -492,7 +590,7 @@ fn fresh_file(dir: &Path, stem: &str, bytes: &[u8]) -> Result<PathBuf, PrintErro
                         let _ = std::fs::remove_file(&path);
                         PrintError::Io {
                             path,
-                            reason: e.to_string(),
+                            cause: OsCause::from(&e),
                         }
                     });
             }
@@ -500,7 +598,7 @@ fn fresh_file(dir: &Path, stem: &str, bytes: &[u8]) -> Result<PathBuf, PrintErro
             Err(e) => {
                 return Err(PrintError::Io {
                     path,
-                    reason: e.to_string(),
+                    cause: OsCause::from(&e),
                 });
             }
         }
@@ -508,7 +606,7 @@ fn fresh_file(dir: &Path, stem: &str, bytes: &[u8]) -> Result<PathBuf, PrintErro
     let (path, e) = last.unwrap_or_else(|| (dir.to_path_buf(), std::io::Error::other("no free file name")));
     Err(PrintError::Io {
         path,
-        reason: e.to_string(),
+        cause: OsCause::from(&e),
     })
 }
 

@@ -307,6 +307,36 @@ toast-print-opened = Opened { $p0 } in your PDF viewer.
 toast-print-fallback-printer = Printing through the print dialog failed, so { $p0 } went to the default printer.
 toast-print-fallback-viewer = Printing could not start, so { $p0 } opened in your PDF viewer to print from there.
 toast-print-failed = Printing failed: { $p0 }. Export a PDF and print it from your PDF viewer.
+# Why a print failed ($p0 of toast-print-failed), each kind of the platform's print error: a program by its name
+# (lp, xdg-open), a page by its label, a printer by its name; the system's reason by the job-cause texts.
+print-cause-lp-missing = the CUPS command lp is not installed
+print-cause-printer-with-viewer = the PDF viewer asks for the printer itself
+print-cause-not-installed = { $p0 } is not installed
+print-cause-spawn = { $p0 } could not be started: { $p1 }
+print-cause-stopped = printing stopped unexpectedly
+print-cause-not-opened = the system could not open the print file (it answered { $p0 })
+print-cause-exit = { $p0 } ended with exit code { $p1 }
+print-cause-killed = { $p0 } was ended by the system
+# $p0 how the program ended (print-cause-exit or -killed), $p1 what the program itself wrote, in its own words.
+print-cause-said = { $p0 } and wrote “{ $p1 }”
+print-cause-io = the print file could not be written: { $p0 }
+print-cause-cancelled = you cancelled the print
+print-cause-portal = the system's print dialog could not be used
+print-cause-no-program = no program on this system opens a PDF file
+# $p0 the step that failed (a print-step text), $p1 the system's reason.
+print-cause-step = { $p0 }: { $p1 }
+print-step-dialog = the Windows print dialog could not be shown
+print-step-no-printer = the Windows print dialog gave no printer
+print-step-open = the printer { $p0 } could not be opened
+print-step-start-doc = the printer did not start the document
+print-step-paper = the printer did not take the paper of page { $p0 }
+print-step-resolution = the printer reports no resolution
+print-step-start-page = the printer did not start page { $p0 }
+# $p1 × $p2 the size in pixels the page would have at the printer's resolution.
+print-step-render = page { $p0 } could not be drawn at { $p1 } × { $p2 } pixels
+print-step-band = the printer did not take page { $p0 }
+print-step-end-page = the printer did not finish page { $p0 }
+print-step-end-doc = the printer did not finish the document
 toast-print-cancel-late-printer = The printer already had { $p0 } when you cancelled; cancel it in the system's print queue.
 toast-print-cancel-late-viewer = { $p0 } was already open in your PDF viewer when you cancelled; close it there.
 job-cause-internal = an internal error

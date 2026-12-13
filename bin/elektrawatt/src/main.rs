@@ -304,7 +304,9 @@ impl Platform for RfdPlatform {
             });
         match spawned {
             Ok(_) => PrintReply::Later(rx),
-            Err(e) => PrintReply::Now(PrintEnd::Failed(e.to_string())),
+            Err(e) => PrintReply::Now(PrintEnd::Failed(strings::render(
+                &ew_viewmodel::ew_api::output::io_cause(&e),
+            ))),
         }
     }
 }
@@ -340,9 +342,79 @@ fn print_end(result: Result<ew_print::Printed, Vec<(&'static str, ew_print::Prin
         },
         Err(failed) => match failed.last() {
             Some((_, ew_print::PrintError::Cancelled)) => PrintEnd::Cancelled,
-            Some((_, e)) => PrintEnd::Failed(e.to_string()),
+            Some((_, e)) => PrintEnd::Failed(print_failure(e)),
             None => PrintEnd::Unavailable,
         },
+    }
+}
+
+/// Why a print failed, in the window's words: each kind of [`ew_print::PrintError`] by a key of its own, a system's
+/// reason as `io_cause` words it, a program by its name and never a print file's path; never the `Display` English,
+/// which stays the CLI's and the log's. A match without a wildcard, so a new kind needs its words.
+fn print_failure(e: &ew_print::PrintError) -> String {
+    use ew_print::{PrintError, PrintStep};
+    let cause = |c: &ew_print::OsCause| strings::render(&ew_viewmodel::ew_api::output::io_cause(&c.error()));
+    let name = |program: &str| {
+        Path::new(program)
+            .file_name()
+            .map_or_else(|| program.to_owned(), |n| n.to_string_lossy().into_owned())
+    };
+    let text = |key: strings::Key<'_>| strings::text(key).to_owned();
+    match e {
+        PrintError::LpMissing => text(key!("print-cause-lp-missing")),
+        PrintError::PrinterWithViewer => text(key!("print-cause-printer-with-viewer")),
+        PrintError::Spawn { program, cause: c } if c.kind == std::io::ErrorKind::NotFound => {
+            strings::format(key!("print-cause-not-installed"), &[&name(program)])
+        }
+        PrintError::Spawn { program, cause: c } => {
+            strings::format(key!("print-cause-spawn"), &[&name(program), &cause(c)])
+        }
+        PrintError::Stopped { .. } => text(key!("print-cause-stopped")),
+        PrintError::NotOpened { code } => strings::format(key!("print-cause-not-opened"), &[&code.to_string()]),
+        PrintError::Failed {
+            program,
+            status,
+            message,
+        } => {
+            let ended = match status {
+                Some(c) => strings::format(key!("print-cause-exit"), &[&name(program), &c.to_string()]),
+                None => strings::format(key!("print-cause-killed"), &[&name(program)]),
+            };
+            if message.is_empty() {
+                ended
+            } else {
+                strings::format(key!("print-cause-said"), &[&ended, message])
+            }
+        }
+        PrintError::Io { cause: c, .. } => strings::format(key!("print-cause-io"), &[&cause(c)]),
+        PrintError::Cancelled => text(key!("print-cause-cancelled")),
+        PrintError::Portal { .. } => text(key!("print-cause-portal")),
+        PrintError::Windows { step, cause: c } => {
+            let step = match step {
+                PrintStep::Dialog => text(key!("print-step-dialog")),
+                PrintStep::NoPrinter => text(key!("print-step-no-printer")),
+                PrintStep::Open(printer) => strings::format(key!("print-step-open"), &[printer]),
+                PrintStep::StartDoc => text(key!("print-step-start-doc")),
+                PrintStep::Paper(page) => strings::format(key!("print-step-paper"), &[page]),
+                PrintStep::Resolution => text(key!("print-step-resolution")),
+                PrintStep::StartPage(page) => strings::format(key!("print-step-start-page"), &[page]),
+                PrintStep::Render {
+                    page,
+                    error: ew_print::RenderError::Size { width, height },
+                } => strings::format(
+                    key!("print-step-render"),
+                    &[page, &width.to_string(), &height.to_string()],
+                ),
+                PrintStep::Band(page) => strings::format(key!("print-step-band"), &[page]),
+                PrintStep::EndPage(page) => strings::format(key!("print-step-end-page"), &[page]),
+                PrintStep::EndDoc => text(key!("print-step-end-doc")),
+            };
+            match c {
+                Some(c) => strings::format(key!("print-cause-step"), &[&step, &cause(c)]),
+                None => step,
+            }
+        }
+        PrintError::NoProgram => text(key!("print-cause-no-program")),
     }
 }
 
@@ -1132,12 +1204,133 @@ mod tests {
                 ("portal", ew_print::PrintError::Cancelled),
                 ("lp", ew_print::PrintError::LpMissing),
             ])),
-            PrintEnd::Failed(
-                "printing needs the CUPS command `lp`; install cups-client or print from the window"
-                    .to_owned()
-            )
+            PrintEnd::Failed("the CUPS command lp is not installed".to_owned())
         );
         assert_eq!(print_end(Err(Vec::new())), PrintEnd::Unavailable);
+    }
+
+    /// Every kind of the platform's print error, and every step of a print through Windows, has its words in each
+    /// language, filled and apart (so not the `Display` English), never a print file's path: one sample per kind,
+    /// walked by a match with no wildcard. A system's reason is worded as the jobs word it.
+    #[test]
+    fn every_print_failure_reads_in_each_language() {
+        use ew_print::{OsCause, PrintError, PrintStep};
+        let denied = OsCause {
+            kind: std::io::ErrorKind::PermissionDenied,
+            code: None,
+        };
+        let page = || "=A1/3".to_owned();
+        let steps = [
+            PrintStep::Dialog,
+            PrintStep::NoPrinter,
+            PrintStep::Open("office".to_owned()),
+            PrintStep::StartDoc,
+            PrintStep::Paper(page()),
+            PrintStep::Resolution,
+            PrintStep::StartPage(page()),
+            PrintStep::Render {
+                page: page(),
+                error: ew_print::RenderError::Size { width: 0, height: 0 },
+            },
+            PrintStep::Band(page()),
+            PrintStep::EndPage(page()),
+            PrintStep::EndDoc,
+        ];
+        let temp = std::env::temp_dir().join("t-print-7-0.pdf");
+        let mut errors = vec![
+            PrintError::LpMissing,
+            PrintError::PrinterWithViewer,
+            PrintError::Spawn {
+                program: "/usr/bin/xdg-open".to_owned(),
+                cause: denied,
+            },
+            PrintError::Spawn {
+                program: "xdg-open".to_owned(),
+                cause: OsCause {
+                    kind: std::io::ErrorKind::NotFound,
+                    code: None,
+                },
+            },
+            PrintError::Stopped { adapter: "portal" },
+            PrintError::NotOpened { code: 5 },
+            PrintError::Failed {
+                program: "lp".to_owned(),
+                status: Some(1),
+                message: String::new(),
+            },
+            PrintError::Failed {
+                program: "lp".to_owned(),
+                status: None,
+                message: "lp: no such printer".to_owned(),
+            },
+            PrintError::Io {
+                path: temp.clone(),
+                cause: denied,
+            },
+            PrintError::Cancelled,
+            PrintError::Portal {
+                reason: "not provided".to_owned(),
+            },
+            PrintError::NoProgram,
+        ];
+        errors.extend(steps.into_iter().map(|step| PrintError::Windows {
+            step,
+            cause: Some(denied),
+        }));
+        errors.push(PrintError::Windows {
+            step: PrintStep::EndDoc,
+            cause: None,
+        });
+        for e in &errors {
+            match e {
+                PrintError::LpMissing
+                | PrintError::PrinterWithViewer
+                | PrintError::Spawn { .. }
+                | PrintError::Stopped { .. }
+                | PrintError::NotOpened { .. }
+                | PrintError::Failed { .. }
+                | PrintError::Io { .. }
+                | PrintError::Cancelled
+                | PrintError::Portal { .. }
+                | PrintError::NoProgram => {}
+                PrintError::Windows { step, .. } => match step {
+                    PrintStep::Dialog
+                    | PrintStep::NoPrinter
+                    | PrintStep::Open(_)
+                    | PrintStep::StartDoc
+                    | PrintStep::Paper(_)
+                    | PrintStep::Resolution
+                    | PrintStep::StartPage(_)
+                    | PrintStep::Render { .. }
+                    | PrintStep::Band(_)
+                    | PrintStep::EndPage(_)
+                    | PrintStep::EndDoc => {}
+                },
+            }
+        }
+        let en: Vec<String> = errors.iter().map(print_failure).collect();
+        assert!(strings::set_locale("nl"));
+        let nl: Vec<String> = errors.iter().map(print_failure).collect();
+        assert!(strings::set_locale("en"));
+        let shown = temp.display().to_string();
+        for ((e, en), nl) in errors.iter().zip(&en).zip(&nl) {
+            assert_ne!(en, nl, "{e:?}");
+            for words in [en, nl] {
+                assert!(
+                    !words.contains('{') && !words.contains(&shown) && !words.contains("/usr/bin"),
+                    "{words}"
+                );
+            }
+        }
+        assert_eq!(
+            en[2],
+            "xdg-open could not be started: access to the folder or the file was denied"
+        );
+        assert_eq!(nl[3], "xdg-open is niet geïnstalleerd");
+        assert_eq!(
+            nl[7],
+            "lp werd door het systeem gestopt en schreef \u{201c}lp: no such printer\u{201d}"
+        );
     }
 
     /// The fixture under the system's temporary directory, removed on drop: the flat tree

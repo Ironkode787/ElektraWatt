@@ -26,7 +26,6 @@
 
 #![allow(unsafe_code)]
 
-use std::fmt;
 use std::marker::PhantomData;
 use std::mem::{align_of, offset_of, size_of};
 use std::os::windows::ffi::OsStrExt as _;
@@ -62,7 +61,7 @@ use ew_render_cpu::{PagePlacement, RenderOptions, RgbaImage, monochrome, pixel_s
 
 use ew_export::PdfPage;
 
-use crate::{PrintAdapter, PrintCancel, PrintError, PrintJob, PrintOutcome};
+use crate::{OsCause, PrintAdapter, PrintCancel, PrintError, PrintJob, PrintOutcome, PrintStep};
 
 /// The device rows of one band: about 10 MB of RGBA at 600 dpi on A3.
 const BAND_ROWS: u32 = 256;
@@ -119,7 +118,7 @@ impl PrintAdapter for Windows {
             }
         }
         if !dc.end_doc() {
-            return Err(failed(Step::EndDoc));
+            return Err(failed(PrintStep::EndDoc));
         }
         Ok(PrintOutcome::Spooled {
             printer,
@@ -170,68 +169,21 @@ extern "system" fn on_ctrl_c(event: u32) -> BOOL {
     }
 }
 
-/// What failed, for [`PrintError::Windows`]: each step of a print in words.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-enum Step<'a> {
-    /// The print dialog.
-    Dialog,
-    /// Opening the named printer.
-    Open(&'a str),
-    /// `StartDocW`.
-    StartDoc,
-    /// `ResetDCW` with the page's paper (its label).
-    Paper(&'a str),
-    /// The device's resolution.
-    Resolution,
-    /// `StartPage` (the page's label).
-    StartPage(&'a str),
-    /// Rendering a band of the page.
-    Render(&'a str),
-    /// `StretchDIBits` with a band of the page.
-    Band(&'a str),
-    /// `EndPage`.
-    EndPage(&'a str),
-    /// `EndDoc`.
-    EndDoc,
+/// `step` failed for `cause` (`None` when the system gave none).
+fn error(step: PrintStep, cause: Option<OsCause>) -> PrintError {
+    PrintError::Windows { step, cause }
 }
 
-impl fmt::Display for Step<'_> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Step::Dialog => write!(f, "the Windows print dialog could not be shown"),
-            Step::Open(printer) => write!(f, "the printer `{printer}` could not be opened"),
-            Step::StartDoc => write!(f, "the printer did not start the document"),
-            Step::Paper(page) => write!(f, "the printer did not take the paper of page {page}"),
-            Step::Resolution => write!(f, "the printer reports no resolution"),
-            Step::StartPage(page) => write!(f, "the printer did not start page {page}"),
-            Step::Render(page) => write!(f, "page {page} could not be rendered"),
-            Step::Band(page) => write!(f, "the printer did not take page {page}"),
-            Step::EndPage(page) => write!(f, "the printer did not finish page {page}"),
-            Step::EndDoc => write!(f, "the printer did not finish the document"),
-        }
-    }
+/// `step` failed for the system's error `code` (an `HRESULT`, which the system's messages also know).
+fn refused(step: PrintStep, code: HRESULT) -> PrintError {
+    error(step, Some(OsCause::from(&std::io::Error::from_raw_os_error(code.0))))
 }
 
-/// `step` failed for `reason` (empty when the system gave none).
-fn error(step: Step<'_>, reason: String) -> PrintError {
-    PrintError::Windows {
-        what: step.to_string(),
-        reason,
-    }
-}
-
-/// `step` failed; the reason is the thread's last error, empty when the call set none (each call below clears it
+/// `step` failed; the cause is the thread's last error, `None` when the call set none (each call below clears it
 /// first).
-fn failed(step: Step<'_>) -> PrintError {
-    let code = HRESULT::from_thread();
-    error(
-        step,
-        if code.is_ok() {
-            String::new()
-        } else {
-            code.message()
-        },
-    )
+fn failed(step: PrintStep) -> PrintError {
+    let last = std::io::Error::last_os_error();
+    error(step, (last.raw_os_error() != Some(0)).then(|| OsCause::from(&last)))
 }
 
 /// `s` as a NUL-terminated wide string.
@@ -265,13 +217,13 @@ fn send_page(dc: &Dc, mode: &mut DevMode, page: &PdfPage, job: &PrintJob) -> Res
     };
     mode.ask_paper(placement.width.0, placement.height.0);
     if !dc.reset(mode) {
-        return Err(failed(Step::Paper(label)));
+        return Err(failed(PrintStep::Paper(label.to_owned())));
     }
     let (x_dpi, y_dpi) = (dc.caps(LOGPIXELSX), dc.caps(LOGPIXELSY));
     let dpi = u32::try_from(x_dpi.min(y_dpi))
         .ok()
         .filter(|&d| d > 0)
-        .ok_or_else(|| error(Step::Resolution, String::new()))?;
+        .ok_or_else(|| error(PrintStep::Resolution, None))?;
     let (left, top, device_height) = (
         dc.caps(PHYSICALOFFSETX),
         dc.caps(PHYSICALOFFSETY),
@@ -283,7 +235,7 @@ fn send_page(dc: &Dc, mode: &mut DevMode, page: &PdfPage, job: &PrintJob) -> Res
     };
     let (columns, rows) = pixel_size(placement.paper(), dpi);
     if !dc.start_page() {
-        return Err(failed(Step::StartPage(label)));
+        return Err(failed(PrintStep::StartPage(label.to_owned())));
     }
     let mut first_row: u32 = 0;
     while u64::from(first_row) < rows {
@@ -297,7 +249,13 @@ fn send_page(dc: &Dc, mode: &mut DevMode, page: &PdfPage, job: &PrintJob) -> Res
         let (mut band, _) = render_placed_band(
             content, &placement, &options, first_row, BAND_ROWS, &job.fonts, None,
         )
-        .map_err(|e| error(Step::Render(label), e.to_string()))?;
+        .map_err(|error| PrintError::Windows {
+            step: PrintStep::Render {
+                page: label.to_owned(),
+                error,
+            },
+            cause: None,
+        })?;
         if white(&band) {
             first_row += band.height;
             continue;
@@ -309,12 +267,12 @@ fn send_page(dc: &Dc, mode: &mut DevMode, page: &PdfPage, job: &PrintJob) -> Res
         }
         let rect = [-left, y - top, device(columns, x_dpi, dpi), bottom - y];
         if !dc.band(&band, rect) {
-            return Err(failed(Step::Band(label)));
+            return Err(failed(PrintStep::Band(label.to_owned())));
         }
         first_row += band.height;
     }
     if !dc.end_page() {
-        return Err(failed(Step::EndPage(label)));
+        return Err(failed(PrintStep::EndPage(label.to_owned())));
     }
     Ok(())
 }
@@ -334,7 +292,7 @@ fn device(v: u64, logical: i32, dpi: u32) -> i32 {
 /// The Windows print dialog: the chosen printer's device context, its settings and its name
 /// (`None` when the dialog's block holds none); Cancel is [`PrintError::Cancelled`].
 fn dialog() -> Result<(Dc, DevMode, Option<String>), PrintError> {
-    let _com = Com::init().map_err(|code| error(Step::Dialog, code.message()))?;
+    let _com = Com::init().map_err(|code| refused(PrintStep::Dialog, code))?;
     let owner = Owner::new()?;
     let mut pd = PRINTDLGEXW {
         lStructSize: size_of::<PRINTDLGEXW>() as u32,
@@ -358,11 +316,11 @@ fn dialog() -> Result<(Dc, DevMode, Option<String>), PrintError> {
     let settings = Global(pd.hDevMode);
     let names = Global(pd.hDevNames);
     let dc = (!pd.hDC.is_invalid()).then_some(Dc(pd.hDC));
-    shown.map_err(|e| error(Step::Dialog, e.message()))?;
+    shown.map_err(|e| refused(PrintStep::Dialog, e.code()))?;
     if pd.dwResultAction != PD_RESULT_PRINT {
         return Err(PrintError::Cancelled);
     }
-    let unanswered = || error(Step::Dialog, "it gave no printer".to_owned());
+    let unanswered = || error(PrintStep::NoPrinter, None);
     let dc = dc.ok_or_else(unanswered)?;
     let mode = settings
         .bytes()
@@ -411,7 +369,7 @@ impl Owner {
         };
         hidden
             .map(|h| Owner(h, true))
-            .map_err(|e| error(Step::Dialog, e.message()))
+            .map_err(|e| refused(PrintStep::Dialog, e.code()))
     }
 }
 
@@ -648,7 +606,7 @@ impl Dc {
             CreateDCW(w!("WINSPOOL"), PCWSTR(device.as_ptr()), PCWSTR::null(), None)
         };
         if dc.is_invalid() {
-            return Err(failed(Step::Open(name)));
+            return Err(failed(PrintStep::Open(name.to_owned())));
         }
         Ok(Dc(dc))
     }
@@ -683,7 +641,7 @@ impl Dc {
         if HRESULT::from_thread() == HRESULT::from_win32(ERROR_CANCELLED.0) {
             return Err(PrintError::Cancelled);
         }
-        Err(failed(Step::StartDoc))
+        Err(failed(PrintStep::StartDoc))
     }
 
     /// Asks for the settings `mode` between pages (`ResetDCW`).

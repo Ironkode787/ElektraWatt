@@ -200,7 +200,7 @@ fn a_missing_or_failing_lp_is_refused_and_leaves_no_file() {
     let PrintError::Failed { status, .. } = &e else {
         panic!("failed: {e:?}")
     };
-    assert_eq!(status, "exit code 101");
+    assert_eq!(*status, Some(101));
     let names = dir.names();
     assert!(
         names.len() == 1 && names[0].ends_with(".pdf.args"),
@@ -309,15 +309,16 @@ fn the_viewer_never_writes_over_a_file_at_its_next_name() {
     }
     let before = dir.names();
     let last = viewer_file(&dir, from + NAME_ATTEMPTS - 1);
-    let reason = std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(&last)
-        .unwrap_err()
-        .to_string();
+    let cause = OsCause::from(
+        &std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&last)
+            .unwrap_err(),
+    );
     assert_eq!(
         viewer.print(&job("t", None)).unwrap_err(),
-        PrintError::Io { path: last, reason }
+        PrintError::Io { path: last, cause }
     );
     assert_eq!(dir.names(), before);
     for k in from..from + NAME_ATTEMPTS {
@@ -366,7 +367,7 @@ fn the_viewer_file_name_never_leaves_its_directory() {
 fn the_errors_read_as_words() {
     let failed = |message: &str| PrintError::Failed {
         program: "lp".to_owned(),
-        status: "exit code 1".to_owned(),
+        status: Some(1),
         message: message.to_owned(),
     };
     assert_eq!(
@@ -374,25 +375,77 @@ fn the_errors_read_as_words() {
         "`lp` failed with exit code 1: lp: The printer or class does not exist."
     );
     assert_eq!(failed("").to_string(), "`lp` failed with exit code 1");
+    let killed = PrintError::Failed {
+        program: "lp".to_owned(),
+        status: None,
+        message: String::new(),
+    };
+    assert_eq!(killed.to_string(), "`lp` failed with no exit code");
+    let denied = OsCause {
+        kind: std::io::ErrorKind::PermissionDenied,
+        code: None,
+    };
     assert_eq!(
         PrintError::Spawn {
             program: "xdg-open".to_owned(),
-            reason: "permission denied".to_owned()
+            cause: denied,
         }
         .to_string(),
         "`xdg-open` could not be started: permission denied"
     );
+    assert_eq!(
+        PrintError::Stopped { adapter: "portal" }.to_string(),
+        "`portal` could not be started: it stopped unexpectedly"
+    );
+    assert_eq!(
+        PrintError::NotOpened { code: 5 }.to_string(),
+        "`ShellExecuteW` could not be started: ShellExecuteW answered 5"
+    );
     assert_eq!(bounded(&[b'x'; 5000]).len(), MAX_MESSAGE);
     assert_eq!(PrintError::Cancelled.to_string(), "printing was cancelled");
-    let windows = |reason: &str| PrintError::Windows {
-        what: "the printer did not finish page 103".to_owned(),
-        reason: reason.to_owned(),
+    let steps = [
+        (PrintStep::Dialog, "the Windows print dialog could not be shown"),
+        (
+            PrintStep::NoPrinter,
+            "the Windows print dialog could not be shown: it gave no printer",
+        ),
+        (
+            PrintStep::Open("office".to_owned()),
+            "the printer `office` could not be opened",
+        ),
+        (PrintStep::StartDoc, "the printer did not start the document"),
+        (
+            PrintStep::Paper("103".to_owned()),
+            "the printer did not take the paper of page 103",
+        ),
+        (PrintStep::Resolution, "the printer reports no resolution"),
+        (
+            PrintStep::StartPage("103".to_owned()),
+            "the printer did not start page 103",
+        ),
+        (
+            PrintStep::Render {
+                page: "103".to_owned(),
+                error: RenderError::Size { width: 0, height: 0 },
+            },
+            "page 103 could not be rendered: a 0 × 0 pixel image is outside 1..=65535 per side",
+        ),
+        (PrintStep::Band("103".to_owned()), "the printer did not take page 103"),
+        (PrintStep::EndPage("103".to_owned()), "the printer did not finish page 103"),
+        (PrintStep::EndDoc, "the printer did not finish the document"),
+    ];
+    for (step, words) in steps {
+        assert_eq!(step.to_string(), words);
+    }
+    let windows = |cause| PrintError::Windows {
+        step: PrintStep::EndPage("103".to_owned()),
+        cause,
     };
     assert_eq!(
-        windows("The device is not ready.").to_string(),
-        "the printer did not finish page 103: The device is not ready."
+        windows(Some(denied)).to_string(),
+        "the printer did not finish page 103: permission denied"
     );
-    assert_eq!(windows("").to_string(), "the printer did not finish page 103");
+    assert_eq!(windows(None).to_string(), "the printer did not finish page 103");
     assert_eq!(
         portal_down().to_string(),
         "the system print dialog could not be used: org.freedesktop.portal.Desktop was not provided by any .service files"
@@ -526,10 +579,7 @@ fn the_chain_stops_at_the_first_print_and_at_a_cancel() {
         Box::new(Double::new("viewer", Ok(spooled()))),
     ]);
     let failed = chain.print(&job("panic", None)).unwrap_err();
-    let stopped = |program: &str| PrintError::Spawn {
-        program: program.to_owned(),
-        reason: "it stopped unexpectedly".to_owned(),
-    };
+    let stopped = |adapter| PrintError::Stopped { adapter };
     assert_eq!(
         failed,
         [("portal", stopped("portal")), ("viewer", stopped("viewer"))]

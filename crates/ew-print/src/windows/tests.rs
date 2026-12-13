@@ -37,52 +37,23 @@ fn job(printer: &str, pages: Vec<PdfPage>) -> PrintJob {
     }
 }
 
-/// Every step's words, whole, and the error with and without the system's reason.
-#[test]
-fn the_steps_read_as_words() {
-    let steps = [
-        (Step::Dialog, "the Windows print dialog could not be shown"),
-        (Step::Open("office"), "the printer `office` could not be opened"),
-        (Step::StartDoc, "the printer did not start the document"),
-        (
-            Step::Paper("103"),
-            "the printer did not take the paper of page 103",
-        ),
-        (Step::Resolution, "the printer reports no resolution"),
-        (Step::StartPage("103"), "the printer did not start page 103"),
-        (Step::Render("103"), "page 103 could not be rendered"),
-        (Step::Band("103"), "the printer did not take page 103"),
-        (Step::EndPage("103"), "the printer did not finish page 103"),
-        (Step::EndDoc, "the printer did not finish the document"),
-    ];
-    for (step, words) in steps {
-        assert_eq!(step.to_string(), words);
-    }
-    assert_eq!(
-        error(Step::Dialog, "it gave no printer".to_owned()).to_string(),
-        "the Windows print dialog could not be shown: it gave no printer"
-    );
-    assert_eq!(
-        error(Step::Resolution, String::new()).to_string(),
-        "the printer reports no resolution"
-    );
-}
-
-/// A printer that does not exist is refused in words with the system's reason, before anything is spooled. When the
+/// A printer that does not exist is refused with the system's reason, before anything is spooled. When the
 /// spooler cannot be reached (the PDF printer cannot be opened either), a skip line names the reason and the test
 /// passes, as the does.
 #[test]
 fn a_printer_that_does_not_exist_is_refused_in_words() {
-    if let Err(PrintError::Windows { what, reason }) = Dc::open(PDF_PRINTER) {
-        println!("skipped: {what}: {reason}");
+    if let Err(e @ PrintError::Windows { .. }) = Dc::open(PDF_PRINTER) {
+        println!("skipped: {e}");
         return;
     }
     let name = "ew-print-test-no-such-printer";
     assert_eq!(
         Windows::new().print(&job(name, Vec::new())),
         Err(PrintError::Windows {
-            what: format!("the printer `{name}` could not be opened"),
-            reason: HRESULT::from_win32(ERROR_INVALID_PRINTER_NAME.0).message(),
+            step: PrintStep::Open(name.to_owned()),
+            cause: Some(OsCause::from(&std::io::Error::from_raw_os_error(
+                ERROR_INVALID_PRINTER_NAME.0 as i32
+            ))),
         })
     );
 }
@@ -263,8 +234,11 @@ fn four_placed_pages_print_to_microsoft_print_to_pdf() {
     let out = dir.0.join("wn3.pdf");
     let pages: Vec<PdfPage> = (1..=4).map(placed_page).collect();
     match Windows::to_file(out.clone()).print(&job(PDF_PRINTER, pages)) {
-        Err(PrintError::Windows { what, reason }) if what == Step::Open(PDF_PRINTER).to_string() => {
-            println!("skipped: {what}: {reason}");
+        Err(e @ PrintError::Windows {
+            step: PrintStep::Open(_),
+            ..
+        }) => {
+            println!("skipped: {e}");
             return;
         }
         printed => assert_eq!(
@@ -348,8 +322,11 @@ fn a_cancelled_print_aborts_before_its_first_band() {
     let job = job(PDF_PRINTER, vec![placed_page(1)]);
     job.clone().cancel.cancel();
     match Windows::to_file(out.clone()).print(&job) {
-        Err(PrintError::Windows { what, reason }) if what == Step::Open(PDF_PRINTER).to_string() => {
-            println!("skipped: {what}: {reason}");
+        Err(e @ PrintError::Windows {
+            step: PrintStep::Open(_),
+            ..
+        }) => {
+            println!("skipped: {e}");
         }
         printed => {
             assert_eq!(printed, Err(PrintError::Cancelled));
@@ -365,8 +342,8 @@ fn a_cancelled_page_asks_the_printer_for_nothing() {
     let dir = Dir::new("cancel-page");
     let dc = match Dc::open(PDF_PRINTER) {
         Ok(dc) => dc,
-        Err(PrintError::Windows { what, reason }) => {
-            println!("skipped: {what}: {reason}");
+        Err(e @ PrintError::Windows { .. }) => {
+            println!("skipped: {e}");
             return;
         }
         Err(e) => panic!("{e:?}"),
