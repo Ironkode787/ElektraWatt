@@ -808,27 +808,50 @@ fn f6_walks_the_screen(h: &mut Harness<'_, App>, label: &str) {
     dispatch(h, "ui.focus", json!({"area": "commandbar"}));
     settle(h);
     // The keys of the page, which only the pane that is the page may hear.
-    let page = ["tool.rotate_cw", "layout.rotate", "edit.delete_selection", "edit.delete", "symbol.tool"];
+    let page = [
+        "tool.rotate_cw",
+        "layout.rotate",
+        "edit.delete_selection",
+        "edit.delete",
+        "symbol.tool",
+    ];
     for (name, shift) in [("F6", Modifiers::NONE), ("Shift+F6", Modifiers::SHIFT)] {
         let mut visited: Vec<Focus> = Vec::new();
         for n in 1..=stops.len() {
             press(h, shift, Key::F6);
             let focus = one_focus(h, &format!("{label}: {name} {n}"), true);
-            assert!(stops.contains(&focus), "{label}: {name} {n} reached {focus:?}, no stop of {stops:?}");
-            assert!(!visited.contains(&focus), "{label}: {name} reached {focus:?} twice: {visited:?}");
+            assert!(
+                stops.contains(&focus),
+                "{label}: {name} {n} reached {focus:?}, no stop of {stops:?}"
+            );
+            assert!(
+                !visited.contains(&focus),
+                "{label}: {name} reached {focus:?} twice: {visited:?}"
+            );
             visited.push(focus);
             sent_now(h);
             press(h, Modifiers::NONE, Key::R);
             let sent = sent_now(h);
-            let page_pane = matches!(focus, Focus::Canvas(_) | Focus::Stop(ew_viewmodel::shell::Stop::EditorDrawing));
+            let page_pane = matches!(
+                focus,
+                Focus::Canvas(_) | Focus::Stop(ew_viewmodel::shell::Stop::EditorDrawing)
+            );
             assert!(
                 page_pane || !sent.iter().any(|a| page.contains(&a.as_str())),
                 "{label}: R after {name} {n}, the keyboard on {focus:?}, reached the page: {sent:?}"
             );
         }
-        assert_eq!(visited.len(), stops.len(), "{label}: a round of {name} visits every stop");
+        assert_eq!(
+            visited.len(),
+            stops.len(),
+            "{label}: a round of {name} visits every stop"
+        );
     }
-    assert_eq!(*h.state().shell().layout(), layout, "{label}: F6 changed the layout");
+    assert_eq!(
+        *h.state().shell().layout(),
+        layout,
+        "{label}: F6 changed the layout"
+    );
 }
 
 /// A screen the shell can show: the list is the shell's ([`Screen::ALL`]), and F6 walks each one, on show.

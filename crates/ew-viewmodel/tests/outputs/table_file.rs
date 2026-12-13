@@ -855,7 +855,11 @@ fn focus_brings_a_navigator_behind_another_tab_forward() {
     let before = shell.layout().clone();
     for _ in 0..shell.stops().len() + 2 {
         done(&mut shell, "ui.focus_next", json!({}));
-        assert_ne!(shell.focused_navigator(), Some(NavKind::Strips), "F6 does not reach what is not shown");
+        assert_ne!(
+            shell.focused_navigator(),
+            Some(NavKind::Strips),
+            "F6 does not reach what is not shown"
+        );
     }
     assert_eq!(*shell.layout(), before, "F6 changed no layout");
     done(

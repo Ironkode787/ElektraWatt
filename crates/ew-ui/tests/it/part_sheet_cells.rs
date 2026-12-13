@@ -9,7 +9,7 @@
 
 use crate::support::{self, Tmp, dispatch, settle};
 use egui_kittest::Harness;
-use egui_kittest::kittest::{NodeT as _, Queryable as _};
+use egui_kittest::kittest::Queryable as _;
 use ew_ui::app::App;
 use serde_json::json;
 
@@ -55,7 +55,12 @@ fn cases() -> Vec<Case> {
         holes.push((f.to_owned(), v.to_owned()));
     }
     for i in 0..27 {
-        for (cell, v) in [("x", format!("{}", 20 + 30 * i)), ("y", "50".to_owned()), ("hole.kind", "fixing".to_owned()), ("hole.size", "M3".to_owned())] {
+        for (cell, v) in [
+            ("x", format!("{}", 20 + 30 * i)),
+            ("y", "50".to_owned()),
+            ("hole.kind", "fixing".to_owned()),
+            ("hole.size", "M3".to_owned()),
+        ] {
             holes.push((format!("mech.holes[{i}].{cell}"), v));
         }
     }
@@ -206,7 +211,11 @@ fn a_refused_cell_is_seen_at(size: egui::Vec2) {
             .filter(|(text, _, rect)| text.contains(case.words) && screen.contains_rect(*rect))
             .max_by(|a, b| a.2.top().total_cmp(&b.2.top()))
             .unwrap_or_else(|| panic!("{}: the message is painted: {painted:?}", case.name));
-        assert!(!said.1, "{} at {size:?}: the message line is cut: {said:?}", case.name);
+        assert!(
+            !said.1,
+            "{} at {size:?}: the message line is cut: {said:?}",
+            case.name
+        );
         assert!(
             said.2.right() <= line.right() + 0.5 && said.2.bottom() <= screen.bottom(),
             "{} at {size:?}: the message lies inside the line's width and the window: {said:?} {line:?}",

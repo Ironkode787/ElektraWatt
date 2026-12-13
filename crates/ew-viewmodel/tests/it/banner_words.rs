@@ -97,7 +97,11 @@ fn a_failure_banner_goes_with_a_language_switch_and_a_keyed_one_stays() {
     assert!(matches!(out, Outcome::Failed { .. }));
     assert!(s.banner().is_some(), "the failure's banner is up");
     done(&mut s, "view.language", json!({"value": "nl"}));
-    assert_eq!(s.banner(), None, "a failure's words cannot be said in Dutch: the banner goes");
+    assert_eq!(
+        s.banner(),
+        None,
+        "a failure's words cannot be said in Dutch: the banner goes"
+    );
     // A keyed banner stays, in the new language's words.
     s.show_banner(key!("banner-settings-write"), &[]);
     done(&mut s, "view.language", json!({"value": "en"}));

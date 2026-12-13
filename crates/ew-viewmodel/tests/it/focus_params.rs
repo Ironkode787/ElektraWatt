@@ -61,7 +61,8 @@ fn a_screens_stops_are_the_panes_it_has() {
     let navigators = stops.iter().filter(|f| matches!(f, Focus::Navigator(_))).count();
     assert!(navigators >= 1, "{stops:?}");
     assert!(
-        !(stops.contains(&Focus::Navigator(NavKind::Devices)) && stops.contains(&Focus::Navigator(NavKind::Strips))),
+        !(stops.contains(&Focus::Navigator(NavKind::Devices))
+            && stops.contains(&Focus::Navigator(NavKind::Strips))),
         "one tab of the group shows: {stops:?}"
     );
 }

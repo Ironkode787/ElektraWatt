@@ -972,8 +972,9 @@ fn a_hole_row_names_only_the_cells_it_lacks() {
     }
     assert!(d.add_table_row("mech.holes"));
     let said = |s: &mut Session, d: &ew_api::PartSheet| match s.new_part_command(d) {
-        Err(PartDraftError::Field(m)) => ["en-GB", "nl-NL"]
-            .map(|lang| ew_api::catalogue().text_or_english(&m.text, lang)),
+        Err(PartDraftError::Field(m)) => {
+            ["en-GB", "nl-NL"].map(|lang| ew_api::catalogue().text_or_english(&m.text, lang))
+        }
         other => panic!("refused in words: {:?}", other.map(|_| ())),
     };
     for (f, v) in [("mech.holes[0].x", "20"), ("mech.holes[0].y", "20")] {
