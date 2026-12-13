@@ -2455,44 +2455,184 @@ fn a_wire_to_a_junction_of_another_page_joins_alike_memoised_and_cold() {
 #[test]
 fn a_placing_on_a_valve_of_a_terminal_whose_supply_is_undrawn_passes_the_law() {
     let mut session = open_session(17);
-    let q = session.query();
-    let json = |v: serde_json::Value| v.to_string();
-    let (terminal, page) = (q.reps().iter())
-        .find_map(|(_, r)| {
-            r.box_.as_ref()?.slots.as_ref()?;
-            Some((q.functions().get(*r.functions.first()?)?.device?, r.page))
-        })
-        .expect("the sample draws a valve terminal as its positions");
-    let supply = (q.reps().iter())
-        .find(|(_, r)| {
-            r.page == page
-                && r.box_.is_none()
-                && (r.functions.iter())
-                    .any(|f| q.functions().get(*f).and_then(|f| f.device) == Some(terminal))
-        })
-        .map(|(id, _)| id)
-        .expect("the terminal's supply is drawn");
-    // The functions of the valves the terminal holds.
-    let held: BTreeSet<String> = (q.functions().iter())
-        .filter(|(_, f)| f.device.and_then(|d| q.devices().get(d)?.parent) == Some(terminal))
-        .map(|(id, _)| json(live::id_json(id)))
-        .collect();
-    assert!(!held.is_empty(), "the terminal holds a valve");
-    let deleted = run_steps(
-        &mut session,
-        &[(
-            "edit.delete",
-            serde_json::json!({"targets": [{"id": supply, "kind": "representation"}]}),
-        )],
-    );
-    assert_eq!(deleted, [true], "the supply's symbol is deleted");
+    let held = terminal_with_its_supply_undrawn(&mut session);
     let committed = commit_picked(&mut session, "device.place", |_, c| {
-        held.contains(&json(c.params["target"]["existing_function"]["function"].clone()))
+        held.contains(&c.params["target"]["existing_function"]["function"].to_string())
     });
     assert!(
         committed > 0,
         "the arm placed a function of a valve the terminal holds"
     );
+}
+
+/// The shape of seed 17 on the sample: the symbols of the supply of the valve terminal it draws as its positions (its
+/// function on a supply FnDef, `ew_derive::is_supply_def`) deleted. The functions of the devices the terminal holds, as
+/// a step names them.
+fn terminal_with_its_supply_undrawn(session: &mut Session) -> BTreeSet<String> {
+    let q = session.query();
+    let terminal = (q.reps().iter())
+        .find_map(|(_, r)| {
+            r.box_.as_ref()?.slots.as_ref()?;
+            q.functions().get(*r.functions.first()?)?.device
+        })
+        .expect("the sample draws a valve terminal as its positions");
+    let supply_of_terminal = |f: &ew_ids::Id<ew_schema::Function>| {
+        q.functions().get(*f).is_some_and(|f| {
+            f.device == Some(terminal) && q.fndefs().get(f.def).is_some_and(|d| ew_derive::is_supply_def(&d.item))
+        })
+    };
+    let supply: Vec<serde_json::Value> = (q.reps().iter())
+        .filter(|(_, r)| r.functions.iter().any(supply_of_terminal))
+        .map(|(id, _)| serde_json::json!({"id": id, "kind": "representation"}))
+        .collect();
+    assert!(!supply.is_empty(), "the terminal's supply is drawn");
+    let held: BTreeSet<String> = (q.functions().iter())
+        .filter(|(_, f)| f.device.and_then(|d| q.devices().get(d)?.parent) == Some(terminal))
+        .map(|(id, _)| live::id_json(id).to_string())
+        .collect();
+    assert!(!held.is_empty(), "the terminal holds a valve");
+    let deleted = run_steps(
+        session,
+        &[("edit.delete", serde_json::json!({ "targets": supply }))],
+    );
+    assert_eq!(deleted, [true], "the supply's symbols are deleted");
+    held
+}
+
+/// The placing law ([`arms::placed_and_seated`]) on made-up results of a placing of seed 17's shape: the arm's placing
+/// of a function of a valve the terminal holds passes, and the law refuses each drawing the seating never makes (doc
+/// 11 §3.2: once, on the first box's page, a valve in a cell or the supply): the seated supply drawn twice, a second
+/// representation of the placed function in the box, the seated supply on the page of a box that is not the
+/// terminal's first, a function of the valve besides its valve function (a copy of the placed one with a higher ID, as a
+/// coil is) seated, and the terminal's main function drawn there again.
+#[test]
+fn the_placing_law_refuses_what_the_seating_never_draws() {
+    use ew_model::{AnyRow, Op};
+    use ew_schema::{Function, Representation};
+    let mut session = open_session(17);
+    let held = terminal_with_its_supply_undrawn(&mut session);
+    let fixture = Rc::new(Fixture::of(&session.query()));
+    let live = Live::read(&session.query(), &fixture);
+    let arm = ARMS
+        .iter()
+        .find(|a| a.command == "device.place")
+        .expect("the device.place arm");
+    let before = session.world().model;
+    let params = (0..3_000)
+        .find_map(|seed| {
+            let Some(Step::Cmd(c)) = (arm.build)(&live, &mut SplitMix64::new(seed)) else {
+                return None;
+            };
+            if !held.contains(&c.params["target"]["existing_function"]["function"].to_string()) {
+                return None;
+            }
+            let applied = apply(&mut session, &c, &mut FuzzStats::default())
+                .unwrap_or_else(|e| panic!("{e}\nparams: {}", c.params));
+            applied.ok.then(|| c.params.clone())
+        })
+        .expect("the arm placed a function of a valve the terminal holds");
+    let after = session.world().model;
+    let function = params["target"]["existing_function"]["function"].clone();
+    let law = arms::placed_and_seated(params["page"].clone(), arms::Placed::Existing(function.clone()));
+    let judge = |b: &Model, a: &Model| law(&Q::new(b), &Q::new(a));
+    judge(&before, &after).unwrap_or_else(|e| panic!("the placing itself: {e}"));
+
+    let (qb, qa) = (Q::new(&before), Q::new(&after));
+    let function = step::typed::<Function>(&function).expect("a function ID");
+    let new: Vec<Representation> = (qa.reps().iter())
+        .filter(|(id, _)| qb.reps().get(*id).is_none())
+        .map(|(_, r)| {
+            let r: &Representation = &r;
+            r.clone()
+        })
+        .collect();
+    let placed = (new.iter())
+        .find(|r| r.functions == [function])
+        .expect("the placed representation")
+        .clone();
+    let seated = (new.iter())
+        .find(|r| r.functions != [function])
+        .expect("the seating drew the supply")
+        .clone();
+    let terminal_box = (qa.reps().iter())
+        .find(|(_, r)| r.box_.as_ref().is_some_and(|b| b.slots.is_some()) && r.page == seated.page)
+        .map(|(_, r)| {
+            let r: &Representation = &r;
+            r.clone()
+        })
+        .expect("the terminal's box on the seated page");
+    let other_page = (qa.pages().ids())
+        .find(|p| *p != seated.page)
+        .expect("a second page");
+    fn fresh<T>(n: u128) -> ew_ids::Id<T> {
+        ew_ids::Id::from_uuid(ew_ids::Uuid::from_u128(u128::MAX - n))
+    }
+    let with = |m: &Model, rows: Vec<AnyRow>| {
+        let ops: Vec<Op> = rows.into_iter().map(Op::insert).collect();
+        m.apply_unchecked(&ops, m.rev().next()).expect("the rows apply")
+    };
+    let coil = Function {
+        id: fresh(3),
+        ..Function::clone(&qa.functions().get(function).expect("the placed function"))
+    };
+    // A box of the terminal on another page with a lower ID than its box: the terminal's first box, in both models.
+    let first_box = Representation {
+        id: ew_ids::Id::from_uuid(ew_ids::Uuid::from_u128(1)),
+        page: other_page,
+        ..terminal_box.clone()
+    };
+    let cases: [(&str, Model, Model); 5] = [
+        (
+            "the seated supply drawn twice",
+            before.clone(),
+            with(&after, vec![AnyRow::of(Representation { id: fresh(1), ..seated.clone() })]),
+        ),
+        (
+            "a second representation of the placed function in the box",
+            before.clone(),
+            with(
+                &after,
+                vec![AnyRow::of(Representation {
+                    id: fresh(2),
+                    page: seated.page,
+                    pos: seated.pos,
+                    ..placed.clone()
+                })],
+            ),
+        ),
+        (
+            "the seated supply on a box's page that is not the terminal's first",
+            with(&before, vec![AnyRow::of(first_box.clone())]),
+            with(&after, vec![AnyRow::of(first_box)]),
+        ),
+        (
+            "a function of the valve besides its valve function (as its coil) seated",
+            before.clone(),
+            with(
+                &after,
+                vec![
+                    AnyRow::of(Representation { id: fresh(4), functions: vec![coil.id], ..seated.clone() }),
+                    AnyRow::of(coil),
+                ],
+            ),
+        ),
+        (
+            "the terminal's main function drawn in the box again",
+            before.clone(),
+            with(
+                &after,
+                vec![AnyRow::of(Representation {
+                    id: fresh(5),
+                    functions: terminal_box.functions.clone(),
+                    box_: None,
+                    ..seated.clone()
+                })],
+            ),
+        ),
+    ];
+    for (case, b, a) in &cases {
+        assert!(judge(b, a).is_err(), "the law let through {case}");
+    }
 }
 
 // ---------------------------------------------------------------------------------------------------------

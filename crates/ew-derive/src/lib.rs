@@ -283,7 +283,7 @@ pub use treatment::{
     Undecided, clamp_conductors, end_connection, end_through, rule_for, stock_part,
 };
 pub use valve_cells::{
-    CELL_STEPS, GALLERY_PORTS, PlugPin, SlotFrame, box_frame, device_fits_terminal, fits_terminal,
+    CELL_STEPS, GALLERY_PORTS, PlugPin, SlotFrame, box_frame, device_fits_terminal, first_slotted_box, fits_terminal,
     graphics_x_extent, is_fluid_terminal, is_multipin_terminal, is_supply_def, plug_pins, solenoid_pin,
     terminal_cells, terminal_supply, wired_solenoid_channel,
 };

@@ -301,6 +301,17 @@ pub fn box_frame(q: &Q, rep: &ew_schema::Representation) -> Option<SlotFrame> {
     Some(frame.with_cells(&extents))
 }
 
+/// A valve terminal's first box drawn as its positions (doc 11 §3.2): of `reps`, the representations of the terminal's
+/// functions, the one with `BoxSpec.slots` and the lowest ID. Seating (`seat_reps`) draws a valve or the supply that is
+/// drawn on no page there.
+pub fn first_slotted_box<'a>(
+    reps: impl IntoIterator<Item = &'a ew_schema::Representation>,
+) -> Option<&'a ew_schema::Representation> {
+    reps.into_iter()
+        .filter(|r| r.box_.as_ref().is_some_and(|b| b.slots.is_some()))
+        .min_by_key(|r| r.id)
+}
+
 /// The supply of a valve terminal drawn in its box's supply end: the lowest-ID function of the terminal, else of a
 /// child without a position, whose device's part taps a gallery and that has a fluid CP of the tap's designation (the
 /// supply plate's function), or, of the terminal, that is a supply ([`is_supply_def`]: its own supply ports).

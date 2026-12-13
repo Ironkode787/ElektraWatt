@@ -539,7 +539,7 @@ pub(crate) fn seated_reps_of_box(tx: &TxBuilder<'_>, rep: &Representation) -> Ve
 /// a position is drawn in the same step. On each such page every representation of a valve function of the valve
 /// holding cell `i` moves to the cell's valve point, and the first representation of the supply to the supply end
 /// ([`supply_of`]: a supply plate's, or the terminal's own); their tubes follow as `rep.move` makes them follow. On the
-/// first such page (the lowest box ID), a valve drawn on no page gets its symbol in its cell, and the supply drawn on no
+/// first such page (`ew_derive::first_slotted_box`: the lowest box ID), a valve drawn on no page gets its symbol in its cell, and the supply drawn on no
 /// page gets its symbol in the supply end; then each box takes the cell widths its valves need there
 /// (`ew_derive::SlotFrame::with_cells`: a valve wider than a cell widens its own), its outline growing to the right; a terminal without a supply gets its own (a function on the embedded supply
 /// FnDef, `ew_derive::is_supply_def`), so that its ports 1, 3 and 5 take a tube there. A symbol is drawn only when the
@@ -555,7 +555,8 @@ pub(crate) fn seat_reps(tx: &mut TxBuilder<'_>, parent: Id<Device>) -> Result<()
     }
     crate::normalise::Normaliser::run(&crate::normalise::ValveFunctions, tx)?;
     let cells = cells_in(tx, terminal);
-    if let Some((first, frame)) = boxes.first() {
+    let first = ew_derive::first_slotted_box(boxes.iter().map(|(r, _)| r.as_ref())).map(|r| r.id);
+    if let Some((first, frame)) = boxes.iter().find(|(r, _)| Some(r.id) == first) {
         for (i, (_, _, holder)) in cells.iter().enumerate() {
             let Some(f) = holder
                 .filter(|h| is_valve_device(tx, *h))

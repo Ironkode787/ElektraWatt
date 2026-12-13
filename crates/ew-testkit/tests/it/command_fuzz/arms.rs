@@ -34,6 +34,8 @@ mod sheet;
 mod wiring;
 
 use devices::*;
+// The law of a placing on an existing device, which the regressions of `command_fuzz` also judge made-up models by.
+pub(crate) use devices::{Placed, placed_and_seated};
 use fields::*;
 pub use layout::*;
 pub use library::*;

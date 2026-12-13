@@ -386,24 +386,25 @@ pub(super) fn device_place(live: &Live, rng: &mut SplitMix64) -> Option<Step> {
 }
 
 /// What a placing on an existing device draws: an existing function, or a new function joined to a device.
-pub(super) enum Placed {
+pub(crate) enum Placed {
     Existing(Value),
     Joined(Value),
 }
 
 /// The law of a placing on an existing device: one new representation on `page` draws the placed function, and a
-/// device held by a valve terminal is seated besides (doc 11 §3.2: `device.place` changes a position, and `seat_reps`
-/// draws, on the terminal's first box drawn as its positions, every valve and the supply that are drawn on no page,
-/// and gives a terminal without a supply one of its own). So every other new representation stands on a page where
-/// an ancestor of the placed device is drawn as its positions and draws functions that were drawn on no page, each of
-/// an ancestor or of a device an ancestor holds; every other new function is of such a device. A device without a
-/// parent is placed alone.
-pub(super) fn placed_and_seated(
+/// device a valve terminal holds is seated besides (doc 11 §3.2: a placing of any function of such a device runs
+/// `seat_reps`, which draws, on the terminal's first box drawn as its positions, every valve and the supply that are
+/// drawn on no page, and gives a terminal without a supply one of its own). So every other new representation stands
+/// on that box's page ([`ew_derive::first_slotted_box`], the rule the command takes it by) and draws the valve function
+/// of a valve in a cell or the terminal's supply, drawn on no page before; no function is drawn by two new
+/// representations; and every other new function is of the terminal or of a device under it. A device without a
+/// valve terminal above it is placed alone.
+pub(crate) fn placed_and_seated(
     page: Value,
     placed: Placed,
 ) -> impl Fn(&ew_derive::Q, &ew_derive::Q) -> Result<(), String> {
     use ew_schema::{Device, Function, Page};
-    use std::collections::BTreeSet;
+    use std::collections::{BTreeMap, BTreeSet};
     move |before, after| {
         let page = typed::<Page>(&page).ok_or("a page ID")?;
         let device_of =
@@ -424,49 +425,79 @@ pub(super) fn placed_and_seated(
                 (Some(d), f)
             }
         };
-        // The valve terminal (and its module) a seating draws for: the placed device's ancestors.
+        // The ancestors of a device, nearest first.
         let parent = |d: ew_ids::Id<Device>| after.devices().get(d).and_then(|d| d.parent);
-        let mut ancestors = BTreeSet::new();
-        let mut at = device.and_then(parent);
-        while let Some(a) = at.filter(|a| ancestors.insert(*a)) {
-            at = parent(a);
-        }
-        let of_terminal = |f: ew_ids::Id<Function>| {
-            device_of(after, f)
-                .is_some_and(|d| ancestors.contains(&d) || parent(d).is_some_and(|p| ancestors.contains(&p)))
+        let ancestors = |d: ew_ids::Id<Device>| {
+            let mut out = Vec::new();
+            let mut at = parent(d);
+            while let Some(a) = at.filter(|a| !out.contains(a)) {
+                out.push(a);
+                at = parent(a);
+            }
+            out
         };
-        let box_pages: BTreeSet<ew_ids::Id<Page>> = (after.reps().iter())
-            .filter(|(_, r)| r.box_.as_ref().is_some_and(|b| b.slots.is_some()))
-            .filter(|(_, r)| {
-                (r.functions.iter()).any(|f| device_of(after, *f).is_some_and(|d| ancestors.contains(&d)))
-            })
-            .map(|(_, r)| r.page)
-            .collect();
+        // The valve terminal that seats: the placed device's nearest ancestor that is one.
+        let terminal = (device.map(ancestors).unwrap_or_default().into_iter())
+            .find(|a| ew_derive::is_fluid_terminal(after, *a));
+        // What the seating may draw, each once, on the page of the terminal's first box drawn as its positions: the
+        // valve function of each valve in a cell (of the terminal or of any of its modules), and the terminal's supply.
+        let (seat_page, seatable) = match terminal {
+            Some(t) => {
+                let reps = after.reps();
+                let mine: Vec<_> = (after.idx().functions_of_device(t))
+                    .flat_map(|f| after.idx().reps_of_function(f).collect::<Vec<_>>())
+                    .filter_map(|r| reps.get(r))
+                    .collect();
+                let first = ew_derive::first_slotted_box(mine.iter().map(|r| &***r)).map(|r| r.page);
+                let mut seatable: BTreeSet<ew_ids::Id<Function>> = (ew_derive::terminal_cells(after, t).into_iter())
+                    .filter_map(|c| match c.slot {
+                        ew_derive::ValveSlot::Valve { device, .. } => {
+                            ew_derive::valve_functions(after, device).first().copied()
+                        }
+                        _ => None,
+                    })
+                    .collect();
+                seatable.extend(ew_derive::terminal_supply(after, t));
+                (first, seatable)
+            }
+            None => (None, BTreeSet::new()),
+        };
         let drawn: BTreeSet<ew_ids::Id<Function>> = (before.reps().iter())
             .flat_map(|(_, r)| r.functions.iter().copied())
             .collect();
-        let mut placings = 0;
+        let mut drawings: BTreeMap<ew_ids::Id<Function>, usize> = BTreeMap::new();
         for (id, r) in after
             .reps()
             .iter()
             .filter(|(id, _)| before.reps().get(*id).is_none())
         {
-            if r.page == page && r.functions.as_slice() == [function] {
-                placings += 1;
-            } else if !(box_pages.contains(&r.page)
-                && (r.functions.iter()).all(|f| !drawn.contains(f) && of_terminal(*f)))
+            for f in &r.functions {
+                *drawings.entry(*f).or_default() += 1;
+            }
+            if r.functions.as_slice() == [function] {
+                if r.page != page {
+                    return Err(format!("the placed function's new representation {id} is on another page"));
+                }
+            } else if !(seat_page == Some(r.page)
+                && (r.functions.iter()).all(|f| seatable.contains(f) && !drawn.contains(f)))
             {
                 return Err(format!(
-                    "the new representation {id} draws neither the placed function nor what the seating of its valve terminal draws"
+                    "the new representation {id} draws neither the placed function nor a valve or the supply that the seating of its valve terminal draws on its first box's page"
                 ));
             }
         }
-        if placings != 1 {
+        if drawings.get(&function) != Some(&1) {
             return Err(format!(
-                "{placings} new representations draw the placed function on the page"
+                "{} new representations draw the placed function",
+                drawings.get(&function).copied().unwrap_or(0)
             ));
         }
-        match (new_functions.iter()).find(|f| **f != function && !of_terminal(**f)) {
+        if let Some((f, n)) = drawings.iter().find(|(_, n)| **n > 1) {
+            return Err(format!("the function {f} is drawn by {n} new representations"));
+        }
+        // A new function besides the joined one: the normaliser's valve functions or the terminal's own supply.
+        let held = |d: ew_ids::Id<Device>| terminal.is_some_and(|t| d == t || ancestors(d).contains(&t));
+        match (new_functions.iter()).find(|f| **f != function && !device_of(after, **f).is_some_and(held)) {
             Some(f) => Err(format!(
                 "the new function {f} is no function of the placed device's valve terminal"
             )),
