@@ -114,13 +114,16 @@ pub(crate) fn variant_use(
     })
 }
 
-/// The words of a part's variant `key` in the Variant row: "Blue · EW-GEN-TRM-1-BU", or the part's own number alone
+/// The words of a part's variant `key` in the Variant row: "Blue · EW-GEN-TRM-1-BU", its name in the language the
+/// project's pages print ("Blauw" in a Dutch project), or the part's own number alone
 /// (`None`, or a key the part does not hold, which EW-CORE-085 reports).
-pub(crate) fn variant_label(part: &ew_schema::Part, key: Option<&str>) -> String {
+pub(crate) fn variant_label(q: &Q, part: &ew_schema::Part, key: Option<&str>) -> String {
     match key.and_then(|k| part.variant(k)) {
         Some(v) => format!(
             "{} · {}",
-            v.name.neutral_or_first().unwrap_or(v.key.as_str()),
+            Some(ew_derive::printed_text(q, &v.name))
+                .filter(|n| !n.is_empty())
+                .unwrap_or(v.key.as_str()),
             part.with_variant(Some(v.key.as_str())).part_number.as_str()
         ),
         None => part.part_number.as_str().to_owned(),
@@ -135,12 +138,12 @@ pub(crate) fn variant_parts(q: &Q, device: Id<Device>, text: &str) -> Result<Val
     let Some((at, _, part)) = variant_use(q, device) else {
         return Err(text!("refusal-variant-no-part"));
     };
-    let key = if text.is_empty() || text == variant_label(&part.item, None) {
+    let key = if text.is_empty() || text == variant_label(q, &part.item, None) {
         None
     } else {
         let found = part.item.variants.iter().find(|v| {
             v.key.as_str() == text
-                || variant_label(&part.item, Some(v.key.as_str())) == text
+                || variant_label(q, &part.item, Some(v.key.as_str())) == text
                 || v.name.neutral_or_first() == Some(text)
                 || part.item.with_variant(Some(v.key.as_str())).part_number.as_str() == text
                 || v.name.languages().any(|l| v.name.get(l) == Some(text))
@@ -225,12 +228,12 @@ pub(crate) fn strip_accessory_rows(q: &Q, strip: Id<Device>) -> Vec<StripAccesso
 }
 
 /// The Variant row's choices: the part's own number, then each variant's words.
-pub(crate) fn variant_options(part: &ew_schema::Part) -> Vec<String> {
-    std::iter::once(variant_label(part, None))
+pub(crate) fn variant_options(q: &Q, part: &ew_schema::Part) -> Vec<String> {
+    std::iter::once(variant_label(q, part, None))
         .chain(
             part.variants
                 .iter()
-                .map(|v| variant_label(part, Some(v.key.as_str()))),
+                .map(|v| variant_label(q, part, Some(v.key.as_str()))),
         )
         .collect()
 }
@@ -660,8 +663,8 @@ impl Session {
         if let [one] = devices.as_slice()
             && let Some((_, use_, part)) = variant_use(q, *one)
         {
-            let options = variant_options(&part.item);
-            let current = variant_label(&part.item, use_.part.variant.as_ref().map(|v| v.as_str()));
+            let options = variant_options(q, &part.item);
+            let current = variant_label(q, &part.item, use_.part.variant.as_ref().map(|v| v.as_str()));
             out.push(derived(DerivedRow {
                 kind: "device",
                 name: "variant",

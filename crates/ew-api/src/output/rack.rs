@@ -227,8 +227,8 @@ pub(crate) fn address_range(q: &Q, module: Id<Device>) -> String {
 }
 
 /// A part's number and description as one text.
-fn part_text(part: &Part) -> String {
-    let description = description(part);
+fn part_text(q: &Q, part: &Part) -> String {
+    let description = description(q, part);
     if description.is_empty() {
         part.part_number.to_string()
     } else {
@@ -241,9 +241,9 @@ fn unnumbered(tag: &str) -> bool {
     tag.contains('?')
 }
 
-/// A part's description alone; empty without one.
-fn description(part: &Part) -> String {
-    part.description.neutral_or_first().unwrap_or_default().to_owned()
+/// A part's description alone, in the language the project's pages print; empty without one.
+fn description(q: &Q, part: &Part) -> String {
+    ew_derive::printed_text(q, &part.description).to_owned()
 }
 
 /// A part's number alone.
@@ -460,7 +460,7 @@ fn device_row(q: &Q, device: Id<Device>) -> RackRow {
         module: Some(device.as_uuid()),
         unnumbered: unnumbered(&tag),
         tag,
-        part: part.as_ref().map(part_text).unwrap_or_default(),
+        part: part.as_ref().map(|p| part_text(q, p)).unwrap_or_default(),
         part_number: part.as_ref().map(part_number).unwrap_or_default(),
         group: described
             .as_ref()
@@ -530,7 +530,7 @@ fn position_of(q: &Q, slot: &ValveSlot) -> RackPosition {
                 holder: Some(device.as_uuid()),
                 valve: Some(tag(q, *device)),
                 unnumbered: unnumbered(&tag(q, *device)),
-                part: part.map(|c| part_text(&c.item)).unwrap_or_default(),
+                part: part.map(|c| part_text(q, &c.item)).unwrap_or_default(),
                 part_number: part.map(|c| part_number(&c.item)).unwrap_or_default(),
                 page: drawn_folio(q, *device),
                 ..empty
@@ -630,7 +630,7 @@ impl Session {
             tag: tag(&q, id),
             part: section
                 .as_ref()
-                .map(|(copy, _)| part_text(&copy.item))
+                .map(|(copy, _)| part_text(&q, &copy.item))
                 .unwrap_or_default(),
             part_number: section
                 .as_ref()
@@ -638,7 +638,7 @@ impl Session {
                 .unwrap_or_default(),
             part_description: section
                 .as_ref()
-                .map(|(copy, _)| description(&copy.item))
+                .map(|(copy, _)| description(&q, &copy.item))
                 .unwrap_or_default(),
             head: device_row(&q, id),
             plc,
@@ -676,7 +676,7 @@ impl Session {
             let plc = part.as_ref().and_then(|p| p.sections.plc.clone());
             RackRow {
                 module: Some(id),
-                part: part.as_ref().map(part_text).unwrap_or_default(),
+                part: part.as_ref().map(|p| part_text(&q, p)).unwrap_or_default(),
                 part_number: part.as_ref().map(part_number).unwrap_or_default(),
                 group: part
                     .as_ref()
@@ -707,9 +707,9 @@ impl Session {
         }
         RackView {
             tag: String::new(),
-            part: head_part.as_ref().map(part_text).unwrap_or_default(),
+            part: head_part.as_ref().map(|p| part_text(&q, p)).unwrap_or_default(),
             part_number: head_part.as_ref().map(part_number).unwrap_or_default(),
-            part_description: head_part.as_ref().map(description).unwrap_or_default(),
+            part_description: head_part.as_ref().map(|p| description(&q, p)).unwrap_or_default(),
             head: match head {
                 Some(h) => row_of(0, h),
                 None => free_row(0, true),

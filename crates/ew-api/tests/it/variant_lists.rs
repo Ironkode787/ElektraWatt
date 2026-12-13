@@ -95,3 +95,37 @@ fn the_sql_views_plc_channels_print_a_cards_variant() {
     assert_eq!(set.rows.len(), 1);
     assert_eq!(set.rows[0][0].text(), number);
 }
+
+/// In a project whose pages print Dutch, the Variant row of Properties names the variant in Dutch ("Blauw ·
+/// EW-GEN-TRM-1-BU") and offers it so, and the rack editor describes the station's part in Dutch, as the lists do.
+#[test]
+fn a_dutch_project_names_a_variant_and_a_racks_part_in_dutch() {
+    let mut s = common::sample();
+    common::run_cmd(
+        &mut s,
+        "project.settings.set",
+        json!({ "member": "languages", "value": {"source": "nl-NL", "date": "dd_mm_yyyy", "decimal_separator": "comma"} }),
+    );
+    let terminal = s.resolve_reference("tag:-X1011:N").expect("the blue terminal");
+    let sheet = s.property_sheet(&[terminal]);
+    let row = (sheet.sections.iter().flat_map(|x| x.rows.iter()))
+        .find(|r| r.key.ends_with("derived.variant"))
+        .expect("the Variant row");
+    let ew_api::output::RowValue::One { text, .. } = &row.value else {
+        panic!("one value: {:?}", row.value)
+    };
+    assert_eq!(text, "Blauw \u{b7} EW-GEN-TRM-1-BU");
+    let station = s.resolve_reference("tag:-104A1").expect("the CPU");
+    let view = s.rack_view(station).expect("its rack");
+    let q = s.query();
+    let part = q
+        .parts()
+        .iter()
+        .find(|(_, c)| c.item.part_number.as_str() == view.part_number)
+        .map(|(_, c)| c.item.description.clone())
+        .expect("its part");
+    let in_lang = |tag: &str| ew_derive::text_in(&part, Some(&tag.parse().expect("a tag"))).to_owned();
+    let dutch = in_lang("nl-NL");
+    assert_ne!(dutch, in_lang("en-GB"), "a Dutch text of its own");
+    assert_eq!(view.part_description, dutch);
+}
