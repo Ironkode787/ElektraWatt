@@ -86,9 +86,9 @@ refusal-words-page-kind-report = a report page
 # The parameters of any command: a record not in the project, one listed twice, none given, the schema's detail.
 refusal-params-detail = { $p0 }
 # The size limits of a parameter document: its bytes, a string, an object key, an array, its nesting.
-refusal-limit-document = the document is longer than the limit of { $p0 } bytes
-refusal-limit-string = the string is { $p0 } bytes long; the limit is { $p1 } bytes
-refusal-limit-key = the object key is { $p0 } bytes long; the limit is { $p1 } bytes
+refusal-limit-document = the document is longer than the limit of { $p0 }
+refusal-limit-string = the string is longer than the limit of { $p0 }
+refusal-limit-key = the object key is longer than the limit of { $p0 }
 refusal-limit-items = the array has { $p0 } items; the limit is { $p1 } items
 refusal-limit-depth = the nesting is deeper than the limit of { $p0 } levels
 refusal-params-device-gone = the device is not in the project
@@ -132,9 +132,9 @@ refusal-params-no-module = name at least one module
 refusal-params-positions-one-based = positions are 1-based
 # An image the asset gate refuses: each `AssetError`, and an unsafe SVG's finding and its advice.
 refusal-asset-unknown-format = not an SVG, PNG or JPEG file
-refusal-asset-too-large = the { $p0 } file has { $p1 } bytes, more than the limit of { $p2 }
+refusal-asset-too-large = the { $p0 } file is larger than the limit of { $p1 }
 refusal-asset-too-many-nodes = the SVG file has more than { $p0 } elements
-refusal-asset-too-many-pixels = the { $p0 } image is { $p1 } × { $p2 } pixels, more than a drawing can show (at most { $p3 } pixels and 65535 on a side); scale it down and add it again
+refusal-asset-too-many-pixels = the { $p0 } image is { $p1 } × { $p2 } pixels, more than a drawing can show (at most { $p3 } pixels and { $p4 } on a side); scale it down and add it again
 refusal-asset-damaged = the { $p0 } header is damaged or cut short
 refusal-asset-base64 = not base64 text (standard alphabet, padded)
 refusal-asset-unsafe-svg = the SVG file is refused: { $p0 }; { $p1 }
@@ -364,11 +364,11 @@ refusal-drawing-no-member = give at least one member (`crossings`, `marker_mode`
 refusal-frames-unknown-page-type = not a page type of this version
 refusal-frames-report = report pages take the form of their report block; give no entry for `report`
 refusal-frames-not-frame = the form is not a frame (its kind must be `frame`, `cover` or `divider`)
-refusal-company-image-too-large = { $p0 } is larger than { $p1 } KiB (the limit of { $p2 })
+refusal-company-image-too-large = { $p0 } is larger than { $p1 } (the limit of { $p2 })
 refusal-company-the-logo = the logo
 refusal-company-a-logo = a company logo
 # project.typeface.set (doc 09 §4.8).
-refusal-typeface-too-large = the font file is larger than { $p0 } KiB, the most a project takes as its typeface (a text face weighs less; emoji, symbol and East Asian fonts weigh more)
+refusal-typeface-too-large = the font file is larger than { $p0 }, the most a project takes as its typeface (a text face weighs less; emoji, symbol and East Asian fonts weigh more)
 refusal-typeface-not-a-font = the file is no font of one typeface: choose a TrueType or OpenType file (.ttf, .otf), not a collection (.ttc) or a web font (.woff)
 refusal-typeface-damaged = the font file cannot be read: its tables are damaged or it names no typeface
 refusal-typeface-restricted = the font's licence forbids embedding it in a document (its embedding permission is "restricted"), so a PDF cannot carry it

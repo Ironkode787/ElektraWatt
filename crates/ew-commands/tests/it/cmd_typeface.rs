@@ -135,7 +135,7 @@ fn what_is_no_usable_typeface_is_refused_in_words() {
     };
     let (at, message) = refused(&mut e, &large);
     assert_eq!(
-        (at.as_str(), message.contains("2560 KiB")),
+        (at.as_str(), message.contains("2.5\u{a0}MiB")),
         ("/file", true),
         "{message}"
     );

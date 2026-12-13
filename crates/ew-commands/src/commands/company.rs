@@ -39,7 +39,7 @@ pub(crate) fn store_image(
             text!(
                 "refusal-company-image-too-large",
                 what.0.clone(),
-                (ew_schema::MAX_LOGO_BYTES / 1024).to_string(),
+                ew_l10n::TextArg::Size(ew_schema::MAX_LOGO_BYTES as u64),
                 what.1.clone()
             ),
         )

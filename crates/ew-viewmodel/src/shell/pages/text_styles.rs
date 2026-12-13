@@ -345,7 +345,7 @@ impl Area<State> {
         let too_large = |me: &mut Self| {
             me.text_styles_refused(strings::format(
                 key!("error-typeface-too-large"),
-                &[&name, &(limit / 1024).to_string()],
+                &[&name, &strings::size(limit as u64)],
             ))
         };
         // Only a regular file is read, and no more than the limit and one byte (it may grow after the metadata).

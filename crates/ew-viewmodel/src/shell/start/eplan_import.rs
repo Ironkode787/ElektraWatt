@@ -55,6 +55,10 @@ impl Area<State> {
         let limits = ew_api::catalog::table_limits();
         let input = match ew_api::catalog::read_input(&file, &limits) {
             Ok(i) => i,
+            // Over the input limit: the limit and what it counts, as every reader's is worded.
+            Err(e @ ew_api::catalog::CatalogError::Import(_)) => {
+                return self.import_failed(&name, &crate::shell::refusals::catalog_error_words(&e));
+            }
             Err(_) => return failed(key!("error-import-read"), &[&name]),
         };
         self.eplan_report(p, &file, &name, &input)

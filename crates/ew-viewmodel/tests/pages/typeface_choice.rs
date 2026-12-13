@@ -69,7 +69,7 @@ fn a_large_text_face_is_taken_and_a_file_over_the_ceiling_is_refused() {
         panic!("{out:?}");
     };
     assert!(
-        message.contains("Huge.ttf") && message.contains("2560 KiB"),
+        message.contains("Huge.ttf") && message.contains("2.5\u{a0}MiB"),
         "{message}"
     );
     assert!(

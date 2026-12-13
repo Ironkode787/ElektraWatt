@@ -333,7 +333,21 @@ fn read_drawing(
     stop: &std::sync::atomic::AtomicBool,
 ) -> Result<Drawn, DrawingError> {
     let stopped = || stop.load(std::sync::atomic::Ordering::Relaxed);
-    let bytes = read_limited(file).ok().flatten().ok_or(DrawingError::Read)?;
+    let bytes = match read_limited(file) {
+        Ok(Some(bytes)) => bytes,
+        // Over the input limit: the limit and what it counts, as every reader's is worded.
+        Ok(None) => {
+            let limit = ew_api::import::Limits::default().max_input_bytes;
+            return Err(DrawingError::Refused(
+                ew_api::import::Refusal::Import(ew_api::import::ImportError::limit(
+                    ew_api::import::LimitWhat::InputSize,
+                    limit,
+                ))
+                .said(strings::rule_language()),
+            ));
+        }
+        Err(_) => return Err(DrawingError::Read),
+    };
     if stopped() {
         return Err(DrawingError::Cancelled);
     }

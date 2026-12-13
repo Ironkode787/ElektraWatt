@@ -428,10 +428,19 @@ impl Area<State> {
         let config_dir = self.config.config_dir.clone();
         let name = file.clone();
         self.start_read(&file, move |_| {
-            let Ok(input) = catalog::read_input(&path, &catalog::table_limits()) else {
-                return Ok(Area::<State>::later(move |_| {
-                    failed(key!("error-import-read"), &[&name])
-                }));
+            let input = match catalog::read_input(&path, &catalog::table_limits()) {
+                Ok(input) => input,
+                // Over the input limit: the limit and what it counts, as every reader's is worded.
+                Err(e @ catalog::CatalogError::Import(_)) => {
+                    return Ok(Area::<State>::later(move |_| {
+                        failed(key!("error-parts-import"), &[&catalog_error_words(&e)])
+                    }));
+                }
+                Err(_) => {
+                    return Ok(Area::<State>::later(move |_| {
+                        failed(key!("error-import-read"), &[&name])
+                    }));
+                }
             };
             // The notice belongs to an EDZ whatever the file is called.
             let edz = eplan::is_edz(input.bytes());

@@ -79,7 +79,10 @@ pub fn fndef_map_file(path: &Path) -> Result<FndefMap, String> {
         .map_or_else(|| FNDEF_MAP_FILE.to_owned(), |n| n.to_string_lossy().into_owned());
     let len = std::fs::metadata(path).map_err(|e| format!("{name}: {e}"))?.len();
     if len > MAX_MAP_BYTES {
-        return Err(format!("{name}: larger than {MAX_MAP_BYTES} bytes"));
+        return Err(format!(
+            "{name}: larger than {}",
+            ew_l10n::render::size_words(ew_checks::messages::DEFAULT_LANGUAGE, MAX_MAP_BYTES)
+        ));
     }
     let text = std::fs::read_to_string(path).map_err(|e| format!("{name}: {e}"))?;
     let map = FndefMap::shipped()

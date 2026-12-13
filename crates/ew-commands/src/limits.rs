@@ -43,7 +43,10 @@ pub fn check_limits(instance: &Value) -> Result<(), LimitViolation> {
     if serde_json::to_writer(&mut counter, instance).is_err() || counter.bytes > MAX_PARAM_BYTES {
         return Err(violation(
             &Path::Root,
-            text!("refusal-limit-document", MAX_PARAM_BYTES.to_string()),
+            text!(
+                "refusal-limit-document",
+                ew_l10n::TextArg::Size(MAX_PARAM_BYTES as u64)
+            ),
         ));
     }
     Ok(())
@@ -64,8 +67,7 @@ fn walk_limits(v: &Value, path: &Path<'_>, level: usize) -> Result<(), LimitViol
             path,
             text!(
                 "refusal-limit-string",
-                s.len().to_string(),
-                MAX_PARAM_STRING.to_string()
+                ew_l10n::TextArg::Size(MAX_PARAM_STRING as u64)
             ),
         )),
         Value::Array(items) => {
@@ -78,8 +80,8 @@ fn walk_limits(v: &Value, path: &Path<'_>, level: usize) -> Result<(), LimitViol
                     path,
                     text!(
                         "refusal-limit-items",
-                        items.len().to_string(),
-                        MAX_PARAM_ITEMS.to_string()
+                        ew_l10n::TextArg::Count(items.len() as u64),
+                        ew_l10n::TextArg::Count(MAX_PARAM_ITEMS as u64)
                     ),
                 ));
             }
@@ -100,8 +102,7 @@ fn walk_limits(v: &Value, path: &Path<'_>, level: usize) -> Result<(), LimitViol
                         &at,
                         text!(
                             "refusal-limit-key",
-                            key.len().to_string(),
-                            MAX_PARAM_STRING.to_string()
+                            ew_l10n::TextArg::Size(MAX_PARAM_STRING as u64)
                         ),
                     ));
                 }

@@ -90,8 +90,8 @@ fn an_image_over_the_pixel_limit_is_kept_at_open_and_refused_at_insertion() {
     assert_eq!(
         place(&mut s, &big),
         Outcome::Failed {
-            message: "Place item: Data: the png image is 65536 × 32768 pixels, more than a drawing can show (at most \
-                      16777216 pixels and 65535 on a side); scale it down and add it again"
+            message: "Place item: Data: the png image is 65\u{a0}536 × 32\u{a0}768 pixels, more than a drawing can show (at most \
+                      16\u{a0}777\u{a0}216 pixels and 65\u{a0}535 on a side); scale it down and add it again"
                 .to_owned()
         }
     );
@@ -105,12 +105,12 @@ fn an_image_over_the_pixel_limit_is_kept_at_open_and_refused_at_insertion() {
     for (locale, words) in [
         (
             "en",
-            "The image on folio 101 is 65536 × 32768 pixels, more than a drawing can show, so it is kept but not \
+            "The image on folio 101 is 65\u{a0}536 × 32\u{a0}768 pixels, more than a drawing can show, so it is kept but not \
              drawn; scale it down and add it again.",
         ),
         (
             "nl",
-            "De afbeelding op folio 101 is 65536 × 32768 pixels, meer dan een tekening kan tonen, en wordt daarom \
+            "De afbeelding op folio 101 is 65\u{a0}536 × 32\u{a0}768 pixels, meer dan een tekening kan tonen, en wordt daarom \
              bewaard maar niet getekend; verklein haar en voeg haar opnieuw toe.",
         ),
     ] {
@@ -156,8 +156,8 @@ fn a_held_image_over_the_limit_is_refused_by_its_hash_and_named_after_a_template
         ),
         Outcome::Failed {
             message:
-                "Place item: Asset: the png image is 65536 × 32768 pixels, more than a drawing can show (at \
-                      most 16777216 pixels and 65535 on a side); scale it down and add it again"
+                "Place item: Asset: the png image is 65\u{a0}536 × 32\u{a0}768 pixels, more than a drawing can show (at \
+                      most 16\u{a0}777\u{a0}216 pixels and 65\u{a0}535 on a side); scale it down and add it again"
                     .to_owned()
         }
     );
@@ -166,8 +166,8 @@ fn a_held_image_over_the_limit_is_refused_by_its_hash_and_named_after_a_template
     assert_eq!(
         s.dispatch("image.pick", &json!({ "asset": hash })),
         Outcome::Failed {
-            message: "The image on folio 101 is not accepted: the png image is 65536 × 32768 pixels, more than a \
-                      drawing can show (at most 16777216 pixels and 65535 on a side); scale it down and add it again."
+            message: "The image on folio 101 is not accepted: the png image is 65\u{a0}536 × 32\u{a0}768 pixels, more than a \
+                      drawing can show (at most 16\u{a0}777\u{a0}216 pixels and 65\u{a0}535 on a side); scale it down and add it again."
                 .to_owned()
         }
     );
@@ -181,8 +181,8 @@ fn a_held_image_over_the_limit_is_refused_by_its_hash_and_named_after_a_template
                 "kind": {"image": {"asset": hash, "rect": [[0, 0], [2_000_000, 1_000_000]]}}}}),
         ),
         Outcome::Failed {
-            message: "Item plaatsen: Bestand: de png-afbeelding is 65536 × 32768 pixels, meer dan \
-                      een tekening kan tonen (ten hoogste 16777216 pixels en 65535 per zijde); verklein haar en voeg \
+            message: "Item plaatsen: Bestand: de png-afbeelding is 65\u{a0}536 × 32\u{a0}768 pixels, meer dan \
+                      een tekening kan tonen (ten hoogste 16\u{a0}777\u{a0}216 pixels en 65\u{a0}535 per zijde); verklein haar en voeg \
                       haar opnieuw toe"
                 .to_owned()
         }
@@ -191,8 +191,8 @@ fn a_held_image_over_the_limit_is_refused_by_its_hash_and_named_after_a_template
     assert_eq!(
         s.dispatch("image.pick", &json!({ "asset": hash })),
         Outcome::Failed {
-            message: "De afbeelding op folio 101 wordt niet aanvaard: de png-afbeelding is 65536 × 32768 pixels, meer \
-                      dan een tekening kan tonen (ten hoogste 16777216 pixels en 65535 per zijde); verklein haar en \
+            message: "De afbeelding op folio 101 wordt niet aanvaard: de png-afbeelding is 65\u{a0}536 × 32\u{a0}768 pixels, meer \
+                      dan een tekening kan tonen (ten hoogste 16\u{a0}777\u{a0}216 pixels en 65\u{a0}535 per zijde); verklein haar en \
                       voeg haar opnieuw toe."
                 .to_owned()
         }
@@ -208,7 +208,7 @@ fn a_held_image_over_the_limit_is_refused_by_its_hash_and_named_after_a_template
     assert_eq!(
         s.banner(),
         Some(
-            "The image on folio 101 is 65536 × 32768 pixels, more than a drawing can show, so it is kept but not \
+            "The image on folio 101 is 65\u{a0}536 × 32\u{a0}768 pixels, more than a drawing can show, so it is kept but not \
              drawn; scale it down and add it again."
         )
     );

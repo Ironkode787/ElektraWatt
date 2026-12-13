@@ -123,9 +123,19 @@ pub enum Error {
     /// A refusal of the readers and importers in words: input that is malformed, unsupported, or over a resource
     /// bound.
     Refused(crate::Text),
-    /// A reader's or the system's own message about the input (a parser's line and column, an operating system's
-    /// error), not in the program's words.
+    /// A reader's or the system's own message about the input (an operating system's error), not in the program's
+    /// words.
     Input(String),
+    /// The input is over a bound of the reader: what the bound counts and the most it takes ([`limit_text`]).
+    Limit {
+        /// What the bound counts: the input's size, a symbol's graphics.
+        what: ew_interop_api::LimitWhat,
+        /// The most it takes, in bytes or in things by `what`.
+        max: u64,
+    },
+    /// The text is no JSON document a draft is read from: the strict reader's typed error, with its line and column
+    /// or the member it names ([`crate::schema_error_text`]).
+    Schema(ew_schema::SchemaError),
     /// Publication refused by editor validation.
     Invalid(Vec<Issue>),
     /// The existing library writer refused the operation.
@@ -147,6 +157,14 @@ impl std::fmt::Display for Error {
                 f.write_str(&crate::import::text_in(t, ew_checks::messages::DEFAULT_LANGUAGE))
             }
             Self::Input(s) => f.write_str(s),
+            Self::Limit { what, max } => f.write_str(&crate::import::text_in(
+                &limit_text(*what, *max),
+                ew_checks::messages::DEFAULT_LANGUAGE,
+            )),
+            Self::Schema(e) => f.write_str(&crate::import::text_in(
+                &crate::schema_error_text(e),
+                ew_checks::messages::DEFAULT_LANGUAGE,
+            )),
             Self::Invalid(v) => {
                 for (i, issue) in v.iter().enumerate() {
                     if i != 0 {
@@ -174,6 +192,20 @@ impl std::error::Error for Error {}
 /// A refusal of an importer in words: its message kind and arguments, which the window words in its language.
 fn refused(e: ew_interop_api::ImportError) -> Error {
     Error::Refused(crate::import::Refusal::Import(e).text())
+}
+
+/// A bound of a symbol reader exceeded, in words: what it counts and the most it takes, a size as a size ("4 MiB"), a
+/// count as a count, as every importer's limit is worded.
+pub fn limit_text(what: ew_interop_api::LimitWhat, max: u64) -> crate::Text {
+    crate::import::Refusal::Import(ew_interop_api::ImportError::limit(what, max)).text()
+}
+
+/// More graphics or connection points than a symbol may have ([`MAX_ITEMS`]).
+pub fn too_many_items() -> Error {
+    Error::Limit {
+        what: ew_interop_api::LimitWhat::SymbolGraphics,
+        max: MAX_ITEMS as u64,
+    }
 }
 
 fn input(e: impl std::fmt::Display) -> Error {
@@ -537,11 +569,14 @@ impl SymbolDraft {
     /// Size, depth, malformed JSON, unsupported envelope version, or invalid format values.
     pub fn parse(bytes: &[u8]) -> Result<Self, Error> {
         if bytes.len() as u64 > MAX_BYTES {
-            return Err(Error::Refused(text!("symbol-input-limit")));
+            return Err(Error::Limit {
+                what: ew_interop_api::LimitWhat::InputSize,
+                max: MAX_BYTES,
+            });
         }
         // Bytes that are no text (an archive, say) are no authoring document: refused in words, not by the decoder.
         let text = std::str::from_utf8(bytes).map_err(|_| Error::Refused(text!("symbol-input-object")))?;
-        let value = ew_schema::parse_value(text).map_err(input)?;
+        let value = ew_schema::parse_value(text).map_err(Error::Schema)?;
         let draft = match Self::deserialize(&value) {
             Ok(draft) => draft,
             Err(e) => {
@@ -557,7 +592,7 @@ impl SymbolDraft {
             || draft.symbol.cps.len() > MAX_ITEMS
             || draft.function.cps.len() > MAX_ITEMS
         {
-            return Err(Error::Refused(text!("symbol-input-limit")));
+            return Err(too_many_items());
         }
         Ok(draft)
     }
@@ -609,7 +644,11 @@ impl SymbolDraft {
             || self.symbol.cps.len() > MAX_ITEMS
             || self.function.cps.len() > MAX_ITEMS
         {
-            issue("symbol-input-limit", "/symbol".into(), self.key.clone());
+            issue(
+                "symbol-items-limit",
+                "/symbol".into(),
+                ew_l10n::render::count_words(MAX_ITEMS as u64),
+            );
         }
         if matches!(self.function.contact_kind, schema::ContactKind::Unknown(_)) {
             issue(
@@ -973,7 +1012,7 @@ impl SymbolDraft {
         if self
             .validate()
             .iter()
-            .any(|i| matches!(i.code, "symbol-geometry-limit" | "symbol-input-limit"))
+            .any(|i| matches!(i.code, "symbol-geometry-limit" | "symbol-items-limit"))
         {
             return Err(Error::Refused(text!("symbol-geometry-limit")));
         }
@@ -1269,8 +1308,14 @@ pub fn read_file(path: &Path) -> Result<Vec<u8>, Error> {
 
 fn read_bounded_file(path: &Path, limit: u64) -> Result<Vec<u8>, Error> {
     let meta = std::fs::symlink_metadata(path).map_err(input)?;
-    if !meta.file_type().is_file() || meta.len() > limit {
-        return Err(Error::Refused(text!("symbol-input-limit")));
+    if !meta.file_type().is_file() {
+        return Err(Error::Refused(text!("symbol-input-object")));
+    }
+    if meta.len() > limit {
+        return Err(Error::Limit {
+            what: ew_interop_api::LimitWhat::InputSize,
+            max: limit,
+        });
     }
     let mut bytes = Vec::new();
     std::fs::File::open(path)
@@ -1279,7 +1324,10 @@ fn read_bounded_file(path: &Path, limit: u64) -> Result<Vec<u8>, Error> {
         .read_to_end(&mut bytes)
         .map_err(input)?;
     if bytes.len() as u64 > limit {
-        return Err(Error::Refused(text!("symbol-input-limit")));
+        return Err(Error::Limit {
+            what: ew_interop_api::LimitWhat::InputSize,
+            max: limit,
+        });
     }
     Ok(bytes)
 }
@@ -1309,7 +1357,10 @@ pub fn import_qet(bytes: &[u8], name: &str, key: &str) -> Result<SymbolDraft, Er
 fn qet(bytes: &[u8], name: &str, key: &str) -> Result<SymbolDraft, Error> {
     use ew_interop_api::{Limits, LineageInfo};
     if bytes.len() as u64 > MAX_BYTES {
-        return Err(Error::Refused(text!("symbol-input-limit")));
+        return Err(Error::Limit {
+            what: ew_interop_api::LimitWhat::InputSize,
+            max: MAX_BYTES,
+        });
     }
     let xml = std::str::from_utf8(bytes).map_err(input)?;
     let source = ew_import_qet::ElementSource::new(name, None).map_err(input)?;

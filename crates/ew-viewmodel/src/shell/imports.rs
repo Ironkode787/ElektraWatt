@@ -146,7 +146,7 @@ pub(crate) struct Drawn {
 
 /// Why a drawing import's job read nothing.
 pub(crate) enum DrawingError {
-    /// The file cannot be read, or is larger than the input limit.
+    /// The file cannot be read.
     Read,
     /// The reader or the converter refused it, in words.
     Refused(String),

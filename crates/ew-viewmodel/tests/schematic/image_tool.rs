@@ -365,7 +365,7 @@ fn files_the_store_refuses_fail_and_change_nothing() {
         "{message}"
     );
     let message = failed_message(&mut s, "image.file", json!({ "path": big }));
-    assert!(message.contains("larger than 512 KiB"), "{message}");
+    assert!(message.contains("larger than 512\u{a0}KiB"), "{message}");
     let message = failed_message(&mut s, "image.file", json!({ "path": missing }));
     assert!(message.contains("Cannot read"), "{message}");
     // Only a regular file is read: a directory is refused with the reason, whatever the platform's own error says.
@@ -374,7 +374,7 @@ fn files_the_store_refuses_fail_and_change_nothing() {
         message,
         format!(
             "Cannot read the image file {}: not a regular file.",
-            tmp.0.display()
+            tmp.0.file_name().unwrap().to_string_lossy()
         )
     );
     assert_eq!(s.tool().state(), "picking", "a refused file arms nothing");
@@ -401,20 +401,17 @@ fn the_pixel_refusal_reads_in_a_dutch_window() {
     assert!(ew_viewmodel::strings::set_locale("nl"));
     let message = failed_message(&mut s, "image.file", json!({ "path": file }));
     assert!(ew_viewmodel::strings::set_locale("en"));
+    // The file by its name, the counts as counts.
     assert_eq!(
         message,
-        format!(
-            "De afbeelding {file} wordt niet aanvaard: de png-afbeelding is 70000 × 2 pixels, meer dan een tekening kan \
-             tonen (ten hoogste 16777216 pixels en 65535 per zijde); verklein haar en voeg haar opnieuw toe."
-        )
+        "De afbeelding wide.png wordt niet aanvaard: de png-afbeelding is 70\u{a0}000 × 2 pixels, meer dan een tekening \
+         kan tonen (ten hoogste 16\u{a0}777\u{a0}216 pixels en 65\u{a0}535 per zijde); verklein haar en voeg haar opnieuw toe."
     );
     let message = failed_message(&mut s, "image.file", json!({ "path": file }));
     assert_eq!(
         message,
-        format!(
-            "The image {file} is not accepted: the png image is 70000 × 2 pixels, more than a drawing can show (at \
-             most 16777216 pixels and 65535 on a side); scale it down and add it again."
-        )
+        "The image wide.png is not accepted: the png image is 70\u{a0}000 × 2 pixels, more than a drawing can show (at \
+         most 16\u{a0}777\u{a0}216 pixels and 65\u{a0}535 on a side); scale it down and add it again."
     );
 }
 
@@ -432,7 +429,7 @@ fn a_device_is_refused_without_being_read() {
     let message = failed_message(&mut s, "image.file", json!({ "path": "/dev/zero" }));
     assert_eq!(
         message,
-        "Cannot read the image file /dev/zero: not a regular file."
+        "Cannot read the image file zero: not a regular file."
     );
     assert_eq!(s.tool().state(), "picking");
     assert_eq!(s.revision(), revision, "the model is untouched");

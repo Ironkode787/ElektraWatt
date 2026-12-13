@@ -308,8 +308,7 @@ pub fn parse_fragment_with(text: &str, chain: &Migrations) -> Result<ParsedFragm
     if text.len() > FRAGMENT_MAX_BYTES {
         return Err(FragmentError::TooLarge(text!(
             "refusal-fragment-bytes",
-            text.len().to_string(),
-            FRAGMENT_MAX_BYTES.to_string()
+            crate::TextArg::Size(FRAGMENT_MAX_BYTES as u64)
         )));
     }
     let invalid = |line: usize, message: crate::Text| FragmentError::Invalid { line, message };
@@ -329,8 +328,7 @@ pub fn parse_fragment_with(text: &str, chain: &Migrations) -> Result<ParsedFragm
             return Err(FragmentError::TooLarge(text!(
                 "refusal-fragment-line-bytes",
                 line_no.to_string(),
-                line.len().to_string(),
-                FRAGMENT_MAX_LINE.to_string()
+                crate::TextArg::Size(FRAGMENT_MAX_LINE as u64)
             )));
         }
         if depth(line) > FRAGMENT_MAX_DEPTH {

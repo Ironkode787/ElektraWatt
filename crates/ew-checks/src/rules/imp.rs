@@ -168,8 +168,21 @@ fn kind_text(say: &Say) -> Text {
     else {
         return text!("import-unknown");
     };
+    // A limit of an import is a size or a count by what it bounds.
+    let limit_in_bytes = match say.arg(<ew_interop_api::LimitWhat as ew_interop_api::Word>::ARG) {
+        Some(Arg::Text(what)) => <ew_interop_api::LimitWhat as ew_interop_api::Word>::ALL
+            .iter()
+            .find(|w| ew_interop_api::Word::stored(**w) == what)
+            .map(|w| w.in_bytes()),
+        _ => None,
+    };
     say.args.iter().fold(keyed(key), |text, &(name, ref arg)| {
-        text.with(name, arg_of(say.kind, name, arg))
+        let arg = match (arg, limit_in_bytes) {
+            (Arg::Number(n), Some(true)) if name == "limit" => ew_l10n::TextArg::Size(*n),
+            (Arg::Number(n), Some(false)) if name == "limit" => ew_l10n::TextArg::Count(*n),
+            _ => arg_of(say.kind, name, arg),
+        };
+        text.with(name, arg)
     })
 }
 
@@ -205,6 +218,9 @@ pub fn stored_text(
 /// an argument the kind declares a word) as the text of that word in the reader's language, anything else as it is.
 fn arg_of(kind: &str, name: &str, arg: &Arg) -> ew_l10n::TextArg {
     match arg {
+        Arg::Number(n) if Say::arg_class(kind, name) == Some(ew_interop_api::ArgClass::Size) => {
+            ew_l10n::TextArg::Size(*n)
+        }
         Arg::Number(n) => ew_l10n::TextArg::Number(i64::try_from(*n).unwrap_or(i64::MAX)),
         Arg::Say(nested) => {
             ew_l10n::TextArg::Text(match Say::from_stored(&nested.kind, &nested.arguments()) {
@@ -452,6 +468,30 @@ mod tests {
                     "{lang} {key}: {said}"
                 );
             }
+        }
+    }
+
+    /// Every limit an importer can exceed is worded by what it bounds: a size in the one form of a size ("32 MiB"), a
+    /// count as a count, never a size as a count of bytes; the limits are walked from their type.
+    #[test]
+    fn every_limit_is_a_size_or_a_count_by_what_it_bounds() {
+        use ew_interop_api::{ImportError, LimitWhat, Word};
+        let limit = 32 << 20;
+        for what in <LimitWhat as Word>::ALL {
+            let said = crate::messages::bundle("en-GB")
+                .and_then(|b| {
+                    b.text(
+                        &import_text(ImportError::limit(*what, limit).say()),
+                        ew_l10n::render::OnError::Miss,
+                    )
+                })
+                .expect("worded");
+            let words = if what.in_bytes() {
+                ew_l10n::render::size_words("en-GB", limit)
+            } else {
+                ew_l10n::render::count_words(limit)
+            };
+            assert!(said.contains(&words), "{what:?}: {words} in {said}");
         }
     }
 

@@ -537,7 +537,7 @@ fn item_place_data_rejections() {
     assert!(e.model().asset(&hostile_hash).is_none(), "nothing stored");
     for (bytes, needle) in [
         (b"not an image".to_vec(), ""),
-        (vec![0u8; 600 * 1024], "larger than 512 KiB"),
+        (vec![0u8; 600 * 1024], "larger than 512\u{a0}KiB"),
     ] {
         let err = e.execute(&image_data(&bytes, rect.0, rect.1)).unwrap_err();
         let CmdError::InvalidParams { path, text, .. } = &err else {

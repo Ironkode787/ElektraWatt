@@ -1995,7 +1995,7 @@ fn an_image_kept_but_not_drawn_is_a_notice_of_check_integrity_and_of_an_open() {
     std::fs::remove_file(project.join(format!("assets/{from}.png"))).unwrap();
     std::fs::write(project.join(format!("assets/{to}.png")), &big).unwrap();
     std::fs::write(project.join("manifest.json"), manifest.replace(&from, &to)).unwrap();
-    let notice = "The image on folio 101 is 65536 × 32768 pixels, more than a drawing can show, so it is kept but not \
+    let notice = "The image on folio 101 is 65\u{a0}536 × 32\u{a0}768 pixels, more than a drawing can show, so it is kept but not \
                   drawn; scale it down and add it again.";
     let o = ew(&["check".as_ref(), project.as_os_str(), "--integrity".as_ref()]);
     assert_eq!(

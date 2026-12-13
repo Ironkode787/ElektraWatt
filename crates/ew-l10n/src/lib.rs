@@ -51,6 +51,10 @@ pub enum TextArg {
     Ml(ew_mltext::MlText),
     /// A number, which a pattern may select on or write as an ordinal (`NUMBER($n, type: "ordinal")`).
     Number(i64),
+    /// A size in bytes (a file's, a limit's), written by [`render::size_words`] ("32 MiB").
+    Size(u64),
+    /// A count of things (elements, rows), written by [`render::count_words`] ("20 000").
+    Count(u64),
     /// Arguments joined by the joining rule of the reader's language.
     List(List),
 }
@@ -232,6 +236,8 @@ impl TextArg {
             TextArg::Plain(s) => f.write_str(s),
             TextArg::Text(t) => t.write_english(f),
             TextArg::Number(n) => write!(f, "{n}"),
+            TextArg::Size(n) => f.write_str(&render::size_words(render::DEFAULT_LANGUAGE, *n)),
+            TextArg::Count(n) => f.write_str(&render::count_words(*n)),
             TextArg::Ml(m) => f.write_str(&in_language(m, "en-GB")),
             TextArg::List(list) => {
                 let n = list.items.len();

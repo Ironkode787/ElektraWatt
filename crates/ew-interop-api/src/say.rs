@@ -33,6 +33,8 @@ pub enum ArgClass {
     Member,
     /// A word of the program (a value of a [`Word`] type): worded by its text in the reader's language.
     Word,
+    /// A size in bytes ([`Bytes`]): worded as a size in the reader's language ("32 MiB").
+    Size,
 }
 
 /// The type of an argument of a message kind. An argument is one of: a number or text taken from the file ([`Datum`]),
@@ -117,6 +119,24 @@ impl ArgType for Datum {
             Datum::Number(n) => Arg::Number(n),
             Datum::Text(FromSource(text)) => Arg::Text(text),
         }
+    }
+}
+
+/// A size in bytes (a file's, a limit's): stored as a number, worded as a size ("32 MiB"), never as a bare number of
+/// bytes.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct Bytes(pub u64);
+
+impl<N: TryInto<u64>> From<N> for Bytes {
+    fn from(n: N) -> Bytes {
+        Bytes(n.try_into().unwrap_or(u64::MAX))
+    }
+}
+
+impl ArgType for Bytes {
+    const CLASS: ArgClass = ArgClass::Size;
+    fn arg(self) -> Arg {
+        Arg::Number(self.0)
     }
 }
 
@@ -771,6 +791,55 @@ words! {
     }
 }
 
+impl LimitWhat {
+    /// Whether the limit is a size in bytes, which is worded as a size ("32 MiB"); else it is a count of things or
+    /// levels ("20 000").
+    pub fn in_bytes(self) -> bool {
+        use LimitWhat as L;
+        match self {
+            L::InputSize
+            | L::XmlAttributeSize
+            | L::XmlTextNode
+            | L::DxfStringLength
+            | L::DxfMemoryBudget
+            | L::DxfLineLength
+            | L::ExpandedArchiveSize
+            | L::ArchiveEntrySize
+            | L::UnpackedWorkbookSize
+            | L::SharedStringsSize
+            | L::SharedStringSize
+            | L::CellTextSize
+            | L::CellSize
+            | L::FileSize
+            | L::UnpackedSize
+            | L::ExpandedInputSize
+            | L::ArchiveSize
+            | L::CollectionSize => true,
+            L::XmlDepth
+            | L::XmlNodeCount
+            | L::XmlAttributesPerElement
+            | L::XmlAttributeCount
+            | L::XmlAttributeWork
+            | L::XmlMarkupCharacters
+            | L::TerminalsPerDefinition
+            | L::DxfBlockExpansion
+            | L::TableFiles
+            | L::ArchiveEntryCount
+            | L::ArchiveEntryExpansionRatio
+            | L::SharedStringCount
+            | L::RowCount
+            | L::ColumnCount
+            | L::CellCount
+            | L::Parts
+            | L::InputFileCount
+            | L::CollectionFiles
+            | L::SymbolGraphics
+            | L::ReadGraphics
+            | L::Symbols => false,
+        }
+    }
+}
+
 /// The type of an argument: [`Datum`] (a number or text taken from the file) unless the declaration names another.
 macro_rules! argty {
     () => {
@@ -1270,7 +1339,7 @@ says! {
         /// A brush is drawn solid.
         ShapeBrush { value } = "qet-shape-brush",
         /// An image is skipped: the file is larger than the limit.
-        ImageTooLarge { size, limit } = "qet-image-too-large",
+        ImageTooLarge { size: Bytes, limit: Bytes } = "qet-image-too-large",
         /// An image is skipped: the file is refused (`image_why` says why).
         ImageRefused { image_why: ImageWhy } = "qet-image-refused",
         /// An image is skipped: it has no size of its own.
@@ -1399,7 +1468,7 @@ says! {
         /// A folder of an element collection is below the deepest folder read (`path` inside the collection).
         CollectionTooDeep { path, depth } = "qet-collection-too-deep",
         /// A file of an element collection is larger than an element definition may be.
-        CollectionTooLarge { path, limit } = "qet-collection-too-large",
+        CollectionTooLarge { path, limit: Bytes } = "qet-collection-too-large",
         /// A file of an element collection is no UTF-8 text.
         CollectionNotUtf8 { path } = "qet-collection-not-utf8",
         /// A file of an element collection is not converted (`reason` is the reader's own text).
@@ -1576,7 +1645,7 @@ says! {
         /// A file's input exceeds a limit (a table, an entry of an archive: `file` names it).
         LimitOf { limit_what: LimitWhat, file, limit } = "refused-limit-of",
         /// A cell of a table is larger than a cell may be (the `line` of the table).
-        LimitCell { line, limit } = "refused-limit-cell",
+        LimitCell { line, limit: Bytes } = "refused-limit-cell",
         /// The bytes are no PDF that can be read (damaged or encrypted).
         PdfUnreadable = "refused-pdf-unreadable",
         /// The PDF has more pages than are read.
@@ -1680,7 +1749,7 @@ says! {
         /// No working folder could be made for the DWG conversion.
         DwgNoWorkFolder = "refused-dwg-no-work-folder",
         /// The DXF the DWG converter wrote is larger than an import reads.
-        DwgOutputTooLarge { limit } = "refused-dwg-output-too-large",
+        DwgOutputTooLarge { limit: Bytes } = "refused-dwg-output-too-large",
         /// The DWG conversion was cancelled.
         DwgCancelled = "refused-dwg-cancelled",
         /// The importer stopped on an internal error.

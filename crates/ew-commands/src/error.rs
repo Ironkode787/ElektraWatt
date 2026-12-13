@@ -726,11 +726,10 @@ pub fn asset_error_text(e: &ew_schema::AssetError) -> Text {
     use ew_schema::{AssetError as E, SvgHazard as H};
     match e {
         E::UnknownFormat => text!("refusal-asset-unknown-format"),
-        E::TooLarge { format, len, limit } => text!(
+        E::TooLarge { format, limit, .. } => text!(
             "refusal-asset-too-large",
             format.ext(),
-            len.to_string(),
-            limit.to_string()
+            ew_l10n::TextArg::Size(*limit as u64)
         ),
         E::TooManyNodes => text!(
             "refusal-asset-too-many-nodes",
@@ -743,9 +742,11 @@ pub fn asset_error_text(e: &ew_schema::AssetError) -> Text {
         } => text!(
             "refusal-asset-too-many-pixels",
             format.ext(),
-            width.to_string(),
-            height.to_string(),
-            ew_schema::MAX_RASTER_PIXELS.to_string()
+            ew_l10n::TextArg::Count(u64::from(*width)),
+            ew_l10n::TextArg::Count(u64::from(*height)),
+            ew_l10n::TextArg::Count(ew_schema::MAX_RASTER_PIXELS),
+            // The side the gate allows: 65535 pixels.
+            ew_l10n::TextArg::Count(u64::from(u16::MAX))
         ),
         E::Damaged(format) => text!("refusal-asset-damaged", format.ext()),
         E::Base64 => text!("refusal-asset-base64"),
@@ -800,26 +801,12 @@ mod tests {
         assert!(without.is_empty(), "{without:?}");
     }
 
-    /// Every asset refusal but an SVG hazard's keyed English is the error's own text, byte for byte.
+    /// Every asset refusal but an SVG hazard's, a size's and a count of pixels' (worded by the one form of a size or a
+    /// count) keyed English is the error's own text, byte for byte.
     #[test]
     fn every_asset_refusal_keeps_its_english() {
         use ew_schema::{AssetError as E, AssetFormat as F};
-        let errors = vec![
-            E::UnknownFormat,
-            E::TooLarge {
-                format: F::Png,
-                len: 9,
-                limit: 8,
-            },
-            E::TooManyNodes,
-            E::TooManyPixels {
-                format: F::Jpeg,
-                width: 70_000,
-                height: 2,
-            },
-            E::Damaged(F::Png),
-            E::Base64,
-        ];
+        let errors = vec![E::UnknownFormat, E::TooManyNodes, E::Damaged(F::Png), E::Base64];
         for e in &errors {
             assert_eq!(asset_error_text(e).english(), e.to_string());
         }

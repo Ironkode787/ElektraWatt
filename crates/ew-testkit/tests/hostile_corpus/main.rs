@@ -198,7 +198,7 @@ fn dxf_drawings() {
         &[
             (
                 "block-doubling.dxf",
-                "input exceeds the DXF memory budget limit of 201326592",
+                "input exceeds the DXF memory budget limit of 192\u{a0}MiB",
             ),
             (
                 "code-not-a-number.dxf",
@@ -206,7 +206,7 @@ fn dxf_drawings() {
             ),
             (
                 "entities-over-the-limit.dxf",
-                "input exceeds the DXF memory budget limit of 201326592",
+                "input exceeds the DXF memory budget limit of 192\u{a0}MiB",
             ),
             ("hatch-empty-loops.dxf", UNIT_CHOSEN),
             (
@@ -216,16 +216,16 @@ fn dxf_drawings() {
             ),
             (
                 "line-over-1-mib.dxf",
-                "input exceeds the DXF line length limit of 1048576",
+                "input exceeds the DXF line length limit of 1\u{a0}MiB",
             ),
             ("long-handles.dxf", UNIT_CHOSEN),
             (
                 "minsert-bomb.dxf",
-                "input exceeds the DXF block expansion (shapes) limit of 1000000",
+                "input exceeds the DXF block expansion (shapes) limit of 1\u{a0}000\u{a0}000",
             ),
             (
                 "minsert-nested.dxf",
-                "input exceeds the DXF memory budget limit of 201326592",
+                "input exceeds the DXF memory budget limit of 192\u{a0}MiB",
             ),
             (
                 "nan-coordinate.dxf",
@@ -266,7 +266,7 @@ fn eplan_symbol_inputs() {
             ("external-entity.xml", DECLARED),
             (
                 "parts-pins-over-the-budget.xml",
-                "input exceeds the graphics per import limit of 65536",
+                "input exceeds the graphics per import limit of 65\u{a0}536",
             ),
             (
                 "ratio-over-200.edz",
@@ -274,7 +274,7 @@ fn eplan_symbol_inputs() {
             ),
             (
                 "seven-zip-dictionary-4-gib.edz",
-                "input exceeds the expanded archive size limit of 67108864",
+                "input exceeds the expanded archive size limit of 64\u{a0}MiB",
             ),
             (
                 "seven-zip-entries-over-the-limit.edz",
@@ -366,7 +366,7 @@ fn xlsx_parts_tables() {
             ),
             (
                 "zip-bomb.xlsx",
-                "input exceeds the unpacked size of _rels/.rels limit of 4096",
+                "input exceeds the unpacked size of _rels/.rels limit of 4\u{a0}KiB",
             ),
         ],
         |name, bytes| {

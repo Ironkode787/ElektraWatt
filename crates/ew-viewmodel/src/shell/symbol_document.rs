@@ -528,6 +528,13 @@ pub(in crate::shell) fn symbol_error(e: symbols::Error) -> Why {
             &[&key],
         ),
         symbols::Error::Library(e) => library_error(&e),
+        // What the bound counts and the most it takes, as every reader's limit is worded.
+        symbols::Error::Limit { what, max } => symbols::limit_text(what, max),
+        // Why the text is no JSON, with its line and column or the member it names.
+        symbols::Error::Schema(e) => strings::keyed(
+            key!("symbol-input-not-json"),
+            vec![ew_api::TextArg::Text(ew_api::schema_error_text(&e))],
+        ),
         symbols::Error::Input(_) => why(key!("symbol-input-unreadable"), &[]),
     }
 }
@@ -595,7 +602,7 @@ fn library_format_error(e: &ew_api::library::FormatError) -> Why {
 
 pub(in crate::shell) fn edit_error(e: symbols::Error) -> Why {
     match e {
-        symbols::Error::Input(_) => why(key!("symbol-change-invalid"), &[]),
+        symbols::Error::Input(_) | symbols::Error::Schema(_) => why(key!("symbol-change-invalid"), &[]),
         symbols::Error::Refused(t) if !t.key().starts_with("symbol-") => {
             why(key!("symbol-change-invalid"), &[])
         }

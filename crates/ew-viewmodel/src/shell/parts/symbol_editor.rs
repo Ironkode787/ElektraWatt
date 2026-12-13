@@ -661,7 +661,9 @@ impl Area<State> {
             .and_then(Value::as_array)
             .ok_or_else(|| why(key!("error-missing-param"), &["points"]))?;
         if points.len() > symbols::MAX_ITEMS {
-            return Err(why(key!("symbol-input-limit"), &[]));
+            return Err(crate::shell::symbol_document::symbol_error(
+                symbols::too_many_items(),
+            ));
         }
         let mut converted = Vec::new();
         for point in points {

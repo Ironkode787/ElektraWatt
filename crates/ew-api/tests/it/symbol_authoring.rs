@@ -413,7 +413,7 @@ fn symbol_imports_pass_the_front_door_and_refuse_in_words() {
         symbols::import_eplan(&big, "big.edz", "k")
             .unwrap_err()
             .to_string(),
-        "input exceeds the input size limit of 16777216"
+        "input exceeds the input size limit of 16\u{a0}MiB"
     );
     assert_eq!(
         symbols::import_eplan(&stored_zip(member.as_bytes(), 4), "a.edz", "k")
@@ -633,4 +633,37 @@ fn the_second_read_of_a_draft_keeps_a_newer_variant_and_never_loses_the_first_re
         }
         other => panic!("{other:?}"),
     }
+}
+
+/// A symbol file one byte over its reader's limit, made in the test, is refused by the limit in the one form of a size
+/// ("4 MiB"), never as a count of bytes: the authoring JSON, a QElectroTech element, a DXF symbol and an EPLAN macro.
+/// A draft that is no JSON keeps its line and column, and one with more graphics than a symbol may have names the most.
+#[test]
+fn a_symbol_reader_names_its_limit_and_the_place_of_a_fault() {
+    let dir = ew_testdir::Tmp::new("symbol-limits");
+    let element = ew_api::import::Limits::element_definition().max_input_bytes;
+    for (name, limit) in [
+        ("big.symbol.json", symbols::MAX_BYTES),
+        ("big.elmt", symbols::MAX_BYTES),
+        ("big.dxf", element),
+        ("big.ema", ew_import_eplan::MAX_INPUT),
+    ] {
+        let path = dir.join(name);
+        std::fs::File::create(&path)
+            .and_then(|f| f.set_len(limit + 1))
+            .unwrap();
+        let said = symbols::open(&path, "k").unwrap_err().to_string();
+        let size = ew_l10n::render::size_words("en-GB", limit);
+        assert!(said.contains(&size), "{name}: {size} in {said}");
+        assert!(!said.contains(&limit.to_string()), "{name}: {said}");
+    }
+    let said = SymbolDraft::parse(b"{\n  \"format\": }").unwrap_err().to_string();
+    assert!(said.contains("line 2"), "{said}");
+    let mut draft = serde_json::to_value(SymbolDraft::new("k", "K").unwrap()).unwrap();
+    let rect = json!({"rect":{"rect":[[0,0],[1_000_000,1_000_000]],"stroke":{"pen":"p026"}}});
+    draft["symbol"]["graphics"] = json!(vec![rect; symbols::MAX_ITEMS + 1]);
+    let said = SymbolDraft::parse(&serde_json::to_vec(&draft).unwrap())
+        .unwrap_err()
+        .to_string();
+    assert!(said.contains(&ew_l10n::render::count_words(symbols::MAX_ITEMS as u64)), "{said}");
 }

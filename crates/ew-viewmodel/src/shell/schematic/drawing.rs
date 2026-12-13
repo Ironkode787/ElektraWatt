@@ -365,12 +365,15 @@ impl Area<State> {
             Ok(Some(path)) => std::path::PathBuf::from(path),
             Ok(None) => return self.need_path("image.file", Prompt::OpenImage, "path", p),
         };
-        let name = path.display().to_string();
+        // The file by its name: a path is never a user text.
+        let name = path
+            .file_name()
+            .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
         let limit = ew_api::MAX_LOGO_BYTES;
         let too_large = || {
             failed(
                 key!("error-image-too-large"),
-                &[&name, &(limit / 1024).to_string()],
+                &[&name, &strings::size(limit as u64)],
             )
         };
         // Only a regular file is read: a character device or a FIFO reports length 0, and reading it to the end would

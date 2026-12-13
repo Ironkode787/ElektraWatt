@@ -181,10 +181,14 @@ pub fn read_column_map(path: &Path) -> Result<(ColumnMap, Vec<MapError>), Catalo
         .map_err(|e| CatalogError::Io(name.clone(), e))?
         .len();
     if len > MAX_MAP_BYTES {
-        return Err(CatalogError::Io(
-            name,
-            std::io::Error::other(format!("larger than {MAX_MAP_BYTES} bytes")),
-        ));
+        return Err(CatalogError::Import(ImportError::LimitExceeded {
+            say: ew_interop_api::RefuseSay::LimitOf {
+                limit_what: ew_interop_api::LimitWhat::FileSize,
+                file: ew_interop_api::Datum::from_file(name.as_str()),
+                limit: MAX_MAP_BYTES.into(),
+            }
+            .into(),
+        }));
     }
     let text = std::fs::read_to_string(path).map_err(|e| CatalogError::Io(name, e))?;
     Ok(crate::parts_set::fitted_map(ColumnMap::from_toml(&text)?))

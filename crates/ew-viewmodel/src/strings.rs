@@ -1272,6 +1272,12 @@ pub fn format_counts(key: CountKey, counts: &[usize], args: &[&str]) -> String {
         .unwrap_or_else(|| "?".to_owned())
 }
 
+/// A size in bytes in the UI language ("32 MiB", "1,5 GiB"): the one form of a size ([`ew_api::TextArg::Size`]),
+/// worded now.
+pub fn size(bytes: u64) -> String {
+    render(&ew_api::Text::bare(ew_api::TextArg::Size(bytes)))
+}
+
 /// `a, b and c` in the UI language: the folios of a toast, the wires of Route's, the pages of an export; empty
 /// for none. It is [`and_list_arg`] worded now.
 pub fn and_list(items: &[String]) -> String {

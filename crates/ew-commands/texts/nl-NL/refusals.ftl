@@ -87,9 +87,9 @@ refusal-words-page-kind-report = een rapportpagina
 # The parameters of any command: a record not in the project, one listed twice, none given, the schema's detail.
 refusal-params-detail = { $p0 }
 # The size limits of a parameter document: its bytes, a string, an object key, an array, its nesting.
-refusal-limit-document = het document is langer dan de grens van { $p0 } bytes
-refusal-limit-string = de tekst is { $p0 } bytes lang; de grens is { $p1 } bytes
-refusal-limit-key = de objectsleutel is { $p0 } bytes lang; de grens is { $p1 } bytes
+refusal-limit-document = het document is langer dan de grens van { $p0 }
+refusal-limit-string = de tekst is langer dan de grens van { $p0 }
+refusal-limit-key = de objectsleutel is langer dan de grens van { $p0 }
 refusal-limit-items = de lijst heeft { $p0 } elementen; de grens is { $p1 } elementen
 refusal-limit-depth = de nestdiepte is groter dan de grens van { $p0 } niveaus
 refusal-params-device-gone = het apparaat staat niet in het project
@@ -133,9 +133,9 @@ refusal-params-no-module = noem ten minste één module
 refusal-params-positions-one-based = posities beginnen bij 1
 # An image the asset gate refuses: each `AssetError`, and an unsafe SVG's finding and its advice.
 refusal-asset-unknown-format = geen SVG-, PNG- of JPEG-bestand
-refusal-asset-too-large = het { $p0 }-bestand heeft { $p1 } bytes, meer dan de grens van { $p2 }
+refusal-asset-too-large = het { $p0 }-bestand is groter dan de grens van { $p1 }
 refusal-asset-too-many-nodes = het SVG-bestand heeft meer dan { $p0 } elementen
-refusal-asset-too-many-pixels = de { $p0 }-afbeelding is { $p1 } × { $p2 } pixels, meer dan een tekening kan tonen (ten hoogste { $p3 } pixels en 65535 per zijde); verklein haar en voeg haar opnieuw toe
+refusal-asset-too-many-pixels = de { $p0 }-afbeelding is { $p1 } × { $p2 } pixels, meer dan een tekening kan tonen (ten hoogste { $p3 } pixels en { $p4 } per zijde); verklein haar en voeg haar opnieuw toe
 refusal-asset-damaged = de kop van het { $p0 }-bestand is beschadigd of afgebroken
 refusal-asset-base64 = geen base64-tekst (standaardalfabet, met opvulling)
 refusal-asset-unsafe-svg = het SVG-bestand wordt geweigerd: { $p0 }; { $p1 }
@@ -361,11 +361,11 @@ refusal-drawing-no-member = geef ten minste één instelling (`crossings`, `mark
 refusal-frames-unknown-page-type = geen paginatype van deze versie
 refusal-frames-report = rapportpagina's nemen het formulier van hun rapportblok; geef geen regel voor `report`
 refusal-frames-not-frame = het formulier is geen kader (de soort moet `frame`, `cover` of `divider` zijn)
-refusal-company-image-too-large = { $p0 } is groter dan { $p1 } KiB (de grens voor { $p2 })
+refusal-company-image-too-large = { $p0 } is groter dan { $p1 } (de grens voor { $p2 })
 refusal-company-the-logo = het logo
 refusal-company-a-logo = een bedrijfslogo
 # project.typeface.set (doc 09 §4.8).
-refusal-typeface-too-large = het lettertypebestand is groter dan { $p0 } KiB, het meeste dat een project als lettertype aanneemt (een tekstlettertype weegt minder; emoji-, symbool- en Oost-Aziatische lettertypen wegen meer)
+refusal-typeface-too-large = het lettertypebestand is groter dan { $p0 }, het meeste dat een project als lettertype aanneemt (een tekstlettertype weegt minder; emoji-, symbool- en Oost-Aziatische lettertypen wegen meer)
 refusal-typeface-not-a-font = het bestand is geen lettertype van één letterfamilie: kies een TrueType- of OpenType-bestand (.ttf, .otf), geen verzameling (.ttc) en geen weblettertype (.woff)
 refusal-typeface-damaged = het lettertypebestand is niet te lezen: de tabellen zijn beschadigd of het noemt geen lettertype
 refusal-typeface-restricted = de licentie van het lettertype verbiedt het in een document in te sluiten (de insluitrechten zijn "beperkt"), dus een PDF kan het niet bevatten

@@ -394,14 +394,17 @@ impl Area<State> {
             Ok(Some(path)) => std::path::PathBuf::from(path),
             Ok(None) => return self.need_path("frame.picture", Prompt::OpenImage, "path", p),
         };
-        let name = path.display().to_string();
+        // The file by its name: a path is never a user text.
+        let name = path
+            .file_name()
+            .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
         let limit = ew_api::MAX_LOGO_BYTES;
         let bytes = match std::fs::metadata(&path) {
             Ok(m) if !m.is_file() => return failed(key!("error-image-file"), &[&name, "not a regular file"]),
             Ok(m) if m.len() > limit as u64 => {
                 return failed(
                     key!("error-image-too-large"),
-                    &[&name, &(limit / 1024).to_string()],
+                    &[&name, &strings::size(limit as u64)],
                 );
             }
             Ok(_) => match std::fs::read(&path) {

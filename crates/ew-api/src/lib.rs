@@ -1022,18 +1022,22 @@ impl Session {
     pub fn undrawn_image_notices(&self) -> Vec<Text> {
         let mut notices = Vec::new();
         for image in self.undrawn_images() {
-            let (w, h) = (image.width.to_string(), image.height.to_string());
+            // The sides as counts, in the one form of a count ("65 536").
+            let (w, h) = (
+                crate::TextArg::Count(u64::from(image.width)),
+                crate::TextArg::Count(u64::from(image.height)),
+            );
             if image.logo {
-                notices.push(text!("banner-logo-not-drawn", &w, &h));
+                notices.push(text!("banner-logo-not-drawn", w.clone(), h.clone()));
             }
             match image.folios.len() {
                 0 => {}
-                1 => notices.push(text!("banner-image-not-drawn", image.folios.join(", "), &w, &h)),
+                1 => notices.push(text!("banner-image-not-drawn", image.folios.join(", "), w, h)),
                 _ => notices.push(text!(
                     "banner-image-not-drawn-folios",
                     image.folios.join(", "),
-                    &w,
-                    &h
+                    w,
+                    h
                 )),
             }
         }

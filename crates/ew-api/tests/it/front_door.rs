@@ -92,7 +92,15 @@ fn entries(zip: &[u8]) -> Vec<(u64, u64)> {
 }
 
 fn limit_text(what: &str, limit: u64) -> String {
-    format!("input exceeds the {what} limit of {limit}")
+    format!("input exceeds the {what} limit of {}", ew_l10n::render::count_words(limit))
+}
+
+/// [`limit_text`] of a bound on bytes, its size in the one form of a size ("16 MiB").
+fn size_text(what: &str, limit: u64) -> String {
+    format!(
+        "input exceeds the {what} limit of {}",
+        ew_l10n::render::size_words("en-GB", limit)
+    )
 }
 
 /// The smallest workbook above each archive member, and the table members, refuse the import by name.
@@ -125,7 +133,7 @@ fn each_new_limit_refuses_the_smallest_input_above_it() {
     let largest = dir.iter().map(|e| e.0).max().unwrap();
     assert_eq!(
         below(&|l| l.max_entry_bytes = largest - 1),
-        limit_text("archive entry size", largest - 1)
+        size_text("archive entry size", largest - 1)
     );
     let total: u64 = dir.iter().map(|e| e.0).sum();
     assert!(
@@ -134,7 +142,7 @@ fn each_new_limit_refuses_the_smallest_input_above_it() {
     );
     assert_eq!(
         below(&|l| l.max_expanded_bytes = total - 1),
-        limit_text("expanded archive size", total - 1)
+        size_text("expanded archive size", total - 1)
     );
     let ratio = dir
         .iter()
@@ -184,8 +192,8 @@ fn the_front_door_refuses_a_set_before_the_importer_runs() {
         ..Limits::default()
     };
     assert_eq!(door(&[1, 1, 1], l), limit_text("input file count", 2));
-    assert_eq!(door(&[7], l), limit_text("input size", 6));
-    assert_eq!(door(&[6, 5], l), limit_text("expanded input size", 10));
+    assert_eq!(door(&[7], l), size_text("input size", 6));
+    assert_eq!(door(&[6, 5], l), size_text("expanded input size", 10));
 }
 
 fn batch(records: Vec<Record>) -> ImportBatch {

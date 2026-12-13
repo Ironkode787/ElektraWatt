@@ -216,8 +216,8 @@ fn read_exchange_file(path: &std::path::Path, file: &str) -> Result<Vec<u8>, Out
     match crate::shell::read_jobs::read_limited(path) {
         Ok(Some(bytes)) => Ok(bytes),
         Ok(None) => {
-            let mib = (ew_api::plc_exchange::max_file_bytes() >> 20).to_string();
-            Err(failed(key!("error-plc-import-too-large"), &[file, &mib]))
+            let max = strings::size(ew_api::plc_exchange::max_file_bytes());
+            Err(failed(key!("error-plc-import-too-large"), &[file, &max]))
         }
         Err(e) => Err(failed(
             key!("error-plc-import-file"),

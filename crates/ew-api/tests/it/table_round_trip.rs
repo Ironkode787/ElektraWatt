@@ -148,7 +148,10 @@ fn the_round_trip_refuses_in_words() {
     );
     assert_eq!(
         refusal(&huge, Some(&key)),
-        format!("the file cannot be read: input exceeds the input size limit of {limit}")
+        format!(
+            "the file cannot be read: input exceeds the input size limit of {}",
+            ew_l10n::render::size_words("en-GB", limit)
+        )
     );
     assert_eq!(
         session

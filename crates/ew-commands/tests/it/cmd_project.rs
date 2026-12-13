@@ -312,7 +312,7 @@ fn company_set_refuses_a_logo_above_the_limit() {
         ),
     );
     assert_eq!(path, "/logo");
-    assert!(message.contains("512 KiB"), "{message}");
+    assert!(message.contains("512\u{a0}KiB"), "{message}");
     bytes.truncate(ew_schema::MAX_LOGO_BYTES);
     commit(
         &mut e,

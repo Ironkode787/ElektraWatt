@@ -536,7 +536,10 @@ fn a_failed_import_with_the_drawing_out_of_sight_says_why_in_the_banner() {
     assert!(matches!(out, Outcome::Failed { .. }));
     assert_eq!(
         shell.banner(),
-        Some("This file cannot be read as a symbol. It may be damaged, or not a symbol file.")
+        Some(
+            "This file cannot be read as a symbol: this is no readable JSON text (line 1, column 12). It may be damaged, \
+             or not a symbol file."
+        )
     );
     shell.shutdown();
 }
@@ -946,8 +949,8 @@ fn a_symbol_on_another_grid_is_placed_on_a_new_page_with_its_grid() {
     shell.shutdown();
 }
 
-/// A symbol file that cannot be read and a drawing that cannot be written are said in the window's words, never in
-/// the reader's (a line and a column) or the operating system's.
+/// A symbol file that cannot be read and a drawing that cannot be written are said in the window's words, never in the
+/// operating system's: a symbol file that is no JSON names its line and column in them.
 #[test]
 fn a_bad_symbol_file_and_a_failed_export_are_said_in_words() {
     let tmp = Tmp::new("symbol-file-words");
@@ -956,7 +959,8 @@ fn a_bad_symbol_file_and_a_failed_export_are_said_in_words() {
     std::fs::write(&bad, "{ \"format\": ").unwrap();
     assert_eq!(
         failed(&mut shell, "parts.import", json!({ "path": bad })),
-        "This file cannot be read as a symbol. It may be damaged, or not a symbol file."
+        "This file cannot be read as a symbol: this is no readable JSON text (line 1, column 12). It may be damaged, \
+         or not a symbol file."
     );
     drawn(&mut shell, "Words");
     // A folder that is a file: the system refuses the write.

@@ -205,6 +205,8 @@ impl Language {
         match arg {
             TextArg::Plain(s) => Some(s.clone()),
             TextArg::Number(n) => Some(n.to_string()),
+            TextArg::Size(n) => Some(size_words(&self.tag, *n)),
+            TextArg::Count(n) => Some(count_words(*n)),
             TextArg::Ml(m) => Some(crate::in_language(m, &self.tag)),
             TextArg::Text(t) => text(t),
             TextArg::List(list) => {
@@ -411,6 +413,49 @@ pub fn decimal(tag: &str, text: &str) -> String {
     }
 }
 
+/// `bytes` as a person reads a size in the language `tag`, **the one form of a size**: below a KiB in bytes ("512 B"),
+/// else in the largest binary unit it reaches, whole where it is whole and to one decimal otherwise ("32 MiB",
+/// "1.5 GiB", "1,5 GiB" in a language that writes a decimal comma). The unit stands after a no-break space.
+pub fn size_words(tag: &str, bytes: u64) -> String {
+    const UNITS: [&str; 5] = ["KiB", "MiB", "GiB", "TiB", "PiB"];
+    if bytes < 1024 {
+        return format!("{bytes}\u{a0}B");
+    }
+    // A size has far fewer significant digits than an f64 holds; the cast's rounding cannot show in one decimal.
+    #[allow(clippy::cast_precision_loss)]
+    let mut value = bytes as f64 / 1024.0;
+    let mut unit = 0;
+    // 1023.96 KiB reads as 1 MiB, not as 1024 KiB.
+    while (value * 10.0).round() / 10.0 >= 1024.0 && unit + 1 < UNITS.len() {
+        value /= 1024.0;
+        unit += 1;
+    }
+    let tenths = (value * 10.0).round() / 10.0;
+    let digits = if tenths.fract() == 0.0 {
+        format!("{tenths:.0}")
+    } else {
+        format!("{tenths:.1}")
+    };
+    format!("{}\u{a0}{}", decimal(tag, &digits), UNITS[unit])
+}
+
+/// `n` as a person reads a count, **the one form of a count**: from 10 000 on, its thousands set apart by a no-break
+/// space ("20 000", "1 500 000"), as both shipped languages may write it; below, its digits ("4096").
+pub fn count_words(n: u64) -> String {
+    let digits = n.to_string();
+    if n < 10_000 {
+        return digits;
+    }
+    let mut out = String::new();
+    for (i, c) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i) % 3 == 0 {
+            out.push('\u{a0}');
+        }
+        out.push(c);
+    }
+    out
+}
+
 /// `text` with each decimal point between two digits written as a comma (`1.5 mm²` is `1,5 mm²`): what [`decimal`]
 /// writes in a language that writes a decimal comma, and a message of a project that sets the comma in every language.
 pub fn decimal_with_comma(text: &str) -> String {
@@ -460,6 +505,20 @@ pub fn pseudo(text: &str) -> String {
 mod tests {
     use super::*;
     use crate::List;
+
+    /// A size reads in its unit, whole or to one decimal in the reader's decimal mark; a count sets its thousands apart.
+    #[test]
+    fn a_size_and_a_count_read_as_a_person_writes_them() {
+        let nb = |s: &str| s.replace(' ', "\u{a0}");
+        assert_eq!(size_words("en-GB", 512), nb("512 B"));
+        assert_eq!(size_words("en-GB", 32 << 20), nb("32 MiB"));
+        assert_eq!(size_words("en-GB", 3 << 29), nb("1.5 GiB"));
+        assert_eq!(size_words("nl-NL", 3 << 29), nb("1,5 GiB"));
+        assert_eq!(size_words("en-GB", (1 << 20) - 1), nb("1 MiB"));
+        assert_eq!(count_words(4096), "4096");
+        assert_eq!(count_words(20_000), nb("20 000"));
+        assert_eq!(count_words(1_500_000), nb("1 500 000"));
+    }
 
     /// A reader's tag takes its own language, else the first of its primary language, else en-GB.
     #[test]

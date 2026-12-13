@@ -69,7 +69,7 @@ impl Command for SetTypeface {
             let too_large = || {
                 refused(text!(
                     "refusal-typeface-too-large",
-                    (MAX_TYPEFACE_BYTES / 1024).to_string()
+                    ew_l10n::TextArg::Size(MAX_TYPEFACE_BYTES as u64)
                 ))
             };
             if self.file.iter().map(String::len).sum::<usize>() > MAX_TYPEFACE_BYTES.div_ceil(3) * 4 {

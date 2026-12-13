@@ -1118,7 +1118,7 @@ fn an_invalid_parameter_names_its_field_in_words_on_every_path() {
     };
     assert_eq!(
         message,
-        "Create page: Title: the string is 1048577 bytes long; the limit is 1048576 bytes"
+        "Create page: Title: the string is longer than the limit of 1\u{a0}MiB"
     );
     let form = common::form(&shell);
     assert_eq!(

@@ -369,7 +369,10 @@ impl StarterLibrary {
             .map_err(|e| format!("{MAP_FILE}: {e}"))?
             .len();
         if len > limits.max_file_bytes {
-            return Err(format!("{MAP_FILE} is larger than a table may be ({len} bytes)"));
+            return Err(format!(
+                "{MAP_FILE} is larger than {}, the most a table may be",
+                ew_l10n::render::size_words(ew_checks::messages::DEFAULT_LANGUAGE, limits.max_file_bytes)
+            ));
         }
         let text = std::fs::read_to_string(&path).map_err(|e| format!("{MAP_FILE}: {e}"))?;
         let bytes = text.strip_prefix('\u{feff}').unwrap_or(&text).as_bytes();
@@ -1583,7 +1586,10 @@ impl Said for TablesError {
                 format!("the directory holds more than {limit} CSV files; nothing was imported")
             }
             TablesError::TooLarge { limit } => {
-                format!("the CSV files are larger than {limit} bytes together; nothing was imported")
+                format!(
+                    "the CSV files are larger than {} together; nothing was imported",
+                    ew_l10n::render::size_words(lang, *limit)
+                )
             }
             TablesError::Unreadable { file, error } => format!("{file}: {error}; nothing was imported"),
             TablesError::Library(e) => format!("starter content: {e}"),
