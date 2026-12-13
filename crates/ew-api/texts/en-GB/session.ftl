@@ -6,7 +6,12 @@
 # arguments, always strings. The source language and the fallback of every other.
 
 error-part-length = “{ $p0 }” is not a length: give millimetres, as 45 or 22.5.
-error-part-hole-incomplete = Hole { $p0 } needs its X, its Y, its kind and its size.
+error-part-hole-incomplete = Hole { $p0 } needs { $p1 }.
+part-hole-cell-x = its X
+part-hole-cell-y = its Y
+part-hole-cell-kind = its kind
+part-hole-cell-size = its size
+part-hole-and = {" and "}
 error-part-cell-needed = Row { $p0 } needs a value here: only a value that may stay empty can be left out.
 error-parts-written-partly = { $p0 } saved; { $p1 } not saved, as their library could not be written: { $p2 }
 error-part-gland-incomplete = A gland needs its thread and the smallest and largest cable it seals.

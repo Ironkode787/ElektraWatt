@@ -953,3 +953,55 @@ fn listed_under_is_written_only_as_the_person_names_it() {
     let d = s.part_draft(copy_of(&s, "OWN-K-1")).expect("its sheet");
     assert_eq!(d.text("category"), "Contactor/Power/Main");
 }
+
+/// A hole's row that lacks cells is refused in words that name only the cells it lacks, in each language: the kind and
+/// the size where the place was typed, the size alone once the kind is, the place and the kind where only a size was.
+#[test]
+fn a_hole_row_names_only_the_cells_it_lacks() {
+    let mut s = common::sample();
+    let mut d = s.new_part_draft().expect("a new part");
+    d.to_library = false;
+    for (f, v) in [
+        ("manufacturer", "Acme"),
+        ("part_number", "OWN-HOLES"),
+        ("mech.width", "100"),
+        ("mech.height", "100"),
+        ("mech.mount_kind", "door_cutout"),
+    ] {
+        s.set_draft_field(&mut d, f, v).expect(f);
+    }
+    assert!(d.add_table_row("mech.holes"));
+    let said = |s: &mut Session, d: &ew_api::PartSheet| match s.new_part_command(d) {
+        Err(PartDraftError::Field(m)) => ["en-GB", "nl-NL"]
+            .map(|lang| ew_api::catalogue().text_or_english(&m.text, lang)),
+        other => panic!("refused in words: {:?}", other.map(|_| ())),
+    };
+    for (f, v) in [("mech.holes[0].x", "20"), ("mech.holes[0].y", "20")] {
+        s.set_draft_field(&mut d, f, v).expect(f);
+    }
+    assert_eq!(
+        said(&mut s, &d),
+        [
+            "Hole 1 needs its kind and its size.",
+            "Gat 1 heeft zijn soort en zijn maat nodig."
+        ]
+    );
+    s.set_draft_field(&mut d, "mech.holes[0].hole.kind", "fixing")
+        .expect("a kind");
+    assert_eq!(
+        said(&mut s, &d),
+        ["Hole 1 needs its size.", "Gat 1 heeft zijn maat nodig."]
+    );
+    s.set_draft_field(&mut d, "mech.holes[0].hole.size", "M3")
+        .expect("a screw");
+    assert!(d.add_table_row("mech.holes"));
+    s.set_draft_field(&mut d, "mech.holes[1].hole.size", "M3")
+        .expect("a size typed first");
+    assert_eq!(
+        said(&mut s, &d),
+        [
+            "Hole 2 needs its X, its Y and its kind.",
+            "Gat 2 heeft zijn X, zijn Y en zijn soort nodig."
+        ]
+    );
+}

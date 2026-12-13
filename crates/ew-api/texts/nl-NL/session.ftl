@@ -7,7 +7,12 @@
 # caps, identifiers and units are not translated.
 
 error-part-length = “{ $p0 }” is geen lengte: geef millimeters, zoals 45 of 22,5.
-error-part-hole-incomplete = Gat { $p0 } heeft zijn X, zijn Y, zijn soort en zijn maat nodig.
+error-part-hole-incomplete = Gat { $p0 } heeft { $p1 } nodig.
+part-hole-cell-x = zijn X
+part-hole-cell-y = zijn Y
+part-hole-cell-kind = zijn soort
+part-hole-cell-size = zijn maat
+part-hole-and = {" en "}
 error-part-cell-needed = Rij { $p0 } heeft hier een waarde nodig: alleen een waarde die leeg mag blijven kan worden weggelaten.
 error-parts-written-partly = { $p0 } opgeslagen; { $p1 } niet opgeslagen, omdat hun bibliotheek niet geschreven kon worden: { $p2 }
 error-part-gland-incomplete = Een wartel heeft zijn schroefdraad nodig en de kleinste en grootste kabel die hij afdicht.

@@ -623,6 +623,37 @@ fn hole_texts(t: &DraftTable, row: usize) -> Option<(String, String)> {
     Some((text(HOLE_KIND)?, text(HOLE_SIZE)?))
 }
 
+/// What row `row` of a table with a hole lacks, in words that name only the cells it left empty (its X, its Y, its kind,
+/// its size, in the language that reads them), on the first of them.
+fn hole_incomplete(d: &DraftTable, row: usize, texts: &[String], first: usize) -> DraftMessage {
+    let word = |member: &str| match member {
+        "x" => key!("part-hole-cell-x"),
+        "y" => key!("part-hole-cell-y"),
+        HOLE_KIND => key!("part-hole-cell-kind"),
+        // The columns of a hole's table are those four ([`declared_tables`]).
+        _ => key!("part-hole-cell-size"),
+    };
+    let missing = d
+        .columns
+        .iter()
+        .zip(texts)
+        .filter(|(_, text)| text.trim().is_empty())
+        .map(|((member, _), _)| crate::TextArg::Text(crate::keyed(word(member), Vec::new())))
+        .collect();
+    let comma = crate::Text::bare(crate::TextArg::Plain(", ".to_owned()));
+    let and = crate::keyed(key!("part-hole-and"), Vec::new());
+    said(
+        &format!("{}[{row}].{}", d.path, d.columns[first].0),
+        crate::keyed(
+            key!("error-part-hole-incomplete"),
+            vec![
+                crate::TextArg::from((row + 1).to_string().as_str()),
+                crate::TextArg::List(ew_l10n::List::new(missing, comma, and)),
+            ],
+        ),
+    )
+}
+
 /// The hole of a row's kind and size texts; `None` while either is empty (Save asks for both); the size's message,
 /// in words, on `field` where it does not read for its kind.
 fn hole_of(field: &str, kind: &str, size: &str) -> Result<Option<Hole>, DraftMessage> {
@@ -1118,11 +1149,7 @@ impl Session {
                 // A hole's row, new or changed, gives every cell; its kind and size are written together.
                 if d.hole && opened != Some(texts) {
                     if let Some(c) = texts.iter().position(|x| x.trim().is_empty()) {
-                        return Err(PartDraftError::Field(message(
-                            &format!("{}[{i}].{}", d.path, d.columns[c].0),
-                            key!("error-part-hole-incomplete"),
-                            &[&(i + 1).to_string()],
-                        )));
+                        return Err(PartDraftError::Field(hole_incomplete(d, i, texts, c)));
                     }
                     let (kind, size) = hole_texts(d, i).unwrap_or_default();
                     let hole = hole_of(&format!("{}[{i}].{HOLE_SIZE}", d.path), &kind, &size)

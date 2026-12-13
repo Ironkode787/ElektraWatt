@@ -49,6 +49,26 @@ fn cases() -> Vec<Case> {
     );
     let mut accessories = identity("DEV-ACC");
     accessories.push(("accessories[27].part".to_owned(), "NOPE-X".to_owned()));
+    // A front with 28 holes, the last given its place and no kind and no size: the row that lacks two cells.
+    let mut holes = identity("DEV-HOLES");
+    for (f, v) in [("mech.width", "1000"), ("mech.height", "1000")] {
+        holes.push((f.to_owned(), v.to_owned()));
+    }
+    for i in 0..27 {
+        for (cell, v) in [("x", format!("{}", 20 + 30 * i)), ("y", "50".to_owned()), ("hole.kind", "fixing".to_owned()), ("hole.size", "M3".to_owned())] {
+            holes.push((format!("mech.holes[{i}].{cell}"), v));
+        }
+    }
+    holes.extend([
+        ("mech.holes[27].x".to_owned(), "40".to_owned()),
+        ("mech.holes[27].y".to_owned(), "15".to_owned()),
+    ]);
+    // A part drawn as 28 pieces, a contact each, the last one's first pin typed as two.
+    let mut pieces = identity("DEV-PINS");
+    for i in 0..28 {
+        pieces.push((format!("pieces[{i}].what"), "ew.fn.contact-no".to_owned()));
+    }
+    pieces.push(("pieces[27].pins[0]".to_owned(), "1 2".to_owned()));
     vec![
         Case {
             name: "a core's colour, in the cores of a 24-core cable",
@@ -65,6 +85,22 @@ fn cases() -> Vec<Case> {
             rows: Some(("accessories", 28)),
             words: "NOPE-X",
             cell: "Comes with 28".to_owned(),
+        },
+        Case {
+            name: "a hole's kind, in the holes of a front of 28",
+            start: "device",
+            fields: holes,
+            rows: Some(("mech.holes", 28)),
+            words: "needs its kind and its size",
+            cell: "Kind 28".to_owned(),
+        },
+        Case {
+            name: "a pin's cell, in the pieces of a part drawn from 28",
+            start: "device",
+            fields: pieces,
+            rows: Some(("pieces", 28)),
+            words: "names more than one pin",
+            cell: "Pin 1 of piece 28".to_owned(),
         },
     ]
 }
