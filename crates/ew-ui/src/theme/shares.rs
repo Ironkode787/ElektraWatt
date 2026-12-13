@@ -29,7 +29,7 @@ pub(crate) const PALETTE_SHARE: f32 = 0.4;
 
 /// The share of the window's height the result list takes once that is more than ten rows: ten rows at the
 /// 800-px floor, more in a taller window.
-pub(crate) const PART_LIST_SHARE: f32 = 0.35;
+pub(crate) const PART_LIST_SHARE: f32 = 0.5;
 
 /// The share of the window's height the list may take before it scrolls (doc 16a §2: a list dialog fits its content
 /// up to a share of the window, so it grows at 1920 × 1080).

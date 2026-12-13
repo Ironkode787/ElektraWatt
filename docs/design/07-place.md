@@ -37,7 +37,8 @@ At 2560 × 1440 the list is 420 px and shows more rows, the sheet stands in two 
 in view whole, and the pictures are larger; nothing is stretched.
 
 **The command bar** has two tabs. **Part**: Back; New part, Like this, New symbol; Import, Export; Make my own, Keep
-in my parts, Replace (§5.11); Remove; and at the right end Discard and the next step, Save. **Drawing**: To the part; Select, Line,
+in my parts, Replace (§5.11: it acts on the open part and is greyed with "No part is open in Parts." while none is);
+Remove; and at the right end Discard and the next step, Save. **Drawing**: To the part; Select, Line,
 Rectangle, Circle, More shapes, Text; Pin, Text field, Other marks; the drawing grid and Snap; Test on a page; and
 the next step: Done, or for a drawing that was opened from a page, Save and place on that page (§5.6). Drawing is greyed with its reason while nothing is being drawn. No button is hidden or moves by
 state: one that cannot run stands greyed and says why.
@@ -675,7 +676,10 @@ recently used parts are scopes beside All, In this project and My parts.
    instead** (the same `part.assign` mode `append`): an auxiliary block is added, never put in the main switch's
    place by mistake.
 2. **On the layout,** for each placement of the devices: that nothing moves ("It stands where -102F1 stands"), or
-   what does. A part of another width keeps the edge towards the rail's start; a wider one moves the items after
+   what does. A terminal has no placement of its own: it stands on the plate through its strip, so the placement of
+   its strip is its place, and the items on that rail that move when the strip grows are named (Replace in this
+   project on a terminal part moves the rail; the take-it-off-the-rail choice below is for a device placed itself).
+   A part of another width keeps the edge towards the rail's start; a wider one moves the items after
    it along the rail by the difference, as a growing strip does ([12](12-placement-pages.md) §3.5), and the line
    names them and what the rail keeps free ("It is 18 mm wider. Strip -X1021, -103Q1 and -103F1 move 18 mm along
    rail 1. Rail 1 keeps 43 mm free at its end"); several devices of one rail replaced in one step push in the rail's

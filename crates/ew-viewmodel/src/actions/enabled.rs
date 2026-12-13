@@ -1453,22 +1453,19 @@ pub(super) fn part_dialog_open(m: &Whole) -> Result<(), Text> {
     }
 }
 
-/// Replace part… and Replace in this project… (doc 07 §5.11): a project open and writable; in Parts on a part, one this
-/// project uses; else a device selected, as Choose part… takes it.
+/// Replace part… and Replace in this project… (doc 07 §5.11): a project open and writable; in Parts on the part open
+/// there, one this project uses (with none open it says so, as Remove does: Parts' window has no device to take instead);
+/// else a device selected, as Choose part… takes it.
 pub(super) fn part_replaceable(m: &Whole) -> Result<(), Text> {
     if m.project_session().is_none() {
         return Err(key!("reason-no-project").into());
     }
     writable(m)?;
-    if let Some(open) = m
-        .lens::<parts::State>()
-        .parts_place()
-        .and_then(|p| p.sheet.as_ref())
-    {
-        return if open.used_by.is_empty() {
-            Err(key!("reason-part-unused-here").into())
-        } else {
-            Ok(())
+    if let Some(place) = m.lens::<parts::State>().parts_place() {
+        return match place.sheet.as_ref() {
+            None => Err(key!("reason-no-part-open").into()),
+            Some(open) if open.used_by.is_empty() => Err(key!("reason-part-unused-here").into()),
+            Some(_) => Ok(()),
         };
     }
     Ok(())

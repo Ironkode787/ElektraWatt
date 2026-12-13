@@ -881,6 +881,74 @@ fn the_parts_panels_row_offers_replace_in_this_project() {
     s.shutdown();
 }
 
+/// Replace on Parts' toolbar acts on the part open there. With none open it is greyed and says so (it was enabled and
+/// answered with the drawing's "Select a device, a terminal or a part cell first"); with a part this project uses
+/// open it opens the dialog for every device that uses it.
+#[test]
+fn parts_replace_with_no_part_open_says_so() {
+    let tmp = Tmp::new("part-sel-replace-none");
+    let mut s = writable(&tmp);
+    done(&mut s, "parts.open", json!({}));
+    let replace = ew_viewmodel::actions::find("part.replace").expect("the action");
+    let why = replace.enabled_now(&s).expect_err("no part is open");
+    assert_eq!(
+        ew_viewmodel::strings::render(&why),
+        ew_viewmodel::strings::text(ew_viewmodel::key!("reason-no-part-open"))
+    );
+    done(&mut s, "parts.open", json!({"part": "EW-GEN-MCB-1"}));
+    assert!(replace.enabled_now(&s).is_ok());
+    done(&mut s, "part.replace", json!({}));
+    let Some(Dialog::Parts(PartsDialog::PartChoose(c))) = s.dialog() else {
+        panic!("the part dialog: {:?}", s.dialog());
+    };
+    let ew_api::PartTarget::Devices { devices, .. } = &c.target else {
+        panic!("devices: {:?}", c.target);
+    };
+    assert!(!devices.is_empty(), "every device that uses the open part");
+    s.shutdown();
+}
+
+/// Replace in this project: a part that fits some of the devices only does not say "It can stand there" over "Does not fit
+/// 7 of 17": the right side says it can stand in some of them and why not in the others, with the warning mark.
+#[test]
+fn a_part_that_fits_some_of_the_devices_says_only_some() {
+    let tmp = Tmp::new("part-sel-fits-some");
+    let mut s = writable(&tmp);
+    // His own terminal from the starter one, its clamps taking up to 1.5 mm²: the 2.5 mm² wires of the mains terminals
+    // do not fit it, the control wires do.
+    done(&mut s, "parts.open", json!({"part": "EW-GEN-TRM-1"}));
+    done(&mut s, "parts.own", json!({}));
+    for (field, value) in [
+        ("manufacturer", "Example"),
+        ("part_number", "OWN-TRM-1.5"),
+        ("cp_pattern[0].csa_max", "1.5"),
+        ("cp_pattern[1].csa_max", "1.5"),
+    ] {
+        done(&mut s, "parts.field", json!({"field": field, "value": value}));
+    }
+    done(&mut s, "parts.save", json!({}));
+    done(&mut s, "parts.open", json!({"part": "EW-GEN-TRM-1"}));
+    done(&mut s, "part.replace", json!({}));
+    let Some(Dialog::Parts(PartsDialog::PartChoose(c))) = s.dialog() else {
+        panic!("the part dialog: {:?}", s.dialog());
+    };
+    let at = c
+        .offers
+        .iter()
+        .position(|o| o.part_number == "OWN-TRM-1.5")
+        .expect("the part is offered: it fits some of the devices");
+    assert!(c.offers[at].stands, "it can stand where it fits");
+    let why = c.misfit(at).expect("and does not fit the others");
+    let w = s.part_replace_words(at).expect("what follows");
+    assert!(!w.stands.0, "{:?}", w.stands);
+    assert!(
+        w.stands.1.starts_with("It can stand in only some of them.") && w.stands.1.contains(&why),
+        "{:?}",
+        w.stands
+    );
+    s.shutdown();
+}
+
 /// The menu beside a part use's Part row names what its entry does, Replace part…, as the dialog it opens ("Another
 /// part for …") and the command do. It read "Edit".
 #[test]

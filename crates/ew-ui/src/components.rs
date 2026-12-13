@@ -398,6 +398,23 @@ pub(crate) fn link(ui: &mut Ui, link: egui::Link) -> Response {
     response
 }
 
+/// Makes the scroll bars of `ui` show on the panel: egui's thin bars, on show while dormant, their handle in the
+/// control border colour at rest (3:1 on the panel in both themes) and in the secondary text colour under the pointer
+/// and while dragged, `bar_outer_margin` from the edge. The theme's widget fill is the panel's, so a bar in it is
+/// invisible, and a text cut at the foot of a scroll area then says nothing of what is below it.
+pub(crate) fn visible_scroll_bars(ui: &mut Ui, t: &Tokens, bar_outer_margin: f32) {
+    ui.spacing_mut().scroll = egui::style::ScrollStyle {
+        foreground_color: true,
+        dormant_background_opacity: 0.0,
+        bar_outer_margin,
+        ..egui::style::ScrollStyle::thin()
+    };
+    let w = &mut ui.visuals_mut().widgets;
+    w.inactive.fg_stroke.color = t.border_control.color32();
+    w.hovered.fg_stroke.color = t.text_secondary.color32();
+    w.active.fg_stroke.color = t.text_secondary.color32();
+}
+
 /// A button of `kind` labelled `label`, `size.control` high, `radius.md`; `min_width` is 72 px in dialogs (0
 /// elsewhere). A button with a `refusal` is greyed with it as its tooltip (doc 16a §6.1), so none is greyed without
 /// saying why; disabled buttons keep their place.

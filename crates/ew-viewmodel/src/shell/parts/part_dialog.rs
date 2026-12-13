@@ -231,10 +231,12 @@ impl Area<State> {
             .adds()
             .then(|| self.add_words(&c.target, &offer.pick, &tag))
             .flatten();
-        let stands = match c.cannot_stand(i) {
+        let stands = match (c.cannot_stand(i), c.misfit(i)) {
             _ if let Some(words) = added => (true, words),
-            Some(said) => (false, said),
-            None => (
+            (Some(said), _) => (false, said),
+            // It fits some of the devices only: "It can stand there" would be said over "Does not fit 8 of 17".
+            (None, Some(why)) => (false, strings::format(key!("part-replace-stands-some"), &[&why])),
+            (None, None) => (
                 true,
                 strings::format(
                     match offer.fit {

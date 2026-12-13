@@ -358,9 +358,12 @@ fn audit_replace(
         said_leave == left,
         &left,
     );
+    // Taking the device off its rail instead is offered where the others move and the device is placed itself (a terminal
+    // stands on the plate through its strip, whose growth pushes whatever is chosen).
+    let placed_itself = (before.places.values()).any(|(tag, _, _)| ours_tags.contains(tag));
     a.says(
         format!("others move: {}", plan.crowded),
-        plan.crowded == !moved_others.is_empty(),
+        plan.crowded == (placed_itself && !moved_others.is_empty()),
         &moved_others,
     );
     // Where the rail cannot make room: by how much the part is wider, and what the rail has free after it (its last
@@ -733,6 +736,36 @@ fn the_part_dialog_says_what_replacing_a_part_does() {
     }
     audits.push(two_on_one_rail(&fresh, false));
     audits.push(two_on_one_rail(&fresh, true));
+    verdict(audits);
+}
+
+/// Replace in this project on the starter terminal: every device that uses it (its blue variant's terminal too) by a part
+/// of his own, wider (6.2 mm for 5.2), and one that brings no end plate. A terminal stands on the plate through its
+/// strip, so what the preview says of the layout is read at the strips' placements: the others on their rails move when
+/// a strip grows (the dialog said "Nothing on the layout moves" and then the whole rail was packed anew), and the
+/// parts list rows that change say the end plates that come or go.
+#[test]
+fn the_part_dialog_says_what_replacing_every_terminal_does() {
+    let mut audits = Vec::new();
+    for (case, own, edit) in [
+        (
+            "wider",
+            "OWN-TRM-6.2",
+            (|d: &mut Value| d["mech"]["width"] = json!(6_200_000)) as fn(&mut Value),
+        ),
+        ("no end plate comes with it", "OWN-TRM-BARE", |d: &mut Value| {
+            d["accessories"] = json!([]);
+        }),
+    ] {
+        let mut s = common::sample();
+        let (_, doc) = own_part(&s, "EW-GEN-TRM-1", own, edit);
+        embed(&mut s, vec![doc]);
+        let from = held(&s, "EW-GEN-TRM-1");
+        let devices: Vec<Uuid> = s.part_users(from).into_iter().map(|(d, _)| d).collect();
+        assert!(devices.len() > 1, "the sample's terminals use it");
+        let pick = PartPick::Held(held(&s, own));
+        audits.push(audit_replace(&mut s, case, &devices, from, &pick, false));
+    }
     verdict(audits);
 }
 

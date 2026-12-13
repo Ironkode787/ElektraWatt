@@ -282,7 +282,10 @@ impl Session {
             .collect();
         let drawn = self.drawn_change(&q, &after, first);
         let (moves, leaving, layout) = layout_changes(&q, &after, devices);
-        let crowded = !moves.is_empty();
+        // Taking the device off its rail instead is the choice of a device placed itself: a terminal has no placement
+        // of its own, its strip grows and pushes whatever the choice.
+        let own_placed = (q.table::<Placement>().iter()).any(|(_, p)| devices.contains(&p.device.as_uuid()));
+        let crowded = !moves.is_empty() && own_placed;
         // Where the rail cannot make room, the command's own notice says by how much and why. A part added and the names
         // its pins take are said by the add plan ([`Session::add_plan`]), not among the wires.
         let (rail, mut wires): (Vec<crate::Text>, Vec<crate::Text>) = (preview.outcome().notices.iter())
@@ -451,13 +454,24 @@ type LayoutChanges = (Vec<(Id<Device>, i128)>, Vec<Id<Device>>, Vec<crate::Text>
 
 /// What a change from `before` to `after` does on the layout around the `devices`' placements: each other item of their
 /// rails that moves, by how much; each device of theirs whose placement leaves its rail or its face; and those in
-/// words, with a placement on a face itself (a door, a side) that keeps its place said by the face.
+/// words, with a placement on a face itself (a door, a side) that keeps its place said by the face. A terminal stands on
+/// the plate through its strip: the placement of its strip is its place, so the others on that rail are those it moves.
 fn layout_changes(before: &ew_derive::Q, after: &ew_derive::Q, devices: &[ew_ids::Uuid]) -> LayoutChanges {
     let ours = |d: Id<Device>| devices.contains(&d.as_uuid());
+    let homes: Vec<Id<Device>> = devices
+        .iter()
+        .map(|d| {
+            let d = Id::from_uuid(*d);
+            (before.devices().get(d))
+                .and_then(|x| x.aspects.terminal.as_ref().map(|t| t.strip))
+                .unwrap_or(d)
+        })
+        .collect();
+    let at_home = |d: Id<Device>| homes.contains(&d);
     let was = before.table::<Placement>();
     let now = after.table::<Placement>();
     let rails: Vec<_> = (was.iter())
-        .filter(|(_, p)| ours(p.device))
+        .filter(|(_, p)| at_home(p.device))
         .filter_map(|(_, p)| match p.carrier {
             CarrierRef::Carrier(c) => Some(c),
             _ => None,
@@ -467,7 +481,7 @@ fn layout_changes(before: &ew_derive::Q, after: &ew_derive::Q, devices: &[ew_ids
     let mut moved: Vec<(Id<Device>, i128)> = Vec::new();
     let mut leaving: Vec<Id<Device>> = Vec::new();
     // A placement of theirs on a face itself: it keeps its corner, said by the face a person looks at.
-    for (id, p) in was.iter().filter(|(_, p)| ours(p.device)) {
+    for (id, p) in was.iter().filter(|(_, p)| at_home(p.device)) {
         if let CarrierRef::Surface(face) = p.carrier {
             let tag = ew_derive::short_tag(before, p.device);
             if now.get(id).is_some() {
@@ -494,7 +508,7 @@ fn layout_changes(before: &ew_derive::Q, after: &ew_derive::Q, devices: &[ew_ids
             continue;
         }
         match now.get(id) {
-            None if ours(p.device) => {
+            None if at_home(p.device) => {
                 leaving.push(p.device);
                 out.push(text!(
                     "replace-leaves-rail",

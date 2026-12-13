@@ -202,6 +202,9 @@ pub(crate) fn chooser(
             egui::Layout::top_down(egui::Align::Min),
             |ui| {
                 ui.set_width(pane);
+                // What follows is often longer than the list is high (a parts list row is four lines): its bar shows, so
+                // that a line cut at the foot says there is more under it.
+                crate::components::visible_scroll_bars(ui, &t, 0.0);
                 // As high as the list whatever the row says, so that the dialog holds still as the cursor moves.
                 ScrollArea::vertical()
                     .id_salt("part-replace-scroll")

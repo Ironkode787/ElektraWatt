@@ -289,16 +289,8 @@ impl TableUi {
             // `color.border.control` (3:1 on the panel in both themes) and `color.text.secondary` under the pointer
             // and while dragged. The grid's own texts are painted with explicit colours, so nothing else changes.
             // The bars sit inside the focus ring (inset `RING_INSET`, `focus_width` wide), not on it.
-            ui.spacing_mut().scroll = egui::style::ScrollStyle {
-                foreground_color: true,
-                dormant_background_opacity: 0.0,
-                bar_outer_margin: RING_INSET + tokens.focus_width,
-                ..egui::style::ScrollStyle::thin()
-            };
+            crate::components::visible_scroll_bars(ui, &tokens, RING_INSET + tokens.focus_width);
             let w = &mut ui.visuals_mut().widgets;
-            w.inactive.fg_stroke.color = tokens.border_control.color32();
-            w.hovered.fg_stroke.color = tokens.text_secondary.color32();
-            w.active.fg_stroke.color = tokens.text_secondary.color32();
             w.noninteractive.bg_stroke = egui::Stroke::NONE;
             w.hovered.bg_stroke = theme::stroke(tokens.border_width, tokens.accent);
             w.active.bg_stroke = theme::stroke(tokens.border_width, tokens.accent);

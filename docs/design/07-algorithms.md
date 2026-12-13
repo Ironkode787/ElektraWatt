@@ -142,7 +142,9 @@ hand, "its function is not the device's"), a pin it lacks ("It has no pin 4; -10
 wired"), a clamp's size ("Its clamp 2 takes 0.5 to 1.5 mm²; wire 102.1 is 2.5 mm²"). For several devices (a
 strip's terminals without a part, a selection of several) an offer fits when it fits every one; where it does not,
 its reason says for how many and names the first it does not fit ("Does not fit 3 of 12; -X1:4: Its clamp 1 takes
-0.5 to 1.5 mm²; wire 7 is 2.5 mm²"). The dialog lists the offers that fit, and the others on request, greyed, each
+0.5 to 1.5 mm²; wire 7 is 2.5 mm²"); an offer that fits some of the devices only stands, and the dialog's right side
+says so ("It can stand in only some of them." with that reason, marked), never "It can stand there" over it. The
+dialog lists the offers that fit, and the others on request, greyed, each
 with its reason (§5.11); where the device has no function to fit yet, every part is offered. The fit says what can
 stand at the device on the schematic; what follows for the cabinet (a wider part on its rail, another way of
 mounting) is no misfit: it is shown with the offer and made by the Replace (§5.11). The fit reads
