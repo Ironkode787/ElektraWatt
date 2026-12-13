@@ -2504,10 +2504,10 @@ fn terminal_with_its_supply_undrawn(session: &mut Session) -> BTreeSet<String> {
 
 /// The placing law ([`arms::placed_and_seated`]) on made-up results of a placing of seed 17's shape: the arm's placing
 /// of a function of a valve the terminal holds passes, and the law refuses each drawing the seating never makes (doc
-/// 11 §3.2: once, on the first box's page, a valve in a cell or the supply): the seated supply drawn twice, a second
-/// representation of the placed function in the box, the seated supply on the page of a box that is not the
-/// terminal's first, a function of the valve besides its valve function (a copy of the placed one with a higher ID, as a
-/// coil is) seated, and the terminal's main function drawn there again.
+/// 11 §3.2: once, on the first box's page, a valve in a cell or the supply): the seated supply drawn twice, the placed
+/// function drawn in the box instead of on the page it was placed on, the seated supply on the page of a box that is
+/// not the terminal's first, a function of the valve besides its valve function (a copy of the placed one with a higher
+/// ID, as a coil is) seated, and the terminal's main function drawn there again.
 #[test]
 fn the_placing_law_refuses_what_the_seating_never_draws() {
     use ew_model::{AnyRow, Op};
@@ -2591,17 +2591,21 @@ fn the_placing_law_refuses_what_the_seating_never_draws() {
             ),
         ),
         (
-            "a second representation of the placed function in the box",
+            "the placed function drawn in the box instead of on the page it was placed on",
             before.clone(),
-            with(
-                &after,
-                vec![AnyRow::of(Representation {
-                    id: fresh(2),
-                    page: seated.page,
-                    pos: seated.pos,
-                    ..placed.clone()
-                })],
-            ),
+            after
+                .apply_unchecked(
+                    &[Op::update(
+                        AnyRow::of(placed.clone()),
+                        AnyRow::of(Representation {
+                            page: seated.page,
+                            pos: seated.pos,
+                            ..placed.clone()
+                        }),
+                    )],
+                    after.rev().next(),
+                )
+                .expect("the placed representation moves"),
         ),
         (
             "the seated supply on a box's page that is not the terminal's first",
