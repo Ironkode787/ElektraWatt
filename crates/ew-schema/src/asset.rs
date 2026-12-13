@@ -88,6 +88,19 @@ impl AssetFormat {
         }
     }
 
+    /// The format's name as a person writes it ("PNG", "JPEG"), the same in every language: the word of a refusal.
+    pub const fn name(self) -> &'static str {
+        match self {
+            AssetFormat::Svg => "SVG",
+            AssetFormat::Png => "PNG",
+            AssetFormat::Jpeg => "JPEG",
+            AssetFormat::Pdf => "PDF",
+            AssetFormat::Dxf => "DXF",
+            AssetFormat::Ttf => "TrueType",
+            AssetFormat::Otf => "OpenType",
+        }
+    }
+
     /// The format of a file extension (`svg`, `png`, `jpg`, `pdf`, `dxf`, `ttf`, `otf`); `None` for any other.
     pub fn from_ext(ext: &str) -> Option<AssetFormat> {
         match ext {
@@ -189,7 +202,7 @@ impl fmt::Display for AssetError {
             AssetError::TooLarge { format, len, limit } => write!(
                 f,
                 "the {} file has {len} bytes, more than the limit of {limit}",
-                format.ext()
+                format.name()
             ),
             AssetError::TooManyNodes => write!(f, "the SVG file has more than {MAX_SVG_NODES} elements"),
             AssetError::TooManyPixels {
@@ -200,9 +213,9 @@ impl fmt::Display for AssetError {
                 f,
                 "the {} image is {width} × {height} pixels, more than a drawing can show (at most \
                  {MAX_RASTER_PIXELS} pixels and 65535 on a side); scale it down and add it again",
-                format.ext()
+                format.name()
             ),
-            AssetError::Damaged(format) => write!(f, "the {} header is damaged or cut short", format.ext()),
+            AssetError::Damaged(format) => write!(f, "the {} header is damaged or cut short", format.name()),
             AssetError::Base64 => f.write_str("not base64 text (standard alphabet, padded)"),
             // The words and the advice are the application's (`ew_commands::asset_error_text`); a log names the
             // hazard.
@@ -727,7 +740,7 @@ mod tests {
         );
         assert_eq!(
             refused.to_string(),
-            "the png image is 65536 × 32768 pixels, more than a drawing can show (at most 16777216 pixels and 65535 \
+            "the PNG image is 65536 × 32768 pixels, more than a drawing can show (at most 16777216 pixels and 65535 \
              on a side); scale it down and add it again"
         );
         assert_eq!(gate(&png(4096, 4096)), Ok((AssetFormat::Png, Some((4096, 4096)))));

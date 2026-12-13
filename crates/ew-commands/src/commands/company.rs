@@ -141,7 +141,7 @@ impl Command for SetCompany {
                 if reference.format.is_raster() {
                     outcome.notices.push(text!(
                         "notice-company-logo-raster",
-                        reference.format.ext().to_uppercase()
+                        reference.format.name()
                     ));
                 }
                 let value = serde_json::to_value(reference).map_err(|e| {

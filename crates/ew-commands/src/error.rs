@@ -728,7 +728,7 @@ pub fn asset_error_text(e: &ew_schema::AssetError) -> Text {
         E::UnknownFormat => text!("refusal-asset-unknown-format"),
         E::TooLarge { format, limit, .. } => text!(
             "refusal-asset-too-large",
-            format.ext(),
+            format.name(),
             ew_l10n::TextArg::Size(*limit as u64)
         ),
         E::TooManyNodes => text!(
@@ -741,14 +741,14 @@ pub fn asset_error_text(e: &ew_schema::AssetError) -> Text {
             height,
         } => text!(
             "refusal-asset-too-many-pixels",
-            format.ext(),
+            format.name(),
             ew_l10n::TextArg::Count(u64::from(*width)),
             ew_l10n::TextArg::Count(u64::from(*height)),
             ew_l10n::TextArg::Count(ew_schema::MAX_RASTER_PIXELS),
             // The side the gate allows: 65535 pixels.
             ew_l10n::TextArg::Count(u64::from(u16::MAX))
         ),
-        E::Damaged(format) => text!("refusal-asset-damaged", format.ext()),
+        E::Damaged(format) => text!("refusal-asset-damaged", format.name()),
         E::Base64 => text!("refusal-asset-base64"),
         E::UnsafeSvg(h) => {
             let found = match h {
@@ -809,6 +809,30 @@ mod tests {
         let errors = vec![E::UnknownFormat, E::TooManyNodes, E::Damaged(F::Png), E::Base64];
         for e in &errors {
             assert_eq!(asset_error_text(e).english(), e.to_string());
+        }
+    }
+
+    /// A picture refusal names the picture's format by its name ("PNG", "JPEG"), never by its file extension.
+    #[test]
+    fn a_picture_refusal_names_its_format() {
+        use ew_schema::{AssetError as E, AssetFormat as F};
+        for format in [F::Png, F::Jpeg, F::Svg] {
+            for e in [
+                E::Damaged(format),
+                E::TooLarge {
+                    format,
+                    len: 9,
+                    limit: 8,
+                },
+                E::TooManyPixels {
+                    format,
+                    width: 70_000,
+                    height: 2,
+                },
+            ] {
+                let said = asset_error_text(&e).english();
+                assert!(said.contains(&format!(" {} ", format.name())), "{said}");
+            }
         }
     }
 

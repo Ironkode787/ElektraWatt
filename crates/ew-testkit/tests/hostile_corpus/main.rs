@@ -533,7 +533,7 @@ fn raster_assets() {
             // The gate refuses a declared size over the decode limit, in words.
             (
                 "png-2-31-pixels.png",
-                "the png image is 65536 × 32768 pixels, more than a drawing can show (at most 16777216 pixels and \
+                "the PNG image is 65536 × 32768 pixels, more than a drawing can show (at most 16777216 pixels and \
                  65535 on a side); scale it down and add it again",
             ),
         ],

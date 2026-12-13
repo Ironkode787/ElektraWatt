@@ -776,7 +776,7 @@ fn company_logo_row(q: &Q, built: &mut Vec<Built>) {
     let Some(logo) = ew_schema::company_logo(&q.project().extra, |_| None) else {
         return;
     };
-    let text = logo.format.ext().to_uppercase();
+    let text = logo.format.name().to_owned();
     let json = serde_json::to_value(logo).unwrap_or(Value::Null);
     built.push(Built {
         row: PropRow {
