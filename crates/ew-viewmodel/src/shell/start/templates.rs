@@ -595,7 +595,7 @@ impl Area<State> {
                 Outcome::Done
             }
             Err(e) => {
-                let message = strings::format(key!("new-project-other-unreadable"), &[&open_error_text(&e)]);
+                let message = strings::format(key!("templates-add-unreadable"), &[&open_error_text(&e)]);
                 d.error = Some(strings::Kept::said(message.clone()));
                 Outcome::Failed { message }
             }

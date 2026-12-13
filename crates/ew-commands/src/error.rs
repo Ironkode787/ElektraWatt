@@ -640,7 +640,7 @@ pub fn cause_text(cause: &ew_schema::Cause) -> Text {
 fn units_error_text(e: &ew_units::UnitsError) -> Text {
     use ew_units::UnitsError as U;
     match e {
-        U::IntegerOutOfRange => text!("refusal-units-integer-range"),
+        U::IntegerOutOfRange => text!("refusal-schema-integer-range"),
         U::ZeroGrid => text!("refusal-units-grid-zero"),
         U::GridTooFine => text!("refusal-units-grid-too-fine"),
         U::UnreducedGrid => text!("refusal-units-grid-unreduced"),

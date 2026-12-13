@@ -678,7 +678,6 @@ reason-no-function-text = Het apparaat heeft geen functietekst: typ die eerst in
 reason-potential-fluid = Een fluïdumaansluiting heeft geen potentiaal: het medium stel je in in de rij Medium van de persluchtaansluiting
 reason-bond-fluid = Een slang heeft geen potentiaal voor een potentiaalverbinding: selecteer een draad
 reason-cable-fluid = Een slang is geen ader van een kabel: selecteer draden
-reason-cable-select-wires = Selecteer de draden die de aders van de kabel worden
 reason-move-select-symbols = Selecteer de symbolen die verplaatst worden
 reason-rack-no-frame = De pagina heeft geen kader om het station in te tekenen
 reason-rack-which-bus-page = Het project heeft meer bustopologiepagina's: kies er een onder Op een buspagina zetten

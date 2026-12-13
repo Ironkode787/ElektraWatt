@@ -67,7 +67,10 @@ impl Command for SetWorkshopStock {
         for (i, entry) in self.stock.iter().enumerate() {
             let at = format!("/stock/{i}");
             let Some(copy) = tx.get::<LibCopy<Part>>(entry.copy) else {
-                return Err(bad(at, text!("refusal-stock-missing", entry.copy.to_string())));
+                return Err(bad(
+                    at,
+                    text!("refusal-part-edit-copy-missing", entry.copy.to_string()),
+                ));
             };
             let number = copy.item.part_number.as_str().to_owned();
             if !copy.item.kind.in_stock() {

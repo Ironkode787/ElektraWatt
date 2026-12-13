@@ -262,7 +262,7 @@ impl Command for ApplyLayout {
                     Self::NAME,
                     field,
                     text!(
-                        "refusal-layout-apply-too-many",
+                        "refusal-entries-too-many",
                         n.to_string(),
                         LAYOUT_APPLY_MAX.to_string()
                     ),

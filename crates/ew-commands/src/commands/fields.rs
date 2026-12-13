@@ -1209,7 +1209,7 @@ impl Command for SetManyFields {
                 Self::NAME,
                 "/edits",
                 text!(
-                    "refusal-fields-set-many-too-many",
+                    "refusal-entries-too-many",
                     self.edits.len().to_string(),
                     SET_MANY_MAX_EDITS.to_string()
                 ),

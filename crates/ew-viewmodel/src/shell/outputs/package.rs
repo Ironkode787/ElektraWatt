@@ -294,7 +294,7 @@ impl Area<State> {
             if label.is_empty() {
                 strings::text(key!("package-mark-none")).to_owned()
             } else {
-                strings::format(key!("package-mark"), &[label])
+                strings::format(key!("package-draft-mark"), &[label])
             }
         };
         let revision = match (&plan.revision, &plan.released_on) {

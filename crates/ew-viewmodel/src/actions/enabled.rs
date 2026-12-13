@@ -1379,7 +1379,7 @@ pub(super) fn cable_wires(m: &Whole) -> Result<(), Text> {
     // Nothing selected says what to select.
     match selection_shown(m) {
         Err(k) if k == key!("reason-nothing-selected") => {
-            return Err(key!("reason-cable-select-wires").into());
+            return Err(key!("reason-cores-no-wires").into());
         }
         other => other?,
     }

@@ -716,7 +716,6 @@ reason-no-function-text = The device has no function text: type it in Properties
 reason-potential-fluid = A fluid port has no potential: its medium is set on the air supply's Medium row
 reason-bond-fluid = A tube has no potential to bond: select a wire
 reason-cable-fluid = A tube is no core of a cable: select wires
-reason-cable-select-wires = Select the wires that become the cable's cores
 reason-move-select-symbols = Select the symbols to move
 reason-rack-no-frame = The page has no frame to draw the station in
 reason-rack-which-bus-page = The project has several bus-topology pages: choose one under Put it on a bus page
