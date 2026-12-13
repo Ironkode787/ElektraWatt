@@ -139,7 +139,11 @@ fn the_layout_page_of_create_enclosure_goes_to_its_section() {
     assert_eq!(section, Some(9), "{:?}", shown(&s));
     // The dialog named the page it makes and its section.
     let said = format!("on a new panel layout page, page {folio} in section 9;");
-    assert!(dialog.body.iter().any(|l| l.contains(&said)), "{said}: {:?}", dialog.body);
+    assert!(
+        dialog.body.iter().any(|l| l.contains(&said)),
+        "{said}: {:?}",
+        dialog.body
+    );
     s.shutdown();
 }
 
@@ -165,7 +169,11 @@ fn to_a_new_page_from_a_front_matter_page_goes_to_the_wiring_section() {
     let tmp = Tmp::new("made-page-move");
     let mut s = job(&tmp);
     done(&mut s, "page.new", json!({"folio": "5", "type": "multi_line"}));
-    assert_eq!(shown(&s), ("5".into(), None), "a schematic page of the front matter");
+    assert_eq!(
+        shown(&s),
+        ("5".into(), None),
+        "a schematic page of the front matter"
+    );
     done(
         &mut s,
         "place.pick",

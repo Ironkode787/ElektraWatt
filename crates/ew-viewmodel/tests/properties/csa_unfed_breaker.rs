@@ -135,7 +135,9 @@ fn a_colour_no_row_gives_for_want_of_a_supply_says_why() {
         .find(|(w, _)| w == "no supply")
         .unwrap_or_else(|| panic!("a colour said for want of a supply: {colours:?}"));
     assert!(
-        unfed.1.contains("no type that a row of the colour profile matches"),
+        unfed
+            .1
+            .contains("no type that a row of the colour profile matches"),
         "{}",
         unfed.1
     );

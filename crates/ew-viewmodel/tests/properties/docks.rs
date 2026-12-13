@@ -240,10 +240,18 @@ fn a_hidden_pane_gives_the_keyboard_to_the_canvas() {
     use ew_viewmodel::{actions::Context, keymap::key_contexts};
     let tmp = Tmp::new("docks-hidden-focus");
     let mut shell = tmp.sample_in(Mode::Headless, true, "102");
-    done(&mut shell, "ui.focus", json!({"area": "navigator", "kind": "pages"}));
+    done(
+        &mut shell,
+        "ui.focus",
+        json!({"area": "navigator", "kind": "pages"}),
+    );
     done(&mut shell, "rail.entry", json!({"n": 1}));
     assert!(shell.rail_collapsed());
-    assert!(matches!(shell.focus(), Some(Focus::Canvas(_))), "{:?}", shell.focus());
+    assert!(
+        matches!(shell.focus(), Some(Focus::Canvas(_))),
+        "{:?}",
+        shell.focus()
+    );
     assert!(!key_contexts(&shell).contains(&Context::Navigator));
     let (action, params) = shell.shortcut_action("table.clear");
     assert_eq!(action, "table.clear", "{params}");
@@ -251,7 +259,11 @@ fn a_hidden_pane_gives_the_keyboard_to_the_canvas() {
     done(&mut shell, "rail.entry", json!({"n": 1}));
     done(&mut shell, "ui.focus", json!({"area": "properties"}));
     done(&mut shell, "props.show", json!({"on": false}));
-    assert!(matches!(shell.focus(), Some(Focus::Canvas(_))), "{:?}", shell.focus());
+    assert!(
+        matches!(shell.focus(), Some(Focus::Canvas(_))),
+        "{:?}",
+        shell.focus()
+    );
 }
 
 /// `ui.focus {area: history}` while the panel is shown, and F6 reaches it.

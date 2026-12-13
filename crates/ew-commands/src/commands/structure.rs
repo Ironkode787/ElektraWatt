@@ -639,7 +639,11 @@ impl Command for CreateSection {
             "/structure",
             &self.structure,
         )?;
-        if tx.iter::<Section>().iter().any(|other| other.number == self.number) {
+        if tx
+            .iter::<Section>()
+            .iter()
+            .any(|other| other.number == self.number)
+        {
             return tx.reject(text!("refusal-section-number-used", self.number.to_string()));
         }
         refuse_section_range(tx, None, self.folio_range)?;

@@ -964,7 +964,9 @@ fn a_pages_section_says_it_stays_and_its_number_names_renumber() {
         other => panic!("not narrowed: {other:?}"),
     }
     match route("folio.number") {
-        EditRoute::ReadOnly(FieldReadOnly::Command { action: Some(place), .. }) => {
+        EditRoute::ReadOnly(FieldReadOnly::Command {
+            action: Some(place), ..
+        }) => {
             assert_eq!(place.english(), "Renumber pages… (Page ▸ Order)");
         }
         other => panic!("{other:?}"),

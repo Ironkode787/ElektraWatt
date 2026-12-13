@@ -488,7 +488,12 @@ mod tests {
     fn a_format_whose_tags_the_check_refuses_is_refused_with_a_tag_it_makes() {
         use crate::FormatIssue as F;
         let good = "{page}{letter}{counter}";
-        for ok in [good, "{page}-{letter}{counter}", "{letter}{page}{counter}", "A{page}{letter}{counter}"] {
+        for ok in [
+            good,
+            "{page}-{letter}{counter}",
+            "{letter}{page}{counter}",
+            "A{page}{letter}{counter}",
+        ] {
             assert_eq!(crate::format_issue(ok), None, "{ok}");
         }
         assert_eq!(
@@ -503,7 +508,12 @@ mod tests {
                 sample: "-K101.1".to_owned()
             })
         );
-        for bad in ["{page}_{letter}{counter}", "x{page}{letter}{counter}", "{page}{letter} {counter}", "{page}+{letter}{counter}"] {
+        for bad in [
+            "{page}_{letter}{counter}",
+            "x{page}{letter}{counter}",
+            "{page}{letter} {counter}",
+            "{page}+{letter}{counter}",
+        ] {
             assert!(
                 matches!(crate::format_issue(bad), Some(F::NotDesignation { .. })),
                 "{bad}"

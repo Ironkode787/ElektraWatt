@@ -357,7 +357,10 @@ fn the_policy_card_and_its_stale_rule() {
         "project.numbering",
         json!({"device_format": "{page}{letter}{counter}", "strip_format": "{letter}{page}.{counter}"}),
     );
-    assert_eq!(why, ew_viewmodel::strings::text(key!("wizard-error-format-designation")));
+    assert_eq!(
+        why,
+        ew_viewmodel::strings::text(key!("wizard-error-format-designation"))
+    );
     assert_eq!(steps(&shell), before);
     // A numbering format that renames devices shows them on the card first.
     done(
@@ -625,7 +628,11 @@ fn a_selection_moved_to_another_page_shows_there() {
         assert_ne!(shell.property_grid().sheet().unwrap().sections[0].kind, "page");
         done(&mut shell, "edit.move_to_page", json!({ "page": to }));
         done(&mut shell, "preview.apply", json!({}));
-        assert_ne!(shell.canvas().unwrap().page().folio, "102", "{to}: the page moved to shows");
+        assert_ne!(
+            shell.canvas().unwrap().page().folio,
+            "102",
+            "{to}: the page moved to shows"
+        );
         assert!(!shell.selection().items.is_empty(), "{to}");
         let sheet = shell.property_grid().sheet().expect("a sheet");
         assert_ne!(sheet.sections[0].kind, "page", "{to}: the moved symbol's sheet");

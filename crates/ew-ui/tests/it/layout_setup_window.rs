@@ -738,7 +738,10 @@ fn ctrl_a_on_the_page_goes_to_the_first_field_of_a_floating_things_card() {
         json!({"cmd": "layout.remove", "params": {"placement": p}}),
     );
     // Draw rail; Place as its key runs it on a layout page, which floats the device that waits for the door.
-    for (folio, arm, first) in [("902", "tool.rail_draw", "Start X"), ("904", "tool.place", "Centre X")] {
+    for (folio, arm, first) in [
+        ("902", "tool.rail_draw", "Start X"),
+        ("904", "tool.place", "Centre X"),
+    ] {
         dispatch(&mut h, "page.goto", json!({ "folio": folio }));
         dispatch(&mut h, "select.set", json!({"ids": []}));
         let (action, params) = h.state().shell().shortcut_action(arm);

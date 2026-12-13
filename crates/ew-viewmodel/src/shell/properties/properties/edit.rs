@@ -889,8 +889,8 @@ impl Area<State> {
             }
             Err(e) => return e,
         };
-        if let Some(why) =
-            crate::wizard::format_refusal(&device_format).or_else(|| crate::wizard::format_refusal(&strip_format))
+        if let Some(why) = crate::wizard::format_refusal(&device_format)
+            .or_else(|| crate::wizard::format_refusal(&strip_format))
         {
             return self.form_failed(ACTION, strings::text(why).to_owned());
         }

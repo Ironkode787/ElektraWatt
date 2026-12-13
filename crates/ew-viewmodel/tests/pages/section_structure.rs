@@ -396,7 +396,11 @@ fn edit_section_shows_its_number_and_refuses_a_range_that_loses_a_page() {
     }
     let session = saved(&mut s, &tmp);
     let q = session.query();
-    let (_, seven) = q.sections().iter().find(|(_, x)| x.number == 7).expect("section 7");
+    let (_, seven) = q
+        .sections()
+        .iter()
+        .find(|(_, x)| x.number == 7)
+        .expect("section 7");
     assert_eq!(seven.folio_range, (700, 799));
     s.shutdown();
 }

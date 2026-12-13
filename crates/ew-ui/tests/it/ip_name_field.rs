@@ -711,10 +711,16 @@ fn ctrl_a_with_the_ip_tool_chosen_by_key_goes_to_the_name() {
     let mut h = on_sample(&tmp, "103");
     dispatch(&mut h, "select.set", json!({"ids": []}));
     press(&mut h, Key::P);
-    assert!(!h.ctx.text_edit_focused(), "chosen by key, the keys stay with the tool");
+    assert!(
+        !h.ctx.text_edit_focused(),
+        "chosen by key, the keys stay with the tool"
+    );
     h.key_press_modifiers(egui::Modifiers::COMMAND, Key::A);
     settle(&mut h);
-    assert!(h.state().shell().selection().items.is_empty(), "the page selected");
+    assert!(
+        h.state().shell().selection().items.is_empty(),
+        "the page selected"
+    );
     let focused: Vec<Option<String>> = h
         .get_all_by_role(egui::Role::TextInput)
         .filter(|n| n.is_focused())

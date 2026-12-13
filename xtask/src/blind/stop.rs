@@ -120,13 +120,8 @@ fn session_project(run: &Run) -> String {
 /// Runs one `ew sql` over `project` (from the run folder) and returns its CSV, `None` when it fails.
 fn sql(run: &Run, project: &str, query: &str) -> Option<String> {
     let ew = run.product_exe("ew");
-    let (code, out, _) = super::session::run_tool(
-        run,
-        &ew,
-        &["sql", project, query, "--format", "csv"],
-        &run.dir,
-    )
-    .ok()?;
+    let (code, out, _) =
+        super::session::run_tool(run, &ew, &["sql", project, query, "--format", "csv"], &run.dir).ok()?;
     (code == Some(0)).then_some(out)
 }
 
@@ -162,8 +157,9 @@ fn run_exports(run: &Run) -> Result<Exports> {
         return Ok(ex);
     }
     if !run.path(&project).is_dir() {
-        ex.notes
-            .push(format!("the run has no project (`{project}`): no export was made"));
+        ex.notes.push(format!(
+            "the run has no project (`{project}`): no export was made"
+        ));
         return Ok(ex);
     }
     let dir = run.dir.clone();
@@ -216,25 +212,11 @@ fn run_exports(run: &Run) -> Result<Exports> {
     )?;
     go(
         "ew check --format text",
-        &[
-            "check",
-            &project,
-            "--format",
-            "text",
-            "--out",
-            "out/check.txt",
-        ],
+        &["check", &project, "--format", "text", "--out", "out/check.txt"],
     )?;
     ex.check_exit = go(
         "ew check --format json",
-        &[
-            "check",
-            &project,
-            "--format",
-            "json",
-            "--out",
-            "out/check.json",
-        ],
+        &["check", &project, "--format", "json", "--out", "out/check.json"],
     )?;
     let (a, b) = (run.path("out/project-t1.pdf"), run.path("out/project-t4.pdf"));
     ex.pdf_same = match (std::fs::read(&a), std::fs::read(&b)) {
