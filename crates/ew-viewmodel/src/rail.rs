@@ -66,7 +66,7 @@ pub struct RailButton {
     pub target: RailTarget,
     /// Its key: the key of `rail.entry` at its position (`Ctrl+1` to `Ctrl+9`), empty after the last.
     pub shortcut: String,
-    /// Whether it is the active entry.
+    /// Whether it is the active entry: its pane is on show in the column (none while the column is collapsed).
     pub active: bool,
     /// A pending count the button shows as a pill at its icon's top right and adds to its name ([`badged_label`]):
     /// on Libraries the project's library copies with an update available. `None` (or zero) shows none.
@@ -231,7 +231,8 @@ pub fn shown_pane(model: &Frame) -> Option<PaneKind> {
 
 /// The rails of `model`.
 pub fn rail(model: &Frame) -> RailModel {
-    let shown = shown_pane(model);
+    // A column collapsed to its rail shows no pane: no entry is the active one.
+    let shown = shown_pane(model).filter(|_| !model.rail_collapsed());
     let keys = crate::actions::find("rail.entry").map_or_else(Vec::new, |m| model.shortcuts_of(m));
     let left = LEFT
         .iter()

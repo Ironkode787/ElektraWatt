@@ -741,7 +741,10 @@ Everything that waits for a face can be placed without the pointer, with its pla
 5. **The keys while it floats.** The arrows move it by the step; R and X turn it; Tab and Shift+Tab float the next
    and the previous waiting thing in its stead. A digit, a minus or a decimal sign starts the measure: Centre X takes
    the keys and what is typed replaces its value, Tab goes on to Y, and the ghost follows every keystroke that reads
-   as a measure. Escape in a field gives the keys back to the page with the ghost where it stood. A measure that
+   as a measure. Ctrl+A takes Centre X too, its value selected (as it does on Draw rail's and Draw duct's card and in
+   the interruption point's name): Select all of the page would act under the tool. The page keeps its other keys
+   (Delete, Backspace, Home, End, the clipboard, Undo). Escape in a field gives the keys back to the page with the
+   ghost where it stood. A measure that
    cannot be is answered under its field and the ghost shows the refusal, as a refused drop does (§12.1).
 6. **Enter places it,** from the page and from a field. The thing is selected, the status line says where it stands
    and what still waits ("-102S1 placed on the door at X 370, Y 300 · 2 wait"), and I floats the next.

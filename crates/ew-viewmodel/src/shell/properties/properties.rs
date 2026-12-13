@@ -369,8 +369,8 @@ impl Area<State> {
         rows.first().map(|r| r.row.key.clone())
     }
 
-    /// The records the sheet is for: the project in `props.project` mode, else the selection made on the page on show,
-    /// else the focused page, else (no page on show) the project. A page change leaves the selection in the shell (it survives tabs and pages), but the pane
+    /// The records the sheet is for: the project in `props.project` mode, else the selection made on the page on show or
+    /// standing on it, else the focused page, else (no page on show) the project. A page change leaves the selection in the shell (it survives tabs and pages), but the pane
     /// shows its own sheet again until the selection is made on the new page (window check, item 6).
     fn sheet_ids(&self) -> Vec<EntityRef> {
         let Some(p) = &self.project else {
@@ -385,7 +385,15 @@ impl Area<State> {
             .selection_page
             .as_ref()
             .is_some_and(|(g, page)| *g == generation && *page == self.current_page());
-        if !self.tools.selection.is_empty() && made_here {
+        // A selection that stands on the page on show is shown however it came there: moved to it (Move to page, Move to
+        // a new page, the PLC card's Move to page) or clicked again after it was made on another page.
+        let stands_here = || {
+            self.canvas().is_some_and(|c| {
+                crate::tools::selection_kinds(&self.tools.selection, &c.page().tables).len()
+                    == self.tools.selection.items.len()
+            })
+        };
+        if !self.tools.selection.is_empty() && (made_here || stands_here()) {
             return self.tools.selection.items.clone();
         }
         match self.current_page().map(|id| id.0) {

@@ -37,8 +37,10 @@ focused pane, shown by a 2 px focus ring in the `focus` token (§11) and announc
 not drawn: the one list is `Whole::stops`, a `match` on every screen, which `whole_window_keys` holds to the panes
 the frame drew. The command bar comes first and the status bar is a stop on every screen. The project has the
 navigator on show (a tab behind another is no stop), the rail, the canvases, then Properties, Find, History, Preview,
-Jobs and Glossary where their tabs show; Parts its list and its sheet; the symbol editor its outline, its drawing and
-its properties; the start page its list and its side column; the first run and the wizard their step. F6 moves the
+Jobs and Glossary where their tabs show (a pane that hides with the keyboard in it, the rail's column collapsed, a
+dock or Properties closed, gives the keyboard to the page); Parts its list and its sheet; the symbol editor its
+outline, its drawing and its properties; the start page its list and its side column; the first run and the wizard
+their step. F6 moves the
 keyboard and nothing else: no dock swaps, no tab opens, no pane comes forward. It works from a text field, which
 gives the keyboard up (what was typed is kept, or committed where losing the focus commits); the rail's active entry
 and the status bar's first field take the keyboard when F6 reaches them. Inside a pane Tab goes through the pane's
@@ -293,7 +295,7 @@ Ctrl+A in a navigator's table marks every row of the filtered table; on the canv
 it selects every object the page shown draws, as a band around the whole page would. A device or a function selected
 by its tag (the command search, `select.set tag:`) is outlined where the page draws it. The command search shows the
 found thing's page first and selects it there, as every go-to selects on the page it shows, so Properties shows what
-is selected (Properties shows the selection made on the page on show). The canvas's status field and
+is selected (Properties shows the selection made on the page on show or standing on it). The canvas's status field and
 HUD count a selection only when part of it is drawn on the page shown: a page chosen in the page list (its page
 record) or a device selected by its tag with nothing drawn there is not counted, and the HUD offers no Delete for it;
 the live region and the page list's Delete keep the whole selection.

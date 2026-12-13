@@ -703,6 +703,26 @@ fn a_tool_chosen_while_a_navigator_has_the_focus_takes_the_keys() {
     assert_eq!(ips(&h), before, "one Ctrl+Z takes the point back");
 }
 
+/// The IP tool chosen by its key keeps the keys on the page (D turns it), and Ctrl+A there is the card's: the name
+/// field takes the keys and the page selects nothing.
+#[test]
+fn ctrl_a_with_the_ip_tool_chosen_by_key_goes_to_the_name() {
+    let tmp = Tmp::new();
+    let mut h = on_sample(&tmp, "103");
+    dispatch(&mut h, "select.set", json!({"ids": []}));
+    press(&mut h, Key::P);
+    assert!(!h.ctx.text_edit_focused(), "chosen by key, the keys stay with the tool");
+    h.key_press_modifiers(egui::Modifiers::COMMAND, Key::A);
+    settle(&mut h);
+    assert!(h.state().shell().selection().items.is_empty(), "the page selected");
+    let focused: Vec<Option<String>> = h
+        .get_all_by_role(egui::Role::TextInput)
+        .filter(|n| n.is_focused())
+        .map(|n| n.accesskit_node().label())
+        .collect();
+    assert_eq!(focused, [Some("Interruption point name".to_owned())]);
+}
+
 /// The name field commits as every field of the tool options card does: not while it is typed, on Enter or on
 /// leaving, and Escape leaves it without the name.
 #[test]

@@ -723,6 +723,45 @@ fn create_enclosure_disabled_at_open_focuses_its_first_control() {
     assert_eq!(focused, [(egui::Role::ComboBox, Some("Location".to_owned()))]);
 }
 
+/// Ctrl+A on the page while a card shows the measures of what floats is the card's: its first field takes the keys,
+/// and the page selects nothing (Select all ran under Place glands, and a Delete next would have taken six glands).
+/// Draw rail's card on 902, then a device floated to its door by Place on 904.
+#[test]
+fn ctrl_a_on_the_page_goes_to_the_first_field_of_a_floating_things_card() {
+    let tmp = Tmp::new();
+    let mut h = on_sample(&tmp, "904");
+    h.set_size(egui::Vec2::new(1440.0, 900.0));
+    let p = placement_of(&h, "-102S1");
+    dispatch(
+        &mut h,
+        "command.run",
+        json!({"cmd": "layout.remove", "params": {"placement": p}}),
+    );
+    // Draw rail; Place as its key runs it on a layout page, which floats the device that waits for the door.
+    for (folio, arm, first) in [("902", "tool.rail_draw", "Start X"), ("904", "tool.place", "Centre X")] {
+        dispatch(&mut h, "page.goto", json!({ "folio": folio }));
+        dispatch(&mut h, "select.set", json!({"ids": []}));
+        let (action, params) = h.state().shell().shortcut_action(arm);
+        let params = if params.is_null() { json!({}) } else { params };
+        dispatch(&mut h, action, params);
+        settle(&mut h);
+        assert!(h.state().shell().tool().name() != "select", "{arm} arms a tool");
+        h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+        settle(&mut h);
+        assert!(
+            h.state().shell().selection().items.is_empty(),
+            "{arm}: the page selected"
+        );
+        let focused: Vec<Option<String>> = h
+            .get_all_by_role(egui::Role::TextInput)
+            .filter(|n| n.is_focused())
+            .map(|n| n.accesskit_node().label())
+            .collect();
+        assert_eq!(focused, [Some(first.to_owned())], "{arm}");
+        dispatch(&mut h, "ui.dismiss", json!({}));
+    }
+}
+
 #[test]
 fn draw_card_exposes_precision_fields_and_digit_to_type_focus() {
     let tmp = Tmp::new();

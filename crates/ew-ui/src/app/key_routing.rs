@@ -29,6 +29,9 @@ impl App {
         }
         let contexts = ew_viewmodel::keymap::key_contexts(&self.shell);
         let focused = self.key_context();
+        if !palette_open && focused == Context::Canvas && self.card_select_all(ctx) {
+            return;
+        }
         if !palette_open
             && (self.command_bar_keys(ctx, events)
                 || self.physical_keys(ctx, &contexts, events)

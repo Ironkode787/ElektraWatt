@@ -596,6 +596,35 @@ fn a_page_change_shows_the_pages_sheet_not_the_old_selection() {
     shell.shutdown();
 }
 
+/// A selection moved to another page stands on it and the pane shows it there, as it shows a selection made there:
+/// Move to page and Move to a new page show the page they moved to, with the moved symbol's sheet, not the page's.
+#[test]
+fn a_selection_moved_to_another_page_shows_there() {
+    for to in ["103", "new"] {
+        let tmp = Tmp::new("props-moved-selection");
+        let mut shell = writable(&tmp, "102");
+        let rep = shell
+            .canvas()
+            .unwrap()
+            .page()
+            .tables
+            .reps
+            .iter()
+            .find(|r| r.device.is_some())
+            .map(|r| r.id.to_string())
+            .expect("a symbol of a device");
+        done(&mut shell, "select.set", json!({ "ids": [rep] }));
+        assert_ne!(shell.property_grid().sheet().unwrap().sections[0].kind, "page");
+        done(&mut shell, "edit.move_to_page", json!({ "page": to }));
+        done(&mut shell, "preview.apply", json!({}));
+        assert_ne!(shell.canvas().unwrap().page().folio, "102", "{to}: the page moved to shows");
+        assert!(!shell.selection().items.is_empty(), "{to}");
+        let sheet = shell.property_grid().sheet().expect("a sheet");
+        assert_ne!(sheet.sections[0].kind, "page", "{to}: the moved symbol's sheet");
+        shell.shutdown();
+    }
+}
+
 /// The stored JSON of row `key`.
 fn json_of(shell: &ShellModel, key: &str) -> Value {
     let sheet = shell.property_grid().sheet().expect("a sheet");

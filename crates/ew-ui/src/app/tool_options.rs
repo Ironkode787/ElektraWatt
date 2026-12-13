@@ -216,10 +216,42 @@ impl App {
         // next is the name and Ctrl+A selects it (the keys stayed with the sheet, which selected all). Last, as a
         // response of the field read after it in this frame would give the keys up again for the click.
         if ip && card.response.clicked() {
-            crate::tool_view::focus_ip_name(ctx, ip_name);
+            crate::tool_view::focus_selected(ctx, crate::tool_view::ip_name_field_id(), ip_name);
         }
         self.options_rect = Some(card.response.rect);
         Some((card.response.rect, faded))
+    }
+
+    /// Ctrl+A on the page while the tool options card shows the measures of what floats (a place card, Draw rail's
+    /// and Draw duct's) or the IP tool's name: the card's first field takes the keys with its text selected, as a digit
+    /// typed on the page starts that field. The page's Select all ran under the tool, and a Delete next took what it
+    /// selected. `true` when it was taken.
+    pub(super) fn card_select_all(&self, ctx: &egui::Context) -> bool {
+        if !ctx.input(|i| i.modifiers.command && i.key_pressed(egui::Key::A)) {
+            return false;
+        }
+        let first = if self.shell.tool().name() == "ip" {
+            Some((crate::tool_view::ip_name_field_id(), self.ip_name.clone()))
+        } else if let Some(card) = self.shell.layout_place_card() {
+            card.fields
+                .first()
+                .map(|(field, _, value)| (crate::tool_view::place_field_id(field), value.clone()))
+        } else {
+            self.shell.draw_card().map(|card| {
+                let (field, value) = if card.drawing {
+                    ("length", card.length)
+                } else {
+                    ("start_x", card.start_x)
+                };
+                (crate::tool_view::draw_field_id(field), value)
+            })
+        };
+        let Some((id, text)) = first else {
+            return false;
+        };
+        ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::A));
+        crate::tool_view::focus_selected(ctx, id, &text);
+        true
     }
 
     /// The screen point of the tool's ghost on the focused canvas as its last frame drew it: its insertion point, else

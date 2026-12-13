@@ -210,6 +210,10 @@ fn the_rail_model_and_rail_show() {
     done(&mut shell, "rail.show", json!({"pane": "cables"}));
     assert!(shell.rail_collapsed(), "a click on the shown entry collapses");
     assert!(rail(&shell).collapsed);
+    assert!(
+        !rail(&shell).left.iter().any(|b| b.active),
+        "a collapsed column shows no entry's pane"
+    );
     done(&mut shell, "rail.show", json!({"pane": "devices"}));
     assert!(!shell.rail_collapsed());
     assert_eq!(
@@ -226,6 +230,28 @@ fn the_rail_model_and_rail_show() {
     );
     let describe = ew_viewmodel::describe::describe(&shell);
     assert!(describe.contains("rail left \"Project\" (shown)"), "{describe}");
+}
+
+/// A pane that hides takes the keyboard with it: the rail's column collapsed under its navigator (Ctrl+1 on the
+/// entry on show) and Properties closed leave the focus on the canvas, so a Delete there is the page's and opens no
+/// delete card of a page in the hidden Pages navigator.
+#[test]
+fn a_hidden_pane_gives_the_keyboard_to_the_canvas() {
+    use ew_viewmodel::{actions::Context, keymap::key_contexts};
+    let tmp = Tmp::new("docks-hidden-focus");
+    let mut shell = tmp.sample_in(Mode::Headless, true, "102");
+    done(&mut shell, "ui.focus", json!({"area": "navigator", "kind": "pages"}));
+    done(&mut shell, "rail.entry", json!({"n": 1}));
+    assert!(shell.rail_collapsed());
+    assert!(matches!(shell.focus(), Some(Focus::Canvas(_))), "{:?}", shell.focus());
+    assert!(!key_contexts(&shell).contains(&Context::Navigator));
+    let (action, params) = shell.shortcut_action("table.clear");
+    assert_eq!(action, "table.clear", "{params}");
+    // Properties closed with the keyboard in it.
+    done(&mut shell, "rail.entry", json!({"n": 1}));
+    done(&mut shell, "ui.focus", json!({"area": "properties"}));
+    done(&mut shell, "props.show", json!({"on": false}));
+    assert!(matches!(shell.focus(), Some(Focus::Canvas(_))), "{:?}", shell.focus());
 }
 
 /// `ui.focus {area: history}` while the panel is shown, and F6 reaches it.

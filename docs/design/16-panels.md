@@ -166,8 +166,9 @@ selection generation; a page switch puts the Pages cursor on the current page.
 ### 6.1 Layout
 
 The **Properties** pane (View ▸ Properties; Edit ▸ Properties of selection moves the focus to it) shows the
-selection, or the page on show when nothing is selected or when the selection was made on another page (the
-selection survives page switches, §4.6; the pane shows it again on returning to its page), or the project when no
+selection, or the page on show when nothing is selected or when the selection was made on another page and does not
+stand on this one (the selection survives page switches, §4.6; the pane shows it again on returning to its page, and
+on the page it was moved to by Move to page), or the project when no
 page is on show. Project properties (`props.project`; on a page's sheet also in its "⋯") shows the project.
 
 **One face per kind picked.** What the pane shows is laid out by a **face** of the kind of thing picked, declared in

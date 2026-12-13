@@ -335,15 +335,24 @@ pub(crate) fn ip_name_field_id() -> egui::Id {
     egui::Id::unique("ip-name-field")
 }
 
-/// Gives the keys to the IP tool's name field holding `name`, the name selected, so that what is typed replaces a name
-/// standing from before ("24V" typed after "0V" stood).
-pub(crate) fn focus_ip_name(ctx: &egui::Context, name: &str) {
-    let id = ip_name_field_id();
+/// The ID of a place card's measure field `field` (`x`, `y`, `position`).
+pub(crate) fn place_field_id(field: &str) -> egui::Id {
+    egui::Id::unique(("place-measure", field))
+}
+
+/// The ID of Draw rail's and Draw duct's precision field `field` (`start_x`, `length`, `end_x` …).
+pub(crate) fn draw_field_id(field: &str) -> egui::Id {
+    egui::Id::unique(("draw-measure", field))
+}
+
+/// Gives the keys to the tool options card's text field `id` holding `text`, the text selected, so that what is typed
+/// replaces what stood there ("24V" typed after "0V" stood in the IP tool's name).
+pub(crate) fn focus_selected(ctx: &egui::Context, id: egui::Id, text: &str) {
     ctx.memory_mut(|m| m.request_focus(id));
     let mut state = egui::text_edit::TextEditState::load(ctx, id).unwrap_or_default();
     state
         .cursor
-        .set_char_range(Some(egui::text::CCursorRange::select_all_str(name)));
+        .set_char_range(Some(egui::text::CCursorRange::select_all_str(text)));
     state.store(ctx, id);
 }
 
@@ -389,7 +398,7 @@ pub(crate) fn ip_fields(
     edit.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, &label));
     // The tool was just chosen from the bar: the name takes the keys (`focus`, see the caller).
     if focus {
-        focus_ip_name(ui.ctx(), name);
+        focus_selected(ui.ctx(), id, name);
     }
     // Tab ends the name (Enter does so by itself, a single-line field's own key): the field gives up the focus and
     // takes the key, so that it does not also reach the canvas (Tab there is the next proposal).
@@ -488,7 +497,7 @@ pub(crate) fn place_fields(
         }
         let edit = ui.add(
             egui::TextEdit::singleline(&mut text)
-                .id(egui::Id::unique(("place-measure", *field)))
+                .id(place_field_id(field))
                 .desired_width(56.0),
         );
         edit.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, label));
@@ -624,7 +633,7 @@ pub(crate) fn draw_fields(
             if !card.length.trim().is_empty() {
                 events.push(draw_measure_event("start_x", &text_x, true));
             } else {
-                ui.memory_mut(|m| m.request_focus(egui::Id::unique(("draw-measure", "start_y"))));
+                ui.memory_mut(|m| m.request_focus(draw_field_id("start_y")));
             }
         }
         let (edit_y, text_y) =
@@ -632,7 +641,7 @@ pub(crate) fn draw_fields(
         if edit_y.lost_focus() && enter {
             events.push(draw_measure_event("start_y", &text_y, true));
             if card.length.trim().is_empty() {
-                ui.memory_mut(|m| m.request_focus(egui::Id::unique(("draw-measure", "length"))));
+                ui.memory_mut(|m| m.request_focus(draw_field_id("length")));
             }
         }
         let (edit_len, text_len) = draw_coord_field(
@@ -676,7 +685,7 @@ pub(crate) fn draw_fields(
         if edit_len.lost_focus() && enter {
             events.push(draw_measure_event("length", &text_len, true));
             if card.kind == "duct" {
-                ui.memory_mut(|m| m.request_focus(egui::Id::unique(("draw-measure", "length"))));
+                ui.memory_mut(|m| m.request_focus(draw_field_id("length")));
             }
         }
         let (edit_ex, text_ex) = draw_coord_field(ui, "end_x", key!("draw-end-x"), &card.end_x, None, events);
@@ -722,7 +731,7 @@ fn draw_coord_field(
     }
     let edit = ui.add(
         egui::TextEdit::singleline(&mut text)
-            .id(egui::Id::unique(("draw-measure", field)))
+            .id(draw_field_id(field))
             .desired_width(52.0),
     );
     edit.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, label));

@@ -886,10 +886,19 @@ impl Frame {
 }
 
 impl Whole {
-    /// A [`Stop`] that is no pane of the screen on show any more (Parts' sheet after Back, the Preview tab after Apply, a
-    /// flow that closed) is no focus: the keyboard goes to the page's canvas where the screen has one, else to none.
-    fn drop_gone_stop(&mut self) {
-        if let Some(focus @ Focus::Stop(_)) = self.focus
+    /// A pane that is no stop of the screen on show any more is no focus: a [`Stop`] (Parts' sheet after Back, the
+    /// Preview tab after Apply, a flow that closed), and on the project screen a pane that hid (a navigator in a column
+    /// collapsed to its rail, a dock or Properties closed), whose keys would act on what is not on show (Delete in a
+    /// hidden Pages navigator opened the delete card of its page). The keyboard goes to the page's canvas where the
+    /// screen has one, else to none.
+    fn drop_gone_focus(&mut self) {
+        let gone = |focus: Focus| match focus {
+            Focus::Stop(_) => true,
+            Focus::Canvas(_) => false,
+            _ => self.screen() == crate::shell::Screen::Project,
+        };
+        if let Some(focus) = self.focus
+            && gone(focus)
             && !self.stops().contains(&focus)
         {
             self.focus = self.area.as_ref().map(|a| Focus::Canvas(a.focused));
@@ -903,7 +912,7 @@ impl Whole {
             self.area = None;
             // The panes of a project go with it; the bars and the panes of the screens that need none stay.
             self.focus = self.focus.filter(|f| !f.is_project_pane());
-            self.drop_gone_stop();
+            self.drop_gone_focus();
             return;
         }
         let (Some(epoch), Some(rev)) = (self.project_epoch(), self.revision()) else {
@@ -955,7 +964,7 @@ impl Whole {
         if let (Some(Focus::Canvas(_)), Some(a)) = (self.focus, &self.area) {
             self.focus = Some(Focus::Canvas(a.focused));
         }
-        self.drop_gone_stop();
+        self.drop_gone_focus();
         // A station's view lists the place catalogue's parts: read once per revision while the view is on show.
         if self.station_tab().is_some() {
             let _ = self.catalogue();
