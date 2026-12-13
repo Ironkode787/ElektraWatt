@@ -556,10 +556,10 @@ import-refused-file-no-element = het bestand bevat geen element
 import-refused-file-many-roots = het bestand bevat meer dan één hoofdelement
 
 import-word-name_why-empty = de naam van het archiefonderdeel is leeg
-import-word-name_why-parent-segment = de naam van het archiefonderdeel leidt uit het archief (`..`)
+import-word-name_why-parent-segment = de naam van het archiefonderdeel leidt uit het archief (“..”)
 import-word-name_why-absolute = de naam van het archiefonderdeel is een absoluut pad
 import-word-name_why-backslash = de naam van het archiefonderdeel bevat een backslash
-import-word-name_why-colon = de naam van het archiefonderdeel bevat ':' (een stationspad)
+import-word-name_why-colon = de naam van het archiefonderdeel bevat “:” (een pad met een stationsletter)
 import-word-name_why-control = de naam van het archiefonderdeel bevat NUL of een stuurteken
 
 import-word-end_reason-terminal-id-not-of-element = het klem-ID hoort niet bij het element

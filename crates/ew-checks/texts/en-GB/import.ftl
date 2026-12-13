@@ -546,10 +546,10 @@ import-refused-file-no-element = the file holds no element
 import-refused-file-many-roots = the file holds more than one root element
 
 import-word-name_why-empty = the archive entry name is empty
-import-word-name_why-parent-segment = the archive entry name leads out of the archive (`..`)
+import-word-name_why-parent-segment = the archive entry name leads out of the archive (“..”)
 import-word-name_why-absolute = the archive entry name is an absolute path
 import-word-name_why-backslash = the archive entry name contains a backslash
-import-word-name_why-colon = the archive entry name contains ':' (a drive path)
+import-word-name_why-colon = the archive entry name contains “:” (a drive path)
 import-word-name_why-control = the archive entry name contains NUL or a control character
 
 import-word-end_reason-terminal-id-not-of-element = terminal id does not belong to the element

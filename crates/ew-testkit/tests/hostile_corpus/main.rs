@@ -348,13 +348,13 @@ fn xlsx_parts_tables() {
             ),
             (
                 "entry-drive.xlsx",
-                "malformed input: not a readable XLSX workbook: the archive entry name contains ':' (a drive \
+                "malformed input: not a readable XLSX workbook: the archive entry name contains “:” (a drive \
                  path): “C:x”",
             ),
             (
                 "entry-parent.xlsx",
                 "malformed input: not a readable XLSX workbook: the archive entry name leads out of the archive \
-                 (`..`): “../../x”",
+                 (“..”): “../../x”",
             ),
             (
                 "external-entity.xlsx",
