@@ -7,8 +7,8 @@
 //! function over [`RowSet`]. The `ew` dialect is: UTF-8, LF line ends,
 //! a header line, a field quoted exactly when it contains `,`, `"`, LF or CR or begins or ends with a space,
 //! quotes doubled. The first column is `row`: `data` for a data row and `heading` for every other kind; the
-//! other columns are the block's columns, headed by their neutral labels and holding the printed cells
-//! ([`crate::render::render`] in neutral language).
+//! other columns are the block's columns, headed by their neutral labels and holding the printed cells (a gauge as
+//! given, `14 AWG`, where a page prints its area too) ([`crate::render::render`] in neutral language).
 //!
 //! **The presets** ([`table_csv`] over a [`Table`]): `excel-nl` (`;`, a decimal comma in number cells,
 //! a UTF-8 byte-order mark, CR LF), `excel-en` (`,`, a decimal point, a byte-order mark, CR LF) and `rfc4180` (`,`,
@@ -23,7 +23,7 @@
 use ew_derive::Q;
 
 use crate::render::{RenderOptions, render};
-use crate::rowset::{RowKind, RowSet};
+use crate::rowset::{Cell, QtyUnit, RowKind, RowSet};
 use crate::table::{Table, TableCell};
 
 /// One field of the `ew` CSV dialect.
@@ -35,12 +35,16 @@ pub fn csv_field(s: &str) -> String {
     }
 }
 
-/// The printed cells of row `i` of `set` (neutral language, no page).
+/// The printed cells of row `i` of `set` (neutral language, no page); a gauge as given, as every export writes it
+/// ([`QtyUnit::Gauge`]).
 pub fn row_texts(q: &Q, set: &RowSet, i: usize) -> Vec<String> {
     set.rows[i]
         .cells
         .iter()
-        .map(|c| render(q, c, &RenderOptions::default()))
+        .map(|c| match c {
+            Cell::Qty(_, QtyUnit::Gauge(gauge)) => gauge.clone(),
+            c => render(q, c, &RenderOptions::default()),
+        })
         .collect()
 }
 

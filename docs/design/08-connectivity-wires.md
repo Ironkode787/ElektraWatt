@@ -804,7 +804,7 @@ the thousandth, never a float at run time), kcmil at 0.506 707 479 mm² each. A 
 clamp up to 2.08 mm² is AWG 14's 2.081. So a wire in AWG takes the stock's wire part of that area and a ferrule whose
 range holds it, and a clamp's range and the PE sizing judge it. A list's column headed mm² prints a gauge as given with
 its area to the hundredth (`14 AWG (2.08)`, `ew_reports::QtyUnit::Gauge`), as the wire list prints its ferrule ends
-(`ferrule 14 AWG (2.08)`), and sorts it by the area among the sizes in mm²; a table (CSV, XLSX) exports the gauge alone
+(`ferrule 14 AWG (2.08)`), and sorts it by the area among the sizes in mm²; every export (CSV, XLSX) writes the gauge alone
 (`14 AWG`). A message prints the wire's size as given (`AWG14`, `250 kcmil`). Duct fill takes the
 default diameter of the table's row nearest to the area; an area above the table's last row (6 mm²) takes none, so
 the fill counts the wire as one without a diameter. Outside `ew-schema`, a place that takes a size apart by its

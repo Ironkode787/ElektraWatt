@@ -302,7 +302,7 @@ pub(super) fn colour_cell(c: Option<&ColourSpec>) -> Cell {
 /// The cross-section as a cell under the heading "mm²": mm² as a number (the heading carries the unit, so a page prints
 /// `2.5` and an Excel file a number to sort and sum); an AWG gauge or kcmil as given with its standard area, as every
 /// rule compares it ([`Csa::area_mm2`], FT-2549), which sorts it among the sizes in mm² (a page prints `14 AWG (2.08)`,
-/// a table `14 AWG`, [`QtyUnit::Gauge`]); `Empty` without one.
+/// an export `14 AWG`, [`QtyUnit::Gauge`]); `Empty` without one.
 pub(super) fn csa_cell(c: Option<&Csa>) -> Cell {
     let Some(area) = c.and_then(Csa::area_mm2) else {
         return Cell::Empty;

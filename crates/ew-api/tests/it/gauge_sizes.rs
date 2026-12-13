@@ -231,7 +231,7 @@ fn a_gauge_wire_cut_from_a_part_of_another_size_is_mfg022_in_its_own_unit() {
 }
 
 /// A wire given by its gauge prints in the lists' column headed mm² as given with its area to the hundredth
-/// ("14 AWG (2.08)", FR-CON-032), and its ferrule end likewise; a table (CSV, XLSX) exports the gauge alone ("14 AWG"),
+/// ("14 AWG (2.08)", FR-CON-032), and its ferrule end likewise; every export (CSV, XLSX) writes the gauge alone ("14 AWG"),
 /// and the area sorts it among the sizes in mm², after 1.5 and before 2.5.
 #[test]
 fn a_gauge_prints_with_its_area_in_the_lists_and_sorts_by_it() {
@@ -282,6 +282,7 @@ fn a_gauge_prints_with_its_area_in_the_lists_and_sorts_by_it() {
     );
     let table = ew_reports::table::Table::from_rowset(&q, &rows, "wire_list", "kind:wire_list", None);
     assert_eq!(table.rows[at].cells[size].text(), "14 AWG");
+    assert_eq!(ew_reports::csv::row_texts(&q, &rows, at)[size], "14 AWG", "the `ew` CSV");
     let key = |c: &Cell| ew_reports::arrange::cell_key(&q, c);
     let mm2 = |n: i64| Cell::Qty(ew_units::Dec3(n), QtyUnit::None);
     assert!(key(&mm2(1500)) < key(&row.cells[size]) && key(&row.cells[size]) < key(&mm2(2500)));
