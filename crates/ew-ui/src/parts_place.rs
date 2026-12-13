@@ -455,7 +455,8 @@ impl PlaceView {
                             line: m.clone(),
                             whole: m,
                         });
-                    let line_h = crate::parts_sheet::pinned_line_height(ui, foot.as_ref(), ui.available_width());
+                    let line_h =
+                        crate::parts_sheet::pinned_line_height(ui, foot.as_ref(), ui.available_width());
                     let shown = ui
                         .vertical(|ui| {
                             let room = (ui.available_height() - line_h - t.space_3).max(t.size_row);

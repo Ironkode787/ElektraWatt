@@ -522,7 +522,9 @@ pub(crate) fn pinned_line(ui: &mut Ui, says: Option<&Says>) {
 /// The height [`pinned_line`] takes in a room `width` wide.
 pub(crate) fn pinned_line_height(ui: &Ui, says: Option<&Says>, width: f32) -> f32 {
     let line = message_line_height(ui);
-    says.map_or(line, |s| message_galley(ui, s, width, usize::MAX).size().y.max(line))
+    says.map_or(line, |s| {
+        message_galley(ui, s, width, usize::MAX).size().y.max(line)
+    })
 }
 
 /// A message line of at most `rows` rows: its rectangle is the line's height, or its rows' where it has more than one.
