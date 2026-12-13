@@ -333,8 +333,9 @@ impl Session {
     }
 
     /// What Route has to do on the panel page labelled `folio` (doc 12 §12.5, the HUD's next step): the wires of its
-    /// cabinet Route lays that have no length yet, and those whose way no longer holds; `None` for a page that shows no
-    /// cabinet's plate.
+    /// cabinet Route lays that have no length yet, and those whose way no longer holds (EW-LAY-011's count, whatever the
+    /// wire's length is: a length typed for a wire keeps the typed length and its way is still laid again); `None` for a
+    /// page that shows no cabinet's plate.
     pub fn cabinet_due(&self, folio: &str) -> Option<(usize, usize)> {
         let space = Id::<LayoutSpace>::from_uuid(self.cabinet_of_folio(folio)?);
         let q = self.query();
@@ -344,10 +345,11 @@ impl Session {
             .filter(|(_, k)| *k == ew_derive::layout::CabinetWire::Routed);
         let (mut missing, mut stale) = (0, 0);
         for (r, _) in routed {
-            match r.length {
-                WireLength::Missing => missing += 1,
-                WireLength::Stale { .. } => stale += 1,
-                _ => {}
+            if matches!(r.length, WireLength::Missing) {
+                missing += 1;
+            }
+            if matches!(route_status(&q, &r.wire), RouteStatus::Stale { .. }) {
+                stale += 1;
             }
         }
         Some((missing, stale))

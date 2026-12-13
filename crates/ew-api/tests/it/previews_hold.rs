@@ -769,6 +769,44 @@ fn the_part_dialog_says_what_replacing_every_terminal_does() {
     verdict(audits);
 }
 
+/// The Replace preview and the bar of the cabinet's page count the same wires, the ways that no longer hold: a wire
+/// whose length a person typed keeps that length and its way is still laid again, so the bar counts it as the preview
+/// and the rule (EW-LAY-011) do. The sample's cabinet has such a wire.
+#[test]
+fn the_page_bar_counts_the_ways_the_replace_preview_counted() {
+    let mut s = common::sample();
+    let (_, doc) = own_part(&s, "EW-GEN-TRM-1", "OWN-TRM-6.2", |d| d["mech"]["width"] = json!(6_200_000));
+    embed(&mut s, vec![doc]);
+    let from = held(&s, "EW-GEN-TRM-1");
+    let devices: Vec<Uuid> = s.part_users(from).into_iter().map(|(d, _)| d).collect();
+    let target = PartTarget::Devices {
+        devices,
+        mode: AssignMode::Replace { from, added: None },
+    };
+    let plan = s
+        .replace_plan(&target, &PartPick::Held(held(&s, "OWN-TRM-6.2")), false)
+        .unwrap();
+    s.execute(&plan.command).unwrap();
+    let (_, bar) = s.cabinet_due("902").expect("the sample's cabinet page");
+    let (said, typed) = {
+        let q = s.query();
+        let space = Id::<ew_schema::LayoutSpace>::from_uuid(s.cabinet_of_folio("902").unwrap());
+        let typed = ew_derive::layout::cabinet_wires(&q, space)
+            .iter()
+            .filter(|(r, _)| matches!(r.length, ew_derive::WireLength::Typed(_)))
+            .filter(|(r, _)| {
+                matches!(
+                    ew_derive::layout::route_status(&q, &r.wire),
+                    ew_derive::layout::RouteStatus::Stale { .. }
+                )
+            })
+            .count();
+        (plan.stale.len(), typed)
+    };
+    assert!(typed > 0, "a wire of a typed length with a stale way");
+    assert_eq!(bar, said, "the bar and the preview count the same ways");
+}
+
 /// Two breakers on -102F1's rail (given its part first), side by side or with an item between that keeps its part
 /// (`apart`), both replaced by a wider part of his own, which the rail has room for on either alone and not on both:
 /// where the rail cannot make room is said for the two together, and what stands after names no layout finding the
