@@ -496,7 +496,7 @@ impl Command for PlaceSymbol {
             .device
             .and_then(|d| tx.get::<Device>(d)?.parent)
         {
-            // A valve of a terminal drawn as its positions, drawn on the box's page, stands in its cell.
+            // Any placing of a function of a device a valve terminal holds seats the terminal (doc 11 §3.2).
             super::assembly::seat_reps(tx, parent)?;
         }
         Ok(Outcome {
