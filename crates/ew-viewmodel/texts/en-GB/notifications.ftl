@@ -323,8 +323,11 @@ print-cause-io = the print file could not be written: { $p0 }
 print-cause-cancelled = you cancelled the print
 print-cause-portal = the system's print dialog could not be used
 print-cause-no-program = no program on this system opens a PDF file
-# $p0 the step that failed (a print-step text), $p1 the system's reason.
+# $p0 the step that failed (a print-step text), $p1 the system's reason (a print-os text).
 print-cause-step = { $p0 }: { $p1 }
+# The system's reason for a failed step of a print through Windows, of the kinds that say something about a printer.
+print-os-denied = access was denied
+print-os-memory = the system has too little memory
 print-step-dialog = the Windows print dialog could not be shown
 print-step-no-printer = the Windows print dialog gave no printer
 print-step-open = the printer { $p0 } could not be opened

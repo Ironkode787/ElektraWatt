@@ -349,7 +349,8 @@ fn print_end(result: Result<ew_print::Printed, Vec<(&'static str, ew_print::Prin
 }
 
 /// Why a print failed, in the window's words: each kind of [`ew_print::PrintError`] by a key of its own, a system's
-/// reason as `io_cause` words it, a program by its name and never a print file's path; never the `Display` English,
+/// reason as `io_cause` words it (a printer's only where its kind says something of a printer), a program by its
+/// name and never a print file's path; never the `Display` English,
 /// which stays the CLI's and the log's. A match without a wildcard, so a new kind needs its words.
 fn print_failure(e: &ew_print::PrintError) -> String {
     use ew_print::{PrintError, PrintStep};
@@ -408,8 +409,15 @@ fn print_failure(e: &ew_print::PrintError) -> String {
                 PrintStep::EndPage(page) => strings::format(key!("print-step-end-page"), &[page]),
                 PrintStep::EndDoc => text(key!("print-step-end-doc")),
             };
-            match c {
-                Some(c) => strings::format(key!("print-cause-step"), &[&step, &cause(c)]),
+            // A printer's call is no file's: `io_cause` would say a missing folder or a bad file name. Only the kinds
+            // that tell a person something about a printer are said; the log keeps the system's own message.
+            let reason = c.and_then(|c| match c.kind {
+                std::io::ErrorKind::PermissionDenied => Some(text(key!("print-os-denied"))),
+                std::io::ErrorKind::OutOfMemory => Some(text(key!("print-os-memory"))),
+                _ => None,
+            });
+            match reason {
+                Some(reason) => strings::format(key!("print-cause-step"), &[&step, &reason]),
                 None => step,
             }
         }
@@ -1273,13 +1281,15 @@ mod tests {
             },
             PrintError::NoProgram,
         ];
-        errors.extend(steps.into_iter().map(|step| PrintError::Windows {
-            step,
-            cause: Some(denied),
-        }));
+        // Each step alone, so that a step said in its `Display` English is caught; then one with a cause.
+        errors.extend(
+            steps
+                .into_iter()
+                .map(|step| PrintError::Windows { step, cause: None }),
+        );
         errors.push(PrintError::Windows {
             step: PrintStep::EndDoc,
-            cause: None,
+            cause: Some(denied),
         });
         for e in &errors {
             match e {
@@ -1330,6 +1340,20 @@ mod tests {
         assert_eq!(
             nl[7],
             "lp werd door het systeem gestopt en schreef \u{201c}lp: no such printer\u{201d}"
+        );
+        // A printer's cause in a printer's words: access, never a file's or a folder's; a kind that says nothing of
+        // a printer (a missing file) leaves the step alone.
+        let open = |kind| PrintError::Windows {
+            step: PrintStep::Open("office".to_owned()),
+            cause: Some(OsCause { kind, code: None }),
+        };
+        assert_eq!(
+            print_failure(&open(std::io::ErrorKind::PermissionDenied)),
+            "the printer office could not be opened: access was denied"
+        );
+        assert_eq!(
+            print_failure(&open(std::io::ErrorKind::NotFound)),
+            "the printer office could not be opened"
         );
     }
 
