@@ -106,9 +106,13 @@ numbering tokens with their meaning, the third contactor and the first strip on 
 styles; the page tree the sections make, with the report pages in them; the revision label; a date and a number in the
 chosen formats; each report page in one line and what each check level finds, with one example finding each. The Colour
 and Size steps turn the example to the wire colour and size table; Frame and Numbering turn it to the schematic page.
+**The first page** of the basic project, folio 1, is its title page, on the cover frame the frame defaults name for title
+pages, as the example's cover shows; a project made from the standard without its pages starts with an empty page of
+that type (`ProjectTemplate::DirectoryWithoutPages` takes the type of the template's first page), and a schematic page
+is made with New page….
 **The wire colour and size table** is a block of the standard layout whenever the standard has a colour or a size
-profile: on a page of its own at folio 3, after the table of contents (the basic project has no cover page, and a project
-made from it without its pages keeps its blocks, not what a page holds, so the cover is no place for it); a standard
+profile: on a page of its own at folio 3, after the table of contents (a project made from the basic project without its
+pages keeps its blocks, not what a page holds, so the cover is no place for it); a standard
 with neither profile, or with Report blocks None, holds no table, and the example's table says which of the two it is,
 asking the same list Create makes the blocks from. In a project one command, Output ▸ Lists ▸ Wire
 colours and sizes…, places one where the project has none: on a page of its own, or on the cover page where the

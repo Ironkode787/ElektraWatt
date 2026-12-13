@@ -652,7 +652,7 @@ fn cable_makes_the_selected_wires_a_cable_in_one_step() {
 }
 
 /// A driver over a new project made from the wizard's company standard (its strips numbered `{letter}{page}{counter}`,
-/// its other devices `{page}{letter}{counter}`), on its first page.
+/// its other devices `{page}{letter}{counter}`), on a new schematic page 101 (its first page is the title page).
 fn company_project(tmp: &Tmp) -> Driver {
     let mut d = Driver::in_folder(tmp.config(), None, tmp.0.clone()).unwrap();
     d.enable_accesskit();
@@ -668,6 +668,8 @@ fn company_project(tmp: &Tmp) -> Driver {
     let _ = d.shell_mut().dispatch("wizard.cancel", &json!({}));
     let project = json!({"dir": tmp.0.join("p.ew")});
     assert_eq!(d.shell_mut().dispatch("file.new", &project), Outcome::Done);
+    let page = json!({"folio": "101", "type": "multi_line", "section": "1"});
+    assert_eq!(d.shell_mut().dispatch("page.new", &page), Outcome::Done);
     // A frame of the project: the wizard's success toast waits for its own time, so settling alone paints none.
     d.input(&Input::Wait { ms: 100 });
     d

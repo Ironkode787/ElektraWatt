@@ -1079,7 +1079,18 @@ fn the_wizard_writes_the_company_the_frame_and_the_formats() {
         std::fs::read_dir(grid.join("lib/forms")).unwrap().count() == ew_api::output::SHIPPED_FORMS.len(),
         "the shipped forms are embedded"
     );
-    let folio_1 = render_folio(&grid, "1");
+    // Its first page is the title page; a drawn page added to it prints on the frame the wizard chose.
+    let drawn = |shell: &mut ShellModel, dir: &Path| {
+        done(shell, "file.open", json!({ "dir": path(dir) }));
+        done(
+            shell,
+            "command.run",
+            json!({"cmd": "page.create", "params": {"number": 10}}),
+        );
+        done(shell, "file.save", json!({}));
+        render_folio(dir, "10")
+    };
+    let folio_1 = drawn(&mut shell, &grid);
     assert!(
         page_texts(&folio_1).iter().any(|t| t.contains(NOTICE)),
         "the notice in the title block"
@@ -1097,7 +1108,7 @@ fn the_wizard_writes_the_company_the_frame_and_the_formats() {
     }
     let nogrid = tmp.0.join("nogrid.ew");
     done(&mut shell, "wizard.finish", json!({ "dir": path(&nogrid) }));
-    let other = render_folio(&nogrid, "1");
+    let other = drawn(&mut shell, &nogrid);
     assert!(page_texts(&other).iter().any(|t| t.contains(NOTICE)));
     assert_ne!(
         format!("{:?}", folio_1.pages[0].content),

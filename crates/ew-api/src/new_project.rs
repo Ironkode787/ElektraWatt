@@ -65,7 +65,7 @@ pub enum ProjectTemplate<'a> {
     Directory(&'a Path),
     /// A project directory without its pages and its devices (what the pages own and the wiring and panel layout of
     /// the devices go with them, as [`Session::save_as_basic`] leaves them out); the new project starts with one
-    /// empty page, folio 1.
+    /// empty page, folio 1, of the type of the directory's first page (a company standard's title page).
     DirectoryWithoutPages(&'a Path),
 }
 
@@ -423,9 +423,21 @@ impl Session {
                 |e: CmdError| OpenError::Format(format!("the pages of the template cannot be left out: {e}"));
             // The first page's ID comes from the session's own source, so that one script makes one project.
             let mut scratch = Session::new(model, lent(&ids));
+            // The page takes the type of the template's first page: a company standard's title page stays one.
+            let kind = {
+                let q = scratch.query();
+                let pages = q.pages();
+                pages
+                    .ids()
+                    .filter_map(|id| pages.get(id))
+                    .min_by_key(|p| p.folio.number)
+                    .map(|p| p.kind.clone())
+                    .unwrap_or(PageType::MultiLine)
+            };
             omit(&mut scratch, true, true).map_err(refused)?;
             let page = CreatePage {
                 number: Some(1),
+                kind,
                 ..CreatePage::default()
             };
             scratch.execute(&page).map_err(refused)?;

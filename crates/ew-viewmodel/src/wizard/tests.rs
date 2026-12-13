@@ -408,8 +408,14 @@ fn the_default_draft_is_the_sample_conventions() {
             "report_block.create",
             "report_block.create",
             "report_block.create",
-            "revision.create"
+            "revision.create",
+            "fields.set"
         ]
+    );
+    // The first page is made the title page.
+    assert_eq!(
+        cmds.last().unwrap().1,
+        json!({"kind": "page", "targets": [{"ref": "folio:1"}], "path": "kind", "value": "title_page"})
     );
     // The standard layout, each block with its form and the title block it names from the library.
     let blocks: Vec<&Value> = cmds

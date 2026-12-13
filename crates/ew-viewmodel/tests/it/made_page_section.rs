@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Where a page that a command makes goes (doc 06 §2.3, "Where a made page goes"), in a new project of the company
-//! standard: its schematic page 1 and the table of contents in the front matter, the sections Wiring Definition,
+//! standard: its title page 1 and the table of contents in the front matter, the sections Wiring Definition,
 //! Pneumatics and Nomenclature empty. A page of a kind goes to the section for that kind, never into the front matter
 //! because a front-matter page was on show; where no section is for the kind, the command makes one and says so.
 
@@ -61,7 +61,7 @@ fn page_id(s: &ShellModel, folio: &str) -> String {
         .expect("the page")
 }
 
-/// New page… right-clicked on the schematic page 1 of the front matter proposes the wiring section, not the page
+/// New page… right-clicked on the title page 1 of the front matter proposes the wiring section, not the page
 /// after 1; a fluid page the Pneumatics section, a layout page Nomenclature, as 902 of the reference project.
 #[test]
 fn new_page_on_a_front_matter_page_proposes_the_section_for_its_kind() {
@@ -123,7 +123,7 @@ fn a_page_of_a_kind_no_section_is_for_makes_its_section_and_says_so() {
     s.shutdown();
 }
 
-/// Create enclosure's layout page, made from the schematic page 1, goes to Nomenclature (it went to the front matter
+/// Create enclosure's layout page, made from the title page 1, goes to Nomenclature (it went to the front matter
 /// as page 3 while the dialog spoke of 101).
 #[test]
 fn the_layout_page_of_create_enclosure_goes_to_its_section() {
@@ -155,11 +155,13 @@ fn the_layout_page_of_create_enclosure_names_its_location() {
     s.shutdown();
 }
 
-/// Move to page's "To a new page" from the schematic page 1 makes its page in the wiring section.
+/// Move to page's "To a new page" from a schematic page of the front matter makes its page in the wiring section.
 #[test]
 fn to_a_new_page_from_a_front_matter_page_goes_to_the_wiring_section() {
     let tmp = Tmp::new("made-page-move");
     let mut s = job(&tmp);
+    done(&mut s, "page.new", json!({"folio": "5", "type": "multi_line"}));
+    assert_eq!(shown(&s), ("5".into(), None), "a schematic page of the front matter");
     done(
         &mut s,
         "place.pick",
@@ -205,7 +207,7 @@ fn copy_pages_at_an_offset_makes_the_section_it_needs_and_its_card_says_so() {
     s.shutdown();
 }
 
-/// A station's "a page per card", drawn from the schematic page 1, makes its pages in the wiring section.
+/// A station's "a page per card", drawn from the title page 1, makes its pages in the wiring section.
 #[test]
 fn a_station_s_pages_per_card_go_to_the_wiring_section() {
     let tmp = Tmp::new("made-page-station");

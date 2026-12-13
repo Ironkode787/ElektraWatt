@@ -1051,12 +1051,16 @@ fn a_project_from_a_template_without_its_pages_starts_with_one_empty_page() {
     )
     .unwrap();
     let counts = kind_counts(&copy);
-    assert_eq!(counts.get("page"), Some(&1), "one drawn page");
+    assert_eq!(counts.get("page"), Some(&1), "one page");
     assert_eq!(
         copy.page_labels().first().map(String::as_str),
         Some("1"),
         "folio 1, before the template's dividers and report pages"
     );
+    // Of the type of the template's first page: the sample's title page.
+    let q = copy.query();
+    let kinds: Vec<_> = q.pages().ids().filter_map(|id| q.pages().get(id)).map(|p| p.kind.clone()).collect();
+    assert_eq!(kinds, [ew_api::PageType::TitlePage]);
     for kind in ["device", "representation", "conductor"] {
         assert_eq!(counts.get(kind), None, "no {kind} is copied");
     }

@@ -1320,8 +1320,8 @@ impl Draft {
     }
 
     /// Every command that builds the basic project from the built-in one: the embedding of the shipped forms, the
-    /// preview's commands ([`Draft::preview_commands`]), then the structure nodes, the sections, the report blocks
-    /// and the first revision.
+    /// preview's commands ([`Draft::preview_commands`]), then the structure nodes, the sections, the report blocks,
+    /// the first revision and the first page made the title page.
     ///
     /// # Errors
     ///
@@ -1358,6 +1358,15 @@ impl Draft {
         out.push(Box::new(AnyCommand::named::<CreateRevision>(
             json!({ "label": self.get("first_revision") }),
         )));
+        // The first page is the title page, on the cover frame the frame defaults name for it, as the Example shows.
+        if let Some(first) = template_folios().first() {
+            out.push(Box::new(AnyCommand::named::<SetFields>(json!({
+                "kind": "page",
+                "targets": [{ "ref": format!("folio:{first}") }],
+                "path": "kind",
+                "value": "title_page",
+            }))));
+        }
         Ok(out)
     }
 

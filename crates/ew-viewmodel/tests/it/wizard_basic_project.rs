@@ -256,6 +256,30 @@ fn sections_the_wizard_allows_are_built_by_create() {
     }
 }
 
+/// The first page of a project made from a standard is its title page, printed on the cover frame the frame defaults
+/// name for title pages, as the wizard's Example shows it.
+#[test]
+fn a_project_made_from_a_standard_opens_with_its_title_page() {
+    let tmp = Tmp::new("standard-cover");
+    let new = new_project(&tmp, "cover");
+    let pages = records(&new, &["pages"]);
+    let first = pages
+        .iter()
+        .filter(|r| r["$k"] == "page")
+        .min_by_key(|p| p["folio"]["number"].as_u64())
+        .expect("a page");
+    assert_eq!(first["kind"], "title_page", "{first}");
+    let project = &records(&new, &["project.jsonl"])[0];
+    let frames = &project["settings"]["frames"]["per_page_type"];
+    let cover = frames
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|e| e["page_type"] == "title_page")
+        .expect("the frame of title pages");
+    assert_eq!(form_key(&new, &cover["form"]), ew_api::output::COVER_FRAME);
+}
+
 /// SC-8: a project made from a template the wizard wrote carries the readable text styles of a new project: no style of
 /// it prints under the readable minimum.
 #[test]
