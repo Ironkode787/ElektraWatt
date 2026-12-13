@@ -174,9 +174,10 @@ under what the page draws, or where that would pass the drawing area's foot in t
 its head, as a module of outputs, and off the page's wires), and
 the command gives a device made without functions its part's template functions before it draws the black-box entry;
 a device drawn already is left alone, except a further box of a module drawn in parts. A module wider than the page's
-row is drawn in part, its first box of each row: the toast names it with the pins of its channels drawn and those
-that wait ("the pins 1 to 16 are drawn, the pins 17 to 32 wait for a page of their own") and the way on (its line
-under To do), and the PLC navigator marks each waiting channel *not drawn*, never *spare*. A
+row is drawn in part, its first box of each row: the one toast of the drawing, after what it drew, names it with the
+pins of its channels drawn and those that wait ("the pins 1 to 8 are drawn, the pins 9 to 32 wait for a page of their
+own") and the way on (its line under To do, offered as Rack…), and the PLC navigator marks each waiting channel *not
+drawn*, never *spare*. A
 module row's Draw… draws that module on the page chosen, as all on one page lays it out. N3 binds the channels of a module that gains its main function in
 the transaction, so a module drawn from the rack is bound to its pins as one drawn by hand; EW-PLC-018 reports a drawn
 module with every channel unbound (an earlier build's drawing), its fix `plc.bind_pins`.

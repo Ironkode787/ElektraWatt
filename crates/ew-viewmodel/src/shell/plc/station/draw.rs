@@ -587,10 +587,14 @@ impl Area<State> {
         let out = self.run_commit(&command);
         match out {
             Outcome::Done => {
-                self.drawn_toasts(station, &retag);
+                // One toast says it all: a newer toast would hide an older one.
+                let mut said = self.drawn_words(station, &retag);
                 if !left.is_empty() {
+                    said.push(no_room);
+                }
+                if !said.is_empty() {
                     let rack = self.rack_offer(station);
-                    self.notify_offer(no_room, rack);
+                    self.notify_offer(said.join(" "), rack);
                 }
                 Outcome::Done
             }
@@ -599,14 +603,11 @@ impl Area<State> {
         }
     }
 
-    /// The toasts after a station's boxes were drawn: the tags the drawing changed, and each card wider than the drawing
-    /// area, drawn in part, with the pins of its channels drawn and those that wait, and where the rest is drawn.
-    fn drawn_toasts(&mut self, station: Uuid, retag: &[(Uuid, String)]) {
-        if let Some(text) = self.retagged_words(DrawStation::NAME, retag) {
-            let rack = self.rack_offer(station);
-            self.notify_offer(text, rack);
-        }
-        let rest: Vec<String> = self.project_session().map_or_else(Vec::new, |s| {
+    /// The sentences of the one toast after a station's boxes were drawn, after what the drawing did: each card wider
+    /// than the drawing area, drawn in part, with the pins of its channels drawn and those that wait, and where the
+    /// rest is drawn; then the tags the drawing changed.
+    fn drawn_words(&self, station: Uuid, retag: &[(Uuid, String)]) -> Vec<String> {
+        let mut said: Vec<String> = self.project_session().map_or_else(Vec::new, |s| {
             s.cards_drawn_in_part(station)
                 .into_iter()
                 .filter_map(|c| {
@@ -618,11 +619,11 @@ impl Area<State> {
                 })
                 .collect()
         });
-        if !rest.is_empty() {
-            let rack = self.rack_offer(station);
-            let text = format!("{} {}", rest.join(" "), strings::text(key!("rack-card-rest-way")));
-            self.notify_offer(text, rack);
+        if !said.is_empty() {
+            said.push(strings::text(key!("rack-card-rest-way")).to_owned());
         }
+        said.extend(self.retagged_words(DrawStation::NAME, retag));
+        said
     }
 
     /// The Pages row key (`p:<page>`) of the page the head of `station` is drawn on, which a page made for its cards
@@ -773,11 +774,18 @@ impl Area<State> {
             after = page;
         }
         let _ = self.dispatch("page.goto", &json!({ "folio": made[0] }));
-        self.drawn_toasts(station, &retag);
-        self.notify(
-            strings::format(key!("toast-rack-own-pages"), &[&made.join(", ")]),
-            true,
-        );
+        // One toast: the pages made, then what the drawing did besides, with Undo and, where it said more, Rack….
+        let more = self.drawn_words(station, &retag);
+        let rack = if more.is_empty() {
+            None
+        } else {
+            self.rack_offer(station)
+        };
+        let mut said = vec![strings::format(key!("toast-rack-own-pages"), &[&made.join(", ")])];
+        said.extend(more);
+        let undo = self.undo_offer();
+        self.notes
+            .push(crate::notifications::Note::new("edit", said.join(" ")).offering([undo, rack]));
         Outcome::Done
     }
 

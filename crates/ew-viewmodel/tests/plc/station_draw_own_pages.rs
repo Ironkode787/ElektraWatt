@@ -72,10 +72,33 @@ fn each_card_goes_on_a_page_of_its_own_the_head_on_the_first_in_one_undo_step() 
     );
 }
 
-/// A card of one's own of 32 inputs, wider than a page's row: its page draws the first box, and the toast says which
-/// channels' pins are drawn and which wait, with the way to draw them (it named the card alone).
+/// A card of one's own of 32 inputs, wider than a page's row, drawn from the station view by To do's next step (each
+/// card on a page of its own) and by Draw on a page… on a new page: its page draws the first box, and the one toast on
+/// screen says, after what was drawn, which channels' pins are drawn and which wait, with the way to draw them, and
+/// offers Rack…. It named the card alone, and in a second note the toast of the pages hid.
 #[test]
 fn a_card_wider_than_its_page_says_which_pins_wait() {
+    for (way, step) in [
+        ("own pages", json!({"step": "draw"})),
+        ("a new page", json!({"step": "draw", "folio": "new"})),
+    ] {
+        let toast = wide_card_drawn(step);
+        assert!(
+            toast.0.contains("is wider than the page: the pins 1 to ")
+                && toast.0.contains(" to 32 wait for a page of their own")
+                && toast.0.contains("Rack… shows the card's line under To do")
+                && toast.1.contains(&"rack"),
+            "{way}: {toast:?}"
+        );
+    }
+    let own_pages = wide_card_drawn(json!({"step": "draw"}));
+    assert!(own_pages.0.starts_with("Each card is drawn on a page of its own"), "{own_pages:?}");
+    assert!(own_pages.1.contains(&"undo"), "{own_pages:?}");
+}
+
+/// The sample with a station of the starter CPU and a card of one's own of 32 inputs, made in Parts, drawn from the
+/// station view by `plc.rack_next` with `step`: the text of the toast on screen and the words it offers.
+fn wide_card_drawn(step: serde_json::Value) -> (String, Vec<&'static str>) {
     let tmp = Tmp::new("station-draw-wide-card");
     let mut s = tmp.sample_in(Mode::Headless, true, "104");
     done(&mut s, "parts.open", json!({}));
@@ -96,13 +119,7 @@ fn a_card_wider_than_its_page_says_which_pins_wait() {
     done(&mut s, "plc.rack_set", json!({"head": "EW-GEN-CPU-1"}));
     done(&mut s, "plc.rack_create", json!({}));
     done(&mut s, "plc.rack_add", json!({"part": "WIDE-32"}));
-    done(&mut s, "plc.rack_next", json!({"step": "draw"}));
-    let said: Vec<String> = s.notifications().entries().map(|e| e.text.clone()).collect();
-    assert!(
-        said.iter()
-            .any(|t| t.contains("is wider than the page: the pins 1 to ")
-                && t.contains(" to 32 wait for a page of their own")
-                && t.contains("Rack… shows the card's line under To do")),
-        "{said:#?}"
-    );
+    done(&mut s, "plc.rack_next", step);
+    let toast = s.notifications().newest_visible().expect("a toast");
+    (toast.text.clone(), toast.actions())
 }
