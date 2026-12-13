@@ -7,9 +7,9 @@
 //!
 //! One node per page-local net ([`PageLocalNets`], pages in ID order), plus a singleton node for every
 //! CP that no local net holds but that a page-less connection, a potential definition, a bond or an
-//! interruption point names. A node held by local nets of two pages (a CP of one function drawn on two pages, or a
-//! junction that a connection drawn on another page ends at) joins them by a [`EdgeKind::Shared`] edge, as the
-//! incremental partition joins every page of an endpoint.
+//! interruption point names. An endpoint held by local nets of two pages (a CP that connections of both pages end
+//! at, or a junction drawn on one page that a connection of the other ends at) joins them by an
+//! [`EdgeKind::Shared`] edge, as the incremental partition joins every page of an endpoint.
 //!
 //! # Edges (doc 08 §3.3)
 //!
@@ -97,8 +97,8 @@ pub enum ShortSource {
 /// The kind of a stitch edge.
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum EdgeKind {
-    /// One node held by local nets of two pages: a CP of a function drawn on both, or a junction that a connection
-    /// of another page ends at.
+    /// An endpoint held by the local nets of two pages, which it joins: a CP that connections of both pages end at
+    /// (a function drawn on both pages), or a junction drawn on one page that a connection of the other ends at.
     Shared(EndpointKey),
     /// An interruption-point pair.
     IpPair {
