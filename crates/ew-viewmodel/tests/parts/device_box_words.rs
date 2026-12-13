@@ -45,3 +45,41 @@ fn a_pin_typed_between_two_steps_says_where_it_stands() {
             .collect::<Vec<_>>()
     );
 }
+
+/// A width typed narrower than the box's pins let it be: the box stops a step past the farthest pin of its top and
+/// bottom edges, and a note names that pin; the same for a height. A box wider than every drawing area of the project's
+/// schematic pages says so at Save.
+#[test]
+fn a_box_that_goes_no_smaller_or_is_too_wide_says_why() {
+    let tmp = Tmp::new("device-box-floor");
+    let mut s = actual_size(&tmp, "102");
+    done(&mut s, "parts.new", json!({"start": "box"}));
+    for (field, value) in [("part_number", "BOX-FLOOR"), ("manufacturer", "Example")] {
+        done(&mut s, "parts.field", json!({"field": field, "value": value}));
+    }
+    for name in ["A", "B", "C"] {
+        done(&mut s, "part.pin", json!({"add": true, "name": name}));
+    }
+    done(&mut s, "parts.draw", json!({"what": "box"}));
+    done(&mut s, "part.box_size", json!({"width": 40, "height": 40}));
+    let table = device_box(&s).pin_table();
+    for (k, l) in table.iter().enumerate() {
+        done(&mut s, "part.pin", json!({"pin": l.idx, "side": "top", "at": 8 * (k + 1)}));
+    }
+    done(&mut s, "part.box_size", json!({"width": 8, "height": 40}));
+    let names: Vec<String> = s.notifications().entries().map(|n| n.text.clone()).collect();
+    assert!(
+        names.iter().any(|t| t.starts_with("The box goes no narrower than 28 mm: pin C stands")),
+        "{names:#?}"
+    );
+    // A box wider than any page's drawing area.
+    done(&mut s, "part.box_size", json!({"width": 2000, "height": 40}));
+    // The first Save closes the box onto the sheet, the second saves the part.
+    done(&mut s, "parts.save", json!({}));
+    done(&mut s, "parts.save", json!({}));
+    let names: Vec<String> = s.notifications().entries().map(|n| n.text.clone()).collect();
+    assert!(
+        names.iter().any(|t| t.starts_with("The box of BOX-FLOOR is 2000 mm wide, wider than the drawing area")),
+        "{names:#?}"
+    );
+}

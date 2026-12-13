@@ -71,3 +71,37 @@ fn each_card_goes_on_a_page_of_its_own_the_head_on_the_first_in_one_undo_step() 
         "nothing of the station stays drawn"
     );
 }
+
+/// A card of one's own of 32 inputs, wider than a page's row: its page draws the first box, and the toast says which
+/// channels' pins are drawn and which wait, with the way to draw them (it named the card alone).
+#[test]
+fn a_card_wider_than_its_page_says_which_pins_wait() {
+    let tmp = Tmp::new("station-draw-wide-card");
+    let mut s = tmp.sample_in(Mode::Headless, true, "104");
+    done(&mut s, "parts.open", json!({}));
+    done(&mut s, "parts.new", json!({"start": "module"}));
+    for (f, v) in [
+        ("manufacturer", "Walk"),
+        ("part_number", "WIDE-32"),
+        ("plc.l_plus", "L+"),
+        ("plc.m", "M"),
+        ("plc.kind", "di"),
+        ("plc.count", "32"),
+    ] {
+        done(&mut s, "parts.field", json!({"field": f, "value": v}));
+    }
+    done(&mut s, "parts.save", json!({}));
+    done(&mut s, "parts.back", json!({}));
+    done(&mut s, "plc.new_station", json!({}));
+    done(&mut s, "plc.rack_set", json!({"head": "EW-GEN-CPU-1"}));
+    done(&mut s, "plc.rack_create", json!({}));
+    done(&mut s, "plc.rack_add", json!({"part": "WIDE-32"}));
+    done(&mut s, "plc.rack_next", json!({"step": "draw"}));
+    let said: Vec<String> = s.notifications().entries().map(|e| e.text.clone()).collect();
+    assert!(
+        said.iter().any(|t| t.contains("is wider than the page: the pins 1 to ")
+            && t.contains(" to 32 wait for a page of their own")
+            && t.contains("Rack… shows the card's line under To do")),
+        "{said:#?}"
+    );
+}

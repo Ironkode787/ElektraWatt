@@ -287,6 +287,8 @@ pub(super) fn plc_table(q: &Q, b: &mut Builder) {
                 .any(|r| matches!(r.slot, ew_derive::Slot::Rack { .. }));
             let mut racks: BTreeMap<u16, u32> = BTreeMap::new();
             let mut modules: BTreeMap<Uuid, u32> = BTreeMap::new();
+            // Per card drawn in part, the pins its boxes draw ([`crate::output::rack::card_rest`]).
+            let mut rests = BTreeMap::new();
             for r in rows.iter() {
                 let module_tag = short_tag(q, r.module);
                 let module_record = q.devices().get(r.module);
@@ -411,7 +413,18 @@ pub(super) fn plc_table(q: &Q, b: &mut Builder) {
                     config.clone(),
                 ];
                 facets.extend(buses.iter().cloned());
-                if r.state == EffectiveState::Spare {
+                // A channel of a card drawn in part whose pin no page draws yet waits to be drawn: said so, not as a
+                // spare (doc 10 §3.6).
+                let rest = rests
+                    .entry(r.module)
+                    .or_insert_with(|| crate::output::rack::card_rest(q, r.module));
+                let waits = r
+                    .cp
+                    .zip(rest.as_ref())
+                    .is_some_and(|(cp, drawn)| !drawn.contains(&cp.idx));
+                if waits {
+                    badges.push("waits".to_owned());
+                } else if r.state == EffectiveState::Spare {
                     badges.push("spare".to_owned());
                     facets.push(("spare".to_owned(), String::new()));
                 }

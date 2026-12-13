@@ -380,7 +380,9 @@ what. Done returns to the sheet; nothing is saved until the part is.
 
 - **Arranging a box.** The box stands as a device of the part is drawn. A pin is dragged along its edge or onto
   another one; an edge or a corner is dragged to size the box, the pins on the edge that moves going with it, the
-  edge stopping one step before the nearest pin. There is one list of pins, the sheet's: a pin dragged changes its
+  edge stopping one step before the nearest pin. A width or height typed smaller than that stops there too, and a note
+  names the pin that holds the edge and the way (move it along its edge). A box wider than the drawing area of every
+  schematic page of the project says so at Save, with both widths. There is one list of pins, the sheet's: a pin dragged changes its
   row, a row typed moves the pin. A place typed between two steps of 4 mm, or on a corner, goes to the nearest step
   clear of the corners, and a note says where it stands. What a pin takes from a PLC channel (its name, what it
   carries, its address) is changed in that group and is shown here; its place on the box is the box's. A network

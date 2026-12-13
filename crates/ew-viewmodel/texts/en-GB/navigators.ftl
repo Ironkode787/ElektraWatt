@@ -9,6 +9,8 @@ nav-badge-unplaced = not drawn
 # What a badge word means, its hover text.
 nav-badge-unplaced-tip = No page draws it yet: no symbol or box pin carries it.
 nav-badge-spare-tip = A spare: kept free, nothing is wired to it. Wire it, or set its state in Properties.
+nav-badge-waits = not drawn
+nav-badge-waits-tip = Its card is too wide for one page, and no page draws the pin of this channel yet. Rack… shows the card's line under To do, which draws the rest on a page you choose.
 nav-badge-frozen = frozen
 nav-badge-spare = spare
 nav-badge-main = main

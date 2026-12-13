@@ -411,7 +411,7 @@ pub(crate) fn card_pins<'a>(
 /// The pins of `device`'s box that electrical pages draw (function CP indices), when its black-box function is drawn on
 /// one and a pin of its channels on none of them: a card wider than the drawing area, drawn one box at a time
 /// (docs/design/06a-drafting.md §7.5). `None` for any other device.
-fn card_rest(q: &Q, device: Id<Device>) -> Option<Vec<u16>> {
+pub(crate) fn card_rest(q: &Q, device: Id<Device>) -> Option<Vec<u16>> {
     use ew_schema::{FunctionKind, PageType};
     let (_, plc) = ew_derive::module_part(q, device)?;
     let function = q.idx().functions_of_device(device).find(|f| {
@@ -1140,6 +1140,41 @@ impl Session {
             .filter(|(d, _)| !off.contains(d))
             .map(|(d, _)| d.as_uuid())
             .collect()
+    }
+
+    /// The width of the widest drawing area of the project's schematic pages (multi-line and single-line), in
+    /// nanometres: a device box wider than it stands whole on no page. `None` for a project without such a page.
+    pub fn widest_drawing_area(&self) -> Option<i64> {
+        use ew_schema::PageType;
+        let q = self.query();
+        (q.pages().iter())
+            .filter(|(_, p)| matches!(p.kind, PageType::MultiLine | PageType::SingleLine))
+            .filter_map(|(id, _)| super::scale_fit::drawing_area(&q, id))
+            .map(|(area, _)| area.max().x.0 - area.min().x.0)
+            .max()
+    }
+
+    /// The pins of the channels of `card`, a card drawn in part ([`Session::cards_drawn_in_part`]), in channel order
+    /// (its inputs', then its outputs'), each by its designation with whether a page draws it; `None` for a card not
+    /// drawn in part.
+    pub fn card_channel_pins(&self, card: Uuid) -> Option<Vec<(String, bool)>> {
+        let q = self.query();
+        let device = Id::from_uuid(card);
+        let drawn = card_rest(&q, device)?;
+        let (_, plc) = ew_derive::module_part(&q, device)?;
+        let function = q.idx().functions_of_device(device).find(|f| {
+            q.functions()
+                .get(*f)
+                .is_some_and(|x| x.kind == ew_schema::FunctionKind::BlackBox)
+        })?;
+        let cps = q.get::<ew_derive::FunctionCps>(function);
+        let pins = card_pins(&plc, cps.iter().map(|c| (c.idx, c.designation.as_str())));
+        let name = |i: u16| (cps.iter().find(|c| c.idx == i)).map_or_else(String::new, |c| c.designation.clone());
+        Some(
+            (pins.inputs.iter().chain(&pins.outputs))
+                .map(|i| (name(*i), drawn.contains(i)))
+                .collect(),
+        )
     }
 
     /// [`CardPins`] of the pins `cps` (function CP index, designation) of `device`: by the PLC section of the part that

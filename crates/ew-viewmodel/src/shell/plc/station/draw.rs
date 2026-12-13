@@ -63,6 +63,21 @@ fn laid_box(device: Uuid, (pos, outline, cps): crate::tools::black_box::BoxLayou
     (station_box, [pos.0, pos.1, pos.0 + w, pos.1 + h])
 }
 
+/// The pins of `pins` (a card's channel pins in channel order, each with whether a page draws it) that are drawn
+/// (`drawn`) or wait, as runs in that order: "1 to 16", "17 to 32"; runs apart joined with commas.
+fn pin_runs(pins: &[(String, bool)], drawn: bool) -> String {
+    let mut runs: Vec<String> = Vec::new();
+    for run in pins.chunk_by(|a, b| a.1 == b.1).filter(|r| r[0].1 == drawn) {
+        let (first, last) = (&run[0].0, &run[run.len() - 1].0);
+        runs.push(if run.len() == 1 {
+            first.clone()
+        } else {
+            strings::format(key!("rack-pins-run"), &[first, last])
+        });
+    }
+    runs.join(", ")
+}
+
 impl Area<State> {
     /// The one selected box when it is a PLC card drawn in the older form: channel pins on both its upper and
     /// its lower edge. With it its device, its station, and its part's black-box pins by kind ([`Session::card_pins`]);
@@ -584,8 +599,8 @@ impl Area<State> {
         }
     }
 
-    /// The toasts after a station's boxes were drawn: the tags the drawing changed, and a card wider than the drawing
-    /// area, whose first box is drawn, with where the rest is drawn.
+    /// The toasts after a station's boxes were drawn: the tags the drawing changed, and each card wider than the drawing
+    /// area, drawn in part, with the pins of its channels drawn and those that wait, and where the rest is drawn.
     fn drawn_toasts(&mut self, station: Uuid, retag: &[(Uuid, String)]) {
         if let Some(text) = self.retagged_words(DrawStation::NAME, retag) {
             let rack = self.rack_offer(station);
@@ -594,12 +609,19 @@ impl Area<State> {
         let rest: Vec<String> = self.project_session().map_or_else(Vec::new, |s| {
             s.cards_drawn_in_part(station)
                 .into_iter()
-                .filter_map(|c| s.device_tag(c))
+                .filter_map(|c| {
+                    let pins = s.card_channel_pins(c)?;
+                    Some(strings::format(
+                        key!("rack-card-rest"),
+                        &[&s.device_tag(c)?, &pin_runs(&pins, true), &pin_runs(&pins, false)],
+                    ))
+                })
                 .collect()
         });
         if !rest.is_empty() {
             let rack = self.rack_offer(station);
-            self.notify_offer(strings::format(key!("rack-card-rest"), &[&rest.join(", ")]), rack);
+            let text = format!("{} {}", rest.join(" "), strings::text(key!("rack-card-rest-way")));
+            self.notify_offer(text, rack);
         }
     }
 

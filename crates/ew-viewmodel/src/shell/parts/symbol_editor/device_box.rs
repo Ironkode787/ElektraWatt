@@ -260,7 +260,8 @@ impl Area<State> {
 
     /// `part.box_size {width, height, from_left?, from_top?}` in millimetres: the box's size, no smaller than its pins
     /// need; with `from_left` the width changes at the left edge and with `from_top` the height at the top, the pins on
-    /// the other edges staying where they stand.
+    /// the other edges staying where they stand. A size its pins do not let it take is said, by the pin that holds the
+    /// edge.
     pub(crate) fn act_part_box_size(&mut self, p: &Map<String, Value>) -> Outcome {
         let from = |name: &str| p.get(name) == Some(&Value::Bool(true));
         let side = |name: &str| p.get(name).and_then(Value::as_f64).filter(|v| *v > 0.0);
@@ -277,6 +278,33 @@ impl Area<State> {
         let (w, h) = (nm(side("width"), now.w), nm(side("height"), now.h));
         let (left, top) = (from("from_left"), from("from_top"));
         b.edit(|d| d.size_box(w, h, left, top));
+        // A side typed smaller than the pins on the edges along it let the box be: which pin holds it, a step from the
+        // corner on the side that moved.
+        let got = b.steps();
+        let table = b.pin_table();
+        let steps = |nm: i64| ((nm as f64) / (EDIT_STEP as f64)).round() as i64;
+        let mut said = Vec::new();
+        for (along, typed, length, from_start, key) in [
+            (true, steps(w), got.w, left, key!("box-size-floor-width")),
+            (false, steps(h), got.h, top, key!("box-size-floor-height")),
+        ] {
+            if length <= typed.max(2) {
+                continue;
+            }
+            let on_edge = (table.iter()).filter(|l| matches!(l.side, Dir4::Up | Dir4::Down) == along);
+            let holder = if from_start {
+                on_edge.min_by_key(|l| l.at)
+            } else {
+                on_edge.max_by_key(|l| l.at)
+            };
+            if let Some(pin) = holder {
+                let mm = |s: i64| strings::mm_number(&trim_mm((s * EDIT_STEP) as f64 / 1e6), strings::LengthOf::Library);
+                said.push(strings::format(key, &[&mm(length), &pin.name]));
+            }
+        }
+        for text in said {
+            self.notes.push(crate::notifications::Note::new("part", text));
+        }
         Outcome::Done
     }
 
