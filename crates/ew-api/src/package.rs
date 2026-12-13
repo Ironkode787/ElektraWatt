@@ -754,7 +754,7 @@ impl Session {
                     )
                 }
                 Ok(_) => (None, Some(text!("package-no-labels"))),
-                Err(e) => (None, Some(Text::bare(e.to_string()))),
+                Err(e) => (None, Some(label_refusal(&e))),
             },
             PackageMember::Drilling => {
                 let surfaces = surfaces();
@@ -1157,13 +1157,18 @@ impl PackageJob {
     }
 }
 
+/// The label files' failure as a member's failure ([`label_refusal`]).
+fn label_failure(e: &crate::LabelError) -> PackageError {
+    PackageError::member(label_refusal(e), e)
+}
+
 /// The label files' failure in words: a workbook the writer refuses, or a rework list that could not be made. The
 /// rework list's own sentences point at its Archive file… button, which the package has not: the package says the
 /// archive does not read and where the reason stands.
-fn label_failure(e: &crate::LabelError) -> PackageError {
+fn label_refusal(e: &crate::LabelError) -> Text {
     match e {
-        crate::LabelError::Xlsx(x) => PackageError::member(crate::output::xlsx_refusal(x), e),
-        crate::LabelError::Rework(_) => PackageError::member(text!("package-rework-failed"), e),
+        crate::LabelError::Xlsx(x) => crate::output::xlsx_refusal(x),
+        crate::LabelError::Rework(_) => text!("package-rework-failed"),
     }
 }
 
