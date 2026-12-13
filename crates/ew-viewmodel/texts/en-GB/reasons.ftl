@@ -231,7 +231,7 @@ error-missing-param-choices = Missing parameter “{ $p0 }”; use one of { $p1 
 # A form's missing parameter, named by its field's label.
 error-missing-field = { $p0 } is empty: fill it in.
 error-bad-param = Parameter “{ $p0 }” is not valid.
-error-unknown-alias = No record has the alias “{ $p0 }” in this session.
+error-unknown-alias = Nothing in this session has the alias “{ $p0 }”.
 error-params-object = The parameters are a JSON object.
 error-open = Cannot open { $p0 }: { $p1 }.
 error-save = Saving failed: { $p0 }.
