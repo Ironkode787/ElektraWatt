@@ -642,7 +642,9 @@ pub fn lacks_with_empty(p: &Part, empty: &[&str]) -> Vec<Lack> {
     let json = serde_json::to_value(p).unwrap_or(Value::Null);
     let mut out: Vec<Lack> = Vec::new();
     for field in fields_of(p) {
-        if matches!(field.entry, Entry::Stored(_)) || (present(&json, field.path) && !empty.contains(&field.path)) {
+        if matches!(field.entry, Entry::Stored(_))
+            || (present(&json, field.path) && !empty.contains(&field.path))
+        {
             continue;
         }
         for reader in field.readers {

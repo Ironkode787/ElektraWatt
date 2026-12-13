@@ -99,9 +99,10 @@ fn a_card_wider_than_its_page_says_which_pins_wait() {
     done(&mut s, "plc.rack_next", json!({"step": "draw"}));
     let said: Vec<String> = s.notifications().entries().map(|e| e.text.clone()).collect();
     assert!(
-        said.iter().any(|t| t.contains("is wider than the page: the pins 1 to ")
-            && t.contains(" to 32 wait for a page of their own")
-            && t.contains("Rack… shows the card's line under To do")),
+        said.iter()
+            .any(|t| t.contains("is wider than the page: the pins 1 to ")
+                && t.contains(" to 32 wait for a page of their own")
+                && t.contains("Rack… shows the card's line under To do")),
         "{said:#?}"
     );
 }

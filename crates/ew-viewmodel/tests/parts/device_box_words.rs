@@ -64,12 +64,18 @@ fn a_box_that_goes_no_smaller_or_is_too_wide_says_why() {
     done(&mut s, "part.box_size", json!({"width": 40, "height": 40}));
     let table = device_box(&s).pin_table();
     for (k, l) in table.iter().enumerate() {
-        done(&mut s, "part.pin", json!({"pin": l.idx, "side": "top", "at": 8 * (k + 1)}));
+        done(
+            &mut s,
+            "part.pin",
+            json!({"pin": l.idx, "side": "top", "at": 8 * (k + 1)}),
+        );
     }
     done(&mut s, "part.box_size", json!({"width": 8, "height": 40}));
     let names: Vec<String> = s.notifications().entries().map(|n| n.text.clone()).collect();
     assert!(
-        names.iter().any(|t| t.starts_with("The box goes no narrower than 28 mm: pin C stands")),
+        names
+            .iter()
+            .any(|t| t.starts_with("The box goes no narrower than 28 mm: pin C stands")),
         "{names:#?}"
     );
     // A box wider than any page's drawing area.
@@ -79,7 +85,9 @@ fn a_box_that_goes_no_smaller_or_is_too_wide_says_why() {
     done(&mut s, "parts.save", json!({}));
     let names: Vec<String> = s.notifications().entries().map(|n| n.text.clone()).collect();
     assert!(
-        names.iter().any(|t| t.starts_with("The box of BOX-FLOOR is 2000 mm wide, wider than the drawing area")),
+        names
+            .iter()
+            .any(|t| t.starts_with("The box of BOX-FLOOR is 2000 mm wide, wider than the drawing area")),
         "{names:#?}"
     );
 }

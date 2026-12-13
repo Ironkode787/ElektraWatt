@@ -311,7 +311,9 @@ impl Session {
                 let (was, now) = (q.devices().get(id), after.devices().get(id));
                 (was.map(|w| w.parts.clone()).unwrap_or_default().into_iter())
                     .filter(|u| u.added.is_some())
-                    .filter(|u| now.is_some_and(|n| n.parts.iter().any(|v| v.added == u.added && v.part == u.part)))
+                    .filter(|u| {
+                        now.is_some_and(|n| n.parts.iter().any(|v| v.added == u.added && v.part == u.part))
+                    })
                     .map(|u| {
                         text!(
                             "replace-added-stays",
@@ -578,10 +580,15 @@ pub(crate) fn cabinet_changes(
         return (Vec::new(), Vec::new(), false);
     }
     let mut ids: Vec<ew_ids::Uuid> = devices.iter().map(|d| d.as_uuid()).collect();
-    ids.extend(
-        (devices.iter())
-            .filter_map(|d| before.devices().get(*d)?.aspects.terminal.as_ref().map(|t| t.strip.as_uuid())),
-    );
+    ids.extend((devices.iter()).filter_map(|d| {
+        before
+            .devices()
+            .get(*d)?
+            .aspects
+            .terminal
+            .as_ref()
+            .map(|t| t.strip.as_uuid())
+    }));
     ids.sort();
     ids.dedup();
     let (moves, leaving, layout) = layout_changes(before, after, &ids);

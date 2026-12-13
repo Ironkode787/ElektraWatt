@@ -101,15 +101,27 @@ fn a_card_drawn_one_box_at_a_time_is_finished_by_its_further_box() {
     // Which channels' pins are drawn and which wait, in channel order: the toast's words and the PLC tree's badges.
     let pins = s.card_channel_pins(card).expect("drawn in part");
     let flags: Vec<bool> = pins.iter().map(|(_, drawn)| *drawn).collect();
-    assert_eq!(flags, [true, true, true, true, false, false, false, false], "{pins:?}");
+    assert_eq!(
+        flags,
+        [true, true, true, true, false, false, false, false],
+        "{pins:?}"
+    );
     let t = s.navigator_table(ew_api::output::NavKind::Plc);
     let badges: Vec<(bool, bool)> = (t.nodes.iter())
         .filter(|n| n.role == ew_api::output::NavRole::Channel && n.records.contains(&card))
-        .map(|n| (n.badges.iter().any(|b| b == "waits"), n.badges.iter().any(|b| b == "spare")))
+        .map(|n| {
+            (
+                n.badges.iter().any(|b| b == "waits"),
+                n.badges.iter().any(|b| b == "spare"),
+            )
+        })
         .collect();
     assert_eq!(
         badges,
-        [(false, true); 4].into_iter().chain([(true, false); 4]).collect::<Vec<_>>(),
+        [(false, true); 4]
+            .into_iter()
+            .chain([(true, false); 4])
+            .collect::<Vec<_>>(),
         "the drawn channels spare, the others waiting"
     );
     draw(&mut s, station, card, 10, &[4, 5, 6, 7]).expect("the further box");

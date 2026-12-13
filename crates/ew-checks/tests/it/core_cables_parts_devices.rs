@@ -611,14 +611,20 @@ fn core045_an_added_part_made_in_parts_gives_its_templates_contacts() {
                 .cloned()
                 .expect("the contact's definition");
             let (library, item) = (
-                doc["library_id"].as_str().expect("a library").parse().expect("a UUID"),
+                doc["library_id"]
+                    .as_str()
+                    .expect("a library")
+                    .parse()
+                    .expect("a UUID"),
                 ew_ids::Uuid::from_u128(0x9000 + def),
             );
             doc["item_id"] = json!(item.to_string());
             doc["id"] = json!(ew_ids::v5::lib_copy_id::<()>(library, item).to_string());
             fx.lib.push(doc);
-            entries.push(json!({"fndef": {"library": library.to_string(), "item": item.to_string(),
-                "version_req": "^1"}, "main": i == 0, "cps": []}));
+            entries.push(
+                json!({"fndef": {"library": library.to_string(), "item": item.to_string(),
+                "version_req": "^1"}, "main": i == 0, "cps": []}),
+            );
         }
         fx.part(0x7101, "AUX-11", &json!({"function_template": entries}));
         fx.with_parts(0x301, &[0x7100, 0x7101]);
@@ -627,7 +633,10 @@ fn core045_an_added_part_made_in_parts_gives_its_templates_contacts() {
     assert!(findings_of(&with_block(&["no", "no", "no", "nc"]), "EW-CORE-045").is_empty());
     let f = findings_of(&with_block(&["no", "no", "no", "no", "nc"]), "EW-CORE-045");
     assert!(
-        f.len() == 1 && f[0].message().ends_with("its parts have 3 NO, 1 NC, 0 changeover"),
+        f.len() == 1
+            && f[0]
+                .message()
+                .ends_with("its parts have 3 NO, 1 NC, 0 changeover"),
         "{f:#?}"
     );
 }

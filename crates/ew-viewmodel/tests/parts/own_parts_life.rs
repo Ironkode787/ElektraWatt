@@ -1356,7 +1356,10 @@ fn a_copy_without_its_number_and_maker_lacks_them_in_ready_for() {
     done(&mut s, "parts.open", json!({ "part": "EW-GEN-MCB-1" }));
     done(&mut s, "parts.own", json!({}));
     let parts_list = |s: &ShellModel| {
-        let o = s.parts_place().and_then(|p| p.sheet.as_ref()).expect("the copy open");
+        let o = s
+            .parts_place()
+            .and_then(|p| p.sheet.as_ref())
+            .expect("the copy open");
         let ready = (o.ready.iter())
             .find(|r| r.feature == Feature::PartsList)
             .cloned()
@@ -1370,7 +1373,10 @@ fn a_copy_without_its_number_and_maker_lacks_them_in_ready_for() {
     let (state, lacking) = parts_list(&s);
     assert!(matches!(state, Readiness::Lacks(_)), "{state:?}");
     assert_eq!(lacking, ["manufacturer", "part_number"]);
-    fill(&mut s, &[("manufacturer", "Example"), ("part_number", "OWN-MCB-1")]);
+    fill(
+        &mut s,
+        &[("manufacturer", "Example"), ("part_number", "OWN-MCB-1")],
+    );
     let (state, lacking) = parts_list(&s);
     assert!(matches!(state, Readiness::Ready(_)), "{state:?}");
     assert!(lacking.is_empty(), "{lacking:?}");

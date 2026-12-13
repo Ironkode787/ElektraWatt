@@ -418,10 +418,9 @@ pub(super) fn plc_table(q: &Q, b: &mut Builder) {
                 let rest = rests
                     .entry(r.module)
                     .or_insert_with(|| crate::output::rack::card_rest(q, r.module));
-                let waits = r
-                    .cp
-                    .zip(rest.as_ref())
-                    .is_some_and(|(cp, drawn)| !drawn.contains(&cp.idx));
+                let waits =
+                    r.cp.zip(rest.as_ref())
+                        .is_some_and(|(cp, drawn)| !drawn.contains(&cp.idx));
                 if waits {
                     badges.push("waits".to_owned());
                 } else if r.state == EffectiveState::Spare {

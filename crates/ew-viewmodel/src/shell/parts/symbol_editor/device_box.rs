@@ -298,7 +298,9 @@ impl Area<State> {
                 on_edge.max_by_key(|l| l.at)
             };
             if let Some(pin) = holder {
-                let mm = |s: i64| strings::mm_number(&trim_mm((s * EDIT_STEP) as f64 / 1e6), strings::LengthOf::Library);
+                let mm = |s: i64| {
+                    strings::mm_number(&trim_mm((s * EDIT_STEP) as f64 / 1e6), strings::LengthOf::Library)
+                };
                 said.push(strings::format(key, &[&mm(length), &pin.name]));
             }
         }

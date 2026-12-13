@@ -1565,12 +1565,17 @@ impl Area<State> {
     /// After a Save: a device box wider than every drawing area of the project's schematic pages stands whole on none of
     /// them, which a toast says with its width and the widest area's, and the way (Arrange…).
     fn box_too_wide(&mut self) {
-        let Some(session) = self.parts_session() else { return };
+        let Some(session) = self.parts_session() else {
+            return;
+        };
         let Some(open) = self.parts_place.as_deref().and_then(|p| p.sheet.as_ref()) else {
             return;
         };
         let part = session.sheet_part(&open.sheet);
-        let (Some(width), Some(area)) = (part.box_.as_ref().map(|b| b.width.0), session.widest_drawing_area()) else {
+        let (Some(width), Some(area)) = (
+            part.box_.as_ref().map(|b| b.width.0),
+            session.widest_drawing_area(),
+        ) else {
             return;
         };
         if width <= area {

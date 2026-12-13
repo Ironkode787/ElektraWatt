@@ -374,8 +374,10 @@ fn own_card_wired(s: &mut Session) -> (Uuid, Uuid) {
 /// Every wire on the pins of `device`'s functions, as (wire, the pins it ends on by their names), in wire order.
 fn wired_pins(s: &Session, device: Uuid) -> Vec<(Uuid, Vec<String>)> {
     let q = s.query();
-    let functions: Vec<ew_ids::Id<ew_schema::Function>> =
-        q.idx().functions_of_device(ew_ids::Id::from_uuid(device)).collect();
+    let functions: Vec<ew_ids::Id<ew_schema::Function>> = q
+        .idx()
+        .functions_of_device(ew_ids::Id::from_uuid(device))
+        .collect();
     let name = |e: &ew_schema::Endpoint| match e {
         ew_schema::Endpoint::Cp(f, i) if functions.contains(f) => Some(
             q.get::<ew_derive::FunctionCps>(*f)
@@ -471,7 +473,11 @@ fn the_pins_a_typed_count_takes_and_gives_back_keep_their_rows() {
     let pair = |a: &str, b: &str| [a, b].map(String::from).to_vec();
     assert_eq!(values("2"), pair("0.14", "2.5"), "pin 2 kept its own row");
     assert_eq!(values("8"), pair("0.14", "1.5"), "pin 8 kept its row");
-    assert_eq!(values("9"), pair("0.14", ""), "a new channel pin took what the channels agree on");
+    assert_eq!(
+        values("9"),
+        pair("0.14", ""),
+        "a new channel pin took what the channels agree on"
+    );
     assert_eq!(values("M"), pair("0.5", "2.5"), "the supply kept its own");
     assert!(
         d.taken_over.iter().any(|n| n == "32") && !d.taken_over.iter().any(|n| n == "8"),

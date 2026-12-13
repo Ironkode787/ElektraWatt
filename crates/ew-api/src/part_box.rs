@@ -400,7 +400,12 @@ impl PartSheet {
     /// of the pins that got an empty row there ([`PartSheet::pins_to_table`]).
     pub(crate) fn order_pins(&mut self) -> Vec<String> {
         let at: Vec<usize> = (self.pins.iter())
-            .map(|p| self.formed.iter().position(|n| *n == p.name).unwrap_or(usize::MAX))
+            .map(|p| {
+                self.formed
+                    .iter()
+                    .position(|n| *n == p.name)
+                    .unwrap_or(usize::MAX)
+            })
             .collect();
         let mut order: Vec<usize> = (0..self.pins.len()).collect();
         order.sort_by_key(|i| at[*i]);

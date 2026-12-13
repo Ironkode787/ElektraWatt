@@ -325,7 +325,11 @@ fn audit_replace(
         let q = s.query();
         (devices.iter())
             .flat_map(|d| {
-                let uses = q.devices().get(Id::from_uuid(*d)).map(|x| x.parts.clone()).unwrap_or_default();
+                let uses = q
+                    .devices()
+                    .get(Id::from_uuid(*d))
+                    .map(|x| x.parts.clone())
+                    .unwrap_or_default();
                 uses.into_iter()
                     .filter(|u| u.added.is_some())
                     .map(move |u| (*d, format!("{:?}", (u.part.copy, u.added))))
@@ -339,7 +343,10 @@ fn audit_replace(
     let ours: BTreeSet<Id<Device>> = devices.iter().map(|d| Id::from_uuid(*d)).collect();
     let stayed = added_before.intersection(&added(s)).count();
     a.says(
-        format!("the added parts that stay: {:?}", plan.added.iter().map(|t| t.english()).collect::<Vec<_>>()),
+        format!(
+            "the added parts that stay: {:?}",
+            plan.added.iter().map(|t| t.english()).collect::<Vec<_>>()
+        ),
         plan.added.len() == stayed,
         stayed,
     );
@@ -682,7 +689,13 @@ fn the_part_dialog_says_what_replacing_a_part_does() {
     };
     let cases: [(&str, &str, &str, &str, bool); 9] = [
         ("another rating", "-102F1", "EW-GEN-MCB-1", "OWN-C10", false),
-        ("with an added part, which stays", "-102F1", "EW-GEN-MCB-1", "OWN-C10", false),
+        (
+            "with an added part, which stays",
+            "-102F1",
+            "EW-GEN-MCB-1",
+            "OWN-C10",
+            false,
+        ),
         (
             "wider than its rail has room for",
             "-102F1",
@@ -736,9 +749,9 @@ fn the_part_dialog_says_what_replacing_a_part_does() {
         if case.contains("added part") {
             let mut uses = serde_json::to_value(&s.query().devices().get(Id::from_uuid(d)).expect(tag).parts)
                 .expect("its uses");
-            uses.as_array_mut().expect("a list").push(
-                json!({"part": {"copy": held(&s, "OWN-C16").to_string()}, "qty": "1", "added": 1}),
-            );
+            uses.as_array_mut()
+                .expect("a list")
+                .push(json!({"part": {"copy": held(&s, "OWN-C16").to_string()}, "qty": "1", "added": 1}));
             s.execute(&AnyCommand {
                 name: "fields.set".into(),
                 params: json!({"kind": "device", "targets": [d.to_string()], "path": "parts", "value": uses}),
@@ -1374,7 +1387,11 @@ fn saving_or_updating_a_part_says_what_follows() {
     type Edit<'a> = (&'a str, &'a str, &'a dyn Fn(&mut Value));
     let updates: [Edit<'_>; 7] = [
         ("wider, its rail's items pushed", "EW-GEN-MCB-1", &wider),
-        ("a terminal wider, its strip grows", "EW-GEN-TRM-1", &terminal_wider),
+        (
+            "a terminal wider, its strip grows",
+            "EW-GEN-TRM-1",
+            &terminal_wider,
+        ),
         ("another rating", "EW-GEN-MCB-1", &rating),
         ("pins renamed under wires", "EW-GEN-MCB-1", &renamed),
         ("a wired pin taken away", "EW-GEN-MCB-1", &taken),

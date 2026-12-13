@@ -1169,7 +1169,8 @@ impl Session {
         })?;
         let cps = q.get::<ew_derive::FunctionCps>(function);
         let pins = card_pins(&plc, cps.iter().map(|c| (c.idx, c.designation.as_str())));
-        let name = |i: u16| (cps.iter().find(|c| c.idx == i)).map_or_else(String::new, |c| c.designation.clone());
+        let name =
+            |i: u16| (cps.iter().find(|c| c.idx == i)).map_or_else(String::new, |c| c.designation.clone());
         Some(
             (pins.inputs.iter().chain(&pins.outputs))
                 .map(|i| (name(*i), drawn.contains(i)))

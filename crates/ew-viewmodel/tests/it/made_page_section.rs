@@ -164,7 +164,9 @@ fn the_layout_page_of_create_enclosure_stands_in_its_location() {
     let (session, _) =
         ew_viewmodel::ew_api::Session::open_read_only(&tmp.0.join("job.ew"), "test").expect("the saved job");
     let location = session.page_structure(row.id).0.expect("the page's location");
-    let enclosure_in = (session.location_enclosures().into_iter()).map(|(l, ..)| l).collect::<Vec<_>>();
+    let enclosure_in = (session.location_enclosures().into_iter())
+        .map(|(l, ..)| l)
+        .collect::<Vec<_>>();
     assert_eq!(enclosure_in, [location], "the location of its enclosure");
     s.shutdown();
 }

@@ -376,10 +376,13 @@ impl PartSheet {
         let Some(t) = self.tables.iter_mut().find(|t| t.key.is_some()) else {
             return;
         };
-        let alike = |a: &ConnOf, b: &ConnOf| match (a, b) {
-            (ConnOf::Level(_), ConnOf::Level(_)) => true,
-            (ConnOf::Channels, ConnOf::Channels) | (ConnOf::Supply, ConnOf::Supply) => true,
-            _ => false,
+        let alike = |a: &ConnOf, b: &ConnOf| {
+            matches!(
+                (a, b),
+                (ConnOf::Level(_), ConnOf::Level(_))
+                    | (ConnOf::Channels, ConnOf::Channels)
+                    | (ConnOf::Supply, ConnOf::Supply)
+            )
         };
         for name in new {
             let Some(row) = t.keys.iter().position(|k| k == name) else {
