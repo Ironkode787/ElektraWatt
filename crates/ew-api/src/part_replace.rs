@@ -565,17 +565,27 @@ fn layout_changes(before: &ew_derive::Q, after: &ew_derive::Q, devices: &[ew_ids
 }
 
 /// What a change of the part copies the `devices` use does in the cabinet (doc 07 §5.4), read from the preview its
-/// command makes, as Save's and Update's question say it beside Replace's: where a device's size or mounting changes,
-/// what moves or leaves its place ([`layout_changes`], over the strips of the terminals among them too, which grow by
-/// them), then where the rail cannot make room (the command's own notices, `notices`); and whether anything on the
-/// layout moves, leaves its place or does not fit, for which Save asks first. Nothing where no size or mounting changes.
+/// command makes, as Save's and Update's question say it beside Replace's: where the size or mounting of a part a
+/// device uses changes (its main part, an added part, a terminal's), what moves or leaves its place
+/// ([`layout_changes`], over the strips of the terminals among them too, which grow by them), then where the rail
+/// cannot make room (the command's own notices, `notices`); and whether anything on the layout moves, leaves its place
+/// or does not fit, for which Save asks first. Nothing where no part's size or mounting changes.
 pub(crate) fn cabinet_changes(
     before: &ew_derive::Q,
     after: &ew_derive::Q,
     notices: &[crate::Text],
     devices: &[Id<Device>],
 ) -> (Vec<crate::Text>, Vec<crate::Text>, bool) {
-    let mech = |q: &ew_derive::Q, d: Id<Device>| ew_derive::main_part(q, d).and_then(|p| p.item.mech.clone());
+    // The size and mounting of every part a device uses: its main part, each added part, which a placement of its own
+    // may stand for on a rail, and a terminal's, which its strip takes.
+    let mech = |q: &ew_derive::Q, d: Id<Device>| -> Option<Vec<Option<ew_schema::MechData>>> {
+        let dev = q.devices().get(d)?;
+        Some(
+            (dev.parts.iter())
+                .map(|u| q.parts().get(u.part.copy).and_then(|p| p.item.mech.clone()))
+                .collect(),
+        )
+    };
     if devices.iter().all(|d| mech(before, *d) == mech(after, *d)) {
         return (Vec::new(), Vec::new(), false);
     }

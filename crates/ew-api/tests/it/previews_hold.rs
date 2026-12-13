@@ -1473,6 +1473,71 @@ fn saving_or_updating_a_part_says_what_follows() {
     verdict(audits);
 }
 
+/// The sample with a part of his own (a copy of the breaker) added to -102F1 and placed by itself on -102F1's rail:
+/// the session and the copy's number. No device uses it as its main part.
+fn sample_with_an_added_part_on_a_rail() -> (Session, &'static str) {
+    let mut s = common::sample();
+    let (own, doc) = own_part(&s, "EW-GEN-MCB-1", "OWN-ADDED", |_| {});
+    embed(&mut s, vec![doc]);
+    let f1 = device(&s, "-102F1");
+    let rail = {
+        let q = s.query();
+        rail_items_of(&q, Id::from_uuid(f1)).expect("on a rail").1
+    };
+    let mut uses = serde_json::to_value(&s.query().devices().get(Id::from_uuid(f1)).expect("-102F1").parts)
+        .expect("its uses");
+    uses.as_array_mut()
+        .expect("a list")
+        .push(json!({"part": {"copy": own.to_string()}, "qty": "1", "added": 1}));
+    common::run_cmd(
+        &mut s,
+        "fields.set",
+        json!({"kind": "device", "targets": [f1.to_string()], "path": "parts", "value": uses}),
+    );
+    common::run_cmd(
+        &mut s,
+        "layout.place",
+        json!({"device": f1.to_string(), "part": own.to_string(), "added": 1,
+            "carrier": {"carrier": rail.as_uuid().to_string()}, "pose": common::rail_at(100), "mode": "free"}),
+    );
+    (s, "OWN-ADDED")
+}
+
+/// A part a device uses as an added part, placed by itself on a rail, made three times as wide (18 to 54 mm) by
+/// Update library and by Save: the items after it on its rail are pushed, and both say so and ask first. Its main
+/// part keeps its size, which alone was read.
+#[test]
+fn an_added_part_made_wider_says_what_moves_on_its_rail() {
+    let mut audits = Vec::new();
+    {
+        let (mut s, number) = sample_with_an_added_part_on_a_rail();
+        let doc = next_version(&s, number, |d| d["mech"]["width"] = json!(54_000_000));
+        let plan = s.update_from_documents(&[doc], &[]).expect("a plan");
+        assert!(plan.moves && plan.asks_first(), "{:?}", plan.cabinet);
+        audits.push(audit_part_change(
+            &mut s,
+            "Update library",
+            "an added part wider, its rail's items pushed",
+            &part_change!(plan, Some(plan.derived.clone())),
+        ));
+    }
+    {
+        let (mut s, number) = sample_with_an_added_part_on_a_rail();
+        let mut sheet = s.part_draft(held(&s, number)).expect("its sheet");
+        s.set_draft_field(&mut sheet, "mech.width", "54")
+            .expect("a width");
+        let plan = s.part_edit_plan(&sheet).expect("a plan");
+        assert!(plan.moves && plan.asks_first(), "{:?}", plan.cabinet);
+        audits.push(audit_part_change(
+            &mut s,
+            "Save of a part",
+            "an added part wider, its rail's items pushed",
+            &part_change!(plan, None),
+        ));
+    }
+    verdict(audits);
+}
+
 /// The update card of a part of his own made 3-pole says each change in words a person reads: no line whose value
 /// reads the same before and after ("not given → not given"), no member's path ("function_template"), no reason the
 /// pieces' lines and the drawing's line say already; what the pages draw anew is the drawing's line.

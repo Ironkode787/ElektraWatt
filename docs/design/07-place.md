@@ -312,9 +312,9 @@ and a fourth after the first where a size or a mounting changes:
   another name, that what is connected stays connected; each box drawn anew and why; a device whose part draws it
   otherwise now (another function, a 1-pole breaker made 3-pole) is drawn anew as the part draws it, or still as
   before and why, by the one rule of §5.11, read from the preview the change makes;
-- **On the layout:** as Replace says it (§5.11): what moves on the rails of the devices that use it (a terminal's
-  strip among them, which grows by it) and by how much, what leaves its place, and, marked, where the rail cannot make
-  room. The devices follow as a replaced part's do (doc 12 §3.5), whether the part changed by Save or by Update;
+- **On the layout:** as Replace says it (§5.11): what moves on the rails of the devices that use it, as their main
+  part or as an added part placed by itself (a terminal's strip among them, which grows by it) and by how much, what
+  leaves its place, and, marked, where the rail cannot make room. The devices follow as a replaced part's do (doc 12 §3.5), whether the part changed by Save or by Update;
 - **The part:** what is written to My parts, every part by its number, the parts kept in My parts with it (§3.1),
   and that another project that holds it keeps its copy until it is opened there and says Update;
 - **On the lists:** the lines of the parts list that change, or that none does.
