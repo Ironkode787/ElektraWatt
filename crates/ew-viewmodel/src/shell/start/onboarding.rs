@@ -21,7 +21,7 @@ use crate::notifications::NoteTone;
 use crate::settings::{CANVAS_BACKENDS, DENSITIES, KEYMAPS, ORIGINS, THEMES};
 use crate::shell::jobs::encode_path;
 use crate::shell::whole::Area;
-use crate::shell::{DocRequest, Mode, Outcome, Prompt, dir_name, failed, open_error_key, string_param};
+use crate::shell::{DocRequest, Mode, Outcome, Prompt, dir_name, failed, open_error_text, string_param};
 use crate::strings;
 use crate::wizard::{
     CHECK_SCHEME_FIELD, DRAFT_FILE, Draft, LOGO_FIELD, NAME_FIELD, Step, USE_FOR_NEW_FIELD, Wizard,
@@ -896,7 +896,7 @@ impl Area<State> {
             NewProjectKind::Basic,
             self.session_options(),
         )
-        .map_err(|e| strings::format(key!("error-wizard-write"), &[strings::text(open_error_key(&e))]))?;
+        .map_err(|e| strings::format(key!("error-wizard-write"), &[&open_error_text(&e)]))?;
         run_commands(&mut session, "wizard", &commands)?;
         if self.mode == Mode::Gui {
             let cmd = AnyCommand::named::<SetCheckSchemes>(
@@ -915,7 +915,7 @@ impl Area<State> {
         }
         session
             .create(dir, self.store_options())
-            .map_err(|e| strings::format(key!("error-wizard-write"), &[strings::text(open_error_key(&e))]))?;
+            .map_err(|e| strings::format(key!("error-wizard-write"), &[&open_error_text(&e)]))?;
         let unstable = session.store().is_some_and(|s| s.writes_unstable());
         session.close();
         Ok(unstable)

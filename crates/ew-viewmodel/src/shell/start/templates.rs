@@ -32,7 +32,7 @@ use crate::notifications::NoteTone;
 use crate::settings::TemplateEntry;
 use crate::shell::forms::{FormDialog, FormField};
 use crate::shell::whole::Area;
-use crate::shell::{Dialog, Mode, Outcome, Prompt, dir_name, failed, open_error_key, string_param};
+use crate::shell::{Dialog, Mode, Outcome, Prompt, dir_name, failed, open_error_text, string_param};
 use crate::strings;
 use crate::strings::Key;
 use crate::wizard::CHECK_LEVELS;
@@ -356,7 +356,7 @@ fn summary_words(dir: &Path) -> (String, usize, bool, bool) {
             false,
         ),
         Err(e) => (
-            strings::format(key!("template-unreadable"), &[strings::text(open_error_key(&e))]),
+            strings::format(key!("template-unreadable"), &[&open_error_text(&e)]),
             0,
             false,
             false,
@@ -596,7 +596,7 @@ impl Area<State> {
             Err(e) => {
                 let message = strings::format(
                     key!("new-project-other-unreadable"),
-                    &[strings::text(open_error_key(&e))],
+                    &[&open_error_text(&e)],
                 );
                 d.error = Some(strings::Kept::said(message.clone()));
                 Outcome::Failed { message }
@@ -757,7 +757,7 @@ impl Area<State> {
         if let Err(e) = template_summary(Path::new(&dir)) {
             let message = strings::format(
                 key!("templates-add-unreadable"),
-                &[strings::text(open_error_key(&e))],
+                &[&open_error_text(&e)],
             );
             if let Some(Dialog::Start(StartDialog::Templates(d))) = &mut self.dialog {
                 d.note = Some(strings::Kept::said(message.clone()));
@@ -874,7 +874,7 @@ impl Area<State> {
             .save_as_basic(&dir, !pages, !pages, store)
             .map_err(|e| match e {
                 ew_api::SaveAsBasicError::Omit(e) => crate::shell::tools::command_error_words(&e),
-                ew_api::SaveAsBasicError::Write(e) => strings::text(open_error_key(&e)).to_owned(),
+                ew_api::SaveAsBasicError::Write(e) => open_error_text(&e),
             });
         if let Err(why) = written {
             return self.form_failed(

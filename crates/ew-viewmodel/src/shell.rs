@@ -838,7 +838,6 @@ fn open_error_key(e: &OpenError) -> Key<'static> {
     match e {
         OpenError::Io { .. } => key!("openerr-io"),
         OpenError::NotADirectory(_) => key!("openerr-not-dir"),
-        OpenError::Refused(ew_api::FormatRefusal::Stamps { .. }) => key!("openerr-stamps"),
         OpenError::Format(_) => key!("openerr-format"),
         OpenError::Migration(_) => key!("openerr-migration"),
         OpenError::NoProject(_) => key!("openerr-no-project"),
@@ -869,6 +868,10 @@ pub(super) fn open_error_text(e: &OpenError) -> String {
         // The format this version reads and the one the project needs.
         OpenError::Refused(ew_api::FormatRefusal::NewerReader { min_reader, reader }) => {
             strings::format(key!("openerr-newer-reader"), &[min_reader, reader])
+        }
+        // The two stamps as the manifest writes them.
+        OpenError::Refused(ew_api::FormatRefusal::Stamps { format, min_reader }) => {
+            strings::format(key!("openerr-stamps"), &[format, min_reader])
         }
         _ => strings::text(open_error_key(e)).to_owned(),
     }
