@@ -970,6 +970,11 @@ package-form-rework = Excel, labelbestanden van de wijziging
 package-folder-lists = Lijsten
 package-folder-labels = Labels
 drilling-folder = Boortekeningen
+pdf-no-pages = er is geen pagina om te schrijven
+pdf-page-size = pagina { $p0 } van het bestand heeft geen maat die een PDF kan bevatten
+pdf-date = de datum van het bestand is geen geldige datum
+pdf-duplicate-destination = pagina { $p0 } van het bestand herhaalt het koppelingsdoel van een eerdere pagina
+pdf-writer = het PDF-programma weigerde het bestand: { $p0 }
 package-refused = { $count ->
         [one] 1 fout houdt een vrijgavepakket tegen
        *[many] { $n } fouten houden een vrijgavepakket tegen

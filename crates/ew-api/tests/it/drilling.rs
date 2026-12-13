@@ -533,3 +533,31 @@ fn a_dutch_project_names_its_label_files_and_drawings_for_drilling_in_dutch() {
     let dxf = String::from_utf8(dxf.bytes.clone()).expect("UTF-8");
     assert!(dxf.contains("0,0: hoek "), "the datum in Dutch");
 }
+
+/// A PDF the drawings for drilling cannot be written as is refused in words a window renders in its language, each
+/// kind of the writer's refusal (the writer's own words aside), never in the command line's English.
+#[test]
+fn a_refused_drilling_pdf_reads_in_each_language() {
+    use ew_export::PdfError as E;
+    let cat = ew_api::catalogue();
+    for e in [
+        E::NoPages,
+        E::PageSize { index: 2 },
+        E::Date,
+        E::DuplicateDestination { index: 1 },
+        E::Writer("x".into()),
+    ] {
+        let text = ew_api::output::pdf_refusal(&e);
+        let (en, nl) = (
+            cat.text_or_english(&text, "en-GB"),
+            cat.text_or_english(&text, "nl-NL"),
+        );
+        assert_ne!(en, nl, "{e:?}");
+        assert_ne!(nl, e.to_string(), "{e:?}");
+    }
+    let page = ew_api::output::pdf_refusal(&E::PageSize { index: 2 });
+    assert_eq!(
+        cat.text_or_english(&page, "nl-NL"),
+        "pagina 3 van het bestand heeft geen maat die een PDF kan bevatten"
+    );
+}

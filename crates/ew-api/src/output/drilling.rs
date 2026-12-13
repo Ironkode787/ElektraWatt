@@ -57,6 +57,20 @@ pub fn drilling_folder() -> Text {
     text!("drilling-folder")
 }
 
+/// Why the PDF writer wrote no drawing for drilling, in words a window renders in its language; a refusal of the
+/// writer itself carries the writer's own words. [`ew_export::PdfError`]'s `Display` is the command line's English.
+pub fn pdf_refusal(e: &ew_export::PdfError) -> Text {
+    use ew_export::PdfError as E;
+    let page = |index: usize| TextArg::Count(index as u64 + 1);
+    match e {
+        E::NoPages => text!("pdf-no-pages"),
+        E::PageSize { index } => text!("pdf-page-size", page(*index)),
+        E::Date => text!("pdf-date"),
+        E::DuplicateDestination { index } => text!("pdf-duplicate-destination", page(*index)),
+        E::Writer(why) => text!("pdf-writer", why.as_str()),
+    }
+}
+
 /// What the drawings for drilling are made of.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct DrillingAsk {
@@ -235,8 +249,8 @@ impl Session {
     ///
     /// # Errors
     ///
-    /// The PDF writer's refusal, in words.
-    pub fn drilling_files(&self, ask: &DrillingAsk) -> Result<Vec<DrillingFile>, String> {
+    /// The PDF writer's refusal, which [`pdf_refusal`] words.
+    pub fn drilling_files(&self, ask: &DrillingAsk) -> Result<Vec<DrillingFile>, ew_export::PdfError> {
         let q = self.query();
         let lang = print_language(&q);
         // Every word of the drawings in the project's language, as a page prints it; a template's measures with the
@@ -559,8 +573,7 @@ impl Session {
                 options.creator = Some(format!("ElektraWatt {}", env!("CARGO_PKG_VERSION")));
                 options.document_id =
                     format!("ew-drilling/1 {} {}", id.as_uuid().hyphenated(), ask.paper.word());
-                let pdf = ew_export::pdf(&pages, &options, &super::DrawingFonts, None)
-                    .map_err(|e| e.to_string())?;
+                let pdf = ew_export::pdf(&pages, &options, &super::DrawingFonts, None)?;
                 out.push(DrillingFile {
                     name,
                     bytes: pdf.bytes,

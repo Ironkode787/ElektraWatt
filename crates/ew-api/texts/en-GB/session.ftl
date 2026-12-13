@@ -996,6 +996,12 @@ package-form-rework = Excel, label files of the change
 package-folder-lists = Lists
 package-folder-labels = Labels
 drilling-folder = Drilling
+# Why the PDF writer wrote no drawing for drilling; a page by its place in the file.
+pdf-no-pages = there is no page to write
+pdf-page-size = page { $p0 } of the file has no size a PDF can hold
+pdf-date = the date of the file is no valid date
+pdf-duplicate-destination = page { $p0 } of the file repeats the link target of an earlier page
+pdf-writer = the PDF writer refused the file: { $p0 }
 package-refused = { $count ->
         [one] 1 error stops a release package
        *[many] { $n } errors stop a release package

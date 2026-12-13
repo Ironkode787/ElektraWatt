@@ -169,7 +169,12 @@ impl Area<State> {
         };
         let files = match project.session.drilling_files(&ask) {
             Ok(f) => f,
-            Err(e) => return failed(key!("error-export"), &[&e]),
+            Err(e) => {
+                return failed(
+                    key!("error-export"),
+                    &[&strings::render(&ew_api::output::pdf_refusal(&e))],
+                );
+            }
         };
         if let Err(e) = ew_api::Session::write_drilling_files(&dir, &files) {
             return failed(key!("error-export"), &[&crate::jobs::io_cause(&e)]);

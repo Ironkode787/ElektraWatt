@@ -1034,7 +1034,7 @@ impl PackageJob {
                 dxf: true,
                 date: Some(plan.date),
             };
-            let files = s.drilling_files(&ask).map_err(PackageError::Member)?;
+            let files = (s.drilling_files(&ask)).map_err(|e| PackageError::Member(e.to_string()))?;
             let folder = PackageMember::Drilling.folder(lang.as_ref()).unwrap_or_default();
             // Per surface its DXF, then its template, in the surfaces' order.
             for (f, d) in files.into_iter().zip(surfaces.iter().flat_map(|d| [d, d])) {
