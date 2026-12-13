@@ -627,9 +627,14 @@ fn the_second_read_of_a_draft_keeps_a_newer_variant_and_never_loses_the_first_re
     }
     draft["bogus"] = json!(1);
     match parse(&draft) {
+        // The reader's error at its place in the file.
         Err(symbols::Error::Refused(text)) => {
-            assert_eq!(text.key(), "refusal-serde-unknown-field");
-            assert_eq!(text.args()[0].english(), "bogus");
+            assert_eq!(text.key(), "refusal-serde-at");
+            let ew_api::TextArg::Text(words) = &text.args()[0] else {
+                panic!("{text:?}")
+            };
+            assert_eq!(words.key(), "refusal-serde-unknown-field");
+            assert_eq!(words.args()[0].english(), "bogus");
         }
         other => panic!("{other:?}"),
     }

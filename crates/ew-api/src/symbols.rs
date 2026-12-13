@@ -580,6 +580,9 @@ impl SymbolDraft {
         let draft = match Self::deserialize(&value) {
             Ok(draft) => draft,
             Err(e) => {
+                // Read again from the bytes only to word the refusal: the reader then gives the place (line and
+                // column) that a read of the parsed value cannot.
+                let e = serde_json::from_slice::<Self>(bytes).err().unwrap_or(e);
                 return Err(
                     typed_refusal(&value).unwrap_or_else(|| Error::Refused(crate::serde_error_text(&e)))
                 );

@@ -2163,5 +2163,8 @@ fn a_refused_symbol_file_names_the_file() {
         );
         done(&mut shell, "view.language", json!({"value": "en"}));
     }
+    // The member of the wrong type is named at its place in the file.
+    let said = failed(&mut shell, "parts.import", json!({ "path": wrong.to_string_lossy() }));
+    assert!(said.contains("(line 1, column 34)"), "{said}");
     shell.shutdown();
 }
