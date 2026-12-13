@@ -1155,8 +1155,7 @@ fn chip_findings(d: &mut Driver) -> Vec<String> {
         .into_iter()
         .find(|(l, _)| {
             l.split_once(' ').is_some_and(|(n, rest)| {
-                n.parse::<u32>().is_ok()
-                    && (rest.starts_with("Warning") || rest.contains("not counted yet"))
+                n.parse::<u32>().is_ok() && (rest.starts_with("Warning") || rest.contains("not counted yet"))
             })
         })
         .map(|(_, at)| at)

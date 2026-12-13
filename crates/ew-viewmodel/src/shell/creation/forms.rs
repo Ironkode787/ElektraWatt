@@ -717,24 +717,17 @@ impl Frame {
     }
 
     /// The first pages of the lists of report kind `kind` that stand on pages of their own, as the Pages list shows
-    /// them (a list without rows by its place), each its folio and its page, in page order. The parts list is one list
-    /// of two kinds ([`super::PARTS_LISTS`]): a set with the BOM has its parts list, and Report block… on Parts list
-    /// says so.
+    /// them (a list without rows by its place), each its folio and its page, in page order.
     pub(in crate::shell) fn list_pages_of(&self, kind: &str) -> Vec<(String, ew_api::output::Uuid)> {
         let Some(project) = &self.project else {
             return Vec::new();
         };
         let q = project.session.query();
         let rows = self.page_rows();
-        let kinds: &[&str] = if super::PARTS_LISTS.contains(&kind) {
-            &super::PARTS_LISTS
-        } else {
-            std::slice::from_ref(&kind)
-        };
         let mut out: Vec<(usize, String, ew_api::output::Uuid)> = q
             .report_blocks()
             .iter()
-            .filter(|(_, b)| b.embedded.is_none() && kinds.contains(&ew_api::output::block_kind(b)))
+            .filter(|(_, b)| b.embedded.is_none() && ew_api::output::block_kind(b) == kind)
             .filter_map(|(id, _)| {
                 let at = rows.iter().position(|r| r.block == Some(id.as_uuid()))?;
                 Some((at, rows[at].folio.clone(), rows[at].id))
@@ -745,12 +738,21 @@ impl Frame {
     }
 
     /// The line under the field that chooses a list (Report block…'s Report, New page…'s Type) while a list of the
-    /// kind `kind` is already a page of the set: where, and that Create adds another; `None` otherwise.
+    /// kind `kind` is already a page of the set: where, and that Create adds another; `None` otherwise. The parts list is
+    /// the list device by device or the summary, the BOM ([`super::PARTS_LISTS`]): a set that has either has its parts
+    /// list, and the note names the one it has, so that a person who chooses the other knows what he adds beside it.
     pub(in crate::shell) fn report_had_note(&self, kind: &str) -> Option<String> {
-        let (folio, _) = self.list_pages_of(kind).into_iter().next()?;
+        let family: &[&str] = if super::PARTS_LISTS.contains(&kind) {
+            &super::PARTS_LISTS
+        } else {
+            &[]
+        };
+        let (had, folio) = std::iter::once(kind)
+            .chain(family.iter().copied().filter(|k| *k != kind))
+            .find_map(|k| Some((k, self.list_pages_of(k).into_iter().next()?.0)))?;
         Some(strings::format(
             key!("form-report-had"),
-            &[&report_kind_words(kind), &folio],
+            &[&report_kind_words(had), &folio],
         ))
     }
 }

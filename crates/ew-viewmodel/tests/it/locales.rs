@@ -444,11 +444,6 @@ const OTHER_SENSES: &[(&str, &str, &str)] = &[
         "a valve terminal (ventieleiland), not a strip's terminal",
     ),
     (
-        "title-colour-definitions",
-        "cable",
-        "the cover's title of the wire colours (aderkleuren), worded as the drawings print it",
-    ),
-    (
         "wizard-title-structure-overview",
         "device",
         "the stored title of the device tag overview (kenmerkenoverzicht), worded as the sample project prints it",

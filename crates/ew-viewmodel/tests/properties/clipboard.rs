@@ -222,7 +222,10 @@ fn a_copy_and_its_paste_say_the_same_count() {
         .map(|(what, _)| what.to_owned())
         .unwrap_or_else(|| panic!("{toast}"));
     assert!(what.starts_with("3 symbols"), "{what}");
-    assert!(what.contains(" wire"), "the wires between them are copied too: {what}");
+    assert!(
+        what.contains(" wire"),
+        "the wires between them are copied too: {what}"
+    );
     assert_eq!(shell.tool_announcement(), Some(format!("Copied {what}").as_str()));
     done(&mut shell, "edit.paste_clip", json!({}));
     let prompt = ew_viewmodel::command_bar::hud(&shell).prompt;

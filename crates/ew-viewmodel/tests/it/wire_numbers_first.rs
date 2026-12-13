@@ -117,7 +117,11 @@ fn a_renumber_says_what_it_counts_and_what_it_did() {
     let tmp = Tmp::new("renumber-says");
     let mut s = tmp.sample_in(Mode::Headless, true, "102");
     // A wire before others deleted: the numbers after it close the gap.
-    done(&mut s, "select.set", json!({"refs": ["wire:-102F1:2 -> -X1021:1/a"]}));
+    done(
+        &mut s,
+        "select.set",
+        json!({"refs": ["wire:-102F1:2 -> -X1021:1/a"]}),
+    );
     done(&mut s, "edit.delete_selection", json!({}));
     done(&mut s, "wires.renumber", json!({"scope": "page"}));
     let lead = s.preview_summary().expect("the lead");
@@ -131,7 +135,11 @@ fn a_renumber_says_what_it_counts_and_what_it_did() {
     assert!(lead.ends_with("no wire marker in the cabinet changes"), "{lead}");
     done(&mut s, "preview.apply", json!({}));
     let words = |n: usize, one: &str, many: &str| {
-        if n == 1 { format!("Renumbered 1 {one}.") } else { format!("Renumbered {n} {many}.") }
+        if n == 1 {
+            format!("Renumbered 1 {one}.")
+        } else {
+            format!("Renumbered {n} {many}.")
+        }
     };
     assert_eq!(toast(&s), words(changed, "wire", "wires"));
     // The tags the same: a device deleted, the ones after it close the gap.
@@ -142,7 +150,14 @@ fn a_renumber_says_what_it_counts_and_what_it_did() {
         "devices.renumber",
         json!({"scope": "page", "scheme": "page_based", "only_nonconforming": "false"}),
     );
-    let n = s.property_grid().card().expect("the card").preview.derived.tags.len();
+    let n = s
+        .property_grid()
+        .card()
+        .expect("the card")
+        .preview
+        .derived
+        .tags
+        .len();
     assert!(n > 0, "the tags after the deleted device close the gap");
     done(&mut s, "preview.apply", json!({}));
     assert_eq!(toast(&s), words(n, "device", "devices"));

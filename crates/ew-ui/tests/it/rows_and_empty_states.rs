@@ -115,7 +115,8 @@ fn the_pending_chips_and_the_messages_header_say_what_they_count() {
         // The page's chip: the pending findings of what the page draws, as many as the status bar counts.
         let pending = |l: &str| {
             l.split_once(" finding").is_some_and(|(n, rest)| {
-                n.parse::<usize>().is_ok() && rest.trim_start_matches('s').starts_with(", not counted yet: EW-")
+                n.parse::<usize>().is_ok()
+                    && rest.trim_start_matches('s').starts_with(", not counted yet: EW-")
             })
         };
         let chip = h

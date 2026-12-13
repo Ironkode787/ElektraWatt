@@ -297,7 +297,10 @@ fn a_move_to_page_shows_the_tag_that_changes_without_a_click() {
     dispatch(&mut h, "edit.move_to_page", json!({"page": "103"}));
     settle(&mut h);
     assert!(group_named(&h, "Preview"), "the Preview tab");
-    assert!(h.query_by_label("Tags (1)").is_some(), "the Tags list has the lamp's tag");
+    assert!(
+        h.query_by_label("Tags (1)").is_some(),
+        "the Tags list has the lamp's tag"
+    );
     let change = h.root().children_recursive().any(|n| {
         let n = n.accesskit_node();
         let text = n.label().or_else(|| n.value());
