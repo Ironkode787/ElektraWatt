@@ -156,6 +156,25 @@ struct RowParts<'a> {
     details_below: bool,
 }
 
+impl RowParts<'_> {
+    /// The value cell's height: its lines, and the Details link's line under them where it stands there.
+    fn cell_height(&self) -> f32 {
+        if self.details_below {
+            value_lines(self.t, self.prose) + self.t.size_control_inline
+        } else {
+            self.t
+                .size_control_inline
+                .max(self.prose.map_or(0.0, |p| p.height))
+        }
+    }
+
+    /// Whether the label, the chooser's mark and the "…" button stand at the value's first line: a value on more than
+    /// one line, or with the Details link under it. A one-line value centres them.
+    fn first_line(&self) -> bool {
+        self.details_below || self.prose.is_some_and(|p| p.rows > 1)
+    }
+}
+
 impl PropertiesPane {
     /// A pane with no editor.
     pub fn new() -> PropertiesPane {
@@ -922,9 +941,9 @@ impl PropertiesPane {
         events: &mut Vec<Event>,
     ) {
         let t = p.t;
-        // Beside a value with a line under it, the label stands at the value's first line.
-        let height = if p.details_below {
-            value_lines(t, p.prose) + t.size_control_inline
+        // Beside a value on more than one line, the label stands at the value's first line.
+        let height = if p.first_line() {
+            p.cell_height()
         } else {
             t.size_control_inline
         };
@@ -936,7 +955,7 @@ impl PropertiesPane {
         label_button
             .widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, p.selected, &label_name));
         let elided = galley.elided;
-        let line_y = if p.details_below {
+        let line_y = if p.first_line() {
             label_rect.top() + t.size_control_inline / 2.0
         } else {
             label_rect.center().y
@@ -1083,13 +1102,8 @@ impl PropertiesPane {
         // A click on a read-only value moves the row cursor there (no focus stop of its own): what is typed next goes to
         // that row and is refused with its reason, never into the row before (a text must not land in the date
         // row above).
-        let height = if p.details_below {
-            value_lines(t, prose) + t.size_control_inline
-        } else {
-            t.size_control_inline.max(prose.map_or(0.0, |p| p.height))
-        };
         let (cell, response) = child.allocate_exact_size(
-            Vec2::new(value_w, height),
+            Vec2::new(value_w, p.cell_height()),
             if editable || link || cable || defines {
                 Sense::click()
             } else if header {
@@ -1098,8 +1112,8 @@ impl PropertiesPane {
                 Sense::CLICK
             },
         );
-        // The middle of the value's line: the cell's, or its first line's over a link under it.
-        let line_y = if p.details_below {
+        // The middle of the value's line: the cell's, or its first line's over more lines or a link under it.
+        let line_y = if p.first_line() {
             cell.top() + t.size_control_inline / 2.0
         } else {
             cell.center().y

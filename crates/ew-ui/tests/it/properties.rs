@@ -1357,6 +1357,45 @@ fn the_part_rows_uses_stand_whole() {
     }
 }
 
+/// The label of a value on more than one line stands at its first line, as it does over the Part row's Part details
+/// link: a function text that wraps is not labelled at its middle.
+#[test]
+fn a_value_on_more_lines_is_labelled_at_its_first_line() {
+    let tmp = Tmp::new();
+    let mut h = support::on_sample(&tmp, "101");
+    dispatch(&mut h, "select.set", json!({"refs": ["tag:-101F1"]}));
+    let long = "Supply of the control circuits in the cabinet and of the door lamps, fused for the sockets beside them";
+    dispatch(
+        &mut h,
+        "props.set",
+        json!({"row": "device/function_text", "value": long}),
+    );
+    settle(&mut h);
+    settle(&mut h);
+    let row = h
+        .get_all_by_role(egui::Role::Group)
+        .find(|g| g.accesskit_node().label().as_deref() == Some("Function text"))
+        .expect("the Function text row")
+        .rect();
+    let texts = support::texts(&h);
+    let in_row: Vec<_> = texts.iter().filter(|t| row.contains(t.pos)).collect();
+    let value = in_row
+        .iter()
+        .find(|t| t.galley.text().starts_with("Supply of"))
+        .expect("the value");
+    assert!(value.galley.rows.len() > 1, "on more lines: {:?}", value.galley.text());
+    let label = in_row
+        .iter()
+        .find(|t| t.galley.text() == "Function text")
+        .expect("the label");
+    let first_line = value.pos.y + value.galley.rows[0].rect().center().y;
+    let label_line = label.pos.y + label.galley.size().y / 2.0;
+    assert!(
+        (label_line - first_line).abs() < 4.0,
+        "the label at {label_line}, the first line at {first_line}"
+    );
+}
+
 /// In a narrow window (1280 × 800) the header's fact line leaves out whole facts from the end where they do not fit:
 /// the facts it shows are painted whole, and the device's main location, a link, is either whole or not there.
 #[test]
