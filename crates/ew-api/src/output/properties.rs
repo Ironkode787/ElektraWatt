@@ -826,8 +826,9 @@ struct Picked {
 }
 
 /// For devices that all have the terminal aspect, the rows "Printed label" (the `function_text` row
-/// under its own key, its route unchanged) and "Group" (the label of the strip group covering each terminal, edited
-/// through `Session::strip_edit`), inserted after the Designation row of the Terminal section.
+/// under its own key, its route unchanged, in its place: one field is one row) and "Group" (the label of the strip
+/// group covering each terminal, edited through `Session::strip_edit`), inserted after the Designation row of the
+/// Terminal section.
 fn terminal_rows(q: &Q, cx: &SheetCx<'_>, targets: &[Uuid], built: &mut Vec<Built>) {
     let terminals: Vec<(Id<Device>, u32)> = targets
         .iter()
@@ -839,6 +840,10 @@ fn terminal_rows(q: &Q, cx: &SheetCx<'_>, targets: &[Uuid], built: &mut Vec<Buil
     if terminals.is_empty() || terminals.len() != targets.len() {
         return;
     }
+    if !built.iter().any(|b| b.row.key == "device/terminal.designation") {
+        return;
+    }
+    let text = (built.iter().position(|b| b.row.key == "device/function_text")).map(|i| built.remove(i));
     let Some(at) = built
         .iter()
         .position(|b| b.row.key == "device/terminal.designation")
@@ -847,8 +852,8 @@ fn terminal_rows(q: &Q, cx: &SheetCx<'_>, targets: &[Uuid], built: &mut Vec<Buil
     };
     let depth = built[at].row.depth;
     let mut rows = Vec::new();
-    if let Some(text) = built.iter().find(|b| b.row.key == "device/function_text") {
-        let mut row = text.row.clone();
+    if let Some(text) = text {
+        let mut row = text.row;
         row.key = "device/derived.printed_label".to_owned();
         row.label = text!("field-device-derived-printed-label").into();
         row.category = Category::Terminal;

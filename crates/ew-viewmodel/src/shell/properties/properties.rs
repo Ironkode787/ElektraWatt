@@ -671,7 +671,8 @@ impl Area<State> {
         }
     }
 
-    /// The row named by `row` in `p`, else the focused row.
+    /// The row named by `row` in `p`, else the focused row. A terminal's function text is its Printed label row, which
+    /// a script made before the two were one row names by the function text's key.
     pub(in crate::shell) fn props_row_param(&self, p: &Map<String, Value>) -> Result<String, Outcome> {
         match string_param(p, "row")? {
             Some(r) => {
@@ -679,6 +680,12 @@ impl Area<State> {
                     .property_grid
                     .sheet()
                     .ok_or(Outcome::refused(key!("reason-no-sheet")))?;
+                if r == "device/function_text"
+                    && find_row(sheet, r).is_none()
+                    && find_row(sheet, PRINTED_LABEL_ROW).is_some()
+                {
+                    return Ok(PRINTED_LABEL_ROW.to_owned());
+                }
                 if find_row(sheet, r).is_none() {
                     return Err(failed(key!("error-no-row"), &[r]));
                 }

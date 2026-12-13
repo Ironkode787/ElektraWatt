@@ -39,7 +39,8 @@ A chapter of [Connections, terminals and cables](08-connections-terminals-cables
   terminal has the CPs a, b, c and the shaft. The starter FnDef `ew.fn.terminal` keeps its two CPs, which apply to a
   terminal without such a part; no twin FnDef is needed.
 - **Printed label.** `Strip.label_mode = Designation | FunctionText` decides what the terminal symbol prints
-  (FR-TRM-021). The example's -X1031 is designated 1–20 and prints "1+", "2+", … "4-".
+  (FR-TRM-021). The example's -X1031 is designated 1–20 and prints "1+", "2+", … "4-". A terminal's function text is
+  its printed label: Properties show it once, as the Printed label row after Designation, and no Function text row.
 - **Groups.** `Strip.groups` prints "Pneumatics" and "Spare" once per range (FR-TRM-010).
 - **Structure.** A terminal always takes its strip's structure assignment, never its page's. A terminal drawn on a
   page of another location still prints `=P01+J-E-2416-X1031:n` (FR-TRM-027).

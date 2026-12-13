@@ -196,7 +196,8 @@ fn group_labels_rewrite_the_groups() {
     }
 }
 
-/// A terminal's Properties list "Printed label" and "Group" after Designation; the Group row shows the label.
+/// A terminal's Properties list "Printed label" and "Group" after Designation; the Group row shows the label. The
+/// printed label is the device's function text, one field, so one row: no Function text row besides it.
 #[test]
 fn terminal_properties_show_the_printed_label_and_the_group() {
     let s = with_groups();
@@ -217,15 +218,12 @@ fn terminal_properties_show_the_printed_label_and_the_group() {
         ["device/derived.printed_label", "device/derived.group"]
     );
     let printed = &device.rows[at + 1];
-    let text = device
-        .rows
-        .iter()
-        .find(|r| r.key == "device/function_text")
-        .unwrap();
-    assert_eq!(
-        (&printed.path, &printed.route, &printed.value),
-        (&text.path, &text.route, &text.value)
+    assert!(
+        device.rows.iter().all(|r| r.key != "device/function_text"),
+        "{keys:?}"
     );
+    assert_eq!(printed.path, "function_text");
+    assert!(printed.route.is_editable());
     let group = &device.rows[at + 2];
     assert_eq!(
         group.value,

@@ -119,8 +119,8 @@ impl Area<State> {
             out.push(RowMenuItem::CpUnused { on: !unused });
         }
         // A device's Function text: Function text over its path, which prints it on the page, while one of its
-        // symbols is selected (the symbol's right-click menu has it too).
-        if row.key == "device/function_text"
+        // symbols is selected (the symbol's right-click menu has it too); a terminal's is its Printed label.
+        if (row.key == "device/function_text" || row.key == super::PRINTED_LABEL_ROW)
             && crate::actions::find("text.function_over_path").is_some_and(|m| m.enabled_now(self).is_ok())
         {
             out.push(RowMenuItem::FunctionOverPath);
