@@ -1803,14 +1803,8 @@ fn a_clipboards_carried_names_are_words_and_an_older_clipboard_without_them_past
         said.iter()
             .any(|t| t.contains(copy) && !t.contains(&format!("{copy} (")))
     };
-    assert!(
-        named_alone(&en, &format!("channel 2 of {terminal}")),
-        "{en:#?}"
-    );
-    assert!(
-        named_alone(&nl, &format!("kanaal 2 van {terminal}")),
-        "{nl:#?}"
-    );
+    assert!(named_alone(&en, &format!("channel 2 of {terminal}")), "{en:#?}");
+    assert!(named_alone(&nl, &format!("kanaal 2 van {terminal}")), "{nl:#?}");
     // One thing alone: its sentence says nothing of what it was bound to.
     let (en, nl, tags) = in_both(&older(fragment(&g, &reps_of(&g, "201", &["-201K1-Q2"]))));
     let [valve] = tags.as_slice() else {

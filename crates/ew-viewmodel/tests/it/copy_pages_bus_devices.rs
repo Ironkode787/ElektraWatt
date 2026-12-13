@@ -45,11 +45,7 @@ fn a_copied_bus_device_is_said_to_need_its_bus_line_and_address() {
 fn the_card_says_whole_what_the_copy_leaves_unbound() {
     let tmp = Tmp::new("copy-pages-unbound");
     let mut s = tmp.sample_in(Mode::Headless, true, "104");
-    done(
-        &mut s,
-        "pages.copy",
-        json!({"pages": ["104"], "after": "104"}),
-    );
+    done(&mut s, "pages.copy", json!({"pages": ["104"], "after": "104"}));
     let pane = s.preview_pane();
     let whole: Vec<String> = pane
         .notices()
