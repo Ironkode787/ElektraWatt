@@ -1704,7 +1704,10 @@ impl Area<State> {
             &[
                 &why,
                 &before.tag,
-                &strings::mm(rail.from_start(now), strings::LengthOf::Project(panel.decimal_comma)),
+                &strings::mm(
+                    rail.from_start(now),
+                    strings::LengthOf::Project(panel.decimal_comma),
+                ),
             ],
         ))
     }

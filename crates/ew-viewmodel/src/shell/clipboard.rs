@@ -530,13 +530,7 @@ impl Whole {
         let mut fit = crate::tools::PasteFit {
             grid: super::creation::page_grid_word(num, den).map_or_else(
                 // The page's grid as the status bar names it, in the project's mark.
-                || {
-                    crate::status::grid_words(
-                        num,
-                        den,
-                        strings::LengthOf::project(self.project_session()),
-                    )
-                },
+                || crate::status::grid_words(num, den, strings::LengthOf::project(self.project_session())),
                 |w| strings::choice_text(w).to_owned(),
             ),
             ..Default::default()

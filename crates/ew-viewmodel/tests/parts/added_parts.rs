@@ -367,7 +367,10 @@ fn a_selection_whose_uses_differ_names_each_device_in_the_windows_language() {
     let RowValue::One { text: alone, .. } = parts_text(&mut s, &[&switch]) else {
         panic!("one device reads one value")
     };
-    assert!(alone.contains(&format!(" (toegevoegd artikel {next}) × 1")), "{alone}");
+    assert!(
+        alone.contains(&format!(" (toegevoegd artikel {next}) × 1")),
+        "{alone}"
+    );
     let RowValue::Varies { texts, .. } = parts_text(&mut s, &[&switch, "tag:-101F1"]) else {
         panic!("the two devices hold different uses")
     };

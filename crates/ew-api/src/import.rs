@@ -163,8 +163,12 @@ impl MapFileError {
                     M::CpTwice { cp } => text!("symbol-map-cp-twice", cp.as_str()),
                     M::NoText { cell } => text!("symbol-map-no-text", cell.as_str()),
                     M::NotTaken { kind: BindKind::Coil } => text!("symbol-map-not-taken-coil"),
-                    M::NotTaken { kind: BindKind::Contact } => text!("symbol-map-not-taken-contact"),
-                    M::NotTaken { kind: BindKind::Terminal } => text!("symbol-map-not-taken-terminal"),
+                    M::NotTaken {
+                        kind: BindKind::Contact,
+                    } => text!("symbol-map-not-taken-contact"),
+                    M::NotTaken {
+                        kind: BindKind::Terminal,
+                    } => text!("symbol-map-not-taken-terminal"),
                     M::NotTaken { kind: BindKind::Ip } => text!("symbol-map-not-taken-ip"),
                 };
                 text!("map-file-at-column", MAP_FILE, e.line.to_string(), e.column, why)
@@ -521,7 +525,8 @@ impl StarterLibrary {
                 xref: cell(r, "xref"),
             })
             .collect();
-        let map = ew_import_qet::SymbolMap::new(rows, self.docs.iter().cloned()).map_err(MapFileError::SymbolRow)?;
+        let map = ew_import_qet::SymbolMap::new(rows, self.docs.iter().cloned())
+            .map_err(MapFileError::SymbolRow)?;
         Ok(StarterLibrary { map, ..self })
     }
 

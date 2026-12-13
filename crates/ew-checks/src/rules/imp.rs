@@ -509,7 +509,10 @@ mod tests {
                 LimitForm::Ratio => ew_l10n::render::ratio_words(limit),
             };
             let (en, nl) = (said("en-GB"), said("nl-NL"));
-            assert!(en.contains(&words) && nl.contains(&words), "{what:?}: {words} in {en} / {nl}");
+            assert!(
+                en.contains(&words) && nl.contains(&words),
+                "{what:?}: {words} in {en} / {nl}"
+            );
             let frame = "de invoer overschrijdt de grens voor ";
             assert!(
                 [frame.to_owned() + "de ", frame.to_owned() + "het "]

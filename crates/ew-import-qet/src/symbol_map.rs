@@ -259,7 +259,12 @@ impl SymbolMap {
                                 MapWhy::NoCp {
                                     key: key.to_owned(),
                                     cp: d.to_owned(),
-                                    has: fndef.item.cps.iter().map(|c| c.designation.as_str().to_owned()).collect(),
+                                    has: fndef
+                                        .item
+                                        .cps
+                                        .iter()
+                                        .map(|c| c.designation.as_str().to_owned())
+                                        .collect(),
                                 },
                             ));
                         };
@@ -421,14 +426,29 @@ mod tests {
             let e = SymbolMap::new(vec![r], starter()).expect_err("refused");
             (e.line, e.column, e.why)
         };
-        assert_eq!(refused(row(2, "", "ew.fn.coil", "")), (2, "element", MapWhy::NoElement));
+        assert_eq!(
+            refused(row(2, "", "ew.fn.coil", "")),
+            (2, "element", MapWhy::NoElement)
+        );
         assert_eq!(
             refused(row(2, "a.elmt", "ew.fn.nowhere", "")),
-            (2, "function", MapWhy::UnknownFunction { key: "ew.fn.nowhere".into() })
+            (
+                2,
+                "function",
+                MapWhy::UnknownFunction {
+                    key: "ew.fn.nowhere".into()
+                }
+            )
         );
         assert_eq!(
             refused(row(2, "a.elmt", "ew.fn.lamp", "")),
-            (2, "function", MapWhy::NotBound { key: "ew.fn.lamp".into() })
+            (
+                2,
+                "function",
+                MapWhy::NotBound {
+                    key: "ew.fn.lamp".into()
+                }
+            )
         );
         assert!(matches!(
             refused(row(2, "a.elmt", "ew.fn.coil", "A1 X9")),
@@ -440,7 +460,10 @@ mod tests {
         );
         let mut r = row(5, "a.elmt", "ew.fn.coil", "");
         r.number = "user".into();
-        assert_eq!(refused(r), (5, "number", MapWhy::NotTaken { kind: BindKind::Coil }));
+        assert_eq!(
+            refused(r),
+            (5, "number", MapWhy::NotTaken { kind: BindKind::Coil })
+        );
         let mut r = row(6, "a.elmt", "ew.fn.coil", "");
         r.tag = "a b".into();
         assert_eq!(refused(r), (6, "tag", MapWhy::NoText { cell: "a b".into() }));

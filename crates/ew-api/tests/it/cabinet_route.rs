@@ -719,8 +719,11 @@ fn ew_lay_006_reports_what_the_closed_door_meets() {
         "117.5 mm from the plate; the closed door is 100 mm away"
     );
     assert!(
-        findings(&with_comma, "EW-LAY-006").iter().any(|f| f.discriminator == "door_reach"
-            && f.message().ends_with("-101G1 reaches 117,5 mm from the plate; the closed door is 100 mm away")),
+        findings(&with_comma, "EW-LAY-006")
+            .iter()
+            .any(|f| f.discriminator == "door_reach"
+                && f.message()
+                    .ends_with("-101G1 reaches 117,5 mm from the plate; the closed door is 100 mm away")),
         "a project's decimal comma"
     );
 }

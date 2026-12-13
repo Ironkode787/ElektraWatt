@@ -1021,11 +1021,12 @@ pub fn read_parts(input: &ImportInput, fndefs: &FndefMap, limits: &Limits) -> Re
     let zip = bytes.starts_with(b"PK");
     let (members, format): (Vec<(String, String)>, &'static str) = if is_edz(bytes) {
         let (files, skipped) =
-            archive::read_matching(bytes, &|n| n.to_ascii_lowercase().ends_with(".part.xml"))
-                .map_err(|e| match e {
+            archive::read_matching(bytes, &|n| n.to_ascii_lowercase().ends_with(".part.xml")).map_err(
+                |e| match e {
                     crate::ReadError::Key(k) => refusal(&k),
                     crate::ReadError::Refused(e) => e,
-                })?;
+                },
+            )?;
         if zip {
             notes.push(Code::imp(203), Severity::Info, EplanSay::EdzIsZip, None, None);
         }

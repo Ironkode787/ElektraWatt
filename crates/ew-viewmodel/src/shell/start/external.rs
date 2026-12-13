@@ -725,7 +725,10 @@ impl Area<State> {
                 use ew_api::ewz::ExtractError;
                 let nothing = key!("error-extract-ewz");
                 let refused = if target.exists() {
-                    Some((nothing, ew_api::extract_refusal(&ExtractError::Exists(target.clone()))))
+                    Some((
+                        nothing,
+                        ew_api::extract_refusal(&ExtractError::Exists(target.clone())),
+                    ))
                 } else {
                     match ew_api::ewz::read_file(&ew_api::OsVfs, &path) {
                         Err(e) => Some((nothing, ew_api::ewz_refusal(&e))),

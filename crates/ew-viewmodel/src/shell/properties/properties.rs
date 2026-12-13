@@ -631,7 +631,8 @@ impl Area<State> {
                 else {
                     continue;
                 };
-                let mm = |nm: i64| strings::mm_number(&crate::canvas::mm1(nm), strings::LengthOf::Project(comma));
+                let mm =
+                    |nm: i64| strings::mm_number(&crate::canvas::mm1(nm), strings::LengthOf::Project(comma));
                 let (x_mm, y_mm) = (mm(x), mm(y));
                 let cell = page
                     .filter(|p| p.tables.reps.iter().any(|r| Some(r.id) == rep))

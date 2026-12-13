@@ -1486,7 +1486,10 @@ pub fn open(path: &Path, key: &str) -> Result<Vec<SymbolDraft>, Error> {
                     .parent()
                     != Some(root.as_path())
             {
-                return Err(Error::Refused(text!("eplan-slk-link", format!("{directory}/{name}"))));
+                return Err(Error::Refused(text!(
+                    "eplan-slk-link",
+                    format!("{directory}/{name}")
+                )));
             }
             let bytes = read_bounded_file(&file, ew_import_eplan::MAX_FILE)?;
             total += bytes.len() as u64;

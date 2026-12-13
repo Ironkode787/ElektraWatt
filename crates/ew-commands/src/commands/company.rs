@@ -139,10 +139,9 @@ impl Command for SetCompany {
                     text,
                 )?;
                 if reference.format.is_raster() {
-                    outcome.notices.push(text!(
-                        "notice-company-logo-raster",
-                        reference.format.name()
-                    ));
+                    outcome
+                        .notices
+                        .push(text!("notice-company-logo-raster", reference.format.name()));
                 }
                 let value = serde_json::to_value(reference).map_err(|e| {
                     CmdError::internal(format!("project.company.set: cannot serialise the logo ({e})"))

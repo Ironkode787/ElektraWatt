@@ -414,7 +414,9 @@ fn export_and_open_ewz_and_the_upgrade_dialog() {
     let bad = tmp.0.join("parent-entry.ewz");
     let mut bytes = std::fs::read(&ewz).unwrap();
     let (from, to) = (b"project.jsonl", b"../ject.jsonl");
-    let at: Vec<usize> = (0..bytes.len()).filter(|&i| bytes[i..].starts_with(from)).collect();
+    let at: Vec<usize> = (0..bytes.len())
+        .filter(|&i| bytes[i..].starts_with(from))
+        .collect();
     assert!(!at.is_empty(), "the archive names project.jsonl");
     for i in at {
         bytes[i..i + to.len()].copy_from_slice(to);

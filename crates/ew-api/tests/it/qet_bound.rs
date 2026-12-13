@@ -352,7 +352,10 @@ fn a_wrong_row_refuses_the_map_in_words() {
         )
     );
     let e = refused("element,kind\n").said_by_default();
-    assert!(e.starts_with("symbol-map.csv, line 1: the column “kind” is no column"), "{e}");
+    assert!(
+        e.starts_with("symbol-map.csv, line 1: the column “kind” is no column"),
+        "{e}"
+    );
     let e = refused("function\new.fn.coil\n").said("nl-NL");
     assert_eq!(e, "symbol-map.csv, regel 1: de kolom “element” ontbreekt");
     // A table outside the dialect is refused at its line by the reader's kind, not its English.

@@ -863,8 +863,12 @@ fn every_refusal_of_a_map_file_reads_in_both_languages() {
             earlier: 2,
         },
         M::NoFunction,
-        M::UnknownFunction { key: "ew.fn.x".into() },
-        M::NotBound { key: "ew.fn.lamp".into() },
+        M::UnknownFunction {
+            key: "ew.fn.x".into(),
+        },
+        M::NotBound {
+            key: "ew.fn.lamp".into(),
+        },
         M::NoCp {
             key: "ew.fn.coil".into(),
             cp: "X9".into(),
@@ -873,11 +877,20 @@ fn every_refusal_of_a_map_file_reads_in_both_languages() {
         M::CpTwice { cp: "A1".into() },
         M::NoText { cell: "a b".into() },
         M::NotTaken { kind: BindKind::Coil },
-        M::NotTaken { kind: BindKind::Contact },
-        M::NotTaken { kind: BindKind::Terminal },
+        M::NotTaken {
+            kind: BindKind::Contact,
+        },
+        M::NotTaken {
+            kind: BindKind::Terminal,
+        },
         M::NotTaken { kind: BindKind::Ip },
     ];
-    let fndefs = [F::NotToml, F::NotRows, F::RowIncomplete, F::UnknownFndef("ew.fn.x".into())];
+    let fndefs = [
+        F::NotToml,
+        F::NotRows,
+        F::RowIncomplete,
+        F::UnknownFndef("ew.fn.x".into()),
+    ];
     for w in &rows {
         match w {
             M::NoElement
@@ -898,13 +911,17 @@ fn every_refusal_of_a_map_file_reads_in_both_languages() {
     }
     let csv = ew_import_tables::csv::parse(b"element,function\n\"a\n", &Default::default()).unwrap_err();
     let mut all = vec![
-        MapFileError::Unreadable { file: "symbol-map.csv".into() },
+        MapFileError::Unreadable {
+            file: "symbol-map.csv".into(),
+        },
         MapFileError::TooLarge {
             file: "fndef-map.toml".into(),
             limit: 1 << 20,
         },
         MapFileError::Table(ew_import_tables::csv_refusal("symbol-map.csv", &csv)),
-        MapFileError::UnknownColumn { column: "kind".into() },
+        MapFileError::UnknownColumn {
+            column: "kind".into(),
+        },
         MapFileError::MissingColumn { column: "element" },
     ];
     all.extend(rows.into_iter().map(|why| {
@@ -928,7 +945,10 @@ fn every_refusal_of_a_map_file_reads_in_both_languages() {
         assert_ne!(en, nl, "{e:?}");
         assert!(!nl.contains("line "), "{nl}");
         if matches!(e, MapFileError::SymbolRow(_) | MapFileError::FndefRows { .. }) {
-            assert!(en.contains(", line 4, ") && nl.contains(", regel 4, "), "{en} / {nl}");
+            assert!(
+                en.contains(", line 4, ") && nl.contains(", regel 4, "),
+                "{en} / {nl}"
+            );
         }
     }
 }

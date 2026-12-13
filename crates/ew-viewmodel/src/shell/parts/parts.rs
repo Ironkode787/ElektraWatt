@@ -457,16 +457,16 @@ impl Area<State> {
             let read = eplan::fndef_map(config_dir.as_deref())
                 .map_err(|e| e.said(strings::rule_language()))
                 .and_then(|fndefs| {
-                let mut set = at
-                    .read_eplan(&input, &fndefs)
-                    .map_err(|e| e.said(strings::rule_language()))?;
-                // An EDZ is read only past the terms notice, which its report logs first (EW-IMP-201, doc 14 §5).
-                if edz {
-                    set.report.entries.insert(0, eplan::terms_entry(input.name()));
-                }
-                let held = project.and_then(|p| p.run(&input, &fndefs).ok());
-                Ok(EplanRead { set, held, fndefs })
-            });
+                    let mut set = at
+                        .read_eplan(&input, &fndefs)
+                        .map_err(|e| e.said(strings::rule_language()))?;
+                    // An EDZ is read only past the terms notice, which its report logs first (EW-IMP-201, doc 14 §5).
+                    if edz {
+                        set.report.entries.insert(0, eplan::terms_entry(input.name()));
+                    }
+                    let held = project.and_then(|p| p.run(&input, &fndefs).ok());
+                    Ok(EplanRead { set, held, fndefs })
+                });
             Ok(Area::<State>::later(move |s| {
                 s.eplan_set_read(&name, input, edz && terms, read)
             }))

@@ -223,10 +223,7 @@ fn a_command_reference_alias_is_recorded_as_its_uuid() {
     assert_eq!(step(&lines[3])["outcome"], "done", "{}", lines[3]);
     let refused = step(&lines[4]);
     assert_eq!(refused["outcome"], "failed");
-    assert_eq!(
-        refused["message"],
-        "Nothing in this session has the alias “@7”."
-    );
+    assert_eq!(refused["message"], "Nothing in this session has the alias “@7”.");
     // The record holds the real UUID as an `id:` reference, never the alias.
     let log = script::record_log(&shell);
     assert!(log.contains(&format!("{{\"ref\":\"id:{device}\"}}")), "{log}");
@@ -395,10 +392,7 @@ fn a_typed_link_value_and_references_take_the_id_form() {
     assert_eq!(step(&lines[5])["state"]["canvas"]["selection"], json!(["@1"]));
     let unknown = step(&lines[8]);
     assert_eq!(unknown["outcome"], "failed");
-    assert_eq!(
-        unknown["message"],
-        "Nothing in this session has the alias “@9”."
-    );
+    assert_eq!(unknown["message"], "Nothing in this session has the alias “@9”.");
     // The record: the free text as typed, the command's reference as `id:<uuid>`.
     let device = shell.alias_uuid(2).unwrap();
     let log = script::record_log(&shell);

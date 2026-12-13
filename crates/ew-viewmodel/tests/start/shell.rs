@@ -776,7 +776,10 @@ fn a_damaged_project_record_is_named_by_its_file_and_line() {
     assert!(ew_viewmodel::strings::set_locale("nl"));
     let dutch = open(&mut shell, &dir);
     assert!(ew_viewmodel::strings::set_locale("en"));
-    assert_eq!(dutch, "Kan damaged.ew niet openen: project.jsonl, regel 1, is beschadigd.");
+    assert_eq!(
+        dutch,
+        "Kan damaged.ew niet openen: project.jsonl, regel 1, is beschadigd."
+    );
     // A folder with no project in it.
     std::fs::remove_file(&file).unwrap();
     assert!(open(&mut shell, &dir).ends_with(": it holds no project."));

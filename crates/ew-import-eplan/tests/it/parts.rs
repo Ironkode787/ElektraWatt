@@ -157,16 +157,35 @@ fn an_unmapped_function_definition_gives_generic_pins_until_the_user_maps_it() {
 #[test]
 fn the_users_rows_are_refused_by_kind_at_their_place() {
     use ew_import_eplan::{FndefMapError, FndefMapWhy};
-    let refused = |toml: &str| FndefMap::shipped().with_user(toml, |k| k != "ew.fn.nothing").unwrap_err();
-    let row = |fndef: &str| format!("[[map]]\ncategory = \"1\"\ngroup = \"1\"\nid = \"1\"\nfndef = \"{fndef}\"\n");
+    let refused = |toml: &str| {
+        FndefMap::shipped()
+            .with_user(toml, |k| k != "ew.fn.nothing")
+            .unwrap_err()
+    };
+    let row =
+        |fndef: &str| format!("[[map]]\ncategory = \"1\"\ngroup = \"1\"\nid = \"1\"\nfndef = \"{fndef}\"\n");
     let kinds = [
         ("# mine\nnot a table [".to_owned(), FndefMapWhy::NotToml, 2),
-        ("[[map]]\ncategory = 1\ngroup = \"1\"\nid = \"1\"\nfndef = \"x\"\n".to_owned(), FndefMapWhy::NotRows, 2),
-        (format!("{}\n{}", row("ew.fn.coil"), row(" ")), FndefMapWhy::RowIncomplete, 7),
-        (row("ew.fn.nothing"), FndefMapWhy::UnknownFndef("ew.fn.nothing".into()), 1),
+        (
+            "[[map]]\ncategory = 1\ngroup = \"1\"\nid = \"1\"\nfndef = \"x\"\n".to_owned(),
+            FndefMapWhy::NotRows,
+            2,
+        ),
+        (
+            format!("{}\n{}", row("ew.fn.coil"), row(" ")),
+            FndefMapWhy::RowIncomplete,
+            7,
+        ),
+        (
+            row("ew.fn.nothing"),
+            FndefMapWhy::UnknownFndef("ew.fn.nothing".into()),
+            1,
+        ),
     ];
     for (toml, why, line) in kinds {
-        let FndefMapError { line: at, why: got, .. } = refused(&toml);
+        let FndefMapError {
+            line: at, why: got, ..
+        } = refused(&toml);
         assert_eq!((got, at), (why, line), "{toml}");
     }
 }

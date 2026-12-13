@@ -32,7 +32,11 @@ pub fn grid_text(model: &Whole) -> String {
         .filter(|_| model.grid_on());
     match grid {
         None => strings::text(key!("status-grid-off")).to_owned(),
-        Some(g) => grid_words(g.num_nm, g.den, strings::LengthOf::project(model.project_session())),
+        Some(g) => grid_words(
+            g.num_nm,
+            g.den,
+            strings::LengthOf::project(model.project_session()),
+        ),
     }
 }
 

@@ -199,7 +199,10 @@ impl Area<State> {
         if lacking.is_empty() && !diag.waiting.is_empty() {
             return None;
         }
-        let summary = strings::render(&gland_why(&diag, strings::LengthOf::Project(session.decimal_comma()))?);
+        let summary = strings::render(&gland_why(
+            &diag,
+            strings::LengthOf::Project(session.decimal_comma()),
+        )?);
         // Each cable without its gland in the words of its Gland row in Properties.
         let each = lacking
             .iter()

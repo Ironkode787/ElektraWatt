@@ -898,7 +898,9 @@ pub(super) fn open_error_text(e: &OpenError) -> String {
         }
         // A project record that is there but does not read is no folder without a project: its file and line.
         OpenError::NoProject(_) => match e.damaged_project() {
-            Some((file, line)) => strings::format(key!("openerr-project-damaged"), &[file, &line.to_string()]),
+            Some((file, line)) => {
+                strings::format(key!("openerr-project-damaged"), &[file, &line.to_string()])
+            }
             None => strings::text(open_error_key(e)).to_owned(),
         },
         // A refused `.ewz`: what its reader found, as an extract says it.
