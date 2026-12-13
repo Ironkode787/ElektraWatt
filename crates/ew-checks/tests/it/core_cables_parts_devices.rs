@@ -626,7 +626,7 @@ fn core045_an_added_part_made_in_parts_gives_its_templates_contacts() {
                 "version_req": "^1"}, "main": i == 0, "cps": []}),
             );
         }
-        fx.part(0x7101, "AUX-11", &json!({"function_template": entries}));
+        fx.part(0x7101, "OWN-AUX-NO-NC", &json!({"function_template": entries}));
         fx.with_parts(0x301, &[0x7100, 0x7101]);
         fx.build()
     };

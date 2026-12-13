@@ -49,7 +49,7 @@ pub struct ReplaceWords {
     /// Where the new part is drawn otherwise than the old: that the pages draw the device anew as the new part draws
     /// it, else that they still draw it as before and the way to draw it as the new part ([`drawing_words`]).
     pub drawing: Option<String>,
-    /// Each added part of the device that stays on it ("AUX-11, an added part, stays on -400K1.").
+    /// Each added part of the device that stays on it ("EW-GEN-HDL-1, an added part, stays on -101Q1.").
     pub added: Vec<String>,
     /// What happens on the layout, a line the rail cannot make room for marked.
     pub layout: Vec<super::dialogs::FollowLine>,

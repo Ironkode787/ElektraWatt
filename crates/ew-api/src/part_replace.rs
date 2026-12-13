@@ -89,7 +89,7 @@ pub struct ReplacePlan {
     /// The component parts list's rows that go, come and change, as the part card words them.
     pub bom: (Vec<crate::Text>, Vec<crate::Text>, Vec<crate::Text>),
     /// Each added part of the devices that stays on its device after the change, read from the preview the command
-    /// makes, one sentence each ("AUX-11, an added part, stays on -400K1"), in device order.
+    /// makes, one sentence each ("EW-GEN-HDL-1, an added part, stays on -101Q1"), in device order.
     pub added: Vec<crate::Text>,
 }
 
