@@ -122,7 +122,7 @@ fn the_pending_chips_and_the_messages_header_say_what_they_count() {
         let chip = h
             .get_all_by_role(egui::Role::Button)
             .find(|n| n.accesskit_node().label().is_some_and(|l| pending(&l)))
-            .unwrap_or_else(|| panic!("the Pending chip at {width}"));
+            .unwrap_or_else(|| panic!("the not-counted chip at {width}"));
         let bounds = chip.accesskit_node().raw_bounds().expect("bounds");
         let (w, hgt) = (bounds.x1 - bounds.x0, bounds.y1 - bounds.y0);
         assert_eq!(
@@ -142,7 +142,7 @@ fn the_pending_chips_and_the_messages_header_say_what_they_count() {
         h.run_steps(40);
         assert!(
             h.query_by_label(&tip).is_some(),
-            "the Pending chip's tooltip at {width}: {:?}",
+            "the not-counted chip's tooltip at {width}: {:?}",
             h.query_all_by_label_contains("Findings")
                 .map(|n| n.accesskit_node().label())
                 .collect::<Vec<_>>()
@@ -153,13 +153,13 @@ fn the_pending_chips_and_the_messages_header_say_what_they_count() {
             "the tooltip goes with the pointer"
         );
     }
-    // The Messages header's "pending n".
+    // The Messages header's "not counted yet n".
     h.set_size(egui::Vec2::new(1920.0, 1080.0));
     settle(&mut h);
     settle(&mut h);
     let n = h.state().shell().messages_counts().unwrap().pending;
     assert!(n > 0);
-    let text = format!("pending {n}");
+    let text = format!("not counted yet {n}");
     let label = h
         .get_all_by_role(egui::Role::Label)
         .find(|node| node.accesskit_node().value().as_deref() == Some(text.as_str()))
@@ -174,7 +174,7 @@ fn the_pending_chips_and_the_messages_header_say_what_they_count() {
 }
 
 /// DK10 (doc 16a §6.24): on the sample with an error, infos and a pending completeness finding, every finding row on
-/// show is named with its severity word; the pending row carries a "Pending" status badge node; the header is one
+/// show is named with its severity word; the pending row carries a "Not counted yet" status badge node; the header is one
 /// node named by the as-built sentence; the walker passes.
 #[test]
 fn messages_rows_badges_and_header() {
@@ -190,7 +190,7 @@ fn messages_rows_badges_and_header() {
     dispatch(&mut h, "messages.show", json!({"on": true}));
     settle(&mut h);
     // While findings are pending, one sentence under the header says what pending means.
-    let note = "Pending findings are on the page you are editing: they count once you leave that page or run a check.";
+    let note = "Findings not counted yet are on the page you are editing: they count once you leave that page or run a check.";
     assert!(h.query_by_label(note).is_none(), "nothing pending yet");
     place_ip(&mut h, "K32PEND");
     settle(&mut h);
@@ -205,13 +205,13 @@ fn messages_rows_badges_and_header() {
     assert!(counts.errors > 0 && counts.infos > 0, "{counts:?}");
     assert!(counts.pending > 0, "{counts:?}");
     let header = format!(
-        "Drafting · E {} · W {} · I {} · waived {} · pending {}",
+        "Drafting · E {} · W {} · I {} · waived {} · not counted yet {}",
         counts.errors, counts.warnings, counts.infos, counts.waived, counts.pending
     );
     let node = h.get_by_label(&header);
     assert_eq!(node.accesskit_node().role(), egui::Role::Label, "the header");
     assert_eq!(node.accesskit_node().value().as_deref(), Some(header.as_str()));
-    // The pending row: moved into view, its name ends with ", pending" and it shows the "Pending" badge node.
+    // The not-counted row: moved into view, its name ends with ", not counted yet" and it shows that badge node.
     let pending = h
         .state()
         .shell()
@@ -230,7 +230,7 @@ fn messages_rows_badges_and_header() {
     assert!(
         items
             .iter()
-            .any(|l| l == &pending.name && l.ends_with(", pending")),
+            .any(|l| l == &pending.name && l.ends_with(", not counted yet")),
         "{items:?}"
     );
     // The cursor row is scrolled into view above the detail block that opened with it (for a list
@@ -243,9 +243,9 @@ fn messages_rows_badges_and_header() {
         .rect();
     assert!(list.expand(0.5).contains_rect(row), "{row:?} inside {list:?}");
     assert!(
-        labels(&h, egui::Role::Label).iter().any(|l| l == "Pending"),
-        "the Pending badge node: {:?}",
-        h.query_all_by_label_contains("Pend")
+        labels(&h, egui::Role::Label).iter().any(|l| l == "Not counted yet"),
+        "the not-counted badge node: {:?}",
+        h.query_all_by_label_contains("Not counted")
             .map(|n| (n.accesskit_node().role(), n.accesskit_node().label()))
             .collect::<Vec<_>>()
     );

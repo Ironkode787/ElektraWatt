@@ -160,8 +160,8 @@ status-findings-infos = { $p0 ->
        *[other] { $p0 } info's
     }
 status-findings-pending = { $p0 ->
-        [one] 1 wachtend op deze pagina
-       *[other] { $p0 } wachtend op deze pagina
+        [one] 1 nog niet geteld op deze pagina
+       *[other] { $p0 } nog niet geteld op deze pagina
     }
 status-renderer-why = Het tekenvlak tekent op de CPU
 status-bar-saved = Opgeslagen

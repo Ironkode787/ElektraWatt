@@ -196,7 +196,7 @@ link-preview-node-page = Link preview: page { $p0 }
 # The tooltip of a page link under the pointer, with its target's cell or folio.
 tip-link = Click to go to { $p0 }
 
-# What the Pending chips and the Messages header's "pending n" count.
+# What the not-counted-yet chips and the Messages header's "not counted yet n" count.
 tip-pending = Found on the page you are editing, and counted once you leave the page or run Check project. Click to open them in Messages.
 canvas-cursor-live-cp = , connection point { $p0 }
 marker-export-dxf = Exported DXF to { $p0 }

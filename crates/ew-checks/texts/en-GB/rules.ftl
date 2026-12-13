@@ -667,9 +667,9 @@ rule-ew-lay-011 = { $form ->
 
 ## EW-NUM: numbering
 
-rule-ew-num-001 = { $frozen }: frozen, deviates from scheme (rule-derived value { $derived })
+rule-ew-num-001 = { $frozen }: frozen, deviates from scheme (computed value { $derived })
     .title = Tag deviates from the scheme
-    .hint = Unfreeze the tag to take the derived value, or keep it frozen if the deviation is intended.
+    .hint = Unfreeze the tag to take the computed value, or keep it frozen if the deviation is intended.
 
 ## EW-PLC: PLC addresses and bindings
 
@@ -705,13 +705,13 @@ rule-ew-plc-007 = the symbol { $symbol } is used by { $count } channels of confi
 rule-ew-plc-008 = { $channel } is used but has no address: { $reason ->
         [station] its module belongs to no PLC station; place a CPU first or attach the module to a station
         [excluded] it is excluded from addressing; give it an address
-       *[other] no address can be derived for it; check the module's start and its part's PLC section
+       *[other] no address can be computed for it; check the module's start and its part's PLC section
     }
     .title = Used channel without address
     .hint = Give the channel an address, or mark it unused.
 
 rule-ew-plc-012 = { $form ->
-        [manual] { $channel }: the manual address { $address } differs from the derived address { $derived }; set the address to auto, or keep the deviation deliberately
+        [manual] { $channel }: the manual address { $address } differs from the computed address { $derived }; set the address to auto, or keep the deviation deliberately
        *[binding] { $channel } ({ $address }) drives solenoid { $solenoid } of { $valve }, which the position map of part { $part } assigns to { $expected } ({ $expected_address }); rebind it to the map's channel, or correct the part's PLC section
     }
     .title = Binding differs from the part map
@@ -1334,7 +1334,7 @@ rule-ew-imp-008 =
 
 rule-ew-imp-009 =
     .title = Print-equivalence deviation
-    .hint = Compare the derived text with the source's printed text and correct the one that is wrong.
+    .hint = Compare the computed text with the source's printed text and correct the one that is wrong.
 
 rule-ew-imp-010 = { $record } was removed in { $file }; it is kept here. Delete it if it is no longer needed.
     .title = Removed in the source, kept here
@@ -1346,7 +1346,7 @@ rule-ew-imp-011 = { $record } was changed both in { $file } and here; this proje
 
 rule-ew-imp-101 =
     .title = Stored label differs from the formula result
-    .hint = Use the derived tag, or keep the stored label as a frozen tag.
+    .hint = Use the computed tag, or keep the stored label as a frozen tag.
 
 rule-ew-imp-103 =
     .title = Label kept as a frozen tag

@@ -564,6 +564,6 @@ rule ID, message (cause), object (derived tag), page-cell, quick fixes, waiver s
 remedy text, which every rule must provide (NFR-UX-07). Enter or a double-click jumps to the object; F8 and
 Shift+F8 walk the findings; F1 opens the rule page (FR-CHK-015). A waiver's reason and author are optional, of any
 length (the owner, 2026-11-12); the prompt offers the user's display name as the author (FR-CHK-009; Open
-question 14). Pending findings ([06](06-schematic-editor.md) §3.10) are listed in a muted style with their own
+question 14). Findings not counted yet ([06](06-schematic-editor.md) §3.10) are listed in a muted style with their own
 counter. The panel has no disclaimer footer (the owner, 2026-11-12); About keeps the one line (NFR-COMP-04). The check report exports as PDF and XLSX (FR-CHK-014).
 

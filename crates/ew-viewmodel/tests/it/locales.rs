@@ -727,6 +727,53 @@ fn the_terminology_table_is_followed() {
     assert_eq!(read, "a \n de lay-out\n  onderdeel\n\neen tag");
 }
 
+/// What the program works out for a value is "computed" ("berekend") wherever a person reads it, in the texts of every
+/// crate: no en-GB text says "derived" (the rules' "derivation profile" is a name, not this word), and a Dutch text says
+/// "afgeleid" only where its en-GB twin says "inferred", a guess the program makes. A finding the window does not count
+/// yet is "not counted yet" ("nog niet geteld", the table's row) in every place that shows it, the Properties chip, the
+/// Messages header, row and note, the badges and the status bar: those files say "pending" nowhere in en-GB.
+#[test]
+fn a_computed_value_is_never_called_derived() {
+    let crates = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let read = |p: &std::path::Path| std::fs::read_to_string(p).map(|t| t.replace("\r\n", "\n"));
+    let mut found = Vec::new();
+    for krate in std::fs::read_dir(&crates).unwrap() {
+        let en_dir = krate.unwrap().path().join("texts/en-GB");
+        let Ok(files) = std::fs::read_dir(&en_dir) else {
+            continue;
+        };
+        for file in files {
+            let file = file.unwrap().path();
+            let en = messages_of(&read(&file).unwrap());
+            let nl_file = en_dir.join("../nl-NL").join(file.file_name().unwrap());
+            let nl = read(&nl_file).map(|t| messages_of(&t)).unwrap_or_default();
+            let words = |text: &str| -> Vec<String> {
+                text.split(|c: char| !c.is_alphabetic()).map(str::to_owned).collect()
+            };
+            for (key, text) in &en {
+                if words(text).iter().any(|w| w == "derived") {
+                    found.push(format!("en-GB {key} says derived"));
+                }
+            }
+            for (key, text) in &nl {
+                let inferred = en.get(key).is_some_and(|t| words(t).iter().any(|w| w == "inferred"));
+                if words(text).iter().any(|w| w.starts_with("afgeleid")) && !inferred {
+                    found.push(format!("nl-NL {key} says afgeleid"));
+                }
+            }
+            let name = file.file_name().unwrap().to_string_lossy().into_owned();
+            if ["checks.ftl", "navigators.ftl", "properties.ftl", "window.ftl"].contains(&name.as_str()) {
+                for (key, text) in &en {
+                    if words(text).iter().any(|w| w == "pending") {
+                        found.push(format!("en-GB {key} says pending"));
+                    }
+                }
+            }
+        }
+    }
+    assert_eq!(found, Vec::<String>::new());
+}
+
 /// The messages of `ftl` whose key starts with `prefix`, by key: their lower-case texts.
 fn messages_with(ftl: &str, prefix: &str) -> std::collections::BTreeMap<String, String> {
     ftl.lines()

@@ -545,7 +545,7 @@ fn ew_plc_012_reports_a_binding_against_the_map_and_a_manual_deviation() {
     assert_eq!(subjects(&f), [("manual".to_owned(), "-1U3:6".to_owned())]);
     assert_eq!(
         f[0].message(),
-        "-1U3:6: the manual address Q1.7 differs from the derived address Q1.6; set the address to auto, or keep the \
+        "-1U3:6: the manual address Q1.7 differs from the computed address Q1.6; set the address to auto, or keep the \
          deviation deliberately"
     );
     // a manual address equal to the derived one is no deviation

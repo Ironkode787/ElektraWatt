@@ -27,7 +27,7 @@ nav-badge-not-printed = not printed
 nav-badge-no-rows-yet = no rows yet
 nav-badge-qet-grid = QET 10 px
 nav-badge-spares = { $p0 } spare
-nav-badge-pending = pending
+nav-badge-pending = not counted yet
 nav-badge-end = end
 nav-badge-terminated = terminated
 nav-badge-not-terminated = not terminated
@@ -79,7 +79,7 @@ empty-nav-ips = No interruption points yet
 empty-nav-structure = No structure identifiers yet
 empty-nav-parts = No parts in use yet
 empty-nav-blocks = No report blocks yet
-badge-pending = Pending
+badge-pending = Not counted yet
 badge-waived = Waived
 badge-fix = Fix
 badge-not-undoable = Not undoable
@@ -223,7 +223,7 @@ table-column-last = The column stands last already
 table-sort-by = Sort by { $p0 }
 
 # Doc 16a §6.21: the tooltip of a derived column's header icon.
-table-derived = Derived; read-only
+table-derived = Computed; read-only
 table-cell-row = , row { $p0 } of { $p1 }
 table-cell-read-only = , read-only
 table-pattern-title = Pattern fill

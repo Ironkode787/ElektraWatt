@@ -149,7 +149,7 @@ fn ctrl_a_on_the_page_selects_everything_it_draws() {
     d.shell_mut().shutdown();
 }
 
-/// The count of the first label that starts with a number and holds `word` ("9 findings, not counted yet", "9 pending on
+/// The count of the first label that starts with a number and holds `word` ("9 findings, not counted yet", "9 not counted yet on
 /// this page").
 fn count_before(d: &Driver, word: &str) -> Option<usize> {
     d.labels().into_iter().find_map(|(l, _)| {
@@ -180,10 +180,10 @@ fn a_pages_pending_badge_counts_what_the_status_bar_counts() {
     let _ = d.shell_mut().dispatch("messages.show", &json!({"on": true}));
     d.input(&Input::Wait { ms: 300 });
     d.settle();
-    let bar = count_before(&d, "pending on this page")
+    let bar = count_before(&d, "not counted yet on this page")
         .unwrap_or_else(|| panic!("the status bar's count: {:?}", d.labels()));
     assert!(bar > 0);
-    assert_eq!(count_before(&d, "not counted yet"), Some(bar), "{:?}", d.labels());
+    assert_eq!(count_before(&d, ", not counted yet"), Some(bar), "{:?}", d.labels());
     d.shell_mut().shutdown();
 }
 

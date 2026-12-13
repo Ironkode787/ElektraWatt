@@ -38,6 +38,8 @@
 # term: core = ader
 # term: frame = kader
 # term: finding = bevinding
+# term: not counted yet = nog niet geteld (not: wachtend)
+# term: computed = berekend
 # term: waiver = vrijstelling
 # term: notification = notificatie
 # term: symbol = symbool

@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: ElektraWatt User Guide\n"
-"POT-Creation-Date: 2026-12-13T10:52:19Z\n"
+"POT-Creation-Date: 2026-12-13T11:41:02Z\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -561,11 +561,11 @@ msgstr ""
 
 #: src/tutorials/first-page.md:38
 msgid ""
-"Choose **Check ▸ Messages**. The Messages header shows E 0, W 0 and pending "
-"5: five findings wait on the page you are drawing until you leave it or run "
-"the checks. They are three devices without a part (EW-CORE-041: -1E1, -1E2 "
-"and -1T1) and the transformer's two open primary pins (EW-POT-009: -1T1:1U1 "
-"and -1T1:2U1)."
+"Choose **Check ▸ Messages**. The Messages header shows E 0, W 0 and not "
+"counted yet 5: five findings wait on the page you are drawing until you "
+"leave it or run the checks. They are three devices without a part "
+"(EW-CORE-041: -1E1, -1E2 and -1T1) and the transformer's two open primary "
+"pins (EW-POT-009: -1T1:1U1 and -1T1:2U1)."
 msgstr ""
 
 #: src/tutorials/first-page.md:42
@@ -6817,7 +6817,7 @@ msgstr ""
 msgid ""
 "Type a length into **Length** (in mm, or with its unit: `2 m`, `35 cm`) or a "
 "tube part into **Tube part**; **Source** then says the value is manual. An "
-"empty cell goes back to the derived value."
+"empty cell goes back to the computed value."
 msgstr ""
 
 #: src/how-to/fluid-workspace.md:133
@@ -9667,7 +9667,7 @@ msgid ""
 "length and where the length comes from, fittings, a change of location and "
 "its page. Type a tube part into **Tube part** (a part of the project) and a "
 "length in millimetres into **Length**; an empty cell goes back to the "
-"derived value."
+"computed value."
 msgstr ""
 
 #: src/reference/window/panels.md:175

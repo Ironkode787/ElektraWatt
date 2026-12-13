@@ -4,8 +4,8 @@
 # The texts of the window in en-GB: messages, checks, releases and revisions. One message per key; `{ $p0 }`,
 # `{ $p1 }`, ... are the arguments, always strings. The source language and the fallback of every other.
 
-# The Messages panel's sentence at its top while findings are pending.
-messages-pending-note = Pending findings are on the page you are editing: they count once you leave that page or run a check.
+# The Messages panel's sentence at its top while findings are not counted yet.
+messages-pending-note = Findings not counted yet are on the page you are editing: they count once you leave that page or run a check.
 check-error = 1 error
 check-errors = { $p0 } errors
 check-warning = 1 warning
@@ -17,8 +17,8 @@ check-waived = { $p0 ->
        *[other] { $p0 } waived
     }
 check-pending = { $p0 ->
-        [one] 1 pending
-       *[other] { $p0 } pending
+        [one] 1 not counted yet
+       *[other] { $p0 } not counted yet
     }
 # After an earlier check, the toast leads with what changed since, then the project's totals.
 check-since = { $p0 } since the last check; project: { $p1 }
@@ -34,9 +34,9 @@ severity-info = Info
 severity-errors = Errors
 severity-warnings = Warnings
 severity-infos = Infos
-messages-header = { $p0 } · E { $p1 } · W { $p2 } · I { $p3 } · waived { $p4 } · pending { $p5 }
+messages-header = { $p0 } · E { $p1 } · W { $p2 } · I { $p3 } · waived { $p4 } · not counted yet { $p5 }
 messages-header-waived = waived { $p0 }
-messages-header-pending = pending { $p0 }
+messages-header-pending = not counted yet { $p0 }
 messages-detail-rule = { $p0 } { $p1 }
 messages-detail-kind = Kind: { $p0 } · severity: { $p1 }
 messages-detail-fix = Quick fix: { $p0 }

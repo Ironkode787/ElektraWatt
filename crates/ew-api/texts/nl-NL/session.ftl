@@ -238,7 +238,7 @@ find-error-too-long = De reguliere expressie is langer dan { $p0 } tekens
 # Find's page, Go to page and every other place a folio names no page.
 error-no-folio = Geen pagina heeft het folio “{ $p0 }”.
 find-fixed-frozen-tail = het getoonde kenmerk eindigt niet op zijn vastgezette tekst
-find-fixed-derived = het kenmerk is afgeleid: wijzig de nummering of zet het kenmerk vast
+find-fixed-derived = het kenmerk is berekend: wijzig de nummering of zet het kenmerk vast
 find-fixed-quantity = een grootheid: bewerk deze in Eigenschappen
 find-fixed-library-copy = een kopie van een bibliotheekartikel: werk deze bij vanuit de bibliotheek
 find-fixed-prefix = de treffer reikt tot in het structuurvoorvoegsel of het achtervoegsel :cp: wijzig de structuur
@@ -247,7 +247,7 @@ find-fixed-merge = de vervanging zou samensmelten met de tekst naast wat is opge
 table-no-record = geen record van deze soort
 table-define-alone = een potentiaal zonder definitie wordt alleen op een eigen rij gedefinieerd
 table-define-name-first = Geef de potentiaal eerst een naam
-table-reason-derived = afgeleid
+table-reason-derived = berekend
 table-reason-generated = gegenereerd
 table-reason-no-command = niet te wijzigen in deze tabel
 table-reason-end-outside = buiten het project gemaakt

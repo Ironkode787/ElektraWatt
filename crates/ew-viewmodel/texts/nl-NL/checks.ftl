@@ -5,7 +5,7 @@
 # name, with the same arguments; a message missing here falls back to en-GB. Product and file names, rule IDs, command
 # names, key caps, identifiers and units are not translated.
 
-messages-pending-note = Wachtende bevindingen staan op de pagina die u bewerkt: ze tellen mee zodra u die pagina verlaat of een controle uitvoert.
+messages-pending-note = Bevindingen die nog niet geteld zijn staan op de pagina die u bewerkt: ze tellen mee zodra u die pagina verlaat of een controle uitvoert.
 check-error = 1 fout
 check-errors = { $p0 } fouten
 check-warning = 1 waarschuwing
@@ -17,8 +17,8 @@ check-waived = { $p0 ->
        *[other] { $p0 } vrijgesteld
     }
 check-pending = { $p0 ->
-        [one] 1 wachtend
-       *[other] { $p0 } wachtend
+        [one] 1 nog niet geteld
+       *[other] { $p0 } nog niet geteld
     }
 # After an earlier check, the toast leads with what changed since, then the project's totals.
 check-since = { $p0 } sinds de vorige controle; project: { $p1 }
@@ -33,9 +33,9 @@ severity-info = Info
 severity-errors = Fouten
 severity-warnings = Waarschuwingen
 severity-infos = Info's
-messages-header = { $p0 } · F { $p1 } · W { $p2 } · I { $p3 } · { $p4 } vrijgesteld · { $p5 } wachtend
+messages-header = { $p0 } · F { $p1 } · W { $p2 } · I { $p3 } · { $p4 } vrijgesteld · { $p5 } nog niet geteld
 messages-header-waived = { $p0 } vrijgesteld
-messages-header-pending = { $p0 } wachtend
+messages-header-pending = { $p0 } nog niet geteld
 messages-detail-rule = { $p0 } { $p1 }
 messages-detail-kind = Soort: { $p0 } · ernst: { $p1 }
 messages-detail-fix = Snelle oplossing: { $p0 }

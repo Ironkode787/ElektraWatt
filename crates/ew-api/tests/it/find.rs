@@ -208,7 +208,7 @@ fn derived_tags_and_part_numbers_are_found_but_not_replaced() {
     assert_eq!(h.row_path, "derived.tag");
     assert_eq!(
         h.replaceable.clone().map_err(|t| t.english()),
-        Err("the tag is derived: change the numbering or freeze the tag".into())
+        Err("the tag is computed: change the numbering or freeze the tag".into())
     );
     // A frozen tag (UC1) is replaceable in its text.
     let frozen = s.find(&FindQuery {

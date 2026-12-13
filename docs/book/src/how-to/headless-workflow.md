@@ -54,7 +54,7 @@ The sample project is clean, so only the counts print. In a project with finding
 for example a tag that is frozen and differs from what the numbering scheme would give:
 
 ```text
-info EW-NUM-001 017101 +CAB-K1: K1: frozen, deviates from scheme (rule-derived value 101K1)
+info EW-NUM-001 017101 +CAB-K1: K1: frozen, deviates from scheme (computed value 101K1)
 ```
 
 Each line gives the severity, the rule ID, the rule's six-digit code, the thing the finding is about and a message. The

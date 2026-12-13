@@ -310,7 +310,7 @@ using Okabe–Ito hues. Contrast ratios are WCAG 2.1 relative-luminance values a
 | Error | vermillion #D55E00 | 3.87:1 | — | circled cross, "error" |
 | Warning | dark orange #A86F00 | 4.25:1 | — | triangle with "!", "warning" |
 | Info | blue #0072B2 | 5.19:1 | — | circled "i", "info" |
-| Pending | grey outline | — | hollow icon | "pending" |
+| Pending | grey outline | — | hollow icon | "not counted yet" |
 | Stale | — | — | diagonal hatch background | clock, "stale" |
 
 Okabe–Ito orange #E69F00 (2.25:1), sky blue #56B4E9 (2.31:1) and yellow #F0E442 (1.32:1) fail 3:1 on white. They

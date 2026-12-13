@@ -245,7 +245,7 @@ find-error-too-long = The regular expression is longer than { $p0 } characters
 # Find's page, Go to page and every other place a folio names no page.
 error-no-folio = No page has the folio “{ $p0 }”.
 find-fixed-frozen-tail = the tag shown does not end with its frozen text
-find-fixed-derived = the tag is derived: change the numbering or freeze the tag
+find-fixed-derived = the tag is computed: change the numbering or freeze the tag
 find-fixed-quantity = a quantity: edit it in Properties
 find-fixed-library-copy = a copy of a library part: update it from the library
 find-fixed-prefix = the match reaches into the structure prefix or the :cp suffix: change the structure
@@ -260,7 +260,7 @@ table-define-alone = a potential without a definition is defined on its own row 
 table-define-name-first = Name the potential first
 
 # The other read-only reasons of a table cell (`cell_reason`, §8.2's precedence).
-table-reason-derived = derived
+table-reason-derived = computed
 table-reason-generated = generated
 table-reason-no-command = not editable in this table
 table-reason-end-outside = made outside the project

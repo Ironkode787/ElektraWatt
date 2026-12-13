@@ -36,7 +36,7 @@ Nothing else: choose **Empty project** in the New project dialog.
 7. Choose **View ▸ Panels ▸ Navigators ▸ Potentials**.
    The Potentials navigator lists 0VAC and 24VAC, each with its two wires.
 8. Choose **Check ▸ Messages**.
-   The Messages header shows E 0, W 0 and pending 5: five findings wait on the page you are drawing until you leave
+   The Messages header shows E 0, W 0 and not counted yet 5: five findings wait on the page you are drawing until you leave
    it or run the checks. They are three devices without a part (EW-CORE-041: -1E1, -1E2 and -1T1) and the
    transformer's two open primary pins (EW-POT-009: -1T1:1U1 and -1T1:2U1).
 9. Choose **File ▸ Save** (`Ctrl+S`).

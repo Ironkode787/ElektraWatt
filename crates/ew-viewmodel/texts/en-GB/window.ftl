@@ -183,10 +183,10 @@ status-findings-infos = { $p0 ->
        *[other] { $p0 } infos
     }
 
-# The pending findings, counted apart; they end when the tab leaves the page.
+# The findings not counted yet, counted apart; they end when the tab leaves the page.
 status-findings-pending = { $p0 ->
-        [one] 1 pending on this page
-       *[other] { $p0 } pending on this page
+        [one] 1 not counted yet on this page
+       *[other] { $p0 } not counted yet on this page
     }
 status-renderer-why = The canvas draws on the CPU
 status-bar-saved = Saved

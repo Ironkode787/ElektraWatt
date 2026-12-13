@@ -127,8 +127,8 @@ impl NotDerived {
 impl fmt::Display for NotDerived {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            NotDerived::Unsupported(s) => write!(f, "not derived: `{s}` is not supported in this build"),
-            NotDerived::Cycle(s) => write!(f, "not derived: query cycle in `{s}`"),
+            NotDerived::Unsupported(s) => write!(f, "not computed: `{s}` is not supported in this build"),
+            NotDerived::Cycle(s) => write!(f, "not computed: query cycle in `{s}`"),
         }
     }
 }

@@ -249,8 +249,8 @@ list-heading-continued = { $p0 } (vervolg)
 
 ## Why a list has no rows
 
-not-derived-unsupported = Niet afgeleid: deze versie maakt deze lijst niet
-not-derived-cycle = Niet afgeleid: de lijst hangt af van haar eigen pagina's
+not-derived-unsupported = Niet berekend: deze versie maakt deze lijst niet
+not-derived-cycle = Niet berekend: de lijst hangt af van haar eigen pagina's
 list-empty = Geen rijen om weer te geven
 list-no-rows-yet = Nog geen rijen. { $p0 }
 # What gives a list of each kind its rows: the kind's hint in Report block…, and after `list-no-rows-yet` the note of

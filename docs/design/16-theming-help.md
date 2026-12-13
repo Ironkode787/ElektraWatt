@@ -301,7 +301,7 @@ where one needs Shift.
 12. **Keymap file from a newer version:** unknown action IDs are kept and listed as unused, not deleted.
 13. **Two windows:** shortcuts route to the focused window only; selection and highlights are shared.
 14. **Toasts and time limits:** a toast that disappears keeps its action in the notifications log (§8.2).
-15. **Pending findings** ([06](06-schematic-editor.md) §3.10): the status bar shows them separately ("+3 pending"),
+15. **Findings not counted yet** ([06](06-schematic-editor.md) §3.10): the status bar shows them separately ("3 not counted yet on this page"),
     so the error count does not jump while drawing; safety findings such as EW-POT-013 are never pending.
 
 ---

@@ -326,8 +326,8 @@ candidate snapshot, not as a memo scope.
 | EW-CORE-061 printed cap height below minimum (FR-CHK-023) | hygiene | project (one finding per text style) | immediately, warning | styles `cp.small`, `marker` (EF-12, D-31) |
 | EW-CORE-071 graphic line ending on a CP (FR-CON-001) | hygiene | page | info, quick fix "convert to connection" | a QET-imported line drawn onto a CP (§8 pitfall 5) |
 
-**Pending findings.** Completeness rules (unconnected CP, unpaired IP, missing part, missing cable) fire on every
-half-drawn circuit. On the page being edited they show in a muted "pending" style and do not raise the error
+**Findings not counted yet (pending findings in the code and the files).** Completeness rules (unconnected CP, unpaired IP, missing part, missing cable) fire on every
+half-drawn circuit. On the page being edited they show in a muted style, the badge and the chips saying "not counted yet" ("nog niet geteld"), and do not raise the error
 counter until the user leaves the page or runs a check; they always appear at full severity in check runs, exports
 and the release gate (FR-UI-041). This is the `drafting` scheme of
 [15](15-checks-revisions-collaboration.md) §4.9. Safety and conflict rules are never muted. An online rule has a

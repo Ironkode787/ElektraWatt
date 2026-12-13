@@ -665,9 +665,9 @@ rule-ew-lay-011 = { $form ->
     .title = Verouderde loop
     .hint = Routeer op de paneelpagina van de kast: dat legt deze draden opnieuw en geeft ze hun lengte.
 
-rule-ew-num-001 = { $frozen }: vastgezet, wijkt af van het nummeringsschema (afgeleide waarde { $derived })
+rule-ew-num-001 = { $frozen }: vastgezet, wijkt af van het nummeringsschema (berekende waarde { $derived })
     .title = Kenmerk wijkt af van het nummeringsschema
-    .hint = Maak het kenmerk los om de afgeleide waarde over te nemen, of laat het vastgezet als de afwijking bedoeld is.
+    .hint = Maak het kenmerk los om de berekende waarde over te nemen, of laat het vastgezet als de afwijking bedoeld is.
 
 rule-ew-plc-001 = { $form ->
         [alignment] { $channel }: het adres { $address } begint niet op een veelvoud van { $align } bytes, de woorduitlijning van het profiel (een niet-geverifieerde conventie)
@@ -701,13 +701,13 @@ rule-ew-plc-007 = het symbool { $symbol } wordt gebruikt door { $count } kanalen
 rule-ew-plc-008 = { $channel } is in gebruik maar heeft geen adres: { $reason ->
         [station] de module hoort bij geen PLC-station; plaats eerst een CPU of koppel de module aan een station
         [excluded] het is uitgesloten van adressering; geef het een adres
-       *[other] er is geen adres voor af te leiden; controleer de start van de module en de PLC-sectie van het artikel
+       *[other] er kan geen adres voor worden berekend; controleer de start van de module en de PLC-sectie van het artikel
     }
     .title = Gebruikt kanaal zonder adres
     .hint = Geef het kanaal een adres, of markeer het als ongebruikt.
 
 rule-ew-plc-012 = { $form ->
-        [manual] { $channel }: het handmatige adres { $address } wijkt af van het afgeleide adres { $derived }; zet het adres op automatisch, of houd de afwijking bewust aan
+        [manual] { $channel }: het handmatige adres { $address } wijkt af van het berekende adres { $derived }; zet het adres op automatisch, of houd de afwijking bewust aan
        *[binding] { $channel } ({ $address }) stuurt spoel { $solenoid } van { $valve } aan, die de positiekaart van artikel { $part } toewijst aan { $expected } ({ $expected_address }); koppel het kanaal van de kaart, of corrigeer de PLC-sectie van het artikel
     }
     .title = Koppeling wijkt af van de artikelkaart
@@ -1315,7 +1315,7 @@ rule-ew-imp-008 =
 
 rule-ew-imp-009 =
     .title = Afwijking in de afdruk
-    .hint = Vergelijk de afgeleide tekst met de afgedrukte tekst van de bron en corrigeer de verkeerde.
+    .hint = Vergelijk de berekende tekst met de afgedrukte tekst van de bron en corrigeer de verkeerde.
 
 rule-ew-imp-010 = { $record } is in { $file } verwijderd; hier blijft het behouden. Verwijder het als het niet meer nodig is.
     .title = In de bron verwijderd, hier behouden
@@ -1327,7 +1327,7 @@ rule-ew-imp-011 = { $record } is zowel in { $file } als hier gewijzigd; de versi
 
 rule-ew-imp-101 =
     .title = Opgeslagen label wijkt af van het formuleresultaat
-    .hint = Gebruik het afgeleide kenmerk, of behoud het opgeslagen label als vastgezet kenmerk.
+    .hint = Gebruik het berekende kenmerk, of behoud het opgeslagen label als vastgezet kenmerk.
 
 rule-ew-imp-103 =
     .title = Label als vastgezet kenmerk behouden

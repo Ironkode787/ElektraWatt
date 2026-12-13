@@ -165,12 +165,12 @@ impl fmt::Display for RowsError {
                 write!(f, "the report block `{block}` is of kind `{kind}`, not `{want}`")
             }
             RowsError::NotDerived { kind, why } => {
-                write!(f, "the rows of the `{kind}` block are not derived ({why})")
+                write!(f, "the rows of the `{kind}` block are not computed ({why})")
             }
             RowsError::NoKindRows(kind) => {
                 write!(
                     f,
-                    "the rows of the `{kind}` block are not derived (the kind has no whole-project rows)"
+                    "the rows of the `{kind}` block are not computed (the kind has no whole-project rows)"
                 )
             }
             RowsError::UnknownStrip(tag, tags) if tags.is_empty() => {

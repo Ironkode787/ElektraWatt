@@ -191,7 +191,7 @@ fn the_pane_in_the_window_named_rows_keyboard_detail_and_pending() {
     );
     let counts = shell.messages_counts().unwrap();
     let header = format!(
-        "Drafting · E {} · W {} · I {} · waived {} · pending {}",
+        "Drafting · E {} · W {} · I {} · waived {} · not counted yet {}",
         counts.errors, counts.warnings, counts.infos, counts.waived, counts.pending
     );
     assert!(h.query_by_label(&header).is_some(), "the header line {header}");
@@ -288,7 +288,7 @@ fn the_pane_in_the_window_named_rows_keyboard_detail_and_pending() {
             .is_some_and(|u| u.ends_with("reference/rules/ew-core-033.html")),
         "{urls:?}"
     );
-    // A new unpaired interruption point on 101 is a pending row: named `…, error, pending`.
+    // A new unpaired interruption point on 101 is a pending row: named `…, error, not counted yet`.
     place_ip(&mut h, "MSGTEST");
     let row = finding(&h, "EW-CORE-051", "MSGTEST");
     dispatch(
@@ -299,7 +299,7 @@ fn the_pane_in_the_window_named_rows_keyboard_detail_and_pending() {
     settle(&mut h);
     settle(&mut h);
     let name = item_name(&h, &row.label);
-    assert!(name.ends_with(", finding, error, pending"), "{name}");
+    assert!(name.ends_with(", finding, error, not counted yet"), "{name}");
     let shown = h
         .state()
         .shell()

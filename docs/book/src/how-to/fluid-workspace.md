@@ -129,7 +129,7 @@ station on PROFIBUS DP", "Valve terminal · multipin, wired"):
    and its material. A toast says what the default tube is now; it reaches the tubes drawn already.
 2. Choose **Tube table** on the Fluid tab: one row per tube with its two ends, medium, line kind, size and material.
 3. Type a length into **Length** (in mm, or with its unit: `2 m`, `35 cm`) or a tube part into **Tube part**;
-   **Source** then says the value is manual. An empty cell goes back to the derived value.
+   **Source** then says the value is manual. An empty cell goes back to the computed value.
 4. To print the tube list, choose **Output ▸ Report block…** and the report **Tube list**.
 
 The panels are described in the [panel reference](../reference/window/panels.md): Fluid, Tube table and Medium table.

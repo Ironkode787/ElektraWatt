@@ -492,7 +492,7 @@ fn messages_pane(h: &Harness<'_, App>) -> egui::Rect {
             node_rect(
                 h,
                 &format!(
-                    "{scheme} · E {} · W {} · I {} · waived {} · pending {}",
+                    "{scheme} · E {} · W {} · I {} · waived {} · not counted yet {}",
                     c.errors, c.warnings, c.infos, c.waived, c.pending
                 ),
             )

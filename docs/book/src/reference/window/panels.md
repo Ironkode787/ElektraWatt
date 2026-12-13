@@ -168,7 +168,7 @@ Beside the filter stand **Fluid settings…** (the default tube and tube tags) a
 The tube list as a table, in the bottom dock of the [Fluid workspace](../../how-to/fluid-workspace.md): one row per
 tube with its ends and their port roles, medium, line kind, size, material, colour, tube part, length and where the
 length comes from, fittings, a change of location and its page. Type a tube part into **Tube part** (a part of the
-project) and a length in millimetres into **Length**; an empty cell goes back to the derived value.
+project) and a length in millimetres into **Length**; an empty cell goes back to the computed value.
 
 ### Medium table
 

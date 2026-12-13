@@ -420,7 +420,7 @@ fn a_not_derived_set_is_one_placeholder_page_with_the_reason() {
     let text = |tag: &str| note.get(&tag.parse().unwrap()).unwrap_or_default().to_owned();
     let (en, nl) = (text("en-GB"), text("nl-NL"));
     assert!(
-        en.starts_with("Not derived") && nl.starts_with("Niet afgeleid"),
+        en.starts_with("Not computed") && nl.starts_with("Niet berekend"),
         "{en} / {nl}"
     );
     assert!(!en.contains("wire_rows") && !en.contains('`'), "{en}");

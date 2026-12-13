@@ -249,8 +249,8 @@ list-heading-continued = { $p0 } (continued)
 
 ## Why a list has no rows
 
-not-derived-unsupported = Not derived: this build does not make this list
-not-derived-cycle = Not derived: the list depends on its own pages
+not-derived-unsupported = Not computed: this build does not make this list
+not-derived-cycle = Not computed: the list depends on its own pages
 list-empty = No rows to list
 # The note of the page of a list without rows: $p0 the sentence of what gives it rows (`list-fills-<kind>`).
 list-no-rows-yet = No rows yet. { $p0 }

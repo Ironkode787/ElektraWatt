@@ -320,7 +320,7 @@ fn status_findings(shell: &ShellModel) -> String {
         .unwrap_or_default()
 }
 
-/// The `n <word>` count of the field `text` (`6 warnings · 2 pending on this page`), 0 when it has none.
+/// The `n <word>` count of the field `text` (`6 warnings · 2 not counted yet on this page`), 0 when it has none.
 fn count_in(text: &str, one: &str, many: &str) -> usize {
     text.split(" · ")
         .find_map(|p| {
@@ -357,7 +357,7 @@ fn the_toast_the_status_bar_and_the_chip_agree() {
         );
         assert_eq!(count_in(&status, "info", "infos"), c.infos, "{state}: {status}");
         assert_eq!(
-            count_in(&status, "pending on this page", "pending on this page"),
+            count_in(&status, "not counted yet on this page", "not counted yet on this page"),
             c.pending,
             "{state}: {status}"
         );
@@ -400,7 +400,7 @@ fn the_toast_the_status_bar_and_the_chip_agree() {
         "the log keeps it"
     );
     assert!(
-        status_findings(&shell).contains("pending on this page"),
+        status_findings(&shell).contains("not counted yet on this page"),
         "{}",
         status_findings(&shell)
     );

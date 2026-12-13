@@ -883,7 +883,7 @@ impl Command for Readdress {
 /// any channel of the affected configuration projects (an automatic module after it), as [`Readdress`] compares
 /// them: then the start stays too. Nothing prints differently. Under a tag-based profile, which prints a manual
 /// address as the derived one, every manual channel address becomes `auto`. Every manual value that stays gets a
-/// notice with both values (`channel 3 of -201U5 keeps its manual address Q10.3 (derived: Q2.3)`, `module -201U5 keeps
+/// notice with both values (`channel 3 of -201U5 keeps its manual address Q10.3 (computed: Q2.3)`, `module -201U5 keeps
 /// its manual output start Q10 (automatic: Q2)`), or with the reason (`module -201U3 keeps its manual output start
 /// As an automatic start it would move the addresses of other modules`). **Bulk**; one undo step. Rejected as
 /// [`Readdress`]. Outcome: the first module, or the configuration project.
