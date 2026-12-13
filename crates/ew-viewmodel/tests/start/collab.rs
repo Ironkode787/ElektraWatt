@@ -924,8 +924,7 @@ fn a_project_for_a_newer_reader_says_which_format_it_needs() {
     let stamps = said(&mut s);
     // The stamps as the manifest writes them.
     assert!(
-        stamps.contains("the format versions in manifest.json cannot be read:")
-            && stamps.contains("and “x”"),
+        stamps.contains("the format versions in manifest.json cannot be read:") && stamps.contains("and “x”"),
         "{stamps}"
     );
 }

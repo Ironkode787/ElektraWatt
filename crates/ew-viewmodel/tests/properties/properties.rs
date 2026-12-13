@@ -1829,7 +1829,11 @@ fn a_colours_choices_name_each_colour_under_its_code() {
         "props.action",
         json!({"row": "connection/derived.colour", "action": "override"}),
     );
-    assert!(named(&shell).contains(&"BK black".to_owned()), "{:?}", named(&shell));
+    assert!(
+        named(&shell).contains(&"BK black".to_owned()),
+        "{:?}",
+        named(&shell)
+    );
     done(&mut shell, "props.cancel", json!({}));
     done(&mut shell, "view.language", json!({"value": "nl"}));
     done(
@@ -1837,7 +1841,11 @@ fn a_colours_choices_name_each_colour_under_its_code() {
         "props.action",
         json!({"row": "connection/derived.colour", "action": "override"}),
     );
-    assert!(named(&shell).contains(&"BK zwart".to_owned()), "{:?}", named(&shell));
+    assert!(
+        named(&shell).contains(&"BK zwart".to_owned()),
+        "{:?}",
+        named(&shell)
+    );
     shell.shutdown();
 }
 

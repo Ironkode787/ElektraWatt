@@ -89,7 +89,8 @@ impl Area<State> {
             // A wire's value its cable core gives says so under the row, where the person tried (click,
             // double-click and typing did nothing); its button goes to the cable.
             if let Some(tag) = self.cable_row(key) {
-                return self.failed_under_row(key, strings::keyed(key!("props-set-by-cable"), vec![tag.into()]));
+                return self
+                    .failed_under_row(key, strings::keyed(key!("props-set-by-cable"), vec![tag.into()]));
             }
             // A generated page's row says under it why, with the button to where it is changed.
             if let (Some(_), Outcome::Failed { message }) = (self.row_offer(key), &out) {

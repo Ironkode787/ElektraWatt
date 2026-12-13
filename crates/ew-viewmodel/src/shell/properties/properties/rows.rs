@@ -869,7 +869,10 @@ impl Area<State> {
             s.targets.iter().map(ToString::to_string).collect::<Vec<_>>() == edit.targets
         });
         if now != edit.base || !same_targets {
-            self.error_under_row(edit.row.clone(), ew_api::Text::from(key!("props-changed-meanwhile")));
+            self.error_under_row(
+                edit.row.clone(),
+                ew_api::Text::from(key!("props-changed-meanwhile")),
+            );
             self.property_grid.edit = Some(EditBuffer {
                 row: edit.row.clone(),
                 buffer: edit.typed.clone(),

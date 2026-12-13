@@ -386,7 +386,9 @@ impl Area<State> {
         };
         let cmd = match project.session.layout_edit(&edit) {
             Ok(c) => c,
-            Err(ew_api::output::LayoutEditError::Refused(why)) => return self.failed_under_row(row.key.clone(), why),
+            Err(ew_api::output::LayoutEditError::Refused(why)) => {
+                return self.failed_under_row(row.key.clone(), why);
+            }
             Err(e) => {
                 let message = crate::shell::tools::layout_edit_words(&e);
                 self.error_under_row(row.key.clone(), message.clone());

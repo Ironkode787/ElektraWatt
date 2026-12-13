@@ -1016,7 +1016,11 @@ fn a_read_of_a_damaged_shard_says_it_is_damaged() {
     let f = Fixture::new("ew-library-damaged-read");
     let mut reg = f.open();
     let lib = company(&f, &mut reg);
-    let shard = f.root.join("company").join("company-std.ewlib").join("parts/10.2.jsonl");
+    let shard = f
+        .root
+        .join("company")
+        .join("company-std.ewlib")
+        .join("parts/10.2.jsonl");
     let text = std::fs::read_to_string(&shard).unwrap();
     std::fs::write(&shard, text.replacen("A9P52610", "A9P52611", 1)).unwrap();
     let r: LibRef = serde_json::from_value(libref(lib, id(A9P52610), "^1")).unwrap();

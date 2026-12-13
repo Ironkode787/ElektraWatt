@@ -1383,7 +1383,11 @@ fn a_value_on_more_lines_is_labelled_at_its_first_line() {
         .iter()
         .find(|t| t.galley.text().starts_with("Supply of"))
         .expect("the value");
-    assert!(value.galley.rows.len() > 1, "on more lines: {:?}", value.galley.text());
+    assert!(
+        value.galley.rows.len() > 1,
+        "on more lines: {:?}",
+        value.galley.text()
+    );
     let label = in_row
         .iter()
         .find(|t| t.galley.text() == "Function text")

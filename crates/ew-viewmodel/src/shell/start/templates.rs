@@ -594,10 +594,7 @@ impl Area<State> {
                 Outcome::Done
             }
             Err(e) => {
-                let message = strings::format(
-                    key!("new-project-other-unreadable"),
-                    &[&open_error_text(&e)],
-                );
+                let message = strings::format(key!("new-project-other-unreadable"), &[&open_error_text(&e)]);
                 d.error = Some(strings::Kept::said(message.clone()));
                 Outcome::Failed { message }
             }
@@ -755,10 +752,7 @@ impl Area<State> {
             return self.need_path("templates.add", Prompt::OpenFolder, "dir", p);
         };
         if let Err(e) = template_summary(Path::new(&dir)) {
-            let message = strings::format(
-                key!("templates-add-unreadable"),
-                &[&open_error_text(&e)],
-            );
+            let message = strings::format(key!("templates-add-unreadable"), &[&open_error_text(&e)]);
             if let Some(Dialog::Start(StartDialog::Templates(d))) = &mut self.dialog {
                 d.note = Some(strings::Kept::said(message.clone()));
             }

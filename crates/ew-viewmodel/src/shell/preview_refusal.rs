@@ -99,7 +99,9 @@ impl PreviewRefusal {
                         ew_api::TextArg::Text((**text).clone()),
                     ],
                 )),
-                (CmdError::InvalidParams { text, .. } | CmdError::Rejected { text, .. }, _) => Some((**text).clone()),
+                (CmdError::InvalidParams { text, .. } | CmdError::Rejected { text, .. }, _) => {
+                    Some((**text).clone())
+                }
                 _ => None,
             },
             Refusal::Shell(text) => Some(text.clone()),

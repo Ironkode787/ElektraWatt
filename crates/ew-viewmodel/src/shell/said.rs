@@ -99,7 +99,11 @@ impl Frame {
     }
 
     /// Refuses an edit of the Properties row `row` with `why` under it, worded again after a switch of the language.
-    pub(super) fn failed_under_row(&mut self, row: impl Into<String>, why: impl Into<ew_api::Text>) -> Outcome {
+    pub(super) fn failed_under_row(
+        &mut self,
+        row: impl Into<String>,
+        why: impl Into<ew_api::Text>,
+    ) -> Outcome {
         let why = why.into();
         let message = crate::shell::text_words(&why);
         self.error_under_row(row, why);

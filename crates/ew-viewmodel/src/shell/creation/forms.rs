@@ -239,11 +239,7 @@ impl Whole {
         let current = self.settings_member("fluid");
         if p.is_empty() && !self.in_form_of(FLUID_SETTINGS.action) {
             let tube = &current["default_tube"];
-            let mm = |v: &Value| {
-                v.as_i64()
-                    .map(|nm| self.tube_mm(nm))
-                    .map(Value::String)
-            };
+            let mm = |v: &Value| v.as_i64().map(|nm| self.tube_mm(nm)).map(Value::String);
             let mut prefill = Map::new();
             for (name, value) in [
                 ("od", mm(&tube["od"])),

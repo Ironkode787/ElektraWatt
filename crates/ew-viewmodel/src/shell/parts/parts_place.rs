@@ -630,7 +630,9 @@ impl Area<State> {
             (Some(session), Some(Named::Held(c))) => match session.part_draft(c) {
                 Ok(s) => Some(s),
                 // An ID given that is no part's (a device's alias): what it names, not what to select.
-                Err(_) if p.contains_key("part") => return failed(key!("error-part-no-id"), &[&c.to_string()]),
+                Err(_) if p.contains_key("part") => {
+                    return failed(key!("error-part-no-id"), &[&c.to_string()]);
+                }
                 Err(_) => return Outcome::refused(key!("reason-part-edit-target")),
             },
             (Some(session), Some(Named::Library(l, i))) => match session.library_part_draft(l, i) {
