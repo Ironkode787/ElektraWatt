@@ -1119,12 +1119,16 @@ impl Draft {
     /// frame for title pages, the no-grid frame for the table of contents and the section dividers (doc 03 §5.1; on A3
     /// the A3 frame, `ew_api::shipped_frames`). `None` when a shipped form does not parse.
     fn frames_command(&self) -> Option<Box<dyn DynCommand>> {
-        let default = match self.get("frame") {
+        Some(Box::new(ew_api::shipped_frames(self.frame_key())?))
+    }
+
+    /// The key of the shipped frame the `frame` field chooses for drawn pages.
+    fn frame_key(&self) -> &'static str {
+        match self.get("frame") {
             "qet-nogrid" => NOGRID_FRAME,
             "qet-a3-grid" => A3_GRID_FRAME,
             _ => GRID_FRAME,
-        };
-        Some(Box::new(ew_api::shipped_frames(default)?))
+        }
     }
 
     /// The languages and formats command (`project.settings.set`, member `languages`).
@@ -1203,15 +1207,17 @@ impl Draft {
         template.chain(dividers).chain(blocks).collect()
     }
 
-    /// The report blocks of [`Draft::plan`]: one `report_block.create` per block, on the shipped frame without the
-    /// grid, with that form and the title block it names as `form_copies` (the form comes from the library with the
-    /// block), in its section (a `{"ref": "section:<n>"}`), else in none.
-    fn report_commands(plan: &[Planned<'_>]) -> Vec<Box<dyn DynCommand>> {
-        let copies: Vec<Value> = [NOGRID_FRAME, TITLE_BLOCK]
+    /// The report blocks of [`Draft::plan`]: one `report_block.create` per block, on the shipped frame the set gives
+    /// its pages without a drawing ([`ew_api::plain_frame`] of [`Draft::frame_key`]: on A3 the A3 frame, which the lists
+    /// print on), with that form and the title block it names as `form_copies` (the form comes from the library with
+    /// the block), in its section (a `{"ref": "section:<n>"}`), else in none.
+    fn report_commands(&self, plan: &[Planned<'_>]) -> Vec<Box<dyn DynCommand>> {
+        let frame = ew_api::plain_frame(self.frame_key());
+        let copies: Vec<Value> = [frame, TITLE_BLOCK]
             .iter()
             .filter_map(|key| shipped_form(key))
             .collect();
-        let Some(form) = shipped_form_id(NOGRID_FRAME) else {
+        let Some(form) = shipped_form_id(frame) else {
             return Vec::new();
         };
         plan.iter()
@@ -1348,7 +1354,7 @@ impl Draft {
                 "divider": true,
             }))));
         }
-        out.extend(Draft::report_commands(&plan));
+        out.extend(self.report_commands(&plan));
         out.push(Box::new(AnyCommand::named::<CreateRevision>(
             json!({ "label": self.get("first_revision") }),
         )));

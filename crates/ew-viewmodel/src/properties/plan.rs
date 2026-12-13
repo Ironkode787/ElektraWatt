@@ -61,6 +61,8 @@ pub struct Line {
     pub summary: bool,
     /// Only a value's first phrase (before " · ") is in the summary: a symbol's cell, not its coordinates.
     pub first_phrase: bool,
+    /// Its value stands in the summary after its label ("Frame of the lists: …"): a value that does not say what it is.
+    pub labelled: bool,
     /// What an empty Key row says, in `color.text.tertiary`: its act ("Assign part…").
     pub empty: Option<Key<'static>>,
     /// The line holds only while the sheet has no section of this kind (a device's main location sums On page up only
@@ -76,6 +78,7 @@ impl Line {
             tier: Tier::Key,
             summary: false,
             first_phrase: false,
+            labelled: false,
             empty: None,
             unless: None,
         }
@@ -88,6 +91,7 @@ impl Line {
             tier: Tier::Topic(topic),
             summary: false,
             first_phrase: false,
+            labelled: false,
             empty: None,
             unless: None,
         }
@@ -109,6 +113,7 @@ impl Line {
             tier: Tier::More,
             summary: false,
             first_phrase: false,
+            labelled: false,
             empty: None,
             unless: None,
         }
@@ -134,6 +139,14 @@ impl Line {
     const fn first_phrase(self) -> Line {
         Line {
             first_phrase: true,
+            ..self
+        }
+    }
+
+    /// The summary line with its value after its label in the summary.
+    const fn labelled(self) -> Line {
+        Line {
+            labelled: true,
             ..self
         }
     }
@@ -516,7 +529,7 @@ pub static PROJECT: Face = Face {
         Line::topic("people", At::Row("project/settings.revision_label")),
         // The design's four rows; the formatting, the frames and the drawing settings' own group wait in More.
         Line::topic("drawing", At::Only("project/settings.drawing.wire_numbers")),
-        Line::summary("drawing", At::Only("project/lists.form")),
+        Line::summary("drawing", At::Only("project/lists.form")).labelled(),
         Line::topic("drawing", At::Row("project/languages")),
         Line::topic("drawing", At::Only("project/settings.text_styles")),
         Line::summary("standards", At::Row("project/settings.colour_profile")),
@@ -795,6 +808,8 @@ struct Placed<'s> {
     summary: bool,
     /// Only its value's first phrase is in the summary.
     first_phrase: bool,
+    /// Its value stands in the summary after its label.
+    labelled: bool,
 }
 
 /// A topic of the face in a sheet, before its rows are known.
@@ -972,6 +987,7 @@ fn place_rows<'s>(sheet: &'s PropertySheet, face: &Face) -> Vec<Placed<'s>> {
                     alone: false,
                     summary: false,
                     first_phrase: false,
+                    labelled: false,
                 });
                 continue;
             }
@@ -1016,6 +1032,7 @@ fn place_rows<'s>(sheet: &'s PropertySheet, face: &Face) -> Vec<Placed<'s>> {
                 alone: line.is_some_and(|(_, l)| matches!(l.at, At::Only(_))),
                 summary: line.is_some_and(|(_, l)| l.summary),
                 first_phrase: line.is_some_and(|(_, l)| l.first_phrase),
+                labelled: line.is_some_and(|(_, l)| l.labelled),
             });
         }
     }
@@ -1066,7 +1083,7 @@ fn base_of(rows: &[VisibleRow<'_>]) -> u8 {
 }
 
 /// The summary of a closed topic: the values of its summary rows in order (a value's first phrase alone where its line
-/// says so), then of `above`, the rows its summary lines name that stand in Key (a device's location above its
+/// says so, after its label where its line says so), then of `above`, the rows its summary lines name that stand in Key (a device's location above its
 /// Structure topic, which the topic sums up all the same); empty ones left out, joined by " · "; a value that differs
 /// over the targets once, last ("‹varies› (2)"); "not set" where every one is empty; with no summary row, its number of
 /// rows.
@@ -1090,11 +1107,18 @@ fn summary_of(rows: &[&Placed<'_>], ordered: &[VisibleRow<'_>], above: &[&Placed
         .map(|p| {
             let text = value_text(p.row.row);
             match text.split_once(" · ") {
-                Some((first, _)) if p.first_phrase => first.to_owned(),
-                _ => text,
+                Some((first, _)) if p.first_phrase => (p, first.to_owned()),
+                _ => (p, text),
             }
         })
-        .filter(|t| !t.trim().is_empty())
+        .filter(|(_, t)| !t.trim().is_empty())
+        .map(|(p, t)| {
+            if p.labelled {
+                format!("{}: {t}", super::row_label(p.row.section, p.row.row))
+            } else {
+                t
+            }
+        })
         .collect();
     parts.extend(shown.iter().find(|p| varies(p)).map(|p| value_text(p.row.row)));
     if parts.is_empty() {

@@ -558,6 +558,27 @@ fn the_choices_change_the_commands() {
     );
     assert_eq!(member("languages").1["value"]["date"], "iso8601");
     assert_ne!(c.preview_key(), Draft::default().preview_key());
+    // On A3 the report blocks take the A3 frame their lists print on, the frame the set gives its dividers.
+    let mut a3 = Draft::default();
+    a3.set("frame", "qet-a3-grid").unwrap();
+    let cmds = pairs(a3.commands().unwrap());
+    let a3_frame = json!(shipped_form_id(A3_GRID_FRAME).unwrap());
+    let frames = &cmds
+        .iter()
+        .find(|(n, p)| *n == "project.settings.set" && p["member"] == "frames")
+        .unwrap()
+        .1["value"];
+    assert_eq!(frames["per_page_type"][2]["form"], a3_frame);
+    let blocks: Vec<&Value> = cmds
+        .iter()
+        .filter(|(n, _)| *n == "report_block.create")
+        .map(|(_, p)| p)
+        .collect();
+    assert!(!blocks.is_empty());
+    for block in blocks {
+        assert_eq!(block["form"], a3_frame, "{block}");
+        assert_eq!(block["form_copies"][0]["meta"]["key"], A3_GRID_FRAME);
+    }
     // A field that is only kept in the draft (the check scheme) does not change the preview or the commands.
     let mut e = Draft::default();
     e.set("check_scheme", "full").unwrap();

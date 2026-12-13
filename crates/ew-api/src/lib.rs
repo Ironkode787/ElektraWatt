@@ -330,7 +330,7 @@ pub use labels::{
     LabelError, LabelFile, LabelProfile, LabelScope, LabelWhy, label_column_words, label_set_text,
 };
 pub use new_project::{
-    NewProjectKind, ProjectTemplate, SaveAsBasicError, TemplateSummary, shipped_frames, template_summary,
+    NewProjectKind, ProjectTemplate, SaveAsBasicError, TemplateSummary, plain_frame, shipped_frames, template_summary,
 };
 pub use package::{
     NoLength, NoLengthWhy, Package, PackageAsk, PackageError, PackageJob, PackageLack, PackageMember,

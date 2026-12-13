@@ -618,7 +618,10 @@ project's Frames row names the defaults the same way, "Default: …; Table of co
 Pages navigator's Frame column, for every page the frame it prints on.
 
 **Frame of the lists.** The project's Properties have the row Frame of the lists under Drawing: the form every list (every
-page-oriented block) prints on, by name, or each named where the lists differ. A form chosen there is set as the Form of
+page-oriented block) prints on, by name, or each named where the lists differ; the closed Drawing topic's line names it
+after its label ("Frame of the lists: Frame QET A4 landscape nogrid"), as a frame's name alone does not say whose it is.
+The company-standard wizard gives its report blocks the frame the set gives its dividers (`ew_api::plain_frame`: the A4
+frame without the grid on A4, the A3 frame on A3), so a block's Form, this row and the paper agree. A form chosen in the row is set as the Form of
 every list's block in one `fields.set` (one undo step), and a toast says so; the rule above still applies (a set of
 another paper size prints its lists on the set's frame). A generated page's Form row is read-only, as every row of a
 generated page is: an edit there is refused under the row with a button to Frame of the lists. So does every other row of a list page, each with

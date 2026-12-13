@@ -174,10 +174,21 @@ impl IdSource for ByRef<'_> {
     }
 }
 
+/// The key of the shipped frame of the pages that hold no drawing on a set whose drawn pages take the shipped frame of
+/// key `default`: the table of contents, the section dividers and the lists' pages (the company-standard wizard's
+/// report blocks). The A4 frame without the grid when `default` is an A4 one, else `default` itself (the A3 frame has
+/// no variant without the grid, doc 09 §3.8), so that the lists print on the set's paper as their blocks say.
+pub fn plain_frame(default: &str) -> &str {
+    if [GRID_FRAME, NOGRID_FRAME].contains(&default) {
+        NOGRID_FRAME
+    } else {
+        default
+    }
+}
+
 /// The `project.settings.set` of the member `frames` that puts a project's pages on the shipped frames ([`SHIPPED_FORMS`]): the frame
 /// of key `default` for drawn pages, the cover frame for title pages, and for the table of contents and the section
-/// dividers the A4 frame without the grid when `default` is an A4 one, else `default` itself (the A3 frame has no
-/// variant without the grid, doc 09 §3.8); `None` when a shipped form does not parse.
+/// dividers [`plain_frame`]; `None` when a shipped form does not parse.
 pub fn shipped_frames(default: &str) -> Option<SetProjectSettings> {
     let id = |key: &str| {
         SHIPPED_FORMS.iter().find_map(|text| {
@@ -186,12 +197,7 @@ pub fn shipped_frames(default: &str) -> Option<SetProjectSettings> {
                 .then(|| form.get("id").cloned())?
         })
     };
-    let plain = if [GRID_FRAME, NOGRID_FRAME].contains(&default) {
-        NOGRID_FRAME
-    } else {
-        default
-    };
-    let (default, cover, nogrid) = (id(default)?, id(COVER_FRAME)?, id(plain)?);
+    let (default, cover, nogrid) = (id(default)?, id(COVER_FRAME)?, id(plain_frame(default))?);
     Some(SetProjectSettings {
         member: "frames".to_owned(),
         value: serde_json::json!({

@@ -499,6 +499,7 @@ fn a_row_of_a_topic_its_face_lacks_stands_under_more() {
         tier: Tier::Topic("nowhere"),
         summary: false,
         first_phrase: false,
+        labelled: false,
         empty: None,
         unless: None,
     }];
@@ -575,7 +576,12 @@ fn the_project_shows_its_people_and_its_stock_as_one_link_row() {
         people.summary
     );
     let drawing = topic_line(&s, "drawing").expect("Drawing");
-    assert!(drawing.summary.contains("Frame QET A4"), "{}", drawing.summary);
+    // The frame's name says what it is by its row's label.
+    assert!(
+        drawing.summary.contains("Frame of the lists: Frame QET A4"),
+        "{}",
+        drawing.summary
+    );
     for topic in ["people", "drawing"] {
         done(
             &mut s,
