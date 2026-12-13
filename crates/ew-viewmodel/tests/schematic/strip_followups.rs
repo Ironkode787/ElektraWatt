@@ -165,6 +165,33 @@ fn add_accessory_before_the_first_terminal_in_table_mode() {
     s.shutdown();
 }
 
+/// The toast names where the accessory landed in words, whichever row was picked: a row the terminals' parts bring has
+/// no Pos, so the accessory goes to the start of the strip and the toast says so (it once ended " ."); an accessory
+/// row names the terminal it follows.
+#[test]
+fn add_accessory_toast_names_its_place_on_any_row() {
+    let tmp = Tmp::new("exit-easy-accessory");
+    let mut s = editor(&tmp, "-X1011");
+    let derived = s
+        .shown_rows(NavKind::Strips)
+        .iter()
+        .find(|r| r.key.contains("/derived:"))
+        .map(|r| r.key.clone())
+        .expect("a row the terminals' parts bring");
+    strip_at(&mut s, &derived);
+    done(&mut s, "strip.add_accessory", json!({}));
+    assert_eq!(toast(&s), "Added end bracket at the start of -X1011.");
+    // The accessory row at Pos 0.1 follows no terminal; one made after terminal L2 (Pos 2.1) does.
+    let l2 = strip_row(&s, "Terminal", "L2");
+    strip_at(&mut s, &l2);
+    done(&mut s, "strip.add_accessory", json!({}));
+    let at_l2 = strip_row(&s, "Pos", "2.1");
+    strip_at(&mut s, &at_l2);
+    done(&mut s, "strip.add_accessory", json!({}));
+    assert_eq!(toast(&s), "Added end bracket after terminal L2 of -X1011.");
+    s.shutdown();
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // A designation the command reader refuses
 

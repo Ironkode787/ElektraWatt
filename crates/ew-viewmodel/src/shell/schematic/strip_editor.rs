@@ -595,7 +595,6 @@ impl Area<State> {
         let Some(strip) = record(rows.node(s)) else {
             return Outcome::refused(key!("reason-no-nav-row"));
         };
-        let pos = rows.cell(cursor, "pos");
         let seq_of = |i: usize| -> u32 {
             rows.cell(i, "pos")
                 .split('.')
@@ -685,20 +684,25 @@ impl Area<State> {
         // The accessory's word in lower case inside the sentence (doc 16a §8.1), the terminal in words
         // ("terminal 1 of -X1031"); the toast starts with a capital in either language.
         let word = &strings::in_sentence(&strings::render(&ew_api::output::accessory_kind_word(&kind)));
-        let terminal = strings::format(
-            key!("accessory-at-terminal"),
-            &[&rows.words(s), &rows.node(cursor).label],
-        );
-        let text = match rows.node(cursor).role {
-            NavRole::Strip => strings::format(key!("toast-accessory-added-first"), &[word, &rows.words(s)]),
-            NavRole::Terminal if before => {
-                strings::format(key!("toast-accessory-added-before"), &[word, &terminal])
+        let terminal = |i: usize| {
+            strings::format(
+                key!("accessory-at-terminal"),
+                &[&rows.words(s), &rows.node(i).label],
+            )
+        };
+        // Where it landed, from the position the command used (the row's own text is empty on a row the terminals'
+        // parts bring): after the last terminal at or before `after_seq`, at the start of the strip when none is.
+        let text = if before {
+            strings::format(key!("toast-accessory-added-before"), &[word, &terminal(cursor)])
+        } else {
+            let after = rows
+                .children(s)
+                .into_iter()
+                .rfind(|i| rows.node(*i).role == NavRole::Terminal && seq_of(*i) <= after_seq);
+            match after {
+                Some(i) => strings::format(key!("toast-accessory-added"), &[word, &terminal(i)]),
+                None => strings::format(key!("toast-accessory-added-first"), &[word, &rows.words(s)]),
             }
-            NavRole::Terminal => strings::format(key!("toast-accessory-added"), &[word, &terminal]),
-            _ => strings::format(
-                key!("toast-accessory-added"),
-                &[word, &format!("{} {}", rows.words(s), pos)],
-            ),
         };
         self.notify(strings::sentence_start(&text).into_owned(), true);
         let strip_key = rows.node(s).key.clone();
