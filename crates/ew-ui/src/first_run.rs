@@ -36,6 +36,13 @@ fn choices(ui: &mut Ui, events: &mut Vec<Event>, field: &str, options: &[&str], 
 /// Paints the first-run screen into `ui`.
 pub(crate) fn show(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
     let Some(run) = shell.first_run() else { return };
+    // The flow is one stop of F6: its node, then its controls.
+    crate::focus::node(
+        ui,
+        shell,
+        ew_viewmodel::shell::Focus::Stop(ew_viewmodel::shell::Stop::Flow),
+        strings::text(key!("pane-flow")),
+    );
     let settings = shell.settings();
     // The reading measure, kept fixed on purpose (running text gets no easier to read wider). Doc 16a §2:
     // the heading, the texts, the choices and the buttons share that one column, centred in the window.

@@ -830,8 +830,9 @@ fn a_table_behind_another_tab_does_not_count() {
     shell.shutdown();
 }
 
-/// F6 onto a navigator behind another tab brings its tab to the front of its pane, so the focused
-/// table is the shown one, and Export table writes its rows; `ui.focus` does the same.
+/// F6 goes to the panes on show and changes no layout: a navigator behind another tab is no stop of it, and no tab
+/// comes forward to be reached. `ui.focus`, a script's or a click's, names the navigator and brings its tab to the
+/// front of its pane, so the focused table is the shown one, and Export table writes its rows.
 #[test]
 fn focus_brings_a_navigator_behind_another_tab_forward() {
     let tmp = Tmp::new("tff");
@@ -850,22 +851,22 @@ fn focus_brings_a_navigator_behind_another_tab_forward() {
         "Terminal strips is behind the Devices tab"
     );
     done(&mut shell, "ui.focus", json!({"area": "commandbar"}));
-    // F6 from the command bar reaches every open navigator within one step each, Pages included.
-    for _ in 0..=NavKind::ALL.len() {
-        if shell.focused_navigator() == Some(NavKind::Strips) {
-            break;
-        }
+    // F6 round the window: Terminal strips, behind the Devices tab, is no stop, and the layout stays as it was.
+    let before = shell.layout().clone();
+    for _ in 0..shell.stops().len() + 2 {
         done(&mut shell, "ui.focus_next", json!({}));
+        assert_ne!(shell.focused_navigator(), Some(NavKind::Strips), "F6 does not reach what is not shown");
     }
-    assert_eq!(
-        shell.focused_navigator(),
-        Some(NavKind::Strips),
-        "F6 reaches Terminal strips"
+    assert_eq!(*shell.layout(), before, "F6 changed no layout");
+    done(
+        &mut shell,
+        "ui.focus",
+        json!({"area": "navigator", "kind": "strips"}),
     );
     assert_eq!(
         shell.layout().shown_in_place_of(strips_pane),
         Some(strips_pane),
-        "F6 brought Terminal strips forward"
+        "ui.focus brought Terminal strips forward"
     );
     let out = tmp.0.join("f6.xlsx");
     done(&mut shell, "navigator.export_table", json!({"path": text(&out)}));

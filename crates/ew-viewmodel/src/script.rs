@@ -355,6 +355,7 @@ pub fn state_json(shell: &Whole) -> String {
                 Some(Focus::History) => Value::from("history"),
                 Some(Focus::Rail) => Value::from("rail"),
                 Some(Focus::StatusBar) => Value::from("statusbar"),
+                Some(Focus::Stop(stop)) => Value::from(format!("stop.{}", stop.word())),
             },
         ),
         format!("\"navigator\":{}", navigator_json(shell)),

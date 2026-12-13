@@ -33,6 +33,18 @@ Key events go to the first consumer in this order:
 Single-key bindings without modifiers (W, R, M) are inactive while a text field has focus. Each window has one
 focused pane, shown by a 2 px focus ring in the `focus` token (§11) and announced through AccessKit.
 
+**F6 and Shift+F6 go between the panes the screen on show has**, in reading order, cyclic, and never to a pane that is
+not drawn: the one list is `Whole::stops`, a `match` on every screen, which `whole_window_keys` holds to the panes
+the frame drew. The command bar comes first and the status bar is a stop on every screen. The project has the
+navigator on show (a tab behind another is no stop), the rail, the canvases, then Properties, Find, History, Preview,
+Jobs and Glossary where their tabs show; Parts its list and its sheet; the symbol editor its outline, its drawing and
+its properties; the start page its list and its side column; the first run and the wizard their step. F6 moves the
+keyboard and nothing else: no dock swaps, no tab opens, no pane comes forward. It works from a text field, which
+gives the keyboard up. Inside a pane Tab goes through the pane's controls in reading order and on into the next pane
+after the last (the shell's focus follows the landing, so the two are never apart); the canvas is the exception: Tab
+steps what the page has to step (a cabinet's things, a wire's handles) and leaves it after the last. The rings show
+from the first Tab or F6 until a pointer press, which hides them.
+
 The page navigator takes its keys through its own context; step 3 is described below. Every registry action
 has a **context**: `global` (every action of no other context), `canvas` (the grid-cursor actions, F, Shift+F and
 Ctrl+Shift+F) and `navigator` (its row keys). The window binds a context's chords only while the model's focus is in
@@ -169,8 +181,8 @@ keymap sheet) lists every binding per preset and context, and the action map (`c
   would take); a find field that takes the focus makes its pane the shell's focus, so Tab and Shift+Tab move between
   its fields and never reach a canvas chord. A pane takes its own navigation keys (the property grid the arrows,
   Home, End, Enter, Space and the keys that start an edit; a chooser Up, Down, Home, End, type-ahead, Enter and
-  Escape; a creation form Enter to create, Escape to cancel and Tab to move on). F6 moves the focus between the page
-  navigator, the canvas groups and the property grid. Copy, cut and paste on the canvas come through the platform's
+  Escape; a creation form Enter to create, Escape to cancel and Tab to move on). F6 moves the focus between the panes
+  the screen on show has (§4, "F6 and Shift+F6 go between the panes"). Copy, cut and paste on the canvas come through the platform's
   clipboard events, so on Windows egui-winit's Shift+Delete cuts too. Find and replace is Ctrl+H on every OS.
 - **The keymap editor** is Help ▸ Keyboard shortcuts (`help.shortcuts`): search, Record (the recorded chord replaces
   the action's bindings in its registry context), Reset per action, refused edits with their reasons ("M is already

@@ -414,6 +414,7 @@ choice-properties = Properties
 choice-find = Find
 choice-commandbar = Commandbar
 choice-statusbar = Statusbar
+choice-stop = Stop
 choice-history = History
 choice-wizard = Wizard
 choice-sample = Sample

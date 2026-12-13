@@ -933,11 +933,14 @@ fn header_highlight(ui: &Ui, card: &ew_viewmodel::properties::Card, reduce_motio
 /// Paints the Preview tab of `shell`.
 pub fn show(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
     let rect = ui.available_rect_before_wrap();
-    let pane_id = ui.scope_id().with("preview-pane");
-    let pane = ui.interact(rect, pane_id, egui::Sense::hover());
-    pane.widget_info(|| {
-        egui::WidgetInfo::labeled(egui::Role::Group, true, strings::text(key!("pane-preview")))
-    });
+    let pane = crate::focus::node_in(
+        ui,
+        shell,
+        ew_viewmodel::shell::Focus::Stop(ew_viewmodel::shell::Stop::Preview),
+        rect,
+        strings::text(key!("pane-preview")),
+    );
+    let pane_id = pane.id;
     ui.scope_builder(egui::UiBuilder::new().accessibility_parent(pane_id), |ui| {
         let t = components::tokens(ui);
         let Some(card) = shell.property_grid().card() else {

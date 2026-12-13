@@ -42,11 +42,14 @@ pub fn column_widths(width: f32, longest: [f32; 3], actions: f32) -> [f32; 5] {
 pub(crate) fn show(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
     let t = components::tokens(ui);
     let rect = ui.available_rect_before_wrap();
-    let pane_id = ui.scope_id().with("glossary-pane");
-    let pane = ui.interact(rect, pane_id, Sense::hover());
-    pane.widget_info(|| {
-        egui::WidgetInfo::labeled(egui::Role::Group, true, strings::text(key!("pane-glossary")))
-    });
+    let pane = crate::focus::node_in(
+        ui,
+        shell,
+        ew_viewmodel::shell::Focus::Stop(ew_viewmodel::shell::Stop::Glossary),
+        rect,
+        strings::text(key!("pane-glossary")),
+    );
+    let pane_id = pane.id;
     ui.scope_builder(egui::UiBuilder::new().accessibility_parent(pane_id), |ui| {
         ui.add_space(t.space_2);
         let mut filter = shell.glossary_filter().to_owned();

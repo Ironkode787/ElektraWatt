@@ -514,19 +514,33 @@ impl EditorView {
                 theme::stroke(t.border_width, t.border_default),
             );
         }
+        // The two panels and the drawing are three stops of F6: each its own node, then its controls.
+        let stop = |ui: &Ui, stop: ew_viewmodel::shell::Stop, rect: Rect, name: strings::Key<'_>| {
+            crate::focus::node_in(
+                ui,
+                shell,
+                ew_viewmodel::shell::Focus::Stop(stop),
+                rect,
+                strings::text(name),
+            );
+        };
+        use ew_viewmodel::shell::Stop;
         // A part's device box takes the screen while it is edited.
         if let Some(b) = editor.device_box() {
             ui.scope_builder(UiBuilder::new().max_rect(left), |ui| {
                 ui.set_clip_rect(left.intersect(ui.clip_rect()));
+                stop(ui, Stop::EditorOutline, left, key!("pane-editor-outline"));
                 self.box_outline(ui, b, events);
-            });
-            ui.scope_builder(UiBuilder::new().max_rect(right), |ui| {
-                ui.set_clip_rect(right.intersect(ui.clip_rect()));
-                ui.push_id(("box", b.draft.copy), |ui| self.box_properties(ui, b, events));
             });
             ui.scope_builder(UiBuilder::new().max_rect(centre), |ui| {
                 ui.set_clip_rect(centre.intersect(ui.clip_rect()));
+                stop(ui, Stop::EditorDrawing, centre, key!("pane-editor-drawing"));
                 self.box_drawing(ui, centre, editor, b, events);
+            });
+            ui.scope_builder(UiBuilder::new().max_rect(right), |ui| {
+                ui.set_clip_rect(right.intersect(ui.clip_rect()));
+                stop(ui, Stop::EditorProperties, right, key!("pane-editor-properties"));
+                ui.push_id(("box", b.draft.copy), |ui| self.box_properties(ui, b, events));
             });
             if ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape))
                 && !b.selection.is_empty()
@@ -537,15 +551,18 @@ impl EditorView {
         }
         ui.scope_builder(UiBuilder::new().max_rect(left), |ui| {
             ui.set_clip_rect(left.intersect(ui.clip_rect()));
+            stop(ui, Stop::EditorOutline, left, key!("pane-editor-outline"));
             self.outline(ui, shell, editor, events);
-        });
-        ui.scope_builder(UiBuilder::new().max_rect(right), |ui| {
-            ui.set_clip_rect(right.intersect(ui.clip_rect()));
-            ui.push_id(editor.generation, |ui| self.properties(ui, shell, editor, events));
         });
         ui.scope_builder(UiBuilder::new().max_rect(centre), |ui| {
             ui.set_clip_rect(centre.intersect(ui.clip_rect()));
+            stop(ui, Stop::EditorDrawing, centre, key!("pane-editor-drawing"));
             self.drawing(ui, centre, shell, editor, &styles, events);
+        });
+        ui.scope_builder(UiBuilder::new().max_rect(right), |ui| {
+            ui.set_clip_rect(right.intersect(ui.clip_rect()));
+            stop(ui, Stop::EditorProperties, right, key!("pane-editor-properties"));
+            ui.push_id(editor.generation, |ui| self.properties(ui, shell, editor, events));
         });
         if ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
             self.escape(editor, events);

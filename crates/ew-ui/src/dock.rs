@@ -19,25 +19,26 @@ use egui::{Rect, Sense, Ui, pos2, vec2};
 use egui_tiles::{Container, Linear, LinearDir, Tabs, Tile, TileId, Tiles, Tree, UiResponse};
 use ew_viewmodel::key;
 use ew_viewmodel::layout::{Layout, LayoutNode, PaneKind, SplitDir};
-use ew_viewmodel::rail::{LEFT, PROJECT_PANES};
-use ew_viewmodel::shell::Focus;
+use ew_viewmodel::rail::{PROJECT_PANES, is_rail_pane};
+use ew_viewmodel::shell::{Focus, Stop};
 use ew_viewmodel::strings;
 use serde_json::json;
 
 use crate::app::Event;
 
-/// The shell's focus a pane of the dock is, where it is one (the jobs, the preview and the glossary are none): the page
-/// view is the canvas.
-fn focus_of(pane: PaneKind) -> Option<Focus> {
+/// The shell's focus a pane of the dock is: every pane of the dock is one (the page view is the canvas).
+fn focus_of(pane: PaneKind) -> Focus {
     use ew_viewmodel::navigators::NavKind;
     match pane {
-        PaneKind::Pages => Some(Focus::Navigator(NavKind::Pages)),
-        PaneKind::Navigator(kind) => Some(Focus::Navigator(kind)),
-        PaneKind::Properties => Some(Focus::Properties),
-        PaneKind::Find => Some(Focus::Find),
-        PaneKind::History => Some(Focus::History),
-        PaneKind::PageView => Some(Focus::Canvas(0)),
-        _ => None,
+        PaneKind::Pages => Focus::Navigator(NavKind::Pages),
+        PaneKind::Navigator(kind) => Focus::Navigator(kind),
+        PaneKind::Properties => Focus::Properties,
+        PaneKind::Find => Focus::Find,
+        PaneKind::History => Focus::History,
+        PaneKind::Preview => Focus::Stop(Stop::Preview),
+        PaneKind::Jobs => Focus::Stop(Stop::Jobs),
+        PaneKind::Glossary => Focus::Stop(Stop::Glossary),
+        PaneKind::PageView => Focus::Canvas(0),
     }
 }
 
@@ -338,7 +339,9 @@ impl Dock {
         let children = linear.children.clone();
         for child in children {
             let tiles = &self.tree.tiles;
-            if holds(tiles, child, &is_rail_pane) && !holds(tiles, child, &|p| *p == PaneKind::PageView) {
+            if holds(tiles, child, &|p| is_rail_pane(p))
+                && !holds(tiles, child, &|p| *p == PaneKind::PageView)
+            {
                 self.tree.tiles.set_visible(child, !collapsed);
             }
         }
@@ -352,8 +355,21 @@ impl Dock {
             let Tile::Container(Container::Tabs(tabs)) = tile else {
                 continue;
             };
-            if tabs.children.iter().any(|c| holds(tiles, *c, &is_rail_pane)) {
+            if tabs
+                .children
+                .iter()
+                .any(|c| holds(tiles, *c, &|p| is_rail_pane(p)))
+            {
                 chrome.rail_groups.push(*id);
+            }
+            let shown = tabs.active.and_then(|a| match tiles.get(a) {
+                Some(Tile::Pane(p)) => Some(*p),
+                _ => None,
+            });
+            if let Some(shown) = shown {
+                chrome
+                    .shown_with
+                    .extend(tabs.children.iter().map(|c| (c.0, shown)));
             }
         }
         for (id, tile) in tiles.iter() {
@@ -537,10 +553,9 @@ impl Dock {
         }
         let children = linear.children.clone();
         let tiles = &self.tree.tiles;
-        let left = children
-            .iter()
-            .copied()
-            .find(|c| holds(tiles, *c, &is_rail_pane) && !holds(tiles, *c, &|p| *p == PaneKind::PageView))?;
+        let left = children.iter().copied().find(|c| {
+            holds(tiles, *c, &|p| is_rail_pane(p)) && !holds(tiles, *c, &|p| *p == PaneKind::PageView)
+        })?;
         if !tiles.is_visible(left) {
             return None;
         }
@@ -757,11 +772,6 @@ fn tab_panes(tiles: &Tiles<PaneKind>, tabs: &Tabs) -> Vec<(TileId, PaneKind)> {
         .collect()
 }
 
-/// Whether `pane` belongs to the navigator group: the Pages pane, the Devices navigator or a left-rail navigator.
-fn is_rail_pane(pane: &PaneKind) -> bool {
-    PROJECT_PANES.contains(pane) || LEFT.iter().any(|(.., p)| p == pane)
-}
-
 /// Whether the subtree at `id` holds a pane `pred` accepts.
 fn holds(tiles: &Tiles<PaneKind>, id: TileId, pred: &dyn Fn(&PaneKind) -> bool) -> bool {
     match tiles.get(id) {
@@ -855,6 +865,9 @@ struct Chrome {
     rail_groups: Vec<TileId>,
     /// The panel header of each pane that has one, by tile.
     headers: BTreeMap<u64, Header>,
+    /// The pane the tab group of each tab shows, by the tab's tile: the tab strip is the chrome of that pane. A
+    /// container is out of the tree while it draws, so the dock reads this beforehand.
+    shown_with: BTreeMap<u64, PaneKind>,
 }
 
 struct DockBehavior<'a> {
@@ -977,7 +990,12 @@ impl DockBehavior<'_> {
 impl egui_tiles::Behavior<PaneKind> for DockBehavior<'_> {
     fn pane_ui(&mut self, ui: &mut Ui, tile_id: TileId, pane: &mut PaneKind) -> UiResponse {
         // The pane's whole tile, its header too, is the shell's focus the pane is (the canvas notes its own).
-        if let Some(focus) = focus_of(*pane).filter(|f| !matches!(f, Focus::Canvas(_))) {
+        if let focus @ (Focus::Navigator(_)
+        | Focus::Properties
+        | Focus::Find
+        | Focus::History
+        | Focus::Stop(_)) = focus_of(*pane)
+        {
             crate::focus::note_pane(ui.ctx(), focus, ui.max_rect(), None);
         }
         // The panel header is the drag handle; a pane in a tab bar is dragged by its tab.
@@ -1078,11 +1096,11 @@ impl egui_tiles::Behavior<PaneKind> for DockBehavior<'_> {
             Sense::click()
         };
         let response = ui.interact(rect, id, sense);
-        // The tab is of the pane it shows: the page tabs are the canvas's.
-        if let Some(Tile::Pane(p)) = tiles.get(tile_id)
-            && let Some(focus) = focus_of(*p)
-        {
-            crate::focus::note_pane(ui.ctx(), focus, rect, None);
+        // The tab strip is the chrome of the pane its group shows, and a tab behind another is no pane on show: a
+        // landing on any tab of the group is the shown pane's (the page tabs are the canvas's).
+        if let Some(Tile::Pane(p)) = tiles.get(tile_id) {
+            let shown = self.chrome.shown_with.get(&tile_id.0).copied().unwrap_or(*p);
+            crate::focus::note_pane(ui.ctx(), focus_of(shown), rect, None);
         }
         let response = if draggable {
             response.on_hover_cursor(self.tab_hover_cursor_icon())

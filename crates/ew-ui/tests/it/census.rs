@@ -90,7 +90,7 @@ pub(crate) fn form_problems(opened: &BTreeSet<String>, built: &BTreeSet<String>)
 }
 
 /// How the census opens a pane (a navigator is one of [`NavKind`]'s; the panes with content get it here).
-fn open_pane(h: &mut Harness<'_, App>, pane: PaneKind) {
+pub(crate) fn open_pane(h: &mut Harness<'_, App>, pane: PaneKind) {
     match pane {
         // On show in the project view.
         PaneKind::Pages | PaneKind::PageView => {}
@@ -125,7 +125,7 @@ fn open_pane(h: &mut Harness<'_, App>, pane: PaneKind) {
 }
 
 /// How the census opens a navigator.
-fn open_navigator(h: &mut Harness<'_, App>, kind: NavKind) {
+pub(crate) fn open_navigator(h: &mut Harness<'_, App>, kind: NavKind) {
     match kind {
         NavKind::Messages => dispatch(h, "messages.show", json!({"on": true})),
         NavKind::Pages

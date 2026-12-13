@@ -11,6 +11,8 @@ use egui::{Key, Modifiers};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use ew_ui::app::App;
+use ew_viewmodel::layout::PaneKind;
+use ew_viewmodel::navigators::NavKind;
 use ew_viewmodel::shell::{Focus, Mode, Screen, ShellModel};
 use ew_viewmodel::{key, strings};
 use serde_json::json;
@@ -510,7 +512,8 @@ fn one_focus(h: &Harness<'_, App>, after: &str, rings: bool) -> Focus {
         of_focus.iter().any(|pane| pane.intersects(rect)),
         "{after}: the shell's focus is {focus:?} at {of_focus:?}, egui's is `{label}` at {rect:?}"
     );
-    if rings {
+    // A text field shows the keyboard in its own border and its caret (doc 16a §6.1), not in the 2 px ring.
+    if rings && !h.ctx.text_edit_focused() {
         assert!(
             ringed(h, rect) || ringed_near(h, rect),
             "{after}: no ring round `{label}` at {rect:?}, where {focus:?} holds the keyboard"
@@ -752,4 +755,165 @@ fn f6_reaches_the_rail_and_the_status_bar() {
     settle(&mut h);
     assert_eq!(h.state().shell().focus(), Some(Focus::Rail));
     h.state_mut().shell_mut().shutdown();
+}
+
+/// The harness of `screen`, one arm for each of the shell's own screens ([`Screen::ALL`]: the `match` is exhaustive).
+fn on_screen(tmp: &Tmp, screen: Screen) -> Harness<'static, App> {
+    match screen {
+        Screen::Start => start_page(tmp),
+        Screen::FirstRun => {
+            let mut shell = ShellModel::new(Mode::Gui, tmp.config_with_resources());
+            shell.start_first_run_if_needed();
+            let mut h = harness_with(shell, Scripted::default(), None);
+            settle(&mut h);
+            h
+        }
+        Screen::Wizard => {
+            let mut h = start_page(tmp);
+            dispatch(&mut h, "tools.company_standard", json!({}));
+            settle(&mut h);
+            h
+        }
+        Screen::Project => on_sample(tmp, "101"),
+        Screen::Parts => {
+            let mut h = on_sample(tmp, "101");
+            dispatch(&mut h, "parts.open", json!({}));
+            settle(&mut h);
+            h
+        }
+    }
+}
+
+/// F6 walks the screen on show (doc 16 §10.2): its stops are panes the frame drew and every pane it drew with a focus is
+/// a stop; one round of F6, and one back with Shift+F6, visits each stop once and shows its ring; the layout is the one it
+/// was (the same docks and tabs on show); and a typed key after each F6 reaches that pane or nothing.
+#[track_caller]
+fn f6_walks_the_screen(h: &mut Harness<'_, App>, label: &str) {
+    let stops = h.state().shell().stops();
+    let drawn = ew_ui::focus::panes_seen(&h.ctx);
+    for stop in &stops {
+        assert!(
+            drawn.iter().any(|(f, _)| f == stop),
+            "{label}: {stop:?} is a stop of F6 and no pane on show: stops {stops:?}, drawn {drawn:?}"
+        );
+    }
+    for (pane, _) in &drawn {
+        assert!(
+            stops.contains(pane),
+            "{label}: {pane:?} is on show and F6 skips it: stops {stops:?}, drawn {drawn:?}, layout {}",
+            h.state().shell().layout().describe()
+        );
+    }
+    let layout = h.state().shell().layout().clone();
+    dispatch(h, "ui.focus", json!({"area": "commandbar"}));
+    settle(h);
+    // The keys of the page, which only the pane that is the page may hear.
+    let page = ["tool.rotate_cw", "layout.rotate", "edit.delete_selection", "edit.delete", "symbol.tool"];
+    for (name, shift) in [("F6", Modifiers::NONE), ("Shift+F6", Modifiers::SHIFT)] {
+        let mut visited: Vec<Focus> = Vec::new();
+        for n in 1..=stops.len() {
+            press(h, shift, Key::F6);
+            let focus = one_focus(h, &format!("{label}: {name} {n}"), true);
+            assert!(stops.contains(&focus), "{label}: {name} {n} reached {focus:?}, no stop of {stops:?}");
+            assert!(!visited.contains(&focus), "{label}: {name} reached {focus:?} twice: {visited:?}");
+            visited.push(focus);
+            sent_now(h);
+            press(h, Modifiers::NONE, Key::R);
+            let sent = sent_now(h);
+            let page_pane = matches!(focus, Focus::Canvas(_) | Focus::Stop(ew_viewmodel::shell::Stop::EditorDrawing));
+            assert!(
+                page_pane || !sent.iter().any(|a| page.contains(&a.as_str())),
+                "{label}: R after {name} {n}, the keyboard on {focus:?}, reached the page: {sent:?}"
+            );
+        }
+        assert_eq!(visited.len(), stops.len(), "{label}: a round of {name} visits every stop");
+    }
+    assert_eq!(*h.state().shell().layout(), layout, "{label}: F6 changed the layout");
+}
+
+/// A screen the shell can show: the list is the shell's ([`Screen::ALL`]), and F6 walks each one, on show.
+#[test]
+fn f6_walks_every_screen_the_shell_can_show() {
+    let tmp = Tmp::new();
+    for screen in Screen::ALL {
+        let mut h = on_screen(&tmp, screen);
+        assert_eq!(h.state().shell().screen(), screen, "the harness shows {screen:?}");
+        f6_walks_the_screen(&mut h, &format!("{screen:?}"));
+        h.state_mut().shell_mut().shutdown();
+    }
+}
+
+/// The same walk where a screen shows more or less than its first sight: the symbol editor over Parts, the project with
+/// its left column collapsed to the rail, and with every pane of the bottom dock.
+#[test]
+fn f6_walks_the_symbol_editor_and_the_project_as_the_layout_shows_it() {
+    let tmp = Tmp::new();
+    let mut h = on_screen(&tmp, Screen::Parts);
+    dispatch(&mut h, "parts.new_symbol", json!({}));
+    settle(&mut h);
+    assert!(h.state().shell().symbol_editor().is_some());
+    f6_walks_the_screen(&mut h, "the symbol editor");
+    h.state_mut().shell_mut().shutdown();
+    // The left column collapsed to its rail.
+    let mut h = on_screen(&tmp, Screen::Project);
+    dispatch(&mut h, "rail.show", json!({"pane": "project"}));
+    settle(&mut h);
+    assert!(h.state().shell().rail_collapsed());
+    f6_walks_the_screen(&mut h, "the project with the left column collapsed");
+    h.state_mut().shell_mut().shutdown();
+}
+
+/// The project with each pane of the layout opened as the census opens it (Properties, Find, Jobs, Preview with a card,
+/// History, Glossary: every [`PaneKind`] but the navigators) and with each navigator: the bottom dock shows one tab of
+/// its group, the left column one of its, and F6 goes to those on show.
+#[test]
+fn f6_walks_the_project_with_each_pane_and_navigator_opened() {
+    for pane in PaneKind::ALL {
+        let tmp = Tmp::new();
+        let mut h = on_screen(&tmp, Screen::Project);
+        crate::census::open_pane(&mut h, pane);
+        settle(&mut h);
+        f6_walks_the_screen(&mut h, &format!("the project with {pane:?} opened"));
+        h.state_mut().shell_mut().shutdown();
+    }
+    for kind in NavKind::ALL {
+        let tmp = Tmp::new();
+        let mut h = on_screen(&tmp, Screen::Project);
+        crate::census::open_navigator(&mut h, kind);
+        settle(&mut h);
+        f6_walks_the_screen(&mut h, &format!("the project with the {kind:?} navigator opened"));
+        h.state_mut().shell_mut().shutdown();
+    }
+}
+
+/// Tab over the controls of every screen of the shell ([`Screen::ALL`]) but the project (walked above), and of the symbol
+/// editor, up to a limit (a long list is walked for its first stops): after each Tab the shell's focus is the pane that
+/// egui's focus lies in (Parts' list and sheet, the start page's list, the editor's panels, the bars), and the ring stands
+/// round what holds it. The shell's focus follows the landing, never the other way.
+#[test]
+fn tab_over_every_screen_keeps_the_shell_s_focus_where_egui_s_is() {
+    let mut walks: Vec<(String, Screen, bool)> = Screen::ALL
+        .into_iter()
+        .filter(|s| *s != Screen::Project)
+        .map(|s| (format!("{s:?}"), s, false))
+        .collect();
+    walks.push(("the symbol editor".to_owned(), Screen::Parts, true));
+    for (label, screen, editor) in walks {
+        let tmp = Tmp::new();
+        let mut h = on_screen(&tmp, screen);
+        if editor {
+            dispatch(&mut h, "parts.new_symbol", json!({}));
+            settle(&mut h);
+        }
+        let mut seen: Vec<Focus> = Vec::new();
+        for n in 1..=60 {
+            press(&mut h, Modifiers::NONE, Key::Tab);
+            let focus = one_focus(&h, &format!("{label}: Tab {n}"), true);
+            if !seen.contains(&focus) {
+                seen.push(focus);
+            }
+        }
+        assert!(seen.len() >= 2, "{label}: Tab goes on to another pane: {seen:?}");
+        h.state_mut().shell_mut().shutdown();
+    }
 }

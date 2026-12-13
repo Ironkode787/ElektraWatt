@@ -94,6 +94,15 @@ density-comfortable = Comfortable
 density-compact = Compact
 pane-pages = Pages
 pane-page-view = Page view
+# The panes of the screens that cover the window, which F6 goes through.
+pane-start-side = Start page, side column
+pane-flow = This step
+pane-status-bar = Status bar
+pane-parts-list = List of parts
+pane-parts-sheet = Sheet of the part
+pane-editor-outline = Symbol overview
+pane-editor-drawing = Symbol drawing
+pane-editor-properties = Symbol properties
 
 # The property grid.
 pane-properties = Properties

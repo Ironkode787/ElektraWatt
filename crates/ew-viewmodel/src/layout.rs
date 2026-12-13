@@ -186,10 +186,15 @@ pub enum LayoutNode {
 impl LayoutNode {
     /// Whether `pane` is in this subtree.
     pub fn holds(&self, pane: PaneKind) -> bool {
+        self.panes_any(|p| *p == pane)
+    }
+
+    /// Whether a pane of this subtree is one `pred` accepts.
+    pub fn panes_any(&self, pred: impl Fn(&PaneKind) -> bool + Copy) -> bool {
         match self {
-            LayoutNode::Pane(p) => *p == pane,
-            LayoutNode::Tabs { children, .. } => children.iter().any(|c| c.holds(pane)),
-            LayoutNode::Split { children, .. } => children.iter().any(|(_, c)| c.holds(pane)),
+            LayoutNode::Pane(p) => pred(p),
+            LayoutNode::Tabs { children, .. } => children.iter().any(|c| c.panes_any(pred)),
+            LayoutNode::Split { children, .. } => children.iter().any(|(_, c)| c.panes_any(pred)),
         }
     }
 }
@@ -575,6 +580,39 @@ impl Layout {
         Layout {
             root: strip(&self.root, pane).unwrap_or(LayoutNode::Pane(PaneKind::PageView)),
         }
+    }
+
+    /// The panes on show, in layout order: each tab group shows its active tab alone, and the left column, the child of
+    /// a horizontal root split that holds the navigator group and not the page view, shows nothing while it is
+    /// collapsed to its rail (`left_collapsed`). What the dock draws (`ew-ui`'s `Dock::show`), from the same rule.
+    pub fn shown_panes(&self, left_collapsed: bool) -> Vec<PaneKind> {
+        fn walk(n: &LayoutNode, out: &mut Vec<PaneKind>) {
+            match n {
+                LayoutNode::Pane(p) => out.push(*p),
+                LayoutNode::Tabs { children, active } => {
+                    if let Some(c) = children.get(*active) {
+                        walk(c, out);
+                    }
+                }
+                LayoutNode::Split { children, .. } => children.iter().for_each(|(_, c)| walk(c, out)),
+            }
+        }
+        let mut out = Vec::new();
+        match &self.root {
+            LayoutNode::Split {
+                dir: SplitDir::Horizontal,
+                children,
+            } if left_collapsed => {
+                for (_, c) in children {
+                    let left = c.panes_any(crate::rail::is_rail_pane) && !c.holds(PaneKind::PageView);
+                    if !left {
+                        walk(c, &mut out);
+                    }
+                }
+            }
+            root => walk(root, &mut out),
+        }
+        out
     }
 
     /// The panes of the tree in layout order.

@@ -45,6 +45,16 @@ pub(crate) fn tab_id(tab: Tab) -> Id {
     Id::unique(("command-tab", tab.word()))
 }
 
+/// The tab of the bar that takes the keyboard when F6 reaches it: the active command tab, and over Parts, whose bar has
+/// the place's two tabs instead, the active one of those (Part, or Drawing while the drawing is in hand).
+pub(crate) fn focus_tab_id(shell: &ShellModel) -> Id {
+    if shell.screen() == ew_viewmodel::shell::Screen::Parts {
+        Id::unique(("place-tab", usize::from(shell.symbol_editor().is_some())))
+    } else {
+        tab_id(shell.command_tab())
+    }
+}
+
 /// The opacity of the HUD's prompt and of a tab's hover overlay text (doc 16a §5.5: the prompt at 80 %).
 pub(crate) const PROMPT_OPACITY: f32 = 0.8;
 

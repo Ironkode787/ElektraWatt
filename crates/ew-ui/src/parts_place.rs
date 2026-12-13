@@ -298,13 +298,28 @@ impl PlaceView {
             pos2(list.right(), full.top()),
             pos2(pictures.left(), full.bottom()),
         );
+        use ew_viewmodel::shell::{Focus, Stop};
         ui.scope_builder(UiBuilder::new().max_rect(list), |ui| {
+            crate::focus::node_in(
+                ui,
+                shell,
+                Focus::Stop(Stop::PartsList),
+                list,
+                strings::text(key!("pane-parts-list")),
+            );
             list_column(ui, shell, place, events)
         });
         ui.scope_builder(
             UiBuilder::new().max_rect(middle.shrink2(vec2(t.space_4, t.space_3))),
             |ui| {
                 ui.set_clip_rect(middle.intersect(ui.clip_rect()));
+                crate::focus::node_in(
+                    ui,
+                    shell,
+                    Focus::Stop(Stop::PartsSheet),
+                    middle,
+                    strings::text(key!("pane-parts-sheet")),
+                );
                 self.sheet_column(ui, shell, place, wide == 1, events);
             },
         );

@@ -193,6 +193,12 @@ pub const RIGHT: [(&str, Key<'static>, &str, &str); 2] = [
 /// The panes of the Project entry: the Pages pane and the Devices navigator (the segmented control's two views).
 pub const PROJECT_PANES: [PaneKind; 2] = [PaneKind::Pages, PaneKind::Navigator(NavKind::Devices)];
 
+/// Whether `pane` belongs to the navigator group at the left: the Pages pane, the Devices navigator or a left-rail
+/// navigator.
+pub fn is_rail_pane(pane: &PaneKind) -> bool {
+    PROJECT_PANES.contains(pane) || LEFT.iter().any(|(.., p)| p == pane)
+}
+
 /// The pane of `word` on the left rail (`project` and `pages` are the Pages pane, `devices` the Devices navigator).
 pub fn left_pane(word: &str) -> Option<PaneKind> {
     match word {

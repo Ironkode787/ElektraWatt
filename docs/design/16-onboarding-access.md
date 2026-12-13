@@ -274,9 +274,12 @@ popup has no node (the status hint names the target).
 Every action is reachable through the palette and the keymap (§4.3, §4.4); every tool works without a pointer
 ([06](06-schematic-editor.md) §4.4: arrows move the grid cursor, `]`, `[` and N jump between CPs, Enter acts as a
 click). Focus is visible and moves in a logical order: menu → toolbar → left dock → canvas → right dock → bottom
-dock → status bar (F6). **F6 and Shift+F6 cycle** the canvas, Properties (and the find pane and the history while they
-show), the command bar, the navigator, the rail and the status bar, round and back; the rail's active entry and the
-status bar's first field take the keyboard when F6 reaches them. **The keyboard is in one place, and nothing traps it:**
+dock → status bar (F6). **F6 and Shift+F6 cycle** the panes the screen on show has, round and back, and change no
+layout to reach one ([16-interaction](16-interaction.md) §4: the project's command bar, navigator on show, rail,
+status bar, canvases, Properties, Find, History, Preview, Jobs and Glossary where they show; Parts' list and sheet; the
+symbol editor's outline, drawing and properties; the start page's list and side column; the flows' step); the rail's
+active entry and the status bar's first field take the keyboard when F6 reaches them, and a text field gives it up to
+F6. **The keyboard is in one place, and nothing traps it:**
 the shell's focus says which pane has the keyboard (it decides the keymap's context, so what R, Delete and the arrows
 reach), and egui's follows it. A key that moves the focus moves the shell's: F6, and Tab and Shift+Tab on the canvas,
 which step what the canvas has to step (a placed symbol's autoconnect proposals while it has any, a cabinet page's things
@@ -290,7 +293,7 @@ the find pane, the history) a 2 px ring round itself, from the first Tab or F6 u
 every dialog (NFR-A11Y-01); with a handle of a selected wire in the keyboard's focus it gives the focus back to the wire,
 and the next Escape deselects the wire. A screen that takes the
 whole window as a flow of its own (the first run, the company-standard wizard) is modal as a dialog is: every key is its
-own, and Escape is its way out where it has one (the wizard's Close; Parts' Back, also when opened from the start
+own (F6 and Shift+F6 still go between its bar, its step and the status bar), and Escape is its way out where it has one (the wizard's Close; Parts' Back, also when opened from the start
 page). Escape in one of its fields typed in leaves the field and keeps what was typed; the next Escape is the way out
 (from a field nothing was typed in, the first Escape is). A dialog's, a popup's and the command search's Escape stays
 their Cancel, field or not, as an editor's in a pane is (a table cell, the tool options card). A screen that covers

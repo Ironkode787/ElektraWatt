@@ -352,7 +352,7 @@ fn list_column(
     let actions_width = 2.0 * t.size_control_inline + t.space_1;
     ui.scope(|ui| {
         ui.set_width(width);
-        components::entry_list(ui, list_id(), title, false, true, |ui| {
+        let (_, list) = components::entry_list(ui, list_id(), title, false, true, |ui| {
             if first {
                 for (i, (icon, name, what, action, params)) in first_steps().into_iter().enumerate() {
                     let why = refusal(shell, action);
@@ -502,6 +502,13 @@ fn list_column(
                 ],
             );
         });
+        // The list is a stop of F6: its own node holds the keyboard while the shell's focus is the list.
+        crate::focus::keep(
+            ui,
+            shell,
+            ew_viewmodel::shell::Focus::Stop(ew_viewmodel::shell::Stop::StartList),
+            &list,
+        );
         // The projects whose folder was not found, in one line, with the way to take them out of the list.
         if let Some(line) = page.missing_line() {
             ui.add_space(t.space_4);
@@ -826,9 +833,24 @@ pub fn show(ui: &mut Ui, shell: &ShellModel, view: &mut StartView, events: &mut 
                 ui.spacing_mut().item_spacing.x = GAP;
                 ui.vertical(|ui| {
                     ui.set_width(list);
+                    let top = ui.cursor().min;
                     list_column(ui, shell, &page, view, list, events);
+                    // The list's pane is its column down to its last line: the heading's buttons, the card, the line
+                    // of projects not found.
+                    crate::focus::note_pane(
+                        ui.ctx(),
+                        ew_viewmodel::shell::Focus::Stop(ew_viewmodel::shell::Stop::StartList),
+                        Rect::from_min_max(top, pos2(top.x + list, ui.cursor().top())),
+                        Some(list_id()),
+                    );
                     if stacked {
                         ui.add_space(t.space_6);
+                        crate::focus::node(
+                            ui,
+                            shell,
+                            ew_viewmodel::shell::Focus::Stop(ew_viewmodel::shell::Stop::StartSide),
+                            strings::text(key!("pane-start-side")),
+                        );
                         side_column(ui, shell, &page, false, events);
                     }
                 });
@@ -837,6 +859,12 @@ pub fn show(ui: &mut Ui, shell: &ShellModel, view: &mut StartView, events: &mut 
                         ui.set_width(SIDE);
                         // The side column's card stands level with the list's card.
                         ui.add_space(t.size_control + t.space_5);
+                        crate::focus::node(
+                            ui,
+                            shell,
+                            ew_viewmodel::shell::Focus::Stop(ew_viewmodel::shell::Stop::StartSide),
+                            strings::text(key!("pane-start-side")),
+                        );
                         side_column(ui, shell, &page, third, events);
                     });
                 }

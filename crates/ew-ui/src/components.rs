@@ -1283,7 +1283,7 @@ fn click_in_actions(shows: bool, actions: egui::Rect, at: Option<egui::Pos2>) ->
 
 /// The card of a list of entry rows (doc 16a §6.28): `color.surface.panel`, a 1-px `color.border.default`, `radius.md`,
 /// no padding (the rows have their own); a `ListBox` named `name`, or a `RadioGroup` where the list is a choice; a list
-/// that takes the keyboard (`focusable`) holds its focus on this node.
+/// that takes the keyboard (`focusable`) holds its focus on this node, which is returned with the rows' result.
 pub(crate) fn entry_list<R>(
     ui: &mut Ui,
     id: egui::Id,
@@ -1291,7 +1291,7 @@ pub(crate) fn entry_list<R>(
     choice: bool,
     focusable: bool,
     rows: impl FnOnce(&mut Ui) -> R,
-) -> R {
+) -> (R, Response) {
     let t = tokens(ui);
     let frame = card_frame(&t).inner_margin(egui::Margin::ZERO);
     frame
@@ -1309,11 +1309,13 @@ pub(crate) fn entry_list<R>(
                 egui::Role::ListBox
             };
             list.widget_info(|| egui::WidgetInfo::labeled(role, true, name));
-            ui.scope_builder(egui::UiBuilder::new().accessibility_parent(id), |ui| {
-                ui.set_width(ui.available_width());
-                rows(ui)
-            })
-            .inner
+            let result = ui
+                .scope_builder(egui::UiBuilder::new().accessibility_parent(id), |ui| {
+                    ui.set_width(ui.available_width());
+                    rows(ui)
+                })
+                .inner;
+            (result, list)
         })
         .inner
 }

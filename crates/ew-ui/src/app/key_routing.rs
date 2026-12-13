@@ -105,6 +105,11 @@ impl App {
         // shortcut of the window behind it, and Escape is `ui.dismiss` (the wizard's Close), once a field of it has
         // had its own Escape (above; doc 16a §6.8).
         if matches!(self.shell.screen(), Screen::FirstRun | Screen::Wizard) {
+            // F6 and Shift+F6 still move the keyboard between the panes of the flow (the bar, the step, the status
+            // bar), as the window's own keys.
+            if self.focus_keys(ctx, events) {
+                return true;
+            }
             if ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
                 events.push(Event::Action("ui.dismiss", Value::Null));
             }
@@ -125,10 +130,38 @@ impl App {
             events.push(Event::Action("file.save", Value::Null));
             return true;
         }
+        // F6 and Shift+F6 leave a text field for the next pane: a function key types nothing, and a field is no trap
+        // for the keyboard (doc 16 §10.2).
+        if !overlay && ctx.text_edit_focused() && self.focus_keys(ctx, events) {
+            return true;
+        }
         dialog_open
             || picker_open
             || (ctx.text_edit_focused() && !palette_open)
             || self.parts_widget_keys(ctx)
+    }
+
+    /// F6 and Shift+F6, as the keymap binds `ui.focus_next` and `ui.focus_previous`: the shell moves the keyboard to
+    /// the next pane or the one before ([`ew_viewmodel::shell::Whole::stops`]), and a text field that has it gives it
+    /// up, so that the pane that gets it takes egui's focus too. `true` when one was taken.
+    fn focus_keys(&mut self, ctx: &egui::Context, events: &mut Vec<Event>) -> bool {
+        let hit = self
+            .bindings
+            .iter()
+            .filter(|b| matches!(b.action, "ui.focus_next" | "ui.focus_previous") && !b.physical)
+            .find(|b| ctx.input_mut(|i| crate::keys::take_chord(i, &b.shortcut)));
+        let Some(binding) = hit else {
+            return false;
+        };
+        if let Some(field) = ctx
+            .text_edit_focused()
+            .then(|| ctx.memory(|m| m.focused()))
+            .flatten()
+        {
+            ctx.memory_mut(|m| m.surrender_focus(field));
+        }
+        events.push(Event::Action(binding.action, Value::Null));
+        true
     }
 
     /// Whether `file.save`'s chord (Ctrl+S) was pressed, taken from the input when it was.

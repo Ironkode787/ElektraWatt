@@ -33,6 +33,11 @@ fn landed_key() -> Id {
     Id::unique("focus-landed")
 }
 
+/// The pane egui's focus last landed in (a widget of it took the focus, by Tab, a click or the pane's own node).
+fn landed_pane_key() -> Id {
+    Id::unique("focus-landed-pane")
+}
+
 fn visible_key() -> Id {
     Id::unique("focus-visible")
 }
@@ -86,6 +91,51 @@ pub(crate) fn pane(ui: &Ui, shell: &ShellModel, focus: Focus, node: &Response) {
                 egui::StrokeKind::Inside,
             );
     }
+}
+
+/// A pane's own node over `rect` where the pane has none (its controls are the pane's own): a focusable, non-interactive
+/// region, created before the pane's controls so that Tab walks into them, named `name` for AccessKit, which the window
+/// gives egui's focus to while the shell's focus is the pane ([`keep`]). The node's response.
+pub(crate) fn node_in(ui: &Ui, shell: &ShellModel, focus: Focus, rect: Rect, name: &str) -> Response {
+    let id = Id::unique(("focus-node", format!("{focus:?}")));
+    let node = ui.interact(rect, id, egui::Sense::focusable_noninteractive());
+    node.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Group, true, name));
+    keep(ui, shell, focus, &node);
+    node
+}
+
+/// [`node_in`] over what is left of `ui` that shows: its free rectangle within its clip.
+pub(crate) fn node(ui: &Ui, shell: &ShellModel, focus: Focus, name: &str) -> Response {
+    node_in(
+        ui,
+        shell,
+        focus,
+        ui.available_rect_before_wrap().intersect(ui.clip_rect()),
+        name,
+    )
+}
+
+/// What a pane's node does each frame: gives the node egui's focus on the frame after the shell's focus came to the pane
+/// (by F6; not when egui's own focus landed in the pane first, by Tab or a click: the control that has it keeps it), or
+/// while none holds it, never over a popup, a field being typed in or a dialog; the pane's ring and landing as
+/// [`pane`] has them. The focus lock leaves Tab to egui, which walks the pane's controls.
+pub(crate) fn keep(ui: &Ui, shell: &ShellModel, focus: Focus, node: &Response) {
+    let ours = shell.focus() == Some(focus);
+    let want = ours
+        && !egui::Popup::is_any_open(ui.ctx())
+        && !ui.ctx().text_edit_focused()
+        && shell.dialog().is_none();
+    let was_id = node.id.with("was-want-focus");
+    let was = ui.data(|d| d.get_temp::<bool>(was_id).unwrap_or(false));
+    ui.data_mut(|d| d.insert_temp(was_id, want));
+    let landed_here = ui
+        .data(|d| d.get_temp::<Option<Focus>>(landed_pane_key()))
+        .flatten()
+        == Some(focus);
+    if want && !node.has_focus() && ((!was && !landed_here) || ui.memory(|m| m.focused().is_none())) {
+        node.request_focus();
+    }
+    pane(ui, shell, focus, node);
 }
 
 /// The frame's start: a key that moves the focus (Tab, F6) makes the rings show, a press of the pointer hides the ring
@@ -196,6 +246,7 @@ pub(crate) fn reconcile(ctx: &Context, shell: &ShellModel, events: &mut Vec<Even
                     .then(b.1.area().total_cmp(&a.1.area()))
             })
     });
+    ctx.data_mut(|d| d.insert_temp(landed_pane_key(), pane.map(|(focus, ..)| *focus)));
     if let Some((focus, ..)) = pane
         && shell.focus() != Some(*focus)
     {

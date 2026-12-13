@@ -874,6 +874,13 @@ fn paint_xref_diagram(painter: &egui::Painter, rect: egui::Rect, xref_text: &str
 /// Result under each step still shows what the choices make).
 pub fn show(ui: &mut Ui, shell: &ShellModel, preview: &mut PageView, events: &mut Vec<Event>) {
     let Some(wizard) = shell.wizard() else { return };
+    // The wizard is one stop of F6: its node, then its columns' controls.
+    crate::focus::node(
+        ui,
+        shell,
+        ew_viewmodel::shell::Focus::Stop(ew_viewmodel::shell::Stop::Flow),
+        strings::text(key!("pane-flow")),
+    );
     let t = components::tokens(ui);
     let chrome = egui::Frame::new()
         .fill(t.surface_chrome.color32())

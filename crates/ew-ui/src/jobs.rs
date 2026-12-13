@@ -30,9 +30,14 @@ pub fn show(
     events: &mut Vec<Event>,
 ) {
     let rect = ui.available_rect_before_wrap();
-    let pane_id = ui.scope_id().with("jobs-pane");
-    let pane = ui.interact(rect, pane_id, egui::Sense::hover());
-    pane.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Group, true, strings::text(key!("pane-jobs"))));
+    let pane = crate::focus::node_in(
+        ui,
+        shell,
+        ew_viewmodel::shell::Focus::Stop(ew_viewmodel::shell::Stop::Jobs),
+        rect,
+        strings::text(key!("pane-jobs")),
+    );
+    let pane_id = pane.id;
     ui.scope_builder(egui::UiBuilder::new().accessibility_parent(pane_id), |ui| {
         let jobs = shell.jobs();
         if jobs.entries().next().is_none() {

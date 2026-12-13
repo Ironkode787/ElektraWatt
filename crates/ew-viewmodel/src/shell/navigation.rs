@@ -68,13 +68,99 @@ pub enum Focus {
     Rail,
     /// The status bar: its clickable fields take Tab, Enter and Space.
     StatusBar,
+    /// A pane that only one dock tab or one screen has ([`Stop`]): the bottom dock's Preview, Jobs and Glossary, and the
+    /// panes of the start page, Parts, the symbol editor and the flows that cover the window.
+    Stop(Stop),
+}
+
+/// The panes that [`Focus`] has no variant of its own for: the bottom dock's Preview, Jobs and Glossary tabs and the
+/// panes of the screens that cover the window, each a stop of F6 where its screen shows it ([`Whole::stops`]).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Stop {
+    /// The Preview tab: the open card.
+    Preview,
+    /// The Jobs pane.
+    Jobs,
+    /// The glossary pane.
+    Glossary,
+    /// The start page's list of recent projects and first steps.
+    StartList,
+    /// The start page's side column: the cards, Learn, More.
+    StartSide,
+    /// The first-run flow and the company-standard wizard: the step on show.
+    Flow,
+    /// Parts' list.
+    PartsList,
+    /// Parts' sheet of the open part.
+    PartsSheet,
+    /// The symbol editor's left panel: the short sheet and what the symbol consists of.
+    EditorOutline,
+    /// The symbol editor's drawing.
+    EditorDrawing,
+    /// The symbol editor's right panel: the rows of what is selected.
+    EditorProperties,
+}
+
+impl Stop {
+    /// Every stop.
+    pub const ALL: [Stop; 11] = [
+        Stop::Preview,
+        Stop::Jobs,
+        Stop::Glossary,
+        Stop::StartList,
+        Stop::StartSide,
+        Stop::Flow,
+        Stop::PartsList,
+        Stop::PartsSheet,
+        Stop::EditorOutline,
+        Stop::EditorDrawing,
+        Stop::EditorProperties,
+    ];
+
+    /// The name `ui.focus {area: "stop", stop}` and the transcript give it.
+    pub const fn word(self) -> &'static str {
+        match self {
+            Stop::Preview => "preview",
+            Stop::Jobs => "jobs",
+            Stop::Glossary => "glossary",
+            Stop::StartList => "start-list",
+            Stop::StartSide => "start-side",
+            Stop::Flow => "flow",
+            Stop::PartsList => "parts-list",
+            Stop::PartsSheet => "parts-sheet",
+            Stop::EditorOutline => "editor-outline",
+            Stop::EditorDrawing => "editor-drawing",
+            Stop::EditorProperties => "editor-properties",
+        }
+    }
+
+    /// The stop of `word`.
+    pub fn from_word(word: &str) -> Option<Stop> {
+        Stop::ALL.into_iter().find(|s| s.word() == word)
+    }
 }
 
 impl Focus {
+    /// Whether the pane is one of an open project's (its navigators, canvases, Properties, Find, History, the rail and the
+    /// bottom dock's Preview, Jobs and Glossary), which a project closing takes the keyboard from.
+    pub fn is_project_pane(self) -> bool {
+        match self {
+            Focus::Navigator(_)
+            | Focus::Canvas(_)
+            | Focus::Properties
+            | Focus::Find
+            | Focus::History
+            | Focus::Rail
+            | Focus::Stop(Stop::Preview | Stop::Jobs | Stop::Glossary) => true,
+            Focus::CommandBar | Focus::StatusBar | Focus::Stop(_) => false,
+        }
+    }
+
     /// The parameters of `ui.focus` that give the keyboard to this pane: what the window sends when egui's own
     /// traversal lands in it, so that the shell's focus and egui's are one.
     pub fn params(self) -> Value {
         match self {
+            Focus::Stop(stop) => json!({ "area": "stop", "stop": stop.word() }),
             Focus::Navigator(kind) => json!({ "area": "navigator", "kind": kind.word() }),
             Focus::Canvas(group) => json!({ "area": "canvas", "group": group }),
             Focus::Properties => json!({ "area": "properties" }),
@@ -800,12 +886,24 @@ impl Frame {
 }
 
 impl Whole {
+    /// A [`Stop`] that is no pane of the screen on show any more (Parts' sheet after Back, the Preview tab after Apply, a
+    /// flow that closed) is no focus: the keyboard goes to the page's canvas where the screen has one, else to none.
+    fn drop_gone_stop(&mut self) {
+        if let Some(focus @ Focus::Stop(_)) = self.focus
+            && !self.stops().contains(&focus)
+        {
+            self.focus = self.area.as_ref().map(|a| Focus::Canvas(a.focused));
+        }
+    }
+
     /// The end of every dispatch: every visible canvas shows its page at the current revision (a new revision of
     /// the same page keeps the view), the focus follows the focused group, and the cache is trimmed.
     pub(super) fn sync_views(&mut self) {
         if self.project.is_none() {
             self.area = None;
-            self.focus = None;
+            // The panes of a project go with it; the bars and the panes of the screens that need none stay.
+            self.focus = self.focus.filter(|f| !f.is_project_pane());
+            self.drop_gone_stop();
             return;
         }
         let (Some(epoch), Some(rev)) = (self.project_epoch(), self.revision()) else {
@@ -857,6 +955,7 @@ impl Whole {
         if let (Some(Focus::Canvas(_)), Some(a)) = (self.focus, &self.area) {
             self.focus = Some(Focus::Canvas(a.focused));
         }
+        self.drop_gone_stop();
         // A station's view lists the place catalogue's parts: read once per revision while the view is on show.
         if self.station_tab().is_some() {
             let _ = self.catalogue();
@@ -2013,6 +2112,18 @@ impl Frame {
                 self.focus = Some(Focus::StatusBar);
                 Outcome::Done
             }
+            "stop" => {
+                let stop = match string_param(p, "stop") {
+                    Err(e) => return e,
+                    Ok(None) => return failed(key!("error-missing-param"), &["stop"]),
+                    Ok(Some(word)) => Stop::from_word(word),
+                };
+                let Some(stop) = stop else {
+                    return failed(key!("error-bad-param"), &["stop"]);
+                };
+                self.focus = Some(Focus::Stop(stop));
+                Outcome::Done
+            }
             "history" if self.history_shown() => {
                 self.focus = Some(Focus::History);
                 Outcome::Done
@@ -2031,38 +2142,77 @@ impl Frame {
 }
 
 impl Whole {
-    /// F6 (`step` 1) and Shift+F6 (`step` −1): the command bar, navigator, the rail and the status bar, canvas group 1,
-    /// canvas group 2, then the property grid, the find pane and the history while their panes are in the layout,
-    /// cyclic. Without a focus the cycle starts from the navigator, as before the command bar.
+    /// The panes F6 goes through on the screen that shows, in the order of its cycle, each a pane that screen draws and
+    /// no other: the one declared list, a `match` on every screen (a screen added fails the build here), which the
+    /// window's tests hold to what the frame drew (`ew_ui::focus::panes_seen`). The command bar first and the status
+    /// bar are on every screen (doc 16a §5.9).
+    ///
+    /// The project screen has the navigators on show (each tab group shows its active tab alone; none in a left column
+    /// collapsed to its rail), the rail, the status bar, the canvases, then the panes of the layout on show: Properties,
+    /// Find, History, Preview, Jobs, Glossary. A covering screen has its own panes: the start page its list and its
+    /// side column, a flow its step, Parts its list and its sheet, the symbol editor its two panels and its drawing.
+    pub fn stops(&self) -> Vec<Focus> {
+        use crate::layout::PaneKind;
+        use crate::shell::Screen;
+        let own = |stops: &[Stop]| -> Vec<Focus> {
+            std::iter::once(Focus::CommandBar)
+                .chain(stops.iter().map(|s| Focus::Stop(*s)))
+                .chain(std::iter::once(Focus::StatusBar))
+                .collect()
+        };
+        match self.screen() {
+            Screen::Start => own(&[Stop::StartList, Stop::StartSide]),
+            Screen::FirstRun | Screen::Wizard => own(&[Stop::Flow]),
+            Screen::Parts if self.symbol_editor().is_some() => {
+                own(&[Stop::EditorOutline, Stop::EditorDrawing, Stop::EditorProperties])
+            }
+            Screen::Parts => own(&[Stop::PartsList, Stop::PartsSheet]),
+            Screen::Project => {
+                let shown = self.layout().shown_panes(self.rail_collapsed());
+                let navigator = |p: &PaneKind| match p {
+                    PaneKind::Pages => Some(Focus::Navigator(crate::navigators::NavKind::Pages)),
+                    PaneKind::Navigator(k) => Some(Focus::Navigator(*k)),
+                    _ => None,
+                };
+                let groups = if shown.contains(&PaneKind::PageView) {
+                    self.area.as_ref().map_or(0, |a| a.groups.len())
+                } else {
+                    0
+                };
+                let pane = |p: &PaneKind| match p {
+                    PaneKind::Properties => Some(Focus::Properties),
+                    PaneKind::Find => Some(Focus::Find),
+                    PaneKind::History => Some(Focus::History),
+                    PaneKind::Preview => Some(Focus::Stop(Stop::Preview)),
+                    PaneKind::Jobs => Some(Focus::Stop(Stop::Jobs)),
+                    PaneKind::Glossary => Some(Focus::Stop(Stop::Glossary)),
+                    _ => None,
+                };
+                std::iter::once(Focus::CommandBar)
+                    .chain(shown.iter().filter_map(navigator))
+                    .chain(std::iter::once(Focus::Rail))
+                    .chain(std::iter::once(Focus::StatusBar))
+                    .chain((0..groups).map(Focus::Canvas))
+                    .chain(shown.iter().filter_map(pane))
+                    .collect()
+            }
+        }
+    }
+
+    /// F6 (`step` 1) and Shift+F6 (`step` −1): the next stop of the screen on show ([`Whole::stops`]), or the one
+    /// before, cyclic. It moves the keyboard and nothing else: no tab opens, no pane comes forward. Without a stop of
+    /// this screen in the focus the cycle starts from the first pane after the command bar.
     pub(crate) fn act_focus_cycle(&mut self, step: isize) -> Outcome {
-        let groups = self.area.as_ref().map_or(0, |a| a.groups.len());
-        // The command bar first (doc 16a §5.9).
-        let ring: Vec<Focus> = std::iter::once(Focus::CommandBar)
-            .chain(std::iter::once(Focus::Navigator(
-                crate::navigators::NavKind::Pages,
-            )))
-            // The open navigators after Pages.
-            .chain(self.navs.keys().map(|k| Focus::Navigator(*k)))
-            // The rail stands on the project screen alone; the status bar on every screen.
-            .chain((self.screen() == crate::shell::Screen::Project).then_some(Focus::Rail))
-            .chain(std::iter::once(Focus::StatusBar))
-            .chain((0..groups).map(Focus::Canvas))
-            .chain(self.properties_shown().then_some(Focus::Properties))
-            .chain(self.find_shown().then_some(Focus::Find))
-            .chain(self.history_shown().then_some(Focus::History))
-            .collect();
+        let ring = self.stops();
         let here = self
             .focus
             .and_then(|f| ring.iter().position(|r| *r == f))
-            .unwrap_or(1);
+            .unwrap_or(1.min(ring.len() - 1));
         let next = ring[(here as isize + step).rem_euclid(ring.len() as isize) as usize];
         if let (Focus::Canvas(g), Some(a)) = (next, &mut self.area) {
             a.focused = g;
         }
         self.focus = Some(next);
-        if let Focus::Navigator(kind) = next {
-            self.bring_navigator_to_front(kind);
-        }
         Outcome::Done
     }
 

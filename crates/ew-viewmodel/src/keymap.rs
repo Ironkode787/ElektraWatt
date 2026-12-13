@@ -313,14 +313,28 @@ pub fn key_contexts(shell: &crate::shell::Whole) -> Vec<Context> {
         out.push(Context::SupplyPanel);
     }
     if shell.symbol_editor().is_some() {
-        out.extend([Context::SymbolEditor, Context::Canvas]);
+        // The drawing's keys are the drawing's: with the keyboard on its panels, its command bar or the status bar
+        // (F6), a letter does not choose a tool.
+        use crate::shell::Stop;
+        let elsewhere = matches!(
+            shell.focus(),
+            Some(
+                Focus::CommandBar
+                    | Focus::StatusBar
+                    | Focus::Stop(Stop::EditorOutline | Stop::EditorProperties)
+            )
+        );
+        if !elsewhere {
+            out.extend([Context::SymbolEditor, Context::Canvas]);
+        }
     } else if shell.screen() == Screen::Project {
         match shell.focus() {
             Some(Focus::Navigator(_)) => out.push(Context::Navigator),
             Some(Focus::Canvas(_)) => out.push(Context::Canvas),
             Some(Focus::Properties) => out.push(Context::Properties),
             Some(Focus::Find) => out.push(Context::Find),
-            Some(Focus::CommandBar | Focus::History | Focus::Rail | Focus::StatusBar) | None => {}
+            Some(Focus::CommandBar | Focus::History | Focus::Rail | Focus::StatusBar | Focus::Stop(_))
+            | None => {}
         }
     }
     out.push(Context::Global);

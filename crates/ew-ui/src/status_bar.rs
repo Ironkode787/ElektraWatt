@@ -13,6 +13,7 @@
 use egui::{Align, Layout, Rect, Sense, Ui, pos2, vec2};
 use ew_viewmodel::shell::ShellModel;
 use ew_viewmodel::status::{StatusField, StatusKind, Tone};
+use ew_viewmodel::{key, strings};
 use serde_json::json;
 
 use crate::app::Event;
@@ -194,6 +195,16 @@ pub fn show(ui: &mut Ui, shell: &ShellModel, hide_job: bool, take_focus: bool, e
         .map(|f| width(ui, &t, f, shown_text(shell, f, false)))
         .sum::<f32>()
         > rect.width();
+    // A bar with no clickable field (the symbol editor's) has the keyboard on a node of its own, which shows the ring.
+    if !fields.iter().any(|f| click(f.kind).is_some()) {
+        crate::focus::node_in(
+            ui,
+            shell,
+            ew_viewmodel::shell::Focus::StatusBar,
+            rect,
+            strings::text(key!("pane-status-bar")),
+        );
+    }
     // The fields' own `space.3` padding is the bar's gutter.
     ui.scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| {
         ui.spacing_mut().item_spacing.x = 0.0;

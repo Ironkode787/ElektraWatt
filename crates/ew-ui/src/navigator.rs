@@ -525,6 +525,8 @@ impl NavigatorPane {
             if !has_rows {
                 self.view = 0..0;
                 self.empty_state(ui, shell, false, events);
+                // No grid drew the ring: the list's own node shows where the keyboard is.
+                crate::focus::pane(ui, shell, Focus::Navigator(self.kind), &list);
             }
             return list_rect;
         }

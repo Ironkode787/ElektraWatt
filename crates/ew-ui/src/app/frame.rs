@@ -379,7 +379,7 @@ impl App {
             egui::Id::unique("command-bar-focus"),
             bar_has_focus.then_some(()),
         ) {
-            let tab = crate::command_bar::tab_id(self.shell.command_tab());
+            let tab = crate::command_bar::focus_tab_id(&self.shell);
             ctx.memory_mut(|m| m.request_focus(tab));
         }
         // F6 reached the status bar: its first clickable field takes the focus.

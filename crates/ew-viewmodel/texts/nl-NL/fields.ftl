@@ -407,6 +407,7 @@ choice-properties = Eigenschappen
 choice-find = Zoeken
 choice-commandbar = Opdrachtbalk
 choice-statusbar = Statusbalk
+choice-stop = Paneel
 choice-history = Geschiedenis
 choice-wizard = Wizard
 choice-sample = Voorbeeldproject

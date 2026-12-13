@@ -411,6 +411,7 @@ fn tab_lines(model: &Whole, lines: &mut Vec<String>) {
         Some(Focus::History) => lines.push("focus history".to_owned()),
         Some(Focus::Rail) => lines.push("focus rail".to_owned()),
         Some(Focus::StatusBar) => lines.push("focus statusbar".to_owned()),
+        Some(Focus::Stop(stop)) => lines.push(format!("focus stop {}", stop.word())),
         None => {}
     }
 }

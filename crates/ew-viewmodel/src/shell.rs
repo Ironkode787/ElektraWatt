@@ -137,7 +137,7 @@ pub(crate) use whole::Whole;
 pub use bulk::PURGE_LISTED;
 pub use creation::{PAGE_TYPES, STRUCTURE_KINDS};
 pub use forms::{FormDialog, FormField, FormRow, FormTable, TICK, TICKED};
-pub use navigation::{Focus, ListPages, RECENT_PAGES, SessionCalls};
+pub use navigation::{Focus, ListPages, RECENT_PAGES, SessionCalls, Stop};
 pub use navigators::{Chip, DragSource, FindingLook, MAX_CHIPS, ShownRow};
 pub use revision_state::RevisionStep;
 pub use row_ops::NavRename;
@@ -279,6 +279,29 @@ pub enum Screen {
     Project,
     /// The start page, with no project open.
     Start,
+}
+
+impl Screen {
+    /// Every screen, in [`Screen::place`]'s order: what a test walks to be sure that no screen is left out.
+    pub const ALL: [Screen; 5] = [
+        Screen::FirstRun,
+        Screen::Wizard,
+        Screen::Parts,
+        Screen::Project,
+        Screen::Start,
+    ];
+
+    /// The screen's place in [`Screen::ALL`]. The match is exhaustive: a screen added to the enum fails the build here,
+    /// and the test of the list fails until it is in it.
+    pub const fn place(self) -> usize {
+        match self {
+            Screen::FirstRun => 0,
+            Screen::Wizard => 1,
+            Screen::Parts => 2,
+            Screen::Project => 3,
+            Screen::Start => 4,
+        }
+    }
 }
 
 /// What a dispatched action did.

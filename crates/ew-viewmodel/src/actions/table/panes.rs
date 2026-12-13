@@ -899,23 +899,17 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         ))),
     ),
     keeps_banner(with_params(
-        "area:enum(navigator|canvas|properties|find|commandbar|history|rail|statusbar), group?:uint, kind?:text",
-        hidden(act(
-            "ui.focus",
-            View,
-            Menu::Window,
-            &[],
-            project_open,
-            None,
-            |s, p| s.act_focus(p),
-        )),
+        "area:enum(navigator|canvas|properties|find|commandbar|history|rail|statusbar|stop), group?:uint, kind?:text, stop?:text",
+        hidden(act("ui.focus", View, Menu::Window, &[], always, None, |s, p| {
+            s.act_focus(p)
+        })),
     )),
     keeps_banner(hidden(act(
         "ui.focus_next",
         View,
         Menu::Window,
         &["F6"],
-        project_open,
+        always,
         None,
         |s, _| s.act_focus_cycle(1),
     ))),
@@ -924,7 +918,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         View,
         Menu::Window,
         &["Shift+F6"],
-        project_open,
+        always,
         None,
         |s, _| s.act_focus_cycle(-1),
     ))),
