@@ -348,12 +348,19 @@ impl Area<State> {
                     .filter(|(text, _)| text.to_lowercase().contains(&f))
                     .collect()
             }
-            _ => p
-                .session
-                .field_choices(&section.kind, &row.path, filter)
-                .into_iter()
-                .map(|c| (strings::render(&c.text), c.value))
-                .collect(),
+            // A colour's name stands under its code ("BK", "black"), in the window's language.
+            _ => {
+                let choices = p.session.field_choices(&section.kind, &row.path, filter);
+                if choices.iter().any(|c| c.note.is_some()) {
+                    details = (choices.iter())
+                        .map(|c| c.note.as_ref().map(strings::render).unwrap_or_default())
+                        .collect();
+                }
+                choices
+                    .into_iter()
+                    .map(|c| (strings::render(&c.text), c.value))
+                    .collect()
+            }
         };
         Some(Choices {
             row: key.to_owned(),

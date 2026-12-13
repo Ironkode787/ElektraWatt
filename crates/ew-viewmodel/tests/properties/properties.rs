@@ -1810,3 +1810,33 @@ fn aux_contact_cp_rename_updates_overrides_preserves_unused_and_undoes() {
     assert!(text(&shell, "function/derived.cp[0]").starts_with("1.1"));
     shell.shutdown();
 }
+
+/// A colour's choices name each colour under its code in the window's language ("BK" over "black", over "zwart" in
+/// Dutch), as its refusal does ("BN brown"): a code alone is not a colour a person reads.
+#[test]
+fn a_colours_choices_name_each_colour_under_its_code() {
+    let tmp = Tmp::new("props-colour-names");
+    let mut shell = writable(&tmp, "102");
+    done(&mut shell, "select.set", json!({"refs": [W29]}));
+    let named = |s: &ShellModel| -> Vec<String> {
+        let c = s.property_grid().choices().expect("the colours");
+        (c.items.iter().zip(&c.details))
+            .map(|((code, _), name)| format!("{code} {name}"))
+            .collect()
+    };
+    done(
+        &mut shell,
+        "props.action",
+        json!({"row": "connection/derived.colour", "action": "override"}),
+    );
+    assert!(named(&shell).contains(&"BK black".to_owned()), "{:?}", named(&shell));
+    done(&mut shell, "props.cancel", json!({}));
+    done(&mut shell, "view.language", json!({"value": "nl"}));
+    done(
+        &mut shell,
+        "props.action",
+        json!({"row": "connection/derived.colour", "action": "override"}),
+    );
+    assert!(named(&shell).contains(&"BK zwart".to_owned()), "{:?}", named(&shell));
+    shell.shutdown();
+}
