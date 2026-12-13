@@ -455,7 +455,7 @@ impl PlaceView {
                             line: m.clone(),
                             whole: m,
                         });
-                    let line_h = crate::parts_sheet::message_line_height(ui);
+                    let line_h = crate::parts_sheet::pinned_line_height(ui, foot.as_ref(), ui.available_width());
                     let shown = ui
                         .vertical(|ui| {
                             let room = (ui.available_height() - line_h - t.space_3).max(t.size_row);
@@ -560,7 +560,7 @@ impl PlaceView {
                             // The sheet's one rule for its cells: each whose text the sheet refuses carries the mark.
                             crate::parts_sheet::mark_cells(ui, &open.sheet, shown.inner_rect);
                             ui.add_space(t.space_3);
-                            crate::parts_sheet::message_line(ui, foot.as_ref());
+                            crate::parts_sheet::pinned_line(ui, foot.as_ref());
                             shown
                         })
                         .inner;

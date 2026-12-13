@@ -377,6 +377,8 @@ pub(super) fn cable_section(
         let mut on = d.text(&field) == "true";
         ui.horizontal(|ui| {
             ui.add_space(t.size_dialog_label + t.space_3);
+            // A long word wraps in the room the row has, and never widens the sheet past its card.
+            ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Wrap);
             if ui.checkbox(&mut on, label(m)).changed() {
                 send(events, &field, on.to_string());
             }
@@ -462,7 +464,8 @@ pub(super) fn cable_section(
                 },
             );
             ui.add_space(t.space_3);
-            ui.label(RichText::new(reads).font(theme::font(&t.type_body_strong)));
+            // What the cable reads as can be long (a core for each of 24): it wraps in the room the row has.
+            ui.add(egui::Label::new(RichText::new(reads).font(theme::font(&t.type_body_strong))).wrap());
         });
     }
     save

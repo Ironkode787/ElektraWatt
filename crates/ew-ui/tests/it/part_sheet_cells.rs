@@ -9,7 +9,7 @@
 
 use crate::support::{self, Tmp, dispatch, settle};
 use egui_kittest::Harness;
-use egui_kittest::kittest::Queryable as _;
+use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use ew_ui::app::App;
 use serde_json::json;
 
@@ -80,10 +80,26 @@ fn marked(h: &Harness<'_, App>, rect: egui::Rect) -> bool {
     })
 }
 
-#[test]
-fn a_refused_cell_far_down_a_table_is_on_the_message_line_marked_and_in_view() {
+/// The sheet's message lines as the last frame painted them, each whole or cut (`elided`): the text that was laid out.
+fn painted_lines(h: &Harness<'_, App>) -> Vec<(String, bool, egui::Rect)> {
+    support::shapes(h)
+        .into_iter()
+        .filter_map(|(s, _)| match s {
+            egui::Shape::Text(t) => Some((
+                t.galley.text().to_owned(),
+                t.galley.elided,
+                egui::Rect::from_min_size(t.pos, t.galley.size()),
+            )),
+            _ => None,
+        })
+        .collect()
+}
+
+/// The refused cell of each case, in a window of `size`: the Save that was refused leaves the cell marked and in view,
+/// inside the sheet's rectangle (the message line's, which is the card's inner width), and its message whole on the line.
+fn a_refused_cell_is_seen_at(size: egui::Vec2) {
     let tmp = Tmp::new();
-    let mut h = support::on_sample(&tmp, "101");
+    let mut h = support::on_sample_sized(&tmp, "s.ew", Some("101"), size);
     for case in cases() {
         dispatch(&mut h, "parts.open", json!({}));
         dispatch(&mut h, "parts.new", json!({"start": case.start}));
@@ -118,7 +134,7 @@ fn a_refused_cell_far_down_a_table_is_on_the_message_line_marked_and_in_view() {
         let line = h
             .get_all_by_label_contains(case.words)
             .map(|n| n.rect())
-            .filter(|r| r.height() < 40.0 && screen.contains_rect(*r))
+            .filter(|r| screen.contains_rect(*r))
             .max_by(|a, b| a.top().total_cmp(&b.top()))
             .unwrap_or_else(|| panic!("{}: the message line says {:?}", case.name, case.words));
         assert!(
@@ -136,9 +152,28 @@ fn a_refused_cell_far_down_a_table_is_on_the_message_line_marked_and_in_view() {
             "{}: the cell {cell:?} is above the message line {line:?}, in the sheet",
             case.name
         );
+        // The cell lies inside the sheet's rectangle, the width the message line has: the columns of a table share it.
+        assert!(
+            cell.left() >= line.left() - 0.5 && cell.right() <= line.right() + 0.5,
+            "{} at {size:?}: the cell {cell:?} lies inside the sheet's width {line:?}",
+            case.name
+        );
         assert!(
             marked(&h, cell),
-            "{}: the cell {cell:?} carries the error mark",
+            "{} at {size:?}: the cell {cell:?} carries the error mark (the line {line:?}, the window {screen:?})",
+            case.name
+        );
+        // The message is laid out whole, in rows if it needs them, never cut.
+        let painted = painted_lines(&h);
+        let said = painted
+            .iter()
+            .filter(|(text, _, rect)| text.contains(case.words) && screen.contains_rect(*rect))
+            .max_by(|a, b| a.2.top().total_cmp(&b.2.top()))
+            .unwrap_or_else(|| panic!("{}: the message is painted: {painted:?}", case.name));
+        assert!(!said.1, "{} at {size:?}: the message line is cut: {said:?}", case.name);
+        assert!(
+            said.2.right() <= line.right() + 0.5 && said.2.bottom() <= screen.bottom(),
+            "{} at {size:?}: the message lies inside the line's width and the window: {said:?} {line:?}",
             case.name
         );
         dispatch(&mut h, "parts.discard", json!({}));
@@ -146,4 +181,16 @@ fn a_refused_cell_far_down_a_table_is_on_the_message_line_marked_and_in_view() {
         settle(&mut h);
     }
     h.state_mut().shell_mut().shutdown();
+}
+
+#[test]
+fn a_refused_cell_far_down_a_table_is_on_the_message_line_marked_and_in_view() {
+    a_refused_cell_is_seen_at(support::MAIN);
+}
+
+/// The narrowest window the program is made for: the columns of a table share the sheet's width, and the message
+/// wraps where the line is too short for it.
+#[test]
+fn a_refused_cell_is_seen_in_the_narrowest_window_too() {
+    a_refused_cell_is_seen_at(egui::vec2(1280.0, 800.0));
 }

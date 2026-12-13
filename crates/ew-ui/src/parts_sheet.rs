@@ -485,14 +485,57 @@ pub(crate) fn message_line_height(ui: &Ui) -> f32 {
         .max(t.icon_sm)
 }
 
+/// What a message line says, laid out in `rows` rows at most (the last cut with an ellipsis) in a line `width` wide,
+/// beside its icon.
+fn message_galley(ui: &Ui, s: &Says, width: f32, rows: usize) -> std::sync::Arc<egui::Galley> {
+    let t = theme::current(ui.ctx());
+    let colour = match s.kind {
+        SaysKind::Error => t.error,
+        SaysKind::Warning => t.warning,
+        SaysKind::Note => t.text_tertiary,
+    };
+    let mut job = egui::text::LayoutJob::simple_singleline(
+        s.line.clone(),
+        theme::font(&t.type_small),
+        colour.color32(),
+    );
+    job.wrap.max_width = (width - t.icon_sm - t.space_2).max(0.0);
+    job.wrap.max_rows = rows;
+    job.wrap.break_anywhere = false;
+    job.wrap.overflow_character = Some('\u{2026}');
+    ui.fonts_mut(|f| f.layout_job(job))
+}
+
 /// The one message line at the foot of a table or a form (doc 16a §6.5): as high as a line of `type.small`, there
 /// whether or not it speaks, so that nothing under it moves when a message comes or goes; the icon of what it says
 /// and its words in the icon's colour, cut with an ellipsis, the whole in its tooltip.
 pub(crate) fn message_line(ui: &mut Ui, says: Option<&Says>) {
+    message_rows(ui, says, 1);
+}
+
+/// The message line that stands under the scrolling sheet ([`message_line`]'s words, never cut): as many rows as its
+/// words need at the sheet's width, at least the one line. The sheet leaves it [`pinned_line_height`] and draws it here.
+pub(crate) fn pinned_line(ui: &mut Ui, says: Option<&Says>) {
+    message_rows(ui, says, usize::MAX);
+}
+
+/// The height [`pinned_line`] takes in a room `width` wide.
+pub(crate) fn pinned_line_height(ui: &Ui, says: Option<&Says>, width: f32) -> f32 {
+    let line = message_line_height(ui);
+    says.map_or(line, |s| message_galley(ui, s, width, usize::MAX).size().y.max(line))
+}
+
+/// A message line of at most `rows` rows: its rectangle is the line's height, or its rows' where it has more than one.
+fn message_rows(ui: &mut Ui, says: Option<&Says>, rows: usize) {
     let t = theme::current(ui.ctx());
-    let h = message_line_height(ui);
-    let (rect, r) = ui.allocate_exact_size(vec2(ui.available_width(), h), Sense::hover());
-    let Some(s) = says else {
+    let width = ui.available_width();
+    let galley = says.map(|s| (s, message_galley(ui, s, width, rows)));
+    let h = galley
+        .as_ref()
+        .map_or(0.0, |(_, g)| g.size().y)
+        .max(message_line_height(ui));
+    let (rect, r) = ui.allocate_exact_size(vec2(width, h), Sense::hover());
+    let Some((s, galley)) = galley else {
         return;
     };
     let colour = match s.kind {
@@ -500,24 +543,16 @@ pub(crate) fn message_line(ui: &mut Ui, says: Option<&Says>) {
         SaysKind::Warning => t.warning,
         SaysKind::Note => t.text_tertiary,
     };
+    // The icon stands level with the first row.
+    let first = message_line_height(ui);
+    let row = ui.fonts_mut(|f| f.row_height(&theme::font(&t.type_small)));
     let icon = egui::Rect::from_min_size(
-        egui::pos2(rect.left(), rect.center().y - t.icon_sm / 2.0),
+        egui::pos2(rect.left(), rect.top() + (first - t.icon_sm) / 2.0),
         vec2(t.icon_sm, t.icon_sm),
     );
     paint_mark(ui, icon, s.kind);
-    let room = rect.width() - t.icon_sm - t.space_2;
-    let mut job = egui::text::LayoutJob::simple_singleline(
-        s.line.clone(),
-        theme::font(&t.type_small),
-        colour.color32(),
-    );
-    job.wrap.max_width = room;
-    job.wrap.max_rows = 1;
-    job.wrap.break_anywhere = false;
-    job.wrap.overflow_character = Some('\u{2026}');
-    let galley = ui.fonts_mut(|f| f.layout_job(job));
     ui.painter().galley(
-        egui::pos2(icon.right() + t.space_2, rect.center().y - galley.size().y / 2.0),
+        egui::pos2(icon.right() + t.space_2, rect.top() + (first - row) / 2.0),
         galley,
         colour.color32(),
     );
