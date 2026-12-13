@@ -357,7 +357,7 @@ recovery-failed-replay = the journal could not be replayed
 recovery-failed = Recover failed: { $p0 }
 toast-dismiss = Dismiss
 toast-name = Notification
-announce-copied = Copied { $p0 } records
+announce-copied = Copied { $p0 } items
 toast-copied = { $p0 ->
         [one] Copied 1 item
        *[other] Copied { $p0 } items

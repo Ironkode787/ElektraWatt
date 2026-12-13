@@ -89,15 +89,15 @@ plc-import-empty = Niets op dit tabblad.
 plc-import-row = { $p0 } · { $p1 }
 plc-import-object = { $p0 } { $p1 }
 external-records = { $p0 ->
-        [one] 1 record
-       *[other] { $p0 } records
+        [one] 1 item
+       *[other] { $p0 } items
     }
 external-changes = { $p0 ->
         [one] 1 wijziging
        *[other] { $p0 } wijzigingen
     }
 external-absent = (geen)
-external-whole-record = Het hele record
+external-whole-record = Het hele item
 external-deleted = verwijderd
 external-changed = gewijzigd
 external-present = aanwezig

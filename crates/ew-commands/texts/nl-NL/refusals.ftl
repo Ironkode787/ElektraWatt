@@ -592,7 +592,7 @@ refusal-edit-delete-strip-drawn = { $p0 } wordt niet verwijderd: zijn klem { $p1
 refusal-edit-delete-project = het project kan niet worden verwijderd
 # edit.paste.
 refusal-paste-grid = de gekopieerde inhoud gebruikt een ander raster ({ $p0 }/{ $p1 } nm); plak op een pagina met dat raster (deze pagina heeft { $p2 })
-refusal-paste-too-many = { $p0 } records; plakken neemt er ten hoogste { $p1 }
+refusal-paste-too-many = { $p0 } items; plakken neemt er ten hoogste { $p1 }
 refusal-paste-schema-version = het record heeft schemaversie { $p0 }, deze versie leest { $p1 }
 refusal-paste-format = het fragment heeft projectformaat { $p0 }, deze versie schrijft { $p1 }
 refusal-paste-channel-module = { $p0 } zit zonder zijn module in de kopie: selecteer de module erbij en kopieer opnieuw
@@ -1177,7 +1177,7 @@ refusal-user-prop-shown-frame = Een kader van het project toont { $p0 }; geef di
 refusal-join-comma = {", "}
 refusal-join-and = {" en "}
 refusal-join-or = {" of "}
-refusal-fields-user-prop-undefined = het project heeft geen eigen veld voor deze waarde op dit record
+refusal-fields-user-prop-undefined = het project heeft geen eigen veld voor deze waarde op dit item
 refusal-fields-user-prop-twice = dit veld heeft al een waarde in de lijst
 refusal-form-edit-not-frame = dit is geen kader of titelblok van het project
 refusal-form-edit-kind = een kader blijft een kader en een titelblok een titelblok

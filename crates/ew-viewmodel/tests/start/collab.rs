@@ -266,7 +266,7 @@ fn a_deleted_record_shows_each_side_in_words() {
     colleague(&tmp, &dir, &[delete]);
     done(&mut s, "project.check_disk", json!({}));
     assert!(describe(&s).contains(
-        "  row 1 \"Connection 101.1 · The whole record\" base \"present\" mine \"changed\" theirs \"deleted\" chosen \
+        "  row 1 \"Connection 101.1 · The whole item\" base \"present\" mine \"changed\" theirs \"deleted\" chosen \
          mine\n"
     ));
 }
@@ -827,9 +827,7 @@ fn the_dialog_reads_in_words_and_all_mine_says_it_kept_yours() {
     done(&mut s, "project.check_disk", json!({}));
     assert_eq!(
         lines(&s, "  label "),
-        [
-            "  label \"Changed here and on disk: 1 record. Choose yours or theirs; saving waits until you do.\""
-        ]
+        ["  label \"Changed here and on disk: 1 item. Choose yours or theirs; saving waits until you do.\""]
     );
 }
 

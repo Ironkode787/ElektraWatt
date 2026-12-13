@@ -95,15 +95,15 @@ plc-import-empty = Nothing in this tab.
 plc-import-row = { $p0 } · { $p1 }
 plc-import-object = { $p0 } { $p1 }
 external-records = { $p0 ->
-        [one] 1 record
-       *[other] { $p0 } records
+        [one] 1 item
+       *[other] { $p0 } items
     }
 external-changes = { $p0 ->
         [one] 1 change
        *[other] { $p0 } changes
     }
 external-absent = (none)
-external-whole-record = The whole record
+external-whole-record = The whole item
 external-deleted = deleted
 external-changed = changed
 external-present = present

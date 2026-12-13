@@ -122,8 +122,8 @@ find-card-line = { $p0 } { $p0 ->
         [one] result
        *[other] results
     } on { $p1 } { $p1 ->
-        [one] record
-       *[other] records
+        [one] item
+       *[other] items
     } · { $p2 } { $p2 ->
         [one] tag
        *[other] tags

@@ -118,8 +118,8 @@ find-card-line = { $p0 } { $p0 ->
         [one] resultaat
        *[other] resultaten
     } op { $p1 } { $p1 ->
-        [one] record
-       *[other] records
+        [one] item
+       *[other] items
     } · { $p2 } { $p2 ->
         [one] kenmerk
        *[other] kenmerken

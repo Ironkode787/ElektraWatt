@@ -595,7 +595,7 @@ refusal-edit-delete-strip-drawn = { $p0 } is not deleted: its terminal { $p1 } i
 refusal-edit-delete-project = the project cannot be deleted
 # edit.paste.
 refusal-paste-grid = the copied content uses another grid ({ $p0 }/{ $p1 } nm); paste on a page with that grid (this page has { $p2 })
-refusal-paste-too-many = { $p0 } records; a paste takes at most { $p1 }
+refusal-paste-too-many = { $p0 } items; a paste takes at most { $p1 }
 refusal-paste-schema-version = the record is of schema version { $p0 }, this version reads { $p1 }
 refusal-paste-format = the fragment is of project format { $p0 }, this version writes { $p1 }
 refusal-paste-channel-module = { $p0 } is in the copy without its module: select the module with it and copy again
@@ -1180,7 +1180,7 @@ refusal-user-prop-shown-frame = A frame of the project shows { $p0 }; give that 
 refusal-join-comma = {", "}
 refusal-join-and = {" and "}
 refusal-join-or = {" or "}
-refusal-fields-user-prop-undefined = the project has no field of its own for this value on this record
+refusal-fields-user-prop-undefined = the project has no field of its own for this value on this item
 refusal-fields-user-prop-twice = this field has a value already in the list
 refusal-form-edit-not-frame = this is no frame or title block the project holds
 refusal-form-edit-kind = a frame stays a frame and a title block a title block

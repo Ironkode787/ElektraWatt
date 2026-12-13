@@ -462,7 +462,7 @@ keymap-kicad = KiCad-like
 action-props-show = Properties
 action-props-focus = Properties of selection
 action-props-project = Project properties
-action-select-set = Select records
+action-select-set = Select items
 action-props-row = Move the property cursor
 action-props-category = Collapse or expand a property category
 action-props-edit = Edit the property
@@ -475,7 +475,7 @@ action-props-choose = Choose
 action-props-row-menu = Property actions
 
 # A link row of the grid followed.
-action-props-follow = Go to the linked record
+action-props-follow = Go to the linked item
 action-props-filter = Filter the properties
 action-cp-unused = Mark not used
 action-cp-rename = Rename connection point…
@@ -507,7 +507,7 @@ action-package-export = Package…
 tooltip-package-export = One file for the workshop: the drawings, the lists, the label files and the drawings for drilling
 action-package-tick = Put a member in the package or leave it out
 action-package-personal = Without personal data
-action-package-show-finding = Show the records of a finding
+action-package-show-finding = Show the items of a finding
 action-package-fix = Fix a finding of the check before the package
 action-package-messages = Open the list of findings
 action-package-file = Choose the package's file

@@ -316,7 +316,7 @@ recovery-failed-replay = het journaal kon niet opnieuw worden afgespeeld
 recovery-failed = Herstellen mislukt: { $p0 }
 toast-dismiss = Sluiten
 toast-name = Notificatie
-announce-copied = { $p0 } records gekopieerd
+announce-copied = { $p0 } items gekopieerd
 toast-copied = { $p0 ->
         [one] 1 object gekopieerd
        *[other] { $p0 } objecten gekopieerd

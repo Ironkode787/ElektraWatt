@@ -574,8 +574,8 @@ fn the_card_counts_the_records_not_the_entries() {
     let card = &state(&shell)["card"];
     assert_eq!(card["changes"], 2, "the results");
     assert_eq!(card["targets"], 1, "the records");
-    // One record is said in the singular, as the window shows the line.
+    // One item is said in the singular, as the window shows the line.
     let line = ew_viewmodel::script::card_summary(&shell).expect("the card's line");
-    assert!(line.starts_with("2 results on 1 record · "), "{line}");
+    assert!(line.starts_with("2 results on 1 item · "), "{line}");
     shell.shutdown();
 }

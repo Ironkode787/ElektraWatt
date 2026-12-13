@@ -4,7 +4,7 @@
 # The texts of the window in en-GB: the forms of the actions and their parameters. One message per key; `{ $p0 }`,
 # `{ $p1 }`, ... are the arguments, always strings. The source language and the fallback of every other.
 
-param-record = Record
+param-record = Item
 param-words = Words
 # A form's common refusal reasons, each with what to do next.
 form-refused-step = { $p0 }. { $p1 }
