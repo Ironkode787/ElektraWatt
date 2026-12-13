@@ -2503,11 +2503,13 @@ fn terminal_with_its_supply_undrawn(session: &mut Session) -> BTreeSet<String> {
 }
 
 /// The placing law ([`arms::placed_and_seated`]) on made-up results of a placing of seed 17's shape: the arm's placing
-/// of a function of a valve the terminal holds passes, and the law refuses each drawing the seating never makes (doc
+/// of a function of a valve the terminal holds passes, and so does a new function, drawn on no page, of a device two
+/// levels under the terminal (as a valve on a sub-base is). The law refuses each drawing the seating never makes (doc
 /// 11 §3.2: once, on the first box's page, a valve in a cell or the supply): the seated supply drawn twice, the placed
 /// function drawn in the box instead of on the page it was placed on, the seated supply on the page of a box that is
 /// not the terminal's first, a function of the valve besides its valve function (a copy of the placed one with a higher
-/// ID, as a coil is) seated, and the terminal's main function drawn there again.
+/// ID, as a coil is) seated, and the terminal's main function drawn there again; and a new function of a device the
+/// terminal does not hold.
 #[test]
 fn the_placing_law_refuses_what_the_seating_never_draws() {
     use ew_model::{AnyRow, Op};
@@ -2572,13 +2574,37 @@ fn the_placing_law_refuses_what_the_seating_never_draws() {
         id: fresh(3),
         ..Function::clone(qa.functions().get(function).expect("the placed function"))
     };
+    // A device under the device the placed function belongs to, and a device that stands alone.
+    let holder = coil.device.expect("the placed function's device");
+    let terminal = (terminal_box.functions.first())
+        .and_then(|f| qa.functions().get(*f)?.device)
+        .expect("the terminal");
+    let under = ew_schema::Device {
+        id: fresh(6),
+        parent: Some(holder),
+        ..ew_schema::Device::clone(qa.devices().get(holder).expect("the holder"))
+    };
+    let alone = (qa.devices().iter())
+        .find(|(id, d)| *id != terminal && d.parent.is_none())
+        .map(|(id, _)| id)
+        .expect("a device the terminal does not hold");
+    let under_function = Function {
+        id: fresh(7),
+        device: Some(under.id),
+        ..coil.clone()
+    };
+    let alone_function = Function {
+        id: fresh(8),
+        device: Some(alone),
+        ..coil.clone()
+    };
     // A box of the terminal on another page with a lower ID than its box: the terminal's first box, in both models.
     let first_box = Representation {
         id: ew_ids::Id::from_uuid(ew_ids::Uuid::from_u128(1)),
         page: other_page,
         ..terminal_box.clone()
     };
-    let cases: [(&str, Model, Model); 5] = [
+    let cases: [(&str, Model, Model); 6] = [
         (
             "the seated supply drawn twice",
             before.clone(),
@@ -2640,10 +2666,20 @@ fn the_placing_law_refuses_what_the_seating_never_draws() {
                 })],
             ),
         ),
+        (
+            "a new function of a device the terminal does not hold",
+            before.clone(),
+            with(&after, vec![AnyRow::of(alone_function)]),
+        ),
     ];
     for (case, b, a) in &cases {
         assert!(judge(b, a).is_err(), "the law let through {case}");
     }
+    judge(
+        &before,
+        &with(&after, vec![AnyRow::of(under), AnyRow::of(under_function)]),
+    )
+    .unwrap_or_else(|e| panic!("a new function two levels under the terminal: {e}"));
 }
 
 // ---------------------------------------------------------------------------------------------------------
