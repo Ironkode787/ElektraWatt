@@ -554,7 +554,7 @@ fn a_consequence_says_why_it_is_there() {
         .and_then(|r| r.own().first().copied())
         .expect("the wire to -102F1:1 has a connection of its own");
     drop(sample);
-    let (now, csv) = resized(&dir, thicker);
+    let (now, csv) = resized(&dir, thicker, ew_schema::Csa::Mm2(Dec3(1_500)));
     drop(now);
     let row = |csv: &str, no: &str| {
         csv.lines()
@@ -578,7 +578,7 @@ fn a_consequence_says_why_it_is_there() {
             )),
         "{partner}"
     );
-    let (_, csv) = resized(&dir, shared);
+    let (_, csv) = resized(&dir, shared, ew_schema::Csa::Mm2(Dec3(1_500)));
     let follows = row(&csv, "104.8");
     assert!(
         follows.contains("its size is set on a connection it shares with 104.4"),
@@ -586,14 +586,35 @@ fn a_consequence_says_why_it_is_there() {
     );
 }
 
-/// The sample with the connection `c` made 1.5 mm², and its rework list against the release in `dir` as CSV.
-fn resized(dir: &Path, thicker: Id<Connection>) -> (Session, String) {
+/// An end of a wire given by its gauge is named as the wire list names it, the gauge with its area to the hundredth
+/// (FR-CON-032): 101.1 made AWG 14 has its ferrules re-made to its size, "ferrule 14 AWG (2.08)", never the area alone.
+#[test]
+fn a_ferrule_of_a_gauges_size_is_named_by_the_gauge() {
+    let base = ew_testdir::Tmp::new("ew-rework-gauge");
+    let dir = released_copy(&base);
+    let sample = common::sample();
+    let resize = wire(&sample, "101.1");
+    drop(sample);
+    let (_, csv) = resized(&dir, resize, ew_schema::Csa::Awg(14));
+    let row = csv
+        .lines()
+        .find(|l| l.split(',').nth(2) == Some("101.1"))
+        .unwrap_or_else(|| panic!("no row of 101.1: {csv}"));
+    assert!(
+        row.contains("at -101Q1:1: ferrule 2.5, blue collar → ferrule 14 AWG (2.08)")
+            && !row.contains("2.081"),
+        "{row}"
+    );
+}
+
+/// The sample with the connection `thicker` made `size`, and its rework list against the release in `dir` as CSV.
+fn resized(dir: &Path, thicker: Id<Connection>, size: ew_schema::Csa) -> (Session, String) {
     let (project, mut records, lib) = common::sample_records();
     for r in &mut records {
         if let Record::Connection(c) = r
             && c.id == thicker
         {
-            c.overrides.csa = Some(ew_schema::Csa::Mm2(Dec3(1_500)));
+            c.overrides.csa = Some(size.clone());
         }
     }
     let now = common::session_of(project, records, lib);

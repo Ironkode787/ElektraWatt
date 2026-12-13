@@ -88,7 +88,7 @@ fn render_with(q: &Q, cell: &Cell, opts: &RenderOptions, paginate: bool) -> Stri
         Cell::Qty(v, unit) => {
             let comma = writes_comma(q, opts.lang.as_ref());
             if let QtyUnit::Gauge(gauge) = unit {
-                return gauge_text(gauge, *v, &|d| decimal(d, comma));
+                return ew_derive::text::gauge_text(gauge, *v, &|d| decimal(d, comma));
             }
             let n = decimal(*v, comma);
             if is_piece(unit) {
@@ -278,13 +278,6 @@ pub fn writes_comma(q: &Q, lang: Option<&LangTag>) -> bool {
 pub fn decimal(v: Dec3, comma: bool) -> String {
     let s = v.to_string();
     if comma { s.replace('.', ",") } else { s }
-}
-
-/// A gauge with its area in mm² to the hundredth, as a datasheet rounds it (`14 AWG (2.08)` for AWG 14's 2.081), the area
-/// written by `number`: a list's size and a ferrule's size of a wire given by its gauge (FR-CON-032).
-pub(crate) fn gauge_text(gauge: &str, area: Dec3, number: &dyn Fn(Dec3) -> String) -> String {
-    let hundredths = Dec3((area.0 + 5).div_euclid(10) * 10);
-    format!("{gauge} ({})", number(hundredths))
 }
 
 /// The tag class of a device: its letter code and its assembly root (the top of the `parent` chain), or

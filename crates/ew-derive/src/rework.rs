@@ -219,11 +219,15 @@ pub enum ReworkChange {
     Length(WireLength, WireLength),
 }
 
-/// An end as a Re-make end change prints it: its treatment, the colour and stud of its part, the twin partner's number.
+/// An end as a Re-make end change prints it: its treatment, the size of its wire, the colour and stud of its part, the
+/// twin partner's number.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct EndMade {
     /// The treatment.
     pub treatment: EndTreatment,
+    /// The size of the wire it is made on: a ferrule of a gauge's size names the gauge with its area
+    /// ([`crate::text::end_treatment`]).
+    pub wire: Option<Csa>,
     /// The colour of its part.
     pub colour: Option<ColourSpec>,
     /// The stud of its part (a ring lug's).
@@ -742,7 +746,7 @@ fn changes(
             from: end_label(base, b, end_b),
             to: end_label(now, a, end_a),
             stays: (other_b == other_a).then(|| end_label(now, a, other_a)),
-            made: (keeps && same_made(eb, ea)).then(|| made(now, numbers_now, ea)),
+            made: (keeps && same_made(eb, ea)).then(|| made(now, numbers_now, ea, size(a))),
             marker: !lines(ea).is_empty() && lines(eb) == lines(ea),
             anew: false,
         }));
@@ -755,8 +759,8 @@ fn changes(
         if !same_made(eb, ea) {
             out.push(ReworkChange::RemakeEnd(
                 end_label(now, a, end_a),
-                made(base, numbers_base, eb),
-                made(now, numbers_now, ea),
+                made(base, numbers_base, eb, size(b)),
+                made(now, numbers_now, ea, size(a)),
             ));
         }
         if lines(eb) != lines(ea) {
@@ -779,8 +783,8 @@ fn changes(
     (out, remarked)
 }
 
-/// An end as a Re-make end change prints it, the twin partner by its number in `numbers`.
-fn made(q: &Q, numbers: &Numbers, e: &EndRecord) -> EndMade {
+/// An end of a wire of size `wire` as a Re-make end change prints it, the twin partner by its number in `numbers`.
+fn made(q: &Q, numbers: &Numbers, e: &EndRecord, wire: Option<Csa>) -> EndMade {
     let ferrule = e
         .part
         .and_then(|p| q.parts().get(p))
@@ -791,6 +795,7 @@ fn made(q: &Q, numbers: &Numbers, e: &EndRecord) -> EndMade {
     };
     EndMade {
         treatment: e.treatment,
+        wire,
         colour: ferrule.as_ref().and_then(|f| f.colour.clone()),
         stud: ferrule.and_then(|f| f.stud).map(|s| s.as_str().to_owned()),
         partner,

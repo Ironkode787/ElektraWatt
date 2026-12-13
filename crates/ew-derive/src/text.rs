@@ -64,6 +64,13 @@ pub fn csa_gauge(c: &Csa) -> Option<String> {
     }
 }
 
+/// A gauge ([`csa_gauge`]) with its area in mm² to the hundredth, as a datasheet rounds it (`14 AWG (2.08)` for AWG 14's
+/// 2.081), the area written by `number`: a list's size and a ferrule's size of a wire given by its gauge (FR-CON-032).
+pub fn gauge_text(gauge: &str, area: Dec3, number: &dyn Fn(Dec3) -> String) -> String {
+    let hundredths = Dec3((area.0 + 5).div_euclid(10) * 10);
+    format!("{gauge} ({})", number(hundredths))
+}
+
 /// An AWG gauge as the wire trade writes it: `18`, and from 1/0 up the zeros (`1/0` for 0, `2/0` for −1).
 pub fn awg_gauge(n: i8) -> String {
     if n <= 0 {
@@ -551,6 +558,7 @@ pub fn rework_action(action: ReworkAction) -> Text {
 fn end_made(e: &crate::rework::EndMade) -> TextArg {
     end_treatment(
         &e.treatment,
+        e.wire.as_ref(),
         e.colour.as_ref(),
         e.stud.as_deref(),
         e.partner.as_deref(),
@@ -1796,22 +1804,29 @@ pub fn in_languages(text: &Text) -> MlText {
 
 /// An end's treatment as the wire list's end cell prints it (doc 13 §4.4): "ferrule 1.5, black collar", "twin 2.5, blue
 /// collar · 102.8", "ring lug M6", "bare", "connector", "?" for an end the rule table cannot decide; `None` for an end
-/// made outside the project, which prints "—". `colour` and `stud` are the part's (the colour of its collar, said in
-/// words, and the stud of a ring lug),
-/// `partner` the partner wire's number (a core's cable and core); `number` writes the size (with its point, or the
-/// decimal sign a list prints in its language).
+/// made outside the project, which prints "—". `wire` is the size of the wire it is made on: a ferrule of the size of a
+/// wire given by its gauge names the gauge with its area, as a list's size column prints it ("ferrule 14 AWG (2.08)",
+/// [`gauge_text`]). `colour` and `stud` are the part's (the colour of its collar, said in words, and the stud of a ring
+/// lug), `partner` the partner wire's number (a core's cable and core); `number` writes the size (with its point, or
+/// the decimal sign a list prints in its language).
 pub fn end_treatment(
     t: &EndTreatment,
+    wire: Option<&Csa>,
     colour: Option<&ColourSpec>,
     stud: Option<&str>,
     partner: Option<&str>,
     number: &dyn Fn(Dec3) -> String,
 ) -> Option<Text> {
+    let gauge = wire.and_then(|c| csa_gauge(c).zip(c.area_mm2()));
+    let sized = |d: Dec3| match &gauge {
+        Some((g, area)) if *area == d => gauge_text(g, d, number),
+        _ => number(d),
+    };
     // The size and the collar in words ("2.5, blue collar"): a collar's code beside the wire's colour code reads as a
     // second wire colour.
     let size = |csa: &Option<Dec3>| -> Option<TextArg> {
         let collar = colour.map(|c| colour_words_by(c, &|_| None));
-        match (csa.map(number), collar) {
+        match (csa.map(sized), collar) {
             (Some(n), Some(c)) => Some(text!("treatment-size-collar", n, c).into()),
             (None, Some(c)) => Some(text!("treatment-collar", c).into()),
             (Some(n), None) => Some(n.into()),
