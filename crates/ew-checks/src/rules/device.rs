@@ -460,11 +460,13 @@ impl ContactCount {
 }
 
 /// EW-CORE-045: the contact functions of a device (normally open, normally closed and change-over, by their function
-/// definitions' `contact_kind`) exceed, or differ in kind from, the contacts of the device's parts (`Part.contacts`,
-/// FR-CHK-036, STD XR-02). Every contact function of the device counts, the main one included,
+/// definitions' `contact_kind`) exceed, or differ in kind from, the contacts of the device's parts
+/// ([`ew_derive::part_contacts`]: `Part.contacts`, else the contacts of the part's function template; FR-CHK-036, STD
+/// XR-02). Every contact function of the device counts, the main one included,
 /// since each uses a contact of the part; a part's change-over contact serves a normally open or closed one. The
-/// contacts of every part use add up (an auxiliary contact block is a part use of the device); a device whose parts
-/// carry no contact data is not judged. One finding per device: target the device, discriminator `contacts`.
+/// contacts of every part use add up (an auxiliary contact block is a part use of the device, whether a starter's or
+/// one made in Parts); a device whose parts give no contact is not judged. One finding per device: target the device,
+/// discriminator `contacts`.
 #[derive(Clone, Copy, Debug)]
 pub struct ContactsExceedPart;
 
@@ -487,14 +489,15 @@ impl Rule for ContactsExceedPart {
             let Some(p) = parts.get(u.part.copy) else {
                 continue;
             };
-            if p.item.contacts.is_empty() {
+            let contacts = ew_derive::part_contacts(q, &p.item);
+            if contacts.is_empty() {
                 continue;
             }
             has_data = true;
             // A part use counts once per whole piece of its quantity, at least once.
             let pieces = u32::try_from(u.qty.0 / 1000).unwrap_or(u32::MAX).max(1);
-            for c in &p.item.contacts {
-                have.add(&c.kind, pieces);
+            for kind in &contacts {
+                have.add(kind, pieces);
             }
         }
         if !has_data {

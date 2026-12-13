@@ -108,6 +108,26 @@ pub fn main_part(q: &Q, device: Id<Device>) -> Option<Arc<LibCopy<Part>>> {
     printed_part(q, chosen.1)
 }
 
+/// The contacts a part gives, by kind, one per contact (FR-CHK-036): its contact data (`Part.contacts`) where it lists
+/// them, else the contact kind of each entry of its function template, as the device's functions are made from it (a
+/// part made in Parts, whose pieces are its contacts; an auxiliary block of one's own). The kinds that are no contact
+/// (a coil, a black box) are left out.
+pub fn part_contacts(q: &Q, part: &Part) -> Vec<ew_schema::ContactKind> {
+    use ew_schema::ContactKind;
+    let contact = |k: &ContactKind| matches!(k, ContactKind::No | ContactKind::Nc | ContactKind::Co);
+    if !part.contacts.is_empty() {
+        return (part.contacts.iter())
+            .map(|c| c.kind.clone())
+            .filter(contact)
+            .collect();
+    }
+    let fndefs = q.fndefs();
+    (part.function_template.iter())
+        .filter_map(|t| fndefs.get(copy_of(&t.fndef)).map(|d| d.item.contact_kind.clone()))
+        .filter(contact)
+        .collect()
+}
+
 /// The embedded manufacturer copy a manufacturer reference resolves to, if the project holds it.
 pub fn manufacturer_copy(q: &Q, m: &LibRef) -> Option<Arc<LibCopy<Manufacturer>>> {
     q.manufacturers().get(copy_of::<Manufacturer>(m)).cloned()

@@ -596,6 +596,42 @@ fn core045_reports_contacts_beyond_the_part() {
     assert!(findings_of(&contacts(&[], &["no", "no", "no"]), "EW-CORE-045").is_empty());
 }
 
+/// EW-CORE-045: an auxiliary block a person made in Parts lists no contact data; it gives the contacts of its
+/// function template (one NO, one NC), counted with the contactor's: a contactor of two NO with the block holds three
+/// NO and one NC drawn, and a fourth NO is beyond them.
+#[test]
+fn core045_an_added_part_made_in_parts_gives_its_templates_contacts() {
+    let with_block = |functions: &[&str]| {
+        let mut fx = contacts_fx(&["no", "no"], functions);
+        // The template's entries name their definitions by library and item, as Parts writes them.
+        let mut entries = Vec::new();
+        for (i, def) in [0x520u128, 0x521].into_iter().enumerate() {
+            let mut doc = (fx.lib.iter())
+                .find(|d| d["id"] == json!(us(def)))
+                .cloned()
+                .expect("the contact's definition");
+            let (library, item) = (
+                doc["library_id"].as_str().expect("a library").parse().expect("a UUID"),
+                ew_ids::Uuid::from_u128(0x9000 + def),
+            );
+            doc["item_id"] = json!(item.to_string());
+            doc["id"] = json!(ew_ids::v5::lib_copy_id::<()>(library, item).to_string());
+            fx.lib.push(doc);
+            entries.push(json!({"fndef": {"library": library.to_string(), "item": item.to_string(),
+                "version_req": "^1"}, "main": i == 0, "cps": []}));
+        }
+        fx.part(0x7101, "AUX-11", &json!({"function_template": entries}));
+        fx.with_parts(0x301, &[0x7100, 0x7101]);
+        fx.build()
+    };
+    assert!(findings_of(&with_block(&["no", "no", "no", "nc"]), "EW-CORE-045").is_empty());
+    let f = findings_of(&with_block(&["no", "no", "no", "no", "nc"]), "EW-CORE-045");
+    assert!(
+        f.len() == 1 && f[0].message().ends_with("its parts have 3 NO, 1 NC, 0 changeover"),
+        "{f:#?}"
+    );
+}
+
 /// EW-CORE-045: a change-over contact of the part serves one normally open or one normally closed function,
 /// each change-over at most once; a change-over function needs a change-over contact.
 #[test]
