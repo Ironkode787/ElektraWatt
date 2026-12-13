@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: ElektraWatt User Guide\n"
-"POT-Creation-Date: 2026-12-12T21:00:34+01:00\n"
+"POT-Creation-Date: 2026-12-13T10:52:19Z\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -2902,14 +2902,14 @@ msgstr ""
 
 #: src/how-to/start-a-project.md:112
 msgid ""
-"**Cable colour definitions**: voltage class, function, potential type and "
-"colour name/code, with the profile's standards line beneath it."
+"**Wire colours**: voltage class, function, potential type and colour "
+"name/code, with the profile's standards line beneath it."
 msgstr ""
 
 #: src/how-to/start-a-project.md:114
 msgid ""
-"**Standard wire sizes**: the default cross-sections (in mm²) for **control** "
-"and **mains** circuits, with the standard note below them."
+"**Wire sizes**: the default cross-sections (in mm²) for **control** and "
+"**mains** circuits, with the standard note below them."
 msgstr ""
 
 #: src/how-to/start-a-project.md:117
