@@ -1460,7 +1460,7 @@ impl Whole {
             key!("hud-connect-on-move-off")
         };
         let key = crate::command_bar::key_name(self, "tool.connect_on_move");
-        self.tools.notice = Some(crate::strings::Kept::said(strings::format(state, &[&key])));
+        self.tools.notice = Some(strings::keyed(state, vec![key.into()]).into());
         self.tools.notice_sticky = false;
         Outcome::Done
     }

@@ -92,10 +92,18 @@ impl Frame {
     }
 
     /// Shows `message` under the Properties row `row`, and records that it is said there.
-    pub(super) fn error_under_row(&mut self, row: impl Into<String>, message: impl AsRef<str>) {
+    pub(super) fn error_under_row(&mut self, row: impl Into<String>, message: impl Into<strings::Kept>) {
         let row = row.into();
         self.property_grid.set_error(row.clone(), message);
         self.said_at(Said::Row(row));
+    }
+
+    /// Refuses an edit of the Properties row `row` with `why` under it, worded again after a switch of the language.
+    pub(super) fn failed_under_row(&mut self, row: impl Into<String>, why: impl Into<ew_api::Text>) -> Outcome {
+        let why = why.into();
+        let message = crate::shell::text_words(&why);
+        self.error_under_row(row, why);
+        Outcome::Failed { message }
     }
 
     /// Adds `note` to the banner: after the message that stands, whose key stays, else as the banner itself (what a

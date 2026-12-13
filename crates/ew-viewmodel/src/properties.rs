@@ -340,9 +340,10 @@ impl PropertiesState {
     }
 
     /// Shows `message` as the error under the row `row`, starting with a capital: the line stands on its own under the
-    /// row, and the commands' texts are lowercase ([`crate::strings::sentence_start`]).
-    pub(crate) fn set_error(&mut self, row: impl Into<String>, message: impl AsRef<str>) {
-        self.error = Some((row.into(), crate::strings::Kept::said(message.as_ref())));
+    /// row, and the commands' texts are lowercase ([`crate::strings::sentence_start`]). A text by key follows a switch
+    /// of the language; words made in one are dropped by it.
+    pub(crate) fn set_error(&mut self, row: impl Into<String>, message: impl Into<crate::strings::Kept>) {
+        self.error = Some((row.into(), message.into()));
     }
 
     /// The error under a field in the window's language: (row key, message).

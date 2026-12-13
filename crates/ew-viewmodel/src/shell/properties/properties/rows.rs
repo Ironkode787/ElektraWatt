@@ -537,11 +537,7 @@ impl Area<State> {
                         json!({ "text": product, "sign": "shown" })
                     }
                     (RowValue::One { text, .. }, "connection") if text != "?" => json!({ "frozen": text }),
-                    _ => {
-                        let message = strings::text(key!("props-cannot-freeze")).to_owned();
-                        self.error_under_row(key.to_owned(), message.clone());
-                        return Outcome::Failed { message };
-                    }
+                    _ => return self.failed_under_row(key, key!("props-cannot-freeze")),
                 };
                 self.commit_value(key, value, String::new(), Vec::new())
             }
@@ -582,9 +578,7 @@ impl Area<State> {
             }
         }
         if edits.is_empty() {
-            let message = strings::text(key!("props-cannot-freeze")).to_owned();
-            self.error_under_row(row.key.clone(), message.clone());
-            return Outcome::Failed { message };
+            return self.failed_under_row(row.key.clone(), key!("props-cannot-freeze"));
         }
         // The base of a stale card's check: the member as the sheet shows it now.
         let base = match self.props_find("device/tag.frozen").map(|(_, r)| r.value) {
@@ -875,8 +869,7 @@ impl Area<State> {
             s.targets.iter().map(ToString::to_string).collect::<Vec<_>>() == edit.targets
         });
         if now != edit.base || !same_targets {
-            let message = strings::text(key!("props-changed-meanwhile")).to_owned();
-            self.error_under_row(edit.row.clone(), message);
+            self.error_under_row(edit.row.clone(), ew_api::Text::from(key!("props-changed-meanwhile")));
             self.property_grid.edit = Some(EditBuffer {
                 row: edit.row.clone(),
                 buffer: edit.typed.clone(),

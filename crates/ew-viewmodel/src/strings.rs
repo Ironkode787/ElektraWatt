@@ -422,6 +422,13 @@ impl From<ew_api::Text> for Kept {
     }
 }
 
+/// Words made now ([`Kept::said`]).
+impl From<String> for Kept {
+    fn from(words: String) -> Kept {
+        Kept::said(words)
+    }
+}
+
 /// The languages View ▸ Language offers, as (settings value, the language's own name): the shipped ones
 /// ([`crate::settings::LANGUAGES`]), then the test languages of a debug build under another tag. The pseudo-locale is never
 /// offered.

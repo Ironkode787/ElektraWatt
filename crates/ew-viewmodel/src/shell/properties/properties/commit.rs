@@ -177,21 +177,14 @@ impl Area<State> {
                 });
                 return Outcome::Done;
             }
-            (Err(InputError::Invalid(why)), _) => {
-                // The reason in the window's language.
-                let message = crate::shell::tools::rejected_words(&why);
-                self.error_under_row(key.to_owned(), message.clone());
-                return Outcome::Failed { message };
-            }
+            // The reason in the window's language.
+            (Err(InputError::Invalid(why)), _) => return self.failed_under_row(key, why),
             (Err(InputError::UnknownPart(typed)), _) => {
-                let message = strings::format(key!("error-no-part"), &[&typed]);
-                self.error_under_row(key.to_owned(), message.clone());
-                return Outcome::Failed { message };
+                return self.failed_under_row(key, strings::keyed(key!("error-no-part"), vec![typed.into()]));
             }
             (Err(InputError::NotOneOf { typed, options }), _) => {
-                let message = crate::properties::not_one_of_text(&section.kind, &row.path, &typed, &options);
-                self.error_under_row(key.to_owned(), message.clone());
-                return Outcome::Failed { message };
+                let why = crate::properties::not_one_of_words(&section.kind, &row.path, &typed, &options);
+                return self.failed_under_row(key, why);
             }
         };
         // A language object: the text replaces the one of the language the field opened on and the others stay; an
@@ -287,9 +280,8 @@ impl Area<State> {
                     .iter()
                     .find(|(id, name)| id.to_string() == typed || name.eq_ignore_ascii_case(typed.trim()))
                 else {
-                    let message = strings::format(key!("props-plc-unknown"), &[typed.trim()]);
-                    self.error_under_row(key.to_owned(), message.clone());
-                    return Outcome::Failed { message };
+                    let why = strings::keyed(key!("props-plc-unknown"), vec![typed.trim().into()]);
+                    return self.failed_under_row(key, why);
                 };
                 params.insert("config".to_owned(), Value::String(config.to_string()));
             }
@@ -320,17 +312,13 @@ impl Area<State> {
             match self.props_find(&member_key).map(|(_, r)| r.value) {
                 Some(RowValue::One { json, .. }) => Some(json),
                 Some(RowValue::Varies { .. }) if row.path != member => {
-                    let message = strings::text(key!("props-member-varies")).to_owned();
-                    self.error_under_row(key.to_owned(), message.clone());
-                    return Outcome::Failed { message };
+                    return self.failed_under_row(key, key!("props-member-varies"));
                 }
                 _ => None,
             }
         };
         let Some(new) = compose_row(&section.kind, &member, &row.path, base.as_ref(), &value) else {
-            let message = strings::text(key!("props-cannot-compose")).to_owned();
-            self.error_under_row(key.to_owned(), message.clone());
-            return Outcome::Failed { message };
+            return self.failed_under_row(key, key!("props-cannot-compose"));
         };
         // A value equal to the current one builds no command.
         let current = if row.path == member {
@@ -398,6 +386,7 @@ impl Area<State> {
         };
         let cmd = match project.session.layout_edit(&edit) {
             Ok(c) => c,
+            Err(ew_api::output::LayoutEditError::Refused(why)) => return self.failed_under_row(row.key.clone(), why),
             Err(e) => {
                 let message = crate::shell::tools::layout_edit_words(&e);
                 self.error_under_row(row.key.clone(), message.clone());
@@ -689,13 +678,25 @@ impl Area<State> {
         let section = self.props_find(&row).map(|(s, _)| s);
         match (decision, result) {
             (Decision::Error, Err(e)) => {
-                let mut message = self.refusal(&e, section.as_ref()).words(&edit.command.params);
+                let refusal = self.refusal(&e, section.as_ref());
+                // Under the row by key where the refusal is one, so that it follows a switch of the language.
+                let mut why = refusal.text();
+                let mut message = refusal.words(&edit.command.params);
                 // A proposal says what the person can do instead: the "Use …" button under the row.
                 if let Some(proposal) = self.tag_proposal_for(&edit) {
+                    why = why.map(|t| {
+                        strings::keyed(
+                            key!("props-tag-proposal"),
+                            vec![ew_api::TextArg::Text(t), proposal.tag.clone().into()],
+                        )
+                    });
                     message = strings::format(key!("props-tag-proposal"), &[&message, &proposal.tag]);
                     self.property_grid.tag_proposal = Some(proposal);
                 }
-                self.error_under_row(row, message.clone());
+                match why {
+                    Some(why) => self.error_under_row(row, why),
+                    None => self.error_under_row(row, message.clone()),
+                }
                 self.property_grid.card = None;
                 Outcome::Failed { message }
             }
@@ -877,12 +878,15 @@ impl Area<State> {
         // A free function of the device the symbol becomes is named ("-201Q1 has an undrawn solenoid 14: make this symbol
         // that?"); else the symbol joins as an auxiliary contact.
         let shown = match &proposal.slot {
-            Some(slot) => strings::format(key!("props-join-slot-proposal"), &[&proposal.tag, slot]),
-            None => strings::format(key!("props-join-proposal"), &[&proposal.tag]),
+            Some(slot) => strings::keyed(
+                key!("props-join-slot-proposal"),
+                vec![proposal.tag.clone().into(), slot.clone().into()],
+            ),
+            None => strings::keyed(key!("props-join-proposal"), vec![proposal.tag.clone().into()]),
         };
         // The message says what the person can do: the "Join …" button under the row.
         self.property_grid.choices = None;
-        self.error_under_row(key.to_owned(), shown.clone());
+        let out = self.failed_under_row(key, shown);
         self.property_grid.tag_proposal = Some(crate::properties::TagProposal {
             row: key.to_owned(),
             tag: proposal.tag,
@@ -890,7 +894,7 @@ impl Area<State> {
             command: join,
             base_rev,
         });
-        Some(Outcome::Failed { message: shown })
+        Some(out)
     }
 
     /// `props.accept_tag_proposal` (the "Use -102F2" button under a refused tag-letter edit): commits the proposal

@@ -682,13 +682,14 @@ impl Whole {
 }
 
 impl Whole {
-    /// The words of a tool's refusal: the reason's text, except where it names keys, which come from the keymap
-    /// (a refused turn during a layout drag reads as `layout.rotate`'s and `layout.flip`'s refusal).
-    pub(super) fn refusal_text(&self, reason_key: Key<'static>) -> String {
+    /// The words of a tool's refusal: the reason's text, worded again after a switch of the language, except where it
+    /// names keys, which come from the keymap (a refused turn during a layout drag reads as `layout.rotate`'s and
+    /// `layout.flip`'s refusal).
+    pub(super) fn refusal_text(&self, reason_key: Key<'static>) -> strings::Kept {
         if reason_key == key!("reason-layout-turn") {
-            self.layout_turn_refusal()
+            strings::Kept::said(self.layout_turn_refusal())
         } else {
-            strings::text(reason_key).to_owned()
+            ew_api::Text::from(reason_key).into()
         }
     }
 }
@@ -793,7 +794,7 @@ impl Whole {
                     self.tools.overlay = Overlay::default();
                     self.tools.preview = None;
                 }
-                self.tools.notice = Some(crate::strings::Kept::said(self.refusal_text(reason_key)));
+                self.tools.notice = Some(self.refusal_text(reason_key));
                 self.tools.notice_sticky = true;
                 Outcome::Refused {
                     reason: reason_key.into(),

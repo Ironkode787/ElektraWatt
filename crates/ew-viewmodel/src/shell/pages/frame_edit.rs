@@ -1286,11 +1286,7 @@ impl Area<State> {
             Value::String(s) => s.trim().to_owned(),
             other => other.to_string(),
         };
-        let refuse = |s: &mut Self, k: crate::strings::Key<'static>| {
-            let message = strings::text(k).to_owned();
-            s.error_under_row(key.clone(), message.clone());
-            Outcome::Failed { message }
-        };
+        let refuse = |s: &mut Self, k: crate::strings::Key<'static>| s.failed_under_row(key.clone(), k);
         let (axis, part) = member.split_once('.').unwrap_or((member, ""));
         match (axis, part) {
             (_, "count") => match text.parse::<u16>() {

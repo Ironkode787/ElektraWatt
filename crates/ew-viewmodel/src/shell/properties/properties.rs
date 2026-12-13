@@ -423,7 +423,8 @@ impl Area<State> {
             .is_some_and(|k| k.epoch == key.epoch && k.ids == key.ids);
         // Another language with the same records: what the sheet had open in words (a choice list, a popup, the notes
         // under rows) goes with them, and the edit and the card stay, which the row's key, its path and the typed text
-        // identify.
+        // identify. The error under a row stays: a text by key is worded in the new language, words made in the old one
+        // are not shown (`strings::Kept`).
         if same_records
             && self
                 .property_grid
@@ -431,7 +432,6 @@ impl Area<State> {
                 .as_ref()
                 .is_some_and(|k| k.language != key.language)
         {
-            self.property_grid.error = None;
             self.property_grid.choices = None;
             self.property_grid.popup = None;
             self.property_grid.notes.clear();

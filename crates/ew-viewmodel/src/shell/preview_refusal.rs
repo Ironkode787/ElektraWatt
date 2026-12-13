@@ -86,6 +86,27 @@ impl PreviewRefusal {
         }
     }
 
+    /// [`PreviewRefusal::sentence`] as a text by key, which a line kept on show words again after a switch of the
+    /// language; `None` where the sentence is made of more than keyed texts (a record named in it, a command error the
+    /// shell words in its own terms).
+    pub(crate) fn text(&self) -> Option<ew_api::Text> {
+        match &self.0 {
+            Refusal::OnRecords { error, on, records } if records.is_empty() => match (error, on) {
+                (CmdError::InvalidParams { text, .. }, Some(record)) => Some(strings::keyed(
+                    key!("props-refused-on"),
+                    vec![
+                        ew_api::TextArg::Text(record.clone()),
+                        ew_api::TextArg::Text((**text).clone()),
+                    ],
+                )),
+                (CmdError::InvalidParams { text, .. } | CmdError::Rejected { text, .. }, _) => Some((**text).clone()),
+                _ => None,
+            },
+            Refusal::Shell(text) => Some(text.clone()),
+            _ => None,
+        }
+    }
+
     /// The rule that prevented the command, where one did.
     pub(crate) fn rule(&self) -> Option<&str> {
         match &self.0 {

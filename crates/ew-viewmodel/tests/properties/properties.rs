@@ -1840,3 +1840,28 @@ fn a_colours_choices_name_each_colour_under_its_code() {
     assert!(named(&shell).contains(&"BK zwart".to_owned()), "{:?}", named(&shell));
     shell.shutdown();
 }
+
+/// A refusal under a row follows a switch of the language, as the row's words do: it is not dropped, leaving the
+/// typed value without its reason, nor left in the language the window left.
+#[test]
+fn a_refusal_under_a_row_follows_the_language() {
+    let tmp = Tmp::new("props-error-language");
+    let mut shell = writable(&tmp, "102");
+    done(&mut shell, "select.set", json!({"refs": [W29]}));
+    done(
+        &mut shell,
+        "props.action",
+        json!({"row": "connection/derived.colour", "action": "override"}),
+    );
+    done(&mut shell, "props.input", json!({"text": "pink"}));
+    let out = shell.dispatch("props.commit", &Value::Null);
+    assert!(matches!(out, Outcome::Failed { .. }), "{out:?}");
+    let error = |s: &ShellModel| s.property_grid().error().map(|(_, m)| m);
+    let english = error(&shell).expect("the refusal under the row");
+    done(&mut shell, "view.language", json!({"value": "nl"}));
+    let dutch = error(&shell).expect("the refusal under the row after the switch");
+    assert_ne!(dutch, english);
+    done(&mut shell, "view.language", json!({"value": "en"}));
+    assert_eq!(error(&shell), Some(english));
+    shell.shutdown();
+}
