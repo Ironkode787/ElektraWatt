@@ -38,7 +38,11 @@ fn a_new_page_refused_is_refused_under_the_fields_in_either_language() {
     };
     let en = refused(&mut s);
     assert!(en.contains("102"), "{en}");
-    assert_eq!(form(&s).error.as_deref(), Some(en.as_str()), "the red line under the fields");
+    assert_eq!(
+        form(&s).error.as_deref(),
+        Some(en.as_str()),
+        "the red line under the fields"
+    );
     assert!(strings::set_locale("nl"));
     let nl = refused(&mut s);
     assert!(strings::set_locale("en"));

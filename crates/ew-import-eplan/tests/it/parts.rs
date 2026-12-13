@@ -222,7 +222,9 @@ fn a_free_property_named_decomposed_is_the_composed_one() {
     let xml = "<part P_ARTICLE_PARTNR=\"F1\" P_ARTICLE_MANUFACTURER=\"Acme\"><freeproperty name=\"Ku\u{308}hlung\" \
                value=\"air\"/>\n<freeproperty name=\"K\u{fc}hlung\" value=\"water\"/></part>";
     let read = read("f.xml", xml.as_bytes()).unwrap();
-    let props = read.drafts[0].body["free_props"].as_array().expect("free properties");
+    let props = read.drafts[0].body["free_props"]
+        .as_array()
+        .expect("free properties");
     assert_eq!(props.len(), 1, "{props:?}");
     assert_eq!(props[0]["key"], "K\u{fc}hlung");
     assert_eq!(props[0]["value"], "water");

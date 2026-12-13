@@ -193,8 +193,18 @@ fn a_title_and_a_code_written_decomposed_come_in_composed() {
         Record::Page(p) => Some(p),
         _ => None,
     }) {
-        assert_eq!(p.title.neutral_or_first(), Some("Caf\u{e9}"), "page {}", p.folio.number);
-        assert_eq!(p.structure.location, Some(Slot::Node(locations[0].id)), "page {}", p.folio.number);
+        assert_eq!(
+            p.title.neutral_or_first(),
+            Some("Caf\u{e9}"),
+            "page {}",
+            p.folio.number
+        );
+        assert_eq!(
+            p.structure.location,
+            Some(Slot::Node(locations[0].id)),
+            "page {}",
+            p.folio.number
+        );
     }
 }
 

@@ -51,10 +51,7 @@ fn a_decomposed_text_through_a_command_is_stored_composed() {
     assert!(logged.contains(CAFE_NFC) && !logged.contains(CAFE), "{logged}");
     // An identifier a Properties row sets (a process tag), where a decomposed one was refused as not in NFC.
     set(&mut s, "device", "tag:-102F1", "process_tag", json!(CAFE));
-    assert_eq!(
-        stored(&s, "device", "tag:-102F1", "process_tag"),
-        json!(CAFE_NFC)
-    );
+    assert_eq!(stored(&s, "device", "tag:-102F1", "process_tag"), json!(CAFE_NFC));
     set(
         &mut s,
         "device",

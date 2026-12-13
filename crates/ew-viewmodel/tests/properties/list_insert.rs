@@ -112,7 +112,8 @@ fn insert_on_every_list_of_the_sample_adds_an_item_or_says_why() {
                     assert!(names_its_place(message), "{kind} {row}: {message}");
                     assert!(strings::set_locale("nl"));
                     let nl = s.dispatch("props.list", &add);
-                    let dutch = matches!(&nl, Outcome::Failed { message: m } if m != message && names_its_place(m));
+                    let dutch =
+                        matches!(&nl, Outcome::Failed { message: m } if m != message && names_its_place(m));
                     assert!(strings::set_locale("en"));
                     assert!(dutch, "{kind} {row}: in Dutch: {nl:?}");
                 }
@@ -150,9 +151,7 @@ fn names_its_place(message: &str) -> bool {
 /// with a link it must have, needs a choice Insert cannot make; a link it may leave out is left out.
 #[test]
 fn a_new_item_needs_a_choice_only_where_it_has_no_default() {
-    let link = || FieldType::Link {
-        kind: "part".into(),
-    };
+    let link = || FieldType::Link { kind: "part".into() };
     let group = |part: FieldType| {
         FieldType::Group(vec![
             FieldNode {

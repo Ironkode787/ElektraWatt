@@ -146,7 +146,11 @@ fn a_part_sized_as_a_datasheet_rounds_it_takes_its_gauge() {
         let q = s.query();
         let records = q.get::<WireRecordSet>(());
         let r = records.iter().find(|r| r.wire.id == wire).expect("its record");
-        assert_eq!(r.wire_part.as_ref().map(|p| p.copy), Some(rounded), "the stock's part of 2.08 mm²");
+        assert_eq!(
+            r.wire_part.as_ref().map(|p| p.copy),
+            Some(rounded),
+            "the stock's part of 2.08 mm²"
+        );
         let ferrules: Vec<Option<Id<Part>>> = r
             .ends
             .iter()
@@ -163,7 +167,11 @@ fn a_part_sized_as_a_datasheet_rounds_it_takes_its_gauge() {
             .filter(|f| f.rule == "EW-MFG-022" && f.targets.iter().any(|t| t.id == wire.cast()))
             .count()
     };
-    set(&mut s, "overrides.wire_part", json!({"copy": rounded.to_string()}));
+    set(
+        &mut s,
+        "overrides.wire_part",
+        json!({"copy": rounded.to_string()}),
+    );
     assert_eq!(mfg022(&s), 0, "2.08 mm² is AWG 14");
     set(&mut s, "overrides.wire_part", json!({"copy": other.to_string()}));
     assert_eq!(mfg022(&s), 1, "2.07 mm² is another size");
@@ -282,7 +290,11 @@ fn a_gauge_prints_with_its_area_in_the_lists_and_sorts_by_it() {
     );
     let table = ew_reports::table::Table::from_rowset(&q, &rows, "wire_list", "kind:wire_list", None);
     assert_eq!(table.rows[at].cells[size].text(), "14 AWG");
-    assert_eq!(ew_reports::csv::row_texts(&q, &rows, at)[size], "14 AWG", "the `ew` CSV");
+    assert_eq!(
+        ew_reports::csv::row_texts(&q, &rows, at)[size],
+        "14 AWG",
+        "the `ew` CSV"
+    );
     let key = |c: &Cell| ew_reports::arrange::cell_key(&q, c);
     let mm2 = |n: i64| Cell::Qty(ew_units::Dec3(n), QtyUnit::None);
     assert!(key(&mm2(1500)) < key(&row.cells[size]) && key(&row.cells[size]) < key(&mm2(2500)));
