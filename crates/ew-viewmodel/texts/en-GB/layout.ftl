@@ -161,7 +161,7 @@ enclosure-part-kept-datum = What stands on each surface keeps its place measured
 enclosure-not-layout = This page is not a panel layout page. The enclosure is drawn on a new panel layout page, page { $p0 } in section { $p1 }; Create only makes the enclosure without drawing it.
 enclosure-not-layout-front = This page is not a panel layout page. The enclosure is drawn on a new panel layout page, page { $p0 }; Create only makes the enclosure without drawing it.
 enclosure-has-one = { $p1 } has the enclosure { $p0 } already, part { $p2 }: the button draws it as it is.
-enclosure-layout-title = Cabinet layout { $p0 }
+enclosure-layout-title = Cabinet layout
 auto-fill-devices = { $p0 ->
         [one] 1 device
        *[other] { $p0 } devices

@@ -160,7 +160,7 @@ enclosure-part-kept-datum = Wat op elk vlak staat, houdt zijn plaats gemeten van
 enclosure-not-layout = Deze pagina is geen paneellayoutpagina. De kast wordt getekend op een nieuwe paneellayoutpagina, pagina { $p0 } in sectie { $p1 }; Alleen maken maakt de kast zonder haar te tekenen.
 enclosure-not-layout-front = Deze pagina is geen paneellayoutpagina. De kast wordt getekend op een nieuwe paneellayoutpagina, pagina { $p0 }; Alleen maken maakt de kast zonder haar te tekenen.
 enclosure-has-one = { $p1 } heeft de kast { $p0 } al, artikel { $p2 }: de knop tekent haar zoals ze is.
-enclosure-layout-title = Paneellayout { $p0 }
+enclosure-layout-title = Paneellayout
 auto-fill-devices = { $p0 ->
         [one] 1 apparaat
        *[other] { $p0 } apparaten

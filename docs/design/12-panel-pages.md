@@ -35,7 +35,9 @@ never leaves an unbound page whose `panel_tables()` is `None` without an immedia
   `surface_view` (`panel_tables() == None`)—the canvas displays an inline empty-state overlay ([16a](16a-components-more.md)
   §6.17) explaining that no cabinet surface is bound to this page, with two direct buttons: **Place enclosure…**
   (`layout.enclosure_new`, creating the enclosure and binding its mounting plate) and **Show cabinet surface…**
-  (`layout.surface_page`, enabled when an enclosure exists, binding the chosen surface onto this page).
+  (`layout.surface_page`, enabled when an enclosure exists, binding the chosen surface onto this page). A layout page
+  the enclosure form makes stands in the enclosure's location, which its title block prints, and is titled "Cabinet
+  layout" alone: a title naming the location went stale when the location was renamed or merged.
 
 **Projection.** A model point (u, v) of the surface maps to paper by
 `x = datum.x + u·num/den`, `y = datum.y − v·num/den` (paper y points down), computed in i128 nm with one

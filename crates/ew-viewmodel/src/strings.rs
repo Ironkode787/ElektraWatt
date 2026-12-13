@@ -1999,9 +1999,6 @@ mod tests {
                 assert!(!left(rendered), "{key} in {tag}: {rendered}");
             }
         }
-        let title = shipped_render_map(&keyed(key!("enclosure-layout-title"), vec!["CAB".into()]));
-        assert_eq!(title["en-GB"], "Cabinet layout CAB");
-        assert_eq!(title["nl-NL"], "Paneellayout CAB");
     }
 
     /// Every shipped language's tag is a language tag, so that [`shipped_mltext_of`] leaves none out.

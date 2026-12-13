@@ -396,7 +396,7 @@ impl Area<State> {
             }
             let shown = self.panel_tables().map(|t| t.surface);
             if new_page || (self.on_panel_page() && shown != Some(surface)) {
-                return self.draw_enclosure(ACTION, new_page, &tag, &code, surface);
+                return self.draw_enclosure(ACTION, new_page, &tag, (&code, location), surface);
             }
         }
         let project = or_return!(crate::shell::gated(&self.project));
@@ -452,7 +452,7 @@ impl Area<State> {
         };
         // Off a panel layout page, Create and draw makes the layout page after the page shown first, its own undo step.
         let paged = new_page && {
-            let out = self.new_layout_page(&location_code);
+            let out = self.new_layout_page(location_id);
             if out != Outcome::Done {
                 if made {
                     let _ = run_handler!(self, "edit.undo", &Map::new());
@@ -515,33 +515,35 @@ impl Area<State> {
         (free, String::new())
     }
 
-    /// A panel layout page at [`Self::new_layout_place`], titled after the location `code` and shown: one undo step.
-    fn new_layout_page(&mut self, code: &str) -> Outcome {
+    /// A panel layout page at [`Self::new_layout_place`], in the location `location`, which its title block prints (its
+    /// title names no location, so that it holds when the location is renamed or merged), and shown: one undo step.
+    fn new_layout_page(&mut self, location: Uuid) -> Outcome {
         let (folio, _) = self.new_layout_place();
         let mut p = Map::new();
         p.insert("folio".into(), Value::String(folio));
         p.insert("type".into(), Value::String("panel_layout".into()));
         p.insert(
             "title".into(),
-            strings::shipped_render_map(&strings::keyed(key!("enclosure-layout-title"), vec![code.into()])),
+            strings::shipped_render_map(&strings::keyed(key!("enclosure-layout-title"), Vec::new())),
         );
+        p.insert("location".into(), Value::String(location.to_string()));
         run_handler!(self, "page.new", &p)
     }
 
-    /// Draws the enclosure `tag` of the location `code` on the panel layout page shown, or on a new one after it
-    /// (`new_page`): the page's Surface view shows its mounting plate `surface`, as the page's Surface row would, with
-    /// the legend where the page numbers its items. One toast says where; the new page and the view are an undo step
-    /// each, and the page is taken back when the view cannot be set.
+    /// Draws the enclosure `tag` of the location `location` (its code `code`) on the panel layout page shown, or on a
+    /// new one after it (`new_page`): the page's Surface view shows its mounting plate `surface`, as the page's Surface
+    /// row would, with the legend where the page numbers its items. One toast says where; the new page and the view are
+    /// an undo step each, and the page is taken back when the view cannot be set.
     fn draw_enclosure(
         &mut self,
         action: &str,
         new_page: bool,
         tag: &str,
-        code: &str,
+        (code, location): (&str, Uuid),
         surface: Uuid,
     ) -> Outcome {
         if new_page {
-            let out = self.new_layout_page(code);
+            let out = self.new_layout_page(location);
             if out != Outcome::Done {
                 return self.layout_form_done(action, out);
             }

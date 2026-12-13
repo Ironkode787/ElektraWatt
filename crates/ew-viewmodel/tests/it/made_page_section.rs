@@ -147,9 +147,10 @@ fn the_layout_page_of_create_enclosure_goes_to_its_section() {
     s.shutdown();
 }
 
-/// Create enclosure's layout page is titled after its location: the code stands in the title, no `{0}`.
+/// Create enclosure's layout page stands in the enclosure's location, which its title block prints; its title names no
+/// location, so that it holds when the location is renamed or merged into another.
 #[test]
-fn the_layout_page_of_create_enclosure_names_its_location() {
+fn the_layout_page_of_create_enclosure_stands_in_its_location() {
     let tmp = Tmp::new("made-page-layout-title");
     let mut s = job(&tmp);
     done(&mut s, "layout.enclosure_new", json!({}));
@@ -157,9 +158,14 @@ fn the_layout_page_of_create_enclosure_names_its_location() {
         panic!("the Primary is its own action")
     };
     assert_eq!(s.dispatch(action, &params), Outcome::Done);
-    let title = &s.page_rows()[s.page_index()].title;
-    let code = title.strip_prefix("Cabinet layout ").unwrap_or_default();
-    assert!(!code.is_empty() && !code.contains('{'), "{title}");
+    let row = s.page_rows()[s.page_index()].clone();
+    assert_eq!(row.title, "Cabinet layout");
+    done(&mut s, "file.save", json!({}));
+    let (session, _) =
+        ew_viewmodel::ew_api::Session::open_read_only(&tmp.0.join("job.ew"), "test").expect("the saved job");
+    let location = session.page_structure(row.id).0.expect("the page's location");
+    let enclosure_in = (session.location_enclosures().into_iter()).map(|(l, ..)| l).collect::<Vec<_>>();
+    assert_eq!(enclosure_in, [location], "the location of its enclosure");
     s.shutdown();
 }
 
