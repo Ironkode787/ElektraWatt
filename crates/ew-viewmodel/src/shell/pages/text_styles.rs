@@ -366,7 +366,7 @@ impl Area<State> {
             Err(e) => {
                 return self.text_styles_refused(strings::format(
                     key!("error-typeface-file"),
-                    &[&name, &e.to_string()],
+                    &[&name, &crate::jobs::read_cause(&e)],
                 ));
             }
         }
@@ -376,7 +376,7 @@ impl Area<State> {
         {
             return self.text_styles_refused(strings::format(
                 key!("error-typeface-file"),
-                &[&name, &e.to_string()],
+                &[&name, &crate::jobs::read_cause(&e)],
             ));
         }
         if bytes.len() > limit {

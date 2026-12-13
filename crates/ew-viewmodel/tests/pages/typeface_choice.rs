@@ -87,7 +87,7 @@ fn a_file_that_is_no_font_is_refused_in_words() {
     let gone = tmp.0.join("gone.ttf");
     let cases = [
         (not_a_font, "no font of one typeface"),
-        (gone, "Cannot read the font file gone.ttf"),
+        (gone, "Cannot read the font file gone.ttf: the file does not exist."),
     ];
     for (path, words) in cases {
         let out = shell.dispatch(

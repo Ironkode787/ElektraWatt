@@ -400,7 +400,12 @@ impl Area<State> {
             .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
         let limit = ew_api::MAX_LOGO_BYTES;
         let bytes = match std::fs::metadata(&path) {
-            Ok(m) if !m.is_file() => return failed(key!("error-image-file"), &[&name, "not a regular file"]),
+            Ok(m) if !m.is_file() => {
+                return failed(
+                    key!("error-image-file"),
+                    &[&name, strings::text(key!("error-typeface-not-a-file"))],
+                );
+            }
             Ok(m) if m.len() > limit as u64 => {
                 return failed(
                     key!("error-image-too-large"),
@@ -409,9 +414,9 @@ impl Area<State> {
             }
             Ok(_) => match std::fs::read(&path) {
                 Ok(b) => b,
-                Err(e) => return failed(key!("error-image-file"), &[&name, &e.to_string()]),
+                Err(e) => return failed(key!("error-image-file"), &[&name, &crate::jobs::read_cause(&e)]),
             },
-            Err(e) => return failed(key!("error-image-file"), &[&name, &e.to_string()]),
+            Err(e) => return failed(key!("error-image-file"), &[&name, &crate::jobs::read_cause(&e)]),
         };
         let mut extra = Map::new();
         extra.insert(

@@ -541,7 +541,12 @@ impl Area<State> {
             };
             match ew_api::output::xlsx(std::slice::from_ref(&table), &meta) {
                 Ok(b) => b,
-                Err(e) => return failed(key!("error-export"), &[&e.to_string()]),
+                Err(e) => {
+                    return failed(
+                        key!("error-export"),
+                        &[&strings::render(&ew_api::output::xlsx_refusal(&e))],
+                    );
+                }
             }
         } else {
             ew_api::output::table_csv(&table, &CsvOptions::preset(Preset::Rfc4180)).into_bytes()
@@ -554,7 +559,7 @@ impl Area<State> {
         let written = std::fs::write(&part, bytes).and_then(|()| std::fs::rename(&part, &path));
         if let Err(e) = written {
             let _ = std::fs::remove_file(&part);
-            return failed(key!("error-export"), &[&e.to_string()]);
+            return failed(key!("error-export"), &[&crate::jobs::io_cause(&e)]);
         }
         let said = if typed {
             crate::count_key!("parts-exported-saved")

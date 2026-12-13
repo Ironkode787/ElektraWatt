@@ -379,16 +379,21 @@ impl Area<State> {
         // Only a regular file is read: a character device or a FIFO reports length 0, and reading it to the end would
         // not finish. The read is bounded as well (the file may grow after the metadata).
         match std::fs::metadata(&path) {
-            Ok(m) if !m.is_file() => return failed(key!("error-image-file"), &[&name, "not a regular file"]),
+            Ok(m) if !m.is_file() => {
+                return failed(
+                    key!("error-image-file"),
+                    &[&name, strings::text(key!("error-typeface-not-a-file"))],
+                );
+            }
             Ok(m) if m.len() > limit as u64 => return too_large(),
             Ok(_) => {}
-            Err(e) => return failed(key!("error-image-file"), &[&name, &e.to_string()]),
+            Err(e) => return failed(key!("error-image-file"), &[&name, &crate::jobs::read_cause(&e)]),
         }
         let mut bytes = Vec::new();
         if let Err(e) =
             std::fs::File::open(&path).and_then(|f| f.take(limit as u64 + 1).read_to_end(&mut bytes))
         {
-            return failed(key!("error-image-file"), &[&name, &e.to_string()]);
+            return failed(key!("error-image-file"), &[&name, &crate::jobs::read_cause(&e)]);
         }
         if bytes.len() > limit {
             return too_large();

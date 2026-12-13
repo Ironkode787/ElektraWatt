@@ -373,7 +373,7 @@ fn files_the_store_refuses_fail_and_change_nothing() {
     assert_eq!(
         message,
         format!(
-            "Cannot read the image file {}: not a regular file.",
+            "Cannot read the image file {}: it is not a regular file.",
             tmp.0.file_name().unwrap().to_string_lossy()
         )
     );
@@ -427,7 +427,7 @@ fn a_device_is_refused_without_being_read() {
     let revision = s.revision();
     // No timer (`Instant::now` is disallowed, tests included): a read that never ends is caught by nextest's timeout.
     let message = failed_message(&mut s, "image.file", json!({ "path": "/dev/zero" }));
-    assert_eq!(message, "Cannot read the image file zero: not a regular file.");
+    assert_eq!(message, "Cannot read the image file zero: it is not a regular file.");
     assert_eq!(s.tool().state(), "picking");
     assert_eq!(s.revision(), revision, "the model is untouched");
 }
