@@ -166,7 +166,8 @@ fn a_narrow_sheet_wraps_no_value_by_the_character_and_overlaps_nothing() {
     use crate::support::{self, dispatch, settle};
     use egui_kittest::kittest::Queryable as _;
     let tmp = Tmp::new();
-    for width in [1280.0, 1296.0, 1920.0] {
+    // Each width, and whether the contents list stands beside the fields there (above them where the card is narrow).
+    for (width, beside) in [(1280.0, false), (1296.0, false), (1920.0, true)] {
         let mut h = support::on_sample(&tmp, "101");
         h.set_size(egui::Vec2::new(width, 800.0));
         dispatch(&mut h, "parts.open", json!({"part": "EW-GEN-MCB-4"}));
@@ -192,11 +193,12 @@ fn a_narrow_sheet_wraps_no_value_by_the_character_and_overlaps_nothing() {
             "{width}: the button {own:?} over the note {note:?}"
         );
         // The heading: the topmost "EW-GEN-MCB-4" right of the list, and the chips' texts, as painted.
+        let list = h.get_by_label("List of parts").rect();
         let texts = support::texts(&h);
         let painted = |text: &str| {
             texts
                 .iter()
-                .filter(|t| t.galley.text() == text && t.pos.x > 370.0)
+                .filter(|t| t.galley.text() == text && t.pos.x > list.right())
                 .map(|t| egui::Rect::from_min_size(t.pos, t.galley.size()))
                 .min_by(|a, b| a.top().total_cmp(&b.top()))
                 .unwrap_or_else(|| panic!("{width}: `{text}` is painted"))
@@ -213,7 +215,7 @@ fn a_narrow_sheet_wraps_no_value_by_the_character_and_overlaps_nothing() {
         let identity = h.get_by_label("Identity section").rect();
         let kind = painted("Kind");
         assert_eq!(
-            width < 1400.0,
+            !beside,
             kind.left() < identity.right(),
             "{width}: the contents list {identity:?}, the fields from {kind:?}"
         );
