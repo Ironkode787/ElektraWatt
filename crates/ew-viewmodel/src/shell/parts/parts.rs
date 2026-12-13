@@ -326,8 +326,11 @@ impl Area<State> {
                 .collect(),
             error: None,
         };
-        self.prefill(&mut map);
+        let left_out = self.prefill(&mut map);
         self.read_set(input, map);
+        if let Some(note) = left_out {
+            self.notify(note, false);
+        }
         Outcome::Done
     }
 
@@ -589,16 +592,20 @@ impl Area<State> {
         Outcome::Done
     }
 
-    /// Fills the members from the map saved for the source key (`saved`), else from the headers that name a field.
-    fn prefill(&self, map: &mut PartsMap) {
+    /// Fills the members from the map saved for the source key (`saved`), else from the headers that name a field. The
+    /// words of what the saved map leaves out (a field no column fills, saved before such a field was refused), for a
+    /// toast.
+    fn prefill(&self, map: &mut PartsMap) -> Option<String> {
         if matches!(map.kind, MapKind::Report(_)) {
-            return self.prefill_report(map);
+            self.prefill_report(map);
+            return None;
         }
-        let saved = self
+        let (saved, left_out) = self
             .config
             .config_dir
             .as_deref()
-            .and_then(|dir| catalog::load_column_map(dir, &map.source).ok());
+            .and_then(|dir| catalog::load_column_map(dir, &map.source).ok())
+            .unzip();
         map.saved = saved.is_some();
         for c in &mut map.columns {
             c.member = match &saved {
@@ -620,6 +627,17 @@ impl Area<State> {
             }
         }
         map.error = map.column_map().err();
+        let left_out: Vec<String> = left_out
+            .unwrap_or_default()
+            .iter()
+            .map(|e| ew_api::import::said(&e.say(), strings::rule_language()))
+            .collect();
+        (!left_out.is_empty()).then(|| {
+            strings::format(
+                key!("toast-parts-map-left-out"),
+                &[&map.source, &left_out.join("; ")],
+            )
+        })
     }
 
     /// Whether the table `input` of `path` reads as a parts table without asking: a map is saved for its source key,
@@ -766,6 +784,7 @@ impl Area<State> {
         let Some(mut map) = taken else {
             return Outcome::refused(key!("reason-no-parts-map"));
         };
+        let mut left_out = None;
         let outcome = (|| {
             // A report's kind: the members of the other kinds are dropped.
             if let Some(t) = target {
@@ -798,7 +817,7 @@ impl Area<State> {
                 if source != map.source {
                     map.source = source;
                     let had = map.columns.iter().map(|c| c.member.clone()).collect::<Vec<_>>();
-                    self.prefill(&mut map);
+                    left_out = self.prefill(&mut map);
                     // A key without a saved map keeps the members chosen so far.
                     if !map.saved {
                         for (c, m) in map.columns.iter_mut().zip(had) {
@@ -837,6 +856,9 @@ impl Area<State> {
             }
         } else {
             self.parts_map = Some(map);
+        }
+        if let Some(note) = left_out {
+            self.notify(note, false);
         }
         outcome
     }

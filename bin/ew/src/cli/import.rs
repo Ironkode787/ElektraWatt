@@ -207,10 +207,17 @@ pub(super) fn read_map_and_table(
     file: &Path,
     io: &mut Io<'_>,
 ) -> Result<(ew_api::catalog::ColumnMap, ew_api::catalog::ImportInput), i32> {
-    let map = ew_api::catalog::read_column_map(map).map_err(|e| {
+    let (map, left_out) = ew_api::catalog::read_column_map(map).map_err(|e| {
         io.error(format_args!("the column map: {}", e.said_by_default()));
         2
     })?;
+    // A map saved before a field no column fills was refused is read without that field's column.
+    for e in &left_out {
+        io.warning(format_args!(
+            "the column map: {}; its column is left out",
+            ew_api::import::said_by_default(&e.say())
+        ));
+    }
     let input = ew_api::catalog::read_input(file, &ew_api::catalog::Limits::default()).map_err(|e| {
         io.error(e.said_by_default());
         2

@@ -179,8 +179,9 @@ fn a_list_imports_into_a_project_through_its_saved_map() {
     let config = root.0.join("config");
     let saved = save_column_map(&config, "supplier-a", &map()).unwrap();
     assert_eq!(saved, config.join("imports").join("supplier-a.toml"));
-    let loaded = load_column_map(&config, "supplier-a").unwrap();
+    let (loaded, left_out) = load_column_map(&config, "supplier-a").unwrap();
     assert_eq!(loaded, map(), "the saved map reads back");
+    assert!(left_out.is_empty());
     assert!(matches!(
         catalog::map_path(&config, "../escape"),
         Err(CatalogError::SourceKey(_))

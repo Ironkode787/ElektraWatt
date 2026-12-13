@@ -94,20 +94,40 @@ pub fn column_map<'a>(
 }
 
 /// `map` when every field it names is one a column goes to ([`column_map`]).
-pub(crate) fn checked_map(map: ColumnMap) -> Result<ColumnMap, MapError> {
-    let columns = field_columns();
-    for (m, _) in map.columns() {
-        let Member::Field(f) = m else { continue };
-        let declared = ew_derive::part_fields::field(f);
-        if m.plain() || columns.contains(&f.as_str()) || declared.is_some_and(a_column_fills) {
-            continue;
-        }
-        return Err(match declared {
-            Some(_) => MapError::ReadOnlyMember(f.clone()),
-            None => MapError::UnknownMember(f.clone()),
-        });
+fn checked_map(map: ColumnMap) -> Result<ColumnMap, MapError> {
+    let unfit = map.columns().find_map(|(m, _)| unfit(m));
+    unfit.map_or(Ok(map), Err)
+}
+
+/// `map` without the fields no column goes to ([`column_map`]), and why each is left out: a map saved before such a
+/// field was refused is read, never refused for it.
+pub(crate) fn fitted_map(map: ColumnMap) -> (ColumnMap, Vec<MapError>) {
+    let left: Vec<MapError> = map.columns().filter_map(|(m, _)| unfit(m)).collect();
+    if left.is_empty() {
+        return (map, left);
     }
-    Ok(map)
+    let kept: Vec<(String, String)> = map
+        .columns()
+        .filter(|(m, _)| unfit(m).is_none())
+        .map(|(m, h)| (m.name(), h.to_owned()))
+        .collect();
+    let pairs = kept.iter().map(|(m, h)| (m.as_str(), h.as_str()));
+    // What is left out is never the maker or the part number, which the reader reads itself, so the rest is a map.
+    let fitted = ColumnMap::new(map.sheet.as_deref(), pairs).unwrap_or(map);
+    (fitted, left)
+}
+
+/// Why no column goes to the member `m` of a map: a field no part has, or one not typed as one value.
+fn unfit(m: &Member) -> Option<MapError> {
+    let Member::Field(f) = m else { return None };
+    let declared = ew_derive::part_fields::field(f);
+    if m.plain() || field_columns().contains(&f.as_str()) || declared.is_some_and(a_column_fills) {
+        return None;
+    }
+    Some(match declared {
+        Some(_) => MapError::ReadOnlyMember(f.clone()),
+        None => MapError::UnknownMember(f.clone()),
+    })
 }
 
 /// The field of a shared size `word` ([`SHARED_SIZES`]) a part of kind `kind` has (`sections.enclosure.width` of a

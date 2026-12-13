@@ -168,12 +168,14 @@ pub fn save_column_map(
 /// The largest map file read (a map names a few dozen columns).
 const MAX_MAP_BYTES: u64 = 1024 * 1024;
 
-/// Reads the map file `path`.
+/// Reads the map file `path`, without a field it names that no column goes to (a map saved before such a field was
+/// refused, `crate::parts_set::column_map`): the file is read all the same, and each field left out comes back with why,
+/// for the person to read.
 ///
 /// # Errors
 ///
 /// [`CatalogError::Io`] when it cannot be read or is larger than 1 MiB, [`CatalogError::Map`] when it is not a map.
-pub fn read_column_map(path: &Path) -> Result<ColumnMap, CatalogError> {
+pub fn read_column_map(path: &Path) -> Result<(ColumnMap, Vec<MapError>), CatalogError> {
     let name = base_name(path);
     let len = std::fs::metadata(path)
         .map_err(|e| CatalogError::Io(name.clone(), e))?
@@ -185,15 +187,19 @@ pub fn read_column_map(path: &Path) -> Result<ColumnMap, CatalogError> {
         ));
     }
     let text = std::fs::read_to_string(path).map_err(|e| CatalogError::Io(name, e))?;
-    Ok(crate::parts_set::checked_map(ColumnMap::from_toml(&text)?)?)
+    Ok(crate::parts_set::fitted_map(ColumnMap::from_toml(&text)?))
 }
 
-/// The map saved for `source_key` ([`save_column_map`]).
+/// The map saved for `source_key` ([`save_column_map`]), and the fields it named that are left out
+/// ([`read_column_map`]).
 ///
 /// # Errors
 ///
 /// As [`map_path`] and [`read_column_map`].
-pub fn load_column_map(config_dir: &Path, source_key: &str) -> Result<ColumnMap, CatalogError> {
+pub fn load_column_map(
+    config_dir: &Path,
+    source_key: &str,
+) -> Result<(ColumnMap, Vec<MapError>), CatalogError> {
     read_column_map(&map_path(config_dir, source_key)?)
 }
 

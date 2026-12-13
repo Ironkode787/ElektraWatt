@@ -151,7 +151,7 @@ fn a_maker_s_table_comes_into_parts_as_a_set_and_save_writes_my_parts() {
     // Nothing went into the project: a project takes a part when a device uses it.
     assert!(!shell.can_undo());
     // The map is saved for the source and fills the next table of it: the same parts, now the same.
-    let map =
+    let (map, _) =
         ew_api::catalog::load_column_map(&tmp.0.join("config"), "example-parts").expect("the map is saved");
     assert_eq!(map.header(&ew_api::catalog::Member::field("width")), Some("W"));
     done(
@@ -593,4 +593,44 @@ fn a_header_names_its_field_in_either_language() {
             "{locale}: {columns:?}"
         );
     }
+}
+
+/// A map saved for the source before a field no column fills was refused (the clip point on the rail) is read without
+/// that field: the table comes in through the rest of it, the column is not imported, and a toast says what was left
+/// out, in words (FT-2546).
+#[test]
+fn an_older_saved_map_naming_a_field_no_column_fills_is_read_without_it() {
+    let tmp = Tmp::new("parts-set-older-map");
+    let file = table(&tmp);
+    let imports = tmp.0.join("config").join("imports");
+    std::fs::create_dir_all(&imports).unwrap();
+    std::fs::write(
+        imports.join("example-parts.toml"),
+        "[columns]\nmanufacturer = \"Maker\"\npart_number = \"Article\"\n\"mech.rail_offset\" = \"Price\"\n",
+    )
+    .unwrap();
+    let mut shell = with_my_parts(&tmp, Mode::Headless);
+    done(
+        &mut shell,
+        "parts.import",
+        json!({"path": file.to_string_lossy()}),
+    );
+    let columns = lines_with(&shell, "column ");
+    assert!(
+        columns.contains(&"column \"Article\" \"ENC-8-10-3\" part_number".to_owned())
+            && columns.contains(&"column \"Price\" \"412.00\" -".to_owned()),
+        "{columns:?}"
+    );
+    assert!(lines_with(&shell, "refused \"").is_empty(), "the map reads");
+    let toast = common::state(&shell)["toast"]["text"]
+        .as_str()
+        .unwrap_or_default()
+        .to_owned();
+    assert!(
+        toast.starts_with("The map saved for example-parts leaves a column out: ")
+            && toast.ends_with(", so no column can fill it.")
+            && !toast.contains("mech.rail_offset"),
+        "{toast}"
+    );
+    shell.shutdown();
 }

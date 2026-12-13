@@ -920,8 +920,8 @@ fn a_cell_that_is_left_out_never_refuses_its_row_and_two_equal_cells_say_nothing
 }
 
 /// A column map naming a field no part has, or one a part has that is not typed as one value (its clip point on the
-/// rail, shown and derived), is refused when the map is made, in words, read from a file as made in the window; a map
-/// of the fields a column goes to is taken (FT-2546).
+/// rail, shown and derived), is refused when the map is made, in words; a map of the fields a column goes to is taken
+/// (FT-2546). One read from its file is taken without such a field.
 #[test]
 fn a_map_naming_a_field_no_column_fills_is_refused_when_it_is_made() {
     use ew_api::catalog::MapError;
@@ -960,18 +960,19 @@ fn a_map_naming_a_field_no_column_fills_is_refused_when_it_is_made() {
     assert!(said(&read_only, "nl-NL").ends_with(
         "wordt niet als één waarde in het blad van een artikel getypt, dus geen kolom kan het vullen"
     ));
-    // The same map read from its file.
+    // The same map read from its file, saved before such a field was refused: the file is read, without that field's
+    // column, and what is left out comes back to be said.
     let tmp = ew_testdir::Tmp::new("parts-map-read-only");
     let file = tmp.0.join("map.toml");
     std::fs::write(
         &file,
-        "[columns]\nmanufacturer = \"Maker\"\npart_number = \"Article\"\n\"mech.rail_offset\" = \"X\"\n",
+        "[columns]\nmanufacturer = \"Maker\"\npart_number = \"Article\"\n\"mech.rail_offset\" = \"X\"\n\"mech.width\" = \"W\"\n",
     )
     .expect("written");
-    assert!(matches!(
-        ew_api::catalog::read_column_map(&file),
-        Err(ew_api::catalog::CatalogError::Map(MapError::ReadOnlyMember(_)))
-    ));
+    let (map, left_out) = ew_api::catalog::read_column_map(&file).expect("an older map is read");
+    assert_eq!(left_out, [read_only]);
+    let names: Vec<String> = map.columns().map(|(m, _)| m.name()).collect();
+    assert_eq!(names, ["manufacturer", "mech.width", "part_number"]);
 }
 
 /// A row over a wire part held already, with a column of the wire's own data, is refused at that column in words that
