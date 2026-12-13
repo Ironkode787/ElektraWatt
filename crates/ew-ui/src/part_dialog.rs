@@ -678,6 +678,13 @@ fn what_follows(
                 ui.add_space(t.space_2);
                 follows_line(ui, d, true);
             }
+            // The device's added parts stay on it.
+            if !w.added.is_empty() {
+                ui.add_space(t.space_2);
+            }
+            for a in &w.added {
+                line(ui, a);
+            }
             heading(ui, key!("part-replace-layout"));
             for l in &w.layout {
                 follows_line(ui, &l.text, l.marked);

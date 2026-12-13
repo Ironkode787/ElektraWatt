@@ -49,6 +49,8 @@ pub struct ReplaceWords {
     /// Where the new part is drawn otherwise than the old: that the pages draw the device anew as the new part draws
     /// it, else that they still draw it as before and the way to draw it as the new part ([`drawing_words`]).
     pub drawing: Option<String>,
+    /// Each added part of the device that stays on it ("AUX-11, an added part, stays on -400K1.").
+    pub added: Vec<String>,
     /// What happens on the layout, a line the rail cannot make room for marked.
     pub layout: Vec<super::dialogs::FollowLine>,
     /// Whether the right side offers to take the device off its rail instead (making room moves other items, or the
@@ -217,6 +219,7 @@ impl Area<State> {
                 stands: (false, said),
                 values: Vec::new(),
                 drawing: None,
+                added: Vec::new(),
                 layout: Vec::new(),
                 crowded: false,
                 wires: Vec::new(),
@@ -300,6 +303,7 @@ impl Area<State> {
                 .drawn
                 .as_ref()
                 .map(|d| strings::render(&drawing_words(&tag, d))),
+            added: plan.added.iter().map(strings::render).collect(),
             // Each a sentence; that the rail cannot make room is a fault the layout check then reports: marked.
             layout: (plan.layout.iter())
                 .map(|t| super::dialogs::FollowLine::plain(strings::sentence(&strings::render(t))))

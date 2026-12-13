@@ -88,6 +88,9 @@ pub struct ReplacePlan {
     pub lengths: Option<crate::Text>,
     /// The component parts list's rows that go, come and change, as the part card words them.
     pub bom: (Vec<crate::Text>, Vec<crate::Text>, Vec<crate::Text>),
+    /// Each added part of the devices that stays on its device after the change, read from the preview the command
+    /// makes, one sentence each ("AUX-11, an added part, stays on -400K1"), in device order.
+    pub added: Vec<crate::Text>,
 }
 
 /// What adding a part to devices does ([`Session::add_plan`]), read from the preview `part.assign` mode `append`
@@ -301,6 +304,24 @@ impl Session {
         if !stale.is_empty() {
             wires.push(crate::package::counted(key!("replace-ways-stale"), stale.len()));
         }
+        // An added part that the device still has after the change stays on it: said, so that it is not taken for gone.
+        let added = (devices.iter())
+            .flat_map(|d| {
+                let id: Id<Device> = Id::from_uuid(*d);
+                let (was, now) = (q.devices().get(id), after.devices().get(id));
+                (was.map(|w| w.parts.clone()).unwrap_or_default().into_iter())
+                    .filter(|u| u.added.is_some())
+                    .filter(|u| now.is_some_and(|n| n.parts.iter().any(|v| v.added == u.added && v.part == u.part)))
+                    .map(|u| {
+                        text!(
+                            "replace-added-stays",
+                            ew_derive::printed_number(&q, &u.part),
+                            ew_derive::short_tag(&q, id)
+                        )
+                    })
+                    .collect::<Vec<_>>()
+            })
+            .collect();
         Some(ReplacePlan {
             command,
             values,
@@ -314,6 +335,7 @@ impl Session {
             stale,
             wires,
             bom: crate::part_editor::bom_changes(&q, &after),
+            added,
         })
     }
 

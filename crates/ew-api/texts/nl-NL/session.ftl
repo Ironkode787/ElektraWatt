@@ -323,6 +323,7 @@ replace-ways-stale = { $count ->
        *[many] De lopen van { $n } draden kloppen niet meer waar iets verschuift: Routeren geeft nieuwe.
     }
 replace-lengths-approximate = De draadmeters van de lijsten zijn bij benadering tot Routeren de lopen opnieuw legt.
+replace-added-stays = { $p0 }, een toegevoegd artikel, blijft op { $p1 }.
 part-bom-cell = { $p0 } { $p1 }
 part-bom-between = {" · "}
 part-bom-change = { $p0 }: { $p1 } → { $p2 }

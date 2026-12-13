@@ -342,6 +342,7 @@ replace-ways-stale = { $count ->
        *[many] The ways of { $n } wires no longer hold where items move: Route gives them new ones.
     }
 replace-lengths-approximate = The wire metres of the lists are approximate until Route lays the ways again.
+replace-added-stays = { $p0 }, an added part, stays on { $p1 }.
 part-bom-cell = { $p0 } { $p1 }
 part-bom-between = {" · "}
 part-bom-change = { $p0 }: { $p1 } → { $p2 }

@@ -683,7 +683,8 @@ recently used parts are scopes beside All, In this project and My parts.
    through it; it goes only with its pin, which the outcome then says.
    **A part of another kind** for a device's own part keeps its reason, and the right side offers **Add it to -Q1
    instead** (the same `part.assign` mode `append`): an auxiliary block is added, never put in the main switch's
-   place by mistake.
+   place by mistake. **An added part** of the device that the change leaves on it is a line of its own ("AUX-11, an
+   added part, stays on -400K1"), read from the preview.
 2. **On the layout,** for each placement of the devices: that nothing moves ("It stands where -102F1 stands"), or
    what does. A terminal has no placement of its own: it stands on the plate through its strip, so the placement of
    its strip is its place, and the items on that rail that move when the strip grows are named (Replace in this
