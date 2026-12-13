@@ -48,16 +48,14 @@ fn a_script_writes_the_package_and_the_toast_names_it() {
     s.shutdown();
 }
 
-/// The dialog on a copy whose -X1031 turned half round after its wires were laid: what goes in, each row ticked; the
-/// check names the way that no longer holds first, as an error; its fix closes the dialog and opens Route's card; the
-/// draft's revision line; a file that exists is asked about before it is replaced.
 /// A package whose drawings cannot be written (a new project whose one page is a list without rows yet, which no
-/// output prints) fails with why in the window's language: the member's export's words, never its English.
+/// output prints) fails with why in the window's language: the member's export's words, never its English, with no
+/// hint at the folder, which is not the cause; the toast in the failure's tone.
 #[test]
 fn a_member_that_fails_says_why_in_the_windows_language() {
-    for (language, why) in [
-        ("en", "there is no page to write"),
-        ("nl", "er is geen pagina om te schrijven"),
+    for (language, said) in [
+        ("en", "Export failed: there is no page to write."),
+        ("nl", "Exporteren mislukt: er is geen pagina om te schrijven."),
     ] {
         let tmp = Tmp::new("package-member-failed");
         let mut s = tmp.new_project_in(Mode::Headless, &[]);
@@ -75,12 +73,18 @@ fn a_member_that_fails_says_why_in_the_windows_language() {
         done(&mut s, "view.language", json!({ "value": language }));
         let out = tmp.0.join("workshop.zip");
         let message = common::failed(&mut s, "package.export", json!({ "path": out.to_string_lossy() }));
-        assert!(message.contains(&format!(": {why};")), "{language}: {message}");
+        assert_eq!(message, said, "{language}");
+        let toast = s.toast().cloned().expect("a toast");
+        assert_eq!(toast.text, said);
+        assert_eq!(toast.tone(), ew_viewmodel::notifications::NoteTone::Error);
         assert!(!out.exists());
         s.shutdown();
     }
 }
 
+/// The dialog on a copy whose -X1031 turned half round after its wires were laid: what goes in, each row ticked; the
+/// check names the way that no longer holds first, as an error; its fix closes the dialog and opens Route's card; the
+/// draft's revision line; a file that exists is asked about before it is replaced.
 #[test]
 fn the_dialog_lists_a_stale_way_first_and_its_fix_opens_route() {
     let tmp = Tmp::new("package-dialog");

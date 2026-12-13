@@ -941,6 +941,8 @@ impl Frame {
         };
         entry.handle = None;
         let same_session = current.is_some_and(|(epoch, _)| epoch == entry.epoch);
+        // A failure shows in the failure's tone; a cancel is no failure.
+        let tone = matches!(end, JobEnd::Failed(_) | JobEnd::Panicked).then_some(NoteTone::Error);
         let (status, text, action, outcome) = match end {
             JobEnd::Done(done) => {
                 let kib = done.bytes.div_ceil(1024);
@@ -1026,7 +1028,11 @@ impl Frame {
                 )
             }
             JobEnd::Failed(cause) => {
-                let text = strings::format(key!("toast-export-failed"), &[&cause]);
+                // The text ends its own sentence: a cause's closing full stop would double it.
+                let text = strings::format(
+                    key!("toast-export-failed"),
+                    &[cause.strip_suffix('.').unwrap_or(&cause)],
+                );
                 (
                     JobStatus::Failed(cause),
                     text.clone(),
@@ -1059,7 +1065,11 @@ impl Frame {
             entry.unseen_failure = Some(text.clone());
         }
         let offers = action.unwrap_or([None, None]);
-        self.notes.push(Note::new("export", text).offering(offers));
+        let note = Note::new("export", text).offering(offers);
+        self.notes.push(match tone {
+            Some(tone) => note.toned(tone),
+            None => note,
+        });
         if let Some(m) = marker {
             self.markers.push(m);
         }

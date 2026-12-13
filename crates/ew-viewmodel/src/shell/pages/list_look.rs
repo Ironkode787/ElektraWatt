@@ -263,7 +263,7 @@ impl Area<State> {
         let block = block.to_string();
         let file = match list_output(&q, &RowExport::Report, Some(&block), &format) {
             Ok(f) => f,
-            Err(e) => return failed(key!("error-export"), &[&e.to_string()]),
+            Err(e) => return failed(key!("error-export"), &[&strings::render(&ew_api::output::rows_refusal(&e))]),
         };
         let bytes = match file.output {
             RowsOutput::Csv(text) => text.into_bytes(),

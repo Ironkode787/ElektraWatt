@@ -46,6 +46,12 @@ fn kind_text(kind: &str, words: bool) -> Option<Text> {
     ))
 }
 
+/// The name of the list kind `kind` (its word) by key, which a reader words in his language; `None` for a kind without
+/// a name.
+pub fn kind_word(kind: &str) -> Option<Text> {
+    kind_text(kind, false)
+}
+
 /// The name of the list kind `kind` (its word) in the shipped language `tag` (`nl-NL`; en-GB where it has none), as
 /// the window offers it; `None` for a kind without a name.
 pub fn kind_name(kind: &str, tag: &str) -> Option<String> {

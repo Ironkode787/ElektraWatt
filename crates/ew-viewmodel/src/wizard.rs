@@ -2006,7 +2006,7 @@ impl Wizard {
                 pages: PageSelection::Folios(vec![self.preview_folio()]),
                 ..ExportOptions::default()
             })
-            .map_err(|e| e.to_string())
+            .map_err(|e| strings::render(&ew_api::output::output_refusal(&e)))
     }
 }
 

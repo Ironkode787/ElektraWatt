@@ -524,29 +524,15 @@ pub fn sibling_of(target: &Path, name: &str) -> PathBuf {
     target.with_file_name(format!(".{name}.ew-part"))
 }
 
-/// The cause text of an I/O error met reading a file the person named: a missing file is said as one, any other kind
-/// as [`io_cause`] says it (whose missing folder is the cause of a write).
+/// The cause text of an I/O error met reading a file the person named, in the window's language
+/// ([`ew_api::output::read_cause`]).
 pub(crate) fn read_cause(e: &std::io::Error) -> String {
-    if e.kind() == std::io::ErrorKind::NotFound {
-        return strings::text(key!("job-cause-no-file")).to_owned();
-    }
-    io_cause(e)
+    strings::render(&ew_api::output::read_cause(e))
 }
 
-/// The cause text of an I/O error: a fixed English text by its kind (a file in use on Windows has its own), never a
-/// path.
+/// The cause text of an I/O error in the window's language ([`ew_api::output::io_cause`]), never a path.
 pub(crate) fn io_cause(e: &std::io::Error) -> String {
-    // ERROR_SHARING_VIOLATION: another program holds the file open (a PDF viewer).
-    if cfg!(windows) && e.raw_os_error() == Some(32) {
-        return strings::text(key!("job-cause-in-use")).to_owned();
-    }
-    match e.kind() {
-        std::io::ErrorKind::NotFound => strings::text(key!("job-cause-no-folder")).to_owned(),
-        std::io::ErrorKind::PermissionDenied => strings::text(key!("job-cause-denied")).to_owned(),
-        std::io::ErrorKind::StorageFull => strings::text(key!("job-cause-full")).to_owned(),
-        std::io::ErrorKind::InvalidInput => strings::text(key!("job-cause-file-name")).to_owned(),
-        kind => kind.to_string(),
-    }
+    strings::render(&ew_api::output::io_cause(e))
 }
 
 /// The pages a job's body produced, and their kinds.
@@ -562,7 +548,7 @@ fn export_body(
     hooks: &TestHooks,
 ) -> Result<ExportDone, JobError> {
     let (bytes, (pages, kinds)) = produce(ctl)?;
-    let failed = |e: std::io::Error| JobError::Failed(io_cause(&e));
+    let failed = |e: std::io::Error| write_failed(&e);
     // Dropped before its commit (a cancel, a failure, a panic's unwinding), the staged file removes the sibling.
     let staged = Staged::write(
         sibling.to_path_buf(),
@@ -579,6 +565,18 @@ fn export_body(
         pages,
         kinds,
         bytes: bytes.len(),
+    })
+}
+
+/// The failure of an export job's write: why, in the window's language, and where the folder or another program may
+/// be the cause (access denied, the file in use, a kind without words of its own) the hint to look at them. A missing
+/// folder, a full disk and a file name the system refuses say their cause whole.
+fn write_failed(e: &std::io::Error) -> JobError {
+    use std::io::ErrorKind as K;
+    let cause = io_cause(e);
+    JobError::Failed(match e.kind() {
+        K::NotFound | K::StorageFull | K::InvalidInput => cause,
+        _ => strings::format(key!("job-cause-check-folder"), &[&cause]),
     })
 }
 
@@ -601,11 +599,11 @@ fn dxf_body(job: DxfExportJob, ctl: &JobCtl, dir: &Path, hooks: &TestHooks) -> R
     // A test fault (a debug build only): a panic before the folder is touched.
     hooks.fault("sibling");
     ctl.checkpoint(RENAME)?;
-    write_file_set(dir, &DXF_SET_EXTENSIONS, &files).map_err(|e| {
-        JobError::Failed(match e {
-            FileSetError::Foreign(name) => strings::format(key!("reason-export-dxf-folder"), &[&name]),
-            FileSetError::Io { error, .. } => io_cause(&error),
-        })
+    write_file_set(dir, &DXF_SET_EXTENSIONS, &files).map_err(|e| match e {
+        FileSetError::Foreign(name) => {
+            JobError::Failed(strings::format(key!("reason-export-dxf-folder"), &[&name]))
+        }
+        FileSetError::Io { error, .. } => write_failed(&error),
     })?;
     Ok(ExportDone {
         pages: set.files.len(),

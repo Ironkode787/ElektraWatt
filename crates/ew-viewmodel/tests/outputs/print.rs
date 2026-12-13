@@ -309,8 +309,12 @@ fn print_send_hands_the_set_to_the_window_and_each_end_has_one_toast() {
         done(&mut s, "file.print", json!({"range": "current"}));
         done(&mut s, "print.send", json!({}));
         let _ = s.take_print_request().expect("a request");
+        // A failure in the failure's tone, as a failed export.
+        let failed = matches!(end, PrintEnd::Failed(_));
         s.print_done(end);
         assert_eq!(s.toast().map(|t| t.text.as_str()), Some(text));
+        let tone = s.toast().map(ew_viewmodel::notifications::Notification::tone);
+        assert_eq!(tone == Some(ew_viewmodel::notifications::NoteTone::Error), failed, "{text}");
     }
     let before = toasts(&s);
     done(&mut s, "file.print", json!({"range": "current"}));

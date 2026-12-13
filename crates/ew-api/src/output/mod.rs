@@ -84,7 +84,9 @@ mod raster;
 // Why an export, an archive or a workbook was not written, in a window's words.
 mod refusal;
 pub(crate) use refusal::archive_name_why;
-pub use refusal::{output_refusal, xlsx_refusal, zip_refusal};
+pub use refusal::{
+    io_cause, output_refusal, read_cause, rework_refusal, rows_refusal, xlsx_refusal, zip_refusal,
+};
 pub(crate) mod rows;
 // Page digests and the page change status.
 mod revisions;

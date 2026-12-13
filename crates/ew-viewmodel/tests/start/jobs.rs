@@ -266,18 +266,19 @@ fn a_second_export_while_one_runs_is_refused() {
     s.shutdown();
 }
 
+/// A missing folder is said as the cause, whole: no hint to check a folder that is not there. The toast shows in the
+/// failure's tone.
 #[test]
-fn a_target_in_a_missing_folder_fails_with_the_cause_and_the_remedy() {
+fn a_target_in_a_missing_folder_fails_with_the_cause() {
     let tmp = Tmp::new("jb5-missing");
     let mut s = small(&tmp, Mode::Headless);
     let target = tmp.0.join("missing").join("out.pdf");
     let message = failed(&mut s, "file.export_pdf", json!({"path": path_text(&target)}));
-    assert_eq!(
-        message,
-        "Export failed: the folder does not exist; check that the folder is writable and the file is not open in \
-         another program."
-    );
+    assert_eq!(message, "Export failed: the folder does not exist.");
     assert!(!message.contains(&*path_text(&tmp.0)), "no path");
+    let toast = s.toast().cloned().expect("a toast");
+    assert_eq!(toast.text, message);
+    assert_eq!(toast.tone(), ew_viewmodel::notifications::NoteTone::Error);
     done(&mut s, "jobs.show", json!({}));
     let d = s.describe();
     assert!(
@@ -300,7 +301,12 @@ fn a_failed_rename_removes_the_sibling() {
         "file.export_pdf",
         json!({"path": path_text(&target), "replace": true}),
     );
+    // A write the folder refuses: the cause, and the hint to look at the folder and at other programs.
     assert!(message.starts_with("Export failed: "), "{message}");
+    assert!(
+        message.ends_with("; check that the folder is writable and the file is not open in another program."),
+        "{message}"
+    );
     assert!(!message.contains(&*path_text(&tmp.0)), "no path: {message}");
     assert!(!sibling(&target).exists(), "the failure removed the sibling");
     assert!(target.join("inside").is_dir(), "the folder is untouched");
@@ -584,8 +590,7 @@ fn wait_jobs_returns_the_unseen_failed_cancelled_and_panicked_ends() {
         "file.export_pdf",
         json!({"path": path_text(&missing), "wait": false}),
     );
-    let failed_text = "Export failed: the folder does not exist; check that the folder is writable and the file is \
-                       not open in another program.";
+    let failed_text = "Export failed: the folder does not exist.";
     assert_eq!(s.wait_jobs(), vec![failed_text.to_owned()]);
     // Cancelled: held, cancelled, released; the end is taken by `wait_jobs` again.
     let gate = Gate::new();
@@ -713,8 +718,7 @@ fn a_wait_after_a_poll_took_the_end_still_sees_it() {
 /// and the same exit status. A second `jobs.wait {}` then chooses A and sees its failure.
 #[test]
 fn jobs_wait_chooses_the_newest_job_no_step_waited_for_whatever_the_polls_took() {
-    let failed_text = "Export failed: the folder does not exist; check that the folder is writable and the file is \
-                       not open in another program.";
+    let failed_text = "Export failed: the folder does not exist.";
     for polled in [true, false] {
         let tmp = Tmp::new(if polled { "r2-1-polled" } else { "r2-1-running" });
         let mut s = small(&tmp, Mode::Headless);

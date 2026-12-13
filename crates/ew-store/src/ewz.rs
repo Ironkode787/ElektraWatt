@@ -363,8 +363,8 @@ pub enum PackError {
         /// The error.
         error: io::Error,
     },
-    /// The archive would not be one the reader opens (it says why): too many entries, a name, a bound.
-    Refused(String),
+    /// The archive would not be one the reader opens: too many entries, a name, a bound.
+    Refused(PackRefusal),
     /// A listed file's bytes are not those the store loaded: it changed on disk since the project was opened
     /// ([`pack_as_found`]).
     ChangedSinceOpen {
@@ -391,6 +391,32 @@ impl fmt::Display for PackError {
 
 impl std::error::Error for PackError {}
 
+/// Why the archive would not be one the reader opens ([`PackError::Refused`]).
+#[derive(Debug)]
+pub enum PackRefusal {
+    /// More entries than an `.ewz` holds ([`MAX_ENTRIES`]): how many.
+    TooManyEntries(usize),
+    /// A git file of a name the archive does not hold.
+    NotAGitFile(String),
+    /// The container refuses a name or a size.
+    Zip(ZipError),
+    /// The reader refuses the written archive.
+    Read(Box<EwzError>),
+}
+
+impl fmt::Display for PackRefusal {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            PackRefusal::TooManyEntries(count) => {
+                write!(f, "it has {count} entries, more than the {MAX_ENTRIES} an .ewz holds")
+            }
+            PackRefusal::NotAGitFile(name) => write!(f, "`{name}` is not a git file"),
+            PackRefusal::Zip(e) => e.fmt(f),
+            PackRefusal::Read(e) => e.fmt(f),
+        }
+    }
+}
+
 /// An `.ewz` packed from a store ([`pack_store`]).
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Packed {
@@ -416,12 +442,10 @@ pub fn pack(
 ) -> Result<Vec<u8>, PackError> {
     let count = 2 + files.len() + git.len();
     if count > MAX_ENTRIES {
-        return Err(PackError::Refused(format!(
-            "it has {count} entries, more than the {MAX_ENTRIES} an .ewz holds"
-        )));
+        return Err(PackError::Refused(PackRefusal::TooManyEntries(count)));
     }
     if let Some(name) = git.keys().find(|n| !GIT_FILES.contains(&n.as_str())) {
-        return Err(PackError::Refused(format!("`{name}` is not a git file")));
+        return Err(PackError::Refused(PackRefusal::NotAGitFile(name.clone())));
     }
     let mut rest: BTreeMap<&str, &[u8]> = files.iter().map(|(p, d)| (p.as_str(), d.as_slice())).collect();
     for (name, data) in git {
@@ -432,8 +456,8 @@ pub fn pack(
         (MANIFEST, Method::Deflated, manifest_bytes),
     ];
     list.extend(rest.into_iter().map(|(p, d)| (p, Method::Deflated, d)));
-    let bytes = zip::write(&list).map_err(|e| PackError::Refused(e.to_string()))?;
-    read(&bytes).map_err(|e| PackError::Refused(e.to_string()))?;
+    let bytes = zip::write(&list).map_err(|e| PackError::Refused(PackRefusal::Zip(e)))?;
+    read(&bytes).map_err(|e| PackError::Refused(PackRefusal::Read(Box::new(e))))?;
     Ok(bytes)
 }
 

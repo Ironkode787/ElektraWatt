@@ -281,7 +281,7 @@ toast-open = Open
 # Open of an export that wrote several files: $p0 the file it opens.
 toast-open-file = Open { $p0 }
 toast-export-cancelled = Export cancelled; no file written.
-toast-export-failed = Export failed: { $p0 }; check that the folder is writable and the file is not open in another program.
+toast-export-failed = Export failed: { $p0 }.
 toast-export-internal = Export failed: an internal error.
 toast-recovered = { $p0 ->
         [one] Recovered 1 change; save to keep it
@@ -309,13 +309,8 @@ toast-print-fallback-viewer = Printing could not start, so { $p0 } opened in you
 toast-print-failed = Printing failed: { $p0 }. Export a PDF and print it from your PDF viewer.
 toast-print-cancel-late-printer = The printer already had { $p0 } when you cancelled; cancel it in the system's print queue.
 toast-print-cancel-late-viewer = { $p0 } was already open in your PDF viewer when you cancelled; close it there.
-job-cause-in-use = the file is in use
-job-cause-no-folder = the folder does not exist
-job-cause-no-file = the file does not exist
-job-cause-denied = access to the folder or the file was denied
-job-cause-full = the disk is full
-job-cause-file-name = a file's name, made from the project's codes, holds a / or a \ or another character a file name cannot hold
 job-cause-internal = an internal error
+job-cause-check-folder = { $p0 }; check that the folder is writable and the file is not open in another program
 job-phase-building = building pages
 job-phase-drawing = drawing pages
 job-phase-writing = writing the file

@@ -344,8 +344,7 @@ fn an_export_that_did_not_wait_and_failed_exits_1_with_its_notification() {
         let stderr = String::from_utf8(out.stderr.clone()).unwrap();
         assert_eq!(
             stderr.trim_end(),
-            "error: Export failed: the folder does not exist; check that the folder is writable and the file is not \
-             open in another program."
+            "error: Export failed: the folder does not exist."
         );
         let lines = steps_of(&out);
         assert_eq!(lines.len(), 2);

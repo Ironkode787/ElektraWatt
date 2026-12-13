@@ -578,7 +578,7 @@ pub fn read_user(dir: &Path) -> Result<Option<Keymap>, UserFileError> {
     let bytes = match std::fs::read(dir.join(USER_FILE)) {
         Ok(bytes) => bytes,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-        Err(e) => return Err(UserFileError::Read(e.to_string())),
+        Err(e) => return Err(UserFileError::Read(crate::jobs::read_cause(&e))),
     };
     let text = std::str::from_utf8(&bytes)
         .map_err(|_| UserFileError::Invalid(strings::text(key!("keymap-error-toml")).to_owned()))?;

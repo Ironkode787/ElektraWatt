@@ -732,6 +732,176 @@ fn every_kind_of_failure_of_an_export_reads_in_each_language() {
     );
 }
 
+/// Every kind of a list's, a rework list's, an `.ewz` export's and a file's failure has a sentence by key in each
+/// language, as [`every_kind_of_failure_of_an_export_reads_in_each_language`] walks an export's: one sample per kind,
+/// matches with no wildcard, each sentence filled, English and Dutch apart and neither the `Display` English. No
+/// sentence names a folder: an archive and a file by their names alone.
+#[test]
+fn every_kind_of_failure_of_a_list_a_rework_and_an_ewz_reads_in_each_language() {
+    use ew_api::output::{RowsError as R, io_cause, read_cause, rework_refusal, rows_refusal};
+    use ew_api::{ArchiveOpenError as A, ExportEwzError as E, ReworkError as W};
+    use ew_store::GenerationError as G;
+    use ew_store::archive::ArchiveError;
+    use ew_store::ewz::{EwzError, PackError as P, PackRefusal as PR};
+    use std::io::{Error, ErrorKind as K};
+    use std::path::PathBuf;
+    let folder = PathBuf::from("the-folder");
+    let rows = [
+        R::NoBlock("wire_list"),
+        R::UnknownBlock("977".into()),
+        R::AmbiguousBlock("960".into(), vec!["a".into(), "b".into()]),
+        R::WrongKind {
+            block: "960".into(),
+            kind: "cable_list".into(),
+            want: "wire_list",
+        },
+        R::NotDerived {
+            kind: "wire_list".into(),
+            why: ew_reports::NotDerived::Unsupported("sql".into()),
+        },
+        R::NotDerived {
+            kind: "wire_list".into(),
+            why: ew_reports::NotDerived::Cycle("pages".into()),
+        },
+        R::NoKindRows("terminal_diagram".into()),
+        R::UnknownStrip("-X9".into(), vec!["-X1".into(), "-X2".into()]),
+        R::UnknownStrip("-X9".into(), Vec::new()),
+        R::AmbiguousStrip("-X1".into(), vec!["=A1-X1".into(), "=A2-X1".into()]),
+        R::NoPages("960".into()),
+        R::KindAndBlock,
+        R::KindPages,
+        R::UnknownKind("device_lists".into(), vec!["device_list".into()]),
+        R::KindOneStrip,
+        R::Xlsx(ew_reports::xlsx::XlsxError::NoBaseDigest("devices".into())),
+    ];
+    for e in &rows {
+        match e {
+            R::NoBlock(_)
+            | R::UnknownBlock(_)
+            | R::AmbiguousBlock(..)
+            | R::WrongKind { .. }
+            | R::NotDerived { .. }
+            | R::NoKindRows(_)
+            | R::UnknownStrip(..)
+            | R::AmbiguousStrip(..)
+            | R::NoPages(_)
+            | R::KindAndBlock
+            | R::KindPages
+            | R::UnknownKind(..)
+            | R::KindOneStrip
+            | R::Xlsx(_) => {}
+        }
+    }
+    let opens = || {
+        [
+            A::Io(Error::from(K::PermissionDenied)),
+            A::TooLarge { len: 3 << 30 },
+            A::Archive(ArchiveError::Layout("x".into())),
+            A::Description,
+            A::Open(ew_api::OpenError::NotADirectory(folder.join("project"))),
+        ]
+    };
+    for e in &opens() {
+        match e {
+            A::Io(_) | A::TooLarge { .. } | A::Archive(_) | A::Description | A::Open(_) => {}
+        }
+    }
+    let mut reworks = vec![
+        W::NoRelease,
+        W::NotAFileName { label: "V1.0".into() },
+        W::NoArchive {
+            label: "V1.0".into(),
+            name: "V1.0.ewa".into(),
+            root: folder.clone(),
+        },
+        W::OtherArchive {
+            label: "V1.0".into(),
+            path: folder.join("V1.0.ewa"),
+        },
+    ];
+    reworks.extend(opens().into_iter().map(W::Open));
+    for e in &reworks {
+        match e {
+            W::NoRelease | W::NotReleased(_) | W::NotAFileName { .. } | W::NoArchive { .. } | W::OtherArchive { .. } => {}
+            W::Open(_) => {}
+        }
+    }
+    let unreadable = || Error::from(K::PermissionDenied);
+    let ewzs = [
+        E::NoProject,
+        E::Pack(P::Generation(G::NoManifest)),
+        E::Pack(P::Generation(G::Incomplete)),
+        E::Pack(P::Generation(G::Changed {
+            path: "pages/p1.jsonl".into(),
+        })),
+        E::Pack(P::Generation(G::Pending {
+            path: "pages/p1.jsonl".into(),
+        })),
+        E::Pack(P::Generation(G::Io {
+            path: folder.join("manifest.json"),
+            error: unreadable(),
+        })),
+        E::Pack(P::Io {
+            path: folder.join(".gitattributes"),
+            error: unreadable(),
+        }),
+        E::Pack(P::ChangedSinceOpen {
+            path: "pages/p1.jsonl".into(),
+        }),
+        E::Pack(P::Refused(PR::TooManyEntries(70_000))),
+        E::Pack(P::Refused(PR::NotAGitFile(".gitmodules".into()))),
+        E::Pack(P::Refused(PR::Zip(ew_zip::ZipError::TooLarge))),
+        E::Pack(P::Refused(PR::Read(Box::new(EwzError::NoMimetype)))),
+    ];
+    for e in &ewzs {
+        match e {
+            E::NoProject
+            | E::Pack(
+                P::Generation(G::NoManifest | G::Incomplete | G::Changed { .. } | G::Pending { .. } | G::Io { .. })
+                | P::Io { .. }
+                | P::ChangedSinceOpen { .. }
+                | P::Refused(PR::TooManyEntries(_) | PR::NotAGitFile(_) | PR::Zip(_) | PR::Read(_)),
+            ) => {}
+        }
+    }
+    let files = [K::NotFound, K::PermissionDenied, K::StorageFull, K::InvalidInput, K::TimedOut]
+        .map(|k| (Error::new(k, folder.join("x.pdf").display().to_string()), k));
+    let cat = ew_api::catalogue();
+    let said = rows
+        .iter()
+        .map(|e| (rows_refusal(e), e.to_string()))
+        .chain(reworks.iter().map(|e| (rework_refusal(e), e.to_string())))
+        .chain(ewzs.iter().map(|e| (ew_api::export_ewz_refusal(e), e.to_string())))
+        .chain(files.iter().flat_map(|(e, k)| [(io_cause(e), k.to_string()), (read_cause(e), k.to_string())]));
+    for (text, english) in said {
+        let (en, nl) = (
+            cat.text_or_english(&text, "en-GB"),
+            cat.text_or_english(&text, "nl-NL"),
+        );
+        assert_ne!(en, nl, "{english}");
+        for words in [&en, &nl] {
+            assert_ne!(*words, english);
+            assert!(!words.contains('{') && !words.contains('?'), "{words}");
+            assert!(!words.contains("the-folder"), "{words}");
+        }
+    }
+    // A list by its kind's name, in the reader's language; a reason of the reports in this sentence's words.
+    let cycle = rows_refusal(&R::NotDerived {
+        kind: "wire_list".into(),
+        why: ew_reports::NotDerived::Cycle("pages".into()),
+    });
+    assert_eq!(
+        cat.text_or_english(&cycle, "nl-NL"),
+        "de lijst “Draadlijst” hangt af van haar eigen pagina's, dus haar rijen worden niet gemaakt"
+    );
+    // The archive the person chose, by its name.
+    let other = rework_refusal(&W::OtherArchive {
+        label: "V1.0".into(),
+        path: folder.join("V1.0.ewa"),
+    });
+    assert!(cat.text_or_english(&other, "en-GB").starts_with("V1.0.ewa is not the archive of V1.0"));
+}
+
 /// Section 1 on A5 with the fit prints the six pages on A5 landscape sheets, each stamped
 /// "scaled 70 %" (min(210/297, 148/210)); each page's content is the export page's list item for
 /// item and its overlay is the stamp alone; read back, every page is 210 × 148 mm and prints its stamp once; the set

@@ -391,8 +391,8 @@ fn record_wire(shell: &mut ShellModel) {
 }
 
 /// A `keymap.toml` that is there but cannot be read (here a directory, which
-/// no platform reads as a file: an error other than NotFound) is not treated as absent: the banner names the read
-/// error, the preset applies, the file is neither copied aside nor written over by the editor's next edit.
+/// no platform reads as a file: an error other than NotFound) is not treated as absent: the banner says why in words,
+/// the preset applies, the file is neither copied aside nor written over by the editor's next edit.
 #[test]
 fn an_unreadable_user_keymap_is_reported_and_kept() {
     let tmp = Tmp::new("keymap-unread");
@@ -400,7 +400,8 @@ fn an_unreadable_user_keymap_is_reported_and_kept() {
     let file = dir.join(keymap::USER_FILE);
     std::fs::create_dir_all(&file).unwrap();
     std::fs::write(file.join("inside"), "kept").unwrap();
-    let error = std::fs::read(&file).unwrap_err().to_string();
+    // The read error in words, by its kind: never the system's text.
+    let error = ew_viewmodel::strings::render(&ew_api::output::read_cause(&std::fs::read(&file).unwrap_err()));
     let mut shell = shell_in(&dir);
     assert_eq!(
         shell.banner(),

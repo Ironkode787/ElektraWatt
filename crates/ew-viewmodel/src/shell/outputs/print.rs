@@ -479,6 +479,7 @@ impl Area<State> {
                 .is_some_and(|c| c.load(std::sync::atomic::Ordering::Relaxed));
             self.jobs.entries.remove(i);
         }
+        let failed = matches!(end, PrintEnd::Failed(_));
         let text = match end {
             // A way that hands a file over cannot take it back; a Cancel that came too late says
             // where the print went instead of telling it as done.
@@ -502,7 +503,13 @@ impl Area<State> {
             }
             PrintEnd::Unavailable => strings::text(key!("print-unavailable")).to_owned(),
         };
-        self.notes.push(crate::notifications::Note::new("print", text));
+        let note = crate::notifications::Note::new("print", text);
+        // A failure shows in the failure's tone, as a failed export does.
+        self.notes.push(if failed {
+            note.toned(crate::notifications::NoteTone::Error)
+        } else {
+            note
+        });
     }
 
     /// Cancels the running build and forgets the built set (the dialog closes).
@@ -703,10 +710,9 @@ impl Area<State> {
             Ok(None) => None,
             Ok(Some(name)) => match Paper::parse(name) {
                 Ok(paper) => Some(paper),
-                Err(e) => {
-                    return Outcome::Failed {
-                        message: e.to_string(),
-                    };
+                Err(ew_api::output::print::PrintError::UnknownPaper(name)) => {
+                    let names: Vec<&str> = Paper::ALL.iter().map(|p| p.name()).collect();
+                    return failed(key!("error-unknown-paper"), &[&name, &names.join(", ")]);
                 }
             },
         };

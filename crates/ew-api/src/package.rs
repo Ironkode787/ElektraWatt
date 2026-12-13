@@ -1016,7 +1016,7 @@ impl PackageJob {
                 None,
                 &ListFormat::Xlsx(date),
             )
-            .map_err(|e| PackageError::unworded(&e))?;
+            .map_err(|e| PackageError::member(crate::output::rows_refusal(&e), &e))?;
             let RowsOutput::Xlsx(bytes) = file.output else {
                 continue;
             };
@@ -1091,7 +1091,9 @@ impl PackageJob {
         {
             checkpoint("rework")?;
             let base = crate::ReworkBase::File(archive.clone());
-            let rework = s.rework(&base).map_err(|e| PackageError::unworded(&e))?;
+            let rework = s
+                .rework(&base)
+                .map_err(|e| PackageError::member(crate::output::rework_refusal(&e), &e))?;
             let rows: usize = rework.counts.iter().map(|(_, n)| n).sum();
             let folder = PackageMember::Rework.folder(lang.as_ref()).unwrap_or_default();
             let name = words(&text!("package-rework-file", drawing_stem(&q), since.clone()));
@@ -1155,12 +1157,11 @@ impl PackageJob {
     }
 }
 
-/// The label files' failure: a workbook the writer refuses in its words; a rework list that could not be made in its
-/// English (the window words a [`crate::ReworkError`] apart, in Rework list…).
+/// The label files' failure in words: a workbook the writer refuses, or a rework list that could not be made.
 fn label_failure(e: &crate::LabelError) -> PackageError {
     match e {
         crate::LabelError::Xlsx(x) => PackageError::member(crate::output::xlsx_refusal(x), e),
-        crate::LabelError::Rework(_) => PackageError::unworded(e),
+        crate::LabelError::Rework(r) => PackageError::member(crate::output::rework_refusal(r), e),
     }
 }
 

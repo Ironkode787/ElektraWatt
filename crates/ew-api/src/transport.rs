@@ -107,6 +107,32 @@ pub fn ewz_refusal(e: &ewz::EwzError) -> crate::Text {
     }
 }
 
+/// Why the project was not packed into an `.ewz`, in words: a file of the project by its path in the project, a file
+/// that could not be read by why ([`crate::output::read_cause`]), an archive the reader would refuse as an `.ewz` is
+/// refused ([`ewz_refusal`]).
+pub fn export_ewz_refusal(e: &ExportEwzError) -> crate::Text {
+    use ew_store::GenerationError as G;
+    use ewz::{PackError as P, PackRefusal as R};
+    match e {
+        ExportEwzError::NoProject | ExportEwzError::Pack(P::Generation(G::NoManifest)) => text!("ewz-pack-unsaved"),
+        ExportEwzError::Pack(P::Generation(G::Incomplete)) => text!("ewz-pack-incomplete"),
+        ExportEwzError::Pack(P::Generation(G::Changed { path })) => text!("ewz-pack-changed", path.clone()),
+        ExportEwzError::Pack(P::ChangedSinceOpen { path }) => text!("ewz-pack-changed-since-open", path.clone()),
+        ExportEwzError::Pack(P::Generation(G::Pending { .. })) => text!("ewz-pack-merged"),
+        ExportEwzError::Pack(P::Generation(G::Io { error, .. }) | P::Io { error, .. }) => {
+            text!("ewz-pack-unreadable", crate::output::read_cause(error))
+        }
+        ExportEwzError::Pack(P::Refused(R::TooManyEntries(count))) => text!(
+            "ewz-pack-too-many",
+            crate::TextArg::Count(*count as u64),
+            crate::TextArg::Count(ewz::MAX_ENTRIES as u64)
+        ),
+        ExportEwzError::Pack(P::Refused(R::NotAGitFile(name))) => text!("ewz-pack-not-git", name.clone()),
+        ExportEwzError::Pack(P::Refused(R::Zip(z))) => crate::output::zip_refusal(z),
+        ExportEwzError::Pack(P::Refused(R::Read(r))) => ewz_refusal(r),
+    }
+}
+
 /// Why an extract of an `.ewz` did not happen, in words: the folder or the file it names by its name, never its path.
 /// The one extract that leaves something behind ([`ewz::ExtractError::NotDurable`]) says so.
 pub fn extract_refusal(e: &ewz::ExtractError) -> crate::Text {

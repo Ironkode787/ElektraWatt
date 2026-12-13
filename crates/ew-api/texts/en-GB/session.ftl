@@ -1015,6 +1015,21 @@ output-unknown-folio = no page has the folio “{ $p0 }”
 output-same-file = the folios “{ $p0 }” and “{ $p1 }” would both be written to the file “{ $p2 }”
 output-cancelled = the export was cancelled
 output-raster = the page could not be drawn as a picture
+job-cause-in-use = the file is in use
+job-cause-no-folder = the folder does not exist
+job-cause-no-file = the file does not exist
+job-cause-denied = access to the folder or the file was denied
+job-cause-full = the disk is full
+job-cause-file-name = a file's name, made from the project's codes, holds a / or a \ or another character a file name cannot hold
+# Another kind of system error: $p0 the system's own name for it.
+job-cause-other = the system reports “{ $p0 }”
+rework-no-release = This project has no released revision yet: the rework list compares with a release. Release it on the Check tab, or choose an archive file.
+rework-no-archive = { $p0 } is released, but its archive, { $p1 }, is not in the folder beside the project: choose it with Archive file…
+rework-archive-name = { $p0 } is released, but its release names the archive by a path, not by a file name, so it is not read: a release's archive is { $p1 } in the folder beside the project. Choose it with Archive file…
+rework-archive-too-large = The archive file is larger than an archive can be (2 GiB), so it is not read: choose the archive file with Archive file…
+rework-other-archive = { $p0 } is not the archive of { $p1 }: it is another file under that name. Choose the archive file.
+rework-not-opened = The archive does not open: { $p0 }
+rework-not-an-archive = The file is no as-built archive of ElektraWatt, or it is damaged: it does not verify. Choose the archive file with Archive file…
 # Why the SVG writer wrote no file; a page by its place in the set.
 svg-page-size = page { $p0 } has no size an SVG can hold
 svg-duplicate-file = page { $p0 } would be written to “{ $p1 }”, as an earlier page is
@@ -1022,6 +1037,23 @@ svg-duplicate-file = page { $p0 } would be written to “{ $p1 }”, as an earli
 zip-entry-twice = two of its files would be named “{ $p0 }”
 zip-too-large = it would be too large for a ZIP file without ZIP64
 zip-not-written = the archive could not be written
+# Why a list was not written: a list by its kind's name ($p0 a word of the lists) or by the folio it was named by, a
+# strip by its tag.
+rows-no-block = the project has no list “{ $p0 }” yet
+rows-unknown-block = no list is named “{ $p0 }”: name a list by the folio of one of its pages
+rows-ambiguous-block = more than one list starts at folio { $p0 }
+rows-wrong-kind = the list at “{ $p0 }” is a “{ $p1 }”, not a “{ $p2 }”
+rows-not-derived-unsupported = this build does not make the list “{ $p0 }”
+rows-not-derived-cycle = the list “{ $p0 }” depends on its own pages, so its rows are not made
+rows-no-kind-rows = the list “{ $p0 }” has no rows of the whole project
+rows-unknown-strip = there is no terminal strip “{ $p0 }” in the terminal diagrams
+rows-unknown-strip-listed = there is no terminal strip “{ $p0 }” in the terminal diagrams; they list { $p1 }
+rows-ambiguous-strip = more than one terminal strip has the tag “{ $p0 }”: { $p1 }
+rows-no-pages = the list “{ $p0 }” has no pages of its own
+rows-kind-and-block = a list is named by its block or by its kind, not by both
+rows-kind-pages = a kind of list has pages only through a report block
+rows-unknown-kind = there is no kind of list “{ $p0 }”
+rows-kind-one-strip = the terminal diagrams list one strip at a time
 # Why a workbook was not written: a sheet by its name, its rows or columns, and the most a sheet holds.
 xlsx-too-many-rows = the sheet “{ $p0 }” would have { $p1 } rows, and a sheet holds at most { $p2 }: export fewer rows, or as CSV
 xlsx-too-many-columns = the sheet “{ $p0 }” would have { $p1 } columns, and a sheet holds at most { $p2 }: export fewer columns, or as CSV
@@ -1544,3 +1576,12 @@ ewz-extract-staging = the folder “{ $p0 }” of another extract, or of one tha
 ewz-extract-unwritable = “{ $p0 }” could not be written
 ewz-extract-verify = “{ $p0 }” did not read back as it was written
 ewz-extract-not-durable = the folder “{ $p0 }” is extracted whole, but the disk did not confirm it: it may not survive a power failure
+# Why a project was not packed into an .ewz: a file of the project by its path in the project folder.
+ewz-pack-unsaved = the project has not been saved yet: save it first
+ewz-pack-incomplete = a save is not complete yet: wait until it is, then export again
+ewz-pack-changed = “{ $p0 }” changed on disk since the project was saved, by another program
+ewz-pack-changed-since-open = “{ $p0 }” changed on disk since the project was opened: open the project again
+ewz-pack-merged = the project was merged and is not saved since: save it first
+ewz-pack-unreadable = a file of the project cannot be read: { $p0 }
+ewz-pack-too-many = the project has { $p0 } files, more than the { $p1 } an .ewz holds: share the project folder instead
+ewz-pack-not-git = “{ $p0 }” is no git file an .ewz holds

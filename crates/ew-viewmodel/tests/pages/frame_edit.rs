@@ -395,3 +395,37 @@ fn a_templates_notice_that_does_not_read_is_refused_as_the_command_refuses_it() 
     assert_eq!(s.revision(), rev, "nothing is adopted");
     s.shutdown();
 }
+
+/// A template that does not open is named by its file's name and says why as opening a project says it, in the
+/// window's language: a damaged project record by its file and line; no folder, no `Debug` text.
+#[test]
+fn a_template_that_does_not_open_says_why_as_an_open_does() {
+    let tmp = Tmp::new("frame-adopt-damaged");
+    let template = tmp.join("standard.ew");
+    common::copy_dir(std::path::Path::new(common::SAMPLE), &template);
+    let file = template.join("project.jsonl");
+    let jsonl = std::fs::read_to_string(&file).unwrap();
+    let head = "{\"$k\":\"project\",";
+    assert!(jsonl.starts_with(head), "the project record first");
+    // The project record's line no longer reads as JSON.
+    std::fs::write(&file, jsonl.replacen(head, "{\"$k\":\"project\",,", 1)).unwrap();
+    let mut s = tmp.sample_in(Mode::Headless, true, "101");
+    let adopt = json!({"template": template.to_string_lossy()});
+    let failed =|s: &mut ShellModel| match s.dispatch("frame.adopt", &adopt) {
+        Outcome::Failed { message } => message,
+        other => panic!("failed: {other:?}"),
+    };
+    let en = failed(&mut s);
+    assert!(strings::set_locale("nl"));
+    let nl = failed(&mut s);
+    assert!(strings::set_locale("en"));
+    assert_eq!(
+        en,
+        "The company standard standard.ew cannot be read: project.jsonl, line 1, is damaged."
+    );
+    assert_eq!(
+        nl,
+        "De bedrijfsstandaard standard.ew kan niet worden gelezen: project.jsonl, regel 1, is beschadigd."
+    );
+    s.shutdown();
+}

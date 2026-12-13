@@ -100,6 +100,19 @@ fn value_text(v: Option<&Value>) -> String {
     }
 }
 
+/// Why a git step of the merge driver's setup failed, in words: git missing, not started (why) or refusing (its exit
+/// code). A tag name is no step of the setup; its words are there for the match to stay whole.
+fn git_cause(e: &ew_api::git::GitError) -> String {
+    use ew_api::git::GitError as G;
+    match e {
+        G::Missing => strings::text(key!("git-cause-missing")).to_owned(),
+        G::Spawn(e) => strings::format(key!("git-cause-not-started"), &[&crate::jobs::io_cause(e)]),
+        G::Failed { code: Some(code), .. } => strings::format(key!("git-cause-failed"), &[&code.to_string()]),
+        G::Failed { code: None, .. } => strings::text(key!("git-cause-ended")).to_owned(),
+        G::TagName { label } => strings::format(key!("git-cause-tag-name"), &[label]),
+    }
+}
+
 impl Area<State> {
     /// Polls the open project for an external change: the window calls it every
     /// [`ew_api::external::POLL_EVERY`], when it regains the focus and, while it answers `true`, again after
@@ -592,11 +605,11 @@ impl Area<State> {
         let git = ew_api::git::GitExe::default();
         for (k, v) in ew_api::git::driver_config(&ew) {
             if let Err(e) = git.config_set(&root, k, &v, ew_api::git::ConfigScope::Repository) {
-                return self.fail_banner(Banner::of(key!("error-git-setup"), &[&e.to_string()]));
+                return self.fail_banner(Banner::of(key!("error-git-setup"), &[&git_cause(&e)]));
             }
         }
         if let Err(e) = ew_api::git::write_blocks(&ew_api::OsVfs, &dir) {
-            return self.fail_banner(Banner::of(key!("error-git-setup"), &[&e.to_string()]));
+            return self.fail_banner(Banner::of(key!("error-git-setup"), &[&crate::jobs::io_cause(&e)]));
         }
         self.collab.driver_missing = driver_missing(&dir);
         self.notes.push(Note::new(
@@ -669,10 +682,13 @@ impl Area<State> {
             .unwrap_or_default();
         let export = match project.session.export_ewz() {
             Ok(e) => e,
-            Err(e) => return self.fail_banner(Banner::of(key!("error-export-ewz"), &[&e.to_string()])),
+            Err(e) => {
+                let why = strings::render(&ew_api::export_ewz_refusal(&e));
+                return self.fail_banner(Banner::of(key!("error-export-ewz"), &[&why]));
+            }
         };
         if let Err(e) = ew_api::file::write_replacing(&path, &export.bytes) {
-            return self.fail_banner(Banner::of(key!("error-export-ewz"), &[&e.to_string()]));
+            return self.fail_banner(Banner::of(key!("error-export-ewz"), &[&crate::jobs::io_cause(&e)]));
         }
         let text = if export.unsaved {
             strings::format(key!("toast-ewz-unsaved"), &[&name])
@@ -775,4 +791,50 @@ fn ew_beside_program() -> Option<PathBuf> {
     let exe = std::env::current_exe().ok()?;
     let ew = exe.with_file_name(format!("ew{}", std::env::consts::EXE_SUFFIX));
     ew.is_file().then_some(ew)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::git_cause;
+    use crate::strings;
+    use ew_api::git::GitError as G;
+
+    /// Every kind of a git step's failure has its words in each language, filled and apart: one sample per kind,
+    /// walked by a match with no wildcard; never the `Display` English, and the exit code as git gave it.
+    #[test]
+    fn every_kind_of_a_git_failure_reads_in_each_language() {
+        let kinds = || {
+            [
+                G::Missing,
+                G::Spawn(std::io::Error::from(std::io::ErrorKind::PermissionDenied)),
+                G::Failed {
+                    step: "config",
+                    code: Some(3),
+                },
+                G::Failed {
+                    step: "config",
+                    code: None,
+                },
+                G::TagName { label: "V 1".into() },
+            ]
+        };
+        for e in &kinds() {
+            match e {
+                G::Missing | G::Spawn(_) | G::Failed { .. } | G::TagName { .. } => {}
+            }
+        }
+        let en: Vec<String> = kinds().iter().map(git_cause).collect();
+        assert!(strings::set_locale("nl"));
+        let nl: Vec<String> = kinds().iter().map(git_cause).collect();
+        assert!(strings::set_locale("en"));
+        for ((e, en), nl) in kinds().iter().zip(&en).zip(&nl) {
+            assert_ne!(en, nl);
+            for words in [en, nl] {
+                assert_ne!(*words, e.to_string());
+                assert!(!words.contains('{') && !words.contains('`'), "{words}");
+            }
+        }
+        assert_eq!(en[2], "git refused to change the repository's settings (exit code 3)");
+        assert_eq!(nl[2], "git weigerde de instellingen van de repository te wijzigen (afsluitcode 3)");
+    }
 }

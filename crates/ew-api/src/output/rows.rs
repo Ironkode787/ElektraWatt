@@ -126,8 +126,10 @@ pub enum RowsError {
         /// The block's kind.
         kind: String,
         /// Why.
-        why: String,
+        why: ew_reports::NotDerived,
     },
+    /// The kind has no rows of the whole project (its rows are a block's or a strip's).
+    NoKindRows(String),
     /// No strip of the terminal diagrams has this tag (the tags there are).
     UnknownStrip(String, Vec<String>),
     /// More than one strip prints this tag (their full tags).
@@ -142,8 +144,8 @@ pub enum RowsError {
     UnknownKind(String, Vec<String>),
     /// `terminal_diagram` lists one strip, so it has no whole-project rows.
     KindOneStrip,
-    /// The workbook was not written (the writer's sentence: a table larger than a sheet).
-    Xlsx(String),
+    /// The workbook was not written (a table larger than a sheet).
+    Xlsx(ew_reports::xlsx::XlsxError),
 }
 
 impl fmt::Display for RowsError {
@@ -164,6 +166,9 @@ impl fmt::Display for RowsError {
             }
             RowsError::NotDerived { kind, why } => {
                 write!(f, "the rows of the `{kind}` block are not derived ({why})")
+            }
+            RowsError::NoKindRows(kind) => {
+                write!(f, "the rows of the `{kind}` block are not derived (the kind has no whole-project rows)")
             }
             RowsError::UnknownStrip(tag, tags) if tags.is_empty() => {
                 write!(f, "no terminal strip `{tag}` in the terminal diagrams")
@@ -192,7 +197,7 @@ impl fmt::Display for RowsError {
             RowsError::KindOneStrip => {
                 write!(f, "`terminal_diagram` lists one strip: use `ew export terminals`")
             }
-            RowsError::Xlsx(why) => f.write_str(why),
+            RowsError::Xlsx(e) => e.fmt(f),
         }
     }
 }
@@ -263,7 +268,7 @@ fn derived(set: RowSet, kind: &str) -> Result<RowSet, RowsError> {
         RowSetStatus::Derived => Ok(set),
         RowSetStatus::NotDerived(reason) => Err(RowsError::NotDerived {
             kind: kind.to_owned(),
-            why: reason.to_string(),
+            why: reason.clone(),
         }),
     }
 }
@@ -477,10 +482,7 @@ fn kind_rows(q: &Q, name: &str) -> Result<Chosen, RowsError> {
     if def.kind() == ReportKind::TerminalDiagram {
         return Err(RowsError::KindOneStrip);
     }
-    let set = project_rows(q, &def.kind(), None).ok_or_else(|| RowsError::NotDerived {
-        kind: name.to_owned(),
-        why: "the kind has no whole-project rows".to_owned(),
-    })?;
+    let set = project_rows(q, &def.kind(), None).ok_or_else(|| RowsError::NoKindRows(name.to_owned()))?;
     let set = derived(set, name)?;
     Ok(whole(q, set, name.to_owned(), Vec::new(), format!("kind:{name}")))
 }
@@ -760,7 +762,7 @@ pub fn row_output(
             let tables = sheets(q, &chosen, ew_derive::print_language(q).as_ref());
             let rows = tables.iter().map(|t| t.rows.len()).sum();
             let bytes = ew_reports::xlsx::xlsx(&tables, &with_base_digest(meta, &tables))
-                .map_err(|e| RowsError::Xlsx(e.to_string()))?;
+                .map_err(RowsError::Xlsx)?;
             (RowsOutput::Xlsx(bytes), rows)
         }
     };
@@ -843,7 +845,7 @@ pub fn list_output(
                 .map_or_else(String::new, |t| ew_reports::csv::table_csv(t, options)),
         ),
         ListFormat::Xlsx(date) => RowsOutput::Xlsx(
-            ew_reports::xlsx::list_xlsx(&tables, *date).map_err(|e| RowsError::Xlsx(e.to_string()))?,
+            ew_reports::xlsx::list_xlsx(&tables, *date).map_err(RowsError::Xlsx)?,
         ),
     };
     let strips = match &chosen.body {

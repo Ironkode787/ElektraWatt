@@ -149,38 +149,9 @@ fn counted(action: ReworkAction, n: usize) -> String {
     strings::format_count(key, n)
 }
 
-/// Why a rework list could not be made, in the window's language.
+/// Why a rework list could not be made, in the window's language ([`ew_api::output::rework_refusal`]).
 pub(in crate::shell) fn reason(e: &ReworkError) -> String {
-    match e {
-        ReworkError::NoRelease | ReworkError::NotReleased(_) => {
-            strings::text(key!("rework-no-release")).to_owned()
-        }
-        ReworkError::NotAFileName { label } => strings::format(
-            key!("rework-archive-name"),
-            &[label, &ew_api::archive::file_name(label)],
-        ),
-        ReworkError::NoArchive { label, name, .. } => {
-            strings::format(key!("rework-no-archive"), &[label, name])
-        }
-        ReworkError::Open(ew_api::ArchiveOpenError::TooLarge { .. }) => {
-            strings::text(key!("rework-archive-too-large")).to_owned()
-        }
-        ReworkError::OtherArchive { label, path } => strings::format(
-            key!("rework-other-archive"),
-            &[
-                &path
-                    .file_name()
-                    .map(|n| n.to_string_lossy().into_owned())
-                    .unwrap_or_default(),
-                label,
-            ],
-        ),
-        // The archive's own words name its entries and paths: the window says what is, in its language.
-        ReworkError::Open(ew_api::ArchiveOpenError::Io(e)) => {
-            strings::format(key!("rework-not-opened"), &[&crate::jobs::io_cause(e)])
-        }
-        ReworkError::Open(_) => strings::text(key!("rework-not-an-archive")).to_owned(),
-    }
+    strings::render(&ew_api::output::rework_refusal(e))
 }
 
 impl Area<State> {
@@ -227,7 +198,9 @@ impl Area<State> {
                 Some(project) => Outcome::Failed {
                     message: reason(&project.session.why_no_release()),
                 },
-                None => Outcome::refused(key!("rework-no-release")),
+                None => Outcome::Refused {
+                    reason: ew_api::output::rework_refusal(&ReworkError::NoRelease),
+                },
             };
         };
         let path = match string_param(p, "path") {
@@ -300,7 +273,7 @@ impl Area<State> {
         let mut d = ReworkDialog {
             releases,
             against,
-            list: Err(strings::text(key!("rework-no-release")).to_owned()),
+            list: Err(reason(&ReworkError::NoRelease)),
         };
         if let Some(project) = &self.project {
             d.list = match d.base() {

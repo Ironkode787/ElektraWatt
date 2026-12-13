@@ -1487,7 +1487,12 @@ impl Area<State> {
             }
             // A member of the template the command does not read (its company notice): the command's refusal.
             Ok(Err(e)) => crate::shell::tools::command_error_message(&e, &Value::Null),
-            Err(e) => strings::format(key!("error-frame-template"), &[&template, &e.to_string()]),
+            // The template the person chose, by its name; why, as opening a project says it.
+            Err(e) => {
+                let path = std::path::Path::new(&template);
+                let name = path.file_name().map_or_else(|| template.clone(), |n| n.to_string_lossy().into_owned());
+                strings::format(key!("error-frame-template"), &[&name, &crate::shell::open_error_text(&e)])
+            }
         };
         if in_form {
             self.form_failed(FRAME_ADOPT, message)

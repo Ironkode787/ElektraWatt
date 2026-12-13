@@ -150,7 +150,10 @@ fn a_plc_exchange_file_that_cannot_be_read_or_parsed_says_why_in_the_banner() {
     let banner = read_in_window(&mut s, "plc.import", json!({"path": missing.to_string_lossy()}));
     let missing_file = strings::format(
         key!("error-plc-import-file"),
-        &["absent.csv", strings::text(key!("job-cause-no-file"))],
+        &[
+            "absent.csv",
+            &strings::render(&ew_api::output::read_cause(&std::io::ErrorKind::NotFound.into())),
+        ],
     );
     assert_eq!(banner, Some(missing_file));
     let malformed = tmp.0.join("malformed.csv");

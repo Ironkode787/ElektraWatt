@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Why an export, an archive or a workbook was not written, in words a window renders in its language: one sentence
-//! per kind of [`OutputError`], [`ZipError`] and [`XlsxError`], each by key. Their `Display` stays the command line's
+//! Why an export, a list, an archive or a workbook was not written, in words a window renders in its language: one
+//! sentence per kind of [`OutputError`], [`RowsError`], [`ZipError`] and [`XlsxError`], each by key. Their `Display` stays the command line's
 //! English. [`super::pdf_refusal`] words the PDF writer's refusals.
 
 use ew_export::SvgError;
@@ -11,7 +11,7 @@ use ew_l10n::{Text, TextArg};
 use ew_reports::xlsx::{MAX_SHEET_COLUMNS, MAX_SHEET_ROWS, XlsxError};
 use ew_zip::{NameWhy, ZipError};
 
-use super::{OutputError, SelectionError};
+use super::{OutputError, RowsError, SelectionError};
 
 /// Why an export did not complete, in words: the page selection's refusal with the folio or section as typed, the
 /// PDF or SVG writer's refusal.
@@ -60,6 +60,59 @@ fn svg_refusal(e: &SvgError) -> Text {
     }
 }
 
+/// Why a rework list could not be made, in words: a release by its label, an archive by its file name (the folder is
+/// the project's, or the one the person chose), never a path.
+pub fn rework_refusal(e: &crate::ReworkError) -> Text {
+    use crate::{ArchiveOpenError, ReworkError};
+    match e {
+        ReworkError::NoRelease | ReworkError::NotReleased(_) => text!("rework-no-release"),
+        ReworkError::NotAFileName { label } => text!(
+            "rework-archive-name",
+            label.as_str(),
+            ew_store::archive::file_name(label)
+        ),
+        ReworkError::NoArchive { label, name, .. } => text!("rework-no-archive", label.as_str(), name.as_str()),
+        ReworkError::OtherArchive { label, path } => text!(
+            "rework-other-archive",
+            path.file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default(),
+            label.as_str()
+        ),
+        ReworkError::Open(ArchiveOpenError::TooLarge { .. }) => text!("rework-archive-too-large"),
+        ReworkError::Open(ArchiveOpenError::Io(e)) => text!("rework-not-opened", io_cause(e)),
+        // The archive's own words name its entries and paths: what is, in words.
+        ReworkError::Open(
+            ArchiveOpenError::Archive(_) | ArchiveOpenError::Description | ArchiveOpenError::Open(_),
+        ) => text!("rework-not-an-archive"),
+    }
+}
+
+/// Why a file could not be written or read, in words by the error's kind (a file in use on Windows has its own), never
+/// a path; a kind without words of its own is said with the system's name for it as a detail.
+pub fn io_cause(e: &std::io::Error) -> Text {
+    // ERROR_SHARING_VIOLATION: another program holds the file open (a PDF viewer).
+    if cfg!(windows) && e.raw_os_error() == Some(32) {
+        return text!("job-cause-in-use");
+    }
+    match e.kind() {
+        std::io::ErrorKind::NotFound => text!("job-cause-no-folder"),
+        std::io::ErrorKind::PermissionDenied => text!("job-cause-denied"),
+        std::io::ErrorKind::StorageFull => text!("job-cause-full"),
+        std::io::ErrorKind::InvalidInput => text!("job-cause-file-name"),
+        kind => text!("job-cause-other", kind.to_string()),
+    }
+}
+
+/// [`io_cause`] of a file the person named to be read: a missing file is said as one (where a write's missing file is
+/// its folder's).
+pub fn read_cause(e: &std::io::Error) -> Text {
+    if e.kind() == std::io::ErrorKind::NotFound {
+        return text!("job-cause-no-file");
+    }
+    io_cause(e)
+}
+
 /// Why an archive (a package, a workbook's container) was not written, in words: a name it may not hold, a name twice,
 /// a size beyond a ZIP without ZIP64.
 pub fn zip_refusal(e: &ZipError) -> Text {
@@ -92,6 +145,44 @@ pub(crate) fn archive_name_why(why: NameWhy) -> ArchiveNameWhy {
         NameWhy::ParentSegment => ArchiveNameWhy::ParentSegment,
         NameWhy::EmptySegment => ArchiveNameWhy::EmptySegment,
         NameWhy::FileAndDirectory => ArchiveNameWhy::FileAndDirectory,
+    }
+}
+
+/// Why a list could not be written, in words: a list by its kind's name or as it was named (a folio), a strip by its
+/// tag, a workbook's refusal by [`xlsx_refusal`]. The command line's own ways of naming a list (`--block`, `--kind`)
+/// are said as what they ask for.
+pub fn rows_refusal(e: &RowsError) -> Text {
+    let kind = |kind: &str| {
+        ew_reports::words::kind_word(kind).map_or_else(|| TextArg::Plain(kind.to_owned()), TextArg::Text)
+    };
+    let tags = |tags: &[String]| tags.join(", ");
+    match e {
+        RowsError::NoBlock(k) => text!("rows-no-block", kind(k)),
+        RowsError::UnknownBlock(name) => text!("rows-unknown-block", name.as_str()),
+        RowsError::AmbiguousBlock(name, _) => text!("rows-ambiguous-block", name.as_str()),
+        RowsError::WrongKind { block, kind: is, want } => {
+            text!("rows-wrong-kind", block.as_str(), kind(is), kind(want))
+        }
+        RowsError::NotDerived {
+            kind: k,
+            why: ew_reports::NotDerived::Unsupported(_),
+        } => text!("rows-not-derived-unsupported", kind(k)),
+        RowsError::NotDerived {
+            kind: k,
+            why: ew_reports::NotDerived::Cycle(_),
+        } => text!("rows-not-derived-cycle", kind(k)),
+        RowsError::NoKindRows(k) => text!("rows-no-kind-rows", kind(k)),
+        RowsError::UnknownStrip(tag, there) if there.is_empty() => text!("rows-unknown-strip", tag.as_str()),
+        RowsError::UnknownStrip(tag, there) => text!("rows-unknown-strip-listed", tag.as_str(), tags(there)),
+        RowsError::AmbiguousStrip(tag, fulls) => text!("rows-ambiguous-strip", tag.as_str(), tags(fulls)),
+        RowsError::NoPages(block) => text!("rows-no-pages", block.as_str()),
+        // The command line's alone (`--block` with `--kind`, `--kind` with `--format pdf`, `--kind <name>`): the window
+        // names a list by its block.
+        RowsError::KindAndBlock => text!("rows-kind-and-block"),
+        RowsError::KindPages => text!("rows-kind-pages"),
+        RowsError::UnknownKind(name, _) => text!("rows-unknown-kind", name.as_str()),
+        RowsError::KindOneStrip => text!("rows-kind-one-strip"),
+        RowsError::Xlsx(e) => xlsx_refusal(e),
     }
 }
 
