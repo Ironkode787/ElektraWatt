@@ -7,14 +7,15 @@
 //!
 //! One node per page-local net ([`PageLocalNets`], pages in ID order), plus a singleton node for every
 //! CP that no local net holds but that a page-less connection, a potential definition, a bond or an
-//! interruption point names. A CP held by local nets of two pages (one function drawn on two pages)
-//! joins them by a [`EdgeKind::SharedCp`] edge.
+//! interruption point names. A node held by local nets of two pages (a CP of one function drawn on two pages, or a
+//! junction that a connection drawn on another page ends at) joins them by a [`EdgeKind::Shared`] edge, as the
+//! incremental partition joins every page of an endpoint.
 //!
 //! # Edges (doc 08 §3.3)
 //!
 //! | Level | Kinds |
 //! |---|---|
-//! | [`Level::Net`] | IP pairs, page-less `Wire`/`Core`/`Bus`/`Internal` connections, shared CPs |
+//! | [`Level::Net`] | IP pairs, page-less `Wire`/`Core`/`Bus`/`Internal` connections, shared nodes |
 //! | [`Level::Signal`] | FnDef `Short` links; the terminal level rule |
 //! | [`Level::Potential`] | `Bridge` connections (drawn or page-less); rail bonds per location |
 //! | [`Level::Link`] | bonds and `PassThrough` pairs: recorded, never joined |
@@ -96,8 +97,9 @@ pub enum ShortSource {
 /// The kind of a stitch edge.
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum EdgeKind {
-    /// One CP held by local nets of two pages.
-    SharedCp(CpRef),
+    /// One node held by local nets of two pages: a CP of a function drawn on both, or a junction that a connection
+    /// of another page ends at.
+    Shared(EndpointKey),
     /// An interruption-point pair.
     IpPair {
         /// The first point (the star source, or the earlier chain point).
@@ -145,7 +147,7 @@ impl EdgeKind {
     /// The level of the kind.
     pub fn level(&self) -> Level {
         match self {
-            EdgeKind::SharedCp(_) | EdgeKind::IpPair { .. } | EdgeKind::PageLess(_) => Level::Net,
+            EdgeKind::Shared(_) | EdgeKind::IpPair { .. } | EdgeKind::PageLess(_) => Level::Net,
             EdgeKind::Short { .. } => Level::Signal,
             EdgeKind::Bridge(_) | EdgeKind::RailBond { .. } => Level::Potential,
             EdgeKind::Bond(_) | EdgeKind::PassThrough { .. } => Level::Link,
@@ -343,11 +345,7 @@ pub(crate) fn build(q: &Q, inputs: &StitchInputs) -> StitchBuild {
             });
             for m in &net.members {
                 match b.node_of.get(&m.at) {
-                    Some(&first) => {
-                        if let Some(cp) = CpRef::of(m.at) {
-                            b.edge(EdgeKind::SharedCp(cp), first, i);
-                        }
-                    }
+                    Some(&first) => b.edge(EdgeKind::Shared(m.at), first, i),
                     None => {
                         b.node_of.insert(m.at, i);
                     }

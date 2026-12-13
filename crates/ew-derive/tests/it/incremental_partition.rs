@@ -10,8 +10,8 @@
 //!
 //! - `incremental_partition_equals_cold`: a random sequence of edit batches (joins, splits, bridges, page-less
 //!   connections, definitions, interruption-point renames, representation moves, rail-bonding, a second own
-//!   location, an external reference naming it and a page
-//!   added and removed) over a fixture with several pages, interruption-point pairs, a bond with a via
+//!   location, an external reference naming it, a page added and removed, and wires drawn on any page to the
+//!   junction) over a fixture with several pages, interruption-point pairs, a bond with a via
 //!   connection, terminals and a junction. After every batch the memoised partition, stitch graph, flow,
 //!   pairing, local nets and the per-potential families equal the cold ones, the notes equal, and a second
 //!   store in oracle mode (`Oracle::Every`) reports no mismatch.
@@ -415,7 +415,7 @@ struct Step {
 }
 
 fn step() -> impl Strategy<Value = Step> {
-    let act = (0u8..15, 0u16..64, 0u16..64, 0u16..64).prop_map(|(kind, a, b, c)| Act { kind, a, b, c });
+    let act = (0u8..16, 0u16..64, 0u16..64, 0u16..64).prop_map(|(kind, a, b, c)| Act { kind, a, b, c });
     (vec(act, 1..=3), 0u64..=u64::MAX).prop_map(|(acts, order)| Step { acts, order })
 }
 
@@ -606,6 +606,18 @@ fn op_of(model: &Model, batch: &mut Batch, next: u128, act: &Act) -> Option<Op> 
                 None => None,
             }
         }
+        // A drawn wire from a CP of a page to the junction (drawn on page 1): from another page, the junction is a
+        // node of the local nets of two pages.
+        15 => {
+            let page = ops_page().filter(|p| !batch.deleted_pages.contains(p))?;
+            let at = pick(&cps_on(model, Some(page), &batch.moved), b)?;
+            batch.used_pages.insert(page);
+            batch.touched.insert(at.0);
+            Some(Op::insert(typed::<Connection>(json!({
+                "id": uid(NEW + next), "a": cp(at.0, at.1).json(), "b": Ep::J(J1).json(),
+                "page": uid(page.as_uuid().as_u128()),
+            }))))
+        }
         // The empty fourth page removed or added again.
         _ => {
             let p4: Id<Page> = id(P4);
@@ -648,7 +660,7 @@ fn ops_of(model: &Model, step: &Step, next: &mut u128, cover: &mut Coverage) -> 
 #[derive(Default, Debug)]
 struct Coverage {
     /// Edits applied, per kind.
-    applied: [usize; 15],
+    applied: [usize; 16],
     /// Steps after which the cold partition differs from the one before.
     partition_changed: usize,
     /// Steps run.

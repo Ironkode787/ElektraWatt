@@ -231,7 +231,8 @@ page_local_nets(page)                            // memo per page, union-find ov
   union a and b of every page-owned connection with kind ∈ {Wire, Core, Bus, Internal},
         except a connection named as Bond.via    // the bond cut, §3.7
 stitch_graph()                                   // memo; nodes: local nets, plus CPs touched only by page-less links
-  NET       edges: IP pairs (xref pairing), page-less Wire/Core/Internal connections
+  NET       edges: IP pairs (xref pairing), page-less Wire/Core/Internal connections,
+                   a CP or junction held by the local nets of two pages (a connection of another page ends there)
   SIGNAL    edges: FnDef Short links within one function
   POTENTIAL edges: Bridge connections (drawn or page-less); rail bonds (§3.7)
   non-joining:     Bond edges; PassThrough pairs (flow edges, §3.6)

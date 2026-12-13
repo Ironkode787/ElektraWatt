@@ -173,3 +173,4 @@ change here.
 - `text-change`: the window says "item" (Dutch "item") where it said "record" for something a person chose, pasted or copied ("Copied 3 items", "The item no longer exists", "No page is marked"); a withdrawal is "an entry" after its revision. "Record" stays for the lines of a file in a message about that file.
 - `text-change`: a drawing for drilling the PDF writer refuses is said in the window's language.
 - `api-break`: `ew-api`: `Session::drilling_files` gives an `ew_export::PdfError`, which `output::pdf_refusal` words (`api-add`).
+- `behaviour-change`: a connection drawn on one page that ends at a junction of another page joins the junction's potential in every case; the connectivity worked out afresh (on opening the project, in `ew verify-derived`) left the two apart, while the one kept up during editing joined them.

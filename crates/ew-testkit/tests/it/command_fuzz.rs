@@ -2402,6 +2402,43 @@ fn a_zero_volt_at_a_junction_of_the_pe_wiring_leaves_a_changed_wire_no_typed_len
     }
 }
 
+/// The long run's seed 10 (step 89): a `connection.draw` on one page to a junction drawn on another page makes the
+/// junction a node of both pages' local nets. The memoised partition joined the two nets through it; the cold one
+/// joined the nets of two pages only at a shared CP, so the junction stood in two components and the memo oracle
+/// failed. The same shape on the sample: a wire from a CP that a wire of another page ends at to a junction.
+#[test]
+fn a_wire_to_a_junction_of_another_page_joins_alike_memoised_and_cold() {
+    use ew_schema::Endpoint;
+    let mut session = open_session(10);
+    read_sample(&session.query(), 0, false);
+    oracle_mismatches(&session).unwrap_or_else(|e| panic!("the sample: {e}"));
+    let q = session.query();
+    let (junction, junction_page) = (q.junctions().iter())
+        .map(|(id, j)| (id, j.page))
+        .next()
+        .expect("the sample has a junction");
+    let (function, idx, page) = (q.connections().iter())
+        .find_map(|(_, c)| match (&c.a, c.page) {
+            (Endpoint::Cp(f, i), Some(p)) if p != junction_page => Some((*f, *i, p)),
+            _ => None,
+        })
+        .expect("the sample has a wire on another page than the junction's");
+    let done = run_steps(
+        &mut session,
+        &[(
+            "connection.draw",
+            serde_json::json!({
+                "a": {"cp": {"function": function, "idx": idx}},
+                "b": {"junction": {"junction": junction}},
+                "page": page,
+            }),
+        )],
+    );
+    assert_eq!(done, [true], "the wire to the junction commits");
+    read_sample(&session.query(), 1, false);
+    oracle_mismatches(&session).unwrap_or_else(|e| panic!("after the wire: {e}"));
+}
+
 // ---------------------------------------------------------------------------------------------------------
 // The long run
 
