@@ -374,10 +374,11 @@ fn oracle_reports_the_dependency_trail() {
 }
 
 /// A mismatch of two long values shows where they differ: a cut from the start alone would print two equal
-/// prefixes (the long fuzz's partition finding of 2026-12-13).
+/// prefixes (the long fuzz's partition finding of 2026-12-13). The one-byte `x` before the difference puts the cut
+/// inside a two-byte `é`, which it steps back from.
 #[test]
 fn a_mismatch_of_long_values_shows_where_they_differ() {
-    let shared = "é".repeat(2000);
+    let shared = format!("{}x", "é".repeat(2000));
     let (a, b) = crate::store::from_difference(format!("{shared}old tail"), format!("{shared}new tail"));
     assert!(a.starts_with('…') && b.starts_with('…'), "{a}");
     assert!(a.contains("old tail") && b.contains("new tail"), "{a} / {b}");
