@@ -370,11 +370,13 @@ pub(crate) fn follow_device_parts(tx: &mut TxBuilder<'_>, changed: &[Id<Device>]
 ///   command is never refused for the layout's sake.
 /// - A strip whose footprint is unknown before or after (a terminal without a part or without a width and height)
 ///   pushes nothing, so `terminal.add`, which inserts terminals without a part, never pushes.
-pub(crate) fn push_after_growth(tx: &mut TxBuilder<'_>, strip: Id<Device>) -> Result<(), CmdError> {
+///
+/// Whether it moved anything (a second run moves nothing: the items it pushed stand clear of the strip).
+pub(crate) fn push_after_growth(tx: &mut TxBuilder<'_>, strip: Id<Device>) -> Result<bool, CmdError> {
     let now_model = tx.planning_model()?.clone();
     let qn = Q::new(&now_model);
     let Some((width, _)) = strip_size(&qn, strip) else {
-        return Ok(());
+        return Ok(false);
     };
     let base_model = tx.base_model().clone();
     let q = Q::new(&base_model);
@@ -454,7 +456,9 @@ pub(crate) fn push_after_growth(tx: &mut TxBuilder<'_>, strip: Id<Device>) -> Re
             writes.push((moved, rail_pose(tx, &axis, s, &pl.pose)?));
         }
     }
-    move_neighbours(tx, writes)
+    let moved = !writes.is_empty();
+    move_neighbours(tx, writes)?;
+    Ok(moved)
 }
 
 /// The rail's items (computed on the base snapshot `q`) where the transaction holds them, so that

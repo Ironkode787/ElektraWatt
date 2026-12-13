@@ -296,12 +296,14 @@ card, no second button, no line in the status bar. The lists of the project foll
 
 **Save asks first only where it changes what is drawn or connected in the project:** a pin that goes or takes
 another name on a device that uses the part, a piece that goes, a box or a symbol that is drawn anew, a socket that
-a bus line ends at (the update is major by §4.5, or it draws something anew). A person cannot see that from the
+a bus line ends at (the update is major by §4.5, or it draws something anew), an item of the layout that a wider
+part pushes or that leaves its place. A person cannot see that from the
 field he typed in, so it is said before it is done. A dialog then stands in the middle of Parts, headed by what its
 yes does ("Save CON-18-24 and change -103Q1?"; "Save 3 parts and change 5 devices?"), and says that nothing is
 saved yet. It names each thing by its word on the sheet, with its values as the sheet shows them, and never by an
 identifier, a version requirement or a member's path, in three sections drawn as the part dialog draws what follows
-(§5.11: each a heading and its lines, each device a line of its own, the warning mark on a drawing that changes):
+(§5.11: each a heading and its lines, each device a line of its own, the warning mark on a drawing that changes),
+and a fourth after the first where a size or a mounting changes:
 
 - **On the pages:** each device with its page and what changes at it ("-103Q1 on page 103: pin 13 becomes 23, pin 14
   becomes 24"), the wires on those pins, which stay connected ("the 2 wires on them, 103.6, 103.7, stay connected"),
@@ -309,6 +311,9 @@ identifier, a version requirement or a member's path, in three sections drawn as
   another name, that what is connected stays connected; each box drawn anew and why; a device whose part draws it
   otherwise now (another function, a 1-pole breaker made 3-pole) is drawn anew as the part draws it, or still as
   before and why, by the one rule of §5.11, read from the preview the change makes;
+- **On the layout:** as Replace says it (§5.11): what moves on the rails of the devices that use it (a terminal's
+  strip among them, which grows by it) and by how much, what leaves its place, and, marked, where the rail cannot make
+  room. The devices follow as a replaced part's do (doc 12 §3.5), whether the part changed by Save or by Update;
 - **The part:** what is written to My parts, every part by its number, the parts kept in My parts with it (§3.1),
   and that another project that holds it keeps its copy until it is opened there and says Update;
 - **On the lists:** the lines of the parts list that change, or that none does.

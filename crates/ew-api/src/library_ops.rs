@@ -249,6 +249,12 @@ pub struct UpdatePlan {
     /// The devices whose pins take other names on their pages, with the wires on them and the cross-references that
     /// follow, read from the preview the command makes, in device order.
     pub pins: Vec<(Id<Device>, crate::PinChange)>,
+    /// What the change does in the cabinet where a device's size or mounting changes ([`crate::PartEditPlan::cabinet`]).
+    pub cabinet: Vec<crate::Text>,
+    /// Where the rail cannot make room ([`crate::PartEditPlan::rail`]).
+    pub rail: Vec<crate::Text>,
+    /// Whether something on the layout moves, leaves its place or does not fit.
+    pub moves: bool,
     /// Why the project refuses the change, found by the preview before anything is written (a pin that goes while a
     /// wire is on it and no pin takes its place); the lists read from the preview are then empty. Save's question
     /// shows it and stands greyed, a script's Save is refused in its words (doc 07 §5.4).
@@ -274,6 +280,7 @@ impl UpdatePlan {
         self.refused.is_some()
             || crate::part_editor::asks_first(
                 major && !self.devices.is_empty(),
+                self.moves,
                 (&self.boxes, &self.symbols, &self.own_symbols, &self.lost),
             )
     }
@@ -1223,6 +1230,9 @@ impl Session {
                     drawn: Vec::new(),
                     kept: Vec::new(),
                     pins: Vec::new(),
+                    cabinet: Vec::new(),
+                    rail: Vec::new(),
+                    moves: false,
                     refused: Some(e),
                 });
             }
@@ -1237,6 +1247,8 @@ impl Session {
         let users: Vec<Id<Device>> = devices.iter().copied().collect();
         let (drawn, kept) = self.drawn_changes(q, &after, &preview, &users);
         let pins = crate::part_editor::pin_changes(q, &after, &users);
+        let (cabinet, rail, moves) =
+            crate::part_replace::cabinet_changes(q, &after, &preview.outcome().notices, &users);
         let devices: Vec<Id<Device>> = devices.into_iter().collect();
         Ok(UpdatePlan {
             command,
@@ -1255,6 +1267,9 @@ impl Session {
             drawn,
             kept,
             pins,
+            cabinet,
+            rail,
+            moves,
             refused: None,
         })
     }

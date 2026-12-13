@@ -676,6 +676,7 @@ impl Area<State> {
             removed: Vec::new(),
             added: Vec::new(),
             changed: Vec::new(),
+            cabinet: (Vec::new(), Vec::new()),
             lost: Vec::new(),
             drawn: Vec::new(),
             boxes: lines,

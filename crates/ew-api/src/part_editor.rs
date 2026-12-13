@@ -571,6 +571,14 @@ pub struct PartEditPlan {
     /// The devices whose pins take other names on their pages, with the wires on them and the cross-references that
     /// follow ([`pin_changes`]), read from the preview the command makes, in device order.
     pub pins: Vec<(Id<Device>, PinChange)>,
+    /// What the correction does in the cabinet where a device's size or mounting changes, one sentence each, read from
+    /// the preview the command makes ([`crate::part_replace::cabinet_changes`]): what moves or leaves its place.
+    pub cabinet: Vec<crate::Text>,
+    /// Where the rail cannot make room, by how much the part is wider and why (the command's own notice): a fault the
+    /// layout check then reports.
+    pub rail: Vec<crate::Text>,
+    /// Whether something on the layout moves, leaves its place or does not fit.
+    pub moves: bool,
     /// Why the project refuses the correction, found by the preview before anything is done (a pin that goes while a
     /// wire is on it); the lists read from the preview are then empty ([`crate::UpdatePlan::refused`]).
     pub refused: Option<ew_commands::CmdError>,
@@ -579,23 +587,27 @@ pub struct PartEditPlan {
 impl PartEditPlan {
     /// Whether Save asks first (doc 07 §5.4): the correction changes what is drawn or connected in the project (a pin
     /// that goes or takes another name, a piece that goes, on a device that uses the part; a box or a symbol drawn
-    /// anew; a socket a bus line ends at). Else Save does it at once.
+    /// anew; a socket a bus line ends at; something on the layout that moves, leaves or does not fit). Else Save does
+    /// it at once.
     pub fn asks_first(&self) -> bool {
         self.refused.is_some()
             || asks_first(
                 self.class == ew_commands::commands::ChangeClass::Major && !self.devices.is_empty(),
+                self.moves,
                 (&self.boxes, &self.symbols, &self.own_symbols, &self.lost),
             )
     }
 }
 
 /// The one rule of whether Save asks first ([`PartEditPlan::asks_first`], [`crate::UpdatePlan::asks_first`]): a major
-/// change on a device that uses the part, or a box, a symbol or a socket it changes.
+/// change on a device that uses the part, something on the layout that moves, or a box, a symbol or a socket it
+/// changes.
 pub(crate) fn asks_first(
     major_used: bool,
+    moves: bool,
     (boxes, symbols, own, lost): (&[RedrawnBox], &[RedrawnSymbol], &[OwnSymbolGap], &[String]),
 ) -> bool {
-    major_used || !boxes.is_empty() || !symbols.is_empty() || !own.is_empty() || !lost.is_empty()
+    major_used || moves || !boxes.is_empty() || !symbols.is_empty() || !own.is_empty() || !lost.is_empty()
 }
 
 /// A drawn box of a device that a part's change draws anew (doc 10 §2.6, FT-2208): its pins follow the part's.
@@ -1639,6 +1651,9 @@ impl Session {
             drawn: Vec::new(),
             kept: Vec::new(),
             pins: Vec::new(),
+            cabinet: Vec::new(),
+            rail: Vec::new(),
+            moves: false,
             refused: None,
         };
         let preview = match engine.preview(&command) {
@@ -1656,6 +1671,8 @@ impl Session {
         plan.own_symbols = own_symbol_gaps(&q, &after);
         (plan.drawn, plan.kept) = self.drawn_changes(&q, &after, &preview, &plan.devices);
         plan.pins = pin_changes(&q, &after, &plan.devices);
+        (plan.cabinet, plan.rail, plan.moves) =
+            crate::part_replace::cabinet_changes(&q, &after, &preview.outcome().notices, &plan.devices);
         Ok(plan)
     }
 }

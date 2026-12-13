@@ -357,6 +357,9 @@ pub struct PartCard {
     pub drawn: Vec<ew_api::Text>,
     /// The drawn boxes and bus symbols the change draws anew, each in words ("-201A3 on page 105").
     pub boxes: Vec<ew_api::Text>,
+    /// What the change does on the layout where a device's size or mounting changes (what moves or leaves its place),
+    /// then where the rail cannot make room, marked: each a sentence of the command's preview.
+    pub cabinet: (Vec<ew_api::Text>, Vec<ew_api::Text>),
     /// The parts only in this project that the Save keeps in My parts with it, by maker and number: Apply writes them
     /// and moves their uses in this project to them.
     pub kept: Vec<String>,

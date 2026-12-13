@@ -539,3 +539,37 @@ fn layout_changes(before: &ew_derive::Q, after: &ew_derive::Q, devices: &[ew_ids
     }
     (moved, leaving, out)
 }
+
+/// What a change of the part copies the `devices` use does in the cabinet (doc 07 §5.4), read from the preview its
+/// command makes, as Save's and Update's question say it beside Replace's: where a device's size or mounting changes,
+/// what moves or leaves its place ([`layout_changes`], over the strips of the terminals among them too, which grow by
+/// them), then where the rail cannot make room (the command's own notices, `notices`); and whether anything on the
+/// layout moves, leaves its place or does not fit, for which Save asks first. Nothing where no size or mounting changes.
+pub(crate) fn cabinet_changes(
+    before: &ew_derive::Q,
+    after: &ew_derive::Q,
+    notices: &[crate::Text],
+    devices: &[Id<Device>],
+) -> (Vec<crate::Text>, Vec<crate::Text>, bool) {
+    let mech = |q: &ew_derive::Q, d: Id<Device>| ew_derive::main_part(q, d).and_then(|p| p.item.mech.clone());
+    if devices.iter().all(|d| mech(before, *d) == mech(after, *d)) {
+        return (Vec::new(), Vec::new(), false);
+    }
+    let mut ids: Vec<ew_ids::Uuid> = devices.iter().map(|d| d.as_uuid()).collect();
+    ids.extend(
+        (devices.iter())
+            .filter_map(|d| before.devices().get(*d)?.aspects.terminal.as_ref().map(|t| t.strip.as_uuid())),
+    );
+    ids.sort();
+    ids.dedup();
+    let (moves, leaving, layout) = layout_changes(before, after, &ids);
+    let rail: Vec<crate::Text> = (notices.iter())
+        .filter(|n| n.key().starts_with(RAIL_NOTICE))
+        .cloned()
+        .collect();
+    let layout = (layout.into_iter())
+        .filter(|t| rail.is_empty() || t.key() != "replace-layout-same")
+        .collect();
+    let changes = !moves.is_empty() || !leaving.is_empty() || !rail.is_empty();
+    (layout, rail, changes)
+}

@@ -200,9 +200,10 @@ impl FollowLine {
 /// What a Save that asks first changes (doc 07 §5.4), in the sheet's words, in three sections, each a heading and its
 /// lines as the part dialog draws what follows: on the pages (each device a line of its own, with the pins that take
 /// other names on its page, the wires on them that stay connected and the cross-references that follow; the drawing of
-/// a device that changes and each box drawn anew, a socket a bus line ends at), the part (its fields that change, what
-/// My parts gets, and that another project keeps its copy until it says Update), on the lists (the parts list's lines
-/// that change, or that none does).
+/// a device that changes and each box drawn anew, a socket a bus line ends at), on the layout where a size or a
+/// mounting changes (what moves or leaves its place, where the rail cannot make room), the part (its fields that
+/// change, what My parts gets, and that another project keeps its copy until it says Update), on the lists (the parts
+/// list's lines that change, or that none does).
 pub fn save_part_sections(card: &crate::properties::PartCard) -> Vec<(String, Vec<FollowLine>)> {
     let mut pages: Vec<FollowLine> = (card.devices.iter())
         .map(|d| {
@@ -266,8 +267,18 @@ pub fn save_part_sections(card: &crate::properties::PartCard) -> Vec<(String, Ve
     } else {
         lists
     };
-    let sections = [
-        (strings::text(key!("save-part-pages")).to_owned(), pages),
+    // On the layout, as Replace's dialog says it: what moves or leaves its place, then, marked, where the rail cannot
+    // make room (a fault the layout check then reports).
+    let (moves, rail) = &card.cabinet;
+    let layout: Vec<FollowLine> = (moves.iter().map(|t| FollowLine::plain(strings::render(t))))
+        .chain(rail.iter().map(|t| FollowLine::marked(strings::render(t))))
+        .collect();
+    let mut sections = vec![(strings::text(key!("save-part-pages")).to_owned(), pages)];
+    // Shown where a size or a mounting changes.
+    if !layout.is_empty() {
+        sections.push((strings::text(key!("part-replace-layout")).to_owned(), layout));
+    }
+    sections.extend([
         (
             strings::text(key!("save-part-part")).to_owned(),
             part.into_iter().map(FollowLine::plain).collect(),
@@ -276,7 +287,7 @@ pub fn save_part_sections(card: &crate::properties::PartCard) -> Vec<(String, Ve
             strings::text(key!("save-part-lists")).to_owned(),
             lists.into_iter().map(FollowLine::plain).collect(),
         ),
-    ];
+    ]);
     // Each line a sentence of its own, as the part dialog's lines are.
     (sections.into_iter())
         .map(|(heading, lines)| {

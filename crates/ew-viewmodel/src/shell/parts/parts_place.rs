@@ -1636,6 +1636,7 @@ impl Area<State> {
                     self.own_symbol_words(&plan.own_symbols),
                 ]
                 .concat(),
+                cabinet: (plan.cabinet.clone(), plan.rail.clone()),
                 kept: Vec::new(),
                 fork: plan.fork.is_some(),
                 saves: Vec::new(),

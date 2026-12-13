@@ -938,6 +938,45 @@ fn a_pin_renamed_on_a_placed_part_asks_first_and_saves_in_one_step() {
     assert!(held(&s), "the project's copy names pin 13 again");
 }
 
+/// A Save that changes a size says what it does in the cabinet as Replace's dialog does: under On the layout, after
+/// On the pages, what moves, then, marked, where the rail cannot make room; a Save that changes no size has no such
+/// section.
+#[test]
+fn a_save_that_changes_a_size_says_what_moves_on_the_layout() {
+    use ew_viewmodel::ew_api::Text;
+    let card = |cabinet: (Vec<Text>, Vec<Text>)| ew_viewmodel::properties::PartCard {
+        title: Text::bare("MCB-OWN"),
+        fields: Vec::new(),
+        devices: vec!["-102F1".into()],
+        pins: Vec::new(),
+        removed: Vec::new(),
+        added: Vec::new(),
+        changed: Vec::new(),
+        lost: Vec::new(),
+        drawn: Vec::new(),
+        boxes: Vec::new(),
+        cabinet,
+        kept: Vec::new(),
+        fork: false,
+        saves: Vec::new(),
+        held: Vec::new(),
+        blocked: None,
+    };
+    // The preview's sentences as they come, worded by the session.
+    let moves = Text::bare("-101G1 moves by 36 mm");
+    let short = Text::bare("-102F1 is 36 mm wider than its rail has free after it");
+    let sections = ew_viewmodel::shell::parts::dialogs::save_part_sections(&card((vec![moves], vec![short])));
+    let headings: Vec<&str> = sections.iter().map(|(h, _)| h.as_str()).collect();
+    assert_eq!(headings[..2], ["On the pages", "On the layout"], "{sections:?}");
+    let layout = &sections[1].1;
+    assert!(
+        layout[0].text.contains("-101G1") && !layout[0].marked && layout[1].marked,
+        "{layout:?}"
+    );
+    let none = ew_viewmodel::shell::parts::dialogs::save_part_sections(&card((Vec::new(), Vec::new())));
+    assert!(none.iter().all(|(h, _)| h != "On the layout"), "{none:?}");
+}
+
 /// Every file under `dir`, in a fixed order.
 fn walk(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
     let mut out = Vec::new();

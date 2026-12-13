@@ -5,18 +5,23 @@
 //! uses, whichever command changed them (`part.assign`, `fields.set` of `parts` from Properties or Parts), so that a
 //! part replaced or removed leaves no placement naming the part that left (EW-LAY-003) or standing for another use.
 //!
-//! - **Trigger.** A device of the transaction whose `parts` differ from the base snapshot.
+//! - **Trigger.** A device of the transaction whose `parts` differ from the base snapshot; a part copy the transaction
+//!   changed in place (`part.edit_copy`, `library.update`), for every device that uses it.
 //! - **Effect.** [`crate::commands::layout::follow_device_parts`]: each placement follows the part use it realised,
 //!   naming the part now in its place, and goes with it, with a notice, where the use left (the own part's placement
 //!   stays without a part: it is the device's place); on a rail a part the rail no longer takes is unplaced, a changed
 //!   footprint keeps its edge towards the rail's start, and a wider one pushes the items after it by the cascade of a growing strip.
 //!   The changed devices of one rail are laid together, in rail order; a size unknown before or after moves nothing.
+//!   A strip whose terminal's part changed and widened it pushes as a growing strip does
+//!   ([`crate::commands::layout::push_after_growth`]).
 //!
 //! Idempotent: a changed placement's pose is computed from the base snapshot, the others' from where the transaction
 //! holds them, and a placement that follows names the copy the device uses.
 
+use std::collections::BTreeSet;
+
 use ew_ids::Id;
-use ew_schema::{Device, Kind};
+use ew_schema::{Device, Kind, Part};
 
 use crate::error::CmdError;
 use crate::normalise::Normaliser;
@@ -45,9 +50,31 @@ impl Normaliser for PartPlacements {
             }
             changed_devices.push(dev.id);
         }
+        // A part copy changed in place (Save of the project's copy, Update from the library): the devices that use it
+        // follow as a replaced part's do. A strip whose terminal's part changed pushes as a growing strip does.
+        let copies: Vec<Id<Part>> = (tx.changed_of(Kind::Part).into_iter())
+            .filter(|key| tx.base_row(key).is_some())
+            .map(|key| key.1.cast())
+            .collect();
+        if !copies.is_empty() {
+            let model = tx.planning_model()?.clone();
+            let q = ew_derive::Q::new(&model);
+            for (id, d) in q.devices().iter() {
+                if d.parts.iter().any(|u| copies.contains(&u.part.copy)) && !changed_devices.contains(&id) {
+                    changed_devices.push(id);
+                }
+            }
+        }
         if changed_devices.is_empty() {
             return Ok(false);
         }
-        crate::commands::layout::follow_device_parts(tx, &changed_devices)
+        let strips: BTreeSet<Id<Device>> = (changed_devices.iter())
+            .filter_map(|d| Some(tx.get::<Device>(*d)?.aspects.terminal.as_ref()?.strip))
+            .collect();
+        let mut changed = crate::commands::layout::follow_device_parts(tx, &changed_devices)?;
+        for strip in strips {
+            changed |= crate::commands::layout::push_after_growth(tx, strip)?;
+        }
+        Ok(changed)
     }
 }

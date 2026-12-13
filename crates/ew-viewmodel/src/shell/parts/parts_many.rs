@@ -362,6 +362,7 @@ impl Area<State> {
                 self.own_symbol_words(&plan.own_symbols),
             ]
             .concat(),
+            cabinet: (plan.cabinet.clone(), plan.rail.clone()),
             lost: plan.lost.clone(),
             kept: with.to_vec(),
             fork: false,

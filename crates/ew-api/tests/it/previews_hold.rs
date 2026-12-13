@@ -1051,6 +1051,9 @@ struct PartChange {
     /// The devices whose pins it says take other names, with the wires on them and the pages of the cross-references
     /// that follow.
     pins: Vec<(Id<Device>, ew_api::PinChange)>,
+    /// What it says on the layout, then where the rail cannot make room; and whether something there moves.
+    layout: Vec<String>,
+    moves: bool,
 }
 
 /// The [`PartChange`] of an update plan or a correction's plan (`UpdatePlan`, `PartEditPlan`: the same members),
@@ -1071,6 +1074,8 @@ macro_rules! part_change {
             derived: $derived,
             drawn: p.drawn.iter().map(|(d, c)| (*d, c.anew)).collect(),
             pins: p.pins.clone(),
+            layout: (p.cabinet.iter().chain(&p.rail)).map(|t| t.english()).collect(),
+            moves: p.moves,
         }
     }};
 }
@@ -1239,6 +1244,16 @@ fn audit_part_change(s: &mut Session, preview: &str, case: &str, plan: &PartChan
     if let Some(d) = &plan.derived {
         derived_holds(&mut a, d, &before, &after);
     }
+    // The items of the layout that move or leave: said, and Save asks first.
+    let moved: Vec<&String> = (before.places.iter())
+        .filter(|(p, place)| after.places.get(*p) != Some(*place))
+        .map(|(_, (tag, ..))| tag)
+        .collect();
+    a.says(
+        format!("on the layout {:?} (moves: {})", plan.layout, plan.moves),
+        moved.is_empty() != plan.moves && (!plan.moves || !plan.layout.is_empty()),
+        &moved,
+    );
     // Save that does not ask first changes nothing drawn or connected.
     if !plan.asks_first {
         let ends: Vec<_> = (before.ends.iter())
@@ -1287,9 +1302,10 @@ fn mcb3_pieces(s: &Session) -> (Value, Value) {
 
 /// Update library on the sample's breaker EW-GEN-MCB-1 (used by -102F1): another rating (its wires and the parts
 /// list follow), another description of an unused part (nothing follows), its pins renamed while wires are on them
-/// (taken by their place), a wired pin taken away (refused), and drawn otherwise (the 3-pole definition). Save of a
-/// part only in this project (`part.edit_copy`), on a colleague's copy: another rating, and its pin 2 renamed while
-/// a wire is on it.
+/// (taken by their place), a wired pin taken away (refused), and drawn otherwise (the 3-pole definition); wider, and
+/// a terminal of the sample's strips wider, whose rails' items are pushed and said. Save of a part only in this
+/// project (`part.edit_copy`), on a colleague's copy: wider, another rating, and its pin 2 renamed while a wire is on
+/// it.
 #[test]
 fn saving_or_updating_a_part_says_what_follows() {
     let mut audits = Vec::new();
@@ -1319,8 +1335,13 @@ fn saving_or_updating_a_part_says_what_follows() {
             cp["designation"] = json!(format!("L{}", i + 1));
         }
     };
+    // Three times as wide (18 to 54 mm): the items after it on its rail are pushed; a terminal of 10 mm: its strip grows.
+    let wider = |d: &mut Value| d["mech"]["width"] = json!(54_000_000);
+    let terminal_wider = |d: &mut Value| d["mech"]["width"] = json!(10_000_000);
     type Edit<'a> = (&'a str, &'a str, &'a dyn Fn(&mut Value));
-    let updates: [Edit<'_>; 5] = [
+    let updates: [Edit<'_>; 7] = [
+        ("wider, its rail's items pushed", "EW-GEN-MCB-1", &wider),
+        ("a terminal wider, its strip grows", "EW-GEN-TRM-1", &terminal_wider),
         ("another rating", "EW-GEN-MCB-1", &rating),
         ("pins renamed under wires", "EW-GEN-MCB-1", &renamed),
         ("a wired pin taken away", "EW-GEN-MCB-1", &taken),
@@ -1338,6 +1359,9 @@ fn saving_or_updating_a_part_says_what_follows() {
             Ok(plan) => {
                 if case.starts_with("drawn otherwise") {
                     assert!(plan.drawn.iter().any(|(_, c)| c.anew), "{case}: {:?}", plan.drawn);
+                }
+                if case.contains("wider") {
+                    assert!(plan.moves && plan.asks_first(), "{case}: {:?}", plan.cabinet);
                 }
                 part_change!(plan, Some(plan.derived.clone()))
             }
@@ -1374,7 +1398,8 @@ fn saving_or_updating_a_part_says_what_follows() {
         ));
     }
     // Save of a part only in this project.
-    let saves: [(&str, &str, &str); 2] = [
+    let saves: [(&str, &str, &str); 3] = [
+        ("wider, its rail's items pushed", "mech.width", "54"),
         ("another rating", "tech:rated_current", "10 A"),
         ("pin 2 renamed under its wire", "pieces[0].pins[1]", "N"),
     ];
@@ -1385,6 +1410,9 @@ fn saving_or_updating_a_part_says_what_follows() {
         s.set_draft_field(&mut sheet, field, value)
             .unwrap_or_else(|e| panic!("{field}: {e:?}"));
         let plan = s.part_edit_plan(&sheet).expect("a plan");
+        if case.contains("wider") {
+            assert!(plan.moves && plan.asks_first(), "{case}: {:?}", plan.cabinet);
+        }
         audits.push(audit_part_change(
             &mut s,
             "Save of a part",
