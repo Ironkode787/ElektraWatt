@@ -2448,6 +2448,49 @@ fn a_wire_to_a_junction_of_another_page_joins_alike_memoised_and_cold() {
     oracle_mismatches(&session).unwrap_or_else(|e| panic!("after the wire: {e}"));
 }
 
+/// The long run's seed 17 (step 281): after an `edit.delete` of the symbol of the sample's valve terminal's supply,
+/// `device.place` of an existing function of a valve the terminal holds seated the terminal (doc 11 §3.2), which drew
+/// the supply in its supply end again: two new representations, where the arm's law counted one. The arm's placings
+/// of a function of a device the terminal holds, on that shape, commit and pass the law that knows the seating.
+#[test]
+fn a_placing_on_a_valve_of_a_terminal_whose_supply_is_undrawn_passes_the_law() {
+    let mut session = open_session(17);
+    let q = session.query();
+    let json = |v: serde_json::Value| v.to_string();
+    let (terminal, page) = (q.reps().iter())
+        .find_map(|(_, r)| {
+            r.box_.as_ref()?.slots.as_ref()?;
+            Some((q.functions().get(*r.functions.first()?)?.device?, r.page))
+        })
+        .expect("the sample draws a valve terminal as its positions");
+    let supply = (q.reps().iter())
+        .find(|(_, r)| {
+            r.page == page
+                && r.box_.is_none()
+                && (r.functions.iter()).any(|f| q.functions().get(*f).and_then(|f| f.device) == Some(terminal))
+        })
+        .map(|(id, _)| id)
+        .expect("the terminal's supply is drawn");
+    // The functions of the valves the terminal holds.
+    let held: BTreeSet<String> = (q.functions().iter())
+        .filter(|(_, f)| f.device.and_then(|d| q.devices().get(d)?.parent) == Some(terminal))
+        .map(|(id, _)| json(live::id_json(id)))
+        .collect();
+    assert!(!held.is_empty(), "the terminal holds a valve");
+    let deleted = run_steps(
+        &mut session,
+        &[(
+            "edit.delete",
+            serde_json::json!({"targets": [{"id": supply, "kind": "representation"}]}),
+        )],
+    );
+    assert_eq!(deleted, [true], "the supply's symbol is deleted");
+    let committed = commit_picked(&mut session, "device.place", |_, c| {
+        held.contains(&json(c.params["target"]["existing_function"]["function"].clone()))
+    });
+    assert!(committed > 0, "the arm placed a function of a valve the terminal holds");
+}
+
 // ---------------------------------------------------------------------------------------------------------
 // The long run
 

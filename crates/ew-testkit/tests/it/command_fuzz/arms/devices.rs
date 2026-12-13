@@ -344,7 +344,8 @@ pub(super) fn device_place(live: &Live, rng: &mut SplitMix64) -> Option<Step> {
                     "device.place",
                     base(json!({"existing_function": {"function": f.id}})),
                 )
-                .counts(&[(Table::Reps, 1), (Table::Functions, 0), (Table::Devices, 0)]),
+                .counts(&[(Table::Devices, 0)])
+                .check(placed_and_seated(page.id.clone(), Placed::Existing(f.id.clone()))),
             )
         }
         // A new auxiliary function of an existing device.
@@ -355,7 +356,8 @@ pub(super) fn device_place(live: &Live, rng: &mut SplitMix64) -> Option<Step> {
                     "device.place",
                     base(json!({"join_device": {"device": d, "fndef": symbol.fndef, "role": "aux"}})),
                 )
-                .counts(&[(Table::Reps, 1), (Table::Functions, 1), (Table::Devices, 0)]),
+                .counts(&[(Table::Devices, 0)])
+                .check(placed_and_seated(page.id.clone(), Placed::Joined(d.clone()))),
             )
         }
         // A new device with its main function, sometimes with an autoconnect hint.
@@ -379,6 +381,83 @@ pub(super) fn device_place(live: &Live, rng: &mut SplitMix64) -> Option<Step> {
             ]);
             // A hint wires to a function on the page, which the model may refuse for its own reasons.
             Some(step)
+        }
+    }
+}
+
+/// What a placing on an existing device draws: an existing function, or a new function joined to a device.
+pub(super) enum Placed {
+    Existing(Value),
+    Joined(Value),
+}
+
+/// The law of a placing on an existing device: one new representation on `page` draws the placed function, and a
+/// device held by a valve terminal is seated besides (doc 11 §3.2: `device.place` changes a position, and `seat_reps`
+/// draws, on the terminal's first box drawn as its positions, every valve and the supply that are drawn on no page,
+/// and gives a terminal without a supply one of its own). So every other new representation stands on a page where
+/// an ancestor of the placed device is drawn as its positions and draws functions that were drawn on no page, each of
+/// an ancestor or of a device an ancestor holds; every other new function is of such a device. A device without a
+/// parent is placed alone.
+pub(super) fn placed_and_seated(
+    page: Value,
+    placed: Placed,
+) -> impl Fn(&ew_derive::Q, &ew_derive::Q) -> Result<(), String> {
+    use ew_schema::{Device, Function, Page};
+    use std::collections::BTreeSet;
+    move |before, after| {
+        let page = typed::<Page>(&page).ok_or("a page ID")?;
+        let device_of = |q: &ew_derive::Q, f: ew_ids::Id<Function>| q.functions().get(f).and_then(|f| f.device);
+        let new_functions: Vec<ew_ids::Id<Function>> = (after.functions().ids())
+            .filter(|f| before.functions().get(*f).is_none())
+            .collect();
+        let (device, function) = match &placed {
+            Placed::Existing(f) => {
+                let f = typed::<Function>(f).ok_or("a function ID")?;
+                (device_of(before, f), f)
+            }
+            Placed::Joined(d) => {
+                let d = typed::<Device>(d).ok_or("a device ID")?;
+                let f = (new_functions.iter().copied())
+                    .find(|f| device_of(after, *f) == Some(d))
+                    .ok_or("the joined device has no new function")?;
+                (Some(d), f)
+            }
+        };
+        // The valve terminal (and its module) a seating draws for: the placed device's ancestors.
+        let parent = |d: ew_ids::Id<Device>| after.devices().get(d).and_then(|d| d.parent);
+        let mut ancestors = BTreeSet::new();
+        let mut at = device.and_then(parent);
+        while let Some(a) = at.filter(|a| ancestors.insert(*a)) {
+            at = parent(a);
+        }
+        let of_terminal = |f: ew_ids::Id<Function>| {
+            device_of(after, f).is_some_and(|d| ancestors.contains(&d) || parent(d).is_some_and(|p| ancestors.contains(&p)))
+        };
+        let box_pages: BTreeSet<ew_ids::Id<Page>> = (after.reps().iter())
+            .filter(|(_, r)| r.box_.as_ref().is_some_and(|b| b.slots.is_some()))
+            .filter(|(_, r)| (r.functions.iter()).any(|f| device_of(after, *f).is_some_and(|d| ancestors.contains(&d))))
+            .map(|(_, r)| r.page)
+            .collect();
+        let drawn: BTreeSet<ew_ids::Id<Function>> =
+            (before.reps().iter()).flat_map(|(_, r)| r.functions.iter().copied()).collect();
+        let mut placings = 0;
+        for (id, r) in after.reps().iter().filter(|(id, _)| before.reps().get(*id).is_none()) {
+            if r.page == page && r.functions.as_slice() == [function] {
+                placings += 1;
+            } else if !(box_pages.contains(&r.page)
+                && (r.functions.iter()).all(|f| !drawn.contains(f) && of_terminal(*f)))
+            {
+                return Err(format!(
+                    "the new representation {id} draws neither the placed function nor what the seating of its valve terminal draws"
+                ));
+            }
+        }
+        if placings != 1 {
+            return Err(format!("{placings} new representations draw the placed function on the page"));
+        }
+        match (new_functions.iter()).find(|f| **f != function && !of_terminal(**f)) {
+            Some(f) => Err(format!("the new function {f} is no function of the placed device's valve terminal")),
+            None => Ok(()),
         }
     }
 }
