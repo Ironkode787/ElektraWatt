@@ -2405,9 +2405,11 @@ fn a_zero_volt_at_a_junction_of_the_pe_wiring_leaves_a_changed_wire_no_typed_len
 /// The long run's seed 10 (step 89): a `connection.draw` on one page to a junction drawn on another page makes the
 /// junction a node of both pages' local nets. The memoised partition joined the two nets through it; the cold one
 /// joined the nets of two pages only at a shared CP, so the junction stood in two components and the memo oracle
-/// failed. The same shape on the sample: a wire from a CP that a wire of another page ends at to a junction.
+/// failed. The same shape on the sample: a wire from a CP that a wire of another page ends at to a junction, the two
+/// apart before (a CP already joined to the junction would leave both partitions alike without the mend).
 #[test]
 fn a_wire_to_a_junction_of_another_page_joins_alike_memoised_and_cold() {
+    use ew_model::EndpointKey;
     use ew_schema::Endpoint;
     let mut session = open_session(10);
     read_sample(&session.query(), 0, false);
@@ -2417,12 +2419,19 @@ fn a_wire_to_a_junction_of_another_page_joins_alike_memoised_and_cold() {
         .map(|(id, j)| (id, j.page))
         .next()
         .expect("the sample has a junction");
+    let partition = q.get::<PotentialPartition>(());
+    let component = |at: EndpointKey| partition.component_at(at).map(|c| c.key());
     let (function, idx, page) = (q.connections().iter())
         .find_map(|(_, c)| match (&c.a, c.page) {
-            (Endpoint::Cp(f, i), Some(p)) if p != junction_page => Some((*f, *i, p)),
+            (Endpoint::Cp(f, i), Some(p))
+                if p != junction_page
+                    && component(EndpointKey::Cp(*f, *i)) != component(EndpointKey::Junction(junction)) =>
+            {
+                Some((*f, *i, p))
+            }
             _ => None,
         })
-        .expect("the sample has a wire on another page than the junction's");
+        .expect("the sample has a wire on another page than the junction's, apart from it");
     let done = run_steps(
         &mut session,
         &[(
