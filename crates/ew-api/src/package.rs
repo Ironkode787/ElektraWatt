@@ -1093,7 +1093,7 @@ impl PackageJob {
             let base = crate::ReworkBase::File(archive.clone());
             let rework = s
                 .rework(&base)
-                .map_err(|e| PackageError::member(crate::output::rework_refusal(&e), &e))?;
+                .map_err(|e| PackageError::member(text!("package-rework-failed"), &e))?;
             let rows: usize = rework.counts.iter().map(|(_, n)| n).sum();
             let folder = PackageMember::Rework.folder(lang.as_ref()).unwrap_or_default();
             let name = words(&text!("package-rework-file", drawing_stem(&q), since.clone()));
@@ -1157,11 +1157,13 @@ impl PackageJob {
     }
 }
 
-/// The label files' failure in words: a workbook the writer refuses, or a rework list that could not be made.
+/// The label files' failure in words: a workbook the writer refuses, or a rework list that could not be made. The
+/// rework list's own sentences point at its Archive file… button, which the package has not: the package says the
+/// archive does not read and where the reason stands.
 fn label_failure(e: &crate::LabelError) -> PackageError {
     match e {
         crate::LabelError::Xlsx(x) => PackageError::member(crate::output::xlsx_refusal(x), e),
-        crate::LabelError::Rework(r) => PackageError::member(crate::output::rework_refusal(r), e),
+        crate::LabelError::Rework(_) => PackageError::member(text!("package-rework-failed"), e),
     }
 }
 

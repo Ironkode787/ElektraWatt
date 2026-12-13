@@ -818,6 +818,52 @@ fn the_package_of_a_change_holds_the_rework_list() {
     );
 }
 
+/// A package whose release archive stops reading between its dialog and its build (the dialog offered the rework list)
+/// fails with a sentence for the package: it points at the Rework list, which says why, not at that list's Archive
+/// file… button, which the package has not; in English and in Dutch.
+#[test]
+fn a_package_whose_archive_stops_reading_points_at_the_rework_list() {
+    let base = ew_testdir::Tmp::new("ew-rework-package-unread");
+    let dir = released_copy(&base);
+    let (mut s, _) = Session::open(
+        &dir,
+        store_options(&base.join("state-unread")),
+        SessionOptions::default(),
+        Recovery::Keep,
+    )
+    .expect("the copy opens");
+    let thicker = wire(&s, "101.7");
+    common::run_cmd(
+        &mut s,
+        "fields.set",
+        serde_json::json!({"kind": "connection", "targets": [thicker.to_string()], "path": "overrides.csa",
+            "value": "4"}),
+    );
+    let ask = ew_api::PackageAsk::default();
+    let job = s.package_job(&ask).expect("a package");
+    let (archive, _) = s.package_plan(&ask).rework.expect("the release's archive");
+    std::fs::write(&archive, b"not an archive").unwrap();
+    let e = job.run(None).expect_err("the archive does not read");
+    for (lang, says, button) in [
+        (
+            "en-GB",
+            "Output ▸ Workshop ▸ Rework list… says why",
+            "Archive file…",
+        ),
+        (
+            "nl-NL",
+            "Uitvoer ▸ Werkplaats ▸ Wijzigingslijst… zegt waarom",
+            "Archiefbestand…",
+        ),
+    ] {
+        let words = e.words(lang);
+        assert!(
+            words.ends_with(says) && !words.contains(button),
+            "{lang}: {words}"
+        );
+    }
+}
+
 /// A wire deleted and drawn anew from the same terminal to another pin is the same wire for the fitter (doc 13 §3.5):
 /// one row, Move end, that names the end that stays, the pin it leaves and the pin it goes to; where its new length is
 /// not known it says so. Where the new way is longer than the wire, the row is a Replace that says by how much it is too

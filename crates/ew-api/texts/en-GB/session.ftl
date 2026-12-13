@@ -1071,6 +1071,7 @@ package-no-rows = Nothing to list yet
 package-no-labels = The project has no labels yet
 package-no-rework = The archive of the release behind the project is not found beside it, so the rework list is not made: Output ▸ Workshop ▸ Rework list… says why
 package-rework-nothing = Nothing to change since { $p0 }
+package-rework-failed = the archive of the release behind the project cannot be read, so the rework list is not made: Output ▸ Workshop ▸ Rework list… says why
 package-holds-rework = the work since { $since }: { $count ->
         [one] 1 row
        *[many] { $n } rows
