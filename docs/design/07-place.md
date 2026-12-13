@@ -754,5 +754,6 @@ still takes the current page's grid. A page's grid changes only while the page i
 
 **NFR-A11Y-02.** Previews expose an accessible name built from the item name, its representation type and its pin
 names, for example "MCB 1P+N, multi-line, connection points 1, 2, N, N". What a part lacks is shown as text with an
-icon, never as colour alone (FR-UI-025). The list, the contents list, the sheet and the pictures are reached with
-Tab and F6 in that order.
+icon, never as colour alone (FR-UI-025). F6 reaches the list and the sheet (the contents list is the sheet's); Tab
+walks each and goes on from the sheet's last control into the pictures, which hold a control only on a bus part's card
+(doc 16 §4).

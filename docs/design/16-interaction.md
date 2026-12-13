@@ -40,10 +40,17 @@ navigator on show (a tab behind another is no stop), the rail, the canvases, the
 Jobs and Glossary where their tabs show; Parts its list and its sheet; the symbol editor its outline, its drawing and
 its properties; the start page its list and its side column; the first run and the wizard their step. F6 moves the
 keyboard and nothing else: no dock swaps, no tab opens, no pane comes forward. It works from a text field, which
-gives the keyboard up. Inside a pane Tab goes through the pane's controls in reading order and on into the next pane
-after the last (the shell's focus follows the landing, so the two are never apart); the canvas is the exception: Tab
-steps what the page has to step (a cabinet's things, a wire's handles) and leaves it after the last. The rings show
-from the first Tab or F6 until a pointer press, which hides them.
+gives the keyboard up (what was typed is kept, or committed where losing the focus commits); the rail's active entry
+and the status bar's first field take the keyboard when F6 reaches them. Inside a pane Tab goes through the pane's
+controls in reading order (each row of a list is one; a control Tab reaches out of view scrolls into view) and on into
+the next pane after the last, Shift+Tab the other way: no pane wraps Tab or takes it back. The shell's focus follows
+the landing in the same frame (`ui.focus`), so the two are never apart and F6 goes on from the pane Tab came to. The
+canvas is the exception: Tab and Shift+Tab step what the page has to step (a placed symbol's proposals, a cabinet
+page's things, a selected wire's handles) and, past the last (before the first) or with nothing to step, hand the
+keyboard to the next pane (the previous), as F6 does; the page's tab strip (Back, the tabs, their Close) is the
+canvas's. Every stop shows where the keyboard is: a control its focus ring, a pane no control of which holds it a
+2 px ring round itself. The rings show from the first Tab or F6 until a pointer press, which hides them. This
+paragraph is the one statement of the order; the other documents point here.
 
 The page navigator takes its keys through its own context; step 3 is described below. Every registry action
 has a **context**: `global` (every action of no other context), `canvas` (the grid-cursor actions, F, Shift+F and

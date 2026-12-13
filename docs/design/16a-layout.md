@@ -405,9 +405,9 @@ After Check project the findings field shows the last check's counts while the p
 
 ### 5.9 Focus order
 
-F6 and Shift+F6 cycle: command bar → navigator → left rail → status bar → canvas group(s) → Properties → find pane and
-history (when shown), round (doc 16 §10.2, with the command bar first). Within the command bar, Left and
-Right move between tabs, Tab moves into the command row, arrow keys move between commands.
+F6 and Shift+F6 go between the panes of the screen on show, Tab through a pane's controls and on into the next pane:
+the order is doc 16 §4's, stated there once. Within the command bar, Left and Right move between tabs, Tab moves into
+the command row, arrow keys move between commands.
 
 ### 5.10 Narrow windows
 

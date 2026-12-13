@@ -221,7 +221,7 @@ The workspace is a tree of panes in splits and tab groups: the toolkit-neutral d
   shares the `Session`, selection and theme. Closing it returns its panes. Positions are saved per workspace and fall
   back to the main window when the monitor is missing.
 - **Persistence.** The tree is written to the workspace file 1 s after the last layout change.
-- **Keyboard.** F6 and Shift+F6 cycle dock areas; Ctrl+PageDown and Ctrl+PageUp switch tabs in the focused dock;
+- **Keyboard.** F6 and Shift+F6 go between the panes on show (doc 16 §4); Ctrl+PageDown and Ctrl+PageUp switch tabs in the focused dock;
   Ctrl+Tab cycles canvas tabs; Ctrl+W closes a canvas tab; F11 maximises the canvas.
 
 **The canvas area** (the workspace's
@@ -242,11 +242,10 @@ moved into the other group takes that group's pane size. Egui_tiles' keyboard ta
 nothing else. **The second group's canvas** is a second GPU canvas on the leader's device: it is made only
 while two groups show, shares the render state through a clone and is released when the area collapses to one group;
 the one tile pool serves both canvases, the focused group first. A shell without a render state (headless, kittest)
-draws both on the CPU. The keyboard focus is `Focus::Navigator` or `Focus::Canvas(group)`; F6 and Shift+F6 cycle it
-(navigator, group 1, group 2), a press in a canvas focuses its group, and the focused group's active tab is what the
+draws both on the CPU. Each group's canvas is a pane of F6 of its own, `Focus::Canvas(group)` (doc 16 §4), a press in a canvas focuses its group, and the focused group's active tab is what the
 shell calls the current page. The splitter has no accessible name.
 
-The **Find pane** ("Find and replace", `PaneKind::Find`) opens with Ctrl+F or Ctrl+H **below the page view** in the Schematic workspace, not across the full-width bottom dock that the placement rule above names; it is a pane of the workspace file like the others (a build that predates it refuses a workspace file that names it). F6 and Shift+F6 include it, and closing it (or a workspace reset, load or dock layout change that removes it) drops a replace card it holds.
+The **Find pane** ("Find and replace", `PaneKind::Find`) opens with Ctrl+F or Ctrl+H **below the page view** in the Schematic workspace, not across the full-width bottom dock that the placement rule above names; it is a pane of the workspace file like the others (a build that predates it refuses a workspace file that names it). F6 and Shift+F6 reach it while it shows (doc 16 §4), and closing it (or a workspace reset, load or dock layout change that removes it) drops a replace card it holds.
 
 A shown navigator docks as a
 tab beside Pages (`PaneKind::Navigator(kind)`, workspace key = the kind word). **Dock tab groups are not draggable as a
@@ -399,8 +398,8 @@ starts empty, as it does for a company standard it cannot read.
 **Keys.** Up, Down, Home and End move the cursor of the list; Enter opens; Del removes the project at the cursor
 from the list; Shift+F10 opens its menu (the toolkit has no Menu key), and while the menu is open its keys are the
 menu's. Tab goes from the list to Open…, New project…, the card, Learn, More and the foot; the focus ring shows on
-each. Ctrl+N and Ctrl+O work as everywhere, and F6 cycles the
-command bar and the page.
+each. Ctrl+N and Ctrl+O work as everywhere, and F6 goes between the command bar, the list, the side column and the
+status bar (doc 16 §4).
 
 **Sizes.** At 1920 × 1080 the block is 1296 wide: the list column and a side column of 392, with 56 between. At
 2560 × 1440 it is 1936 wide and has a third column of 392: the tutorials stand there by name, each a row that
@@ -542,7 +541,7 @@ holds.
 | Bottom dock | Messages, Find, Jobs, History and Preview, closed by default, each with an empty state. |
 | Status bar | The state and the revision ("V1.0 released 20-11-2026") at the left; findings, job, selection, cursor, grid, zoom, save state ("Saved", "Unsaved changes", "Read-only"), renderer and notifications at the right (16a §5.8). |
 
-F6 cycles command bar, navigator, the rail (on the project screen), the status bar, canvas and Properties (and the find pane and History while they show). The headless describe output
+F6 goes between the panes on show (doc 16 §4). The headless describe output
 has the `commandbar` section and the `hud` line; the dock tabs' restyle is not built.
 
 ### 3.11 The session record
