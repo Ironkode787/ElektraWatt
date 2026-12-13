@@ -98,6 +98,12 @@ impl Area<State> {
             }
             // Tips 2 and 3.
             self.tip_for_refused_row(&section, &row, &out);
+            // A refusal says why once, under the row where the person tried: each key typed on a row that cannot be
+            // edited is refused again, and a toast apiece stood fourteen deep for one Label (doc 16a P3). A script
+            // still gets the refusal.
+            if let Outcome::Refused { reason } = &out {
+                self.error_under_row(key.to_owned(), reason.clone());
+            }
             return out;
         }
         // A device's part is chosen in the part dialog, never typed (doc 07 §5.11): Enter, F2, a double click or typing

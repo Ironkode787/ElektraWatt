@@ -183,7 +183,7 @@ ring, its text where the value stood at rest, `space.icon` in). **Read against s
 in `color.text.secondary` with no border and no chevron; a link is in `color.accent`; a derived or inherited value is
 in italics. Unit as suffix. At the cell's right end a **provenance chip only when the value is not authored**: a pill
 in `type.caption` and `color.text.tertiary` with a 1-px `color.border.default` naming the source in one word,
-"inherited", "varies", "page", "derived", "override", "frozen", "library" or "generated", with doc 16 §6.2's full chip
+"inherited", "varies", "page", "computed" (a derived value), "override", "frozen", "library" or "generated", with doc 16 §6.2's full chip
 text as tooltip and accessible description; the chip of an overridden or frozen value is a button that resets it.
 Where every value row of the sheet shares one such source (a report page's rows, all generated), the header shows that
 chip once after the title and the rows show none. An authored value shows nothing, so the eye finds the exceptions.

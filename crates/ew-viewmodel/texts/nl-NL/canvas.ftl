@@ -183,7 +183,7 @@ link-preview-go = Klik op de koppeling of druk op { $p0 } om erheen te gaan
 link-preview-node = Koppelingsvoorbeeld: pagina { $p0 }, cel { $p1 }
 link-preview-node-page = Koppelingsvoorbeeld: pagina { $p0 }
 tip-link = Klik om naar { $p0 } te gaan
-tip-pending = Bevindingen op de pagina die u bewerkt, die wachten tot u haar verlaat of een controle uitvoert
+tip-pending = Gevonden op de pagina die u bewerkt, en geteld zodra u de pagina verlaat of Project controleren uitvoert. Klik om ze in Meldingen te openen.
 canvas-cursor-live-cp = , aansluitpunt { $p0 }
 marker-export-dxf = DXF geëxporteerd naar { $p0 }
 canvas-name = Pagina { $p0 }, { $p1 }
@@ -776,8 +776,8 @@ wires-renumber-typed = Ook de met de hand getypte nummers
 wires-renumber-released = { $p0 } is met deze nummers uitgegeven: de markeringen in een gebouwde kast dragen ze. De aanpassingslijst noemt elke draad die opnieuw gemarkeerd moet worden.
 wires-renumber-per-potential = De pagina's drukken de code van elke potentiaal af: de nummers die hier hernummerd worden, staan er weer zodra Nummeren per potentiaal uit staat.
 wires-renumber-lead = { $p0 } van { $p1 } { $p1 ->
-        [one] nummer
-       *[other] nummers
+        [one] draadnummer
+       *[other] draadnummers
     } { $p0 ->
         [one] verandert
        *[other] veranderen
@@ -787,9 +787,10 @@ wires-renumber-lead = { $p0 } van { $p1 } { $p1 ->
     } · daarmee { $p0 ->
         [one] 1 rij
        *[other] { $p0 } rijen
-    } van de draadlijst en { $p3 ->
-        [one] 1 adermarkering
-       *[other] { $p3 } adermarkeringen
+    } van de draadlijst; { $p3 ->
+        [0] geen adermarkering in de kast verandert
+        [one] 1 adermarkering in de kast verandert
+       *[other] { $p3 } adermarkeringen in de kast veranderen
     }
 cabinet-route-ducts = Per kabelgoot
 cabinet-route-lengths = Lengtes

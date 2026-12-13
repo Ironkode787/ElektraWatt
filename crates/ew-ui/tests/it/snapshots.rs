@@ -1539,7 +1539,7 @@ fn the_properties_header_with_many_findings_in_light() {
                 // Findings pending on the editing page count as one chip of pending findings, as the Messages pane
                 // counts them.
                 .filter(|l| {
-                    l.contains(" Warnings: ") || l.contains(" Errors: ") || l.contains(" pending finding")
+                    l.contains(" Warnings: ") || l.contains(" Errors: ") || l.contains(", not counted yet")
                 })
                 .collect()
         };

@@ -129,7 +129,7 @@ find-card-line = { $p0 } { $p0 ->
     }
 chip-authored = ingevoerd
 chip-inherited = overgenomen · { $p0 }
-chip-derived = afgeleid · { $p0 }
+chip-derived = berekend · { $p0 }
 chip-overridden = overschreven · { $p0 }
 chip-frozen = vastgezet · { $p0 }
 chip-library = bibliotheek · { $p0 }
@@ -137,7 +137,7 @@ chip-generated = gegenereerd door blok “{ $p0 }”
 chip-varies = verschilt ({ $p0 })
 chip-word-page = pagina
 chip-word-inherited = overgenomen
-chip-word-derived = afgeleid
+chip-word-derived = berekend
 chip-word-override = overschrijving
 chip-word-frozen = vastgezet
 chip-word-library = bibliotheek

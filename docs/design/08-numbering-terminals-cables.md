@@ -107,8 +107,11 @@ the drawing order (§5.2), closing every gap. It is the one thing that changes a
   selected, else on the page on show. The scope (The selected wires, This page, The whole project) and the tick Also
   the numbers typed by hand are controls of the card, and changing one plans the card anew. The card lists every wire
   whose number changes, the old number, the new one and the wire's two ends, in the order of the new numbers, then the
-  pages; its summary counts the numbers that change and those that stay, and the rows of the wire list and the wire
-  markers that change with them. Apply is one undo step.
+  pages; its summary counts the wire numbers that change and those that stay, the rows of the wire list that change with
+  them and the wire markers in the cabinet (the sleeves, [13](13-markers-labels.md) §5.1) that change: with the
+  default marking by destination a renumber changes none, and the summary says "no wire marker in the cabinet
+  changes", not "0 wire markers". Apply is one undo step and says what it did in a toast with Undo ("Renumbered 5
+  wires."; Renumber devices the same: "Renumbered 5 devices.").
 - **After a release.** Nothing is refused. Where the project has a released revision behind it, the card says in one
   line that the revision was released with these numbers, that the markers in a built cabinet carry them, and that
   the rework list names every wire to mark anew ([13](13-manufacturing-outputs.md) §3.5).

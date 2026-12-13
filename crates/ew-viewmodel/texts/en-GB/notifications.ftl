@@ -385,11 +385,8 @@ recovery-failed-replay = the journal could not be replayed
 recovery-failed = Recover failed: { $p0 }
 toast-dismiss = Dismiss
 toast-name = Notification
-announce-copied = Copied { $p0 } items
-toast-copied = { $p0 ->
-        [one] Copied 1 item
-       *[other] Copied { $p0 } items
-    }. { $p1 } hangs the copy on the pointer; a click puts it down.
+announce-copied = Copied { $p0 }
+toast-copied = Copied { $p0 }. { $p1 } hangs the copy on the pointer; a click puts it down.
 banner-paste-refused = Not pasted: { $p0 }
 notices-title = Third-party notices
 notices-generated-missing = The notices of the Rust crates are generated for every release (THIRD-PARTY-NOTICES.txt next to the application); this build has none.
@@ -625,6 +622,16 @@ toast-eplan-report-imported = Imported { $p0 } as a new project with { $p1 } dev
 toast-report-read-dropped = The report was not imported: the project changed while it was read and stays open; import the report again to make its project.
 toast-plc-freeze = Froze { $p0 } of { $p1 }; spare channels keep their automatic addresses.
 toast-plc-readdress = Re-addressed: { $p0 } moved.
+toast-wires-renumbered = { $p0 ->
+        [0] No wire number changed
+        [one] Renumbered 1 wire
+       *[other] Renumbered { $p0 } wires
+    }.
+toast-devices-renumbered = { $p0 ->
+        [0] No tag changed
+        [one] Renumbered 1 device
+       *[other] Renumbered { $p0 } devices
+    }.
 toast-placed-positions-empty = { $p0 }: { $p1 } positions, all empty.
 toast-placed-positions = { $p0 }: { $p1 } positions, { $p2 } of them empty.
 toast-terminal-undrawn = The project's valve terminal { $p0 } is drawn on no fluid page yet: Fluid ▸ Valve terminal draws it here.

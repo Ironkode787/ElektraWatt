@@ -173,7 +173,7 @@ fn the_focus_is_back_on_the_grid_at_the_row_after_a_commit_or_a_cancel() {
     on_the_grid(&h, "Escape on a value Tab reached");
 }
 
-/// An overridden value's chip ("Reset to derived") is a Tab stop, and Enter on it resets the value: a wire's
+/// An overridden value's chip ("Reset to computed") is a Tab stop, and Enter on it resets the value: a wire's
 /// Cross-section typed over its derived value comes back derived.
 #[test]
 fn the_reset_chip_is_reached_and_pressed_by_the_keyboard() {
@@ -202,12 +202,12 @@ fn the_reset_chip_is_reached_and_pressed_by_the_keyboard() {
     );
     to_properties(&mut h);
     for _ in 0..60 {
-        if focused(&h).1 == "Reset to derived" {
+        if focused(&h).1 == "Reset to computed" {
             break;
         }
         press(&mut h, Key::Tab);
     }
-    assert_eq!(focused(&h).1, "Reset to derived", "Tab reaches the reset chip");
+    assert_eq!(focused(&h).1, "Reset to computed", "Tab reaches the reset chip");
     press(&mut h, Key::Enter);
     assert!(
         !matches!(provenance(&h), Provenance::Overridden { .. }),

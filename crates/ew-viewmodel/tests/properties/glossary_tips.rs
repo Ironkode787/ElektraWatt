@@ -349,7 +349,7 @@ fn tips_2_and_3_appear_once_each_on_their_refusals_and_never_with_tips_off_or_an
     assert_eq!(
         tips(&s),
         [(
-            "Tags are derived from the structure and the counter.".to_owned(),
+            "Tags are computed from the structure and the counter.".to_owned(),
             Some("renumber")
         )]
     );
@@ -359,7 +359,7 @@ fn tips_2_and_3_appear_once_each_on_their_refusals_and_never_with_tips_off_or_an
     );
     assert_eq!(
         lines(&s, "toast "),
-        ["toast \"Tags are derived from the structure and the counter.\" renumber"]
+        ["toast \"Tags are computed from the structure and the counter.\" renumber"]
     );
     // Renumber devices… opens its dialog.
     let serial = s.toast().unwrap().serial;
@@ -554,7 +554,7 @@ fn table_mode_refusals_on_a_tag_and_on_a_generated_page_offer_tips_2_and_3() {
     assert_eq!(
         tips(&s),
         [(
-            "Tags are derived from the structure and the counter.".to_owned(),
+            "Tags are computed from the structure and the counter.".to_owned(),
             Some("renumber")
         )]
     );

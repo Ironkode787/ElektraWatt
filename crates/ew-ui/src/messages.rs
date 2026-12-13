@@ -1367,7 +1367,8 @@ mod tests {
         ];
         assert_eq!(
             chip_tip(Severity::Pending, &lines),
-            "Findings on the page you are editing that wait until you leave it or run a check\n\
+            "Found on the page you are editing, and counted once you leave the page or run Check project. \
+             Click to open them in Messages.\n\
              EW-CORE-041: -K1 has no part\nEW-CORE-033: -3W1 has no length"
         );
         assert_eq!(

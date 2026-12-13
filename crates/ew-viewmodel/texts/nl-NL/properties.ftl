@@ -15,14 +15,14 @@ props-finding-tip = { $p0 }: { $p1 }
 props-shared-name = { $p0 } ({ $p1 })
 props-findings-count = { $p0 } { $p1 }
 props-findings-pending = { $p0 ->
-        [one] 1 wachtende bevinding
-       *[other] { $p0 } wachtende bevindingen
+        [one] 1 bevinding, nog niet geteld
+       *[other] { $p0 } bevindingen, nog niet geteld
     }
 props-findings-chip = { $p0 }: { $p1 }
 props-action-edit = Bewerken
 props-action-clear = Wissen
 props-action-override = Overschrijven
-props-action-reset = Terug naar afgeleid
+props-action-reset = Terug naar berekend
 props-action-freeze = Vastzetten
 props-action-unfreeze = Losmaken
 props-action-make-variable = Variabel maken

@@ -79,8 +79,8 @@ pub struct WiresCard {
     pub include_frozen: bool,
     /// The lines over the lists, one notice each.
     pub lines: Vec<ew_api::Text>,
-    /// "3 of 11 numbers change, 8 stay · with them 3 rows of the wire list and 6 wire markers"; `None` while the plan's
-    /// counts are not read.
+    /// "3 of 11 wire numbers change, 8 stay · with them 3 rows of the wire list; 6 wire markers in the cabinet change";
+    /// `None` while the plan's counts are not read.
     pub lead: Option<ew_api::Text>,
 }
 

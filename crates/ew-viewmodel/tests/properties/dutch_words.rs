@@ -1156,7 +1156,7 @@ fn navigator_cells_kinds_and_chips_read_in_dutch() {
             "used",
             "source",
             "1P MCB 1-2",
-            "derived · potential definition at -X1:1 · workshop stock",
+            "computed · potential definition at -X1:1 · workshop stock",
         ),
         (
             "nl",
@@ -1164,7 +1164,7 @@ fn navigator_cells_kinds_and_chips_read_in_dutch() {
             "gebruikt",
             "bron",
             "1P-installatieautomaat 1-2",
-            "afgeleid · potentiaaldefinitie bij -X1:1 · werkplaatsvoorraad",
+            "berekend · potentiaaldefinitie bij -X1:1 · werkplaatsvoorraad",
         ),
     ] {
         done(&mut shell, "view.language", json!({ "value": locale }));

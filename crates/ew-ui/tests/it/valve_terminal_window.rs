@@ -1160,7 +1160,7 @@ fn the_medium_row_and_the_tube_mode_say_what_was_chosen() {
         .dispatch("select.set", &json!({ "ids": [supply.to_string()] }));
     let (text, chip) = prop_row(&mut d, "device/derived.medium");
     assert_eq!(text, "Compressed air, 6 bar");
-    assert!(!chip.contains("derived"), "its own: {chip}");
+    assert!(!chip.contains("computed"), "its own: {chip}");
     assert_eq!(
         d.shell_mut().dispatch("tool.fluid_line", &json!({})),
         Outcome::Done

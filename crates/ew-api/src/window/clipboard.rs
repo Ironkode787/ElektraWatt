@@ -74,6 +74,9 @@ pub struct CopiedFragment {
     pub text: String,
     /// How many records it holds.
     pub records: usize,
+    /// What a paste of it carries, as the paste's label says it: its symbols, wires and other items
+    /// ([`ParsedFragment::counts`]).
+    pub counts: (usize, usize, usize),
     /// How many library copies it holds.
     pub copies: usize,
     /// How many selected connections were dropped because an end lies outside the copy.
@@ -1314,6 +1317,7 @@ impl Session {
         Ok(CopiedFragment {
             text,
             records: lines.len(),
+            counts: paste_counts_of(lines.iter().filter_map(|(_, r)| r.kind_name())),
             copies: libs.len(),
             dropped_connections,
             incomplete_page_items,

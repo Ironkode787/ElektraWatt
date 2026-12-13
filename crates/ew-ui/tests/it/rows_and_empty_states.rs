@@ -93,7 +93,8 @@ fn row_key(h: &Harness<'_, App>, role: NavRole, badge: Option<&str>) -> Option<S
 /// glyph chip in a narrow pane) and the Messages header's "pending n" say what they count in a tooltip, whole.
 #[test]
 fn the_pending_chips_and_the_messages_header_say_what_they_count() {
-    const TIP: &str = "Findings on the page you are editing that wait until you leave it or run a check";
+    const TIP: &str = "Found on the page you are editing, and counted once you leave the page or run Check project. \
+                        Click to open them in Messages.";
     let tmp = Tmp::new();
     let mut h = on_sample(&tmp, false);
     // Folio 102, whose page draws findings of one other severity only, so that the header has room for whole chips.
@@ -113,8 +114,8 @@ fn the_pending_chips_and_the_messages_header_say_what_they_count() {
         settle(&mut h);
         // The page's chip: the pending findings of what the page draws, as many as the status bar counts.
         let pending = |l: &str| {
-            l.split_once(" pending finding").is_some_and(|(n, rest)| {
-                n.parse::<usize>().is_ok() && rest.trim_start_matches('s').starts_with(": EW-")
+            l.split_once(" finding").is_some_and(|(n, rest)| {
+                n.parse::<usize>().is_ok() && rest.trim_start_matches('s').starts_with(", not counted yet: EW-")
             })
         };
         let chip = h

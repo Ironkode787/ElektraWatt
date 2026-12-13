@@ -150,7 +150,7 @@ fn a_wires_colour_through_the_editor_and_undo() {
         row(&h, "connection/derived.colour"),
         (
             "DBU".to_owned(),
-            "derived · potential 24V/102F1:2 · colour profile “DBU/WH 24 V”".to_owned()
+            "computed · potential 24V/102F1:2 · colour profile “DBU/WH 24 V”".to_owned()
         )
     );
     // The row's group names it with its value and chip.
@@ -200,7 +200,7 @@ fn a_wires_colour_through_the_editor_and_undo() {
     settle(&mut h);
     let (text, prov) = row(&h, "connection/derived.colour");
     assert_eq!(text, "DBU");
-    assert!(prov.starts_with("derived"), "{prov}");
+    assert!(prov.starts_with("computed"), "{prov}");
 }
 
 #[test]
@@ -1643,7 +1643,7 @@ fn an_identifier_stays_whole_beside_its_chip_in_a_narrow_column() {
         texts_in_row(&h, "Kenmerk"),
         [
             ("Kenmerk".to_owned(), false),
-            ("afgeleid".to_owned(), false),
+            ("berekend".to_owned(), false),
             ("-X1031:71".to_owned(), false)
         ]
     );

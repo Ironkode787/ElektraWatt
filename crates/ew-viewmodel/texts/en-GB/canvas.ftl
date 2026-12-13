@@ -197,7 +197,7 @@ link-preview-node-page = Link preview: page { $p0 }
 tip-link = Click to go to { $p0 }
 
 # What the Pending chips and the Messages header's "pending n" count.
-tip-pending = Findings on the page you are editing that wait until you leave it or run a check
+tip-pending = Found on the page you are editing, and counted once you leave the page or run Check project. Click to open them in Messages.
 canvas-cursor-live-cp = , connection point { $p0 }
 marker-export-dxf = Exported DXF to { $p0 }
 canvas-name = Page { $p0 }, { $p1 }
@@ -629,7 +629,7 @@ devices-location-ok = Set location
 # Ruling 7: a terminal strip without a tag yet, and the Terminal strips table of a project with strips but no terminal.
 strip-no-tag-yet = New terminal strip · no tag yet
 tip-line-on-cp = Lines do not connect. Draw a wire instead.
-tip-derived-tag = Tags are derived from the structure and the counter.
+tip-derived-tag = Tags are computed from the structure and the counter.
 tip-generated-page = This page is generated from a report block.
 tip-wheel-zooms = The mouse wheel zooms the page. It can scroll the page instead, Ctrl with the wheel then zooms (View ▸ Mouse wheel scrolls).
 cable-new-title = New cable
@@ -827,8 +827,8 @@ wires-renumber-typed = Also the numbers typed by hand
 wires-renumber-released = { $p0 } was released with these numbers: the markers in a built cabinet carry them. The rework list names every wire to mark anew.
 wires-renumber-per-potential = The pages print each potential's code: the numbers renumbered here print again when Number by potential is switched off.
 wires-renumber-lead = { $p0 } of { $p1 } { $p1 ->
-        [one] number
-       *[other] numbers
+        [one] wire number
+       *[other] wire numbers
     } { $p0 ->
         [one] changes
        *[other] change
@@ -838,9 +838,10 @@ wires-renumber-lead = { $p0 } of { $p1 } { $p1 ->
     } · with them { $p0 ->
         [one] 1 row
        *[other] { $p0 } rows
-    } of the wire list and { $p3 ->
-        [one] 1 wire marker
-       *[other] { $p3 } wire markers
+    } of the wire list; { $p3 ->
+        [0] no wire marker in the cabinet changes
+        [one] 1 wire marker in the cabinet changes
+       *[other] { $p3 } wire markers in the cabinet change
     }
 cabinet-route-ducts = Ducts
 cabinet-route-lengths = Lengths

@@ -272,6 +272,41 @@ fn the_first_tag_change_is_on_show() {
     h.state_mut().shell_mut().shutdown();
 }
 
+/// A lamp moved to another page takes that page's number in its tag, and the Move to page card says so where it is
+/// read: the Tags list is open with the old and the new tag ("-102E1 → -103E1"), though the card's notices come
+/// first (the list was a closed header under them).
+#[test]
+fn a_move_to_page_shows_the_tag_that_changes_without_a_click() {
+    let tmp = Tmp::new();
+    let mut h = support::on_sample(&tmp, "102");
+    dispatch(&mut h, "select.set", json!({"refs": ["tag:-102E1"]}));
+    let shell = h.state().shell();
+    let dev = shell.selection().items[0].0;
+    let rep = shell
+        .canvas()
+        .unwrap()
+        .page()
+        .tables
+        .reps
+        .iter()
+        .find(|r| r.device == Some(dev))
+        .expect("the lamp is drawn here")
+        .id
+        .to_string();
+    dispatch(&mut h, "select.set", json!({ "ids": [rep] }));
+    dispatch(&mut h, "edit.move_to_page", json!({"page": "103"}));
+    settle(&mut h);
+    assert!(group_named(&h, "Preview"), "the Preview tab");
+    assert!(h.query_by_label("Tags (1)").is_some(), "the Tags list has the lamp's tag");
+    let change = h.root().children_recursive().any(|n| {
+        let n = n.accesskit_node();
+        let text = n.label().or_else(|| n.value());
+        text.is_some_and(|t| t.starts_with("-102E1 → -103E"))
+    });
+    assert!(change, "the old and the new tag on show without opening the list");
+    h.state_mut().shell_mut().shutdown();
+}
+
 /// An undone entry offers Redo to here (`history.undo_to` redoes up to it), not Undo to here; the applied
 /// entries keep Undo to here. Its row is named `…, undone`.
 #[test]

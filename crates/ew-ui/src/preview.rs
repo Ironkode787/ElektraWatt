@@ -1120,7 +1120,9 @@ pub fn show(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
                     ui.add_space(t.space_2);
                 }
                 // The list that carries the change comes first and open (Tags for a renumber, the wire numbers for
-                // Renumber wires, the changed entities otherwise); the others follow, closed.
+                // Renumber wires, the changed entities otherwise); the others follow, closed. The Tags list is open
+                // wherever it has a line: a tag that changes ("-102E1 → -107E1" when a lamp moves to another page) is
+                // a change a person reads, never one behind a closed header.
                 let renumber = card.tags_first() && !tags.is_empty();
                 let wires_first = matches!(card.origin, CardOrigin::Wires(_)) && !wires.is_empty();
                 let mut closed = 0.0;
@@ -1130,7 +1132,7 @@ pub fn show(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
                 if !said.is_empty() {
                     closed += notices(ui, strings::text(key!("preview-notices")), said);
                     closed += list(ui, strings::text(key!("preview-entities")), &entities, false);
-                    closed += list(ui, strings::text(key!("preview-tags")), &tags, false);
+                    closed += list(ui, strings::text(key!("preview-tags")), &tags, true);
                 } else if renumber {
                     closed += list(ui, strings::text(key!("preview-tags")), &tags, true);
                     closed += list(ui, strings::text(key!("preview-entities")), &entities, false);
@@ -1141,7 +1143,7 @@ pub fn show(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
                         &entities,
                         !wires_first,
                     );
-                    closed += list(ui, strings::text(key!("preview-tags")), &tags, false);
+                    closed += list(ui, strings::text(key!("preview-tags")), &tags, true);
                 }
                 closed += list(ui, strings::text(key!("preview-xrefs")), &xrefs, false);
                 if !wires_first {

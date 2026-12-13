@@ -107,7 +107,7 @@ fn a_wire_override_and_its_reset() {
     assert_eq!(text(&shell, "connection/derived.csa"), "2.5 mm²");
     assert_eq!(
         ew_viewmodel::properties::chip_text(&provenance(&shell, "connection/derived.csa")),
-        "derived · potential 24V/102F1:2 · protected by -102F1, rated 16 A · IEC 60204-1:2016 Table 6, method B2, \
+        "computed · potential 24V/102F1:2 · protected by -102F1, rated 16 A · IEC 60204-1:2016 Table 6, method B2, \
          PVC-insulated copper, 40 °C"
     );
     let before = steps(&shell);
@@ -1127,7 +1127,7 @@ fn a_terminal_lists_its_connection_point_labels() {
     assert_eq!(text(&shell, "device/derived.cp[1]"), "2");
     assert_eq!(
         ew_viewmodel::properties::chip_text(&provenance(&shell, "device/derived.cp[0]")),
-        "derived · function definition"
+        "computed · function definition"
     );
     let d = shell.describe();
     // A device picked in a navigator: its own points, under Connection points, closed at first.
@@ -1349,6 +1349,37 @@ fn a_refused_row_action_names_why_the_row_refuses_it() {
         action(&mut shell, "connection/a", "edit"),
         failed("This row is changed with the canvas.")
     );
+    shell.shutdown();
+}
+
+/// Each key typed on a row that cannot be edited is refused again; the window says why once, under the row (a toast
+/// apiece stood fourteen deep for one Label), and the line goes when the cursor leaves the row. A script still gets
+/// the refusal.
+#[test]
+fn keys_typed_on_a_computed_row_are_refused_once_under_the_row() {
+    let tmp = Tmp::new("props-typed-computed");
+    let mut shell = writable(&tmp, "102");
+    done(&mut shell, "select.set", json!({"refs": [W29]}));
+    done(&mut shell, "props.focus", json!({}));
+    let row = "connection/derived.potential";
+    done(&mut shell, "props.row", json!({"to": row}));
+    for key in ["n", "o", "t", "e"] {
+        let out = shell.run_said(
+            Some("props.input"),
+            |s| s.dispatch("props.input", &json!({"text": key})),
+            |r| r == row,
+        );
+        assert_eq!(out, Outcome::refused(key!("reason-row-computed")));
+    }
+    assert!(
+        shell.notifications().visible().is_empty(),
+        "no toast: the refusal stands under the row"
+    );
+    let (under, why) = shell.property_grid().error().expect("the reason under the row");
+    assert_eq!(under, row);
+    assert_eq!(why, ew_viewmodel::strings::text(key!("reason-row-computed")));
+    done(&mut shell, "props.row", json!({"step": -1}));
+    assert_eq!(shell.property_grid().error(), None, "it goes with the cursor");
     shell.shutdown();
 }
 

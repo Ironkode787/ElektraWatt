@@ -2013,7 +2013,7 @@ pub fn chip_text(p: &Provenance) -> String {
 /// The provenance chip's one word (doc 16a §6.8): the value's source, "page" for a value inherited from a page (or
 /// from a structure box on a page), "inherited" for any other inheritance; a derived value from a potential definition,
 /// a profile, a cable's core or a default by that source ("potential", "profile", "cable", "default"); else the kind
-/// ("derived", "override", "frozen", "library", "generated", "varies"); an authored value has no chip (the word is
+/// ("computed", "override", "frozen", "library", "generated", "varies"); an authored value has no chip (the word is
 /// empty). [`chip_text`] is the whole text (the tooltip and the accessible description). The source is read from the
 /// keys of the phrase, never from its words.
 pub fn chip_word(p: &Provenance) -> &'static str {
@@ -2197,7 +2197,7 @@ mod tests {
             "inherited"
         );
         assert_eq!(chip_word(&inherited(ew_api::Text::bare("-X1"))), "inherited");
-        assert_eq!(chip_word(&derived(ew_api::text!("via-numbering"))), "derived");
+        assert_eq!(chip_word(&derived(ew_api::text!("via-numbering"))), "computed");
         // The source is read from the phrase's keys, also where it joins others.
         let unfed = ew_api::text!(
             "via-joined",

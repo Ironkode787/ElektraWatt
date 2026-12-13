@@ -7,7 +7,7 @@
 
 use crate::common;
 
-use common::{Tmp, at, done, tables};
+use common::{Tmp, at, done, tables, toast};
 use ew_api::output::TableCp;
 use ew_viewmodel::shell::CardOrigin;
 use ew_viewmodel::shell::{Mode, ShellModel};
@@ -107,6 +107,45 @@ fn renumber_wires_opens_its_card_at_once_and_the_scope_plans_it_again() {
     // The sample's numbers stand in drawing order: nothing changes.
     let lead = s.preview_summary().expect("the lead");
     assert!(lead.starts_with("0 of "), "{lead}");
+}
+
+/// Renumber wires counts what it is: its lead says wire numbers change and that no wire marker in the cabinet does
+/// (the sleeves print the far end under the default marking, so a renumber leaves them; "0 wire markers" read as if
+/// the numbers on the wires stayed), and Apply says what it did, with Undo. Renumber devices says the same of the tags.
+#[test]
+fn a_renumber_says_what_it_counts_and_what_it_did() {
+    let tmp = Tmp::new("renumber-says");
+    let mut s = tmp.sample_in(Mode::Headless, true, "102");
+    // A wire before others deleted: the numbers after it close the gap.
+    done(&mut s, "select.set", json!({"refs": ["wire:-102F1:2 -> -X1021:1/a"]}));
+    done(&mut s, "edit.delete_selection", json!({}));
+    done(&mut s, "wires.renumber", json!({"scope": "page"}));
+    let lead = s.preview_summary().expect("the lead");
+    let changed: usize = lead
+        .split(' ')
+        .next()
+        .and_then(|n| n.parse().ok())
+        .unwrap_or_else(|| panic!("{lead}"));
+    assert!(changed > 0, "{lead}");
+    assert!(lead.contains(" wire number"), "{lead}");
+    assert!(lead.ends_with("no wire marker in the cabinet changes"), "{lead}");
+    done(&mut s, "preview.apply", json!({}));
+    let words = |n: usize, one: &str, many: &str| {
+        if n == 1 { format!("Renumbered 1 {one}.") } else { format!("Renumbered {n} {many}.") }
+    };
+    assert_eq!(toast(&s), words(changed, "wire", "wires"));
+    // The tags the same: a device deleted, the ones after it close the gap.
+    done(&mut s, "select.set", json!({"refs": ["tag:-102S1"]}));
+    done(&mut s, "edit.delete_selection", json!({}));
+    done(
+        &mut s,
+        "devices.renumber",
+        json!({"scope": "page", "scheme": "page_based", "only_nonconforming": "false"}),
+    );
+    let n = s.property_grid().card().expect("the card").preview.derived.tags.len();
+    assert!(n > 0, "the tags after the deleted device close the gap");
+    done(&mut s, "preview.apply", json!({}));
+    assert_eq!(toast(&s), words(n, "device", "devices"));
 }
 
 /// New project's tick Wire numbers: ticked, the project's pages print wire numbers; left off, they do not.

@@ -464,7 +464,8 @@ impl Whole {
             let toast = self
                 .plc_addressing_toast(&card)
                 .or(copied)
-                .or_else(|| self.libraries_update_toast(&card));
+                .or_else(|| self.libraries_update_toast(&card))
+                .or_else(|| renumber_toast(&card));
             let moved_to = self.moved_to(&card);
             let Card { preview, edit, .. } = card;
             let out = self.commit(&edit.command, Kept::Card(preview, None));
@@ -487,6 +488,18 @@ impl Whole {
         }
         self.preview_host_card_as(&card.edit.command, card.reason, card.origin)
     }
+}
+
+/// What Apply of a renumber card did, as its toast says it: the wire numbers or the device tags it changed, as the card
+/// counted them before; `None` for another card.
+fn renumber_toast(card: &Card) -> Option<String> {
+    let derived = &card.preview.derived;
+    let (key, changed) = match card.edit.command.name.as_str() {
+        RenumberWires::NAME => (count_key!("toast-wires-renumbered"), derived.wires.len()),
+        RenumberDevices::NAME => (count_key!("toast-devices-renumbered"), derived.tags.len()),
+        _ => return None,
+    };
+    Some(strings::format_count(key, changed))
 }
 
 impl Frame {

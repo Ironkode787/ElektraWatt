@@ -237,7 +237,7 @@ Non-settable page-item/structure-box rows give specific reasons: changing a vari
 
 ### 6.2 Rows and provenance
 
-A row shows its provenance chip (one word: "part", "page", "derived" …) only when the value is not authored, and has no edit button (the value is the editor); internal fields move to Advanced ([16a](16a-design-language.md) §6.8).
+A row shows its provenance chip (one word: "part", "page", "computed" …; a derived value is "computed" in the window, as the refusal "computed from the drawing" says it) only when the value is not authored, and has no edit button (the value is the editor); internal fields move to Advanced ([16a](16a-design-language.md) §6.8). A key typed on a row that cannot be edited (a computed value, a library item's, a project open read-only) is refused once, in words under the row, not as a toast per key; the line goes when the cursor leaves the row (`begin_edit`).
 
 A row shows its label, value, unit, a provenance chip and its actions:
 
@@ -255,7 +255,7 @@ Part           2904602    book library 'ew-parts' v3 · update available        
 |---|---|---|---|---|
 | Authored | normal | none | edit, clear | A |
 | Inherited | italic, secondary text | "from colour profile 'DBU/WH 24 V'", "from company scheme" | override, go to source | A (scheme) |
-| Derived | italic, secondary text, `f` icon | `derived · <rule or source>` | override or freeze where allowed, Why? | D |
+| Derived | italic, secondary text, `f` icon | `computed · <rule or source>` | override or freeze where allowed, Why? | D |
 | Overridden | normal, override marker | "override · derived would be …" | reset to derived; "move override to profile" when equal | A over D |
 | Frozen | normal, lock icon | "frozen · rule gives …" | unfreeze (previewed) | F |
 | Committed | normal, pin icon | "routed rev 212"; "stale" with hatched background when the input hash changed | re-route (previewed) | C |

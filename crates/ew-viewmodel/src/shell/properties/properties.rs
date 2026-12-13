@@ -941,6 +941,17 @@ impl Area<State> {
         };
         self.property_grid.row = Some(rows[at].clone());
         self.property_grid.popup = None;
+        // The refusal under a row that cannot be edited goes when the cursor leaves it (with an edit open, the error
+        // is its field's).
+        if self.property_grid.edit.is_none()
+            && self
+                .property_grid
+                .error
+                .as_ref()
+                .is_some_and(|(row, _)| *row != rows[at])
+        {
+            self.property_grid.error = None;
+        }
         Outcome::Done
     }
 

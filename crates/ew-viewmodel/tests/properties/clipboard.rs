@@ -195,11 +195,38 @@ fn a_device_selected_by_tag_is_copied_as_its_representation() {
     // A copy changes nothing on the page: its toast says what was copied and how it is put down.
     assert_eq!(
         shell.toast().map(|t| t.text.clone()).as_deref(),
-        Some("Copied 3 items. Ctrl+V hangs the copy on the pointer; a click puts it down.")
+        Some("Copied 1 symbol. Ctrl+V hangs the copy on the pointer; a click puts it down.")
     );
     let reps = shell.canvas().unwrap().page().tables.reps.len();
     done(&mut shell, "edit.cut", json!({}));
     assert_eq!(shell.canvas().unwrap().page().tables.reps.len(), reps - 1);
+    shell.shutdown();
+}
+
+/// A copy and the paste of it count what the paste puts down in one wording: by kinds, never the records behind them (the
+/// copy said "Copied 9 items" while the paste said "3 symbols and 2 wires"). The same words in the announcement.
+#[test]
+fn a_copy_and_its_paste_say_the_same_count() {
+    let tmp = Tmp::new("clip-same-count");
+    let mut shell = writable(&tmp, "102");
+    let reps: Vec<String> = ["-102S2", "-102S1", "-102F1"]
+        .into_iter()
+        .map(|tag| select_rep(&mut shell, tag))
+        .collect();
+    done(&mut shell, "select.set", json!({ "ids": reps }));
+    done(&mut shell, "edit.copy", json!({}));
+    let toast = shell.toast().map(|t| t.text.clone()).expect("the copy's toast");
+    let what = toast
+        .strip_prefix("Copied ")
+        .and_then(|rest| rest.split_once(". "))
+        .map(|(what, _)| what.to_owned())
+        .unwrap_or_else(|| panic!("{toast}"));
+    assert!(what.starts_with("3 symbols"), "{what}");
+    assert!(what.contains(" wire"), "the wires between them are copied too: {what}");
+    assert_eq!(shell.tool_announcement(), Some(format!("Copied {what}").as_str()));
+    done(&mut shell, "edit.paste_clip", json!({}));
+    let prompt = ew_viewmodel::command_bar::hud(&shell).prompt;
+    assert!(prompt.starts_with(&format!("Paste {what}")), "{prompt}");
     shell.shutdown();
 }
 

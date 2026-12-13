@@ -15,14 +15,14 @@ props-finding-tip = { $p0 }: { $p1 }
 props-shared-name = { $p0 } ({ $p1 })
 props-findings-count = { $p0 } { $p1 }
 props-findings-pending = { $p0 ->
-        [one] 1 pending finding
-       *[other] { $p0 } pending findings
+        [one] 1 finding, not counted yet
+       *[other] { $p0 } findings, not counted yet
     }
 props-findings-chip = { $p0 }: { $p1 }
 props-action-edit = Edit
 props-action-clear = Clear
 props-action-override = Override
-props-action-reset = Reset to derived
+props-action-reset = Reset to computed
 props-action-freeze = Freeze
 props-action-unfreeze = Unfreeze
 props-action-make-variable = Make variable

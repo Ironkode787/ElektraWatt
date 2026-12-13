@@ -338,11 +338,8 @@ recovery-failed-replay = het journaal kon niet opnieuw worden afgespeeld
 recovery-failed = Herstellen mislukt: { $p0 }
 toast-dismiss = Sluiten
 toast-name = Notificatie
-announce-copied = { $p0 } items gekopieerd
-toast-copied = { $p0 ->
-        [one] 1 object gekopieerd
-       *[other] { $p0 } objecten gekopieerd
-    }. { $p1 } hangt de kopie aan de aanwijzer; een klik zet hem neer.
+announce-copied = { $p0 } gekopieerd
+toast-copied = { $p0 } gekopieerd. { $p1 } hangt de kopie aan de aanwijzer; een klik zet hem neer.
 banner-paste-refused = Niet geplakt: { $p0 }
 notices-title = Kennisgevingen van derden
 notices-generated-missing = De kennisgevingen van de Rust-crates worden voor elke release gegenereerd (THIRD-PARTY-NOTICES.txt naast de applicatie); deze build heeft er geen.
@@ -567,6 +564,16 @@ toast-eplan-report-imported = { $p0 } geïmporteerd als nieuw project met { $p1 
 toast-report-read-dropped = Het rapport is niet geïmporteerd: het project veranderde terwijl het werd gelezen en blijft open; importeer het rapport opnieuw om zijn project te maken.
 toast-plc-freeze = { $p0 } van { $p1 } vastgezet; reservekanalen houden hun automatische adres.
 toast-plc-readdress = Opnieuw geadresseerd: { $p0 } verschoven.
+toast-wires-renumbered = { $p0 ->
+        [0] Geen draadnummer gewijzigd
+        [one] 1 draad hernummerd
+       *[other] { $p0 } draden hernummerd
+    }.
+toast-devices-renumbered = { $p0 ->
+        [0] Geen kenmerk gewijzigd
+        [one] 1 apparaat hernummerd
+       *[other] { $p0 } apparaten hernummerd
+    }.
 toast-placed-positions-empty = { $p0 }: { $p1 } posities, alle leeg.
 toast-placed-positions = { $p0 }: { $p1 } posities, waarvan { $p2 } leeg.
 toast-terminal-undrawn = Het ventieleiland { $p0 } van het project staat nog op geen fluïdumpagina: Fluïdum ▸ Ventieleiland tekent het hier.

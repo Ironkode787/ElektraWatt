@@ -221,20 +221,7 @@ impl PasteTool {
     /// representations, wires the connections, other items the texts, graphics and boxes; the records behind them
     /// (devices, functions, junctions) are not counted.
     fn label(&self) -> String {
-        let (symbols, wires, other) = self.put_down.unwrap_or_else(|| self.fragment.counts());
-        let parts: Vec<String> = [
-            (crate::count_key!("label-paste-symbols"), symbols),
-            (crate::count_key!("label-paste-wires"), wires),
-            (crate::count_key!("label-paste-other"), other),
-        ]
-        .into_iter()
-        .filter(|(_, n)| *n > 0)
-        .map(|(k, n)| strings::format_count(k, n))
-        .collect();
-        let what = parts
-            .into_iter()
-            .reduce(|a, b| strings::format(key!("label-paste-and"), &[&a, &b]))
-            .unwrap_or_default();
+        let what = counts_words(self.put_down.unwrap_or_else(|| self.fragment.counts()));
         let mut text = strings::format(key!("label-paste"), &[&what]);
         if self.dropped > 0 {
             text.push_str(&strings::format_count(
@@ -340,6 +327,28 @@ impl Tool for PasteTool {
     fn as_any_mut(&mut self) -> Option<&mut dyn std::any::Any> {
         Some(self)
     }
+}
+
+/// What a block holds, in a person's words ("3 symbols and 2 wires"): the one wording of a paste's label and of the copy
+/// that made the block. A block with none of the three says "0 other items", never an empty sentence.
+pub(crate) fn counts_words((symbols, wires, other): (usize, usize, usize)) -> String {
+    let counted = [
+        (crate::count_key!("label-paste-symbols"), symbols),
+        (crate::count_key!("label-paste-wires"), wires),
+        (crate::count_key!("label-paste-other"), other),
+    ];
+    let mut parts: Vec<String> = counted
+        .into_iter()
+        .filter(|(_, n)| *n > 0)
+        .map(|(k, n)| strings::format_count(k, n))
+        .collect();
+    if parts.is_empty() {
+        parts.push(strings::format_count(crate::count_key!("label-paste-other"), 0));
+    }
+    parts
+        .into_iter()
+        .reduce(|a, b| strings::format(key!("label-paste-and"), &[&a, &b]))
+        .unwrap_or_default()
 }
 
 /// The tags an accepted preview predicts, as the label lists them: in the tags' own natural order. The preview lists

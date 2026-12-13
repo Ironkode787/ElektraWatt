@@ -123,13 +123,13 @@ impl Whole {
     /// `edit.copy` (Ctrl+C): the selection's fragment to the clipboard.
     pub(crate) fn act_copy(&mut self) -> Outcome {
         let copied = or_return!(self.copy_selection());
-        let records = copied.records;
-        self.write_copied_fragment(copied);
+        let what = self.write_copied_fragment(copied);
         // Seen, not only heard: a copy changes nothing on the page, and its paste hangs on the pointer, over the
-        // original where the pointer still stands; the toast says what was copied and how it is put down.
+        // original where the pointer still stands; the toast says what was copied, as the paste will say what it puts
+        // down, and how it is put down.
         let paste = crate::command_bar::key_name(self, "edit.paste_clip");
         self.notify_with(
-            strings::format_counted(crate::count_key!("toast-copied"), records, &[&paste]),
+            strings::format(key!("toast-copied"), &[&what, &paste]),
             "copy",
             false,
         );
@@ -138,9 +138,9 @@ impl Whole {
 }
 
 impl Frame {
-    /// Publishes a prepared copy and announces its record count.
-    fn write_copied_fragment(&mut self, copied: CopiedFragment) {
-        let records = copied.records.to_string();
+    /// Publishes a prepared copy and announces what it holds, in the words of the paste's label (they are returned).
+    fn write_copied_fragment(&mut self, copied: CopiedFragment) -> String {
+        let what = crate::tools::counts_words(copied.counts);
         self.write_clipboard(
             copied.text,
             Some(ClipKind::Fragment {
@@ -149,7 +149,8 @@ impl Frame {
             }),
             copied.dropped_connections,
         );
-        self.tools.announcement = Some(strings::format(key!("announce-copied"), &[&records]));
+        self.tools.announcement = Some(strings::format(key!("announce-copied"), &[&what]));
+        what
     }
 }
 

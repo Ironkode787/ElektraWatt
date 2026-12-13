@@ -99,6 +99,7 @@ pub use layout::{LayoutOptions, LayoutPlaceTool};
 pub use macro_place::MacroTool;
 pub use marker::{MarkerTool, crossed_connections};
 pub use paste::PasteTool;
+pub(crate) use paste::counts_words;
 pub(crate) use picker::grid_words;
 pub use picker::{
     CellFill, Node, PendingTerminal, Picker, PickerMode, PickerRow, Trade, category_words,

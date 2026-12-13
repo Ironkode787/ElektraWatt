@@ -1025,10 +1025,10 @@ fn new_medium_from_the_tubes_medium_and_the_supplys_medium() {
     let _ = d
         .shell_mut()
         .dispatch("select.set", &json!({ "ids": [supply.to_string()] }));
-    // As the list offers it, and its own ("derived" for the medium it was given).
+    // As the list offers it, and its own ("computed" for the medium it was given).
     let (text, chip) = prop_row(&mut d, "device/derived.medium");
     assert_eq!(text, "Compressed air, 6 bar");
-    assert!(!chip.contains("derived"), "{chip}");
+    assert!(!chip.contains("computed"), "{chip}");
     d.shell_mut().shutdown();
 }
 
@@ -1145,7 +1145,7 @@ fn autoconnect_never_joins_an_exhaust_to_a_working_port() {
     d.shell_mut().shutdown();
 }
 
-/// Clicks the Properties header's finding chip (its accessible name `<n> Warning…` or `<n> pending finding…`) and answers the
+/// Clicks the Properties header's finding chip (its accessible name `<n> Warning…` or `<n> finding… not counted yet`) and answers the
 /// finding rows Messages shows then.
 fn chip_findings(d: &mut Driver) -> Vec<String> {
     d.input(&Input::Hover { at: (1000, 600) });
@@ -1156,7 +1156,7 @@ fn chip_findings(d: &mut Driver) -> Vec<String> {
         .find(|(l, _)| {
             l.split_once(' ').is_some_and(|(n, rest)| {
                 n.parse::<u32>().is_ok()
-                    && (rest.starts_with("Warning") || rest.starts_with("pending finding"))
+                    && (rest.starts_with("Warning") || rest.contains("not counted yet"))
             })
         })
         .map(|(_, at)| at)
