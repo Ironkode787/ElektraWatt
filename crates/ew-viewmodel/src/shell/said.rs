@@ -125,6 +125,15 @@ impl Banner {
         Banner::from(reason.key(), Line::Reason(reason.clone()))
     }
 
+    /// Whether every line of the banner is a keyed text, so that it can say itself in another language: a failure's words,
+    /// a rule's hint and a sentence the caller worded came in one language and cannot.
+    fn rewordable(&self) -> bool {
+        !self
+            .lines
+            .iter()
+            .any(|line| matches!(line, Line::Words(_) | Line::Given(_)))
+    }
+
     /// Says its lines again in the language that is set now: a language switch with the banner up.
     pub(crate) fn reword(&mut self) {
         self.text = self.lines.iter().map(Line::words).collect::<Vec<_>>().join(" ");
@@ -197,14 +206,18 @@ impl Frame {
     }
 
     /// A language switch: the banners that are up, the message's and the state's under it, say their lines again in the
-    /// new language.
+    /// new language; one whose words cannot be said again ([`Banner::rewordable`]: a failure's, a hint's) goes, as every
+    /// banner went before a banner held keyed lines, rather than stand in the language it was made in beside the
+    /// window's new one.
     pub(super) fn reword_banners(&mut self) {
         let ours = self.reported.message.is_some() && self.banner() == self.reported.message.as_deref();
-        for banner in [self.banner.as_mut(), self.collab.state_banner.as_mut()]
-            .into_iter()
-            .flatten()
-        {
-            banner.reword();
+        for slot in [&mut self.banner, &mut self.collab.state_banner] {
+            if slot.as_ref().is_some_and(|b| !b.rewordable()) {
+                *slot = None;
+            }
+            if let Some(banner) = slot {
+                banner.reword();
+            }
         }
         if ours {
             self.reported.message = self.banner().map(str::to_owned);

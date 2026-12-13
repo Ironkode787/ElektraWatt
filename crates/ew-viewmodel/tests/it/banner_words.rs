@@ -78,3 +78,29 @@ fn a_failure_banner_starts_as_a_sentence() {
     assert!(matches!(out, Outcome::Failed { .. }));
     assert_eq!(s.banner(), Some("No page has that folio"));
 }
+
+/// A failure's words came in the language they were made in: with the language switched the banner goes, where a keyed
+/// banner is worded again, so that no banner stands in the old language beside a window in the new one.
+#[test]
+fn a_failure_banner_goes_with_a_language_switch_and_a_keyed_one_stays() {
+    use crate::common::done;
+    use serde_json::json;
+    let tmp = Tmp::new("banner-failure-language");
+    let mut s = shell(&tmp);
+    let out = s.run_said(
+        Some("page.goto"),
+        |_| Outcome::Failed {
+            message: "no page has that folio".to_owned(),
+        },
+        |_| false,
+    );
+    assert!(matches!(out, Outcome::Failed { .. }));
+    assert!(s.banner().is_some(), "the failure's banner is up");
+    done(&mut s, "view.language", json!({"value": "nl"}));
+    assert_eq!(s.banner(), None, "a failure's words cannot be said in Dutch: the banner goes");
+    // A keyed banner stays, in the new language's words.
+    s.show_banner(key!("banner-settings-write"), &[]);
+    done(&mut s, "view.language", json!({"value": "en"}));
+    assert!(s.banner().is_some(), "a keyed banner stands over the switch");
+    s.shutdown();
+}
