@@ -529,7 +529,10 @@ pub(in crate::shell) fn symbol_error(e: symbols::Error) -> Why {
         ),
         symbols::Error::Library(e) => library_error(&e),
         // What the bound counts and the most it takes, as every reader's limit is worded.
-        symbols::Error::Limit { what, max } => symbols::limit_text(what, max),
+        symbols::Error::Limit { what, max } => strings::keyed(
+            key!("symbol-over-limit"),
+            vec![ew_api::TextArg::Text(symbols::limit_text(what, max))],
+        ),
         // Why the text is no JSON, with its line and column or the member it names.
         symbols::Error::Schema(e) => strings::keyed(
             key!("symbol-input-not-json"),
