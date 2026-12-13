@@ -58,6 +58,11 @@ Opus or Haiku builder keeps the effort its package asks for.
 - 1920 × 1080 is the main resolution: design and judge there. 2560 × 1440 is its extension and must use its space.
   A smaller window only has to stay usable; no layout is shaped by it (owner, 2026-11-13).
 - A persona round is three or four runs, and it runs before any expensive step, never beside it.
+- What a persona round finds is sorted before anything is mended (owner, 2026-12-13), each finding into one of
+  four: (1) easy to fix, a small error of ours that takes little change: a fix lane; (2) the cause is not clear:
+  a read-only analysis of the cause, which ends by sorting it into 1 or 3; (3) a section or a workflow has to be
+  designed anew: a separate design agent first, a builder only after the design stands; (4) a limit of a simulated
+  user or of the harness: listed and not addressed. The owner sees the sorted list before a lane starts.
 - Compare an old and a new image side by side before you accept a changed snapshot.
 
 ## Machine
