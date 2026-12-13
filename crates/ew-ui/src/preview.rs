@@ -10,9 +10,9 @@
 //! badge, each virtualised and at most `size.preview_list` rows high before it scrolls: the one that carries the change
 //! first and open (Tags for a renumber, Changes otherwise), then the others closed, Xrefs and Pages last. A command's
 //! notices come first as Details, without a badge; a notice that names a list shows the items its row has room for,
-//! whole, and how many more, and the whole list when it is clicked. List rows are
-//! `size.row` in `type.small`: an entity row shows the change word in `color.text.tertiary` in a 64-px column, the
-//! kind in `color.text.secondary`, the label in `color.text.primary` and the changed fields in tertiary; a tag or
+//! whole, and how many more, and the whole list when it is clicked; what a copy left unbound wraps, never cut. List
+//! rows are `size.row` in `type.small`: an entity row shows the change word in `color.text.tertiary` in a 64-px column,
+//! the kind in `color.text.secondary`, the label in `color.text.primary` and the changed fields in tertiary; a tag or
 //! cross-reference row "old → new" with the arrow in tertiary, a cross-reference with its folio first. Without a card
 //! the tab shows its empty state ("No preview is open"). The lists are the shell's (`Frame::preview_pane`).
 //!
@@ -99,8 +99,9 @@ fn job_of(t: &Tokens, r: &Row) -> LayoutJob {
 /// The command's notices in a section titled `title`, open at first and without a count badge (its rows say different
 /// things), one row each: a change with its arrow, a notice under the one before it indented. A notice that names a
 /// list shows as many of its items as its row has room for, each whole, and how many more ("Devices moved: -101F1,
-/// -101F2 and 52 more"); a click on it shows the whole list, wrapped, and a second click shortens it again. Returns the
-/// height its rows would take while it is closed (0 while open).
+/// -101F2 and 52 more"); a click on it shows the whole list, wrapped, and a second click shortens it again. What a copy
+/// left unbound wraps, never cut ([`PreviewNotice::whole`]). Returns the height its rows would take while it is closed
+/// (0 while open).
 fn notices(ui: &mut Ui, title: &str, notices: &[PreviewNotice]) -> f32 {
     if notices.is_empty() {
         return 0.0;
@@ -132,7 +133,9 @@ fn notices(ui: &mut Ui, title: &str, notices: &[PreviewNotice]) -> f32 {
                     }
                 };
                 let text = row_text(&row);
-                let response = ui.add(egui::Label::new(job_of(&t, &row)).truncate());
+                let label = egui::Label::new(job_of(&t, &row));
+                let label = if n.whole() { label.wrap() } else { label.truncate() };
+                let response = ui.add(label);
                 response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, &text));
             },
         );

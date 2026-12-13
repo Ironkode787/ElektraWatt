@@ -245,6 +245,12 @@ impl PreviewNotice {
         }
     }
 
+    /// Whether the pane shows it whole, wrapped, never cut to its row: what a paste, a macro or a copy of pages leaves
+    /// unbound ([`ew_api::lost_work`]), which a person reads before Apply.
+    pub fn whole(&self) -> bool {
+        ew_api::lost_work(&self.words)
+    }
+
     /// A notice that names a list: what the list holds, and its items.
     pub(crate) fn list(words: ew_api::Text, items: Vec<String>) -> PreviewNotice {
         PreviewNotice {

@@ -196,7 +196,8 @@ Cross-references, Pages** as collapsible sections with headers in the style of t
 (§6.8: 28 px, `type.small` SemiBold `color.text.secondary`, a chevron) and a count badge (§6.16) instead of "(n)".
 A command's notices stand first as **Details**, without a badge (its rows say different things); a notice that names a
 list ("Devices moved: -101F1, -101F2 and 52 more") shows as many items as its row has room for, each whole, and how
-many more, and the whole list, wrapped, when it is clicked.
+many more, and the whole list, wrapped, when it is clicked. What a copy leaves unbound (work a person loses,
+[16](16-panels.md) §4) stands whole, wrapped, never cut: it is read before Apply.
 List rows are `size.row` in `type.small`: an entity row shows the change word ("Changed", in sentence case as the
 row's first word) in `color.text.tertiary` in a 64-px
 column, the kind in `color.text.secondary`, the label in `color.text.primary` and the changed fields in

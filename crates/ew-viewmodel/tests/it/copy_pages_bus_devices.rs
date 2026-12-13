@@ -37,3 +37,37 @@ fn a_copied_bus_device_is_said_to_need_its_bus_line_and_address() {
         "{said}"
     );
 }
+
+/// What Copy pages… leaves unbound stands whole in the card, which a person reads before Apply: the pane wraps it and
+/// never cuts it to its row, up to the last thing it names (the toast after Apply names the first few). The sample's 104,
+/// whose bus devices and output channels are bound to what stays on 105 and 201.
+#[test]
+fn the_card_says_whole_what_the_copy_leaves_unbound() {
+    let tmp = Tmp::new("copy-pages-unbound");
+    let mut s = tmp.sample_in(Mode::Headless, true, "104");
+    done(
+        &mut s,
+        "pages.copy",
+        json!({"pages": ["104"], "after": "104"}),
+    );
+    let pane = s.preview_pane();
+    let whole: Vec<String> = pane
+        .notices()
+        .iter()
+        .filter(|n| n.whole())
+        .map(|n| n.words())
+        .collect();
+    let [lost] = whole.as_slice() else {
+        panic!("one notice of what the copy leaves unbound: {whole:?}");
+    };
+    assert!(
+        lost.starts_with("Left unbound")
+            && lost.contains("channel 6 of -1041K1 (bound to -201K1-Q4)")
+            && !lost.contains("more"),
+        "{lost}"
+    );
+    assert!(
+        pane.notices().iter().any(|n| !n.whole()),
+        "the card's other notices keep to their row"
+    );
+}
