@@ -411,7 +411,7 @@ fn a_template_that_does_not_open_says_why_as_an_open_does() {
     std::fs::write(&file, jsonl.replacen(head, "{\"$k\":\"project\",,", 1)).unwrap();
     let mut s = tmp.sample_in(Mode::Headless, true, "101");
     let adopt = json!({"template": template.to_string_lossy()});
-    let failed =|s: &mut ShellModel| match s.dispatch("frame.adopt", &adopt) {
+    let failed = |s: &mut ShellModel| match s.dispatch("frame.adopt", &adopt) {
         Outcome::Failed { message } => message,
         other => panic!("failed: {other:?}"),
     };

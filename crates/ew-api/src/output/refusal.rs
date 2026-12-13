@@ -71,7 +71,9 @@ pub fn rework_refusal(e: &crate::ReworkError) -> Text {
             label.as_str(),
             ew_store::archive::file_name(label)
         ),
-        ReworkError::NoArchive { label, name, .. } => text!("rework-no-archive", label.as_str(), name.as_str()),
+        ReworkError::NoArchive { label, name, .. } => {
+            text!("rework-no-archive", label.as_str(), name.as_str())
+        }
         ReworkError::OtherArchive { label, path } => text!(
             "rework-other-archive",
             path.file_name()
@@ -160,7 +162,11 @@ pub fn rows_refusal(e: &RowsError) -> Text {
         RowsError::NoBlock(k) => text!("rows-no-block", kind(k)),
         RowsError::UnknownBlock(name) => text!("rows-unknown-block", name.as_str()),
         RowsError::AmbiguousBlock(name, _) => text!("rows-ambiguous-block", name.as_str()),
-        RowsError::WrongKind { block, kind: is, want } => {
+        RowsError::WrongKind {
+            block,
+            kind: is,
+            want,
+        } => {
             text!("rows-wrong-kind", block.as_str(), kind(is), kind(want))
         }
         RowsError::NotDerived {

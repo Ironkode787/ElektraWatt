@@ -688,7 +688,10 @@ impl Area<State> {
             }
         };
         if let Err(e) = ew_api::file::write_replacing(&path, &export.bytes) {
-            return self.fail_banner(Banner::of(key!("error-export-ewz"), &[&crate::jobs::io_cause(&e)]));
+            return self.fail_banner(Banner::of(
+                key!("error-export-ewz"),
+                &[&crate::jobs::io_cause(&e)],
+            ));
         }
         let text = if export.unsaved {
             strings::format(key!("toast-ewz-unsaved"), &[&name])
@@ -834,7 +837,13 @@ mod tests {
                 assert!(!words.contains('{') && !words.contains('`'), "{words}");
             }
         }
-        assert_eq!(en[2], "git refused to change the repository's settings (exit code 3)");
-        assert_eq!(nl[2], "git weigerde de instellingen van de repository te wijzigen (afsluitcode 3)");
+        assert_eq!(
+            en[2],
+            "git refused to change the repository's settings (exit code 3)"
+        );
+        assert_eq!(
+            nl[2],
+            "git weigerde de instellingen van de repository te wijzigen (afsluitcode 3)"
+        );
     }
 }

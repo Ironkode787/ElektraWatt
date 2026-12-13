@@ -168,7 +168,10 @@ impl fmt::Display for RowsError {
                 write!(f, "the rows of the `{kind}` block are not derived ({why})")
             }
             RowsError::NoKindRows(kind) => {
-                write!(f, "the rows of the `{kind}` block are not derived (the kind has no whole-project rows)")
+                write!(
+                    f,
+                    "the rows of the `{kind}` block are not derived (the kind has no whole-project rows)"
+                )
             }
             RowsError::UnknownStrip(tag, tags) if tags.is_empty() => {
                 write!(f, "no terminal strip `{tag}` in the terminal diagrams")
@@ -761,8 +764,8 @@ pub fn row_output(
             // An Excel file is read by people: in the project's language, as the list's page (doc 09 §3.8).
             let tables = sheets(q, &chosen, ew_derive::print_language(q).as_ref());
             let rows = tables.iter().map(|t| t.rows.len()).sum();
-            let bytes = ew_reports::xlsx::xlsx(&tables, &with_base_digest(meta, &tables))
-                .map_err(RowsError::Xlsx)?;
+            let bytes =
+                ew_reports::xlsx::xlsx(&tables, &with_base_digest(meta, &tables)).map_err(RowsError::Xlsx)?;
             (RowsOutput::Xlsx(bytes), rows)
         }
     };
@@ -844,9 +847,9 @@ pub fn list_output(
                 .first()
                 .map_or_else(String::new, |t| ew_reports::csv::table_csv(t, options)),
         ),
-        ListFormat::Xlsx(date) => RowsOutput::Xlsx(
-            ew_reports::xlsx::list_xlsx(&tables, *date).map_err(RowsError::Xlsx)?,
-        ),
+        ListFormat::Xlsx(date) => {
+            RowsOutput::Xlsx(ew_reports::xlsx::list_xlsx(&tables, *date).map_err(RowsError::Xlsx)?)
+        }
     };
     let strips = match &chosen.body {
         Body::Whole(_) => Vec::new(),

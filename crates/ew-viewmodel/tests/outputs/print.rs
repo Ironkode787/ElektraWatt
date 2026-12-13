@@ -314,7 +314,11 @@ fn print_send_hands_the_set_to_the_window_and_each_end_has_one_toast() {
         s.print_done(end);
         assert_eq!(s.toast().map(|t| t.text.as_str()), Some(text));
         let tone = s.toast().map(ew_viewmodel::notifications::Notification::tone);
-        assert_eq!(tone == Some(ew_viewmodel::notifications::NoteTone::Error), failed, "{text}");
+        assert_eq!(
+            tone == Some(ew_viewmodel::notifications::NoteTone::Error),
+            failed,
+            "{text}"
+        );
     }
     let before = toasts(&s);
     done(&mut s, "file.print", json!({"range": "current"}));

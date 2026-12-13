@@ -114,10 +114,14 @@ pub fn export_ewz_refusal(e: &ExportEwzError) -> crate::Text {
     use ew_store::GenerationError as G;
     use ewz::{PackError as P, PackRefusal as R};
     match e {
-        ExportEwzError::NoProject | ExportEwzError::Pack(P::Generation(G::NoManifest)) => text!("ewz-pack-unsaved"),
+        ExportEwzError::NoProject | ExportEwzError::Pack(P::Generation(G::NoManifest)) => {
+            text!("ewz-pack-unsaved")
+        }
         ExportEwzError::Pack(P::Generation(G::Incomplete)) => text!("ewz-pack-incomplete"),
         ExportEwzError::Pack(P::Generation(G::Changed { path })) => text!("ewz-pack-changed", path.clone()),
-        ExportEwzError::Pack(P::ChangedSinceOpen { path }) => text!("ewz-pack-changed-since-open", path.clone()),
+        ExportEwzError::Pack(P::ChangedSinceOpen { path }) => {
+            text!("ewz-pack-changed-since-open", path.clone())
+        }
         ExportEwzError::Pack(P::Generation(G::Pending { .. })) => text!("ewz-pack-merged"),
         ExportEwzError::Pack(P::Generation(G::Io { error, .. }) | P::Io { error, .. }) => {
             text!("ewz-pack-unreadable", crate::output::read_cause(error))

@@ -401,7 +401,8 @@ fn an_unreadable_user_keymap_is_reported_and_kept() {
     std::fs::create_dir_all(&file).unwrap();
     std::fs::write(file.join("inside"), "kept").unwrap();
     // The read error in words, by its kind: never the system's text.
-    let error = ew_viewmodel::strings::render(&ew_api::output::read_cause(&std::fs::read(&file).unwrap_err()));
+    let error =
+        ew_viewmodel::strings::render(&ew_api::output::read_cause(&std::fs::read(&file).unwrap_err()));
     let mut shell = shell_in(&dir);
     assert_eq!(
         shell.banner(),

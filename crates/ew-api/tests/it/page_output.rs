@@ -822,7 +822,11 @@ fn every_kind_of_failure_of_a_list_a_rework_and_an_ewz_reads_in_each_language() 
     reworks.extend(opens().into_iter().map(W::Open));
     for e in &reworks {
         match e {
-            W::NoRelease | W::NotReleased(_) | W::NotAFileName { .. } | W::NoArchive { .. } | W::OtherArchive { .. } => {}
+            W::NoRelease
+            | W::NotReleased(_)
+            | W::NotAFileName { .. }
+            | W::NoArchive { .. }
+            | W::OtherArchive { .. } => {}
             W::Open(_) => {}
         }
     }
@@ -857,22 +861,37 @@ fn every_kind_of_failure_of_a_list_a_rework_and_an_ewz_reads_in_each_language() 
         match e {
             E::NoProject
             | E::Pack(
-                P::Generation(G::NoManifest | G::Incomplete | G::Changed { .. } | G::Pending { .. } | G::Io { .. })
+                P::Generation(
+                    G::NoManifest | G::Incomplete | G::Changed { .. } | G::Pending { .. } | G::Io { .. },
+                )
                 | P::Io { .. }
                 | P::ChangedSinceOpen { .. }
                 | P::Refused(PR::TooManyEntries(_) | PR::NotAGitFile(_) | PR::Zip(_) | PR::Read(_)),
             ) => {}
         }
     }
-    let files = [K::NotFound, K::PermissionDenied, K::StorageFull, K::InvalidInput, K::TimedOut]
-        .map(|k| (Error::new(k, folder.join("x.pdf").display().to_string()), k));
+    let files = [
+        K::NotFound,
+        K::PermissionDenied,
+        K::StorageFull,
+        K::InvalidInput,
+        K::TimedOut,
+    ]
+    .map(|k| (Error::new(k, folder.join("x.pdf").display().to_string()), k));
     let cat = ew_api::catalogue();
     let said = rows
         .iter()
         .map(|e| (rows_refusal(e), e.to_string()))
         .chain(reworks.iter().map(|e| (rework_refusal(e), e.to_string())))
-        .chain(ewzs.iter().map(|e| (ew_api::export_ewz_refusal(e), e.to_string())))
-        .chain(files.iter().flat_map(|(e, k)| [(io_cause(e), k.to_string()), (read_cause(e), k.to_string())]));
+        .chain(
+            ewzs.iter()
+                .map(|e| (ew_api::export_ewz_refusal(e), e.to_string())),
+        )
+        .chain(
+            files
+                .iter()
+                .flat_map(|(e, k)| [(io_cause(e), k.to_string()), (read_cause(e), k.to_string())]),
+        );
     for (text, english) in said {
         let (en, nl) = (
             cat.text_or_english(&text, "en-GB"),
@@ -899,7 +918,10 @@ fn every_kind_of_failure_of_a_list_a_rework_and_an_ewz_reads_in_each_language() 
         label: "V1.0".into(),
         path: folder.join("V1.0.ewa"),
     });
-    assert!(cat.text_or_english(&other, "en-GB").starts_with("V1.0.ewa is not the archive of V1.0"));
+    assert!(
+        cat.text_or_english(&other, "en-GB")
+            .starts_with("V1.0.ewa is not the archive of V1.0")
+    );
 }
 
 /// Section 1 on A5 with the fit prints the six pages on A5 landscape sheets, each stamped

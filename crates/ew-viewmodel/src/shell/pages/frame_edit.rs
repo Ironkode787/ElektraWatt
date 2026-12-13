@@ -1490,8 +1490,13 @@ impl Area<State> {
             // The template the person chose, by its name; why, as opening a project says it.
             Err(e) => {
                 let path = std::path::Path::new(&template);
-                let name = path.file_name().map_or_else(|| template.clone(), |n| n.to_string_lossy().into_owned());
-                strings::format(key!("error-frame-template"), &[&name, &crate::shell::open_error_text(&e)])
+                let name = path
+                    .file_name()
+                    .map_or_else(|| template.clone(), |n| n.to_string_lossy().into_owned());
+                strings::format(
+                    key!("error-frame-template"),
+                    &[&name, &crate::shell::open_error_text(&e)],
+                )
             }
         };
         if in_form {

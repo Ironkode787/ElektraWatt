@@ -408,7 +408,10 @@ impl fmt::Display for PackRefusal {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             PackRefusal::TooManyEntries(count) => {
-                write!(f, "it has {count} entries, more than the {MAX_ENTRIES} an .ewz holds")
+                write!(
+                    f,
+                    "it has {count} entries, more than the {MAX_ENTRIES} an .ewz holds"
+                )
             }
             PackRefusal::NotAGitFile(name) => write!(f, "`{name}` is not a git file"),
             PackRefusal::Zip(e) => e.fmt(f),
