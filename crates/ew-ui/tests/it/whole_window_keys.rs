@@ -671,7 +671,10 @@ fn tab_over_the_panes_keeps_the_shell_s_focus_where_egui_s_is() {
     let from = [
         (None, json!({"area": "navigator"})),
         (None, json!({"area": "properties"})),
-        (Some(("history.show", json!({"on": true}))), json!({"area": "history"})),
+        (
+            Some(("history.show", json!({"on": true}))),
+            json!({"area": "history"}),
+        ),
         (Some(("find.open", json!({}))), json!({"area": "find"})),
         (None, json!({"area": "rail"})),
         (None, json!({"area": "statusbar"})),
@@ -698,7 +701,10 @@ fn tab_over_the_panes_keeps_the_shell_s_focus_where_egui_s_is() {
                 break;
             }
         }
-        assert!(seen.len() >= 2, "Tab from {start} goes on to another pane: {seen:?}");
+        assert!(
+            seen.len() >= 2,
+            "Tab from {start} goes on to another pane: {seen:?}"
+        );
     }
     h.state_mut().shell_mut().shutdown();
 }
@@ -944,9 +950,10 @@ fn tab_over_every_screen_keeps_the_shell_s_focus_where_egui_s_is() {
             }
         }
         let missed: Vec<_> = stops.iter().filter(|s| !seen.contains(s)).collect();
-        assert!(missed.is_empty(), "{label}: Tab never comes to {missed:?}; it came to {seen:?}");
+        assert!(
+            missed.is_empty(),
+            "{label}: Tab never comes to {missed:?}; it came to {seen:?}"
+        );
         h.state_mut().shell_mut().shutdown();
     }
 }
-
-
