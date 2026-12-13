@@ -197,7 +197,10 @@ fn a_set_that_fails_says_why_in_the_windows_language() {
             json!({"range": "sections", "sections": "7", "wait": true}),
         );
         let describe = s.describe();
-        let line = describe.lines().map(str::trim).find(|l| l.starts_with("preview error:"));
+        let line = describe
+            .lines()
+            .map(str::trim)
+            .find(|l| l.starts_with("preview error:"));
         assert_eq!(line, Some(preview), "{language}");
         s.shutdown();
     }

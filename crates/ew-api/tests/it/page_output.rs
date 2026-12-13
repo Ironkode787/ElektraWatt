@@ -650,7 +650,9 @@ fn every_kind_of_failure_of_an_export_reads_in_each_language() {
                 | S::SameFile { .. }
                 | S::Cancelled,
             )
-            | O::Pdf(P::NoPages | P::PageSize { .. } | P::Date | P::DuplicateDestination { .. } | P::Writer(_))
+            | O::Pdf(
+                P::NoPages | P::PageSize { .. } | P::Date | P::DuplicateDestination { .. } | P::Writer(_),
+            )
             | O::Svg(V::NoPages | V::PageSize { .. } | V::DuplicateFile { .. })
             | O::Raster(_) => {}
         }
@@ -660,7 +662,9 @@ fn every_kind_of_failure_of_an_export_reads_in_each_language() {
             name: "a\\b".into(),
             why: NameWhy::Backslash,
         },
-        Z::Duplicate { name: "a.xlsx".into() },
+        Z::Duplicate {
+            name: "a.xlsx".into(),
+        },
         Z::TooLarge,
         Z::Limit {
             name: None,
@@ -674,7 +678,12 @@ fn every_kind_of_failure_of_an_export_reads_in_each_language() {
     ];
     for e in &zips {
         match e {
-            Z::Name { .. } | Z::Duplicate { .. } | Z::TooLarge | Z::Limit { .. } | Z::Malformed { .. } | Z::Corrupt { .. } => {}
+            Z::Name { .. }
+            | Z::Duplicate { .. }
+            | Z::TooLarge
+            | Z::Limit { .. }
+            | Z::Malformed { .. }
+            | Z::Corrupt { .. } => {}
         }
     }
     let workbooks = [
