@@ -72,9 +72,10 @@ pub struct Mismatch {
     pub key: String,
     /// The revision of the read.
     pub rev: Rev,
-    /// The memoised value, as `Debug` text (at most 1,024 bytes).
+    /// The memoised value, as `Debug` text (at most 1,024 bytes; a longer text of the two starts shortly before
+    /// where they differ, after a `…`).
     pub memoised: String,
-    /// The cold value, as `Debug` text (at most 1,024 bytes), or the cycle the cold run hit.
+    /// The cold value, as `Debug` text (cut as `memoised`), or the cycle the cold run hit.
     pub cold: String,
     /// The revision at which the memo was last confirmed valid (the read's revision, as the memo was just
     /// brought up to date).
@@ -1820,10 +1821,9 @@ impl<D: Db> Store<D> {
             Err(_) => false,
         };
         if !equal {
-            let memoised_text = bounded(format!("{memoised:?}"));
-            let cold_text = match cold {
-                Ok(v) => bounded(format!("{v:?}")),
-                Err(c) => bounded(c.to_string()),
+            let (memoised_text, cold_text) = match cold {
+                Ok(v) => from_difference(format!("{memoised:?}"), format!("{v:?}")),
+                Err(c) => (bounded(format!("{memoised:?}")), bounded(c.to_string())),
             };
             let key_text = bounded(format!("{key:?}"));
             let mut st = self.st.borrow_mut();
@@ -2000,6 +2000,35 @@ fn bounded(mut text: String) -> String {
         text.push('…');
     }
     text
+}
+
+/// How much of the text two values share a [`from_difference`] cut keeps before their first difference.
+const DIFFERENCE_CONTEXT: usize = 128;
+
+/// Two `Debug` texts, each cut by [`bounded`]; when either is longer than [`DEBUG_LIMIT`], both first lose what
+/// they share up to [`DIFFERENCE_CONTEXT`] bytes before their first difference (marked `…`), so a long value
+/// shows where it differs.
+pub(crate) fn from_difference(a: String, b: String) -> (String, String) {
+    if a.len().max(b.len()) <= DEBUG_LIMIT {
+        return (a, b);
+    }
+    let same = a
+        .char_indices()
+        .zip(b.chars())
+        .find(|((_, x), y)| x != y)
+        .map_or(a.len().min(b.len()), |((i, _), _)| i);
+    let mut start = same.saturating_sub(DIFFERENCE_CONTEXT);
+    while !a.is_char_boundary(start) {
+        start -= 1;
+    }
+    let cut = |text: &str| {
+        if start == 0 {
+            bounded(text.to_owned())
+        } else {
+            bounded(format!("…{}", &text[start..]))
+        }
+    };
+    (cut(&a), cut(&b))
 }
 
 // ---------------------------------------------------------------------------------------------------------

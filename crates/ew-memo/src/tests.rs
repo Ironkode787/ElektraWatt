@@ -373,6 +373,21 @@ fn oracle_reports_the_dependency_trail() {
     assert_eq!(m.deps, vec!["cell(0)@r1".to_owned(), "input(3)@r1".to_owned()]);
 }
 
+/// A mismatch of two long values shows where they differ: a cut from the start alone would print two equal
+/// prefixes (the long fuzz's partition finding of 2026-12-13).
+#[test]
+fn a_mismatch_of_long_values_shows_where_they_differ() {
+    let shared = "é".repeat(2000);
+    let (a, b) = crate::store::from_difference(format!("{shared}old tail"), format!("{shared}new tail"));
+    assert!(a.starts_with('…') && b.starts_with('…'), "{a}");
+    assert!(a.contains("old tail") && b.contains("new tail"), "{a} / {b}");
+    // Short texts are kept whole.
+    assert_eq!(
+        crate::store::from_difference("1".to_owned(), "2".to_owned()),
+        ("1".to_owned(), "2".to_owned())
+    );
+}
+
 #[test]
 fn a_fork_evolves_independently() {
     let (db, store) = setup(4);
