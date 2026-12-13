@@ -980,7 +980,7 @@ impl Registry {
                 for p in shards.get(&ShardKey::of(kind, item)).into_iter().flatten() {
                     let (entries, _, _) = self
                         .load_file(lib, p)
-                        .map_err(|m| LibraryError::Format(FormatError::Shard(m)))?;
+                        .map_err(|m| LibraryError::Format(FormatError::Damaged(m)))?;
                     if let Some(e) = entries.into_iter().find(|e| e.item == item) {
                         found = Some(e.doc);
                         break;

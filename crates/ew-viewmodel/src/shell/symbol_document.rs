@@ -589,6 +589,7 @@ fn library_format_error(e: &ew_api::library::FormatError) -> Why {
         F::Manifest(_) => why(key!("symbol-library-format-manifest"), &[]),
         F::ManifestOtherLibrary => why(key!("symbol-library-format-manifest-other"), &[]),
         F::Shard(_) => why(key!("symbol-library-format-shard"), &[]),
+        F::Damaged(_) => why(key!("symbol-library-format-damaged"), &[]),
         F::Untyped(_) => why(key!("symbol-library-format-untyped"), &[]),
         F::Key(key) => why(key!("symbol-library-format-key"), &[key]),
         F::NameLicence => why(key!("symbol-library-format-name"), &[]),

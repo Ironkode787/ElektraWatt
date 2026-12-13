@@ -1009,6 +1009,25 @@ fn resolve_and_closure() {
     assert_eq!(reg.closure(&r6), Err(LibraryError::NotFound));
 }
 
+/// A read that meets a damaged records file says the file is damaged, not that it must be repaired before a write:
+/// nothing is being written.
+#[test]
+fn a_read_of_a_damaged_shard_says_it_is_damaged() {
+    let f = Fixture::new("ew-library-damaged-read");
+    let mut reg = f.open();
+    let lib = company(&f, &mut reg);
+    let shard = f.root.join("company").join("company-std.ewlib").join("parts/10.2.jsonl");
+    let text = std::fs::read_to_string(&shard).unwrap();
+    std::fs::write(&shard, text.replacen("A9P52610", "A9P52611", 1)).unwrap();
+    let r: LibRef = serde_json::from_value(libref(lib, id(A9P52610), "^1")).unwrap();
+    match reg.resolve(&r) {
+        Err(e @ LibraryError::Format(ew_library::FormatError::Damaged(_))) => {
+            assert!(!e.to_string().contains("write"), "{e}");
+        }
+        other => panic!("{other:?}"),
+    }
+}
+
 /// A company library's PLC profile resolves by reference, as every other kind does.
 #[test]
 fn a_plc_profile_resolves_by_reference() {

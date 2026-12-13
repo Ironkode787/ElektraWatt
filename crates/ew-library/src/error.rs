@@ -126,6 +126,8 @@ pub enum FormatError {
     ManifestOtherLibrary,
     /// A records file is damaged (its hash or its lines), with the reader's message: repaired before a write.
     Shard(String),
+    /// A records file a read meets is damaged (its hash or its lines), with the reader's message.
+    Damaged(String),
     /// The item's line in its shard is one this reader cannot type (a newer format?): it is not replaced.
     Untyped(Uuid),
     /// A key a new library cannot have (1 to 64 of a-z, 0-9, `.`, `_`, `-`).
@@ -145,7 +147,7 @@ impl fmt::Display for FormatError {
                 write!(f, "item {item} names library {names}, not {library}")
             }
             FormatError::Invalid { item, error } => write!(f, "item {item}: {error}"),
-            FormatError::Record(m) | FormatError::Manifest(m) => f.write_str(m),
+            FormatError::Record(m) | FormatError::Manifest(m) | FormatError::Damaged(m) => f.write_str(m),
             FormatError::Twice(item) => write!(f, "item {item} is given twice"),
             FormatError::ManifestOtherLibrary => f.write_str("library.json names another library"),
             FormatError::Shard(m) => write!(f, "{m}; the shard must be repaired before a write"),

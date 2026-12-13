@@ -301,6 +301,7 @@ symbol-library-format-twice = The drawing is given twice in one save.
 symbol-library-format-manifest = The library's library.json cannot be read. Repair the library, or install it again.
 symbol-library-format-manifest-other = The library's library.json names another library: its folder was changed outside ElektraWatt. Install the library again.
 symbol-library-format-shard = A file of the library is damaged. Repair the library, or install it again, before saving into it.
+symbol-library-format-damaged = A file of the library is damaged. Repair the library, or install it again.
 symbol-library-format-untyped = The library holds this item in a newer format than this version reads, so it is not replaced. Save it into another library, or use the newer ElektraWatt.
 symbol-library-format-key = “{ $p0 }” is no library key: use 1 to 64 of a to z, 0 to 9, the full stop, the underscore and the hyphen.
 symbol-library-format-name = A library needs a name and a licence.

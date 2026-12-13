@@ -299,6 +299,7 @@ symbol-library-format-twice = De tekening wordt twee keer gegeven in één keer 
 symbol-library-format-manifest = De library.json van de bibliotheek kan niet worden gelezen. Herstel de bibliotheek, of installeer haar opnieuw.
 symbol-library-format-manifest-other = De library.json van de bibliotheek noemt een andere bibliotheek: haar map is buiten ElektraWatt gewijzigd. Installeer de bibliotheek opnieuw.
 symbol-library-format-shard = Een bestand van de bibliotheek is beschadigd. Herstel de bibliotheek, of installeer haar opnieuw, voordat je erin opslaat.
+symbol-library-format-damaged = Een bestand van de bibliotheek is beschadigd. Herstel de bibliotheek, of installeer haar opnieuw.
 symbol-library-format-untyped = De bibliotheek bewaart dit item in een nieuwer formaat dan deze versie leest, dus het wordt niet vervangen. Sla het op in een andere bibliotheek, of gebruik de nieuwere ElektraWatt.
 symbol-library-format-key = “{ $p0 }” is geen bibliotheeksleutel: gebruik 1 tot 64 van a tot z, 0 tot 9, de punt, het liggende streepje en het koppelteken.
 symbol-library-format-name = Een bibliotheek heeft een naam en een licentie nodig.
