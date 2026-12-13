@@ -22,7 +22,7 @@ use ew_units::Dec3;
 
 use crate::BlockPages;
 use crate::paginate::is_toc;
-use crate::rowset::{Cell, GroupRange, MissingReason, Row, RowKind, RowSet, column_of};
+use crate::rowset::{Cell, GroupRange, MissingReason, QtyUnit, Row, RowKind, RowSet, column_of};
 
 /// How a block arranges its rows.
 #[derive(Clone, Debug)]
@@ -386,6 +386,7 @@ pub fn cell_text(q: &Q, cell: &Cell) -> String {
             .collect::<Vec<_>>()
             .join(", "),
         Cell::CellRef(p, c) => format!("{}-{c}", folio_text(q, *p)),
+        Cell::Qty(_, QtyUnit::Gauge(gauge)) => gauge.clone(),
         Cell::Qty(v, _) => v.to_string(),
         Cell::Colour(c) => ew_derive::colour_text(c),
         Cell::Date(d) => d.to_string(),

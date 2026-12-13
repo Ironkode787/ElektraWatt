@@ -591,6 +591,9 @@ pub enum QtyUnit {
     Unit(Unit),
     /// An order unit (piece, metre, set).
     Order(OrderUnit),
+    /// A gauge (`14 AWG`, `250 kcmil`) whose area in mm² the quantity is: a page prints both under a heading of mm²
+    /// (`14 AWG (2.08)`), a table exports the gauge alone (FR-CON-032), and the area sorts it among the sizes in mm².
+    Gauge(String),
 }
 
 /// Why a [`Cell::Missing`] value is missing.

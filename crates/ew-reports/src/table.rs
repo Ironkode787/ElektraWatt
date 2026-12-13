@@ -170,6 +170,7 @@ fn table_cell(q: &Q, cell: &Cell, options: &RenderOptions) -> TableCell {
     match cell {
         Cell::Number(n) => TableCell::Number(n.to_string()),
         Cell::Qty(v, QtyUnit::None | QtyUnit::Order(_)) => TableCell::Number(decimal(*v, false)),
+        Cell::Qty(_, QtyUnit::Gauge(gauge)) => TableCell::Text(gauge.clone()),
         Cell::Date(d) => TableCell::Date(d.to_string()),
         other => TableCell::Text(render(q, other, options)),
     }

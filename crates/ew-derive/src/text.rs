@@ -53,6 +53,17 @@ pub fn csa_with_unit(c: &Csa) -> Option<String> {
     }
 }
 
+/// A gauge as a list's column headed mm² names it before its area (`14 AWG`, `2/0 AWG`, `250 kcmil`, FR-CON-032); `None`
+/// for a size in mm² or of a newer format.
+pub fn csa_gauge(c: &Csa) -> Option<String> {
+    // csa-form: a gauge printed as given, beside the area a list prints.
+    match c {
+        Csa::Awg(n) => Some(format!("{} AWG", awg_gauge(*n))),
+        Csa::Kcmil(_) => csa_text(c),
+        Csa::Mm2(_) | Csa::Unknown(_) => None,
+    }
+}
+
 /// An AWG gauge as the wire trade writes it: `18`, and from 1/0 up the zeros (`1/0` for 0, `2/0` for −1).
 pub fn awg_gauge(n: i8) -> String {
     if n <= 0 {

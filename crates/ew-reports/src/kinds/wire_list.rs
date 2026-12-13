@@ -234,6 +234,10 @@ pub(super) fn wire_row(q: &Q, wires: &Wires, rec: &WireRecord) -> Row {
             set(key, Cell::Ident(lines.join(" / ")));
         }
     }
+    let gauge = rec
+        .csa
+        .as_ref()
+        .and_then(|c| ew_derive::text::csa_gauge(&c.value).zip(c.value.area_mm2()));
     for (end, (treatment, part, strip)) in rec.ends.iter().zip([
         ("from_end", "from_part", "from_strip"),
         ("to_end", "to_part", "to_strip"),
@@ -255,12 +259,17 @@ pub(super) fn wire_row(q: &Q, wires: &Wires, rec: &WireRecord) -> Row {
             .and_then(|w| wires.get(w))
             .and_then(|r| wire_no(q, r));
         let words = |size: &dyn Fn(Dec3) -> String| {
+            // A wire given by its gauge: its ferrule's size as the size column prints it ("ferrule 14 AWG (2.08)").
+            let sized = |d: Dec3| match &gauge {
+                Some((g, area)) if *area == d => crate::render::gauge_text(g, d, size),
+                _ => size(d),
+            };
             ew_derive::text::end_treatment(
                 &end.treatment,
                 ferrule.and_then(|f| f.colour.as_ref()),
                 ferrule.and_then(|f| f.stud.as_ref()).map(|s| s.as_str()),
                 partner.as_deref(),
-                size,
+                &sized,
             )
             .map(|t| match &joined {
                 Some(n) => text!("cell-joined-on-site", t, n.clone()),

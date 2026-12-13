@@ -229,3 +229,60 @@ fn a_gauge_wire_cut_from_a_part_of_another_size_is_mfg022_in_its_own_unit() {
         );
     }
 }
+
+/// A wire given by its gauge prints in the lists' column headed mm² as given with its area to the hundredth
+/// ("14 AWG (2.08)", FR-CON-032), and its ferrule end likewise; a table (CSV, XLSX) exports the gauge alone ("14 AWG"),
+/// and the area sorts it among the sizes in mm², after 1.5 and before 2.5.
+#[test]
+fn a_gauge_prints_with_its_area_in_the_lists_and_sorts_by_it() {
+    use ew_reports::{Cell, QtyUnit};
+    let mut s = common::sample();
+    let wire = {
+        let q = s.query();
+        let records = q.get::<WireRecordSet>(());
+        records
+            .iter()
+            .find(|r| {
+                r.wire.core.is_none()
+                    && r.ends
+                        .iter()
+                        .any(|e| matches!(e.treatment, EndTreatment::Ferrule { .. }))
+            })
+            .expect("a wire with a ferrule end")
+            .wire
+            .id
+    };
+    common::run_cmd(
+        &mut s,
+        "fields.set",
+        json!({"kind": "connection", "targets": [wire.as_uuid().to_string()], "path": "overrides.csa", "value": {"awg": 14}}),
+    );
+    let q = s.query();
+    let def = ew_reports::Registry::builtin()
+        .by_name("wire_list")
+        .expect("the wire list");
+    let rows = ew_reports::project_rows(&q, &def.kind(), None).expect("its rows");
+    let (size, from, to) = ["cross_section", "from_end", "to_end"]
+        .map(|k| rows.column(k).expect(k))
+        .into();
+    let at = rows
+        .rows
+        .iter()
+        .position(|r| r.id.entities().any(|u| u == wire.as_uuid()))
+        .expect("the wire's row");
+    let row = &rows.rows[at];
+    let printed = |c: &Cell| ew_reports::render::render(&q, c, &Default::default());
+    assert_eq!(printed(&row.cells[size]), "14 AWG (2.08)");
+    assert!(
+        [from, to]
+            .iter()
+            .any(|i| printed(&row.cells[*i]).starts_with("ferrule 14 AWG (2.08)")),
+        "{:?}",
+        [printed(&row.cells[from]), printed(&row.cells[to])]
+    );
+    let table = ew_reports::table::Table::from_rowset(&q, &rows, "wire_list", "kind:wire_list", None);
+    assert_eq!(table.rows[at].cells[size].text(), "14 AWG");
+    let key = |c: &Cell| ew_reports::arrange::cell_key(&q, c);
+    let mm2 = |n: i64| Cell::Qty(ew_units::Dec3(n), QtyUnit::None);
+    assert!(key(&mm2(1500)) < key(&row.cells[size]) && key(&row.cells[size]) < key(&mm2(2500)));
+}
