@@ -44,8 +44,6 @@ enum Line {
     /// A failure's or a rule's words as they came, started as a sentence ([`strings::sentence_start`]): a command's
     /// words are lower-case to stand after a title, and the window shows a banner as it is.
     Words(String),
-    /// A sentence worded by the caller and taken as it is (a note whose words the caller made).
-    Given(String),
 }
 
 impl Line {
@@ -60,7 +58,6 @@ impl Line {
             Line::Reason(reason) => strings::sentence_of(reason),
             Line::Notice(text) => super::tools::row_words(text),
             Line::Words(words) => strings::sentence_start(words).into_owned(),
-            Line::Given(words) => words.clone(),
         }
     }
 }
@@ -108,13 +105,6 @@ impl Banner {
         self
     }
 
-    /// The banner with the sentence `note`, worded by the caller, after its own.
-    pub(crate) fn and_given(mut self, note: &str) -> Banner {
-        self.lines.push(Line::Given(note.to_owned()));
-        self.reword();
-        self
-    }
-
     /// The banner of a check rule's hint, which the rules' catalogue words: its kind is `hint`.
     pub(crate) fn hint(hint: String) -> Banner {
         Banner::from("hint", Line::Words(hint))
@@ -125,13 +115,10 @@ impl Banner {
         Banner::from(reason.key(), Line::Reason(reason.clone()))
     }
 
-    /// Whether every line of the banner is a keyed text, so that it can say itself in another language: a failure's words,
-    /// a rule's hint and a sentence the caller worded came in one language and cannot.
+    /// Whether every line of the banner is a keyed text, so that it can say itself in another language: a failure's words
+    /// and a rule's hint came in one language and cannot.
     fn rewordable(&self) -> bool {
-        !self
-            .lines
-            .iter()
-            .any(|line| matches!(line, Line::Words(_) | Line::Given(_)))
+        !self.lines.iter().any(|line| matches!(line, Line::Words(_)))
     }
 
     /// Says its lines again in the language that is set now: a language switch with the banner up.
