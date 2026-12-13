@@ -152,16 +152,16 @@ pub struct IncompleteRelease {
     /// Why completing it is refused now, if it is (a damaged archive, another project's or revision's, a project that
     /// changed since it was written): then the person discards it, unless [`IncompleteRelease::foreign`] or
     /// [`IncompleteRelease::unproven`] says it is kept.
-    pub refusal: Option<String>,
+    pub refusal: Option<IncompleteReason>,
     /// Why the archive is not this project's incomplete release, if it is not: its `ARCHIVE.json` names another project
     /// or another revision, or does not read (a root may be shared, and the file name carries only the label). Then it
     /// is neither completed nor discarded: it is kept ([`ReleaseError::Foreign`]).
-    pub foreign: Option<String>,
+    pub foreign: Option<IncompleteReason>,
     /// Why a discard keeps the archive although it names this project and the open revision, if it does: no
     /// run record of this project directory in the state directory matches it, so it is not provably this directory's
     /// own leftover (a copy of the directory names the same project). Then it is not discarded
     /// ([`ReleaseError::Unproven`]); completing it is unaffected. `None` when the archive is foreign.
-    pub unproven: Option<String>,
+    pub unproven: Option<IncompleteReason>,
 }
 
 /// What [`Session::discard_incomplete_release`] removed, and the tag it kept.
@@ -406,15 +406,15 @@ pub enum ReleaseError {
     /// There is no incomplete release to settle.
     NoIncomplete,
     /// The incomplete release cannot be completed (it says why): discard it.
-    NotCompletable(String),
+    NotCompletable(IncompleteReason),
     /// The archive of the label in the archive root is not this project's incomplete release (it says why): it is
     /// neither completed nor discarded.
-    Foreign(String),
+    Foreign(IncompleteReason),
     /// The archive names this project and the open revision, but no run record of this project directory shows that
     /// its own release wrote it: a discard removes nothing.
     Unproven {
         /// Why (it names the archive).
-        why: String,
+        why: IncompleteReason,
         /// Whether the incomplete release can be completed instead.
         completable: bool,
     },
@@ -521,6 +521,133 @@ impl fmt::Display for ArchiveRootWhy {
                 "it lies inside the project directory; an archive is kept outside the project"
             }
         })
+    }
+}
+
+/// Why an incomplete release is not this project's, cannot be completed or is not offered for discarding
+/// ([`IncompleteRelease`]): the archive by its file name and what was found. Its `Display` is the command line's
+/// English; a window words it by [`IncompleteWhy`].
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct IncompleteReason {
+    /// The archive's file name (`V1.0.ewarchive`).
+    pub archive: String,
+    /// What was found.
+    pub why: IncompleteWhy,
+}
+
+/// What was found about an incomplete release's archive ([`IncompleteReason`]).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum IncompleteWhy {
+    /// The archive does not read as an archive, so it names no project (not this project's).
+    Damaged(ArchiveError),
+    /// Its `ARCHIVE.json` is missing or does not read, so it names no project (not this project's).
+    NoDescription,
+    /// Its `ARCHIVE.json` names another project (not this project's).
+    OtherProject,
+    /// Its `ARCHIVE.json` names another revision (not this project's).
+    OtherRevision,
+    /// The project changed since the archive was written: the archive's generation and the saved one.
+    Changed {
+        /// The archive's generation.
+        generation: u64,
+        /// The saved generation.
+        saved: u64,
+    },
+    /// The saved generation's digest cannot be taken, or there is no project directory (the gate's reason).
+    Gate(GateError),
+    /// A file of the saved generation changed on disk since it was saved: its path in the project.
+    ChangedOnDisk(String),
+    /// The manifest's hash of a file is pending (a merged project): its path in the project.
+    Pending(String),
+    /// A file of the saved generation could not be read: the file and the error's kind.
+    Unreadable {
+        /// The file.
+        path: PathBuf,
+        /// The error's kind.
+        kind: std::io::ErrorKind,
+    },
+    /// The archive's `project/` is not the saved generation.
+    NotSaved(ArchiveError),
+    /// The git tag of the label exists and names another archive (it is kept).
+    TagElsewhere(String),
+    /// The session keeps no run records (no state directory), so nothing proves the archive this folder's own.
+    NoStateDir,
+    /// No run record of this project folder names the archive, and a copy of the folder names the same project.
+    NoRecord,
+    /// This project folder's run record of the archive's name names another file.
+    OtherRecord,
+}
+
+impl IncompleteWhy {
+    /// The reason of the saved generation that could not be read back ([`Store::read_generation`]).
+    fn of_generation(e: GenerationError) -> IncompleteWhy {
+        match e {
+            GenerationError::NoManifest => IncompleteWhy::Gate(GateError::NoManifest),
+            GenerationError::Incomplete => IncompleteWhy::Gate(GateError::IncompleteSave),
+            GenerationError::Changed { path } => IncompleteWhy::ChangedOnDisk(path),
+            GenerationError::Pending { path } => IncompleteWhy::Pending(path),
+            GenerationError::Io { path, error } => IncompleteWhy::Unreadable {
+                path,
+                kind: error.kind(),
+            },
+        }
+    }
+}
+
+impl fmt::Display for IncompleteReason {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let name = &self.archive;
+        let unproven = |f: &mut fmt::Formatter<'_>, why: &str| {
+            write!(
+                f,
+                "the archive {name} in that folder is not provably a leftover of this project folder's own release \
+                 ({why})"
+            )
+        };
+        match &self.why {
+            IncompleteWhy::Damaged(e) => {
+                write!(f, "the archive {name} in that folder is damaged ({e}), so it names no project")
+            }
+            IncompleteWhy::NoDescription => write!(
+                f,
+                "the archive {name} in that folder has no readable ARCHIVE.json, so it names no project"
+            ),
+            IncompleteWhy::OtherProject => {
+                write!(f, "the archive {name} in that folder belongs to another project")
+            }
+            IncompleteWhy::OtherRevision => {
+                write!(f, "the archive {name} in that folder belongs to another revision")
+            }
+            IncompleteWhy::Changed { generation, saved } => write!(
+                f,
+                "the project changed since the archive was written (generation {generation}, now {saved})"
+            ),
+            IncompleteWhy::Gate(e) => e.fmt(f),
+            IncompleteWhy::ChangedOnDisk(path) => {
+                write!(f, "{path} changed on disk since it was saved (an external change)")
+            }
+            IncompleteWhy::Pending(path) => write!(
+                f,
+                "the manifest's hash of {path} is pending (a merged project); save it first"
+            ),
+            IncompleteWhy::Unreadable { path, kind } => write!(f, "{}: {kind}", path.display()),
+            IncompleteWhy::NotSaved(e) => e.fmt(f),
+            IncompleteWhy::TagElsewhere(tag) => {
+                write!(f, "the git tag {tag} exists and names another archive; it is kept")
+            }
+            IncompleteWhy::NoStateDir => unproven(
+                f,
+                "this session keeps no release records: it has no state directory",
+            ),
+            IncompleteWhy::NoRecord => unproven(
+                f,
+                "no release from this folder recorded writing it, and a copy of the folder names the same project",
+            ),
+            IncompleteWhy::OtherRecord => unproven(
+                f,
+                "the release from this folder recorded another file under that name",
+            ),
+        }
     }
 }
 
@@ -799,19 +926,16 @@ impl Session {
     /// the record of the directory and the archive, naming this project, the revision, the label, the
     /// archive's generation, its SHA-256 and its modification time. Else why the archive is not provably this
     /// directory's leftover (it names the archive).
-    fn run_evidence(&self, found: &IncompleteRelease) -> Result<archive::RunRecord, String> {
-        let name = archive::file_name(&found.label);
-        let unproven = |why: &str| {
-            format!(
-                "the archive {name} in that folder is not provably a leftover of this project folder's own release \
-                 ({why})"
-            )
+    fn run_evidence(&self, found: &IncompleteRelease) -> Result<archive::RunRecord, IncompleteReason> {
+        let unproven = |why: IncompleteWhy| IncompleteReason {
+            archive: archive::file_name(&found.label),
+            why,
         };
-        let store = self.store().ok_or_else(|| GateError::NoProject.to_string())?;
+        let store = self
+            .store()
+            .ok_or_else(|| unproven(IncompleteWhy::Gate(GateError::NoProject)))?;
         let Some(state) = store.state_dir() else {
-            return Err(unproven(
-                "this session keeps no release records: it has no state directory",
-            ));
+            return Err(unproven(IncompleteWhy::NoStateDir));
         };
         let vfs = &**store.vfs();
         let project_dir = archive::path_text(vfs, store.root());
@@ -819,12 +943,7 @@ impl Session {
         let path = archive::run_record_path(state, &project_dir, &archive_text);
         let record = archive::read_run_record(vfs, &path)
             .filter(|r| r.project_dir == project_dir && r.archive == archive_text)
-            .ok_or_else(|| {
-                unproven(
-                    "no release from this folder recorded writing it, and a copy of the folder names the same \
-                     project",
-                )
-            })?;
+            .ok_or_else(|| unproven(IncompleteWhy::NoRecord))?;
         let modified = vfs.stat(&found.archive).ok().and_then(|s| s.modified);
         let same = record.project == project_id(self)
             && record.revision == found.revision.to_string()
@@ -838,9 +957,7 @@ impl Session {
         if same {
             Ok(record)
         } else {
-            Err(unproven(
-                "the release from this folder recorded another file under that name",
-            ))
+            Err(unproven(IncompleteWhy::OtherRecord))
         }
     }
 
@@ -1397,17 +1514,18 @@ impl Session {
             foreign: None,
             unproven: None,
         };
-        let foreign = |found: &mut IncompleteRelease, why: String| {
+        let foreign = |found: &mut IncompleteRelease, why: IncompleteWhy| {
+            let why = IncompleteReason {
+                archive: name.clone(),
+                why,
+            };
             found.refusal = Some(why.clone());
             found.foreign = Some(why);
         };
         let entries = match archive::read(&bytes, &limits) {
             Ok(e) => e,
             Err(e) => {
-                foreign(
-                    &mut found,
-                    format!("the archive {name} in that folder is damaged ({e}), so it names no project"),
-                );
+                foreign(&mut found, IncompleteWhy::Damaged(e));
                 return Ok(Some(found));
             }
         };
@@ -1415,27 +1533,22 @@ impl Session {
             .get(archive::DESCRIPTION_ENTRY)
             .and_then(|b| archive_facts(b))
         else {
-            foreign(
-                &mut found,
-                format!(
-                    "the archive {name} in that folder has no readable ARCHIVE.json, so it names no project"
-                ),
-            );
+            foreign(&mut found, IncompleteWhy::NoDescription);
             return Ok(Some(found));
         };
         found.facts = Some((date, generation, record.clone()));
         if project != project_id(self) {
-            foreign(
-                &mut found,
-                format!("the archive {name} in that folder belongs to another project"),
-            );
+            foreign(&mut found, IncompleteWhy::OtherProject);
         } else if of != revision {
-            foreign(
-                &mut found,
-                format!("the archive {name} in that folder belongs to another revision"),
-            );
+            foreign(&mut found, IncompleteWhy::OtherRevision);
         } else {
-            found.refusal = self.completable(&entries, generation, &record).err();
+            found.refusal = self
+                .completable(&entries, generation, &record)
+                .err()
+                .map(|why| IncompleteReason {
+                    archive: name.clone(),
+                    why,
+                });
             found.unproven = self.run_evidence(&found).err();
         }
         Ok(Some(found))
@@ -1448,19 +1561,17 @@ impl Session {
         entries: &BTreeMap<String, Vec<u8>>,
         generation: u64,
         record: &ReleaseRecord,
-    ) -> Result<(), String> {
-        let (digest, saved) = self.content_digest().map_err(|e| e.to_string())?;
+    ) -> Result<(), IncompleteWhy> {
+        let (digest, saved) = self.content_digest().map_err(IncompleteWhy::Gate)?;
         if saved != generation || record.content_digest != Some(digest) {
-            return Err(format!(
-                "the project changed since the archive was written (generation {generation}, now {saved})"
-            ));
+            return Err(IncompleteWhy::Changed { generation, saved });
         }
         let g = self
             .store()
-            .ok_or_else(|| GateError::NoProject.to_string())?
+            .ok_or(IncompleteWhy::Gate(GateError::NoProject))?
             .read_generation()
-            .map_err(|e| e.to_string())?;
-        archive::check_project(entries, &g.manifest, &g.manifest_bytes).map_err(|e| e.to_string())
+            .map_err(IncompleteWhy::of_generation)?;
+        archive::check_project(entries, &g.manifest, &g.manifest_bytes).map_err(IncompleteWhy::NotSaved)
     }
 
     /// Discards the incomplete release (doc 05 §14.1 "On failure"): deletes the tag `ew/rev/<label>` when the project
@@ -1603,9 +1714,10 @@ impl Session {
             return Err(ReleaseError::NotCompletable(why));
         }
         let Some((_, generation, record)) = found.facts else {
-            return Err(ReleaseError::NotCompletable(
-                "its ARCHIVE.json does not read".to_owned(),
-            ));
+            return Err(ReleaseError::NotCompletable(IncompleteReason {
+                archive: archive::file_name(&found.label),
+                why: IncompleteWhy::NoDescription,
+            }));
         };
         let gate = self
             .release_gate(&found.label, integrity)
@@ -1640,9 +1752,10 @@ impl Session {
             if let Some(message) = &existing
                 && !tag_carries(message, &found.sha256)
             {
-                return Err(ReleaseError::NotCompletable(format!(
-                    "the git tag {tag} exists and names another archive; it is kept"
-                )));
+                return Err(ReleaseError::NotCompletable(IncompleteReason {
+                    archive: archive::file_name(&found.label),
+                    why: IncompleteWhy::TagElsewhere(tag),
+                }));
             }
             let committed = options
                 .git

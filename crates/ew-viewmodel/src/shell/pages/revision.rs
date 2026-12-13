@@ -18,18 +18,20 @@
 //! origin again (`Session::approve_as`, `release_as`, `complete_release_as`, `discard_incomplete_release_as`, and
 //! `execute_with` for withdraw and set author), so no parameter or script line reaches a release.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use ew_api::checks::{CheckReport, Finding, FindingState, IntegrityItem};
 use ew_api::commands::{SetRevisionAuthor, WithdrawRevision};
 use ew_api::output::Parallelism;
 use ew_api::{
-    AnyCommand, Approval, ApproveError, ArchiveRootWhy, CmdError, DynCommand, GateError, PartyRole,
-    ReleaseContext, ReleaseError, ReleaseOptions, ReleasePlan, ReleaseTrouble, Submit, TroubleKind,
+    AnyCommand, Approval, ApproveError, ArchiveRootWhy, CmdError, DynCommand, GateError, IncompleteReason,
+    IncompleteWhy, PartyRole, ReleaseContext, ReleaseError, ReleaseOptions, ReleasePlan, ReleaseTrouble, Submit,
+    TroubleKind,
 };
 use serde_json::{Map, Value, json};
 
 use super::State;
+use crate::jobs::{io_cause, read_cause};
 use crate::key;
 use crate::shell::forms::{FormDialog, FormField};
 use crate::shell::revision_state::{RevisionState, RevisionStep};
@@ -72,20 +74,6 @@ fn file_name(path: &Path) -> String {
         || path.display().to_string(),
         |n| n.to_string_lossy().into_owned(),
     )
-}
-
-/// `text` with every path of `paths` (longest first) replaced by its file name.
-fn path_free(text: &str, paths: &[PathBuf]) -> String {
-    let mut sorted: Vec<&PathBuf> = paths.iter().collect();
-    sorted.sort_by_key(|p| std::cmp::Reverse(p.as_os_str().len()));
-    let mut out = text.to_owned();
-    for p in sorted {
-        let shown = p.display().to_string();
-        if !shown.is_empty() {
-            out = out.replace(&shown, &file_name(p));
-        }
-    }
-    out
 }
 
 /// One finding as a dialog lists it: its subject and message in words (no rule ID), the message in the UI language as
@@ -143,26 +131,43 @@ fn field(
     }
 }
 
-/// The cause of an I/O failure as a release text ends on it ("release troubles in words"):
-/// not found, no permission, not a folder, each in words from the error's kind; any other kind adds nothing, so the
-/// sentence ends on "could not be read" (never the OS text or its code).
-fn io_cause(kind: std::io::ErrorKind) -> &'static str {
-    match kind {
-        std::io::ErrorKind::NotFound => strings::text(key!("release-cause-not-found")),
-        std::io::ErrorKind::PermissionDenied => strings::text(key!("release-cause-denied")),
-        std::io::ErrorKind::NotADirectory => strings::text(key!("release-cause-not-folder")),
-        _ => "",
-    }
+/// The release's housekeeping warning in words with the file name only, its cause from the error's kind: a record's
+/// as a file's, the records' folder's as a folder's.
+fn trouble_text(t: &ReleaseTrouble) -> String {
+    let error = std::io::Error::from(t.kind);
+    let (key, cause) = match t.what {
+        TroubleKind::RecordNotRemoved => (key!("release-trouble-not-removed"), read_cause(&error)),
+        TroubleKind::RecordsNotRead => (key!("release-trouble-not-read"), io_cause(&error)),
+        TroubleKind::RecordNotUpdated => (key!("release-trouble-not-updated"), read_cause(&error)),
+    };
+    strings::format(key, &[&t.file_name(), &cause])
 }
 
-/// The release's housekeeping warning in words with the file name only, its cause from the error's kind.
-fn trouble_text(t: &ReleaseTrouble) -> String {
-    let key = match t.what {
-        TroubleKind::RecordNotRemoved => key!("release-trouble-not-removed"),
-        TroubleKind::RecordsNotRead => key!("release-trouble-not-read"),
-        TroubleKind::RecordNotUpdated => key!("release-trouble-not-updated"),
-    };
-    strings::format(key, &[&t.file_name(), io_cause(t.kind)])
+/// Why an incomplete release is not this project's, cannot be completed or is not offered for discarding, in words:
+/// the archive by its file name, a file of the project by its path in the project or its name, never the `Display`
+/// text. A match without a wildcard, so a new kind needs its words.
+fn incomplete_words(r: &IncompleteReason) -> String {
+    let archive = r.archive.as_str();
+    let text = |key: Key<'_>| strings::text(key).to_owned();
+    match &r.why {
+        IncompleteWhy::Damaged(_) => strings::format(key!("incomplete-damaged"), &[archive]),
+        IncompleteWhy::NoDescription => strings::format(key!("incomplete-no-description"), &[archive]),
+        IncompleteWhy::OtherProject => strings::format(key!("incomplete-other-project"), &[archive]),
+        IncompleteWhy::OtherRevision => strings::format(key!("incomplete-other-revision"), &[archive]),
+        IncompleteWhy::Changed { .. } => text(key!("incomplete-changed")),
+        IncompleteWhy::Gate(g) => gate_words(g),
+        IncompleteWhy::ChangedOnDisk(path) => strings::format(key!("incomplete-changed-on-disk"), &[path]),
+        IncompleteWhy::Pending(path) => strings::format(key!("incomplete-pending"), &[path]),
+        IncompleteWhy::Unreadable { path, kind } => strings::format(
+            key!("incomplete-unreadable"),
+            &[&file_name(path), &read_cause(&std::io::Error::from(*kind))],
+        ),
+        IncompleteWhy::NotSaved(_) => text(key!("incomplete-not-saved")),
+        IncompleteWhy::TagElsewhere(tag) => strings::format(key!("incomplete-tag-elsewhere"), &[tag]),
+        IncompleteWhy::NoStateDir => strings::format(key!("incomplete-no-state-dir"), &[archive]),
+        IncompleteWhy::NoRecord => strings::format(key!("incomplete-no-record"), &[archive]),
+        IncompleteWhy::OtherRecord => strings::format(key!("incomplete-other-record"), &[archive]),
+    }
 }
 
 /// Why the release gate cannot run, in words (never the `Display` text).
@@ -243,9 +248,9 @@ fn refusal_text(out: Outcome) -> String {
 }
 
 /// A release error in words: a text of its own for every [`ReleaseError`], with file names instead
-/// of paths (`paths` lists the ones a reason given in words may name); never the `Display` text, which stays the
-/// CLI's. A match without a wildcard, so a new variant needs its words.
-fn release_words(e: &ReleaseError, paths: &[PathBuf]) -> String {
+/// of paths; never the `Display` text, which stays the CLI's. A match without a wildcard, so a new variant needs its
+/// words.
+fn release_words(e: &ReleaseError) -> String {
     let text = |key: Key<'_>| strings::text(key).to_owned();
     match e {
         ReleaseError::HumanOnly { .. } => text(key!("release-error-person")),
@@ -279,22 +284,20 @@ fn release_words(e: &ReleaseError, paths: &[PathBuf]) -> String {
         ReleaseError::Undecided(_) => text(key!("release-error-undecided")),
         ReleaseError::Io { path, error } => strings::format(
             key!("release-error-io"),
-            &[&file_name(path), io_cause(error.kind())],
+            &[&file_name(path), &read_cause(error)],
         ),
         ReleaseError::NoIncomplete => text(key!("release-error-no-incomplete")),
         ReleaseError::NotCompletable(why) => {
-            strings::format(key!("release-error-not-completable"), &[&path_free(why, paths)])
+            strings::format(key!("release-error-not-completable"), &[&incomplete_words(why)])
         }
-        ReleaseError::Foreign(why) => {
-            strings::format(key!("release-error-foreign"), &[&path_free(why, paths)])
-        }
+        ReleaseError::Foreign(why) => strings::format(key!("release-error-foreign"), &[&incomplete_words(why)]),
         ReleaseError::Unproven { why, completable } => strings::format(
             if *completable {
                 key!("release-error-unproven")
             } else {
                 key!("release-error-unproven-kept")
             },
-            &[&path_free(why, paths)],
+            &[&incomplete_words(why)],
         ),
     }
 }
@@ -643,25 +646,6 @@ impl Area<State> {
         }
     }
 
-    /// The paths a release text may name: the project directory, its parent and the release's archive.
-    fn release_paths(&self, more: &[&Path]) -> Vec<PathBuf> {
-        let mut paths: Vec<PathBuf> = more.iter().map(|p| p.to_path_buf()).collect();
-        if let Some(p) = &self.project {
-            paths.extend(ew_api::archive::default_root(&p.dir));
-            paths.push(p.dir.clone());
-        }
-        paths
-    }
-
-    /// A release error in words ([`release_words`]), with file names instead of paths.
-    fn release_error_text(&self, e: &ReleaseError) -> String {
-        let mut paths: Vec<&Path> = Vec::new();
-        if let Some(found) = &self.revision.incomplete {
-            paths.push(&found.archive);
-        }
-        release_words(e, &self.release_paths(&paths))
-    }
-
     /// Marks the project saved after a step that saved it (the history panel's marker line, the script record).
     fn revision_saved(&mut self) {
         self.record.saved_steps = self.record.steps.clone();
@@ -881,7 +865,7 @@ impl Area<State> {
         }) {
             Some(Ok(plan)) => plan,
             Some(Err(e)) => {
-                let text = self.release_error_text(&e);
+                let text = release_words(&e);
                 return self.revision_failed(strings::format(key!("error-revision-release"), &[&text]));
             }
             None => return Outcome::Done,
@@ -928,7 +912,7 @@ impl Area<State> {
                 if let ReleaseError::Blocked(list) = &e {
                     self.revision.list = finding_list(list.iter());
                 }
-                let text = self.release_error_text(&e);
+                let text = release_words(&e);
                 self.revision_failed(strings::format(key!("error-revision-release"), &[&text]))
             }
         };
@@ -989,7 +973,7 @@ impl Area<State> {
             Err(e) => (
                 vec![strings::format(
                     key!("revision-release-cannot"),
-                    &[&self.release_error_text(&e)],
+                    &[&release_words(&e)],
                 )],
                 true,
             ),
@@ -1083,10 +1067,9 @@ impl Area<State> {
         if self.settle_stage() != Some(how) {
             let refusal = self.revision.incomplete.as_ref().and_then(|f| {
                 if how == COMPLETE {
-                    f.refusal.as_ref().map(|why| {
-                        let paths = self.release_paths(&[&f.archive]);
-                        strings::format(key!("revision-incomplete-refused"), &[&path_free(why, &paths)])
-                    })
+                    f.refusal
+                        .as_ref()
+                        .map(|why| strings::format(key!("revision-incomplete-refused"), &[&incomplete_words(why)]))
                 } else {
                     f.unproven
                         .as_ref()
@@ -1118,7 +1101,7 @@ impl Area<State> {
                     return self.revision_failed(strings::format(key!("error-revision-git"), &[&tag]));
                 }
                 Some(Err(e)) => {
-                    let text = self.release_error_text(&e);
+                    let text = release_words(&e);
                     return self.revision_failed(strings::format(key!("error-revision-settle"), &[&text]));
                 }
                 _ => {}
@@ -1166,7 +1149,7 @@ impl Area<State> {
                 Outcome::Done
             }
             Err(e) => {
-                let text = self.release_error_text(&e);
+                let text = release_words(&e);
                 self.revision_failed(strings::format(key!("error-revision-settle"), &[&text]))
             }
         };
@@ -1183,11 +1166,10 @@ impl Area<State> {
             key!("revision-incomplete-text"),
             &[&found.label, &file_name(&found.archive)],
         )];
-        let paths = self.release_paths(&[&found.archive]);
         match &found.refusal {
             Some(why) => body.push(strings::format(
                 key!("revision-incomplete-refused"),
-                &[&path_free(why, &paths)],
+                &[&incomplete_words(why)],
             )),
             None => body.push(strings::text(key!("revision-incomplete-complete")).to_owned()),
         }
@@ -1444,11 +1426,12 @@ mod tests {
 
     use ew_api::checks::{CheckMode, CheckReport, Counts, Finding, FindingState, Target};
     use ew_api::{
-        ApproveError, ArchiveRootWhy, CmdError, GateError, Origin, ReleaseError, ReleaseTrouble, TroubleKind,
+        ApproveError, ArchiveRootWhy, CmdError, GateError, IncompleteReason, IncompleteWhy, Origin, ReleaseError,
+        ReleaseTrouble, TroubleKind,
     };
     use serde_json::Value;
 
-    use super::{approve_words, command_failed, refusal_text, release_words, trouble_text};
+    use super::{approve_words, command_failed, incomplete_words, refusal_text, release_words, trouble_text};
     use crate::strings;
 
     const WAIVER: &str = "01900000-0000-7000-8000-000000000001";
@@ -1609,8 +1592,10 @@ mod tests {
         let archive = PathBuf::from("projects")
             .join("release-min.ew-archive")
             .join("V1.0.ewarchive");
-        let paths = vec![archive.clone(), dir.clone()];
-        let why = format!("the archive {} names another project", archive.display());
+        let reason = |why| IncompleteReason {
+            archive: "V1.0.ewarchive".to_owned(),
+            why,
+        };
         let cases: Vec<(ReleaseError, String)> = vec![
             (
                 ReleaseError::HumanOnly {
@@ -1679,45 +1664,49 @@ mod tests {
                     path: archive.clone(),
                     error: std::io::Error::new(std::io::ErrorKind::PermissionDenied, "C:\\secret (os error 5)"),
                 },
-                "V1.0.ewarchive could not be used: permission was denied".to_owned(),
+                "V1.0.ewarchive could not be used: access to the folder or the file was denied".to_owned(),
             ),
             (
                 ReleaseError::Io {
                     path: archive.clone(),
                     error: std::io::Error::other("(os error 1117)"),
                 },
-                "V1.0.ewarchive could not be used".to_owned(),
+                "V1.0.ewarchive could not be used: the system reports \u{201c}other error\u{201d}".to_owned(),
             ),
             (ReleaseError::NoIncomplete, "there is no incomplete release".to_owned()),
             (
-                ReleaseError::NotCompletable(why.clone()),
-                "it cannot be completed: the archive V1.0.ewarchive names another project".to_owned(),
+                ReleaseError::NotCompletable(reason(IncompleteWhy::Changed {
+                    generation: 4,
+                    saved: 5,
+                })),
+                "it cannot be completed: the project changed since the archive was written".to_owned(),
             ),
             (
-                ReleaseError::Foreign(why.clone()),
-                "the archive V1.0.ewarchive names another project; it is kept".to_owned(),
+                ReleaseError::Foreign(reason(IncompleteWhy::OtherProject)),
+                "the archive V1.0.ewarchive in that folder is another project's; it is kept".to_owned(),
             ),
             (
                 ReleaseError::Unproven {
-                    why: why.clone(),
+                    why: reason(IncompleteWhy::NoRecord),
                     completable: true,
                 },
-                "the archive V1.0.ewarchive names another project; it is kept: complete the release with it, or remove \
-                 the file by hand if you know it is a leftover"
+                "no release from this project folder recorded writing the archive V1.0.ewarchive, so it is not \
+                 provably this folder's leftover; it is kept: complete the release with it, or remove the file by \
+                 hand if you know it is a leftover"
                     .to_owned(),
             ),
             (
                 ReleaseError::Unproven {
-                    why,
+                    why: reason(IncompleteWhy::OtherRecord),
                     completable: false,
                 },
-                "the archive V1.0.ewarchive names another project; it is kept: remove the file by hand if you know it \
-                 is a leftover"
+                "the release from this project folder recorded another file under the name V1.0.ewarchive, so it is \
+                 not provably this folder's leftover; it is kept: remove the file by hand if you know it is a leftover"
                     .to_owned(),
             ),
         ];
         for (e, text) in cases {
-            assert_eq!(release_words(&e, &paths), text, "{e:?}");
+            assert_eq!(release_words(&e), text, "{e:?}");
         }
         // Why an archive folder cannot be used is worded in the window's language, as the sentence around it.
         let inside = ReleaseError::ArchiveRoot {
@@ -1725,7 +1714,7 @@ mod tests {
             why: ArchiveRootWhy::InsideProject,
         };
         assert!(strings::set_locale("nl"));
-        let words = release_words(&inside, &paths);
+        let words = release_words(&inside);
         assert!(strings::set_locale("en"));
         assert_eq!(
             words,
@@ -1774,8 +1763,73 @@ mod tests {
         );
     }
 
+    /// Every kind of an incomplete release's reason has its words in each language, filled and apart, never the
+    /// `Display` English: one sample per kind, walked by a match with no wildcard. No reason names a folder.
+    #[test]
+    fn every_reason_of_an_incomplete_release_reads_in_each_language() {
+        let reasons = [
+            IncompleteWhy::Damaged(ew_api::archive::ArchiveError::Layout("x".into())),
+            IncompleteWhy::NoDescription,
+            IncompleteWhy::OtherProject,
+            IncompleteWhy::OtherRevision,
+            IncompleteWhy::Changed {
+                generation: 4,
+                saved: 5,
+            },
+            IncompleteWhy::Gate(GateError::Unsaved),
+            IncompleteWhy::ChangedOnDisk("pages/p1.jsonl".into()),
+            IncompleteWhy::Pending("pages/p1.jsonl".into()),
+            IncompleteWhy::Unreadable {
+                path: PathBuf::from("the-folder").join("manifest.json"),
+                kind: std::io::ErrorKind::PermissionDenied,
+            },
+            IncompleteWhy::NotSaved(ew_api::archive::ArchiveError::Project("x".into())),
+            IncompleteWhy::TagElsewhere("ew/rev/V1.0".into()),
+            IncompleteWhy::NoStateDir,
+            IncompleteWhy::NoRecord,
+            IncompleteWhy::OtherRecord,
+        ]
+        .map(|why| IncompleteReason {
+            archive: "V1.0.ewarchive".to_owned(),
+            why,
+        });
+        for r in &reasons {
+            match r.why {
+                IncompleteWhy::Damaged(_)
+                | IncompleteWhy::NoDescription
+                | IncompleteWhy::OtherProject
+                | IncompleteWhy::OtherRevision
+                | IncompleteWhy::Changed { .. }
+                | IncompleteWhy::Gate(_)
+                | IncompleteWhy::ChangedOnDisk(_)
+                | IncompleteWhy::Pending(_)
+                | IncompleteWhy::Unreadable { .. }
+                | IncompleteWhy::NotSaved(_)
+                | IncompleteWhy::TagElsewhere(_)
+                | IncompleteWhy::NoStateDir
+                | IncompleteWhy::NoRecord
+                | IncompleteWhy::OtherRecord => {}
+            }
+        }
+        let en: Vec<String> = reasons.iter().map(incomplete_words).collect();
+        assert!(strings::set_locale("nl"));
+        let nl: Vec<String> = reasons.iter().map(incomplete_words).collect();
+        assert!(strings::set_locale("en"));
+        for ((r, en), nl) in reasons.iter().zip(&en).zip(&nl) {
+            assert_ne!(en, nl);
+            for words in [en, nl] {
+                assert_ne!(*words, r.to_string());
+                assert!(!words.contains('{') && !words.contains("the-folder"), "{words}");
+            }
+        }
+        assert_eq!(
+            nl[2],
+            "het archief V1.0.ewarchive in die map hoort bij een ander project"
+        );
+    }
+
     /// A release's housekeeping warning names the file and its cause in words from the error's kind,
-    /// never the OS text or its code; each mapped kind, and another kind, which ends on "could not be read".
+    /// never the OS text or its code: a record's as a file's, the records' folder's as a folder's.
     #[test]
     fn the_release_warnings_name_their_cause_in_words() {
         let trouble = |what, kind| ReleaseTrouble {
@@ -1788,33 +1842,36 @@ mod tests {
             (
                 TroubleKind::RecordsNotRead,
                 std::io::ErrorKind::NotFound,
-                "The release records in the folder releases could not be read: it was not found.",
+                "The release records in the folder releases could not be read: the folder does not exist.",
             ),
             (
                 TroubleKind::RecordsNotRead,
                 std::io::ErrorKind::PermissionDenied,
-                "The release records in the folder releases could not be read: permission was denied.",
+                "The release records in the folder releases could not be read: access to the folder or the file was \
+                 denied.",
             ),
             (
                 TroubleKind::RecordsNotRead,
                 std::io::ErrorKind::NotADirectory,
-                "The release records in the folder releases could not be read: it is not a folder.",
+                "The release records in the folder releases could not be read: the path holds a file where a folder \
+                 should be.",
             ),
             (
                 TroubleKind::RecordsNotRead,
                 std::io::ErrorKind::Other,
-                "The release records in the folder releases could not be read.",
+                "The release records in the folder releases could not be read: the system reports \u{201c}other \
+                 error\u{201d}.",
             ),
             (
                 TroubleKind::RecordNotRemoved,
                 std::io::ErrorKind::PermissionDenied,
-                "The release record releases could not be removed: permission was denied.",
+                "The release record releases could not be removed: access to the folder or the file was denied.",
             ),
             (
                 TroubleKind::RecordNotUpdated,
                 std::io::ErrorKind::NotFound,
-                "The release record of releases could not be updated with the archive's time: it was not found, so a \
-                 discard after a crash keeps the archive.",
+                "The release record of releases could not be updated with the archive's time: the file does not \
+                 exist, so a discard after a crash keeps the archive.",
             ),
         ];
         for (what, kind, text) in cases {

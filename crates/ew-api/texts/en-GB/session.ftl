@@ -1021,6 +1021,7 @@ job-cause-no-file = the file does not exist
 job-cause-denied = access to the folder or the file was denied
 job-cause-full = the disk is full
 job-cause-file-name = a file's name, made from the project's codes, holds a / or a \ or another character a file name cannot hold
+job-cause-not-folder = the path holds a file where a folder should be
 # Another kind of system error: $p0 the system's own name for it.
 job-cause-other = the system reports “{ $p0 }”
 rework-no-release = This project has no released revision yet: the rework list compares with a release. Release it on the Check tab, or choose an archive file.

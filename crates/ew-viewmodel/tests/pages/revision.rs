@@ -698,7 +698,9 @@ fn the_release_warnings_show_once_in_messages() {
             "warning".to_owned(),
             "Release".to_owned(),
             // The cause in words from the error's kind, never the OS text or its code.
-            "The release records in the folder releases could not be read: it is not a folder.".to_owned(),
+            "The release records in the folder releases could not be read: the path holds a file where a folder \
+             should be."
+                .to_owned(),
             String::new(),
             String::new(),
             String::new(),

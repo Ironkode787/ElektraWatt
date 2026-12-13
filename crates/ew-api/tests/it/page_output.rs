@@ -875,6 +875,7 @@ fn every_kind_of_failure_of_a_list_a_rework_and_an_ewz_reads_in_each_language() 
         K::PermissionDenied,
         K::StorageFull,
         K::InvalidInput,
+        K::NotADirectory,
         K::TimedOut,
     ]
     .map(|k| (Error::new(k, folder.join("x.pdf").display().to_string()), k));

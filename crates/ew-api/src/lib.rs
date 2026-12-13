@@ -336,7 +336,8 @@ pub use package::{
 };
 pub use release::{Approval, ApproveError, FOUR_EYES_RULE, Gate, GateError, RevisionStanding, role_name};
 pub use release_run::{
-    ArchiveOpenError, ArchiveRootWhy, Discarded, IncompleteRelease, OpenedArchive, ReleaseContext,
+    ArchiveOpenError, ArchiveRootWhy, Discarded, IncompleteReason, IncompleteRelease, IncompleteWhy, OpenedArchive,
+    ReleaseContext,
     ReleaseError, ReleaseOptions, ReleasePlan, ReleaseTrouble, Released, TroubleKind,
 };
 pub use rework::{Rework, ReworkBase, ReworkError, ReworkRelease};

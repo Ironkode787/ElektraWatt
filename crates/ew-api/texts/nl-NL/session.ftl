@@ -993,6 +993,7 @@ job-cause-no-file = het bestand bestaat niet
 job-cause-denied = toegang tot de map of het bestand is geweigerd
 job-cause-full = de schijf is vol
 job-cause-file-name = de naam van een bestand, gemaakt uit de codes van het project, bevat een / of een \ of een ander teken dat een bestandsnaam niet kan bevatten
+job-cause-not-folder = het pad bevat een bestand waar een map hoort
 job-cause-other = het systeem meldt “{ $p0 }”
 rework-no-release = Dit project heeft nog geen vrijgegeven revisie: de wijzigingslijst vergelijkt met een vrijgave. Geef het vrij op het tabblad Controle, of kies een archiefbestand.
 rework-no-archive = { $p0 } is vrijgegeven, maar het archief ervan, { $p1 }, staat niet in de map naast het project: kies het met Archiefbestand…

@@ -1026,7 +1026,7 @@ fn after_the_crash(vfs: &Arc<MemVfs>, git: &dyn Git, fake: Option<&FakeGit>, n: 
                 );
                 assert_eq!(found.archive, Path::new(MEM_ROOT).join("V1.0.ewarchive"));
                 if let Some(why) = &found.unproven {
-                    assert_eq!(why, NO_RECORD, "call {n}");
+                    assert_eq!(why.to_string(), NO_RECORD, "call {n}");
                     let before = root_files(vfs);
                     let tag_before = tag_of(fake);
                     match r.discard_incomplete_release(&options(git, None)) {
@@ -1328,8 +1328,8 @@ fn a_foreign_archive_in_the_root_is_kept() {
             .expect("looked")
             .expect("the archive is reported");
         let foreign = found.foreign.clone().expect("not this project's");
-        assert!(foreign.starts_with(why), "{foreign}");
-        assert_eq!(found.refusal.as_deref(), Some(foreign.as_str()));
+        assert!(foreign.to_string().starts_with(why), "{foreign}");
+        assert_eq!(found.refusal.as_ref(), Some(&foreign));
         assert_eq!(found.unproven, None, "a foreign archive is refused as foreign");
         let fake = FakeGit::default();
         fake.tags
@@ -1507,7 +1507,7 @@ fn a_copy_of_the_project_never_discards_the_other_copys_archive() {
         .expect("B finds A's archive");
     assert_eq!(found.foreign, None, "it names B's project and revision");
     assert_eq!(found.refusal, None, "the same generation: B could complete it");
-    assert_eq!(found.unproven.as_deref(), Some(NO_RECORD));
+    assert_eq!(found.unproven.as_ref().map(ToString::to_string).as_deref(), Some(NO_RECORD));
     let refused = b.discard_incomplete_release(&options(&git, Some(&root)));
     let Err(e @ ReleaseError::Unproven { .. }) = refused else {
         panic!("expected Unproven, got {refused:?}")
@@ -1600,7 +1600,7 @@ fn a_crashed_run_without_its_record_is_kept() {
         .incomplete_release(None)
         .expect("looked")
         .expect("the incomplete release");
-    assert_eq!(found.unproven.as_deref(), Some(NO_RECORD));
+    assert_eq!(found.unproven.as_ref().map(ToString::to_string).as_deref(), Some(NO_RECORD));
     let refused = r.discard_incomplete_release(&options(&fake, None));
     let Err(e @ ReleaseError::Unproven { .. }) = refused else {
         panic!("expected Unproven, got {refused:?}")
@@ -1652,7 +1652,7 @@ fn a_record_of_other_bytes_with_the_same_time_is_kept() {
         .incomplete_release(None)
         .expect("looked")
         .expect("the incomplete release");
-    assert_eq!(found.unproven.as_deref(), Some(OTHER_FILE));
+    assert_eq!(found.unproven.as_ref().map(ToString::to_string).as_deref(), Some(OTHER_FILE));
     let refused = r.discard_incomplete_release(&options(&fake, None));
     let Err(e @ ReleaseError::Unproven { .. }) = refused else {
         panic!("expected Unproven, got {refused:?}")
@@ -1712,7 +1712,7 @@ fn a_rolled_forward_release_leaves_no_record_for_a_restored_copy() {
             .incomplete_release(None)
             .expect("looked")
             .expect("the released archive, found by the restored copy");
-        assert_eq!(found.unproven.as_deref(), Some(NO_RECORD), "call {n}");
+        assert_eq!(found.unproven.as_ref().map(ToString::to_string).as_deref(), Some(NO_RECORD), "call {n}");
         let refused = c.discard_incomplete_release(&options(&NoGit, None));
         assert!(
             matches!(refused, Err(ReleaseError::Unproven { .. })),
@@ -1890,7 +1890,7 @@ fn a_foreign_tag_and_another_runs_temp_are_kept() {
                 panic!("{completed:?}")
             };
             assert_eq!(
-                why,
+                why.to_string(),
                 "the git tag ew/rev/V1.0 exists and names another archive; it is kept"
             );
             assert_eq!(fake.commits.borrow().len(), commits, "refused before the commit");

@@ -102,7 +102,8 @@ pub fn io_cause(e: &std::io::Error) -> Text {
         std::io::ErrorKind::PermissionDenied => text!("job-cause-denied"),
         std::io::ErrorKind::StorageFull => text!("job-cause-full"),
         std::io::ErrorKind::InvalidInput => text!("job-cause-file-name"),
-        kind => text!("job-cause-other", kind.to_string()),
+        std::io::ErrorKind::NotADirectory => text!("job-cause-not-folder"),
+        kind =>text!("job-cause-other", kind.to_string()),
     }
 }
 

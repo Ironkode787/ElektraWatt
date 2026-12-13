@@ -88,12 +88,9 @@ revision-incomplete-unproven = It is not provably this folder's own leftover, so
 release-source = Release
 
 # The cause in words from the error's kind ({1}: a cause below, or nothing).
-release-trouble-not-removed = The release record { $p0 } could not be removed{ $p1 }.
-release-trouble-not-read = The release records in the folder { $p0 } could not be read{ $p1 }.
-release-trouble-not-updated = The release record of { $p0 } could not be updated with the archive's time{ $p1 }, so a discard after a crash keeps the archive.
-release-cause-not-found = : it was not found
-release-cause-denied = : permission was denied
-release-cause-not-folder = : it is not a folder
+release-trouble-not-removed = The release record { $p0 } could not be removed: { $p1 }.
+release-trouble-not-read = The release records in the folder { $p0 } could not be read: { $p1 }.
+release-trouble-not-updated = The release record of { $p0 } could not be updated with the archive's time: { $p1 }, so a discard after a crash keeps the archive.
 
 # Completing or discarding an incomplete release asks first.
 revision-complete-title = Complete the release of { $p0 }?
@@ -133,12 +130,27 @@ release-error-tag = the git tag could not be created; the archive of this run wa
 release-error-stamp = the revision could not be stamped released; the archive and the git tag of this run were removed
 release-error-unsettled = the release is saved, but the window could not take its stamp; reopen the project
 release-error-undecided = the stamp could not be saved completely; reopen the project: it completes the release, or offers to settle it
-release-error-io = { $p0 } could not be used{ $p1 }
+release-error-io = { $p0 } could not be used: { $p1 }
 release-error-no-incomplete = there is no incomplete release
 release-error-not-completable = it cannot be completed: { $p0 }
 release-error-foreign = { $p0 }; it is kept
 release-error-unproven = { $p0 }; it is kept: complete the release with it, or remove the file by hand if you know it is a leftover
 release-error-unproven-kept = { $p0 }; it is kept: remove the file by hand if you know it is a leftover
+# Why an incomplete release is not this project's, cannot be completed or is not offered for discarding: an archive by
+# its file name, a file of the project by its path in the project.
+incomplete-damaged = the archive { $p0 } in that folder is damaged, so it names no project
+incomplete-no-description = the archive { $p0 } in that folder has no readable description (ARCHIVE.json), so it names no project
+incomplete-other-project = the archive { $p0 } in that folder is another project's
+incomplete-other-revision = the archive { $p0 } in that folder is another revision's
+incomplete-changed = the project changed since the archive was written
+incomplete-changed-on-disk = { $p0 } changed on disk since the project was saved, by another program
+incomplete-pending = the project was merged and is not saved since: save it first
+incomplete-unreadable = { $p0 } of the project cannot be read: { $p1 }
+incomplete-not-saved = the project files in the archive are not the saved project
+incomplete-tag-elsewhere = the git tag { $p0 } exists and names another archive
+incomplete-no-state-dir = this session keeps no release records, so the archive { $p0 } is not provably this folder's leftover
+incomplete-no-record = no release from this project folder recorded writing the archive { $p0 }, so it is not provably this folder's leftover
+incomplete-other-record = the release from this project folder recorded another file under the name { $p0 }, so it is not provably this folder's leftover
 # Ruling 3: the finding detail's kind, by rule kind (`ew_checks::RuleKind`).
 finding-kind-safety = Safety
 finding-kind-conflict = Conflict
