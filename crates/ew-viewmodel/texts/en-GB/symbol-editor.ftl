@@ -192,6 +192,7 @@ symbol-change-invalid = That change would leave the symbol incomplete, so it was
 symbol-input-unreadable = The file cannot be read as a symbol.
 symbol-over-limit = The symbol is refused: { $p0 }.
 symbol-input-not-json =This file cannot be read as a symbol: { $p0 }. It may be damaged, or not a symbol file.
+symbol-file-refused = { $p0 } cannot be read as a symbol: { $p1 }.
 symbol-image = Image
 symbol-kind-black_box-help = A box with connection points of its own, for a device the program has no type for, such as a drive or a module.
 symbol-kind-no-help = A contact that closes when its device is actuated; it is listed with the coil or device that switches it.

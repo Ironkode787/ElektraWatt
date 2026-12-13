@@ -977,8 +977,8 @@ fn a_bad_symbol_file_and_a_failed_export_are_said_in_words() {
     shell.shutdown();
 }
 
-/// A drawing opened as a symbol that the DXF reader refuses says the reader's reason in the window's language, not a
-/// fixed sentence (review pass 4).
+/// A drawing opened as a symbol that the DXF reader refuses names the file and says the reader's reason in the window's
+/// language, not a fixed sentence (review pass 4).
 #[test]
 fn a_drawing_the_dxf_reader_refuses_says_why_in_dutch() {
     let tmp = Tmp::new("symbol-dxf-words");
@@ -992,7 +992,7 @@ fn a_drawing_the_dxf_reader_refuses_says_why_in_dutch() {
     assert!(ew_viewmodel::strings::set_locale("en"));
     assert_eq!(
         message,
-        "onjuiste invoer op regel 1: een groepscode is geen getal"
+        "bad.dxf kan niet als symbool worden gelezen: onjuiste invoer op regel 1: een groepscode is geen getal."
     );
     shell.shutdown();
 }
@@ -2134,5 +2134,34 @@ fn symbol_save_shows_localised_errors_in_en_gb_and_nl_nl_on_index_failure() {
     );
 
     assert!(ew_viewmodel::strings::set_locale("en"));
+    shell.shutdown();
+}
+
+/// A symbol file whose reader refuses what it holds names the file before the reason, in either language: a draft with
+/// a member of the wrong type, and a QElectroTech element with a document type declaration. The reason alone did not say
+/// it was the file that could not be read.
+#[test]
+fn a_refused_symbol_file_names_the_file() {
+    let tmp = Tmp::new("symbol-file-refused");
+    let mut shell = tmp.empty_shell(Mode::Headless);
+    let wrong = tmp.0.join("wrongtype.symbol.json");
+    std::fs::write(&wrong, br#"{"format":"ew.symbol/1","symbol":5}"#).unwrap();
+    let doctype = tmp.0.join("doctype.elmt");
+    std::fs::write(&doctype, b"<!DOCTYPE x><definition/>").unwrap();
+    for (path, name) in [(&wrong, "wrongtype.symbol.json"), (&doctype, "doctype.elmt")] {
+        let path = path.to_string_lossy();
+        let said = failed(&mut shell, "parts.import", json!({ "path": path }));
+        assert!(
+            said.starts_with(&format!("{name} cannot be read as a symbol: ")),
+            "{said}"
+        );
+        done(&mut shell, "view.language", json!({"value": "nl"}));
+        let said = failed(&mut shell, "parts.import", json!({ "path": path }));
+        assert!(
+            said.starts_with(&format!("{name} kan niet als symbool worden gelezen: ")),
+            "{said}"
+        );
+        done(&mut shell, "view.language", json!({"value": "en"}));
+    }
     shell.shutdown();
 }

@@ -283,10 +283,11 @@ fn new_symbol_in_parts_opens_the_drawing_at_once() {
     d.shell_mut().shutdown();
 }
 
-/// The banner above the drawing says why the last action did nothing as a sentence of its own: a refusal is a part of a
-/// message (it reads lowercase after the action's name elsewhere), so the banner starts it with a capital.
+/// The banner above the drawing says why the last action did nothing as a sentence of its own: a reader's refusal is a
+/// part of a message (it reads lowercase after the action's name elsewhere), so the banner never starts with it; it
+/// stands after the file it refuses.
 #[test]
-fn the_banner_over_the_drawing_starts_its_refusal_with_a_capital() {
+fn the_banner_over_the_drawing_never_starts_with_a_lowercase_refusal() {
     let tmp = Tmp::new();
     let mut d = Driver::in_folder(tmp.config(), None, tmp.0.clone()).unwrap();
     d.enable_accesskit();
@@ -303,9 +304,8 @@ fn the_banner_over_the_drawing_starts_its_refusal_with_a_capital() {
     d.settle();
     let texts = d.texts();
     assert!(
-        texts
-            .iter()
-            .any(|l| l.starts_with("Text arrangement “tag” lists slot 0 twice")),
+        texts.iter().any(|l| l
+            .starts_with("twice.json cannot be read as a symbol: text arrangement “tag” lists slot 0 twice")),
         "{texts:?}"
     );
     assert!(

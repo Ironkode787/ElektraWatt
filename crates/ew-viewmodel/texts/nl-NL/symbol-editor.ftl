@@ -190,6 +190,7 @@ symbol-change-invalid = Die wijziging zou het symbool onvolledig laten en is daa
 symbol-input-unreadable = Het bestand is niet als symbool te lezen.
 symbol-over-limit = Het symbool wordt geweigerd: { $p0 }.
 symbol-input-not-json =Dit bestand kan niet als symbool worden gelezen: { $p0 }. Het is mogelijk beschadigd, of geen symboolbestand.
+symbol-file-refused = { $p0 } kan niet als symbool worden gelezen: { $p1 }.
 symbol-image = Afbeelding
 symbol-kind-black_box-help = Een kader met eigen aansluitpunten, voor een apparaat waarvoor het programma geen type heeft, zoals een aandrijving of een module.
 symbol-kind-no-help = Een contact dat sluit als zijn apparaat wordt bediend; het staat vermeld bij de spoel of het apparaat dat het schakelt.

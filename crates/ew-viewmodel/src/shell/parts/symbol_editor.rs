@@ -509,8 +509,17 @@ impl Area<State> {
             "" => symbols::file_key(&path),
             key => key.to_owned(),
         };
-        let candidates =
-            symbols::open(&path, &key).map_err(|e| file_error(e, key!("symbol-file-unreadable")))?;
+        let candidates = symbols::open(&path, &key).map_err(|e| match e {
+            // A reader's refusal of what the file holds names the file; the window's own sentences stand as they are.
+            symbols::Error::Refused(t) if !t.key().starts_with("symbol-") => {
+                let name = path.file_name().unwrap_or(path.as_os_str()).to_string_lossy();
+                strings::keyed(
+                    key!("symbol-file-refused"),
+                    vec![name.into_owned().into(), ew_api::TextArg::Text(t)],
+                )
+            }
+            e => file_error(e, key!("symbol-file-unreadable")),
+        })?;
         let draft = candidates
             .first()
             .cloned()
