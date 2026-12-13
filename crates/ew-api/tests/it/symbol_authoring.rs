@@ -665,5 +665,8 @@ fn a_symbol_reader_names_its_limit_and_the_place_of_a_fault() {
     let said = SymbolDraft::parse(&serde_json::to_vec(&draft).unwrap())
         .unwrap_err()
         .to_string();
-    assert!(said.contains(&ew_l10n::render::count_words(symbols::MAX_ITEMS as u64)), "{said}");
+    assert!(
+        said.contains(&ew_l10n::render::count_words(symbols::MAX_ITEMS as u64)),
+        "{said}"
+    );
 }

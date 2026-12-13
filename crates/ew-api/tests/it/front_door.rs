@@ -92,7 +92,10 @@ fn entries(zip: &[u8]) -> Vec<(u64, u64)> {
 }
 
 fn limit_text(what: &str, limit: u64) -> String {
-    format!("input exceeds the {what} limit of {}", ew_l10n::render::count_words(limit))
+    format!(
+        "input exceeds the {what} limit of {}",
+        ew_l10n::render::count_words(limit)
+    )
 }
 
 /// [`limit_text`] of a bound on bytes, its size in the one form of a size ("16 MiB").

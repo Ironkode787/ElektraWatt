@@ -36,9 +36,7 @@ fn a_valve_the_command_refuses_stays_under_the_rack_at_its_position() {
     };
     let tab = s.station_tab().expect("the station's view stays");
     assert_eq!(
-        tab.error
-            .as_ref()
-            .and_then(|(at, e)| Some((*at, e.words()?))),
+        tab.error.as_ref().and_then(|(at, e)| Some((*at, e.words()?))),
         Some((
             Some(StationCursor::Position {
                 module: terminal,

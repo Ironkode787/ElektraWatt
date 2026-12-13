@@ -62,7 +62,9 @@ fn byte_length_bound() {
     let v = rejected(&over);
     assert_eq!(v.path, "");
     assert!(
-        v.text.english().contains(&ew_l10n::render::size_words("en-GB", MAX_PARAM_BYTES as u64)),
+        v.text
+            .english()
+            .contains(&ew_l10n::render::size_words("en-GB", MAX_PARAM_BYTES as u64)),
         "{}",
         v.text.english()
     );
@@ -98,7 +100,9 @@ fn array_item_bound() {
     let v = rejected(&json!({ "a": over }));
     assert_eq!(v.path, "/a");
     assert!(
-        v.text.english().contains(&ew_l10n::render::count_words(MAX_PARAM_ITEMS as u64)),
+        v.text
+            .english()
+            .contains(&ew_l10n::render::count_words(MAX_PARAM_ITEMS as u64)),
         "{}",
         v.text.english()
     );
@@ -111,7 +115,9 @@ fn string_bound() {
     let v = rejected(&json!({ "s": "x".repeat(MAX_PARAM_STRING + 1) }));
     assert_eq!(v.path, "/s");
     assert!(
-        v.text.english().contains(&ew_l10n::render::size_words("en-GB", MAX_PARAM_STRING as u64)),
+        v.text
+            .english()
+            .contains(&ew_l10n::render::size_words("en-GB", MAX_PARAM_STRING as u64)),
         "{}",
         v.text.english()
     );
@@ -129,7 +135,9 @@ fn object_keys_count_as_strings() {
     over.insert("k".repeat(MAX_PARAM_STRING + 1), json!(1));
     let v = rejected(&Value::Object(over));
     assert!(
-        v.text.english().contains(&ew_l10n::render::size_words("en-GB", MAX_PARAM_STRING as u64)),
+        v.text
+            .english()
+            .contains(&ew_l10n::render::size_words("en-GB", MAX_PARAM_STRING as u64)),
         "{}",
         v.text.english()
     );

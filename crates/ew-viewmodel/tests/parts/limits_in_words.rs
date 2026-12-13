@@ -47,7 +47,10 @@ fn a_symbol_file_over_its_limit_names_the_limit() {
         ("big.elmt", ew_api::symbols::MAX_BYTES),
     ] {
         let path = over(&tmp, name, limit);
-        says_the_size(&failed(&mut shell, "parts.import", json!({ "path": path })), limit);
+        says_the_size(
+            &failed(&mut shell, "parts.import", json!({ "path": path })),
+            limit,
+        );
     }
     shell.shutdown();
 }
@@ -58,11 +61,17 @@ fn a_table_and_a_report_over_their_limit_name_the_limit() {
     let mut shell = dutch(tmp.empty_shell(Mode::Headless));
     let limit = ew_api::catalog::table_limits().max_input_bytes;
     let table = over(&tmp, "big.csv", limit);
-    says_the_size(&failed(&mut shell, "parts.import", json!({ "path": table })), limit);
+    says_the_size(
+        &failed(&mut shell, "parts.import", json!({ "path": table })),
+        limit,
+    );
     shell.shutdown();
     let mut shell = dutch(tmp.sample_in(Mode::Headless, true, "101"));
     let report = over(&tmp, "report.xlsx", limit);
-    says_the_size(&failed(&mut shell, "file.import_eplan", json!({ "file": report })), limit);
+    says_the_size(
+        &failed(&mut shell, "file.import_eplan", json!({ "file": report })),
+        limit,
+    );
     shell.shutdown();
 }
 
@@ -82,6 +91,9 @@ fn a_drawing_and_an_exchange_file_over_their_limit_name_the_limit() {
     );
     let limit = ew_api::plc_exchange::max_file_bytes();
     let exchange = over(&tmp, "big.aml", limit);
-    says_the_size(&failed(&mut shell, "plc.import", json!({ "path": exchange })), limit);
+    says_the_size(
+        &failed(&mut shell, "plc.import", json!({ "path": exchange })),
+        limit,
+    );
     shell.shutdown();
 }
