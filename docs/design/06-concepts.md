@@ -110,7 +110,11 @@ The Wire tool draws the column "Wire tool creates": a `Wire` on MultiLine pages,
 - **Sections** `{number, folio_range, title, divider}` (FR-PAG-008). With `divider = true`, the first folio of the
   range is a generated divider page whose description is derived: "=P01+J-E-2416 - Section 1 - Page 100 - 199 -
   Wiring Definition" (FR-PAG-009; its words in the project's language, its title the section's). Folios 100, 200 and 900 of the reference project are generated this way and
-  cannot be edited; the page navigator shows them with a lock badge and opens the section properties on edit.
+  cannot be edited; the page navigator shows them with a lock badge and opens the section properties on edit. A
+  section's folio range, made or changed (`section.create`, `fields.set` of `folio_range`, Edit section…), never runs
+  backwards, never overlaps another section's and holds every page of the section, each refused in words. Edit
+  section… shows the section's number as a fact: it names the section edited; its number and order are not changed
+  there.
 - **Where a made page goes.** A page that a command makes (New page, a station's "a page per card", the layout page
   of Create enclosure, Move to page's "To a new page") goes to the section for its kind; the page it is made from
   (right-clicked, moved from or on show) takes it into its own section only when that section is for the kind too.

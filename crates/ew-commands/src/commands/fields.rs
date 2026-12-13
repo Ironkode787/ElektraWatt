@@ -651,6 +651,11 @@ impl SetFields {
                 if path == "divider" || path == "folio_range" {
                     refuse_held_divider(tx, t.cast())?;
                 }
+                // A range is refused as `section.create` refuses it, and where it leaves a page of the section outside.
+                if path == "folio_range" {
+                    let range = tx.require::<Section>(t.cast())?.folio_range;
+                    crate::commands::structure::refuse_section_range(tx, Some(t.cast()), range)?;
+                }
             }
             KindName::ReportBlock => set_report_block(tx, t, path, value)?,
             KindName::ExternalRef => set_one::<ExternalRef>(tx, t, path, value)?,

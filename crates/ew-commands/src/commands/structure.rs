@@ -559,10 +559,53 @@ fn rewire_structure_node(
     Ok(into)
 }
 
+/// The folio range `range` of section `section` (`None`: a new one), as `section.create` and `fields.set` of a section's
+/// `folio_range` take it: refused in words when it runs backwards, overlaps another section's range, or leaves a page of
+/// the section outside it.
+pub(crate) fn refuse_section_range(
+    tx: &TxBuilder<'_>,
+    section: Option<Id<Section>>,
+    (from, to): (u32, u32),
+) -> Result<(), CmdError> {
+    if from > to {
+        return tx.reject(text!("refusal-section-range-order"));
+    }
+    for other in tx.iter::<Section>().iter().filter(|o| Some(o.id) != section) {
+        let (a, b) = other.folio_range;
+        if from <= b && a <= to {
+            return tx.reject(text!(
+                "refusal-section-range-overlap",
+                from.to_string(),
+                to.to_string(),
+                other.number.to_string(),
+                a.to_string(),
+                b.to_string()
+            ));
+        }
+    }
+    let Some(section) = section else {
+        return Ok(());
+    };
+    let outside = super::page::section_pages(tx, Some(section))
+        .into_iter()
+        .find(|(_, f)| !(from..=to).contains(&f.number));
+    if let Some((_, folio)) = outside {
+        let number = tx.require::<Section>(section)?.number;
+        return tx.reject(text!(
+            "refusal-section-range-leaves-page",
+            from.to_string(),
+            to.to_string(),
+            super::page::printed_folio(folio.number, folio.label.as_ref()),
+            number.to_string()
+        ));
+    }
+    Ok(())
+}
+
 /// `section.create`: a folio range with a title (doc 03 §6, FR-PAG-008).
 ///
-/// Creates `Section {number, folio_range, title, divider}`. Rejected: `folio_range.0 > folio_range.1`; a
-/// section with the same number; a range that overlaps another section's range. Outcome: the new section.
+/// Creates `Section {number, folio_range, title, divider}`. Rejected: a section with the same number; a range that runs
+/// backwards or overlaps another section's range ([`refuse_section_range`]). Outcome: the new section.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CreateSection {
@@ -596,26 +639,10 @@ impl Command for CreateSection {
             "/structure",
             &self.structure,
         )?;
-        let (from, to) = self.folio_range;
-        if from > to {
-            return tx.reject(text!("refusal-section-range-order"));
+        if tx.iter::<Section>().iter().any(|other| other.number == self.number) {
+            return tx.reject(text!("refusal-section-number-used", self.number.to_string()));
         }
-        for other in tx.iter::<Section>() {
-            if other.number == self.number {
-                return tx.reject(text!("refusal-section-number-used", self.number.to_string()));
-            }
-            let (a, b) = other.folio_range;
-            if from <= b && a <= to {
-                return tx.reject(text!(
-                    "refusal-section-range-overlap",
-                    from.to_string(),
-                    to.to_string(),
-                    other.number.to_string(),
-                    a.to_string(),
-                    b.to_string()
-                ));
-            }
-        }
+        refuse_section_range(tx, None, self.folio_range)?;
         let id: Id<Section> = tx.mint();
         tx.insert(Section {
             id,

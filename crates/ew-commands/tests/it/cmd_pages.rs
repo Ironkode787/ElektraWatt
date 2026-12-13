@@ -1072,6 +1072,29 @@ fn set_fields_refuses_a_divider_onto_a_held_folio() {
     assert_eq!(lines(e.model()), before);
 }
 
+/// `fields.set` of a section's `folio_range` refuses what `section.create` refuses (a range that runs backwards or
+/// overlaps another section's) and a range that leaves a page of the section outside it, in words; nothing changes on a
+/// refusal.
+#[test]
+fn set_fields_refuses_a_section_range_that_overlaps_or_leaves_a_page_out() {
+    let mut e = engine(mini_model());
+    e.execute(&section_cmd(2, 200, 299)).expect("section 2");
+    let set = |range: serde_json::Value| set_fields(KindName::Section, SEC1.cast(), "folio_range", range);
+    let before = lines(e.model());
+    assert_eq!(
+        reason(e.execute(&set(serde_json::json!([100, 250])))),
+        "folio range 100-250 overlaps section 2 (200-299); choose a free range"
+    );
+    assert_eq!(
+        reason(e.execute(&set(serde_json::json!([100, 101])))),
+        "folio range 100-101 leaves page 102 of section 1 outside it; choose a range that holds the section's pages"
+    );
+    assert!(reason(e.execute(&set(serde_json::json!([199, 100])))).contains("folio_range"));
+    assert_eq!(lines(e.model()), before);
+    e.execute(&set(serde_json::json!([100, 102])))
+        .expect("a range that holds the section's pages");
+}
+
 /// The shipped frame without the grid (`content/forms`), the form of the report blocks, in the `lib/` JSON
 /// form: a library item the mini project does not embed.
 const NOGRID: &str = include_str!("../../../../content/forms/ew.frame.qet-a4-landscape-nogrid.json");

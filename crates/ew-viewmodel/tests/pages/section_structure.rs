@@ -367,3 +367,36 @@ fn new_section_here_opens_with_the_node_filled_in() {
     assert_eq!(function, Some(node_id(&s, "=PUMP2")));
     s.shutdown();
 }
+
+/// Edit section… shows the number of the section it edits as a fact, not a field to type in; a range that leaves one
+/// of the section's pages outside it, or overlaps another section, is refused under the fields in words, and the
+/// section keeps its range.
+#[test]
+fn edit_section_shows_its_number_and_refuses_a_range_that_loses_a_page() {
+    let tmp = Tmp::new("section-edit");
+    let mut s = owners_project(&tmp);
+    done(
+        &mut s,
+        "section.new",
+        json!({"number": 8, "title": "Pump 2", "first": 800, "last": 899}),
+    );
+    done(&mut s, "section.edit", json!({"number": "7"}));
+    let Some(Dialog::Form(f)) = s.dialog() else {
+        panic!("the Edit section form: {:?}", s.dialog());
+    };
+    let number = f.fields.iter().find(|x| x.name == "number").expect("the number");
+    assert_eq!(number.fixed(), Some("7"), "a fact");
+    for (last, said) in [
+        ("701", "leaves page 702 of section 7 outside it"),
+        ("850", "overlaps section 8 (800-899)"),
+    ] {
+        let params = json!({"number": "7", "title": "Pump 1", "first": "700", "last": last, "function": "", "location": ""});
+        let message = common::failed(&mut s, "section.edit", params);
+        assert!(message.contains(said), "{last}: {message}");
+    }
+    let session = saved(&mut s, &tmp);
+    let q = session.query();
+    let (_, seven) = q.sections().iter().find(|(_, x)| x.number == 7).expect("section 7");
+    assert_eq!(seven.folio_range, (700, 799));
+    s.shutdown();
+}

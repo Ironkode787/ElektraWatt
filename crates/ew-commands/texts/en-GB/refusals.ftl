@@ -1079,6 +1079,7 @@ refusal-structure-delete-has-layout = location “{ $p0 }” owns a panel layout
 refusal-section-range-order = `folio_range` starts after it ends; give first <= last
 refusal-section-number-used = section number { $p0 } already exists; choose another number
 refusal-section-range-overlap = folio range { $p0 }-{ $p1 } overlaps section { $p2 } ({ $p3 }-{ $p4 }); choose a free range
+refusal-section-range-leaves-page = folio range { $p0 }-{ $p1 } leaves page { $p2 } of section { $p3 } outside it; choose a range that holds the section's pages
 refusal-report-block-form-version = the project holds another version of this form; take the new one with update from library
 refusal-report-block-first-folio = a page-oriented report block needs `first_folio`; give one or embed it
 refusal-report-block-layout-page = only a legend list (`enclosure_legend`, not embedded) follows a layout page, and the page must be a panel layout page

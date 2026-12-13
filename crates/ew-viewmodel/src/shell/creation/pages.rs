@@ -440,15 +440,20 @@ impl Whole {
                 options: Vec::new(),
                 value,
             };
+            // The number names the section edited: a fact, its one value shown as text (`FormField::fixed`).
+            let fact = FormField {
+                options: vec![(number.clone(), number.clone())],
+                ..field("number", key!("form-section"), number)
+            };
             let out = self.open_dialog(Dialog::Form(FormDialog {
                 action: SECTION_EDIT,
                 title_key: key!("edit-section-title"),
                 ok_key: key!("dialog-apply"),
                 fields: vec![
+                    fact,
                     field("title", key!("form-title"), shown),
                     field("first", key!("form-first-folio"), from.to_string()),
                     field("last", key!("form-section-last"), to.to_string()),
-                    field("number", key!("form-section"), number),
                     field("function", key!("form-structure-function"), cur_fn),
                     field("location", key!("form-structure-location"), cur_loc),
                 ],
@@ -481,7 +486,11 @@ impl Whole {
             value,
             copies: Vec::new(),
         };
-        let mut edits = vec![edit("folio_range", json!([a, b]))];
+        // The range only where it changes: `fields.set` judges it against the section's pages and the other sections.
+        let mut edits = Vec::new();
+        if (a, b) != (from, to) {
+            edits.push(edit("folio_range", json!([a, b])));
+        }
         if !title.is_empty() || in_form {
             edits.push(edit("title", Value::String(title)));
         }
@@ -497,6 +506,9 @@ impl Whole {
                 };
                 edits.push(edit(&format!("structure.{aspect}"), value));
             }
+        }
+        if edits.is_empty() {
+            return self.form_done(SECTION_EDIT, Outcome::Done);
         }
         let cmd = SetManyFields {
             edits,

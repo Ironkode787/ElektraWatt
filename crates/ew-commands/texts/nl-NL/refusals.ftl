@@ -1076,6 +1076,7 @@ refusal-structure-delete-has-layout = locatie “{ $p0 }” heeft een paneellayo
 refusal-section-range-order = `folio_range` begint na zijn einde; geef eerste <= laatste
 refusal-section-number-used = sectienummer { $p0 } bestaat al; kies een ander nummer
 refusal-section-range-overlap = foliobereik { $p0 }-{ $p1 } overlapt sectie { $p2 } ({ $p3 }-{ $p4 }); kies een vrij bereik
+refusal-section-range-leaves-page = foliobereik { $p0 }-{ $p1 } laat pagina { $p2 } van sectie { $p3 } erbuiten; kies een bereik dat de pagina's van de sectie bevat
 refusal-report-block-form-version = het project bevat een andere versie van dit formulier; neem de nieuwe met bijwerken vanuit de bibliotheek
 refusal-report-block-first-folio = een paginagericht rapportblok heeft `first_folio` nodig; geef er een of neem het op
 refusal-report-block-layout-page = alleen een legendalijst (`enclosure_legend`, niet opgenomen) volgt een layoutpagina, en die pagina moet een paneellayout zijn
