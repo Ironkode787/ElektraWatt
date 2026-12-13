@@ -296,16 +296,16 @@ impl Area<State> {
             if let Some(id) = text.strip_prefix("id:") {
                 return match id.parse() {
                     Ok(id) => Ok(Some(Named::Held(id))),
-                    Err(_) => Err(failed(key!("error-bad-param"), &["part"])),
+                    Err(_) => Err(failed(key!("error-part-no-id"), &[id])),
                 };
             }
             if let Ok(id) = text.parse() {
                 return Ok(Some(Named::Held(id)));
             }
-            if let Some((library, item)) = text.strip_prefix("lib:").and_then(|r| r.split_once('/')) {
-                return match (library.parse(), item.parse()) {
-                    (Ok(l), Ok(i)) => Ok(Some(Named::Library(l, i))),
-                    _ => Err(failed(key!("error-bad-param"), &["part"])),
+            if let Some(path) = text.strip_prefix("lib:") {
+                return match path.split_once('/').map(|(l, i)| (l.parse(), i.parse())) {
+                    Some((Ok(l), Ok(i))) => Ok(Some(Named::Library(l, i))),
+                    _ => Err(failed(key!("error-part-no-id"), &[path])),
                 };
             }
             let held = session.part_offers(&PartOfferQuery {
@@ -629,6 +629,8 @@ impl Area<State> {
         let sheet = match (self.parts_session(), named) {
             (Some(session), Some(Named::Held(c))) => match session.part_draft(c) {
                 Ok(s) => Some(s),
+                // An ID given that is no part's (a device's alias): what it names, not what to select.
+                Err(_) if p.contains_key("part") => return failed(key!("error-part-no-id"), &[&c.to_string()]),
                 Err(_) => return Outcome::refused(key!("reason-part-edit-target")),
             },
             (Some(session), Some(Named::Library(l, i))) => match session.library_part_draft(l, i) {

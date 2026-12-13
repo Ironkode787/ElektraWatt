@@ -550,6 +550,7 @@ error-lib-not-part = This library item is not a part
 error-lib-not-macro = This library item is not a macro
 reason-lib-nothing-to-do = Nothing to do: the project holds these documents as they are
 error-part-unknown = No part is called “{ $p0 }”
+error-part-no-id = No part has the ID “{ $p0 }”
 reason-part-favourite-local = Only a part from a library can be a favourite
 reason-no-part-dialog = Open the part dialog first
 reason-part-placeholder-target = A placeholder is a device's part; a bridge or an accessory takes a real part
