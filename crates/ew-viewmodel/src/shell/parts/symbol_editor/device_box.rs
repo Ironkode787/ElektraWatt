@@ -243,9 +243,9 @@ impl Area<State> {
                 strings::format(
                     key!("box-pin-on-step"),
                     &[
-                        &trim_mm(stands as f64 / 1e6),
-                        &trim_mm(EDIT_STEP as f64 / 1e6),
-                        &trim_mm(typed),
+                        &strings::mm_number(&trim_mm(stands as f64 / 1e6), strings::LengthOf::Library),
+                        &strings::mm_number(&trim_mm(EDIT_STEP as f64 / 1e6), strings::LengthOf::Library),
+                        &strings::mm_number(&trim_mm(typed), strings::LengthOf::Library),
                     ],
                 ),
             ));

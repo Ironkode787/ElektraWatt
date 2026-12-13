@@ -142,8 +142,8 @@ pub(crate) fn build_draw_card(input: DrawCardInput<'_>) -> DrawCard {
         can_finish,
         panel,
     } = input;
-    let comma = panel.is_some_and(|p| p.decimal_comma);
-    let mm = |n: i128| ew_api::output::mm_words(n, comma);
+    let of = strings::LengthOf::Project(panel.is_some_and(|p| p.decimal_comma));
+    let mm = |n: i128| strings::mm(n, of);
     let measured = |p: (i128, i128)| panel.map_or(p, |pan| pan.measured(p));
     let (drawing, start_x, start_y, length, end_x, end_y) = match anchor {
         Some(a) => {
@@ -308,8 +308,8 @@ pub(crate) fn snap_point_with_source(
 /// Datum-relative `X ... · Y ... mm` label, with a snap hint when snapped to a plate edge or carrier.
 pub(crate) fn hud_xy_text(panel: &PanelTables, p: (i128, i128), snap: Option<SnapSource>) -> String {
     let (mx, my) = panel.measured(p);
-    let x = ew_api::output::mm_words(mx, panel.decimal_comma);
-    let y = ew_api::output::mm_words(my, panel.decimal_comma);
+    let of = strings::LengthOf::Project(panel.decimal_comma);
+    let (x, y) = (strings::mm(mx, of), strings::mm(my, of));
     match snap {
         Some(SnapSource::PlateEdge) => strings::format(
             key!("draw-hud-xy-snap"),
@@ -859,15 +859,15 @@ impl RailDrawTool {
             });
             let length = (end.0 - s.0).abs() + (end.1 - s.1).abs();
             let end_m = panel.measured(end);
-            let comma = panel.decimal_comma;
+            let of = strings::LengthOf::Project(panel.decimal_comma);
             items.push(OverlayItem::Label {
                 at: midpoint(a, b_end),
                 text: strings::format(
                     key!("draw-hud-rail-drawing"),
                     &[
-                        &ew_api::output::mm_words(length, comma),
-                        &ew_api::output::mm_words(end_m.0, comma),
-                        &ew_api::output::mm_words(end_m.1, comma),
+                        &strings::mm(length, of),
+                        &strings::mm(end_m.0, of),
+                        &strings::mm(end_m.1, of),
                     ],
                 ),
                 anchor: Anchor::Beside,

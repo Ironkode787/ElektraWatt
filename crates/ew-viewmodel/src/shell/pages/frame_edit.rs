@@ -1146,8 +1146,8 @@ impl Area<State> {
     /// A length of the frame as every sheet's row shows one: at most two decimals of a millimetre, with the project's
     /// decimal separator ([`ew_api::output::mm_sheet`]); the unit stands in the row's words.
     fn frame_mm(&self, nm: i64) -> String {
-        let comma = self.project.as_ref().is_some_and(|p| p.session.decimal_comma());
-        ew_api::output::mm_sheet(i128::from(nm), comma)
+        let of = strings::LengthOf::project(self.project.as_ref().map(|p| &p.session));
+        ew_api::output::mm_sheet(i128::from(nm), of.comma())
     }
 
     /// The rulers' rows: Columns and Rows, each How many, Counted with, First (the rows' Skip I and O), Drawn and the

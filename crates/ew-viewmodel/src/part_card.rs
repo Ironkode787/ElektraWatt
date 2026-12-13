@@ -66,7 +66,7 @@ pub fn card_words(card: &PartCard) -> CardWords {
         let dims: Vec<String> = [s.width, s.height, s.depth]
             .into_iter()
             .flatten()
-            .map(|n| ew_api::output::mm_words(i128::from(n), false))
+            .map(|n| strings::mm(i128::from(n), strings::LengthOf::Library))
             .collect();
         let mut parts: Vec<String> = Vec::new();
         if !dims.is_empty() {

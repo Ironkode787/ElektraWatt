@@ -516,7 +516,8 @@ fn layout_changes(before: &ew_derive::Q, after: &ew_derive::Q, devices: &[ew_ids
         out.push(text!(
             "replace-moves",
             tags.join(", "),
-            ew_derive::text::mm_with_unit(by, false)
+            // How far items of the project move: a length of the project, in its mark.
+            format!("{} mm", crate::output::layout_edit::mm_text(before, by))
         ));
     }
     if out.is_empty() {

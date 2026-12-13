@@ -52,7 +52,7 @@ use crate::finding::{Finding, QuickFix, Severity, Target};
 use crate::rule::{Modes, Need, Release, Rule, RuleKind, RuleMeta, Scope, ScopeKind};
 use crate::rules::Named;
 use crate::rules::term::{full_tag, location_text};
-use ew_derive::text::mm_with_unit;
+use ew_derive::text::mm_words;
 
 // ---------------------------------------------------------------------------------------------------------
 // Shared helpers
@@ -1007,8 +1007,9 @@ fn closed_door(q: &Q) -> (Vec<Finding>, Vec<DoorVerdict>) {
                 let f = Finding::new(&COLLISION, targets.clone(), "door_reach", name.clone())
                     .arg("form", "door_reach")
                     .arg("device", name.clone())
-                    .arg("take", mm_with_unit(i128::from(take.0), false))
-                    .arg("room", mm_with_unit(i128::from(room.0), false));
+                    // Written with a point; the message's DECIMAL gives them the project's mark.
+                    .arg("take", mm_words(i128::from(take.0), false))
+                    .arg("room", mm_words(i128::from(room.0), false));
                 out.push(shown(f, q, Some(*s)));
             }
         }
@@ -1049,9 +1050,9 @@ fn closed_door(q: &Q) -> (Vec<Finding>, Vec<DoorVerdict>) {
                     .arg("form", "door_meet")
                     .arg("device", name.clone())
                     .arg("other", other)
-                    .arg("a", mm_with_unit(i128::from(take.0), false))
-                    .arg("b", mm_with_unit(i128::from(behind.0), false))
-                    .arg("room", mm_with_unit(i128::from(room.0), false));
+                    .arg("a", mm_words(i128::from(take.0), false))
+                    .arg("b", mm_words(i128::from(behind.0), false))
+                    .arg("room", mm_words(i128::from(room.0), false));
                     out.push(shown(f, q, Some(*s)));
                 }
             }

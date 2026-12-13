@@ -529,9 +529,13 @@ impl Whole {
         let moved = |v: &Value| point(v).and_then(|p| Some((p.0.checked_add(d.0)?, p.1.checked_add(d.1)?)));
         let mut fit = crate::tools::PasteFit {
             grid: super::creation::page_grid_word(num, den).map_or_else(
+                // The page's grid as the status bar names it, in the project's mark.
                 || {
-                    let nm = num / den.max(1);
-                    format!("{}.{:03} mm", nm / 1_000_000, (nm % 1_000_000) / 1_000)
+                    crate::status::grid_words(
+                        num,
+                        den,
+                        strings::LengthOf::project(self.project_session()),
+                    )
                 },
                 |w| strings::choice_text(w).to_owned(),
             ),

@@ -167,7 +167,8 @@ impl Area<State> {
                 {
                     key!("reason-glands-already-placed").into()
                 } else {
-                    gland_why(&diag).unwrap_or_else(|| key!("reason-no-glands").into())
+                    gland_why(&diag, strings::LengthOf::Project(session.decimal_comma()))
+                        .unwrap_or_else(|| key!("reason-no-glands").into())
                 }
             } else {
                 key!("reason-no-glands").into()
@@ -198,7 +199,7 @@ impl Area<State> {
         if lacking.is_empty() && !diag.waiting.is_empty() {
             return None;
         }
-        let summary = strings::render(&gland_why(&diag)?);
+        let summary = strings::render(&gland_why(&diag, strings::LengthOf::Project(session.decimal_comma()))?);
         // Each cable without its gland in the words of its Gland row in Properties.
         let each = lacking
             .iter()
@@ -381,7 +382,8 @@ fn field(
 /// Why no gland of a cabinet waits to be placed, from its diagnostics on one surface: no cable in the project, a cable
 /// without an outer diameter, one that no gland of the stock seals, or no cable that leaves the cabinet; `None` where a
 /// gland waits or every one is placed (the refusal and the note say their own words for those).
-fn gland_why(diag: &ew_api::output::GlandDiagnostics) -> Option<ew_api::Text> {
+/// A cable's diameter is a length of the project, in its mark `of`.
+fn gland_why(diag: &ew_api::output::GlandDiagnostics, of: strings::LengthOf) -> Option<ew_api::Text> {
     if diag.no_cables_in_project {
         Some(key!("reason-glands-no-cables").into())
     } else if !diag.no_diameter.is_empty() {
@@ -392,7 +394,7 @@ fn gland_why(diag: &ew_api::output::GlandDiagnostics) -> Option<ew_api::Text> {
         ))
     } else if !diag.none_seals.is_empty() {
         let tenths = (diag.none_seals[0].1.max(0) + 50_000) / 100_000;
-        let od_mm = strings::decimal(&format!("{}.{}", tenths / 10, tenths % 10));
+        let od_mm = strings::mm_number(&format!("{}.{}", tenths / 10, tenths % 10), of);
         Some(strings::counted(
             crate::count_key!("reason-glands-none-seals"),
             diag.none_seals.len(),

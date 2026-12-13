@@ -839,8 +839,8 @@ fn a_fluid_line_sheet_shows_its_ends_in_words_and_its_route_under_advanced() {
 }
 
 /// In both languages: a check level reads as its word; a page's
-/// grid factor is a length, never a nanometre count; a panel page's Label mode and Surface read in words; a size takes
-/// the language's decimal separator.
+/// grid factor is a length, never a nanometre count, in the project's decimal mark; a panel page's Label mode and
+/// Surface read in words; a size takes the language's decimal separator.
 #[test]
 fn the_scheme_grid_factor_surface_view_and_sizes_read_in_words() {
     let tmp = Tmp::new("w51-minor");
@@ -883,7 +883,9 @@ fn the_scheme_grid_factor_surface_view_and_sizes_read_in_words() {
                 words(&[
                     "Vlak: -UC1 montageplaat",
                     "Labelmodus: Afgekort",
-                    "Rasterfactor: 7,9375 mm"
+                    // A length of the project takes the project's mark (the sample writes a point), whatever the
+                    // window's language.
+                    "Rasterfactor: 7.9375 mm"
                 ]),
                 words(&["Vóór oplevering"]),
                 "268,4".to_owned()

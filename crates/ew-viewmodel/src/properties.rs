@@ -879,8 +879,9 @@ pub fn style_in_words(sheet: &mut PropertySheet) {
 }
 
 /// Writes a page's Connection grid rows in words: the group `{ num, den }` has no text of its own, so its
-/// shown value is the grid as the status bar writes it ("QET 10 px", "4 mm"). Its JSON value is unchanged.
-pub fn grid_in_words(sheet: &mut PropertySheet) {
+/// shown value is the grid as the status bar writes it ("QET 10 px", "4 mm"), in the project's mark `of` as the
+/// grid factor's length. Its JSON value is unchanged.
+pub fn grid_in_words(sheet: &mut PropertySheet, of: strings::LengthOf) {
     for row in sheet
         .sections
         .iter_mut()
@@ -895,7 +896,7 @@ pub fn grid_in_words(sheet: &mut PropertySheet) {
             )
             && den > 0
         {
-            *text = crate::status::grid_words(num, den);
+            *text = crate::status::grid_words(num, den, of);
         }
     }
     // The grid factor (`num`, nanometres) as a length in millimetres, never the count.
@@ -909,8 +910,7 @@ pub fn grid_in_words(sheet: &mut PropertySheet) {
         if let RowValue::One { json, text } = &mut row.value
             && let Some(nm) = json.as_i64()
         {
-            let mm = ew_api::output::mm_words(i128::from(nm), false);
-            *text = strings::format(key!("status-grid-mm"), &[&strings::decimal(&mm)]);
+            *text = strings::format(key!("status-grid-mm"), &[&strings::mm(i128::from(nm), of)]);
         }
     }
 }

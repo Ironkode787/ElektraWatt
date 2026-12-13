@@ -63,6 +63,7 @@ pub(crate) fn text_styles(
     let t = components::tokens(ui);
     let rows = shell.text_style_rows();
     let writable = shell.is_writable();
+    let mark = shell.height_mark();
     let line = shell.typeface_line();
     if let Some(line) = &line {
         typeface_line(ui, &t, line, writable, events);
@@ -100,7 +101,7 @@ pub(crate) fn text_styles(
                             theme::margin_px(t.space_1),
                         ));
                     let shown = frame.show(ui, |ui| {
-                        style_row(ui, &t, row, (writable, typeface.as_ref()), events)
+                        style_row(ui, &t, row, (writable, typeface.as_ref(), mark), events)
                     });
                     if focused && just_opened {
                         shown.response.scroll_to_me(Some(egui::Align::Center));
@@ -171,7 +172,7 @@ fn style_row(
     ui: &mut Ui,
     t: &theme::Tokens,
     row: &TextStyleRow,
-    (writable, typeface): (bool, Option<&egui::FontFamily>),
+    (writable, typeface, mark): (bool, Option<&egui::FontFamily>, strings::LengthOf),
     events: &mut Vec<Event>,
 ) {
     let name_width =
@@ -194,7 +195,7 @@ fn style_row(
         // A read-only project greys the row's controls and says why.
         let controls = ui.add_enabled_ui(writable, |ui| {
             face_combo(ui, t, row, events);
-            height_field(ui, t, row, events);
+            height_field(ui, t, row, mark, events);
             bold_toggle(ui, row, events);
         });
         if !writable {
@@ -294,8 +295,15 @@ fn face_combo(ui: &mut Ui, t: &theme::Tokens, row: &TextStyleRow, events: &mut V
     combo.response.tip(strings::text(key!("text-styles-typeface")));
 }
 
-/// The height of a row: a field a person types in (Enter or leaving it sets it), and the standard heights beside it.
-fn height_field(ui: &mut Ui, t: &theme::Tokens, row: &TextStyleRow, events: &mut Vec<Event>) {
+/// The height of a row: a field a person types in (Enter or leaving it sets it), and the standard heights beside it,
+/// in the project's mark `mark` as the row's height.
+fn height_field(
+    ui: &mut Ui,
+    t: &theme::Tokens,
+    row: &TextStyleRow,
+    mark: strings::LengthOf,
+    events: &mut Vec<Event>,
+) {
     let id = egui::Id::unique(("text-style-height", &row.key));
     let mut text = ui
         .data_mut(|d| d.get_temp::<String>(id))
@@ -327,8 +335,8 @@ fn height_field(ui: &mut Ui, t: &theme::Tokens, row: &TextStyleRow, events: &mut
             .width(t.size_control),
         |ui| {
             for h in STANDARD_HEIGHTS {
-                let words = format!("{} mm", strings::decimal(h));
-                let on = row.height == strings::decimal(h);
+                let words = format!("{} mm", strings::mm_number(h, mark));
+                let on = row.height == strings::mm_number(h, mark);
                 if ui.selectable_label(on, words).clicked() && !on {
                     events.push(Event::Action(
                         "text_styles.set",

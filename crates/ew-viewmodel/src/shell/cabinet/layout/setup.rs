@@ -129,13 +129,10 @@ impl Area<State> {
             .collect();
         let part = self.draw_part(kind);
         let panel = self.panel_tables();
-        let comma = panel.as_ref().is_some_and(|p| p.decimal_comma);
+        let of = strings::LengthOf::Project(panel.as_ref().is_some_and(|p| p.decimal_comma));
         let size = (kind == "duct" && part.as_ref().and_then(|p| p.size).is_none()).then(|| {
             let (w, h) = self.tools.layout_options.duct_size;
-            (
-                ew_api::output::mm_words(w, comma),
-                ew_api::output::mm_words(h, comma),
-            )
+            (strings::mm(w, of), strings::mm(h, of))
         });
         let part_number = part.map(|p| p.number);
         let any = self.tools.tool.as_any()?;

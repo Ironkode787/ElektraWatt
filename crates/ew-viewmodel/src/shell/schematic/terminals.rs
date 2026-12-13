@@ -603,8 +603,9 @@ impl Area<State> {
             let (num, den) = c.page().tables.grid;
             num as f64 / den.max(1) as f64 / 1e6
         });
+        let of = strings::LengthOf::project(self.project.as_ref().map(|p| &p.session));
         (1..=TERMINAL_SPACING_MAX)
-            .map(|k| (k.to_string(), spacing_words(k, step_mm)))
+            .map(|k| (k.to_string(), spacing_words(k, step_mm, of)))
             .collect()
     }
 
@@ -1032,10 +1033,10 @@ impl Area<State> {
     }
 }
 
-/// A spacing of `k` grid steps of `step_mm` millimetres in words, the length with the window's decimal sign as a
-/// text style's height is ("2 grid steps · 8.0 mm", "8,0 mm" in Dutch).
-fn spacing_words(k: u32, step_mm: f64) -> String {
-    let mm = strings::decimal(&format!("{:.1}", step_mm * f64::from(k)));
+/// A spacing of `k` grid steps of `step_mm` millimetres in words, a length of the page in the project's mark `of` as a
+/// text style's height is ("2 grid steps · 8.0 mm", "8,0 mm" in a project that writes a comma).
+fn spacing_words(k: u32, step_mm: f64, of: strings::LengthOf) -> String {
+    let mm = strings::mm_number(&format!("{:.1}", step_mm * f64::from(k)), of);
     if k == 1 {
         strings::format(key!("terminal-spacing-one"), &[&mm])
     } else {
@@ -1048,18 +1049,22 @@ mod tests {
     use super::spacing_words;
     use crate::strings;
 
-    /// The Spacing field's lengths take the window's decimal sign.
+    /// The Spacing field's lengths take the project's decimal mark, in the window's words.
     #[test]
-    fn a_spacing_reads_with_the_windows_decimal_sign() {
-        assert_eq!(spacing_words(2, 4.0), "2 grid steps · 8.0 mm");
+    fn a_spacing_reads_with_the_projects_decimal_mark() {
+        use strings::LengthOf::Project;
+        assert_eq!(spacing_words(2, 4.0, Project(false)), "2 grid steps · 8.0 mm");
         assert!(strings::set_locale("nl"));
-        let dutch = (spacing_words(1, 4.0), spacing_words(2, 4.0));
+        let dutch = (
+            spacing_words(1, 4.0, Project(true)),
+            spacing_words(2, 4.0, Project(false)),
+        );
         assert!(strings::set_locale("en"));
         assert_eq!(
             dutch,
             (
                 "1 rasterstap · 4,0 mm".to_owned(),
-                "2 rasterstappen · 8,0 mm".to_owned()
+                "2 rasterstappen · 8.0 mm".to_owned()
             )
         );
     }

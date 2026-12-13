@@ -725,7 +725,7 @@ fn group_ghost(
         .filter(|(e, _)| group.contains(e))
         .map(|(_, r)| *r)
         .collect();
-    let mm = |n: i128| ew_api::output::mm_words(n, panel.decimal_comma);
+    let mm = |n: i128| crate::strings::mm(n, crate::strings::LengthOf::Project(panel.decimal_comma));
     ToolOutput::Transient(super::Overlay::new(vec![
         super::OverlayItem::Ghost {
             rects,

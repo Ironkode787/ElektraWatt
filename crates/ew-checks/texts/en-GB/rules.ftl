@@ -452,7 +452,7 @@ rule-ew-fl-006 = { $form ->
     .hint = Choose a tube that matches the port and the pressure of its medium.
 
 rule-ew-fl-007 = { $missing ->
-        [material] tube { $tube } is { $size } mm but has no material; give the default tube of its medium or of the project a material, or set it on the tube
+        [material] tube { $tube } is { DECIMAL($size) } mm but has no material; give the default tube of its medium or of the project a material, or set it on the tube
        *[spec] tube { $tube } has no tube specification; give the medium or the project a default tube, or set it on the line
     }
     .title = Tube without specification
@@ -530,8 +530,8 @@ rule-ew-lay-006 = { $form ->
         [same] two placements of { $device } overlap; move one of them
         [limit] more footprints overlap on the mounting plate of { $enclosure }; the first { $listed } overlaps are listed
         [duct] { $device } overlaps the duct at { $duct }; move the device or the duct
-        [door_reach] { $device } reaches { $take } from the plate; the closed door is { $room } away
-        [door_meet] { $device } and { $other } in the door meet when the door is closed: they take { $a } and { $b } of the { $room } between the plate and the door
+        [door_reach] { $device } reaches { DECIMAL($take) } mm from the plate; the closed door is { DECIMAL($room) } mm away
+        [door_meet] { $device } and { $other } in the door meet when the door is closed: they take { DECIMAL($a) } mm and { DECIMAL($b) } mm of the { DECIMAL($room) } mm between the plate and the door
        *[rail] the rail at { $rail } overlaps the duct at { $duct }; move the rail or the duct
     }
     .title = Collision
@@ -619,16 +619,16 @@ rule-ew-lay-018 = { $form ->
     .title = Cable gland
     .hint = Place each cable's gland where the cable enters its cabinet, and keep its hole the size of its gland.
 
-rule-ew-lay-007 = { $device } keeps { $need } free { $side ->
+rule-ew-lay-007 = { $device } keeps { DECIMAL($need) } mm free { $side ->
         [above] above it
         [below] below it
         [left] to its left
        *[right] to its right
-    } (its part's clearance); { $other } is { $at } from it, { $short } too close
+    } (its part's clearance); { $other } is { DECIMAL($at) } mm from it, { DECIMAL($short) } mm too close
     .title = Clearance violated
     .hint = Move the device or what stands in its free room until the room its part keeps is free.
 
-rule-ew-lay-008 = { $duct } ({ $size }) is { $fill } full where it is fullest; the limit is { $limit }: widen it or add a duct
+rule-ew-lay-008 = { $duct } ({ DECIMAL($size) }) is { $fill } full where it is fullest; the limit is { $limit }: widen it or add a duct
     .title = Duct fill over limit
     .hint = Choose a wider duct, add a second one beside it, or raise the fill limit in Project properties ▸ Workshop.
 

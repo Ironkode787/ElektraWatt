@@ -32,13 +32,14 @@ pub fn grid_text(model: &Whole) -> String {
         .filter(|_| model.grid_on());
     match grid {
         None => strings::text(key!("status-grid-off")).to_owned(),
-        Some(g) => grid_words(g.num_nm, g.den),
+        Some(g) => grid_words(g.num_nm, g.den, strings::LengthOf::project(model.project_session())),
     }
 }
 
 /// A connection grid of pitch `num_nm / den` nanometres in the status bar's words: "QET 10 px", else its pitch in mm
-/// ("4 mm"). The Properties sheet's Connection grid row shows the same words.
-pub fn grid_words(num_nm: i64, den: i64) -> String {
+/// ("4 mm", "2,5 mm") in `of`'s mark: a page's grid the project's, a symbol's the window's. The Properties sheet's
+/// Connection grid row shows the same words.
+pub fn grid_words(num_nm: i64, den: i64, of: strings::LengthOf) -> String {
     let grid = ew_api::output::PageGrid {
         num_nm,
         den,
@@ -47,7 +48,7 @@ pub fn grid_words(num_nm: i64, den: i64) -> String {
     };
     match grid_label(&grid) {
         GridLabel::Qet10 => strings::text(key!("status-grid-qet")).to_owned(),
-        GridLabel::Mm(n) => strings::format(key!("status-grid-mm"), &[&n]),
+        GridLabel::Mm(n) => strings::format(key!("status-grid-mm"), &[&strings::mm_number(&n, of)]),
     }
 }
 
@@ -181,6 +182,9 @@ pub fn canvas_node(model: &Whole, group: usize) -> Option<CanvasNodeText> {
             &strings::format(key!("status-zoom"), &[&zoom_percent_text(c.zoom())]),
         ],
     );
+    // A point of the page is a length of the project, in its mark.
+    let of = strings::LengthOf::project(model.project_session());
+    let mm1 = |nm: i64| strings::mm_number(&mm1(nm), of);
     let live = c
         .cursor()
         .map(|(x, y)| {
@@ -275,6 +279,9 @@ pub fn fields(model: &Whole, hide_job: bool) -> Vec<String> {
             }
             if let Some(canvas) = model.canvas() {
                 if let Some((x, y)) = model.shown_point() {
+                    // A point of the page is a length of the project, in its mark.
+                    let of = strings::LengthOf::project(model.project_session());
+                    let mm1 = |nm: i64| strings::mm_number(&mm1(nm), of);
                     out.push(match canvas.page().cell_text((x, y)) {
                         Some(cell) => strings::format(key!("status-cursor-cell"), &[&cell, &mm1(x), &mm1(y)]),
                         None => strings::format(key!("status-cursor"), &[&mm1(x), &mm1(y)]),
@@ -539,6 +546,7 @@ pub fn bar(model: &Whole, hide_job: bool) -> Vec<StatusField> {
                     grid_words(
                         editor.draft.symbol.grid.num() as i64,
                         editor.draft.symbol.grid.den() as i64,
+                        strings::LengthOf::Library,
                     ),
                     Tone::Normal,
                 ),
@@ -706,17 +714,21 @@ pub fn phase_text(phase: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::grid_words;
+    use crate::strings::LengthOf;
 
-    /// A grid in the status bar's words, which the Properties sheet's Connection grid row shows too.
+    /// A grid in the status bar's words, which the Properties sheet's Connection grid row shows too, in the mark of
+    /// whose grid it is.
     #[test]
     fn a_grid_reads_as_the_status_bar_writes_it() {
+        let point = LengthOf::Project(false);
         assert_eq!(
             [
-                grid_words(7_937_500, 3),
-                grid_words(4_000_000, 1),
-                grid_words(2_500_000, 1)
+                grid_words(7_937_500, 3, point),
+                grid_words(4_000_000, 1, point),
+                grid_words(2_500_000, 1, point),
+                grid_words(2_500_000, 1, LengthOf::Project(true))
             ],
-            ["QET 10 px", "4 mm", "2.5 mm"]
+            ["QET 10 px", "4 mm", "2.5 mm", "2,5 mm"]
         );
     }
 

@@ -589,7 +589,7 @@ impl SymbolEditor {
 
     /// What an outline row says beside the name: a connection point's potential, a shape's size.
     fn item_detail(&self, doc: &Value, item: Item) -> String {
-        let side = |n: f64| strings::decimal(&trim_mm(n / 1e6));
+        let side = |n: f64| strings::mm_number(&trim_mm(n / 1e6), strings::LengthOf::Library);
         let size = |b: [i64; 4]| {
             strings::format(
                 key!("symbol-size-mm"),
@@ -658,7 +658,10 @@ impl SymbolEditor {
                         key!("symbol-style-choice"),
                         &[
                             &words,
-                            &strings::decimal(&format!("{:.2}", r.em.0 as f64 / 1_000_000.0)),
+                            &strings::mm_number(
+                                &format!("{:.2}", r.em.0 as f64 / 1_000_000.0),
+                                strings::LengthOf::Library,
+                            ),
                         ],
                     ),
                     None => words,

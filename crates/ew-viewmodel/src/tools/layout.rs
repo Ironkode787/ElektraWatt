@@ -460,7 +460,7 @@ impl LayoutGesture {
         // Where it stands, in millimetres: its centre from the face's datum, or its position along the rail from the
         // end the assembly list counts from.
         let (u0, v0, u1, v1) = resolved.footprint;
-        let mm = |n: i128| ew_api::output::mm_words(n, panel.decimal_comma);
+        let mm = |n: i128| strings::mm(n, strings::LengthOf::Project(panel.decimal_comma));
         self.place = match &resolved.drop {
             Drop::Rail {
                 carrier,

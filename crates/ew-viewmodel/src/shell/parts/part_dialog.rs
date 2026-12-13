@@ -1229,7 +1229,11 @@ fn field_value_words(session: Option<&ew_api::Session>, path: &str, v: &Value) -
     };
     match ty.inner() {
         FieldType::Enum { .. } => strings::field_choice_arg("part", path, &text),
-        FieldType::Nm => strings::joined(vec![text.into(), " mm".into()], ""),
+        // A part's length, which no project owns: the window's mark.
+        FieldType::Nm => {
+            let mm = v.as_i64().map_or(text, |nm| strings::mm(i128::from(nm), strings::LengthOf::Library));
+            strings::joined(vec![mm.into(), " mm".into()], "")
+        }
         FieldType::Bool | FieldType::MlText | FieldType::Text => value_words(session, v),
         _ if text.is_empty() => value_words(session, v),
         _ => text.into(),

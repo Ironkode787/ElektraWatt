@@ -22,7 +22,7 @@ use serde_json::json;
 use crate::finding::{Finding, QuickFix, Severity, Target};
 use crate::rule::{Modes, Release, Rule, RuleKind, RuleMeta, Scope, ScopeKind};
 use crate::rules::layout::device_name;
-use ew_derive::text::mm_with_unit;
+use ew_derive::text::mm_words;
 
 /// A duct inside a sentence: its label ("duct 1"); `None` for a carrier that is gone or of a newer kind.
 fn duct_name(q: &Q, c: Id<Carrier>) -> Option<TextArg> {
@@ -224,11 +224,12 @@ impl Rule for Clearance {
                     name.clone(),
                 )
                 .arg("device", name.clone())
-                .arg("need", mm_with_unit(need, false))
+                // Written with a point; the message's DECIMAL gives them the project's mark.
+                .arg("need", mm_words(need, false))
                 .arg("side", side.word())
                 .arg("other", other)
-                .arg("at", mm_with_unit(need - short, false))
-                .arg("short", mm_with_unit(short, false));
+                .arg("at", mm_words(need - short, false))
+                .arg("short", mm_words(short, false));
                 out.push(f);
             }
         }

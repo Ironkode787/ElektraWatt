@@ -67,9 +67,10 @@ pub(super) fn face_words(face: &Typeface) -> String {
     strings::choice_text(face.word().unwrap_or("standard"))
 }
 
-/// A cap height as a sheet shows a length ([`ew_api::output::mm_sheet`]), as the UI language writes it (`1,8`).
-fn height_text(cap: Nm) -> String {
-    strings::decimal(&ew_api::output::mm_sheet(i128::from(cap.0), false))
+/// A cap height as a sheet shows a length ([`ew_api::output::mm_sheet`]), a length of the project in its mark `of`
+/// (`1,8`).
+fn height_text(cap: Nm, of: strings::LengthOf) -> String {
+    ew_api::output::mm_sheet(i128::from(cap.0), of.comma())
 }
 
 /// A typed height (`2.5`, `2,5`, `2.5 mm`) as a cap height in nm; `None` when it is no positive number of mm.
@@ -156,8 +157,8 @@ fn prints_words(key: &str) -> &'static str {
 }
 
 /// The page's rows of `styles` (the project's effective table), in the order of [`GROUPS`] and, inside a group, the
-/// table's.
-fn rows_of(styles: &[EffectiveStyle]) -> Vec<TextStyleRow> {
+/// table's; its heights in the project's mark `of`.
+fn rows_of(styles: &[EffectiveStyle], of: strings::LengthOf) -> Vec<TextStyleRow> {
     let lang = strings::rule_language();
     let mut rows: Vec<TextStyleRow> = styles
         .iter()
@@ -169,14 +170,14 @@ fn rows_of(styles: &[EffectiveStyle]) -> Vec<TextStyleRow> {
                 group: text_style_group(key),
                 name: ew_api::checks::messages::text_style_name(key, lang),
                 prints: prints_words(key).to_owned(),
-                height: height_text(cap),
+                height: height_text(cap, of),
                 em: s.em,
                 face: s.face.clone(),
                 bold: s.is_bold() && s.face.has_bold(),
                 small: (cap < MIN_CAP_HEIGHT).then(|| {
                     strings::format(
                         key!("text-styles-small"),
-                        &[&height_text(cap), &height_text(MIN_CAP_HEIGHT)],
+                        &[&height_text(cap, of), &height_text(MIN_CAP_HEIGHT, of)],
                     )
                 }),
                 changed: standard_text_style(key).as_ref() != Some(s),
@@ -193,9 +194,15 @@ impl Area<State> {
         let Some(p) = &self.project else {
             return Vec::new();
         };
-        rows_of(&ew_api::effective_text_styles(
-            &p.session.query().project().settings,
-        ))
+        rows_of(
+            &ew_api::effective_text_styles(&p.session.query().project().settings),
+            strings::LengthOf::Project(p.session.decimal_comma()),
+        )
+    }
+
+    /// The project's mark, which a text style's height takes (the page's rows and its standard heights).
+    pub fn height_mark(&self) -> strings::LengthOf {
+        strings::LengthOf::project(self.project.as_ref().map(|p| &p.session))
     }
 
     /// The line of a text's Properties that names its style and opens Text styles at it ("Style: Device tag · Change
@@ -416,8 +423,8 @@ impl Area<State> {
                 return self.text_styles_refused(strings::format(
                     key!("error-text-style-height-range"),
                     &[
-                        &height_text(cap_height(TEXT_STYLE_MIN_SIZE)),
-                        &height_text(cap_height(TEXT_STYLE_MAX_SIZE)),
+                        &height_text(cap_height(TEXT_STYLE_MIN_SIZE), self.height_mark()),
+                        &height_text(cap_height(TEXT_STYLE_MAX_SIZE), self.height_mark()),
                     ],
                 ));
             }
@@ -442,7 +449,7 @@ impl Area<State> {
             key!("text-styles-note-set"),
             &[
                 &name,
-                &height_text(cap_height(style.em)),
+                &height_text(cap_height(style.em), self.height_mark()),
                 &face_words(&style.face),
             ],
         );

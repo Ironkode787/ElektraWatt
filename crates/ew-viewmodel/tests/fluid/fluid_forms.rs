@@ -94,4 +94,10 @@ fn the_tube_size_takes_the_projects_decimal_separator() {
     let form = common::form(&s);
     let value = |n: &str| form.fields.iter().find(|f| f.name == n).unwrap().value.clone();
     assert_eq!((value("od"), value("id")), ("6,5".to_owned(), "4,3".to_owned()));
+    // A size that is none: its example takes the field's mark too, in an English window.
+    s.set_form_field("od", "wide");
+    let Outcome::Failed { message } = s.submit_form() else {
+        panic!("“wide” is no diameter");
+    };
+    assert!(message.ends_with("such as 6 or 4,3"), "{message}");
 }

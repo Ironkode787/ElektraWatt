@@ -1173,7 +1173,9 @@ impl Area<State> {
         if (num, den) != (draft.symbol.grid.num() as i64, draft.symbol.grid.den() as i64) {
             // The picker's words, both grids named; the editor then offers Place on a new page
             // with its grid.
-            let grid = |(num, den): (u64, u64)| crate::status::grid_words(num as i64, den as i64);
+            let grid = |(num, den): (u64, u64)| {
+                crate::status::grid_words(num as i64, den as i64, strings::LengthOf::Library)
+            };
             let words = why(
                 key!("reason-symbol-grid"),
                 &[

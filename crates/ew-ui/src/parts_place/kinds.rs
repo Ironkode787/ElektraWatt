@@ -451,7 +451,7 @@ pub(super) fn cable_section(
             send(events, "cable.diameter", text);
         },
     );
-    if let Some(reads) = d.cable.preview(strings::writes_decimal_comma()) {
+    if let Some(reads) = d.cable.preview(strings::LengthOf::Library.comma()) {
         ui.add_space(t.space_2);
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 0.0;

@@ -270,7 +270,7 @@ impl Area<State> {
             return None;
         }
         let (panel, row) = self.selected_placement()?;
-        let comma = panel.decimal_comma;
+        let of = strings::LengthOf::Project(panel.decimal_comma);
         match row.carrier.and_then(|c| panel.carrier(c)) {
             Some(rail) => {
                 let n = self.findings_of(&[row.id, row.device]);
@@ -283,7 +283,7 @@ impl Area<State> {
                     &[
                         &row.tag,
                         &strings::render(&rail.sentence),
-                        &ew_api::output::mm_words(rail.from_start(i128::from(row.pose.0)), comma),
+                        &strings::mm(rail.from_start(i128::from(row.pose.0)), of),
                         &findings,
                     ],
                 ))
@@ -292,8 +292,8 @@ impl Area<State> {
                 key!("layout-live-plate"),
                 &[
                     &row.tag,
-                    &ew_api::output::mm_words(i128::from(row.pose.0), comma),
-                    &ew_api::output::mm_words(i128::from(row.pose.1), comma),
+                    &strings::mm(i128::from(row.pose.0), of),
+                    &strings::mm(i128::from(row.pose.1), of),
                 ],
             )),
         }
@@ -660,7 +660,7 @@ impl Area<State> {
         use crate::tools::layout::Place;
         let panel = self.panel_tables()?;
         let (label, place) = self.tools.tool.place_card()?;
-        let mm = |n: i128| ew_api::output::mm_words(n, panel.decimal_comma);
+        let mm = |n: i128| strings::mm(n, strings::LengthOf::Project(panel.decimal_comma));
         let typed = self.tools.layout_measure.as_ref();
         let value = |field: &'static str, v: i128| match typed {
             Some((f, text)) if *f == field => text.clone(),
@@ -890,7 +890,10 @@ impl Area<State> {
         let said = strings::format(
             key!("layout-moved-things"),
             &[
-                &ew_api::output::mm_words(grid, self.panel_tables().is_some_and(|p| p.decimal_comma)),
+                &strings::mm(
+                    grid,
+                    strings::LengthOf::Project(self.panel_tables().is_some_and(|p| p.decimal_comma)),
+                ),
                 strings::text(way),
                 &strings::render(&ew_api::output::things_words(&kinds)),
             ],
@@ -1539,7 +1542,7 @@ impl Area<State> {
         let panel = self.panel_tables()?;
         let row = panel.placement(id)?;
         let thing = panel.thing(id)?;
-        let mm = |n: i128| ew_api::output::mm_words(n, panel.decimal_comma);
+        let mm = |n: i128| strings::mm(n, strings::LengthOf::Project(panel.decimal_comma));
         let face = self
             .project_session()
             .and_then(|s| s.surface_kind_word(panel.surface))
@@ -1701,7 +1704,7 @@ impl Area<State> {
             &[
                 &why,
                 &before.tag,
-                &ew_api::output::mm_words(rail.from_start(now), panel.decimal_comma),
+                &strings::mm(rail.from_start(now), strings::LengthOf::Project(panel.decimal_comma)),
             ],
         ))
     }

@@ -162,6 +162,10 @@ impl Whole {
     pub fn text_style_rows(&self) -> Vec<TextStyleRow> {
         self.lens::<pages::State>().text_style_rows()
     }
+    /// pages' `height_mark`.
+    pub fn height_mark(&self) -> crate::strings::LengthOf {
+        self.lens::<pages::State>().height_mark()
+    }
     /// pages' `typeface_line`.
     pub fn typeface_line(&self) -> Option<TypefaceLine> {
         self.lens::<pages::State>().typeface_line()

@@ -45,6 +45,12 @@ renderer's final pass, applied to the screen only. Thumbnails, PNG export, PDF a
   in curly double quotes, “…”, in every language: never in backticks, straight double or single quotes. A sentence
   names a place once and a file once. `cargo xtask rules` refuses a placeholder quoted another way, and a
   `{ $value }` in no quotes. The describe text and the command line's machine forms keep their own quoting.
+- **A length's decimal mark** follows whose the length is, decided in one place (`strings::LengthOf`) that every
+  length the window shows goes through. A length of the project (a page's grid, a point, a text style's height, a
+  cabinet's size, a tube's diameter) takes the project's mark (`settings.formatting.decimal_separator`, else its print
+  language's), whatever the window's language. A length of a symbol or a part, which no project owns, takes the
+  window's. A sentence that compares a symbol's grid with a page's names both in the window's mark, one mark a
+  sentence.
 - **A row of several numbers** (a point, a rectangle's place and size) shows each with the decimal mark a length of
   the project shows, and between them a separator that cannot be taken for it: `112.18, 71.97 mm` with a point,
   `112,18; 71,97 mm` with a comma. Its editor reads either form.

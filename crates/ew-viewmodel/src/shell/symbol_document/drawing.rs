@@ -80,7 +80,11 @@ impl SymbolEditor {
                     return Some(errand);
                 }
                 let words = |(n, d): (u64, u64)| {
-                    crate::status::grid_words(i64::try_from(n).unwrap_or(0), i64::try_from(d).unwrap_or(1))
+                    crate::status::grid_words(
+                        i64::try_from(n).unwrap_or(0),
+                        i64::try_from(d).unwrap_or(1),
+                        strings::LengthOf::Library,
+                    )
                 };
                 let other = strings::format(
                     key!("parts-strip-other-grid"),

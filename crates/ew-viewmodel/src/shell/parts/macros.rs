@@ -214,8 +214,8 @@ fn slots_arg(items: &[Value], comma: bool) -> Option<ew_api::TextArg> {
                 key!("macro-slots-at"),
                 format!(
                     " {}; {} mm",
-                    ew_api::output::mm_words(i128::from(x), comma),
-                    ew_api::output::mm_words(i128::from(y), comma)
+                    strings::mm(i128::from(x), strings::LengthOf::Project(comma)),
+                    strings::mm(i128::from(y), strings::LengthOf::Project(comma))
                 ),
             ));
         }
@@ -342,14 +342,9 @@ fn key_of(name: &str) -> String {
 }
 
 impl Area<State> {
-    /// Whether the project writes a decimal comma (`settings.formatting.decimal_separator`).
+    /// Whether the project writes a decimal comma: the one rule of a length's mark ([`strings::LengthOf`]).
     fn decimal_comma(&self) -> bool {
-        self.project.as_ref().is_some_and(|p| {
-            matches!(
-                p.session.query().project().settings.formatting.decimal_separator,
-                Some(ew_api::DecimalSeparator::Comma)
-            )
-        })
+        strings::LengthOf::project(self.project.as_ref().map(|p| &p.session)).comma()
     }
 
     // -----------------------------------------------------------------------------------------------------------

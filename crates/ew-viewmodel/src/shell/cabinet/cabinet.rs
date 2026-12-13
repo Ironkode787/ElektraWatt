@@ -31,6 +31,8 @@ pub struct CabinetCard {
     pub lead: ew_api::Text,
     /// The row picked to show its way alone.
     pub picked: Option<Uuid>,
+    /// The project's decimal mark, which its lengths take.
+    pub length: strings::LengthOf,
 }
 
 impl CabinetCard {
@@ -38,7 +40,7 @@ impl CabinetCard {
     /// Without a way and the tick Route every wire again. A row of a wire picks it, which shows its way alone.
     pub fn columns(&self) -> CardColumns {
         let r = &self.route;
-        let mm = |n: ew_units::Nm| ew_api::output::mm_with_unit(i128::from(n.0), false);
+        let mm = |n: ew_units::Nm| format!("{} mm", strings::mm(i128::from(n.0), self.length));
         let name = |w: &ew_api::cabinet_route::CardWire| {
             if w.number.is_empty() {
                 w.ends.clone()
@@ -224,6 +226,7 @@ impl Area<State> {
     /// planning every wire again; a cabinet with nothing to route says so in a toast.
     pub(in crate::shell) fn cabinet_route_card(&mut self, folio: &str, all: bool) -> Outcome {
         let project = or_return!(crate::shell::gated_mut(&mut self.project));
+        let length = strings::LengthOf::Project(project.session.decimal_comma());
         let route = match project.session.cabinet_route(folio, all) {
             Some(Ok((route, _))) => route,
             Some(Err(e)) => return crate::shell::tools::command_failed(&e, &Value::Null),
@@ -260,6 +263,7 @@ impl Area<State> {
                 folio: folio.to_owned(),
                 lead,
                 picked: None,
+                length,
             }))),
         )
     }
@@ -328,7 +332,8 @@ impl Area<State> {
     /// The labels of the ways of the wires selected themselves on the panel page of canvas `group` (doc 12 §12.5): the
     /// chip "104.3 · 1175 mm" on the way, and "to -104E1 in the door" where it leaves for a door; page nm and words.
     pub fn selected_way_labels(&self, group: usize) -> Vec<((i64, i64), String)> {
-        let mm = |n: ew_units::Nm| ew_api::output::mm_with_unit(i128::from(n.0), false);
+        let length = strings::LengthOf::project(self.project_session());
+        let mm = |n: ew_units::Nm| format!("{} mm", strings::mm(i128::from(n.0), length));
         let mut out = Vec::new();
         for w in self.shown_ways(group) {
             if let Some((at, number, length)) = w.chip {

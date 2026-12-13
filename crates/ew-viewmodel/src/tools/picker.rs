@@ -815,7 +815,9 @@ impl Picker {
             return None;
         }
         let [symbol, page] = self.catalogue.symbols.get(i)?.grid_mismatch?;
-        let words = |(num, den): (u64, u64)| crate::status::grid_words(num as i64, den as i64);
+        let words = |(num, den): (u64, u64)| {
+            crate::status::grid_words(num as i64, den as i64, crate::strings::LengthOf::Library)
+        };
         Some(crate::strings::format(
             key!("picker-symbol-other-grid"),
             &[&words(symbol), &words(page)],
@@ -870,9 +872,12 @@ impl Picker {
 }
 
 /// Why a symbol on another connection grid cannot be placed on the page, both grids named as the status bar names
-/// them ("4 mm", "QET 10 px"), the words New page and Properties offer.
+/// them ("4 mm", "QET 10 px"), the words New page and Properties offer. A sentence about a symbol, both grids in the
+/// window's mark: two marks in one sentence would read as a fault.
 pub(crate) fn grid_words([symbol, page]: [(u64, u64); 2]) -> String {
-    let words = |(num, den): (u64, u64)| crate::status::grid_words(num as i64, den as i64);
+    let words = |(num, den): (u64, u64)| {
+        crate::status::grid_words(num as i64, den as i64, crate::strings::LengthOf::Library)
+    };
     crate::strings::format(key!("reason-symbol-grid"), &[&words(symbol), &words(page)])
 }
 

@@ -280,10 +280,9 @@ impl Whole {
                     tube.insert(name.into(), json!(nm));
                 }
                 None => {
-                    return self.form_failed(
-                        FLUID_SETTINGS.action,
-                        strings::format(key!("error-tube-size"), &[&text]),
-                    );
+                    // The example in the field's own mark.
+                    let why = strings::format(key!("error-tube-size"), &[&text, &self.tube_mm(4_300_000)]);
+                    return self.form_failed(FLUID_SETTINGS.action, why);
                 }
             }
         }
@@ -641,8 +640,10 @@ impl Whole {
 impl Frame {
     /// A tube's diameter `nm` in millimetres with the project's decimal separator (`4.3`, `4,3`), as its form takes it.
     fn tube_mm(&self, nm: i64) -> String {
-        let comma = self.project.as_ref().is_some_and(|p| p.session.decimal_comma());
-        ew_api::output::mm_words(i128::from(nm), comma)
+        strings::mm(
+            i128::from(nm),
+            strings::LengthOf::project(self.project.as_ref().map(|p| &p.session)),
+        )
     }
 
     /// The project's default tube as `outer/inner` millimetres (`6/4`); `None` without one.

@@ -454,7 +454,7 @@ rule-ew-fl-006 = { $form ->
     .hint = Kies een slang die bij de poort en bij de druk van het medium past.
 
 rule-ew-fl-007 = { $missing ->
-        [material] slang { $tube } is { $size } mm maar heeft geen materiaal; geef de standaardslang van haar medium of van het project een materiaal, of stel het in op de slang
+        [material] slang { $tube } is { DECIMAL($size) } mm maar heeft geen materiaal; geef de standaardslang van haar medium of van het project een materiaal, of stel het in op de slang
        *[spec] slang { $tube } heeft geen slangspecificatie; geef het medium of het project een standaardslang, of stel haar in op de slang
     }
     .title = Slang zonder specificatie
@@ -530,8 +530,8 @@ rule-ew-lay-006 = { $form ->
         [same] twee plaatsingen van { $device } overlappen; verplaats een van beide
         [limit] meer voetafdrukken overlappen op de montageplaat van { $enclosure }; de eerste { $listed } overlappingen staan vermeld
         [duct] { $device } overlapt de kabelgoot bij { $duct }; verplaats het apparaat of de kabelgoot
-        [door_reach] { $device } steekt { $take } uit de montageplaat; de gesloten deur staat er { $room } vanaf
-        [door_meet] { $device } en { $other } in de deur raken elkaar als de deur dicht is: ze nemen { $a } en { $b } van de { $room } tussen montageplaat en deur
+        [door_reach] { $device } steekt { DECIMAL($take) } mm uit de montageplaat; de gesloten deur staat er { DECIMAL($room) } mm vanaf
+        [door_meet] { $device } en { $other } in de deur raken elkaar als de deur dicht is: ze nemen { DECIMAL($a) } mm en { DECIMAL($b) } mm van de { DECIMAL($room) } mm tussen montageplaat en deur
        *[rail] de rail bij { $rail } overlapt de kabelgoot bij { $duct }; verplaats de rail of de kabelgoot
     }
     .title = Botsing
@@ -619,16 +619,16 @@ rule-ew-lay-018 = { $form ->
     .title = Kabelwartel
     .hint = Plaats de wartel van elke kabel waar de kabel zijn kast binnenkomt, en houd zijn gat op de maat van zijn wartel.
 
-rule-ew-lay-007 = { $device } houdt { $need } vrij { $side ->
+rule-ew-lay-007 = { $device } houdt { DECIMAL($need) } mm vrij { $side ->
         [above] erboven
         [below] eronder
         [left] links ervan
        *[right] rechts ervan
-    } (de vrije ruimte van zijn artikel); { $other } staat er { $at } vanaf, { $short } te dichtbij
+    } (de vrije ruimte van zijn artikel); { $other } staat er { DECIMAL($at) } mm vanaf, { DECIMAL($short) } mm te dichtbij
     .title = Vrije ruimte geschonden
     .hint = Verplaats het apparaat of wat in zijn vrije ruimte staat tot de ruimte die zijn artikel vrijhoudt, vrij is.
 
-rule-ew-lay-008 = { $duct } ({ $size }) heeft een vulgraad van { $fill } waar ze het volst is; de maximale vulgraad is { $limit }: neem een bredere of voeg een kabelgoot toe
+rule-ew-lay-008 = { $duct } ({ DECIMAL($size) }) heeft een vulgraad van { $fill } waar ze het volst is; de maximale vulgraad is { $limit }: neem een bredere of voeg een kabelgoot toe
     .title = Vulgraad van de kabelgoot boven het maximum
     .hint = Kies een bredere kabelgoot, voeg er een tweede naast toe, of verhoog de maximale vulgraad in Projecteigenschappen ▸ Werkplaats.
 

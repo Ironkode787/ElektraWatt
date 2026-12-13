@@ -1170,7 +1170,8 @@ fn own_rows(
 fn short_sheet_lines(ui: &mut Ui, shell: &ShellModel, editor: &SymbolEditor, events: &mut Vec<Event>) {
     let t = theme::current(ui.ctx());
     let grid = editor.draft.symbol.grid;
-    let mut pins_on = ew_viewmodel::status::grid_words(grid.num() as i64, grid.den() as i64);
+    let mut pins_on =
+        ew_viewmodel::status::grid_words(grid.num() as i64, grid.den() as i64, strings::LengthOf::Library);
     // Drawn for a page on that page's grid: whose grid it is.
     if let ew_viewmodel::shell::symbol_document::Drawing::Page(page) = &editor.purpose
         && page.grid == (grid.num(), grid.den())
@@ -1349,7 +1350,8 @@ fn piece_head(
 /// keep to.
 fn grid_controls(ui: &mut Ui, editor: &SymbolEditor, events: &mut Vec<Event>) {
     use ew_viewmodel::shell::symbol_document::GRID_STEPS;
-    let words = |(num, den): (i64, i64)| ew_viewmodel::status::grid_words(num, den);
+    let words =
+        |(num, den): (i64, i64)| ew_viewmodel::status::grid_words(num, den, strings::LengthOf::Library);
     let grid = editor.draft.symbol.grid;
     let tip = strings::format(
         key!("symbol-snap-tip"),

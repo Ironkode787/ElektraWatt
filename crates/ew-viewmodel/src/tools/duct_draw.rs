@@ -50,8 +50,7 @@ fn duct_drawing_hud(
     (w, h): (i128, i128),
     end_m: (i128, i128),
 ) -> String {
-    let comma = panel.decimal_comma;
-    let mm = |v: i128| ew_api::output::mm_words(v, comma);
+    let mm = |v: i128| strings::mm(v, strings::LengthOf::Project(panel.decimal_comma));
     if segments >= 2 {
         strings::format(
             key!("draw-hud-duct-total"),

@@ -456,16 +456,58 @@ pub fn decimal(number: &str) -> String {
     number.replace('.', text(key!("number-decimal-point")))
 }
 
-/// Whether the UI language writes a decimal comma ([`decimal`]'s separator): a number the window words itself, not a
-/// project's (FT-2549: the cable form's Reads as).
-pub fn writes_decimal_comma() -> bool {
+/// Whether the UI language writes a decimal comma ([`decimal`]'s separator): a length goes through
+/// [`LengthOf::comma`], never here.
+fn writes_decimal_comma() -> bool {
     text(key!("number-decimal-point")) == ","
 }
 
+/// Whose a length is, and so which decimal mark it takes (doc 16 §12): the one rule of every length the window
+/// shows. A length of the project takes the project's mark, a length of a symbol or a part (no project owns it) the
+/// window's.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum LengthOf {
+    /// A length of the open project (a page, its grid, a cabinet, a tube, a text style): the project's mark, `true`
+    /// for a comma ([`ew_api::Session::decimal_comma`], a panel's `decimal_comma`).
+    Project(bool),
+    /// A length of a symbol or a part, which no project owns: the window's mark ([`writes_decimal_comma`]).
+    Library,
+}
+
+impl LengthOf {
+    /// A length of the project `session`; with no project open, the window's mark.
+    pub fn project(session: Option<&ew_api::Session>) -> LengthOf {
+        session.map_or(LengthOf::Library, |s| LengthOf::Project(s.decimal_comma()))
+    }
+
+    /// Whether the length writes a decimal comma.
+    pub fn comma(self) -> bool {
+        match self {
+            LengthOf::Project(comma) => comma,
+            LengthOf::Library => writes_decimal_comma(),
+        }
+    }
+}
+
+/// A length `nm` in millimetres, the shortest decimal, in `of`'s mark (`7.5`, `7,5`): [`ew_api::output::mm_words`].
+pub fn mm(nm: i128, of: LengthOf) -> String {
+    ew_api::output::mm_words(nm, of.comma())
+}
+
+/// A number of millimetres written with a point (`2.5`, `4.30`) in `of`'s mark: a length the window rounds itself.
+pub fn mm_number(number: &str, of: LengthOf) -> String {
+    if of.comma() {
+        number.replace('.', ",")
+    } else {
+        number.to_owned()
+    }
+}
+
 /// A text with measured values in it (`5G1.5`, `17.5 mm`, written with a point) with each decimal point between two
-/// digits written as the UI language writes it (`5G1,5` in Dutch): a part's data and width in the part dialog.
+/// digits written as the UI language writes it (`5G1,5` in Dutch): a part's data and width in the part dialog, a
+/// length of a part ([`LengthOf::Library`]).
 pub fn measured(text: &str) -> String {
-    if writes_decimal_comma() {
+    if LengthOf::Library.comma() {
         ew_l10n::render::decimal_with_comma(text)
     } else {
         text.to_owned()

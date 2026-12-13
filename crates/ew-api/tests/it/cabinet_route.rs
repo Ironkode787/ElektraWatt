@@ -689,6 +689,10 @@ fn ew_lay_006_reports_what_the_closed_door_meets() {
             }
         }
     }
+    // The same project writing a decimal comma: the finding's lengths take its mark.
+    let mut with_comma = project.clone();
+    with_comma.settings.formatting.decimal_separator = Some(ew_schema::DecimalSeparator::Comma);
+    let with_comma = common::session_of(with_comma, records.clone(), lib.clone());
     let s = common::session_of(project, records, lib);
     let f = findings(&s, "EW-LAY-006");
     let reach: Vec<String> = f
@@ -713,6 +717,11 @@ fn ew_lay_006_reports_what_the_closed_door_meets() {
     assert_eq!(
         reaches(&s, "-101G1"),
         "117.5 mm from the plate; the closed door is 100 mm away"
+    );
+    assert!(
+        findings(&with_comma, "EW-LAY-006").iter().any(|f| f.discriminator == "door_reach"
+            && f.message().ends_with("-101G1 reaches 117,5 mm from the plate; the closed door is 100 mm away")),
+        "a project's decimal comma"
     );
 }
 
