@@ -817,6 +817,27 @@ fn describe_lines_words_and_counts() {
         json!({"kind": "pages", "row": generated, "column": "title"}),
     );
     assert_eq!(m, "Title is read-only here: generated.");
+    // Each key typed on that cell is refused again: the window says it once, in the table's own line, and raises no banner
+    // over the window as well; a script still gets the refusal.
+    done(
+        &mut shell,
+        "table.cell",
+        json!({"kind": "pages", "row": generated, "column": "title"}),
+    );
+    for key in ["h", "i"] {
+        let out = shell.run_said(
+            Some("table.input"),
+            |s| s.dispatch("table.input", &json!({"kind": "pages", "text": key})),
+            |_| false,
+        );
+        assert!(matches!(out, Outcome::Failed { .. }), "{out:?}");
+    }
+    assert_eq!(shell.banner(), None, "no banner for a refused key");
+    let said = shell
+        .nav(NavKind::Pages)
+        .and_then(|n| n.table_mode())
+        .and_then(|m| m.error());
+    assert_eq!(said.as_deref(), Some("Title is read-only here: generated."));
     done(
         &mut shell,
         "navigator.table",

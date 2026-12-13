@@ -156,6 +156,8 @@ pub(super) enum Said {
     Wizard,
     /// At the foot of the open part's sheet in Parts, where a refused Save or value stands.
     Sheet,
+    /// In the line of the table of a navigator in table mode, where a refused cell edit stands.
+    Table,
 }
 
 impl Frame {
@@ -275,7 +277,15 @@ impl Whole {
             Some(Said::Row(row)) if action.is_some_and(|a| a.starts_with("props.")) && drew_row(&row) => {
                 return;
             }
-            Some(Said::Form | Said::Station | Said::Editor | Said::Toast | Said::Wizard | Said::Sheet) => {
+            Some(
+                Said::Form
+                | Said::Station
+                | Said::Editor
+                | Said::Toast
+                | Said::Wizard
+                | Said::Sheet
+                | Said::Table,
+            ) => {
                 return;
             }
             _ => {}

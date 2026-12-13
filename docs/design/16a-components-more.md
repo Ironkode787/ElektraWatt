@@ -34,7 +34,7 @@ hover overlay and a tooltip with the full name, library and version. Selected or
 |---|---|---|
 | Count badge | `radius.pill`, `type.caption`, 18 px high (14 pt compact pill anchored at the icon's top right on a `RailButton`, §5.4), `space.icon` padding; the semantic subtle fill with the semantic text, or `color.surface.sunken` with `color.text.secondary`; on the chrome (a dock tab's count chip) the fill is `color.badge.on_chrome`, because `color.surface.sunken` is the chrome's own colour in light and dark | a finding count on a tree row, "3" on the Messages tab, pending library update count on the Libraries rail entry |
 | Provenance chip | `radius.pill`, `type.caption`, `color.text.tertiary`, 1-px `color.border.default`, 16 px high | "inherited", "page" (§6.8) |
-| Status badge | `radius.sm`, subtle semantic fill, icon + word in `type.caption` | "Pending", "Stale", "Read-only" |
+| Status badge | `radius.sm`, subtle semantic fill, icon + word in `type.caption` | "Not counted yet", "Stale", "Read-only" |
 | Key chip | `radius.sm`, 1-px `color.border.default`, `type.caption`, `color.text.tertiary`, `space.2` padding; the keys separated by a space | "Ctrl K", "R" |
 | Canvas chip | §7.4 | "-X1031:21", "24VDC-1" |
 
@@ -133,7 +133,7 @@ the frame it opens in; while more than one row is marked a tooltip under the edi
 marked rows."; Shift+click marks the range from the cursor row, Ctrl+click toggles a row and Ctrl+A marks every row of the
 filtered table; `table.set` without `rows` sets the marked rows (else the cursor row) and names a column by its key or
 its header label; when none of its cells takes the value it fails with the first cell's words, as typing into it does
-("Length is read-only here: …"), and leaves no card. A column the grid scrolls into view (the cursor's cell, the cell editor) lands whole to the right of
+("Length is read-only here: …"), and leaves no card. A key typed on a cell that cannot be edited is refused the same way and says it once, in the table's own line (the one a parse error stands in), with no banner over the window. A column the grid scrolls into view (the cursor's cell, the cell editor) lands whole to the right of
 the frozen key column, and one wider than the room with its left edge there. The grid is a `Table` named "<navigator> table", a header cell a button "Sort by <column>", a
 cell a `Cell` named "<column> <text>, row <i> of <n>[, read-only]", a resize handle a `Splitter`.
 
@@ -241,7 +241,7 @@ rule ID in the meta column. A group or rule row's count stands right after the
 row's name, `space.2` from it, not in the meta column at the row's far end, so the name and its count read together
 at any width. Severity never rests on colour: the shape differs, the group row names it, and the
 accessible name of every finding row carries the severity word. A **pending** finding draws its icon and
-title in `color.text.tertiary` and carries a "Pending" status badge in the neutral style (`color.surface.sunken`,
+title in `color.text.tertiary` and carries a "Not counted yet" status badge in the neutral style (`color.surface.sunken`,
 `color.text.secondary`), as in the badge list. Enter and the double click jump to the object.
 
 **The Messages toolbar** (one `size.panel_header` row under the dock tab bar): on the left, the scheme in `type.small` `color.text.secondary` (or the `Drafting | Migration report` segmented toggle when the project holds an import), a 1-px divider, then interactive severity filter pills (§6.16, `Errors`, `Warnings`, `Infos`) that isolate or combine severities on click, an interactive `Waived` filter pill when waived findings exist, an `All` reset button while filtered, and a `Pending` pill whose tooltip carries the pending explanation; the polite live value remains the sentence ("<scheme> · E 1 · W 2 · I 0 · waived 0 · pending 1"). On the right, an inline filter field, a `Flat | Tree` view toggle, and `Check project`.

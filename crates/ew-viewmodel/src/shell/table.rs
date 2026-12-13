@@ -24,6 +24,7 @@ use ew_api::{AnyCommand, Exposure, Submit};
 use serde_json::{Map, Value};
 
 use super::navigation::bump;
+use super::said::Said;
 use super::tools::Kept;
 use super::{Outcome, failed, flag, string_param};
 use crate::key;
@@ -1073,6 +1074,19 @@ impl Frame {
 }
 
 impl Whole {
+    /// The refusal `out` of an edit of a cell of navigator `kind`, said once in the table's own line (the one a cell's
+    /// parse error stands in), not as a banner over the window as well: each key typed on a cell that cannot be edited is
+    /// refused again, and a banner each time said "read-only here" far from the cell. A script still gets `out`.
+    fn refused_in_table(&mut self, kind: NavKind, out: Outcome) -> Outcome {
+        if let Outcome::Failed { message } = &out
+            && let Some(m) = self.mode_mut(kind)
+        {
+            m.error = Some(strings::Kept::said(message.clone()));
+            self.said_at(Said::Table);
+        }
+        out
+    }
+
     /// Starts editing the cursor cell of navigator `kind` with `buffer` (else the cell's text); a read-only cell
     /// refuses with its reason.
     fn begin_cell_edit(&mut self, kind: NavKind, buffer: Option<String>) -> Outcome {
@@ -1119,12 +1133,15 @@ impl Whole {
         {
             // Tips 2 and 3.
             self.tip_for_refused_cell(kind, &view.table, i, col);
-            return failed(
-                key!("error-table-read-only"),
-                &[
-                    &view.table.columns[col].label,
-                    &super::tools::rejected_words(&reason),
-                ],
+            return self.refused_in_table(
+                kind,
+                failed(
+                    key!("error-table-read-only"),
+                    &[
+                        &view.table.columns[col].label,
+                        &super::tools::rejected_words(&reason),
+                    ],
+                ),
             );
         }
         let node = &view.table.nodes[i as usize];
@@ -1299,12 +1316,15 @@ impl Whole {
             && let Some(CellValue::Invalid(message)) = cells.first().map(|c| &c.value)
         {
             return match self.cell_route(&view, rows[0], col) {
-                Err(reason) => failed(
-                    key!("error-table-read-only"),
-                    &[
-                        &view.table.columns[col].label,
-                        &super::tools::rejected_words(&reason),
-                    ],
+                Err(reason) => self.refused_in_table(
+                    kind,
+                    failed(
+                        key!("error-table-read-only"),
+                        &[
+                            &view.table.columns[col].label,
+                            &super::tools::rejected_words(&reason),
+                        ],
+                    ),
                 ),
                 Ok(_) => Outcome::Failed {
                     message: super::tools::rejected_words(message),
