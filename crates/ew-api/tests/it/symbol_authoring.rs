@@ -456,15 +456,29 @@ fn an_eplan_archive_names_the_entry_it_refuses() {
         bytes
     };
     let words = |bytes: &[u8]| match symbols::import_eplan(bytes, "a.edz", "k") {
-        Err(symbols::Error::Refused(text)) => ["en-GB", "nl-NL"].map(|l| ew_api::catalogue().text_or_english(&text, l)),
+        Err(symbols::Error::Refused(text)) => {
+            ["en-GB", "nl-NL"].map(|l| ew_api::catalogue().text_or_english(&text, l))
+        }
         other => panic!("{other:?}"),
     };
     let [en, nl] = words(&patched(&["aa/x.xml"], "aa/x.xml", "../x.xml"));
-    assert!(en.ends_with("the archive entry name leads out of the archive (“..”): “../x.xml”"), "{en}");
-    assert!(nl.ends_with("de naam van het archiefonderdeel leidt uit het archief (“..”): “../x.xml”"), "{nl}");
+    assert!(
+        en.ends_with("the archive entry name leads out of the archive (“..”): “../x.xml”"),
+        "{en}"
+    );
+    assert!(
+        nl.ends_with("de naam van het archiefonderdeel leidt uit het archief (“..”): “../x.xml”"),
+        "{nl}"
+    );
     let [en, nl] = words(&patched(&["parts.xml", "partz.xml"], "partz.xml", "Parts.xml"));
-    assert!(en.ends_with("the archive holds the entry “Parts.xml” twice"), "{en}");
-    assert!(nl.ends_with("het archief bevat het onderdeel “Parts.xml” twee keer"), "{nl}");
+    assert!(
+        en.ends_with("the archive holds the entry “Parts.xml” twice"),
+        "{en}"
+    );
+    assert!(
+        nl.ends_with("het archief bevat het archiefonderdeel “Parts.xml” twee keer"),
+        "{nl}"
+    );
 }
 
 /// A link at `at` to `target`, where the system lets a test make one: Windows asks a privilege for a symbolic link,
