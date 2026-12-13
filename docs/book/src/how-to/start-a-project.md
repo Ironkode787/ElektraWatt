@@ -109,9 +109,9 @@ When you choose a **Colour profile** and a **Size profile** (in the **New compan
 **Project ▸ Setup ▸ Project properties** under **Colour profile** and **Size profile**), EW builds the project's
 standard wire tables directly from those profiles so you never type the rows by hand:
 
-- **Cable colour definitions**: voltage class, function, potential type and colour name/code, with the profile's
+- **Wire colours**: voltage class, function, potential type and colour name/code, with the profile's
   standards line beneath it.
-- **Standard wire sizes**: the default cross-sections (in mm²) for **control** and **mains** circuits, with the
+- **Wire sizes**: the default cross-sections (in mm²) for **control** and **mains** circuits, with the
   standard note below them.
 
 A company standard the wizard makes from this version on, with a colour or size profile, gives its new projects the

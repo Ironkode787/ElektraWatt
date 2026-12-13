@@ -1615,7 +1615,7 @@ impl Frame {
     /// `parts_summary` report block (the BOM), else of a `parts_list` block; `None` when the project has neither
     /// with a page.
     pub fn parts_list_folio(&self) -> Option<String> {
-        self.list_folio(&["parts_summary", "parts_list"])
+        self.list_folio(&super::creation::PARTS_LISTS)
     }
 
     /// The folio of the first page of the first of `kinds` that the project has a list of: the first page in page

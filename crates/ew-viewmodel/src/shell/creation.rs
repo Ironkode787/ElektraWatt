@@ -565,6 +565,10 @@ static WIRE_STANDARD: Spec = Spec {
     ],
 };
 
+/// The report kinds that are the project's parts list, in the order that opens the one: its BOM (`parts_summary`), else a
+/// `parts_list` block. A project that has one of them has its parts list (Report block… says so before it makes another).
+pub(in crate::shell) const PARTS_LISTS: [&str; 2] = ["parts_summary", "parts_list"];
+
 /// A report kind in the window's words (`ew-reports`' name of the kind).
 pub(super) fn report_kind_words(kind: &str) -> String {
     ew_api::report_kind_name(kind, strings::rule_language()).unwrap_or_else(|| kind.to_owned())

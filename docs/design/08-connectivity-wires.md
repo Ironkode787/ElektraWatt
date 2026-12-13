@@ -677,8 +677,10 @@ rows = [ { class = "control", csa = "0.75" }, { class = "mains", csa = "1.5" } ]
   and gets 0.75 mm².
 - **Bond rule.** A bond wire takes the PE colour and the class of its non-PE potential. W27 is 0.75 mm² GNYE.
 - **Cores and bridges** take colour and csa from level 6. The profile never recolours a vendor core.
-- **Cover tables.** Folio 1's CABLE COLOUR DEFINITIONS and standard-size tables are embedded report blocks over
-  these rows (FR-REP-028, REF-005). In marker mode "only explicit overrides" the cover also prints the note "If size
+- **Cover tables.** Folio 1's WIRE COLOURS and WIRE SIZES tables (the window's words, as the Output tab's Wire
+  colours and sizes names them; the reference drawing's own heading was CABLE COLOUR DEFINITIONS) are embedded report
+  blocks over these rows (FR-REP-028, REF-005). A size table names a colour its code gives and the colour table's rows
+  do not name (the company code DBU) by the colour profile's words for the code ("Dark Blue"), never by the code. In marker mode "only explicit overrides" the cover also prints the note "If size
   or sign is not indicated in diagram, standard size or sign is to be used." That note is derived text, not a rule.
   The `profile_tables` kind draws the colour and size tables; their
   display order is the profile's `order`, the cover prints the profile's `standards` text and keeps the basis note

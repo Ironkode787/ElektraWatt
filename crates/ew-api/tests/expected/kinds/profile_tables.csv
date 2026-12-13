@@ -1,5 +1,5 @@
 row,Voltage class,Function,Potential type,Colour,Code,Size,Table
-heading,CABLE COLOUR DEFINITIONS,,,,,,colours
+heading,WIRE COLOURS,,,,,,colours
 data,24 VDC,Positive,L+,Dark Blue,DBU,,colours
 data,24 VDC,Signal,"signal, 24 V DC",Dark Blue,DBU,,colours
 data,24 VDC,0V,M,White,WH,,colours
@@ -16,11 +16,11 @@ data,Analogue Signals,Positive,signal +,Grey,GY,,colours
 data,Analogue Signals,Negative,signal −,White,WH,,colours
 data,Analogue Signals,Earth,PE,Yellow / Green,GNYE,,colours
 heading,IEC60757 / EN60204-1,,,,,,colours
-heading,STANDARD SIZES CONTROL,,,,,,control
+heading,WIRE SIZES: CONTROL CIRCUITS,,,,,,control
 data,,,,Dark Blue,DBU,0.75 mm²,control
 data,,,,White,WH,0.75 mm²,control
 data,,,,Yellow / Green,GNYE,0.75 mm²,control
-heading,STANDARD SIZES MAINS,,,,,,mains
+heading,WIRE SIZES: MAINS CIRCUITS,,,,,,mains
 data,,,,Black,BK,1.5 mm²,mains
 data,,,,Blue,BU,1.5 mm²,mains
 data,,,,Yellow / Green,GNYE,1.5 mm²,mains

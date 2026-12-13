@@ -48,3 +48,28 @@ fn a_list_the_set_has_is_named_with_its_page() {
     );
     assert_eq!(common::state(&s)["page"], "906");
 }
+
+/// The parts list is one list of two kinds: a set with the BOM (the sample's Parts summary on 901) has its parts list, so
+/// the form for Parts list says where it is, as the Parts list button opens it, and not only after Create.
+#[test]
+fn a_set_with_the_parts_summary_has_its_parts_list() {
+    let tmp = Tmp::new("report-kind-had-parts");
+    let mut s = tmp.sample_in(Mode::Gui, true, "101");
+    done(&mut s, "report_block.new", json!({"kind": "parts_list"}));
+    let Some(Dialog::Form(form)) = s.dialog().cloned() else {
+        panic!("the Report form: {:?}", s.dialog())
+    };
+    let note = s.form_note(&form, "kind").unwrap_or_default();
+    assert!(note.contains("already has Parts list on page 901"), "{note}");
+    let _ = s.dispatch("ui.dismiss", &json!({}));
+    done(
+        &mut s,
+        "report_block.new",
+        json!({"kind": "parts_list", "folio": "960"}),
+    );
+    assert!(
+        toast(&s).contains("The set already had one on page 901"),
+        "{}",
+        toast(&s)
+    );
+}

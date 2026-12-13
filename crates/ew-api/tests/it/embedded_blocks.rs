@@ -582,9 +582,9 @@ fn profile_tables_also_renders_as_a_standalone_page_oriented_block() {
         cover.show_note,
         "standalone cover layout places the note inside ListArea"
     );
-    assert_eq!(cover.colours.title, "CABLE COLOUR DEFINITIONS");
-    assert_eq!(cover.control.title, "STANDARD SIZES CONTROL");
-    assert_eq!(cover.mains.title, "STANDARD SIZES MAINS");
+    assert_eq!(cover.colours.title, "WIRE COLOURS");
+    assert_eq!(cover.control.title, "WIRE SIZES: CONTROL CIRCUITS");
+    assert_eq!(cover.mains.title, "WIRE SIZES: MAINS CIRCUITS");
     assert!(cover.note.is_some());
     assert!(
         cover

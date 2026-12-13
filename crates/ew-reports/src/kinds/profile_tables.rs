@@ -15,7 +15,7 @@
 //!
 //! | `table` | Rows |
 //! |---|---|
-//! | `colours` | the title "CABLE COLOUR DEFINITIONS", one data row per profile row (voltage class, function, potential type, colour name, colour code), then the profile's standards text as a caption — or the company-convention caption when an edited custom table names no standard (the basis text stays metadata) |
+//! | `colours` | the title "WIRE COLOURS", one data row per profile row (voltage class, function, potential type, colour name, colour code), then the profile's standards text as a caption — or the company-convention caption when an edited custom table names no standard (the basis text stays metadata) |
 //! | `control`, `mains` | the title, then one data row per colour code that has the class's standard size, in the order of the size profile: colour name, colour code, size |
 //! | `note` | the note "If size or sign is not indicated in diagram, standard size or sign is to be used." (doc 08 §4.2) |
 //!
@@ -87,7 +87,7 @@ impl ReportKindDef for ProfileTables {
             colours(profile, &mut set, &mut names);
         }
         if let Some(profile) = extra.get("size_profile") {
-            sizes(profile, &mut set, &names);
+            sizes(profile, extra.get("colour_profile"), &mut set, &names);
         }
         if !set.rows.is_empty() {
             set.rows.push(text_row(
@@ -201,7 +201,35 @@ fn colours(profile: &Value, set: &mut RowSet, names: &mut BTreeMap<String, (MlTe
     }
 }
 
-fn sizes(profile: &Value, set: &mut RowSet, names: &BTreeMap<String, (MlText, ColourSpec)>) {
+/// The name of a colour the colour table's rows do not name, from its code and the colour profile's words for it
+/// (`DBU`: "Dark Blue", "Donkerblauw"), each word with a capital as the rows name their colours; the code as it is where
+/// the profile has no words for it.
+fn code_name(colour_profile: Option<&Value>, code: &str, colour: &ColourSpec) -> MlText {
+    let Some(words) = ew_derive::profile_colour_words(colour_profile, colour, " / ") else {
+        return MlText::neutral(code);
+    };
+    let named = crate::words::in_languages(&words);
+    MlText::from_langs(named.languages().filter_map(|tag| {
+        let text = named.get(tag)?;
+        let titled: Vec<String> = text
+            .split(' ')
+            .map(|word| {
+                let mut chars = word.chars();
+                chars
+                    .next()
+                    .map_or_else(String::new, |first| first.to_uppercase().chain(chars).collect())
+            })
+            .collect();
+        Some((tag.clone(), titled.join(" ")))
+    }))
+}
+
+fn sizes(
+    profile: &Value,
+    colour_profile: Option<&Value>,
+    set: &mut RowSet,
+    names: &BTreeMap<String, (MlText, ColourSpec)>,
+) {
     let list = profile
         .get("rows")
         .and_then(Value::as_array)
@@ -236,11 +264,11 @@ fn sizes(profile: &Value, set: &mut RowSet, names: &BTreeMap<String, (MlText, Co
         codes.sort_by_key(|(order, _)| *order);
         let mut rows = Vec::new();
         for (i, (_, code)) in codes.into_iter().enumerate() {
-            // A code the colour profile does not list prints as its text.
+            // A code the colour table's rows do not name is named as the table names a colour, by its words.
             let (name, colour) = match names.get(code) {
                 Some(found) => found.clone(),
                 None => match serde_json::from_value::<ColourSpec>(serde_json::json!([code])) {
-                    Ok(colour) => (MlText::neutral(code), colour),
+                    Ok(colour) => (code_name(colour_profile, code, &colour), colour),
                     Err(_) => continue,
                 },
             };
@@ -293,6 +321,53 @@ mod tests {
         }))
         .unwrap();
         ProfileTables.rows(&q, &block)
+    }
+
+    /// A size table names the colour of a code the colour table's rows do not name as the table names a colour, by words
+    /// (the company code DBU, declared dark blue: "Dark Blue", "Donkerblauw"), and prints a code the profile does not
+    /// declare as it is.
+    #[test]
+    fn a_size_code_the_colour_rows_do_not_name_is_named_by_its_words() {
+        let set = run_profile_tables(json!({
+            "colour_profile": {
+                "key": "company.custom",
+                "basis": "company_convention",
+                "verified": false,
+                "codes": [{ "base": "BU", "code": "DBU", "export_as": "DBU", "shade": "dark" }],
+                "rows": [{
+                    "group": { "en": "24 VDC" },
+                    "function": { "en": "Positive" },
+                    "potential_type": { "en": "L+" },
+                    "colour": ["BU"],
+                    "colour_name": { "en": "Blue", "nl": "Blauw" }
+                }]
+            },
+            "size_profile": {
+                "key": "company.custom",
+                "rows": [{
+                    "class": "control",
+                    "csa": "0.75",
+                    "codes": [{ "code": "DBU", "order": 1 }, { "code": "BU", "order": 2 }, { "code": "XYZ", "order": 3 }]
+                }]
+            }
+        }));
+        let names: Vec<&ew_mltext::MlText> = set
+            .rows
+            .iter()
+            .filter(|r| matches!(&r.cells[6], Cell::Ident(g) if g == "control") && r.kind == RowKind::Data)
+            .filter_map(|r| match &r.cells[3] {
+                Cell::Text(ml) => Some(ml),
+                _ => None,
+            })
+            .collect();
+        let [dark, blue, other] = names[..] else {
+            panic!("three codes: {names:?}");
+        };
+        let word = |ml: &ew_mltext::MlText, tag: &str| ml.get(&tag.parse().unwrap()).map(str::to_owned);
+        assert_eq!(word(dark, "en-GB").as_deref(), Some("Dark Blue"));
+        assert_eq!(word(dark, "nl-NL").as_deref(), Some("Donkerblauw"));
+        assert_eq!(word(blue, "en").as_deref(), Some("Blue"), "a row's own name");
+        assert_eq!(other.as_neutral(), Some("XYZ"), "no words for it: the code");
     }
 
     #[test]
