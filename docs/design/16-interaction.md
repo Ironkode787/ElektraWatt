@@ -66,8 +66,12 @@ canvas is the exception: Tab and Shift+Tab step what the page has to step (a pla
 page's things, a selected wire's handles) and, past the last (before the first) or with nothing to step, hand the
 keyboard to the next pane (the previous), as F6 does; the page's tab strip (Back, the tabs, their Close) is the
 canvas's. Every stop shows where the keyboard is: a control its focus ring, a pane no control of which holds it a
-2 px ring round itself. The rings show from the first Tab or F6 until a pointer press, which hides them. This
-paragraph is the one statement of the order; the other documents point here.
+2 px ring round itself. The rings show from the first Tab or F6 until a pointer press, which hides them. A click on a
+command (a button of the command bar, the HUD, a toast) gives the keyboard to the page shown; a click on the command
+search does not: the palette opens over the place that has the keyboard, so a command found there runs where it would
+have run before the click. An action that needs a navigator with the keyboard says, when the navigator is open
+without it, to click in it ("The strip editor is open but does not have the keyboard: click in it first"), not to
+open it. This paragraph is the one statement of the order; the other documents point here.
 
 The page navigator takes its keys through its own context; step 3 is described below. Every registry action
 has a **context**: `global` (every action of no other context), `canvas` (the grid-cursor actions, F, Shift+F and

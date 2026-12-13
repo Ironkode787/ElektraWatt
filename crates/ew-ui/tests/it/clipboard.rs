@@ -119,6 +119,32 @@ fn ctrl_v_with_the_page_list_focused_pastes_onto_the_page() {
     assert!(prompt.starts_with("Paste 1 symbol"), "{prompt}");
 }
 
+/// A click on the command bar's search field leaves the keyboard where it was: with the page list focused, the
+/// palette opens over it and the list keeps the keys, so a command found there runs where it ran before the click (the
+/// click gave the page the keys first, and a command that needs its navigator focused was refused).
+#[test]
+fn a_click_on_the_command_search_leaves_the_focus_where_it_was() {
+    let tmp = Tmp::new();
+    let mut h = on_sample(&tmp, "102");
+    let pages = Some(Focus::Navigator(ew_viewmodel::navigators::NavKind::Pages));
+    for _ in 0..8 {
+        if h.state().shell().focus() == pages {
+            break;
+        }
+        h.key_press(Key::F6);
+        settle(&mut h);
+    }
+    assert_eq!(h.state().shell().focus(), pages);
+    h.get_all_by_role(egui::Role::SearchInput)
+        .next()
+        .expect("the command search")
+        .click();
+    settle(&mut h);
+    settle(&mut h);
+    assert!(h.state().shell().palette().is_some(), "the palette opens");
+    assert_eq!(h.state().shell().focus(), pages);
+}
+
 /// A focused text field keeps egui's own copy and paste: the gate `ctx.text_edit_focused()` in `route_keys` leaves
 /// the platform's paste and copy events to the field, so no tool is armed and the shell's clipboard is not written.
 #[test]

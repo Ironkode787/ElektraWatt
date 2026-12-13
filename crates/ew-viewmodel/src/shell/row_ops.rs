@@ -279,12 +279,14 @@ impl Whole {
 }
 
 impl Frame {
-    /// The context of `cable.swap_cores`: the Cables navigator is open and focused (headless: open).
+    /// The context of `cable.swap_cores`: the Cables navigator is open and focused (headless: open); open but
+    /// without the keyboard, the reason says to click in it.
     pub(crate) fn cables_shown(&self) -> Result<(), Key<'static>> {
-        if !self.navigator_open(NavKind::Cables)
-            || (self.mode != Mode::Headless && self.focused_navigator() != Some(NavKind::Cables))
-        {
+        if !self.navigator_open(NavKind::Cables) {
             return Err(key!("reason-not-cables"));
+        }
+        if self.mode != Mode::Headless && self.focused_navigator() != Some(NavKind::Cables) {
+            return Err(key!("reason-cables-unfocused"));
         }
         Ok(())
     }

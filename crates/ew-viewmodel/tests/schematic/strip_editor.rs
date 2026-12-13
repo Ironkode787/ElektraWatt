@@ -433,6 +433,27 @@ fn gestures_need_the_strip_editor() {
     shell.shutdown();
 }
 
+/// In the window a gesture of the strip editor, or Swap cores of the Cables navigator, needs its navigator to have the
+/// keyboard: open but without it, the reason says to click in it, not to open it.
+#[test]
+fn an_open_navigator_without_the_keyboard_says_to_click_in_it() {
+    let tmp = Tmp::new("se9-unfocused");
+    let mut shell = tmp.sample_in(Mode::Gui, true, "102");
+    done(&mut shell, "strip.edit", json!({ "strip": "-X1021" }));
+    done(&mut shell, "ui.focus", json!({"area": "canvas"}));
+    assert_eq!(
+        refused(&mut shell, "strip.move", json!({"step": 1})),
+        "reason-strip-editor-unfocused"
+    );
+    done(&mut shell, "navigator.show", json!({"kind": "cables"}));
+    done(&mut shell, "ui.focus", json!({"area": "canvas"}));
+    assert_eq!(
+        refused(&mut shell, "cable.swap_cores", json!({})),
+        "reason-cables-unfocused"
+    );
+    shell.shutdown();
+}
+
 /// Runs the shortcut bound to `action` the way the window does: `shortcut_action` picks the action and parameters for
 /// the focus, then dispatch.
 fn key(shell: &mut ShellModel, action: &'static str) -> &'static str {

@@ -122,11 +122,13 @@ reason-bridge-exists = These terminals are bridged already
 reason-bridge-group-none = No bridge group number is left on this strip, so a new group cannot start
 reason-bridge-joined = Bridge { $p2 } joins { $p0 } and { $p1 } already; select terminals it does not join
 reason-not-strip-editor = Open the strip editor first
+reason-strip-editor-unfocused = The strip editor is open but does not have the keyboard: click in it first
 reason-strip-mixed-rows = Mark only terminals or only accessories
 reason-strip-move-none = The terminals cannot move further
 reason-unbridge-none = No bridge joins the selected terminals
 error-accessory-part-ambiguous = Several parts fit: { $p0 }; give part
 reason-not-cables = Open the Cables navigator first
+reason-cables-unfocused = The Cables navigator is open but does not have the keyboard: click in it first
 reason-nav-not-deletable = These rows stand for nothing that can be deleted
 # Delete on a section's divider page in the Pages list.
 reason-divider-delete = A divider page goes with its section: switch off Divider in the section's Properties

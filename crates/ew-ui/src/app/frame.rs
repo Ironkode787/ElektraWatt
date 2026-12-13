@@ -616,7 +616,8 @@ impl App {
     /// followed went to neither and moved nothing, unsaid (Undo clicked, then twenty arrow keys). The one place for
     /// every command surface: the focus goes to the page before the command runs, so a command that takes the keys
     /// itself (a navigator it shows, a dialog it opens) still has them. A field a person types in keeps them (the
-    /// command search), and so does a menu the click opened, a dialog, the palette.
+    /// command search: a click on it opens the palette over the place that has the keys, so that a command found there
+    /// runs where it did before the click), and so does a menu the click opened, a dialog, the palette.
     fn keys_to_sheet_after_command(&self, ctx: &egui::Context, events: &mut Vec<Event>) {
         let Some(at) = ctx.input(|i| {
             i.pointer
@@ -633,7 +634,9 @@ impl App {
         ];
         let on_command = self.command_bar.bar_rect().is_some_and(|r| r.contains(at))
             || ctx.layer_id_at(at).is_some_and(|l| surfaces.contains(&l.id));
+        let on_search = self.command_bar.search_rect().is_some_and(|r| r.contains(at));
         if !on_command
+            || on_search
             || self.page_pane.is_none()
             || ctx.text_edit_focused()
             || egui::Popup::is_any_open(ctx)

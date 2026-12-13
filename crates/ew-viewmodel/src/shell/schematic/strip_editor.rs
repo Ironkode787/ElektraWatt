@@ -81,13 +81,13 @@ fn record(node: &NavNode) -> Option<Uuid> {
 
 impl Area<State> {
     /// The context of the strip editor's gestures: the Terminal strips navigator is open and focused (headless:
-    /// open).
+    /// open); open but without the keyboard, the reason says to click in it.
     pub(crate) fn strip_editor_shown(&self) -> Result<(), Key<'static>> {
         if !self.navigator_open(NavKind::Strips) {
             return Err(key!("reason-not-strip-editor"));
         }
         if self.mode != Mode::Headless && self.focused_navigator() != Some(NavKind::Strips) {
-            return Err(key!("reason-not-strip-editor"));
+            return Err(key!("reason-strip-editor-unfocused"));
         }
         Ok(())
     }
