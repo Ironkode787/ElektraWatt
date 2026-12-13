@@ -1298,6 +1298,7 @@ narrowed-item-kind = de soort van een pagina-element wijzigt niet ter plekke; ve
 narrowed-marker-wires = de draden van een markering wijzigen door de markering te verwijderen en een andere te plaatsen
 narrowed-panel-view = het aanzicht van een paneelpagina wijzigt in de eigen Eigenschappen van de pagina, onder Plaataanzicht
 narrowed-own-page = blijft op zijn pagina; verwijder het en plaats het op de andere pagina
+narrowed-page-section = een pagina blijft in de sectie waarin ze is gemaakt; Nieuwe pagina… en Pagina's kopiëren… maken een pagina in de gekozen sectie
 narrowed-released = vrijgegeven in { $p0 }; wijzigingen gaan naar de open revisie
 human-only-step = zijn eigen bevestigde stap
 clearance-none = geen

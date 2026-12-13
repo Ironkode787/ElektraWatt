@@ -723,7 +723,7 @@ fn reorder_rejects_a_page_of_another_section() {
     assert_eq!(path, "/pages/0");
     assert_eq!(
         message,
-        "page 102 is in another section; move pages between sections by changing their section first"
+        "page 102 is in another section; pages are reordered within their own section"
     );
 }
 

@@ -913,7 +913,7 @@ refusal-page-grid-out-of-range = an item of page { $p0 } would leave the drawabl
 # page.reorder.
 refusal-page-reorder-twice = { $p0 } is listed twice
 refusal-page-reorder-no-section = no section { $p0 }
-refusal-page-reorder-other-section = page { $p0 } is in another section; move pages between sections by changing their section first
+refusal-page-reorder-other-section = page { $p0 } is in another section; pages are reordered within their own section
 refusal-page-reorder-too-many = at most 1000 pages may be moved at once
 refusal-page-reorder-before-and-section = give either before or section, not both
 refusal-page-reorder-before-moved = the page to put the pages before is one of the moved pages; name a page that stays

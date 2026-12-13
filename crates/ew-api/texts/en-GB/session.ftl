@@ -1332,6 +1332,7 @@ narrowed-item-kind = a page item's kind is not changed in place; delete the item
 narrowed-marker-wires = a marker's wires are changed by deleting the marker and placing another
 narrowed-panel-view = a panel page's view is changed in the page's own Properties, under Surface view
 narrowed-own-page = stays on its page; delete it and place it on the other page
+narrowed-page-section = a page stays in the section it is made in; New page… and Copy pages… make a page in the section chosen
 narrowed-released = released in { $p0 }; edits go to the open revision
 human-only-step = its own confirmed step
 clearance-none = none

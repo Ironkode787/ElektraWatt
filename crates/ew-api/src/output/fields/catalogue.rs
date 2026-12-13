@@ -340,6 +340,9 @@ const VIEW: Why = || text!("narrowed-panel-view");
 /// Why a page item or a structure box does not move across pages.
 const PAGE: Why = || text!("narrowed-own-page");
 
+/// Why a page's section is narrowed: Renumber pages, which owns the folio, keeps a page in its section.
+const SECTION: Why = || text!("narrowed-page-section");
+
 /// The narrowing table: paths the grid shows read-only for a reason of their own and settable paths. `below` matches the path and its members and list items; without it only the path itself
 /// matches (its settable members keep their `fields.set` route).
 const NARROWED: &[(&str, &str, bool, Why)] = &[
@@ -357,6 +360,7 @@ const NARROWED: &[(&str, &str, bool, Why)] = &[
     ("page_item", "kind.wire_marker.fields", true, GROUP),
     ("page_item", "page", false, PAGE),
     ("structure_box", "page", false, PAGE),
+    ("page", "folio.section", false, SECTION),
 ];
 
 /// Where a person does what another command owns, by its text: one function per place, so that the table names it.

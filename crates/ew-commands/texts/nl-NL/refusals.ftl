@@ -910,7 +910,7 @@ refusal-page-grid-out-of-range = een item van pagina { $p0 } zou op het nieuwe r
 # page.reorder.
 refusal-page-reorder-twice = { $p0 } staat twee keer in de lijst
 refusal-page-reorder-no-section = geen sectie { $p0 }
-refusal-page-reorder-other-section = pagina { $p0 } staat in een andere sectie; verplaats pagina's tussen secties door eerst hun sectie te wijzigen
+refusal-page-reorder-other-section = pagina { $p0 } staat in een andere sectie; pagina's worden binnen hun eigen sectie verplaatst
 refusal-page-reorder-too-many = ten hoogste 1000 pagina's kunnen tegelijk worden verplaatst
 refusal-page-reorder-before-and-section = geef before of section, niet beide
 refusal-page-reorder-before-moved = de pagina waarvoor de pagina's komen is een van de verplaatste pagina's; noem een pagina die blijft

@@ -943,6 +943,34 @@ fn page_item_and_structure_box_members_read_their_reasons() {
     }
 }
 
+/// A page's Section says what is true, that a page stays in the section it is made in, where it named Renumber
+/// pages…, which keeps a page in its section; its number and label still name Renumber pages….
+#[test]
+fn a_pages_section_says_it_stays_and_its_number_names_renumber() {
+    let route = |path: &str| {
+        field_catalogue("page")
+            .unwrap()
+            .iter()
+            .find(|f| f.path == path)
+            .unwrap_or_else(|| panic!("page {path}"))
+            .route
+            .clone()
+    };
+    match route("folio.section") {
+        EditRoute::ReadOnly(FieldReadOnly::Narrowed { why }) => assert_eq!(
+            why.english(),
+            "a page stays in the section it is made in; New page… and Copy pages… make a page in the section chosen"
+        ),
+        other => panic!("not narrowed: {other:?}"),
+    }
+    match route("folio.number") {
+        EditRoute::ReadOnly(FieldReadOnly::Command { action: Some(place), .. }) => {
+            assert_eq!(place.english(), "Renumber pages… (Page ▸ Order)");
+        }
+        other => panic!("{other:?}"),
+    }
+}
+
 /// Place through the command path and keep the actual primary ID, rather than a catalogue-only fixture.
 fn placed(s: &mut Session, name: &str, params: Value) -> ew_ids::Uuid {
     s.execute(&AnyCommand {
