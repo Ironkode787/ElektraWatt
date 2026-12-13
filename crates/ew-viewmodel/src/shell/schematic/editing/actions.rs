@@ -1020,7 +1020,7 @@ impl Area<State> {
         if !continued.is_empty() {
             let undo = self.undo_offer();
             self.notes
-                .push(Note::new("edit", continued.join("; ")).offering([undo]).joining());
+                .push(Note::of("edit", continued).offering([undo]).joining());
         }
         if let Some(select) = tool_named("select") {
             self.activate_tool(select);

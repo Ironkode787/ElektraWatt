@@ -185,6 +185,40 @@ fn a_pasted_point_keeps_its_name_and_says_which_point_it_continues() {
     s.shutdown();
 }
 
+/// Two pasted points that continue points of their names are two sentences of the paste's toast, each with its full
+/// stop, never joined by a semicolon after one.
+#[test]
+fn two_pasted_points_that_continue_are_two_sentences() {
+    let tmp = Tmp::new("ip-paste-continues-two");
+    let mut s = shell(&tmp, "102");
+    assert_eq!(place_ip(&mut s, (46, 40), "source").1, "IP");
+    assert_eq!(place_ip(&mut s, (50, 40), "source").1, "IP-1");
+    done(&mut s, "ui.dismiss", json!({}));
+    done(&mut s, "page.goto", json!({"folio": "103"}));
+    let mut targets = Vec::new();
+    for (name, x) in [("IP", 46), ("IP-1", 50)] {
+        done(&mut s, "tool.ip", json!({}));
+        done(&mut s, "ip.name", json!({ "text": name }));
+        let (target, named) = place_ip(&mut s, (x, 40), "target");
+        assert_eq!(named, name, "typed");
+        targets.push(target);
+        done(&mut s, "ui.dismiss", json!({}));
+    }
+    done(&mut s, "select.set", json!({ "ids": targets }));
+    done(&mut s, "edit.copy", json!({}));
+    done(&mut s, "edit.paste_clip", json!({}));
+    cursor_k(&mut s, (60, 60));
+    done(&mut s, "canvas.activate", json!({}));
+    let text = s.toast().map(|n| n.text.clone()).unwrap_or_default();
+    assert_eq!(
+        text.matches("keeps its name, so it continues").count(),
+        2,
+        "{text}"
+    );
+    assert!(!text.contains(".;"), "{text}");
+    s.shutdown();
+}
+
 /// A paste in its own project that leaves channels unbound and continues an interruption point: what it left unbound
 /// stands in a toast of its own in the warning tone, the newest, so it is read first; its first line says so and its
 /// list names the copy's channels by the copy's tag and the coils they drove by theirs, the first few on the toast and
