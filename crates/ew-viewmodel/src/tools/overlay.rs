@@ -162,12 +162,11 @@ pub enum OverlayItem {
         /// How it is drawn.
         style: Style,
     },
-    /// A hatched rectangle with a solid outline (used for prominent cell selection in Edit frame).
-    Hatch {
+    /// An area the tool has chosen (Edit frame's cells, its rulers): tinted in the selection colour, outlined just outside
+    /// its edges.
+    Chosen {
         /// The rectangle.
         r: Rect,
-        /// Colour token.
-        token: Token,
     },
     /// The geometric ghost of a drag: entity rectangles moved by `offset`, dashed in the `ghost` token.
     Ghost {

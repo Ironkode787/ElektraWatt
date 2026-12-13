@@ -158,19 +158,13 @@ impl FrameTool {
             FrameChoice::Cells(cells) => {
                 for i in cells {
                     if let Some(cell) = facts.cells.get(*i) {
-                        items.push(OverlayItem::Hatch {
-                            r: rect(&cell.rect),
-                            token: Token::Selection,
-                        });
+                        items.push(OverlayItem::Chosen { r: rect(&cell.rect) });
                     }
                 }
             }
             FrameChoice::Rulers => {
                 for band in facts.columns_band.iter().chain(&facts.rows_band) {
-                    items.push(OverlayItem::Hatch {
-                        r: rect(band),
-                        token: Token::Selection,
-                    });
+                    items.push(OverlayItem::Chosen { r: rect(band) });
                 }
             }
         }

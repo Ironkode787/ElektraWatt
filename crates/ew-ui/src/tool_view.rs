@@ -56,10 +56,7 @@ pub fn marks(overlay: &Overlay, snapper: &tools::Snapper) -> Vec<ToolMark> {
                     dash: dash(style.dash),
                     token: token(style.token),
                 },
-                OverlayItem::Hatch { r, token: tk } => ToolMark::Hatch {
-                    r: *r,
-                    token: token(*tk),
-                },
+                OverlayItem::Chosen { r } => ToolMark::Chosen { r: *r },
                 OverlayItem::Ghost { rects, offset } => ToolMark::Ghost {
                     rects: rects.clone(),
                     offset: *offset,

@@ -89,7 +89,8 @@ that prints it"); a template made with its pages left out gets one with New page
 a third, and the frame, its columns and rows and its title block stay as they print. Its card says which frame it is
 and where a change shows ("Page 101 prints on the project's frame and title block. Every change shows on each page
 that prints them."), with Done; Done and Esc end the tool. The pointer outlines the cell, the line or the ruler it is
-over. The HUD offers Split side by side, Split one above the other, Join and Picture…, and says what a click does.
+over; a chosen cell (or the chosen rulers) is tinted in the selection colour and outlined 2 px just outside its edges,
+so that its text and its lines stay readable. The HUD offers Split side by side, Split one above the other, Join and Picture…, and says what a click does.
 Every change is one undo step and prints at once, on the page in view and on every page of the frame; only a change
 of the columns and rows or of the title block's height waits for Apply (below).
 

@@ -267,6 +267,13 @@ pub enum ToolMark {
         /// The rectangle.
         r: Rect,
     },
+    /// An area the tool has chosen (Edit frame's cells, its rulers): its inside tinted in the selection colour at
+    /// [`SELECTED_BAND_ALPHA`] (laid over the drawing as the fade is, under every other mark), and a `2s`-pixel outline in
+    /// the selection colour just outside its edges, so that what the area holds and its own edges stay readable.
+    Chosen {
+        /// The rectangle.
+        r: Rect,
+    },
     /// A rectangle hatched with diagonal lines [`HATCH_PT`] apart, with its outline (doc 16a §7: a duct's fullest piece
     /// in `canvas.stale`).
     Hatch {
@@ -413,6 +420,9 @@ pub struct Overlay {
     pub grips: Vec<PxRect>,
     /// The faded drawing ([`ToolMark::Fade`]), painted first in the paper colour at [`FADE_ALPHA`].
     pub fade: Vec<PxRect>,
+    /// The insides of the chosen areas ([`ToolMark::Chosen`]), painted next in the selection colour at
+    /// [`SELECTED_BAND_ALPHA`].
+    pub chosen: Vec<PxRect>,
 }
 
 /// The sheet's rectangle on screen: with a settled transform exactly the pixels of the full-sheet raster at its
@@ -641,19 +651,27 @@ pub fn build(input: &OverlayInput<'_>) -> Overlay {
     let mut grips = Vec::new();
     let mut grip_rings = Vec::new();
     let mut fade = Vec::new();
+    let mut chosen = Vec::new();
+    let on_px = |r: &Rect| {
+        let (a, b) = (r.min(), r.max());
+        let (x0, y0) = screen((a.x.0, a.y.0));
+        let (x1, y1) = screen((b.x.0, b.y.0));
+        PxRect::new(round_px(x0), round_px(y0), round_px(x1), round_px(y1))
+    };
     for mark in input.tool {
         let mut px = Vec::new();
         let token = match mark {
             ToolMark::Fade { r } => {
-                let (a, b) = (r.min(), r.max());
-                let (x0, y0) = screen((a.x.0, a.y.0));
-                let (x1, y1) = screen((b.x.0, b.y.0));
-                push_clipped(
-                    &mut fade,
-                    PxRect::new(round_px(x0), round_px(y0), round_px(x1), round_px(y1)),
-                    &pane,
-                );
+                push_clipped(&mut fade, on_px(r), &pane);
                 continue;
+            }
+            ToolMark::Chosen { r } => {
+                let inside = on_px(r);
+                push_clipped(&mut chosen, inside, &pane);
+                let w = 2 * s;
+                let around = PxRect::new(inside.x0 - w, inside.y0 - w, inside.x1 + w, inside.y1 + w);
+                solid(around, w, &pane, &mut px);
+                ToolToken::Selection
             }
             ToolMark::Line { a, b, dash, token } => {
                 line_px(screen(*a), screen(*b), width, s, *dash, &pane, &mut px);
@@ -675,12 +693,7 @@ pub fn build(input: &OverlayInput<'_>) -> Overlay {
                 *token
             }
             ToolMark::Hatch { r, token } => {
-                let w = if *token == ToolToken::Selection {
-                    width * 2
-                } else {
-                    width
-                };
-                rect_px(t, *r, (0, 0), w, Dash::Solid, &pane, &mut px);
+                rect_px(t, *r, (0, 0), width, Dash::Solid, &pane, &mut px);
                 let (a, b) = (
                     screen((r.min().x.0, r.min().y.0)),
                     screen((r.max().x.0, r.max().y.0)),
@@ -748,6 +761,7 @@ pub fn build(input: &OverlayInput<'_>) -> Overlay {
         grip_rings,
         grips,
         fade,
+        chosen,
     }
 }
 
@@ -1113,6 +1127,10 @@ pub fn fill(image: &mut RgbaImage, r: PxRect, c: Color) {
 pub fn marks<'a>(overlay: &'a Overlay, theme: &'a Theme) -> impl Iterator<Item = (PxRect, Color)> + 'a {
     let each = |rects: &'a [PxRect], c: Color| rects.iter().map(move |&r| (r, c));
     each(&overlay.fade, with_alpha(theme.paper, FADE_ALPHA))
+        .chain(each(
+            &overlay.chosen,
+            with_alpha(theme.selection, SELECTED_BAND_ALPHA),
+        ))
         .chain(each(&overlay.border, theme.border))
         .chain(each(&overlay.dots, theme.grid_dot))
         .chain(each(&overlay.hover, theme.hover))
@@ -1616,6 +1634,43 @@ mod tests {
             (vertical.len() as f64) < solid_vertical * 0.75,
             "the vertical line is dashed"
         );
+    }
+
+    /// Edit frame's chosen cell: its inside tinted, its outline `2s` pixels wide just outside its edges and nothing of
+    /// it on the cell's own pixels, which stay readable (the hatch over the cell's text had hidden it).
+    #[test]
+    fn a_chosen_area_is_tinted_inside_and_outlined_outside_its_edges() {
+        let r = Rect::from_points(
+            Pt2::new(Nm::from_mm(140), Nm::from_mm(100)),
+            Pt2::new(Nm::from_mm(160), Nm::from_mm(110)),
+        );
+        for (ppp, s) in [(1.0, 1_i64), (2.0, 2)] {
+            let v = view_at(ppp);
+            let t = v.settled_transform();
+            let o = build(&with_tool(&v, &[ToolMark::Chosen { r }]));
+            let (a, b) = (
+                t.to_screen((r.min().x.0 as f64, r.min().y.0 as f64)),
+                t.to_screen((r.max().x.0 as f64, r.max().y.0 as f64)),
+            );
+            let inside = PxRect::new(round_px(a.0), round_px(a.1), round_px(b.0), round_px(b.1));
+            assert_eq!(o.chosen, vec![inside], "the tint covers the inside at ppp {ppp}");
+            assert!(o.tool.iter().all(|(_, k)| *k == ToolToken::Selection));
+            let outline = pixels(o.tool.iter().map(|(r, _)| r));
+            let within = |p: &(i64, i64), r: &PxRect| p.0 >= r.x0 && p.0 < r.x1 && p.1 >= r.y0 && p.1 < r.y1;
+            assert!(
+                outline.iter().all(|p| !within(p, &inside)),
+                "no outline pixel on the area at ppp {ppp}"
+            );
+            let w = 2 * s;
+            let around = PxRect::new(inside.x0 - w, inside.y0 - w, inside.x1 + w, inside.y1 + w);
+            let ring = (around.x1 - around.x0) * (around.y1 - around.y0)
+                - (inside.x1 - inside.x0) * (inside.y1 - inside.y0);
+            assert_eq!(outline.len() as i64, ring, "a {w}-pixel ring at ppp {ppp}");
+            // Painted right after the fade, under every other mark.
+            let theme = LIGHT;
+            let first = marks(&o, &theme).next().expect("a mark");
+            assert_eq!(first, (inside, with_alpha(theme.selection, SELECTED_BAND_ALPHA)));
+        }
     }
 
     #[test]
