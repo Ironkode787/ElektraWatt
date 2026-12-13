@@ -1345,3 +1345,33 @@ fn a_part_of_my_parts_is_found_where_it_is_listed() {
     assert!(found_under(&mut s, "Contactor"), "found where it is typed");
     assert!(!found_under(&mut s, &first), "no longer under {proposed}");
 }
+
+/// Make my own empties the part number and the maker: Ready for and what the sheet lacks say the parts list lacks
+/// both, not what the starter part it was copied from gives; typed in, nothing is lacking for it.
+#[test]
+fn a_copy_without_its_number_and_maker_lacks_them_in_ready_for() {
+    use ew_viewmodel::ew_api::part_fields::{Feature, Readiness};
+    let tmp = Tmp::new("own-identity-empty");
+    let mut s = sample(&tmp);
+    done(&mut s, "parts.open", json!({ "part": "EW-GEN-MCB-1" }));
+    done(&mut s, "parts.own", json!({}));
+    let parts_list = |s: &ShellModel| {
+        let o = s.parts_place().and_then(|p| p.sheet.as_ref()).expect("the copy open");
+        let ready = (o.ready.iter())
+            .find(|r| r.feature == Feature::PartsList)
+            .cloned()
+            .expect("the parts list's row");
+        let lacking: Vec<&str> = (o.lacks.iter())
+            .filter(|l| l.feature == Feature::PartsList)
+            .flat_map(|l| l.fields.iter().map(|f| f.path))
+            .collect();
+        (ready.state, lacking)
+    };
+    let (state, lacking) = parts_list(&s);
+    assert!(matches!(state, Readiness::Lacks(_)), "{state:?}");
+    assert_eq!(lacking, ["manufacturer", "part_number"]);
+    fill(&mut s, &[("manufacturer", "Example"), ("part_number", "OWN-MCB-1")]);
+    let (state, lacking) = parts_list(&s);
+    assert!(matches!(state, Readiness::Ready(_)), "{state:?}");
+    assert!(lacking.is_empty(), "{lacking:?}");
+}

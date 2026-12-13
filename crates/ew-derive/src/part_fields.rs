@@ -633,10 +633,16 @@ pub fn fields_of(p: &Part) -> Vec<&'static PartField> {
 /// What part `p` lacks: every reader that is not only printed, of a field the part has and lacks, the fields merged per
 /// reader's sentence, in the order of the sheet.
 pub fn lacks(p: &Part) -> Vec<Lack> {
+    lacks_with_empty(p, &[])
+}
+
+/// [`lacks`], the fields at the paths `empty` lacking whatever the part gives: the identity fields a sheet holds empty,
+/// which a part cannot (a part number, a maker), its other fields read over those it was opened with.
+pub fn lacks_with_empty(p: &Part, empty: &[&str]) -> Vec<Lack> {
     let json = serde_json::to_value(p).unwrap_or(Value::Null);
     let mut out: Vec<Lack> = Vec::new();
     for field in fields_of(p) {
-        if matches!(field.entry, Entry::Stored(_)) || present(&json, field.path) {
+        if matches!(field.entry, Entry::Stored(_)) || (present(&json, field.path) && !empty.contains(&field.path)) {
             continue;
         }
         for reader in field.readers {
@@ -772,13 +778,18 @@ impl Has {
 /// Every feature that reads a field part `p` has, in the order of the sheet, one entry each: what it lacks, else what
 /// it reads that is given, else why it reads nothing of this part.
 pub fn ready_for(p: &Part) -> Vec<Ready> {
+    ready_for_with_empty(p, &[])
+}
+
+/// [`ready_for`], the fields at the paths `empty` lacking ([`lacks_with_empty`]).
+pub fn ready_for_with_empty(p: &Part, empty: &[&str]) -> Vec<Ready> {
     let json = serde_json::to_value(p).unwrap_or(Value::Null);
     let mut out: Vec<Ready> = Vec::new();
     for field in fields_of(p) {
         if matches!(field.entry, Entry::Stored(_)) {
             continue;
         }
-        let given = present(&json, field.path);
+        let given = present(&json, field.path) && !empty.contains(&field.path);
         for reader in field.readers {
             let at = match out.iter().position(|r| r.feature == reader.feature) {
                 Some(i) => i,
@@ -805,7 +816,7 @@ pub fn ready_for(p: &Part) -> Vec<Ready> {
             }
         }
     }
-    for lack in lacks(p) {
+    for lack in lacks_with_empty(p, empty) {
         if let Some(r) = out.iter_mut().find(|r| r.feature == lack.feature) {
             match &mut r.state {
                 Readiness::Lacks(l) => l.push(lack),

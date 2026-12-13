@@ -175,8 +175,17 @@ impl Session {
         }
     }
 
-    /// The part of the open sheet as its texts give it now, else as they last read ([`Session::reread`]).
+    /// The part of the open sheet as its texts give it now, else as they last read ([`Session::reread`]); an identity
+    /// field left empty (a part number, a maker), which a part cannot be without, is read as the part it was opened
+    /// with gives it, and Ready for and the fields say it lacks ([`sheet_empty_identity`]).
     pub fn sheet_part(&self, sheet: &PartSheet) -> Part {
+        let held;
+        let sheet = if sheet_empty_identity(sheet).is_empty() {
+            sheet
+        } else {
+            held = self.with_held_identity(sheet);
+            &held
+        };
         if (sheet.new || sheet.own)
             && let Ok(p) = self.sectioned_item(sheet)
         {
@@ -198,6 +207,13 @@ impl Session {
     /// Whether the open sheet's texts read as a part: where they do not (a field typed wrong, a table row not filled
     /// in yet), [`Session::sheet_part`] is the part as it was opened, and Ready for keeps what it said.
     pub fn sheet_reads(&self, sheet: &PartSheet) -> bool {
+        let held;
+        let sheet = if sheet_empty_identity(sheet).is_empty() {
+            sheet
+        } else {
+            held = self.with_held_identity(sheet);
+            &held
+        };
         if sheet.new || sheet.own {
             self.sectioned_item(sheet).is_ok()
         } else {
@@ -217,7 +233,22 @@ impl Session {
 
     /// What the open sheet's part lacks, as Ready for and the fields show it.
     pub fn sheet_lacks(&self, sheet: &PartSheet) -> Vec<Lack> {
-        ew_derive::part_fields::lacks(&self.sheet_part(sheet))
+        ew_derive::part_fields::lacks_with_empty(&self.sheet_part(sheet), &sheet_empty_identity(sheet))
+    }
+
+    /// The sheet with each identity field it holds empty given the text of the part it was opened with, its message
+    /// gone: what the rest of the sheet reads as while the field waits.
+    fn with_held_identity(&self, sheet: &PartSheet) -> PartSheet {
+        let mut held = sheet.clone();
+        for field in sheet_empty_identity(sheet) {
+            let text = match field {
+                "part_number" => sheet.original.part_number.as_str().to_owned(),
+                _ => ew_derive::manufacturer_name(&self.query(), &sheet.original.manufacturer),
+            };
+            held.set_text(field, &text);
+            held.set_message(field, None);
+        }
+        held
     }
 
     /// The part copies the project uses: those on its parts list (`bom_rows` in component mode), the parts the Parts
@@ -246,7 +277,7 @@ impl Session {
 
     /// Ready for of the open sheet's part: every feature that reads it, one entry each.
     pub fn sheet_ready(&self, sheet: &PartSheet) -> Vec<ew_derive::part_fields::Ready> {
-        ew_derive::part_fields::ready_for(&self.sheet_part(sheet))
+        ew_derive::part_fields::ready_for_with_empty(&self.sheet_part(sheet), &sheet_empty_identity(sheet))
     }
 
     /// The list of Parts: the parts that match `text` (as the choosers match it) in `scope`, of `kind` when given,
@@ -734,6 +765,15 @@ impl Session {
             other => self.library_failed(library, &other.to_string()),
         }
     }
+}
+
+/// The identity fields a part cannot be without that the sheet holds empty (a part number, a maker: Make my own empties
+/// both), by their paths: missing for every feature that reads them, whatever the part it was opened with gives.
+fn sheet_empty_identity(sheet: &PartSheet) -> Vec<&'static str> {
+    ["part_number", "manufacturer"]
+        .into_iter()
+        .filter(|f| sheet.text(f).trim().is_empty())
+        .collect()
 }
 
 /// What the lists that offer parts leave out ([`Session::not_offered`]).

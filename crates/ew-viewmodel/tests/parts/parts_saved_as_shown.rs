@@ -240,7 +240,8 @@ fn every_way_a_part_is_drawn_is_saved_as_shown_and_placed() {
 }
 
 /// The sheet of the part open in Parts as the text interface describes it, but for who the part is (its number and
-/// maker), where it comes from and where it lives: what Make my own must show of the part it copies.
+/// maker, and the lack of them that Make my own leaves), where it comes from and where it lives: what Make my own must
+/// show of the part it copies.
 fn sheet_lines(s: &ShellModel) -> Vec<String> {
     let text = ew_viewmodel::describe::describe(s);
     let lines: Vec<&str> = text.lines().collect();
@@ -255,6 +256,7 @@ fn sheet_lines(s: &ShellModel) -> Vec<String> {
     lines[from + 1..to]
         .iter()
         .filter(|l| !l.starts_with("  field \"Part number\"") && !l.starts_with("  field \"Maker\""))
+        .filter(|l| !l.starts_with("  lacks \"The parts list cannot name the part until it has"))
         .map(|l| (*l).to_owned())
         .collect()
 }

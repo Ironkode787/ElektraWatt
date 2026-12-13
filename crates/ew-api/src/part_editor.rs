@@ -412,13 +412,13 @@ impl PartSheet {
         self.messages.iter().find(|m| m.field == field)
     }
 
-    fn set_text(&mut self, field: &str, text: &str) {
+    pub(crate) fn set_text(&mut self, field: &str, text: &str) {
         if let Some(slot) = self.fields.iter_mut().find(|(f, _)| *f == field) {
             slot.1 = text.to_owned();
         }
     }
 
-    fn set_message(&mut self, field: &str, m: Option<DraftMessage>) {
+    pub(crate) fn set_message(&mut self, field: &str, m: Option<DraftMessage>) {
         self.messages.retain(|x| x.field != field);
         if let Some(m) = m {
             self.messages.push(m);

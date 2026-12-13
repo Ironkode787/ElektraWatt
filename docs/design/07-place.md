@@ -518,7 +518,8 @@ A person sees three things and no more (§3.1 has the rules):
   colleague's): only My parts is his, and a library is named where its part is shown. One line under the heading
   says so with the reason ("A starter part. It comes with the program and is the same on every PC, so it cannot be changed here") and
   offers **Make my own from it**: the same sheet as a new part with everything the other has, the maker and number
-  his to give. Where devices of the open project are the other part, the toast of its Save offers **Use it for
+  his to give: empty, so they are lacking in Ready for and on their fields until he gives them, while the rest of
+  the sheet reads as he types it (never as the part he copied). Where devices of the open project are the other part, the toast of its Save offers **Use it for
   -102F1…** ("for 3 devices…"), which opens Replace on the other part with his under the cursor (§5.11): what
   follows is said there before anything changes.
 - **Only in this project**: a part the project holds that no library he can read has, such as one that came with a
