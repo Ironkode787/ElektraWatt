@@ -340,7 +340,7 @@ pub use release_run::{
     ReleaseOptions, ReleasePlan, ReleaseTrouble, Released, TroubleKind,
 };
 pub use rework::{Rework, ReworkBase, ReworkError, ReworkRelease};
-pub use transport::{EwzExport, ExportEwzError};
+pub use transport::{EwzExport, ExportEwzError, ewz_refusal, extract_refusal};
 
 /// The longest string of a command's parameters: a large file goes to its command in parts of this length
 /// (`project.typeface.set`).

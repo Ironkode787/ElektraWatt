@@ -126,7 +126,7 @@ pub enum ZipError {
         /// The name.
         name: String,
         /// What is wrong.
-        why: &'static str,
+        why: NameWhy,
     },
     /// Two names are equal, or equal ignoring ASCII case.
     Duplicate {
@@ -159,7 +159,9 @@ pub enum ZipError {
 impl fmt::Display for ZipError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            ZipError::Name { name, why } => write!(f, "the entry name `{name}` is not allowed: {why}"),
+            ZipError::Name { name, why } => {
+                write!(f, "the entry name `{name}` is not allowed: {}", why.english())
+            }
             ZipError::Duplicate { name } => write!(f, "the entry name `{name}` occurs twice"),
             ZipError::TooLarge => f.write_str("the archive is too large for a ZIP without ZIP64"),
             ZipError::Limit { name: Some(n), what } => {
@@ -207,33 +209,73 @@ pub fn crc32(data: &[u8]) -> u32 {
     !c
 }
 
+/// Why an entry's name is not a path the reader accepts ([`ZipError::Name`]).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum NameWhy {
+    /// The name is empty.
+    Empty,
+    /// The name is longer than 65,535 bytes.
+    TooLong,
+    /// The name contains a backslash.
+    Backslash,
+    /// The name contains a colon (a drive letter or a stream).
+    Colon,
+    /// The name contains a control character.
+    Control,
+    /// The name starts with `/`.
+    Absolute,
+    /// The name ends with `/`: a directory entry.
+    Directory,
+    /// A segment is `..`.
+    ParentSegment,
+    /// A segment is empty or `.`.
+    EmptySegment,
+    /// The name is a file and the directory of another entry.
+    FileAndDirectory,
+}
+
+impl NameWhy {
+    /// What is wrong, in the English of a message that is no window's ([`ZipError`]'s `Display`).
+    pub fn english(self) -> &'static str {
+        match self {
+            NameWhy::Empty => "empty",
+            NameWhy::TooLong => "longer than 65,535 bytes",
+            NameWhy::Backslash => "a backslash",
+            NameWhy::Colon => "a colon (a drive letter or a stream)",
+            NameWhy::Control => "a control character",
+            NameWhy::Absolute => "an absolute path",
+            NameWhy::Directory => "a directory entry",
+            NameWhy::ParentSegment => "a `..` segment",
+            NameWhy::EmptySegment => "an empty or `.` segment",
+            NameWhy::FileAndDirectory => "both a file and the directory of another entry",
+        }
+    }
+}
+
 /// Whether `name` is a path the reader accepts: why not, when it is not.
-fn name_problem(name: &str) -> Option<&'static str> {
-    if name.is_empty() {
-        return Some("empty");
-    }
-    if name.len() > usize::from(u16::MAX) {
-        return Some("longer than 65,535 bytes");
-    }
-    if name.contains('\\') {
-        return Some("a backslash");
-    }
-    if name.contains(':') {
-        return Some("a colon (a drive letter or a stream)");
-    }
-    if name.chars().any(char::is_control) {
-        return Some("a control character");
-    }
-    if name.starts_with('/') {
-        return Some("an absolute path");
-    }
-    if name.ends_with('/') {
-        return Some("a directory entry");
-    }
-    if name.split('/').any(|s| s.is_empty() || s == "." || s == "..") {
-        return Some("an empty, `.` or `..` segment");
-    }
-    None
+fn name_problem(name: &str) -> Option<NameWhy> {
+    let why = if name.is_empty() {
+        NameWhy::Empty
+    } else if name.len() > usize::from(u16::MAX) {
+        NameWhy::TooLong
+    } else if name.contains('\\') {
+        NameWhy::Backslash
+    } else if name.contains(':') {
+        NameWhy::Colon
+    } else if name.chars().any(char::is_control) {
+        NameWhy::Control
+    } else if name.starts_with('/') {
+        NameWhy::Absolute
+    } else if name.ends_with('/') {
+        NameWhy::Directory
+    } else if name.split('/').any(|s| s == "..") {
+        NameWhy::ParentSegment
+    } else if name.split('/').any(|s| s.is_empty() || s == ".") {
+        NameWhy::EmptySegment
+    } else {
+        return None;
+    };
+    Some(why)
 }
 
 /// Checks every name, that no two are equal ignoring ASCII case, and that no name is the directory of another
@@ -263,7 +305,7 @@ fn check_names<'a>(names: impl IntoIterator<Item = &'a str>) -> Result<(), ZipEr
     if let Some(both) = files.intersection(&dirs).next() {
         return Err(ZipError::Name {
             name: both.clone(),
-            why: "both a file and the directory of another entry",
+            why: NameWhy::FileAndDirectory,
         });
     }
     Ok(())

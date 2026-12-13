@@ -980,7 +980,6 @@ fn refusal(key: &str) -> ImportError {
     }
     match key {
         "eplan-archive-method" => ImportError::unsupported(RefuseSay::EplanArchiveMethod),
-        "eplan-archive-path" => ImportError::malformed(RefuseSay::EplanArchivePath, None),
         "eplan-binary-unsupported" => ImportError::malformed(RefuseSay::EplanBinaryPart, None),
         _ => ImportError::malformed(RefuseSay::EplanArchiveDamaged, None),
     }
@@ -1023,7 +1022,10 @@ pub fn read_parts(input: &ImportInput, fndefs: &FndefMap, limits: &Limits) -> Re
     let (members, format): (Vec<(String, String)>, &'static str) = if is_edz(bytes) {
         let (files, skipped) =
             archive::read_matching(bytes, &|n| n.to_ascii_lowercase().ends_with(".part.xml"))
-                .map_err(|k| refusal(&k))?;
+                .map_err(|e| match e {
+                    crate::ReadError::Key(k) => refusal(&k),
+                    crate::ReadError::Refused(e) => e,
+                })?;
         if zip {
             notes.push(Code::imp(203), Severity::Info, EplanSay::EdzIsZip, None, None);
         }

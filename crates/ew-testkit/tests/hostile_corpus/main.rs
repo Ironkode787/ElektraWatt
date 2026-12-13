@@ -261,7 +261,7 @@ fn eplan_symbol_inputs() {
             ),
             (
                 "entry-parent.edz",
-                "The EPLAN archive has unsafe or duplicate member names.",
+                "malformed input: the archive entry name leads out of the archive (“..”): “../x.xml”",
             ),
             ("external-entity.xml", DECLARED),
             (
@@ -398,7 +398,7 @@ fn ewz_archives() {
             ),
             (
                 "parent-entry.ewz",
-                "the .ewz is refused: the entry name `../x` is not allowed: an empty, `.` or `..` segment",
+                "the .ewz is refused: the entry name `../x` is not allowed: a `..` segment",
             ),
         ],
         |name, bytes| {

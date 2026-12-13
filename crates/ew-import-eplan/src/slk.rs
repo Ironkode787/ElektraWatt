@@ -63,7 +63,7 @@ pub fn directory(bytes: &[u8]) -> Result<String, String> {
         || name.ends_with([' ', '.'])
         || name.chars().any(|c| c.is_control() || "/\\:<>\"|?*".contains(c))
     {
-        return Err("eplan-archive-path".into());
+        return Err("eplan-slk-folder-name".into());
     }
     Ok(name.to_owned())
 }
@@ -499,8 +499,8 @@ mod tests {
             .collect();
         assert_eq!(directory(&utf16).unwrap(), "Test.sdb");
         for (s, key) in [
-            ("../Test.sdb\n1.2", "eplan-archive-path"),
-            ("C:\\Test.sdb\n1.2", "eplan-archive-path"),
+            ("../Test.sdb\n1.2", "eplan-slk-folder-name"),
+            ("C:\\Test.sdb\n1.2", "eplan-slk-folder-name"),
             ("Test.sdb\n2.0", "eplan-slk-version"),
             ("Test.sdb\n1.2\nextra", "eplan-slk-version"),
         ] {

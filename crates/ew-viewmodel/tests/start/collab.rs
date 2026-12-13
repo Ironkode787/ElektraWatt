@@ -407,9 +407,37 @@ fn export_and_open_ewz_and_the_upgrade_dialog() {
     };
     assert_eq!(
         message,
-        "sample.ewz could not be extracted: the folder sample.ew exists beside it, and an .ewz is extracted into a new \
-         folder only; nothing was written."
+        "sample.ewz could not be extracted: the folder “sample.ew” stands beside it, and an .ewz is extracted into a \
+         new folder only; nothing was written."
     );
+    // An entry that leads out of the archive: the extract names the entry and why, in either language.
+    let bad = tmp.0.join("parent-entry.ewz");
+    let mut bytes = std::fs::read(&ewz).unwrap();
+    let (from, to) = (b"project.jsonl", b"../ject.jsonl");
+    let at: Vec<usize> = (0..bytes.len()).filter(|&i| bytes[i..].starts_with(from)).collect();
+    assert!(!at.is_empty(), "the archive names project.jsonl");
+    for i in at {
+        bytes[i..i + to.len()].copy_from_slice(to);
+    }
+    std::fs::write(&bad, bytes).unwrap();
+    let extract = json!({"path": bad.to_string_lossy(), "how": "extract"});
+    let said = |s: &mut ShellModel| match s.dispatch("file.open_ewz", &extract) {
+        Outcome::Failed { message } => message,
+        other => panic!("{other:?}"),
+    };
+    assert_eq!(
+        said(&mut s),
+        "parent-entry.ewz could not be extracted: the archive entry name leads out of the archive (“..”): \
+         “../ject.jsonl”; nothing was written."
+    );
+    done(&mut s, "view.language", json!({"value": "nl"}));
+    assert_eq!(
+        said(&mut s),
+        "parent-entry.ewz kon niet worden uitgepakt: de naam van het archiefonderdeel leidt uit het archief (“..”): \
+         “../ject.jsonl”; er is niets geschreven."
+    );
+    done(&mut s, "view.language", json!({"value": "en"}));
+    assert!(!tmp.0.join("parent-entry.ew").exists(), "nothing was written");
 
     // An older format: the banner, then the save asks once and writes the backup first.
     let manifest = std::fs::read_to_string(dir.join("manifest.json")).unwrap();

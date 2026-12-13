@@ -573,6 +573,20 @@ words! {
         Colon = "colon",
         /// The name contains a control character.
         Control = "control",
+        /// The name has an empty or `.` segment.
+        EmptySegment = "empty-segment",
+        /// The name is longer than the reader takes.
+        TooLong = "too-long",
+        /// The entry is a folder, where a file belongs.
+        Directory = "directory",
+        /// The name is both a file and the folder of another entry.
+        FileAndDirectory = "file-and-directory",
+        /// The name contains a character Windows does not allow in a file name.
+        WindowsCharacter = "windows-character",
+        /// A segment of the name ends with a dot or a space.
+        TrailingDot = "trailing-dot",
+        /// A segment of the name is a Windows device name.
+        DeviceName = "device-name",
     }
     /// A length unit a drawing is read in.
     pub enum LengthUnit("unit") {
@@ -1695,8 +1709,10 @@ says! {
         QetMapCpsDuplicate { line } = "refused-qet-map-cps-duplicate",
         /// An archive uses encryption or a compression method that is not read.
         EplanArchiveMethod = "refused-eplan-archive-method",
-        /// An archive names a member by a path it must not use, or twice.
-        EplanArchivePath = "refused-eplan-archive-path",
+        /// An archive names a member by a path it must not use.
+        EplanArchiveEntryName { name_why: ArchiveNameWhy, name } = "refused-eplan-archive-entry-name",
+        /// An archive names a member twice.
+        EplanArchiveEntryTwice { name } = "refused-eplan-archive-entry-twice",
         /// A part file is no XML text.
         EplanBinaryPart = "refused-eplan-binary-part",
         /// An archive is damaged.

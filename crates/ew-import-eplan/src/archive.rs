@@ -6,31 +6,64 @@
 use std::collections::BTreeSet;
 use std::io::{Cursor, Read};
 
-use crate::seven::{MAX_COUNT, RATIO};
-use crate::{MAX_FILE, MAX_INPUT, MAX_TOTAL, OVER_ENTRIES, OVER_INPUT, OVER_MEMBER, OVER_RATIO, OVER_TOTAL};
+use ew_interop_api::{ArchiveNameWhy, Datum, ImportError, RefuseSay};
 
-pub(crate) fn safe_name(name: &str) -> Result<String, String> {
+use crate::seven::{MAX_COUNT, RATIO};
+use crate::{
+    MAX_FILE, MAX_INPUT, MAX_TOTAL, OVER_ENTRIES, OVER_INPUT, OVER_MEMBER, OVER_RATIO, OVER_TOTAL, ReadError,
+};
+
+/// The name of a member with `/` for its separator, or the refusal that names it and why it is no path the reader takes.
+pub(crate) fn safe_name(name: &str) -> Result<String, ReadError> {
+    use ArchiveNameWhy as W;
     let name = name.replace('\\', "/");
-    if name.len() > 1024
-        || name.contains(':')
-        || name.chars().any(char::is_control)
-        || name.split('/').any(|p| p.is_empty() || p == "." || p == "..")
-    {
-        return Err("eplan-archive-path".into());
-    }
-    Ok(name)
+    let segments = || name.split('/');
+    let why = if name.is_empty() {
+        W::Empty
+    } else if name.len() > 1024 {
+        W::TooLong
+    } else if name.chars().any(char::is_control) {
+        W::Control
+    } else if name.contains(':') {
+        W::Colon
+    } else if name.starts_with('/') {
+        W::Absolute
+    } else if segments().any(|p| p == "..") {
+        W::ParentSegment
+    } else if segments().any(|p| p.is_empty() || p == ".") {
+        W::EmptySegment
+    } else {
+        return Ok(name);
+    };
+    Err(entry_refused(RefuseSay::EplanArchiveEntryName {
+        name_why: why,
+        name: entry(&name),
+    }))
+}
+
+/// The refusal of an archive that holds the member `name` twice (ignoring ASCII case).
+fn twice(name: &str) -> ReadError {
+    entry_refused(RefuseSay::EplanArchiveEntryTwice { name: entry(name) })
+}
+
+fn entry(name: &str) -> Datum {
+    Datum::from_file(name.escape_debug().to_string())
+}
+
+fn entry_refused(say: RefuseSay) -> ReadError {
+    ReadError::Refused(ImportError::malformed(say, None))
 }
 
 /// The members read (name and bytes) and the names of those left unread.
 pub(crate) type Members = (Vec<(String, Vec<u8>)>, Vec<String>);
 
-pub(crate) fn read(bytes: &[u8]) -> Result<Vec<(String, Vec<u8>)>, String> {
+pub(crate) fn read(bytes: &[u8]) -> Result<Vec<(String, Vec<u8>)>, ReadError> {
     read_matching(bytes, &|_| true).map(|(files, _)| files)
 }
 
 /// The members `keep` names, and the names of the others, which are counted into the total and the ratio but never
 /// opened: a member above [`MAX_FILE`] that nobody reads (a 3D model, a picture) does not refuse the archive.
-pub(crate) fn read_matching(bytes: &[u8], keep: &dyn Fn(&str) -> bool) -> Result<Members, String> {
+pub(crate) fn read_matching(bytes: &[u8], keep: &dyn Fn(&str) -> bool) -> Result<Members, ReadError> {
     if bytes.len() as u64 > MAX_INPUT {
         return Err(OVER_INPUT.into());
     }
@@ -61,8 +94,12 @@ pub(crate) fn read_matching(bytes: &[u8], keep: &dyn Fn(&str) -> bool) -> Result
             continue;
         }
         let name = safe_name(&file.name)?;
-        if !names.insert(name.to_ascii_lowercase()) || file.is_anti_item {
-            return Err("eplan-archive-path".into());
+        // A deletion marker of an updated archive is no member this reader reads.
+        if file.is_anti_item {
+            return Err("eplan-archive-invalid".into());
+        }
+        if !names.insert(name.to_ascii_lowercase()) {
+            return Err(twice(&name));
         }
         total = total.checked_add(file.size).ok_or(OVER_TOTAL)?;
         if file.size > MAX_FILE && keep(&name) {
@@ -113,7 +150,7 @@ fn u32_at(b: &[u8], at: usize) -> Result<usize, String> {
 }
 
 /// Stored and raw-deflate ZIP, including ordinary comments and data descriptors. ZIP64/encryption refused.
-fn zip(b: &[u8], keep: &dyn Fn(&str) -> bool) -> Result<Members, String> {
+fn zip(b: &[u8], keep: &dyn Fn(&str) -> bool) -> Result<Members, ReadError> {
     let end = (b.len().saturating_sub(65557)..b.len().saturating_sub(21))
         .rev()
         .find(|&i| {
@@ -153,7 +190,7 @@ fn zip(b: &[u8], keep: &dyn Fn(&str) -> bool) -> Result<Members, String> {
         let comment = u16_at(b, at + 32)?;
         let local = u32_at(b, at + 42)?;
         let name = std::str::from_utf8(b.get(at + 46..at + 46 + len).ok_or("eplan-archive-invalid")?)
-            .map_err(|_| "eplan-archive-path")?;
+            .map_err(|_| "eplan-archive-invalid")?;
         at = at
             .checked_add(46 + len + extra + comment)
             .filter(|v| *v <= end)
@@ -166,7 +203,7 @@ fn zip(b: &[u8], keep: &dyn Fn(&str) -> bool) -> Result<Members, String> {
         }
         let name = safe_name(name)?;
         if !names.insert(name.to_ascii_lowercase()) {
-            return Err("eplan-archive-path".into());
+            return Err(twice(&name));
         }
         total = total.checked_add(size as u64).ok_or(OVER_TOTAL)?;
         let wanted = keep(&name);
@@ -191,7 +228,7 @@ fn zip(b: &[u8], keep: &dyn Fn(&str) -> bool) -> Result<Members, String> {
             b.get(local + 30..local + 30 + local_len)
                 .ok_or("eplan-archive-invalid")?,
         )
-        .map_err(|_| "eplan-archive-path")?;
+        .map_err(|_| "eplan-archive-invalid")?;
         if safe_name(local_name)? != name {
             return Err("eplan-archive-invalid".into());
         }

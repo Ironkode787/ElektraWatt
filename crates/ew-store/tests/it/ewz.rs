@@ -540,7 +540,7 @@ fn hostile_archives_are_refused_unread() {
     let dotdot = written(&small_list(&[("rules/ab/x", b"x")]));
     assert_eq!(
         refusal(&patched(&dotdot, "rules/ab/x", "rules/../x")),
-        "the entry name `rules/../x` is not allowed: an empty, `.` or `..` segment"
+        "the entry name `rules/../x` is not allowed: a `..` segment"
     );
     let backslash = written(&small_list(&[("rules/a_b", b"x")]));
     assert_eq!(

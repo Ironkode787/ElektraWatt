@@ -901,6 +901,8 @@ pub(super) fn open_error_text(e: &OpenError) -> String {
             Some((file, line)) => strings::format(key!("openerr-project-damaged"), &[file, &line.to_string()]),
             None => strings::text(open_error_key(e)).to_owned(),
         },
+        // A refused `.ewz`: what its reader found, as an extract says it.
+        OpenError::Ewz(e) => strings::render(&ew_api::ewz_refusal(e)),
         _ => strings::text(open_error_key(e)).to_owned(),
     }
 }

@@ -247,14 +247,25 @@ fn arg_of(kind: &str, name: &str, arg: &Arg) -> ew_l10n::TextArg {
             {
                 return ew_l10n::TextArg::Text(ew_derive::text::record_name(record));
             }
-            let word = format!("import-word-{name}-{t}");
-            match crate::KEYS.iter().copied().find(|k| *k == word) {
-                Some(key) => ew_l10n::TextArg::Text(keyed(key)),
+            match word_key(name, t) {
+                Some(text) => ew_l10n::TextArg::Text(text),
                 None => t.as_str().into(),
             }
         }
         Arg::Text(t) => t.as_str().into(),
     }
+}
+
+/// The text of a word of the program, as a finding words it ([`arg_of`]): a reader that is no importer (an `.ewz`'s)
+/// names its reasons by the same words.
+pub fn word_text<W: ew_interop_api::Word>(word: W) -> Text {
+    word_key(W::ARG, word.stored()).unwrap_or_else(|| text!("import-unknown"))
+}
+
+/// The text `import-word-<argument>-<word>`, where the catalogue has it.
+fn word_key(arg: &str, word: &str) -> Option<Text> {
+    let key = format!("import-word-{arg}-{word}");
+    crate::KEYS.iter().copied().find(|k| *k == key).map(keyed)
 }
 
 /// The words of a refusal of a whole file in the reader's language: what is wrong ([`import_text`]) in the words of

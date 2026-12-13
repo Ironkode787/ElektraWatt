@@ -50,6 +50,36 @@ pub(crate) const OVER_SYMBOL_ITEMS: &str = "eplan-limit-symbol-items";
 pub(crate) const OVER_READ_ITEMS: &str = "eplan-limit-read-items";
 pub(crate) const OVER_SYMBOLS: &str = "eplan-limit-symbols";
 
+/// Why the reader refuses its input: by a key of its own (`eplan-…`, a bound's [`limit_of`]), or in the contract's
+/// words where it names more than a key can: an archive's entry by its name, why the name is refused or that the
+/// archive holds it twice.
+#[derive(Debug)]
+pub enum ReadError {
+    /// A key of the reader.
+    Key(String),
+    /// A refusal in the contract's words.
+    Refused(ew_interop_api::ImportError),
+}
+
+impl From<String> for ReadError {
+    fn from(key: String) -> ReadError {
+        ReadError::Key(key)
+    }
+}
+
+impl From<&str> for ReadError {
+    fn from(key: &str) -> ReadError {
+        ReadError::Key(key.to_owned())
+    }
+}
+
+/// A refusal by a key is that key.
+impl PartialEq<&str> for ReadError {
+    fn eq(&self, key: &&str) -> bool {
+        matches!(self, ReadError::Key(k) if k == key)
+    }
+}
+
 /// The limit a refusal key of this reader names, with its value; `None` for a key of another refusal. The window
 /// words it as the importers' limits are worded ("input exceeds the … limit of …").
 pub fn limit_of(key: &str) -> Option<(ew_interop_api::LimitWhat, u64)> {
@@ -106,8 +136,8 @@ pub struct Pin {
 /// No filesystem extraction, linked-file loading or code execution occurs.
 ///
 /// # Errors
-/// Stable diagnostic key for unsupported, unsafe, malformed or oversized input.
-pub fn read(bytes: &[u8], name: &str) -> Result<Vec<ImportedSymbol>, String> {
+/// Stable diagnostic key for unsupported, unsafe, malformed or oversized input; an archive's entry by its name.
+pub fn read(bytes: &[u8], name: &str) -> Result<Vec<ImportedSymbol>, ReadError> {
     if bytes.len() as u64 > MAX_INPUT {
         return Err(OVER_INPUT.into());
     }

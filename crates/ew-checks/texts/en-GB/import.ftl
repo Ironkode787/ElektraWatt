@@ -480,7 +480,8 @@ import-refused-qet-map-cps-count = symbol-map.csv, line { $line }: { $name } has
 import-refused-qet-map-cps-fewer = symbol-map.csv, line { $line }: { $name } has { $terminals } terminals and “{ $key }” { $count } connection points: name them in `cps`
 import-refused-qet-map-cps-duplicate = symbol-map.csv, line { $line }: the row gives the symbol connection points twice
 import-refused-eplan-archive-method = the archive uses encryption or a compression method this reader does not read
-import-refused-eplan-archive-path = the archive names a member by a path it must not use, or twice
+import-refused-eplan-archive-entry-name = { $name_why }: “{ $name }”
+import-refused-eplan-archive-entry-twice = the archive holds the entry “{ $name }” twice
 import-refused-eplan-binary-part = a part file is not XML text
 import-refused-eplan-archive-damaged = the archive is damaged
 import-refused-eplan-no-part-data = the EDZ holds no *.part.xml part data
@@ -551,6 +552,13 @@ import-word-name_why-absolute = the archive entry name is an absolute path
 import-word-name_why-backslash = the archive entry name contains a backslash
 import-word-name_why-colon = the archive entry name contains “:” (a drive path)
 import-word-name_why-control = the archive entry name contains NUL or a control character
+import-word-name_why-empty-segment = the archive entry name has an empty or “.” segment
+import-word-name_why-too-long = the archive entry name is too long
+import-word-name_why-directory = the archive entry is a folder where a file belongs
+import-word-name_why-file-and-directory = the archive entry name is both a file and the folder of another entry
+import-word-name_why-windows-character = the archive entry name contains a character Windows does not allow in a file name
+import-word-name_why-trailing-dot = a part of the archive entry name ends with a dot or a space
+import-word-name_why-device-name = a part of the archive entry name is a Windows device name (such as CON or NUL)
 
 import-word-end_reason-terminal-id-not-of-element = terminal id does not belong to the element
 

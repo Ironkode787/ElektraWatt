@@ -720,20 +720,31 @@ impl Area<State> {
             Ok(Some("extract")) => {
                 self.dialog = None;
                 let target = path.with_extension("ew");
-                let folder = crate::shell::dir_name(&target);
-                // A folder of that name refuses the extract before anything is written; the messages name no path.
+                // A folder of that name refuses the extract before anything is written; the reason the archive or the
+                // extract gives is said, naming no path.
+                use ew_api::ewz::ExtractError;
+                let nothing = key!("error-extract-ewz");
                 let refused = if target.exists() {
-                    Some(Banner::of(key!("error-extract-exists"), &[&name, &folder]))
+                    Some((nothing, ew_api::extract_refusal(&ExtractError::Exists(target.clone()))))
                 } else {
-                    ew_api::ewz::read_file(&ew_api::OsVfs, &path)
-                        .ok()
-                        .and_then(|archive| ew_api::ewz::extract(&ew_api::OsVfs, &archive, &target).ok())
-                        .is_none()
-                        .then(|| Banner::of(key!("error-extract-ewz"), &[&name]))
+                    match ew_api::ewz::read_file(&ew_api::OsVfs, &path) {
+                        Err(e) => Some((nothing, ew_api::ewz_refusal(&e))),
+                        Ok(archive) => match ew_api::ewz::extract(&ew_api::OsVfs, &archive, &target) {
+                            Ok(()) => None,
+                            // The one extract that leaves its whole folder behind.
+                            Err(e @ ExtractError::NotDurable { .. }) => {
+                                Some((key!("error-extract-not-durable"), ew_api::extract_refusal(&e)))
+                            }
+                            Err(e) => Some((nothing, ew_api::extract_refusal(&e))),
+                        },
+                    }
                 };
                 match refused {
                     None => self.open_dir(&target, false),
-                    Some(banner) => self.fail_banner(banner),
+                    Some((frame, why)) => {
+                        let args = vec![name.as_str().into(), ew_api::TextArg::Text(why)];
+                        self.fail_banner(Banner::refusal(&strings::keyed(frame, args)))
+                    }
                 }
             }
             Ok(Some(_)) => failed(key!("error-bad-param"), &["how"]),

@@ -386,7 +386,13 @@ const PARTS: &str =
     r#"<partsmanagement><part><functiontemplate connectionDesignation="1"/></part></partsmanagement>"#;
 const DEPTH: &str = "input exceeds the XML depth limit of 64";
 const COMPANION: &str = "Keep the SLK file beside its complete .sdb folder, then open it again. A required drawing table is missing.";
-const PATH: &str = "The EPLAN archive has unsafe or duplicate member names.";
+const FOLDER_NAME: &str =
+    "The SLK file names no database folder of its own: a plain folder name ending in .sdb, beside it.";
+
+/// The refusal of a database folder or table that is a link.
+fn link_words(name: &str) -> String {
+    format!("“{name}” is a link: the database of an SLK file is read only as itself, never through a link.")
+}
 
 /// A stored ZIP of `count` copies of `data`, named `parts<n>.xml`.
 fn stored_zip(data: &[u8], count: usize) -> Vec<u8> {
@@ -431,6 +437,36 @@ fn symbol_imports_pass_the_front_door_and_refuse_in_words() {
     assert_eq!(symbols::open(&pxf, "k").unwrap().len(), 1);
 }
 
+/// An EPLAN archive whose entry leads out of it names the entry and why; one that holds an entry twice says so, in a
+/// sentence of its own; both in either language.
+#[test]
+fn an_eplan_archive_names_the_entry_it_refuses() {
+    let patched = |names: &[&str], from: &str, to: &str| {
+        let entries: Vec<_> = (names.iter())
+            .map(|n| (*n, ew_api::zip::Method::Stored, PARTS.as_bytes()))
+            .collect();
+        let mut bytes = ew_api::zip::write(&entries).unwrap();
+        let at: Vec<usize> = (0..bytes.len())
+            .filter(|&i| bytes[i..].starts_with(from.as_bytes()))
+            .collect();
+        assert!(!at.is_empty(), "{from}");
+        for i in at {
+            bytes[i..i + to.len()].copy_from_slice(to.as_bytes());
+        }
+        bytes
+    };
+    let words = |bytes: &[u8]| match symbols::import_eplan(bytes, "a.edz", "k") {
+        Err(symbols::Error::Refused(text)) => ["en-GB", "nl-NL"].map(|l| ew_api::catalogue().text_or_english(&text, l)),
+        other => panic!("{other:?}"),
+    };
+    let [en, nl] = words(&patched(&["aa/x.xml"], "aa/x.xml", "../x.xml"));
+    assert!(en.ends_with("the archive entry name leads out of the archive (“..”): “../x.xml”"), "{en}");
+    assert!(nl.ends_with("de naam van het archiefonderdeel leidt uit het archief (“..”): “../x.xml”"), "{nl}");
+    let [en, nl] = words(&patched(&["parts.xml", "partz.xml"], "partz.xml", "Parts.xml"));
+    assert!(en.ends_with("the archive holds the entry “Parts.xml” twice"), "{en}");
+    assert!(nl.ends_with("het archief bevat het onderdeel “Parts.xml” twee keer"), "{nl}");
+}
+
 /// A link at `at` to `target`, where the system lets a test make one: Windows asks a privilege for a symbolic link,
 /// so a folder falls back to a junction, which it does not.
 fn link(target: &std::path::Path, at: &std::path::Path, dir: bool) -> bool {
@@ -471,18 +507,19 @@ fn slk_reads_only_its_own_tables_beside_it() {
     let tables = dir.join("lib.sdb");
     std::fs::create_dir(&tables).unwrap();
     assert_eq!(words("lib.sdb\n1.2\n"), COMPANION);
-    assert_eq!(words("../lib.sdb\n1.2\n"), PATH);
+    assert_eq!(words("../lib.sdb\n1.2\n"), FOLDER_NAME);
     for name in ew_import_eplan::slk::FILES {
         std::fs::write(tables.join(name), b"").unwrap();
     }
     let real = tables.join("real.eox");
     std::fs::write(&real, b"").unwrap();
     std::fs::remove_file(tables.join("Symbol.eox")).unwrap();
+    // A link is named, the table by its folder.
     if link(&real, &tables.join("Symbol.eox"), false) {
-        assert_eq!(words("lib.sdb\n1.2\n"), PATH);
+        assert_eq!(words("lib.sdb\n1.2\n"), link_words("lib.sdb/Symbol.eox"));
     }
     if link(&tables, &dir.join("other.sdb"), true) {
-        assert_eq!(words("other.sdb\n1.2\n"), PATH);
+        assert_eq!(words("other.sdb\n1.2\n"), link_words("other.sdb"));
     }
 }
 

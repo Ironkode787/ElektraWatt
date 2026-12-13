@@ -61,6 +61,84 @@ impl fmt::Display for ExportEwzError {
 
 impl std::error::Error for ExportEwzError {}
 
+/// Why an `.ewz` is refused, in words: what the reader found, with the entry or the file it names; a name that is no
+/// path an archive may hold is worded as the importers word one (`import-word-name_why-*`).
+pub fn ewz_refusal(e: &ewz::EwzError) -> crate::Text {
+    use ew_interop_api::ArchiveNameWhy as W;
+    use ew_zip::{NameWhy as N, ZipError as Z};
+    use ewz::{EwzError as E, UnportableWhy as U};
+    let name = |why: W, name: &str| {
+        text!(
+            "ewz-entry-name",
+            ew_checks::rules::imp::word_text(why),
+            name.escape_debug().to_string()
+        )
+    };
+    match e {
+        E::Io(_) => text!("ewz-unreadable"),
+        E::TooLarge { .. } => text!(
+            "ewz-too-large",
+            crate::TextArg::Size(ew_zip::ZipLimits::default().max_total_bytes)
+        ),
+        E::Zip(Z::Name { name: n, why }) => name(
+            match why {
+                N::Empty => W::Empty,
+                N::TooLong => W::TooLong,
+                N::Backslash => W::Backslash,
+                N::Colon => W::Colon,
+                N::Control => W::Control,
+                N::Absolute => W::Absolute,
+                N::Directory => W::Directory,
+                N::ParentSegment => W::ParentSegment,
+                N::EmptySegment => W::EmptySegment,
+                N::FileAndDirectory => W::FileAndDirectory,
+            },
+            n,
+        ),
+        E::Unportable { name: n, why } => name(
+            match why {
+                U::Character => W::WindowsCharacter,
+                U::TrailingDot => W::TrailingDot,
+                U::DeviceName => W::DeviceName,
+            },
+            n,
+        ),
+        E::Zip(Z::Duplicate { name }) => text!("ewz-entry-twice", name.clone()),
+        E::Zip(Z::TooLarge | Z::Limit { .. }) => text!("ewz-limit"),
+        E::Zip(Z::Corrupt { name, .. }) => text!("ewz-entry-damaged", name.clone()),
+        E::Zip(Z::Malformed { .. })
+        | E::NoMimetype
+        | E::NoManifest
+        | E::Manifest(_)
+        | E::Stored { .. }
+        | E::Order { .. } => text!("ewz-form"),
+        E::NotProjectFile { path: name } | E::NotListed { name } => {
+            text!("ewz-not-project-file", name.clone())
+        }
+        E::Pending { path } => text!("ewz-pending", path.clone()),
+        E::Hash { path } => text!("ewz-hash", path.clone()),
+        E::Missing { path } => text!("ewz-missing", path.clone()),
+    }
+}
+
+/// Why an extract of an `.ewz` did not happen, in words: the folder or the file it names by its name, never its path.
+/// The one extract that leaves something behind ([`ewz::ExtractError::NotDurable`]) says so.
+pub fn extract_refusal(e: &ewz::ExtractError) -> crate::Text {
+    use ewz::ExtractError as X;
+    let named = |path: &Path| {
+        path.file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default()
+    };
+    match e {
+        X::Exists(p) => text!("ewz-extract-exists", named(p)),
+        X::StagingExists(p) => text!("ewz-extract-staging", named(p)),
+        X::Io { path, .. } => text!("ewz-extract-unwritable", named(path)),
+        X::Verify(p) => text!("ewz-extract-verify", named(p)),
+        X::NotDurable { target, .. } => text!("ewz-extract-not-durable", named(target)),
+    }
+}
+
 impl Session {
     /// Opens the `.ewz` at `path` read-only from memory (see the module documentation). `app_version` names the
     /// program in the store's diagnostics.

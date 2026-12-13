@@ -490,7 +490,8 @@ import-refused-qet-map-cps-fewer = symbol-map.csv, regel { $line }: { $name } he
     }, maar “{ $key }” noemt er { $count }: noem ze alle in `cps`
 import-refused-qet-map-cps-duplicate = symbol-map.csv, regel { $line }: de rij geeft het symbool dubbele aansluitpunten
 import-refused-eplan-archive-method = het archief gebruikt versleuteling of een compressiemethode die deze lezer niet leest
-import-refused-eplan-archive-path = het archief noemt een onderdeel met een pad dat het niet mag gebruiken, of twee keer
+import-refused-eplan-archive-entry-name = { $name_why }: “{ $name }”
+import-refused-eplan-archive-entry-twice = het archief bevat het onderdeel “{ $name }” twee keer
 import-refused-eplan-binary-part = een artikelbestand is geen XML-tekst
 import-refused-eplan-archive-damaged = het archief is beschadigd
 import-refused-eplan-no-part-data = de EDZ bevat geen *.part.xml-artikelgegevens
@@ -561,6 +562,13 @@ import-word-name_why-absolute = de naam van het archiefonderdeel is een absoluut
 import-word-name_why-backslash = de naam van het archiefonderdeel bevat een backslash
 import-word-name_why-colon = de naam van het archiefonderdeel bevat “:” (een pad met een stationsletter)
 import-word-name_why-control = de naam van het archiefonderdeel bevat NUL of een stuurteken
+import-word-name_why-empty-segment = de naam van het archiefonderdeel heeft een leeg deel of een deel “.”
+import-word-name_why-too-long = de naam van het archiefonderdeel is te lang
+import-word-name_why-directory = het archiefonderdeel is een map waar een bestand hoort
+import-word-name_why-file-and-directory = de naam van het archiefonderdeel is zowel een bestand als de map van een ander onderdeel
+import-word-name_why-windows-character = de naam van het archiefonderdeel bevat een teken dat Windows niet toestaat in een bestandsnaam
+import-word-name_why-trailing-dot = een deel van de naam van het archiefonderdeel eindigt op een punt of een spatie
+import-word-name_why-device-name = een deel van de naam van het archiefonderdeel is een apparaatnaam van Windows (zoals CON of NUL)
 
 import-word-end_reason-terminal-id-not-of-element = het klem-ID hoort niet bij het element
 

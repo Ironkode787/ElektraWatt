@@ -234,9 +234,12 @@ fn typed_refusal(value: &Value) -> Option<Error> {
 
 /// A refusal of the EPLAN reader, which refuses by a key: a bound's as the importers' limits are worded, with the
 /// limit and its value; another as this crate's text of that key (`eplan-…`); any other error of the reader as its own
-/// message.
-fn eplan_refusal(e: impl std::fmt::Display) -> Error {
-    let e = e.to_string();
+/// message. An archive's entry it names (by its name, why or twice) is worded as the importers' refusals are.
+fn eplan_refusal(e: impl Into<ew_import_eplan::ReadError>) -> Error {
+    let e = match e.into() {
+        ew_import_eplan::ReadError::Key(key) => key,
+        ew_import_eplan::ReadError::Refused(e) => return refused(e),
+    };
     if let Some((what, value)) = ew_import_eplan::limit_of(&e) {
         return refused(ew_interop_api::ImportError::limit(what, value));
     }
@@ -1458,15 +1461,16 @@ pub fn open(path: &Path, key: &str) -> Result<Vec<SymbolDraft>, Error> {
                 .map(|m| m.file_type().is_symlink())
                 .map_err(|_| Error::Refused(text!("eplan-slk-companion")))
         };
-        let folder = parent.join(directory);
+        let folder = parent.join(&directory);
+        let linked = || Error::Refused(text!("eplan-slk-link", directory.clone()));
         if link(&folder)? {
-            return Err(Error::Refused(text!("eplan-archive-path")));
+            return Err(linked());
         }
         let root = folder
             .canonicalize()
             .map_err(|_| Error::Refused(text!("eplan-slk-companion")))?;
         if root.parent() != Some(parent.as_path()) {
-            return Err(Error::Refused(text!("eplan-archive-path")));
+            return Err(linked());
         }
         let mut files = std::collections::BTreeMap::new();
         let mut hash = Sha256::new();
@@ -1482,7 +1486,7 @@ pub fn open(path: &Path, key: &str) -> Result<Vec<SymbolDraft>, Error> {
                     .parent()
                     != Some(root.as_path())
             {
-                return Err(Error::Refused(text!("eplan-archive-path")));
+                return Err(Error::Refused(text!("eplan-slk-link", format!("{directory}/{name}"))));
             }
             let bytes = read_bounded_file(&file, ew_import_eplan::MAX_FILE)?;
             total += bytes.len() as u64;

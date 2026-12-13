@@ -148,7 +148,7 @@ pub enum EwzError {
         /// The entry.
         name: String,
         /// What is wrong.
-        why: &'static str,
+        why: UnportableWhy,
     },
     /// An entry is neither a file the manifest lists nor a git file.
     NotListed {
@@ -194,7 +194,7 @@ impl fmt::Display for EwzError {
                 write!(f, "the entry `{name}` is not in byte order after `{after}`")
             }
             EwzError::Unportable { name, why } => {
-                write!(f, "the entry name `{name}` is not allowed: {why}")
+                write!(f, "the entry name `{name}` is not allowed: {}", why.english())
             }
             EwzError::NotListed { name } => {
                 write!(f, "the entry `{name}` is not a file the manifest lists")
@@ -227,22 +227,44 @@ fn is_project_file(path: &str) -> bool {
     )
 }
 
+/// Why an entry's name cannot be a path on Windows ([`EwzError::Unportable`]).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum UnportableWhy {
+    /// A segment holds one of the characters `<>"|?*`.
+    Character,
+    /// A segment ends with a dot or a space.
+    TrailingDot,
+    /// A segment is a device name.
+    DeviceName,
+}
+
+impl UnportableWhy {
+    /// What is wrong, in the English of a message that is no window's ([`EwzError`]'s `Display`).
+    pub fn english(self) -> &'static str {
+        match self {
+            UnportableWhy::Character => "a character Windows does not allow in a file name",
+            UnportableWhy::TrailingDot => "a name that ends with a dot or a space",
+            UnportableWhy::DeviceName => "a Windows device name",
+        }
+    }
+}
+
 /// Why `name` cannot be a path on Windows, where the container's own rules let it through: a segment that is a device
 /// name (`CON`, `PRN`, `AUX`, `NUL`, `COM1` … `COM9`, `LPT1` … `LPT9`, any case, before its first `.`), one that ends
 /// with a dot or a space, or one of the characters `<>"|?*`.
-fn unportable(name: &str) -> Option<&'static str> {
+fn unportable(name: &str) -> Option<UnportableWhy> {
     for segment in name.split('/') {
         if segment
             .chars()
             .any(|c| matches!(c, '<' | '>' | '"' | '|' | '?' | '*'))
         {
-            return Some("a character Windows does not allow in a file name");
+            return Some(UnportableWhy::Character);
         }
         if segment.ends_with('.') || segment.ends_with(' ') {
-            return Some("a name that ends with a dot or a space");
+            return Some(UnportableWhy::TrailingDot);
         }
         if ew_format::is_device_name(segment) {
-            return Some("a Windows device name");
+            return Some(UnportableWhy::DeviceName);
         }
     }
     None
@@ -735,22 +757,13 @@ mod tests {
     #[test]
     fn windows_names_are_refused() {
         assert_eq!(unportable("pages/a.jsonl"), None);
-        assert_eq!(unportable("rules/con"), Some("a Windows device name"));
-        assert_eq!(unportable("rules/Com1.txt"), Some("a Windows device name"));
+        assert_eq!(unportable("rules/con"), Some(UnportableWhy::DeviceName));
+        assert_eq!(unportable("rules/Com1.txt"), Some(UnportableWhy::DeviceName));
         assert_eq!(unportable("rules/com0"), None);
         assert_eq!(unportable("rules/console"), None);
-        assert_eq!(
-            unportable("rules/a./b"),
-            Some("a name that ends with a dot or a space")
-        );
-        assert_eq!(
-            unportable("rules/a "),
-            Some("a name that ends with a dot or a space")
-        );
-        assert_eq!(
-            unportable("rules/a?b"),
-            Some("a character Windows does not allow in a file name")
-        );
+        assert_eq!(unportable("rules/a./b"), Some(UnportableWhy::TrailingDot));
+        assert_eq!(unportable("rules/a "), Some(UnportableWhy::TrailingDot));
+        assert_eq!(unportable("rules/a?b"), Some(UnportableWhy::Character));
     }
 
     #[test]

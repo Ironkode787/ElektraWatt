@@ -3,10 +3,18 @@
 
 //! Import boundaries and manufacturer compatibility evidence.
 
-use ew_import_eplan::read;
+use ew_import_eplan::{ReadError, read};
 
 fn zip(name: &str, data: &[u8]) -> Vec<u8> {
     zip_of(&[Entry::stored(name, data)], None)
+}
+
+/// A refusal in the contract's words, as its kind and arguments.
+fn said(e: ReadError) -> String {
+    match e {
+        ReadError::Refused(e) => e.say().to_string(),
+        ReadError::Key(key) => panic!("refused by the key {key}"),
+    }
 }
 
 #[test]
@@ -14,14 +22,22 @@ fn ordinary_zip_crc_paths_and_declared_bombs_are_checked() {
     let xml =
         br#"<partsmanagement><part><functiontemplate connectionDesignation="1"/></part></partsmanagement>"#;
     assert!(read(&zip("parts.xml", xml), "sample.edz").is_ok());
-    assert_eq!(
-        read(&zip("../parts.xml", xml), "sample.edz").unwrap_err(),
-        "eplan-archive-path"
-    );
-    assert_eq!(
-        read(&zip("C:/parts.xml", xml), "sample.edz").unwrap_err(),
-        "eplan-archive-path"
-    );
+    // An entry that is no path the reader takes is named with why.
+    for (name, why) in [
+        ("../parts.xml", "parent-segment"),
+        ("C:/parts.xml", "colon"),
+        ("/parts.xml", "absolute"),
+        ("a/./parts.xml", "empty-segment"),
+        ("a\u{1}.xml", "control"),
+    ] {
+        assert_eq!(
+            said(read(&zip(name, xml), "sample.edz").unwrap_err()),
+            format!(
+                "refused-eplan-archive-entry-name: name_why={why}, name={}",
+                name.escape_debug()
+            ),
+        );
+    }
     let mut bad = zip("parts.xml", xml);
     bad[39] ^= 1;
     assert_eq!(read(&bad, "sample.edz").unwrap_err(), "eplan-archive-invalid");
@@ -138,9 +154,10 @@ fn zip_ratio_overlap_encryption_and_case_duplicates_are_refused() {
         Entry::stored("Parts.xml", PARTS),
         Entry::stored("parts.XML", PARTS),
     ];
+    // An entry given twice is named, apart from a name the reader refuses.
     assert_eq!(
-        read(&zip_of(&twins, None), "a.edz").unwrap_err(),
-        "eplan-archive-path"
+        said(read(&zip_of(&twins, None), "a.edz").unwrap_err()),
+        "refused-eplan-archive-entry-twice: name=parts.XML"
     );
     // The second entry's local header lies inside the first entry's data.
     let inner = zip_of(&[Entry::stored("b.xml", PARTS)], None);
@@ -715,11 +732,14 @@ fn malformed_and_unsupported_inputs_refuse_without_panics() {
             "parts.xml",
             "eplan-xml-invalid",
         ),
-        (&b"<partsmanagement/>"[..], "../escape.xml", "eplan-archive-path"),
         (&b"<other/>"[..], "parts.xml", "eplan-format-unsupported"),
     ] {
         assert_eq!(read(data, name).unwrap_err(), error);
     }
+    assert_eq!(
+        said(read(b"<partsmanagement/>", "../escape.xml").unwrap_err()),
+        "refused-eplan-archive-entry-name: name_why=parent-segment, name=../escape.xml"
+    );
 }
 
 /// External manufacturer files are opt-in local evidence and never repository fixtures.
