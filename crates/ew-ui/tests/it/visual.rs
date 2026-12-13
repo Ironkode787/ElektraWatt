@@ -1112,7 +1112,7 @@ fn the_wizard_shows_each_steps_result_by_clicks_and_keys_and_creates_the_standar
     let steps: [(&str, &str); 8] = [
         (
             "2. Frame and title block",
-            "Schematic pages: QET-compatible A4 landscape, with grid",
+            "Schematic pages: A4 landscape, with grid",
         ),
         (
             "3. Colour profile",
