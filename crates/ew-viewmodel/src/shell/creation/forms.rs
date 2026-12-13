@@ -241,7 +241,7 @@ impl Whole {
             let tube = &current["default_tube"];
             let mm = |v: &Value| {
                 v.as_i64()
-                    .map(|nm| ew_api::output::mm_words(i128::from(nm), false))
+                    .map(|nm| self.tube_mm(nm))
                     .map(Value::String)
             };
             let mut prefill = Map::new();
@@ -333,11 +333,7 @@ impl Whole {
             tube.get("od").and_then(Value::as_i64),
             tube.get("id").and_then(Value::as_i64),
         ) {
-            (Some(od), Some(id)) => Some(format!(
-                "{} × {} mm",
-                ew_api::output::mm_words(i128::from(od), false),
-                ew_api::output::mm_words(i128::from(id), false)
-            )),
+            (Some(od), Some(id)) => Some(format!("{} × {} mm", self.tube_mm(od), self.tube_mm(id))),
             _ => None,
         };
         let material = tube
@@ -647,13 +643,16 @@ impl Whole {
 }
 
 impl Frame {
+    /// A tube's diameter `nm` in millimetres with the project's decimal separator (`4.3`, `4,3`), as its form takes it.
+    fn tube_mm(&self, nm: i64) -> String {
+        let comma = self.project.as_ref().is_some_and(|p| p.session.decimal_comma());
+        ew_api::output::mm_words(i128::from(nm), comma)
+    }
+
     /// The project's default tube as `outer/inner` millimetres (`6/4`); `None` without one.
     pub(super) fn default_tube_mm(&self) -> Option<String> {
         let tube = self.settings_member("fluid")["default_tube"].clone();
-        let mm = |v: &Value| {
-            v.as_i64()
-                .map(|nm| ew_api::output::mm_words(i128::from(nm), false))
-        };
+        let mm = |v: &Value| v.as_i64().map(|nm| self.tube_mm(nm));
         Some(format!("{}/{}", mm(&tube["od"])?, mm(&tube["id"])?))
     }
 

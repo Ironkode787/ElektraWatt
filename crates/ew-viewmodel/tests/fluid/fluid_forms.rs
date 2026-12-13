@@ -72,3 +72,26 @@ fn the_fluid_settings_fields_say_what_they_change() {
         assert!(note.contains("such as"), "{}: {note}", f.name);
     }
 }
+
+/// A tube's diameters read with the project's decimal separator, as every length of the project does: a project that
+/// writes a comma gets 4,3 in the form and in the toast, not 4.3.
+#[test]
+fn the_tube_size_takes_the_projects_decimal_separator() {
+    let tmp = Tmp::new("fluid-settings-comma");
+    let mut s = new_project(&tmp, Mode::Gui);
+    let comma = json!({"member": "languages", "value": {"source": "en-GB", "decimal_separator": "comma"}});
+    done(
+        &mut s,
+        "command.run",
+        json!({"cmd": "project.settings.set", "params": comma}),
+    );
+    done(&mut s, "fluid.settings", json!({}));
+    s.set_form_field("od", "6,5");
+    s.set_form_field("id", "4.3");
+    assert_eq!(s.submit_form(), Outcome::Done);
+    assert!(toast(&s).contains("6,5 × 4,3 mm"), "{}", toast(&s));
+    done(&mut s, "fluid.settings", json!({}));
+    let form = common::form(&s);
+    let value = |n: &str| form.fields.iter().find(|f| f.name == n).unwrap().value.clone();
+    assert_eq!((value("od"), value("id")), ("6,5".to_owned(), "4,3".to_owned()));
+}
