@@ -1174,12 +1174,12 @@ fn a_pending_keyboard_move_is_cancelled_by_delete_and_undo() {
     assert!(s.tool_overlay().is_empty());
 }
 
-/// A numbering scheme whose tags print the anchor cell's column (`-101F1.8`), set on a copy of the sample, so that a
+/// A numbering scheme whose tags print the anchor cell's column (`-101F18`), set on a copy of the sample, so that a
 /// move of an existing device changes its tag (the sample's own page-based tags change neither with a move on
 /// the page nor with a structure box, whose location the displayed tag omits).
 fn column_numbering(s: &mut ShellModel) {
     let numbering = json!({"default": "page-based", "schemes": [
-        {"key": "page-based", "format": "{page}{letter}{counter}.{column}", "rules": []}]});
+        {"key": "page-based", "format": "{page}{letter}{counter}{column}", "rules": []}]});
     done(
         s,
         "command.run",
@@ -1243,7 +1243,7 @@ fn moving_an_existing_device_changes_its_tag_in_the_preview() {
         .collect();
     assert_eq!(changes.len(), 1, "{changes:?}");
     assert!(
-        changes[0].0.starts_with("-101F1.") && changes[0].1.starts_with("-101F1."),
+        changes[0].0.starts_with("-101F1") && changes[0].1.starts_with("-101F1"),
         "{changes:?}"
     );
     assert_ne!(changes[0].0, changes[0].1);

@@ -497,20 +497,31 @@ fn run_checks_ends_pending_and_a_conflict_is_never_pending() {
     );
     assert_eq!(shell.revision(), rev, "nothing committed");
     done(&mut shell, "ui.dismiss", json!({}));
-    // Page 101 renumbered to 150, then section 1's folios narrowed to 100 to 149 (`page.renumber` keeps a folio inside
-    // its section): EW-CORE-021 (conflict), never pending, while the commits make the page the editing page
-    // again (so MSGTEST's finding is pending once more).
+    // Page 101 renumbered to 150 and saved, then section 1's folios narrowed to 100 to 149 in the file, as a merge may
+    // leave them (no command leaves a page outside its section's folios): opened again, EW-CORE-021 (conflict), never
+    // pending, while a commit makes the page the editing page again (so MSGTEST's finding is pending once more).
     let page = common::page_id(&shell, "101");
     done(
         &mut shell,
         "command.run",
-        json!({"cmd": "page.renumber", "params": {"scope": {"pages": [page]}, "start": 150}}),
+        json!({"cmd": "page.renumber", "params": {"scope": {"pages": [page.clone()]}, "start": 150}}),
     );
+    done(&mut shell, "file.save", json!({}));
+    done(&mut shell, "file.close", json!({}));
+    let dir = tmp.sample_copy();
+    let structure = dir.join("structure.jsonl");
+    let text = std::fs::read_to_string(&structure).unwrap();
+    let narrowed = text.replacen(r#""folio_range":[100,199]"#, r#""folio_range":[100,149]"#, 1);
+    assert_ne!(narrowed, text, "section 1's folios");
+    std::fs::write(&structure, narrowed).unwrap();
+    done(&mut shell, "file.open", json!({"dir": dir.to_string_lossy()}));
+    done(&mut shell, "page.goto", json!({"folio": "150"}));
+    done(&mut shell, "messages.show", json!({"on": true}));
     done(
         &mut shell,
         "command.run",
-        json!({"cmd": "fields.set", "params": {"kind": "section", "targets": [{"ref": "section:1"}],
-            "path": "folio_range", "value": [100, 149]}}),
+        json!({"cmd": "fields.set", "params": {"kind": "page", "targets": [page],
+            "path": "description_override", "value": "Supply"}}),
     );
     let conflict = finding(&shell, "EW-CORE-021", "folio 150");
     assert!(

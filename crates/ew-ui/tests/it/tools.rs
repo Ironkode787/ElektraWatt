@@ -1183,7 +1183,7 @@ fn the_chip_of_an_existing_devices_tag_change_stands_above_its_printed_tag() {
     h.set_size(egui::Vec2::new(1920.0, 1080.0));
     settle(&mut h);
     let numbering = json!({"default": "page-based", "schemes": [
-        {"key": "page-based", "format": "{page}{letter}{counter}.{column}", "rules": []}]});
+        {"key": "page-based", "format": "{page}{letter}{counter}{column}", "rules": []}]});
     dispatch(
         &mut h,
         "command.run",
@@ -1222,7 +1222,7 @@ fn the_chip_of_an_existing_devices_tag_change_stands_above_its_printed_tag() {
     assert!(chips.len() >= 2, "{chips:?}");
     assert_eq!(chips[0].0, "Preview of Move", "{chips:?}");
     let (text, frame) = &chips[1];
-    assert!(text.contains("-101F1."), "{chips:?}");
+    assert!(text.contains("-101F1"), "{chips:?}");
     let anchor = drawn_of(&mut h, snap.page_to_sheet(tag_at));
     // By the printed tag text, by the chip rule (one of its four candidates).
     assert!(by_point(*frame, anchor), "{frame:?} by {anchor:?}");
