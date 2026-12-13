@@ -12,6 +12,7 @@ use std::path::Path;
 
 use ew_api::catalog::{CatalogError, ImportInput};
 use ew_api::eplan::{self, FndefMap};
+use ew_api::import::Said;
 use ew_api::library::{LibraryTiers, Registry};
 use ew_api::{Session, SessionOptions};
 use ew_ids::{Id, Uuid};
@@ -504,9 +505,14 @@ fn the_function_definition_table_names_starter_items_and_reads_the_users_rows() 
     )
     .unwrap();
     let e = eplan::fndef_map(Some(&dir.0)).unwrap_err();
-    assert!(
-        e.contains("ew.fn.nothing") && e.contains("starter library"),
-        "{e}"
+    assert_eq!(
+        (e.said_by_default(), e.said("nl-NL")),
+        (
+            "fndef-map.toml, line 1, character 1: “ew.fn.nothing” is no function definition of the starter library"
+                .to_owned(),
+            "fndef-map.toml, regel 1, teken 1: “ew.fn.nothing” is geen functiedefinitie van de starterbibliotheek"
+                .to_owned()
+        )
     );
     std::fs::write(dir.0.join("imports").join(eplan::FNDEF_MAP_FILE), "not a table [").unwrap();
     assert!(eplan::fndef_map(Some(&dir.0)).is_err());

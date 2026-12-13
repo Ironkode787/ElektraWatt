@@ -28,6 +28,7 @@ use crate::catalog::{
     CatalogError, CatalogTarget, Date, ImportError, ImportInput, ImportReport, LibraryImport, Limits,
     PartsImport, ReportEntry, Severity,
 };
+use crate::import::MapFileError;
 use crate::library_ops::{ApiError, UpdatePlan};
 use crate::{Session, library};
 
@@ -42,8 +43,8 @@ const MAX_MAP_BYTES: u64 = 1024 * 1024;
 ///
 /// # Errors
 ///
-/// The text of the problem: the file cannot be read, is above 1 MiB or is not a table of rows.
-pub fn fndef_map(config_dir: Option<&Path>) -> Result<FndefMap, String> {
+/// [`MapFileError`]: the file cannot be read, is above 1 MiB or is not a table of rows ([`fndef_map_file`]).
+pub fn fndef_map(config_dir: Option<&Path>) -> Result<FndefMap, MapFileError> {
     let shipped = FndefMap::shipped();
     let Some(dir) = config_dir else {
         return Ok(shipped);
@@ -71,35 +72,26 @@ fn starter_fndef(reg: &library::Registry, key: &str) -> Option<LibDocument> {
 ///
 /// # Errors
 ///
-/// The text of the problem: the file cannot be read, is above 1 MiB, is not a table of rows or names a function
-/// definition the starter library does not hold.
-pub fn fndef_map_file(path: &Path) -> Result<FndefMap, String> {
+/// [`MapFileError`] at its place: the file cannot be read, is above 1 MiB, is not a table of rows or names a
+/// function definition the starter library does not hold.
+pub fn fndef_map_file(path: &Path) -> Result<FndefMap, MapFileError> {
     let name = path
         .file_name()
         .map_or_else(|| FNDEF_MAP_FILE.to_owned(), |n| n.to_string_lossy().into_owned());
-    let len = std::fs::metadata(path).map_err(|e| format!("{name}: {e}"))?.len();
+    let unreadable = |_| MapFileError::Unreadable { file: name.clone() };
+    let len = std::fs::metadata(path).map_err(unreadable)?.len();
     if len > MAX_MAP_BYTES {
-        return Err(format!(
-            "{name}: larger than {}",
-            ew_l10n::render::size_words(ew_checks::messages::DEFAULT_LANGUAGE, MAX_MAP_BYTES)
-        ));
+        return Err(MapFileError::TooLarge {
+            file: name,
+            limit: MAX_MAP_BYTES,
+        });
     }
-    let text = std::fs::read_to_string(path).map_err(|e| format!("{name}: {e}"))?;
-    let map = FndefMap::shipped()
-        .with_user(&text)
-        .map_err(|e| format!("{name}: {e}"))?;
+    let text = std::fs::read_to_string(path).map_err(unreadable)?;
     // A pin the map gives a function definition the program does not have would name nothing.
     let reg = library::Registry::starter_only();
-    match map
-        .fndef_keys()
-        .into_iter()
-        .find(|k| starter_fndef(&reg, k).is_none())
-    {
-        Some(key) => Err(format!(
-            "{name}: `{key}` is no function definition of the starter library"
-        )),
-        None => Ok(map),
-    }
+    FndefMap::shipped()
+        .with_user(&text, |key| starter_fndef(&reg, key).is_some())
+        .map_err(|error| MapFileError::FndefRows { file: name, error })
 }
 
 /// The key of the user's own parts library, which the window writes EDZ and parts XML into.

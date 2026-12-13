@@ -303,6 +303,27 @@ impl TablesImporter {
     }
 }
 
+/// The refusal of the table `file` that is not one of the dialect ([`table_refusal`]): the limit it exceeds, else the
+/// finding at its line, worded by the program's import texts.
+pub fn csv_refusal(file: &str, e: &CsvError) -> ew_interop_api::ImportError {
+    match table_refusal(e) {
+        Err((what, limit)) => ew_interop_api::ImportError::LimitExceeded {
+            say: ew_interop_api::RefuseSay::LimitOf {
+                limit_what: what,
+                file: ew_interop_api::Datum::from_file(file),
+                limit: limit.into(),
+            }
+            .into(),
+        },
+        Ok((say, line)) => ew_interop_api::ImportError::Said {
+            file: file.to_owned(),
+            row: None,
+            line,
+            say: say.into(),
+        },
+    }
+}
+
 /// What a table that is not one of the dialect says: the finding and its line, or, for a limit the table exceeds, the
 /// limit's name and value (the whole import is refused).
 pub(crate) fn table_refusal(

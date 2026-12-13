@@ -454,7 +454,9 @@ impl Area<State> {
                     })
                 }));
             }
-            let read = eplan::fndef_map(config_dir.as_deref()).and_then(|fndefs| {
+            let read = eplan::fndef_map(config_dir.as_deref())
+                .map_err(|e| e.said(strings::rule_language()))
+                .and_then(|fndefs| {
                 let mut set = at
                     .read_eplan(&input, &fndefs)
                     .map_err(|e| e.said(strings::rule_language()))?;

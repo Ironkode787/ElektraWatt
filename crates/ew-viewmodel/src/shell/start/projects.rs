@@ -745,7 +745,9 @@ impl Area<State> {
     /// refused, in its words.
     fn mapped_library(&self, file: &std::path::Path) -> Result<(StarterLibrary, Vec<ew_api::Text>), String> {
         let (library, note) = self.import_library();
-        let library = library.with_symbol_map_beside(file)?;
+        let library = library
+            .with_symbol_map_beside(file)
+            .map_err(|e| ew_api::import::Said::said(&e, strings::rule_language()))?;
         let rows = library.symbol_map_rows();
         let map = (rows > 0).then(|| {
             strings::keyed(

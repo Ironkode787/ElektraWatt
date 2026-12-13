@@ -10,8 +10,6 @@
 //! import in words before anything is read, and the project importer applies a definition's row
 //! ([`crate::QetProjectImporter::with_map`]).
 
-use std::fmt;
-
 use ew_schema::{ContactKind, FnDef, LibCopy, LibDocument};
 
 use crate::project::builtins::Builtins;
@@ -41,35 +39,71 @@ pub struct MapRow {
     pub xref: String,
 }
 
-/// Why a map is refused: the line, the column when one is at fault, and what is wrong in words.
+/// Why a map is refused: the line, the column at fault, and what is wrong ([`MapWhy`]), which the program words in the
+/// reader's language. It has no `Display`: no English of the reader reaches a person.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct MapError {
     /// The 1-based line; 1 for the header.
     pub line: u32,
     /// The column at fault.
-    pub column: Option<&'static str>,
+    pub column: &'static str,
     /// What is wrong.
-    pub message: String,
+    pub why: MapWhy,
 }
 
-impl fmt::Display for MapError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self.column {
-            Some(c) => write!(
-                f,
-                "{MAP_FILE}, line {}, column `{c}`: {}",
-                self.line, self.message
-            ),
-            None => write!(f, "{MAP_FILE}, line {}: {}", self.line, self.message),
-        }
-    }
+/// What is wrong with a row of the map.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum MapWhy {
+    /// The row names no element definition.
+    NoElement,
+    /// The element `element`, as the row names it, is mapped by the row at line `earlier` already.
+    MappedAlready {
+        /// The element as the row names it.
+        element: String,
+        /// The line of the earlier row.
+        earlier: u32,
+    },
+    /// The row names no function definition.
+    NoFunction,
+    /// No starter function definition has the key `key`.
+    UnknownFunction {
+        /// The key as the row names it.
+        key: String,
+    },
+    /// The function definition `key` is no coil, contact, terminal or interruption point.
+    NotBound {
+        /// Its key.
+        key: String,
+    },
+    /// The function definition `key` has no connection point `cp`; it has `has`.
+    NoCp {
+        /// Its key.
+        key: String,
+        /// The designation the row names.
+        cp: String,
+        /// The designations it has.
+        has: Vec<String>,
+    },
+    /// The connection point `cp` is named twice.
+    CpTwice {
+        /// Its designation.
+        cp: String,
+    },
+    /// The cell `cell` of a text column names no text.
+    NoText {
+        /// The cell as typed.
+        cell: String,
+    },
+    /// What the row binds takes nothing in the column (a coil's `number`).
+    NotTaken {
+        /// What the row binds.
+        kind: BindKind,
+    },
 }
-
-impl std::error::Error for MapError {}
 
 /// What a row binds an element to.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(crate) enum BindKind {
+pub enum BindKind {
     /// A device's main function (contact kind coil).
     Coil,
     /// A contact (NO, NC, change-over): an auxiliary function of its master's device, else a device of its own.
@@ -139,22 +173,18 @@ pub(crate) fn bare_uuid(s: &str) -> Option<String> {
 }
 
 /// The kind of FnDef `def` the map binds, or why it binds none.
-fn kind_of(key: &str, def: &FnDef) -> Result<BindKind, String> {
-    let category = def.category.0.as_str();
-    match (category, &def.contact_kind) {
+fn kind_of(key: &str, def: &FnDef) -> Result<BindKind, MapWhy> {
+    match (def.category.0.as_str(), &def.contact_kind) {
         ("InterruptionPoint", _) => Ok(BindKind::Ip),
         ("Terminal" | "TerminalEarth", _) => Ok(BindKind::Terminal),
         (_, ContactKind::Coil) => Ok(BindKind::Coil),
         (_, ContactKind::No | ContactKind::Nc | ContactKind::Co) => Ok(BindKind::Contact),
-        _ => Err(format!(
-            "`{key}` is a function of the kind {category}: the map binds coils, contacts, terminals and interruption \
-             points"
-        )),
+        _ => Err(MapWhy::NotBound { key: key.to_owned() }),
     }
 }
 
 /// A text column's cell: empty for the kind's default, `label`, `user`, `-` or an information name.
-fn text_ref(cell: &str, default: TextRef) -> Result<TextRef, String> {
+fn text_ref(cell: &str, default: TextRef) -> Result<TextRef, MapWhy> {
     match cell.trim() {
         "" => Ok(default),
         "label" => Ok(TextRef::Label),
@@ -166,9 +196,9 @@ fn text_ref(cell: &str, default: TextRef) -> Result<TextRef, String> {
         {
             Ok(TextRef::Info(name.to_owned()))
         }
-        other => Err(format!(
-            "`{other}` names no text: write `label`, `user`, `-` or the name of an element information"
-        )),
+        other => Err(MapWhy::NoText {
+            cell: other.to_owned(),
+        }),
     }
 }
 
@@ -188,14 +218,14 @@ impl SymbolMap {
         let builtins = Builtins::new(docs);
         let mut out: Vec<Binding> = Vec::with_capacity(rows.len());
         for row in rows {
-            let err = |column: &'static str, message: String| MapError {
+            let err = |column: &'static str, why: MapWhy| MapError {
                 line: row.line,
-                column: Some(column),
-                message,
+                column,
+                why,
             };
             let named = row.element.trim();
             if named.is_empty() {
-                return Err(err("element", "no element definition is named".to_owned()));
+                return Err(err("element", MapWhy::NoElement));
             }
             let element = match bare_uuid(named) {
                 Some(u) => Element::Uuid(u),
@@ -204,18 +234,18 @@ impl SymbolMap {
             if let Some(earlier) = out.iter().find(|b| b.element == element) {
                 return Err(err(
                     "element",
-                    format!("`{named}` is mapped by line {} already", earlier.line),
+                    MapWhy::MappedAlready {
+                        element: named.to_owned(),
+                        earlier: earlier.line,
+                    },
                 ));
             }
             let key = row.function.trim();
             if key.is_empty() {
-                return Err(err("function", "no function definition is named".to_owned()));
+                return Err(err("function", MapWhy::NoFunction));
             }
             let Some(fndef) = builtins.fndef(key) else {
-                return Err(err(
-                    "function",
-                    format!("no starter function definition has the key `{key}`"),
-                ));
+                return Err(err("function", MapWhy::UnknownFunction { key: key.to_owned() }));
             };
             let kind = kind_of(key, &fndef.item).map_err(|m| err("function", m))?;
             let cps = match row.cps.split_whitespace().collect::<Vec<_>>() {
@@ -224,52 +254,45 @@ impl SymbolMap {
                     let mut idx = Vec::with_capacity(list.len());
                     for d in list {
                         let Some(cp) = fndef.item.cps.iter().find(|c| c.designation.as_str() == d) else {
-                            let has: Vec<&str> =
-                                fndef.item.cps.iter().map(|c| c.designation.as_str()).collect();
                             return Err(err(
                                 "cps",
-                                format!(
-                                    "`{key}` has no connection point `{d}` (it has {})",
-                                    has.join(", ")
-                                ),
+                                MapWhy::NoCp {
+                                    key: key.to_owned(),
+                                    cp: d.to_owned(),
+                                    has: fndef.item.cps.iter().map(|c| c.designation.as_str().to_owned()).collect(),
+                                },
                             ));
                         };
                         if idx.contains(&cp.idx) {
-                            return Err(err("cps", format!("connection point `{d}` is named twice")));
+                            return Err(err("cps", MapWhy::CpTwice { cp: d.to_owned() }));
                         }
                         idx.push(cp.idx);
                     }
                     Some(idx)
                 }
             };
-            let unused = |column: &'static str, cell: &str, what: &str| {
+            let unused = |column: &'static str, cell: &str| {
                 if cell.trim().is_empty() {
                     Ok(TextRef::None)
                 } else {
-                    Err(err(column, format!("{what} has no {column} text")))
+                    Err(err(column, MapWhy::NotTaken { kind }))
                 }
-            };
-            let what = match kind {
-                BindKind::Coil => "a coil",
-                BindKind::Contact => "a contact",
-                BindKind::Terminal => "a terminal",
-                BindKind::Ip => "an interruption point",
             };
             let (tag, number, xref) = match kind {
                 BindKind::Coil | BindKind::Contact => (
                     text_ref(&row.tag, TextRef::Label).map_err(|m| err("tag", m))?,
-                    unused("number", &row.number, what)?,
-                    unused("xref", &row.xref, what)?,
+                    unused("number", &row.number)?,
+                    unused("xref", &row.xref)?,
                 ),
                 // A terminal prints its number as its tag.
                 BindKind::Terminal => (
-                    unused("tag", &row.tag, what)?,
+                    unused("tag", &row.tag)?,
                     text_ref(&row.number, TextRef::User).map_err(|m| err("number", m))?,
-                    unused("xref", &row.xref, what)?,
+                    unused("xref", &row.xref)?,
                 ),
                 BindKind::Ip => (
                     text_ref(&row.tag, TextRef::User).map_err(|m| err("tag", m))?,
-                    unused("number", &row.number, what)?,
+                    unused("number", &row.number)?,
                     text_ref(&row.xref, TextRef::Label).map_err(|m| err("xref", m))?,
                 ),
             };
@@ -391,36 +414,50 @@ mod tests {
         assert!(map.binding("embed://import/a/coil2.elmt", None).is_none());
     }
 
+    /// A wrong row is refused with its line, its column and what is wrong, as data the program words.
     #[test]
-    fn a_wrong_row_is_refused_in_words() {
+    fn a_wrong_row_is_refused_at_its_place() {
         let refused = |r: MapRow| {
-            SymbolMap::new(vec![r], starter())
-                .expect_err("refused")
-                .to_string()
+            let e = SymbolMap::new(vec![r], starter()).expect_err("refused");
+            (e.line, e.column, e.why)
         };
-        assert!(refused(row(2, "", "ew.fn.coil", "")).contains("column `element`"));
-        assert!(refused(row(2, "a.elmt", "ew.fn.nowhere", "")).contains("no starter function definition"));
-        assert!(refused(row(2, "a.elmt", "ew.fn.lamp", "")).contains("the map binds coils"));
-        assert!(refused(row(2, "a.elmt", "ew.fn.coil", "A1 X9")).contains("no connection point `X9`"));
-        assert!(refused(row(2, "a.elmt", "ew.fn.coil", "A1 A1")).contains("named twice"));
+        assert_eq!(refused(row(2, "", "ew.fn.coil", "")), (2, "element", MapWhy::NoElement));
+        assert_eq!(
+            refused(row(2, "a.elmt", "ew.fn.nowhere", "")),
+            (2, "function", MapWhy::UnknownFunction { key: "ew.fn.nowhere".into() })
+        );
+        assert_eq!(
+            refused(row(2, "a.elmt", "ew.fn.lamp", "")),
+            (2, "function", MapWhy::NotBound { key: "ew.fn.lamp".into() })
+        );
+        assert!(matches!(
+            refused(row(2, "a.elmt", "ew.fn.coil", "A1 X9")),
+            (2, "cps", MapWhy::NoCp { cp, has, .. }) if cp == "X9" && has.contains(&"A1".to_owned())
+        ));
+        assert_eq!(
+            refused(row(2, "a.elmt", "ew.fn.coil", "A1 A1")),
+            (2, "cps", MapWhy::CpTwice { cp: "A1".into() })
+        );
         let mut r = row(5, "a.elmt", "ew.fn.coil", "");
         r.number = "user".into();
-        assert_eq!(
-            refused(r),
-            "symbol-map.csv, line 5, column `number`: a coil has no number text"
-        );
+        assert_eq!(refused(r), (5, "number", MapWhy::NotTaken { kind: BindKind::Coil }));
+        let mut r = row(6, "a.elmt", "ew.fn.coil", "");
+        r.tag = "a b".into();
+        assert_eq!(refused(r), (6, "tag", MapWhy::NoText { cell: "a b".into() }));
         let twice = SymbolMap::new(
             vec![
                 row(2, "a.elmt", "ew.fn.coil", ""),
                 row(3, "a.elmt", "ew.fn.coil", ""),
             ],
             starter(),
-        );
-        assert!(
-            twice
-                .expect_err("refused")
-                .to_string()
-                .contains("by line 2 already")
+        )
+        .expect_err("refused");
+        assert_eq!(
+            twice.why,
+            MapWhy::MappedAlready {
+                element: "a.elmt".into(),
+                earlier: 2
+            }
         );
     }
 }

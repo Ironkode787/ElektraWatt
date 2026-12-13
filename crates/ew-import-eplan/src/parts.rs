@@ -43,6 +43,44 @@ const MAX_PINS_TOTAL: usize = 262_144;
 // -------------------------------------------------------------------------------------------------------------------
 // The function-definition table
 
+/// Why the user's rows of the function-definition table are refused: what is wrong ([`FndefMapWhy`]) at its 1-based
+/// line and column (a character count), which the program words in the reader's language. It has no `Display`: no
+/// English of the TOML reader reaches a person.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct FndefMapError {
+    /// The line.
+    pub line: u32,
+    /// The column.
+    pub column: u32,
+    /// What is wrong.
+    pub why: FndefMapWhy,
+}
+
+/// What is wrong with the user's rows of the function-definition table.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum FndefMapWhy {
+    /// The text is not TOML.
+    NotToml,
+    /// The TOML is not the table's: a member other than `map`, a row member other than `category`, `group`, `id`,
+    /// `fndef` and `kind`, or a value that is no text.
+    NotRows,
+    /// A row lacks a category, a group, an id or a fndef.
+    RowIncomplete,
+    /// A row names a function definition `key` the program does not have.
+    UnknownFndef(String),
+}
+
+/// The 1-based line and column (in characters) of the byte `at` of `text`.
+fn place(text: &str, at: usize) -> (u32, u32) {
+    let before = text.get(..at).unwrap_or(text);
+    let line = before.matches('\n').count() + 1;
+    let column = before.rsplit('\n').next().map_or(0, |l| l.chars().count()) + 1;
+    (
+        u32::try_from(line).unwrap_or(u32::MAX),
+        u32::try_from(column).unwrap_or(u32::MAX),
+    )
+}
+
 /// One row of `fndef-map.toml`.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -60,7 +98,7 @@ struct Row {
 #[serde(deny_unknown_fields)]
 struct MapFile {
     #[serde(default)]
-    map: Vec<Row>,
+    map: Vec<toml::Spanned<Row>>,
 }
 
 /// EPLAN's function definitions (category, group, id) and the EW function definition each stands for (doc 14 §5.2):
@@ -74,21 +112,35 @@ impl FndefMap {
     /// The table that ships (`data/fndef-map.toml`).
     pub fn shipped() -> FndefMap {
         FndefMap::default()
-            .with_user(include_str!("../data/fndef-map.toml"))
-            .unwrap_or_else(|e| unreachable!("the shipped fndef-map.toml reads: {e}"))
+            .with_user(include_str!("../data/fndef-map.toml"), |_| true)
+            .unwrap_or_else(|e| unreachable!("the shipped fndef-map.toml reads: {e:?}"))
     }
 
-    /// This table with the rows of `toml` over it: a row for a definition that is mapped already replaces it.
+    /// This table with the rows of `toml` over it: a row for a definition that is mapped already replaces it. `known`
+    /// says whether the program has the function definition a row names.
     ///
     /// # Errors
     ///
-    /// The text of the problem: the file is not TOML of the table's shape, or a row names no function definition.
-    pub fn with_user(mut self, toml: &str) -> Result<FndefMap, String> {
-        let file: MapFile = toml::from_str(toml).map_err(|e| e.to_string())?;
-        for r in file.map {
+    /// [`FndefMapError`], at its place: the text is not TOML or not the table's, a row lacks a member, or names a
+    /// function definition `known` does not know.
+    pub fn with_user(mut self, toml: &str, known: impl Fn(&str) -> bool) -> Result<FndefMap, FndefMapError> {
+        let at = |at: usize, why: FndefMapWhy| {
+            let (line, column) = place(toml, at);
+            FndefMapError { line, column, why }
+        };
+        // TOML first, then the table's shape: two refusals a person mends differently.
+        let refused = |e: toml::de::Error, why: FndefMapWhy| at(e.span().map_or(0, |s| s.start), why);
+        toml::from_str::<toml::Table>(toml).map_err(|e| refused(e, FndefMapWhy::NotToml))?;
+        let file: MapFile = toml::from_str(toml).map_err(|e| refused(e, FndefMapWhy::NotRows))?;
+        for row in file.map {
+            let start = row.span().start;
+            let r = row.into_inner();
             let (c, g, i) = (r.category.trim(), r.group.trim(), r.id.trim());
             if c.is_empty() || g.is_empty() || i.is_empty() || r.fndef.trim().is_empty() {
-                return Err("every row needs a category, a group, an id and a fndef".to_owned());
+                return Err(at(start, FndefMapWhy::RowIncomplete));
+            }
+            if !known(r.fndef.trim()) {
+                return Err(at(start, FndefMapWhy::UnknownFndef(r.fndef.trim().to_owned())));
             }
             self.rows.insert(
                 (c.to_owned(), g.to_owned(), i.to_owned()),

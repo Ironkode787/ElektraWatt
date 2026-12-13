@@ -23,7 +23,7 @@ use ew_schema::{LibCopy, LibDocument, Manufacturer, Part, Project};
 
 use crate::csv::{self, TableLimits};
 use crate::emit::{self, Cx};
-use crate::import::table_refusal;
+use crate::import::csv_refusal;
 use crate::library::BuiltinLibrary;
 use crate::schema;
 use crate::table::{Findings, Table};
@@ -110,22 +110,7 @@ fn load(name: &str, file: &str, text: &str, findings: &mut Findings) -> Result<O
             ImportMode::Strict,
             findings,
         )),
-        Err(e) => match table_refusal(&e) {
-            Err((what, limit)) => Err(ImportError::LimitExceeded {
-                say: ew_interop_api::RefuseSay::LimitOf {
-                    limit_what: what,
-                    file: ew_interop_api::Datum::from_file(file),
-                    limit: limit.into(),
-                }
-                .into(),
-            }),
-            Ok((say, line)) => Err(ImportError::Said {
-                file: file.to_owned(),
-                row: None,
-                line,
-                say: say.into(),
-            }),
-        },
+        Err(e) => Err(csv_refusal(file, &e)),
     }
 }
 

@@ -95,11 +95,24 @@ fn a_wrong_row_refuses_the_import_in_words() {
     ) {
         Outcome::Failed { message } => {
             assert!(
-                message.contains("symbol-map.csv, line 2, column `function`"),
+                message.contains("symbol-map.csv, line 2, column “function”: “ew.fn.lamp” is no coil"),
                 "{message}"
             );
-            assert!(message.contains("the map binds coils, contacts"), "{message}");
         }
+        other => panic!("{other:?}"),
+    }
+    // A Dutch window words the place and the reason in Dutch.
+    assert!(ew_viewmodel::strings::set_locale("nl"));
+    let dutch = s.dispatch(
+        "file.import_qet",
+        &json!({ "file": path(&qet), "dir": path(&dir) }),
+    );
+    assert!(ew_viewmodel::strings::set_locale("en"));
+    match dutch {
+        Outcome::Failed { message } => assert!(
+            message.contains("symbol-map.csv, regel 2, kolom “function”: “ew.fn.lamp” is geen spoel"),
+            "{message}"
+        ),
         other => panic!("{other:?}"),
     }
     assert!(!dir.exists(), "nothing is written");

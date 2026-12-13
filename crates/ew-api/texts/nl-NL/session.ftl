@@ -1442,3 +1442,29 @@ catalog-needs-bump = { $count ->
         [one] 1 artikel is gewijzigd onder zijn gepubliceerde versie (geef de import `--bump` om het als de volgende patchversie te schrijven): { $rows }
        *[many] { $n } artikelen zijn gewijzigd onder hun gepubliceerde versie (geef de import `--bump` om ze als de volgende patchversie te schrijven): { $rows }
     }
+
+# Een eigen tabel die een import leest, geweigerd: symbol-map.csv naast een QElectroTech-bestand, fndef-map.toml met de
+# EPLAN-functiedefinities. $p0 het bestand; de plaats erin; wat er mis is.
+map-file-unreadable = { $p0 } kan niet worden gelezen
+map-file-too-large = { $p0 } is groter dan { $p1 }, het meeste dat zo'n tabel mag zijn
+map-file-at = { $p0 }, regel { $p1 }: { $p2 }
+map-file-at-column = { $p0 }, regel { $p1 }, kolom “{ $p2 }”: { $p3 }
+map-file-at-place = { $p0 }, regel { $p1 }, teken { $p2 }: { $p3 }
+symbol-map-unknown-column = de kolom “{ $p0 }” is geen kolom van een symbooltabel, die heeft { $p1 }
+symbol-map-missing-column = de kolom “{ $p0 }” ontbreekt
+symbol-map-no-element = de regel noemt geen elementdefinitie
+symbol-map-mapped-already = “{ $p0 }” is al gekoppeld op regel { $p1 }
+symbol-map-no-function = de regel noemt geen functiedefinitie
+symbol-map-unknown-function = geen functiedefinitie van de starterbibliotheek heeft de sleutel “{ $p0 }”
+symbol-map-not-bound = “{ $p0 }” is geen spoel, contact, klem of onderbrekingspunt, de functies die een symbooltabel koppelt
+symbol-map-no-cp = “{ $p0 }” heeft geen aansluiting “{ $p1 }”; het heeft { $p2 }
+symbol-map-cp-twice = de aansluiting “{ $p0 }” staat er twee keer in
+symbol-map-no-text = “{ $p0 }” noemt geen tekst: schrijf “label”, “user”, “-” of de naam van een elementinformatie
+symbol-map-not-taken-coil = een spoel neemt niets in deze kolom
+symbol-map-not-taken-contact = een contact neemt niets in deze kolom
+symbol-map-not-taken-terminal = een klem neemt niets in deze kolom
+symbol-map-not-taken-ip = een onderbrekingspunt neemt niets in deze kolom
+fndef-map-not-toml = dit is geen TOML
+fndef-map-not-rows = dit is geen tabel van regels: elke regel “[[map]]” heeft een category, een group, een id, een fndef en zo nodig een kind, elk een tekst tussen aanhalingstekens
+fndef-map-row-incomplete = de regel heeft een category, een group, een id en een fndef nodig
+fndef-map-unknown-fndef = “{ $p0 }” is geen functiedefinitie van de starterbibliotheek

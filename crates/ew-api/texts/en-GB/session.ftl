@@ -1470,3 +1470,29 @@ catalog-needs-bump = { $count ->
         [one] 1 part changed under its published version (give the import `--bump` to write it as the next patch version): { $rows }
        *[many] { $n } parts changed under their published version (give the import `--bump` to write them as the next patch version): { $rows }
     }
+
+# A table of the person's own that an import reads, refused: symbol-map.csv beside a QElectroTech file, fndef-map.toml
+# of the EPLAN function definitions. $p0 the file; the place in it; what is wrong.
+map-file-unreadable = { $p0 } cannot be read
+map-file-too-large = { $p0 } is larger than { $p1 }, the most such a table may be
+map-file-at = { $p0 }, line { $p1 }: { $p2 }
+map-file-at-column = { $p0 }, line { $p1 }, column “{ $p2 }”: { $p3 }
+map-file-at-place = { $p0 }, line { $p1 }, character { $p2 }: { $p3 }
+symbol-map-unknown-column = the column “{ $p0 }” is no column of a symbol map, which has { $p1 }
+symbol-map-missing-column = the column “{ $p0 }” is missing
+symbol-map-no-element = the row names no element definition
+symbol-map-mapped-already = “{ $p0 }” is mapped by line { $p1 } already
+symbol-map-no-function = the row names no function definition
+symbol-map-unknown-function = no starter function definition has the key “{ $p0 }”
+symbol-map-not-bound = “{ $p0 }” is no coil, contact, terminal or interruption point, the functions a symbol map binds
+symbol-map-no-cp = “{ $p0 }” has no connection point “{ $p1 }”; it has { $p2 }
+symbol-map-cp-twice = the connection point “{ $p0 }” is named twice
+symbol-map-no-text = “{ $p0 }” names no text: write “label”, “user”, “-” or the name of an element information
+symbol-map-not-taken-coil = a coil takes nothing in this column
+symbol-map-not-taken-contact = a contact takes nothing in this column
+symbol-map-not-taken-terminal = a terminal takes nothing in this column
+symbol-map-not-taken-ip = an interruption point takes nothing in this column
+fndef-map-not-toml = this is not TOML
+fndef-map-not-rows = this is not a table of rows: each “[[map]]” row has a category, a group, an id, a fndef and, if needed, a kind, each a text in quotes
+fndef-map-row-incomplete = the row needs a category, a group, an id and a fndef
+fndef-map-unknown-fndef = “{ $p0 }” is no function definition of the starter library

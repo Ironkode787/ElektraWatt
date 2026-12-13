@@ -340,13 +340,24 @@ fn a_wrong_row_refuses_the_map_in_words() {
         r.expect("refused")
     };
     let e = refused("element,function\ncoil.elmt,ew.fn.motor-3ph\n");
-    assert!(e.starts_with("symbol-map.csv, line 2, column `function`:"), "{e}");
-    assert!(
-        e.contains("the map binds coils, contacts, terminals and interruption points"),
-        "{e}"
+    assert_eq!(
+        (e.said_by_default(), e.said("nl-NL")),
+        (
+            "symbol-map.csv, line 2, column “function”: “ew.fn.motor-3ph” is no coil, contact, terminal or \
+             interruption point, the functions a symbol map binds"
+                .to_owned(),
+            "symbol-map.csv, regel 2, kolom “function”: “ew.fn.motor-3ph” is geen spoel, contact, klem of \
+             onderbrekingspunt, de functies die een symbooltabel koppelt"
+                .to_owned()
+        )
     );
-    assert!(refused("element,kind\n").contains("unknown column `kind`"));
-    assert!(refused("function\new.fn.coil\n").contains("the column `element` is missing"));
+    let e = refused("element,kind\n").said_by_default();
+    assert!(e.starts_with("symbol-map.csv, line 1: the column “kind” is no column"), "{e}");
+    let e = refused("function\new.fn.coil\n").said("nl-NL");
+    assert_eq!(e, "symbol-map.csv, regel 1: de kolom “element” ontbreekt");
+    // A table outside the dialect is refused at its line by the reader's kind, not its English.
+    let e = refused("element,function\n\"coil.elmt,ew.fn.coil\n").said("nl-NL");
+    assert!(e.contains("symbol-map.csv") && !e.contains('`'), "{e}");
     // A row whose connection points do not fit the element refuses the import.
     let file = folder("count", "element,function,cps\ncoil.elmt,ew.fn.coil,A1\n");
     let lib = library().with_symbol_map_beside(&file).expect("the map reads");

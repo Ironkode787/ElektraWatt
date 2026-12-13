@@ -135,7 +135,10 @@ fn an_unmapped_function_definition_gives_generic_pins_until_the_user_maps_it() {
         "ew.fn.blackbox"
     );
     let mine = FndefMap::shipped()
-        .with_user("[[map]]\ncategory = \"99\"\ngroup = \"1\"\nid = \"1\"\nfndef = \"ew.fn.psu-ac-dc\"\n")
+        .with_user(
+            "[[map]]\ncategory = \"99\"\ngroup = \"1\"\nid = \"1\"\nfndef = \"ew.fn.psu-ac-dc\"\n",
+            |_| true,
+        )
         .unwrap();
     let mapped = read_parts(&input("a.xml", xml.as_bytes()), &mine, &Limits::default()).unwrap();
     assert!(!codes(&mapped).contains(&Code::imp(202)));
@@ -145,9 +148,27 @@ fn an_unmapped_function_definition_gives_generic_pins_until_the_user_maps_it() {
     );
     assert!(
         FndefMap::shipped()
-            .with_user("[[map]]\ncategory = \"1\"")
+            .with_user("[[map]]\ncategory = \"1\"", |_| true)
             .is_err()
     );
+}
+
+/// Each refusal of the user's rows is a kind of its own at its line and column, walked over every kind.
+#[test]
+fn the_users_rows_are_refused_by_kind_at_their_place() {
+    use ew_import_eplan::{FndefMapError, FndefMapWhy};
+    let refused = |toml: &str| FndefMap::shipped().with_user(toml, |k| k != "ew.fn.nothing").unwrap_err();
+    let row = |fndef: &str| format!("[[map]]\ncategory = \"1\"\ngroup = \"1\"\nid = \"1\"\nfndef = \"{fndef}\"\n");
+    let kinds = [
+        ("# mine\nnot a table [".to_owned(), FndefMapWhy::NotToml, 2),
+        ("[[map]]\ncategory = 1\ngroup = \"1\"\nid = \"1\"\nfndef = \"x\"\n".to_owned(), FndefMapWhy::NotRows, 2),
+        (format!("{}\n{}", row("ew.fn.coil"), row(" ")), FndefMapWhy::RowIncomplete, 7),
+        (row("ew.fn.nothing"), FndefMapWhy::UnknownFndef("ew.fn.nothing".into()), 1),
+    ];
+    for (toml, why, line) in kinds {
+        let FndefMapError { line: at, why: got, .. } = refused(&toml);
+        assert_eq!((got, at), (why, line), "{toml}");
+    }
 }
 
 /// The pins of a terminal are sorted naturally within their function definition ("10" after "3"); a lettered

@@ -71,6 +71,123 @@ pub trait Said {
     }
 }
 
+/// Why a table of the person's own that an import reads is refused: the symbol map beside a QElectroTech file
+/// (`symbol-map.csv`, doc 14 §4.17) or the rows of the EPLAN function-definition table (`fndef-map.toml`, doc 14 §5.2).
+/// Every variant is worded by a key at its place in the file; no reader's English reaches a person.
+#[derive(Clone, PartialEq, Debug)]
+pub enum MapFileError {
+    /// The file cannot be read.
+    Unreadable {
+        /// The file's name.
+        file: String,
+    },
+    /// The file is larger than such a table may be.
+    TooLarge {
+        /// The file's name.
+        file: String,
+        /// The most it may be, in bytes.
+        limit: u64,
+    },
+    /// The symbol map is not a table of the `ew` CSV dialect: the reader's refusal at its line.
+    Table(ImportError),
+    /// The symbol map has a column no map has.
+    UnknownColumn {
+        /// The column's heading.
+        column: String,
+    },
+    /// The symbol map lacks a column a map needs.
+    MissingColumn {
+        /// The column's heading.
+        column: &'static str,
+    },
+    /// A row of the symbol map is wrong.
+    SymbolRow(ew_import_qet::MapError),
+    /// The rows of the function-definition table are wrong.
+    FndefRows {
+        /// The file's name.
+        file: String,
+        /// What is wrong, at its place.
+        error: ew_import_eplan::FndefMapError,
+    },
+}
+
+impl Said for MapFileError {
+    fn said(&self, lang: &str) -> String {
+        text_in(&self.text(), lang)
+    }
+}
+
+impl MapFileError {
+    /// Its words as a text a window renders in its language.
+    pub fn text(&self) -> crate::Text {
+        use ew_import_eplan::FndefMapWhy as F;
+        use ew_import_qet::{BindKind, MAP_FILE, MapWhy as M};
+        let quoted = |s: &str| format!("“{s}”");
+        match self {
+            MapFileError::Unreadable { file } => text!("map-file-unreadable", file.as_str()),
+            MapFileError::TooLarge { file, limit } => {
+                text!("map-file-too-large", file.as_str(), crate::TextArg::Size(*limit))
+            }
+            MapFileError::Table(e) => ew_checks::rules::imp::refusal_text(e),
+            MapFileError::UnknownColumn { column } => text!(
+                "map-file-at",
+                MAP_FILE,
+                "1",
+                text!(
+                    "symbol-map-unknown-column",
+                    column.as_str(),
+                    ew_import_qet::symbol_map::COLUMNS.map(quoted).join(", ")
+                )
+            ),
+            MapFileError::MissingColumn { column } => text!(
+                "map-file-at",
+                MAP_FILE,
+                "1",
+                text!("symbol-map-missing-column", *column)
+            ),
+            MapFileError::SymbolRow(e) => {
+                let why = match &e.why {
+                    M::NoElement => text!("symbol-map-no-element"),
+                    M::MappedAlready { element, earlier } => {
+                        text!("symbol-map-mapped-already", element.as_str(), earlier.to_string())
+                    }
+                    M::NoFunction => text!("symbol-map-no-function"),
+                    M::UnknownFunction { key } => text!("symbol-map-unknown-function", key.as_str()),
+                    M::NotBound { key } => text!("symbol-map-not-bound", key.as_str()),
+                    M::NoCp { key, cp, has } => text!(
+                        "symbol-map-no-cp",
+                        key.as_str(),
+                        cp.as_str(),
+                        has.iter().map(|d| quoted(d)).collect::<Vec<_>>().join(", ")
+                    ),
+                    M::CpTwice { cp } => text!("symbol-map-cp-twice", cp.as_str()),
+                    M::NoText { cell } => text!("symbol-map-no-text", cell.as_str()),
+                    M::NotTaken { kind: BindKind::Coil } => text!("symbol-map-not-taken-coil"),
+                    M::NotTaken { kind: BindKind::Contact } => text!("symbol-map-not-taken-contact"),
+                    M::NotTaken { kind: BindKind::Terminal } => text!("symbol-map-not-taken-terminal"),
+                    M::NotTaken { kind: BindKind::Ip } => text!("symbol-map-not-taken-ip"),
+                };
+                text!("map-file-at-column", MAP_FILE, e.line.to_string(), e.column, why)
+            }
+            MapFileError::FndefRows { file, error } => {
+                let why = match &error.why {
+                    F::NotToml => text!("fndef-map-not-toml"),
+                    F::NotRows => text!("fndef-map-not-rows"),
+                    F::RowIncomplete => text!("fndef-map-row-incomplete"),
+                    F::UnknownFndef(key) => text!("fndef-map-unknown-fndef", key.as_str()),
+                };
+                text!(
+                    "map-file-at-place",
+                    file.as_str(),
+                    error.line.to_string(),
+                    error.column.to_string(),
+                    why
+                )
+            }
+        }
+    }
+}
+
 // -------------------------------------------------------------------------------------------------------------------
 // The front door
 
@@ -355,38 +472,39 @@ impl StarterLibrary {
     ///
     /// # Errors
     ///
-    /// The refusal in words, naming the file, the line and the column: a file that cannot be read or is larger than a
+    /// [`MapFileError`], naming the file, the line and the column: a file that cannot be read or is larger than a
     /// table may be, a table outside the dialect, a missing `element` or `function` column or an unknown one, and every
     /// wrong row ([`ew_import_qet::SymbolMap::new`]).
-    pub fn with_symbol_map_beside(self, file: &Path) -> Result<StarterLibrary, String> {
+    pub fn with_symbol_map_beside(self, file: &Path) -> Result<StarterLibrary, MapFileError> {
         use ew_import_qet::{MAP_FILE, MapRow, symbol_map::COLUMNS};
         let path = file.parent().unwrap_or_else(|| Path::new(".")).join(MAP_FILE);
         if !path.is_file() {
             return Ok(self);
         }
+        let unreadable = |_| MapFileError::Unreadable {
+            file: MAP_FILE.to_owned(),
+        };
         let limits = ew_import_tables::TableLimits::default();
-        let len = std::fs::metadata(&path)
-            .map_err(|e| format!("{MAP_FILE}: {e}"))?
-            .len();
+        let len = std::fs::metadata(&path).map_err(unreadable)?.len();
         if len > limits.max_file_bytes {
-            return Err(format!(
-                "{MAP_FILE} is larger than {}, the most a table may be",
-                ew_l10n::render::size_words(ew_checks::messages::DEFAULT_LANGUAGE, limits.max_file_bytes)
-            ));
+            return Err(MapFileError::TooLarge {
+                file: MAP_FILE.to_owned(),
+                limit: limits.max_file_bytes,
+            });
         }
-        let text = std::fs::read_to_string(&path).map_err(|e| format!("{MAP_FILE}: {e}"))?;
+        let text = std::fs::read_to_string(&path).map_err(unreadable)?;
         let bytes = text.strip_prefix('\u{feff}').unwrap_or(&text).as_bytes();
-        let table = ew_import_tables::csv::parse(bytes, &limits).map_err(|e| format!("{MAP_FILE}: {e}"))?;
+        let table = ew_import_tables::csv::parse(bytes, &limits)
+            .map_err(|e| MapFileError::Table(ew_import_tables::csv_refusal(MAP_FILE, &e)))?;
         if let Some(unknown) = table.header.iter().find(|h| !COLUMNS.contains(&h.as_str())) {
-            return Err(format!(
-                "{MAP_FILE}, line 1: unknown column `{unknown}` (the columns are {})",
-                COLUMNS.join(", ")
-            ));
+            return Err(MapFileError::UnknownColumn {
+                column: unknown.clone(),
+            });
         }
         let col = |name: &str| table.header.iter().position(|h| h == name);
         for required in ["element", "function"] {
             if col(required).is_none() {
-                return Err(format!("{MAP_FILE}, line 1: the column `{required}` is missing"));
+                return Err(MapFileError::MissingColumn { column: required });
             }
         }
         let cell = |row: usize, name: &str| {
@@ -403,8 +521,7 @@ impl StarterLibrary {
                 xref: cell(r, "xref"),
             })
             .collect();
-        let map =
-            ew_import_qet::SymbolMap::new(rows, self.docs.iter().cloned()).map_err(|e| e.to_string())?;
+        let map = ew_import_qet::SymbolMap::new(rows, self.docs.iter().cloned()).map_err(MapFileError::SymbolRow)?;
         Ok(StarterLibrary { map, ..self })
     }
 

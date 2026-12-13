@@ -447,7 +447,7 @@ fn run_import_qet_batch(a: &ImportQetArgs, dir: &Path, library: &StarterLibrary,
     {
         Ok(l) => l,
         Err(e) => {
-            io.error(e);
+            io.error(e.said_by_default());
             return 2;
         }
     };
@@ -642,7 +642,7 @@ pub(super) fn run_import_qet(a: &ImportQetArgs, io: &mut Io<'_>) -> i32 {
     let library = match library.with_symbol_map_beside(file) {
         Ok(l) => l,
         Err(e) => {
-            io.error(e);
+            io.error(e.said_by_default());
             return 2;
         }
     };

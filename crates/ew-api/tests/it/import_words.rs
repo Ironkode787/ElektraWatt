@@ -846,3 +846,89 @@ fn a_tab_in_a_catalogue_cell_is_refused_with_its_reason_in_both_languages() {
         assert!(nl.iter().any(|w| w == nl_words), "{nl_words} in {nl:#?}");
     }
 }
+
+/// Every refusal of a table of the person's own that an import reads (the symbol map beside a QElectroTech file, the
+/// EPLAN function-definition rows) is worded by keys in both languages: no backtick, no reader's English, the place in
+/// the file in the reader's words. Every kind is walked; the match below fails the build on a kind added to either type
+/// until it is walked too.
+#[test]
+fn every_refusal_of_a_map_file_reads_in_both_languages() {
+    use ew_api::import::MapFileError;
+    use ew_import_eplan::{FndefMapError, FndefMapWhy as F};
+    use ew_import_qet::{BindKind, MapError, MapWhy as M};
+    let rows = [
+        M::NoElement,
+        M::MappedAlready {
+            element: "coil.elmt".into(),
+            earlier: 2,
+        },
+        M::NoFunction,
+        M::UnknownFunction { key: "ew.fn.x".into() },
+        M::NotBound { key: "ew.fn.lamp".into() },
+        M::NoCp {
+            key: "ew.fn.coil".into(),
+            cp: "X9".into(),
+            has: vec!["A1".into(), "A2".into()],
+        },
+        M::CpTwice { cp: "A1".into() },
+        M::NoText { cell: "a b".into() },
+        M::NotTaken { kind: BindKind::Coil },
+        M::NotTaken { kind: BindKind::Contact },
+        M::NotTaken { kind: BindKind::Terminal },
+        M::NotTaken { kind: BindKind::Ip },
+    ];
+    let fndefs = [F::NotToml, F::NotRows, F::RowIncomplete, F::UnknownFndef("ew.fn.x".into())];
+    for w in &rows {
+        match w {
+            M::NoElement
+            | M::MappedAlready { .. }
+            | M::NoFunction
+            | M::UnknownFunction { .. }
+            | M::NotBound { .. }
+            | M::NoCp { .. }
+            | M::CpTwice { .. }
+            | M::NoText { .. }
+            | M::NotTaken { .. } => {}
+        }
+    }
+    for w in &fndefs {
+        match w {
+            F::NotToml | F::NotRows | F::RowIncomplete | F::UnknownFndef(_) => {}
+        }
+    }
+    let csv = ew_import_tables::csv::parse(b"element,function\n\"a\n", &Default::default()).unwrap_err();
+    let mut all = vec![
+        MapFileError::Unreadable { file: "symbol-map.csv".into() },
+        MapFileError::TooLarge {
+            file: "fndef-map.toml".into(),
+            limit: 1 << 20,
+        },
+        MapFileError::Table(ew_import_tables::csv_refusal("symbol-map.csv", &csv)),
+        MapFileError::UnknownColumn { column: "kind".into() },
+        MapFileError::MissingColumn { column: "element" },
+    ];
+    all.extend(rows.into_iter().map(|why| {
+        MapFileError::SymbolRow(MapError {
+            line: 4,
+            column: "tag",
+            why,
+        })
+    }));
+    all.extend(fndefs.into_iter().map(|why| MapFileError::FndefRows {
+        file: "fndef-map.toml".into(),
+        error: FndefMapError {
+            line: 4,
+            column: 3,
+            why,
+        },
+    }));
+    for e in &all {
+        let (en, nl) = (e.said("en-GB"), e.said("nl-NL"));
+        assert!(!en.contains('`') && !nl.contains('`'), "{en} / {nl}");
+        assert_ne!(en, nl, "{e:?}");
+        assert!(!nl.contains("line "), "{nl}");
+        if matches!(e, MapFileError::SymbolRow(_) | MapFileError::FndefRows { .. }) {
+            assert!(en.contains(", line 4, ") && nl.contains(", regel 4, "), "{en} / {nl}");
+        }
+    }
+}

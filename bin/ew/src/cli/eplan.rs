@@ -209,7 +209,7 @@ pub(super) fn run_import_eplan_parts(a: &ImportEplanPartsArgs, io: &mut Io<'_>) 
         Some(path) => match eplan::fndef_map_file(path) {
             Ok(m) => m,
             Err(e) => {
-                io.error(e);
+                io.error(e.said_by_default());
                 return 2;
             }
         },
