@@ -398,7 +398,12 @@ fn preview(ui: &mut Ui, shell: &ShellModel, d: &PrintDialog, events: &mut Vec<Ev
                     .max_rect(rect.shrink(t.space_5))
                     .layout(Layout::top_down(Align::Center)),
             );
-            components::live_line(&mut inner, &strings::format(key!("print-failed"), &[cause]), true);
+            let cause = strings::render(cause);
+            components::live_line(
+                &mut inner,
+                &strings::format(key!("print-failed"), &[&cause]),
+                true,
+            );
             keep_navigation_room(ui);
         }
         _ => {

@@ -282,8 +282,8 @@ pub enum PrintBuild {
     },
     /// No page is chosen: doc 16a §6.17's empty state.
     Empty,
-    /// The build failed, with the cause (no path).
-    Failed(String),
+    /// The build failed, with the cause by key (no path), which the dialog says in the window's language.
+    Failed(ew_api::Text),
 }
 
 /// The print pre-dialog's state.
@@ -816,7 +816,7 @@ impl Area<State> {
                 self.state_mut().print.job = Some((generation, job));
                 PrintBuild::Building
             }
-            Some(Err(_)) => PrintBuild::Failed(strings::text(key!("error-no-thread")).to_owned()),
+            Some(Err(_)) => PrintBuild::Failed(strings::keyed(key!("error-no-thread"), Vec::new())),
             None => PrintBuild::Empty,
         };
         if let Some(d) = self.print_dialog_mut() {
@@ -892,10 +892,11 @@ impl Area<State> {
                 None,
                 Some(strings::keyed(key!("print-pages-error"), Vec::new()).into()),
             ),
-            JobEnd::Done(Err(e)) => (PrintBuild::Failed(e.to_string()), None, None),
-            JobEnd::Failed(cause) => (PrintBuild::Failed(cause), None, None),
+            JobEnd::Done(Err(e)) => (PrintBuild::Failed(ew_api::output::output_refusal(&e)), None, None),
+            // The build's own failures are its `OutputError`s above; a failure of the job itself comes worded.
+            JobEnd::Failed(cause) => (PrintBuild::Failed(ew_api::Text::bare(cause)), None, None),
             JobEnd::Panicked => (
-                PrintBuild::Failed(strings::text(key!("job-cause-internal")).to_owned()),
+                PrintBuild::Failed(strings::keyed(key!("job-cause-internal"), Vec::new())),
                 None,
                 None,
             ),

@@ -310,7 +310,10 @@ impl JobsState {
         rev: u64,
         epoch: u64,
     ) -> std::io::Result<u64> {
-        let produce = move |ctl: &JobCtl| job.run(ctl).map(|e| (e.bytes, (e.pages, e.kinds)));
+        let produce = move |ctl: &JobCtl| match job.run_typed(ctl)? {
+            Ok(e) => Ok((e.bytes, (e.pages, e.kinds))),
+            Err(e) => Err(output_failed(&e)),
+        };
         self.start(JobKind::Pdf, produce, target, name, rev, epoch)
     }
 
@@ -342,7 +345,7 @@ impl JobsState {
         let produce = move |ctl: &JobCtl| match job.run(Some(ctl)) {
             Ok(p) => Ok((p.bytes, (p.paths.len(), Default::default()))),
             Err(ew_api::PackageError::Cancelled) => Err(JobError::Cancelled),
-            Err(e) => Err(JobError::Failed(e.to_string())),
+            Err(e) => Err(JobError::Failed(e.words(strings::rule_language()))),
         };
         self.start(JobKind::Package { draft }, produce, target, name, rev, epoch)
     }
@@ -506,11 +509,11 @@ pub(crate) enum TableFile {
 }
 
 impl TableFile {
-    /// The file's bytes; a workbook the writer refuses fails with the writer's sentence.
+    /// The file's bytes; a workbook the writer refuses fails with its words in the window's language.
     fn encode(self) -> Result<Vec<u8>, JobError> {
         match self {
             TableFile::Xlsx { table, meta } => ew_api::output::xlsx(std::slice::from_ref(&table), &meta)
-                .map_err(|e| JobError::Failed(e.to_string())),
+                .map_err(|e| JobError::Failed(strings::render(&ew_api::output::xlsx_refusal(&e)))),
             TableFile::Csv { table, options } => Ok(ew_api::output::table_csv(&table, &options).into_bytes()),
         }
     }
@@ -579,11 +582,16 @@ fn export_body(
     })
 }
 
-/// The DXF set's job body: the set built ([`DxfExportJob::run`]), the checkpoint `rename`, then its pages and the
+/// The failure of an export job whose export refused: why, in the window's language.
+fn output_failed(e: &ew_api::output::OutputError) -> JobError {
+    JobError::Failed(strings::render(&ew_api::output::output_refusal(e)))
+}
+
+/// The DXF set's job body: the set built ([`DxfExportJob::run_typed`]), the checkpoint `rename`, then its pages and the
 /// pictures they name written into `dir` as a whole; a cancel before it writes nothing, a failure leaves the folder as
 /// it was.
 fn dxf_body(job: DxfExportJob, ctl: &JobCtl, dir: &Path, hooks: &TestHooks) -> Result<ExportDone, JobError> {
-    let set = job.run(ctl)?;
+    let set = job.run_typed(ctl)?.map_err(|e| output_failed(&e))?;
     let files: Vec<(&str, &[u8])> = set
         .files
         .iter()

@@ -65,7 +65,7 @@ impl std::error::Error for ExportEwzError {}
 /// path an archive may hold is worded as the importers word one (`import-word-name_why-*`).
 pub fn ewz_refusal(e: &ewz::EwzError) -> crate::Text {
     use ew_interop_api::ArchiveNameWhy as W;
-    use ew_zip::{NameWhy as N, ZipError as Z};
+    use ew_zip::ZipError as Z;
     use ewz::{EwzError as E, UnportableWhy as U};
     let name = |why: W, name: &str| {
         text!(
@@ -80,21 +80,7 @@ pub fn ewz_refusal(e: &ewz::EwzError) -> crate::Text {
             "ewz-too-large",
             crate::TextArg::Size(ew_zip::ZipLimits::default().max_total_bytes)
         ),
-        E::Zip(Z::Name { name: n, why }) => name(
-            match why {
-                N::Empty => W::Empty,
-                N::TooLong => W::TooLong,
-                N::Backslash => W::Backslash,
-                N::Colon => W::Colon,
-                N::Control => W::Control,
-                N::Absolute => W::Absolute,
-                N::Directory => W::Directory,
-                N::ParentSegment => W::ParentSegment,
-                N::EmptySegment => W::EmptySegment,
-                N::FileAndDirectory => W::FileAndDirectory,
-            },
-            n,
-        ),
+        E::Zip(Z::Name { name: n, why }) => name(crate::output::archive_name_why(*why), n),
         E::Unportable { name: n, why } => name(
             match why {
                 U::Character => W::WindowsCharacter,

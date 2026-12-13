@@ -354,7 +354,7 @@ pub fn print_set_with(q: &Q, options: &PrintOptions, assets: &ExportAssets) -> R
     print_set_hooked(q, options, assets, None, None).map_err(|h| match h {
         Halt::Output(e) => e,
         // Without the job's controller nothing cancels.
-        Halt::Cancelled => OutputError::Selection("the print set was cancelled".to_owned()),
+        Halt::Cancelled => OutputError::Selection(super::SelectionError::Cancelled),
     })
 }
 

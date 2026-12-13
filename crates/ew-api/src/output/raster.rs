@@ -23,7 +23,8 @@ use ew_scene::page::PageScene;
 use ew_units::Nm;
 
 use super::{
-    DrawingFonts, ExportAssets, ExportOptions, OutputError, PageFindingAt, PageSelection, export_pages_with,
+    DrawingFonts, ExportAssets, ExportOptions, OutputError, PageFindingAt, PageSelection, SelectionError,
+    export_pages_with,
 };
 use crate::Session;
 
@@ -107,10 +108,11 @@ pub(super) fn refuse_same_file_names<'a>(
     for label in labels {
         let file = name(label);
         if let Some((first, file)) = seen.get(&file.to_ascii_lowercase()) {
-            return Err(OutputError::Selection(format!(
-                "folios `{first}` and `{label}` would both be written to `{file}`; export them in separate runs \
-                 (`--pages`)"
-            )));
+            return Err(OutputError::Selection(SelectionError::SameFile {
+                first: (*first).to_owned(),
+                second: label.to_owned(),
+                file: file.clone(),
+            }));
         }
         seen.insert(file.to_ascii_lowercase(), (label, file));
     }
@@ -266,8 +268,8 @@ impl Session {
     pub fn render_png(&self, folio: &str, dpi: u32) -> Result<PngExport, OutputError> {
         let q = self.query();
         if q.get::<PageOrder>(()).by_folio(folio).is_none() {
-            return Err(OutputError::Selection(format!(
-                "the page order has no folio `{folio}`"
+            return Err(OutputError::Selection(SelectionError::UnknownFolio(
+                folio.to_owned(),
             )));
         }
         let options = ExportOptions {

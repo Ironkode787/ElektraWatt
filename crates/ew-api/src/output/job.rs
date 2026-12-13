@@ -38,26 +38,39 @@ impl ExportJob {
     /// [`JobError::Cancelled`] at a checkpoint after [`ew_jobs::Job::cancel`]; [`JobError::Failed`] with the
     /// [`OutputError`]'s text (no path) for a selection the page order does not have or pages the writer refuses.
     pub fn run(self, ctl: &JobCtl) -> Result<PdfExport, JobError> {
+        self.run_typed(ctl)?.map_err(|e| JobError::Failed(e.to_string()))
+    }
+
+    /// [`ExportJob::run`] with the export's failure kept as its [`OutputError`], which a window words in its language
+    /// ([`super::output_refusal`]): the outer `Err` is [`JobError::Cancelled`] (or a checkpoint's).
+    ///
+    /// # Errors
+    ///
+    /// [`JobError::Cancelled`] at a checkpoint after [`ew_jobs::Job::cancel`].
+    pub fn run_typed(self, ctl: &JobCtl) -> Result<Result<PdfExport, OutputError>, JobError> {
         let q = Q::new(&self.world.model).with_report_pages(self.reports);
-        let pages = export_pages_hooked(&q, &self.options, &self.assets, Some(ctl)).map_err(|h| match h {
-            Halt::Cancelled => JobError::Cancelled,
-            Halt::Output(e) => JobError::Failed(e.to_string()),
-        })?;
+        let pages = match export_pages_hooked(&q, &self.options, &self.assets, Some(ctl)) {
+            Ok(pages) => pages,
+            Err(Halt::Cancelled) => return Err(JobError::Cancelled),
+            Err(Halt::Output(e)) => return Ok(Err(e)),
+        };
         ctl.report(ew_jobs::Progress {
             done: 0,
             total: 0,
             phase: "writing",
         });
-        let out = ew_export::pdf(&pages.pages, &pages.options, &DrawingFonts, None)
-            .map_err(|e| JobError::Failed(OutputError::Pdf(e).to_string()))?;
+        let out = match ew_export::pdf(&pages.pages, &pages.options, &DrawingFonts, None) {
+            Ok(out) => out,
+            Err(e) => return Ok(Err(OutputError::Pdf(e))),
+        };
         ctl.checkpoint("written")?;
-        Ok(PdfExport {
+        Ok(Ok(PdfExport {
             bytes: out.bytes,
             report: out.report,
             pages: pages.pages.len(),
             findings: pages.findings,
             kinds: pages.kinds,
-        })
+        }))
     }
 }
 
@@ -95,19 +108,22 @@ impl DxfExportJob {
     ///
     /// # Errors
     ///
-    /// [`JobError::Cancelled`] at the checkpoint after [`ew_jobs::Job::cancel`]; [`JobError::Failed`] with the
-    /// [`OutputError`]'s text (no path) for a selection the page order does not have.
-    pub fn run(self, ctl: &JobCtl) -> Result<DxfExport, JobError> {
+    /// [`JobError::Cancelled`] at the checkpoint after [`ew_jobs::Job::cancel`]. The inner `Err` is the
+    /// [`OutputError`] of a selection the page order does not have, which a window words in its language
+    /// ([`super::output_refusal`]).
+    pub fn run_typed(self, ctl: &JobCtl) -> Result<Result<DxfExport, OutputError>, JobError> {
         let q = Q::new(&self.world.model).with_report_pages(self.reports);
         ctl.report(ew_jobs::Progress {
             done: 0,
             total: 0,
             phase: "building",
         });
-        let set = export_dxf_with(&q, &self.options, &Default::default(), false, &self.assets)
-            .map_err(|e| JobError::Failed(e.to_string()))?;
+        let set = match export_dxf_with(&q, &self.options, &Default::default(), false, &self.assets) {
+            Ok(set) => set,
+            Err(e) => return Ok(Err(e)),
+        };
         ctl.checkpoint("written")?;
-        Ok(set)
+        Ok(Ok(set))
     }
 }
 
@@ -202,7 +218,7 @@ impl Session {
     }
 
     /// The DXF set of the current snapshot as a job, made as [`Session::export_job`] is. Run it with
-    /// [`DxfExportJob::run`] on a job's thread.
+    /// [`DxfExportJob::run_typed`] on a job's thread.
     pub fn export_dxf_job(&self, options: &ExportOptions) -> DxfExportJob {
         DxfExportJob {
             world: self.world(),

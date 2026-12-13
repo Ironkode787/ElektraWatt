@@ -320,33 +320,55 @@ pub enum PackageError {
     /// A release package with open errors of the release check: those findings, which a window says in its language
     /// ([`PackageError::words`]).
     Refused(Vec<checks::Finding>),
-    /// A member's export failed, in words.
-    Member(String),
+    /// A member's export failed: why, in words a window says in its language ([`PackageError::words`]), and the
+    /// export's own English, which the command line says.
+    Member {
+        /// Why, by key.
+        why: Text,
+        /// The export's English (its error's `Display`).
+        english: String,
+    },
     /// The job was cancelled.
     Cancelled,
 }
 
 impl PackageError {
     /// Why no package was made, in the language `lang` (a BCP 47 tag), as a window says it: a refusal's count and its
-    /// findings' messages in that language; a member's failure in its export's words. [`Display`](std::fmt::Display)
-    /// is the command line's English.
+    /// findings' messages in that language; a member's failure in that language too. [`Display`](std::fmt::Display)
+    /// is the command line's English: a member's failure in its export's English.
     pub fn words(&self, lang: &str) -> String {
+        let tag: Option<LangTag> = lang.parse().ok();
         match self {
             PackageError::Refused(errors) => {
-                let tag: Option<LangTag> = lang.parse().ok();
                 let head = in_print_language(&counted(key!("package-refused"), errors.len()), tag.as_ref());
                 let messages: Vec<String> = errors.iter().map(|f| checks::render(f, lang)).collect();
                 format!("{head}: {}", messages.join("; "))
             }
-            PackageError::Member(why) => why.clone(),
+            PackageError::Member { why, .. } => in_print_language(why, tag.as_ref()),
             PackageError::Cancelled => "cancelled".to_owned(),
         }
+    }
+
+    /// A member's failure: why in words, and the export's English, `e`.
+    fn member(why: Text, e: &dyn std::fmt::Display) -> PackageError {
+        PackageError::Member {
+            why,
+            english: e.to_string(),
+        }
+    }
+
+    /// A member's failure whose export has no words of its own: its English, `e`, in every language.
+    fn unworded(e: &dyn std::fmt::Display) -> PackageError {
+        PackageError::member(Text::bare(e.to_string()), e)
     }
 }
 
 impl std::fmt::Display for PackageError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&self.words(checks::messages::DEFAULT_LANGUAGE))
+        match self {
+            PackageError::Member { english, .. } => f.write_str(english),
+            _ => f.write_str(&self.words(checks::messages::DEFAULT_LANGUAGE)),
+        }
     }
 }
 
@@ -966,7 +988,9 @@ impl PackageJob {
             let set = print_set_hooked(&q, &options, &s.export_assets(), ctl, mark.as_deref()).map_err(
                 |h| match h {
                     crate::output::Halt::Cancelled => PackageError::Cancelled,
-                    crate::output::Halt::Output(e) => PackageError::Member(e.to_string()),
+                    crate::output::Halt::Output(e) => {
+                        PackageError::member(crate::output::output_refusal(&e), &e)
+                    }
                 },
             )?;
             entries.push(Entry {
@@ -992,7 +1016,7 @@ impl PackageJob {
                 None,
                 &ListFormat::Xlsx(date),
             )
-            .map_err(|e| PackageError::Member(e.to_string()))?;
+            .map_err(|e| PackageError::unworded(&e))?;
             let RowsOutput::Xlsx(bytes) = file.output else {
                 continue;
             };
@@ -1009,7 +1033,7 @@ impl PackageJob {
             checkpoint("labels")?;
             let files = s
                 .label_files(&LabelScope::All, None, Some(plan.date))
-                .map_err(|e| PackageError::Member(e.to_string()))?;
+                .map_err(|e| label_failure(&e))?;
             let folder = PackageMember::Labels.folder(lang.as_ref()).unwrap_or_default();
             labels = files.iter().map(|f| f.count).sum();
             for f in files {
@@ -1034,7 +1058,8 @@ impl PackageJob {
                 dxf: true,
                 date: Some(plan.date),
             };
-            let files = (s.drilling_files(&ask)).map_err(|e| PackageError::Member(e.to_string()))?;
+            let files = (s.drilling_files(&ask))
+                .map_err(|e| PackageError::member(crate::output::pdf_refusal(&e), &e))?;
             let folder = PackageMember::Drilling.folder(lang.as_ref()).unwrap_or_default();
             // Per surface its DXF, then its template, in the surfaces' order.
             for (f, d) in files.into_iter().zip(surfaces.iter().flat_map(|d| [d, d])) {
@@ -1066,8 +1091,7 @@ impl PackageJob {
         {
             checkpoint("rework")?;
             let base = crate::ReworkBase::File(archive.clone());
-            let failed = |e: &dyn std::fmt::Display| PackageError::Member(e.to_string());
-            let rework = s.rework(&base).map_err(|e| failed(&e))?;
+            let rework = s.rework(&base).map_err(|e| PackageError::unworded(&e))?;
             let rows: usize = rework.counts.iter().map(|(_, n)| n).sum();
             let folder = PackageMember::Rework.folder(lang.as_ref()).unwrap_or_default();
             let name = words(&text!("package-rework-file", drawing_stem(&q), since.clone()));
@@ -1076,12 +1100,14 @@ impl PackageJob {
             entries.push(Entry {
                 path,
                 kind: PackageMember::Rework.key(),
-                bytes: s.rework_xlsx(&rework, Some(plan.date)).map_err(|e| failed(&e))?,
+                bytes: s
+                    .rework_xlsx(&rework, Some(plan.date))
+                    .map_err(|e| PackageError::member(crate::output::xlsx_refusal(&e), &e))?,
                 about: words(&counted(key!("package-about-rework"), rows).with("since", since.clone())),
             });
             let files = s
                 .label_files(&LabelScope::Changes(base), None, Some(plan.date))
-                .map_err(|e| failed(&e))?;
+                .map_err(|e| label_failure(&e))?;
             let folder = PackageMember::Labels.folder(lang.as_ref()).unwrap_or_default();
             for f in files {
                 changed += f.count;
@@ -1120,11 +1146,21 @@ impl PackageJob {
             .collect();
         zip.push(("manifest.json", ew_zip::Method::Deflated, manifest.as_bytes()));
         zip.sort_by(|a, b| a.0.cmp(b.0));
-        let bytes = ew_zip::write(&zip).map_err(|e| PackageError::Member(e.to_string()))?;
+        let bytes =
+            ew_zip::write(&zip).map_err(|e| PackageError::member(crate::output::zip_refusal(&e), &e))?;
         Ok(Package {
             paths: zip.iter().map(|(p, _, _)| (*p).to_owned()).collect(),
             bytes,
         })
+    }
+}
+
+/// The label files' failure: a workbook the writer refuses in its words; a rework list that could not be made in its
+/// English (the window words a [`crate::ReworkError`] apart, in Rework list…).
+fn label_failure(e: &crate::LabelError) -> PackageError {
+    match e {
+        crate::LabelError::Xlsx(x) => PackageError::member(crate::output::xlsx_refusal(x), e),
+        crate::LabelError::Rework(_) => PackageError::unworded(e),
     }
 }
 
@@ -1137,7 +1173,7 @@ impl PackageJob {
 ///
 /// [`PackageError::Member`] when the record without them does not read back or the model refuses the row.
 fn without_personal(m: ew_model::Model) -> Result<ew_model::Model, PackageError> {
-    let failed = |e: &dyn std::fmt::Display| PackageError::Member(e.to_string());
+    let failed = |e: &dyn std::fmt::Display| PackageError::unworded(e);
     let before = std::sync::Arc::clone(Q::new(&m).project());
     let mut value = serde_json::to_value(&*before).map_err(|e| failed(&e))?;
     let mut changed = false;

@@ -975,6 +975,27 @@ pdf-page-size = pagina { $p0 } van het bestand heeft geen maat die een PDF kan b
 pdf-date = de datum van het bestand is geen geldige datum
 pdf-duplicate-destination = pagina { $p0 } van het bestand herhaalt het koppelingsdoel van een eerdere pagina
 pdf-writer = het PDF-programma weigerde het bestand: { $p0 }
+output-empty-item = “{ $p0 }” heeft een leeg element: folio's en bereiken worden door komma's gescheiden
+output-empty-section = “{ $p0 }” heeft een leeg element: sectienummers worden door komma's gescheiden
+output-no-section = er is geen sectie { $p0 }; de secties zijn { $p1 }
+output-no-sections = er is geen sectie { $p0 }: het project heeft geen secties
+output-backwards = het bereik “{ $p0 }” loopt achteruit in de paginavolgorde
+output-no-rows = { $p0 } wordt niet afgedrukt: het rapport heeft nog geen rijen
+output-not-a-folio = “{ $p0 }” is geen folio en geen bereik van twee folio's
+output-ambiguous = het bereik “{ $p0 }” kan als meer dan één paar folio's worden gelezen
+output-unknown-folio = geen pagina heeft het folio “{ $p0 }”
+output-same-file = de folio's “{ $p0 }” en “{ $p1 }” zouden allebei naar het bestand “{ $p2 }” worden geschreven
+output-cancelled = de export is geannuleerd
+output-raster = de pagina kon niet als afbeelding worden getekend
+svg-page-size = pagina { $p0 } heeft geen maat die een SVG kan bevatten
+svg-duplicate-file = pagina { $p0 } zou naar “{ $p1 }” worden geschreven, net als een eerdere pagina
+zip-entry-twice = twee van de bestanden erin zouden “{ $p0 }” heten
+zip-too-large = het zou te groot worden voor een ZIP-bestand zonder ZIP64
+zip-not-written = het archief kon niet worden geschreven
+xlsx-too-many-rows = het blad “{ $p0 }” zou { $p1 } rijen hebben, en een blad bevat er hoogstens { $p2 }: exporteer minder rijen, of als CSV
+xlsx-too-many-columns = het blad “{ $p0 }” zou { $p1 } kolommen hebben, en een blad bevat er hoogstens { $p2 }: exporteer minder kolommen, of als CSV
+xlsx-zip = de werkmap kan niet worden geschreven: { $p0 }; exporteer minder rijen, of als CSV
+xlsx-no-base-digest = de tabel “{ $p0 }” heeft kolommen om te bewerken maar geen controlesom van de geëxporteerde cellen; dit is een fout van het programma: meld die, en exporteer intussen als CSV
 package-refused = { $count ->
         [one] 1 fout houdt een vrijgavepakket tegen
        *[many] { $n } fouten houden een vrijgavepakket tegen

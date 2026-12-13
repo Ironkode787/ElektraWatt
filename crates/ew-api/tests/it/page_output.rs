@@ -589,6 +589,140 @@ fn a_section_selection_is_the_sections_pages_with_its_divider() {
     );
 }
 
+/// Every kind of an export's, an archive's and a workbook's failure has a sentence by key in each language: one sample
+/// per kind, walked by matches with no wildcard, so a kind added without a sample does not build. Each sentence is
+/// filled (no argument missing), differs between English and Dutch, and is not the command line's English, which
+/// `Display` keeps.
+#[test]
+fn every_kind_of_failure_of_an_export_reads_in_each_language() {
+    use ew_api::output::{OutputError as O, SelectionError as S, output_refusal, xlsx_refusal, zip_refusal};
+    use ew_export::{PdfError as P, SvgError as V};
+    use ew_reports::xlsx::XlsxError as X;
+    use ew_zip::{NameWhy, ZipError as Z};
+    let outputs = [
+        O::Selection(S::EmptyItem("1,".into())),
+        O::Selection(S::EmptySection("1,".into())),
+        O::Selection(S::NoSection {
+            number: "7".into(),
+            known: vec!["1".into(), "2".into()],
+        }),
+        O::Selection(S::NoSection {
+            number: "7".into(),
+            known: Vec::new(),
+        }),
+        O::Selection(S::Backwards("105-101".into())),
+        O::Selection(S::NoRows("960".into())),
+        O::Selection(S::NotAFolio("nope".into())),
+        O::Selection(S::Ambiguous("1-2-3".into())),
+        O::Selection(S::UnknownFolio("999".into())),
+        O::Selection(S::NoPages),
+        O::Selection(S::SameFile {
+            first: "A1".into(),
+            second: "a1".into(),
+            file: "A1.dxf".into(),
+        }),
+        O::Selection(S::Cancelled),
+        O::Pdf(P::NoPages),
+        O::Pdf(P::PageSize { index: 2 }),
+        O::Pdf(P::Date),
+        O::Pdf(P::DuplicateDestination { index: 1 }),
+        O::Pdf(P::Writer("x".into())),
+        O::Svg(V::NoPages),
+        O::Svg(V::PageSize { index: 2 }),
+        O::Svg(V::DuplicateFile {
+            index: 1,
+            name: "A1.svg".into(),
+        }),
+        O::Raster("x".into()),
+    ];
+    for e in &outputs {
+        match e {
+            O::Selection(
+                S::EmptyItem(_)
+                | S::EmptySection(_)
+                | S::NoSection { .. }
+                | S::Backwards(_)
+                | S::NoRows(_)
+                | S::NotAFolio(_)
+                | S::Ambiguous(_)
+                | S::UnknownFolio(_)
+                | S::NoPages
+                | S::SameFile { .. }
+                | S::Cancelled,
+            )
+            | O::Pdf(P::NoPages | P::PageSize { .. } | P::Date | P::DuplicateDestination { .. } | P::Writer(_))
+            | O::Svg(V::NoPages | V::PageSize { .. } | V::DuplicateFile { .. })
+            | O::Raster(_) => {}
+        }
+    }
+    let zips = [
+        Z::Name {
+            name: "a\\b".into(),
+            why: NameWhy::Backslash,
+        },
+        Z::Duplicate { name: "a.xlsx".into() },
+        Z::TooLarge,
+        Z::Limit {
+            name: None,
+            what: "entries",
+        },
+        Z::Malformed { what: "x".into() },
+        Z::Corrupt {
+            name: "a".into(),
+            what: "x".into(),
+        },
+    ];
+    for e in &zips {
+        match e {
+            Z::Name { .. } | Z::Duplicate { .. } | Z::TooLarge | Z::Limit { .. } | Z::Malformed { .. } | Z::Corrupt { .. } => {}
+        }
+    }
+    let workbooks = [
+        X::TooManyRows("rework".into(), 2_000_000),
+        X::TooManyColumns("rework".into(), 20_000),
+        X::Zip(Z::TooLarge),
+        X::NoBaseDigest("devices".into()),
+    ];
+    for e in &workbooks {
+        match e {
+            X::TooManyRows(..) | X::TooManyColumns(..) | X::Zip(_) | X::NoBaseDigest(_) => {}
+        }
+    }
+    let cat = ew_api::catalogue();
+    let said = outputs
+        .iter()
+        .map(|e| (output_refusal(e), e.to_string()))
+        .chain(zips.iter().map(|e| (zip_refusal(e), e.to_string())))
+        .chain(workbooks.iter().map(|e| (xlsx_refusal(e), e.to_string())));
+    for (text, english) in said {
+        let (en, nl) = (
+            cat.text_or_english(&text, "en-GB"),
+            cat.text_or_english(&text, "nl-NL"),
+        );
+        assert_ne!(en, nl, "{english}");
+        for words in [&en, &nl] {
+            assert_ne!(*words, english);
+            assert!(!words.contains('{') && !words.contains('?'), "{words}");
+        }
+    }
+    // A limit by the one formatter of counts; a folio as typed.
+    let rows = xlsx_refusal(&X::TooManyRows("rework".into(), 2_000_000));
+    assert_eq!(
+        cat.text_or_english(&rows, "nl-NL"),
+        "het blad “rework” zou 2\u{a0}000\u{a0}000 rijen hebben, en een blad bevat er hoogstens 1\u{a0}048\u{a0}576: \
+         exporteer minder rijen, of als CSV"
+    );
+    let same = output_refusal(&O::Selection(S::SameFile {
+        first: "A1".into(),
+        second: "a1".into(),
+        file: "A1.dxf".into(),
+    }));
+    assert_eq!(
+        cat.text_or_english(&same, "en-GB"),
+        "the folios “A1” and “a1” would both be written to the file “A1.dxf”"
+    );
+}
+
 /// Section 1 on A5 with the fit prints the six pages on A5 landscape sheets, each stamped
 /// "scaled 70 %" (min(210/297, 148/210)); each page's content is the export page's list item for
 /// item and its overlay is the stamp alone; read back, every page is 210 × 148 mm and prints its stamp once; the set

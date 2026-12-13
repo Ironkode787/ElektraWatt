@@ -334,7 +334,10 @@ impl Area<State> {
                     .collect())
             }
             Err(ew_api::LabelError::Rework(e)) => Err(super::rework::reason(&e)),
-            Err(e) => Err(strings::format(key!("error-export"), &[&e.to_string()])),
+            Err(ew_api::LabelError::Xlsx(e)) => Err(strings::format(
+                key!("error-export"),
+                &[&strings::render(&ew_api::output::xlsx_refusal(&e))],
+            )),
         };
     }
 
@@ -400,7 +403,12 @@ impl Area<State> {
                     message: super::rework::reason(&e),
                 };
             }
-            Err(e) => return failed(key!("error-export"), &[&e.to_string()]),
+            Err(ew_api::LabelError::Xlsx(e)) => {
+                return failed(
+                    key!("error-export"),
+                    &[&strings::render(&ew_api::output::xlsx_refusal(&e))],
+                );
+            }
         };
         let files: Vec<ew_api::LabelFile> = files.into_iter().filter(|f| wanted.contains(&f.name)).collect();
         if let Err(e) = ew_api::Session::write_label_files(&dir, &files) {

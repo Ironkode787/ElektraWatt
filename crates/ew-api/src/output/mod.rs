@@ -81,6 +81,10 @@ pub(crate) mod properties;
 mod rack;
 // Page rasters and the row exports: their XLSX and CSV presets.
 mod raster;
+// Why an export, an archive or a workbook was not written, in a window's words.
+mod refusal;
+pub(crate) use refusal::archive_name_why;
+pub use refusal::{output_refusal, xlsx_refusal, zip_refusal};
 pub(crate) mod rows;
 // Page digests and the page change status.
 mod revisions;
@@ -362,11 +366,12 @@ pub fn profile_text(value: &serde_json::Value, lang: Option<&LangTag>) -> String
     ew_derive::text_in(&text, lang).to_owned()
 }
 
-/// Why an export did not complete.
+/// Why an export did not complete: [`Display`](fmt::Display) is the command line's English, [`output_refusal`] the
+/// words a window says in its language.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum OutputError {
     /// The page selection names a folio that is not in the page order, a range that runs backwards, or nothing.
-    Selection(String),
+    Selection(SelectionError),
     /// The PDF writer refused the pages.
     Pdf(PdfError),
     /// The SVG writer refused the pages.
@@ -387,6 +392,84 @@ impl fmt::Display for OutputError {
 }
 
 impl std::error::Error for OutputError {}
+
+/// Why the pages of an export could not be chosen ([`OutputError::Selection`]): a folio by its label, a section by its
+/// number, as they were typed.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum SelectionError {
+    /// A `--pages` text with an empty item: the text.
+    EmptyItem(String),
+    /// A `--sections` text with an empty item: the text.
+    EmptySection(String),
+    /// A number no section has: the number, and the numbers of the sections there are.
+    NoSection {
+        /// The number as typed.
+        number: String,
+        /// The sections' numbers, ascending.
+        known: Vec<String>,
+    },
+    /// A range that runs backwards in the page order.
+    Backwards(String),
+    /// The folio of a report page that is not printed: its report has no rows yet.
+    NoRows(String),
+    /// An item that is no folio label and no range of two.
+    NotAFolio(String),
+    /// A range that splits into two folio labels in more than one way.
+    Ambiguous(String),
+    /// A folio label no page has (one page asked for by its label).
+    UnknownFolio(String),
+    /// The selection holds no page.
+    NoPages,
+    /// Two folios that would be written to one file: the first, the second and the file's name.
+    SameFile {
+        /// The first folio in page order.
+        first: String,
+        /// The second.
+        second: String,
+        /// The file both would be written to.
+        file: String,
+    },
+    /// The export was cancelled; only a job's controller cancels, and its callers take the cancel apart.
+    Cancelled,
+}
+
+impl fmt::Display for SelectionError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            SelectionError::EmptyItem(spec) => {
+                write!(
+                    f,
+                    "`{spec}` has an empty item (folio labels and ranges separated by `,`)"
+                )
+            }
+            SelectionError::EmptySection(spec) => {
+                write!(f, "`{spec}` has an empty item (section numbers separated by `,`)")
+            }
+            SelectionError::NoSection { number, known } if known.is_empty() => {
+                write!(f, "no section `{number}` (the project has no sections)")
+            }
+            SelectionError::NoSection { number, known } => {
+                write!(f, "no section `{number}` (the sections are {})", known.join(", "))
+            }
+            SelectionError::Backwards(item) => {
+                write!(f, "the range `{item}` runs backwards in the page order")
+            }
+            SelectionError::NoRows(item) => write!(f, "{item} is not printed: its report has no rows yet"),
+            SelectionError::NotAFolio(item) => {
+                write!(f, "`{item}` is no folio label and no range of two folio labels")
+            }
+            SelectionError::Ambiguous(item) => write!(f, "the range `{item}` is ambiguous"),
+            SelectionError::UnknownFolio(folio) => write!(f, "the page order has no folio `{folio}`"),
+            SelectionError::NoPages => f.write_str("the export has no pages"),
+            SelectionError::SameFile { first, second, file } => write!(
+                f,
+                "folios `{first}` and `{second}` would both be written to `{file}`; export them in separate runs \
+                 (`--pages`)"
+            ),
+            SelectionError::Cancelled => f.write_str("the export was cancelled"),
+        }
+    }
+}
 
 /// Which pages of the page order an export writes (`--pages`, `--sections`).
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
@@ -410,9 +493,7 @@ impl PageSelection {
     pub fn parse(spec: &str) -> Result<PageSelection, OutputError> {
         let items: Vec<String> = spec.split(',').map(|s| s.trim().to_owned()).collect();
         if items.iter().any(String::is_empty) {
-            return Err(OutputError::Selection(format!(
-                "`{spec}` has an empty item (folio labels and ranges separated by `,`)"
-            )));
+            return Err(OutputError::Selection(SelectionError::EmptyItem(spec.to_owned())));
         }
         Ok(PageSelection::Folios(items))
     }
@@ -425,8 +506,8 @@ impl PageSelection {
     pub fn parse_sections(spec: &str) -> Result<PageSelection, OutputError> {
         let items: Vec<String> = spec.split(',').map(|s| s.trim().to_owned()).collect();
         if items.iter().any(String::is_empty) {
-            return Err(OutputError::Selection(format!(
-                "`{spec}` has an empty item (section numbers separated by `,`)"
+            return Err(OutputError::Selection(SelectionError::EmptySection(
+                spec.to_owned(),
             )));
         }
         Ok(PageSelection::Sections(items))
@@ -471,11 +552,9 @@ fn resolve_sections(
             let mut known: Vec<u16> = all.iter().map(|(_, number)| *number).collect();
             known.sort_unstable();
             known.dedup();
-            let known: Vec<String> = known.iter().map(u16::to_string).collect();
-            return Err(OutputError::Selection(if known.is_empty() {
-                format!("no section `{n}` (the project has no sections)")
-            } else {
-                format!("no section `{n}` (the sections are {})", known.join(", "))
+            return Err(OutputError::Selection(SelectionError::NoSection {
+                number: n.clone(),
+                known: known.iter().map(u16::to_string).collect(),
             }));
         }
         wanted.extend(ids);
@@ -506,21 +585,15 @@ fn resolve_folios(order: &PageOrderV, items: &[String]) -> Result<Vec<usize>, Ou
         match splits.as_slice() {
             [(a, b)] if a <= b => picked.extend(*a..=*b),
             [(_, _)] => {
-                return Err(OutputError::Selection(format!(
-                    "the range `{item}` runs backwards in the page order"
-                )));
+                return Err(OutputError::Selection(SelectionError::Backwards(item.clone())));
             }
             [] if order.places.iter().any(|e| e.folio == *item) => {
-                return Err(OutputError::Selection(format!(
-                    "{item} is not printed: its report has no rows yet"
-                )));
+                return Err(OutputError::Selection(SelectionError::NoRows(item.clone())));
             }
             [] => {
-                return Err(OutputError::Selection(format!(
-                    "`{item}` is no folio label and no range of two folio labels"
-                )));
+                return Err(OutputError::Selection(SelectionError::NotAFolio(item.clone())));
             }
-            _ => return Err(OutputError::Selection(format!("the range `{item}` is ambiguous"))),
+            _ => return Err(OutputError::Selection(SelectionError::Ambiguous(item.clone()))),
         }
     }
     Ok(picked.into_iter().collect())
@@ -758,7 +831,7 @@ pub fn export_dxf_with(
     let order = q.get::<PageOrder>(());
     let picked = options.pages.resolve(&order, q.sections())?;
     if picked.is_empty() {
-        return Err(OutputError::Selection("the export has no pages".to_owned()));
+        return Err(OutputError::Selection(SelectionError::NoPages));
     }
     raster::refuse_same_file_names(
         picked.iter().map(|&i| order.entries[i].folio.as_str()),
@@ -1080,7 +1153,7 @@ pub fn export_pages_with(
         Ok(pages) => Ok(pages),
         Err(Halt::Output(e)) => Err(e),
         // Without the job's controller nothing cancels.
-        Err(Halt::Cancelled) => Err(OutputError::Selection("the export was cancelled".to_owned())),
+        Err(Halt::Cancelled) => Err(OutputError::Selection(SelectionError::Cancelled)),
     }
 }
 
@@ -1133,7 +1206,7 @@ pub(crate) fn export_pages_hooked(
             .collect(),
     };
     if picked.is_empty() {
-        return Err(OutputError::Selection("the export has no pages".to_owned()).into());
+        return Err(OutputError::Selection(SelectionError::NoPages).into());
     }
     let total = u32::try_from(picked.len()).unwrap_or(u32::MAX);
     // Phase 1, on this thread through `q`: the memoised layers of every selected page.

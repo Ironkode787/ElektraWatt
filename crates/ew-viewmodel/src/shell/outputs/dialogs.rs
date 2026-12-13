@@ -401,7 +401,7 @@ fn print_lines(model: &Area<State>, d: &PrintDialog, lines: &mut Vec<String>) {
         )),
         PrintBuild::Failed(cause) => lines.push(format!(
             "  preview error: {}",
-            user(&strings::format(key!("print-failed"), &[cause]))
+            user(&strings::format(key!("print-failed"), &[&strings::render(cause)]))
         )),
     }
 }

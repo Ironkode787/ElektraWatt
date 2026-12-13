@@ -1129,7 +1129,7 @@ impl Frame {
                     pages: PageSelection::Folios(vec![folio.clone()]),
                     ..ExportOptions::default()
                 })
-                .map_err(|e| e.to_string());
+                .map_err(|e| strings::render(&ew_api::output::output_refusal(&e)));
             return Some((folio, pages));
         }
         // Check if `base` already has a non-empty page block of `kind`.
@@ -1153,7 +1153,7 @@ impl Frame {
                     pages: PageSelection::Folios(vec![existing_folio.clone()]),
                     ..ExportOptions::default()
                 })
-                .map_err(|e| e.to_string());
+                .map_err(|e| strings::render(&ew_api::output::output_refusal(&e)));
             return Some((existing_folio, pages));
         }
         // Otherwise create a temporary block on a detached copy at a high folio.
@@ -1180,7 +1180,7 @@ impl Frame {
                 screen: !first.printed,
                 ..ExportOptions::default()
             })
-            .map_err(|e| e.to_string());
+            .map_err(|e| strings::render(&ew_api::output::output_refusal(&e)));
         Some((first.folio, pages))
     }
 }

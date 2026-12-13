@@ -171,6 +171,38 @@ fn the_dialog_reads_its_options_and_the_empty_state() {
     s.shutdown();
 }
 
+/// A set that cannot be built (the ticked section has no pages) says why in the preview in the window's language: the
+/// export's words, never its English.
+#[test]
+fn a_set_that_fails_says_why_in_the_windows_language() {
+    for (language, preview) in [
+        (
+            "en",
+            "preview error: The print set could not be built: there is no page to write",
+        ),
+        (
+            "nl",
+            "preview error: De afdrukset kon niet worden opgebouwd: er is geen pagina om te schrijven",
+        ),
+    ] {
+        let tmp = Tmp::new("print-failed");
+        let mut s = tmp.sample_in(ew_viewmodel::shell::Mode::Headless, true, "100");
+        done(&mut s, "view.language", json!({ "value": language }));
+        let create = json!({"cmd": "section.create", "params": {
+            "number": 7, "folio_range": [700, 799], "title": "Spare", "divider": false}});
+        done(&mut s, "command.run", create);
+        done(
+            &mut s,
+            "file.print",
+            json!({"range": "sections", "sections": "7", "wait": true}),
+        );
+        let describe = s.describe();
+        let line = describe.lines().map(str::trim).find(|l| l.starts_with("preview error:"));
+        assert_eq!(line, Some(preview), "{language}");
+        s.shutdown();
+    }
+}
+
 #[test]
 fn the_pages_field_shows_the_parsers_and_the_page_orders_refusal() {
     let tmp = Tmp::new("print-pages");

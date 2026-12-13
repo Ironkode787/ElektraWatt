@@ -1002,6 +1002,31 @@ pdf-page-size = page { $p0 } of the file has no size a PDF can hold
 pdf-date = the date of the file is no valid date
 pdf-duplicate-destination = page { $p0 } of the file repeats the link target of an earlier page
 pdf-writer = the PDF writer refused the file: { $p0 }
+# Why an export wrote nothing: the page selection as it was typed, a folio by its label, a section by its number.
+output-empty-item = “{ $p0 }” has an empty item: folio labels and ranges are separated by commas
+output-empty-section = “{ $p0 }” has an empty item: section numbers are separated by commas
+output-no-section = there is no section { $p0 }; the sections are { $p1 }
+output-no-sections = there is no section { $p0 }: the project has no sections
+output-backwards = the range “{ $p0 }” runs backwards in the page order
+output-no-rows = { $p0 } is not printed: its report has no rows yet
+output-not-a-folio = “{ $p0 }” is no folio label and no range of two folio labels
+output-ambiguous = the range “{ $p0 }” can be read as more than one pair of folio labels
+output-unknown-folio = no page has the folio “{ $p0 }”
+output-same-file = the folios “{ $p0 }” and “{ $p1 }” would both be written to the file “{ $p2 }”
+output-cancelled = the export was cancelled
+output-raster = the page could not be drawn as a picture
+# Why the SVG writer wrote no file; a page by its place in the set.
+svg-page-size = page { $p0 } has no size an SVG can hold
+svg-duplicate-file = page { $p0 } would be written to “{ $p1 }”, as an earlier page is
+# Why an archive (the package, the container of a workbook) was not written.
+zip-entry-twice = two of its files would be named “{ $p0 }”
+zip-too-large = it would be too large for a ZIP file without ZIP64
+zip-not-written = the archive could not be written
+# Why a workbook was not written: a sheet by its name, its rows or columns, and the most a sheet holds.
+xlsx-too-many-rows = the sheet “{ $p0 }” would have { $p1 } rows, and a sheet holds at most { $p2 }: export fewer rows, or as CSV
+xlsx-too-many-columns = the sheet “{ $p0 }” would have { $p1 } columns, and a sheet holds at most { $p2 }: export fewer columns, or as CSV
+xlsx-zip = the workbook cannot be written: { $p0 }; export fewer rows, or as CSV
+xlsx-no-base-digest = the table “{ $p0 }” has columns to edit but no digest of its exported cells; this is a fault of the program: report it, and export as CSV meanwhile
 package-refused = { $count ->
         [one] 1 error stops a release package
        *[many] { $n } errors stop a release package

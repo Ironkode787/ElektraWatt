@@ -246,7 +246,12 @@ impl Area<State> {
         } else {
             match project.session.rework_xlsx(&rework, None) {
                 Ok(b) => b,
-                Err(e) => return failed(key!("error-export"), &[&e.to_string()]),
+                Err(e) => {
+                    return failed(
+                        key!("error-export"),
+                        &[&strings::render(&ew_api::output::xlsx_refusal(&e))],
+                    );
+                }
             }
         };
         let name = path

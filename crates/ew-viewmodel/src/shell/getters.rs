@@ -362,7 +362,7 @@ impl Frame {
     ///
     /// # Errors
     ///
-    /// The export job's message when the folio names no page.
+    /// Why, in the window's language, when the folio names no page.
     pub fn page_content(&self, folio: &str) -> Result<ExportPages, String> {
         let Some(p) = &self.project else {
             return Err(strings::text(key!("reason-no-project")).to_owned());
@@ -376,6 +376,6 @@ impl Frame {
                 screen: true,
                 ..ExportOptions::default()
             })
-            .map_err(|e| e.to_string())
+            .map_err(|e| strings::render(&ew_api::output::output_refusal(&e)))
     }
 }
