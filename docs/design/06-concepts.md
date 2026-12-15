@@ -113,8 +113,8 @@ The Wire tool draws the column "Wire tool creates": a `Wire` on MultiLine pages,
   cannot be edited; the page navigator shows them with a lock badge and opens the section properties on edit. A
   divider prints while its section holds a page that prints; until then it is a place, shown "not printed"
   ([09](09-reports-forms.md) §3.1). A
-  section's folio range, made or changed (`section.create`, `fields.set` of `folio_range` or `number`, Edit
-  section…), never runs backwards, never overlaps another section's, stands in the same order as the section numbers
+  section's folio range, made or changed (`section.create`, `fields.set` of `folio_range`, Edit section…), never
+  runs backwards, never overlaps another section's, stands in the same order as the section numbers
   and holds every page of the section, its lists' first folios too (a page-oriented report block's; a list continued
   as 907.1 keeps its number; one continued on whole folios past the range's end is said by EW-CORE-027), each refused
   in words naming the folio left out. Edit
