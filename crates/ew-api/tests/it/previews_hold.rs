@@ -809,6 +809,32 @@ fn the_page_bar_counts_the_ways_the_replace_preview_counted() {
     assert_eq!(bar, said, "the bar and the preview count the same ways");
 }
 
+/// Every starter terminal made wider moves items of more than one rail (the sample's -101Q1 on rail 1, -201K1 on
+/// another): the layout line moves each along its own rail, "along their rail", where it said "along the rail" as if
+/// they stood on one.
+#[test]
+fn the_items_that_make_room_move_along_their_own_rail() {
+    let mut s = common::sample();
+    let (_, doc) = own_part(&s, "EW-GEN-TRM-1", "OWN-TRM-6.2", |d| {
+        d["mech"]["width"] = json!(6_200_000)
+    });
+    embed(&mut s, vec![doc]);
+    let from = held(&s, "EW-GEN-TRM-1");
+    let devices: Vec<Uuid> = s.part_users(from).into_iter().map(|(d, _)| d).collect();
+    let target = PartTarget::Devices {
+        devices,
+        mode: AssignMode::Replace { from, added: None },
+    };
+    let plan = s
+        .replace_plan(&target, &PartPick::Held(held(&s, "OWN-TRM-6.2")), false)
+        .unwrap();
+    let said: Vec<String> = plan.layout.iter().map(ew_api::Text::english).collect();
+    assert!(
+        said.iter().any(|l| l.contains("-101Q1") && l.contains("-201K1") && l.ends_with("along their rail, to make room.")),
+        "{said:?}"
+    );
+}
+
 /// Two breakers on -102F1's rail (given its part first), side by side or with an item between that keeps its part
 /// (`apart`), both replaced by a wider part of his own, which the rail has room for on either alone and not on both:
 /// where the rail cannot make room is said for the two together, and what stands after names no layout finding the
