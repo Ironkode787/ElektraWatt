@@ -141,3 +141,66 @@ fn an_untouched_card_s_box_saves_nothing_and_a_placed_pin_lays_it_out() {
     done(&mut s, "parts.save", json!({}));
     assert_ne!(s.revision(), rev, "the project's copy takes the layout");
 }
+
+/// A card of 32 inputs whose own box is arranged in one row, wider than a page's drawing area (doc 10 §3.6): placed,
+/// it is drawn in shares of eight as a card, the first here and each further share on a page of its own after this
+/// one, and the hint says so before the click.
+#[test]
+fn a_card_whose_own_box_is_wider_than_the_page_is_drawn_in_shares() {
+    let tmp = Tmp::new("device-box-card-wide");
+    let mut s = new_project(&tmp);
+    done(&mut s, "parts.new", json!({"start": "module"}));
+    for (field, value) in [
+        ("manufacturer", "Example"),
+        ("part_number", "DI-32"),
+        ("plc.kind", "di"),
+        ("plc.count", "32"),
+        ("plc.pin_of", "{n+1}"),
+    ] {
+        done(&mut s, "parts.field", json!({"field": field, "value": value}));
+    }
+    done(&mut s, "parts.save", json!({}));
+    done(&mut s, "parts.draw", json!({"what": "box"}));
+    let first = pins(&s).into_iter().next().expect("a channel's pin");
+    done(
+        &mut s,
+        "part.pin",
+        json!({"pin": first.0, "side": "left", "at": 8}),
+    );
+    done(&mut s, "parts.save", json!({}));
+    done(&mut s, "parts.save", json!({}));
+    let saved = &s
+        .parts_place()
+        .and_then(|p| p.sheet.as_ref())
+        .expect("the part")
+        .sheet;
+    assert!(saved.box_.is_some(), "the part lays its box out");
+    let (copy, template) = (saved.copy, saved.main_entry());
+    done(&mut s, "parts.back", json!({}));
+    let folios = |s: &ShellModel| -> Vec<String> { s.page_rows().iter().map(|r| r.folio.clone()).collect() };
+    let pages = folios(&s);
+    done(
+        &mut s,
+        "tool.black_box",
+        json!({"part": copy.to_string(), "template": template}),
+    );
+    let at = grid_point(&s, (20, 20));
+    cursor(&mut s, at);
+    let hint = ew_viewmodel::command_bar::hud(&s).prompt;
+    assert!(
+        hint.contains("Its own box is wider than this page's drawing area: drawn as 4 boxes of 8.")
+            && hint.contains("on 3 new pages after"),
+        "{hint}"
+    );
+    done(&mut s, "canvas.activate", json!({}));
+    let made = folios(&s).into_iter().filter(|f| !pages.contains(f)).count();
+    assert_eq!(made, 3, "a page for each further share");
+    let t = tables(&s);
+    let b = t
+        .reps
+        .iter()
+        .find_map(|r| r.black_box.clone())
+        .expect("the card's box");
+    let up = b.cps.iter().filter(|c| c.2 == Dir::Up).count();
+    assert_eq!(up, 8, "the first share of eight here: {b:?}");
+}

@@ -1,0 +1,223 @@
+// SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! A card wider than a page goes on over pages of its own (doc 10 §3.6): a share of each row a page, the inputs' at
+//! the foot and the outputs' at the head; Draw on a page puts the other cards and the first share on its page and the
+//! rest after it; a card drawn in part is finished by "Draw the rest on pages of their own" after its last page.
+
+use crate::common::{Tmp, done, page_id, tables};
+use ew_viewmodel::area::StationTab;
+use ew_viewmodel::ew_api::output::Uuid;
+use ew_viewmodel::shell::{Mode, ShellModel};
+use serde_json::{Value, json};
+
+/// Makes the card of one's own `number` in Parts with the PLC fields `fields`.
+fn own_card(s: &mut ShellModel, number: &str, fields: &[(&str, &str)]) {
+    done(s, "parts.open", json!({}));
+    done(s, "parts.new", json!({"start": "module"}));
+    let named = [("manufacturer", "Walk"), ("part_number", number), ("plc.l_plus", "L+"), ("plc.m", "M")];
+    for (f, v) in named.iter().chain(fields) {
+        done(s, "parts.field", json!({"field": f, "value": v}));
+    }
+    done(s, "parts.save", json!({}));
+    done(s, "parts.back", json!({}));
+}
+
+/// A station of the starter CPU with the cards `cards` in its slots, made in the sample opened on 104: the station.
+fn station(s: &mut ShellModel, cards: &[&str]) -> Uuid {
+    done(s, "plc.new_station", json!({}));
+    done(s, "plc.rack_set", json!({"head": "EW-GEN-CPU-1"}));
+    done(s, "plc.rack_create", json!({}));
+    for part in cards {
+        done(s, "plc.rack_add", json!({"part": part}));
+    }
+    s.station_tab().and_then(|t| t.station).expect("the station")
+}
+
+/// The schematic pages: folio and title.
+fn schematic(s: &ShellModel) -> Vec<(String, String)> {
+    (s.page_rows().iter())
+        .filter(|r| r.kind.is_schematic())
+        .map(|r| (r.folio.clone(), r.title.clone()))
+        .collect()
+}
+
+/// The card of part `number` in `station`.
+fn card_of(s: &ShellModel, station: Uuid, number: &str) -> Uuid {
+    let view = s.rack_view(station).expect("the rack");
+    (view.rows.iter())
+        .find(|r| r.part_number == number)
+        .and_then(|r| r.module)
+        .expect("the card")
+}
+
+/// The boxes of `card` on page `folio`: each its top edge and the directions of its pins (`Up`, `Down`, `Left`).
+fn boxes_on(s: &mut ShellModel, folio: &str, card: Uuid) -> Vec<(i64, Vec<String>)> {
+    done(s, "page.goto", json!({"folio": folio}));
+    let t = tables(s);
+    let mut out: Vec<(i64, Vec<String>)> = (t.reps.iter())
+        .filter(|r| r.device == Some(card) && r.black_box.is_some())
+        .map(|r| {
+            let dirs = (t.cps.iter())
+                .filter(|c| c.rep == r.id)
+                .map(|c| format!("{:?}", c.dir.expect("a pin's direction")))
+                .collect();
+            (r.pos.1, dirs)
+        })
+        .collect();
+    out.sort();
+    out
+}
+
+/// A card of 16 inputs and 16 outputs drawn on pages of its own: two pages, each with an input share of eight at the
+/// foot and an output share of eight at the head, titled by both shares' channels.
+#[test]
+fn a_card_of_inputs_and_outputs_holds_a_share_of_each_on_every_page() {
+    let tmp = Tmp::new("card-over-pages-two-kinds");
+    let mut s = tmp.sample_in(Mode::Headless, true, "104");
+    own_card(
+        &mut s,
+        "DIO-32",
+        &[
+            ("plc.kind", "di"),
+            ("plc.count", "16"),
+            ("plc.kind2", "do"),
+            ("plc.count2", "16"),
+            ("plc.pin_of", "{n+1}"),
+        ],
+    );
+    let before = schematic(&s);
+    let station = station(&mut s, &["DIO-32"]);
+    let card = card_of(&s, station, "DIO-32");
+    done(&mut s, "plc.rack_next", json!({"step": "draw"}));
+    let new: Vec<(String, String)> = schematic(&s).into_iter().filter(|p| !before.contains(p)).collect();
+    assert_eq!(new.len(), 2, "a page for each pair of shares: {new:?}");
+    for (folio, title) in &new {
+        assert_eq!(title.matches('\u{2013}').count(), 2, "both shares' channels: {title}");
+        let boxes = boxes_on(&mut s, folio, card);
+        let count = |b: &(i64, Vec<String>), d: &str| b.1.iter().filter(|x| *x == d).count();
+        assert!(
+            matches!(boxes.as_slice(), [head, foot] if count(head, "Down") == 8 && count(foot, "Up") == 8
+                && count(head, "Up") == 0 && count(foot, "Down") == 0),
+            "{folio}: the outputs' share at the head, the inputs' at the foot: {boxes:?}"
+        );
+    }
+}
+
+/// Draw on a page… on a new page with a small card and a card of 32 inputs: the small card and the first share of
+/// eight on that page, the three further shares each on a page of its own after it.
+#[test]
+fn draw_on_a_page_puts_the_rest_of_a_wide_card_on_pages_after_it() {
+    let tmp = Tmp::new("card-over-pages-draw-on-page");
+    let mut s = tmp.sample_in(Mode::Headless, true, "104");
+    own_card(&mut s, "WIDE-32", &[("plc.kind", "di"), ("plc.count", "32")]);
+    let before = schematic(&s);
+    let station = station(&mut s, &["EW-GEN-DI-1", "WIDE-32"]);
+    let (small, wide) = (card_of(&s, station, "EW-GEN-DI-1"), card_of(&s, station, "WIDE-32"));
+    done(&mut s, "plc.rack_next", json!({"step": "draw", "folio": "new"}));
+    let new: Vec<String> = (schematic(&s).into_iter())
+        .filter(|p| !before.contains(p))
+        .map(|(f, _)| f)
+        .collect();
+    assert_eq!(new.len(), 4, "the page and three after it: {new:?}");
+    assert_eq!(boxes_on(&mut s, &new[0], small).len(), 1, "the small card on the page");
+    for folio in &new {
+        let boxes = boxes_on(&mut s, folio, wide);
+        let pins = boxes.iter().flat_map(|b| &b.1).filter(|d| *d == "Up").count();
+        assert_eq!((boxes.len(), pins), (1, 8), "{folio}: one share of eight");
+    }
+}
+
+/// A card whose share's page was deleted is drawn in part: its line under To do and its PLC tree row offer "Draw the
+/// rest on pages of their own", which draws the channels no page draws on a new page after the card's last page, in
+/// one undo step.
+#[test]
+fn the_rest_of_a_card_drawn_in_part_goes_after_its_last_page() {
+    let tmp = Tmp::new("card-over-pages-rest");
+    let mut s = tmp.sample_in(Mode::Headless, true, "104");
+    own_card(&mut s, "WIDE-32", &[("plc.kind", "di"), ("plc.count", "32")]);
+    let before = schematic(&s);
+    let station = station(&mut s, &["WIDE-32"]);
+    let card = card_of(&s, station, "WIDE-32");
+    done(&mut s, "plc.rack_next", json!({"step": "draw"}));
+    let new: Vec<String> = (schematic(&s).into_iter())
+        .filter(|p| !before.contains(p))
+        .map(|(f, _)| f)
+        .collect();
+    let page = page_id(&s, &new[1]);
+    done(
+        &mut s,
+        "command.run",
+        json!({"cmd": "page.delete", "params": {"pages": [page]}}),
+    );
+    let tab = StationTab {
+        station: Some(station),
+        ..StationTab::default()
+    };
+    let todo = format!("{:?}", s.station_shown_of(&tab).expect("the view").todo);
+    assert!(
+        todo.contains("Some channels of ") && todo.contains("plc.card_rest"),
+        "its line under To do offers the rest: {todo}"
+    );
+    let pages = schematic(&s);
+    done(&mut s, "plc.card_rest", json!({"card": card.to_string()}));
+    let made: Vec<(String, String)> = schematic(&s).into_iter().filter(|p| !pages.contains(p)).collect();
+    assert_eq!(made.len(), 1, "one page for the one share: {made:?}");
+    let last = &new[3];
+    let order: Vec<String> = schematic(&s).into_iter().map(|(f, _)| f).collect();
+    let at = |f: &str| order.iter().position(|x| x == f);
+    assert!(at(&made[0].0) > at(last), "after the card's last page: {order:?}");
+    assert!(made[0].1.starts_with("PLC 32 DI "), "{made:?}");
+    let todo = format!("{:?}", s.station_shown_of(&tab).expect("the view").todo);
+    assert!(!todo.contains("Some channels of "), "nothing waits: {todo}");
+    done(&mut s, "edit.undo", Value::Null);
+    assert_eq!(schematic(&s), pages, "one undo takes the page back");
+}
+
+/// Move to page of a card that goes on over pages of its own moves what its first page draws; its further shares stay
+/// on their pages.
+#[test]
+fn move_to_page_moves_the_first_page_of_a_card_over_pages() {
+    let tmp = Tmp::new("card-over-pages-move");
+    let mut s = tmp.sample_in(Mode::Headless, true, "104");
+    own_card(&mut s, "WIDE-32", &[("plc.kind", "di"), ("plc.count", "32")]);
+    let before = schematic(&s);
+    let station = station(&mut s, &["WIDE-32"]);
+    let card = card_of(&s, station, "WIDE-32");
+    done(&mut s, "plc.rack_next", json!({"step": "draw"}));
+    let new: Vec<String> = (schematic(&s).into_iter())
+        .filter(|p| !before.contains(p))
+        .map(|(f, _)| f)
+        .collect();
+    done(&mut s, "plc.rack_editor", json!({"station": station.to_string()}));
+    done(&mut s, "plc.rack_select", json!({"slot": 1}));
+    done(&mut s, "plc.module_move", json!({"folio": "104"}));
+    assert_eq!(boxes_on(&mut s, "104", card).len(), 1, "the first share on 104");
+    assert!(boxes_on(&mut s, &new[0], card).is_empty(), "gone from its first page");
+    for folio in &new[1..] {
+        assert_eq!(boxes_on(&mut s, folio, card).len(), 1, "{folio}: its share stays");
+    }
+}
+
+/// A card whose further share finds no page number left in its section is refused whole, in words: no page is made
+/// and nothing of the card is drawn.
+#[test]
+fn a_full_section_refuses_the_card_whole() {
+    let tmp = Tmp::new("card-over-pages-full");
+    let mut s = tmp.sample_in(Mode::Headless, true, "104");
+    own_card(&mut s, "WIDE-32", &[("plc.kind", "di"), ("plc.count", "32")]);
+    // Every number of page 104's section taken.
+    for n in 100..200 {
+        let page = json!({"folio": n.to_string(), "type": "multi_line", "title": "Control", "at": "p:".to_owned()
+            + &page_id(&s, "104")});
+        let _ = s.dispatch("page.new", &page);
+    }
+    done(&mut s, "page.goto", json!({"folio": "104"}));
+    let station = station(&mut s, &["WIDE-32"]);
+    let card = card_of(&s, station, "WIDE-32");
+    let before = schematic(&s);
+    let why = crate::common::failed(&mut s, "plc.module_draw", json!({"folio": "104"}));
+    assert!(why.contains("cannot be made"), "said in words: {why}");
+    assert_eq!(schematic(&s), before, "no page made");
+    assert!(boxes_on(&mut s, "104", card).is_empty(), "nothing of the card drawn");
+}

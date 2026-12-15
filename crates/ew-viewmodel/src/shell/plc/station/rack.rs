@@ -153,7 +153,8 @@ impl Area<State> {
     /// under the cursor move to the schematic page `folio` where they stand, with one `rep.move` (one undo step), so the
     /// device keeps its channels, bindings, slot and wires drawn with it; the page is shown. A wire whose other end
     /// stays behind is kept as a pair of interruption points, which a preview card lists first
-    /// ([`Frame::move_card`]); a module drawn on that page already is refused.
+    /// ([`Frame::move_card`]); a module drawn on that page already is refused. A card that goes on over pages of its own
+    /// moves what its first page draws; its further shares stay where they stand.
     /// `folio` `new`: a new page after the module's own, made and taken in one step, which the toast names.
     pub(crate) fn act_plc_module_move(&mut self, p: &Map<String, Value>) -> Outcome {
         let cursor = self.station_tab().and_then(|t| t.cursor);
@@ -165,10 +166,21 @@ impl Area<State> {
             Ok(None) => return failed(key!("error-missing-param"), &["folio"]),
             Err(e) => return e,
         };
-        let drawings = self
+        let (mut drawings, card) = self
             .project_session()
-            .map(|s| s.electrical_drawings(device))
+            .map(|s| {
+                let card = s.device_card_pins(device).is_some_and(|c| c.is_card());
+                (s.electrical_drawings(device), card)
+            })
             .unwrap_or_default();
+        // A card that goes on over pages of its own moves the drawings of its first page: its further shares stay on
+        // their pages, each of which is the card's (doc 10 §3.6).
+        if card {
+            let first = (self.page_rows().iter())
+                .find(|r| drawings.iter().any(|(_, on)| *on == r.id))
+                .map(|r| r.id);
+            drawings.retain(|(_, on)| Some(*on) == first);
+        }
         // To a new page: after the module's own page where a made page of its kind goes, as New page proposes it, made
         // and taken in one step (`rep.move_to_new_page`); the toast names it.
         if folio == "new" {
