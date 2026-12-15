@@ -31,7 +31,13 @@ fn folios(shell: &ShellModel) -> Vec<(String, Option<u32>, String)> {
     shell
         .page_rows()
         .iter()
-        .map(|r| (r.folio.clone(), r.section.as_ref().map(|(n, _)| *n), r.title.clone()))
+        .map(|r| {
+            (
+                r.folio.clone(),
+                r.section.as_ref().map(|(n, _)| *n),
+                r.title.clone(),
+            )
+        })
         .collect()
 }
 
@@ -75,7 +81,11 @@ fn alt_up_and_down_cross_a_sections_edge_card_first() {
     let before = folios(&shell);
     let first = records(&shell, Some(1))[0].clone();
     let key = page_key(&shell, &first);
-    done(&mut shell, "navigator.select", json!({"kind": "pages", "keys": [key]}));
+    done(
+        &mut shell,
+        "navigator.select",
+        json!({"kind": "pages", "keys": [key]}),
+    );
     done(&mut shell, "pages.move_up", json!({}));
     let line = card_line(&shell, "page.reorder");
     assert!(
@@ -98,10 +108,17 @@ fn alt_up_and_down_cross_a_sections_edge_card_first() {
     // Alt+Down on the front matter's last page: into section 1, before its first page.
     let last = records(&shell, None).last().expect("a front matter page").clone();
     let key = page_key(&shell, &last);
-    done(&mut shell, "navigator.select", json!({"kind": "pages", "keys": [key]}));
+    done(
+        &mut shell,
+        "navigator.select",
+        json!({"kind": "pages", "keys": [key]}),
+    );
     done(&mut shell, "pages.move_down", json!({}));
     let line = card_line(&shell, "page.reorder");
-    assert!(line.contains(&format!(" reorder \"{last} moves to section 1 as ")), "{line}");
+    assert!(
+        line.contains(&format!(" reorder \"{last} moves to section 1 as ")),
+        "{line}"
+    );
     done(&mut shell, "preview.cancel", json!({}));
     shell.shutdown();
 }
@@ -112,7 +129,11 @@ fn alt_up_and_down_cross_a_sections_edge_card_first() {
 fn a_section_header_moves_its_section_one_place() {
     let tmp = Tmp::new("section-order");
     let mut shell = open(&tmp);
-    let mut numbers: Vec<u32> = shell.page_rows().iter().filter_map(|r| r.section.as_ref().map(|(n, _)| *n)).collect();
+    let mut numbers: Vec<u32> = shell
+        .page_rows()
+        .iter()
+        .filter_map(|r| r.section.as_ref().map(|(n, _)| *n))
+        .collect();
     numbers.dedup();
     let (a, b) = (numbers[0], numbers[1]);
     assert_eq!(
@@ -131,7 +152,11 @@ fn a_section_header_moves_its_section_one_place() {
         [format!("s:{a}")],
         "the moved section's header stays marked under its new number"
     );
-    assert!(toast(&shell).starts_with("Moved 1 section; "), "{}", toast(&shell));
+    assert!(
+        toast(&shell).starts_with("Moved 1 section; "),
+        "{}",
+        toast(&shell)
+    );
     done(&mut shell, "edit.undo", json!({}));
     assert_eq!(folios(&shell), before);
     shell.shutdown();
@@ -153,6 +178,9 @@ fn the_section_row_moves_the_page_through_its_card() {
         "{line}"
     );
     done(&mut shell, "navigator.apply", json!({}));
-    assert!(records(&shell, None).len() > 1, "the page stands in the front matter");
+    assert!(
+        records(&shell, None).len() > 1,
+        "the page stands in the front matter"
+    );
     shell.shutdown();
 }

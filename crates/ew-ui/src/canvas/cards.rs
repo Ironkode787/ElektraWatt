@@ -252,7 +252,11 @@ impl CanvasHost {
         let size = (note.height() * 0.3).max(t.type_small.size);
         let font = crate::theme::font(&crate::theme::TypeToken { size, ..t.type_body });
         let galley = painter.layout(text, font, t.text_secondary.color32(), note.width() * 0.9);
-        painter.galley(note.center() - galley.size() / 2.0, galley, t.text_secondary.color32());
+        painter.galley(
+            note.center() - galley.size() / 2.0,
+            galley,
+            t.text_secondary.color32(),
+        );
     }
 
     /// The supply marks' Potential panel (H9, `Whole::supply_panel`): below the marks it is for, a row per mark

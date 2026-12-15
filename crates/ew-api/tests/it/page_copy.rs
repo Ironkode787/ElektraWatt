@@ -291,7 +291,11 @@ fn a_copy_at_an_offset_no_section_holds_makes_its_section() {
     assert_eq!(copy.folio_range, (300, 399));
     assert_eq!(copy.title, source.title);
     // Numbered in its place: the sections' numbers and ranges stand in one order (doc 03 §6).
-    let mut places: Vec<(u16, (u32, u32))> = q.sections().iter().map(|(_, s)| (s.number, s.folio_range)).collect();
+    let mut places: Vec<(u16, (u32, u32))> = q
+        .sections()
+        .iter()
+        .map(|(_, s)| (s.number, s.folio_range))
+        .collect();
     places.sort_unstable();
     assert!(places.windows(2).all(|w| w[0].1.1 < w[1].1.0), "{places:?}");
     assert_eq!(section_of("302"), Some(copy.id));

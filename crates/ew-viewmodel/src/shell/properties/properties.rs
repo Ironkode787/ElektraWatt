@@ -84,19 +84,27 @@ fn page_section_choices(session: &ew_api::Session) -> Vec<(String, serde_json::V
     let mut sections: Vec<(u16, String)> = q
         .sections()
         .iter()
-        .map(|(_, s)| (s.number, s.title.neutral_or_first().unwrap_or_default().trim().to_owned()))
+        .map(|(_, s)| {
+            (
+                s.number,
+                s.title.neutral_or_first().unwrap_or_default().trim().to_owned(),
+            )
+        })
         .collect();
     sections.sort();
-    std::iter::once((strings::text(key!("nav-front-matter")).to_owned(), serde_json::Value::from("")))
-        .chain(sections.into_iter().map(|(n, title)| {
-            let text = if title.is_empty() {
-                n.to_string()
-            } else {
-                strings::format(key!("section-choice"), &[&n.to_string(), &title])
-            };
-            (text, serde_json::Value::from(n.to_string()))
-        }))
-        .collect()
+    std::iter::once((
+        strings::text(key!("nav-front-matter")).to_owned(),
+        serde_json::Value::from(""),
+    ))
+    .chain(sections.into_iter().map(|(n, title)| {
+        let text = if title.is_empty() {
+            n.to_string()
+        } else {
+            strings::format(key!("section-choice"), &[&n.to_string(), &title])
+        };
+        (text, serde_json::Value::from(n.to_string()))
+    }))
+    .collect()
 }
 
 /// The grid row and value of a tag typed for a device whose tag on show is `shown` (letter `letter`, counter

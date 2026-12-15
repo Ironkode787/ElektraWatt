@@ -15,9 +15,7 @@ use ew_commands::commands::{
 use ew_commands::{CmdError, DynCommand, Engine, Receipt};
 use ew_ids::Id;
 use ew_model::fixture::*;
-use ew_schema::{
-    ContinuationPolicy, EmptyPolicy, Page, ReportBlock, ReportKind, ReportSource, Section,
-};
+use ew_schema::{ContinuationPolicy, EmptyPolicy, Page, ReportBlock, ReportKind, ReportSource, Section};
 
 fn bulk(e: &mut Engine, cmd: &dyn DynCommand) -> Result<Receipt, CmdError> {
     let p = e.preview(cmd)?;
@@ -140,10 +138,7 @@ fn a_section_takes_the_place_it_comes_to_across_a_gap_of_numbers() {
     assert_eq!(folio(&e, p610), "210");
     // To the end: the first section goes after the last.
     bulk(&mut e, &reorder(&[SEC1], None)).expect("to the end");
-    assert_eq!(
-        [SEC1, safety, pneumatics].map(|s| place(&e, s).0),
-        [6, 1, 2]
-    );
+    assert_eq!([SEC1, safety, pneumatics].map(|s| place(&e, s).0), [6, 1, 2]);
 }
 
 /// A section whose page would fall past the end of the range it comes to is refused in words, nothing changed; so is a
@@ -166,7 +161,8 @@ fn a_page_past_the_new_range_refuses_the_move() {
     list(&mut e, lists, 408);
     let before_lists = lines(e.model());
     assert!(
-        reason(bulk(&mut e, &reorder(&[short], Some(lists)))).contains("its page 408 is 8 folios after its first"),
+        reason(bulk(&mut e, &reorder(&[short], Some(lists))))
+            .contains("its page 408 is 8 folios after its first"),
         "a list's first folio is the section's"
     );
     assert_eq!(lines(e.model()), before_lists);

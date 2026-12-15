@@ -576,7 +576,9 @@ impl Area<State> {
             .iter()
             .filter(|r| !r.printed && !rows.iter().any(|o| o.printed && o.folio == r.folio))
             .map(|r| {
-                let divider = (!r.generated).then(|| r.section.as_ref().map(|(n, _)| *n)).flatten();
+                let divider = (!r.generated)
+                    .then(|| r.section.as_ref().map(|(n, _)| *n))
+                    .flatten();
                 (r.folio.clone(), divider)
             })
             .collect();

@@ -628,7 +628,11 @@ fn reorder_front_matter() {
     assert_eq!(folio_of(&e, PAGE_101), (None, 12, None));
     assert_eq!(folio_of(&e, PAGE_102), (Some(SEC1), 102, None));
     assert_eq!(
-        r.outcome.notices.iter().map(ew_l10n::Text::english).collect::<Vec<_>>(),
+        r.outcome
+            .notices
+            .iter()
+            .map(ew_l10n::Text::english)
+            .collect::<Vec<_>>(),
         ["101 moves to the front matter as 12"]
     );
 }

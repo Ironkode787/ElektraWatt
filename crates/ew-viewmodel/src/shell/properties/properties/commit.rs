@@ -108,7 +108,12 @@ impl Area<State> {
             if command == <ew_api::commands::ReorderPages as ew_api::commands::Command>::NAME)
         {
             self.property_grid.choices = None;
-            return self.commit_value(key, Value::String(text.trim().to_owned()), text.to_owned(), Vec::new());
+            return self.commit_value(
+                key,
+                Value::String(text.trim().to_owned()),
+                text.to_owned(),
+                Vec::new(),
+            );
         }
         // A word of an enumerated row is read back as its stored word.
         let typed = crate::properties::enum_value_of(&section.kind, &row, text);
@@ -324,7 +329,11 @@ impl Area<State> {
             let pages: Vec<Value> = section
                 .targets
                 .iter()
-                .filter_map(|t| rows.iter().find(|r| r.id == *t).map(|r| Value::from(r.folio.clone())))
+                .filter_map(|t| {
+                    rows.iter()
+                        .find(|r| r.id == *t)
+                        .map(|r| Value::from(r.folio.clone()))
+                })
                 .collect();
             let params = serde_json::json!({ "pages": pages, "section": chosen });
             let Value::Object(params) = params else {

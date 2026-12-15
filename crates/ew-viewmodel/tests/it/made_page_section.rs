@@ -214,7 +214,11 @@ fn copy_pages_at_an_offset_makes_the_section_it_needs_and_its_card_says_so() {
     let n = s
         .page_rows()
         .iter()
-        .filter_map(|r| r.section.as_ref().filter(|_| r.folio.parse::<u32>().is_ok_and(|f| f < 301)))
+        .filter_map(|r| {
+            r.section
+                .as_ref()
+                .filter(|_| r.folio.parse::<u32>().is_ok_and(|f| f < 301))
+        })
         .map(|(m, _)| *m)
         .max()
         .unwrap_or(0)

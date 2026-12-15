@@ -33,7 +33,6 @@ use super::tools::Kept;
 use super::{Outcome, failed, flag, string_param};
 use crate::canvas::PageId;
 use crate::highlight::{HighlightTarget, Highlights};
-use crate::{count_key, key};
 use crate::layout::PaneKind;
 use crate::navigator::RowKind;
 use crate::navigators::{NavView, Navigator, SortBy, starts_with_folded};
@@ -43,6 +42,7 @@ use crate::shell::Frame;
 use crate::shell::whole::{Whole, run_handler};
 use crate::strings;
 use crate::tools::{OverlayItem, PreviewState, SelectionChange};
+use crate::{count_key, key};
 
 /// The most chips the line "Not on this page" shows (doc 16a §6.24).
 pub const MAX_CHIPS: usize = 12;
@@ -2201,7 +2201,7 @@ impl Frame {
                 Ok(r) => Target::Before(r),
                 Err(e) => return e,
             },
-            (Ok(None), Ok(Some(n))) if n.is_empty() => Target::End(None),
+            (Ok(None), Ok(Some(""))) => Target::End(None),
             (Ok(None), Ok(Some(n))) => match n.parse::<u32>() {
                 Ok(n) => Target::End(Some(n)),
                 Err(_) => return failed(key!("error-bad-param"), &["section"]),
@@ -2240,7 +2240,11 @@ impl Frame {
 
     /// The section a `sections.reorder` parameter names: by its number, or by its ID (what a drag of its header in
     /// Pages carries); refused in words when there is none.
-    fn section_named(&self, text: &str, param: &str) -> Result<Id<ew_api::symbols::schema::Section>, Outcome> {
+    fn section_named(
+        &self,
+        text: &str,
+        param: &str,
+    ) -> Result<Id<ew_api::symbols::schema::Section>, Outcome> {
         if let Ok(id) = text.parse::<Uuid>() {
             return Ok(Id::from_uuid(id));
         }
@@ -2331,7 +2335,10 @@ impl Whole {
             let sections = card.preview.name == ReorderSections::NAME;
             let ids = moved_ids(&card.preview.command, if sections { "sections" } else { "pages" });
             let renumbered = match &card.origin {
-                CardOrigin::Reorder { notices } => notices.iter().filter(|n| n.key() != "notice-section-moved").count(),
+                CardOrigin::Reorder { notices } => notices
+                    .iter()
+                    .filter(|n| n.key() != "notice-section-moved")
+                    .count(),
                 _ => 0,
             };
             let moved = card.targets;
@@ -2358,7 +2365,11 @@ fn moved_ids(params: &Value, member: &str) -> Vec<String> {
     params
         .get(member)
         .and_then(Value::as_array)
-        .map(|list| list.iter().filter_map(|v| v.as_str().map(str::to_owned)).collect())
+        .map(|list| {
+            list.iter()
+                .filter_map(|v| v.as_str().map(str::to_owned))
+                .collect()
+        })
         .unwrap_or_default()
 }
 
@@ -2395,10 +2406,17 @@ impl Frame {
     /// between.
     fn section_numbers(&self) -> Vec<Option<u32>> {
         let mut numbers: Vec<u32> = self.project.as_ref().map_or_else(Vec::new, |p| {
-            p.session.query().sections().iter().map(|(_, s)| u32::from(s.number)).collect()
+            p.session
+                .query()
+                .sections()
+                .iter()
+                .map(|(_, s)| u32::from(s.number))
+                .collect()
         });
         numbers.sort_unstable();
-        std::iter::once(None).chain(numbers.into_iter().map(Some)).collect()
+        std::iter::once(None)
+            .chain(numbers.into_iter().map(Some))
+            .collect()
     }
 
     /// `pages.move_up` (Alt+Up) and `pages.move_down` (Alt+Down): the marked page records (else the cursor row's page)
@@ -2419,7 +2437,12 @@ impl Frame {
         }
         let moved = or_return!(self.marked_pages());
         let ids: Vec<_> = moved.iter().map(|r| r.id).collect();
-        let records: Vec<PageRow> = self.page_rows().iter().filter(|r| is_record(r)).cloned().collect();
+        let records: Vec<PageRow> = self
+            .page_rows()
+            .iter()
+            .filter(|r| is_record(r))
+            .cloned()
+            .collect();
         let of = |section: &Option<u32>| -> Vec<&PageRow> {
             records
                 .iter()
@@ -2427,7 +2450,11 @@ impl Frame {
                 .collect()
         };
         let sections = self.section_numbers();
-        let place = |r: &PageRow| sections.iter().position(|s| *s == r.section.as_ref().map(|(n, _)| *n));
+        let place = |r: &PageRow| {
+            sections
+                .iter()
+                .position(|s| *s == r.section.as_ref().map(|(n, _)| *n))
+        };
         let edge = if up { moved.first() } else { moved.last() };
         let Some(edge) = edge else {
             return Outcome::Done;
@@ -2469,7 +2496,11 @@ impl Frame {
     fn marked_sections(&self) -> Vec<u32> {
         let number = |k: &str| k.strip_prefix("s:").and_then(|n| n.parse::<u32>().ok());
         let mut out: Vec<u32> = if self.navigator.marked.is_empty() {
-            self.navigator_row_key().as_deref().and_then(number).into_iter().collect()
+            self.navigator_row_key()
+                .as_deref()
+                .and_then(number)
+                .into_iter()
+                .collect()
         } else {
             self.navigator.marked.iter().filter_map(|k| number(k)).collect()
         };

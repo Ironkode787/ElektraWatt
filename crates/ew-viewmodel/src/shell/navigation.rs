@@ -445,7 +445,10 @@ impl Frame {
             .section
             .as_ref()
             .filter(|_| !row.printed && row.kind == ew_api::PageType::SectionDivider)?;
-        Some(strings::format(key!("divider-place-note"), &[&number.to_string()]))
+        Some(strings::format(
+            key!("divider-place-note"),
+            &[&number.to_string()],
+        ))
     }
 
     /// The canvas of the active tab of `group`.

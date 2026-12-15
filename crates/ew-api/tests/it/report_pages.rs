@@ -578,7 +578,10 @@ fn safety_section(s: &mut ew_api::Session) -> (Id<ew_schema::Section>, String) {
         "section.create",
         serde_json::json!({"number": 50, "folio_range": [5000, 5099], "title": "Safety", "divider": true}),
     );
-    (receipt.outcome.primary.expect("the section").1.cast(), "5000".to_owned())
+    (
+        receipt.outcome.primary.expect("the section").1.cast(),
+        "5000".to_owned(),
+    )
 }
 
 /// A divider introduces what its section holds (doc 09 §3.1, "A divider's place"): a section that holds no page that
@@ -619,7 +622,11 @@ fn a_divider_of_a_section_that_holds_nothing_is_a_place_until_a_page_prints() {
             "page selection: {folio} is not printed: section 50 holds no page that prints yet"
         ))
     );
-    assert_eq!(export(&s, true), Ok(vec![folio.clone()]), "the window draws the place");
+    assert_eq!(
+        export(&s, true),
+        Ok(vec![folio.clone()]),
+        "the window draws the place"
+    );
     let pages = s.navigator_table(NavKind::Pages);
     let row = pages
         .nodes
@@ -669,9 +676,17 @@ fn a_divider_prints_once_its_sections_list_prints() {
         let list = PageRef::Generated { block, index: 0 };
         (order.entry(divider).is_some(), order.entry(list).is_some())
     };
-    assert_eq!(printed(&s), (false, false), "an empty list and its section's divider are places");
+    assert_eq!(
+        printed(&s),
+        (false, false),
+        "an empty list and its section's divider are places"
+    );
     common::run_cmd(&mut s, "device.create", json!({"letter": "X", "strip": {}}));
-    assert_eq!(printed(&s), (true, true), "a device gives the list a page, and the divider prints");
+    assert_eq!(
+        printed(&s),
+        (true, true),
+        "a device gives the list a page, and the divider prints"
+    );
     s.undo(&ew_api::Origin::Gui).expect("undo the device");
     assert_eq!(printed(&s), (false, false));
 
@@ -689,7 +704,10 @@ fn a_divider_prints_once_its_sections_list_prints() {
         order.entry(PageRef::Generated { block, index: 0 }).is_some(),
         "a list that prints one page while empty"
     );
-    assert!(order.entry(PageRef::Divider(section)).is_some(), "and its section's divider");
+    assert!(
+        order.entry(PageRef::Divider(section)).is_some(),
+        "and its section's divider"
+    );
 }
 
 /// A new project from the built-in template.

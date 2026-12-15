@@ -210,11 +210,7 @@ pub fn opens_choices(row: &PropRow) -> bool {
                 }
         )
         && !bare_words(&row.ty).is_empty();
-    has_options(&row.ty)
-        || word
-        || row.key == GRID_ROW
-        || row.key == STYLE_ROW
-        || row.key == PAGE_SECTION_ROW
+    has_options(&row.ty) || word || row.key == GRID_ROW || row.key == STYLE_ROW || row.key == PAGE_SECTION_ROW
 }
 
 /// How an editable row's value is chosen, which its cell shows (so that a drop-down row does not look like
