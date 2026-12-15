@@ -75,7 +75,8 @@ fn each_card_goes_on_a_page_of_its_own_the_head_on_the_first_in_one_undo_step() 
 /// A card of one's own of 32 inputs, wider than a page's row, drawn from the station view by To do's next step (each
 /// card on a page of its own) and by Draw on a page… on a new page: its page draws the first box, and the one toast on
 /// screen says, after what was drawn, which channels' pins are drawn and which wait, with the way to draw them, and
-/// offers Rack…. It named the card alone, and in a second note the toast of the pages hid.
+/// offers Rack…. It named the card alone, and in a second note the toast of the pages hid. The station and its card,
+/// numbered by the drawing, are said by no tag of a "?" ("-?A? is now -106A1"): they had none yet.
 #[test]
 fn a_card_wider_than_its_page_says_which_pins_wait() {
     for (way, step) in [
@@ -87,7 +88,8 @@ fn a_card_wider_than_its_page_says_which_pins_wait() {
             toast.0.contains("is wider than the page: the pins 1 to ")
                 && toast.0.contains(" to 32 wait for a page of their own")
                 && toast.0.contains("Rack… shows the card's line under To do")
-                && toast.1.contains(&"rack"),
+                && toast.1.contains(&"rack")
+                && !toast.0.contains('?'),
             "{way}: {toast:?}"
         );
     }

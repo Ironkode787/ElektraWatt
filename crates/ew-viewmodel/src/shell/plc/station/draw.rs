@@ -1152,13 +1152,16 @@ impl Area<State> {
         })
     }
 
-    /// Of the tags `before` ([`Self::redrawn_tags`]), those that changed: each device with its tag before and now.
+    /// Of the tags `before` ([`Self::redrawn_tags`]), those that changed: each device with its tag before and now. A
+    /// tag that was none yet (a "?" where a value could not be derived: a device not numbered or not drawn, "-?A?", or
+    /// the child of one, "-?A?-A1") did not change: the device takes its first tag, which the page shows.
     pub(in crate::shell) fn retagged(&self, before: &[(Uuid, String)]) -> Vec<(Uuid, String, String)> {
         let Some(session) = self.project_session() else {
             return Vec::new();
         };
         before
             .iter()
+            .filter(|(_, was)| !was.contains('?'))
             .filter_map(|(d, was)| {
                 let now = session.device_tag(*d)?;
                 (now != *was).then(|| (*d, was.clone(), now))
