@@ -112,7 +112,7 @@ fn an_eplan_report_says_what_it_left_out_in_both_languages() {
         entries,
         "EW-IMP-002",
         "the level “x” of “-X1:2” is no number: taken as 1",
-        "het niveau “x” van “-X1:2” is geen getal: als 1 genomen",
+        "de etage “x” van “-X1:2” is geen getal: als 1 genomen",
     );
 }
 

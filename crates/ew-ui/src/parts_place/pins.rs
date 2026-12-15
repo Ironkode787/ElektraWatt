@@ -54,49 +54,32 @@ pub(super) fn levels_section(
         .spacing(vec2(t.space_3, t.space_2))
         .show(ui, |ui| {
             super::table_header(ui, strings::text(key!("parts-level")));
-            super::table_header(ui, strings::text(key!("parts-level-left")));
             ui.label("");
-            super::table_header(ui, strings::text(key!("parts-level-right")));
+            super::table_header(ui, strings::text(key!("parts-level-side-1")));
             ui.label("");
+            super::table_header(ui, strings::text(key!("parts-level-side-2")));
             ui.end_row();
             // Level 1 (the upper deck) first, then Level 2 and Level 3 below it, as the terminal stands and as the
-            // wire list's and terminal diagram's deck note reads them; the line joins a level's two clamps, which it
-            // passes through.
+            // wire list's and terminal diagram's deck note reads them; a level's clamps by their side's letter (doc 08
+            // §6.3), text and not cells: there is nothing to name. The line joins the two clamps, which it passes
+            // through.
             let decks = [
                 key!("parts-level-deck-upper"),
                 key!("parts-level-deck-lower"),
                 key!("parts-level-deck-bottom"),
             ];
             for (i, row) in d.levels.iter().enumerate() {
-                let n = (i + 1).to_string();
-                ui.label(&n);
-                for (member, value, key) in [
-                    ("left", &row.left, key!("parts-level-left-of")),
-                    ("right", &row.right, key!("parts-level-right-of")),
-                ] {
-                    if member == "right" {
-                        let (rect, _) = ui.allocate_exact_size(vec2(14.0, t.size_control), Sense::hover());
-                        ui.painter().hline(
-                            rect.x_range(),
-                            rect.center().y,
-                            theme::stroke(t.border_width, t.text_secondary),
-                        );
-                    }
-                    if editable {
-                        let name = strings::format(key, &[&n]);
-                        let field = format!("levels[{i}].{member}");
-                        if let Some(text) = super::pin_cell(ui, (&field, value), ("", false), &name) {
-                            events.push(Event::Action(
-                                "parts.field",
-                                json!({ "field": field, "value": text }),
-                            ));
-                        }
-                    } else {
-                        ui.label(value);
-                    }
-                }
+                ui.label((i + 1).to_string());
                 let deck = decks.get(i).map_or("", |k| strings::text(*k));
                 ui.label(components::small_secondary(&t, deck));
+                ui.label(row.letters(false));
+                let (rect, _) = ui.allocate_exact_size(vec2(14.0, t.size_control), Sense::hover());
+                ui.painter().hline(
+                    rect.x_range(),
+                    rect.center().y,
+                    theme::stroke(t.border_width, t.text_secondary),
+                );
+                ui.label(row.letters(true));
                 ui.end_row();
             }
         });

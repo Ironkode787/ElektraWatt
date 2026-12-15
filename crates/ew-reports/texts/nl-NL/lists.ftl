@@ -343,7 +343,7 @@ cell-end-in-door = { $p0 } (deur)
 cell-bridge-plug-in = insteekbrug
 cell-bridge-saddle = zadelbrug
 cell-bridge-wire = draadbrug
-cell-bridge-inter-level = brug tussen niveaus
+cell-bridge-inter-level = brug tussen etages
 cell-bridge-other = brug
 cell-bridge-span = { $p0 }, klemmen { $p1 }
 

@@ -465,7 +465,7 @@ parts-filter-maker = Fabrikant
 parts-filter-maker-all = Elke fabrikant
 parts-lock-read-only = Dit project is alleen-lezen geopend: de artikelen staan hier, en geen ervan wordt gewijzigd.
 
-## Op het schema als tabellen (doc 07 §5.4): de delen van een artikel en de niveaus van een klem
+## Op het schema als tabellen (doc 07 §5.4): de delen van een artikel en de etages van een klem
 parts-pieces-none = Nog geen deel: voeg toe waarmee het artikel getekend wordt, een spoel, een contact, een lamp, elk met zijn aansluitingen.
 parts-piece-what = Wat het is
 parts-piece-pins = Aansluitingen · één cel elk, in de volgorde van het symbool
@@ -479,17 +479,15 @@ parts-piece-pins-of = Aansluitingen van deel { $p0 }
 parts-piece-symbol-of = Symbool van deel { $p0 }
 parts-piece-starter = { $p0 } · start
 parts-piece-add = Een deel toevoegen
-parts-levels = Niveaus
-parts-levels-n = { $p0 } niveaus
-parts-level = Niveau
-parts-level-left = Linker klem
-parts-level-right = Rechter klem
+parts-levels = Etages
+parts-levels-n = { $p0 } etages
+parts-level = Etage
+parts-level-side-1 = Zijde 1
+parts-level-side-2 = Zijde 2
 parts-level-deck-upper = bovenste etage
 parts-level-deck-lower = lagere etage
 parts-level-deck-bottom = onderste etage
-parts-level-left-of = Linker klem van niveau { $p0 }
-parts-level-right-of = Rechter klem van niveau { $p0 }
-parts-levels-note = Elk niveau verbindt op zichzelf door. Het klemmenschema drukt per niveau een rij.
+parts-levels-note = De strook nummert de etages van een blok door: 1, 2, 3, dan 4, 5, 6. Een draadeinde drukt de etage en de aansluiting: -X1:2/a.
 parts-filter-maker-name = Filteren op fabrikant
 parts-strip-in-passing = Een nieuw artikel voor { $p0 }, de { $p1 }.
 parts-piece-none = Niets heet hier “{ $p0 }”. Een deel heet naar hoe het getekend wordt: een hoofdpool van een magneetschakelaar of een schakelaar is een maakcontact, en zijn aansluitingen (1/L1, 2/T1) onderscheiden het van een hulpcontact (13, 14).

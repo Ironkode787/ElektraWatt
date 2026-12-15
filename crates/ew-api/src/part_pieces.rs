@@ -109,13 +109,41 @@ pub struct ConnGroup {
     pub rows: Vec<usize>,
 }
 
-/// A terminal's level: the names of its left and its right clamp.
+/// A terminal's level: the names of its left and its right clamp's pins, the program's (doc 08 §6.3: they print
+/// nowhere; a person reads a level's clamps by their letters, [`LevelRow::clamps`]).
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct LevelRow {
     /// The left clamp's pin.
     pub left: String,
     /// The right clamp's pin.
     pub right: String,
+}
+
+impl LevelRow {
+    /// Each pin of the level with its clamp's letter, side 1's first, as the saved part names them (`next_clamp`): a
+    /// on side 1, b on side 2, a twin's further clamp the next free letter; `true` on side 2.
+    pub fn clamps(&self) -> Vec<(&str, char, bool)> {
+        let mut used = Vec::new();
+        let mut out = Vec::new();
+        for (side, pins) in [(ew_schema::Side::Side1, &self.left), (ew_schema::Side::Side2, &self.right)] {
+            for n in split(pins) {
+                if let ew_schema::ClampKey::Clamp(letter) = next_clamp(&side, &used) {
+                    used.push(letter);
+                    out.push((n, letter, side == ew_schema::Side::Side2));
+                }
+            }
+        }
+        out
+    }
+
+    /// The letters of one side's clamps, joined by commas (`a`; a twin's side 2 `b, c`).
+    pub fn letters(&self, side2: bool) -> String {
+        let letters: Vec<String> = (self.clamps().into_iter())
+            .filter(|(_, _, s)| *s == side2)
+            .map(|(_, l, _)| l.to_string())
+            .collect();
+        letters.join(", ")
+    }
 }
 
 /// What a piece can be: a starter function by its key, in words, with what a search for a piece reads beside them.
@@ -427,26 +455,32 @@ impl PartSheet {
         };
         let row_of = |name: &str| table.keys.iter().position(|k| k == name);
         let mut out: Vec<ConnGroup> = Vec::new();
-        let mut group = |of: ConnOf, names: Vec<(&str, bool)>| {
-            let rows: Vec<usize> = names.iter().filter_map(|(n, _)| row_of(n)).collect();
+        // Each pin's name as the row shows it (a level's pins by their clamp's letter, doc 08 §6.3) and whether it is
+        // joined to the one before.
+        let mut group = |of: ConnOf, names: Vec<(&str, String, bool)>| {
+            let rows: Vec<usize> = names.iter().filter_map(|(n, _, _)| row_of(n)).collect();
             if rows.is_empty() {
                 return;
             }
             let mut pins = String::new();
-            for (k, (n, joined)) in names.iter().enumerate() {
+            for (k, (_, shown, joined)) in names.iter().enumerate() {
                 if k > 0 {
                     pins.push_str(if *joined { " \u{2013} " } else { ", " });
                 }
-                pins.push_str(n);
+                pins.push_str(shown);
             }
             out.push(ConnGroup { of, pins, rows });
         };
+        fn named(n: &str, joined: bool) -> (&str, String, bool) {
+            (n, n.to_owned(), joined)
+        }
         if self.drawn_as_levels() {
+            // A level's clamps are named by their letters; the pins' own names show nowhere.
             for (i, l) in self.levels.iter().enumerate() {
-                let names = split(&l.left)
-                    .map(|n| (n, false))
-                    .chain(split(&l.right).map(|n| (n, true)));
-                group(ConnOf::Level(i + 1), names.collect());
+                let names = (l.clamps().into_iter())
+                    .map(|(n, letter, side2)| (n, letter.to_string(), side2))
+                    .collect();
+                group(ConnOf::Level(i + 1), names);
             }
         } else if self.drawn_as_pieces() {
             for p in &self.pieces {
@@ -456,7 +490,7 @@ impl PartSheet {
                     .iter()
                     .enumerate()
                     .filter(|(_, n)| !n.trim().is_empty())
-                    .map(|(k, n)| (n.trim(), slots.get(k).is_some_and(|s| s.joined_with.is_some())))
+                    .map(|(k, n)| named(n.trim(), slots.get(k).is_some_and(|s| s.joined_with.is_some())))
                     .collect();
                 group(ConnOf::Piece(p.what.clone()), names);
             }
@@ -474,12 +508,9 @@ impl PartSheet {
             let channels: Vec<&String> = table.keys.iter().filter(|k| channel_pins.contains(*k)).collect();
             group(
                 ConnOf::Channels,
-                channels.iter().map(|k| (k.as_str(), false)).collect(),
+                channels.iter().map(|k| named(k, false)).collect(),
             );
-            group(
-                ConnOf::Supply,
-                power.iter().map(|k| (k.as_str(), false)).collect(),
-            );
+            group(ConnOf::Supply, power.iter().map(|k| named(k, false)).collect());
         }
         let taken: Vec<usize> = out.iter().flat_map(|g| g.rows.clone()).collect();
         for (i, k) in table.keys.iter().enumerate() {
@@ -563,7 +594,8 @@ impl Session {
 
     /// A field of the pieces or the levels typed into the sheet: `pieces[i].what` (a starter function's key),
     /// `pieces[i].pins[k]` (one pin's cell), `pieces[i].pins` (names joined by commas), `pieces[i].symbol` (an address of [`Session::piece_symbols`], empty
-    /// for the starter's), `levels` (how many), `levels[i].left` and `levels[i].right`. `None` for another field.
+    /// for the starter's), `levels` (how many); a field below `levels[` is refused (a level's clamps are a and b, by
+    /// their side). `None` for another field.
     pub(crate) fn set_piece_field(
         &self,
         draft: &mut PartSheet,
@@ -571,9 +603,12 @@ impl Session {
         text: &str,
     ) -> Option<Result<(), PartDraftError>> {
         let t = text.trim();
-        if !(draft.new || draft.own)
-            && (field == "levels" || field.starts_with("levels[") || field.starts_with("pieces["))
-        {
+        // A level's clamps are named by their side's letter (doc 08 §6.3): there is nothing to type, so a script that
+        // types one is refused whole. Their pins keep the program's names, which nothing prints.
+        if field.starts_with("levels[") {
+            return Some(Err(PartDraftError::Refused(key!("error-part-level-clamp"))));
+        }
+        if !(draft.new || draft.own) && (field == "levels" || field.starts_with("pieces[")) {
             return Some(Err(PartDraftError::Refused(key!("error-part-field"))));
         }
         let bad = |why: crate::Text| PartDraftError::Field(crate::part_editor::said(field, why));
@@ -664,20 +699,7 @@ impl Session {
                 _ => return None,
             }
         } else {
-            let rest = field.strip_prefix("levels[")?;
-            let (i, member) = rest.split_once("].")?;
-            let i: usize = i.parse().ok()?;
-            if let Err(why) = names_ok(t) {
-                return Some(Err(bad(why)));
-            }
-            let row = draft.levels.get_mut(i)?;
-            match member {
-                "left" => t.clone_into(&mut row.left),
-                "right" => t.clone_into(&mut row.right),
-                _ => return None,
-            }
-            draft.pins_from_rows();
-            Ok(())
+            return None;
         };
         draft.messages.retain(|m| m.field != field);
         if let Err(PartDraftError::Field(m)) = &result {

@@ -1522,8 +1522,8 @@ rule-ew-imp-206 =
     .hint = Koppel de kolom in de kolomkoppeling van het rapport en importeer het rapport opnieuw, of laat haar bewust weg.
 
 rule-ew-imp-207 =
-    .title = Klemmen met meerdere niveaus samengevoegd
-    .hint = Controleer de niveaus van de klem aan de hand van het rapport.
+    .title = Klemmen met meerdere etages samengevoegd
+    .hint = Controleer de etages van de klem aan de hand van het rapport.
 
 ## Words another part of the program wrote: the store's integrity findings, the text an importer stored, an importer's quick fix
 

@@ -1888,8 +1888,8 @@ mod tests {
             fields.map(|(k, p, v)| field_choice_text(k, p, v)),
             [
                 "Hoofdfunctie",
-                "Hoofdniveau",
-                "Hulpniveau",
+                "Hoofdetage",
+                "Hulpetage",
                 "Hun versie",
                 "Onze versie"
             ]

@@ -104,8 +104,15 @@ A chapter of [Connections, terminals and cables](08-connections-terminals-cables
     joined as above; one click lays one block and the Place tool stays for the next. Terminal…'s Levels follows the
     part chosen: its levels are the one choice (a part is no other number of levels), and without a part it offers 1
     or 2. A strip's next number is free of every terminal's and every level's number, so the next block numbers on
-    after the last one's levels (4, 5, 6 after 1, 2, 3). Not built: a terminal Insert of the Terminal strips table
-    makes a one-level terminal of such a part.
+    after the last one's levels (4, 5, 6 after 1, 2, 3).
+  - *How a level and a clamp are named* (2026-12-15). A level is named by the number the strip gives it: the first
+    level carries the block's number, each further level the next number; that number prints on the symbol, in the
+    Terminal strips table's Terminal column, in the terminal diagram and in a wire end. A clamp is named by its side's
+    letter: a on side 1, b on side 2, a twin's further clamp c (§6.2). So Parts asks no clamp names: its levels grid
+    reads each level's clamps by their letters, as text, and `parts.field` on `levels[i].left` or `.right` is refused
+    in words ("A level's clamps are named a and b by their side; there is nothing to type."). The CP designations stay
+    the program's (`set_levels`: the next free numbers), stored as before and shown nowhere; an imported part keeps
+    its own names, unshown. The Dutch word for a level is "etage" everywhere.
   - *What prints.* The symbol that draws a level prints that level's designation (or the function text, by
     `label_mode`); a wire end at a level's CP reads `-X1:2/a`; the terminal diagram has a row per level (§6.9) with the
     level's designation, its level in the Level column (empty for a terminal of one level), potential, sides, bridge

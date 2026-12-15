@@ -7,7 +7,7 @@
 use crate::common;
 
 use ew_api::parts::{Lives, PartScope};
-use ew_api::{AnyCommand, Session, SessionOptions};
+use ew_api::{AnyCommand, PartDraftError, Session, SessionOptions};
 use ew_ids::Uuid;
 
 fn run(s: &mut Session, cmd: &AnyCommand) {
@@ -995,7 +995,8 @@ fn a_terminal_made_from_another_keeps_its_functions_and_clamps() {
             "New part like this of {what}"
         );
     }
-    // A change of the levels makes the template anew: a third clamp on the right of EW-GEN-TRM-1 takes clamp c.
+    // A change of the levels makes the template anew: a second level of EW-GEN-TRM-1 takes the next free pins, its
+    // clamp a on side 1 and b on side 2 (doc 08 §6.3); a level's clamps are not typed.
     let starter = terminals
         .iter()
         .find(|c| c.item.part_number.as_str() == "EW-GEN-TRM-1")
@@ -1004,31 +1005,39 @@ fn a_terminal_made_from_another_keeps_its_functions_and_clamps() {
         .library_part_draft(starter.library_id.as_uuid(), starter.item_id.as_uuid())
         .expect("its sheet");
     let mut own = s.new_part_draft_copying(&sheet).expect("Make my own");
-    let right = own.levels[0].right.clone();
-    s.set_draft_field(&mut own, "levels[0].right", &format!("{right}, 3"))
-        .expect("a third clamp");
-    for (f, v) in [("manufacturer", "Example"), ("part_number", "MY-T3C")] {
+    assert!(matches!(
+        s.set_draft_field(&mut own, "levels[0].right", "2, 3"),
+        Err(PartDraftError::Refused("error-part-level-clamp"))
+    ));
+    let added_level = own.levels.len() + 1;
+    s.set_draft_field(&mut own, "levels", &added_level.to_string())
+        .expect("one level more");
+    for (f, v) in [("manufacturer", "Example"), ("part_number", "MY-T2L")] {
         s.set_draft_field(&mut own, f, v).expect(f);
     }
     let made = s.new_part_command(&own).expect("its command");
     run(&mut s, &made.command);
-    let item = held(&s, "MY-T3C");
-    let three = item
+    let item = held(&s, "MY-T2L");
+    let level = u8::try_from(added_level).expect("a level");
+    let mut added: Vec<_> = item
         .cp_pattern
         .iter()
-        .find(|c| c.designation.as_str() == "3")
-        .expect("pin 3");
+        .filter(|c| c.level == Some(level))
+        .map(|c| (c.side.clone(), c.clamp.clone()))
+        .collect();
+    added.sort_by_key(|(side, _)| format!("{side:?}"));
     assert_eq!(
-        (three.side.clone(), three.clamp.clone()),
-        (
-            Some(ew_schema::Side::Side2),
-            Some(ew_schema::ClampKey::Clamp('c'))
-        )
-    );
-    assert!(
-        item.function_template[0].cps.contains(&three.idx),
-        "the template made anew holds it: {:?}",
-        item.function_template
+        added,
+        [
+            (
+                Some(ew_schema::Side::Side1),
+                Some(ew_schema::ClampKey::Clamp('a'))
+            ),
+            (
+                Some(ew_schema::Side::Side2),
+                Some(ew_schema::ClampKey::Clamp('b'))
+            )
+        ]
     );
 }
 

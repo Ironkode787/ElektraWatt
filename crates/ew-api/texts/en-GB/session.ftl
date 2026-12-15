@@ -365,6 +365,7 @@ error-part-cable-marking = “{ $p0 }” is not one of the ways a cable’s core
 error-part-levels = “{ $p0 }” is no number of levels from 1 to { $p1 }
 error-part-piece-what = “{ $p0 }” is not one of the kinds of piece
 error-part-piece-symbol = “{ $p0 }” is not one of the symbols of this kind of piece
+error-part-level-clamp = A level's clamps are named a and b by their side; there is nothing to type.
 error-part-pin-role = “{ $p0 }” is not one of the roles of a pin
 error-part-field = A part's sheet has no field { $p0 }
 macro-pages-copy = An internal error stopped the macro: its pages could not be copied

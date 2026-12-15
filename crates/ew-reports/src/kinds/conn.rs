@@ -383,7 +383,7 @@ pub(super) struct Bridge {
     /// The group number on the strip.
     pub group: u16,
     /// The bridge kind's name (`plug-in`, `saddle`, `wire`, `inter-level`; in Dutch the bridge's name, `insteekbrug`,
-    /// `zadelbrug`, `draadbrug`, `brug tussen niveaus`).
+    /// `zadelbrug`, `draadbrug`, `brug tussen etages`).
     pub kind: Text,
     /// The terminals it joins in `(seq, ID)` order.
     pub terminals: Vec<Id<Device>>,

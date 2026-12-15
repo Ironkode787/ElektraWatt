@@ -218,12 +218,17 @@ same pins after it.
   channels, then its supply, then the person's own. What the sheet shows before Save is what Save writes. A network port's sockets are no pins of the box: they stand under Network ports
   (their bus symbol pictured "On a bus page", with Make my own from it…), and a line under the pins says so.
 - *A terminal* is its levels and their clamps: What it is (feed-through, protective earth), Levels (1, 2 or 3), and
-  a grid with a row per level ordered top to bottom (`Level 1` upper deck, `Level 2` lower deck, `Level 3` bottom deck)
-  and the clamps on its left and right side by name, a cell each, joined by the line of a pair (the level passes
-  through); a second clamp on a side is added by a link. A level's left clamp is `Side1` with clamp `"a"`, its right
-  clamps `Side2` with `"b"`, a second right clamp `"c"` (a twin, doc 08 §6.2); a pin keeps the side and the clamp it
-  has, and a new one takes the next free letter. The template is made anew only where the levels change: a part made
-  from another (Make my own, New part like this) keeps the other's functions, its rail foot and its shafts.
+  a grid with a row per level ordered top to bottom ("1 · upper deck · a — b", then the lower and the bottom deck): its
+  clamps by their side's letter under Side 1 and Side 2, text and not cells, joined by the line of a pair (the level
+  passes through). A person names no clamp (doc 08 §6.3): a level is named by the number the strip gives it, a clamp by
+  its side's letter, and a script that types one (`parts.field` on `levels[i].left` or `.right`) is refused in words.
+  The note under the grid says how the strip numbers a block's levels on and how a wire end prints a level and a
+  clamp (`-X1:2/a`). A level's left clamp is `Side1` with clamp `"a"`, its right clamps `Side2` with `"b"`, a second
+  right clamp `"c"` (a twin, doc 08 §6.2); a pin keeps the side and the clamp it has, and a new one takes the next free
+  letter. The pins' designations stay the program's (the next free numbers), stored as before and shown nowhere; a
+  part made or imported with its own names keeps them, unshown. Connection points reads a level's row by its letters
+  ("a – b · Level 2"). The template is made anew only where the levels change: a part made from another (Make my own,
+  New part like this) keeps the other's functions, its rail foot and its shafts.
 - *A cable* is drawn as its cores, which stand in its own group: how many, how they are named (numbers, colours, his
   own names), a cross-section for all or per core, the protective earth core, the shield.
 - A kind that is never drawn (a wire, a ferrule, a marker, a rail, a duct, an enclosure, a plate, an accessory) has
