@@ -991,9 +991,10 @@ pub fn pane_topic(pane: PaneKind) -> &'static str {
 
 /// The topic of what has the keyboard focus: a list's cursor row ([`row_help`]; a panel with a guide its guide, the
 /// strip editor or a list's table mode their sections), the cursor row of Properties ([`property_topic`]), the find
-/// pane, the history, the command bar's tab; `None` for the canvas, whose selection and tool come next.
+/// pane, the history, the command bar's tab; `None` for the canvas, whose selection and tool come next, and for a pane
+/// not on show ([`Whole::key_focus`]).
 fn focus_topic(model: &Whole) -> Option<String> {
-    Some(match model.focus()? {
+    Some(match model.key_focus()? {
         // A panel with a guide leads to it, in its table mode too (the PLC grid is a table).
         // A panel with a guide leads to it, but a row of a device (a module, a valve) to the device's section (a
         // valve's row opened the whole Fluid guide).

@@ -14,8 +14,6 @@ use serde_json::json;
 fn the_params_of_a_pane_s_focus_give_the_keyboard_to_that_pane() {
     let tmp = Tmp::new("focus-params");
     let mut s = tmp.sample_in(Mode::Headless, true, "101");
-    // The find pane on show: a pane that is not is no focus.
-    done(&mut s, "find.open", json!({}));
     for focus in [
         Focus::CommandBar,
         Focus::Rail,

@@ -37,11 +37,14 @@ focused pane, shown by a 2 px focus ring in the `focus` token (§11) and announc
 not drawn: the one list is `Whole::stops`, a `match` on every screen, which `whole_window_keys` holds to the panes
 the frame drew. The command bar comes first and the status bar is a stop on every screen. The project has the
 navigator on show (a tab behind another is no stop), the rail, the canvases, then Properties, Find, History, Preview,
-Jobs and Glossary where their tabs show (a pane that hides with the keyboard in it, the rail's column collapsed, a
-dock or Properties closed, gives the keyboard to the page); Parts its list and its sheet; the symbol editor its
-outline, its drawing and its properties; the start page its list and its side column; the first run and the wizard
-their step. F6 moves the
-keyboard and nothing else: no dock swaps, no tab opens, no pane comes forward. It works from a text field, which
+Jobs and Glossary where their tabs show; Parts its list and its sheet; the symbol editor its outline, its drawing and
+its properties; the start page its list and its side column; the first run and the wizard their step. **A pane that
+hides with the keyboard in it** (its column collapsed to the rail, another tab of its dock chosen by a click or a
+command, its tab closed in the dock, its own card in the Preview tab over it) keeps the focus but takes no key while
+it is not drawn: only the window's own keys act (Ctrl+Enter is Apply), and the pane has its keys again when it shows
+(the card's tab closing shows the pane it covered). The keys read the focus through `Whole::key_focus`, the focus
+among `Whole::stops`, so no way of hiding a pane can leave its keys live. Closing a pane by its command (Properties, a
+navigator) and loading a workspace without it give the keyboard to the page. F6 moves the keyboard and nothing else: no dock swaps, no tab opens, no pane comes forward. It works from a text field, which
 gives the keyboard up (what was typed is kept, or committed where losing the focus commits); the rail's active entry
 and the status bar's first field take the keyboard when F6 reaches them. Inside a pane Tab goes through the pane's
 controls in reading order (each row of a list is one; a control Tab reaches out of view scrolls into view) and on into
@@ -282,7 +285,8 @@ Text/Text edit input updates the ghost while typing and the 80 ms dwell preview 
   (NFR-A11Y-02; the counts of [08](08-connections-terminals-cables.md) §10); "3 devices selected: -101F1, -102F1,
   -102F2".
 - The selection survives page switches. Undo restores the selection of its entry. Entities removed by undo or an
-  external change are dropped with a status message.
+  external change are dropped with a status message. Arming a tool that does not read the selection drops it
+  ([12-3d](12-3d-routing-thermal.md) §12.7 item 5).
 
 Click selects, Shift adds and Ctrl toggles. A
 left-to-right drag draws a solid band that selects what it encloses; a right-to-left drag draws a dashed band that
@@ -295,7 +299,7 @@ Ctrl+A in a navigator's table marks every row of the filtered table; on the canv
 it selects every object the page shown draws, as a band around the whole page would. A device or a function selected
 by its tag (the command search, `select.set tag:`) is outlined where the page draws it. The command search shows the
 found thing's page first and selects it there, as every go-to selects on the page it shows, so Properties shows what
-is selected (Properties shows the selection made on the page on show or standing on it). The canvas's status field and
+is selected (Properties shows the selection made on the page on show or counted on it). The canvas's status field and
 HUD count a selection only when part of it is drawn on the page shown: a page chosen in the page list (its page
 record) or a device selected by its tag with nothing drawn there is not counted, and the HUD offers no Delete for it;
 the live region and the page list's Delete keep the whole selection.

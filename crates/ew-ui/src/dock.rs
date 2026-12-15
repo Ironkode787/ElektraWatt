@@ -20,27 +20,11 @@ use egui_tiles::{Container, Linear, LinearDir, Tabs, Tile, TileId, Tiles, Tree, 
 use ew_viewmodel::key;
 use ew_viewmodel::layout::{Layout, LayoutNode, PaneKind, SplitDir};
 use ew_viewmodel::rail::{PROJECT_PANES, is_rail_pane};
-use ew_viewmodel::shell::{Focus, Stop};
+use ew_viewmodel::shell::Focus;
 use ew_viewmodel::strings;
 use serde_json::json;
 
 use crate::app::Event;
-
-/// The shell's focus a pane of the dock is: every pane of the dock is one (the page view is the canvas).
-fn focus_of(pane: PaneKind) -> Focus {
-    use ew_viewmodel::navigators::NavKind;
-    match pane {
-        PaneKind::Pages => Focus::Navigator(NavKind::Pages),
-        PaneKind::Navigator(kind) => Focus::Navigator(kind),
-        PaneKind::Properties => Focus::Properties,
-        PaneKind::Find => Focus::Find,
-        PaneKind::History => Focus::History,
-        PaneKind::Preview => Focus::Stop(Stop::Preview),
-        PaneKind::Jobs => Focus::Stop(Stop::Jobs),
-        PaneKind::Glossary => Focus::Stop(Stop::Glossary),
-        PaneKind::PageView => Focus::Canvas(0),
-    }
-}
 
 /// The key of what a bottom pane's list reported in the last frame.
 fn content_id(pane: PaneKind) -> egui::Id {
@@ -994,7 +978,7 @@ impl egui_tiles::Behavior<PaneKind> for DockBehavior<'_> {
         | Focus::Properties
         | Focus::Find
         | Focus::History
-        | Focus::Stop(_)) = focus_of(*pane)
+        | Focus::Stop(_)) = Focus::of_pane(*pane)
         {
             crate::focus::note_pane(ui.ctx(), focus, ui.max_rect(), None);
         }
@@ -1100,7 +1084,7 @@ impl egui_tiles::Behavior<PaneKind> for DockBehavior<'_> {
         // landing on any tab of the group is the shown pane's (the page tabs are the canvas's).
         if let Some(Tile::Pane(p)) = tiles.get(tile_id) {
             let shown = self.chrome.shown_with.get(&tile_id.0).copied().unwrap_or(*p);
-            crate::focus::note_pane(ui.ctx(), focus_of(shown), rect, None);
+            crate::focus::note_pane(ui.ctx(), Focus::of_pane(shown), rect, None);
         }
         let response = if draggable {
             response.on_hover_cursor(self.tab_hover_cursor_icon())

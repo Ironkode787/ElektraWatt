@@ -1523,9 +1523,10 @@ impl Frame {
             k => PaneKind::Navigator(k),
         };
         if on {
-            // The Messages navigator and the tables of the bottom dock dock there, the others beside the Pages pane.
+            // The Messages navigator and the tables of the bottom dock dock there, the others beside the Pages pane;
+            // one docked already behind another tab comes forward, as the focus goes to it.
             let layout = if PaneKind::BOTTOM.contains(&pane) {
-                self.layout().with_bottom(pane)
+                self.layout().with_bottom(pane).showing(pane)
             } else {
                 // A navigator already docked becomes the shown tab of its group, in a column that shows it (the
                 // layout page's Unplaced devices button).

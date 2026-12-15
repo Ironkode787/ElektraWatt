@@ -305,7 +305,8 @@ pub fn context_of_word(word: &str) -> Option<Context> {
 /// while it is open, the symbol editor while it shows (with the canvas's keys it takes,
 /// [`context_takes`]), else the focus's context, then the global one. A screen that covers the window (Parts, the
 /// start page, the first run, the wizard) gives no pane's context: the shell's focus stays on the page or the
-/// navigator it covers, whose keys (R, Delete, Tab) would act on what is not on show.
+/// navigator it covers, whose keys (R, Delete, Tab) would act on what is not on show. Nor does a pane of the project
+/// screen that is not on show ([`crate::shell::Whole::key_focus`]).
 pub fn key_contexts(shell: &crate::shell::Whole) -> Vec<Context> {
     use crate::shell::{Focus, Screen};
     let mut out = Vec::new();
@@ -328,7 +329,7 @@ pub fn key_contexts(shell: &crate::shell::Whole) -> Vec<Context> {
             out.extend([Context::SymbolEditor, Context::Canvas]);
         }
     } else if shell.screen() == Screen::Project {
-        match shell.focus() {
+        match shell.key_focus() {
             Some(Focus::Navigator(_)) => out.push(Context::Navigator),
             Some(Focus::Canvas(_)) => out.push(Context::Canvas),
             Some(Focus::Properties) => out.push(Context::Properties),

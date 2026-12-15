@@ -232,38 +232,89 @@ fn the_rail_model_and_rail_show() {
     assert!(describe.contains("rail left \"Project\" (shown)"), "{describe}");
 }
 
-/// A pane that hides takes the keyboard with it: the rail's column collapsed under its navigator (Ctrl+1 on the
-/// entry on show) and Properties closed leave the focus on the canvas, so a Delete there is the page's and opens no
-/// delete card of a page in the hidden Pages navigator.
+/// A pane that hides keeps the focus for its return and takes no key while hidden ([`ShellModel::key_focus`]): only
+/// the window's own keys act (Ctrl+Enter is Apply, never the page's), and the pane has its keys again when it shows.
+/// Every way a pane leaves the screen: its column collapsed to the rail (a Delete in the hidden Pages navigator opened
+/// the delete card of its page), another tab of its dock by a click (the frame's `set_layout`) and by a command, its
+/// own card over it (a Clear of a table's marked cells), its dock closed, Properties closed, another workspace, and a
+/// navigator shown in its place.
 #[test]
-fn a_hidden_pane_gives_the_keyboard_to_the_canvas() {
+fn a_hidden_pane_takes_no_key_and_has_them_again_when_it_shows() {
     use ew_viewmodel::{actions::Context, keymap::key_contexts};
     let tmp = Tmp::new("docks-hidden-focus");
-    let mut shell = tmp.sample_in(Mode::Headless, true, "102");
-    done(
-        &mut shell,
-        "ui.focus",
-        json!({"area": "navigator", "kind": "pages"}),
-    );
+    let mut shell = tmp.sample_in(Mode::Headless, true, "201");
+    let pages = Focus::Navigator(NavKind::Pages);
+    let tubes = Focus::Navigator(NavKind::Tubes);
+    let hidden = |s: &ShellModel, focus: Focus, how: &str| {
+        assert_eq!(s.focus(), Some(focus), "{how}: the focus stays for the pane's return");
+        assert_eq!(s.key_focus(), None, "{how}");
+        assert_eq!(key_contexts(s), [Context::Global], "{how}: only the window's keys");
+    };
+    let live = |s: &ShellModel, focus: Focus, context: Context, how: &str| {
+        assert_eq!(s.key_focus(), Some(focus), "{how}");
+        assert_eq!(key_contexts(s), [context, Context::Global], "{how}");
+    };
+    let focus_on = |s: &mut ShellModel, kind: &str| {
+        done(s, "ui.focus", json!({"area": "navigator", "kind": kind}));
+    };
+    // The rail's column.
+    focus_on(&mut shell, "pages");
     done(&mut shell, "rail.entry", json!({"n": 1}));
     assert!(shell.rail_collapsed());
-    assert!(
-        matches!(shell.focus(), Some(Focus::Canvas(_))),
-        "{:?}",
-        shell.focus()
-    );
-    assert!(!key_contexts(&shell).contains(&Context::Navigator));
-    let (action, params) = shell.shortcut_action("table.clear");
-    assert_eq!(action, "table.clear", "{params}");
-    // Properties closed with the keyboard in it.
+    hidden(&shell, pages, "the column collapsed");
     done(&mut shell, "rail.entry", json!({"n": 1}));
+    live(&shell, pages, Context::Navigator, "the column back");
+    // A dock's tab by a click, then by a command.
+    done(&mut shell, "messages.show", json!({"on": true}));
+    done(&mut shell, "navigator.show", json!({"kind": "tubes"}));
+    focus_on(&mut shell, "tubes");
+    live(&shell, tubes, Context::Navigator, "the tube table");
+    let over = shell.layout().showing(PaneKind::Navigator(NavKind::Messages));
+    shell.set_layout(over, 1.0);
+    hidden(&shell, tubes, &shell.layout().describe());
+    let back = shell.layout().showing(PaneKind::Navigator(NavKind::Tubes));
+    shell.set_layout(back, 2.0);
+    live(&shell, tubes, Context::Navigator, "the Tubes tab clicked");
+    done(&mut shell, "history.show", json!({"on": true}));
+    hidden(&shell, tubes, "History shown by its command");
+    done(&mut shell, "navigator.show", json!({"kind": "tubes"}));
+    live(&shell, tubes, Context::Navigator, "the tube table shown by its command");
+    // Its own card over it: a Clear of the marked cells waits in the Preview tab of the same dock.
+    done(&mut shell, "table.cell", json!({"kind": "tubes", "step": 1}));
+    done(&mut shell, "table.cell", json!({"kind": "tubes", "column": "to"}));
+    done(&mut shell, "table.clear", json!({"kind": "tubes"}));
+    assert!(shell.preview_shown());
+    hidden(&shell, tubes, "the card over the table");
+    done(&mut shell, "preview.cancel", json!({}));
+    live(&shell, tubes, Context::Navigator, "the card closed");
+    // Its dock closed.
+    let closed = shell.layout().without(PaneKind::Navigator(NavKind::Tubes));
+    shell.set_layout(closed, 3.0);
+    hidden(&shell, tubes, "the table's tab closed");
+    // Properties closed.
     done(&mut shell, "ui.focus", json!({"area": "properties"}));
+    live(&shell, Focus::Properties, Context::Properties, "Properties");
     done(&mut shell, "props.show", json!({"on": false}));
-    assert!(
-        matches!(shell.focus(), Some(Focus::Canvas(_))),
-        "{:?}",
-        shell.focus()
-    );
+    // Its command gives the keyboard to the page, as closing a navigator does.
+    live(&shell, Focus::Canvas(0), Context::Canvas, "Properties closed");
+    done(&mut shell, "props.show", json!({"on": true}));
+    // A navigator shown in its place: by its command the keyboard goes with it, by a click on its tab it does not.
+    focus_on(&mut shell, "pages");
+    done(&mut shell, "navigator.show", json!({"kind": "devices"}));
+    let devices = Focus::Navigator(NavKind::Devices);
+    live(&shell, devices, Context::Navigator, "Devices shown by its command");
+    let over = shell.layout().showing(PaneKind::Pages);
+    shell.set_layout(over, 4.0);
+    hidden(&shell, devices, "the Pages tab clicked over Devices");
+    let back = shell.layout().showing(PaneKind::Navigator(NavKind::Devices));
+    shell.set_layout(back, 5.0);
+    live(&shell, devices, Context::Navigator, "the Devices tab clicked");
+    // Another workspace, whose layout has no Devices navigator.
+    focus_on(&mut shell, "devices");
+    done(&mut shell, "view.workspace_load", json!({"name": "Fluid"}));
+    assert!(!shell.layout().panes().contains(&PaneKind::Navigator(NavKind::Devices)));
+    // The workspace gives the keyboard to the page, as closing the navigator does.
+    live(&shell, Focus::Canvas(0), Context::Canvas, "the Fluid workspace");
 }
 
 /// `ui.focus {area: history}` while the panel is shown, and F6 reaches it.

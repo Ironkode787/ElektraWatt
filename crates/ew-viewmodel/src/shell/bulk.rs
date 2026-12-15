@@ -170,7 +170,15 @@ impl Frame {
             let close = self.preview.key.is_some() && self.preview.opened_by_card;
             self.preview.clear();
             if close && self.preview_shown() {
-                let layout = self.panes.layout.without(PaneKind::Preview);
+                // The pane the card covered and the keyboard stayed in (a table's Clear) shows again, its keys with it.
+                let mut layout = self.panes.layout.without(PaneKind::Preview);
+                if let Some(pane) = layout
+                    .panes()
+                    .into_iter()
+                    .find(|p| self.focus == Some(super::Focus::of_pane(*p)))
+                {
+                    layout = layout.showing(pane);
+                }
                 self.replace_layout(layout);
             }
             return;

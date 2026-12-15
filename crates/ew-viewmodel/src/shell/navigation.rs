@@ -141,6 +141,22 @@ impl Stop {
 }
 
 impl Focus {
+    /// The focus a pane of the layout is: every pane is one (the page view is the first group's canvas).
+    pub fn of_pane(pane: crate::layout::PaneKind) -> Focus {
+        use crate::layout::PaneKind;
+        match pane {
+            PaneKind::Pages => Focus::Navigator(crate::navigators::NavKind::Pages),
+            PaneKind::Navigator(kind) => Focus::Navigator(kind),
+            PaneKind::Properties => Focus::Properties,
+            PaneKind::Find => Focus::Find,
+            PaneKind::History => Focus::History,
+            PaneKind::Preview => Focus::Stop(Stop::Preview),
+            PaneKind::Jobs => Focus::Stop(Stop::Jobs),
+            PaneKind::Glossary => Focus::Stop(Stop::Glossary),
+            PaneKind::PageView => Focus::Canvas(0),
+        }
+    }
+
     /// Whether the pane is one of an open project's (its navigators, canvases, Properties, Find, History, the rail and the
     /// bottom dock's Preview, Jobs and Glossary), which a project closing takes the keyboard from.
     pub fn is_project_pane(self) -> bool {
@@ -886,19 +902,11 @@ impl Frame {
 }
 
 impl Whole {
-    /// A pane that is no stop of the screen on show any more is no focus: a [`Stop`] (Parts' sheet after Back, the
-    /// Preview tab after Apply, a flow that closed), and on the project screen a pane that hid (a navigator in a column
-    /// collapsed to its rail, a dock or Properties closed), whose keys would act on what is not on show (Delete in a
-    /// hidden Pages navigator opened the delete card of its page). The keyboard goes to the page's canvas where the
-    /// screen has one, else to none.
-    fn drop_gone_focus(&mut self) {
-        let gone = |focus: Focus| match focus {
-            Focus::Stop(_) => true,
-            Focus::Canvas(_) => false,
-            _ => self.screen() == crate::shell::Screen::Project,
-        };
-        if let Some(focus) = self.focus
-            && gone(focus)
+    /// A [`Stop`] that is no pane of the screen on show any more (Parts' sheet after Back, the Preview tab after Apply, a
+    /// flow that closed) is no focus: the keyboard goes to the page's canvas where the screen has one, else to none.
+    /// A pane of the project screen that hid keeps the focus for its return and takes no key ([`Whole::key_focus`]).
+    fn drop_gone_stop(&mut self) {
+        if let Some(focus @ Focus::Stop(_)) = self.focus
             && !self.stops().contains(&focus)
         {
             self.focus = self.area.as_ref().map(|a| Focus::Canvas(a.focused));
@@ -912,7 +920,7 @@ impl Whole {
             self.area = None;
             // The panes of a project go with it; the bars and the panes of the screens that need none stay.
             self.focus = self.focus.filter(|f| !f.is_project_pane());
-            self.drop_gone_focus();
+            self.drop_gone_stop();
             return;
         }
         let (Some(epoch), Some(rev)) = (self.project_epoch(), self.revision()) else {
@@ -964,7 +972,7 @@ impl Whole {
         if let (Some(Focus::Canvas(_)), Some(a)) = (self.focus, &self.area) {
             self.focus = Some(Focus::Canvas(a.focused));
         }
-        self.drop_gone_focus();
+        self.drop_gone_stop();
         // A station's view lists the place catalogue's parts: read once per revision while the view is on show.
         if self.station_tab().is_some() {
             let _ = self.catalogue();
@@ -2178,9 +2186,8 @@ impl Whole {
             Screen::Parts => own(&[Stop::PartsList, Stop::PartsSheet]),
             Screen::Project => {
                 let shown = self.layout().shown_panes(self.rail_collapsed());
-                let navigator = |p: &PaneKind| match p {
-                    PaneKind::Pages => Some(Focus::Navigator(crate::navigators::NavKind::Pages)),
-                    PaneKind::Navigator(k) => Some(Focus::Navigator(*k)),
+                let navigator = |p: &PaneKind| match Focus::of_pane(*p) {
+                    f @ Focus::Navigator(_) => Some(f),
                     _ => None,
                 };
                 let groups = if shown.contains(&PaneKind::PageView) {
@@ -2188,14 +2195,9 @@ impl Whole {
                 } else {
                     0
                 };
-                let pane = |p: &PaneKind| match p {
-                    PaneKind::Properties => Some(Focus::Properties),
-                    PaneKind::Find => Some(Focus::Find),
-                    PaneKind::History => Some(Focus::History),
-                    PaneKind::Preview => Some(Focus::Stop(Stop::Preview)),
-                    PaneKind::Jobs => Some(Focus::Stop(Stop::Jobs)),
-                    PaneKind::Glossary => Some(Focus::Stop(Stop::Glossary)),
-                    _ => None,
+                let pane = |p: &PaneKind| match Focus::of_pane(*p) {
+                    Focus::Navigator(_) | Focus::Canvas(_) => None,
+                    f => Some(f),
                 };
                 std::iter::once(Focus::CommandBar)
                     .chain(shown.iter().filter_map(navigator))
@@ -2206,6 +2208,16 @@ impl Whole {
                     .collect()
             }
         }
+    }
+
+    /// The focus as the keys see it: the pane that has the keyboard while it is on show ([`Whole::stops`]), else none.
+    /// A pane that hides (its column collapsed to the rail, another tab of its dock chosen by a click or a command, its
+    /// dock or Properties closed, another workspace, a card over it) keeps the focus, so the keyboard is back in it
+    /// when it shows again, but takes no key meanwhile: its Delete acted on what was not on show (the delete card of a
+    /// page of a hidden Pages navigator, a hidden table's Clear). Read from what is on show now, so no path that hides
+    /// a pane can leave its keys live.
+    pub fn key_focus(&self) -> Option<Focus> {
+        self.focus.filter(|f| self.stops().contains(f))
     }
 
     /// F6 (`step` 1) and Shift+F6 (`step` −1): the next stop of the screen on show ([`Whole::stops`]), or the one
