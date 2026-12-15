@@ -241,6 +241,35 @@ fn a_marked_header_follows_its_section_through_an_undo() {
     shell.shutdown();
 }
 
+/// A folded section header stays folded on its section through its move, the Undo and the Redo; the section that
+/// takes its old number stays unfolded.
+#[test]
+fn a_folded_header_follows_its_section_through_a_move() {
+    let tmp = Tmp::new("section-order");
+    let mut shell = open(&tmp);
+    let (a, b) = first_two_sections(&shell);
+    let folded = |shell: &ShellModel| -> Vec<bool> {
+        [a, b]
+            .iter()
+            .map(|n| !shell.navigator().is_expanded(&format!("s:{n}")))
+            .collect()
+    };
+    done(&mut shell, "pages.toggle", json!({"key": format!("s:{b}")}));
+    assert_eq!(folded(&shell), [false, true]);
+    done(&mut shell, "pages.move_up", json!({"section": b.to_string()}));
+    done(&mut shell, "navigator.apply", json!({}));
+    assert_eq!(
+        folded(&shell),
+        [true, false],
+        "the moved section, now {a}, stays folded"
+    );
+    done(&mut shell, "edit.undo", json!({}));
+    assert_eq!(folded(&shell), [false, true], "back to {b} with its fold");
+    done(&mut shell, "edit.redo", json!({}));
+    assert_eq!(folded(&shell), [true, false], "and on to {a} again");
+    shell.shutdown();
+}
+
 /// Move up acts on the kind of row the Pages cursor stands on (doc 16 §5, "Order"): with a section header marked and
 /// the cursor on a page, marked with Space or not, the page moves; with the cursor back on the header, the section.
 #[test]

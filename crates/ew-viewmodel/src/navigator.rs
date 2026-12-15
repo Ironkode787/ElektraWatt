@@ -150,7 +150,8 @@ pub struct PageNavigator {
     pub sort: NavSort,
     /// The filter text.
     pub filter: String,
-    /// The keys of the collapsed nodes (every node starts expanded).
+    /// The keys of the collapsed nodes (every node starts expanded); a section header's follows its section
+    /// ([`PageNavigator::follow_sections`]).
     collapsed: BTreeSet<String>,
     /// The row cursor's key, when the user moved it; else the current page's row.
     row: Option<String>,
@@ -444,8 +445,9 @@ impl PageNavigator {
     }
 
     /// Brings the keys that start with a section header's number up to date with `sections` (each number's section
-    /// ID): the marks, the row cursor and the Shift anchor follow their section when a change gives it another number
-    /// (an Undo of a section move), as a page's mark follows its page by its ID. A mark of a section that is gone goes.
+    /// ID): the marks, the row cursor, the Shift anchor and the folded headers follow their section when a change gives
+    /// it another number (a section move, its Undo and Redo), as a page's mark follows its page by its ID. A mark or a
+    /// fold of a section that is gone goes.
     pub(crate) fn follow_sections(&mut self, sections: BTreeMap<u32, String>) {
         if self.sections == sections {
             return;
@@ -465,6 +467,7 @@ impl PageNavigator {
             Some(rest.map_or_else(|| format!("s:{n}"), |r| format!("s:{n}/{r}")))
         };
         self.marked = self.marked.iter().filter_map(|k| follow(k)).collect();
+        self.collapsed = self.collapsed.iter().filter_map(|k| follow(k)).collect();
         self.row = self.row.as_deref().and_then(follow);
         self.anchor = self.anchor.as_deref().and_then(follow);
     }
