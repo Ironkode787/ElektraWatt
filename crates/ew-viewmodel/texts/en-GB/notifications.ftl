@@ -58,9 +58,11 @@ toast-strip-moved = { $p0 ->
         [one] Moved { $p1 }
        *[other] Moved { $p0 } terminals of { $p1 }
     }.
-toast-accessory-added = Added { $p0 } after { $p1 }.
-toast-accessory-added-first = Added { $p0 } at the start of { $p1 }.
-toast-accessory-added-before = Added { $p0 } before { $p1 }.
+toast-accessory-added = Added { $p0 } { $p1 } after { $p2 }.
+toast-accessory-added-first = Added { $p0 } { $p1 } at the start of { $p2 }.
+toast-accessory-moved = Moved { $p0 } after { $p1 }.
+toast-accessory-moved-first = Moved { $p0 } to the start of { $p1 }.
+toast-accessory-taken-again = { $p1 } takes { $p0 } again.
 toast-accessories-removed = { $p0 ->
         [one] Removed 1 accessory
        *[other] Removed { $p0 } accessories

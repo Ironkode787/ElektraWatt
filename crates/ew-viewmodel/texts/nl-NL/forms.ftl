@@ -203,6 +203,14 @@ param-guide = Handleiding
 form-put-station = Station
 form-hint-bus-put-station-station = Een station, een module of een busapparaat van het project dat nog op geen pagina van deze soort staat, wordt hier getekend: op een buspagina met zijn bussymbool, op een schemapagina met zijn eigen kader.
 form-terminal-spacing = Tussenafstand
+# Add accessory's form (doc 16 §5.2): What, Part and Where.
+form-accessory-what = Wat
+form-accessory-part = Artikel
+form-accessory-where = Waar
+form-accessory-where-start = aan het begin
+form-accessory-where-after = na klem { $p0 }
+form-accessory-where-end = aan het eind
+form-accessory-ok = Toevoegen
 form-template-folder = Map
 form-template-pages = Ook de pagina's en hun apparaten bewaren
 form-template-use = Nieuwe projecten beginnen ermee

@@ -6,13 +6,14 @@
 //! part replaced or removed leaves no placement naming the part that left (EW-LAY-003) or standing for another use.
 //!
 //! - **Trigger.** A device of the transaction whose `parts` differ from the base snapshot; a part copy the transaction
-//!   changed in place (`part.edit_copy`, `library.update`), for every device that uses it.
+//!   changed in place (`part.edit_copy`, `library.update`), for every device that uses it; a strip whose own
+//!   accessories or accessory choices differ (an accessory added, moved, taken off, its part replaced or left off).
 //! - **Effect.** [`crate::commands::layout::follow_device_parts`]: each placement follows the part use it realised,
 //!   naming the part now in its place, and goes with it, with a notice, where the use left (the own part's placement
 //!   stays without a part: it is the device's place); on a rail a part the rail no longer takes is unplaced, a changed
 //!   footprint keeps its edge towards the rail's start, and a wider one pushes the items after it by the cascade of a growing strip.
 //!   The changed devices of one rail are laid together, in rail order; a size unknown before or after moves nothing.
-//!   A strip whose terminal's part changed and widened it pushes as a growing strip does
+//!   A strip whose terminal's part or whose accessories changed and widened it pushes as a growing strip does
 //!   ([`crate::commands::layout::push_after_growth`]).
 //!
 //! Idempotent: a changed placement's pose is computed from the base snapshot, the others' from where the transaction
@@ -38,6 +39,9 @@ impl Normaliser for PartPlacements {
 
     fn run(&self, tx: &mut TxBuilder<'_>) -> Result<bool, CmdError> {
         let mut changed_devices: Vec<Id<Device>> = Vec::new();
+        // A strip given, moved or choosing an accessory (the strip editor's Add accessory, a Part cell, Leave off) is
+        // as long as what it carries: it pushes as a growing strip does.
+        let mut strips: BTreeSet<Id<Device>> = BTreeSet::new();
         for key in tx.changed_of(Kind::Device) {
             let Some(dev) = tx.get::<Device>(key.1.cast()) else {
                 continue;
@@ -45,6 +49,12 @@ impl Normaliser for PartPlacements {
             let Some(before) = tx.base_row(&key).and_then(|r| r.get::<Device>().cloned()) else {
                 continue;
             };
+            let carried = |d: &Device| d.aspects.strip.as_ref().map(|s| s.accessories.clone());
+            if dev.aspects.strip.is_some()
+                && (before.accessory_choices != dev.accessory_choices || carried(&before) != carried(&dev))
+            {
+                strips.insert(dev.id);
+            }
             if before.parts == dev.parts {
                 continue;
             }
@@ -65,13 +75,14 @@ impl Normaliser for PartPlacements {
                 }
             }
         }
-        if changed_devices.is_empty() {
+        if changed_devices.is_empty() && strips.is_empty() {
             return Ok(false);
         }
-        let strips: BTreeSet<Id<Device>> = (changed_devices.iter())
-            .filter_map(|d| Some(tx.get::<Device>(*d)?.aspects.terminal.as_ref()?.strip))
-            .collect();
-        let mut changed = crate::commands::layout::follow_device_parts(tx, &changed_devices)?;
+        strips.extend(
+            (changed_devices.iter()).filter_map(|d| Some(tx.get::<Device>(*d)?.aspects.terminal.as_ref()?.strip)),
+        );
+        let mut changed = !changed_devices.is_empty()
+            && crate::commands::layout::follow_device_parts(tx, &changed_devices)?;
         for strip in strips {
             changed |= crate::commands::layout::push_after_growth(tx, strip)?;
         }

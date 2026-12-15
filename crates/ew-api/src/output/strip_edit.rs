@@ -12,7 +12,9 @@
 //! - **Bridge parts**: the part of the bridge group of each terminal is set on the group's carrier
 //!   (`overrides.wire_part`), the part text resolved among the `accessory` parts; an empty text clears it.
 //! - **Accessories**: one `fields.set` of `strip.accessories` per strip, kept sorted by `after_seq` (stable);
-//!   an accessory's part text is resolved among the part kinds of its kind ([`accessory_part_kinds`]).
+//!   an accessory's part text is resolved among the part kinds of its kind ([`accessory_part_kinds`]). A person adds
+//!   the four kinds of a piece at its place ([`ACCESSORY_KINDS`]); the end brackets are the rail's, and the strip only
+//!   chooses their part (doc 12 §3.4): a choice where its terminals declare a bracket, else its one bracket entry.
 //! - **Insert and move**: one `terminal.insert` (the reference terminal's function definition and part uses,
 //!   the next free whole-number designations, a block of its part's levels each with the next number) or one
 //!   `terminal.move`.
@@ -70,13 +72,15 @@ pub enum StripEdit {
         /// The part text.
         part: String,
     },
-    /// A new accessory of `kind` after terminal sequence `after_seq` (after the accessories already there).
+    /// A new accessory of `kind` after terminal sequence `after_seq` (after the accessories already there). An end
+    /// bracket is refused: a strip's brackets come from its rail (doc 12 §3.4), their part chosen on an End bracket
+    /// row ([`StripEdit::Choice`]).
     AddAccessory {
         /// The strip device.
         strip: Uuid,
         /// The sequence number it follows.
         after_seq: u32,
-        /// The kind's word (`end_plate`, `end_clamp`, `partition`, `marker`, `cover`).
+        /// The kind's word ([`ACCESSORY_KINDS`]).
         kind: String,
         /// The part text; `None`: the one project part copy of the kind's part kinds.
         part: Option<String>,
@@ -89,7 +93,9 @@ pub enum StripEdit {
         text: String,
     },
     /// The strip's choice of the accessory `of` its terminals' parts bring: `None` leaves it off the strip, a part
-    /// text takes that part instead.
+    /// text takes that part instead. Its end brackets where its terminals declare none (`of` the bracket part counted,
+    /// or nil where none is): a part text is the strip's one bracket entry (`strip.accessories`, kind `end_clamp`),
+    /// `None` leaves the bracket off (an empty choice of that part, the entry kept).
     Choice {
         /// The strip device.
         strip: Uuid,
@@ -98,12 +104,32 @@ pub enum StripEdit {
         /// The part text; `None`: left off.
         part: Option<String>,
     },
+    /// Takes the accessory `of` again: the strip's choice of it goes, so its terminals' parts (or its own bracket
+    /// entry) decide again.
+    TakeAgain {
+        /// The strip device.
+        strip: Uuid,
+        /// The accessory copy the choice is keyed by.
+        of: Uuid,
+    },
     /// Removes accessories `indexes` of `strip`.
     RemoveAccessories {
         /// The strip device.
         strip: Uuid,
         /// The indexes in `Strip.accessories`.
         indexes: Vec<u32>,
+    },
+    /// Moves accessory `index` of `strip` to stand after terminal sequence `after_seq`: first among the accessories
+    /// there with `first`, else last.
+    MoveAccessory {
+        /// The strip device.
+        strip: Uuid,
+        /// The index in `Strip.accessories`.
+        index: u32,
+        /// The sequence number it follows now.
+        after_seq: u32,
+        /// Before the accessories already there.
+        first: bool,
     },
     /// `count` new terminals before `before` (absent: at the end), copying the reference terminal.
     Insert {
@@ -156,8 +182,12 @@ fn kind_of(kind: &str) -> AccessoryKind {
         .unwrap_or(AccessoryKind::Unknown(serde_json::Value::Null))
 }
 
-/// The accessory kinds' words, in the order of the `kind` parameter.
-pub const ACCESSORY_KINDS: [&str; 5] = ["end_plate", "end_clamp", "partition", "marker", "cover"];
+/// The accessory kinds a person adds to a strip at a place of its own, in the order Add accessory offers them (doc 07
+/// "Accessories"): an end bracket is none of them, its brackets come from the rail.
+pub const ACCESSORY_KINDS: [&str; 4] = ["end_plate", "partition", "cover", "marker"];
+
+/// The word of an end bracket's kind, which Add accessory refuses.
+const END_BRACKET: &str = "end_clamp";
 
 /// The part kinds an accessory of kind `word` takes: an end bracket `end_bracket`; a marker carrier `marker` and
 /// `accessory`; every other accessory (and a bridge) `accessory`.
@@ -167,6 +197,30 @@ pub fn accessory_part_kinds(word: &str) -> &'static [&'static str] {
         "marker" => &["marker", "accessory"],
         _ => &["accessory"],
     }
+}
+
+/// The copy IDs the project knows as accessories of kind `word`: those a part's declaration names with that kind, and
+/// those a strip carries at a place of its own as that kind. A part kind says no more than "accessory" (an end plate,
+/// a cover and a bridge are all one), so these narrow Add accessory's Part to the kind.
+fn known_as(q: &Q, word: &str) -> Vec<String> {
+    let kind = kind_of(word);
+    let mut out: Vec<String> = Vec::new();
+    let declared = (q.parts().iter())
+        .flat_map(|(_, c)| c.item.accessories.clone())
+        .filter(|a| a.kind.as_ref() == Some(&kind))
+        .map(|a| ew_derive::accessory_copy(&a));
+    let carried = (q.devices().iter())
+        .filter_map(|(_, d)| d.aspects.strip.clone())
+        .flat_map(|s| s.accessories)
+        .filter(|a| a.kind == kind)
+        .map(|a| a.part.copy);
+    for id in declared.chain(carried) {
+        let id = id.as_uuid().hyphenated().to_string();
+        if !out.contains(&id) {
+            out.push(id);
+        }
+    }
+    out
 }
 
 /// The part kinds of a bridge's part.
@@ -266,6 +320,57 @@ impl Session {
         Some((main.as_uuid(), key))
     }
 
+    /// The parts Add accessory's Part offers for an accessory of kind `word` (doc 16 §5.2): the project's copies of
+    /// its part kinds first, then the libraries' parts it does not hold; in each, those known as that kind first
+    /// (`known_as`: a part kind says only "accessory"), each in [`part_order`] as `(value, words)`, the value
+    /// `id:<id>` that the part text of [`StripEdit::AddAccessory`] resolves, the words its long form.
+    pub fn accessory_part_choices(&self, word: &str) -> Vec<(String, String)> {
+        let q = self.query();
+        let cx = SheetCx::new(&q, self);
+        let kinds = accessory_part_kinds(word);
+        let known = known_as(&q, word);
+        let of_kind = |list: Vec<PartCopyText>| {
+            let mut list: Vec<PartCopyText> = (list.into_iter())
+                .filter(|c| kinds.contains(&c.kind.as_str()))
+                .collect();
+            list.sort_by(|a, b| {
+                (!known.contains(&a.id))
+                    .cmp(&!known.contains(&b.id))
+                    .then_with(|| part_order(a, b))
+            });
+            list
+        };
+        let held = of_kind(cx.part_copies());
+        let more: Vec<PartCopyText> = (of_kind(cx.library_parts()).into_iter())
+            .filter(|l| !held.iter().any(|c| c.short() == l.short()))
+            .collect();
+        (held.into_iter().chain(more))
+            .map(|c| (format!("id:{}", c.id), c.long()))
+            .collect()
+    }
+
+    /// The strips that carry the accessory part copy `copy` (its end brackets, an accessory its terminals' parts bring,
+    /// or one added at a place of its own), each with its tag, in tag order (Parts' Replace in this project…, doc 16
+    /// §5.2).
+    pub fn accessory_strips(&self, copy: Uuid) -> Vec<(Uuid, String)> {
+        let q = self.query();
+        let mut out: Vec<(Uuid, String)> = (accessory_carriers(&q, copy).into_iter())
+            .map(|(strip, _)| (strip, short_tag(&q, Id::from_uuid(strip))))
+            .collect();
+        out.sort_by(|a, b| ew_mltext::natural_cmp(&a.1, &b.1));
+        out
+    }
+
+    /// The held copy of part number `number` that a strip carries as an accessory ([`Session::accessory_strips`]), as
+    /// Parts' row names it; `None` where no strip carries one.
+    pub fn accessory_copy_numbered(&self, number: &str) -> Option<Uuid> {
+        let q = self.query();
+        (q.parts().iter())
+            .filter(|(_, c)| c.item.part_number.as_str() == number)
+            .map(|(id, _)| id.as_uuid())
+            .find(|copy| !accessory_carriers(&q, *copy).is_empty())
+    }
+
     /// The one command of a strip gesture: the door through which the view model compiles every strip gesture.
     ///
     /// # Errors
@@ -357,6 +462,10 @@ impl Session {
                     kind,
                     part,
                 } => {
+                    if kind == END_BRACKET {
+                        let tag = short_tag(&q, Id::from_uuid(*strip));
+                        return Err(StripEditError::Invalid(text!("refusal-strip-end-bracket", tag)));
+                    }
                     if !ACCESSORY_KINDS.contains(&kind.as_str()) {
                         return Err(StripEditError::Invalid(text!(
                             "refusal-strip-accessory-kind",
@@ -367,7 +476,7 @@ impl Session {
                     let kinds = accessory_part_kinds(kind);
                     let copy = match part {
                         Some(text) => resolve(&cx, text, kinds)?,
-                        None => only_part(&cx, kinds)?,
+                        None => only_part(&cx, kinds, &known_as(&q, kind))?,
                     };
                     let list = accessories_of(&q, &mut work, *strip)?;
                     let at = list
@@ -391,14 +500,12 @@ impl Session {
                         .devices()
                         .get(Id::from_uuid(*strip))
                         .ok_or_else(|| StripEditError::Invalid(text!("refusal-strip-not-strip")))?;
-                    let mut choices = work.member_value(*strip, "accessory_choices").unwrap_or_else(|| {
-                        serde_json::to_value(&device.accessory_choices).unwrap_or(Value::Null)
-                    });
-                    let list = choices.as_array_mut().map(std::mem::take).unwrap_or_default();
-                    let mut list: Vec<Value> = list
-                        .into_iter()
-                        .filter(|c| c.get("of").and_then(Value::as_str) != Some(of.to_string().as_str()))
-                        .collect();
+                    // The end brackets of a strip whose terminals declare none: its own bracket entry.
+                    if !declares(&q, &device, *of) && is_bracket(&q, *of) {
+                        bracket_choice(&q, &cx, &mut work, &device, *of, part.as_deref())?;
+                        continue;
+                    }
+                    let mut list = choices_without(&work, &device, *of);
                     let mut entry = json!({ "of": of.to_string() });
                     if let Some(text) = part {
                         let kind = q
@@ -410,6 +517,42 @@ impl Session {
                     }
                     list.push(entry);
                     work.member(*strip, "accessory_choices", Value::Array(list));
+                }
+                StripEdit::TakeAgain { strip, of } => {
+                    let device = q
+                        .devices()
+                        .get(Id::from_uuid(*strip))
+                        .ok_or_else(|| StripEditError::Invalid(text!("refusal-strip-not-strip")))?;
+                    let list = choices_without(&work, &device, *of);
+                    work.member(*strip, "accessory_choices", choices_value(list));
+                }
+                StripEdit::MoveAccessory {
+                    strip,
+                    index,
+                    after_seq,
+                    first,
+                } => {
+                    let list = accessories_of(&q, &mut work, *strip)?;
+                    let i = *index as usize;
+                    if i >= list.len() {
+                        return Err(StripEditError::Invalid(text!(
+                            "refusal-strip-no-accessory",
+                            index.to_string()
+                        )));
+                    }
+                    let mut entry = list.remove(i);
+                    entry["after_seq"] = json!(after_seq);
+                    let seq_of = |a: &Value| a.get("after_seq").and_then(Value::as_u64).unwrap_or(0);
+                    let at = if *first {
+                        list.iter()
+                            .position(|a| seq_of(a) >= u64::from(*after_seq))
+                            .unwrap_or(list.len())
+                    } else {
+                        list.iter()
+                            .rposition(|a| seq_of(a) <= u64::from(*after_seq))
+                            .map_or(0, |i| i + 1)
+                    };
+                    list.insert(at, entry);
                 }
                 StripEdit::RemoveAccessories { strip, indexes } => {
                     let list = accessories_of(&q, &mut work, *strip)?;
@@ -495,13 +638,17 @@ fn choices(hits: Vec<PartCopyText>) -> Vec<FieldChoice> {
         .collect()
 }
 
-/// The one project part copy of `kinds`: none refuses `reason-no-accessory-part`, several are ambiguous.
-fn only_part(cx: &dyn ParseCx, kinds: &[&str]) -> Result<String, StripEditError> {
+/// The one project part copy of `kinds`, among those `known` as the accessory's kind where any is: none refuses
+/// `reason-no-accessory-part`, several are ambiguous.
+fn only_part(cx: &dyn ParseCx, kinds: &[&str], known: &[String]) -> Result<String, StripEditError> {
     let mut fits: Vec<PartCopyText> = cx
         .part_copies()
         .into_iter()
         .filter(|c| kinds.contains(&c.kind.as_str()))
         .collect();
+    if fits.iter().any(|c| known.contains(&c.id)) {
+        fits.retain(|c| known.contains(&c.id));
+    }
     fits.sort_by(part_order);
     match fits.len() {
         0 => Err(StripEditError::Refused(key!("reason-no-accessory-part"))),
@@ -526,6 +673,151 @@ fn strip_terminals(q: &Q, strip: Id<Device>) -> Vec<(u32, Id<Device>)> {
         .collect();
     v.sort_unstable();
     v
+}
+
+/// Whether the terminals of `strip` declare the accessory `of` (their parts name it).
+fn declares(q: &Q, strip: &Device, of: Uuid) -> bool {
+    strip_terminals(q, strip.id).into_iter().any(|(_, t)| {
+        q.devices().get(t).is_some_and(|d| {
+            d.parts.iter().any(|u| {
+                q.parts().get(u.part.copy).is_some_and(|c| {
+                    c.item
+                        .accessories
+                        .iter()
+                        .any(|a| ew_derive::accessory_copy(a).as_uuid() == of)
+                })
+            })
+        })
+    })
+}
+
+/// Whether `of` names an end bracket part, or none (nil: a strip whose brackets have no part yet).
+fn is_bracket(q: &Q, of: Uuid) -> bool {
+    of.is_nil()
+        || q.parts()
+            .get(Id::from_uuid(of))
+            .is_some_and(|c| c.item.kind == ew_schema::PartKind::EndBracket)
+}
+
+/// The strips that carry the accessory part copy `copy` and the edit of each place it stands, with the part text
+/// still to come: an accessory of its own by its index; one its terminals' parts bring, or its end brackets, by the
+/// choice that takes another part for it (rule 1 of doc 12 §3.4: the declaration's choice, else the strip's bracket
+/// entry). An older part use's bracket is the device's part and is not here.
+pub(crate) fn accessory_carriers(q: &Q, copy: Uuid) -> Vec<(Uuid, Vec<StripEdit>)> {
+    let id: Id<ew_schema::Part> = Id::from_uuid(copy);
+    let mut out = Vec::new();
+    for (strip_id, device) in q.devices().iter() {
+        let Some(aspect) = &device.aspects.strip else {
+            continue;
+        };
+        let strip = strip_id.as_uuid();
+        let mut edits = Vec::new();
+        for (i, a) in aspect.accessories.iter().enumerate() {
+            if a.part.copy == id && !ew_derive::is_strip_end_bracket_accessory(q, a) {
+                edits.push(StripEdit::AccessoryPart {
+                    strip,
+                    index: u32::try_from(i).unwrap_or(u32::MAX),
+                    part: String::new(),
+                });
+            }
+        }
+        for a in ew_derive::strip_accessories(q, device) {
+            if a.part.copy == id {
+                edits.push(StripEdit::Choice {
+                    strip,
+                    of: a.of.as_uuid(),
+                    part: None,
+                });
+            }
+        }
+        if let Some(b) = ew_derive::strip_bracket(q, device)
+            && b.part.copy == id
+            && !matches!(b.from, ew_derive::BracketFrom::PartUse(_))
+        {
+            let of = ew_derive::declared_bracket(q, device).map_or(copy, |d| d.of.as_uuid());
+            edits.push(StripEdit::Choice {
+                strip,
+                of,
+                part: None,
+            });
+        }
+        if !edits.is_empty() {
+            out.push((strip, edits));
+        }
+    }
+    out
+}
+
+/// The working copy of `strip`'s choices without the one of `of`.
+fn choices_without(work: &Work, strip: &Device, of: Uuid) -> Vec<Value> {
+    let mut choices = work
+        .member_value(strip.id.as_uuid(), "accessory_choices")
+        .unwrap_or_else(|| serde_json::to_value(&strip.accessory_choices).unwrap_or(Value::Null));
+    let list = choices.as_array_mut().map(std::mem::take).unwrap_or_default();
+    list.into_iter()
+        .filter(|c| c.get("of").and_then(Value::as_str) != Some(of.to_string().as_str()))
+        .collect()
+}
+
+/// A list of choices as the member's value: absent when empty.
+fn choices_value(list: Vec<Value>) -> Value {
+    if list.is_empty() {
+        Value::Null
+    } else {
+        Value::Array(list)
+    }
+}
+
+/// The part of the end brackets of a strip whose terminals declare none (doc 12 §3.4, step 4): a part text is the
+/// strip's one bracket entry (any other bracket entry goes, and so does a choice that left its brackets off); `None`
+/// leaves the brackets off by an empty choice of the bracket part `of`, the entry kept for Take again.
+fn bracket_choice(
+    q: &Q,
+    cx: &dyn ParseCx,
+    work: &mut Work,
+    strip: &Device,
+    of: Uuid,
+    part: Option<&str>,
+) -> Result<(), StripEditError> {
+    let id = strip.id.as_uuid();
+    let Some(text) = part else {
+        if of.is_nil() {
+            return Err(StripEditError::Invalid(text!(
+                "refusal-strip-no-bracket",
+                short_tag(q, strip.id)
+            )));
+        }
+        let mut list = choices_without(work, strip, of);
+        list.push(json!({ "of": of.to_string() }));
+        work.member(id, "accessory_choices", Value::Array(list));
+        return Ok(());
+    };
+    let copy = resolve(cx, text, accessory_part_kinds(END_BRACKET))?;
+    let bracket = |a: &Value| {
+        a.get("kind").and_then(Value::as_str) == Some(END_BRACKET)
+            || (a.get("part").and_then(|p| p.get("copy")).and_then(Value::as_str))
+                .and_then(|c| c.parse().ok())
+                .is_some_and(|c: Uuid| is_bracket(q, c) && !c.is_nil())
+    };
+    let list = accessories_of(q, work, id)?;
+    list.retain(|a| !bracket(a));
+    list.insert(
+        0,
+        json!({"after_seq": 0, "kind": END_BRACKET, "part": {"copy": copy}}),
+    );
+    // A choice that left the brackets off goes with the part chosen.
+    let left_off = |c: &Value| {
+        c.get("part").is_none()
+            && (c.get("of").and_then(Value::as_str))
+                .and_then(|o| o.parse().ok())
+                .is_some_and(|o: Uuid| is_bracket(q, o) && !o.is_nil())
+    };
+    let choices = choices_without(work, strip, Uuid::nil());
+    if choices.iter().any(left_off) {
+        let kept: Vec<Value> = choices.into_iter().filter(|c| !left_off(c)).collect();
+        work.member(id, "accessory_choices", choices_value(kept));
+    }
+    Ok(())
 }
 
 /// The working copy of a strip's accessories (JSON), created from the stored list on first touch.

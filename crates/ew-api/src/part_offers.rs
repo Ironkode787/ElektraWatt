@@ -43,6 +43,20 @@ pub enum PartTarget {
         /// The index in `Strip.accessories`.
         index: u32,
     },
+    /// The part a strip takes for an accessory its terminals' parts bring, or for its end brackets (Replace part… on
+    /// such a row of the strip editor: `StripEdit::Choice`).
+    Choice {
+        /// The strip device.
+        strip: Uuid,
+        /// The accessory copy the choice is keyed by (nil: a strip whose end brackets have no part yet).
+        of: Uuid,
+    },
+    /// Every strip that carries an accessory part (Replace in this project… on its row of Parts): each place it stands
+    /// takes the part chosen, in one step ([`Session::accessory_strips`]).
+    StripAccessories {
+        /// The accessory part copy replaced.
+        from: Uuid,
+    },
 }
 
 /// One choice of the dialog.
@@ -890,7 +904,13 @@ impl Session {
             (PartTarget::Devices { devices, mode }, PartPick::Library { library, item }) => {
                 self.assign_part(devices, &lib_ref(*library, *item), *mode, Dec3::ONE)
             }
-            (PartTarget::BridgePart { .. } | PartTarget::AccessoryPart { .. }, _) => {
+            (
+                PartTarget::BridgePart { .. }
+                | PartTarget::AccessoryPart { .. }
+                | PartTarget::Choice { .. }
+                | PartTarget::StripAccessories { .. },
+                _,
+            ) => {
                 let (copy, extra, docs) = match pick {
                     PartPick::Held(copy) => (*copy, Vec::new(), Vec::new()),
                     PartPick::Library { library, item } => {
@@ -917,21 +937,43 @@ impl Session {
                     }
                 };
                 let part = format!("id:{copy}");
-                let edit = match target {
-                    PartTarget::BridgePart { terminals } => StripEdit::BridgePart {
+                let edits = match target {
+                    PartTarget::BridgePart { terminals } => vec![StripEdit::BridgePart {
                         terminals: terminals.clone(),
                         part,
-                    },
-                    PartTarget::AccessoryPart { strip, index } => StripEdit::AccessoryPart {
+                    }],
+                    PartTarget::AccessoryPart { strip, index } => vec![StripEdit::AccessoryPart {
                         strip: *strip,
                         index: *index,
                         part,
-                    },
+                    }],
+                    PartTarget::Choice { strip, of } => vec![StripEdit::Choice {
+                        strip: *strip,
+                        of: *of,
+                        part: Some(part),
+                    }],
+                    PartTarget::StripAccessories { from } => {
+                        let q = self.query();
+                        (crate::output::accessory_carriers(&q, *from).into_iter())
+                            .flat_map(|(_, edits)| edits)
+                            .map(|e| match e {
+                                StripEdit::AccessoryPart { strip, index, .. } => StripEdit::AccessoryPart {
+                                    strip,
+                                    index,
+                                    part: part.clone(),
+                                },
+                                StripEdit::Choice { strip, of, .. } => StripEdit::Choice {
+                                    strip,
+                                    of,
+                                    part: Some(part.clone()),
+                                },
+                                other => other,
+                            })
+                            .collect()
+                    }
                     PartTarget::Devices { .. } => unreachable!("matched above"),
                 };
-                let mut cmd = self
-                    .strip_edits_with(std::slice::from_ref(&edit), extra)
-                    .map_err(ApiError::Strip)?;
+                let mut cmd = self.strip_edits_with(&edits, extra).map_err(ApiError::Strip)?;
                 if !docs.is_empty() {
                     let copies = docs
                         .iter()

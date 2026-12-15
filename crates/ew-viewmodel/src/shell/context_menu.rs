@@ -397,7 +397,7 @@ impl Whole {
             if let Some(part) = part {
                 params["part"] = Value::String(part.to_string());
             }
-            let label = strings::text(key!("canvas-add-terminal")).to_owned();
+            let label = strings::text(key!("canvas-place-terminals")).to_owned();
             out.extend(self.aimed("tool.place_terminal", params, label));
         }
         out.extend(self.menu_item("part.choose"));
@@ -854,12 +854,49 @@ impl Whole {
             (NavKind::Pages, NavRole::Page, _) => self.page_row_fits(&node.key, &mut out),
             // A terminal's row of the Terminal strips table (it selected the terminal, and a marked selection its
             // terminals): the bridge entries the page's terminals offer, Swap sides, Properties.
+            // Insert terminal before and Add terminal at the end (`strip.insert`, as Insert) first.
             (NavKind::Strips, NavRole::Terminal, Some(_)) => {
+                let label = |k: Key<'static>| strings::text(k).to_owned();
+                out.extend(self.aimed("strip.insert", json!({}), label(key!("canvas-strip-insert-before"))));
+                out.extend(self.aimed(
+                    "strip.insert",
+                    json!({ "end": true }),
+                    label(key!("canvas-strip-add-at-end")),
+                ));
                 self.go_to(kind, Some(node), &mut out);
                 out.extend(self.menu_item("strip.bridge"));
                 out.extend(self.menu_item("strip.unbridge"));
                 out.extend(self.menu_item("terminal.swap_sides"));
                 out.extend(self.menu_item("props.focus"));
+            }
+            // An accessory's row of the strips table (doc 16 §5.2): Replace part…, then for one of its own Move up, Move
+            // down and Take off, for one its terminals' parts bring (an End bracket row too) Leave off or Take again,
+            // and Add accessory after…; each one undo step.
+            (NavKind::Strips, NavRole::Accessory, _) => {
+                let label = |k: Key<'static>| strings::text(k).to_owned();
+                let derived = crate::navigators::table::derived_of(node).is_some();
+                out.extend(self.aimed(
+                    "part.choose",
+                    json!({ "target": "accessory_part" }),
+                    label(key!("action-part-replace")),
+                ));
+                if derived {
+                    if node.badges.iter().any(|b| b == "left off") {
+                        out.extend(self.aimed("strip.take_again", json!({}), label(key!("action-strip-take-again"))));
+                    } else {
+                        out.extend(self.aimed("strip.take_off", json!({}), label(key!("canvas-accessory-leave-off"))));
+                    }
+                } else {
+                    let step = |s: i64| json!({ "step": s });
+                    out.extend(self.aimed("strip.move", step(-1), label(key!("canvas-accessory-move-up"))));
+                    out.extend(self.aimed("strip.move", step(1), label(key!("canvas-accessory-move-down"))));
+                    out.extend(self.aimed("strip.take_off", json!({}), label(key!("action-strip-take-off"))));
+                }
+                out.extend(self.aimed(
+                    "strip.add_accessory",
+                    json!({}),
+                    label(key!("canvas-accessory-add-after")),
+                ));
             }
             // A group of the Devices list ("(none)" too): Location… for every device in it.
             // A valve's coil: its solenoid's entry and Go to the valve.

@@ -635,7 +635,7 @@ const ELSEWHERE: &[(&str, &str, &str, Place)] = &[
         "device",
         "strip.accessories",
         SetFields::NAME,
-        Some(|| text!("where-edited-add-accessory")),
+        Some(|| text!("where-edited-strip-editor")),
     ),
     (
         "device",

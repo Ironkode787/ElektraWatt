@@ -113,6 +113,7 @@ pub(super) fn strips_table(q: &Q, b: &mut Builder) {
                     plain(tag.clone()),
                     plain(a.pos.clone()),
                     plain(""),
+                    plain(""),
                     a.word.clone(),
                 ];
                 cells.extend(plains(vec![
@@ -147,7 +148,13 @@ pub(super) fn strips_table(q: &Q, b: &mut Builder) {
         let derived = derived_rows(q, strip, &terminal_ids(&terminals));
         let push_derived = |b: &mut Builder, after: Option<usize>| {
             for (n, d) in derived.iter().enumerate().filter(|(_, d)| d.after == after) {
-                let mut cells = vec![plain(tag.clone()), plain(""), plain(""), d.word.clone()];
+                let mut cells = vec![
+                    plain(tag.clone()),
+                    plain(""),
+                    plain(""),
+                    plain(""),
+                    d.word.clone(),
+                ];
                 let with = if d.left_off {
                     text!("strips-left-off")
                 } else {
@@ -162,6 +169,9 @@ pub(super) fn strips_table(q: &Q, b: &mut Builder) {
                 ];
                 if d.left_off {
                     facets.push(("left_off".to_owned(), String::new()));
+                }
+                if !d.part.is_empty() {
+                    facets.push(("part".to_owned(), d.part.to_lowercase()));
                 }
                 b.push(
                     Some(snode),
@@ -184,7 +194,8 @@ pub(super) fn strips_table(q: &Q, b: &mut Builder) {
         // `bridge_part` follows `bridge`; the list's `strip` cell is the row's first already.
         let bridge_part_at = set.column("bridge").map_or(usize::MAX, |c| c + 1);
         let strip_at = set.column("strip");
-        // The terminal diagram's Level column is the list's alone: the navigator's rows name a level by its number.
+        // A block's rows: the Terminal cell is the level's number, the Level cell which level of the block it is (empty
+        // for a terminal of one level); Pos and Part stand on its first row only.
         let level_at = set.column("level");
         for (k, (i, t)) in terminals.into_iter().enumerate() {
             let texts = ew_reports::csv::row_texts(q, &set, i);
@@ -232,14 +243,18 @@ pub(super) fn strips_table(q: &Q, b: &mut Builder) {
                 facets.push(("part".to_owned(), part.to_lowercase()));
             }
             let label = cell_of(&set, &texts, "terminal").to_owned();
-            let mut cells = vec![plain(tag.clone()), plain(seqs[k].to_string())];
+            let pos = match level {
+                Some(l) if l >= 2 => String::new(),
+                _ => seqs[k].to_string(),
+            };
+            let mut cells = vec![plain(tag.clone()), plain(pos)];
             let bridge_part = plain(bridge_parts.get(&id).cloned().unwrap_or_default());
             let n = texts.len();
             for (c, text) in report_cells(q, &set, i, &["state"]).into_iter().enumerate() {
                 if c == bridge_part_at {
                     cells.push(bridge_part.clone());
                 }
-                if Some(c) != strip_at && Some(c) != level_at {
+                if Some(c) != strip_at {
                     cells.push(text);
                 }
             }
@@ -314,21 +329,48 @@ fn derived_rows(q: &Q, strip: Id<Device>, terminals: &[Uuid]) -> Vec<DerivedRow>
     let index_of = |t: Id<Device>| terminals.iter().rposition(|x| *x == t.as_uuid());
     let mut out = Vec::new();
     let mut closing = None;
-    let bracket = ew_derive::strip_bracket(q, device).filter(|b| {
-        matches!(
-            b.from,
-            ew_derive::BracketFrom::Declared | ew_derive::BracketFrom::Choice
-        )
+    // The two End bracket rows (doc 12 §3.4): the rail's brackets at the strip's ends, their part the one the strip
+    // counts; keyed by the declaration where its terminals name one (a choice of it), else by the part counted (the
+    // strip's own bracket entry; nil where none is yet). A strip that left them off has its row of that below; an older
+    // part use's bracket is counted on its own line and has none.
+    let declared = ew_derive::declared_bracket(q, device);
+    let bracket = ew_derive::strip_bracket(q, device);
+    let tag = short_tag(q, strip);
+    let bracket_word = word(
+        &declared
+            .as_ref()
+            .map_or(Some(ew_schema::AccessoryKind::EndClamp), |d| d.kind.clone()),
+    );
+    let left_off_bracket = device.accessory_choices.iter().any(|c| {
+        c.part.is_none()
+            && (declared.as_ref().is_some_and(|d| d.of == c.of)
+                || q.parts()
+                    .get(c.of)
+                    .is_some_and(|p| p.item.kind == ew_schema::PartKind::EndBracket))
     });
-    if let Some(b) = &bracket
-        && let Some(d) = &b.declared
-    {
+    let older = bracket
+        .as_ref()
+        .is_some_and(|b| matches!(b.from, ew_derive::BracketFrom::PartUse(_)));
+    if !terminals.is_empty() && !older && !left_off_bracket {
+        let (part, with_text, counted) = match &bracket {
+            Some(b) => (
+                ew_derive::printed_number(q, &b.part),
+                match (b.from, &declared) {
+                    (ew_derive::BracketFrom::Declared, Some(d)) => with(&[d.with]),
+                    (ew_derive::BracketFrom::Stock, _) => text!("strips-from-stock"),
+                    _ => text!("strips-chosen-for", tag.clone()),
+                },
+                b.part.copy.as_uuid(),
+            ),
+            None => (String::new(), text!("strips-bracket-none"), Uuid::nil()),
+        };
+        let of = declared.as_ref().map_or(counted, |d| d.of.as_uuid());
         let row = |after| DerivedRow {
-            of: d.of.as_uuid(),
+            of,
             after,
-            word: word(&d.kind),
-            part: ew_derive::printed_number(q, &b.part),
-            with: with(&[d.with]),
+            word: bracket_word.clone(),
+            part: part.clone(),
+            with: with_text.clone(),
             left_off: false,
         };
         out.push(row(None));
@@ -359,6 +401,21 @@ fn derived_rows(q: &Q, strip: Id<Device>, terminals: &[Uuid]) -> Vec<DerivedRow>
             })
         });
         let Some((kind, from, after)) = named else {
+            // The end brackets of a strip whose terminals declare none, left off by its choice of their part.
+            if declared.is_none()
+                && q.parts()
+                    .get(c.of)
+                    .is_some_and(|p| p.item.kind == ew_schema::PartKind::EndBracket)
+            {
+                out.push(DerivedRow {
+                    of: c.of.as_uuid(),
+                    after: None,
+                    word: bracket_word.clone(),
+                    part: number(c.of),
+                    with: text!("strips-chosen-for", tag.clone()),
+                    left_off: true,
+                });
+            }
             continue;
         };
         out.push(DerivedRow {
@@ -393,7 +450,8 @@ struct AccessoryRow {
 
 /// The accessory rows of `strip` over its terminals' `seqs` (mounting order): each placed after the terminal whose
 /// `seq` is the greatest not above its `after_seq` (before the first terminal when none is), in (after_seq, list
-/// index) order; `k` counts from 1 among equal `after_seq` in list order.
+/// index) order; `k` counts from 1 among equal `after_seq` in list order. An end bracket entry has no row of its own:
+/// it is the strip's choice of its bracket part, which the two End bracket rows show ([`derived_rows`]).
 fn accessory_rows(q: &Q, strip: Id<Device>, seqs: &[u32]) -> Vec<AccessoryRow> {
     let Some(aspect) = q.devices().get(strip).and_then(|d| d.aspects.strip.clone()) else {
         return Vec::new();
@@ -402,6 +460,7 @@ fn accessory_rows(q: &Q, strip: Id<Device>, seqs: &[u32]) -> Vec<AccessoryRow> {
         .accessories
         .iter()
         .enumerate()
+        .filter(|(_, a)| !ew_derive::is_strip_end_bracket_accessory(q, a))
         .map(|(i, a)| (a.after_seq, i))
         .collect();
     order.sort_unstable();

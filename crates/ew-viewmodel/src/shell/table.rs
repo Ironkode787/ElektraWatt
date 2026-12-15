@@ -141,6 +141,13 @@ fn strip_edit_of(path: &str, row: &str, targets: &[Uuid], text: &str) -> Option<
             part: text.to_owned(),
         });
     }
+    if let Some(of) = path.strip_prefix("choice:") {
+        return Some(StripEdit::Choice {
+            strip: *targets.first()?,
+            of: of.parse().ok()?,
+            part: (!text.trim().is_empty()).then(|| text.to_owned()),
+        });
+    }
     let index = path.strip_prefix("accessory_part:")?.parse().ok()?;
     Some(StripEdit::AccessoryPart {
         strip: *targets.first()?,

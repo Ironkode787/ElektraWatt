@@ -38,6 +38,8 @@ refusal-strip-nothing = nothing to edit
 refusal-strip-no-accessory = the strip has no accessory { $p0 }
 refusal-strip-accessory-part = an accessory needs a part
 refusal-strip-accessory-kind = “{ $p0 }” is not one of { $p1 }
+refusal-strip-end-bracket = { $p0 }'s end brackets come from its rail, one at each end. Choose their part on an End bracket row.
+refusal-strip-no-bracket = { $p0 } has no end bracket part to leave off.
 refusal-strip-gesture-alone = an insert or a move is a gesture of its own
 refusal-strip-no-part = the project has no part “{ $p0 }” of kind { $p1 }
 refusal-strip-no-part-either = the project has no part “{ $p0 }” of kind { $p1 } or { $p2 }
@@ -363,9 +365,9 @@ error-part-bus-symbol = No library holds the symbol “{ $p0 }”
 error-part-bus-symbol-library = The library of the symbol “{ $p0 }” cannot be read
 error-part-cable-marking = “{ $p0 }” is not one of the ways a cable’s cores are marked
 error-part-levels = “{ $p0 }” is no number of levels from 1 to { $p1 }
+error-part-level-clamp = A level's clamps are named a and b by their side; there is nothing to type.
 error-part-piece-what = “{ $p0 }” is not one of the kinds of piece
 error-part-piece-symbol = “{ $p0 }” is not one of the symbols of this kind of piece
-error-part-level-clamp = A level's clamps are named a and b by their side; there is nothing to type.
 error-part-pin-role = “{ $p0 }” is not one of the roles of a pin
 error-part-field = A part's sheet has no field { $p0 }
 macro-pages-copy = An internal error stopped the macro: its pages could not be copied
@@ -753,8 +755,11 @@ column-strip = Strip
 column-pos = Pos
 strips-with = with { $p0 }
 strips-left-off = left off this strip
+strips-chosen-for = chosen for { $p0 }
+strips-from-stock = from the workshop stock
+strips-bracket-none = no part chosen
 strips-accessory = Accessory
-table-derived-accessory = it comes with its terminals' part: Delete leaves it off this strip
+table-derived-accessory = it comes with its terminals' part: its Part cell takes another part, Delete leaves it off this strip
 column-state = State
 column-pair = Pair
 column-target = Target
@@ -1323,6 +1328,32 @@ props-stock-parts = { $count ->
         [one] 1 part
        *[other] { $n } parts
     }
+# A strip's Accessories row of Properties: what it carries, by kind, a link to the Terminal strips table.
+props-strip-end-brackets = { $count ->
+        [one] 1 end bracket
+       *[other] { $n } end brackets
+    }
+props-strip-end-plates = { $count ->
+        [one] 1 end plate
+       *[other] { $n } end plates
+    }
+props-strip-partitions = { $count ->
+        [one] 1 partition plate
+       *[other] { $n } partition plates
+    }
+props-strip-covers = { $count ->
+        [one] 1 cover
+       *[other] { $n } covers
+    }
+props-strip-markers = { $count ->
+        [one] 1 marker carrier
+       *[other] { $n } marker carriers
+    }
+props-strip-others = { $count ->
+        [one] 1 accessory
+       *[other] { $n } accessories
+    }
+props-strip-no-accessories = no accessories
 # The text styles' row of Project properties: the link to the dialog that edits them.
 action-text-styles-link = Text styles…
 refusal-cp-missing = That connection point no longer exists.
@@ -1371,7 +1402,6 @@ where-edited-title-block = Title block fields… (Page)
 where-edited-own-fields = the rows of the fields of your own, and New field of your own…
 where-edited-tech-data = the rows of the device's technical data
 where-edited-strip-editor = Strip editor (Edit)
-where-edited-add-accessory = Add accessory (Edit)
 where-edited-cp-rows = the rows of its connection points, in the device's Properties
 where-edited-text-slots = Hide text and Put the text back, on a symbol's text on the canvas
 where-edited-list-columns = List columns… (Output)

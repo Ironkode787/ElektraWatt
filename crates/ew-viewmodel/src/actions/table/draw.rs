@@ -1688,7 +1688,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     ))),
     // The strip editor.
     with_params(
-        "strip?:text",
+        "strip?:text, accessories?:bool, part?:text",
         with_icon(
             "ew-terminal-strip",
             act(
@@ -1703,7 +1703,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         ),
     ),
     with_params(
-        "count?:uint, designation?:text",
+        "count?:uint, designation?:text, end?:bool",
         in_navigator(act(
             "strip.insert",
             Command,
@@ -1757,7 +1757,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         },
     )),
     with_params(
-        "kind?:enum(end_plate|end_clamp|partition|marker|cover), part?:text, before?:bool",
+        "kind?:enum(end_plate|partition|cover|marker), part?:text, after?:text",
         in_navigator(act(
             "strip.add_accessory",
             Command,
@@ -1768,6 +1768,26 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             |s, p| s.lens_mut::<schematic::State>().act_strip_add_accessory(p),
         )),
     ),
+    // The row menus of the strip editor's accessory rows: Take off (Leave off on one the terminals' parts bring) and
+    // Take again; Move up and Move down are `strip.move_up` and `strip.move_down` on the row.
+    in_navigator(act(
+        "strip.take_off",
+        Command,
+        Menu::Edit,
+        &[],
+        strips_editor,
+        None,
+        |s, _| s.lens_mut::<schematic::State>().act_strip_take_off(),
+    )),
+    in_navigator(act(
+        "strip.take_again",
+        Command,
+        Menu::Edit,
+        &[],
+        strips_editor,
+        None,
+        |s, _| s.lens_mut::<schematic::State>().act_strip_take_again(),
+    )),
     // Swap sides: a terminal's side 1 and side 2 change places, its wires changing clamp (doc 08 §6.3).
     keeps_banner(in_canvas(with_icon(
         "arrows-sort",

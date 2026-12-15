@@ -36,6 +36,8 @@ const KEY_ONLY: &[&str] = &[
     "strip.insert",
     "strip.move_up",
     "strip.move_down",
+    "strip.take_off",
+    "strip.take_again",
     // Swap sides: the Terminal button's menu and the canvas menus of terminals (doc 08 §6.3).
     "terminal.swap_sides",
     "strip.unbridge",

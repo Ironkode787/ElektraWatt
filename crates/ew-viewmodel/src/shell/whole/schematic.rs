@@ -22,6 +22,10 @@ use crate::tools::black_box::BoxCpAt;
 use crate::tools::{CanvasEvent, Chooser, Ghost, Picker, PickerMode, Tool, ToolCx};
 
 impl Whole {
+    /// schematic's `accessory_form_follow`.
+    pub(in crate::shell) fn accessory_form_follow(&mut self, changed: &str) {
+        self.lens_mut::<schematic::State>().accessory_form_follow(changed)
+    }
     /// schematic's `act_open_picker`, with a mode that has no row of its own (Black box).
     pub(crate) fn act_open_picker(&mut self, mode: PickerMode) -> Outcome {
         self.lens_mut::<schematic::State>().act_open_picker(mode)

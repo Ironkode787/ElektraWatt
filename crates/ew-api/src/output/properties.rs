@@ -1051,6 +1051,80 @@ fn part_uses_in_words(q: &Q, targets: &[Uuid], built: &mut [Built]) {
     }
 }
 
+/// The Accessories row of one strip reads what the strip carries, by kind ("2 end brackets · 1 end plate · 1 cover"),
+/// as a link to the Terminal strips table filtered to the strip, its cursor on the strip's first accessory row (doc 16
+/// §5.2): the end brackets its rails give it, what its terminals' parts bring and what was added at a place of its own.
+/// The list's items have no rows: they are the table's.
+fn strip_accessories_in_words(q: &Q, targets: &[Uuid], built: &mut Vec<Built>) {
+    const LIST: &str = "strip.accessories";
+    built.retain(|b| !b.row.path.strip_prefix(LIST).is_some_and(|t| t.starts_with('[')));
+    let [strip] = targets else {
+        return;
+    };
+    let id: Id<ew_schema::Device> = Id::from_uuid(*strip);
+    let Some(device) = q.devices().get(id) else {
+        return;
+    };
+    let Some(b) = built.iter_mut().find(|b| b.row.path == LIST) else {
+        return;
+    };
+    // Kinds in the order Add accessory offers them, end brackets first.
+    use ew_schema::AccessoryKind as K;
+    let mut counts: Vec<(K, usize)> = [K::EndClamp, K::EndPlate, K::Partition, K::Cover, K::Marker]
+        .into_iter()
+        .map(|k| (k, 0))
+        .collect();
+    let mut add = |kind: &K, n: usize| match counts.iter_mut().find(|(k, _)| k == kind) {
+        Some((_, c)) => *c += n,
+        None => counts.push((K::Unknown(Value::Null), n)),
+    };
+    if ew_derive::strip_bracket(q, device).is_some() {
+        add(&K::EndClamp, ew_derive::bracket_count(q, id));
+    }
+    for a in ew_derive::strip_accessories(q, device) {
+        add(a.kind.as_ref().unwrap_or(&K::Unknown(Value::Null)), 1);
+    }
+    for a in device.aspects.strip.iter().flat_map(|s| s.accessories.iter()) {
+        if !ew_derive::is_strip_end_bracket_accessory(q, a) {
+            add(&a.kind, 1);
+        }
+    }
+    let key = |k: &K| match k {
+        K::EndClamp => key!("props-strip-end-brackets"),
+        K::EndPlate => key!("props-strip-end-plates"),
+        K::Partition => key!("props-strip-partitions"),
+        K::Cover => key!("props-strip-covers"),
+        K::Marker => key!("props-strip-markers"),
+        K::Unknown(_) => key!("props-strip-others"),
+    };
+    let phrases: Vec<crate::TextArg> = (counts.iter())
+        .filter(|(_, n)| *n > 0)
+        .map(|(k, n)| crate::TextArg::Text(crate::package::counted(key(k), *n)))
+        .collect();
+    let between = || crate::Text::bare(crate::TextArg::Plain(PropRow::BETWEEN_WORDS.to_owned()));
+    let label = if phrases.is_empty() {
+        text!("props-strip-no-accessories")
+    } else {
+        crate::Text::bare(ew_l10n::List::new(phrases, between(), between()))
+    };
+    if let RowValue::One { text, .. } = &mut b.row.value {
+        text.clear();
+    } else {
+        b.row.value = RowValue::One {
+            json: Value::Null,
+            text: String::new(),
+        };
+    }
+    b.row.words = Vec::new();
+    b.row.link = Some(RowLink {
+        label,
+        actions: vec![(
+            "strip.edit",
+            serde_json::json!({ "strip": strip.to_string(), "accessories": true }),
+        )],
+    });
+}
+
 /// A PLC module's Part use names the use it reads as every text names a use (`ew_derive::layout::use_name`: "EW-GEN-DI-1
 /// · added part 1"), not the number of its place in the Parts row, in the window's language: a phrase, and its text
 /// the English. Its number is still what the row stores and what is typed.

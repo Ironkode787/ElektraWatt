@@ -193,14 +193,14 @@ fn plain_columns_of(kind: NavKind) -> Vec<NavColumn<Text>> {
         ]),
         NavKind::Devices => kind_columns(&ReportKind::StructureOverview, &[]),
         NavKind::Connections => kind_columns(&ReportKind::WireList, &CORE_COLOUR),
-        // `pos` after `strip`, `bridge_part` after `bridge`; the list's own `strip` column is the first, and its `level`
-        // column is the printed list's alone.
+        // `pos` after `strip`, `bridge_part` after `bridge`; the list's own `strip` column is the first. Its `level`
+        // column stays only where a strip has a terminal of several levels (`Builder::finish`).
         NavKind::Strips => {
             let mut c = own(&[("strip", key!("column-strip"))]);
             c.push(keyed("pos", key!("column-pos"), false));
             for mut k in kind_columns(&ReportKind::TerminalDiagram, &[])
                 .into_iter()
-                .filter(|k| k.key != "strip" && k.key != "level")
+                .filter(|k| k.key != "strip")
             {
                 k.key_column = false;
                 let bridge = k.key == "bridge";

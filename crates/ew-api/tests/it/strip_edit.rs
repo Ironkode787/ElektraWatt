@@ -284,21 +284,18 @@ fn the_part_resolver_filters_by_kind_and_lists_every_match() {
     let (bracket, bridge) = with_tbd_parts(&mut s);
     let x = strip(&s, "-X1021");
     let t1 = terminal(&s, "-X1021", "1");
-    // TBD among the end brackets: the end bracket.
+    // TBD on the strip's End bracket row resolves among the end brackets: the end bracket, which the strip's brackets
+    // then are.
+    let of = bracket_of(&s, x);
     let cmd = s
-        .strip_edit(&StripEdit::AddAccessory {
+        .strip_edit(&StripEdit::Choice {
             strip: x,
-            after_seq: 8,
-            kind: "end_clamp".into(),
+            of,
             part: Some("TBD".into()),
         })
         .expect("compiles");
-    assert_eq!(cmd.name, "fields.set");
-    assert_eq!(cmd.params["path"], "strip.accessories");
-    assert_eq!(
-        cmd.params["value"],
-        json!([{"after_seq": 8, "kind": "end_clamp", "part": {"copy": bracket}}])
-    );
+    run(&mut s, &cmd);
+    assert_eq!(bracket_part(&s, x), Some(bracket.clone()));
     // TBD among the accessories: the plug-in bridge (on a bridged terminal's carrier).
     let cmd = s
         .strip_edit(&StripEdit::BridgePart {
@@ -358,11 +355,10 @@ fn the_part_resolver_filters_by_kind_and_lists_every_match() {
         },
     );
     let err = s
-        .strip_edit(&StripEdit::AddAccessory {
+        .strip_edit(&StripEdit::Choice {
             strip: x,
-            after_seq: 8,
-            kind: "end_clamp".into(),
-            part: None,
+            of,
+            part: Some("TBD".into()),
         })
         .unwrap_err();
     let StripEditError::Ambiguous(choices) = err else {
@@ -371,27 +367,41 @@ fn the_part_resolver_filters_by_kind_and_lists_every_match() {
     let texts: Vec<String> = choices.iter().map(|c| c.text.english()).collect();
     assert_eq!(
         texts,
-        [
-            "EW-GEN-EB-1 (Generic) · End bracket for TS 35",
-            "TBD (TBD) · End bracket",
-            "TBD (TBD) · End bracket, wide"
-        ]
+        ["TBD (TBD) · End bracket", "TBD (TBD) · End bracket, wide"]
     );
-    assert_eq!(choices[1].value, json!(format!("id:{bracket}")));
+    assert_eq!(choices[0].value, json!(format!("id:{bracket}")));
     // The choice's value resolves.
     let cmd = s
-        .strip_edit(&StripEdit::AddAccessory {
+        .strip_edit(&StripEdit::Choice {
             strip: x,
-            after_seq: 8,
-            kind: "end_clamp".into(),
+            of,
             part: Some(format!("id:{bracket}")),
         })
         .unwrap();
-    assert_eq!(cmd.params["value"][0]["part"]["copy"], json!(bracket));
+    run(&mut s, &cmd);
+    assert_eq!(bracket_part(&s, x), Some(bracket));
 }
 
-/// No part of the kind refuses `reason-no-accessory-part` (a new project's strip); the one copy is taken without a
-/// text (the sample holds the starter's end bracket, which its terminals bring with them).
+/// The part ID the strip's end brackets row's `of` names: the declaration's, else the bracket part it has.
+fn bracket_of(s: &Session, strip: ew_ids::Uuid) -> ew_ids::Uuid {
+    let q = s.query();
+    let device = q.devices().get(Id::from_uuid(strip)).expect("the strip");
+    ew_derive::declared_bracket(&q, &device)
+        .map(|d| d.of.as_uuid())
+        .or_else(|| ew_derive::strip_bracket(&q, &device).map(|b| b.part.copy.as_uuid()))
+        .expect("a bracket part")
+}
+
+/// The copy ID of the strip's end brackets, as every list counts them.
+fn bracket_part(s: &Session, strip: ew_ids::Uuid) -> Option<String> {
+    let q = s.query();
+    let device = q.devices().get(Id::from_uuid(strip))?;
+    ew_derive::strip_bracket(&q, &device).map(|b| b.part.copy.as_uuid().to_string())
+}
+
+/// The one copy known as the kind is taken without a text (the sample's terminals declare the starter's end plate),
+/// among all the project's accessories; where none is known as the kind (a new project's strip), every accessory is
+/// offered, as a part kind says no more. An end bracket is refused in words, in en-GB and nl-NL.
 #[test]
 fn add_accessory_takes_the_one_copy_or_refuses() {
     let mut fresh = common::new_project(7);
@@ -401,23 +411,43 @@ fn add_accessory_takes_the_one_copy_or_refuses() {
         .strip_edit(&StripEdit::AddAccessory {
             strip: x,
             after_seq: 0,
-            kind: "end_clamp".into(),
+            kind: "end_plate".into(),
             part: None,
         })
         .unwrap_err();
-    assert_eq!(err, StripEditError::Refused("reason-no-accessory-part"));
+    assert!(matches!(err, StripEditError::Ambiguous(_)), "{err:?}");
     let s = common::sample();
     let x = strip(&s, "-X1021");
-    let bracket = copy_of(&s, "EW-GEN-EB-1", "end_bracket").expect("the starter's end bracket");
+    let plate = copy_of(&s, "EW-GEN-EP-1", "accessory").expect("the starter's end plate");
     let cmd = s
         .strip_edit(&StripEdit::AddAccessory {
             strip: x,
             after_seq: 8,
-            kind: "end_clamp".into(),
+            kind: "end_plate".into(),
             part: None,
         })
         .unwrap();
-    assert_eq!(cmd.params["value"][0]["part"]["copy"], json!(bracket));
+    assert_eq!(cmd.params["value"][0]["part"]["copy"], json!(plate));
+    // An end bracket comes from the rail: refused with the sentence that says where its part is chosen.
+    let err = s
+        .strip_edit(&StripEdit::AddAccessory {
+            strip: x,
+            after_seq: 3,
+            kind: "end_clamp".into(),
+            part: Some("EW-GEN-EB-1".into()),
+        })
+        .unwrap_err();
+    let StripEditError::Invalid(text) = err else {
+        panic!("refused in words: {err:?}")
+    };
+    assert_eq!(
+        text.english(),
+        "-X1021's end brackets come from its rail, one at each end. Choose their part on an End bracket row."
+    );
+    assert_eq!(
+        ew_api::catalogue().text_or_english(&text, "nl-NL"),
+        "De eindsteunen van -X1021 volgen uit de rail, één aan elk eind. Kies hun artikel op een rij Eindsteun."
+    );
 }
 
 /// Accessory rows after_seq 0, 8 and two at 4, placed and numbered; the remove and part edits.
@@ -427,9 +457,9 @@ fn accessory_rows_are_placed_and_numbered() {
     let (bracket, bridge) = with_tbd_parts(&mut s);
     let x = strip(&s, "-X1021");
     for (after_seq, kind, part) in [
-        (8, "end_clamp", &bracket),
+        (8, "cover", &bridge),
         (4, "partition", &bridge),
-        (0, "end_clamp", &bracket),
+        (0, "marker", &bridge),
         (4, "end_plate", &bridge),
     ] {
         let cmd = s
@@ -450,7 +480,7 @@ fn accessory_rows_are_placed_and_numbered() {
         .map(|n| (n.cells[1].clone(), n.label.clone(), n.role))
         .collect();
     let row = |pos: &str, label: &str, role: NavRole| (pos.to_owned(), label.to_owned(), role);
-    let mut want = vec![row("0.1", "End bracket", NavRole::Accessory)];
+    let mut want = vec![row("0.1", "Marker carrier", NavRole::Accessory)];
     for n in 1..=4 {
         want.push(row(&n.to_string(), &n.to_string(), NavRole::Terminal));
     }
@@ -459,7 +489,7 @@ fn accessory_rows_are_placed_and_numbered() {
     for n in 5..=8 {
         want.push(row(&n.to_string(), &n.to_string(), NavRole::Terminal));
     }
-    want.push(row("8.1", "End bracket", NavRole::Accessory));
+    want.push(row("8.1", "Cover", NavRole::Accessory));
     assert_eq!(rows, want);
     // The accessory row: the strip, its part number, the facets `kind=accessory` and `strip`.
     let acc = children(&t, strip_node(&t, "-X1021"))
@@ -487,16 +517,16 @@ fn accessory_rows_are_placed_and_numbered() {
     assert_eq!(
         cmd.params["value"],
         json!([
-            {"after_seq": 0, "kind": "end_clamp", "part": {"copy": bracket}},
-            {"after_seq": 8, "kind": "end_clamp", "part": {"copy": bracket}},
+            {"after_seq": 0, "kind": "marker", "part": {"copy": bridge}},
+            {"after_seq": 8, "kind": "cover", "part": {"copy": bridge}},
         ])
     );
-    // The part of accessory 0 among end brackets; a bridge copy does not fit.
+    // The part of accessory 0 among accessories and markers; an end bracket copy does not fit.
     let err = s
         .strip_edit(&StripEdit::AccessoryPart {
             strip: x,
             index: 0,
-            part: "TBD (TBD) · Plug-in bridge".into(),
+            part: format!("id:{bracket}"),
         })
         .unwrap_err();
     assert!(matches!(err, StripEditError::Invalid(_)), "{err:?}");

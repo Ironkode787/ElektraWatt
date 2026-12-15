@@ -296,7 +296,7 @@ fn strips_are_the_terminal_diagrams() {
             );
         }
     }
-    // The printed list's Level column is its own: the navigator leaves it out.
+    // The navigator shows the Level column only where a strip has a terminal of several levels: the sample has none.
     let level = level_column(&s, 903);
     let printed: Vec<Vec<String>> = block_rows(&s, 903)
         .into_iter()

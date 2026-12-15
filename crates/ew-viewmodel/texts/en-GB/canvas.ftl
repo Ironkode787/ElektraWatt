@@ -292,8 +292,15 @@ canvas-go-partner-none = Go to partner
 # A pin with no wire to select (it touches a terminal directly) is named on its device's menu.
 canvas-define-potential-pin = Define potential at { $p0 }…
 canvas-ip-direction = Direction: { $p0 }
-canvas-add-terminal = Add terminal
+canvas-place-terminals = Place terminals on a page…
 canvas-edit-strip = Edit strip
+# The strip editor's row menus (doc 16 §5.2): a terminal's, a strip's and an accessory's row.
+canvas-strip-insert-before = Insert terminal before
+canvas-strip-add-at-end = Add terminal at the end
+canvas-accessory-move-up = Move up
+canvas-accessory-move-down = Move down
+canvas-accessory-leave-off = Leave off
+canvas-accessory-add-after = Add accessory after…
 canvas-add-contact = Add contact { $p0 }
 canvas-add-contact-none = Add contact
 canvas-go-coil = Go to coil { $p0 }

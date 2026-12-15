@@ -1211,8 +1211,15 @@ pub fn navigator_row_menu(
                 choose.label = strings::format_count(crate::count_key!("canvas-choose-part-strip"), bare);
                 choose
             });
+            // Two words for two actions (doc 16 §5.2): the Place tool draws terminals on a page; Add terminal at the
+            // end inserts one into the strip as Insert does.
             [
-                item("tool.place_terminal", strip.clone(), key!("canvas-add-terminal")),
+                item("tool.place_terminal", strip.clone(), key!("canvas-place-terminals")),
+                item(
+                    "strip.insert",
+                    serde_json::json!({ "end": true }),
+                    key!("canvas-strip-add-at-end"),
+                ),
                 choose,
                 item("strip.edit", strip, key!("canvas-edit-strip")),
             ]
@@ -1243,18 +1250,35 @@ pub fn navigator_row_menu(
         }
         // A part's row of the Parts panel: Replace in this project… for every device that uses it (doc 07 §5.11), as the
         // Parts place's row menu offers it.
-        (NavKind::Parts, NavRole::Part, Some(device)) => model
-            .project_session()
-            .and_then(|s| s.device_copy_numbered(*device, &node.label))
-            .and_then(|copy| {
+        // An accessory part the strips carry (doc 16 §5.2): Show where it is used (the strips table filtered to its
+        // rows) and Replace in this project… on every strip that carries it.
+        (NavKind::Parts, NavRole::Part, first) => {
+            let session = model.project_session();
+            let replace = |copy: ew_api::output::Uuid| {
                 item(
                     "part.replace",
                     serde_json::json!({ "part": copy.to_string() }),
                     key!("parts-menu-replace"),
                 )
-            })
+            };
+            if let Some(copy) = first.and_then(|d| session?.device_copy_numbered(*d, &node.label)) {
+                return replace(copy).into_iter().collect();
+            }
+            let Some(copy) = session.and_then(|s| s.accessory_copy_numbered(&node.label)) else {
+                return Vec::new();
+            };
+            [
+                item(
+                    "strip.edit",
+                    serde_json::json!({ "part": node.label }),
+                    key!("parts-menu-show-where-used"),
+                ),
+                replace(copy),
+            ]
             .into_iter()
-            .collect(),
+            .flatten()
+            .collect()
+        }
         // A Report blocks row: Open, Rename…, Edit columns…, Export list…, Delete, Properties….
         (NavKind::Blocks, NavRole::ReportBlock, Some(block)) => {
             let mut out = Vec::new();

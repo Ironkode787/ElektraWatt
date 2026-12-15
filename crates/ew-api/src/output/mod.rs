@@ -240,6 +240,7 @@ pub use rows::{
 pub use ew_schema::starter::{self, A3_GRID_FRAME, COVER_FRAME, GRID_FRAME, NOGRID_FRAME, TITLE_BLOCK};
 pub use frame_facts::{FrameAxis, FrameCell, FrameFacts, SheetLine, SheetRect};
 pub use list_look::{ListColumn, ListLook};
+pub(crate) use strip_edit::accessory_carriers;
 pub use strip_edit::{
     ACCESSORY_KINDS, BridgeRow, StripCell, StripEdit, StripEditError, accessory_kind_word,
     accessory_kind_words, accessory_part_kinds,

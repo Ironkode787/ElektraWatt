@@ -290,6 +290,27 @@ impl NavigatorPane {
                                 json!({"kind": self.kind_word(), "on": !in_table}),
                             ));
                         }
+                        // The strips table's + Terminal: Insert's `strip.insert` before the cursor row, greyed with
+                        // its reason (doc 16 §5.2).
+                        if in_table
+                            && self.kind == NavKind::Strips
+                            && let Some(b) = ew_viewmodel::command_bar::action_button(shell, "strip.insert")
+                        {
+                            let reason = b.reason.as_deref().filter(|_| !b.enabled);
+                            let mut add = crate::components::button(
+                                ui,
+                                crate::components::Kind::Subtle,
+                                strings::text(key!("table-add-terminal")),
+                                reason,
+                                0.0,
+                            );
+                            if reason.is_none() {
+                                add = add.on_hover_text(strings::text(key!("table-add-terminal-tip")));
+                            }
+                            if add.clicked() {
+                                events.push(Event::Action("strip.insert", serde_json::Value::Null));
+                            }
+                        }
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             ui.spacing_mut().item_spacing.x = t.space_2;
                             if let Some(nav) = table_nav {

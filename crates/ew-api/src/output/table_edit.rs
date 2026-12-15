@@ -53,9 +53,12 @@ pub fn strip_route(table: &NavTable, node: &NavNode, column: usize) -> Option<(S
                 node.cells.first().map_or("", String::as_str)
             )
         }
-        (StripCell::AccessoryPart, NavRole::Accessory) => {
-            format!("accessory_part:{}", accessory_index(node)?)
-        }
+        // A row the terminals' parts bring (an End bracket row among them): the part typed is the strip's choice of it,
+        // an empty text leaves it off (`StripEdit::Choice`).
+        (StripCell::AccessoryPart, NavRole::Accessory) => match derived_of(node) {
+            Some(of) => format!("choice:{of}"),
+            None => format!("accessory_part:{}", accessory_index(node)?),
+        },
         // A terminal whose part has variants.
         // A terminal whose part has variants: its Part cell chooses one.
         (StripCell::AccessoryPart, NavRole::Terminal) if node.facets.iter().any(|(k, _)| k == "variants") => {
@@ -108,8 +111,8 @@ fn strip_reason(table: &NavTable, node: &NavNode, column: usize) -> Option<Optio
     let c = table.columns.get(column)?;
     let editable = strip_route(table, node, column).is_some();
     if node.role == NavRole::Accessory {
-        // What the terminals' parts bring is theirs: Delete on its row leaves it off the strip.
-        if derived_of(node).is_some() {
+        // What the terminals' parts bring is theirs but its part: Delete on its row leaves it off the strip.
+        if derived_of(node).is_some() && !editable {
             return Some(Some(key!("table-derived-accessory")));
         }
         return Some((!editable).then_some(key!("table-accessory-row")));

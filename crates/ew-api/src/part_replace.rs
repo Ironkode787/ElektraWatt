@@ -219,6 +219,14 @@ impl Session {
         Some(part.item.part_number.as_str().to_owned())
     }
 
+    /// The kind word of the held copy `copy` (`end_bracket`, `accessory`), as the part dialog's kind filter takes it;
+    /// `None` for a copy the project does not hold.
+    pub fn held_part_kind(&self, copy: ew_ids::Uuid) -> Option<String> {
+        let q = self.query();
+        let part = q.parts().get(Id::from_uuid(copy))?;
+        Some(crate::part_offers::kind_word(&part.item.kind))
+    }
+
     /// The copy among `device`'s part uses whose part number is `number`: the part of a parts list's row that lists the
     /// device (the Parts panel's row of the project window).
     pub fn device_copy_numbered(&self, device: ew_ids::Uuid, number: &str) -> Option<ew_ids::Uuid> {

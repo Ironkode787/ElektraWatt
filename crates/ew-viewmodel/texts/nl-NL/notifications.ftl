@@ -46,9 +46,11 @@ toast-strip-moved = { $p0 ->
         [one] { $p1 } verplaatst
        *[other] { $p0 } klemmen van { $p1 } verplaatst
     }.
-toast-accessory-added = { $p0 } toegevoegd na { $p1 }.
-toast-accessory-added-first = { $p0 } toegevoegd aan het begin van { $p1 }.
-toast-accessory-added-before = { $p0 } toegevoegd vóór { $p1 }.
+toast-accessory-added = { $p0 } { $p1 } toegevoegd na { $p2 }.
+toast-accessory-added-first = { $p0 } { $p1 } toegevoegd aan het begin van { $p2 }.
+toast-accessory-moved = { $p0 } verplaatst naar na { $p1 }.
+toast-accessory-moved-first = { $p0 } verplaatst naar het begin van { $p1 }.
+toast-accessory-taken-again = { $p1 } telt { $p0 } weer mee.
 toast-accessories-removed = { $p0 ->
         [one] 1 toebehoren verwijderd
        *[other] { $p0 } toebehoren verwijderd

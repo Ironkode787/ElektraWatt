@@ -262,8 +262,15 @@ canvas-go-partner-none = Naar partner
 # A pin with no wire to select (it touches a terminal directly) is named on its device's menu.
 canvas-define-potential-pin = Potentiaal definiëren op { $p0 }…
 canvas-ip-direction = Richting: { $p0 }
-canvas-add-terminal = Klem toevoegen
+canvas-place-terminals = Klemmen op een pagina plaatsen…
 canvas-edit-strip = Klemmenstrook bewerken
+# The strip editor's row menus (doc 16 §5.2): a terminal's, a strip's and an accessory's row.
+canvas-strip-insert-before = Klem ervoor invoegen
+canvas-strip-add-at-end = Klem aan het eind toevoegen
+canvas-accessory-move-up = Omhoog
+canvas-accessory-move-down = Omlaag
+canvas-accessory-leave-off = Weglaten
+canvas-accessory-add-after = Toebehoren erna toevoegen…
 canvas-add-contact = Contact { $p0 } toevoegen
 canvas-add-contact-none = Contact toevoegen
 canvas-go-coil = Naar spoel { $p0 }

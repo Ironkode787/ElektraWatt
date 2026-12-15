@@ -654,11 +654,28 @@ impl Builder {
                 }
             }
         }
+        let mut columns = columns_of(kind);
+        let mut nodes = self.nodes;
+        // The Terminal strips table's Level column stands only where a strip has a terminal of several levels (doc 08
+        // §6.3): without one, every Level cell is empty and the column goes, in the window and in the export alike.
+        if kind == NavKind::Strips
+            && let Some(at) = columns.iter().position(|c| c.key == "level")
+            && nodes
+                .iter()
+                .all(|n| n.cells.get(at).is_none_or(|c| c.english().is_empty()))
+        {
+            columns.remove(at);
+            for n in &mut nodes {
+                if at < n.cells.len() {
+                    n.cells.remove(at);
+                }
+            }
+        }
         NavTable {
             kind,
             rev,
-            columns: columns_of(kind),
-            nodes: self.nodes,
+            columns,
+            nodes,
             index,
         }
     }

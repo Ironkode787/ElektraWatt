@@ -215,6 +215,8 @@ table-import-missing-rows = Rows not in the file
 
 # The table widget (§8.1).
 table-toggle = Table
+table-add-terminal = + Terminal
+table-add-terminal-tip = Insert a terminal before the selected row (Insert)
 table-name = { $p0 } table
 table-columns = Columns
 table-move-left-name = Move { $p0 } left

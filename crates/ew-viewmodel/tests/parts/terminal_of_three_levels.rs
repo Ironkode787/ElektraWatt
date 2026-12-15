@@ -3,7 +3,8 @@
 
 //! A terminal of his own of three levels (doc 08 §6.3), made in Parts with the end plate it comes with: each click of
 //! the Place tool lays one terminal drawn with its three levels side by side, and the Terminal strips list keeps a
-//! terminal's levels together, the end plate after the last terminal.
+//! terminal's levels together, numbered in its Level column, the end plate after the last terminal; the strip row's
+//! Add terminal at the end adds one block of three.
 
 use crate::common::{Tmp, cursor, done, grid_point, tables};
 use ew_viewmodel::ew_api::library::LibraryTiers;
@@ -90,18 +91,58 @@ fn a_terminal_of_three_levels_is_placed_with_its_levels_and_listed_with_them() {
     }
     done(&mut s, "navigator.show", json!({"kind": "strips"}));
     done(&mut s, "navigator.table", json!({"kind": "strips", "on": true}));
-    let keys: Vec<String> = s
-        .nav(NavKind::Strips)
-        .and_then(|n| n.table())
-        .expect("the table")
-        .nodes
-        .iter()
-        .map(|n| n.key.clone())
-        .collect();
-    let last_terminal = keys.iter().rposition(|k| k.contains("/terminal:"));
-    let plate = keys.iter().position(|k| k.contains("/derived:"));
+    let rows = |s: &ShellModel| -> Vec<(String, String, String, String)> {
+        let t = s.nav(NavKind::Strips).and_then(|n| n.table()).expect("the table");
+        let col = |key: &str| t.columns.iter().position(|c| c.key == key);
+        let level = col("level").expect("a Level column: the strip has a terminal of three levels");
+        let pos = col("pos").expect("a Pos column");
+        (t.nodes.iter())
+            .map(|n| {
+                let cell = |i: usize| n.cells.get(i).cloned().unwrap_or_default();
+                (n.key.clone(), n.label.clone(), cell(pos), cell(level))
+            })
+            .collect()
+    };
+    let table = rows(&s);
+    let last_terminal = table.iter().rposition(|r| r.0.contains("/terminal:"));
+    let plate = (table.iter()).position(|r| r.0.contains("/derived:") && r.1 == "End plate");
     assert!(
         plate.is_some() && plate > last_terminal,
-        "the end plate after the last terminal's levels: {keys:?}"
+        "the end plate after the last terminal's levels: {table:?}"
     );
+    // The Level column numbers each terminal's levels 1 to 3; Pos stands on its first level only.
+    let terminals: Vec<(String, String)> = (table.iter())
+        .filter(|r| r.0.contains("/terminal:"))
+        .map(|r| (r.2.clone(), r.3.clone()))
+        .collect();
+    let block = |pos: &str| {
+        [(pos, "1"), ("", "2"), ("", "3")].map(|(p, l)| (p.to_owned(), l.to_owned()))
+    };
+    assert_eq!(terminals, [block("1"), block("2")].concat());
+
+    // The strip row's menu: the Place tool, and Add terminal at the end, which is one block of three more at the end.
+    let t = s.nav(NavKind::Strips).and_then(|n| n.table()).expect("the table");
+    let strip = (t.nodes.iter())
+        .find(|n| n.role == ew_viewmodel::navigators::NavRole::Strip)
+        .cloned()
+        .expect("the strip row");
+    let menu = ew_viewmodel::command_bar::navigator_row_menu(&s, NavKind::Strips, &strip);
+    let ids: Vec<(&str, &serde_json::Value)> = menu.iter().map(|i| (i.id, &i.params)).collect();
+    assert!(ids.iter().any(|(id, _)| *id == "tool.place_terminal"), "{ids:?}");
+    let end = json!({"end": true});
+    let add = menu
+        .iter()
+        .find(|i| i.id == "strip.insert" && i.params == end)
+        .expect("Add terminal at the end");
+    assert!(add.enabled, "{add:?}");
+    // The strip row is the tree's.
+    done(&mut s, "navigator.table", json!({"kind": "strips", "on": false}));
+    done(&mut s, "navigator.row", json!({"kind": "strips", "key": strip.key}));
+    done(&mut s, add.id, add.params.clone());
+    done(&mut s, "navigator.table", json!({"kind": "strips", "on": true}));
+    let terminals: Vec<(String, String)> = (rows(&s).iter())
+        .filter(|r| r.0.contains("/terminal:"))
+        .map(|r| (r.2.clone(), r.3.clone()))
+        .collect();
+    assert_eq!(terminals, [block("1"), block("2"), block("3")].concat());
 }

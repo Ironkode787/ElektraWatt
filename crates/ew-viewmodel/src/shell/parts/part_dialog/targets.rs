@@ -5,7 +5,7 @@
 
 use super::{Target, parse_items};
 use crate::key;
-use crate::navigators::table::{accessory_index, strip_route};
+use crate::navigators::table::{accessory_index, derived_of, strip_route};
 use crate::shell::Frame;
 use crate::shell::parts::State;
 use crate::shell::parts::dialogs::PartsDialog;
@@ -35,7 +35,7 @@ impl Area<State> {
         let strip_node = |i: u32| table.nodes.get(i as usize);
         let want = want.or(match route.as_deref() {
             Some(p) if p.starts_with("bridge_part:") => Some("bridge_part"),
-            Some(p) if p.starts_with("accessory_part:") => Some("accessory_part"),
+            Some(p) if p.starts_with("accessory_part:") || p.starts_with("choice:") => Some("accessory_part"),
             _ => None,
         })?;
         let mut terminals: Vec<Uuid> = nav
@@ -83,13 +83,33 @@ impl Area<State> {
                 if cursor.role != NavRole::Accessory {
                     return None;
                 }
-                let index = accessory_index(cursor)?;
                 let strip = cursor.parent.and_then(strip_node)?.records.first().copied()?;
-                let kind = ew_api::output::ACCESSORY_KINDS
-                    .iter()
+                // The kind by the row's word; an End bracket row's is the rail's, which Add accessory does not offer.
+                let kind = (ew_api::output::ACCESSORY_KINDS.iter().chain(&["end_clamp"]))
                     .find(|k| strings::render(&ew_api::output::accessory_kind_word(k)) == cursor.label)
                     .copied()
                     .unwrap_or("partition");
+                let kinds = || {
+                    accessory_part_kinds(kind)
+                        .iter()
+                        .map(|k| (*k).to_owned())
+                        .collect()
+                };
+                // A row the terminals' parts bring, or an End bracket row: the strip's choice of its part.
+                if let Some(of) = derived_of(cursor) {
+                    return Some(Target {
+                        target: PartTarget::Choice { strip, of },
+                        text: strings::format(
+                            key!("part-choose-target-accessory"),
+                            &[&cursor.label.to_lowercase(), &strip_label],
+                        ),
+                        tag: None,
+                        function: None,
+                        kinds: kinds(),
+                        replacing: None,
+                    });
+                }
+                let index = accessory_index(cursor)?;
                 let pos = table
                     .columns
                     .iter()
@@ -104,10 +124,7 @@ impl Area<State> {
                     ),
                     tag: None,
                     function: None,
-                    kinds: accessory_part_kinds(kind)
-                        .iter()
-                        .map(|k| (*k).to_owned())
-                        .collect(),
+                    kinds: kinds(),
                     replacing: None,
                 })
             }

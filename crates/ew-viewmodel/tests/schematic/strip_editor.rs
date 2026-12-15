@@ -118,7 +118,7 @@ fn order_sort_pos_cells_accessory_rows_and_reasons() {
     done(&mut shell, "strip.add_accessory", json!({}));
     assert_eq!(
         lines_with(&shell, "toast "),
-        ["toast \"Added end bracket at the start of -X1021.\" undo"]
+        ["toast \"Added end plate EW-GEN-EP-1 at the start of -X1021.\" undo"]
     );
     done(&mut shell, "strip.edit", json!({"strip": "-X1021"}));
     let mut expected: Vec<&str> = vec!["0.1"];
@@ -128,9 +128,9 @@ fn order_sort_pos_cells_accessory_rows_and_reasons() {
     expected.push("8.1");
     assert_eq!(strip_texts(&shell, "Pos"), expected);
     let labels = strip_texts(&shell, "Function text");
-    assert_eq!(labels[0], "End bracket");
-    assert_eq!(labels[5], "End bracket");
-    assert_eq!(strip_texts(&shell, "Part")[0], "EW-GEN-EB-1");
+    assert_eq!(labels[0], "End plate");
+    assert_eq!(labels[5], "End plate");
+    assert_eq!(strip_texts(&shell, "Part")[0], "EW-GEN-EP-1");
     assert_eq!(strip_texts(&shell, "Terminal")[0], "");
 
     // The read-only reasons.
@@ -162,7 +162,7 @@ fn order_sort_pos_cells_accessory_rows_and_reasons() {
     );
     assert_eq!(
         lines_with(&shell, "  editing "),
-        ["  editing \"Part\" buffer \"EW-GEN-EB-1\""]
+        ["  editing \"Part\" buffer \"EW-GEN-EP-1\""]
     );
     done(&mut shell, "ui.dismiss", json!({}));
     // A terminal without a bridge: a new terminal at the end of -X1021.
@@ -535,7 +535,7 @@ fn se14_describe_lines() {
     );
     assert!(
         d.contains(
-            "\n  accessory \"-X1021\" \"8.1\" \"\" \"End bracket\" \"\" \"EW-GEN-EB-1\" \"\" \"\" \"\" \"\" \"\" \"\" cursor \"Strip\"\n"
+            "\n  accessory \"-X1021\" \"8.1\" \"\" \"End plate\" \"\" \"EW-GEN-EP-1\" \"\" \"\" \"\" \"\" \"\" \"\" cursor \"Strip\"\n"
         ),
         "{d}"
     );
@@ -564,7 +564,7 @@ fn an_untagged_strips_accessory_row_names_it_in_words() {
     done(&mut shell, "strip.add_accessory", json!({}));
     assert_eq!(
         lines_with(&shell, "toast "),
-        ["toast \"Added end bracket at the start of New terminal strip \u{b7} no tag yet.\" undo"]
+        ["toast \"Added end plate EW-GEN-EP-1 at the start of New terminal strip \u{b7} no tag yet.\" undo"]
     );
     mark(&mut shell, &[]);
     done(&mut shell, "navigator.row", json!({"kind": "strips", "key": key}));
@@ -573,7 +573,7 @@ fn an_untagged_strips_accessory_row_names_it_in_words() {
     assert_eq!(
         rows,
         [
-            "  accessory \"New terminal strip \u{b7} no tag yet\" \"0.1\" \"\" \"End bracket\" \"\" \"EW-GEN-EB-1\" \"\" \"\" \"\" \"\" \
+            "  accessory \"New terminal strip \u{b7} no tag yet\" \"0.1\" \"\" \"End plate\" \"\" \"EW-GEN-EP-1\" \"\" \"\" \"\" \"\" \
              \"\" \"\" cursor \"Strip\""
         ]
     );
@@ -625,10 +625,10 @@ fn the_strip_editor_and_its_accessory_toast_read_in_dutch() {
         .find(|(k, _)| *k == accessory)
         .expect("the accessory row")
         .1;
-    assert_eq!(word, "Eindsteun");
+    assert_eq!(word, "Eindplaat");
     assert_eq!(
         lines_with(&shell, "toast "),
-        ["toast \"Eindsteun toegevoegd na klem 4 van -X1021.\" undo"]
+        ["toast \"Eindplaat EW-GEN-EP-1 toegevoegd na klem 4 van -X1021.\" undo"]
     );
     // The insert and the move name the terminal in words, in Dutch too.
     let k5 = strip_row(&shell, "Klem", "5");
@@ -648,30 +648,40 @@ fn the_strip_editor_and_its_accessory_toast_read_in_dutch() {
     shell.shutdown();
 }
 
-/// A strip gesture's refusal reads in the window's language, the part kind in words.
+/// A strip gesture's refusal reads in the window's language, the part kind in words; an end bracket added by hand is
+/// refused with where its part is chosen, and nothing is committed.
 #[test]
 fn a_strip_gestures_refusal_reads_in_dutch() {
     let tmp = Tmp::new("ft1555-strip");
     let mut shell = editor(&tmp, "-X1021");
 
-    let refusal = |shell: &mut ShellModel| match shell.dispatch(
-        "strip.add_accessory",
-        &json!({"kind": "end_clamp", "part": "4711"}),
-    ) {
+    let refusal = |shell: &mut ShellModel, params: Value| match shell.dispatch("strip.add_accessory", &params) {
         Outcome::Failed { message } => message,
         other => panic!("{other:?}"),
     };
-    let en = refusal(&mut shell);
+    let unknown = json!({"kind": "partition", "part": "4711"});
+    let bracket = json!({"kind": "end_clamp"});
+    let n = steps(&shell);
+    let en = (refusal(&mut shell, unknown.clone()), refusal(&mut shell, bracket.clone()));
     done(&mut shell, "view.language", json!({ "value": "nl" }));
-    let nl = refusal(&mut shell);
+    let nl = (refusal(&mut shell, unknown), refusal(&mut shell, bracket));
     done(&mut shell, "view.language", json!({ "value": "en" }));
+    assert_eq!(steps(&shell), n, "nothing committed");
     shell.shutdown();
     assert!(
-        en.contains("the project has no part “4711” of kind end bracket"),
-        "{en}"
+        en.0.contains("the project has no part “4711” of kind accessory"),
+        "{en:?}"
     );
     assert!(
-        nl.contains("het project heeft geen artikel “4711” van soort eindsteun"),
-        "{nl}"
+        nl.0.contains("het project heeft geen artikel “4711” van soort toebehoren"),
+        "{nl:?}"
+    );
+    assert!(
+        en.1.contains("-X1021's end brackets come from its rail, one at each end. Choose their part on an End bracket row."),
+        "{en:?}"
+    );
+    assert!(
+        nl.1.contains("De eindsteunen van -X1021 volgen uit de rail, één aan elk eind. Kies hun artikel op een rij Eindsteun."),
+        "{nl:?}"
     );
 }

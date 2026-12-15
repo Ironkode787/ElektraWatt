@@ -3,12 +3,14 @@
 
 //! The strip follow-ups, headless: a terminal chosen with no strip goes on a new strip made for it,
 //! the PE terminal asks for its strip, the page description lists a strip's bridges,
-//! table mode adds an accessory before the first terminal, and Enter on an unplaced terminal row
+//! Add accessory lands where its Where says, and Enter on an unplaced terminal row
 //! arms the Place tool with its function.
 
 use crate::common;
 
-use common::{Tmp, done, new_project, refused, state, strip_at, strip_cursor, strip_row, strip_texts, toast};
+use common::{
+    Tmp, done, failed, new_project, refused, state, strip_at, strip_cursor, strip_row, strip_texts, toast,
+};
 use ew_viewmodel::navigators::NavKind;
 use ew_viewmodel::shell::{Mode, Outcome, ShellModel};
 use ew_viewmodel::tools::PickerMode;
@@ -132,25 +134,24 @@ fn editor(tmp: &Tmp, strip: &str) -> ShellModel {
 
 // ---------------------------------------------------------------------------------------------------------------
 
-/// Table mode reaches the start of a strip: Add accessory with `before` on the first terminal row adds the accessory
-/// at `after_seq` 0 (Pos 0.1), on a later terminal directly before it (after the terminal before it and the accessories
-/// already there); one undo step each. Without `before` it goes after the row as built.
+/// Add accessory's Where: "start" adds the accessory at `after_seq` 0 (Pos 0.1) whatever row is selected, a
+/// terminal's designation after that terminal (and the accessories already there), "end" after the last terminal;
+/// one undo step each. Without Where it goes after the row as built. A Where that names no terminal is refused in
+/// words.
 #[test]
-fn add_accessory_before_the_first_terminal_in_table_mode() {
+fn add_accessory_lands_where_its_where_says() {
     let tmp = Tmp::new("s207p2-600");
     let mut s = editor(&tmp, "-X1021");
-    let k1 = strip_row(&s, "Terminal", "1");
-    assert_eq!(strip_cursor(&s), k1);
-    let steps = s.recorded_commands().len();
-    done(&mut s, "strip.add_accessory", json!({"before": true}));
-    assert_eq!(s.recorded_commands().len(), steps + 1, "one command");
-    assert_eq!(toast(&s), "Added end bracket before terminal 1 of -X1021.");
-    assert_eq!(strip_texts(&s, "Pos")[..2], ["0.1", "1"]);
-    assert_eq!(strip_cursor(&s), strip_row(&s, "Pos", "0.1"));
-    // Before terminal 5: after terminal 4.
     let k5 = strip_row(&s, "Terminal", "5");
     strip_at(&mut s, &k5);
-    done(&mut s, "strip.add_accessory", json!({"before": true}));
+    let steps = s.recorded_commands().len();
+    done(&mut s, "strip.add_accessory", json!({"after": "start"}));
+    assert_eq!(s.recorded_commands().len(), steps + 1, "one command");
+    assert_eq!(toast(&s), "Added end plate EW-GEN-EP-1 at the start of -X1021.");
+    assert_eq!(strip_texts(&s, "Pos")[..2], ["0.1", "1"]);
+    assert_eq!(strip_cursor(&s), strip_row(&s, "Pos", "0.1"));
+    // After terminal 4, named by its designation.
+    done(&mut s, "strip.add_accessory", json!({"after": "4"}));
     let pos = strip_texts(&s, "Pos");
     let i = pos.iter().position(|p| p == "4.1").expect("4.1");
     assert_eq!(pos[i - 1..=i + 1], ["4", "4.1", "5"]);
@@ -158,37 +159,49 @@ fn add_accessory_before_the_first_terminal_in_table_mode() {
     done(&mut s, "edit.undo", json!({}));
     assert!(!strip_texts(&s, "Pos").contains(&"4.1".to_owned()));
     assert_eq!(strip_texts(&s, "Pos")[0], "0.1");
-    // Without `before`, after the terminal, named in words.
+    // At the end: after terminal 8.
+    done(&mut s, "strip.add_accessory", json!({"after": "end"}));
+    assert_eq!(toast(&s), "Added end plate EW-GEN-EP-1 after terminal 8 of -X1021.");
+    // Without Where, after the selected terminal, named in words.
     strip_at(&mut s, &k5);
     done(&mut s, "strip.add_accessory", json!({}));
-    assert_eq!(toast(&s), "Added end bracket after terminal 5 of -X1021.");
+    assert_eq!(toast(&s), "Added end plate EW-GEN-EP-1 after terminal 5 of -X1021.");
+    // A designation the strip does not hold.
+    let n = s.recorded_commands().len();
+    let message = failed(&mut s, "strip.add_accessory", json!({"after": "99"}));
+    assert!(message.contains("99"), "{message}");
+    assert_eq!(s.recorded_commands().len(), n, "nothing committed");
     s.shutdown();
 }
 
-/// The toast names where the accessory landed in words, whichever row was picked: a row the terminals' parts bring has
-/// no Pos, so the accessory goes to the start of the strip and the toast says so (it once ended " ."); an accessory
-/// row names the terminal it follows.
+/// The toast names where the accessory landed in words, whichever row was picked: a row the terminals' parts bring
+/// at the end of the strip (its end plate, its second end bracket) is that row's terminal place, the last terminal,
+/// not the start; an accessory row names the terminal it follows.
 #[test]
 fn add_accessory_toast_names_its_place_on_any_row() {
     let tmp = Tmp::new("exit-easy-accessory");
     let mut s = editor(&tmp, "-X1011");
+    let last = strip_texts(&s, "Terminal").last().cloned().expect("a terminal");
     let derived = s
         .shown_rows(NavKind::Strips)
         .iter()
-        .find(|r| r.key.contains("/derived:"))
+        .rfind(|r| r.key.contains("/derived:"))
         .map(|r| r.key.clone())
         .expect("a row the terminals' parts bring");
     strip_at(&mut s, &derived);
     done(&mut s, "strip.add_accessory", json!({}));
-    assert_eq!(toast(&s), "Added end bracket at the start of -X1011.");
-    // The accessory row at Pos 0.1 follows no terminal; one made after terminal L2 (Pos 2.1) does.
+    assert_eq!(
+        toast(&s),
+        format!("Added end plate EW-GEN-EP-1 after terminal {last} of -X1011.")
+    );
+    // One made after terminal L2 (Pos 2.1), then one on its row: after L2 too.
     let l2 = strip_row(&s, "Terminal", "L2");
     strip_at(&mut s, &l2);
     done(&mut s, "strip.add_accessory", json!({}));
     let at_l2 = strip_row(&s, "Pos", "2.1");
     strip_at(&mut s, &at_l2);
     done(&mut s, "strip.add_accessory", json!({}));
-    assert_eq!(toast(&s), "Added end bracket after terminal L2 of -X1011.");
+    assert_eq!(toast(&s), "Added end plate EW-GEN-EP-1 after terminal L2 of -X1011.");
     s.shutdown();
 }
 

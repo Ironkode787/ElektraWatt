@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The strip editor: the Terminal strips navigator in table mode, opened by `strip.edit`, and its
-//! row gestures `strip.insert`, `strip.move`, `strip.add_accessory` and Delete of whole rows (`table.clear` in the key
-//! column; `strip.unbridge` lives with the bridge rule in `bridge.rs`).
+//! row gestures `strip.insert`, `strip.move` and Delete of whole rows (`table.clear` in the key column;
+//! `strip.unbridge` lives with the bridge rule in `bridge.rs`, a strip's accessories in `strip_accessories.rs`).
 //!
 //! **One gesture, one command.** Every gesture compiles through `Session::strip_edit` (the only door below the shell)
 //! into one `terminal.insert`, `terminal.move` or `fields.set`, committed directly with the toast and one undo
@@ -23,27 +23,27 @@ use serde_json::{Map, Value};
 
 use super::State;
 use crate::key;
-use crate::navigators::table::{Chooser, TableMode};
+use crate::navigators::table::TableMode;
 use crate::shell::whole::Area;
 use crate::shell::{Mode, Outcome, failed, flag, string_param};
 use crate::strings;
 use crate::strings::Key;
 
 /// The strip a gesture acts on and the rows it acts on, in display order.
-struct Rows {
+pub(super) struct Rows {
     /// The table.
-    table: Arc<NavTable>,
+    pub(super) table: Arc<NavTable>,
     /// The acted rows' node indices (the marked rows, else the cursor row), in node order.
-    rows: Vec<usize>,
+    pub(super) rows: Vec<usize>,
 }
 
 impl Rows {
-    fn node(&self, i: usize) -> &NavNode {
+    pub(super) fn node(&self, i: usize) -> &NavNode {
         &self.table.nodes[i]
     }
 
     /// The strip node of row `i` (itself for a strip row).
-    fn strip_of(&self, i: usize) -> Option<usize> {
+    pub(super) fn strip_of(&self, i: usize) -> Option<usize> {
         let n = self.node(i);
         match n.role {
             NavRole::Strip => Some(i),
@@ -52,14 +52,14 @@ impl Rows {
     }
 
     /// The children of strip node `s` in node order (its rows in mounting order).
-    fn children(&self, s: usize) -> Vec<usize> {
+    pub(super) fn children(&self, s: usize) -> Vec<usize> {
         (0..self.table.nodes.len())
             .filter(|i| self.table.nodes[*i].parent == u32::try_from(s).ok())
             .collect()
     }
 
     /// The text of row `i`'s cell in column `key`.
-    fn cell(&self, i: usize, key: &str) -> &str {
+    pub(super) fn cell(&self, i: usize, key: &str) -> &str {
         self.table
             .columns
             .iter()
@@ -69,13 +69,13 @@ impl Rows {
     }
 
     /// Strip node `s` in words (a strip without a tag yet reads in words).
-    fn words(&self, s: usize) -> String {
+    pub(super) fn words(&self, s: usize) -> String {
         crate::navigators::strip_label(&self.node(s).label)
     }
 }
 
 /// The first record of a node as a UUID.
-fn record(node: &NavNode) -> Option<Uuid> {
+pub(super) fn record(node: &NavNode) -> Option<Uuid> {
     node.records.first().copied()
 }
 
@@ -93,7 +93,7 @@ impl Area<State> {
     }
 
     /// The strip editor's table and acted rows: the marked rows, else the cursor row.
-    fn strip_rows(&self) -> Result<Rows, Outcome> {
+    pub(super) fn strip_rows(&self) -> Result<Rows, Outcome> {
         if let Err(reason_key) = self.strip_editor_shown() {
             return Err(Outcome::Refused {
                 reason: reason_key.into(),
@@ -150,9 +150,12 @@ impl Area<State> {
         Some(device.aspects.terminal.as_ref()?.strip.as_uuid())
     }
 
-    /// `strip.edit {strip?}` (Edit ▸ Strip editor): the strip given (a printed tag), else the selected strip,
-    /// else the strip of the selected terminal, else the strip of the navigator's cursor row; shows the Terminal strips
-    /// navigator focused in table mode, filtered to the strip, its cursor on the strip's first row.
+    /// `strip.edit {strip?, accessories?, part?}` (Edit ▸ Strip editor; a strip's Accessories row in Properties; Show
+    /// where it is used on an accessory part's row of Parts): the strip given (a printed tag), else the selected
+    /// strip, else the strip of the selected terminal, else the strip of the navigator's cursor row; shows the Terminal
+    /// strips navigator focused in table mode, filtered to the strip, its cursor on the strip's first terminal (with
+    /// `accessories`, on its first accessory row). With `part` (a part number) and no strip: filtered to the rows of that
+    /// part, under the strips that carry it.
     pub(crate) fn act_strip_edit(&mut self, p: &Map<String, Value>) -> Outcome {
         if !self.has_project() {
             return Outcome::refused(key!("reason-no-project"));
@@ -161,6 +164,12 @@ impl Area<State> {
             Ok(v) => v.map(str::to_owned),
             Err(e) => return e,
         };
+        if given.is_none()
+            && let Some(part) = or_return!(string_param(p, "part"))
+        {
+            return self.strips_of_part(part);
+        }
+        let accessories = flag(p, "accessories");
         // The strip from the selection or the cursor, read before the navigator opens.
         let selected = self
             .selected_record_devices()
@@ -232,11 +241,14 @@ impl Area<State> {
         let children: Vec<usize> = (0..table.nodes.len())
             .filter(|i| table.nodes[*i].parent == u32::try_from(at).ok())
             .collect();
-        let first = children
-            .iter()
-            .find(|i| table.nodes[**i].role == NavRole::Terminal)
-            .or(children.first())
-            .map(|i| table.nodes[*i].key.clone());
+        let first_of = |role: NavRole| children.iter().find(|i| table.nodes[**i].role == role);
+        let first = (if accessories {
+            first_of(NavRole::Accessory).or_else(|| first_of(NavRole::Terminal))
+        } else {
+            first_of(NavRole::Terminal)
+        })
+        .or(children.first())
+        .map(|i| table.nodes[*i].key.clone());
         let generation = self.tools.selection.generation;
         if let Some(n) = self.generic_mut(NavKind::Strips) {
             if n.table_mode.is_none() {
@@ -252,8 +264,49 @@ impl Area<State> {
         Outcome::Done
     }
 
-    /// `strip.insert {count?, designation?}` (Insert): `count` terminals before the cursor terminal row (on an
-    /// accessory row or the strip row, before the next terminal; with none after the cursor, at the end), copying the
+    /// The strips table filtered to the rows of part number `part` (`part:` matches without case), under the strips
+    /// that carry it, its cursor on the first: Show where it is used of an accessory part.
+    fn strips_of_part(&mut self, part: &str) -> Outcome {
+        let mut show = Map::new();
+        show.insert("kind".into(), Value::from(NavKind::Strips.word()));
+        let out = self.act_navigator_show(&show);
+        if out != Outcome::Done {
+            return out;
+        }
+        self.sync_navigators();
+        let folded = part.trim().to_lowercase();
+        let first = self
+            .generic(NavKind::Strips)
+            .and_then(|n| n.table())
+            .and_then(|t| {
+                let part = t.columns.iter().position(|c| c.key == "part")?;
+                (t.nodes.iter())
+                    .find(|n| {
+                        n.role == NavRole::Accessory
+                            && n.cells.get(part).is_some_and(|c| c.to_lowercase() == folded)
+                    })
+                    .map(|n| n.key.clone())
+            });
+        let Some(first) = first else {
+            return Outcome::refused(key!("reason-part-unused-here"));
+        };
+        let generation = self.tools.selection.generation;
+        if let Some(n) = self.generic_mut(NavKind::Strips) {
+            if n.table_mode.is_none() {
+                n.table_mode = Some(TableMode::default());
+            }
+            n.filter = format!("part:{}", part.trim());
+            n.scope = None;
+            n.marked.clear();
+            n.cursor = Some(first);
+            n.applied = Some(generation);
+        }
+        Outcome::Done
+    }
+
+    /// `strip.insert {count?, designation?, end?}` (Insert, the table bar's + Terminal, the row menus' Insert terminal
+    /// before and Add terminal at the end): `count` terminals before the cursor terminal row (on an accessory row or
+    /// the strip row, before the next terminal; with none after the cursor or with `end`, at the end), copying the
     /// reference terminal; one `terminal.insert`, the toast, the cursor on the first new row.
     pub(crate) fn act_strip_insert(&mut self, p: &Map<String, Value>) -> Outcome {
         let rows = or_return!(self.strip_rows());
@@ -281,11 +334,14 @@ impl Area<State> {
         let Some(strip) = record(rows.node(s)) else {
             return Outcome::refused(key!("reason-no-nav-row"));
         };
-        // The next terminal row at or after the cursor.
-        let before_row = rows
-            .children(s)
-            .into_iter()
-            .find(|i| *i >= cursor && rows.node(*i).role == NavRole::Terminal);
+        // The next terminal row at or after the cursor; with `end`, none (Add terminal at the end).
+        let before_row = (!flag(p, "end"))
+            .then(|| {
+                rows.children(s)
+                    .into_iter()
+                    .find(|i| *i >= cursor && rows.node(*i).role == NavRole::Terminal)
+            })
+            .flatten();
         let before = before_row.and_then(|i| record(rows.node(i)));
         let edit = StripEdit::Insert {
             strip,
@@ -334,7 +390,7 @@ impl Area<State> {
     }
 
     /// Moves the Terminal strips cursor to the first child of strip `strip_key` that `pred` accepts.
-    fn strip_cursor_to(&mut self, strip_key: &str, pred: impl Fn(&NavNode) -> bool) {
+    pub(super) fn strip_cursor_to(&mut self, strip_key: &str, pred: impl Fn(&NavNode) -> bool) {
         let Some(n) = self.generic_mut(NavKind::Strips) else {
             return;
         };
@@ -355,7 +411,7 @@ impl Area<State> {
     }
 
     /// The one command of a strip edit, or the gesture's refusal.
-    fn strip_command(&self, edit: &StripEdit) -> Result<ew_api::AnyCommand, Outcome> {
+    pub(super) fn strip_command(&self, edit: &StripEdit) -> Result<ew_api::AnyCommand, Outcome> {
         let project = crate::shell::gated(&self.project)?;
         if !self.is_writable() {
             return Err(Outcome::refused(key!("reason-read-only")));
@@ -481,6 +537,13 @@ impl Area<State> {
     /// the same strip, or `end`); one `terminal.move` with the toast; the marks and the cursor follow the rows.
     pub(crate) fn act_strip_move(&mut self, p: &Map<String, Value>) -> Outcome {
         let rows = or_return!(self.strip_rows());
+        // An accessory row of its own moves past one terminal (`step` only).
+        if let [i] = rows.rows[..]
+            && rows.node(i).role == NavRole::Accessory
+        {
+            let step = p.get("step").and_then(Value::as_i64);
+            return self.move_accessory(&rows, i, step);
+        }
         if rows.rows.iter().any(|i| rows.node(*i).role != NavRole::Terminal) {
             return Outcome::refused(key!("reason-strip-mixed-rows"));
         }
@@ -546,181 +609,5 @@ impl Area<State> {
             self.notify(strings::sentence_start(&text).into_owned(), true);
         }
         out
-    }
-
-    /// `strip.add_accessory {kind?, part?, before?}` (Edit ▸ Add accessory): an accessory of `kind` (default
-    /// `end_clamp`) after the cursor row (a terminal: its `seq`; an accessory: its `after_seq`; the strip row: 0), or
-    /// with `before` directly before the cursor terminal row, its
-    /// part parsed by the part-text form or the one project copy of the kind's part kinds; several: the chooser list in the window, the
-    /// error listing them headless.
-    pub(crate) fn act_strip_add_accessory(&mut self, p: &Map<String, Value>) -> Outcome {
-        if let Err(reason_key) = self.strip_editor_shown() {
-            return Outcome::Refused {
-                reason: reason_key.into(),
-            };
-        }
-        let kind = match string_param(p, "kind") {
-            Ok(v) => v.unwrap_or("end_clamp").to_owned(),
-            Err(e) => return e,
-        };
-        if !ew_api::output::ACCESSORY_KINDS.contains(&kind.as_str()) {
-            return failed(
-                key!("error-nav-value"),
-                &["kind", &kind, &ew_api::output::ACCESSORY_KINDS.join(", ")],
-            );
-        }
-        let part = match string_param(p, "part") {
-            Ok(v) => v.map(str::to_owned),
-            Err(e) => return e,
-        };
-        let Some(nav) = self.generic(NavKind::Strips) else {
-            return Outcome::refused(key!("reason-not-strip-editor"));
-        };
-        let Some(table) = nav.table().map(Arc::clone) else {
-            return Outcome::refused(key!("reason-no-nav-row"));
-        };
-        let Some((cursor, _)) = nav
-            .cursor_key()
-            .and_then(|k| nav.node_of(&k).map(|(i, n)| (i as usize, n.key.clone())))
-        else {
-            return Outcome::refused(key!("reason-no-nav-row"));
-        };
-        let rows = Rows {
-            table,
-            rows: vec![cursor],
-        };
-        let Some(s) = rows.strip_of(cursor) else {
-            return Outcome::refused(key!("reason-no-nav-row"));
-        };
-        let Some(strip) = record(rows.node(s)) else {
-            return Outcome::refused(key!("reason-no-nav-row"));
-        };
-        let seq_of = |i: usize| -> u32 {
-            rows.cell(i, "pos")
-                .split('.')
-                .next()
-                .and_then(|x| x.parse().ok())
-                .unwrap_or(0)
-        };
-        // `before` on a terminal row places the accessory directly before it (after the terminal before it,
-        // behind the accessories already there; 0 before the strip's first terminal), so table mode reaches the
-        // start of a strip. On an accessory row or the strip row it changes nothing.
-        let before = flag(p, "before") && rows.node(cursor).role == NavRole::Terminal;
-        let after_seq: u32 = match rows.node(cursor).role {
-            NavRole::Strip => 0,
-            NavRole::Terminal if before => rows
-                .children(s)
-                .into_iter()
-                .take_while(|i| *i != cursor)
-                .filter(|i| rows.node(*i).role == NavRole::Terminal)
-                .last()
-                .map_or(0, seq_of),
-            _ => seq_of(cursor),
-        };
-        let edit = StripEdit::AddAccessory {
-            strip,
-            after_seq,
-            kind: kind.clone(),
-            part,
-        };
-        let Some(project) = &self.project else {
-            return Outcome::Done;
-        };
-        if !self.is_writable() {
-            return Outcome::refused(key!("reason-read-only"));
-        }
-        let cmd = match project.session.strip_edit(&edit) {
-            Ok(c) => c,
-            Err(StripEditError::Refused(reason_key)) => {
-                return Outcome::Refused {
-                    reason: Key::run_time(reason_key).into(),
-                };
-            }
-            Err(StripEditError::Invalid(message)) => {
-                return Outcome::Failed {
-                    message: crate::shell::tools::rejected_words(&message),
-                };
-            }
-            Err(StripEditError::Command(e)) => return crate::shell::tools::command_failed(&e, &Value::Null),
-            Err(StripEditError::Ambiguous(choices)) => {
-                let list = choices
-                    .iter()
-                    .map(|c| strings::render(&c.text))
-                    .collect::<Vec<_>>()
-                    .join("; ");
-                // The window: the chooser list at the row (16a §6.22); its pick dispatches this action again.
-                if self.mode != Mode::Headless {
-                    let row = rows.node(cursor).key.clone();
-                    let items = choices
-                        .into_iter()
-                        .map(|c| {
-                            (
-                                strings::render(&c.text),
-                                c.value.as_str().unwrap_or_default().to_owned(),
-                            )
-                        })
-                        .collect();
-                    if let Some(m) = self
-                        .generic_mut(NavKind::Strips)
-                        .and_then(|n| n.table_mode.as_mut())
-                    {
-                        m.chooser = Some(Box::new(Chooser { row, kind, items }));
-                        return Outcome::Done;
-                    }
-                }
-                return failed(key!("error-accessory-part-ambiguous"), &[&list]);
-            }
-        };
-        let out = self.run_commit(&cmd);
-        if out != Outcome::Done {
-            return out;
-        }
-        if let Some(m) = self
-            .generic_mut(NavKind::Strips)
-            .and_then(|n| n.table_mode.as_mut())
-        {
-            m.chooser = None;
-        }
-        // The accessory's word in lower case inside the sentence (doc 16a §8.1), the terminal in words
-        // ("terminal 1 of -X1031"); the toast starts with a capital in either language.
-        let word = &strings::in_sentence(&strings::render(&ew_api::output::accessory_kind_word(&kind)));
-        let terminal = |i: usize| {
-            strings::format(
-                key!("accessory-at-terminal"),
-                &[&rows.words(s), &rows.node(i).label],
-            )
-        };
-        // Where it landed, from the position the command used (the row's own text is empty on a row the terminals'
-        // parts bring): after the last terminal at or before `after_seq`, at the start of the strip when none is.
-        let text = if before {
-            strings::format(key!("toast-accessory-added-before"), &[word, &terminal(cursor)])
-        } else {
-            let after = rows
-                .children(s)
-                .into_iter()
-                .rfind(|i| rows.node(*i).role == NavRole::Terminal && seq_of(*i) <= after_seq);
-            match after {
-                Some(i) => strings::format(key!("toast-accessory-added"), &[word, &terminal(i)]),
-                None => strings::format(key!("toast-accessory-added-first"), &[word, &rows.words(s)]),
-            }
-        };
-        self.notify(strings::sentence_start(&text).into_owned(), true);
-        let strip_key = rows.node(s).key.clone();
-        self.sync_navigators();
-        let prefix = format!("{after_seq}.");
-        let cells_pos = |n: &NavNode, t: &NavTable| {
-            t.columns
-                .iter()
-                .position(|c| c.key == "pos")
-                .and_then(|c| n.cells.get(c))
-                .is_some_and(|x| x.starts_with(&prefix))
-        };
-        let table = self
-            .generic(NavKind::Strips)
-            .and_then(|n| n.table().map(Arc::clone));
-        if let Some(t) = table {
-            self.strip_cursor_to(&strip_key, |n| n.role == NavRole::Accessory && cells_pos(n, &t));
-        }
-        Outcome::Done
     }
 }

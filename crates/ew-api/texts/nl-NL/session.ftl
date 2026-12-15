@@ -37,6 +37,8 @@ refusal-strip-nothing = niets te bewerken
 refusal-strip-no-accessory = de klemmenstrook heeft geen toebehoren { $p0 }
 refusal-strip-accessory-part = een toebehoren heeft een artikel nodig
 refusal-strip-accessory-kind = “{ $p0 }” is niet een van { $p1 }
+refusal-strip-end-bracket = De eindsteunen van { $p0 } volgen uit de rail, één aan elk eind. Kies hun artikel op een rij Eindsteun.
+refusal-strip-no-bracket = { $p0 } heeft geen artikel voor zijn eindsteunen om weg te laten.
 refusal-strip-gesture-alone = invoegen of verplaatsen is een handeling op zich
 refusal-strip-no-part = het project heeft geen artikel “{ $p0 }” van soort { $p1 }
 refusal-strip-no-part-either = het project heeft geen artikel “{ $p0 }” van soort { $p1 } of { $p2 }
@@ -728,8 +730,11 @@ column-strip = Klemmenstrook
 column-pos = Pos
 strips-with = met { $p0 }
 strips-left-off = weggelaten op deze klemmenstrook
+strips-chosen-for = gekozen voor { $p0 }
+strips-from-stock = uit de voorraad
+strips-bracket-none = geen artikel gekozen
 strips-accessory = Toebehoren
-table-derived-accessory = het komt met het artikel van de klemmen: Verwijderen laat het op deze klemmenstrook weg
+table-derived-accessory = het komt met het artikel van de klemmen: de cel Artikel neemt een ander artikel, Verwijderen laat het op deze klemmenstrook weg
 column-state = Status
 column-pair = Paar
 column-target = Doel
@@ -1289,6 +1294,32 @@ props-stock-parts = { $count ->
         [one] 1 artikel
        *[other] { $n } artikelen
     }
+# A strip's Accessories row of Properties: what it carries, by kind, a link to the Terminal strips table.
+props-strip-end-brackets = { $count ->
+        [one] 1 eindsteun
+       *[other] { $n } eindsteunen
+    }
+props-strip-end-plates = { $count ->
+        [one] 1 eindplaat
+       *[other] { $n } eindplaten
+    }
+props-strip-partitions = { $count ->
+        [one] 1 scheidingsplaat
+       *[other] { $n } scheidingsplaten
+    }
+props-strip-covers = { $count ->
+        [one] 1 afdekking
+       *[other] { $n } afdekkingen
+    }
+props-strip-markers = { $count ->
+        [one] 1 markeringsdrager
+       *[other] { $n } markeringsdragers
+    }
+props-strip-others = { $count ->
+        [one] 1 toebehoren
+       *[other] { $n } toebehoren
+    }
+props-strip-no-accessories = geen toebehoren
 # The text styles' row of Project properties: the link to the dialog that edits them.
 action-text-styles-link = Tekststijlen…
 refusal-cp-missing = Dat aansluitpunt bestaat niet meer.
@@ -1337,7 +1368,6 @@ where-edited-title-block = Titelblokvelden… (Pagina)
 where-edited-own-fields = de rijen van de eigen velden, en Nieuw eigen veld…
 where-edited-tech-data = de rijen van de technische gegevens van het apparaat
 where-edited-strip-editor = Klemmenstrookeditor (Bewerken)
-where-edited-add-accessory = Toebehoren toevoegen (Bewerken)
 where-edited-cp-rows = de rijen van zijn aansluitpunten, in de Eigenschappen van het apparaat
 where-edited-text-slots = Tekst verbergen en Tekst terugzetten, op de tekst van een symbool op het tekenvlak
 where-edited-list-columns = Lijstkolommen… (Uitvoer)

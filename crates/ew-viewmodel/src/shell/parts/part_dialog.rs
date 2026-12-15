@@ -633,6 +633,25 @@ impl Area<State> {
         let Some((copy, number, users)) = open else {
             return self.act_part_choose(p);
         };
+        // An accessory part the strips carry (doc 16 §5.2): every place it stands takes the part chosen, after a card
+        // that lists the strips.
+        let strips = (self.project_session())
+            .map(|s| s.accessory_strips(copy))
+            .unwrap_or_default();
+        if users.is_empty() && !strips.is_empty() {
+            let kinds = (self.project_session())
+                .and_then(|s| s.held_part_kind(copy))
+                .into_iter()
+                .collect();
+            return self.open_part_chooser(Target {
+                text: strips.iter().map(|(_, tag)| tag.as_str()).collect::<Vec<_>>().join(", "),
+                target: PartTarget::StripAccessories { from: copy },
+                tag: None,
+                function: None,
+                kinds,
+                replacing: Some(number),
+            });
+        }
         if users.is_empty() {
             return Outcome::refused(key!("reason-part-unused-here"));
         }
@@ -994,6 +1013,15 @@ impl Area<State> {
             )),
             _ => None,
         };
+        // An accessory replaced on every strip that carries it: a card listing the strips first, applied in one step.
+        if let PartTarget::StripAccessories { from } = &pick_target {
+            let rows = (project.session.accessory_strips(*from).into_iter())
+                .map(|(_, tag)| crate::preview::PreviewNotice::line(ew_api::Text::bare(tag.as_str())))
+                .collect();
+            self.dialog = None;
+            let origin = crate::shell::CardOrigin::Bulk { rows, lead: None };
+            return self.preview_host_card_as(&cmd, key!("reason-accessory-replace"), origin);
+        }
         // The device a part is added to, with the numbers of its added parts before: the new one is the number that
         // was not there.
         let adding = match &pick_target {

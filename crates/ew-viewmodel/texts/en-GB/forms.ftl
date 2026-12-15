@@ -207,6 +207,14 @@ param-guide = Guide
 form-put-station = Station
 form-hint-bus-put-station-station = A station, a module or a bus device of the project that no page of this kind shows yet is drawn here: on a bus page with its bus symbol, on a schematic page with its own box.
 form-terminal-spacing = Spacing
+# Add accessory's form (doc 16 §5.2): What, Part and Where.
+form-accessory-what = What
+form-accessory-part = Part
+form-accessory-where = Where
+form-accessory-where-start = at the start
+form-accessory-where-after = after terminal { $p0 }
+form-accessory-where-end = at the end
+form-accessory-ok = Add
 form-template-folder = Folder
 form-template-pages = Also keep its pages and their devices
 form-template-use = New projects start from it
