@@ -110,11 +110,11 @@ fn conventions(dir: &Path, page_types: &BTreeSet<String>) -> Vec<(String, Value)
         .into_iter()
         .filter(|r| r["$k"] == "page")
         .collect();
-    let frames = &project["frames"];
+    let frames = &settings["frames"];
     for ty in page_types {
         let named: BTreeSet<String> = pages
             .iter()
-            .filter(|p| p["type"] == ty.as_str() && p.get("form").is_some())
+            .filter(|p| p["kind"] == ty.as_str() && p.get("form").is_some())
             .map(|p| form_key(dir, &p["form"]))
             .collect();
         let frame = if named.is_empty() {
@@ -200,7 +200,7 @@ fn the_sample_from_the_basic_project() {
     let types: BTreeSet<String> = records(sample, &["pages"])
         .into_iter()
         .filter(|r| r["$k"] == "page")
-        .filter_map(|p| p["type"].as_str().map(str::to_owned))
+        .filter_map(|p| p["kind"].as_str().map(str::to_owned))
         .collect();
     let new = new_project(&tmp, "sample");
     let (want, got) = (conventions(sample, &types), conventions(&new, &types));
