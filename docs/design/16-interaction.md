@@ -39,11 +39,21 @@ the frame drew. The command bar comes first and the status bar is a stop on ever
 navigator on show (a tab behind another is no stop), the rail, the canvases, then Properties, Find, History, Preview,
 Jobs and Glossary where their tabs show; Parts its list and its sheet; the symbol editor its outline, its drawing and
 its properties; the start page its list and its side column; the first run and the wizard their step. **The keys
-always belong to something on show**, and the window shows which by its ring: no ordinary key ever goes nowhere. When
+always belong to something on show**: no ordinary key ever goes nowhere. Which pane that is, the window marks only
+while the rings show (from the first Tab or F6 until a pointer press, below); the keyboard therefore moves only when
+the pane that holds it leaves the screen or a person names another. When
 the pane that holds the keyboard leaves the screen, the keyboard moves at that moment (`Whole::keys_follow_the_screen`):
 a click on another tab of its dock, or a command that brings a tab forward, gives it to that tab's pane; its column
-collapsed to the rail, its dock or Properties closed, another workspace or the pane removed gives it to the page. A
-pane that comes back on show later does not take it back by itself. The one exception: a table covered by the Preview
+collapsed to the rail, its dock or Properties closed, another workspace or the pane removed gives it to the page.
+**A toggle that brings a hidden pane back leaves the keyboard where it is**: the rail's column brought back by its
+own entry (Ctrl+1 to Ctrl+9, a click on it, the entry chosen in the command search) or by a panel's button whose
+navigator it holds; the bottom dock by Ctrl+J, whatever panes it holds; Properties, History, Jobs, Preview and the
+glossary by their own commands; a workspace returned to or reset. With a selection on the page, Delete after any of
+them is still the page's. **A command or a click that names a pane gives it the keyboard**: a focus command (F6, E and
+`props.focus`, `ui.focus`), Ctrl+F, `navigator.show` and `messages.show` and the commands that run them, a rail entry
+other than the column's own (with the column on show or collapsed: it brings another pane forward), a panel's button
+that brings its table forward over another tab, a click on a dock's tab, a click inside a pane. The one exception to
+the moves: a table covered by the Preview
 card of its own edit keeps the keyboard, with only the window's own keys meanwhile (Ctrl+Enter is Apply), and has it
 again when the card closes (the card's tab closing shows the pane it covered). `Whole::key_focus`, the focus among
 `Whole::stops`, is the net under the rule: a pane not on show never takes a key. F6 moves the keyboard and nothing else: no dock swaps, no tab opens, no pane comes forward. It works from a text field, which

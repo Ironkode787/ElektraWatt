@@ -54,19 +54,22 @@ impl Whole {
 impl Frame {
     /// Shows the navigator `kind`, or hides it when it is shown. Docked behind another tab, or in a collapsed column, it
     /// comes to the front instead and the status bar says so (a panel button must not close a panel
-    /// out of sight).
+    /// out of sight). Brought forward over another tab it takes the keyboard; where only its collapsed column comes
+    /// back, the keyboard stays where it is (doc 16 §4.4).
     pub(crate) fn act_discipline_panel(&mut self, kind: NavKind) -> Outcome {
         let pane = crate::layout::PaneKind::Navigator(kind);
         let left = !crate::layout::PaneKind::BOTTOM.contains(&pane);
-        let hidden =
-            self.layout().shown_in_place_of(pane) != Some(pane) || (left && self.chrome.rail_collapsed);
+        let behind = self.layout().shown_in_place_of(pane) != Some(pane);
+        let hidden = behind || (left && self.chrome.rail_collapsed);
         if self.navigator_open(kind) && hidden {
             let layout = self.layout().showing(pane);
             self.replace_layout(layout);
             if left {
                 self.chrome.rail_collapsed = false;
             }
-            self.focus = Some(super::Focus::Navigator(kind));
+            if behind {
+                self.focus = Some(super::Focus::Navigator(kind));
+            }
             let name = crate::strings::keyed(pane.title_key(), Vec::new());
             let epoch = self.project.as_ref().map(|p| p.epoch);
             self.status_note = Some((

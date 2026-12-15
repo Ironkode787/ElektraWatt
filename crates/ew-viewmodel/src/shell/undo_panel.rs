@@ -151,7 +151,8 @@ impl Frame {
 
 impl Whole {
     /// `view.bottom_dock {on?}` (doc 16a §5.7, Ctrl+J; a toggle without `on`): closing closes every bottom pane
-    /// through its own action and remembers them; opening reopens the remembered panes, or Messages.
+    /// through its own action and remembers them; opening reopens the remembered panes, or Messages, and leaves the
+    /// keyboard where it is.
     pub(crate) fn act_bottom_dock(&mut self, p: &Map<String, Value>) -> Outcome {
         let shown = self.bottom_dock_shown();
         let want = or_return!(super::jobs::bool_param(p, "on", !shown));
@@ -193,11 +194,17 @@ impl Whole {
             self.panes.bottom_closed.clone_from(&open);
             open
         };
+        let keys = self.focus;
         for pane in panes {
             if let Some((action, params)) = toggle(pane, want) {
                 // A pane that cannot open now (Preview without a card) stays closed; the others still open.
                 let _ = self.dispatch(action, &params);
             }
+        }
+        if want {
+            // The dock coming back is a toggle (doc 16 §4.4): the keyboard stays where it was, though the panes' own
+            // commands, each naming its pane, give it to theirs.
+            self.focus = keys;
         }
         Outcome::Done
     }

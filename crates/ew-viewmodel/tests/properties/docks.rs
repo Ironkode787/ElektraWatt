@@ -241,8 +241,14 @@ fn the_rail_model_and_rail_show() {
 /// Properties closed with the keyboard in it, a navigator replaced by another, another workspace. A click on another
 /// tab left the keys on the hidden table, and the column collapsed left them on the hidden Pages navigator: a Delete,
 /// Down or a letter then went nowhere.
+///
+/// And every way back: a toggle that brings a hidden pane back leaves the keys where they are, so with a selection on
+/// the page Delete stays the page's. The column brought back by Ctrl+1 gave Pages the keys, and Delete then asked to
+/// delete the whole page; the bottom dock brought back by Ctrl+J gave them to its find pane or its table. A command
+/// that names another pane than the one on show still gives it the keys.
 #[test]
 fn the_keys_follow_the_pane_on_show_whichever_way_one_leaves() {
+    use ew_viewmodel::keymap::{Chord, Preset, context_takes, effective};
     use ew_viewmodel::{actions::Context, keymap::key_contexts};
     let tmp = Tmp::new("docks-keys-follow");
     let mut shell = tmp.sample_in(Mode::Headless, true, "201");
@@ -272,7 +278,7 @@ fn the_keys_follow_the_pane_on_show_whichever_way_one_leaves() {
         s.set_layout(layout, at);
     };
     // The rail's column: by its key (Ctrl+1 runs `rail.entry`), then by a click on its shown entry (`rail.show`). The
-    // column opened again by a command that brings Pages forward gives it the keyboard.
+    // column brought back by the same entry leaves the keyboard on the page.
     for (how, action, collapse) in [
         ("Ctrl+1", "rail.entry", json!({"n": 1})),
         ("a click on the entry", "rail.show", json!({"pane": "project"})),
@@ -284,7 +290,7 @@ fn the_keys_follow_the_pane_on_show_whichever_way_one_leaves() {
         on(&mut shell, canvas, &format!("the column collapsed by {how}"));
         done(&mut shell, action, collapse);
         assert!(!shell.rail_collapsed(), "{how}");
-        on(&mut shell, pages, &format!("the column back by {how}"));
+        on(&mut shell, canvas, &format!("the column back by {how}"));
     }
     // Properties, below Pages in the left column, with the keyboard in it when the column collapses.
     done(&mut shell, "ui.focus", json!({"area": "properties"}));
@@ -292,6 +298,7 @@ fn the_keys_follow_the_pane_on_show_whichever_way_one_leaves() {
     done(&mut shell, "rail.entry", json!({"n": 1}));
     on(&mut shell, canvas, "the column collapsed over Properties");
     done(&mut shell, "rail.entry", json!({"n": 1}));
+    on(&mut shell, canvas, "the column back over Properties");
     // A dock's tab by a click: the keyboard goes to the tab clicked.
     done(&mut shell, "messages.show", json!({"on": true}));
     done(&mut shell, "navigator.show", json!({"kind": "tubes"}));
@@ -352,6 +359,90 @@ fn the_keys_follow_the_pane_on_show_whichever_way_one_leaves() {
             .contains(&PaneKind::Navigator(NavKind::Devices))
     );
     on(&mut shell, canvas, "the Fluid workspace");
+
+    // The way back. The page holds the keys, with a selection on it; the key a press of Delete runs is the binding of
+    // the first context that takes a key press, as the window asks them.
+    let key_runs = |s: &ShellModel, key: &str| -> Option<&'static str> {
+        let (chord, contexts) = (Chord::parse(key).unwrap(), key_contexts(s));
+        effective(Preset::Ew, None)
+            .into_iter()
+            .filter(|b| b.chord == chord)
+            .filter_map(|b| context_takes(&contexts, b.context, b.action).map(|at| (at, b.action)))
+            .min_by_key(|(at, _)| *at)
+            .map(|(_, action)| action)
+    };
+    let stays = |s: &mut ShellModel, how: &str| {
+        on(s, canvas, how);
+        assert!(s.canvas_selected() > 0, "{how}: the selection");
+        assert_eq!(key_runs(s, "Delete"), Some("edit.delete_selection"), "{how}");
+    };
+    done(&mut shell, "view.workspace_load", json!({"name": "Schematic"}));
+    let (_, p) = common::entity_points(shell.canvas().unwrap())[0];
+    common::click(&mut shell, p, json!({}));
+    stays(&mut shell, "the Schematic workspace returned to");
+    // The bottom dock with a find pane and a table in it, whose own commands each take the keyboard.
+    done(&mut shell, "find.open", json!({}));
+    done(&mut shell, "navigator.show", json!({"kind": "tubes"}));
+    on(&mut shell, tubes, "the tube table shown by its command");
+    done(&mut shell, "ui.focus", json!({"area": "canvas"}));
+    // Every toggle, there and back: the column by its key and by a click on its entry, the bottom dock, Properties,
+    // History, Jobs, the glossary, a workspace by its button.
+    for (how, action, params) in [
+        ("Ctrl+1", "rail.entry", json!({"n": 1})),
+        (
+            "a click on the rail's entry",
+            "rail.show",
+            json!({"pane": "project"}),
+        ),
+        ("Ctrl+J", "view.bottom_dock", json!({})),
+        ("View, Properties", "props.show", json!({})),
+        ("History", "history.show", json!({})),
+        ("View, Jobs", "jobs.show", json!({})),
+        ("Help, Glossary", "help.glossary", json!({})),
+        ("the Fluid workspace's button", "fluid.workspace", json!({})),
+    ] {
+        for press in ["once", "twice"] {
+            done(&mut shell, action, params.clone());
+            stays(&mut shell, &format!("{how}, {press}"));
+        }
+    }
+    done(&mut shell, "view.workspace_reset", json!({}));
+    stays(&mut shell, "the workspace reset");
+    // A panel's button whose navigator the collapsed column holds brings the column back, and no more.
+    done(&mut shell, "navigator.show", json!({"kind": "bus"}));
+    let bus = Focus::Navigator(NavKind::Bus);
+    on(&mut shell, bus, "the Bus navigator shown by its command");
+    done(&mut shell, "ui.focus", json!({"area": "canvas"}));
+    done(&mut shell, "rail.show", json!({"pane": "bus"}));
+    assert!(shell.rail_collapsed());
+    done(&mut shell, "bus.panel", json!({}));
+    assert!(!shell.rail_collapsed());
+    stays(&mut shell, "the Bus panel's button over its collapsed column");
+    // An entry of the rail that is not the column's own names another pane, which takes the keyboard: with the column
+    // on show, and with it collapsed.
+    done(&mut shell, "rail.entry", json!({"n": 3}));
+    on(
+        &mut shell,
+        Focus::Navigator(NavKind::Cables),
+        "Ctrl+3 over the Bus navigator",
+    );
+    done(&mut shell, "rail.entry", json!({"n": 3}));
+    on(&mut shell, canvas, "the column collapsed by Ctrl+3");
+    done(&mut shell, "rail.entry", json!({"n": 1}));
+    on(
+        &mut shell,
+        pages,
+        "Ctrl+1 over the collapsed column that held Cables",
+    );
+    done(&mut shell, "ui.focus", json!({"area": "canvas"}));
+    // The key itself: Delete takes the selection off the page, and asks for no page.
+    let rows = shell.page_rows().len();
+    stays(&mut shell, "the page focused again");
+    let delete = key_runs(&shell, "Delete").unwrap();
+    done(&mut shell, delete, json!({}));
+    assert_eq!(shell.canvas_selected(), 0, "the selection is deleted");
+    assert_eq!(shell.page_rows().len(), rows, "no page is deleted");
+    assert!(!shell.preview_shown(), "and no card asks to delete one");
 }
 
 /// `ui.focus {area: history}` while the panel is shown, and F6 reaches it.

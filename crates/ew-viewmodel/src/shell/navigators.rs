@@ -1558,7 +1558,8 @@ impl Frame {
 impl Frame {
     /// `rail.show {side, pane}` (doc 16a §5.4): on the left rail, shows the entry's pane in the navigator group
     /// (opening its navigator beside the Pages pane first, as `navigator.show` does) and expands the column; on the entry
-    /// already shown with the column expanded, collapses the column. `project` is the Pages pane, `devices` the Devices
+    /// already shown with the column expanded, collapses the column. The pane shown takes the keyboard, except where
+    /// the entry only brings its collapsed column back. `project` is the Pages pane, `devices` the Devices
     /// navigator. The right rail's palettes are not panes yet: refused with the reason.
     pub(crate) fn act_rail_show(&mut self, p: &Map<String, Value>) -> Outcome {
         self.rail_show(p)
@@ -1622,6 +1623,9 @@ impl Frame {
             self.chrome.rail_collapsed = true;
             return Outcome::Done;
         }
+        // The collapsed column brought back by its own entry is a toggle (doc 16 §4.4): the keyboard stays where it
+        // is. Another entry, or the segmented control, names the pane it shows, which takes the keyboard.
+        let back = same_entry && self.chrome.rail_collapsed;
         self.chrome.rail_collapsed = false;
         let kind = match pane {
             PaneKind::Navigator(k) => k,
@@ -1633,7 +1637,9 @@ impl Frame {
         }
         layout = layout.showing(pane);
         self.replace_layout(layout);
-        self.focus = Some(Focus::Navigator(kind));
+        if !back {
+            self.focus = Some(Focus::Navigator(kind));
+        }
         Outcome::Done
     }
 }
