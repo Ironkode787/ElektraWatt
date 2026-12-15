@@ -320,7 +320,7 @@ and each behaviour is specified in its own section of this document.
 | D-01 stale -4W1 | tags are shown as derived values; no tag text is editable on the canvas; renumbering runs through the preview |
 | D-02 T51 vs T55 on the layout | "show all representations"; the unplaced-devices list; layout labels shown as derived |
 | D-03 mixed schemes, "+JE2416" | frozen tags carry a lock and the rule value; the structure picker accepts nodes only and resolves aliases |
-| D-05, D-06 revision and description drift | title-block cells show their binding; a page description override carries a marker and "reset to derived" |
+| D-05, D-06 revision and description drift | title-block cells show their binding; a page description override carries a marker and "Reset to computed" |
 | D-08 free-text wire rule | wire-property provenance in grid and tables; the cover tables come from the profile shown in the wizard |
 | D-10 overview 5 vs 4 valves | generated overview pages are read-only; dropping a valve on 202 is refused with the reason |
 | D-11, D-12 terminal designations | the strip editor ghost shows prevent-rule violations before commit; inline errors on designation cells |

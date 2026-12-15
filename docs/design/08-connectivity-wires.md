@@ -785,7 +785,7 @@ mark verified, and the built-in defaults stay code.
     drops such overrides directly (FR-IMP-012).
   - "Move override to profile". It is offered when at least five wires of one (type, voltage, class) key carry the
     same override. It proposes a profile row, as a previewed command.
-- **Reset to derived** removes the level-7 value (FR-CON-025).
+- **Reset to computed** removes the level-7 value (FR-CON-025).
 
 The marker mode is a **project setting**,
 `settings.extra.drawing.marker_mode` (`all`, `deviations`, `explicit` or `none`), set by `project.settings.set`, member `drawing`

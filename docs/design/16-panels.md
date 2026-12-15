@@ -242,9 +242,9 @@ A row shows its provenance chip (one word: "part", "page", "computed" …; a der
 A row shows its label, value, unit, a provenance chip and its actions:
 
 ```text
-Cross-section  0.75 mm²   derived · potential 24VDC-1 · size profile '0.75/1.5' · class control  [Override] [Why?]
-Colour         DBU        derived · potential 24VDC-1 · colour profile 'DBU/WH 24 V'
-Cross-section  1.5 mm²    <> override (CDP) · derived would be 0.75 mm²                            [Reset to derived]
+Cross-section  0.75 mm²   computed · potential 24VDC-1 · size profile '0.75/1.5' · class control  [Override] [Why?]
+Colour         DBU        computed · potential 24VDC-1 · colour profile 'DBU/WH 24 V'
+Cross-section  1.5 mm²    <> override (CDP) · computed would be 0.75 mm²                          [Reset to computed]
 Tag            S51        lock frozen (sign hidden) · rule gives -101S1                            [Unfreeze…]
 Address        Q0.1       derived · module -201U3 start Q0 (auto, slot 1) + channel 1 (533361: channel n → bit n)
 Length         810 mm     pin committed rev 212 · stale: re-route pending                          [Re-route…]
@@ -256,7 +256,7 @@ Part           2904602    book library 'ew-parts' v3 · update available        
 | Authored | normal | none | edit, clear | A |
 | Inherited | italic, secondary text | "from colour profile 'DBU/WH 24 V'", "from company scheme" | override, go to source | A (scheme) |
 | Derived | italic, secondary text, `f` icon | `computed · <rule or source>` | override or freeze where allowed, Why? | D |
-| Overridden | normal, override marker | "override · derived would be …" | reset to derived; "move override to profile" when equal | A over D |
+| Overridden | normal, override marker | "override · computed would be …" | reset to computed; "move override to profile" when equal | A over D |
 | Frozen | normal, lock icon | "frozen · rule gives …" | unfreeze (previewed) | F |
 | Committed | normal, pin icon | "routed rev 212"; "stale" with hatched background when the input hash changed | re-route (previewed) | C |
 | Library | normal, book icon | "library … vN · update available" | update from library (previewed) | L |
