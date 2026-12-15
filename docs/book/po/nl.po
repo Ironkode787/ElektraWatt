@@ -3304,21 +3304,46 @@ msgid ""
 msgstr ""
 
 #: src/how-to/application-window.md:54
-msgid "Sample project"
+msgid "Pages and sections: putting them in order"
 msgstr ""
 
 #: src/how-to/application-window.md:56
+msgid ""
+"In the Pages list, drag marked pages onto a page to put them before it, or "
+"onto a section's header to put them at that section's end; a page moved into "
+"another section takes the folio after that section's last page. `Alt+Up` and "
+"`Alt+Down` move marked pages one place, and at a section's first or last "
+"page into the section above or below. A page's Section row in Properties "
+"moves it to the section you choose."
+msgstr ""
+
+#: src/how-to/application-window.md:61
+msgid ""
+"A section moves the same way: drag its header onto another header, or use "
+"Move up and Move down in its header's menu. A section takes the place it "
+"comes to, its number and folio range, and its pages keep their distance from "
+"the range's first folio: page 305 of 300–399 becomes 105 when the section "
+"takes 100–199. Every move first shows what changes, the sections' new places "
+"and the pages' new folios, and runs when you apply it; Undo takes it back in "
+"one step."
+msgstr ""
+
+#: src/how-to/application-window.md:67
+msgid "Sample project"
+msgstr ""
+
+#: src/how-to/application-window.md:69
 msgid ""
 "**File, Open sample project** opens the sample project read-only, so that "
 "nothing is written into the installation. **Save as…** writes a copy into a "
 "directory of your own and continues in the copy."
 msgstr ""
 
-#: src/how-to/application-window.md:59
+#: src/how-to/application-window.md:72
 msgid "Import a QElectroTech project"
 msgstr ""
 
-#: src/how-to/application-window.md:61
+#: src/how-to/application-window.md:74
 msgid ""
 "**File, Import...**, beside **Open...**, asks for a `.qet` file and then for "
 "a new, empty directory. The importer reads the file into a new project and "
@@ -3328,11 +3353,11 @@ msgid ""
 "read-only."
 msgstr ""
 
-#: src/how-to/application-window.md:66
+#: src/how-to/application-window.md:79
 msgid "Unsaved changes and recovery"
 msgstr ""
 
-#: src/how-to/application-window.md:68
+#: src/how-to/application-window.md:81
 msgid ""
 "Closing, quitting or opening another project with unsaved changes asks "
 "whether to save, discard or cancel. If the application ends while a project "
@@ -3342,11 +3367,11 @@ msgid ""
 "the project for editing."
 msgstr ""
 
-#: src/how-to/application-window.md:73
+#: src/how-to/application-window.md:86
 msgid "Command palette"
 msgstr ""
 
-#: src/how-to/application-window.md:75
+#: src/how-to/application-window.md:88
 msgid ""
 "`Ctrl+K` (or `Ctrl+Shift+P`) opens the palette: type a part of a name and "
 "press `Enter` to run the selected entry. Beside the commands it finds a page "
@@ -3359,28 +3384,28 @@ msgid ""
 "closes it."
 msgstr ""
 
-#: src/how-to/application-window.md:81
+#: src/how-to/application-window.md:94
 msgid "Keyboard shortcuts"
 msgstr ""
 
-#: src/how-to/application-window.md:83
+#: src/how-to/application-window.md:96
 msgid ""
 "**Help, Keyboard shortcuts** lists the bindings of the EW preset. `F1` opens "
 "the guide at what is under the pointer "
 "([below](#help-for-what-is-under-the-pointer))."
 msgstr ""
 
-#: src/how-to/application-window.md:86
+#: src/how-to/application-window.md:99
 msgid "Help for what is under the pointer"
 msgstr ""
 
-#: src/how-to/application-window.md:88
+#: src/how-to/application-window.md:101
 msgid ""
 "Point at something and press `F1`: the guide opens at the page about it. It "
 "answers for the most specific thing under the hand:"
 msgstr ""
 
-#: src/how-to/application-window.md:91
+#: src/how-to/application-window.md:104
 msgid ""
 "what the pointer rests on: a button of the command bar or a menu entry (the "
 "page of its command), a row of Properties (what that row means, in "
@@ -3391,27 +3416,27 @@ msgid ""
 "[Things on a page](../reference/window/things.md);"
 msgstr ""
 
-#: src/how-to/application-window.md:96
+#: src/how-to/application-window.md:109
 msgid ""
 "else what has the keys: the row of a list or of Properties the cursor is on;"
 msgstr ""
 
-#: src/how-to/application-window.md:97
+#: src/how-to/application-window.md:110
 msgid "else what is selected on the page;"
 msgstr ""
 
-#: src/how-to/application-window.md:98
+#: src/how-to/application-window.md:111
 msgid "else the active tool;"
 msgstr ""
 
-#: src/how-to/application-window.md:99
+#: src/how-to/application-window.md:112
 msgid ""
 "else the screen: an open dialog or wizard (those come first), Parts and its "
 "drawing, a station's view, the guide of the page's kind (a fluid, "
 "bus-topology or panel layout page), the project view or the start page."
 msgstr ""
 
-#: src/how-to/application-window.md:102
+#: src/how-to/application-window.md:115
 msgid ""
 "While the pointer rests on something, the status bar says what `F1` opens "
 "there, such as \"F1: Wires\", and a button's or a menu entry's tooltip ends "
@@ -3423,11 +3448,11 @@ msgid ""
 "the guide has one."
 msgstr ""
 
-#: src/how-to/application-window.md:108
+#: src/how-to/application-window.md:121
 msgid "Appearance"
 msgstr ""
 
-#: src/how-to/application-window.md:110
+#: src/how-to/application-window.md:123
 msgid ""
 "The **View** menu sets how the window looks and behaves: **Theme**, "
 "**Density**, **UI scale**, **Minimum text size**, **Reduce motion**, **Show "
@@ -3438,11 +3463,11 @@ msgid ""
 "draws. The settings are kept for the next start."
 msgstr ""
 
-#: src/how-to/application-window.md:116
+#: src/how-to/application-window.md:129
 msgid "Notifications"
 msgstr ""
 
-#: src/how-to/application-window.md:118
+#: src/how-to/application-window.md:131
 msgid ""
 "What a command did, such as \"Cable -1W1 made from 2 wires\", shows as a "
 "toast at the window's corner for a few seconds; a pointer resting on it "
@@ -3451,11 +3476,11 @@ msgid ""
 "session."
 msgstr ""
 
-#: src/how-to/application-window.md:122
+#: src/how-to/application-window.md:135
 msgid "Workspaces"
 msgstr ""
 
-#: src/how-to/application-window.md:124
+#: src/how-to/application-window.md:137
 msgid ""
 "The project view is a dock: drag the border between two panes to resize "
 "them, and drag a pane's title onto another pane to rearrange or tab it. The "
@@ -3470,11 +3495,11 @@ msgid ""
 "directory; the layout is saved a second after its last change."
 msgstr ""
 
-#: src/how-to/application-window.md:133
+#: src/how-to/application-window.md:146
 msgid "First-run setup"
 msgstr ""
 
-#: src/how-to/application-window.md:135
+#: src/how-to/application-window.md:148
 msgid ""
 "On the first start the application asks for the language and what you come "
 "from (EPLAN, QElectroTech, KiCad or other), says what it does with your data "
@@ -3485,11 +3510,11 @@ msgid ""
 "First-run setup** runs it again. Nothing in it makes a network connection."
 msgstr ""
 
-#: src/how-to/application-window.md:141
+#: src/how-to/application-window.md:154
 msgid "About"
 msgstr ""
 
-#: src/how-to/application-window.md:143
+#: src/how-to/application-window.md:156
 msgid ""
 "**Help, About ElektraWatt** shows the version, the page-view renderer, the "
 "privacy state, the licence, the engineering-verification disclaimer, the "
@@ -3605,17 +3630,24 @@ msgstr ""
 
 #: src/how-to/start-a-project.md:37
 msgid ""
+"A section's divider page prints once the section holds a page that prints, "
+"so a section you have not drawn in yet adds no page to the print; the Pages "
+"list shows its divider as **not printed**."
+msgstr ""
+
+#: src/how-to/start-a-project.md:40
+msgid ""
 "A company standard can hold pages and devices too, but a new project takes "
 "them only when you tick **Also copy its pages and the devices on them**. A "
 "project made from a company standard keeps what it started with: changing "
 "the company standard later changes only the projects you make after that."
 msgstr ""
 
-#: src/how-to/start-a-project.md:41
+#: src/how-to/start-a-project.md:44
 msgid "Your company standards"
 msgstr ""
 
-#: src/how-to/start-a-project.md:43
+#: src/how-to/start-a-project.md:46
 msgid ""
 "**Company standards…** on the start page, and in the Project tab under "
 "**Company standards**, lists your company standards under **New projects "
@@ -3627,13 +3659,13 @@ msgid ""
 "the list says what changed. Each row has:"
 msgstr ""
 
-#: src/how-to/start-a-project.md:49
+#: src/how-to/start-a-project.md:52
 msgid ""
 "**Edit**, which closes the dialog and opens the company standard to change "
 "it (see \\[Change a company standard\\](#change-a-company standard))."
 msgstr ""
 
-#: src/how-to/start-a-project.md:50
+#: src/how-to/start-a-project.md:53
 msgid ""
 "**More**, a menu of **Rename**, **Show in folder** and **Remove from the "
 "list**. **Rename** changes the name the list shows and New project offers: "
@@ -3644,7 +3676,7 @@ msgid ""
 "brings it back."
 msgstr ""
 
-#: src/how-to/start-a-project.md:55
+#: src/how-to/start-a-project.md:58
 msgid ""
 "Under the list, **New company standard…** makes a company standard for your "
 "company's drawings with the wizard, and **Add from a folder…** takes a "
@@ -3653,11 +3685,11 @@ msgid ""
 "company standard…**."
 msgstr ""
 
-#: src/how-to/start-a-project.md:59
+#: src/how-to/start-a-project.md:62
 msgid "Set up your company standard"
 msgstr ""
 
-#: src/how-to/start-a-project.md:61
+#: src/how-to/start-a-project.md:64
 msgid ""
 "**New company standard…** opens the wizard. Its steps stand in a list at the "
 "left: the company, the frame and title block, the colour profile, the wire "
@@ -3675,14 +3707,14 @@ msgid ""
 "left off."
 msgstr ""
 
-#: src/how-to/start-a-project.md:69
+#: src/how-to/start-a-project.md:72
 msgid ""
 "A new company standard's texts print readably: no style is lower than 1.2 "
 "mm. Their heights and typefaces are on **Text styles…** in the company "
 "standard (see [Text styles](#text-styles))."
 msgstr ""
 
-#: src/how-to/start-a-project.md:72
+#: src/how-to/start-a-project.md:75
 msgid ""
 "The last step names the company standard and lists your choices. **Name** is "
 "its name in the list and the name of its folder: it starts as your company's "
@@ -3699,43 +3731,43 @@ msgid ""
 "standard** writes it, the check level included."
 msgstr ""
 
-#: src/how-to/start-a-project.md:81
+#: src/how-to/start-a-project.md:84
 msgid "Make a company standard of a project"
 msgstr ""
 
-#: src/how-to/start-a-project.md:83
+#: src/how-to/start-a-project.md:86
 msgid ""
 "When a project is set up the way you like, **Save as company standard…** "
 "(Project tab, **Company standards**) makes the next projects start like it:"
 msgstr ""
 
-#: src/how-to/start-a-project.md:86
+#: src/how-to/start-a-project.md:89
 msgid "Type the company standard's **Name** and the **Folder** it is made in."
 msgstr ""
 
-#: src/how-to/start-a-project.md:87
+#: src/how-to/start-a-project.md:90
 msgid ""
 "**Also keep its pages and their devices** is off: the company standard takes "
 "the project's settings, frames and title blocks, text styles, sections and "
 "structure, and no pages. Tick it to take the pages too."
 msgstr ""
 
-#: src/how-to/start-a-project.md:89
+#: src/how-to/start-a-project.md:92
 msgid ""
 "**New projects start from it** is ticked: the New project dialog then "
 "chooses this company standard first."
 msgstr ""
 
-#: src/how-to/start-a-project.md:90
+#: src/how-to/start-a-project.md:93
 msgid ""
 "Press **Save as company standard**. The company standard is in your list."
 msgstr ""
 
-#: src/how-to/start-a-project.md:92
+#: src/how-to/start-a-project.md:95
 msgid "Change a company standard"
 msgstr ""
 
-#: src/how-to/start-a-project.md:94
+#: src/how-to/start-a-project.md:97
 msgid ""
 "Press **Edit** beside the company standard in **Company standards…**, or in "
 "the card **New projects start from** on the start page. The company standard "
@@ -3746,11 +3778,11 @@ msgid ""
 "among the recent projects."
 msgstr ""
 
-#: src/how-to/start-a-project.md:100
+#: src/how-to/start-a-project.md:103
 msgid "Stop using a company standard"
 msgstr ""
 
-#: src/how-to/start-a-project.md:102
+#: src/how-to/start-a-project.md:105
 msgid ""
 "In **Company standards…** choose **No company standard**: new projects start "
 "with the program's own frame, title block and settings unless you choose a "
@@ -3758,11 +3790,11 @@ msgid ""
 "row's **More** also takes it out of the list; the folder stays on the disk."
 msgstr ""
 
-#: src/how-to/start-a-project.md:106
+#: src/how-to/start-a-project.md:109
 msgid "Wire colour and size standard tables"
 msgstr ""
 
-#: src/how-to/start-a-project.md:108
+#: src/how-to/start-a-project.md:111
 msgid ""
 "When you choose a **Colour profile** and a **Size profile** (in the **New "
 "company standard** wizard, or later in **Project ▸ Setup ▸ Project "
@@ -3771,19 +3803,19 @@ msgid ""
 "type the rows by hand:"
 msgstr ""
 
-#: src/how-to/start-a-project.md:112
+#: src/how-to/start-a-project.md:115
 msgid ""
 "**Wire colours**: voltage class, function, potential type and colour "
 "name/code, with the profile's standards line beneath it."
 msgstr ""
 
-#: src/how-to/start-a-project.md:114
+#: src/how-to/start-a-project.md:117
 msgid ""
 "**Wire sizes**: the default cross-sections (in mm²) for **control** and "
 "**mains** circuits, with the standard note below them."
 msgstr ""
 
-#: src/how-to/start-a-project.md:117
+#: src/how-to/start-a-project.md:120
 msgid ""
 "A company standard the wizard makes from this version on, with a colour or "
 "size profile, gives its new projects the tables on a page of their own, page "
@@ -3794,13 +3826,13 @@ msgid ""
 "right-click the cover page and choose **Wire colours and sizes…**):"
 msgstr ""
 
-#: src/how-to/start-a-project.md:123
+#: src/how-to/start-a-project.md:126
 msgid ""
 "**On the cover page**: choose **Cover page** and press **Create**; EW draws "
 "the three formatted tables and note on the front page."
 msgstr ""
 
-#: src/how-to/start-a-project.md:125
+#: src/how-to/start-a-project.md:128
 msgid ""
 "**On a dedicated report page**: choose **Separate report page**, enter the "
 "starting folio number, and press **Create** so the colour and size rows "
@@ -3808,7 +3840,7 @@ msgid ""
 "command line with `ew export report --kind profile_tables`)."
 msgstr ""
 
-#: src/how-to/start-a-project.md:129
+#: src/how-to/start-a-project.md:132
 msgid ""
 "Because the block reads the project's **Colour profile** and **Size "
 "profile**, any change to either profile updates the printed tables "
@@ -3817,11 +3849,11 @@ msgid ""
 "project never adds the tables by itself."
 msgstr ""
 
-#: src/how-to/start-a-project.md:133
+#: src/how-to/start-a-project.md:136
 msgid "Text styles"
 msgstr ""
 
-#: src/how-to/start-a-project.md:135
+#: src/how-to/start-a-project.md:138
 msgid ""
 "Every text on a drawing prints in a text style: device tags in **Device "
 "tag**, wire numbers in **Wire marker**, the number beside a terminal in "
@@ -3831,7 +3863,7 @@ msgid ""
 "the style prints and has:"
 msgstr ""
 
-#: src/how-to/start-a-project.md:140
+#: src/how-to/start-a-project.md:143
 msgid ""
 "**Typeface**: Standard (Noto Sans), Narrow (Noto Sans Condensed), Mono (Noto "
 "Sans Mono, every character equally wide) or Technical drawing (Routed "
@@ -3841,7 +3873,7 @@ msgid ""
 "bold: with it, **B** is off and the style prints regular."
 msgstr ""
 
-#: src/how-to/start-a-project.md:144
+#: src/how-to/start-a-project.md:147
 msgid ""
 "**Height**: the height of a capital letter on paper, in millimetres, as "
 "drawing standards give a text's size. Type a value, or choose one of the "
@@ -3850,17 +3882,17 @@ msgid ""
 "project then warns about it too."
 msgstr ""
 
-#: src/how-to/start-a-project.md:147
+#: src/how-to/start-a-project.md:150
 msgid "**B**: bold."
 msgstr ""
 
-#: src/how-to/start-a-project.md:148
+#: src/how-to/start-a-project.md:151
 msgid ""
 "A sample in the style, in proportion to the others, and **Reset**, which "
 "brings the style back to what a new project has."
 msgstr ""
 
-#: src/how-to/start-a-project.md:151
+#: src/how-to/start-a-project.md:154
 msgid ""
 "Above the styles, **Standard typeface** says what prints the Standard "
 "typeface. **Choose a font file…** takes a TrueType or OpenType file (`.ttf`, "
@@ -3873,7 +3905,7 @@ msgid ""
 "takes it back."
 msgstr ""
 
-#: src/how-to/start-a-project.md:158
+#: src/how-to/start-a-project.md:161
 msgid ""
 "A change shows on the open page at once and is one step of **Undo**. "
 "**Standard sizes** gives every style the height a new project has and keeps "
@@ -3883,7 +3915,7 @@ msgid ""
 "from it."
 msgstr ""
 
-#: src/how-to/start-a-project.md:163
+#: src/how-to/start-a-project.md:166
 msgid ""
 "The warning \"Wire annotation prints 0.94 mm high, too small to read on "
 "paper\" opens **Text styles** at that style when you open it in Messages "
@@ -3891,35 +3923,35 @@ msgid ""
 "step."
 msgstr ""
 
-#: src/how-to/start-a-project.md:166
+#: src/how-to/start-a-project.md:169
 msgid ""
 "A free text has its own **Style** in its Properties, chosen by name, and its "
 "own **Height** for that one text. The Properties of a text or a device also "
 "say which style it prints in, with **Change styles…** beside it."
 msgstr ""
 
-#: src/how-to/start-a-project.md:169
+#: src/how-to/start-a-project.md:172
 msgid "The check level"
 msgstr ""
 
-#: src/how-to/start-a-project.md:171
+#: src/how-to/start-a-project.md:174
 msgid ""
 "Before drawings go out, the program checks them. The check level says how "
 "strict that check is:"
 msgstr ""
 
-#: src/how-to/start-a-project.md:173
+#: src/how-to/start-a-project.md:176
 msgid ""
 "**Pre-delivery**: what must be right before drawings go out, such as an "
 "interruption point without its partner on another page. A few tidiness "
 "checks are left out, such as a structure code with a separator in it."
 msgstr ""
 
-#: src/how-to/start-a-project.md:175
+#: src/how-to/start-a-project.md:178
 msgid "**Full**: every check, the tidiness checks too."
 msgstr ""
 
-#: src/how-to/start-a-project.md:177
+#: src/how-to/start-a-project.md:180
 msgid ""
 "While you draw, the Messages panel shows every check whatever the level. A "
 "project made with an earlier version may have the level **Drafting**: it "
@@ -3927,7 +3959,7 @@ msgid ""
 "Full."
 msgstr ""
 
-#: src/how-to/start-a-project.md:180
+#: src/how-to/start-a-project.md:183
 msgid ""
 "The wizard's step **Reports and checks** sets it for a company standard, and "
 "**Create the company standard** writes it. In a project (or an open company "
