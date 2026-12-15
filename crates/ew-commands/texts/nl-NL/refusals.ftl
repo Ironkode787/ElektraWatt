@@ -915,6 +915,7 @@ refusal-page-reorder-before-and-section = geef before of section, niet beide
 refusal-page-reorder-before-moved = de pagina waarvoor de pagina's komen is een van de verplaatste pagina's; noem een pagina die blijft
 refusal-page-reorder-unchanged = de pagina's staan al in deze volgorde
 refusal-page-reorder-range-full = Sectie { $p0 } eindigt bij { $p1 } en haar laatste pagina is { $p2 }. Maak haar bereik eerst groter (Sectie bewerken…).
+refusal-page-reorder-outside-range = Sectie { $p0 } bevat pagina's buiten haar bereik { $p2 }–{ $p3 }, zodat een pagina { $p1 } zou krijgen. Nummer eerst haar pagina's opnieuw (Pagina ▸ Pagina's hernummeren…).
 # section.reorder.
 refusal-section-reorder-none = noem ten minste één sectie
 refusal-section-reorder-gone = de sectie staat niet in het project

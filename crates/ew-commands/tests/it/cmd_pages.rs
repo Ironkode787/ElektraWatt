@@ -782,6 +782,51 @@ fn reorder_into_a_section_skips_its_lists_and_stops_at_its_range() {
     assert_eq!(lines(e.model()), before);
 }
 
+/// A page that enters a section whose last page lies below its range (a project saved by 0.4.0) takes the first free
+/// folio after that page inside the range, never one of another section's numbers; the next one comes after it.
+#[test]
+fn a_page_entering_a_section_below_its_range_takes_a_folio_inside_it() {
+    let mut e = engine(below_range_model());
+    bulk(&mut e, &reorder(&[PAGE_101], None, Some(SEC2_BELOW))).unwrap();
+    assert_eq!(folio_of(&e, PAGE_101), (Some(SEC2_BELOW), 200, None));
+    bulk(&mut e, &reorder(&[PAGE_102], None, Some(SEC2_BELOW))).unwrap();
+    assert_eq!(folio_of(&e, PAGE_102), (Some(SEC2_BELOW), 201, None));
+}
+
+/// Before a page of a section that holds a page below its range, the pages would take that page's number: refused
+/// in rule 4's words (doc 03 §6), nothing changed; so is a move to the end that shifts it.
+#[test]
+fn a_move_that_would_give_a_page_a_number_below_its_range_is_refused() {
+    let mut e = engine(below_range_model());
+    bulk(&mut e, &reorder(&[PAGE_101], None, Some(SEC2_BELOW))).unwrap();
+    let before = lines(e.model());
+    let refusal = "Section 2 holds pages outside its range 200–299, so a page would take 150. Renumber its pages \
+                   first (Page ▸ Renumber pages…).";
+    assert_eq!(
+        reason(bulk(&mut e, &reorder(&[PAGE_102], Some(PAGE_150), None))),
+        refusal
+    );
+    assert_eq!(
+        reason(bulk(&mut e, &reorder(&[PAGE_150], None, Some(SEC2_BELOW)))),
+        refusal
+    );
+    assert_eq!(lines(e.model()), before);
+}
+
+/// A page made after a page below its section's range takes the range's first free folio, not a sub-page below it.
+#[test]
+fn a_page_made_after_one_below_its_range_takes_a_folio_inside_it() {
+    let mut e = engine(below_range_model());
+    let made = new_page(
+        &mut e,
+        &CreatePage {
+            after: Some(PAGE_150),
+            ..CreatePage::default()
+        },
+    );
+    assert_eq!(folio_of(&e, made), (Some(SEC2_BELOW), 200, None));
+}
+
 // ---------------------------------------------------------------------------------------------------------
 // structure.create_node
 

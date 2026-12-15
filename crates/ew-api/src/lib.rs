@@ -187,8 +187,8 @@ pub use cmdlog::{CmdLog, CmdLogError, SCHEMA as CMDLOG_SCHEMA};
 /// `PartUse`, `LevelSpec`) has its one path in [`symbols::schema`].
 pub use ew_commands::commands::outside as commands;
 pub use ew_commands::commands::{
-    BULK_ABOVE, ChangeClass, FieldChange, JoinWay, MAX_AXIS, MAX_FIRST, MIN_CELL, classify_update, lost_work,
-    next_in_series,
+    BULK_ABOVE, ChangeClass, FieldChange, JoinWay, MAX_AXIS, MAX_FIRST, MIN_CELL, classify_update,
+    folio_in_section, lost_work, next_in_series,
 };
 /// The headings the window offers the list kinds under, in their order.
 pub use ew_reports::KindGroup as ReportKindGroup;

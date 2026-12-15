@@ -918,6 +918,7 @@ refusal-page-reorder-before-and-section = give either before or section, not bot
 refusal-page-reorder-before-moved = the page to put the pages before is one of the moved pages; name a page that stays
 refusal-page-reorder-unchanged = the pages are already in this order
 refusal-page-reorder-range-full = Section { $p0 } ends at { $p1 } and its last page is { $p2 }. Widen its range (Edit section…) first.
+refusal-page-reorder-outside-range = Section { $p0 } holds pages outside its range { $p2 }–{ $p3 }, so a page would take { $p1 }. Renumber its pages first (Page ▸ Renumber pages…).
 # section.reorder.
 refusal-section-reorder-none = name at least one section
 refusal-section-reorder-gone = the section is not in the project

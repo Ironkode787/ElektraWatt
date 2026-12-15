@@ -129,7 +129,23 @@ pub(super) fn section_pages(tx: &TxBuilder<'_>, section: Option<Id<Section>>) ->
     }
 }
 
-/// The folio proposal of doc 06 §5.6 after `after`.
+/// The folio a page takes in a section after the number `after` (doc 06 "A page moved into a section"): the first
+/// number that is both after `after` and inside `range` and that `free` accepts; `None` where the range holds none.
+/// `after` is the section's last page for a page that comes in (`page.reorder`, New page on a section), the page it is
+/// made from for one made after another (`page.create`'s proposal, New page on a page); `None` starts at the range's
+/// first folio. A page below the range (a project saved before the ranges were held) is passed over, so the number
+/// is never one of another section's. The one rule of a page's new number in a section: the commands and the
+/// window's proposals call it.
+pub fn folio_in_section(range: (u32, u32), after: Option<u32>, free: impl Fn(u32) -> bool) -> Option<u32> {
+    let start = match after {
+        Some(n) => n.checked_add(1)?.max(range.0),
+        None => range.0,
+    };
+    (start..=range.1).find(|n| free(*n))
+}
+
+/// The folio proposal of doc 06 §5.6 after `after`: the next number, or one in the section's range where `after` lies
+/// below it ([`folio_in_section`]); else a sub-page of `after`.
 pub(super) fn propose_folio(tx: &TxBuilder<'_>, after: &Page) -> Result<(u32, Option<Ident>), CmdError> {
     let section = after.folio.section;
     let pages = section_pages(tx, section);
@@ -137,19 +153,15 @@ pub(super) fn propose_folio(tx: &TxBuilder<'_>, after: &Page) -> Result<(u32, Op
         Some(s) => Some(tx.require::<Section>(s)?),
         None => None,
     };
-    if let Some(n) = after.folio.number.checked_add(1) {
-        let in_range = sec
-            .as_ref()
-            .is_none_or(|s| s.folio_range.0 <= n && n <= s.folio_range.1);
-        let divider = sec.as_ref().is_some_and(|s| s.divider && s.folio_range.0 == n);
-        let page_uses = pages.iter().any(|(_, f)| f.number == n);
-        let report_uses = tx
-            .iter::<ReportBlock>()
-            .iter()
-            .any(|b| b.section == section && b.first_folio == Some(n));
-        if in_range && !divider && !page_uses && !report_uses {
-            return Ok((n, None));
-        }
+    let range = sec.as_ref().map_or((0, u32::MAX), |s| s.folio_range);
+    let free = |n: u32| {
+        !pages.iter().any(|(_, f)| f.number == n)
+            && held_folio_problem(tx, sec.as_deref(), section, &n.to_string()).is_none()
+    };
+    if let Some(n) = folio_in_section(range, Some(after.folio.number), free)
+        && (Some(n) == after.folio.number.checked_add(1) || after.folio.number < range.0)
+    {
+        return Ok((n, None));
     }
     // The label is the printed folio (doc 06 §5.6, FR-PAG-006): `101.1` after `101`, `101.1.1` after `101.1`.
     let base = match &after.folio.label {
@@ -800,21 +812,20 @@ impl Command for ReorderPages {
             current.iter().map(|(_, f)| (f.number, f.label.clone())).collect();
         let incoming = moved.iter().filter(|(_, f)| f.section != sec).count();
         let last_number = current.iter().map(|(_, f)| f.number).max();
-        let mut next = last_number.map_or_else(
-            || target_section.as_ref().map_or(1, |s| s.folio_range.0),
-            |n| n.saturating_add(1),
-        );
-        for _ in 0..incoming {
-            while current
+        // Front matter: from folio 1, unbounded.
+        let range = target_section.as_ref().map_or((1, u32::MAX), |s| s.folio_range);
+        let free = |n: u32| {
+            !current
                 .iter()
-                .any(|(_, f)| printed_folio(f.number, f.label.as_ref()) == next.to_string())
-                || held_folio_problem(tx, target_section.as_deref(), sec, &next.to_string()).is_some()
-            {
-                next = next.saturating_add(1);
-            }
-            if let Some(s) = &target_section
-                && next > s.folio_range.1
-            {
+                .any(|(_, f)| printed_folio(f.number, f.label.as_ref()) == n.to_string())
+                && held_folio_problem(tx, target_section.as_deref(), sec, &n.to_string()).is_none()
+        };
+        let mut after = last_number;
+        for _ in 0..incoming {
+            let Some(next) = folio_in_section(range, after, free) else {
+                let Some(s) = &target_section else {
+                    return Err(CmdError::internal("the front matter has no free folio"));
+                };
                 let last = last_number.unwrap_or(s.folio_range.1);
                 return tx.reject(text!(
                     "refusal-page-reorder-range-full",
@@ -822,9 +833,26 @@ impl Command for ReorderPages {
                     s.folio_range.1.to_string(),
                     last.to_string()
                 ));
-            }
+            };
             keys.push((next, None));
-            next = next.saturating_add(1);
+            after = Some(next);
+        }
+        // A page of the target whose key moves never takes a number outside the target's range: a section that holds
+        // a page outside it (a project saved before the ranges were held) is renumbered first (doc 03 §6, rule 4).
+        if let Some(s) = &target_section {
+            let (first, end) = s.folio_range;
+            if let Some((_, (number, label))) = order.iter().zip(&keys).find(|(id, (number, _))| {
+                !(first..=end).contains(number)
+                    && current.iter().all(|(c, f)| c != *id || f.number != *number)
+            }) {
+                return tx.reject(text!(
+                    "refusal-page-reorder-outside-range",
+                    s.number.to_string(),
+                    printed_folio(*number, label.as_ref()),
+                    first.to_string(),
+                    end.to_string()
+                ));
+            }
         }
         let old: BTreeMap<Id<Page>, &Folio> = current.iter().chain(&moved).map(|(id, f)| (*id, f)).collect();
         let mut changed = false;

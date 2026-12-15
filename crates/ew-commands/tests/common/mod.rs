@@ -14,8 +14,8 @@ use ew_ids::{Id, Uuid};
 use ew_model::{AnyKey, Entity, Model};
 use ew_schema::{
     AnyId, Device, Dir4, Enclosure, EnclosureSection, Endpoint, Extra, FnDef, Function, KeyedList, Kind,
-    LayoutSpace, LibCopy, LibDocument, MechData, MountKind, MountingSurface, Part, PartRef, PartUse,
-    PlateSection, Project, RailSection, Record, SymbolCp, SymbolDef,
+    LayoutSpace, LibCopy, LibDocument, MechData, MountKind, MountingSurface, Page, Part, PartRef, PartUse,
+    PlateSection, Project, RailSection, Record, Section, SymbolCp, SymbolDef,
 };
 use ew_testids::SeededSource;
 use ew_units::{Dec3, Nm, Pose3, Pt2, Quat9};
@@ -105,6 +105,25 @@ pub fn mini_model_with(f: impl FnOnce(&mut Vec<Record>)) -> Model {
     let (p, mut records, _) = mini_project_parts();
     f(&mut records);
     Model::from_records(p, records, library()).expect("valid model")
+}
+
+/// Section 2 (200–299) of [`below_range_model`].
+pub const SEC2_BELOW: Id<Section> = id(0x9200);
+/// Page 150 of section 2 in [`below_range_model`]: below its section's range.
+pub const PAGE_150: Id<Page> = id(0x9150);
+
+/// The mini model as a project saved before the ranges were held (0.4.0): section 2 (200–299) holds page 150, which a
+/// renumbering left below its range.
+pub fn below_range_model() -> Model {
+    mini_model_with(|records| {
+        records.push(Record::Section(section(SEC2_BELOW, 2, 200, 299, "Control")));
+        records.push(Record::Page(page(
+            PAGE_150,
+            Some(SEC2_BELOW),
+            150,
+            "Control 24 V DC",
+        )));
+    })
 }
 
 /// Connection point `idx` of `function`, as a command parameter.

@@ -138,10 +138,13 @@ The Wire tool draws the column "Wire tool creates": a `Wire` on MultiLine pages,
   and its preview says so. A copy of a front-matter page stays in the front matter.
 - **A page moved into a section.** `page.reorder` moves pages from any section or the front matter, before a page of
   any section or to the end of the one it names (`section`; empty names the front matter). In the target every page
-  keeps its folio and each page that comes in takes a new one after its last page (last + 1, + 2 …; the divider's
-  folio and its lists' folios skipped; an empty section starts at its range's first free folio); the source keeps
-  the numbers of the pages that stay, so a gap is left (Renumber pages closes gaps). Refused when a new folio would
-  pass the range's end, naming the range's last folio and Edit section….
+  keeps its folio and each page that comes in takes a new one: the first free folio that is both after its last
+  page and inside its range (last + 1, + 2 …; the divider's folio and its lists' folios skipped; an empty section,
+  or one whose last page lies below its range, starts at its range's first free folio); the source keeps the
+  numbers of the pages that stay, so a gap is left (Renumber pages closes gaps). Refused when no such folio is free,
+  naming the range's last folio and Edit section…, and when a page would take a number outside the range (a section
+  holding a page below it, saved before the ranges were held), asking to renumber its pages first. The one rule of
+  this number (`folio_in_section`) also gives New page's proposal and a page made after another one.
 - **Full page name** `=P01+J-E-2416/101` is derived from the page structure and folio. Duplicates are a prevent rule
   (FR-PAG-012).
 - **Page order** is `page_order()`, which merges drawn pages, dividers and report pages. Prev/Next, TOC, outline and

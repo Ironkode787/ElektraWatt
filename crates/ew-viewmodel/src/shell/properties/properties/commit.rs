@@ -325,16 +325,21 @@ impl Area<State> {
                 let why = strings::keyed(key!("props-section-unknown"), vec![typed.trim().into()]);
                 return self.failed_under_row(key, why);
             };
+            // Only the pages that change section move: the section a page is in is no move (no card, no step).
+            let chosen_number = chosen.as_str().unwrap_or_default().to_owned();
             let rows = self.page_rows();
             let pages: Vec<Value> = section
                 .targets
                 .iter()
-                .filter_map(|t| {
-                    rows.iter()
-                        .find(|r| r.id == *t)
-                        .map(|r| Value::from(r.folio.clone()))
+                .filter_map(|t| rows.iter().find(|r| r.id == *t))
+                .filter(|r| {
+                    r.section.as_ref().map(|(n, _)| n.to_string()).unwrap_or_default() != chosen_number
                 })
+                .map(|r| Value::from(r.folio.clone()))
                 .collect();
+            if pages.is_empty() {
+                return Outcome::Done;
+            }
             let params = serde_json::json!({ "pages": pages, "section": chosen });
             let Value::Object(params) = params else {
                 return Outcome::Done;

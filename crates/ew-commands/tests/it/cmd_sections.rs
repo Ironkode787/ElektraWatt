@@ -173,6 +173,17 @@ fn a_page_past_the_new_range_refuses_the_move() {
     assert_eq!(lines(e.model()), before_lists);
 }
 
+/// A section that holds a page below its range (a project saved by 0.4.0) does not move: the page has no distance from
+/// the range's first folio to keep, and a number it took would be another section's. Refused in words, nothing changed.
+#[test]
+fn a_section_with_a_page_below_its_range_does_not_move() {
+    let mut e = engine(below_range_model());
+    let before = lines(e.model());
+    let refusal = reason(bulk(&mut e, &reorder(&[SEC2_BELOW], Some(SEC1))));
+    assert!(refusal.contains("150"), "{refusal}");
+    assert_eq!(lines(e.model()), before);
+}
+
 /// `section.create` and `fields.set` of a section's range refuse a range that stands out of the sections' number order,
 /// naming the section it does not clear and where the range may go.
 #[test]

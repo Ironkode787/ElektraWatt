@@ -184,3 +184,23 @@ fn the_section_row_moves_the_page_through_its_card() {
     );
     shell.shutdown();
 }
+
+/// Choosing the section a page is in on its Section row is no move: no card, no failure, no step to undo, and the
+/// pages keep their folios, on the section's first page as on its last.
+#[test]
+fn the_section_row_of_the_pages_own_section_does_nothing() {
+    let tmp = Tmp::new("section-order");
+    let mut shell = open(&tmp);
+    let before = folios(&shell);
+    let own = records(&shell, Some(1));
+    for page in [own.first(), own.last()].into_iter().flatten() {
+        done(&mut shell, "page.goto", json!({"folio": page}));
+        done(&mut shell, "props.edit", json!({"row": "page/folio.section"}));
+        // The front matter first, then section 1.
+        done(&mut shell, "props.choose", json!({"index": 1}));
+        assert!(card_line(&shell, "page.reorder").is_empty(), "no card on {page}");
+        assert_eq!(folios(&shell), before, "{page} keeps its folio");
+    }
+    refused(&mut shell, "edit.undo", json!({}));
+    shell.shutdown();
+}

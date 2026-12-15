@@ -1062,12 +1062,13 @@ impl Frame {
     }
 
     /// The first number after `k` that no page holds, inside the folio range of the section numbered `section` (empty:
-    /// none, unbounded); `None` where the section has none left after `k`.
+    /// none, unbounded), by the commands' rule ([`ew_api::folio_in_section`]: a `k` below the range starts at its first
+    /// folio); `None` where the section has none left after `k`.
     fn free_folio_after(&self, k: u32, section: &str) -> Option<u32> {
         let labels = self.page_labels();
-        let free = |n: &u32| !labels.iter().any(|l| *l == n.to_string());
-        let end = self.section_range(section).map_or(u32::MAX, |(_, last)| last);
-        (k.checked_add(1)?..=end).find(free)
+        let free = |n: u32| !labels.iter().any(|l| *l == n.to_string());
+        let range = self.section_range(section).unwrap_or((0, u32::MAX));
+        ew_api::folio_in_section(range, Some(k), free)
     }
 
     /// The folio range `(first, last)` of the section numbered `number` and its first number past its divider page;
@@ -1084,11 +1085,11 @@ impl Frame {
     /// The folio New page proposes in the section numbered `number`: the first free number after its last page
     /// (its highest page number, a divider and generated pages counted), else its first free number past its divider
     /// page; `None` for no such section or a full
-    /// one.
+    /// one. The number after the last page is the commands' rule ([`ew_api::folio_in_section`]).
     pub(super) fn section_free_folio(&self, number: &str) -> Option<u32> {
         let labels = self.page_labels();
-        let (first, end) = self.section_range(number)?;
-        let free = |n: &u32| !labels.iter().any(|l| *l == n.to_string());
+        let range = self.section_range(number)?;
+        let free = |n: u32| !labels.iter().any(|l| *l == n.to_string());
         let highest = self
             .page_rows()
             .iter()
@@ -1098,11 +1099,10 @@ impl Frame {
                     .is_some_and(|(n, _)| n.to_string() == number.trim())
             })
             .filter_map(|r| r.folio.split('.').next()?.parse::<u32>().ok())
-            .filter(|n| *n >= first)
             .max();
         highest
-            .and_then(|h| (h.checked_add(1)?..=end).find(free))
-            .or_else(|| (first..=end).find(free))
+            .and_then(|h| ew_api::folio_in_section(range, Some(h), free))
+            .or_else(|| ew_api::folio_in_section(range, None, free))
     }
 
     /// A language change (View ▸ Language) fetches the navigators' tables again, so that the navigators' words
