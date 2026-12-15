@@ -154,7 +154,7 @@ impl Area<State> {
     /// device keeps its channels, bindings, slot and wires drawn with it; the page is shown. A wire whose other end
     /// stays behind is kept as a pair of interruption points, which a preview card lists first
     /// ([`Frame::move_card`]); a module drawn on that page already is refused. A card that goes on over pages of its own
-    /// moves what its first page draws; its further shares stay where they stand.
+    /// moves whole ([`Self::move_card_over_pages`]).
     /// `folio` `new`: a new page after the module's own, made and taken in one step, which the toast names.
     pub(crate) fn act_plc_module_move(&mut self, p: &Map<String, Value>) -> Outcome {
         let cursor = self.station_tab().and_then(|t| t.cursor);
@@ -166,20 +166,32 @@ impl Area<State> {
             Ok(None) => return failed(key!("error-missing-param"), &["folio"]),
             Err(e) => return e,
         };
-        let (mut drawings, card) = self
+        let (drawings, card) = self
             .project_session()
             .map(|s| {
                 let card = s.device_card_pins(device).is_some_and(|c| c.is_card());
                 (s.electrical_drawings(device), card)
             })
             .unwrap_or_default();
-        // A card that goes on over pages of its own moves the drawings of its first page: its further shares stay on
-        // their pages, each of which is the card's (doc 10 §3.6).
-        if card {
-            let first = (self.page_rows().iter())
-                .find(|r| drawings.iter().any(|(_, on)| *on == r.id))
-                .map(|r| r.id);
-            drawings.retain(|(_, on)| Some(*on) == first);
+        // A card that goes on over pages of its own moves whole: its shares, in page order (doc 10 §3.6).
+        let shares: Vec<(Uuid, Vec<Uuid>)> = (self.page_rows().iter())
+            .filter_map(|r| {
+                let reps: Vec<Uuid> = (drawings.iter())
+                    .filter(|(_, on)| *on == r.id)
+                    .map(|(rep, _)| *rep)
+                    .collect();
+                (!reps.is_empty()).then_some((r.id, reps))
+            })
+            .collect();
+        if card && shares.len() > 1 {
+            let to = match folio.as_str() {
+                "new" => None,
+                folio => match (self.page_rows().iter()).find(|r| r.folio == folio && r.kind.is_schematic()) {
+                    Some(row) => Some(row.id),
+                    None => return failed(key!("error-bad-param"), &["folio"]),
+                },
+            };
+            return self.move_card_over_pages(cursor, device, &shares, to);
         }
         // To a new page: after the module's own page where a made page of its kind goes, as New page proposes it, made
         // and taken in one step (`rep.move_to_new_page`); the toast names it.
@@ -268,6 +280,153 @@ impl Area<State> {
             let _ = self.dispatch("page.goto", &json!({ "folio": folio }));
         }
         out
+    }
+
+    /// Move to page of card `device` drawn over pages of its own, its drawings `shares` on each page in page order (doc
+    /// 10 §3.6): the whole card moves, in one undo step. To page `to`, its first share stands there and the others
+    /// each on a new page after it; to a new page (`None`), every share on a new page of its own after the card's first
+    /// page; each new page titled by its share's channels, its number found free before anything is made (else the
+    /// refusal of the placing rule, nothing made). A page the card leaves that then holds nothing goes with it; one that
+    /// holds other things stays, a title the card gave it put back to the station's. A wire to what stays behind is
+    /// kept as a pair of interruption points, as Move to page keeps it. The toast names the card's pages.
+    fn move_card_over_pages(
+        &mut self,
+        cursor: Option<StationCursor>,
+        device: Uuid,
+        shares: &[(Uuid, Vec<Uuid>)],
+        to: Option<Uuid>,
+    ) -> Outcome {
+        if to.is_some_and(|page| shares.iter().any(|(on, _)| *on == page)) {
+            let why = strings::text(key!("reason-rack-move-same-page")).to_owned();
+            return self.rack_refuse(cursor, why);
+        }
+        let tag = (self.project_session())
+            .and_then(|s| s.device_tag(device))
+            .unwrap_or_default();
+        let Some((first, _)) = shares.first() else {
+            return Outcome::refused(key!("reason-rack-no-module"));
+        };
+        let new = shares.len() - usize::from(to.is_some());
+        let mut folios = match self.card_folios(Some(to.unwrap_or(*first)), new, &tag) {
+            Ok(folios) => folios.into_iter(),
+            Err(why) => return self.rack_refuse(cursor, why),
+        };
+        // Each share's pins, which title its page.
+        let pins: Vec<Vec<u16>> = (shares.iter())
+            .map(|(_, reps)| {
+                let Some(session) = self.project_session() else {
+                    return Vec::new();
+                };
+                let q = session.query();
+                (reps.iter())
+                    .filter_map(|r| q.reps().get(Id::from_uuid(*r)))
+                    .flat_map(|rep| rep.box_.iter().flat_map(|b| b.cps.iter().map(|c| c.idx)).collect::<Vec<_>>())
+                    .collect()
+            })
+            .collect();
+        let keep = self.move_keep();
+        let start = self.revision();
+        let mut on: Vec<String> = Vec::new();
+        for (k, (_, reps)) in shares.iter().enumerate() {
+            let reps: Vec<Id<_>> = reps.iter().map(|r| Id::from_uuid(*r)).collect();
+            let command = match to.filter(|_| k == 0) {
+                Some(page) => {
+                    on.extend((self.page_rows().iter()).find(|r| r.id == page).map(|r| r.folio.clone()));
+                    AnyCommand::of(&MoveReps {
+                        reps,
+                        delta: Pt2::ORIGIN,
+                        page: Some(Id::from_uuid(page)),
+                        steps: None,
+                        items: Vec::new(),
+                        routes: Vec::new(),
+                        connect: Vec::new(),
+                        into: None,
+                        keep: keep.clone(),
+                    })
+                }
+                None => {
+                    let folio = folios.next().unwrap_or_default();
+                    let title = self.card_page_title(device, &pins[k]);
+                    let command = AnyCommand::of(&MoveRepsToNewPage {
+                        reps,
+                        title: MlText::neutral(&title),
+                        number: folio.parse().ok(),
+                        new_section: None,
+                        keep: keep.clone(),
+                    });
+                    on.push(folio);
+                    command
+                }
+            };
+            let command = match command {
+                Ok(command) => command,
+                Err(e) => return crate::shell::tools::command_failed(&e, &Value::Null),
+            };
+            let out = if k == 0 {
+                self.rack_commit(cursor, &command)
+            } else {
+                match self.folded(|s| s.run_commit(&command)) {
+                    Ok(()) => Outcome::Done,
+                    Err(message) => Outcome::Failed { message },
+                }
+            };
+            if out != Outcome::Done {
+                self.take_back_since(start);
+                return out;
+            }
+        }
+        // The pages the card left: one that holds nothing goes, one titled for the card gets the station's title.
+        let mut empty = Vec::new();
+        for ((page, _), pins) in shares.iter().zip(&pins) {
+            if Some(*page) == to {
+                continue;
+            }
+            if self.page_holds_nothing(*page) {
+                empty.push(Id::from_uuid(*page));
+                continue;
+            }
+            let title = (self.page_rows().iter()).find(|r| r.id == *page).map(|r| r.title.clone());
+            if title.as_deref() == Some(self.card_page_title(device, pins).as_str()) {
+                let station = MlText::neutral(strings::text(key!("rack-draw-page-title")));
+                let went = SetFields::of(KindName::Page, vec![Id::from_uuid(*page)], "title", &station)
+                    .map_err(|e| crate::shell::tools::command_error_message(&e, &Value::Null))
+                    .and_then(|set| self.folded(|s| s.run_commit(&set)));
+                if let Err(message) = went {
+                    self.take_back_since(start);
+                    return Outcome::Failed { message };
+                }
+            }
+        }
+        if !empty.is_empty() {
+            let delete = ew_api::commands::DeletePages {
+                pages: empty,
+                delete_devices: false,
+            };
+            if let Err(message) = self.folded(|s| s.run_commit(&delete)) {
+                self.take_back_since(start);
+                return Outcome::Failed { message };
+            }
+        }
+        if let Some(folio) = on.first() {
+            let _ = self.dispatch("page.goto", &json!({ "folio": folio }));
+        }
+        let text = self.card_drawn_on(device, &on);
+        self.notify(text, true);
+        Outcome::Done
+    }
+
+    /// Whether page `page` holds nothing: no symbol, wire, junction, text or box.
+    fn page_holds_nothing(&self, page: Uuid) -> bool {
+        let Some(session) = self.project_session() else {
+            return false;
+        };
+        let q = session.query();
+        let (idx, page) = (q.idx(), Id::from_uuid(page));
+        idx.reps_by_page(page).next().is_none()
+            && idx.connections_by_page(page).next().is_none()
+            && idx.junctions_by_page(page).next().is_none()
+            && idx.page_items_by_page(page).next().is_none()
+            && idx.structure_boxes_by_page(page).next().is_none()
     }
 
     /// The end of every dispatch for the station views: a tab whose station is gone (deleted, its making undone)

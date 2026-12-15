@@ -354,8 +354,13 @@ the page it goes on; where it does not, the card is drawn in shares by this rule
 wider than this page's drawing area: drawn as 4 boxes of 8."). If a share's box or page is deleted, its channels are not
 drawn: the PLC tree marks each *not drawn*, the card's row reads `slot 2 · 8 of 32 drawn`, and the row's menu and the
 card's line under To do offer *Draw the rest on pages of their own* (`plc.card_rest {card}`), which draws what no page
-draws on new pages after the last page that draws the card, by the same rule. Move to page of such a card moves what
-its first page draws; its further shares stay on their pages.
+draws on new pages after the last page that draws the card, by the same rule. Move to page of such a card moves the
+whole card in one undo step: to a new page, every share in order on a new page of its own after the card's first page;
+to another page, its first share there and the others each on a new page after it; each new page titled by its
+share's channels and numbered by the rule above, found before anything moves. A page the card leaves that then holds
+nothing goes with it; one that holds other things stays, a title the card gave it put back to the station's ("PLC").
+A wire to what stays behind is kept as a pair of interruption points, as Move to page keeps it, without the preview
+card a single move shows; the toast names the card's pages.
 
 **A card of the older form drawn in one row.** *Draw the card in one row* (`plc.card_redraw`, in the
 box's menu, offered for one selected box with channel pins on both its upper and its lower edge)

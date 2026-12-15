@@ -343,31 +343,78 @@ fn the_rest_of_a_card_drawn_in_part_goes_after_its_last_page() {
     assert_eq!(schematic(&s), pages, "one undo takes the page back");
 }
 
-/// Move to page of a card that goes on over pages of its own moves what its first page draws; its further shares stay
-/// on their pages.
+/// The schematic pages that draw `card`, with their titles, in page order, and the pins each draws.
+fn card_pages(s: &mut ShellModel, card: Uuid) -> (Vec<(String, String)>, Vec<usize>) {
+    let mut pages = Vec::new();
+    let mut pins = Vec::new();
+    for (folio, title) in schematic(s) {
+        let n: usize = boxes_on(s, &folio, card).iter().map(|b| b.1.len()).sum();
+        if n > 0 {
+            pages.push((folio, title));
+            pins.push(n);
+        }
+    }
+    (pages, pins)
+}
+
+/// WIDE-32 over four pages of its own, moved to a new page from its station's view: the whole card moves, each share
+/// in order on a new page of its own titled by its channels; of the pages it left, the first keeps the station's head
+/// under the station's title and the three that hold nothing else go with it; the toast names the new pages, and one
+/// undo takes it all back.
 #[test]
-fn move_to_page_moves_the_first_page_of_a_card_over_pages() {
+fn move_to_a_new_page_moves_a_card_over_pages_whole() {
+    let tmp = Tmp::new("card-over-pages-move-new");
+    let mut s = tmp.sample_in(Mode::Headless, true, "104");
+    let (station, card, _) = wide_on_its_pages(&mut s);
+    let all = schematic(&s);
+    let (old, pins) = card_pages(&mut s, card);
+    done(&mut s, "plc.rack_editor", json!({"station": station.to_string()}));
+    done(&mut s, "plc.rack_select", json!({"slot": 1}));
+    done(&mut s, "plc.module_move", json!({"folio": "new"}));
+    let toast = s.toast().map(|t| t.text.clone()).unwrap_or_default();
+    let (new, moved) = card_pages(&mut s, card);
+    assert_eq!(moved, pins, "every share whole, in order");
+    let titles = |p: &[(String, String)]| p.iter().map(|(_, t)| t.clone()).collect::<Vec<_>>();
+    assert_eq!(titles(&new), titles(&old), "each page titled by its share's channels");
+    let pages = schematic(&s);
+    for (folio, _) in &old {
+        assert!(!new.iter().any(|(f, _)| f == folio), "{folio} is no new page");
+    }
+    // The first page keeps the station's head, under the station's title; the others, left empty, go.
+    let first = pages.iter().find(|(f, _)| *f == old[0].0);
+    assert_eq!(first.map(|(_, t)| t.as_str()), Some("PLC"), "{pages:?}");
+    for (folio, _) in &old[1..] {
+        assert!(!pages.iter().any(|(f, _)| f == folio), "{folio}, left empty, goes");
+    }
+    assert!(toast.contains(" is drawn on "), "{toast}");
+    for (folio, _) in &new {
+        assert!(toast.contains(folio.as_str()) || toast.contains('\u{2013}'), "{toast} names {folio}");
+    }
+    done(&mut s, "edit.undo", Value::Null);
+    assert_eq!(schematic(&s), all, "one undo takes it all back");
+}
+
+/// WIDE-32 over four pages of its own, moved to page 104 of the sample: its first share stands on 104, the others each
+/// on a new page after it; the pages it left go, and 104 keeps its own title.
+#[test]
+fn move_to_page_puts_the_first_share_there_and_the_rest_after_it() {
     let tmp = Tmp::new("card-over-pages-move");
     let mut s = tmp.sample_in(Mode::Headless, true, "104");
-    own_card(&mut s, "WIDE-32", &[("plc.kind", "di"), ("plc.count", "32")]);
-    let before = schematic(&s);
-    let station = station(&mut s, &["WIDE-32"]);
-    let card = card_of(&s, station, "WIDE-32");
-    done(&mut s, "plc.rack_next", json!({"step": "draw"}));
-    let new: Vec<String> = (schematic(&s).into_iter())
-        .filter(|p| !before.contains(p))
-        .map(|(f, _)| f)
-        .collect();
+    let (station, card, _) = wide_on_its_pages(&mut s);
+    let title = |s: &ShellModel, folio: &str| schematic(s).into_iter().find(|(f, _)| f == folio).map(|(_, t)| t);
+    let on_104 = title(&s, "104");
+    let (old, pins) = card_pages(&mut s, card);
     done(&mut s, "plc.rack_editor", json!({"station": station.to_string()}));
     done(&mut s, "plc.rack_select", json!({"slot": 1}));
     done(&mut s, "plc.module_move", json!({"folio": "104"}));
-    assert_eq!(boxes_on(&mut s, "104", card).len(), 1, "the first share on 104");
-    assert!(
-        boxes_on(&mut s, &new[0], card).is_empty(),
-        "gone from its first page"
-    );
-    for folio in &new[1..] {
-        assert_eq!(boxes_on(&mut s, folio, card).len(), 1, "{folio}: its share stays");
+    let (new, moved) = card_pages(&mut s, card);
+    assert_eq!(moved, pins, "every share whole, in order");
+    assert_eq!(new[0].0, "104", "the first share on 104: {new:?}");
+    assert_eq!(title(&s, "104"), on_104, "104 keeps its title");
+    let after: Vec<u32> = new.iter().filter_map(|(f, _)| f.parse().ok()).collect();
+    assert!(after.windows(2).all(|w| w[0] < w[1]), "each after the one before: {new:?}");
+    for (folio, _) in &old {
+        assert!(!new.iter().any(|(f, _)| f == folio), "{folio} is left: {new:?}");
     }
 }
 
