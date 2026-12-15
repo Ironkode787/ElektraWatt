@@ -174,13 +174,17 @@ fn a_page_past_the_new_range_refuses_the_move() {
 }
 
 /// A section that holds a page below its range (a project saved by 0.4.0) does not move: the page has no distance from
-/// the range's first folio to keep, and a number it took would be another section's. Refused in words, nothing changed.
+/// the range's first folio to keep, and a number it took would be another section's. Refused in rule 4's words (doc 03
+/// §6): the move's advice is to renumber the pages first. Nothing changed.
 #[test]
 fn a_section_with_a_page_below_its_range_does_not_move() {
     let mut e = engine(below_range_model());
     let before = lines(e.model());
-    let refusal = reason(bulk(&mut e, &reorder(&[SEC2_BELOW], Some(SEC1))));
-    assert!(refusal.contains("150"), "{refusal}");
+    assert_eq!(
+        reason(bulk(&mut e, &reorder(&[SEC2_BELOW], Some(SEC1)))),
+        "Section “Control” cannot take the range 100–199: its page 150 lies before its range's first folio 200. \
+         Renumber its pages first (Page ▸ Renumber pages…)."
+    );
     assert_eq!(lines(e.model()), before);
 }
 

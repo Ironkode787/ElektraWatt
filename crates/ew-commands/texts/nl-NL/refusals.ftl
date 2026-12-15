@@ -923,6 +923,7 @@ refusal-section-reorder-twice = sectie { $p0 } staat twee keer in de lijst
 refusal-section-reorder-before-moved = de sectie waarvoor de secties komen is een van de verplaatste secties; noem een sectie die blijft
 refusal-section-reorder-unchanged = de secties staan al in deze volgorde
 refusal-section-reorder-range = { $p0 } kan het bereik { $p1 }–{ $p2 } niet krijgen: haar pagina { $p3 } staat { $p4 } folio's na haar eerste, en dat bereik telt er { $p5 }. Nummer eerst haar pagina's opnieuw (Pagina ▸ Pagina's hernummeren…).
+refusal-section-reorder-below = { $p0 } kan het bereik { $p1 }–{ $p2 } niet krijgen: haar pagina { $p3 } staat vóór het eerste folio { $p4 } van haar bereik. Nummer eerst haar pagina's opnieuw (Pagina ▸ Pagina's hernummeren…).
 refusal-words-section-numbered = Sectie { $p0 } „{ $p1 }”
 refusal-words-section-titled = Sectie „{ $p0 }”
 refusal-words-section-number = Sectie { $p0 }

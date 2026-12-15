@@ -154,14 +154,15 @@ impl Command for ReorderSections {
                         .map(|(id, n)| (Held::List(id), n, n.to_string())),
                 );
             for (what, number, printed) in held {
-                // A folio below the first (a project of an earlier build) stays outside the new range as well.
+                // A folio below the first (a project of an earlier build) has no distance to keep: renumber first.
                 let Some(offset) = number.checked_sub(s.folio_range.0) else {
                     return tx.reject(text!(
-                        "refusal-section-range-leaves-page",
+                        "refusal-section-reorder-below",
+                        titled(s),
                         first.to_string(),
                         last.to_string(),
                         printed,
-                        s.number.to_string()
+                        s.folio_range.0.to_string()
                     ));
                 };
                 let Some(new) = first.checked_add(offset).filter(|n| n <= last) else {

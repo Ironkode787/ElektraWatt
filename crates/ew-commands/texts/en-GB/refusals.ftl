@@ -926,6 +926,7 @@ refusal-section-reorder-twice = section { $p0 } is listed twice
 refusal-section-reorder-before-moved = the section to put the sections before is one of the moved sections; name a section that stays
 refusal-section-reorder-unchanged = the sections are already in this order
 refusal-section-reorder-range = { $p0 } cannot take the range { $p1 }–{ $p2 }: its page { $p3 } is { $p4 } folios after its first, and that range holds { $p5 }. Renumber its pages first (Page ▸ Renumber pages…).
+refusal-section-reorder-below = { $p0 } cannot take the range { $p1 }–{ $p2 }: its page { $p3 } lies before its range's first folio { $p4 }. Renumber its pages first (Page ▸ Renumber pages…).
 refusal-words-section-numbered = Section { $p0 } “{ $p1 }”
 refusal-words-section-titled = Section “{ $p0 }”
 refusal-words-section-number = Section { $p0 }
