@@ -388,7 +388,10 @@ impl Frame {
         let mut drawn: std::collections::BTreeMap<(Uuid, Uuid), Vec<u16>> = std::collections::BTreeMap::new();
         for (_, rep) in q.reps().iter() {
             let Some(b) = &rep.box_ else { continue };
-            let Some(device) = (rep.functions.first()).and_then(|f| functions.get(*f)).and_then(|f| f.device) else {
+            let Some(device) = (rep.functions.first())
+                .and_then(|f| functions.get(*f))
+                .and_then(|f| f.device)
+            else {
                 continue;
             };
             let pins = drawn.entry((rep.page.as_uuid(), device.as_uuid())).or_default();
@@ -399,9 +402,9 @@ impl Frame {
         drawn
             .into_iter()
             .filter(|((page, device), pins)| {
-                let card = *cards.entry(*device).or_insert_with(|| {
-                    session.device_card_pins(*device).is_some_and(|c| c.is_card())
-                });
+                let card = *cards
+                    .entry(*device)
+                    .or_insert_with(|| session.device_card_pins(*device).is_some_and(|c| c.is_card()));
                 card && rows
                     .iter()
                     .any(|r| r.id == *page && r.title == self.card_page_title(*device, pins))

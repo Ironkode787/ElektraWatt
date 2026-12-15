@@ -504,7 +504,9 @@ fn deleted_whole_by(door: &str) {
             done(&mut s, "rail.show", json!({"pane": "plc"}));
             let _ = s.shown_rows(NavKind::Plc);
             let key = (s.nav(NavKind::Plc).and_then(|n| n.table()))
-                .and_then(|t| (t.nodes.iter()).find(|n| n.role == NavRole::Module && n.records.contains(&card)))
+                .and_then(|t| {
+                    (t.nodes.iter()).find(|n| n.role == NavRole::Module && n.records.contains(&card))
+                })
                 .map(|n| n.key.clone())
                 .expect("the card's row");
             let kind = NavKind::Plc.word();
@@ -513,7 +515,11 @@ fn deleted_whole_by(door: &str) {
             // The card counts the pages that go before Apply.
             let said = s.preview_pane().notice_words();
             let run = format!("Pages {}\u{2013}{}, made for ", old[1].0, old[3].0);
-            assert!(said.iter().any(|n| n.starts_with(&run) && n.ends_with("go with it")), "{said:?}");
+            assert!(
+                said.iter()
+                    .any(|n| n.starts_with(&run) && n.ends_with("go with it")),
+                "{said:?}"
+            );
             done(&mut s, "preview.apply", json!({}));
         }
         _ => unreachable!("a door: {door}"),
@@ -522,7 +528,10 @@ fn deleted_whole_by(door: &str) {
     let first = pages.iter().find(|(f, _)| *f == old[0].0);
     assert_eq!(first.map(|(_, t)| t.as_str()), Some("PLC"), "{door}: {pages:?}");
     for (folio, _) in &old[1..] {
-        assert!(!pages.iter().any(|(f, _)| f == folio), "{door}: {folio}, made for the card, goes");
+        assert!(
+            !pages.iter().any(|(f, _)| f == folio),
+            "{door}: {folio}, made for the card, goes"
+        );
     }
     done(&mut s, "edit.undo", Value::Null);
     assert_eq!(schematic(&s), all, "{door}: one undo takes it all back");
@@ -555,7 +564,10 @@ fn a_share_deleted_takes_its_page_and_leaves_its_channels_undrawn() {
     kept.remove(2);
     assert_eq!(now, kept, "the other shares stay on their pages as they were");
     let gone = &old[2].0;
-    assert!(!schematic(&s).iter().any(|(f, _)| f == gone), "{gone}, made for the card and empty, goes");
+    assert!(
+        !schematic(&s).iter().any(|(f, _)| f == gone),
+        "{gone}, made for the card and empty, goes"
+    );
     let mut drawn = pins.clone();
     drawn.remove(2);
     assert_eq!(left, drawn);
@@ -564,7 +576,10 @@ fn a_share_deleted_takes_its_page_and_leaves_its_channels_undrawn() {
         ..StationTab::default()
     };
     let todo = format!("{:?}", s.station_shown_of(&tab).expect("the view").todo);
-    assert!(todo.contains("plc.card_rest"), "its channels wait for Draw the rest: {todo}");
+    assert!(
+        todo.contains("plc.card_rest"),
+        "its channels wait for Draw the rest: {todo}"
+    );
     done(&mut s, "edit.undo", Value::Null);
     assert_eq!(schematic(&s), all, "one undo takes it back");
 }
@@ -575,7 +590,9 @@ fn page_cells(tmp: &Tmp, s: &mut ShellModel, kind: &str, tag: &str) -> Vec<Strin
     use ew_viewmodel::ew_api::Session;
     use ew_viewmodel::ew_api::output::{RowExport, row_export};
     done(s, "file.save", json!({}));
-    let session = Session::open_read_only(&tmp.sample_copy(), "test").expect("the saved project").0;
+    let session = Session::open_read_only(&tmp.sample_copy(), "test")
+        .expect("the saved project")
+        .0;
     let csv = row_export(&session.query(), &RowExport::Kind(kind.to_owned()), None)
         .expect("the rows")
         .csv;
@@ -623,7 +640,8 @@ fn the_plc_lists_name_the_page_of_the_share_that_draws_each_channel() {
                     .filter(|n| n.role == NavRole::Channel && n.records.get(1) == Some(&card))
                     .map(|n| {
                         let page = n.open.as_ref().map(|o| o.page);
-                        (rows.iter().find(|r| Some(r.id) == page)).map_or_else(String::new, |r| r.folio.clone())
+                        (rows.iter().find(|r| Some(r.id) == page))
+                            .map_or_else(String::new, |r| r.folio.clone())
                     })
                     .collect()
             })
