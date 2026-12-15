@@ -1418,18 +1418,22 @@ fn row_ui(ui: &mut Ui, kind: NavKind, pages: bool, row: &ShownRow, tree: &Tree<'
         ));
         return;
     }
-    // A section header dropped on another section's header: the sections go before it (doc 03 §6). Asked first, by its
-    // type: a release takes the payload whatever type it is asked for.
+    // A section header dropped on another section's header: the sections go before it (doc 03 §6); on the Front
+    // matter's header it is refused in words. Asked first, by its type: a release takes the payload whatever type it is
+    // asked for.
     if pages
         && egui::DragAndDrop::has_payload_of_type::<structure::SectionDrag>(ui.ctx())
         && let Some(payload) = response.dnd_release_payload::<structure::SectionDrag>()
     {
-        if let Some(DragSource::Section(target)) = &row.drag
-            && !payload.0.contains(target)
-        {
+        let before = match &row.drag {
+            Some(DragSource::Section(target)) if !payload.0.contains(target) => Some(target.as_str()),
+            _ if row.key == "s:front" => Some("front"),
+            _ => None,
+        };
+        if let Some(before) = before {
             events.push(Event::Action(
                 "sections.reorder",
-                json!({"sections": payload.0, "before": target}),
+                json!({"sections": payload.0, "before": before}),
             ));
         }
         return;

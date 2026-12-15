@@ -477,6 +477,7 @@ reason-page-at-start = The page is the first of the page list
 reason-page-at-end = The page is the last of the page list
 reason-section-at-start = The section is the first section
 reason-section-at-end = The section is the last section
+reason-section-before-front = The front matter stays first: drop the section on the row of the section it goes before
 reason-no-nav-row = No navigator row
 reason-no-navigator = No navigator has the focus
 reason-tabs-full = 32 tabs are open

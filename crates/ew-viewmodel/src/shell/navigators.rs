@@ -2257,8 +2257,12 @@ impl Frame {
     }
 
     /// `sections.reorder {sections, before?}`: builds `section.reorder` from sections (each by its number or ID), put
-    /// before the section `before`, else after the last, and shows its card in the Pages pane (doc 03 §6).
+    /// before the section `before`, else after the last, and shows its card in the Pages pane (doc 03 §6). `before`
+    /// `front` (a drop on the Front matter's header) is refused in words: the front matter stays first.
     pub(crate) fn act_sections_reorder(&mut self, p: &Map<String, Value>) -> Outcome {
+        if matches!(string_param(p, "before"), Ok(Some("front"))) {
+            return Outcome::refused(key!("reason-section-before-front"));
+        }
         let Some(Value::Array(list)) = p.get("sections") else {
             return failed(key!("error-bad-param"), &["sections"]);
         };

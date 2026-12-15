@@ -265,6 +265,27 @@ fn a_drop_on_a_section_header_names_that_section() {
     h.state_mut().shell_mut().shutdown();
 }
 
+/// A section's header dropped on the Front matter's header is refused in words in the status line: the front matter
+/// stays first.
+#[test]
+fn a_section_dropped_on_the_front_matter_is_refused_in_words() {
+    let tmp = Tmp::new();
+    let mut h = on_sample(&tmp);
+    h.set_size(egui::Vec2::new(1000.0, 1120.0));
+    dispatch(&mut h, "pages.toggle", json!({"key": "s:front"}));
+    settle(&mut h);
+    let rows = h.state().shell().page_rows().to_vec();
+    let (n, title) = rows.iter().find_map(|r| r.section.clone()).expect("a section");
+    let from = item_centre(&h, &format!("Section {n} - {title}, section"));
+    let to = item_centre(&h, "Front matter, section");
+    drag(&mut h, from, to);
+    assert_eq!(
+        ew_viewmodel::status::bar(h.state().shell(), false)[0].text,
+        "The front matter stays first: drop the section on the row of the section it goes before"
+    );
+    h.state_mut().shell_mut().shutdown();
+}
+
 /// NV9: a device made by `command.run` (`device.create` with a main FnDef, so its function has no
 /// representation) shows its function row with the badge `unplaced`; dragging the row onto the canvas of folio 102
 /// arms the Place tool with that function (`place.pick {function}`).

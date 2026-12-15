@@ -66,7 +66,8 @@ way (they carry the "level n, m of k" of §5.1 instead of words in the name). Ev
 generated pages (FR-PAG-024's viewing part). **Order** ([03](03-project-pages.md) §6, `Section`; [06](06-concepts.md)
 "A page moved into a section"): marked page rows dragged onto a page row of any section go before it, onto a section
 header to that section's end (Front matter's header: the front matter), each as one `pages.reorder` naming the
-section; a section header dragged onto another goes before it (`sections.reorder`); front matter does not move. Move
+section; a section header dragged onto another goes before it (`sections.reorder`), onto Front matter's header it is
+refused in words ("The front matter stays first…"); front matter does not move. Move
 up and Move down (Alt+Up, Alt+Down, the Page tab's Order group) move marked pages one place, and at a section's edge
 into the neighbouring section (the end of the one above, the start of the one below); on a marked section header
 they move the section one place, and they grey only at the first and last row of the whole list. The row the cursor

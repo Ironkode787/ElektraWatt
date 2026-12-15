@@ -308,3 +308,20 @@ fn after_apply_the_cursor_stands_on_the_moved_row() {
     assert_eq!(shell.nav_cursor(NavKind::Pages), Some(page_key(&shell, &moved)));
     shell.shutdown();
 }
+
+/// A section cannot go before the front matter (its header's drop target): refused in words.
+#[test]
+fn a_section_before_the_front_matter_is_refused_in_words() {
+    let tmp = Tmp::new("section-order");
+    let mut shell = open(&tmp);
+    let (_, b) = first_two_sections(&shell);
+    assert_eq!(
+        refused(
+            &mut shell,
+            "sections.reorder",
+            json!({"sections": [b.to_string()], "before": "front"})
+        ),
+        "reason-section-before-front"
+    );
+    shell.shutdown();
+}

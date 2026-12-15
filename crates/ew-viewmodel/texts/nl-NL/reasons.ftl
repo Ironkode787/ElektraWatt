@@ -447,6 +447,7 @@ reason-page-at-start = De pagina is de eerste van de paginalijst
 reason-page-at-end = De pagina is de laatste van de paginalijst
 reason-section-at-start = De sectie is de eerste sectie
 reason-section-at-end = De sectie is de laatste sectie
+reason-section-before-front = Het voorwerk blijft vooraan: zet de sectie neer op de rij van de sectie waar ze voor komt
 reason-no-nav-row = Geen navigatorrij
 reason-no-navigator = Geen navigator heeft de focus
 reason-tabs-full = Er zijn 32 tabbladen open
