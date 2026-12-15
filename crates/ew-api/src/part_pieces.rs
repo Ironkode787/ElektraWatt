@@ -381,12 +381,16 @@ impl PartSheet {
             .filter(|p| !named.contains(&p.name))
             .cloned()
             .collect();
+        let mut renamed: Vec<(String, String)> = Vec::new();
         let pins = named
             .into_iter()
             .map(|name| match self.pins.iter().find(|p| p.name == name) {
                 Some(p) => p.clone(),
                 None => match gone.pop_front() {
-                    Some(p) => PinRow { name, ..p },
+                    Some(p) => {
+                        renamed.push((p.name.clone(), name.clone()));
+                        PinRow { name, ..p }
+                    }
                     None => {
                         next += 1;
                         PinRow {
@@ -399,6 +403,15 @@ impl PartSheet {
             })
             .collect();
         self.pins = pins;
+        // A pin renamed takes its row of Connections with it, as one renamed in the pins' list does
+        // ([`PartSheet::set_pin`]): a row of a part never saved knows its pin by its name alone.
+        if let Some(t) = self.tables.iter_mut().find(|t| t.key.is_some()) {
+            for (old, new) in &renamed {
+                for k in t.keys.iter_mut().filter(|k| *k == old) {
+                    new.clone_into(k);
+                }
+            }
+        }
         let new = self.pins_to_table();
         self.take_from_like(&new);
     }

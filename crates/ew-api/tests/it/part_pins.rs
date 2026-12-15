@@ -576,6 +576,25 @@ fn a_pin_gained_in_the_session_keeps_its_typed_value_through_a_retyped_count() {
     );
 }
 
+/// A pin renamed in its cell on a contactor never saved (A1 to A3) keeps the Up to typed on its row, as one renamed on
+/// a part saved does.
+#[test]
+fn a_pin_renamed_in_its_cell_on_a_part_never_saved_keeps_its_row() {
+    let tmp = ew_testdir::Tmp::new("part-pins-renamed-cell");
+    let s = project(&tmp.0);
+    let mut d = contactor(&s, "K-RENAMED", true);
+    let row = (d.table("cp_pattern").expect("the pins' table").keys.iter())
+        .position(|k| k == "A1")
+        .expect("pin A1");
+    set(&s, &mut d, &format!("cp_pattern[{row}].csa_max"), "2.5");
+    set(&s, &mut d, "pieces[0].pins[0]", "A3");
+    assert!(
+        up_to(&d).contains(&("A3".to_owned(), "2.5".to_owned())),
+        "{:?}",
+        up_to(&d)
+    );
+}
+
 /// A terminal's new level takes the clamp values its other levels agree on, named as taken over.
 #[test]
 fn a_new_level_takes_the_values_of_the_other_levels() {
