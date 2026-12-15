@@ -200,8 +200,9 @@ impl FollowLine {
 /// What a Save that asks first changes (doc 07 §5.4), in the sheet's words, in three sections, each a heading and its
 /// lines as the part dialog draws what follows: on the pages (each device a line of its own, with the pins that take
 /// other names on its page, the wires on them that stay connected and the cross-references that follow; the drawing of
-/// a device that changes and each box drawn anew, a socket a bus line ends at), on the layout where a size or a
-/// mounting changes (what moves or leaves its place, where the rail cannot make room), the part (its fields that
+/// a device that changes and each box drawn anew, a socket a bus line ends at; left out where only the layout changes),
+/// on the layout where a size or a mounting changes (what moves or leaves its place, where the rail cannot make room),
+/// the part (its fields that
 /// change, what My parts gets, and that another project keeps its copy until it says Update), on the lists (the parts
 /// list's lines that change, or that none does).
 pub fn save_part_sections(card: &crate::properties::PartCard) -> Vec<(String, Vec<FollowLine>)> {
@@ -273,7 +274,17 @@ pub fn save_part_sections(card: &crate::properties::PartCard) -> Vec<(String, Ve
     let layout: Vec<FollowLine> = (moves.iter().map(|t| FollowLine::plain(strings::render(t))))
         .chain(rail.iter().map(|t| FollowLine::marked(strings::render(t))))
         .collect();
-    let mut sections = vec![(strings::text(key!("save-part-pages")).to_owned(), pages)];
+    // Where only the layout changes, the pages draw and connect as before: the section would name the devices alone,
+    // which the question's heading names, and is left out.
+    let pages_same = card.blocked.is_none()
+        && card.pins.is_empty()
+        && card.drawn.is_empty()
+        && card.boxes.is_empty()
+        && card.lost.is_empty();
+    let mut sections = Vec::new();
+    if !(pages_same && !layout.is_empty()) {
+        sections.push((strings::text(key!("save-part-pages")).to_owned(), pages));
+    }
     // Shown where a size or a mounting changes.
     if !layout.is_empty() {
         sections.push((strings::text(key!("part-replace-layout")).to_owned(), layout));

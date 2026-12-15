@@ -938,17 +938,18 @@ fn a_pin_renamed_on_a_placed_part_asks_first_and_saves_in_one_step() {
     assert!(held(&s), "the project's copy names pin 13 again");
 }
 
-/// A Save that changes a size says what it does in the cabinet as Replace's dialog does: under On the layout, after
-/// On the pages, what moves, then, marked, where the rail cannot make room; a Save that changes no size has no such
-/// section.
+/// A Save that changes a size says what it does in the cabinet as Replace's dialog does: under On the layout, what
+/// moves, then, marked, where the rail cannot make room, first where the pages draw and connect as before, whose
+/// section would name the device alone and is left out (it said "-102F1. What is connected stays connected."); after On
+/// the pages where a pin takes another name; a Save that changes no size has no such section.
 #[test]
 fn a_save_that_changes_a_size_says_what_moves_on_the_layout() {
     use ew_viewmodel::ew_api::Text;
-    let card = |cabinet: (Vec<Text>, Vec<Text>)| ew_viewmodel::properties::PartCard {
+    let card = |cabinet: (Vec<Text>, Vec<Text>), pins: Vec<(String, Text)>| ew_viewmodel::properties::PartCard {
         title: Text::bare("MCB-OWN"),
         fields: Vec::new(),
         devices: vec!["-102F1".into()],
-        pins: Vec::new(),
+        pins,
         removed: Vec::new(),
         added: Vec::new(),
         changed: Vec::new(),
@@ -965,15 +966,21 @@ fn a_save_that_changes_a_size_says_what_moves_on_the_layout() {
     // The preview's sentences as they come, worded by the session.
     let moves = Text::bare("-101G1 moves by 36 mm");
     let short = Text::bare("-102F1 is 36 mm wider than its rail has free after it");
-    let sections = ew_viewmodel::shell::parts::dialogs::save_part_sections(&card((vec![moves], vec![short])));
+    let cabinet = (vec![moves], vec![short]);
+    let sections = ew_viewmodel::shell::parts::dialogs::save_part_sections(&card(cabinet.clone(), Vec::new()));
     let headings: Vec<&str> = sections.iter().map(|(h, _)| h.as_str()).collect();
-    assert_eq!(headings[..2], ["On the pages", "On the layout"], "{sections:?}");
-    let layout = &sections[1].1;
+    assert_eq!(headings[0], "On the layout", "{sections:?}");
+    assert!(!headings.contains(&"On the pages"), "{sections:?}");
+    let layout = &sections[0].1;
     assert!(
         layout[0].text.contains("-101G1") && !layout[0].marked && layout[1].marked,
         "{layout:?}"
     );
-    let none = ew_viewmodel::shell::parts::dialogs::save_part_sections(&card((Vec::new(), Vec::new())));
+    let renamed = vec![("-102F1".to_owned(), Text::bare("-102F1 on page 102: pin 2 becomes 4"))];
+    let both = ew_viewmodel::shell::parts::dialogs::save_part_sections(&card(cabinet, renamed));
+    let headings: Vec<&str> = both.iter().map(|(h, _)| h.as_str()).collect();
+    assert_eq!(headings[..2], ["On the pages", "On the layout"], "{both:?}");
+    let none = ew_viewmodel::shell::parts::dialogs::save_part_sections(&card((Vec::new(), Vec::new()), Vec::new()));
     assert!(none.iter().all(|(h, _)| h != "On the layout"), "{none:?}");
 }
 

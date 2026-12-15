@@ -311,7 +311,9 @@ and a fourth after the first where a size or a mounting changes:
   and the pages its cross-references follow on, all read from the preview the change makes; where no pin takes
   another name, that what is connected stays connected; each box drawn anew and why; a device whose part draws it
   otherwise now (another function, a 1-pole breaker made 3-pole) is drawn anew as the part draws it, or still as
-  before and why, by the one rule of §5.11, read from the preview the change makes;
+  before and why, by the one rule of §5.11, read from the preview the change makes. Where only the layout changes
+  (a part made wider), the pages draw and connect as before and the heading names the devices: the section is left
+  out;
 - **On the layout:** as Replace says it (§5.11): what moves on the rails of the devices that use it, as their main
   part or as an added part placed by itself (a terminal's strip among them, which grows by it) and by how much, what
   leaves its place, and, marked, where the rail cannot make room. The devices follow as a replaced part's do (doc 12 §3.5), whether the part changed by Save or by Update;
