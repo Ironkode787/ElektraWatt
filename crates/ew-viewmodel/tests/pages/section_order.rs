@@ -10,6 +10,7 @@ use crate::common::{self, Tmp, done, lines_with, refused, state, toast};
 use std::path::Path;
 
 use ew_viewmodel::navigator::RowKind;
+use ew_viewmodel::navigators::NavKind;
 use ew_viewmodel::shell::{Mode, ShellModel};
 use serde_json::json;
 
@@ -282,5 +283,28 @@ fn the_row_the_cursor_stands_on_decides_what_moves() {
         "the header's section"
     );
     done(&mut shell, "preview.cancel", json!({}));
+    shell.shutdown();
+}
+
+/// After Apply the Pages cursor stands on the first moved row, so that the list scrolls it into view: the moved
+/// section's header, the moved page.
+#[test]
+fn after_apply_the_cursor_stands_on_the_moved_row() {
+    let tmp = Tmp::new("section-order");
+    let mut shell = open(&tmp);
+    let (a, b) = first_two_sections(&shell);
+    done(&mut shell, "pages.move_up", json!({"section": b.to_string()}));
+    done(&mut shell, "navigator.apply", json!({}));
+    assert_eq!(shell.nav_cursor(NavKind::Pages), Some(format!("s:{a}")));
+    done(&mut shell, "edit.undo", json!({}));
+    let first = records(&shell, Some(a))[0].clone();
+    done(
+        &mut shell,
+        "pages.reorder",
+        json!({"pages": [first], "section": b.to_string()}),
+    );
+    done(&mut shell, "navigator.apply", json!({}));
+    let moved = records(&shell, Some(b)).last().expect("the moved page").clone();
+    assert_eq!(shell.nav_cursor(NavKind::Pages), Some(page_key(&shell, &moved)));
     shell.shutdown();
 }

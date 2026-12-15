@@ -2351,6 +2351,14 @@ impl Whole {
                 let numbers = self.sections_by_number();
                 self.navigator.follow_sections(numbers);
                 self.navigator.marked = self.moved_keys(&ids, sections);
+                // The cursor goes to the first of them, so that the list scrolls them into view.
+                let first = self
+                    .navigator_rows()
+                    .into_iter()
+                    .find(|r| self.navigator.marked.contains(&r.key));
+                if let Some(first) = first {
+                    self.navigator.set_row(&first.key);
+                }
                 let key = if sections {
                     count_key!("toast-moved-sections")
                 } else {
