@@ -134,6 +134,10 @@ rule-ew-core-026 = { $family ->
     .title = Rapport dekt niet alle records
     .hint = Voeg een rapportblok van die soort toe, of sluit de records bewust uit van het rapport.
 
+rule-ew-core-027 = de lijst op folio { $list } drukt { $pages } af buiten het foliobereik { $from }–{ $to } van sectie { $section }; vergroot het bereik van de sectie of laat de lijst op een eerder folio beginnen
+    .title = Lijstpagina buiten zijn sectie
+    .hint = Vergroot het foliobereik van de sectie in Sectie bewerken…, of geef de lijst een eerder eerste folio, zodat haar pagina's passen.
+
 rule-ew-core-031 = ader { $core } heeft de kleur { $colour }: { $codes } is geen IEC 60757-code en geen bedrijfscode van het kleurprofiel
     .title = Ongeldige aderkleur
     .hint = Kies een kleurcode uit de norm voor aderkleuren, bijvoorbeeld BN in plaats van BR.

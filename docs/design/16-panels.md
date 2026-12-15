@@ -63,8 +63,17 @@ with row virtualisation. **Accessibility** (§10.1): the list is a `Tree`; a pag
 <title>, page, <badges>` and a node a `TreeItem` named `<label>, section`; the level, the position
 in the set, the set size and the expanded state are AccessKit's own properties, which a screen reader speaks in its own
 way (they carry the "level n, m of k" of §5.1 instead of words in the name). Every view lists the page records and the
-generated pages (FR-PAG-024's viewing part). **Not built:** multi-selection and drag to reorder with the renumber
-preview, type-ahead, the thumbnail mode and the facet filter. The row cursor stays where the user put it after a jump
+generated pages (FR-PAG-024's viewing part). **Order** ([03](03-project-pages.md) §6, `Section`; [06](06-concepts.md)
+"A page moved into a section"): marked page rows dragged onto a page row of any section go before it, onto a section
+header to that section's end (Front matter's header: the front matter), each as one `pages.reorder` naming the
+section; a section header dragged onto another goes before it (`sections.reorder`); front matter does not move. Move
+up and Move down (Alt+Up, Alt+Down, the Page tab's Order group) move marked pages one place, and at a section's edge
+into the neighbouring section (the end of the one above, the start of the one below); on a marked section header
+they move the section one place, and they grey only at the first and last row of the whole list. A section header's
+menu offers Move up, Move down and Edit section…. Every move opens the `Reorder` card first ([16-cards](16-cards.md)).
+A section's divider that is not printed yet (its section holds no page that prints) has the badge `not printed`,
+and its page shows the note "Prints once section 2 holds a page that prints." **Not built:** type-ahead, the
+thumbnail mode and the facet filter. The row cursor stays where the user put it after a jump
 made elsewhere (§4.2), and the visible rows are rebuilt from the page rows on every call instead of being cached per
 revision and navigator state.
 

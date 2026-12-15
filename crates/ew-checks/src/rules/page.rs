@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! EW-CORE rules of pages, report blocks and texts (doc 15 §4.2): EW-CORE-021, -022, -025 and -026
-//! (folios, the table of contents and report coverage, doc 09 §3.1 and §7), EW-CORE-061, -063 and -071 (text
+//! EW-CORE rules of pages, report blocks and texts (doc 15 §4.2): EW-CORE-021, -022, -025, -026 and -027
+//! (folios, the table of contents, report coverage and lists past their section, doc 09 §3.1 and §7),EW-CORE-061, -063 and -071 (text
 //! heights, unstyled text sizes and graphic lines on connection points), and the layout rules EW-CORE-067 to -070
 //! and -072 to -077, whose findings the session joins from the one measure (docs/design/06a-drafting.md §1.2).
 //!
@@ -422,6 +422,84 @@ impl Rule for ReportCoverageGap {
                 .arg("device", tag)
             })
             .collect()
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// EW-CORE-027
+
+/// EW-CORE-027 "List page outside its section" (doc 15 §4.2): conflict, o r, warning, project.
+pub const LIST_OUTSIDE_SECTION: RuleMeta = RuleMeta {
+    id: "EW-CORE-027",
+    message: key!("rule-ew-core-027"),
+    code: "101027",
+    kind: RuleKind::Conflict,
+    modes: Modes::letters("or"),
+    severity: Severity::Warning,
+    release_severity: None,
+    scope: ScopeKind::Project,
+    supersedes: &[],
+    release: Release::Mvp,
+};
+
+/// EW-CORE-027: a list's printed pages whose folio numbers lie outside the folio range of its section: a list that
+/// continues on whole folios (`next_folio`, a `new_folio` group break) past the range's end as its rows grow (doc 09
+/// §3.1). A section's range edit refuses a list's first folio outside it; the pages after the first follow the rows,
+/// so a check says it. One finding per list: targets the report block and its section, discriminator `range`.
+#[derive(Clone, Copy, Debug)]
+pub struct ListOutsideSection;
+
+impl Rule for ListOutsideSection {
+    fn meta(&self) -> &'static RuleMeta {
+        &LIST_OUTSIDE_SECTION
+    }
+
+    fn run(&self, q: &Q, scope: &Scope) -> Vec<Finding> {
+        if *scope != Scope::Project {
+            return Vec::new();
+        }
+        let order = q.get::<PageOrder>(());
+        let mut outside: BTreeMap<Id<ReportBlock>, Vec<String>> = BTreeMap::new();
+        for e in &order.entries {
+            let (PageRef::Generated { block, .. }, Some(section)) = (e.page, e.section) else {
+                continue;
+            };
+            let Some((lo, hi)) = q.sections().get(section).map(|s| s.folio_range) else {
+                continue;
+            };
+            if !(lo..=hi).contains(&e.number) {
+                outside.entry(block).or_default().push(e.folio.clone());
+            }
+        }
+        let mut found: Vec<(String, Finding)> = outside
+            .into_iter()
+            .filter_map(|(block, folios)| {
+                let b = q.report_blocks().get(block)?;
+                let section_id = b.section?;
+                let section = q.sections().get(section_id)?;
+                let first = order
+                    .shown(PageRef::Generated { block, index: 0 })
+                    .map_or_else(|| folios[0].clone(), |e| e.folio.clone());
+                let (lo, hi) = section.folio_range;
+                let finding = Finding::new(
+                    &LIST_OUTSIDE_SECTION,
+                    [
+                        Target::new(Kind::ReportBlock, block),
+                        Target::new(Kind::Section, section_id),
+                    ],
+                    "range",
+                    text!("word-scope-folio", first.clone()),
+                )
+                .arg("list", first.clone())
+                .arg("pages", listed(folios))
+                .arg("from", lo.to_string())
+                .arg("to", hi.to_string())
+                .arg("section", section.number.to_string());
+                Some((first, finding))
+            })
+            .collect();
+        found.sort_by(|a, b| natural_cmp(&a.0, &b.0).then_with(|| a.0.cmp(&b.0)));
+        found.into_iter().map(|(_, f)| f).collect()
     }
 }
 

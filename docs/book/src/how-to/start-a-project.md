@@ -34,6 +34,9 @@ A company standard is a project folder that says how new projects start. It hold
 - the sections and the structure your drawings always have, and the lists and overviews on their own pages;
 - the first revision label.
 
+A section's divider page prints once the section holds a page that prints, so a section you have not drawn in yet
+adds no page to the print; the Pages list shows its divider as **not printed**.
+
 A company standard can hold pages and devices too, but a new project takes them only when you tick **Also copy its pages and
 the devices on them**. A project made from a company standard keeps what it started with: changing the company standard later changes
 only the projects you make after that.

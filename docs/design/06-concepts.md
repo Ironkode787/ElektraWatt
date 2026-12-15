@@ -111,12 +111,15 @@ The Wire tool draws the column "Wire tool creates": a `Wire` on MultiLine pages,
   range is a generated divider page whose description is derived: "=P01+J-E-2416 - Section 1 - Page 100 - 199 -
   Wiring Definition" (FR-PAG-009; its words in the project's language, its title the section's). Folios 100, 200 and 900 of the reference project are generated this way and
   cannot be edited; the page navigator shows them with a lock badge and opens the section properties on edit. A
-  section's folio range, made or changed (`section.create`, `fields.set` of `folio_range`, Edit section…), never runs
-  backwards, never overlaps another section's and holds every page of the section, its lists' first folios too (a
-  page-oriented report block's; a list continued as 907.1 keeps its number), each refused in words naming the folio
-  left out. Edit
-  section… shows the section's number as a fact: it names the section edited; its number and order are not changed
-  there.
+  divider prints while its section holds a page that prints; until then it is a place, shown "not printed"
+  ([09](09-reports-forms.md) §3.1). A
+  section's folio range, made or changed (`section.create`, `fields.set` of `folio_range` or `number`, Edit
+  section…), never runs backwards, never overlaps another section's, stands in the same order as the section numbers
+  and holds every page of the section, its lists' first folios too (a page-oriented report block's; a list continued
+  as 907.1 keeps its number; one continued on whole folios past the range's end is said by EW-CORE-027), each refused
+  in words naming the folio left out. Edit
+  section… shows the section's number as a fact: it names the section edited; its number changes only with its
+  place, when `section.reorder` moves the section ([03](03-project-pages.md) §6, `Section`).
 - **Where a made page goes.** A page that a command makes (New page, a station's "a page per card", the layout page
   of Create enclosure, Move to page's "To a new page") goes to the section for its kind; the page it is made from
   (right-clicked, moved from or on show) takes it into its own section only when that section is for the kind too.
@@ -130,8 +133,15 @@ The Wire tool draws the column "Wire tool creates": a `Wire` on MultiLine pages,
   made from when that page stands there, else the section's last page. A section chosen in the Pages list or typed
   into New page's form is taken as chosen. Copy pages at an offset puts each copy in the section whose range holds
   its new folio number; where none does and the copied page stands in a section, it makes a section over the
-  hundred that holds the number (up to its neighbours' ranges), numbered after the highest and titled as the copied
-  page's section, and its preview says so. A copy of a front-matter page stays in the front matter.
+  hundred that holds the number (up to its neighbours' ranges), numbered in its place (after the sections whose
+  ranges end before it; refused when the section above holds that number) and titled as the copied page's section,
+  and its preview says so. A copy of a front-matter page stays in the front matter.
+- **A page moved into a section.** `page.reorder` moves pages from any section or the front matter, before a page of
+  any section or to the end of the one it names (`section`; empty names the front matter). In the target every page
+  keeps its folio and each page that comes in takes a new one after its last page (last + 1, + 2 …; the divider's
+  folio and its lists' folios skipped; an empty section starts at its range's first free folio); the source keeps
+  the numbers of the pages that stay, so a gap is left (Renumber pages closes gaps). Refused when a new folio would
+  pass the range's end, naming the range's last folio and Edit section….
 - **Full page name** `=P01+J-E-2416/101` is derived from the page structure and folio. Duplicates are a prevent rule
   (FR-PAG-012).
 - **Page order** is `page_order()`, which merges drawn pages, dividers and report pages. Prev/Next, TOC, outline and

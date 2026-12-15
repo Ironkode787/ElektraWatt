@@ -51,6 +51,19 @@ since V1.0" once a change opened the next revision. That first change says so in
 commands are the Check tab's Revision group: **Set author**, **Approve**, **Release**, **Revisions** and **Rework
 list**.
 
+### Pages and sections: putting them in order
+
+In the Pages list, drag marked pages onto a page to put them before it, or onto a section's header to put them at
+that section's end; a page moved into another section takes the folio after that section's last page. `Alt+Up` and
+`Alt+Down` move marked pages one place, and at a section's first or last page into the section above or below. A
+page's Section row in Properties moves it to the section you choose.
+
+A section moves the same way: drag its header onto another header, or use Move up and Move down in its header's
+menu. A section takes the place it comes to, its number and folio range, and its pages keep their distance from the
+range's first folio: page 305 of 300–399 becomes 105 when the section takes 100–199. Every move first shows what
+changes, the sections' new places and the pages' new folios, and runs when you apply it; Undo takes it back in one
+step.
+
 ## Sample project
 
 **File, Open sample project** opens the sample project read-only, so that nothing is written into the installation.

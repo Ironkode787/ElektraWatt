@@ -199,6 +199,82 @@ fn core025_a_settled_toc_reports_nothing() {
     assert!(release_findings_of(&m, "EW-CORE-025").is_empty());
 }
 
+/// A report engine whose every block prints `pages` pages on whole folios from its first folio (`next_folio`).
+struct WholeFolios {
+    pages: u32,
+}
+
+impl ew_derive::ReportPagesProvider for WholeFolios {
+    fn pages(
+        &self,
+        q: &Q,
+        id: ew_ids::Id<ew_schema::ReportBlock>,
+        _toc_pages: u32,
+    ) -> Vec<ew_derive::GeneratedPage> {
+        let Some(b) = q.report_blocks().get(id) else {
+            return Vec::new();
+        };
+        let first = b.first_folio.unwrap_or(0);
+        (0..self.pages)
+            .map(|k| ew_derive::GeneratedPage {
+                id: ew_ids::v5::report_page_id(id, k),
+                block: id,
+                index: k,
+                section: b.section,
+                number: first + k,
+                label: (first + k).to_string(),
+                title: ew_mltext::MlText::neutral("List"),
+                rows: 0..0,
+                group: None,
+                form: b.form,
+                page_count: self.pages,
+                note: None,
+                printed: true,
+            })
+            .collect()
+    }
+}
+
+/// EW-CORE-027: a list in section 1 (100 to 199) from folio 198 that grows to four whole folios prints 200 and 201
+/// outside the range: one warning naming them, on the list and its section. Two pages fit and are not reported.
+#[test]
+fn core027_reports_a_list_that_grows_past_its_sections_range() {
+    let mut fx = folios_fx(101, 102);
+    fx.form(0x8501);
+    fx.push(json!({
+        "$k": "report_block", "id": us(0x8500), "source": {"kind": "device_list"}, "form": us(0x8501),
+        "section": us(S1), "first_folio": 198,
+    }));
+    let m = fx.build();
+    let found = |pages: u32| {
+        let q = Q::new(&m).with_report_pages(std::sync::Arc::new(WholeFolios { pages }));
+        let f: Vec<Finding> = ew_checks::run(&q, &ew_checks::FULL, ew_checks::CheckMode::Online)
+            .findings
+            .into_iter()
+            .filter(|f| f.rule == "EW-CORE-027")
+            .collect();
+        assert_worded(&f);
+        f
+    };
+    let f = found(4);
+    assert_eq!(
+        texts(&f),
+        [(
+            "folio 198".to_owned(),
+            "the list on folio 198 prints 200, 201 outside the folio range 100–199 of section 1; widen the section's \
+             range or start the list on an earlier folio"
+                .to_owned()
+        )]
+    );
+    assert_eq!(f[0].severity, Severity::Warning);
+    assert_eq!(f[0].discriminator, "range");
+    assert_eq!(
+        targets(&f[0]),
+        [(Kind::Section, uid(S1)), (Kind::ReportBlock, uid(0x8500))]
+    );
+    assert!(found(2).is_empty(), "198 and 199 lie in the range");
+}
+
 // ---------------------------------------------------------------------------------------------------------
 // Texts and graphics: EW-CORE-061, -063, -071
 

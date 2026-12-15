@@ -30,6 +30,7 @@ static IMPLEMENTED: &[&dyn Rule] = &[
     &shipped::core::TitleBlockOverride,
     &shipped::page::TocFixpoint,
     &shipped::page::ReportCoverageGap,
+    &shipped::page::ListOutsideSection,
     &shipped::cable::InvalidCoreColour,
     &shipped::cable::CoreDiffersFromPart,
     &shipped::core::CableWithoutLength,

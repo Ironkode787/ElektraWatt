@@ -357,7 +357,15 @@ page_order(q):
   a list has rows or not ("A wire gives this list its rows."), so Report block… also shows it as the kind's hint. The place holds its folio as the block's pages do (`page.create` refuses it). When the block gets rows,
   the place leaves `places` and its pages enter the order under the same IDs, so an open tab stays; without rows again
   the place returns. With sub-pages nothing behind moves; with next-folio continuation the pages take 913 … and a
-  clash is EW-CORE-022, as for any block. `empty: one_page(text)` prints its one page with that text, as before.
+  clash is EW-CORE-022, as for any block; a page past its section's range's end is the warning EW-CORE-027.
+  `empty: one_page(text)` prints its one page with that text, as before.
+- **A divider's place.** The same mechanism for a section's divider: it prints while its section holds a page that
+  prints (a drawn page, a list page that prints, an `empty: one_page` block's page, a table of contents); otherwise it
+  stands in `places` (`PageOrder` moves it there after the generated pages are sorted, before the first TOC round).
+  Pages shows it at its folio "not printed" and opens it; its page shows the frame, its title block and the note
+  "Prints once section 2 holds a page that prints."; it holds its folio; an export or a print that names its folio is
+  refused ("200 is not printed: section 2 holds no page that prints yet"). Nothing is stored: the first page that
+  prints in the section makes its divider print, and deleting the last makes it a place again.
 
 ### 3.2 Pagination
 

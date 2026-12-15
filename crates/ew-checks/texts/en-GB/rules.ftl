@@ -139,6 +139,10 @@ rule-ew-core-026 = { $family ->
     .title = Report coverage gap
     .hint = Add a report block of that kind, or exclude the records from the report on purpose.
 
+rule-ew-core-027 = the list on folio { $list } prints { $pages } outside the folio range { $from }–{ $to } of section { $section }; widen the section's range or start the list on an earlier folio
+    .title = List page outside its section
+    .hint = Widen the section's folio range in Edit section…, or give the list an earlier first folio, so its pages fit.
+
 rule-ew-core-031 = core { $core } has the colour { $colour }: { $codes } is not an IEC 60757 code or a company code of the colour profile
     .title = Invalid core colour
     .hint = Choose a colour code of the core colour standard, for example BN instead of BR.
