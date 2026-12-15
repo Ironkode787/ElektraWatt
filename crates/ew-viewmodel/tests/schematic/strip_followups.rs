@@ -147,7 +147,11 @@ fn add_accessory_lands_where_its_where_says() {
     let steps = s.recorded_commands().len();
     done(&mut s, "strip.add_accessory", json!({"after": "start"}));
     assert_eq!(s.recorded_commands().len(), steps + 1, "one command");
-    assert!(toast(&s).starts_with("Added end plate EW-GEN-EP-1 at the start of -X1021. "), "{}", toast(&s));
+    assert!(
+        toast(&s).starts_with("Added end plate EW-GEN-EP-1 at the start of -X1021. "),
+        "{}",
+        toast(&s)
+    );
     assert_eq!(strip_texts(&s, "Pos")[..2], ["0.1", "1"]);
     assert_eq!(strip_cursor(&s), strip_row(&s, "Pos", "0.1"));
     // After terminal 4, named by its designation.
@@ -290,5 +294,6 @@ fn enter_on_an_unplaced_terminal_row_arms_place_with_its_function() {
 /// The toast's first sentence: what the step did; what the longer strip then pushes along its rail follows it.
 fn said(s: &ShellModel) -> String {
     let t = toast(s);
-    t.split_once(". ").map_or(t.clone(), |(first, _)| format!("{first}."))
+    t.split_once(". ")
+        .map_or(t.clone(), |(first, _)| format!("{first}."))
 }

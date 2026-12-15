@@ -353,7 +353,11 @@ fn add_accessory_says_what_it_pushes_and_its_undo_names_it() {
         "{said}"
     );
     done(&mut s, "edit.undo", json!({}));
-    assert!(common::toast(&s).starts_with("Undone: Add accessory"), "{}", common::toast(&s));
+    assert!(
+        common::toast(&s).starts_with("Undone: Add accessory"),
+        "{}",
+        common::toast(&s)
+    );
     s.shutdown();
 }
 
@@ -366,7 +370,11 @@ fn replace_part_on_a_bracket_row_says_the_overlap_before_it() {
     let mut s = sample(&tmp);
     done(&mut s, "parts.open", json!({"part": "EW-GEN-EB-1"}));
     done(&mut s, "parts.own", json!({}));
-    for (field, value) in [("manufacturer", "Example"), ("part_number", "OWN-EB-13.7"), ("mech.width", "13.7")] {
+    for (field, value) in [
+        ("manufacturer", "Example"),
+        ("part_number", "OWN-EB-13.7"),
+        ("mech.width", "13.7"),
+    ] {
         done(&mut s, "parts.field", json!({"field": field, "value": value}));
     }
     done(&mut s, "parts.save", json!({}));
@@ -379,24 +387,35 @@ fn replace_part_on_a_bracket_row_says_the_overlap_before_it() {
         .0;
     strip_at(&mut s, &bracket);
     done(&mut s, "part.choose", json!({"target": "accessory_part"}));
-    done(&mut s, "part.search", json!({"text": "OWN-EB-13.7", "fits": false}));
+    done(
+        &mut s,
+        "part.search",
+        json!({"text": "OWN-EB-13.7", "fits": false}),
+    );
     let index = match s.dialog() {
-        Some(ew_viewmodel::shell::Dialog::Parts(ew_viewmodel::shell::parts::dialogs::PartsDialog::PartChoose(c))) => {
-            (c.offers.iter())
-                .position(|o| o.part_number == "OWN-EB-13.7")
-                .expect("his bracket offered")
-        }
+        Some(ew_viewmodel::shell::Dialog::Parts(
+            ew_viewmodel::shell::parts::dialogs::PartsDialog::PartChoose(c),
+        )) => (c.offers.iter())
+            .position(|o| o.part_number == "OWN-EB-13.7")
+            .expect("his bracket offered"),
         other => panic!("the part dialog: {other:?}"),
     };
     let words = s.part_replace_words(index).expect("what follows");
     assert!(
-        words.layout.iter().any(|l| l.marked && l.text.contains(" overlaps ")),
+        words
+            .layout
+            .iter()
+            .any(|l| l.marked && l.text.contains(" overlaps ")),
         "{:?}",
         words.layout
     );
     done(&mut s, "part.pick", json!({"part": "OWN-EB-13.7"}));
     assert!(common::toast(&s).contains(" overlaps "), "{}", common::toast(&s));
     done(&mut s, "edit.undo", json!({}));
-    assert!(common::toast(&s).starts_with("Undone: Replace part"), "{}", common::toast(&s));
+    assert!(
+        common::toast(&s).starts_with("Undone: Replace part"),
+        "{}",
+        common::toast(&s)
+    );
     s.shutdown();
 }

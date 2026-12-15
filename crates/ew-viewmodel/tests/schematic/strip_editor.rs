@@ -118,7 +118,8 @@ fn order_sort_pos_cells_accessory_rows_and_reasons() {
     done(&mut shell, "strip.add_accessory", json!({}));
     let toast = lines_with(&shell, "toast ");
     assert!(
-        toast.len() == 1 && toast[0].starts_with("toast \"Added end plate EW-GEN-EP-1 at the start of -X1021. "),
+        toast.len() == 1
+            && toast[0].starts_with("toast \"Added end plate EW-GEN-EP-1 at the start of -X1021. "),
         "{toast:?}"
     );
     done(&mut shell, "strip.edit", json!({"strip": "-X1021"}));

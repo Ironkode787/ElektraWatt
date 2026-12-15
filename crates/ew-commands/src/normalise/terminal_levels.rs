@@ -94,8 +94,9 @@ impl Normaliser for TerminalLevels {
     }
 
     fn run(&self, tx: &mut TxBuilder<'_>) -> Result<bool, CmdError> {
-        // ((strip, place, terminal), its parts' levels before, now).
-        let mut terminals: BTreeMap<(Id<Device>, u32, Id<Device>), (u8, u8)> = BTreeMap::new();
+        // A terminal in its strip's order (strip, place, terminal), with its parts' levels before and now.
+        type Place = (Id<Device>, u32, Id<Device>);
+        let mut terminals: BTreeMap<Place, (u8, u8)> = BTreeMap::new();
         let mut follow = |tx: &TxBuilder<'_>, before: &Device, dev: &Device| {
             let Some(t) = &dev.aspects.terminal else {
                 return;

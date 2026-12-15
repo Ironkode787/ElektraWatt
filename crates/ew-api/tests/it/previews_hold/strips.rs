@@ -32,20 +32,38 @@ fn audit_strip(s: &mut Session, case: &str, strip: Uuid, edit: &StripEdit) -> Au
         .map(|(_, (tag, ..))| tag.clone())
         .collect();
     let said_leave: BTreeSet<String> = plan.leaving.iter().map(|d| before.tags[d].clone()).collect();
-    a.says(format!("what leaves its place: {said_leave:?}"), said_leave == left, &left);
+    a.says(
+        format!("what leaves its place: {said_leave:?}"),
+        said_leave == left,
+        &left,
+    );
     a.says_what_the_check_finds(&plan.rail, &before, &after);
     let stale: BTreeSet<Id<Connection>> = after.stale.difference(&before.stale).copied().collect();
     let said_stale: BTreeSet<Id<Connection>> = plan.stale.iter().copied().collect();
-    a.says(format!("ways that no longer hold: {}", said_stale.len()), said_stale == stale, stale.len());
+    a.says(
+        format!("ways that no longer hold: {}", said_stale.len()),
+        said_stale == stale,
+        stale.len(),
+    );
     let new_findings: Vec<_> = (after.layout_findings.difference(&before.layout_findings))
-        .filter(|(rule, _)| !(rule == "EW-LAY-011" && !plan.stale.is_empty() || FAULT_RULES.contains(&rule.as_str())))
+        .filter(|(rule, _)| {
+            !(rule == "EW-LAY-011" && !plan.stale.is_empty() || FAULT_RULES.contains(&rule.as_str()))
+        })
         .collect();
-    a.says("nothing else on the layout", new_findings.is_empty(), &new_findings);
+    a.says(
+        "nothing else on the layout",
+        new_findings.is_empty(),
+        &new_findings,
+    );
     // The toast's sentences: nothing where nothing follows.
     let told = plan.sentences();
     a.says(
-        format!("the toast: {:?}", told.iter().map(ew_api::Text::english).collect::<Vec<_>>()),
-        told.is_empty() == (said_moves.is_empty() && said_leave.is_empty() && plan.rail.is_empty() && stale.is_empty()),
+        format!(
+            "the toast: {:?}",
+            told.iter().map(ew_api::Text::english).collect::<Vec<_>>()
+        ),
+        told.is_empty()
+            == (said_moves.is_empty() && said_leave.is_empty() && plan.rail.is_empty() && stale.is_empty()),
         (&said_moves, &stale),
     );
     a
@@ -76,25 +94,64 @@ fn a_strip_edit_says_what_follows_on_the_layout() {
         kind: "end_plate".to_owned(),
         part: Some(format!("id:{plate}")),
     };
-    audits.push(audit_strip(&mut s, "Add accessory: an end plate after terminal 3", x, &add));
-    let take_off = StripEdit::RemoveAccessories { strip: x, indexes: vec![0] };
+    audits.push(audit_strip(
+        &mut s,
+        "Add accessory: an end plate after terminal 3",
+        x,
+        &add,
+    ));
+    let take_off = StripEdit::RemoveAccessories {
+        strip: x,
+        indexes: vec![0],
+    };
     audits.push(audit_strip(&mut s, "Take off: that end plate", x, &take_off));
     let of = declared_end_plate(&s, "-X1021");
-    let leave = StripEdit::Choice { strip: x, of, part: None };
-    audits.push(audit_strip(&mut s, "Leave off: the terminals' end plate", x, &leave));
+    let leave = StripEdit::Choice {
+        strip: x,
+        of,
+        part: None,
+    };
+    audits.push(audit_strip(
+        &mut s,
+        "Leave off: the terminals' end plate",
+        x,
+        &leave,
+    ));
     let again = StripEdit::TakeAgain { strip: x, of };
-    audits.push(audit_strip(&mut s, "Take again: the terminals' end plate", x, &again));
-    let insert = StripEdit::Insert { strip: x, before: None, count: 1, designation: None };
+    audits.push(audit_strip(
+        &mut s,
+        "Take again: the terminals' end plate",
+        x,
+        &again,
+    ));
+    let insert = StripEdit::Insert {
+        strip: x,
+        before: None,
+        count: 1,
+        designation: None,
+    };
     audits.push(audit_strip(&mut s, "+ Terminal at the end", x, &insert));
-    let (bracket, doc) = own_part(&s, "EW-GEN-EB-1", "OWN-EB-13.7", |d| d["mech"]["width"] = json!(13_700_000));
+    let (bracket, doc) = own_part(&s, "EW-GEN-EB-1", "OWN-EB-13.7", |d| {
+        d["mech"]["width"] = json!(13_700_000)
+    });
     embed(&mut s, vec![doc]);
-    let of = ew_derive::declared_bracket(&s.query(), s.query().devices().get(Id::from_uuid(x)).expect("-X1021"))
-        .expect("the bracket its terminals declare")
-        .of
-        .as_uuid();
-    let replace = StripEdit::Choice { strip: x, of, part: Some(format!("id:{bracket}")) };
+    let of = ew_derive::declared_bracket(
+        &s.query(),
+        s.query().devices().get(Id::from_uuid(x)).expect("-X1021"),
+    )
+    .expect("the bracket its terminals declare")
+    .of
+    .as_uuid();
+    let replace = StripEdit::Choice {
+        strip: x,
+        of,
+        part: Some(format!("id:{bracket}")),
+    };
     let a = audit_strip(&mut s, "Replace part…: its end brackets of 13.7 mm", x, &replace);
-    assert!(!a.faults.is_empty(), "the wider brackets overlap their neighbours, as the check then finds");
+    assert!(
+        !a.faults.is_empty(),
+        "the wider brackets overlap their neighbours, as the check then finds"
+    );
     audits.push(a);
     verdict(audits);
 }

@@ -303,9 +303,12 @@ fn fewer_levels_free_their_numbers_and_a_wired_level_refuses_naming_its_wire() {
     );
 }
 
+/// A strip's rows as (Terminal, Level).
+type Rows = Vec<(String, String)>;
+
 /// What a person reads of strips -X1021 and -X1041: each strip's rows as (Terminal, Level), the table's and the
 /// terminal diagram's alike, and the wire list's rows that end at either strip.
-fn read_strips(s: &Session) -> (Vec<(String, String)>, Vec<(String, String)>, Vec<String>) {
+fn read_strips(s: &Session) -> (Rows, Rows, Vec<String>) {
     let wires = row_export(&s.query(), &RowExport::Kind("wire_list".to_owned()), None)
         .expect("the wire list")
         .csv;
@@ -344,7 +347,13 @@ fn a_block_whose_levels_share_its_number_keeps_it_on_open_and_after_an_edit_else
     }
     let before = read_strips(&s);
     let block: Vec<&(String, String)> = (before.0.iter()).filter(|(t, _)| t == "4").collect();
-    assert_eq!(block, [&("4".to_owned(), "1".to_owned()), &("4".to_owned(), "2".to_owned())]);
+    assert_eq!(
+        block,
+        [
+            &("4".to_owned(), "1".to_owned()),
+            &("4".to_owned(), "2".to_owned())
+        ]
+    );
     s.save().expect("saved");
     drop(s);
     let mut s = open();
@@ -353,7 +362,10 @@ fn a_block_whose_levels_share_its_number_keeps_it_on_open_and_after_an_edit_else
     replace(&mut s, "-X1021:6", two).expect("another block");
     replace(&mut s, "-X1041:2", two).expect("another block");
     let after = read_strips(&s);
-    for (strip, (b, a)) in [("-X1021", (&before.0, &after.0)), ("-X1041", (&before.1, &after.1))] {
+    for (strip, (b, a)) in [
+        ("-X1021", (&before.0, &after.0)),
+        ("-X1041", (&before.1, &after.1)),
+    ] {
         let shared = |rows: &Vec<(String, String)>| -> Vec<(String, String)> {
             let first = if strip == "-X1021" { "4" } else { "1" };
             rows.iter().filter(|(t, _)| t == first).cloned().collect()
@@ -361,7 +373,8 @@ fn a_block_whose_levels_share_its_number_keeps_it_on_open_and_after_an_edit_else
         assert_eq!(shared(a), shared(b), "{strip}'s older block keeps its numbers");
     }
     for end in ["-X1021:4,", "-X1041:1,"] {
-        let rows = |ends: &[String]| -> Vec<String> { ends.iter().filter(|l| l.contains(end)).cloned().collect() };
+        let rows =
+            |ends: &[String]| -> Vec<String> { ends.iter().filter(|l| l.contains(end)).cloned().collect() };
         assert_eq!(rows(&after.2), rows(&before.2), "the wire list at {end}");
     }
 }
@@ -372,7 +385,10 @@ fn a_block_whose_levels_share_its_number_keeps_it_on_open_and_after_an_edit_else
 fn several_terminals_of_one_command_are_numbered_in_the_strip_s_order() {
     let mut s = common::sample();
     let two = own_terminal(&mut s, "EX-TB-2L", "2");
-    let id = |s: &Session, n: &str| s.resolve_reference(&format!("tag:-X1021:{n}")).expect("a terminal");
+    let id = |s: &Session, n: &str| {
+        s.resolve_reference(&format!("tag:-X1021:{n}"))
+            .expect("a terminal")
+    };
     // A terminal inserted before 1 (it takes 9): a new ID before the sample's on the strip.
     let strip = s.resolve_reference("tag:-X1021").expect("the strip");
     let insert = (s.strip_edit(&ew_api::output::StripEdit::Insert {
@@ -398,5 +414,9 @@ fn several_terminals_of_one_command_are_numbered_in_the_strip_s_order() {
         let at = rows.iter().position(|(n, _)| n == t).expect("its first level");
         rows[at + 1].0.clone()
     };
-    assert_eq!((second(&a), second(&b)), ("10".to_owned(), "11".to_owned()), "{rows:?}");
+    assert_eq!(
+        (second(&a), second(&b)),
+        ("10".to_owned(), "11".to_owned()),
+        "{rows:?}"
+    );
 }
