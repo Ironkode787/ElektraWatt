@@ -231,6 +231,28 @@ fn deleting_the_last_representation_deletes_the_device_and_one_undo_restores_bot
     );
 }
 
+/// A device selected by its tag and deleted with its last symbol leaves the selection, so Properties shows the page as
+/// with nothing selected (it read "0 items · Object no longer exists": the device was never an entity of the page).
+#[test]
+fn a_device_selected_by_its_tag_and_deleted_leaves_the_selection() {
+    let tmp = Tmp::new("gpp-parts-5-tag");
+    let mut s = writable(&tmp, "102");
+    let page = s
+        .property_grid()
+        .sheet()
+        .expect("the page's sheet")
+        .header
+        .clone();
+    done(&mut s, "select.set", json!({"refs": ["tag:-102E1"]}));
+    let device = selected_device(&s);
+    done(&mut s, "edit.delete_selection", json!({}));
+    assert!(reps_of(&s, device).is_empty(), "the lamp is deleted");
+    assert!(s.selection().items.is_empty(), "{:?}", s.selection().items);
+    let sheet = s.property_grid().sheet().expect("the page's sheet");
+    assert_eq!(sheet.missing, 0);
+    assert_eq!(sheet.header, page);
+}
+
 /// The visible toast when it says that a device has no symbol on a page any more.
 fn unplaced_toast(s: &ShellModel) -> Option<String> {
     s.toast()

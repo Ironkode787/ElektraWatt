@@ -864,7 +864,8 @@ impl Area<State> {
     }
 
     /// The after-commit duties, at the end of a dispatch: a committed record the page tables no longer
-    /// hold leaves the selection; the place tool's shape is read again for a new revision.
+    /// hold, or the project no longer holds, leaves the selection; the place tool's shape is read again for a new
+    /// revision.
     pub(in crate::shell) fn after_commit(&mut self) {
         // A box armed with records this dispatch took away (a Delete in a navigator, as an Undo would) ends.
         self.end_tool_without_records();
@@ -921,13 +922,19 @@ impl Area<State> {
         // The IP tool's ghost proposes its next name on the page as the commit left it (its kept direction may meet
         // the name it just placed).
         self.after_ip_commit();
+        // What the page no longer draws leaves the selection, and so does a record the commit took out of the project
+        // that the page never drew (a device selected by its tag, from a navigator or from Find).
+        let session = self.project_session();
         let kept: Vec<EntityRef> = self
             .tools
             .selection
             .items
             .iter()
             .copied()
-            .filter(|e| entity_kind(&before, *e).is_none() || entity_kind(&now, *e).is_some())
+            .filter(|e| {
+                entity_kind(&now, *e).is_some()
+                    || (entity_kind(&before, *e).is_none() && session.is_none_or(|s| s.record_exists(e.0)))
+            })
             .collect();
         if kept != self.tools.selection.items && self.tools.selection.apply(&SelectionChange::Replace(kept)) {
             self.announce_selection();
