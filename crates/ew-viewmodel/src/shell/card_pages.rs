@@ -82,9 +82,10 @@ pub(in crate::shell) fn folio_run(folios: &[String]) -> String {
 
 impl Whole {
     /// The folios of `count` new pages for a card, each the first free number after the one before inside the section's
-    /// range (doc 10 §3.6), found before anything is made: after page `after`, else from the page New page proposes
-    /// for a wiring page, which is the first of them. A number before the page, or past the section's range, is never
-    /// taken. Else the refusal, which names `what` and the page the next one would follow.
+    /// range by the commands' rule ([`ew_api::folio_in_section`], doc 10 §3.6), found before anything is made: after
+    /// page `after`, else from the page New page proposes for a wiring page, which is the first of them. A number before
+    /// the page, or past the section's range, is never taken. Else the refusal, which names `what` and the page the next
+    /// one would follow.
     pub(in crate::shell) fn card_folios(
         &self,
         after: Option<Uuid>,
@@ -104,13 +105,13 @@ impl Whole {
                 (first, section.trim().parse::<u32>().ok())
             }
         };
-        let end = section
+        let range = section
             .and_then(|n| {
                 let query = self.project_session()?.query();
                 let found = (query.sections().iter()).find(|(_, s)| u32::from(s.number) == n);
-                found.map(|(_, s)| s.folio_range.1)
+                found.map(|(_, s)| s.folio_range)
             })
-            .unwrap_or(u32::MAX);
+            .unwrap_or((0, u32::MAX));
         let labels = self.page_labels();
         let mut out: Vec<String> = Vec::new();
         let mut before = start.clone();
@@ -122,7 +123,7 @@ impl Whole {
         }
         while out.len() < count {
             let next = number(&before).and_then(|k| {
-                (k.checked_add(1)?..=end).find(|n| {
+                ew_api::folio_in_section(range, Some(k), |n| {
                     let n = n.to_string();
                     !labels.contains(&n) && !out.contains(&n)
                 })
