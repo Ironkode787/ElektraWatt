@@ -1292,7 +1292,7 @@ fn audit_part_change(s: &mut Session, preview: &str, case: &str, plan: &PartChan
         .filter(|(p, place)| after.places.get(*p) != Some(*place))
         .map(|(_, (tag, ..))| tag)
         .collect();
-    let keeps = plan.layout.iter().any(|t| t.contains("stays as it is"));
+    let keeps = plan.layout.iter().any(|t| t.contains("Change its cabinet…"));
     a.says(
         format!("on the layout {:?} (moves: {})", plan.layout, plan.moves),
         (!moved.is_empty() || keeps) == plan.moves && (!plan.moves || !plan.layout.is_empty()),
@@ -1574,9 +1574,11 @@ fn on_902(s: &Session, (w, h): (i64, i64)) -> ew_units::Rect {
 }
 
 /// The sample's cabinet -UC1 given a cabinet of his own (800 × 1000 mm, its plate 760 × 960 mm), then the plate's part
-/// and the cabinet's part saved smaller: each Save says the cabinet stays as it is and asks first, the stored surfaces
-/// keep their sizes and the plate's page still draws the plate the cabinet has (760 × 960 mm, not the part's
-/// 360 × 460); Change its cabinet… then gives the cabinet the part's new sizes, as it gives any cabinet.
+/// and the cabinet's part saved smaller: each Save says what follows the part and asks first (of the plate's part, that
+/// the cabinet stays as it is; of the cabinet's, that its outline and what is measured by it follow the part while
+/// its plate, doors and walls keep their sizes), the stored surfaces keep their sizes and the plate's page still draws
+/// the plate the cabinet has (760 × 960 mm, not the part's 360 × 460); Change its cabinet… then gives the cabinet the
+/// part's new sizes, as it gives any cabinet.
 #[test]
 fn a_cabinet_part_saved_with_other_sizes_leaves_the_cabinet_and_says_so() {
     let mut audits = Vec::new();
@@ -1588,7 +1590,7 @@ fn a_cabinet_part_saved_with_other_sizes_leaves_the_cabinet_and_says_so() {
         outlines_902(&s).contains(&on_902(&s, (760, 960))),
         "the plate as set"
     );
-    for (case, number, sizes) in [
+    for (case, number, sizes, says) in [
         (
             "its plate's part smaller",
             "OWN-CAB-L-MP",
@@ -1596,6 +1598,7 @@ fn a_cabinet_part_saved_with_other_sizes_leaves_the_cabinet_and_says_so() {
                 ("sections.mounting_plate.width", "360"),
                 ("sections.mounting_plate.height", "460"),
             ],
+            "-UC1 stays as it is",
         ),
         (
             "its cabinet's part smaller",
@@ -1604,6 +1607,7 @@ fn a_cabinet_part_saved_with_other_sizes_leaves_the_cabinet_and_says_so() {
                 ("sections.enclosure.width", "400"),
                 ("sections.enclosure.height", "500"),
             ],
+            "The outline of -UC1 and what is measured by it",
         ),
     ] {
         let mut sheet = s.part_draft(held(&s, number)).expect("its sheet");
@@ -1614,7 +1618,7 @@ fn a_cabinet_part_saved_with_other_sizes_leaves_the_cabinet_and_says_so() {
         let plan = s.part_edit_plan(&sheet).expect("a plan");
         let said: Vec<String> = plan.cabinet.iter().map(|t| t.english()).collect();
         assert!(
-            said.iter().any(|t| t.starts_with("-UC1 stays as it is"))
+            said.iter().any(|t| t.starts_with(says))
                 && said.iter().any(|t| t.contains("Change its cabinet…"))
                 && plan.asks_first(),
             "{case}: {said:?}"

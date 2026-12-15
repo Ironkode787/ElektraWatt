@@ -338,7 +338,8 @@ is drawn as a person sees it from the side it is worked from, standing in front 
   the plate's part with other sizes leaves every cabinet that uses it as it is, and its question says so under On the
   layout, with the way to the new sizes (Change its cabinet…). The enclosure's outline around the plate is still drawn
   from the enclosure part, which a project stores no size of its own for: until it does, a Save of the enclosure part
-  redraws that outline (the question says so all the same).
+  redraws that outline and what is measured by it (the room to the closed door, the plate's place in the assembly
+  list), while the plate, the doors and the walls keep their sizes, and the question says which.
 - **The edge margin** of a door or a wall is the enclosure part's `edge_margin` (absent: none, and only the web of
   [12](12-surface-features.md) §10.5 is kept to the edge). The usable area is the sheet less the margin; the
   plate has none. A device's footprint stays inside the usable area (EW-LAY-010).

@@ -319,6 +319,7 @@ replace-keeps-face = { $p0 } blijft op zijn plaats op { $p1 }.
 replace-leaves-face = { $p0 } verlaat { $p1 }: het wacht bij de ongeplaatste apparaten.
 replace-layout-same = Op de layout verschuift niets.
 part-cabinet-keeps = { $p0 } blijft zoals hij is: een kast houdt de maten waarmee hij is ingesteld. Kast wijzigen… geeft hem wat zijn artikel nu geeft.
+part-cabinet-outline = De omtrek van { $p0 } en wat daaraan wordt gemeten (de ruimte tot de deur, de plaats van de montageplaat in de montagelijst) volgen zijn artikel; de montageplaat, deuren en wanden houden de maten waarmee ze zijn ingesteld. Kast wijzigen… geeft ze wat zijn artikel nu geeft.
 replace-ways-stale = { $count ->
         [one] De loop van 1 draad klopt niet meer waar iets verschuift: Routeren geeft een nieuwe.
        *[many] De lopen van { $n } draden kloppen niet meer waar iets verschuift: Routeren geeft nieuwe.

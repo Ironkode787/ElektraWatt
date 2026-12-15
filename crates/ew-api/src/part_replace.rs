@@ -619,13 +619,19 @@ pub(crate) fn cabinet_changes(
         .filter(|d| sections(before, *d) != sections(after, *d))
         .collect();
     let plates = before.table::<MountingSurface>();
+    // The enclosure's outline, and what is measured by it, are drawn from its part, which a project stores no size of
+    // its own for: those follow its part, the surfaces keep theirs. A plate's part leaves the cabinet as it is.
     let kept: Vec<crate::Text> = (before.table::<Enclosure>().iter())
-        .filter(|(id, e)| {
-            resized.contains(&e.device)
-                || (plates.iter())
-                    .any(|(_, s)| s.enclosure == *id && s.device.is_some_and(|d| resized.contains(&d)))
+        .filter_map(|(id, e)| {
+            let tag = ew_derive::short_tag(before, e.device);
+            if resized.contains(&e.device) {
+                Some(text!("part-cabinet-outline", tag))
+            } else {
+                (plates.iter())
+                    .any(|(_, s)| s.enclosure == id && s.device.is_some_and(|d| resized.contains(&d)))
+                    .then(|| text!("part-cabinet-keeps", tag))
+            }
         })
-        .map(|(_, e)| text!("part-cabinet-keeps", ew_derive::short_tag(before, e.device)))
         .collect();
     if devices.iter().all(|d| mech(before, *d) == mech(after, *d)) {
         let changes = !kept.is_empty();
