@@ -424,22 +424,32 @@ impl Area<State> {
             .collect()
     }
 
-    /// The boxes a part's change draws anew, each in words ("Drawn anew: -201A3 on page 105, …").
-    pub(in crate::shell) fn box_words(&self, boxes: &[ew_api::RedrawnBox]) -> Vec<ew_api::Text> {
-        boxes
-            .iter()
-            .map(|b| {
-                let key = if b.moved {
-                    key!("part-card-box-moved")
-                } else {
-                    key!("part-card-box")
-                };
-                strings::keyed(
-                    key,
-                    vec![self.tag_of(b.device.as_uuid()).into(), b.folio.as_str().into()],
-                )
-            })
-            .collect()
+    /// The boxes a part's change draws anew, each in words ("Drawn anew: -201A3 on page 105, …"), then each device whose
+    /// boxes draw none of the pins the change gives it (`undrawn`, doc 10 §3.6).
+    pub(in crate::shell) fn box_words(
+        &self,
+        boxes: &[ew_api::RedrawnBox],
+        undrawn: impl IntoIterator<Item = (Uuid, usize)>,
+    ) -> Vec<ew_api::Text> {
+        let redrawn = boxes.iter().map(|b| {
+            let key = if b.moved {
+                key!("part-card-box-moved")
+            } else {
+                key!("part-card-box")
+            };
+            strings::keyed(
+                key,
+                vec![self.tag_of(b.device.as_uuid()).into(), b.folio.as_str().into()],
+            )
+        });
+        let undrawn = undrawn.into_iter().map(|(d, n)| {
+            strings::counted(
+                crate::count_key!("part-card-undrawn"),
+                n,
+                vec![self.tag_of(d).into()],
+            )
+        });
+        redrawn.chain(undrawn).collect()
     }
 
     /// The bus symbols a part's change draws anew, each in words ("Drawn anew: -105A1 on page 105, its bus symbol with X1

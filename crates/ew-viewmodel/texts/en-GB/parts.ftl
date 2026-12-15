@@ -133,6 +133,10 @@ part-card-kept = Kept in My parts with it, their uses in this project moved to t
 part-card-lost = A bus line ends at a socket the part no longer has: { $p0 }. It keeps its end there; draw it to another socket.
 part-card-box = Drawn anew: { $p0 } on page { $p1 }, its pins as the part has them now
 part-card-box-moved = Drawn anew: { $p0 } on page { $p1 }, moved back inside the drawing area
+part-card-undrawn = { $p0 ->
+    [one] { $p1 }: the pin the part gains is on no page yet; Draw the rest on pages of their own draws it
+   *[other] { $p1 }: the { $p0 } pins the part gains are on no page yet; Draw the rest on pages of their own draws them
+    }
 part-card-symbol = Drawn anew: { $p0 } on page { $p1 }, its bus symbol's sockets as the part's ports give them now
 part-card-symbol-added = Drawn anew: { $p0 } on page { $p1 }, its bus symbol with { $p2 } added
 part-card-own-symbol-lacks = Your bus symbol of { $p0 } does not draw { $p1 }: draw it there, or use the program's symbol again

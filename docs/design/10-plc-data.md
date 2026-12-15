@@ -513,7 +513,10 @@ state.
   there, which keeps its end and which the card names before Apply (`lost_sockets`, "A bus line ends at a socket the
   part no longer has"); a CP the part adds stands after the last CP of the edge of the highest-numbered one, one pitch
   on, the box growing past its far end where it needs to (a turned box, or one that is no rectangle, takes it when it
-  is redrawn), and a box so grown that would pass the page's drawing area goes back along that row by whole grid steps
+  is redrawn), unless another box of the device draws it; a PLC card's boxes take no CP it adds, as a card drawn over
+  pages of its own has a box a share (doc 10 §3.6): the card's row says how many of its pins are drawn, Draw the rest
+  on pages of their own draws the new ones, and the card says so ("-106A1-A1: the 8 pins the part gains are on no page
+  yet; …", `undrawn_pins`), and a box so grown that would pass the page's drawing area goes back along that row by whole grid steps
   until it stands inside, its CPs' wires with it; else it keeps its top-left (`back_inside`; the card names each box
   drawn anew, "Drawn anew: -3K2 on page 102", and one that went back, `redrawn_boxes`); the ports its functions carry keep their values (N5 never rewrites one). The card lists the changes in words: each interface that changes ("Interface X1:
   8 ports → 6 ports"), each PLC field the forms show, the pins made again as their designations, and a parts-list

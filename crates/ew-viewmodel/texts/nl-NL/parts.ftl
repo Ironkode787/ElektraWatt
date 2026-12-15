@@ -125,6 +125,10 @@ part-card-kept = Mee bewaard in Mijn artikelen, hun gebruik in dit project naar 
 part-card-lost = Een buslijn eindigt op een aansluiting die het artikel niet meer heeft: { $p0 }. Hij houdt zijn eind daar; teken hem naar een andere aansluiting.
 part-card-box = Opnieuw getekend: { $p0 } op pagina { $p1 }, met de pennen die het artikel nu heeft
 part-card-box-moved = Opnieuw getekend: { $p0 } op pagina { $p1 }, teruggezet binnen het tekengebied
+part-card-undrawn = { $p0 ->
+    [one] { $p1 }: de pen die het artikel erbij krijgt, staat nog op geen pagina; De rest op eigen pagina's tekenen tekent hem
+   *[other] { $p1 }: de { $p0 } pennen die het artikel erbij krijgt, staan nog op geen pagina; De rest op eigen pagina's tekenen tekent ze
+    }
 part-card-symbol = Opnieuw getekend: { $p0 } op pagina { $p1 }, de aansluitingen van het bussymbool zoals de poorten van het artikel ze nu geven
 part-card-symbol-added = Opnieuw getekend: { $p0 } op pagina { $p1 }, het bussymbool met { $p2 } erbij
 part-card-own-symbol-lacks = Uw bussymbool van { $p0 } tekent { $p1 } niet: teken het erbij, of gebruik weer het symbool van het programma

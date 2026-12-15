@@ -22,7 +22,9 @@ use crate::tx::TxBuilder;
 /// (a symbol without CPs drawn with a `box`, not a valve terminal's positions) of a function of such a device keeps
 /// its CPs, the index of each taken through `remap` (`library.update`'s pairing of the old and the new pattern by
 /// designation), drops a CP the function no longer has unless a connection on its page ends there (that line keeps its
-/// end; the update's card names it), and takes a CP the function gains: after the last CP of the edge that holds the
+/// end; the update's card names it), and takes a CP the function gains that no other box of it draws (a PLC card's
+/// box takes none: its row says how many of its pins are drawn, doc 10 §3.6):
+/// after the last CP of the edge that holds the
 /// CP of the highest index, one pitch on (the pitch of that edge's last two CPs, else one grid step), leaving as it
 /// does, the box growing past the edge's far end where a new CP needs it, the CPs of the far edge and their wires with
 /// it. A box that grew past its page's drawing area (into the title block, off the sheet) goes back along that row by
@@ -41,15 +43,30 @@ pub(crate) fn follow_part_boxes(
         .filter(|d| d.parts.iter().any(|u| u.part.copy == part))
         .collect();
     for dev in devices {
+        // A PLC card's pins the part gains are drawn by no box: the card's row says how many are drawn, and Draw the
+        // rest on pages of their own draws them (doc 10 §3.6).
+        let card = crate::normalise::channel_instantiation::module_section(tx, &dev)
+            .is_some_and(|plc| plc.pin_of.is_some());
         for f in tx.functions_of_device(dev.id) {
             let Some(func) = tx.get::<Function>(f) else {
                 continue;
             };
             let cps = function_cp_indices(tx, &func, &dev);
-            for rid in tx.reps_of_function(f) {
-                if let Some(rep) = tx.get::<Representation>(rid) {
-                    follow_box(tx, &rep, f, &cps, remap)?;
-                }
+            let reps: Vec<std::sync::Arc<Representation>> = (tx.reps_of_function(f).into_iter())
+                .filter_map(|rid| tx.get::<Representation>(rid))
+                .collect();
+            // The pins each box draws, as the part numbers them now.
+            let drawn = |rep: &Representation| -> BTreeSet<u16> {
+                (rep.box_.iter().flat_map(|b| &b.cps))
+                    .map(|c| remap.get(&(f, c.idx)).copied().unwrap_or(c.idx))
+                    .collect()
+            };
+            for rep in &reps {
+                let elsewhere: BTreeSet<u16> = (reps.iter())
+                    .filter(|r| r.id != rep.id && r.functions.first() == Some(&f))
+                    .flat_map(|r| drawn(r))
+                    .collect();
+                follow_box(tx, rep, f, &cps, remap, (card, &elsewhere))?;
             }
         }
     }
@@ -164,13 +181,15 @@ pub(crate) fn follow_bus_symbols_of(
     Ok(done)
 }
 
-/// One box of [`follow_part_boxes`]: the box `rep` of function `f`, whose CPs are `cps` now.
+/// One box of [`follow_part_boxes`]: the box `rep` of function `f`, whose CPs are `cps` now. It takes no CP that
+/// another box of `f` draws (`elsewhere`: a card drawn as several boxes) and, for a PLC card (`card`), no CP at all.
 fn follow_box(
     tx: &mut TxBuilder<'_>,
     rep: &Representation,
     f: Id<Function>,
     cps: &BTreeSet<u16>,
     remap: &BTreeMap<(Id<Function>, u16), u16>,
+    (card, elsewhere): (bool, &BTreeSet<u16>),
 ) -> Result<(), CmdError> {
     let Some(b) = rep.box_.as_ref().filter(|b| b.slots.is_none()) else {
         return Ok(());
@@ -203,7 +222,7 @@ fn follow_box(
     let new: Vec<u16> = cps
         .iter()
         .copied()
-        .filter(|i| !kept.iter().any(|c| c.idx == *i))
+        .filter(|i| !card && !elsewhere.contains(i) && !kept.iter().any(|c| c.idx == *i))
         .collect();
     if kept == b.cps && new.is_empty() {
         return Ok(());

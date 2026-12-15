@@ -5,7 +5,7 @@
 //! the foot and the outputs' at the head; Draw on a page puts the other cards and the first share on its page and the
 //! rest after it; a card drawn in part is finished by "Draw the rest on pages of their own" after its last page.
 
-use crate::common::{Tmp, done, page_id, tables};
+use crate::common::{Tmp, done, page_id, save_asked, tables};
 use ew_viewmodel::area::StationTab;
 use ew_viewmodel::ew_api::output::Uuid;
 use ew_viewmodel::shell::{Mode, ShellModel};
@@ -72,6 +72,100 @@ fn boxes_on(s: &mut ShellModel, folio: &str, card: Uuid) -> Vec<(i64, Vec<String
         .collect();
     out.sort();
     out
+}
+
+/// A card of one's own of 32 inputs, WIDE-32, drawn on pages of its own: the card and its pages in order.
+fn wide_on_its_pages(s: &mut ShellModel) -> (Uuid, Uuid, Vec<String>) {
+    own_card(s, "WIDE-32", &[("plc.kind", "di"), ("plc.count", "32")]);
+    let before = schematic(s);
+    let station = station(s, &["WIDE-32"]);
+    let card = card_of(s, station, "WIDE-32");
+    done(s, "plc.rack_next", json!({"step": "draw"}));
+    let new = (schematic(s).into_iter())
+        .filter(|p| !before.contains(p))
+        .map(|(f, _)| f)
+        .collect();
+    (station, card, new)
+}
+
+/// The pins of `card` each of the pages `pages` draws.
+fn pins_on(s: &mut ShellModel, pages: &[String], card: Uuid) -> Vec<usize> {
+    (pages.iter())
+        .map(|f| boxes_on(s, f, card).iter().map(|b| b.1.len()).sum())
+        .collect()
+}
+
+/// WIDE-32 over four pages, its description changed in Parts and saved: every share keeps its own pins, none takes
+/// another's, and Save does not ask, as no page changes.
+#[test]
+fn a_saved_card_part_keeps_each_share_its_own_pins() {
+    let tmp = Tmp::new("card-over-pages-save-same");
+    let mut s = tmp.sample_in(Mode::Headless, true, "104");
+    let (_, card, pages) = wide_on_its_pages(&mut s);
+    let before = pins_on(&mut s, &pages, card);
+    assert_eq!(before, [10, 8, 8, 8], "eight channels a page, L+ and M on the first");
+    done(&mut s, "parts.open", json!({"part": "WIDE-32"}));
+    done(&mut s, "parts.field", json!({"field": "description", "value": "Thirty-two inputs"}));
+    done(&mut s, "parts.save", json!({}));
+    assert_eq!(pins_on(&mut s, &pages, card), before);
+}
+
+/// WIDE-32 over four pages corrected to 40 inputs: its boxes stay as they are, the eight new pins are on no page, and
+/// Save's question says so; Draw the rest on pages of their own then draws them on a page after the card's last.
+#[test]
+fn the_pins_a_card_part_gains_wait_for_draw_the_rest() {
+    let tmp = Tmp::new("card-over-pages-save-more");
+    let mut s = tmp.sample_in(Mode::Headless, true, "104");
+    let (station, card, pages) = wide_on_its_pages(&mut s);
+    let before = pins_on(&mut s, &pages, card);
+    done(&mut s, "parts.open", json!({"part": "WIDE-32"}));
+    done(&mut s, "parts.field", json!({"field": "plc.count", "value": "40"}));
+    let said = save_asked(&mut s);
+    assert!(
+        said.iter().any(|l| l.contains("the 8 pins the part gains are on no page yet")),
+        "{said:?}"
+    );
+    done(&mut s, "parts.back", json!({}));
+    assert_eq!(pins_on(&mut s, &pages, card), before, "no share takes them");
+    let tab = StationTab {
+        station: Some(station),
+        ..StationTab::default()
+    };
+    let todo = format!("{:?}", s.station_shown_of(&tab).expect("the view").todo);
+    assert!(todo.contains("plc.card_rest"), "{todo}");
+    let all = schematic(&s);
+    done(&mut s, "plc.card_rest", json!({"card": card.to_string()}));
+    let made: Vec<String> = (schematic(&s).into_iter())
+        .filter(|p| !all.contains(p))
+        .map(|(f, _)| f)
+        .collect();
+    assert_eq!(pins_on(&mut s, &made, card), [8], "the eight on a page of their own");
+}
+
+/// WIDE-32 over four pages, its supply pins taken away: the first share's box loses them, the other shares keep their
+/// own pins and take none of another's. Fewer channels are refused in words while the channels stand, and nothing
+/// changes.
+#[test]
+fn a_pin_a_card_part_loses_leaves_its_share_only() {
+    let tmp = Tmp::new("card-over-pages-save-fewer");
+    let mut s = tmp.sample_in(Mode::Headless, true, "104");
+    let (_, card, pages) = wide_on_its_pages(&mut s);
+    done(&mut s, "parts.open", json!({"part": "WIDE-32"}));
+    for supply in ["plc.l_plus", "plc.m"] {
+        done(&mut s, "parts.field", json!({"field": supply, "value": ""}));
+    }
+    save_asked(&mut s);
+    done(&mut s, "parts.back", json!({}));
+    assert_eq!(pins_on(&mut s, &pages, card), [8, 8, 8, 8]);
+    done(&mut s, "parts.open", json!({"part": "WIDE-32"}));
+    done(&mut s, "parts.field", json!({"field": "plc.count", "value": "24"}));
+    let out = s.dispatch("parts.save", &json!({"confirm": true}));
+    assert!(
+        format!("{out:?}").contains("takes away pins that something is connected to"),
+        "{out:?}"
+    );
+    done(&mut s, "parts.back", json!({"discard": true}));
+    assert_eq!(pins_on(&mut s, &pages, card), [8, 8, 8, 8]);
 }
 
 /// A card of 16 inputs and 16 outputs drawn on pages of its own: two pages, each with an input share of eight at the

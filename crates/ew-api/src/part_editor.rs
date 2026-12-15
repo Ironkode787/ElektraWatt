@@ -564,6 +564,8 @@ pub struct PartEditPlan {
     pub lost: Vec<String>,
     /// The drawn boxes the correction draws anew ([`redrawn_boxes`]).
     pub boxes: Vec<RedrawnBox>,
+    /// The devices whose boxes draw none of the pins the correction gives them, with how many ([`undrawn_pins`]).
+    pub undrawn: Vec<(Id<Device>, usize)>,
     /// The bus symbols whose sockets the correction changes ([`redrawn_symbols`]).
     pub symbols: Vec<RedrawnSymbol>,
     /// The parts' own bus symbols the correction leaves out of step ([`own_symbol_gaps`]).
@@ -600,15 +602,15 @@ impl PartEditPlan {
         self.refused.is_some()
             || asks_first(
                 self.class == ew_commands::commands::ChangeClass::Major && !self.devices.is_empty(),
-                self.moves,
+                self.moves || !self.undrawn.is_empty(),
                 (&self.boxes, &self.symbols, &self.own_symbols, &self.lost),
             )
     }
 }
 
 /// The one rule of whether Save asks first ([`PartEditPlan::asks_first`], [`crate::UpdatePlan::asks_first`]): a major
-/// change on a device that uses the part, something on the layout that moves, or a box, a symbol or a socket it
-/// changes.
+/// change on a device that uses the part, something on the layout that moves or that no page draws, or a box, a symbol
+/// or a socket it changes.
 pub(crate) fn asks_first(
     major_used: bool,
     moves: bool,
@@ -751,6 +753,36 @@ pub(crate) fn redrawn_boxes(before: &Q, after: &Q) -> Vec<RedrawnBox> {
             })
         })
         .collect()
+}
+
+/// Per device of `devices`, how many pins the change from `before` to `after` gives its box-drawn functions that no box
+/// draws (a PLC card's, doc 10 §3.6: Draw the rest on pages of their own draws them), each pin by its designation;
+/// devices without such a pin are left out.
+pub(crate) fn undrawn_pins(before: &Q, after: &Q, devices: &[Id<Device>]) -> Vec<(Id<Device>, usize)> {
+    let mut out = Vec::new();
+    for d in devices {
+        let mut count = 0;
+        for f in after.idx().functions_of_device(*d) {
+            let boxes: Vec<_> = (after.idx().reps_of_function(f))
+                .filter_map(|r| after.reps().get(r))
+                .filter_map(|r| r.box_.clone())
+                .collect();
+            if boxes.is_empty() {
+                continue;
+            }
+            let drawn: BTreeSet<u16> = boxes.iter().flat_map(|b| b.cps.iter().map(|c| c.idx)).collect();
+            let old: BTreeSet<String> = (before.get::<ew_derive::FunctionCps>(f).iter())
+                .map(|c| c.designation.to_string())
+                .collect();
+            count += (after.get::<ew_derive::FunctionCps>(f).iter())
+                .filter(|c| !drawn.contains(&c.idx) && !old.contains(&c.designation.to_string()))
+                .count();
+        }
+        if count > 0 {
+            out.push((*d, count));
+        }
+    }
+    out
 }
 
 /// A device's bus symbol that a part's change draws anew (doc 10 §2.7): it is derived from the part, so its sockets
@@ -1653,6 +1685,7 @@ impl Session {
             bom_changed: Vec::new(),
             lost: Vec::new(),
             boxes: Vec::new(),
+            undrawn: Vec::new(),
             symbols: Vec::new(),
             own_symbols: Vec::new(),
             drawn: Vec::new(),
@@ -1674,6 +1707,7 @@ impl Session {
         (plan.bom_removed, plan.bom_added, plan.bom_changed) = bom_changes(&q, &after);
         plan.lost = lost_sockets(&q, &after);
         plan.boxes = redrawn_boxes(&q, &after);
+        plan.undrawn = undrawn_pins(&q, &after, &plan.devices);
         plan.symbols = redrawn_symbols(&q, &after);
         plan.own_symbols = own_symbol_gaps(&q, &after);
         (plan.drawn, plan.kept) = self.drawn_changes(&q, &after, &preview, &plan.devices);

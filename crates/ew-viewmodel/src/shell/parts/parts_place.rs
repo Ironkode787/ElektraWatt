@@ -1673,7 +1673,7 @@ impl Area<State> {
                 lost: plan.lost.clone(),
                 drawn: self.drawing_lines(plan.drawn.iter().map(|(d, c)| (d.as_uuid(), c)), &plan.kept),
                 boxes: [
-                    self.box_words(&plan.boxes),
+                    self.box_words(&plan.boxes, plan.undrawn.iter().map(|(d, n)| (d.as_uuid(), *n))),
                     self.symbol_words(&plan.symbols),
                     self.own_symbol_words(&plan.own_symbols),
                 ]

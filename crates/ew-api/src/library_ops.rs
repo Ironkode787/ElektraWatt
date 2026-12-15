@@ -235,6 +235,8 @@ pub struct UpdatePlan {
     pub lost: Vec<String>,
     /// The drawn boxes the update draws anew.
     pub boxes: Vec<crate::RedrawnBox>,
+    /// The devices whose boxes draw none of the pins the update gives them, with how many.
+    pub undrawn: Vec<(Id<Device>, usize)>,
     /// The bus symbols whose sockets the update changes.
     pub symbols: Vec<crate::RedrawnSymbol>,
     /// The parts' own bus symbols the update leaves out of step with their network ports.
@@ -281,7 +283,7 @@ impl UpdatePlan {
         self.refused.is_some()
             || crate::part_editor::asks_first(
                 major && !self.devices.is_empty(),
-                self.moves,
+                self.moves || !self.undrawn.is_empty(),
                 (&self.boxes, &self.symbols, &self.own_symbols, &self.lost),
             )
     }
@@ -1225,6 +1227,7 @@ impl Session {
                     bom_changed: Vec::new(),
                     lost: Vec::new(),
                     boxes: Vec::new(),
+                    undrawn: Vec::new(),
                     symbols: Vec::new(),
                     own_symbols: Vec::new(),
                     derived: DerivedDiff::default(),
@@ -1246,6 +1249,7 @@ impl Session {
         let symbols = crate::part_editor::redrawn_symbols(q, &after);
         let own_symbols = crate::part_editor::own_symbol_gaps(q, &after);
         let users: Vec<Id<Device>> = devices.iter().copied().collect();
+        let undrawn = crate::part_editor::undrawn_pins(q, &after, &users);
         let (drawn, kept) = self.drawn_changes(q, &after, &preview, &users);
         let pins = crate::part_editor::pin_changes(q, &after, &users);
         let (cabinet, rail, moves) =
@@ -1262,6 +1266,7 @@ impl Session {
             bom_changed,
             lost,
             boxes,
+            undrawn,
             symbols,
             own_symbols,
             derived,
