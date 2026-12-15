@@ -943,7 +943,9 @@ fn a_part_that_fits_some_of_the_devices_says_only_some() {
     let w = s.part_replace_words(at).expect("what follows");
     assert!(!w.stands.0, "{:?}", w.stands);
     assert!(
-        w.stands.1.starts_with("It fits only some of them. Replace gives it to all of them.")
+        w.stands
+            .1
+            .starts_with("It fits only some of them. Replace gives it to all of them.")
             && w.stands.1.contains(&why),
         "{:?}",
         w.stands

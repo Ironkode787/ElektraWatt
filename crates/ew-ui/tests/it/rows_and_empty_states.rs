@@ -94,7 +94,8 @@ fn row_key(h: &Harness<'_, App>, role: NavRole, badge: Option<&str>) -> Option<S
 /// click opens them in Messages: the header's count is in Messages and opens nothing.
 #[test]
 fn the_pending_chips_and_the_messages_header_say_what_they_count() {
-    const TIP: &str = "Found on the page you are editing, and counted once you leave the page or run Check project.";
+    const TIP: &str =
+        "Found on the page you are editing, and counted once you leave the page or run Check project.";
     const OPEN: &str = "Click to open them in Messages.";
     let tmp = Tmp::new();
     let mut h = on_sample(&tmp, false);

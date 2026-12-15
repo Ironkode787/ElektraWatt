@@ -830,7 +830,9 @@ fn the_items_that_make_room_move_along_their_own_rail() {
         .unwrap();
     let said: Vec<String> = plan.layout.iter().map(ew_api::Text::english).collect();
     assert!(
-        said.iter().any(|l| l.contains("-101Q1") && l.contains("-201K1") && l.ends_with("along their rail, to make room.")),
+        said.iter().any(|l| l.contains("-101Q1")
+            && l.contains("-201K1")
+            && l.ends_with("along their rail, to make room.")),
         "{said:?}"
     );
 }
