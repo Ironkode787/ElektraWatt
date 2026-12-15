@@ -303,13 +303,18 @@ fn an_own_end_bracket_of_8_mm_draws_8_mm_on_the_layout() {
         let occupancy = q.get::<ew_derive::layout::RailOccupancy>(rail);
         let items = ew_derive::layout::rail_items(&q, rail);
         (ew_derive::layout::brackets(&items).into_iter())
-            .filter(|b| occupancy.iter().nth(b.item).is_some_and(|o| o.device.as_uuid() == x))
+            .filter(|b| {
+                occupancy.get(b.item).is_some_and(|o| o.device.as_uuid() == x)
+            })
             .map(|b| b.s1 - b.s0)
             .collect()
     };
     let mm = |n: i128| n * 1_000_000;
     let before = drawn(&s);
-    assert!(!before.is_empty() && before.iter().all(|w| *w == mm(10)), "{before:?}");
+    assert!(
+        !before.is_empty() && before.iter().all(|w| *w == mm(10)),
+        "{before:?}"
+    );
     let of = ew_derive::declared_bracket(&s.query(), &device(&s, x))
         .expect("declared")
         .of

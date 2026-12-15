@@ -88,7 +88,11 @@ fn own_terminal(s: &mut Session, number: &str, levels: &str) -> Uuid {
         .start_sheet(ew_api::parts::start_named("terminal").expect("a start"))
         .expect("a sheet");
     d.to_library = false;
-    for (f, v) in [("manufacturer", "Example"), ("part_number", number), ("levels", levels)] {
+    for (f, v) in [
+        ("manufacturer", "Example"),
+        ("part_number", number),
+        ("levels", levels),
+    ] {
         s.set_draft_field(&mut d, f, v).expect(f);
     }
     let made = s.new_part_command(&d).expect("saved");
@@ -124,7 +128,12 @@ fn rows_agreeing(s: &Session, strip: &str) -> Vec<(String, String)> {
     let diagram: Vec<(String, String)> = (0..set.rows.len())
         .filter(|&i| set.rows[i].kind == ew_reports::RowKind::Data)
         .map(|i| ew_reports::csv::row_texts(&q, &set, i))
-        .map(|r| (r[d_terminal].clone(), d_level.map(|c| r[c].clone()).unwrap_or_default()))
+        .map(|r| {
+            (
+                r[d_terminal].clone(),
+                d_level.map(|c| r[c].clone()).unwrap_or_default(),
+            )
+        })
         .collect();
     assert_eq!(table, diagram, "the table and the diagram of {strip}");
     table
@@ -146,7 +155,9 @@ fn replace(s: &mut Session, tag: &str, to: Uuid) -> Result<Vec<String>, ew_api::
         .replace_plan(&target, &PartPick::Held(to), false)
         .map(|p| p.layout.iter().map(ew_api::Text::english).collect())
         .unwrap_or_default();
-    let command = s.part_pick_command(&target, &PartPick::Held(to)).expect("a command");
+    let command = s
+        .part_pick_command(&target, &PartPick::Held(to))
+        .expect("a command");
     let preview = s.preview(&command)?;
     s.commit(preview)?;
     Ok(follows)
@@ -174,7 +185,10 @@ fn a_terminal_whose_part_gains_levels_has_them_numbered_on_and_its_neighbours_ke
     let neighbour = wire(&s, "-X1021:5");
     let follows = replace(&mut s, "-X1021:4", three).expect("replaced");
     assert!(
-        follows.contains(&"-X1021:4 has 3 levels now, numbered 4, 9 and 10: the terminals after it keep their numbers".to_owned()),
+        follows.contains(
+            &"-X1021:4 has 3 levels now, numbered 4, 9 and 10: the terminals after it keep their numbers"
+                .to_owned()
+        ),
         "{follows:?}"
     );
     let rows = rows_agreeing(&s, "-X1021");
@@ -185,7 +199,11 @@ fn a_terminal_whose_part_gains_levels_has_them_numbered_on_and_its_neighbours_ke
     assert_eq!(block, [("4", "1"), ("9", "2"), ("10", "3")], "{rows:?}");
     let numbers: Vec<&str> = rows.iter().map(|(t, _)| t.as_str()).collect();
     assert_eq!(numbers, ["1", "2", "3", "4", "9", "10", "5", "6", "7", "8"]);
-    assert_eq!(wire(&s, "-X1021:5"), neighbour, "the neighbour keeps its number and its wire");
+    assert_eq!(
+        wire(&s, "-X1021:5"),
+        neighbour,
+        "the neighbour keeps its number and its wire"
+    );
 }
 
 /// The connection point of level `level` of terminal `tag`'s function: (function, index).
@@ -194,7 +212,11 @@ fn level_cp(s: &Session, tag: &str, level: u8) -> (Uuid, u16) {
     let q = s.query();
     (q.idx().functions_of_device(Id::from_uuid(terminal)))
         .find_map(|f| {
-            let cp = q.get::<ew_derive::FunctionCps>(f).iter().find(|c| c.level == Some(level))?.idx;
+            let cp = q
+                .get::<ew_derive::FunctionCps>(f)
+                .iter()
+                .find(|c| c.level == Some(level))?
+                .idx;
             Some((f.as_uuid(), cp))
         })
         .unwrap_or_else(|| panic!("{tag} has no level {level}"))
@@ -222,7 +244,10 @@ fn fewer_levels_free_their_numbers_and_a_wired_level_refuses_naming_its_wire() {
         json!({"a": {"cp": {"function": f, "idx": idx}}, "b": {"cp": {"function": g, "idx": jdx}}, "page": page}),
     );
     let row = wire(&s, "-X1021:9");
-    assert!(row.contains(&"-X1021:4".to_owned()), "the wire list names the level by its number: {row:?}");
+    assert!(
+        row.contains(&"-X1021:4".to_owned()),
+        "the wire list names the level by its number: {row:?}"
+    );
     let number = &row[0];
     let refused = replace(&mut s, "-X1021:4", one).expect_err("a wired level refuses");
     let ew_api::CmdError::Rejected { text: message, .. } = &refused else {
@@ -249,13 +274,23 @@ fn fewer_levels_free_their_numbers_and_a_wired_level_refuses_naming_its_wire() {
         follows.contains(&"-X1021:4 loses its levels numbered 9 and 10: those numbers are free".to_owned()),
         "{follows:?}"
     );
-    let numbers = |s: &Session| -> Vec<String> { rows_agreeing(s, "-X1021").into_iter().map(|(t, _)| t).collect() };
+    let numbers =
+        |s: &Session| -> Vec<String> { rows_agreeing(s, "-X1021").into_iter().map(|(t, _)| t).collect() };
     assert_eq!(numbers(&s), ["1", "2", "3", "4", "5", "6", "7", "8"]);
     let strip = s.resolve_reference("tag:-X1021").expect("the strip");
     let insert = s
-        .strip_edit(&ew_api::output::StripEdit::Insert { strip, before: None, count: 1, designation: None })
+        .strip_edit(&ew_api::output::StripEdit::Insert {
+            strip,
+            before: None,
+            count: 1,
+            designation: None,
+        })
         .expect("an insert");
     let preview = s.preview(&insert).expect("a preview");
     s.commit(preview).expect("inserted");
-    assert_eq!(numbers(&s).last().map(String::as_str), Some("9"), "the freed number is taken again");
+    assert_eq!(
+        numbers(&s).last().map(String::as_str),
+        Some("9"),
+        "the freed number is taken again"
+    );
 }

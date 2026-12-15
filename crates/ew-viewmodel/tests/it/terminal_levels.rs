@@ -643,7 +643,11 @@ fn a_terminal_given_a_part_of_two_levels_shows_them_in_properties() {
     done(&mut s, "select.set", json!({"ids": [symbols[0].1]}));
     let levels = |s: &ShellModel| {
         let sheet = s.property_grid().sheet().expect("a sheet");
-        match &find_row(sheet, "device/terminal.levels").expect("the Levels row").1.value {
+        match &find_row(sheet, "device/terminal.levels")
+            .expect("the Levels row")
+            .1
+            .value
+        {
             RowValue::One { text, .. } => text.clone(),
             other => format!("{other:?}"),
         }
