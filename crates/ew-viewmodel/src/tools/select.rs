@@ -1752,6 +1752,10 @@ impl Tool for SelectTool {
         "select"
     }
 
+    fn reads_selection(&self) -> bool {
+        true
+    }
+
     fn state(&self) -> &'static str {
         match &self.panel {
             Some(PanelPress { gesture: Some(_), .. } | PanelPress { moved: Some(_), .. }) => {

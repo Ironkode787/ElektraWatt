@@ -1852,6 +1852,11 @@ impl Whole {
             let g = self.area.as_ref().map_or(0, |a| a.focused);
             self.focus = Some(Focus::Canvas(g));
         }
+        // A tool that does not read the selection drops it ([`Tool::reads_selection`]): the keys of its card never act
+        // on what the person is not looking at.
+        if !self.tools.tool.reads_selection() {
+            self.tools.selection.clear();
+        }
         self.announce_tool();
         if let Some(at) = self.canvas().and_then(CanvasModel::cursor) {
             let _ = self.send_tool(&CanvasEvent::CursorMove { at });

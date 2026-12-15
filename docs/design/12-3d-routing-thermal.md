@@ -742,9 +742,14 @@ Everything that waits for a face can be placed without the pointer, with its pla
    and the previous waiting thing in its stead. A digit, a minus or a decimal sign starts the measure: Centre X takes
    the keys and what is typed replaces its value, Tab goes on to Y, and the ghost follows every keystroke that reads
    as a measure. Ctrl+A takes Centre X too, its value selected (as it does on Draw rail's and Draw duct's card and in
-   the interruption point's name): Select all of the page would act under the tool. The page keeps its other keys
-   (Delete, Backspace, Home, End, the clipboard, Undo). Escape in a field gives the keys back to the page with the
-   ghost where it stood. A measure that
+   the interruption point's name): Select all of the page would act under the tool. The keys a field owns never act
+   on what a person is not looking at while a card asks him for a value, so arming a place or draw tool drops the
+   selection (`Tool::reads_selection`), and Delete and Backspace find nothing of the page to take. The tools that read
+   the selection as their input keep it: Select (and its drag of a placement, whose card is this one), a text edited
+   in place, Exchange symbol, and a pin added to the selected black box; for them Delete and Backspace go to the
+   card's first field while the card shows. Ctrl+V stays the page's: pasting is an act of its own and ends the tool.
+   Ctrl+Z undoes the last step. Escape in a field gives the keys back to the page with the ghost where it stood. A
+   measure that
    cannot be is answered under its field and the ghost shows the refusal, as a refused drop does (§12.1).
 6. **Enter places it,** from the page and from a field. The thing is selected, the status line says where it stands
    and what still waits ("-102S1 placed on the door at X 370, Y 300 · 2 wait"), and I floats the next.

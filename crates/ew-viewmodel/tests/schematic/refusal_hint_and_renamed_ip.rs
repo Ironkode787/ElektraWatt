@@ -100,11 +100,10 @@ fn refuse_ip_on_ip(s: &mut ShellModel) {
     assert_eq!(s.tool_notice().as_deref(), Some(ON_IP));
 }
 
-/// A headless shell on a writable copy of the sample, folio 101, with -101F1 selected and the IP tool's refusal in the
-/// canvas hint.
+/// A headless shell on a writable copy of the sample, folio 101, with the IP tool's refusal in the canvas hint (the
+/// tool armed drops any selection).
 fn refused(tmp: &Tmp) -> ShellModel {
     let mut s = tmp.sample_in(Mode::Headless, true, "101");
-    done(&mut s, "select.set", json!({"refs": ["tag:-101F1"]}));
     refuse_ip_on_ip(&mut s);
     // An action that changes neither the project nor the selection leaves it.
     done(&mut s, "view.zoom_actual", json!({}));
@@ -122,7 +121,7 @@ fn a_commit_a_properties_edit_or_a_selection_change_clears_the_refusal() {
             done(s, "strip.new", json!({"letter": "X"}))
         }),
         ("a Properties edit", |s| {
-            done(s, "props.set", json!({"row": "device/tag.counter", "value": "9"}));
+            done(s, "props.set", json!({"row": "page/derived.description", "value": "Supply"}));
         }),
         ("a selection change", |s| {
             done(s, "select.set", json!({"refs": ["tag:-102F1"]}));

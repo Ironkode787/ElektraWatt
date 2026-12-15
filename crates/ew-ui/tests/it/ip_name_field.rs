@@ -822,3 +822,23 @@ fn the_card_shows_the_direction_the_next_click_places() {
     assert_eq!(selected(&h), ["Target"]);
     assert_eq!(placed(&mut h, left(0.6)), ["target"], "the chosen direction");
 }
+
+/// With the IP tool's card on show and the keys on the page, a paste (Ctrl+V) is the page's, never the card's: it ends
+/// the tool and floats what was copied, as it does from Select (doc 12-3d §12.7 item 5).
+#[test]
+fn a_paste_with_the_ip_tool_chosen_by_key_is_the_pages() {
+    let tmp = Tmp::new();
+    let mut h = on_sample(&tmp, "103");
+    let rep = h.state().shell().canvas().unwrap().page().tables.reps.iter().find(|r| r.device.is_some()).unwrap().id;
+    dispatch(&mut h, "select.set", json!({"ids": [rep.to_string()]}));
+    h.event(egui::Event::Copy);
+    h.step();
+    let copied = h.state().shell().clipboard().text().expect("the copy").to_owned();
+    settle(&mut h);
+    press(&mut h, Key::P);
+    assert_eq!(h.state().shell().tool().name(), "ip");
+    assert!(!h.ctx.text_edit_focused(), "chosen by key, the keys stay with the page");
+    h.event(egui::Event::Paste(copied));
+    settle(&mut h);
+    assert_eq!(h.state().shell().tool().name(), "paste");
+}

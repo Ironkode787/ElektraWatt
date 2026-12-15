@@ -659,3 +659,43 @@ fn tool_epoch_tracks_replacements_without_session_reads() {
     assert_eq!(s.tool_epoch(), before_close.wrapping_add(3));
     s.shutdown();
 }
+
+/// Arming a tool that does not read the selection drops it (doc 12-3d §12.7 item 5): a selection, every place and draw
+/// tool armed, then Delete (the key the page's Delete runs): nothing of the page is deleted. A selection of the whole
+/// page carried into Draw rail and the IP tool was deleted by a Delete meant for the card's field.
+#[test]
+fn a_tool_armed_drops_the_selection_and_delete_takes_nothing() {
+    let tmp = Tmp::new("armed-drops-selection");
+    let mut s = actual_size(&tmp, "102");
+    let tools = [
+        ("102", "tool.wire", json!({})),
+        ("102", "tool.place", json!({})),
+        ("102", "tool.text", json!({})),
+        ("102", "tool.ip", json!({})),
+        ("102", "tool.marker", json!({})),
+        ("102", "tool.structure_box", json!({})),
+        ("102", "tool.graphic", json!({"shape": "line"})),
+        ("102", "tool.measure", json!({})),
+        ("201", "tool.fluid_line", json!({})),
+        ("902", "tool.rail_draw", json!({})),
+        ("902", "tool.duct_draw", json!({})),
+    ];
+    for (folio, arm, params) in tools {
+        done(&mut s, "page.goto", json!({ "folio": folio }));
+        done(&mut s, "tool.select", json!({}));
+        done(&mut s, "edit.select_all", json!({}));
+        assert!(!s.selection().items.is_empty(), "{arm}: a selection on {folio}");
+        let before = (s.revision(), tables(&s));
+        done(&mut s, arm, params);
+        // Place opens its picker first: the part chosen arms the tool.
+        if arm == "tool.place" {
+            done(&mut s, "place.pick", json!({"part": "EW-GEN-MCB-1"}));
+        }
+        assert_ne!(s.tool().name(), "select", "{arm} arms a tool");
+        assert!(s.selection().items.is_empty(), "{arm}: the selection dropped");
+        let _ = s.dispatch("edit.delete_selection", &json!({}));
+        assert_eq!((s.revision(), tables(&s)), before, "{arm}: Delete took nothing");
+        done(&mut s, "ui.dismiss", json!({}));
+    }
+    s.shutdown();
+}

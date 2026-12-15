@@ -224,8 +224,9 @@ fn a_page_change_ends_the_wire_tool_and_select_takes_over() {
     let tmp = Tmp::new();
     let mut h = on_sample(&tmp, "103");
     let w = connections(&h)[0].id;
-    dispatch(&mut h, "select.set", json!({"ids": [w.to_string()]}));
+    // Armed, the Wire tool drops a selection (it does not read one): this one is made while it runs.
     dispatch(&mut h, "tool.wire", json!({}));
+    dispatch(&mut h, "select.set", json!({"ids": [w.to_string()]}));
     settle(&mut h);
     assert_eq!(h.state().shell().tool().name(), "wire");
     dispatch(&mut h, "page.goto", json!({"folio": "101"}));

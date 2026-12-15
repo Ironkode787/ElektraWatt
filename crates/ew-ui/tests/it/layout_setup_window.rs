@@ -814,3 +814,54 @@ fn draw_card_exposes_precision_fields_and_digit_to_type_focus() {
         );
     }
 }
+
+/// Select dragging a placement keeps its selection, and the place card shows where it would stand: Delete there is the
+/// card's field's, never the selection's (doc 12-3d §12.7 item 5). -101F1 on 902, selected, then pressed off its
+/// label and moved by 2 mm: the card holds Centre X and Y.
+#[test]
+fn delete_while_select_drags_a_placement_goes_to_the_card() {
+    let tmp = Tmp::new();
+    let mut h = on_sample(&tmp, "902");
+    h.set_size(egui::Vec2::new(1440.0, 900.0));
+    settle(&mut h);
+    let (centre, from) = {
+        let s = h.state().shell();
+        let t = s.panel_tables().unwrap();
+        let p = t.placements.iter().find(|p| p.tag == "-101F1").unwrap();
+        let (fp, sn) = (p.footprint, &s.canvas().unwrap().page().snapper);
+        let at = |x: i128, y: i128| sn.page_to_sheet(t.to_page((x, y)));
+        let (x0, y0) = (i128::from(fp.min().x.0), i128::from(fp.min().y.0));
+        let (w, hh) = (i128::from(fp.width().0), i128::from(fp.height().0));
+        // A tenth of the way in from a corner the label does not cover: a drag there moves the device.
+        let corner = [(0, 0), (9, 0), (0, 9), (9, 9)]
+            .map(|(i, j)| (x0 + w * (2 * i + 1) / 20, y0 + hh * (2 * j + 1) / 20))
+            .into_iter()
+            .find(|c| {
+                let q = t.to_page(*c);
+                p.label_box.is_none_or(|b| {
+                    !((b.min().x.0..=b.max().x.0).contains(&q.0) && (b.min().y.0..=b.max().y.0).contains(&q.1))
+                })
+            })
+            .expect("a corner off the label");
+        (at(x0 + w / 2, y0 + hh / 2), at(corner.0, corner.1))
+    };
+    let mm = |p: (i64, i64)| json!({"x_mm": p.0 as f64 / 1e6, "y_mm": p.1 as f64 / 1e6});
+    dispatch(&mut h, "canvas.press", mm(centre));
+    dispatch(&mut h, "canvas.release", mm(centre));
+    let revision = h.state().shell().revision();
+    dispatch(&mut h, "canvas.press", mm(from));
+    dispatch(&mut h, "canvas.pointer", mm((from.0 + 2_000_000, from.1)));
+    assert!(h.state().shell().layout_place_card().is_some(), "the place card shows");
+    // The card drawn once (its first frame sizes it, and a field there takes no focus).
+    settle(&mut h);
+    h.key_press(egui::Key::Delete);
+    settle(&mut h);
+    assert_eq!(h.state().shell().selection().items.len(), 1, "the selection stays");
+    assert_eq!(h.state().shell().revision(), revision, "nothing deleted");
+    let focused: Vec<Option<String>> = h
+        .get_all_by_role(egui::Role::TextInput)
+        .filter(|n| n.is_focused())
+        .map(|n| n.accesskit_node().label())
+        .collect();
+    assert_eq!(focused, [Some("Centre X".to_owned())]);
+}

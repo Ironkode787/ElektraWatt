@@ -225,9 +225,16 @@ impl App {
     /// Ctrl+A on the page while the tool options card shows the measures of what floats (a place card, Draw rail's
     /// and Draw duct's) or the IP tool's name: the card's first field takes the keys with its text selected, as a digit
     /// typed on the page starts that field. The page's Select all ran under the tool, and a Delete next took what it
-    /// selected. `true` when it was taken.
-    pub(super) fn card_select_all(&self, ctx: &egui::Context) -> bool {
-        if !ctx.input(|i| i.modifiers.command && i.key_pressed(egui::Key::A)) {
+    /// selected. Delete and Backspace too while the tool reads the selection (Select dragging a placement), which it
+    /// keeps: they were the selection's (doc 12-3d §12.7 item 5). Any other tool dropped the selection when it was
+    /// armed, and its Backspace stays its step back. `true` when it was taken.
+    pub(super) fn card_keys(&self, ctx: &egui::Context) -> bool {
+        use egui::{Key, Modifiers};
+        let select_all = ctx.input(|i| i.modifiers.command && i.key_pressed(Key::A));
+        let erase = [Key::Delete, Key::Backspace]
+            .into_iter()
+            .find(|k| self.shell.tool().reads_selection() && ctx.input(|i| i.modifiers.is_none() && i.key_pressed(*k)));
+        if !select_all && erase.is_none() {
             return false;
         }
         let first = if self.shell.tool().name() == "ip" {
@@ -249,7 +256,10 @@ impl App {
         let Some((id, text)) = first else {
             return false;
         };
-        ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::A));
+        ctx.input_mut(|i| match erase {
+            Some(k) if !select_all => i.consume_key(Modifiers::NONE, k),
+            _ => i.consume_key(Modifiers::COMMAND, Key::A),
+        });
         crate::tool_view::focus_selected(ctx, id, &text);
         true
     }

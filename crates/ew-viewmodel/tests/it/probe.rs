@@ -74,6 +74,11 @@ impl Tool for Probe {
         "probe"
     }
 
+    /// It drags the selection, as Select does.
+    fn reads_selection(&self) -> bool {
+        true
+    }
+
     fn state(&self) -> &'static str {
         match self.state {
             ProbeState::Idle => "idle",

@@ -29,7 +29,7 @@ impl App {
         }
         let contexts = ew_viewmodel::keymap::key_contexts(&self.shell);
         let focused = self.key_context();
-        if !palette_open && focused == Context::Canvas && self.card_select_all(ctx) {
+        if !palette_open && focused == Context::Canvas && self.card_keys(ctx) {
             return;
         }
         if !palette_open

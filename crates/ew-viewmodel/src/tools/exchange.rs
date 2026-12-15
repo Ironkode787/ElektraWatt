@@ -142,6 +142,10 @@ impl Tool for ExchangeTool {
         "exchange"
     }
 
+    fn reads_selection(&self) -> bool {
+        true
+    }
+
     fn state(&self) -> &'static str {
         "armed"
     }

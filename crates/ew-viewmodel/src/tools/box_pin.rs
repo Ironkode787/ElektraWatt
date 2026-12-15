@@ -249,6 +249,10 @@ impl Tool for PinNameTool {
         "box_pin"
     }
 
+    fn reads_selection(&self) -> bool {
+        true
+    }
+
     fn state(&self) -> &'static str {
         if self.armed { "armed" } else { "typing" }
     }

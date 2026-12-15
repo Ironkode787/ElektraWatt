@@ -342,6 +342,10 @@ impl Tool for TextEditTool {
         "text_edit"
     }
 
+    fn reads_selection(&self) -> bool {
+        true
+    }
+
     fn state(&self) -> &'static str {
         "typing"
     }

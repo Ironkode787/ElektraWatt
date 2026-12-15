@@ -675,6 +675,13 @@ pub trait Tool {
     /// The status hint: its text's key in [`crate::strings`] and the actions whose keys fill it.
     fn status_hint(&self) -> Hint;
 
+    /// Whether the tool reads the selection as its input (Select, a text edited in place, a symbol exchanged, a pin added
+    /// to or renamed on the selected black box): arming any other tool drops the selection, so that no key of its card
+    /// acts on what the person is not looking at (Delete deleted a selection carried into Draw rail).
+    fn reads_selection(&self) -> bool {
+        false
+    }
+
     /// Whether the hover, the link hover and the link preview are shown while the tool is active.
     fn wants_hover(&self) -> bool {
         false
