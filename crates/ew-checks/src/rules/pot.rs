@@ -585,9 +585,11 @@ impl ConflictPiece {
     }
 }
 
-/// The folio a function is drawn on first, as its page prints it; `None` for a function drawn nowhere.
-fn function_page(q: &Q, f: Id<Function>) -> Option<String> {
-    let rep = q.idx().reps_of_function(f).next()?;
+/// The folio the connection point `idx` of function `f` is drawn on, as its page prints it: the page of the drawing
+/// that draws that point (`ew_derive::cp_rep`; a card over pages, the page of its share); `None` for a point drawn
+/// nowhere.
+fn cp_page(q: &Q, f: Id<Function>, idx: u16) -> Option<String> {
+    let rep = ew_derive::cp_rep(q, f, idx)?;
     let page = q.reps().get(rep)?.page;
     q.pages().get(page).map(|p| ew_derive::folio_label(p).to_string())
 }
@@ -595,7 +597,7 @@ fn function_page(q: &Q, f: Id<Function>) -> Option<String> {
 /// The folio of a potential definition's point.
 fn def_page(q: &Q, def: &ew_schema::PotentialDef) -> Option<String> {
     match def.at {
-        ew_schema::Endpoint::Cp(f, _) => function_page(q, f),
+        ew_schema::Endpoint::Cp(f, idx) => cp_page(q, f, idx),
         ew_schema::Endpoint::Junction(j) => {
             let page = q.junctions().get(j)?.page;
             q.pages().get(page).map(|p| ew_derive::folio_label(p).to_string())
@@ -711,7 +713,7 @@ fn conflict_piece(q: &Q, c: &AttrConflict) -> ConflictPiece {
             );
             if zero_volt_and_pe(role, &defined) {
                 let (zero, earth, page) = if *role == PotentialType::Pe {
-                    (def_side, cp_side, function_page(q, cp.function))
+                    (def_side, cp_side, cp_page(q, cp.function, cp.idx))
                 } else {
                     (cp_side, def_side, d.and_then(|x| def_page(q, x)))
                 };
@@ -730,7 +732,7 @@ fn conflict_piece(q: &Q, c: &AttrConflict) -> ConflictPiece {
                 a_kind: cp_side.1,
                 b: def_side.0,
                 b_kind: def_side.1,
-                page: function_page(q, cp.function),
+                page: cp_page(q, cp.function, cp.idx),
             }
         }
         AttrConflict::Roles {
@@ -752,7 +754,7 @@ fn conflict_piece(q: &Q, c: &AttrConflict) -> ConflictPiece {
                 a_kind: type_words(ra),
                 b: cp_text(q, *b),
                 b_kind: type_words(rb),
-                page: function_page(q, b.function),
+                page: cp_page(q, b.function, b.idx),
             }
         }
     }

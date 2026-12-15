@@ -659,7 +659,7 @@ fn first_point(q: &Q, partition: &ew_derive::Partition, p: PotentialId) -> Optio
         .cps
         .iter()
         .filter(|cp| potential.ips.binary_search(&cp.function).is_err())
-        .filter_map(|cp| Some((cp_text(q, *cp), function_page(q, cp.function)?)))
+        .filter_map(|cp| Some((cp_text(q, *cp), cp_page(q, cp.function, cp.idx)?)))
         .min_by(|(a, pa), (b, pb)| {
             natural_cmp(a, b)
                 .then_with(|| a.cmp(b))
