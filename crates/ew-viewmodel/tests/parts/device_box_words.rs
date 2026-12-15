@@ -84,10 +84,15 @@ fn a_box_that_goes_no_smaller_or_is_too_wide_says_why() {
     done(&mut s, "parts.save", json!({}));
     done(&mut s, "parts.save", json!({}));
     let names: Vec<String> = s.notifications().entries().map(|n| n.text.clone()).collect();
+    let wide = (names.iter())
+        .find(|t| t.starts_with("The box of BOX-FLOOR is 2000 mm wide, wider than the drawing area"))
+        .unwrap_or_else(|| panic!("{names:#?}"));
+    // The widest area as the window writes a length: two decimals at most (it said "269.875 mm").
+    let widest = (wide.split(" (").nth(1))
+        .and_then(|r| r.split(" mm at the widest").next())
+        .expect("the widest area");
     assert!(
-        names
-            .iter()
-            .any(|t| t.starts_with("The box of BOX-FLOOR is 2000 mm wide, wider than the drawing area")),
-        "{names:#?}"
+        widest.split('.').nth(1).is_none_or(|d| d.len() <= 2),
+        "{wide}"
     );
 }

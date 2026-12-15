@@ -1581,10 +1581,8 @@ impl Area<State> {
         if width <= area {
             return;
         }
-        let mm = |nm: i64| {
-            let number = crate::shell::symbol_document::trim_mm(nm as f64 / 1e6);
-            strings::mm_number(&number, strings::LengthOf::Library)
-        };
+        // Each length as a sheet shows one, two decimals at most, in the window's mark.
+        let mm = |nm: i64| ew_api::output::mm_sheet(i128::from(nm), strings::LengthOf::Library.comma());
         let text = strings::format(
             key!("parts-box-too-wide"),
             &[part.part_number.as_str(), &mm(width), &mm(area)],
