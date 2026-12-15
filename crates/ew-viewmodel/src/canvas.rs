@@ -922,23 +922,37 @@ impl CanvasModel {
         }
     }
 
-    /// A new size of a pane already laid out (a dock opened, closed or dragged, the window resized). A view that is fitted and untouched (no zoom or pan since the last fit) fits the new pane again, so the
-    /// whole page stays in view with a dock open; a view the user zoomed or panned keeps its zoom and centre, so the
-    /// page shows more or less of itself and never shrinks with the pane.
+    /// A new size of a pane already laid out (a dock opened, closed or dragged, the rail collapsed, the window
+    /// resized), its top-left corner `moved` by so many logical points in the window. A view that is fitted and
+    /// untouched (no zoom or pan since the last fit) fits the new pane again, so the whole page stays in view with a
+    /// dock open; a view the user zoomed or panned keeps its zoom and every page point at its place in the window, so
+    /// the side that comes or goes shows more or less of the page and nothing on it moves (16a §5.7).
     ///
     /// Once the page has been worked on ([`CanvasModel::is_interacted`]: a press, a cursor step or an edit) a
-    /// fitted view keeps its zoom and centre too: a dock toggled or dragged mid-work never zooms the page under the
+    /// fitted view keeps its zoom and its place too: a dock toggled or dragged mid-work never zooms the page under the
     /// user. A card's region still fits its pane.
-    pub fn relayout(&mut self, pane: (f64, f64), ppp: f64) {
-        if pane == self.pane && ppp == self.ppp {
+    pub fn relayout(&mut self, pane: (f64, f64), ppp: f64, moved: (f64, f64)) {
+        if pane == self.pane && ppp == self.ppp && moved == (0.0, 0.0) {
             return;
         }
+        // The pane's centre moves in the window by the corner's move and half the growth: the centre's sheet point
+        // moves as far, so every other point stays where it was.
+        let shift = (
+            moved.0 + (pane.0 - self.pane.0) / 2.0,
+            moved.1 + (pane.1 - self.pane.1) / 2.0,
+        );
         self.pane = pane;
         self.ppp = ppp;
         if self.region.is_some() || (self.fitted && !self.interacted) {
             self.refit();
             return;
         }
+        let k = self.points_per_nm();
+        let step = |d: f64| -> i64 { (d / k).trunc() as i64 };
+        self.centre = (
+            self.centre.0.saturating_add(step(shift.0)),
+            self.centre.1.saturating_add(step(shift.1)),
+        );
         self.clamp_centre();
         self.update_hover();
     }
@@ -1442,7 +1456,7 @@ mod tests {
         assert!(m.is_fitted() && m.is_first_view());
         assert_eq!(m.centre(), (148_500_000, 105_000_000));
         // A wide, low pane: fit-width (1600 − 32) / 1122.5 = 1.397 is far more: the width, the sheet's top in view.
-        m.relayout((1600.0, 800.0), 1.0);
+        m.relayout((1600.0, 800.0), 1.0, (0.0, 0.0));
         assert!((m.zoom() - (1600.0 - 32.0) / (297.0 / 25.4 * 96.0)).abs() < 1e-12);
         let k = m.points_per_nm();
         let top = 400.0 - m.centre().1 as f64 * k;
@@ -1455,7 +1469,7 @@ mod tests {
         m.fit();
         assert!((m.zoom() - 768.0 / (210.0 / 25.4 * 96.0)).abs() < 1e-12);
         assert!(m.is_fitted() && !m.is_first_view());
-        m.relayout(HEADLESS_PANE, 1.0);
+        m.relayout(HEADLESS_PANE, 1.0, (0.0, 0.0));
         assert!((m.zoom() - 768.0 / (210.0 / 25.4 * 96.0)).abs() < 1e-12);
         // A pane where Fit page is fit-width already: the first view is Fit page.
         let tall = CanvasModel::new(page(Vec::new()), (800.0, 1200.0), 1.0);
@@ -1470,25 +1484,25 @@ mod tests {
         assert!(m.is_fitted() && !m.is_interacted());
         let fitted = m.zoom();
         // Untouched: the dock takes 300 points and the page fits the smaller pane.
-        m.relayout((HEADLESS_PANE.0, HEADLESS_PANE.1 - 300.0), 1.0);
+        m.relayout((HEADLESS_PANE.0, HEADLESS_PANE.1 - 300.0), 1.0, (0.0, 0.0));
         assert!(m.zoom() < fitted);
-        m.relayout(HEADLESS_PANE, 1.0);
+        m.relayout(HEADLESS_PANE, 1.0, (0.0, 0.0));
         assert!((m.zoom() - fitted).abs() < 1e-12);
-        // Pressed on: the dock opening keeps the zoom and the centre.
+        // Pressed on: the dock opening keeps the zoom, and the top-left corner's sheet point stays.
         m.note_interaction();
-        let centre = m.centre();
-        m.relayout((HEADLESS_PANE.0, HEADLESS_PANE.1 - 300.0), 1.0);
+        let corner = m.view_nm();
+        m.relayout((HEADLESS_PANE.0, HEADLESS_PANE.1 - 300.0), 1.0, (0.0, 0.0));
         assert!((m.zoom() - fitted).abs() < 1e-12, "{} vs {fitted}", m.zoom());
-        assert_eq!(m.centre(), centre);
+        assert!((m.view_nm()[0] - corner[0]).abs() <= 1 && (m.view_nm()[1] - corner[1]).abs() <= 1);
         // An edit of the page counts as work too.
         let mut e = model();
         e.replace_page(page(Vec::new()));
-        e.relayout((HEADLESS_PANE.0, HEADLESS_PANE.1 - 300.0), 1.0);
+        e.relayout((HEADLESS_PANE.0, HEADLESS_PANE.1 - 300.0), 1.0, (0.0, 0.0));
         assert!((e.zoom() - fitted).abs() < 1e-12);
         // A card's region keeps fitting its pane.
         m.show_region([0, 0, 100_000_000, 100_000_000]);
         let z = m.zoom();
-        m.relayout(HEADLESS_PANE, 1.0);
+        m.relayout(HEADLESS_PANE, 1.0, (0.0, 0.0));
         assert!(m.zoom() > z);
     }
 

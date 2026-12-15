@@ -157,8 +157,11 @@ pub struct TabGroup {
     pub ppp: f64,
     /// Whether the host has sized the pane (`view.canvas_resize`): until then a resize fits a fitted page to the real
     /// pane; after it a resize (a dock opened, closed or dragged) refits a fitted, untouched view and keeps a zoomed
-    /// or panned view's zoom and centre.
+    /// or panned view's zoom and its place in the window.
     pub sized: bool,
+    /// The pane's top-left corner in the window in logical points, once the host has said it: a later corner moves
+    /// the view as far, so the page stays where it was in the window.
+    pub origin: Option<(f64, f64)>,
 }
 
 impl TabGroup {
@@ -169,6 +172,7 @@ impl TabGroup {
             pane,
             ppp,
             sized: false,
+            origin: None,
         }
     }
 

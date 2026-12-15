@@ -274,14 +274,32 @@ impl Frame {
 }
 
 impl Whole {
-    /// `view.canvas_resize`: the pane of a group (the optional `group`, default the focused one); every canvas of
-    /// the group follows: on the group's first size a fitted page fits again, after it the zoom and the centre stay.
-    /// The first group's size is also the pane a new project's first group gets.
+    /// `view.canvas_resize`: the pane of a group (the optional `group`, default the focused one) and the optional
+    /// `origin_x`, `origin_y` of its top-left corner in the window; every canvas of the group follows: on the group's
+    /// first size a fitted page fits again, after it the zoom stays and every page point keeps its place in the
+    /// window (without an origin, the corner is taken to stay). The first group's size is also the pane a new
+    /// project's first group gets.
     pub(crate) fn act_canvas_resize(&mut self, p: &Map<String, Value>) -> Outcome {
         let (width, height) = match (positive(p, "width"), positive(p, "height")) {
             (Ok(w), Ok(h)) => (w, h),
             (Err(e), _) | (_, Err(e)) => return e,
         };
+        let origin = match (p.get("origin_x"), p.get("origin_y")) {
+            (None, None) => None,
+            (Some(_), None) => return failed(key!("error-missing-param"), &["origin_y"]),
+            (None, Some(_)) => return failed(key!("error-missing-param"), &["origin_x"]),
+            _ => match (number(p, "origin_x"), number(p, "origin_y")) {
+                (Ok(x), Ok(y)) => Some((x, y)),
+                (Err(e), _) | (_, Err(e)) => return e,
+            },
+        };
+        if let Some((x, y)) = origin {
+            for (name, v) in [("origin_x", x), ("origin_y", y)] {
+                if v.abs() > crate::canvas::MAX_PANE_POINTS {
+                    return failed(key!("error-bad-param"), &[name]);
+                }
+            }
+        }
         let g = or_return!(self.group_param(p));
         let ppp = match p.get("ppp") {
             None => self.group_pane(g).1,
@@ -300,14 +318,21 @@ impl Whole {
             group.pane = (width, height);
             group.ppp = ppp;
             // The host's first size of the pane fits a fitted page to it; a later one (a dock opened, closed
-            // or dragged) keeps every tab's zoom and centre.
+            // or dragged, the rail collapsed) keeps every tab's zoom and the page where it was in the window.
             let first = !std::mem::replace(&mut group.sized, true);
+            let moved = match (group.origin, origin) {
+                (Some(was), Some(now)) => (now.0 - was.0, now.1 - was.1),
+                _ => (0.0, 0.0),
+            };
+            if origin.is_some() {
+                group.origin = origin;
+            }
             for tab in &mut group.tabs {
                 if let Some(c) = &mut tab.canvas {
                     if first {
                         c.resize((width, height), ppp);
                     } else {
-                        c.relayout((width, height), ppp);
+                        c.relayout((width, height), ppp, moved);
                     }
                 }
             }

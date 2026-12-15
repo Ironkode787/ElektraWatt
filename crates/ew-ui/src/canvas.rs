@@ -506,13 +506,17 @@ impl CanvasHost {
         let size = rect.size();
         // The pane within the shell's bounds (a window wider than them shows the canvas in its top-left part).
         let (width, height, want_ppp) = bounded_pane(f64::from(size.x), f64::from(size.y), f64::from(ppp));
+        // The pane's corner goes with its size: a dock or the rail that moves it keeps the page where it was.
+        let origin = (f64::from(rect.min.x), f64::from(rect.min.y));
         if (width - pane.0).abs() > 1e-3
             || (height - pane.1).abs() > 1e-3
             || (want_ppp - model_ppp).abs() > 1e-6
+            || shell.group_origin(group) != Some(origin)
         {
             events.push(Event::Action(
                 "view.canvas_resize",
-                json!({"width": width, "height": height, "ppp": want_ppp, "group": group}),
+                json!({"width": width, "height": height, "ppp": want_ppp, "group": group,
+                    "origin_x": origin.0, "origin_y": origin.1}),
             ));
         }
         let Some(canvas) = shell.canvas_of(group) else {

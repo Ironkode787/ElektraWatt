@@ -595,9 +595,59 @@ fn messages_show_and_next_bring_a_hidden_messages_tab_to_front() {
     assert!(in_front(&shell), "F8 brings Messages to front");
 }
 
+/// Where `point` of the sheet stands in the window: the pane's corner at `origin` plus its way from the pane's top left.
+fn window_at(shell: &ShellModel, origin: (f64, f64), point: (i64, i64)) -> (f64, f64) {
+    let c = shell.canvas().expect("a canvas");
+    let (k, view) = (c.points_per_nm(), c.view_nm());
+    (
+        origin.0 + (point.0 - view[0]) as f64 * k,
+        origin.1 + (point.1 - view[1]) as f64 * k,
+    )
+}
+
+/// Doc 16a §5.7: a dock closing at the right, Messages closing below and the rail collapsing at the left each keep
+/// the zoom and a page point at its place in the window, so the page shows more at that side and nothing on it moves
+/// (the view once kept its centre, and the page jumped by half the dock); a fitted view nobody touched refits.
+#[test]
+fn a_dock_or_the_rail_keeps_the_page_where_it_was_in_the_window() {
+    let tmp = Tmp::new("docks-anchor");
+    let mut shell = tmp.sample_in(Mode::Headless, true, "101");
+    let resize = |shell: &mut ShellModel, origin: (f64, f64), size: (f64, f64)| {
+        done(
+            shell,
+            "view.canvas_resize",
+            json!({"width": size.0, "height": size.1, "origin_x": origin.0, "origin_y": origin.1}),
+        );
+    };
+    resize(&mut shell, (320.0, 80.0), (1000.0, 700.0));
+    let fitted = view(&shell);
+    resize(&mut shell, (320.0, 80.0), (1300.0, 700.0));
+    assert!(shell.canvas().unwrap().is_fitted());
+    assert_ne!(view(&shell), fitted, "the untouched fit refits the wider pane");
+    resize(&mut shell, (320.0, 80.0), (1000.0, 700.0));
+    done(&mut shell, "view.zoom_in", json!({}));
+    let zoom = view(&shell).0;
+    let point = shell.canvas().unwrap().centre();
+    let at = window_at(&shell, (320.0, 80.0), point);
+    for (origin, size, what) in [
+        ((320.0, 80.0), (1300.0, 700.0), "the right dock closing"),
+        ((320.0, 80.0), (1300.0, 960.0), "Messages closing below"),
+        ((48.0, 80.0), (1572.0, 960.0), "the rail collapsing at the left"),
+    ] {
+        resize(&mut shell, origin, size);
+        let now = window_at(&shell, origin, point);
+        assert!(
+            (now.0 - at.0).abs() < 0.5 && (now.1 - at.1).abs() < 0.5,
+            "{what}: the point stood at {at:?}, now at {now:?}"
+        );
+        assert_eq!(view(&shell).0, zoom, "{what} keeps the zoom");
+    }
+}
+
 /// The Messages dock closes by the command that opened it (a
 /// toggle), by its close control (`view.bottom_dock {on: false}`) and by Escape in the pane; opening and closing it,
-/// which shrinks and grows the canvas pane, never changes the zoom or the centre of the fitted page.
+/// which shrinks and grows the canvas pane, never changes the zoom of the fitted page, and a zoomed page comes back
+/// where it was.
 #[test]
 fn the_messages_dock_closes_and_keeps_the_zoom() {
     let tmp = Tmp::new("docks-fx38d");
@@ -643,7 +693,7 @@ fn the_messages_dock_closes_and_keeps_the_zoom() {
         "view.canvas_resize",
         json!({"width": 1088.0, "height": 460.0}),
     );
-    assert_eq!(view(&shell), zoomed, "opening the dock keeps a zoomed view");
+    assert_eq!(view(&shell).0, zoomed.0, "opening the dock keeps a zoomed view's zoom");
     done(&mut shell, "messages.show", json!({"on": false}));
     done(
         &mut shell,

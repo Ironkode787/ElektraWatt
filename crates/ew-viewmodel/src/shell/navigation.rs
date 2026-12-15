@@ -462,6 +462,11 @@ impl Frame {
             .as_ref()
     }
 
+    /// The top-left corner of `group`'s pane in the window, in logical points, as the host last said it.
+    pub fn group_origin(&self, group: usize) -> Option<(f64, f64)> {
+        self.area.as_ref()?.groups.get(group)?.origin
+    }
+
     /// The pane of `group` in logical points and its pixels per point (the shell's default without it).
     pub fn group_pane(&self, group: usize) -> ((f64, f64), f64) {
         match self.area.as_ref().and_then(|a| a.groups.get(group)) {

@@ -67,7 +67,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         })),
     )),
     answers_recovery(keeps_banner(with_params(
-        "width:json, height:json, ppp?:json, group?:uint",
+        "width:json, height:json, ppp?:json, group?:uint, origin_x?:json, origin_y?:json",
         hidden(act(
             "view.canvas_resize",
             View,
