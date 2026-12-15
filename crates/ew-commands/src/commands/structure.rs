@@ -559,20 +559,28 @@ fn rewire_structure_node(
     Ok(into)
 }
 
-/// The folio range `range` of section `section` (`None`: a new one), as `section.create` and `fields.set` of a section's
-/// `folio_range` take it: refused in words when it runs backwards, overlaps another section's range, or leaves a page of
-/// the section outside it. What holds a folio in a section: its pages and the first folio of its page-oriented report
-/// blocks (a list's pages; an embedded block stands on its page, a legend list after its layout page, and the divider
-/// prints the range's own first folio). The refusal names the lowest folio left out.
+/// The folio range `range` of section `section` numbered `number` (`None`: a new one), as `section.create` and
+/// `fields.set` of a section's `folio_range` take it: refused in words when it runs backwards, overlaps another
+/// section's range, stands out of the sections' order (a section's number and its range stand in the same order as
+/// every other section's, doc 03 §6), or leaves a page of the section outside it. What holds a folio in a section: its
+/// pages and the first folio of its page-oriented report blocks (a list's pages; an embedded block stands on its page,
+/// a legend list after its layout page, and the divider prints the range's own first folio). The refusal names the
+/// lowest folio left out.
 pub(crate) fn refuse_section_range(
     tx: &TxBuilder<'_>,
     section: Option<Id<Section>>,
+    number: u16,
     (from, to): (u32, u32),
 ) -> Result<(), CmdError> {
     if from > to {
         return tx.reject(text!("refusal-section-range-order"));
     }
-    for other in tx.iter::<Section>().iter().filter(|o| Some(o.id) != section) {
+    let others: Vec<_> = tx
+        .iter::<Section>()
+        .into_iter()
+        .filter(|o| Some(o.id) != section)
+        .collect();
+    for other in &others {
         let (a, b) = other.folio_range;
         if from <= b && a <= to {
             return tx.reject(text!(
@@ -584,6 +592,42 @@ pub(crate) fn refuse_section_range(
                 b.to_string()
             ));
         }
+    }
+    // The range lies after the last range of the sections numbered before, and before the first of those numbered after;
+    // a refusal names the one it does not clear, which says where the range may go.
+    let before = others
+        .iter()
+        .filter(|o| o.number < number)
+        .max_by_key(|o| o.folio_range.1)
+        .filter(|o| from < o.folio_range.0);
+    let after = others
+        .iter()
+        .filter(|o| o.number > number)
+        .min_by_key(|o| o.folio_range.0)
+        .filter(|o| from > o.folio_range.0);
+    if let Some(o) = before {
+        let (a, b) = o.folio_range;
+        return tx.reject(text!(
+            "refusal-section-range-below-earlier",
+            number.to_string(),
+            from.to_string(),
+            to.to_string(),
+            o.number.to_string(),
+            a.to_string(),
+            b.to_string()
+        ));
+    }
+    if let Some(o) = after {
+        let (a, b) = o.folio_range;
+        return tx.reject(text!(
+            "refusal-section-range-above-later",
+            number.to_string(),
+            from.to_string(),
+            to.to_string(),
+            o.number.to_string(),
+            a.to_string(),
+            b.to_string()
+        ));
     }
     let Some(section) = section else {
         return Ok(());
@@ -659,7 +703,7 @@ impl Command for CreateSection {
         {
             return tx.reject(text!("refusal-section-number-used", self.number.to_string()));
         }
-        refuse_section_range(tx, None, self.folio_range)?;
+        refuse_section_range(tx, None, self.number, self.folio_range)?;
         let id: Id<Section> = tx.mint();
         tx.insert(Section {
             id,

@@ -910,11 +910,21 @@ refusal-page-grid-out-of-range = een item van pagina { $p0 } zou op het nieuwe r
 # page.reorder.
 refusal-page-reorder-twice = { $p0 } staat twee keer in de lijst
 refusal-page-reorder-no-section = geen sectie { $p0 }
-refusal-page-reorder-other-section = pagina { $p0 } staat in een andere sectie; pagina's worden binnen hun eigen sectie verplaatst
 refusal-page-reorder-too-many = ten hoogste 1000 pagina's kunnen tegelijk worden verplaatst
 refusal-page-reorder-before-and-section = geef before of section, niet beide
 refusal-page-reorder-before-moved = de pagina waarvoor de pagina's komen is een van de verplaatste pagina's; noem een pagina die blijft
 refusal-page-reorder-unchanged = de pagina's staan al in deze volgorde
+refusal-page-reorder-range-full = Sectie { $p0 } eindigt bij { $p1 } en haar laatste pagina is { $p2 }. Maak haar bereik eerst groter (Sectie bewerken…).
+# section.reorder.
+refusal-section-reorder-none = noem ten minste één sectie
+refusal-section-reorder-gone = de sectie staat niet in het project
+refusal-section-reorder-twice = sectie { $p0 } staat twee keer in de lijst
+refusal-section-reorder-before-moved = de sectie waarvoor de secties komen is een van de verplaatste secties; noem een sectie die blijft
+refusal-section-reorder-unchanged = de secties staan al in deze volgorde
+refusal-section-reorder-range = { $p0 } kan het bereik { $p1 }–{ $p2 } niet krijgen: haar pagina { $p3 } staat { $p4 } folio's na haar eerste, en dat bereik telt er { $p5 }. Nummer eerst haar pagina's opnieuw (Pagina ▸ Pagina's hernummeren…).
+refusal-words-section-numbered = Sectie { $p0 } „{ $p1 }”
+refusal-words-section-titled = Sectie „{ $p0 }”
+refusal-words-section-number = Sectie { $p0 }
 # library.embed and library.update.
 refusal-library-embed-held = het project bevat { $p0 } al; neem een andere versie ervan met bijwerken vanuit de bibliotheek
 refusal-library-update-cp-twice = twee bijgewerkte kopieën koppelen aansluitpunt { $p0 } van functie { $p1 } verschillend ({ $p2 } en { $p3 })
@@ -1077,6 +1087,8 @@ refusal-section-range-order = `folio_range` begint na zijn einde; geef eerste <=
 refusal-section-number-used = sectienummer { $p0 } bestaat al; kies een ander nummer
 refusal-section-range-overlap = foliobereik { $p0 }-{ $p1 } overlapt sectie { $p2 } ({ $p3 }-{ $p4 }); kies een vrij bereik
 refusal-section-range-leaves-page = foliobereik { $p0 }-{ $p1 } laat pagina { $p2 } van sectie { $p3 } erbuiten; kies een bereik dat de pagina's van de sectie bevat
+refusal-section-range-below-earlier = het foliobereik { $p1 }-{ $p2 } van sectie { $p0 } ligt vóór het bereik van sectie { $p3 } ({ $p4 }-{ $p5 }), die ervóór komt; de bereiken volgen de volgorde van de secties: kies een bereik na { $p5 }, of verplaats de sectie in Pagina's
+refusal-section-range-above-later = het foliobereik { $p1 }-{ $p2 } van sectie { $p0 } ligt na het bereik van sectie { $p3 } ({ $p4 }-{ $p5 }), die erna komt; de bereiken volgen de volgorde van de secties: kies een bereik vóór { $p4 }, of verplaats de sectie in Pagina's
 refusal-report-block-form-version = het project bevat een andere versie van dit formulier; neem de nieuwe met bijwerken vanuit de bibliotheek
 refusal-report-block-first-folio = een paginagericht rapportblok heeft `first_folio` nodig; geef er een of neem het op
 refusal-report-block-layout-page = alleen een legendalijst (`enclosure_legend`, niet opgenomen) volgt een layoutpagina, en die pagina moet een paneellayout zijn

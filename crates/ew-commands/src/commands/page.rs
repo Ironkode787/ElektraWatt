@@ -514,11 +514,7 @@ impl Command for RenumberPages {
         scope.sort_by(|a, b| {
             section_number(a)
                 .cmp(&section_number(b))
-                .then(a.folio.number.cmp(&b.folio.number))
-                .then_with(|| match (&a.folio.label, &b.folio.label) {
-                    (Some(x), Some(y)) => x.natural_cmp(y),
-                    (x, y) => x.is_some().cmp(&y.is_some()),
-                })
+                .then_with(|| folio_order(&a.folio, &b.folio))
                 .then(a.id.cmp(&b.id))
         });
         // The distinct old folio numbers (per section), in order; each gets one new number.
@@ -582,22 +578,7 @@ impl Command for RenumberPages {
             .filter(|(p, (_, new))| p.folio.number != *new)
             .map(|(p, &(_, new))| ((p.folio.section, p.folio.number.to_string()), new))
             .collect();
-        let mut relabel: Vec<(Id<Page>, Ident)> = Vec::new();
-        for p in tx.iter::<Page>() {
-            let Some(label) = &p.folio.label else { continue };
-            let (head, rest) = label
-                .as_str()
-                .split_once('.')
-                .map_or((label.as_str(), ""), |(h, _)| (h, &label.as_str()[h.len()..]));
-            let Some(&new) = moves.get(&(p.folio.section, head.to_owned())) else {
-                continue;
-            };
-            let text = format!("{new}{rest}");
-            let new_label: Ident = text
-                .parse()
-                .map_err(|_| CmdError::internal(format!("sub-page label `{text}` is not an identifier")))?;
-            relabel.push((p.id, new_label));
-        }
+        let relabel = labels_following(tx, &moves)?;
         // A page whose printed folio changes may not take the section's divider folio or
         // a folio a page-oriented report block of the section generates, as `page.create` refuses it.
         let new_number: BTreeMap<Id<Page>, u32> = new_numbers.iter().copied().collect();
@@ -645,21 +626,60 @@ impl Command for RenumberPages {
     }
 }
 
+/// The new labels of the pages whose label carries a moved printed folio (`page.renumber`, `section.reorder`): in the
+/// same section, a label whose leading segment (up to the first `.` or the end) is a printed old number of `moves`
+/// (keyed by section and that number's text) gets the new number in its place, the rest kept (`101.1` → `301.1`).
+/// `101a` and `1011.1` keep their label. Read on the old state, so chained moves cannot see each other's result.
+pub(super) fn labels_following(
+    tx: &TxBuilder<'_>,
+    moves: &BTreeMap<(Option<Id<Section>>, String), u32>,
+) -> Result<Vec<(Id<Page>, Ident)>, CmdError> {
+    let mut relabel = Vec::new();
+    for p in tx.iter::<Page>() {
+        let Some(label) = &p.folio.label else { continue };
+        let (head, rest) = label
+            .as_str()
+            .split_once('.')
+            .map_or((label.as_str(), ""), |(h, _)| (h, &label.as_str()[h.len()..]));
+        let Some(&new) = moves.get(&(p.folio.section, head.to_owned())) else {
+            continue;
+        };
+        let text = format!("{new}{rest}");
+        let new_label: Ident = text
+            .parse()
+            .map_err(|_| CmdError::internal(format!("sub-page label `{text}` is not an identifier")))?;
+        relabel.push((p.id, new_label));
+    }
+    Ok(relabel)
+}
+
+/// The folio order of two folios of one section: by number, then the unlabelled first, then the labels in natural
+/// order (`page.renumber`'s and `page.reorder`'s order).
+fn folio_order(a: &Folio, b: &Folio) -> std::cmp::Ordering {
+    a.number.cmp(&b.number).then_with(|| match (&a.label, &b.label) {
+        (Some(x), Some(y)) => x.natural_cmp(y),
+        (x, y) => x.is_some().cmp(&y.is_some()),
+    })
+}
+
 /// The most pages `page.reorder` moves at once.
 const REORDER_MAX: usize = 1000;
 
-/// `page.reorder`: moves page records before another page of the same section, or to the section's end
-/// (FR-PAG-024).
+/// `page.reorder`: moves page records before another page, or to the end of a section or of the front matter
+/// (FR-PAG-024, doc 03 §6).
 ///
-/// The pages of the section (front matter when `before` is absent and `section` is absent or null) are ordered by
-/// (folio number, label in natural order, ID). The moved pages, taken in that order, are put as one block directly
-/// before `before`, or after the last page of the section when `before` is absent. The folio keys (number and label)
-/// stay where they are in the order: the page that comes to a position takes the whole key of the page that held it,
-/// so a moved page takes over the key of the page it replaces and the pages it passes shift by one; pages whose key
-/// does not change get no change, and a transaction notice `<old> → <new>` names each page that moved. One undo step.
-/// Rejected: no page or more than 1,000 pages named, a page named twice or unknown, an unknown `before` or `section`,
-/// both `before` and `section`, a `before` that is one of the moved pages, a moved page in another section than the
-/// target, and an order that does not change. Bulk.
+/// The target is the section of `before`, else `section` (absent or null: front matter); the moved pages may come from
+/// any section. The target's pages are ordered by (folio number, label in natural order, ID); the moved pages, taken in
+/// page order, are put as one block directly before `before`, or after the target's last page. The folio keys (number
+/// and label) stay where they are in the order: the page that comes to a position takes the whole key of the page that
+/// held it, so the pages a moved page passes shift by one. A page that comes in from elsewhere adds one key after the
+/// target's last: its last page's number + 1, + 2 and so on, past the divider's folio and the folios a page-oriented
+/// report block of the target generates (an empty section starts at its range's first free folio, empty front matter
+/// at 1). The section a page leaves keeps the numbers of the pages that stay, a gap where it went. Pages whose key does
+/// not change get no change; a transaction notice names each page that moved (`<old> → <new>`, or that it moves to
+/// another section as its new folio). One undo step. Rejected: no page or more than 1,000 pages named, a page named
+/// twice or unknown, an unknown `before` or `section`, both `before` and `section`, a `before` that is one of the moved
+/// pages, a new folio past the end of the target's range, and an order that does not change. Bulk.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ReorderPages {
@@ -738,35 +758,31 @@ impl Command for ReorderPages {
             Some(page) => page.folio.section,
             None => self.section,
         };
-        for (i, id) in self.pages.iter().enumerate() {
-            let page = tx.require::<Page>(*id)?;
-            if page.folio.section != sec {
-                return Self::bad(
-                    format!("/pages/{i}"),
-                    text!(
-                        "refusal-page-reorder-other-section",
-                        printed_folio(page.folio.number, page.folio.label.as_ref()).to_string()
-                    ),
-                );
-            }
-        }
-        // S: the pages of the section in folio order, as `page.renumber` orders them.
+        let target_section = match sec {
+            Some(s) => Some(tx.require::<Section>(s)?),
+            None => None,
+        };
+        // S: the target's pages in folio order, as `page.renumber` orders them.
         let mut current = section_pages(tx, sec);
-        current.sort_by(|(ia, a), (ib, b)| {
-            a.number
-                .cmp(&b.number)
-                .then_with(|| match (&a.label, &b.label) {
-                    (Some(x), Some(y)) => x.natural_cmp(y),
-                    (x, y) => x.is_some().cmp(&y.is_some()),
-                })
+        current.sort_by(|(ia, a), (ib, b)| folio_order(a, b).then(ia.cmp(ib)));
+        // The moved pages in page order: front matter first, then the sections by number, each in folio order.
+        let section_number = |f: &Folio| {
+            f.section
+                .and_then(|s| tx.get::<Section>(s))
+                .map(|s| (s.number, s.id))
+        };
+        let mut moved: Vec<(Id<Page>, Folio)> = self
+            .pages
+            .iter()
+            .map(|id| tx.require::<Page>(*id).map(|p| (p.id, p.folio.clone())))
+            .collect::<Result<_, _>>()?;
+        moved.sort_by(|(ia, a), (ib, b)| {
+            section_number(a)
+                .cmp(&section_number(b))
+                .then_with(|| folio_order(a, b))
                 .then(ia.cmp(ib))
         });
-        // O: S without the moved pages, which go in as one block (in S order) before `before`, or at the end.
-        let moved: Vec<Id<Page>> = current
-            .iter()
-            .map(|(id, _)| *id)
-            .filter(|id| seen.contains(id))
-            .collect();
+        // O: S without the moved pages, which go in as one block before `before`, or at the end.
         let mut order: Vec<Id<Page>> = current
             .iter()
             .map(|(id, _)| *id)
@@ -778,33 +794,65 @@ impl Command for ReorderPages {
             })?,
             None => order.len(),
         };
-        order.splice(at..at, moved);
-        let old: BTreeMap<Id<Page>, &Folio> = current.iter().map(|(id, f)| (*id, f)).collect();
-        let changed: Vec<usize> = (0..order.len()).filter(|&k| order[k] != current[k].0).collect();
-        let (Some(&first), Some(&last)) = (changed.first(), changed.last()) else {
-            return Self::bad("/pages", text!("refusal-page-reorder-unchanged"));
-        };
-        // The page that comes to position k takes the whole key of the page that held k (no sub-page relabelling).
-        for k in first..=last {
-            if order[k] == current[k].0 {
+        order.splice(at..at, moved.iter().map(|(id, _)| *id));
+        // The keys in order: the target's own, then one new key per page that comes in, after its last.
+        let mut keys: Vec<(u32, Option<Ident>)> =
+            current.iter().map(|(_, f)| (f.number, f.label.clone())).collect();
+        let incoming = moved.iter().filter(|(_, f)| f.section != sec).count();
+        let last_number = current.iter().map(|(_, f)| f.number).max();
+        let mut next = last_number.map_or_else(
+            || target_section.as_ref().map_or(1, |s| s.folio_range.0),
+            |n| n.saturating_add(1),
+        );
+        for _ in 0..incoming {
+            while current
+                .iter()
+                .any(|(_, f)| printed_folio(f.number, f.label.as_ref()) == next.to_string())
+                || held_folio_problem(tx, target_section.as_deref(), sec, &next.to_string()).is_some()
+            {
+                next = next.saturating_add(1);
+            }
+            if let Some(s) = &target_section
+                && next > s.folio_range.1
+            {
+                let last = last_number.unwrap_or(s.folio_range.1);
+                return tx.reject(text!(
+                    "refusal-page-reorder-range-full",
+                    s.number.to_string(),
+                    s.folio_range.1.to_string(),
+                    last.to_string()
+                ));
+            }
+            keys.push((next, None));
+            next = next.saturating_add(1);
+        }
+        let old: BTreeMap<Id<Page>, &Folio> = current.iter().chain(&moved).map(|(id, f)| (*id, f)).collect();
+        let mut changed = false;
+        // The page that comes to position k takes the whole key of position k (no sub-page relabelling).
+        for (id, (number, label)) in order.iter().zip(keys) {
+            let was = old[id];
+            if was.section == sec && was.number == number && was.label == label {
                 continue;
             }
-            let key = &current[k].1;
-            let (number, label) = (key.number, key.label.clone());
-            let was = old[&order[k]];
-            let text = text!(
-                "notice-page-moved",
-                text!(
-                    "notice-change",
-                    printed_folio(was.number, was.label.as_ref()),
-                    printed_folio(number, label.as_ref())
-                )
+            let (from, to) = (
+                printed_folio(was.number, was.label.as_ref()),
+                printed_folio(number, label.as_ref()),
             );
-            tx.update::<Page>(order[k], |p| {
+            let text = match (&target_section, was.section == sec) {
+                (_, true) => text!("notice-page-moved", text!("notice-change", from, to)),
+                (Some(s), false) => text!("notice-page-to-section", from, s.number.to_string(), to),
+                (None, false) => text!("notice-page-to-front", from, to),
+            };
+            tx.update::<Page>(*id, |p| {
+                p.folio.section = sec;
                 p.folio.number = number;
                 p.folio.label = label;
             })?;
             tx.notice(text);
+            changed = true;
+        }
+        if !changed {
+            return Self::bad("/pages", text!("refusal-page-reorder-unchanged"));
         }
         Ok(Outcome::default())
     }

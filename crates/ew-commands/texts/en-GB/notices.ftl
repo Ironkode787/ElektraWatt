@@ -91,6 +91,10 @@ notice-part-rail-locked = { $p0 } is { $p1 } mm wider, and { $p2 } after it on {
 notice-part-unplaced = { $p1 } is taken off { $p0 }, and its placement out of the cabinet layout with it
 notice-module-part-gone = { $p1 } is taken off { $p0 }; { $p0 } took its PLC data from it and now takes them from its first part that has PLC data
 notice-page-moved = { $p0 }
+notice-page-to-section = { $p0 } moves to section { $p1 } as { $p2 }
+notice-page-to-front = { $p0 } moves to the front matter as { $p1 }
+notice-section-moved = { $p0 }
+notice-section-place = { $p0 } ({ $p1 }–{ $p2 })
 notice-section-made = section { $p0 } { $p1 } (folios { $p2 } to { $p3 }) is made for it
 notice-section-made-untitled = section { $p0 } (folios { $p1 } to { $p2 }) is made for it
 # A change from one value to another, inside a notice: the window draws the two sides apart.

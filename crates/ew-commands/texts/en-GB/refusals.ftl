@@ -913,11 +913,21 @@ refusal-page-grid-out-of-range = an item of page { $p0 } would leave the drawabl
 # page.reorder.
 refusal-page-reorder-twice = { $p0 } is listed twice
 refusal-page-reorder-no-section = no section { $p0 }
-refusal-page-reorder-other-section = page { $p0 } is in another section; pages are reordered within their own section
 refusal-page-reorder-too-many = at most 1000 pages may be moved at once
 refusal-page-reorder-before-and-section = give either before or section, not both
 refusal-page-reorder-before-moved = the page to put the pages before is one of the moved pages; name a page that stays
 refusal-page-reorder-unchanged = the pages are already in this order
+refusal-page-reorder-range-full = Section { $p0 } ends at { $p1 } and its last page is { $p2 }. Widen its range (Edit section…) first.
+# section.reorder.
+refusal-section-reorder-none = name at least one section
+refusal-section-reorder-gone = the section is not in the project
+refusal-section-reorder-twice = section { $p0 } is listed twice
+refusal-section-reorder-before-moved = the section to put the sections before is one of the moved sections; name a section that stays
+refusal-section-reorder-unchanged = the sections are already in this order
+refusal-section-reorder-range = { $p0 } cannot take the range { $p1 }–{ $p2 }: its page { $p3 } is { $p4 } folios after its first, and that range holds { $p5 }. Renumber its pages first (Page ▸ Renumber pages…).
+refusal-words-section-numbered = Section { $p0 } “{ $p1 }”
+refusal-words-section-titled = Section “{ $p0 }”
+refusal-words-section-number = Section { $p0 }
 # library.embed and library.update.
 refusal-library-embed-held = the project holds { $p0 } already; take another version of it with update from library
 refusal-library-update-cp-twice = two updated copies map CP { $p0 } of function { $p1 } differently ({ $p2 } and { $p3 })
@@ -1080,6 +1090,8 @@ refusal-section-range-order = `folio_range` starts after it ends; give first <= 
 refusal-section-number-used = section number { $p0 } already exists; choose another number
 refusal-section-range-overlap = folio range { $p0 }-{ $p1 } overlaps section { $p2 } ({ $p3 }-{ $p4 }); choose a free range
 refusal-section-range-leaves-page = folio range { $p0 }-{ $p1 } leaves page { $p2 } of section { $p3 } outside it; choose a range that holds the section's pages
+refusal-section-range-below-earlier = section { $p0 }'s folio range { $p1 }-{ $p2 } lies before the range of section { $p3 } ({ $p4 }-{ $p5 }), which comes before it; ranges stand in the sections' order: choose a range after { $p5 }, or move the section in Pages
+refusal-section-range-above-later = section { $p0 }'s folio range { $p1 }-{ $p2 } lies after the range of section { $p3 } ({ $p4 }-{ $p5 }), which comes after it; ranges stand in the sections' order: choose a range before { $p4 }, or move the section in Pages
 refusal-report-block-form-version = the project holds another version of this form; take the new one with update from library
 refusal-report-block-first-folio = a page-oriented report block needs `first_folio`; give one or embed it
 refusal-report-block-layout-page = only a legend list (`enclosure_legend`, not embedded) follows a layout page, and the page must be a panel layout page

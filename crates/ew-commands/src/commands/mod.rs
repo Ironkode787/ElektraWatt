@@ -66,6 +66,7 @@ mod plc;
 mod plc_exchange;
 mod renumber;
 mod revision;
+mod section_order;
 mod settings;
 mod structure;
 pub(crate) mod structure_box;
@@ -156,6 +157,7 @@ commands! {
     structure::MergeStructureNodes,
     structure::DeleteStructureNode,
     structure::CreateSection,
+    section_order::ReorderSections,
     structure::CreateReportBlock,
     structure::CreateExternalRef,
     structure::MarkSupplyIn,

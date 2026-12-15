@@ -572,26 +572,26 @@ fn reorder_to_the_section_end() {
 fn reorder_moves_labelled_keys_as_whole_keys() {
     let mut e = engine(mini_model());
     let sec = typed(
-        e.execute(&section_cmd(2, 1, 99))
+        e.execute(&section_cmd(2, 200, 299))
             .unwrap()
             .outcome
             .primary
             .unwrap(),
     );
-    let p5 = new_page(&mut e, &CreatePage::at(Some(sec), 5));
-    let p51 = new_page(&mut e, &labelled(Some(sec), 5, "5.1"));
-    let p6 = new_page(&mut e, &CreatePage::at(Some(sec), 6));
+    let p5 = new_page(&mut e, &CreatePage::at(Some(sec), 205));
+    let p51 = new_page(&mut e, &labelled(Some(sec), 205, "205.1"));
+    let p6 = new_page(&mut e, &CreatePage::at(Some(sec), 206));
     let r = bulk(&mut e, &reorder(&[p6], Some(p5), None)).unwrap();
-    assert_eq!(folio_of(&e, p6), (Some(sec), 5, None));
-    assert_eq!(folio_of(&e, p5), (Some(sec), 5, Some("5.1".into())));
-    assert_eq!(folio_of(&e, p51), (Some(sec), 6, None));
+    assert_eq!(folio_of(&e, p6), (Some(sec), 205, None));
+    assert_eq!(folio_of(&e, p5), (Some(sec), 205, Some("205.1".into())));
+    assert_eq!(folio_of(&e, p51), (Some(sec), 206, None));
     assert_eq!(
         r.outcome
             .notices
             .iter()
             .map(ew_l10n::Text::english)
             .collect::<Vec<_>>(),
-        ["6 → 5", "5 → 5.1", "5.1 → 6"]
+        ["206 → 205", "205 → 205.1", "205.1 → 206"]
     );
 }
 
@@ -623,10 +623,14 @@ fn reorder_front_matter() {
             .collect::<Vec<_>>(),
         ["11 → 10", "10 → 11"]
     );
-    // A page of a section is not front matter.
-    let (path, message) = reorder_error(bulk(&mut e, &reorder(&[PAGE_101], None, None)));
-    assert_eq!(path, "/pages/0");
-    assert!(message.starts_with("page 101 is in another section"), "{message}");
+    // A page of a section comes into the front matter after its last page; its section keeps a gap.
+    let r = bulk(&mut e, &reorder(&[PAGE_101], None, None)).unwrap();
+    assert_eq!(folio_of(&e, PAGE_101), (None, 12, None));
+    assert_eq!(folio_of(&e, PAGE_102), (Some(SEC1), 102, None));
+    assert_eq!(
+        r.outcome.notices.iter().map(ew_l10n::Text::english).collect::<Vec<_>>(),
+        ["101 moves to the front matter as 12"]
+    );
 }
 
 #[test]
@@ -708,8 +712,16 @@ fn reorder_refusals() {
     }
 }
 
+/// The English notices of a receipt.
+fn notices(r: &Receipt) -> Vec<String> {
+    r.outcome.notices.iter().map(ew_l10n::Text::english).collect()
+}
+
+/// Pages that come from another section take new folios after the target's last page (an empty section's first free
+/// folio, past its divider); the section they leave keeps the numbers of the pages that stay. Before a page of the
+/// target, its places shift by one and one folio is added after its last. One undo restores every folio.
 #[test]
-fn reorder_rejects_a_page_of_another_section() {
+fn reorder_into_another_section_adds_folios_after_its_last() {
     let mut e = engine(mini_model());
     let sec = typed(
         e.execute(&section_cmd(2, 200, 299))
@@ -718,13 +730,52 @@ fn reorder_rejects_a_page_of_another_section() {
             .primary
             .unwrap(),
     );
-    let other = new_page(&mut e, &CreatePage::at(Some(sec), 210));
-    let (path, message) = reorder_error(bulk(&mut e, &reorder(&[PAGE_102, PAGE_101], Some(other), None)));
-    assert_eq!(path, "/pages/0");
+    let p150 = new_page(&mut e, &CreatePage::at(Some(SEC1), 150));
+    let before = lines(e.model());
+    let r = bulk(&mut e, &reorder(&[PAGE_101], None, Some(sec))).unwrap();
+    assert_eq!(folio_of(&e, PAGE_101), (Some(sec), 201, None));
+    assert_eq!(folio_of(&e, PAGE_102), (Some(SEC1), 102, None), "a gap at 101");
+    assert_eq!(notices(&r), ["101 moves to section 2 as 201"]);
+    bulk(&mut e, &reorder(&[PAGE_102], None, Some(sec))).unwrap();
+    assert_eq!(folio_of(&e, PAGE_102), (Some(sec), 202, None));
+    let r = bulk(&mut e, &reorder(&[p150], Some(PAGE_101), None)).unwrap();
     assert_eq!(
-        message,
-        "page 102 is in another section; pages are reordered within their own section"
+        [p150, PAGE_101, PAGE_102].map(|p| folio_of(&e, p).1),
+        [201, 202, 203]
     );
+    assert_eq!(
+        notices(&r),
+        ["150 moves to section 2 as 201", "201 → 202", "202 → 203"]
+    );
+    for _ in 0..3 {
+        e.undo(&ew_commands::Origin::Gui).unwrap();
+    }
+    assert_eq!(lines(e.model()), before);
+}
+
+/// A page that comes into a section skips the folios its lists generate, and one past the end of the section's range
+/// is refused in words, nothing changed.
+#[test]
+fn reorder_into_a_section_skips_its_lists_and_stops_at_its_range() {
+    let mut e = engine(mini_model());
+    let sec = typed(
+        e.execute(&section_cmd(2, 200, 202))
+            .unwrap()
+            .outcome
+            .primary
+            .unwrap(),
+    );
+    let mut list = block(Some(201));
+    list.section = Some(sec);
+    bulk(&mut e, &list).expect("a list at 201");
+    bulk(&mut e, &reorder(&[PAGE_101], None, Some(sec))).unwrap();
+    assert_eq!(folio_of(&e, PAGE_101), (Some(sec), 202, None));
+    let before = lines(e.model());
+    assert_eq!(
+        reason(bulk(&mut e, &reorder(&[PAGE_102], None, Some(sec)))),
+        "Section 2 ends at 202 and its last page is 202. Widen its range (Edit section…) first."
+    );
+    assert_eq!(lines(e.model()), before);
 }
 
 // ---------------------------------------------------------------------------------------------------------
