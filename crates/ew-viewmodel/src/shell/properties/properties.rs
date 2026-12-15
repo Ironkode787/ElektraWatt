@@ -761,15 +761,15 @@ impl Area<State> {
         Outcome::Done
     }
 
-    /// `props.focus` (E, Alt+Enter on the canvas): the pane gets the focus (shown first when closed).
+    /// `props.focus` (E, Alt+Enter on the canvas): the pane gets the focus (shown first when closed, its column brought
+    /// back when it is collapsed to its rail: the keys follow only a pane on show, doc 16 §4.4).
     pub(crate) fn act_props_focus(&mut self) -> Outcome {
-        if !self
-            .panes
-            .layout
-            .panes()
-            .contains(&crate::layout::PaneKind::Properties)
-        {
+        use crate::layout::PaneKind;
+        if !self.panes.layout.panes().contains(&PaneKind::Properties) {
             let _ = self.act_props_show(&Map::new());
+        }
+        if !self.panes.layout.shown_panes(self.chrome.rail_collapsed).contains(&PaneKind::Properties) {
+            self.chrome.rail_collapsed = false;
         }
         self.focus = Some(Focus::Properties);
         Outcome::Done

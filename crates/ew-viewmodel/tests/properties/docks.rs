@@ -438,6 +438,19 @@ fn the_keys_follow_the_pane_on_show_whichever_way_one_leaves() {
     assert!(!shell.preview_shown(), "and no card asks to delete one");
 }
 
+/// E (`props.focus`) with the left column collapsed to its rail brings the column back, so Properties, below Pages in
+/// it, shows and has the keys; it left the column collapsed and the keys with the page.
+#[test]
+fn e_brings_a_collapsed_column_back_with_properties() {
+    let tmp = Tmp::new("docks-e-collapsed");
+    let mut shell = tmp.sample_in(Mode::Headless, true, "102");
+    done(&mut shell, "rail.entry", json!({"n": 1}));
+    assert!(shell.rail_collapsed());
+    done(&mut shell, "props.focus", json!({}));
+    assert!(!shell.rail_collapsed());
+    assert_eq!(shell.key_focus(), Some(Focus::Properties));
+}
+
 /// `ui.focus {area: history}` while the panel is shown, and F6 reaches it.
 #[test]
 fn the_history_focus() {
