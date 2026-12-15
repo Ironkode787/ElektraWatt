@@ -373,11 +373,7 @@ fn audit_replace(
     let said_moves: BTreeMap<String, i128> = (plan.moves.iter())
         .map(|(d, by)| (before.tags[d].clone(), *by))
         .collect();
-    a.says(
-        format!("what moves: {said_moves:?}"),
-        said_moves == moved,
-        &moved,
-    );
+    a.says(format!("what moves: {said_moves:?}"), said_moves == moved, &moved);
     let said_leave: BTreeSet<String> = plan.leaving.iter().map(|d| before.tags[d].clone()).collect();
     a.says(
         format!("what leaves its place: {said_leave:?}"),
@@ -1559,7 +1555,12 @@ fn outlines_902(s: &Session) -> Vec<ew_units::Rect> {
         .expect("folio 902");
     let list = std::sync::Arc::clone(&ew_api::output::page_layer(&q, page, ew_dl::Layer::Surface).list);
     (list.items.iter())
-        .filter_map(|i| ew_dl::DisplayList { items: vec![i.clone()] }.bounds())
+        .filter_map(|i| {
+            ew_dl::DisplayList {
+                items: vec![i.clone()],
+            }
+            .bounds()
+        })
         .collect()
 }
 
@@ -1583,17 +1584,26 @@ fn a_cabinet_part_saved_with_other_sizes_leaves_the_cabinet_and_says_so() {
     let larger = crate::enclosure_set_part::cabinet(&mut s, "OWN-CAB-L", (800, 1000, 300), (760, 960));
     audits.push(audit_enclosure(&mut s, "a larger cabinet of his own", larger));
     let set = cabinet_sizes(&s);
-    assert!(outlines_902(&s).contains(&on_902(&s, (760, 960))), "the plate as set");
+    assert!(
+        outlines_902(&s).contains(&on_902(&s, (760, 960))),
+        "the plate as set"
+    );
     for (case, number, sizes) in [
         (
             "its plate's part smaller",
             "OWN-CAB-L-MP",
-            [("sections.mounting_plate.width", "360"), ("sections.mounting_plate.height", "460")],
+            [
+                ("sections.mounting_plate.width", "360"),
+                ("sections.mounting_plate.height", "460"),
+            ],
         ),
         (
             "its cabinet's part smaller",
             "OWN-CAB-L",
-            [("sections.enclosure.width", "400"), ("sections.enclosure.height", "500")],
+            [
+                ("sections.enclosure.width", "400"),
+                ("sections.enclosure.height", "500"),
+            ],
         ),
     ] {
         let mut sheet = s.part_draft(held(&s, number)).expect("its sheet");
@@ -1622,9 +1632,20 @@ fn a_cabinet_part_saved_with_other_sizes_leaves_the_cabinet_and_says_so() {
             "{case}: the plate's page draws the plate it has"
         );
     }
-    audits.push(audit_enclosure(&mut s, "the same cabinet, its sizes changed", larger));
-    assert_ne!(cabinet_sizes(&s), set, "Change its cabinet… gives it the new sizes");
-    assert!(outlines_902(&s).contains(&on_902(&s, (360, 460))), "the plate as set now");
+    audits.push(audit_enclosure(
+        &mut s,
+        "the same cabinet, its sizes changed",
+        larger,
+    ));
+    assert_ne!(
+        cabinet_sizes(&s),
+        set,
+        "Change its cabinet… gives it the new sizes"
+    );
+    assert!(
+        outlines_902(&s).contains(&on_902(&s, (360, 460))),
+        "the plate as set now"
+    );
     verdict(audits);
 }
 
