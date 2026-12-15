@@ -426,15 +426,8 @@ impl Command for AssignPart {
                 }
             }
         }
-        // A strip whose terminal the change widened pushes as a growing strip does.
-        let strips: BTreeSet<Id<Device>> = self
-            .devices
-            .iter()
-            .filter_map(|d| tx.get::<Device>(*d)?.aspects.terminal.as_ref().map(|t| t.strip))
-            .collect();
-        for strip in &strips {
-            crate::commands::layout::push_after_growth(tx, *strip)?;
-        }
+        // A strip whose terminal the change widened pushes as a growing strip does: the normaliser `part_placements`
+        // pushes it, as after any change of a device's parts.
         // A device's bus symbol drawn by another part: its bus lines follow its sockets, and a line at a socket the new
         // part has not is said.
         let lost = crate::commands::box_follow::follow_bus_symbols_of(tx, &self.devices)?.lost;
