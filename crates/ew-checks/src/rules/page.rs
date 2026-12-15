@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! EW-CORE rules of pages, report blocks and texts (doc 15 §4.2): EW-CORE-021, -022, -025, -026 and -027
-//! (folios, the table of contents, report coverage and lists past their section, doc 09 §3.1 and §7),EW-CORE-061, -063 and -071 (text
-//! heights, unstyled text sizes and graphic lines on connection points), and the layout rules EW-CORE-067 to -070
-//! and -072 to -077, whose findings the session joins from the one measure (docs/design/06a-drafting.md §1.2).
+//! (folios, the table of contents, report coverage and lists past their section, doc 09 §3.1 and §7), EW-CORE-061,
+//! -063 and -071 (text heights, unstyled text sizes and graphic lines on connection points), and the layout rules
+//! EW-CORE-067 to -070 and -072 to -077, whose findings the session joins from the one measure
+//! (docs/design/06a-drafting.md §1.2).
 //!
 //! # Determinism
 //!
