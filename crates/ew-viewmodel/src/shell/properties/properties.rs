@@ -768,7 +768,12 @@ impl Area<State> {
         if !self.panes.layout.panes().contains(&PaneKind::Properties) {
             let _ = self.act_props_show(&Map::new());
         }
-        if !self.panes.layout.shown_panes(self.chrome.rail_collapsed).contains(&PaneKind::Properties) {
+        if !self
+            .panes
+            .layout
+            .shown_panes(self.chrome.rail_collapsed)
+            .contains(&PaneKind::Properties)
+        {
             self.chrome.rail_collapsed = false;
         }
         self.focus = Some(Focus::Properties);

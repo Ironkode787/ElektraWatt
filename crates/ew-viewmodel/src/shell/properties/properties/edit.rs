@@ -903,7 +903,10 @@ impl Area<State> {
                 Some(ew_api::FormatIssue::NotDesignation { sample }) => {
                     strings::format(key!("numbering-format-refused-tags"), &[label, format, &sample])
                 }
-                _ => strings::format(key!("numbering-format-refused"), &[label, format, strings::text(why)]),
+                _ => strings::format(
+                    key!("numbering-format-refused"),
+                    &[label, format, strings::text(why)],
+                ),
             };
             return self.form_failed(ACTION, words);
         }
