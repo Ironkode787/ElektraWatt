@@ -451,6 +451,26 @@ fn e_brings_a_collapsed_column_back_with_properties() {
     assert_eq!(shell.key_focus(), Some(Focus::Properties));
 }
 
+/// The column collapsed and brought back by its own entry (Ctrl+1 twice) comes back as it was: the Devices view it
+/// held stays; it came back as Pages.
+#[test]
+fn the_column_comes_back_as_it_was() {
+    let tmp = Tmp::new("docks-column-back");
+    let mut shell = tmp.sample_in(Mode::Headless, true, "102");
+    let devices = PaneKind::Navigator(NavKind::Devices);
+    done(&mut shell, "rail.show", json!({"pane": "devices"}));
+    assert!(shell.layout().shown_panes(false).contains(&devices));
+    done(&mut shell, "rail.entry", json!({"n": 1}));
+    assert!(shell.rail_collapsed());
+    done(&mut shell, "rail.entry", json!({"n": 1}));
+    assert!(!shell.rail_collapsed());
+    assert!(
+        shell.layout().shown_panes(false).contains(&devices),
+        "{}",
+        shell.layout().describe()
+    );
+}
+
 /// `ui.focus {area: history}` while the panel is shown, and F6 reaches it.
 #[test]
 fn the_history_focus() {

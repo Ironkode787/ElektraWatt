@@ -1623,9 +1623,13 @@ impl Frame {
             self.chrome.rail_collapsed = true;
             return Outcome::Done;
         }
-        // The collapsed column brought back by its own entry is a toggle (doc 16 §4.4): the keyboard stays where it
-        // is. Another entry, or the segmented control, names the pane it shows, which takes the keyboard.
-        let back = same_entry && self.chrome.rail_collapsed;
+        // The collapsed column brought back by its own entry is a toggle (doc 16 §4.4): it comes back as it was (the
+        // Devices view it held stays), and the keyboard stays where it is. Another entry, or the segmented control,
+        // names the pane it shows, which takes the keyboard.
+        if same_entry && entry_word && self.chrome.rail_collapsed {
+            self.chrome.rail_collapsed = false;
+            return Outcome::Done;
+        }
         self.chrome.rail_collapsed = false;
         let kind = match pane {
             PaneKind::Navigator(k) => k,
@@ -1637,9 +1641,7 @@ impl Frame {
         }
         layout = layout.showing(pane);
         self.replace_layout(layout);
-        if !back {
-            self.focus = Some(Focus::Navigator(kind));
-        }
+        self.focus = Some(Focus::Navigator(kind));
         Outcome::Done
     }
 }
