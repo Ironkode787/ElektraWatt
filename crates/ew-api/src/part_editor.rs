@@ -582,7 +582,8 @@ pub struct PartEditPlan {
     /// Where the rail cannot make room, by how much the part is wider and why (the command's own notice): a fault the
     /// layout check then reports.
     pub rail: Vec<crate::Text>,
-    /// Whether something on the layout moves, leaves its place or does not fit.
+    /// Whether something on the layout moves, leaves its place or does not fit, or a cabinet stays apart from its
+    /// part's new section (doc 12 §2.8).
     pub moves: bool,
     /// Why the project refuses the correction, found by the preview before anything is done (a pin that goes while a
     /// wire is on it); the lists read from the preview are then empty ([`crate::UpdatePlan::refused`]).

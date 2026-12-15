@@ -253,7 +253,8 @@ pub struct UpdatePlan {
     pub cabinet: Vec<crate::Text>,
     /// Where the rail cannot make room ([`crate::PartEditPlan::rail`]).
     pub rail: Vec<crate::Text>,
-    /// Whether something on the layout moves, leaves its place or does not fit.
+    /// Whether something on the layout moves, leaves its place or does not fit, or a cabinet stays apart from its
+    /// part's new section (doc 12 §2.8).
     pub moves: bool,
     /// Why the project refuses the change, found by the preview before anything is written (a pin that goes while a
     /// wire is on it and no pin takes its place); the lists read from the preview are then empty. Save's question

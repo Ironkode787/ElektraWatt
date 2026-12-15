@@ -315,6 +315,9 @@ and a fourth after the first where a size or a mounting changes:
 - **On the layout:** as Replace says it (§5.11): what moves on the rails of the devices that use it, as their main
   part or as an added part placed by itself (a terminal's strip among them, which grows by it) and by how much, what
   leaves its place, and, marked, where the rail cannot make room. The devices follow as a replaced part's do (doc 12 §3.5), whether the part changed by Save or by Update;
+  a cabinet whose own part or whose plate's part gets other sizes stays as it is, which it says ("-UC1 stays as it is:
+  a cabinet keeps the sizes it was set with. Change its cabinet… gives it what its part gives now"), and Save asks
+  first ([12-placement-pages](12-placement-pages.md) §2.8);
 - **The part:** what is written to My parts, every part by its number, the parts kept in My parts with it (§3.1),
   and that another project that holds it keeps its copy until it is opened there and says Update;
 - **On the lists:** the lines of the parts list that change, or that none does.

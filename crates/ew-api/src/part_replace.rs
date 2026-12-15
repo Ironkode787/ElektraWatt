@@ -12,7 +12,7 @@ use std::collections::BTreeSet;
 use ew_commands::commands::{AssignPart, OnRail};
 use ew_derive::layout::{CabinetWire, RouteStatus, cabinet_wires, route_status};
 use ew_ids::Id;
-use ew_schema::{CarrierRef, Connection, Device, LayoutSpace, Placement};
+use ew_schema::{CarrierRef, Connection, Device, Enclosure, LayoutSpace, MountingSurface, Placement};
 
 use crate::part_offers::{PartPick, PartTarget};
 use crate::{AnyCommand, Session};
@@ -567,9 +567,10 @@ fn layout_changes(before: &ew_derive::Q, after: &ew_derive::Q, devices: &[ew_ids
 /// What a change of the part copies the `devices` use does in the cabinet (doc 07 §5.4), read from the preview its
 /// command makes, as Save's and Update's question say it beside Replace's: where the size or mounting of a part a
 /// device uses changes (its main part, an added part, a terminal's), what moves or leaves its place
-/// ([`layout_changes`], over the strips of the terminals among them too, which grow by them), then where the rail
-/// cannot make room (the command's own notices, `notices`); and whether anything on the layout moves, leaves its place
-/// or does not fit, for which Save asks first. Nothing where no part's size or mounting changes.
+/// ([`layout_changes`], over the strips of the terminals among them too, which grow by them), and each cabinet that
+/// stays as it is where its or its plate's part changes its section; then where the rail cannot make room (the
+/// command's own notices, `notices`); and whether anything on the layout moves, leaves its place, does not fit or
+/// stays apart from its part, for which Save asks first. Nothing where no part's size, mounting or section changes.
 pub(crate) fn cabinet_changes(
     before: &ew_derive::Q,
     after: &ew_derive::Q,
@@ -586,8 +587,33 @@ pub(crate) fn cabinet_changes(
                 .collect(),
         )
     };
+    // A cabinet keeps the sizes it was set with (doc 12 §2.8): where the cabinet or plate section of a part its device
+    // or its plate's device uses changes, it stays as it is, which the question says, with the way to the new sizes.
+    let sections = |q: &ew_derive::Q, d: Id<Device>| {
+        q.devices().get(d).map(|dev| {
+            (dev.parts.iter())
+                .map(|u| {
+                    let p = q.parts().get(u.part.copy)?;
+                    Some((p.item.sections.enclosure.clone(), p.item.sections.mounting_plate.clone()))
+                })
+                .collect::<Vec<_>>()
+        })
+    };
+    let resized: Vec<Id<Device>> = (devices.iter().copied())
+        .filter(|d| sections(before, *d) != sections(after, *d))
+        .collect();
+    let plates = before.table::<MountingSurface>();
+    let kept: Vec<crate::Text> = (before.table::<Enclosure>().iter())
+        .filter(|(id, e)| {
+            resized.contains(&e.device)
+                || (plates.iter())
+                    .any(|(_, s)| s.enclosure == *id && s.device.is_some_and(|d| resized.contains(&d)))
+        })
+        .map(|(_, e)| text!("part-cabinet-keeps", ew_derive::short_tag(before, e.device)))
+        .collect();
     if devices.iter().all(|d| mech(before, *d) == mech(after, *d)) {
-        return (Vec::new(), Vec::new(), false);
+        let changes = !kept.is_empty();
+        return (kept, Vec::new(), changes);
     }
     let mut ids: Vec<ew_ids::Uuid> = devices.iter().map(|d| d.as_uuid()).collect();
     ids.extend((devices.iter()).filter_map(|d| {
@@ -608,7 +634,7 @@ pub(crate) fn cabinet_changes(
         .collect();
     let layout = (layout.into_iter())
         .filter(|t| rail.is_empty() || t.key() != "replace-layout-same")
-        .collect();
-    let changes = !moves.is_empty() || !leaving.is_empty() || !rail.is_empty();
-    (layout, rail, changes)
+        .collect::<Vec<_>>();
+    let changes = !moves.is_empty() || !leaving.is_empty() || !rail.is_empty() || !kept.is_empty();
+    (layout.into_iter().chain(kept).collect(), rail, changes)
 }

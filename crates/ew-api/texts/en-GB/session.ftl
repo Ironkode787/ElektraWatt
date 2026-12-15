@@ -337,6 +337,7 @@ replace-leaves-rail = { $p0 } leaves its rail: it waits among the unplaced devic
 replace-keeps-face = { $p0 } keeps its place on { $p1 }.
 replace-leaves-face = { $p0 } leaves { $p1 }: it waits among the unplaced devices.
 replace-layout-same = Nothing on the layout moves.
+part-cabinet-keeps = { $p0 } stays as it is: a cabinet keeps the sizes it was set with. Change its cabinet… gives it what its part gives now.
 replace-ways-stale = { $count ->
         [one] The way of 1 wire no longer holds where items move: Route gives it a new one.
        *[many] The ways of { $n } wires no longer hold where items move: Route gives them new ones.

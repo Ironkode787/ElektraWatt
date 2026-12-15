@@ -173,8 +173,7 @@ fn bounds(pts: &[Pt2]) -> Option<Rect> {
 }
 
 /// The surface's outlines (doc 12 §5.2). The plate's page: the enclosure's outer rectangle (its part's enclosure
-/// section, placed by the plate frame), the plate (its device's mounting-plate section, else the usable polygon's
-/// bounds) and the usable polygon. Any other surface's page: its sheet, its edge margin, a door's hinge and the caption
+/// section, placed by the plate frame), the plate (the usable polygon's bounds, its own size) and the usable polygon. Any other surface's page: its sheet, its edge margin, a door's hinge and the caption
 /// in the project's language (a plate is always seen from the front: its page has none). Both: the datum mark at the
 /// corner the holes are measured from.
 fn surface_outline(q: &Q, s: &MountingSurface) -> SurfaceOutline {
@@ -242,15 +241,9 @@ fn surface_outline(q: &Q, s: &MountingSurface) -> SurfaceOutline {
         let b = Pt2::new(Nm(w.0.checked_sub(tx.0)?), Nm(h.0.checked_sub(ty.0)?));
         Some((e.id, Rect::from_points(a, b)))
     });
-    let plate = s
-        .device
-        .and_then(|d| {
-            part_section(q, d, |p| {
-                let sec = p.sections.mounting_plate.as_ref()?;
-                Some(Rect::from_points(Pt2::ORIGIN, Pt2::new(sec.width?, sec.height?)))
-            })
-        })
-        .or_else(|| bounds(&s.usable));
+    // The plate by its own size, set from its part when the cabinet was set (doc 12 §2.8): a part saved since changes
+    // no plate of a project until Change its cabinet… gives it.
+    let plate = bounds(&s.usable);
     SurfaceOutline {
         surface: s.id,
         enclosure,

@@ -1290,14 +1290,16 @@ fn audit_part_change(s: &mut Session, preview: &str, case: &str, plan: &PartChan
     if let Some(d) = &plan.derived {
         derived_holds(&mut a, d, &before, &after);
     }
-    // The items of the layout that move or leave: said, and Save asks first.
+    // The items of the layout that move or leave, and a cabinet that stays apart from its part's new section: said,
+    // and Save asks first.
     let moved: Vec<&String> = (before.places.iter())
         .filter(|(p, place)| after.places.get(*p) != Some(*place))
         .map(|(_, (tag, ..))| tag)
         .collect();
+    let keeps = plan.layout.iter().any(|t| t.contains("stays as it is"));
     a.says(
         format!("on the layout {:?} (moves: {})", plan.layout, plan.moves),
-        moved.is_empty() != plan.moves && (!plan.moves || !plan.layout.is_empty()),
+        (!moved.is_empty() || keeps) == plan.moves && (!plan.moves || !plan.layout.is_empty()),
         &moved,
     );
     // Save that does not ask first changes nothing drawn or connected.
@@ -1535,6 +1537,94 @@ fn an_added_part_made_wider_says_what_moves_on_its_rail() {
             &part_change!(plan, None),
         ));
     }
+    verdict(audits);
+}
+
+/// The sizes of the sample's cabinet -UC1's surfaces, by kind, as they are stored.
+fn cabinet_sizes(s: &Session) -> Vec<String> {
+    let q = s.query();
+    let mut out: Vec<String> = (q.table::<ew_schema::MountingSurface>().iter())
+        .map(|(_, m)| format!("{:?} {:?}", m.kind, ew_derive::layout::sheet_size(m)))
+        .collect();
+    out.sort();
+    out
+}
+
+/// The outlines folio 902 draws (the plate's page of -UC1), each as its bounds on the page.
+fn outlines_902(s: &Session) -> Vec<ew_units::Rect> {
+    let q = s.query();
+    let page = (q.get::<ew_derive::PageOrder>(()).entries.iter())
+        .find(|e| e.folio == "902")
+        .map(|e| e.page)
+        .expect("folio 902");
+    let list = std::sync::Arc::clone(&ew_api::output::page_layer(&q, page, ew_dl::Layer::Surface).list);
+    (list.items.iter())
+        .filter_map(|i| ew_dl::DisplayList { items: vec![i.clone()] }.bounds())
+        .collect()
+}
+
+/// The rectangle (0, 0)–(`w`, `h`) mm of the plate's frame as folio 902 draws it.
+fn on_902(s: &Session, (w, h): (i64, i64)) -> ew_units::Rect {
+    let mm = |v: i64| ew_units::Nm(v * 1_000_000);
+    let r = ew_units::Rect::from_points(ew_units::Pt2::ORIGIN, ew_units::Pt2::new(mm(w), mm(h)));
+    (s.panel_tables("902").expect("902's view").projection)
+        .rect(r)
+        .expect("in range")
+}
+
+/// The sample's cabinet -UC1 given a cabinet of his own (800 × 1000 mm, its plate 760 × 960 mm), then the plate's part
+/// and the cabinet's part saved smaller: each Save says the cabinet stays as it is and asks first, the stored surfaces
+/// keep their sizes and the plate's page still draws the plate the cabinet has (760 × 960 mm, not the part's
+/// 360 × 460); Change its cabinet… then gives the cabinet the part's new sizes, as it gives any cabinet.
+#[test]
+fn a_cabinet_part_saved_with_other_sizes_leaves_the_cabinet_and_says_so() {
+    let mut audits = Vec::new();
+    let mut s = common::sample();
+    let larger = crate::enclosure_set_part::cabinet(&mut s, "OWN-CAB-L", (800, 1000, 300), (760, 960));
+    audits.push(audit_enclosure(&mut s, "a larger cabinet of his own", larger));
+    let set = cabinet_sizes(&s);
+    assert!(outlines_902(&s).contains(&on_902(&s, (760, 960))), "the plate as set");
+    for (case, number, sizes) in [
+        (
+            "its plate's part smaller",
+            "OWN-CAB-L-MP",
+            [("sections.mounting_plate.width", "360"), ("sections.mounting_plate.height", "460")],
+        ),
+        (
+            "its cabinet's part smaller",
+            "OWN-CAB-L",
+            [("sections.enclosure.width", "400"), ("sections.enclosure.height", "500")],
+        ),
+    ] {
+        let mut sheet = s.part_draft(held(&s, number)).expect("its sheet");
+        for (field, value) in sizes {
+            s.set_draft_field(&mut sheet, field, value)
+                .unwrap_or_else(|e| panic!("{field}: {e:?}"));
+        }
+        let plan = s.part_edit_plan(&sheet).expect("a plan");
+        let said: Vec<String> = plan.cabinet.iter().map(|t| t.english()).collect();
+        assert!(
+            said.iter().any(|t| t.starts_with("-UC1 stays as it is"))
+                && said.iter().any(|t| t.contains("Change its cabinet…"))
+                && plan.asks_first(),
+            "{case}: {said:?}"
+        );
+        audits.push(audit_part_change(
+            &mut s,
+            "Save of a part",
+            case,
+            &part_change!(plan, None),
+        ));
+        assert_eq!(cabinet_sizes(&s), set, "{case}: the surfaces keep their sizes");
+        let drawn = outlines_902(&s);
+        assert!(
+            drawn.contains(&on_902(&s, (760, 960))) && !drawn.contains(&on_902(&s, (360, 460))),
+            "{case}: the plate's page draws the plate it has"
+        );
+    }
+    audits.push(audit_enclosure(&mut s, "the same cabinet, its sizes changed", larger));
+    assert_ne!(cabinet_sizes(&s), set, "Change its cabinet… gives it the new sizes");
+    assert!(outlines_902(&s).contains(&on_902(&s, (360, 460))), "the plate as set now");
     verdict(audits);
 }
 
