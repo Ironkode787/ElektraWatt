@@ -1583,10 +1583,23 @@ impl Area<State> {
         }
         // Each length as a sheet shows one, two decimals at most, in the window's mark.
         let mm = |nm: i64| ew_api::output::mm_sheet(i128::from(nm), strings::LengthOf::Library.comma());
-        let text = strings::format(
-            key!("parts-box-too-wide"),
-            &[part.part_number.as_str(), &mm(width), &mm(area)],
-        );
+        // A card is drawn in shares, a page each (doc 10 §3.6): the toast says how.
+        let text = match open.sheet.wide_card(area) {
+            Some((boxes, most, _)) => strings::format(
+                key!("parts-box-too-wide-card"),
+                &[
+                    part.part_number.as_str(),
+                    &mm(width),
+                    &mm(area),
+                    &boxes.to_string(),
+                    &most.to_string(),
+                ],
+            ),
+            None => strings::format(
+                key!("parts-box-too-wide"),
+                &[part.part_number.as_str(), &mm(width), &mm(area)],
+            ),
+        };
         self.notify(text, false);
     }
 

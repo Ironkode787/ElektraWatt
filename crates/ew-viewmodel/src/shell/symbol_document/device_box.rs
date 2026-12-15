@@ -7,7 +7,7 @@
 //! give back to it, so a pin dragged is its row changed; nothing is saved until the part is (its Save's card names
 //! the boxes it draws anew).
 
-use super::{Outline, OutlineGroup, RowValue, Sheet, SheetRow, SymbolEditor, Todo, role_words, words};
+use super::{Outline, OutlineGroup, RowValue, Sheet, SheetRow, SymbolEditor, Todo, role_words, trim_mm, words};
 use crate::{key, strings};
 use ew_api::PartSheet;
 use ew_api::part_box::{BoxSteps, Dir4, EDIT_STEP, PinsFrom};
@@ -70,6 +70,9 @@ pub struct DeviceBox {
     /// The pin table's order held while the same pins are edited (a pin given another edge jumped to that
     /// edge's rows under the pointer): the selection it was taken for and the pins in that order.
     held: Option<(Vec<u16>, Vec<u16>)>,
+    /// The width of the widest drawing area of the project's schematic pages in nanometres, which a card's box is
+    /// compared with ([`Self::too_wide`]); `None` without such a page.
+    pub(in crate::shell) area: Option<i64>,
 }
 
 impl DeviceBox {
@@ -83,7 +86,20 @@ impl DeviceBox {
             revision: 0,
             error: None,
             held: None,
+            area: None,
         }
+    }
+
+    /// A card's box wider than the drawing area of the project's pages (doc 10 §3.6), in a sentence under the box: how
+    /// a page draws it then, and the width a drawing area needs to hold it as arranged. `None` for a box that fits.
+    pub fn too_wide(&self) -> Option<String> {
+        let area = self.area?;
+        let (boxes, most, width) = self.draft.wide_card(area)?;
+        let mm = |nm: i64| strings::mm_number(&trim_mm(nm as f64 / 1e6), strings::LengthOf::Library);
+        Some(strings::format(
+            key!("box-card-too-wide"),
+            &[&mm(area), &boxes.to_string(), &most.to_string(), &mm(width)],
+        ))
     }
 
     /// Whether the box has changes that are not saved.

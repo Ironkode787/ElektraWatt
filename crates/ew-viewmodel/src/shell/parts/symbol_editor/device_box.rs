@@ -21,6 +21,37 @@ fn side_of(word: &str) -> Option<Dir4> {
     SIDES.iter().find(|(w, ..)| *w == word).map(|(_, d, _)| d.clone())
 }
 
+/// The marked pins of box `b` moved with pin `idx` in one step of its history (doc 07 §5.6): dragged along its own edge
+/// to `at` millimetres, each marked pin goes as far along its edge; else every marked pin goes onto the edge `side`, in
+/// the pin table's order, packed from its first corner ([`PartSheet::move_pins`]).
+fn group_move(b: &mut DeviceBox, idx: u16, side: Dir4, at: Option<f64>) {
+    let order: Vec<u16> = (b.pin_table().iter())
+        .map(|l| l.idx)
+        .filter(|i| b.selection.contains(i))
+        .collect();
+    let steps = b.steps();
+    let own = steps.pins.iter().find(|q| q.0 == idx).map(|q| (q.1.clone(), q.2));
+    let to = at.map(|mm| ((mm * 1e6) / EDIT_STEP as f64).round() as i64);
+    match (own, to) {
+        (Some((old, from)), Some(to)) if old == side => {
+            let delta = to - from;
+            let mut moved: Vec<(u16, Dir4, i64)> = (steps.pins.into_iter())
+                .filter(|q| order.contains(&q.0))
+                .collect();
+            // The farthest first, so that none takes the place of one of them that moves next.
+            moved.sort_by_key(|q| if delta > 0 { -q.2 } else { q.2 });
+            b.edit(|d| {
+                for (i, s, a) in moved {
+                    d.place_pin(i, s, (a + delta) * EDIT_STEP);
+                }
+            });
+        }
+        _ => {
+            b.edit(|d| d.move_pins(&order, side));
+        }
+    }
+}
+
 fn outcome_words(out: Outcome) -> Result<(), Why> {
     match out {
         Outcome::Done => Ok(()),
@@ -59,6 +90,7 @@ impl Area<State> {
             return Outcome::refused(key!("reason-part-not-yours"));
         }
         let draft = open.sheet.clone();
+        let area = self.parts_session().and_then(|s| s.widest_drawing_area());
         if self.symbol_editor.is_none() {
             // A drawing holds the box; nothing of a symbol is in hand under it.
             let Ok(blank) = ew_api::symbols::SymbolDraft::new("", strings::text(key!("symbol-untitled")))
@@ -72,7 +104,9 @@ impl Area<State> {
         if let Some(editor) = &mut self.symbol_editor {
             editor.shown = true;
             editor.generation = generation;
-            editor.device_box = Some(DeviceBox::new(draft));
+            let mut b = DeviceBox::new(draft);
+            b.area = area;
+            editor.device_box = Some(b);
         }
         self.enter_place();
         Outcome::Done
@@ -135,6 +169,24 @@ impl Area<State> {
             .symbol_editor
             .as_ref()
             .is_some_and(|e| e.device_box.is_some());
+        // Many pins marked: an edge chosen on a marked row, or a marked pin dragged, moves them all in one step.
+        if in_box
+            && text("name").is_none()
+            && text("role").is_none()
+            && let (Some(word), Some(idx)) = (text("side"), index("pin"))
+            && let Some(b) = self.symbol_editor.as_mut().and_then(|e| e.device_box.as_mut())
+            && b.selection.len() > 1
+            && b.selection.contains(&idx)
+            && b.places_pins()
+        {
+            let Some(side) = side_of(word) else {
+                return Outcome::Failed {
+                    message: strings::render(&why(key!("box-side-invalid"), &[])),
+                };
+            };
+            group_move(b, idx, side, p.get("at").and_then(Value::as_f64));
+            return Outcome::Done;
+        }
         let Some(draft) = self.pin_draft() else {
             return Outcome::refused(key!("reason-no-part-open"));
         };

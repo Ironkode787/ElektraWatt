@@ -167,6 +167,16 @@ fn a_card_whose_own_box_is_wider_than_the_page_is_drawn_in_shares() {
         "part.pin",
         json!({"pin": first.0, "side": "left", "at": 8}),
     );
+    // Arrange says under the box how a page draws it, and the width it needs.
+    let wide = s
+        .symbol_editor()
+        .and_then(|e| e.device_box())
+        .and_then(|b| b.too_wide())
+        .unwrap_or_default();
+    assert!(
+        wide.contains("a page draws the card as 4 boxes of 8") && wide.contains("It stays as arranged on"),
+        "{wide}"
+    );
     done(&mut s, "parts.save", json!({}));
     done(&mut s, "parts.save", json!({}));
     let saved = &s
@@ -203,4 +213,51 @@ fn a_card_whose_own_box_is_wider_than_the_page_is_drawn_in_shares() {
         .expect("the card's box");
     let up = b.cps.iter().filter(|c| c.2 == Dir::Up).count();
     assert_eq!(up, 8, "the first share of eight here: {b:?}");
+}
+
+/// Many pins at once in Arrange (doc 07 §5.6): sixteen marked pins of a card given the bottom edge on one marked row
+/// move together, in the pin table's order, packed at the card's pitch from the edge's first corner, in one step;
+/// Undo puts them back.
+#[test]
+fn marked_pins_move_to_an_edge_together_in_one_step() {
+    let tmp = Tmp::new("device-box-card-many");
+    let mut s = new_project(&tmp);
+    done(&mut s, "parts.new", json!({"start": "module"}));
+    for (field, value) in [
+        ("manufacturer", "Example"),
+        ("part_number", "DI-32"),
+        ("plc.kind", "di"),
+        ("plc.count", "32"),
+        ("plc.pin_of", "{n+1}"),
+    ] {
+        done(&mut s, "parts.field", json!({"field": field, "value": value}));
+    }
+    done(&mut s, "parts.save", json!({}));
+    done(&mut s, "parts.draw", json!({"what": "box"}));
+    let before = pins(&s);
+    let marked: Vec<u16> = before.iter().take(16).map(|p| p.0).collect();
+    done(&mut s, "part.box_select", json!({"pins": marked}));
+    done(
+        &mut s,
+        "part.pin",
+        json!({"pin": marked[3], "side": "bottom"}),
+    );
+    let table = s
+        .symbol_editor()
+        .and_then(|e| e.device_box())
+        .expect("the device box")
+        .pin_table();
+    let bottom: Vec<(u16, i64)> = (table.iter())
+        .filter(|l| side_word(&l.side) == "bottom")
+        .map(|l| (l.idx, l.at))
+        .collect();
+    let order: Vec<u16> = bottom.iter().map(|(i, _)| *i).collect();
+    assert_eq!(order, marked, "every marked pin on the bottom edge, in the table's order");
+    let gaps: Vec<i64> = bottom.windows(2).map(|w| w[1].1 - w[0].1).collect();
+    assert!(
+        gaps.iter().all(|g| *g == gaps[0]) && bottom[0].1 < gaps[0],
+        "packed at one pitch from the corner: {bottom:?}"
+    );
+    done(&mut s, "edit.undo", json!({}));
+    assert_eq!(pins(&s), before, "one undo puts them back");
 }

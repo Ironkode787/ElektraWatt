@@ -446,6 +446,67 @@ impl PartSheet {
         Some(crate::output::card_pins(&plc, pairs))
     }
 
+    /// A PLC card whose box as it will be drawn is wider than a drawing area `area` nanometres wide (doc 10 §3.6): how
+    /// many boxes a page draws its first row as, each on a page of its own, the most channel pins one of them takes,
+    /// and the box's width in nanometres. `None` for a box that fits and a part that is no card.
+    pub fn wide_card(&self, area: i64) -> Option<(usize, usize, i64)> {
+        let card = self.card_pins().filter(crate::output::CardPins::is_card)?;
+        let width = self.box_steps().w.saturating_mul(EDIT_STEP);
+        if width <= area {
+            return None;
+        }
+        let up = |s: &BoxSteps| s.pins.iter().any(|p| p.1 == Dir4::Up);
+        let boxes = card.boxes(area / EDIT_STEP);
+        let first = boxes.first().map(up)?;
+        let row: Vec<BoxSteps> = boxes.into_iter().take_while(|s| up(s) == first).collect();
+        let most = (row.iter())
+            .map(|s| s.pins.iter().filter(|p| p.1 != Dir4::Left).count())
+            .max()?;
+        Some((row.len(), most, width))
+    }
+
+    /// Moves the pins `pins` onto the edge `side` in the order given, packed from the edge's first corner at the pitch
+    /// of the box's pins (a card's channel pitch, else one step); the pins on that edge already that are not moved
+    /// follow them in their order. One edit of the layout (doc 07 §5.6, many pins at once). Whether any pin was the
+    /// part's.
+    pub fn move_pins(&mut self, pins: &[u16], side: Dir4) -> bool {
+        use crate::drafting::consts::{CARD_PIN_PITCH, TICKS_PER_STEP};
+        let pins: Vec<u16> = (pins.iter().copied())
+            .filter(|i| self.pins.iter().any(|p| p.idx == *i))
+            .collect();
+        if pins.is_empty() {
+            return false;
+        }
+        let pitch = if self.card_pins().is_some_and(|c| c.is_card()) {
+            i64::from(CARD_PIN_PITCH / TICKS_PER_STEP)
+        } else {
+            1
+        };
+        self.relayout(|b| {
+            let mut stay: Vec<(u16, i64)> = (b.pins.iter())
+                .filter(|p| p.1 == side && !pins.contains(&p.0))
+                .map(|p| (p.0, p.2))
+                .collect();
+            stay.sort_by_key(|(_, at)| *at);
+            let row: Vec<u16> = pins.iter().copied().chain(stay.into_iter().map(|(i, _)| i)).collect();
+            let first = ((pitch + 2) / 2).max(1);
+            let n = i64::try_from(row.len()).unwrap_or(1);
+            let need = 2 * first + (n - 1) * pitch;
+            if horizontal(&side) {
+                b.w = b.w.max(need);
+            } else {
+                b.h = b.h.max(need);
+            }
+            for (k, i) in (0_i64..).zip(&row) {
+                if let Some(pin) = b.pins.iter_mut().find(|p| p.0 == *i) {
+                    pin.1 = side.clone();
+                    pin.2 = first + k * pitch;
+                }
+            }
+        });
+        true
+    }
+
     /// Changes the layout with `change` and keeps what [`steps`] makes of it: every edit leaves a whole layout.
     fn relayout(&mut self, change: impl FnOnce(&mut BoxSteps)) {
         let mut b = self.box_steps();

@@ -736,6 +736,7 @@ box-the-box = The box
 box-size = Size
 box-size-value = { $p0 } × { $p1 } mm
 box-on-page = On a page of 4 mm grid: { $p0 } × { $p1 } steps
+box-card-too-wide = This box is wider than the drawing area of this project's pages ({ $p0 } mm): a page draws the card as { $p1 } boxes of { $p2 }, each on a page of its own. It stays as arranged on a drawing area of { $p3 } mm.
 box-add-pin = Add a pin
 box-add-pin-how = Adds a pin on the bottom edge; drag it to its place, or onto another edge
 box-pins-empty = No pins yet. Add pin puts the first one on the box.

@@ -433,6 +433,7 @@ parts-no-front = Give it a width and a height to see its front.
 parts-saved-mine = { $p0 } is saved in My parts.
 parts-saved-kept = Kept in My parts with it: { $p0 }.
 parts-box-too-wide = The box of { $p0 } is { $p1 } mm wide, wider than the drawing area of every schematic page of this project ({ $p2 } mm at the widest): no page holds it whole. Arrange… makes it narrower.
+parts-box-too-wide-card = The box of { $p0 } is { $p1 } mm wide, wider than the drawing area of every schematic page of this project ({ $p2 } mm at the widest): a page draws the card as { $p3 } boxes of { $p4 }, each on a page of its own. Arrange… makes the box narrower.
 parts-saved-project-refused = My parts holds { $p0 } now, but this project stays on its own copies: { $p1 }. Keep in my parts brings the project onto My parts' copies.
 reason-no-parts-place = Parts is not open.
 reason-no-part-open = No part is open in Parts.

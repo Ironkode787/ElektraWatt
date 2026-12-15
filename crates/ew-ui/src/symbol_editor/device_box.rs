@@ -34,6 +34,8 @@ pub(super) enum BoxGesture {
         top: bool,
         bottom: bool,
     },
+    /// A rubber band from the point `0`, which marks the pins inside it.
+    Band(Pos2),
 }
 
 /// One grid step of the box in millimetres.
@@ -106,12 +108,26 @@ impl EditorView {
         let from = b.pins_from();
         let placed = b.places_pins();
         let mods = ui.input(|i| i.modifiers);
-        let mode = if mods.shift {
-            "add"
-        } else if mods.command || mods.ctrl {
-            "toggle"
-        } else {
-            "replace"
+        // A row clicked marks its pin: with Shift the rows from the first marked one to it, with Ctrl it is turned on or
+        // off (doc 07 §5.6, many pins at once).
+        let mark = |idx: u16, events: &mut Vec<Event>| {
+            let anchor = b.selection.first().copied();
+            let params = if mods.shift
+                && let Some(from) = anchor.and_then(|a| table.iter().position(|l| l.idx == a))
+                && let Some(to) = table.iter().position(|l| l.idx == idx)
+            {
+                let rows = if from <= to {
+                    table[from..=to].iter().map(|l| l.idx).collect::<Vec<u16>>()
+                } else {
+                    table[to..=from].iter().rev().map(|l| l.idx).collect()
+                };
+                json!({ "pins": rows })
+            } else if mods.command || mods.ctrl {
+                json!({ "pins": [idx], "mode": "toggle" })
+            } else {
+                json!({ "pins": [idx] })
+            };
+            action(events, "part.box_select", params);
         };
         panels::body(ui, "box-outline", |ui| {
             ui.add_space(t.space_3);
@@ -149,22 +165,18 @@ impl EditorView {
                             {
                                 action(events, "part.pin", json!({ "pin": line.idx, "name": name }));
                             }
-                        } else {
-                            ui.label(&line.name);
+                        } else if ui.selectable_label(selected, &line.name).clicked() {
+                            // A card's pin names are the part's: a click on the row's name marks the pin.
+                            mark(line.idx, events);
                         }
                         let carries = if line.role.is_empty() {
                             "\u{2014}"
                         } else {
                             line.role.as_str()
                         };
-                        // What it carries: a click selects the pin, whose Properties choose it.
-                        let carries = ui.add(egui::Button::new(carries).frame(false));
-                        if carries.clicked() {
-                            action(
-                                events,
-                                "part.box_select",
-                                json!({ "pins": [line.idx], "mode": mode }),
-                            );
+                        // What it carries: a click marks the pin, whose Properties choose it.
+                        if ui.add(egui::Button::new(carries).frame(false)).clicked() {
+                            mark(line.idx, events);
                         }
                         let mut side = side_word(&line.side);
                         let shown = side_words(&line.side);
@@ -249,6 +261,10 @@ impl EditorView {
                 &t,
                 strings::format(key!("box-on-page"), &[&w.to_string(), &h.to_string()]),
             ));
+            // A card's box wider than the project's pages: how a page draws it, and the width it needs.
+            if let Some(wide) = b.too_wide() {
+                ui.add(egui::Label::new(crate::components::small_secondary(&t, wide)).wrap());
+            }
             ui.add_space(t.space_3);
             if outline.todo.is_empty() {
                 panels::ready_line(ui, label(key!("box-ready")));
@@ -553,7 +569,7 @@ impl EditorView {
                     BoxGesture::Pin(idx)
                 }
                 (None, Some(size)) => size,
-                (None, None) => BoxGesture::None,
+                (None, None) => BoxGesture::Band(press),
             };
         }
         let released = response.drag_stopped_by(egui::PointerButton::Primary);
@@ -588,6 +604,25 @@ impl EditorView {
                         "part.pin",
                         json!({ "pin": idx, "side": side_word(&side), "at": place as f64 * f64::from(STEP_MM) }),
                     );
+                }
+            }
+            // The rubber band: the pins inside it are marked, with Shift added, with Ctrl turned.
+            (BoxGesture::Band(from), Some(p)) => {
+                // As the symbol's drawing shows its band.
+                let band = Rect::from_two_pos(from, p);
+                painter.rect_filled(band, 0.0, t.canvas_selection.alpha(24).color32());
+                painter.rect_stroke(
+                    band,
+                    0.0,
+                    Stroke::new(1.0, t.canvas_selection.color32()),
+                    egui::StrokeKind::Middle,
+                );
+                if released {
+                    let inside: Vec<u16> = (table.iter())
+                        .filter(|l| band.contains(pin_point(&l.side, l.at)))
+                        .map(|l| l.idx)
+                        .collect();
+                    action(events, "part.box_select", json!({ "pins": inside, "mode": mode }));
                 }
             }
             (BoxGesture::Size { left, top, .. }, Some(_)) if released => {

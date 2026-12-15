@@ -684,6 +684,7 @@ box-the-box = De kast
 box-size = Maat
 box-size-value = { $p0 } × { $p1 } mm
 box-on-page = Op een pagina met raster van 4 mm: { $p0 } × { $p1 } stappen
+box-card-too-wide = Deze kast is breder dan het tekenvlak van de pagina's van dit project ({ $p0 } mm): een pagina tekent de kaart als { $p1 } kasten van { $p2 }, elk op een eigen pagina. Op een tekenvlak van { $p3 } mm blijft hij zoals geschikt.
 box-add-pin = Een aansluiting toevoegen
 box-add-pin-how = Voegt een pen toe aan de onderrand; sleep hem naar zijn plaats, of naar een andere rand
 box-pins-empty = Nog geen pennen. Pen toevoegen zet de eerste op de kast.
