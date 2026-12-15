@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! A card drawn from the station view one box at a time (docs/design/06a-drafting.md §7.5): a box of a card whose
-//! black-box function a page draws already is another drawing of it when none of its pins is drawn yet; until every
-//! pin of its channels is drawn, the card is drawn in part and "Draw on a page" offers the rest.
+//! A card drawn one share at a time (docs/design/06a-drafting.md §7.5): a box of a card whose black-box function a page
+//! draws already is another drawing of it when none of its pins is drawn yet; until every pin of its channels is drawn,
+//! the card is drawn in part, its PLC tree row says how much is drawn and "Draw on a page" offers the rest.
 
 use ew_api::{AnyCommand, Session};
 use ew_ids::Uuid;
@@ -98,16 +98,17 @@ fn a_card_drawn_one_box_at_a_time_is_finished_by_its_further_box() {
             .any(|d| d.device == card && d.drawn == [0, 1, 2, 3]),
         "the rest of the card with its pins drawn: {offered:?}"
     );
-    // Which channels' pins are drawn and which wait, in channel order: the toast's words and the PLC tree's badges. A
-    // waiting channel is not drawn, as one without a pin, with its facet, so the filter of what is not drawn finds it.
-    let pins = s.card_channel_pins(card).expect("drawn in part");
-    let flags: Vec<bool> = pins.iter().map(|(_, drawn)| *drawn).collect();
-    assert_eq!(
-        flags,
-        [true, true, true, true, false, false, false, false],
-        "{pins:?}"
-    );
+    // The PLC tree: a channel no page draws is not drawn, as one without a pin, with its facet, so the filter of what
+    // is not drawn finds it; the card's row says how many of its channels are drawn.
     let t = s.navigator_table(ew_api::output::NavKind::Plc);
+    let row = (t.nodes.iter())
+        .find(|n| n.role == ew_api::output::NavRole::Module && n.records.first() == Some(&card))
+        .expect("the card's row");
+    assert!(
+        row.meta.as_ref().is_some_and(|m| m.contains("4 of 8 drawn")),
+        "{:?}",
+        row.meta
+    );
     let badges: Vec<(bool, bool)> = (t.nodes.iter())
         .filter(|n| n.role == ew_api::output::NavRole::Channel && n.records.contains(&card))
         .map(|n| {

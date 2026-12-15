@@ -32,6 +32,8 @@ use crate::strings;
 use crate::strings::Key;
 
 mod canvas_actions;
+// A PLC card continued on pages of its own.
+mod card_pages;
 mod creation;
 mod forms;
 // The getters the window and the headless runner read.

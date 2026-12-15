@@ -1008,6 +1008,7 @@ action-plc-module-draw = Draw module on a page…
 action-plc-module-move = Move module to another page…
 action-plc-module-goto = Go to the module's page
 action-plc-module-place = Place here
+action-plc-card-rest = Draw the rest on pages of their own
 action-plc-card-redraw = Draw the card in one row
 action-plc-card-terminals-face = Terminal wires to card side
 action-plc-module-left = Move module left

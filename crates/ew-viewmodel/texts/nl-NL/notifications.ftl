@@ -603,6 +603,7 @@ toast-fix-all-left = { $p0 } oplossingen zijn weggelaten: wat ze veranderen, is 
 toast-card-redrawn = { $p0 } is in één rij getekend: Schikken en routeren tekent zijn draden naar de nieuwe pinnen.
 toast-card-terminals-faced = De klemmen die met { $p0 } verbonden zijn, hebben de draad naar de kaart nu op hun pin die naar de kaart wijst: Schikken en routeren tekent de draden.
 toast-rack-own-pages = Elke kaart staat op een eigen pagina: { $p0 }.
+toast-card-pages = { $p0 } staat op { $p1 }.
 toast-module-moved-new-page = { $p0 } staat op de nieuwe pagina { $p1 }.
 banner-template-saved = De bedrijfsstandaard “{ $p0 }” is gemaakt en staat in de lijst van bedrijfsstandaarden.
 banner-template-saved-used = De bedrijfsstandaard “{ $p0 }” is gemaakt. Nieuwe projecten beginnen ermee.

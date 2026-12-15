@@ -783,6 +783,7 @@ impl Whole {
             | (NavKind::Plc | NavKind::PlcGrid, NavRole::Station | NavRole::Module, Some(device)) => {
                 if kind != NavKind::Devices {
                     self.lens::<plc::State>().place_here_entry(device, &mut out);
+                    self.lens::<plc::State>().card_rest_entry(device, &mut out);
                 }
                 self.go_to(kind, Some(node), &mut out);
                 self.thing_fits(
@@ -813,6 +814,7 @@ impl Whole {
                 // A channel's card, not drawn yet; a channel no page draws whose card is drawn says why in its menu.
                 if let Some(card) = node.records.get(1).copied()
                     && !self.lens::<plc::State>().place_here_entry(card, &mut out)
+                    && !self.lens::<plc::State>().card_rest_entry(card, &mut out)
                     && node.badges.iter().any(|b| b == "unplaced")
                 {
                     let why = if self.lens::<plc::State>().is_valve_terminal(card) {

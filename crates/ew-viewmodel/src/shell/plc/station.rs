@@ -648,24 +648,18 @@ impl Area<State> {
                 }),
             ));
         }
-        // A card wider than the drawing area, drawn one box at a time (docs/design/06a-drafting.md §7.5): the rest goes
-        // onto a page the person chooses, another than the one its first box stands on.
+        // A card drawn in part (a share whose box or page was deleted, the outputs of a card placed by hand): the rest
+        // goes on pages of its own after its last page (doc 10 §3.6).
         for card in session.cards_drawn_in_part(station) {
             let Some(row) = rows.iter().find(|r| r.module == Some(card)) else {
                 continue;
             };
-            let pages: Vec<(String, String)> = self
-                .schematic_pages()
-                .into_iter()
-                .filter(|(folio, _)| row.page.as_ref() != Some(folio))
-                .collect();
             out.push(step(
                 strings::format(key!("rack-todo-card-rest"), &[&name(row)]),
-                Some(TodoFix::OnPage {
-                    step: "draw",
-                    label: strings::text(key!("rack-next-electrical")).to_owned(),
-                    folio: None,
-                    pages,
+                Some(TodoFix::Action {
+                    label: strings::text(key!("action-plc-card-rest")).to_owned(),
+                    action: "plc.card_rest",
+                    params: json!({ "card": card.to_string() }),
                 }),
             ));
         }

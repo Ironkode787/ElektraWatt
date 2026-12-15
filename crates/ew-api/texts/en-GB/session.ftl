@@ -538,6 +538,7 @@ nav-structure-meta-join-4 = { $p0 } · { $p1 } · { $p2 } · { $p3 }
 nav-rack = Rack { $p0 }
 nav-module-slot = slot { $p0 }
 nav-module-slot-addresses = slot { $p0 } · { $p1 }
+nav-module-drawn-part = { $p0 } of { $p1 } drawn
 nav-fluid-terminals = Valve terminals
 nav-fluid-devices = Fluid devices
 nav-fluid-media = Media

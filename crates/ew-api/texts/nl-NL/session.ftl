@@ -519,6 +519,7 @@ nav-structure-meta-join-4 = { $p0 } · { $p1 } · { $p2 } · { $p3 }
 nav-rack = Rek { $p0 }
 nav-module-slot = slot { $p0 }
 nav-module-slot-addresses = slot { $p0 } · { $p1 }
+nav-module-drawn-part = { $p0 } van { $p1 } getekend
 nav-fluid-terminals = Ventieleilanden
 nav-fluid-devices = Fluïdumapparaten
 nav-fluid-media = Media

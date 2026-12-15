@@ -130,6 +130,17 @@ impl Area<State> {
         }));
     }
 
+    /// Draw the rest on pages of their own on a card that electrical pages draw in part (doc 10 §3.6); whether the
+    /// entry was added.
+    pub(in crate::shell) fn card_rest_entry(&self, card: Uuid, out: &mut Vec<ActionItem>) -> bool {
+        if self.card_rest_station(card).is_none() {
+            return false;
+        }
+        let label = strings::text(key!("action-plc-card-rest")).to_owned();
+        out.extend(self.aimed("plc.card_rest", json!({ "card": card.to_string() }), label));
+        true
+    }
+
     /// Place here on a bus port's row that no page draws yet: its station's bus ports on the pointer on a bus
     /// page, else greyed with the page to open. None for a port drawn already.
     pub(in crate::shell) fn port_place_entry(&self, function: Uuid, out: &mut Vec<ActionItem>) {

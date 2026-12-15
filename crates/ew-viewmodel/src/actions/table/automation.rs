@@ -149,6 +149,23 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             ),
         )),
     ),
+    // The channels of a card drawn in part on pages of their own after its last page; its PLC tree row and its line
+    // under To do offer it.
+    with_params(
+        "card?:ref",
+        hidden(with_icon(
+            "file-plus",
+            act(
+                "plc.card_rest",
+                Command,
+                Menu::Plc,
+                &[],
+                writable,
+                None,
+                |s, p| s.lens_mut::<plc::State>().act_plc_card_rest(p),
+            ),
+        )),
+    ),
     // A card of the older two-row form drawn again in one row in its place; the box's menu offers it.
     hidden(with_icon(
         "refresh",

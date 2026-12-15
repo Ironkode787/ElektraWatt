@@ -977,6 +977,7 @@ action-plc-module-draw = Module op een pagina tekenen…
 action-plc-module-move = Module naar een andere pagina verplaatsen…
 action-plc-module-goto = Naar de pagina van de module
 action-plc-module-place = Hier plaatsen
+action-plc-card-rest = De rest op eigen pagina's tekenen
 action-plc-card-redraw = De kaart in één rij tekenen
 action-plc-card-terminals-face = Klemdraden naar kaartzijde
 action-plc-module-left = Module naar links

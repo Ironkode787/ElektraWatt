@@ -331,6 +331,9 @@ pub struct CardPins {
     pub outputs: Vec<u16>,
     /// Its other pins, in their order.
     pub others: Vec<u16>,
+    /// Each pin of its channels with the word that names its channel on a page made for it: the channel's address
+    /// where its station gives one (`I3.0`), else its number as the station view shows it (`8`).
+    pub words: Vec<(u16, String)>,
 }
 
 impl CardPins {
@@ -360,6 +363,43 @@ impl CardPins {
         out
     }
 
+    /// The boxes of the card page by page, as every placement that continues a card on pages of its own lays them out
+    /// (doc 10 §3.6): page `k` holds share `k` of its inputs' row and share `k` of its outputs' row
+    /// ([`CardPins::boxes`]), the inputs' first; its other pins on the first box of the first page. Empty for pins that
+    /// are no card's.
+    pub fn pages(&self, room: i64) -> Vec<Vec<crate::part_box::BoxSteps>> {
+        let up = |s: &crate::part_box::BoxSteps| s.pins.iter().any(|p| p.1 == crate::part_box::Dir4::Up);
+        let boxes = self.boxes(room);
+        let (inputs, outputs): (Vec<_>, Vec<_>) = boxes.into_iter().partition(|s| up(s));
+        let mut out: Vec<Vec<_>> = inputs.into_iter().map(|s| vec![s]).collect();
+        for (k, s) in outputs.into_iter().enumerate() {
+            match out.get_mut(k) {
+                Some(page) => page.push(s),
+                None => out.push(vec![s]),
+            }
+        }
+        out
+    }
+
+    /// The channels of the pins `pins` as a page made for them names them: from the first channel's word to the last's
+    /// (`I3.0–I3.7`, by [`CardPins::words`]), the inputs' apart from the outputs'; empty where none of them is a
+    /// channel's.
+    pub fn range(&self, pins: &[u16]) -> String {
+        let word = |i: &u16| self.words.iter().find(|(p, _)| p == i).map(|(_, w)| w.as_str());
+        [&self.inputs, &self.outputs]
+            .into_iter()
+            .filter_map(|row| {
+                let mut of = row.iter().filter(|i| pins.contains(i)).filter_map(word);
+                let first = of.next()?;
+                Some(match of.last() {
+                    Some(last) => format!("{first}\u{2013}{last}"),
+                    None => first.to_owned(),
+                })
+            })
+            .collect::<Vec<_>>()
+            .join(" ")
+    }
+
     /// The card's every pin in one box, as a part's own device box holds them (Arrange… of a card that has no layout
     /// yet, the browser's picture): its channels in one row, the inputs' then the outputs', on the upper edge where it has
     /// inputs (else the lower), its other pins down the left side ([`crate::part_box::card_box`]).
@@ -371,10 +411,19 @@ impl CardPins {
 
 /// [`CardPins`] of the pins `cps` (function CP index, designation) of a device whose part's PLC section is `plc`: each
 /// channel's pin is the one its pin map names (normaliser N3's rule); a section without a pin map, or with channels
-/// of supply, gives none, and every pin is then one of `others`.
+/// of supply, gives none, and every pin is then one of `others`. Each channel's word is its number.
 pub(crate) fn card_pins<'a>(
     plc: &ew_schema::PlcSection,
     cps: impl IntoIterator<Item = (u16, &'a str)>,
+) -> CardPins {
+    card_pins_named(plc, cps, |_| None)
+}
+
+/// [`card_pins`] with each channel's word its address where `address` gives one for its number.
+fn card_pins_named<'a>(
+    plc: &ew_schema::PlcSection,
+    cps: impl IntoIterator<Item = (u16, &'a str)>,
+    address: impl Fn(u16) -> Option<String>,
 ) -> CardPins {
     use ew_schema::ChannelKind;
     let cps: Vec<(u16, &str)> = cps.into_iter().collect();
@@ -397,6 +446,7 @@ pub(crate) fn card_pins<'a>(
                 } else {
                     out.outputs.push(*idx);
                 }
+                out.words.push((*idx, address(n).unwrap_or_else(|| n.to_string())));
             }
         }
     }
@@ -412,6 +462,20 @@ pub(crate) fn card_pins<'a>(
 /// one and a pin of its channels on none of them: a card wider than the drawing area, drawn one box at a time
 /// (docs/design/06a-drafting.md §7.5). `None` for any other device.
 pub(crate) fn card_rest(q: &Q, device: Id<Device>) -> Option<Vec<u16>> {
+    card_drawing(q, device).map(|(drawn, _)| drawn)
+}
+
+/// How many pins of the channels of `device`, a card drawn in part ([`card_rest`]), its boxes draw, and how many it
+/// has: the PLC tree's "8 of 32 drawn". `None` for any other device.
+pub(crate) fn card_drawn_count(q: &Q, device: Id<Device>) -> Option<(usize, usize)> {
+    let (drawn, pins) = card_drawing(q, device)?;
+    let channels: Vec<&u16> = pins.inputs.iter().chain(&pins.outputs).collect();
+    let on = channels.iter().filter(|i| drawn.contains(i)).count();
+    Some((on, channels.len()))
+}
+
+/// [`card_rest`] with the card's pins by kind.
+fn card_drawing(q: &Q, device: Id<Device>) -> Option<(Vec<u16>, CardPins)> {
     use ew_schema::{FunctionKind, PageType};
     let (_, plc) = ew_derive::module_part(q, device)?;
     let function = q.idx().functions_of_device(device).find(|f| {
@@ -438,7 +502,7 @@ pub(crate) fn card_rest(q: &Q, device: Id<Device>) -> Option<Vec<u16>> {
         .iter()
         .chain(&pins.outputs)
         .any(|i| !drawn.contains(i));
-    (on_page && rest).then_some(drawn)
+    (on_page && rest).then_some((drawn, pins))
 }
 
 /// The row of a device of a station (a module, or the station itself) at slot 0 of rack 0: its tag, its part (the
@@ -1154,36 +1218,23 @@ impl Session {
             .max()
     }
 
-    /// The pins of the channels of `card`, a card drawn in part ([`Session::cards_drawn_in_part`]), in channel order
-    /// (its inputs', then its outputs'), each by its designation with whether a page draws it; `None` for a card not
-    /// drawn in part.
-    pub fn card_channel_pins(&self, card: Uuid) -> Option<Vec<(String, bool)>> {
-        let q = self.query();
-        let device = Id::from_uuid(card);
-        let drawn = card_rest(&q, device)?;
-        let (_, plc) = ew_derive::module_part(&q, device)?;
-        let function = q.idx().functions_of_device(device).find(|f| {
-            q.functions()
-                .get(*f)
-                .is_some_and(|x| x.kind == ew_schema::FunctionKind::BlackBox)
-        })?;
-        let cps = q.get::<ew_derive::FunctionCps>(function);
-        let pins = card_pins(&plc, cps.iter().map(|c| (c.idx, c.designation.as_str())));
-        let name =
-            |i: u16| (cps.iter().find(|c| c.idx == i)).map_or_else(String::new, |c| c.designation.clone());
-        Some(
-            (pins.inputs.iter().chain(&pins.outputs))
-                .map(|i| (name(*i), drawn.contains(i)))
-                .collect(),
-        )
-    }
-
     /// [`CardPins`] of the pins `cps` (function CP index, designation) of `device`: by the PLC section of the part that
-    /// describes it for the PLC; every pin one of `others` for a device without one.
+    /// describes it for the PLC, each channel named by its address where its station gives one; every pin one of
+    /// `others` for a device without one.
     pub fn card_pins(&self, device: Uuid, cps: &[(u16, String)]) -> CardPins {
         let pairs = cps.iter().map(|(i, d)| (*i, d.as_str()));
-        match ew_derive::module_part(&self.query(), Id::from_uuid(device)) {
-            Some((_, plc)) => card_pins(&plc, pairs),
+        let q = self.query();
+        let id = Id::from_uuid(device);
+        match ew_derive::module_part(&q, id) {
+            Some((_, plc)) => {
+                let addresses = q.get::<ew_derive::ChannelAddresses>(id);
+                card_pins_named(&plc, pairs, |n| {
+                    addresses.iter().find(|a| a.number == n).and_then(|a| match &a.address {
+                        ew_derive::ChannelAddr::At { text, .. } => Some(text.clone()),
+                        _ => None,
+                    })
+                })
+            }
             None => CardPins {
                 others: cps.iter().map(|(i, _)| *i).collect(),
                 ..CardPins::default()
@@ -1214,6 +1265,37 @@ impl Session {
                 others: cps.iter().map(|(i, _)| *i).collect(),
                 ..CardPins::default()
             },
+        }
+    }
+
+    /// [`CardPins`] of every pin of `device`'s black box ([`Session::card_pins`] of its black-box function's pins);
+    /// `None` for a device without a black-box function.
+    pub fn device_card_pins(&self, device: Uuid) -> Option<CardPins> {
+        let q = self.query();
+        let function = q.idx().functions_of_device(Id::from_uuid(device)).find(|f| {
+            q.functions()
+                .get(*f)
+                .is_some_and(|x| x.kind == ew_schema::FunctionKind::BlackBox)
+        })?;
+        let cps: Vec<(u16, String)> = (q.get::<ew_derive::FunctionCps>(function).iter())
+            .map(|c| (c.idx, c.designation.clone()))
+            .collect();
+        Some(self.card_pins(device, &cps))
+    }
+
+    /// What a page made for card `device` names it by after "PLC" (doc 10 §3.6): what its part gives the PLC
+    /// ([`gives_text`], `32 DI`), else its part's number; empty for a device without a part.
+    pub fn card_gives(&self, device: Uuid) -> String {
+        let q = self.query();
+        let id = Id::from_uuid(device);
+        match ew_derive::module_part(&q, id).map(|(_, plc)| gives_text(&plc)) {
+            Some(gives) if !gives.is_empty() => gives,
+            _ => q
+                .devices()
+                .get(id)
+                .and_then(|d| d.own_part())
+                .and_then(|u| q.parts().get(u.part.copy).map(|p| part_number(&p.item)))
+                .unwrap_or_default(),
         }
     }
 

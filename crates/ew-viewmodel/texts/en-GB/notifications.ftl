@@ -661,6 +661,7 @@ toast-fix-all-left = { $p0 } fixes are left out: what they change has changed si
 toast-card-redrawn = { $p0 } is drawn in one row: Arrange and route draws its wires to the new pins.
 toast-card-terminals-faced = The terminals wired to { $p0 } take its wire on their pin that faces the card: Arrange and route draws the wires.
 toast-rack-own-pages = Each card is drawn on a page of its own: { $p0 }.
+toast-card-pages = { $p0 } is drawn on { $p1 }.
 toast-module-moved-new-page = { $p0 } stands on the new page { $p1 }.
 banner-template-saved = The company standard “{ $p0 }” is made and in the list of company standards.
 banner-template-saved-used = The company standard “{ $p0 }” is made. New projects start from it.
