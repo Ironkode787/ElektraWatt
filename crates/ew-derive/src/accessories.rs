@@ -215,10 +215,12 @@ pub enum BracketFrom {
     /// Step 2: a part use of kind `end_bracket` (a project made before accessories), its index in `Device.parts`:
     /// the rails count it on that part use's line, as before.
     PartUse(usize),
-    /// Step 3: the `rail_group` accessory of the first of its terminals whose part names one.
+    /// Step 3, read after step 4: the `rail_group` accessory of the first of its terminals whose part names one.
     Declared,
-    /// Step 4: an end clamp entry in `Strip.accessories` (`AccessoryKind::EndClamp` or a `PartKind::EndBracket`
-    /// part), its index in `Strip.accessories`, promoted to the strip's rail-group bracket without double-counting.
+    /// Step 4, read before step 3: an end bracket entry in `Strip.accessories` (`AccessoryKind::EndClamp` or a
+    /// `PartKind::EndBracket` part), its index in `Strip.accessories`: the strip's choice of its bracket part where its
+    /// terminals declare none, and an older project's bracket added by hand, which decides the part above a
+    /// declaration. It stands at no place of its own: the rails count it (k + 1).
     StripAccessory(usize),
     /// Step 5: the first `PartKind::EndBracket` in the project's workshop stock (`WorkshopSettings.stock`).
     Stock,
@@ -260,17 +262,48 @@ pub struct DeclaredBracket {
     pub with: Id<Part>,
 }
 
-/// `strip_bracket(strip)`: the end bracket of a strip (doc 12 §3.4), 5-step first match wins:
+/// The `rail_group` accessory the first of `terminals` (in strip order) whose part names one declares, with that part.
+fn bracket_declaration(q: &Q, terminals: &[Arc<Device>]) -> Option<(PartAccessory, Id<Part>)> {
+    let parts = q.table::<LibCopy<Part>>();
+    terminals.iter().find_map(|t| {
+        t.parts.iter().find_map(|u| {
+            let copy = parts.get(u.part.copy)?;
+            let a = copy
+                .item
+                .accessories
+                .iter()
+                .find(|a| a.per == AccessoryPer::RailGroup)?;
+            Some((a.clone(), u.part.copy))
+        })
+    })
+}
+
+/// The end bracket a strip's terminals declare (`rail_group`), taken or not: what a choice of its bracket part is keyed
+/// by. `None` where no terminal's part names one, or for a device that is not a strip.
+pub fn declared_bracket(q: &Q, strip: &Device) -> Option<DeclaredBracket> {
+    strip.aspects.strip.as_ref()?;
+    let (a, with) = bracket_declaration(q, &strip_terminals(q, strip.id))?;
+    Some(DeclaredBracket {
+        of: accessory_copy(&a),
+        qty: a.qty,
+        kind: a.kind,
+        with,
+    })
+}
+
+/// `strip_bracket(strip)`: the end bracket of a strip (doc 12 §3.4), read in the order 1, 2, 4, 3, 5, the first match
+/// winning:
 /// 1. the strip's choice of the bracket its terminals declare (an explicit empty choice opts out: `None`);
 /// 2. an end bracket it holds as a part use (a project made before accessories);
+/// 4. an end bracket in `Strip.accessories` (`AccessoryKind::EndClamp` or `PartKind::EndBracket`): the strip's own
+///    choice of its bracket part, which a person made by hand, so it decides above what its terminals declare;
 /// 3. the non-optional `rail_group` accessory of the first of its terminals (in strip order) whose part names one,
 ///    resolved via [`accessory_part`];
-/// 4. an end bracket in `Strip.accessories` (`AccessoryKind::EndClamp` or `PartKind::EndBracket`), promoted without
-///    double-counting;
-/// 5. for a non-empty strip without an explicit empty `accessory_choices` opt-out, the first workshop-stock
-///    `PartKind::EndBracket`.
+/// 5. the first workshop-stock `PartKind::EndBracket`, for a non-empty strip.
 ///
-/// `None` when none of the five steps yields a bracket, or for a device that is not a strip.
+/// Steps 4 and 5 are opted out of by an empty choice whose `of` is an end bracket part (Leave off on an End bracket
+/// row of a strip whose terminals declare none). `None` when no step yields a bracket, or for a device that is not a
+/// strip.
 pub fn strip_bracket(q: &Q, strip: &Device) -> Option<StripBracket> {
     let strip_aspect = strip.aspects.strip.as_ref()?;
     let parts = q.table::<LibCopy<Part>>();
@@ -282,17 +315,7 @@ pub fn strip_bracket(q: &Q, strip: &Device) -> Option<StripBracket> {
             .map_or(0, |w| i128::from(w.0).max(0))
     };
     let terminals = strip_terminals(q, strip.id);
-    let declared = terminals.iter().find_map(|t| {
-        t.parts.iter().find_map(|u| {
-            let copy = parts.get(u.part.copy)?;
-            let a = copy
-                .item
-                .accessories
-                .iter()
-                .find(|a| a.per == AccessoryPer::RailGroup)?;
-            Some((a.clone(), u.part.copy))
-        })
-    });
+    let declared = bracket_declaration(q, &terminals);
     // Step 1: explicit choice on a declared rail_group accessory (None part opts out completely).
     if let Some((a, with)) = &declared {
         let of = accessory_copy(a);
@@ -327,6 +350,30 @@ pub fn strip_bracket(q: &Q, strip: &Device) -> Option<StripBracket> {
             declared: None,
         });
     }
+    // An empty choice of an end bracket part opts out of steps 4 and 5 (a declared bracket's own choice is step 1's).
+    let opted_out = strip.accessory_choices.iter().any(|c| {
+        c.part.is_none()
+            && parts
+                .get(c.of)
+                .is_some_and(|p| p.item.kind == PartKind::EndBracket)
+    });
+    if opted_out {
+        return None;
+    }
+    // Step 4: the strip's own bracket entry in Strip.accessories, above what its terminals declare.
+    if let Some((i, a)) = strip_aspect
+        .accessories
+        .iter()
+        .enumerate()
+        .find(|(_, a)| is_strip_end_bracket_accessory(q, a) && parts.get(a.part.copy).is_some())
+    {
+        return Some(StripBracket {
+            width: width(a.part.copy),
+            part: a.part.clone(),
+            from: BracketFrom::StripAccessory(i),
+            declared: None,
+        });
+    }
     // Step 3: non-optional declared rail_group accessory.
     if let Some((a, with)) = declared {
         if !a.optional {
@@ -347,31 +394,8 @@ pub fn strip_bracket(q: &Q, strip: &Device) -> Option<StripBracket> {
             }
         }
     }
-    // Step 4: end clamp / end bracket added directly in Strip.accessories.
-    if let Some((i, a)) = strip_aspect
-        .accessories
-        .iter()
-        .enumerate()
-        .find(|(_, a)| is_strip_end_bracket_accessory(q, a) && parts.get(a.part.copy).is_some())
-    {
-        return Some(StripBracket {
-            width: width(a.part.copy),
-            part: a.part.clone(),
-            from: BracketFrom::StripAccessory(i),
-            declared: None,
-        });
-    }
-    // Step 5: first workshop-stock PartKind::EndBracket for a non-empty strip without an explicit opt-out.
+    // Step 5: first workshop-stock PartKind::EndBracket for a non-empty strip.
     if terminals.is_empty() {
-        return None;
-    }
-    let opted_out = strip.accessory_choices.iter().any(|c| {
-        c.part.is_none()
-            && parts
-                .get(c.of)
-                .is_some_and(|p| p.item.kind == PartKind::EndBracket)
-    });
-    if opted_out {
         return None;
     }
     let stock_part = q

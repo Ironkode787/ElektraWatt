@@ -540,9 +540,13 @@ declarations and its choices: the accessory part, the quantity, the part it come
 strip. The parts list, the assembly list, a strip's length on its rail, the end brackets of the layout and the
 checks read it and nothing else. Two other things name a part beside a device, each for a reason of its own:
 
-- a strip's own accessories (`Strip.accessories`, the strip editor's Add accessory): an item the person puts at a
-  place in one strip, a partition plate after terminal 4, an end plate where the terminal type changes, a bracket in
-  the middle of a long strip; no part can name a place in one strip;
+- a strip's own accessories (`Strip.accessories`, the strip editor's Add accessory): a piece the person puts at a
+  place in one strip, an end plate where the terminal type changes, a partition plate after terminal 4, a cover, a
+  marker carrier; no part can name a place in one strip. Each stands where it is put, takes its part's width on the
+  layout and the rail, is counted in the parts list, the assembly list and the legend, and is drawn on the panel page
+  that draws the strip. The end brackets are no such piece (2026-12-15): they are the rail's, one at each end of a
+  strip by the rail rule, and a strip only chooses their part, on an End bracket row of the strips table ([12](12-placement-pages.md)
+  §3.4). Add accessory refuses an end bracket in words; an end bracket entry an older project holds is that choice;
 - a bridge's part (the `overrides.wire_part` of its group's carrier, [08](08-connections-terminals-cables.md) §2.3):
   a bridge is drawn where the circuit asks, over as many terminals as it asks, and its part is chosen for that bridge
   as a cable's is.

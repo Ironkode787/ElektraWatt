@@ -347,6 +347,45 @@ fn a_variant_prints_its_own_number_on_its_own_row() {
     );
 }
 
+/// The strip's own bracket entry decides its bracket part above what its terminals declare (step 4 read before step 3):
+/// an entry a person added by hand on a strip of declaring terminals, as an older project holds it, is counted as its
+/// brackets (two on no rail) and the declared part is not; an empty choice of an end bracket part leaves the brackets off
+/// a strip whose terminals declare none, its entry kept for Take again.
+#[test]
+fn the_strips_own_bracket_entry_decides_above_the_declaration() {
+    use ew_derive::BracketFrom;
+    let entry = |p: u128| {
+        json!({"strip": {"accessories": [{"kind": "end_clamp", "after_seq": 0, "part": {"copy": copy(p).to_string()}}]}})
+    };
+    let mut fx = base();
+    strip(&mut fx, 0xa0, 1, &[(0xa1, T_A), (0xa2, T_A)], entry(EB_OLD));
+    let model = fx.build();
+    let q = Q::new(&model);
+    let strip_dev = q.devices().get(common::id(0xa0)).cloned().expect("the strip");
+    let b = strip_bracket(&q, &strip_dev).expect("a bracket");
+    assert_eq!(
+        (b.from, b.part.copy),
+        (BracketFrom::StripAccessory(0), copy(EB_OLD))
+    );
+    let accs = accessories(&q, 0xa0);
+    let two = Dec3::from_int(2).expect("two");
+    assert!(
+        accs.iter()
+            .any(|a| a.0 == copy(EB_OLD) && a.1 == two && a.2 == AccessoryPer::RailGroup),
+        "{accs:?}"
+    );
+    assert!(!accs.iter().any(|a| a.0 == copy(EB)), "{accs:?}");
+
+    let mut fx = base();
+    let mut left_off = entry(EB_OLD);
+    left_off["accessory_choices"] = json!([{"of": copy(EB_OLD).to_string()}]);
+    strip(&mut fx, 0xa0, 1, &[(0xa1, T_B)], left_off);
+    let model = fx.build();
+    let q = Q::new(&model);
+    let strip_dev = q.devices().get(common::id(0xa0)).cloned().expect("the strip");
+    assert_eq!(strip_bracket(&q, &strip_dev), None);
+}
+
 /// 5-step `strip_bracket` chain (`Strip.accessories` end clamp promoted without double-counting in
 /// `StripLayout`, and workshop-stock `PartKind::EndBracket` fallback), `label_goes` conditional
 /// `"in its end bracket"` / `"in de eindsteun"`, and `PartAccessories` deriving gland locknuts.

@@ -303,8 +303,10 @@ and lengths are [12-3d](12-3d-routing-thermal.md) §8 and §9's.
 corner before the turn. A part without `W` or `H`, or a device without a part, has the unknown 20 × 20 mm square about
 the pose. A strip is its terminals and the accessories standing in it side by side (`strip_layout`): the terminals by
 `seq` and, after each, the accessories its terminals' parts stand there (`part_accessories`); the accessories a
-person added to the strip (`Strip.accessories`) stand after the terminal whose `seq` is the greatest not above their
-`after_seq` (before the first terminal when none is) and count in the width as those the parts bring do. A placement
+person added to the strip (`Strip.accessories`: an end plate, a partition plate, a cover, a marker carrier) stand
+after the terminal whose `seq` is the greatest not above their `after_seq` (before the first terminal when none is)
+and count in the width as those the parts bring do. Its end brackets are not among them: they stand at its ends by
+the rail rule (§3.4). A placement
 on a duct, or on a rail without a valid axis, has none. A placement of one function prints its device's label
 without a ":" suffix. The memo families are in `verify-derived`'s sweep.
 
@@ -508,20 +510,29 @@ snap_on_rail(rail, device, cursor, mode):
   start, with its own part's width, so the parts list, the rail's drawing and EW-LAY-010 measure the same piece; where
   two strips use brackets of one width nothing moves for it. Between two strips the room is the following strip's
   bracket (`min_gap`); a bracket that does not fit there overlaps the strip before it, and EW-LAY-010 says so, naming
-  both strips ("The end bracket before -X1032 overlaps -X1031"). A strip's end bracket (`strip_bracket`) is, first match
-  wins:
+  both strips ("The end bracket before -X1032 overlaps -X1031"). A strip's end brackets are the rail's; the strip only
+  chooses their part. Its end bracket (`strip_bracket`) is, first match wins, in the order 1, 2, 4, 3, 5 (2026-12-15):
   1. its own choice (`Device.accessory_choices`) for the `rail_group` accessory its terminals declare (an explicit
      empty choice opts out: no bracket, stopping fallback);
   2. an end bracket (`PartKind::EndBracket`) it holds as a part use (`Device.parts`, for projects made before
      accessories);
+  4. the strip's bracket entry (`Strip.accessories` entry of kind `AccessoryKind::EndClamp` or referencing a part
+     with `PartKind::EndBracket`): its choice of bracket part where its terminals declare none, and an end bracket an
+     older project added by hand. It decides above the declaration, so what a person did by hand wins over what a
+     part declares; a 0.4.0 project that added one on a declared strip now counts that part as its brackets, where it
+     counted the declared part and ignored the entry. It is counted by the rail's k + 1 rule (two on no rail) through
+     `group_accessories`, `strip_assembly` and the parts list, and never as an inner strip accessory: it has no row of
+     its own in the strips table;
   3. the non-optional `rail_group` accessory of the first of its terminals (in strip order) whose part names one
      ([07](07-symbols-parts-macros.md) §2.5), resolved to the project's own copy where corrected;
-  4. an end bracket added directly on the strip (`Strip.accessories` entry of kind `AccessoryKind::EndClamp` or
-     referencing a part with `PartKind::EndBracket`), promoted to the strip's rail-group bracket so `group_accessories`,
-     `strip_assembly`, and the parts list count it by the rail's k + 1 rule (two on no rail) without double-counting it
-     as an inner strip accessory;
   5. for a strip with at least one terminal and no explicit opt-out, the first part in the project's workshop stock
      (`WorkshopSettings.stock`) of kind `PartKind::EndBracket`.
+
+  An empty choice of an end bracket part opts a strip whose terminals declare none out of steps 4 and 5. The strips
+  table shows the brackets as its two End bracket rows (before the first terminal and after the last), their Part
+  cell and Replace part… choosing the part: a choice where the terminals declare a bracket, else the strip's one
+  bracket entry; Leave off opts out and Take again undoes it. The row reads "chosen for -X1011" when the strip chose,
+  "from the workshop stock" for step 5, and "no part chosen" on a strip with terminals that has none.
   An end plate and an end bracket a declaration names are the project's own copy of that item where the project has
   corrected it ([07](07-concepts.md) "Accessories"): the strip is as long and its brackets as wide as that copy, on
   every panel page that shows it. Only when none of these five steps yields a bracket (no stock `EndBracket`, an empty
