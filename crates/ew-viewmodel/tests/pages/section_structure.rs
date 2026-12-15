@@ -404,3 +404,18 @@ fn edit_section_shows_its_number_and_refuses_a_range_that_loses_a_page() {
     assert_eq!(seven.folio_range, (700, 799));
     s.shutdown();
 }
+
+/// A list's pages are its section's too: on the sample, a range of section 9 that ends before its lists from 911 on is
+/// refused, naming the first list page it would leave out.
+#[test]
+fn edit_section_refuses_a_range_that_leaves_a_list_out() {
+    let tmp = Tmp::new("section-edit-lists");
+    let mut s = tmp.sample_in(Mode::Headless, true, "101");
+    let params = json!({"number": "9", "title": "Nomenclature", "first": "900", "last": "910", "function": "", "location": ""});
+    let message = common::failed(&mut s, "section.edit", params);
+    assert!(
+        message.contains("leaves page 911 of section 9 outside it"),
+        "{message}"
+    );
+    s.shutdown();
+}

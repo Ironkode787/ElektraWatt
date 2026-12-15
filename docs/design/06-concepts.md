@@ -112,7 +112,9 @@ The Wire tool draws the column "Wire tool creates": a `Wire` on MultiLine pages,
   Wiring Definition" (FR-PAG-009; its words in the project's language, its title the section's). Folios 100, 200 and 900 of the reference project are generated this way and
   cannot be edited; the page navigator shows them with a lock badge and opens the section properties on edit. A
   section's folio range, made or changed (`section.create`, `fields.set` of `folio_range`, Edit section…), never runs
-  backwards, never overlaps another section's and holds every page of the section, each refused in words. Edit
+  backwards, never overlaps another section's and holds every page of the section, its lists' first folios too (a
+  page-oriented report block's; a list continued as 907.1 keeps its number), each refused in words naming the folio
+  left out. Edit
   section… shows the section's number as a fact: it names the section edited; its number and order are not changed
   there.
 - **Where a made page goes.** A page that a command makes (New page, a station's "a page per card", the layout page

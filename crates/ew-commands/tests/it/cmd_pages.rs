@@ -1093,6 +1093,15 @@ fn set_fields_refuses_a_section_range_that_overlaps_or_leaves_a_page_out() {
     assert_eq!(lines(e.model()), before);
     e.execute(&set(serde_json::json!([100, 102])))
         .expect("a range that holds the section's pages");
+    // A list's pages are the section's too: a range short of a page-oriented report block's first folio is refused.
+    e.execute(&set(serde_json::json!([100, 199]))).expect("room for a list");
+    bulk(&mut e, &block(Some(150))).expect("a block at 150");
+    let before = lines(e.model());
+    assert_eq!(
+        reason(e.execute(&set(serde_json::json!([100, 120])))),
+        "folio range 100-120 leaves page 150 of section 1 outside it; choose a range that holds the section's pages"
+    );
+    assert_eq!(lines(e.model()), before);
 }
 
 /// The shipped frame without the grid (`content/forms`), the form of the report blocks, in the `lib/` JSON

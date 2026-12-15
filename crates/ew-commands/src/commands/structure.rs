@@ -561,7 +561,9 @@ fn rewire_structure_node(
 
 /// The folio range `range` of section `section` (`None`: a new one), as `section.create` and `fields.set` of a section's
 /// `folio_range` take it: refused in words when it runs backwards, overlaps another section's range, or leaves a page of
-/// the section outside it.
+/// the section outside it. What holds a folio in a section: its pages and the first folio of its page-oriented report
+/// blocks (a list's pages; an embedded block stands on its page, a legend list after its layout page, and the divider
+/// prints the range's own first folio). The refusal names the lowest folio left out.
 pub(crate) fn refuse_section_range(
     tx: &TxBuilder<'_>,
     section: Option<Id<Section>>,
@@ -586,16 +588,27 @@ pub(crate) fn refuse_section_range(
     let Some(section) = section else {
         return Ok(());
     };
-    let outside = super::page::section_pages(tx, Some(section))
+    let pages = super::page::section_pages(tx, Some(section))
         .into_iter()
-        .find(|(_, f)| !(from..=to).contains(&f.number));
+        .map(|(_, f)| (f.number, super::page::printed_folio(f.number, f.label.as_ref())));
+    let blocks = tx
+        .iter::<ReportBlock>()
+        .iter()
+        .filter(|b| b.section == Some(section) && b.embedded.is_none())
+        .filter_map(|b| b.first_folio)
+        .map(|n| (n, n.to_string()))
+        .collect::<Vec<_>>();
+    let outside = pages
+        .chain(blocks)
+        .filter(|(n, _)| !(from..=to).contains(n))
+        .min_by_key(|(n, _)| *n);
     if let Some((_, folio)) = outside {
         let number = tx.require::<Section>(section)?.number;
         return tx.reject(text!(
             "refusal-section-range-leaves-page",
             from.to_string(),
             to.to_string(),
-            super::page::printed_folio(folio.number, folio.label.as_ref()),
+            folio,
             number.to_string()
         ));
     }
