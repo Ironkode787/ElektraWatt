@@ -526,14 +526,18 @@ fn a_card_over_pages_moved_lists_each_wire_it_cuts_before_apply() {
             .find(|r| r.device.is_some() && r.device != Some(card))
             .expect("the button")
             .id;
-        let pin = |rep| t.cps.iter().filter(move |c| c.rep == rep).min_by_key(|c| c.idx).cloned();
+        let pin = |rep| {
+            t.cps
+                .iter()
+                .filter(move |c| c.rep == rep)
+                .min_by_key(|c| c.idx)
+                .cloned()
+        };
         let box_ = (t.reps.iter())
             .find(|r| r.device == Some(card))
             .expect("the share")
             .id;
-        let cp = |c: ew_viewmodel::ew_api::output::TableCp| {
-            json!({"cp": {"function": c.function.to_string(), "idx": c.idx}})
-        };
+        let cp = |c: ew_viewmodel::ew_api::output::TableCp| json!({"cp": {"function": c.function.to_string(), "idx": c.idx}});
         let (a, b) = (pin(button).expect("a pin"), pin(box_).expect("a pin"));
         done(
             &mut s,
@@ -559,7 +563,11 @@ fn a_card_over_pages_moved_lists_each_wire_it_cuts_before_apply() {
     assert_eq!(pairs.len(), old.len() - 1, "one pair for each wire: {pairs:?}");
     assert!(pages_going(&s).is_empty(), "every page left keeps its button");
     done(&mut s, "preview.apply", json!({}));
-    assert_eq!(points(&mut s) - before, 2 * pairs.len(), "the pairs the card listed");
+    assert_eq!(
+        points(&mut s) - before,
+        2 * pairs.len(),
+        "the pairs the card listed"
+    );
     for (folio, _) in &old {
         assert!(schematic(&s).iter().any(|(f, _)| f == folio), "{folio} stays");
     }
@@ -606,15 +614,30 @@ fn a_card_over_pages_deleted_in_the_navigator_takes_the_pages_it_empties() {
     let said = s.preview_pane().notice_words();
     let going: Vec<&String> = said.iter().filter(|n| n.ends_with("goes with it")).collect();
     assert_eq!(going.len(), 1, "{said:?}");
-    assert!(going[0].starts_with(&format!("Page {}, made for ", old[1].0)), "{said:?}");
+    assert!(
+        going[0].starts_with(&format!("Page {}, made for ", old[1].0)),
+        "{said:?}"
+    );
     done(&mut s, "preview.apply", json!({}));
     let pages = schematic(&s);
     let title = |folio: &str| pages.iter().find(|(f, _)| f == folio).map(|(_, t)| t.as_str());
     assert_eq!(title(&old[0].0), Some("PLC"), "the station's page stays");
     assert_eq!(title(&old[1].0), None, "{}, left holding nothing, goes", old[1].0);
-    assert_eq!(title(&old[2].0), Some("PLC"), "a page with a text stays, its card title back to the station's");
-    assert_eq!(title(&old[3].0), Some("Inputs of the feeder"), "a title of one's own stays");
-    assert_eq!(s.canvas().map(|c| c.page().folio.clone()), Some(old[0].0.clone()), "the page before is shown");
+    assert_eq!(
+        title(&old[2].0),
+        Some("PLC"),
+        "a page with a text stays, its card title back to the station's"
+    );
+    assert_eq!(
+        title(&old[3].0),
+        Some("Inputs of the feeder"),
+        "a title of one's own stays"
+    );
+    assert_eq!(
+        s.canvas().map(|c| c.page().folio.clone()),
+        Some(old[0].0.clone()),
+        "the page before is shown"
+    );
     done(&mut s, "edit.undo", Value::Null);
     assert_eq!(schematic(&s), all, "one undo takes it all back");
 }
@@ -633,7 +656,11 @@ fn a_share_deleted_on_its_page_leaves_the_page() {
     done(&mut s, "edit.select_all", json!({}));
     done(&mut s, "edit.delete_selection", json!({}));
     assert_eq!(schematic(&s), all, "every page stays, with its title");
-    assert_eq!(s.canvas().map(|c| c.page().folio.clone()), Some(old[2].0.clone()), "still shown");
+    assert_eq!(
+        s.canvas().map(|c| c.page().folio.clone()),
+        Some(old[2].0.clone()),
+        "still shown"
+    );
     let (now, left) = card_pages(&mut s, card);
     let mut kept = old.clone();
     kept.remove(2);
@@ -678,7 +705,11 @@ fn a_page_of_ones_own_titled_for_the_card_stays_when_its_share_is_deleted() {
     done(&mut s, "edit.select_all", json!({}));
     done(&mut s, "edit.delete_selection", json!({}));
     assert_eq!(schematic(&s), all, "150 stays, with its title");
-    assert_eq!(s.canvas().map(|c| c.page().folio.clone()), Some("150".to_owned()), "still shown");
+    assert_eq!(
+        s.canvas().map(|c| c.page().folio.clone()),
+        Some("150".to_owned()),
+        "still shown"
+    );
 }
 
 /// The page cell of every row that names `tag` (the card's part) in the whole-project rows of report kind `kind` of the project saved

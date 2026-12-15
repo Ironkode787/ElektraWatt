@@ -17,8 +17,9 @@
 
 use ew_api::DynCommand;
 use ew_api::commands::{
-    AddModule, AddStation, AttachChildren, ChildSpec, DeleteSelection, KindName, MoveReps, MoveRepsToNewPage, MoveShares,
-    OccupancyParam, RemoveFromRack, SetFields, SetManyFields, ShareTo, TargetRef, ValveStateParam,
+    AddModule, AddStation, AttachChildren, ChildSpec, DeleteSelection, KindName, MoveReps, MoveRepsToNewPage,
+    MoveShares, OccupancyParam, RemoveFromRack, SetFields, SetManyFields, ShareTo, TargetRef,
+    ValveStateParam,
 };
 use ew_api::output::{Id, Uuid};
 use ew_api::symbols::MlText;

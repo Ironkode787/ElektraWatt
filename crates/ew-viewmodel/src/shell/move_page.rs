@@ -231,7 +231,12 @@ impl Frame {
                     .map(|r| r.folio.clone())
             }
             MoveRepsToNewPage::NAME => self.made_folios(card).into_iter().next(),
-            MoveShares::NAME => self.shares_moved_to(card).map(|(_, on)| on).unwrap_or_default().into_iter().next(),
+            MoveShares::NAME => self
+                .shares_moved_to(card)
+                .map(|(_, on)| on)
+                .unwrap_or_default()
+                .into_iter()
+                .next(),
             _ => None,
         }
     }
@@ -242,11 +247,14 @@ impl Frame {
             return Vec::new();
         };
         let rows = self.page_rows();
-        (self.project_session().map(|s| s.preview_folios(preview)).unwrap_or_default())
-            .into_iter()
-            .filter(|(id, _)| !rows.iter().any(|r| r.id == *id))
-            .map(|(_, folio)| folio)
-            .collect()
+        (self
+            .project_session()
+            .map(|s| s.preview_folios(preview))
+            .unwrap_or_default())
+        .into_iter()
+        .filter(|(id, _)| !rows.iter().any(|r| r.id == *id))
+        .map(|(_, folio)| folio)
+        .collect()
     }
 
     /// The card a `rep.move_shares` card moves and the folios of the pages it is drawn on after it, in order: the page

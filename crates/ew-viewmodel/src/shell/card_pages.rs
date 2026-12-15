@@ -306,7 +306,10 @@ impl Whole {
     /// card it takes whole that stay and still carry the title the card gave them, which take the station's title
     /// ("PLC") in the same step; and, when the page shown goes with the card, the folio of the page before it, which is
     /// shown then.
-    pub(in crate::shell) fn card_delete_after(&self, delete: &DeleteSelection) -> (Vec<Uuid>, Option<String>) {
+    pub(in crate::shell) fn card_delete_after(
+        &self,
+        delete: &DeleteSelection,
+    ) -> (Vec<Uuid>, Option<String>) {
         let gone: Vec<Uuid> = (delete.targets.iter())
             .filter(|t| t.kind == KindName::Page)
             .map(|t| t.id.as_uuid())
@@ -386,14 +389,24 @@ impl Frame {
         let shares: Vec<(Uuid, Vec<Uuid>)> = (targets.iter())
             .filter(|t| t.kind == KindName::Device)
             .filter_map(|t| {
-                let pages: Vec<Uuid> = self.card_shares(t.id.as_uuid()).into_iter().map(|(p, _)| p).collect();
+                let pages: Vec<Uuid> = self
+                    .card_shares(t.id.as_uuid())
+                    .into_iter()
+                    .map(|(p, _)| p)
+                    .collect();
                 (pages.len() > 1).then_some((t.id.as_uuid(), pages))
             })
             .collect();
         if shares.is_empty() {
             return (DeleteSelection { targets }, Vec::new());
         }
-        let preview = (self.project.as_mut()).and_then(|p| p.session.preview(&DeleteSelection { targets: targets.clone() }).ok());
+        let preview = (self.project.as_mut()).and_then(|p| {
+            p.session
+                .preview(&DeleteSelection {
+                    targets: targets.clone(),
+                })
+                .ok()
+        });
         let Some((preview, session)) = preview.zip(self.project_session()) else {
             return (DeleteSelection { targets }, Vec::new());
         };
