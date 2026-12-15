@@ -515,7 +515,14 @@ fn a_count_typed_digit_by_digit_on_a_card_never_saved_keeps_every_typed_value() 
     ] {
         set(&s, &mut c, f, v);
     }
-    for (row, pin) in c.table("cp_pattern").expect("the pins' table").keys.clone().iter().enumerate() {
+    for (row, pin) in c
+        .table("cp_pattern")
+        .expect("the pins' table")
+        .keys
+        .clone()
+        .iter()
+        .enumerate()
+    {
         let max = if pin == "2" { "2.5" } else { "1.5" };
         set(&s, &mut c, &format!("cp_pattern[{row}].csa_max"), max);
     }
@@ -562,7 +569,11 @@ fn a_pin_gained_in_the_session_keeps_its_typed_value_through_a_retyped_count() {
     for count in ["", "1", "16"] {
         let _ = s.set_draft_field(&mut d, "plc.count", count);
     }
-    assert!(up_to(&d).contains(&("12".to_owned(), "4".to_owned())), "{:?}", up_to(&d));
+    assert!(
+        up_to(&d).contains(&("12".to_owned(), "4".to_owned())),
+        "{:?}",
+        up_to(&d)
+    );
 }
 
 /// A terminal's new level takes the clamp values its other levels agree on, named as taken over.

@@ -92,7 +92,10 @@ fn a_card_wider_than_its_page_says_which_pins_wait() {
         );
     }
     let own_pages = wide_card_drawn(json!({"step": "draw"}));
-    assert!(own_pages.0.starts_with("Each card is drawn on a page of its own"), "{own_pages:?}");
+    assert!(
+        own_pages.0.starts_with("Each card is drawn on a page of its own"),
+        "{own_pages:?}"
+    );
     assert!(own_pages.1.contains(&"undo"), "{own_pages:?}");
 }
 

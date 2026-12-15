@@ -72,6 +72,10 @@ pub enum PartDraftError {
     Command(ew_commands::CmdError),
 }
 
+/// A pin a change took away ([`PartSheet::set_aside`]): its name, its index where it is known, its row of Connection
+/// points and the row of the item opened it stood in.
+pub(crate) type SetAside = (String, Option<u16>, Vec<String>, Option<usize>);
+
 /// The sheet's draft: the editable members as texts, their messages, and the read-only members the
 /// editor shows.
 #[derive(Clone, PartialEq, Debug)]
@@ -161,7 +165,7 @@ pub struct PartSheet {
     /// Connection points (its texts and where it stood when opened): a pin of the same name that comes back takes them
     /// again ([`PartSheet::pins_to_table`]), so a count typed digit by digit ("1" on the way to "16") loses nothing,
     /// on a part saved or never saved.
-    pub(crate) set_aside: Vec<(String, Option<u16>, Vec<String>, Option<usize>)>,
+    pub(crate) set_aside: Vec<SetAside>,
     /// The new pins whose Connection points took the values the pins like them agree on (doc 07 §5.4), which the
     /// table's line names.
     pub taken_over: Vec<String>,
