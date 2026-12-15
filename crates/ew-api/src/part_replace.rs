@@ -284,20 +284,17 @@ impl Session {
             .filter(|v| v.now != v.then)
             .collect();
         let drawn = self.drawn_change(&q, &after, first);
-        let (moves, leaving, layout) = layout_changes(&q, &after, devices);
+        let notices = &preview.outcome().notices;
+        let (moves, leaving, layout, rail) = layout_changes(&q, &after, devices, notices);
         // Taking the device off its rail instead is the choice of a device placed itself: a terminal has no placement
         // of its own, its strip grows and pushes whatever the choice.
         let own_placed = (q.table::<Placement>().iter()).any(|(_, p)| devices.contains(&p.device.as_uuid()));
-        let crowded = !moves.is_empty() && own_placed;
-        // Where the rail cannot make room, the command's own notice says by how much and why. A part added and the names
-        // its pins take are said by the add plan ([`Session::add_plan`]), not among the wires.
-        let (rail, mut wires): (Vec<crate::Text>, Vec<crate::Text>) = (preview.outcome().notices.iter())
-            .filter(|n| !ADD_NOTICES.contains(&n.key()))
+        let crowded = own_placed && moves.iter().any(|(d, _)| !devices.contains(&d.as_uuid()));
+        // The command's other notices are said among the wires. A part added and the names its pins take are said by
+        // the add plan ([`Session::add_plan`]), not among them.
+        let mut wires: Vec<crate::Text> = (notices.iter())
+            .filter(|n| !ADD_NOTICES.contains(&n.key()) && !n.key().starts_with(RAIL_NOTICE))
             .cloned()
-            .partition(|n| n.key().starts_with(RAIL_NOTICE));
-        // Where the rail cannot make room, the device itself overlaps or passes its end: never "nothing moves".
-        let layout: Vec<crate::Text> = (layout.into_iter())
-            .filter(|t| rail.is_empty() || t.key() != "replace-layout-same")
             .collect();
         // The ways a move leaves stale, read from the same preview the command makes.
         let stale: Vec<Id<Connection>> = stale_ways(&after).difference(&stale_ways(&q)).copied().collect();
@@ -473,15 +470,27 @@ fn stale_ways(q: &ew_derive::Q) -> BTreeSet<Id<Connection>> {
         .collect()
 }
 
-/// The other items that move with how far, the devices that leave their place, and those in words.
-type LayoutChanges = (Vec<(Id<Device>, i128)>, Vec<Id<Device>>, Vec<crate::Text>);
+/// The items that move with how far, the devices that leave their place, those in words, and where the rail cannot
+/// make room.
+type LayoutChanges = (
+    Vec<(Id<Device>, i128)>,
+    Vec<Id<Device>>,
+    Vec<crate::Text>,
+    Vec<crate::Text>,
+);
 
-/// What a change from `before` to `after` does on the layout around the `devices`' placements: each other item of their
-/// rails that moves, by how much; each device of theirs whose placement leaves its rail or its face; and those in
-/// words, with a placement on a face itself (a door, a side) that keeps its place said by the face. A terminal stands on
-/// the plate through its strip: the placement of its strip is its place, so the others on that rail are those it moves.
-fn layout_changes(before: &ew_derive::Q, after: &ew_derive::Q, devices: &[ew_ids::Uuid]) -> LayoutChanges {
-    let ours = |d: Id<Device>| devices.contains(&d.as_uuid());
+/// What moves on the layout, the one answer Replace's dialog and Save's and Update's question give (doc 07 §5.4,
+/// §5.11): what a change from `before` to `after`, whose command gave the notices `notices`, does around the `devices`'
+/// placements. Each item of their rails whose placement moves, by how much, the devices' own among them; each device of theirs whose placement leaves its rail or its face; those in words,
+/// with a placement on a face itself (a door, a side) that keeps its place said by the face; and where the rail cannot
+/// make room (the command's own notices), when it is never "nothing moves". A terminal stands on the plate through its
+/// strip: the placement of its strip is its place, so the others on that rail are those it moves.
+fn layout_changes(
+    before: &ew_derive::Q,
+    after: &ew_derive::Q,
+    devices: &[ew_ids::Uuid],
+    notices: &[crate::Text],
+) -> LayoutChanges {
     let homes: Vec<Id<Device>> = devices
         .iter()
         .map(|d| {
@@ -539,7 +548,7 @@ fn layout_changes(before: &ew_derive::Q, after: &ew_derive::Q, devices: &[ew_ids
                     ew_derive::short_tag(before, p.device)
                 ));
             }
-            Some(n) if !ours(p.device) && n.pose.t[0] != p.pose.t[0] => {
+            Some(n) if n.pose.t[0] != p.pose.t[0] => {
                 moved.push((p.device, i128::from(n.pose.t[0].0) - i128::from(p.pose.t[0].0)));
             }
             _ => {}
@@ -558,18 +567,22 @@ fn layout_changes(before: &ew_derive::Q, after: &ew_derive::Q, devices: &[ew_ids
             format!("{} mm", crate::output::layout_edit::mm_text(before, by))
         ));
     }
-    if out.is_empty() {
+    let rail: Vec<crate::Text> = (notices.iter())
+        .filter(|n| n.key().starts_with(RAIL_NOTICE))
+        .cloned()
+        .collect();
+    // Where the rail cannot make room, the device itself overlaps or passes its end: never "nothing moves".
+    if out.is_empty() && rail.is_empty() {
         out.push(text!("replace-layout-same"));
     }
-    (moved, leaving, out)
+    (moved, leaving, out, rail)
 }
 
 /// What a change of the part copies the `devices` use does in the cabinet (doc 07 §5.4), read from the preview its
 /// command makes, as Save's and Update's question say it beside Replace's: where the size or mounting of a part a
-/// device uses changes (its main part, an added part, a terminal's), what moves or leaves its place
-/// ([`layout_changes`], over the strips of the terminals among them too, which grow by them), and each cabinet that
-/// stays as it is where its or its plate's part changes its section; then where the rail cannot make room (the
-/// command's own notices, `notices`); and whether anything on the layout moves, leaves its place, does not fit or
+/// device uses changes (its main part, an added part, a terminal's), what moves or leaves its place and where the rail
+/// cannot make room, as Replace says it ([`layout_changes`]), and each cabinet that stays as it is where its or its
+/// plate's part changes its section; and whether anything on the layout moves, leaves its place, does not fit or
 /// stays apart from its part, for which Save asks first. Nothing where no part's size, mounting or section changes.
 pub(crate) fn cabinet_changes(
     before: &ew_derive::Q,
@@ -594,7 +607,10 @@ pub(crate) fn cabinet_changes(
             (dev.parts.iter())
                 .map(|u| {
                     let p = q.parts().get(u.part.copy)?;
-                    Some((p.item.sections.enclosure.clone(), p.item.sections.mounting_plate.clone()))
+                    Some((
+                        p.item.sections.enclosure.clone(),
+                        p.item.sections.mounting_plate.clone(),
+                    ))
                 })
                 .collect::<Vec<_>>()
         })
@@ -615,26 +631,8 @@ pub(crate) fn cabinet_changes(
         let changes = !kept.is_empty();
         return (kept, Vec::new(), changes);
     }
-    let mut ids: Vec<ew_ids::Uuid> = devices.iter().map(|d| d.as_uuid()).collect();
-    ids.extend((devices.iter()).filter_map(|d| {
-        before
-            .devices()
-            .get(*d)?
-            .aspects
-            .terminal
-            .as_ref()
-            .map(|t| t.strip.as_uuid())
-    }));
-    ids.sort();
-    ids.dedup();
-    let (moves, leaving, layout) = layout_changes(before, after, &ids);
-    let rail: Vec<crate::Text> = (notices.iter())
-        .filter(|n| n.key().starts_with(RAIL_NOTICE))
-        .cloned()
-        .collect();
-    let layout = (layout.into_iter())
-        .filter(|t| rail.is_empty() || t.key() != "replace-layout-same")
-        .collect::<Vec<_>>();
+    let ids: Vec<ew_ids::Uuid> = devices.iter().map(|d| d.as_uuid()).collect();
+    let (moves, leaving, layout, rail) = layout_changes(before, after, &ids, notices);
     let changes = !moves.is_empty() || !leaving.is_empty() || !rail.is_empty() || !kept.is_empty();
     (layout.into_iter().chain(kept).collect(), rail, changes)
 }

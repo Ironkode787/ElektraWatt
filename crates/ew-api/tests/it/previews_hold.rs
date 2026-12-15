@@ -351,7 +351,7 @@ fn audit_replace(
         stayed,
     );
 
-    // On the layout: the others that move, and by how much; ours that leave.
+    // On the layout: what moves, ours too, and by how much; ours that leave.
     let mut moved: BTreeMap<String, i128> = BTreeMap::new();
     let mut left: BTreeSet<String> = BTreeSet::new();
     for (id, (tag, carrier, t)) in &before.places {
@@ -374,9 +374,9 @@ fn audit_replace(
         .map(|(d, by)| (before.tags[d].clone(), *by))
         .collect();
     a.says(
-        format!("the others that move: {said_moves:?}"),
-        said_moves == moved_others,
-        &moved_others,
+        format!("what moves: {said_moves:?}"),
+        said_moves == moved,
+        &moved,
     );
     let said_leave: BTreeSet<String> = plan.leaving.iter().map(|d| before.tags[d].clone()).collect();
     a.says(
