@@ -9,15 +9,15 @@
 //!
 //! Not here: where a path puts a card's first share (`tools::black_box`, `shell/plc/station/draw.rs`).
 
+use ew_api::AnyCommand;
 use ew_api::commands::{DrawStation, KindName, PlaceBlackBox, PlaceTarget, SetFields, StationBox};
 use ew_api::output::{Id, Uuid};
-use ew_api::AnyCommand;
 use ew_units::{Nm, Pt2};
 use serde_json::{Value, json};
 
+use crate::key;
 use crate::shell::{Outcome, Whole};
 use crate::strings;
-use crate::key;
 use crate::tools::black_box::{BoxLayout, SharePage, card_on_grid};
 
 /// A laid-out box of `device` as `plc.draw_station` takes it, and its bounds `[x0, y0, x1, y1]` (page nm).
@@ -71,7 +71,9 @@ pub(in crate::shell) enum ShareDraw {
 /// The folios `folios` as one run where each follows the one before by one number (`108–111`), else listed.
 pub(in crate::shell) fn folio_run(folios: &[String]) -> String {
     let numbers: Vec<Option<u32>> = folios.iter().map(|f| f.parse().ok()).collect();
-    let run = numbers.windows(2).all(|w| matches!(w, [Some(a), Some(b)] if *b == a + 1));
+    let run = numbers
+        .windows(2)
+        .all(|w| matches!(w, [Some(a), Some(b)] if *b == a + 1));
     match folios {
         [first, .., last] if run => format!("{first}\u{2013}{last}"),
         _ => folios.join(", "),
@@ -109,9 +111,15 @@ impl Whole {
             let at = format!("p:{after}");
             let folio = self.new_page_proposal(Some(&at), Some("multi_line")).0;
             if folio.is_empty() {
-                return Err(strings::format(key!("reason-card-page-no-number"), &[&tag, &before]));
+                return Err(strings::format(
+                    key!("reason-card-page-no-number"),
+                    &[&tag, &before],
+                ));
             }
-            let pins: Vec<u16> = page.iter().flat_map(|(s, _)| s.pins.iter().map(|p| p.0)).collect();
+            let pins: Vec<u16> = page
+                .iter()
+                .flat_map(|(s, _)| s.pins.iter().map(|p| p.0))
+                .collect();
             let title = self.card_page_title(device, &pins);
             let new_page = json!({ "folio": folio, "type": "multi_line", "title": title, "at": at });
             self.folded(|s| s.dispatch("page.new", &new_page))?;
@@ -190,7 +198,10 @@ impl Whole {
     /// the channels of those pins ("PLC 32 DI I3.0–I3.7", doc 10 §3.6).
     pub(in crate::shell) fn card_page_title(&self, device: Uuid, pins: &[u16]) -> String {
         let (gives, range) = self.project_session().map_or_else(Default::default, |s| {
-            let range = s.device_card_pins(device).map(|c| c.range(pins)).unwrap_or_default();
+            let range = s
+                .device_card_pins(device)
+                .map(|c| c.range(pins))
+                .unwrap_or_default();
             (s.card_gives(device), range)
         });
         let words = [gives, range]
@@ -203,7 +214,12 @@ impl Whole {
 
     /// Titles page `page`, made for card `device` before the shares it draws were known, by the pins `pins` of the card
     /// it draws ([`Self::card_page_title`]), in the undo step before.
-    pub(in crate::shell) fn title_card_page(&mut self, page: Uuid, device: Uuid, pins: &[u16]) -> Result<(), String> {
+    pub(in crate::shell) fn title_card_page(
+        &mut self,
+        page: Uuid,
+        device: Uuid,
+        pins: &[u16],
+    ) -> Result<(), String> {
         let title = ew_api::symbols::MlText::neutral(&self.card_page_title(device, pins));
         let set = SetFields::of(KindName::Page, vec![Id::from_uuid(page)], "title", &title)
             .map_err(|e| crate::shell::tools::command_error_message(&e, &Value::Null))?;

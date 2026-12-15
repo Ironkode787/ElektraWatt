@@ -104,7 +104,9 @@ fn a_card_wider_than_its_page_continues_on_pages_of_its_own() {
         let skip = usize::from(way == "a new page");
         let titles: Vec<&str> = new.iter().skip(skip).map(|(_, t)| t.as_str()).collect();
         assert!(
-            titles.iter().all(|t| t.starts_with("PLC 32 DI ") && t.contains('\u{2013}'))
+            titles
+                .iter()
+                .all(|t| t.starts_with("PLC 32 DI ") && t.contains('\u{2013}'))
                 && (1..titles.len()).all(|i| !titles[..i].contains(&titles[i])),
             "{way}: each page titled by its share's channels: {titles:?}"
         );

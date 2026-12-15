@@ -391,7 +391,7 @@ impl CardPins {
             .filter_map(|row| {
                 let mut of = row.iter().filter(|i| pins.contains(i)).filter_map(word);
                 let first = of.next()?;
-                Some(match of.last() {
+                Some(match of.next_back() {
                     Some(last) => format!("{first}\u{2013}{last}"),
                     None => first.to_owned(),
                 })
@@ -446,7 +446,8 @@ fn card_pins_named<'a>(
                 } else {
                     out.outputs.push(*idx);
                 }
-                out.words.push((*idx, address(n).unwrap_or_else(|| n.to_string())));
+                out.words
+                    .push((*idx, address(n).unwrap_or_else(|| n.to_string())));
             }
         }
     }
@@ -1229,10 +1230,13 @@ impl Session {
             Some((_, plc)) => {
                 let addresses = q.get::<ew_derive::ChannelAddresses>(id);
                 card_pins_named(&plc, pairs, |n| {
-                    addresses.iter().find(|a| a.number == n).and_then(|a| match &a.address {
-                        ew_derive::ChannelAddr::At { text, .. } => Some(text.clone()),
-                        _ => None,
-                    })
+                    addresses
+                        .iter()
+                        .find(|a| a.number == n)
+                        .and_then(|a| match &a.address {
+                            ew_derive::ChannelAddr::At { text, .. } => Some(text.clone()),
+                            _ => None,
+                        })
                 })
             }
             None => CardPins {

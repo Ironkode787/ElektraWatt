@@ -494,10 +494,6 @@ path = "crates/ew-viewmodel/src/shell/table_file.rs"
 reason = "a table file's cells as one `fields.set_many`: the route holds the record kind as text: `EditRoute::FieldsSet`"
 
 [[command_names.bridge]]
-path = "crates/ew-viewmodel/src/shell/tools.rs"
-reason = "the card's boxes after the first, as the Black box tool made them: the pin names a person typed (`Ident`s in `BoxSpec`)"
-
-[[command_names.bridge]]
 path = "crates/ew-viewmodel/src/tools/black_box.rs"
 reason = "the black box's pin names (`Ident`s) and the device letter typed in its card"
 

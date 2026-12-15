@@ -569,7 +569,11 @@ impl BlackBoxTool {
         );
         Some(match self.part_layout() {
             Some(_) => {
-                let most = here.pins.iter().filter(|p| p.1 != ew_api::part_box::Dir4::Left).count();
+                let most = here
+                    .pins
+                    .iter()
+                    .filter(|p| p.1 != ew_api::part_box::Dir4::Left)
+                    .count();
                 let wide = crate::strings::format(
                     key!("hint-card-own-box-wide"),
                     &[&shares.len().to_string(), &most.to_string()],
@@ -602,7 +606,8 @@ impl BlackBoxTool {
     /// The pins by kind of a card target laid out as a card on the page shown: one without a device box, or one whose
     /// own box is wider than the page's drawing area (doc 10 §3.6, drawn in shares then); `None` for any other target.
     fn card(&self, cx: &ToolCx<'_>) -> Option<&ew_api::output::CardPins> {
-        let (BoxTarget::Part { card, layout, .. } | BoxTarget::Station { card, layout, .. }) = &self.target else {
+        let (BoxTarget::Part { card, layout, .. } | BoxTarget::Station { card, layout, .. }) = &self.target
+        else {
             return None;
         };
         let card = card.as_ref().filter(|c| c.is_card())?;

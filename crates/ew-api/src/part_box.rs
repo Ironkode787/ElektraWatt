@@ -488,7 +488,11 @@ impl PartSheet {
                 .map(|p| (p.0, p.2))
                 .collect();
             stay.sort_by_key(|(_, at)| *at);
-            let row: Vec<u16> = pins.iter().copied().chain(stay.into_iter().map(|(i, _)| i)).collect();
+            let row: Vec<u16> = pins
+                .iter()
+                .copied()
+                .chain(stay.into_iter().map(|(i, _)| i))
+                .collect();
             let first = ((pitch + 2) / 2).max(1);
             let n = i64::try_from(row.len()).unwrap_or(1);
             let need = 2 * first + (n - 1) * pitch;

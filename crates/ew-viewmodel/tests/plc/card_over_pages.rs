@@ -15,7 +15,12 @@ use serde_json::{Value, json};
 fn own_card(s: &mut ShellModel, number: &str, fields: &[(&str, &str)]) {
     done(s, "parts.open", json!({}));
     done(s, "parts.new", json!({"start": "module"}));
-    let named = [("manufacturer", "Walk"), ("part_number", number), ("plc.l_plus", "L+"), ("plc.m", "M")];
+    let named = [
+        ("manufacturer", "Walk"),
+        ("part_number", number),
+        ("plc.l_plus", "L+"),
+        ("plc.m", "M"),
+    ];
     for (f, v) in named.iter().chain(fields) {
         done(s, "parts.field", json!({"field": f, "value": v}));
     }
@@ -90,10 +95,17 @@ fn a_card_of_inputs_and_outputs_holds_a_share_of_each_on_every_page() {
     let station = station(&mut s, &["DIO-32"]);
     let card = card_of(&s, station, "DIO-32");
     done(&mut s, "plc.rack_next", json!({"step": "draw"}));
-    let new: Vec<(String, String)> = schematic(&s).into_iter().filter(|p| !before.contains(p)).collect();
+    let new: Vec<(String, String)> = schematic(&s)
+        .into_iter()
+        .filter(|p| !before.contains(p))
+        .collect();
     assert_eq!(new.len(), 2, "a page for each pair of shares: {new:?}");
     for (folio, title) in &new {
-        assert_eq!(title.matches('\u{2013}').count(), 2, "both shares' channels: {title}");
+        assert_eq!(
+            title.matches('\u{2013}').count(),
+            2,
+            "both shares' channels: {title}"
+        );
         let boxes = boxes_on(&mut s, folio, card);
         let count = |b: &(i64, Vec<String>), d: &str| b.1.iter().filter(|x| *x == d).count();
         assert!(
@@ -113,14 +125,21 @@ fn draw_on_a_page_puts_the_rest_of_a_wide_card_on_pages_after_it() {
     own_card(&mut s, "WIDE-32", &[("plc.kind", "di"), ("plc.count", "32")]);
     let before = schematic(&s);
     let station = station(&mut s, &["EW-GEN-DI-1", "WIDE-32"]);
-    let (small, wide) = (card_of(&s, station, "EW-GEN-DI-1"), card_of(&s, station, "WIDE-32"));
+    let (small, wide) = (
+        card_of(&s, station, "EW-GEN-DI-1"),
+        card_of(&s, station, "WIDE-32"),
+    );
     done(&mut s, "plc.rack_next", json!({"step": "draw", "folio": "new"}));
     let new: Vec<String> = (schematic(&s).into_iter())
         .filter(|p| !before.contains(p))
         .map(|(f, _)| f)
         .collect();
     assert_eq!(new.len(), 4, "the page and three after it: {new:?}");
-    assert_eq!(boxes_on(&mut s, &new[0], small).len(), 1, "the small card on the page");
+    assert_eq!(
+        boxes_on(&mut s, &new[0], small).len(),
+        1,
+        "the small card on the page"
+    );
     for folio in &new {
         let boxes = boxes_on(&mut s, folio, wide);
         let pins = boxes.iter().flat_map(|b| &b.1).filter(|d| *d == "Up").count();
@@ -193,7 +212,10 @@ fn move_to_page_moves_the_first_page_of_a_card_over_pages() {
     done(&mut s, "plc.rack_select", json!({"slot": 1}));
     done(&mut s, "plc.module_move", json!({"folio": "104"}));
     assert_eq!(boxes_on(&mut s, "104", card).len(), 1, "the first share on 104");
-    assert!(boxes_on(&mut s, &new[0], card).is_empty(), "gone from its first page");
+    assert!(
+        boxes_on(&mut s, &new[0], card).is_empty(),
+        "gone from its first page"
+    );
     for folio in &new[1..] {
         assert_eq!(boxes_on(&mut s, folio, card).len(), 1, "{folio}: its share stays");
     }
@@ -219,5 +241,8 @@ fn a_full_section_refuses_the_card_whole() {
     let why = crate::common::failed(&mut s, "plc.module_draw", json!({"folio": "104"}));
     assert!(why.contains("cannot be made"), "said in words: {why}");
     assert_eq!(schematic(&s), before, "no page made");
-    assert!(boxes_on(&mut s, "104", card).is_empty(), "nothing of the card drawn");
+    assert!(
+        boxes_on(&mut s, "104", card).is_empty(),
+        "nothing of the card drawn"
+    );
 }

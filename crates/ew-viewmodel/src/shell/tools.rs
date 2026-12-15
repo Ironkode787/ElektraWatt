@@ -21,8 +21,8 @@
 use std::sync::Arc;
 
 use ew_api::commands::{
-    Command as _, DrawStation, DrawToIp, EndpointParam, ExchangeSymbol, MoveReps, PasteFragment, PlaceBlackBox, PlaceIp,
-    PlaceSymbol,
+    Command as _, DrawStation, DrawToIp, EndpointParam, ExchangeSymbol, MoveReps, PasteFragment,
+    PlaceBlackBox, PlaceIp, PlaceSymbol,
 };
 use ew_api::output::Id;
 use ew_api::symbols::schema::IpDirection;
@@ -961,8 +961,16 @@ impl Whole {
         let lost = || strings::text(key!("reason-card-first-box-not-found")).to_owned();
         let placed = placed.ok_or_else(lost)?;
         let (page, device, draw) = if let Ok(Some(station)) = placed.parse::<DrawStation>() {
-            let device = station.boxes.first().map(|b| b.device.as_uuid()).ok_or_else(lost)?;
-            (station.page.as_uuid(), device, ShareDraw::Station(station.station.as_uuid()))
+            let device = station
+                .boxes
+                .first()
+                .map(|b| b.device.as_uuid())
+                .ok_or_else(lost)?;
+            (
+                station.page.as_uuid(),
+                device,
+                ShareDraw::Station(station.station.as_uuid()),
+            )
         } else if let Ok(Some(first)) = placed.parse::<PlaceBlackBox>() {
             // The function the box made: the black box new on the page.
             let before = self.tools.before_commit.clone();

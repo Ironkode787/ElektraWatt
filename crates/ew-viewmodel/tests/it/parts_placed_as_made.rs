@@ -639,7 +639,11 @@ fn a_card_wider_than_a_row_continues_on_pages_of_its_own() {
             done(&mut s, "page.goto", json!({"folio": f}));
             let (boxes, more) = laid_pins(&s, &[]);
             assert_eq!(boxes.len(), 1, "{way}: one share on {f}");
-            assert_eq!(at(&s, &boxes[0]), here, "{way}: at the first share's place on {f}");
+            assert_eq!(
+                at(&s, &boxes[0]),
+                here,
+                "{way}: at the first share's place on {f}"
+            );
             drawn.extend(more);
         }
         drawn.sort();

@@ -20,7 +20,6 @@ use crate::area::StationTab;
 use crate::key;
 use crate::notifications::{Note, Offer};
 use crate::shell::card_pages::{ShareDraw, folio_run, laid_box};
-use crate::tools::black_box::SharePage;
 use crate::shell::creation::PUT_STATION;
 use crate::shell::forms::text_param;
 use crate::shell::plc::State;
@@ -29,6 +28,7 @@ use crate::shell::whole::run_handler;
 use crate::shell::{Mode, Outcome, failed, string_param};
 use crate::strings;
 use crate::strings::Key;
+use crate::tools::black_box::SharePage;
 use ew_api::commands::FaceCard;
 
 /// The pages after its first of a card that a station's drawing lays out on a page (`station_boxes`): each with its
@@ -593,7 +593,8 @@ impl Area<State> {
                 let mut after = page;
                 let continued = !rests.is_empty();
                 // A page made for the drawing goes into its undo step: one Undo takes it with the card's pages.
-                if continued && made_new
+                if continued
+                    && made_new
                     && self.revision() != start
                     && let Some(p) = &mut self.project
                 {
@@ -821,10 +822,14 @@ impl Area<State> {
                     .flat_map(|b| b.box_.cps.iter().map(|c| c.idx))
                     .collect();
                 let mut on = vec![folio.clone()];
-                let went = self.title_card_page(page, card, &pins).and_then(|()| match &continued {
-                    Some(rest) => self.continue_card(card, &ShareDraw::Station(station), page, &rest.pages),
-                    None => Ok((Vec::new(), page)),
-                });
+                let went = self
+                    .title_card_page(page, card, &pins)
+                    .and_then(|()| match &continued {
+                        Some(rest) => {
+                            self.continue_card(card, &ShareDraw::Station(station), page, &rest.pages)
+                        }
+                        None => Ok((Vec::new(), page)),
+                    });
                 match went {
                     Ok((folios, last)) => {
                         on.extend(folios.iter().cloned());
@@ -852,7 +857,10 @@ impl Area<State> {
         let tags = self.retagged_words(DrawStation::NAME, &retag);
         let mut said = match only {
             Some(_) => Vec::new(),
-            None => vec![strings::format(key!("toast-rack-own-pages"), &[&folio_run(&made)])],
+            None => vec![strings::format(
+                key!("toast-rack-own-pages"),
+                &[&folio_run(&made)],
+            )],
         };
         said.extend(cards.iter().map(|(card, on)| self.card_drawn_on(*card, on)));
         let undo = self.undo_offer();
@@ -869,7 +877,11 @@ impl Area<State> {
             .into_iter()
             .map(|(_, page)| page)
             .collect();
-        self.page_rows().iter().rev().find(|r| on.contains(&r.id)).map(|r| r.id)
+        self.page_rows()
+            .iter()
+            .rev()
+            .find(|r| on.contains(&r.id))
+            .map(|r| r.id)
     }
 
     /// `plc.rack_next {step, folio?}`: what is left to do for the station on show, from its To do list, on the page
@@ -918,7 +930,9 @@ impl Area<State> {
             }
             // The station and its cards not drawn yet, each card on a page of its own and the head on the first, one
             // undo step; a page named takes them all, in a row in slot order.
-            Ok(Some("draw")) if matches!(string_param(p, "folio"), Ok(None)) => self.draw_own_pages(station, None),
+            Ok(Some("draw")) if matches!(string_param(p, "folio"), Ok(None)) => {
+                self.draw_own_pages(station, None)
+            }
             Ok(Some("draw")) => self.draw_from_rack(station, None, p),
             Ok(Some("overview")) => run_handler!(
                 self,
@@ -1010,7 +1024,10 @@ impl Area<State> {
     pub(crate) fn card_rest_station(&self, card: Uuid) -> Option<Uuid> {
         let session = self.project_session()?;
         let station = session.plc_station_of(card)?;
-        session.cards_drawn_in_part(station).contains(&card).then_some(station)
+        session
+            .cards_drawn_in_part(station)
+            .contains(&card)
+            .then_some(station)
     }
 
     /// Place here on PLC part `device`: the side of it the page on show takes and no page of that kind

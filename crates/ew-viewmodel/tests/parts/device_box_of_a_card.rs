@@ -237,11 +237,7 @@ fn marked_pins_move_to_an_edge_together_in_one_step() {
     let before = pins(&s);
     let marked: Vec<u16> = before.iter().take(16).map(|p| p.0).collect();
     done(&mut s, "part.box_select", json!({"pins": marked}));
-    done(
-        &mut s,
-        "part.pin",
-        json!({"pin": marked[3], "side": "bottom"}),
-    );
+    done(&mut s, "part.pin", json!({"pin": marked[3], "side": "bottom"}));
     let table = s
         .symbol_editor()
         .and_then(|e| e.device_box())
@@ -252,7 +248,10 @@ fn marked_pins_move_to_an_edge_together_in_one_step() {
         .map(|l| (l.idx, l.at))
         .collect();
     let order: Vec<u16> = bottom.iter().map(|(i, _)| *i).collect();
-    assert_eq!(order, marked, "every marked pin on the bottom edge, in the table's order");
+    assert_eq!(
+        order, marked,
+        "every marked pin on the bottom edge, in the table's order"
+    );
     let gaps: Vec<i64> = bottom.windows(2).map(|w| w[1].1 - w[0].1).collect();
     assert!(
         gaps.iter().all(|g| *g == gaps[0]) && bottom[0].1 < gaps[0],

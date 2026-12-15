@@ -350,12 +350,13 @@ pub(super) fn plc_table(q: &Q, b: &mut Builder) {
                             format!("{}/module:{}", b.nodes[snode as usize].key, r.module.as_uuid());
                         // Where the card sits, said on its row without the station view open; a card drawn in part
                         // says how many of its channels' pins its boxes draw (doc 10 §3.6).
-                        let sits = ew_derive::slot_short(r.slot).map(|slot| {
-                            match crate::output::rack::address_range(q, r.module) {
-                                range if range.is_empty() => text!("nav-module-slot", slot),
-                                range => text!("nav-module-slot-addresses", slot, range),
-                            }
-                        });
+                        let sits =
+                            ew_derive::slot_short(r.slot).map(
+                                |slot| match crate::output::rack::address_range(q, r.module) {
+                                    range if range.is_empty() => text!("nav-module-slot", slot),
+                                    range => text!("nav-module-slot-addresses", slot, range),
+                                },
+                            );
                         b.nodes[n as usize].meta = match crate::output::rack::card_drawn_count(q, r.module) {
                             Some((on, all)) => {
                                 let drawn = text!("nav-module-drawn-part", on.to_string(), all.to_string());

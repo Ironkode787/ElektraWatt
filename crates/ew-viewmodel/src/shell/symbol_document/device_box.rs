@@ -7,7 +7,9 @@
 //! give back to it, so a pin dragged is its row changed; nothing is saved until the part is (its Save's card names
 //! the boxes it draws anew).
 
-use super::{Outline, OutlineGroup, RowValue, Sheet, SheetRow, SymbolEditor, Todo, role_words, trim_mm, words};
+use super::{
+    Outline, OutlineGroup, RowValue, Sheet, SheetRow, SymbolEditor, Todo, role_words, trim_mm, words,
+};
 use crate::{key, strings};
 use ew_api::PartSheet;
 use ew_api::part_box::{BoxSteps, Dir4, EDIT_STEP, PinsFrom};
