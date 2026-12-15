@@ -17,8 +17,8 @@
 
 use ew_api::DynCommand;
 use ew_api::commands::{
-    AddModule, AddStation, AttachChildren, ChildSpec, DeleteSelection, KindName, MoveReps, MoveRepsToNewPage,
-    OccupancyParam, RemoveFromRack, SetFields, SetManyFields, TargetRef, ValveStateParam,
+    AddModule, AddStation, AttachChildren, ChildSpec, DeleteSelection, KindName, MoveReps, MoveRepsToNewPage, MoveShares,
+    OccupancyParam, RemoveFromRack, SetFields, SetManyFields, ShareTo, TargetRef, ValveStateParam,
 };
 use ew_api::output::{Id, Uuid};
 use ew_api::symbols::MlText;
@@ -285,13 +285,14 @@ impl Area<State> {
     }
 
     /// Move to page of card `device` drawn over pages of its own, its drawings `shares` on each page in page order (doc
-    /// 10 §3.6): the whole card moves, in one undo step. To page `to`, its first share stands there and the others
-    /// each on a new page after it; to a new page (`None`), every share on a new page of its own after the card's first
-    /// page; each new page titled by its share's channels, its number found free before anything is made (else the
-    /// refusal of the placing rule, nothing made). The pages it leaves are put right by every step's own rule
-    /// ([`Whole::tidy_card_pages`]): one that then holds nothing goes, one that holds other things is titled as the
-    /// station's. A wire to what stays behind is
-    /// kept as a pair of interruption points, as Move to page keeps it. The toast names the card's pages.
+    /// 10 §3.6): the whole card moves, as one `rep.move_shares` (one undo step). To page `to`, its first share stands
+    /// there and the others each on a new page after it; to a new page (`None`), every share on a new page of its own
+    /// after the card's first page; each new page titled by its share's channels, its number found free before anything
+    /// is made (else the refusal of the placing rule, nothing made). A page it leaves that holds nothing at all goes with
+    /// it; one that holds something else stays, and takes the station's title ("PLC") where it still carries the title
+    /// the card gave it. The preview card comes first, as for a card on one page ([`Frame::move_card`]): what moves
+    /// where, the wires kept as pairs of interruption points, the pages that go; Apply moves, shows the card's first page
+    /// and names its pages in the toast.
     fn move_card_over_pages(
         &mut self,
         cursor: Option<StationCursor>,
@@ -314,85 +315,58 @@ impl Area<State> {
             Ok(folios) => folios.into_iter(),
             Err(why) => return self.rack_refuse(cursor, why),
         };
-        // Each share's pins, which title its page.
-        let pins: Vec<Vec<u16>> = (shares.iter())
-            .map(|(_, reps)| {
-                let Some(session) = self.project_session() else {
-                    return Vec::new();
-                };
-                let q = session.query();
-                (reps.iter())
-                    .filter_map(|r| q.reps().get(Id::from_uuid(*r)))
-                    .flat_map(|rep| {
-                        rep.box_
-                            .iter()
-                            .flat_map(|b| b.cps.iter().map(|c| c.idx))
-                            .collect::<Vec<_>>()
-                    })
-                    .collect()
-            })
-            .collect();
-        let keep = self.move_keep();
-        let start = self.revision();
+        // Each share's pins, which title its new page; the pages whose title is still the card's.
+        let pins = self.card_shares(device);
+        let retitle = self.program_titled(device, &pins);
         let mut on: Vec<String> = Vec::new();
-        for (k, (_, reps)) in shares.iter().enumerate() {
+        let mut moves = Vec::new();
+        for (k, (page, reps)) in shares.iter().enumerate() {
             let reps: Vec<Id<_>> = reps.iter().map(|r| Id::from_uuid(*r)).collect();
-            let command = match to.filter(|_| k == 0) {
+            let share = match to.filter(|_| k == 0) {
                 Some(page) => {
                     on.extend(
                         (self.page_rows().iter())
                             .find(|r| r.id == page)
                             .map(|r| r.folio.clone()),
                     );
-                    AnyCommand::of(&MoveReps {
+                    ShareTo {
                         reps,
-                        delta: Pt2::ORIGIN,
                         page: Some(Id::from_uuid(page)),
-                        steps: None,
-                        items: Vec::new(),
-                        routes: Vec::new(),
-                        connect: Vec::new(),
-                        into: None,
-                        keep: keep.clone(),
-                    })
+                        number: None,
+                        title: MlText::default(),
+                    }
                 }
                 None => {
                     let folio = folios.next().unwrap_or_default();
-                    let title = self.card_page_title(device, &pins[k]);
-                    let command = AnyCommand::of(&MoveRepsToNewPage {
-                        reps,
-                        title: MlText::neutral(&title),
-                        number: folio.parse().ok(),
-                        new_section: None,
-                        keep: keep.clone(),
-                    });
+                    let drawn = (pins.iter())
+                        .find(|(p, _)| p == page)
+                        .map(|(_, pins)| pins.as_slice())
+                        .unwrap_or_default();
+                    let title = MlText::neutral(&self.card_page_title(device, drawn));
+                    let number = folio.parse().ok();
                     on.push(folio);
-                    command
+                    ShareTo {
+                        reps,
+                        page: None,
+                        number,
+                        title,
+                    }
                 }
             };
-            let command = match command {
-                Ok(command) => command,
-                Err(e) => return crate::shell::tools::command_failed(&e, &Value::Null),
-            };
-            let out = if k == 0 {
-                self.rack_commit(cursor, &command)
-            } else {
-                match self.folded(|s| s.run_commit(&command)) {
-                    Ok(()) => Outcome::Done,
-                    Err(message) => Outcome::Failed { message },
-                }
-            };
-            if out != Outcome::Done {
-                self.take_back_since(start);
-                return out;
-            }
+            moves.push(share);
         }
-        if let Some(folio) = on.first() {
-            let _ = self.dispatch("page.goto", &json!({ "folio": folio }));
-        }
-        let text = self.card_drawn_on(device, &on);
-        self.notify(text, true);
-        Outcome::Done
+        let command = MoveShares {
+            shares: moves,
+            keep: self.move_keep(),
+            retitle: retitle.into_iter().map(Id::from_uuid).collect(),
+            left_title: MlText::neutral(strings::text(key!("rack-draw-page-title"))),
+        };
+        let lead = strings::keyed(
+            key!("preview-move-card-lead"),
+            vec![tag.into(), crate::shell::card_pages::folio_run(&on).into()],
+        );
+        self.move_card(PageMove::Shares(&command, lead), None, true)
+            .unwrap_or(Outcome::Done)
     }
 
     /// The end of every dispatch for the station views: a tab whose station is gone (deleted, its making undone)

@@ -25,6 +25,7 @@ mod box_follow;
 mod box_reshape;
 mod bus;
 mod cable_apply;
+mod card_move;
 mod cable_mark;
 mod checks;
 pub mod common;
@@ -166,6 +167,7 @@ commands! {
     device::PlaceSymbol,
     device::MoveReps,
     device::MoveRepsToNewPage,
+    card_move::MoveShares,
     device::TransformReps,
     device::SetAnchorPolicy,
     device::SetRepText,
@@ -329,6 +331,7 @@ commands! {
     assign::{AssignModeParam, OnRail},
     bus::{BusLineField, PlugParam},
     cable_apply::{CableApplied},
+    card_move::{ShareTo},
     checks::{FixCommand},
     common::{EndpointParam, KindName, TargetRef},
     connection::{IpAtEnd, WiringChoice},

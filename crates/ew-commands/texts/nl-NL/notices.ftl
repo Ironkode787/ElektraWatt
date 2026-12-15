@@ -19,6 +19,7 @@ notice-company-logo-raster = het logo is een { $p0 }-rasterafbeelding: het wordt
 notice-hint-dropped = verbindingshint { $p0 } vervalt: { $p1 } bestaat niet meer
 notice-hint-function = de functie waarmee hij verbindt
 notice-rep-move-keep-pair = { $p0 } blijft bewaard als het paar onderbrekingspunten { $p1 }
+notice-move-shares-page-goes = pagina { $p0 } houdt na het verplaatsen niets over en gaat mee
 notice-hint-junction = de aftakking waarmee hij verbindt
 notice-hint-wire = de draad waarmee hij verbindt
 notice-exchange-slot-dropped = de aanpassing van tekstvak { $p0 } vervalt: het nieuwe symbool heeft zo'n tekstvak niet

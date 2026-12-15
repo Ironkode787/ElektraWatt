@@ -19,6 +19,7 @@ notice-company-logo-raster = the logo is a { $p0 } raster image: it prints raste
 notice-hint-dropped = autoconnect hint { $p0 } dropped: { $p1 } no longer exists
 notice-hint-function = the function it connects to
 notice-rep-move-keep-pair = { $p0 } is kept as the pair of interruption points { $p1 }
+notice-move-shares-page-goes = page { $p0 } holds nothing after the move and goes with it
 notice-hint-junction = the junction it connects to
 notice-hint-wire = the wire it connects to
 notice-exchange-slot-dropped = the override of text slot { $p0 } is dropped: the new symbol has no such slot

@@ -1763,19 +1763,8 @@ impl Whole {
     /// The one commit path of the shell, for the tool host and the cards alike: headless a one-line command log
     /// through `Session::run_script`, exactly `command.run`'s path, so the exposure rules and `--record` apply; in the
     /// window `Session::commit` of the preview `kept` names, else `Session::execute_with` of the tool's command (a
-    /// preview and its commit for a bulk command). A committed step joins the record, and the rows refresh. A page made
-    /// for a PLC card that the step takes the card off is put right in the same step ([`Whole::tidy_card_pages`]).
+    /// preview and its commit for a bulk command). A committed step joins the record, and the rows refresh.
     pub(super) fn commit(&mut self, cmd: &AnyCommand, kept: Kept<'_>) -> Outcome {
-        let card_pages = self.card_titled_pages();
-        let out = self.commit_step(cmd, kept);
-        if out == Outcome::Done && !card_pages.is_empty() {
-            self.tidy_card_pages(&card_pages);
-        }
-        out
-    }
-
-    /// [`Self::commit`] of `cmd` alone.
-    pub(super) fn commit_step(&mut self, cmd: &AnyCommand, kept: Kept<'_>) -> Outcome {
         // Another commit ends a Terminal… row's single step for Undo and Redo.
         self.tools.row_steps = None;
         if self.mode == Mode::Headless {

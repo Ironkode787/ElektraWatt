@@ -10,7 +10,9 @@
 //! Not here: where a path puts a card's first share (`tools::black_box`, `shell/plc/station/draw.rs`).
 
 use ew_api::AnyCommand;
-use ew_api::commands::{DrawStation, KindName, PlaceBlackBox, PlaceTarget, SetFields, StationBox};
+use ew_api::commands::{
+    DeleteSelection, DrawStation, KindName, PlaceBlackBox, PlaceTarget, SetFields, StationBox, TargetRef,
+};
 use ew_api::output::{Id, Uuid};
 use ew_units::{Nm, Pt2};
 use serde_json::{Value, json};
@@ -300,38 +302,53 @@ impl Whole {
         strings::format(key!("toast-card-pages"), &[&tag, &folio_run(folios)])
     }
 
-    /// Puts right, in the step just made, the pages of `before` ([`Self::card_titled_pages`] before it) whose card it
-    /// took off (doc 10 §3.6): one that then holds nothing goes; one that holds other things is titled as the station's
-    /// pages are ("PLC"). Delete, Move to page and a redraw that leaves a page made for a card all end so.
-    pub(in crate::shell) fn tidy_card_pages(&mut self, before: &[(Uuid, Uuid)]) {
-        let mut empty = Vec::new();
+    /// What Apply of the delete `delete` ([`Self::card_delete`]) does after it, read before it runs: the pages of a
+    /// card it takes whole that stay and still carry the title the card gave them, which take the station's title
+    /// ("PLC") in the same step; and, when the page shown goes with the card, the folio of the page before it, which is
+    /// shown then.
+    pub(in crate::shell) fn card_delete_after(&self, delete: &DeleteSelection) -> (Vec<Uuid>, Option<String>) {
+        let gone: Vec<Uuid> = (delete.targets.iter())
+            .filter(|t| t.kind == KindName::Page)
+            .map(|t| t.id.as_uuid())
+            .collect();
         let mut retitle = Vec::new();
-        for &(page, device) in before {
-            if !self.page_rows().iter().any(|r| r.id == page) || self.draws_on(page, device) {
+        let mut card_pages = Vec::new();
+        for t in delete.targets.iter().filter(|t| t.kind == KindName::Device) {
+            let shares = self.card_shares(t.id.as_uuid());
+            if shares.len() < 2 {
                 continue;
             }
-            if self.page_holds_nothing(page) {
-                empty.push(Id::from_uuid(page));
-            } else {
-                retitle.push(Id::from_uuid(page));
-            }
+            card_pages.extend(shares.iter().map(|(p, _)| *p));
+            retitle.extend(
+                self.program_titled(t.id.as_uuid(), &shares)
+                    .into_iter()
+                    .filter(|p| !gone.contains(p)),
+            );
         }
-        if !retitle.is_empty() {
-            let title = ew_api::symbols::MlText::neutral(strings::text(key!("rack-draw-page-title")));
-            if let Ok(set) = SetFields::of(KindName::Page, retitle, "title", &title)
-                && let Ok(any) = AnyCommand::of(&set)
-            {
-                let _ = self.folded(|s| s.commit_step(&any, crate::shell::tools::Kept::Tool(&set)));
-            }
+        let rows = self.page_rows();
+        let shown = rows.get(self.page_index()).map(|r| r.id);
+        let back = shown
+            .filter(|s| gone.contains(s) && card_pages.contains(s))
+            .and_then(|_| {
+                (rows[..self.page_index()].iter().rev())
+                    .find(|r| !gone.contains(&r.id))
+                    .map(|r| r.folio.clone())
+            });
+        (retitle, back)
+    }
+
+    /// Gives the pages `pages` the station's title ("PLC"), in the undo step before (Apply of [`Self::card_delete`]).
+    pub(in crate::shell) fn retitle_left_pages(&mut self, pages: Vec<Uuid>) {
+        let pages: Vec<Id<_>> = (pages.into_iter())
+            .filter(|p| self.page_rows().iter().any(|r| r.id == *p))
+            .map(Id::from_uuid)
+            .collect();
+        if pages.is_empty() {
+            return;
         }
-        if !empty.is_empty() {
-            let delete = ew_api::commands::DeletePages {
-                pages: empty,
-                delete_devices: false,
-            };
-            if let Ok(any) = AnyCommand::of(&delete) {
-                let _ = self.folded(|s| s.commit_step(&any, crate::shell::tools::Kept::Tool(&delete)));
-            }
+        let title = ew_api::symbols::MlText::neutral(strings::text(key!("rack-draw-page-title")));
+        if let Ok(set) = SetFields::of(KindName::Page, pages, "title", &title) {
+            let _ = self.folded(|s| s.run_commit(&set));
         }
     }
 
@@ -359,6 +376,56 @@ impl Whole {
 }
 
 impl Frame {
+    /// The delete of the records `targets` as its card shows it (doc 10 §3.6): with each page that held a share of a
+    /// card the delete takes whole (a card drawn over several pages) and holds nothing at all after it, which goes in
+    /// the same step; and the card's lines that count those pages ("Pages 107–109, made for -106A1-A1, go with it").
+    pub(in crate::shell) fn card_delete(
+        &mut self,
+        mut targets: Vec<TargetRef>,
+    ) -> (DeleteSelection, Vec<crate::preview::PreviewNotice>) {
+        let shares: Vec<(Uuid, Vec<Uuid>)> = (targets.iter())
+            .filter(|t| t.kind == KindName::Device)
+            .filter_map(|t| {
+                let pages: Vec<Uuid> = self.card_shares(t.id.as_uuid()).into_iter().map(|(p, _)| p).collect();
+                (pages.len() > 1).then_some((t.id.as_uuid(), pages))
+            })
+            .collect();
+        if shares.is_empty() {
+            return (DeleteSelection { targets }, Vec::new());
+        }
+        let preview = (self.project.as_mut()).and_then(|p| p.session.preview(&DeleteSelection { targets: targets.clone() }).ok());
+        let Some((preview, session)) = preview.zip(self.project_session()) else {
+            return (DeleteSelection { targets }, Vec::new());
+        };
+        let rows = self.page_rows();
+        let mut notices = Vec::new();
+        for (device, pages) in shares {
+            let going: Vec<&ew_api::output::PageRow> = (rows.iter())
+                .filter(|r| pages.contains(&r.id) && session.preview_holds_nothing(&preview, r.id))
+                .collect();
+            if going.is_empty() {
+                continue;
+            }
+            let folios: Vec<String> = going.iter().map(|r| r.folio.clone()).collect();
+            for r in going {
+                let page = TargetRef {
+                    kind: KindName::Page,
+                    id: Id::from_uuid(r.id),
+                };
+                if !targets.contains(&page) {
+                    targets.push(page);
+                }
+            }
+            let tag = session.device_tag(device).unwrap_or_default();
+            notices.push(crate::preview::PreviewNotice::line(strings::counted(
+                crate::count_key!("preview-card-pages-go"),
+                folios.len(),
+                vec![folio_run(&folios).into(), tag.into()],
+            )));
+        }
+        (DeleteSelection { targets }, notices)
+    }
+
     /// The title of a page made for card `device` that draws the pins `pins` of it: "PLC", what the card gives and
     /// the channels of those pins ("PLC 32 DI I3.0–I3.7", doc 10 §3.6).
     pub(in crate::shell) fn card_page_title(&self, device: Uuid, pins: &[u16]) -> String {
@@ -377,91 +444,37 @@ impl Frame {
         strings::format(key!("rack-card-page-title"), &[&words])
     }
 
-    /// The pages titled for a PLC card that draw a share of it (doc 10 §3.6): each page and the card, where the page's
-    /// title is the one the card gave it ([`Self::card_page_title`] of the pins its boxes there draw).
-    pub(in crate::shell) fn card_titled_pages(&self) -> Vec<(Uuid, Uuid)> {
+    /// The shares of card `device` (doc 10 §3.6): each page a box of it stands on, in page order, with the pins its
+    /// boxes there draw.
+    pub(in crate::shell) fn card_shares(&self, device: Uuid) -> Vec<(Uuid, Vec<u16>)> {
         let Some(session) = self.project_session() else {
             return Vec::new();
         };
-        let q = session.query();
-        let functions = q.functions();
-        let mut drawn: std::collections::BTreeMap<(Uuid, Uuid), Vec<u16>> = std::collections::BTreeMap::new();
-        for (_, rep) in q.reps().iter() {
-            let Some(b) = &rep.box_ else { continue };
-            let Some(device) = (rep.functions.first())
-                .and_then(|f| functions.get(*f))
-                .and_then(|f| f.device)
-            else {
-                continue;
-            };
-            let pins = drawn.entry((rep.page.as_uuid(), device.as_uuid())).or_default();
-            pins.extend(b.cps.iter().map(|c| c.idx));
+        if !session.device_card_pins(device).is_some_and(|c| c.is_card()) {
+            return Vec::new();
         }
-        let rows = self.page_rows();
-        let mut cards: std::collections::BTreeMap<Uuid, bool> = std::collections::BTreeMap::new();
-        drawn
-            .into_iter()
-            .filter(|((page, device), pins)| {
-                let card = *cards
-                    .entry(*device)
-                    .or_insert_with(|| session.device_card_pins(*device).is_some_and(|c| c.is_card()));
-                card && rows
-                    .iter()
-                    .any(|r| r.id == *page && r.title == self.card_page_title(*device, pins))
-            })
-            .map(|(key, _)| key)
+        let q = session.query();
+        let reps = q.reps();
+        let mut drawn: std::collections::BTreeMap<Uuid, Vec<u16>> = std::collections::BTreeMap::new();
+        for (rep, page) in session.electrical_drawings(device) {
+            if let Some(b) = reps.get(Id::from_uuid(rep)).and_then(|r| r.box_.clone()) {
+                drawn.entry(page).or_default().extend(b.cps.iter().map(|c| c.idx));
+            }
+        }
+        (self.page_rows().iter())
+            .filter_map(|r| drawn.remove(&r.id).map(|pins| (r.id, pins)))
             .collect()
     }
 
-    /// Whether device `device` has a drawing on page `page`.
-    fn draws_on(&self, page: Uuid, device: Uuid) -> bool {
-        let Some(session) = self.project_session() else {
-            return false;
-        };
-        let q = session.query();
-        let (reps, functions) = (q.reps(), q.functions());
-        q.idx().reps_by_page(Id::from_uuid(page)).any(|r| {
-            (reps.get(r).and_then(|r| r.functions.first().copied()))
-                .and_then(|f| functions.get(f))
-                .is_some_and(|f| f.device.map(|d| d.as_uuid()) == Some(device))
-        })
-    }
-
-    /// Whether page `page` holds nothing: no symbol, wire, junction, text or box.
-    pub(in crate::shell) fn page_holds_nothing(&self, page: Uuid) -> bool {
-        self.project_session().is_some_and(|s| s.page_holds_nothing(page))
-    }
-
-    /// The notices of a card whose command `preview` takes a PLC card off pages made for it: of the pages `before`
-    /// ([`Self::card_titled_pages`]), those it leaves holding nothing, which go with it in the same step
-    /// ([`Whole::tidy_card_pages`]); one line a card ("Pages 107–109, made for -106A1-A1, go with it").
-    pub(in crate::shell) fn card_pages_going(
-        &self,
-        before: &[(Uuid, Uuid)],
-        preview: &ew_api::Preview,
-    ) -> Vec<crate::preview::PreviewNotice> {
-        let Some(session) = self.project_session() else {
-            return Vec::new();
-        };
-        let mut going: std::collections::BTreeMap<Uuid, Vec<String>> = std::collections::BTreeMap::new();
+    /// The pages of the shares `shares` of card `device` that still carry the title the card gave them
+    /// ([`Self::card_page_title`] of the pins they draw); a title a person typed is not among them.
+    pub(in crate::shell) fn program_titled(&self, device: Uuid, shares: &[(Uuid, Vec<u16>)]) -> Vec<Uuid> {
         let rows = self.page_rows();
-        for &(page, device) in before {
-            if session.preview_holds_nothing(preview, page)
-                && let Some(row) = rows.iter().find(|r| r.id == page)
-            {
-                going.entry(device).or_default().push(row.folio.clone());
-            }
-        }
-        going
-            .into_iter()
-            .map(|(device, folios)| {
-                let tag = session.device_tag(device).unwrap_or_default();
-                crate::preview::PreviewNotice::line(strings::counted(
-                    crate::count_key!("preview-card-pages-go"),
-                    folios.len(),
-                    vec![folio_run(&folios).into(), tag.into()],
-                ))
+        (shares.iter())
+            .filter(|(page, pins)| {
+                (rows.iter()).any(|r| r.id == *page && r.title == self.card_page_title(device, pins))
             })
+            .map(|(page, _)| *page)
             .collect()
     }
 }

@@ -27,7 +27,7 @@
 
 use std::sync::Arc;
 
-use ew_api::commands::{DeleteSelection, KindName, TargetRef};
+use ew_api::commands::{KindName, TargetRef};
 use ew_api::output::{Id, InputError, NavKind, NavNode, NavRole, NavTable, PageRow, Uuid};
 use serde_json::{Map, Value};
 
@@ -417,7 +417,10 @@ impl Frame {
             }
             targets
         };
-        self.preview_host_card(&DeleteSelection { targets }, key!("reason-nav-delete"))
+        // A card drawn over pages takes the pages it leaves holding nothing, which its card counts (doc 10 §3.6).
+        let (delete, rows) = self.card_delete(targets);
+        let origin = crate::shell::CardOrigin::Bulk { rows, lead: None };
+        self.preview_host_card_as(&delete, key!("reason-nav-delete"), origin)
     }
 }
 

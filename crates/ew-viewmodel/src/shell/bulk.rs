@@ -20,9 +20,8 @@
 //! exactly the listed hashes from the GUI origin. The command is `HumanOnly`: headless the action refuses.
 
 use ew_api::commands::{
-    Command as _, DeviceScope, FreezeAddresses, MergeStructureNodes, MoveLayoutSpace, NumberingScheme,
-    PageScope, Readdress, RenumberDevices, RenumberOptions, RenumberPages, RenumberWires,
-    UpdateLibraryCopies, WireScope,
+    Command as _, DeleteSelection, DeviceScope, FreezeAddresses, MergeStructureNodes, MoveLayoutSpace, NumberingScheme,
+    PageScope, Readdress, RenumberDevices, RenumberOptions, RenumberPages, RenumberWires, UpdateLibraryCopies, WireScope,
 };
 use ew_api::output::{Id, Uuid};
 use ew_api::{DynCommand, PurgeError, Submit};
@@ -425,7 +424,6 @@ impl Frame {
             Ok(command) => command,
             Err(e) => return super::tools::command_failed(&e, &Value::Null),
         };
-        let card_pages = self.card_titled_pages();
         let submit = Submit::from(Frame::origin_of(self.mode, self.person, &self.origin_file));
         let calls = &self.calls;
         let Some(project) = &mut self.project else {
@@ -440,13 +438,6 @@ impl Frame {
         let derived = project.session.derived_diff(&preview);
         let changes = crate::preview::item_count(&command.name, &preview);
         let edit = PendingEdit::for_command(command.clone());
-        // The pages made for a PLC card that the command leaves empty, which go with it (doc 10 §3.6).
-        let mut origin = origin;
-        if let CardOrigin::Bulk { rows, .. } = &mut origin
-            && !card_pages.is_empty()
-        {
-            rows.extend(self.card_pages_going(&card_pages, &preview));
-        }
         self.property_grid.card = Some(Card {
             preview: PreviewState {
                 base_rev: rev,
@@ -484,10 +475,20 @@ impl Whole {
                 .or(copied)
                 .or_else(|| self.libraries_update_toast(&card))
                 .or_else(|| self.structure_toast(&card))
+                .or_else(|| {
+                    let (device, on) = self.shares_moved_to(&card)?;
+                    Some(self.card_drawn_on(device, &on))
+                })
                 .or_else(|| renumber_toast(&card));
             let moved_to = self.moved_to(&card);
             // The node made for the card is the step below: one undo takes both back, named as the move.
             let fold = matches!(card.origin, CardOrigin::Bulk { made: Some((_, at)), .. } if at == rev);
+            // A delete that takes a card over pages: the pages it leaves that keep the card's title, and the page shown
+            // after it when the page shown goes (doc 10 §3.6).
+            let card_after = match card.edit.command.parse::<DeleteSelection>() {
+                Ok(Some(delete)) => Some(self.card_delete_after(&delete)),
+                _ => None,
+            };
             let Card { preview, edit, .. } = card;
             let out = self.commit(&edit.command, Kept::Card(preview, None));
             if out == Outcome::Done
@@ -495,6 +496,14 @@ impl Whole {
                 && let Some(p) = &mut self.project
             {
                 p.session.fold_last_step_named_newest();
+            }
+            if out == Outcome::Done
+                && let Some((retitle, back)) = card_after
+            {
+                self.retitle_left_pages(retitle);
+                if let Some(folio) = back {
+                    let _ = self.dispatch("page.goto", &json!({ "folio": folio }));
+                }
             }
             if out == Outcome::Done
                 && let Some(mut text) = toast

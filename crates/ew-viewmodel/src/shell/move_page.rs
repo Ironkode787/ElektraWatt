@@ -6,7 +6,7 @@
 //! points or leaves selected texts and boxes on the page.
 
 use ew_api::DynCommand;
-use ew_api::commands::{Command as _, CreateSection, KeepAsIps, MoveReps, MoveRepsToNewPage};
+use ew_api::commands::{Command as _, CreateSection, KeepAsIps, MoveReps, MoveRepsToNewPage, MoveShares};
 use ew_api::output::{Id, Uuid};
 use ew_api::symbols::MlText;
 use ew_units::Pt2;
@@ -28,6 +28,8 @@ pub(super) enum PageMove<'a> {
     ToPage(&'a MoveReps),
     /// `rep.move_to_new_page`.
     ToNewPage(&'a MoveRepsToNewPage),
+    /// `rep.move_shares` of a PLC card over pages, with its lead: the card and the pages it goes to.
+    Shares(&'a MoveShares, ew_api::Text),
 }
 
 impl Frame {
@@ -103,6 +105,7 @@ impl Frame {
                 });
                 (to, lead)
             }
+            PageMove::Shares(shares, lead) => (shares, Some(lead)),
         };
         let notices = self
             .project
@@ -227,16 +230,40 @@ impl Frame {
                     .find(|r| r.id == page.as_uuid())
                     .map(|r| r.folio.clone())
             }
-            MoveRepsToNewPage::NAME => {
-                let preview = card.preview.result.as_ref().ok()?;
-                let rows = self.page_rows();
-                self.project_session()?
-                    .preview_folios(preview)
-                    .into_iter()
-                    .find(|(id, _)| !rows.iter().any(|r| r.id == *id))
-                    .map(|(_, folio)| folio)
-            }
+            MoveRepsToNewPage::NAME => self.made_folios(card).into_iter().next(),
+            MoveShares::NAME => self.shares_moved_to(card).map(|(_, on)| on).unwrap_or_default().into_iter().next(),
             _ => None,
         }
+    }
+
+    /// The folios of the pages the move of `card` makes, in page order, read from its preview.
+    fn made_folios(&self, card: &crate::properties::Card) -> Vec<String> {
+        let Some(preview) = card.preview.result.as_ref().ok() else {
+            return Vec::new();
+        };
+        let rows = self.page_rows();
+        (self.project_session().map(|s| s.preview_folios(preview)).unwrap_or_default())
+            .into_iter()
+            .filter(|(id, _)| !rows.iter().any(|r| r.id == *id))
+            .map(|(_, folio)| folio)
+            .collect()
+    }
+
+    /// The card a `rep.move_shares` card moves and the folios of the pages it is drawn on after it, in order: the page
+    /// its first share goes to, then the pages it makes; `None` for another card.
+    pub(super) fn shares_moved_to(&self, card: &crate::properties::Card) -> Option<(Uuid, Vec<String>)> {
+        let Ok(Some(moved)) = card.edit.command.parse::<MoveShares>() else {
+            return None;
+        };
+        let session = self.project_session()?;
+        let q = session.query();
+        let rep = q.reps().get(*moved.shares.first()?.reps.first()?)?;
+        let device = q.functions().get(*rep.functions.first()?)?.device?.as_uuid();
+        let to = moved.shares.first()?.page.and_then(|page| {
+            (self.page_rows().iter())
+                .find(|r| r.id == page.as_uuid())
+                .map(|r| r.folio.clone())
+        });
+        Some((device, to.into_iter().chain(self.made_folios(card)).collect()))
     }
 }
