@@ -1403,9 +1403,10 @@ fn row_ui(ui: &mut Ui, kind: NavKind, pages: bool, row: &ShownRow, tree: &Tree<'
         return;
     }
     // A card dropped on a station's row of the PLC navigator is attached to it; one that cannot be is refused in words.
+    // Asked for by its type ([`structure::released`]), so a drag of anything else is not taken.
     if kind == NavKind::Plc
         && row.role == ew_viewmodel::navigators::NavRole::Station.word()
-        && let Some(payload) = response.dnd_release_payload::<DeviceDrag>()
+        && let Some(payload) = structure::released::<DeviceDrag>(&response)
         && let Some(station) = row
             .key
             .rsplit('/')
