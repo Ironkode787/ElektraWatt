@@ -123,6 +123,8 @@ pub struct LayoutPlan {
     pub rail: Vec<crate::Text>,
     /// As [`ReplacePlan::stale`].
     pub stale: Vec<Id<Connection>>,
+    /// As [`ReplacePlan::bom`]: an accessory's or an end bracket's other part is a line of the parts list.
+    pub bom: (Vec<crate::Text>, Vec<crate::Text>, Vec<crate::Text>),
 }
 
 impl LayoutPlan {
@@ -136,6 +138,11 @@ impl LayoutPlan {
             .cloned()
             .chain(self.ways())
             .collect()
+    }
+
+    /// That the wire metres of the lists are approximate until Route, where ways no longer hold ([`ReplacePlan::lengths`]).
+    pub fn lengths(&self) -> Option<crate::Text> {
+        (!self.stale.is_empty()).then(|| text!("replace-lengths-approximate"))
     }
 
     /// How many wires' ways no longer hold until Route, in the words of EW-LAY-011, as Replace says it among the wires;
@@ -410,6 +417,7 @@ impl Session {
             layout,
             rail,
             stale,
+            bom: crate::part_editor::bom_changes(&q, &after),
         })
     }
 

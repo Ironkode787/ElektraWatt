@@ -81,6 +81,29 @@ fn follow_lines(layout: &[ew_api::Text], rail: &[ew_api::Text]) -> Vec<super::di
         .collect()
 }
 
+/// The parts list's lines that change as What follows lists them: those removed, added and changed, then that the wire
+/// metres are approximate until Route where ways no longer hold (doc 07 §5.11, part 4).
+fn list_lines(
+    bom: &(Vec<ew_api::Text>, Vec<ew_api::Text>, Vec<ew_api::Text>),
+    lengths: Option<&ew_api::Text>,
+) -> Vec<String> {
+    let (removed, added, changed) = bom;
+    let lines = |rows: &[ew_api::Text], key| -> Vec<String> {
+        rows.iter()
+            .map(|r| strings::format(key, &[&strings::render(r)]))
+            .collect()
+    };
+    [
+        lines(removed, key!("part-card-removed")),
+        lines(added, key!("part-card-added")),
+        lines(changed, key!("part-card-changed")),
+    ]
+    .concat()
+    .into_iter()
+    .chain(lengths.map(strings::render))
+    .collect()
+}
+
 /// Where a device `tag`'s part draws otherwise than before (`DrawnChange`, read from the command's own preview): the
 /// pages draw it anew as the part draws it, its wires on the pins of the same name; else they still draw it as before
 /// (the command's notice says why) and the way on (doc 07 §5.11). The part dialog, its toast, Save's question and the
@@ -231,16 +254,15 @@ impl Area<State> {
         if let PartTarget::Choice { strip, .. } | PartTarget::AccessoryPart { strip, .. } = &c.target {
             let plan = session.part_pick_command(&c.target, &offer.pick).ok();
             let plan = plan.and_then(|cmd| session.layout_plan(&cmd, &[*strip]))?;
-            let tag = c.tag.clone().unwrap_or_default();
             return Some(ReplaceWords {
-                stands: (true, strings::format(key!("part-replace-stands-strip"), &[&tag])),
+                stands: (true, strings::text(key!("part-replace-stands-strip")).to_owned()),
                 values: Vec::new(),
                 drawing: None,
                 added: Vec::new(),
                 layout: follow_lines(&plan.layout, &plan.rail),
                 crowded: false,
                 wires: plan.ways().iter().map(strings::render).collect(),
-                lists: Vec::new(),
+                lists: list_lines(&plan.bom, plan.lengths().as_ref()),
                 add_instead: None,
                 follows: true,
             });
@@ -304,24 +326,7 @@ impl Area<State> {
                 (what, word(&v.now), word(&v.then))
             })
             .collect();
-        let (removed, added, changed) = &plan.bom;
-        let mut lists = [
-            removed
-                .iter()
-                .map(|r| strings::format(key!("part-card-removed"), &[&strings::render(r)]))
-                .collect::<Vec<_>>(),
-            added
-                .iter()
-                .map(|r| strings::format(key!("part-card-added"), &[&strings::render(r)]))
-                .collect(),
-            changed
-                .iter()
-                .map(|r| strings::format(key!("part-card-changed"), &[&strings::render(r)]))
-                .collect(),
-        ]
-        .concat();
-        // Where ways no longer hold, the wire metres are approximate until Route (doc 07 §5.11, part 4).
-        lists.extend(plan.lengths.as_ref().map(strings::render));
+        let lists = list_lines(&plan.bom, plan.lengths.as_ref());
         // A part of another kind for a device's own part: offered as an added part instead (doc 07 §5.11).
         let add_instead = (!c.adds()
             && c.in_use.is_some()
