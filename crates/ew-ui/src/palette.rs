@@ -360,10 +360,46 @@ fn form_rows(ui: &mut egui::Ui, t: &Tokens, form: &PaletteForm, opened: bool, ev
             crate::components::live_line(ui, &ew_viewmodel::strings::sentence_start(&error), true);
         });
     }
-    // The form says how it applies and how it goes back, in the hint style (`type.small`, tertiary).
+    // The form says how it applies and how it goes back, in the hint style (`type.small`, tertiary), and its two
+    // buttons at the right do what Enter and Escape do, so a form a mouse started is finished with the mouse: the
+    // Primary greyed with the sentence Enter would show.
     ui.horizontal(|ui| {
         ui.add_space(t.space_3);
         ui.label(crate::components::small_tertiary(t, form.hint()));
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            ui.add_space(t.space_3);
+            ui.spacing_mut().item_spacing.x = t.space_3;
+            let refusal = form
+                .refusal()
+                .as_ref()
+                .and_then(strings::Kept::words)
+                .map(|w| ew_viewmodel::strings::sentence_start(&w).into_owned());
+            let order = crate::dialog::footer_order(crate::dialog::FooterPlatform::of(ui.ctx()), 1);
+            for slot in order.into_iter().rev() {
+                if slot == crate::dialog::Slot::Primary {
+                    let r = crate::components::button(
+                        ui,
+                        crate::components::Kind::Primary,
+                        form.primary(),
+                        refusal.as_deref(),
+                        0.0,
+                    );
+                    if r.clicked() {
+                        events.push(Event::PaletteRun);
+                    }
+                } else if crate::components::button(
+                    ui,
+                    crate::components::Kind::Secondary,
+                    strings::text(key!("palette-form-back")),
+                    None,
+                    0.0,
+                )
+                .clicked()
+                {
+                    events.push(Event::Action("ui.dismiss", serde_json::json!({})));
+                }
+            }
+        });
     });
     ui.add_space(t.space_2);
 }

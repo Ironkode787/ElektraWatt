@@ -144,6 +144,10 @@ before the pages of that title. Then it lists the devices, terminal strips and c
   include frozen (no), order (column then row). Enter runs it; a `Cost::Bulk` command opens the preview (§7.6).
   The form's foot line says what Enter does: "Enter applies", and for an action whose declaration says that it
   shows a preview first (`previews`: Move to page…) "Enter shows the preview: nothing changes before Apply".
+  At the foot's right stand **Back** (Secondary, what Esc does) and a Primary button that does what Enter does,
+  **Show preview** for such an action and **Apply** for every other, so a form a mouse started is finished with the
+  mouse; where Enter would be refused before the action runs (a row not of its type), the Primary is greyed with the
+  sentence the form would show, the row named by its label.
   An action asks only for a parameter it cannot run without, a required one of its signature; one that asks for a
   parameter itself (a dialog) has it optional. A `page` parameter offers the pages the action takes (Move to page…:
   the other schematic pages, then a new page). The same form asks when the action is started without the parameter

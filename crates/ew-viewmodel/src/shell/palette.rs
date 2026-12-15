@@ -786,13 +786,14 @@ impl Whole {
 impl Whole {
     /// Enter in the palette's parameter form.
     fn run_palette_form(&mut self, form: PaletteForm) -> Outcome {
-        let params = match form.params() {
-            Ok(p) => p,
-            Err(name) => {
-                let message = strings::format(key!("error-bad-param"), &[&name]);
-                self.set_palette_form_error(Some(
-                    strings::keyed(key!("error-bad-param"), vec![name.clone().into()]).into(),
-                ));
+        let params = match (form.params(), form.refusal()) {
+            (Ok(p), _) => p,
+            (Err(_), refusal) => {
+                let message = refusal
+                    .as_ref()
+                    .and_then(strings::Kept::words)
+                    .unwrap_or_default();
+                self.set_palette_form_error(refusal);
                 return Outcome::Failed { message };
             }
         };

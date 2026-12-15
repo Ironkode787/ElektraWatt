@@ -454,15 +454,41 @@ impl PaletteForm {
         }
     }
 
+    /// Whether the action shows a preview first ([`crate::actions::ActionMeta::previews`]).
+    fn previews(&self) -> bool {
+        crate::actions::find(self.action).is_some_and(|a| a.previews)
+    }
+
     /// The form's foot line, how it applies and how it goes back: for an action that shows a preview first
-    /// ([`crate::actions::ActionMeta::previews`]) that Enter shows the preview, for every other that Enter applies.
+    /// that Enter shows the preview, for every other that Enter applies.
     pub fn hint(&self) -> &'static str {
-        let previews = crate::actions::find(self.action).is_some_and(|a| a.previews);
-        strings::text(if previews {
+        strings::text(if self.previews() {
             key!("palette-form-hint-preview")
         } else {
             key!("palette-form-hint")
         })
+    }
+
+    /// The word of the foot's Primary button, which does what Enter does: "Show preview" for an action that shows a
+    /// preview first, "Apply" for every other.
+    pub fn primary(&self) -> &'static str {
+        strings::text(if self.previews() {
+            key!("palette-form-preview")
+        } else {
+            key!("palette-form-apply")
+        })
+    }
+
+    /// Why Enter would be refused before the action runs, the sentence the form then shows: the first row whose text
+    /// is not of its type (an empty required number among them), named by its label. `None` when the form runs.
+    pub fn refusal(&self) -> Option<crate::strings::Kept> {
+        let name = self.params().err()?;
+        let label = self
+            .fields
+            .iter()
+            .find(|f| f.name == name)
+            .map_or(name, PaletteField::label);
+        Some(strings::keyed(key!("error-bad-param"), vec![label.into()]).into())
     }
 
     /// The parameters the form runs with, typed by the signature; an empty optional row is left out.

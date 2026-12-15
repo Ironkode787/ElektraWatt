@@ -310,6 +310,49 @@ fn a_move_to_page_shows_the_tag_that_changes_without_a_click() {
     h.state_mut().shell_mut().shutdown();
 }
 
+/// Move to page… started without its page (a right-click) asks for it in the palette's form, and the form's foot has
+/// Back and Show preview: a click on Show preview opens the card as Enter does, so the mouse finishes what it began.
+#[test]
+fn the_palette_form_s_show_preview_opens_the_card_as_enter_does() {
+    let tmp = Tmp::new();
+    let mut h = support::on_sample(&tmp, "102");
+    h.set_size(egui::Vec2::new(1920.0, 1080.0));
+    dispatch(&mut h, "select.set", json!({"refs": ["tag:-102E1"]}));
+    let shell = h.state().shell();
+    let dev = shell.selection().items[0].0;
+    let rep = shell
+        .canvas()
+        .unwrap()
+        .page()
+        .tables
+        .reps
+        .iter()
+        .find(|r| r.device == Some(dev))
+        .expect("the lamp is drawn here")
+        .id
+        .to_string();
+    dispatch(&mut h, "select.set", json!({ "ids": [rep] }));
+    dispatch(&mut h, "edit.move_to_page", json!({}));
+    settle(&mut h);
+    assert!(
+        h.state().shell().palette().is_some_and(|p| p.form.is_some()),
+        "the form asks for the page"
+    );
+    let primary = h.get_by_label("Show preview").rect();
+    assert!(
+        h.query_all_by_label("Back")
+            .any(|n| n.rect().y_range().contains(primary.center().y)),
+        "the form's Back beside Show preview"
+    );
+    h.get_by_label("Show preview").click();
+    settle(&mut h);
+    settle(&mut h);
+    assert!(h.state().shell().palette().is_none(), "the form is done");
+    assert!(group_named(&h, "Preview"), "the Preview tab");
+    assert!(h.query_by_label("Tags (1)").is_some(), "the card of the move");
+    h.state_mut().shell_mut().shutdown();
+}
+
 /// An undone entry offers Redo to here (`history.undo_to` redoes up to it), not Undo to here; the applied
 /// entries keep Undo to here. Its row is named `…, undone`.
 #[test]
