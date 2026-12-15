@@ -501,11 +501,11 @@ impl Session {
                         .get(Id::from_uuid(*strip))
                         .ok_or_else(|| StripEditError::Invalid(text!("refusal-strip-not-strip")))?;
                     // The end brackets of a strip whose terminals declare none: its own bracket entry.
-                    if !declares(&q, &device, *of) && is_bracket(&q, *of) {
-                        bracket_choice(&q, &cx, &mut work, &device, *of, part.as_deref())?;
+                    if !declares(&q, device, *of) && is_bracket(&q, *of) {
+                        bracket_choice(&q, &cx, &mut work, device, *of, part.as_deref())?;
                         continue;
                     }
-                    let mut list = choices_without(&work, &device, *of);
+                    let mut list = choices_without(&work, device, *of);
                     let mut entry = json!({ "of": of.to_string() });
                     if let Some(text) = part {
                         let kind = q
@@ -523,7 +523,7 @@ impl Session {
                         .devices()
                         .get(Id::from_uuid(*strip))
                         .ok_or_else(|| StripEditError::Invalid(text!("refusal-strip-not-strip")))?;
-                    let list = choices_without(&work, &device, *of);
+                    let list = choices_without(&work, device, *of);
                     work.member(*strip, "accessory_choices", choices_value(list));
                 }
                 StripEdit::MoveAccessory {

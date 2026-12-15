@@ -161,11 +161,17 @@ fn add_accessory_lands_where_its_where_says() {
     assert_eq!(strip_texts(&s, "Pos")[0], "0.1");
     // At the end: after terminal 8.
     done(&mut s, "strip.add_accessory", json!({"after": "end"}));
-    assert_eq!(toast(&s), "Added end plate EW-GEN-EP-1 after terminal 8 of -X1021.");
+    assert_eq!(
+        toast(&s),
+        "Added end plate EW-GEN-EP-1 after terminal 8 of -X1021."
+    );
     // Without Where, after the selected terminal, named in words.
     strip_at(&mut s, &k5);
     done(&mut s, "strip.add_accessory", json!({}));
-    assert_eq!(toast(&s), "Added end plate EW-GEN-EP-1 after terminal 5 of -X1021.");
+    assert_eq!(
+        toast(&s),
+        "Added end plate EW-GEN-EP-1 after terminal 5 of -X1021."
+    );
     // A designation the strip does not hold.
     let n = s.recorded_commands().len();
     let message = failed(&mut s, "strip.add_accessory", json!({"after": "99"}));
@@ -201,7 +207,10 @@ fn add_accessory_toast_names_its_place_on_any_row() {
     let at_l2 = strip_row(&s, "Pos", "2.1");
     strip_at(&mut s, &at_l2);
     done(&mut s, "strip.add_accessory", json!({}));
-    assert_eq!(toast(&s), "Added end plate EW-GEN-EP-1 after terminal L2 of -X1011.");
+    assert_eq!(
+        toast(&s),
+        "Added end plate EW-GEN-EP-1 after terminal L2 of -X1011."
+    );
     s.shutdown();
 }
 

@@ -386,9 +386,9 @@ fn the_part_resolver_filters_by_kind_and_lists_every_match() {
 fn bracket_of(s: &Session, strip: ew_ids::Uuid) -> ew_ids::Uuid {
     let q = s.query();
     let device = q.devices().get(Id::from_uuid(strip)).expect("the strip");
-    ew_derive::declared_bracket(&q, &device)
+    ew_derive::declared_bracket(&q, device)
         .map(|d| d.of.as_uuid())
-        .or_else(|| ew_derive::strip_bracket(&q, &device).map(|b| b.part.copy.as_uuid()))
+        .or_else(|| ew_derive::strip_bracket(&q, device).map(|b| b.part.copy.as_uuid()))
         .expect("a bracket part")
 }
 
@@ -396,7 +396,7 @@ fn bracket_of(s: &Session, strip: ew_ids::Uuid) -> ew_ids::Uuid {
 fn bracket_part(s: &Session, strip: ew_ids::Uuid) -> Option<String> {
     let q = s.query();
     let device = q.devices().get(Id::from_uuid(strip))?;
-    ew_derive::strip_bracket(&q, &device).map(|b| b.part.copy.as_uuid().to_string())
+    ew_derive::strip_bracket(&q, device).map(|b| b.part.copy.as_uuid().to_string())
 }
 
 /// The one copy known as the kind is taken without a text (the sample's terminals declare the starter's end plate),

@@ -354,9 +354,7 @@ fn a_variant_prints_its_own_number_on_its_own_row() {
 #[test]
 fn the_strips_own_bracket_entry_decides_above_the_declaration() {
     use ew_derive::BracketFrom;
-    let entry = |p: u128| {
-        json!({"strip": {"accessories": [{"kind": "end_clamp", "after_seq": 0, "part": {"copy": copy(p).to_string()}}]}})
-    };
+    let entry = |p: u128| json!({"strip": {"accessories": [{"kind": "end_clamp", "after_seq": 0, "part": {"copy": copy(p).to_string()}}]}});
     let mut fx = base();
     strip(&mut fx, 0xa0, 1, &[(0xa1, T_A), (0xa2, T_A)], entry(EB_OLD));
     let model = fx.build();

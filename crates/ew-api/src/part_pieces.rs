@@ -125,7 +125,10 @@ impl LevelRow {
     pub fn clamps(&self) -> Vec<(&str, char, bool)> {
         let mut used = Vec::new();
         let mut out = Vec::new();
-        for (side, pins) in [(ew_schema::Side::Side1, &self.left), (ew_schema::Side::Side2, &self.right)] {
+        for (side, pins) in [
+            (ew_schema::Side::Side1, &self.left),
+            (ew_schema::Side::Side2, &self.right),
+        ] {
             for n in split(pins) {
                 if let ew_schema::ClampKey::Clamp(letter) = next_clamp(&side, &used) {
                     used.push(letter);
@@ -631,7 +634,8 @@ impl Session {
                     MOST_LEVELS.to_string()
                 ))),
             }
-        } else if let Some(rest) = field.strip_prefix("pieces[") {
+        } else {
+            let rest = field.strip_prefix("pieces[")?;
             let (i, member) = rest.split_once("].")?;
             let i: usize = i.parse().ok()?;
             let symbols = (member == "symbol")
@@ -698,8 +702,6 @@ impl Session {
                 },
                 _ => return None,
             }
-        } else {
-            return None;
         };
         draft.messages.retain(|m| m.field != field);
         if let Err(PartDraftError::Field(m)) = &result {

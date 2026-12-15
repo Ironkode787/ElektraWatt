@@ -1214,7 +1214,11 @@ pub fn navigator_row_menu(
             // Two words for two actions (doc 16 §5.2): the Place tool draws terminals on a page; Add terminal at the
             // end inserts one into the strip as Insert does.
             [
-                item("tool.place_terminal", strip.clone(), key!("canvas-place-terminals")),
+                item(
+                    "tool.place_terminal",
+                    strip.clone(),
+                    key!("canvas-place-terminals"),
+                ),
                 item(
                     "strip.insert",
                     serde_json::json!({ "end": true }),

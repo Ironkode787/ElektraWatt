@@ -120,9 +120,10 @@ impl Area<State> {
             None => place_at(&places, cursor),
             Some(START) => None,
             Some(END) => places.len().checked_sub(1),
-            Some(t) => match places.iter().position(|p| {
-                (p.first..=p.last).any(|i| rows.node(i).label.eq_ignore_ascii_case(t))
-            }) {
+            Some(t) => match places
+                .iter()
+                .position(|p| (p.first..=p.last).any(|i| rows.node(i).label.eq_ignore_ascii_case(t)))
+            {
                 Some(i) => Some(i),
                 None => {
                     let out = failed(key!("error-accessory-where"), &[t, &rows.words(s)]);
@@ -189,7 +190,9 @@ impl Area<State> {
         self.sync_navigators();
         let prefix = format!("{after_seq}.");
         self.strip_cursor_to(&strip_key, |n| {
-            n.role == NavRole::Accessory && accessory_index(n).is_some() && pos_of(&rows, n).starts_with(&prefix)
+            n.role == NavRole::Accessory
+                && accessory_index(n).is_some()
+                && pos_of(&rows, n).starts_with(&prefix)
         });
         // The toast names the kind in lower case inside the sentence (doc 16a §8.1), its part and the place.
         let word = strings::in_sentence(&strings::render(&accessory_kind_word(&kind)));
@@ -231,22 +234,28 @@ impl Area<State> {
             strings::text(key!("form-accessory-where-end")).to_owned(),
         ));
         let at = here.map_or_else(|| START.to_owned(), |i| rows.node(places[i].first).label.clone());
-        let field = |name: &'static str, label_key: Key<'static>, options: Vec<(String, String)>, value: String| {
-            FormField {
-                name: name.into(),
-                label: None,
-                label_key,
-                choices: &crate::shell::choices::NONE,
-                options,
-                value,
-            }
-        };
+        let field =
+            |name: &'static str, label_key: Key<'static>, options: Vec<(String, String)>, value: String| {
+                FormField {
+                    name: name.into(),
+                    label: None,
+                    label_key,
+                    choices: &crate::shell::choices::NONE,
+                    options,
+                    value,
+                }
+            };
         let form = FormDialog {
             action: ADD,
             title_key: key!("action-strip-add-accessory"),
             ok_key: key!("form-accessory-ok"),
             fields: vec![
-                field("kind", key!("form-accessory-what"), kinds, ACCESSORY_KINDS[0].to_owned()),
+                field(
+                    "kind",
+                    key!("form-accessory-what"),
+                    kinds,
+                    ACCESSORY_KINDS[0].to_owned(),
+                ),
                 field("part", key!("form-accessory-part"), parts, part),
                 field("after", key!("form-accessory-where"), wheres, at),
             ],
@@ -289,7 +298,8 @@ impl Area<State> {
         let Some(nav) = self.generic(NavKind::Strips) else {
             return String::new();
         };
-        let (Some(table), Some((_, node))) = (nav.table(), nav.cursor_key().and_then(|k| nav.node_of(&k))) else {
+        let (Some(table), Some((_, node))) = (nav.table(), nav.cursor_key().and_then(|k| nav.node_of(&k)))
+        else {
             return String::new();
         };
         (table.columns.iter())

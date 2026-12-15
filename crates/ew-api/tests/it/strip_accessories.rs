@@ -19,8 +19,7 @@ use ew_schema::Device;
 use serde_json::json;
 
 fn strip(s: &Session, tag: &str) -> Uuid {
-    s.resolve_reference(&format!("tag:{tag}"))
-        .expect("the strip")
+    s.resolve_reference(&format!("tag:{tag}")).expect("the strip")
 }
 
 /// The held copy numbered `number`.
@@ -52,7 +51,9 @@ fn counts(s: &Session, part: Uuid) -> (f64, f64, f64) {
                 _ => None,
             };
             if row_part == Some(part) {
-                legend += r.qty.map_or(0.0, |d| d.to_string().parse::<f64>().expect("a number"));
+                legend += r
+                    .qty
+                    .map_or(0.0, |d| d.to_string().parse::<f64>().expect("a number"));
             }
         }
     }
@@ -102,12 +103,7 @@ fn undeclared(s: &mut Session, strip: Uuid) {
 }
 
 fn device(s: &Session, strip: Uuid) -> Device {
-    Device::clone(
-        &s.query()
-            .devices()
-            .get(Id::from_uuid(strip))
-            .expect("the strip"),
-    )
+    Device::clone(s.query().devices().get(Id::from_uuid(strip)).expect("the strip"))
 }
 
 /// The texts of the rows of `strip` in the strips table: (key, label, its cells joined).
@@ -155,7 +151,11 @@ fn a_bracket_chosen_on_a_declared_or_an_undeclared_strip_counts_alike() {
         } else {
             "strip.accessories"
         };
-        assert!(cmd.params.to_string().contains(path), "{declared}: {}", cmd.params);
+        assert!(
+            cmd.params.to_string().contains(path),
+            "{declared}: {}",
+            cmd.params
+        );
         s.execute(&cmd).expect("the choice commits");
         let k = brackets(&s, x) as f64;
         assert!(k >= 2.0, "{declared}: {k}");
@@ -193,7 +193,11 @@ fn an_older_hand_added_bracket_decides_the_part_and_has_no_row() {
     let q = s.query();
     let bracket = ew_derive::strip_bracket(&q, &device(&s, x)).expect("a bracket");
     assert_eq!(bracket.part.copy.as_uuid(), tbd);
-    assert!(matches!(bracket.from, ew_derive::BracketFrom::StripAccessory(_)), "{:?}", bracket.from);
+    assert!(
+        matches!(bracket.from, ew_derive::BracketFrom::StripAccessory(_)),
+        "{:?}",
+        bracket.from
+    );
     drop(q);
     let k = brackets(&s, x) as f64;
     assert_eq!(counts(&s, tbd).0, k, "counted as the rail gives");
@@ -245,7 +249,10 @@ fn each_piece_added_after_terminal_3_stands_there_widens_the_strip_and_counts_on
             .position(|(_, label, _)| label == word)
             .unwrap_or_else(|| panic!("{kind}: {rows:?}"));
         assert!(rows[i].2.starts_with("-X1021|3.1|"), "{kind}: {:?}", rows[i]);
-        assert!(rows[i - 1].0.contains("/terminal:") && rows[i - 1].2.starts_with("-X1021|3|"), "{kind}: {rows:?}");
+        assert!(
+            rows[i - 1].0.contains("/terminal:") && rows[i - 1].2.starts_with("-X1021|3|"),
+            "{kind}: {rows:?}"
+        );
         let after = counts(&s, plate);
         assert_eq!(
             (after.0 - before.0, after.1 - before.1, after.2 - before.2),
@@ -255,5 +262,8 @@ fn each_piece_added_after_terminal_3_stands_there_widens_the_strip_and_counts_on
         widths.push(next(&s) - at);
     }
     assert!(widths[0] > 0, "the next strip is pushed: {widths:?}");
-    assert!(widths.iter().all(|w| *w == widths[0]), "by the piece's width: {widths:?}");
+    assert!(
+        widths.iter().all(|w| *w == widths[0]),
+        "by the piece's width: {widths:?}"
+    );
 }

@@ -133,10 +133,7 @@ fn a_terminal_of_three_levels_is_placed_with_its_levels_and_listed_with_them() {
     assert_eq!(labels(&s), ["1", "2", "3", "4", "5", "6"]);
 
     // + Terminal on the second block's first row: a block of three before it, numbered on, in one undo step.
-    let second = (rows(&s).into_iter())
-        .find(|r| r.1 == "4")
-        .expect("terminal 4")
-        .0;
+    let second = (rows(&s).into_iter()).find(|r| r.1 == "4").expect("terminal 4").0;
     crate::common::strip_at(&mut s, &second);
     let n = s.recorded_commands().len();
     done(&mut s, "strip.insert", json!({}));
@@ -163,7 +160,11 @@ fn a_terminal_of_three_levels_is_placed_with_its_levels_and_listed_with_them() {
     assert!(add.enabled, "{add:?}");
     // The strip row is the tree's.
     done(&mut s, "navigator.table", json!({"kind": "strips", "on": false}));
-    done(&mut s, "navigator.row", json!({"kind": "strips", "key": strip.key}));
+    done(
+        &mut s,
+        "navigator.row",
+        json!({"kind": "strips", "key": strip.key}),
+    );
     done(&mut s, add.id, add.params.clone());
     done(&mut s, "navigator.table", json!({"kind": "strips", "on": true}));
     assert_eq!(terminals(&s), [block("1"), block("2"), block("3")].concat());

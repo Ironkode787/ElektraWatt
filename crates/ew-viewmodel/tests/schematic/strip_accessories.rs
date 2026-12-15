@@ -61,7 +61,14 @@ fn derived(s: &ShellModel) -> Vec<(String, String, String, Vec<String>)> {
         .iter()
         .map(|r| &t.nodes[r.node as usize])
         .filter(|n| n.key.contains("/derived:"))
-        .map(|n| (n.key.clone(), n.label.clone(), n.cells[part].clone(), n.badges.clone()))
+        .map(|n| {
+            (
+                n.key.clone(),
+                n.label.clone(),
+                n.cells[part].clone(),
+                n.badges.clone(),
+            )
+        })
         .collect()
 }
 
@@ -91,7 +98,13 @@ fn an_own_accessory_rows_menu_does_each_thing_in_one_step() {
     done(&mut s, "strip.add_accessory", json!({}));
     let own = strip_row(&s, "Pos", "3.1");
     let items = menu(&s, &own);
-    for id in ["part.choose", "strip.move_up", "strip.move_down", "strip.take_off", "strip.add_accessory"] {
+    for id in [
+        "part.choose",
+        "strip.move_up",
+        "strip.move_down",
+        "strip.take_off",
+        "strip.add_accessory",
+    ] {
         assert!(ids(&items).contains(&id), "{id}: {items:?}");
     }
     assert!(!ids(&items).contains(&"strip.take_again"), "{items:?}");
@@ -218,7 +231,10 @@ fn properties_accessories_row_counts_by_kind_and_opens_the_strip() {
     );
     done(&mut s, "view.language", json!({"value": "nl"}));
     let dutch = ew_viewmodel::strings::render(&link(&s).label);
-    assert!(dutch.contains(" eindsteun") && dutch.ends_with(" · 1 eindplaat"), "{dutch}");
+    assert!(
+        dutch.contains(" eindsteun") && dutch.ends_with(" · 1 eindplaat"),
+        "{dutch}"
+    );
     done(&mut s, "view.language", json!({"value": "en"}));
     for (action, params) in link(&s).actions {
         done(&mut s, action, params);

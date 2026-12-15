@@ -79,7 +79,8 @@ impl Normaliser for PartPlacements {
             return Ok(false);
         }
         strips.extend(
-            (changed_devices.iter()).filter_map(|d| Some(tx.get::<Device>(*d)?.aspects.terminal.as_ref()?.strip)),
+            (changed_devices.iter())
+                .filter_map(|d| Some(tx.get::<Device>(*d)?.aspects.terminal.as_ref()?.strip)),
         );
         let mut changed = !changed_devices.is_empty()
             && crate::commands::layout::follow_device_parts(tx, &changed_devices)?;

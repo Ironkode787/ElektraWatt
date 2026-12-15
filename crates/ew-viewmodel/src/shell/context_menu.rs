@@ -857,7 +857,11 @@ impl Whole {
             // Insert terminal before and Add terminal at the end (`strip.insert`, as Insert) first.
             (NavKind::Strips, NavRole::Terminal, Some(_)) => {
                 let label = |k: Key<'static>| strings::text(k).to_owned();
-                out.extend(self.aimed("strip.insert", json!({}), label(key!("canvas-strip-insert-before"))));
+                out.extend(self.aimed(
+                    "strip.insert",
+                    json!({}),
+                    label(key!("canvas-strip-insert-before")),
+                ));
                 out.extend(self.aimed(
                     "strip.insert",
                     json!({ "end": true }),
@@ -882,13 +886,29 @@ impl Whole {
                 ));
                 if derived {
                     if node.badges.iter().any(|b| b == "left off") {
-                        out.extend(self.aimed("strip.take_again", json!({}), label(key!("action-strip-take-again"))));
+                        out.extend(self.aimed(
+                            "strip.take_again",
+                            json!({}),
+                            label(key!("action-strip-take-again")),
+                        ));
                     } else {
-                        out.extend(self.aimed("strip.take_off", json!({}), label(key!("canvas-accessory-leave-off"))));
+                        out.extend(self.aimed(
+                            "strip.take_off",
+                            json!({}),
+                            label(key!("canvas-accessory-leave-off")),
+                        ));
                     }
                 } else {
-                    out.extend(self.aimed("strip.move_up", json!({}), label(key!("canvas-accessory-move-up"))));
-                    out.extend(self.aimed("strip.move_down", json!({}), label(key!("canvas-accessory-move-down"))));
+                    out.extend(self.aimed(
+                        "strip.move_up",
+                        json!({}),
+                        label(key!("canvas-accessory-move-up")),
+                    ));
+                    out.extend(self.aimed(
+                        "strip.move_down",
+                        json!({}),
+                        label(key!("canvas-accessory-move-down")),
+                    ));
                     out.extend(self.aimed("strip.take_off", json!({}), label(key!("action-strip-take-off"))));
                 }
                 out.extend(self.aimed(

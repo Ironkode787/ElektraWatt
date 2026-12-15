@@ -655,14 +655,18 @@ fn a_strip_gestures_refusal_reads_in_dutch() {
     let tmp = Tmp::new("ft1555-strip");
     let mut shell = editor(&tmp, "-X1021");
 
-    let refusal = |shell: &mut ShellModel, params: Value| match shell.dispatch("strip.add_accessory", &params) {
+    let refusal = |shell: &mut ShellModel, params: Value| match shell.dispatch("strip.add_accessory", &params)
+    {
         Outcome::Failed { message } => message,
         other => panic!("{other:?}"),
     };
     let unknown = json!({"kind": "partition", "part": "4711"});
     let bracket = json!({"kind": "end_clamp"});
     let n = steps(&shell);
-    let en = (refusal(&mut shell, unknown.clone()), refusal(&mut shell, bracket.clone()));
+    let en = (
+        refusal(&mut shell, unknown.clone()),
+        refusal(&mut shell, bracket.clone()),
+    );
     done(&mut shell, "view.language", json!({ "value": "nl" }));
     let nl = (refusal(&mut shell, unknown), refusal(&mut shell, bracket));
     done(&mut shell, "view.language", json!({ "value": "en" }));

@@ -644,7 +644,11 @@ impl Area<State> {
                 .into_iter()
                 .collect();
             return self.open_part_chooser(Target {
-                text: strips.iter().map(|(_, tag)| tag.as_str()).collect::<Vec<_>>().join(", "),
+                text: strips
+                    .iter()
+                    .map(|(_, tag)| tag.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", "),
                 target: PartTarget::StripAccessories { from: copy },
                 tag: None,
                 function: None,
