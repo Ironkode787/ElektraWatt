@@ -103,6 +103,13 @@ impl Area<State> {
         {
             return self.commit_layout_row(&section, &row, &id.to_string());
         }
+        // A page's section typed in a choice's words moves the page there ([`Self::commit_value`] reads them).
+        if matches!(&row.route, crate::properties::EditRoute::Command { command }
+            if command == <ew_api::commands::ReorderPages as ew_api::commands::Command>::NAME)
+        {
+            self.property_grid.choices = None;
+            return self.commit_value(key, Value::String(text.trim().to_owned()), text.to_owned(), Vec::new());
+        }
         // A word of an enumerated row is read back as its stored word.
         let typed = crate::properties::enum_value_of(&section.kind, &row, text);
         // A layout row compiles through `Session::layout_edit`.
@@ -286,6 +293,44 @@ impl Area<State> {
                 params.insert("config".to_owned(), Value::String(config.to_string()));
             }
             return run_handler!(self, "plc.add_to_plc", &params);
+        }
+        // A page's Section row moves its pages to the end of the section chosen (doc 03 §6): its card first. A choice is
+        // the section's number (empty: the front matter); a text typed is a choice's words or a number.
+        if matches!(&row.route, crate::properties::EditRoute::Command { command }
+            if command == <ew_api::commands::ReorderPages as ew_api::commands::Command>::NAME)
+        {
+            self.property_grid.edit = None;
+            self.property_grid.error = None;
+            // Cleared: the front matter.
+            let typed = match value {
+                Value::String(typed) => typed,
+                Value::Null => String::new(),
+                _ => return Outcome::Done,
+            };
+            let choices = self
+                .project
+                .as_ref()
+                .map(|p| super::page_section_choices(&p.session))
+                .unwrap_or_default();
+            let chosen = choices
+                .iter()
+                .find(|(text, v)| v.as_str() == Some(typed.trim()) || text.eq_ignore_ascii_case(typed.trim()))
+                .map(|(_, v)| v.clone());
+            let Some(chosen) = chosen else {
+                let why = strings::keyed(key!("props-section-unknown"), vec![typed.trim().into()]);
+                return self.failed_under_row(key, why);
+            };
+            let rows = self.page_rows();
+            let pages: Vec<Value> = section
+                .targets
+                .iter()
+                .filter_map(|t| rows.iter().find(|r| r.id == *t).map(|r| Value::from(r.folio.clone())))
+                .collect();
+            let params = serde_json::json!({ "pages": pages, "section": chosen });
+            let Value::Object(params) = params else {
+                return Outcome::Done;
+            };
+            return run_handler!(self, "pages.reorder", &params);
         }
         // A layout row's choice or toggle is its text.
         if matches!(row.route, crate::properties::EditRoute::Command { .. }) {

@@ -943,10 +943,10 @@ fn page_item_and_structure_box_members_read_their_reasons() {
     }
 }
 
-/// A page's Section says what is true, that a page stays in the section it is made in, where it named Renumber
-/// pages…, which keeps a page in its section; its number and label still name Renumber pages….
+/// A page's Section is chosen by moving the page there (`page.reorder`, doc 03 §6), and the row offers Edit; its number
+/// and label still name Renumber pages….
 #[test]
-fn a_pages_section_says_it_stays_and_its_number_names_renumber() {
+fn a_pages_section_moves_the_page_and_its_number_names_renumber() {
     let route = |path: &str| {
         field_catalogue("page")
             .unwrap()
@@ -956,13 +956,23 @@ fn a_pages_section_says_it_stays_and_its_number_names_renumber() {
             .route
             .clone()
     };
-    match route("folio.section") {
-        EditRoute::ReadOnly(FieldReadOnly::Narrowed { why }) => assert_eq!(
-            why.english(),
-            "a page stays in the section it is made in; New page… and Copy pages… make a page in the section chosen"
-        ),
-        other => panic!("not narrowed: {other:?}"),
-    }
+    let section = route("folio.section");
+    assert_eq!(
+        section,
+        EditRoute::Command {
+            command: "page.reorder".to_owned()
+        }
+    );
+    let ty = field_catalogue("page")
+        .unwrap()
+        .iter()
+        .find(|f| f.path == "folio.section")
+        .map(|f| f.ty.clone())
+        .expect("the Section row");
+    assert!(
+        ew_api::output::edit_offered("page", "folio.section", &ty, &section),
+        "a choice the row offers"
+    );
     match route("folio.number") {
         EditRoute::ReadOnly(FieldReadOnly::Command {
             action: Some(place), ..

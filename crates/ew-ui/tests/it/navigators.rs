@@ -201,7 +201,7 @@ fn dragging_104_before_103_opens_the_card_and_apply_commits() {
     let card = h.state().shell().property_grid().card().map(|c| c.origin.word());
     assert_eq!(card, Some("reorder"));
     assert!(
-        h.query_by_label_contains("Reorder pages · 104 → 103, 103 → 104 · ")
+        h.query_by_label_contains("Move pages · 104 → 103, 103 → 104 · ")
             .is_some(),
         "the card's line"
     );
@@ -221,6 +221,47 @@ fn dragging_104_before_103_opens_the_card_and_apply_commits() {
     let title = |f: &str| rows.iter().find(|r| r.folio == f).unwrap().title.clone();
     assert_eq!((title("103"), title("104")), (t103, t104));
     assert!(!h.state().shell().can_undo(), "one undo step");
+    h.state_mut().shell_mut().shutdown();
+}
+
+/// Pages and sections in one list (doc 03 §6): page 104 dropped on the Front matter's header goes to the end of the
+/// front matter, which the card names; a section's header dropped on the header of the section before it moves the
+/// section to its place, in a card titled "Move sections".
+#[test]
+fn a_drop_on_a_section_header_names_that_section() {
+    let tmp = Tmp::new();
+    let mut h = on_sample(&tmp);
+    h.set_size(egui::Vec2::new(1000.0, 1120.0));
+    settle(&mut h);
+    let rows = h.state().shell().page_rows().to_vec();
+    let t104 = rows.iter().find(|r| r.folio == "104").unwrap().title.clone();
+    let from = item_centre(&h, &format!("104 {t104}, page"));
+    let front = item_centre(&h, "Front matter, section");
+    drag(&mut h, from, front);
+    assert!(
+        h.query_all_by_label_contains("Move pages · 104 moves to the front matter as ")
+            .next()
+            .is_some(),
+        "the card names the front matter"
+    );
+    dispatch(&mut h, "preview.cancel", json!({}));
+    // The first two sections, the first folded so that the second's header follows it.
+    let mut sections: Vec<(u32, String)> = rows.iter().filter_map(|r| r.section.clone()).collect();
+    sections.dedup();
+    let [(a, ta), (b, tb), ..] = sections.as_slice() else {
+        panic!("the sample has sections");
+    };
+    dispatch(&mut h, "pages.toggle", json!({"key": format!("s:{a}")}));
+    settle(&mut h);
+    let from = item_centre(&h, &format!("Section {b} - {tb}, section"));
+    let to = item_centre(&h, &format!("Section {a} - {ta}, section"));
+    drag(&mut h, from, to);
+    assert!(
+        h.query_all_by_label_contains(&format!("Move sections · Section {b} “{tb}” → {a} ("))
+            .next()
+            .is_some(),
+        "the card names the section and its new place"
+    );
     h.state_mut().shell_mut().shutdown();
 }
 

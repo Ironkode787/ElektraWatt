@@ -302,6 +302,17 @@ impl Area<State> {
                     .chain([(strings::text(key!("props-plc-new")).to_owned(), Value::Null)])
                     .collect()
             }
+            // A page's section: the front matter, then the sections by number ("4 – Control"); choosing one moves the
+            // page there (doc 03 §6). The choice is the section's number, empty for the front matter.
+            (crate::properties::EditRoute::Command { command }, _)
+                if command == <ew_api::commands::ReorderPages as ew_api::commands::Command>::NAME =>
+            {
+                let f = filter.to_lowercase();
+                super::page_section_choices(&p.session)
+                    .into_iter()
+                    .filter(|(text, _)| text.to_lowercase().contains(&f))
+                    .collect()
+            }
             // The Surface row's choice is the surface, by its ID: two surfaces may read alike.
             (crate::properties::EditRoute::Command { .. }, _) if row.key == SURFACE_ROW => {
                 let f = filter.to_lowercase();

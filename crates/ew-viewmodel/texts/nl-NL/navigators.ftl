@@ -292,6 +292,22 @@ empty-nav-unplaced-text = Apparaten staan hier zodra de locatie een kast heeft.
 empty-nav-unplaced-done = Alle apparaten geplaatst
 empty-nav-unplaced-done-text = Elk apparaat van { $p0 } is geplaatst.
 list-continues-row = De lijst gaat verder op pagina { $p0 } ›
+divider-place-note = Wordt gedrukt zodra sectie { $p0 } een pagina bevat die gedrukt wordt.
+section-choice = { $p0 } – { $p1 }
+toast-moved-pages = { $p0 } { $p0 ->
+        [one] pagina
+       *[other] pagina's
+    } verplaatst; { $p1 } { $p1 ->
+        [one] pagina kreeg een nieuw nummer
+       *[other] pagina's kregen een nieuw nummer
+    }.
+toast-moved-sections = { $p0 } { $p0 ->
+        [one] sectie
+       *[other] secties
+    } verplaatst; { $p1 } { $p1 ->
+        [one] pagina kreeg een nieuw nummer
+       *[other] pagina's kregen een nieuw nummer
+    }.
 empty-nav-terminals = Nog geen klemmen
 empty-nav-terminals-text = Plaats een klem met Tekenen ▸ Klem…; hij komt in de klemmenstrook die u daar kiest.
 

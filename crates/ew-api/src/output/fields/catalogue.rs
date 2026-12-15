@@ -8,7 +8,7 @@
 use super::*;
 use crate::commands::{
     ApplyLayout, AttachChildren, BindChannel, Command as _, Connect, EditJunction, MarkSupplyIn, MoveReps,
-    RenumberPages, RouteConnection, SetAnchorPolicy, SetCheckSchemes, SetCompany, SetFields,
+    RenumberPages, ReorderPages, RouteConnection, SetAnchorPolicy, SetCheckSchemes, SetCompany, SetFields,
     SetProjectSettings, SetTypeface, TransformReps,
 };
 
@@ -340,9 +340,6 @@ const VIEW: Why = || text!("narrowed-panel-view");
 /// Why a page item or a structure box does not move across pages.
 const PAGE: Why = || text!("narrowed-own-page");
 
-/// Why a page's section is narrowed: Renumber pages, which owns the folio, keeps a page in its section.
-const SECTION: Why = || text!("narrowed-page-section");
-
 /// The narrowing table: paths the grid shows read-only for a reason of their own and settable paths. `below` matches the path and its members and list items; without it only the path itself
 /// matches (its settable members keep their `fields.set` route).
 const NARROWED: &[(&str, &str, bool, Why)] = &[
@@ -360,7 +357,6 @@ const NARROWED: &[(&str, &str, bool, Why)] = &[
     ("page_item", "kind.wire_marker.fields", true, GROUP),
     ("page_item", "page", false, PAGE),
     ("structure_box", "page", false, PAGE),
-    ("page", "folio.section", false, SECTION),
 ];
 
 /// Where a person does what another command owns, by its text: one function per place, so that the table names it.
@@ -478,6 +474,8 @@ fn typed_reader_of(kind: &str, path: &str, below: bool) -> bool {
         ("device", "tag.frozen", true),
         ("channel", "target", true),
         ("page", "grid", true),
+        // A page's section is typed as a choice's words: the front matter, or a section ("4 – Control").
+        ("page", "folio.section", true),
     ];
     FIELDS
         .iter()
@@ -755,6 +753,17 @@ pub(crate) fn route_of(kind: &str, path: &str, exposure: &dyn Fn(&str) -> Option
             }
     }) {
         return EditRoute::ReadOnly(FieldReadOnly::Narrowed { why: why() });
+    }
+    // A page's section is chosen by moving the page there (doc 03 §6): `page.reorder` to the end of the section chosen;
+    // its number stays Renumber's.
+    if (kind, path) == ("page", "folio.section") {
+        return through(
+            ReorderPages::NAME,
+            None,
+            EditRoute::Command {
+                command: ReorderPages::NAME.to_owned(),
+            },
+        );
     }
     // The project's edited date is the save's.
     if (kind, path) == ("project", "master.edited") {

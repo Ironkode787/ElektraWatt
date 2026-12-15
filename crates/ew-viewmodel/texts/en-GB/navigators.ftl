@@ -308,6 +308,24 @@ empty-nav-unplaced-text = Devices are listed here once the location has an enclo
 empty-nav-unplaced-done = All devices placed
 empty-nav-unplaced-done-text = Every device of { $p0 } is placed.
 list-continues-row = The list continues on page { $p0 } ›
+divider-place-note = Prints once section { $p0 } holds a page that prints.
+# A section among the choices of a page's Section row: $p0 its number, $p1 its title.
+section-choice = { $p0 } – { $p1 }
+# The toast after a move in Pages is applied: $p0 the pages or sections moved, $p1 the pages whose folio changed.
+toast-moved-pages = Moved { $p0 } { $p0 ->
+        [one] page
+       *[other] pages
+    }; { $p1 } { $p1 ->
+        [one] page has a new number
+       *[other] pages have new numbers
+    }.
+toast-moved-sections = Moved { $p0 } { $p0 ->
+        [one] section
+       *[other] sections
+    }; { $p1 } { $p1 ->
+        [one] page has a new number
+       *[other] pages have new numbers
+    }.
 # Ruling 6: the count texts' singular.
 empty-nav-terminals = No terminals yet
 empty-nav-terminals-text = Place a terminal with Draw ▸ Terminal…; it goes into the strip you choose there.

@@ -1820,7 +1820,7 @@ pub(crate) fn apply_cancel_blocked(
 
 /// What an inline card shows: its title and its summary line.
 pub(crate) struct InlineCard<'a> {
-    /// The title ("Reorder pages").
+    /// The title ("Move pages").
     pub title: &'a str,
     /// The summary line (the polite live region).
     pub summary: &'a str,

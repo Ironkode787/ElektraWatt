@@ -636,7 +636,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         |s, _| s.act_navigator_apply(),
     ))),
     with_params(
-        "pages?:list(text), before?:text, end?:bool",
+        "pages?:list(text), before?:text, section?:text",
         hidden(in_navigator(act(
             "pages.reorder",
             Command,
@@ -647,32 +647,50 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             |s, p| s.act_pages_reorder(p),
         ))),
     ),
-    in_navigator(placed(
-        place(Group::Order, 2, CommandSize::Small, Some(key!("bar-move-up"))),
-        "arrow-up",
-        act(
-            "pages.move_up",
+    with_params(
+        "sections:list(text), before?:text",
+        hidden(in_navigator(act(
+            "sections.reorder",
             Command,
             Menu::Page,
-            &["Alt+Arrow Up"],
+            &[],
             pages_writable,
             None,
-            |s, _| s.act_pages_move(true),
-        ),
-    )),
-    in_navigator(placed(
-        place(Group::Order, 3, CommandSize::Small, Some(key!("bar-move-down"))),
-        "arrow-down",
-        act(
-            "pages.move_down",
-            Command,
-            Menu::Page,
-            &["Alt+Arrow Down"],
-            pages_writable,
-            None,
-            |s, _| s.act_pages_move(false),
-        ),
-    )),
+            |s, p| s.act_sections_reorder(p),
+        ))),
+    ),
+    with_params(
+        "section?:text",
+        in_navigator(placed(
+            place(Group::Order, 2, CommandSize::Small, Some(key!("bar-move-up"))),
+            "arrow-up",
+            act(
+                "pages.move_up",
+                Command,
+                Menu::Page,
+                &["Alt+Arrow Up"],
+                pages_writable,
+                None,
+                |s, p| s.act_pages_move(p, true),
+            ),
+        )),
+    ),
+    with_params(
+        "section?:text",
+        in_navigator(placed(
+            place(Group::Order, 3, CommandSize::Small, Some(key!("bar-move-down"))),
+            "arrow-down",
+            act(
+                "pages.move_down",
+                Command,
+                Menu::Page,
+                &["Alt+Arrow Down"],
+                pages_writable,
+                None,
+                |s, p| s.act_pages_move(p, false),
+            ),
+        )),
+    ),
     // Potential and net highlighting (doc 16a §7.5).
     keeps_banner(with_params(
         "kind?:text, key?:text, off?:bool",

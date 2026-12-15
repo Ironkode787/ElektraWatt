@@ -18,7 +18,8 @@
 //!
 //! **Drag and drop.** A page record row (flat and section views) drags its folio, or every marked page when it is
 //! marked; a drop on a page row of the Pages navigator dispatches `pages.reorder` before it, a drop on a section node
-//! to that section's end. An unplaced function row of the Devices navigator drags its function; the canvas area takes
+//! to the end of that section (named). A section header drags its section (every marked one when it is marked); a drop
+//! on another section's header dispatches `sections.reorder` before it. An unplaced function row of the Devices navigator drags its function; the canvas area takes
 //! the drop (`place.pick {function}`). A channel row of the PLC navigator drags its channel; the canvas under the drop
 //! point takes it (`navigator.bind {channel, x_mm, y_mm}`).
 //!
@@ -1417,6 +1418,22 @@ fn row_ui(ui: &mut Ui, kind: NavKind, pages: bool, row: &ShownRow, tree: &Tree<'
         ));
         return;
     }
+    // A section header dropped on another section's header: the sections go before it (doc 03 §6). Asked first, by its
+    // type: a release takes the payload whatever type it is asked for.
+    if pages
+        && egui::DragAndDrop::has_payload_of_type::<structure::SectionDrag>(ui.ctx())
+        && let Some(payload) = response.dnd_release_payload::<structure::SectionDrag>()
+    {
+        if let Some(DragSource::Section(target)) = &row.drag
+            && !payload.0.contains(target)
+        {
+            events.push(Event::Action(
+                "sections.reorder",
+                json!({"sections": payload.0, "before": target}),
+            ));
+        }
+        return;
+    }
     // A drop of pages on a row of the Pages navigator.
     if pages && let Some(payload) = response.dnd_release_payload::<PagesDrag>() {
         let pages = payload.0.clone();
@@ -1429,10 +1446,12 @@ fn row_ui(ui: &mut Ui, kind: NavKind, pages: bool, row: &ShownRow, tree: &Tree<'
                     ));
                 }
             }
+            // On a section header: at the end of that section (the front matter's: `s:front`).
             _ if row.expanded.is_some() => {
+                let section = row.key.strip_prefix("s:").filter(|n| *n != "front").unwrap_or("");
                 events.push(Event::Action(
                     "pages.reorder",
-                    json!({"pages": pages, "end": true}),
+                    json!({"pages": pages, "section": section}),
                 ));
             }
             _ => {}
@@ -1488,7 +1507,7 @@ fn row_ui(ui: &mut Ui, kind: NavKind, pages: bool, row: &ShownRow, tree: &Tree<'
     }
 }
 
-/// The reorder card in the Pages pane (doc 16a §6.23): "Reorder pages" with its revision and
+/// The reorder card in the Pages pane (doc 16a §6.23): "Move pages" or "Move sections" with its revision and
 /// status badge, "106 → 103, 103 → 106 · <n> tags, <m> cross-reference texts", Apply and Cancel.
 fn reorder_card(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
     let Some(card) = shell.property_grid().card() else {
@@ -1499,7 +1518,7 @@ fn reorder_card(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
     };
     let summary = ew_viewmodel::properties::reorder_line(card, notices);
     let card = crate::components::InlineCard {
-        title: strings::text(key!("card-title-reorder")),
+        title: strings::text(ew_viewmodel::properties::reorder_title(card)),
         summary: &summary,
         apply: "navigator.apply",
         strip: true,

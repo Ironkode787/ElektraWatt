@@ -148,6 +148,7 @@ props-port-no-medium = no medium
 props-plc-none = in no PLC: Add to PLC…
 props-plc-new = New PLC…
 props-plc-unknown = There is no PLC called { $p0 }; choose one from the list.
+props-section-unknown = There is no section { $p0 }; choose the front matter or a section from the list.
 text-styles-sample-data = Motor 1.5 kW
 text-styles-sample-title = Control cabinet
 text-styles-sample-text = Text 123

@@ -145,6 +145,7 @@ props-port-no-medium = geen medium
 props-plc-none = in geen PLC: aan PLC toevoegen…
 props-plc-new = Nieuwe PLC…
 props-plc-unknown = Er is geen PLC met de naam { $p0 }; kies er een uit de lijst.
+props-section-unknown = Er is geen sectie { $p0 }; kies het voorwerk of een sectie uit de lijst.
 text-styles-sample-data = Motor 1,5 kW
 text-styles-sample-title = Schakelkast
 text-styles-sample-text = Tekst 123

@@ -1,0 +1,158 @@
+// SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Pages and sections in one list (doc 03 §6): Alt+Up and Alt+Down cross a section's edge into the neighbouring
+//! section, a section header moves its section one place, a page's Section row moves the page, each through the card
+//! first; after Apply the moved rows stay marked and a toast says what moved, with Undo.
+
+use crate::common::{self, Tmp, done, lines_with, refused, state, toast};
+
+use std::path::Path;
+
+use ew_viewmodel::navigator::RowKind;
+use ew_viewmodel::shell::{Mode, ShellModel};
+use serde_json::json;
+
+/// A headless shell with a copy of the sample open, writable.
+fn open(tmp: &Tmp) -> ShellModel {
+    let dir = tmp.sample_copy();
+    common::copy_dir(Path::new(common::SAMPLE), &dir);
+    let mut shell = tmp.empty_shell(Mode::Headless);
+    done(
+        &mut shell,
+        "file.open",
+        json!({"dir": dir.to_string_lossy(), "read_only": false}),
+    );
+    shell
+}
+
+/// The folio, section number and title of every page row, in page order.
+fn folios(shell: &ShellModel) -> Vec<(String, Option<u32>, String)> {
+    shell
+        .page_rows()
+        .iter()
+        .map(|r| (r.folio.clone(), r.section.as_ref().map(|(n, _)| *n), r.title.clone()))
+        .collect()
+}
+
+/// The page records (drawn pages) of the section numbered `n` (`None`: the front matter), by folio.
+fn records(shell: &ShellModel, n: Option<u32>) -> Vec<String> {
+    shell
+        .page_rows()
+        .iter()
+        .filter(|r| !r.generated && r.kind != ew_api::PageType::SectionDivider)
+        .filter(|r| r.section.as_ref().map(|(m, _)| *m) == n)
+        .map(|r| r.folio.clone())
+        .collect()
+}
+
+/// The key of the Pages row of folio `folio` in the current view.
+fn page_key(shell: &ShellModel, folio: &str) -> String {
+    let rows = shell.page_rows();
+    shell
+        .navigator_rows()
+        .into_iter()
+        .find(|r| matches!(r.kind, RowKind::Page(i) if rows[i].folio == folio))
+        .map(|r| r.key)
+        .unwrap_or_else(|| panic!("no Pages row {folio}"))
+}
+
+/// The card's describe line of `command`, with its moves.
+fn card_line(shell: &ShellModel, command: &str) -> String {
+    lines_with(shell, &format!("card ready \"{command}\""))
+        .into_iter()
+        .next()
+        .unwrap_or_default()
+}
+
+/// Alt+Up on a section's first page previews its move to the end of the section above (here the front matter), Alt+Down
+/// on a section's last page its move to the start of the section below; Apply moves it, keeps its row marked under its
+/// new place and says so in a toast with Undo; one undo restores every folio.
+#[test]
+fn alt_up_and_down_cross_a_sections_edge_card_first() {
+    let tmp = Tmp::new("section-order");
+    let mut shell = open(&tmp);
+    let before = folios(&shell);
+    let first = records(&shell, Some(1))[0].clone();
+    let key = page_key(&shell, &first);
+    done(&mut shell, "navigator.select", json!({"kind": "pages", "keys": [key]}));
+    done(&mut shell, "pages.move_up", json!({}));
+    let line = card_line(&shell, "page.reorder");
+    assert!(
+        line.contains(&format!(" reorder \"{first} moves to the front matter as ")),
+        "{line}"
+    );
+    assert_eq!(folios(&shell), before, "nothing moves before Apply");
+    done(&mut shell, "navigator.apply", json!({}));
+    let moved = records(&shell, None);
+    let now = moved.last().expect("the page in the front matter").clone();
+    assert_eq!(
+        shell.navigator().marked().iter().cloned().collect::<Vec<_>>(),
+        [page_key(&shell, &now)],
+        "the moved row stays marked under its new place"
+    );
+    assert_eq!(toast(&shell), "Moved 1 page; 1 page has a new number.");
+    done(&mut shell, "edit.undo", json!({}));
+    assert_eq!(folios(&shell), before, "one undo restores every folio");
+
+    // Alt+Down on the front matter's last page: into section 1, before its first page.
+    let last = records(&shell, None).last().expect("a front matter page").clone();
+    let key = page_key(&shell, &last);
+    done(&mut shell, "navigator.select", json!({"kind": "pages", "keys": [key]}));
+    done(&mut shell, "pages.move_down", json!({}));
+    let line = card_line(&shell, "page.reorder");
+    assert!(line.contains(&format!(" reorder \"{last} moves to section 1 as ")), "{line}");
+    done(&mut shell, "preview.cancel", json!({}));
+    shell.shutdown();
+}
+
+/// A section header's Move up moves its section to the place of the section above, which takes its place; the card
+/// is titled "Move sections" and names each section's new place; at the first section it is refused in words.
+#[test]
+fn a_section_header_moves_its_section_one_place() {
+    let tmp = Tmp::new("section-order");
+    let mut shell = open(&tmp);
+    let mut numbers: Vec<u32> = shell.page_rows().iter().filter_map(|r| r.section.as_ref().map(|(n, _)| *n)).collect();
+    numbers.dedup();
+    let (a, b) = (numbers[0], numbers[1]);
+    assert_eq!(
+        refused(&mut shell, "pages.move_up", json!({"section": a.to_string()})),
+        "reason-section-at-start"
+    );
+    done(&mut shell, "pages.move_up", json!({"section": b.to_string()}));
+    assert_eq!(state(&shell)["card"]["command"], "section.reorder");
+    let line = card_line(&shell, "section.reorder");
+    assert!(line.contains(&format!(" reorder \"Section {b} ")), "{line}");
+    assert!(line.contains(&format!(" → {a} (")), "{line}");
+    let before = folios(&shell);
+    done(&mut shell, "navigator.apply", json!({}));
+    assert_eq!(
+        shell.navigator().marked().iter().cloned().collect::<Vec<_>>(),
+        [format!("s:{a}")],
+        "the moved section's header stays marked under its new number"
+    );
+    assert!(toast(&shell).starts_with("Moved 1 section; "), "{}", toast(&shell));
+    done(&mut shell, "edit.undo", json!({}));
+    assert_eq!(folios(&shell), before);
+    shell.shutdown();
+}
+
+/// A page's Section row is a choice of the front matter (first) and the sections; choosing one opens the card of the
+/// page's move to the end of that section, and Apply moves it.
+#[test]
+fn the_section_row_moves_the_page_through_its_card() {
+    let tmp = Tmp::new("section-order");
+    let mut shell = open(&tmp);
+    let page = records(&shell, Some(1))[0].clone();
+    done(&mut shell, "page.goto", json!({"folio": page}));
+    done(&mut shell, "props.edit", json!({"row": "page/folio.section"}));
+    done(&mut shell, "props.choose", json!({"index": 0}));
+    let line = card_line(&shell, "page.reorder");
+    assert!(
+        line.contains(&format!(" reorder \"{page} moves to the front matter as ")),
+        "{line}"
+    );
+    done(&mut shell, "navigator.apply", json!({}));
+    assert!(records(&shell, None).len() > 1, "the page stands in the front matter");
+    shell.shutdown();
+}

@@ -165,6 +165,9 @@ pub(crate) const GRID_ROW: &str = "page/grid";
 /// A free text's style row, whose editor lists the project's text styles by their names (the Text styles page's).
 pub(crate) const STYLE_ROW: &str = "page_item/kind.free_text.style";
 
+/// A page's Section row, whose editor lists the front matter and the sections; choosing one moves the page there.
+pub(crate) const PAGE_SECTION_ROW: &str = "page/folio.section";
+
 /// The kind of the Properties section of the frame (its row keys are `frame/<section>.<row>`; its face's topics,
 /// `crate::properties::plan::FRAME`, are the sections).
 pub(crate) const FRAME_KIND: &str = "frame";
@@ -192,7 +195,8 @@ pub(crate) fn is_own_row(row: &PropRow) -> bool {
     row.path.starts_with(OWN)
 }
 
-/// Whether editing `row` opens a choice list ([`has_options`], the connection grid's words, a text's styles).
+/// Whether editing `row` opens a choice list ([`has_options`], the connection grid's words, a text's styles, a page's
+/// section).
 pub fn opens_choices(row: &PropRow) -> bool {
     // A tagged value that is one of its words, or that holds none (a device numbered by the default scheme), offers
     // them; one that holds more is typed (`1:5`).
@@ -206,7 +210,11 @@ pub fn opens_choices(row: &PropRow) -> bool {
                 }
         )
         && !bare_words(&row.ty).is_empty();
-    has_options(&row.ty) || word || row.key == GRID_ROW || row.key == STYLE_ROW
+    has_options(&row.ty)
+        || word
+        || row.key == GRID_ROW
+        || row.key == STYLE_ROW
+        || row.key == PAGE_SECTION_ROW
 }
 
 /// How an editable row's value is chosen, which its cell shows (so that a drop-down row does not look like
@@ -1323,6 +1331,16 @@ pub fn find_line(card: &Card) -> String {
         ],
         &[],
     )
+}
+
+/// A reorder card's title by the command it previews: "Move sections" for `section.reorder`, else "Move pages".
+pub fn reorder_title(card: &Card) -> Key<'static> {
+    use ew_api::commands::Command as _;
+    if card.preview.name == ew_api::commands::ReorderSections::NAME {
+        key!("card-title-reorder-sections")
+    } else {
+        key!("card-title-reorder")
+    }
 }
 
 /// A reorder card's summary line (`card-reorder`): its moves (`notices`, worded here), then its tags and

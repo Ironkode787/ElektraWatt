@@ -21,7 +21,7 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use ew_api::commands::{CreateSection, ReorderPages};
+use ew_api::commands::{Command as _, CreateSection, ReorderPages, ReorderSections};
 use ew_api::output::{Drawable, Id, NavKind, NavNode, NavRole, PageRow, Uuid};
 use ew_api::symbols::MlText;
 use ew_api::{DynCommand, Submit};
@@ -33,7 +33,7 @@ use super::tools::Kept;
 use super::{Outcome, failed, flag, string_param};
 use crate::canvas::PageId;
 use crate::highlight::{HighlightTarget, Highlights};
-use crate::key;
+use crate::{count_key, key};
 use crate::layout::PaneKind;
 use crate::navigator::RowKind;
 use crate::navigators::{NavView, Navigator, SortBy, starts_with_folded};
@@ -2174,8 +2174,9 @@ impl Frame {
         Ok(out.into_iter().map(|i| rows[i].clone()).collect())
     }
 
-    /// `pages.reorder {pages?, before?, end?}`: builds `page.reorder` from folios (default the marked page records) and
-    /// shows its card in the Pages pane.
+    /// `pages.reorder {pages?, before?, section?}`: builds `page.reorder` from folios (default the marked page records)
+    /// and shows its card in the Pages pane: the pages go before the page `before`, of any section, else to the end of
+    /// the section numbered `section` (empty: the front matter, doc 03 §6).
     pub(crate) fn act_pages_reorder(&mut self, p: &Map<String, Value>) -> Outcome {
         let pages: Vec<PageRow> = match p.get("pages") {
             None => or_return!(self.marked_pages()),
@@ -2194,44 +2195,81 @@ impl Frame {
             }
             Some(_) => return failed(key!("error-bad-param"), &["pages"]),
         };
-        let before = match string_param(p, "before") {
-            Err(e) => return e,
-            Ok(None) => None,
-            Ok(Some(f)) => match self.record_row(f) {
-                Ok(r) => Some(r),
+        let target = match (string_param(p, "before"), string_param(p, "section")) {
+            (Err(e), _) | (_, Err(e)) => return e,
+            (Ok(Some(f)), _) => match self.record_row(f) {
+                Ok(r) => Target::Before(r),
                 Err(e) => return e,
             },
+            (Ok(None), Ok(Some(n))) if n.is_empty() => Target::End(None),
+            (Ok(None), Ok(Some(n))) => match n.parse::<u32>() {
+                Ok(n) => Target::End(Some(n)),
+                Err(_) => return failed(key!("error-bad-param"), &["section"]),
+            },
+            (Ok(None), Ok(None)) => return failed(key!("error-missing-param"), &["before"]),
         };
-        if before.is_none() && !flag(p, "end") {
-            return failed(key!("error-missing-param"), &["before"]);
-        }
-        self.reorder(&pages, before.as_ref())
+        self.reorder(&pages, target)
     }
 
-    /// Previews `page.reorder` of `pages` before `before` (else to the end of their section) and shows the card.
-    fn reorder(&mut self, pages: &[PageRow], before: Option<&PageRow>) -> Outcome {
+    /// The ID of the section numbered `number`, refused in words when there is none.
+    fn section_id(&self, number: u32) -> Result<Id<ew_api::symbols::schema::Section>, Outcome> {
+        let project = crate::shell::gated(&self.project)?;
+        project
+            .session
+            .resolve_reference(&format!("section:{number}"))
+            .map(Id::from_uuid)
+            .map_err(|why| Outcome::Failed {
+                message: super::tools::rejected_words(&why),
+            })
+    }
+
+    /// Previews `page.reorder` of `pages` to `target` and shows the card.
+    fn reorder(&mut self, pages: &[PageRow], target: Target) -> Outcome {
         let mut command = ReorderPages {
             pages: pages.iter().map(|r| Id::from_uuid(r.id)).collect(),
             before: None,
             section: None,
         };
-        match before {
-            Some(b) => command.before = Some(Id::from_uuid(b.id)),
-            None => {
-                if let Some((n, _)) = pages.first().and_then(|r| r.section.clone()) {
-                    let project = or_return!(crate::shell::gated(&self.project));
-                    match project.session.resolve_reference(&format!("section:{n}")) {
-                        Ok(id) => command.section = Some(Id::from_uuid(id)),
-                        Err(why) => {
-                            return Outcome::Failed {
-                                message: super::tools::rejected_words(&why),
-                            };
-                        }
-                    }
-                }
-            }
+        match target {
+            Target::Before(b) => command.before = Some(Id::from_uuid(b.id)),
+            Target::End(None) => {}
+            Target::End(Some(n)) => command.section = Some(or_return!(self.section_id(n))),
         }
         self.preview_reorder(&command, pages.len())
+    }
+
+    /// The section a `sections.reorder` parameter names: by its number, or by its ID (what a drag of its header in
+    /// Pages carries); refused in words when there is none.
+    fn section_named(&self, text: &str, param: &str) -> Result<Id<ew_api::symbols::schema::Section>, Outcome> {
+        if let Ok(id) = text.parse::<Uuid>() {
+            return Ok(Id::from_uuid(id));
+        }
+        match text.parse::<u32>() {
+            Ok(n) => self.section_id(n),
+            Err(_) => Err(failed(key!("error-bad-param"), &[param])),
+        }
+    }
+
+    /// `sections.reorder {sections, before?}`: builds `section.reorder` from sections (each by its number or ID), put
+    /// before the section `before`, else after the last, and shows its card in the Pages pane (doc 03 §6).
+    pub(crate) fn act_sections_reorder(&mut self, p: &Map<String, Value>) -> Outcome {
+        let Some(Value::Array(list)) = p.get("sections") else {
+            return failed(key!("error-bad-param"), &["sections"]);
+        };
+        let mut sections = Vec::new();
+        for x in list {
+            let Some(text) = x.as_str() else {
+                return failed(key!("error-bad-param"), &["sections"]);
+            };
+            sections.push(or_return!(self.section_named(text, "sections")));
+        }
+        let before = match string_param(p, "before") {
+            Err(e) => return e,
+            Ok(None) => None,
+            Ok(Some(text)) => Some(or_return!(self.section_named(text, "before"))),
+        };
+        let moved = sections.len();
+        self.preview_reorder(&ReorderSections { sections, before }, moved)
     }
 
     /// Previews `page.reorder` as `cmd` (a Bulk command: always the card) and shows the card.
@@ -2290,10 +2328,24 @@ impl Whole {
             return Outcome::Failed { message };
         }
         if card.preview.base_rev == rev {
+            let sections = card.preview.name == ReorderSections::NAME;
+            let ids = moved_ids(&card.preview.command, if sections { "sections" } else { "pages" });
+            let renumbered = match &card.origin {
+                CardOrigin::Reorder { notices } => notices.iter().filter(|n| n.key() != "notice-section-moved").count(),
+                _ => 0,
+            };
+            let moved = card.targets;
             let Card { preview, edit, .. } = card;
             let out = self.commit(&edit.command, Kept::Card(preview, None));
             if out == Outcome::Done {
-                self.navigator.marked.clear();
+                // The moved rows stay marked under their new places (doc 03 §6), and a toast says what moved.
+                self.navigator.marked = self.moved_keys(&ids, sections);
+                let key = if sections {
+                    count_key!("toast-moved-sections")
+                } else {
+                    count_key!("toast-moved-pages")
+                };
+                self.notify(strings::format_counts(key, &[moved, renumbered], &[]), true);
             }
             return out;
         }
@@ -2301,48 +2353,158 @@ impl Whole {
     }
 }
 
+/// The IDs the move of a reorder card names in its parameters' `member` (`pages`, `sections`).
+fn moved_ids(params: &Value, member: &str) -> Vec<String> {
+    params
+        .get(member)
+        .and_then(Value::as_array)
+        .map(|list| list.iter().filter_map(|v| v.as_str().map(str::to_owned)).collect())
+        .unwrap_or_default()
+}
+
+/// Where `pages.reorder` puts its pages: before a page, or at the end of a section (`None`: the front matter).
+enum Target {
+    Before(PageRow),
+    End(Option<u32>),
+}
+
 impl Frame {
-    /// `pages.move_up` (Alt+Up) and `pages.move_down` (Alt+Down): the marked page records (else the cursor row's page)
-    /// one position up or down within their section.
-    pub(crate) fn act_pages_move(&mut self, up: bool) -> Outcome {
-        let moved = or_return!(self.marked_pages());
-        let section = moved[0].section.clone();
-        if moved.iter().any(|r| r.section != section) {
-            return failed(key!("error-pages-sections"), &[]);
+    /// The keys of the Pages rows of the pages or sections `ids` moved to, as the list now stands.
+    fn moved_keys(&self, ids: &[String], sections: bool) -> BTreeSet<String> {
+        if sections {
+            let Some(project) = &self.project else {
+                return Default::default();
+            };
+            let q = project.session.query();
+            return q
+                .sections()
+                .iter()
+                .filter(|(id, _)| ids.iter().any(|m| *m == id.as_uuid().to_string()))
+                .map(|(_, s)| format!("s:{}", s.number))
+                .collect();
         }
+        let rows = self.page_rows();
+        rows.iter()
+            .enumerate()
+            .filter(|(_, r)| ids.iter().any(|m| *m == r.id.to_string()))
+            .map(|(i, _)| self.navigator.key_of(rows, i))
+            .collect()
+    }
+
+    /// The project's sections by number in page order, the front matter (`None`) first: the places a page moves
+    /// between.
+    fn section_numbers(&self) -> Vec<Option<u32>> {
+        let mut numbers: Vec<u32> = self.project.as_ref().map_or_else(Vec::new, |p| {
+            p.session.query().sections().iter().map(|(_, s)| u32::from(s.number)).collect()
+        });
+        numbers.sort_unstable();
+        std::iter::once(None).chain(numbers.into_iter().map(Some)).collect()
+    }
+
+    /// `pages.move_up` (Alt+Up) and `pages.move_down` (Alt+Down): the marked page records (else the cursor row's page)
+    /// one position up or down; at their section's edge into the neighbouring section, at the end of the one above or
+    /// the start of the one below (doc 03 §6). On a marked section header (or the cursor's), or the section numbered
+    /// `section` (its header's menu), the section moves one place.
+    pub(crate) fn act_pages_move(&mut self, p: &Map<String, Value>, up: bool) -> Outcome {
+        let headers = match string_param(p, "section") {
+            Err(e) => return e,
+            Ok(Some(n)) => match n.parse::<u32>() {
+                Ok(n) => vec![n],
+                Err(_) => return failed(key!("error-bad-param"), &["section"]),
+            },
+            Ok(None) => self.marked_sections(),
+        };
+        if !headers.is_empty() {
+            return self.move_sections(&headers, up);
+        }
+        let moved = or_return!(self.marked_pages());
         let ids: Vec<_> = moved.iter().map(|r| r.id).collect();
-        let s: Vec<PageRow> = self
-            .page_rows()
-            .iter()
-            .filter(|r| is_record(r) && r.section == section)
-            .cloned()
-            .collect();
-        let pos = |id| s.iter().position(|r| r.id == id);
-        let first = ids.iter().filter_map(|i| pos(*i)).min().unwrap_or(0);
-        let last = ids.iter().filter_map(|i| pos(*i)).max().unwrap_or(0);
-        if up {
-            // Before the page above the first moved one.
-            match s[..first].iter().rev().find(|r| !ids.contains(&r.id)) {
-                Some(b) => {
-                    let b = b.clone();
-                    self.reorder(&moved, Some(&b))
-                }
-                None => Outcome::refused(key!("reason-page-at-start")),
+        let records: Vec<PageRow> = self.page_rows().iter().filter(|r| is_record(r)).cloned().collect();
+        let of = |section: &Option<u32>| -> Vec<&PageRow> {
+            records
+                .iter()
+                .filter(|r| r.section.as_ref().map(|(n, _)| *n) == *section)
+                .collect()
+        };
+        let sections = self.section_numbers();
+        let place = |r: &PageRow| sections.iter().position(|s| *s == r.section.as_ref().map(|(n, _)| *n));
+        let edge = if up { moved.first() } else { moved.last() };
+        let Some(edge) = edge else {
+            return Outcome::Done;
+        };
+        let here = edge.section.as_ref().map(|(n, _)| *n);
+        let rows = of(&here);
+        let at = rows.iter().position(|r| r.id == edge.id).unwrap_or(0);
+        let target = if up {
+            match rows[..at].iter().rev().find(|r| !ids.contains(&r.id)) {
+                // Before the page above the first moved one.
+                Some(b) => Target::Before((*b).clone()),
+                // The first of its section: at the end of the section above.
+                None => match place(edge).and_then(|i| i.checked_sub(1)) {
+                    Some(i) => Target::End(sections[i]),
+                    None => return Outcome::refused(key!("reason-page-at-start")),
+                },
             }
         } else {
-            // After the page below the last moved one: before the page after it, else at the end.
-            let below = s[last + 1..].iter().position(|r| !ids.contains(&r.id));
-            match below {
-                None => Outcome::refused(key!("reason-page-at-end")),
-                Some(k) => {
-                    let after = s[last + 1 + k + 1..]
-                        .iter()
-                        .find(|r| !ids.contains(&r.id))
-                        .cloned();
-                    self.reorder(&moved, after.as_ref())
-                }
+            let mut after = rows[at + 1..].iter().filter(|r| !ids.contains(&r.id));
+            match (after.next(), after.next()) {
+                // After the page below the last moved one: before the page after it, else at its section's end.
+                (Some(_), Some(b)) => Target::Before((*b).clone()),
+                (Some(_), None) => Target::End(here),
+                // The last of its section: at the start of the section below.
+                (None, _) => match place(edge).map(|i| i + 1).and_then(|i| sections.get(i)) {
+                    Some(below) => match of(below).into_iter().find(|r| !ids.contains(&r.id)) {
+                        Some(b) => Target::Before(b.clone()),
+                        None => Target::End(*below),
+                    },
+                    None => return Outcome::refused(key!("reason-page-at-end")),
+                },
             }
+        };
+        self.reorder(&moved, target)
+    }
+
+    /// The section numbers of the marked section headers of the Pages navigator (the cursor's when nothing is marked),
+    /// ascending; the front matter's header is none.
+    fn marked_sections(&self) -> Vec<u32> {
+        let number = |k: &str| k.strip_prefix("s:").and_then(|n| n.parse::<u32>().ok());
+        let mut out: Vec<u32> = if self.navigator.marked.is_empty() {
+            self.navigator_row_key().as_deref().and_then(number).into_iter().collect()
+        } else {
+            self.navigator.marked.iter().filter_map(|k| number(k)).collect()
+        };
+        out.sort_unstable();
+        out
+    }
+
+    /// Moves the sections numbered `numbers` one place up or down (doc 03 §6): before the section above the first, or
+    /// before the section after the one below the last (else after the last section).
+    fn move_sections(&mut self, numbers: &[u32], up: bool) -> Outcome {
+        let all: Vec<u32> = self.section_numbers().into_iter().flatten().collect();
+        let stays = |n: &&u32| !numbers.contains(n);
+        let before = if up {
+            let first = numbers[0];
+            match all.iter().filter(|n| **n < first).rev().find(stays) {
+                Some(b) => Some(*b),
+                None => return Outcome::refused(key!("reason-section-at-start")),
+            }
+        } else {
+            let last = numbers[numbers.len() - 1];
+            let mut below = all.iter().filter(|n| **n > last).filter(stays);
+            match (below.next(), below.next()) {
+                (None, _) => return Outcome::refused(key!("reason-section-at-end")),
+                (Some(_), next) => next.copied(),
+            }
+        };
+        let mut sections = Vec::new();
+        for n in numbers {
+            sections.push(or_return!(self.section_id(*n)));
         }
+        let before = match before {
+            Some(n) => Some(or_return!(self.section_id(n))),
+            None => None,
+        };
+        self.preview_reorder(&ReorderSections { sections, before }, numbers.len())
     }
 }
 

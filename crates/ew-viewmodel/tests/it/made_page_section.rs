@@ -209,9 +209,16 @@ fn copy_pages_at_an_offset_makes_the_section_it_needs_and_its_card_says_so() {
     let mut s = job(&tmp);
     let page = json!({"folio": "101", "type": "multi_line", "title": "Supply", "section": "1"});
     done(&mut s, "page.new", page);
-    // The copy's section takes the number New section proposes; its folios are the hundred of folio 301.
-    let (n, _, _) = s.new_section_proposal();
-    let n = u32::from(n);
+    // The copy's section is numbered in its place (doc 03 §6): after the section whose range comes before folio 301;
+    // its folios are the hundred of folio 301.
+    let n = s
+        .page_rows()
+        .iter()
+        .filter_map(|r| r.section.as_ref().filter(|_| r.folio.parse::<u32>().is_ok_and(|f| f < 301)))
+        .map(|(m, _)| *m)
+        .max()
+        .unwrap_or(0)
+        + 1;
     done(&mut s, "pages.copy", json!({"pages": ["101"], "offset": 200}));
     let notices = s.preview_pane().notice_words().join("\n");
     let said = format!("Section {n} Wiring Definition (folios 300 to 399) is made for it");

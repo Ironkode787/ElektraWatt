@@ -496,7 +496,7 @@ fn a_tool_a_reorder_or_a_move_refused_on_a_generated_page_offers_tip_3() {
         message: "A report page takes its number from its report block: change First folio in the block's properties.".to_owned(),
     };
     assert_eq!(
-        s.dispatch("pages.reorder", &json!({"pages": [folio], "end": true})),
+        s.dispatch("pages.reorder", &json!({"pages": [folio], "section": ""})),
         failed
     );
     assert_eq!(tips(&s), [(generated.clone(), Some("show_block"))]);

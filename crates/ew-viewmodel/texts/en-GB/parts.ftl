@@ -41,7 +41,8 @@ card-failed = failed: { $p0 }
 # cards, badges, empty states and outcome badges (doc 16a §6.16, §6.17, §6.23).
 card-strip-failed = { $p0 } failed: { $p1 }
 card-as-of = as of rev { $p0 }
-card-title-reorder = Reorder pages
+card-title-reorder = Move pages
+card-title-reorder-sections = Move sections
 card-title-fix = Quick fix { $p0 }
 card-title-find = Replace
 card-title-properties = Preview of { $p0 }

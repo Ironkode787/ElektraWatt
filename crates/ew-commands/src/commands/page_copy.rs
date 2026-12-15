@@ -303,8 +303,9 @@ impl CopyPages {
     }
 
     /// The section a copy of a page of section `from` takes at folio number `number`: the section whose folio range
-    /// holds it, else one made over the hundred that holds it, up to its neighbours' ranges, numbered after the highest
-    /// and titled as `from` (doc 06 §2.3, "Where a made page goes"), with the notice that says so.
+    /// holds it, else one made over the hundred that holds it, up to its neighbours' ranges, numbered after the section
+    /// whose range comes before it (refused when the next number is the following section's) and titled as `from` (doc
+    /// 06 §2.3, "Where a made page goes"), with the notice that says so.
     ///
     /// A made section takes `from`'s structure with the copy's nodes `swaps` in place of the nodes they replace, so the
     /// copies stand in it as their originals stand in `from`.
@@ -337,12 +338,20 @@ impl CopyPages {
             .map_or(hundred.saturating_add(99), |start| {
                 hundred.saturating_add(99).min(start - 1)
             });
-        let next = sections
+        // Numbered in its place, as the ranges stand (doc 03 §6): after the section whose range comes before it, and
+        // under the one whose range comes after.
+        let below = sections
             .iter()
+            .filter(|s| s.folio_range.1 < number)
             .map(|s| s.number)
             .max()
-            .unwrap_or(0)
-            .checked_add(1);
+            .unwrap_or(0);
+        let above = sections
+            .iter()
+            .filter(|s| s.folio_range.0 > number)
+            .map(|s| s.number)
+            .min();
+        let next = below.checked_add(1).filter(|n| above.is_none_or(|a| *n < a));
         let Some(next) = next else {
             return Err(Self::invalid(
                 "/offset",

@@ -1127,18 +1127,31 @@ pub fn pages_tree_menu(model: &Whole, row: &crate::shell::ShownRow) -> Vec<Actio
     if let Some(new_page) = items.iter_mut().find(|i| i.id == "page.new") {
         new_page.params = serde_json::json!({ "at": row.key });
     }
-    // A section's row (`s:<n>`, the last part of its key in every mode) also edits that section: its title and range.
+    // A section's row (`s:<n>`, the last part of its key in every mode) also moves that section one place (doc 03 §6)
+    // and edits it: its title and range.
     if let Some(number) = row
         .key
         .rsplit('/')
         .next()
         .and_then(|k| k.strip_prefix("s:"))
         .and_then(|n| n.parse::<u16>().ok())
-        && let Some(meta) = actions::find("section.edit")
     {
-        let mut item = actions::item_of(meta, model);
-        item.params = serde_json::json!({ "number": number });
-        items.push(item);
+        for (id, label) in [
+            ("pages.move_up", key!("bar-move-up")),
+            ("pages.move_down", key!("bar-move-down")),
+        ] {
+            if let Some(meta) = actions::find(id) {
+                let mut item = actions::item_of(meta, model);
+                item.params = serde_json::json!({ "section": number.to_string() });
+                item.label = strings::text(label).to_owned();
+                items.push(item);
+            }
+        }
+        if let Some(meta) = actions::find("section.edit") {
+            let mut item = actions::item_of(meta, model);
+            item.params = serde_json::json!({ "number": number });
+            items.push(item);
+        }
     }
     items
 }
