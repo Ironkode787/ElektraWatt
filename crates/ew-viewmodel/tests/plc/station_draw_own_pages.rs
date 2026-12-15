@@ -88,7 +88,9 @@ fn a_card_wider_than_its_page_says_which_pins_wait() {
         assert!(
             toast.0.contains("is wider than its page: pins 1 to ")
                 && toast.0.contains(" are drawn on page ")
-                && toast.0.contains(" to 32 wait. Its line under To do in Rack… draws them.")
+                && toast
+                    .0
+                    .contains(" to 32 wait. Its line under To do in Rack… draws them.")
                 && toast.1.contains(&"rack")
                 && !toast.0.contains('?'),
             "{way}: {toast:?}"

@@ -112,8 +112,7 @@ fn a_card_drawn_one_box_at_a_time_is_finished_by_its_further_box() {
         .filter(|n| n.role == ew_api::output::NavRole::Channel && n.records.contains(&card))
         .map(|n| {
             (
-                n.badges.iter().any(|b| b == "unplaced")
-                    && n.facets.iter().any(|(f, _)| f == "unplaced"),
+                n.badges.iter().any(|b| b == "unplaced") && n.facets.iter().any(|(f, _)| f == "unplaced"),
                 n.badges.iter().any(|b| b == "spare"),
             )
         })

@@ -91,8 +91,5 @@ fn a_box_that_goes_no_smaller_or_is_too_wide_says_why() {
     let widest = (wide.split(" (").nth(1))
         .and_then(|r| r.split(" mm at the widest").next())
         .expect("the widest area");
-    assert!(
-        widest.split('.').nth(1).is_none_or(|d| d.len() <= 2),
-        "{wide}"
-    );
+    assert!(widest.split('.').nth(1).is_none_or(|d| d.len() <= 2), "{wide}");
 }

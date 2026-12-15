@@ -256,7 +256,9 @@ fn sheet_lines(s: &ShellModel) -> Vec<String> {
     lines[from + 1..to]
         .iter()
         .filter(|l| !l.starts_with("  field \"Part number\"") && !l.starts_with("  field \"Maker\""))
-        .filter(|l| **l != "  lacks \"The parts list cannot name the part until it has maker and part number.\"")
+        .filter(|l| {
+            **l != "  lacks \"The parts list cannot name the part until it has maker and part number.\""
+        })
         .map(|l| (*l).to_owned())
         .collect()
 }

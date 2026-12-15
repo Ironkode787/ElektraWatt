@@ -731,10 +731,7 @@ fn an_update_that_widens_a_part_says_what_moves_on_the_layout() {
     // A breaker of his own, in My parts and the project, given to -102F1.
     done(&mut s, "parts.open", json!({"part": "EW-GEN-MCB-1"}));
     done(&mut s, "parts.own", json!({}));
-    fill(
-        &mut s,
-        &[("manufacturer", "Example"), ("part_number", "OWN-MCB")],
-    );
+    fill(&mut s, &[("manufacturer", "Example"), ("part_number", "OWN-MCB")]);
     done(&mut s, "parts.save", json!({}));
     done(&mut s, "parts.back", json!({}));
     done(&mut s, "page.goto", json!({"folio": "102"}));
@@ -760,16 +757,12 @@ fn an_update_that_widens_a_part_says_what_moves_on_the_layout() {
     done(&mut s, "file.open", open);
     done(&mut s, "navigator.show", json!({"kind": "libraries"}));
     done(&mut s, "libraries.update", json!({}));
-    let notices: Vec<String> = (s.preview_pane().notices().iter())
-        .map(|n| n.words())
-        .collect();
+    let notices: Vec<String> = (s.preview_pane().notices().iter()).map(|n| n.words()).collect();
     let at = (notices.iter())
         .position(|n| n == "On the layout")
         .unwrap_or_else(|| panic!("{notices:#?}"));
     assert!(
-        notices[at + 1..]
-            .iter()
-            .any(|n| n.contains(", to make room.")),
+        notices[at + 1..].iter().any(|n| n.contains(", to make room.")),
         "{notices:#?}"
     );
 }
@@ -1002,29 +995,31 @@ fn a_pin_renamed_on_a_placed_part_asks_first_and_saves_in_one_step() {
 #[test]
 fn a_save_that_changes_a_size_says_what_moves_on_the_layout() {
     use ew_viewmodel::ew_api::Text;
-    let card = |cabinet: (Vec<Text>, Vec<Text>), pins: Vec<(String, Text)>| ew_viewmodel::properties::PartCard {
-        title: Text::bare("MCB-OWN"),
-        fields: Vec::new(),
-        devices: vec!["-102F1".into()],
-        pins,
-        removed: Vec::new(),
-        added: Vec::new(),
-        changed: Vec::new(),
-        lost: Vec::new(),
-        drawn: Vec::new(),
-        boxes: Vec::new(),
-        cabinet,
-        kept: Vec::new(),
-        fork: false,
-        saves: Vec::new(),
-        held: Vec::new(),
-        blocked: None,
-    };
+    let card =
+        |cabinet: (Vec<Text>, Vec<Text>), pins: Vec<(String, Text)>| ew_viewmodel::properties::PartCard {
+            title: Text::bare("MCB-OWN"),
+            fields: Vec::new(),
+            devices: vec!["-102F1".into()],
+            pins,
+            removed: Vec::new(),
+            added: Vec::new(),
+            changed: Vec::new(),
+            lost: Vec::new(),
+            drawn: Vec::new(),
+            boxes: Vec::new(),
+            cabinet,
+            kept: Vec::new(),
+            fork: false,
+            saves: Vec::new(),
+            held: Vec::new(),
+            blocked: None,
+        };
     // The preview's sentences as they come, worded by the session.
     let moves = Text::bare("-101G1 moves by 36 mm");
     let short = Text::bare("-102F1 is 36 mm wider than its rail has free after it");
     let cabinet = (vec![moves], vec![short]);
-    let sections = ew_viewmodel::shell::parts::dialogs::save_part_sections(&card(cabinet.clone(), Vec::new()));
+    let sections =
+        ew_viewmodel::shell::parts::dialogs::save_part_sections(&card(cabinet.clone(), Vec::new()));
     let headings: Vec<&str> = sections.iter().map(|(h, _)| h.as_str()).collect();
     assert_eq!(headings[0], "On the layout", "{sections:?}");
     assert!(!headings.contains(&"On the pages"), "{sections:?}");
@@ -1033,11 +1028,15 @@ fn a_save_that_changes_a_size_says_what_moves_on_the_layout() {
         layout[0].text.contains("-101G1") && !layout[0].marked && layout[1].marked,
         "{layout:?}"
     );
-    let renamed = vec![("-102F1".to_owned(), Text::bare("-102F1 on page 102: pin 2 becomes 4"))];
+    let renamed = vec![(
+        "-102F1".to_owned(),
+        Text::bare("-102F1 on page 102: pin 2 becomes 4"),
+    )];
     let both = ew_viewmodel::shell::parts::dialogs::save_part_sections(&card(cabinet, renamed));
     let headings: Vec<&str> = both.iter().map(|(h, _)| h.as_str()).collect();
     assert_eq!(headings[..2], ["On the pages", "On the layout"], "{both:?}");
-    let none = ew_viewmodel::shell::parts::dialogs::save_part_sections(&card((Vec::new(), Vec::new()), Vec::new()));
+    let none =
+        ew_viewmodel::shell::parts::dialogs::save_part_sections(&card((Vec::new(), Vec::new()), Vec::new()));
     assert!(none.iter().all(|(h, _)| h != "On the layout"), "{none:?}");
 }
 
