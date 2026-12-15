@@ -652,9 +652,12 @@ rows = [ { class = "control", csa = "0.75" }, { class = "mains", csa = "1.5" } ]
     its own override: a click types the wire's own size, as Enter does, and Reset in its menu takes it back. A size set
     by hand is checked against the same rating the derived size reads (EW-POT-022, `wire_rating`), so behind a breaker
     no supply reaches the rating neither sizes nor checks the wire, and the row says so beside a size set by hand too.
-    The Colour row says it the same way where the colour falls to the built-in default in a project with a colour
-    profile because no supply reaches the potential (so it has no type a row matches): chip "no supply" with "built-in
-    default: no supply found upstream, so its potential has no type that a row of the colour profile matches".
+    The Colour row of a colour that falls to the built-in default says the true one of three reasons: the project has
+    no colour profile (chip "default", "built-in default: the project has no profile that sets it"); the profile has no
+    row for the potential's type, as for a potential typed by its own definition that names no voltage (chip
+    "default", "built-in default: the colour profile has no row for its potential's type"); or the potential has no
+    type, as no supply and no definition of it names one (chip "no type", "built-in default: its potential has no
+    type, as no supply and no definition of it names one, so no row of the colour profile matches").
   - *A size set by hand below it* (0.3.5). A wire whose own cross-section (level 7, in mm²) is below the least size
     the current table gives for its protecting device's rating is EW-POT-022 (warning, online and at release; a size
     below the table's first row is reported where the rating is above what that row carries). Its fix "Take the

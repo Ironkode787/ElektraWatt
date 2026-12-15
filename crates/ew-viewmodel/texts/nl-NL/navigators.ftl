@@ -146,6 +146,7 @@ chip-word-varies = verschilt
 chip-word-profile = profiel
 chip-word-no-supply = geen voeding
 chip-word-no-protection = geen beveiliging
+chip-word-no-type = geen type
 chip-word-potential = potentiaal
 chip-word-cable = kabel
 chip-word-default = standaard

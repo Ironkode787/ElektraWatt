@@ -150,6 +150,7 @@ chip-word-varies = varies
 chip-word-profile = profile
 chip-word-no-supply = no supply
 chip-word-no-protection = no protection
+chip-word-no-type = no type
 chip-word-potential = potential
 chip-word-cable = cable
 chip-word-default = default

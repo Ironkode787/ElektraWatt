@@ -2024,18 +2024,15 @@ pub fn chip_word(p: &Provenance) -> &'static str {
         }
         Provenance::Inherited { .. } => strings::text(key!("chip-word-inherited")),
         // A size that no protective device's rating sizes says why where it shows: for want of a supply, or of a
-        // protective device upstream; a colour that no row of the profile gives for want of a supply says it the same.
-        Provenance::Derived { via }
-            if says(
-                via,
-                &["via-no-supply-upstream", "via-no-supply", "via-no-supply-colour"],
-            ) =>
-        {
+        // protective device upstream; a colour that no row of the profile gives because its potential has no type
+        // says that.
+        Provenance::Derived { via } if says(via, &["via-no-supply-upstream", "via-no-supply"]) => {
             strings::text(key!("chip-word-no-supply"))
         }
         Provenance::Derived { via } if says(via, &["via-no-protection"]) => {
             strings::text(key!("chip-word-no-protection"))
         }
+        Provenance::Derived { via } if says(via, &["via-colour-untyped"]) => strings::text(key!("chip-word-no-type")),
         // A wire property names the level of the chain it comes from.
         Provenance::Derived { via } if says(via, &["prop-via-colour-profile", "prop-via-size-profile"]) => {
             strings::text(key!("chip-word-profile"))
@@ -2049,7 +2046,8 @@ pub fn chip_word(p: &Provenance) -> &'static str {
             strings::text(key!("chip-word-cable"))
         }
         Provenance::Derived { via }
-            if via.key() == "via-project-default" || first_phrase(via).key() == "prop-via-built-in" =>
+            if via.key() == "via-project-default"
+                || ["prop-via-built-in", "via-colour-no-row"].contains(&first_phrase(via).key()) =>
         {
             strings::text(key!("chip-word-default"))
         }
@@ -2069,7 +2067,7 @@ pub enum ProvenanceTone {
     Passive,
     /// Active user exception (`override`, `frozen`).
     Active,
-    /// Missing upstream requirement (`no supply`, `no protection`).
+    /// Missing upstream requirement (`no supply`, `no protection`, `no type`).
     Warning,
 }
 
@@ -2083,7 +2081,7 @@ pub fn provenance_tone(p: &Provenance) -> ProvenanceTone {
                 &[
                     "via-no-supply-upstream",
                     "via-no-supply",
-                    "via-no-supply-colour",
+                    "via-colour-untyped",
                     "via-no-protection",
                 ],
             ) =>

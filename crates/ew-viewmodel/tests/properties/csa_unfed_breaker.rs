@@ -110,17 +110,9 @@ fn page_colours(shell: &mut ew_viewmodel::shell::ShellModel) -> Vec<(String, Str
     out
 }
 
-/// A wire whose colour falls to the built-in default because no supply gives its potential a type that a row of the
-/// colour profile matches says so at its Colour row as the size does ("no supply", the reason in its text); it said
-/// "default" without one.
-#[test]
-fn a_colour_no_row_gives_for_want_of_a_supply_says_why() {
-    let tmp = Tmp::new("colour-unfed");
+/// The sample on 102 with -102F1's feed deleted: no supply reaches the potential of its outgoing wires.
+fn unfed_102f1(tmp: &Tmp) -> ew_viewmodel::shell::ShellModel {
     let mut shell = tmp.sample_in(Mode::Headless, true, "102");
-    assert!(
-        !page_colours(&mut shell).iter().any(|(w, _)| w == "no supply"),
-        "fed"
-    );
     let feed: Vec<String> = tables(&shell)
         .cps
         .iter()
@@ -129,17 +121,82 @@ fn a_colour_no_row_gives_for_want_of_a_supply_says_why() {
         .collect();
     done(&mut shell, "select.set", json!({"ids": feed}));
     done(&mut shell, "edit.delete_selection", json!({}));
-    let colours = page_colours(&mut shell);
-    let unfed = colours
-        .iter()
-        .find(|(w, _)| w == "no supply")
-        .unwrap_or_else(|| panic!("a colour said for want of a supply: {colours:?}"));
+    shell
+}
+
+/// The Colour row of a built-in colour says the true one of three reasons (doc 08 §4.2). First: its potential has
+/// no type, as no supply and no definition names one ("no type"); it said "default" without a reason.
+#[test]
+fn a_built_in_colour_of_a_potential_without_a_type_says_it_has_none() {
+    let tmp = Tmp::new("colour-untyped");
+    let mut shell = tmp.sample_in(Mode::Headless, true, "102");
     assert!(
-        unfed
+        !page_colours(&mut shell).iter().any(|(w, _)| w == "no type"),
+        "fed"
+    );
+    shell.shutdown();
+    let mut shell = unfed_102f1(&tmp);
+    let colours = page_colours(&mut shell);
+    let untyped = colours
+        .iter()
+        .find(|(w, _)| w == "no type")
+        .unwrap_or_else(|| panic!("a colour said for want of a type: {colours:?}"));
+    assert!(
+        untyped
             .1
-            .contains("no type that a row of the colour profile matches"),
+            .contains("its potential has no type, as no supply and no definition of it names one"),
         "{}",
-        unfed.1
+        untyped.1
+    );
+    shell.shutdown();
+}
+
+/// Second: a potential typed by its own definition (L, without a supply that says AC and a voltage) that no row of
+/// the profile matches is told the profile has no row for its type, never that it has no type.
+#[test]
+fn a_built_in_colour_of_a_typed_potential_says_no_row_is_for_its_type() {
+    let tmp = Tmp::new("colour-no-row");
+    let mut shell = unfed_102f1(&tmp);
+    let out = tables(&shell)
+        .cps
+        .iter()
+        .find(|c| c.label == "-102F1:2")
+        .map(|c| json!({"cp": {"function": c.function.to_string(), "idx": c.idx}}))
+        .expect("-102F1:2");
+    done(
+        &mut shell,
+        "command.run",
+        json!({"cmd": "potential.define", "params": {"at": out, "name": "U9", "ptype": "l"}}),
+    );
+    let colours = page_colours(&mut shell);
+    let no_row = colours
+        .iter()
+        .find(|(_, t)| t.contains("the colour profile has no row for its potential's type"))
+        .unwrap_or_else(|| panic!("a colour said for want of a row: {colours:?}"));
+    assert_eq!(no_row.0, "default");
+    shell.shutdown();
+}
+
+/// Third: without a colour profile the built-in default says the project has none.
+#[test]
+fn a_built_in_colour_without_a_profile_says_there_is_none() {
+    let tmp = Tmp::new("colour-no-profile");
+    let mut shell = unfed_102f1(&tmp);
+    done(
+        &mut shell,
+        "command.run",
+        json!({"cmd": "project.settings.set", "params": {"member": "colour_profile", "value": null}}),
+    );
+    let colours = page_colours(&mut shell);
+    assert!(
+        colours
+            .iter()
+            .any(|(w, t)| w == "default" && t.contains("the project has no profile that sets it")),
+        "{colours:?}"
+    );
+    assert!(
+        !colours.iter().any(|(w, _)| w == "no type"),
+        "{colours:?}"
     );
     shell.shutdown();
 }

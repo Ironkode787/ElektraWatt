@@ -255,10 +255,8 @@ impl Session {
                     continue;
                 }
                 let class = wires.first().and_then(|(_, e)| e.class.clone());
-                let potential = q
-                    .connections()
-                    .get(*c)
-                    .and_then(|conn| potential_of(q, conn))
+                let potential_id = q.connections().get(*c).and_then(|conn| potential_of(q, conn));
+                let potential = potential_id
                     .map(|p| q.get::<PotentialNameOf>(p).name.text.clone())
                     .unwrap_or_else(|| "?".into());
                 // The source a person can go to: none for the wire's own override.
@@ -273,15 +271,21 @@ impl Session {
                 let unrated = (name == "csa" && !pe)
                     .then(|| ew_derive::unrated(q, *c))
                     .flatten();
-                // A colour of the built-in default in a project with a colour profile, where no supply reaches the
-                // potential, which then has no type a row of the profile could match: said as the size says it.
-                let unsupplied = name == "colour"
+                // A colour of the built-in default in a project with a colour profile says which is true: the potential
+                // has a type no row of the profile gives a colour for, or it has no type, as no supply and no
+                // definition of it names one. Without a profile the built-in default's own words say so.
+                let colour_why = (name == "colour"
                     && source.level() == 0
-                    && q.project().settings.extra.contains_key("colour_profile")
-                    && matches!(
-                        ew_derive::unrated(q, *c),
-                        Some(ew_derive::Unrated::NoSupply | ew_derive::Unrated::UnfedProtection(_))
-                    );
+                    && q.project().settings.extra.contains_key("colour_profile"))
+                .then(|| {
+                    let typed = potential_id
+                        .is_some_and(|p| ew_derive::ProfileKey::of_potential(q, p).attrs().ptype.is_some());
+                    if typed {
+                        text!("via-colour-no-row")
+                    } else {
+                        text!("via-colour-untyped")
+                    }
+                });
                 let provenance = match &source {
                     // A size set by hand behind a breaker no supply reaches is checked against no rating: said.
                     PropSource::Override(at) if at == c => {
@@ -311,11 +315,7 @@ impl Session {
                     },
                     other => {
                         can_override = true;
-                        let via = if unsupplied {
-                            text!("via-no-supply-colour")
-                        } else {
-                            prop_via(q, other, &potential, class.as_ref())
-                        };
+                        let via = colour_why.unwrap_or_else(|| prop_via(q, other, &potential, class.as_ref()));
                         // A size from the profile that no protective device's rating sizes says why at the size: a
                         // device that nothing feeds, no supply, or no protective device upstream.
                         let why = unrated.filter(|_| other.level() < 3).map(|why| match why {
