@@ -141,6 +141,28 @@ row selects the device alone (a row selects the records of its first kind) and E
   copy, while drag and `Enter` keep the part-use qualifier. Selecting a `Cable` row selects the cable device so
   Properties shows its Gland and Gland hole rows directly.
 
+**The Terminal strips table** (the strip editor, 2026-12-15) lists a strip's rows in mounting order: its two End
+bracket rows at its ends (the rail's, [12](12-placement-pages.md) §3.4), its terminals, the accessories its terminals'
+parts bring and those of its own (Pos `3.1` after terminal 3). A strip that holds a terminal of more than one level
+shows a Level column after Terminal (1, 2, 3, as the terminal diagram's); Pos and Part stand on a block's first row
+only; a strip of one-level terminals shows none ([08](08-terminals.md) §6.3).
+- *The bar* carries **+ Terminal** before the filter in table mode: `strip.insert` before the cursor row, as Insert.
+- *Row menus.* A strip row: **Place terminals on a page…** (the Place tool), **Add terminal at the end**
+  (`strip.insert {end}`), Choose part…, Edit strip. A terminal row: **Insert terminal before** and **Add terminal at
+  the end** first. An accessory of the strip's own: **Replace part…**, **Move up** and **Move down** (past one
+  terminal), **Take off**, **Add accessory after…**. A row the terminals' parts bring or the rail gives (an End
+  bracket row): **Replace part…**, **Leave off** (**Take again** once left off), **Add accessory after…**. Each is
+  one undo step.
+- *Add accessory…* (`strip.add_accessory`) is a form of **What** (End plate, the default, Partition plate, Cover,
+  Marker carrier; never an end bracket, which is refused in words), **Part** (the parts known as that kind first: a
+  terminal part's declaration or a strip that carries it so) and **Where** (at the start, after a terminal, at the
+  end; it starts after the selected row, on a derived or accessory row that row's terminal place). The toast names
+  the place: "Added end plate EW-GEN-EP-1 after terminal 3 of -X1011."
+- *Properties.* A strip's Accessories row reads what it carries by kind ("2 end brackets · 1 end plate"); its link
+  opens the table filtered to the strip, the cursor on its first accessory row. A row of Parts for an accessory the
+  strips carry offers **Show where it is used** (the table filtered to its rows) and **Replace in this project…**,
+  one step over every strip that carries it, after a card that lists them.
+
 **Not built:** the library status of parts, finding badges and `has:finding`,
 thumbnails, persisted navigator state, Delete and F2 in trees.
 

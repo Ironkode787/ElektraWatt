@@ -91,15 +91,17 @@ fn a_terminal_of_three_levels_is_placed_with_its_levels_and_listed_with_them() {
     }
     done(&mut s, "navigator.show", json!({"kind": "strips"}));
     done(&mut s, "navigator.table", json!({"kind": "strips", "on": true}));
-    let rows = |s: &ShellModel| -> Vec<(String, String, String, String)> {
+    // (key, label, Pos, Level, Part) of every row.
+    type Row = (String, String, String, String, String);
+    let rows = |s: &ShellModel| -> Vec<Row> {
         let t = s.nav(NavKind::Strips).and_then(|n| n.table()).expect("the table");
         let col = |key: &str| t.columns.iter().position(|c| c.key == key);
         let level = col("level").expect("a Level column: the strip has a terminal of three levels");
-        let pos = col("pos").expect("a Pos column");
+        let (pos, part) = (col("pos").expect("Pos"), col("part").expect("Part"));
         (t.nodes.iter())
             .map(|n| {
                 let cell = |i: usize| n.cells.get(i).cloned().unwrap_or_default();
-                (n.key.clone(), n.label.clone(), cell(pos), cell(level))
+                (n.key.clone(), n.label.clone(), cell(pos), cell(level), cell(part))
             })
             .collect()
     };
@@ -110,15 +112,39 @@ fn a_terminal_of_three_levels_is_placed_with_its_levels_and_listed_with_them() {
         plate.is_some() && plate > last_terminal,
         "the end plate after the last terminal's levels: {table:?}"
     );
-    // The Level column numbers each terminal's levels 1 to 3; Pos stands on its first level only.
-    let terminals: Vec<(String, String)> = (table.iter())
-        .filter(|r| r.0.contains("/terminal:"))
-        .map(|r| (r.2.clone(), r.3.clone()))
-        .collect();
-    let block = |pos: &str| {
-        [(pos, "1"), ("", "2"), ("", "3")].map(|(p, l)| (p.to_owned(), l.to_owned()))
+    // The Level column numbers each terminal's levels 1 to 3; Pos and Part stand on its first level only.
+    let terminals = |s: &ShellModel| -> Vec<(String, String, String)> {
+        (rows(s).into_iter())
+            .filter(|r| r.0.contains("/terminal:"))
+            .map(|r| (r.2, r.3, r.4))
+            .collect()
     };
-    assert_eq!(terminals, [block("1"), block("2")].concat());
+    let block = |pos: &str| {
+        [(pos, "1", "EX-TB-3L"), ("", "2", ""), ("", "3", "")]
+            .map(|(p, l, part)| (p.to_owned(), l.to_owned(), part.to_owned()))
+    };
+    assert_eq!(terminals(&s), [block("1"), block("2")].concat());
+    let labels = |s: &ShellModel| -> Vec<String> {
+        (rows(s).into_iter())
+            .filter(|r| r.0.contains("/terminal:"))
+            .map(|r| r.1)
+            .collect()
+    };
+    assert_eq!(labels(&s), ["1", "2", "3", "4", "5", "6"]);
+
+    // + Terminal on the second block's first row: a block of three before it, numbered on, in one undo step.
+    let second = (rows(&s).into_iter())
+        .find(|r| r.1 == "4")
+        .expect("terminal 4")
+        .0;
+    crate::common::strip_at(&mut s, &second);
+    let n = s.recorded_commands().len();
+    done(&mut s, "strip.insert", json!({}));
+    assert_eq!(s.recorded_commands().len(), n + 1, "one step");
+    assert_eq!(labels(&s), ["1", "2", "3", "7", "8", "9", "4", "5", "6"]);
+    assert_eq!(terminals(&s), [block("1"), block("2"), block("3")].concat());
+    done(&mut s, "edit.undo", json!({}));
+    assert_eq!(labels(&s), ["1", "2", "3", "4", "5", "6"], "one undo step");
 
     // The strip row's menu: the Place tool, and Add terminal at the end, which is one block of three more at the end.
     let t = s.nav(NavKind::Strips).and_then(|n| n.table()).expect("the table");
@@ -140,9 +166,6 @@ fn a_terminal_of_three_levels_is_placed_with_its_levels_and_listed_with_them() {
     done(&mut s, "navigator.row", json!({"kind": "strips", "key": strip.key}));
     done(&mut s, add.id, add.params.clone());
     done(&mut s, "navigator.table", json!({"kind": "strips", "on": true}));
-    let terminals: Vec<(String, String)> = (rows(&s).iter())
-        .filter(|r| r.0.contains("/terminal:"))
-        .map(|r| (r.2.clone(), r.3.clone()))
-        .collect();
-    assert_eq!(terminals, [block("1"), block("2"), block("3")].concat());
+    assert_eq!(terminals(&s), [block("1"), block("2"), block("3")].concat());
+    assert_eq!(labels(&s), ["1", "2", "3", "4", "5", "6", "7", "8", "9"]);
 }

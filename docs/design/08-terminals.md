@@ -117,7 +117,9 @@ A chapter of [Connections, terminals and cables](08-connections-terminals-cables
     `label_mode`); a wire end at a level's CP reads `-X1:2/a`; the terminal diagram has a row per level (§6.9) with the
     level's designation, its level in the Level column (empty for a terminal of one level), potential, sides, bridge
     and state, the block's part on its first row; the parts list counts the block's part once. The Terminal strips
-    navigator shows no Level column: its rows name a level by its number.
+    table names a level by its number in its Terminal column and, where a strip holds a terminal of more than one
+    level, shows the Level column after it (1, 2, 3, as the diagram's), Pos and Part on a block's first row only; a
+    strip of one-level terminals shows no Level column, in the window and in its export alike (2026-12-15).
   - *The check.* EW-TERM-002 counts each level's designation as a designation of the strip.
   - *What an older build shows.* 0.3.0 opens such a project, keeps a level's `designation` in the level's `extra` and
     writes it back. It derives the CPs of the FnDef or the part only, so the copies of a block drawn from a one-level

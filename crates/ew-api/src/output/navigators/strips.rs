@@ -197,6 +197,7 @@ pub(super) fn strips_table(q: &Q, b: &mut Builder) {
         // A block's rows: the Terminal cell is the level's number, the Level cell which level of the block it is (empty
         // for a terminal of one level); Pos and Part stand on its first row only.
         let level_at = set.column("level");
+        let part_at = set.column("part");
         for (k, (i, t)) in terminals.into_iter().enumerate() {
             let texts = ew_reports::csv::row_texts(q, &set, i);
             let id: Id<Device> = Id::from_uuid(t);
@@ -243,9 +244,11 @@ pub(super) fn strips_table(q: &Q, b: &mut Builder) {
                 facets.push(("part".to_owned(), part.to_lowercase()));
             }
             let label = cell_of(&set, &texts, "terminal").to_owned();
-            let pos = match level {
-                Some(l) if l >= 2 => String::new(),
-                _ => seqs[k].to_string(),
+            let further = level.is_some_and(|l| l >= 2);
+            let pos = if further {
+                String::new()
+            } else {
+                seqs[k].to_string()
             };
             let mut cells = vec![plain(tag.clone()), plain(pos)];
             let bridge_part = plain(bridge_parts.get(&id).cloned().unwrap_or_default());
@@ -254,7 +257,9 @@ pub(super) fn strips_table(q: &Q, b: &mut Builder) {
                 if c == bridge_part_at {
                     cells.push(bridge_part.clone());
                 }
-                if Some(c) != strip_at {
+                if further && Some(c) == part_at {
+                    cells.push(plain(String::new()));
+                } else if Some(c) != strip_at {
                     cells.push(text);
                 }
             }

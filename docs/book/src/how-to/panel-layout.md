@@ -70,6 +70,21 @@ the parts list and the enclosure legend read it from there.
    cabinet's (one step of Undo), and a toast says what did not fit. When there is nothing to place, the dialog says
    why.
 
+## Accessories on a strip
+
+A strip's end brackets come from its rail, one at each end of a run of strips, so you never add one by hand. Their
+part is chosen on an **End bracket** row of the Terminal strips table (**Edit ▸ Strip editor**): type its number in
+the Part cell, or right-click the row and choose **Replace part…**. **Leave off** leaves them out for this strip,
+**Take again** counts them again. An end bracket of your own (made in Parts from **End bracket or accessory**) is
+chosen there too.
+
+To add an end plate, a partition plate, a cover or a marker carrier, select the terminal it follows and choose
+**Edit ▸ Add accessory…**: the form asks **What**, **Part** (the parts known as that kind first) and **Where**. The
+piece stands after that terminal, makes the strip as much longer as it is wide (what stands after the strip on the
+rail moves along) and is counted in the parts list, the assembly list and the legend. Right-click its row to replace
+its part, move it past one terminal or take it off. A strip's **Accessories** row in Properties says what it carries;
+click it to see the rows.
+
 ## Labels and the legend
 
 9. The page's right-click menu (**Labels: Tags**, **Labels: Item numbers**, **Labels: Both**, **Labels: Tags or

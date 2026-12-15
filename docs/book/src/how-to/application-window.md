@@ -44,6 +44,12 @@ foot. In a window 1600 points wide or wider each icon has its panel's name under
 narrower window shows the icons alone, and each names its panel when you rest the pointer on it. `Ctrl+1` to `Ctrl+9`
 open the first nine panels.
 
+The Terminal strips panel shown as a table is the strip editor. **+ Terminal** in its bar inserts a terminal before
+the selected row, as `Insert` does; a terminal of several levels comes as its whole block, numbered on. Right-click a
+terminal for **Insert terminal before** and **Add terminal at the end**, a strip for **Place terminals on a page…**
+(to draw them) and **Add terminal at the end**. A strip with a terminal of several levels shows a **Level** column:
+each level has a row, its number in the Terminal column.
+
 The status bar says at its left where the project's revision stands: "V1.0 open" for a project never released, "V1.0
 approved" once the checker approved it, "V1.0 released 20-11-2026" after a release, and "V2.0 open · 3 pages changed
 since V1.0" once a change opened the next revision. That first change says so in a toast, "This change opens revision V2.0: V1.0 stays as released", with
