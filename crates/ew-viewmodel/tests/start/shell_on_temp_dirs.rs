@@ -590,12 +590,13 @@ fn a_saved_format_now_refused_is_said_at_its_field() {
     let w = shell.wizard().unwrap();
     assert_eq!(w.step(), Step::Numbering);
     assert_eq!(w.refused(), Some(("device_format", dotted)));
+    // The notice is a sentence of its own, the refusal after it as a value typed there is refused: it ran on after a
+    // colon into the refusal's capital.
     let said = w.error().unwrap_or_default();
-    assert!(
-        said.starts_with(&format!(
-            "What you typed here last time, {dotted}, was not kept: "
-        )),
-        "{said}"
+    let why = ew_viewmodel::strings::text(key!("wizard-error-format-designation"));
+    assert_eq!(
+        said,
+        format!("What you typed here last time, {dotted}, was not kept. {why}")
     );
     assert_eq!(w.draft().get("company_name"), "Example Panels");
     assert!(w.is_done(Step::Reports), "the steps done stay done");
