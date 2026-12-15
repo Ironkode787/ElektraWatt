@@ -475,6 +475,7 @@ const OTHER_SENSES: &[(&str, &str, &str)] = &[
         "layout",
         "the report pages' layout (indeling)",
     ),
+    ("wizard-hint-frame", "layout", "a frame's layout (opmaak)"),
     ("command-bond-create", "bond", "the verb (verbinden)"),
     ("toast-bind-off-card", "wire", "the verb (verbinden)"),
     ("rule-ew-pot-021", "wire", "the verb (verbinden)"),
