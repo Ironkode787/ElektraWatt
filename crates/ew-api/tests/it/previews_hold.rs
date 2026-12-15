@@ -1794,6 +1794,66 @@ fn a_device_pushed_with_its_added_part_is_named_once() {
     verdict(vec![a]);
 }
 
+/// -102F1 alone on the test rail ([`common::strips_on_a_test_rail`], at 300 mm, nothing near it), with a part of his
+/// own made three times as wide by Save (18 to 54 mm), where its place on the rail is the point it is clipped on:
+/// turned 180° on the rail, where it keeps that point and grows to both sides, and of a size not known before (its part
+/// without a width), where it takes one around that point. Its edge towards the rail's start goes back, but it stands
+/// where it stood and is not said to move.
+#[test]
+fn a_device_that_keeps_its_clip_point_is_not_said_to_move() {
+    let turned = json!({"t": [300_000_000, 0, 0], "q": [0, 0, 0, 1_000_000_000]});
+    // Each case: its pose on the rail, and whether its part has no width.
+    for (case, pose, no_width) in [
+        ("turned 180°", turned, false),
+        ("of a size not known before", common::rail_at(3000), true),
+    ] {
+        let (mut s, rail) = common::strips_on_a_test_rail();
+        let (own, doc) = own_part(&s, "EW-GEN-MCB-1", "OWN-MCB", |d| {
+            if no_width {
+                d["mech"].as_object_mut().expect("its sizes").remove("width");
+            }
+        });
+        embed(&mut s, vec![doc]);
+        let f1 = device(&s, "-102F1");
+        common::run_cmd(
+            &mut s,
+            "fields.set",
+            json!({"kind": "device", "targets": [f1.to_string()], "path": "parts",
+                "value": [{"part": {"copy": own.to_string()}, "qty": "1"}]}),
+        );
+        let placement = common::placement_of(&s, "-102F1");
+        common::run_cmd(
+            &mut s,
+            "layout.move",
+            json!({"placement": placement, "carrier": {"carrier": rail}, "pose": pose}),
+        );
+        let stands = |s: &Session| {
+            let q = s.query();
+            let edge = rail_items_of(&q, Id::from_uuid(f1)).expect("on the rail").0.s0;
+            (
+                q.table::<Placement>().get(placement).expect("placed").pose.t,
+                edge,
+            )
+        };
+        let was = stands(&s);
+        let mut sheet = s.part_draft(held(&s, "OWN-MCB")).expect("its sheet");
+        s.set_draft_field(&mut sheet, "mech.width", "54")
+            .expect("a width");
+        let plan = s.part_edit_plan(&sheet).expect("a plan");
+        let said: Vec<String> = plan.cabinet.iter().map(|t| t.english()).collect();
+        let done = match s.execute(&plan.command) {
+            Err(ew_api::CmdError::NeedsPreview { .. }) => s.preview(&plan.command).and_then(|p| s.commit(p)),
+            other => other,
+        };
+        done.unwrap_or_else(|e| panic!("{case}: {e}"));
+        let now = stands(&s);
+        assert!(
+            now.0 == was.0 && now.1 < was.1 && !plan.cabinet.iter().any(|t| t.key() == "replace-moves"),
+            "{case}: {was:?} -> {now:?}, {said:?}"
+        );
+    }
+}
+
 /// The sizes of the sample's cabinet -UC1's surfaces, by kind, as they are stored.
 fn cabinet_sizes(s: &Session) -> Vec<String> {
     let q = s.query();
