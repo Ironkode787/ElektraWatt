@@ -28,6 +28,8 @@ fn a_list_the_set_has_is_named_with_its_page() {
         note.contains("already has Cable overview and diagrams on page 906"),
         "{note}"
     );
+    // The way to that page is one the form has: Cancel, then the page in Pages (it named a Go to page the form has not).
+    assert!(note.contains("Cancel, then click page 906 in Pages."), "{note}");
     let _ = s.dispatch("ui.dismiss", &json!({}));
     done(
         &mut s,
