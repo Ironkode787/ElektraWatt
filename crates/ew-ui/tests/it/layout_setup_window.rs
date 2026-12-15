@@ -839,7 +839,8 @@ fn delete_while_select_drags_a_placement_goes_to_the_card() {
             .find(|c| {
                 let q = t.to_page(*c);
                 p.label_box.is_none_or(|b| {
-                    !((b.min().x.0..=b.max().x.0).contains(&q.0) && (b.min().y.0..=b.max().y.0).contains(&q.1))
+                    !((b.min().x.0..=b.max().x.0).contains(&q.0)
+                        && (b.min().y.0..=b.max().y.0).contains(&q.1))
                 })
             })
             .expect("a corner off the label");
@@ -851,12 +852,19 @@ fn delete_while_select_drags_a_placement_goes_to_the_card() {
     let revision = h.state().shell().revision();
     dispatch(&mut h, "canvas.press", mm(from));
     dispatch(&mut h, "canvas.pointer", mm((from.0 + 2_000_000, from.1)));
-    assert!(h.state().shell().layout_place_card().is_some(), "the place card shows");
+    assert!(
+        h.state().shell().layout_place_card().is_some(),
+        "the place card shows"
+    );
     // The card drawn once (its first frame sizes it, and a field there takes no focus).
     settle(&mut h);
     h.key_press(egui::Key::Delete);
     settle(&mut h);
-    assert_eq!(h.state().shell().selection().items.len(), 1, "the selection stays");
+    assert_eq!(
+        h.state().shell().selection().items.len(),
+        1,
+        "the selection stays"
+    );
     assert_eq!(h.state().shell().revision(), revision, "nothing deleted");
     let focused: Vec<Option<String>> = h
         .get_all_by_role(egui::Role::TextInput)

@@ -2032,7 +2032,9 @@ pub fn chip_word(p: &Provenance) -> &'static str {
         Provenance::Derived { via } if says(via, &["via-no-protection"]) => {
             strings::text(key!("chip-word-no-protection"))
         }
-        Provenance::Derived { via } if says(via, &["via-colour-untyped"]) => strings::text(key!("chip-word-no-type")),
+        Provenance::Derived { via } if says(via, &["via-colour-untyped"]) => {
+            strings::text(key!("chip-word-no-type"))
+        }
         // A wire property names the level of the chain it comes from.
         Provenance::Derived { via } if says(via, &["prop-via-colour-profile", "prop-via-size-profile"]) => {
             strings::text(key!("chip-word-profile"))

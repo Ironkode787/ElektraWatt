@@ -315,7 +315,8 @@ impl Session {
                     },
                     other => {
                         can_override = true;
-                        let via = colour_why.unwrap_or_else(|| prop_via(q, other, &potential, class.as_ref()));
+                        let via =
+                            colour_why.unwrap_or_else(|| prop_via(q, other, &potential, class.as_ref()));
                         // A size from the profile that no protective device's rating sizes says why at the size: a
                         // device that nothing feeds, no supply, or no protective device upstream.
                         let why = unrated.filter(|_| other.level() < 3).map(|why| match why {

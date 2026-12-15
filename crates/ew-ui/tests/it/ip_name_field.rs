@@ -829,7 +829,18 @@ fn the_card_shows_the_direction_the_next_click_places() {
 fn a_paste_with_the_ip_tool_chosen_by_key_is_the_pages() {
     let tmp = Tmp::new();
     let mut h = on_sample(&tmp, "103");
-    let rep = h.state().shell().canvas().unwrap().page().tables.reps.iter().find(|r| r.device.is_some()).unwrap().id;
+    let rep = h
+        .state()
+        .shell()
+        .canvas()
+        .unwrap()
+        .page()
+        .tables
+        .reps
+        .iter()
+        .find(|r| r.device.is_some())
+        .unwrap()
+        .id;
     dispatch(&mut h, "select.set", json!({"ids": [rep.to_string()]}));
     h.event(egui::Event::Copy);
     h.step();
@@ -837,7 +848,10 @@ fn a_paste_with_the_ip_tool_chosen_by_key_is_the_pages() {
     settle(&mut h);
     press(&mut h, Key::P);
     assert_eq!(h.state().shell().tool().name(), "ip");
-    assert!(!h.ctx.text_edit_focused(), "chosen by key, the keys stay with the page");
+    assert!(
+        !h.ctx.text_edit_focused(),
+        "chosen by key, the keys stay with the page"
+    );
     h.event(egui::Event::Paste(copied));
     settle(&mut h);
     assert_eq!(h.state().shell().tool().name(), "paste");

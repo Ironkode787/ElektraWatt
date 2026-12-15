@@ -231,9 +231,9 @@ impl App {
     pub(super) fn card_keys(&self, ctx: &egui::Context) -> bool {
         use egui::{Key, Modifiers};
         let select_all = ctx.input(|i| i.modifiers.command && i.key_pressed(Key::A));
-        let erase = [Key::Delete, Key::Backspace]
-            .into_iter()
-            .find(|k| self.shell.tool().reads_selection() && ctx.input(|i| i.modifiers.is_none() && i.key_pressed(*k)));
+        let erase = [Key::Delete, Key::Backspace].into_iter().find(|k| {
+            self.shell.tool().reads_selection() && ctx.input(|i| i.modifiers.is_none() && i.key_pressed(*k))
+        });
         if !select_all && erase.is_none() {
             return false;
         }

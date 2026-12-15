@@ -194,10 +194,7 @@ fn a_built_in_colour_without_a_profile_says_there_is_none() {
             .any(|(w, t)| w == "default" && t.contains("the project has no profile that sets it")),
         "{colours:?}"
     );
-    assert!(
-        !colours.iter().any(|(w, _)| w == "no type"),
-        "{colours:?}"
-    );
+    assert!(!colours.iter().any(|(w, _)| w == "no type"), "{colours:?}");
     shell.shutdown();
 }
 

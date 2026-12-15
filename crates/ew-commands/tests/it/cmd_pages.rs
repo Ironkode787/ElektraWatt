@@ -1094,7 +1094,8 @@ fn set_fields_refuses_a_section_range_that_overlaps_or_leaves_a_page_out() {
     e.execute(&set(serde_json::json!([100, 102])))
         .expect("a range that holds the section's pages");
     // A list's pages are the section's too: a range short of a page-oriented report block's first folio is refused.
-    e.execute(&set(serde_json::json!([100, 199]))).expect("room for a list");
+    e.execute(&set(serde_json::json!([100, 199])))
+        .expect("room for a list");
     bulk(&mut e, &block(Some(150))).expect("a block at 150");
     let before = lines(e.model());
     assert_eq!(

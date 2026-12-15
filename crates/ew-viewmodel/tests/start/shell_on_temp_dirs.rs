@@ -592,7 +592,9 @@ fn a_saved_format_now_refused_is_said_at_its_field() {
     assert_eq!(w.refused(), Some(("device_format", dotted)));
     let said = w.error().unwrap_or_default();
     assert!(
-        said.starts_with(&format!("What you typed here last time, {dotted}, was not kept: ")),
+        said.starts_with(&format!(
+            "What you typed here last time, {dotted}, was not kept: "
+        )),
         "{said}"
     );
     assert_eq!(w.draft().get("company_name"), "Example Panels");

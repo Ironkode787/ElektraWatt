@@ -121,7 +121,11 @@ fn a_commit_a_properties_edit_or_a_selection_change_clears_the_refusal() {
             done(s, "strip.new", json!({"letter": "X"}))
         }),
         ("a Properties edit", |s| {
-            done(s, "props.set", json!({"row": "page/derived.description", "value": "Supply"}));
+            done(
+                s,
+                "props.set",
+                json!({"row": "page/derived.description", "value": "Supply"}),
+            );
         }),
         ("a selection change", |s| {
             done(s, "select.set", json!({"refs": ["tag:-102F1"]}));

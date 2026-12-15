@@ -246,9 +246,17 @@ fn a_hidden_pane_takes_no_key_and_has_them_again_when_it_shows() {
     let pages = Focus::Navigator(NavKind::Pages);
     let tubes = Focus::Navigator(NavKind::Tubes);
     let hidden = |s: &ShellModel, focus: Focus, how: &str| {
-        assert_eq!(s.focus(), Some(focus), "{how}: the focus stays for the pane's return");
+        assert_eq!(
+            s.focus(),
+            Some(focus),
+            "{how}: the focus stays for the pane's return"
+        );
         assert_eq!(s.key_focus(), None, "{how}");
-        assert_eq!(key_contexts(s), [Context::Global], "{how}: only the window's keys");
+        assert_eq!(
+            key_contexts(s),
+            [Context::Global],
+            "{how}: only the window's keys"
+        );
     };
     let live = |s: &ShellModel, focus: Focus, context: Context, how: &str| {
         assert_eq!(s.key_focus(), Some(focus), "{how}");
@@ -278,7 +286,12 @@ fn a_hidden_pane_takes_no_key_and_has_them_again_when_it_shows() {
     done(&mut shell, "history.show", json!({"on": true}));
     hidden(&shell, tubes, "History shown by its command");
     done(&mut shell, "navigator.show", json!({"kind": "tubes"}));
-    live(&shell, tubes, Context::Navigator, "the tube table shown by its command");
+    live(
+        &shell,
+        tubes,
+        Context::Navigator,
+        "the tube table shown by its command",
+    );
     // Its own card over it: a Clear of the marked cells waits in the Preview tab of the same dock.
     done(&mut shell, "table.cell", json!({"kind": "tubes", "step": 1}));
     done(&mut shell, "table.cell", json!({"kind": "tubes", "column": "to"}));
@@ -302,7 +315,12 @@ fn a_hidden_pane_takes_no_key_and_has_them_again_when_it_shows() {
     focus_on(&mut shell, "pages");
     done(&mut shell, "navigator.show", json!({"kind": "devices"}));
     let devices = Focus::Navigator(NavKind::Devices);
-    live(&shell, devices, Context::Navigator, "Devices shown by its command");
+    live(
+        &shell,
+        devices,
+        Context::Navigator,
+        "Devices shown by its command",
+    );
     let over = shell.layout().showing(PaneKind::Pages);
     shell.set_layout(over, 4.0);
     hidden(&shell, devices, "the Pages tab clicked over Devices");
@@ -312,7 +330,12 @@ fn a_hidden_pane_takes_no_key_and_has_them_again_when_it_shows() {
     // Another workspace, whose layout has no Devices navigator.
     focus_on(&mut shell, "devices");
     done(&mut shell, "view.workspace_load", json!({"name": "Fluid"}));
-    assert!(!shell.layout().panes().contains(&PaneKind::Navigator(NavKind::Devices)));
+    assert!(
+        !shell
+            .layout()
+            .panes()
+            .contains(&PaneKind::Navigator(NavKind::Devices))
+    );
     // The workspace gives the keyboard to the page, as closing the navigator does.
     live(&shell, Focus::Canvas(0), Context::Canvas, "the Fluid workspace");
 }
