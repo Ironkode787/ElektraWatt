@@ -1506,7 +1506,8 @@ pub struct ChannelTarget {
     pub function: Option<Id<Function>>,
     /// The target function's device.
     pub device: Option<Id<Device>>,
-    /// The representation that draws the bound CP's function (the coil on 203–206), else the target's.
+    /// The representation that draws the bound CP's function (the coil on 203–206), else the target's; for a pin of
+    /// the module, the one that draws that pin ([`crate::cp_rep`]).
     pub rep: Option<Id<Representation>>,
     /// The bound CP (the coil's internal CP), the link destination of the channel's row (doc 10 §5).
     pub cp: Option<crate::CpRef>,
@@ -1696,9 +1697,12 @@ impl Query for ChannelTargets {
                     channel: c.id,
                     function,
                     device: function.and_then(|f| functions.get(f).and_then(|f| f.device)),
-                    // An internal coil is drawn in its valve's symbol; a traced target by its own symbol
+                    // An internal coil is drawn in its valve's symbol; a traced target by its own symbol; a pin of
+                    // the module by the box that draws that pin (a card's share, doc 10 §3.6), none where none does.
                     rep: if source == Some(TargetSource::Traced) {
                         function.and_then(rep_of)
+                    } else if on_module {
+                        cp.and_then(|cp| crate::cp_rep(q, cp.function, cp.idx))
                     } else {
                         bound.or(function).and_then(rep_of)
                     },

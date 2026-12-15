@@ -60,6 +60,32 @@ pub fn cp_end(q: &Q, function: Id<Function>, idx: u16, page: Id<Page>) -> Option
         .or_else(|| segment_cp_end(q, function, idx, page).map(|(p, dir)| (grid.settle_point(p), dir)))
 }
 
+/// The representation that draws function CP `(function, idx)` ([`rep_drawn_cps`]): of a function drawn as several
+/// representations (a PLC card's shares over pages of its own, doc 10 §3.6), the one whose symbol or box holds that
+/// pin, the first in drawn page order (then by ID) where several do; contact images are passed over. `None` where no
+/// representation draws it: the one answer to "where is this pin drawn" for the reports, the navigators and Go to.
+pub fn cp_rep(q: &Q, function: Id<Function>, idx: u16) -> Option<Id<Representation>> {
+    let order = q.get::<DrawnPageOrder>(());
+    let reps = q.reps();
+    let mut drawing: Vec<(usize, Id<Representation>)> = q
+        .idx()
+        .reps_of_function(function)
+        .filter_map(|r| {
+            let rec = reps.get(r)?;
+            if rec.rep_type == RepType::ContactImage {
+                return None;
+            }
+            let (symbol, rep) = crate::drawn(q, rec)?;
+            rep_drawn_cps(&rep, &symbol)
+                .iter()
+                .any(|c| (c.function, c.idx) == (function, idx))
+                .then(|| (order.position(PageRef::Drawn(rec.page)).unwrap_or(usize::MAX), r))
+        })
+        .collect();
+    drawing.sort_unstable();
+    drawing.first().map(|(_, r)| *r)
+}
+
 /// The frame cell of function CP `(function, idx)` as drawn on `page` (the cell of [`cp_point`]); `None`
 /// when it is not drawn there or its point lies outside the frame grid.
 pub fn cp_cell(q: &Q, function: Id<Function>, idx: u16, page: Id<Page>) -> Option<Cell> {

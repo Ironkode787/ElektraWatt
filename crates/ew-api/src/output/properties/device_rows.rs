@@ -1108,15 +1108,10 @@ pub(crate) fn duplicate_cp_host(
         if other == function {
             continue;
         }
-        if q.get::<ew_derive::FunctionCps>(other)
-            .iter()
-            .any(|cp| cp.designation == designation)
-        {
-            let place = q
-                .idx()
-                .reps_of_function(other)
-                .filter_map(|r| super::rep_location(q, r))
-                .min()
+        if let Some(cp) = (q.get::<ew_derive::FunctionCps>(other).iter()).find(|cp| cp.designation == designation) {
+            // Where that pin is drawn ([`ew_derive::cp_rep`]), else what the function is.
+            let place = ew_derive::cp_rep(q, other, cp.idx)
+                .and_then(|r| super::rep_location(q, r))
                 .or_else(|| {
                     q.functions()
                         .get(other)

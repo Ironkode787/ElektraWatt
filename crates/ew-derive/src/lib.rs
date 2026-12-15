@@ -139,7 +139,7 @@ pub use cell::{
 pub use channel_index::{ChannelsByCp, ChannelsByModule, ModuleChannelIds};
 pub use consumables::{Consumables, EndForm, EndUse, MarkerUse, WireUse, consumable_rows};
 pub use cp_point::{
-    cp_cell, cp_end, cp_point, rep_cp_end, rep_drawn_cps, segment_point, strip_segment_of,
+    cp_cell, cp_end, cp_point, cp_rep, rep_cp_end, rep_drawn_cps, segment_point, strip_segment_of,
     strip_terminal_end, terminal_drawn_function,
 };
 pub use cps::{ClampData, Cp, FunctionCps, base_cp_designation, terminal_levels};

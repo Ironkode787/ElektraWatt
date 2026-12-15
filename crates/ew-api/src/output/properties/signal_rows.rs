@@ -99,12 +99,9 @@ fn way_rows(
                 .is_some_and(|r| r.wire.constituents.contains(&c))
         })
     };
-    // A station's place: the page of its drawing, what to select there and the pin to land on.
+    // A station's place: the page of the drawing that draws its pin, what to select there and the pin to land on.
     let at_pin = |pin: &ew_derive::CpRef| {
-        let rep = q
-            .idx()
-            .reps_of_function(pin.function)
-            .find_map(|r| q.reps().get(r).map(|x| (r, x.page)));
+        let rep = ew_derive::cp_rep(q, pin.function, pin.idx).and_then(|r| q.reps().get(r).map(|x| (r, x.page)));
         rep.map(|(r, page)| {
             serde_json::json!({ "page": page.as_uuid().to_string(), "select": [r.as_uuid().to_string()],
                 "pin": [pin.function.as_uuid().to_string(), pin.idx] })
