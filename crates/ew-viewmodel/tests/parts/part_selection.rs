@@ -909,7 +909,8 @@ fn parts_replace_with_no_part_open_says_so() {
 }
 
 /// Replace in this project: a part that fits some of the devices only does not say "It can stand there" over "Does not fit
-/// 7 of 17": the right side says it can stand in some of them and why not in the others, with the warning mark.
+/// 7 of 17": the right side says it fits some of them, that Replace gives it to all of them (it said "It can stand in only
+/// some of them", read as "only those are replaced") and why not in the others, with the warning mark.
 #[test]
 fn a_part_that_fits_some_of_the_devices_says_only_some() {
     let tmp = Tmp::new("part-sel-fits-some");
@@ -942,7 +943,8 @@ fn a_part_that_fits_some_of_the_devices_says_only_some() {
     let w = s.part_replace_words(at).expect("what follows");
     assert!(!w.stands.0, "{:?}", w.stands);
     assert!(
-        w.stands.1.starts_with("It can stand in only some of them.") && w.stands.1.contains(&why),
+        w.stands.1.starts_with("It fits only some of them. Replace gives it to all of them.")
+            && w.stands.1.contains(&why),
         "{:?}",
         w.stands
     );
