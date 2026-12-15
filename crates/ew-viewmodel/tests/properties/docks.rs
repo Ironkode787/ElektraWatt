@@ -298,7 +298,11 @@ fn the_keys_follow_the_pane_on_show_whichever_way_one_leaves() {
     focus_on(&mut shell, "tubes");
     on(&mut shell, tubes, "the tube table");
     click_tab(&mut shell, PaneKind::Navigator(NavKind::Messages), 1.0);
-    on(&mut shell, messages, "the Messages tab clicked over the tube table");
+    on(
+        &mut shell,
+        messages,
+        "the Messages tab clicked over the tube table",
+    );
     click_tab(&mut shell, PaneKind::Navigator(NavKind::Tubes), 2.0);
     on(&mut shell, tubes, "the Tubes tab clicked over Messages");
     // A dock's tab by a command: the keyboard goes to the pane it brings forward.
@@ -313,7 +317,11 @@ fn the_keys_follow_the_pane_on_show_whichever_way_one_leaves() {
     assert!(shell.preview_shown());
     assert_eq!(shell.focus(), Some(tubes), "the card over the table");
     assert_eq!(shell.key_focus(), None, "the card over the table");
-    assert_eq!(key_contexts(&shell), [Context::Global], "only the window's keys: Ctrl+Enter applies");
+    assert_eq!(
+        key_contexts(&shell),
+        [Context::Global],
+        "only the window's keys: Ctrl+Enter applies"
+    );
     done(&mut shell, "preview.cancel", json!({}));
     on(&mut shell, tubes, "the card cancelled");
     // A dock closed: the keyboard goes to the page.
