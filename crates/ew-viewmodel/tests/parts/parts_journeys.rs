@@ -717,6 +717,63 @@ fn an_update_of_one_copy_drawn_otherwise_counts_one() {
     );
 }
 
+/// Update library of a breaker of his own that -102F1 of the sample uses, made three times as wide in My parts while
+/// the project was closed: the card says under On the layout what moves on the rail, as Save's question says it.
+#[test]
+fn an_update_that_widens_a_part_says_what_moves_on_the_layout() {
+    use crate::common::{SAMPLE, copy_dir};
+    let tmp = Tmp::new("journey-update-wider");
+    copy_dir(std::path::Path::new(SAMPLE), &tmp.sample_copy());
+    let mine = LibraryTiers::under(&tmp.0.join("data"), &tmp.0.join("cache"), Vec::new(), Vec::new());
+    let mut s = ShellModel::new(Mode::Gui, tmp.config().with_libraries(Some(mine)));
+    let open = json!({"dir": tmp.sample_copy(), "read_only": false});
+    done(&mut s, "file.open", open.clone());
+    // A breaker of his own, in My parts and the project, given to -102F1.
+    done(&mut s, "parts.open", json!({"part": "EW-GEN-MCB-1"}));
+    done(&mut s, "parts.own", json!({}));
+    fill(
+        &mut s,
+        &[("manufacturer", "Example"), ("part_number", "OWN-MCB")],
+    );
+    done(&mut s, "parts.save", json!({}));
+    done(&mut s, "parts.back", json!({}));
+    done(&mut s, "page.goto", json!({"folio": "102"}));
+    done(&mut s, "select.set", json!({"refs": ["tag:-102F1"]}));
+    done(&mut s, "part.replace", json!({}));
+    done(&mut s, "part.pick", json!({"part": "OWN-MCB"}));
+    done(&mut s, "file.save", json!({}));
+    done(&mut s, "file.close", json!({}));
+    // Made wider in My parts while the project is closed: the project's copy waits for the update.
+    done(&mut s, "parts.open", json!({}));
+    done(&mut s, "parts.find", json!({"text": "OWN-MCB", "scope": "mine"}));
+    let held = (s.parts_place().expect("Parts").found.iter())
+        .find_map(|f| match f.offer.pick {
+            ew_viewmodel::ew_api::PartPick::Library { library, item } => {
+                Some(format!("lib:{library}/{item}"))
+            }
+            ew_viewmodel::ew_api::PartPick::Held(_) => None,
+        })
+        .expect("My parts holds it");
+    done(&mut s, "parts.open", json!({ "part": held }));
+    fill(&mut s, &[("mech.width", "54")]);
+    done(&mut s, "parts.save", json!({}));
+    done(&mut s, "file.open", open);
+    done(&mut s, "navigator.show", json!({"kind": "libraries"}));
+    done(&mut s, "libraries.update", json!({}));
+    let notices: Vec<String> = (s.preview_pane().notices().iter())
+        .map(|n| n.words())
+        .collect();
+    let at = (notices.iter())
+        .position(|n| n == "On the layout")
+        .unwrap_or_else(|| panic!("{notices:#?}"));
+    assert!(
+        notices[at + 1..]
+            .iter()
+            .any(|n| n.contains(", to make room.")),
+        "{notices:#?}"
+    );
+}
+
 /// Back with changes not saved asks, as every program does: Stay keeps the sheet, Save saves and leaves (doc 07 §5.2).
 #[test]
 fn back_with_changes_not_saved_asks_save_discard_or_stay() {

@@ -836,6 +836,15 @@ impl Area<State> {
                 false,
             ));
         }
+        // On the layout, as Save's question says it: what moves or leaves its place, then where the rail cannot make
+        // room.
+        if !plan.cabinet.is_empty() || !plan.rail.is_empty() {
+            rows.push(notice(
+                strings::keyed(key!("part-replace-layout"), Vec::new()),
+                false,
+            ));
+            rows.extend((plan.cabinet.iter().chain(&plan.rail)).map(|t| notice(t.clone(), true)));
+        }
         let origin = crate::shell::CardOrigin::Bulk { rows, lead: None };
         self.preview_host_card_as(&plan.command, key!("reason-library-update"), origin)
     }
