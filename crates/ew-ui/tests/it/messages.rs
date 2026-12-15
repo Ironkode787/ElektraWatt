@@ -191,7 +191,7 @@ fn the_pane_in_the_window_named_rows_keyboard_detail_and_pending() {
     );
     let counts = shell.messages_counts().unwrap();
     let header = format!(
-        "Drafting · E {} · W {} · I {} · waived {} · not counted yet {}",
+        "Drafting · E {} · W {} · I {} · waived {} · {} not counted yet",
         counts.errors, counts.warnings, counts.infos, counts.waived, counts.pending
     );
     assert!(h.query_by_label(&header).is_some(), "the header line {header}");

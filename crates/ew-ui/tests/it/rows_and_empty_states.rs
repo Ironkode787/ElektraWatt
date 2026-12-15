@@ -89,12 +89,13 @@ fn row_key(h: &Harness<'_, App>, role: NavRole, badge: Option<&str>) -> Option<S
         .map(|n| n.key.clone())
 }
 
-/// The Pending chip of the Properties header (whole at 1920 × 1080, the
-/// glyph chip in a narrow pane) and the Messages header's "pending n" say what they count in a tooltip, whole.
+/// The not-counted chip of the Properties header (whole at 1920 × 1080, the glyph chip in a narrow pane) and the
+/// Messages header's "n not counted yet" say what they count in a tooltip, whole; only the chip, a button, says that a
+/// click opens them in Messages: the header's count is in Messages and opens nothing.
 #[test]
 fn the_pending_chips_and_the_messages_header_say_what_they_count() {
-    const TIP: &str = "Found on the page you are editing, and counted once you leave the page or run Check project. \
-                        Click to open them in Messages.";
+    const TIP: &str = "Found on the page you are editing, and counted once you leave the page or run Check project.";
+    const OPEN: &str = "Click to open them in Messages.";
     let tmp = Tmp::new();
     let mut h = on_sample(&tmp, false);
     // Folio 102, whose page draws findings of one other severity only, so that the header has room for whole chips.
@@ -136,7 +137,7 @@ fn the_pending_chips_and_the_messages_header_say_what_they_count() {
             .label()
             .and_then(|l| l.split_once(": ").map(|(_, f)| f.replace("; EW-", "\nEW-")))
             .expect("the chip names its findings");
-        let tip = format!("{TIP}\n{findings}");
+        let tip = format!("{TIP} {OPEN}\n{findings}");
         assert!(h.query_by_label(&tip).is_none(), "no tooltip before the hover");
         chip.hover();
         h.run_steps(40);
@@ -153,13 +154,13 @@ fn the_pending_chips_and_the_messages_header_say_what_they_count() {
             "the tooltip goes with the pointer"
         );
     }
-    // The Messages header's "not counted yet n".
+    // The Messages header's "n not counted yet".
     h.set_size(egui::Vec2::new(1920.0, 1080.0));
     settle(&mut h);
     settle(&mut h);
     let n = h.state().shell().messages_counts().unwrap().pending;
     assert!(n > 0);
-    let text = format!("not counted yet {n}");
+    let text = format!("{n} not counted yet");
     let label = h
         .get_all_by_role(egui::Role::Label)
         .find(|node| node.accesskit_node().value().as_deref() == Some(text.as_str()))
@@ -205,7 +206,7 @@ fn messages_rows_badges_and_header() {
     assert!(counts.errors > 0 && counts.infos > 0, "{counts:?}");
     assert!(counts.pending > 0, "{counts:?}");
     let header = format!(
-        "Drafting · E {} · W {} · I {} · waived {} · not counted yet {}",
+        "Drafting · E {} · W {} · I {} · waived {} · {} not counted yet",
         counts.errors, counts.warnings, counts.infos, counts.waived, counts.pending
     );
     let node = h.get_by_label(&header);

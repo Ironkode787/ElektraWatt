@@ -659,11 +659,15 @@ pub(crate) fn severity_count_chip(
 }
 
 /// A severity chip's tooltip: its findings, one "<rule>: <message>" line each; the Pending chip says first what it
-/// counts, then lists them.
+/// counts and that a click opens them in Messages, then lists them.
 pub(crate) fn chip_tip(severity: Severity, lines: &[String]) -> String {
     let list = lines.join("\n");
     if severity == Severity::Pending {
-        format!("{}\n{list}", strings::text(key!("tip-pending")))
+        format!(
+            "{} {}\n{list}",
+            strings::text(key!("tip-pending")),
+            strings::text(key!("tip-pending-open"))
+        )
     } else {
         list
     }

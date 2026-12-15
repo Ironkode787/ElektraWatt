@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: ElektraWatt User Guide\n"
-"POT-Creation-Date: 2026-12-13T11:41:02Z\n"
+"POT-Creation-Date: 2026-12-15T11:57:24Z\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -561,11 +561,11 @@ msgstr ""
 
 #: src/tutorials/first-page.md:38
 msgid ""
-"Choose **Check ▸ Messages**. The Messages header shows E 0, W 0 and not "
-"counted yet 5: five findings wait on the page you are drawing until you "
-"leave it or run the checks. They are three devices without a part "
-"(EW-CORE-041: -1E1, -1E2 and -1T1) and the transformer's two open primary "
-"pins (EW-POT-009: -1T1:1U1 and -1T1:2U1)."
+"Choose **Check ▸ Messages**. The Messages header shows E 0, W 0 and 5 not "
+"counted yet: five findings wait on the page you are drawing until you leave "
+"it or run the checks. They are three devices without a part (EW-CORE-041: "
+"-1E1, -1E2 and -1T1) and the transformer's two open primary pins "
+"(EW-POT-009: -1T1:1U1 and -1T1:2U1)."
 msgstr ""
 
 #: src/tutorials/first-page.md:42

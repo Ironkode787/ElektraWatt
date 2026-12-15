@@ -417,7 +417,7 @@ fn tutorial_1_a_first_schematic_page_runs_as_its_page_says() {
             "row level 2 rule \"EW-POT-009 Unconnected CP\" badge \"2\" badge \"fix all\" expanded",
         ]
     );
-    // Step 8: "the Messages header shows E 0, W 0 and not counted yet 5".
+    // Step 8: "the Messages header shows E 0, W 0 and 5 not counted yet".
     assert_eq!(
         lines_of(&describe, &["messages scheme"]),
         ["messages scheme \"Drafting\" errors 0 warnings 0 infos 0 waived 0 pending 5"]
