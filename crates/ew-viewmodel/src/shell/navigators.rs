@@ -34,7 +34,7 @@ use super::{Outcome, failed, flag, string_param};
 use crate::canvas::PageId;
 use crate::highlight::{HighlightTarget, Highlights};
 use crate::layout::PaneKind;
-use crate::navigator::RowKind;
+use crate::navigator::{PageNavigator, RowKind};
 use crate::navigators::{NavView, Navigator, SortBy, starts_with_folded};
 use crate::properties::{Card, PendingEdit};
 use crate::shell::CardOrigin;
@@ -2153,22 +2153,21 @@ impl Frame {
         Ok(rows)
     }
 
-    /// The marked rows of the Pages navigator, in page order (the cursor row when none is marked): drawn, generated and
-    /// divider pages alike.
+    /// The marked rows of the Pages navigator, in page order (the cursor row when no page is marked: a marked section
+    /// header is none): drawn, generated and divider pages alike.
     pub(super) fn marked_rows(&self) -> Result<Vec<PageRow>, Outcome> {
         let rows = self.page_rows();
-        let marks = &self.navigator.marked;
-        let mut keys: Vec<&String> = marks.iter().collect();
-        let cursor = self.navigator_row_key();
-        if keys.is_empty()
-            && let Some(c) = &cursor
-        {
-            keys.push(c);
-        }
-        let mut out: Vec<usize> = keys
-            .into_iter()
-            .filter_map(|k| crate::navigator::PageNavigator::page_of(k, rows))
+        let mut out: Vec<usize> = self
+            .navigator
+            .marked
+            .iter()
+            .filter_map(|k| PageNavigator::page_of(k, rows))
             .collect();
+        if out.is_empty()
+            && let Some(c) = self.navigator_row_key()
+        {
+            out.extend(PageNavigator::page_of(&c, rows));
+        }
         out.sort_unstable();
         out.dedup();
         if out.is_empty() {
@@ -2508,19 +2507,22 @@ impl Frame {
         self.reorder(&moved, target)
     }
 
-    /// The section numbers of the marked section headers of the Pages navigator (the cursor's when nothing is marked),
-    /// ascending; the front matter's header is none.
+    /// The section numbers Move up and Move down move: the marked section headers of the Pages navigator (the cursor's
+    /// when none is marked), ascending; none while the cursor stands on a page, whose marked pages move then (doc 16
+    /// §5, "Order"). The front matter's header is none.
     fn marked_sections(&self) -> Vec<u32> {
         let number = |k: &str| k.strip_prefix("s:").and_then(|n| n.parse::<u32>().ok());
-        let mut out: Vec<u32> = if self.navigator.marked.is_empty() {
-            self.navigator_row_key()
-                .as_deref()
-                .and_then(number)
-                .into_iter()
-                .collect()
-        } else {
-            self.navigator.marked.iter().filter_map(|k| number(k)).collect()
-        };
+        let cursor = self.navigator_row_key();
+        if cursor
+            .as_deref()
+            .is_some_and(|k| PageNavigator::page_of(k, self.page_rows()).is_some())
+        {
+            return Vec::new();
+        }
+        let mut out: Vec<u32> = self.navigator.marked.iter().filter_map(|k| number(k)).collect();
+        if out.is_empty() {
+            out.extend(cursor.as_deref().and_then(number));
+        }
         out.sort_unstable();
         out
     }

@@ -239,3 +239,48 @@ fn a_marked_header_follows_its_section_through_an_undo() {
     );
     shell.shutdown();
 }
+
+/// Move up acts on the kind of row the Pages cursor stands on (doc 16 §5, "Order"): with a section header marked and
+/// the cursor on a page, marked with Space or not, the page moves; with the cursor back on the header, the section.
+#[test]
+fn the_row_the_cursor_stands_on_decides_what_moves() {
+    let tmp = Tmp::new("section-order");
+    let mut shell = open(&tmp);
+    let (_, b) = first_two_sections(&shell);
+    let header = format!("s:{b}");
+    let page = page_key(&shell, &records(&shell, Some(b))[0]);
+    done(
+        &mut shell,
+        "navigator.select",
+        json!({"kind": "pages", "keys": [header]}),
+    );
+    done(&mut shell, "navigator.row", json!({"kind": "pages", "key": page}));
+    done(&mut shell, "pages.move_up", json!({}));
+    assert_eq!(
+        state(&shell)["card"]["command"],
+        "page.reorder",
+        "the cursor's page"
+    );
+    done(&mut shell, "preview.cancel", json!({}));
+    done(&mut shell, "navigator.mark", json!({"kind": "pages"}));
+    done(&mut shell, "pages.move_up", json!({}));
+    assert_eq!(
+        state(&shell)["card"]["command"],
+        "page.reorder",
+        "the marked page"
+    );
+    done(&mut shell, "preview.cancel", json!({}));
+    done(
+        &mut shell,
+        "navigator.row",
+        json!({"kind": "pages", "key": header}),
+    );
+    done(&mut shell, "pages.move_up", json!({}));
+    assert_eq!(
+        state(&shell)["card"]["command"],
+        "section.reorder",
+        "the header's section"
+    );
+    done(&mut shell, "preview.cancel", json!({}));
+    shell.shutdown();
+}
