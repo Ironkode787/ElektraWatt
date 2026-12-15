@@ -830,6 +830,26 @@ impl Whole {
     /// §9.2): what the toast and the selection need of the page before it changes is read, the command is committed,
     /// and each part of `follows` is applied, for whichever tool set it.
     fn commit_tool(&mut self, cmd: &dyn DynCommand, follows: Follows) -> Outcome {
+        // A card wider than the page takes new pages after this one: each is found free before anything is made, and
+        // a card the section has no room for is refused whole, the page and the tool as they were (doc 10 §3.6).
+        let page = self.page_rows().get(self.page_index()).map(|r| r.id);
+        let folios = match (follows.card_pages.len(), page) {
+            (0, _) | (_, None) => Vec::new(),
+            (count, Some(page)) => match self.card_folios(Some(page), count, "") {
+                Ok(folios) => folios,
+                Err(why) => {
+                    let words = match self.tools.tool.ghost() {
+                        Some(crate::tools::Ghost::Box { plan, pages_after, .. }) => {
+                            self.card_hint(plan, pages_after.as_ref())
+                        }
+                        _ => None,
+                    };
+                    return Outcome::Failed {
+                        message: words.unwrap_or(why),
+                    };
+                }
+            },
+        };
         let any = AnyCommand::of(cmd).ok();
         // A drop into a valve terminal's box says where the device sits now.
         let into = any.as_ref().is_some_and(seats_into);
@@ -861,7 +881,7 @@ impl Whole {
         // same step (doc 10 §3.6); one that cannot be drawn takes the card back whole and says why.
         let (out, card_said) = match out {
             Outcome::Done if !follows.card_pages.is_empty() => {
-                match self.continue_placed_card(any.as_ref(), &follows.card_pages) {
+                match self.continue_placed_card(any.as_ref(), (&follows.card_pages, &folios)) {
                     Ok(said) => (Outcome::Done, Some(said)),
                     Err(message) => {
                         self.take_back_since(start);
@@ -950,12 +970,13 @@ impl Whole {
 
     /// The card whose first share the command `placed` just drew (a station's card by `plc.draw_station`, a card
     /// placed from its part by `box.black`) continued on the pages `pages` after the page it was placed on
-    /// ([`Whole::continue_card`], doc 10 §3.6), in the command's step; that page is shown again. The toast's sentence
-    /// of the card's pages, else why it could not go on (the caller takes the card back).
+    /// ([`Whole::continue_card`], doc 10 §3.6), on the pages `folios` found free before the command ran, in the
+    /// command's step; that page is shown again. The toast's sentence of the card's pages, else why it could not go on
+    /// (the caller takes the card back).
     fn continue_placed_card(
         &mut self,
         placed: Option<&AnyCommand>,
-        pages: &[crate::tools::black_box::SharePage],
+        (pages, folios): (&[crate::tools::black_box::SharePage], &[String]),
     ) -> Result<String, String> {
         use crate::shell::card_pages::ShareDraw;
         let lost = || strings::text(key!("reason-card-first-box-not-found")).to_owned();
@@ -1007,7 +1028,7 @@ impl Whole {
             .find(|r| r.id == page)
             .map(|r| r.folio.clone())
             .ok_or_else(lost)?;
-        let (made, _) = self.continue_card(device, &draw, page, pages)?;
+        let (made, _) = self.continue_card(device, &draw, page, (pages, folios))?;
         let _ = self.dispatch("page.goto", &serde_json::json!({ "folio": folio }));
         self.sync_views();
         let mut on = vec![folio];

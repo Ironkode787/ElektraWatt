@@ -140,7 +140,11 @@ hint-card-plan = { $p1 }: { $p2 } hier, { $p3 } op { $p0 ->
         [one] een nieuwe pagina
        *[other] { $p0 } nieuwe pagina's
     } na { $p4 }.
-hint-card-own-box-wide = Het eigen kader is breder dan het tekenvlak van deze pagina: getekend als { $p0 } kaders van { $p1 }.
+hint-card-no-room = { $p1 }: geen ruimte voor { $p0 ->
+        [one] een nieuwe pagina
+       *[other] { $p0 } nieuwe pagina's
+    } na { $p2 } in sectie { $p3 }, dus een klik tekent niets. Sectie bewerken… op de rij van de sectie maakt het bereik groter.
+hint-card-own-box-wide =Het eigen kader is breder dan het tekenvlak van deze pagina: getekend als { $p0 } kaders van { $p1 }.
 hint-box-outline = Klik of { $p0 } op de tegenoverliggende hoek; { $p1 } begint opnieuw
 hint-box-dropped = Klik of { $p0 } op de eerste hoek; nogmaals { $p1 } verlaat het gereedschap
 tool-text = Tekst

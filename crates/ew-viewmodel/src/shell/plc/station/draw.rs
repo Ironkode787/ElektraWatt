@@ -183,6 +183,54 @@ impl Area<State> {
         out
     }
 
+    /// How many pages after their first the devices `devices` of `station` (all it draws: `None`) take, drawn on a page
+    /// like `like` (its drawing area and grid), as [`Self::station_boxes`] cuts them (doc 10 §3.6): for each card, the
+    /// pages of the pins no electrical page draws yet after its first; none for a device that is no card or whose own
+    /// box fits. The pages a drawing needs are found free before anything is made ([`Whole::card_folios`]).
+    fn further_card_pages(&mut self, station: Uuid, like: Uuid, devices: Option<&[Uuid]>) -> usize {
+        // The pins of each part's black-box entry and the part's device box, from the catalogue.
+        type Entry = (Uuid, Vec<(u16, String)>, Option<ew_api::part_box::PartBox>);
+        let entries: Vec<Entry> = match self.catalogue() {
+            Some(cat) => (cat.parts.iter())
+                .filter_map(|r| {
+                    let f = r.functions.iter().find(|f| f.black_box)?;
+                    Some((r.copy, f.cps.clone(), f.layout.clone()))
+                })
+                .collect(),
+            None => return 0,
+        };
+        let folio = self.page_rows().iter().find(|r| r.id == like).map(|r| r.folio.clone());
+        let Some(session) = self.project_session() else {
+            return 0;
+        };
+        let Some(draw) = session.station_draw_params(station, like) else {
+            return 0;
+        };
+        let Some(g) = folio.and_then(|f| session.page_grid(&f)) else {
+            return 0;
+        };
+        let grid = crate::tools::wire::PageGridMap::new((g.num_nm, g.den));
+        let room = grid.index(draw.right) - grid.index(grid.coord(grid.index(draw.at.0)));
+        (draw.devices.iter())
+            .filter(|d| devices.is_none_or(|k| k.contains(&d.device)))
+            .map(|d| {
+                let Some((_, cps, layout)) = entries.iter().find(|(copy, ..)| *copy == d.part).cloned() else {
+                    return 0;
+                };
+                let cps: Vec<(u16, String)> = cps.into_iter().filter(|(i, _)| !d.drawn.contains(i)).collect();
+                let pins = session.card_pins(d.device, &cps);
+                if let Some(layout) = layout {
+                    let indices: Vec<u16> = cps.iter().map(|c| c.0).collect();
+                    let s = ew_api::part_box::steps(&indices, &[], Some(&layout), grid.step().max(1));
+                    if s.w <= room || !pins.is_card() {
+                        return 0;
+                    }
+                }
+                pins.pages(room).len().saturating_sub(1)
+            })
+            .sum()
+    }
+
     /// `plc.draw_station`'s parameters for `station` on `page` (`Session::station_draw_params`): each device not drawn
     /// yet, and the rest of a card drawn in part, as boxes. A card, a device whose part's pin map gives its channels
     /// pins, is drawn as docs/design/06a-drafting.md §7.5 says (`ew_api::part_box::card_box`): its inputs in one row on
@@ -507,9 +555,23 @@ impl Area<State> {
     ) -> Outcome {
         let cursor = self.station_tab().and_then(|t| t.cursor);
         let mut made_new = false;
+        // Pages a drawing on a new page needs, found free before it is made: the page and its cards' further shares.
+        let mut planned: Vec<String> = Vec::new();
         let folio = match string_param(p, "folio") {
             Ok(Some("new")) => {
-                let folio = self.free_folio("multi_line");
+                let shown = (self.page_rows().get(self.page_index()))
+                    .filter(|r| r.kind.is_schematic())
+                    .map(|r| r.id);
+                let only_one = only.map(|m| vec![m]);
+                let further = shown.map_or(0, |like| self.further_card_pages(station, like, only_one.as_deref()));
+                let tag = (self.project_session())
+                    .and_then(|s| s.device_tag(only.unwrap_or(station)))
+                    .unwrap_or_default();
+                planned = match self.card_folios(None, 1 + further, &tag) {
+                    Ok(folios) => folios,
+                    Err(why) => return self.rack_refuse(cursor, why),
+                };
+                let folio = planned.remove(0);
                 let title = strings::text(key!("rack-draw-page-title"));
                 let mut new_page = json!({ "folio": folio, "type": "multi_line", "title": title });
                 if let Some(at) = self.station_page_key(station) {
@@ -582,6 +644,18 @@ impl Area<State> {
             Ok(any) => self.redrawn_tags(&any),
             Err(e) => return back(self, crate::shell::tools::command_error_message(&e, &Value::Null)),
         };
+        // The pages the cards' further shares take after this one, found free before anything is drawn.
+        if !made_new && let Some(first) = rests.first() {
+            let need = rests.iter().map(|r| r.pages.len()).sum();
+            let tag = (self.project_session())
+                .and_then(|s| s.device_tag(first.device))
+                .unwrap_or_default();
+            planned = match self.card_folios(Some(page), need, &tag) {
+                Ok(folios) => folios,
+                Err(why) => return back(self, why),
+            };
+        }
+        let mut next = 0;
         let start = self.revision();
         let out = self.run_commit(&command);
         match out {
@@ -601,9 +675,11 @@ impl Area<State> {
                     p.session.fold_last_step();
                 }
                 for rest in rests {
-                    match self.continue_card(rest.device, &ShareDraw::Station(station), after, &rest.pages) {
+                    let left = planned.get(next..).unwrap_or_default();
+                    match self.continue_card(rest.device, &ShareDraw::Station(station), after, (&rest.pages, left)) {
                         Ok((made, last)) => {
                             after = last;
+                            next += made.len();
                             let mut on = vec![folio.clone()];
                             on.extend(made);
                             said.push(self.card_drawn_on(rest.device, &on));
@@ -727,13 +803,20 @@ impl Area<State> {
                 .find(|r| Some(&r.folio) == folio && r.kind.is_schematic())
                 .map(|r| r.id)
         };
-        let mut after = match only {
+        let shown = self.page_rows().get(self.page_index()).map(|r| r.folio.clone());
+        let after = match only {
             Some(card) => self.last_page_of(card),
-            None => schematic(self, view.head.page.as_ref()).or_else(|| {
-                let shown = self.page_rows().get(self.page_index()).map(|r| r.folio.clone());
-                schematic(self, shown.as_ref())
-            }),
+            None => schematic(self, view.head.page.as_ref()).or_else(|| schematic(self, shown.as_ref())),
         };
+        // Every page the drawing makes, its cards' further shares counted, is found free before anything is made.
+        let like = after.or_else(|| schematic(self, shown.as_ref()));
+        let devices: Vec<Uuid> = pages.iter().flat_map(|(d, _)| d.iter().copied()).collect();
+        let further = like.map_or(0, |like| self.further_card_pages(station, like, Some(&devices)));
+        let folios = match self.card_folios(after, pages.len() + further, &pages[0].1) {
+            Ok(folios) => folios,
+            Err(why) => return back(self, why),
+        };
+        let mut next = 0;
         let start = self.revision();
         // Every step after the first goes into the first one's undo step.
         let fold = |s: &mut Self, before| {
@@ -751,30 +834,14 @@ impl Area<State> {
         // The cards that went on onto pages of their own, each with the pages it stands on.
         let mut cards: Vec<(Uuid, Vec<String>)> = Vec::new();
         for (devices, title) in pages {
-            let folio = match after {
-                Some(page) => {
-                    self.new_page_proposal(Some(&format!("p:{page}")), Some("multi_line"))
-                        .0
-                }
-                None => self.free_folio("multi_line"),
-            };
+            let folio = folios.get(next).cloned().unwrap_or_default();
+            next += 1;
             let rev = self.revision();
             let mut new_page = json!({ "folio": folio, "type": "multi_line", "title": title });
             if let Some(at) = &station_page {
                 new_page["at"] = Value::String(at.clone());
             }
-            let page_made = if folio.is_empty() {
-                // The section's range holds no free number after the page before.
-                let before = (self.page_rows().iter())
-                    .find(|r| Some(r.id) == after)
-                    .map(|r| r.folio.clone())
-                    .unwrap_or_default();
-                Outcome::Failed {
-                    message: strings::format(key!("reason-card-page-no-number"), &[&title, &before]),
-                }
-            } else {
-                self.dispatch("page.new", &new_page)
-            };
+            let page_made = self.dispatch("page.new", &new_page);
             fold(self, rev);
             let opened = match page_made {
                 Outcome::Done => self.dispatch("page.goto", &json!({ "folio": folio })),
@@ -809,7 +876,6 @@ impl Area<State> {
             };
             fold(self, rev);
             made.push(folio.clone());
-            after = page;
             // A card wider than the page: this page titled by its first share's channels, the shares after it each on
             // a page of its own after this one; the rest of a card always by the channels it draws.
             let card = devices.iter().copied().find(|d| *d != station || only.is_some());
@@ -826,15 +892,16 @@ impl Area<State> {
                     .title_card_page(page, card, &pins)
                     .and_then(|()| match &continued {
                         Some(rest) => {
-                            self.continue_card(card, &ShareDraw::Station(station), page, &rest.pages)
+                            let left = folios.get(next..).unwrap_or_default();
+                            self.continue_card(card, &ShareDraw::Station(station), page, (&rest.pages, left))
                         }
                         None => Ok((Vec::new(), page)),
                     });
                 match went {
-                    Ok((folios, last)) => {
-                        on.extend(folios.iter().cloned());
-                        made.extend(folios);
-                        after = Some(last);
+                    Ok((more, _)) => {
+                        next += more.len();
+                        on.extend(more.iter().cloned());
+                        made.extend(more);
                         cards.push((card, on));
                     }
                     Err(why) => drawn = Outcome::Failed { message: why },

@@ -1341,10 +1341,15 @@ fn ghost_lines(model: &Whole, lines: &mut Vec<String>) {
             }
             lines.push(line);
         }
-        Some(crate::tools::Ghost::Box { outline, cps, plan }) => {
+        Some(crate::tools::Ghost::Box {
+            outline,
+            cps,
+            plan,
+            pages_after,
+        }) => {
             let mut line = format!("canvas ghost box outline {outline} cps {cps}");
-            // A card wider than the page: where its shares go.
-            if let Some(plan) = plan {
+            // A card wider than the page: where its shares go, or that its section has no room for them.
+            if let Some(plan) = model.card_hint(plan, pages_after.as_ref()) {
                 line.push_str(&format!(" plan \"{plan}\""));
             }
             lines.push(line);

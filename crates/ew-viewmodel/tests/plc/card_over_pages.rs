@@ -168,6 +168,62 @@ fn a_pin_a_card_part_loses_leaves_its_share_only() {
     assert_eq!(pins_on(&mut s, &pages, card), [8, 8, 8, 8]);
 }
 
+/// A card drawn on page 104 of a section numbered 95 to 107, which has two free numbers after 104 and one before it:
+/// a further share never takes a number before its page, so the card is refused whole, in words, and nothing is made
+/// or left to redo.
+#[test]
+fn a_card_never_goes_on_before_its_page() {
+    let tmp = Tmp::new("card-over-pages-before");
+    let mut s = tmp.sample_in(Mode::Headless, true, "104");
+    own_card(&mut s, "WIDE-32", &[("plc.kind", "di"), ("plc.count", "32")]);
+    done(&mut s, "section.edit", json!({"number": 1, "first": 95, "last": 107}));
+    done(&mut s, "page.goto", json!({"folio": "104"}));
+    let station = station(&mut s, &["WIDE-32"]);
+    let card = card_of(&s, station, "WIDE-32");
+    let before = schematic(&s);
+    let why = crate::common::failed(&mut s, "plc.module_draw", json!({"folio": "104"}));
+    assert!(why.contains("cannot be made"), "said in words: {why}");
+    assert_eq!(schematic(&s), before, "no page made, none before 104");
+    assert!(boxes_on(&mut s, "104", card).is_empty(), "nothing of the card drawn");
+    assert!(!s.can_redo(), "nothing to redo");
+}
+
+/// The Place tool over a new page 106 of a section numbered 100 to 107 with a card that needs three new pages after
+/// it: the hint says before the click that the section has no room; the click draws nothing, leaves nothing to undo
+/// or redo, and the page and the tool stay as they were.
+#[test]
+fn a_card_the_section_has_no_room_for_is_refused_before_anything_is_made() {
+    let tmp = Tmp::new("card-over-pages-no-room");
+    let mut s = tmp.sample_in(Mode::Headless, true, "104");
+    own_card(&mut s, "WIDE-32", &[("plc.kind", "di"), ("plc.count", "32")]);
+    done(&mut s, "section.edit", json!({"number": 1, "first": 100, "last": 107}));
+    let page = json!({"folio": "106", "type": "multi_line", "title": "Control", "at": format!("p:{}", page_id(&s, "104"))});
+    done(&mut s, "page.new", page);
+    done(&mut s, "page.goto", json!({"folio": "106"}));
+    done(&mut s, "tool.place", json!({}));
+    done(&mut s, "place.pick", json!({"part": "WIDE-32"}));
+    let p = crate::common::grid_point(&s, (10, 8));
+    crate::common::cursor(&mut s, p);
+    let hint = ew_viewmodel::command_bar::hud(&s).prompt;
+    assert!(
+        hint.contains("no room for 3 new pages after 106 in section 1"),
+        "{hint}"
+    );
+    let (before, undo) = (schematic(&s), s.can_undo());
+    let out = s.dispatch("canvas.activate", &json!({}));
+    assert!(
+        format!("{out:?}").contains("no room for 3 new pages"),
+        "refused in words: {out:?}"
+    );
+    assert_eq!(schematic(&s), before, "no page made");
+    assert_eq!(s.can_undo(), undo, "no step made");
+    assert!(!s.can_redo(), "nothing to redo");
+    let shown = s.page_rows().get(s.page_index()).map(|r| r.folio.clone());
+    assert_eq!(shown.as_deref(), Some("106"), "the page stays");
+    let hint = ew_viewmodel::command_bar::hud(&s).prompt;
+    assert!(hint.contains("no room for"), "the tool stays: {hint}");
+}
+
 /// A card of 16 inputs and 16 outputs drawn on pages of its own: two pages, each with an input share of eight at the
 /// foot and an output share of eight at the head, titled by both shares' channels.
 #[test]

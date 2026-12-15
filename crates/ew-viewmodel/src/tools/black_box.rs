@@ -341,6 +341,8 @@ pub struct BlackBoxTool {
     further: Vec<SharePage>,
     /// What a click does with a card wider than the page, in words: the hint pill's ([`Self::card_plan`]).
     plan: Option<String>,
+    /// For such a card, what it is called and how many new pages a click makes, which the host finds free or not.
+    pages_after: Option<(String, usize)>,
 }
 
 impl BlackBoxTool {
@@ -358,6 +360,7 @@ impl BlackBoxTool {
             drawn_as_box: false,
             further: Vec::new(),
             plan: None,
+            pages_after: None,
         }
     }
 
@@ -848,6 +851,9 @@ impl BlackBoxTool {
             State::Outline { first, .. } => State::Outline { first, at: p },
         };
         self.plan = self.card_plan(cx);
+        self.pages_after = (self.card_shares(cx))
+            .filter(|s| s.len() > 1)
+            .map(|s| (self.label(), s.len() - 1));
         ToolOutput::Transient(self.overlay(cx))
     }
 
@@ -1038,6 +1044,7 @@ impl Tool for BlackBoxTool {
             outline,
             cps,
             plan: self.plan.clone(),
+            pages_after: self.pages_after.clone(),
         })
     }
 

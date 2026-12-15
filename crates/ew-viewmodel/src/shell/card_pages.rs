@@ -81,19 +81,93 @@ pub(in crate::shell) fn folio_run(folios: &[String]) -> String {
 }
 
 impl Whole {
-    /// Continues card `device` on new pages after page `after` (doc 10 §3.6): for each page of `pages` a page made by New
-    /// page's rule after the one before (`new_page_proposal`: its section, a multi-line page, the next free number
-    /// after it inside the section's range), titled from the card and its share's channels ("PLC 32 DI I3.0–I3.7"),
-    /// in the location of the page before; its boxes drawn there by `draw` at their places, moved inside the drawing
-    /// area by whole grid steps where it is narrower (`fit_on_page`). Every step goes into the undo step before. The
-    /// folios made, in order, and the last page (`after` without pages); else why a page could not be made or drawn,
-    /// the steps made so far left for the caller to take back.
+    /// The folios of `count` new pages for a card, each the first free number after the one before inside the section's
+    /// range (doc 10 §3.6), found before anything is made: after page `after`, else from the page New page proposes
+    /// for a wiring page, which is the first of them. A number before the page, or past the section's range, is never
+    /// taken. Else the refusal, which names `what` and the page the next one would follow.
+    pub(in crate::shell) fn card_folios(
+        &self,
+        after: Option<Uuid>,
+        count: usize,
+        what: &str,
+    ) -> Result<Vec<String>, String> {
+        let number = |folio: &str| folio.split('.').next().and_then(|k| k.parse::<u32>().ok());
+        let (start, section) = match after {
+            Some(page) => {
+                let rows = self.page_rows();
+                let row = rows.iter().find(|r| r.id == page);
+                let row = row.ok_or_else(|| strings::text(key!("reason-no-page")).to_owned())?;
+                (row.folio.clone(), row.section.as_ref().map(|(n, _)| *n))
+            }
+            None => {
+                let (first, section) = self.new_page_proposal(None, Some("multi_line"));
+                (first, section.trim().parse::<u32>().ok())
+            }
+        };
+        let end = section
+            .and_then(|n| {
+                let query = self.project_session()?.query();
+                let found = (query.sections().iter()).find(|(_, s)| u32::from(s.number) == n);
+                found.map(|(_, s)| s.folio_range.1)
+            })
+            .unwrap_or(u32::MAX);
+        let labels = self.page_labels();
+        let mut out: Vec<String> = Vec::new();
+        let mut before = start.clone();
+        if after.is_none() && count > 0 {
+            if start.is_empty() {
+                return Err(strings::format(key!("reason-card-page-no-number"), &[what, ""]));
+            }
+            out.push(start);
+        }
+        while out.len() < count {
+            let next = number(&before).and_then(|k| {
+                (k.checked_add(1)?..=end).find(|n| {
+                    let n = n.to_string();
+                    !labels.contains(&n) && !out.contains(&n)
+                })
+            });
+            let Some(next) = next else {
+                return Err(strings::format(key!("reason-card-page-no-number"), &[what, &before]));
+            };
+            before = next.to_string();
+            out.push(before.clone());
+        }
+        Ok(out)
+    }
+
+    /// The hint of a card placed by one click on the page shown (doc 10 §3.6): its plan, else, where the page's section
+    /// has no free number for each of the `pages_after` new pages its shares take, that it has no room and a click draws
+    /// nothing ("part WIDE-32: no room for 3 new pages after 104 in section 1, …").
+    pub(crate) fn card_hint(&self, plan: Option<String>, pages_after: Option<&(String, usize)>) -> Option<String> {
+        let rows = self.page_rows();
+        let (Some((label, count)), Some(page)) = (pages_after, rows.get(self.page_index())) else {
+            return plan;
+        };
+        if self.card_folios(Some(page.id), *count, label).is_ok() {
+            return plan;
+        }
+        let section = page.section.as_ref().map(|(n, _)| n.to_string()).unwrap_or_default();
+        Some(strings::format_counted(
+            crate::count_key!("hint-card-no-room"),
+            *count,
+            &[label, &page.folio, &section],
+        ))
+    }
+
+    /// Continues card `device` on new pages after page `after` (doc 10 §3.6): for each page of `pages` the page
+    /// `folios` names in turn ([`Self::card_folios`], found before anything was made), a multi-line page titled from
+    /// the card and its share's channels ("PLC 32 DI I3.0–I3.7"), in the location of the page before; its boxes drawn
+    /// there by `draw` at their places, moved inside the drawing area by whole grid steps where it is narrower
+    /// (`fit_on_page`). Every step goes into the undo step before. The folios made, in order, and the last page
+    /// (`after` without pages); else why a page could not be made or drawn, the steps made so far left for the caller
+    /// to take back.
     pub(in crate::shell) fn continue_card(
         &mut self,
         device: Uuid,
         draw: &ShareDraw,
         after: Uuid,
-        pages: &[SharePage],
+        (pages, folios): (&[SharePage], &[String]),
     ) -> Result<(Vec<String>, Uuid), String> {
         let tag = self
             .project_session()
@@ -101,21 +175,18 @@ impl Whole {
             .unwrap_or_default();
         let mut after = after;
         let mut made = Vec::new();
-        for page in pages {
-            let before = self
-                .page_rows()
-                .iter()
-                .find(|r| r.id == after)
-                .map(|r| r.folio.clone())
-                .unwrap_or_default();
+        for (k, page) in pages.iter().enumerate() {
             let at = format!("p:{after}");
-            let folio = self.new_page_proposal(Some(&at), Some("multi_line")).0;
-            if folio.is_empty() {
+            let Some(folio) = folios.get(k).cloned() else {
+                let before = (self.page_rows().iter())
+                    .find(|r| r.id == after)
+                    .map(|r| r.folio.clone())
+                    .unwrap_or_default();
                 return Err(strings::format(
                     key!("reason-card-page-no-number"),
                     &[&tag, &before],
                 ));
-            }
+            };
             let pins: Vec<u16> = page
                 .iter()
                 .flat_map(|(s, _)| s.pins.iter().map(|p| p.0))

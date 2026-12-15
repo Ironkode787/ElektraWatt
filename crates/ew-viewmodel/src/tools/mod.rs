@@ -359,6 +359,9 @@ pub enum Ghost {
         /// What a click does with a card wider than the page, in words: its first share here, the rest on new pages
         /// after this one (doc 10 §3.6); `None` for any other box.
         plan: Option<String>,
+        /// For such a card, what it is called and how many new pages a click makes: where the page's section has no
+        /// room for them, the hint says so instead of `plan` (`Whole::card_hint`).
+        pages_after: Option<(String, usize)>,
     },
     /// The Text tool's or Text edit's free text.
     Text {

@@ -338,16 +338,18 @@ many pins as a box carries across the drawing area, `CARD_PINS_MOST` (8) at most
 32 inputs is four shares, a byte a share. One rule for every path that draws a card: the first share goes where the
 path puts it (the Place tool, the Device browser, the Black box tool and Place here at the click; Draw on a page at the
 layout's place on the page chosen; Draw each card on a page of its own and To do's step on the card's own new page),
-and **every further share stands on a new page made straight after the page before**, by New page's rule
-(`new_page_proposal` after it: its section, a multi-line page, the next free number after it inside the section's
-range), at the first share's place, moved inside the drawing area by whole grid steps where that page's is narrower.
+and **every further share stands on a new page made straight after the page before**: its section, a multi-line page,
+the next free number after it inside the section's range, never a number before it (`card_folios`), at the first
+share's place, moved inside the drawing area by whole grid steps where that page's is narrower.
 Where a path draws both rows, page k holds input share k at the foot and output share k at the head. A page made for a
 card is titled from the card and its share's channels, by their addresses where the station gives them, else by
 their channel numbers (`PLC 32 DI I3.0–I3.7`); a page the person placed on keeps its title. Before the click the
 pointer paths' hint pill says the plan (`-104A1: I2.0–I2.7 here, I3.0–I5.7 on 3 new pages after 108.`), and the toast
-after it names the pages (`-104A1 is drawn on 108–111.`) with Undo. The pages and the boxes are one undo step; a share
-whose page cannot be made (the section's range has no free number after the page before) refuses the card whole, in
-words, and nothing of it stays. A part's own box (doc 07 §2.5) is drawn as arranged where it fits the drawing area of
+after it names the pages (`-104A1 is drawn on 108–111.`) with Undo. The pages and the boxes are one undo step. Every
+page number a drawing needs is found free before anything is made: where the section's range has none left after the
+page before, the hint says so first ("… no room for 3 new pages after 104 in section 1, so a click draws nothing."),
+and the card is refused whole, in words, with nothing made, nothing to undo or redo, and the page and the tool as they
+were; Draw on a page, each card on a page of its own and Draw the rest refuse the same way in the station view. A part's own box (doc 07 §2.5) is drawn as arranged where it fits the drawing area of
 the page it goes on; where it does not, the card is drawn in shares by this rule, and the hint says so ("Its own box is
 wider than this page's drawing area: drawn as 4 boxes of 8."). If a share's box or page is deleted, its channels are not
 drawn: the PLC tree marks each *not drawn*, the card's row reads `slot 2 · 8 of 32 drawn`, and the row's menu and the
