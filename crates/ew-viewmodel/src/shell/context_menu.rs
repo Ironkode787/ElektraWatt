@@ -887,9 +887,8 @@ impl Whole {
                         out.extend(self.aimed("strip.take_off", json!({}), label(key!("canvas-accessory-leave-off"))));
                     }
                 } else {
-                    let step = |s: i64| json!({ "step": s });
-                    out.extend(self.aimed("strip.move", step(-1), label(key!("canvas-accessory-move-up"))));
-                    out.extend(self.aimed("strip.move", step(1), label(key!("canvas-accessory-move-down"))));
+                    out.extend(self.aimed("strip.move_up", json!({}), label(key!("canvas-accessory-move-up"))));
+                    out.extend(self.aimed("strip.move_down", json!({}), label(key!("canvas-accessory-move-down"))));
                     out.extend(self.aimed("strip.take_off", json!({}), label(key!("action-strip-take-off"))));
                 }
                 out.extend(self.aimed(

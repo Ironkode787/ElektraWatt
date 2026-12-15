@@ -1704,14 +1704,17 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     ),
     with_params(
         "count?:uint, designation?:text, end?:bool",
-        in_navigator(act(
-            "strip.insert",
-            Command,
-            Menu::Edit,
-            &["Insert"],
-            strips_editor,
-            None,
-            |s, p| s.lens_mut::<schematic::State>().act_strip_insert(p),
+        in_navigator(with_icon(
+            "plus",
+            act(
+                "strip.insert",
+                Command,
+                Menu::Edit,
+                &["Insert"],
+                strips_editor,
+                None,
+                |s, p| s.lens_mut::<schematic::State>().act_strip_insert(p),
+            ),
         )),
     ),
     // Alt+Arrow Up and Alt+Arrow Down stay bound to `pages.move_up` and `pages.move_down` (the keymap test forbids a
@@ -1730,63 +1733,78 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             |s, p| s.lens_mut::<schematic::State>().act_strip_move(p),
         ))),
     ),
-    in_navigator(act(
-        "strip.move_up",
-        Command,
-        Menu::Edit,
-        &[],
-        strips_editor,
-        None,
-        |s, _| {
-            let mut m = serde_json::Map::new();
-            m.insert("step".into(), serde_json::json!(-1));
-            s.lens_mut::<schematic::State>().act_strip_move(&m)
-        },
-    )),
-    in_navigator(act(
-        "strip.move_down",
-        Command,
-        Menu::Edit,
-        &[],
-        strips_editor,
-        None,
-        |s, _| {
-            let mut m = serde_json::Map::new();
-            m.insert("step".into(), serde_json::json!(1));
-            s.lens_mut::<schematic::State>().act_strip_move(&m)
-        },
-    )),
-    with_params(
-        "kind?:enum(end_plate|partition|cover|marker), part?:text, after?:text",
-        in_navigator(act(
-            "strip.add_accessory",
+    in_navigator(with_icon(
+        "arrow-up",
+        act(
+            "strip.move_up",
             Command,
             Menu::Edit,
             &[],
             strips_editor,
-            slot(Menu::Edit),
-            |s, p| s.lens_mut::<schematic::State>().act_strip_add_accessory(p),
+            None,
+            |s, _| {
+                let mut m = serde_json::Map::new();
+                m.insert("step".into(), serde_json::json!(-1));
+                s.lens_mut::<schematic::State>().act_strip_move(&m)
+            },
+        ),
+    )),
+    in_navigator(with_icon(
+        "arrow-down",
+        act(
+            "strip.move_down",
+            Command,
+            Menu::Edit,
+            &[],
+            strips_editor,
+            None,
+            |s, _| {
+                let mut m = serde_json::Map::new();
+                m.insert("step".into(), serde_json::json!(1));
+                s.lens_mut::<schematic::State>().act_strip_move(&m)
+            },
+        ),
+    )),
+    with_params(
+        "kind?:enum(end_plate|partition|cover|marker), part?:text, after?:text",
+        in_navigator(with_icon(
+            "circle-plus",
+            act(
+                "strip.add_accessory",
+                Command,
+                Menu::Edit,
+                &[],
+                strips_editor,
+                slot(Menu::Edit),
+                |s, p| s.lens_mut::<schematic::State>().act_strip_add_accessory(p),
+            ),
         )),
     ),
     // The row menus of the strip editor's accessory rows: Take off (Leave off on one the terminals' parts bring) and
     // Take again; Move up and Move down are `strip.move_up` and `strip.move_down` on the row.
-    in_navigator(act(
-        "strip.take_off",
-        Command,
-        Menu::Edit,
-        &[],
-        strips_editor,
-        None,
-        |s, _| s.lens_mut::<schematic::State>().act_strip_take_off(),
+    in_navigator(with_icon(
+        "trash",
+        act(
+            "strip.take_off",
+            Command,
+            Menu::Edit,
+            &[],
+            strips_editor,
+            None,
+            |s, _| s.lens_mut::<schematic::State>().act_strip_take_off(),
+        ),
     )),
-    in_navigator(act(
-        "strip.take_again",
-        Command,
-        Menu::Edit,
-        &[],
-        strips_editor,
-        None,
-        |s, _| s.lens_mut::<schematic::State>().act_strip_take_again(),
+    in_navigator(with_icon(
+        "restore",
+        act(
+            "strip.take_again",
+            Command,
+            Menu::Edit,
+            &[],
+            strips_editor,
+            None,
+            |s, _| s.lens_mut::<schematic::State>().act_strip_take_again(),
+        ),
     )),
     // Swap sides: a terminal's side 1 and side 2 change places, its wires changing clamp (doc 08 §6.3).
     keeps_banner(in_canvas(with_icon(

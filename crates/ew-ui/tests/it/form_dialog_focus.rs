@@ -292,6 +292,10 @@ fn every_form_dialog_focuses_its_first_text_field_or_its_primary() {
     dispatch(&mut h, "select.set", json!({ "ids": row }));
     checked.insert(check_form(&mut h, "terminals.spacing", json!({})));
     dispatch(&mut h, "select.set", json!({ "ids": [] }));
+    // Add accessory… in the strip editor on -X1021 (its cursor on the first row).
+    dispatch(&mut h, "strip.edit", json!({ "strip": "-X1021" }));
+    settle(&mut h);
+    checked.insert(check_form(&mut h, "strip.add_accessory", json!({})));
     // Wire colours and sizes… asks only in a project with a profile and no table yet: the sample's table (page 3) goes
     // first, as a person deletes it on its row of the Blocks navigator.
     dispatch(&mut h, "navigator.show", json!({"kind": "blocks"}));

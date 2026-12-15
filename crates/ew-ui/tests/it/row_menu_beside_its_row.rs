@@ -29,7 +29,7 @@ fn a_rows_menu_opens_under_the_row_it_acts_on() {
     h.get_by_label(&name).click_secondary();
     settle(&mut h);
     settle(&mut h);
-    let entry = menu_node(&h, "Add terminal").rect();
+    let entry = menu_node(&h, "Place terminals on a page…").rect();
     assert!(
         !entry.intersects(row),
         "the menu's entry {entry:?} covers its row {row:?}"

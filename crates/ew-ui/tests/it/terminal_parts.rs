@@ -5,7 +5,7 @@
 //! device without a part (EW-CORE-041), and a terminal's menu had no Choose part…. Each test by the pointer and the
 //! keys in the window at 1920 by 1080, on folio 103 of a copy of the sample with a new strip: the form proposes the part
 //! of its kind, a terminal's menu chooses the part of the selected terminals, a strip's row chooses it for its
-//! terminals without one, and Add terminal carries it on. A terminal's EW-CORE-041 is read where the window shows it,
+//! terminals without one, and Place terminals on a page… carries it on. A terminal's EW-CORE-041 is read where the window shows it,
 //! in the header of its Properties.
 
 use crate::support;
@@ -230,7 +230,7 @@ fn terminal_proposes_the_part_of_its_kind_and_its_row_has_a_part() {
 }
 
 /// Two terminals placed with No part are reported; both selected, the menu's Choose part… gives them the part and the
-/// finding goes; Add terminal on one of them adds a terminal with the same part.
+/// finding goes; Place terminals on a page… on one of them adds a terminal with the same part.
 #[test]
 fn a_terminals_menu_chooses_the_part_and_add_terminal_carries_it() {
     let tmp = Tmp::new();
@@ -250,10 +250,10 @@ fn a_terminals_menu_chooses_the_part_and_add_terminal_carries_it() {
     for at in &points {
         assert!(!without_part(&mut h, *at), "both have the part");
     }
-    // Add terminal on one: the new terminal has the part.
+    // Place terminals on a page… on one: the new terminal has the part.
     let before = terminal_ids(&h);
     click_at(&mut h, points[0], PointerButton::Secondary, Modifiers::NONE);
-    entry(&h, points[0], "Add terminal").click();
+    entry(&h, points[0], "Place terminals on a page").click();
     settle(&mut h);
     assert_eq!(h.state().shell().tool().name(), "place", "a terminal floats");
     let at = grid(&h, (60, 40));

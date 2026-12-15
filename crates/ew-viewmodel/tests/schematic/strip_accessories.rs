@@ -1,0 +1,294 @@
+// SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! A strip's accessories in the window (doc 16 §5.2), headless on copies of the sample with a bridge part imported:
+//! the row menus of an accessory of the strip's own and of one its terminals' parts bring, each item one undo step;
+//! an end bracket of one's own chosen on an End bracket row; Properties' Accessories row; and Parts' Show where it is
+//! used and Replace in this project….
+
+use crate::common;
+
+use common::{Tmp, done, strip_at, strip_column, strip_row};
+use ew_viewmodel::command_bar::navigator_row_menu;
+use ew_viewmodel::navigators::{NavKind, NavNode, NavRole};
+use ew_viewmodel::shell::{Mode, ShellModel};
+use serde_json::{Value, json};
+
+fn steps(s: &ShellModel) -> usize {
+    s.recorded_commands().len()
+}
+
+/// A writable copy of the sample on folio 102 with the bridge part imported.
+fn sample(tmp: &Tmp) -> ShellModel {
+    let mut s = tmp.sample_in(Mode::Headless, true, "102");
+    common::import_parts(&mut s, tmp, common::ACCESSORY_PARTS);
+    s
+}
+
+/// [`sample`] with the strip editor open on -X1021.
+fn editor(tmp: &Tmp) -> ShellModel {
+    let mut s = sample(tmp);
+    done(&mut s, "strip.edit", json!({"strip": "-X1021"}));
+    s
+}
+
+fn node(s: &ShellModel, kind: NavKind, key: &str) -> NavNode {
+    s.nav(kind)
+        .and_then(|n| n.node_of(key))
+        .map(|(_, n)| n.clone())
+        .unwrap_or_else(|| panic!("no row {key}"))
+}
+
+/// The row menu of the strips table's row `key`: (action, parameters).
+fn menu(s: &ShellModel, key: &str) -> Vec<(&'static str, Value)> {
+    navigator_row_menu(s, NavKind::Strips, &node(s, NavKind::Strips, key))
+        .into_iter()
+        .map(|i| (i.id, i.params))
+        .collect()
+}
+
+fn ids(menu: &[(&'static str, Value)]) -> Vec<&'static str> {
+    menu.iter().map(|(id, _)| *id).collect()
+}
+
+/// The strips table's rows of what the terminals' parts bring and the rail gives (`derived:`), on show: (key,
+/// label, Part cell, badges).
+fn derived(s: &ShellModel) -> Vec<(String, String, String, Vec<String>)> {
+    let n = s.nav(NavKind::Strips).expect("the strips navigator");
+    let t = n.table().expect("its table");
+    let part = t.columns.iter().position(|c| c.key == "part").expect("Part");
+    n.visible()
+        .iter()
+        .map(|r| &t.nodes[r.node as usize])
+        .filter(|n| n.key.contains("/derived:"))
+        .map(|n| (n.key.clone(), n.label.clone(), n.cells[part].clone(), n.badges.clone()))
+        .collect()
+}
+
+/// The Part cell of the own row at Pos `pos`.
+fn part_at(s: &ShellModel, pos: &str) -> String {
+    let key = strip_row(s, "Pos", pos);
+    strip_column(s, "Part")
+        .into_iter()
+        .find(|(k, _)| *k == key)
+        .expect("the row")
+        .1
+}
+
+fn has_pos(s: &ShellModel, pos: &str) -> bool {
+    strip_column(s, "Pos").iter().any(|(_, p)| p == pos)
+}
+
+/// Rule 6: an end plate added after terminal 3 (Pos 3.1) offers Replace part…, Move up, Move down, Take off and Add
+/// accessory after…; Move down and Move up pass one terminal, Replace part takes the part picked, Take off removes it;
+/// each one undo step.
+#[test]
+fn an_own_accessory_rows_menu_does_each_thing_in_one_step() {
+    let tmp = Tmp::new("strip-acc-own-menu");
+    let mut s = editor(&tmp);
+    let k3 = strip_row(&s, "Terminal", "3");
+    strip_at(&mut s, &k3);
+    done(&mut s, "strip.add_accessory", json!({}));
+    let own = strip_row(&s, "Pos", "3.1");
+    let items = menu(&s, &own);
+    for id in ["part.choose", "strip.move_up", "strip.move_down", "strip.take_off", "strip.add_accessory"] {
+        assert!(ids(&items).contains(&id), "{id}: {items:?}");
+    }
+    assert!(!ids(&items).contains(&"strip.take_again"), "{items:?}");
+
+    for (step, lands) in [("strip.move_down", "4.1"), ("strip.move_up", "2.1")] {
+        strip_at(&mut s, &own);
+        let n = steps(&s);
+        done(&mut s, step, json!({}));
+        assert_eq!(steps(&s), n + 1, "move {step}: one step");
+        assert!(has_pos(&s, lands) && !has_pos(&s, "3.1"), "move {step}");
+        done(&mut s, "edit.undo", json!({}));
+        assert!(has_pos(&s, "3.1") && !has_pos(&s, lands), "move {step}: undone");
+    }
+
+    strip_at(&mut s, &own);
+    let n = steps(&s);
+    done(&mut s, "part.choose", json!({"target": "accessory_part"}));
+    done(&mut s, "part.pick", json!({"part": "BRIDGE-1"}));
+    assert_eq!(steps(&s), n + 1, "Replace part: one step");
+    assert_eq!(part_at(&s, "3.1"), "BRIDGE-1");
+    done(&mut s, "edit.undo", json!({}));
+    assert_eq!(part_at(&s, "3.1"), "EW-GEN-EP-1");
+
+    strip_at(&mut s, &own);
+    let n = steps(&s);
+    done(&mut s, "strip.take_off", json!({}));
+    assert_eq!(steps(&s), n + 1, "Take off: one step");
+    assert!(!has_pos(&s, "3.1"));
+    done(&mut s, "edit.undo", json!({}));
+    assert!(has_pos(&s, "3.1"));
+    s.shutdown();
+}
+
+/// Rule 7: the end plate -X1021's terminals bring offers Replace part…, Leave off and Add accessory after…, no move;
+/// Leave off keeps its row, marked left off, which then offers Take again; each one undo step.
+#[test]
+fn a_derived_rows_menu_leaves_it_off_and_takes_it_again() {
+    let tmp = Tmp::new("strip-acc-derived-menu");
+    let mut s = editor(&tmp);
+    let plate = derived(&s)
+        .into_iter()
+        .find(|(_, label, _, _)| label == "End plate")
+        .expect("the end plate the terminals bring")
+        .0;
+    let items = menu(&s, &plate);
+    for id in ["part.choose", "strip.take_off", "strip.add_accessory"] {
+        assert!(ids(&items).contains(&id), "{id}: {items:?}");
+    }
+    for id in ["strip.move_up", "strip.move_down", "strip.take_again"] {
+        assert!(!ids(&items).contains(&id), "{id}: {items:?}");
+    }
+    strip_at(&mut s, &plate);
+    let n = steps(&s);
+    done(&mut s, "strip.take_off", json!({}));
+    assert_eq!(steps(&s), n + 1, "Leave off: one step");
+    let row = |s: &ShellModel| {
+        derived(s)
+            .into_iter()
+            .find(|(_, label, _, _)| label == "End plate")
+            .expect("the row stays")
+    };
+    assert!(!row(&s).3.is_empty(), "marked left off: {:?}", row(&s));
+    let left = row(&s).0;
+    let items = menu(&s, &left);
+    assert!(ids(&items).contains(&"strip.take_again"), "{items:?}");
+    strip_at(&mut s, &left);
+    done(&mut s, "strip.take_again", json!({}));
+    assert_eq!(steps(&s), n + 2, "Take again: one step");
+    assert!(row(&s).3.is_empty(), "{:?}", row(&s));
+    s.shutdown();
+}
+
+/// His own part: an end bracket made from the starter's in Parts, chosen on -X1021's End bracket row (Replace part…),
+/// is both bracket rows' part, chosen for the strip, in one step.
+#[test]
+fn an_end_bracket_of_ones_own_is_chosen_on_the_bracket_row() {
+    let tmp = Tmp::new("strip-acc-own-bracket");
+    let mut s = sample(&tmp);
+    common::own_of(&mut s, "EW-GEN-EB-1", "OWN-EB-8");
+    done(&mut s, "strip.edit", json!({"strip": "-X1021"}));
+    let bracket = derived(&s)
+        .into_iter()
+        .find(|(_, label, _, _)| label == "End bracket")
+        .expect("an End bracket row")
+        .0;
+    assert!(ids(&menu(&s, &bracket)).contains(&"part.choose"));
+    strip_at(&mut s, &bracket);
+    let n = steps(&s);
+    done(&mut s, "part.choose", json!({"target": "accessory_part"}));
+    done(&mut s, "part.pick", json!({"part": "OWN-EB-8"}));
+    assert_eq!(steps(&s), n + 1, "one step");
+    let brackets: Vec<String> = derived(&s)
+        .into_iter()
+        .filter(|(_, label, _, _)| label == "End bracket")
+        .map(|(_, _, part, _)| part)
+        .collect();
+    assert_eq!(brackets, ["OWN-EB-8", "OWN-EB-8"]);
+    let d = s.describe();
+    assert_eq!(d.matches("chosen for -X1021").count(), 2, "{d}");
+    s.shutdown();
+}
+
+/// Rule 8: Properties' Accessories row of -X1021 reads what it carries by kind, in en-GB and nl-NL, as a link that
+/// opens the strips table on the strip with the cursor on its first accessory row.
+#[test]
+fn properties_accessories_row_counts_by_kind_and_opens_the_strip() {
+    let tmp = Tmp::new("strip-acc-props");
+    let mut s = sample(&tmp);
+    done(&mut s, "select.set", json!({"refs": ["tag:-X1021"]}));
+    let link = |s: &ShellModel| {
+        let sheet = s.property_grid().sheet().expect("a sheet");
+        sheet
+            .sections
+            .iter()
+            .flat_map(|x| &x.rows)
+            .find(|r| r.path == "strip.accessories")
+            .and_then(|r| r.link.clone())
+            .expect("the Accessories row's link")
+    };
+    let words = ew_viewmodel::strings::render(&link(&s).label);
+    assert!(
+        words.contains(" end bracket") && words.ends_with(" · 1 end plate"),
+        "{words}"
+    );
+    done(&mut s, "view.language", json!({"value": "nl"}));
+    let dutch = ew_viewmodel::strings::render(&link(&s).label);
+    assert!(dutch.contains(" eindsteun") && dutch.ends_with(" · 1 eindplaat"), "{dutch}");
+    done(&mut s, "view.language", json!({"value": "en"}));
+    for (action, params) in link(&s).actions {
+        done(&mut s, action, params);
+    }
+    let header = common::lines_with(&s, "navigator \"Terminal strips\"");
+    assert!(header[0].contains("filter \"strip:-X1021\""), "{header:?}");
+    let n = s.nav(NavKind::Strips).expect("open");
+    let t = n.table().expect("table mode");
+    let first = n
+        .visible()
+        .iter()
+        .map(|r| &t.nodes[r.node as usize])
+        .find(|n| n.role == NavRole::Accessory)
+        .map(|n| n.key.clone());
+    assert_eq!(n.cursor_key(), first);
+    s.shutdown();
+}
+
+/// Rule 9: Parts' row of the end plate the strips carry offers Show where it is used and Replace in this project…;
+/// the replace shows a card first, then changes every strip that carries it in one step.
+#[test]
+fn replace_in_this_project_changes_every_strip_that_carries_it_in_one_step() {
+    let tmp = Tmp::new("strip-acc-replace-all");
+    let mut s = sample(&tmp);
+    let carried = |s: &mut ShellModel, number: &str| {
+        done(s, "navigator.show", json!({"kind": "strips"}));
+        done(s, "navigator.table", json!({"kind": "strips", "on": true}));
+        done(s, "navigator.filter", json!({"kind": "strips", "text": ""}));
+        let t = s.nav(NavKind::Strips).and_then(|n| n.table()).expect("the table");
+        let part = t.columns.iter().position(|c| c.key == "part").expect("Part");
+        (t.nodes.iter())
+            .filter(|n| n.role == NavRole::Accessory && n.cells.get(part).is_some_and(|c| c == number))
+            .count()
+    };
+    let before = carried(&mut s, "EW-GEN-EP-1");
+    assert!(before >= 2, "the sample's strips carry it: {before}");
+    done(&mut s, "navigator.show", json!({"kind": "parts"}));
+    let row = s
+        .nav(NavKind::Parts)
+        .and_then(|n| n.table())
+        .and_then(|t| {
+            t.nodes
+                .iter()
+                .find(|n| n.role == NavRole::Part && n.label == "EW-GEN-EP-1")
+                .cloned()
+        })
+        .expect("the end plate's row");
+    let items: Vec<(&str, Value)> = navigator_row_menu(&s, NavKind::Parts, &row)
+        .into_iter()
+        .map(|i| (i.id, i.params))
+        .collect();
+    assert!(
+        items.contains(&("strip.edit", json!({"part": "EW-GEN-EP-1"}))),
+        "Show where it is used: {items:?}"
+    );
+    let replace = items
+        .iter()
+        .find(|(id, _)| *id == "part.replace")
+        .cloned()
+        .expect("Replace in this project…");
+    let n = steps(&s);
+    done(&mut s, replace.0, replace.1);
+    done(&mut s, "part.pick", json!({"part": "BRIDGE-1"}));
+    assert_eq!(steps(&s), n, "a card first");
+    assert!(s.property_grid().card().is_some(), "the card lists the strips");
+    done(&mut s, "preview.apply", json!({}));
+    assert_eq!(steps(&s), n + 1, "one step");
+    assert_eq!(carried(&mut s, "EW-GEN-EP-1"), 0);
+    assert_eq!(carried(&mut s, "BRIDGE-1"), before);
+    done(&mut s, "edit.undo", json!({}));
+    assert_eq!(carried(&mut s, "EW-GEN-EP-1"), before, "one undo step");
+    s.shutdown();
+}

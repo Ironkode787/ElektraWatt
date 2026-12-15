@@ -326,7 +326,13 @@ fn every_navigator_column_and_badge_reads_in_both_locales() {
     let mut wrong = Vec::new();
     for kind in NavKind::ALL {
         let english = session.navigator_table(kind).columns;
-        for (c, shown) in ew_api::output::navigator_columns(kind).iter().zip(english) {
+        // A table may leave out a column none of its rows fills (the strips' Level): each shown heading by its key.
+        let headings = ew_api::output::navigator_columns(kind);
+        for shown in english {
+            let Some(c) = headings.iter().find(|c| c.key == shown.key) else {
+                wrong.push(format!("{kind:?} {}: no heading", shown.key));
+                continue;
+            };
             let words = strings::shipped_renders(&c.label);
             if words.len() != 2 || words[0] != shown.label {
                 wrong.push(format!("{kind:?} {}: {words:?} for {:?}", c.key, shown.label));

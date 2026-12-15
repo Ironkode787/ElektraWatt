@@ -1460,7 +1460,7 @@ impl Whole {
             .map(|i| {
                 let c = &view.table.columns[*i];
                 let mut names = vec![fold(&c.label), fold(&c.key)];
-                if let Some(h) = headings.get(*i) {
+                if let Some(h) = headings.iter().find(|h| h.key == c.key) {
                     names.extend(strings::shipped_renders(&h.label).iter().map(|t| fold(t)));
                 }
                 names

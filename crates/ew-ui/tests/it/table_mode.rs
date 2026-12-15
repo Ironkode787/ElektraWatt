@@ -248,20 +248,21 @@ fn strips_cell(shell: &ShellModel, key: &str, label: &str) -> String {
 }
 
 /// In the window: the strip editor on -X1021 is the Terminal strips grid; an
-/// accessory row is a row of the grid (its cells named like a terminal row's); with two end-bracket parts in the
-/// project, Add accessory opens the chooser list (a `ListBox` named "Choose the part", its rows `ListBoxOption`s with
+/// accessory row is a row of the grid (its cells named like a terminal row's); with two parts of one number in the
+/// project, Add accessory of that number opens the chooser list (a `ListBox` named "Choose the part", its rows `ListBoxOption`s with
 /// position and set size), Down and Enter pick the second part (one `fields.set` of `strip.accessories`), and the list
 /// closes; the accessible-name walker after every step.
 #[test]
 fn the_strip_editor_and_its_chooser_list() {
     let tmp = Tmp::new();
     let mut h = window(&tmp);
-    // A second end bracket beside the starter's (the sample's terminals bring it), so that Add accessory has to ask.
-    let csv = tmp.0.join("brackets.csv");
+    // Two end plates of one number by two makers, so that Add accessory of that number has to ask.
+    let csv = tmp.0.join("plates.csv");
     std::fs::write(
         &csv,
         "key,manufacturer,part_number,kind,type_designation,description,unit,test_data,tech_data\n\
-         ACME end bracket,ACME,EB-1,end_bracket,,End bracket,piece,,\n",
+         ACME end plate,ACME,EP-9,accessory,,End plate,piece,,\n\
+         Other end plate,Other,EP-9,accessory,,End plate,piece,,\n",
     )
     .expect("the parts table");
     // Read for the sample's project, as `ew import parts` reads a table into it.
@@ -284,7 +285,11 @@ fn the_strip_editor_and_its_chooser_list() {
     support::assert_accessible(&h);
     // Add accessory: two parts fit, the chooser list opens at the row.
     let rev = h.state().shell().revision();
-    done(h.state_mut().shell_mut(), "strip.add_accessory", json!({}));
+    done(
+        h.state_mut().shell_mut(),
+        "strip.add_accessory",
+        json!({"kind": "end_plate", "part": "EP-9"}),
+    );
     settle(&mut h);
     support::assert_accessible(&h);
     assert_eq!(h.state().shell().revision(), rev, "nothing committed yet");

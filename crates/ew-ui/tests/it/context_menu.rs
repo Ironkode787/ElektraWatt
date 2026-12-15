@@ -127,8 +127,9 @@ fn listed(h: &Harness<'_, App>, at: Pos2, labels: &[&str]) -> Vec<f32> {
     labels.iter().map(|l| entry(h, at, l).rect().top()).collect()
 }
 
-/// A right click on a terminal offers Add terminal and Edit strip above Cut; Edit strip opens the Terminal
-/// strips navigator on its strip, and Add terminal floats the strip's next terminal at the pointer.
+/// A right click on a terminal offers Place terminals on a page… and Edit strip above Cut; Edit strip opens the
+/// Terminal strips navigator on its strip, and Place terminals on a page… floats the strip's next terminal at the
+/// pointer.
 #[test]
 fn a_terminals_menu_adds_a_terminal_and_edits_its_strip() {
     let tmp = Tmp::new();
@@ -136,14 +137,14 @@ fn a_terminals_menu_adds_a_terminal_and_edits_its_strip() {
     let terminal = find_rep(&mut h, &|id, _| id == "tool.place_terminal");
     let at = point_on(&h, &terminal);
     right_click(&mut h, at);
-    let tops = listed(&h, at, &["Add terminal", "Edit strip", "Cut"]);
+    let tops = listed(&h, at, &["Place terminals on a page", "Edit strip", "Cut"]);
     assert!(tops[0] < tops[2] && tops[1] < tops[2], "{tops:?}");
     entry(&h, at, "Edit strip").click();
     settle(&mut h);
     assert_eq!(h.state().shell().focused_navigator(), Some(NavKind::Strips));
     let at = point_on(&h, &terminal);
     right_click(&mut h, at);
-    entry(&h, at, "Add terminal").click();
+    entry(&h, at, "Place terminals on a page").click();
     settle(&mut h);
     assert_eq!(h.state().shell().tool().name(), "place", "a terminal floats");
     h.state_mut().shell_mut().shutdown();
@@ -158,7 +159,7 @@ fn a_terminals_menu_is_as_wide_as_its_widest_entry() {
     let at = point_on(&h, &terminal);
     right_click(&mut h, at);
     let rows: Vec<egui::Rect> = [
-        "Add terminal",
+        "Place terminals on a page",
         "Renumber devices",
         "Name the terminal strip here",
         "Copy",
@@ -456,8 +457,8 @@ fn the_title_blocks_menu_edits_its_fields_and_shift_f10_opens_the_menu() {
     h.state_mut().shell_mut().shutdown();
 }
 
-/// A right click on a strip's row in the Terminal strips navigator offers Add terminal and Edit strip, as the
-/// strip's terminals do on the page; Edit strip opens the strip editor on it.
+/// A right click on a strip's row in the Terminal strips navigator offers Place terminals on a page… and Edit strip, as
+/// the strip's terminals do on the page; Edit strip opens the strip editor on it.
 #[test]
 fn a_strip_rows_menu_edits_the_strip() {
     let tmp = Tmp::new();
@@ -474,7 +475,7 @@ fn a_strip_rows_menu_edits_the_strip() {
         .expect("a strip row");
     h.get_by_label(&name).click_secondary();
     settle(&mut h);
-    assert!(h.query_by_label_contains("Add terminal").is_some());
+    assert!(h.query_by_label_contains("Place terminals on a page").is_some());
     h.get_by_label_contains("Edit strip").click();
     settle(&mut h);
     let shell = h.state().shell();
