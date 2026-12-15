@@ -9,8 +9,6 @@ nav-badge-unplaced = niet getekend
 # Wat een badgewoord betekent, de zweeftekst.
 nav-badge-unplaced-tip = Nog op geen pagina getekend: geen symbool of kaderaansluiting draagt het.
 nav-badge-spare-tip = Een reserve: vrijgehouden, er is geen draad op aangesloten. Sluit er een draad op aan, of zet de toestand in Eigenschappen.
-nav-badge-waits = niet getekend
-nav-badge-waits-tip = De kaart is te breed voor één pagina, en nog geen pagina tekent de aansluiting van dit kanaal. Rek… toont de regel van de kaart onder Te doen, die de rest op een pagina naar keuze tekent.
 nav-badge-frozen = vastgezet
 nav-badge-spare = reserve
 nav-badge-main = hoofdfunctie

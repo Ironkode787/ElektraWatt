@@ -413,21 +413,19 @@ pub(super) fn plc_table(q: &Q, b: &mut Builder) {
                     config.clone(),
                 ];
                 facets.extend(buses.iter().cloned());
-                // A channel of a card drawn in part whose pin no page draws yet waits to be drawn: said so, not as a
-                // spare (doc 10 §3.6).
+                // A channel of a card drawn in part whose pin no page draws yet is not drawn, as one without a pin, and
+                // never a spare (doc 10 §3.6).
                 let rest = rests
                     .entry(r.module)
                     .or_insert_with(|| crate::output::rack::card_rest(q, r.module));
                 let waits =
                     r.cp.zip(rest.as_ref())
                         .is_some_and(|(cp, drawn)| !drawn.contains(&cp.idx));
-                if waits {
-                    badges.push("waits".to_owned());
-                } else if r.state == EffectiveState::Spare {
+                if !waits && r.state == EffectiveState::Spare {
                     badges.push("spare".to_owned());
                     facets.push(("spare".to_owned(), String::new()));
                 }
-                if r.cp.is_none() {
+                if waits || r.cp.is_none() {
                     badges.push("unplaced".to_owned());
                     facets.push(("unplaced".to_owned(), String::new()));
                 }

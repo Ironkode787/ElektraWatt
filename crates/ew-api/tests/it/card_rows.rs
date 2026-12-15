@@ -98,7 +98,8 @@ fn a_card_drawn_one_box_at_a_time_is_finished_by_its_further_box() {
             .any(|d| d.device == card && d.drawn == [0, 1, 2, 3]),
         "the rest of the card with its pins drawn: {offered:?}"
     );
-    // Which channels' pins are drawn and which wait, in channel order: the toast's words and the PLC tree's badges.
+    // Which channels' pins are drawn and which wait, in channel order: the toast's words and the PLC tree's badges. A
+    // waiting channel is not drawn, as one without a pin, with its facet, so the filter of what is not drawn finds it.
     let pins = s.card_channel_pins(card).expect("drawn in part");
     let flags: Vec<bool> = pins.iter().map(|(_, drawn)| *drawn).collect();
     assert_eq!(
@@ -111,7 +112,8 @@ fn a_card_drawn_one_box_at_a_time_is_finished_by_its_further_box() {
         .filter(|n| n.role == ew_api::output::NavRole::Channel && n.records.contains(&card))
         .map(|n| {
             (
-                n.badges.iter().any(|b| b == "waits"),
+                n.badges.iter().any(|b| b == "unplaced")
+                    && n.facets.iter().any(|(f, _)| f == "unplaced"),
                 n.badges.iter().any(|b| b == "spare"),
             )
         })
