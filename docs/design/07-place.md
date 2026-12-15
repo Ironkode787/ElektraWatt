@@ -391,7 +391,14 @@ what. Done returns to the sheet; nothing is saved until the part is.
   another one; an edge or a corner is dragged to size the box, the pins on the edge that moves going with it, the
   edge stopping one step before the nearest pin. A width or height typed smaller than that stops there too, and a note
   names the pin that holds the edge and the way (move it along its edge). A box wider than the drawing area of every
-  schematic page of the project says so at Save, with both widths. There is one list of pins, the sheet's: a pin dragged changes its
+  schematic page of the project says so at Save, with both widths; a card's says how a page draws it instead (in
+  shares, a page each, [10-plc-behaviour](10-plc-behaviour.md) §3.6), and so does a line under The box while it is
+  arranged, with the width a drawing area needs to hold it as arranged. **Many pins at once:** pins are marked in the
+  Pins table (a click on a row, Shift+click for the rows between the first marked one and it, Ctrl+click to turn one
+  on or off, Ctrl+A) or by a rubber band on the box (Shift adds, Ctrl turns); an Edge chosen on a marked row moves
+  every marked pin to that edge, in the table's order, packed from the edge's first corner at the box's pitch (a
+  card's channel pitch), the pins already on it after them, and dragging a marked pin moves every marked one as far
+  along its edge, or all of them onto another edge; each is one step of the box's undo. There is one list of pins, the sheet's: a pin dragged changes its
   row, a row typed moves the pin. A place typed between two steps of 4 mm, or on a corner, goes to the nearest step
   clear of the corners, and a note says where it stands. What a pin takes from a PLC channel (its name, what it
   carries, its address) is changed in that group and is shown here; its place on the box is the box's. A network

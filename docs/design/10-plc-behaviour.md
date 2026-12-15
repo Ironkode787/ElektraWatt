@@ -323,9 +323,8 @@ its outputs' in one row on the lower edge of another, its supply down the first 
 drawing area split as below. Every path that makes or redraws a card's box calls it: Draw on a page, Draw the card in
 one row, the Device tool, Insert device's Place and the station view's Place here of a card part that has no device
 box of its own (its box placed by one click, a ghost at the pointer, in the size its row needs; a row wider than the
-drawing area placed as all its boxes, each a gap under the one before as Draw the card in one row lays them, in one undo
-step; a card of inputs and outputs gets its inputs'
-box, and its outputs' waits in the station view's To do), the Black box tool with such a part (its box dragged by two
+drawing area goes on over pages of its own, below; a card of inputs and outputs gets its inputs'
+row, and its outputs' waits in the station view's To do), the Black box tool with such a part (its box dragged by two
 corners takes the card's box at the first corner); arranging a card's box in Parts starts it with every pin in one box (`CardPins::one_box`: its channels in one
 row, the inputs' then the outputs'), and the device browser shows the box the Device tool places. Not a card's form,
 and so not changed: a part's own device box, which may put pins on several edges (doc 07 §2.5), a station's head and
@@ -333,6 +332,28 @@ any other box without channel pins (its supply and bus pins laid by the black bo
 lower edge), a bus device's sockets, a paste or a copy of pages (it copies the boxes as they stand) and an import (it
 keeps the source's drawing). A project of an earlier version keeps drawing the two-row boxes it stores: nothing
 recomputes them, and Draw the card in one row is the person's way to bring one over, as it draws the wires anew.
+
+**A card larger than a sheet goes on over pages of its own** (the owner, decision B). A row is cut into **shares**, as
+many pins as a box carries across the drawing area, `CARD_PINS_MOST` (8) at most (`part_box::card_share`): a card of
+32 inputs is four shares, a byte a share. One rule for every path that draws a card: the first share goes where the
+path puts it (the Place tool, the Device browser, the Black box tool and Place here at the click; Draw on a page at the
+layout's place on the page chosen; Draw each card on a page of its own and To do's step on the card's own new page),
+and **every further share stands on a new page made straight after the page before**, by New page's rule
+(`new_page_proposal` after it: its section, a multi-line page, the next free number after it inside the section's
+range), at the first share's place, moved inside the drawing area by whole grid steps where that page's is narrower.
+Where a path draws both rows, page k holds input share k at the foot and output share k at the head. A page made for a
+card is titled from the card and its share's channels, by their addresses where the station gives them, else by
+their channel numbers (`PLC 32 DI I3.0–I3.7`); a page the person placed on keeps its title. Before the click the
+pointer paths' hint pill says the plan (`-104A1: I2.0–I2.7 here, I3.0–I5.7 on 3 new pages after 108.`), and the toast
+after it names the pages (`-104A1 is drawn on 108–111.`) with Undo. The pages and the boxes are one undo step; a share
+whose page cannot be made (the section's range has no free number after the page before) refuses the card whole, in
+words, and nothing of it stays. A part's own box (doc 07 §2.5) is drawn as arranged where it fits the drawing area of
+the page it goes on; where it does not, the card is drawn in shares by this rule, and the hint says so ("Its own box is
+wider than this page's drawing area: drawn as 4 boxes of 8."). If a share's box or page is deleted, its channels are not
+drawn: the PLC tree marks each *not drawn*, the card's row reads `slot 2 · 8 of 32 drawn`, and the row's menu and the
+card's line under To do offer *Draw the rest on pages of their own* (`plc.card_rest {card}`), which draws what no page
+draws on new pages after the last page that draws the card, by the same rule. Move to page of such a card moves what
+its first page draws; its further shares stay on their pages.
 
 **A card of the older form drawn in one row.** *Draw the card in one row* (`plc.card_redraw`, in the
 box's menu, offered for one selected box with channel pins on both its upper and its lower edge)
@@ -342,8 +363,9 @@ The device, its functions, channels and connections stay, because a connection j
 points and not the box; a toast says that Arrange and route draws the wires to the new pins. The old box's texts a
 person moved or hid go with it: the new boxes print their texts where the one-row layout puts them. A row wider than
 the drawing area from the old box's left edge to the area's right is split into boxes of as many pins as fit there,
-as Draw on a page splits a row (`part_box::card_share`), each box a gap under the one before; where Draw on a page
-leaves the rest of the row for a page of its own, the redraw keeps every pin on the page, where its wire is.
+as Draw on a page splits a row (`part_box::card_share`), each box a gap under the one before: the one exception to the
+pages of its own above, because the card's wires are drawn on this page already and the redraw keeps every pin where
+its wire is.
 
 **The card's wires on the terminals' facing pins.** After the redraw a terminal of a channel that now
 faces the other way still has the card's wire on the pin it had. *Terminal wires to card side*

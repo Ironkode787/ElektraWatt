@@ -381,9 +381,12 @@ program draws them on a box.
   from the head cross none of its channels. A card that finds no room waits for another page, which a toast and the
   To do list say.
 - **Wide cards.** A row wider than the drawing area takes as many pins as fit, `CARD_PINS_MOST` (8) at most, a byte
-  a box; the station view's To do list offers the rest on another page, and a toast after the draw says so.
+  a box (a share); each further share stands on a page of its own made after the page before, at the first share's
+  place, page k holding input share k at the foot and output share k at the head ([10-plc-behaviour](10-plc-behaviour.md)
+  §3.6), and the toast after the draw names the card's pages.
 - **A part that lays out its box** ([07](07-symbols-parts-macros.md) §2.5: a person placed its pins in the box) is
-  one box as the part lays it out, placed as a card of outputs is; so is it placed by Place here, with one click.
+  one box as the part lays it out where it fits the drawing area, placed as a card of outputs is; so is it placed by
+  Place here, with one click. A card's box wider than the area is drawn in shares, as a wide card.
 - **Further boxes.** `plc.draw_station` draws a box of a card whose black-box function a page draws already as
   another drawing of it when none of its pins is drawn yet, which also gives a card with inputs and outputs its two
   boxes in one step.

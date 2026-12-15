@@ -95,6 +95,26 @@ refusal says to place the card first.
 A station part placed straight from the device browser opens its rack in a tab at once; `Esc` goes back to the page,
 and the tab stays beside it.
 
+### A card with many channels
+
+A page holds a card's channels in one row up to eight at a time. A card of more channels goes on over pages of its own:
+eight channels a page, each page made straight after the one before in the same section, the box at the same place,
+titled from the card and its channels (**PLC 32 DI I2.0–I2.7**, then **I3.0–I3.7**, and so on). It is the same
+whichever way you draw the card: **Draw each card on a page of its own**, **All on one page…**, **Place here**, or the
+part placed with the Device tool or the Black box tool. Before you click, the hint over the page says where the
+channels go (**I2.0–I2.7 here, I3.0–I5.7 on 3 new pages after 108.**); after it, a toast names the pages, and one
+**Undo** takes the pages and the boxes back. A card of inputs and outputs holds eight inputs at the foot and eight
+outputs at the head of each page.
+
+If you delete one of those pages or boxes, its channels are no longer drawn: the card's row in the PLC panel reads
+**8 of 32 drawn**, and its menu and its line under **To do** offer **Draw the rest on pages of their own**, which
+puts them on new pages after the card's last page.
+
+A card of your own whose box you arranged is drawn as you arranged it where it fits the page; a wider one is drawn
+eight channels a page as above, and **Arrange…** says so under the box with the width it would need. To move many
+pins at once in **Arrange…**, mark them in the **Pins** table (Shift+click for a range, Ctrl+click for one more,
+Ctrl+A for all) or draw a band round them on the box, then choose the edge on one marked row.
+
 ## Read and change a rack
 
 Right-click the station (on the page, in the PLC panel) and choose **Rack…**, choose **Rack** on the PLC tab, or

@@ -7465,27 +7465,65 @@ msgid ""
 msgstr ""
 
 #: src/how-to/plc-workspace.md:98
-msgid "Read and change a rack"
+msgid "A card with many channels"
 msgstr ""
 
 #: src/how-to/plc-workspace.md:100
+msgid ""
+"A page holds a card's channels in one row up to eight at a time. A card of "
+"more channels goes on over pages of its own: eight channels a page, each "
+"page made straight after the one before in the same section, the box at the "
+"same place, titled from the card and its channels (**PLC 32 DI I2.0–I2.7**, "
+"then **I3.0–I3.7**, and so on). It is the same whichever way you draw the "
+"card: **Draw each card on a page of its own**, **All on one page…**, **Place "
+"here**, or the part placed with the Device tool or the Black box tool. "
+"Before you click, the hint over the page says where the channels go "
+"(**I2.0–I2.7 here, I3.0–I5.7 on 3 new pages after 108.**); after it, a toast "
+"names the pages, and one **Undo** takes the pages and the boxes back. A card "
+"of inputs and outputs holds eight inputs at the foot and eight outputs at "
+"the head of each page."
+msgstr ""
+
+#: src/how-to/plc-workspace.md:109
+msgid ""
+"If you delete one of those pages or boxes, its channels are no longer drawn: "
+"the card's row in the PLC panel reads **8 of 32 drawn**, and its menu and "
+"its line under **To do** offer **Draw the rest on pages of their own**, "
+"which puts them on new pages after the card's last page."
+msgstr ""
+
+#: src/how-to/plc-workspace.md:113
+msgid ""
+"A card of your own whose box you arranged is drawn as you arranged it where "
+"it fits the page; a wider one is drawn eight channels a page as above, and "
+"**Arrange…** says so under the box with the width it would need. To move "
+"many pins at once in **Arrange…**, mark them in the **Pins** table "
+"(Shift+click for a range, Ctrl+click for one more, Ctrl+A for all) or draw a "
+"band round them on the box, then choose the edge on one marked row."
+msgstr ""
+
+#: src/how-to/plc-workspace.md:118
+msgid "Read and change a rack"
+msgstr ""
+
+#: src/how-to/plc-workspace.md:120
 msgid ""
 "Right-click the station (on the page, in the PLC panel) and choose "
 "**Rack…**, choose **Rack** on the PLC tab, or double-click the station in "
 "the PLC panel. Its rack opens in a tab beside the page tabs:"
 msgstr ""
 
-#: src/how-to/plc-workspace.md:103
+#: src/how-to/plc-workspace.md:123
 msgid ""
 "![A station's rack in its tab: the cards, To do, the table, the channels of "
 "the selected module, and the catalogue](images/plc-rack.png)"
 msgstr ""
 
-#: src/how-to/plc-workspace.md:105
+#: src/how-to/plc-workspace.md:125
 msgid "**The buttons above the rack** act on the selected module."
 msgstr ""
 
-#: src/how-to/plc-workspace.md:106
+#: src/how-to/plc-workspace.md:126
 msgid ""
 "**The rack, drawn**: one card per place, the head first, then each slot. A "
 "card says what the module gives (8 DI), its tag, its part number and the "
@@ -7494,28 +7532,28 @@ msgid ""
 "has no slots: its positions follow the head."
 msgstr ""
 
-#: src/how-to/plc-workspace.md:109
+#: src/how-to/plc-workspace.md:129
 msgid ""
 "**To do**, under the rack, says what is wrong or left, each in a sentence "
 "with its fix beside it: a module in a slot its part does not allow, a module "
 "drawn on no page, a station on no bus page."
 msgstr ""
 
-#: src/how-to/plc-workspace.md:111
+#: src/how-to/plc-workspace.md:131
 msgid ""
 "**The table** under it lists the same places: slot, module, part (number and "
 "description), what it gives, its addresses and the page it is drawn on. A "
 "module without a part says **No part**, with **Choose part…** beside it."
 msgstr ""
 
-#: src/how-to/plc-workspace.md:113
+#: src/how-to/plc-workspace.md:133
 msgid ""
 "**Channels** lists the channels of the selected module: address, symbol "
 "name, function text (the wired device's, as the PLC overview prints it) and "
 "what is wired to it, which is a link to its place on its page."
 msgstr ""
 
-#: src/how-to/plc-workspace.md:115
+#: src/how-to/plc-workspace.md:135
 msgid ""
 "**The catalogue** at the right lists the parts that fit the station, by "
 "kind, under a filter. Parts that do not fit the selected slot are greyed and "
@@ -7523,18 +7561,18 @@ msgid ""
 "pins, with what to do in Parts."
 msgstr ""
 
-#: src/how-to/plc-workspace.md:119
+#: src/how-to/plc-workspace.md:139
 msgid ""
 "With **Side by side**, a station's view in the other group shows the same "
 "rack, To do, table and channels; where the room is short it leaves out the "
 "catalogue until you click in it."
 msgstr ""
 
-#: src/how-to/plc-workspace.md:122
+#: src/how-to/plc-workspace.md:142
 msgid "To change it:"
 msgstr ""
 
-#: src/how-to/plc-workspace.md:124
+#: src/how-to/plc-workspace.md:144
 msgid ""
 "Click a card or a row: the module is selected as a click on a page selects a "
 "device. Properties shows it, and the buttons above the rack act on it: "
@@ -7546,116 +7584,116 @@ msgid ""
 "and the arrow keys go from slot to slot."
 msgstr ""
 
-#: src/how-to/plc-workspace.md:129
+#: src/how-to/plc-workspace.md:149
 msgid ""
 "Double-click a part in the catalogue to put it into the selected free slot, "
 "else into the first free one; or drag it onto a slot. Dropped on a module, "
 "it replaces that module's part."
 msgstr ""
 
-#: src/how-to/plc-workspace.md:131
+#: src/how-to/plc-workspace.md:151
 msgid ""
 "Drag a card onto a free slot to move it there, or onto another module to "
 "make the two change places. The addresses follow, and a line under the rack "
 "says so."
 msgstr ""
 
-#: src/how-to/plc-workspace.md:133
+#: src/how-to/plc-workspace.md:153
 msgid ""
 "A slot the module's part does not allow is refused: the slot is outlined in "
 "red and the reason stands under the rack."
 msgstr ""
 
-#: src/how-to/plc-workspace.md:135
+#: src/how-to/plc-workspace.md:155
 msgid ""
 "A valve terminal's positions are places like slots: select one and "
 "double-click a valve in the catalogue, or **Remove** to empty it."
 msgstr ""
 
-#: src/how-to/plc-workspace.md:138
+#: src/how-to/plc-workspace.md:158
 msgid "Every step is one Undo."
 msgstr ""
 
-#: src/how-to/plc-workspace.md:140
+#: src/how-to/plc-workspace.md:160
 msgid "Put a module into a station"
 msgstr ""
 
-#: src/how-to/plc-workspace.md:142
+#: src/how-to/plc-workspace.md:162
 msgid ""
 "A module drawn on a page by itself (from the device browser or the black "
 "box) joins the project's only station, and its toast names the slot it got, "
 "with **Rack…**, which opens the station's rack."
 msgstr ""
 
-#: src/how-to/plc-workspace.md:144
+#: src/how-to/plc-workspace.md:164
 msgid ""
 "With two stations it joins the one drawn beside it on its page; on a page "
 "without one, a window asks which station takes it. Without any station, its "
 "toast offers **New station…**."
 msgstr ""
 
-#: src/how-to/plc-workspace.md:146
+#: src/how-to/plc-workspace.md:166
 msgid ""
 "A module that waits is listed under **Modules without a station** in the PLC "
 "panel: drag its row onto the station's row, or right-click the station and "
 "choose **Attach modules without a station**."
 msgstr ""
 
-#: src/how-to/plc-workspace.md:149
+#: src/how-to/plc-workspace.md:169
 msgid ""
 "Only a module goes into a rack: a device whose part has no PLC data is "
 "refused in words."
 msgstr ""
 
-#: src/how-to/plc-workspace.md:151
+#: src/how-to/plc-workspace.md:171
 msgid "Wire a field device to a channel"
 msgstr ""
 
-#: src/how-to/plc-workspace.md:153
+#: src/how-to/plc-workspace.md:173
 msgid ""
 "Draw the device (a sensor, a lamp, a coil) on the page beside the module's "
 "box."
 msgstr ""
 
-#: src/how-to/plc-workspace.md:154
+#: src/how-to/plc-workspace.md:174
 msgid ""
 "Choose **Draw ▸ Wire** (`W`) and wire it to the module's pin: pin 1 is "
 "channel 0."
 msgstr ""
 
-#: src/how-to/plc-workspace.md:155
+#: src/how-to/plc-workspace.md:175
 msgid ""
 "Or drag a channel's row from the PLC panel onto the device's connection "
 "point: the device is attached to the module and the channel bound to it in "
 "one step, which one Undo takes back."
 msgstr ""
 
-#: src/how-to/plc-workspace.md:158
+#: src/how-to/plc-workspace.md:178
 msgid "Addresses"
 msgstr ""
 
-#: src/how-to/plc-workspace.md:160
+#: src/how-to/plc-workspace.md:180
 msgid ""
 "A channel's address comes from its module's slot and the modules before it: "
 "the first input module of a station starts at I0.0, the first output module "
 "at Q0.0."
 msgstr ""
 
-#: src/how-to/plc-workspace.md:162
+#: src/how-to/plc-workspace.md:182
 msgid ""
 "To give one channel another address, type it into its **Address** cell in "
 "the PLC grid; it keeps it, with the badge **manual** in the panel and a lock "
 "in the grid."
 msgstr ""
 
-#: src/how-to/plc-workspace.md:164
+#: src/how-to/plc-workspace.md:184
 msgid ""
 "Right-click a module and choose **Re-address…** (or the PLC row for all its "
 "modules): the Preview tab lists each channel whose address moves, old and "
 "new; **Apply** makes the change in one step."
 msgstr ""
 
-#: src/how-to/plc-workspace.md:166
+#: src/how-to/plc-workspace.md:186
 msgid ""
 "Right-click the PLC row and choose **Freeze addresses…** to keep every used "
 "or reserved channel's address when modules move later, or **Make manual "
@@ -7663,24 +7701,24 @@ msgid ""
 "ones. The three are also under **Addresses** on the PLC tab."
 msgstr ""
 
-#: src/how-to/plc-workspace.md:170
+#: src/how-to/plc-workspace.md:190
 msgid "The PLC grid and the symbols"
 msgstr ""
 
-#: src/how-to/plc-workspace.md:172
+#: src/how-to/plc-workspace.md:192
 msgid ""
 "Choose **PLC grid** on the PLC tab (**PLC ▸ PLC grid**). Each row is a "
 "channel."
 msgstr ""
 
-#: src/how-to/plc-workspace.md:173
+#: src/how-to/plc-workspace.md:193
 msgid ""
 "Click a cell and type: the designation, address, symbol, state, target, "
 "comment, data type or signal range. The slot cell takes a number or "
 "`<rack>.<slot>`."
 msgstr ""
 
-#: src/how-to/plc-workspace.md:175
+#: src/how-to/plc-workspace.md:195
 msgid ""
 "Type into the grid's filter to narrow the rows: a word of a cell, or one of "
 "`spare`, `unplaced`, `unassigned`, `tbd`, `duplicate`, `safety`, "
@@ -7688,40 +7726,40 @@ msgid ""
 "header sorts by it."
 msgstr ""
 
-#: src/how-to/plc-workspace.md:178
+#: src/how-to/plc-workspace.md:198
 msgid ""
 "To have EW write the symbols, right-click the PLC row and choose **Symbol "
 "policy…**: the template of the automatic symbol, the PLC tag table and "
 "whether symbols must be strict IEC 61131-3 names."
 msgstr ""
 
-#: src/how-to/plc-workspace.md:181
+#: src/how-to/plc-workspace.md:201
 msgid "Give a bus device to a PLC"
 msgstr ""
 
-#: src/how-to/plc-workspace.md:183
+#: src/how-to/plc-workspace.md:203
 msgid ""
 "On a bus-topology page, a schematic page or in the Bus panel, right-click a "
 "bus device that belongs to no PLC."
 msgstr ""
 
-#: src/how-to/plc-workspace.md:184
+#: src/how-to/plc-workspace.md:204
 msgid ""
 "Choose **Add to** and the PLC, or **Add to a new PLC**: it becomes a station "
 "of that PLC and its rack opens in a tab."
 msgstr ""
 
-#: src/how-to/plc-workspace.md:187
+#: src/how-to/plc-workspace.md:207
 msgid ""
 "A switch or a plug takes no part in a PLC; its menu says why. A station's "
 "menu says **PLC:** and its PLC's name."
 msgstr ""
 
-#: src/how-to/plc-workspace.md:189
+#: src/how-to/plc-workspace.md:209
 msgid "Bus ports and nets"
 msgstr ""
 
-#: src/how-to/plc-workspace.md:191
+#: src/how-to/plc-workspace.md:211
 msgid ""
 "A bus-topology page is the network view: each device stands as its bus "
 "symbol, one body with a compartment per bus interface (PROFINET X1, PROFIBUS "
@@ -7737,13 +7775,13 @@ msgstr ""
 "apparaat staat binnen zijn omtrek, zodat er geen op een lijn ligt. De "
 "voedings- en I/O-pennen van het apparaat blijven op de schemapagina's."
 
-#: src/how-to/plc-workspace.md:196
+#: src/how-to/plc-workspace.md:216
 msgid ""
 "Choose **New bus page** on the PLC tab: the new-page form opens with the "
 "type **Bus topology**."
 msgstr ""
 
-#: src/how-to/plc-workspace.md:197
+#: src/how-to/plc-workspace.md:217
 msgid ""
 "Place a station or another bus device from the device browser (**Draw ▸ "
 "Place ▸ Device from part…**) with one click: it stands there with its bus "
@@ -7755,7 +7793,7 @@ msgstr ""
 "met zijn bussymbool, op maat van zijn artikel, en het rek van een station "
 "opent in een tabblad (`Esc` gaat terug naar de pagina)."
 
-#: src/how-to/plc-workspace.md:200
+#: src/how-to/plc-workspace.md:220
 msgid ""
 "A station or bus device the project has already (drawn on a schematic page, "
 "or made with **New station**) goes onto the bus page with **Put a station on "
@@ -7783,13 +7821,13 @@ msgstr ""
 "getekend** in het Buspaneel noemt elke interface die nog op geen pagina "
 "staat."
 
-#: src/how-to/plc-workspace.md:207
+#: src/how-to/plc-workspace.md:227
 msgid ""
 "Draw the bus lines with **Draw ▸ Wire**: the ports become one network, named "
 "for its bus, with the CPU's port as its controller or master."
 msgstr ""
 
-#: src/how-to/plc-workspace.md:209
+#: src/how-to/plc-workspace.md:229
 msgid ""
 "Choose **Bus panel** on the PLC tab and switch it to its table. Type each "
 "node's address into its **Address** cell as the cell says: a PROFIBUS DP "
@@ -7803,7 +7841,7 @@ msgstr ""
 "IP-adres zoals `plc1 192.168.0.1`. Zijn vak drukt het af. Een unmanaged "
 "switch geeft het net door en krijgt er geen."
 
-#: src/how-to/plc-workspace.md:212
+#: src/how-to/plc-workspace.md:232
 msgid ""
 "Select a bus line and choose **Cable** on the Draw tab: choose the cable "
 "(the ones made for that bus first), its length and the plug at each end with "
@@ -7811,7 +7849,7 @@ msgid ""
 "and the plugs go into the parts list."
 msgstr ""
 
-#: src/how-to/plc-workspace.md:216
+#: src/how-to/plc-workspace.md:236
 msgid ""
 "A page drawn by an earlier version shows a bus device as a box per "
 "interface, and stays so. Right-click one of its boxes and choose **Draw as "
@@ -7824,7 +7862,7 @@ msgstr ""
 "apparaat staat waar zijn eerste kader stond en zijn buslijnen houden hun "
 "aansluitingen; één keer **Ongedaan maken** neemt het terug."
 
-#: src/how-to/plc-workspace.md:220
+#: src/how-to/plc-workspace.md:240
 msgid ""
 "The starter parts hold a CPU with PROFINET and PROFIBUS DP, a remote I/O "
 "head, an unmanaged and a managed switch, a PROFINET device, PROFIBUS and "
@@ -7832,11 +7870,11 @@ msgid ""
 "in Parts: see [Make your own parts](own-parts.md)."
 msgstr ""
 
-#: src/how-to/plc-workspace.md:224
+#: src/how-to/plc-workspace.md:244
 msgid "Exchange with the PLC software"
 msgstr ""
 
-#: src/how-to/plc-workspace.md:226
+#: src/how-to/plc-workspace.md:246
 msgid ""
 "Choose **Export to PLC** on the PLC tab (**PLC ▸ Export to PLC software…**) "
 "and pick the format: **AutomationML AR APC 1.4.0** (or 1.2.0) carries the "
@@ -7849,7 +7887,7 @@ msgid ""
 "addresses are the project's own: the message says to check them there."
 msgstr ""
 
-#: src/how-to/plc-workspace.md:232
+#: src/how-to/plc-workspace.md:252
 msgid ""
 "Choose **Import from PLC** on the PLC tab (**PLC ▸ Import from PLC "
 "software…**) for the file the PLC software wrote back. Look through its "
@@ -7857,42 +7895,42 @@ msgid ""
 "value where it can be taken. Choose **Apply**."
 msgstr ""
 
-#: src/how-to/plc-workspace.md:235
+#: src/how-to/plc-workspace.md:255
 msgid ""
 "After an import, what the PLC software owns (the module starts, the symbols "
 "or the PLC data) is protected: right-click the PLC row and choose **Unlock "
 "module starts** (or the other group) to edit it here again."
 msgstr ""
 
-#: src/how-to/plc-workspace.md:237
+#: src/how-to/plc-workspace.md:257
 msgid ""
 "Right-click the PLC row and choose **Import instrument list…** for a list of "
 "process tags and signal types (CSV or workbook): the Preview tab lists the "
 "spare channels it reserves."
 msgstr ""
 
-#: src/how-to/plc-workspace.md:240
+#: src/how-to/plc-workspace.md:260
 msgid "Settings"
 msgstr ""
 
-#: src/how-to/plc-workspace.md:242
+#: src/how-to/plc-workspace.md:262
 msgid "**Process-tag scheme** on the PLC tab: the pattern process tags follow."
 msgstr ""
 
-#: src/how-to/plc-workspace.md:243
+#: src/how-to/plc-workspace.md:263
 msgid ""
 "**Addresses at terminals** on the PLC tab: each channel's address printed at "
 "the terminals on its path."
 msgstr ""
 
-#: src/how-to/plc-workspace.md:244
+#: src/how-to/plc-workspace.md:264
 msgid ""
 "Right-click a module and choose **Safety data…** for its F-addresses and "
 "F-watchdog time; right-click a channel and choose **Mode and safety…** for a "
 "multi-function port's mode and the channel's safety data."
 msgstr ""
 
-#: src/how-to/plc-workspace.md:247
+#: src/how-to/plc-workspace.md:267
 msgid ""
 "The panels are described in the [panel "
 "reference](../reference/window/panels.md) (PLC, PLC grid, Bus), and the "
