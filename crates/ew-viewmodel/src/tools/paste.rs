@@ -329,8 +329,9 @@ impl Tool for PasteTool {
     }
 }
 
-/// What a block holds, in a person's words ("3 symbols and 2 wires"): the one wording of a paste's label and of the copy
-/// that made the block. A block with none of the three says "0 other items", never an empty sentence.
+/// What a block holds, in a person's words ("3 symbols and 2 wires", "17 symbols, 14 wires and 1 other item"): the one
+/// wording of a paste's label and of the copy that made the block. A block with none of the three says "0 other items",
+/// never an empty sentence.
 pub(crate) fn counts_words((symbols, wires, other): (usize, usize, usize)) -> String {
     let counted = [
         (crate::count_key!("label-paste-symbols"), symbols),
@@ -342,13 +343,16 @@ pub(crate) fn counts_words((symbols, wires, other): (usize, usize, usize)) -> St
         .filter(|(_, n)| *n > 0)
         .map(|(k, n)| strings::format_count(k, n))
         .collect();
-    if parts.is_empty() {
-        parts.push(strings::format_count(crate::count_key!("label-paste-other"), 0));
-    }
-    parts
+    let last = parts
+        .pop()
+        .unwrap_or_else(|| strings::format_count(crate::count_key!("label-paste-other"), 0));
+    match parts
         .into_iter()
-        .reduce(|a, b| strings::format(key!("label-paste-and"), &[&a, &b]))
-        .unwrap_or_default()
+        .reduce(|a, b| strings::format(key!("label-paste-list"), &[&a, &b]))
+    {
+        Some(first) => strings::format(key!("label-paste-and"), &[&first, &last]),
+        None => last,
+    }
 }
 
 /// The tags an accepted preview predicts, as the label lists them: in the tags' own natural order. The preview lists
@@ -386,5 +390,21 @@ mod tests {
             ..info(&["-1S1"])
         };
         assert!(predicted_tags(&refused).is_empty());
+    }
+
+    /// A block of three kinds is named as a list with one "and", before the last: the copy's toast and the paste's label
+    /// said "17 symbols and 14 wires and 1 other item".
+    #[test]
+    fn a_block_of_three_kinds_is_named_as_a_list() {
+        assert_eq!(counts_words((17, 14, 1)), "17 symbols, 14 wires and 1 other item");
+        assert_eq!(counts_words((3, 0, 2)), "3 symbols and 2 other items");
+        assert_eq!(counts_words((0, 1, 0)), "1 wire");
+        assert_eq!(counts_words((0, 0, 0)), "0 other items");
+        assert!(strings::set_locale("nl"));
+        assert_eq!(
+            counts_words((17, 14, 1)),
+            "17 symbolen, 14 draden en 1 ander element"
+        );
+        assert!(strings::set_locale("en"));
     }
 }

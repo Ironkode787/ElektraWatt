@@ -281,6 +281,7 @@ label-paste-outside = deels buiten het tekengebied
 label-paste-retag = { $p0 } wordt { $p1 }: een kenmerk volgt de pagina waarop zijn apparaat getekend staat
 label-paste = { $p0 } plakken
 label-paste-and = { $p0 } en { $p1 }
+label-paste-list = { $p0 }, { $p1 }
 label-paste-symbols = { $p0 ->
         [one] 1 symbool
        *[other] { $p0 } symbolen

@@ -315,6 +315,7 @@ label-paste-outside = some of it outside the drawing area
 label-paste-retag = { $p0 } becomes { $p1 }: a tag follows the page its device is drawn on
 label-paste = Paste { $p0 }
 label-paste-and = { $p0 } and { $p1 }
+label-paste-list = { $p0 }, { $p1 }
 label-paste-symbols = { $p0 ->
         [one] 1 symbol
        *[other] { $p0 } symbols
