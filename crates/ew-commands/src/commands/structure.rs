@@ -662,7 +662,8 @@ pub(crate) fn refuse_section_range(
 /// `section.create`: a folio range with a title (doc 03 §6, FR-PAG-008).
 ///
 /// Creates `Section {number, folio_range, title, divider}`. Rejected: a section with the same number; a range that runs
-/// backwards or overlaps another section's range ([`refuse_section_range`]). Outcome: the new section.
+/// backwards, overlaps another section's range or stands out of the sections' number order ([`refuse_section_range`]).
+/// Outcome: the new section.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CreateSection {
