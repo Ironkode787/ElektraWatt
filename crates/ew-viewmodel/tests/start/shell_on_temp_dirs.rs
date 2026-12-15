@@ -569,6 +569,37 @@ fn the_wizard_keeps_a_draft_until_it_finishes() {
     done(&mut shell, "wizard.cancel", json!({}));
 }
 
+/// A draft saved with a format a rule made since refuses (a dotted device format) opens at the numbering step, the
+/// format in its field with why it was not kept; it loaded with the default without a word. The other answers and
+/// the steps done stay.
+#[test]
+fn a_saved_format_now_refused_is_said_at_its_field() {
+    use ew_viewmodel::wizard::{DRAFT_SCHEMA, Step};
+    let tmp = Tmp::new(STEM);
+    let dotted = "{page}{letter}{counter}.{column}";
+    std::fs::create_dir_all(tmp.0.join("config")).unwrap();
+    std::fs::write(
+        tmp.0.join("config/wizard-draft.json"),
+        json!({"$schema": DRAFT_SCHEMA, "step": Step::Review.index(),
+            "values": {"company_name": "Example Panels", "device_format": dotted}})
+        .to_string(),
+    )
+    .unwrap();
+    let mut shell = tmp.shell();
+    done(&mut shell, "tools.company_standard", json!({}));
+    let w = shell.wizard().unwrap();
+    assert_eq!(w.step(), Step::Numbering);
+    assert_eq!(w.refused(), Some(("device_format", dotted)));
+    let said = w.error().unwrap_or_default();
+    assert!(
+        said.starts_with(&format!("What you typed here last time, {dotted}, was not kept: ")),
+        "{said}"
+    );
+    assert_eq!(w.draft().get("company_name"), "Example Panels");
+    assert!(w.is_done(Step::Reports), "the steps done stay done");
+    done(&mut shell, "wizard.cancel", json!({}));
+}
+
 /// A numbering format the wizard refuses stays in its field with why, and the wizard stays on its step until the field
 /// holds a format it takes (Next put the earlier format back without a word).
 #[test]

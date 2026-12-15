@@ -738,6 +738,9 @@ pub struct Draft {
     logo: Option<Logo>,
     /// Whether [`Draft::from_json`] found a logo path whose file could not be read again.
     logo_lost: bool,
+    /// The first saved value [`Draft::from_json`] did not keep, as (field, value, why): a format a rule made since
+    /// refuses. Taken when the wizard opens, which says it at its field ([`Draft::take_dropped`]).
+    dropped: Option<(String, String, Refusal)>,
 }
 
 impl Default for Draft {
@@ -750,6 +753,7 @@ impl Default for Draft {
             custom_colour: None,
             logo: None,
             logo_lost: false,
+            dropped: None,
         }
     }
 }
@@ -986,6 +990,11 @@ impl Draft {
         self.logo_lost
     }
 
+    /// The first saved value the draft did not keep, as (field, value, why), taken from it.
+    pub fn take_dropped(&mut self) -> Option<(String, String, Refusal)> {
+        self.dropped.take()
+    }
+
     /// Whether the logo is a raster image (PNG, JPEG), which prints rasterised (D-07); `false` without a logo.
     pub fn logo_is_raster(&self) -> bool {
         self.logo.as_ref().is_some_and(|l| l.format.is_raster())
@@ -1023,8 +1032,15 @@ impl Draft {
         if let Some(Value::Object(values)) = value.get("values") {
             for (k, v) in values {
                 if let Some(v) = v.as_str() {
-                    // A value that does not pass keeps the default.
-                    let _ = draft.set(k, v);
+                    // A value that does not pass keeps the default; the first of a field is said when the wizard
+                    // opens (the logo has its own words).
+                    if let Err(why) = draft.set(k, v)
+                        && draft.dropped.is_none()
+                        && k != LOGO_FIELD
+                        && field_meta(k).is_some()
+                    {
+                        draft.dropped = Some((k.clone(), v.to_owned(), why));
+                    }
                 }
             }
             // A logo whose file moved or grew is dropped like any value that does not pass, but said.

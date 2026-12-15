@@ -198,6 +198,7 @@ wizard-error-logo = The logo must be a readable SVG, PNG or JPEG file of at most
 wizard-error-logo-size = The logo file is larger than 512 KiB; choose a smaller file (an SVG logo is usually far smaller).
 wizard-error-logo-refused = The logo is not accepted: { $p0 }.
 wizard-notice-logo-gone = The logo file you chose last time could not be read; choose the logo again.
+wizard-notice-saved-dropped = What you typed here last time, { $p0 }, was not kept: { $p1 }
 wizard-logo-raster = { $p0 } (a raster image: it prints rasterised)
 wizard-error-field = That is not a field of the wizard.
 wizard-error-choice = That is not one of the choices.

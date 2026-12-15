@@ -438,10 +438,27 @@ impl Area<State> {
             .draft_path()
             .and_then(|p| std::fs::read_to_string(p).ok())
             .and_then(|t| Draft::from_json(&t));
-        let (draft, step) = saved.unwrap_or_else(|| (Draft::default(), Step::Company));
+        let (mut draft, step) = saved.unwrap_or_else(|| (Draft::default(), Step::Company));
         let lost = draft.logo_lost();
-        let mut wizard = Wizard::new(draft, step);
-        if lost {
+        // A saved value a rule made since refuses (a numbering format): the wizard opens at its field, which shows
+        // it with why it was not kept, as a value typed and refused is shown.
+        let dropped = draft.take_dropped();
+        let at = dropped
+            .as_ref()
+            .and_then(|(field, ..)| crate::wizard::field_meta(field))
+            .map_or(step, |f| f.step);
+        let mut wizard = Wizard::new(draft, at);
+        // The steps up to the one the draft was saved at stay done.
+        if step > at {
+            wizard.furthest = step;
+        }
+        if let Some((field, value, why)) = dropped {
+            let message = strings::format(key!("wizard-notice-saved-dropped"), &[&value, &why.words()]);
+            wizard.error = Some(strings::Kept::said(message));
+            let choice = crate::wizard::field_meta(&field)
+                .is_some_and(|f| matches!(f.kind, crate::wizard::FieldKind::Choice(_)));
+            wizard.refused = (!choice).then_some((field, value));
+        } else if lost {
             wizard.error = Some(strings::keyed(key!("wizard-notice-logo-gone"), Vec::new()).into());
         }
         self.state_mut().onboarding.wizard = Some(wizard);
