@@ -7,9 +7,22 @@ company standard, change it and stop using it. The words in **bold** are the wor
 
 1. On the start page press **New project…**, or press `Ctrl+N` (**File ▸ New project…**). The **New project** dialog
    opens.
-2. Type the project's **Name**. Under it, **Folder** is where the project's folder is made; **Browse…** chooses
-   another one. A folder typed without its whole path, such as `Pumps`, is a folder in your projects folder. The line
-   under the folder says where the project will be. A folder that is not there yet is made with the project.
+2. Say what the job is. Each answer prints in its own cell of the drawings:
+   - **Name** names the project's folder and the window, and is the name on the drawings: the cover prints it large,
+     and the title block in its Object cell. Under it, **Folder** is where the project's folder is made; **Browse…**
+     chooses another one. A folder typed without its whole path, such as `Pumps`, is a folder in your projects folder.
+     The line under the folder says where the project will be. A folder that is not there yet is made with the
+     project.
+
+   Under **The job**, every field may stay empty:
+   - **Job number** prints in the title block's Project cell and under Project Reference on the cover;
+   - **Drawing number** prints in the title block's Drawing cell; until you type one it is the job number, shown in
+     grey;
+   - **Customer** prints on the cover under Company / Customer;
+   - **End user** prints in the title block and on the cover; until you type one it is the customer, shown in grey.
+
+   A field you leave empty keeps what the company standard holds. A job number or drawing number is one line.
+   **Project properties** changes them later, in rows of the same names.
 3. Under **Start from**, choose what the project starts with. Each line says in words what it brings:
    - **Empty project**: one empty page, with the program's frame and title block and its settings.
    - Each of your company standards, with its frame and title block, its check level, its text styles and its sections. The

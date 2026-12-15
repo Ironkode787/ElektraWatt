@@ -564,6 +564,30 @@ fn new_project_dialog_lines(d: &crate::shell::NewProjectDialog, lines: &mut Vec<
         strings::text(key!("new-project-folder")),
         user(&d.folder)
     ));
+    // The job; a follower shows the value it follows, and whose it is.
+    lines.push(format!("  label \"{}\"", strings::text(key!("new-project-job"))));
+    for (word, typed, follows) in [
+        (key!("field-word-project-ref"), &d.reference, None),
+        (
+            key!("field-word-drawing-id"),
+            &d.drawing_id,
+            d.drawing_id_follows()
+                .then_some((&d.reference, key!("new-project-as-job-number"))),
+        ),
+        (key!("choice-customer"), &d.customer, None),
+        (
+            key!("choice-end-user"),
+            &d.end_user,
+            d.end_user_follows()
+                .then_some((&d.customer, key!("new-project-as-customer"))),
+        ),
+    ] {
+        let shown = match follows {
+            Some((followed, whose)) => format!("\"{}\" ({})", user(followed), strings::text(whose)),
+            None => format!("\"{}\"", user(typed)),
+        };
+        lines.push(format!("  field \"{}\": {shown}", strings::text(word)));
+    }
     for (i, line) in d.starts.iter().enumerate() {
         lines.push(format!(
             "  start {}{}{} \"{}\": \"{}\"",

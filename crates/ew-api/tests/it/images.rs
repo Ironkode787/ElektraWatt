@@ -79,7 +79,8 @@ fn a_png_logo_is_embedded_by_the_svg_writer_and_the_pdf_writer() {
     let png = red_png(8, 2);
     set_logo(&mut s, &png);
     let svg = s.export_svg(&cover()).unwrap();
-    assert_eq!((svg.report.images, svg.report.skipped_images), (1, 0));
+    // The cover draws the logo twice: in its title block and in its right half.
+    assert_eq!((svg.report.images, svg.report.skipped_images), (2, 0));
     let page = svg.files[0].text.clone();
     assert!(
         page.contains(&format!(
@@ -89,7 +90,7 @@ fn a_png_logo_is_embedded_by_the_svg_writer_and_the_pdf_writer() {
         "the PNG's bytes embedded"
     );
     let pdf = s.export_pdf(&cover()).unwrap();
-    assert_eq!((pdf.report.images, pdf.report.skipped_images), (1, 0));
+    assert_eq!((pdf.report.images, pdf.report.skipped_images), (2, 0));
     assert_eq!(count(&pdf.bytes, b"/Subtype/Image"), 1, "one image XObject");
     assert_eq!(count(&pdf.bytes, b"/Width 8/Height 2"), 1, "the PNG's size");
     assert!(
@@ -107,7 +108,8 @@ fn a_jpeg_logo_is_printed_on_the_cover_in_the_pdf() {
     let jpeg = red_blue_jpeg();
     set_logo(&mut s, &jpeg);
     let pdf = s.export_pdf(&cover()).unwrap();
-    assert_eq!((pdf.report.images, pdf.report.skipped_images), (1, 0));
+    // The cover draws the logo twice: in its title block and in its right half.
+    assert_eq!((pdf.report.images, pdf.report.skipped_images), (2, 0));
     assert_eq!(count(&pdf.bytes, b"/Subtype/Image"), 1);
     assert_eq!(
         count(&pdf.bytes, b"/Filter/DCTDecode/Width 16/Height 8"),
@@ -116,7 +118,7 @@ fn a_jpeg_logo_is_printed_on_the_cover_in_the_pdf() {
     );
     assert_eq!(count(&pdf.bytes, &jpeg), 1, "the JPEG's own bytes");
     let svg = s.export_svg(&cover()).unwrap();
-    assert_eq!((svg.report.images, svg.report.skipped_images), (1, 0));
+    assert_eq!((svg.report.images, svg.report.skipped_images), (2, 0));
     assert!(svg.files[0].text.contains("data:image/jpeg;base64,"));
     // The same export twice: equal bytes.
     assert_eq!(s.export_pdf(&cover()).unwrap().bytes, pdf.bytes);
@@ -196,10 +198,11 @@ fn a_raster_logo_that_does_not_decode_is_a_page_finding() {
             message
         )]
     );
-    assert_eq!((pdf.report.images, pdf.report.skipped_images), (0, 1));
+    // Drawn twice on the cover (its title block and its right half), skipped twice, found once.
+    assert_eq!((pdf.report.images, pdf.report.skipped_images), (0, 2));
     // The SVG of the same export does not carry the bytes either (the PDF writer's rule), and reports the same finding.
     let svg = s.export_svg(&cover()).unwrap();
-    assert_eq!((svg.report.images, svg.report.skipped_images), (0, 1));
+    assert_eq!((svg.report.images, svg.report.skipped_images), (0, 2));
     assert!(!svg.files[0].text.contains("<image"), "no <image> in the SVG");
     assert!(
         svg.findings

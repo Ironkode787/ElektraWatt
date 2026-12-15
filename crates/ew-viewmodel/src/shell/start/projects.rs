@@ -21,13 +21,14 @@ use ew_api::import::{
     detect_qet_reimport, import_qet_batch, imported_of, migration_counts, reimport_qet_batch,
 };
 use ew_api::{
-    Access, NewProjectKind, OpenError, OpenReport, Origin, ProjectTemplate, ReadOnlyReason, Recovery,
+    Access, NewJob, NewProjectKind, OpenError, OpenReport, Origin, ProjectTemplate, ReadOnlyReason, Recovery,
     SaveError, Session, SessionOptions, StoreOptions,
 };
 use serde_json::{Map, Value};
 
 use super::State;
 use super::dialogs::StartDialog;
+use super::templates::job_param;
 use crate::key;
 use crate::notifications::NoteTone;
 use crate::shell::Frame;
@@ -197,10 +198,12 @@ impl Area<State> {
         }
     }
 
-    /// `file.new {dir?, template?, pages?}`: a new project in the free folder `dir` from `template` (`builtin`, the
-    /// empty project, or a template or project folder; absent, the template used for new projects). A template's
-    /// pages and the devices on them come along only with `pages`. Without `dir` the window opens the New project
-    /// dialog, whose Create gives all three.
+    /// `file.new {dir?, template?, pages?, object?, reference?, drawing_id?, customer?, end_user?}`: a new project in
+    /// the free folder `dir` from `template` (`builtin`, the empty project, or a template or project folder; absent,
+    /// the template used for new projects). A template's pages and the devices on them come along only with `pages`.
+    /// The job's members (doc 07 §2.8) are written into it as it is made; one absent or empty keeps the template's
+    /// value, and a number the frame cannot print (a line break) is refused. Without `dir` the window opens the New
+    /// project dialog, whose Create gives them all.
     pub(crate) fn act_new(&mut self, p: &Map<String, Value>) -> Outcome {
         if self.has_project()
             && let Some(outcome) = self.guard_unsaved("file.new", p)
@@ -208,6 +211,7 @@ impl Area<State> {
             return outcome;
         }
         let template = or_return!(self.template_dir(p));
+        let job = or_return!(job_param(p));
         let dir = match string_param(p, "dir") {
             Err(e) => return e,
             Ok(Some(dir)) => PathBuf::from(dir),
@@ -215,7 +219,7 @@ impl Area<State> {
             Ok(None) => return self.need_path("file.new", Prompt::NewFolder, "dir", p),
         };
         let wire_numbers = p.get("wire_numbers").map(|_| flag(p, "wire_numbers"));
-        let out = self.new_project_in(&dir, template.as_deref(), flag(p, "pages"), wire_numbers);
+        let out = self.new_project_in(&dir, template.as_deref(), flag(p, "pages"), wire_numbers, job);
         // The dialog says why Create failed; it closes once the project is made.
         match (&out, &mut self.dialog) {
             (Outcome::Failed { message }, Some(Dialog::Start(StartDialog::NewProject(d)))) => {
@@ -235,6 +239,7 @@ impl Area<State> {
         template: Option<&Path>,
         pages: bool,
         wire_numbers: Option<bool>,
+        job: NewJob,
     ) -> Outcome {
         if let Some(outcome) = self.require_free_dir(dir) {
             return outcome;
@@ -254,6 +259,7 @@ impl Area<State> {
             .collect();
         let options = SessionOptions {
             wire_numbers,
+            job,
             ..self.session_options()
         };
         match Session::new_project(from, NewProjectKind::Schematic, options) {

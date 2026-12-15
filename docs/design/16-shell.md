@@ -413,12 +413,23 @@ their labels, the two settings with their options, and the privacy line. It prin
 transcript is the same on every machine and day.
 
 **New project** (`file.new`): the name, the folder (the person's projects folder whatever was open last, never a
-tutorial's `Tutorials`; Browse…, and the line saying where the project is made), and
+tutorial's `Tutorials`; Browse…, and the line saying where the project is made), the group **The job** (doc 07
+§2.8), and
 Start from with one radio line per start, each saying in words what it brings (Empty project; each company standard;
 Another project…); the company standard used for new projects is chosen first and carries the status badge "used for new
 projects" (16a §6.16) after its name. Also copy its pages and the devices on them appears where the chosen start
-has pages that hold something, off; Create is `file.new {dir, template, pages}` and is disabled with its reason
-while the name or folder is missing or taken.
+has pages that hold something, off; Create is `file.new {dir, template, pages, object, reference, drawing_id, customer,
+end_user}` and is disabled with its reason while the name or folder is missing or taken.
+
+The group **The job** holds four optional fields in the words of Project properties' rows: Job number, Drawing number,
+Customer and End user; the name is the name on the drawings too. Drawing number follows the job number and End user the
+customer while nothing is typed in them: the field shows the value it follows in grey, with "as the job number" or "as
+the customer" at its right, and Create writes that value; one emptied follows again. One line under the group says
+"These print in the title block of every page and on the cover. Project properties changes them later." A job number or
+drawing number the frame cannot print (a line break) is refused under its field ("A job number is one line.", "A drawing
+number is one line."), and Create waits. By script `file.new` takes the same members, each as given (no member
+follows another there), and refuses a number of two lines in the same words before anything is made; one absent or
+empty keeps the start's value.
 
 **Company standards…** (`templates.*`; the card of the start page and Project ▸ Company standards) is a list dialog (16a
 §6.12) titled Company standards, with one sentence that says what a company standard is. Its list is the choice of what

@@ -150,10 +150,22 @@ tracked reads only (FR-EXT-011).
   and `project.notice`, the company data of the basic project (§2.6). Every labelled cell prints label, one space and
   value (§2.5). It has **no scale cell**: it is QElectroTech's default block. FR-REP-037's scale cell binds
   `page.scale` in a block that has one; a person gives a cell that value in its Shows (§3.9).
-- **Project properties name their rows as these cells**: Project, Drawing, Object, Saved and Author (in
-  Dutch Project, Tekening, Object, Opgeslagen, Getekend), and each row's explanation names the cell that prints it.
-  `project.document_title` prints on the cover frame only, which its row says. The Checker row does not feed
-  "Checked:": that cell is the sign-off and prints the checker who approves the current revision, empty until then.
+- **Project properties name their rows as these cells**: Saved and Author (in Dutch Opgeslagen, Getekend), and each
+  row's explanation names the cell that prints it. The job's rows carry New project's words instead ([07](07-concepts.md)
+  §2.8): Job number, Drawing number and Name on the drawings (Opdrachtnummer, Tekeningnummer, Naam op de tekeningen)
+  for the cells Project, Drawing and Object, which keep their printed labels; their explanations and Title block
+  fields… ("Prints in the cell …") name the cell. `project.document_title` prints on the cover frame only, which its row
+  says. The Checker row does not feed "Checked:": that cell is the sign-off and prints the checker who approves the
+  current revision, empty until then.
+- **The starter cover** (`ew.frame.qet-a4-landscape-cover`, version 1.2.0): the name on the drawings large across the
+  top (`project.object`), the subtitle, the project data box at the left (customer, description, drawing number, job
+  number, end user and address, supply, dates, engineer) and in its right half one centred column: the company's
+  logo (`project.logo`), the company's name under it (`party.panel_builder.name`, which the company standard's
+  Company step sets) and its notice (`project.notice`, wrapped to three lines). A long name shrinks in its cell. A
+  project or a company standard made with an older copy of the cover keeps that copy, embedded as every form is, and
+  prints its right half empty: the shipped forms are embedded when a project or a standard is made and are no item of
+  a library, so Libraries offers no update of them. A company standard the wizard makes, and every new project from the
+  program's own frames, holds this one; a project made from a company standard takes the standard's copy.
 - **`page.description`** resolves to `Page.description_override` if set, else `project.description` ("Conveyor drive
   with a pneumatic clamp" on the sample). An override raises the info finding EW-CORE-023 naming the page
   (FR-REP-036, D-06). `Page.title` is the per-page page description and TOC title (FR-PAG-010); it is not an override.

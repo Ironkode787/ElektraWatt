@@ -330,7 +330,7 @@ pub use labels::{
     LabelError, LabelFile, LabelProfile, LabelScope, LabelWhy, label_column_words, label_set_text,
 };
 pub use new_project::{
-    NewProjectKind, ProjectTemplate, SaveAsBasicError, TemplateSummary, plain_frame, shipped_frames,
+    NewJob, NewProjectKind, ProjectTemplate, SaveAsBasicError, TemplateSummary, plain_frame, shipped_frames,
     template_summary,
 };
 pub use package::{
@@ -429,6 +429,9 @@ pub struct SessionOptions {
     /// Whether a new project's pages print wire numbers (New project's tick, doc 03 §5.1, [`Session::new_project`]):
     /// `None` keeps what a project whose pages are copied holds and starts every other new project without.
     pub wire_numbers: Option<bool>,
+    /// The job's identity New project asks for ([`NewJob`]), written into a new project ([`Session::new_project`]);
+    /// its empty members keep what the basic project holds.
+    pub job: NewJob,
 }
 
 /// How a session's derived values are evaluated (ADR-0002 decisions 2–3, amendment 4).
@@ -457,6 +460,7 @@ impl Default for SessionOptions {
             libraries: None,
             today: None,
             stock: Vec::new(),
+            job: NewJob::default(),
         }
     }
 }

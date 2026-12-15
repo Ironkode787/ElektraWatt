@@ -1252,9 +1252,9 @@ fn the_wizard_writes_the_logo_the_shipped_profile_and_the_report_blocks() {
     ] {
         done(&mut shell, "wizard.set", json!({"field": field, "value": value}));
     }
-    // The preview: the sample's cover with the logo in its title block, drawn as vector paths.
+    // The preview: the sample's cover with the logo in its title block and in its right half, drawn as vector paths.
     let cover = shell.wizard_preview_content().expect("the cover");
-    assert_eq!(vector_logos(&cover), 1, "the logo on the preview's cover");
+    assert_eq!(vector_logos(&cover), 2, "the logo on the preview's cover");
     assert!(
         !page_images(&cover).iter().any(|(_, f)| *f == ImageFormat::Svg),
         "no SVG image item is left for a renderer to skip"
@@ -1277,12 +1277,12 @@ fn the_wizard_writes_the_logo_the_shipped_profile_and_the_report_blocks() {
     assert_eq!(std::fs::read(&asset).unwrap(), LOGO, "the asset holds the file");
     let manifest = std::fs::read_to_string(basic.join("manifest.json")).unwrap();
     assert!(manifest.contains(&format!("assets/{hex}.svg")), "{manifest}");
-    // The title block of folio 1 draws it, as vector paths.
+    // Folio 1, the cover, draws it in its title block and in its right half, as vector paths.
     let folio_1 = render_folio(&basic, "1");
     assert_eq!(
         vector_logos(&folio_1),
-        1,
-        "the logo in the title block of folio 1"
+        2,
+        "the logo in the title block and the right half of folio 1"
     );
     let (session, _) = Session::open_read_only(&basic, VERSION).unwrap();
     let held = session
@@ -1340,7 +1340,11 @@ fn the_wizard_writes_the_logo_the_shipped_profile_and_the_report_blocks() {
         std::fs::read(job.join("assets").join(format!("{hex}.svg"))).unwrap(),
         LOGO
     );
-    assert_eq!(vector_logos(&render_folio(&job, "1")), 1);
+    assert_eq!(
+        vector_logos(&render_folio(&job, "1")),
+        2,
+        "its cover's title block and right half"
+    );
     shell.shutdown();
 }
 

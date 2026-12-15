@@ -14,7 +14,8 @@ use crate::shell::start;
 
 pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     with_params(
-        "dir?:path, template?:path, pages?:bool, wire_numbers?:bool, discard?:bool",
+        "dir?:path, template?:path, pages?:bool, wire_numbers?:bool, object?:text, reference?:text, \
+         drawing_id?:text, customer?:text, end_user?:text, discard?:bool",
         act(
             "file.new",
             Command,

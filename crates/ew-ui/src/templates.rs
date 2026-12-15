@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The New project and Templates dialogs' own content (doc 16 §3.7, doc 16a §6.12), between the dialog frame's body
-//! and its footer. New project: the name, the folder with Browse… and where the project is made, Start from (one line
+//! and its footer. New project: the name, the folder with Browse… and where the project is made, the job (its number,
+//! drawing number, customer and end user, the two followers in grey while untyped), Start from (one line
 //! per start, each with what it brings, the one used for new projects with its badge) and Also copy its pages where
 //! the chosen start has pages. Templates: the choice of what new projects start from, as entry rows with their
 //! actions, and the line after an action. Every control dispatches the action the shell's dialog names.
@@ -38,7 +39,9 @@ fn small(ui: &mut Ui, t: &theme::Tokens, text: &str) {
 }
 
 /// A one-line text field that dispatches `new_project.set {<param>: text}` as it is typed; Enter in it presses
-/// Create (`submit`). `focus`: it takes the keyboard focus.
+/// Create (`submit`). `focus`: it takes the keyboard focus. `follows`: while nothing is typed, the value it follows in
+/// grey and, at its right, whose value that is ("as the job number").
+#[allow(clippy::too_many_arguments)]
 fn text_field(
     ui: &mut Ui,
     value: &str,
@@ -46,17 +49,28 @@ fn text_field(
     width: f32,
     label: egui::Id,
     focus: bool,
+    follows: Option<(&str, &str)>,
     events: &mut Vec<Event>,
 ) -> bool {
     let t = components::tokens(ui);
     let mut text = value.to_owned();
-    let edit = ui
-        .add(
-            TextEdit::singleline(&mut text)
-                .desired_width(width)
-                .min_size(egui::vec2(0.0, t.size_control)),
-        )
-        .labelled_by(label);
+    let mut field = TextEdit::singleline(&mut text)
+        .desired_width(width)
+        .min_size(egui::vec2(0.0, t.size_control));
+    if let Some((followed, _)) = follows {
+        field = field.hint_text(components::styled(followed, &t.type_body, t.text_tertiary));
+    }
+    let edit = ui.add(field).labelled_by(label);
+    if let Some((_, whose)) = follows {
+        let rect = edit.rect;
+        ui.painter().text(
+            egui::pos2(rect.right() - t.space_3, rect.center().y),
+            egui::Align2::RIGHT_CENTER,
+            whose,
+            theme::font(&t.type_small),
+            t.text_tertiary.color32(),
+        );
+    }
     if focus {
         edit.request_focus();
     }
@@ -85,6 +99,7 @@ pub(crate) fn new_project(
             ui.available_width(),
             label,
             just_opened,
+            None,
             events,
         );
     });
@@ -96,7 +111,7 @@ pub(crate) fn new_project(
                 .x
         }) + 2.0 * ui.spacing().button_padding.x;
         let width = (ui.available_width() - button - t.space_3).max(0.0);
-        submit |= text_field(ui, &d.folder, "folder", width, label, false, events);
+        submit |= text_field(ui, &d.folder, "folder", width, label, false, None, events);
         ui.add_space(t.space_3);
         if components::button(ui, Kind::Secondary, browse, None, 0.0).clicked() {
             events.push(Event::Action("new_project.browse", Value::Null));
@@ -110,6 +125,59 @@ pub(crate) fn new_project(
         strings::format(key!("new-project-made-in"), &[&d.target().to_string_lossy()])
     };
     under(ui, &t, t.size_dialog_label + t.space_3, &made_in);
+    // The job: what the title blocks and the cover print. The drawing number follows the job number and the end user
+    // the customer while nothing is typed in them.
+    ui.add_space(t.space_2);
+    ui.label(crate::components::body_strong(
+        &t,
+        strings::text(key!("new-project-job")),
+    ));
+    let problem = d.job_problem();
+    let job = [
+        (key!("field-word-project-ref"), &d.reference, "reference", None),
+        (
+            key!("field-word-drawing-id"),
+            &d.drawing_id,
+            "drawing_id",
+            Some((d.reference.as_str(), key!("new-project-as-job-number"))),
+        ),
+        (key!("choice-customer"), &d.customer, "customer", None),
+        (
+            key!("choice-end-user"),
+            &d.end_user,
+            "end_user",
+            Some((d.customer.as_str(), key!("new-project-as-customer"))),
+        ),
+    ];
+    for (word, value, param, follows) in job {
+        components::form_row(ui, strings::text(word), |ui, label| {
+            let follows = follows
+                .filter(|_| value.trim().is_empty())
+                .map(|(followed, whose)| (followed, strings::text(whose)));
+            submit |= text_field(
+                ui,
+                value,
+                param,
+                ui.available_width(),
+                label,
+                false,
+                follows,
+                events,
+            );
+        });
+        if let Some((_, why)) = problem.as_ref().filter(|(field, _)| *field == param) {
+            ui.horizontal(|ui| {
+                ui.add_space(t.size_dialog_label + t.space_3);
+                ui.add(egui::Label::new(RichText::new(why).color(t.error.color32())).wrap());
+            });
+        }
+    }
+    under(
+        ui,
+        &t,
+        t.size_dialog_label + t.space_3,
+        strings::text(key!("new-project-job-what")),
+    );
     ui.add_space(t.space_2);
     ui.label(crate::components::body_strong(
         &t,
@@ -179,9 +247,11 @@ pub(crate) fn new_project(
     // Why Create cannot run, or why the last Create failed, over Create: a disabled button said it only on hover; else
     // what Create makes besides the project (a folder not there yet). The line keeps its room while there is nothing
     // to say, so the dialog does not move when one appears.
+    // A field of the job says its own refusal under it.
+    let under_field = problem.map(|(_, why)| why);
     let (reason, colour) = match (
         d.error.as_ref().and_then(ew_viewmodel::strings::Kept::words),
-        d.problem(),
+        d.problem().filter(|p| Some(p) != under_field.as_ref()),
     ) {
         (Some(error), _) => (error, t.error),
         (None, Some(problem)) => (problem, t.text_secondary),

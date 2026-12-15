@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: ElektraWatt User Guide\n"
-"POT-Creation-Date: 2026-12-15T20:27:37Z\n"
+"POT-Creation-Date: 2026-12-15T22:27:43Z\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -2670,27 +2670,65 @@ msgid ""
 msgstr ""
 
 #: src/how-to/start-a-project.md:10
-msgid ""
-"Type the project's **Name**. Under it, **Folder** is where the project's "
-"folder is made; **Browse…** chooses another one. A folder typed without its "
-"whole path, such as `Pumps`, is a folder in your projects folder. The line "
-"under the folder says where the project will be. A folder that is not there "
-"yet is made with the project."
+msgid "Say what the job is. Each answer prints in its own cell of the drawings:"
 msgstr ""
 
-#: src/how-to/start-a-project.md:13
+#: src/how-to/start-a-project.md:11
+msgid ""
+"**Name** names the project's folder and the window, and is the name on the "
+"drawings: the cover prints it large, and the title block in its Object cell. "
+"Under it, **Folder** is where the project's folder is made; **Browse…** "
+"chooses another one. A folder typed without its whole path, such as `Pumps`, "
+"is a folder in your projects folder. The line under the folder says where "
+"the project will be. A folder that is not there yet is made with the project."
+msgstr ""
+
+#: src/how-to/start-a-project.md:17
+msgid "Under **The job**, every field may stay empty:"
+msgstr ""
+
+#: src/how-to/start-a-project.md:18
+msgid ""
+"**Job number** prints in the title block's Project cell and under Project "
+"Reference on the cover;"
+msgstr ""
+
+#: src/how-to/start-a-project.md:19
+msgid ""
+"**Drawing number** prints in the title block's Drawing cell; until you type "
+"one it is the job number, shown in grey;"
+msgstr ""
+
+#: src/how-to/start-a-project.md:21
+msgid "**Customer** prints on the cover under Company / Customer;"
+msgstr ""
+
+#: src/how-to/start-a-project.md:22
+msgid ""
+"**End user** prints in the title block and on the cover; until you type one "
+"it is the customer, shown in grey."
+msgstr ""
+
+#: src/how-to/start-a-project.md:24
+msgid ""
+"A field you leave empty keeps what the company standard holds. A job number "
+"or drawing number is one line. **Project properties** changes them later, in "
+"rows of the same names."
+msgstr ""
+
+#: src/how-to/start-a-project.md:26
 msgid ""
 "Under **Start from**, choose what the project starts with. Each line says in "
 "words what it brings:"
 msgstr ""
 
-#: src/how-to/start-a-project.md:14
+#: src/how-to/start-a-project.md:27
 msgid ""
 "**Empty project**: one empty page, with the program's frame and title block "
 "and its settings."
 msgstr ""
 
-#: src/how-to/start-a-project.md:15
+#: src/how-to/start-a-project.md:28
 msgid ""
 "Each of your company standards, with its frame and title block, its check "
 "level, its text styles and its sections. The company standard you use for "
@@ -2698,13 +2736,13 @@ msgid ""
 "dialog opens."
 msgstr ""
 
-#: src/how-to/start-a-project.md:17
+#: src/how-to/start-a-project.md:30
 msgid ""
 "**Another project…**: choose an earlier project to start like it, for "
 "example a standard cabinet."
 msgstr ""
 
-#: src/how-to/start-a-project.md:18
+#: src/how-to/start-a-project.md:31
 msgid ""
 "A company standard or a project that has pages shows the box **Also copy its "
 "pages and the devices on them**. It is off: without it the new project "
@@ -2712,7 +2750,7 @@ msgid ""
 "only when you want those pages, for example to start from a standard cabinet."
 msgstr ""
 
-#: src/how-to/start-a-project.md:21
+#: src/how-to/start-a-project.md:34
 msgid ""
 "Press **Create**. The project is made and opens. While something is missing "
 "or wrong (no name, a file where the folder would go, a drive that is not "
@@ -2720,52 +2758,52 @@ msgid ""
 "what; when the folder is to be made, the line says so."
 msgstr ""
 
-#: src/how-to/start-a-project.md:25
+#: src/how-to/start-a-project.md:38
 msgid "Nothing comes into the new project that the dialog did not name."
 msgstr ""
 
-#: src/how-to/start-a-project.md:27
+#: src/how-to/start-a-project.md:40
 msgid "What a company standard is"
 msgstr ""
 
-#: src/how-to/start-a-project.md:29
+#: src/how-to/start-a-project.md:42
 msgid ""
 "A company standard is a project folder that says how new projects start. It "
 "holds:"
 msgstr ""
 
-#: src/how-to/start-a-project.md:31
+#: src/how-to/start-a-project.md:44
 msgid "the frame and title block, and your company's name and logo in it;"
 msgstr ""
 
-#: src/how-to/start-a-project.md:32
+#: src/how-to/start-a-project.md:45
 msgid "the check level (see [The check level](#the-check-level));"
 msgstr ""
 
-#: src/how-to/start-a-project.md:33
+#: src/how-to/start-a-project.md:46
 msgid ""
 "the text styles, the wire colours and sizes, the numbering and the "
 "cross-reference style;"
 msgstr ""
 
-#: src/how-to/start-a-project.md:34
+#: src/how-to/start-a-project.md:47
 msgid ""
 "the sections and the structure your drawings always have, and the lists and "
 "overviews on their own pages;"
 msgstr ""
 
-#: src/how-to/start-a-project.md:35
+#: src/how-to/start-a-project.md:48
 msgid "the first revision label."
 msgstr ""
 
-#: src/how-to/start-a-project.md:37
+#: src/how-to/start-a-project.md:50
 msgid ""
 "A section's divider page prints once the section holds a page that prints, "
 "so a section you have not drawn in yet adds no page to the print; the Pages "
 "list shows its divider as **not printed**."
 msgstr ""
 
-#: src/how-to/start-a-project.md:40
+#: src/how-to/start-a-project.md:53
 msgid ""
 "A company standard can hold pages and devices too, but a new project takes "
 "them only when you tick **Also copy its pages and the devices on them**. A "
@@ -2773,11 +2811,11 @@ msgid ""
 "the company standard later changes only the projects you make after that."
 msgstr ""
 
-#: src/how-to/start-a-project.md:44
+#: src/how-to/start-a-project.md:57
 msgid "Your company standards"
 msgstr ""
 
-#: src/how-to/start-a-project.md:46
+#: src/how-to/start-a-project.md:59
 msgid ""
 "**Company standards…** on the start page, and in the Project tab under "
 "**Company standards**, lists your company standards under **New projects "
@@ -2789,13 +2827,13 @@ msgid ""
 "the list says what changed. Each row has:"
 msgstr ""
 
-#: src/how-to/start-a-project.md:52
+#: src/how-to/start-a-project.md:65
 msgid ""
 "**Edit**, which closes the dialog and opens the company standard to change "
 "it (see \\[Change a company standard\\](#change-a-company standard))."
 msgstr ""
 
-#: src/how-to/start-a-project.md:53
+#: src/how-to/start-a-project.md:66
 msgid ""
 "**More**, a menu of **Rename**, **Show in folder** and **Remove from the "
 "list**. **Rename** changes the name the list shows and New project offers: "
@@ -2806,7 +2844,7 @@ msgid ""
 "brings it back."
 msgstr ""
 
-#: src/how-to/start-a-project.md:58
+#: src/how-to/start-a-project.md:71
 msgid ""
 "Under the list, **New company standard…** makes a company standard for your "
 "company's drawings with the wizard, and **Add from a folder…** takes a "
@@ -2815,11 +2853,11 @@ msgid ""
 "company standard…**."
 msgstr ""
 
-#: src/how-to/start-a-project.md:62
+#: src/how-to/start-a-project.md:75
 msgid "Set up your company standard"
 msgstr ""
 
-#: src/how-to/start-a-project.md:64
+#: src/how-to/start-a-project.md:77
 msgid ""
 "**New company standard…** opens the wizard. Its steps stand in a list at the "
 "left: the company, the frame and title block, the colour profile, the wire "
@@ -2837,14 +2875,14 @@ msgid ""
 "left off."
 msgstr ""
 
-#: src/how-to/start-a-project.md:72
+#: src/how-to/start-a-project.md:85
 msgid ""
 "A new company standard's texts print readably: no style is lower than 1.2 "
 "mm. Their heights and typefaces are on **Text styles…** in the company "
 "standard (see [Text styles](#text-styles))."
 msgstr ""
 
-#: src/how-to/start-a-project.md:75
+#: src/how-to/start-a-project.md:88
 msgid ""
 "The last step names the company standard and lists your choices. **Name** is "
 "its name in the list and the name of its folder: it starts as your company's "
@@ -2861,42 +2899,42 @@ msgid ""
 "standard** writes it, the check level included."
 msgstr ""
 
-#: src/how-to/start-a-project.md:84
+#: src/how-to/start-a-project.md:97
 msgid "Make a company standard of a project"
 msgstr ""
 
-#: src/how-to/start-a-project.md:86
+#: src/how-to/start-a-project.md:99
 msgid ""
 "When a project is set up the way you like, **Save as company standard…** "
 "(Project tab, **Company standards**) makes the next projects start like it:"
 msgstr ""
 
-#: src/how-to/start-a-project.md:89
+#: src/how-to/start-a-project.md:102
 msgid "Type the company standard's **Name** and the **Folder** it is made in."
 msgstr ""
 
-#: src/how-to/start-a-project.md:90
+#: src/how-to/start-a-project.md:103
 msgid ""
 "**Also keep its pages and their devices** is off: the company standard takes "
 "the project's settings, frames and title blocks, text styles, sections and "
 "structure, and no pages. Tick it to take the pages too."
 msgstr ""
 
-#: src/how-to/start-a-project.md:92
+#: src/how-to/start-a-project.md:105
 msgid ""
 "**New projects start from it** is ticked: the New project dialog then "
 "chooses this company standard first."
 msgstr ""
 
-#: src/how-to/start-a-project.md:93
+#: src/how-to/start-a-project.md:106
 msgid "Press **Save as company standard**. The company standard is in your list."
 msgstr ""
 
-#: src/how-to/start-a-project.md:95
+#: src/how-to/start-a-project.md:108
 msgid "Change a company standard"
 msgstr ""
 
-#: src/how-to/start-a-project.md:97
+#: src/how-to/start-a-project.md:110
 msgid ""
 "Press **Edit** beside the company standard in **Company standards…**, or in "
 "the card **New projects start from** on the start page. The company standard "
@@ -2907,11 +2945,11 @@ msgid ""
 "among the recent projects."
 msgstr ""
 
-#: src/how-to/start-a-project.md:103
+#: src/how-to/start-a-project.md:116
 msgid "Stop using a company standard"
 msgstr ""
 
-#: src/how-to/start-a-project.md:105
+#: src/how-to/start-a-project.md:118
 msgid ""
 "In **Company standards…** choose **No company standard**: new projects start "
 "with the program's own frame, title block and settings unless you choose a "
@@ -2919,11 +2957,11 @@ msgid ""
 "row's **More** also takes it out of the list; the folder stays on the disk."
 msgstr ""
 
-#: src/how-to/start-a-project.md:109
+#: src/how-to/start-a-project.md:122
 msgid "Wire colour and size standard tables"
 msgstr ""
 
-#: src/how-to/start-a-project.md:111
+#: src/how-to/start-a-project.md:124
 msgid ""
 "When you choose a **Colour profile** and a **Size profile** (in the **New "
 "company standard** wizard, or later in **Project ▸ Setup ▸ Project "
@@ -2932,19 +2970,19 @@ msgid ""
 "type the rows by hand:"
 msgstr ""
 
-#: src/how-to/start-a-project.md:115
+#: src/how-to/start-a-project.md:128
 msgid ""
 "**Wire colours**: voltage class, function, potential type and colour "
 "name/code, with the profile's standards line beneath it."
 msgstr ""
 
-#: src/how-to/start-a-project.md:117
+#: src/how-to/start-a-project.md:130
 msgid ""
 "**Wire sizes**: the default cross-sections (in mm²) for **control** and "
 "**mains** circuits, with the standard note below them."
 msgstr ""
 
-#: src/how-to/start-a-project.md:120
+#: src/how-to/start-a-project.md:133
 msgid ""
 "A company standard the wizard makes from this version on, with a colour or "
 "size profile, gives its new projects the tables on a page of their own, page "
@@ -2955,13 +2993,13 @@ msgid ""
 "right-click the cover page and choose **Wire colours and sizes…**):"
 msgstr ""
 
-#: src/how-to/start-a-project.md:126
+#: src/how-to/start-a-project.md:139
 msgid ""
 "**On the cover page**: choose **Cover page** and press **Create**; EW draws "
 "the three formatted tables and note on the front page."
 msgstr ""
 
-#: src/how-to/start-a-project.md:128
+#: src/how-to/start-a-project.md:141
 msgid ""
 "**On a dedicated report page**: choose **Separate report page**, enter the "
 "starting folio number, and press **Create** so the colour and size rows "
@@ -2969,7 +3007,7 @@ msgid ""
 "command line with `ew export report --kind profile_tables`)."
 msgstr ""
 
-#: src/how-to/start-a-project.md:132
+#: src/how-to/start-a-project.md:145
 msgid ""
 "Because the block reads the project's **Colour profile** and **Size "
 "profile**, any change to either profile updates the printed tables "
@@ -2978,11 +3016,11 @@ msgid ""
 "project never adds the tables by itself."
 msgstr ""
 
-#: src/how-to/start-a-project.md:136
+#: src/how-to/start-a-project.md:149
 msgid "Text styles"
 msgstr ""
 
-#: src/how-to/start-a-project.md:138
+#: src/how-to/start-a-project.md:151
 msgid ""
 "Every text on a drawing prints in a text style: device tags in **Device "
 "tag**, wire numbers in **Wire marker**, the number beside a terminal in "
@@ -2992,7 +3030,7 @@ msgid ""
 "the style prints and has:"
 msgstr ""
 
-#: src/how-to/start-a-project.md:143
+#: src/how-to/start-a-project.md:156
 msgid ""
 "**Typeface**: Standard (Noto Sans), Narrow (Noto Sans Condensed), Mono (Noto "
 "Sans Mono, every character equally wide) or Technical drawing (Routed "
@@ -3002,7 +3040,7 @@ msgid ""
 "bold: with it, **B** is off and the style prints regular."
 msgstr ""
 
-#: src/how-to/start-a-project.md:147
+#: src/how-to/start-a-project.md:160
 msgid ""
 "**Height**: the height of a capital letter on paper, in millimetres, as "
 "drawing standards give a text's size. Type a value, or choose one of the "
@@ -3011,17 +3049,17 @@ msgid ""
 "project then warns about it too."
 msgstr ""
 
-#: src/how-to/start-a-project.md:150
+#: src/how-to/start-a-project.md:163
 msgid "**B**: bold."
 msgstr ""
 
-#: src/how-to/start-a-project.md:151
+#: src/how-to/start-a-project.md:164
 msgid ""
 "A sample in the style, in proportion to the others, and **Reset**, which "
 "brings the style back to what a new project has."
 msgstr ""
 
-#: src/how-to/start-a-project.md:154
+#: src/how-to/start-a-project.md:167
 msgid ""
 "Above the styles, **Standard typeface** says what prints the Standard "
 "typeface. **Choose a font file…** takes a TrueType or OpenType file (`.ttf`, "
@@ -3034,7 +3072,7 @@ msgid ""
 "takes it back."
 msgstr ""
 
-#: src/how-to/start-a-project.md:161
+#: src/how-to/start-a-project.md:174
 msgid ""
 "A change shows on the open page at once and is one step of **Undo**. "
 "**Standard sizes** gives every style the height a new project has and keeps "
@@ -3044,7 +3082,7 @@ msgid ""
 "from it."
 msgstr ""
 
-#: src/how-to/start-a-project.md:166
+#: src/how-to/start-a-project.md:179
 msgid ""
 "The warning \"Wire annotation prints 0.94 mm high, too small to read on "
 "paper\" opens **Text styles** at that style when you open it in Messages "
@@ -3052,35 +3090,35 @@ msgid ""
 "step."
 msgstr ""
 
-#: src/how-to/start-a-project.md:169
+#: src/how-to/start-a-project.md:182
 msgid ""
 "A free text has its own **Style** in its Properties, chosen by name, and its "
 "own **Height** for that one text. The Properties of a text or a device also "
 "say which style it prints in, with **Change styles…** beside it."
 msgstr ""
 
-#: src/how-to/start-a-project.md:172
+#: src/how-to/start-a-project.md:185
 msgid "The check level"
 msgstr ""
 
-#: src/how-to/start-a-project.md:174
+#: src/how-to/start-a-project.md:187
 msgid ""
 "Before drawings go out, the program checks them. The check level says how "
 "strict that check is:"
 msgstr ""
 
-#: src/how-to/start-a-project.md:176
+#: src/how-to/start-a-project.md:189
 msgid ""
 "**Pre-delivery**: what must be right before drawings go out, such as an "
 "interruption point without its partner on another page. A few tidiness "
 "checks are left out, such as a structure code with a separator in it."
 msgstr ""
 
-#: src/how-to/start-a-project.md:178
+#: src/how-to/start-a-project.md:191
 msgid "**Full**: every check, the tidiness checks too."
 msgstr ""
 
-#: src/how-to/start-a-project.md:180
+#: src/how-to/start-a-project.md:193
 msgid ""
 "While you draw, the Messages panel shows every check whatever the level. A "
 "project made with an earlier version may have the level **Drafting**: it "
@@ -3088,7 +3126,7 @@ msgid ""
 "Full."
 msgstr ""
 
-#: src/how-to/start-a-project.md:183
+#: src/how-to/start-a-project.md:196
 msgid ""
 "The wizard's step **Reports and checks** sets it for a company standard, and "
 "**Create the company standard** writes it. In a project (or an open company "

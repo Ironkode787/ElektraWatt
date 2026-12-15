@@ -145,6 +145,54 @@ pub fn template_summary(dir: &Path) -> Result<TemplateSummary, OpenError> {
     })
 }
 
+/// A job's identity as New project asks it (doc 07 §2.8), written into the new project as its creation date is: each
+/// member that is `Some` replaces what the basic project holds, `None` keeps it (a standard rarely holds one).
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
+pub struct NewJob {
+    /// The name on the drawings (`master.object_id`): the title block's Object, the cover's large line.
+    pub object: Option<ew_mltext::Ident>,
+    /// The job number (`master.project_ref`): the title block's Project, the cover's Project Reference.
+    pub reference: Option<ew_mltext::Ident>,
+    /// The drawing number (`master.drawing_id`): the title block's Drawing.
+    pub drawing_id: Option<ew_mltext::Ident>,
+    /// The customer's name (the first party of the role customer, added when there is none).
+    pub customer: Option<MlText>,
+    /// The end user's name (the first party of the role end user, added when there is none).
+    pub end_user: Option<MlText>,
+}
+
+impl NewJob {
+    /// Writes the members that are `Some` into `project`.
+    fn write(&self, project: &mut Project) {
+        let master = &mut project.master;
+        for (own, member) in [
+            (&self.object, &mut master.object_id),
+            (&self.reference, &mut master.project_ref),
+            (&self.drawing_id, &mut master.drawing_id),
+        ] {
+            if let Some(v) = own {
+                *member = Some(v.clone());
+            }
+        }
+        for (name, role) in [
+            (&self.customer, ew_schema::PartyRole::Customer),
+            (&self.end_user, ew_schema::PartyRole::EndUser),
+        ] {
+            let Some(name) = name else { continue };
+            match project.parties.iter_mut().find(|p| p.role == role) {
+                Some(party) => party.name = name.clone(),
+                None => project.parties.push(ew_schema::Party {
+                    role,
+                    name: name.clone(),
+                    address: None,
+                    personal_data: false,
+                    extra: Extra::new(),
+                }),
+            }
+        }
+    }
+}
+
 /// What kind of project [`Session::new_project`] makes.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum NewProjectKind {
@@ -402,6 +450,7 @@ impl Session {
         if let Some(today) = options.today {
             project.master.created = Some(today);
         }
+        options.job.write(&mut project);
         let mut model = Model::from_records(project, records, lib).map_err(|error| OpenError::Model {
             error,
             findings: Vec::new(),

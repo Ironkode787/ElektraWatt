@@ -12,7 +12,7 @@ use ew_viewmodel::dialogs::{DialogAnswer, spec};
 use ew_viewmodel::shell::{Dialog, Mode, Outcome, ShellModel};
 use serde_json::json;
 
-use crate::common::{SAMPLE, Tmp, copy_dir, done};
+use crate::common::{SAMPLE, Tmp, copy_dir, done, refused};
 
 fn path(p: &Path) -> String {
     p.to_string_lossy().into_owned()
@@ -481,4 +481,171 @@ fn edit_is_greyed_on_a_company_standard_that_cannot_be_opened() {
     assert_eq!(why.as_deref(), Some("Its folder holds no project"));
     assert_eq!(why, Some(what), "the row's words");
     assert_eq!(edit(&kept).0, None);
+}
+
+/// The value the open Title block fields… form shows for `path`: what the page's frame and title block print in the
+/// cell of that path.
+fn printed(shell: &mut ShellModel, path: &str) -> String {
+    done(shell, "page.title_block", json!({}));
+    let form = crate::common::form(shell);
+    done(shell, "ui.dismiss", json!({}));
+    let field = form.fields.iter().find(|f| f.name == path);
+    field.unwrap_or_else(|| panic!("no cell prints {path}")).value.clone()
+}
+
+/// Design 8: New project asks for the job once, and every answer prints in its cell. The drawing number follows the
+/// job number and the end user the customer while nothing is typed in them; the cover of a project from a company
+/// standard and the title block of a schematic page print each value.
+#[test]
+fn new_project_asks_for_the_job_and_the_drawings_print_it() {
+    let tmp = Tmp::new("templates-job");
+    let mut shell = tmp.empty_shell(Mode::Gui);
+    done(&mut shell, "tools.company_standard", json!({}));
+    done(&mut shell, "wizard.goto", json!({"step": 9}));
+    done(&mut shell, "wizard.finish", json!({"dir": path(&tmp.0.join("company.ew"))}));
+    done(&mut shell, "wizard.cancel", json!({}));
+
+    done(&mut shell, "file.new", json!({}));
+    done(
+        &mut shell,
+        "new_project.set",
+        json!({
+            "name": "Mixer line",
+            "folder": path(&tmp.0),
+            "reference": "2612",
+            "customer": "Example Machines and Mixing Plants of the Northern Region",
+        }),
+    );
+    let text = shell.describe();
+    for line in [
+        "field \"Job number\": \"2612\"",
+        "field \"Drawing number\": \"2612\" (as the job number)",
+        "field \"End user\": \"Example Machines and Mixing Plants of the Northern Region\" (as the customer)",
+    ] {
+        assert!(text.contains(line), "{line}: {text}");
+    }
+    assert_eq!(press_primary(&mut shell), Outcome::Done);
+
+    // The cover, page 1: the name large, the job number, the drawing number, the customer and the end user.
+    done(&mut shell, "page.goto", json!({"folio": "1"}));
+    let customer = "Example Machines and Mixing Plants of the Northern Region";
+    for (path, value) in [
+        ("project.object", "Mixer line"),
+        ("project.reference", "2612"),
+        ("project.drawing_id", "2612"),
+        ("party.customer.name", customer),
+        ("party.end_user.name", customer),
+    ] {
+        assert_eq!(printed(&mut shell, path), value, "the cover's {path}");
+    }
+    // A schematic page's title block: Project, Drawing, End user and Object.
+    done(&mut shell, "page.new", json!({"folio": "5", "type": "multi_line"}));
+    for (path, value) in [
+        ("project.object", "Mixer line"),
+        ("project.reference", "2612"),
+        ("project.drawing_id", "2612"),
+        ("party.end_user.name", customer),
+    ] {
+        assert_eq!(printed(&mut shell, path), value, "the title block's {path}");
+    }
+    shell.shutdown();
+}
+
+/// A follower follows until something is typed in it, and an emptied one follows again (its field shows the value it
+/// follows in grey, which is what Create writes); a job number of two lines waits under its field, and Create with it.
+#[test]
+fn the_followers_follow_until_typed_and_a_number_is_one_line() {
+    let tmp = Tmp::new("templates-job-follow");
+    let mut shell = tmp.empty_shell(Mode::Gui);
+    done(&mut shell, "file.new", json!({}));
+    let set = |shell: &mut ShellModel, params: serde_json::Value| {
+        done(shell, "new_project.set", params);
+        let Some(Dialog::Start(StartDialog::NewProject(d))) = shell.dialog() else {
+            panic!("the dialog")
+        };
+        (d.drawing_id().to_owned(), d.end_user().to_owned(), d.job_problem())
+    };
+    let (drawing, end_user, _) = set(&mut shell, json!({"reference": "2612", "customer": "Example Machines"}));
+    assert_eq!((drawing.as_str(), end_user.as_str()), ("2612", "Example Machines"));
+    let (drawing, end_user, _) = set(&mut shell, json!({"drawing_id": "EL-7", "end_user": "Example Dairy"}));
+    assert_eq!((drawing.as_str(), end_user.as_str()), ("EL-7", "Example Dairy"));
+    let (drawing, end_user, _) = set(&mut shell, json!({"reference": "2613", "customer": "Another Builder"}));
+    assert_eq!((drawing.as_str(), end_user.as_str()), ("EL-7", "Example Dairy"), "typed, they stop following");
+    let (drawing, _, _) = set(&mut shell, json!({"drawing_id": ""}));
+    assert_eq!(drawing, "2613", "emptied, it follows again");
+
+    let (_, _, problem) = set(&mut shell, json!({"reference": "26\n12", "folder": path(&tmp.0), "name": "two"}));
+    assert_eq!(
+        problem,
+        Some(("reference", "A job number is one line.".to_owned()))
+    );
+    let d = shell.dialog().unwrap().clone();
+    assert_eq!(
+        spec(&d, &shell).primary.disabled.as_deref(),
+        Some("A job number is one line."),
+        "Create waits"
+    );
+    let (_, _, problem) = set(&mut shell, json!({"reference": "2612", "drawing_id": "EL\t7"}));
+    assert_eq!(
+        problem,
+        Some(("drawing_id", "A drawing number is one line.".to_owned()))
+    );
+    let (_, _, problem) = set(&mut shell, json!({"drawing_id": "EL-7"}));
+    assert_eq!(problem, None);
+    shell.shutdown();
+}
+
+/// Headless, `file.new` takes the job's members: what is given replaces the template's value, what is left out keeps
+/// it, and a number of two lines is refused in words before anything is made.
+#[test]
+fn file_new_writes_the_job_and_keeps_the_standards_value_where_none_is_given() {
+    let tmp = Tmp::new("templates-job-script");
+    let mut shell = tmp.empty_shell(Mode::Gui);
+    let standard = tmp.0.join("standard.ew");
+    done(
+        &mut shell,
+        "file.new",
+        json!({
+            "dir": path(&tmp.0.join("first")),
+            "template": "builtin",
+            "reference": "STD-1",
+            "customer": "Example Machines",
+            "end_user": "Example Dairy",
+        }),
+    );
+    done(
+        &mut shell,
+        "project.save_as_template",
+        json!({"name": "standard.ew", "folder": path(&tmp.0)}),
+    );
+    done(&mut shell, "file.close", json!({}));
+
+    let refused = refused(
+        &mut shell,
+        "file.new",
+        json!({"dir": path(&tmp.0.join("bad")), "template": path(&standard), "reference": "26\n12"}),
+    );
+    assert_eq!(refused, "new-project-job-number-line");
+    assert!(!tmp.0.join("bad").exists(), "nothing is made");
+
+    let job = tmp.0.join("job");
+    done(
+        &mut shell,
+        "file.new",
+        json!({"dir": path(&job), "template": path(&standard), "object": "Mixer line", "reference": "2612", "customer": ""}),
+    );
+    shell.shutdown();
+    let (session, _) = ew_api::Session::open_read_only(&job, "test").expect("the project");
+    let q = session.query();
+    let project = q.project();
+    let master = &project.master;
+    assert_eq!(master.object_id.as_ref().map(|i| i.as_str()), Some("Mixer line"));
+    assert_eq!(master.project_ref.as_ref().map(|i| i.as_str()), Some("2612"), "typed, it replaces");
+    assert_eq!(master.drawing_id, None, "no follower by script");
+    let name = |role: ew_api::PartyRole| {
+        let parties = project.parties.iter().filter(|p| p.role == role);
+        parties.map(|p| p.name.neutral_or_first().unwrap_or_default().to_owned()).collect::<Vec<_>>()
+    };
+    assert_eq!(name(ew_api::PartyRole::Customer), ["Example Machines"], "left empty, it stays");
+    assert_eq!(name(ew_api::PartyRole::EndUser), ["Example Dairy"]);
 }

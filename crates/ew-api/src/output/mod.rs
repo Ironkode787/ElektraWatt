@@ -911,10 +911,7 @@ pub fn export_dxf_with(
             issues.extend(report.issues);
             undecodable_rasters(&mut list.items, &mut decodes, &mut issues);
         }
-        findings.extend(issues.into_iter().map(|issue| PageFindingAt {
-            folio: entry.folio.clone(),
-            finding: PageFinding::Image(issue),
-        }));
+        findings.extend(image_findings(&entry.folio, issues));
         let attributes = attributes
             .into_iter()
             .map(|(e, lines)| {
@@ -1322,10 +1319,7 @@ pub(crate) fn export_pages_hooked(
     for (mut page, report) in resolved {
         let mut issues = report.issues;
         undecodable_rasters(&mut page.content.items, &mut decodes, &mut issues);
-        findings.extend(issues.into_iter().map(|issue| PageFindingAt {
-            folio: page.label.clone(),
-            finding: PageFinding::Image(issue),
-        }));
+        findings.extend(image_findings(&page.label, issues));
         pages.push(page);
     }
     let labels: Option<Vec<String>> = match options.pages {
@@ -1339,6 +1333,27 @@ pub(crate) fn export_pages_hooked(
         pages,
         findings,
         kinds,
+    })
+}
+
+/// The findings of the images of the page `folio` that are not drawn: one per image and problem, however often the
+/// page draws it (the logo in the title block and in the cover's right half).
+fn image_findings(
+    folio: &str,
+    mut issues: Vec<ew_scene::images::ImageIssue>,
+) -> impl Iterator<Item = PageFindingAt> {
+    let mut seen = Vec::new();
+    issues.retain(|i| {
+        let first = !seen.contains(i);
+        if first {
+            seen.push(i.clone());
+        }
+        first
+    });
+    let folio = folio.to_owned();
+    issues.into_iter().map(move |issue| PageFindingAt {
+        folio: folio.clone(),
+        finding: PageFinding::Image(issue),
     })
 }
 

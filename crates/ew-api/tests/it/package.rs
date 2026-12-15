@@ -638,7 +638,8 @@ fn a_dutch_project_names_its_files_in_dutch() {
 /// Without personal data on a released revision changes nothing but the parties left out (doc 13-package §8.7): the
 /// copy is no edit of the project, so no revision opens in it. Every page and every drawing for drilling read the
 /// released V1.0 and none a draft or a V2.0; the manifest and Contents say V1.0 released; and every member is the same
-/// bytes as the package with personal data (the sample prints no personal party), the manifest aside.
+/// bytes as the package with personal data, the manifest aside, but for the one personal party the sample prints: its
+/// panel builder, on the cover.
 #[test]
 fn without_personal_data_a_release_stays_the_release() {
     let s = released(|_, _| {}, false);
@@ -669,10 +670,26 @@ fn without_personal_data_a_release_stays_the_release() {
         "{contents}"
     );
     assert_eq!(kept.len(), left_out.len());
+    // The sample's panel builder is a personal party, and the cover prints the company's name: that line alone is left
+    // out of the drawings.
+    let personal = "Sample Panel Builder";
+    let lines = |page: &str, without: bool| -> Vec<String> {
+        (page.lines())
+            .filter(|l| !(without && *l == personal))
+            .map(str::to_owned)
+            .collect()
+    };
     for (a, b) in kept.iter().zip(&left_out) {
         assert_eq!(a.name, b.name);
-        if a.name != "manifest.json" {
-            assert!(a.data == b.data, "{} differs", a.name);
+        if a.name == "manifest.json" || a.data == b.data {
+            continue;
+        }
+        assert!(a.name.ends_with(".pdf"), "{} differs", a.name);
+        let (with, without) = (pdf_texts(&a.data), pdf_texts(&b.data));
+        assert!(with.iter().any(|p| p.lines().any(|l| l == personal)), "{}", a.name);
+        assert_eq!(with.len(), without.len(), "{}", a.name);
+        for (p, q) in with.iter().zip(&without) {
+            assert_eq!(lines(p, true), lines(q, false), "{}", a.name);
         }
     }
 }

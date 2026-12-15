@@ -713,3 +713,12 @@ The member is typed as
 copied, because a basic project has no semantic version. A project made from a directory records it
 (`Session::new_project`).
 
+**The job's identity is asked once, at its start.** New project asks the name, the job number, the drawing number,
+the customer and the end user ([16](16-shell.md), New project), and writes them into the new project as it writes its
+creation date, part of the making and no undo step (`NewJob`): the name into `master.object_id` (the title block's
+Object, the cover's large line), the job number into `master.project_ref` (Project, Project Reference), the drawing
+number into `master.drawing_id` (Drawing, Drawing Identification), the customer and the end user as the names of the
+first party of those roles, added where the basic project has none. A field left empty keeps what the basic project
+holds (a standard rarely holds one); a typed one replaces it. Project properties changes them afterwards, in rows of the
+same words.
+

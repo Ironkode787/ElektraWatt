@@ -395,3 +395,60 @@ fn the_cover_prints_the_bound_values_and_a_cell_may_hold_two_placeholders() {
         }
     )));
 }
+
+/// The cover's right half prints the shop: its logo at the top and its name under it, both right of the project data
+/// box and above the title block; a long name and a long notice stay in the half (shrunk or wrapped, never cut).
+#[test]
+fn the_cover_prints_the_shop_in_its_right_half() {
+    let mut b = bindings();
+    b.text(
+        "party.panel_builder.name",
+        "Example Panel Shop and Switchgear Assemblies of the Northern Region",
+    )
+    .unwrap();
+    let cover = cover_frame();
+    let out = lower_form(&cover, Some(&title_block()), &b, bundled(), builtin());
+    // The project data box's right edge, in page coordinates: the right half starts there.
+    let box_right = cover
+        .cells
+        .iter()
+        .filter(|c| c.value.as_deref() == Some("{party.customer.name}"))
+        .map(|c| c.rect.0.max().x)
+        .next()
+        .expect("the customer's cell");
+    let tb_top = ew_scene::forms::title_block_origin(&cover, &title_block()).y;
+    let images: Vec<_> = (out.display_list.items.iter())
+        .filter_map(|i| match &i.kind {
+            ItemKind::Image(img) => Some(img.rect),
+            _ => None,
+        })
+        .collect();
+    assert!(
+        images.iter().any(|r| r.min().x > box_right && r.max().y < tb_top),
+        "no logo in the right half: {images:?}"
+    );
+    let shop: Vec<_> = (out.display_list.items.iter())
+        .filter_map(|i| match &i.kind {
+            ItemKind::Glyphs(r) if r.text.starts_with("Example Panel Shop") => Some(r.origin),
+            _ => None,
+        })
+        .collect();
+    assert!(
+        shop.iter().any(|o| o.x > box_right && o.y < tb_top),
+        "the shop's name is not in the right half: {shop:?}"
+    );
+    // The long name shrinks inside its cell and the notice wraps in its own: neither overflows.
+    let right_half: Vec<usize> = (cover.cells.iter().enumerate())
+        .filter(|(_, c)| c.rect.0.min().x > box_right)
+        .map(|(i, _)| i)
+        .collect();
+    assert_eq!(right_half.len(), 3, "the logo, the name and the notice");
+    assert!(
+        !out.findings.iter().any(|f| matches!(
+            f,
+            FormFinding::Overflow { cell: CellRef { owner: CellOwner::Form, index }, .. } if right_half.contains(index)
+        )),
+        "{:?}",
+        out.findings
+    );
+}

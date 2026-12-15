@@ -155,11 +155,12 @@ fn identities_hash_and_meta() {
         assert_eq!(copy.library_id.as_uuid(), BUILTIN_LIBRARY, "{key}");
         assert_eq!(copy.item_id.as_uuid(), item, "{key}");
         assert_eq!(copy.id, id, "{key}");
-        // The A4 title block took its Dutch labels in 1.1.0 (FT-1874), the cover frame its own in 1.1.0.
-        let version = if [TITLE_BLOCK_KEY, FRAME_COVER_KEY].contains(&key) {
-            "1.1.0"
-        } else {
-            "1.0.0"
+        // The A4 title block took its Dutch labels in 1.1.0 (FT-1874), the cover frame its own in 1.1.0 and the shop
+        // in its right half in 1.2.0.
+        let version = match key {
+            FRAME_COVER_KEY => "1.2.0",
+            TITLE_BLOCK_KEY => "1.1.0",
+            _ => "1.0.0",
         };
         assert_eq!(copy.version, version, "{key}");
         let digest = sha2::Sha256::digest(serde_json::to_string(&copy.item).unwrap().as_bytes());
@@ -538,8 +539,26 @@ fn cover_cells() -> Vec<Value> {
             ));
         }
     }
+    // The right half: the shop's logo, its name (the panel builder's, which the company standard sets) and its notice,
+    // one column centred under the logo; the notice wraps to three lines.
+    for ((value, style), y) in SHOP_CELLS.iter().zip(SHOP_ROWS) {
+        cells.push(cover_cell(SHOP_X, y, None, Some(value), style, "centre"));
+    }
+    if let Some(notice) = cells.last_mut() {
+        notice[ew_scene::forms::EXTRA_MAX_LINES] = json!(3);
+    }
     cells
 }
+
+/// The cover's right half in printed millimetres: one column right of the project data box, and its rows.
+const SHOP_X: (f64, f64) = (128.00, 270.00);
+const SHOP_ROWS: [(f64, f64); 3] = [(52.00, 92.00), (96.00, 108.00), (108.00, 124.00)];
+/// What the right half prints, top down, with its style: the logo, the shop's name, its notice.
+const SHOP_CELLS: [(&str, &str); 3] = [
+    ("{project.logo}", "text.normal"),
+    ("{party.panel_builder.name}", "box.title"),
+    ("{project.notice}", "text.normal"),
+];
 
 /// The cover frame: the QET A4 landscape frame without grid, plus the cover's rules, project data box, title,
 /// subtitle and the cells bound to the project and its parties.
@@ -548,8 +567,8 @@ fn cover_text() -> String {
     let (item, id) = identity(FRAME_COVER_KEY);
     doc["id"] = json!(id.to_string());
     doc["item_id"] = json!(item.to_string());
-    // Its labels took their Dutch in 1.1.0.
-    doc["version"] = json!("1.1.0");
+    // Its labels took their Dutch in 1.1.0, its right half the shop in 1.2.0.
+    doc["version"] = json!("1.2.0");
     doc["graphics"] = Value::Array(cover_graphics());
     doc["cells"] = Value::Array(cover_cells());
     doc["meta"] = json!({
@@ -607,10 +626,19 @@ fn the_cover_cells_are_inside_the_sheet_and_do_not_overlap() {
     }
     let (x0, y0) = (page_nm(mm(BOX.0)), page_nm(mm(BOX.1)));
     let (x1, y1) = (page_nm(mm(BOX.2)), page_nm(mm(BOX.3)));
-    for (n, (min, max)) in rects.iter().enumerate().skip(2) {
+    let shop = rects.len() - SHOP_CELLS.len();
+    for (n, (min, max)) in rects.iter().enumerate().take(shop).skip(2) {
         assert!(
             min.x.0 >= x0 && max.x.0 <= x1 && min.y.0 >= y0 && max.y.0 <= y1,
             "cell {n} leaves the box"
+        );
+    }
+    // The right half's cells stand right of the box, under the rules and inside them.
+    let (rule0, rule1) = (page_nm(mm(RULE_X.0)), page_nm(mm(RULE_X.1)));
+    for (n, (min, max)) in rects.iter().enumerate().skip(shop) {
+        assert!(
+            min.x.0 > x1 && max.x.0 < rule1 && min.x.0 > rule0 && min.y.0 >= y0 && max.y.0 <= y1,
+            "cell {n} leaves the right half"
         );
     }
 }

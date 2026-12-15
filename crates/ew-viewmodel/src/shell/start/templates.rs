@@ -22,7 +22,8 @@
 
 use std::path::{Path, PathBuf};
 
-use ew_api::{AnyCommand, TemplateSummary, template_summary};
+use ew_api::symbols::{Ident, MlText};
+use ew_api::{AnyCommand, NewJob, TemplateSummary, template_summary};
 use serde_json::{Map, Value, json};
 
 use super::State;
@@ -119,6 +120,14 @@ pub struct NewProjectDialog {
     pub name: String,
     /// The folder the project's folder is made in.
     pub folder: String,
+    /// The job: its number as typed (`project.reference`).
+    pub reference: String,
+    /// The drawing number as typed; empty, it follows the job number ([`NewProjectDialog::drawing_id`]).
+    pub drawing_id: String,
+    /// The customer's name as typed.
+    pub customer: String,
+    /// The end user's name as typed; empty, it follows the customer ([`NewProjectDialog::end_user`]).
+    pub end_user: String,
     /// The lines of Start from: the empty project, the templates, Another project….
     pub starts: Vec<StartLine>,
     /// The chosen line.
@@ -227,7 +236,9 @@ impl NewProjectDialog {
 
     /// Why Create cannot run now, in words; `None` when it can.
     pub fn problem(&self) -> Option<String> {
-        self.checked().0
+        self.checked()
+            .0
+            .or_else(|| self.job_problem().map(|(_, why)| why))
     }
 
     /// What Create does beyond the project when it can run: the folder typed is not there yet and is made (as programs
@@ -291,22 +302,113 @@ impl NewProjectDialog {
             .unwrap_or_else(|| self.copies_pages() && self.start().wire_numbers)
     }
 
+    /// Whether the drawing number follows the job number: nothing is typed in it, so its field shows the job number in
+    /// grey and Create writes that.
+    pub fn drawing_id_follows(&self) -> bool {
+        self.drawing_id.trim().is_empty()
+    }
+
+    /// Whether the end user follows the customer, as [`NewProjectDialog::drawing_id_follows`].
+    pub fn end_user_follows(&self) -> bool {
+        self.end_user.trim().is_empty()
+    }
+
+    /// The drawing number Create writes: as typed, else the job number.
+    pub fn drawing_id(&self) -> &str {
+        if self.drawing_id_follows() {
+            &self.reference
+        } else {
+            &self.drawing_id
+        }
+    }
+
+    /// The end user Create writes: as typed, else the customer.
+    pub fn end_user(&self) -> &str {
+        if self.end_user_follows() {
+            &self.customer
+        } else {
+            &self.end_user
+        }
+    }
+
+    /// The field of the job whose value the frame cannot print, as its `new_project.set` member, and why in words;
+    /// Create waits while there is one.
+    pub fn job_problem(&self) -> Option<(&'static str, String)> {
+        [
+            (
+                "reference",
+                self.reference.as_str(),
+                key!("new-project-job-number-line"),
+            ),
+            (
+                "drawing_id",
+                self.drawing_id(),
+                key!("new-project-drawing-number-line"),
+            ),
+        ]
+        .into_iter()
+        .find_map(|(field, text, why)| {
+            job_ident(text, why)
+                .err()
+                .map(|k| (field, strings::text(k).to_owned()))
+        })
+    }
+
     /// The parameters of `file.new` that Create dispatches; the built-in template, which has no folder, as an empty
-    /// `template` (every value of a path parameter is a path, which a session record writes as its last part).
+    /// `template` (every value of a path parameter is a path, which a session record writes as its last part). The
+    /// name is the name on the drawings too; a field of the job left empty is left out, so the standard's value stays.
     pub fn create_params(&self) -> Value {
         let template = self
             .start()
             .dir
             .as_ref()
             .map_or_else(String::new, |d| d.to_string_lossy().into_owned());
-        json!({
+        let mut params = json!({
             "dir": self.target().to_string_lossy(),
             "template": template,
             "pages": self.copies_pages(),
             "wire_numbers": self.wire_numbers(),
             "discard": self.discard,
-        })
+        });
+        for (member, value) in [
+            ("object", self.name.as_str()),
+            ("reference", &self.reference),
+            ("drawing_id", self.drawing_id()),
+            ("customer", &self.customer),
+            ("end_user", self.end_user()),
+        ] {
+            if !value.trim().is_empty() {
+                params[member] = json!(value.trim());
+            }
+        }
+        params
     }
+}
+
+/// A job number, drawing number or name on the drawings as typed, as the identifier the title block prints: `None`
+/// when empty; `why` when the frame cannot print it (a line break or another control character, which an identifier
+/// never holds).
+pub(in crate::shell) fn job_ident(text: &str, why: Key<'static>) -> Result<Option<Ident>, Key<'static>> {
+    let text = text.trim();
+    if text.is_empty() {
+        return Ok(None);
+    }
+    Ident::from_input(text).map(Some).map_err(|_| why)
+}
+
+/// The job's members of `file.new` (doc 07 §2.8): each absent or empty one `None`, so the template's value stays; a
+/// number or a name on the drawings that the frame cannot print is refused in the words its field says.
+pub(in crate::shell) fn job_param(p: &Map<String, Value>) -> Result<NewJob, Outcome> {
+    let text = |name: &str| string_param(p, name).map(|t| t.unwrap_or_default().trim().to_owned());
+    let ident = |name: &str, why: Key<'static>| job_ident(&text(name)?, why).map_err(Outcome::refused);
+    let party = |name: &str| text(name).map(|t| (!t.is_empty()).then(|| MlText::neutral(&t)));
+    Ok(NewJob {
+        object: ident("object", key!("new-project-object-line"))?,
+        reference: ident("reference", key!("new-project-job-number-line"))?,
+        drawing_id: ident("drawing_id", key!("new-project-drawing-number-line"))?,
+        customer: party("customer")?,
+        end_user: party("end_user")?,
+    })
 }
 
 /// One template of the Templates dialog.
@@ -475,6 +577,10 @@ impl Area<State> {
             NewProjectDialog {
                 name,
                 folder,
+                reference: String::new(),
+                drawing_id: String::new(),
+                customer: String::new(),
+                end_user: String::new(),
                 starts,
                 chosen,
                 pages: false,
@@ -508,11 +614,16 @@ impl Area<State> {
         }
     }
 
-    /// `new_project.set {name?, folder?, start?, pages?, wire_numbers?}`: a field of the New project dialog. `start` is
-    /// the line of Start from (1-based); Another project… without a project asks for one.
+    /// `new_project.set {name?, folder?, reference?, drawing_id?, customer?, end_user?, start?, pages?, wire_numbers?}`:
+    /// a field of the New project dialog. `start` is the line of Start from (1-based); Another project… without a
+    /// project asks for one.
     pub(crate) fn act_new_project_set(&mut self, p: &Map<String, Value>) -> Outcome {
         let name = or_return!(string_param(p, "name")).map(str::to_owned);
         let folder = or_return!(string_param(p, "folder")).map(str::to_owned);
+        let reference = or_return!(string_param(p, "reference")).map(str::to_owned);
+        let drawing_id = or_return!(string_param(p, "drawing_id")).map(str::to_owned);
+        let customer = or_return!(string_param(p, "customer")).map(str::to_owned);
+        let end_user = or_return!(string_param(p, "end_user")).map(str::to_owned);
         let pages = match p.get("pages") {
             None => None,
             Some(_) => Some(or_return!(yes_no(p, "pages", false))),
@@ -531,6 +642,16 @@ impl Area<State> {
         }
         if let Some(f) = folder {
             d.folder = f;
+        }
+        for (field, typed) in [
+            (&mut d.reference, reference),
+            (&mut d.drawing_id, drawing_id),
+            (&mut d.customer, customer),
+            (&mut d.end_user, end_user),
+        ] {
+            if let Some(text) = typed {
+                *field = text;
+            }
         }
         if let Some(on) = pages {
             d.pages = on;
