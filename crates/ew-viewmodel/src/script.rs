@@ -733,7 +733,7 @@ fn ghost_json(shell: &Whole) -> String {
                 ),
             ),
         ]),
-        Some(Ghost::Box { outline, cps }) => object(vec![
+        Some(Ghost::Box { outline, cps, .. }) => object(vec![
             member("kind", &Value::from("box")),
             member("outline", &Value::from(outline)),
             member("cps", &Value::from(cps)),

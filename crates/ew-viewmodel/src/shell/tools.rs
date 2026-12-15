@@ -21,7 +21,7 @@
 use std::sync::Arc;
 
 use ew_api::commands::{
-    Command as _, DrawToIp, EndpointParam, ExchangeSymbol, MoveReps, PasteFragment, PlaceBlackBox, PlaceIp,
+    Command as _, DrawStation, DrawToIp, EndpointParam, ExchangeSymbol, MoveReps, PasteFragment, PlaceBlackBox, PlaceIp,
     PlaceSymbol,
 };
 use ew_api::output::Id;
@@ -855,11 +855,23 @@ impl Whole {
         let layout = cmd.name().starts_with("layout.");
         let stale_before = if layout { self.stale_ways() } else { 0 };
         // An earlier toast stays (its Undo expires with this commit); a new toast of key `edit` replaces it.
+        let start = self.revision();
         let out = self.run_commit(cmd);
+        // A card wider than the page goes on: each share after the first on a page of its own after this one, in the
+        // same step (doc 10 §3.6); one that cannot be drawn takes the card back whole and says why.
+        let (out, card_said) = match out {
+            Outcome::Done if !follows.card_pages.is_empty() => {
+                match self.continue_placed_card(any.as_ref(), &follows.card_pages) {
+                    Ok(said) => (Outcome::Done, Some(said)),
+                    Err(message) => {
+                        self.take_back_since(start);
+                        (Outcome::Failed { message }, None)
+                    }
+                }
+            }
+            other => (other, None),
+        };
         let done = out == Outcome::Done;
-        if done && !follows.further_boxes.is_empty() {
-            self.draw_further_boxes(any.as_ref(), &follows.further_boxes);
-        }
         if done && layout {
             self.say_stale_ways(stale_before, None);
         }
@@ -871,8 +883,16 @@ impl Whole {
         if done && follows.wire_errors {
             self.say_wire_errors(&errors_before);
         }
-        if done {
-            self.say_retagged(cmd, any.as_ref(), &follows, &retag, &moved_back);
+        match card_said {
+            // One toast: the card's pages, then the tags its boxes changed, with Undo.
+            Some(said) if done => {
+                let parts: Vec<String> = std::iter::once(said)
+                    .chain(self.retagged_words(cmd.name(), &retag))
+                    .collect();
+                self.notify(parts.join(" "), true);
+            }
+            _ if done => self.say_retagged(cmd, any.as_ref(), &follows, &retag, &moved_back),
+            _ => {}
         }
         // A refused interruption point keeps its ghost where it was and says why.
         let (out, keep_ghost) = match follows.ip {
@@ -928,81 +948,63 @@ impl Whole {
         out
     }
 
-    /// A card's boxes after the first, which the `box.black` `first` just drew (doc 10 §3.6): each a further drawing of
-    /// the function the first made (`box.black` of its function), folded into the first's step, so that one undo takes
-    /// the card whole. One that cannot be drawn ends it: what is drawn stays, and a toast names the pins left undrawn
-    /// and why.
-    fn draw_further_boxes(&mut self, first: Option<&AnyCommand>, boxes: &[Value]) {
-        let Some(Ok(Some(first))) = first.map(|f| f.parse::<PlaceBlackBox>()) else {
-            return;
-        };
-        let before = self.tools.before_commit.clone();
-        self.sync_views();
-        let now = self.canvas().map(|c| Arc::clone(&c.page().tables));
-        let function = now.as_ref().and_then(|now| {
-            now.reps
-                .iter()
-                .find(|r| {
-                    r.black_box.is_some()
-                        && !before
-                            .as_ref()
-                            .is_some_and(|b| b.reps.iter().any(|b| b.id == r.id))
+    /// The card whose first share the command `placed` just drew (a station's card by `plc.draw_station`, a card
+    /// placed from its part by `box.black`) continued on the pages `pages` after the page it was placed on
+    /// ([`Whole::continue_card`], doc 10 §3.6), in the command's step; that page is shown again. The toast's sentence
+    /// of the card's pages, else why it could not go on (the caller takes the card back).
+    fn continue_placed_card(
+        &mut self,
+        placed: Option<&AnyCommand>,
+        pages: &[crate::tools::black_box::SharePage],
+    ) -> Result<String, String> {
+        use crate::shell::card_pages::ShareDraw;
+        let lost = || strings::text(key!("reason-card-first-box-not-found")).to_owned();
+        let placed = placed.ok_or_else(lost)?;
+        let (page, device, draw) = if let Ok(Some(station)) = placed.parse::<DrawStation>() {
+            let device = station.boxes.first().map(|b| b.device.as_uuid()).ok_or_else(lost)?;
+            (station.page.as_uuid(), device, ShareDraw::Station(station.station.as_uuid()))
+        } else if let Ok(Some(first)) = placed.parse::<PlaceBlackBox>() {
+            // The function the box made: the black box new on the page.
+            let before = self.tools.before_commit.clone();
+            self.sync_views();
+            let now = self.canvas().map(|c| Arc::clone(&c.page().tables));
+            let function = now
+                .as_ref()
+                .and_then(|now| {
+                    now.reps
+                        .iter()
+                        .find(|r| {
+                            r.black_box.is_some()
+                                && !before
+                                    .as_ref()
+                                    .is_some_and(|b| b.reps.iter().any(|b| b.id == r.id))
+                        })
+                        .and_then(|r| r.functions.first().copied())
                 })
-                .and_then(|r| r.functions.first().copied())
-        });
-        let Some(function) = function else {
-            self.say_boxes_left(
-                boxes,
-                strings::text(key!("reason-card-first-box-not-found")).to_owned(),
-            );
-            return;
-        };
-        for (k, b) in boxes.iter().enumerate() {
-            let mut params = serde_json::json!({
-                "page": first.page, "symbol": first.symbol, "pos": b["pos"], "box": b["box"],
-                "target": {"existing_function": {"function": function.to_string()}},
-            });
-            if let Some(t) = &first.rep_type {
-                params["rep_type"] = serde_json::json!(t);
-            }
-            let rev = self.revision();
-            let cmd = AnyCommand::named::<PlaceBlackBox>(params);
-            let why = match self.run_commit(&cmd) {
-                Outcome::Done if self.revision() != rev => None,
-                Outcome::Done => Some(strings::text(key!("reason-card-box-changed-nothing")).to_owned()),
-                Outcome::Refused { reason } => Some(strings::render(&reason)),
-                Outcome::Failed { message } => Some(message),
+                .ok_or_else(lost)?;
+            let device = self
+                .project_session()
+                .and_then(|s| s.query().functions().get(Id::from_uuid(function))?.device)
+                .map(|d| d.as_uuid())
+                .ok_or_else(lost)?;
+            let draw = ShareDraw::Function {
+                function,
+                first: Box::new(first.clone()),
             };
-            if let Some(why) = why {
-                self.say_boxes_left(&boxes[k..], why);
-                break;
-            }
-            if let Some(p) = &mut self.project {
-                p.session.fold_last_step();
-            }
-        }
-        self.sync_views();
-    }
-}
-
-impl Frame {
-    /// The toast of a card's boxes `left` that were not drawn ([`Whole::draw_further_boxes`]): how many pins, the
-    /// first and the last by name, and `why`.
-    fn say_boxes_left(&mut self, left: &[Value], why: String) {
-        let pins: Vec<String> = left
-            .iter()
-            .flat_map(|b| b["pins"].as_array().cloned().unwrap_or_default())
-            .filter_map(|p| p.as_str().map(str::to_owned))
-            .collect();
-        let (Some(first), Some(last)) = (pins.first(), pins.last()) else {
-            return;
+            (first.page.as_uuid(), device, draw)
+        } else {
+            return Err(lost());
         };
-        let text = strings::format_counted(
-            crate::count_key!("toast-card-pins-not-drawn"),
-            pins.len(),
-            &[first, last, &why],
-        );
-        self.notify(text, true);
+        let folio = (self.page_rows().iter())
+            .find(|r| r.id == page)
+            .map(|r| r.folio.clone())
+            .ok_or_else(lost)?;
+        let (made, _) = self.continue_card(device, &draw, page, pages)?;
+        let _ = self.dispatch("page.goto", &serde_json::json!({ "folio": folio }));
+        self.sync_views();
+        let mut on = vec![folio];
+        on.extend(made);
+        Ok(self.card_drawn_on(device, &on))
     }
 }
 

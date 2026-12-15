@@ -136,6 +136,11 @@ hint-box-armed = Klik op de eerste hoek van het kader en dan op de tegenoverligg
 hint-box-part-armed = Dit artikel heeft geen eigen symbool en wordt als kader getekend: klik op de eerste hoek en dan op de tegenoverliggende hoek; { $p0 } stopt
 hint-box-place = Klik om te plaatsen; { $p0 } stopt
 place-target-click = { $p0 }: klik om te plaatsen
+hint-card-plan = { $p1 }: { $p2 } hier, { $p3 } op { $p0 ->
+        [one] een nieuwe pagina
+       *[other] { $p0 } nieuwe pagina's
+    } na { $p4 }.
+hint-card-own-box-wide = Het eigen kader is breder dan het tekenvlak van deze pagina: getekend als { $p0 } kaders van { $p1 }.
 hint-box-outline = Klik of { $p0 } op de tegenoverliggende hoek; { $p1 } begint opnieuw
 hint-box-dropped = Klik of { $p0 } op de eerste hoek; nogmaals { $p1 } verlaat het gereedschap
 tool-text = Tekst

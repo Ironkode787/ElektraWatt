@@ -1476,11 +1476,12 @@ pub fn hud(model: &Whole) -> HudModel {
             external,
             connects,
         ),
-        // The count says what it counts ("7 connection points"), never a bare "· 7".
-        Some(Ghost::Box { cps, .. }) => format!(
+        // The count says what it counts ("7 connection points"), never a bare "· 7"; a card wider than the page says
+        // where its shares go instead.
+        Some(Ghost::Box { cps, plan, .. }) => format!(
             "{} \u{b7} {}",
             hint(),
-            strings::format_count(crate::count_key!("count-box-pins"), cps)
+            plan.unwrap_or_else(|| strings::format_count(crate::count_key!("count-box-pins"), cps))
         ),
         Some(Ghost::Text { text, bind, .. }) => {
             let shown = bind.map_or(text, |b| format!("{{{b}}}"));

@@ -133,6 +133,10 @@ pub enum BoxTarget {
 /// A box CP on the page: its function CP index, its point and its direction.
 pub type BoxCpAt = (u16, (i64, i64), Dir);
 
+/// One page of a card's continuation (doc 10 §3.6): each box of its shares with the top-left corner it stands at (page
+/// nm).
+pub type SharePage = Vec<(ew_api::part_box::BoxSteps, (i64, i64))>;
+
 /// The laid-out box: the insertion point (page nm), the outline relative to it and the CPs `(idx, relative point,
 /// direction)`.
 pub type BoxLayout = ((i64, i64), Vec<(i64, i64)>, Vec<(u16, (i64, i64), Dir)>);
@@ -284,8 +288,9 @@ fn column_outline(boxes: &[BoxLayout]) -> Vec<(i64, i64)> {
 const CARD_GAP: i64 = 7_937_500;
 
 /// The boxes `steps` of one card on the page's grid `page_grid`, the first's top-left corner at the grid point nearest
-/// `at`, each a [`CARD_GAP`] under the one before: how a card's boxes stand where it is placed (the Place tool, Draw the
-/// card in one row). `None` when one cannot be laid out.
+/// `at`, each a [`CARD_GAP`] under the one before: how Draw the card in one row stacks a card's shares on its page, where
+/// the card's wires are drawn already (every other path puts each share on a page of its own, doc 10 §3.6). `None` when
+/// one cannot be laid out.
 pub fn card_column(
     steps: &[ew_api::part_box::BoxSteps],
     page_grid: (i64, i64),
@@ -331,8 +336,11 @@ pub struct BlackBoxTool {
     /// Whether a part without a symbol of its own is placed as a device (Place, Insert device, the station view's
     /// Place here), not drawn with the Black box tool: its pins give its box, one click places it.
     drawn_as_box: bool,
-    /// The further boxes of the card the last click put down ([`Self::further_boxes`]), which its commit's step draws.
-    further: Vec<Value>,
+    /// The pages after its first of the card the last click put down ([`Self::further_pages`]), which the host makes
+    /// and draws in its commit's step.
+    further: Vec<SharePage>,
+    /// What a click does with a card wider than the page, in words: the hint pill's ([`Self::card_plan`]).
+    plan: Option<String>,
 }
 
 impl BlackBoxTool {
@@ -349,6 +357,7 @@ impl BlackBoxTool {
             pins: false,
             drawn_as_box: false,
             further: Vec::new(),
+            plan: None,
         }
     }
 
@@ -396,8 +405,8 @@ impl BlackBoxTool {
         self.part_layout().is_some() || (self.drawn_as_box && !self.cps().is_empty())
     }
 
-    /// The boxes one click places at the armed point (a card's every box, each a gap under the one before,
-    /// [`card_column`]; any other target's one), and the cell width of a terminal drawn as its positions. Boxes that
+    /// The boxes one click places at the armed point (a card's first share, [`Self::card_boxes_at`]; any other target's
+    /// one box), and the cell width of a terminal drawn as its positions. Boxes that
     /// would leave the frame's drawing area are moved inside it as one, by whole grid steps, where they fit (a terminal
     /// must not run past the frame's edge, its positions cut off), and laid out afresh there: on a grid whose step is no
     /// whole number of nanometres (the QET grid) the same layout at another corner has its points a nanometre apart, and
@@ -424,16 +433,16 @@ impl BlackBoxTool {
         }
     }
 
-    /// The boxes one click places with the first's top-left corner at the grid point nearest `at` (a card's every box,
-    /// any other target's one), and the cell width of a terminal drawn as its positions.
+    /// The boxes one click places with the first's top-left corner at the grid point nearest `at` (a card's first
+    /// share, any other target's one box), and the cell width of a terminal drawn as its positions.
     fn boxes_at(
         &self,
         cx: &ToolCx<'_>,
         grid: PageGridMap,
         at: (i64, i64),
     ) -> Option<(Vec<BoxLayout>, Option<i64>)> {
-        // A card: its boxes as Draw on a page lays them, its channels in a row.
-        if self.card().is_some() {
+        // A card: its first share as Draw on a page lays it, its channels in a row.
+        if self.card(cx).is_some() {
             return Some((self.card_boxes_at(cx, at)?, None));
         }
         let (one, pitch) = self.box_at(cx, grid, at)?;
@@ -494,25 +503,81 @@ impl BlackBoxTool {
         self
     }
 
-    /// A card's boxes as Draw on a page lays them (doc 10 §3.6), the first's top-left corner at the grid point nearest
-    /// `at`, each in the size its row needs: a row wider than the drawing area split into boxes of as many pins as fit,
-    /// each a gap under the one before ([`card_column`], as Draw the card in one row lays them), so that every pin is
-    /// drawn. `None` for a target that is no card.
+    /// A card's first share as Draw on a page lays it (doc 10 §3.6), its top-left corner at the grid point nearest `at`,
+    /// in the size its row needs; the shares after it go on pages of their own ([`Self::further_pages`]). `None` for a
+    /// target that is no card.
     fn card_boxes_at(&self, cx: &ToolCx<'_>, at: (i64, i64)) -> Option<Vec<BoxLayout>> {
-        let card = self.card()?;
+        let first = self.card_shares(cx)?.into_iter().next()?;
+        Some(vec![card_on_grid(&first, cx.page.tables.grid, at)?])
+    }
+
+    /// The width of the drawing area of the page shown in grid steps: the whole width, not what is left of it right of
+    /// the pointer, so that a card placed near the right edge keeps its channel pins and moves left, as Draw on a page
+    /// lays it.
+    fn room(cx: &ToolCx<'_>) -> i64 {
         let grid = PageGridMap::new(cx.page.tables.grid);
-        // The whole width of the drawing area, not what is left of it right of the pointer: a card placed near the
-        // right edge keeps every channel pin and moves left, as Draw on a page lays it.
-        let room = super::area::drawing_area(cx.page).map_or(i64::MAX / 4, |a| {
+        super::area::drawing_area(cx.page).map_or(i64::MAX / 4, |a| {
             grid.index(a[2]).saturating_sub(grid.index(a[0]))
-        });
-        // The first row's boxes: a card of inputs and outputs gets its inputs', and its outputs' wait in the station
-        // view's To do (doc 10 §3.6).
+        })
+    }
+
+    /// The shares of a card's first row, one a page (doc 10 §3.6): a card of inputs and outputs gets its inputs', and
+    /// its outputs' wait in the station view's To do. `None` for a target that is no card.
+    fn card_shares(&self, cx: &ToolCx<'_>) -> Option<Vec<ew_api::part_box::BoxSteps>> {
+        let card = self.card(cx)?;
         let up = |s: &ew_api::part_box::BoxSteps| s.pins.iter().any(|p| p.1 == ew_api::part_box::Dir4::Up);
-        let boxes = card.boxes(room);
+        let boxes = card.boxes(Self::room(cx));
         let first = boxes.first().map(up)?;
-        let row: Vec<_> = boxes.into_iter().take_while(|s| up(s) == first).collect();
-        card_column(&row, cx.page.tables.grid, at)
+        Some(boxes.into_iter().take_while(|s| up(s) == first).collect())
+    }
+
+    /// The card's shares after its first, each on a page of its own at the place of the first box the click puts down,
+    /// which the host makes after the page shown and draws in the click's step; empty for a card of one share and any
+    /// other target.
+    fn further_pages(&self, cx: &ToolCx<'_>) -> Vec<SharePage> {
+        let (Some(shares), Some((layouts, _))) = (self.card_shares(cx), self.layouts(cx)) else {
+            return Vec::new();
+        };
+        let Some(&(at, ..)) = layouts.first() else {
+            return Vec::new();
+        };
+        shares.into_iter().skip(1).map(|s| vec![(s, at)]).collect()
+    }
+
+    /// What a click does with a card wider than the page shown, in words (doc 10 §3.6): "part WS-DI-32: I2.0–I2.7 here,
+    /// I3.0–I5.7 on 3 new pages after 108.", after the sentence that its own box is too wide where it has one. `None`
+    /// for a card of one share and any other target.
+    fn card_plan(&self, cx: &ToolCx<'_>) -> Option<String> {
+        let card = self.card(cx)?;
+        let shares = self.card_shares(cx)?;
+        let pins = |s: &[ew_api::part_box::BoxSteps]| -> Vec<u16> {
+            s.iter().flat_map(|b| b.pins.iter().map(|p| p.0)).collect()
+        };
+        let (here, rest) = shares.split_first()?;
+        if rest.is_empty() {
+            return None;
+        }
+        let plan = crate::strings::format_counted(
+            crate::count_key!("hint-card-plan"),
+            rest.len(),
+            &[
+                &self.label(),
+                &card.range(&pins(std::slice::from_ref(here))),
+                &card.range(&pins(rest)),
+                &cx.page.tables.folio,
+            ],
+        );
+        Some(match self.part_layout() {
+            Some(_) => {
+                let most = here.pins.iter().filter(|p| p.1 != ew_api::part_box::Dir4::Left).count();
+                let wide = crate::strings::format(
+                    key!("hint-card-own-box-wide"),
+                    &[&shares.len().to_string(), &most.to_string()],
+                );
+                format!("{wide} {plan}")
+            }
+            None => plan,
+        })
     }
 
     /// The armed target.
@@ -534,16 +599,21 @@ impl BlackBoxTool {
         out
     }
 
-    /// The pins by kind of a card target without a device box; `None` for any other target.
-    fn card(&self) -> Option<&ew_api::output::CardPins> {
-        match &self.target {
-            BoxTarget::Part {
-                card, layout: None, ..
+    /// The pins by kind of a card target laid out as a card on the page shown: one without a device box, or one whose
+    /// own box is wider than the page's drawing area (doc 10 §3.6, drawn in shares then); `None` for any other target.
+    fn card(&self, cx: &ToolCx<'_>) -> Option<&ew_api::output::CardPins> {
+        let (BoxTarget::Part { card, layout, .. } | BoxTarget::Station { card, layout, .. }) = &self.target else {
+            return None;
+        };
+        let card = card.as_ref().filter(|c| c.is_card())?;
+        match layout {
+            None => Some(card),
+            Some(own) => {
+                let pins: Vec<u16> = self.cps().iter().map(|c| c.0).collect();
+                let step = PageGridMap::new(cx.page.tables.grid).step().max(1);
+                let w = ew_api::part_box::steps(&pins, self.outputs(), Some(own), step).w;
+                (w > Self::room(cx)).then_some(card)
             }
-            | BoxTarget::Station {
-                card, layout: None, ..
-            } => card.as_ref().filter(|c| c.is_card()),
-            _ => None,
         }
     }
 
@@ -586,8 +656,9 @@ impl BlackBoxTool {
             return None;
         };
         let grid = PageGridMap::new(cx.page.tables.grid);
-        // A card drawn with the Black box tool: its boxes from the rectangle's top-left corner, in the size its row needs.
-        if self.card().is_some() {
+        // A card drawn with the Black box tool: its first share from the rectangle's top-left corner, in the size its row
+        // needs.
+        if self.card(cx).is_some() {
             let corner = (first.0.min(at.0), first.1.min(at.1));
             return self.card_boxes_at(cx, corner);
         }
@@ -601,31 +672,6 @@ impl BlackBoxTool {
             Some(one) => Some(one),
             None => Some((self.current(cx)?, None)),
         }
-    }
-
-    /// The boxes of a card after its first (`{pos, box, pins}` each, `pins` the names of its pins, which the host says
-    /// where a box cannot be drawn), which the host draws in the step of the first, as further drawings of the device
-    /// the first made (`box.black` of its function); empty for a station's device, whose `plc.draw_station` draws them
-    /// all, and for any other target.
-    fn further_boxes(&self, cx: &ToolCx<'_>) -> Vec<Value> {
-        if matches!(self.target, BoxTarget::Station { .. }) {
-            return Vec::new();
-        }
-        let Some((layouts, _)) = self.layouts(cx) else {
-            return Vec::new();
-        };
-        let name = |idx: u16| {
-            self.cps()
-                .iter()
-                .find(|(i, _)| *i == idx)
-                .map_or_else(|| idx.to_string(), |(_, n)| n.clone())
-        };
-        (layouts.iter().skip(1))
-            .map(|(pos, outline, cps)| {
-                let pins: Vec<String> = cps.iter().map(|(i, ..)| name(*i)).collect();
-                json!({ "pos": [pos.0, pos.1], "box": box_json(outline, cps, None), "pins": pins })
-            })
-            .collect()
     }
 
     /// The `box.black` of the current rectangle, or the `bus.place_ports` of a ports target.
@@ -662,7 +708,7 @@ impl BlackBoxTool {
             BoxTarget::Station { .. } => Value::Null,
         };
         let b = box_json(&outline, &cps, pitch);
-        // A station's device: the station draws it, with or without its functions made yet; a card's every box.
+        // A station's device: the station draws it, with or without its functions made yet.
         if let BoxTarget::Station { station, device, .. } = &self.target {
             let boxes: Vec<Value> = (layouts.iter())
                 .map(|(pos, outline, cps)| {
@@ -701,7 +747,7 @@ impl BlackBoxTool {
             && let Some(&(first_pos, ..)) = boxes.first()
         {
             let mut items = Vec::new();
-            // Every box the click puts down: a card's further boxes under its first.
+            // Every box the click puts down (a card's first share; the hint says where the others go).
             for (pos, outline, cps) in &boxes {
                 let mut pts: Vec<(i64, i64)> = outline
                     .iter()
@@ -796,6 +842,7 @@ impl BlackBoxTool {
             State::Armed { .. } => State::Armed { at: Some(p) },
             State::Outline { first, .. } => State::Outline { first, at: p },
         };
+        self.plan = self.card_plan(cx);
         ToolOutput::Transient(self.overlay(cx))
     }
 
@@ -808,7 +855,6 @@ impl BlackBoxTool {
             if let Some((boxes, _)) = self.one_click_boxes(cx).filter(|_| !ports)
                 && let Some(&(pos, ..)) = boxes.first()
             {
-                // A card's boxes are one column: it fits and stands clear as a whole.
                 let outline = column_outline(&boxes);
                 // A box larger than the drawing area says so, with its size.
                 if let Err(refused) = super::area::fit_on_page(cx.page, pos, &outline) {
@@ -819,7 +865,7 @@ impl BlackBoxTool {
                     return ToolOutput::Refused(key!("reason-box-occupied"));
                 }
             }
-            self.further = self.further_boxes(cx);
+            self.further = self.further_pages(cx);
             return match self.command(cx) {
                 Some(cmd) => ToolOutput::Commit(cmd),
                 None => ToolOutput::None,
@@ -833,7 +879,7 @@ impl BlackBoxTool {
             }
             State::Outline { at, .. } => match self.command(cx) {
                 Some(cmd) => {
-                    self.further = self.further_boxes(cx);
+                    self.further = self.further_pages(cx);
                     self.state = State::Armed { at: Some(at) };
                     ToolOutput::Commit(cmd)
                 }
@@ -939,7 +985,7 @@ impl Tool for BlackBoxTool {
             gives_way: self.one_click()
                 || matches!(self.target(), BoxTarget::Ports { target, .. } if target.get("device").is_some())
                 || matches!(self.target(), BoxTarget::Station { .. }),
-            further_boxes: if cmd.name() == PlaceBlackBox::NAME {
+            card_pages: if cmd.name() == PlaceBlackBox::NAME || cmd.name() == DrawStation::NAME {
                 self.further.clone()
             } else {
                 Vec::new()
@@ -983,7 +1029,11 @@ impl Tool for BlackBoxTool {
             BoxTarget::Ports { shape, .. } => shape.sockets.len(),
             _ => self.cps().len(),
         };
-        Some(Ghost::Box { outline, cps })
+        Some(Ghost::Box {
+            outline,
+            cps,
+            plan: self.plan.clone(),
+        })
     }
 
     fn as_any_mut(&mut self) -> Option<&mut dyn std::any::Any> {

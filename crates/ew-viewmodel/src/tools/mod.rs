@@ -356,6 +356,9 @@ pub enum Ghost {
         outline: usize,
         /// The connection points it lays out.
         cps: usize,
+        /// What a click does with a card wider than the page, in words: its first share here, the rest on new pages
+        /// after this one (doc 10 §3.6); `None` for any other box.
+        plan: Option<String>,
     },
     /// The Text tool's or Text edit's free text.
     Text {
@@ -556,9 +559,9 @@ pub struct Follows {
     pub moved: Option<MovedReps>,
     /// Whether the tool gives way to Select after its commit.
     pub gives_way: bool,
-    /// A card's boxes after the first one the command draws (`{pos, box}` each), drawn in the same step as further
-    /// drawings of the function the command made: every pin of a card wider than the drawing area is placed.
-    pub further_boxes: Vec<serde_json::Value>,
+    /// The shares after the first of a card the command draws, each on a page of its own that the host makes after the
+    /// page drawn on and draws in the same step (doc 10 §3.6): every channel of a card wider than the page is placed.
+    pub card_pages: Vec<black_box::SharePage>,
 }
 
 /// A placement's part of [`Follows`].

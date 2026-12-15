@@ -1341,8 +1341,13 @@ fn ghost_lines(model: &Whole, lines: &mut Vec<String>) {
             }
             lines.push(line);
         }
-        Some(crate::tools::Ghost::Box { outline, cps }) => {
-            lines.push(format!("canvas ghost box outline {outline} cps {cps}"));
+        Some(crate::tools::Ghost::Box { outline, cps, plan }) => {
+            let mut line = format!("canvas ghost box outline {outline} cps {cps}");
+            // A card wider than the page: where its shares go.
+            if let Some(plan) = plan {
+                line.push_str(&format!(" plan \"{plan}\""));
+            }
+            lines.push(line);
         }
         // The Supply tool's marks: each pin a mark joins, by the mark's name.
         Some(crate::tools::Ghost::Supply { at_nm, joins }) => {

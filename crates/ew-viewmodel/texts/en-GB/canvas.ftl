@@ -142,6 +142,11 @@ hint-box-armed = Click the box's first corner, then its opposite corner; { $p0 }
 hint-box-part-armed = This part has no symbol of its own and is drawn as a box: click its first corner, then its opposite corner; { $p0 } ends
 hint-box-place = Click to place; { $p0 } ends
 place-target-click = { $p0 }: click to place
+hint-card-plan = { $p1 }: { $p2 } here, { $p3 } on { $p0 ->
+        [one] a new page
+       *[other] { $p0 } new pages
+    } after { $p4 }.
+hint-card-own-box-wide = Its own box is wider than this page's drawing area: drawn as { $p0 } boxes of { $p1 }.
 hint-box-outline = Click or { $p0 } at the opposite corner; { $p1 } starts again
 hint-box-dropped = Click or { $p0 } at the first corner; { $p1 } again leaves the tool
 tool-text = Text

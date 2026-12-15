@@ -9,9 +9,8 @@
 //!
 //! Not here: where a path puts a card's first share (`tools::black_box`, `shell/plc/station/draw.rs`).
 
-use ew_api::commands::{DrawStation, KindName, PlaceBlackBox, SetFields, StationBox};
+use ew_api::commands::{DrawStation, KindName, PlaceBlackBox, PlaceTarget, SetFields, StationBox};
 use ew_api::output::{Id, Uuid};
-use ew_api::part_box::BoxSteps;
 use ew_api::AnyCommand;
 use ew_units::{Nm, Pt2};
 use serde_json::{Value, json};
@@ -19,7 +18,7 @@ use serde_json::{Value, json};
 use crate::shell::{Outcome, Whole};
 use crate::strings;
 use crate::key;
-use crate::tools::black_box::{BoxLayout, card_on_grid};
+use crate::tools::black_box::{BoxLayout, SharePage, card_on_grid};
 
 /// A laid-out box of `device` as `plc.draw_station` takes it, and its bounds `[x0, y0, x1, y1]` (page nm).
 pub(in crate::shell) fn laid_box(device: Uuid, (pos, outline, cps): BoxLayout) -> (StationBox, [i64; 4]) {
@@ -59,20 +58,15 @@ pub(in crate::shell) fn laid_box(device: Uuid, (pos, outline, cps): BoxLayout) -
 pub(in crate::shell) enum ShareDraw {
     /// `plc.draw_station` of the card in its station `0`: a station's card.
     Station(Uuid),
-    /// A further drawing of the card's black-box function (`box.black` of `existing_function`) with the black-box
-    /// symbol `symbol`, of representation type `rep_type`: a card placed from its part, which no station holds yet.
+    /// A further drawing of the card's black-box function (`box.black` of `existing_function`), as `first`, the box the
+    /// person placed, draws it: a card placed from its part, which no station holds yet.
     Function {
         /// The card's black-box function.
         function: Uuid,
-        /// The black-box symbol copy's ID text.
-        symbol: String,
-        /// The representation type of the box the person placed.
-        rep_type: Option<String>,
+        /// The `box.black` that placed the card's first share.
+        first: Box<PlaceBlackBox>,
     },
 }
-
-/// One page of a card's continuation: each box of its shares with the top-left corner it stands at (page nm).
-pub(in crate::shell) type SharePage = Vec<(BoxSteps, (i64, i64))>;
 
 /// The folios `folios` as one run where each follows the one before by one number (`108–111`), else listed.
 pub(in crate::shell) fn folio_run(folios: &[String]) -> String {
@@ -163,28 +157,22 @@ impl Whole {
                     })
                     .map_err(|e| crate::shell::tools::command_error_message(&e, &Value::Null))?
                 }
-                ShareDraw::Function {
-                    function,
-                    symbol,
-                    rep_type,
-                } => {
-                    let Some((pos, outline, cps)) = boxes.into_iter().next() else {
+                ShareDraw::Function { function, first } => {
+                    let Some(laid) = boxes.into_iter().next() else {
                         return Err(strings::text(key!("reason-card-box-changed-nothing")).to_owned());
                     };
-                    let cps: Vec<Value> = cps
-                        .iter()
-                        .map(|(i, p, d)| json!({"idx": i, "pos": [p.0, p.1], "dir": d.word()}))
-                        .collect();
-                    let outline: Vec<Vec<i64>> = outline.iter().map(|p| vec![p.0, p.1]).collect();
-                    let mut params = json!({
-                        "page": made_page.to_string(), "symbol": symbol, "pos": [pos.0, pos.1],
-                        "box": {"outline": outline, "cps": cps},
-                        "target": {"existing_function": {"function": function.to_string()}},
-                    });
-                    if let Some(t) = rep_type {
-                        params["rep_type"] = json!(t);
-                    }
-                    AnyCommand::named::<PlaceBlackBox>(params)
+                    let (laid, _) = laid_box(device, laid);
+                    AnyCommand::of(&PlaceBlackBox {
+                        page: Id::from_uuid(made_page),
+                        pos: laid.pos,
+                        box_: Some(laid.box_),
+                        target: PlaceTarget::ExistingFunction {
+                            function: Id::from_uuid(*function),
+                        },
+                        copies: Vec::new(),
+                        ..(**first).clone()
+                    })
+                    .map_err(|e| crate::shell::tools::command_error_message(&e, &Value::Null))?
                 }
             };
             let rev = self.revision();

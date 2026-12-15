@@ -567,11 +567,12 @@ fn every_part_with_a_place_in_the_cabinet_is_placed_in_its_size() {
     );
 }
 
-/// A card of one's own with more channels than one row of the drawing area takes, placed by the Place tool and by the
-/// Device browser (doc 10 §3.6): every pin is drawn, the row split into boxes one under the other, and one undo takes
-/// the card whole.
+/// A card of one's own with more channels than one row of the drawing area takes, placed by the Place tool, the Device
+/// browser and the Black box tool (doc 10 §3.6): the hint says before the click where its shares go; the click puts
+/// the first share of eight channels there, and each further share on a new page of its own after this one, at the
+/// same place; every pin is drawn, and one undo takes the card and its pages whole.
 #[test]
-fn a_card_wider_than_a_row_is_placed_with_every_pin() {
+fn a_card_wider_than_a_row_continues_on_pages_of_its_own() {
     let tmp = Tmp::new("parts-placed-wide-card");
     let mut s = project(&tmp);
     done(&mut s, "parts.new", json!({"start": "module"}));
@@ -589,24 +590,100 @@ fn a_card_wider_than_a_row_is_placed_with_every_pin() {
     pins.sort();
     done(&mut s, "parts.save", json!({}));
     done(&mut s, "parts.back", json!({}));
-    for (i, way) in ["the Place tool", "the Device browser"].into_iter().enumerate() {
-        let folio = (101 + i).to_string();
+    let folios = |s: &ShellModel| -> Vec<String> { s.page_rows().iter().map(|r| r.folio.clone()).collect() };
+    for (i, way) in ["the Place tool", "the Device browser", "the Black box tool"]
+        .into_iter()
+        .enumerate()
+    {
+        let folio = (110 + 10 * i).to_string();
         done(
             &mut s,
             "page.new",
             json!({"folio": folio, "type": "multi_line", "title": "Control"}),
         );
         done(&mut s, "page.goto", json!({"folio": folio}));
-        let before = reps(&s);
-        place(&mut s, way, "WIDE-1", (10, 8), false).unwrap_or_else(|why| panic!("{way}: {why}"));
-        let (laid, drawn) = laid_pins(&s, &before);
-        assert!(laid.len() > 1, "{way}: the row split into boxes: {laid:?}");
+        let (pages, before) = (folios(&s), reps(&s));
+        // The hint before the click: the first share here, the rest on three new pages after this one.
+        let hint = if way == "the Black box tool" {
+            done(&mut s, "tool.black_box", json!({"part": "WIDE-1", "template": 0}));
+            let p = grid_point(&s, (10, 8));
+            cursor(&mut s, p);
+            let hint = ew_viewmodel::command_bar::hud(&s).prompt;
+            done(&mut s, "canvas.activate", json!({}));
+            let p = grid_point(&s, (26, 18));
+            cursor(&mut s, p);
+            done(&mut s, "canvas.activate", json!({}));
+            done(&mut s, "tool.select", json!({}));
+            hint
+        } else {
+            place(&mut s, way, "WIDE-1", (10, 8), false).unwrap_or_else(|why| panic!("{way}: {why}"));
+            String::new()
+        };
+        if way == "the Black box tool" {
+            assert!(
+                hint.contains(" here, ") && hint.contains(&format!("on 3 new pages after {folio}.")),
+                "{way}: the hint names the pages: {hint}"
+            );
+        }
+        let (laid, mut drawn) = laid_pins(&s, &before);
+        assert_eq!(laid.len(), 1, "{way}: one box on the page placed on: {laid:?}");
+        let at = |s: &ShellModel, rep: &str| {
+            (tables(s).reps.iter())
+                .find(|r| r.id.to_string() == rep)
+                .map(|r| r.pos)
+        };
+        let here = at(&s, &laid[0]);
+        let made: Vec<String> = folios(&s).into_iter().filter(|f| !pages.contains(f)).collect();
+        assert_eq!(made.len(), 3, "{way}: a page for each further share: {made:?}");
+        for f in &made {
+            done(&mut s, "page.goto", json!({"folio": f}));
+            let (boxes, more) = laid_pins(&s, &[]);
+            assert_eq!(boxes.len(), 1, "{way}: one share on {f}");
+            assert_eq!(at(&s, &boxes[0]), here, "{way}: at the first share's place on {f}");
+            drawn.extend(more);
+        }
+        drawn.sort();
+        drawn.dedup();
         assert_eq!(drawn, pins, "{way}: every pin drawn");
-        let placed = reps(&s);
+        done(&mut s, "page.goto", json!({"folio": folio}));
         done(&mut s, "edit.undo", json!({}));
         assert_eq!(reps(&s), before, "{way}: one undo takes the card whole");
-        done(&mut s, "edit.redo", json!({}));
-        assert_eq!(reps(&s), placed, "{way}: one redo brings every box back");
-        assert_eq!(laid_pins(&s, &before).1, pins, "{way}: every pin drawn again");
+        assert_eq!(folios(&s), pages, "{way}: and its pages");
     }
+}
+
+/// The Place tool's hint pill over a page names where a card wider than the page goes before the click (doc 10 §3.6):
+/// its first share here, the rest on new pages after this one.
+#[test]
+fn the_place_tools_hint_says_where_a_wide_cards_shares_go() {
+    let tmp = Tmp::new("parts-placed-wide-card-hint");
+    let mut s = project(&tmp);
+    done(&mut s, "parts.new", json!({"start": "module"}));
+    for (f, v) in [
+        ("manufacturer", "Walk"),
+        ("part_number", "WIDE-16"),
+        ("plc.l_plus", "L+"),
+        ("plc.m", "M"),
+        ("plc.kind", "do"),
+        ("plc.count", "16"),
+    ] {
+        field(&mut s, f, v);
+    }
+    done(&mut s, "parts.save", json!({}));
+    done(&mut s, "parts.back", json!({}));
+    done(
+        &mut s,
+        "page.new",
+        json!({"folio": "104", "type": "multi_line", "title": "Control"}),
+    );
+    done(&mut s, "page.goto", json!({"folio": "104"}));
+    done(&mut s, "tool.place", json!({}));
+    done(&mut s, "place.pick", json!({"part": "WIDE-16"}));
+    let p = grid_point(&s, (10, 8));
+    cursor(&mut s, p);
+    let hint = ew_viewmodel::command_bar::hud(&s).prompt;
+    assert!(
+        hint.contains(" here, ") && hint.contains("on a new page after 104."),
+        "{hint}"
+    );
 }
