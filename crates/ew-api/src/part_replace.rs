@@ -563,10 +563,14 @@ fn layout_changes(
     }
     if !moved.is_empty() {
         let by = moved.iter().map(|(_, b)| b.abs()).max().unwrap_or(0);
-        let tags: Vec<String> = moved
-            .iter()
-            .map(|(d, _)| ew_derive::short_tag(before, *d))
-            .collect();
+        // A device is named once, however many placements of its own move (its added parts' beside its own).
+        let mut tags: Vec<String> = Vec::new();
+        for (d, _) in &moved {
+            let tag = ew_derive::short_tag(before, *d);
+            if !tags.contains(&tag) {
+                tags.push(tag);
+            }
+        }
         out.push(text!(
             "replace-moves",
             tags.join(", "),

@@ -69,8 +69,8 @@ impl Audit {
     }
 
     /// The sentence of what moves among `layout` ("-X1021, -102Q1 move up to 18 mm along their rail, to make room")
-    /// names the items the command moved (`moved`, kept for the case), each as often as a placement of its own moved,
-    /// and its distance is the largest of their moves; no such sentence where none moved.
+    /// names the items the command moved (`moved`, kept for the case), each once however many placements of its own
+    /// moved, and its distance is the largest of their moves; no such sentence where none moved.
     fn says_who_moves(&mut self, layout: &[ew_api::Text], moved: Vec<(String, i128)>) {
         let arg = |t: &ew_api::Text, i: usize| match t.args().get(i) {
             Some(ew_api::TextArg::Plain(p)) => p.clone(),
@@ -81,10 +81,10 @@ impl Audit {
             .map(|t| (arg(t, 0), arg(t, 1)));
         let did = (!moved.is_empty()).then(|| {
             let far = moved.iter().map(|(_, b)| b.abs()).max().unwrap_or(0);
-            (
-                moved.iter().map(|(t, _)| t.clone()).collect::<Vec<_>>(),
-                ew_derive::mm_exact(far),
-            )
+            // `moved` is in the order of the tags: a device's placements stand together.
+            let mut tags: Vec<String> = moved.iter().map(|(t, _)| t.clone()).collect();
+            tags.dedup();
+            (tags, ew_derive::mm_exact(far))
         });
         // The distance is written in millimetres with the project's decimal mark.
         let read = said.as_ref().map(|(tags, by)| {
@@ -1739,6 +1739,59 @@ fn an_added_part_made_wider_says_what_moves_on_its_rail() {
         ));
     }
     verdict(audits);
+}
+
+/// The test rail's three strips ([`common::strips_on_a_test_rail`]) with -102F1 after them, at 170 mm (its footprint
+/// 161 to 179 mm), and a part added to it (a copy of its breaker) placed by itself beside it, at 190 mm; then the
+/// terminals made wider by Update library (10 mm): the strips grow and push both of -102F1's placements, and the
+/// sentence of what moves names -102F1 once. It named it once for each placement.
+#[test]
+fn a_device_pushed_with_its_added_part_is_named_once() {
+    let (mut s, rail) = common::strips_on_a_test_rail();
+    let (own, doc) = own_part(&s, "EW-GEN-MCB-1", "OWN-ADDED", |_| {});
+    embed(&mut s, vec![doc]);
+    let f1 = device(&s, "-102F1");
+    let placement = common::placement_of(&s, "-102F1");
+    common::run_cmd(
+        &mut s,
+        "layout.move",
+        json!({"placement": placement, "carrier": {"carrier": rail}, "pose": common::rail_at(1700)}),
+    );
+    let mut uses = serde_json::to_value(&s.query().devices().get(Id::from_uuid(f1)).expect("-102F1").parts)
+        .expect("its uses");
+    uses.as_array_mut()
+        .expect("a list")
+        .push(json!({"part": {"copy": own.to_string()}, "qty": "1", "added": 1}));
+    common::run_cmd(
+        &mut s,
+        "fields.set",
+        json!({"kind": "device", "targets": [f1.to_string()], "path": "parts", "value": uses}),
+    );
+    common::run_cmd(
+        &mut s,
+        "layout.place",
+        json!({"device": f1.to_string(), "part": own.to_string(), "added": 1,
+            "carrier": {"carrier": rail.as_uuid().to_string()}, "pose": common::rail_at(1900), "mode": "free"}),
+    );
+    let doc = next_version(&s, "EW-GEN-TRM-1", |d| d["mech"]["width"] = json!(10_000_000));
+    let plan = s.update_from_documents(&[doc], &[]).expect("a plan");
+    let said: Vec<String> = (plan.cabinet.iter())
+        .filter(|t| t.key() == "replace-moves")
+        .map(|t| t.english())
+        .collect();
+    let a = audit_part_change(
+        &mut s,
+        "Update library",
+        "terminals wider, a device and its added part pushed",
+        &part_change!(plan, Some(plan.derived.clone())),
+    );
+    assert!(
+        a.moved.iter().filter(|(t, _)| t == "-102F1").count() == 2
+            && said.iter().all(|t| t.matches("-102F1").count() == 1),
+        "{said:?}: {:?}",
+        a.moved
+    );
+    verdict(vec![a]);
 }
 
 /// The sizes of the sample's cabinet -UC1's surfaces, by kind, as they are stored.
