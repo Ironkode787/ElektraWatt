@@ -12,7 +12,7 @@ use std::collections::BTreeSet;
 use ew_commands::commands::{AssignPart, OnRail};
 use ew_derive::layout::{CabinetWire, Quarter, RailOccupancy, RouteStatus, cabinet_wires, route_status};
 use ew_ids::Id;
-use ew_schema::{CarrierRef, Connection, Device, Enclosure, LayoutSpace, MountingSurface, Placement};
+use ew_schema::{CarrierRef, Connection, Device, Enclosure, Kind, LayoutSpace, MountingSurface, Placement};
 
 use crate::part_offers::{PartPick, PartTarget};
 use crate::{AnyCommand, Session};
@@ -75,8 +75,10 @@ pub struct ReplacePlan {
     /// [`ReplacePlan::leaving`]: what moves by how much, what leaves its rail, a face's placement that keeps its corner.
     pub layout: Vec<crate::Text>,
     /// Where the rail cannot make room, by how much the part is wider and why, one sentence per device: what the rail
-    /// has free after it, or the locked item in the way (the command's own notice). A fault the layout check then
-    /// reports (EW-LAY-010, EW-LAY-006), so the dialog marks it.
+    /// has free after it, or the locked item in the way (the command's own notice); then each overlap and each thing
+    /// past its rail's end that the layout check reports after the change and not before ([`layout_faults`]: also
+    /// where nothing is pushed, a device turned on its rail that grows over its neighbour, a strip that grows past its
+    /// rail's end). Faults the layout check then reports (EW-LAY-010, EW-LAY-006), so the dialog marks them.
     pub rail: Vec<crate::Text>,
     /// Whether making room moves other items on the rail: the dialog then offers to take the device off its rail
     /// instead.
@@ -487,7 +489,8 @@ type LayoutChanges = (
 /// among them where they are pushed, never for growing where they stand); each device of theirs whose placement leaves
 /// its rail or its face; those in words, the distance the largest of the moves named,
 /// with a placement on a face itself (a door, a side) that keeps its place said by the face; and where the rail cannot
-/// make room (the command's own notices), when it is never "nothing moves". A terminal stands on the plate through its
+/// make room (the command's own notices) or the change leaves an overlap or a thing past its rail's end
+/// ([`layout_faults`]), when it is never "nothing moves". A terminal stands on the plate through its
 /// strip: the placement of its strip is its place, so the others on that rail are those it moves.
 fn layout_changes(
     before: &ew_derive::Q,
@@ -578,15 +581,88 @@ fn layout_changes(
             format!("{} mm", crate::output::layout_edit::mm_text(before, by))
         ));
     }
-    let rail: Vec<crate::Text> = (notices.iter())
+    let mut rail: Vec<crate::Text> = (notices.iter())
         .filter(|n| n.key().starts_with(RAIL_NOTICE))
         .cloned()
         .collect();
-    // Where the rail cannot make room, the device itself overlaps or passes its end: never "nothing moves".
+    rail.extend(layout_faults(before, after, &homes));
+    // Where the rail cannot make room, or a thing that grew where it stands overlaps another or passes its rail's
+    // end: never "nothing moves".
     if out.is_empty() && rail.is_empty() {
         out.push(text!("replace-layout-same"));
     }
     (moved, leaving, out, rail)
+}
+
+/// The overlaps and the things past their rail's end that the change leaves: the findings of the layout check's rules
+/// for them (EW-LAY-006, EW-LAY-010) on the model `after` that the model `before` does not have, in the dialog's
+/// words. The rules' own findings are read ([`ew_checks::CheckOf`]), so what is said is what the next check reports,
+/// whatever grew and however it stands: a device pushed past its rail's end, one that grows where it stands because
+/// it is turned or its size was not known, an added part's own placement, a strip whose terminals grow, a part on a
+/// plate or a door that keeps its corner. Two devices that overlap ("-102F1 overlaps -X1021", one of `homes` first)
+/// and a thing past its rail's end, itself, its clip point or a strip's end bracket ("-X1031 stands past the end of
+/// rail 3"), are each said once. Any other new finding of the two rules (an end bracket over its neighbour, a thing
+/// outside its plate, a duct, the closed door) names its thing as the check does ("The check then reports
+/// +CAB-X1031"), unless a sentence before it names every device it is about: nothing the check then reports goes
+/// unnamed.
+fn layout_faults(before: &ew_derive::Q, after: &ew_derive::Q, homes: &[Id<Device>]) -> Vec<crate::Text> {
+    use ew_checks::rules::layout::{CARRIER_INCOMPATIBLE, COLLISION};
+    let new: Vec<ew_checks::Finding> = [&COLLISION, &CARRIER_INCOMPATIBLE]
+        .into_iter()
+        .flat_map(|rule| {
+            let key = (rule.id, ew_checks::Scope::Project);
+            let was = before.get::<ew_checks::CheckOf>(key);
+            let now = after.get::<ew_checks::CheckOf>(key);
+            (now.iter().filter(|f| !was.contains(f)).cloned()).collect::<Vec<_>>()
+        })
+        .collect();
+    let tag = |d: &Id<Device>| ew_derive::short_tag(after, *d);
+    let mut out: Vec<crate::Text> = Vec::new();
+    let mut named: Vec<Id<Device>> = Vec::new();
+    let mut rest: Vec<(Vec<Id<Device>>, crate::TextArg)> = Vec::new();
+    for f in &new {
+        let form = f.text.named().iter().find_map(|(name, value)| match value {
+            crate::TextArg::Plain(form) if *name == "form" => Some(form.as_str()),
+            _ => None,
+        });
+        let of = |kind: Kind| (f.targets.iter()).filter(move |t| t.kind == kind).map(|t| t.id);
+        let mut devices: Vec<Id<Device>> = of(Kind::Device).map(|id| id.cast()).collect();
+        // The thing that changed is named first.
+        devices.sort_by_key(|d| !homes.contains(d));
+        // The rail of the finding's placement, by its label in a sentence ("rail 3").
+        let rail = || {
+            let placement = of(Kind::Placement).next()?;
+            let CarrierRef::Carrier(c) = after.table::<Placement>().get(placement.cast())?.carrier else {
+                return None;
+            };
+            ew_derive::layout::carrier_label(after, c).map(ew_derive::text::carrier_in_sentence)
+        };
+        let said = match (form, devices.as_slice()) {
+            (Some("placements"), [a, b]) => Some(text!("replace-overlaps", tag(a), tag(b))),
+            (Some("overflow" | "off_rail" | "bracket_outside"), [a]) => {
+                rail().map(|rail| text!("replace-past-end", tag(a), rail))
+            }
+            _ => None,
+        };
+        match said {
+            Some(said) => {
+                named.extend(&devices);
+                if !out.contains(&said) {
+                    out.push(said);
+                }
+            }
+            None => rest.push((devices, f.subject.clone())),
+        }
+    }
+    for (devices, subject) in rest {
+        if devices.is_empty() || devices.iter().any(|d| !named.contains(d)) {
+            let said = text!("replace-check-reports", subject);
+            if !out.contains(&said) {
+                out.push(said);
+            }
+        }
+    }
+    out
 }
 
 /// How far the placement `id` moved along its rail from `before` (`was`) to `after` (`now`), in nanometres: the change

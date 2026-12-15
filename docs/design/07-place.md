@@ -316,7 +316,8 @@ and a fourth after the first where a size or a mounting changes:
   out;
 - **On the layout:** as Replace says it (§5.11): what moves on the rails of the devices that use it, as their main
   part or as an added part placed by itself (a terminal's strip among them, which grows by it) and by how much, what
-  leaves its place, and, marked, where the rail cannot make room. The devices follow as a replaced part's do (doc 12 §3.5), whether the part changed by Save or by Update;
+  leaves its place, and, marked, where the rail cannot make room and each overlap or thing past its rail's end that
+  the change leaves, for which Save asks also where nothing moves. The devices follow as a replaced part's do (doc 12 §3.5), whether the part changed by Save or by Update;
   a cabinet whose plate's part gets other sizes stays as it is, which it says ("-UC1 stays as it is: a cabinet keeps
   the sizes it was set with. Change its cabinet… gives it what its part gives now"); of a cabinet whose own part does,
   the outline and what is measured by it follow the part while its plate, doors and walls keep their sizes, which it
@@ -718,7 +719,15 @@ recently used parts are scopes beside All, In this project and My parts.
    device under Unplaced devices. A part the rail does not take at all leaves it, and the line says so; where it
    does not fit its place the line is to say by how much and why ("It is 72 mm wider, and rail 1 has 61 mm free
    after -102F1"; "-103Q1 is locked"), with the warning mark the wires' line carries, as the layout check then
-   reports it. A part that mounts another way (a part for a
+   reports it. **An overlap or a thing past its rail's end that the change leaves is named, whether or not anything
+   moves,** under the same mark, and the line never says that nothing moves over a layout the check then faults: a
+   device turned on its rail, or of a size not known before, is not pushed and grows over its neighbour ("-102F1
+   overlaps -X1031"); a strip whose terminals get wider, or an item that is pushed, passes its rail's end ("-X1031
+   stands past the end of rail 3"). These lines are the layout check's own findings on the preview the command makes
+   (EW-LAY-006 and EW-LAY-010: those it has after the change and not before), so they are what the next check
+   reports, however the thing stands; a finding neither sentence fits names its thing ("The check then reports
+   +CAB-X1031") unless a line already names it. Nothing new is moved for them.
+   A part that mounts another way (a part for a
    cut-out where a rail part stood) leaves its place and waits in Unplaced devices, and the line says where it
    goes. On a plate or in a door the part keeps its corner, and an overlap is named with its neighbour before it is
    made. No Replace leaves a placement that names a part its device no longer has.

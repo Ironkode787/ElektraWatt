@@ -50,6 +50,8 @@ struct Audit {
     unchecked: Vec<String>,
     /// What the command moved on the layout ([`Seen::moved`]), for a case that expects who moves and who only grows.
     moved: Vec<(String, i128)>,
+    /// The overlaps and the things past their rail's end the preview said, in English, for a case that expects them.
+    faults: Vec<String>,
 }
 
 impl Audit {
@@ -60,7 +62,34 @@ impl Audit {
             wrong: Vec::new(),
             unchecked: Vec::new(),
             moved: Vec::new(),
+            faults: Vec::new(),
         }
+    }
+
+    /// The overlaps and the things past their rail's end among `rail` (the lines that are not the command's notices
+    /// of why a rail cannot make room) are those the check finds after the command and did not before: the devices
+    /// of each new finding of [`FAULT_RULES`] are named by a line, each line names the devices of one, and there is
+    /// no line where the check finds nothing new. Whether the check found any.
+    fn says_what_the_check_finds(&mut self, rail: &[ew_api::Text], before: &Seen, after: &Seen) -> bool {
+        let said: Vec<String> = (rail.iter())
+            .filter(|t| !t.key().starts_with("notice-part-rail-"))
+            .map(ew_api::Text::english)
+            .collect();
+        let found: Vec<&Vec<String>> = (after.faults.difference(&before.faults))
+            .map(|(_, _, devices)| devices)
+            .collect();
+        let names = |line: &String, devices: &Vec<String>| {
+            !devices.is_empty() && devices.iter().all(|tag| line.contains(tag.as_str()))
+        };
+        self.says(
+            format!("what the layout check then finds: {said:?}"),
+            found.is_empty() == said.is_empty()
+                && found.iter().all(|f| said.iter().any(|line| names(line, f)))
+                && said.iter().all(|line| found.iter().any(|f| names(line, f))),
+            after.faults.difference(&before.faults).collect::<Vec<_>>(),
+        );
+        self.faults = said;
+        !found.is_empty()
     }
 
     /// How far the command moved `tag`'s placement (its first that moved); `None` where it stands as it stood.
@@ -167,7 +196,14 @@ struct Seen {
     xrefs: BTreeMap<Id<Representation>, String>,
     /// The layout check's open findings (rule, subject).
     layout_findings: BTreeSet<(String, String)>,
+    /// The layout check's open findings of an overlap or of a thing its carrier does not hold ([`FAULT_RULES`]): the
+    /// rule, the message and the tags of the devices it is about.
+    faults: BTreeSet<(&'static str, String, Vec<String>)>,
 }
+
+/// The layout check's rules of what a part that grows leaves wrong: an overlap (EW-LAY-006) and a thing past its
+/// rail's end or outside its surface (EW-LAY-010).
+const FAULT_RULES: [&str; 2] = ["EW-LAY-006", "EW-LAY-010"];
 
 impl Seen {
     fn of(s: &Session) -> Seen {
@@ -274,7 +310,7 @@ impl Seen {
             .filter_map(|l| l.strip_prefix("data,"))
             .map(|l| l.split_once(',').map_or(l, |(_, rest)| rest).to_owned())
             .collect();
-        let tags = q
+        let tags: BTreeMap<Id<Device>, String> = q
             .devices()
             .iter()
             .map(|(d, _)| (d, ew_derive::short_tag(&q, d)))
@@ -297,12 +333,20 @@ impl Seen {
             xrefs.insert(id, q.get::<ew_derive::XrefTextOf>(id).text.clone());
         }
         drop(q);
-        let layout_findings = s
-            .check(&ew_api::checks::FULL, ew_api::checks::CheckMode::Online)
-            .findings
-            .iter()
+        let report = s.check(&ew_api::checks::FULL, ew_api::checks::CheckMode::Online);
+        let layout_findings = (report.findings.iter())
             .filter(|f| f.is_open() && f.rule.starts_with("EW-LAY"))
             .map(|f| (f.rule.to_owned(), f.subject_english().clone()))
+            .collect();
+        let faults = (report.findings.iter())
+            .filter(|f| f.is_open() && FAULT_RULES.contains(&f.rule))
+            .map(|f| {
+                let devices = (f.targets.iter())
+                    .filter(|t| t.kind == ew_schema::Kind::Device)
+                    .filter_map(|t| tags.get(&t.id.cast()).cloned())
+                    .collect();
+                (f.rule, f.message(), devices)
+            })
             .collect();
         Seen {
             places,
@@ -318,6 +362,7 @@ impl Seen {
             reps,
             xrefs,
             layout_findings,
+            faults,
         }
     }
 
@@ -464,7 +509,9 @@ fn audit_replace(
     );
     // Where the rail cannot make room: by how much the part is wider, and what the rail has free after it (its last
     // items then stand past its end by the rest) or the locked item in the way (which stays where it is).
-    let rail_said: Vec<&ew_api::Text> = plan.rail.iter().collect();
+    let rail_said: Vec<&ew_api::Text> = (plan.rail.iter())
+        .filter(|t| t.key().starts_with("notice-part-rail-"))
+        .collect();
     for t in &rail_said {
         let arg = |i: usize| match t.args().get(i) {
             Some(ew_api::TextArg::Plain(p)) => p.clone(),
@@ -504,14 +551,14 @@ fn audit_replace(
             );
         }
     }
-    // A layout finding the change brings that none of the above says: the ways it says no longer hold (EW-LAY-011),
-    // the devices it says leave their place (Unplaced, EW-LAY-001) and the items it says stand past the rail's end
-    // (EW-LAY-010) or overlap a locked one (EW-LAY-006) are said.
+    // The overlaps and the things past their rail's end are said one by one, whatever grew and however it stands.
+    a.says_what_the_check_finds(&plan.rail, &before, &after);
+    // A layout finding the change brings that none of the above says: the ways it says no longer hold (EW-LAY-011)
+    // and the devices it says leave their place (Unplaced, EW-LAY-001) are said.
     let new_findings: Vec<_> = (after.layout_findings.difference(&before.layout_findings))
         .filter(|(rule, subject)| {
             !(rule == "EW-LAY-011" && !plan.stale.is_empty()
-                || rule == "EW-LAY-010" && !rail_said.is_empty()
-                || rule == "EW-LAY-006" && rail_said.iter().any(|t| t.key() == "notice-part-rail-locked")
+                || FAULT_RULES.contains(&rule.as_str())
                 || rule == "EW-LAY-001" && said_leave.iter().any(|t| subject.ends_with(t.as_str())))
         })
         .collect();
@@ -1237,8 +1284,9 @@ struct PartChange {
     /// What it says on the layout, then where the rail cannot make room; and whether something there moves.
     layout: Vec<String>,
     moves: bool,
-    /// What it says on the layout, as the texts it shows.
+    /// What it says on the layout, as the texts it shows; and, marked, what it says is then wrong there.
     cabinet: Vec<ew_api::Text>,
+    rail: Vec<ew_api::Text>,
 }
 
 /// The [`PartChange`] of an update plan or a correction's plan (`UpdatePlan`, `PartEditPlan`: the same members),
@@ -1262,6 +1310,7 @@ macro_rules! part_change {
             layout: (p.cabinet.iter().chain(&p.rail)).map(|t| t.english()).collect(),
             moves: p.moves,
             cabinet: p.cabinet.clone(),
+            rail: p.rail.clone(),
         }
     }};
 }
@@ -1438,11 +1487,13 @@ fn audit_part_change(s: &mut Session, preview: &str, case: &str, plan: &PartChan
         .map(|(_, (tag, ..))| tag)
         .collect();
     let keeps = plan.layout.iter().any(|t| t.contains("Change its cabinet…"));
+    // An overlap or a thing past its rail's end that the change leaves, though nothing moves: said, and Save asks.
+    let faults = a.says_what_the_check_finds(&plan.rail, &before, &after);
     a.says(
         format!("on the layout {:?} (moves: {})", plan.layout, plan.moves),
-        (!moved.is_empty() || !left.is_empty() || keeps) == plan.moves
+        (!moved.is_empty() || !left.is_empty() || keeps || faults) == plan.moves
             && (!plan.moves || !plan.layout.is_empty()),
-        (&moved, &left),
+        (&moved, &left, faults),
     );
     a.says_who_moves(&plan.cabinet, moved);
     // Save that does not ask first changes nothing drawn or connected.
@@ -1852,6 +1903,151 @@ fn a_device_that_keeps_its_clip_point_is_not_said_to_move() {
             "{case}: {was:?} -> {now:?}, {said:?}"
         );
     }
+}
+
+/// The test rail's strips ([`common::strips_on_a_test_rail`]) with -102F1 after them, turned 180° on the rail and
+/// clipped on at 165 mm (its 18 mm from 156 to 174 mm, clear of -X1031's end bracket, which ends at 153.6 mm), with a
+/// part of his own, a copy of its breaker. Three times as wide (54 mm), it grows to both sides of that point where it
+/// stands: over the bracket and over -X1031, which ends at 143.6 mm. The session, the part's number and -102F1.
+fn turned_beside_a_strip() -> (Session, &'static str, Vec<Uuid>) {
+    let (mut s, rail) = common::strips_on_a_test_rail();
+    let (own, doc) = own_part(&s, "EW-GEN-MCB-1", "OWN-MCB", |_| {});
+    embed(&mut s, vec![doc]);
+    let f1 = device(&s, "-102F1");
+    common::run_cmd(
+        &mut s,
+        "fields.set",
+        json!({"kind": "device", "targets": [f1.to_string()], "path": "parts",
+            "value": [{"part": {"copy": own.to_string()}, "qty": "1"}]}),
+    );
+    let placement = common::placement_of(&s, "-102F1");
+    common::run_cmd(
+        &mut s,
+        "layout.move",
+        json!({"placement": placement, "carrier": {"carrier": rail},
+            "pose": {"t": [165_000_000, 0, 0], "q": [0, 0, 0, 1_000_000_000]}}),
+    );
+    (s, "OWN-MCB", vec![f1])
+}
+
+/// The test rail's -X1031 moved to the rail's end (at 432 mm: its 26 mm and its end bracket end at 468 mm of the
+/// rail's 470), its terminals of the starter part given a part of his own, a copy of it. Made wider, they take the
+/// strip past the rail's end, and it pushes nothing. The session, the part's number and those terminals.
+fn a_strip_at_its_rails_end() -> (Session, &'static str, Vec<Uuid>) {
+    let (mut s, rail) = common::strips_on_a_test_rail();
+    let placement = common::placement_of(&s, "-X1031");
+    common::run_cmd(
+        &mut s,
+        "layout.move",
+        json!({"placement": placement, "carrier": {"carrier": rail}, "pose": common::rail_at(4320)}),
+    );
+    let (own, doc) = own_part(&s, "EW-GEN-TRM-1", "OWN-TRM", |_| {});
+    embed(&mut s, vec![doc]);
+    let strip = device(&s, "-X1031");
+    let from = held(&s, "EW-GEN-TRM-1");
+    let terminals: Vec<Uuid> = {
+        let q = s.query();
+        (s.part_users(from).into_iter())
+            .map(|(d, _)| d)
+            .filter(|d| {
+                let terminal = q.devices().get(Id::from_uuid(*d));
+                terminal.and_then(|x| x.aspects.terminal.as_ref().map(|t| t.strip.as_uuid())) == Some(strip)
+            })
+            .collect()
+    };
+    assert!(!terminals.is_empty(), "-X1031 has terminals of the starter part");
+    let target = PartTarget::Devices {
+        devices: terminals.clone(),
+        mode: AssignMode::Replace { from, added: None },
+    };
+    let plan = s
+        .replace_plan(&target, &PartPick::Held(own), false)
+        .expect("a plan");
+    s.execute(&plan.command).expect("its terminals take the part");
+    (s, "OWN-TRM", terminals)
+}
+
+/// A part that grows where its device stands and leaves the layout wrong, though nothing moves: a device turned 180°
+/// on its rail, which is not pushed and grows over the strip beside it (the next check reports EW-LAY-006), and a
+/// strip at its rail's end whose terminals get wider (EW-LAY-010). By Save, by Update library and by Replace, the
+/// preview names the overlap or the thing past the rail's end, never that nothing on the layout moves, Save and
+/// Update ask first, and what is said is what the check then finds. It said "Nothing on the layout moves" and Save
+/// did not ask.
+#[test]
+fn a_part_that_grows_into_a_fault_says_so_and_asks() {
+    type Setup = fn() -> (Session, &'static str, Vec<Uuid>);
+    // Each case: its set-up, the width in millimetres its part gets, and how the sentence that names the fault begins.
+    let cases: [(&str, Setup, i64, &str); 2] = [
+        (
+            "a device turned 180° grows over the strip beside it",
+            turned_beside_a_strip,
+            54,
+            "-102F1 overlaps -X1031.",
+        ),
+        (
+            "a strip at its rail's end grows past it",
+            a_strip_at_its_rails_end,
+            20,
+            "-X1031 stands past the end of ",
+        ),
+    ];
+    let mut audits = Vec::new();
+    for (case, setup, width, names) in cases {
+        for way in ["Save of a part", "Update library", "Replace part"] {
+            let (mut s, number, devices) = setup();
+            let wider = |d: &mut Value| d["mech"]["width"] = json!(width * 1_000_000);
+            // Whether Save or Update asks first, and no line says that nothing moves.
+            let asks = |asks_first: bool, layout: &[ew_api::Text]| {
+                asks_first && layout.iter().all(|t| t.key() != "replace-layout-same")
+            };
+            let (asked, mut a) = match way {
+                "Save of a part" => {
+                    let mut sheet = s.part_draft(held(&s, number)).expect("its sheet");
+                    s.set_draft_field(&mut sheet, "mech.width", &width.to_string())
+                        .expect("a width");
+                    let plan = s.part_edit_plan(&sheet).expect("a plan");
+                    let asked = asks(plan.moves && plan.asks_first(), &plan.cabinet);
+                    (
+                        asked,
+                        audit_part_change(&mut s, way, case, &part_change!(plan, None)),
+                    )
+                }
+                "Update library" => {
+                    let doc = next_version(&s, number, wider);
+                    let plan = s.update_from_documents(&[doc], &[]).expect("a plan");
+                    let asked = asks(plan.moves && plan.asks_first(), &plan.cabinet);
+                    let plan = part_change!(plan, Some(plan.derived.clone()));
+                    (asked, audit_part_change(&mut s, way, case, &plan))
+                }
+                _ => {
+                    let from = held(&s, number);
+                    let (grown, doc) = own_part(&s, number, "OWN-GROWN", wider);
+                    embed(&mut s, vec![doc]);
+                    let target = PartTarget::Devices {
+                        devices: devices.clone(),
+                        mode: AssignMode::Replace { from, added: None },
+                    };
+                    let plan = s
+                        .replace_plan(&target, &PartPick::Held(grown), false)
+                        .expect("a plan");
+                    let asked = asks(true, &plan.layout);
+                    (
+                        asked,
+                        audit_replace(&mut s, case, &devices, from, &PartPick::Held(grown), false),
+                    )
+                }
+            };
+            a.says(
+                "it asks first where it is a question, and no line says that nothing moves",
+                asked,
+                asked,
+            );
+            let named = a.faults.iter().any(|line| line.starts_with(names));
+            a.says(format!("a line begins: {names}"), named, a.faults.clone());
+            audits.push(a);
+        }
+    }
+    verdict(audits);
 }
 
 /// The sizes of the sample's cabinet -UC1's surfaces, by kind, as they are stored.

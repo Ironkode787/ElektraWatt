@@ -579,8 +579,9 @@ pub struct PartEditPlan {
     /// What the correction does in the cabinet where a device's size or mounting changes, one sentence each, read from
     /// the preview the command makes ([`crate::part_replace::cabinet_changes`]): what moves or leaves its place.
     pub cabinet: Vec<crate::Text>,
-    /// Where the rail cannot make room, by how much the part is wider and why (the command's own notice): a fault the
-    /// layout check then reports.
+    /// Where the rail cannot make room, by how much the part is wider and why (the command's own notice), then each
+    /// overlap and each thing past its rail's end that the change leaves, also where nothing moves
+    /// ([`crate::ReplacePlan::rail`]): faults the layout check then reports.
     pub rail: Vec<crate::Text>,
     /// Whether something on the layout moves, leaves its place or does not fit, or a cabinet stays apart from its
     /// part's new section (doc 12 §2.8).
