@@ -2225,8 +2225,12 @@ impl Frame {
             })
     }
 
-    /// Previews `page.reorder` of `pages` to `target` and shows the card.
+    /// Previews `page.reorder` of `pages` to `target` and shows the card; pages put where they stand are no move (no
+    /// card, no refusal).
     fn reorder(&mut self, pages: &[PageRow], target: Target) -> Outcome {
+        if self.stays(pages, &target) {
+            return Outcome::Done;
+        }
         let mut command = ReorderPages {
             pages: pages.iter().map(|r| Id::from_uuid(r.id)).collect(),
             before: None,
@@ -2238,6 +2242,35 @@ impl Frame {
             Target::End(Some(n)) => command.section = Some(or_return!(self.section_id(n))),
         }
         self.preview_reorder(&command, pages.len())
+    }
+
+    /// Whether moving `pages` to `target` leaves the order as it is: they are pages of the target's section and stand
+    /// as one block before `target`'s page or at the section's end already (a page dropped back on its place, or on
+    /// its own section's header while it is the last). `page.reorder` would refuse it as no change.
+    fn stays(&self, pages: &[PageRow], target: &Target) -> bool {
+        let section = match target {
+            Target::Before(b) => b.section.as_ref().map(|(n, _)| *n),
+            Target::End(n) => *n,
+        };
+        let moved = |id: &Uuid| pages.iter().any(|r| r.id == *id);
+        let now: Vec<Uuid> = self
+            .page_rows()
+            .iter()
+            .filter(|r| is_record(r) && r.section.as_ref().map(|(n, _)| *n) == section)
+            .map(|r| r.id)
+            .collect();
+        if !pages.iter().all(|r| now.contains(&r.id)) {
+            return false;
+        }
+        let mut then: Vec<Uuid> = now.iter().copied().filter(|id| !moved(id)).collect();
+        let at = match target {
+            Target::Before(b) if moved(&b.id) => return false,
+            Target::Before(b) => then.iter().position(|id| *id == b.id).unwrap_or(then.len()),
+            Target::End(_) => then.len(),
+        };
+        let block: Vec<Uuid> = now.iter().copied().filter(|id| moved(id)).collect();
+        then.splice(at..at, block);
+        then == now
     }
 
     /// The section a `sections.reorder` parameter names: by its number, or by its ID (what a drag of its header in

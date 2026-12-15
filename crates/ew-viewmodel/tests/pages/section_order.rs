@@ -325,3 +325,31 @@ fn a_section_before_the_front_matter_is_refused_in_words() {
     );
     shell.shutdown();
 }
+
+/// A page dropped where it stands (its section's last page on its own section's header, a page on the page after
+/// it) is no move: no card, no failure, nothing to undo.
+#[test]
+fn a_page_dropped_where_it_stands_does_nothing() {
+    let tmp = Tmp::new("section-order");
+    let mut shell = open(&tmp);
+    let (a, _) = first_two_sections(&shell);
+    let own = records(&shell, Some(a));
+    let last = own.last().expect("a page").clone();
+    done(
+        &mut shell,
+        "pages.reorder",
+        json!({"pages": [last], "section": a.to_string()}),
+    );
+    assert!(card_line(&shell, "page.reorder").is_empty(), "no card at the end");
+    done(
+        &mut shell,
+        "pages.reorder",
+        json!({"pages": [own[0]], "before": own[1]}),
+    );
+    assert!(
+        card_line(&shell, "page.reorder").is_empty(),
+        "no card before the next"
+    );
+    refused(&mut shell, "edit.undo", json!({}));
+    shell.shutdown();
+}
