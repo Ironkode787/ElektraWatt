@@ -351,6 +351,11 @@ impl Engine {
         self.assets_unsaved = false;
     }
 
+    /// Names the newest undo step `label` ([`History::label_last`]); `false` when the newest entry is no applied step.
+    pub fn label_last_step(&mut self, label: &str) -> bool {
+        self.history.label_last(label)
+    }
+
     /// Folds the newest undo step into the one below it ([`History::fold_last`]): the save's edited date, which an undo
     /// takes back with the edit it follows. `false` when there is no step below it.
     pub fn fold_last_step(&mut self) -> bool {

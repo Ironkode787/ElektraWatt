@@ -40,6 +40,7 @@ use serde_json::{Value, json};
 use crate::common;
 
 mod cards;
+mod strips;
 
 // -----------------------------------------------------------------------------------------------------------------
 // The audit: statements compared, the ones that cannot be, and what was wrong.

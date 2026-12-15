@@ -85,6 +85,7 @@ part-choose-show-cannot = { $p0 ->
 part-replace-stands-function = It can stand there: it fits { $p0 }'s function, the pins it has wired and their wires.
 part-replace-stands-category = It can stand there: of the same kind as { $p0 }, with the pins it has wired and their wires.
 part-replace-stands-any = { $p0 } has no function to fit yet: any part can stand there.
+part-replace-stands-strip = { $p0 } takes it in place of the part it has there; the strip's length follows its width.
 part-replace-cannot = It cannot stand there. { $p0 }
 part-replace-stands-some = It fits only some of them. Replace gives it to all of them. { $p0 }
 part-add-instead = Add it to { $p0 } instead

@@ -253,6 +253,17 @@ impl History {
         self.trim();
     }
 
+    /// Names the newest entry `label` in place of its command's name (the window's word for what the person did: "Add
+    /// accessory" for a `fields.set` of a strip's accessories). Nothing when the newest entry is not an applied step.
+    pub fn label_last(&mut self, label: &str) -> bool {
+        let n = self.entries.len();
+        if n == 0 || self.cursor != n || !self.entries[n - 1].is_step() {
+            return false;
+        }
+        Arc::make_mut(&mut self.entries[n - 1].tx).label = label.to_owned();
+        true
+    }
+
     /// Folds the newest entry into the step below it, as if both were one transaction (the save's edited date, which
     /// one undo takes back with the edit it follows): one op per key in key order, the key both change from the
     /// step's `before` to the newest `after`; the step keeps its command, origin and label and takes the newest

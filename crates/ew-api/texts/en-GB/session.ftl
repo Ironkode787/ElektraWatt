@@ -340,6 +340,7 @@ replace-keeps-face = { $p0 } keeps its place on { $p1 }.
 replace-leaves-face = { $p0 } leaves { $p1 }: it waits among the unplaced devices.
 replace-layout-same = Nothing on the layout moves.
 replace-overlaps = { $p0 } overlaps { $p1 }.
+replace-bracket-overlaps = An end bracket of { $p0 } overlaps { $p1 }.
 replace-past-end = { $p0 } stands past the end of { $p1 }.
 replace-check-reports = The check then reports { $p0 }.
 part-cabinet-keeps = { $p0 } stays as it is: a cabinet keeps the sizes it was set with. Change its cabinet… gives it what its part gives now.

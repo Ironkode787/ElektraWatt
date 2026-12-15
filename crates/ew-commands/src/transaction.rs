@@ -25,7 +25,7 @@ pub struct Transaction {
     /// commit, not looked up at undo time, because the registry may no longer hold the command (a plugin unloaded).
     /// In memory only: the history is not persisted.
     pub exposure: Exposure,
-    /// The history panel's label: the command name.
+    /// The history panel's label: the command name, or the name the window gave the step ([`crate::History::label_last`]).
     pub label: String,
 }
 

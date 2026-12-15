@@ -321,6 +321,7 @@ replace-keeps-face = { $p0 } blijft op zijn plaats op { $p1 }.
 replace-leaves-face = { $p0 } verlaat { $p1 }: het wacht bij de ongeplaatste apparaten.
 replace-layout-same = Op de layout verschuift niets.
 replace-overlaps = { $p0 } overlapt { $p1 }.
+replace-bracket-overlaps = Een eindsteun van { $p0 } overlapt { $p1 }.
 replace-past-end = { $p0 } komt voorbij het einde van { $p1 } te staan.
 replace-check-reports = De controle meldt dan { $p0 }.
 part-cabinet-keeps = { $p0 } blijft zoals hij is: een kast houdt de maten waarmee hij is ingesteld. Kast wijzigen… geeft hem wat zijn artikel nu geeft.

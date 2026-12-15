@@ -135,12 +135,16 @@ impl HistoryPane {
 
     /// Doc 16a §8: an entry's label in words, its command's title ("Create page" for
     /// `page.create`); a step that moved symbols is "Arrange and route", one that routed wires alone "Route wires"
-    /// (docs/design/06a-drafting.md §7.3); a step of the project settings is named by what it sets ([`setting_words`]).
+    /// (docs/design/06a-drafting.md §7.3); a step of the project settings is named by what it sets ([`setting_words`]);
+    /// a step the window labelled with a text key by its menu entry ("Add accessory").
     pub fn label_words(row: &HistoryRow) -> String {
         if row.label == ew_api::window::ARRANGE_STEP {
             crate::strings::text(crate::key!("action-layout-arrange")).to_owned()
         } else if let Some(member) = row.label.strip_prefix(ew_api::window::SETTINGS_STEP) {
             setting_words(member)
+        } else if let Some(words) = crate::strings::lookup(&row.label) {
+            // A step the window named by what the person did (`ToolHost::step`): its menu entry, without its ellipsis.
+            words.trim_end_matches('…').to_owned()
         } else {
             crate::strings::command_title(&row.label).to_owned()
         }

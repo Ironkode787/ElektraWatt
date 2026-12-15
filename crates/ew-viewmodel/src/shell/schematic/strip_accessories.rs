@@ -9,7 +9,9 @@
 
 use std::sync::Arc;
 
-use ew_api::output::{ACCESSORY_KINDS, NavKind, NavRole, StripEdit, StripEditError, accessory_kind_word};
+use ew_api::output::{
+    ACCESSORY_KINDS, NavKind, NavRole, StripEdit, StripEditError, Uuid, accessory_kind_word,
+};
 use serde_json::{Map, Value};
 
 use super::State;
@@ -175,7 +177,7 @@ impl Area<State> {
             }
             Err(e) => return self.form_done(ADD, crate::shell::refusals::strip_refusal(e)),
         };
-        let out = self.run_commit(&cmd);
+        let (out, follows) = self.commit_strip_step(&cmd, &[strip], Some(key!("action-strip-add-accessory")));
         if out != Outcome::Done {
             return self.form_done(ADD, out);
         }
@@ -207,7 +209,8 @@ impl Area<State> {
                 &[&word, &number, &rows.words(s)],
             ),
         };
-        self.notify(strings::sentence_start(&text).into_owned(), true);
+        let text = strings::sentence_start(&text).into_owned();
+        self.notify(super::strip_editor::with_follows(text, follows), true);
         self.form_done(ADD, Outcome::Done)
     }
 
@@ -409,16 +412,29 @@ impl Area<State> {
             Ok(c) => c,
             Err(e) => return crate::shell::refusals::strip_refusal(e),
         };
-        let out = self.run_commit(&cmd);
-        if out == Outcome::Done
-            && let [i] = left_off[..]
-            && let Some(s) = rows.strip_of(i)
-        {
-            let text = strings::format(
-                key!("toast-accessory-taken-again"),
-                &[rows.cell(i, "part"), &rows.words(s)],
-            );
-            self.notify(strings::sentence_start(&text).into_owned(), true);
+        let strips: Vec<Uuid> = (edits.iter())
+            .filter_map(|e| match e {
+                StripEdit::TakeAgain { strip, .. } => Some(*strip),
+                _ => None,
+            })
+            .collect();
+        let (out, follows) = self.commit_strip_step(&cmd, &strips, Some(key!("action-strip-take-again")));
+        if out != Outcome::Done {
+            return out;
+        }
+        let text = match (&left_off[..], left_off.first().and_then(|i| rows.strip_of(*i))) {
+            ([i], Some(s)) => {
+                let text = strings::format(
+                    key!("toast-accessory-taken-again"),
+                    &[rows.cell(*i, "part"), &rows.words(s)],
+                );
+                strings::sentence_start(&text).into_owned()
+            }
+            _ => String::new(),
+        };
+        let told = super::strip_editor::with_follows(text, follows);
+        if !told.is_empty() {
+            self.notify(told, true);
         }
         out
     }

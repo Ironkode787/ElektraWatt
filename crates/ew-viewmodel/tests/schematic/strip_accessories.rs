@@ -331,3 +331,72 @@ fn where_used_of_a_part_number_with_spaces_shows_its_rows() {
     );
     s.shutdown();
 }
+
+/// Add accessory of an end plate after terminal 3 of -X1021 makes the strip longer: its toast says what that pushes
+/// along the rail and the ways that no longer hold (Replace's reading, `Session::layout_plan`), and its Undo names
+/// the step Add accessory, not its command's Set property.
+#[test]
+fn add_accessory_says_what_it_pushes_and_its_undo_names_it() {
+    let tmp = Tmp::new("strip-acc-follows");
+    let mut s = sample(&tmp);
+    done(&mut s, "strip.edit", json!({"strip": "-X1021"}));
+    done(
+        &mut s,
+        "strip.add_accessory",
+        json!({"kind": "end_plate", "part": "EW-GEN-EP-1", "after": "3"}),
+    );
+    let said = common::toast(&s);
+    assert!(
+        said.starts_with("Added end plate EW-GEN-EP-1 after terminal 3 of -X1021.")
+            && said.contains("-102Q1")
+            && said.contains("along their rail, to make room."),
+        "{said}"
+    );
+    done(&mut s, "edit.undo", json!({}));
+    assert!(common::toast(&s).starts_with("Undone: Add accessory"), "{}", common::toast(&s));
+    s.shutdown();
+}
+
+/// Replace part… on an End bracket row of -X1021 with an end bracket of his own of 13.7 mm: What follows says before
+/// it that the wider brackets overlap their neighbours, as the check then reports; the toast says it again, and the
+/// Undo names the step Replace part.
+#[test]
+fn replace_part_on_a_bracket_row_says_the_overlap_before_it() {
+    let tmp = Tmp::new("strip-acc-bracket-follows");
+    let mut s = sample(&tmp);
+    done(&mut s, "parts.open", json!({"part": "EW-GEN-EB-1"}));
+    done(&mut s, "parts.own", json!({}));
+    for (field, value) in [("manufacturer", "Example"), ("part_number", "OWN-EB-13.7"), ("mech.width", "13.7")] {
+        done(&mut s, "parts.field", json!({"field": field, "value": value}));
+    }
+    done(&mut s, "parts.save", json!({}));
+    done(&mut s, "parts.back", json!({}));
+    done(&mut s, "strip.edit", json!({"strip": "-X1021"}));
+    let bracket = derived(&s)
+        .into_iter()
+        .find(|(_, label, _, _)| label == "End bracket")
+        .expect("an End bracket row")
+        .0;
+    strip_at(&mut s, &bracket);
+    done(&mut s, "part.choose", json!({"target": "accessory_part"}));
+    done(&mut s, "part.search", json!({"text": "OWN-EB-13.7", "fits": false}));
+    let index = match s.dialog() {
+        Some(ew_viewmodel::shell::Dialog::Parts(ew_viewmodel::shell::parts::dialogs::PartsDialog::PartChoose(c))) => {
+            (c.offers.iter())
+                .position(|o| o.part_number == "OWN-EB-13.7")
+                .expect("his bracket offered")
+        }
+        other => panic!("the part dialog: {other:?}"),
+    };
+    let words = s.part_replace_words(index).expect("what follows");
+    assert!(
+        words.layout.iter().any(|l| l.marked && l.text.contains(" overlaps ")),
+        "{:?}",
+        words.layout
+    );
+    done(&mut s, "part.pick", json!({"part": "OWN-EB-13.7"}));
+    assert!(common::toast(&s).contains(" overlaps "), "{}", common::toast(&s));
+    done(&mut s, "edit.undo", json!({}));
+    assert!(common::toast(&s).starts_with("Undone: Replace part"), "{}", common::toast(&s));
+    s.shutdown();
+}

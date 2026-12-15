@@ -116,9 +116,10 @@ fn order_sort_pos_cells_accessory_rows_and_reasons() {
     );
     mark(&mut shell, &["-X1021".to_owned()]);
     done(&mut shell, "strip.add_accessory", json!({}));
-    assert_eq!(
-        lines_with(&shell, "toast "),
-        ["toast \"Added end plate EW-GEN-EP-1 at the start of -X1021.\" undo"]
+    let toast = lines_with(&shell, "toast ");
+    assert!(
+        toast.len() == 1 && toast[0].starts_with("toast \"Added end plate EW-GEN-EP-1 at the start of -X1021. "),
+        "{toast:?}"
     );
     done(&mut shell, "strip.edit", json!({"strip": "-X1021"}));
     let mut expected: Vec<&str> = vec!["0.1"];
@@ -289,9 +290,11 @@ fn insert_delete_and_move_rows() {
     assert_eq!(steps(&shell), n + 1);
     let (cmd, params) = last(&shell);
     assert_eq!(cmd, "terminal.insert", "{params}");
-    assert_eq!(
-        lines_with(&shell, "toast "),
-        ["toast \"Inserted 1 terminal before terminal 5 of -X1021.\" undo"]
+    // Its first sentence; what the longer strip pushes along the rail follows it (`commit_strip_step`).
+    let toast = lines_with(&shell, "toast ");
+    assert!(
+        toast.len() == 1 && toast[0].starts_with("toast \"Inserted 1 terminal before terminal 5 of -X1021. "),
+        "{toast:?}"
     );
     let terminals = strip_texts(&shell, "Terminal");
     assert_eq!(terminals[..6], ["1", "2", "3", "4", "9", "5"]);
@@ -626,17 +629,21 @@ fn the_strip_editor_and_its_accessory_toast_read_in_dutch() {
         .expect("the accessory row")
         .1;
     assert_eq!(word, "Eindplaat");
-    assert_eq!(
-        lines_with(&shell, "toast "),
-        ["toast \"Eindplaat EW-GEN-EP-1 toegevoegd na klem 4 van -X1021.\" undo"]
+    let toast = lines_with(&shell, "toast ");
+    assert!(
+        toast.len() == 1
+            && toast[0].starts_with("toast \"Eindplaat EW-GEN-EP-1 toegevoegd na klem 4 van -X1021. ")
+            && toast[0].contains("om plaats te maken"),
+        "{toast:?}"
     );
     // The insert and the move name the terminal in words, in Dutch too.
     let k5 = strip_row(&shell, "Klem", "5");
     strip_at(&mut shell, &k5);
     done(&mut shell, "strip.insert", json!({}));
-    assert_eq!(
-        lines_with(&shell, "toast "),
-        ["toast \"1 klem ingevoegd vóór klem 5 van -X1021.\" undo"]
+    let toast = lines_with(&shell, "toast ");
+    assert!(
+        toast.len() == 1 && toast[0].starts_with("toast \"1 klem ingevoegd vóór klem 5 van -X1021. "),
+        "{toast:?}"
     );
     let k8 = strip_row(&shell, "Klem", "8");
     mark(&mut shell, std::slice::from_ref(&k8));

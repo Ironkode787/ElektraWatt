@@ -108,6 +108,44 @@ pub struct ReplacePlan {
     pub added: Vec<crate::Text>,
 }
 
+/// What a command does on the layout around some devices or strips ([`Session::layout_plan`]): the one answer of
+/// Replace's dialog ([`ReplacePlan`]) for a command that is no part choice of a device, such as a strip edit that makes
+/// the strip longer or shorter (an accessory added, taken off or given another part, a terminal inserted).
+#[derive(Clone, Debug)]
+pub struct LayoutPlan {
+    /// As [`ReplacePlan::moves`].
+    pub moves: Vec<(Id<Device>, i128)>,
+    /// As [`ReplacePlan::leaving`].
+    pub leaving: Vec<Id<Device>>,
+    /// As [`ReplacePlan::layout`].
+    pub layout: Vec<crate::Text>,
+    /// As [`ReplacePlan::rail`].
+    pub rail: Vec<crate::Text>,
+    /// As [`ReplacePlan::stale`].
+    pub stale: Vec<Id<Connection>>,
+}
+
+impl LayoutPlan {
+    /// What it does, one sentence each, for a step that has no card to say it before: what moves or leaves its place,
+    /// each overlap and thing past its rail's end, and how many ways no longer hold; nothing where nothing follows (no
+    /// "Nothing on the layout moves").
+    pub fn sentences(&self) -> Vec<crate::Text> {
+        (self.layout.iter())
+            .filter(|t| t.key() != "replace-layout-same")
+            .chain(&self.rail)
+            .cloned()
+            .chain(self.ways())
+            .collect()
+    }
+
+    /// How many wires' ways no longer hold until Route, in the words of EW-LAY-011, as Replace says it among the wires;
+    /// `None` where every way holds.
+    pub fn ways(&self) -> Option<crate::Text> {
+        (!self.stale.is_empty())
+            .then(|| crate::package::counted(key!("replace-ways-stale"), self.stale.len()))
+    }
+}
+
 /// What adding a part to devices does ([`Session::add_plan`]), read from the preview `part.assign` mode `append`
 /// makes: the right side of Add part… (doc 07 §5.11).
 #[derive(Clone, Debug)]
@@ -271,14 +309,7 @@ impl Session {
             .ok()?;
         }
         let q = self.query();
-        let mut engine = ew_commands::Engine::new(
-            self.world().model.clone(),
-            ew_commands::EngineOptions {
-                prevent: Some(Box::new(crate::ShippedPrevent)),
-                ..ew_commands::EngineOptions::default()
-            },
-        );
-        let preview = engine.preview(&command).ok()?;
+        let preview = self.preview_aside(&command)?;
         let after = self.query_over(preview.candidate());
         let first: Id<Device> = Id::from_uuid(*devices.first()?);
         let value = |q: &ew_derive::Q, path: &str| -> String {
@@ -362,6 +393,37 @@ impl Session {
             bom: crate::part_editor::bom_changes(&q, &after),
             added,
         })
+    }
+
+    /// What `command` would do on the layout around `devices` (a strip's ID for a strip edit), planned on a throwaway
+    /// engine as [`Session::replace_plan`] is and read by the same function ([`layout_changes`] with its
+    /// [`layout_faults`]); `None` where the command is refused.
+    pub fn layout_plan(&self, command: &AnyCommand, devices: &[ew_ids::Uuid]) -> Option<LayoutPlan> {
+        let q = self.query();
+        let preview = self.preview_aside(command)?;
+        let after = self.query_over(preview.candidate());
+        let (moves, leaving, layout, rail) = layout_changes(&q, &after, devices, &preview.outcome().notices);
+        let stale = stale_ways(&after).difference(&stale_ways(&q)).copied().collect();
+        Some(LayoutPlan {
+            moves,
+            leaving,
+            layout,
+            rail,
+            stale,
+        })
+    }
+
+    /// The preview of `command` on a throwaway engine over the project as it stands, with the shipped prevent rules: what
+    /// the plans read, nothing committed.
+    fn preview_aside(&self, command: &AnyCommand) -> Option<ew_commands::Preview> {
+        let mut engine = ew_commands::Engine::new(
+            self.world().model.clone(),
+            ew_commands::EngineOptions {
+                prevent: Some(Box::new(crate::ShippedPrevent)),
+                ..ew_commands::EngineOptions::default()
+            },
+        );
+        engine.preview(command).ok()
     }
 
     /// What each of `devices` is drawn as before (`q`) and after the change `preview` makes (`after`), where it differs
@@ -664,6 +726,10 @@ fn layout_faults(before: &ew_derive::Q, after: &ew_derive::Q, homes: &[Id<Device
             (Some("overflow" | "off_rail" | "bracket_outside"), [a]) => {
                 rail().map(|rail| text!("replace-past-end", tag(a), rail))
             }
+            // A strip's end bracket over its neighbour: the strip, and what it overlaps as the check names it.
+            (Some("bracket_overlap"), [a]) => (f.text.named().iter())
+                .find(|(name, _)| *name == "other")
+                .map(|(_, other)| text!("replace-bracket-overlaps", tag(a), other.clone())),
             _ => None,
         };
         match said {

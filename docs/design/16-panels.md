@@ -152,7 +152,13 @@ only; a strip of one-level terminals shows none ([08](08-terminals.md) §6.3).
   the end** first. An accessory of the strip's own: **Replace part…**, **Move up** and **Move down** (past one
   terminal), **Take off**, **Add accessory after…**. A row the terminals' parts bring or the rail gives (an End
   bracket row): **Replace part…**, **Leave off** (**Take again** once left off), **Add accessory after…**. Each is
-  one undo step.
+  one undo step, named for the entry ("Add accessory", not "Set property").
+- *What follows on the layout* (2026-12-15). A strip edit that makes the strip longer or shorter (Replace part… on an
+  accessory or End bracket row, Add accessory, Take off, Leave off, Take again, + Terminal and the insert entries)
+  says what that pushes along its rail, each overlap and thing past its rail's end it leaves, and the ways that no
+  longer hold, by the one reading Replace's What follows and Save's question use (`Session::layout_plan`): in Replace
+  part…'s What follows before it is chosen, in the toast of the others ("Added end plate EW-GEN-EP-1 after terminal 3
+  of -X1021. -102Q1, -103F1 move up to 2.2 mm along their rail, to make room.").
 - *Add accessory…* (`strip.add_accessory`) is a form of **What** (End plate, the default, Partition plate, Cover,
   Marker carrier; never an end bracket, which is refused in words), **Part** (the parts known as that kind first: a
   terminal part's declaration or a strip that carries it so) and **Where** (at the start, after a terminal, at the

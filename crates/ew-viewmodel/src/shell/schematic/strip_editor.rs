@@ -359,7 +359,7 @@ impl Area<State> {
                 .collect(),
             _ => Vec::new(),
         };
-        let out = self.run_commit(&cmd);
+        let (out, follows) = self.commit_strip_step(&cmd, &[strip], None);
         if out != Outcome::Done {
             return out;
         }
@@ -379,7 +379,7 @@ impl Area<State> {
                 &[&rows.words(s)],
             ),
         };
-        self.notify(text, true);
+        self.notify(with_follows(text, follows), true);
         // The cursor on the first new row.
         let strip_key = rows.node(s).key.clone();
         self.sync_navigators();
@@ -420,6 +420,30 @@ impl Area<State> {
             .session
             .strip_edit(edit)
             .map_err(crate::shell::refusals::strip_refusal)
+    }
+
+    /// Commits the strip edit `cmd` as the step `step` (the menu entry's key the history names it by; `None`: its
+    /// command's), and returns what it does on the layout around `strips` (strip devices), one sentence each, read
+    /// before it runs as Replace's What follows reads it (`Session::layout_plan`): for its toast, the step having no
+    /// card to say it before. Empty where nothing moves and no fault follows.
+    pub(in crate::shell) fn commit_strip_step(
+        &mut self,
+        cmd: &ew_api::AnyCommand,
+        strips: &[Uuid],
+        step: Option<Key<'static>>,
+    ) -> (Outcome, Vec<String>) {
+        let follows = (self.project.as_ref())
+            .and_then(|p| p.session.layout_plan(cmd, strips))
+            .map(|plan| {
+                (plan.sentences().iter())
+                    .map(|t| strings::sentence(&strings::render(t)))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let before = self.history_cursor();
+        let out = self.run_commit(cmd);
+        self.name_step(before, step);
+        (out, follows)
     }
 
     /// Delete with the cell cursor in the strip table's key column (`table.clear`) takes the acted rows whole:
@@ -515,7 +539,18 @@ impl Area<State> {
             }
             Err(StripEditError::Ambiguous(_)) => return Some(failed(key!("error-bad-param"), &["rows"])),
         };
-        let out = self.run_commit(&cmd);
+        let strips: Vec<Uuid> = (edits.iter())
+            .filter_map(|e| match e {
+                StripEdit::Choice { strip, .. } | StripEdit::RemoveAccessories { strip, .. } => Some(*strip),
+                _ => None,
+            })
+            .collect();
+        let step = if left_off.len() == accessories.len() {
+            key!("canvas-accessory-leave-off")
+        } else {
+            key!("action-strip-take-off")
+        };
+        let (out, follows) = self.commit_strip_step(&cmd, &strips, Some(step));
         if out == Outcome::Done {
             let n = accessories.len() - left_off.len();
             let text = match &left_off[..] {
@@ -524,7 +559,7 @@ impl Area<State> {
                 }
                 _ => strings::format_count(crate::count_key!("toast-accessories-removed"), accessories.len()),
             };
-            self.notify(text, true);
+            self.notify(with_follows(text, follows), true);
             if let Some(n) = self.generic_mut(NavKind::Strips) {
                 n.marked.clear();
             }
@@ -610,4 +645,12 @@ impl Area<State> {
         }
         out
     }
+}
+
+/// A strip step's toast `text` with what it did on the layout after it (`commit_strip_step`), one text.
+pub(in crate::shell) fn with_follows(text: String, follows: Vec<String>) -> String {
+    (std::iter::once(text).filter(|t| !t.is_empty()))
+        .chain(follows)
+        .collect::<Vec<_>>()
+        .join(" ")
 }

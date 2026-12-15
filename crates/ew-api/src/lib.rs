@@ -1446,6 +1446,13 @@ impl Session {
         result
     }
 
+    /// Names the newest undo step `label` in place of its command's name: what the person did, as the window words it (a
+    /// text key of its menu entry, "Add accessory" for a `fields.set` of a strip's accessories); `false` when the newest
+    /// entry is no applied step.
+    pub fn label_last_step(&mut self, label: &str) -> bool {
+        self.engine.label_last_step(label)
+    }
+
     /// Folds the newest undo step into the one below it, so that one undo takes both back (a layout view's legend
     /// with the act that made the view, as the save's edited date with its edit); `false` when there are not two
     /// applied steps on top.

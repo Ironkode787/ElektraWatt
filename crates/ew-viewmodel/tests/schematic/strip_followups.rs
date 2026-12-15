@@ -147,7 +147,7 @@ fn add_accessory_lands_where_its_where_says() {
     let steps = s.recorded_commands().len();
     done(&mut s, "strip.add_accessory", json!({"after": "start"}));
     assert_eq!(s.recorded_commands().len(), steps + 1, "one command");
-    assert_eq!(toast(&s), "Added end plate EW-GEN-EP-1 at the start of -X1021.");
+    assert!(toast(&s).starts_with("Added end plate EW-GEN-EP-1 at the start of -X1021. "), "{}", toast(&s));
     assert_eq!(strip_texts(&s, "Pos")[..2], ["0.1", "1"]);
     assert_eq!(strip_cursor(&s), strip_row(&s, "Pos", "0.1"));
     // After terminal 4, named by its designation.
@@ -162,14 +162,14 @@ fn add_accessory_lands_where_its_where_says() {
     // At the end: after terminal 8.
     done(&mut s, "strip.add_accessory", json!({"after": "end"}));
     assert_eq!(
-        toast(&s),
+        said(&s),
         "Added end plate EW-GEN-EP-1 after terminal 8 of -X1021."
     );
     // Without Where, after the selected terminal, named in words.
     strip_at(&mut s, &k5);
     done(&mut s, "strip.add_accessory", json!({}));
     assert_eq!(
-        toast(&s),
+        said(&s),
         "Added end plate EW-GEN-EP-1 after terminal 5 of -X1021."
     );
     // A designation the strip does not hold.
@@ -196,10 +196,8 @@ fn add_accessory_toast_names_its_place_on_any_row() {
         .expect("a row the terminals' parts bring");
     strip_at(&mut s, &derived);
     done(&mut s, "strip.add_accessory", json!({}));
-    assert_eq!(
-        toast(&s),
-        format!("Added end plate EW-GEN-EP-1 after terminal {last} of -X1011.")
-    );
+    let first = format!("Added end plate EW-GEN-EP-1 after terminal {last} of -X1011. ");
+    assert!(toast(&s).starts_with(&first), "{}", toast(&s));
     // One made after terminal L2 (Pos 2.1), then one on its row: after L2 too.
     let l2 = strip_row(&s, "Terminal", "L2");
     strip_at(&mut s, &l2);
@@ -208,7 +206,7 @@ fn add_accessory_toast_names_its_place_on_any_row() {
     strip_at(&mut s, &at_l2);
     done(&mut s, "strip.add_accessory", json!({}));
     assert_eq!(
-        toast(&s),
+        said(&s),
         "Added end plate EW-GEN-EP-1 after terminal L2 of -X1011."
     );
     s.shutdown();
@@ -287,4 +285,10 @@ fn enter_on_an_unplaced_terminal_row_arms_place_with_its_function() {
     let rows = s.shown_rows(NavKind::Strips);
     assert!(rows.iter().all(|r| !r.badges.iter().any(|b| b == "not drawn")));
     s.shutdown();
+}
+
+/// The toast's first sentence: what the step did; what the longer strip then pushes along its rail follows it.
+fn said(s: &ShellModel) -> String {
+    let t = toast(s);
+    t.split_once(". ").map_or(t.clone(), |(first, _)| format!("{first}."))
 }

@@ -1760,6 +1760,26 @@ impl Whole {
         self.commit(&any, Kept::Tool(cmd))
     }
 
+    /// The undo stack's cursor before a commit, for `name_step`.
+    pub(in crate::shell) fn history_cursor(&self) -> Option<usize> {
+        (self.project.as_ref()).map(|p| p.session.history().cursor())
+    }
+
+    /// Names the step a commit just made `step` (the text key of the menu entry the person used, which the history
+    /// and Undo read: "Add accessory", not its command's "Set property"); nothing where the commit made no step since
+    /// the cursor `before`, or `step` is `None`.
+    pub(in crate::shell) fn name_step(
+        &mut self,
+        before: Option<usize>,
+        step: Option<crate::strings::Key<'static>>,
+    ) {
+        if let (Some(step), Some(project)) = (step, self.project.as_mut())
+            && Some(project.session.history().cursor()) > before
+        {
+            project.session.label_last_step(step.as_str());
+        }
+    }
+
     /// The one commit path of the shell, for the tool host and the cards alike: headless a one-line command log
     /// through `Session::run_script`, exactly `command.run`'s path, so the exposure rules and `--record` apply; in the
     /// window `Session::commit` of the preview `kept` names, else `Session::execute_with` of the tool's command (a

@@ -68,6 +68,19 @@ pub struct ReplaceWords {
     pub follows: bool,
 }
 
+/// What happens on the layout as What follows lists it: each line of `layout` a sentence, then each of `rail`, a fault
+/// the layout check then reports, marked.
+fn follow_lines(layout: &[ew_api::Text], rail: &[ew_api::Text]) -> Vec<super::dialogs::FollowLine> {
+    let sentence = |t: &ew_api::Text| strings::sentence(&strings::render(t));
+    (layout.iter())
+        .map(|t| super::dialogs::FollowLine::plain(sentence(t)))
+        .chain(
+            rail.iter()
+                .map(|t| super::dialogs::FollowLine::marked(sentence(t))),
+        )
+        .collect()
+}
+
 /// Where a device `tag`'s part draws otherwise than before (`DrawnChange`, read from the command's own preview): the
 /// pages draw it anew as the part draws it, its wires on the pins of the same name; else they still draw it as before
 /// (the command's notice says why) and the way on (doc 07 §5.11). The part dialog, its toast, Save's question and the
@@ -213,6 +226,25 @@ impl Area<State> {
         let c = self.part_chooser()?;
         let offer = c.offers.get(i)?;
         let session = self.project_session()?;
+        // An accessory's or an end bracket's part on a strip: what the strip's new length does on the layout, read as
+        // Replace reads it for a device (`Session::layout_plan`).
+        if let PartTarget::Choice { strip, .. } | PartTarget::AccessoryPart { strip, .. } = &c.target {
+            let plan = session.part_pick_command(&c.target, &offer.pick).ok();
+            let plan = plan.and_then(|cmd| session.layout_plan(&cmd, &[*strip]))?;
+            let tag = c.tag.clone().unwrap_or_default();
+            return Some(ReplaceWords {
+                stands: (true, strings::format(key!("part-replace-stands-strip"), &[&tag])),
+                values: Vec::new(),
+                drawing: None,
+                added: Vec::new(),
+                layout: follow_lines(&plan.layout, &plan.rail),
+                crowded: false,
+                wires: plan.ways().iter().map(strings::render).collect(),
+                lists: Vec::new(),
+                add_instead: None,
+                follows: true,
+            });
+        }
         let Some(plan) = session.replace_plan(&c.target, &offer.pick, c.unplace) else {
             let said = c.cannot_stand(i)?;
             return Some(ReplaceWords {
@@ -304,14 +336,7 @@ impl Area<State> {
                 .as_ref()
                 .map(|d| strings::render(&drawing_words(&tag, d))),
             added: plan.added.iter().map(strings::render).collect(),
-            // Each a sentence; that the rail cannot make room is a fault the layout check then reports: marked.
-            layout: (plan.layout.iter())
-                .map(|t| super::dialogs::FollowLine::plain(strings::sentence(&strings::render(t))))
-                .chain(
-                    (plan.rail.iter())
-                        .map(|t| super::dialogs::FollowLine::marked(strings::sentence(&strings::render(t)))),
-                )
-                .collect(),
+            layout: follow_lines(&plan.layout, &plan.rail),
             crowded: plan.crowded || c.unplace,
             wires: plan.wires.iter().map(strings::render).collect(),
             lists,
@@ -1034,13 +1059,29 @@ impl Area<State> {
             }
             _ => None,
         };
+        // A strip's accessory or end bracket: what its new length does on the layout, said in the toast too, and the
+        // step named Replace part.
+        let strip = match &pick_target {
+            PartTarget::Choice { strip, .. } | PartTarget::AccessoryPart { strip, .. } => Some(*strip),
+            _ => None,
+        };
+        let follows = strip
+            .and_then(|s| project.session.layout_plan(&cmd, &[s]))
+            .map(|plan| {
+                (plan.sentences().iter())
+                    .map(|t| strings::sentence(&strings::render(t)))
+                    .collect()
+            })
+            .unwrap_or_else(Vec::new);
+        let before = self.history_cursor();
         let out = self.run_commit(&cmd);
+        self.name_step(before, strip.map(|_| key!("action-part-replace")));
         if matches!(out, Outcome::Done) {
             self.dialog = None;
             // What the choice did, and beside the part, with Undo (doc 07 §5.11: wires that take another size, a card
             // that joins a station).
             let mut sentences = self.notice_sentences();
-            sentences.splice(0..0, chosen.into_iter().chain(stays));
+            sentences.splice(0..0, chosen.into_iter().chain(stays).chain(follows));
             if !sentences.is_empty() {
                 let mut offers = Vec::new();
                 // Place contact arms a contact of the part just added, never one of the device's own part.
