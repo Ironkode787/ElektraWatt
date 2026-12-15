@@ -286,6 +286,27 @@ fn a_section_dropped_on_the_front_matter_is_refused_in_words() {
     h.state_mut().shell_mut().shutdown();
 }
 
+/// A section dragged onto a node of the Project structure is attached to it: a drop asks for a page's drag by its
+/// type, so a section's drag is not taken by it and lost.
+#[test]
+fn a_section_dropped_on_a_structure_node_is_attached() {
+    let tmp = Tmp::new();
+    let mut h = on_sample(&tmp);
+    h.set_size(egui::Vec2::new(1000.0, 1120.0));
+    dispatch(&mut h, "rail.show", json!({"pane": "structure"}));
+    settle(&mut h);
+    let rows = h.state().shell().page_rows().to_vec();
+    let (n, title) = rows.iter().find_map(|r| r.section.clone()).expect("a section");
+    let from = item_centre(&h, &format!("Section {n} - {title}"));
+    let to = item_centre(&h, "=P01");
+    drag(&mut h, from, to);
+    assert!(
+        h.state().shell().can_undo(),
+        "the section is attached to the node"
+    );
+    h.state_mut().shell_mut().shutdown();
+}
+
 /// NV9: a device made by `command.run` (`device.create` with a main FnDef, so its function has no
 /// representation) shows its function row with the badge `unplaced`; dragging the row onto the canvas of folio 102
 /// arms the Place tool with that function (`place.pick {function}`).

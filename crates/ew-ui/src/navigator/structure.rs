@@ -236,6 +236,16 @@ pub(super) fn paint_drop_highlight(ui: &Ui, kind: NavKind, shell: &ShellModel, r
     }
 }
 
+/// The payload of type `T` released on `response`, asked for by its type first: egui's release takes the payload
+/// whatever type it is asked for, so a drag of another type would be lost to the first question.
+pub(super) fn released<T: std::any::Any + Send + Sync>(response: &Response) -> Option<std::sync::Arc<T>> {
+    if egui::DragAndDrop::has_payload_of_type::<T>(&response.ctx) {
+        response.dnd_release_payload::<T>()
+    } else {
+        None
+    }
+}
+
 /// Handles a drag-and-drop release onto a structure node, aspect root, or unassigned bucket of the Project structure
 /// panel. Returns `true` when handled.
 pub(super) fn handle_drop(
@@ -247,7 +257,7 @@ pub(super) fn handle_drop(
     let Some(slot) = row_drop_slot(kind, row) else {
         return false;
     };
-    if let Some(payload) = response.dnd_release_payload::<PagesDrag>() {
+    if let Some(payload) = released::<PagesDrag>(response) {
         let target_ids = payload.0.join(",");
         match &slot {
             DropSlot::Node { aspect, node } => {
@@ -277,7 +287,7 @@ pub(super) fn handle_drop(
             DropSlot::AspectRoot { .. } => {}
         }
     }
-    if let Some(payload) = response.dnd_release_payload::<SectionDrag>() {
+    if let Some(payload) = released::<SectionDrag>(response) {
         let target_ids = payload.0.join(",");
         match &slot {
             DropSlot::Node { aspect, node } => {
@@ -307,7 +317,7 @@ pub(super) fn handle_drop(
             DropSlot::AspectRoot { .. } => {}
         }
     }
-    if let Some(payload) = response.dnd_release_payload::<StructureNodeDrag>() {
+    if let Some(payload) = released::<StructureNodeDrag>(response) {
         match &slot {
             DropSlot::AspectRoot { aspect } if payload.aspect == *aspect => {
                 events.push(Event::Action(
@@ -332,7 +342,7 @@ pub(super) fn handle_drop(
             _ => {}
         }
     }
-    if let Some(payload) = response.dnd_release_payload::<LayoutSpaceDrag>()
+    if let Some(payload) = released::<LayoutSpaceDrag>(response)
         && let DropSlot::Node { aspect, node } = &slot
         && aspect == "location"
     {
