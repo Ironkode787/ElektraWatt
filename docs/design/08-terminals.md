@@ -110,11 +110,16 @@ A chapter of [Connections, terminals and cables](08-connections-terminals-cables
     further level the strip's next number, above every whole number in use (a name that is not a number counts for
     none); the terminals after it keep their numbers and their wires. It runs wherever a terminal's levels change: the
     table's insert, and the normaliser `terminal_levels` after any part change (the table's Part… choice, Replace
-    part…, Replace in this project, a Save or Update of the part that changes its levels), and on opening a project
-    whose terminal lists no levels of a part of several. Fewer levels: a level that goes and has a wire or a bridge on
-    it refuses the change whole, naming the level and what is on it; otherwise its number is free. What follows,
-    Save's and Update's question and the table's card say it before it happens ("-X1:4 has 3 levels now, numbered 4,
-    9 and 10: the terminals after it keep their numbers"). Placing numbers its levels as it lays them (above).
+    part…, Replace in this project, a Save or Update of the part that changes its levels), several terminals of one
+    command in their strip's order. Fewer levels: a level that goes and has a wire or a bridge on it refuses the change
+    whole, naming the level and what is on it; otherwise its number is free. What follows, Save's and Update's
+    question and the table's card say it before it happens ("-X1:4 has 3 levels now, numbered 4, 9 and 10: the
+    terminals after it keep their numbers"). Placing numbers its levels as it lays them (above).
+  - *A block whose levels share one number* (2026-12-15). A block that lists no numbers for its levels, so that each
+    level carries the terminal's own (a project of an earlier version, an EPLAN import's "one number for both
+    levels"), stays so: a number someone has printed never changes without that person's act. Opening does not number
+    it, and no command does unless it changes that terminal's number of levels; the table, the terminal diagram, the
+    wire list and the pages read and print it as before (-X1:4 on each level).
   - *How a level and a clamp are named* (2026-12-15). A level is named by the number the strip gives it: the first
     level carries the block's number, each further level the next number; that number prints on the symbol, in the
     Terminal strips table's Terminal column, in the terminal diagram and in a wire end. A clamp is named by its side's

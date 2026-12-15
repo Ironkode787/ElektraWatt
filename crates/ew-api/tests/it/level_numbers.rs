@@ -141,14 +141,22 @@ fn rows_agreeing(s: &Session, strip: &str) -> Vec<(String, String)> {
 
 /// The Replace of terminal `tag`'s own part by `to`, as Replace part… plans it: its What follows, then committed.
 fn replace(s: &mut Session, tag: &str, to: Uuid) -> Result<Vec<String>, ew_api::CmdError> {
-    let terminal = s.resolve_reference(&format!("tag:{tag}")).expect("the terminal");
+    replace_all(s, &[tag], to)
+}
+
+/// [`replace`] of the terminals `tags` at once, one command, as Replace part… on several chosen terminals that share
+/// one part.
+fn replace_all(s: &mut Session, tags: &[&str], to: Uuid) -> Result<Vec<String>, ew_api::CmdError> {
+    let devices: Vec<Uuid> = (tags.iter())
+        .map(|tag| s.resolve_reference(&format!("tag:{tag}")).expect("the terminal"))
+        .collect();
     let from = {
         let q = s.query();
-        let d = q.devices().get(Id::from_uuid(terminal)).expect("the terminal");
+        let d = q.devices().get(Id::from_uuid(devices[0])).expect("the terminal");
         d.own_part().expect("its part").part.copy.as_uuid()
     };
     let target = PartTarget::Devices {
-        devices: vec![terminal],
+        devices,
         mode: AssignMode::Replace { from, added: None },
     };
     let follows: Vec<String> = s
@@ -293,4 +301,102 @@ fn fewer_levels_free_their_numbers_and_a_wired_level_refuses_naming_its_wire() {
         Some("9"),
         "the freed number is taken again"
     );
+}
+
+/// What a person reads of strips -X1021 and -X1041: each strip's rows as (Terminal, Level), the table's and the
+/// terminal diagram's alike, and the wire list's rows that end at either strip.
+fn read_strips(s: &Session) -> (Vec<(String, String)>, Vec<(String, String)>, Vec<String>) {
+    let wires = row_export(&s.query(), &RowExport::Kind("wire_list".to_owned()), None)
+        .expect("the wire list")
+        .csv;
+    let ends: Vec<String> = (wires.lines())
+        .filter(|l| l.starts_with("data,") && (l.contains("-X1021:") || l.contains("-X1041:")))
+        .map(str::to_owned)
+        .collect();
+    (rows_agreeing(s, "-X1021"), rows_agreeing(s, "-X1041"), ends)
+}
+
+/// A block of an earlier version, whose levels share the terminal's number (-X1021:4 and -X1041:1, each of two levels
+/// that list no numbers, made by hand here), keeps every number it printed: on opening, and after edits elsewhere,
+/// another terminal's part among them; the table, the terminal diagram and the wire list read it as one number on each
+/// level (doc 08 §6.3 "A block whose levels share one number").
+#[test]
+fn a_block_whose_levels_share_its_number_keeps_it_on_open_and_after_an_edit_elsewhere() {
+    let tmp = ew_testdir::Tmp::new("ew-api-older-block");
+    let dir = tmp.sample("sample.ew");
+    let open = || {
+        let mut store = ew_api::StoreOptions::new("0.0.0-test");
+        store.state_dir = Some(tmp.0.join("state"));
+        Session::open(&dir, store, SessionOptions::default(), ew_api::Recovery::Keep)
+            .expect("the copy opens")
+            .0
+    };
+    let mut s = open();
+    let two = own_terminal(&mut s, "EX-TB-2L", "2");
+    for tag in ["-X1021:4", "-X1041:1"] {
+        replace(&mut s, tag, two).expect("two levels");
+        let id = s.resolve_reference(&format!("tag:{tag}")).expect("the terminal");
+        run_cmd(
+            &mut s,
+            "fields.set",
+            json!({"kind": "device", "targets": [id.to_string()], "path": "terminal.levels", "value": []}),
+        );
+    }
+    let before = read_strips(&s);
+    let block: Vec<&(String, String)> = (before.0.iter()).filter(|(t, _)| t == "4").collect();
+    assert_eq!(block, [&("4".to_owned(), "1".to_owned()), &("4".to_owned(), "2".to_owned())]);
+    s.save().expect("saved");
+    drop(s);
+    let mut s = open();
+    assert_eq!(read_strips(&s), before, "opening changes no number");
+    // Edits elsewhere: another terminal of each strip given the part of two levels.
+    replace(&mut s, "-X1021:6", two).expect("another block");
+    replace(&mut s, "-X1041:2", two).expect("another block");
+    let after = read_strips(&s);
+    for (strip, (b, a)) in [("-X1021", (&before.0, &after.0)), ("-X1041", (&before.1, &after.1))] {
+        let shared = |rows: &Vec<(String, String)>| -> Vec<(String, String)> {
+            let first = if strip == "-X1021" { "4" } else { "1" };
+            rows.iter().filter(|(t, _)| t == first).cloned().collect()
+        };
+        assert_eq!(shared(a), shared(b), "{strip}'s older block keeps its numbers");
+    }
+    for end in ["-X1021:4,", "-X1041:1,"] {
+        let rows = |ends: &[String]| -> Vec<String> { ends.iter().filter(|l| l.contains(end)).cloned().collect() };
+        assert_eq!(rows(&after.2), rows(&before.2), "the wire list at {end}");
+    }
+}
+
+/// One Replace part… of two terminals of -X1021 whose IDs run against the strip's order numbers their further levels
+/// in the strip's order: the earlier terminal's first.
+#[test]
+fn several_terminals_of_one_command_are_numbered_in_the_strip_s_order() {
+    let mut s = common::sample();
+    let two = own_terminal(&mut s, "EX-TB-2L", "2");
+    let id = |s: &Session, n: &str| s.resolve_reference(&format!("tag:-X1021:{n}")).expect("a terminal");
+    // A terminal inserted before 1 (it takes 9): a new ID before the sample's on the strip.
+    let strip = s.resolve_reference("tag:-X1021").expect("the strip");
+    let insert = (s.strip_edit(&ew_api::output::StripEdit::Insert {
+        strip,
+        before: Some(id(&s, "1")),
+        count: 1,
+        designation: None,
+    }))
+    .expect("an insert");
+    let preview = s.preview(&insert).expect("a preview");
+    s.commit(preview).expect("inserted");
+    let order: Vec<String> = rows_agreeing(&s, "-X1021").into_iter().map(|(t, _)| t).collect();
+    // Two terminals, the earlier on the strip with the greater ID.
+    let (a, b) = (0..order.len())
+        .flat_map(|i| ((i + 1)..order.len()).map(move |j| (i, j)))
+        .map(|(i, j)| (order[i].clone(), order[j].clone()))
+        .find(|(a, b)| id(&s, a) > id(&s, b))
+        .expect("two terminals whose IDs run against the strip");
+    let (ta, tb) = (format!("-X1021:{a}"), format!("-X1021:{b}"));
+    replace_all(&mut s, &[&ta, &tb], two).expect("replaced");
+    let rows = rows_agreeing(&s, "-X1021");
+    let second = |t: &str| -> String {
+        let at = rows.iter().position(|(n, _)| n == t).expect("its first level");
+        rows[at + 1].0.clone()
+    };
+    assert_eq!((second(&a), second(&b)), ("10".to_owned(), "11".to_owned()), "{rows:?}");
 }

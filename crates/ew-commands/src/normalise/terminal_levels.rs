@@ -20,9 +20,12 @@
 //! The previews say it before it happens by these notices, read by their key ([`LEVEL_NOTICE`]): Replace's What
 //! follows, the question before Save and Update, and the table's card, which a notice opens.
 //!
-//! Idempotent: a terminal whose list holds its part's levels is not changed again.
+//! Only a terminal whose part's number of levels the transaction changed is touched: a block it merely meets keeps its
+//! levels as they are, also one whose levels share the terminal's number (an older project's, an EPLAN import's),
+//! which every view reads and prints as it always did. Several terminals of one transaction are numbered in their
+//! strips' order. Idempotent: a terminal whose list holds its part's levels is not changed again.
 
-use std::collections::BTreeSet;
+use std::collections::BTreeMap;
 
 use ew_ids::Id;
 use ew_l10n::{List, Text, TextArg};
@@ -91,15 +94,15 @@ impl Normaliser for TerminalLevels {
     }
 
     fn run(&self, tx: &mut TxBuilder<'_>) -> Result<bool, CmdError> {
-        // (terminal, its parts' levels before, now).
-        let mut terminals: BTreeSet<(Id<Device>, u8, u8)> = BTreeSet::new();
+        // ((strip, place, terminal), its parts' levels before, now).
+        let mut terminals: BTreeMap<(Id<Device>, u32, Id<Device>), (u8, u8)> = BTreeMap::new();
         let mut follow = |tx: &TxBuilder<'_>, before: &Device, dev: &Device| {
-            if dev.aspects.terminal.is_none() {
+            let Some(t) = &dev.aspects.terminal else {
                 return;
-            }
+            };
             let (was, now) = (levels_before(tx, &before.parts), levels_now(tx, &dev.parts));
             if was != now {
-                terminals.insert((dev.id, was, now));
+                terminals.insert((t.strip, t.seq, dev.id), (was, now));
             }
         };
         for key in tx.changed_of(Kind::Device) {
@@ -122,8 +125,9 @@ impl Normaliser for TerminalLevels {
                 }
             }
         }
+        // In the strips' order, so that several terminals one command changes are numbered as the strip reads.
         let mut changed = false;
-        for (terminal, was, now) in terminals {
+        for ((_, _, terminal), (was, now)) in terminals {
             changed |= if now > was {
                 more(tx, terminal, now)?
             } else {
