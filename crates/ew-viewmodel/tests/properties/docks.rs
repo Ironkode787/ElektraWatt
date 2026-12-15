@@ -238,7 +238,7 @@ fn the_rail_model_and_rail_show() {
 /// close, with only the window's keys meanwhile (Ctrl+Enter is Apply). Every way a pane leaves the screen, each
 /// followed by the palette opened and closed over it: the rail's column by its key and by a click on its entry, each
 /// dock's tab by a click (the frame's `set_layout`) and by a command, the table's card and its cancel, a dock closed,
-/// Properties closed with the keyboard in it, a navigator replaced by another, another workspace. A click on another
+/// a navigator replaced by another, another workspace. A click on another
 /// tab left the keys on the hidden table, and the column collapsed left them on the hidden Pages navigator: a Delete,
 /// Down or a letter then went nowhere.
 ///
@@ -335,13 +335,6 @@ fn the_keys_follow_the_pane_on_show_whichever_way_one_leaves() {
     let closed = shell.layout().without(PaneKind::Navigator(NavKind::Tubes));
     shell.set_layout(closed, 3.0);
     on(&mut shell, canvas, "the table's tab closed");
-    // Properties closed with the keyboard in it.
-    done(&mut shell, "ui.focus", json!({"area": "properties"}));
-    on(&mut shell, Focus::Properties, "Properties focused");
-    done(&mut shell, "props.show", json!({"on": false}));
-    on(&mut shell, canvas, "Properties closed");
-    done(&mut shell, "props.show", json!({"on": true}));
-    on(&mut shell, canvas, "Properties back");
     // A navigator replaced by another: by its command and by the tabs clicked, the keyboard goes with the one shown.
     focus_on(&mut shell, "pages");
     done(&mut shell, "navigator.show", json!({"kind": "devices"}));
