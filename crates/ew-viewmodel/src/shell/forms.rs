@@ -160,8 +160,8 @@ impl FormDialog {
 
     /// Whether the field `field` shows for what the form holds now: Label file…'s Delimiter for a CSV only;
     /// Wire colours and sizes…' First folio for a separate page only; New page…'s section, place, grid and structure
-    /// for a page only, not for a list (a list's pages are in the section that holds its folio); every other field
-    /// always.
+    /// for a page only, not for a list (a list's pages are in the section that holds its folio); Move to location…'s
+    /// mark of the layout page's selection never; every other field always.
     pub fn shows(&self, field: &str) -> bool {
         match (self.action, field) {
             ("page.new", "section" | "place" | "grid" | "function" | "location" | "surface") => !self
@@ -174,17 +174,20 @@ impl FormDialog {
             ("report_block.wire_standard", "folio") => {
                 self.fields.iter().any(|f| f.name == "place" && f.value == "page")
             }
+            // Move to location… on a layout page carries that it moves the devices selected there.
+            ("devices.set_location", "selected") => false,
             _ => true,
         }
     }
 }
 
-/// The value of the Create enclosure dialog's first location choice, "New location": a location node made with the
-/// code of the field under it. A location's own value is its ID, so the word never names one.
+/// The value of the location choice "New location" of the Create enclosure dialog (its first) and Move layout's (its
+/// last): a location node made with the code of the field under it. A location's own value is its ID, so the word
+/// never names one.
 pub(in crate::shell) const NEW_LOCATION: &str = "new";
 
-/// The Create enclosure form's field of the new location's code, under its location: there while the location is
-/// "New location" (with `code` proposed when it comes), gone for an existing one.
+/// The field of the new location's code of the Create enclosure form and Move layout's, under its location: there
+/// while the location is "New location" (with `code` proposed when it comes), gone for an existing one.
 pub(in crate::shell) fn new_location_field(form: &mut FormDialog, code: &str) {
     let new = form
         .fields
@@ -628,7 +631,7 @@ impl Whole {
                 }
                 retype(frame.project.as_ref().map(|p| &p.session), wires, form);
             }
-            if form.action == "layout.enclosure_new"
+            if matches!(form.action, "layout.enclosure_new" | "structure.move_layout")
                 && let Some(code) = code
             {
                 new_location_field(form, &code);

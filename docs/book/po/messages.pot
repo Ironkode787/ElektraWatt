@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: ElektraWatt User Guide\n"
-"POT-Creation-Date: 2026-12-15T22:27:43Z\n"
+"POT-Creation-Date: 2026-12-15T23:06:41Z\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -4426,6 +4426,38 @@ msgid ""
 msgstr ""
 
 #: src/how-to/panel-layout.md:95
+msgid "Move a cabinet to another location"
+msgstr ""
+
+#: src/how-to/panel-layout.md:97
+msgid ""
+"Right-click the cabinet's location in Project structure, its layout page in "
+"Pages or the layout page itself, and choose **Move layout to another "
+"location…** (also in **Enclosure**'s menu, or type \"move cabinet\" in the "
+"command search). Under **To**, choose a location without a layout of its "
+"own, or **New location** and type its code: the new location is made beside "
+"the old one."
+msgstr ""
+
+#: src/how-to/panel-layout.md:101
+msgid ""
+"Before anything changes, the card lists the sections, pages and devices that "
+"move, and under **What prints otherwise** the pages whose title block prints "
+"the new location, the devices whose tag prints it, and whether the old "
+"location is left empty. **Apply** moves the whole cabinet in one step of "
+"Undo; the placements keep their places. An empty old location stays until "
+"you delete it on its row; **Merge into…** on its row instead moves what it "
+"holds into another location and deletes it, after a card that says so."
+msgstr ""
+
+#: src/how-to/panel-layout.md:106
+msgid ""
+"To move only some devices, select them on the layout page and choose **Move "
+"to location…** in their right-click menu. Their placements stay; the check "
+"then names them (Location mismatch) and offers its fixes."
+msgstr ""
+
+#: src/how-to/panel-layout.md:109
 msgid ""
 "The tools are described one by one in the [tool "
 "reference](../reference/window/tools.md): Place device, Rail and Duct. The "

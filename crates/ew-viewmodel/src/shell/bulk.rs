@@ -20,8 +20,9 @@
 //! exactly the listed hashes from the GUI origin. The command is `HumanOnly`: headless the action refuses.
 
 use ew_api::commands::{
-    Command as _, DeviceScope, FreezeAddresses, MoveLayoutSpace, NumberingScheme, PageScope, Readdress,
-    RenumberDevices, RenumberOptions, RenumberPages, RenumberWires, UpdateLibraryCopies, WireScope,
+    Command as _, DeviceScope, FreezeAddresses, MergeStructureNodes, MoveLayoutSpace, NumberingScheme,
+    PageScope, Readdress, RenumberDevices, RenumberOptions, RenumberPages, RenumberWires,
+    UpdateLibraryCopies, WireScope,
 };
 use ew_api::output::{Id, Uuid};
 use ew_api::{DynCommand, PurgeError, Submit};
@@ -379,6 +380,7 @@ impl Frame {
         let origin = CardOrigin::Bulk {
             rows: Vec::new(),
             lead: None,
+            made: None,
         };
         self.preview_host_card_as(cmd, reason, origin)
     }
@@ -473,10 +475,19 @@ impl Whole {
                 .plc_addressing_toast(&card)
                 .or(copied)
                 .or_else(|| self.libraries_update_toast(&card))
+                .or_else(|| self.structure_toast(&card))
                 .or_else(|| renumber_toast(&card));
             let moved_to = self.moved_to(&card);
+            // The node made for the card is the step below: one undo takes both back.
+            let fold = matches!(card.origin, CardOrigin::Bulk { made: Some((_, at)), .. } if at == rev);
             let Card { preview, edit, .. } = card;
             let out = self.commit(&edit.command, Kept::Card(preview, None));
+            if out == Outcome::Done
+                && fold
+                && let Some(p) = &mut self.project
+            {
+                p.session.fold_last_step();
+            }
             if out == Outcome::Done
                 && let Some(mut text) = toast
             {
@@ -511,6 +522,28 @@ fn renumber_toast(card: &Card) -> Option<String> {
 }
 
 impl Frame {
+    /// What Apply of Move layout's or Merge into's card did, as its toast says it, read before it commits: the layout
+    /// of one location moved to another, one node merged into another; `None` for another card.
+    fn structure_toast(&self, card: &Card) -> Option<String> {
+        let session = self.project_session()?;
+        let command = &card.edit.command;
+        let (key, from, to) = match command.name.as_str() {
+            MoveLayoutSpace::NAME => {
+                let m = command.parse::<MoveLayoutSpace>().ok()??;
+                let (_, _, from) =
+                    (session.layout_spaces().into_iter()).find(|(id, _, _)| *id == m.space.as_uuid())?;
+                (key!("toast-layout-relocated"), from?, m.location.as_uuid())
+            }
+            MergeStructureNodes::NAME => {
+                let m = command.parse::<MergeStructureNodes>().ok()??;
+                (key!("toast-structure-merged"), m.from.as_uuid(), m.into.as_uuid())
+            }
+            _ => return None,
+        };
+        let words = |id| super::pages::node_words(session, id);
+        Some(strings::format(key, &[&words(from), &words(to)]))
+    }
+
     /// Completion toast after `library.update` applies, counting the library copies it changed
     /// ([`ew_api::copies_updated`]); it says so when none needed it. The library update, the paste's update and an EPLAN
     /// set's update all end here.

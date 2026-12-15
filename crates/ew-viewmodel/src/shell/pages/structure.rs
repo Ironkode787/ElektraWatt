@@ -8,20 +8,22 @@
 
 use std::collections::BTreeSet;
 
+use ew_api::AnyCommand;
 use ew_api::output::{Id, Uuid};
 use ew_api::symbols::schema::StructureNode;
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 
 use super::State;
 use crate::key;
 use crate::navigators::NavKind;
 use crate::shell::Frame;
 use crate::shell::bulk::{bool_text_param, uint_param};
-use crate::shell::creation::{SIGNS, aspect_sign, aspect_word, structure_node_options};
-use crate::shell::forms::{FormDialog, FormField};
-use crate::shell::whole::Area;
+use crate::shell::creation::{SIGNS, aspect_sign, aspect_word, strip_sign, structure_node_options};
+use crate::shell::forms::{FormDialog, FormField, NEW_LOCATION, new_location_field};
+use crate::shell::whole::{Area, run_handler};
 use crate::shell::{Dialog, Mode, Outcome, failed, gated, string_param};
 use crate::strings;
+use ew_api::commands::CreateStructureNode;
 use ew_api::commands::MergeStructureNodes;
 use ew_api::commands::MoveStructureNode;
 use ew_api::commands::SetFields;
@@ -65,6 +67,16 @@ fn subtree_ids(session: &ew_api::Session, root: Uuid) -> BTreeSet<Uuid> {
 /// Lists `(space_uuid, space_label, location_uuid)` from the project's `LayoutSpace` records.
 fn layout_spaces_of(session: &ew_api::Session) -> Vec<(Uuid, String, Option<Uuid>)> {
     session.layout_spaces()
+}
+
+/// A structure node in words, its aspect's sign and its code (`+CAB1`), as the toasts and the cards name it; empty for
+/// a node the project does not have.
+pub(in crate::shell) fn node_words(session: &ew_api::Session, id: Uuid) -> String {
+    let q = session.query();
+    q.structure_nodes()
+        .get(Id::from_uuid(id))
+        .map(|n| format!("{}{}", aspect_sign(&aspect_word(&n.aspect)), n.code.as_str()))
+        .unwrap_or_default()
 }
 
 impl Area<State> {
@@ -329,25 +341,43 @@ impl Area<State> {
             Ok(id) => id,
             Err(message) => return self.form_failed(MERGE_ACTION, message),
         };
-        let out = self.commit_from_host(&MergeStructureNodes {
+        // Its card says before Apply what moves and that the node goes; Apply's toast says it was merged.
+        let command = MergeStructureNodes {
             from: from_id,
             into: into_id,
             keep_alias: true,
-        });
-        if out == Outcome::Done
-            && let Some(project) = &self.project
-        {
-            let target_label = project
-                .session
-                .query()
-                .structure_nodes()
-                .get(into_id)
-                .map(|n| format!("{}{}", aspect_sign(&aspect), n.code.as_str()))
-                .unwrap_or_else(|| into_id.to_string());
-            self.notify(
-                strings::format(key!("toast-structure-merged"), &[&from_label, &target_label]),
-                true,
-            );
+        };
+        let out = self.preview_host_card_as(
+            &command,
+            key!("reason-move-preview"),
+            crate::shell::CardOrigin::Bulk {
+                rows: Vec::new(),
+                lead: None,
+                made: None,
+            },
+        );
+        if out == Outcome::Done {
+            let page_rows = self.page_rows().to_vec();
+            let frame: &mut Frame = self;
+            if let (Some(card), Some(project)) = (frame.property_grid.card.as_mut(), &frame.project) {
+                let into_label = node_words(&project.session, into_id.as_uuid());
+                let rows = match (&card.preview.result, aspect.parse::<ew_api::Aspect>()) {
+                    (Ok(preview), Ok(of)) => {
+                        let nodes = (from_label.as_str(), into_id.as_uuid());
+                        merge_preview_details(&project.session, preview, &page_rows, of, nodes)
+                    }
+                    _ => Vec::new(),
+                };
+                let lead = strings::keyed(
+                    key!("preview-merge-lead"),
+                    vec![from_label.as_str().into(), into_label.as_str().into()],
+                );
+                card.origin = crate::shell::CardOrigin::Bulk {
+                    rows,
+                    lead: Some(lead),
+                    made: None,
+                };
+            }
         }
         self.form_done(MERGE_ACTION, out)
     }
@@ -539,51 +569,69 @@ impl Area<State> {
         self.form_done(DELETE_ACTION, out)
     }
 
-    /// `structure.move_layout {space, location?}`: moves a panel `LayoutSpace` to another `Location` node (enforcing
-    /// the 1:1 `LayoutSpace.location` invariant).
+    /// `structure.move_layout {space?, location?, new_location?}` (Move layout to another location…): moves a panel
+    /// `LayoutSpace` to another `Location` node, one without a layout of its own, through its card: what moves, and
+    /// what prints otherwise. In the window without `location` a form asks for it, the space filled in (without
+    /// `space` the shown layout page's, else the first); its last choice New location makes the node with the code
+    /// typed under the old one's parent, and Apply folds the two steps into one. A function named for the location is
+    /// refused in words.
     pub(crate) fn act_structure_move_layout(&mut self, p: &Map<String, Value>) -> Outcome {
         let raw_space = match string_param(p, "space") {
             Err(e) => return e,
-            Ok(None) => return failed(key!("error-missing-param"), &["space"]),
-            Ok(Some(s)) => s.trim(),
+            Ok(v) => v.map(str::trim).unwrap_or("").to_owned(),
         };
-        let (space_uuid, space_label, loc_options) = {
-            let project = or_return!(gated(&self.project));
-            let space_uuid: Uuid = match raw_space.parse() {
-                Ok(u) => u,
-                Err(_) => return failed(key!("error-bad-param"), &["space"]),
-            };
-            let spaces = layout_spaces_of(&project.session);
-            let Some((_, space_label, _)) = spaces.iter().find(|(id, _, _)| *id == space_uuid).cloned()
-            else {
-                return failed(key!("error-bad-param"), &["space"]);
-            };
-            let used: BTreeSet<Uuid> = spaces
-                .iter()
-                .filter(|(id, _, _)| *id != space_uuid)
-                .filter_map(|(_, _, loc)| *loc)
-                .collect();
-            let opts = structure_node_options(&project.session, "location", &used, false);
-            (space_uuid, space_label, opts)
-        };
-        let space_id = space_uuid.to_string();
         let raw_location = match string_param(p, "location") {
             Err(e) => return e,
-            Ok(v) => v.map(str::trim).unwrap_or(""),
+            Ok(v) => v.map(str::trim).unwrap_or("").to_owned(),
         };
-        if raw_location.is_empty() {
+        let new_code = match string_param(p, "new_location") {
+            Err(e) => return e,
+            Ok(v) => v.map(str::trim).filter(|c| !c.is_empty()).map(str::to_owned),
+        };
+        let shown = self
+            .focused_page_id()
+            .and_then(|page| self.page_layout_space(page));
+        let (spaces, free) = {
+            let project = or_return!(gated(&self.project));
+            let spaces = layout_spaces_of(&project.session);
+            // The locations without a layout: the space's own holds it already.
+            let used: BTreeSet<Uuid> = spaces.iter().filter_map(|(_, _, loc)| *loc).collect();
+            let free = structure_node_options(&project.session, "location", &used, false);
+            (spaces, free)
+        };
+        let space_uuid = if raw_space.is_empty() {
+            if self.mode == Mode::Headless {
+                return failed(key!("error-missing-param"), &["space"]);
+            }
+            match shown.or_else(|| spaces.first().map(|(id, _, _)| *id)) {
+                Some(id) => id,
+                None => return Outcome::refused(key!("reason-no-layout-space")),
+            }
+        } else {
+            match raw_space.parse() {
+                Ok(u) => u,
+                Err(_) => return failed(key!("error-bad-param"), &["space"]),
+            }
+        };
+        let Some((_, space_label, old_loc)) = spaces.iter().find(|(id, _, _)| *id == space_uuid).cloned()
+        else {
+            return failed(key!("error-bad-param"), &["space"]);
+        };
+        if raw_location.is_empty() && new_code.is_none() {
             if self.mode == Mode::Headless {
                 return failed(key!("error-missing-param"), &["location"]);
-            }
-            if loc_options.is_empty() {
-                return Outcome::refused(key!("reason-structure-no-free-location"));
             }
             if self.in_form_of(MOVE_LAYOUT_ACTION) {
                 let missing = self.missing_text("location");
                 return self.form_failed(MOVE_LAYOUT_ACTION, missing);
             }
-            let default_loc = loc_options[0].0.clone();
-            let form = FormDialog {
+            let options: Vec<(String, String)> = (free.into_iter())
+                .chain(std::iter::once((
+                    NEW_LOCATION.to_owned(),
+                    strings::text(key!("enclosure-new-location")).to_owned(),
+                )))
+                .collect();
+            let mut form = FormDialog {
                 action: MOVE_LAYOUT_ACTION,
                 title_key: key!("dialog-structure-move-layout-title"),
                 ok_key: key!("dialog-structure-move-layout-ok"),
@@ -593,36 +641,97 @@ impl Area<State> {
                         name: "space".into(),
                         label_key: key!("field-structure-layout-space"),
                         choices: &crate::shell::choices::NONE,
-                        options: vec![(space_id.clone(), space_label)],
-                        value: space_id,
+                        options: spaces
+                            .iter()
+                            .map(|(id, label, _)| (id.to_string(), label.clone()))
+                            .collect(),
+                        value: space_uuid.to_string(),
                     },
                     FormField {
                         label: None,
                         name: "location".into(),
                         label_key: key!("field-structure-layout-location"),
                         choices: &crate::shell::choices::NONE,
-                        options: loc_options,
-                        value: default_loc,
+                        value: options[0].0.clone(),
+                        options,
                     },
                 ],
                 error: None,
                 table: None,
             };
+            new_location_field(&mut form, &self.proposed_location_code());
             return self.open_dialog(Dialog::Form(form));
         }
-        let loc_id = match self.structure_node("location", raw_location) {
-            Ok(id) => id,
-            Err(message) => return self.form_failed(MOVE_LAYOUT_ACTION, message),
+        // The location: a node of the project, else the code of the one to make.
+        let target = if raw_location.is_empty() || raw_location == NEW_LOCATION {
+            let Some(code) = new_code else {
+                let message = strings::text(key!("reason-enclosure-new-location")).to_owned();
+                return self.form_failed(MOVE_LAYOUT_ACTION, message);
+            };
+            match strip_sign("location", &code) {
+                Ok(code) if code.is_empty() => {
+                    let message = strings::text(key!("reason-enclosure-new-location")).to_owned();
+                    return self.form_failed(MOVE_LAYOUT_ACTION, message);
+                }
+                Ok(code) => self.structure_node("location", &code).map_err(|_| code),
+                Err(message) => return self.form_failed(MOVE_LAYOUT_ACTION, message),
+            }
+        } else {
+            match self.structure_node("location", &raw_location) {
+                Ok(id) => Ok(id),
+                Err(message) => {
+                    // A function where a location belongs: said as such, not as a wrong sign.
+                    let function = self.structure_node("function", &raw_location).ok();
+                    let message = match (function, &self.project) {
+                        (Some(f), Some(project)) => strings::format(
+                            key!("error-move-layout-function"),
+                            &[&node_words(&project.session, f.as_uuid())],
+                        ),
+                        _ => message,
+                    };
+                    return self.form_failed(MOVE_LAYOUT_ACTION, message);
+                }
+            }
         };
-        let target_label = {
+        // A new location: made under the old one's parent, its own undo step until Apply folds the move into it.
+        let (loc_id, made) = match target {
+            Ok(id) => (id, None),
+            Err(code) => {
+                let (before, parent) = {
+                    let project = or_return!(gated(&self.project));
+                    let q = project.session.query();
+                    let before: BTreeSet<Uuid> =
+                        q.structure_nodes().iter().map(|(id, _)| id.as_uuid()).collect();
+                    let parent = old_loc
+                        .and_then(|l| q.structure_nodes().get(Id::from_uuid(l)).and_then(|n| n.parent))
+                        .map(|n| n.to_string());
+                    (before, parent)
+                };
+                let command = AnyCommand::named::<CreateStructureNode>(
+                    json!({"aspect": "location", "code": code, "parent": parent}),
+                );
+                let out = self.commit_from_host(&command);
+                if out != Outcome::Done {
+                    return self.form_done(MOVE_LAYOUT_ACTION, out);
+                }
+                let node = self.project.as_ref().and_then(|p| {
+                    let q = p.session.query();
+                    let new = q
+                        .structure_nodes()
+                        .iter()
+                        .find(|(id, _)| !before.contains(&id.as_uuid()));
+                    new.map(|(id, _)| id)
+                });
+                let (Some(node), Some(rev)) = (node, self.revision()) else {
+                    return self.form_done(MOVE_LAYOUT_ACTION, Outcome::refused(key!("reason-no-project")));
+                };
+                (node, Some((node.as_uuid(), rev)))
+            }
+        };
+        let (from_label, target_label) = {
             let project = or_return!(gated(&self.project));
-            project
-                .session
-                .structure_nodes(ew_api::Aspect::Location)
-                .into_iter()
-                .find(|n| n.id.to_string() == loc_id.to_string())
-                .map(|n| n.designation)
-                .unwrap_or_else(|| raw_location.to_owned())
+            let words = |id: Option<Uuid>| id.map(|id| node_words(&project.session, id)).unwrap_or_default();
+            (words(old_loc), words(Some(loc_id.as_uuid())))
         };
         let command = ew_api::commands::MoveLayoutSpace {
             space: Id::from_uuid(space_uuid),
@@ -634,30 +743,54 @@ impl Area<State> {
             crate::shell::CardOrigin::Bulk {
                 rows: Vec::new(),
                 lead: None,
+                made,
             },
         );
-        if out == Outcome::Done {
-            let page_rows = self.page_rows().to_vec();
-            let frame: &mut Frame = self;
-            if let Some(card) = frame.property_grid.card.as_mut() {
-                let (total_devices, rows) = match (&card.preview.result, &frame.project) {
-                    (Ok(preview), Some(project)) if !preview.diff().changes.is_empty() => {
-                        move_layout_preview_details(&project.session, preview, &page_rows)
-                    }
-                    _ => (0, Vec::new()),
-                };
-                let lead = strings::counted(
-                    crate::count_key!("preview-move-layout-lead"),
-                    total_devices,
-                    vec![space_label.as_str().into(), target_label.as_str().into()],
-                );
-                card.origin = crate::shell::CardOrigin::Bulk {
-                    rows,
-                    lead: Some(lead),
-                };
+        if out != Outcome::Done {
+            // A refused move takes back the location made for it.
+            if made.is_some() {
+                let _ = run_handler!(self, "edit.undo", &Map::new());
             }
+            return self.form_done(MOVE_LAYOUT_ACTION, out);
+        }
+        let page_rows = self.page_rows().to_vec();
+        let frame: &mut Frame = self;
+        if let Some(card) = frame.property_grid.card.as_mut() {
+            let (total_devices, rows) = match (&card.preview.result, &frame.project) {
+                (Ok(preview), Some(project)) if !preview.diff().changes.is_empty() => {
+                    let moved = MovedNodes {
+                        from: old_loc,
+                        from_label: &from_label,
+                        to_label: &target_label,
+                    };
+                    move_layout_preview_details(&project.session, preview, &page_rows, &moved)
+                }
+                _ => (0, Vec::new()),
+            };
+            let lead = strings::counted(
+                crate::count_key!("preview-move-layout-lead"),
+                total_devices,
+                vec![space_label.as_str().into(), target_label.as_str().into()],
+            );
+            card.origin = crate::shell::CardOrigin::Bulk {
+                rows,
+                lead: Some(lead),
+                made,
+            };
         }
         self.form_done(MOVE_LAYOUT_ACTION, out)
+    }
+
+    /// The layout space of the panel layout page `page`: the one of the location it stands in; `None` for another
+    /// page or a location without a layout.
+    pub(crate) fn page_layout_space(&self, page: Uuid) -> Option<Uuid> {
+        let row = self.page_rows().iter().find(|r| r.id == page)?;
+        if row.kind != ew_api::PageType::PanelLayout {
+            return None;
+        }
+        let session = &self.project.as_ref()?.session;
+        let location = session.page_structure(page).0?;
+        layout_space_at(session, location)
     }
 
     fn form_missing_key(&mut self, action: &'static str, name: &str) -> Outcome {
@@ -670,19 +803,146 @@ impl Area<State> {
     }
 }
 
-/// The count of the devices `layout.space.move` moves and the preview's lines, both read from the preview: the
-/// sections, pages and structure boxes it gives the new location, and every device whose location changes with
-/// them, placed on the layout or not ([`ew_api::Session::preview_relocated_devices`]), so the lead's count is the
-/// number of tags the Devices line names.
+/// The location a layout leaves and the one it goes to, as Move layout's card names them.
+struct MovedNodes<'a> {
+    /// The location it leaves.
+    from: Option<Uuid>,
+    /// Its words (`+CAB1`).
+    from_label: &'a str,
+    /// The location it goes to, in words.
+    to_label: &'a str,
+}
+
+/// The layout space of the location node `location`; `None` for a location without a layout.
+pub(in crate::shell) fn layout_space_at(session: &ew_api::Session, location: Uuid) -> Option<Uuid> {
+    (layout_spaces_of(session).into_iter())
+        .find(|(_, _, loc)| *loc == Some(location))
+        .map(|(id, _, _)| id)
+}
+
+/// The count of the devices `layout.space.move` moves and the preview's lines, both read from the preview: what it
+/// moves ([`moved_notices`]), every device whose location changes with them, placed on the layout or not
+/// ([`ew_api::Session::preview_devices_moved`]), so the lead's count is the number of tags the Devices line names; then
+/// What prints otherwise: the pages whose title block prints the new location, the devices whose tag prints it where
+/// it prints its location, and the old location left without devices or pages.
 fn move_layout_preview_details(
     session: &ew_api::Session,
     preview: &ew_api::Preview,
     page_rows: &[ew_api::output::PageRow],
+    moved: &MovedNodes<'_>,
 ) -> (usize, Vec<crate::preview::PreviewNotice>) {
-    let entities = session.preview_entities(preview);
-    let relocated = session.preview_relocated_devices(preview);
-    let q = session.query();
+    let devices = session.preview_devices_moved(preview, ew_api::Aspect::Location);
+    let mut rows = moved_notices(session, preview, page_rows, devices.clone());
+    let pages = session.preview_pages_moved(preview, ew_api::Aspect::Location);
+    let pages: Vec<(usize, &ew_api::output::PageRow)> = page_rows
+        .iter()
+        .enumerate()
+        .filter(|(_, r)| pages.contains(&r.id))
+        .collect();
+    let mut prints = Vec::new();
+    if !pages.is_empty() {
+        prints.push(strings::counted(
+            crate::count_key!("preview-move-layout-prints-pages"),
+            pages.len(),
+            vec![folio_spans(&pages).into(), moved.to_label.into()],
+        ));
+    }
+    if !devices.is_empty() {
+        prints.push(strings::counted(
+            crate::count_key!("preview-move-layout-prints-devices"),
+            devices.len(),
+            vec![
+                crate::preview::shortened(&devices, 2).into(),
+                moved.to_label.into(),
+            ],
+        ));
+    }
+    if let Some(from) = moved.from
+        && !session.preview_location_holds(preview, from)
+    {
+        prints.push(strings::keyed(
+            key!("preview-move-layout-left"),
+            vec![moved.from_label.into()],
+        ));
+    }
+    if !prints.is_empty() {
+        rows.push(crate::preview::PreviewNotice::line(strings::keyed(
+            key!("preview-move-layout-prints"),
+            Vec::new(),
+        )));
+        rows.extend(prints.into_iter().map(|words| crate::preview::PreviewNotice {
+            under: true,
+            ..crate::preview::PreviewNotice::line(words)
+        }));
+    }
+    (devices.len(), rows)
+}
 
+/// Merge into…'s lines, read from its preview: what it moves ([`moved_notices`]) with the devices whose node of
+/// `aspect` changes, the child nodes and the layout it gives the node `into`, then that the node merged (in words,
+/// `from`) is deleted.
+fn merge_preview_details(
+    session: &ew_api::Session,
+    preview: &ew_api::Preview,
+    page_rows: &[ew_api::output::PageRow],
+    aspect: ew_api::Aspect,
+    (from, into): (&str, Uuid),
+) -> Vec<crate::preview::PreviewNotice> {
+    let devices = session.preview_devices_moved(preview, aspect);
+    let mut rows = moved_notices(session, preview, page_rows, devices);
+    let entities = session.preview_entities(preview);
+    // A merged node's children move under the node merged into; that node itself changes too (its aliases).
+    for (kind, label) in [
+        ("structure_node", key!("preview-merge-nodes")),
+        ("layout_space", key!("preview-merge-layouts")),
+    ] {
+        let items: Vec<String> = entities
+            .iter()
+            .filter(|e| e.kind == kind && e.change == "changed" && e.id != into)
+            .map(|e| e.label.clone())
+            .collect();
+        if !items.is_empty() {
+            rows.push(crate::preview::PreviewNotice::list(
+                strings::keyed(label, Vec::new()),
+                items,
+            ));
+        }
+    }
+    rows.push(crate::preview::PreviewNotice::line(strings::keyed(
+        key!("preview-merge-deleted"),
+        vec![from.into()],
+    )));
+    rows
+}
+
+/// The folios of `pages`, each with its place among the page rows, a run of pages that follow each other there as one
+/// span (`901–913`).
+fn folio_spans(pages: &[(usize, &ew_api::output::PageRow)]) -> String {
+    let mut spans: Vec<(String, String)> = Vec::new();
+    let mut last: Option<usize> = None;
+    for &(at, r) in pages {
+        match spans.last_mut() {
+            Some(span) if last.is_some_and(|l| l + 1 == at) => span.1.clone_from(&r.folio),
+            _ => spans.push((r.folio.clone(), r.folio.clone())),
+        }
+        last = Some(at);
+    }
+    (spans.into_iter())
+        .map(|(a, b)| if a == b { a } else { format!("{a}\u{2013}{b}") })
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// What a structure step moves, read from its preview's records: the sections, pages and structure boxes it gives
+/// another node, and `devices` (their tags), one list each, none for an empty one.
+fn moved_notices(
+    session: &ew_api::Session,
+    preview: &ew_api::Preview,
+    page_rows: &[ew_api::output::PageRow],
+    devices: Vec<String>,
+) -> Vec<crate::preview::PreviewNotice> {
+    let entities = session.preview_entities(preview);
+    let q = session.query();
     let notice = |label: crate::strings::Key<'static>, items: Vec<String>| {
         crate::preview::PreviewNotice::list(strings::keyed(label, Vec::new()), items)
     };
@@ -761,10 +1021,8 @@ fn move_layout_preview_details(
         }
     }
 
-    let count = relocated.len();
-    if !relocated.is_empty() {
-        rows.push(notice(key!("preview-move-layout-devices"), relocated));
+    if !devices.is_empty() {
+        rows.push(notice(key!("preview-move-layout-devices"), devices));
     }
-
-    (count, rows)
+    rows
 }

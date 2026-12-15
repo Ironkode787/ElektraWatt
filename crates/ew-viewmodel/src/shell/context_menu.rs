@@ -307,6 +307,17 @@ impl Whole {
 }
 
 impl Whole {
+    /// Move layout to another location… of the layout space `space`, its form opened with the space filled in: on a
+    /// location's row and its layout's, a layout page's row and its background.
+    pub(crate) fn move_layout_entry(&self, space: Uuid) -> Option<ActionItem> {
+        let label = strings::text(key!("action-structure-move-layout")).to_owned();
+        self.aimed(
+            "structure.move_layout",
+            json!({ "space": space.to_string() }),
+            label,
+        )
+    }
+
     pub(crate) fn aimed(&self, id: &str, params: Value, label: String) -> Option<ActionItem> {
         let meta = actions::find(id)?;
         let mut i = actions::item_of(meta, self);
@@ -1024,6 +1035,14 @@ impl Whole {
                         root_label,
                     ));
                 }
+                // A location with a layout moves it to another location, its form opened with the layout filled in.
+                if aspect == Some("location")
+                    && let Some(space) = self
+                        .project_session()
+                        .and_then(|s| super::pages::layout_space_at(s, id))
+                {
+                    out.extend(self.move_layout_entry(space));
+                }
                 let merge_label = strings::text(key!("action-structure-merge")).to_owned();
                 out.extend(self.aimed("structure.merge", json!({ "from": id.to_string() }), merge_label));
                 let del_label = strings::text(key!("action-structure-delete")).to_owned();
@@ -1032,12 +1051,7 @@ impl Whole {
             }
             (NavRole::LayoutSpace, Some(space)) => {
                 self.go_to(NavKind::Structure, Some(node), out);
-                let move_label = strings::text(key!("action-structure-move-layout")).to_owned();
-                out.extend(self.aimed(
-                    "structure.move_layout",
-                    json!({ "space": space.to_string() }),
-                    move_label,
-                ));
+                out.extend(self.move_layout_entry(space));
                 out.extend(self.menu_item("props.focus"));
             }
             (NavRole::Section, Some(sec_id)) => {
@@ -1597,6 +1611,10 @@ impl Whole {
             i.params = json!({ "at": key });
             i
         }));
+        // A layout page moves its layout to another location.
+        if let Some(space) = row.and_then(|r| self.lens::<super::pages::State>().page_layout_space(r.id)) {
+            out.extend(self.move_layout_entry(space));
+        }
         let delete = json!({ "kind": NavKind::Pages.word() });
         // A row of a marking of several rows: Copy pages… and Delete act on the whole marking.
         let mut marked: Vec<usize> = self

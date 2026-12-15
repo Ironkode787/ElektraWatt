@@ -92,6 +92,20 @@ the parts list and the enclosure legend read it from there.
     **Reset label position** in the device's right-click menu puts it back; **Reset label positions** in the page's
     right-click menu puts every label of the page back.
 
+## Move a cabinet to another location
+
+13. Right-click the cabinet's location in Project structure, its layout page in Pages or the layout page itself, and
+    choose **Move layout to another location…** (also in **Enclosure**'s menu, or type "move cabinet" in the command
+    search). Under **To**, choose a location without a layout of its own, or **New location** and type its code: the
+    new location is made beside the old one.
+14. Before anything changes, the card lists the sections, pages and devices that move, and under **What prints
+    otherwise** the pages whose title block prints the new location, the devices whose tag prints it, and whether the
+    old location is left empty. **Apply** moves the whole cabinet in one step of Undo; the placements keep their places.
+    An empty old location stays until you delete it on its row; **Merge into…** on its row instead moves what it holds
+    into another location and deletes it, after a card that says so.
+15. To move only some devices, select them on the layout page and choose **Move to location…** in their right-click
+    menu. Their placements stay; the check then names them (Location mismatch) and offers its fixes.
+
 The tools are described one by one in the [tool reference](../reference/window/tools.md): Place device, Rail and
 Duct. The door, the other surfaces, their holes and the cable glands are in
 [Place devices in the door, and make holes and cable glands](cabinet-surfaces.md); the wires' ways and lengths in

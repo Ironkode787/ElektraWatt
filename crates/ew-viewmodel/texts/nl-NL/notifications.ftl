@@ -159,6 +159,7 @@ toast-export-pdf = { $p0 } geëxporteerd: { $p1 }, { $p2 } KiB, in { $p3 }.
 toast-export-pdf-again = { $p0 } opnieuw geëxporteerd: { $p1 }, { $p2 } KiB, in { $p3 }.
 toast-structure-new = { $p1 } gemaakt ({ $p0 }).
 toast-structure-merged = { $p0 } samengevoegd in { $p1 }.
+toast-layout-relocated = De layout van { $p0 } is verplaatst naar { $p1 }.
 toast-external-ref-new = Externe verwijzing { $p0 } gemaakt; het gereedschap Onderbrekingspunt koppelt een extern punt eraan via dit label.
 toast-ip-deleted-wire = Onderbrekingspunt { $p0 } en de draad die erop aansloot verwijderd.
 toast-ip-deleted-wires = Onderbrekingspunt { $p0 } en de { $p1 } draden die erop aansloten verwijderd.

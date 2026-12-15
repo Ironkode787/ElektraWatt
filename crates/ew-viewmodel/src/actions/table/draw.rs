@@ -219,20 +219,23 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             ),
         )),
     ),
+    // Move layout to another location… (doc 12 §2.2): on a location's row with a layout and its layout's row, a layout
+    // page's row and its background, Enclosure's split and the Project menu beside Enclosure…; the palette finds it by
+    // the glossary's words ("move cabinet").
     with_params(
-        "space:text, location?:text",
-        hidden(with_icon(
+        "space?:text, location?:text, new_location?:text",
+        with_icon(
             "layout-board",
             act(
                 "structure.move_layout",
                 Command,
                 Menu::Project,
                 &[],
-                writable,
-                None,
+                layout_held,
+                grp(Group::Project),
                 |s, p| s.lens_mut::<pages::State>().act_structure_move_layout(p),
             ),
-        )),
+        ),
     ),
     with_params(
         "location?:text, device?:text, connection?:text, project?:text",
@@ -1820,9 +1823,10 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         ))),
     ),
     // Location… on Devices rows (fifteen devices without a location took fifteen edits): the marked devices, or
-    // every device of a marked group, get one location in one undo step.
+    // every device of a marked group, get one location in one undo step; Move to location… on a layout page's
+    // selection (`selected`) its devices.
     with_params(
-        "location?:text",
+        "location?:text, selected?:bool",
         hidden(in_navigator(with_icon(
             "current-location",
             act(

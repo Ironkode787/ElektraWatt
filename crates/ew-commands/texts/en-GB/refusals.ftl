@@ -806,6 +806,8 @@ refusal-layout-pose-surface-turn = a pose on a surface turns in steps of 90° ab
 refusal-layout-pose-duct = a duct carries no placements
 refusal-layout-space-named-exists = location { $p0 } already has layout space “{ $p1 }”; a location has one layout space
 refusal-layout-space-exists = the layout space of location { $p0 } already exists; a location has one layout space
+# Move layout to a location with a layout: {0} that location's code, {1} the code of the one the layout leaves.
+refusal-layout-space-move-taken = +{ $p0 } has a layout of its own. Choose a location without one, or merge +{ $p1 } into +{ $p0 }.
 refusal-layout-space-not-location = node { $p0 } is not a location; a layout space lays out a location
 refusal-layout-space-has-enclosure = the layout space already has enclosure { $p0 }; a layout space has one enclosure. Choose another layout space, or edit { $p0 }
 refusal-layout-no-enclosure-part = { $p0 }: the device has no enclosure part
@@ -1085,7 +1087,7 @@ refusal-structure-merge-same = choose another structure node to merge into
 refusal-structure-merge-aspect = cannot merge structure nodes of different aspects
 refusal-structure-merge-descendant = cannot merge a structure node into one of its descendants
 refusal-structure-merge-child-clash = target node already has a child with code “{ $p0 }”
-refusal-structure-merge-both-layouts = both locations already own a panel layout; move or remove one layout first
+refusal-structure-merge-both-layouts = Both locations have a layout. Move one with Move layout to another location… first.
 refusal-structure-delete-used = structure node “{ $p0 }” is still in use; reassign or clear its references first
 refusal-structure-delete-has-layout = location “{ $p0 }” owns a panel layout; reassign it to another location or remove the panel layout first
 refusal-section-range-order = `folio_range` starts after it ends; give first <= last

@@ -234,7 +234,7 @@ choice-structure-delete-fail-if-used = Ongebruikt knooppunt verwijderen
 choice-structure-delete-reassign-to = Verwijzingen en onderliggende knooppunten verplaatsen
 choice-structure-delete-clear-references = Verwijzingen loskoppelen
 field-structure-layout-space = Paneellayout
-field-structure-layout-location = Locatie (+)
+field-structure-layout-location = Naar
 
 # Zweeftips voor de rapportsoortkeuze in Rapportblok…
 report-kind-tip-toc = Somt elke pagina van het project op folionummer op met titel, sectie en structuur.

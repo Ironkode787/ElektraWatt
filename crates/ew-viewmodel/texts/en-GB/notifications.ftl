@@ -188,6 +188,7 @@ toast-export-pdf = Exported { $p0 }: { $p1 }, { $p2 } KiB, in { $p3 }.
 toast-export-pdf-again = Exported { $p0 } again: { $p1 }, { $p2 } KiB, in { $p3 }.
 toast-structure-new = Created { $p0 } { $p1 }.
 toast-structure-merged = Merged { $p0 } into { $p1 }.
+toast-layout-relocated = Moved the layout of { $p0 } to { $p1 }.
 toast-external-ref-new = Created the external reference { $p0 }; the Interruption point tool links an external point to it by this label.
 toast-ip-deleted-wire = Deleted the interruption point { $p0 } and the wire connected to it.
 toast-ip-deleted-wires = Deleted the interruption point { $p0 } and the { $p1 } wires connected to it.

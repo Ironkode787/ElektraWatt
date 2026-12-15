@@ -389,6 +389,23 @@ preview-move-layout-sections = Verplaatste secties
 preview-move-layout-pages = Verplaatste pagina's
 preview-move-layout-boxes = Verplaatste structuurkaders
 preview-move-layout-devices = Verplaatste apparaten
+# Move layout's card: what prints otherwise after the move. {0} the count, {1} the folios or the tags, {2} the new
+# location.
+preview-move-layout-prints = Wat anders wordt gedrukt
+preview-move-layout-prints-pages = { $p0 ->
+        [one] Pagina { $p1 } drukt { $p2 } als locatie in het titelblok.
+       *[other] Pagina's { $p1 } drukken { $p2 } als locatie in het titelblok.
+    }
+preview-move-layout-prints-devices = { $p0 ->
+        [one] { $p1 } drukt { $p2 } waar zijn kenmerk de locatie drukt.
+       *[other] { $p1 } drukken { $p2 } waar hun kenmerk de locatie drukt.
+    }
+preview-move-layout-left = { $p0 } blijft zonder apparaten of pagina's; verwijder het op zijn rij als u wilt.
+# Merge into…'s card: {0} the node merged, {1} the node it is merged into.
+preview-merge-lead = Voegt { $p0 } samen met { $p1 }
+preview-merge-nodes = Verplaatste knooppunten
+preview-merge-layouts = Verplaatste paneellayout
+preview-merge-deleted = { $p0 } wordt verwijderd.
 # A notice of the Preview tab that names a list: {0} what the list holds, {1} the list.
 preview-notice-list = { $p0 }: { $p1 }
 preview-tags-count = { $p0 ->

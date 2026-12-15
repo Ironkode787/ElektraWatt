@@ -415,6 +415,7 @@ pub const SPLITS: &[(&str, &[&str])] = &[
             "layout.surface_page",
             "layout.glands_place",
             "layout.fit_sheet",
+            "structure.move_layout",
         ],
     ),
     // Terminal…, and what is done with terminals placed: Bridge terminals, Take out of the bridge, Spacing…, Edit
@@ -919,6 +920,12 @@ pub fn canvas_menu(model: &Whole, spot: MenuSpot, at: Option<(i64, i64)>) -> Vec
             }));
             // Place cable glands on this surface (doc 12 §3.9).
             items.extend(item("layout.glands_place"));
+            // The whole cabinet to another location (doc 12 §2.2).
+            if let Some(space) = (model.page_rows().get(model.page_index()))
+                .and_then(|row| model.lens::<pages::State>().page_layout_space(row.id))
+            {
+                items.extend(model.move_layout_entry(space));
+            }
             // The cabinet's other faces, each its page (doc 12 §3.8).
             for (label, params) in model.lens::<cabinet::State>().surface_menu() {
                 items.extend(model.menu_item("layout.surface_page").map(|mut i| {
@@ -961,7 +968,7 @@ pub fn canvas_menu(model: &Whole, spot: MenuSpot, at: Option<(i64, i64)>) -> Vec
                     ew_api::output::ThingKind::Device | ew_api::output::ThingKind::Gland
                 )
             });
-        return [
+        let mut items: Vec<ActionItem> = [
             "layout.rotate",
             "layout.flip",
             lock,
@@ -985,6 +992,15 @@ pub fn canvas_menu(model: &Whole, spot: MenuSpot, at: Option<(i64, i64)>) -> Vec
             item
         })
         .collect();
+        // Some devices, not the whole cabinet: Location… of the devices selected (doc 12 §2.2).
+        if things.iter().any(|t| t.kind == ew_api::output::ThingKind::Device) {
+            items.extend(model.aimed(
+                "devices.set_location",
+                serde_json::json!({ "selected": true }),
+                strings::text(key!("canvas-move-to-location")).to_owned(),
+            ));
+        }
+        return items;
     }
     // Over a gland hole: Keep it as a hole (the hole stays, made by hand, its cable forgotten: EW-LAY-018's other
     // offer beside its quick fix Remove the hole) and Delete.

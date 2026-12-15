@@ -499,6 +499,7 @@ reason-no-holes = No surface of this project has holes yet.
 choice-a4 = A4
 choice-a3 = A3
 canvas-keep-as-hole = Keep it as a hole
+canvas-move-to-location = Move to location…
 reason-unknown-surface = No surface with that name exists in this project.
 
 # The title of a legend page, which the block stores in every shipped language (doc 12 §5.4): `{layout}` prints the

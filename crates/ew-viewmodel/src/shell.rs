@@ -510,6 +510,10 @@ pub enum CardOrigin {
         /// What the command does, which the summary leads with, then what its count of items is made of; a keyed text,
         /// worded where the summary is drawn ([`Whole::preview_summary`]).
         lead: Option<ew_api::Text>,
+        /// The structure node the window made for the command, with the revision right after (Move layout's New
+        /// location): Apply folds the command's undo step into the node's while nothing came between, Cancel takes the
+        /// node back; `None` for every other card.
+        made: Option<(ew_api::output::Uuid, u64)>,
     },
     /// A gesture of a navigator's table: the card in the navigator's pane, with the gesture's cells, so that
     /// `table.resolve` and `table.drop` rebuild the command and a stale card retargets its rows.

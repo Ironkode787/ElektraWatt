@@ -106,8 +106,12 @@ Flat**. Dragging pages or sections onto structure nodes (or **Unassigned**), dra
 becomes its child) or an aspect root, or dragging a panel layout onto a `Location (+)` node attaches or moves them
 directly. A node's row menu has New child node…, **Move up** and **Move down** where a sibling stands before or after it
 (`structure.move_node {node, parent, order}`, its parent sent), **New section here…** on a function or location (the
-section form with the node filled in), Rename, Move to root, `Merge into…` and `Delete…`; a layout row has `Move layout
-to another location…`; Properties has `Override`/`Reset`. **PLC:** a channel's label is its address, else its number; it opens at its pin on its
+section form with the node filled in), Rename, Move to root, `Move layout to another location…` on a location with a
+layout, `Merge into…` and `Delete…`; a layout row has `Move layout to another location…`, as a layout page's row in
+Pages and its background do ([12](12-placement-pages.md) §2.2). `Merge into…` asks for the node to merge into, then
+shows its card before anything changes: what moves and "+CAB1 is deleted."; two locations that each have a layout are
+refused with "Both locations have a layout. Move one with Move layout to another location… first."; Properties has
+`Override`/`Reset`. **PLC:** a channel's label is its address, else its number; it opens at its pin on its
 card, ringed ([16](16-ux-ui.md) §3.5). **Report blocks:** an embedded block shows its host page as first folio, a page count of 0
 and no open target; a block's section is that of its first page. A block without rows shows its place's folio, a page
 count of 0 (the printed pages) and the badge `no rows yet`, and opens its place.

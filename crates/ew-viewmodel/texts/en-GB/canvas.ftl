@@ -424,6 +424,23 @@ preview-move-layout-sections = Sections moved
 preview-move-layout-pages = Pages moved
 preview-move-layout-boxes = Structure boxes moved
 preview-move-layout-devices = Devices moved
+# Move layout's card: what prints otherwise after the move. {0} the count, {1} the folios or the tags, {2} the new
+# location.
+preview-move-layout-prints = What prints otherwise
+preview-move-layout-prints-pages = { $p0 ->
+        [one] Page { $p1 } prints { $p2 } in the title block's location.
+       *[other] Pages { $p1 } print { $p2 } in the title block's location.
+    }
+preview-move-layout-prints-devices = { $p0 ->
+        [one] { $p1 } prints { $p2 } where its tag prints its location.
+       *[other] { $p1 } print { $p2 } where their tag prints its location.
+    }
+preview-move-layout-left = { $p0 } is left without devices or pages; delete it on its row when you like.
+# Merge into…'s card: {0} the node merged, {1} the node it is merged into.
+preview-merge-lead = Merges { $p0 } into { $p1 }
+preview-merge-nodes = Nodes moved
+preview-merge-layouts = Panel layout moved
+preview-merge-deleted = { $p0 } is deleted.
 # A notice of the Preview tab that names a list: {0} what the list holds, {1} the list.
 preview-notice-list = { $p0 }: { $p1 }
 preview-tags-count = { $p0 ->

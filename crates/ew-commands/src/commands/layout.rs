@@ -2653,16 +2653,17 @@ impl Command for MoveLayoutSpace {
             ));
         };
         let node = checked_location(tx, Self::NAME, self.location)?;
-        if let Some(existing) = tx
+        if tx
             .iter::<LayoutSpace>()
             .into_iter()
-            .find(|s| s.id != self.space && s.location == self.location)
+            .any(|s| s.id != self.space && s.location == self.location)
         {
-            let code = node.code.as_str();
-            return tx.reject(match existing.name.as_ref() {
-                Some(n) => text!("refusal-layout-space-named-exists", code, n.as_str()),
-                None => text!("refusal-layout-space-exists", code),
-            });
+            // The way out named: another location, or the merge that keeps one layout.
+            let left = tx
+                .get::<StructureNode>(old_loc)
+                .map(|n| n.code.as_str().to_owned())
+                .unwrap_or_default();
+            return tx.reject(text!("refusal-layout-space-move-taken", node.code.as_str(), left));
         }
         if old_loc == self.location {
             return Ok(Outcome::primary((Kind::LayoutSpace, self.space.cast())));

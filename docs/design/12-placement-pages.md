@@ -118,6 +118,23 @@ node itself. Every device that takes its location from these moves with them, pl
 counts and names those devices and lists the sections, pages and boxes it changes; Apply is one step, and one Undo
 puts everything back.
 
+The step stands where the cabinet is: on a location's row in Project structure when the location has a layout, on the
+layout's own row, on a layout page's row in Pages and on the layout page's background, in Enclosure's split and the
+Project menu, and in the command search by "move cabinet" and "move layout" ("kast verplaatsen"). Each opens one form
+with the layout filled in (the shown layout page's, else the first, where none is named). Its **To** lists the location
+nodes that hold no layout, by code and title, and last **New location**, whose code is typed under it: the node is
+made under the old location's parent at once, as its own step, and Apply folds the move into that step, so one Undo
+takes back both; Cancel on the card takes the node back. Before Apply the card says, under **What prints otherwise**,
+which pages print the new location in their title block ("Pages 901–913 print +CAB2 in the title block's location."),
+which devices print it where their tag prints its location (two named, the rest counted), and, when no device or page
+stands in the old location any more, that it is left empty and may be deleted on its row; lists, cross-references,
+terminal diagrams and wire lists follow and are not listed. The old location stays: deleting it is Merge into's job.
+The toast says "Moved the layout of +CAB1 to +CAB2." with Undo. Refused, changing nothing: a location with a layout of
+its own ("+CAB2 has a layout of its own. Choose a location without one, or merge +CAB1 into +CAB2."), and a function
+named for the location by script ("=A1 is a function, not a location."). Some devices rather than the cabinet: **Move
+to location…** on a selection on the layout page gives the devices selected another location (`devices.set_location
+{selected}`); their placements stay, and EW-LAY-004 offers its quick fixes.
+
 ### 2.3 Placement
 
 ```json

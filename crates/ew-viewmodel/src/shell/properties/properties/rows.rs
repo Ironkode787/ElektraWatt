@@ -906,10 +906,18 @@ impl Area<State> {
         self.run_edit(rebuilt, true)
     }
 
-    /// `preview.cancel` (the card's Cancel, Escape): the preview is dropped.
+    /// `preview.cancel` (the card's Cancel, Escape): the preview is dropped, and a node made for it (Move layout's New
+    /// location) taken back while nothing came after it.
     pub(crate) fn act_preview_cancel(&mut self) -> Outcome {
-        if self.property_grid.card.take().is_none() {
+        let Some(card) = self.property_grid.card.take() else {
             return Outcome::refused(key!("reason-no-card"));
+        };
+        if let CardOrigin::Bulk {
+            made: Some((_, at)), ..
+        } = card.origin
+            && self.revision() == Some(at)
+        {
+            return run_handler!(self, "edit.undo", &Map::new());
         }
         Outcome::Done
     }

@@ -238,7 +238,7 @@ choice-structure-delete-fail-if-used = Delete unused node
 choice-structure-delete-reassign-to = Move references and children to another node
 choice-structure-delete-clear-references = Unassign references
 field-structure-layout-space = Panel layout
-field-structure-layout-location = Location (+)
+field-structure-layout-location = To
 
 # Hover tooltips for Report block…'s report kind selector
 report-kind-tip-toc = Lists every page in the project in folio order with its title, section, and structure.

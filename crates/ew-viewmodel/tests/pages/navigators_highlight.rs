@@ -477,7 +477,8 @@ fn structure_unified_attach_merge_delete_and_page_form() {
         "page 401 should appear with inherited badge: {rows:?}"
     );
 
-    // 3. structure.merge opens GUI target picker when `into` is omitted, and merges +PANEL2 into +PANEL1.
+    // 3. structure.merge opens GUI target picker when `into` is omitted, and merges +PANEL2 into +PANEL1 on its card's
+    // Apply.
     done(&mut shell, "structure.merge", json!({ "from": "+PANEL2" }));
     assert!(
         matches!(shell.dialog(), Some(Dialog::Form(f)) if f.action == "structure.merge"),
@@ -488,6 +489,7 @@ fn structure_unified_attach_merge_delete_and_page_form() {
         "structure.merge",
         json!({ "from": "+PANEL2", "into": "+PANEL1" }),
     );
+    done(&mut shell, "preview.apply", json!({}));
     done(&mut shell, "file.save", json!({}));
     {
         let (session, _) = ew_api::Session::open_read_only(&tmp.sample_copy(), "test").expect("saved copy");

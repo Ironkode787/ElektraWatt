@@ -498,6 +498,7 @@ reason-no-holes = Geen vlak van dit project heeft al gaten.
 choice-a4 = A4
 choice-a3 = A3
 canvas-keep-as-hole = Als gat houden
+canvas-move-to-location = Naar locatie verplaatsen…
 reason-unknown-surface = Er bestaat geen vlak met die naam in dit project.
 
 # De titel van een legendapagina, die het blok in elke geleverde taal bewaart (doc 12 §5.4): `{layout}` drukt het

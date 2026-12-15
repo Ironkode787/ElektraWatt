@@ -122,7 +122,11 @@ impl Frame {
             .into_iter()
             .map(crate::preview::PreviewNotice::line)
             .collect();
-        let origin = CardOrigin::Bulk { rows, lead };
+        let origin = CardOrigin::Bulk {
+            rows,
+            lead,
+            made: None,
+        };
         Some(self.preview_host_card_as(cmd, reason, origin))
     }
 }

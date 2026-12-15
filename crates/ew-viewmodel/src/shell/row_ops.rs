@@ -204,14 +204,36 @@ impl Frame {
 }
 
 impl Whole {
-    /// `devices.set_location {location?}` (Location… on Devices rows): the devices of the acted rows
-    /// ([`Self::acted_devices`]) get the location (its ID or `+code`), one `fields.set` of `structure.location`, and a
-    /// toast says so. In the window without `location` a dialog asks for it.
+    /// `devices.set_location {location?, selected?}` (Location… on Devices rows, Move to location… on a layout page's
+    /// selection): the devices of the acted rows ([`Self::acted_devices`]), or with `selected` the devices whose
+    /// placements the layout page shown has selected, get the location (its ID or `+code`), one `fields.set` of
+    /// `structure.location`, and a toast says so; their placements stay. In the window without `location` a dialog
+    /// asks for it.
     pub(crate) fn act_devices_set_location(&mut self, p: &Map<String, Value>) -> Outcome {
         const ACTION: &str = "devices.set_location";
-        let devices = match self.acted_devices() {
-            Ok(d) => d,
+        let selected = match super::bulk::bool_text_param(p, "selected", false) {
+            Ok(b) => b,
             Err(e) => return e,
+        };
+        let devices = if selected {
+            let mut devices: Vec<Uuid> = Vec::new();
+            for t in self.lens::<super::cabinet::State>().selected_things() {
+                if let Some(d) = t.of.map(|d| d.as_uuid())
+                    && t.kind == ew_api::output::ThingKind::Device
+                    && !devices.contains(&d)
+                {
+                    devices.push(d);
+                }
+            }
+            if devices.is_empty() {
+                return Outcome::refused(key!("reason-no-device-row"));
+            }
+            devices
+        } else {
+            match self.acted_devices() {
+                Ok(d) => d,
+                Err(e) => return e,
+            }
         };
         let locations = self
             .project
@@ -229,21 +251,33 @@ impl Whole {
             if locations.is_empty() {
                 return Outcome::refused(key!("reason-no-location"));
             }
+            let mut fields = vec![super::FormField {
+                label: None,
+                name: "location".into(),
+                label_key: key!("form-locate-location"),
+                choices: &super::choices::NONE,
+                options: locations
+                    .iter()
+                    .map(|(id, code)| (id.to_string(), code.clone()))
+                    .collect(),
+                value: locations[0].0.to_string(),
+            }];
+            // The selection's devices, not the Devices list's: the form says so where it sends its fields.
+            if selected {
+                fields.push(super::FormField {
+                    label: None,
+                    name: "selected".into(),
+                    label_key: key!("form-locate-location"),
+                    choices: &super::choices::NONE,
+                    options: Vec::new(),
+                    value: "true".to_owned(),
+                });
+            }
             let form = super::FormDialog {
                 action: ACTION,
                 title_key: key!("devices-location-title"),
                 ok_key: key!("devices-location-ok"),
-                fields: vec![super::FormField {
-                    label: None,
-                    name: "location".into(),
-                    label_key: key!("form-locate-location"),
-                    choices: &super::choices::NONE,
-                    options: locations
-                        .iter()
-                        .map(|(id, code)| (id.to_string(), code.clone()))
-                        .collect(),
-                    value: locations[0].0.to_string(),
-                }],
+                fields,
                 error: None,
                 table: None,
             };

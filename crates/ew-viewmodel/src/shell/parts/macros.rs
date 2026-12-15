@@ -845,7 +845,11 @@ impl Area<State> {
             ));
             rows.extend((plan.cabinet.iter().chain(&plan.rail)).map(|t| notice(t.clone(), true)));
         }
-        let origin = crate::shell::CardOrigin::Bulk { rows, lead: None };
+        let origin = crate::shell::CardOrigin::Bulk {
+            rows,
+            lead: None,
+            made: None,
+        };
         self.preview_host_card_as(&plan.command, key!("reason-library-update"), origin)
     }
 

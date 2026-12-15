@@ -229,21 +229,55 @@ impl Session {
             .collect()
     }
 
-    /// The devices whose location `preview` changes, by their tags in natural order: a device it gives a location to,
-    /// and every device that takes its location from a page, a section, a structure box or a parent device the
-    /// preview moves, placed on a layout or not (`ew_derive::StructureOf` in the current and the candidate model).
-    pub fn preview_relocated_devices(&self, preview: &Preview) -> Vec<String> {
+    /// The devices whose node of `aspect` `preview` changes, by their tags in natural order: a device it gives a node
+    /// to, and every device that takes its node from a page, a section, a structure box or a parent device the preview
+    /// moves, placed on a layout or not (`ew_derive::StructureOf` in the current and the candidate model).
+    pub fn preview_devices_moved(&self, preview: &Preview, aspect: ew_rds::Aspect) -> Vec<String> {
         let (current, candidate) = (self.query(), self.query_over(preview.candidate()));
-        let location = |q: &Q, d| q.get::<ew_derive::StructureOf>(d).node(ew_rds::Aspect::Location);
+        let node = |q: &Q, d| q.get::<ew_derive::StructureOf>(d).node(aspect);
         let source = source_language(&current);
         let mut tags: Vec<String> = candidate
             .devices()
             .iter()
-            .filter(|(id, _)| location(&current, *id) != location(&candidate, *id))
+            .filter(|(id, _)| node(&current, *id) != node(&candidate, *id))
             .filter_map(|(id, _)| record_title(&candidate, id.as_uuid(), source.as_deref()))
             .collect();
         tags.sort_by(|a, b| natural_cmp(a, b).then_with(|| a.cmp(b)));
         tags
+    }
+
+    /// The drawn pages whose node of `aspect` `preview` changes, their own or their section's
+    /// (`ew_derive::PageStructure` in the current and the candidate model), by ID in the candidate's page order: the
+    /// pages whose title block prints another location after a layout moves.
+    pub fn preview_pages_moved(&self, preview: &Preview, aspect: ew_rds::Aspect) -> Vec<Uuid> {
+        let (current, candidate) = (self.query(), self.query_over(preview.candidate()));
+        let node = |q: &Q, p| q.get::<ew_derive::PageStructure>(p).node(aspect);
+        candidate
+            .get::<PageOrder>(())
+            .entries
+            .iter()
+            .filter_map(|e| match e.page {
+                PageRef::Drawn(p) if node(&current, p) != node(&candidate, p) => Some(p.as_uuid()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// Whether a device or a drawn page still stands in the location node `location` in `preview`'s candidate model
+    /// (its own or what it takes it from): Move layout says a location it leaves empty may be deleted.
+    pub fn preview_location_holds(&self, preview: &Preview, location: Uuid) -> bool {
+        let q = self.query_over(preview.candidate());
+        let here = Some(location);
+        let of = ew_rds::Aspect::Location;
+        q.devices()
+            .iter()
+            .any(|(d, _)| q.get::<ew_derive::StructureOf>(d).node(of).map(|n| n.as_uuid()) == here)
+            || q.get::<PageOrder>(()).entries.iter().any(|e| match e.page {
+                PageRef::Drawn(p) => {
+                    q.get::<ew_derive::PageStructure>(p).node(of).map(|n| n.as_uuid()) == here
+                }
+                _ => false,
+            })
     }
 
     /// The sheet display list of the page labelled `folio` as `preview` would leave it, read from its candidate model:

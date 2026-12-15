@@ -315,3 +315,16 @@ nl-NL = "Artikel vervangen"
 [term.definition]
 en-GB = "Another part for a device, or for every device that uses a part (Replace in this project…): the dialog shows beside its list what follows on the layout, the wires and the lists before a part is chosen."
 nl-NL = "Een ander artikel voor een apparaat, of voor elk apparaat dat een artikel gebruikt (In dit project vervangen…): het venster toont naast zijn lijst wat volgt op de indeling, de draden en de lijsten voordat een artikel gekozen wordt."
+
+[[term]]
+ew = "Moving a layout"
+actions = ["structure.move_layout"]
+[term.words]
+en-GB = ["move cabinet", "move layout"]
+nl-NL = ["kast verplaatsen", "layout verplaatsen"]
+[term.labels]
+en-GB = "Move layout to another location"
+nl-NL = "Layout naar andere locatie verplaatsen"
+[term.definition]
+en-GB = "A cabinet's layout, with its pages, sections and devices, given another location in one step: the card says before Apply what moves and what prints otherwise."
+nl-NL = "De layout van een kast, met zijn pagina's, secties en apparaten, in één stap naar een andere locatie: de kaart zegt vóór Toepassen wat verplaatst en wat anders wordt gedrukt."

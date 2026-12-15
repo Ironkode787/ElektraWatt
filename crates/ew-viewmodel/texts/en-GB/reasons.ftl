@@ -214,7 +214,7 @@ reason-no-recent = There are no recent projects
 reason-no-page = No page is shown
 reason-parameters-later = Parameter forms come with a later version; run it from a script
 reason-structure-no-merge-target = There is no other node in this aspect to merge into
-reason-structure-no-free-location = Every location already has a panel layout
+reason-no-layout-space = No location has a layout yet: Enclosure… makes one
 
 # An action with a file or reference parameter in the palette.
 reason-palette-needs-file = Needs a file or a selection: use its menu
@@ -618,6 +618,7 @@ reason-rail-no-profile = The rail part has no profile; choose a rail part with a
 reason-duct-two-points = A duct needs two points
 reason-duct-vertices = A duct takes at most 256 points
 error-no-location = The project has no location { $p0 }; choose one of the list.
+error-move-layout-function = { $p0 } is a function, not a location.
 error-no-enclosure-part = No enclosure part { $p0 } is on offer; choose one of the list.
 error-enclosure-other-part = { $p1 } has the enclosure { $p0 } already, part { $p2 }: Create enclosure draws it as it is and does not give it { $p3 }; Change its cabinet… does.
 reason-fill-none = Tick the devices that go on the rail

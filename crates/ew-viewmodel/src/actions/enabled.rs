@@ -596,6 +596,16 @@ pub(super) fn has_holes(m: &Whole) -> Result<(), Text> {
     }
 }
 
+/// Move layout to another location…: a project that can be changed has a location with a layout.
+pub(super) fn layout_held(m: &Whole) -> Result<(), Text> {
+    writable(m)?;
+    if m.project_session().is_some_and(|s| !s.layout_spaces().is_empty()) {
+        Ok(())
+    } else {
+        Err(key!("reason-no-layout-space").into())
+    }
+}
+
 /// Surface…: a project that can be changed has a cabinet (an enclosure brings its plate).
 pub(super) fn surfaces_offered(m: &Whole) -> Result<(), Text> {
     has_pages(m)?;

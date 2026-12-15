@@ -803,6 +803,8 @@ refusal-layout-pose-surface-turn = een stand op een montagevlak draait alleen in
 refusal-layout-pose-duct = een kabelgoot draagt geen plaatsingen
 refusal-layout-space-named-exists = locatie { $p0 } heeft al layoutruimte “{ $p1 }”; een locatie heeft één layoutruimte
 refusal-layout-space-exists = de layoutruimte van locatie { $p0 } bestaat al; een locatie heeft één layoutruimte
+# Move layout to a location with a layout: {0} that location's code, {1} the code of the one the layout leaves.
+refusal-layout-space-move-taken = +{ $p0 } heeft een eigen layout. Kies een locatie zonder, of voeg +{ $p1 } samen met +{ $p0 }.
 refusal-layout-space-not-location = knooppunt { $p0 } is geen locatie; een layoutruimte deelt een locatie in
 refusal-layout-space-has-enclosure = de layoutruimte heeft al kast { $p0 }; een layoutruimte heeft één kast. Kies een andere layoutruimte, of bewerk { $p0 }
 refusal-layout-no-enclosure-part = { $p0 }: het apparaat heeft geen kastartikel
@@ -1082,7 +1084,7 @@ refusal-structure-merge-same = kies een ander structuurknooppunt om in samen te 
 refusal-structure-merge-aspect = kan geen structuurknooppunten van verschillende aspecten samenvoegen
 refusal-structure-merge-descendant = kan een structuurknooppunt niet samenvoegen in een onderliggend knooppunt
 refusal-structure-merge-child-clash = het doelknooppunt heeft al een onderliggend knooppunt met code “{ $p0 }”
-refusal-structure-merge-both-layouts = beide locaties hebben al een paneellayout; verplaats of verwijder eerst een paneellayout
+refusal-structure-merge-both-layouts = Beide locaties hebben een layout. Verplaats er eerst een met “Layout naar andere locatie verplaatsen…”.
 refusal-structure-delete-used = structuurknooppunt “{ $p0 }” is nog in gebruik; wijs verwijzingen opnieuw toe of wis ze eerst
 refusal-structure-delete-has-layout = locatie “{ $p0 }” heeft een paneellayout; wijs deze toe aan een andere locatie of verwijder eerst de paneellayout
 refusal-section-range-order = `folio_range` begint na zijn einde; geef eerste <= laatste
