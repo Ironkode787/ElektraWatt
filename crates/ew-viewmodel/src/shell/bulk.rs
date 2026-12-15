@@ -425,6 +425,7 @@ impl Frame {
             Ok(command) => command,
             Err(e) => return super::tools::command_failed(&e, &Value::Null),
         };
+        let card_pages = self.card_titled_pages();
         let submit = Submit::from(Frame::origin_of(self.mode, self.person, &self.origin_file));
         let calls = &self.calls;
         let Some(project) = &mut self.project else {
@@ -439,6 +440,13 @@ impl Frame {
         let derived = project.session.derived_diff(&preview);
         let changes = crate::preview::item_count(&command.name, &preview);
         let edit = PendingEdit::for_command(command.clone());
+        // The pages made for a PLC card that the command leaves empty, which go with it (doc 10 §3.6).
+        let mut origin = origin;
+        if let CardOrigin::Bulk { rows, .. } = &mut origin
+            && !card_pages.is_empty()
+        {
+            rows.extend(self.card_pages_going(&card_pages, &preview));
+        }
         self.property_grid.card = Some(Card {
             preview: PreviewState {
                 base_rev: rev,

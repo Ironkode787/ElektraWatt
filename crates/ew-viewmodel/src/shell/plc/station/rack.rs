@@ -288,8 +288,9 @@ impl Area<State> {
     /// 10 §3.6): the whole card moves, in one undo step. To page `to`, its first share stands there and the others
     /// each on a new page after it; to a new page (`None`), every share on a new page of its own after the card's first
     /// page; each new page titled by its share's channels, its number found free before anything is made (else the
-    /// refusal of the placing rule, nothing made). A page the card leaves that then holds nothing goes with it; one that
-    /// holds other things stays, a title the card gave it put back to the station's. A wire to what stays behind is
+    /// refusal of the placing rule, nothing made). The pages it leaves are put right by every step's own rule
+    /// ([`Whole::tidy_card_pages`]): one that then holds nothing goes, one that holds other things is titled as the
+    /// station's. A wire to what stays behind is
     /// kept as a pair of interruption points, as Move to page keeps it. The toast names the card's pages.
     fn move_card_over_pages(
         &mut self,
@@ -386,60 +387,12 @@ impl Area<State> {
                 return out;
             }
         }
-        // The pages the card left: one that holds nothing goes, one titled for the card gets the station's title.
-        let mut empty = Vec::new();
-        for ((page, _), pins) in shares.iter().zip(&pins) {
-            if Some(*page) == to {
-                continue;
-            }
-            if self.page_holds_nothing(*page) {
-                empty.push(Id::from_uuid(*page));
-                continue;
-            }
-            let title = (self.page_rows().iter())
-                .find(|r| r.id == *page)
-                .map(|r| r.title.clone());
-            if title.as_deref() == Some(self.card_page_title(device, pins).as_str()) {
-                let station = MlText::neutral(strings::text(key!("rack-draw-page-title")));
-                let went = SetFields::of(KindName::Page, vec![Id::from_uuid(*page)], "title", &station)
-                    .map_err(|e| crate::shell::tools::command_error_message(&e, &Value::Null))
-                    .and_then(|set| self.folded(|s| s.run_commit(&set)));
-                if let Err(message) = went {
-                    self.take_back_since(start);
-                    return Outcome::Failed { message };
-                }
-            }
-        }
-        if !empty.is_empty() {
-            let delete = ew_api::commands::DeletePages {
-                pages: empty,
-                delete_devices: false,
-            };
-            if let Err(message) = self.folded(|s| s.run_commit(&delete)) {
-                self.take_back_since(start);
-                return Outcome::Failed { message };
-            }
-        }
         if let Some(folio) = on.first() {
             let _ = self.dispatch("page.goto", &json!({ "folio": folio }));
         }
         let text = self.card_drawn_on(device, &on);
         self.notify(text, true);
         Outcome::Done
-    }
-
-    /// Whether page `page` holds nothing: no symbol, wire, junction, text or box.
-    fn page_holds_nothing(&self, page: Uuid) -> bool {
-        let Some(session) = self.project_session() else {
-            return false;
-        };
-        let q = session.query();
-        let (idx, page) = (q.idx(), Id::from_uuid(page));
-        idx.reps_by_page(page).next().is_none()
-            && idx.connections_by_page(page).next().is_none()
-            && idx.junctions_by_page(page).next().is_none()
-            && idx.page_items_by_page(page).next().is_none()
-            && idx.structure_boxes_by_page(page).next().is_none()
     }
 
     /// The end of every dispatch for the station views: a tab whose station is gone (deleted, its making undone)

@@ -1435,8 +1435,8 @@ fn row_ui(ui: &mut Ui, kind: NavKind, pages: bool, row: &ShownRow, tree: &Tree<'
         }
         return;
     }
-    // A drop of pages on a row of the Pages navigator.
-    if pages && let Some(payload) = response.dnd_release_payload::<PagesDrag>() {
+    // A drop of pages on a row of the Pages navigator, asked for by its type ([`structure::released`]).
+    if pages && let Some(payload) = structure::released::<PagesDrag>(&response) {
         let pages = payload.0.clone();
         match &row.drag {
             Some(DragSource::Page(target)) => {

@@ -362,6 +362,14 @@ nothing goes with it; one that holds other things stays, a title the card gave i
 A wire to what stays behind is kept as a pair of interruption points, as Move to page keeps it, without the preview
 card a single move shows; the toast names the card's pages.
 
+One rule puts right a page made for a card that a step takes the card off, whatever the step (Delete of the card in
+the PLC panel or on the page, Delete of one share's box, Move to page, a redraw): a page titled for the card that then
+holds nothing goes in the same undo step, and one that holds other things is titled as the station's pages are
+("PLC"). A preview card counts the pages that go before Apply ("Pages 107–109, made for -106A1-A1, go with it"). The
+channels of a share whose box is deleted are drawn nowhere and wait for Draw the rest. Remove from the rack of a drawn
+card leaves it drawn: its pages stay. Every list, panel row and Go to that names where a channel or a pin is drawn
+names the page of the share that draws it (`cp_rep`); a channel no box draws names no page.
+
 **A card of the older form drawn in one row.** *Draw the card in one row* (`plc.card_redraw`, in the
 box's menu, offered for one selected box with channel pins on both its upper and its lower edge)
 draws the card again as Draw on a page lays a card out, in its place and in one undo step: one `plc.draw_station` whose

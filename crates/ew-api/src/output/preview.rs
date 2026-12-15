@@ -177,7 +177,17 @@ pub(super) fn library_name(q: &Q, kind: ew_schema::Kind, id: Uuid, source: Optio
     }
 }
 
-/// The lines of `diff` in the order of [`entity_order`]: labels from `current`, an added record's from `candidate` (else from
+/// Whether page `page` of `q` holds nothing: no symbol, wire, junction, text or box.
+fn holds_nothing(q: &Q, page: Uuid) -> bool {
+    let (idx, page) = (q.idx(), ew_ids::Id::from_uuid(page));
+    idx.reps_by_page(page).next().is_none()
+        && idx.connections_by_page(page).next().is_none()
+        && idx.junctions_by_page(page).next().is_none()
+        && idx.page_items_by_page(page).next().is_none()
+        && idx.structure_boxes_by_page(page).next().is_none()
+}
+
+/// The lines of `diff` in the order of [`entity_order`]: labels from `current`, anadded record's from `candidate` (else from
 /// `current`, where it has none and its label is empty).
 pub(crate) fn entities_of(diff: &ModelDiff, current: &Q, candidate: Option<&Q>) -> Vec<PreviewEntity> {
     let mut out: Vec<PreviewEntity> = diff
@@ -227,6 +237,16 @@ impl Session {
                 _ => None,
             })
             .collect()
+    }
+
+    /// Whether `preview` leaves page `page` holding nothing ([`Session::page_holds_nothing`] of its candidate model).
+    pub fn preview_holds_nothing(&self, preview: &Preview, page: Uuid) -> bool {
+        holds_nothing(&self.query_over(preview.candidate()), page)
+    }
+
+    /// Whether page `page` holds nothing: no symbol, wire, junction, text or box.
+    pub fn page_holds_nothing(&self, page: Uuid) -> bool {
+        holds_nothing(&self.query(), page)
     }
 
     /// The devices whose node of `aspect` `preview` changes, by their tags in natural order: a device it gives a node

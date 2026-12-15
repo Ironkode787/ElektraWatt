@@ -16,7 +16,7 @@ use ew_units::{Nm, Pt2};
 use serde_json::{Value, json};
 
 use crate::key;
-use crate::shell::{Outcome, Whole};
+use crate::shell::{Frame, Outcome, Whole};
 use crate::strings;
 use crate::tools::black_box::{BoxLayout, SharePage, card_on_grid};
 
@@ -277,24 +277,6 @@ impl Whole {
         Ok((made, after))
     }
 
-    /// The title of a page made for card `device` that draws the pins `pins` of it: "PLC", what the card gives and
-    /// the channels of those pins ("PLC 32 DI I3.0–I3.7", doc 10 §3.6).
-    pub(in crate::shell) fn card_page_title(&self, device: Uuid, pins: &[u16]) -> String {
-        let (gives, range) = self.project_session().map_or_else(Default::default, |s| {
-            let range = s
-                .device_card_pins(device)
-                .map(|c| c.range(pins))
-                .unwrap_or_default();
-            (s.card_gives(device), range)
-        });
-        let words = [gives, range]
-            .into_iter()
-            .filter(|w| !w.is_empty())
-            .collect::<Vec<_>>()
-            .join(" ");
-        strings::format(key!("rack-card-page-title"), &[&words])
-    }
-
     /// Titles page `page`, made for card `device` before the shares it draws were known, by the pins `pins` of the card
     /// it draws ([`Self::card_page_title`]), in the undo step before.
     pub(in crate::shell) fn title_card_page(
@@ -318,6 +300,41 @@ impl Whole {
         strings::format(key!("toast-card-pages"), &[&tag, &folio_run(folios)])
     }
 
+    /// Puts right, in the step just made, the pages of `before` ([`Self::card_titled_pages`] before it) whose card it
+    /// took off (doc 10 §3.6): one that then holds nothing goes; one that holds other things is titled as the station's
+    /// pages are ("PLC"). Delete, Move to page and a redraw that leaves a page made for a card all end so.
+    pub(in crate::shell) fn tidy_card_pages(&mut self, before: &[(Uuid, Uuid)]) {
+        let mut empty = Vec::new();
+        let mut retitle = Vec::new();
+        for &(page, device) in before {
+            if !self.page_rows().iter().any(|r| r.id == page) || self.draws_on(page, device) {
+                continue;
+            }
+            if self.page_holds_nothing(page) {
+                empty.push(Id::from_uuid(page));
+            } else {
+                retitle.push(Id::from_uuid(page));
+            }
+        }
+        if !retitle.is_empty() {
+            let title = ew_api::symbols::MlText::neutral(strings::text(key!("rack-draw-page-title")));
+            if let Ok(set) = SetFields::of(KindName::Page, retitle, "title", &title)
+                && let Ok(any) = AnyCommand::of(&set)
+            {
+                let _ = self.folded(|s| s.commit_step(&any, crate::shell::tools::Kept::Tool(&set)));
+            }
+        }
+        if !empty.is_empty() {
+            let delete = ew_api::commands::DeletePages {
+                pages: empty,
+                delete_devices: false,
+            };
+            if let Ok(any) = AnyCommand::of(&delete) {
+                let _ = self.folded(|s| s.commit_step(&any, crate::shell::tools::Kept::Tool(&delete)));
+            }
+        }
+    }
+
     /// Runs `step` and folds what it did into the undo step before; why it did not run.
     pub(in crate::shell) fn folded(&mut self, step: impl FnOnce(&mut Self) -> Outcome) -> Result<(), String> {
         let rev = self.revision();
@@ -338,6 +355,111 @@ impl Whole {
             let _ = self.dispatch("edit.undo", &Value::Null);
             self.history.unsaid = false;
         }
+    }
+}
+
+impl Frame {
+    /// The title of a page made for card `device` that draws the pins `pins` of it: "PLC", what the card gives and
+    /// the channels of those pins ("PLC 32 DI I3.0–I3.7", doc 10 §3.6).
+    pub(in crate::shell) fn card_page_title(&self, device: Uuid, pins: &[u16]) -> String {
+        let (gives, range) = self.project_session().map_or_else(Default::default, |s| {
+            let range = s
+                .device_card_pins(device)
+                .map(|c| c.range(pins))
+                .unwrap_or_default();
+            (s.card_gives(device), range)
+        });
+        let words = [gives, range]
+            .into_iter()
+            .filter(|w| !w.is_empty())
+            .collect::<Vec<_>>()
+            .join(" ");
+        strings::format(key!("rack-card-page-title"), &[&words])
+    }
+
+    /// The pages titled for a PLC card that draw a share of it (doc 10 §3.6): each page and the card, where the page's
+    /// title is the one the card gave it ([`Self::card_page_title`] of the pins its boxes there draw).
+    pub(in crate::shell) fn card_titled_pages(&self) -> Vec<(Uuid, Uuid)> {
+        let Some(session) = self.project_session() else {
+            return Vec::new();
+        };
+        let q = session.query();
+        let functions = q.functions();
+        let mut drawn: std::collections::BTreeMap<(Uuid, Uuid), Vec<u16>> = std::collections::BTreeMap::new();
+        for (_, rep) in q.reps().iter() {
+            let Some(b) = &rep.box_ else { continue };
+            let Some(device) = (rep.functions.first()).and_then(|f| functions.get(*f)).and_then(|f| f.device) else {
+                continue;
+            };
+            let pins = drawn.entry((rep.page.as_uuid(), device.as_uuid())).or_default();
+            pins.extend(b.cps.iter().map(|c| c.idx));
+        }
+        let rows = self.page_rows();
+        let mut cards: std::collections::BTreeMap<Uuid, bool> = std::collections::BTreeMap::new();
+        drawn
+            .into_iter()
+            .filter(|((page, device), pins)| {
+                let card = *cards.entry(*device).or_insert_with(|| {
+                    session.device_card_pins(*device).is_some_and(|c| c.is_card())
+                });
+                card && rows
+                    .iter()
+                    .any(|r| r.id == *page && r.title == self.card_page_title(*device, pins))
+            })
+            .map(|(key, _)| key)
+            .collect()
+    }
+
+    /// Whether device `device` has a drawing on page `page`.
+    fn draws_on(&self, page: Uuid, device: Uuid) -> bool {
+        let Some(session) = self.project_session() else {
+            return false;
+        };
+        let q = session.query();
+        let (reps, functions) = (q.reps(), q.functions());
+        q.idx().reps_by_page(Id::from_uuid(page)).any(|r| {
+            (reps.get(r).and_then(|r| r.functions.first().copied()))
+                .and_then(|f| functions.get(f))
+                .is_some_and(|f| f.device.map(|d| d.as_uuid()) == Some(device))
+        })
+    }
+
+    /// Whether page `page` holds nothing: no symbol, wire, junction, text or box.
+    pub(in crate::shell) fn page_holds_nothing(&self, page: Uuid) -> bool {
+        self.project_session().is_some_and(|s| s.page_holds_nothing(page))
+    }
+
+    /// The notices of a card whose command `preview` takes a PLC card off pages made for it: of the pages `before`
+    /// ([`Self::card_titled_pages`]), those it leaves holding nothing, which go with it in the same step
+    /// ([`Whole::tidy_card_pages`]); one line a card ("Pages 107–109, made for -106A1-A1, go with it").
+    pub(in crate::shell) fn card_pages_going(
+        &self,
+        before: &[(Uuid, Uuid)],
+        preview: &ew_api::Preview,
+    ) -> Vec<crate::preview::PreviewNotice> {
+        let Some(session) = self.project_session() else {
+            return Vec::new();
+        };
+        let mut going: std::collections::BTreeMap<Uuid, Vec<String>> = std::collections::BTreeMap::new();
+        let rows = self.page_rows();
+        for &(page, device) in before {
+            if session.preview_holds_nothing(preview, page)
+                && let Some(row) = rows.iter().find(|r| r.id == page)
+            {
+                going.entry(device).or_default().push(row.folio.clone());
+            }
+        }
+        going
+            .into_iter()
+            .map(|(device, folios)| {
+                let tag = session.device_tag(device).unwrap_or_default();
+                crate::preview::PreviewNotice::line(strings::counted(
+                    crate::count_key!("preview-card-pages-go"),
+                    folios.len(),
+                    vec![folio_run(&folios).into(), tag.into()],
+                ))
+            })
+            .collect()
     }
 }
 

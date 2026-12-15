@@ -381,6 +381,10 @@ preview-move-lead = { $p0 ->
         [one] Verplaatst 1 symbool naar pagina { $p1 }
        *[other] Verplaatst { $p0 } symbolen naar pagina { $p1 }
     }
+preview-card-pages-go = { $p0 ->
+        [one] Pagina { $p1 }, gemaakt voor { $p2 }, gaat mee
+       *[other] Pagina's { $p1 }, gemaakt voor { $p2 }, gaan mee
+    }
 preview-move-lead-new = { $p0 ->
         [one] Verplaatst 1 symbool naar de nieuwe pagina { $p1 }
        *[other] Verplaatst { $p0 } symbolen naar de nieuwe pagina { $p1 }

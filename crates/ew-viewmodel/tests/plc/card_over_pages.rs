@@ -489,3 +489,158 @@ fn a_full_section_refuses_the_card_whole() {
         "nothing of the card drawn"
     );
 }
+
+/// WIDE-32 over four pages of its own, its first page also holding the station's head, taken away by `door`: the three
+/// pages made for it alone go with it, the first stays under the station's title, and one undo takes it all back.
+fn deleted_whole_by(door: &str) {
+    let tmp = Tmp::new(&format!("card-over-pages-delete-{door}"));
+    let mut s = tmp.sample_in(Mode::Headless, true, "104");
+    let (_, card, _) = wide_on_its_pages(&mut s);
+    let all = schematic(&s);
+    let (old, _) = card_pages(&mut s, card);
+    match door {
+        "navigator" => {
+            use ew_viewmodel::navigators::{NavKind, NavRole};
+            done(&mut s, "rail.show", json!({"pane": "plc"}));
+            let _ = s.shown_rows(NavKind::Plc);
+            let key = (s.nav(NavKind::Plc).and_then(|n| n.table()))
+                .and_then(|t| (t.nodes.iter()).find(|n| n.role == NavRole::Module && n.records.contains(&card)))
+                .map(|n| n.key.clone())
+                .expect("the card's row");
+            let kind = NavKind::Plc.word();
+            done(&mut s, "navigator.row", json!({"kind": kind, "key": key}));
+            let _ = s.dispatch("navigator.delete", &json!({"kind": kind}));
+            // The card counts the pages that go before Apply.
+            let said = s.preview_pane().notice_words();
+            let run = format!("Pages {}\u{2013}{}, made for ", old[1].0, old[3].0);
+            assert!(said.iter().any(|n| n.starts_with(&run) && n.ends_with("go with it")), "{said:?}");
+            done(&mut s, "preview.apply", json!({}));
+        }
+        _ => unreachable!("a door: {door}"),
+    }
+    let pages = schematic(&s);
+    let first = pages.iter().find(|(f, _)| *f == old[0].0);
+    assert_eq!(first.map(|(_, t)| t.as_str()), Some("PLC"), "{door}: {pages:?}");
+    for (folio, _) in &old[1..] {
+        assert!(!pages.iter().any(|(f, _)| f == folio), "{door}: {folio}, made for the card, goes");
+    }
+    done(&mut s, "edit.undo", Value::Null);
+    assert_eq!(schematic(&s), all, "{door}: one undo takes it all back");
+}
+
+/// Delete on the card's row in the PLC panel takes a card over pages with the pages made for it.
+#[test]
+fn a_card_over_pages_deleted_in_the_navigator_takes_its_pages() {
+    deleted_whole_by("navigator");
+}
+
+/// The box of one share of WIDE-32 deleted on its page: its eight channels are drawn nowhere and wait for Draw the
+/// rest; its page, made for the card and now empty, goes; the other shares and their pages stay; one undo takes it back.
+#[test]
+fn a_share_deleted_takes_its_page_and_leaves_its_channels_undrawn() {
+    let tmp = Tmp::new("card-over-pages-delete-share");
+    let mut s = tmp.sample_in(Mode::Headless, true, "104");
+    let (station, card, _) = wide_on_its_pages(&mut s);
+    let all = schematic(&s);
+    let (old, pins) = card_pages(&mut s, card);
+    done(&mut s, "page.goto", json!({"folio": old[2].0}));
+    let ids: Vec<String> = (tables(&s).reps.iter())
+        .filter(|r| r.device == Some(card) && r.black_box.is_some())
+        .map(|r| r.id.to_string())
+        .collect();
+    done(&mut s, "select.set", json!({"ids": ids}));
+    done(&mut s, "edit.delete_selection", json!({}));
+    let (now, left) = card_pages(&mut s, card);
+    let mut kept = old.clone();
+    kept.remove(2);
+    assert_eq!(now, kept, "the other shares stay on their pages as they were");
+    let gone = &old[2].0;
+    assert!(!schematic(&s).iter().any(|(f, _)| f == gone), "{gone}, made for the card and empty, goes");
+    let mut drawn = pins.clone();
+    drawn.remove(2);
+    assert_eq!(left, drawn);
+    let tab = StationTab {
+        station: Some(station),
+        ..StationTab::default()
+    };
+    let todo = format!("{:?}", s.station_shown_of(&tab).expect("the view").todo);
+    assert!(todo.contains("plc.card_rest"), "its channels wait for Draw the rest: {todo}");
+    done(&mut s, "edit.undo", Value::Null);
+    assert_eq!(schematic(&s), all, "one undo takes it back");
+}
+
+/// The page cell of every row that names `tag` (the card's part) in the whole-project rows of report kind `kind` of the project saved
+/// in `tmp`: the folio of `106-H3`, empty where the row names none.
+fn page_cells(tmp: &Tmp, s: &mut ShellModel, kind: &str, tag: &str) -> Vec<String> {
+    use ew_viewmodel::ew_api::Session;
+    use ew_viewmodel::ew_api::output::{RowExport, row_export};
+    done(s, "file.save", json!({}));
+    let session = Session::open_read_only(&tmp.sample_copy(), "test").expect("the saved project").0;
+    let csv = row_export(&session.query(), &RowExport::Kind(kind.to_owned()), None)
+        .expect("the rows")
+        .csv;
+    let cell = |f: &str| {
+        let (folio, at) = f.split_once('-')?;
+        let letters = at.trim_end_matches(|c: char| c.is_ascii_digit());
+        (!folio.is_empty()
+            && folio.chars().all(|c| c.is_ascii_digit() || c == '.')
+            && !letters.is_empty()
+            && letters.len() < at.len()
+            && letters.chars().all(|c| c.is_ascii_uppercase()))
+        .then(|| folio.to_owned())
+    };
+    (csv.lines())
+        .filter(|l| l.starts_with("data,") && l.split(',').any(|f| f == tag))
+        .map(|l| l.split(',').find_map(cell).unwrap_or_default())
+        .collect()
+}
+
+/// The I/O list and the PLC overview name, for each channel of WIDE-32 over four pages, the page of the share that
+/// draws it, not the card's first page; once a share's box is deleted, its channels name no page.
+#[test]
+fn the_plc_lists_name_the_page_of_the_share_that_draws_each_channel() {
+    let tmp = Tmp::new("card-over-pages-lists");
+    let mut s = tmp.sample_in(Mode::Headless, true, "104");
+    let (_, card, _) = wide_on_its_pages(&mut s);
+    let (old, _) = card_pages(&mut s, card);
+    let folios: Vec<String> = old.iter().map(|(f, _)| f.clone()).collect();
+    // The card's rows, by its part.
+    let tag = "WIDE-32";
+    let each = |folio: &str| vec![folio.to_owned(); 8];
+    let expected: Vec<String> = folios.iter().flat_map(|f| each(f)).collect();
+    for kind in ["io_list", "plc_overview"] {
+        assert_eq!(page_cells(&tmp, &mut s, kind, tag), expected, "{kind}");
+    }
+    // The PLC panel's channel rows open the page of their share.
+    {
+        use ew_viewmodel::navigators::{NavKind, NavRole};
+        done(&mut s, "rail.show", json!({"pane": "plc"}));
+        let _ = s.shown_rows(NavKind::Plc);
+        let rows = s.page_rows().to_vec();
+        let opened: Vec<String> = (s.nav(NavKind::Plc).and_then(|n| n.table()))
+            .map(|t| {
+                (t.nodes.iter())
+                    .filter(|n| n.role == NavRole::Channel && n.records.get(1) == Some(&card))
+                    .map(|n| {
+                        let page = n.open.as_ref().map(|o| o.page);
+                        (rows.iter().find(|r| Some(r.id) == page)).map_or_else(String::new, |r| r.folio.clone())
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        assert_eq!(opened, expected, "the PLC panel");
+    }
+    // The third share's box deleted: its eight channels are drawn nowhere.
+    done(&mut s, "page.goto", json!({"folio": folios[2]}));
+    let ids: Vec<String> = (tables(&s).reps.iter())
+        .filter(|r| r.device == Some(card) && r.black_box.is_some())
+        .map(|r| r.id.to_string())
+        .collect();
+    done(&mut s, "select.set", json!({"ids": ids}));
+    done(&mut s, "edit.delete_selection", json!({}));
+    let mut expected = expected;
+    expected[16..24].iter_mut().for_each(String::clear);
+    for kind in ["io_list", "plc_overview"] {
+        assert_eq!(page_cells(&tmp, &mut s, kind, tag), expected, "{kind}");
+    }
+}

@@ -416,6 +416,10 @@ preview-move-lead = { $p0 ->
         [one] Moves 1 symbol to page { $p1 }
        *[other] Moves { $p0 } symbols to page { $p1 }
     }
+preview-card-pages-go = { $p0 ->
+        [one] Page { $p1 }, made for { $p2 }, goes with it
+       *[other] Pages { $p1 }, made for { $p2 }, go with it
+    }
 preview-move-lead-new = { $p0 ->
         [one] Moves 1 symbol to the new page { $p1 }
        *[other] Moves { $p0 } symbols to the new page { $p1 }
