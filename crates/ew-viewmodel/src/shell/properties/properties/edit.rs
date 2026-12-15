@@ -889,10 +889,23 @@ impl Area<State> {
             }
             Err(e) => return e,
         };
-        if let Some(why) = crate::wizard::format_refusal(&device_format)
-            .or_else(|| crate::wizard::format_refusal(&strip_format))
-        {
-            return self.form_failed(ACTION, strings::text(why).to_owned());
+        // The refusal names the format refused, and the tags it makes where the check refuses them (as `settings.set`
+        // says it): the form holds two.
+        for (label, format) in [
+            (key!("wizard-field-device-format"), &device_format),
+            (key!("wizard-field-strip-format"), &strip_format),
+        ] {
+            let Some(why) = crate::wizard::format_refusal(format) else {
+                continue;
+            };
+            let label = strings::text(label);
+            let words = match ew_api::format_issue(format) {
+                Some(ew_api::FormatIssue::NotDesignation { sample }) => {
+                    strings::format(key!("numbering-format-refused-tags"), &[label, format, &sample])
+                }
+                _ => strings::format(key!("numbering-format-refused"), &[label, format, strings::text(why)]),
+            };
+            return self.form_failed(ACTION, words);
         }
         let existing = self.project_setting_extra("numbering");
         let value = patch_numbering(existing, &device_format, &strip_format);
