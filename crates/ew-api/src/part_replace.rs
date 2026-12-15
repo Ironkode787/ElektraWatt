@@ -10,6 +10,7 @@
 use std::collections::BTreeSet;
 
 use ew_commands::commands::{AssignPart, OnRail};
+use ew_commands::normalise::LEVEL_NOTICE;
 use ew_derive::layout::{CabinetWire, Quarter, RailOccupancy, RouteStatus, cabinet_wires, route_status};
 use ew_ids::Id;
 use ew_schema::{CarrierRef, Connection, Device, Enclosure, Kind, LayoutSpace, MountingSurface, Placement};
@@ -47,6 +48,16 @@ pub struct DrawnChange {
 
 /// The keys of `part.assign`'s notices that say why the rail cannot make room for a wider part (its end, a locked item).
 const RAIL_NOTICE: &str = "notice-part-rail-";
+
+/// What a change does to terminals' levels, which follow their parts (normaliser `terminal_levels`): its notices that
+/// say which levels a terminal gains with their numbers, or which go. The one reading every preview of a part change
+/// says it by: Replace's What follows and the question before Save and Update; the table's card shows the notices
+/// themselves.
+pub(crate) fn level_notices(notices: &[crate::Text]) -> impl Iterator<Item = crate::Text> + '_ {
+    (notices.iter())
+        .filter(|n| n.key().starts_with(LEVEL_NOTICE))
+        .cloned()
+}
 
 /// The keys of `part.assign`'s notices of a part added to a device: that it is the device's now, and how its pins are
 /// named (one pin or several).
@@ -306,8 +317,11 @@ impl Session {
         // the add plan ([`Session::add_plan`]), not among them.
         let mut wires: Vec<crate::Text> = (notices.iter())
             .filter(|n| !ADD_NOTICES.contains(&n.key()) && !n.key().starts_with(RAIL_NOTICE))
+            .filter(|n| !n.key().starts_with(LEVEL_NOTICE))
             .cloned()
             .collect();
+        // A terminal's levels that follow its part are said first among what follows.
+        let layout: Vec<crate::Text> = level_notices(notices).chain(layout).collect();
         // The ways a move leaves stale, read from the same preview the command makes.
         let stale: Vec<Id<Connection>> = stale_ways(&after).difference(&stale_ways(&q)).copied().collect();
         if !stale.is_empty() {
@@ -709,7 +723,9 @@ fn moved_along(
 /// device uses changes (its main part, an added part, a terminal's), what moves or leaves its place and where the rail
 /// cannot make room, as Replace says it ([`layout_changes`]), and each cabinet that stays as it is where its or its
 /// plate's part changes its section; and whether anything on the layout moves, leaves its place, does not fit or
-/// stays apart from its part, for which Save asks first. Nothing where no part's size, mounting or section changes.
+/// stays apart from its part, for which Save asks first. Before those, the levels a terminal gains or loses with its
+/// part ([`level_notices`]), for which Save asks first too. Nothing where no part's size, mounting, section or levels
+/// change.
 pub(crate) fn cabinet_changes(
     before: &ew_derive::Q,
     after: &ew_derive::Q,
@@ -759,6 +775,9 @@ pub(crate) fn cabinet_changes(
             }
         })
         .collect();
+    // A terminal's levels that follow its part, said first, and asked about before Save.
+    let levels: Vec<crate::Text> = level_notices(notices).collect();
+    let kept: Vec<crate::Text> = levels.iter().cloned().chain(kept).collect();
     if devices.iter().all(|d| mech(before, *d) == mech(after, *d)) {
         let changes = !kept.is_empty();
         return (kept, Vec::new(), changes);
@@ -766,5 +785,16 @@ pub(crate) fn cabinet_changes(
     let ids: Vec<ew_ids::Uuid> = devices.iter().map(|d| d.as_uuid()).collect();
     let (moves, leaving, layout, rail) = layout_changes(before, after, &ids, notices);
     let changes = !moves.is_empty() || !leaving.is_empty() || !rail.is_empty() || !kept.is_empty();
-    (layout.into_iter().chain(kept).collect(), rail, changes)
+    // The levels first, then what moves, then the cabinets that keep their sizes.
+    let (levels, kept) = kept.split_at(levels.len());
+    (
+        levels
+            .iter()
+            .cloned()
+            .chain(layout)
+            .chain(kept.iter().cloned())
+            .collect(),
+        rail,
+        changes,
+    )
 }

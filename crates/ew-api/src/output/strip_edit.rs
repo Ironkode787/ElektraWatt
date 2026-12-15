@@ -1144,63 +1144,47 @@ fn insert(
         })
         .unwrap_or_default();
     // A terminal of a part of several levels is a block of them (doc 08 §6.3), as Terminal… and the Device browser
-    // place it: its first level is its own number, each further level the next number.
+    // place it: its first level is its own number, each further level numbered on by the one rule of a block's levels
+    // (`number_levels`, which a terminal whose part gains levels is numbered by too).
     let levels = reference
         .and_then(|r| q.devices().get(r))
         .map(|d| {
             (d.parts.iter())
                 .filter_map(|u| q.parts().get(u.part.copy))
-                .map(|c| super::editing::part_levels(&c.item))
+                .map(|c| ew_derive::part_levels(&c.item))
                 .max()
                 .unwrap_or(1)
         })
         .unwrap_or(1);
-    // The whole-number designations the strip's terminals and their levels use.
-    let whole =
-        |d: &str| (!d.is_empty() && d.bytes().all(|b| b.is_ascii_digit())).then(|| d.parse::<u64>().ok())?;
-    let highest = terminals
+    // The designations the strip's terminals and their levels use, and those each new block takes.
+    let mut used: Vec<String> = terminals
         .iter()
         .filter_map(|(_, t)| q.devices().get(*t)?.aspects.terminal.clone())
         .flat_map(|a| {
             let levels = a.levels.iter().filter_map(|l| l.designation.clone());
             std::iter::once(a.designation).chain(levels).collect::<Vec<_>>()
         })
-        .filter_map(|d| whole(d.as_str()))
-        .chain(designation.and_then(whole))
-        .max()
-        .unwrap_or(0);
-    let per = u64::from(levels);
-    // Saturating: a designation near the largest number gives the same number twice, never an overflow.
-    let names: Vec<String> = match designation {
-        Some(d) => vec![d.to_owned()],
-        None => (0..u64::from(count))
-            .map(|k| {
-                highest
-                    .saturating_add(1)
-                    .saturating_add(k.saturating_mul(per))
-                    .to_string()
-            })
-            .collect(),
-    };
-    // The further levels of each block numbered on from its own number, else above the highest number in use.
-    let terminals: Vec<Value> = (0u64..)
-        .zip(&names)
-        .map(|(k, d)| {
-            let first = whole(d)
-                .filter(|_| designation.is_none())
-                .unwrap_or(highest.saturating_add(k.saturating_mul(per)));
-            let levels: Vec<Value> = (1..=levels)
-                .map(|l| match l {
-                    1 => json!({ "level": 1 }),
-                    _ => json!({ "level": l, "designation": first.saturating_add(u64::from(l) - 1).to_string() }),
-                })
-                .collect();
-            match levels.len() {
-                1 => json!({ "designation": d }),
-                _ => json!({ "designation": d, "levels": levels }),
-            }
-        })
+        .map(|d| d.as_str().to_owned())
         .collect();
+    let mut terminals: Vec<Value> = Vec::new();
+    for _ in 0..count {
+        // A typed designation is the one block's own; else the next number above every number in use.
+        let d = designation.map_or_else(
+            || ew_commands::normalise::next_number(used.iter().map(String::as_str)).to_string(),
+            str::to_owned,
+        );
+        used.push(d.clone());
+        let numbered = ew_commands::normalise::number_levels(used.iter().map(String::as_str), &[], levels);
+        used.extend(
+            numbered
+                .iter()
+                .filter_map(|l| Some(l.designation.as_ref()?.as_str().to_owned())),
+        );
+        terminals.push(match numbered.is_empty() {
+            true => json!({ "designation": d }),
+            false => json!({ "designation": d, "levels": numbered }),
+        });
+    }
     let mut params = json!({
         "strip": strip.to_string(),
         "fndef": fndef.as_uuid().to_string(),

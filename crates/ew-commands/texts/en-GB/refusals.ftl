@@ -544,6 +544,8 @@ refusal-added-part-drawn-one = { $p0 }'s pin { $p1 } is drawn at { $p2 }. Delete
 refusal-added-part-drawn-many = { $p0 }'s pins { $p1 } are drawn at { $p2 }. Delete that symbol first, then remove the part
 refusal-added-part-wired-one = { $p0 }'s pin { $p1 } has { $p2 } on it. Take that off first, then remove the part
 refusal-added-part-wired-many = { $p0 }'s pins { $p1 } have { $p2 } on them. Take that off first, then remove the part
+refusal-levels-wired-one = level { $p0 } goes with the part and has { $p1 } on it. Take that off first, then choose a part with fewer levels
+refusal-levels-wired-many = levels { $p0 } go with the part and have { $p1 } on them. Take that off first, then choose a part with fewer levels
 refusal-placeholder-no-description = say in a few words what the part is, so that the parts list can name it
 # rep.move and rep.transform.
 refusal-rep-move-surface-view = the surface view on { $p0 } does not move with a selection; leave it out of the selection, or change it with Set panel view

@@ -630,3 +630,24 @@ fn moving_a_block_s_level_symbols_to_another_page() {
         );
     }
 }
+
+/// A terminal of one level given the starter's part of two levels in the window (doc 08 §6.3): its second level takes
+/// the strip's next number (1 and 3 beside terminal 2), and Properties' Levels row reads its levels by those numbers.
+#[test]
+fn a_terminal_given_a_part_of_two_levels_shows_them_in_properties() {
+    let tmp = Tmp::new("terminal-levels-props");
+    let mut s = new_project(&tmp);
+    place_row(&mut s, json!({"strip": "new", "count": "2"}));
+    let symbols = terminal_symbols(&s);
+    done(&mut s, "tool.select", json!({}));
+    done(&mut s, "select.set", json!({"ids": [symbols[0].1]}));
+    let levels = |s: &ShellModel| {
+        let sheet = s.property_grid().sheet().expect("a sheet");
+        match &find_row(sheet, "device/terminal.levels").expect("the Levels row").1.value {
+            RowValue::One { text, .. } => text.clone(),
+            other => format!("{other:?}"),
+        }
+    };
+    common::give_part(&mut s, "EW-GEN-TRM-3");
+    assert_eq!(levels(&s), "1 · 3", "its own number, then the strip's next");
+}

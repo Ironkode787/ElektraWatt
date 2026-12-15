@@ -258,8 +258,8 @@ pub use structure::{
 };
 pub use tag::{
     DeviceTag, DisplayedTag, FormatIssue, MainFunction, MainRep, MainRepRows, Tag, TagSource,
-    cable_core_page, format_issue, level_short_tag, main_rep_with, numbering_format, rep_level, rule_product,
-    short_tag, tag_against,
+    cable_core_page, format_issue, level_short_tag, main_rep_with, numbering_format, part_levels, rep_level,
+    rule_product, short_tag, tag_against,
 };
 pub use terminal_side::{StripSides, strip_sides, wanted_side};
 // How a value of the domain is printed.

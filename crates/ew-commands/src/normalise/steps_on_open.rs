@@ -11,7 +11,9 @@
 //!   device's uses, and each placement keeps the use it realised by the steps the project was saved with, taking that
 //!   use's number;
 //! - a legend list holds no first folio and no section: its pages follow its layout page (doc 09 §2.2);
-//! - the project settings hold no `wire_default`, which no version wrote.
+//! - the project settings hold no `wire_default`, which no version wrote;
+//! - a terminal whose part has several levels and that lists none takes their numbers (doc 08 §6.3), as one whose part
+//!   gains levels does (normaliser `terminal_levels`).
 //!
 //! Each step is a batch of its own, judged as the file was when it loaded ([`Model::apply_history`]: the structural
 //! invariants of a loaded file, which it passed): a step changes numbers, a placement's number and members nothing
@@ -35,7 +37,7 @@ const WIRE_DEFAULT: &str = "wire_default";
 /// the keys the steps changed, which the next save writes.
 pub fn steps_on_open(model: Model) -> (Model, Vec<AnyKey>) {
     let (mut model, mut keys) = super::number_on_open(model);
-    for step in [part_use_ops, legend_list_ops, wire_default_ops] {
+    for step in [part_use_ops, legend_list_ops, wire_default_ops, level_ops] {
         let ops = step(&Q::new(&model));
         if ops.is_empty() {
             continue;
@@ -46,6 +48,53 @@ pub fn steps_on_open(model: Model) -> (Model, Vec<AnyKey>) {
         }
     }
     (model, keys)
+}
+
+/// The ops that number the levels of a block that lists none (doc 08 §6.3): a terminal whose part has several levels
+/// and that an earlier version left with its levels unnumbered takes them by [`super::number_levels`], the one rule of
+/// a block's levels, strip by strip in the strip's order. A block that lists its levels is left as it is, an EPLAN
+/// import's that keeps one number for them too.
+fn level_ops(q: &Q) -> Vec<Op> {
+    let levels_of = |d: &Device| {
+        (d.parts.iter())
+            .filter_map(|u| {
+                q.parts()
+                    .get(u.part.copy)
+                    .map(|c| ew_derive::part_levels(&c.item))
+            })
+            .max()
+            .unwrap_or(1)
+    };
+    let mut used: BTreeMap<Id<Device>, Vec<String>> = BTreeMap::new();
+    let mut blocks: Vec<(Id<Device>, u32, Device)> = Vec::new();
+    for (_, device) in q.devices().iter() {
+        let Some(t) = &device.aspects.terminal else {
+            continue;
+        };
+        let names = (t.levels.iter()).filter_map(|l| Some(l.designation.as_ref()?.as_str().to_owned()));
+        (used.entry(t.strip).or_default())
+            .extend(std::iter::once(t.designation.as_str().to_owned()).chain(names));
+        if t.levels.is_empty() && levels_of(device) > 1 {
+            blocks.push((t.strip, t.seq, Device::clone(device)));
+        }
+    }
+    blocks.sort_by_key(|(strip, seq, d)| (*strip, *seq, d.id));
+    let mut ops = Vec::new();
+    for (strip, _, device) in blocks {
+        let names = used.entry(strip).or_default();
+        let numbered = super::number_levels(names.iter().map(String::as_str), &[], levels_of(&device));
+        names.extend(
+            numbered
+                .iter()
+                .filter_map(|l| Some(l.designation.as_ref()?.as_str().to_owned())),
+        );
+        let mut after = device.clone();
+        if let Some(t) = after.aspects.terminal.as_mut() {
+            t.levels = numbered;
+        }
+        ops.push(Op::update(AnyRow::of(device), AnyRow::of(after)));
+    }
+    ops
 }
 
 /// The ops that give each legend list its pages after its layout page: no first folio, no section (doc 09 §2.2).

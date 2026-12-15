@@ -105,6 +105,16 @@ A chapter of [Connections, terminals and cables](08-connections-terminals-cables
     part chosen: its levels are the one choice (a part is no other number of levels), and without a part it offers 1
     or 2. A strip's next number is free of every terminal's and every level's number, so the next block numbers on
     after the last one's levels (4, 5, 6 after 1, 2, 3).
+  - *A terminal whose part changes its levels* (2026-12-15). One function, `number_levels`, numbers a block's further
+    levels, as an insert in the Terminal strips table numbers them: the first level keeps the terminal's number, each
+    further level the strip's next number, above every whole number in use (a name that is not a number counts for
+    none); the terminals after it keep their numbers and their wires. It runs wherever a terminal's levels change: the
+    table's insert, and the normaliser `terminal_levels` after any part change (the table's Part… choice, Replace
+    part…, Replace in this project, a Save or Update of the part that changes its levels), and on opening a project
+    whose terminal lists no levels of a part of several. Fewer levels: a level that goes and has a wire or a bridge on
+    it refuses the change whole, naming the level and what is on it; otherwise its number is free. What follows,
+    Save's and Update's question and the table's card say it before it happens ("-X1:4 has 3 levels now, numbered 4,
+    9 and 10: the terminals after it keep their numbers"). Placing numbers its levels as it lays them (above).
   - *How a level and a clamp are named* (2026-12-15). A level is named by the number the strip gives it: the first
     level carries the block's number, each further level the next number; that number prints on the symbol, in the
     Terminal strips table's Terminal column, in the terminal diagram and in a wire end. A clamp is named by its side's

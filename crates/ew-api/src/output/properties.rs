@@ -1051,6 +1051,31 @@ fn part_uses_in_words(q: &Q, targets: &[Uuid], built: &mut [Built]) {
     }
 }
 
+/// The Levels row of one terminal of several levels reads its levels by the numbers the strip gives them ("4 · 9 · 10",
+/// doc 08 §6.3), the first level's the terminal's own; a terminal of one level keeps its row as it is.
+fn terminal_levels_in_words(q: &Q, targets: &[Uuid], built: &mut [Built]) {
+    let [terminal] = targets else {
+        return;
+    };
+    let Some(b) = built.iter_mut().find(|b| b.row.path == "terminal.levels") else {
+        return;
+    };
+    let id = Id::from_uuid(*terminal);
+    let Some(t) = q.devices().get(id).and_then(|d| d.aspects.terminal.as_ref()) else {
+        return;
+    };
+    let levels = ew_derive::terminal_levels(q, id);
+    if levels.iter().flatten().count() < 2 {
+        return;
+    }
+    if let RowValue::One { text, .. } = &mut b.row.value {
+        *text = (levels.iter().flatten())
+            .map(|l| t.level_designation(Some(*l)).as_str())
+            .collect::<Vec<_>>()
+            .join(PropRow::BETWEEN_WORDS);
+    }
+}
+
 /// The Accessories row of one strip reads what the strip carries, by kind ("2 end brackets · 1 end plate · 1 cover"),
 /// as a link to the Terminal strips table filtered to the strip, its cursor on the strip's first accessory row (doc 16
 /// §5.2): the end brackets its rails give it, what its terminals' parts bring and what was added at a place of its own.

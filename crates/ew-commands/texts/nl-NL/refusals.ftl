@@ -541,6 +541,8 @@ refusal-added-part-drawn-one = pin { $p1 } van { $p0 } is getekend op { $p2 }. V
 refusal-added-part-drawn-many = pinnen { $p1 } van { $p0 } zijn getekend op { $p2 }. Verwijder eerst dat symbool en verwijder dan het artikel
 refusal-added-part-wired-one = op pin { $p1 } van { $p0 } zit { $p2 }. Haal dat er eerst af en verwijder dan het artikel
 refusal-added-part-wired-many = op pinnen { $p1 } van { $p0 } zit { $p2 }. Haal dat er eerst af en verwijder dan het artikel
+refusal-levels-wired-one = etage { $p0 } vervalt met het artikel en er zit { $p1 } op. Haal dat er eerst af en kies dan een artikel met minder etages
+refusal-levels-wired-many = etages { $p0 } vervallen met het artikel en er zit { $p1 } op. Haal dat er eerst af en kies dan een artikel met minder etages
 refusal-placeholder-no-description = zeg in een paar woorden wat het artikel is, zodat de stuklijst het kan noemen
 # rep.move and rep.transform.
 refusal-rep-move-surface-view = het paneelaanzicht op { $p0 } beweegt niet mee met een selectie; laat het buiten de selectie, of wijzig het met Paneelaanzicht instellen

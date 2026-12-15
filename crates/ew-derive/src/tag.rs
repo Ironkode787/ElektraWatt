@@ -388,6 +388,19 @@ pub fn rep_level(q: &Q, rep: &Representation) -> Option<u8> {
     })
 }
 
+/// How many levels a terminal part has: the levels its pins carry (a pin without one is on level 1), at least 1. The
+/// one reading of a part's levels: a page draws a terminal once per level, Place lays a block of that many symbols, and
+/// a terminal's levels follow it when its part changes.
+pub fn part_levels(part: &ew_schema::Part) -> u8 {
+    if part.kind != ew_schema::PartKind::Terminal {
+        return 1;
+    }
+    let mut seen: Vec<u8> = part.cp_pattern.iter().map(|c| c.level.unwrap_or(1)).collect();
+    seen.sort_unstable();
+    seen.dedup();
+    u8::try_from(seen.len()).unwrap_or(u8::MAX).max(1)
+}
+
 fn counter_text(counter: Option<u32>) -> String {
     counter.map_or_else(|| "?".to_owned(), |c| c.to_string())
 }

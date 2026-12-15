@@ -2,14 +2,23 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! A level is named by the number the strip gives it (doc 08 §6.3 "How a level and a clamp are named"): the terminal
-//! diagram, a wire end and the Terminal strips table name each level of a terminal of two levels alike. The terminal
-//! comes from a connection list as EPLAN writes it, whose levels keep the terminal's own number (-X1:5 twice).
+//! diagram, a wire end and the Terminal strips table name each level of a terminal of two levels alike.
+//!
+//! - `the_diagram_a_wire_end_and_the_table_agree_on_a_levels_number`: a terminal from a connection list as EPLAN writes
+//!   it, whose levels keep the terminal's own number (-X1:5 twice).
+//! - `a_terminal_whose_part_gains_levels_has_them_numbered_on_and_its_neighbours_keep_theirs`: the program numbers
+//!   them itself when a terminal's part is replaced by one of three levels, as Replace's What follows says first.
+//! - `fewer_levels_free_their_numbers_and_a_wired_level_refuses_naming_its_wire`: back to a part of one level.
+
+use crate::common::{self, run_cmd};
 
 use ew_api::catalog::ImportInput;
 use ew_api::eplan;
 use ew_api::output::{NavKind, NavRole, RowExport, row_export};
-use ew_api::{Session, SessionOptions};
+use ew_api::{AssignMode, PartPick, PartTarget, Session, SessionOptions};
+use ew_ids::{Id, Uuid};
 use ew_schema::ReportKind;
+use serde_json::json;
 
 /// -X1:5 of two levels, a wire from each level to a terminal of -X2 (a connection list as EPLAN writes it).
 fn two_levels() -> Session {
@@ -71,4 +80,182 @@ fn the_diagram_a_wire_end_and_the_table_agree_on_a_levels_number() {
             "the wire to {to} at {end}: {wires}"
         );
     }
+}
+
+/// A terminal part of one's own of `levels` levels, numbered `number`, held by the project; its copy.
+fn own_terminal(s: &mut Session, number: &str, levels: &str) -> Uuid {
+    let mut d = s
+        .start_sheet(ew_api::parts::start_named("terminal").expect("a start"))
+        .expect("a sheet");
+    d.to_library = false;
+    for (f, v) in [("manufacturer", "Example"), ("part_number", number), ("levels", levels)] {
+        s.set_draft_field(&mut d, f, v).expect(f);
+    }
+    let made = s.new_part_command(&d).expect("saved");
+    let preview = s.preview(&made.command).expect("a preview");
+    s.commit(preview).expect("the part is held");
+    copy_numbered(s, number)
+}
+
+/// The held copy numbered `number`.
+fn copy_numbered(s: &Session, number: &str) -> Uuid {
+    (s.query().parts().iter())
+        .find(|(_, c)| c.item.part_number.as_str() == number)
+        .map(|(id, _)| id.as_uuid())
+        .unwrap_or_else(|| panic!("no copy {number}"))
+}
+
+/// The rows of strip `strip` as (Terminal, Level): the strips table's, which the terminal diagram's must equal.
+fn rows_agreeing(s: &Session, strip: &str) -> Vec<(String, String)> {
+    let t = s.navigator_table(NavKind::Strips);
+    let col = |key: &str| t.columns.iter().position(|c| c.key == key);
+    let terminal = col("terminal").expect("a Terminal column");
+    let table: Vec<(String, String)> = (t.nodes.iter())
+        .filter(|n| n.role == NavRole::Terminal && n.cells[0] == strip)
+        .map(|n| {
+            let level = col("level").map(|c| n.cells[c].clone()).unwrap_or_default();
+            (n.cells[terminal].clone(), level)
+        })
+        .collect();
+    let q = s.query();
+    let id = s.resolve_reference(&format!("tag:{strip}")).expect("the strip");
+    let set = ew_reports::project_rows(&q, &ReportKind::TerminalDiagram, Some(id)).expect("its diagram");
+    let (d_terminal, d_level) = (set.column("terminal").expect("Terminal"), set.column("level"));
+    let diagram: Vec<(String, String)> = (0..set.rows.len())
+        .filter(|&i| set.rows[i].kind == ew_reports::RowKind::Data)
+        .map(|i| ew_reports::csv::row_texts(&q, &set, i))
+        .map(|r| (r[d_terminal].clone(), d_level.map(|c| r[c].clone()).unwrap_or_default()))
+        .collect();
+    assert_eq!(table, diagram, "the table and the diagram of {strip}");
+    table
+}
+
+/// The Replace of terminal `tag`'s own part by `to`, as Replace part… plans it: its What follows, then committed.
+fn replace(s: &mut Session, tag: &str, to: Uuid) -> Result<Vec<String>, ew_api::CmdError> {
+    let terminal = s.resolve_reference(&format!("tag:{tag}")).expect("the terminal");
+    let from = {
+        let q = s.query();
+        let d = q.devices().get(Id::from_uuid(terminal)).expect("the terminal");
+        d.own_part().expect("its part").part.copy.as_uuid()
+    };
+    let target = PartTarget::Devices {
+        devices: vec![terminal],
+        mode: AssignMode::Replace { from, added: None },
+    };
+    let follows: Vec<String> = s
+        .replace_plan(&target, &PartPick::Held(to), false)
+        .map(|p| p.layout.iter().map(ew_api::Text::english).collect())
+        .unwrap_or_default();
+    let command = s.part_pick_command(&target, &PartPick::Held(to)).expect("a command");
+    let preview = s.preview(&command)?;
+    s.commit(preview)?;
+    Ok(follows)
+}
+
+/// The wire list's row of the wire at terminal end `end` (`-X1021:5`): its number, its From and CP, its To and CP.
+fn wire(s: &Session, end: &str) -> Vec<String> {
+    let csv = row_export(&s.query(), &RowExport::Kind("wire_list".to_owned()), None)
+        .expect("the wire list")
+        .csv;
+    (csv.lines())
+        .filter_map(|l| l.strip_prefix("data,"))
+        .map(|l| l.split(',').take(5).map(str::to_owned).collect::<Vec<_>>())
+        .find(|f| f.len() == 5 && !f[0].starts_with("BR") && (f[1] == end || f[3] == end))
+        .unwrap_or_else(|| panic!("no wire at {end}: {csv}"))
+}
+
+/// -X1021:4 of the sample takes a part of three levels: its levels are numbered on above every number of its strip
+/// (4, then 9 and 10), as Replace's What follows says before it happens; -X1021:5 after it keeps its number and its
+/// wire; the table, the terminal diagram and the wire list name the levels alike.
+#[test]
+fn a_terminal_whose_part_gains_levels_has_them_numbered_on_and_its_neighbours_keep_theirs() {
+    let mut s = common::sample();
+    let three = own_terminal(&mut s, "EX-TB-3L", "3");
+    let neighbour = wire(&s, "-X1021:5");
+    let follows = replace(&mut s, "-X1021:4", three).expect("replaced");
+    assert!(
+        follows.contains(&"-X1021:4 has 3 levels now, numbered 4, 9 and 10: the terminals after it keep their numbers".to_owned()),
+        "{follows:?}"
+    );
+    let rows = rows_agreeing(&s, "-X1021");
+    let block: Vec<(&str, &str)> = (rows.iter())
+        .filter(|(_, l)| !l.is_empty())
+        .map(|(t, l)| (t.as_str(), l.as_str()))
+        .collect();
+    assert_eq!(block, [("4", "1"), ("9", "2"), ("10", "3")], "{rows:?}");
+    let numbers: Vec<&str> = rows.iter().map(|(t, _)| t.as_str()).collect();
+    assert_eq!(numbers, ["1", "2", "3", "4", "9", "10", "5", "6", "7", "8"]);
+    assert_eq!(wire(&s, "-X1021:5"), neighbour, "the neighbour keeps its number and its wire");
+}
+
+/// The connection point of level `level` of terminal `tag`'s function: (function, index).
+fn level_cp(s: &Session, tag: &str, level: u8) -> (Uuid, u16) {
+    let terminal = s.resolve_reference(&format!("tag:{tag}")).expect("the terminal");
+    let q = s.query();
+    (q.idx().functions_of_device(Id::from_uuid(terminal)))
+        .find_map(|f| {
+            let cp = q.get::<ew_derive::FunctionCps>(f).iter().find(|c| c.level == Some(level))?.idx;
+            Some((f.as_uuid(), cp))
+        })
+        .unwrap_or_else(|| panic!("{tag} has no level {level}"))
+}
+
+/// Back to the part of one level: with a wire on level -X1021:9 it is refused, naming the level and its wire, in
+/// either language; without, levels 9 and 10 go, as What follows says, and a terminal inserted at the end takes 9.
+#[test]
+fn fewer_levels_free_their_numbers_and_a_wired_level_refuses_naming_its_wire() {
+    let mut s = common::sample();
+    let one = copy_numbered(&s, "EW-GEN-TRM-1");
+    let three = own_terminal(&mut s, "EX-TB-3L", "3");
+    replace(&mut s, "-X1021:4", three).expect("three levels");
+    let (f, idx) = level_cp(&s, "-X1021:4", 2);
+    let (g, jdx) = level_cp(&s, "-X1021:4", 1);
+    // On the page that draws the terminal, where the wire takes a number.
+    let page = {
+        let q = s.query();
+        let rep = q.idx().reps_of_function(Id::from_uuid(g)).next().expect("drawn");
+        q.reps().get(rep).expect("its symbol").page.as_uuid()
+    };
+    let made = run_cmd(
+        &mut s,
+        "connection.draw",
+        json!({"a": {"cp": {"function": f, "idx": idx}}, "b": {"cp": {"function": g, "idx": jdx}}, "page": page}),
+    );
+    let row = wire(&s, "-X1021:9");
+    assert!(row.contains(&"-X1021:4".to_owned()), "the wire list names the level by its number: {row:?}");
+    let number = &row[0];
+    let refused = replace(&mut s, "-X1021:4", one).expect_err("a wired level refuses");
+    let ew_api::CmdError::Rejected { text: message, .. } = &refused else {
+        panic!("refused in words: {refused:?}")
+    };
+    assert_eq!(
+        message.english(),
+        format!(
+            "level -X1021:9 goes with the part and has wire {number} on it. Take that off first, then choose a part \
+             with fewer levels"
+        )
+    );
+    assert_eq!(
+        ew_api::catalogue().text_or_english(message, "nl-NL"),
+        format!(
+            "etage -X1021:9 vervalt met het artikel en er zit draad {number} op. Haal dat er eerst af en kies dan een \
+             artikel met minder etages"
+        )
+    );
+    let wire_id = common::made(&made);
+    run_cmd(&mut s, "connection.delete", json!({"connections": [wire_id]}));
+    let follows = replace(&mut s, "-X1021:4", one).expect("one level");
+    assert!(
+        follows.contains(&"-X1021:4 loses its levels numbered 9 and 10: those numbers are free".to_owned()),
+        "{follows:?}"
+    );
+    let numbers = |s: &Session| -> Vec<String> { rows_agreeing(s, "-X1021").into_iter().map(|(t, _)| t).collect() };
+    assert_eq!(numbers(&s), ["1", "2", "3", "4", "5", "6", "7", "8"]);
+    let strip = s.resolve_reference("tag:-X1021").expect("the strip");
+    let insert = s
+        .strip_edit(&ew_api::output::StripEdit::Insert { strip, before: None, count: 1, designation: None })
+        .expect("an insert");
+    let preview = s.preview(&insert).expect("a preview");
+    s.commit(preview).expect("inserted");
+    assert_eq!(numbers(&s).last().map(String::as_str), Some("9"), "the freed number is taken again");
 }

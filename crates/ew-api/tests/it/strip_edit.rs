@@ -588,6 +588,7 @@ fn an_insert_after_a_terminal_of_three_levels_is_a_block_of_three() {
             "value": [{"part": {"copy": copy}, "qty": "1"}]}),
     };
     run(&mut s, &set);
+    // The Part cell's part of three levels numbers terminal 8's further levels on (doc 08 §6.3).
     let levels = |s: &Session, designation: &str| -> Vec<(u8, Option<String>)> {
         let t = terminal(s, "-X1021", designation);
         let q = s.query();
@@ -605,7 +606,8 @@ fn an_insert_after_a_terminal_of_three_levels_is_a_block_of_three() {
             (3, Some((a + 2).to_string())),
         ]
     };
-    for (count, firsts) in [(1, vec![9]), (2, vec![12, 15])] {
+    assert_eq!(levels(&s, "8"), block(8), "terminal 8 numbered on");
+    for (count, firsts) in [(1, vec![11]), (2, vec![14, 17])] {
         let cmd = s
             .strip_edit(&StripEdit::Insert {
                 strip: x,
