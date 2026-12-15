@@ -199,7 +199,11 @@ impl Area<State> {
                 .collect(),
             None => return 0,
         };
-        let folio = self.page_rows().iter().find(|r| r.id == like).map(|r| r.folio.clone());
+        let folio = self
+            .page_rows()
+            .iter()
+            .find(|r| r.id == like)
+            .map(|r| r.folio.clone());
         let Some(session) = self.project_session() else {
             return 0;
         };
@@ -214,7 +218,8 @@ impl Area<State> {
         (draw.devices.iter())
             .filter(|d| devices.is_none_or(|k| k.contains(&d.device)))
             .map(|d| {
-                let Some((_, cps, layout)) = entries.iter().find(|(copy, ..)| *copy == d.part).cloned() else {
+                let Some((_, cps, layout)) = entries.iter().find(|(copy, ..)| *copy == d.part).cloned()
+                else {
                     return 0;
                 };
                 let cps: Vec<(u16, String)> = cps.into_iter().filter(|(i, _)| !d.drawn.contains(i)).collect();
@@ -563,7 +568,9 @@ impl Area<State> {
                     .filter(|r| r.kind.is_schematic())
                     .map(|r| r.id);
                 let only_one = only.map(|m| vec![m]);
-                let further = shown.map_or(0, |like| self.further_card_pages(station, like, only_one.as_deref()));
+                let further = shown.map_or(0, |like| {
+                    self.further_card_pages(station, like, only_one.as_deref())
+                });
                 let tag = (self.project_session())
                     .and_then(|s| s.device_tag(only.unwrap_or(station)))
                     .unwrap_or_default();
@@ -676,7 +683,12 @@ impl Area<State> {
                 }
                 for rest in rests {
                     let left = planned.get(next..).unwrap_or_default();
-                    match self.continue_card(rest.device, &ShareDraw::Station(station), after, (&rest.pages, left)) {
+                    match self.continue_card(
+                        rest.device,
+                        &ShareDraw::Station(station),
+                        after,
+                        (&rest.pages, left),
+                    ) {
                         Ok((made, last)) => {
                             after = last;
                             next += made.len();

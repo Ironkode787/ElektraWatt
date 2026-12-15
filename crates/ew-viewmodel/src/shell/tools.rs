@@ -839,9 +839,9 @@ impl Whole {
                 Ok(folios) => folios,
                 Err(why) => {
                     let words = match self.tools.tool.ghost() {
-                        Some(crate::tools::Ghost::Box { plan, pages_after, .. }) => {
-                            self.card_hint(plan, pages_after.as_ref())
-                        }
+                        Some(crate::tools::Ghost::Box {
+                            plan, pages_after, ..
+                        }) => self.card_hint(plan, pages_after.as_ref()),
                         _ => None,
                     };
                     return Outcome::Failed {

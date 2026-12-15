@@ -103,9 +103,17 @@ fn a_saved_card_part_keeps_each_share_its_own_pins() {
     let mut s = tmp.sample_in(Mode::Headless, true, "104");
     let (_, card, pages) = wide_on_its_pages(&mut s);
     let before = pins_on(&mut s, &pages, card);
-    assert_eq!(before, [10, 8, 8, 8], "eight channels a page, L+ and M on the first");
+    assert_eq!(
+        before,
+        [10, 8, 8, 8],
+        "eight channels a page, L+ and M on the first"
+    );
     done(&mut s, "parts.open", json!({"part": "WIDE-32"}));
-    done(&mut s, "parts.field", json!({"field": "description", "value": "Thirty-two inputs"}));
+    done(
+        &mut s,
+        "parts.field",
+        json!({"field": "description", "value": "Thirty-two inputs"}),
+    );
     done(&mut s, "parts.save", json!({}));
     assert_eq!(pins_on(&mut s, &pages, card), before);
 }
@@ -119,10 +127,15 @@ fn the_pins_a_card_part_gains_wait_for_draw_the_rest() {
     let (station, card, pages) = wide_on_its_pages(&mut s);
     let before = pins_on(&mut s, &pages, card);
     done(&mut s, "parts.open", json!({"part": "WIDE-32"}));
-    done(&mut s, "parts.field", json!({"field": "plc.count", "value": "40"}));
+    done(
+        &mut s,
+        "parts.field",
+        json!({"field": "plc.count", "value": "40"}),
+    );
     let said = save_asked(&mut s);
     assert!(
-        said.iter().any(|l| l.contains("the 8 pins the part gains are on no page yet")),
+        said.iter()
+            .any(|l| l.contains("the 8 pins the part gains are on no page yet")),
         "{said:?}"
     );
     done(&mut s, "parts.back", json!({}));
@@ -139,7 +152,11 @@ fn the_pins_a_card_part_gains_wait_for_draw_the_rest() {
         .filter(|p| !all.contains(p))
         .map(|(f, _)| f)
         .collect();
-    assert_eq!(pins_on(&mut s, &made, card), [8], "the eight on a page of their own");
+    assert_eq!(
+        pins_on(&mut s, &made, card),
+        [8],
+        "the eight on a page of their own"
+    );
 }
 
 /// WIDE-32 over four pages, its supply pins taken away: the first share's box loses them, the other shares keep their
@@ -158,7 +175,11 @@ fn a_pin_a_card_part_loses_leaves_its_share_only() {
     done(&mut s, "parts.back", json!({}));
     assert_eq!(pins_on(&mut s, &pages, card), [8, 8, 8, 8]);
     done(&mut s, "parts.open", json!({"part": "WIDE-32"}));
-    done(&mut s, "parts.field", json!({"field": "plc.count", "value": "24"}));
+    done(
+        &mut s,
+        "parts.field",
+        json!({"field": "plc.count", "value": "24"}),
+    );
     let out = s.dispatch("parts.save", &json!({"confirm": true}));
     assert!(
         format!("{out:?}").contains("takes away pins that something is connected to"),
@@ -176,7 +197,11 @@ fn a_card_never_goes_on_before_its_page() {
     let tmp = Tmp::new("card-over-pages-before");
     let mut s = tmp.sample_in(Mode::Headless, true, "104");
     own_card(&mut s, "WIDE-32", &[("plc.kind", "di"), ("plc.count", "32")]);
-    done(&mut s, "section.edit", json!({"number": 1, "first": 95, "last": 107}));
+    done(
+        &mut s,
+        "section.edit",
+        json!({"number": 1, "first": 95, "last": 107}),
+    );
     done(&mut s, "page.goto", json!({"folio": "104"}));
     let station = station(&mut s, &["WIDE-32"]);
     let card = card_of(&s, station, "WIDE-32");
@@ -184,7 +209,10 @@ fn a_card_never_goes_on_before_its_page() {
     let why = crate::common::failed(&mut s, "plc.module_draw", json!({"folio": "104"}));
     assert!(why.contains("cannot be made"), "said in words: {why}");
     assert_eq!(schematic(&s), before, "no page made, none before 104");
-    assert!(boxes_on(&mut s, "104", card).is_empty(), "nothing of the card drawn");
+    assert!(
+        boxes_on(&mut s, "104", card).is_empty(),
+        "nothing of the card drawn"
+    );
     assert!(!s.can_redo(), "nothing to redo");
 }
 
@@ -196,7 +224,11 @@ fn a_card_the_section_has_no_room_for_is_refused_before_anything_is_made() {
     let tmp = Tmp::new("card-over-pages-no-room");
     let mut s = tmp.sample_in(Mode::Headless, true, "104");
     own_card(&mut s, "WIDE-32", &[("plc.kind", "di"), ("plc.count", "32")]);
-    done(&mut s, "section.edit", json!({"number": 1, "first": 100, "last": 107}));
+    done(
+        &mut s,
+        "section.edit",
+        json!({"number": 1, "first": 100, "last": 107}),
+    );
     let page = json!({"folio": "106", "type": "multi_line", "title": "Control", "at": format!("p:{}", page_id(&s, "104"))});
     done(&mut s, "page.new", page);
     done(&mut s, "page.goto", json!({"folio": "106"}));
@@ -375,7 +407,11 @@ fn move_to_a_new_page_moves_a_card_over_pages_whole() {
     let (new, moved) = card_pages(&mut s, card);
     assert_eq!(moved, pins, "every share whole, in order");
     let titles = |p: &[(String, String)]| p.iter().map(|(_, t)| t.clone()).collect::<Vec<_>>();
-    assert_eq!(titles(&new), titles(&old), "each page titled by its share's channels");
+    assert_eq!(
+        titles(&new),
+        titles(&old),
+        "each page titled by its share's channels"
+    );
     let pages = schematic(&s);
     for (folio, _) in &old {
         assert!(!new.iter().any(|(f, _)| f == folio), "{folio} is no new page");
@@ -384,11 +420,17 @@ fn move_to_a_new_page_moves_a_card_over_pages_whole() {
     let first = pages.iter().find(|(f, _)| *f == old[0].0);
     assert_eq!(first.map(|(_, t)| t.as_str()), Some("PLC"), "{pages:?}");
     for (folio, _) in &old[1..] {
-        assert!(!pages.iter().any(|(f, _)| f == folio), "{folio}, left empty, goes");
+        assert!(
+            !pages.iter().any(|(f, _)| f == folio),
+            "{folio}, left empty, goes"
+        );
     }
     assert!(toast.contains(" is drawn on "), "{toast}");
     for (folio, _) in &new {
-        assert!(toast.contains(folio.as_str()) || toast.contains('\u{2013}'), "{toast} names {folio}");
+        assert!(
+            toast.contains(folio.as_str()) || toast.contains('\u{2013}'),
+            "{toast} names {folio}"
+        );
     }
     done(&mut s, "edit.undo", Value::Null);
     assert_eq!(schematic(&s), all, "one undo takes it all back");
@@ -401,7 +443,8 @@ fn move_to_page_puts_the_first_share_there_and_the_rest_after_it() {
     let tmp = Tmp::new("card-over-pages-move");
     let mut s = tmp.sample_in(Mode::Headless, true, "104");
     let (station, card, _) = wide_on_its_pages(&mut s);
-    let title = |s: &ShellModel, folio: &str| schematic(s).into_iter().find(|(f, _)| f == folio).map(|(_, t)| t);
+    let title =
+        |s: &ShellModel, folio: &str| schematic(s).into_iter().find(|(f, _)| f == folio).map(|(_, t)| t);
     let on_104 = title(&s, "104");
     let (old, pins) = card_pages(&mut s, card);
     done(&mut s, "plc.rack_editor", json!({"station": station.to_string()}));
@@ -412,7 +455,10 @@ fn move_to_page_puts_the_first_share_there_and_the_rest_after_it() {
     assert_eq!(new[0].0, "104", "the first share on 104: {new:?}");
     assert_eq!(title(&s, "104"), on_104, "104 keeps its title");
     let after: Vec<u32> = new.iter().filter_map(|(f, _)| f.parse().ok()).collect();
-    assert!(after.windows(2).all(|w| w[0] < w[1]), "each after the one before: {new:?}");
+    assert!(
+        after.windows(2).all(|w| w[0] < w[1]),
+        "each after the one before: {new:?}"
+    );
     for (folio, _) in &old {
         assert!(!new.iter().any(|(f, _)| f == folio), "{folio} is left: {new:?}");
     }

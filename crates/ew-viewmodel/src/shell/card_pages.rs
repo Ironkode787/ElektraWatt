@@ -129,7 +129,10 @@ impl Whole {
                 })
             });
             let Some(next) = next else {
-                return Err(strings::format(key!("reason-card-page-no-number"), &[what, &before]));
+                return Err(strings::format(
+                    key!("reason-card-page-no-number"),
+                    &[what, &before],
+                ));
             };
             before = next.to_string();
             out.push(before.clone());
@@ -140,7 +143,11 @@ impl Whole {
     /// The hint of a card placed by one click on the page shown (doc 10 §3.6): its plan, else, where the page's section
     /// has no free number for each of the `pages_after` new pages its shares take, that it has no room and a click draws
     /// nothing ("part WIDE-32: no room for 3 new pages after 104 in section 1, …").
-    pub(crate) fn card_hint(&self, plan: Option<String>, pages_after: Option<&(String, usize)>) -> Option<String> {
+    pub(crate) fn card_hint(
+        &self,
+        plan: Option<String>,
+        pages_after: Option<&(String, usize)>,
+    ) -> Option<String> {
         let rows = self.page_rows();
         let (Some((label, count)), Some(page)) = (pages_after, rows.get(self.page_index())) else {
             return plan;
@@ -148,7 +155,11 @@ impl Whole {
         if self.card_folios(Some(page.id), *count, label).is_ok() {
             return plan;
         }
-        let section = page.section.as_ref().map(|(n, _)| n.to_string()).unwrap_or_default();
+        let section = page
+            .section
+            .as_ref()
+            .map(|(n, _)| n.to_string())
+            .unwrap_or_default();
         Some(strings::format_counted(
             crate::count_key!("hint-card-no-room"),
             *count,

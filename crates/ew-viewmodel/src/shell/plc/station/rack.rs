@@ -186,10 +186,12 @@ impl Area<State> {
         if card && shares.len() > 1 {
             let to = match folio.as_str() {
                 "new" => None,
-                folio => match (self.page_rows().iter()).find(|r| r.folio == folio && r.kind.is_schematic()) {
-                    Some(row) => Some(row.id),
-                    None => return failed(key!("error-bad-param"), &["folio"]),
-                },
+                folio => {
+                    match (self.page_rows().iter()).find(|r| r.folio == folio && r.kind.is_schematic()) {
+                        Some(row) => Some(row.id),
+                        None => return failed(key!("error-bad-param"), &["folio"]),
+                    }
+                }
             };
             return self.move_card_over_pages(cursor, device, &shares, to);
         }
@@ -320,7 +322,12 @@ impl Area<State> {
                 let q = session.query();
                 (reps.iter())
                     .filter_map(|r| q.reps().get(Id::from_uuid(*r)))
-                    .flat_map(|rep| rep.box_.iter().flat_map(|b| b.cps.iter().map(|c| c.idx)).collect::<Vec<_>>())
+                    .flat_map(|rep| {
+                        rep.box_
+                            .iter()
+                            .flat_map(|b| b.cps.iter().map(|c| c.idx))
+                            .collect::<Vec<_>>()
+                    })
                     .collect()
             })
             .collect();
@@ -331,7 +338,11 @@ impl Area<State> {
             let reps: Vec<Id<_>> = reps.iter().map(|r| Id::from_uuid(*r)).collect();
             let command = match to.filter(|_| k == 0) {
                 Some(page) => {
-                    on.extend((self.page_rows().iter()).find(|r| r.id == page).map(|r| r.folio.clone()));
+                    on.extend(
+                        (self.page_rows().iter())
+                            .find(|r| r.id == page)
+                            .map(|r| r.folio.clone()),
+                    );
                     AnyCommand::of(&MoveReps {
                         reps,
                         delta: Pt2::ORIGIN,
@@ -385,7 +396,9 @@ impl Area<State> {
                 empty.push(Id::from_uuid(*page));
                 continue;
             }
-            let title = (self.page_rows().iter()).find(|r| r.id == *page).map(|r| r.title.clone());
+            let title = (self.page_rows().iter())
+                .find(|r| r.id == *page)
+                .map(|r| r.title.clone());
             if title.as_deref() == Some(self.card_page_title(device, pins).as_str()) {
                 let station = MlText::neutral(strings::text(key!("rack-draw-page-title")));
                 let went = SetFields::of(KindName::Page, vec![Id::from_uuid(*page)], "title", &station)
