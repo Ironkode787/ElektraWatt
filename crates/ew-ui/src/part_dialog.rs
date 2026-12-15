@@ -135,11 +135,15 @@ pub(crate) fn chooser(
                 let list = ui.interact(list_rect, list_id, Sense::hover());
                 list.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ListBox, true, list_name));
                 ui.scope_builder(egui::UiBuilder::new().accessibility_parent(list_id), |ui| {
+                    // Its bar shows as the pane's beside it does; the rows keep the widget colours (the star).
+                    let widgets = ui.visuals().widgets.clone();
+                    crate::components::visible_scroll_bars(ui, &t, 0.0);
                     ScrollArea::vertical()
                         .id_salt("part-choose-scroll")
                         .max_height(height)
                         .min_scrolled_height(height)
                         .show(ui, |ui| {
+                            ui.visuals_mut().widgets = widgets;
                             ui.set_min_width(ui.available_width());
                             // Rows edge to edge, as the navigators' (doc 16a §6.6): a press between two rows
                             // reaches one.
