@@ -704,9 +704,15 @@ recently used parts are scopes beside All, In this project and My parts.
    it along the rail by the difference, as a growing strip does ([12](12-placement-pages.md) §3.5), and the line
    names them and what the rail keeps free ("It is 18 mm wider. Strip -X1021, -103Q1 and -103F1 move 18 mm along
    rail 1. Rail 1 keeps 43 mm free at its end"); several devices of one rail replaced in one step push in the rail's
-   order, an item between two of them pushed by the first and pushing the second, none overlapping another, and a
-   replaced device whose own place moves is named among those that move; the wires
-   whose ways Route must find again are counted. **Where
+   order, an item between two of them pushed by the first and pushing the second, none overlapping another; the wires
+   whose ways Route must find again are counted. **A thing moves when the place it stands at on its rail changes,**
+   and that place is the point the layout keeps when its part gets another size: upright on its rail, its edge
+   towards the rail's start (a device placed itself, an added part's own placement, and a strip, through which its
+   terminals stand); turned, or of a size not known before or after, the point it is clipped on at (a strip turned
+   180° keeps its other end and grows towards the rail's start). So a device that grows where it stands is not said
+   to move, though its middle shifts by half of what it grew; a replaced device that another pushes is named among
+   those that move, by how far its edge went; and the distance of the line is the largest move of the things it
+   names. Save's and Update's question read the same (§5.4). **Where
    making room moves other items** the right side offers a choice of two (`part.assign`'s `on_rail`): **Move the
    others to make room**; **Take it off the rail instead**, which leaves the others where they are and lists the
    device under Unplaced devices. A part the rail does not take at all leaves it, and the line says so; where it

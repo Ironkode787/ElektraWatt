@@ -10,7 +10,7 @@
 use std::collections::BTreeSet;
 
 use ew_commands::commands::{AssignPart, OnRail};
-use ew_derive::layout::{CabinetWire, RouteStatus, cabinet_wires, route_status};
+use ew_derive::layout::{CabinetWire, Quarter, RailOccupancy, RouteStatus, cabinet_wires, route_status};
 use ew_ids::Id;
 use ew_schema::{CarrierRef, Connection, Device, Enclosure, LayoutSpace, MountingSurface, Placement};
 
@@ -65,7 +65,9 @@ pub struct ReplacePlan {
     pub values: Vec<ValueChange>,
     /// What the device is drawn as now and then, where it differs, read from the preview the command makes.
     pub drawn: Option<DrawnChange>,
-    /// The other items of the devices' rails that move, each by how much along its rail (nm), in placement order.
+    /// The items of the devices' rails whose place on their rail changes, each by how far along it (nm), in placement
+    /// order ([`moved_along`] says what a place is). A replaced device is among them only where it is pushed; one that
+    /// grows where it stands is not.
     pub moves: Vec<(Id<Device>, i128)>,
     /// The devices whose placement leaves its rail or its face, in placement order.
     pub leaving: Vec<Id<Device>>,
@@ -481,7 +483,9 @@ type LayoutChanges = (
 
 /// What moves on the layout, the one answer Replace's dialog and Save's and Update's question give (doc 07 §5.4,
 /// §5.11): what a change from `before` to `after`, whose command gave the notices `notices`, does around the `devices`'
-/// placements. Each item of their rails whose placement moves, by how much, the devices' own among them; each device of theirs whose placement leaves its rail or its face; those in words,
+/// placements. Each item of their rails whose place on its rail changes, by how far ([`moved_along`]: the devices' own
+/// among them where they are pushed, never for growing where they stand); each device of theirs whose placement leaves
+/// its rail or its face; those in words, the distance the largest of the moves named,
 /// with a placement on a face itself (a door, a side) that keeps its place said by the face; and where the rail cannot
 /// make room (the command's own notices), when it is never "nothing moves". A terminal stands on the plate through its
 /// strip: the placement of its strip is its place, so the others on that rail are those it moves.
@@ -548,10 +552,13 @@ fn layout_changes(
                     ew_derive::short_tag(before, p.device)
                 ));
             }
-            Some(n) if n.pose.t[0] != p.pose.t[0] => {
-                moved.push((p.device, i128::from(n.pose.t[0].0) - i128::from(p.pose.t[0].0)));
+            Some(n) => {
+                let by = moved_along(before, after, id, p, n);
+                if by != 0 {
+                    moved.push((p.device, by));
+                }
             }
-            _ => {}
+            None => {}
         }
     }
     if !moved.is_empty() {
@@ -576,6 +583,37 @@ fn layout_changes(
         out.push(text!("replace-layout-same"));
     }
     (moved, leaving, out, rail)
+}
+
+/// How far the placement `id` moved along its rail from `before` (`was`) to `after` (`now`), in nanometres: the change
+/// of the place it stands at, which is the point a part of another size leaves where it is (doc 12 §3.5), so that a
+/// thing that only grows or shrinks there has not moved. Upright on its rail (turned 0°) with a known size, that point
+/// is its edge towards the rail's start: of a device placed itself and of an added part's own placement, whose clip
+/// point shifts with the width while the edge stays, and of a strip as a whole, which is clipped on at that end and
+/// through which its terminals stand. Turned, or of a size unknown before or after, a placement keeps its clip point
+/// (the pose; a strip turned 180° its other end, from which it grows towards the rail's start), and that is compared.
+fn moved_along(
+    before: &ew_derive::Q,
+    after: &ew_derive::Q,
+    id: Id<Placement>,
+    was: &Placement,
+    now: &Placement,
+) -> i128 {
+    let edge = |q: &ew_derive::Q, p: &Placement| -> Option<i128> {
+        let CarrierRef::Carrier(c) = p.carrier else {
+            return None;
+        };
+        if Quarter::of(p.pose.q) != Some(Quarter::NONE) {
+            return None;
+        }
+        (q.get::<RailOccupancy>(c).iter())
+            .find(|o| o.placement == id && !o.unknown)
+            .map(|o| o.s0)
+    };
+    match (edge(before, was), edge(after, now)) {
+        (Some(a), Some(b)) => b - a,
+        _ => i128::from(now.pose.t[0].0) - i128::from(was.pose.t[0].0),
+    }
 }
 
 /// What a change of the part copies the `devices` use does in the cabinet (doc 07 §5.4), read from the preview its

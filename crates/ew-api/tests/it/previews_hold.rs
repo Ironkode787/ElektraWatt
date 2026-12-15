@@ -48,6 +48,8 @@ struct Audit {
     compared: usize,
     wrong: Vec<String>,
     unchecked: Vec<String>,
+    /// What the command moved on the layout ([`Seen::moved`]), for a case that expects who moves and who only grows.
+    moved: Vec<(String, i128)>,
 }
 
 impl Audit {
@@ -57,7 +59,41 @@ impl Audit {
             compared: 0,
             wrong: Vec::new(),
             unchecked: Vec::new(),
+            moved: Vec::new(),
         }
+    }
+
+    /// How far the command moved `tag`'s placement (its first that moved); `None` where it stands as it stood.
+    fn moved_by(&self, tag: &str) -> Option<i128> {
+        self.moved.iter().find(|(t, _)| t == tag).map(|(_, by)| *by)
+    }
+
+    /// The sentence of what moves among `layout` ("-X1021, -102Q1 move up to 18 mm along their rail, to make room")
+    /// names the items the command moved (`moved`, kept for the case), each as often as a placement of its own moved,
+    /// and its distance is the largest of their moves; no such sentence where none moved.
+    fn says_who_moves(&mut self, layout: &[ew_api::Text], moved: Vec<(String, i128)>) {
+        let arg = |t: &ew_api::Text, i: usize| match t.args().get(i) {
+            Some(ew_api::TextArg::Plain(p)) => p.clone(),
+            other => format!("{other:?}"),
+        };
+        let said = (layout.iter())
+            .find(|t| t.key() == "replace-moves")
+            .map(|t| (arg(t, 0), arg(t, 1)));
+        let did = (!moved.is_empty()).then(|| {
+            let far = moved.iter().map(|(_, b)| b.abs()).max().unwrap_or(0);
+            (
+                moved.iter().map(|(t, _)| t.clone()).collect::<Vec<_>>(),
+                ew_derive::mm_exact(far),
+            )
+        });
+        // The distance is written in millimetres with the project's decimal mark.
+        let read = said.as_ref().map(|(tags, by)| {
+            let mut tags: Vec<String> = tags.split(", ").map(str::to_owned).collect();
+            tags.sort();
+            (tags, by.trim_end_matches(" mm").replace(',', "."))
+        });
+        self.says(format!("the sentence of what moves: {said:?}"), read == did, &did);
+        self.moved = moved;
     }
 
     /// The statement `says` holds when `holds`; else it is wrong, with what the command did (`did`).
@@ -106,6 +142,9 @@ type Drawn = (Id<FnDef>, Vec<Id<FnDef>>);
 struct Seen {
     /// Each placement: its device's tag, its carrier and where it stands (`t`).
     places: BTreeMap<Id<Placement>, (String, String, [i64; 3])>,
+    /// Each placement on a rail: where it stands along it. Upright, where what it takes of the rail starts (a device
+    /// that grows there has not moved, though its clip point has); turned, where it is clipped on.
+    stands: BTreeMap<Id<Placement>, i128>,
     /// Each device's main function: its FnDef and the FnDefs its representations' symbols draw.
     drawn: BTreeMap<Id<Device>, Drawn>,
     /// Each wire's two ends, as device tag and pin.
@@ -142,6 +181,24 @@ impl Seen {
                     id,
                     (ew_derive::short_tag(&q, p.device), format!("{:?}", p.carrier), t),
                 )
+            })
+            .collect();
+        let stands = q
+            .table::<Placement>()
+            .iter()
+            .filter_map(|(id, p)| {
+                let ew_schema::CarrierRef::Carrier(c) = p.carrier else {
+                    return None;
+                };
+                let upright =
+                    ew_derive::layout::Quarter::of(p.pose.q) == Some(ew_derive::layout::Quarter::NONE);
+                let starts = (ew_derive::layout::rail_items(&q, c).into_iter())
+                    .find(|i| i.placement == Some(id))
+                    .map(|i| i.s0);
+                Some((
+                    id,
+                    starts.filter(|_| upright).unwrap_or(i128::from(p.pose.t[0].0)),
+                ))
             })
             .collect();
         let mut drawn = BTreeMap::new();
@@ -249,6 +306,7 @@ impl Seen {
             .collect();
         Seen {
             places,
+            stands,
             drawn,
             ends,
             stale,
@@ -261,6 +319,27 @@ impl Seen {
             xrefs,
             layout_findings,
         }
+    }
+
+    /// The placements that stand elsewhere in `after`, each by its device's tag and how far it moved along its rail,
+    /// in the order of the tags (a device once for each placement of its own that moved): what "moves" on the layout.
+    /// A placement that only grew or shrank where it stands is none of them.
+    fn moved(&self, after: &Seen) -> Vec<(String, i128)> {
+        let mut moved = Vec::new();
+        for (id, (tag, carrier, t)) in &self.places {
+            let Some((_, c, n)) = after.places.get(id) else {
+                continue;
+            };
+            let by = match (self.stands.get(id), after.stands.get(id)) {
+                (Some(was), Some(now)) => now - was,
+                _ => i128::from(n[0]) - i128::from(t[0]),
+            };
+            if c != carrier || n[1..] != t[1..] || by != 0 {
+                moved.push((tag.clone(), by));
+            }
+        }
+        moved.sort();
+        moved
     }
 
     /// The rows of the parts list that went and came, each once.
@@ -351,29 +430,24 @@ fn audit_replace(
         stayed,
     );
 
-    // On the layout: what moves, ours too, and by how much; ours that leave.
-    let mut moved: BTreeMap<String, i128> = BTreeMap::new();
-    let mut left: BTreeSet<String> = BTreeSet::new();
-    for (id, (tag, carrier, t)) in &before.places {
-        match after.places.get(id) {
-            None => {
-                left.insert(tag.clone());
-            }
-            Some((_, c, n)) if c != carrier || n != t => {
-                moved.insert(tag.clone(), i128::from(n[0]) - i128::from(t[0]));
-            }
-            _ => {}
-        }
-    }
-    let ours_tags: BTreeSet<String> = ours.iter().map(|d| before.tags[d].clone()).collect();
-    let moved_others: BTreeMap<String, i128> = (moved.iter())
-        .filter(|(t, _)| !ours_tags.contains(*t))
-        .map(|(t, b)| (t.clone(), *b))
+    // On the layout: what moves, ours too where they are pushed and not where they only grow, and by how much; ours
+    // that leave.
+    let moved = before.moved(&after);
+    let left: BTreeSet<String> = (before.places.iter())
+        .filter(|(id, _)| !after.places.contains_key(*id))
+        .map(|(_, (tag, ..))| tag.clone())
         .collect();
-    let said_moves: BTreeMap<String, i128> = (plan.moves.iter())
+    let ours_tags: BTreeSet<String> = ours.iter().map(|d| before.tags[d].clone()).collect();
+    let moved_others: Vec<(String, i128)> = (moved.iter())
+        .filter(|(t, _)| !ours_tags.contains(t))
+        .cloned()
+        .collect();
+    let mut said_moves: Vec<(String, i128)> = (plan.moves.iter())
         .map(|(d, by)| (before.tags[d].clone(), *by))
         .collect();
+    said_moves.sort();
     a.says(format!("what moves: {said_moves:?}"), said_moves == moved, &moved);
+    a.says_who_moves(&plan.layout, moved);
     let said_leave: BTreeSet<String> = plan.leaving.iter().map(|d| before.tags[d].clone()).collect();
     a.says(
         format!("what leaves its place: {said_leave:?}"),
@@ -645,13 +719,37 @@ fn own_part(s: &Session, number: &str, own: &str, edit: impl FnOnce(&mut Value))
     (id.as_uuid(), doc)
 }
 
+/// Where the devices that use the held part `number` stand, by tag: themselves, a terminal through its strip.
+fn homes(s: &Session, number: &str) -> BTreeSet<String> {
+    let q = s.query();
+    (s.part_users(held(s, number)).into_iter())
+        .map(|(d, _)| {
+            let d = Id::<Device>::from_uuid(d);
+            let strip = (q.devices().get(d)).and_then(|x| x.aspects.terminal.as_ref().map(|t| t.strip));
+            ew_derive::short_tag(&q, strip.unwrap_or(d))
+        })
+        .collect()
+}
+
+/// A part made wider in the audited case `a`: the items after its devices (`homes`) make room, and a device or a
+/// strip that grew where it stands (its edge towards the rail's start stays) is not among those that move.
+fn grows_in_place(a: &Audit, homes: &BTreeSet<String>) {
+    assert!(
+        !a.moved.is_empty() && homes.iter().any(|t| a.moved_by(t).is_none()),
+        "{}: of {homes:?}, one that only grew is not said to move: {:?}",
+        a.what,
+        a.moved
+    );
+}
+
 /// Embeds library documents into the project.
 fn embed(s: &mut Session, docs: Vec<Value>) {
     common::run_cmd(s, "library.embed", json!({ "copies": docs }));
 }
 
 /// The sample's breaker -102F1 replaced: by a part of his own of another rating (its wires take another size; with an
-/// added part, which stays and is said to), by
+/// added part, which stays and is said to), by one twice as wide (it grows where it stands: the items after it are
+/// said to move, by what it grew, and it is not), by
 /// one that differs in its number alone (nothing else follows), by the held 3-pole breaker drawn otherwise and wider
 /// on its full rail with routed ways (it moves the others, leaves their ways stale, and is drawn anew with its wires on
 /// pins 1 and 2), and the same taken off its rail instead; then a part of his own with no pin 2, where a wire is (the
@@ -676,6 +774,9 @@ fn the_part_dialog_says_what_replacing_a_part_does() {
             own_part(&s, "EW-GEN-MCB-1", "OWN-WIDE", |d| {
                 d["mech"]["width"] = json!(300_000_000);
             }),
+            own_part(&s, "EW-GEN-MCB-1", "OWN-DOUBLE", |d| {
+                d["mech"]["width"] = json!(36_000_000);
+            }),
         ]
         .into_iter()
         .map(|(_, d)| d)
@@ -683,8 +784,15 @@ fn the_part_dialog_says_what_replacing_a_part_does() {
         embed(&mut s, own);
         s
     };
-    let cases: [(&str, &str, &str, &str, bool); 9] = [
+    let cases: [(&str, &str, &str, &str, bool); 10] = [
         ("another rating", "-102F1", "EW-GEN-MCB-1", "OWN-C10", false),
+        (
+            "twice as wide, it grows where it stands",
+            "-102F1",
+            "EW-GEN-MCB-1",
+            "OWN-DOUBLE",
+            false,
+        ),
         (
             "with an added part, which stays",
             "-102F1",
@@ -774,7 +882,17 @@ fn the_part_dialog_says_what_replacing_a_part_does() {
                 }
             }
         };
-        audits.push(audit_replace(&mut s, case, &[d], from, &pick, unplace));
+        let a = audit_replace(&mut s, case, &[d], from, &pick, unplace);
+        if case.contains("grows where it stands") {
+            // Its edge towards the rail's start stays (its clip point, at its middle, moved by 9 mm): the items after
+            // it make room by the 18 mm it grew, and it is none of them.
+            assert!(
+                a.moved_by(tag).is_none() && a.moved.iter().map(|(_, by)| *by).max() == Some(18_000_000),
+                "{tag} only grows, the others move up to 18 mm: {:?}",
+                a.moved
+            );
+        }
+        audits.push(a);
     }
     audits.push(two_on_one_rail(&fresh, false));
     audits.push(two_on_one_rail(&fresh, true));
@@ -805,8 +923,13 @@ fn the_part_dialog_says_what_replacing_every_terminal_does() {
         let from = held(&s, "EW-GEN-TRM-1");
         let devices: Vec<Uuid> = s.part_users(from).into_iter().map(|(d, _)| d).collect();
         assert!(devices.len() > 1, "the sample's terminals use it");
+        let strips = homes(&s, "EW-GEN-TRM-1");
         let pick = PartPick::Held(held(&s, own));
-        audits.push(audit_replace(&mut s, case, &devices, from, &pick, false));
+        let a = audit_replace(&mut s, case, &devices, from, &pick, false);
+        if case == "wider" {
+            grows_in_place(&a, &strips);
+        }
+        audits.push(a);
     }
     verdict(audits);
 }
@@ -879,19 +1002,16 @@ fn the_items_that_make_room_move_along_their_own_rail() {
     );
 }
 
-/// Two breakers on -102F1's rail (given its part first), side by side or with an item between that keeps its part
-/// (`apart`), both replaced by a wider part of his own, which the rail has room for on either alone and not on both:
-/// where the rail cannot make room is said for the two together, and what stands after names no layout finding the
-/// dialog did not say (no overlap where the item between is pushed).
-fn two_on_one_rail(fresh: &dyn Fn() -> Session, apart: bool) -> Audit {
-    let mut s = fresh();
-    let mcb1 = held(&s, "EW-GEN-MCB-1");
+/// Two breakers on -102F1's rail, side by side or with an item between that keeps its part (`apart`), both given
+/// -102F1's part (EW-GEN-MCB-1): the one nearer the rail's start, then the other.
+fn two_breakers(s: &mut Session, apart: bool) -> (Id<Device>, Id<Device>) {
+    let mcb1 = held(s, "EW-GEN-MCB-1");
     let (f1, next) = {
         let q = s.query();
         let mount = |d: Id<Device>| {
             ew_derive::main_part(&q, d).and_then(|p| p.item.mech.as_ref().and_then(|m| m.mount_kind.clone()))
         };
-        let f1 = Id::<Device>::from_uuid(device(&s, "-102F1"));
+        let f1 = Id::<Device>::from_uuid(device(s, "-102F1"));
         let (_, _, mut items) = rail_items_of(&q, f1).expect("on a rail");
         items.sort_by_key(|i| i.s0);
         let devices: Vec<Id<Device>> = (items.iter())
@@ -925,12 +1045,27 @@ fn two_on_one_rail(fresh: &dyn Fn() -> Session, apart: bool) -> Audit {
             continue;
         }
         common::run_cmd(
-            &mut s,
+            s,
             "fields.set",
             json!({"kind": "device", "targets": [d.to_string()], "path": "parts",
                 "value": [{"part": {"copy": mcb1.to_string()}, "qty": "1"}]}),
         );
     }
+    (f1, next)
+}
+
+/// Two breakers of one rail ([`two_breakers`]), both replaced by a wider part of his own, which the rail has room for
+/// on either alone and not on both: where the rail cannot make room is said for the two together, and what stands
+/// after names no layout finding the dialog did not say (no overlap where the item between is pushed). The first
+/// grows where it stands and is not said to move; the second, which it pushes, is, by how far its place moved.
+fn two_on_one_rail(fresh: &dyn Fn() -> Session, apart: bool) -> Audit {
+    let mut s = fresh();
+    let mcb1 = held(&s, "EW-GEN-MCB-1");
+    let (f1, next) = two_breakers(&mut s, apart);
+    let (first, second) = {
+        let q = s.query();
+        (ew_derive::short_tag(&q, f1), ew_derive::short_tag(&q, next))
+    };
     // The growth each takes alone and the two do not: laid as the push lays it, the first then the second.
     let g = {
         let q = s.query();
@@ -1001,6 +1136,12 @@ fn two_on_one_rail(fresh: &dyn Fn() -> Session, apart: bool) -> Audit {
     );
     let past = on_rail(&s, f1).is_some_and(|(_, length, end)| end > length);
     a.says("the two pass the rail's end", past, past);
+    // The second's clip point moved further, by half of what it grew itself: that is not how far it moved.
+    assert!(
+        a.moved_by(&first).is_none() && a.moved_by(&second).is_some_and(|by| (1..=g).contains(&by)),
+        "{first} grows where it stands, {second} is pushed by at most {g}: {:?}",
+        a.moved
+    );
     a
 }
 
@@ -1096,6 +1237,8 @@ struct PartChange {
     /// What it says on the layout, then where the rail cannot make room; and whether something there moves.
     layout: Vec<String>,
     moves: bool,
+    /// What it says on the layout, as the texts it shows.
+    cabinet: Vec<ew_api::Text>,
 }
 
 /// The [`PartChange`] of an update plan or a correction's plan (`UpdatePlan`, `PartEditPlan`: the same members),
@@ -1118,6 +1261,7 @@ macro_rules! part_change {
             pins: p.pins.clone(),
             layout: (p.cabinet.iter().chain(&p.rail)).map(|t| t.english()).collect(),
             moves: p.moves,
+            cabinet: p.cabinet.clone(),
         }
     }};
 }
@@ -1288,16 +1432,19 @@ fn audit_part_change(s: &mut Session, preview: &str, case: &str, plan: &PartChan
     }
     // The items of the layout that move or leave, and a cabinet that stays apart from its part's new section: said,
     // and Save asks first.
-    let moved: Vec<&String> = (before.places.iter())
-        .filter(|(p, place)| after.places.get(*p) != Some(*place))
+    let moved = before.moved(&after);
+    let left: Vec<&String> = (before.places.iter())
+        .filter(|(p, _)| !after.places.contains_key(*p))
         .map(|(_, (tag, ..))| tag)
         .collect();
     let keeps = plan.layout.iter().any(|t| t.contains("Change its cabinet…"));
     a.says(
         format!("on the layout {:?} (moves: {})", plan.layout, plan.moves),
-        (!moved.is_empty() || keeps) == plan.moves && (!plan.moves || !plan.layout.is_empty()),
-        &moved,
+        (!moved.is_empty() || !left.is_empty() || keeps) == plan.moves
+            && (!plan.moves || !plan.layout.is_empty()),
+        (&moved, &left),
     );
+    a.says_who_moves(&plan.cabinet, moved);
     // Save that does not ask first changes nothing drawn or connected.
     if !plan.asks_first {
         let ends: Vec<_> = (before.ends.iter())
@@ -1348,8 +1495,9 @@ fn mcb3_pieces(s: &Session) -> (Value, Value) {
 /// list follow), another description of an unused part (nothing follows), its pins renamed while wires are on them
 /// (taken by their place), a wired pin taken away (refused), and drawn otherwise (the 3-pole definition); wider, and
 /// a terminal of the sample's strips wider, whose rails' items are pushed and said. Save of a part only in this
-/// project (`part.edit_copy`), on a colleague's copy: wider, another rating, and its pin 2 renamed while a wire is on
-/// it.
+/// project (`part.edit_copy`), on a colleague's copy: wider, a terminal wider, another rating, and its pin 2 renamed
+/// while a wire is on it. By both, two breakers of one rail that use the part made wider. What grows where it stands
+/// (a device, a strip) is never said to move; what it pushes is, a device that grew too among them.
 #[test]
 fn saving_or_updating_a_part_says_what_follows() {
     let mut audits = Vec::new();
@@ -1402,6 +1550,7 @@ fn saving_or_updating_a_part_says_what_follows() {
     ];
     for (case, number, edit) in updates {
         let mut s = common::sample();
+        let homes = homes(&s, number);
         let doc = next_version(&s, number, |d| edit(d));
         let plan = match s.update_from_documents(std::slice::from_ref(&doc), &[]) {
             Ok(plan) => {
@@ -1427,7 +1576,11 @@ fn saving_or_updating_a_part_says_what_follows() {
             }
             Err(e) => panic!("{case}: {e}"),
         };
-        audits.push(audit_part_change(&mut s, "Update library", case, &plan));
+        let a = audit_part_change(&mut s, "Update library", case, &plan);
+        if case.contains("wider") {
+            grows_in_place(&a, &homes);
+        }
+        audits.push(a);
     }
     // An unused part: nothing follows.
     {
@@ -1446,27 +1599,79 @@ fn saving_or_updating_a_part_says_what_follows() {
         ));
     }
     // Save of a part only in this project.
-    let saves: [(&str, &str, &str); 3] = [
-        ("wider, its rail's items pushed", "mech.width", "54"),
-        ("another rating", "tech:rated_current", "10 A"),
-        ("pin 2 renamed under its wire", "pieces[0].pins[1]", "N"),
+    let saves: [(&str, &str, &str, &str); 4] = [
+        (
+            "wider, its rail's items pushed",
+            "EW-GEN-MCB-1",
+            "mech.width",
+            "54",
+        ),
+        (
+            "a terminal wider, its strip grows",
+            "EW-GEN-TRM-1",
+            "mech.width",
+            "10",
+        ),
+        ("another rating", "EW-GEN-MCB-1", "tech:rated_current", "10 A"),
+        (
+            "pin 2 renamed under its wire",
+            "EW-GEN-MCB-1",
+            "pieces[0].pins[1]",
+            "N",
+        ),
     ];
-    for (case, field, value) in saves {
+    for (case, number, field, value) in saves {
         let mut s = common::colleague_sample();
-        let copy = held(&s, "EW-GEN-MCB-1");
-        let mut sheet = s.part_draft(copy).expect("its sheet");
+        let homes = homes(&s, number);
+        let mut sheet = s.part_draft(held(&s, number)).expect("its sheet");
         s.set_draft_field(&mut sheet, field, value)
             .unwrap_or_else(|e| panic!("{field}: {e:?}"));
         let plan = s.part_edit_plan(&sheet).expect("a plan");
         if case.contains("wider") {
             assert!(plan.moves && plan.asks_first(), "{case}: {:?}", plan.cabinet);
         }
-        audits.push(audit_part_change(
-            &mut s,
-            "Save of a part",
-            case,
-            &part_change!(plan, None),
-        ));
+        let a = audit_part_change(&mut s, "Save of a part", case, &part_change!(plan, None));
+        if case.contains("wider") {
+            grows_in_place(&a, &homes);
+        }
+        audits.push(a);
+    }
+    // Two breakers side by side on one rail that use the part, made five times as wide (18 to 90 mm: more than the
+    // room the first has after it since it took this part) by Update library and by Save: the first grows where it
+    // stands, the second is pushed by it and is said to move, by how far its place moved (its clip point moved
+    // further, by half of what it grew itself).
+    for save in [false, true] {
+        let mut s = if save {
+            common::colleague_sample()
+        } else {
+            common::sample()
+        };
+        let (first, second) = two_breakers(&mut s, false);
+        let (first, second) = {
+            let q = s.query();
+            (ew_derive::short_tag(&q, first), ew_derive::short_tag(&q, second))
+        };
+        let case = "two on one rail wider, the second pushed";
+        let a = if save {
+            let mut sheet = s.part_draft(held(&s, "EW-GEN-MCB-1")).expect("its sheet");
+            s.set_draft_field(&mut sheet, "mech.width", "90")
+                .expect("a width");
+            let plan = s.part_edit_plan(&sheet).expect("a plan");
+            audit_part_change(&mut s, "Save of a part", case, &part_change!(plan, None))
+        } else {
+            let doc = next_version(&s, "EW-GEN-MCB-1", |d| d["mech"]["width"] = json!(90_000_000));
+            let plan = s.update_from_documents(&[doc], &[]).expect("a plan");
+            let plan = part_change!(plan, Some(plan.derived.clone()));
+            audit_part_change(&mut s, "Update library", case, &plan)
+        };
+        assert!(
+            a.moved_by(&first).is_none()
+                && a.moved_by(&second)
+                    .is_some_and(|by| (1..=72_000_000).contains(&by)),
+            "{first} grows where it stands, {second} is pushed by at most the 72 mm it grew: {:?}",
+            a.moved
+        );
+        audits.push(a);
     }
     verdict(audits);
 }
