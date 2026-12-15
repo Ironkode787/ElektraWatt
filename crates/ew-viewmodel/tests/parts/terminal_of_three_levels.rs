@@ -158,6 +158,7 @@ fn a_terminal_of_three_levels_is_placed_with_its_levels_and_listed_with_them() {
         .find(|i| i.id == "strip.insert" && i.params == end)
         .expect("Add terminal at the end");
     assert!(add.enabled, "{add:?}");
+    assert!(add.shortcut.is_empty(), "Insert inserts before, not at the end: {add:?}");
     // The strip row is the tree's.
     done(&mut s, "navigator.table", json!({"kind": "strips", "on": false}));
     done(

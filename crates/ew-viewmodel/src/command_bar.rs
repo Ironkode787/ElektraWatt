@@ -1219,11 +1219,16 @@ pub fn navigator_row_menu(
                     strip.clone(),
                     key!("canvas-place-terminals"),
                 ),
+                // Insert inserts before: the entry at the end names no key.
                 item(
                     "strip.insert",
                     serde_json::json!({ "end": true }),
                     key!("canvas-strip-add-at-end"),
-                ),
+                )
+                .map(|mut i| {
+                    i.shortcut.clear();
+                    i
+                }),
                 choose,
                 item("strip.edit", strip, key!("canvas-edit-strip")),
             ]

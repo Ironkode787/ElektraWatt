@@ -862,11 +862,18 @@ impl Whole {
                     json!({}),
                     label(key!("canvas-strip-insert-before")),
                 ));
-                out.extend(self.aimed(
-                    "strip.insert",
-                    json!({ "end": true }),
-                    label(key!("canvas-strip-add-at-end")),
-                ));
+                // Insert inserts before: the entry at the end names no key.
+                out.extend(
+                    self.aimed(
+                        "strip.insert",
+                        json!({ "end": true }),
+                        label(key!("canvas-strip-add-at-end")),
+                    )
+                    .map(|mut i| {
+                        i.shortcut.clear();
+                        i
+                    }),
+                );
                 self.go_to(kind, Some(node), &mut out);
                 out.extend(self.menu_item("strip.bridge"));
                 out.extend(self.menu_item("strip.unbridge"));
