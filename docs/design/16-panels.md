@@ -166,9 +166,10 @@ selection generation; a page switch puts the Pages cursor on the current page.
 ### 6.1 Layout
 
 The **Properties** pane (View ▸ Properties; Edit ▸ Properties of selection moves the focus to it) shows the
-selection, or the page on show when nothing is selected or when the selection was made on another page and does not
-stand on this one (the selection survives page switches, §4.6; the pane shows it again on returning to its page, and
-on the page it was moved to by Move to page), or the project when no
+selection, or the page on show when nothing is selected or when the selection was made on another page and the page
+on show does not count it (the selection survives page switches, §4.6; the pane shows it again on returning to its
+page, and on every page whose HUD and status bar count it, as the page a symbol or a PLC card was moved to: one
+resolver, `Whole::canvas_selected`, so the count and the pane never disagree), or the project when no
 page is on show. Project properties (`props.project`; on a page's sheet also in its "⋯") shows the project.
 
 **One face per kind picked.** What the pane shows is laid out by a **face** of the kind of thing picked, declared in

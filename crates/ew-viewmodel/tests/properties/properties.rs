@@ -640,6 +640,71 @@ fn a_selection_moved_to_another_page_shows_there() {
     }
 }
 
+/// The HUD's and the status bar's count and the pane name the same selection: the pane shows the selection exactly
+/// where the page on show counts it (`canvas_selected`). `true` when it does.
+fn counted_as_shown(shell: &ShellModel, how: &str) -> bool {
+    let counted = shell.canvas_selected() > 0;
+    let sheet = shell.property_grid().sheet().expect("a sheet");
+    assert_eq!(
+        counted,
+        sheet.sections[0].kind != "page",
+        "{how}: counted {} on {}, the pane shows {}",
+        shell.canvas_selected(),
+        shell.canvas().unwrap().page().folio,
+        sheet.sections[0].kind
+    );
+    counted
+}
+
+/// For every kind a selection holds (a symbol, a device by its tag, a PLC card's device, a wire, a text, a structure
+/// box), made on another page: on a page that draws it the count and the pane both name it, on one that does not
+/// neither does (the pane shows the page); a strip and a cable by their tags are counted nowhere, and the pane agrees.
+#[test]
+fn the_count_and_the_pane_name_the_same_selection_of_every_kind() {
+    let tmp = Tmp::new("props-count-agrees");
+    let mut shell = writable(&tmp, "102");
+    let tables = shell.canvas().unwrap().page().tables.clone();
+    let rep = tables.reps.iter().find(|r| r.device.is_some()).expect("a symbol").id;
+    let wire = tables.connections[0].id;
+    let text = tables.items.first().expect("a text on 102").id;
+    let page = tables.page.to_string();
+    let outline = [(20_000_000, 40_000_000), (60_000_000, 40_000_000), (60_000_000, 70_000_000), (20_000_000, 70_000_000)];
+    done(
+        &mut shell,
+        "command.run",
+        json!({"cmd": "box.structure", "params": {"page": page,
+            "outline": outline.iter().map(|(x, y)| json!([x, y])).collect::<Vec<_>>(),
+            "style": "dotted", "caption": "Counted", "assigns": {}}}),
+    );
+    let boxed = shell.canvas().unwrap().page().tables.structure_boxes[0].id;
+    // A strip and a cable selected by their tags are records that draw nothing of their own (the strip's terminals and
+    // the cable's cores are drawn): counted on no page, and the pane agrees.
+    for (what, tag, page) in [("a strip", "tag:-X1021", "102"), ("a cable", "tag:-101W1", "101")] {
+        done(&mut shell, "page.goto", json!({"folio": "201"}));
+        done(&mut shell, "select.set", json!({"refs": [tag]}));
+        done(&mut shell, "page.goto", json!({"folio": page}));
+        assert!(!counted_as_shown(&shell, &format!("{what} by its tag on {page}")));
+    }
+    // (what, the selection, the page that draws it, one that does not).
+    let kinds = [
+        ("a symbol", json!({"ids": [rep.to_string()]}), "102", "103"),
+        ("a device by its tag", json!({"refs": ["tag:-102Q1"]}), "103", "101"),
+        ("a PLC card's device", json!({"refs": ["tag:-104A1-A1"]}), "104", "103"),
+        ("a wire", json!({"ids": [wire.to_string()]}), "102", "103"),
+        ("a text", json!({"ids": [text.to_string()]}), "102", "103"),
+        ("a structure box", json!({"ids": [boxed.to_string()]}), "102", "103"),
+    ];
+    for (what, selection, drawn, not) in kinds {
+        done(&mut shell, "page.goto", json!({"folio": "201"}));
+        done(&mut shell, "select.set", selection);
+        done(&mut shell, "page.goto", json!({"folio": drawn}));
+        assert!(counted_as_shown(&shell, &format!("{what} on {drawn}")), "{what}: counted on {drawn}");
+        done(&mut shell, "page.goto", json!({"folio": not}));
+        assert!(!counted_as_shown(&shell, &format!("{what} on {not}")), "{what}: not counted on {not}");
+    }
+    shell.shutdown();
+}
+
 /// The stored JSON of row `key`.
 fn json_of(shell: &ShellModel, key: &str) -> Value {
     let sheet = shell.property_grid().sheet().expect("a sheet");

@@ -385,15 +385,10 @@ impl Area<State> {
             .selection_page
             .as_ref()
             .is_some_and(|(g, page)| *g == generation && *page == self.current_page());
-        // A selection that stands on the page on show is shown however it came there: moved to it (Move to page, Move to
-        // a new page, the PLC card's Move to page) or clicked again after it was made on another page.
-        let stands_here = || {
-            self.canvas().is_some_and(|c| {
-                crate::tools::selection_kinds(&self.tools.selection, &c.page().tables).len()
-                    == self.tools.selection.items.len()
-            })
-        };
-        if !self.tools.selection.is_empty() && (made_here || stands_here()) {
+        // A selection the page on show counts (the HUD's and the status bar's count, [`Whole::canvas_selected`]) is
+        // shown however it came there: moved to it (Move to page, Move to a new page, the PLC card's Move to page) or
+        // selected again after it was made on another page. One resolver, so the count and the pane never disagree.
+        if !self.tools.selection.is_empty() && (made_here || self.canvas_selected() > 0) {
             return self.tools.selection.items.clone();
         }
         match self.current_page().map(|id| id.0) {

@@ -58,6 +58,22 @@ fn move_entries(s: &ShellModel) -> Vec<String> {
         .expect("Move to page's entries")
 }
 
+/// The card moved to a new page stands there selected, and the pane shows it as the count does: Properties showed the
+/// new page while the HUD counted the card (the selection holds the card's device, which the page tables do not list).
+#[test]
+fn a_card_moved_to_a_new_page_shows_in_properties_where_it_is_counted() {
+    let tmp = Tmp::new("card-move-new-props");
+    let mut s = new_project(&tmp);
+    card_on_120(&mut s);
+    done(&mut s, "plc.module_move", json!({"folio": "new"}));
+    let folio = s.canvas().expect("the new page").page().folio.clone();
+    assert!(folio != "120" && folio != "121", "the new page shows: {folio}");
+    assert!(s.canvas_selected() > 0, "the card is counted on {folio}");
+    let sheet = s.property_grid().sheet().expect("a sheet");
+    assert_ne!(sheet.sections[0].kind, "page", "the card's sheet on {folio}");
+    s.shutdown();
+}
+
 /// Move to page's entries read as moves, not as Draw on page's, leave out the card's own page, and
 /// "To a new page" makes the page after the card's, in its section, and moves the card there in one undo step.
 #[test]
