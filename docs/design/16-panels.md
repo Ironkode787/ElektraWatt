@@ -181,7 +181,8 @@ A row matches when every query token is a prefix
 of one of its tokens, in any order (so `-12k4` also matches -49K12), or when the whole case-folded query is a substring
 of its label; a typed number with points, a wire's number such as `1.1`, must stand in one cell as typed, not right
 after a letter or a digit; the facets are the closed list `page:`, `potential:`, `state:`, `kind:`, `part:` and the
-flags `unplaced` and `frozen` (`has:finding` is not built); always on the UI thread. Filters are not saved.
+flags `unplaced` and `frozen` (`has:finding` is not built); a facet's value that holds spaces stands in double quotes
+(`part:"PT 2.5-TWIN"`), as Show where it is used writes it; always on the UI thread. Filters are not saved.
 
 ### 5.4 Selection synchronisation
 

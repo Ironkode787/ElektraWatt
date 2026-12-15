@@ -295,7 +295,7 @@ impl Area<State> {
             if n.table_mode.is_none() {
                 n.table_mode = Some(TableMode::default());
             }
-            n.filter = format!("part:{}", part.trim());
+            n.filter = crate::navigators::facet_filter("part", part);
             n.scope = None;
             n.marked.clear();
             n.cursor = Some(first);

@@ -131,6 +131,41 @@ impl SortBy {
     }
 }
 
+/// The words of a filter text, split at white space; a facet's value in double quotes (`part:"PT 2.5-TWIN"`) is one
+/// word without its quotes, as a part number may hold spaces (doc 16 §5.3). A quote left open runs to the end.
+fn filter_parts(filter: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut word = String::new();
+    let mut quoted = false;
+    for c in filter.chars() {
+        match c {
+            '"' if quoted => quoted = false,
+            '"' if word.ends_with(':') => quoted = true,
+            c if c.is_whitespace() && !quoted => {
+                if !word.is_empty() {
+                    out.push(std::mem::take(&mut word));
+                }
+            }
+            c => word.push(c),
+        }
+    }
+    if !word.is_empty() {
+        out.push(word);
+    }
+    out
+}
+
+/// A filter's facet `facet` on `value` as the filter bar reads it: the value in double quotes where it holds white
+/// space ([`filter_parts`]).
+pub(crate) fn facet_filter(facet: &str, value: &str) -> String {
+    let value = value.trim();
+    if value.contains(char::is_whitespace) {
+        format!("{facet}:\"{value}\"")
+    } else {
+        format!("{facet}:{value}")
+    }
+}
+
 /// A parsed filter query (doc 16 §5.3).
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct Query {
@@ -174,7 +209,8 @@ impl Query {
     fn parse_with(filter: &str, extra: &[&str]) -> Query {
         let mut q = Query::default();
         let mut plain: Vec<&str> = Vec::new();
-        for part in filter.split_whitespace() {
+        let parts = filter_parts(filter);
+        for part in parts.iter().map(String::as_str) {
             let lower = part.to_lowercase();
             if let Some((facet, value)) = lower.split_once(':')
                 && FACETS.contains(&facet)

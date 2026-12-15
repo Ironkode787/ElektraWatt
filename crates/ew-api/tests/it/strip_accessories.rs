@@ -267,3 +267,62 @@ fn each_piece_added_after_terminal_3_stands_there_widens_the_strip_and_counts_on
         "by the piece's width: {widths:?}"
     );
 }
+
+/// A person's own end bracket part of 8 mm (Parts › End bracket or accessory), chosen on -X1021's End bracket rows in
+/// place of the 10 mm one its terminals declare: the strip's bracket is 8 mm wide, and each bracket the layout draws for
+/// it is 8 mm long on its rail.
+#[test]
+fn an_own_end_bracket_of_8_mm_draws_8_mm_on_the_layout() {
+    let mut s = common::sample();
+    let mut d = s
+        .start_sheet(ew_api::parts::start_named("accessory").expect("a start"))
+        .expect("a sheet");
+    d.to_library = false;
+    for (f, v) in [
+        ("kind", "end_bracket"),
+        ("manufacturer", "Example"),
+        ("part_number", "OWN-EB-8"),
+        ("mech.width", "8"),
+    ] {
+        s.set_draft_field(&mut d, f, v).expect(f);
+    }
+    let made = s.new_part_command(&d).expect("saved");
+    let preview = s.preview(&made.command).expect("a preview");
+    s.commit(preview).expect("the part is held");
+    let x = strip(&s, "-X1021");
+    // The lengths of the brackets the layout draws for the strip, on its rail.
+    let drawn = |s: &Session| -> Vec<i128> {
+        let q = s.query();
+        let rail = (q.table::<ew_schema::Placement>().iter())
+            .find(|(_, p)| p.device.as_uuid() == x)
+            .and_then(|(_, p)| match p.carrier {
+                ew_schema::CarrierRef::Carrier(c) => Some(c),
+                _ => None,
+            })
+            .expect("-X1021 on a rail");
+        let occupancy = q.get::<ew_derive::layout::RailOccupancy>(rail);
+        let items = ew_derive::layout::rail_items(&q, rail);
+        (ew_derive::layout::brackets(&items).into_iter())
+            .filter(|b| occupancy.iter().nth(b.item).is_some_and(|o| o.device.as_uuid() == x))
+            .map(|b| b.s1 - b.s0)
+            .collect()
+    };
+    let mm = |n: i128| n * 1_000_000;
+    let before = drawn(&s);
+    assert!(!before.is_empty() && before.iter().all(|w| *w == mm(10)), "{before:?}");
+    let of = ew_derive::declared_bracket(&s.query(), &device(&s, x))
+        .expect("declared")
+        .of
+        .as_uuid();
+    let cmd = s
+        .strip_edit(&StripEdit::Choice {
+            strip: x,
+            of,
+            part: Some("OWN-EB-8".to_owned()),
+        })
+        .expect("a choice");
+    run_cmd(&mut s, &cmd.name, cmd.params.clone());
+    let bracket = ew_derive::strip_bracket(&s.query(), &device(&s, x)).expect("a bracket");
+    assert_eq!(bracket.width, mm(8));
+    assert_eq!(drawn(&s), vec![mm(8); before.len()]);
+}

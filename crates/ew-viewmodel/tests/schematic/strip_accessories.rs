@@ -308,3 +308,26 @@ fn replace_in_this_project_changes_every_strip_that_carries_it_in_one_step() {
     assert_eq!(carried(&mut s, "EW-GEN-EP-1"), before, "one undo step");
     s.shutdown();
 }
+
+/// Show where it is used of an accessory part of his own whose number holds spaces (`EP 9 X`): the strips table shows
+/// that part's rows and no other, filtered on the whole number.
+#[test]
+fn where_used_of_a_part_number_with_spaces_shows_its_rows() {
+    let tmp = Tmp::new("strip-acc-space");
+    let mut s = sample(&tmp);
+    common::own_of(&mut s, "EW-GEN-EP-1", "EP 9 X");
+    done(&mut s, "strip.edit", json!({"strip": "-X1021"}));
+    done(
+        &mut s,
+        "strip.add_accessory",
+        json!({"kind": "end_plate", "part": "EP 9 X", "after": "3"}),
+    );
+    done(&mut s, "navigator.show", json!({"kind": "parts"}));
+    done(&mut s, "strip.edit", json!({"part": "EP 9 X"}));
+    let parts = common::strip_texts(&s, "Part");
+    assert!(
+        !parts.is_empty() && parts.iter().all(|p| p == "EP 9 X"),
+        "{parts:?}"
+    );
+    s.shutdown();
+}
