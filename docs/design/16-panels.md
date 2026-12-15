@@ -69,7 +69,8 @@ header to that section's end (Front matter's header: the front matter), each as 
 section; a section header dragged onto another goes before it (`sections.reorder`); front matter does not move. Move
 up and Move down (Alt+Up, Alt+Down, the Page tab's Order group) move marked pages one place, and at a section's edge
 into the neighbouring section (the end of the one above, the start of the one below); on a marked section header
-they move the section one place, and they grey only at the first and last row of the whole list. A section header's
+they move the section one place, and they grey only at the first and last row of the whole list. A header's mark
+follows its section when an Undo gives the section another number, as a page's mark follows its page. A section header's
 menu offers Move up, Move down and Edit section…. Every move opens the `Reorder` card first ([16-cards](16-cards.md)).
 A section's divider that is not printed yet (its section holds no page that prints) has the badge `not printed`,
 and its page shows the note "Prints once section 2 holds a page that prints." **Not built:** type-ahead, the

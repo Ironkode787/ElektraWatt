@@ -12,7 +12,7 @@
 //! the chosen sort. With a filter, a row matches when the filter, lower-cased, is a substring of its folio or title
 //! lower-cased; parents of a match stay shown and are expanded.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use ew_api::output::PageRow;
 
@@ -160,6 +160,9 @@ pub struct PageNavigator {
     pub(crate) anchor: Option<String>,
     /// The selection generation the navigator last applied or followed (the generation guard).
     pub(crate) applied: Option<u64>,
+    /// The section each number of a header key named when the keys were last brought up to date
+    /// ([`PageNavigator::follow_sections`]).
+    sections: BTreeMap<u32, String>,
 }
 
 /// One node of the full tree.
@@ -438,6 +441,32 @@ impl PageNavigator {
     pub fn page_of(key: &str, rows: &[PageRow]) -> Option<usize> {
         let id = key.rsplit('/').next()?.strip_prefix("p:")?;
         rows.iter().position(|r| PageId::of(r).uuid_text() == id)
+    }
+
+    /// Brings the keys that start with a section header's number up to date with `sections` (each number's section
+    /// ID): the marks, the row cursor and the Shift anchor follow their section when a change gives it another number
+    /// (an Undo of a section move), as a page's mark follows its page by its ID. A mark of a section that is gone goes.
+    pub(crate) fn follow_sections(&mut self, sections: BTreeMap<u32, String>) {
+        if self.sections == sections {
+            return;
+        }
+        let then = std::mem::replace(&mut self.sections, sections);
+        let now: BTreeMap<&str, u32> = self.sections.iter().map(|(n, id)| (id.as_str(), *n)).collect();
+        let follow = |key: &str| -> Option<String> {
+            let (head, rest) = key.split_once('/').map_or((key, None), |(h, r)| (h, Some(r)));
+            let Some(id) = head
+                .strip_prefix("s:")
+                .and_then(|n| n.parse::<u32>().ok())
+                .and_then(|n| then.get(&n))
+            else {
+                return Some(key.to_owned());
+            };
+            let n = now.get(id.as_str())?;
+            Some(rest.map_or_else(|| format!("s:{n}"), |r| format!("s:{n}/{r}")))
+        };
+        self.marked = self.marked.iter().filter_map(|k| follow(k)).collect();
+        self.row = self.row.as_deref().and_then(follow);
+        self.anchor = self.anchor.as_deref().and_then(follow);
     }
 }
 

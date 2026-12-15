@@ -18,7 +18,7 @@
 //! them; the focus stays. The chips go when the selection or the page changes; a page switch puts the Pages cursor
 //! back on the current page (the navigator item).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use ew_api::commands::{Command as _, CreateSection, ReorderPages, ReorderSections};
@@ -1216,6 +1216,9 @@ impl Frame {
             self.last_page = page;
             self.navigator.reset_row();
         }
+        // A section header's key is its number: its mark and the row cursor follow the section when it is renumbered.
+        let sections = self.sections_by_number();
+        self.navigator.follow_sections(sections);
         // Canvas (or any other origin) → navigators.
         let items: Vec<_> = self.tools.selection.items.iter().map(|e| e.0).collect();
         if self.navigator.applied != Some(generation) {
@@ -2346,6 +2349,8 @@ impl Whole {
             let out = self.commit(&edit.command, Kept::Card(preview, None));
             if out == Outcome::Done {
                 // The moved rows stay marked under their new places (doc 03 §6), and a toast says what moved.
+                let numbers = self.sections_by_number();
+                self.navigator.follow_sections(numbers);
                 self.navigator.marked = self.moved_keys(&ids, sections);
                 let key = if sections {
                     count_key!("toast-moved-sections")
@@ -2400,6 +2405,18 @@ impl Frame {
             .filter(|(_, r)| ids.iter().any(|m| *m == r.id.to_string()))
             .map(|(i, _)| self.navigator.key_of(rows, i))
             .collect()
+    }
+
+    /// The ID of each section by its number: what the Pages navigator's header keys (`s:<n>`) name.
+    fn sections_by_number(&self) -> BTreeMap<u32, String> {
+        self.project.as_ref().map_or_else(BTreeMap::new, |p| {
+            p.session
+                .query()
+                .sections()
+                .iter()
+                .map(|(id, s)| (u32::from(s.number), id.as_uuid().to_string()))
+                .collect()
+        })
     }
 
     /// The project's sections by number in page order, the front matter (`None`) first: the places a page moves

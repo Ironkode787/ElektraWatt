@@ -204,3 +204,38 @@ fn the_section_row_of_the_pages_own_section_does_nothing() {
     refused(&mut shell, "edit.undo", json!({}));
     shell.shutdown();
 }
+
+/// The numbers of the first two sections of the sample, in page order.
+fn first_two_sections(shell: &ShellModel) -> (u32, u32) {
+    let mut numbers: Vec<u32> = shell
+        .page_rows()
+        .iter()
+        .filter_map(|r| r.section.as_ref().map(|(n, _)| *n))
+        .collect();
+    numbers.dedup();
+    (numbers[0], numbers[1])
+}
+
+/// The marked keys of the Pages navigator.
+fn marked(shell: &ShellModel) -> Vec<String> {
+    shell.navigator().marked().iter().cloned().collect()
+}
+
+/// A marked section header follows its section when an Undo gives the section its number back: the mark names the
+/// section that was moved, not the one that holds its number now.
+#[test]
+fn a_marked_header_follows_its_section_through_an_undo() {
+    let tmp = Tmp::new("section-order");
+    let mut shell = open(&tmp);
+    let (a, b) = first_two_sections(&shell);
+    done(&mut shell, "pages.move_up", json!({"section": b.to_string()}));
+    done(&mut shell, "navigator.apply", json!({}));
+    assert_eq!(marked(&shell), [format!("s:{a}")]);
+    done(&mut shell, "edit.undo", json!({}));
+    assert_eq!(
+        marked(&shell),
+        [format!("s:{b}")],
+        "the mark follows its section back to its number"
+    );
+    shell.shutdown();
+}
