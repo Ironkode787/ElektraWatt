@@ -414,6 +414,13 @@ pub enum SelectionError {
     Backwards(String),
     /// The folio of a report page that is not printed: its report has no rows yet.
     NoRows(String),
+    /// The folio of a divider that is not printed: its section holds no page that prints yet.
+    DividerPlace {
+        /// The divider's folio.
+        folio: String,
+        /// Its section's number.
+        section: String,
+    },
     /// An item that is no folio label and no range of two.
     NotAFolio(String),
     /// A range that splits into two folio labels in more than one way.
@@ -457,6 +464,10 @@ impl fmt::Display for SelectionError {
                 write!(f, "the range `{item}` runs backwards in the page order")
             }
             SelectionError::NoRows(item) => write!(f, "{item} is not printed: its report has no rows yet"),
+            SelectionError::DividerPlace { folio, section } => write!(
+                f,
+                "{folio} is not printed: section {section} holds no page that prints yet"
+            ),
             SelectionError::NotAFolio(item) => {
                 write!(f, "`{item}` is no folio label and no range of two folio labels")
             }
@@ -529,7 +540,7 @@ impl PageSelection {
     ) -> Result<Vec<usize>, OutputError> {
         match self {
             PageSelection::All => Ok((0..order.entries.len()).collect()),
-            PageSelection::Folios(items) => resolve_folios(order, items),
+            PageSelection::Folios(items) => resolve_folios(order, sections, items),
             PageSelection::Sections(numbers) => resolve_sections(order, sections, numbers),
         }
     }
@@ -571,7 +582,11 @@ fn resolve_sections(
 }
 
 /// The positions of [`PageSelection::Folios`]' items, ascending and unique.
-fn resolve_folios(order: &PageOrderV, items: &[String]) -> Result<Vec<usize>, OutputError> {
+fn resolve_folios(
+    order: &PageOrderV,
+    sections: TableView<'_, Section>,
+    items: &[String],
+) -> Result<Vec<usize>, OutputError> {
     let at = |label: &str| order.entries.iter().position(|e| e.folio == label);
     let mut picked = std::collections::BTreeSet::new();
     for item in items {
@@ -589,11 +604,17 @@ fn resolve_folios(order: &PageOrderV, items: &[String]) -> Result<Vec<usize>, Ou
             [(_, _)] => {
                 return Err(OutputError::Selection(SelectionError::Backwards(item.clone())));
             }
-            [] if order.places.iter().any(|e| e.folio == *item) => {
-                return Err(OutputError::Selection(SelectionError::NoRows(item.clone())));
-            }
             [] => {
-                return Err(OutputError::Selection(SelectionError::NotAFolio(item.clone())));
+                // A place: a block's without rows, or a divider's whose section holds nothing that prints.
+                let place = order.places.iter().find(|e| e.folio == *item).map(|e| e.page);
+                return Err(OutputError::Selection(match place {
+                    Some(ew_derive::PageRef::Divider(s)) => SelectionError::DividerPlace {
+                        folio: item.clone(),
+                        section: sections.get(s).map_or_else(String::new, |s| s.number.to_string()),
+                    },
+                    Some(_) => SelectionError::NoRows(item.clone()),
+                    None => SelectionError::NotAFolio(item.clone()),
+                }));
             }
             _ => return Err(OutputError::Selection(SelectionError::Ambiguous(item.clone()))),
         }

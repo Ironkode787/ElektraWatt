@@ -644,14 +644,14 @@ fn with_frames(frames: serde_json::Value) -> Session {
     Session::from_records(project.unwrap(), records, lib, options(5)).unwrap()
 }
 
-/// The frame key the page output gives each page of the order (`"-"` without a frame) and the drawn pages' cell
-/// grids.
+/// The frame key the page output gives each page the window shows (`"-"` without a frame; the divider of a section that
+/// holds nothing is a place, drawn with its frame) and the drawn pages' cell grids.
 fn frames_of(session: &Session) -> (Vec<String>, Vec<Option<ew_schema::FrameGrid>>) {
     let q = session.query();
     let order = q.get::<ew_derive::PageOrder>(());
     let mut keys = Vec::new();
     let mut grids = Vec::new();
-    for e in &order.entries {
+    for (e, _) in order.shown_entries() {
         let frame = (*q.get::<ew_api::output::PageFrameOf>(e.page)).clone();
         keys.push(
             frame

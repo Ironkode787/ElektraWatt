@@ -43,8 +43,8 @@ use ew_scene::forms::SheetMap;
 /// The connection grid of QElectroTech's 10 px, `7_937_500/3` nm (ADR-0027).
 const QET_GRID: (u64, u64) = (7_937_500, 3);
 
-/// One row of the page navigator: an entry of the derived page order, or the place of a report block without rows
-/// (`printed` false).
+/// One row of the page navigator: an entry of the derived page order, or a place (`printed` false): a report block's
+/// without rows, a divider's whose section holds no page that prints.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct PageRow {
     /// The page's stable ID ([`super::page_uuid`]): a drawn page's ID, a divider's section ID, a generated page's
@@ -62,7 +62,7 @@ pub struct PageRow {
     pub generated: bool,
     /// The report block of a generated page: what Delete, Rename and Copy act on for its row.
     pub block: Option<Uuid>,
-    /// Whether the page prints: false on a report block's place, which the window shows and no output holds.
+    /// Whether the page prints: false on a place, which the window shows and no output holds.
     pub printed: bool,
     /// The section's number and neutral title; `None` for front matter.
     pub section: Option<(u32, String)>,
@@ -679,8 +679,8 @@ pub struct PageListRow {
 
 impl Session {
     /// The rows of the page navigator: one per page the window shows, in page order: the entries of the derived page
-    /// order (those of [`Session::page_labels`], same folios) with the places of report blocks without rows among
-    /// them ([`ew_derive::PageOrderV::shown_entries`]).
+    /// order (those of [`Session::page_labels`], same folios) with the places among them (report blocks without rows,
+    /// dividers of sections that hold no page that prints; [`ew_derive::PageOrderV::shown_entries`]).
     pub fn page_rows(&self) -> Vec<PageRow> {
         let q = self.query();
         let order = q.get::<PageOrder>(());

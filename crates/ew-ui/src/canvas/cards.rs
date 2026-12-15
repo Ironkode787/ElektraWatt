@@ -221,6 +221,40 @@ impl CanvasHost {
             });
     }
 
+    /// The note on a divider's place (`Frame::divider_note`: a section that holds no page that prints): a box half the
+    /// sheet wide in the middle of its drawing area, `color.surface.sunken` outlined in `color.border.subtle`, "Prints
+    /// once section 2 holds a page that prints." in `color.text.secondary`. The window's own; nothing prints it.
+    pub(super) fn divider_note(response: &egui::Response, shell: &ShellModel, canvas: &CanvasModel) {
+        let Some(text) = shell.divider_note() else {
+            return;
+        };
+        let (w, h) = canvas.sheet();
+        let (w, h) = (w as f64, h as f64);
+        let corner = |x: f64, y: f64| Self::screen_point(response.rect, canvas, (x, y));
+        let note = Rect::from_two_pos(corner(w * 0.25, h * 0.40), corner(w * 0.75, h * 0.48));
+        if !response.rect.intersects(note) {
+            return;
+        }
+        let t = crate::theme::current(&response.ctx);
+        let painter = response.ctx.layer_painter(egui::LayerId::new(
+            egui::Order::Middle,
+            response.id.with("divider-note"),
+        ));
+        let painter = painter.with_clip_rect(response.rect);
+        painter.rect_filled(note, egui::CornerRadius::ZERO, t.surface_sunken.color32());
+        painter.rect_stroke(
+            note,
+            egui::CornerRadius::ZERO,
+            crate::theme::stroke(t.border_width, t.border_subtle),
+            egui::StrokeKind::Inside,
+        );
+        // The text grows with the sheet as the list foot's does, never under the window's small size.
+        let size = (note.height() * 0.3).max(t.type_small.size);
+        let font = crate::theme::font(&crate::theme::TypeToken { size, ..t.type_body });
+        let galley = painter.layout(text, font, t.text_secondary.color32(), note.width() * 0.9);
+        painter.galley(note.center() - galley.size() / 2.0, galley, t.text_secondary.color32());
+    }
+
     /// The supply marks' Potential panel (H9, `Whole::supply_panel`): below the marks it is for, a row per mark
     /// (its name, the kind of conductor, the voltage with AC or DC), Apply (Enter) and Not now (Escape). On the focused
     /// canvas only, hidden while a menu is open.

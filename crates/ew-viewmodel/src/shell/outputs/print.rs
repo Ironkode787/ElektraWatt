@@ -129,8 +129,9 @@ pub struct PageChoice {
     pub current: Option<String>,
     /// The folios of the pages selected in the Pages navigator when the dialog opened, in page order.
     pub selected: Vec<String>,
-    /// The folios of the places of report blocks without rows, which the window shows and nothing prints.
-    pub places: Vec<String>,
+    /// The folios of the places the window shows and nothing prints: each with the number of the section whose divider
+    /// it is (a section that holds no page that prints), `None` for a report block's without rows.
+    pub places: Vec<(String, Option<u32>)>,
 }
 
 impl PageChoice {
@@ -144,12 +145,12 @@ impl PageChoice {
             .collect()
     }
 
-    /// The first item of the Pages text that names a report block's place, which prints nothing.
-    fn place_named(&self) -> Option<&str> {
+    /// The first place the Pages text names, which prints nothing.
+    fn place_named(&self) -> Option<&(String, Option<u32>)> {
         self.pages
             .split(',')
             .map(str::trim)
-            .find(|item| self.places.iter().any(|p| p == item))
+            .find_map(|item| self.places.iter().find(|(p, _)| p == item))
     }
 
     /// Why the sections' ticks are greyed: the Range is not Sections; `None` while it is.
@@ -187,8 +188,8 @@ impl PageChoice {
         }
     }
 
-    /// The refusal of a Pages text in words: one that does not read, one that names a report block's place, which
-    /// prints nothing; `None` for any other.
+    /// The refusal of a Pages text in words: one that does not read, one that names a place (a report block's without
+    /// rows, a divider's whose section holds no page that prints), which prints nothing; `None` for any other.
     fn parse_error(&self) -> Option<strings::Kept> {
         if self.range != PrintRange::Pages || self.pages.trim().is_empty() {
             return None;
@@ -196,8 +197,16 @@ impl PageChoice {
         if PageSelection::parse(&self.pages).is_err() {
             return Some(strings::keyed(key!("print-pages-error"), Vec::new()).into());
         }
-        self.place_named()
-            .map(|folio| strings::keyed(key!("print-pages-place"), vec![folio.to_owned().into()]).into())
+        self.place_named().map(|(folio, section)| {
+            match section {
+                Some(n) => strings::keyed(
+                    key!("print-pages-divider-place"),
+                    vec![folio.clone().into(), n.to_string().into()],
+                ),
+                None => strings::keyed(key!("print-pages-place"), vec![folio.clone().into()]),
+            }
+            .into()
+        })
     }
 
     /// The parameters that give this choice to `file.export_pdf` (`range`, `sections`, `pages`): the selected pages
@@ -561,11 +570,15 @@ impl Area<State> {
         if selected.len() == 1 && selected.first() == current.as_ref() {
             selected.clear();
         }
-        // The folios only a report block's place holds, which the Pages text may name and nothing prints.
+        // The folios only a place holds (a report block's, a divider's), which the Pages text may name and nothing
+        // prints.
         let places = rows
             .iter()
             .filter(|r| !r.printed && !rows.iter().any(|o| o.printed && o.folio == r.folio))
-            .map(|r| r.folio.clone())
+            .map(|r| {
+                let divider = (!r.generated).then(|| r.section.as_ref().map(|(n, _)| *n)).flatten();
+                (r.folio.clone(), divider)
+            })
             .collect();
         Some(PageChoice {
             range: PrintRange::All,

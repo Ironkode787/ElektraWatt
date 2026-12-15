@@ -571,6 +571,127 @@ fn an_earlier_projects_empty_list_stays_out_of_its_print() {
     );
 }
 
+/// A section a person makes in the sample, "Safety", with a divider: the section, and its divider's folio.
+fn safety_section(s: &mut ew_api::Session) -> (Id<ew_schema::Section>, String) {
+    let receipt = common::run_cmd(
+        s,
+        "section.create",
+        serde_json::json!({"number": 50, "folio_range": [5000, 5099], "title": "Safety", "divider": true}),
+    );
+    (receipt.outcome.primary.expect("the section").1.cast(), "5000".to_owned())
+}
+
+/// A divider introduces what its section holds (doc 09 §3.1, "A divider's place"): a section that holds no page that
+/// prints has its divider as a place, shown in Pages "not printed" and opened by the window, but not in the order, the
+/// contents, an export (one that names its folio is refused in words), Prev/Next or the page digests. A drawn page made
+/// in the section makes the divider print, with no command of its own; deleting the page makes it a place again.
+#[test]
+fn a_divider_of_a_section_that_holds_nothing_is_a_place_until_a_page_prints() {
+    use ew_api::output::{ExportOptions, NavKind, NavRole, PageSelection, page_digest};
+    use serde_json::json;
+
+    let (project, records, lib) = common::sample_records();
+    let mut s = common::session_of(project, records, lib);
+    let before = s.query().get::<PageOrder>(());
+    let toc_before = toc_rows(&s);
+    let (section, folio) = safety_section(&mut s);
+    let divider = PageRef::Divider(section);
+    let export = |s: &ew_api::Session, screen: bool| {
+        s.export_pages(&ExportOptions {
+            pages: PageSelection::Folios(vec![folio.clone()]),
+            screen,
+            ..ExportOptions::default()
+        })
+        .map(|e| e.pages.iter().map(|p| p.label.clone()).collect::<Vec<_>>())
+        .map_err(|e| e.to_string())
+    };
+    {
+        let q = s.query();
+        let order = q.get::<PageOrder>(());
+        assert_eq!(order.entries, before.entries, "the printed order is the same");
+        assert!(order.places.iter().any(|e| e.page == divider && e.folio == folio));
+        assert_eq!(toc_rows(&s), toc_before, "the contents list the same rows");
+        assert_eq!(page_digest(&q, divider), None, "no digest for a place");
+    }
+    assert_eq!(
+        export(&s, false),
+        Err(format!(
+            "page selection: {folio} is not printed: section 50 holds no page that prints yet"
+        ))
+    );
+    assert_eq!(export(&s, true), Ok(vec![folio.clone()]), "the window draws the place");
+    let pages = s.navigator_table(NavKind::Pages);
+    let row = pages
+        .nodes
+        .iter()
+        .find(|n| n.role == NavRole::Page && n.label == folio)
+        .expect("the divider in Pages");
+    assert_eq!(row.badges, ["not printed"]);
+
+    let page = common::run_cmd(
+        &mut s,
+        "page.create",
+        json!({"section": section.as_uuid().to_string(), "number": 5001}),
+    )
+    .outcome
+    .primary
+    .expect("the page")
+    .1;
+    let drawn = PageRef::Drawn(Id::from_uuid(page.as_uuid()));
+    {
+        let q = s.query();
+        let order = q.get::<PageOrder>(());
+        assert!(order.entry(divider).is_some(), "the divider prints");
+        assert_eq!(order.prev(drawn).map(|e| e.page), Some(divider));
+        assert!(page_digest(&q, divider).is_some());
+    }
+    s.undo(&ew_api::Origin::Gui).expect("undo the page");
+    let order = s.query().get::<PageOrder>(());
+    assert!(order.entry(divider).is_none(), "a place again");
+    assert!(
+        order.entries.iter().all(|e| e.folio != folio),
+        "Prev/Next never reach it"
+    );
+}
+
+/// A section that holds only a list without rows prints neither the list nor the divider; once the list has rows both
+/// print. A section that holds only a list that prints one page while empty (`empty: one_page`) prints its divider.
+#[test]
+fn a_divider_prints_once_its_sections_list_prints() {
+    use serde_json::json;
+
+    let mut s = empty_project();
+    let (section, _) = safety_section(&mut s);
+    let divider = PageRef::Divider(section);
+    let block = create_block_in(&mut s, "device_list", 5010, Some(section), json!(null));
+    let printed = |s: &ew_api::Session| {
+        let order = s.query().get::<PageOrder>(());
+        let list = PageRef::Generated { block, index: 0 };
+        (order.entry(divider).is_some(), order.entry(list).is_some())
+    };
+    assert_eq!(printed(&s), (false, false), "an empty list and its section's divider are places");
+    common::run_cmd(&mut s, "device.create", json!({"letter": "X", "strip": {}}));
+    assert_eq!(printed(&s), (true, true), "a device gives the list a page, and the divider prints");
+    s.undo(&ew_api::Origin::Gui).expect("undo the device");
+    assert_eq!(printed(&s), (false, false));
+
+    let mut s = empty_project();
+    let (section, _) = safety_section(&mut s);
+    let block = create_block_in(
+        &mut s,
+        "device_list",
+        5010,
+        Some(section),
+        json!({"one_page": "No devices"}),
+    );
+    let order = s.query().get::<PageOrder>(());
+    assert!(
+        order.entry(PageRef::Generated { block, index: 0 }).is_some(),
+        "a list that prints one page while empty"
+    );
+    assert!(order.entry(PageRef::Divider(section)).is_some(), "and its section's divider");
+}
+
 /// A new project from the built-in template.
 fn empty_project() -> ew_api::Session {
     ew_api::Session::new_project(
@@ -584,6 +705,17 @@ fn empty_project() -> ew_api::Session {
 /// A report block of `kind` at `folio` on the no-grid frame, as the window makes it: with the frame and its title block
 /// where the project does not hold them yet.
 fn create_block(s: &mut ew_api::Session, kind: &str, folio: u32) -> Id<ReportBlock> {
+    create_block_in(s, kind, folio, None, serde_json::Value::Null)
+}
+
+/// [`create_block`] in `section`, with the policy `empty` for a list without rows (`null`: the default).
+fn create_block_in(
+    s: &mut ew_api::Session,
+    kind: &str,
+    folio: u32,
+    section: Option<Id<ew_schema::Section>>,
+    empty: serde_json::Value,
+) -> Id<ReportBlock> {
     use serde_json::{Value, json};
     let repo = common::repo();
     let parse = |rel: &str| -> Value {
@@ -603,6 +735,12 @@ fn create_block(s: &mut ew_api::Session, kind: &str, folio: u32) -> Id<ReportBlo
     });
     if !held {
         params["form_copies"] = json!([nogrid, title_block]);
+    }
+    if let Some(section) = section {
+        params["section"] = json!(section.as_uuid().to_string());
+    }
+    if !empty.is_null() {
+        params["empty"] = empty;
     }
     let receipt = s
         .execute(&AnyCommand {

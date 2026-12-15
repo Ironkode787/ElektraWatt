@@ -12,7 +12,7 @@
 //! read [`PageOrder`] (it runs inside it): row sources that need page positions read [`DrawnPageOrder`],
 //! whose relative order of drawn pages and dividers is the same.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::ops::Range;
 use std::sync::Arc;
@@ -365,8 +365,9 @@ pub struct PageEntry {
 pub struct PageOrderV {
     /// The pages in order: exactly what prints.
     pub entries: Vec<PageEntry>,
-    /// The places of report blocks without rows whose pages are omitted (doc 09 §3.1, "A block's place"): one page
-    /// each, sorted by the same key as `entries`, shown in the window ([`PageOrderV::shown`]) and never printed.
+    /// The places of report blocks without rows whose pages are omitted (doc 09 §3.1, "A block's place") and of the
+    /// dividers of sections that hold no page that prints ("A divider's place"): one page each, sorted by the same key as
+    /// `entries`, shown in the window ([`PageOrderV::shown`]) and never printed.
     pub places: Vec<PageEntry>,
     /// The number of table-of-contents pages the fixpoint settled on.
     pub toc_pages: u32,
@@ -489,7 +490,9 @@ pub type PageKey = (u32, u32, NaturalKey, Origin, PageRef);
 ///
 /// Merges the drawn pages, the dividers of sections with `divider` set (at the first folio of the
 /// section's range) and the generated pages of the report blocks, and sorts them numerically, never
-/// textually. A generated page that does not print (a block's place) goes into [`PageOrderV::places`] instead.
+/// textually. A generated page that does not print (a block's place) goes into [`PageOrderV::places`] instead, and so
+/// does the divider of a section that holds no other page that prints (a drawn page, a list page that prints, a table
+/// of contents): it prints once the section does.
 ///
 /// # The TOC page count
 ///
@@ -544,6 +547,23 @@ impl Query for PageOrder {
                 generated.insert(generated_ref(&g), g);
             }
         }
+        // A divider introduces what its section holds: while no other page of the section prints (a drawn page, a list
+        // page that prints, a table of contents), it is a place (doc 09 §3.1, "A divider's place").
+        let holding: BTreeSet<Id<Section>> = fixed
+            .iter()
+            .filter(|(_, e)| e.origin != Origin::Divider)
+            .filter_map(|(_, e)| e.section)
+            .chain(toc_blocks.iter().filter_map(|b| {
+                q.report_blocks()
+                    .get(*b)
+                    .filter(|b| b.embedded.is_none())
+                    .and_then(|b| b.section)
+            }))
+            .collect();
+        let (mut fixed, empty): (Vec<_>, Vec<_>) = fixed.into_iter().partition(|(_, e)| {
+            e.origin != Origin::Divider || e.section.is_some_and(|s| holding.contains(&s))
+        });
+        places.extend(empty);
         places.sort_by(|a, b| a.0.cmp(&b.0));
 
         if toc_blocks.is_empty() {

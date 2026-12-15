@@ -612,6 +612,10 @@ fn every_kind_of_failure_of_an_export_reads_in_each_language() {
         }),
         O::Selection(S::Backwards("105-101".into())),
         O::Selection(S::NoRows("960".into())),
+        O::Selection(S::DividerPlace {
+            folio: "200".into(),
+            section: "2".into(),
+        }),
         O::Selection(S::NotAFolio("nope".into())),
         O::Selection(S::Ambiguous("1-2-3".into())),
         O::Selection(S::UnknownFolio("999".into())),
@@ -643,6 +647,7 @@ fn every_kind_of_failure_of_an_export_reads_in_each_language() {
                 | S::NoSection { .. }
                 | S::Backwards(_)
                 | S::NoRows(_)
+                | S::DividerPlace { .. }
                 | S::NotAFolio(_)
                 | S::Ambiguous(_)
                 | S::UnknownFolio(_)

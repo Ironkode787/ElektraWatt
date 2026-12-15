@@ -49,6 +49,7 @@ print-writing = Afdrukset wordt geschreven…
 print-failed = De afdrukset kon niet worden opgebouwd: { $p0 }
 print-pages-error = De pagina's konden niet worden gelezen. Typ folio's of bereiken, gescheiden door komma's.
 print-pages-place = { $p0 } wordt niet afgedrukt: het rapport heeft nog geen rijen.
+print-pages-divider-place = { $p0 } wordt niet gedrukt: sectie { $p1 } bevat nog geen pagina die gedrukt wordt.
 print-unavailable = Afdrukken is in dit venster niet beschikbaar. Exporteer een PDF en druk die af vanuit uw PDF-viewer.
 plc-export-title = Naar PLC-software exporteren
 plc-count-stations = { $p0 ->

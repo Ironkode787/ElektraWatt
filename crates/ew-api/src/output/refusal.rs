@@ -39,6 +39,9 @@ fn selection_refusal(e: &SelectionError) -> Text {
         }
         SelectionError::Backwards(item) => text!("output-backwards", item.as_str()),
         SelectionError::NoRows(item) => text!("output-no-rows", item.as_str()),
+        SelectionError::DividerPlace { folio, section } => {
+            text!("output-divider-place", folio.as_str(), section.as_str())
+        }
         SelectionError::NotAFolio(item) => text!("output-not-a-folio", item.as_str()),
         SelectionError::Ambiguous(item) => text!("output-ambiguous", item.as_str()),
         SelectionError::UnknownFolio(folio) => text!("output-unknown-folio", folio.as_str()),

@@ -437,6 +437,17 @@ impl Frame {
         Some((text, next, table.foot))
     }
 
+    /// The note on a divider's place, the divider of a section that holds no page that prints (doc 09 §3.1): "Prints
+    /// once section 2 holds a page that prints."; `None` on any other page. The window's own: nothing prints it.
+    pub fn divider_note(&self) -> Option<String> {
+        let row = self.page_rows().get(self.page_index())?;
+        let (number, _) = row
+            .section
+            .as_ref()
+            .filter(|_| !row.printed && row.kind == ew_api::PageType::SectionDivider)?;
+        Some(strings::format(key!("divider-place-note"), &[&number.to_string()]))
+    }
+
     /// The canvas of the active tab of `group`.
     pub fn canvas_of(&self, group: usize) -> Option<&CanvasModel> {
         self.area
