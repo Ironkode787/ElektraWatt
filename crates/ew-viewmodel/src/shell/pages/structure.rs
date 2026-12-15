@@ -18,7 +18,7 @@ use crate::key;
 use crate::navigators::NavKind;
 use crate::shell::Frame;
 use crate::shell::bulk::{bool_text_param, uint_param};
-use crate::shell::creation::{SIGNS, aspect_sign, aspect_word, strip_sign, structure_node_options};
+use crate::shell::creation::{SIGNS, aspect_sign, aspect_word, node_words, strip_sign, structure_node_options};
 use crate::shell::forms::{FormDialog, FormField, NEW_LOCATION, new_location_field};
 use crate::shell::whole::{Area, run_handler};
 use crate::shell::{Dialog, Mode, Outcome, failed, gated, string_param};
@@ -67,16 +67,6 @@ fn subtree_ids(session: &ew_api::Session, root: Uuid) -> BTreeSet<Uuid> {
 /// Lists `(space_uuid, space_label, location_uuid)` from the project's `LayoutSpace` records.
 fn layout_spaces_of(session: &ew_api::Session) -> Vec<(Uuid, String, Option<Uuid>)> {
     session.layout_spaces()
-}
-
-/// A structure node in words, its aspect's sign and its code (`+CAB1`), as the toasts and the cards name it; empty for
-/// a node the project does not have.
-pub(in crate::shell) fn node_words(session: &ew_api::Session, id: Uuid) -> String {
-    let q = session.query();
-    q.structure_nodes()
-        .get(Id::from_uuid(id))
-        .map(|n| format!("{}{}", aspect_sign(&aspect_word(&n.aspect)), n.code.as_str()))
-        .unwrap_or_default()
 }
 
 impl Area<State> {

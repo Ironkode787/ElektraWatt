@@ -17,12 +17,18 @@ use serde_json::json;
 /// The project as the shell has it now: saved, and read from its folder.
 fn saved(s: &mut ShellModel, tmp: &Tmp) -> ew_api::Session {
     done(s, "file.save", json!({}));
-    ew_api::Session::open_read_only(&tmp.sample_copy(), "test").expect("the saved copy").0
+    ew_api::Session::open_read_only(&tmp.sample_copy(), "test")
+        .expect("the saved copy")
+        .0
 }
 
 /// The sample's one layout space, of +CAB, and its location.
 fn cab_space(session: &ew_api::Session) -> (Uuid, Uuid) {
-    let (space, _, location) = session.layout_spaces().into_iter().next().expect("the sample's layout");
+    let (space, _, location) = session
+        .layout_spaces()
+        .into_iter()
+        .next()
+        .expect("the sample's layout");
     (space, location.expect("its location"))
 }
 
@@ -35,7 +41,9 @@ fn location(session: &ew_api::Session, code: &str) -> Option<Uuid> {
 
 /// The location the layout space `space` lays out.
 fn space_location(session: &ew_api::Session, space: Uuid) -> Option<Uuid> {
-    (session.layout_spaces().into_iter()).find(|(id, _, _)| *id == space)?.2
+    (session.layout_spaces().into_iter())
+        .find(|(id, _, _)| *id == space)?
+        .2
 }
 
 /// Every placement of the panel page shown with its pose and footprint.
@@ -68,19 +76,34 @@ fn the_cabinet_offers_its_move_and_a_new_location_is_one_undo_step() {
 
     done(&mut s, "structure.show", json!({}));
     let _ = s.shown_rows(NavKind::Structure);
-    let table = s.nav(NavKind::Structure).and_then(|n| n.table()).expect("Project structure");
+    let table = s
+        .nav(NavKind::Structure)
+        .and_then(|n| n.table())
+        .expect("Project structure");
     let row = (table.nodes.iter())
         .find(|n| n.role == NavRole::StructureNode && n.records.first() == Some(&old))
         .cloned()
         .expect("the +CAB row");
     let on_location = navigator_row_menu(&s, NavKind::Structure, &row);
-    assert_eq!(move_entry(&on_location), Some(filled.clone()), "the location's row");
+    assert_eq!(
+        move_entry(&on_location),
+        Some(filled.clone()),
+        "the location's row"
+    );
     let page = (s.shown_rows(NavKind::Pages).into_iter())
         .find(|r| r.role == NavRole::Page.word() && r.label.starts_with("902"))
         .expect("the layout page's row");
-    assert_eq!(move_entry(&pages_tree_menu(&s, &page)), Some(filled.clone()), "the page's row");
+    assert_eq!(
+        move_entry(&pages_tree_menu(&s, &page)),
+        Some(filled.clone()),
+        "the page's row"
+    );
     let background = canvas_menu(&s, MenuSpot::Sheet, None);
-    assert_eq!(move_entry(&background), Some(filled.clone()), "the layout's background");
+    assert_eq!(
+        move_entry(&background),
+        Some(filled.clone()),
+        "the layout's background"
+    );
     // A schematic page's row does not offer it.
     let schematic = (s.shown_rows(NavKind::Pages).into_iter())
         .find(|r| r.role == NavRole::Page.word() && r.label.starts_with("101"))
@@ -95,11 +118,18 @@ fn the_cabinet_offers_its_move_and_a_new_location_is_one_undo_step() {
     assert_eq!(f.action, "structure.move_layout");
     assert_eq!(f.fields[0].value, space.to_string());
     let to = &f.fields[1];
-    assert!(!to.options.iter().any(|(v, _)| *v == old.to_string()), "{:?}", to.options);
+    assert!(
+        !to.options.iter().any(|(v, _)| *v == old.to_string()),
+        "{:?}",
+        to.options
+    );
     assert_eq!(to.options.last().map(|(_, l)| l.as_str()), Some("New location"));
     let new = to.options.last().map(|(v, _)| v.clone()).unwrap_or_default();
     s.set_form_field("location", &new);
-    assert!(form(&s).fields.iter().any(|f| f.name == "new_location"), "the code's field comes");
+    assert!(
+        form(&s).fields.iter().any(|f| f.name == "new_location"),
+        "the code's field comes"
+    );
     s.set_form_field("new_location", "CAB2");
     assert!(matches!(s.submit_form(), Outcome::Done));
 
@@ -109,18 +139,32 @@ fn the_cabinet_offers_its_move_and_a_new_location_is_one_undo_step() {
     let made = location(&session, "CAB2").expect("+CAB2 made");
     let parent_of = |id: Uuid| {
         let q = session.query();
-        q.structure_nodes().iter().find(|(n, _)| n.as_uuid() == id).and_then(|(_, n)| n.parent)
+        q.structure_nodes()
+            .iter()
+            .find(|(n, _)| n.as_uuid() == id)
+            .and_then(|(_, n)| n.parent)
     };
     assert_eq!(parent_of(made), parent_of(old), "under the old one's parent");
-    assert_eq!(space_location(&session, space), Some(old), "nothing moves before Apply");
-    let at = notices.iter().position(|n| n == "What prints otherwise").expect("the section");
+    assert_eq!(
+        space_location(&session, space),
+        Some(old),
+        "nothing moves before Apply"
+    );
+    let at = notices
+        .iter()
+        .position(|n| n == "What prints otherwise")
+        .expect("the section");
     let prints = &notices[at + 1..];
     assert!(
-        prints.iter().any(|n| n.starts_with("Pages ") && n.ends_with(" print +CAB2 in the title block's location.")),
+        prints
+            .iter()
+            .any(|n| n.starts_with("Pages ") && n.ends_with(" print +CAB2 in the title block's location.")),
         "{notices:?}"
     );
     assert!(
-        prints.iter().any(|n| n.ends_with(" print +CAB2 where their tag prints its location.")),
+        prints
+            .iter()
+            .any(|n| n.ends_with(" print +CAB2 where their tag prints its location.")),
         "{notices:?}"
     );
     // Every page and device of +CAB goes along: it is left empty, and may go.
@@ -141,8 +185,16 @@ fn the_cabinet_offers_its_move_and_a_new_location_is_one_undo_step() {
     done(&mut s, "edit.undo", json!({}));
     let session = saved(&mut s, &tmp);
     assert_eq!(space_location(&session, space), Some(old));
-    assert_eq!(location(&session, "CAB2"), None, "the node made for the move goes with it");
-    assert_eq!(s.revision(), rev.map(|r| r + 3), "two steps made, one undone as one");
+    assert_eq!(
+        location(&session, "CAB2"),
+        None,
+        "the node made for the move goes with it"
+    );
+    assert_eq!(
+        s.revision(),
+        rev.map(|r| r + 3),
+        "two steps made, one undone as one"
+    );
     s.shutdown();
 }
 
@@ -173,7 +225,11 @@ fn his_own_enclosure_moves_whole() {
     let tmp = Tmp::new("move-layout-own");
     let mut s = tmp.sample_in(Mode::Headless, true, "902");
     crate::common::own_of(&mut s, "EW-GEN-ENC-1", "ENC-OWN-600");
-    done(&mut s, "structure.new", json!({"kind": "location", "designation": "+CAB7"}));
+    done(
+        &mut s,
+        "structure.new",
+        json!({"kind": "location", "designation": "+CAB7"}),
+    );
     done(
         &mut s,
         "page.new",
@@ -207,14 +263,19 @@ fn his_own_enclosure_moves_whole() {
         "{notices:?}"
     );
     assert!(
-        notices.contains(&"+CAB7 is left without devices or pages; delete it on its row when you like.".to_owned()),
+        notices.contains(
+            &"+CAB7 is left without devices or pages; delete it on its row when you like.".to_owned()
+        ),
         "{notices:?}"
     );
     done(&mut s, "preview.apply", json!({}));
     let session = saved(&mut s, &tmp);
     let eight = location(&session, "CAB8").expect("+CAB8");
     assert_eq!(space_location(&session, space), Some(eight));
-    let page = (s.page_rows().iter()).find(|r| r.folio == "950").map(|r| r.id).unwrap();
+    let page = (s.page_rows().iter())
+        .find(|r| r.folio == "950")
+        .map(|r| r.id)
+        .unwrap();
     assert_eq!(session.page_structure(page).0, Some(eight));
     assert_eq!(placements(&s), before);
     s.shutdown();
@@ -226,7 +287,11 @@ fn his_own_enclosure_moves_whole() {
 fn the_refusals_name_the_way_out_and_change_nothing() {
     let tmp = Tmp::new("move-layout-refused");
     let mut s = tmp.sample_in(Mode::Headless, true, "902");
-    done(&mut s, "structure.new", json!({"kind": "location", "designation": "+CAB3"}));
+    done(
+        &mut s,
+        "structure.new",
+        json!({"kind": "location", "designation": "+CAB3"}),
+    );
     let session = saved(&mut s, &tmp);
     let (space, _) = cab_space(&session);
     let three = location(&session, "CAB3").unwrap();
@@ -235,12 +300,17 @@ fn the_refusals_name_the_way_out_and_change_nothing() {
         "command.run",
         json!({"cmd": "layout.space.create", "params": {"location": three.to_string()}}),
     );
-    done(&mut s, "structure.new", json!({"kind": "function", "designation": "=A1"}));
+    done(
+        &mut s,
+        "structure.new",
+        json!({"kind": "function", "designation": "=A1"}),
+    );
     let rev = s.revision();
-    let failed = |s: &mut ShellModel, action: &str, params: serde_json::Value| match s.dispatch(action, &params) {
-        Outcome::Failed { message } => message,
-        other => panic!("{action} refused: {other:?}"),
-    };
+    let failed =
+        |s: &mut ShellModel, action: &str, params: serde_json::Value| match s.dispatch(action, &params) {
+            Outcome::Failed { message } => message,
+            other => panic!("{action} refused: {other:?}"),
+        };
     let taken = failed(
         &mut s,
         "structure.move_layout",
@@ -256,7 +326,11 @@ fn the_refusals_name_the_way_out_and_change_nothing() {
         json!({"space": space.to_string(), "location": "=A1"}),
     );
     assert_eq!(function, "=A1 is a function, not a location.");
-    let both = failed(&mut s, "structure.merge", json!({"from": "+CAB", "into": "+CAB3"}));
+    let both = failed(
+        &mut s,
+        "structure.merge",
+        json!({"from": "+CAB", "into": "+CAB3"}),
+    );
     assert!(
         both.contains("Both locations have a layout. Move one with Move layout to another location… first."),
         "{both}"
@@ -272,17 +346,38 @@ fn the_refusals_name_the_way_out_and_change_nothing() {
 fn merge_shows_its_card_before_it_deletes() {
     let tmp = Tmp::new("move-layout-merge");
     let mut s = tmp.sample_in(Mode::Headless, true, "902");
-    done(&mut s, "structure.new", json!({"kind": "location", "designation": "+CAB4"}));
+    done(
+        &mut s,
+        "structure.new",
+        json!({"kind": "location", "designation": "+CAB4"}),
+    );
     let rev = s.revision();
-    done(&mut s, "structure.merge", json!({"from": "+CAB", "into": "+CAB4"}));
+    done(
+        &mut s,
+        "structure.merge",
+        json!({"from": "+CAB", "into": "+CAB4"}),
+    );
     assert_eq!(s.revision(), rev, "nothing merged before Apply");
     let summary = s.preview_summary().expect("the card");
     assert!(summary.starts_with("Merges +CAB into +CAB4"), "{summary}");
     let notices = s.preview_pane().notice_words();
-    assert_eq!(notices.last().map(String::as_str), Some("+CAB is deleted."), "{notices:?}");
-    assert!(notices.iter().any(|n| n.starts_with("Pages moved: ")), "{notices:?}");
-    assert!(notices.iter().any(|n| n.starts_with("Panel layout moved: ")), "{notices:?}");
-    assert!(notices.iter().any(|n| n.starts_with("Devices moved: ")), "{notices:?}");
+    assert_eq!(
+        notices.last().map(String::as_str),
+        Some("+CAB is deleted."),
+        "{notices:?}"
+    );
+    assert!(
+        notices.iter().any(|n| n.starts_with("Pages moved: ")),
+        "{notices:?}"
+    );
+    assert!(
+        notices.iter().any(|n| n.starts_with("Panel layout moved: ")),
+        "{notices:?}"
+    );
+    assert!(
+        notices.iter().any(|n| n.starts_with("Devices moved: ")),
+        "{notices:?}"
+    );
     done(&mut s, "preview.apply", json!({}));
     assert_eq!(
         s.toast().map(|t| t.text.clone()).as_deref(),
@@ -298,12 +393,22 @@ fn merge_shows_its_card_before_it_deletes() {
 fn a_selection_on_the_layout_moves_to_another_location() {
     let tmp = Tmp::new("move-layout-some");
     let mut s = tmp.sample_in(Mode::Gui, true, "902");
-    done(&mut s, "structure.new", json!({"kind": "location", "designation": "+CAB6"}));
+    done(
+        &mut s,
+        "structure.new",
+        json!({"kind": "location", "designation": "+CAB6"}),
+    );
     let six = location(&saved(&mut s, &tmp), "CAB6").unwrap();
     let first = s.panel_tables().unwrap().placements[0].clone();
-    done(&mut s, "select.set", json!({"refs": [format!("id:{}", first.id)]}));
+    done(
+        &mut s,
+        "select.set",
+        json!({"refs": [format!("id:{}", first.id)]}),
+    );
     let menu = canvas_menu(&s, MenuSpot::Object, None);
-    let entry = (menu.iter()).find(|i| i.id == "devices.set_location").expect("Move to location…");
+    let entry = (menu.iter())
+        .find(|i| i.id == "devices.set_location")
+        .expect("Move to location…");
     assert_eq!(entry.label, "Move to location…");
     let mut params = entry.params.clone();
     params["location"] = json!(six.to_string());
@@ -312,9 +417,17 @@ fn a_selection_on_the_layout_moves_to_another_location() {
     let tag = session
         .run_query("device_tag", &format!("id:{}", first.device), false)
         .expect("its tag");
-    assert!(tag.output["full"].as_str().unwrap_or_default().contains("+CAB6"), "{:?}", tag.output);
     assert!(
-        s.panel_tables().unwrap().placements.iter().any(|p| p.id == first.id),
+        tag.output["full"].as_str().unwrap_or_default().contains("+CAB6"),
+        "{:?}",
+        tag.output
+    );
+    assert!(
+        s.panel_tables()
+            .unwrap()
+            .placements
+            .iter()
+            .any(|p| p.id == first.id),
         "its placement stays"
     );
     s.shutdown();

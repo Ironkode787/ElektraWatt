@@ -217,7 +217,7 @@ impl Whole {
         };
         let devices = if selected {
             let mut devices: Vec<Uuid> = Vec::new();
-            for t in self.lens::<super::cabinet::State>().selected_things() {
+            for t in self.selected_things() {
                 if let Some(d) = t.of.map(|d| d.as_uuid())
                     && t.kind == ew_api::output::ThingKind::Device
                     && !devices.contains(&d)

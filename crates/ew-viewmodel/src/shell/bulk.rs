@@ -540,7 +540,7 @@ impl Frame {
             }
             _ => return None,
         };
-        let words = |id| super::pages::node_words(session, id);
+        let words = |id| super::creation::node_words(session, id);
         Some(strings::format(key, &[&words(from), &words(to)]))
     }
 

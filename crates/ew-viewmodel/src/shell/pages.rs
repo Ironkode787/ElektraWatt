@@ -8,8 +8,8 @@ pub mod dialogs;
 // Copy pages… (doc 06 §3.6).
 mod page_copy;
 mod structure;
-// A node in words and a location's layout, for the cards' toasts and the menus.
-pub(in crate::shell) use structure::{layout_space_at, node_words};
+// A location's layout, for the menus.
+pub(in crate::shell) use structure::layout_space_at;
 pub mod text_styles;
 mod title_block;
 // Edit frame: the frame and its title block changed on the page (doc 09 §3.9).

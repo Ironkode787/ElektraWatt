@@ -79,7 +79,10 @@ fn the_project_rows_a_cell_prints_are_named_as_the_cell() {
         .iter()
         .zip(rows)
         .map(|((path, key, _), label)| (*path, *key, label))
-        .chain(job.iter().map(|(path, key, cell, ..)| (*path, *key, (*cell).to_owned())));
+        .chain(
+            job.iter()
+                .map(|(path, key, cell, ..)| (*path, *key, (*cell).to_owned())),
+        );
     for (path, key, label) in cells {
         let cell = strings::format(key!("titleblock-prints-in"), &[&label]);
         let note = s.form_note(&form, path).unwrap_or_default();

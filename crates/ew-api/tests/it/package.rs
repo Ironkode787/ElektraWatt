@@ -686,7 +686,11 @@ fn without_personal_data_a_release_stays_the_release() {
         }
         assert!(a.name.ends_with(".pdf"), "{} differs", a.name);
         let (with, without) = (pdf_texts(&a.data), pdf_texts(&b.data));
-        assert!(with.iter().any(|p| p.lines().any(|l| l == personal)), "{}", a.name);
+        assert!(
+            with.iter().any(|p| p.lines().any(|l| l == personal)),
+            "{}",
+            a.name
+        );
         assert_eq!(with.len(), without.len(), "{}", a.name);
         for (p, q) in with.iter().zip(&without) {
             assert_eq!(lines(p, true), lines(q, false), "{}", a.name);

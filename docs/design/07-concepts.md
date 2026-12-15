@@ -720,5 +720,6 @@ Object, the cover's large line), the job number into `master.project_ref` (Proje
 number into `master.drawing_id` (Drawing, Drawing Identification), the customer and the end user as the names of the
 first party of those roles, added where the basic project has none. A field left empty keeps what the basic project
 holds (a standard rarely holds one); a typed one replaces it. Project properties changes them afterwards, in rows of the
-same words.
+same words. By script `file.new` takes the same members, each as given (none follows another there), and refuses a
+number of two lines in the dialog's words before anything is made.
 

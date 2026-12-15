@@ -490,7 +490,10 @@ fn printed(shell: &mut ShellModel, path: &str) -> String {
     let form = crate::common::form(shell);
     done(shell, "ui.dismiss", json!({}));
     let field = form.fields.iter().find(|f| f.name == path);
-    field.unwrap_or_else(|| panic!("no cell prints {path}")).value.clone()
+    field
+        .unwrap_or_else(|| panic!("no cell prints {path}"))
+        .value
+        .clone()
 }
 
 /// Design 8: New project asks for the job once, and every answer prints in its cell. The drawing number follows the
@@ -502,7 +505,11 @@ fn new_project_asks_for_the_job_and_the_drawings_print_it() {
     let mut shell = tmp.empty_shell(Mode::Gui);
     done(&mut shell, "tools.company_standard", json!({}));
     done(&mut shell, "wizard.goto", json!({"step": 9}));
-    done(&mut shell, "wizard.finish", json!({"dir": path(&tmp.0.join("company.ew"))}));
+    done(
+        &mut shell,
+        "wizard.finish",
+        json!({"dir": path(&tmp.0.join("company.ew"))}),
+    );
     done(&mut shell, "wizard.cancel", json!({}));
 
     done(&mut shell, "file.new", json!({}));
@@ -539,7 +546,11 @@ fn new_project_asks_for_the_job_and_the_drawings_print_it() {
         assert_eq!(printed(&mut shell, path), value, "the cover's {path}");
     }
     // A schematic page's title block: Project, Drawing, End user and Object.
-    done(&mut shell, "page.new", json!({"folio": "5", "type": "multi_line"}));
+    done(
+        &mut shell,
+        "page.new",
+        json!({"folio": "5", "type": "multi_line"}),
+    );
     for (path, value) in [
         ("project.object", "Mixer line"),
         ("project.reference", "2612"),
@@ -563,18 +574,41 @@ fn the_followers_follow_until_typed_and_a_number_is_one_line() {
         let Some(Dialog::Start(StartDialog::NewProject(d))) = shell.dialog() else {
             panic!("the dialog")
         };
-        (d.drawing_id().to_owned(), d.end_user().to_owned(), d.job_problem())
+        (
+            d.drawing_id().to_owned(),
+            d.end_user().to_owned(),
+            d.job_problem(),
+        )
     };
-    let (drawing, end_user, _) = set(&mut shell, json!({"reference": "2612", "customer": "Example Machines"}));
-    assert_eq!((drawing.as_str(), end_user.as_str()), ("2612", "Example Machines"));
-    let (drawing, end_user, _) = set(&mut shell, json!({"drawing_id": "EL-7", "end_user": "Example Dairy"}));
+    let (drawing, end_user, _) = set(
+        &mut shell,
+        json!({"reference": "2612", "customer": "Example Machines"}),
+    );
+    assert_eq!(
+        (drawing.as_str(), end_user.as_str()),
+        ("2612", "Example Machines")
+    );
+    let (drawing, end_user, _) = set(
+        &mut shell,
+        json!({"drawing_id": "EL-7", "end_user": "Example Dairy"}),
+    );
     assert_eq!((drawing.as_str(), end_user.as_str()), ("EL-7", "Example Dairy"));
-    let (drawing, end_user, _) = set(&mut shell, json!({"reference": "2613", "customer": "Another Builder"}));
-    assert_eq!((drawing.as_str(), end_user.as_str()), ("EL-7", "Example Dairy"), "typed, they stop following");
+    let (drawing, end_user, _) = set(
+        &mut shell,
+        json!({"reference": "2613", "customer": "Another Builder"}),
+    );
+    assert_eq!(
+        (drawing.as_str(), end_user.as_str()),
+        ("EL-7", "Example Dairy"),
+        "typed, they stop following"
+    );
     let (drawing, _, _) = set(&mut shell, json!({"drawing_id": ""}));
     assert_eq!(drawing, "2613", "emptied, it follows again");
 
-    let (_, _, problem) = set(&mut shell, json!({"reference": "26\n12", "folder": path(&tmp.0), "name": "two"}));
+    let (_, _, problem) = set(
+        &mut shell,
+        json!({"reference": "26\n12", "folder": path(&tmp.0), "name": "two"}),
+    );
     assert_eq!(
         problem,
         Some(("reference", "A job number is one line.".to_owned()))
@@ -640,12 +674,22 @@ fn file_new_writes_the_job_and_keeps_the_standards_value_where_none_is_given() {
     let project = q.project();
     let master = &project.master;
     assert_eq!(master.object_id.as_ref().map(|i| i.as_str()), Some("Mixer line"));
-    assert_eq!(master.project_ref.as_ref().map(|i| i.as_str()), Some("2612"), "typed, it replaces");
+    assert_eq!(
+        master.project_ref.as_ref().map(|i| i.as_str()),
+        Some("2612"),
+        "typed, it replaces"
+    );
     assert_eq!(master.drawing_id, None, "no follower by script");
     let name = |role: ew_api::PartyRole| {
         let parties = project.parties.iter().filter(|p| p.role == role);
-        parties.map(|p| p.name.neutral_or_first().unwrap_or_default().to_owned()).collect::<Vec<_>>()
+        parties
+            .map(|p| p.name.neutral_or_first().unwrap_or_default().to_owned())
+            .collect::<Vec<_>>()
     };
-    assert_eq!(name(ew_api::PartyRole::Customer), ["Example Machines"], "left empty, it stays");
+    assert_eq!(
+        name(ew_api::PartyRole::Customer),
+        ["Example Machines"],
+        "left empty, it stays"
+    );
     assert_eq!(name(ew_api::PartyRole::EndUser), ["Example Dairy"]);
 }

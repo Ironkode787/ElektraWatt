@@ -139,6 +139,16 @@ pub(in crate::shell) fn aspect_sign(aspect: &str) -> &'static str {
     SIGNS.iter().find(|(_, a)| *a == aspect).map_or("", |(s, _)| *s)
 }
 
+/// A structure node in words, its aspect's sign and its code (`+CAB1`), as the toasts and the cards name it; empty for
+/// a node the project does not have.
+pub(in crate::shell) fn node_words(session: &ew_api::Session, id: Uuid) -> String {
+    let q = session.query();
+    q.structure_nodes()
+        .get(Id::from_uuid(id))
+        .map(|n| format!("{}{}", aspect_sign(&aspect_word(&n.aspect)), n.code.as_str()))
+        .unwrap_or_default()
+}
+
 /// Canonical aspect word for a serialized `StructureNode.aspect` (`Open<Aspect>`).
 pub(in crate::shell) fn aspect_word(aspect: &impl serde::Serialize) -> String {
     serde_json::to_value(aspect)

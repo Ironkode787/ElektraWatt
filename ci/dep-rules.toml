@@ -434,6 +434,10 @@ path = "crates/ew-viewmodel/src/shell/pages/revision.rs"
 reason = "the reason typed for a withdrawal: an `MlText`, which the engine reads and refuses when it is not NFC (`WithdrawRevision`)"
 
 [[command_names.bridge]]
+path = "crates/ew-viewmodel/src/shell/pages/structure.rs"
+reason = "Move layout's new location's code typed in its form: an `Ident` the engine reads (`CreateStructureNode`)"
+
+[[command_names.bridge]]
 path = "crates/ew-viewmodel/src/shell/pages/title_block.rs"
 reason = "the title block form's typed revision label (`Ident`) and company notice (`MlText`)"
 

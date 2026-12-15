@@ -693,7 +693,11 @@ fn the_messages_dock_closes_and_keeps_the_zoom() {
         "view.canvas_resize",
         json!({"width": 1088.0, "height": 460.0}),
     );
-    assert_eq!(view(&shell).0, zoomed.0, "opening the dock keeps a zoomed view's zoom");
+    assert_eq!(
+        view(&shell).0,
+        zoomed.0,
+        "opening the dock keeps a zoomed view's zoom"
+    );
     done(&mut shell, "messages.show", json!({"on": false}));
     done(
         &mut shell,
