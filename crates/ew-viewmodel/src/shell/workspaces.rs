@@ -238,6 +238,8 @@ impl Whole {
             // drops its view.
             self.sync_preview();
             self.sync_history();
+            // A tab clicked or a pane dragged away takes the keyboard with it when it held it.
+            self.keys_follow_the_screen();
         }
     }
 }

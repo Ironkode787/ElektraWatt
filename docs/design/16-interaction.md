@@ -38,13 +38,15 @@ not drawn: the one list is `Whole::stops`, a `match` on every screen, which `who
 the frame drew. The command bar comes first and the status bar is a stop on every screen. The project has the
 navigator on show (a tab behind another is no stop), the rail, the canvases, then Properties, Find, History, Preview,
 Jobs and Glossary where their tabs show; Parts its list and its sheet; the symbol editor its outline, its drawing and
-its properties; the start page its list and its side column; the first run and the wizard their step. **A pane that
-hides with the keyboard in it** (its column collapsed to the rail, another tab of its dock chosen by a click or a
-command, its tab closed in the dock, its own card in the Preview tab over it) keeps the focus but takes no key while
-it is not drawn: only the window's own keys act (Ctrl+Enter is Apply), and the pane has its keys again when it shows
-(the card's tab closing shows the pane it covered). The keys read the focus through `Whole::key_focus`, the focus
-among `Whole::stops`, so no way of hiding a pane can leave its keys live. Closing a pane by its command (Properties, a
-navigator) and loading a workspace without it give the keyboard to the page. F6 moves the keyboard and nothing else: no dock swaps, no tab opens, no pane comes forward. It works from a text field, which
+its properties; the start page its list and its side column; the first run and the wizard their step. **The keys
+always belong to something on show**, and the window shows which by its ring: no ordinary key ever goes nowhere. When
+the pane that holds the keyboard leaves the screen, the keyboard moves at that moment (`Whole::keys_follow_the_screen`):
+a click on another tab of its dock, or a command that brings a tab forward, gives it to that tab's pane; its column
+collapsed to the rail, its dock or Properties closed, another workspace or the pane removed gives it to the page. A
+pane that comes back on show later does not take it back by itself. The one exception: a table covered by the Preview
+card of its own edit keeps the keyboard, with only the window's own keys meanwhile (Ctrl+Enter is Apply), and has it
+again when the card closes (the card's tab closing shows the pane it covered). `Whole::key_focus`, the focus among
+`Whole::stops`, is the net under the rule: a pane not on show never takes a key. F6 moves the keyboard and nothing else: no dock swaps, no tab opens, no pane comes forward. It works from a text field, which
 gives the keyboard up (what was typed is kept, or committed where losing the focus commits); the rail's active entry
 and the status bar's first field take the keyboard when F6 reaches them. Inside a pane Tab goes through the pane's
 controls in reading order (each row of a list is one; a control Tab reaches out of view scrolls into view) and on into

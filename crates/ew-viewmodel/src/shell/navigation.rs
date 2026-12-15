@@ -904,13 +904,42 @@ impl Frame {
 impl Whole {
     /// A [`Stop`] that is no pane of the screen on show any more (Parts' sheet after Back, the Preview tab after Apply, a
     /// flow that closed) is no focus: the keyboard goes to the page's canvas where the screen has one, else to none.
-    /// A pane of the project screen that hid keeps the focus for its return and takes no key ([`Whole::key_focus`]).
     fn drop_gone_stop(&mut self) {
         if let Some(focus @ Focus::Stop(_)) = self.focus
             && !self.stops().contains(&focus)
         {
             self.focus = self.area.as_ref().map(|a| Focus::Canvas(a.focused));
         }
+    }
+
+    /// The keys always belong to a pane on show (doc 16 §4.4): when the pane that holds them leaves the project screen,
+    /// they move at that moment, to the pane now shown in its place (another tab of its dock, clicked or brought
+    /// forward), else to the page (its column collapsed, its dock or Properties closed, another workspace, the pane
+    /// gone). A pane that shows again later does not take them back. The one exception: a pane covered by the Preview
+    /// card of its own edit keeps them, and has them again when the card closes ([`Frame::sync_preview`] shows it).
+    pub(super) fn keys_follow_the_screen(&mut self) {
+        use crate::layout::PaneKind;
+        if self.screen() != crate::shell::Screen::Project {
+            return;
+        }
+        let Some(focus) = self.focus else { return };
+        let stops = self.stops();
+        if stops.contains(&focus) {
+            return;
+        }
+        let layout = self.layout();
+        let in_place = layout
+            .panes()
+            .into_iter()
+            .find(|p| Focus::of_pane(*p) == focus)
+            .and_then(|p| layout.shown_in_place_of(p));
+        if in_place == Some(PaneKind::Preview) && self.preview.key.is_some() {
+            return;
+        }
+        self.focus = in_place
+            .map(Focus::of_pane)
+            .filter(|f| stops.contains(f))
+            .or_else(|| self.area.as_ref().map(|a| Focus::Canvas(a.focused)));
     }
 
     /// The end of every dispatch: every visible canvas shows its page at the current revision (a new revision of
@@ -973,6 +1002,7 @@ impl Whole {
             self.focus = Some(Focus::Canvas(a.focused));
         }
         self.drop_gone_stop();
+        self.keys_follow_the_screen();
         // A station's view lists the place catalogue's parts: read once per revision while the view is on show.
         if self.station_tab().is_some() {
             let _ = self.catalogue();
@@ -2211,11 +2241,10 @@ impl Whole {
     }
 
     /// The focus as the keys see it: the pane that has the keyboard while it is on show ([`Whole::stops`]), else none.
-    /// A pane that hides (its column collapsed to the rail, another tab of its dock chosen by a click or a command, its
-    /// dock or Properties closed, another workspace, a card over it) keeps the focus, so the keyboard is back in it
-    /// when it shows again, but takes no key meanwhile: its Delete acted on what was not on show (the delete card of a
-    /// page of a hidden Pages navigator, a hidden table's Clear). Read from what is on show now, so no path that hides
-    /// a pane can leave its keys live.
+    /// The net under [`Whole::keys_follow_the_screen`], which moves the keyboard when its pane leaves the screen: a
+    /// pane not on show never takes a key (its Delete acted on what was not on show, the delete card of a page of a
+    /// hidden Pages navigator, a hidden table's Clear), and the table under its own Preview card, which keeps the
+    /// focus for the card's close, has only the window's keys meanwhile (Ctrl+Enter applies the card).
     pub fn key_focus(&self) -> Option<Focus> {
         self.focus.filter(|f| self.stops().contains(f))
     }
