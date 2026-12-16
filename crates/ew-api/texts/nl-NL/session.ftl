@@ -350,9 +350,14 @@ enclosure-part-door-kept = { $count ->
     }
 cabinet-size-not-known = Niet bekend
 enclosure-part-plate-keeps = { $p0 } noemt geen montageplaat: de montageplaat houdt haar maat ({ $p1 } × { $p2 } mm) en haar plaats.
-enclosure-part-plate-wider = Ze is { $p0 } mm breder dan de nieuwe kast.
-enclosure-part-plate-taller = Ze is { $p0 } mm hoger dan de nieuwe kast.
-enclosure-part-plate-larger = Ze is { $p0 } mm breder en { $p1 } mm hoger dan de nieuwe kast.
+# Een plaat of een deur buiten de omtrek van de nieuwe kast: het vlak, dan zijn zijden zoals hieronder ("10 mm voorbij de
+# rechterkant en 20 mm voorbij de bovenkant").
+enclosure-part-stands-out = { $p0 } staat dan { $p1 } van de nieuwe kast.
+enclosure-part-past-left = { $p0 } mm voorbij de linkerkant
+enclosure-part-past-right = { $p0 } mm voorbij de rechterkant
+enclosure-part-past-top = { $p0 } mm voorbij de bovenkant
+enclosure-part-past-bottom = { $p0 } mm voorbij de onderkant
+enclosure-part-past-and = {" en "}
 cabinet-part-differs = Zijn artikel geeft nu andere maten: Kast wijzigen… geeft hem die.
 # De link van de rij Kast, naast de maten: kort, zodat de maten er nooit voor worden afgekapt.
 cabinet-change = Wijzigen…

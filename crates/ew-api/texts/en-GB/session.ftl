@@ -369,9 +369,14 @@ enclosure-part-door-kept = { $count ->
     }
 cabinet-size-not-known = Not known
 enclosure-part-plate-keeps = { $p0 } names no mounting plate: the mounting plate keeps its size ({ $p1 } × { $p2 } mm) and its place.
-enclosure-part-plate-wider = It is { $p0 } mm wider than the new cabinet.
-enclosure-part-plate-taller = It is { $p0 } mm taller than the new cabinet.
-enclosure-part-plate-larger = It is { $p0 } mm wider and { $p1 } mm taller than the new cabinet.
+# A plate or a door past the new cabinet's outline: the surface, then its sides as listed below ("10 mm past the right
+# side and 20 mm past the top").
+enclosure-part-stands-out = { $p0 } then stands { $p1 } of the new cabinet.
+enclosure-part-past-left = { $p0 } mm past the left side
+enclosure-part-past-right = { $p0 } mm past the right side
+enclosure-part-past-top = { $p0 } mm past the top
+enclosure-part-past-bottom = { $p0 } mm past the bottom
+enclosure-part-past-and = {" and "}
 cabinet-part-differs = Its part gives other sizes now: Change its cabinet… gives it those.
 # The Cabinet row's link, beside its size: short, so the size is never cut for it.
 cabinet-change = Change…

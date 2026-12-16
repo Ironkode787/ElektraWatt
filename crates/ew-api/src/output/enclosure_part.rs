@@ -29,9 +29,10 @@ pub struct EnclosurePartPlan {
     pub outside: Vec<crate::Text>,
     /// Each door record that takes no door of the new cabinet, which keeps its size and place, in words.
     pub doors_kept: Vec<crate::Text>,
-    /// Where the new cabinet names no plate and a plate stands: that it keeps its size and its place, and by how much it
-    /// is wider or taller than the new cabinet's inside, where it is (in words); empty otherwise.
-    pub plate_kept: Vec<crate::Text>,
+    /// Where the new cabinet names no plate and a plate stands: that it keeps its size and its place, in words.
+    pub plate_kept: Option<crate::Text>,
+    /// Each plate or door that then stands past the new cabinet's outline: which sides and by how much, in words.
+    pub stands_out: Vec<crate::Text>,
     /// The datum corner the places are kept from, where every surface of the enclosure has the same one, in words;
     /// `None` where they differ (each surface's own).
     pub datum: Option<crate::Text>,
@@ -52,40 +53,84 @@ pub(crate) fn cabinet_size(q: &Q, section: Option<&EnclosureSection>) -> crate::
     crate::Text::bare(format!("{} mm", lengths.join(" \u{d7} ")))
 }
 
-/// What Change its cabinet… to the cabinet part `number` of section `new`, which names no plate, says of the plate of
-/// `enclosure` (doc 12 §3.1): `layout.enclosure.set_part` keeps its frame and its size, so it keeps its size and its
-/// place, and where it is wider or taller than the new cabinet (its width and height: its wall is a datum nothing reads),
-/// by how much. Nothing where no plate stands.
-fn plate_kept(q: &Q, enclosure: Id<Enclosure>, number: &str, new: &EnclosureSection) -> Vec<crate::Text> {
-    let Some((w, h)) = (ew_derive::layout::surfaces(q, enclosure).into_iter())
+/// What Change its cabinet… to the cabinet part `number`, which names no plate, says of the plate of `enclosure` (doc
+/// 12 §3.1): `layout.enclosure.set_part` keeps its frame and its size, so it keeps its size and its place. `None` where
+/// no plate stands.
+fn plate_kept(q: &Q, enclosure: Id<Enclosure>, number: &str) -> Option<crate::Text> {
+    let (w, h) = (ew_derive::layout::surfaces(q, enclosure).into_iter())
         .find(|f| f.kind == ew_schema::SurfaceKind::Plate)
         .and_then(|f| f.record)
         .and_then(|r| q.table::<ew_schema::MountingSurface>().get(r))
-        .and_then(|s| ew_derive::layout::sheet_size(s))
+        .and_then(|s| ew_derive::layout::sheet_size(s))?;
+    let mm = |n: ew_units::Nm| mm_text(q, i128::from(n.0));
+    Some(text!("enclosure-part-plate-keeps", number, mm(w), mm(h)))
+}
+
+/// Each plate or door of `enclosure` that stands past the cabinet's outline in `after` (the change applied), read as
+/// the plate's page draws them (doc 12 §5.2): the surface's frame and its sheet against the cabinet's own width and
+/// height in its front view, `y` up, so that the top is the top a person sees. Which sides, each by how much, the
+/// surface named as `before` names it (a door kept is named as it was). Nothing where the cabinet's width or height is
+/// not known. The sides, the top and the bottom are framed on the cabinet's own outline whenever it knows the lengths
+/// they need (`layout.enclosure.set_part`), so only a plate and a door can stand past it.
+fn stands_out(before: &Q, after: &Q, enclosure: Id<Enclosure>) -> Vec<crate::Text> {
+    let Some((width, height)) = ew_derive::layout::enclosure_section(after, enclosure)
+        .and_then(|s| Some((i128::from(s.width?.0), i128::from(s.height?.0))))
     else {
         return Vec::new();
     };
-    let (w, h) = (i128::from(w.0), i128::from(h.0));
-    let mm = |n: i128| mm_text(q, n);
-    let mut out = vec![text!("enclosure-part-plate-keeps", number, mm(w), mm(h))];
-    let over =
-        |plate: i128, outer: Option<ew_units::Nm>| outer.map(|o| plate - i128::from(o.0)).filter(|d| *d > 0);
-    out.extend(match (over(w, new.width), over(h, new.height)) {
-        (Some(x), Some(y)) => Some(text!("enclosure-part-plate-larger", mm(x), mm(y))),
-        (Some(x), None) => Some(text!("enclosure-part-plate-wider", mm(x))),
-        (None, Some(y)) => Some(text!("enclosure-part-plate-taller", mm(y))),
-        (None, None) => None,
-    });
-    out
+    let named: std::collections::BTreeMap<_, _> = (ew_derive::layout::surfaces(before, enclosure)
+        .into_iter())
+    .filter_map(|f| Some((f.record?, ew_derive::text::surface_word(&f.kind, f.door, f.doors))))
+    .collect();
+    (ew_derive::layout::surfaces(after, enclosure).into_iter())
+        .filter(|f| {
+            matches!(
+                f.kind,
+                ew_schema::SurfaceKind::Plate | ew_schema::SurfaceKind::Door
+            )
+        })
+        .filter_map(|f| {
+            let record = f.record?;
+            let m = after.table::<ew_schema::MountingSurface>().get(record)?;
+            let (w, h) = ew_derive::layout::sheet_size(m)?;
+            let [x, y, _] = m.frame.t.map(|n| i128::from(n.0));
+            let (right, top) = (x + i128::from(w.0), y + i128::from(h.0));
+            let past: Vec<crate::TextArg> = [
+                (key!("enclosure-part-past-left"), -x),
+                (key!("enclosure-part-past-right"), right - width),
+                (key!("enclosure-part-past-top"), top - height),
+                (key!("enclosure-part-past-bottom"), -y),
+            ]
+            .into_iter()
+            .filter(|(_, by)| *by > 0)
+            .map(|(k, by)| crate::TextArg::Text(crate::keyed(k, vec![mm_text(after, by).as_str().into()])))
+            .collect();
+            if past.is_empty() {
+                return None;
+            }
+            let word = (named.get(&record).cloned())
+                .unwrap_or_else(|| ew_derive::text::surface_word(&f.kind, f.door, f.doors));
+            let sides = ew_l10n::List::new(
+                past,
+                crate::Text::bare(", "),
+                crate::keyed(key!("enclosure-part-past-and"), Vec::new()),
+            );
+            Some(crate::keyed(
+                key!("enclosure-part-stands-out"),
+                vec![crate::TextArg::Text(word), crate::TextArg::List(sides)],
+            ))
+        })
+        .collect()
 }
 
 impl Session {
     /// Giving the enclosure of device `device` (an enclosure's device, -UC1) the cabinet part `pick` (doc 12 §3.1): the
     /// `layout.enclosure.set_part` with what it embeds, and what its card says before Apply, read from a preview on a
     /// throwaway engine: the cabinet's own size where it changes, each surface whose size changes, what then no longer
-    /// lies inside its surface by the layout's own check (EW-LAY-010), and each door record the new cabinet has no
-    /// door for, which keeps its size and place. `None` where `device` is no enclosure's device or the part is no cabinet (the
-    /// part dialog then gives the device its part as for any other).
+    /// lies inside its surface by the layout's own check (EW-LAY-010), each door record the new cabinet has no door
+    /// for, which keeps its size and place, a plate kept, and each plate or door that then stands past the cabinet's
+    /// outline. `None` where `device` is no enclosure's device or the part is no cabinet (the part dialog then gives the
+    /// device its part as for any other).
     pub fn enclosure_part_plan(
         &self,
         device: Uuid,
@@ -133,9 +178,9 @@ impl Session {
             .as_ref()
             .is_some_and(|s| s.plate.is_some())
         {
-            Vec::new()
+            None
         } else {
-            plate_kept(&q, enclosure, item.part_number.as_str(), &new_section)
+            plate_kept(&q, enclosure, item.part_number.as_str())
         };
         let cmd = ew_commands::commands::SetEnclosurePart {
             enclosure,
@@ -220,6 +265,7 @@ impl Session {
             outside,
             doors_kept,
             plate_kept,
+            stands_out: stands_out(&q, &after, enclosure),
             datum,
         }))
     }

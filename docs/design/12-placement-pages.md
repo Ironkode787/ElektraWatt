@@ -412,11 +412,15 @@ face: the one measure Properties, the ghost, the hole table and the assembly lis
   its size and place: the new cabinet has 1 door."), before Apply; Apply gives the enclosure's device the part, the
   enclosure the new part's section as its own size (§2.8), the plate device the plate the new cabinet names (a cabinet
   that names none keeps the plate there is, at its size and place, and the card says so: "The mounting plate keeps
-  its size (700 × 760 mm) and its place.", and where the plate is wider or taller than the new cabinet's width and
-  height, by how much: "It is 100 mm wider than the new cabinet."; a plate that then stands out of the cabinet is not
-  checked) and every surface the layout holds the new part's size, each door record framed as the door it is in the
-  cabinet's own section before (§2.8), what stands on a surface keeping its place measured from the surface's datum
-  corner, whichever corner that is (the card says which). Choosing the part the cabinet has, after that part changed,
+  its size (520 × 720 mm) and its place.") and every surface the layout holds the new part's size, each door record
+  framed as the door it is in the cabinet's own section before (§2.8), what stands on a surface keeping its place
+  measured from the surface's datum corner, whichever corner that is (the card says which). The card names each plate
+  or door that then stands past the new cabinet's outline, read from its frame and its sheet after the change in the
+  cabinet's front view as the plate's page draws it, each side with the amount: "Mounting plate then stands 10 mm
+  past the right side of the new cabinet." (the starter cabinet's plate, 40 mm in from the left, in a cabinet 550 mm
+  wide); a plate larger than the cabinet is said the same way, by its sides. The sides, the top and the bottom are
+  framed on the new outline whenever the cabinet knows the lengths they need, so they never stand past it. No check
+  rule judges a plate outside its cabinet. Choosing the part the cabinet has, after that part changed,
   gives the part's sizes as they are now.
 - **Tags.** The enclosure device and its plate take the numbering scheme's tags, not frozen ones: the enclosure letter
   `UC` with the lowest counter no `UC` tag holds, its tag printing no page since no page draws it ([03](03-domain-model.md)

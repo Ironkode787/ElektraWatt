@@ -2694,38 +2694,83 @@ fn audit_enclosure(s: &mut Session, case: &str, cabinet: Uuid) -> Audit {
         plan.doors_kept.len() == kept.len(),
         &kept,
     );
-    // The plate a cabinet that names none keeps: its frame and its size stay, and the card says its size and how much
-    // it is wider or taller than the new cabinet.
-    let said: Vec<String> = (plan.plate_kept.iter())
-        .map(|t| ew_api::catalogue().text_or_english(t, "en-GB"))
-        .collect();
-    if let (Some((_, (w, h))), false) = (plate_before, said.is_empty()) {
-        a.says(
-            "the plate keeps its size and place",
-            plate(s) == plate_before,
-            plate(s),
-        );
-        let mut expected = vec![format!(
+    // The plate a cabinet that names none keeps: its frame and its size stay, and the card says its size.
+    if let (Some(keeps), Some((_, (w, h)))) = (&plan.plate_kept, plate_before) {
+        let said = ew_api::catalogue().text_or_english(keeps, "en-GB");
+        let expected = format!(
             "{} names no mounting plate: the mounting plate keeps its size ({w} \u{d7} {h} mm) and its place.",
             plan.number
-        )];
-        let over = |plate: i64, outer: Option<ew_units::Nm>| {
-            outer.map(|o| plate - o.0 / 1_000_000).filter(|d| *d > 0)
-        };
-        let inside = "than the new cabinet.";
-        expected.extend(
-            match (
-                over(w, own.as_ref().and_then(|o| o.width)),
-                over(h, own.as_ref().and_then(|o| o.height)),
-            ) {
-                (Some(x), Some(y)) => Some(format!("It is {x} mm wider and {y} mm taller {inside}")),
-                (Some(x), None) => Some(format!("It is {x} mm wider {inside}")),
-                (None, Some(y)) => Some(format!("It is {y} mm taller {inside}")),
-                (None, None) => None,
-            },
         );
-        a.says(said.join(" "), said == expected, &expected);
+        a.says(
+            format!("{said} (after: {:?})", plate(s)),
+            said == expected && plate(s) == plate_before,
+            &expected,
+        );
     }
+    // Each plate or door past the cabinet's outline after Apply, as its page then draws it: the plate against the
+    // cabinet's outline on the plate's page, a door's sheet at its frame against the cabinet's own width and height.
+    let mm = |n: ew_units::Nm| n.0 / 1_000_000;
+    let past = |left: i64, right: i64, top: i64, bottom: i64| -> Option<String> {
+        let sides: Vec<String> = [
+            (left, "left side"),
+            (right, "right side"),
+            (top, "top"),
+            (bottom, "bottom"),
+        ]
+        .into_iter()
+        .filter(|(by, _)| *by > 0)
+        .map(|(by, side)| format!("{by} mm past the {side}"))
+        .collect();
+        let (last, first) = sides.split_last()?;
+        Some(if first.is_empty() {
+            last.clone()
+        } else {
+            format!("{} and {last}", first.join(", "))
+        })
+    };
+    let q = s.query();
+    let order = q.get::<ew_derive::PageOrder>(());
+    let mut shown: Vec<String> = (order.entries.iter())
+        .filter_map(|e| {
+            let view = ew_api::output::page_view(&q, e);
+            let outline = view.panel?.surface?;
+            let ((_, cabinet), plate) = (outline.enclosure?, outline.plate?);
+            past(
+                mm(cabinet.min().x) - mm(plate.min().x),
+                mm(plate.max().x) - mm(cabinet.max().x),
+                mm(plate.max().y) - mm(cabinet.max().y),
+                mm(cabinet.min().y) - mm(plate.min().y),
+            )
+            .map(|sides| format!("Mounting plate then stands {sides} of the new cabinet."))
+        })
+        .collect();
+    if let Some((width, height)) = own.as_ref().and_then(|o| Some((mm(o.width?), mm(o.height?)))) {
+        shown.extend(
+            (q.table::<ew_schema::MountingSurface>().iter())
+                .filter(|(_, m)| m.kind == ew_schema::SurfaceKind::Door)
+                .filter_map(|(_, m)| {
+                    let (w, h) = ew_derive::layout::sheet_size(m)?;
+                    let (x, y) = (mm(m.frame.t[0]), mm(m.frame.t[1]));
+                    past(-x, x + mm(w) - width, y + mm(h) - height, -y)
+                })
+                .map(|sides| format!("door then stands {sides} of the new cabinet.")),
+        );
+    }
+    shown.sort();
+    // A door is named as the card names it ("Right door"): compared from its verb on.
+    let mut said: Vec<String> = (plan.stands_out.iter())
+        .map(|t| ew_api::catalogue().text_or_english(t, "en-GB"))
+        .map(|t| match t.split_once(" door then stands ") {
+            Some((_, rest)) => format!("door then stands {rest}"),
+            None => t,
+        })
+        .collect();
+    said.sort();
+    a.says(
+        format!("{} past the cabinet's outline: {said:?}", said.len()),
+        said == shown,
+        &shown,
+    );
     a.cannot(
         &format!(
             "the datum corner ({:?})",
@@ -2785,7 +2830,33 @@ fn the_copy_and_cabinet_cards_say_what_follows() {
         json!({"enclosure": enclosure.to_string(), "kind": "door", "door": 1}),
     );
     audits.push(audit_enclosure(&mut s, "a cabinet of one door after two", larger));
-    // A smaller cabinet that names no plate: the plate of the larger one stays, wider and taller than it.
+    // The starter cabinet's plate (520 × 720 mm, 40 mm in from the left and the bottom of 600 × 800) given cabinets that
+    // name no plate: one it stands wholly inside, one it stands 10 mm past on the right, one narrower than the plate.
+    let mut starter = common::sample();
+    for (case, number, (w, h)) in [
+        ("a cabinet the plate stands inside", "OWN-CAB-IN", (700, 900)),
+        (
+            "a cabinet the plate stands past on the right",
+            "OWN-CAB-550",
+            (550, 800),
+        ),
+        ("a cabinet narrower than the plate", "OWN-CAB-500", (500, 800)),
+    ] {
+        let bare = crate::enclosure_set_part::own_part(
+            &mut starter,
+            "enclosure",
+            &[
+                ("part_number", number.to_owned()),
+                ("sections.enclosure.width", w.to_string()),
+                ("sections.enclosure.height", h.to_string()),
+                ("sections.enclosure.depth", "250".to_owned()),
+            ],
+            1,
+        );
+        audits.push(audit_enclosure(&mut starter, case, bare));
+    }
+    // A smaller cabinet that names no plate: the plate of the larger one stays, past its right side and its top, and so
+    // does the right door it has no door for.
     let bare = crate::enclosure_set_part::own_part(
         &mut s,
         "enclosure",
