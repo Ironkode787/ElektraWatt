@@ -57,6 +57,9 @@ These are the owner's. Check each before the first tag:
    then go from that file on the release branch and the working branch; a fix to a candidate writes its line in
    `<X.Y.Z>.md`.
 3. The settings of §2 hold.
+4. The release compile passes: `RUSTFLAGS=-Dwarnings cargo build --release --locked -p elektrawatt -p ew`, on the
+   build machine and on the PC. `check` compiles the debug profile only, and an item that exists in a debug build
+   alone can leave a release build with a warning the workflow refuses (the second candidate of 0.4.5).
 
 The workflow's `verify` job refuses the candidate when 1 or 2 does not hold, with one of these texts: "the tag v<t>
 does not match the workspace version <w>", "no release notes: docs/release-notes/<X.Y.Z>.md is missing or empty",

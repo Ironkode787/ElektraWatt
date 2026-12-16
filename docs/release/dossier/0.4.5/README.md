@@ -27,7 +27,8 @@ stood for it, and his test of the second is the release's gate.
 | Candidate | Cut from | Checklist | State |
 |---|---|---|---|
 | `v0.4.5-rc.1` | `release/0.4`, the commit the tag names | [`checklist-rc.1.md`](checklist-rc.1.md) | Cut on 2026-12-05. Its release build passed (run 30 of `release.yml`: verify, the guide in ten and a half minutes, the Linux and the Windows package, the sums and the draft). Tested by the owner; superseded by the second candidate |
-| `v0.4.5-rc.2` | `release/0.4`, the commit the tag names | [`checklist-rc.2.md`](checklist-rc.2.md) | Cut on 2026-12-16. Waits for the owner's test and go |
+| `v0.4.5-rc.2` | `release/0.4`, the commit the tag names | [`checklist-rc.2.md`](checklist-rc.2.md) | Cut on 2026-12-16. Its release build failed (run 31 of `release.yml`): verify and the guide passed; the Linux and the Windows package both ended at the release compile, on four functions and an import that only a release build refuses; no package and no draft. Superseded by the third candidate |
+| `v0.4.5-rc.3` | `release/0.4`, the commit the tag names | [`checklist-rc.3.md`](checklist-rc.3.md) | Cut on 2026-12-16: the second candidate with that compile mended. Waits for its release build, then for the owner's test and go |
 
 **Before the first cut** (2026-12-05), on the tip that the release branch was moved to: two reviews read everything
 the milestone had changed in the program, by area, with no major finding; the whole workspace with the deep run
