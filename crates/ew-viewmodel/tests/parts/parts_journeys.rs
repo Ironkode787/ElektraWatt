@@ -632,8 +632,8 @@ fn a_cylinder_keeps_its_sizes_and_acting_through_save_place_and_open() {
     done(&mut s, "canvas.activate", json!({}));
     done(&mut s, "ui.dismiss", json!({}));
     done(&mut s, "file.save", json!({}));
-    let (session, _) =
-        ew_viewmodel::ew_api::Session::open_read_only(&tmp.0.join("p.ew"), "test").expect("the saved project");
+    let (session, _) = ew_viewmodel::ew_api::Session::open_read_only(&tmp.0.join("p.ew"), "test")
+        .expect("the saved project");
     let q = session.query();
     let parts = q.parts();
     let (copy, part) = (parts.iter())

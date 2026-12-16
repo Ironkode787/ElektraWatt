@@ -384,9 +384,8 @@ valve with detent beside the shut-off valve, a cushioning adjustment, a hydrauli
 
 The k-th `function_template` entry of the part on a FnDef of contact kind `coil` is solenoid k.
 
-**The data the M5 features read** (WP-S7.09): a cylinder's sizes, a valve's and an air-preparation part's nominal
-flow, and the ports' threads, which air consumption and force (WP-S1.37), the actuator list (WP-S2.20) and the
-fitting proposals read. Each is optional: a part without it opens, places and prints as before, and a feature that
+**The data the fluid features read**: a cylinder's sizes, a valve's and an air-preparation part's nominal flow, and
+the ports' threads, which air consumption and force, the actuator list and the fitting proposals read. Each is optional: a part without it opens, places and prints as before, and a feature that
 needs it passes the part by. Nothing is read from a description, a type code or a part number.
 
 1. **A cylinder's data** are `fluid.cylinder` (`CylinderData`), in the words of a maker's data sheet:

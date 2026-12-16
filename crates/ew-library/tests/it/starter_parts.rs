@@ -360,7 +360,9 @@ fn fluid_data(number: &str) -> Option<Value> {
             "ports": threads(&["A", "B"], "G1/8"),
         }),
         // A rotary drive and a gripper say how they act; their makers give their air per cycle, not a piston's travel.
-        "EW-GEN-ROT-1" => json!({"cylinder": cylinder(None, "double"), "ports": threads(&["A", "B"], "G1/8")}),
+        "EW-GEN-ROT-1" => {
+            json!({"cylinder": cylinder(None, "double"), "ports": threads(&["A", "B"], "G1/8")})
+        }
         "EW-GEN-GRP-1" => json!({"cylinder": cylinder(None, "double"), "ports": threads(&["A", "B"], "M5")}),
         "EW-GEN-VLV-1" | "EW-GEN-VLV-6" | "EW-GEN-VLV-11" | "EW-GEN-VLV-12" => {
             json!({"ports": ports(&VALVE_52, Some("G1/8"), "700", &WORKING)})
@@ -390,8 +392,8 @@ fn fluid_data(number: &str) -> Option<Value> {
         }
         "EW-GEN-QEV-1" => json!({"ports": threads(&VALVE_32, "G1/8")}),
         // The air preparation: G1/4, the nominal flow at the outlet 2.
-        "EW-GEN-FIL-1" | "EW-GEN-FIL-2" | "EW-GEN-FIL-3" | "EW-GEN-REG-1" | "EW-GEN-REG-2" | "EW-GEN-LUB-1"
-        | "EW-GEN-FRL-1" | "EW-GEN-FRL-2" | "EW-GEN-SOV-1" | "EW-GEN-SSV-1" => {
+        "EW-GEN-FIL-1" | "EW-GEN-FIL-2" | "EW-GEN-FIL-3" | "EW-GEN-REG-1" | "EW-GEN-REG-2"
+        | "EW-GEN-LUB-1" | "EW-GEN-FRL-1" | "EW-GEN-FRL-2" | "EW-GEN-SOV-1" | "EW-GEN-SSV-1" => {
             json!({"ports": ports(&PREP, Some("G1/4"), "1500", &["2"])})
         }
         // The air supply's one port is its outlet.
