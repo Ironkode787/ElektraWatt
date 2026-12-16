@@ -1084,6 +1084,28 @@ mod tests {
         lacking(p, feature).is_empty()
     }
 
+    /// The order number is printed in the order list beside the maker's part number and is no lack (design 9c): a part
+    /// without one lacks nothing for it. Its reader said the parts list's general sentence.
+    #[test]
+    fn the_order_number_says_what_it_is_for_and_is_no_lack() {
+        let readers = field("order_number").map(|f| f.readers).unwrap_or_default();
+        assert_eq!(
+            readers
+                .iter()
+                .map(|r| (r.without, r.says))
+                .collect::<Vec<_>>(),
+            [(Without::Printed, "part-says-order-number")]
+        );
+        let without = part("device", serde_json::json!({}));
+        assert!(
+            lacks(&without)
+                .iter()
+                .all(|l| l.fields.iter().all(|f| f.path != "order_number")),
+            "{:?}",
+            lacks(&without)
+        );
+    }
+
     #[test]
     fn a_ferrule_has_no_field_in_the_cabinet() {
         let ferrule = part("ferrule", serde_json::json!({}));

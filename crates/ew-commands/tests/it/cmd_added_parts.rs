@@ -12,7 +12,7 @@ use crate::common;
 
 use common::*;
 use ew_commands::commands::{
-    AssignModeParam, AssignPart, JoinDevice, KindName, OnRail, PlaceSymbol, PlaceTarget,
+    AssignModeParam, AssignPart, JoinDevice, KindName, OnRail, PlaceSymbol, PlaceTarget, TakeOff,
 };
 use ew_commands::{CmdError, Engine, Origin};
 use ew_ids::{Id, Uuid};
@@ -749,6 +749,94 @@ fn removing_an_added_part_takes_its_free_functions_and_refuses_a_drawn_one() {
         "are drawn at",
     );
     assert_eq!(e.model().rev(), rev, "nothing written");
+}
+
+/// `part.assign`'s `take_off`, each refused in words at its place and nothing written: with mode `append` (`/take_off`);
+/// naming a device not among `devices`, a number the device does not carry, the use the step replaces, and a block a
+/// wire holds on a pin while nothing draws it (`/take_off/0`). -K1 carries MY-AUX as its added part 1, its NO wired.
+#[test]
+fn take_off_is_refused_in_words_at_its_place() {
+    const FN_K1_AUX_NO: Id<Function> = id(0x2a0b);
+    const FN_K1_AUX_NC: Id<Function> = id(0x2a0c);
+    const CON_K1_AUX: Id<ew_schema::Connection> = id(0x4a02);
+    let mut e = engine(model_with(|records| {
+        for r in records.iter_mut() {
+            if let Record::Device(d) = r
+                && d.id == DEV_K1
+            {
+                d.parts.push(PartUse {
+                    added: Some(1),
+                    ..one_use(PART_AUX).remove(0)
+                });
+            }
+        }
+        for (f, item, entry) in [(FN_K1_AUX_NO, ITEM_NO, 0), (FN_K1_AUX_NC, ITEM_NC, 1)] {
+            let mut x = function(f, DEV_K1, def(item), FnRole::Aux);
+            (x.template_entry, x.added) = (Some(entry), Some(1));
+            records.push(Record::Function(x));
+        }
+        records.push(Record::Connection(connection(
+            CON_K1_AUX,
+            Some(PAGE_102),
+            cp(FN_K1_AUX_NO, 0),
+            cp(FN_T1, 1),
+        )));
+    }));
+    checked(&e);
+    let off = |device, added| vec![TakeOff { device, added }];
+    let cases = [
+        (
+            AssignPart {
+                take_off: off(DEV_K1, 1),
+                ..add(DEV_K1, PART_AUX20)
+            },
+            "/take_off",
+            "refusal-assign-take-off-mode",
+        ),
+        (
+            AssignPart {
+                take_off: off(DEV_K2, 1),
+                ..replace(DEV_K1, PART_K, PART_AUX20)
+            },
+            "/take_off/0",
+            "refusal-assign-take-off-device",
+        ),
+        (
+            AssignPart {
+                take_off: off(DEV_K1, 7),
+                ..replace(DEV_K1, PART_K, PART_AUX20)
+            },
+            "/take_off/0",
+            "refusal-assign-take-off-none",
+        ),
+        (
+            AssignPart {
+                added: Some(1),
+                take_off: off(DEV_K1, 1),
+                ..replace(DEV_K1, PART_AUX, PART_AUX20)
+            },
+            "/take_off/0",
+            "refusal-assign-take-off-replaced",
+        ),
+        (
+            AssignPart {
+                take_off: off(DEV_K1, 1),
+                ..replace(DEV_K1, PART_K, PART_AUX20)
+            },
+            "/take_off/0",
+            "refusal-assign-take-off-wired-many",
+        ),
+    ];
+    let rev = e.model().rev();
+    for (step, at, key) in cases {
+        match e.execute(&step) {
+            Err(CmdError::InvalidParams { path, text, .. }) => {
+                assert_eq!((path.as_str(), text.key()), (at, key), "{}", text.english());
+            }
+            other => panic!("{key}: refused, not {other:?}"),
+        }
+        assert_eq!(e.model().rev(), rev, "{key}: nothing written");
+    }
 }
 
 /// `device.place` `from_part` with a device: the part is added to that device and the entry placed, one undo step.
