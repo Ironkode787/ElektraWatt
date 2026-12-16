@@ -72,7 +72,7 @@ defined in §5.
 | `Medium` | A | `project.jsonl` | §2.5 |
 | `MediumDef{at: Endpoint, medium}` | A | device shard of the owner of `at` | Delete policy *unlink*: when the CP disappears the definition is dropped and listed in the preview ([03](03-domain-model.md) §4.2) |
 | `Device{parent, position, state, process_tag}` | A | device shard | Valve children and field devices. `state`: used, spare, reserved, not fitted (FR-DEV-026) |
-| `DeviceAspects.valve_terminal: ValveTerminal{pilot_supply}` | A | device shard | Sits on -201U1 next to `Assembly`, `PlcStation` and `BusNode` |
+| `DeviceAspects.valve_terminal: ValveTerminal{positions?, pilot_supply}` | A | device shard | Sits on -201U1 next to `Assembly`, `PlcStation` and `BusNode`; `positions` is the count of a terminal whose part is made in a range (§3.2) |
 | `Assembly{configs: [AssemblyConfig{label, order_code, part?, covers}], bom_basis}` | A | device shard | The order codes printed in the PART DATA boxes (D-36; FR-DEV-020, FR-PRT-006) |
 | `DeviceLink{from, to, kind: Drives \| Linkage}` | A | device shard of `from` | Valve → field device |
 | `DeviceLink{kind: Senses, at}` | A | device shard of `from` | Cylinder sensor → actuator at a position (§3.4) |
@@ -338,7 +338,7 @@ This is the fluid entry of `PartCopy.sections` (FR-PRT-010). It is owned by this
 | `ports[]{designation, position?, thread?, push_in_od?, qn?}` | 533361: ports 2 and 4 per position 1–4, push-in OD ▲ | EW-FL-006; fitting proposals. On a manifold the working ports sit physically on the sub-base: an entry with `position = p` on the module part supplies the physical data of port 2 or 4 of the valve at position p and wins over the valve part's own entry |
 | `solenoids[]` | 571334: `[14]` (FR-PLC-011) | Coil functions (§3.1), EW-FL-002 |
 | `coil{voltage, env, power_w}` | 24 V DC ▲, power ▲ | EW-FL-009; load sum EW-PLC-014 ([10](10-plc-and-bus.md)) |
-| `positions` | 533361: 4 | Occupancy invariant FI-02, overview glyph count |
+| `positions`, `position_range{min, max}` | 533361: 4. EW-GEN-VTM-2: 4, range 4 to 24 | The count of a part of one size, else the count a terminal of it is offered first; the range a terminal's own count is chosen in (§3.2). Occupancy invariant FI-02, overview glyph count |
 | `galleries[]{gallery, tap: CpIdx?, separates: bool}` | 533354: taps 1, 3, 5 (▲U-24). 533361: transparent. Separator seal parts: `separates = true` for gallery 1 | §5.2 |
 | `overview{symbol, width}` | 533361: `ew.ovw.module`, four valve pitches | §5.5 |
 | `tube{od, id, material, colour, p_rating, t_range, min_bend_radius, order_increment?}` | tube parts; `order_increment` 1 m for tube sold by the metre (Parts: Order increment, "Bestelstap") | §5.4, EW-FL-006; the cut list's order length (§2.4 rule 6) |
@@ -346,13 +346,14 @@ This is the fluid entry of `PartCopy.sections` (FR-PRT-010). It is owned by this
 | `transform` | regulator, ejector, silencer | §5.3 |
 
 The section is typed whole but `overview` (the overview generator's): `ports
-[{designation, position?, thread?, push_in_od?, qn?}]`, `positions`, `coil {voltage, env, power_w}`, `galleries
+[{designation, position?, thread?, push_in_od?, qn?}]`, `positions`, `position_range {min, max}`, `coil {voltage, env, power_w}`, `galleries
 [{gallery, tap?, separates}]`, `tube` (`TubeData`: the tube values, `min_bend_radius` and `order_increment`), `fitting
 {port_thread, tube_od, form}` and `transform` (`{"regulator": {outlet, p_set}}` or `{"ejector": {vacuum}}`, the outlet and vacuum ports
 by designation; the path itself is the FnDef's valve model). A gallery is named by the role of the valve ports it
 joins (`supply1`, `exhaust3`, `exhaust5`, `pilot_exhaust82`, `pilot_exhaust84`), and `tap` is the **designation** of
 the part's port, not a CP index, so a part tapping a gallery does not depend on its FnDef's CP order. A module's
-position count is `fluid.positions`, else `plc.positions.count`. The starter parts hold a generic valve
+position count is its device's own where its part is made in a range (§3.2), else `fluid.positions`, else
+`plc.positions.count`. The starter parts hold a generic valve
 terminal: EW-GEN-VTM-1 (four positions, eight internal outputs, solenoid 14 on channel 2p, plus `L+` and `M` supply pins on its overview function with two-conductor clamp data), valve
 EW-GEN-VLV-3 (5/2 with an internal coil, 24 V DC) and supply plate EW-GEN-VTS-1 (taps 1, 3 and 5). EW-GEN-VTM-1 is a station part with its outputs integrated (`plc.role` `station`, the positions map),
 so that a device placed from it is a valve terminal and its own valve module: normaliser N0 gives a station whose
@@ -413,7 +414,7 @@ Additive within the locked format 0.1 (ADR-0011 amendment 6): `FnDef.valve_model
 `medium_overview`. Every new link (the tube, fitting and tee parts, a definition's point and medium, a medium's
 tube parts) is **load-tolerant**: an older 0.1 build keeps the members in `extra` and the kinds verbatim and
 does not apply them, so a stale target is no refusal on open, and a definition whose port or medium is gone seeds
-nothing. The `valve_terminal` aspect (`pilot_supply`) is not typed: no
+nothing. The `valve_terminal` aspect is typed with `positions` alone (§3.2): `pilot_supply` is not, no
 pilot gallery is derived, and EW-FL-010 does not check an X port.
 
 ---
@@ -488,8 +489,8 @@ flowchart TB
 ```
 
 - **Order.** Modules are children of the assembly device, ordered by `Device.position` (manifold order). Valves are
-  children of their sub-base. Position p runs from 1 to the part's `positions` value. The address map's index is
-  p − 1.
+  children of their sub-base. Position p runs from 1 to the module's count of positions (*The count of positions*
+  below). The address map's index is p − 1.
 - **Occupancy** is derived per position:
   - `Valve(state)`: a valve child with state used, spare or reserved ("valve fitted, unused" when spare), or not
     fitted (planned position, no valve supplied: no BOM line, no EW-FL-001, its coils' channels deactivated);
@@ -508,7 +509,8 @@ flowchart TB
   from the project's identifier set: Q for directional valves in the shipped EN 81346-2:2009 set, which accepts QM
   as an alternative ([03](03-domain-model.md) §8.5, ADR-0026). Normaliser N-FL-2 keeps the counter equal to the
   position, so -201U3-Q1 … -202U2-Q4 need no input (FR-DEV-021, FR-NUM-013, D-27).
-- **`ValveTerminal{pilot_supply: Internal | External}`.** With `Internal`, the pilot air comes from gallery 1. With
+- **`ValveTerminal{positions?, pilot_supply: Internal | External}`.** `positions` is the count of a terminal whose
+  part is made in a range (below). With `Internal`, the pilot air comes from gallery 1. With
   `External`, the supply plate's X port feeds the pilot gallery, and EW-FL-010 also checks that port.
 - **Galleries** are derived from position order and the `galleries` part data (§5.2). Drawn lines inside the
   manifold are neither needed nor allowed. Folios 201 and 202 are `AssemblyOverview` pages (FR-PAG-001,
@@ -569,9 +571,10 @@ so it grows to the right, and the valves of the cells to its right move with the
 numbers follow. A terminal drawn before keeps its place. The starter parts hold a 5/3 valve for a terminal,
 EW-GEN-VLV-53 (closed centre, solenoids 14 and 12). Only a valve for a terminal whose valve FnDef has no fluid symbol
 (`CataloguePart::cell_symbol`) is listed by the station view and the cell's browser with the reason, and not put on a
-position. Not built: a terminal
-part with several sizes whose count is asked when it is made (it needs a device-level position count that the channel
-instantiation honours, which an older build would not: not additive).
+position. A command that puts a valve on a position of a terminal drawn as its positions while the project holds no
+symbol for its cell (a script without `copies`) says so in a notice: "-201K1-Q5 is not drawn in its cell: the project
+holds no symbol for it. Draw its valves in the valve terminal draws it." / "-201K1-Q5 is niet in zijn cel getekend:
+het project bevat er geen symbool voor. De ventielen in het ventieleiland tekenen tekent hem."
 
 **Two kinds (F15).** A valve terminal **with a bus node** is a PLC station of role `valve_terminal`
 (EW-GEN-VTM-1, "Valve terminal with bus node, 4 valve positions, 8 outputs", and EW-GEN-VTM-2 for PROFINET): their outputs drive the solenoids, nothing is
@@ -592,8 +595,90 @@ its left side, the rest down its right, so that each pin's designation and text 
 solenoid where a valve holds the position ("-201K2-Q1 14"), else the position and the solenoid ("2 · 14"), and `COM` for
 the common; the texts are derived, so filling, emptying or swapping a position changes them. A wire from a PLC output
 to a pin makes that output the solenoid's (`wired_solenoid_channel`: the channel whose traced target is the plug pin):
-the valve's `PlcAddress` slot prints it and EW-FL-002 counts the solenoid as driven; no binding is stored. Not built:
-the fields of a valve terminal's kind, positions and pin map on its sheet in Parts (backlog).
+the valve's `PlcAddress` slot prints it and EW-FL-002 counts the solenoid as driven; no binding is stored.
+
+**The count of positions.** A valve terminal is bought in a size. Its part has one count, `fluid.positions` (else
+`plc.positions.count`), or is made in a range, `fluid.position_range {min, max}`; a terminal of such a part has a count
+of its own, `valve_terminal.positions`, asked when it is placed and changed in its station view. A terminal without one
+(every terminal of a part of one size, every terminal of a project made before) has its part's count, so the sample's
+-201K1 (EW-GEN-VTM-1) reads four positions as before. One function gives the count to every reader
+(`ew_derive::positions_of`, given the device): the cells and the box, the occupancy and EW-FL-013, the seating, the
+channels and their addresses, the plug pins, the station view and the lists. EW-GEN-VTM-2 is made in 4 to 24
+positions, its count 4 ("Valve terminal with PROFINET bus node, 4 to 24 valve positions"); EW-GEN-VTM-1 and the
+multipin EW-GEN-VTP-1 are of one size.
+
+1. **The count.** A device's count is its `valve_terminal.positions` where its part's range holds it, else its part's
+   count; a value outside the range, or under a part without one (a file written by hand), is not read. The part's
+   count lies in its range and is the one a new terminal is offered. A range on a module with positions under a
+   terminal (a sub-base) is not read: the module has its part's count.
+2. **Asked on placing.** While a part made in a range hangs on the pointer (Fluid ▸ Valve terminal…'s A new
+   terminal…, the device browser, Parts' Use it now, `place.pick`), the tool options card ([16a](16a-layout.md) §5.2)
+   shows **Positions** with the range after it, "Positions [4] 4 to 24" ("Posities [4] 4 tot 24"), starting at the
+   part's count. A digit typed while the box hangs on the pointer goes into the field, and on a fluid page the box
+   drawn as positions grows and shrinks with it. The click places the terminal with its count in the same undo step
+   (`positions` of `box.black` and `device.place`, refused outside the range); a part of one size shows no field. A
+   value outside the range, or no whole number, stays in the field with the sentence under it: "EW-GEN-VTM-2 takes 4
+   to 24 positions: type a whole number in that range." / "EW-GEN-VTM-2 heeft 4 tot 24 posities: typ een heel getal
+   daartussen." A count whose box does not fit the page's drawing area is refused at the click with how many fit:
+   "12 positions do not fit on 202: 8 do." / "12 posities passen niet op 202: 8 wel." (an A3 fluid page on the 4 mm
+   grid holds eight cells of 5/2 valves); on an electrical page the box does not grow with the count. New station…
+   with such a head takes the count from its header's field (rule 3), written by Create.
+3. **Changed later.** The station view's header shows the count beside the part: a field for a part made in a range
+   ("Positions [8] 4 to 24"), typed in place as the tag is, else the words "4 positions" ([10](10-window.md), the
+   station's view). A new count is `valve_terminal.set_count {terminal, count, copies?}`, previewed in the Preview
+   tab, one undo step.
+4. **Raising** adds empty positions above the count, with their channels (rule 6). A box drawn as positions grows to
+   the right, as for a wider valve (`seat_reps`), and the command refuses whole where a grown box would leave its
+   page's drawing area or overlap another box, saying how many fit there: "10 positions of -202K1 do not fit on 202
+   where its box stands: 8 do." / "10 posities van -202K1 passen niet op 202 waar zijn box staat: 8 wel."
+5. **Lowering** is refused whole while a position above the new count holds a valve or a blanking plate, which the
+   sentence names: "Positions above 6 are not empty (-202K1-Q7, a blanking plate at 8): empty them first." /
+   "Posities boven 6 zijn niet leeg (-202K1-Q7, een blindplaat op 8): maak ze eerst leeg." Else the positions above
+   go with their channels, and the box shrinks.
+6. **Channels and addresses.** A part made in a range gives on each position what it gives on each at its count: its
+   channels and its I/O width divided by its count, times the device's (EW-GEN-VTM-2 gives 8 outputs at 4 positions,
+   so 24 at 12, three bytes), and its solenoid map holds for every position. One derived reading of a module's
+   channel count and I/O (`ew_derive::module_io`) serves channel instantiation (N1, whose trigger takes a changed
+   count), the solenoid positions, address allocation (A1), the process image, the exports and the station view's
+   Gives. Raising makes the new positions' channels in the same step; lowering deletes those of the positions it
+   removes, the preview listing what one held (a symbol, a function text, a manual address) as a part change lists it
+   (FR-PLC-053). Automatic addresses after the terminal's outputs move as A1 places them, the preview listing each,
+   old → new, as the re-address preview does; a manual or frozen address stays.
+7. **Multipin.** A multipin terminal has no channels: its count says which plug pins carry a solenoid. A pin of a
+   position up to the count prints that position's text, a pin that only a position above it takes prints nothing,
+   and the common is a pin no position of the range takes (`plug_pins` reads the pins up to the range's top).
+8. **Replacing the part** (Replace on the head, `plc.set_module_part`) keeps the count where the new part's range
+   holds it; else the terminal takes the new part's count, refused as rule 5 refuses while a position above it is
+   held.
+
+*What a person sees.* On the fluid page 202 he chooses Fluid ▸ Valve terminal…, A new terminal…, then EW-GEN-VTM-2: its
+box hangs on the pointer with four cells, and the card reads "Positions [4] 4 to 24". He types 8; the box shows eight
+cells, and a click places -202K1 with the toast "Placed -202K1 at 202-C1: 8 positions, all empty." Its view opens with
+eight position cards, "Positions [8] 4 to 24" in the header and the head's row "16 DO · Q2.0–Q3.7". Later he types 12
+there, and it is refused: 202 has room for eight. He types 6: the Preview tab lists positions 7 and 8 and the outputs
+Q3.4–Q3.7 that go; Apply. *His own terminal:* in Parts he copies EW-GEN-VTM-2 and gives it his part number, Positions
+8, Fewest positions 8 and Most positions 32; placed, it offers "Positions [8] 8 to 32", and a typed 40 stays in the
+field with the sentence.
+
+*What Parts shows.* A terminal part's sheet has, in its Valve group, **Kind** (Bus node: its outputs are a station's,
+`plc.role` `station` with the positions map; Multipin: plug pins, `fluid.pins`), **Positions** (`fluid.positions`),
+**Fewest positions** and **Most positions** ("Minste posities", "Meeste posities": `fluid.position_range`, both empty
+for a part of one size) and **Solenoids per position** ("Spoelen per positie"), which writes one of the two usual
+patterns: one (solenoid 14 on output p, or on plug pin p + 1) or two (14 on output 2p and 12 on 2p + 1, or on plug
+pins 2p + 1 and 2p + 2), a bus node's outputs that many per position, a multipin's common on the plug's last pin;
+another map stays its raw field's. Saving refuses whole a range that leaves out the count; a range on a part whose
+channels are not its solenoid outputs alone, or do not divide evenly over its count: "A range of positions needs the
+same outputs on every position: 10 outputs do not divide over 4 positions." / "Een bereik van posities vraagt
+evenveel uitgangen per positie: 10 uitgangen zijn niet over 4 posities te verdelen."; and a multipin range whose top
+position needs a pin the plug lacks: "With 12 positions solenoid 12 needs plug pin 26: the plug has 25 pins." / "Met
+12 posities vraagt spoel 12 stekkerpen 26: de stekker heeft 25 pennen."
+
+*Stored and derived.* Stored are the part's `fluid.position_range {min, max}` (optional, absent for one size) and the
+device's `valve_terminal.positions` (optional, absent for the part's count, the aspect typed for it, §2.7), both
+additive within the format (ADR-0011 amendment 10) with a `format-variant` line in the release notes; the clipboard
+copies the aspect with its device. The cells, the channels' count, the I/O width and the pin texts are derived. No
+rule is new: EW-FL-013 judges positions against the device's count, so a valve above it (a file edited by hand) is
+its out-of-range position.
 
 ### 3.3 Field devices, linkages, process tags and target tracking
 
@@ -640,7 +725,7 @@ the transaction. P means a prevent rule: strict mode rejects, lenient mode (impo
 | ID | Invariant | Class | Behaviour |
 |---|---|---|---|
 | FI-01 | A `Fluid` connection joins two fluid CPs of compatible disciplines: Pneumatic and Vacuum with each other, Hydraulic only with Hydraulic. An electrical CP is never a fluid endpoint (CI-02) | S | Reject |
-| FI-02 | Valve and blanking-plate children of a module have unique positions within 1 … `positions` of the module part | P | Strict rejects (no fifth valve on -202U2, D-10). Lenient reports EW-FL-013 |
+| FI-02 | Valve and blanking-plate children of a module have unique positions within 1 … the module's count of positions (§3.2) | P | Strict rejects (no fifth valve on -202U2, D-10). Lenient reports EW-FL-013 |
 | FI-03 | A valve device has exactly one valve function (one `ValveSection` per independently switched half, §2.3) and one coil function per solenoid of its part | P | N-FL-1 maintains it. Lenient import reports EW-FL-002 |
 | FI-04 | `MediumDef.at` is a fluid CP; at most one definition per CP | S | Reject |
 | FI-05 | Tube values: `od > id > 0`, `p_rating ≥ 0`, colour is a valid `ColourSpec` | S | Reject |
@@ -723,6 +808,8 @@ that the tubes drawn before get their counters in that step (§2.4 rule 4).
 | `fluid.tube.set{lines, overrides}` | Sets tube overrides on a multi-selection | 1 step |
 | `fluid.medium.define{at, medium}` / `fluid.medium.edit` | Places a medium definition point / edits project media | 1 step |
 | `valve.add{module, position?, part}`, `valve.set_occupancy{module, position, Valve \| Blank \| Empty}` | Builds valve positions; sets spare and blank | 1 step |
+| `valve.set_positions{terminal, rows, copies?}` | Sets several positions: the positions table's range commands and paste ([10](10-plc-behaviour.md) §3.7) | 1 step, previewed |
+| `valve_terminal.set_count{terminal, count, copies?}` | A terminal's own count of positions, within its part's range (§3.2) | 1 step, previewed |
 | `valve_terminal.generate_overview{station, pages?}` (1.0, FR-FLU-033) | Creates or refreshes the assembly-overview pages, segments and PART DATA blocks | 1 step, previewed |
 | `fluid.port.close{cp, closure}` | Plug, silencer or blanked | 1 step |
 | `device.link{from, to, Drives}` | Manual driven-device link | 1 step |
@@ -753,7 +840,9 @@ delete plan and makes a `blanking_plate` child with the position's tag; a new va
 refused as `valve.add` refuses it) and `fluid.port.close {function, idx,
 closure?}` (refused on a port that is no fluid port or has a fluid line) are built; `valve.add` with a part whose
 template has a valve entry ignores `fndef` and lets N-FL-1 make the functions; `fields.set` sets a fluid line's
-`line_kind`.
+`line_kind`. `valve.set_occupancy` is the one-row form of `valve.set_positions {terminal, rows: [{module?, position,
+holds}], copies?}`, whose rows and refusals are [10](10-plc-behaviour.md) §3.7's; `valve_terminal.set_count` is §3.2's
+rules 3 to 6.
 
 A valve placed or moved into a valve terminal's box is that terminal's valve:
 `device.place` and `rep.move` take `into` (the terminal whose box the window saw the insertion point in), and the new

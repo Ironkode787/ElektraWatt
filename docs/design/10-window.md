@@ -14,7 +14,7 @@ A chapter of [PLC, I/O and fieldbus](10-plc-and-bus.md), whose table says where 
 | Re-address preview | old → new address per channel, affected folios, symbol changes, rendered candidate pages; accept or cancel | MVP Should | FR-PLC-014, FR-UI-022 |
 | Message panel | EW-PLC-012 jumps to the coil on 203; quick fixes "rebind to map channel", "set -3X1 termination On", "clean symbol", "re-address module"; waivers need a reason | MVP | FR-UI-021 |
 | PLC workspace | PLC navigator, grid, bus navigator, exchange dialog and the fluid pages side by side | 1.0 | FR-UI-003, FR-UI-006 |
-| Rack/slot editor | drag modules from the device type into allowed slots; valve-terminal slot list next to the stored order code; live EW-PLC-011 | 1.0 | FR-PLC-028 |
+| Rack/slot editor | drag modules from the device type into allowed slots; a valve terminal's positions table, its count and order codes in the header ([10](10-plc-behaviour.md) §3.7); live EW-PLC-011 | 1.0 | FR-PLC-028, FR-FLU-038, FR-FLU-039 |
 | Bus navigator | logical nets → ports; physical nets → derived segments with ends; termination toggles; rate at the net | 1.0 | FR-UI-006 |
 | Exchange dialog | format and version (CAEX 2.15 or 3.0 read; AR APC 1.4.0 or 1.2.0), station scope, document date, personal-data option; import preview tabs: added, removed, changed, conflicts, parking | 1.0 | FR-PLC-029 … -036, FR-EXP-009 |
 
@@ -30,7 +30,13 @@ beside the page tabs (`area::StationTab` on a `Tab`; the tab keeps the page it w
 tab, a station's menu), a double click on a station in the PLC panel, placing a station's part, and New station…; a
 jump to a page from the view (a link, Go to page, Draw on a page…) shows the page in a page tab and leaves the
 station's tab in the strip, and `Esc` in the view goes back to the page (with a tag field or a channel cell open it
-leaves the field, and the view stays). One tab per station; a tab whose station is
+leaves the field, and the view stays). On a valve terminal the entries that open it read **Positions…**
+("Posities…") where they read Rack… elsewhere (its box's and its cells' menus, its panel rows), and its tab reads
+"-201K1 · positions" ("· posities"). A multipin terminal, which is no station, opens the same view: its header says
+"Multipin, wired by its plug" ("Multipin, bedraad via zijn stekker") with Draw the plug or Go to the plug where a
+station names its PLC; it has no slots and no channels list, its To do names the fluid page and the electrical page
+(for its plug) that none draws it on yet, and its catalogue lists the valves for a terminal. One tab per station; a
+tab whose station is
 gone (deleted, its making undone) closes. The view shows, from `Session::rack_view` (cached per revision and station):
 
 - **the rack drawn**, one card per place left to right: the head (`RackView::head`, the station itself; a station
@@ -41,7 +47,15 @@ gone (deleted, its making undone) closes. The view shows, from `Session::rack_vi
   no slot, its positions follow the head, and the catalogue greys the cards with "This station takes no modules";
 - **the same places as a table**: slot, module, part (number and description; the part that describes the module for
   the PLC, else its first part; a module without a part says No part with Choose part…), gives, addresses, drawn on
-  (a link to the page, else Draw on a page…);
+  (a link to the page, else Draw on a page…). For a valve terminal it is the **positions table**
+  ([10](10-plc-behaviour.md) §3.7), with two more columns before Drawn on, **Drives** ("Stuurt") and **State**
+  ("Status"), and a row per position: Module the valve's tag; Part its part, typed into (its list the cell
+  browser's, Blanking plate first); Gives what the position holds ("5/2 valve, solenoid and spring" as Properties
+  words the valve, "Blanking plate", "empty" in the secondary colour); Addresses its outputs by solenoid ("14 Q2.0 /
+  12 Q2.1"), on a multipin terminal its plug pins ("14 pin 3 (Q0.3)" where an output is wired to the pin, else "14
+  pin 3"); Drives the actuator it drives (its tracked target, a link to its drawing); State Used, Spare, Reserved or
+  Not fitted, a list; nothing in Drives and State for a plate or an empty position. The head's row gives its outputs
+  ("16 DO", "Q2.0–Q3.7");
 - **the channels** of the module under the cursor (`Session::module_channels`: address, symbol name, the device
   wired to it as a link to its drawing, printed against the card as the lists print a device, `ew_derive::tag_against`:
   `+FLD-104B1` where it stands in another location); a click on a Symbol or Function text cell opens it (`plc.rack_channel`) in the
@@ -66,7 +80,11 @@ gone (deleted, its making undone) closes. The view shows, from `Session::rack_vi
 - **the header**: the station's tag changes in place (a click, or F2 on the head; F2 or a click on the tag of the
   card under the cursor for a card), through the Properties Tag row's path (`plc.rack_rename`); a tag another device
   has is refused under the rack; the PLC's name at its right likewise (`plc.rack_rename {plc}`, `fields.set name` of the
-  configuration project; a name another PLC has is refused);
+  configuration project; a name another PLC has is refused). A valve terminal's line of facts under it holds
+  **Positions** (a field for a part made in a range, "Positions [8] 4 to 24", else "4 positions";
+  [11](11-concepts-rules.md) §3.2 rules 2 and 3) and **Order code 1** and **Order code 2** ([10](10-plc-behaviour.md)
+  §3.7), each typed in place as the tag is, an empty code reading "none" in the tertiary colour; the read-only
+  order codes of the facts go;
 - **the catalogue** at the right: the place catalogue's parts (`CataloguePart::plc`, the device browser's list and
   its filter matching) that fit the station, by group (`PlcGroup`), the parts that do not fit where the cursor stands
   greyed with the reason; New part… at its foot. For a station without its head New part… starts as the head (a
@@ -106,6 +124,16 @@ without slot numbers of their own). A refusal stays in the view at the place it 
 declared command and one undo step. **New station…** is the same view on a `StationDraft` (what it is, its PLC, its
 head and its modules from the catalogue); nothing is written before Create (`plc.add_station`), and closing the tab
 of a draft with something chosen asks. Each double click fills the next slot.
+
+**A range of positions.** On a valve terminal Shift+click, Shift+arrow keys or a drag across rows or cards extends the
+cursor from a position to a range of positions (`plc.rack_select {position, to}`), marked on the rows and the cards,
+its valves the window's selection. The view's bar then offers **Fill…**, **Blanking plate**, **Empty** and **State**
+(a list), its other entries greyed with "Choose one position" ("Kies één positie"), and the right click the same with
+Fill down and Paste; each is a call of [10](10-plc-behaviour.md) §3.7, previewed. The table's keys are the data
+grid's (doc 16a §6.21): F2 or typing opens the Part or State cell under the cursor, Tab goes to the next cell, Enter
+commits and goes down, Ctrl+D fills down, Ctrl+V pastes, Delete empties the range (previewed). The cards above stay
+the rack's picture and the catalogue's drop targets, and scroll sideways when the positions are more than the pane
+holds.
 
 **Adding a module.** A part put into a slot of the station's view is `plc.add_module {station, part, rack?, slot?, copies?}` (a child of the station at the position after its last child, with the station's letter and the child tag scheme, an authored `rack.slot` or positional; a library part embedded in the same step); a module's slot is `fields.set plc_module.slot`. EW-PLC-011's prevent half refuses a slot another module holds (a positional module's number is a slot of rack 0), a slot outside the part's `allowed_slots` and a station beyond its limits.
 

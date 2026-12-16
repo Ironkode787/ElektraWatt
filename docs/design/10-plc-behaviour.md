@@ -448,6 +448,81 @@ The valve terminal is **one device tree in three disciplines** (ARCH §4.3, REF-
 - **Order codes** (51E-F13GCQP-D+H2GG, 32P-VGL-R-MAHAHAHA…-28MS) are stored verbatim on the assembly. Children are
   built by hand or in the rack/slot editor at 1.0. Configurator decoders that expand an order code into children are
   1.x plugins (IDEA-026). Slot-occupancy validation (EW-FL-003, D-40) is in [11](11-fluid-power.md).
+  The station view's header holds **Order code 1** and **Order code 2** ("Bestelcode 1", "Bestelcode 2"), the codes of
+  the terminal's first two order codes, each typed in place as the tag is (one `fields.set` of `assembly.configs`): a
+  code typed where none is makes the order code (`{label: "Order code n", order_code}`, the `Assembly` aspect made
+  with the first), a changed one is written in place, and an emptied one removes its order code where it names no
+  part, else is refused: "Order code 1 orders EW-FES-1 in the parts list: remove it in Properties' Order codes." /
+  "Bestelcode 1 bestelt EW-FES-1 in de stuklijst: verwijder hem bij Bestelcodes in Eigenschappen." Further order
+  codes, their parts and their covers stay Properties'. The configuration list prints them ([11](11-algorithms-outputs.md)
+  §8.2). An order code without a part prints and covers nothing in the parts list ([03](03-devices-tags.md) §7), and
+  EW-CORE-048 judges only an assembly one of whose order codes names a part, so a code typed for the list alone gives
+  no finding.
+- **The count of positions** of a terminal whose part is made in a range is its own ([11](11-concepts-rules.md) §3.2):
+  its channels and its I/O width follow it, raising makes the new positions' channels, lowering deletes them, and A1
+  moves the automatic addresses after them, all in the count's preview.
+- **Input modules.** A terminal with a bus node takes modules where its part names a module limit
+  (`plc.limits.max_modules`); EW-GEN-VTM-1 and EW-GEN-VTM-2 take two. The starter part **EW-GEN-VTI-1**, "Input module
+  for a valve terminal, 8 inputs M8" ("Ingangsmodule voor een ventieleiland, 8 ingangen M8"), is a module part (`plc.role`
+  `module`, eight `di` channels, `io` in 8 bits, a black box with the sockets' signal pins X1 … X8), put into a
+  terminal's free slot in its station view as a card is (`plc.add_module`). Its inputs are the station's: A1 gives
+  them the PLC's next input addresses, the station view's table shows them in the module's row ("8 DI · I4.0–I4.7"),
+  the I/O list and the exports list them under the station, and a sensor plugged into an input (§3.3) is offered them
+  first where the terminal drives its actuator. A module of one's own is made in Parts as a copy of EW-GEN-VTI-1 with
+  its part number and its channel count.
+- **The positions table** is the station view's table for a terminal ([10](10-window.md), the station's view); the
+  page's cells make the same commands. `valve.set_positions {terminal, rows: [{module?, position, holds}], copies?}`
+  sets several positions in one undo step, each row's `holds` as `valve.set_occupancy`'s `occupancy`
+  ([11](11-concepts-rules.md) §4.3) with two differences: a valve with a part, on a position whose valve has another
+  part, changes that valve's part in place as `part.assign` does (its tag, tubes and bindings stay, N-FL-1 (d)
+  replaces its functions' definitions, and a coil the new part lacks unbinds its channel, listed); and a valve without
+  a part sets the state of the valve there and leaves an empty or blanked position as it is, listed. It refuses whole
+  a position outside the count ("-202K1 has 8 positions: there is no position 9." / "-202K1 heeft 8 posities:
+  positie 9 bestaat niet."), a part that is no valve for a terminal ("EW-GEN-K-1 is no valve for a terminal: such a
+  valve names its solenoids and has no PLC data." / "EW-GEN-K-1 is geen ventiel voor een ventieleiland: zo'n ventiel
+  noemt zijn spoelen en heeft geen PLC-gegevens.") and a valve without a symbol for its cell, in the catalogue's
+  words. On a range of positions the view offers, each one call previewed in the Preview tab with an item per position
+  that changes ("Position 3: empty → -202K1-Q3 · EW-GEN-VLV-3 · 5/2 valve, solenoid and spring · 14 Q2.4"), Apply one
+  undo step, its toast counting ("Filled positions 1 to 6 of -202K1 · Undo"):
+  1. **Fill…**: the valve browser of a cell (the valves for a terminal, Blanking plate first); the part chosen goes on
+     every position of the range;
+  2. **Blanking plate** and **Empty**: every position of the range, Empty listing the tubes and bindings each removed
+     valve takes;
+  3. **State** ▸ Used, Spare, Reserved, Not fitted ("Status" ▸ In gebruik, Reserve, Gereserveerd, Niet geplaatst):
+     every valve of the range;
+  4. **Fill down** (Ctrl+D): the first row's part, or its state with the cursor in the State column, onto the range's
+     other rows;
+  5. **Paste** (Ctrl+V, Edit ▸ Paste) of part numbers onto the Part column, below.
+
+  A Part cell typed into is a one-row call, committed at once with its toast as a table cell is; a number it does not
+  know is refused under the row in the words of paste rule 4.
+- **Paste of part numbers** (FR-FLU-039):
+  1. The clipboard's text is read one line a position (of a line with tabs, its first cell). Line 1 goes to the
+     cursor's position, else the range's first, and each next line to the next position in the table's order (the
+     terminal's own positions, then each module's by its manifold position); one line pasted onto a range goes to
+     every position of it.
+  2. An empty line leaves its position as it is. "Blanking plate" or "Blindplaat" (either language, any case) is a
+     blanking plate, as a plate part's number is.
+  3. A line is matched exactly, case and the spaces around it ignored, with the part numbers, then the order numbers,
+     of the project's parts, then of the parts the device browser lists; a library part is embedded in the same step.
+  4. Nothing is guessed. A line that matches no part, matches two, names a part that is no valve for a terminal or
+     finds no position left is marked in the preview with its reason, and its position stays as it is: "EW-VLV-99 is
+     no part of the project or its libraries." / "EW-VLV-99 is geen artikel van het project of zijn bibliotheken.";
+     "Two parts have the number EW-VLV-9: choose one in the position's Part list." / "Twee artikelen hebben het
+     nummer EW-VLV-9: kies er een in de lijst Artikel van de positie."; "Line 7 would go to position 9: -202K1 has
+     8. Raise its positions in the header first." / "Regel 7 zou op positie 9 komen: -202K1 heeft er 8. Verhoog eerst
+     de posities in de kop." Apply puts the lines that are known; the card's sentence and the toast count those left
+     out ("5 positions change; 1 line is left out").
+  5. A paste onto the head or a slot is refused: "Paste part numbers onto a valve position: put the cursor on the
+     first position to fill." / "Plak artikelnummers op een ventielpositie: zet de cursor op de eerste positie die je
+     vult."
+
+  *What a person sees.* He selects rows 1 to 6 of -202K1 (eight positions) and chooses Fill… with EW-GEN-VLV-3: the
+  Preview tab lists six positions with their outputs, Apply, and the cells on page 202 fill. On another terminal he
+  copies six part numbers from the maker's configurator, his own valve PV-52-12 and "Blanking plate" among them, puts
+  the cursor on position 3 and presses Ctrl+V: the lines go to positions 3 to 8, and the preview marks the one he
+  mistyped ("VUVG-L14-M52 is no part of the project or its libraries"); Apply fills five positions, and he types the
+  right number into position 5's Part cell.
 
 ---
 
