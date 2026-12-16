@@ -470,12 +470,120 @@ pub struct SymbolFound {
     pub recent: bool,
 }
 
+/// What a row of the list says it lacks ([`PartsPlace::lack_line`]).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct LackLine {
+    /// The features it lacks for, each with its fields, and the fields that name a part no one holds, joined: what
+    /// the window elides to its room.
+    pub items: String,
+    /// How many more features ("and 2 more"), which the window shows whatever it elides.
+    pub more: Option<String>,
+    /// The field a click on the line opens the sheet at; `None` for a part he cannot edit (a library's), which opens
+    /// where Make my own stands.
+    pub field: Option<&'static str>,
+}
+
+impl LackLine {
+    /// The line whole: its items, then how many more.
+    pub fn said(&self) -> String {
+        match &self.more {
+            Some(more) => format!("{}{LACK_BETWEEN}{more}", self.items),
+            None => self.items.clone(),
+        }
+    }
+}
+
+/// What stands between two items of a lack line.
+pub const LACK_BETWEEN: &str = " \u{b7} ";
+
+/// How few parts a field of `has` can concern, the fewest first: a kind's or a section's own, then the parts that mount
+/// a certain way, the parts that stand in a cabinet, the parts with pins or drawn, and every part. A lack line names a
+/// part's own lacks before those that every part of its sort shares (the clamps of every device of one's own).
+fn narrowness(has: ew_api::part_fields::Has) -> u8 {
+    use ew_api::part_fields::Has as H;
+    match has {
+        H::Kinds(_) | H::Fluid | H::Solenoids | H::Plc => 0,
+        H::Cutout | H::Behind => 1,
+        H::Placed | H::Mounted => 2,
+        H::Wired | H::Drawn | H::Pinned | H::HasPins | H::Brings => 3,
+        H::Every => 4,
+    }
+}
+
+/// What a row of the list says it lacks while Lacks something narrows it (doc 07 §5.7): the features it lacks for, each
+/// with its fields ("Cabinet layout: width, height · Hole table: holes"), those of the fewest parts first ([`narrowness`]),
+/// at most two, then how many more, and the fields that name a part no one holds. `None` for a row that lacks nothing.
+fn lack_line(row: &PartFound) -> Option<LackLine> {
+    const SHOWN: usize = 2;
+    let words = |fields: &[&'static ew_api::part_fields::PartField]| {
+        let words: Vec<String> = (fields.iter())
+            .map(|f| strings::render(&ew_api::part_fields::word_in(f.word)))
+            .collect();
+        words.join(", ")
+    };
+    // The features, each once with every field it lacks and how few parts the narrowest of them concerns (the field's
+    // or its reader's), the fewest first, else in the order the part's lacks give them.
+    let mut features: Vec<(
+        ew_api::part_fields::Feature,
+        Vec<&'static ew_api::part_fields::PartField>,
+        u8,
+    )> = Vec::new();
+    for lack in row.lacks.iter().filter(|l| l.is_warning()) {
+        let i = match features.iter().position(|(f, ..)| *f == lack.feature) {
+            Some(i) => i,
+            None => {
+                features.push((lack.feature, Vec::new(), u8::MAX));
+                features.len() - 1
+            }
+        };
+        for field in &lack.fields {
+            let on = (field.readers.iter())
+                .filter(|r| r.feature == lack.feature)
+                .map(|r| narrowness(r.on))
+                .min();
+            let rank = narrowness(field.has).min(on.unwrap_or(u8::MAX));
+            features[i].2 = features[i].2.min(rank);
+            if !features[i].1.contains(field) {
+                features[i].1.push(field);
+            }
+        }
+    }
+    features.sort_by_key(|(.., rank)| *rank);
+    let missing: Vec<&'static ew_api::part_fields::PartField> = (row.missing.iter())
+        .filter_map(|p| ew_api::part_fields::field(p))
+        .collect();
+    let mut items: Vec<String> = (features.iter().take(SHOWN))
+        .map(|(feature, fields, _)| {
+            let feature = strings::render(&ew_api::part_fields::word(feature.word()));
+            strings::format(key!("parts-lack-line-item"), &[&feature, &words(fields)])
+        })
+        .collect();
+    if !missing.is_empty() {
+        items.push(strings::format(
+            key!("parts-lack-line-missing"),
+            &[&words(&missing)],
+        ));
+    }
+    if items.is_empty() {
+        return None;
+    }
+    let more = features.len().saturating_sub(SHOWN);
+    let first = (features.first().and_then(|(_, fields, _)| fields.first()))
+        .or(missing.first())
+        .map(|f| f.path);
+    let editable = !matches!(row.lives, Lives::NotMine { .. });
+    Some(LackLine {
+        items: items.join(LACK_BETWEEN),
+        more: (more > 0).then(|| strings::format(key!("parts-lack-line-more"), &[&more.to_string()])),
+        field: first.filter(|_| editable),
+    })
+}
+
 impl PartsPlace {
-    /// What row `row` of the list says it lacks: while Lacks something narrows the list, else nothing
-    /// ([`crate::shell::parts::parts_place::LackLine`]).
-    pub fn lack_line(&self, row: &PartFound) -> Option<crate::shell::parts::parts_place::LackLine> {
+    /// What row `row` of the list says it lacks: while Lacks something narrows the list, else nothing ([`LackLine`]).
+    pub fn lack_line(&self, row: &PartFound) -> Option<LackLine> {
         (self.lacking == ew_api::parts::Lacking::Something)
-            .then(|| crate::shell::parts::parts_place::lack_line(row))
+            .then(|| lack_line(row))
             .flatten()
     }
 

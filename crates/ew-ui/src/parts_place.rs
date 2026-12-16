@@ -1425,7 +1425,7 @@ fn list_row(
     row: &PartFound,
     open: bool,
     place: Option<usize>,
-    lack: Option<&ew_viewmodel::shell::parts::parts_place::LackLine>,
+    lack: Option<&ew_viewmodel::shell::parts_place_state::LackLine>,
 ) -> (egui::Response, Option<egui::Response>) {
     let t = theme::current(ui.ctx());
     let width = ui.available_width();
@@ -1564,12 +1564,12 @@ fn list_row(
 /// A row's lack line as it fits `room` by `measure`: its items elided, then how many more features, which always
 /// shows (doc 07 §5.7).
 fn lack_shown(
-    lack: &ew_viewmodel::shell::parts::parts_place::LackLine,
+    lack: &ew_viewmodel::shell::parts_place_state::LackLine,
     room: f32,
     measure: impl Fn(&str) -> f32,
 ) -> String {
     let tail = (lack.more.as_ref())
-        .map(|more| format!("{}{more}", ew_viewmodel::shell::parts::parts_place::LACK_BETWEEN))
+        .map(|more| format!("{}{more}", ew_viewmodel::shell::parts_place_state::LACK_BETWEEN))
         .unwrap_or_default();
     elide_to(&lack.items, room - measure(&tail), &measure) + &tail
 }
@@ -2560,7 +2560,7 @@ pub(crate) fn table_text(ui: &mut Ui, value: &str, name: &str, width: f32) -> Op
 #[cfg(test)]
 mod lack_tests {
     use super::lack_shown;
-    use ew_viewmodel::shell::parts::parts_place::LackLine;
+    use ew_viewmodel::shell::parts_place_state::LackLine;
 
     /// One unit per char: a line that fits stays whole; a longer one elides its items and keeps how many more, which the
     /// window cut off at the column at 1920 and 2560 alike.
