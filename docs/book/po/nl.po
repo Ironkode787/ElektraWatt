@@ -3292,6 +3292,18 @@ msgstr ""
 
 #: src/how-to/application-window.md:47
 msgid ""
+"The Terminal strips panel shown as a table is the strip editor. **+ "
+"Terminal** in its bar inserts a terminal before the selected row, as "
+"`Insert` does; a terminal of several levels comes as its whole block, "
+"numbered on. Right-click a terminal for **Insert terminal before** and **Add "
+"terminal at the end**, a strip for **Place terminals on a page…** (to draw "
+"them) and **Add terminal at the end**. A strip with a terminal of several "
+"levels shows a **Level** column: each level has a row, its number in the "
+"Terminal column."
+msgstr ""
+
+#: src/how-to/application-window.md:53
+msgid ""
 "The status bar says at its left where the project's revision stands: \"V1.0 "
 "open\" for a project never released, \"V1.0 approved\" once the checker "
 "approved it, \"V1.0 released 20-11-2026\" after a release, and \"V2.0 open · "
@@ -3303,11 +3315,11 @@ msgid ""
 "**Revisions** and **Rework list**."
 msgstr ""
 
-#: src/how-to/application-window.md:54
+#: src/how-to/application-window.md:60
 msgid "Pages and sections: putting them in order"
 msgstr ""
 
-#: src/how-to/application-window.md:56
+#: src/how-to/application-window.md:62
 msgid ""
 "In the Pages list, drag marked pages onto a page to put them before it, or "
 "onto a section's header to put them at that section's end; a page moved into "
@@ -3317,7 +3329,7 @@ msgid ""
 "moves it to the section you choose."
 msgstr ""
 
-#: src/how-to/application-window.md:61
+#: src/how-to/application-window.md:67
 msgid ""
 "A section moves the same way: drag its header onto another header, or use "
 "Move up and Move down in its header's menu. A section takes the place it "
@@ -3328,22 +3340,22 @@ msgid ""
 "one step."
 msgstr ""
 
-#: src/how-to/application-window.md:67
+#: src/how-to/application-window.md:73
 msgid "Sample project"
 msgstr ""
 
-#: src/how-to/application-window.md:69
+#: src/how-to/application-window.md:75
 msgid ""
 "**File, Open sample project** opens the sample project read-only, so that "
 "nothing is written into the installation. **Save as…** writes a copy into a "
 "directory of your own and continues in the copy."
 msgstr ""
 
-#: src/how-to/application-window.md:72
+#: src/how-to/application-window.md:78
 msgid "Import a QElectroTech project"
 msgstr ""
 
-#: src/how-to/application-window.md:74
+#: src/how-to/application-window.md:80
 msgid ""
 "**File, Import...**, beside **Open...**, asks for a `.qet` file and then for "
 "a new, empty directory. The importer reads the file into a new project and "
@@ -3353,11 +3365,11 @@ msgid ""
 "read-only."
 msgstr ""
 
-#: src/how-to/application-window.md:79
+#: src/how-to/application-window.md:85
 msgid "Unsaved changes and recovery"
 msgstr ""
 
-#: src/how-to/application-window.md:81
+#: src/how-to/application-window.md:87
 msgid ""
 "Closing, quitting or opening another project with unsaved changes asks "
 "whether to save, discard or cancel. If the application ends while a project "
@@ -3367,11 +3379,11 @@ msgid ""
 "the project for editing."
 msgstr ""
 
-#: src/how-to/application-window.md:86
+#: src/how-to/application-window.md:92
 msgid "Command palette"
 msgstr ""
 
-#: src/how-to/application-window.md:88
+#: src/how-to/application-window.md:94
 msgid ""
 "`Ctrl+K` (or `Ctrl+Shift+P`) opens the palette: type a part of a name and "
 "press `Enter` to run the selected entry. Beside the commands it finds a page "
@@ -3384,28 +3396,28 @@ msgid ""
 "closes it."
 msgstr ""
 
-#: src/how-to/application-window.md:94
+#: src/how-to/application-window.md:100
 msgid "Keyboard shortcuts"
 msgstr ""
 
-#: src/how-to/application-window.md:96
+#: src/how-to/application-window.md:102
 msgid ""
 "**Help, Keyboard shortcuts** lists the bindings of the EW preset. `F1` opens "
 "the guide at what is under the pointer "
 "([below](#help-for-what-is-under-the-pointer))."
 msgstr ""
 
-#: src/how-to/application-window.md:99
+#: src/how-to/application-window.md:105
 msgid "Help for what is under the pointer"
 msgstr ""
 
-#: src/how-to/application-window.md:101
+#: src/how-to/application-window.md:107
 msgid ""
 "Point at something and press `F1`: the guide opens at the page about it. It "
 "answers for the most specific thing under the hand:"
 msgstr ""
 
-#: src/how-to/application-window.md:104
+#: src/how-to/application-window.md:110
 msgid ""
 "what the pointer rests on: a button of the command bar or a menu entry (the "
 "page of its command), a row of Properties (what that row means, in "
@@ -3416,27 +3428,27 @@ msgid ""
 "[Things on a page](../reference/window/things.md);"
 msgstr ""
 
-#: src/how-to/application-window.md:109
+#: src/how-to/application-window.md:115
 msgid ""
 "else what has the keys: the row of a list or of Properties the cursor is on;"
 msgstr ""
 
-#: src/how-to/application-window.md:110
+#: src/how-to/application-window.md:116
 msgid "else what is selected on the page;"
 msgstr ""
 
-#: src/how-to/application-window.md:111
+#: src/how-to/application-window.md:117
 msgid "else the active tool;"
 msgstr ""
 
-#: src/how-to/application-window.md:112
+#: src/how-to/application-window.md:118
 msgid ""
 "else the screen: an open dialog or wizard (those come first), Parts and its "
 "drawing, a station's view, the guide of the page's kind (a fluid, "
 "bus-topology or panel layout page), the project view or the start page."
 msgstr ""
 
-#: src/how-to/application-window.md:115
+#: src/how-to/application-window.md:121
 msgid ""
 "While the pointer rests on something, the status bar says what `F1` opens "
 "there, such as \"F1: Wires\", and a button's or a menu entry's tooltip ends "
@@ -3448,11 +3460,11 @@ msgid ""
 "the guide has one."
 msgstr ""
 
-#: src/how-to/application-window.md:121
+#: src/how-to/application-window.md:127
 msgid "Appearance"
 msgstr ""
 
-#: src/how-to/application-window.md:123
+#: src/how-to/application-window.md:129
 msgid ""
 "The **View** menu sets how the window looks and behaves: **Theme**, "
 "**Density**, **UI scale**, **Minimum text size**, **Reduce motion**, **Show "
@@ -3463,11 +3475,11 @@ msgid ""
 "draws. The settings are kept for the next start."
 msgstr ""
 
-#: src/how-to/application-window.md:129
+#: src/how-to/application-window.md:135
 msgid "Notifications"
 msgstr ""
 
-#: src/how-to/application-window.md:131
+#: src/how-to/application-window.md:137
 msgid ""
 "What a command did, such as \"Cable -1W1 made from 2 wires\", shows as a "
 "toast at the window's corner for a few seconds; a pointer resting on it "
@@ -3476,11 +3488,11 @@ msgid ""
 "session."
 msgstr ""
 
-#: src/how-to/application-window.md:135
+#: src/how-to/application-window.md:141
 msgid "Workspaces"
 msgstr ""
 
-#: src/how-to/application-window.md:137
+#: src/how-to/application-window.md:143
 msgid ""
 "The project view is a dock: drag the border between two panes to resize "
 "them, and drag a pane's title onto another pane to rearrange or tab it. The "
@@ -3495,11 +3507,11 @@ msgid ""
 "directory; the layout is saved a second after its last change."
 msgstr ""
 
-#: src/how-to/application-window.md:146
+#: src/how-to/application-window.md:152
 msgid "First-run setup"
 msgstr ""
 
-#: src/how-to/application-window.md:148
+#: src/how-to/application-window.md:154
 msgid ""
 "On the first start the application asks for the language and what you come "
 "from (EPLAN, QElectroTech, KiCad or other), says what it does with your data "
@@ -3510,11 +3522,11 @@ msgid ""
 "First-run setup** runs it again. Nothing in it makes a network connection."
 msgstr ""
 
-#: src/how-to/application-window.md:154
+#: src/how-to/application-window.md:160
 msgid "About"
 msgstr ""
 
-#: src/how-to/application-window.md:156
+#: src/how-to/application-window.md:162
 msgid ""
 "**Help, About ElektraWatt** shows the version, the page-view renderer, the "
 "privacy state, the licence, the engineering-verification disclaimer, the "
@@ -5566,10 +5578,38 @@ msgstr ""
 "dan zegt het venster waarom."
 
 #: src/how-to/panel-layout.md:73
+msgid "Accessories on a strip"
+msgstr ""
+
+#: src/how-to/panel-layout.md:75
+msgid ""
+"A strip's end brackets come from its rail, one at each end of a run of "
+"strips, so you never add one by hand. Their part is chosen on an **End "
+"bracket** row of the Terminal strips table (**Edit ▸ Strip editor**): type "
+"its number in the Part cell, or right-click the row and choose **Replace "
+"part…**. **Leave off** leaves them out for this strip, **Take again** counts "
+"them again. An end bracket of your own (made in Parts from **End bracket or "
+"accessory**) is chosen there too."
+msgstr ""
+
+#: src/how-to/panel-layout.md:81
+msgid ""
+"To add an end plate, a partition plate, a cover or a marker carrier, select "
+"the terminal it follows and choose **Edit ▸ Add accessory…**: the form asks "
+"**What**, **Part** (the parts known as that kind first) and **Where**. The "
+"piece stands after that terminal, makes the strip as much longer as it is "
+"wide (what stands after the strip on the rail moves along) and is counted in "
+"the parts list, the assembly list and the legend. Right-click its row to "
+"replace its part, move it past one terminal or take it off. A strip's "
+"**Accessories** row in Properties says what it carries; click it to see the "
+"rows."
+msgstr ""
+
+#: src/how-to/panel-layout.md:88
 msgid "Labels and the legend"
 msgstr "Labels en de legenda"
 
-#: src/how-to/panel-layout.md:75
+#: src/how-to/panel-layout.md:90
 msgid ""
 "The page's right-click menu (**Labels: Tags**, **Labels: Item numbers**, "
 "**Labels: Both**, **Labels: Tags or numbers**) and, with nothing selected, "
@@ -5592,7 +5632,7 @@ msgstr ""
 "uit elkaar, boven en onder de rij, met een lijn naar hun apparaat. Op de "
 "eigen layout van de kast laten de kenmerken de locatie van de kast weg."
 
-#: src/how-to/panel-layout.md:81
+#: src/how-to/panel-layout.md:96
 msgid ""
 "A layout without a legend gets one through **Add legend** in the page's "
 "right-click menu (also **Page ▸ Order ▸ Add legend**): in the free space "
@@ -5620,7 +5660,7 @@ msgstr ""
 "legendapagina kiest u als die van elke lijst: **Uitvoer ▸ Lijstkolommen…** "
 "op haar pagina."
 
-#: src/how-to/panel-layout.md:88
+#: src/how-to/panel-layout.md:103
 msgid ""
 "**Follow reference** (`F`) over a device, its tag or its balloon, or with "
 "the device selected, goes to its row on the legend page; a click on a row's "
@@ -5631,7 +5671,7 @@ msgstr ""
 "een klik op het kenmerk van een rij gaat terug naar het apparaat op de "
 "layout, ook in een geëxporteerde PDF."
 
-#: src/how-to/panel-layout.md:90
+#: src/how-to/panel-layout.md:105
 msgid ""
 "A label or balloon can be dragged on its own: one beside its device at once, "
 "one on its device once the device is selected (the label then shows a dashed "
@@ -5647,11 +5687,11 @@ msgstr ""
 "herstellen** in het rechtermuisknopmenu van de pagina zet elk label van de "
 "pagina terug."
 
-#: src/how-to/panel-layout.md:95
+#: src/how-to/panel-layout.md:110
 msgid "Move a cabinet to another location"
 msgstr "Een kast naar een andere locatie verplaatsen"
 
-#: src/how-to/panel-layout.md:97
+#: src/how-to/panel-layout.md:112
 msgid ""
 "Right-click the cabinet's location in Project structure, its layout page in "
 "Pages or the layout page itself, and choose **Move layout to another "
@@ -5667,7 +5707,7 @@ msgstr ""
 "**Naar** een locatie zonder eigen layout, of **Nieuwe locatie** en typ de "
 "code: de nieuwe locatie wordt naast de oude gemaakt."
 
-#: src/how-to/panel-layout.md:101
+#: src/how-to/panel-layout.md:116
 msgid ""
 "Before anything changes, the card lists the sections, pages and devices that "
 "move, and under **What prints otherwise** the pages whose title block prints "
@@ -5686,7 +5726,7 @@ msgstr ""
 "**Samenvoegen met…** op zijn rij verplaatst in plaats daarvan wat erin staat "
 "naar een andere locatie en verwijdert de locatie, na een kaart die dat zegt."
 
-#: src/how-to/panel-layout.md:106
+#: src/how-to/panel-layout.md:121
 msgid ""
 "To move only some devices, select them on the layout page and choose **Move "
 "to location…** in their right-click menu. Their placements stay; the check "
@@ -5697,7 +5737,7 @@ msgstr ""
 "rechtermuisknopmenu. Hun plaatsingen blijven; de controle noemt ze dan "
 "(Location mismatch) en biedt haar oplossingen aan."
 
-#: src/how-to/panel-layout.md:109
+#: src/how-to/panel-layout.md:124
 msgid ""
 "The tools are described one by one in the [tool "
 "reference](../reference/window/tools.md): Place device, Rail and Duct. The "
@@ -8605,10 +8645,26 @@ msgstr ""
 "als **hetzelfde**."
 
 #: src/how-to/own-parts.md:185
+msgid "A terminal of several levels"
+msgstr ""
+
+#: src/how-to/own-parts.md:187
+msgid ""
+"Start from **Terminal** and choose its **Levels** (1 to 3). The Levels grid "
+"shows a row per level with its deck and its clamps, a on side 1 and b on "
+"side 2: you type no clamp names. On the strip the levels are numbered on: a "
+"block of three is 1, 2, 3, the next 4, 5, 6, and a wire end prints the level "
+"and the clamp, such as -X1:2/a. The end plate and the end bracket a terminal "
+"comes with go under **Comes with**; an end plate, a cover or an end bracket "
+"of your own starts from **End bracket or accessory**, and you choose it on "
+"the strip's rows in the Terminal strips table."
+msgstr ""
+
+#: src/how-to/own-parts.md:193
 msgid "A device that is a box with pins"
 msgstr "Een apparaat dat een blok met pennen is"
 
-#: src/how-to/own-parts.md:187
+#: src/how-to/own-parts.md:195
 msgid ""
 "A circuit protector, a power supply, a drive: a device the program has no "
 "symbol for is drawn as a box with its pins on the edges. The part says which "
@@ -8619,7 +8675,7 @@ msgstr ""
 "zijn pennen op de randen. Het artikel zegt welke pennen het heeft en waar ze "
 "staan."
 
-#: src/how-to/own-parts.md:190
+#: src/how-to/own-parts.md:198
 msgid ""
 "Under **On the schematic**, **Pins** lists the part's pins, each with its "
 "name and the potential it carries. **Add pin** adds one, the cross at a "
@@ -8635,7 +8691,7 @@ msgstr ""
 "getekend, neemt de aansluitingen van dat symbool: de groep noemt ze en zegt "
 "dat."
 
-#: src/how-to/own-parts.md:194
+#: src/how-to/own-parts.md:202
 msgid ""
 "Choose **Arrange…**. The box opens as the drawing of Parts: drag each pin "
 "along its edge or onto another edge, drag the box's edges to size it, choose "
@@ -8648,7 +8704,7 @@ msgstr ""
 "artikel ([Het blok van een "
 "artikel](../reference/symbol-editor.md#the-box-of-a-part))."
 
-#: src/how-to/own-parts.md:197
+#: src/how-to/own-parts.md:205
 msgid ""
 "**Draw ▸ Place ▸ Device from part…** then places the part's box with one "
 "click, laid out as you drew it. On the page the box's edges and pins can "
@@ -8671,7 +8727,7 @@ msgstr ""
 "pennamen van de boven- en onderzijde staan een kwartslag gedraaid, van onder "
 "naar boven te lezen; die van de linker- en rechterzijde staan horizontaal."
 
-#: src/how-to/own-parts.md:203
+#: src/how-to/own-parts.md:211
 msgid ""
 "To change the box of a device already drawn, choose **Arrange its box…** in "
 "its menu. Where boxes of the part are drawn already, Save asks first and "
@@ -8682,11 +8738,11 @@ msgstr ""
 "zijn, vraagt Opslaan het eerst en noemt het elk blok dat het opnieuw tekent, "
 "en **Opslaan en wijzigen** tekent ze opnieuw."
 
-#: src/how-to/own-parts.md:206
+#: src/how-to/own-parts.md:214
 msgid "A part drawn with your own symbol"
 msgstr "Een artikel getekend met uw eigen symbool"
 
-#: src/how-to/own-parts.md:208
+#: src/how-to/own-parts.md:216
 msgid ""
 "A piece's **Symbol** cell, under **On the schematic ▸ Drawn as**, offers the "
 "symbols of what the piece is; **Draw a new symbol…** draws one for it, its "
@@ -8705,7 +8761,7 @@ msgstr ""
 "**Nieuw artikel dat ermee getekend wordt…** aan onder zijn naam ([Een "
 "symbool tekenen](../reference/symbol-editor.md))."
 
-#: src/how-to/own-parts.md:213
+#: src/how-to/own-parts.md:221
 msgid ""
 "The PLC exchange with PLC software exports the stations of a configuration "
 "project; a switch or a device without a PLC section is not in the exported "

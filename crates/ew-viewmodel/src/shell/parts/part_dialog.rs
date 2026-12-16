@@ -1094,7 +1094,11 @@ impl Area<State> {
                 .map(|(_, tag)| crate::preview::PreviewNotice::line(ew_api::Text::bare(tag.as_str())))
                 .collect();
             self.dialog = None;
-            let origin = crate::shell::CardOrigin::Bulk { rows, lead: None };
+            let origin = crate::shell::CardOrigin::Bulk {
+                rows,
+                lead: None,
+                made: None,
+            };
             return self.preview_host_card_as(&cmd, key!("reason-accessory-replace"), origin);
         }
         // The device a part is added to, with the numbers of its added parts before: the new one is the number that
