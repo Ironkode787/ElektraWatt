@@ -1158,6 +1158,21 @@ pub static STARTS: &[Start] = &[
         ),
         &[("kind", "tube"), ("unit", "m")],
     ),
+    // A fitting a tube's end takes in a port: an accessory with its pneumatic section, whose Pneumatics group asks its
+    // thread, the tube it takes and its form (doc 11 §2.4 rule 8).
+    Start {
+        section: Some(StartSection::Fluid),
+        ..start(
+            "fitting",
+            card(
+                StartGroup::Fluid,
+                key!("part-start-fitting"),
+                key!("part-start-fitting-line"),
+                "plug-connected",
+            ),
+            &[("kind", "accessory")],
+        )
+    },
     Start {
         section: Some(StartSection::Fluid),
         pieces: true,

@@ -1109,6 +1109,8 @@ part-start-valve = Valve
 part-start-valve-line = Its ports and its coil.
 part-start-tube = Tube
 part-start-tube-line = Its diameters and its pressure.
+part-start-fitting = Fitting
+part-start-fitting-line = The thread it screws into and the tube it takes.
 part-start-fluid = Other pneumatic device
 part-start-fluid-line = A cylinder, an air service unit: drawn with a symbol.
 # The label file's export profile in a line (doc 13-package §7.3): its form, then its headings.

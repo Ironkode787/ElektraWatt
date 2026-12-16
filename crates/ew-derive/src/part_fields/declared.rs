@@ -101,6 +101,13 @@ const FLUID: &[Reader] = &[r(Ft::Fluid, Printed, key!("part-says-fluid"))];
 const POSITIONS: &[Reader] = &[r(Ft::Fluid, Printed, key!("part-says-positions"))];
 const TUBE: &[Reader] = &[r(Ft::TubeFit, Skipped, key!("part-says-tube"))];
 const TUBE_DATA: &[Reader] = &[r(Ft::TubeFit, Printed, key!("part-says-tube-data"))];
+// A tube's order increment: the cut list's order row rounds the part's total up to it, else prints the total.
+const ORDER_STEP: &[Reader] = &[r(Ft::PartsList, Printed, key!("part-says-order-increment"))];
+// A fitting's thread and tube size: the check of a tube's end against its fitting compares them, and Propose fittings…
+// offers the fittings that name both (doc 11 §2.4 rule 8).
+const FITTING: &[Reader] = &[r(Ft::TubeFit, Skipped, key!("part-says-fitting"))];
+// Absent: straight, never a lack.
+const FITTING_FORM: &[Reader] = &[r(Ft::TubeFit, Printed, key!("part-says-fitting-form"))];
 const PLC: &[Reader] = &[r(Ft::Plc, Printed, key!("part-says-plc"))];
 /// The output load check reads the ratings of a PLC module or station, not of every device.
 const RATINGS: &[Reader] = &[r_on(Ft::OutputLoad, Skipped, key!("part-says-ratings"), Has::Plc)];
@@ -1038,19 +1045,28 @@ pub static PART_FIELDS: &[PartField] = &[
         Shown,
         FLUID,
     ),
-    stored(
+    f(
         "sections.fluid.fitting.port_thread",
         key!("part-field-fluid-fitting-thread"),
         G::Valve,
-        Has::Fluid,
-        NOT_READ,
+        Has::Fitting,
+        Field,
+        FITTING,
     ),
-    stored(
+    size(
         "sections.fluid.fitting.tube_od",
         key!("part-field-fluid-fitting-tube"),
         G::Valve,
-        Has::Fluid,
-        NOT_READ,
+        Has::Fitting,
+        FITTING,
+    ),
+    f(
+        "sections.fluid.fitting.form",
+        key!("part-field-fluid-fitting-form"),
+        G::Valve,
+        Has::Fitting,
+        Field,
+        FITTING_FORM,
     ),
     // Cylinder: a drawn pneumatic part's group, shown where the part is a cylinder (doc 11 §2.6 rule 4).
     size(
@@ -1131,6 +1147,14 @@ pub static PART_FIELDS: &[PartField] = &[
         TUBE_KIND,
         TUBE_DATA,
     ),
+    size(
+        "sections.fluid.tube.order_increment",
+        key!("part-field-tube-order-increment"),
+        G::Tube,
+        TUBE_KIND,
+        ORDER_STEP,
+    )
+    .refused(key!("part-refused-order-increment")),
     f(
         "sections.fluid.tube.t_range.min",
         key!("part-field-tube-t-min"),

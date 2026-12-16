@@ -1083,6 +1083,8 @@ part-start-valve = Ventiel
 part-start-valve-line = Zijn poorten en zijn spoel.
 part-start-tube = Slang
 part-start-tube-line = Zijn diameters en zijn druk.
+part-start-fitting = Koppeling
+part-start-fitting-line = De schroefdraad waarin zij draait en de slang die zij neemt.
 part-start-fluid = Ander pneumatisch apparaat
 part-start-fluid-line = Een cilinder, een luchtbehandelingseenheid: getekend met een symbool.
 # The label file's export profile in a line (doc 13-package §7.3): its form, then its headings.

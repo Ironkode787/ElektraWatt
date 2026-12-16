@@ -171,6 +171,9 @@ pub enum Has {
     FluidDrawn,
     /// A part with solenoids in its pneumatic section: a solenoid valve.
     Solenoids,
+    /// A fitting, which a tube's end takes in a port (doc 11 §2.4 rule 8): an accessory with a pneumatic section, or a
+    /// part that holds a fitting's data.
+    Fitting,
     /// A part with a PLC section: a module or a station.
     Plc,
 }
@@ -220,6 +223,10 @@ impl Has {
             Has::Fluid => p.sections.fluid.is_some(),
             Has::FluidDrawn => Has::Drawn.holds(p) && Has::Fluid.holds(p),
             Has::Solenoids => p.sections.fluid.as_ref().is_some_and(|f| !f.solenoids.is_empty()),
+            Has::Fitting => {
+                p.sections.fluid.as_ref().is_some_and(|f| f.fitting.is_some())
+                    || (p.kind == K::Accessory && Has::Fluid.holds(p))
+            }
             Has::Plc => p.sections.plc.is_some(),
         }
     }
@@ -443,6 +450,9 @@ pub struct PartField {
     /// The unit its number is given in, as printed (`mm²`, `V`), where its type does not say it (a length is in mm, a
     /// cross-section in mm²); `None` for a field that is no measure.
     pub unit: Option<&'static str>,
+    /// The sentence, by key, that refuses a value [`Limit::AboveZero`] does not allow, where the field has one of its
+    /// own (a tube's order increment, doc 11 §2.4); `None`: the one every size is refused with.
+    pub refusal: Option<&'static str>,
 }
 
 impl PartField {
@@ -450,6 +460,14 @@ impl PartField {
     const fn unit(self, unit: &'static str) -> PartField {
         PartField {
             unit: Some(unit),
+            ..self
+        }
+    }
+
+    /// The field, a value it does not allow refused with the sentence `key` ([`PartField::refusal`]).
+    const fn refused(self, key: &'static str) -> PartField {
+        PartField {
+            refusal: Some(key),
             ..self
         }
     }
@@ -573,6 +591,7 @@ const fn f(
         limit: Limit::None,
         readers,
         unit: None,
+        refusal: None,
     }
 }
 
@@ -593,6 +612,7 @@ const fn size(
         limit: Limit::AboveZero,
         readers,
         unit: None,
+        refusal: None,
     }
 }
 
@@ -613,6 +633,7 @@ const fn stored(
         limit: Limit::None,
         readers: &[],
         unit: None,
+        refusal: None,
     }
 }
 
@@ -780,6 +801,7 @@ impl Has {
             Has::Drawn | Has::FluidDrawn => key!("part-not-here-drawn"),
             Has::Fluid => key!("part-not-here-fluid"),
             Has::Solenoids => key!("part-not-here-solenoids"),
+            Has::Fitting => key!("part-not-here-fitting"),
             Has::Plc => key!("part-not-here-plc"),
         }
     }

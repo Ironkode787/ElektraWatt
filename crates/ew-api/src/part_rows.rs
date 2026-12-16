@@ -1328,13 +1328,15 @@ fn above_zero(path: &str) -> bool {
     ew_derive::part_fields::field(path).is_some_and(|f| f.limit == Limit::AboveZero)
 }
 
-/// The refusal at `at` of a length of 0 or less typed for field `f`, which is above zero: it is a length, too small,
-/// said with the field's word ("For piston diameter, give a length larger than 0 mm, such as 32.").
+/// The refusal at `at` of a length of 0 or less typed for field `f`, which is above zero: the field's own sentence
+/// ([`PartField::refusal`]), else it is a length, too small, said with the field's word ("For piston diameter, give a
+/// length larger than 0 mm, such as 32.").
 pub(crate) fn not_above_zero(at: &str, f: &PartField) -> DraftMessage {
-    said(
-        at,
-        text!("error-part-above-zero", ew_derive::part_fields::word_in(f.word)),
-    )
+    let text = match f.refusal {
+        Some(key) => ew_derive::part_fields::word(key),
+        None => text!("error-part-above-zero", ew_derive::part_fields::word_in(f.word)),
+    };
+    said(at, text)
 }
 
 #[cfg(test)]
