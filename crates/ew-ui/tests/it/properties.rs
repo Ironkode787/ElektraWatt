@@ -603,6 +603,31 @@ fn property_rows_are_left_aligned_with_one_word_chips() {
     );
 }
 
+/// A row whose link stands for its value, a strip's Accessories ("2 end brackets · 1 end plate", doc 16 §5.2), paints
+/// the link alone: the dash of a value not set stood before it.
+#[test]
+fn a_link_that_stands_for_its_value_has_no_dash_before_it() {
+    let tmp = Tmp::new();
+    let mut h = support::on_sample(&tmp, "102");
+    h.set_size(egui::Vec2::new(1920.0, 1080.0));
+    dispatch(&mut h, "select.set", json!({"refs": ["tag:-X1021"]}));
+    settle(&mut h);
+    let row = h
+        .get_all_by_role(egui::Role::Group)
+        .find(|n| n.accesskit_node().label().as_deref() == Some("Accessories"))
+        .expect("the Accessories row")
+        .rect();
+    let texts: Vec<String> = (painted_texts(&h).into_iter())
+        .filter(|(_, p)| row.contains(*p))
+        .map(|(t, _)| t)
+        .collect();
+    assert!(
+        texts.iter().any(|t| t.ends_with("1 end plate")),
+        "the link: {texts:?}"
+    );
+    assert!(!texts.iter().any(|t| t == "—"), "{texts:?}");
+}
+
 /// The header's "N Warnings" chip is a button: a click opens Messages filtered to the record by
 /// its title, through the existing `messages.show` and `navigator.filter`.
 #[test]

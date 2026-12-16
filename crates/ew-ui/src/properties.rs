@@ -1270,8 +1270,9 @@ impl PropertiesPane {
             format.underline = crate::theme::stroke(t.border_width, t.accent);
             child.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
         }
-        // Where the label has run across the cell, the empty value's dash would overlap it.
-        let painted = if p.label_across {
+        // Where the label has run across the cell, the empty value's dash would overlap it. Where the row's link stands
+        // for its empty value (a strip's Accessories, "2 end brackets · 1 end plate"), the dash would say it is not set.
+        let painted = if p.label_across || (value.is_empty() && !header && row.link.is_some()) {
             String::new()
         } else {
             shown.clone()
