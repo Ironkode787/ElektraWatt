@@ -831,7 +831,12 @@ fn take_off_is_refused_in_words_at_its_place() {
     for (step, at, key) in cases {
         match e.execute(&step) {
             Err(CmdError::InvalidParams { path, text, .. }) => {
-                assert_eq!((path.as_str(), text.key()), (at, key), "{}", text.english());
+                let said = text.english();
+                assert_eq!((path.as_str(), text.key()), (at, key), "{said}");
+                assert!(
+                    key != "refusal-assign-take-off-device" || said.contains("only from a device"),
+                    "{said}"
+                );
             }
             other => panic!("{key}: refused, not {other:?}"),
         }

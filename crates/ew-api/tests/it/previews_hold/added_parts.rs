@@ -346,6 +346,12 @@ fn a_device_that_carries_a_block_twice_is_one_device() {
         ["replace-added-held-drawn"],
         "no other device keeps it"
     );
+    // The Dutch line takes no article before the contact's word: "Het spoel" read wrong.
+    let dutch = ew_api::catalogue().text_or_english(&row.held[0], "nl-NL");
+    assert!(
+        dutch.starts_with("Op ") && !dutch.to_lowercase().contains("het "),
+        "{dutch}"
+    );
     verdict(vec![audit_replace_with(
         &mut s,
         "a device that carries the block twice",

@@ -389,8 +389,8 @@ replace-added-named = { $p0 } noemt het onder Hoort erbij.
 replace-added-unnamed = Het is met de hand toegevoegd, en ook { $p0 } noemt het niet: kijk of het past.
 replace-added-came-with = { $p0 } noemt het onder Hoort erbij, { $p1 } niet.
 replace-added-came-with-check = { $p0 } noemt het onder Hoort erbij, { $p1 } niet: kijk of het past.
-replace-added-held-drawn = Het { $p1 } van { $p0 } staat op { $p2 }. Verwijder eerst dat symbool.
-replace-added-held-wired = Op het { $p1 } van { $p0 } zit { $p2 }. Haal dat er eerst af.
+replace-added-held-drawn = Op { $p2 } staat { $p1 } van { $p0 }. Verwijder eerst dat symbool.
+replace-added-held-wired = Op { $p1 } van { $p0 } zit { $p2 }. Haal dat er eerst af.
 replace-added-held-more = { $count ->
         [one] Nog 1 apparaat houdt het, omdat een functie ervan daar getekend of bedraad is.
        *[many] Nog { $n } apparaten houden het, omdat een functie ervan daar getekend of bedraad is.
