@@ -433,16 +433,22 @@ impl Session {
         let rewired = (after.connections().iter())
             .filter(|(id, c)| q.connections().get(*id).is_some_and(|b| b != *c))
             .count();
-        let lead = lead_sentence(&LeadCounts {
-            devices: devices.len(),
-            part: self.offer_part(pick).map(|p| p.part_number.as_str().to_owned()).unwrap_or_default(),
-            taken: added.iter().map(|r| r.taken.len()).sum(),
-            wires: rewired,
-            stale: stale.len(),
-            moved: moves.len(),
-            leaving: gone.len(),
-            rows: bom.0.len() + bom.1.len() + bom.2.len(),
-        }, (devices.len() == 1).then(|| ew_derive::short_tag(&q, first)));
+        let lead = lead_sentence(
+            &LeadCounts {
+                devices: devices.len(),
+                part: self
+                    .offer_part(pick)
+                    .map(|p| p.part_number.as_str().to_owned())
+                    .unwrap_or_default(),
+                taken: added.iter().map(|r| r.taken.len()).sum(),
+                wires: rewired,
+                stale: stale.len(),
+                moved: moves.len(),
+                leaving: gone.len(),
+                rows: bom.0.len() + bom.1.len() + bom.2.len(),
+            },
+            (devices.len() == 1).then(|| ew_derive::short_tag(&q, first)),
+        );
         Some(ReplacePlan {
             command,
             values,
@@ -657,7 +663,10 @@ impl Session {
                     continue;
                 };
                 let named_by = old.filter(|_| names(old_part.as_ref(), u.part.copy));
-                match groups.iter_mut().find(|(r, by, _)| r.copy == u.part.copy && *by == named_by) {
+                match groups
+                    .iter_mut()
+                    .find(|(r, by, _)| r.copy == u.part.copy && *by == named_by)
+                {
                     Some((.., uses)) => uses.push((*d, n)),
                     None => groups.push((u.part.clone(), named_by, vec![(*d, n)])),
                 }
@@ -825,7 +834,11 @@ fn lead_sentence(c: &LeadCounts, tag: Option<String>) -> crate::Text {
 /// What a change of the parts the `devices` use leaves of their added parts (doc 07 §5.4): each added part that a
 /// device's own part names under Goes with it before the change and no longer after, with how many devices carry it.
 /// The change takes none off (Replace part… on a device does), so Save's question and the update card say they stay.
-pub(crate) fn added_kept(before: &ew_derive::Q, after: &ew_derive::Q, devices: &[Id<Device>]) -> Vec<crate::Text> {
+pub(crate) fn added_kept(
+    before: &ew_derive::Q,
+    after: &ew_derive::Q,
+    devices: &[Id<Device>],
+) -> Vec<crate::Text> {
     let names = |q: &ew_derive::Q, copy: Id<ew_schema::Part>| -> Vec<Id<ew_schema::Part>> {
         (q.parts().get(copy).iter())
             .flat_map(|p| p.item.accessories.iter())
@@ -839,13 +852,22 @@ pub(crate) fn added_kept(before: &ew_derive::Q, after: &ew_derive::Q, devices: &
             continue;
         };
         let own = |x: &Device| x.parts.iter().find(|u| u.added.is_none()).map(|u| u.part.copy);
-        let (Some(old), Some(new)) = (own(&was), own(&now)) else {
+        let (Some(old), Some(new)) = (own(was), own(now)) else {
             continue;
         };
         let still = names(after, new);
-        let dropped: Vec<Id<ew_schema::Part>> = (names(before, old).into_iter()).filter(|c| !still.contains(c)).collect();
-        for block in now.parts.iter().filter(|u| u.added.is_some() && dropped.contains(&u.part.copy)) {
-            match kept.iter_mut().find(|(b, by, _)| b.copy == block.part.copy && *by == new) {
+        let dropped: Vec<Id<ew_schema::Part>> = (names(before, old).into_iter())
+            .filter(|c| !still.contains(c))
+            .collect();
+        for block in now
+            .parts
+            .iter()
+            .filter(|u| u.added.is_some() && dropped.contains(&u.part.copy))
+        {
+            match kept
+                .iter_mut()
+                .find(|(b, by, _)| b.copy == block.part.copy && *by == new)
+            {
                 Some((.., on)) if on.contains(d) => {}
                 Some((.., on)) => on.push(*d),
                 None => kept.push((block.part.clone(), new, vec![*d])),
@@ -854,7 +876,11 @@ pub(crate) fn added_kept(before: &ew_derive::Q, after: &ew_derive::Q, devices: &
     }
     (kept.into_iter())
         .map(|(block, by, on)| {
-            let part = after.parts().get(by).map(|p| p.item.part_number.as_str().to_owned()).unwrap_or_default();
+            let part = after
+                .parts()
+                .get(by)
+                .map(|p| p.item.part_number.as_str().to_owned())
+                .unwrap_or_default();
             crate::package::counted(key!("part-added-kept"), on.len())
                 .with("block", ew_derive::printed_number(after, &block))
                 .with("part", part)
@@ -1019,7 +1045,11 @@ fn added_part_of(q: &ew_derive::Q, p: &Placement) -> Option<String> {
 
 /// The placements of the `devices` themselves that a change from `before` to `after` takes away, each
 /// with whether it stood for an added part (`true`) or for the device's own place: what [`layout_changes`] words.
-fn gone_placements(before: &ew_derive::Q, after: &ew_derive::Q, devices: &[ew_ids::Uuid]) -> Vec<(Id<Placement>, bool)> {
+fn gone_placements(
+    before: &ew_derive::Q,
+    after: &ew_derive::Q,
+    devices: &[ew_ids::Uuid],
+) -> Vec<(Id<Placement>, bool)> {
     let now = after.table::<Placement>();
     (before.table::<Placement>().iter())
         .filter(|(id, p)| now.get(*id).is_none() && devices.contains(&p.device.as_uuid()))

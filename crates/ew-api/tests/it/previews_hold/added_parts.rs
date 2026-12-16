@@ -355,7 +355,11 @@ fn devices_of_different_parts_ask_about_their_blocks_apart() {
     let kept: Vec<bool> = (k[..2].iter())
         .map(|d| uses(&s, *d).iter().any(|(c, _)| *c == aux))
         .collect();
-    assert_eq!(kept, [false, true], "the first loses its block, the second keeps it");
+    assert_eq!(
+        kept,
+        [false, true],
+        "the first loses its block, the second keeps it"
+    );
     verdict(vec![audit]);
 }
 
@@ -381,9 +385,7 @@ fn a_block_placed_by_itself_goes_with_the_block() {
         item: breaker.item_id.as_uuid(),
     };
     let chosen = BTreeMap::from([((own, None), true)]);
-    let plan = s
-        .replace_plan(&target, &pick, false, &chosen)
-        .expect("a plan");
+    let plan = s.replace_plan(&target, &pick, false, &chosen).expect("a plan");
     let keys: Vec<&str> = plan.layout.iter().map(ew_api::Text::key).collect();
     assert!(plan.leaving.is_empty(), "-102F1 keeps its place: {keys:?}");
     assert!(keys.contains(&"replace-block-leaves-rail"), "{keys:?}");
@@ -410,8 +412,10 @@ fn an_update_that_no_longer_names_a_block_says_the_blocks_stay() {
         .collect();
     assert_eq!(
         said,
-        ["Added parts already on devices stay as they are: 3 devices carry OWN-AUX-11, which OWN-CON-A no longer \
-          names. Replace part… on a device takes one off."]
+        [
+            "Added parts already on devices stay as they are: 3 devices carry OWN-AUX-11, which OWN-CON-A no longer \
+          names. Replace part… on a device takes one off."
+        ]
     );
     let preview = s.preview(&plan.command).expect("the update previews");
     s.commit(preview).expect("the update commits");

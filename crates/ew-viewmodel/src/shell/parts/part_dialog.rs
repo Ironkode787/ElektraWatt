@@ -25,7 +25,7 @@ use ew_api::{
 use serde_json::{Map, Value};
 
 use crate::key;
-use crate::shell::part_chooser::{PartChooser, PlanStamp, Planned};
+use crate::shell::part_chooser::PartChooser;
 use crate::shell::parts_place_state::{BusPart, declared_text, declared_word, field_label};
 use crate::shell::refusals::api_refusal;
 use crate::shell::whole::Area;
@@ -105,6 +105,31 @@ fn list_lines(
     .into_iter()
     .chain(lengths.map(strings::render))
     .collect()
+}
+
+/// What choosing the dialog's active row changes (doc 07 §5.11): planned once from all it reads and kept while that
+/// stands, so that the right side shows and Apply commits the one plan.
+pub(in crate::shell::parts) struct Planned {
+    /// What it was planned from.
+    stamp: PlanStamp,
+    /// The plan Apply commits; `None` where the choice is not a replacement planned so (a strip's part, a part added,
+    /// one the command refuses).
+    plan: Option<std::sync::Arc<ew_api::part_replace::ReplacePlan>>,
+    /// What the right side shows, worded from the plan in the window's language.
+    words: Option<ReplaceWords>,
+}
+
+/// Everything a plan of the dialog reads: the row and its offer, the devices, the right side's choices, the project's
+/// session and revision, and the language its words are in.
+#[derive(PartialEq)]
+struct PlanStamp {
+    row: usize,
+    offer: PartOffer,
+    target: PartTarget,
+    take_off: std::collections::BTreeMap<ew_api::part_replace::AddedKey, bool>,
+    unplace: bool,
+    project: Option<(u64, u64)>,
+    language: &'static str,
 }
 
 /// What choosing a row changes: the plan Apply commits, where the choice is a replacement planned so, and its words.
@@ -275,10 +300,13 @@ impl Area<State> {
     /// that chooses for no devices, or a choice that cannot be planned; a choice the command refuses that the list greys
     /// with its reason (a part the device has as its own already) says only that.
     pub fn part_replace_words(&self, i: usize) -> Option<ReplaceWords> {
-        let planned = self.part_chooser()?.planned.as_ref()?;
+        self.part_chooser()?;
+        let planned = self.state().part_plan.as_ref()?;
         // Never words of another language or of the project as it was: the next action plans anew.
         let project = (self.project.as_ref()).map(|p| (p.epoch, p.session.world().rev.0));
-        let fresh = planned.stamp.row == i && planned.stamp.language == strings::locale() && planned.stamp.project == project;
+        let fresh = planned.stamp.row == i
+            && planned.stamp.language == strings::locale()
+            && planned.stamp.project == project;
         fresh.then(|| planned.words.clone()).flatten()
     }
 
@@ -287,6 +315,7 @@ impl Area<State> {
     /// and Apply commits it ([`Self::act_part_pick`]).
     pub(in crate::shell) fn sync_part_plan(&mut self) {
         let Some(c) = self.part_chooser() else {
+            self.state_mut().part_plan = None;
             return;
         };
         let stamp = c.cursor.and_then(|row| {
@@ -300,7 +329,7 @@ impl Area<State> {
                 language: strings::locale(),
             })
         });
-        if c.planned.as_ref().map(|p| &p.stamp) == stamp.as_ref() {
+        if self.state().part_plan.as_ref().map(|p| &p.stamp) == stamp.as_ref() {
             return;
         }
         let planned = stamp.map(|stamp| {
@@ -311,9 +340,7 @@ impl Area<State> {
                 words,
             }
         });
-        if let Some(Dialog::Parts(PartsDialog::PartChoose(c))) = &mut self.dialog {
-            c.planned = planned;
-        }
+        self.state_mut().part_plan = planned;
     }
 
     /// What choosing offer `i` would change: the plan Apply commits, where the choice is a replacement planned so, and
@@ -327,35 +354,41 @@ impl Area<State> {
         if let PartTarget::Choice { strip, .. } | PartTarget::AccessoryPart { strip, .. } = &c.target {
             let plan = session.part_pick_command(&c.target, &offer.pick).ok();
             let plan = plan.and_then(|cmd| session.layout_plan(&cmd, &[*strip]))?;
-            return Some((None, Some(ReplaceWords {
-                lead: None,
-                stands: (true, strings::text(key!("part-replace-stands-strip")).to_owned()),
-                values: Vec::new(),
-                drawing: None,
-                added: Vec::new(),
-                layout: follow_lines(&plan.layout, &plan.rail),
-                crowded: false,
-                wires: plan.ways().iter().map(strings::render).collect(),
-                lists: list_lines(&plan.bom, plan.lengths().as_ref()),
-                add_instead: None,
-                follows: true,
-            })));
+            return Some((
+                None,
+                Some(ReplaceWords {
+                    lead: None,
+                    stands: (true, strings::text(key!("part-replace-stands-strip")).to_owned()),
+                    values: Vec::new(),
+                    drawing: None,
+                    added: Vec::new(),
+                    layout: follow_lines(&plan.layout, &plan.rail),
+                    crowded: false,
+                    wires: plan.ways().iter().map(strings::render).collect(),
+                    lists: list_lines(&plan.bom, plan.lengths().as_ref()),
+                    add_instead: None,
+                    follows: true,
+                }),
+            ));
         }
         let Some(plan) = session.replace_plan(&c.target, &offer.pick, c.unplace, &c.take_off) else {
             let said = c.cannot_stand(i)?;
-            return Some((None, Some(ReplaceWords {
-                lead: None,
-                stands: (false, said),
-                values: Vec::new(),
-                drawing: None,
-                added: Vec::new(),
-                layout: Vec::new(),
-                crowded: false,
-                wires: Vec::new(),
-                lists: Vec::new(),
-                add_instead: None,
-                follows: false,
-            })));
+            return Some((
+                None,
+                Some(ReplaceWords {
+                    lead: None,
+                    stands: (false, said),
+                    values: Vec::new(),
+                    drawing: None,
+                    added: Vec::new(),
+                    layout: Vec::new(),
+                    crowded: false,
+                    wires: Vec::new(),
+                    lists: Vec::new(),
+                    add_instead: None,
+                    follows: false,
+                }),
+            ));
         };
         let tag = c.tag.clone().unwrap_or_default();
         // Adding (Add part…): what the device keeps and what the part brings, said in the place of whether it stands.
@@ -957,7 +990,6 @@ impl Area<State> {
             naming: false,
             unplace: false,
             take_off: Default::default(),
-            planned: None,
             replacing: t.replacing,
             another: in_use.is_some(),
             standing: 0,
@@ -993,9 +1025,11 @@ impl Area<State> {
                         let PartTarget::Devices { devices, .. } = &c.target else {
                             return None;
                         };
-                        let used = |id: &Uuid| (session.part_users(*id).iter()).any(|(d, _)| devices.contains(d));
-                        (part.trim().parse::<Uuid>().ok().filter(used))
-                            .or_else(|| (devices.iter()).find_map(|d| session.device_copy_numbered(*d, part.trim())))
+                        let used =
+                            |id: &Uuid| (session.part_users(*id).iter()).any(|(d, _)| devices.contains(d));
+                        (part.trim().parse::<Uuid>().ok().filter(used)).or_else(|| {
+                            (devices.iter()).find_map(|d| session.device_copy_numbered(*d, part.trim()))
+                        })
                     })
                 };
                 let key = match row.split_once('/') {
@@ -1018,7 +1052,11 @@ impl Area<State> {
         }
         // The active row (1-based), as the window moves it: what follows is planned for it.
         if let Some(v) = p.get("row") {
-            match v.as_u64().and_then(|i| usize::try_from(i).ok()).filter(|i| (1..=c.offers.len()).contains(i)) {
+            match v
+                .as_u64()
+                .and_then(|i| usize::try_from(i).ok())
+                .filter(|i| (1..=c.offers.len()).contains(i))
+            {
                 Some(i) => c.cursor = Some(i - 1),
                 None => return failed(key!("error-bad-param"), &["row"]),
             }
@@ -1321,7 +1359,7 @@ impl Area<State> {
             c.cursor = Some(row);
         }
         self.sync_part_plan();
-        self.part_chooser()?.planned.as_ref()?.plan.clone()
+        self.state().part_plan.as_ref()?.plan.clone()
     }
 
     /// `part.placeholder {description?}` (Type not known yet… in the part dialog, doc 07 §3.3; also in the command search

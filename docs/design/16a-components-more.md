@@ -381,7 +381,7 @@ The place for parts and symbols ([07](07-place.md) §5) is built from the compon
   differ reads "mixed" in italics in `color.text.disabled`, which typing replaces.
 - **A picture box**: the card of a picture beside the sheet, 222 px high at 1920 × 1080 (300 px at 2560 × 1440)
   whatever it shows: the picture, or one sentence in `type.small`, `color.text.secondary`, centred in it.
-- **The part dialog** ([07](07-place.md) §5.11): a dialog of §6.12, 1,320 × 800 px at 1920 × 1080 and never wider
+- **The part dialog** ([07](07-choose-part.md) §5.11): a dialog of §6.12, 1,320 × 800 px at 1920 × 1080 and never wider
   than the window less `space.7`. Its list is a table of §6.7 with rows of 34 px (Part number in SemiBold, Maker,
   Description, Data, Width right-aligned with tabular digits, where it lives in `type.small`); the row at the
   cursor has the Selected state; a part that cannot stand there is in `color.text.disabled` with its reason under

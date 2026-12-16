@@ -8,7 +8,6 @@
 use crate::key;
 use crate::strings;
 use ew_api::output::Uuid;
-use crate::shell::parts::part_dialog::ReplaceWords;
 use ew_api::part_replace::AddedKey;
 use ew_api::{AssignMode, Fit, PartOffer, PartOfferQuery, PartPick, PartTarget};
 
@@ -53,42 +52,6 @@ pub struct PartChooser {
     /// The line under each offer that lacks a value the part in use gives ([`ew_api::Session::offer_note`]), in the
     /// offers' order, worded where it is shown ([`Self::note`]).
     pub notes: Vec<Option<ew_api::Text>>,
-    /// What choosing the active row changes ([`Planned`]), made anew at the end of every action where anything it
-    /// reads has changed; `None` while no row is active.
-    pub planned: Option<Planned>,
-}
-
-/// What choosing the dialog's active row changes (doc 07 §5.11): planned once from all it reads and kept while that
-/// stands, so that the right side shows and Apply commits the one plan.
-#[derive(Clone, Debug)]
-pub struct Planned {
-    /// What it was planned from.
-    pub(crate) stamp: PlanStamp,
-    /// The plan Apply commits; `None` where the choice is not a replacement planned so (a strip's part, a part added,
-    /// one the command refuses).
-    pub(crate) plan: Option<std::sync::Arc<ew_api::part_replace::ReplacePlan>>,
-    /// What the right side shows, worded from the plan in the window's language.
-    pub(crate) words: Option<ReplaceWords>,
-}
-
-impl PartialEq for Planned {
-    /// Two plans of the same stamp are the same plan.
-    fn eq(&self, other: &Self) -> bool {
-        self.stamp == other.stamp
-    }
-}
-
-/// Everything a plan of the dialog reads: the row and its offer, the devices, the right side's choices, the project's
-/// session and revision, and the language its words are in.
-#[derive(Clone, PartialEq, Debug)]
-pub(crate) struct PlanStamp {
-    pub(crate) row: usize,
-    pub(crate) offer: PartOffer,
-    pub(crate) target: PartTarget,
-    pub(crate) take_off: std::collections::BTreeMap<AddedKey, bool>,
-    pub(crate) unplace: bool,
-    pub(crate) project: Option<(u64, u64)>,
-    pub(crate) language: &'static str,
 }
 
 impl PartChooser {

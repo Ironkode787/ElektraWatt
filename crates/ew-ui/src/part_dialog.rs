@@ -223,7 +223,9 @@ pub(crate) fn chooser(
                 // however long the rest is (doc 07 §5.11).
                 let top = ui.cursor().min.y;
                 if let Some(lead) = words.as_ref().filter(|w| w.follows).and_then(|w| w.lead.as_ref()) {
-                    ui.add(egui::Label::new(RichText::new(lead).font(theme::font(&t.type_body_strong))).wrap());
+                    ui.add(
+                        egui::Label::new(RichText::new(lead).font(theme::font(&t.type_body_strong))).wrap(),
+                    );
                     ui.add_space(t.space_2);
                 }
                 // As high as the list whatever the row says, so that the dialog holds still as the cursor moves.
@@ -232,7 +234,9 @@ pub(crate) fn chooser(
                     .id_salt("part-replace-scroll")
                     .max_height(rest)
                     .min_scrolled_height(rest)
-                    .show(ui, |ui| what_follows(ui, (c, words.as_ref()), (act, rest), events));
+                    .show(ui, |ui| {
+                        what_follows(ui, (c, words.as_ref()), (act, rest), events)
+                    });
             },
         );
     });
@@ -596,7 +600,10 @@ fn offer_row(
 /// (`Whole::part_replace_words`), which Apply commits.
 fn what_follows(
     ui: &mut Ui,
-    (c, words): (&PartChooser, Option<&ew_viewmodel::shell::parts::part_dialog::ReplaceWords>),
+    (c, words): (
+        &PartChooser,
+        Option<&ew_viewmodel::shell::parts::part_dialog::ReplaceWords>,
+    ),
     (act, height): (Option<usize>, f32),
     events: &mut Vec<Event>,
 ) {

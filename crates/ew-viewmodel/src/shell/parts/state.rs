@@ -4,6 +4,7 @@
 //! The parts area's state: the fields of the shell that only the files of this folder name.
 
 use super::macros::MacroState;
+use super::part_dialog::Planned;
 use crate::shell::symbol_document::Clipboard;
 
 /// The fields of the shell that only the parts area reads and writes (`Areas::parts`).
@@ -16,4 +17,7 @@ pub(crate) struct State {
     pub(in crate::shell::parts) symbol_clipboard: Clipboard,
     /// The Macros navigator's detail and the variables of the next Save as macro….
     pub(in crate::shell::parts) macros: MacroState,
+    /// What choosing the part dialog's active row changes ([`Planned`]), made anew at the end of every action where
+    /// anything it reads has changed; `None` while no row of an open dialog is active.
+    pub(in crate::shell::parts) part_plan: Option<Planned>,
 }

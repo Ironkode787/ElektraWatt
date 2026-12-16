@@ -388,7 +388,11 @@ fn replace_part_asks_about_the_block_and_takes_it_off_in_one_step() {
         "{}",
         row.line
     );
-    done(&mut s, "part.search", json!({"take_off": "MY-AUX/MY-K", "off": false}));
+    done(
+        &mut s,
+        "part.search",
+        json!({"take_off": "MY-AUX/MY-K", "off": false}),
+    );
     let words = s.part_replace_words(idx).expect("what follows");
     assert!(!words.added[0].off, "cleared");
     assert!(
@@ -442,7 +446,11 @@ fn the_replace_card_is_planned_anew_and_applies_what_it_says() {
     done(&mut s, "part.pick", json!({"index": n + 1}));
     done(&mut s, "settings.set", json!({"key": "language", "value": "en"}));
     let after = uses_of(&mut s, &coil);
-    assert_eq!(after.len(), 1, "both blocks taken off, as the card said: {after:?}");
+    assert_eq!(
+        after.len(),
+        1,
+        "both blocks taken off, as the card said: {after:?}"
+    );
     assert!(holds(&after, "MY-K2", true), "{after:?}");
     s.shutdown();
 }

@@ -300,7 +300,11 @@ impl Area<State> {
             };
             // An added part the part no longer names stays on the devices that carry it: the toast says so.
             let said = std::iter::once(said)
-                .chain((save.plan.iter()).flat_map(|p| &p.added_kept).map(strings::render))
+                .chain(
+                    (save.plan.iter())
+                        .flat_map(|p| &p.added_kept)
+                        .map(strings::render),
+                )
                 .collect::<Vec<_>>()
                 .join(" ");
             self.own_saved(&save, Some(said), command.is_some());
