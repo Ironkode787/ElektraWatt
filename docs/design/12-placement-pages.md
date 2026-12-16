@@ -92,7 +92,7 @@ says its members; what they mean:
 | Record | Members | Notes |
 |---|---|---|
 | `LayoutSpace` | `location` (+CAB), `name?` | one per location's cabinet; `install`, `thermal`, `policy` are kept verbatim until thermal types them |
-| `Enclosure` | `space`, `device` (-UC1, which carries the enclosure part), `pose` | the enclosure is a device, so its part reaches the parts list by the one path |
+| `Enclosure` | `space`, `device` (-UC1, which carries the enclosure part), `pose`, `section?` (the cabinet's own size: its part's `sections.enclosure` as the cabinet was set with it, without `plate`; absent: not known) | the enclosure is a device, so its part reaches the parts list by the one path; `section` is written when the cabinet is set (Enclosure…, Change its cabinet…) and only then (§2.8) |
 | `MountingSurface` | `enclosure`, `kind: plate \| door \| left \| right \| top \| bottom`, `device?` (a surface part of its own: the plate -UC1-U1), `frame`, `usable` (the sheet's outline in its frame), `edge_margin?` (the strip along a door's or a wall's edge where nothing is cut), `hinge?: left \| right` (a door), `datum?: bottom_left \| bottom_right \| top_left \| top_right` (absent: the project's, `WorkshopSettings.datum`, bottom left when that is absent too), `pe_bond` | one per face of the cabinet (§2.8); the plate is made with the enclosure, every other face the first time a page shows it (§3.1) |
 | `Carrier` | `surface`, `kind: rail \| duct`, `part?`, `path` (surface frame), `params` (§2.4), `pe_bond`, `hole_choices` | a layout-only part, counted in the parts list by length; `hole_choices`: its fixing holes moved or left out ([12](12-surface-features.md) §10.4) |
 | `Placement` | `device`, `function?`, `part?`, `added?`, `carrier: carrier \| surface`, `pose`, `locked`, `label_at?`, `hole_choices` | §2.3 |
@@ -242,7 +242,7 @@ A part's members are the struct `Part` of `crates/ew-schema/src/library/part.rs`
 | `mech.front_shape` | `rectangle` (absent) or `round`: the outline drawn when the part has no imported outline; `round` is a circle of diameter `width` and is allowed only where `width` = `height` | the panel page, the In the cabinet picture of Parts |
 | `mech.front_2d` | an outline imported from a maker's DXF drawing, polylines in the part frame; when present it is drawn instead of the shape | the panel page |
 | `mech.holes` | the drilling pattern: `PartHole {x, y, hole}` each, its centre in the part frame and its `Hole` | the features of a surface ([12](12-surface-features.md) §10) |
-| `sections.enclosure` | outer `width`, `height`, `depth`, `wall`, the `plate` part, and: `doors` (each `{hinge: left \| right, width?}`, left to right; absent: one door over the whole front, hinged on the left), `edge_margin?` (of its doors and walls), `usable_depth?` (the clear depth between the plate and the closed door) | the surfaces (§2.8), the depth check |
+| `sections.enclosure` | outer `width`, `height`, `depth`, `wall`, the `plate` part, and: `doors` (each `{hinge: left \| right, width?}`, left to right; absent: one door over the whole front, hinged on the left), `edge_margin?` (of its doors and walls), `usable_depth?` (the clear depth between the plate and the closed door) | setting a cabinet, which copies it into the enclosure (`Enclosure.section`, §2.8); the legend and the part offers by the part itself |
 | `sections.mounting_plate` | its `width`, `height`, `thickness` | the plate surface |
 | `sections.cable.outer_diameter` | a cable part's outer diameter | the size of its gland (§3.9) |
 | `sections.gland` | a gland part (`kind: gland`): `thread` (M12 … M63), `clamp_min`, `clamp_max` (the cable diameters it seals), `nut?` (the room its nut takes, across its corners) | the gland a cable gets, the pitch of a row of glands |
@@ -293,7 +293,7 @@ and lengths are [12-3d](12-3d-routing-thermal.md) §8 and §9's.
 | `carrier_geometry(carrier)` | the axis check, the length, a rail's axis and the outline | cold |
 | `layout_legend(surface)` | the legend rows (§5.4) | memo |
 | `surface_features(surface)` | every hole of the surface with its owners, numbered left to right ([12](12-surface-features.md) §10.4) | memo |
-| `surfaces(enclosure)` | the enclosure's six faces (§2.8): for each its kind, the record if it has one, its size from the part, its page | cold |
+| `surfaces(enclosure)` | the enclosure's six faces (§2.8): for each its kind, the record if it has one (a door record by `door_places`), its size from the cabinet's own section (`enclosure_section`), its page | cold |
 | `behind_door(p)` | how far a placement in a door or a wall reaches behind it: its part's depth and the greatest depth of the device's `on_parent` parts | cold |
 | `cable_glands(space)` | each cable with an end in the space's location and an end outside it: its gland part (its chosen one, else the proposal) or why it has none, and the `SurfaceFeature` that holds it, if placed (§3.9) | memo |
 | `face_things(surface)` | every thing on the surface (§2.9): its kind, its record, how it is held and, where it stands free, its centre from the datum | cold |
@@ -350,19 +350,27 @@ is drawn as a person sees it from the side it is worked from, standing in front 
 | Top | `top` | `width × depth` | above, the door's edge at the bottom of the drawing | `x`, `depth − z` | Top / Bovenkant |
 | Bottom | `bottom` | `width × depth` | below, the door's edge at the top of the drawing | `x`, `z` | Bottom / Onderkant |
 
-- **A surface's size** is the enclosure part's when the surface is made (the door's width from `doors`, else the
+- **The cabinet's own size.** When a cabinet is set (Enclosure…, Change its cabinet…) the enclosure takes its part's
+  `sections.enclosure` whole but for `plate` (`Enclosure.section`), and every reader of the body reads that, never the
+  part as it is now (`ew_derive::layout::enclosure_section`): the outline around the plate and its centring, the faces
+  offered, the plate's place in the assembly list, the room to the closed door (EW-LAY-006, the door verdict), the
+  Reaches row. Absent, the size is not known: no outline, a face offered with its size to type, the door room not
+  judged. Only setting a cabinet reads its part's section. -UC1's Properties shows it in a read-only **Cabinet** row
+  ([16-panels](16-panels.md) §6.1).
+- **A surface's size** is the cabinet's when the surface is made (the door's width from `doors`, else the
   enclosure's), and it is the surface's own from then on: Properties shows Width and Height, which he may type. A face
-  whose size the part does not give (an enclosure part without a depth) is offered with its size to type before it is
-  made. The plate's page draws the plate by its surface's size, not by its part's: Save or Update of the cabinet's or
-  the plate's part with other sizes leaves every cabinet that uses it as it is, and its question says so under On the
-  layout, with the way to the new sizes (Change its cabinet…). The enclosure's outline around the plate is still drawn
-  from the enclosure part, which a project stores no size of its own for: until it does, a Save of the enclosure part
-  redraws that outline and what is measured by it (the room to the closed door, the plate's place in the assembly
-  list), while the plate, the doors and the walls keep their sizes, and the question says which.
-- **The edge margin** of a door or a wall is the enclosure part's `edge_margin` (absent: none, and only the web of
+  whose size the cabinet does not give (a cabinet set with a part without a depth) is offered with its size to type
+  before it is made. Save or Update of the cabinet's or the plate's part with other sizes leaves every cabinet that
+  uses it as it is, body and surfaces, and its question says so under On the layout, with the way to the new sizes
+  (Change its cabinet…).
+- **Which door a record is.** Door records, left to right by their frame's `x`, each take the door of the cabinet's
+  own section not taken yet whose left edge is nearest the record's `x` (of two as near, the left one); a record left
+  over takes none and is listed after the doors (`door_places`). So a right door made alone is the right door, and the
+  doors of a cabinet whose part grew are still told apart when it is changed.
+- **The edge margin** of a door or a wall is the cabinet's `edge_margin` (absent: none, and only the web of
   [12](12-surface-features.md) §10.5 is kept to the edge). The usable area is the sheet less the margin; the
   plate has none. A device's footprint stays inside the usable area (EW-LAY-010).
-- **A door's hinge** is the part's (`doors[i].hinge`): one door is hinged on the left unless the part says otherwise;
+- **A door's hinge** is the cabinet's (`doors[i].hinge`): one door is hinged on the left unless the part says otherwise;
   of two, the left door on the left and the right door on the right. The page draws it (§5.2); the wire ways read it
   to cross to the door ([12-3d](12-3d-routing-thermal.md) §8).
 - **The datum** differs from job to job, so it is a setting: the surface's Properties ▸ Measured from (Bottom left,
@@ -398,19 +406,27 @@ face: the one measure Properties, the ghost, the hole table and the assembly lis
   dialog draws that enclosure as it is: it names the part the enclosure has and offers no other part, and a script
   that names another is refused in words. **Another cabinet for an enclosure** is one step
   (`layout.enclosure.set_part`): Change its cabinet… in that dialog, or a cabinet chosen in Properties ▸ Part ▸
-  Choose… of the enclosure's device, opens a card that names each surface whose size changes and what then no longer
-  lies inside its surface (EW-LAY-010), before Apply; Apply gives the enclosure's device the part, the plate device the
-  plate the new cabinet names (a cabinet that names none keeps the plate there is, and the card says so) and every
-  surface the layout holds the new part's size, what stands on a surface keeping its place measured from the surface's datum corner,
-  whichever corner that is (the card says which).
+  Choose… of the enclosure's device, opens a card that names first the cabinet's size before and after ("Cabinet:
+  600 × 800 × 250 mm → 800 × 800 × 250 mm", where it changes), then each surface whose size changes and what then no
+  longer lies inside its surface (EW-LAY-010), and each door record the new cabinet has no door for ("Right door keeps
+  its size and place: the new cabinet has 1 door."), before Apply; Apply gives the enclosure's device the part, the
+  enclosure the new part's section as its own size (§2.8), the plate device the plate the new cabinet names (a cabinet
+  that names none keeps the plate there is, and the card says so) and every surface the layout holds the new part's
+  size, each door record framed as the door it is in the cabinet's own section before (§2.8), what stands on a surface
+  keeping its place measured from the surface's datum corner, whichever corner that is (the card says which). Choosing
+  the part the cabinet has, after that part changed, gives the part's sizes as they are now.
 - **Tags.** The enclosure device and its plate take the numbering scheme's tags, not frozen ones: the enclosure letter
   `UC` with the lowest counter no `UC` tag holds, its tag printing no page since no page draws it ([03](03-domain-model.md)
   §8.2), so `-UC1`; the plate its child `U1` (`-UC1-U1`). An older project keeps its frozen tags.
 - **Every other surface is made the first time a page shows it.** The door, the sides, the top and the bottom are
-  offered from the enclosure part (`surfaces(enclosure)`), and the act that opens a page of one (§3.8) makes its
-  `MountingSurface` record from the part in the same undo step. A cabinet whose door holds nothing has no door
+  offered from the cabinet's own section (`surfaces(enclosure)`), and the act that opens a page of one (§3.8) makes
+  its `MountingSurface` record from that section in the same undo step. A cabinet whose door holds nothing has no door
   record and no door page. **An existing project's enclosure reads as before:** its plate only; its door is offered
-  from its part and made when he opens it. Nothing stored changes its meaning.
+  from its size and made when he opens it. Nothing stored changes its meaning.
+- **A project of an earlier version** holds no `Enclosure.section`: a step on open (ADR-0011 amendment 10) gives each
+  enclosure the section of the first part use of its device whose part copy has one, as the project holds the copy,
+  without `plate`: the size it was drawn with, so it draws as before; no undo step, nothing marked changed, and the
+  first saved edit writes it. An enclosure whose device has no such part stays without a size (§2.8).
 - **Two doors.** An enclosure part that lists two doors offers Left door and Right door, each a surface of its own
   with its own sheet, hinge, datum and page; a device sits in one of them.
 - **Installation context** (`LayoutSpace.install`) and the thermal inputs are kept verbatim until thermal types them.
@@ -574,10 +590,12 @@ A carrier's fixing holes go with it.
 
 The command reference lists every `layout.*` command with its parameters; what the surfaces and holes add:
 
-- `layout.surface.add {enclosure, kind, door?, width?, height?}` makes one surface of an enclosure from its part
-  (§2.8): its frame, sheet, hinge and edge margin. Refused in words: the plate (it is made with the enclosure), a face
-  the enclosure has already ("-UC1 has its door already: page 904"), a door the part does not list, a face whose size
-  the part does not give and the act does not type ("-UC1's part gives no depth: type the side's width").
+- `layout.surface.add {enclosure, kind, door?, width?, height?}` makes one surface of an enclosure from the cabinet's
+  own section (§2.8): its frame, sheet, hinge and edge margin. Refused in words: the plate (it is made with the
+  enclosure), a face the enclosure has already ("-UC1 has its door already: page 904"), a door the cabinet does not
+  have ("-UC1 has 2 door(s); choose one of them"), a face whose size the cabinet was set without and the act does not
+  type ("-UC1 was set without a size for its Left side: type its width and height, or give its part the size and
+  Change its cabinet…").
 - `layout.surface.edit {surface, pe_bond?, width?, height?, hinge?, datum?, edge_margin?}` changes a surface; a size
   that leaves a placement outside the usable area is done, and EW-LAY-010 reports it.
 - `layout.feature.add {surface, at, hole, purpose?}`, `layout.feature.edit {feature, at?, hole?, purpose?}`: a hole by

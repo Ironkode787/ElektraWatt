@@ -266,6 +266,13 @@ Accepted on 2026-10-18. The decision text above is unchanged; these entries refi
       edit writes the change. A copy whose item is not found, or says none, stays not said, and Add accessory offers
       it under Kind not said. Every reader reads the copy's own member; none asks the library. 0.4.0's reader keeps
       the member in `extra` and offers the part for every accessory kind, as it did.
+   5. *A cabinet holds its own size* (0.4.5; [placement pages](../design/12-placement-pages.md) §2.2, §2.8). An
+      enclosure may hold `section`, its part's enclosure section without `plate`, as the cabinet was set with it; the
+      body's size is read from it alone. A project of 0.4.0 or of the 0.4.5 candidate holds none: the step on open of
+      decision 10 gives each enclosure the section of the first part use of its device whose copy, as the project
+      holds it, has one, so it draws as before; the next save that writes an edit writes it. An older program keeps
+      the member in `extra`, unread, and a cabinet given another part there keeps its old size here until Change its
+      cabinet…. Nothing more is promised.
 9. **The `min_reader` stamp is the format** (2026-11-23, [ADR-0035](0035-homes-order-texts-shell.md) decision 17;
    in force: the record is accepted, and the owner's ruling of 2026-11-22 that the latest version leads covers
    the item of its plan's list). The

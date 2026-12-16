@@ -323,11 +323,9 @@ and a fourth after the first where a size or a mounting changes:
   part or as an added part placed by itself (a terminal's strip among them, which grows by it) and by how much, what
   leaves its place, and, marked, where the rail cannot make room and each overlap or thing past its rail's end that
   the change leaves, for which Save asks also where nothing moves. The devices follow as a replaced part's do (doc 12 §3.5), whether the part changed by Save or by Update;
-  a cabinet whose plate's part gets other sizes stays as it is, which it says ("-UC1 stays as it is: a cabinet keeps
-  the sizes it was set with. Change its cabinet… gives it what its part gives now"); of a cabinet whose own part does,
-  the outline and what is measured by it follow the part while its plate, doors and walls keep their sizes, which it
-  says ("The outline of -UC1 and what is measured by it (the room to its door, its plate's place in the assembly list)
-  follow its part; …"); and Save asks first ([12-placement-pages](12-placement-pages.md) §2.8);
+  a cabinet whose own part or whose plate's part gets other sizes stays as it is, all its sizes, which it says ("-UC1
+  stays as it is: a cabinet keeps the sizes it was set with. Change its cabinet… gives it what its part gives now"),
+  and Save asks first ([12-placement-pages](12-placement-pages.md) §2.8);
 - **The part:** what is written to My parts, every part by its number, the parts kept in My parts with it (§3.1),
   and that another project that holds it keeps its copy until it is opened there and says Update;
 - **On the lists:** the lines of the parts list that change, or that none does.

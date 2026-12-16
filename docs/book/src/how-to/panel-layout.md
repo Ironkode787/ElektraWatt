@@ -28,11 +28,16 @@ the parts list and the enclosure legend read it from there.
    chosen, the dialog says which part the enclosure has and offers no other, and its button reads **Draw -UC1 of
    +CAB1 on this page** and puts its mounting plate on the page as it is. To give it another cabinet, such as one of
    your own, choose **Change its cabinet…** there (or **Choose…** on the **Part** row of -UC1 in Properties): the card
-   says which surfaces change size and what would no longer fit, and **Apply** changes the cabinet, its mounting plate
-   and its surfaces in one step.
+   gives the cabinet's size before and after, says which surfaces change size and what would no longer fit, and names
+   a door the new cabinet has none for (it keeps its size and place), and **Apply** changes the cabinet, its mounting
+   plate and its surfaces in one step.
    On a page that is not a panel layout page, the button reads **Create and draw on a new panel layout page** (or
    **Draw … on a new panel layout page**): it makes the panel layout page after the page shown and draws the
    enclosure there. **Create only** beside it makes the enclosure without drawing it.
+
+   A cabinet keeps the size it was set with: saving its part in Parts with other sizes leaves it as it is, and the
+   **Cabinet** row of -UC1 in Properties then says that its part gives other sizes now. Its **Change its cabinet…**
+   gives the cabinet those sizes, through the same card.
 
 ## Rails and ducts
 
