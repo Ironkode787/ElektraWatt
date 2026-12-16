@@ -461,7 +461,10 @@ fn add_accessory_with_no_part_of_the_kind_asks_for_one() {
         "Geen artikel in Artikelen zegt dat het een scheidingsplaat is. Noem een artikel, of stel de Soort toebehoren \
          van een artikel in bij Artikelen."
     );
-    assert_eq!(ew_api::output::accessory_none_text("partition", true, false), text);
+    assert_eq!(
+        ew_api::output::accessory_none_text("partition", true, false),
+        text
+    );
     let cmd = s
         .strip_edit(&add(Some(format!("id:{unsaid}"))))
         .expect("the unsaid part is chosen");
@@ -491,7 +494,9 @@ fn saved_before_the_member() -> (
 ) {
     let (project, records, mut lib) = common::sample_records();
     let at = (lib.iter())
-        .position(|d| matches!(d, ew_schema::LibDocument::Part(c) if c.item.part_number.as_str() == "EW-GEN-EP-1"))
+        .position(
+            |d| matches!(d, ew_schema::LibDocument::Part(c) if c.item.part_number.as_str() == "EW-GEN-EP-1"),
+        )
         .expect("the sample holds the end plate");
     lib[at] = edited(&lib[at], |v| {
         v.as_object_mut().expect("an object").remove("accessory_kind");
@@ -521,7 +526,8 @@ fn saved_before_the_member() -> (
 #[test]
 fn a_project_saved_before_the_member_gives_its_starter_end_plate_its_kind() {
     let (project, records, lib, (plate, unknown)) = saved_before_the_member();
-    let before = ew_model::Model::from_records(project.clone(), records.clone(), lib.clone()).expect("the records");
+    let before =
+        ew_model::Model::from_records(project.clone(), records.clone(), lib.clone()).expect("the records");
     let s = common::session_of(project, records, lib);
     let item_kind = |library: Uuid, item: Uuid| match s.libraries().resolve(&ew_schema::LibRef {
         library: Id::from_uuid(library),
@@ -543,10 +549,21 @@ fn a_project_saved_before_the_member_gives_its_starter_end_plate_its_kind() {
     let copy = q.parts().get(Id::from_uuid(plate)).expect("held");
     assert_eq!(copy.version.as_str(), "0.1.1", "nothing else of it changes");
     let doc = ew_schema::LibDocument::Part((**copy).clone());
-    assert_eq!(ew_format::library_copy_hash(&doc).map(ew_schema::Sha256), Some(copy.sha256.clone()));
+    assert_eq!(
+        ew_format::library_copy_hash(&doc).map(ew_schema::Sha256),
+        Some(copy.sha256.clone())
+    );
     let choices = s.accessory_part_choices("end_plate");
-    assert_eq!(choices.first().map(|c| (c.value.clone(), c.said)), Some((format!("id:{plate}"), true)));
-    assert!(choices.iter().any(|c| c.value == format!("id:{unknown}") && !c.said), "{choices:?}");
+    assert_eq!(
+        choices.first().map(|c| (c.value.clone(), c.said)),
+        Some((format!("id:{plate}"), true))
+    );
+    assert!(
+        choices
+            .iter()
+            .any(|c| c.value == format!("id:{unknown}") && !c.said),
+        "{choices:?}"
+    );
     let x = strip(&s, "-X1021");
     let cmd = s
         .strip_edit(&StripEdit::AddAccessory {

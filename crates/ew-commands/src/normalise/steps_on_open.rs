@@ -33,6 +33,9 @@ use ew_schema::{
 
 use super::part_numbers::numbered_uses;
 
+/// One step on open: the ops that bring the model as read to the new form, none where it is there.
+type Step<'a> = dyn Fn(&Q) -> Vec<Op> + 'a;
+
 /// The member of the project settings no version wrote, which a reader dropped on open (FT-2529).
 const WIRE_DEFAULT: &str = "wire_default";
 
@@ -45,7 +48,7 @@ pub fn steps_on_open(
 ) -> (Model, Vec<AnyKey>) {
     let (mut model, mut keys) = super::number_on_open(model);
     let accessory_kinds = |q: &Q| accessory_kind_ops(q, item_kind);
-    let steps: [&dyn Fn(&Q) -> Vec<Op>; 4] = [
+    let steps: [&Step; 4] = [
         &part_use_ops,
         &legend_list_ops,
         &wire_default_ops,

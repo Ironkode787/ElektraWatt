@@ -524,7 +524,10 @@ fn replace_part_by_the_number_of_another_kind_is_refused() {
     let n = steps(&s);
     match s.dispatch("part.pick", &json!({"part": "RV-CV-2"})) {
         ew_viewmodel::shell::Outcome::Failed { message } => {
-            assert!(message.contains("RV-CV-2 is a cover, not an end plate."), "{message}")
+            assert!(
+                message.contains("RV-CV-2 is a cover, not an end plate."),
+                "{message}"
+            )
         }
         other => panic!("refused: {other:?}"),
     }
