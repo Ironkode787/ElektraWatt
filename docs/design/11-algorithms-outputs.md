@@ -240,6 +240,7 @@ positions.
 | `valve_slots(module)` | children, bindings, `channel_addresses(module)` | Memo | I |
 | `tracked_target(valve)` | device links, partition | Cold | I |
 | `tube_rows()`, `tube_cut_rows()`, `tube_label_rows()`, `valve_terminal_rows(vt)`, `medium_rows()` | above | Memo | I |
+| `actuator_rows()`; `sensor_input(sensor)` (the channel and its way, [11](11-concepts-rules.md) §3.4 rule 8) | device links, `tracked_target`, `channel_targets`, tube rows | Memo | I |
 | `checks(scope)`, scopes `device` (the valve-terminal device), `fluid_net`, `page` ([15](15-checks-revisions-collaboration.md) §2.3) | above | Memo | I |
 | Routed tube lengths (1.x) | layout, routes | Committed (`RouteTubes`, EW-LAY-011 when stale) | II |
 
@@ -272,6 +273,7 @@ reports state that checks do not replace engineering verification (NFR-COMP-04).
 | EW-FL-013 | Occupancy: duplicate or out-of-range position, `Empty` position (lenient report of FI-02, FI-07) | FR-FLU-027 | p o | error (empty: warning) | MVP |
 | EW-FL-014 | Tube crossing a location boundary without a transition device (bulkhead); off by default | FR-FLU-032 | o | info | 1.0 |
 | EW-FL-016 | Tube without a typed length: missing (no length typed, no estimate), or an estimate | FR-FLU-046 | o r | missing: warning, error at a release; estimate: info, error at a release | 0.5.0 |
+| EW-FL-017 | Mounted sensor whose signal reaches no input: no channel's target, manual or traced, is a function of it | FR-FLU-046 | o r | warning | 1.0 |
 
 The core rule FR-CHK-022 ([02a](02a-requirements-core.md)) covers hand-drawn or imported overviews that disagree
 with the children (MF-14). Generated overviews cannot disagree. EW-PLC-012, the address-map rule, is in
@@ -319,6 +321,13 @@ koppeling EW-GEN-FIT-6 bij -201M1:A neemt een slang van 6 mm, de slang is 4 mm")
 tube's outer diameter is compared with the fitting, not with the port's push-in size; a value the port, the fitting
 or the tube does not name is not compared. Its hint gains "or change the fitting in the Tube table".
 
+**EW-FL-017** ("Sensor without an input" / "Sensor zonder ingang") runs per device on every sensor with a `senses`
+link ([11](11-concepts-rules.md) §3.4), on in every shipped scheme. Its message names the sensor, its position and its
+actuator: "-201B1 (retracted on -201M1) reaches no input: plug it into an input, or draw it on an electrical page and
+wire it" / "-201B1 (ingetrokken op -201M1) bereikt geen ingang: steek hem in een ingang, of teken hem op een
+elektrische pagina en bedraad hem". Its quick fix (a QuickFix card) is "Plug into I4.0 of -201K1", the first free input
+in the order of [10](10-plc-behaviour.md) §3.3, one `sensor.connect`; with no free input it offers none.
+
 ---
 
 ## 7. UI and UX touchpoints
@@ -336,6 +345,10 @@ or the tube does not name is not compared. Its hint gains "or change the fitting
 | Tables | The tube table supports fill-down of specs, lengths and fittings and Excel round trip, each edit one command (FR-EXP-004); its tool line offers Propose fittings… | FR-FLU-011, FR-FLU-041, FR-FLU-042 |
 | Tube tool's card | Line kind and Tube, the tube a new tube takes; on a project without a size its list opens by itself with Make this the project's default ticked | FR-FLU-040 |
 | Fluid settings… | Default tube, Numbering, Cut allowance per end, Estimated lengths | FR-FLU-011, FR-FLU-013, FR-FLU-041 |
+| An actuator's symbol, menu and Properties | Add sensors… (the form of [11](11-concepts-rules.md) §3.4) on its menu after Replace part…; Properties' Key row Driven by and the topic Sensors, open | FR-FLU-035 |
+| A sensor's mark, electrical symbol, menu and Properties | Key rows Mounted on and Input; Draw sensor -201B1 on an electrical page…, Plug into an input…, Wire instead…, Plug in instead…, Unplug, Go to input (§3.4 rules 6 to 9) | FR-FLU-035 |
+| Fluid tab | Add sensors… (greyed without an actuator selected) and Actuator table, beside Tube table | FR-FLU-035, FR-FLU-036 |
+| Actuator table | A bottom-dock table of the Fluid workspace after the Medium table: `actuator_rows`, Function and Sensor part typed with Fill down, row commands for many actuators (§3.4) | FR-FLU-036 |
 
 **The Fluid workspace** is the built-in workspace Fluid (View ▸ Workspaces ▸ Fluid power): the
 fluid navigator (rail entry Fluid) in the left column, the tube table and the medium table as tabs of the bottom dock.
@@ -470,6 +483,7 @@ alike (ADR-0018, FR-EXP-002).
 | Valve-terminal configuration (FR-FLU-015, 1.0) | position, module DT, module part, valve DT, valve part, solenoids, channel and address, function text / process tag, occupancy and state |
 | Medium overview (FR-FLU-016, 1.0) | medium, sources (DT:port), p_nom, quality, consumers (devices whose port 1 lies in the zone, and the actuators it reaches), default tube |
 | Fluid BOM lines (FR-FLU-014, 1.0) | Tubes as consumables in m per tube part, each tube its cut length, after "≈" where one is an estimate; fittings per end; plugs and silencers from closures and devices; blanking plates; configured assemblies in assembly mode (FR-REP-005); field devices supplied by others excluded |
+| Actuator list (FR-FLU-036, 1.0) | one row per actuator ([11](11-concepts-rules.md) §3.4): tag, function text, part, valve (the valves whose tracked target it is), outputs by solenoid ("14 Q0.0 / 12 Q0.1"), retracted sensor and its input, extended sensor and its input, intermediate sensors with inputs ("-201B5 I4.4"), the tubes at its ports with their size ("A 201.3 6×4"), the values of FR-FLU-044 and FR-FLU-045 when built, page/cell |
 
 The row sources are `tube_rows()`, `valve_terminal_rows()` and `medium_rows()` of
 `ew-derive`, shared by the report kinds and the SQL views. A terminal that is its own valve module (EW-GEN-VTM-1:
@@ -491,6 +505,11 @@ port 1 lies in a net carrying the medium (not the supply plates that feed it) an
 lines are part lines of a device: a closure's part on the device of the closed port, a tube's part on the device of
 its from end in metres, else of its to end (a tube from a tee), a fitting on the device of its end, and a tee on the
 owner of the lowest tube at it that has one; a tube between two tees has no owner.
+
+The actuator list is `actuator_rows()` of `ew-derive`, the report kind `actuator_list` ("Actuator list" /
+"Actuatorenlijst"), a report block like the tube list's, and the Actuator table's rows. An input prints its address,
+then "(105-C4)" for a wired sensor's drawn symbol or "plugged into -201K1"; a sensor without one prints "not
+connected". A position without a sensor is empty.
 
 ### 8.3 Exports, CLI and SQL
 

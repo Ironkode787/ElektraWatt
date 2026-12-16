@@ -75,6 +75,8 @@ defined in §5.
 | `DeviceAspects.valve_terminal: ValveTerminal{pilot_supply}` | A | device shard | Sits on -201U1 next to `Assembly`, `PlcStation` and `BusNode` |
 | `Assembly{configs: [AssemblyConfig{label, order_code, part?, covers}], bom_basis}` | A | device shard | The order codes printed in the PART DATA boxes (D-36; FR-DEV-020, FR-PRT-006) |
 | `DeviceLink{from, to, kind: Drives \| Linkage}` | A | device shard of `from` | Valve → field device |
+| `DeviceLink{kind: Senses, at}` | A | device shard of `from` | Cylinder sensor → actuator at a position (§3.4) |
+| `Channel.target: Function` | A | module device shard | A plugged sensor's input ([10](10-plc-behaviour.md) §3.3) |
 | `Channel.binding: Endpoint` | A | module device shard | The channel–coil link. There is no `Connection` row and it never appears in a wire list (FR-PLC-006) |
 | `Representation{rep_type: Fluid \| Overview}` | A | page file | Fluid symbols on 203–206 and the generated overview on 201/202 |
 | `PartCopy.sections.fluid` | L | `lib/parts/` | §2.6 |
@@ -626,6 +628,174 @@ chain feeds:
 - the automatic symbol template `{target.process_tag}` → `TA05_V_15` (FR-PLC-017, 1.0);
 - the process-tag scheme parse `{area TA05, kind V, number 15}` (FR-PLC-049, 1.0).
 
+### 3.4 Actuators and their sensors
+
+An **actuator** is a device with a function on a FnDef whose first category is `CylinderFluid` (the cylinders,
+grippers, semi-rotary and rodless drives, the starter's and a person's own), or a device a sensor is mounted on. A
+**cylinder sensor** is a device of its own (its letter B from its category, its own tag, part and state)
+**mounted** on an actuator at a **position**: *retracted* (Ingetrokken, the end of port A), *extended*
+(Uitgeschoven, the end of port B; the far end of an actuator with port A alone) or *intermediate n* (Tussenstand n).
+It is drawn as the pressure switch is, a main
+function on the fluid page with an electrical function beside it, and it reaches the PLC as a solenoid does (§3.1),
+turned round: a solenoid takes an output, a sensor gives an input, **wired** (its electrical symbol drawn on an
+electrical page and wired through terminals to an input) or **plugged** (into an input of a station, nothing drawn,
+[10](10-plc-behaviour.md) §3.3). Both ways stand in one project, and a sensor changes way in one step (FR-FLU-035).
+
+**The rules.**
+
+1. **The mount** is `DeviceLink {from: the sensor, to: the actuator, kind: "senses", at}` with `at` `"retracted"`,
+   `"extended"` or `{"intermediate": n}`, n ≥ 1. An actuator holds one sensor per position; a sensor is mounted once.
+   `at` is an optional member read with kind `senses` only; a program that does not know the kind keeps it and `at`
+   in `extra`. Deleting either device deletes the link.
+2. **A mountable sensor** is a device whose main function is on a **mark FnDef**: a FnDef without connection points
+   whose categories hold `CylinderSensor`. A part is mountable when its template's main entry is on one. The sensor's
+   **electrical function** is its first other function whose FnDef has physical electrical CPs; a part without one
+   is plugged only. The starter content brings:
+   - `ew.fn.cylinder-sensor` "Cylinder sensor mark" / "Cilindersensormarkering": categories `SensingPosition`,
+     `CylinderSensor`; contact kind `pole`; no CPs;
+   - `ew.iso.cylinder-sensor`, its symbol (`tools/iso1219/symbols.py`): a 6 mm square standing on its foot with a
+     diamond inscribed (ISO 1219-1's sensor), the insertion point at the middle of the foot, no connection point, the
+     text slots beside the square on its outer side, top to bottom `tag`, `plc_address`, `xref`;
+   - an `xref` slot under the tag of `ew.iec.proximity-sensor-pnp` and its QET twin (a new version of each);
+   - the part **EW-GEN-CYS-1** "Cylinder sensor, magnetic, PNP, three-wire, normally open, 24 V DC, M8 plug" /
+     "Cilindersensor, magnetisch, PNP, driedraads, maakcontact, 24 V DC, M8-steker": template
+     [`ew.fn.cylinder-sensor` (main), `ew.fn.proximity-sensor-pnp`]; pins BN (+24 V, M8 pin 1), BU (0 V, pin 3) and
+     BK (the signal, pin 4); contact `no` from BN to BK.
+
+   A sensor of one's own is a part made in Parts as a device with symbols ([07](07-place.md) §5.5) whose Drawn as
+   lists the mark first and its electrical piece after it.
+3. **The mark's place** is derived from the actuator's main representation; only the mark's representation is
+   stored, as any symbol's:
+   - **the side**: the side of the actuator's outline opposite port A's direction; when port B points the other way
+     (ports at the two ends: a rodless drive), the outline's top as the symbol is drawn before turning;
+   - **along the side**: the retracted mark centred on port A's coordinate along the side, the extended on port B's
+     (one port: half a mark from the outline's far end); ports less than a mark and a grid step apart put the two at
+     the outline's ends;
+   - **away from it**: the foot one grid step beyond the outline or beyond the actuator's texts on that side (its tag
+     and function text), whichever lies further; intermediate marks one row further out (the mark's height and a grid
+     step), spread evenly between the retracted and the extended place;
+   - the square stands away from the actuator, its texts on its outer side along the side (the retracted mark's
+     towards port A's end, the others' towards the other end; the mark mirrored for it), on the page's grid, with no
+     line to the actuator.
+4. **N-FL-6 keeps the place** (§4.2): a mark goes to its derived place when its link is new or its actuator's main
+   representation was turned, mirrored, exchanged or moved to another page; it follows a plain move of the actuator by
+   the same distance; a mark the transaction moved itself stays where it was put, so a dragged mark keeps its place
+   until the actuator turns or changes page.
+5. **Delete, cut, copy, duplicate** of an actuator's symbol take the marks of its sensors on that page along (the
+   window adds them to the selection). A sensor that loses its last representation goes, a wired one stays without
+   its mount and the toast names it, as a delete names devices left without a symbol. A copy carries the mounts
+   between copied devices but no input: the copies' sensors are not connected.
+6. **Wired.** **Draw sensor -201B1 on an electrical page…** (`fluid.draw_sensor {sensors, page?}`) works as Draw
+   solenoid… does: the electrical page shown, else the form that asks which, then the electrical function's symbol on
+   the pointer (`place.pick {function}`); for several sensors the next is on the pointer after each click and the
+   HUD counts ("2 of 12"). The person wires it with the Wire tool; its input is the channel whose **traced** target
+   ([10](10-plc-behaviour.md) §3.5) is a function of the sensor. Nothing is stored beyond the drawing and its wires.
+7. **Plugged.** **Plug into an input…** lists the free inputs ([10](10-plc-behaviour.md) §3.3, in its order, the
+   first chosen) and plugs the sensor into the one chosen: `sensor.connect` sets that channel's manual `target` to the
+   sensor's main function. Nothing is drawn.
+8. **The sensor's input** is the channel whose target, manual or traced, is a function of the sensor: *plugged* when
+   manual, *wired* when traced. A mounted sensor with neither is *not connected* (EW-FL-017).
+9. **Changing way.** Plugged to wired: **Wire instead…** unplugs (one step: "Unplugged -201B2 from I4.1 of -201K1 ·
+   Undo") and puts the electrical symbol on the pointer as Draw… does. Wired to plugged: **Plug in instead…** lists
+   the free inputs, then a Bulk card previews one step that plugs the sensor and deletes its electrical
+   representations with the wires that end only at them (`sensor.connect` with `undraw`).
+10. **Texts and cross-references.** The mark prints the sensor's tag, its input's address (`PlcAddress`, by
+    `channels_by_target`, both ways) and its cross-reference: wired, the main list to the electrical symbol
+    ("∞ 105-C4"); plugged, the place of the drawn cell or box that holds the input ("∞ 104-F12"), none while the
+    station is drawn nowhere. The electrical symbol prints the tag and "(201-C4)", the mark's place. A drawn card cell
+    of a plugged input prints the sensor's tag and the mark's place ([10](10-plc-behaviour.md) §3.6). A mounted sensor
+    without a function text of its own takes "the actuator's automatic function text, else its tag, and the
+    position" ("Clamp 1 retracted", "Klem 1 ingetrokken"), before the path's (FR-DEV-011); the I/O list, the cells and
+    the tag comments of a PLC export print it.
+11. **Commands**, each one undo step:
+    - `sensor.add {actuators, at, part, copies?}`: for each actuator in the order given and each position of `at` it
+      does not hold, a sensor made from the part as `device.place` makes one (`from_part`; the counters by online
+      numbering in that order, retracted, intermediates, extended), with the actuator's structure and the `senses`
+      link; N-FL-6 draws the marks. A held position is
+      skipped with the notice "-201M1 has -201B1 at retracted already" / "-201M1 heeft -201B1 al op ingetrokken".
+    - `sensor.connect {sensors: [{sensor, input?}], undraw?}`: plugs each sensor into its input, replacing an
+      earlier plug of the sensor, or unplugs it without `input`; `undraw` deletes the sensors' electrical
+      representations first. The preview lists each input with its sensor.
+    - `device.link {from, to, kind: "senses", at}`: the mount for a script; N-FL-6 draws the mark.
+12. **Refusals** (whole, in words):
+
+| Case | en-GB | nl-NL |
+|---|---|---|
+| Not an actuator | -104K1 is no actuator: a sensor is mounted on a cylinder, a gripper or a drive | -104K1 is geen actuator: een sensor wordt op een cilinder, een grijper of een aandrijving gemonteerd |
+| Not mountable | EW-GEN-PRX-1 has no cylinder sensor mark: choose a part whose Drawn as starts with the mark, or add it in Parts | EW-GEN-PRX-1 heeft geen cilindersensormarkering: kies een artikel waarvan Getekend als met de markering begint, of voeg die toe in Artikelen |
+| Actuator not drawn | -201M1 is drawn on no fluid page: draw it first, then add its sensors | -201M1 staat op geen fluïdumpagina: teken hem eerst en voeg dan zijn sensoren toe |
+| Nothing to add | -201M1 holds a sensor at every position asked for | -201M1 heeft op elke gevraagde stand al een sensor |
+| Position held, mounted already (`device.link`) | -201M1 holds -201B1 at retracted already / -201B3 is mounted on -201M2 already | -201M1 heeft -201B1 al op ingetrokken / -201B3 is al op -201M2 gemonteerd |
+| Intermediate 0, `at` on another kind | intermediate positions count from 1 / a position belongs to a senses link only | tussenstanden tellen vanaf 1 / een stand hoort alleen bij een sensorkoppeling |
+| Not a sensor (`sensor.connect`) | -104B1 is no cylinder sensor: only a sensor with the cylinder sensor mark is plugged here | -104B1 is geen cilindersensor: alleen een sensor met de cilindersensormarkering wordt hier ingestoken |
+| Input not free | I0.3 of -104A1 is not free: -104B1 is wired to it | I0.3 van -104A1 is niet vrij: -104B1 is erop bedraad |
+| Not enough inputs | -201K1 has 6 free inputs for 8 sensors: choose fewer sensors or another station | -201K1 heeft 6 vrije ingangen voor 8 sensoren: kies minder sensoren of een ander station |
+| Drawn sensor without `undraw` | -201B1 is drawn on page 105: choose Plug in instead… to remove its drawing | -201B1 staat op pagina 105: kies In plaats daarvan insteken… om de tekening te verwijderen |
+| Unplug, not plugged | -201B1 is not plugged into an input | -201B1 is niet in een ingang gestoken |
+
+13. **When something changes.**
+    - *Actuator deleted:* its links go; its sensors' marks go with its symbol (rule 5). *Copied:* rule 5. *Part
+      replaced:* the mounts stay; an exchanged symbol moves the marks (rule 4); a new part that makes it no actuator
+      keeps its sensors, so it stays an actuator. *Moved to another page:* the marks go with it (rule 4) and the
+      sensors' tags follow the page (-202B1).
+    - *Sensor deleted:* its link goes and its input's target is unlinked: the input is free.
+    - *Station or module deleted:* its channels go and its plugged sensors are not connected; EW-FL-017 names them.
+    - *No valve yet, or one sensor:* nothing special. The Driven by row reads "—" and the input list starts with
+      every station by tag; a gripper may hold one sensor.
+
+**What a person sees.** The sample's -201M1 on page 201, beside the valve terminal -201K1 with an input module:
+1. He selects -201M1. Properties show the group **Sensors**, open: *Retracted* "— add…", *Extended* "— add…".
+2. **Add sensors…** (the group's link, the cylinder's menu, the Fluid tab, the Actuator table) opens the form "Add
+   sensors to -201M1": *At* with the ticks Retracted, Extended (both ticked) and Intermediate; *Sensor part* (the part
+   used last, else EW-GEN-CYS-1; Choose… lists the mountable parts, his own first); the line "Adds -201B1
+   (retracted) and -201B2 (extended), each an EW-GEN-CYS-1."; Cancel and **Add** (`sensor.add`).
+3. The marks stand above the cylinder's tag; the toast: "Added -201B1 (retracted) and -201B2 (extended). Connect each
+   to an input: Draw on an electrical page… to wire it, or Plug into an input… where it plugs into a terminal or a
+   hub."
+4. On the Retracted row's "⋯" he chooses **Draw sensor -201B1 on an electrical page…**; the form asks which; he
+   clicks on page 105 under the terminal strip and wires BK through -X1051:3 to I0.3 of the input card. The row
+   reads "-201B1 · I0.3 (105-C4)"; the mark prints "I0.3" and "∞ 105-C4", the symbol "(201-C4)".
+5. On the Extended row he chooses **Plug into an input…**: the list shows -201K1's free inputs first, I4.0 chosen;
+   he takes I4.1. The row reads "-201B2 · I4.1 (plugged into -201K1)"; the mark prints "I4.1".
+6. The check reads no EW-FL-017; the I/O list shows I0.3 "Clamp 1 retracted" -201B1 and I4.1 "Clamp 1 extended"
+   -201B2.
+
+*His own part:* he makes "BS-K8 reed switch, two-wire" in Parts (a device with symbols; Drawn as: Cylinder sensor
+mark, then a two-wire contact), chooses it in the form's Choose…, and goes on as above; a part he made with only the
+mark is plugged, its Draw… greyed with "-201B1's part has no electrical symbol: give it one in Parts (Drawn as)".
+
+**Properties.** An actuator's Key rows gain **Driven by** (the valves whose tracked target it is, with their outputs:
+"-201K1-Q1 · Q0.0 / Q0.1"; "—" without), and the topic **Sensors**, open on an actuator: a row per position held and
+the rows Retracted and Extended always, each "-201B1 · I0.3 (105-C4)", "-201B2 · I4.1 (plugged into -201K1)",
+"-201B1 · not connected" (warning tone) or "— add…" (Add sensors… with that position ticked); a row's "⋯" holds the
+sensor's input actions, Select -201B1 and Delete sensor; the topic ends in the link Add sensors…. A sensor's Key rows
+gain **Mounted on** ("-201M1 · retracted", a link) and **Input** ("I0.3 (105-C4), wired", "I4.1, plugged into
+-201K1", or "not connected" with Draw… and Plug in… side by side), whose "⋯" holds by its state Go to input, Plug into
+another input…, Wire instead…, Unplug, or Go to 105-C4, Plug in instead…. The sensor's menu on its mark, its
+electrical symbol and its rows offers the same.
+
+**The Actuator table** ("Actuator table" / "Actuatorentabel", `NavKind::Actuators`, word `actuators`) is a tab of the
+bottom dock after the Medium table, in the Fluid workspace and on the Fluid tab beside Tube table; its rows are
+`actuator_rows` (§8.2). Columns: Tag (frozen), Function (the function text, typed), Part, Valve, Outputs, Retracted,
+Retracted input, Extended, Extended input, Intermediate (the others, "-201B5 · I4.4"), Sensor part (typed or chosen:
+the row's sensors take it as Replace part… gives it, refused when not mountable), then the duty, force and air columns
+of FR-FLU-044 and FR-FLU-045 when they are built, and Page last. Function and Sensor part take Fill down (Ctrl+D) and
+the toast "Set Sensor part on 12 rows · Undo". Its menu on selected rows: **Add sensors…** (the form for all of them,
+"Add sensors to 12 actuators"), **Plug into inputs of -201K1 (16 free)** for each station with free inputs (their
+unplugged sensors in table order, each actuator's retracted, intermediate, extended, into the free inputs in their
+order; a Bulk card previews "-201B1 → I4.0 …"), **Draw on an electrical page…** (rule 6, one after another), Unplug
+and Show on page; on an input cell the same for its sensor.
+
+**Where a first-timer finds it:** the Sensors group open on every actuator's Properties, Add sensors… on the
+cylinder's menu after Replace part… and as a button of the Fluid tab (greyed while no actuator is selected: "Select a
+cylinder, a gripper or a drive first"), and the command search.
+
+**Stored and derived.** Stored: the `senses` link with `at` (optional, no default needed), the plugged input's
+`Channel.target` (a member that exists), the sensor's device, part, functions and representations as any device's.
+Derived: the mark's place, the sensor's input and way, its function text, the cross-references, the cells' texts,
+the table and the list. EW-FL-017 is in §6 of the outputs ([11](11-algorithms-outputs.md) §6) and the actuator list
+in its §8.2.
+
 ---
 
 ## 4. Behaviour and rules
@@ -670,6 +840,7 @@ deterministic, with ties broken by ID.
 | N-FL-3 | New valve child under a `PlcModule`, a valve moved within it, or a coil function added by N-FL-1 after a part change | A reference to normaliser N2 of [10](10-plc-and-bus.md) §3.3, the single implementation (in `ew-commands`), whose trigger includes these cases: it binds each coil to the channel the part's solenoid-position map assigns, if that channel is unbound (FR-PLC-051). Map semantics belong to [10](10-plc-and-bus.md). An explicit binding in the command (QET import "as drawn", macro value set) wins |
 | N-FL-4 | First tube from a valve working port to a `Consumer` port of another device | Adds `DeviceLink{Drives}` unless one exists |
 | N-FL-5 | Tube connection created | Assigns the tube counter when a line-tag scheme is active |
+| N-FL-6 | `senses` link created; an actuator's main representation moved, turned, mirrored, exchanged or put on another page | Puts its sensors' marks at their derived place, or moves them by the actuator's distance (§3.4 rules 3 and 4) |
 
 N-FL-3 is N2 of [10](10-plc-and-bus.md) §3.3, registry row 13
 in `ew-commands`: it binds a coil only when the channel the map assigns is unbound and no channel binds the coil. A
@@ -686,7 +857,18 @@ T21); a new coil whose ID the old part's valve function holds is not built. **N-
 after `bus_ports`: a new `fluid` line whose net (through the `short` of an in-line fitting too) joins a valve's working
 port to the `consumer` port of exactly one
 other device outside the valve's parent chain adds `DeviceLink {kind: drives}` unless the valve has one (T22); two or
-more such devices give T23 and no link.
+more such devices give T23 and no link. The walk is the tracked target's (§3.3 item 2, `ew_derive::reached_device`):
+a passive in-line component (a throttle, a check valve, a quick-exhaust valve: no valve, a switching model) does not
+end it, which goes on along the component's model paths to its ports that are no exhaust, in both directions, so a
+cylinder behind a throttle is linked when either of its two lines is drawn last.
+
+**N-FL-6** is `sensor_marks`, before online numbering (registry row 3a), so that a sensor is numbered on its mark's
+page: for a `senses` link new in the transaction whose sensor's mark is
+drawn on no page or on another page than its actuator's main representation, it makes or moves the mark there at its
+derived place (§3.4 rule 3); for an actuator whose main representation the transaction changed, the marks of its
+sensors on the page it stood on that the transaction did not move go by the same distance when the representation was
+only moved on its page, else to their derived place on its page. A mark is the representation of the sensor's main
+function; the sensor's tag follows its page as any device's.
 
 N-FL-1 (d): a new valve part whose valve entry names another FnDef **replaces the valve
 function's definition in place**: the function keeps its ID, representations and role; its CPs follow by
@@ -712,6 +894,7 @@ that the tubes drawn before get their counters in that step (§2.4 rule 4).
 | `valve_terminal.generate_overview{station, pages?}` (1.0, FR-FLU-033) | Creates or refreshes the assembly-overview pages, segments and PART DATA blocks | 1 step, previewed |
 | `fluid.port.close{cp, closure}` | Plug, silencer or blanked | 1 step |
 | `device.link{from, to, Drives}` | Manual driven-device link | 1 step |
+| `sensor.add{actuators, at, part}`, `sensor.connect{sensors, undraw?}`, `device.link{from, to, Senses, at}` | Mounts sensors on actuators; plugs or unplugs them (§3.4) | 1 step |
 | `fluid.length.set{lines, length: Nm}`; `RouteTubes` (1.x) | Manual length; committed routing | 1 step |
 
 `valve.add` and `device.link` are registered commands

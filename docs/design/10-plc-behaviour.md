@@ -124,6 +124,25 @@ calculation contain nothing to exclude, while the PLC overview, the I/O list and
 203 runs `plc.bind_channel{channel, endpoint}`. It clears a previous binding of the same CP in the same transaction
 (FR-PLC-005) and is one undo step.
 
+**A sensor's signal on an input** ([11](11-concepts-rules.md) §3.4). A cylinder sensor reaches an input channel one
+of two ways, and neither touches `binding`, which stays the module's pin (N3) or the served CP:
+1. **Wired:** its electrical function is drawn and wired, and the channel's **traced** target (§3.5) is that function.
+   Nothing is stored for it.
+2. **Plugged:** the channel's manual `target` (FR-PLC-054) is the sensor's main function, set by `sensor.connect`
+   ([11](11-concepts-rules.md) §3.4 rule 11), which clears a stored state Spare, or by `fields.set` on the channel's
+   `target`. A plugged sensor is never drawn on an electrical page. The target gives the channel its device's state
+   (§3.2), the sensor's mark prints the address in its `PlcAddress` slot (§3.6), and the I/O list names it
+   (FR-PLC-023); deleting the sensor unlinks the target, deleting the module deletes the channel.
+3. A **free input** is a channel of kind `di`, or `multi_function` in mode `di`, without a stored state Reserved
+   or Deactivated, without a target (manual, direct or traced) and whose pin, if it has one, no wire reaches.
+4. **The order** offered: the inputs of the station that holds the valve driving the sensor's actuator (the valve
+   whose tracked target it is, [11](11-concepts-rules.md) §3.3), then the other stations' by tag; within a station by
+   address. The list
+   shows "I4.1 · -201K1, input 2", each station's first row headed "-201K1 (drives -201M1)" where it does.
+5. `sensor.connect` refuses an input that is not free, naming its wire or its sensor, and more sensors than free
+   inputs, whole; the window greys Plug into an input… while no input is free: "No station has a free input: add an
+   input module or a card" / "Geen station heeft een vrije ingang: voeg een ingangsmodule of een kaart toe".
+
 **A7. Imported address texts** (QET pass P7 of [14](14-interop.md) §3.2; FR-IMP-017; MF-19). The QET importer
 recognises "Q0.1" next to a coil as a *pending binding* `{cp, address}`; it never writes an address. Once the
 module exists, `ApplyImport` resolves each pending binding, parsed with the
@@ -308,7 +327,9 @@ between them, across the box, and in each cell, level and centred on its pin, th
 to the pin and the channel's function text (§3.4, the function text of the device wired to it) further inside, on
 the next line; where it has none yet (nothing is wired to it), the channel's own text, its symbol name, so the page
 says what an input is for before its device is drawn, and the refusal of a function text typed at such a
-channel says where its text will come from and that the cell prints the symbol name until then. A text wider than its cell is made smaller, down to half its size, and below that wrapped at its words
+channel says where its text will come from and that the cell prints the symbol name until then. A cell whose channel
+has a plugged sensor (§3.3) prints the sensor's tag and its mark's place ("-201B2 (201-C4)") before the function text,
+since no symbol of it stands at the card. A text wider than its cell is made smaller, down to half its size, and below that wrapped at its words
 at half its size. Nothing is stored: the view decides from the box and the bindings, and the labels layer draws the
 lines with the texts. Every other box prints its pin texts as above (turned a quarter on its upper and lower edges): a
 card's box with channel pins on two edges, which only a project of an earlier version may still hold, a box whose
