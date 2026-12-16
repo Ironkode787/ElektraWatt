@@ -101,13 +101,13 @@ const PART_VERSION: &str = "0.1.1";
 /// cores' cross-section), each one patch further since every part gained its Dutch description; the terminals, the duct
 /// and the breakers one more since they name their accessories, variant and clamps (0.21.0); the silencer, the
 /// terminal's valve and the air unit since they name how they mount (0.23.0); the end plates since they say they are
-/// end plates (0.25.1).
+/// end plates (0.25.1); the parts of [`fluid_data`] since they carry it (0.26.0).
 const BUMPED: &[(&str, &str)] = &[
     ("EW-GEN-SEL-1", "0.1.3"),
     ("EW-GEN-EP-1", "0.1.2"),
     ("EW-GEN-EP-2", "0.1.2"),
-    ("EW-GEN-VLV-1", "0.3.1"),
-    ("EW-GEN-VLV-2", "0.2.1"),
+    ("EW-GEN-VLV-1", "0.3.2"),
+    ("EW-GEN-VLV-2", "0.2.2"),
     ("EW-GEN-RLY-1", "0.1.4"),
     ("EW-GEN-CON-1", "0.1.5"),
     ("EW-GEN-CPU-1", "0.1.4"),
@@ -130,8 +130,8 @@ const BUMPED: &[(&str, &str)] = &[
     ("EW-GEN-TRM-3", "0.1.3"),
     ("EW-GEN-DUCT-1", "0.1.2"),
     ("EW-GEN-CBL-1", "0.1.2"),
-    ("EW-GEN-VTM-1", "0.1.4"),
-    ("EW-GEN-VTM-2", "0.1.2"),
+    ("EW-GEN-VTM-1", "0.1.5"),
+    ("EW-GEN-VTM-2", "0.1.3"),
     ("EW-GEN-CBL-3", "0.1.2"),
     ("EW-GEN-PB-1", "0.1.3"),
     ("EW-GEN-PB-2", "0.1.3"),
@@ -146,14 +146,51 @@ const BUMPED: &[(&str, &str)] = &[
     ("EW-GEN-CBL-25", "0.1.3"),
     ("EW-GEN-CBL-6", "0.1.2"),
     ("EW-GEN-SIL-1", "0.1.2"),
-    ("EW-GEN-VLV-3", "0.1.2"),
-    ("EW-GEN-AIR-1", "0.1.2"),
+    ("EW-GEN-VLV-3", "0.1.3"),
+    ("EW-GEN-AIR-1", "0.1.3"),
     ("EW-GEN-EST-6", "0.1.3"),
     ("EW-GEN-GLD-M16", "0.1.2"),
     ("EW-GEN-GLD-M20", "0.1.2"),
     ("EW-GEN-GLD-M25", "0.1.2"),
     ("EW-GEN-GLD-M32", "0.1.2"),
     ("EW-GEN-GLD-M40", "0.1.2"),
+    ("EW-GEN-CYL-1", "0.1.2"),
+    ("EW-GEN-CYL-3", "0.1.2"),
+    ("EW-GEN-CYL-4", "0.1.2"),
+    ("EW-GEN-CYL-2", "0.1.2"),
+    ("EW-GEN-CYL-5", "0.1.2"),
+    ("EW-GEN-ROT-1", "0.1.2"),
+    ("EW-GEN-GRP-1", "0.1.2"),
+    ("EW-GEN-VLV-6", "0.1.2"),
+    ("EW-GEN-VLV-11", "0.1.2"),
+    ("EW-GEN-VLV-12", "0.1.2"),
+    ("EW-GEN-VLV-7", "0.1.2"),
+    ("EW-GEN-VLV-8", "0.1.2"),
+    ("EW-GEN-VLV-14", "0.1.2"),
+    ("EW-GEN-VLV-5", "0.1.2"),
+    ("EW-GEN-VLV-9", "0.1.2"),
+    ("EW-GEN-VLV-10", "0.1.2"),
+    ("EW-GEN-VLV-13", "0.1.2"),
+    ("EW-GEN-VLV-4", "0.1.2"),
+    ("EW-GEN-VLV-53", "0.1.2"),
+    ("EW-GEN-VTP-1", "0.1.2"),
+    ("EW-GEN-VTS-1", "0.1.2"),
+    ("EW-GEN-CHK-1", "0.1.2"),
+    ("EW-GEN-FCV-1", "0.1.2"),
+    ("EW-GEN-THR-1", "0.1.2"),
+    ("EW-GEN-SHV-1", "0.1.2"),
+    ("EW-GEN-DPV-1", "0.1.2"),
+    ("EW-GEN-QEV-1", "0.1.2"),
+    ("EW-GEN-FIL-1", "0.1.2"),
+    ("EW-GEN-FIL-2", "0.1.2"),
+    ("EW-GEN-FIL-3", "0.1.2"),
+    ("EW-GEN-REG-1", "0.1.2"),
+    ("EW-GEN-REG-2", "0.1.2"),
+    ("EW-GEN-LUB-1", "0.1.2"),
+    ("EW-GEN-FRL-1", "0.1.2"),
+    ("EW-GEN-FRL-2", "0.1.2"),
+    ("EW-GEN-SOV-1", "0.1.2"),
+    ("EW-GEN-SSV-1", "0.1.2"),
 ];
 
 /// The accessories of part `number` (doc 07 §2.5, §9.2): the terminals' end plate per strip and end bracket per rail
@@ -439,19 +476,14 @@ fn accessory_kind(number: &str) -> Option<&'static str> {
     number.starts_with("EW-GEN-EP-").then_some("end_plate")
 }
 
-/// The version of part `number`: one patch further where it carries the data the M5 features read ([`fluid_data`],
-/// 0.26.0).
-fn part_version(number: &str) -> String {
-    let v = BUMPED
+/// The version of part `number`: its own in [`BUMPED`], else [`PART_VERSION`].
+fn part_version(number: &str) -> &'static str {
+    BUMPED
         .iter()
         .find(|(n, _)| *n == number)
-        .map_or(PART_VERSION, |(_, v)| v);
-    if fluid_data(number).is_none() {
-        return v.to_owned();
-    }
-    let (minor, patch) = v.rsplit_once('.').expect("a version");
-    format!("{minor}.{}", patch.parse::<u32>().expect("a patch") + 1)
+        .map_or(PART_VERSION, |(_, v)| v)
 }
+
 /// The manufacturer of every generic part.
 const GENERIC: &str = "Generic";
 
