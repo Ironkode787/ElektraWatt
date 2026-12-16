@@ -225,11 +225,14 @@ pub(crate) fn chooser(
                 let top = ui.cursor().min.y;
                 if let Some(lead) = words.as_ref().filter(|w| w.follows).and_then(|w| w.lead.as_ref()) {
                     ui.horizontal_wrapped(|ui| {
-                        ui.spacing_mut().item_spacing.x = 0.0;
+                        // The space after a clause's "; " is the spacing: wrapped with the clause, it made a row of its
+                        // own where the clause filled its row. A mark that starts a row starts it a text row lower,
+                        // with no gap.
+                        ui.spacing_mut().item_spacing = vec2(t.space_1, 0.0);
                         for (clause, marked) in lead {
+                            let clause = clause.trim_end();
                             if *marked {
                                 crate::parts_place::mark(ui, IconId::alert_triangle, t.warning.color32());
-                                ui.add_space(t.space_1);
                             }
                             ui.add(
                                 egui::Label::new(
