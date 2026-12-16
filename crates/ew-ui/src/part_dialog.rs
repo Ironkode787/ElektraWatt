@@ -217,12 +217,22 @@ pub(crate) fn chooser(
                 // What follows is often longer than the list is high (a parts list row is four lines): its bar shows, so
                 // that a line cut at the foot says there is more under it.
                 crate::components::visible_scroll_bars(ui, &t, 0.0);
+                // The dialog's plan of the active row; until the shell has it for the row just taken, nothing is said.
+                let words = act.and_then(|i| shell.part_replace_words(i));
+                // The lead, every kind of thing Apply changes with its count, never scrolls: it stays in view with Apply
+                // however long the rest is (doc 07 §5.11).
+                let top = ui.cursor().min.y;
+                if let Some(lead) = words.as_ref().filter(|w| w.follows).and_then(|w| w.lead.as_ref()) {
+                    ui.add(egui::Label::new(RichText::new(lead).font(theme::font(&t.type_body_strong))).wrap());
+                    ui.add_space(t.space_2);
+                }
                 // As high as the list whatever the row says, so that the dialog holds still as the cursor moves.
+                let rest = (height - (ui.cursor().min.y - top)).max(t.size_row);
                 ScrollArea::vertical()
                     .id_salt("part-replace-scroll")
-                    .max_height(height)
-                    .min_scrolled_height(height)
-                    .show(ui, |ui| what_follows(ui, (shell, c), (act, height), events));
+                    .max_height(rest)
+                    .min_scrolled_height(rest)
+                    .show(ui, |ui| what_follows(ui, (c, words.as_ref()), (act, rest), events));
             },
         );
     });
@@ -281,6 +291,12 @@ pub(crate) fn chooser(
         None => d.remove::<String>(id),
     });
     set_active(&ctx, act);
+    // The shell plans what follows for the active row: it is told the row the person moved to.
+    if let Some(i) = act
+        && c.cursor != Some(i)
+    {
+        events.push(Event::Action("part.search", json!({ "row": i + 1 })));
+    }
     if enter && !naming {
         picked = act;
     }
@@ -576,14 +592,14 @@ fn offer_row(
 /// The right side of the dialog (doc 07 §5.11, doc 16a §6.27): for the row under the cursor, what follows before
 /// anything is chosen: the values now and then, what moves on the layout or leaves it (with the choice to take the
 /// device off its rail instead), the wires whose size or colour follows another value, the parts list's lines, and the
-/// devices' added parts with their Take off boxes. Planned once per row (`Whole::part_replace_words`), kept in the window's memory while the row stays.
+/// devices' added parts with their Take off boxes, under the part's own change. `words` is the shell's plan of the row
+/// (`Whole::part_replace_words`), which Apply commits.
 fn what_follows(
     ui: &mut Ui,
-    (shell, c): (&ShellModel, &PartChooser),
+    (c, words): (&PartChooser, Option<&ew_viewmodel::shell::parts::part_dialog::ReplaceWords>),
     (act, height): (Option<usize>, f32),
     events: &mut Vec<Event>,
 ) {
-    use ew_viewmodel::shell::parts::part_dialog::ReplaceWords;
     let t = theme::current(ui.ctx());
     egui::Frame::NONE
         .fill(t.surface_sunken.color32())
@@ -600,25 +616,6 @@ fn what_follows(
                     .wrap(),
                 );
                 return;
-            };
-            // The devices are in the key: the dialog of another device asks anew, whatever its row and query.
-            let key = egui::Id::unique((
-                "part-replace-words",
-                format!("{:?}", c.target),
-                i,
-                c.offers.len(),
-                c.query.text.clone(),
-                c.unplace,
-                c.take_off.clone(),
-                c.adds(),
-            ));
-            let words: Option<ReplaceWords> = match ui.data(|d| d.get_temp::<Option<ReplaceWords>>(key)) {
-                Some(w) => w,
-                None => {
-                    let w = shell.part_replace_words(i);
-                    ui.data_mut(|d| d.insert_temp(key, w.clone()));
-                    w
-                }
             };
             let Some(w) = words else {
                 return;
@@ -689,6 +686,38 @@ fn what_follows(
                 ui.add_space(t.space_2);
                 follows_line(ui, d, true);
             }
+            // The devices' added parts, each with what Apply does with it and its Take off box; a device that keeps it
+            // because a function of it is drawn or wired says why, marked (doc 07 §5.11).
+            if !w.added.is_empty() {
+                heading(ui, key!("part-replace-added"));
+            }
+            for a in &w.added {
+                line(ui, &a.line);
+                let mut off = a.off;
+                let label = strings::text(key!("part-replace-take-off"));
+                // Greyed where every device keeps it: the reason is what holds it there, as the lines under it say.
+                let r = ui
+                    .add_enabled(a.can, egui::Checkbox::new(&mut off, label))
+                    .disabled_tip(a.held.join(" "));
+                r.widget_info(|| {
+                    egui::WidgetInfo::selected(
+                        egui::Role::CheckBox,
+                        a.can,
+                        a.off,
+                        format!("{label} {}", a.number),
+                    )
+                });
+                if r.changed() {
+                    events.push(Event::Action(
+                        "part.search",
+                        json!({ "take_off": a.part, "off": off }),
+                    ));
+                }
+                for h in &a.held {
+                    follows_line(ui, h, true);
+                }
+                ui.add_space(t.space_1);
+            }
             heading(ui, key!("part-replace-layout"));
             for l in &w.layout {
                 follows_line(ui, &l.text, l.marked);
@@ -718,38 +747,6 @@ fn what_follows(
             }
             for l in &w.lists {
                 line(ui, l);
-            }
-            // The devices' added parts, each with what Apply does with it and its Take off box; a device that keeps it
-            // because a function of it is drawn or wired says why, marked (doc 07 §5.11).
-            if !w.added.is_empty() {
-                heading(ui, key!("part-replace-added"));
-            }
-            for a in &w.added {
-                line(ui, &a.line);
-                let mut off = a.off;
-                let label = strings::text(key!("part-replace-take-off"));
-                // Greyed where every device keeps it: the reason is what holds it there, as the lines under it say.
-                let r = ui
-                    .add_enabled(a.can, egui::Checkbox::new(&mut off, label))
-                    .disabled_tip(a.held.join(" "));
-                r.widget_info(|| {
-                    egui::WidgetInfo::selected(
-                        egui::Role::CheckBox,
-                        a.can,
-                        a.off,
-                        format!("{label} {}", a.number),
-                    )
-                });
-                if r.changed() {
-                    events.push(Event::Action(
-                        "part.search",
-                        json!({ "take_off": a.part.to_string(), "off": off }),
-                    ));
-                }
-                for h in &a.held {
-                    follows_line(ui, h, true);
-                }
-                ui.add_space(t.space_1);
             }
         });
 }

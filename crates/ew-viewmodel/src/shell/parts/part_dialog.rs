@@ -25,7 +25,7 @@ use ew_api::{
 use serde_json::{Map, Value};
 
 use crate::key;
-use crate::shell::part_chooser::PartChooser;
+use crate::shell::part_chooser::{PartChooser, PlanStamp, Planned};
 use crate::shell::parts_place_state::{BusPart, declared_text, declared_word, field_label};
 use crate::shell::refusals::api_refusal;
 use crate::shell::whole::Area;
@@ -40,6 +40,9 @@ mod targets;
 /// the row under the cursor ([`Whole::part_replace_words`](crate::shell::whole::Whole::part_replace_words)).
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct ReplaceWords {
+    /// Every kind of thing Apply changes with its count, in one sentence the dialog keeps in view beside Apply
+    /// (`ew_api::part_replace::ReplacePlan::lead`); `None` where it says only whether the part can stand there.
+    pub lead: Option<String>,
     /// Whether it can stand there, and the sentence that says so or why not; in the dialog that adds (Add part…), what
     /// adding it does: "-Q1 keeps EW-GEN-SW-3. AUX-N is added; its NO contact waits to be placed. Pins 1 and 2 are named
     /// 1.1 and 1.2.".
@@ -104,12 +107,16 @@ fn list_lines(
     .collect()
 }
 
+/// What choosing a row changes: the plan Apply commits, where the choice is a replacement planned so, and its words.
+type RowPlan = (Option<ew_api::part_replace::ReplacePlan>, Option<ReplaceWords>);
+
 /// An added part of the dialog's devices in words, a row of the right side with its Take off box
 /// (`ew_api::part_replace::AddedRow`): what Apply does with it and why, and why a device keeps it.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct AddedWords {
-    /// The added part's copy, which its box sends (`part.search {take_off, off}`).
-    pub part: Uuid,
+    /// The row's key in the words its box sends (`part.search {take_off, off}`): the added part's copy, and after a
+    /// `/` the copy of the part replaced that names it, where one does.
+    pub part: String,
     /// The added part's number as the lists print it.
     pub number: String,
     /// Whether its box is ticked.
@@ -263,10 +270,55 @@ struct Target {
 }
 
 impl Area<State> {
-    /// What choosing offer `i` (0-based) of the open part dialog would change, in words ([`ReplaceWords`]); `None` for a
-    /// dialog that chooses for no devices, or a choice that cannot be planned; a choice the command refuses that the list
-    /// greys with its reason (a part the device has as its own already) says only that.
+    /// What choosing offer `i` (0-based) of the open part dialog would change, in words ([`ReplaceWords`]), as the
+    /// dialog's plan of its active row says it (`part.search {row}`, [`Planned`]); `None` for another row, a dialog
+    /// that chooses for no devices, or a choice that cannot be planned; a choice the command refuses that the list greys
+    /// with its reason (a part the device has as its own already) says only that.
     pub fn part_replace_words(&self, i: usize) -> Option<ReplaceWords> {
+        let planned = self.part_chooser()?.planned.as_ref()?;
+        // Never words of another language or of the project as it was: the next action plans anew.
+        let project = (self.project.as_ref()).map(|p| (p.epoch, p.session.world().rev.0));
+        let fresh = planned.stamp.row == i && planned.stamp.language == strings::locale() && planned.stamp.project == project;
+        fresh.then(|| planned.words.clone()).flatten()
+    }
+
+    /// The dialog's plan of its active row made anew where anything it reads has changed: the devices, the offer, the
+    /// right side's choices, the project's revision, the language (end of every dispatch). The right side shows it,
+    /// and Apply commits it ([`Self::act_part_pick`]).
+    pub(in crate::shell) fn sync_part_plan(&mut self) {
+        let Some(c) = self.part_chooser() else {
+            return;
+        };
+        let stamp = c.cursor.and_then(|row| {
+            Some(PlanStamp {
+                row,
+                offer: c.offers.get(row)?.clone(),
+                target: c.target.clone(),
+                take_off: c.take_off.clone(),
+                unplace: c.unplace,
+                project: (self.project.as_ref()).map(|p| (p.epoch, p.session.world().rev.0)),
+                language: strings::locale(),
+            })
+        });
+        if c.planned.as_ref().map(|p| &p.stamp) == stamp.as_ref() {
+            return;
+        }
+        let planned = stamp.map(|stamp| {
+            let (plan, words) = self.plan_row(stamp.row).unwrap_or((None, None));
+            Planned {
+                stamp,
+                plan: plan.map(std::sync::Arc::new),
+                words,
+            }
+        });
+        if let Some(Dialog::Parts(PartsDialog::PartChoose(c))) = &mut self.dialog {
+            c.planned = planned;
+        }
+    }
+
+    /// What choosing offer `i` would change: the plan Apply commits, where the choice is a replacement planned so, and
+    /// its words ([`ReplaceWords`]).
+    fn plan_row(&self, i: usize) -> Option<RowPlan> {
         let c = self.part_chooser()?;
         let offer = c.offers.get(i)?;
         let session = self.project_session()?;
@@ -275,7 +327,8 @@ impl Area<State> {
         if let PartTarget::Choice { strip, .. } | PartTarget::AccessoryPart { strip, .. } = &c.target {
             let plan = session.part_pick_command(&c.target, &offer.pick).ok();
             let plan = plan.and_then(|cmd| session.layout_plan(&cmd, &[*strip]))?;
-            return Some(ReplaceWords {
+            return Some((None, Some(ReplaceWords {
+                lead: None,
                 stands: (true, strings::text(key!("part-replace-stands-strip")).to_owned()),
                 values: Vec::new(),
                 drawing: None,
@@ -286,11 +339,12 @@ impl Area<State> {
                 lists: list_lines(&plan.bom, plan.lengths().as_ref()),
                 add_instead: None,
                 follows: true,
-            });
+            })));
         }
         let Some(plan) = session.replace_plan(&c.target, &offer.pick, c.unplace, &c.take_off) else {
             let said = c.cannot_stand(i)?;
-            return Some(ReplaceWords {
+            return Some((None, Some(ReplaceWords {
+                lead: None,
                 stands: (false, said),
                 values: Vec::new(),
                 drawing: None,
@@ -301,7 +355,7 @@ impl Area<State> {
                 lists: Vec::new(),
                 add_instead: None,
                 follows: false,
-            });
+            })));
         };
         let tag = c.tag.clone().unwrap_or_default();
         // Adding (Add part…): what the device keeps and what the part brings, said in the place of whether it stands.
@@ -354,7 +408,8 @@ impl Area<State> {
             && offer.fit == Fit::Other
             && matches!(&c.target, PartTarget::Devices { devices, .. } if devices.len() == 1))
         .then(|| strings::format(key!("part-add-instead"), &[&tag]));
-        Some(ReplaceWords {
+        let words = ReplaceWords {
+            lead: (!c.adds()).then(|| strings::render(&plan.lead)),
             stands,
             values,
             drawing: plan
@@ -363,7 +418,10 @@ impl Area<State> {
                 .map(|d| strings::render(&drawing_words(&tag, d))),
             added: (plan.added.iter())
                 .map(|r| AddedWords {
-                    part: r.part,
+                    part: match r.key {
+                        (copy, Some(by)) => format!("{copy}/{by}"),
+                        (copy, None) => copy.to_string(),
+                    },
                     number: r.number.clone(),
                     off: r.off,
                     can: r.can,
@@ -380,7 +438,8 @@ impl Area<State> {
             lists,
             add_instead,
             follows: true,
-        })
+        };
+        Some((Some(plan), Some(words)))
     }
 
     /// What adding `pick` to the devices of `target` does, in words, from the command's own preview ("-Q1 keeps
@@ -898,6 +957,7 @@ impl Area<State> {
             naming: false,
             unplace: false,
             take_off: Default::default(),
+            planned: None,
             replacing: t.replacing,
             another: in_use.is_some(),
             standing: 0,
@@ -910,8 +970,9 @@ impl Area<State> {
     }
 
     /// `part.search {text?, kind?, category?, fits?, view?, inactive?}`: changes the query of the open dialog; `on_rail`
-    /// sets the rail's choice, `take_off` (an added part of the devices, by its copy's ID or its number) with `off` its
-    /// Take off box (doc 07 §5.11).
+    /// sets the rail's choice, `take_off` (an added part's row: the part, then `/` and the part replaced that names it
+    /// where one does, each by its copy's ID or its number) with `off` its Take off box, `row` the active row
+    /// (doc 07 §5.11).
     pub(crate) fn act_part_search(&mut self, p: &Map<String, Value>) -> Outcome {
         let text = |name: &str| string_param(p, name).map(|v| v.map(str::to_owned));
         let (t, kind, category, view) = match (text("text"), text("kind"), text("category"), text("view")) {
@@ -923,19 +984,26 @@ impl Area<State> {
             Some(Some(v)) => Some(v),
             None => None,
         };
-        // An added part's Take off box (doc 07 §5.11): the part by its copy's ID, as its row gives it, or by its number.
+        // An added part's Take off box (doc 07 §5.11): its row by the added part, then after a `/` the part replaced that
+        // names it where one does; each by its copy's ID, as the row gives it, or by its number.
         let take_off = match or_return!(string_param(p, "take_off")) {
-            Some(part) => {
-                let copy = (self.part_chooser().zip(self.project_session())).and_then(|(c, session)| {
-                    let PartTarget::Devices { devices, .. } = &c.target else {
-                        return None;
-                    };
-                    let used = |id: &Uuid| (session.part_users(*id).iter()).any(|(d, _)| devices.contains(d));
-                    (part.parse::<Uuid>().ok().filter(used))
-                        .or_else(|| (devices.iter()).find_map(|d| session.device_copy_numbered(*d, part)))
-                });
-                match copy {
-                    Some(copy) => Some(copy),
+            Some(row) => {
+                let copy = |part: &str| {
+                    (self.part_chooser().zip(self.project_session())).and_then(|(c, session)| {
+                        let PartTarget::Devices { devices, .. } = &c.target else {
+                            return None;
+                        };
+                        let used = |id: &Uuid| (session.part_users(*id).iter()).any(|(d, _)| devices.contains(d));
+                        (part.trim().parse::<Uuid>().ok().filter(used))
+                            .or_else(|| (devices.iter()).find_map(|d| session.device_copy_numbered(*d, part.trim())))
+                    })
+                };
+                let key = match row.split_once('/') {
+                    Some((part, by)) => copy(part).zip(copy(by).map(Some)),
+                    None => copy(row).map(|c| (c, None)),
+                };
+                match key {
+                    Some(key) => Some(key),
                     None => return failed(key!("error-bad-param"), &["take_off"]),
                 }
             }
@@ -944,8 +1012,16 @@ impl Area<State> {
         let Some(Dialog::Parts(PartsDialog::PartChoose(c))) = &mut self.dialog else {
             return Outcome::refused(key!("reason-no-part-dialog"));
         };
-        if let Some(copy) = take_off {
-            c.take_off.insert(copy, flag(p, "off"));
+        if let Some(key) = take_off {
+            c.take_off.insert(key, flag(p, "off"));
+            return Outcome::Done;
+        }
+        // The active row (1-based), as the window moves it: what follows is planned for it.
+        if let Some(v) = p.get("row") {
+            match v.as_u64().and_then(|i| usize::try_from(i).ok()).filter(|i| (1..=c.offers.len()).contains(i)) {
+                Some(i) => c.cursor = Some(i - 1),
+                None => return failed(key!("error-bad-param"), &["row"]),
+            }
             return Outcome::Done;
         }
         if let Some(t) = t {
@@ -1060,6 +1136,12 @@ impl Area<State> {
     /// adds the part to the device instead of replacing its part ("Add it to -Q1 instead").
     pub(crate) fn act_part_pick(&mut self, p: &Map<String, Value>) -> Outcome {
         let offer = or_return!(self.part_offer_param(p));
+        // What the right side said: the dialog's plan of the row picked, with the rail's choice and the added parts
+        // taken off as their boxes stand, the one Apply commits.
+        let planned = (self.part_chooser())
+            .filter(|c| !flag(p, "add") && !c.adds())
+            .and_then(|c| c.offers.iter().position(|o| *o == offer))
+            .and_then(|row| self.planned_plan(row));
         let Some(c) = self.part_chooser() else {
             return Outcome::Done;
         };
@@ -1090,10 +1172,7 @@ impl Area<State> {
                 Err(e) => api_refusal(e),
             };
         }
-        // What the right side said: the command with the rail's choice and the added parts taken off as their boxes stand.
-        let plan = (!adds)
-            .then(|| (project.session).replace_plan(&pick_target, &offer.pick, c.unplace, &c.take_off))
-            .flatten();
+        let plan = planned.filter(|_| !adds);
         let mut cmd = match (
             &plan,
             project.session.part_pick_command(&pick_target, &offer.pick),
@@ -1233,6 +1312,16 @@ impl Area<State> {
             }
         }
         out
+    }
+
+    /// The dialog's plan of row `row` (0-based), made the active row ([`Self::sync_part_plan`]): `None` where the choice
+    /// is not a replacement planned so.
+    fn planned_plan(&mut self, row: usize) -> Option<std::sync::Arc<ew_api::part_replace::ReplacePlan>> {
+        if let Some(Dialog::Parts(PartsDialog::PartChoose(c))) = &mut self.dialog {
+            c.cursor = Some(row);
+        }
+        self.sync_part_plan();
+        self.part_chooser()?.planned.as_ref()?.plan.clone()
     }
 
     /// `part.placeholder {description?}` (Type not known yet… in the part dialog, doc 07 §3.3; also in the command search

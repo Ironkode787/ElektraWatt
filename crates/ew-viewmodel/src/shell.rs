@@ -1394,6 +1394,7 @@ impl ShellModel {
         // The Macros navigator's detail follows its cursor.
         self.lens_mut::<parts::State>().sync_macros();
         self.lens_mut::<parts::State>().sync_library_copy();
+        self.lens_mut::<parts::State>().sync_part_plan();
         // The live region's selection words follow the revision.
         self.sync_selection_announcement();
         self.notes.end_action(outer);

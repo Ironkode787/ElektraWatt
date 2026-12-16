@@ -1744,6 +1744,7 @@ impl Area<State> {
                 cabinet: (plan.cabinet.clone(), plan.rail.clone()),
                 keeps_only: plan.keeps_only(),
                 kept: Vec::new(),
+                stays: plan.added_kept.clone(),
                 fork: plan.fork.is_some(),
                 saves: Vec::new(),
                 held: Vec::new(),
@@ -1767,6 +1768,11 @@ impl Area<State> {
                 ],
             ))
         };
+        // An added part the part no longer names stays on the devices that carry it: the toast says so.
+        let said = std::iter::once(said)
+            .chain(plan.added_kept.iter().map(strings::render))
+            .collect::<Vec<_>>()
+            .join(" ");
         self.notify(said, true);
         if let Some(open) = self.open_mut() {
             open.changed = false;

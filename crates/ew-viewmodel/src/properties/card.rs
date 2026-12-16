@@ -366,6 +366,9 @@ pub struct PartCard {
     /// The parts only in this project that the Save keeps in My parts with it, by maker and number: Apply writes them
     /// and moves their uses in this project to them.
     pub kept: Vec<String>,
+    /// The added parts already on the devices that stay though the part no longer names them under Goes with it,
+    /// each a sentence with how many devices carry it (`ew_api::UpdatePlan::added_kept`).
+    pub stays: Vec<ew_api::Text>,
     /// Whether saving forks the copy.
     pub fork: bool,
     /// The parts of his own a Save writes into My parts at Apply, by number, in the order they were selected; empty

@@ -148,6 +148,12 @@ fn the_part_dialog_asks_about_each_added_part() {
         keys(row),
         ("replace-added-off-one", Some("replace-added-came-with"))
     );
+    // The lead counts the block taken off from the row itself, after the part the device gets.
+    let lead = ew_api::catalogue().text_or_english(&plan.lead, "en-GB");
+    assert!(
+        lead.contains(" gets OWN-CON-B; 1 added part is taken off"),
+        "{lead}"
+    );
     let a1 = audit_replace_with(
         &mut s,
         "the old part names the block, the new not",
@@ -173,7 +179,7 @@ fn the_part_dialog_asks_about_each_added_part() {
     // A by B, the box cleared: the block stays, and the line says to check that it fits.
     let (mut s, k, [aux, a, b]) = contactors(false);
     let target = replace(a, vec![k[0]]);
-    let chosen = BTreeMap::from([(aux, false)]);
+    let chosen = BTreeMap::from([((aux, Some(a)), false)]);
     let plan = s
         .replace_plan(&target, &PartPick::Held(b), false, &chosen)
         .expect("a plan");
@@ -301,4 +307,116 @@ fn replace_in_this_project_takes_a_block_off_where_it_can() {
         "two lose the block, the third keeps it"
     );
     verdict(vec![a]);
+}
+
+/// Choose part… on two contactors whose parts differ, the block on both: OWN-CON-A names it under Goes with it,
+/// OWN-CON-B does not (it was added by hand). Each device's box starts by its own part replaced, so two rows: the first
+/// ticked, the block taken off; the second clear, the block kept. One row ticked by the first device's part took the
+/// second's block too.
+#[test]
+fn devices_of_different_parts_ask_about_their_blocks_apart() {
+    let (mut s, k, [aux, a, b]) = contactors(false);
+    common::run_cmd(
+        &mut s,
+        "part.assign",
+        json!({"devices": [k[1].to_string()], "part": b.to_string(), "mode": "replace", "from": a.to_string()}),
+    );
+    let target = PartTarget::Devices {
+        devices: vec![k[0], k[1]],
+        mode: AssignMode::Own,
+    };
+    let pick = PartPick::Held(held(&s, "EW-GEN-CON-1"));
+    let plan = s
+        .replace_plan(&target, &pick, false, &BTreeMap::new())
+        .expect("a plan");
+    let [named, by_hand] = plan.added.as_slice() else {
+        panic!("a row for each: {:?}", plan.added)
+    };
+    assert_eq!(
+        (named.key, named.off, named.uses.as_slice()),
+        ((aux, Some(a)), true, [(k[0], 1)].as_slice())
+    );
+    assert_eq!(
+        (by_hand.key, by_hand.off, by_hand.uses.as_slice()),
+        ((aux, None), false, [(k[1], 1)].as_slice())
+    );
+    assert_eq!(
+        keys(by_hand),
+        ("replace-added-stays", Some("replace-added-unnamed"))
+    );
+    let audit = audit_replace_with(
+        &mut s,
+        "two devices of different parts",
+        &target,
+        &pick,
+        false,
+        &BTreeMap::new(),
+    );
+    let kept: Vec<bool> = (k[..2].iter())
+        .map(|d| uses(&s, *d).iter().any(|(c, _)| *c == aux))
+        .collect();
+    assert_eq!(kept, [false, true], "the first loses its block, the second keeps it");
+    verdict(vec![audit]);
+}
+
+/// Replace part… on -102F1, its added part placed by itself on its rail and the box ticked: the added part's own
+/// placement goes with it and is said so, and -102F1 keeps its place. The card said -102F1 left its rail.
+#[test]
+fn a_block_placed_by_itself_goes_with_the_block() {
+    let (mut s, number) = sample_with_an_added_part_on_a_rail();
+    let f1 = device(&s, "-102F1");
+    let own = held(&s, number);
+    let target = PartTarget::Devices {
+        devices: vec![f1],
+        mode: AssignMode::Replace {
+            from: held(&s, "EW-GEN-MCB-1"),
+            added: None,
+        },
+    };
+    let breaker = (s.library_parts().into_iter())
+        .find(|c| c.item.part_number.as_str() == "EW-GEN-MCB-2")
+        .expect("another breaker");
+    let pick = PartPick::Library {
+        library: breaker.library_id.as_uuid(),
+        item: breaker.item_id.as_uuid(),
+    };
+    let chosen = BTreeMap::from([((own, None), true)]);
+    let plan = s
+        .replace_plan(&target, &pick, false, &chosen)
+        .expect("a plan");
+    let keys: Vec<&str> = plan.layout.iter().map(ew_api::Text::key).collect();
+    assert!(plan.leaving.is_empty(), "-102F1 keeps its place: {keys:?}");
+    assert!(keys.contains(&"replace-block-leaves-rail"), "{keys:?}");
+    let audit = audit_replace_with(
+        &mut s,
+        "an added part placed by itself, taken off",
+        &target,
+        &pick,
+        false,
+        &chosen,
+    );
+    verdict(vec![audit]);
+}
+
+/// Update library of OWN-CON-A without the block under Goes with it: the blocks already on the three contactors stay,
+/// and the card says so with how many devices carry it.
+#[test]
+fn an_update_that_no_longer_names_a_block_says_the_blocks_stay() {
+    let (mut s, k, [aux, _, _]) = contactors(false);
+    let doc = next_version(&s, "OWN-CON-A", |d| d["accessories"] = json!([]));
+    let plan = s.update_from_documents(&[doc], &[]).expect("a plan");
+    let said: Vec<String> = (plan.added_kept.iter())
+        .map(|t| ew_api::catalogue().text_or_english(t, "en-GB"))
+        .collect();
+    assert_eq!(
+        said,
+        ["Added parts already on devices stay as they are: 3 devices carry OWN-AUX-11, which OWN-CON-A no longer \
+          names. Replace part… on a device takes one off."]
+    );
+    let preview = s.preview(&plan.command).expect("the update previews");
+    s.commit(preview).expect("the update commits");
+    assert!(
+        k.iter().all(|d| uses(&s, *d).iter().any(|(c, _)| *c == aux)),
+        "the blocks stay"
+    );
 }

@@ -575,6 +575,9 @@ pub struct PartEditPlan {
     pub drawn: Vec<(Id<Device>, crate::part_replace::DrawnChange)>,
     /// Why a device the part draws otherwise is still drawn as before (the command's notices).
     pub kept: Vec<crate::Text>,
+    /// The added parts already on the devices that the part no longer names under Goes with it: they stay
+    /// ([`crate::part_replace::added_kept`]).
+    pub added_kept: Vec<crate::Text>,
     /// The devices whose pins take other names on their pages, with the wires on them and the cross-references that
     /// follow ([`pin_changes`]), read from the preview the command makes, in device order.
     pub pins: Vec<(Id<Device>, PinChange)>,
@@ -1718,6 +1721,7 @@ impl Session {
             own_symbols: Vec::new(),
             drawn: Vec::new(),
             kept: Vec::new(),
+            added_kept: Vec::new(),
             pins: Vec::new(),
             cabinet: Vec::new(),
             rail: Vec::new(),
@@ -1741,6 +1745,7 @@ impl Session {
         plan.own_symbols = own_symbol_gaps(&q, &after);
         (plan.drawn, plan.kept) = self.drawn_changes(&q, &after, &preview, &plan.devices);
         plan.pins = pin_changes(&q, &after, &plan.devices);
+        plan.added_kept = crate::part_replace::added_kept(&q, &after, &plan.devices);
         (plan.cabinet, plan.rail, plan.moves, plan.keeps) =
             crate::part_replace::cabinet_changes(&q, &after, &preview.outcome().notices, &plan.devices);
         Ok(plan)

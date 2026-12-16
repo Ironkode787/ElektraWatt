@@ -682,6 +682,7 @@ impl Area<State> {
             drawn: Vec::new(),
             boxes: lines,
             kept: Vec::new(),
+            stays: Vec::new(),
             fork: false,
             saves: Vec::new(),
             held: Vec::new(),

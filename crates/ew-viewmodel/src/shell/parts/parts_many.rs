@@ -298,6 +298,11 @@ impl Area<State> {
                 )),
                 _ => said,
             };
+            // An added part the part no longer names stays on the devices that carry it: the toast says so.
+            let said = std::iter::once(said)
+                .chain((save.plan.iter()).flat_map(|p| &p.added_kept).map(strings::render))
+                .collect::<Vec<_>>()
+                .join(" ");
             self.own_saved(&save, Some(said), command.is_some());
             return Ok(out);
         }
@@ -366,6 +371,7 @@ impl Area<State> {
             keeps_only: plan.keeps_only(),
             lost: plan.lost.clone(),
             kept: with.to_vec(),
+            stays: plan.added_kept.clone(),
             fork: false,
             saves: sheets.iter().map(|s| s.text("part_number").to_owned()).collect(),
             held: (sheets.iter())

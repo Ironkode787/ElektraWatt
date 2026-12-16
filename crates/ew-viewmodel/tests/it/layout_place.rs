@@ -2065,6 +2065,7 @@ fn replace_part_on_a_placement_acts_on_its_device() {
         panic!("the part dialog: {:?}", shell.dialog());
     };
     assert_eq!(c.tag.as_deref(), Some("-102S1"));
+    done(&mut shell, "part.search", json!({"row": 1}));
     let words = shell.part_replace_words(0).expect("what follows");
     assert!(
         words.layout.iter().any(|l| l.text.contains("keeps its place on")),

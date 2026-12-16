@@ -215,6 +215,7 @@ fn add_part_says_what_follows_and_place_contact_arms_the_added_blocks_contact() 
     done(&mut s, "part.choose", json!({"use": 0}));
     done(&mut s, "part.search", json!({"text": "MY-AUX", "fits": false}));
     let idx = offer(&s, "MY-AUX");
+    done(&mut s, "part.search", json!({"row": idx + 1}));
     let words = s.part_replace_words(idx).expect("what follows");
     assert_eq!(words.add_instead, Some(format!("Add it to {tag} instead")));
     done(&mut s, "ui.dismiss", json!({}));
@@ -228,6 +229,7 @@ fn add_part_says_what_follows_and_place_contact_arms_the_added_blocks_contact() 
     }
     done(&mut s, "part.search", json!({"text": "MY-AUX", "fits": false}));
     let idx = offer(&s, "MY-AUX");
+    done(&mut s, "part.search", json!({"row": idx + 1}));
     let adds = s.part_replace_words(idx).expect("what adding does").stands.1;
     assert!(
         adds.starts_with(&format!("{tag} keeps MY-K. MY-AUX is added;")),
@@ -323,6 +325,38 @@ fn remove_part_takes_a_block_off_and_refuses_while_its_contact_is_drawn() {
     s.shutdown();
 }
 
+/// His contactor MY-K placed on folio 101, whose part names his block MY-AUX under Goes with it, as a person enters it
+/// on its sheet, with the block added by Add part…; his contactor MY-K2 names nothing. The coil's representation.
+fn contactor_with_its_block(s: &mut ShellModel) -> TableRep {
+    own_part(s, "MY-AUX", &[("ew.fn.contact-no", "53, 54")]);
+    let contactor = [("ew.fn.coil", "A1, A2"), ("ew.fn.contact-no", "13, 14")];
+    own_part(s, "MY-K", &contactor);
+    own_part(s, "MY-K2", &contactor);
+    done(s, "parts.open", json!({"part": "MY-K"}));
+    done(s, "parts.row", json!({"table": "accessories"}));
+    for (field, value) in [
+        ("accessories[0].part", "MY-AUX"),
+        ("accessories[0].qty", "1"),
+        ("accessories[0].per", "unit"),
+    ] {
+        done(s, "parts.field", json!({"field": field, "value": value}));
+    }
+    done(s, "parts.save", json!({}));
+    done(s, "parts.back", json!({}));
+    let coil = place_part(s, "MY-K", (60, 30));
+    add_block(s, &coil);
+    coil
+}
+
+/// Add part… of MY-AUX on the device `rep` draws.
+fn add_block(s: &mut ShellModel, rep: &TableRep) {
+    done(s, "select.set", json!({"ids": [rep.id.to_string()]}));
+    done(s, "part.choose", json!({"add": true}));
+    done(s, "part.search", json!({"text": "MY-AUX", "fits": false}));
+    let idx = offer(s, "MY-AUX");
+    done(s, "part.pick", json!({"index": idx + 1}));
+}
+
 /// Replace part… on his contactor, whose part names his block under Goes with it, by a contactor of his own that does
 /// not: the right side lists the block with Take off ticked and says why; cleared by its box, it says the block stays;
 /// ticked again, Apply takes the block off with its contact in the same step, the toast says both, and one Undo brings
@@ -331,29 +365,8 @@ fn remove_part_takes_a_block_off_and_refuses_while_its_contact_is_drawn() {
 fn replace_part_asks_about_the_block_and_takes_it_off_in_one_step() {
     let tmp = Tmp::new("added-replace");
     let mut s = shell(&tmp);
-    own_part(&mut s, "MY-AUX", &[("ew.fn.contact-no", "53, 54")]);
-    let contactor = [("ew.fn.coil", "A1, A2"), ("ew.fn.contact-no", "13, 14")];
-    own_part(&mut s, "MY-K", &contactor);
-    own_part(&mut s, "MY-K2", &contactor);
-    // MY-K names the block under Goes with it, as a person enters it on its sheet.
-    done(&mut s, "parts.open", json!({"part": "MY-K"}));
-    done(&mut s, "parts.row", json!({"table": "accessories"}));
-    for (field, value) in [
-        ("accessories[0].part", "MY-AUX"),
-        ("accessories[0].qty", "1"),
-        ("accessories[0].per", "unit"),
-    ] {
-        done(&mut s, "parts.field", json!({"field": field, "value": value}));
-    }
-    done(&mut s, "parts.save", json!({}));
-    done(&mut s, "parts.back", json!({}));
-    let coil = place_part(&mut s, "MY-K", (60, 30));
+    let coil = contactor_with_its_block(&mut s);
     let tag = tag_of(&s, &coil);
-    done(&mut s, "select.set", json!({"ids": [coil.id.to_string()]}));
-    done(&mut s, "part.choose", json!({"add": true}));
-    done(&mut s, "part.search", json!({"text": "MY-AUX", "fits": false}));
-    let idx = offer(&s, "MY-AUX");
-    done(&mut s, "part.pick", json!({"index": idx + 1}));
     let before = uses_of(&mut s, &coil);
     assert!(holds(&before, "MY-AUX", false), "{before:?}");
 
@@ -361,6 +374,7 @@ fn replace_part_asks_about_the_block_and_takes_it_off_in_one_step() {
     done(&mut s, "part.choose", json!({"use": 0}));
     done(&mut s, "part.search", json!({"text": "MY-K2", "fits": false}));
     let idx = offer(&s, "MY-K2");
+    done(&mut s, "part.search", json!({"row": idx + 1}));
     let words = s.part_replace_words(idx).expect("what follows");
     let [row] = words.added.as_slice() else {
         panic!("the block's row: {:?}", words.added)
@@ -374,7 +388,7 @@ fn replace_part_asks_about_the_block_and_takes_it_off_in_one_step() {
         "{}",
         row.line
     );
-    done(&mut s, "part.search", json!({"take_off": "MY-AUX", "off": false}));
+    done(&mut s, "part.search", json!({"take_off": "MY-AUX/MY-K", "off": false}));
     let words = s.part_replace_words(idx).expect("what follows");
     assert!(!words.added[0].off, "cleared");
     assert!(
@@ -397,6 +411,61 @@ fn replace_part_asks_about_the_block_and_takes_it_off_in_one_step() {
     assert!(holds(&after, "MY-K2", true), "{after:?}");
     done(&mut s, "edit.undo", json!({}));
     assert_eq!(uses_of(&mut s, &coil), before, "one Undo brings back both");
+    s.shutdown();
+}
+
+/// What follows is the dialog's plan, made anew where anything it reads has changed, and Apply commits that plan: Replace
+/// part… on his contactor with one block, cancelled, a second block added, then the language set to Dutch, and Replace
+/// part… again: the card counts both blocks in Dutch, and Apply takes off both. The window kept the first card (one
+/// block, in English) and Apply took off what it did not name.
+#[test]
+fn the_replace_card_is_planned_anew_and_applies_what_it_says() {
+    let tmp = Tmp::new("added-replace-anew");
+    let mut s = shell(&tmp);
+    let coil = contactor_with_its_block(&mut s);
+    let open = |s: &mut ShellModel| -> Option<String> {
+        done(s, "select.set", json!({"ids": [coil.id.to_string()]}));
+        done(s, "part.choose", json!({"use": 0}));
+        done(s, "part.search", json!({"text": "MY-K2", "fits": false}));
+        let idx = offer(s, "MY-K2");
+        done(s, "part.search", json!({"row": idx + 1}));
+        s.part_replace_words(idx).expect("what follows").lead
+    };
+    let lead = open(&mut s).unwrap_or_default();
+    assert!(lead.contains("1 added part is taken off"), "{lead}");
+    done(&mut s, "ui.dismiss", json!({}));
+    add_block(&mut s, &coil);
+    done(&mut s, "settings.set", json!({"key": "language", "value": "nl"}));
+    let lead = open(&mut s).unwrap_or_default();
+    assert!(lead.contains("2 toegevoegde artikelen gaan eraf"), "{lead}");
+    let n = offer(&s, "MY-K2");
+    done(&mut s, "part.pick", json!({"index": n + 1}));
+    done(&mut s, "settings.set", json!({"key": "language", "value": "en"}));
+    let after = uses_of(&mut s, &coil);
+    assert_eq!(after.len(), 1, "both blocks taken off, as the card said: {after:?}");
+    assert!(holds(&after, "MY-K2", true), "{after:?}");
+    s.shutdown();
+}
+
+/// Save of his contactor without the block under Goes with it: the block already on the device stays, and the toast says
+/// so with how many devices carry it and the way to take one off.
+#[test]
+fn save_of_a_part_that_no_longer_names_a_block_says_the_blocks_stay() {
+    let tmp = Tmp::new("added-save-stays");
+    let mut s = shell(&tmp);
+    let coil = contactor_with_its_block(&mut s);
+    done(&mut s, "parts.open", json!({"part": "MY-K"}));
+    done(&mut s, "parts.row", json!({"table": "accessories", "remove": 1}));
+    done(&mut s, "parts.save", json!({}));
+    let said = s.describe();
+    assert!(
+        said.contains(
+            "Added parts already on devices stay as they are: 1 device carries MY-AUX, which MY-K no longer names. \
+             Replace part… on a device takes one off."
+        ),
+        "{said}"
+    );
+    assert!(holds(&uses_of(&mut s, &coil), "MY-AUX", false), "the block stays");
     s.shutdown();
 }
 
@@ -536,6 +605,7 @@ fn replace_part_on_a_row_changes_that_use_alone_on_every_kind_of_device() {
         // On A's own row the dialog offers P as one that cannot stand there, with the reason; picked all the same, it
         // is refused naming the device and the part, never a parameter's item.
         let idx = offer_on_row(&mut s, &reference, 1, p);
+        done(&mut s, "part.search", json!({"row": idx + 1}));
         let Some(Dialog::Parts(PartsDialog::PartChoose(c))) = s.dialog() else {
             panic!("{reference}: the part dialog");
         };

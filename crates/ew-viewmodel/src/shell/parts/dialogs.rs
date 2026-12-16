@@ -244,6 +244,8 @@ pub fn save_part_sections(card: &crate::properties::PartCard) -> Vec<(String, Ve
     if !card.kept.is_empty() {
         part.push(strings::format(key!("part-card-kept"), &[&card.kept.join(", ")]));
     }
+    // An added part the part no longer names stays on the devices that carry it.
+    part.extend(card.stays.iter().map(strings::render));
     // A part of My parts: another project keeps its own copy until it takes the change.
     if !card.saves.is_empty() {
         part.push(strings::text(key!("save-part-other-projects")).to_owned());

@@ -800,6 +800,7 @@ fn another_part_lists_what_can_stand_there_with_its_data() {
         .iter()
         .position(|o| o.part_number == "EW-GEN-MCB-3")
         .expect("MCB-3");
+    done(&mut s, "part.search", json!({"row": mcb3 + 1}));
     let w = s.part_replace_words(mcb3).expect("what follows");
     assert!(w.stands.0, "{:?}", w.stands);
     assert!(
@@ -832,6 +833,9 @@ fn another_part_lists_what_can_stand_there_with_its_data() {
         w.lists
     );
     assert!(ew_viewmodel::strings::set_locale("nl"));
+    assert!(s.part_replace_words(mcb3).is_none(), "never the English words");
+    // The next action plans it anew, in the language now.
+    done(&mut s, "part.search", json!({"row": mcb3 + 1}));
     let words = s.part_replace_words(mcb3).expect("what follows");
     let (dutch, drawing) = (words.lists.join(" "), words.drawing.unwrap_or_default());
     assert!(ew_viewmodel::strings::set_locale("en"));
@@ -940,6 +944,7 @@ fn a_part_that_fits_some_of_the_devices_says_only_some() {
         .expect("the part is offered: it fits some of the devices");
     assert!(c.offers[at].stands, "it can stand where it fits");
     let why = c.misfit(at).expect("and does not fit the others");
+    done(&mut s, "part.search", json!({"row": at + 1}));
     let w = s.part_replace_words(at).expect("what follows");
     assert!(!w.stands.0, "{:?}", w.stands);
     assert!(
@@ -1018,6 +1023,7 @@ fn a_parts_data_has_the_windows_decimal_mark() {
     select(&mut s, "-102F1");
     done(&mut s, "part.replace", json!({}));
     let (at, _, width) = offer(&s, "OWN-W");
+    done(&mut s, "part.search", json!({"row": at + 1}));
     let then = (s.part_replace_words(at).expect("what follows").values.iter())
         .find(|(_, now, _)| now == "18 mm")
         .map(|(_, _, then)| then.clone());

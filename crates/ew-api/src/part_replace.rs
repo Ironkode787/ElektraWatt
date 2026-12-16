@@ -86,8 +86,11 @@ pub struct ReplacePlan {
     /// order ([`moved_along`] says what a place is). A replaced device is among them only where it is pushed; one that
     /// grows where it stands is not.
     pub moves: Vec<(Id<Device>, i128)>,
-    /// The devices whose placement leaves its rail or its face, in placement order.
+    /// The devices whose own placement leaves its rail or its face, in placement order.
     pub leaving: Vec<Id<Device>>,
+    /// Every placement of the devices the change takes away, each with whether it stood for an added part taken off
+    /// (`true`: the device keeps its own place) or for the device's own place.
+    pub gone: Vec<(Id<Placement>, bool)>,
     /// What happens on the layout, one sentence each, worded from [`ReplacePlan::moves`] and
     /// [`ReplacePlan::leaving`]: what moves by how much, what leaves its rail, a face's placement that keeps its corner;
     /// where none of those, whose pins stand elsewhere on them, else that nothing moves.
@@ -113,7 +116,15 @@ pub struct ReplacePlan {
     /// The added parts of the devices that the change does not replace, one row per part with its Take off box
     /// ([`AddedRow`]), in device order.
     pub added: Vec<AddedRow>,
+    /// Every kind of thing the change does, each with its count, in one sentence the dialog keeps in view beside the
+    /// button that applies it ("-190K1 gets RLY-24; 1 added part is taken off; 3 things move on the layout; 4 wires
+    /// change."): counted from the members above, never a second time.
+    pub lead: crate::Text,
 }
+
+/// What tells the rows of the added parts apart ([`AddedRow`]): the added part's copy, and the part replaced that names
+/// it under Goes with it (each device by its own), `None` for the devices whose part replaced does not name it.
+pub type AddedKey = (ew_ids::Uuid, Option<ew_ids::Uuid>);
 
 /// An added part of the devices whose part is replaced (doc 07 §5.11): a row of the preview with its Take off box. An
 /// added part belongs to its device, not to its part, so it stays unless the person takes it off; the box starts
@@ -121,8 +132,8 @@ pub struct ReplacePlan {
 /// function of it is drawn or wired keeps it whatever the box says.
 #[derive(Clone, Debug)]
 pub struct AddedRow {
-    /// The added part's copy: the row's key, which the choices of [`Session::replace_plan`] name.
-    pub part: ew_ids::Uuid,
+    /// The row's key ([`AddedKey`]), which the choices of [`Session::replace_plan`] name.
+    pub key: AddedKey,
     /// Its part number as the lists print it.
     pub number: String,
     /// Whether its box is ticked: as the person chose, else as it starts.
@@ -343,7 +354,7 @@ impl Session {
         target: &PartTarget,
         pick: &PartPick,
         unplace: bool,
-        chosen: &BTreeMap<ew_ids::Uuid, bool>,
+        chosen: &BTreeMap<AddedKey, bool>,
     ) -> Option<ReplacePlan> {
         let PartTarget::Devices { devices, .. } = target else {
             return None;
@@ -416,20 +427,38 @@ impl Session {
         if !stale.is_empty() {
             wires.push(crate::package::counted(key!("replace-ways-stale"), stale.len()));
         }
+        let gone = gone_placements(&q, &after, devices);
+        let bom = crate::part_editor::bom_changes(&q, &after);
+        // The wires the change gives another size, colour or end: their records differ after.
+        let rewired = (after.connections().iter())
+            .filter(|(id, c)| q.connections().get(*id).is_some_and(|b| b != *c))
+            .count();
+        let lead = lead_sentence(&LeadCounts {
+            devices: devices.len(),
+            part: self.offer_part(pick).map(|p| p.part_number.as_str().to_owned()).unwrap_or_default(),
+            taken: added.iter().map(|r| r.taken.len()).sum(),
+            wires: rewired,
+            stale: stale.len(),
+            moved: moves.len(),
+            leaving: gone.len(),
+            rows: bom.0.len() + bom.1.len() + bom.2.len(),
+        }, (devices.len() == 1).then(|| ew_derive::short_tag(&q, first)));
         Some(ReplacePlan {
             command,
             values,
             drawn,
             moves,
             leaving,
+            gone,
             layout,
             rail,
             crowded,
             lengths: (!stale.is_empty()).then(|| text!("replace-lengths-approximate")),
             stale,
             wires,
-            bom: crate::part_editor::bom_changes(&q, &after),
+            bom,
             added,
+            lead,
         })
     }
 
@@ -593,7 +622,7 @@ impl Session {
         q: &ew_derive::Q,
         assign: &AssignPart,
         pick: &PartPick,
-        chosen: &BTreeMap<ew_ids::Uuid, bool>,
+        chosen: &BTreeMap<AddedKey, bool>,
     ) -> Vec<AddedRow> {
         let everywhere = assign.mode == AssignModeParam::ReplaceEverywhere;
         if assign.mode != AssignModeParam::Replace && !everywhere {
@@ -612,7 +641,9 @@ impl Session {
                     .any(|a| ew_ids::v5::lib_copy_id(a.part.library.as_uuid(), a.part.item.as_uuid()) == copy)
             })
         };
-        // Each added part's copy: the first use (its number as printed), the part replaced beside it, every use.
+        // The rows: an added part's uses for which the same is true, each device by its own part replaced: the same
+        // copy, and named under Goes with it by the same old part or by none ([`AddedKey`]). The first use's part (its
+        // number as printed), the part replaced that names it, every use.
         type Group = (PartRef, Option<Id<ew_schema::Part>>, Vec<(Id<Device>, u16)>);
         let mut groups: Vec<Group> = Vec::new();
         for d in &assign.devices {
@@ -620,13 +651,15 @@ impl Session {
                 continue;
             };
             let old = dev.parts.iter().find(|u| replaced(u)).map(|u| u.part.copy);
+            let old_part = old.and_then(|o| q.parts().get(o)).map(|c| c.item.clone());
             for u in dev.parts.iter().filter(|u| !replaced(u)) {
                 let Some(n) = u.added else {
                     continue;
                 };
-                match groups.iter_mut().find(|(r, ..)| r.copy == u.part.copy) {
+                let named_by = old.filter(|_| names(old_part.as_ref(), u.part.copy));
+                match groups.iter_mut().find(|(r, by, _)| r.copy == u.part.copy && *by == named_by) {
                     Some((.., uses)) => uses.push((*d, n)),
-                    None => groups.push((u.part.clone(), old, vec![(*d, n)])),
+                    None => groups.push((u.part.clone(), named_by, vec![(*d, n)])),
                 }
             }
         }
@@ -652,12 +685,13 @@ impl Session {
             ))
         };
         let mut rows = Vec::new();
-        for (part, old, uses) in groups {
+        for (part, named_by, uses) in groups {
             let copy = part.copy;
+            let key: AddedKey = (copy.as_uuid(), named_by.map(|o| o.as_uuid()));
             let number = ew_derive::printed_number(q, &part);
-            let old_part = old.and_then(|o| q.parts().get(o)).map(|c| c.item.clone());
-            let (was_named, is_named) = (names(old_part.as_ref(), copy), names(new.as_ref(), copy));
-            let off = (chosen.get(&copy.as_uuid()).copied()).unwrap_or(was_named && !is_named);
+            let old_part = named_by.and_then(|o| q.parts().get(o)).map(|c| c.item.clone());
+            let (was_named, is_named) = (named_by.is_some(), names(new.as_ref(), copy));
+            let off = (chosen.get(&key).copied()).unwrap_or(was_named && !is_named);
             let holds: Vec<_> = (uses.iter())
                 .map(|(d, n)| ew_commands::commands::holding(model, *d, *n))
                 .collect();
@@ -730,7 +764,7 @@ impl Session {
                 ));
             }
             rows.push(AddedRow {
-                part: copy.as_uuid(),
+                key,
                 number,
                 off: off && !free.is_empty(),
                 can: !free.is_empty(),
@@ -743,6 +777,89 @@ impl Session {
         }
         rows
     }
+}
+
+/// What a replacement does, counted for its lead ([`ReplacePlan::lead`]).
+struct LeadCounts {
+    devices: usize,
+    part: String,
+    taken: usize,
+    wires: usize,
+    stale: usize,
+    moved: usize,
+    leaving: usize,
+    rows: usize,
+}
+
+/// The lead of a replacement: each kind of thing it does with its count, a clause only where it does it, as one
+/// sentence ("-190K1 gets RLY-24; 1 added part is taken off; 4 wires change."); the device by its tag where it is one
+/// (`tag`).
+fn lead_sentence(c: &LeadCounts, tag: Option<String>) -> crate::Text {
+    let mut clauses = vec![match tag {
+        Some(tag) => text!("replace-lead-gives-one", tag, c.part.clone()),
+        None => crate::package::counted(key!("replace-lead-gives"), c.devices).with("part", c.part.clone()),
+    }];
+    // In the card's order: the devices, their added parts, the layout, the wires, the lists.
+    for (n, k) in [
+        (c.taken, key!("replace-lead-takes-off")),
+        (c.moved, key!("replace-lead-moves")),
+        (c.leaving, key!("replace-lead-leaves")),
+        (c.wires, key!("replace-lead-wires")),
+        (c.stale, key!("replace-lead-ways")),
+        (c.rows, key!("replace-lead-rows")),
+    ] {
+        if n > 0 {
+            clauses.push(crate::package::counted(k, n));
+        }
+    }
+    text!(
+        "replace-lead",
+        crate::TextArg::List(ew_l10n::List::new(
+            clauses.into_iter().map(crate::TextArg::Text).collect(),
+            text!("replace-lead-between"),
+            text!("replace-lead-between"),
+        ))
+    )
+}
+
+/// What a change of the parts the `devices` use leaves of their added parts (doc 07 §5.4): each added part that a
+/// device's own part names under Goes with it before the change and no longer after, with how many devices carry it.
+/// The change takes none off (Replace part… on a device does), so Save's question and the update card say they stay.
+pub(crate) fn added_kept(before: &ew_derive::Q, after: &ew_derive::Q, devices: &[Id<Device>]) -> Vec<crate::Text> {
+    let names = |q: &ew_derive::Q, copy: Id<ew_schema::Part>| -> Vec<Id<ew_schema::Part>> {
+        (q.parts().get(copy).iter())
+            .flat_map(|p| p.item.accessories.iter())
+            .map(|a| ew_ids::v5::lib_copy_id(a.part.library.as_uuid(), a.part.item.as_uuid()))
+            .collect()
+    };
+    // Each added part with the part that no longer names it and the devices that carry it.
+    let mut kept: Vec<(PartRef, Id<ew_schema::Part>, Vec<Id<Device>>)> = Vec::new();
+    for d in devices {
+        let (Some(was), Some(now)) = (before.devices().get(*d), after.devices().get(*d)) else {
+            continue;
+        };
+        let own = |x: &Device| x.parts.iter().find(|u| u.added.is_none()).map(|u| u.part.copy);
+        let (Some(old), Some(new)) = (own(&was), own(&now)) else {
+            continue;
+        };
+        let still = names(after, new);
+        let dropped: Vec<Id<ew_schema::Part>> = (names(before, old).into_iter()).filter(|c| !still.contains(c)).collect();
+        for block in now.parts.iter().filter(|u| u.added.is_some() && dropped.contains(&u.part.copy)) {
+            match kept.iter_mut().find(|(b, by, _)| b.copy == block.part.copy && *by == new) {
+                Some((.., on)) if on.contains(d) => {}
+                Some((.., on)) => on.push(*d),
+                None => kept.push((block.part.clone(), new, vec![*d])),
+            }
+        }
+    }
+    (kept.into_iter())
+        .map(|(block, by, on)| {
+            let part = after.parts().get(by).map(|p| p.item.part_number.as_str().to_owned()).unwrap_or_default();
+            crate::package::counted(key!("part-added-kept"), on.len())
+                .with("block", ew_derive::printed_number(after, &block))
+                .with("part", part)
+        })
+        .collect()
 }
 
 /// The routed wires of every cabinet of `q` whose stored way no longer holds (doc 12 §8.5, as EW-LAY-011 reads it).
@@ -804,23 +921,19 @@ fn layout_changes(
     let mut out = Vec::new();
     let mut moved: Vec<(Id<Device>, i128)> = Vec::new();
     let mut leaving: Vec<Id<Device>> = Vec::new();
-    // A placement of theirs on a face itself: it keeps its corner, said by the face a person looks at.
+    // A placement of theirs on a face itself: it keeps its corner, said by the face a person looks at. One that goes is
+    // read per placement: an added part's own goes with the added part taken off, the device stays where it stands.
     for (id, p) in was.iter().filter(|(_, p)| at_home(p.device)) {
         if let CarrierRef::Surface(face) = p.carrier {
             let tag = ew_derive::short_tag(before, p.device);
+            let face = ew_derive::text::surface_words(before, face);
             if now.get(id).is_some() {
-                out.push(text!(
-                    "replace-keeps-face",
-                    tag,
-                    ew_derive::text::surface_words(before, face)
-                ));
+                out.push(text!("replace-keeps-face", tag, face));
+            } else if let Some(block) = added_part_of(before, p) {
+                out.push(text!("replace-block-leaves-face", block, tag, face));
             } else {
                 leaving.push(p.device);
-                out.push(text!(
-                    "replace-leaves-face",
-                    tag,
-                    ew_derive::text::surface_words(before, face)
-                ));
+                out.push(text!("replace-leaves-face", tag, face));
             }
         }
     }
@@ -832,13 +945,21 @@ fn layout_changes(
             continue;
         }
         match now.get(id) {
-            None if at_home(p.device) => {
-                leaving.push(p.device);
-                out.push(text!(
-                    "replace-leaves-rail",
+            None if at_home(p.device) => match added_part_of(before, p) {
+                // An added part's own placement goes with it: the device keeps its own.
+                Some(block) => out.push(text!(
+                    "replace-block-leaves-rail",
+                    block,
                     ew_derive::short_tag(before, p.device)
-                ));
-            }
+                )),
+                None => {
+                    leaving.push(p.device);
+                    out.push(text!(
+                        "replace-leaves-rail",
+                        ew_derive::short_tag(before, p.device)
+                    ));
+                }
+            },
             Some(n) => {
                 let by = moved_along(before, after, id, p, n);
                 if by != 0 {
@@ -886,6 +1007,24 @@ fn layout_changes(
         });
     }
     (moved, leaving, out, rail)
+}
+
+/// The added part that the placement `p` stands for, by its number as the lists print it; `None` for the device's own
+/// place ([`ew_derive::layout::realised_use`]).
+fn added_part_of(q: &ew_derive::Q, p: &Placement) -> Option<String> {
+    let device = q.devices().get(p.device)?;
+    let used = ew_derive::layout::realised_use(q, device, p)?;
+    used.added.map(|_| ew_derive::printed_number(q, &used.part))
+}
+
+/// The placements of the `devices` themselves that a change from `before` to `after` takes away, each
+/// with whether it stood for an added part (`true`) or for the device's own place: what [`layout_changes`] words.
+fn gone_placements(before: &ew_derive::Q, after: &ew_derive::Q, devices: &[ew_ids::Uuid]) -> Vec<(Id<Placement>, bool)> {
+    let now = after.table::<Placement>();
+    (before.table::<Placement>().iter())
+        .filter(|(id, p)| now.get(*id).is_none() && devices.contains(&p.device.as_uuid()))
+        .map(|(id, p)| (id, added_part_of(before, p).is_some()))
+        .collect()
 }
 
 /// The tags of the `devices` whose pins on the `placements` stand elsewhere or at another height after the change

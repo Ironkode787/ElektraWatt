@@ -400,6 +400,7 @@ fn replace_part_on_a_bracket_row_says_the_overlap_before_it() {
             .expect("his bracket offered"),
         other => panic!("the part dialog: {other:?}"),
     };
+    done(&mut s, "part.search", json!({"row": index + 1}));
     let words = s.part_replace_words(index).expect("what follows");
     assert!(
         words

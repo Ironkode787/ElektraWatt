@@ -175,6 +175,8 @@ type Drawn = (Id<FnDef>, Vec<Id<FnDef>>);
 struct Seen {
     /// Each placement: its device's tag, its carrier and where it stands (`t`).
     places: BTreeMap<Id<Placement>, (String, String, [i64; 3])>,
+    /// The placements that stand for an added part of their device, not for the device's own place.
+    blocks: BTreeSet<Id<Placement>>,
     /// Each placement on a rail: where it stands along it. Upright, where what it takes of the rail starts (a device
     /// that grows there has not moved, though its clip point has); turned, where it is clipped on.
     stands: BTreeMap<Id<Placement>, i128>,
@@ -222,6 +224,14 @@ impl Seen {
                     (ew_derive::short_tag(&q, p.device), format!("{:?}", p.carrier), t),
                 )
             })
+            .collect();
+        let blocks = (q.table::<Placement>().iter())
+            .filter(|(_, p)| {
+                (q.devices().get(p.device))
+                    .and_then(|d| ew_derive::layout::realised_use(&q, d, p))
+                    .is_some_and(|u| u.added.is_some())
+            })
+            .map(|(id, _)| id)
             .collect();
         let stands = q
             .table::<Placement>()
@@ -354,6 +364,7 @@ impl Seen {
             .collect();
         Seen {
             places,
+            blocks,
             stands,
             drawn,
             ends,
@@ -446,7 +457,7 @@ fn audit_replace_with(
     target: &PartTarget,
     pick: &PartPick,
     unplace: bool,
-    chosen: &BTreeMap<Uuid, bool>,
+    chosen: &BTreeMap<ew_api::part_replace::AddedKey, bool>,
 ) -> Audit {
     let mut a = Audit::new("Replace part", case);
     let PartTarget::Devices { devices, .. } = target else {
@@ -496,7 +507,7 @@ fn audit_replace_with(
         let said = row.line.english();
         for (d, n) in &row.uses {
             let taken = row.taken.contains(&(*d, *n));
-            let stays = uses_after.contains(&(*d, *n, row.part));
+            let stays = uses_after.contains(&(*d, *n, row.key.0));
             let functions = functions_after.contains(&(*d, *n));
             a.says(
                 format!("{said} (taken off {}: {taken})", before.tags[&Id::from_uuid(*d)]),
@@ -512,7 +523,7 @@ fn audit_replace_with(
         );
     }
     let unsaid: Vec<_> = (uses_before.intersection(&uses_after))
-        .filter(|(d, n, part)| !(plan.added.iter()).any(|r| r.part == *part && r.uses.contains(&(*d, *n))))
+        .filter(|(d, n, part)| !(plan.added.iter()).any(|r| r.key.0 == *part && r.uses.contains(&(*d, *n))))
         .collect();
     a.says(
         "every added part that stays is in a row",
@@ -520,12 +531,31 @@ fn audit_replace_with(
         &unsaid,
     );
 
-    // On the layout: what moves, ours too where they are pushed and not where they only grow, and by how much; ours
-    // that leave.
+    // On the layout: what moves, ours too where they are pushed and not where they only grow, and by how much; what
+    // goes, per placement: an added part's own goes with it and is said so, a device leaves only where its own goes.
     let moved = before.moved(&after);
-    let left: BTreeSet<String> = (before.places.iter())
-        .filter(|(id, _)| !after.places.contains_key(*id))
-        .map(|(_, (tag, ..))| tag.clone())
+    let gone: BTreeSet<(Id<Placement>, bool)> = (before.places.keys())
+        .filter(|id| !after.places.contains_key(*id))
+        .map(|id| (*id, before.blocks.contains(id)))
+        .collect();
+    let said_gone: BTreeSet<(Id<Placement>, bool)> = plan.gone.iter().copied().collect();
+    a.says(
+        format!("the placements that go: {said_gone:?}"),
+        said_gone == gone,
+        &gone,
+    );
+    let blocks_gone = gone.iter().filter(|(_, block)| *block).count();
+    let blocks_said = (plan.layout.iter())
+        .filter(|t| t.key().starts_with("replace-block-leaves-"))
+        .count();
+    a.says(
+        format!("an added part's own placement goes with it: {blocks_said}"),
+        blocks_said == blocks_gone,
+        blocks_gone,
+    );
+    let left: BTreeSet<String> = (gone.iter())
+        .filter(|(_, block)| !block)
+        .map(|(id, _)| before.places[id].0.clone())
         .collect();
     let ours_tags: BTreeSet<String> = ours.iter().map(|d| before.tags[d].clone()).collect();
     let moved_others: Vec<(String, i128)> = (moved.iter())

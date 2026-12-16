@@ -356,6 +356,8 @@ replace-moves = { $p0 } move up to { $p1 } along their rail, to make room.
 replace-leaves-rail = { $p0 } leaves its rail: it waits among the unplaced devices, the rest untouched.
 replace-keeps-face = { $p0 } keeps its place on { $p1 }.
 replace-leaves-face = { $p0 } leaves { $p1 }: it waits among the unplaced devices.
+replace-block-leaves-rail = { $p0 } of { $p1 } leaves its rail with the added part; { $p1 } stays where it stands.
+replace-block-leaves-face = { $p0 } of { $p1 } leaves { $p2 } with the added part; { $p1 } stays where it stands.
 replace-layout-same = Nothing on the layout moves.
 replace-pins-elsewhere = Nothing moves along the rail; the pins of { $p0 } stand elsewhere, as the part places them.
 replace-overlaps = { $p0 } overlaps { $p1 }.
@@ -394,7 +396,7 @@ replace-added-many-stays = { $p0 } on { $p1 } devices: stays.
 replace-added-many-off = { $p0 } on { $p1 } devices: taken off.
 replace-added-many-some = { $p0 } on { $p1 } devices: { $p2 } of { $p1 } taken off.
 replace-added-named = { $p0 } names it under Goes with it.
-replace-added-unnamed = { $p0 } does not name it: check that it fits.
+replace-added-unnamed = It was added by hand, and { $p0 } does not name it either: check that it fits.
 replace-added-came-with = { $p0 } names it under Goes with it, { $p1 } does not.
 replace-added-came-with-check = { $p0 } names it under Goes with it, { $p1 } does not: check that it fits.
 replace-added-held-drawn = { $p0 }'s { $p1 } is drawn at { $p2 }. Delete that symbol first.
@@ -402,6 +404,41 @@ replace-added-held-wired = { $p0 }'s { $p1 } has { $p2 } on it. Take that off fi
 replace-added-held-more = { $count ->
         [one] 1 more device keeps it, as a function of it is drawn or wired there.
        *[many] { $n } more devices keep it, as a function of it is drawn or wired there.
+    }
+replace-lead = { $p0 }.
+replace-lead-between = {"; "}
+replace-lead-gives-one = { $p0 } gets { $p1 }
+replace-lead-gives = { $count ->
+        [one] 1 device gets { $part }
+       *[many] { $n } devices get { $part }
+    }
+replace-lead-takes-off = { $count ->
+        [one] 1 added part is taken off
+       *[many] { $n } added parts are taken off
+    }
+replace-lead-wires = { $count ->
+        [one] 1 wire changes
+       *[many] { $n } wires change
+    }
+replace-lead-ways = { $count ->
+        [one] 1 wire loses its way until Route
+       *[many] { $n } wires lose their way until Route
+    }
+replace-lead-moves = { $count ->
+        [one] 1 thing moves on the layout
+       *[many] { $n } things move on the layout
+    }
+replace-lead-leaves = { $count ->
+        [one] 1 thing leaves its place on the layout
+       *[many] { $n } things leave their place on the layout
+    }
+replace-lead-rows = { $count ->
+        [one] 1 line of the parts list changes
+       *[many] { $n } lines of the parts list change
+    }
+part-added-kept = { $count ->
+        [one] Added parts already on devices stay as they are: 1 device carries { $block }, which { $part } no longer names. Replace part… on a device takes one off.
+       *[many] Added parts already on devices stay as they are: { $n } devices carry { $block }, which { $part } no longer names. Replace part… on a device takes one off.
     }
 part-bom-cell = { $p0 } { $p1 }
 part-bom-between = {" · "}

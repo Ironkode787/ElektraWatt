@@ -337,6 +337,8 @@ replace-moves = { $p0 } schuiven tot { $p1 } op over hun rail, om plaats te make
 replace-leaves-rail = { $p0 } verlaat zijn rail: het wacht bij de ongeplaatste apparaten, de rest blijft staan.
 replace-keeps-face = { $p0 } blijft op zijn plaats op { $p1 }.
 replace-leaves-face = { $p0 } verlaat { $p1 }: het wacht bij de ongeplaatste apparaten.
+replace-block-leaves-rail = { $p0 } van { $p1 } gaat met het artikel van zijn rail; { $p1 } blijft staan.
+replace-block-leaves-face = { $p0 } van { $p1 } gaat met het artikel van { $p2 }; { $p1 } blijft staan.
 replace-layout-same = Op de layout verschuift niets.
 replace-pins-elsewhere = Op de rail verschuift niets; de aansluitingen van { $p0 } staan elders, zoals het artikel ze plaatst.
 replace-overlaps = { $p0 } overlapt { $p1 }.
@@ -375,7 +377,7 @@ replace-added-many-stays = { $p0 } op { $p1 } apparaten: blijft.
 replace-added-many-off = { $p0 } op { $p1 } apparaten: gaat eraf.
 replace-added-many-some = { $p0 } op { $p1 } apparaten: van { $p2 } van de { $p1 } gaat het eraf.
 replace-added-named = { $p0 } noemt het onder Hoort erbij.
-replace-added-unnamed = { $p0 } noemt het niet: kijk of het past.
+replace-added-unnamed = Het is met de hand toegevoegd, en ook { $p0 } noemt het niet: kijk of het past.
 replace-added-came-with = { $p0 } noemt het onder Hoort erbij, { $p1 } niet.
 replace-added-came-with-check = { $p0 } noemt het onder Hoort erbij, { $p1 } niet: kijk of het past.
 replace-added-held-drawn = Het { $p1 } van { $p0 } staat op { $p2 }. Verwijder eerst dat symbool.
@@ -383,6 +385,41 @@ replace-added-held-wired = Op het { $p1 } van { $p0 } zit { $p2 }. Haal dat er e
 replace-added-held-more = { $count ->
         [one] Nog 1 apparaat houdt het, omdat een functie ervan daar getekend of bedraad is.
        *[many] Nog { $n } apparaten houden het, omdat een functie ervan daar getekend of bedraad is.
+    }
+replace-lead = { $p0 }.
+replace-lead-between = {"; "}
+replace-lead-gives-one = { $p0 } krijgt { $p1 }
+replace-lead-gives = { $count ->
+        [one] 1 apparaat krijgt { $part }
+       *[many] { $n } apparaten krijgen { $part }
+    }
+replace-lead-takes-off = { $count ->
+        [one] 1 toegevoegd artikel gaat eraf
+       *[many] { $n } toegevoegde artikelen gaan eraf
+    }
+replace-lead-wires = { $count ->
+        [one] 1 draad verandert
+       *[many] { $n } draden veranderen
+    }
+replace-lead-ways = { $count ->
+        [one] 1 draad verliest zijn loop tot Routeren
+       *[many] { $n } draden verliezen hun loop tot Routeren
+    }
+replace-lead-moves = { $count ->
+        [one] 1 ding verschuift op de layout
+       *[many] { $n } dingen verschuiven op de layout
+    }
+replace-lead-leaves = { $count ->
+        [one] 1 ding verlaat zijn plaats op de layout
+       *[many] { $n } dingen verlaten hun plaats op de layout
+    }
+replace-lead-rows = { $count ->
+        [one] 1 regel van de stuklijst verandert
+       *[many] { $n } regels van de stuklijst veranderen
+    }
+part-added-kept = { $count ->
+        [one] Toegevoegde artikelen die al op apparaten staan, blijven zoals ze zijn: 1 apparaat heeft { $block }, dat { $part } niet meer noemt. Artikel vervangen… op een apparaat haalt het eraf.
+       *[many] Toegevoegde artikelen die al op apparaten staan, blijven zoals ze zijn: { $n } apparaten hebben { $block }, dat { $part } niet meer noemt. Artikel vervangen… op een apparaat haalt het eraf.
     }
 part-bom-cell = { $p0 } { $p1 }
 part-bom-between = {" · "}

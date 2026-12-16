@@ -836,6 +836,8 @@ impl Area<State> {
                 false,
             ));
         }
+        // An added part the part no longer names stays on the devices that carry it.
+        rows.extend(plan.added_kept.iter().map(|t| notice(t.clone(), false)));
         // On the layout, as Save's question says it: what moves or leaves its place, then where the rail cannot make
         // room.
         if !plan.cabinet.is_empty() || !plan.rail.is_empty() {

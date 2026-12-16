@@ -248,6 +248,9 @@ pub struct UpdatePlan {
     pub drawn: Vec<(Id<Device>, crate::part_replace::DrawnChange)>,
     /// Why a device the part draws otherwise is still drawn as before (the command's notices).
     pub kept: Vec<crate::Text>,
+    /// The added parts already on the devices that the part no longer names under Goes with it: they stay, and each
+    /// sentence says so with how many devices carry it ([`crate::part_replace::added_kept`]).
+    pub added_kept: Vec<crate::Text>,
     /// The devices whose pins take other names on their pages, with the wires on them and the cross-references that
     /// follow, read from the preview the command makes, in device order.
     pub pins: Vec<(Id<Device>, crate::PinChange)>,
@@ -1245,6 +1248,7 @@ impl Session {
                     derived: DerivedDiff::default(),
                     drawn: Vec::new(),
                     kept: Vec::new(),
+                    added_kept: Vec::new(),
                     pins: Vec::new(),
                     cabinet: Vec::new(),
                     rail: Vec::new(),
@@ -1265,6 +1269,7 @@ impl Session {
         let undrawn = crate::part_editor::undrawn_pins(q, &after, &users);
         let (drawn, kept) = self.drawn_changes(q, &after, &preview, &users);
         let pins = crate::part_editor::pin_changes(q, &after, &users);
+        let added_kept = crate::part_replace::added_kept(q, &after, &users);
         let (cabinet, rail, moves, keeps) =
             crate::part_replace::cabinet_changes(q, &after, &preview.outcome().notices, &users);
         let devices: Vec<Id<Device>> = devices.into_iter().collect();
@@ -1285,6 +1290,7 @@ impl Session {
             derived,
             drawn,
             kept,
+            added_kept,
             pins,
             cabinet,
             rail,
