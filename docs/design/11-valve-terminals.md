@@ -151,7 +151,8 @@ multipin EW-GEN-VTP-1 are of one size.
    shows **Positions** with the range after it, "Positions [4] 4 to 24" ("Posities [4] 4 tot 24"), starting at the
    part's count. A digit typed while the box hangs on the pointer goes into the field, and on a fluid page the box
    drawn as positions grows and shrinks with it. The click places the terminal with its count in the same undo step
-   (`positions` of `box.black` and `device.place`, refused outside the range); a part of one size shows no field. A
+   (`positions` of `box.black`, refused outside the range: a terminal's main function is its box, which `box.black`
+   places and `device.place` does not); a part of one size shows no field. A
    value outside the range, or no whole number, stays in the field with the sentence under it: "EW-GEN-VTM-2 takes 4
    to 24 positions: type a whole number in that range." / "EW-GEN-VTM-2 heeft 4 tot 24 posities: typ een heel getal
    daartussen." A count whose box does not fit the page's drawing area is refused at the click with how many fit:
@@ -161,7 +162,8 @@ multipin EW-GEN-VTP-1 are of one size.
 3. **Changed later.** The station view's header shows the count beside the part: a field for a part made in a range
    ("Positions [8] 4 to 24"), typed in place as the tag is, else the words "4 positions" ([10](10-window.md), the
    station's view). A new count is `valve_terminal.set_count {terminal, count, copies?}`, previewed in the Preview
-   tab, one undo step.
+   tab, one undo step; on a terminal of a part of one size it is refused: "-201K1 is made in one size: its part
+   gives it 4 positions." / "-201K1 bestaat in één maat: zijn artikel geeft het 4 posities."
 4. **Raising** adds empty positions above the count, with their channels (rule 6). A box drawn as positions grows to
    the right, as for a wider valve (`seat_reps`), and the command refuses whole where a grown box would leave its
    page's drawing area or overlap another box, saying how many fit there: "10 positions of -202K1 do not fit on 202

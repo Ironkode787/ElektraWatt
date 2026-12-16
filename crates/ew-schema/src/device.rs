@@ -280,6 +280,7 @@ impl DeviceAspects {
             assembly: aspect(map, "assembly")?,
             plc_station: aspect(map, "plc_station")?,
             plc_module: aspect(map, "plc_module")?,
+            valve_terminal: aspect(map, "valve_terminal")?,
         })
     }
 }
@@ -425,6 +426,21 @@ pub struct DeviceAspects {
     /// PLC module (doc 10 §2.3).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub plc_module: Option<crate::PlcModule>,
+    /// Valve terminal (doc 11 §3.2): its own count of positions. Additive within the format.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub valve_terminal: Option<ValveTerminal>,
+}
+
+/// The `ValveTerminal` aspect (doc 11 §3.2): typed with `positions` alone; `pilot_supply` stays in `extra`.
+#[derive(Clone, PartialEq, Eq, Debug, Default, Serialize, Deserialize, JsonSchema)]
+pub struct ValveTerminal {
+    /// The terminal's own count of positions, read where its part's `fluid.position_range` holds it; absent: the
+    /// part's count.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub positions: Option<u16>,
+    /// Unknown members.
+    #[serde(flatten, deserialize_with = "de_extra")]
+    pub extra: Extra,
 }
 
 /// The `Assembly` aspect (doc 03 §7, FR-DEV-020, FR-DEV-022, D-36, D-41): the configurator order codes of a

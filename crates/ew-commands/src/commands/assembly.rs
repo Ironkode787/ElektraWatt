@@ -245,7 +245,7 @@ pub(crate) fn fits_terminal(tx: &TxBuilder<'_>, device: Id<Device>) -> bool {
 
 /// Whether `device` is a valve terminal: a PLC station of role `valve_terminal`, or a multipin terminal (no station, a
 /// part that names its plug's pins; `ew_derive::is_multipin_terminal`).
-fn is_terminal(tx: &TxBuilder<'_>, device: Id<Device>) -> bool {
+pub(crate) fn is_terminal(tx: &TxBuilder<'_>, device: Id<Device>) -> bool {
     tx.get::<Device>(device)
         .is_some_and(|t| match &t.aspects.plc_station {
             Some(s) => s.role == ew_schema::StationRole::ValveTerminal,
@@ -261,7 +261,7 @@ type CellIn = (Id<Device>, u32, Option<Id<Device>>);
 
 /// The cells of valve terminal `terminal` as the transaction holds them (`ew_derive::terminal_cells`): per cell, left
 /// to right, its module, its position and the child that holds it (a valve or a blanking plate; of two, the lower ID).
-fn cells_in(tx: &TxBuilder<'_>, terminal: Id<Device>) -> Vec<CellIn> {
+pub(crate) fn cells_in(tx: &TxBuilder<'_>, terminal: Id<Device>) -> Vec<CellIn> {
     let mut modules: Vec<(u32, Id<Device>)> = tx
         .children_of(terminal)
         .into_iter()
@@ -272,7 +272,8 @@ fn cells_in(tx: &TxBuilder<'_>, terminal: Id<Device>) -> Vec<CellIn> {
     for m in std::iter::once(terminal).chain(modules.into_iter().map(|(_, m)| m)) {
         let Some(count) = tx
             .get::<Device>(m)
-            .and_then(|d| crate::commands::fluid::position_count(tx, &d))
+            .and_then(|d| crate::commands::fluid::count_in(tx, &d))
+            .map(|c| c.own)
         else {
             continue;
         };
@@ -328,6 +329,75 @@ fn slotted_boxes(
             Some((r, frame))
         })
         .collect()
+}
+
+/// A box of valve terminal `terminal` drawn as its positions that does not fit where it stands (doc 11 §3.2 rules 2
+/// and 4): it leaves its page's drawing area or overlaps another device's box. The page, and how many of the
+/// terminal's own positions fit there (its modules' positions after them); `None` when every box fits.
+pub(crate) fn unfit_box(tx: &TxBuilder<'_>, terminal: Id<Device>) -> Option<(Id<Page>, usize)> {
+    let cells = cells_in(tx, terminal).len();
+    let own = cells_in(tx, terminal)
+        .iter()
+        .filter(|(m, _, _)| *m == terminal)
+        .count();
+    let extra = cells.saturating_sub(own);
+    for (rep, frame) in slotted_boxes(tx, terminal) {
+        let page = tx.get::<Page>(rep.page)?;
+        let grid = crate::numbering::frame_grid(tx, &page);
+        let others: Vec<[i64; 4]> = tx
+            .reps_on_page(rep.page)
+            .into_iter()
+            .filter(|r| *r != rep.id)
+            .filter_map(|r| tx.get::<Representation>(r))
+            .filter(|r| r.box_.is_some())
+            .filter(|r| {
+                r.functions
+                    .first()
+                    .and_then(|f| tx.get::<ew_schema::Function>(*f)?.device)
+                    .is_none_or(|d| d != terminal)
+            })
+            .filter_map(|r| crate::geometry::rep_body(tx, &r))
+            .collect();
+        let fits = |n: usize| {
+            let corners: Vec<Pt2> = frame
+                .outline(n)
+                .into_iter()
+                .filter_map(|p| crate::geometry::add(rep.pos, rep.orient.apply(p)).ok())
+                .collect();
+            let inside = grid.as_ref().is_none_or(|g| {
+                corners
+                    .iter()
+                    .all(|c| ew_derive::in_drawing_area(g, page.grid, *c))
+            });
+            let (x0, y0, x1, y1) = corners
+                .iter()
+                .fold((i64::MAX, i64::MAX, i64::MIN, i64::MIN), |(a, b, c, d), p| {
+                    (a.min(p.x.0), b.min(p.y.0), c.max(p.x.0), d.max(p.y.0))
+                });
+            inside
+                && !others
+                    .iter()
+                    .any(|o| x0 < o[2] && o[0] < x1 && y0 < o[3] && o[1] < y1)
+        };
+        if !fits(cells) {
+            let n = (0..own).rev().find(|n| fits(n + extra)).unwrap_or(0);
+            return Some((rep.page, n));
+        }
+    }
+    None
+}
+
+/// Whether this transaction put `valve` on its position: it is new, or its parent or position changed.
+fn put_on_position(tx: &TxBuilder<'_>, valve: Id<Device>) -> bool {
+    let now = tx.get::<Device>(valve);
+    let was = tx
+        .base_row(&(Kind::Device, valve.cast()))
+        .and_then(|r| r.get::<Device>().cloned());
+    match (now, was) {
+        (Some(n), Some(w)) => n.parent != w.parent || n.position != w.position,
+        (Some(_), None) => true,
+        _ => false,
+    }
 }
 
 /// The terminal a position of `parent` belongs to: `parent` itself when it is a valve terminal, else its parent when
@@ -416,10 +486,21 @@ fn supply_of(tx: &TxBuilder<'_>, terminal: Id<Device>) -> Option<Id<ew_schema::F
     })
 }
 
+/// The page of valve terminal `terminal`'s first box drawn as its positions (`ew_derive::first_slotted_box`), where
+/// [`seat_reps`] draws a valve put on a position; `None` for a terminal not drawn as its positions.
+pub(crate) fn cell_page(tx: &TxBuilder<'_>, terminal: Id<Device>) -> Option<Id<Page>> {
+    let boxes = slotted_boxes(tx, terminal);
+    ew_derive::first_slotted_box(boxes.iter().map(|(r, _)| r.as_ref())).map(|r| r.page)
+}
+
 /// The symbol that draws a function on FnDef copy `def` in a valve terminal's box on `page`: the lowest-ID
 /// embedded fluid symbol on the page's grid that draws `def`; `None` when the project embeds none (the window embeds
 /// it with the command that fills a position, `Session::cell_copies`).
-fn cell_symbol(tx: &TxBuilder<'_>, def: Id<FnDef>, page: Id<Page>) -> Option<Id<ew_schema::SymbolDef>> {
+pub(crate) fn cell_symbol(
+    tx: &TxBuilder<'_>,
+    def: Id<FnDef>,
+    page: Id<Page>,
+) -> Option<Id<ew_schema::SymbolDef>> {
     let grid = tx.get::<Page>(page)?.grid;
     tx.iter::<LibCopy<ew_schema::SymbolDef>>()
         .into_iter()
@@ -478,7 +559,7 @@ fn draw_in_box(
 }
 
 /// The function of `device` that a valve in a cell is drawn by: its lowest-ID valve function.
-fn valve_function(tx: &TxBuilder<'_>, device: Id<Device>) -> Option<Id<ew_schema::Function>> {
+pub(crate) fn valve_function(tx: &TxBuilder<'_>, device: Id<Device>) -> Option<Id<ew_schema::Function>> {
     let mut fns: Vec<_> = tx
         .functions_of_device(device)
         .into_iter()
@@ -573,6 +654,9 @@ pub(crate) fn seat_reps(tx: &mut TxBuilder<'_>, parent: Id<Device>) -> Result<()
                     .get::<LibCopy<ew_schema::SymbolDef>>(symbol)
                     .and_then(|s| ew_derive::graphics_x_extent(&s.item));
                 draw_in_box(tx, f, symbol, (first.page, frame.valve_at(i, extent)), None)?;
+            } else if let Some(valve) = holder.filter(|v| put_on_position(tx, *v)) {
+                // A valve put on its position without a symbol for its cell (a script without `copies`) says so.
+                tx.notice_naming(valve, |tag| text!("notice-valve-not-in-cell", tag));
             }
         }
         let supply = match supply_of(tx, terminal) {
@@ -742,7 +826,7 @@ pub(crate) fn seat_on_terminal(
         return seat_reps(tx, terminal);
     }
     let t = tx.require::<Device>(terminal)?;
-    let count = crate::commands::fluid::position_count(tx, &t).unwrap_or(0);
+    let count = crate::commands::fluid::count_in(tx, &t).map_or(0, |c| c.own);
     let taken = taken_positions(tx, terminal, &BTreeSet::from([device]));
     let Some(position) = (1..=u32::from(count)).find(|p| !taken.contains_key(p)) else {
         return Ok(());

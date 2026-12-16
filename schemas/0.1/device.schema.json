@@ -1325,6 +1325,23 @@
       "minLength": 36,
       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
       "type": "string"
+    },
+    "ValveTerminal": {
+      "additionalProperties": true,
+      "description": "The `ValveTerminal` aspect (doc 11 §3.2): typed with `positions` alone; `pilot_supply` stays in `extra`.",
+      "properties": {
+        "positions": {
+          "description": "The terminal's own count of positions, read where its part's `fluid.position_range` holds it; absent: the\npart's count.",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1512,6 +1529,17 @@
         }
       ],
       "description": "Terminal."
+    },
+    "valve_terminal": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ValveTerminal"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Valve terminal (doc 11 §3.2): its own count of positions. Additive within the format."
     }
   },
   "required": [

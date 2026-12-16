@@ -349,6 +349,7 @@ fn place_with(
 fn black_with(symbol: Id<SymbolDef>, pos: Pt2, target: PlaceTarget) -> PlaceBlackBox {
     PlaceBlackBox {
         copies: Vec::new(),
+        positions: None,
         page: PAGE_101,
         symbol,
         pos,

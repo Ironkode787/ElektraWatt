@@ -91,6 +91,15 @@ fn port_fndef(bus: &ew_schema::BusSystem) -> Option<LibCopy<ew_schema::FnDef>> {
     }
 }
 
+/// Saving refuses a valve terminal's range of positions it cannot be made in, at its field
+/// (`ew_derive::position_range_refusal`, doc 11 §3.2).
+pub(crate) fn check_position_range(p: &Part) -> Result<(), PartDraftError> {
+    match ew_derive::position_range_refusal(p) {
+        Some((field, why)) => Err(PartDraftError::Field(said(field, why))),
+        None => Ok(()),
+    }
+}
+
 impl Session {
     /// The draft of a new part (`parts.new`): no manufacturer or number yet, kind device, unit piece, no bus interface,
     /// saved to My parts too.
@@ -332,6 +341,7 @@ impl Session {
         }
         self.apply_pins(draft, &mut p)?;
         self.apply_pieces(draft, &mut p)?;
+        check_position_range(&p)?;
         Ok(p)
     }
 

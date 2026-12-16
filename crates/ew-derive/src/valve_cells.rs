@@ -414,9 +414,11 @@ pub enum PlugPin {
     Common,
 }
 
-/// The pins of a multipin valve terminal's plug by designation: each pin a solenoid of a position takes (the
-/// part's `fluid.pins` at every position index), with the valve that holds the position, and every other pin of the
-/// terminal's main function the common. Empty for any other device.
+/// The pins of a multipin valve terminal's plug by designation: each pin a solenoid of a position up to the
+/// terminal's count takes (the part's `fluid.pins` at every position index), with the valve that holds the position,
+/// and every pin of the terminal's main function that no position of its part's range takes the common (doc 11 §3.2
+/// rule 7); a pin that only a position above the count takes is left out, so it prints nothing. Empty for any other
+/// device.
 pub fn plug_pins(q: &Q, terminal: Id<Device>) -> Vec<(String, PlugPin)> {
     if !is_multipin_terminal(q, terminal) {
         return Vec::new();
@@ -437,28 +439,36 @@ pub fn plug_pins(q: &Q, terminal: Id<Device>) -> Vec<(String, PlugPin)> {
         return Vec::new();
     };
     let slots = q.get::<ValveSlots>(terminal);
+    let top = crate::valve_count(q, terminal).map_or(slots.count, |c| c.range.map_or(c.own, |r| r.max));
     let mut out: Vec<(String, PlugPin)> = Vec::new();
-    for (p, slot) in (1u32..).zip(slots.slots.iter()) {
+    let mut above: Vec<String> = Vec::new();
+    for p in 1..=u32::from(top) {
+        let slot = usize::try_from(p - 1).ok().and_then(|i| slots.slots.get(i));
         let valve = match slot {
-            ValveSlot::Valve { device, .. } => Some(*device),
+            Some(ValveSlot::Valve { device, .. }) => Some(*device),
             _ => None,
         };
         for e in &fluid.pins {
-            if let Some(pin) = crate::plc::eval_map(&e.pin, ew_plcaddr::MapVar::P, p - 1) {
-                out.push((
-                    pin.to_string(),
-                    PlugPin::Solenoid {
-                        position: p,
-                        solenoid: e.solenoid.as_str().to_owned(),
-                        valve,
-                    },
-                ));
+            let Some(pin) = crate::plc::eval_map(&e.pin, ew_plcaddr::MapVar::P, p - 1) else {
+                continue;
+            };
+            if slot.is_none() {
+                above.push(pin.to_string());
+                continue;
             }
+            out.push((
+                pin.to_string(),
+                PlugPin::Solenoid {
+                    position: p,
+                    solenoid: e.solenoid.as_str().to_owned(),
+                    valve,
+                },
+            ));
         }
     }
     if let Some(main) = *q.get::<crate::MainFunction>(terminal) {
         for cp in q.get::<crate::FunctionCps>(main).iter() {
-            if !out.iter().any(|(d, _)| *d == cp.designation) {
+            if !out.iter().any(|(d, _)| *d == cp.designation) && !above.contains(&cp.designation) {
                 out.push((cp.designation.clone(), PlugPin::Common));
             }
         }

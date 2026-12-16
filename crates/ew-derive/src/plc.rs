@@ -61,7 +61,8 @@ use crate::query::{Policy, Query};
 // Shared helpers
 
 /// The part use of a module device that supplies its PLC section, as it prints ([`crate::printed_part`]), with the
-/// section.
+/// section; a valve terminal made in a range reads it at its own count ([`crate::scale_to_count`]), so that its
+/// channels, its I/O width and its solenoid positions follow the count for every reader.
 pub fn module_part(q: &Q, module: Id<Device>) -> Option<(Arc<LibCopy<Part>>, PlcSection)> {
     let dev = q.devices().get(module)?;
     let named = dev.aspects.plc_module.as_ref().and_then(|m| m.part_use);
@@ -70,10 +71,20 @@ pub fn module_part(q: &Q, module: Id<Device>) -> Option<(Arc<LibCopy<Part>>, Plc
         let plc = copy.item.sections.plc.clone()?;
         Some((copy, plc))
     };
-    match named {
+    let (copy, mut plc) = match named {
         Some(i) => with_plc(usize::from(i)),
         None => (0..dev.parts.len()).find_map(with_plc),
+    }?;
+    if dev
+        .aspects
+        .valve_terminal
+        .as_ref()
+        .is_some_and(|v| v.positions.is_some())
+        && let Some(count) = crate::valve_count(q, module)
+    {
+        crate::scale_to_count(&mut plc, &count);
     }
+    Some((copy, plc))
 }
 
 /// Whether `device` carries `plc_module` while nothing of it describes a PLC module (a bus node
@@ -1788,6 +1799,38 @@ impl Query for SolenoidPositions {
         }
         Arc::new(out)
     }
+}
+
+/// The outputs of valve position `position` (1-based) of `module` by solenoid: each solenoid of its part's map with
+/// the printed address of its channel (`("14", "Q2.4")`), in map order; a solenoid whose channel has no address is left
+/// out. Empty for a module without a solenoid map (a multipin terminal).
+pub fn position_outputs(q: &Q, module: Id<Device>, position: u32) -> Vec<(String, String)> {
+    let addresses = q.get::<ChannelAddresses>(module);
+    q.get::<SolenoidPositions>(module)
+        .iter()
+        .filter(|s| s.position == position)
+        .filter_map(|s| {
+            let n = s.channel?;
+            let text = addresses
+                .iter()
+                .find(|e| e.number == n)
+                .and_then(|e| match &e.address {
+                    ChannelAddr::At { text, .. } => Some(text.clone()),
+                    _ => None,
+                })?;
+            Some((s.solenoid.as_str().to_owned(), text))
+        })
+        .collect()
+}
+
+/// A valve position's outputs in one text, each solenoid with its output (`14 Q2.0 / 12 Q2.1`): the station view's
+/// Addresses cell and the preview of a position's change, one form for both.
+pub fn outputs_text<S: AsRef<str>>(outputs: &[(S, S)]) -> String {
+    outputs
+        .iter()
+        .map(|(s, a)| format!("{} {}", s.as_ref(), a.as_ref()))
+        .collect::<Vec<_>>()
+        .join(" / ")
 }
 
 // ---------------------------------------------------------------------------------------------------------

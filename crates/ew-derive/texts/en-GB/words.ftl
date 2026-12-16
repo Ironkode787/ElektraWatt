@@ -495,6 +495,12 @@ hole-error-not-a-cutout = “{ $p0 }” is no round cut-out: type one of { $p1 }
 hole-error-not-a-gland = “{ $p0 }” is no gland thread: type one of { $p1 }.
 hole-error-not-rect = “{ $p0 }” is no rectangular cut-out: type width × height, then R and the corner radius if it has one, as 92 × 92 R 2.
 hole-error-not-positive = A size must be greater than 0 mm.
+part-range-order = The fewest positions, { $p0 }, are more than the most, { $p1 }.
+part-range-no-count = A range of positions needs the part's count: fill in Positions.
+part-range-leaves-out = A range of { $p0 } to { $p1 } positions leaves out the part's { $p2 }: the part's count lies in its range.
+part-range-not-divided = A range of positions needs the same outputs on every position: { $p0 } outputs do not divide over { $p1 } positions.
+part-range-not-solenoids = A range of positions needs the same outputs on every position: { $p0 } outputs are not the solenoids of { $p1 } positions.
+part-range-pin = With { $p0 } positions solenoid { $p1 } needs plug pin { $p2 }: the plug has { $p3 } pins.
 
 ## How a hole is made and what it is (doc 13 §9.2)
 

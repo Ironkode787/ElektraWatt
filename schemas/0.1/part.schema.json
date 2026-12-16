@@ -1436,8 +1436,19 @@
           },
           "type": "array"
         },
+        "position_range": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RangeU16"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The range of counts a valve terminal of this part is made in (doc 11 §3.2): a terminal's own count\n(`valve_terminal.positions`) is chosen in it. Absent for a part of one size. Additive within the format."
+        },
         "positions": {
-          "description": "The valve positions of a valve module (occupancy, FI-02); absent: `plc.positions.count`.",
+          "description": "The valve positions of a valve module (occupancy, FI-02); absent: `plc.positions.count`. For a terminal made\nin a range, the count a new terminal is offered.",
           "format": "uint16",
           "maximum": 65535,
           "minimum": 0,

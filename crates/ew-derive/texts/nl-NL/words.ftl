@@ -490,6 +490,12 @@ hole-error-not-a-cutout = “{ $p0 }” is geen ronde uitsparing: typ een van { 
 hole-error-not-a-gland = “{ $p0 }” is geen wartelschroefdraad: typ een van { $p1 }.
 hole-error-not-rect = “{ $p0 }” is geen rechthoekige uitsparing: typ breedte × hoogte, en daarna R en de hoekstraal als die er is, zoals 92 × 92 R 2.
 hole-error-not-positive = Een maat moet groter zijn dan 0 mm.
+part-range-order = De minste posities, { $p0 }, zijn meer dan de meeste, { $p1 }.
+part-range-no-count = Een bereik van posities vraagt het aantal van het artikel: vul Posities in.
+part-range-leaves-out = Een bereik van { $p0 } tot { $p1 } posities laat de { $p2 } van het artikel buiten: het aantal van het artikel ligt in zijn bereik.
+part-range-not-divided = Een bereik van posities vraagt evenveel uitgangen per positie: { $p0 } uitgangen zijn niet over { $p1 } posities te verdelen.
+part-range-not-solenoids = Een bereik van posities vraagt evenveel uitgangen per positie: { $p0 } uitgangen zijn niet de spoelen van { $p1 } posities.
+part-range-pin = Met { $p0 } posities vraagt spoel { $p1 } stekkerpen { $p2 }: de stekker heeft { $p3 } pennen.
 
 ## Hoe een gat gemaakt wordt en wat het is (doc 13 §9.2)
 

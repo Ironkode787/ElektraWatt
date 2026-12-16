@@ -107,6 +107,7 @@ fn place_box(e: &mut Engine, pos: Pt2, spec: BoxSpec) -> (Id<Representation>, Id
     let r = e
         .execute(&PlaceBlackBox {
             copies: Vec::new(),
+            positions: None,
             page: PAGE_101,
             symbol: SYM,
             pos,

@@ -317,7 +317,7 @@ fn occupancy_refusals_name_the_module_and_the_position() {
     assert_eq!(on(not_module), "-102G1 has no valve positions");
     assert_eq!(
         on(occupy(5, OccupancyParam::Empty)),
-        "-?U91 has 4 valve positions; position 5 does not exist"
+        "-?U91 has 4 positions: there is no position 5"
     );
     assert_eq!(
         on(occupy(2, valve(ValveStateParam::Used, None))),

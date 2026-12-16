@@ -1,0 +1,501 @@
+// SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! A valve terminal's count of positions (doc 11 §3.2) on a terminal of the person's own, made in a range: asked on
+//! placing, raised and lowered later (`valve_terminal.set_count`), kept or given up when its part is replaced, and its
+//! positions set several at once (`valve.set_positions`, doc 10 §3.7).
+
+use ew_api::{AnyCommand, Origin, Session};
+use ew_derive::{ChannelAddr, ChannelAddresses};
+use ew_ids::{Id, Uuid};
+use ew_schema::Device;
+use serde_json::{Value, json};
+
+use crate::common::{library_part, new_project};
+
+fn run(s: &mut Session, name: &str, params: Value) -> Result<ew_api::Receipt, String> {
+    let cmd = AnyCommand {
+        name: name.into(),
+        params,
+    };
+    match s.execute(&cmd) {
+        Err(ew_api::CmdError::NeedsPreview { .. }) => s.preview(&cmd).and_then(|p| s.commit(p)),
+        other => other,
+    }
+    .map_err(|e| format!("{e}"))
+}
+
+fn device(s: &Session, id: Uuid) -> std::sync::Arc<Device> {
+    s.query()
+        .devices()
+        .get(Id::from_uuid(id))
+        .cloned()
+        .expect("the device")
+}
+
+/// The project with a fluid page 201.
+fn project(seed: u64) -> Session {
+    let mut s = new_project(seed);
+    run(&mut s, "page.create", json!({"kind": "fluid", "number": 201})).expect("the fluid page");
+    s
+}
+
+fn fluid_page(s: &Session) -> Uuid {
+    s.page_tables("201").expect("page 201").page
+}
+
+/// A valve terminal of the person's own, copied from the starter `EW-GEN-VTM-2` with the part number `number`, of
+/// `count` positions with two outputs each, made in `range` (none: one size): its copy ID and its document.
+fn own_terminal(s: &Session, number: &str, range: Option<(u16, u16)>, count: u16) -> (Uuid, Value) {
+    let starter = Id::from_uuid(library_part(s, "EW-GEN-VTM-2"));
+    let copy = s
+        .library_parts()
+        .into_iter()
+        .find(|c| c.id == starter)
+        .expect("the starter terminal");
+    let mut doc = serde_json::to_value(ew_schema::LibDocument::Part(copy)).expect("JSON");
+    let library = Uuid::from_u128(0x5e47_0000_0000_4000_8000_0000_0000_0c01);
+    let item = Uuid::from_u128(0x5e47_0000_0000_4000_8000_0000_0000_0c00 + u128::from(count));
+    let id: Id<ew_schema::Part> = ew_ids::v5::lib_copy_id(library, item);
+    doc["id"] = json!(id.to_string());
+    doc["library_id"] = json!(library.to_string());
+    doc["item_id"] = json!(item.to_string());
+    doc["part_number"] = json!(number);
+    let sections = &mut doc["sections"];
+    sections["fluid"]["positions"] = json!(count);
+    match range {
+        Some((min, max)) => sections["fluid"]["position_range"] = json!({"min": min, "max": max}),
+        None => {
+            if let Some(f) = sections["fluid"].as_object_mut() {
+                f.remove("position_range");
+            }
+        }
+    }
+    let plc = &mut sections["plc"];
+    plc["channels"]["count"] = json!(2 * count);
+    plc["io"][0]["bits"] = json!(2 * count);
+    plc["positions"]["count"] = json!(count);
+    let parsed = ew_schema::LibDocument::from_value(doc.clone()).expect("a part document");
+    doc["sha256"] = json!(ew_schema::Sha256(ew_format::library_copy_hash(&parsed).unwrap()).to_string());
+    (id.as_uuid(), doc)
+}
+
+/// Places the terminal `doc` (a document of [`own_terminal`]) drawn as `positions` positions near `at` on page 201.
+fn place(s: &mut Session, doc: &Value, positions: Option<u16>, at: (i64, i64)) -> Result<Uuid, String> {
+    let starter = library_part(s, "EW-GEN-VTM-2");
+    let key = "ew.gen.blackbox";
+    let mut copies: Vec<Value> = s
+        .starter_embed_part(starter, key)
+        .expect("closure")
+        .map_or_else(Vec::new, |e| e.copies)
+        .into_iter()
+        .filter(|c| c["id"] != json!(starter.to_string()))
+        .collect();
+    if s.query().parts().get(Id::from_uuid(own_id(doc))).is_none() {
+        copies.push(doc.clone());
+    }
+    let symbol = s.starter_symbol_copy(key).expect("the black box");
+    let page = fluid_page(s);
+    let count = positions.or_else(|| doc["sections"]["fluid"]["positions"].as_u64().map(|n| n as u16));
+    let (pos, b) = s.slot_box(page, at, count.unwrap_or(4)).expect("a box");
+    let before: Vec<Uuid> = s.query().devices().iter().map(|(id, _)| id.as_uuid()).collect();
+    let mut params = json!({"page": page.to_string(), "symbol": symbol.to_string(), "pos": [pos.0, pos.1], "box": b,
+        "target": {"from_part": {"part": doc["id"], "template": 0, "letter": "K"}}, "copies": copies});
+    if let Some(n) = positions {
+        params["positions"] = json!(n);
+    }
+    run(s, "box.black", params)?;
+    Ok(s.query()
+        .devices()
+        .iter()
+        .map(|(id, _)| id.as_uuid())
+        .find(|id| !before.contains(id))
+        .expect("the terminal"))
+}
+
+fn own_id(doc: &Value) -> Uuid {
+    doc["id"].as_str().and_then(|s| s.parse().ok()).expect("an ID")
+}
+
+/// The printed addresses of `module`'s channels, in number order.
+fn outputs(s: &Session, module: Uuid) -> Vec<String> {
+    s.query()
+        .get::<ChannelAddresses>(Id::from_uuid(module))
+        .iter()
+        .map(|e| match &e.address {
+            ChannelAddr::At { text, .. } => text.clone(),
+            other => format!("{other:?}"),
+        })
+        .collect()
+}
+
+/// The terminal's count of positions as every reader takes it.
+fn count(s: &Session, terminal: Uuid) -> Option<u16> {
+    ew_derive::valve_positions(&s.query(), Id::from_uuid(terminal))
+}
+
+fn set_count(s: &mut Session, terminal: Uuid, n: u16) -> Result<ew_api::Receipt, String> {
+    run(
+        s,
+        "valve_terminal.set_count",
+        json!({"terminal": terminal.to_string(), "count": n}),
+    )
+}
+
+/// The copies the window sends with a valve part put on `terminal`'s positions: the part and the symbol of its cell.
+fn valve_copies(s: &Session, terminal: Uuid, valve: Uuid) -> Vec<Value> {
+    let mut copies = s.module_part_copies(valve);
+    for c in s.cell_copies(Some(terminal), &[valve], None) {
+        if !copies.iter().any(|x| x["id"] == c["id"]) {
+            copies.push(c);
+        }
+    }
+    copies
+}
+
+/// `valve.set_positions` of `rows` (`(position, holds)`), with the valve part's copies.
+fn set_positions(s: &mut Session, terminal: Uuid, rows: &[(u32, Value)]) -> Result<ew_api::Receipt, String> {
+    let valve = library_part(s, "EW-GEN-VLV-3");
+    let rows: Vec<Value> = rows
+        .iter()
+        .map(|(p, h)| json!({"position": p, "holds": h}))
+        .collect();
+    let copies = valve_copies(s, terminal, valve);
+    run(
+        s,
+        "valve.set_positions",
+        json!({"terminal": terminal.to_string(), "rows": rows, "copies": copies}),
+    )
+}
+
+fn valve(s: &Session) -> Value {
+    json!({"valve": {"state": "used", "part": library_part(s, "EW-GEN-VLV-3").to_string()}})
+}
+
+fn notices(r: &ew_api::Receipt) -> Vec<String> {
+    r.outcome.notices.iter().map(ew_api::Text::english).collect()
+}
+
+fn tag(s: &Session, d: Uuid) -> String {
+    ew_derive::short_tag(&s.query(), Id::from_uuid(d))
+}
+
+/// Rule 2: his own terminal made in 4 to 16 is placed with 6 positions in one step: twelve outputs; a count outside the
+/// range is refused with the range, and one whose box leaves the page with how many fit.
+#[test]
+fn a_terminal_made_in_a_range_is_placed_with_the_count_asked() {
+    let mut s = project(2101);
+    let (_, doc) = own_terminal(&s, "OWN-VTM-4", Some((4, 16)), 4);
+    let t = place(&mut s, &doc, Some(6), (40_000_000, 40_000_000)).expect("placed with 6");
+    assert_eq!(count(&s, t), Some(6));
+    assert_eq!(
+        device(&s, t).aspects.valve_terminal.as_ref().and_then(|v| v.positions),
+        Some(6)
+    );
+    assert_eq!(outputs(&s, t).len(), 12, "two outputs a position");
+    let at4 = place(&mut s, &doc, Some(4), (40_000_000, 120_000_000)).expect("placed with 4");
+    assert_eq!(
+        device(&s, at4).aspects.valve_terminal,
+        None,
+        "the part's count is stored as none"
+    );
+    let e = place(&mut s, &doc, Some(20), (40_000_000, 200_000_000)).expect_err("20 is outside");
+    assert!(
+        e.contains("OWN-VTM-4 takes 4 to 16 positions: type a whole number in that range"),
+        "{e}"
+    );
+    let e = place(&mut s, &doc, Some(16), (40_000_000, 200_000_000)).expect_err("16 do not fit");
+    assert!(e.contains("16 positions do not fit on 201: "), "{e}");
+}
+
+/// Rules 3 to 6: raised, the terminal gets the new positions' outputs in one step; raised past its page, it is refused
+/// with how many fit; lowered over a held position, refused naming it; lowered over empty ones, their outputs go and
+/// the notices list them; one undo brings them back.
+#[test]
+fn the_count_is_raised_and_lowered_in_its_station_view() {
+    let mut s = project(2102);
+    let (_, doc) = own_terminal(&s, "OWN-VTM-4", Some((4, 16)), 4);
+    let t = place(&mut s, &doc, None, (40_000_000, 40_000_000)).expect("placed");
+    let four = outputs(&s, t);
+    assert_eq!(four.len(), 8);
+    let r = set_count(&mut s, t, 6).expect("raised to 6");
+    assert_eq!(count(&s, t), Some(6));
+    assert_eq!(outputs(&s, t)[..8], four[..], "the outputs held keep their addresses");
+    assert_eq!(outputs(&s, t).len(), 12);
+    let name = tag(&s, t);
+    assert!(
+        notices(&r).contains(&format!("positions 5 to 6 of {name} are added, empty")),
+        "{:?}",
+        notices(&r)
+    );
+    let e = set_count(&mut s, t, 16).expect_err("no room for 16");
+    assert!(
+        e.contains(&format!("16 positions of {name} do not fit on 201 where its box stands: ")),
+        "{e}"
+    );
+    let v = valve(&s);
+    set_positions(&mut s, t, &[(5, v), (6, json!({"blank": {}}))]).expect("filled");
+    let e = set_count(&mut s, t, 4).expect_err("5 and 6 are held");
+    assert!(e.contains(&format!("positions above 4 are not empty ({name}-")), "{e}");
+    assert!(e.contains(", a blanking plate at 6): empty them first"), "{e}");
+    set_positions(&mut s, t, &[(5, json!("empty")), (6, json!("empty"))]).expect("emptied");
+    let six = outputs(&s, t);
+    let r = set_count(&mut s, t, 4).expect("lowered");
+    assert_eq!(count(&s, t), Some(4));
+    assert_eq!(outputs(&s, t), four);
+    let said = notices(&r);
+    assert!(
+        said.contains(&format!("position 6 of {name} goes, with its outputs {}, {}", six[10], six[11])),
+        "{said:?}"
+    );
+    assert_eq!(device(&s, t).aspects.valve_terminal, None, "back at the part's count");
+    s.undo(&Origin::Gui).expect("undo");
+    assert_eq!(count(&s, t), Some(6));
+    assert_eq!(outputs(&s, t).len(), 12);
+}
+
+/// Rule 6: lowering a terminal moves the automatic outputs of the terminal after it, the notices listing each move.
+#[test]
+fn lowering_the_count_moves_the_outputs_after_it() {
+    let mut s = project(2103);
+    let (_, doc) = own_terminal(&s, "OWN-VTM-4", Some((4, 16)), 4);
+    let a = place(&mut s, &doc, Some(6), (40_000_000, 40_000_000)).expect("a");
+    let b = place(&mut s, &doc, None, (40_000_000, 140_000_000)).expect("b");
+    let before = outputs(&s, b);
+    let r = set_count(&mut s, a, 4).expect("lowered");
+    let after = outputs(&s, b);
+    assert_ne!(before, after, "b's outputs follow a's");
+    let said = notices(&r);
+    assert!(
+        said.iter().any(|n| n.contains(&before[0]) && n.contains(&after[0])),
+        "{said:?}"
+    );
+}
+
+/// Rule 1: a terminal of a project made before, without a count of its own, has its part's: the sample's -201K1 four.
+#[test]
+fn a_terminal_made_before_has_its_parts_count() {
+    let s = crate::common::sample();
+    let k1 = s.resolve_reference("-201K1").expect("-201K1");
+    assert_eq!(device(&s, k1).aspects.valve_terminal, None);
+    assert_eq!(count(&s, k1), Some(4));
+    assert_eq!(outputs(&s, k1).len(), 8);
+}
+
+/// Rule 8: replacing the part keeps the count where the new part's range holds it, else takes the new part's count,
+/// refused while a position above that is held.
+#[test]
+fn replacing_the_part_keeps_or_gives_up_the_count() {
+    let mut s = project(2104);
+    let (_, doc) = own_terminal(&s, "OWN-VTM-4", Some((4, 16)), 4);
+    let t = place(&mut s, &doc, Some(6), (40_000_000, 40_000_000)).expect("placed");
+    let (wide, wide_doc) = own_terminal(&s, "OWN-VTM-5", Some((5, 12)), 5);
+    let (narrow, narrow_doc) = own_terminal(&s, "OWN-VTM-3", None, 3);
+    run(&mut s, "library.embed", json!({"copies": [wide_doc, narrow_doc]})).expect("embedded");
+    let replace = |s: &mut Session, part: Uuid| {
+        run(
+            s,
+            "plc.set_module_part",
+            json!({"module": t.to_string(), "parts": [{"part": {"copy": part.to_string()}, "qty": "1"}]}),
+        )
+    };
+    replace(&mut s, wide).expect("5 to 12 holds 6");
+    assert_eq!(count(&s, t), Some(6));
+    assert_eq!(outputs(&s, t).len(), 12, "two outputs a position at 6");
+    let v = valve(&s);
+    set_positions(&mut s, t, &[(4, v)]).expect("filled 4");
+    let e = replace(&mut s, narrow).expect_err("4 is held");
+    assert!(e.contains("positions above 3 are not empty"), "{e}");
+    set_positions(&mut s, t, &[(4, json!("empty"))]).expect("emptied 4");
+    replace(&mut s, narrow).expect("a part of one size");
+    assert_eq!(count(&s, t), Some(3));
+    assert_eq!(device(&s, t).aspects.valve_terminal, None);
+    assert_eq!(outputs(&s, t).len(), 6);
+}
+
+/// doc 10 §3.7: six positions filled in one step, worded per position, and undone in one; a position past the count and
+/// a part that is no valve for a terminal refuse the whole step.
+#[test]
+fn several_positions_are_set_in_one_step() {
+    let mut s = project(2105);
+    let (_, doc) = own_terminal(&s, "OWN-VTM-4", Some((4, 16)), 4);
+    let t = place(&mut s, &doc, Some(6), (40_000_000, 40_000_000)).expect("placed");
+    let name = tag(&s, t);
+    let v = valve(&s);
+    let rows: Vec<(u32, Value)> = (1..=6).map(|p| (p, v.clone())).collect();
+    let r = set_positions(&mut s, t, &rows).expect("filled 1 to 6");
+    let said = notices(&r);
+    let outs = outputs(&s, t);
+    assert!(
+        said.iter().any(|n| n.starts_with(&format!("position 3: empty → {name}-"))
+            && n.ends_with(&format!(" · EW-GEN-VLV-3 · 5/2 valve, solenoid and spring · 14 {}", outs[4]))),
+        "{said:?}"
+    );
+    let held = |s: &Session| {
+        s.query()
+            .devices()
+            .iter()
+            .filter(|(_, d)| d.parent == Some(Id::from_uuid(t)))
+            .count()
+    };
+    assert_eq!(held(&s), 6);
+    s.undo(&Origin::Gui).expect("undo");
+    assert_eq!(held(&s), 0, "one undo step");
+    let e = set_positions(&mut s, t, &[(1, v.clone()), (7, v)]).expect_err("there is no 7");
+    assert!(e.contains(&format!("{name} has 6 positions: there is no position 7")), "{e}");
+    assert_eq!(held(&s), 0, "refused whole");
+    let relay = library_part(&s, "EW-GEN-RLY-1");
+    let copies = s.module_part_copies(relay);
+    let e = run(
+        &mut s,
+        "valve.set_positions",
+        json!({"terminal": t.to_string(), "copies": copies, "rows": [
+            {"position": 1, "holds": {"valve": {"state": "used", "part": relay.to_string()}}}]}),
+    )
+    .expect_err("a relay is no valve");
+    assert!(
+        e.contains("EW-GEN-RLY-1 is no valve for a terminal: such a valve names its solenoids and has no PLC data"),
+        "{e}"
+    );
+}
+
+/// doc 10 §3.7: a valve row without a part sets the state of the valve there and leaves an empty position as it is,
+/// saying so; a valve with another part takes it in place, keeping its tag.
+#[test]
+fn a_valve_row_sets_the_state_or_the_part_in_place() {
+    let mut s = project(2106);
+    let (_, doc) = own_terminal(&s, "OWN-VTM-4", Some((4, 16)), 4);
+    let t = place(&mut s, &doc, None, (40_000_000, 40_000_000)).expect("placed");
+    let v = valve(&s);
+    set_positions(&mut s, t, &[(1, v)]).expect("filled 1");
+    let one = s
+        .query()
+        .devices()
+        .iter()
+        .find(|(_, d)| d.parent == Some(Id::from_uuid(t)))
+        .map(|(id, _)| id.as_uuid())
+        .expect("the valve");
+    let r = set_positions(
+        &mut s,
+        t,
+        &[(1, json!({"valve": {"state": "spare"}})), (2, json!({"valve": {"state": "spare"}}))],
+    )
+    .expect("states");
+    assert_eq!(device(&s, one).state, ew_schema::DeviceState::Spare);
+    let said = notices(&r);
+    assert!(
+        said.contains(&format!("position 2 of {} holds no valve: it stays empty", tag(&s, t))),
+        "{said:?}"
+    );
+    let other = library_part(&s, "EW-GEN-VLV-53");
+    let copies = valve_copies(&s, t, other);
+    let before = tag(&s, one);
+    run(
+        &mut s,
+        "valve.set_positions",
+        json!({"terminal": t.to_string(), "copies": copies, "rows": [
+            {"position": 1, "holds": {"valve": {"state": "used", "part": other.to_string()}}}]}),
+    )
+    .expect("another part");
+    assert_eq!(tag(&s, one), before, "the same valve, its tag kept");
+    assert_eq!(
+        device(&s, one).parts.first().map(|u| u.part.copy.as_uuid()),
+        Some(other)
+    );
+}
+
+/// doc 10 §3.7: on a terminal drawn as its positions, a valve whose cell symbol neither the project nor the call holds
+/// is refused, the whole step with it; FT-1793: `valve.set_occupancy` without that symbol (a script) puts the valve on
+/// its position and says it stands there undrawn, naming the command that draws it.
+#[test]
+fn a_valve_without_a_symbol_for_its_cell_is_refused_or_named() {
+    let mut s = project(2107);
+    let (_, doc) = own_terminal(&s, "OWN-VTM-4", Some((4, 16)), 4);
+    let t = place(&mut s, &doc, None, (40_000_000, 40_000_000)).expect("placed");
+    let valve = library_part(&s, "EW-GEN-VLV-3");
+    let part_only = s.module_part_copies(valve);
+    let e = run(
+        &mut s,
+        "valve.set_positions",
+        json!({"terminal": t.to_string(), "copies": part_only, "rows": [
+            {"position": 1, "holds": {"valve": {"state": "used", "part": valve.to_string()}}}]}),
+    )
+    .expect_err("no symbol for its cell");
+    assert!(
+        e.contains("EW-GEN-VLV-3 has no symbol to draw it on a valve position: it would stand there undrawn"),
+        "{e}"
+    );
+    let r = run(
+        &mut s,
+        "valve.set_occupancy",
+        json!({"module": t.to_string(), "position": 1, "copies": part_only,
+        "occupancy": {"valve": {"state": "used", "part": valve.to_string()}}}),
+    )
+    .expect("put on position 1");
+    let said = notices(&r);
+    let name = tag(&s, t);
+    assert!(
+        said.iter().any(|n| n.starts_with(&format!("{name}-"))
+            && n.ends_with(" is not drawn in its cell: the project holds no symbol for it. Draw its valves in the valve terminal draws it")),
+        "{said:?}"
+    );
+}
+
+/// What Parts shows (doc 11 §3.2): his own terminal made from EW-GEN-VTM-2 takes Fewest and Most positions as typed;
+/// Save refuses a range that leaves out the part's count, and a range with one end, at the field, in words.
+#[test]
+fn parts_takes_a_range_of_positions_and_refuses_one_that_cannot_be() {
+    let tmp = ew_testdir::Tmp::new("valve-count-parts");
+    let mut s = Session::new_project(
+        ew_api::ProjectTemplate::Builtin,
+        ew_api::NewProjectKind::Schematic,
+        ew_api::SessionOptions {
+            libraries: Some(crate::common::tiers(&tmp.0)),
+            ..ew_api::SessionOptions::default()
+        },
+    )
+    .expect("a new project");
+    let starter = s
+        .library_parts()
+        .into_iter()
+        .find(|c| c.item.part_number.as_str() == "EW-GEN-VTM-2")
+        .expect("the starter terminal");
+    let sheet = s
+        .library_part_draft(starter.library_id.as_uuid(), starter.item_id.as_uuid())
+        .expect("its sheet");
+    let mut own = s.new_part_draft_copying(&sheet).expect("Make my own");
+    let min = "sections.fluid.position_range.min";
+    let max = "sections.fluid.position_range.max";
+    for (f, v) in [("manufacturer", "Example"), ("part_number", "MY-VTM"), (min, "8"), (max, "32")] {
+        s.set_draft_field(&mut own, f, v).expect(f);
+    }
+    let refused = |s: &mut Session, own: &ew_api::PartSheet| match s.new_part_command(own) {
+        Err(ew_api::PartDraftError::Field(m)) => (
+            m.field.clone(),
+            ["en-GB", "nl-NL"].map(|l| ew_api::catalogue().text_or_english(&m.text, l)),
+        ),
+        other => panic!("{:?}", other.map(|_| ())),
+    };
+    let (at, said) = refused(&mut s, &own);
+    assert_eq!(at, max);
+    assert!(said[0].starts_with("A range of 8 to 32 positions leaves out the part's "), "{said:?}");
+    assert!(said[1].starts_with("Een bereik van 8 tot 32 posities laat de "), "{said:?}");
+    s.set_draft_field(&mut own, max, "").expect("emptied");
+    let (at, said) = refused(&mut s, &own);
+    assert_eq!(at, max);
+    assert!(said[0].starts_with("A range of positions needs both its fewest and its most"), "{said:?}");
+    s.set_draft_field(&mut own, min, "").expect("emptied");
+    let count = starter.item.sections.fluid.as_ref().and_then(|f| f.positions).expect("a count");
+    s.set_draft_field(&mut own, min, &count.to_string()).expect("the count");
+    s.set_draft_field(&mut own, max, "24").expect("24");
+    let made = s.new_part_command(&own).expect("saved");
+    run(&mut s, &made.command.name.clone(), made.command.params.clone()).expect("committed");
+    let q = s.query();
+    let (_, copy) = q
+        .parts()
+        .iter()
+        .find(|(_, c)| c.item.part_number.as_str() == "MY-VTM")
+        .expect("the project holds MY-VTM");
+    let range = copy.item.sections.fluid.as_ref().and_then(|f| f.position_range.clone());
+    assert_eq!(range.map(|r| (r.min, r.max)), Some((count, 24)));
+}

@@ -17,6 +17,7 @@ error-part-cell-needed = Row { $p0 } needs a value here: only a value that may s
 error-parts-written-partly = { $p0 } saved; { $p1 } not saved, as their library could not be written: { $p2 }
 error-part-gland-incomplete = A gland needs its thread and the smallest and largest cable it seals.
 error-part-gland-range = The largest cable a gland seals cannot be smaller than the smallest.
+error-part-range-end = A range of positions needs both its fewest and its most positions: fill in both, or empty both for a terminal of one size.
 error-part-hole-off = Hole { $p0 } at { $p1 }, { $p2 } mm lies off the front, which is { $p3 } × { $p4 } mm: its centre is measured from the front's bottom-left corner.
 error-part-front-round = A round front needs the same Width and Height: give both in Size and mounting, or choose Rectangle.
 error-part-outline-locked = A part from a library keeps its front view: Import outline… changes a project's own part or a new one.

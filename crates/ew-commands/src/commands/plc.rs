@@ -483,8 +483,10 @@ fn module_profile(tx: &TxBuilder<'_>, module: Id<Device>) -> String {
 /// with its number, binding and symbol. `fields.set` on `parts` stays the interactive way to change a part:
 /// it never removes a channel, and N1 names the surplus channels it leaves, which this command without
 /// `parts` removes. The aspect's `part_use` follows its use among the new `parts`, and is cleared with a notice where
-/// that use left, as N1 does. Rejected: a device without the `plc_module` aspect; new `parts` in which the `part_use`
-/// still names no entry (at `/parts`: the count would fall to 0 and every channel go); a part copy that
+/// that use left, as N1 does. A valve terminal keeps its own count of positions where the new part's range holds it,
+/// else takes the new part's count (doc 11 §3.2 rule 8), refused as `valve_terminal.set_count` refuses lowering while
+/// a position above that count is held. Rejected: a device without the `plc_module` aspect; new `parts` in which the
+/// `part_use` still names no entry (at `/parts`: the count would fall to 0 and every channel go); a part copy that
 /// does not exist and a module that does not exist ([`CmdError::NotFound`]). A module whose parts and
 /// channels need no change gives an empty transaction,
 /// which commits nothing. Undoable as one step. Outcome: the module.
@@ -535,6 +537,29 @@ impl Command for SetModulePart {
                     ),
                 ));
             }
+            // A valve terminal keeps its count where the new part's range holds it, else takes the new part's,
+            // refused while a position above it is held (doc 11 §3.2 rule 8); a count that is the part's is stored
+            // as none.
+            let dev = tx.require::<Device>(m)?;
+            if crate::commands::assembly::is_terminal(tx, m)
+                && let Some(c) = crate::commands::fluid::count_in(tx, &dev)
+            {
+                crate::commands::valve_terminal::refuse_held_above(tx, m, c.own)?;
+                if c.own == c.part && dev.aspects.valve_terminal.is_some() {
+                    tx.update::<Device>(m, |d| {
+                        if let Some(v) = d.aspects.valve_terminal.as_mut() {
+                            v.positions = None;
+                        }
+                        if d.aspects
+                            .valve_terminal
+                            .as_ref()
+                            .is_some_and(|v| v.extra.is_empty())
+                        {
+                            d.aspects.valve_terminal = None;
+                        }
+                    })?;
+                }
+            }
         }
         let dev = tx.require::<Device>(m)?;
         let count = module_section(tx, &dev).map_or(0, |s| s.channel_count());
@@ -566,6 +591,9 @@ impl Command for SetModulePart {
         }
         if !doomed.is_empty() {
             tx.delete_many(&doomed)?;
+        }
+        if self.parts.is_some() && crate::commands::assembly::is_terminal(tx, m) {
+            crate::commands::assembly::seat_reps(tx, m)?;
         }
         let mut outcome = Outcome::primary((Kind::Device, m.cast()));
         outcome.notices = notices;
@@ -614,7 +642,7 @@ fn scope_modules(
 
 /// Every module of the configuration projects that `modules` belong to, in allocation order: the modules whose
 /// automatic addresses a change of `modules` can move.
-fn neighbourhood(q: &ew_derive::Q, modules: &[Id<Device>]) -> Vec<Id<Device>> {
+pub(crate) fn neighbourhood(q: &ew_derive::Q, modules: &[Id<Device>]) -> Vec<Id<Device>> {
     let mut cfgs: Vec<Id<PlcConfigProject>> = Vec::new();
     for m in modules {
         let cfg = ew_derive::station_of(q, *m).and_then(|s| {
@@ -645,7 +673,7 @@ fn address_words(a: &ew_derive::ChannelAddr) -> TextArg {
 }
 
 /// The printed address of every channel of `modules` in `q`, by channel, with its module and number.
-fn printed_addresses(
+pub(crate) fn printed_addresses(
     q: &ew_derive::Q,
     modules: &[Id<Device>],
 ) -> Vec<(Id<Channel>, Id<Device>, u16, TextArg)> {
@@ -661,7 +689,7 @@ fn printed_addresses(
 /// The re-address preview (FR-PLC-014): one notice per channel of `modules` whose printed address the transaction
 /// changes, `channel 3 of -201U5: Q10.3 → Q2.3`, in allocation and channel order, computed on the transaction's
 /// result.
-fn readdress_notices(
+pub(crate) fn readdress_notices(
     tx: &TxBuilder<'_>,
     before: &[(Id<Channel>, Id<Device>, u16, TextArg)],
     modules: &[Id<Device>],
@@ -1620,6 +1648,7 @@ impl Command for DrawStation {
                 box_: Some(b.box_.clone()),
                 target,
                 copies: Vec::new(),
+                positions: None,
             }
             .run(tx)?;
             first = first.or(out.primary);

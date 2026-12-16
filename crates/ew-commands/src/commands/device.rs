@@ -2058,6 +2058,11 @@ pub struct PlaceBlackBox {
     /// closure as the caller resolved it; empty when the project holds them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub copies: Vec<Value>,
+    /// The count of positions of a valve terminal placed from a part made in a range (doc 11 §3.2 rule 2), stored on
+    /// the new terminal in the same step: refused outside the part's range, and where its box drawn as its positions
+    /// does not fit the page ("12 positions do not fit on 202: 8 do"). Absent: the part's count.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub positions: Option<u16>,
 }
 
 impl Command for PlaceBlackBox {
@@ -2150,9 +2155,17 @@ impl Command for PlaceBlackBox {
         }
         let slotted = record.box_.as_ref().is_some_and(|b| b.slots.is_some());
         tx.insert(record)?;
+        let device = tx.require::<Function>(function)?.device;
+        // A terminal made in a range takes the count asked for on placing.
+        if let (Some(n), Some(device)) = (self.positions, device) {
+            super::valve_terminal::give_count(tx, device, n)?;
+        }
         // A valve terminal drawn as its positions: its valves drawn on this page stand in their cells.
-        if slotted && let Some(device) = tx.require::<Function>(function)?.device {
+        if slotted && let Some(device) = device {
             super::assembly::seat_reps(tx, device)?;
+            if let Some(n) = self.positions {
+                super::valve_terminal::refuse_unfit_placement(tx, device, n)?;
+            }
         }
         Ok(Outcome::primary((Kind::Representation, rep.cast())))
     }

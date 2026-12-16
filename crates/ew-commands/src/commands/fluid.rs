@@ -112,27 +112,21 @@ pub struct SetValveOccupancy {
     pub copies: Vec<Value>,
 }
 
-/// The number of valve positions of a module, as `ew_derive::valve_positions` reads it: the `fluid.positions` of
-/// the first part use whose copy has it, else `plc.positions.count` of the part named by `plc_module.part_use`, else
-/// of the first part use whose copy has `plc.positions`; `None` for a device without.
-pub(crate) fn position_count(tx: &TxBuilder<'_>, module: &Device) -> Option<u16> {
-    ew_derive::positions_of(module, |i| {
-        let copy = module
+/// The count of positions of a module or valve terminal as the transaction holds it (`ew_derive::position_count`,
+/// doc 11 §3.2 rule 1); `None` for a device without.
+pub(crate) fn count_in(tx: &TxBuilder<'_>, module: &Device) -> Option<ew_derive::PositionCount> {
+    ew_derive::position_count(module, |i| {
+        module
             .parts
             .get(i)
-            .and_then(|u| tx.get::<LibCopy<Part>>(u.part.copy));
-        copy.map_or((None, None), |c| {
-            let s = &c.item.sections;
-            (
-                s.fluid.as_ref().and_then(|f| f.positions),
-                s.plc.as_ref().and_then(|p| p.positions.as_ref()).map(|p| p.count),
-            )
-        })
+            .and_then(|u| tx.get::<LibCopy<Part>>(u.part.copy))
+            .map(|c| ew_derive::PartPositions::of(&c.item))
+            .unwrap_or_default()
     })
 }
 
 /// The child of `module` at `position`: of two, the lower ID.
-fn child_at(tx: &TxBuilder<'_>, module: Id<Device>, position: u32) -> Option<Arc<Device>> {
+pub(crate) fn child_at(tx: &TxBuilder<'_>, module: Id<Device>, position: u32) -> Option<Arc<Device>> {
     tx.children_of(module)
         .into_iter()
         .filter_map(|c| tx.get::<Device>(c))
@@ -194,7 +188,7 @@ pub(crate) fn remove_child(
 }
 
 /// Whether a child of a module is a blanking plate; every other child at a position is taken as its valve.
-fn is_plate(d: &Device) -> bool {
+pub(crate) fn is_plate(d: &Device) -> bool {
     d.kind == Some(DeviceKind::BlankingPlate)
 }
 
@@ -291,36 +285,67 @@ impl Command for SetValveOccupancy {
 
     fn run(&self, tx: &mut TxBuilder<'_>) -> Result<Outcome, CmdError> {
         embed_closure(Self::NAME, tx, &self.copies)?;
-        let module = tx.require::<Device>(self.module)?;
-        let module_name = crate::words::device(tx, self.module);
-        let Some(n) = position_count(tx, &module) else {
-            return tx.reject(text!("refusal-valve-no-positions", module_name));
-        };
         let p = self.position;
-        if p == 0 || p > u32::from(n) {
-            return tx.reject(text!(
-                "refusal-valve-no-position",
-                module_name,
-                n.to_string(),
-                p.to_string()
-            ));
+        refuse_position(tx, self.module, p)?;
+        let child = set_position(tx, self.module, p, &self.occupancy, false)?;
+        crate::commands::assembly::seat_reps(tx, self.module)?;
+        let primary = child.unwrap_or(self.module);
+        Ok(Outcome::primary((Kind::Device, primary.cast())))
+    }
+}
+
+/// Refuses a position that `module` does not have: a device without valve positions, a position outside 1 … its count
+/// (doc 11 §3.2 rule 1).
+pub(crate) fn refuse_position(tx: &mut TxBuilder<'_>, module: Id<Device>, p: u32) -> Result<(), CmdError> {
+    let device = tx.require::<Device>(module)?;
+    let module_name = crate::words::device(tx, module);
+    let Some(n) = count_in(tx, &device).map(|c| c.own) else {
+        return tx.reject(text!("refusal-valve-no-positions", module_name));
+    };
+    if p == 0 || p > u32::from(n) {
+        return tx.reject(text!(
+            "refusal-valve-no-position",
+            module_name,
+            n.to_string(),
+            p.to_string()
+        ));
+    }
+    Ok(())
+}
+
+/// What position `p` of `module` holds after `occupancy`, as `valve.set_occupancy` sets it (doc 11 §4.3); the child at
+/// the position after it, if any. With `in_place` (a row of `valve.set_positions`, doc 10 §3.7): a valve whose part is
+/// another takes the new part in place as `part.assign` gives it (its tag, tubes and bindings stay), and a state for a
+/// position without a valve leaves it as it is. The caller has refused a position the module lacks
+/// ([`refuse_position`]) and seats the valves afterwards.
+pub(crate) fn set_position(
+    tx: &mut TxBuilder<'_>,
+    module: Id<Device>,
+    p: u32,
+    occupancy: &OccupancyParam,
+    in_place: bool,
+) -> Result<Option<Id<Device>>, CmdError> {
+    let module_name = crate::words::device(tx, module);
+    let held = child_at(tx, module, p);
+    let child = match occupancy {
+        OccupancyParam::Valve { part: None, .. } if in_place && held.as_ref().is_none_or(|h| is_plate(h)) => {
+            held.map(|h| h.id)
         }
-        let held = child_at(tx, self.module, p);
-        let child = match &self.occupancy {
-            OccupancyParam::Valve { state, part } => {
-                let valve = match held {
-                    Some(h) if !is_plate(&h) => Some(h),
-                    Some(plate) => {
-                        remove_child(tx, &plate, p, self.module)?;
-                        None
-                    }
-                    None => None,
-                };
-                match valve {
-                    Some(v) => {
-                        let own = v.own_part().map(|u| u.part.copy);
-                        if let Some(part) = part.filter(|part| Some(*part) != own) {
-                            tx.require::<LibCopy<Part>>(part)?;
+        OccupancyParam::Valve { state, part } => {
+            let valve = match held {
+                Some(h) if !is_plate(&h) => Some(h),
+                Some(plate) => {
+                    remove_child(tx, &plate, p, module)?;
+                    None
+                }
+                None => None,
+            };
+            match valve {
+                Some(v) => {
+                    let own = v.own_part().map(|u| u.part.copy);
+                    if let Some(part) = part.filter(|part| Some(*part) != own) {
+                        tx.require::<LibCopy<Part>>(part)?;
+                        if !in_place {
                             let name = crate::words::device(tx, v.id);
                             return tx.reject(text!(
                                 "refusal-valve-position-holds",
@@ -329,86 +354,94 @@ impl Command for SetValveOccupancy {
                                 name
                             ));
                         }
-                        let state = state.state();
-                        tx.update::<Device>(v.id, |d| d.state = state)?;
-                        Some(v.id)
-                    }
-                    None => {
-                        let Some(part) = part else {
-                            return tx.reject(text!(
-                                "refusal-valve-position-empty",
-                                p.to_string(),
-                                module_name
-                            ));
+                        let assign = crate::commands::assign::AssignPart {
+                            devices: vec![v.id],
+                            part,
+                            copies: Vec::new(),
+                            mode: crate::commands::assign::AssignModeParam::Replace,
+                            from: None,
+                            added: None,
+                            qty: None,
+                            variant: None,
+                            on_rail: crate::commands::assign::OnRail::default(),
+                            take_off: Vec::new(),
                         };
-                        let copy = tx.require::<LibCopy<Part>>(*part)?;
-                        crate::commands::assembly::refuse_plc_part(tx, &copy)?;
-                        Some(new_child(
-                            tx,
-                            self.module,
-                            p,
-                            None,
-                            vec![part_use(*part)],
-                            state.state(),
-                        )?)
+                        let out = assign.run(tx)?;
+                        for n in out.notices {
+                            tx.notice(n);
+                        }
                     }
+                    let state = state.state();
+                    tx.update::<Device>(v.id, |d| d.state = state)?;
+                    Some(v.id)
+                }
+                None => {
+                    let Some(part) = part else {
+                        return tx.reject(text!("refusal-valve-position-empty", p.to_string(), module_name));
+                    };
+                    let copy = tx.require::<LibCopy<Part>>(*part)?;
+                    crate::commands::assembly::refuse_plc_part(tx, &copy)?;
+                    Some(new_child(
+                        tx,
+                        module,
+                        p,
+                        None,
+                        vec![part_use(*part)],
+                        state.state(),
+                    )?)
                 }
             }
-            OccupancyParam::Blank { part } => {
-                if let Some(part) = part {
-                    tx.require::<LibCopy<Part>>(*part)?;
+        }
+        OccupancyParam::Blank { part } => {
+            if let Some(part) = part {
+                tx.require::<LibCopy<Part>>(*part)?;
+            }
+            match held {
+                Some(plate) if is_plate(&plate) => {
+                    if let Some(part) = part
+                        && plate.own_part().map(|u| u.part.copy) != Some(*part)
+                    {
+                        // The template functions follow the part, the old part's going.
+                        let old: Vec<_> = tx
+                            .functions_of_device(plate.id)
+                            .into_iter()
+                            .filter(|f| tx.get::<Function>(*f).is_some_and(|f| f.template_entry.is_some()))
+                            .map(|f| (Kind::Function, f.cast()))
+                            .collect();
+                        tx.delete_many(&old)?;
+                        tx.update::<Device>(plate.id, |d| d.parts = vec![part_use(*part)])?;
+                        plate_functions(tx, plate.id, *part)?;
+                    }
+                    Some(plate.id)
                 }
-                match held {
-                    Some(plate) if is_plate(&plate) => {
-                        if let Some(part) = part
-                            && plate.own_part().map(|u| u.part.copy) != Some(*part)
-                        {
-                            // The template functions follow the part, the old part's going.
-                            let old: Vec<_> = tx
-                                .functions_of_device(plate.id)
-                                .into_iter()
-                                .filter(|f| {
-                                    tx.get::<Function>(*f).is_some_and(|f| f.template_entry.is_some())
-                                })
-                                .map(|f| (Kind::Function, f.cast()))
-                                .collect();
-                            tx.delete_many(&old)?;
-                            tx.update::<Device>(plate.id, |d| d.parts = vec![part_use(*part)])?;
-                            plate_functions(tx, plate.id, *part)?;
-                        }
-                        Some(plate.id)
+                other => {
+                    if let Some(valve) = other {
+                        remove_child(tx, &valve, p, module)?;
                     }
-                    other => {
-                        if let Some(valve) = other {
-                            remove_child(tx, &valve, p, self.module)?;
-                        }
-                        let parts = part.map(part_use).into_iter().collect();
-                        let plate = new_child(
-                            tx,
-                            self.module,
-                            p,
-                            Some(DeviceKind::BlankingPlate),
-                            parts,
-                            DeviceState::default(),
-                        )?;
-                        if let Some(part) = part {
-                            plate_functions(tx, plate, *part)?;
-                        }
-                        Some(plate)
+                    let parts = part.map(part_use).into_iter().collect();
+                    let plate = new_child(
+                        tx,
+                        module,
+                        p,
+                        Some(DeviceKind::BlankingPlate),
+                        parts,
+                        DeviceState::default(),
+                    )?;
+                    if let Some(part) = part {
+                        plate_functions(tx, plate, *part)?;
                     }
+                    Some(plate)
                 }
             }
-            OccupancyParam::Empty => {
-                if let Some(h) = held {
-                    remove_child(tx, &h, p, self.module)?;
-                }
-                None
+        }
+        OccupancyParam::Empty => {
+            if let Some(h) = held {
+                remove_child(tx, &h, p, module)?;
             }
-        };
-        crate::commands::assembly::seat_reps(tx, self.module)?;
-        let primary = child.unwrap_or(self.module);
-        Ok(Outcome::primary((Kind::Device, primary.cast())))
-    }
+            None
+        }
+    };
+    Ok(child)
 }
 
 /// The closure of [`ClosePort`].

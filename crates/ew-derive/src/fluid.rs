@@ -644,38 +644,216 @@ pub struct ValveSlotsV {
     pub outside: Vec<(u32, Id<Device>)>,
 }
 
-/// The position count of a module: the `fluid.positions` of the first part use whose copy has it, else
-/// `plc.positions.count` of the part named by `plc_module.part_use`, else of the first part use whose copy has
-/// `plc.positions`; `None` for a device without (no module).
+/// The position count of a module ([`PositionCount::own`] of [`valve_count`]); `None` for a device without (no
+/// module).
 pub fn valve_positions(q: &Q, module: Id<Device>) -> Option<u16> {
+    valve_count(q, module).map(|c| c.own)
+}
+
+/// The count of positions of a module or valve terminal (doc 11 §3.2 rule 1), read by [`position_count`] from the
+/// model; `None` for a device without (no module).
+pub fn valve_count(q: &Q, module: Id<Device>) -> Option<PositionCount> {
     let dev = q.devices().get(module)?;
     let parts = q.parts();
-    positions_of(dev, |i| {
-        let section = |c: &ew_schema::LibCopy<ew_schema::Part>| {
-            let s = &c.item.sections;
-            (
-                s.fluid.as_ref().and_then(|f| f.positions),
-                s.plc.as_ref().and_then(|p| p.positions.as_ref()).map(|p| p.count),
-            )
-        };
+    position_count(dev, |i| {
         dev.parts
             .get(i)
             .and_then(|u| parts.get(u.part.copy))
-            .map_or((None, None), |c| section(c))
+            .map(|c| PartPositions::of(&c.item))
+            .unwrap_or_default()
     })
 }
 
-/// [`valve_positions`] of a device whose `i`-th part use's copy says `part(i)`: (its `fluid.positions`, its
-/// `plc.positions.count`); the one rule for the model and a command's transaction.
-pub fn positions_of(dev: &Device, part: impl Fn(usize) -> (Option<u16>, Option<u16>)) -> Option<u16> {
+/// What a part says of the positions of a valve terminal or module made from it (doc 11 §3.2): its
+/// `fluid.positions`, its `plc.positions.count` and its `fluid.position_range`.
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
+pub struct PartPositions {
+    /// `fluid.positions`.
+    pub fluid: Option<u16>,
+    /// `plc.positions.count`.
+    pub plc: Option<u16>,
+    /// `fluid.position_range`.
+    pub range: Option<ew_schema::RangeU16>,
+}
+
+impl PartPositions {
+    /// What `part` says.
+    pub fn of(part: &ew_schema::Part) -> PartPositions {
+        let s = &part.sections;
+        PartPositions {
+            fluid: s.fluid.as_ref().and_then(|f| f.positions),
+            plc: s.plc.as_ref().and_then(|p| p.positions.as_ref()).map(|p| p.count),
+            range: s.fluid.as_ref().and_then(|f| f.position_range.clone()),
+        }
+    }
+}
+
+/// The count of positions of a device (doc 11 §3.2 rule 1).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct PositionCount {
+    /// The part's count.
+    pub part: u16,
+    /// The range the part is made in: `None` for a part of one size, a range that leaves out the part's count (a
+    /// file written by hand) and a module under a terminal (a sub-base has its part's count).
+    pub range: Option<ew_schema::RangeU16>,
+    /// The device's count: its `valve_terminal.positions` where the range holds it, else the part's.
+    pub own: u16,
+}
+
+/// The count of positions of a device whose `i`-th part use's copy says `part(i)`, the one rule for the model and
+/// a command's transaction (doc 11 §3.2 rule 1). The part's count is the `fluid.positions` of the first part use that
+/// has it, else `plc.positions.count` of the part named by `plc_module.part_use`, else of the first part use that has
+/// it; its range is that part use's `fluid.position_range`. `None` for a device without (no module).
+pub fn position_count(dev: &Device, part: impl Fn(usize) -> PartPositions) -> Option<PositionCount> {
     let n = dev.parts.len();
-    if let Some(p) = (0..n).find_map(|i| part(i).0) {
-        return Some(p);
+    let (count, range) = match (0..n).find_map(|i| {
+        let p = part(i);
+        p.fluid.map(|c| (c, p.range))
+    }) {
+        Some(found) => found,
+        None => {
+            let of = |i: usize| {
+                let p = part(i);
+                p.plc.map(|c| (c, p.range))
+            };
+            match dev.aspects.plc_module.as_ref().and_then(|m| m.part_use) {
+                Some(i) => of(usize::from(i))?,
+                None => (0..n).find_map(of)?,
+            }
+        }
+    };
+    let sub_base = dev.parent.is_some() && dev.aspects.plc_station.is_none();
+    let range = range.filter(|r| !sub_base && r.contains(count));
+    let own = range
+        .as_ref()
+        .and_then(|r| {
+            dev.aspects
+                .valve_terminal
+                .as_ref()
+                .and_then(|v| v.positions)
+                .filter(|c| r.contains(*c))
+        })
+        .unwrap_or(count);
+    Some(PositionCount {
+        part: count,
+        range,
+        own,
+    })
+}
+
+/// The count of positions of a device ([`PositionCount::own`] of [`position_count`]).
+pub fn positions_of(dev: &Device, part: impl Fn(usize) -> PartPositions) -> Option<u16> {
+    position_count(dev, part).map(|c| c.own)
+}
+
+/// A part made in a range gives on each position what it gives on each at its count (doc 11 §3.2 rule 6): the
+/// channels of every spec of `section`, its I/O widths and its solenoid map's count, scaled from the part's count to
+/// the device's. Nothing for a part of one size, a device at its part's count, or a section whose channels or widths
+/// do not divide evenly over the part's count (Parts refuses such a range).
+pub fn scale_to_count(section: &mut ew_schema::PlcSection, count: &PositionCount) {
+    let (from, to) = (count.part, count.own);
+    if count.range.is_none() || from == to || from == 0 {
+        return;
     }
-    match dev.aspects.plc_module.as_ref().and_then(|m| m.part_use) {
-        Some(i) => part(usize::from(i)).1,
-        None => (0..n).find_map(|i| part(i).1),
+    if !divides_over(section, from) {
+        return;
     }
+    for s in section
+        .channels
+        .iter_mut()
+        .chain(section.more_channels.iter_mut())
+    {
+        s.count = (s.count / from).saturating_mul(to);
+    }
+    for r in &mut section.io {
+        r.bits = (r.bits / u32::from(from)).saturating_mul(u32::from(to));
+    }
+    if let Some(p) = section.positions.as_mut() {
+        p.count = to;
+    }
+}
+
+/// Whether the channels and the I/O widths of `section` divide evenly over `count` positions.
+pub fn divides_over(section: &ew_schema::PlcSection, count: u16) -> bool {
+    count > 0
+        && section
+            .channels
+            .iter()
+            .chain(&section.more_channels)
+            .all(|s| s.count % count == 0)
+        && section.io.iter().all(|r| r.bits % u32::from(count) == 0)
+}
+
+/// Why Parts refuses the range of positions of `part` (doc 11 §3.2, "What Parts shows"): the field that says it
+/// (`sections.fluid.position_range.min` or `.max`) and the sentence; `None` for a part without a range, or with a range
+/// a terminal can be made in. Refused: a range whose fewest is above its most; a range without the part's count, or that
+/// leaves it out; on a terminal with a bus node, outputs that do not divide evenly over the count or are not the
+/// solenoids of its positions alone; on a multipin terminal, a top position whose solenoid needs a pin above the plug's
+/// last.
+pub fn position_range_refusal(part: &ew_schema::Part) -> Option<(&'static str, ew_l10n::Text)> {
+    const MIN: &str = "sections.fluid.position_range.min";
+    const MAX: &str = "sections.fluid.position_range.max";
+    let fluid = part.sections.fluid.as_ref()?;
+    let range = fluid.position_range.as_ref()?;
+    if range.min > range.max {
+        let (a, b) = (range.min.to_string(), range.max.to_string());
+        return Some((MIN, text!("part-range-order", a, b)));
+    }
+    let p = PartPositions::of(part);
+    let Some(count) = p.fluid.or(p.plc) else {
+        return Some((MAX, text!("part-range-no-count")));
+    };
+    if !range.contains(count) {
+        let (a, b, c) = (range.min.to_string(), range.max.to_string(), count.to_string());
+        return Some((MAX, text!("part-range-leaves-out", a, b, c)));
+    }
+    if let Some(plc) = &part.sections.plc {
+        let outputs: u32 = plc
+            .channels
+            .iter()
+            .chain(&plc.more_channels)
+            .map(|s| u32::from(s.count))
+            .sum();
+        let (o, c) = (outputs.to_string(), count.to_string());
+        if !divides_over(plc, count) {
+            return Some((MAX, text!("part-range-not-divided", o, c)));
+        }
+        let per = plc.positions.as_ref().map_or(0, |m| m.map.len());
+        if u32::try_from(per).ok().map(|n| n * u32::from(count)) != Some(outputs) {
+            return Some((MAX, text!("part-range-not-solenoids", o, c)));
+        }
+    }
+    // A multipin plug's last pin: the highest pin number of the part's pins.
+    let last = part
+        .cp_pattern
+        .iter()
+        .filter_map(|c| c.designation.as_str().parse::<u32>().ok())
+        .max();
+    if let Some(last) = last.filter(|_| !fluid.pins.is_empty()) {
+        for e in &fluid.pins {
+            let Some(pin) = crate::plc::eval_map(
+                &e.pin,
+                ew_plcaddr::MapVar::P,
+                u32::from(range.max).saturating_sub(1),
+            ) else {
+                continue;
+            };
+            if pin > last {
+                let words = (range.max.to_string(), e.solenoid.as_str().to_owned());
+                return Some((
+                    MAX,
+                    text!(
+                        "part-range-pin",
+                        words.0,
+                        words.1,
+                        pin.to_string(),
+                        last.to_string()
+                    ),
+                ));
+            }
+        }
+    }
+    None
 }
 
 /// `valve_slots(module)` (doc 11 §5.6): the occupancy of each position 1 … n of a module, n its

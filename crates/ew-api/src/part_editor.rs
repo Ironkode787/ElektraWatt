@@ -1656,6 +1656,7 @@ impl Session {
         } else {
             self.apply_pins(draft, &mut part)?;
             self.apply_pieces(draft, &mut part)?;
+            crate::part_new::check_position_range(&part)?;
         }
         if part == draft.original {
             return Err(PartDraftError::Refused(key!("reason-part-unchanged")));

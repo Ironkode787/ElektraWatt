@@ -99,6 +99,8 @@ const COIL: &[Reader] = &[r_on(
 const FLUID: &[Reader] = &[r(Ft::Fluid, Printed, key!("part-says-fluid"))];
 /// A valve terminal's positions: its width is the part's, its positions included (doc 11 §3.2).
 const POSITIONS: &[Reader] = &[r(Ft::Fluid, Printed, key!("part-says-positions"))];
+/// A valve terminal's range of positions: a terminal of a part of one size has the part's count (doc 11 §3.2).
+const RANGE: &[Reader] = &[r(Ft::Fluid, Printed, key!("part-says-position-range"))];
 const TUBE: &[Reader] = &[r(Ft::TubeFit, Skipped, key!("part-says-tube"))];
 const TUBE_DATA: &[Reader] = &[r(Ft::TubeFit, Printed, key!("part-says-tube-data"))];
 // A tube's order increment: the cut list's order row rounds the part's total up to it, else prints the total.
@@ -979,6 +981,22 @@ pub static PART_FIELDS: &[PartField] = &[
         Has::Fluid,
         Shown,
         POSITIONS,
+    ),
+    f(
+        "sections.fluid.position_range.min",
+        key!("part-field-fluid-range-min"),
+        G::Valve,
+        Has::Fluid,
+        Field,
+        RANGE,
+    ),
+    f(
+        "sections.fluid.position_range.max",
+        key!("part-field-fluid-range-max"),
+        G::Valve,
+        Has::Fluid,
+        Field,
+        RANGE,
     ),
     f(
         "sections.fluid.pins[].pin",

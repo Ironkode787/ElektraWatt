@@ -4,7 +4,8 @@
 //! Normaliser #3, channel instantiation (N1; doc 06 §3.2, doc 10 §2.4, §3.3).
 //!
 //! Trigger: a device of this transaction that carries the `plc_module` aspect and is new, gained the
-//! aspect, or changed its parts or the aspect's `part_use`; and a module whose PLC part copy this transaction changed
+//! aspect, or changed its parts, the aspect's `part_use` or its own count of valve positions (`valve_terminal`, doc 11
+//! §3.2 rule 6: the section is read at that count); and a module whose PLC part copy this transaction changed
 //! (`library.update`, which keeps the copy's ID across versions: a new channel count or kind). The module's
 //! PLC section is the one of the part use `plc_module.part_use`, else of the first part use whose part has a PLC
 //! section: the rule of `ew_derive::module_part`, so N1 instantiates exactly the channels the derivation reads.
@@ -50,10 +51,14 @@ use ew_l10n::Text;
 pub struct ChannelInstantiation;
 
 /// The PLC section of a module device: the part use named by `plc_module.part_use`, else the first part use
-/// whose part has a PLC section (the rule of `ew_derive::module_part`). `None` for a device without the
-/// `plc_module` aspect.
+/// whose part has a PLC section, read at a valve terminal's own count (the rule of `ew_derive::module_part`). `None`
+/// for a device without the `plc_module` aspect.
 pub(crate) fn module_section(tx: &TxBuilder<'_>, dev: &Device) -> Option<PlcSection> {
-    module_part_copy(tx, dev).and_then(|p| p.item.sections.plc.clone())
+    let mut section = module_part_copy(tx, dev).and_then(|p| p.item.sections.plc.clone())?;
+    if let Some(count) = crate::commands::fluid::count_in(tx, dev) {
+        ew_derive::scale_to_count(&mut section, &count);
+    }
+    Some(section)
 }
 
 /// The part copy that supplies a module device's PLC section (see [`module_section`]).
@@ -207,8 +212,8 @@ pub(crate) fn follow_part_use(tx: &mut TxBuilder<'_>, id: Id<Device>) -> Result<
     Ok(true)
 }
 
-/// Whether the device's module data changed in this transaction: new, aspect added, parts or part use
-/// changed.
+/// Whether the device's module data changed in this transaction: new, aspect added, parts, part use or count of
+/// positions changed.
 fn triggered(tx: &TxBuilder<'_>, dev: &Device) -> bool {
     let Some(module) = dev.aspects.plc_module.as_ref() else {
         return false;
@@ -220,7 +225,11 @@ fn triggered(tx: &TxBuilder<'_>, dev: &Device) -> bool {
         None => true,
         Some(b) => match &b.aspects.plc_module {
             None => true,
-            Some(m) => b.parts != dev.parts || m.part_use != module.part_use,
+            Some(m) => {
+                b.parts != dev.parts
+                    || m.part_use != module.part_use
+                    || b.aspects.valve_terminal != dev.aspects.valve_terminal
+            }
         },
     }
 }

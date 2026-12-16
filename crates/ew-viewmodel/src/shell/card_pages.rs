@@ -263,6 +263,7 @@ impl Whole {
                             function: Id::from_uuid(*function),
                         },
                         copies: Vec::new(),
+                        positions: None,
                         ..(**first).clone()
                     })
                     .map_err(|e| crate::shell::tools::command_error_message(&e, &Value::Null))?

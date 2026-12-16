@@ -171,9 +171,14 @@ pub struct FluidSection {
     /// port of the valve at position p and wins over the valve part's own entry (EW-FL-006).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub ports: Vec<FluidPortData>,
-    /// The valve positions of a valve module (occupancy, FI-02); absent: `plc.positions.count`.
+    /// The valve positions of a valve module (occupancy, FI-02); absent: `plc.positions.count`. For a terminal made
+    /// in a range, the count a new terminal is offered.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub positions: Option<u16>,
+    /// The range of counts a valve terminal of this part is made in (doc 11 §3.2): a terminal's own count
+    /// (`valve_terminal.positions`) is chosen in it. Absent for a part of one size. Additive within the format.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub position_range: Option<crate::RangeU16>,
     /// A multipin valve terminal's plug (doc 10 §2.3): which pin of the part's CP pattern each solenoid of the
     /// valve at position p is wired through, as `{solenoid, pin}` with `pin` an expression in p (`2p-1`); the plug's
     /// common pin is a pattern CP named in no entry. Empty for any other part. Additive within format 0.1.

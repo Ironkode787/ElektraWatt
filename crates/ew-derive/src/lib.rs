@@ -188,9 +188,10 @@ pub use bus_symbol::{
 pub use flow::{Flow, FlowBfs, Load, PotentialFlow, Upstream};
 pub use flow_distance::{CpFlowDistanceOf, CpFlowDistances};
 pub use fluid::{
-    FluidNets, FluidTube, FluidTubes, Galleries, ValvePort, ValveSlot, ValveSlots, fluid_reach, is_fitting,
-    is_fluid, is_valve_terminal, open_working_ports, parent_chain, positions_of, reached_device,
-    tracked_process_tag, tracked_target, valve_functions, valve_positions,
+    FluidNets, FluidTube, FluidTubes, Galleries, PartPositions, PositionCount, ValvePort, ValveSlot,
+    ValveSlots, divides_over, fluid_reach, is_fitting, is_fluid, is_valve_terminal, open_working_ports,
+    parent_chain, position_count, position_range_refusal, positions_of, reached_device, scale_to_count,
+    tracked_process_tag, tracked_target, valve_count, valve_functions, valve_positions,
 };
 pub use fluid_fittings::{
     FittingFrom, ListedEnd, NotProposed, OpenEnd, fits, fitting_order, port_data, tube_end_line, tube_ends,
@@ -228,10 +229,10 @@ pub use plc::{
     address_profile, address_profile_named, auto_address, builtin_profiles, canonical, channel_area,
     channel_data_type, channel_kind_word, channel_pin, coil_cp, coil_host, default_profile, driven_device,
     iec_ident, iolink_device, is_iec_ident, module_io, module_part, module_start_text, not_a_module,
-    parse_plc_address, parse_plc_start, pin_pattern_error, pinned_profile, port_windows, process_tag_parts,
-    process_tag_scheme, profile_of, profiles_at_hand, solenoid_channel, solenoid_coil, start_address_example,
-    start_example, station_of, station_tree, stations, stored, symbol_template_error, unreadable_profile,
-    valve_solenoids,
+    outputs_text, parse_plc_address, parse_plc_start, pin_pattern_error, pinned_profile, port_windows,
+    position_outputs, process_tag_parts, process_tag_scheme, profile_of, profiles_at_hand, solenoid_channel,
+    solenoid_coil, start_address_example, start_example, station_of, station_tree, stations, stored,
+    symbol_template_error, unreadable_profile, valve_solenoids,
 };
 pub use potentials::{
     Attr, AttrSource, BondLink, Component, NameSource, Partition, Potential, PotentialId, PotentialPartition,

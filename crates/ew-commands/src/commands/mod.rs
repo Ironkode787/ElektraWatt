@@ -39,7 +39,7 @@ mod exchange;
 mod external;
 mod face_card;
 mod fields;
-mod fluid;
+pub(crate) mod fluid;
 mod form_edit;
 mod frames;
 mod frames_adopt;
@@ -77,6 +77,7 @@ mod swap_sides;
 mod terminal;
 mod typeface;
 mod user_prop;
+mod valve_terminal;
 mod workshop;
 
 pub use added_part::{HeldBy, Hold, holding};
@@ -218,6 +219,9 @@ commands! {
     // Draw its valves in the terminal
     assembly::DrawValves,
     fluid::SetValveOccupancy,
+    // Several positions of a valve terminal in one step, and its own count of positions
+    valve_terminal::SetPositions,
+    valve_terminal::SetCount,
     fluid::ClosePort,
     fluid::EditMedium,
     fluid::DefineMedium,
@@ -365,6 +369,7 @@ commands! {
     structure::{DeleteNodeMode},
     structure_box::{BoxStyleParam},
     terminal::{ConductorSpec, TerminalDesignation, TerminalSpec},
+    valve_terminal::{PositionRow},
     }
 }
 

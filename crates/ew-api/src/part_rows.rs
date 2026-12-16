@@ -752,6 +752,25 @@ fn hole_of(field: &str, kind: &str, size: &str) -> Result<Option<Hole>, DraftMes
         .map_err(|e| said(field, ew_derive::text::hole_error(&e)))
 }
 
+/// A valve terminal's range of positions, once begun, needs both its ends (doc 11 §3.2): the end left empty is asked
+/// for.
+fn check_position_range(json: &Value) -> Result<(), PartDraftError> {
+    let Some(r) = value_at(json, "sections.fluid.position_range") else {
+        return Ok(());
+    };
+    match ["min", "max"]
+        .into_iter()
+        .find(|m| r.get(*m).is_none_or(Value::is_null))
+    {
+        Some(m) => Err(PartDraftError::Field(message(
+            &format!("sections.fluid.position_range.{m}"),
+            key!("error-part-range-end"),
+            &[],
+        ))),
+        None => Ok(()),
+    }
+}
+
 /// A gland's section, once begun, needs its thread and its clamping range, the smaller first (doc 12 §3.9).
 fn check_gland(json: &Value) -> Result<(), PartDraftError> {
     let Some(g) = value_at(json, "sections.gland") else {
@@ -1294,6 +1313,7 @@ impl Session {
         if draft.section_editable(Group::Gland) {
             check_gland(&json)?;
         }
+        check_position_range(&json)?;
         *p = serde_json::from_value(json)
             .map_err(|e| PartDraftError::Field(said("rows", crate::serde_error_text(&e))))?;
         Ok(docs)
