@@ -53,6 +53,24 @@ pub(crate) fn cabinet_size(q: &Q, section: Option<&EnclosureSection>) -> crate::
     crate::Text::bare(format!("{} mm", lengths.join(" \u{d7} ")))
 }
 
+/// Whether the cabinet of the enclosure's device `device` stands apart from its part (doc 12 §2.8): it keeps the sizes
+/// it was set with, and its part's enclosure section (but the plate) differs now. Its Cabinet row then says so, and its
+/// own part chosen again (Change its cabinet…) gives it that part's sizes.
+pub(crate) fn cabinet_apart(q: &Q, device: Id<ew_schema::Device>) -> bool {
+    let Some((_, enclosure)) = (q.table::<Enclosure>().iter()).find(|(_, e)| e.device == device) else {
+        return false;
+    };
+    let Some(dev) = q.devices().get(device) else {
+        return false;
+    };
+    let parts = q.parts();
+    (dev.parts.iter())
+        .find_map(|u| {
+            (parts.get(u.part.copy)?.item.sections.enclosure.as_ref()).map(ew_derive::layout::own_section)
+        })
+        .is_some_and(|now| Some(now) != enclosure.section)
+}
+
 /// What Change its cabinet… to the cabinet part `number`, which names no plate, says of the plate of `enclosure` (doc
 /// 12 §3.1): `layout.enclosure.set_part` keeps its frame and its size, so it keeps its size and its place. `None` where
 /// no plate stands.
@@ -124,6 +142,12 @@ fn stands_out(before: &Q, after: &Q, enclosure: Id<Enclosure>) -> Vec<crate::Tex
 }
 
 impl Session {
+    /// Whether the cabinet of the enclosure's device `device` stands apart from its part ([`cabinet_apart`]): its own
+    /// part chosen again then changes it.
+    pub fn cabinet_apart(&self, device: Uuid) -> bool {
+        cabinet_apart(&self.query(), Id::from_uuid(device))
+    }
+
     /// Giving the enclosure of device `device` (an enclosure's device, -UC1) the cabinet part `pick` (doc 12 §3.1): the
     /// `layout.enclosure.set_part` with what it embeds, and what its card says before Apply, read from a preview on a
     /// throwaway engine: the cabinet's own size where it changes, each surface whose size changes, what then no longer

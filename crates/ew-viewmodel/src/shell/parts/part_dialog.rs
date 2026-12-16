@@ -364,14 +364,24 @@ impl Area<State> {
             }
             _ => None,
         });
-        if let Some(tag) = tag
-            && let Some(Dialog::Parts(PartsDialog::PartChoose(c))) = &mut self.dialog
-            && c.tag.as_ref() != Some(&tag)
-        {
-            if c.tag.as_ref() == Some(&c.target_text) {
-                c.target_text.clone_from(&tag);
+        // Whether the part in use chosen again changes something (a cabinet apart from its part), read as the project
+        // stands now.
+        let changes = (self.part_chooser()).is_some_and(|c| match (&c.target, &self.project) {
+            (PartTarget::Devices { devices, .. }, Some(p)) if c.in_use.is_some() && devices.len() == 1 => {
+                p.session.cabinet_apart(devices[0])
             }
-            c.tag = Some(tag);
+            _ => false,
+        });
+        if let Some(Dialog::Parts(PartsDialog::PartChoose(c))) = &mut self.dialog {
+            c.in_use_changes = changes;
+            if let Some(tag) = tag
+                && c.tag.as_ref() != Some(&tag)
+            {
+                if c.tag.as_ref() == Some(&c.target_text) {
+                    c.target_text.clone_from(&tag);
+                }
+                c.tag = Some(tag);
+            }
         }
         let Some(c) = self.part_chooser() else {
             self.state_mut().part_plan = None;
@@ -1076,6 +1086,7 @@ impl Area<State> {
             another: in_use.is_some(),
             standing: 0,
             in_use,
+            in_use_changes: false,
             notes: Vec::new(),
         };
         let out = self.open_dialog(Dialog::Parts(PartsDialog::PartChoose(Box::new(chooser))));

@@ -1325,16 +1325,6 @@ fn cabinet_row(q: &Q, device: Id<Device>) -> Option<Built> {
     let (_, enclosure) = (q.table::<ew_schema::Enclosure>().iter()).find(|(_, e)| e.device == device)?;
     let own = enclosure.section.clone();
     let size = crate::output::enclosure_part::cabinet_size(q, own.as_ref());
-    let parts = q.parts();
-    let now = (q.devices().get(device)?.parts.iter()).find_map(|u| {
-        parts
-            .get(u.part.copy)?
-            .item
-            .sections
-            .enclosure
-            .as_ref()
-            .map(ew_derive::layout::own_section)
-    });
     let mut row = derived(DerivedRow {
         kind: "device",
         name: "cabinet",
@@ -1351,7 +1341,7 @@ fn cabinet_row(q: &Q, device: Id<Device>) -> Option<Built> {
         },
         actions: Vec::new(),
     });
-    if now.is_some_and(|now| Some(now) != own) {
+    if crate::output::enclosure_part::cabinet_apart(q, device) {
         row.row.note = Some(text!("cabinet-part-differs"));
         row.row.link = Some(super::RowLink {
             label: text!("cabinet-change"),

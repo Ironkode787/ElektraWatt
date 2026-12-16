@@ -49,6 +49,10 @@ pub struct PartChooser {
     pub standing: usize,
     /// The copy the devices use now, its row first and greyed ("in use now"); `None` where no part is replaced.
     pub in_use: Option<Uuid>,
+    /// Whether that part chosen again changes something: a cabinet that stands apart from its part (doc 12 §2.8,
+    /// `ew_api::Session::cabinet_apart`), which Change its cabinet… gives that part's sizes. Read anew after every
+    /// action.
+    pub in_use_changes: bool,
     /// The line under each offer that lacks a value the part in use gives ([`ew_api::Session::offer_note`]), in the
     /// offers' order, worded where it is shown ([`Self::note`]).
     pub notes: Vec<Option<ew_api::Text>>,
@@ -91,9 +95,10 @@ impl PartChooser {
     }
 
     /// "-UC1 already has EW-GEN-ENC-1": offer `i` is the part the devices have now, which changes nothing (doc 07
-    /// §5.11), so that the lead says so and Replace waits for another row; `None` for any other row.
+    /// §5.11), so that the lead says so and Replace waits for another row; `None` for any other row, and where that part
+    /// chosen again changes something ([`Self::in_use_changes`]).
     pub fn already_has(&self, i: usize) -> Option<String> {
-        let offer = self.offers.get(i).filter(|o| self.is_in_use(o))?;
+        let offer = (self.offers.get(i)).filter(|o| self.is_in_use(o) && !self.in_use_changes)?;
         Some(match &self.target {
             PartTarget::Devices { devices, .. } if devices.len() > 1 => strings::format(
                 key!("part-replace-have"),
