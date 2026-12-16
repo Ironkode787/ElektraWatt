@@ -1006,18 +1006,20 @@ pub(crate) fn defs() -> Vec<Def> {
                 "bit_of": "n",
                 "unbound": "deactivated",
                 "positions": {"count": 4, "map": [{"solenoid": "14", "channel": "2p"}, {"solenoid": "12", "channel": "2p+1"}]},
+                "limits": {"max_modules": 2},
             })),
             mech: ts35("40", "107", "70"),
             sections: Some(json!({"fluid": {"positions": 4}})),
             unit: None,
         },
-        // The same terminal with a PROFINET bus node.
+        // The same terminal with a PROFINET bus node, made in 4 to 24 positions (doc 11 section 3.2): its outputs, two
+        // a position, follow its count.
         Def {
             number: "EW-GEN-VTM-2",
             kind: None,
             description: [
-                "Valve terminal with PROFINET bus node, 4 valve positions, 8 outputs",
-                "Ventieleiland met PROFINET-busknooppunt, 4 ventielplaatsen, 8 uitgangen",
+                "Valve terminal with PROFINET bus node, 4 to 24 valve positions",
+                "Ventieleiland met PROFINET-busknooppunt, 4 tot 24 ventielplaatsen",
             ],
             cps: vec![("L+", Some("l_plus")), ("M", Some("m"))],
             template: vec![("ew.fn.overview", true, range(0, 2))],
@@ -1030,9 +1032,35 @@ pub(crate) fn defs() -> Vec<Def> {
                 "bit_of": "n",
                 "unbound": "deactivated",
                 "positions": {"count": 4, "map": [{"solenoid": "14", "channel": "2p"}, {"solenoid": "12", "channel": "2p+1"}]},
+                "limits": {"max_modules": 2},
             })),
             mech: ts35("40", "107", "70"),
-            sections: Some(json!({"fluid": {"positions": 4}})),
+            sections: Some(json!({"fluid": {"positions": 4, "position_range": {"min": 4, "max": 24}}})),
+            unit: None,
+        },
+        // An input module for a valve terminal with a bus node (doc 10 section 3.7): eight inputs whose M8 sockets' signal
+        // pins are X1 to X8, put into a terminal's free slot as a card is; its inputs are the terminal's station's.
+        Def {
+            number: "EW-GEN-VTI-1",
+            kind: None,
+            description: [
+                "Input module for a valve terminal, 8 inputs M8",
+                "Ingangsmodule voor een ventieleiland, 8 ingangen M8",
+            ],
+            cps: cps(&["X1", "X2", "X3", "X4", "X5", "X6", "X7", "X8"]),
+            template: vec![("ew.fn.blackbox", true, range(0, 8))],
+            contacts: Vec::new(),
+            tech: vec![("rated_voltage", q("24", "V"))],
+            plc: Some(json!({
+                "role": "module",
+                "io": [{"dir": "in", "bits": 8}],
+                "channels": {"count": 8, "kind": "di", "data_type": "Bool", "designation": "{n}"},
+                "bit_of": "n",
+                "pin_of": "X{n+1}",
+            })),
+            // It stands on its terminal's rail beside it, one block with it, as the terminal's valves do.
+            mech: ts35("20", "107", "70"),
+            sections: None,
             unit: None,
         },
         // F15 of a test: a multipin valve terminal, no station: its eight positions' solenoids are wired through

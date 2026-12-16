@@ -532,3 +532,50 @@ fn the_configuration_list_prints_the_order_codes_and_the_count() {
     let positions: Vec<&str> = lines.iter().filter(|l| l.get(2) == Some(&name.as_str())).map(|l| l[column + 1]).filter(|p| !p.is_empty()).collect();
     assert_eq!(positions, ["1", "2", "3", "4", "5", "6"]);
 }
+
+/// Doc 10 §3.7: his own input module of 16 inputs, a copy of EW-GEN-VTI-1 with his number and channel count, goes into
+/// his terminal's free slot as a card does; its inputs take the PLC's input addresses and the station view lists it
+/// under the terminal with what it gives.
+#[test]
+fn his_own_input_module_goes_into_a_free_slot_of_the_terminal() {
+    let mut s = project(2111);
+    let (_, doc) = own_terminal(&s, "OWN-VTM-4", Some((4, 16)), 4);
+    let t = place(&mut s, &doc, None, (40_000_000, 40_000_000)).expect("placed");
+    let view = s.rack_view(t).expect("the terminal's view");
+    assert_eq!(view.max_modules, Some(2));
+    assert!(view.rows.iter().any(|r| r.module.is_none()), "a free slot");
+    let starter = Id::from_uuid(library_part(&s, "EW-GEN-VTI-1"));
+    let copy = s
+        .library_parts()
+        .into_iter()
+        .find(|c| c.id == starter)
+        .expect("the starter input module");
+    let mut module = serde_json::to_value(ew_schema::LibDocument::Part(copy)).expect("JSON");
+    let library = Uuid::from_u128(0x5e47_0000_0000_4000_8000_0000_0000_0c01);
+    let item = Uuid::from_u128(0x5e47_0000_0000_4000_8000_0000_0000_0d16);
+    let id: Id<ew_schema::Part> = ew_ids::v5::lib_copy_id(library, item);
+    module["id"] = json!(id.to_string());
+    module["library_id"] = json!(library.to_string());
+    module["item_id"] = json!(item.to_string());
+    module["part_number"] = json!("MY-VTI-16");
+    module["sections"]["plc"]["channels"]["count"] = json!(16);
+    module["sections"]["plc"]["io"][0]["bits"] = json!(16);
+    let parsed = ew_schema::LibDocument::from_value(module.clone()).expect("a part document");
+    module["sha256"] = json!(ew_schema::Sha256(ew_format::library_copy_hash(&parsed).unwrap()).to_string());
+    let part = json!({"part": {"copy": id.to_string()}, "qty": "1"});
+    let r = run(
+        &mut s,
+        "plc.add_module",
+        json!({"station": t.to_string(), "part": part, "copies": [module]}),
+    )
+    .expect("added");
+    let m = r.outcome.primary.expect("the module").1.as_uuid();
+    let inputs = outputs(&s, m);
+    assert_eq!(inputs.len(), 16);
+    assert!(inputs.iter().all(|a| a.starts_with('I')), "{inputs:?}");
+    let view = s.rack_view(t).expect("the terminal's view");
+    let row = view.rows.iter().find(|r| r.module == Some(m)).expect("its row");
+    assert_eq!(row.gives, "16 DI");
+    assert_eq!(row.part_number, "MY-VTI-16");
+    assert_eq!(s.plc_station_of(m), Some(t));
+}

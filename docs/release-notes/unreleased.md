@@ -49,3 +49,4 @@ change here.
 - text-change: The Dutch word for a valve terminal's positions in Parts is "Posities" (was "Standen").
 - behaviour-change: EW-CORE-048 judges only an assembly one of whose order codes names a part: order codes typed for the configuration list alone no longer report every child as uncovered.
 - behaviour-change: The valve-terminal configuration list gains an Order code column after Module part: a terminal's row prints its first order code, each further one a row of its own under it.
+- behaviour-change: The starter valve terminal EW-GEN-VTM-2 is made in 4 to 24 positions, the two valve terminals with a bus node take two modules, and the starter part EW-GEN-VTI-1, an input module for a valve terminal with eight M8 inputs, was added.
