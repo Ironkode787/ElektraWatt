@@ -51,6 +51,8 @@ added here.
 - FT-2598 `ew-commands, ew-viewmodel`: A device, a terminal and a PLC module take a part whose function does not fit when a script asks (`part.pick`, `part.assign`), where the window greys that row; four tests pick such rows by script on purpose. Needs a decision first: the script is refused as the window is, or the window's grey is advice and says so.
 - FT-2599 `ew-viewmodel, ew-ui`: Adding a part and a strip's targets commit from the part dialog without a plan, by design, so the dialog's Apply is not tied to "a plan is shown" for every door. Wanted: the form reads the plan, and Apply is disabled wherever no plan stands.
 - FT-2600 `ew-api`: The overlap line and the snap refusals of the Save question still name an added part by its device's tag ("-102F1 overlaps…") where the rail notices now say "-102F1's OWN-ADDED".
+- FT-2601 `ew-derive`: A wire between two interruption points that reaches no device pin is in no wire list, table or count: the lists are made per potential, and such a wire has none. Older than 0.4.5; met in the review of the bond wire's mend, where a bond's wire got a potential of its own for the same reason. Needs a decision first: such a wire is a potential of its own, or a check reports it.
+- FT-2602 `ew-derive, ew-checks`: A bond saved by an older version whose wire does not run between the bond's two ends (`bond.create` refuses one today; the fuzz's fixture holds one) is in no wire list, and its far pin shows as a potential of one pin with no pages. Needs a decision first: the wire is listed by the potentials at its own ends (`bond_closure`), which changes that fixture's lists, or a check reports the bond.
 
 #### The page's drawing
 

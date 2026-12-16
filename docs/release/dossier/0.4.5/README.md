@@ -54,12 +54,19 @@ after its own review. A fix round of four lanes and their follow-ups closed on 2
   candidate on his word. Seven builds made them: sections and dividers; the strips table with a part's accessory
   kind; the PLC card over pages; the job at New project and the layout's move; added parts on Replace; the cabinet's
   own size; the title block's wider column. What the pass wished for and what the reviews met older than their lanes
-  are rows (FT-2578 to FT-2600).
+  are rows (FT-2578 to FT-2602).
 - **The gates.** Before each merge the whole workspace check passed on the build machine, with `cargo xtask gen`,
-  `api-guard` ("0 breaking, 658 additive" at the last) and `book-po --check`; the last ran 9,565 tests, all passed,
+  `api-guard` ("0 breaking, 658 additive" at the last) and `book-po --check`; the last ran 9,585 tests, all passed,
   5 skipped. Two gates' first runs failed only because a test passed its 120-second limit while other builds loaded
-  the machine; each passed whole on its rerun (FT-2595). On the candidate's tip, the whole check and the
-  deep run: [GATE].
+  the machine; each passed whole on its rerun (FT-2595).
+- **The deep run.** The first deep run with the eight builds together, on the PC, was red: the long command fuzz
+  failed at three seeds, and one window test passed the time limit of a test with nothing beside it. Two lanes found
+  the causes, each with its own review ([the checklist](checklist-rc.2.md), RC-02): two faults older than 0.4.0 (an
+  earth bond's wire alone at its pin stood in no wire list; a stepped box on the imported grid refused a side drag)
+  and two expectations of the fuzz that had not followed a decision. The faults are mended with tests; the fuzz's
+  laws were made exact and shown to catch faults planted on purpose; the slow test was cut into parts. On the code of
+  the candidate the whole check with the deep run then passed on the PC (9,588 tests; 5 of 5 deep tests) and the
+  whole check on the build machine (9,585 tests); the commit that writes this changes documents only.
 
 ## 3. What the candidate leaves open
 
@@ -71,7 +78,7 @@ terminal's supply. From the exit, as rows: the six wishes of the simulated users
 of a page, the plate's tags and hole measures, zoom in the print preview, the Order number column, cores by colour);
 faults older than their lanes that the reviews met (PLC cards after a move or a removal, an older project's cover,
 small faults of the window, English left in a Dutch window, the Replace card's list rows, Properties after an Undo of
-Change its cabinet…); what a build left for later (a strip's Renumber, a filter by accessory kind, a check of a plate
-outside its cabinet, first lines on the strips' and the cabinet's cards); two questions for a decision (a script that
-gives a part the window greys; Apply without a plan from the part dialog); and two of the build loop (the test limit
-under load, a guide page that pins a growing count).
+Change its cabinet…, two kinds of wire that no list holds); what a build left for later (a strip's Renumber, a
+filter by accessory kind, a check of a plate outside its cabinet, first lines on the strips' and the cabinet's
+cards); two questions for a decision (a script that gives a part the window greys; Apply without a plan from the
+part dialog); and two of the build loop (a gate beside other builds, a guide page that pins a growing count).
