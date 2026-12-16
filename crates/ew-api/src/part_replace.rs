@@ -748,6 +748,22 @@ impl Session {
                 .collect();
             let taken = if off { free.clone() } else { Vec::new() };
             let tag = |d: Id<Device>| ew_derive::short_tag(q, d);
+            // The devices that carry it, each once: a device may carry it twice.
+            let mut carriers: Vec<Id<Device>> = Vec::new();
+            for (d, _) in &uses {
+                if !carriers.contains(d) {
+                    carriers.push(*d);
+                }
+            }
+            // Where it is, said where a device carries it more than once: the device, or how many.
+            let on = match carriers.as_slice() {
+                [d] => crate::TextArg::Plain(tag(*d)),
+                _ => crate::TextArg::Text(crate::package::counted(
+                    key!("replace-added-devices"),
+                    carriers.len(),
+                )),
+            };
+            let all = uses.len().to_string();
             let line = match (uses.as_slice(), taken.len()) {
                 ([(d, _)], 0) => text!("replace-added-stays", number.clone(), tag(*d)),
                 ([(d, n)], _) => {
@@ -762,14 +778,22 @@ impl Session {
                         _ => text!("replace-added-off-many", number.clone(), list(words)),
                     }
                 }
-                (_, 0) => text!("replace-added-many-stays", number.clone(), uses.len().to_string()),
-                (_, k) if k == uses.len() => {
-                    text!("replace-added-many-off", number.clone(), uses.len().to_string())
+                (_, 0) if carriers.len() == uses.len() => {
+                    text!("replace-added-many-stays", number.clone(), all)
                 }
+                (_, k) if carriers.len() == uses.len() && k == uses.len() => {
+                    text!("replace-added-many-off", number.clone(), all)
+                }
+                (_, k) if carriers.len() == uses.len() => {
+                    text!("replace-added-many-some", number.clone(), all, k.to_string())
+                }
+                (_, 0) => text!("replace-added-all-stays", number.clone(), on, all),
+                (_, k) if k == uses.len() => text!("replace-added-all-off", number.clone(), on, all),
                 (_, k) => text!(
-                    "replace-added-many-some",
+                    "replace-added-all-some",
                     number.clone(),
-                    uses.len().to_string(),
+                    on,
+                    all,
                     k.to_string()
                 ),
             };
@@ -804,10 +828,17 @@ impl Session {
                     })
                 })
                 .collect();
-            if kept.len() > 1 {
+            // The other devices that keep it, each once.
+            let mut more: Vec<Id<Device>> = Vec::new();
+            for (d, _) in kept.iter().skip(1) {
+                if Some(*d) != kept.first().map(|(f, _)| *f) && !more.contains(d) {
+                    more.push(*d);
+                }
+            }
+            if !more.is_empty() {
                 held.push(crate::package::counted(
                     key!("replace-added-held-more"),
-                    kept.len() - 1,
+                    more.len(),
                 ));
             }
             rows.push(AddedRow {

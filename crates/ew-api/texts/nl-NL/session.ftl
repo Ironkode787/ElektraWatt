@@ -378,6 +378,13 @@ replace-added-function = { $p0 } { $p1 }
 replace-added-many-stays = { $p0 } op { $p1 } apparaten: blijft.
 replace-added-many-off = { $p0 } op { $p1 } apparaten: gaat eraf.
 replace-added-many-some = { $p0 } op { $p1 } apparaten: van { $p2 } van de { $p1 } gaat het eraf.
+replace-added-all-stays = { $p0 } op { $p1 }, { $p2 } in totaal: ze blijven.
+replace-added-all-off = { $p0 } op { $p1 }, { $p2 } in totaal: ze gaan eraf.
+replace-added-all-some = { $p0 } op { $p1 }, { $p2 } in totaal: { $p3 } van de { $p2 } gaan eraf.
+replace-added-devices = { $count ->
+        [one] 1 apparaat
+       *[many] { $n } apparaten
+    }
 replace-added-named = { $p0 } noemt het onder Hoort erbij.
 replace-added-unnamed = Het is met de hand toegevoegd, en ook { $p0 } noemt het niet: kijk of het past.
 replace-added-came-with = { $p0 } noemt het onder Hoort erbij, { $p1 } niet.

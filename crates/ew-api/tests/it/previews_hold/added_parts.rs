@@ -311,6 +311,51 @@ fn replace_in_this_project_takes_a_block_off_where_it_can() {
     verdict(vec![a]);
 }
 
+/// Replace part… on the third contactor, which carries the block twice, the first with its contact drawn: one row, which
+/// says the one device and the two blocks, the second taken off. The row said "on 2 devices".
+#[test]
+fn a_device_that_carries_a_block_twice_is_one_device() {
+    let (mut s, k, [aux, a, b]) = contactors(true);
+    common::run_cmd(
+        &mut s,
+        "part.assign",
+        json!({"devices": [k[2].to_string()], "part": aux.to_string()}),
+    );
+    let target = PartTarget::Devices {
+        devices: vec![k[2]],
+        mode: AssignMode::Replace { from: a, added: None },
+    };
+    let plan = s
+        .replace_plan(&target, &PartPick::Held(b), false, &BTreeMap::new())
+        .expect("a plan");
+    let [row] = plan.added.as_slice() else {
+        panic!("one row for the block: {:?}", plan.added)
+    };
+    let line = row.line.english();
+    assert_eq!(
+        (row.line.key(), row.uses.len(), row.taken.len()),
+        ("replace-added-all-some", 2, 1),
+        "{line}"
+    );
+    assert!(
+        line.ends_with(", 2 in all: 1 of 2 taken off.") && !line.contains("devices"),
+        "{line}"
+    );
+    assert_eq!(
+        row.held.iter().map(ew_api::Text::key).collect::<Vec<_>>(),
+        ["replace-added-held-drawn"],
+        "no other device keeps it"
+    );
+    verdict(vec![audit_replace_with(
+        &mut s,
+        "a device that carries the block twice",
+        &target,
+        &PartPick::Held(b),
+        false,
+        &BTreeMap::new(),
+    )]);
+}
+
 /// Choose part… on two contactors whose parts differ, the block on both: OWN-CON-A names it under Goes with it,
 /// OWN-CON-B does not (it was added by hand). Each device's box starts by its own part replaced, so two rows: the first
 /// ticked, the block taken off; the second clear, the block kept. One row ticked by the first device's part took the

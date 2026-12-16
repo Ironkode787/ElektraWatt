@@ -397,6 +397,13 @@ replace-added-function = { $p0 } { $p1 }
 replace-added-many-stays = { $p0 } on { $p1 } devices: stays.
 replace-added-many-off = { $p0 } on { $p1 } devices: taken off.
 replace-added-many-some = { $p0 } on { $p1 } devices: { $p2 } of { $p1 } taken off.
+replace-added-all-stays = { $p0 } on { $p1 }, { $p2 } in all: they stay.
+replace-added-all-off = { $p0 } on { $p1 }, { $p2 } in all: taken off.
+replace-added-all-some = { $p0 } on { $p1 }, { $p2 } in all: { $p3 } of { $p2 } taken off.
+replace-added-devices = { $count ->
+        [one] 1 device
+       *[many] { $n } devices
+    }
 replace-added-named = { $p0 } names it under Goes with it.
 replace-added-unnamed = It was added by hand, and { $p0 } does not name it either: check that it fits.
 replace-added-came-with = { $p0 } names it under Goes with it, { $p1 } does not.
