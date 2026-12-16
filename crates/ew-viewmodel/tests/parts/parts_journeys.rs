@@ -579,6 +579,79 @@ fn a_valve_with_its_coil_and_a_tube() {
     lacks_none(&tube, &[Feature::TubeFit]);
 }
 
+/// A cylinder of one's own (doc 11 §2.6 rules 1 and 4): Other pneumatic device drawn as a cylinder's symbol shows the
+/// Cylinder group as soon as its piece is chosen, by its function; its piston, rod, stroke and acting are kept through
+/// Save, placing it and opening the project again.
+#[test]
+fn a_cylinder_keeps_its_sizes_and_acting_through_save_place_and_open() {
+    let tmp = Tmp::new("journey-cylinder");
+    let mut s = project(&tmp);
+    done(&mut s, "parts.new", json!({}));
+    done(&mut s, "parts.new", json!({"start": "fluid"}));
+    fill(
+        &mut s,
+        &[
+            ("manufacturer", "Example"),
+            ("part_number", "CYL-40-160"),
+            ("+pieces", ""),
+            ("pieces[0].what", "ew.fn.cylinder-double-acting"),
+            ("pieces[0].pins", "A, B"),
+        ],
+    );
+    let sections = s
+        .parts_place()
+        .and_then(|p| p.sheet.as_ref())
+        .expect("the sheet")
+        .sheet
+        .sections();
+    assert!(
+        sections.contains(&ew_viewmodel::ew_api::part_fields::Group::Cylinder),
+        "{sections:?}"
+    );
+    fill(
+        &mut s,
+        &[
+            ("sections.fluid.cylinder.piston", "40"),
+            ("sections.fluid.cylinder.rod", "16"),
+            ("sections.fluid.cylinder.stroke", "160"),
+            ("sections.fluid.cylinder.acting", "double"),
+        ],
+    );
+    done(&mut s, "parts.save", json!({}));
+    // Placed on a pneumatic page, where its symbol is drawn.
+    done(&mut s, "parts.back", json!({}));
+    done(
+        &mut s,
+        "page.new",
+        json!({"folio": "201", "type": "fluid", "title": "Pneumatics"}),
+    );
+    done(&mut s, "tool.place", json!({}));
+    done(&mut s, "place.pick", json!({"part": "CYL-40-160"}));
+    let at = grid_point(&s, (10, 10));
+    cursor(&mut s, at);
+    done(&mut s, "canvas.activate", json!({}));
+    done(&mut s, "ui.dismiss", json!({}));
+    done(&mut s, "file.save", json!({}));
+    let (session, _) =
+        ew_viewmodel::ew_api::Session::open_read_only(&tmp.0.join("p.ew"), "test").expect("the saved project");
+    let q = session.query();
+    let parts = q.parts();
+    let (copy, part) = (parts.iter())
+        .find(|(_, c)| c.item.part_number.as_str() == "CYL-40-160")
+        .expect("the project holds the cylinder");
+    let placed = (q.devices().iter()).any(|(_, d)| d.parts.iter().any(|u| u.part.copy == copy));
+    assert!(placed, "a device of the cylinder");
+    let cylinder = (part.item.sections.fluid.as_ref())
+        .and_then(|f| f.cylinder.as_ref())
+        .expect("its cylinder data");
+    let mm = |n: i64| Some(ew_units::Nm(n * 1_000_000));
+    assert_eq!(
+        (cylinder.piston, cylinder.rod, cylinder.stroke),
+        (mm(40), mm(16), mm(160))
+    );
+    assert_eq!(serde_json::to_value(&cylinder.acting).ok(), Some(json!("double")));
+}
+
 /// A new part needs a maker and a part number, and one of a maker and a number that exists is refused in words that
 /// name it.
 #[test]

@@ -1052,6 +1052,38 @@ pub static PART_FIELDS: &[PartField] = &[
         Has::Fluid,
         NOT_READ,
     ),
+    // Cylinder: a pneumatic part's group, which the sheet shows where the part is a cylinder (doc 11 §2.6 rule 4).
+    size(
+        "sections.fluid.cylinder.piston",
+        key!("part-field-fluid-cylinder-piston"),
+        G::Cylinder,
+        Has::Fluid,
+        FLUID,
+    ),
+    // A rodless cylinder's rod is 0, so the rod is no size above zero.
+    f(
+        "sections.fluid.cylinder.rod",
+        key!("part-field-fluid-cylinder-rod"),
+        G::Cylinder,
+        Has::Fluid,
+        Field,
+        FLUID,
+    ),
+    size(
+        "sections.fluid.cylinder.stroke",
+        key!("part-field-fluid-cylinder-stroke"),
+        G::Cylinder,
+        Has::Fluid,
+        FLUID,
+    ),
+    f(
+        "sections.fluid.cylinder.acting",
+        key!("part-field-fluid-cylinder-acting"),
+        G::Cylinder,
+        Has::Fluid,
+        Field,
+        FLUID,
+    ),
     // Tube
     size(
         "sections.fluid.tube.od",

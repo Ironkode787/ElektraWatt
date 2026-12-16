@@ -3,8 +3,8 @@
   "id": "cce7adcc-587e-5c5e-940f-3e56ec33cc93",
   "library_id": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
   "item_id": "4ae9c93a-452e-5373-bdce-b8b24456bc2e",
-  "version": "0.1.4",
-  "sha256": "sha256:629682629ca885f16f6205fb9756ae4a27367d20c05df1b1f10ca613f89f123b",
+  "version": "0.1.5",
+  "sha256": "sha256:ed093b4918fe113e4a7391f2eea2a3f01f3cc601047823eefeb270d4dd34cdd8",
   "meta": {
     "key": "EW-GEN-VTM-1",
     "licence": "CC0-1.0",
@@ -50,6 +50,18 @@
       "positions": {"count": 4, "map": [{"solenoid": "14", "channel": "2p"}, {"solenoid": "12", "channel": "2p+1"}]}
     },
     "bus": {"ports": [{"interface": "DP", "bus": "profibus_dp", "role": "slave"}]},
-    "fluid": {"positions": 4}
+    "fluid": {
+      "ports": [
+        {"designation": "2", "position": 1, "push_in_od": 6000000},
+        {"designation": "4", "position": 1, "push_in_od": 6000000},
+        {"designation": "2", "position": 2, "push_in_od": 6000000},
+        {"designation": "4", "position": 2, "push_in_od": 6000000},
+        {"designation": "2", "position": 3, "push_in_od": 6000000},
+        {"designation": "4", "position": 3, "push_in_od": 6000000},
+        {"designation": "2", "position": 4, "push_in_od": 6000000},
+        {"designation": "4", "position": 4, "push_in_od": 6000000}
+      ],
+      "positions": 4
+    }
   }
 }

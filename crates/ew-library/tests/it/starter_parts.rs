@@ -27,7 +27,7 @@ use ew_library::{
 use ew_schema::{Kind, LibDocument, LibRef, PartKind};
 use serde_json::{Value, json};
 
-use crate::starter_parts_defs::{defs, mech_json};
+use crate::starter_parts_defs::{defs, mech_json, mm};
 
 const ZERO: &str = "sha256:0000000000000000000000000000000000000000000000000000000000000000";
 const NAME: &str = "ElektraWatt starter parts";
@@ -87,7 +87,10 @@ const VERSION: &str = "0.1.0";
 /// 0.25.0 since the 0.25 and 0.34 mm² ferrules and M16–M40 locknuts were added and EW-GEN-GLD-M16..M40 name their
 /// required locknut accessories.
 /// 0.25.1 since the end plates EW-GEN-EP-1 and EW-GEN-EP-2 say they are end plates (`accessory_kind`).
-const LIBRARY_VERSION: &str = "0.25.1";
+/// 0.26.0 since the cylinders, the valves, the valve terminals and the air-preparation parts carry the data the M5
+/// features read (their sizes, threads and nominal flows, [`fluid_data`]) and the 4 mm tube EW-GEN-TUB-4 and the push-in
+/// fittings by thread EW-GEN-FIT-M5-4, -G18-4, -G18-8, -G14-6, -G14-10 and the elbow EW-GEN-FIT-L-G18-6 were added.
+const LIBRARY_VERSION: &str = "0.26.0";
 /// The version of a part not in [`BUMPED`]: 0.1.1 since every part gained its Dutch description.
 const PART_VERSION: &str = "0.1.1";
 /// The parts whose content changed after 0.1.0, at their next patch version (the selector switch on a
@@ -299,6 +302,104 @@ fn bus_section(number: &str) -> Option<Value> {
     }
 }
 
+/// The data the M5 features read of part `number` (doc 11 §2.6 rules 1 to 8), merged into its fluid section: a
+/// cylinder's sizes and how it acts, its ports' threads, the nominal flow (l/min) of a valve at its working ports and of
+/// an air-preparation part at its outlet, and a valve terminal's push-in working ports at each of its positions.
+fn fluid_data(number: &str) -> Option<Value> {
+    // Each of `designations` with `thread` (none: a valve on a terminal, whose ports are the terminal's), and `flow` at
+    // those of `at`.
+    let ports = |designations: &[&str], thread: Option<&str>, flow: &str, at: &[&str]| {
+        let list: Vec<Value> = designations
+            .iter()
+            .map(|d| {
+                let mut p = json!({"designation": d});
+                if let Some(t) = thread {
+                    p["thread"] = json!(t);
+                }
+                if at.contains(d) {
+                    p["qn"] = json!(flow);
+                }
+                p
+            })
+            .collect();
+        json!(list)
+    };
+    let threads = |designations: &[&str], thread: &str| ports(designations, Some(thread), "", &[]);
+    let cylinder = |sizes: Option<(&str, &str, &str)>, acting: &str| {
+        let mut c = json!({"acting": acting});
+        if let Some((piston, rod, stroke)) = sizes {
+            c["piston"] = json!(mm(piston));
+            c["rod"] = json!(mm(rod));
+            c["stroke"] = json!(mm(stroke));
+        }
+        c
+    };
+    // A valve terminal's working ports 2 and 4, push-in 6 mm, at each of its `positions`.
+    let push_in = |positions: u16| {
+        let list: Vec<Value> = (1..=positions)
+            .flat_map(|p| ["2", "4"].map(|d| json!({"designation": d, "position": p, "push_in_od": mm("6")})))
+            .collect();
+        json!(list)
+    };
+    const VALVE_52: [&str; 5] = ["1", "2", "3", "4", "5"];
+    const VALVE_32: [&str; 3] = ["1", "2", "3"];
+    const WORKING: [&str; 2] = ["2", "4"];
+    const PREP: [&str; 2] = ["1", "2"];
+    Some(match number {
+        "EW-GEN-CYL-1" | "EW-GEN-CYL-3" | "EW-GEN-CYL-4" => json!({
+            "cylinder": cylinder(Some(("32", "12", "100")), "double"),
+            "ports": threads(&["A", "B"], "G1/8"),
+        }),
+        "EW-GEN-CYL-2" => json!({
+            "cylinder": cylinder(Some(("20", "8", "50")), "single"),
+            "ports": threads(&["A"], "G1/8"),
+        }),
+        // A rodless cylinder: rod diameter 0.
+        "EW-GEN-CYL-5" => json!({
+            "cylinder": cylinder(Some(("25", "0", "300")), "double"),
+            "ports": threads(&["A", "B"], "G1/8"),
+        }),
+        // A rotary drive and a gripper say how they act; their makers give their air per cycle, not a piston's travel.
+        "EW-GEN-ROT-1" => json!({"cylinder": cylinder(None, "double"), "ports": threads(&["A", "B"], "G1/8")}),
+        "EW-GEN-GRP-1" => json!({"cylinder": cylinder(None, "double"), "ports": threads(&["A", "B"], "M5")}),
+        "EW-GEN-VLV-1" | "EW-GEN-VLV-6" | "EW-GEN-VLV-11" | "EW-GEN-VLV-12" => {
+            json!({"ports": ports(&VALVE_52, Some("G1/8"), "700", &WORKING)})
+        }
+        "EW-GEN-VLV-7" | "EW-GEN-VLV-8" => json!({"ports": ports(&VALVE_52, Some("G1/8"), "600", &WORKING)}),
+        // The piloted valve's pilot port is M5.
+        "EW-GEN-VLV-14" => {
+            let mut list = ports(&VALVE_52, Some("G1/8"), "700", &WORKING);
+            list.as_array_mut()
+                .unwrap()
+                .push(json!({"designation": "14", "thread": "M5"}));
+            json!({ "ports": list })
+        }
+        "EW-GEN-VLV-2" | "EW-GEN-VLV-5" | "EW-GEN-VLV-9" | "EW-GEN-VLV-10" | "EW-GEN-VLV-13" => {
+            json!({"ports": ports(&VALVE_32, Some("G1/8"), "700", &WORKING)})
+        }
+        "EW-GEN-VLV-4" => json!({"ports": ports(&["1", "2"], Some("G1/8"), "700", &WORKING)}),
+        // A terminal's valves: the flow at their working ports, which are the terminal's.
+        "EW-GEN-VLV-3" => json!({"ports": ports(&WORKING, None, "400", &WORKING)}),
+        "EW-GEN-VLV-53" => json!({"ports": ports(&WORKING, None, "350", &WORKING)}),
+        "EW-GEN-VTM-1" | "EW-GEN-VTM-2" => json!({"ports": push_in(4)}),
+        "EW-GEN-VTP-1" => json!({"ports": push_in(8)}),
+        "EW-GEN-VTS-1" => json!({"ports": threads(&["1", "3", "5"], "G1/4")}),
+        // The flow and logic valves: their threads only.
+        "EW-GEN-CHK-1" | "EW-GEN-FCV-1" | "EW-GEN-THR-1" | "EW-GEN-SHV-1" | "EW-GEN-DPV-1" => {
+            json!({"ports": threads(&["1", "2"], "G1/8")})
+        }
+        "EW-GEN-QEV-1" => json!({"ports": threads(&VALVE_32, "G1/8")}),
+        // The air preparation: G1/4, the nominal flow at the outlet 2.
+        "EW-GEN-FIL-1" | "EW-GEN-FIL-2" | "EW-GEN-FIL-3" | "EW-GEN-REG-1" | "EW-GEN-REG-2" | "EW-GEN-LUB-1"
+        | "EW-GEN-FRL-1" | "EW-GEN-FRL-2" | "EW-GEN-SOV-1" | "EW-GEN-SSV-1" => {
+            json!({"ports": ports(&PREP, Some("G1/4"), "1500", &["2"])})
+        }
+        // The air supply's one port is its outlet.
+        "EW-GEN-AIR-1" => json!({"ports": ports(&["1"], Some("G1/4"), "1500", &["1"])}),
+        _ => return None,
+    })
+}
+
 /// The category of part `number` where it is not its main FnDef's. The contactor's main function is its coil, whose
 /// FnDef is filed under Relay; the part switches a load circuit, so it is filed under SwitchingPower, which IEC
 /// 81346-2 letters Q (QA in the 2019 classes). The valve terminal's main function is its overview box, whose
@@ -336,12 +437,18 @@ fn accessory_kind(number: &str) -> Option<&'static str> {
     number.starts_with("EW-GEN-EP-").then_some("end_plate")
 }
 
-/// The version of part `number`.
-fn part_version(number: &str) -> &'static str {
-    BUMPED
+/// The version of part `number`: one patch further where it carries the data the M5 features read ([`fluid_data`],
+/// 0.26.0).
+fn part_version(number: &str) -> String {
+    let v = BUMPED
         .iter()
         .find(|(n, _)| *n == number)
-        .map_or(PART_VERSION, |(_, v)| v)
+        .map_or(PART_VERSION, |(_, v)| v);
+    if fluid_data(number).is_none() {
+        return v.to_owned();
+    }
+    let (minor, patch) = v.rsplit_once('.').expect("a version");
+    format!("{minor}.{}", patch.parse::<u32>().expect("a patch") + 1)
 }
 /// The manufacturer of every generic part.
 const GENERIC: &str = "Generic";
@@ -488,6 +595,13 @@ fn parts() -> Vec<LibDocument> {
             }
             if let Some(bus) = bus_section(d.number) {
                 add_section(&mut v, "bus", bus);
+            }
+            // Beside what the fluid section holds (a valve's solenoids, a terminal's positions).
+            if let Some(Value::Object(data)) = fluid_data(d.number) {
+                if v["sections"].get("fluid").is_none() {
+                    add_section(&mut v, "fluid", json!({}));
+                }
+                v["sections"]["fluid"].as_object_mut().unwrap().extend(data);
             }
             if let Some(a) = accessories(d.number) {
                 v["accessories"] = a;
@@ -1069,7 +1183,7 @@ fn the_generic_cpu_has_its_dp_port() {
     }
 }
 
-/// The stand-alone valve EW-GEN-VLV-1 (0.3.1) declares solenoid 14 in its fluid section; the valve body is its main
+/// The stand-alone valve EW-GEN-VLV-1 (0.3.2) declares solenoid 14 in its fluid section; the valve body is its main
 /// function on the pattern's ports 1 to 5 (the former pattern CP "14" is gone), and its coil is the physical A1, A2 of
 /// its second function on `ew.fn.valve-coil`, so it has no internal coil.
 #[test]
@@ -1082,7 +1196,7 @@ fn the_stand_alone_valve_declares_its_solenoid_on_its_physical_coil() {
             _ => None,
         })
         .expect("the generic valve");
-    assert_eq!(valve.version, "0.3.1");
+    assert_eq!(valve.version, "0.3.2");
     let fluid = valve.item.sections.fluid.as_ref().expect("a fluid section");
     let solenoids: Vec<&str> = fluid.solenoids.iter().map(|s| s.as_str()).collect();
     assert_eq!(solenoids, ["14"]);

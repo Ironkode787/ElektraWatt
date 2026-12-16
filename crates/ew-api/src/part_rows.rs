@@ -299,15 +299,30 @@ fn set_at(v: &mut Value, path: &str, value: Value) {
 /// Whether a sheet's group shown on demand holds a value.
 type Holds = fn(&PartSheet) -> bool;
 
-/// The groups a sheet shows only on demand (doc 07 §5.4), each with whether it holds a value: the network ports and the
-/// PLC section, which a part shows where its start asked for them, where they hold a value or where the person added
-/// them from the contents list ([`PartSheet::groups_to_add`]).
-static ON_DEMAND: [(Group, Holds); 2] = [
+/// The groups a sheet shows only on demand (doc 07 §5.4), each with whether it holds a value: the network ports, the
+/// PLC section and a pneumatic part's cylinder data, which a part shows where its start asked for them, where they hold
+/// a value or where the person added them from the contents list ([`PartSheet::groups_to_add`]); the cylinder data
+/// also where the part is a cylinder ([`is_cylinder`]).
+static ON_DEMAND: [(Group, Holds); 3] = [
     (Group::Ports, |s| !s.bus.is_empty()),
     (Group::Plc, |s| {
         !s.plc.role.is_empty() || s.original.sections.plc.is_some()
     }),
+    (Group::Cylinder, is_cylinder),
 ];
+
+/// Whether the sheet's part is a cylinder (doc 11 §2.6 rule 4): it holds cylinder data, or it is listed under Cylinders
+/// by its own Listed under, else by its main function's, a starter function as a piece's is. Never by its number.
+fn is_cylinder(s: &PartSheet) -> bool {
+    let p = &s.read;
+    p.sections.fluid.as_ref().is_some_and(|f| f.cylinder.is_some())
+        || p.listed_under(|r| {
+            crate::output::starter_fndef_key(r.item.as_uuid())
+                .and_then(crate::output::starter_fndef_by_key)
+                .map(|d| d.item.category.clone())
+        })
+        .is_some_and(|c| c.0.as_str() == "CylinderFluid")
+}
 
 impl PartSheet {
     /// The pins' table of Connections follows the pins (doc 07 §5.4): one row per pin in the pins' order, named by it; a

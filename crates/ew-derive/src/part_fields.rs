@@ -53,6 +53,8 @@ pub enum Group {
     Gland,
     /// A valve's coil and ports.
     Valve,
+    /// A cylinder's sizes and how it is driven (doc 11 §2.6).
+    Cylinder,
     /// A tube's own data.
     Tube,
     /// What the part is in the PLC.
@@ -85,6 +87,7 @@ impl Group {
             Group::Marker => key!("part-group-marker"),
             Group::Gland => key!("part-group-gland"),
             Group::Valve => key!("part-group-valve"),
+            Group::Cylinder => key!("part-group-cylinder"),
             Group::Tube => key!("part-group-tube"),
             Group::Plc => key!("part-group-plc"),
             Group::Ports => key!("part-group-ports"),
@@ -111,6 +114,7 @@ impl Group {
             Group::Marker => "marker",
             Group::Gland => "gland",
             Group::Valve => "valve",
+            Group::Cylinder => "cylinder",
             Group::Tube => "tube",
             Group::Plc => "plc",
             Group::Ports => "ports",

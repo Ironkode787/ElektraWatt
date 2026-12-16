@@ -3,8 +3,8 @@
   "id": "206622f8-b689-5f80-a044-cb83221d176a",
   "library_id": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
   "item_id": "49ae7dac-6964-5215-a339-7aa5ed0314a4",
-  "version": "0.1.2",
-  "sha256": "sha256:a6c73a6852219e74b48253a1ce5d4ef352636f10729614f3e4e7e1cb06c58794",
+  "version": "0.1.3",
+  "sha256": "sha256:089292dd55c27dbafef180e6f81d44c5146096facb5e91024ff3d942d2e6f6f1",
   "meta": {"key": "EW-GEN-AIR-1", "licence": "CC0-1.0", "sources": ["ew.original"]},
   "manufacturer": {
     "library": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
@@ -28,5 +28,6 @@
       "main": true
     }
   ],
-  "mech": {"width": 40000000, "height": 120000000, "depth": 70000000, "mount_kind": "ts35x7_5"}
+  "mech": {"width": 40000000, "height": 120000000, "depth": 70000000, "mount_kind": "ts35x7_5"},
+  "sections": {"fluid": {"ports": [{"designation": "1", "thread": "G1/4", "qn": "1500"}]}}
 }

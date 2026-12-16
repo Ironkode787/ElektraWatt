@@ -3,8 +3,8 @@
   "id": "cf10eb91-a628-55fd-b856-7306ad5b1f1b",
   "library_id": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
   "item_id": "3b1cb5c1-bc43-573b-9708-65e83c4f59a7",
-  "version": "0.1.1",
-  "sha256": "sha256:faed25964de1176b3d977189abbfea5eb90687472189723794dc6ba19ad74335",
+  "version": "0.1.2",
+  "sha256": "sha256:7f5cbc810216f8d700c58894995191aab7a528773b7e5156c533b41260c12db4",
   "meta": {"key": "EW-GEN-CYL-1", "licence": "CC0-1.0", "sources": ["ew.original"]},
   "manufacturer": {
     "library": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
@@ -27,5 +27,11 @@
       },
       "main": true
     }
-  ]
+  ],
+  "sections": {
+    "fluid": {
+      "ports": [{"designation": "A", "thread": "G1/8"}, {"designation": "B", "thread": "G1/8"}],
+      "cylinder": {"piston": 32000000, "rod": 12000000, "stroke": 100000000, "acting": "double"}
+    }
+  }
 }

@@ -855,6 +855,72 @@
         }
       ]
     },
+    "CylinderActing": {
+      "description": "How a cylinder is driven (doc 11 §2.6): air one way and a spring back, or air both ways.",
+      "oneOf": [
+        {
+          "const": "single",
+          "description": "Single-acting.",
+          "type": "string"
+        },
+        {
+          "const": "double",
+          "description": "Double-acting.",
+          "type": "string"
+        }
+      ]
+    },
+    "CylinderData": {
+      "additionalProperties": true,
+      "description": "The data of a cylinder part (doc 11 §2.6), as its data sheet gives them; a rotary drive and a gripper give\n`acting` only, a rodless cylinder rod diameter 0.",
+      "properties": {
+        "acting": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CylinderActing"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Single- or double-acting."
+        },
+        "piston": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Nm"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The piston diameter."
+        },
+        "rod": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Nm"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The piston rod diameter; 0 for a rodless cylinder."
+        },
+        "stroke": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Nm"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The stroke."
+        }
+      },
+      "type": "object"
+    },
     "Date": {
       "description": "An authored date YYYY-MM-DD (doc 05 §3.2).",
       "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
@@ -1300,6 +1366,17 @@
             }
           ],
           "description": "The coil data of a solenoid valve (EW-FL-009)."
+        },
+        "cylinder": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CylinderData"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The data of a cylinder, a rotary drive or a gripper (doc 11 §2.6)."
         },
         "fitting": {
           "anyOf": [

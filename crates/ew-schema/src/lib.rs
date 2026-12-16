@@ -179,9 +179,9 @@ pub use page_item::{
     SurfaceLabelMode, SurfaceView, TextAlign, TextAnchor, Underlay, UnderlayFormat, WireMarker,
 };
 pub use part_sections::{
-    CableCore, CableSection, CoilData, DoorSpec, DuctSection, EnclosureSection, FerruleSection, FittingData,
-    FluidPortData, FluidSection, FluidTransform, GalleryData, GlandSection, MarkTarget, MarkerSection,
-    PartSections, PlateSection, RailSection, SolenoidPin, TubeData, WireSection,
+    CableCore, CableSection, CoilData, CylinderActing, CylinderData, DoorSpec, DuctSection, EnclosureSection,
+    FerruleSection, FittingData, FluidPortData, FluidSection, FluidTransform, GalleryData, GlandSection,
+    MarkTarget, MarkerSection, PartSections, PlateSection, RailSection, SolenoidPin, TubeData, WireSection,
 };
 pub use plc::{
     AddrSpec, Channel, ChannelKind, ChannelSpec, ChannelState, DeviceLink, DeviceLinkKind, Evaluation,

@@ -189,6 +189,9 @@ pub struct FluidSection {
     /// The data of a fitting part.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fitting: Option<FittingData>,
+    /// The data of a cylinder, a rotary drive or a gripper (doc 11 §2.6).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cylinder: Option<CylinderData>,
     /// How the part changes the medium it passes (doc 11 §5.3): a regulator or an ejector.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub transform: Option<FluidTransform>,
@@ -321,6 +324,45 @@ pub struct FittingData {
     /// Unknown members.
     #[serde(flatten, deserialize_with = "de_extra")]
     pub extra: Extra,
+}
+
+/// The data of a cylinder part (doc 11 §2.6), as its data sheet gives them; a rotary drive and a gripper give
+/// `acting` only, a rodless cylinder rod diameter 0.
+#[derive(Clone, PartialEq, Eq, Debug, Default, Serialize, Deserialize, JsonSchema)]
+pub struct CylinderData {
+    /// The piston diameter.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "Option<NmS>")]
+    pub piston: Option<Nm>,
+    /// The piston rod diameter; 0 for a rodless cylinder.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "Option<NmS>")]
+    pub rod: Option<Nm>,
+    /// The stroke.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "Option<NmS>")]
+    pub stroke: Option<Nm>,
+    /// Single- or double-acting.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub acting: Option<CylinderActing>,
+    /// Unknown members.
+    #[serde(flatten, deserialize_with = "de_extra")]
+    pub extra: Extra,
+}
+
+/// How a cylinder is driven (doc 11 §2.6): air one way and a spring back, or air both ways.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+#[serde(remote = "Self")]
+#[schemars(rename = "CylinderActing")]
+pub enum CylinderActing {
+    /// Single-acting.
+    Single,
+    /// Double-acting.
+    Double,
+    /// A value of a newer format, kept verbatim.
+    #[serde(skip)]
+    Unknown(Value),
 }
 
 /// How a part changes the medium that reaches one of its ports (doc 11 §5.3). The path itself is the FnDef's
@@ -518,4 +560,4 @@ pub struct CableCore {
     pub extra: Extra,
 }
 
-open_enum!(FluidTransform, MarkTarget);
+open_enum!(FluidTransform, MarkTarget, CylinderActing);

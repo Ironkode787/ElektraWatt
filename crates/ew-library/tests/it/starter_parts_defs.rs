@@ -14,7 +14,7 @@ fn q(value: &str, unit: &str) -> Value {
 }
 
 /// A length in millimetres as nanometres, exactly: `mm("5.2")` is `5200000`. At most six decimals.
-fn mm(text: &str) -> i64 {
+pub(crate) fn mm(text: &str) -> i64 {
     let (whole, frac) = text.split_once('.').unwrap_or((text, ""));
     assert!(frac.len() <= 6, "{text}: more than six decimals");
     let whole: i64 = whole.parse().unwrap_or_else(|_| panic!("{text}"));
@@ -1116,6 +1116,14 @@ pub(crate) fn defs() -> Vec<Def> {
         },
         // No tube part existed, so the Tube part choice offered valves. Three polyurethane tubes
         // (doc 11 §2.6 `fluid.tube`, sold by the metre) and two push-in fittings (`fluid.fitting`); no template.
+        // The 4 mm tube and the fittings by thread after the two were added for the threads the starter ports carry
+        // (doc 11 §2.6 rule 9).
+        tube(
+            "EW-GEN-TUB-4",
+            ["Tube PU 4 × 2.5 mm, blue", "Slang PU 4 × 2,5 mm, blauw"],
+            "4",
+            "2.5",
+        ),
         tube(
             "EW-GEN-TUB-6",
             ["Tube PU 6 × 4 mm, blue", "Slang PU 6 × 4 mm, blauw"],
@@ -1151,6 +1159,60 @@ pub(crate) fn defs() -> Vec<Def> {
             ],
             "G1/4",
             "8",
+        ),
+        fitting(
+            "EW-GEN-FIT-M5-4",
+            [
+                "Push-in fitting M5 for tube 4 mm",
+                "Insteekkoppeling M5 voor slang 4 mm",
+            ],
+            "M5",
+            "4",
+        ),
+        fitting(
+            "EW-GEN-FIT-G18-4",
+            [
+                "Push-in fitting G1/8 for tube 4 mm",
+                "Insteekkoppeling G1/8 voor slang 4 mm",
+            ],
+            "G1/8",
+            "4",
+        ),
+        fitting(
+            "EW-GEN-FIT-G18-8",
+            [
+                "Push-in fitting G1/8 for tube 8 mm",
+                "Insteekkoppeling G1/8 voor slang 8 mm",
+            ],
+            "G1/8",
+            "8",
+        ),
+        fitting(
+            "EW-GEN-FIT-G14-6",
+            [
+                "Push-in fitting G1/4 for tube 6 mm",
+                "Insteekkoppeling G1/4 voor slang 6 mm",
+            ],
+            "G1/4",
+            "6",
+        ),
+        fitting(
+            "EW-GEN-FIT-G14-10",
+            [
+                "Push-in fitting G1/4 for tube 10 mm",
+                "Insteekkoppeling G1/4 voor slang 10 mm",
+            ],
+            "G1/4",
+            "10",
+        ),
+        fitting(
+            "EW-GEN-FIT-L-G18-6",
+            [
+                "Push-in elbow fitting G1/8 for tube 6 mm",
+                "Haakse insteekkoppeling G1/8 voor slang 6 mm",
+            ],
+            "G1/8",
+            "6",
         ),
         // A tube that leaves the cabinet goes through its wall in a bulkhead fitting: an in-line fitting of two ports, in
         // a 12.5 mm hole of a side, the top or the bottom (its M12 thread), its nut 17 mm across in a front of 20 mm.
