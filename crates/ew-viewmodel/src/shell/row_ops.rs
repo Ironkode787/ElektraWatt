@@ -419,7 +419,11 @@ impl Frame {
         };
         // A card drawn over pages takes the pages it leaves holding nothing, which its card counts (doc 10 §3.6).
         let (delete, rows) = self.card_delete(targets);
-        let origin = crate::shell::CardOrigin::Bulk { rows, lead: None };
+        let origin = crate::shell::CardOrigin::Bulk {
+            rows,
+            lead: None,
+            made: None,
+        };
         self.preview_host_card_as(&delete, key!("reason-nav-delete"), origin)
     }
 }
