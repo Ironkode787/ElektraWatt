@@ -18,7 +18,9 @@ use crate::key;
 use crate::navigators::NavKind;
 use crate::shell::Frame;
 use crate::shell::bulk::{bool_text_param, uint_param};
-use crate::shell::creation::{SIGNS, aspect_sign, aspect_word, node_words, strip_sign, structure_node_options};
+use crate::shell::creation::{
+    SIGNS, aspect_sign, aspect_word, node_words, strip_sign, structure_node_options,
+};
 use crate::shell::forms::{FormDialog, FormField, NEW_LOCATION, new_location_field};
 use crate::shell::whole::{Area, run_handler};
 use crate::shell::{Dialog, Mode, Outcome, failed, gated, string_param};
