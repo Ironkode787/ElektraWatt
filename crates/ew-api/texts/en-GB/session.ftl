@@ -6,6 +6,7 @@
 # arguments, always strings. The source language and the fallback of every other.
 
 error-part-length = “{ $p0 }” is not a length: give millimetres, as 45 or 22.5.
+error-part-above-zero = The { $p0 } is a length larger than 0 mm, such as 32.
 error-part-hole-incomplete = Hole { $p0 } needs { $p1 }.
 part-hole-cell-x = its X
 part-hole-cell-y = its Y

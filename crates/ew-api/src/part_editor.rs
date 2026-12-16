@@ -1279,13 +1279,20 @@ impl Session {
                 .retain(|x| crate::part_cable::cable_field(&x.field).is_none());
             draft.messages.extend(found);
             // The outer diameter is a length in millimetres above zero.
-            if f.0 == "diameter"
-                && !text.trim().is_empty()
-                && crate::output::parse_mm(text).is_none_or(|n| n <= 0)
-            {
-                draft
-                    .messages
-                    .push(message(field, key!("error-part-length"), &[text.trim()]));
+            if f.0 == "diameter" && !text.trim().is_empty() {
+                match crate::output::parse_mm(text) {
+                    None => draft
+                        .messages
+                        .push(message(field, key!("error-part-length"), &[text.trim()])),
+                    Some(n) if n <= 0 => {
+                        let declared = ew_derive::part_fields::field("sections.cable.outer_diameter")
+                            .expect("the cable's outer diameter is declared");
+                        draft
+                            .messages
+                            .push(crate::part_rows::not_above_zero(field, declared));
+                    }
+                    Some(_) => {}
+                }
             }
             return match draft.message(field) {
                 Some(m) => Err(PartDraftError::Field(m.clone())),

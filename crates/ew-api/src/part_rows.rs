@@ -1079,13 +1079,19 @@ impl Session {
             return Ok(serde_json::to_value(r).expect("a reference has a JSON form"));
         }
         // A length is millimetres as the layout's fields take them (`6,2`, `22.5`), at least zero, above zero where the
-        // row asks it; anything else is no length.
+        // row asks it, which a length of 0 or less is told in words of its own; anything else is no length.
         if matches!(ty.inner(), FieldType::Nm) {
-            return crate::output::parse_mm(t)
+            let no_length = || message(field, key!("error-part-length"), &[typed]);
+            let n = crate::output::parse_mm(t)
                 .and_then(|n| i64::try_from(n).ok())
-                .filter(|n| *n > 0 || (!positive && *n == 0))
-                .map(Value::from)
-                .ok_or_else(|| message(field, key!("error-part-length"), &[typed]));
+                .ok_or_else(no_length)?;
+            if n > 0 || (!positive && n == 0) {
+                return Ok(Value::from(n));
+            }
+            return Err(match ew_derive::part_fields::field(field).filter(|_| positive) {
+                Some(f) => not_above_zero(field, f),
+                None => no_length(),
+            });
         }
         let member = field.rsplit('.').next().unwrap_or(field);
         // The grid's own words, in the window's language.
@@ -1320,6 +1326,15 @@ fn table_changed(d: &DraftTable) -> bool {
 /// Whether the declared field `path` (a list's item member as `[]`) is a length that must be above zero.
 fn above_zero(path: &str) -> bool {
     ew_derive::part_fields::field(path).is_some_and(|f| f.limit == Limit::AboveZero)
+}
+
+/// The refusal at `at` of a length of 0 or less typed for field `f`, which is above zero: it is a length, too small,
+/// said with the field's word ("The piston diameter is a length larger than 0 mm, such as 32.").
+pub(crate) fn not_above_zero(at: &str, f: &PartField) -> DraftMessage {
+    said(
+        at,
+        text!("error-part-above-zero", ew_derive::part_fields::word_in(f.word)),
+    )
 }
 
 #[cfg(test)]

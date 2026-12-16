@@ -87,9 +87,9 @@ const VERSION: &str = "0.1.0";
 /// 0.25.0 since the 0.25 and 0.34 mm² ferrules and M16–M40 locknuts were added and EW-GEN-GLD-M16..M40 name their
 /// required locknut accessories.
 /// 0.25.1 since the end plates EW-GEN-EP-1 and EW-GEN-EP-2 say they are end plates (`accessory_kind`).
-/// 0.26.0 since the cylinders, the valves, the valve terminals and the air-preparation parts carry the data the M5
-/// features read (their sizes, threads and nominal flows, [`fluid_data`]) and the 4 mm tube EW-GEN-TUB-4 and the push-in
-/// fittings by thread EW-GEN-FIT-M5-4, -G18-4, -G18-8, -G14-6, -G14-10 and the elbow EW-GEN-FIT-L-G18-6 were added.
+/// 0.26.0 since the cylinders, the valves, the valve terminals and the air-preparation parts carry their pneumatic data
+/// (their sizes, threads and nominal flows, [`fluid_data`]) and the 4 mm tube EW-GEN-TUB-4 and the push-in fittings by
+/// thread EW-GEN-FIT-M5-4, -G18-4, -G18-8, -G14-6, -G14-10 and the elbow EW-GEN-FIT-L-G18-6 were added.
 const LIBRARY_VERSION: &str = "0.26.0";
 /// The version of a part not in [`BUMPED`]: 0.1.1 since every part gained its Dutch description.
 const PART_VERSION: &str = "0.1.1";
@@ -339,7 +339,7 @@ fn bus_section(number: &str) -> Option<Value> {
     }
 }
 
-/// The data the M5 features read of part `number` (doc 11 §2.6 rules 1 to 8), merged into its fluid section: a
+/// The pneumatic data of part `number` (doc 11 §2.6 rules 1 to 8), merged into its fluid section: a
 /// cylinder's sizes and how it acts, its ports' threads, the nominal flow (l/min) of a valve at its working ports and of
 /// an air-preparation part at its outlet, and a valve terminal's push-in working ports at each of its positions.
 fn fluid_data(number: &str) -> Option<Value> {

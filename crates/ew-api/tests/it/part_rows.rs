@@ -92,7 +92,7 @@ fn a_terminals_sections_rows_and_tables_are_read_checked_and_saved() {
     let mut new = s.new_part_draft().expect("a new part");
     assert_eq!(
         field_key(s.set_draft_field(&mut new, "mech.width", "0")),
-        "error-part-length"
+        "error-part-above-zero"
     );
     assert_eq!(
         field_key(s.set_draft_field(&mut d, &format!("accessories[{plate}].part"), "NO-SUCH-PART")),
@@ -894,6 +894,46 @@ fn a_field_says_its_unit_and_reads_a_value_typed_with_it() {
 /// Listed under is the person's (doc 07 §5.4): a part saved with it empty, drawn as pieces or as a box with its pins,
 /// is listed under nothing of its own; Listed under proposes its main function's category while it is empty, and the
 /// part dialog's category still finds the part there. What he types is what Save writes.
+/// A size that must be above zero (doc 11 §2.6 rule 2) is told so in words of its own that name the field where 0 or
+/// less is typed, in either language: a cylinder's piston and stroke, a cable's outer diameter. A text that is no length
+/// is still no length, and a rodless cylinder's rod of 0 is a size.
+#[test]
+fn a_size_of_zero_or_less_is_told_it_is_a_length_larger_than_zero() {
+    let s = common::new_project(7);
+    let said = |r: Result<(), PartDraftError>| match r {
+        Err(PartDraftError::Field(m)) => {
+            ["en-GB", "nl-NL"].map(|l| ew_api::catalogue().text_or_english(&m.text, l))
+        }
+        other => panic!("{other:?}"),
+    };
+    let mut d = s
+        .start_sheet(ew_api::parts::start_named("fluid").expect("fluid"))
+        .expect("a sheet");
+    assert_eq!(
+        said(s.set_draft_field(&mut d, "sections.fluid.cylinder.piston", "0")),
+        [
+            "The piston diameter is a length larger than 0 mm, such as 32.",
+            "De zuigerdiameter is een lengte groter dan 0 mm, zoals 32.",
+        ]
+    );
+    assert_eq!(
+        said(s.set_draft_field(&mut d, "sections.fluid.cylinder.stroke", "-50"))[0],
+        "The stroke is a length larger than 0 mm, such as 32."
+    );
+    assert_eq!(
+        field_key(s.set_draft_field(&mut d, "sections.fluid.cylinder.piston", "wide")),
+        "error-part-length"
+    );
+    s.set_draft_field(&mut d, "sections.fluid.cylinder.rod", "0")
+        .expect("a rodless cylinder's rod");
+    let mut cable = s.new_part_draft().expect("a new part");
+    s.set_draft_field(&mut cable, "kind", "cable").expect("a cable");
+    assert_eq!(
+        said(s.set_draft_field(&mut cable, "cable.diameter", "0"))[0],
+        "The outer diameter is a length larger than 0 mm, such as 32."
+    );
+}
+
 #[test]
 fn listed_under_is_written_only_as_the_person_names_it() {
     use ew_api::PartOfferQuery;
