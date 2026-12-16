@@ -551,7 +551,7 @@ fn a_project_saved_before_the_member_gives_its_starter_end_plate_its_kind() {
     let doc = ew_schema::LibDocument::Part((**copy).clone());
     assert_eq!(
         ew_format::library_copy_hash(&doc).map(ew_schema::Sha256),
-        Some(copy.sha256.clone())
+        Some(copy.sha256)
     );
     let choices = s.accessory_part_choices("end_plate");
     assert_eq!(
