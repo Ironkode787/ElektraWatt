@@ -738,7 +738,10 @@ recently used parts are scopes beside All, In this project and My parts.
    stands past the end of rail 3"). These lines are the layout check's own findings on the preview the command makes
    (EW-LAY-006 and EW-LAY-010: those it has after the change and not before), so they are what the next check
    reports, however the thing stands; a finding neither sentence fits names its thing ("The check then reports
-   +CAB-X1031") unless a line already names it. Nothing new is moved for them.
+   +CAB-X1031") unless a line already names it. Nothing new is moved for them. Nor does the line say that nothing
+   moves where the devices keep their places but their pins stand elsewhere on them (a terminal's levels share its
+   width, a deeper part raises them), which leaves the ways laid to those pins stale: it says that ("Nothing moves
+   along the rail; the pins of -X1021:8 stand elsewhere, as the part places them").
    A part that mounts another way (a part for a
    cut-out where a rail part stood) leaves its place and waits in Unplaced devices, and the line says where it
    goes. On a plate or in a door the part keeps its corner, and an overlap is named with its neighbour before it is

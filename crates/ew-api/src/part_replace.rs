@@ -11,7 +11,9 @@ use std::collections::BTreeSet;
 
 use ew_commands::commands::{AssignPart, OnRail};
 use ew_commands::normalise::LEVEL_NOTICE;
-use ew_derive::layout::{CabinetWire, Quarter, RailOccupancy, RouteStatus, cabinet_wires, route_status};
+use ew_derive::layout::{
+    CabinetWire, PinSpots, Quarter, RailOccupancy, RouteStatus, cabinet_wires, route_status,
+};
 use ew_ids::Id;
 use ew_schema::{CarrierRef, Connection, Device, Enclosure, Kind, LayoutSpace, MountingSurface, Placement};
 
@@ -83,7 +85,8 @@ pub struct ReplacePlan {
     /// The devices whose placement leaves its rail or its face, in placement order.
     pub leaving: Vec<Id<Device>>,
     /// What happens on the layout, one sentence each, worded from [`ReplacePlan::moves`] and
-    /// [`ReplacePlan::leaving`]: what moves by how much, what leaves its rail, a face's placement that keeps its corner.
+    /// [`ReplacePlan::leaving`]: what moves by how much, what leaves its rail, a face's placement that keeps its corner;
+    /// where none of those, whose pins stand elsewhere on them, else that nothing moves.
     pub layout: Vec<crate::Text>,
     /// Where the rail cannot make room, by how much the part is wider and why, one sentence per device: what the rail
     /// has free after it, or the locked item in the way (the command's own notice); then each overlap and each thing
@@ -582,7 +585,8 @@ type LayoutChanges = (
 /// its rail or its face; those in words, the distance the largest of the moves named,
 /// with a placement on a face itself (a door, a side) that keeps its place said by the face; and where the rail cannot
 /// make room (the command's own notices) or the change leaves an overlap or a thing past its rail's end
-/// ([`layout_faults`]), when it is never "nothing moves". A terminal stands on the plate through its
+/// ([`layout_faults`]), when it is never "nothing moves"; nor is it where nothing else is said but the devices' pins
+/// stand elsewhere on them ([`pins_elsewhere`]), which it then says. A terminal stands on the plate through its
 /// strip: the placement of its strip is its place, so the others on that rail are those it moves.
 fn layout_changes(
     before: &ew_derive::Q,
@@ -679,11 +683,49 @@ fn layout_changes(
         .collect();
     rail.extend(layout_faults(before, after, &homes));
     // Where the rail cannot make room, or a thing that grew where it stands overlaps another or passes its rail's
-    // end: never "nothing moves".
+    // end: never "nothing moves". Nor where a device keeps its place but its pins stand elsewhere on it (its levels
+    // share its width, a deeper part raises them), which leaves the ways laid to them stale.
     if out.is_empty() && rail.is_empty() {
-        out.push(text!("replace-layout-same"));
+        let placements: Vec<Id<Placement>> = (was.iter())
+            .filter(|(_, p)| at_home(p.device))
+            .map(|(id, _)| id)
+            .collect();
+        let pins = pins_elsewhere(before, after, &placements, devices);
+        out.push(if pins.is_empty() {
+            text!("replace-layout-same")
+        } else {
+            text!("replace-pins-elsewhere", pins.join(", "))
+        });
     }
     (moved, leaving, out, rail)
+}
+
+/// The tags of the `devices` whose pins on the `placements` stand elsewhere or at another height after the change
+/// ([`PinSpots`]), in placement and pin order, each once.
+fn pins_elsewhere(
+    before: &ew_derive::Q,
+    after: &ew_derive::Q,
+    placements: &[Id<Placement>],
+    devices: &[ew_ids::Uuid],
+) -> Vec<String> {
+    let mut tags: Vec<String> = Vec::new();
+    for id in placements {
+        let (was, now) = (before.get::<PinSpots>(*id), after.get::<PinSpots>(*id));
+        let (Some(was), Some(now)) = (&*was, &*now) else {
+            continue;
+        };
+        for pin in &was.spots {
+            let elsewhere = now.spot(pin.cp).is_some_and(|n| (n.at, n.h) != (pin.at, pin.h));
+            let device = (before.functions().get(pin.cp.0)).and_then(|f| f.device);
+            if let Some(d) = device.filter(|d| elsewhere && devices.contains(&d.as_uuid())) {
+                let tag = ew_derive::short_tag(before, d);
+                if !tags.contains(&tag) {
+                    tags.push(tag);
+                }
+            }
+        }
+    }
+    tags
 }
 
 /// The overlaps and the things past their rail's end that the change leaves: the findings of the layout check's rules

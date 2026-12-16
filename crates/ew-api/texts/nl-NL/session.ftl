@@ -338,6 +338,7 @@ replace-leaves-rail = { $p0 } verlaat zijn rail: het wacht bij de ongeplaatste a
 replace-keeps-face = { $p0 } blijft op zijn plaats op { $p1 }.
 replace-leaves-face = { $p0 } verlaat { $p1 }: het wacht bij de ongeplaatste apparaten.
 replace-layout-same = Op de layout verschuift niets.
+replace-pins-elsewhere = Op de rail verschuift niets; de aansluitingen van { $p0 } staan elders, zoals het artikel ze plaatst.
 replace-overlaps = { $p0 } overlapt { $p1 }.
 replace-bracket-overlaps = Een eindsteun van { $p0 } overlapt { $p1 }.
 replace-past-end = { $p0 } komt voorbij het einde van { $p1 } te staan.

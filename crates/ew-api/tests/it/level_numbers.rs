@@ -8,6 +8,8 @@
 //!   it, whose levels keep the terminal's own number (-X1:5 twice).
 //! - `a_terminal_whose_part_gains_levels_has_them_numbered_on_and_its_neighbours_keep_theirs`: the program numbers
 //!   them itself when a terminal's part is replaced by one of three levels, as Replace's What follows says first.
+//! - `a_terminal_whose_levels_move_its_pins_says_so_not_that_nothing_moves`: the same part on the same width moves
+//!   the terminal's pins, not the terminal.
 //! - `fewer_levels_free_their_numbers_and_a_wired_level_refuses_naming_its_wire`: back to a part of one level.
 
 use crate::common::{self, run_cmd};
@@ -82,17 +84,17 @@ fn the_diagram_a_wire_end_and_the_table_agree_on_a_levels_number() {
     }
 }
 
-/// A terminal part of one's own of `levels` levels, numbered `number`, held by the project; its copy.
-fn own_terminal(s: &mut Session, number: &str, levels: &str) -> Uuid {
+/// A terminal part of one's own numbered `number`, with the fields `fields` (its levels, its sizes), held by the
+/// project; its copy.
+fn own_terminal(s: &mut Session, number: &str, fields: &[(&str, &str)]) -> Uuid {
     let mut d = s
         .start_sheet(ew_api::parts::start_named("terminal").expect("a start"))
         .expect("a sheet");
     d.to_library = false;
-    for (f, v) in [
-        ("manufacturer", "Example"),
-        ("part_number", number),
-        ("levels", levels),
-    ] {
+    for &(f, v) in [("manufacturer", "Example"), ("part_number", number)]
+        .iter()
+        .chain(fields)
+    {
         s.set_draft_field(&mut d, f, v).expect(f);
     }
     let made = s.new_part_command(&d).expect("saved");
@@ -189,7 +191,7 @@ fn wire(s: &Session, end: &str) -> Vec<String> {
 #[test]
 fn a_terminal_whose_part_gains_levels_has_them_numbered_on_and_its_neighbours_keep_theirs() {
     let mut s = common::sample();
-    let three = own_terminal(&mut s, "EX-TB-3L", "3");
+    let three = own_terminal(&mut s, "EX-TB-3L", &[("levels", "3")]);
     let neighbour = wire(&s, "-X1021:5");
     let follows = replace(&mut s, "-X1021:4", three).expect("replaced");
     assert!(
@@ -211,6 +213,46 @@ fn a_terminal_whose_part_gains_levels_has_them_numbered_on_and_its_neighbours_ke
         wire(&s, "-X1021:5"),
         neighbour,
         "the neighbour keeps its number and its wire"
+    );
+}
+
+/// -X1021:8 of the sample takes a part of three levels of its own part's sizes: it keeps its place and nothing moves
+/// along the rail, but its levels share its width, so its pins stand elsewhere and the ways laid to them no longer
+/// hold. Replace's What follows says where the pins went beside those ways; it said "Nothing on the layout moves".
+#[test]
+fn a_terminal_whose_levels_move_its_pins_says_so_not_that_nothing_moves() {
+    let mut s = common::sample();
+    let sizes = [
+        ("mech.width", "5.2"),
+        ("mech.height", "45"),
+        ("mech.depth", "40"),
+    ];
+    let three = own_terminal(&mut s, "EX-TB-3L", &[&[("levels", "3")], &sizes[..]].concat());
+    let device = s.resolve_reference("tag:-X1021:8").expect("the terminal");
+    let from = {
+        let q = s.query();
+        let d = q.devices().get(Id::from_uuid(device)).expect("the terminal");
+        d.own_part().expect("its part").part.copy.as_uuid()
+    };
+    let target = PartTarget::Devices {
+        devices: vec![device],
+        mode: AssignMode::Replace { from, added: None },
+    };
+    let plan = s
+        .replace_plan(&target, &PartPick::Held(three), false)
+        .expect("a plan");
+    let layout: Vec<String> = plan.layout.iter().map(ew_api::Text::english).collect();
+    assert!(plan.moves.is_empty(), "nothing moves along the rail: {:?}", plan.moves);
+    assert!(!plan.stale.is_empty(), "the ways to its pins no longer hold: {layout:?}");
+    assert!(
+        plan.layout.iter().all(|t| t.key() != "replace-layout-same"),
+        "{layout:?}"
+    );
+    assert!(
+        layout
+            .iter()
+            .any(|l| l.contains("pins of -X1021:8 stand elsewhere")),
+        "{layout:?}"
     );
 }
 
@@ -236,7 +278,7 @@ fn level_cp(s: &Session, tag: &str, level: u8) -> (Uuid, u16) {
 fn fewer_levels_free_their_numbers_and_a_wired_level_refuses_naming_its_wire() {
     let mut s = common::sample();
     let one = copy_numbered(&s, "EW-GEN-TRM-1");
-    let three = own_terminal(&mut s, "EX-TB-3L", "3");
+    let three = own_terminal(&mut s, "EX-TB-3L", &[("levels", "3")]);
     replace(&mut s, "-X1021:4", three).expect("three levels");
     let (f, idx) = level_cp(&s, "-X1021:4", 2);
     let (g, jdx) = level_cp(&s, "-X1021:4", 1);
@@ -335,7 +377,7 @@ fn a_block_whose_levels_share_its_number_keeps_it_on_open_and_after_an_edit_else
             .0
     };
     let mut s = open();
-    let two = own_terminal(&mut s, "EX-TB-2L", "2");
+    let two = own_terminal(&mut s, "EX-TB-2L", &[("levels", "2")]);
     for tag in ["-X1021:4", "-X1041:1"] {
         replace(&mut s, tag, two).expect("two levels");
         let id = s.resolve_reference(&format!("tag:{tag}")).expect("the terminal");
@@ -384,7 +426,7 @@ fn a_block_whose_levels_share_its_number_keeps_it_on_open_and_after_an_edit_else
 #[test]
 fn several_terminals_of_one_command_are_numbered_in_the_strip_s_order() {
     let mut s = common::sample();
-    let two = own_terminal(&mut s, "EX-TB-2L", "2");
+    let two = own_terminal(&mut s, "EX-TB-2L", &[("levels", "2")]);
     let id = |s: &Session, n: &str| {
         s.resolve_reference(&format!("tag:-X1021:{n}"))
             .expect("a terminal")

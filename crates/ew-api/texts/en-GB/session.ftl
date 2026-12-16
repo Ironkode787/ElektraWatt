@@ -357,6 +357,7 @@ replace-leaves-rail = { $p0 } leaves its rail: it waits among the unplaced devic
 replace-keeps-face = { $p0 } keeps its place on { $p1 }.
 replace-leaves-face = { $p0 } leaves { $p1 }: it waits among the unplaced devices.
 replace-layout-same = Nothing on the layout moves.
+replace-pins-elsewhere = Nothing moves along the rail; the pins of { $p0 } stand elsewhere, as the part places them.
 replace-overlaps = { $p0 } overlaps { $p1 }.
 replace-bracket-overlaps = An end bracket of { $p0 } overlaps { $p1 }.
 replace-past-end = { $p0 } stands past the end of { $p1 }.
