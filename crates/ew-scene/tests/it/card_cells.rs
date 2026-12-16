@@ -99,7 +99,13 @@ fn a_card_in_one_row_prints_its_channels_level_in_cells() {
     let r = runs(&v);
     let x0 = g(20);
     // The page draws the box at the grid's own numbers (`g` rounds down, the grid to the nearest; doc 06a §2.1).
-    let drawn = |k: i64| ew_units::Grid::new(7_937_500, 3).ok().and_then(|q| q.at(k)).expect("a grid position").0;
+    let drawn = |k: i64| {
+        ew_units::Grid::new(7_937_500, 3)
+            .ok()
+            .and_then(|q| q.at(k))
+            .expect("a grid position")
+            .0
+    };
     let (top, bottom) = (drawn(20), drawn(26));
     for (k, (line, function)) in [
         ("0 Q0.0", Some("Pump on")),
