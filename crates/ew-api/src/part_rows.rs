@@ -1329,7 +1329,7 @@ fn above_zero(path: &str) -> bool {
 }
 
 /// The refusal at `at` of a length of 0 or less typed for field `f`, which is above zero: it is a length, too small,
-/// said with the field's word ("The piston diameter is a length larger than 0 mm, such as 32.").
+/// said with the field's word ("For piston diameter, give a length larger than 0 mm, such as 32.").
 pub(crate) fn not_above_zero(at: &str, f: &PartField) -> DraftMessage {
     said(
         at,

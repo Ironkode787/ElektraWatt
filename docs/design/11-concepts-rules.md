@@ -398,9 +398,9 @@ needs it passes the part by. Nothing is read from a description, a type code or 
    | `acting` | `single`, `double` | Mode of operation / Werking: Single-acting, Double-acting / Enkelwerkend, Dubbelwerkend | Mode of operation: single-acting, double-acting / Werking: enkelwerkend, dubbelwerkend |
 
    A piston diameter and a stroke are above zero; a rod diameter is zero or more. Parts refuses 0 or less typed for
-   a size that is above zero at its field, in words of its own that name the field: "The piston diameter is a length
-   larger than 0 mm, such as 32." ("De zuigerdiameter is een lengte groter dan 0 mm, zoals 32."); a text that is no
-   length is "not a length". A value of `acting` of a newer format is kept as it was written.
+   a size that is above zero at its field, in words of its own that name the field: "For piston diameter, give a
+   length larger than 0 mm, such as 32." ("Geef bij zuigerdiameter een lengte groter dan 0 mm, zoals 32."); a text
+   that is no length is "not a length". A value of `acting` of a newer format is kept as it was written.
 2. **A single-acting cylinder** gives its piston, its rod and its stroke as a double-acting one does; the spring
    returns it, so only its advancing stroke takes air. **A rodless cylinder** gives rod diameter 0: the same area
    both ways. A through-rod cylinder is not described.

@@ -7,7 +7,7 @@
 # caps, identifiers and units are not translated.
 
 error-part-length = “{ $p0 }” is geen lengte: geef millimeters, zoals 45 of 22,5.
-error-part-above-zero = De { $p0 } is een lengte groter dan 0 mm, zoals 32.
+error-part-above-zero = Geef bij { $p0 } een lengte groter dan 0 mm, zoals 32.
 error-part-hole-incomplete = Gat { $p0 } heeft { $p1 } nodig.
 part-hole-cell-x = zijn X
 part-hole-cell-y = zijn Y

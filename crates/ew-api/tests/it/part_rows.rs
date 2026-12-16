@@ -912,13 +912,13 @@ fn a_size_of_zero_or_less_is_told_it_is_a_length_larger_than_zero() {
     assert_eq!(
         said(s.set_draft_field(&mut d, "sections.fluid.cylinder.piston", "0")),
         [
-            "The piston diameter is a length larger than 0 mm, such as 32.",
-            "De zuigerdiameter is een lengte groter dan 0 mm, zoals 32.",
+            "For piston diameter, give a length larger than 0 mm, such as 32.",
+            "Geef bij zuigerdiameter een lengte groter dan 0 mm, zoals 32.",
         ]
     );
     assert_eq!(
         said(s.set_draft_field(&mut d, "sections.fluid.cylinder.stroke", "-50"))[0],
-        "The stroke is a length larger than 0 mm, such as 32."
+        "For stroke, give a length larger than 0 mm, such as 32."
     );
     assert_eq!(
         field_key(s.set_draft_field(&mut d, "sections.fluid.cylinder.piston", "wide")),
@@ -930,7 +930,7 @@ fn a_size_of_zero_or_less_is_told_it_is_a_length_larger_than_zero() {
     s.set_draft_field(&mut cable, "kind", "cable").expect("a cable");
     assert_eq!(
         said(s.set_draft_field(&mut cable, "cable.diameter", "0"))[0],
-        "The outer diameter is a length larger than 0 mm, such as 32."
+        "For outer diameter, give a length larger than 0 mm, such as 32."
     );
 }
 
