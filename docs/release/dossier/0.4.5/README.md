@@ -8,7 +8,7 @@ SPDX-License-Identifier: CC-BY-4.0
 The record of the sixth release: its candidates, each candidate's filled checklist and the go. It is kept at an
 early alpha's size. The procedure is [the release procedure](../../README.md); the release notes are
 [`docs/release-notes/0.4.5.md`](../../../release-notes/0.4.5.md); what the release holds and how each part was
-shown is the log of [`docs/plan/m4.5.md`](../../../plan/m4.5.md). People are named by their role only.
+shown is the log of [`docs/plan/m4.5.md`](https://github.com/Ironkode787/ElektraWatt/blob/992989e2fda6651b7c7280a17c89f0557702bcb8/docs/plan/m4.5.md). People are named by their role only.
 
 0.4.5 is the release of M4.5: fixes and hygiene after 0.4.0, no feature. Two audits written as tests (a part is
 saved and placed as it was typed; a preview says what its command then does), the open rows a person meets at the

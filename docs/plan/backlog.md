@@ -7,7 +7,7 @@ and the work breakdown's Appendix B).
 ## What a person meets, and the placer
 
 Rows from the owner's tests, the first production job and the persona runs on 0.3.0 and 0.3.5. Each sub-heading
-holds rows that share a cause or the files they touch. What the owner's own use of 0.4.0 finds is
+holds rows that share a cause or the files they touch. What the owner's own use of 0.4.5 finds is
 added here.
 
 ### What a person at the window meets
@@ -100,8 +100,8 @@ behaviour only where it says so):
 ## What 0.4.0 left
 
 Rows from the builds, the reviews and the persona runs of 0.4.0, from the schematic to the built cabinet
-([ROADMAP.md](../../ROADMAP.md)). [m4.5.md](m4.5.md), step 3, says which of them M4.5 takes; a row a person meets at
-the window goes before a row of the code.
+([ROADMAP.md](../../ROADMAP.md)). Which milestone takes each is not decided; a row a person meets at the window
+goes before a row of the code.
 
 - FT-1905 `ew-model, ew-checks, ew-scene`: Three things a draughtsman's drawing shows and the model cannot hold: a wire that arrives at a pin and bends into the next one by a slanted corner (EW-CORE-068 allows a shared beginning only at a right angle); a text that reads downward (the program turns it to read upward); a length that is "about". Each is a format change; the first production job did without them (owner, 2026-11-20).
 - FT-2355 `ew-derive, content`: The bus cable's cores name the port, not the plug's clamp: the sample's -105W1 prints A, B and SHIELD each from "-104A1:DP" to "-201K1:DP" in the cable overview, as the plug EW-GEN-PLG-1 has no clamps in the model (its termination switch is data of its own). The plug's clamps A, B and the shield as the ends the cores land on, the switch beside them.
@@ -114,7 +114,7 @@ the window goes before a row of the code.
 - FT-2367 `ew-schema, ew-derive, content`: A strip's tag has no marker of its own: it is printed on the terminals' marker EW-GEN-MRK-2 of 1 line of 4 characters, where the sample's "-X1011" has six, so every strip marker of the sample does not fit (Contents says so). A marker for an end bracket needs a target of its own (`MarkTarget`, a format value) and a stock part that marks it.
 - FT-2434 `ew-drafting, ew-scene`: A strip's tag reads into its first terminal ("1 o-X1041" read "1-X1041", "-X1011" against terminal 1; three runs). Its places already stand `LABEL_CLEAR` (an eighth of a step, 0.33 mm on the QET grid) clear of the terminal's body box, but the box is the ring's geometry without its pen (0.26 mm), so the ink gap is 0.2 mm, under a pixel at the fit zoom; and where the terminal's name takes the place left of the ring, the tag stands right of it on one line with the name. A wider clearance or a body measured with its pen is a tolerance of the text placer, which this round does not tune; left by the fix lane of the third round before 0.4.0-rc.2.
 - FT-2414 `ew-schema, ew-derive, ew-api`: A device in a door's cut-out has no room of its own to keep free behind it: what it takes behind the door is its depth alone, and Keep free's "in front" is the room in front of a part behind the door, which a part in the cut-out is not asked for. Room for a connector or a cable behind an operator panel needs a datum of its own (a format addition), entered under Keep free for a part in a door cut-out and read by the door check.
-- FT-2501 `ew-scene, ew-drafting`: On the sample's pneumatics page (201), a schematic page, the valve island's own lines run through the tags -201K1-Q1 to -Q3 that the text placer stands inside it. Waits (M4.5): the decided ground of the paper's colour holds for a layout page's texts; a schematic page cuts its wires round a text (`knockout`) but not a symbol's own lines, and grounding a schematic's texts moves every schematic picture, a decision of its own.
+- FT-2501 `ew-scene, ew-drafting`: On the sample's pneumatics page (201), a schematic page, the valve island's own lines run through the tags -201K1-Q1 to -Q3 that the text placer stands inside it. Waits: the decided ground of the paper's colour holds for a layout page's texts; a schematic page cuts its wires round a text (`knockout`) but not a symbol's own lines, and grounding a schematic's texts moves every schematic picture, a decision of its own.
 - FT-2494 `ew-commands, ew-derive`: A wire deleted and drawn again between the same two connection points takes a new number (102.10 came back as 102.12), where a person expects the wire he drew again to be the wire it was: the marker in a built cabinet is then wrong until the rework list's "mark anew" is done. A wire drawn between the ends of a wire the last released revision held, which the project no longer holds, could take that wire's number back; a number is otherwise never given a second time, so that it never names two wires of one cabinet.
 
 ## M5

@@ -169,7 +169,7 @@ it is, for the reason given, until that reason goes:
 
 ### Amendment 5 (release manager, 2026-12-08): the shell's three levels, and how an area reaches the others
 
-The shell is taken apart by area inside its crate ([the plan](../plan/m4.5-architecture.md), C8). This decides how
+The shell is taken apart by area inside its crate ([the plan](https://github.com/Ironkode787/ElektraWatt/blob/992989e2fda6651b7c7280a17c89f0557702bcb8/docs/plan/m4.5-architecture.md), C8). This decides how
 a function of an area reaches the frame, its own state, the whole and the other areas, so that it names no other
 area and nothing a person or a transcript sees changes. Code stays in the area it is about: neither a callee nor a
 caller changes level because of what state it reads. The counts are textual, over `crates/ew-viewmodel/src`
@@ -679,7 +679,7 @@ act("plc.module_place", Command, Menu::Plc, &[], station_module_placeable, None,
   [checks](../design/15-checks-revisions-collaboration.md) §3.8; [UX and UI](../design/16-ux-ui.md);
   [design language](../design/16a-design-language.md).
 - **Plan:** [the rework](https://github.com/Ironkode787/ElektraWatt/blob/cf5d3e1fb778c424c56f8a6827e6058dce11cdb6/docs/plan/m3.5-architecture.md): its map, its order and the owner's list;
-  [the shell by area](../plan/m4.5-architecture.md) (C8), for amendment 5.
+  [the shell by area](https://github.com/Ironkode787/ElektraWatt/blob/992989e2fda6651b7c7280a17c89f0557702bcb8/docs/plan/m4.5-architecture.md) (C8), for amendment 5.
 - **ADRs:** [ADR-0001](0001-core-model-persistent-maps.md), [ADR-0008](0008-transactions-undo-preview.md),
   [ADR-0011](0011-format-versioning-and-migration.md), [ADR-0014](0014-gui-toolkit-egui.md),
   [ADR-0019](0019-rule-engine-and-rule-packs.md), [ADR-0024](0024-licence-set-and-permissive-gpl-boundary.md),
