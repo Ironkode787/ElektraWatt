@@ -216,8 +216,8 @@ fn a_card_whose_own_box_is_wider_than_the_page_is_drawn_in_shares() {
 }
 
 /// Many pins at once in Arrange (doc 07 §5.6): sixteen marked pins of a card given the bottom edge on one marked row
-/// move together, in the pin table's order, packed at the card's pitch from the edge's first corner, in one step;
-/// Undo puts them back.
+/// move together, in the pin table's order, packed at the card's pitch from the edge's first corner, in one step, and
+/// the box grows high enough for the two rows; Undo puts them back.
 #[test]
 fn marked_pins_move_to_an_edge_together_in_one_step() {
     let tmp = Tmp::new("device-box-card-many");
@@ -235,6 +235,10 @@ fn marked_pins_move_to_an_edge_together_in_one_step() {
     done(&mut s, "parts.save", json!({}));
     done(&mut s, "parts.draw", json!({"what": "box"}));
     let before = pins(&s);
+    let one_row = (s.symbol_editor().and_then(|e| e.device_box()))
+        .expect("the device box")
+        .steps()
+        .h;
     let marked: Vec<u16> = before.iter().take(16).map(|p| p.0).collect();
     done(&mut s, "part.box_select", json!({"pins": marked}));
     done(&mut s, "part.pin", json!({"pin": marked[3], "side": "bottom"}));
@@ -256,6 +260,20 @@ fn marked_pins_move_to_an_edge_together_in_one_step() {
     assert!(
         gaps.iter().all(|g| *g == gaps[0]) && bottom[0].1 < gaps[0],
         "packed at one pitch from the corner: {bottom:?}"
+    );
+    // The other sixteen stay on the top edge: the box grows to twice the height of a card's one row, so that the texts
+    // hanging from each edge stay apart.
+    let height = |s: &ShellModel| {
+        s.symbol_editor()
+            .and_then(|e| e.device_box())
+            .expect("the device box")
+            .steps()
+            .h
+    };
+    assert!(
+        height(&s) >= 2 * one_row,
+        "{} steps high, one row {one_row}",
+        height(&s)
     );
     done(&mut s, "edit.undo", json!({}));
     assert_eq!(pins(&s), before, "one undo puts them back");

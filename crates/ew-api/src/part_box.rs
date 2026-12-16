@@ -117,6 +117,16 @@ fn horizontal(side: &Dir4) -> bool {
     matches!(side, Dir4::Up | Dir4::Down)
 }
 
+/// A card's box `b` with pins on both its upper and its lower edge made at least twice `CARD_HEIGHT` high: the texts
+/// of each edge's pins hang into the box, and so the two rows' stay apart.
+fn rows_apart(b: &mut BoxSteps) {
+    use crate::drafting::consts::{CARD_HEIGHT, TICKS_PER_STEP};
+    let on = |side: Dir4| b.pins.iter().any(|p| p.1 == side);
+    if on(Dir4::Up) && on(Dir4::Down) {
+        b.h = b.h.max(2 * i64::from(CARD_HEIGHT / TICKS_PER_STEP));
+    }
+}
+
 /// The device box of the pins `cps` (in the pattern's order) on a connection grid of `step` nanometres: with
 /// `layout` each listed pin on its edge in the layout's order, each distance (from the corner to the first pin, from
 /// pin to pin, from the last pin to the far corner) taken up to whole steps and at least one, so that a layout drawn
@@ -467,7 +477,8 @@ impl PartSheet {
 
     /// Moves the pins `pins` onto the edge `side` in the order given, packed from the edge's first corner at the pitch
     /// of the box's pins (a card's channel pitch, else one step); the pins on that edge already that are not moved
-    /// follow them in their order. One edit of the layout (doc 07 §5.6, many pins at once). Whether any pin was the
+    /// follow them in their order; a card's box with pins on both its upper and its lower edge then grows high enough
+    /// for both rows ([`rows_apart`]). One edit of the layout (doc 07 §5.6, many pins at once). Whether any pin was the
     /// part's.
     pub fn move_pins(&mut self, pins: &[u16], side: Dir4) -> bool {
         use crate::drafting::consts::{CARD_PIN_PITCH, TICKS_PER_STEP};
@@ -506,6 +517,9 @@ impl PartSheet {
                     pin.1 = side.clone();
                     pin.2 = first + k * pitch;
                 }
+            }
+            if pitch > 1 {
+                rows_apart(b);
             }
         });
         true
@@ -599,12 +613,13 @@ impl PartSheet {
     }
 
     /// Puts pin `idx` on the edge `side` at `at` nanometres along it (rounded to the grid, kept clear of the corners
-    /// and of its neighbours); whether the part has the pin.
+    /// and of its neighbours), a card's box as high as both rows need ([`rows_apart`]); whether the part has the pin.
     pub fn place_pin(&mut self, idx: u16, side: Dir4, at: i64) -> bool {
         if !self.pins.iter().any(|p| p.idx == idx) {
             return false;
         }
         let k = ((at as f64) / (EDIT_STEP as f64)).round() as i64;
+        let card = self.card_pins().is_some_and(|c| c.is_card());
         self.relayout(|b| {
             let length = if horizontal(&side) { b.w } else { b.h };
             let k = k.clamp(1, (length - 1).max(1));
@@ -621,17 +636,22 @@ impl PartSheet {
                 pin.1 = side;
                 pin.2 = k;
             }
+            if card {
+                rows_apart(b);
+            }
         });
         true
     }
 
     /// Moves pin `idx` in the order the pin table lists them (the edges top, bottom, left, right, each from its
     /// start): onto the edge `side`, before pin `before` there, or last on it. On its own edge the pins keep the
-    /// edge's places and change order; on another edge that edge's pins are spread anew. Whether the part has the pin.
+    /// edge's places and change order; on another edge that edge's pins are spread anew, a card's box as high as both
+    /// rows need ([`rows_apart`]). Whether the part has the pin.
     pub fn move_pin(&mut self, idx: u16, side: Dir4, before: Option<u16>) -> bool {
         if !self.pins.iter().any(|p| p.idx == idx) {
             return false;
         }
+        let card = self.card_pins().is_some_and(|c| c.is_card());
         self.relayout(|b| {
             let same = b.pins.iter().any(|p| p.0 == idx && p.1 == side);
             let mut row: Vec<(u16, i64)> = b
@@ -666,6 +686,9 @@ impl PartSheet {
                 } else {
                     spread(length, m, i64::try_from(k).unwrap_or(0))
                 };
+            }
+            if card {
+                rows_apart(b);
             }
         });
         true
