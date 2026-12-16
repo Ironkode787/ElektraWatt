@@ -450,10 +450,12 @@ rule-ew-fl-005 = the fluid net at { $at } carries { $media } directly; keep one 
 
 rule-ew-fl-006 = { $form ->
         [od] tube { $tube } is { $od } mm outside, but port { $port } takes { $port_od } mm
+        [thread] tube { $tube }: fitting { $part } at { $port } is for { $fitting_thread }, the port is { $port_thread }
+        [fitting_od] tube { $tube }: fitting { $part } at { $port } takes a tube of { $fitting_od } mm, the tube is { $od } mm
        *[rating] tube { $tube } is rated { $rating } bar, below the { $pressure } bar its net carries
     }
     .title = Tube does not fit
-    .hint = Choose a tube that matches the port and the pressure of its medium.
+    .hint = Choose a tube that matches the port and the pressure of its medium, or change the fitting in the Tube table.
 
 rule-ew-fl-007 = { $missing ->
         [material] tube { $tube } is { DECIMAL($size) } mm but has no material; give the default tube of its medium or of the project a material, or set it on the tube
@@ -505,6 +507,14 @@ rule-ew-fl-013 = { $form ->
 rule-ew-fl-014 = tube { $tube } crosses from { $from } to { $to } without a bulkhead
     .title = Tube crosses a location
     .hint = Add a bulkhead fitting where the tube leaves the location, or accept the crossing.
+
+rule-ew-fl-016 = { $form ->
+        [estimate] tube { $tube } is { DECIMAL($length) } m by estimate: type the length it is cut to
+        [no_location] tube { $tube } has no length: type it in the Tube table; { $end } has no location for an estimate
+       *[missing] tube { $tube } has no length: type it in the Tube table, or give its two locations an estimate in Fluid settings…
+    }
+    .title = Tube without a length
+    .hint = Type the length in the Tube table or in the tube's Properties. An estimate from Fluid settings… serves while drawing; a release asks for the typed length.
 
 ## EW-LAYOUT: panel layout (at the project scope until space and surface scope kinds exist)
 

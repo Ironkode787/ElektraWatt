@@ -11,8 +11,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use ew_derive::{
     CpRef, FluidNets, FunctionCps, Galleries, MediumKey, MediumOrigin, MediumZones, NetId, PotentialAttrsOf,
-    PotentialPartition, Q, TubeRow, TubeRows, cp_label, is_fluid, is_fluid_terminal, node_net, parent_chain,
-    solenoid_coil, valve_functions, valve_solenoids,
+    PotentialPartition, Q, TubeLength, TubeRow, TubeRows, cp_label, is_fluid, is_fluid_terminal, node_net,
+    parent_chain, solenoid_coil, valve_functions, valve_solenoids,
 };
 use ew_ids::Id;
 use ew_mltext::natural_key;
@@ -176,36 +176,11 @@ fn highest_pressure(q: &Q, net: NetId) -> Option<Dec3> {
         .max()
 }
 
-/// The push-in outer diameter of a port: the valve module's entry for the valve's position, else the device's own
-/// part entry (doc 11 §2.6).
-pub fn push_in_od(q: &Q, f: Id<Function>, port: &str) -> Option<ew_units::Nm> {
-    let device = q.functions().get(f)?.device?;
-    let devices = q.devices();
-    let parts = q.parts();
-    let dev = devices.get(device)?;
-    let entry = |d: &Device, position: Option<u16>| {
-        d.parts.iter().find_map(|u| {
-            parts
-                .get(u.part.copy)?
-                .item
-                .sections
-                .fluid
-                .as_ref()?
-                .ports
-                .iter()
-                .find(|p| p.designation.as_str() == port && p.position == position)?
-                .push_in_od
-        })
-    };
-    let position = dev.position.and_then(|p| u16::try_from(p).ok());
-    dev.parent
-        .and_then(|m| devices.get(m))
-        .and_then(|m| position.and_then(|p| entry(m, Some(p))))
-        .or_else(|| entry(dev, None))
-}
-
-/// EW-FL-006 (FR-FLU-020): per tube, a pressure rating below the highest nominal pressure its net carries, and an
-/// outer diameter other than the push-in size of the port at either end; one finding per misfit, target the tube.
+/// EW-FL-006 (FR-FLU-020, FR-FLU-046): per tube, a pressure rating below the highest nominal pressure its net carries;
+/// at an end without a fitting an outer diameter other than the push-in size of the port ([`ew_derive::port_data`]);
+/// at an end with a fitting the fitting's port thread other than the port's (`thread`) or its tube size other than the
+/// tube's outer diameter (`fitting_od`). A value the port, the fitting or the tube does not name is not compared. One
+/// finding per misfit, target the tube.
 #[derive(Clone, Copy, Debug)]
 pub struct TubeMisfit;
 
@@ -237,25 +212,59 @@ impl Rule for TubeMisfit {
                     .arg("pressure", p.to_string()),
                 );
             }
-            let Some(od) = &r.props.od else { continue };
+            let od = r.props.od.as_ref().map(|o| o.value);
             for end in [&r.from, &r.to] {
                 let EndpointKey::Cp(f, _) = end.at else { continue };
-                let Some(port_od) = push_in_od(q, f, &end.port) else {
-                    continue;
+                let port = ew_derive::port_data(q, f, &end.port);
+                let misfit = |form: &'static str| {
+                    Finding::new(
+                        &TUBE_MISFIT,
+                        [Target::new(Kind::Connection, r.id)],
+                        format!("{form} {}", end.text),
+                        text.clone(),
+                    )
+                    .arg("form", form)
+                    .arg("tube", text_nl.clone())
+                    .arg("port", end.text.clone())
                 };
-                if port_od != od.value {
+                // At an end with a fitting the fitting is what the port and the tube must fit.
+                if let Some(copy) = end.fitting.and_then(|p| q.parts().get(p).cloned()) {
+                    let Some(fitting) = copy.item.sections.fluid.as_ref().and_then(|s| s.fitting.as_ref())
+                    else {
+                        continue;
+                    };
+                    let part = copy.item.part_number.as_str().to_owned();
+                    if let (Some(at), Some(thread)) = (
+                        &fitting.port_thread,
+                        port.as_ref().and_then(|p| p.thread.as_ref()),
+                    ) && !at.as_str().eq_ignore_ascii_case(thread.as_str())
+                    {
+                        out.push(
+                            misfit("thread")
+                                .arg("part", part.clone())
+                                .arg("fitting_thread", at.as_str().to_owned())
+                                .arg("port_thread", thread.as_str().to_owned()),
+                        );
+                    }
+                    if let (Some(takes), Some(od)) = (fitting.tube_od, od)
+                        && takes != od
+                    {
+                        out.push(
+                            misfit("fitting_od")
+                                .arg("part", part)
+                                .arg("fitting_od", ew_derive::mm_micro(takes))
+                                .arg("od", ew_derive::mm_micro(od)),
+                        );
+                    }
+                    continue;
+                }
+                if let (Some(od), Some(port_od)) = (od, port.and_then(|p| p.push_in_od))
+                    && port_od != od
+                {
                     out.push(
-                        Finding::new(
-                            &TUBE_MISFIT,
-                            [Target::new(Kind::Connection, r.id)],
-                            format!("od {}", end.text),
-                            text.clone(),
-                        )
-                        .arg("form", "od")
-                        .arg("tube", text_nl.clone())
-                        .arg("od", ew_derive::mm_micro(od.value))
-                        .arg("port", end.text.clone())
-                        .arg("port_od", ew_derive::mm_micro(port_od)),
+                        misfit("od")
+                            .arg("od", ew_derive::mm_micro(od))
+                            .arg("port_od", ew_derive::mm_micro(port_od)),
                     );
                 }
             }
@@ -312,6 +321,83 @@ impl Rule for NoTubeSpec {
                 .arg("size", size)
             })
             .collect()
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// EW-FL-016
+
+/// EW-FL-016 "Tube without a length" (doc 11 §6): completeness, o r, a missing length a warning and an estimate an
+/// info while drawing, each an error at a release; project; the pack's 1.0 content (built in 0.5.0).
+pub const NO_TUBE_LENGTH: RuleMeta = RuleMeta {
+    id: "EW-FL-016",
+    message: key!("rule-ew-fl-016"),
+    code: "120016",
+    kind: RuleKind::Completeness,
+    modes: Modes::letters("or"),
+    severity: Severity::Warning,
+    release_severity: Some(Severity::Error),
+    scope: ScopeKind::Project,
+    supersedes: &[],
+    release: Release::V1_0,
+};
+
+/// EW-FL-016 (FR-FLU-046, doc 11 §2.4 rule 5): a tube whose length is missing (form `missing`, or `no_location` where
+/// an end has no location an estimate could match) or only an estimate (`estimate`); one finding per tube, target the
+/// tube. No quick fix: the length is a person's to type.
+#[derive(Clone, Copy, Debug)]
+pub struct NoTubeLength;
+
+impl Rule for NoTubeLength {
+    fn meta(&self) -> &'static RuleMeta {
+        &NO_TUBE_LENGTH
+    }
+
+    fn run(&self, q: &Q, scope: &Scope) -> Vec<Finding> {
+        if *scope != Scope::Project {
+            return Vec::new();
+        }
+        let mut out = Vec::new();
+        for r in q.get::<TubeRows>(()).iter() {
+            let (text, text_nl) = tube_text(r);
+            let finding = |form: &'static str| {
+                Finding::new(
+                    &NO_TUBE_LENGTH,
+                    [Target::new(Kind::Connection, r.id)],
+                    "length",
+                    text.clone(),
+                )
+                .arg("form", form)
+                .arg("tube", text_nl.clone())
+            };
+            match r.length {
+                TubeLength::Typed(_) => {}
+                TubeLength::Estimate { length, .. } => out.push(
+                    finding("estimate")
+                        .arg(
+                            "length",
+                            ew_derive::layout::metres_of_nm(length.0.into()).to_string(),
+                        )
+                        .with_severity(Severity::Info)
+                        .at_release(Severity::Error),
+                ),
+                TubeLength::Missing => {
+                    // The end without a location, a device's first: no estimate can match it.
+                    let unplaced = [&r.from, &r.to]
+                        .into_iter()
+                        .find(|e| e.location_node.is_none() && e.device.is_some())
+                        .or_else(|| [&r.from, &r.to].into_iter().find(|e| e.location_node.is_none()));
+                    out.push(
+                        match unplaced {
+                            Some(end) => finding("no_location").arg("end", end.arg()),
+                            None => finding("missing"),
+                        }
+                        .at_release(Severity::Error),
+                    );
+                }
+            }
+        }
+        out
     }
 }
 

@@ -452,10 +452,12 @@ rule-ew-fl-005 = het fluïdumnet bij { $at } voert { $media } rechtstreeks; houd
 
 rule-ew-fl-006 = { $form ->
         [od] slang { $tube } is { $od } mm buitendiameter, maar poort { $port } neemt { $port_od } mm
+        [thread] slang { $tube }: koppeling { $part } bij { $port } is voor { $fitting_thread }, de poort is { $port_thread }
+        [fitting_od] slang { $tube }: koppeling { $part } bij { $port } neemt een slang van { $fitting_od } mm, de slang is { $od } mm
        *[rating] slang { $tube } is berekend op { $rating } bar, minder dan de { $pressure } bar in zijn net
     }
     .title = Slang past niet
-    .hint = Kies een slang die bij de poort en bij de druk van het medium past.
+    .hint = Kies een slang die bij de poort en bij de druk van het medium past, of wijzig de koppeling in de slangentabel.
 
 rule-ew-fl-007 = { $missing ->
         [material] slang { $tube } is { DECIMAL($size) } mm maar heeft geen materiaal; geef de standaardslang van haar medium of van het project een materiaal, of stel het in op de slang
@@ -507,6 +509,14 @@ rule-ew-fl-013 = { $form ->
 rule-ew-fl-014 = slang { $tube } gaat van { $from } naar { $to } zonder schotdoorvoer
     .title = Slang verlaat een locatie
     .hint = Plaats een schotdoorvoer waar de slang de locatie verlaat, of aanvaard de overgang.
+
+rule-ew-fl-016 = { $form ->
+        [estimate] slang { $tube } is { DECIMAL($length) } m volgens schatting: typ de lengte waarop zij wordt geknipt
+        [no_location] slang { $tube } heeft geen lengte: typ die in de slangentabel; { $end } heeft geen locatie voor een schatting
+       *[missing] slang { $tube } heeft geen lengte: typ die in de slangentabel, of geef haar twee locaties een schatting in Instellingen fluïdtechniek…
+    }
+    .title = Slang zonder lengte
+    .hint = Typ de lengte in de slangentabel of in de eigenschappen van de slang. Een schatting uit Instellingen fluïdtechniek… dient tijdens het tekenen; een vrijgave vraagt om de getypte lengte.
 
 rule-ew-lay-001 = { $form ->
         [part] { $device } met zijn artikel { $part } is niet geplaatst in de layout van { $location }; plaats het in de paneellayout

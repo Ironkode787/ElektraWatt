@@ -1,7 +1,9 @@
 ## What it checks
 
 A tube whose pressure rating is below the highest nominal pressure its net carries, or whose outer diameter differs
-from the push-in size of the port at either end. One finding per misfit.
+from the push-in size of the port at either end. At an end with a fitting, the fitting is compared instead: its port
+thread with the port's thread, and the tube size it takes with the tube's outer diameter. A value the port, the
+fitting or the tube does not name is not compared. One finding per misfit.
 
 ## Why
 
@@ -17,7 +19,7 @@ A tube part rated 5 bar on a line that the medium "compressed air 6 bar" reaches
 
 ## How to fix
 
-Choose another tube part, or set the tube on the line. There is no quick fix.
+Choose another tube part, or set the tube on the line, or change the fitting in the Tube table. There is no quick fix.
 
 ## Waiving
 
