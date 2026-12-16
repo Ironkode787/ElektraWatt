@@ -356,7 +356,8 @@ pub(super) fn edit_paste(live: &Live, rng: &mut SplitMix64) -> Option<Step> {
 /// - a connection that stands in a wire, before or after the step, that is new or whose clamps changed may take other
 ///   own values, which follow the wire (doc 13 §2.3, normaliser 8a; oracle (g) judges them), and another number: such a
 ///   wire prints a number that a wire it was made from printed or the counter its carrier held already, else the next
-///   free counters of its page (doc 08 §5.3, normaliser 12; judged here, [`new_numbers`]);
+///   free counters of its page (doc 08 §5.3, normaliser 12; judged here, [`new_numbers`]); a connection of such a wire
+///   that carries none takes no number (doc 08 §5.1: the carrier holds the wire's number);
 /// - no connection is removed, and every other connection holds its whole record: its ends, route, values, number and
 ///   every other member.
 pub(super) fn wires_of_new_symbols(qb: &Q, qa: &Q) -> Result<(), String> {
@@ -411,6 +412,19 @@ pub(super) fn wires_of_new_symbols(qb: &Q, qa: &Q) -> Result<(), String> {
     let symbols = qa.reps().ids().filter(|r| !qb.reps().contains(*r)).count();
     if added > symbols {
         return Err(format!("the step added {added} wires with {symbols} new symbols"));
+    }
+    let carriers: BTreeSet<Id<Connection>> = wa.iter().map(|w| w.id).collect();
+    for c in changed_after.values().flat_map(|w| w.constituents.iter()) {
+        let Some(now) = qa.connections().get(*c).filter(|_| !carriers.contains(c)) else {
+            continue;
+        };
+        let old = qb.connections().get(*c).map(|o| o.number.clone());
+        if now.number != ew_schema::NumberSpec::Unassigned && old.as_ref() != Some(&now.number) {
+            return Err(format!(
+                "the step gave the connection {c:?}, which carries no wire, the number {:?}",
+                now.number
+            ));
+        }
     }
     new_numbers(qb, qa, &wb, &changed_after)
 }
