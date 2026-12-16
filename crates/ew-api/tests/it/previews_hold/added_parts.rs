@@ -368,7 +368,7 @@ fn devices_of_different_parts_ask_about_their_blocks_apart() {
 /// Replace part… on -102F1, its added part placed by itself on its rail and the box ticked: the added part's own
 /// placement goes with it and is said so, and -102F1 keeps its place. The card said -102F1 left its rail. Taken off its
 /// rail instead, -102F1 leaves too, and the added part's line says it goes along with it: the card said -102F1 stayed
-/// where it stood.
+/// where it stood. The added part's placement is said on the layout alone: the card said it again under Wires.
 #[test]
 fn a_block_placed_by_itself_goes_with_the_block() {
     let mut audits = Vec::new();
@@ -412,6 +412,9 @@ fn a_block_placed_by_itself_goes_with_the_block() {
             "-102F1 leaves only off its rail: {keys:?}"
         );
         assert!(keys.contains(&key), "{keys:?}");
+        // Said once, on the layout: not again among the wires.
+        let wires: Vec<&str> = plan.wires.iter().map(ew_api::Text::key).collect();
+        assert!(!wires.contains(&"notice-part-unplaced"), "{wires:?}");
         audits.push(audit_replace_with(&mut s, case, &target, &pick, unplace, &chosen));
     }
     verdict(audits);

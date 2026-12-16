@@ -465,9 +465,11 @@ impl Session {
         let own_placed = (q.table::<Placement>().iter()).any(|(_, p)| devices.contains(&p.device.as_uuid()));
         let crowded = own_placed && moves.iter().any(|(d, _)| !devices.contains(&d.as_uuid()));
         // The command's other notices are said among the wires. A part added and the names its pins take are said by
-        // the add plan ([`Session::add_plan`]), not among them.
+        // the add plan ([`Session::add_plan`]), not among them; a placement that goes with an added part by its line
+        // on the layout.
         let mut wires: Vec<crate::Text> = (notices.iter())
             .filter(|n| !ADD_NOTICES.contains(&n.key()) && !n.key().starts_with(RAIL_NOTICE))
+            .filter(|n| n.key() != "notice-part-unplaced")
             .filter(|n| !n.key().starts_with(LEVEL_NOTICE))
             .cloned()
             .collect();
