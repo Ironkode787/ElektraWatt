@@ -289,7 +289,12 @@ fn a_long_followed_customer_is_cut_before_its_label() {
     crate::support::dispatch(&mut h, "new_project.set", json!({ "customer": customer }));
     settle(&mut h);
     let painted: Vec<(String, egui::Rect)> = (crate::support::texts(&h).iter())
-        .map(|t| (t.galley.text().to_owned(), t.galley.rect.translate(t.pos.to_vec2())))
+        .map(|t| {
+            (
+                t.galley.text().to_owned(),
+                t.galley.rect.translate(t.pos.to_vec2()),
+            )
+        })
         .collect();
     let label = (painted.iter())
         .find(|(t, _)| t == "as the customer")

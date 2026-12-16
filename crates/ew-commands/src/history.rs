@@ -301,7 +301,11 @@ impl History {
     /// Folds the newest entry into the step below it as [`History::fold_last`] does, the step then named as the newest
     /// entry is (its command and label): a layout moved to the node made for it is undone as the move.
     pub fn fold_last_named_newest(&mut self) -> bool {
-        let Some(named) = self.entries.last().map(|e| (e.tx.command.clone(), e.tx.label.clone())) else {
+        let Some(named) = self
+            .entries
+            .last()
+            .map(|e| (e.tx.command.clone(), e.tx.label.clone()))
+        else {
             return false;
         };
         if !self.fold_last() {
