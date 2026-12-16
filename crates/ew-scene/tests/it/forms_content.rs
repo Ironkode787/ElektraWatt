@@ -51,16 +51,16 @@ const STYLE_KEYS: [&str; 14] = [
 /// Internal lines of the title block in px: `(x0, y0, x1, y1)`, in file order.
 const LINES_PX: [(i64, i64, i64, i64); 11] = [
     (46, 0, 46, 68),
+    (520, 0, 520, 68),
     (624, 0, 624, 68),
-    (728, 0, 728, 68),
     (832, 0, 832, 68),
     (936, 0, 936, 34),
-    (468, 34, 468, 68),
+    (364, 34, 364, 68),
     (988, 17, 988, 34),
-    (728, 17, 1040, 17),
+    (624, 17, 1040, 17),
     (46, 34, 1040, 34),
-    (46, 51, 624, 51),
-    (728, 51, 832, 51),
+    (46, 51, 520, 51),
+    (624, 51, 832, 51),
 ];
 
 /// Cells of the title block: `(x0, y0, x1, y1, label, value, style, align)`, in file order.
@@ -78,17 +78,17 @@ type CellRow = (
 #[rustfmt::skip]
 const CELLS_PX: [CellRow; 18] = [
     (0, 0, 46, 68, None, "{project.logo}", "text.normal", "centre"),
-    (46, 0, 624, 34, None, "{page.title}", "text.normal", "middle_left"),
-    (46, 34, 468, 51, Some("Project:"), "{project.reference}", "data.small", "middle_left"),
-    (46, 51, 468, 68, Some("Description:"), "{page.description}", "data.small", "middle_left"),
-    (468, 34, 624, 51, Some("Drawing:"), "{project.drawing_id}", "data.small", "middle_left"),
-    (468, 51, 624, 68, Some("Revision:"), "{revision.current.label}", "data.small", "middle_left"),
-    (624, 0, 728, 34, None, "{page.function}", "text.normal", "centre"),
-    (624, 34, 728, 68, None, "{page.location}", "text.normal", "centre"),
-    (728, 0, 832, 17, Some("End user:"), "{party.end_user.name}", "data.small", "middle_left"),
-    (728, 17, 832, 34, Some("Object:"), "{project.object}", "data.small", "middle_left"),
-    (728, 34, 832, 51, Some("Checked:"), "{revision.current.checker.name}", "data.small", "middle_left"),
-    (728, 51, 832, 68, Some("Author:"), "{revision.current.author.name}", "data.small", "middle_left"),
+    (46, 0, 520, 34, None, "{page.title}", "text.normal", "middle_left"),
+    (46, 34, 364, 51, Some("Project:"), "{project.reference}", "data.small", "middle_left"),
+    (46, 51, 364, 68, Some("Description:"), "{page.description}", "data.small", "middle_left"),
+    (364, 34, 520, 51, Some("Drawing:"), "{project.drawing_id}", "data.small", "middle_left"),
+    (364, 51, 520, 68, Some("Revision:"), "{revision.current.label}", "data.small", "middle_left"),
+    (520, 0, 624, 34, None, "{page.function}", "text.normal", "centre"),
+    (520, 34, 624, 68, None, "{page.location}", "text.normal", "centre"),
+    (624, 0, 832, 17, Some("End user:"), "{party.end_user.name}", "data.small", "middle_left"),
+    (624, 17, 832, 34, Some("Object:"), "{project.object}", "data.small", "middle_left"),
+    (624, 34, 832, 51, Some("Checked:"), "{revision.current.checker.name}", "data.small", "middle_left"),
+    (624, 51, 832, 68, Some("Author:"), "{revision.current.author.name}", "data.small", "middle_left"),
     (832, 0, 936, 17, Some("Creation:"), "{project.created | date}", "pin", "centre"),
     (832, 17, 936, 34, Some("Saved:"), "{project.edited | date}", "pin", "centre"),
     (936, 0, 1040, 17, Some("Page:"), "{page.folio}", "text.normal", "centre"),
@@ -157,10 +157,11 @@ fn identities_hash_and_meta() {
         assert_eq!(copy.id, id, "{key}");
         // The A4 title block took its Dutch labels in 1.1.0 (FT-1874), the cover frame its own in 1.1.0 and the shop
         // in its right half in 1.2.0; the title blocks' and the cover's job cells cut a text too long at the smallest
-        // size inside the cell (A4 1.2.0, A3 1.1.0, the cover in its 1.2.0).
+        // size inside the cell (A4 1.2.0, A3 1.1.0, the cover in its 1.2.0); the title blocks' End user / Object column
+        // took 27.5 mm of the title band (A4 1.3.0, A3 1.2.0).
         let version = match key {
-            FRAME_COVER_KEY | TITLE_BLOCK_KEY => "1.2.0",
-            TITLE_BLOCK_A3_KEY => "1.1.0",
+            TITLE_BLOCK_KEY => "1.3.0",
+            FRAME_COVER_KEY | TITLE_BLOCK_A3_KEY => "1.2.0",
             _ => "1.0.0",
         };
         assert_eq!(copy.version, version, "{key}");

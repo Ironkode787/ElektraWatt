@@ -3,22 +3,22 @@
   "id": "496e5258-a93b-5354-84af-c2c185e84d54",
   "library_id": "7202fd8b-1024-4bf1-9e99-670772eaa589",
   "item_id": "d38c6aef-caca-5f8f-bca6-b885a286739e",
-  "version": "1.2.0",
-  "sha256": "sha256:fc27cdfbaa0ee15062611b97b50a014714e7945e44ce0dc364c9cd04a3342476",
+  "version": "1.3.0",
+  "sha256": "sha256:08a3a6ac24396af0546e4d2c73ad77038da597692fc446ed0df424b76ecdf744",
   "kind": "title_block",
   "sheet": {"width": 275166667, "height": 17991667},
   "graphics": [
     {"line": {"from": [12170833, 0], "to": [12170833, 17991667], "stroke": {"pen": {"width": 264583}}}},
+    {"line": {"from": [137583333, 0], "to": [137583333, 17991667], "stroke": {"pen": {"width": 264583}}}},
     {"line": {"from": [165100000, 0], "to": [165100000, 17991667], "stroke": {"pen": {"width": 264583}}}},
-    {"line": {"from": [192616667, 0], "to": [192616667, 17991667], "stroke": {"pen": {"width": 264583}}}},
     {"line": {"from": [220133333, 0], "to": [220133333, 17991667], "stroke": {"pen": {"width": 264583}}}},
     {"line": {"from": [247650000, 0], "to": [247650000, 8995833], "stroke": {"pen": {"width": 264583}}}},
-    {"line": {"from": [123825000, 8995833], "to": [123825000, 17991667], "stroke": {"pen": {"width": 264583}}}},
+    {"line": {"from": [96308333, 8995833], "to": [96308333, 17991667], "stroke": {"pen": {"width": 264583}}}},
     {"line": {"from": [261408333, 4497917], "to": [261408333, 8995833], "stroke": {"pen": {"width": 264583}}}},
-    {"line": {"from": [192616667, 4497917], "to": [275166667, 4497917], "stroke": {"pen": {"width": 264583}}}},
+    {"line": {"from": [165100000, 4497917], "to": [275166667, 4497917], "stroke": {"pen": {"width": 264583}}}},
     {"line": {"from": [12170833, 8995833], "to": [275166667, 8995833], "stroke": {"pen": {"width": 264583}}}},
-    {"line": {"from": [12170833, 13493750], "to": [165100000, 13493750], "stroke": {"pen": {"width": 264583}}}},
-    {"line": {"from": [192616667, 13493750], "to": [220133333, 13493750], "stroke": {"pen": {"width": 264583}}}}
+    {"line": {"from": [12170833, 13493750], "to": [137583333, 13493750], "stroke": {"pen": {"width": 264583}}}},
+    {"line": {"from": [165100000, 13493750], "to": [220133333, 13493750], "stroke": {"pen": {"width": 264583}}}}
   ],
   "cells": [
     {
@@ -29,14 +29,14 @@
       "overflow": "error"
     },
     {
-      "rect": [[12170833, 0], [165100000, 8995833]],
+      "rect": [[12170833, 0], [137583333, 8995833]],
       "value": "{page.title}",
       "style": "text.normal",
       "align": "middle_left",
       "overflow": {"shrink_to_fit": {"min_cap_height": 1200000}}
     },
     {
-      "rect": [[12170833, 8995833], [123825000, 13493750]],
+      "rect": [[12170833, 8995833], [96308333, 13493750]],
       "label": {"en-GB": "Project:", "nl-NL": "Project:"},
       "value": "{project.reference}",
       "style": "data.small",
@@ -44,7 +44,7 @@
       "overflow": "ellipsis"
     },
     {
-      "rect": [[12170833, 13493750], [123825000, 17991667]],
+      "rect": [[12170833, 13493750], [96308333, 17991667]],
       "label": {"en-GB": "Description:", "nl-NL": "Omschrijving:"},
       "value": "{page.description}",
       "style": "data.small",
@@ -52,7 +52,7 @@
       "overflow": {"shrink_to_fit": {"min_cap_height": 1200000}}
     },
     {
-      "rect": [[123825000, 8995833], [165100000, 13493750]],
+      "rect": [[96308333, 8995833], [137583333, 13493750]],
       "label": {"en-GB": "Drawing:", "nl-NL": "Tekening:"},
       "value": "{project.drawing_id}",
       "style": "data.small",
@@ -60,7 +60,7 @@
       "overflow": "ellipsis"
     },
     {
-      "rect": [[123825000, 13493750], [165100000, 17991667]],
+      "rect": [[96308333, 13493750], [137583333, 17991667]],
       "label": {"en-GB": "Revision:", "nl-NL": "Revisie:"},
       "value": "{revision.current.label}",
       "style": "data.small",
@@ -68,21 +68,21 @@
       "overflow": {"shrink_to_fit": {"min_cap_height": 1200000}}
     },
     {
-      "rect": [[165100000, 0], [192616667, 8995833]],
+      "rect": [[137583333, 0], [165100000, 8995833]],
       "value": "{page.function}",
       "style": "text.normal",
       "align": "centre",
       "overflow": {"shrink_to_fit": {"min_cap_height": 1200000}}
     },
     {
-      "rect": [[165100000, 8995833], [192616667, 17991667]],
+      "rect": [[137583333, 8995833], [165100000, 17991667]],
       "value": "{page.location}",
       "style": "text.normal",
       "align": "centre",
       "overflow": {"shrink_to_fit": {"min_cap_height": 1200000}}
     },
     {
-      "rect": [[192616667, 0], [220133333, 4497917]],
+      "rect": [[165100000, 0], [220133333, 4497917]],
       "label": {"en-GB": "End user:", "nl-NL": "Eindgebruiker:"},
       "value": "{party.end_user.name}",
       "style": "data.small",
@@ -90,7 +90,7 @@
       "overflow": "ellipsis"
     },
     {
-      "rect": [[192616667, 4497917], [220133333, 8995833]],
+      "rect": [[165100000, 4497917], [220133333, 8995833]],
       "label": {"en-GB": "Object:", "nl-NL": "Object:"},
       "value": "{project.object}",
       "style": "data.small",
@@ -98,7 +98,7 @@
       "overflow": "ellipsis"
     },
     {
-      "rect": [[192616667, 8995833], [220133333, 13493750]],
+      "rect": [[165100000, 8995833], [220133333, 13493750]],
       "label": {"en-GB": "Checked:", "nl-NL": "Gecontroleerd:"},
       "value": "{revision.current.checker.name}",
       "style": "data.small",
@@ -106,7 +106,7 @@
       "overflow": {"shrink_to_fit": {"min_cap_height": 1200000}}
     },
     {
-      "rect": [[192616667, 13493750], [220133333, 17991667]],
+      "rect": [[165100000, 13493750], [220133333, 17991667]],
       "label": {"en-GB": "Author:", "nl-NL": "Getekend:"},
       "value": "{revision.current.author.name}",
       "style": "data.small",

@@ -46,7 +46,7 @@ form finding `Overflow` reports it, because clipping is forbidden. `Ellipsis` cu
 it; in a form whose other cells shrink to fit, it first shrinks as they do, down to the smallest `min_cap_height`
 among them, and cuts only what still does not fit there, its lines kept, so the text never leaves its cell. The
 cells the job fills (the name on the drawings, the job and drawing numbers, the customer, the end user, the shop's
-name and notice) take it in the shipped title blocks (A4 1.2.0, A3 1.1.0) and the cover (1.2.0); a project that holds
+name and notice) take it in the shipped title blocks (since A4 1.2.0, A3 1.1.0) and the cover (1.2.0); a project that holds
 an older copy prints as before. `ew` names each cut text after its count of texts too long for their cells. `Error`
 draws the text unshrunk and reports it. `FitWidth` (`"fit_width"`) is QElectroTech's `hadjust`, which a
 QElectroTech title block's cells take ([14](14-interop.md) §4.10): its lines are never wrapped, and a text wider
@@ -153,8 +153,12 @@ tracked reads only (FR-EXT-011).
   (below); "Object:" → `project.object`; "Checked:", "Author:" → revision checker and author; "Creation:", "Saved:" →
   `project.created`, `project.edited`; "Page:", "Prev:", "Next:" → page order; the logo and notice → `project.logo`
   and `project.notice`, the company data of the basic project (§2.6). Every labelled cell prints label, one space and
-  value (§2.5). It has **no scale cell**: it is QElectroTech's default block. FR-REP-037's scale cell binds
-  `page.scale` in a block that has one; a person gives a cell that value in its Shows (§3.9).
+  value (§2.5). It has **no scale cell**: it is QElectroTech's default block in its cells and their order, with one
+  column wider: the column of End user, Object, Checked and Author is 55 mm (QElectroTech's 27.5 mm and 27.5 mm of the
+  title band, whose title, Project and Description cells are as much narrower; A4 1.3.0, A3 1.2.0), so an end user or
+  a name on the drawings of 35 characters prints whole with its label, at about 1.7 mm cap height in English and
+  1.5 mm in Dutch. FR-REP-037's scale cell binds `page.scale` in a block that has one; a person gives a cell that
+  value in its Shows (§3.9).
 - **Project properties name their rows as these cells**: Saved and Author (in Dutch Opgeslagen, Getekend), and each
   row's explanation names the cell that prints it. The job's rows carry New project's words instead ([07](07-concepts.md)
   §2.8): Job number, Drawing number and Name on the drawings (Opdrachtnummer, Tekeningnummer, Naam op de tekeningen)

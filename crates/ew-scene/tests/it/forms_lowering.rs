@@ -243,28 +243,28 @@ fn grid_frame_layer() {
     text "G" at 1490133,144008475 size 3175000 adv 2311400
     text "H" at 1469496,165175141 size 3175000 adv 2352675
     path w264583 12170833,174625000 12170833,192616667
+    path w264583 137583333,174625000 137583333,192616667
     path w264583 165100000,174625000 165100000,192616667
-    path w264583 192616667,174625000 192616667,192616667
     path w264583 220133333,174625000 220133333,192616667
     path w264583 247650000,174625000 247650000,183620833
-    path w264583 123825000,183620833 123825000,192616667
+    path w264583 96308333,183620833 96308333,192616667
     path w264583 261408333,179122917 261408333,183620833
-    path w264583 192616667,179122917 275166667,179122917
+    path w264583 165100000,179122917 275166667,179122917
     path w264583 12170833,183620833 275166667,183620833
-    path w264583 12170833,188118750 165100000,188118750
-    path w264583 192616667,188118750 220133333,188118750
+    path w264583 12170833,188118750 137583333,188118750
+    path w264583 165100000,188118750 220133333,188118750
     image 529167,175154167 11641666,192087500
     text "Power Supply 1 - Main Current" at 12700000,180256391 size 3175000 adv 45259625
     text "Project: <project ref>" at 12700000,186719897 size 2381250 adv 23276719
     text "Description: Expansion Control Cabinets" at 12700000,191217814 size 2381250 adv 44834175
-    text "Drawing: <drawing id>" at 124354167,186719897 size 2381250 adv 25269825
-    text "Revision: V3.0" at 124354167,191217814 size 2381250 adv 15316200
-    text "=P01" at 175173746,180256391 size 3175000 adv 7369175
-    text "+J-E-2416" at 171979696,189252225 size 3175000 adv 13757275
-    text "End user: <end user>" at 193145834,177724064 size 2381250 adv 23636287
-    text "Object: J-E-2416" at 193145834,182221981 size 2381250 adv 17497425
-    text "Checked: <checker>" at 193145834,186719897 size 2381250 adv 22221825
-    text "Author: <author>" at 193145834,191217814 size 2381250 adv 19292887
+    text "Drawing: <drawing id>" at 96837500,186719897 size 2381250 adv 25269825
+    text "Revision: V3.0" at 96837500,191217814 size 2381250 adv 15316200
+    text "=P01" at 147657079,180256391 size 3175000 adv 7369175
+    text "+J-E-2416" at 144463029,189252225 size 3175000 adv 13757275
+    text "End user: <end user>" at 165629167,177724064 size 2381250 adv 23636287
+    text "Object: J-E-2416" at 165629167,182221981 size 2381250 adv 17497425
+    text "Checked: <checker>" at 165629167,186719897 size 2381250 adv 22221825
+    text "Author: <author>" at 165629167,191217814 size 2381250 adv 19292887
     text "Creation: 03-03-2025" at 223583498,177629608 size 2116667 adv 20616337
     text "Saved: 14-04-2025" at 224848206,182127525 size 2116667 adv 18086920
     text "Page: 101" at 254123296,178007433 size 3175000 adv 14570075
@@ -527,12 +527,49 @@ fn a_text_of_the_job_never_crosses_its_cell() {
             }
             assert!(job_cells >= 5, "{what}: the job's cells");
         }
-        // The title block's End user cell, 27.5 mm wide, holds neither length with its label even at the smallest
-        // size: it is cut, and the finding names it by its printed label.
+        // The title block's End user cell, 55 mm wide, holds 30 characters with its label; 60 do not fit even at the
+        // smallest size: they are cut, and the finding names the cell by its printed label.
         let out = lower_form(&grid_frame(), Some(&tb), &b, bundled(), builtin());
         let cut = out.findings.iter().any(|f| {
             matches!(f, FormFinding::Overflow { kind: OverflowKind::Truncated, text, .. } if text.starts_with("End user: "))
         });
-        assert!(cut, "{len} characters: {:?}", out.findings);
+        assert_eq!(cut, len == 60, "{len} characters: {:?}", out.findings);
+    }
+}
+
+/// An End user and a Name of 35 characters print whole in a drawing page's title block, A4 and A3, in English and in
+/// Dutch: label and name in one run, none of the job's cells cut.
+#[test]
+fn a_name_of_35_characters_prints_whole_in_the_title_block() {
+    let end_user = "Velmont Zuivelverwerking Noord B.V.";
+    let name = "Pallet wrapper line 3 control panel";
+    assert_eq!((end_user.chars().count(), name.chars().count()), (35, 35));
+    let a3_frame = form(include_str!(
+        "../../../../content/forms/ew.frame.qet-a3-landscape-grid.json"
+    ));
+    let a3_block = form(include_str!(
+        "../../../../content/forms/ew.titleblock.qet-a3.json"
+    ));
+    for (frame, tb, size) in [(grid_frame(), title_block(), "A4"), (a3_frame, a3_block, "A3")] {
+        for (lang, label) in [("en-GB", "End user: "), ("nl-NL", "Eindgebruiker: ")] {
+            let mut b = bindings();
+            b.text("party.end_user.name", end_user).unwrap();
+            b.text("project.object", name).unwrap();
+            b.language = Some(lang.parse().unwrap());
+            let out = lower_form(&frame, Some(&tb), &b, bundled(), builtin());
+            let texts: Vec<&str> = (out.display_list.items.iter())
+                .filter_map(|i| match &i.kind {
+                    ItemKind::Glyphs(r) => Some(r.text.as_str()),
+                    _ => None,
+                })
+                .collect();
+            for whole in [format!("{label}{end_user}"), format!("Object: {name}")] {
+                assert!(texts.contains(&whole.as_str()), "{size}, {lang}: {whole:?} in {texts:?}");
+            }
+            let cut: Vec<_> = (out.findings.iter())
+                .filter(|f| matches!(f, FormFinding::Overflow { .. }))
+                .collect();
+            assert!(cut.is_empty(), "{size}, {lang}: {cut:?}");
+        }
     }
 }
