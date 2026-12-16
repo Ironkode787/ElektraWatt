@@ -651,11 +651,12 @@ impl Area<State> {
             Ok(any) => self.redrawn_tags(&any),
             Err(e) => return back(self, crate::shell::tools::command_error_message(&e, &Value::Null)),
         };
-        // The pages the cards' further shares take after this one, found free before anything is drawn.
-        if !made_new && let Some(first) = rests.first() {
+        // The pages the cards' further shares take after this one, found free before anything is drawn; a refusal names
+        // what is drawn, the station or the one card, as every path of a station does.
+        if !made_new && !rests.is_empty() {
             let need = rests.iter().map(|r| r.pages.len()).sum();
             let tag = (self.project_session())
-                .and_then(|s| s.device_tag(first.device))
+                .and_then(|s| s.device_tag(only.unwrap_or(station)))
                 .unwrap_or_default();
             planned = match self.card_folios(Some(page), need, &tag) {
                 Ok(folios) => folios,
@@ -824,7 +825,11 @@ impl Area<State> {
         let like = after.or_else(|| schematic(self, shown.as_ref()));
         let devices: Vec<Uuid> = pages.iter().flat_map(|(d, _)| d.iter().copied()).collect();
         let further = like.map_or(0, |like| self.further_card_pages(station, like, Some(&devices)));
-        let folios = match self.card_folios(after, pages.len() + further, &pages[0].1) {
+        // A refusal names what is drawn, the station or the one card, as Draw on a page does.
+        let tag = (self.project_session())
+            .and_then(|s| s.device_tag(only.unwrap_or(station)))
+            .unwrap_or_default();
+        let folios = match self.card_folios(after, pages.len() + further, &tag) {
             Ok(folios) => folios,
             Err(why) => return back(self, why),
         };

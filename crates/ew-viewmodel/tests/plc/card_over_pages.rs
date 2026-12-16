@@ -456,6 +456,30 @@ fn a_full_section_refuses_the_card_whole() {
     );
 }
 
+/// A station of WIDE-32 in a section numbered 100 to 107: each card on a page of its own and Draw on a page… of 104 are
+/// both refused for want of page numbers, and both name the same thing they could not draw.
+#[test]
+fn a_full_section_names_the_same_thing_on_every_path() {
+    let tmp = Tmp::new("card-over-pages-full-names");
+    let mut s = tmp.sample_in(Mode::Headless, true, "104");
+    own_card(&mut s, "WIDE-32", &[("plc.kind", "di"), ("plc.count", "32")]);
+    done(
+        &mut s,
+        "section.edit",
+        json!({"number": 1, "first": 100, "last": 107}),
+    );
+    done(&mut s, "page.goto", json!({"folio": "104"}));
+    station(&mut s, &["WIDE-32"]);
+    let named = |why: String| {
+        let (_, rest) = why.split_once(" for ").expect("names what it draws");
+        let (what, _) = rest.split_once(" cannot be made").expect("said in words");
+        what.to_owned()
+    };
+    let own = crate::common::failed(&mut s, "plc.rack_next", json!({"step": "draw"}));
+    let on_page = crate::common::failed(&mut s, "plc.rack_next", json!({"step": "draw", "folio": "104"}));
+    assert_eq!(named(own), named(on_page));
+}
+
 /// The lines of the preview card that name a page going with a move.
 fn pages_going(s: &ShellModel) -> Vec<String> {
     (s.preview_pane().notice_words().into_iter())
