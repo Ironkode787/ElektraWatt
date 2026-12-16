@@ -362,7 +362,11 @@ impl Whole {
     /// that keeps its rightmost inside the area; a card that stands so already does not move. The page is read again
     /// after each move, as a text that names a place (a cross-reference) changes with it. In the undo step before; the
     /// last of `folios` is left shown.
-    pub(in crate::shell) fn keep_cards_inside(&mut self, folios: &[String], devices: &[Uuid]) -> Result<(), String> {
+    pub(in crate::shell) fn keep_cards_inside(
+        &mut self,
+        folios: &[String],
+        devices: &[Uuid],
+    ) -> Result<(), String> {
         for folio in folios {
             said(self.dispatch("page.goto", &json!({ "folio": folio })))?;
             for device in devices {

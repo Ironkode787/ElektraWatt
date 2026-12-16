@@ -243,7 +243,10 @@ impl Frame {
 
     /// The pages a move of `card` to new pages (`rep.move_to_new_page`, `rep.move_shares`) makes and the PLC cards it
     /// moves there, which stand on them as [`Whole::keep_cards_inside`] keeps them; `None` for another card.
-    pub(super) fn cards_to_new_pages(&self, card: &crate::properties::Card) -> Option<(Vec<String>, Vec<Uuid>)> {
+    pub(super) fn cards_to_new_pages(
+        &self,
+        card: &crate::properties::Card,
+    ) -> Option<(Vec<String>, Vec<Uuid>)> {
         let command = &card.edit.command;
         let reps: Vec<Uuid> = match command.name.as_str() {
             MoveRepsToNewPage::NAME => (command.parse::<MoveRepsToNewPage>().ok()??.reps.iter())

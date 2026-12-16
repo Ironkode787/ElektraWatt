@@ -20,8 +20,9 @@
 //! exactly the listed hashes from the GUI origin. The command is `HumanOnly`: headless the action refuses.
 
 use ew_api::commands::{
-    Command as _, DeleteSelection, DeviceScope, FreezeAddresses, MergeStructureNodes, MoveLayoutSpace, NumberingScheme,
-    PageScope, Readdress, RenumberDevices, RenumberOptions, RenumberPages, RenumberWires, UpdateLibraryCopies, WireScope,
+    Command as _, DeleteSelection, DeviceScope, FreezeAddresses, MergeStructureNodes, MoveLayoutSpace,
+    NumberingScheme, PageScope, Readdress, RenumberDevices, RenumberOptions, RenumberPages, RenumberWires,
+    UpdateLibraryCopies, WireScope,
 };
 use ew_api::output::{Id, Uuid};
 use ew_api::{DynCommand, PurgeError, Submit};
