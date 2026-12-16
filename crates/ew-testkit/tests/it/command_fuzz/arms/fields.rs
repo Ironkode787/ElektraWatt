@@ -231,7 +231,7 @@ pub(super) fn fields_set(live: &Live, rng: &mut SplitMix64) -> Option<Step> {
 /// connection outside the fragment: the marker is left out, the paste succeeds. The fragment holds no wire, but a symbol
 /// pasted with its two connection points on one segment of a wire is put into it (normaliser 7, `connection_split`): a
 /// committed paste adds no wire but the split's second piece, whose one end is the pasted function's
-/// ([`pasted_wires`]).
+/// ([`wires_of_new_symbols`]).
 pub(super) fn edit_paste(live: &Live, rng: &mut SplitMix64) -> Option<Step> {
     let pages = pages_taking_reps(live);
     let page = *rng.pick(&pages)?;
@@ -313,7 +313,7 @@ pub(super) fn edit_paste(live: &Live, rng: &mut SplitMix64) -> Option<Step> {
                     (Table::Devices, 1),
                     (Table::PageItems, 0),
                 ])
-                .check(pasted_wires),
+                .check(wires_of_new_symbols),
             )
         }
         // `adapt` naming no copy of the fragment that the project holds in another version, or one
@@ -337,54 +337,52 @@ pub(super) fn edit_paste(live: &Live, rng: &mut SplitMix64) -> Option<Step> {
                     (Table::Devices, 1),
                     (Table::PageItems, 1),
                 ])
-                .check(pasted_wires),
+                .check(wires_of_new_symbols),
         ),
     }
 }
 
-/// The wires a paste of a fragment without wires may change: none is removed, and each wire it adds or rewires has an
-/// end at a connection point of a pasted function (a function the step made: a paste mints its records' IDs): the
-/// pieces of a wire that the pasted symbol stands in, split by normaliser 7. At most one new wire per connection point
-/// of the pasted functions.
-pub(super) fn pasted_wires(qb: &Q, qa: &Q) -> Result<(), String> {
-    let pasted: Vec<Id<Function>> = qa
+/// The wires a step that draws new functions with new symbols and draws no wire of its own may change (a paste of a
+/// fragment without wires, a placing without a hint; one hint's wire is the one new wire the same law allows): a symbol
+/// dropped onto a wire cuts it (normaliser 7, `connection_split`, doc 06 §3.2 and doc 13 §2.3), one wire per symbol.
+/// None is removed, each wire added or drawn otherwise has an end at a connection point of a new function (the step
+/// minted it), and there is at most one new wire per new representation. The values and numbers of the wires around
+/// such a wire follow it (doc 13 §2.3), which oracle (g) judges.
+pub(super) fn wires_of_new_symbols(qb: &Q, qa: &Q) -> Result<(), String> {
+    let drawing = |c: &Connection| (c.a.clone(), c.b.clone(), c.page, c.route.clone(), c.kind.clone());
+    let new: Vec<Id<Function>> = qa
         .functions()
         .ids()
         .filter(|f| !qb.functions().contains(*f))
         .collect();
-    let at_pasted = |c: &Connection| {
+    let at_new = |c: &Connection| {
         [&c.a, &c.b]
             .into_iter()
-            .any(|e| matches!(e, Endpoint::Cp(g, _) if pasted.contains(g)))
+            .any(|e| matches!(e, Endpoint::Cp(g, _) if new.contains(g)))
     };
     if let Some(id) = qb.connections().ids().find(|id| !qa.connections().contains(*id)) {
-        return Err(format!("the paste removed the wire {id:?}"));
+        return Err(format!("the step removed the wire {id:?}"));
     }
     let mut added = 0;
     for (id, c) in qa.connections().iter() {
         match qb.connections().get(id) {
-            None if at_pasted(c) => added += 1,
+            None if at_new(c) => added += 1,
             None => {
                 return Err(format!(
-                    "the paste added the wire {id:?}, which ends at no pasted connection point"
+                    "the step added the wire {id:?}, which ends at no new connection point"
                 ));
             }
-            Some(old) if **old != **c && !at_pasted(c) => {
+            Some(old) if drawing(old) != drawing(c) && !at_new(c) => {
                 return Err(format!(
-                    "the paste changed the wire {id:?}, which ends at no pasted connection point"
+                    "the step drew the wire {id:?} otherwise, which ends at no new connection point"
                 ));
             }
             Some(_) => {}
         }
     }
-    let cps: usize = pasted
-        .iter()
-        .map(|f| qa.get::<ew_derive::FunctionCps>(*f).len())
-        .sum();
-    if added > cps {
-        return Err(format!(
-            "the paste added {added} wires at functions of {cps} connection points"
-        ));
+    let symbols = qa.reps().ids().filter(|r| !qb.reps().contains(*r)).count();
+    if added > symbols {
+        return Err(format!("the step added {added} wires with {symbols} new symbols"));
     }
     Ok(())
 }
