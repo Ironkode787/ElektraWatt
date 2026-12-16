@@ -253,7 +253,6 @@ without named by its address (`I0_1`):
 - The path is `SymbolPolicy.tag_table`. HMI flags are a configuration-project setting; their TIA defaults are
   unverified.
 - The comment uses the export language chosen in the dialog. Other `MlText` languages are untouched on re-import.
-@@@ END
 
 - **Import** matches by Name, then by Logical Address, and previews like §4.4 with the same snapshot. Tags without a
   channel are listed, never created.
@@ -412,8 +411,6 @@ instrument-list tag and every used channel without a main representation. The SQ
 `api_v1_plc_channel` at 1.0 (FR-EXT-007) with the `io_list` columns plus IDs. The D-25 user SQL report "24 V loads
 per protective channel" (ARCH §11, ADR-0017) reads `api_v1_cp` and `api_v1_potential`; from 1.0 it sums the load
 currents `api_v1_cp.i_load` per channel, which EW-PLC-014 compares with the channel rating (ADR-0017 amendment 3).
-
-@@@ END
 
 
 The 1.0 kinds: `plc_card_list` (start as the profile's byte address, `QB0`, and

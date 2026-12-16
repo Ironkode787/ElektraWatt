@@ -31,8 +31,6 @@ therefore stable under unrelated edits (as FR-CON-013 is for potentials).
   in Properties (a tube part, a size or a length), and it is a tube again. An interruption point is no port: a fitting
   drawn behind one stands at the far end of the tube continued through the pair.
 
-@@@ END
-
 
 `fluid_nets()` joins the gallery edges of every valve terminal, the pairs of fluid
 interruption points (an interruption point whose CP is a fluid port) that a line reaches, and the `short` internal
@@ -574,8 +572,6 @@ never see the model (ADR-0021, ARCH §3 rule 4):
 3. **Bindings.** It resolves the pending bindings from the recognised addresses ([10](10-plc-and-bus.md) §3.3 A7).
 4. **Preview.** It shows the hand-drawn overview's count against the proposed children (MF-14, FR-CHK-022) and
    regenerates the overview on accept.
-
-@@@ END
 
 ---
 

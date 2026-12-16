@@ -214,8 +214,6 @@ data type: the Balluff sample's 88 input bits give an 11-byte input window and a
 I/O width is the sum of its port windows in their current modes, so a mode change re-runs A1 for the following
 Auto modules (§8, item 10). EW-IOL-002 compares the IODD lengths with the window.
 
-@@@ END
-
 IO-Link: a master's part declares its `iolink` window; each `multi_function` channel is a
 port whose window in IO-Link mode is its connected device's process data in whole bytes (the traced target's part's
 IO-Link port; the part's window when no device is connected), one input byte in DI mode, one output byte in DQ mode

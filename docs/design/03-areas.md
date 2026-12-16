@@ -173,8 +173,6 @@ derived physical segment is JE-N1000-03 → -3W1 → -3X1 → -201U1 DP, master 
 connector device whose port function has `termination: On`; its "Switch to ON" text is rendered from that property.
 -201U1's DP port has `address: Tbd`, an open item (D-15).
 
-@@@ END
-
 
 **Equivalents.** EPLAN: bus port (`BusTerminal` with bus address, bus system, master flag), logical network
 (20414), physical network (20413), bus configuration transfer. QET: none (bus lines are conductors with `bus`
