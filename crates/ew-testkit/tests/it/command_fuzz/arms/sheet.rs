@@ -628,7 +628,7 @@ pub(super) fn rep_exchange_symbol(live: &Live, rng: &mut SplitMix64) -> Option<S
 }
 
 /// What a reshaped box must satisfy afterwards: the outline as given, the CPs of these indices, each on the
-/// rectangle's outline and, in absolute terms, on the page grid.
+/// rectangle's outline and, at the point the page draws it, on the page grid.
 pub(super) fn box_after_check(
     rep: Value,
     outline: Vec<(i64, i64)>,
@@ -657,8 +657,11 @@ pub(super) fn box_after_check(
             if !(on_vertical || on_horizontal) {
                 return Err(format!("CP {} at ({x}, {y}) is off the outline", c.idx));
             }
-            let o = r.orient.apply(c.pos);
-            let abs = (r.pos.x.0 + o.x.0, r.pos.y.0 + o.y.0);
+            // The drawn point, the box's place plus the pin's offset settled: on the QET grid that sum of two rounded
+            // numbers can lie 1 nm beside the grid's own number, as after a move by steps (docs/design/06a-drafting.md
+            // §2.1, "What the design needs from the position model").
+            let drawn = grid.settle_point(r.pos + r.orient.apply(c.pos));
+            let abs = (drawn.x.0, drawn.y.0);
             let on_grid = |v: i64| grid.snap_point(ew_units::Nm(v)) == Some(ew_units::Nm(v));
             if !(on_grid(abs.0) && on_grid(abs.1)) {
                 return Err(format!("CP {} at {abs:?} is off the grid", c.idx));

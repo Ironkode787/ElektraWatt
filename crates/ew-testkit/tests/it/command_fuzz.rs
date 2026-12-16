@@ -2502,6 +2502,55 @@ fn terminal_with_its_supply_undrawn(session: &mut Session) -> BTreeSet<String> {
     held
 }
 
+/// The long run's seed 5 (step 160): `rep.move` had moved one of the sample's black boxes a grid step up, and
+/// `box.reshape` widened it to the right. On the QET grid the box's new place is the grid's own number and a pin's
+/// offset in it a rounded one, so a pin of its left side, which the widening leaves where it stands, lay 1 nm beside the
+/// grid's number of its position, where the page draws it (docs/design/06a-drafting.md §2.1); the arm's oracle added
+/// the two numbers up and found the pin off the grid. On that shape the arm's widenings that re-project the pins commit
+/// and pass the oracle, which reads the drawn point.
+#[test]
+fn a_box_moved_a_step_then_widened_has_its_drawn_pins_on_the_grid() {
+    let mut session = open_session(5);
+    // A pin on a side the widening keeps (the box's left or right) whose place plus offset lies beside the grid.
+    let beside = |q: &Q, id: ew_ids::Id<ew_schema::Representation>| {
+        let Some(r) = q.reps().get(id) else {
+            return false;
+        };
+        let (Some(b), Some(page)) = (r.box_.as_ref(), q.pages().get(r.page)) else {
+            return false;
+        };
+        let xs = || b.outline.iter().map(|v| v.x);
+        let sides = [xs().min(), xs().max()];
+        b.cps.iter().any(|c| {
+            let p = r.pos + r.orient.apply(c.pos);
+            sides.contains(&Some(c.pos.x)) && page.grid.settle_point(p) != p
+        })
+    };
+    let boxes: Vec<_> = (session.query().reps().iter())
+        .filter(|(_, r)| r.box_.as_ref().is_some_and(|b| b.slots.is_none()))
+        .map(|(id, _)| id)
+        .collect();
+    let moved = boxes
+        .into_iter()
+        .find(|id| {
+            let step = serde_json::json!({"reps": [id], "steps": [0, -1]});
+            let done = run_steps(&mut session, &[("rep.move", step)]) == [true];
+            let found = done && beside(&session.query(), *id);
+            if done && !found {
+                session.undo(&ew_api::Origin::Gui).expect("the move undoes");
+            }
+            found
+        })
+        .expect("a step up sets a side pin of one of the sample's boxes beside the grid's number");
+    let committed = commit_picked(&mut session, "box.reshape", |_, c| {
+        c.params["rep"] == live::id_json(moved) && c.params.get("cps").is_none()
+    });
+    assert!(
+        committed > 0,
+        "the arm widened the box and re-projected its pins"
+    );
+}
+
 /// The placing law ([`arms::placed_and_seated`]) on made-up results of a placing of seed 17's shape: the arm's placing
 /// of a function of a valve the terminal holds passes, and so does a new function, drawn on no page, of a device two
 /// levels under the terminal (as a valve on a sub-base is). The law refuses each drawing the seating never makes (doc
