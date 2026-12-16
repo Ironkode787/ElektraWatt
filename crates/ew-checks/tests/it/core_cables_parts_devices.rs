@@ -683,13 +683,6 @@ fn core045_a_change_over_contact_serves_one_no_or_nc_function() {
 
 /// An assembly `-U1` with children `-U1-Q1` and `-U1-Q2` (both with parts), its order codes covering `covers`.
 fn assembly_fx(covers: &[&[u128]], basis: &str) -> Fx {
-    let mut fx = Fx::new();
-    fx.part(0x7100, "VALVE", &json!({"description": "Valve"}));
-    fx.part(
-        0x7101,
-        "CONF",
-        &json!({"kind": "configured", "description": "Valve terminal"}),
-    );
     let configs: Vec<Value> = covers
         .iter()
         .enumerate()
@@ -698,6 +691,18 @@ fn assembly_fx(covers: &[&[u128]], basis: &str) -> Fx {
             json!({"order_code": format!("OC{i}"), "part": {"copy": us(0x7101)}, "covers": ids})
         })
         .collect();
+    assembly_with(configs, basis)
+}
+
+/// The assembly of [`assembly_fx`] with the order codes `configs`.
+fn assembly_with(configs: Vec<Value>, basis: &str) -> Fx {
+    let mut fx = Fx::new();
+    fx.part(0x7100, "VALVE", &json!({"description": "Valve"}));
+    fx.part(
+        0x7101,
+        "CONF",
+        &json!({"kind": "configured", "description": "Valve terminal"}),
+    );
     fx.push(
         json!({"$k": "device", "id": us(0x100), "tag": {"letter": "U", "counter": 1},
         "assembly": {"configs": configs, "bom_basis": basis}}),
@@ -728,6 +733,23 @@ fn core048_reports_children_not_covered_exactly_once() {
     );
     assert!(findings_of(&assembly(&[&[0x100, 0x101, 0x102]], "assembly"), "EW-CORE-048").is_empty());
     assert!(findings_of(&assembly(&[&[0x101]], "components"), "EW-CORE-048").is_empty());
+}
+
+/// EW-CORE-048 (doc 10 §3.7): order codes typed for the configuration list alone, none naming a part, order nothing,
+/// so the children's own parts stand and none is reported; once one code names a part, a child it leaves out is.
+#[test]
+fn core048_judges_only_order_codes_that_name_a_part() {
+    let typed = vec![
+        json!({"order_code": "8022-1"}),
+        json!({"order_code": "8022-2"}),
+    ];
+    assert!(findings_of(&assembly_with(typed, "assembly").build(), "EW-CORE-048").is_empty());
+    let f = findings_of(&assembly(&[&[0x101]], "assembly"), "EW-CORE-048");
+    assert_eq!(
+        f.iter().map(|f| f.discriminator.as_str()).collect::<Vec<_>>(),
+        ["uncovered"],
+        "{f:#?}"
+    );
 }
 
 /// EW-CORE-008 `form`: a page whose frame defaults name form copies the project does not hold is an error in

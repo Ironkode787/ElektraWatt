@@ -47,3 +47,4 @@ change here.
 - behaviour-change: Parts shows a valve terminal's Fewest and Most positions, and Save refuses in words a range that leaves out the part's count, whose outputs do not divide over its positions, or whose top position needs a pin the plug lacks.
 - behaviour-change: A valve put on a terminal's position without a symbol for its cell (a script without its copies) says it is not drawn there and names Draw its valves in the valve terminal.
 - text-change: The Dutch word for a valve terminal's positions in Parts is "Posities" (was "Standen").
+- behaviour-change: EW-CORE-048 judges only an assembly one of whose order codes names a part: order codes typed for the configuration list alone no longer report every child as uncovered.

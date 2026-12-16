@@ -637,9 +637,10 @@ pub const ORDER_CODES_COVER: RuleMeta = RuleMeta {
 /// part uses exactly once (FR-DEV-020, D-36): only an order code with a configured part covers (doc 03 §7: one
 /// without prints and covers nothing); covers are not transitive, so every descendant with own
 /// part lines is named, and a device named by two order codes would print twice. The assembly device itself may be
-/// covered, at most once. A descendant without part uses has no line to replace. One finding per device and
-/// condition: targets the assembly and the device, discriminator `uncovered` or `covered-twice`. A cover outside the
-/// assembly's subtree is not judged here.
+/// covered, at most once. A descendant without part uses has no line to replace. Only an assembly one of whose order
+/// codes names a part is judged (doc 10 §3.7): codes typed for the configuration list alone order nothing, so the
+/// children's own lines stand. One finding per device and condition: targets the assembly and the device,
+/// discriminator `uncovered` or `covered-twice`. A cover outside the assembly's subtree is not judged here.
 #[derive(Clone, Copy, Debug)]
 pub struct OrderCodesCover;
 
@@ -655,7 +656,7 @@ impl Rule for OrderCodesCover {
         let Some(assembly) = q.devices().get(head).and_then(|d| d.aspects.assembly.clone()) else {
             return Vec::new();
         };
-        if assembly.bom_basis != BomBasis::Assembly {
+        if assembly.bom_basis != BomBasis::Assembly || !assembly.configs.iter().any(|c| c.part.is_some()) {
             return Vec::new();
         }
         let mut covered: BTreeMap<Id<Device>, u32> = BTreeMap::new();
