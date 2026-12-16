@@ -339,9 +339,13 @@ page's grid), the commands' `rep_cps`, the drawn connection points of the scene 
 importers' (tables and QElectroTech), and the tools' ghost pins (placing, the interruption point, a moved symbol's
 proposals). A representation's place plus an offset in it (a pin, a corner of its box) is added in one place,
 `ew_derive::rep_point`, which returns the settled point; every reader of a pin's or a box corner's point takes it from
-there: `rep_cp_end`, the commands' `rep_cps` and `box.reshape`, the scene's pins, pin texts and box outlines, and the
-page tables' box (`TableBox`), from which the window's box tools read a side and a pin. `box.reshape` judges what it
-sets by that point (doc 06 §5.7). A move (by steps, by a script's `delta`) and the Select tool's re-solve move a
+there: `rep_cp_end`, the commands' `rep_cps`, `box.reshape` and a box's body (`rep_body`: the grid fit, the
+layout's and a bus symbol's room), the scene's pins, pin texts and box outlines, and the page tables' box (`TableBox`),
+from which the window's box tools read a side and a pin. One reader stays on the stored sum: a half-turned black
+box's text frame (`ew_derive::text_frame`), whose origin `2C − pos` is exact, so that a half turn leaves a placed
+text's stored position as it was and a second gives the record back; on a box moved by grid steps a settled centre
+would lie 1 nm off and the turn would rewrite the position. `box.reshape` judges what it sets by that point (doc 06
+§5.7). A move (by steps, by a script's `delta`) and the Select tool's re-solve move a
 wire's end by its pin's own displacement, which can differ from its symbol's by 1 nm. A position 1 nm beside a grid
 point is still off the grid to the commands (its pins' points are on it, but it is no fitted symbol). `Grid::settle`
 is the rule `settle_point` applies.

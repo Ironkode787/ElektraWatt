@@ -120,17 +120,26 @@ pub(crate) fn fitted_pos(tx: &TxBuilder<'_>, rep: &Representation, grid: Grid) -
     add(rep.pos, sub(to, at)?)
 }
 
-/// The body of `rep` as its symbol's graphics bound it (a drawn box: its outline), on the page, `[x0, y0, x1, y1]`.
+/// The body of `rep` as its symbol's graphics bound it (a drawn box: its outline's corners where the page draws them,
+/// [`ew_derive::rep_point`]), on the page, `[x0, y0, x1, y1]`.
 pub(crate) fn rep_body(tx: &TxBuilder<'_>, rep: &Representation) -> Option<[i64; 4]> {
     let corners: Vec<Pt2> = match rep.box_.as_ref().filter(|b| !b.outline.is_empty()) {
-        Some(b) => b.outline.iter().map(|p| rep.orient.apply(*p)).collect(),
+        Some(b) => {
+            let grid = tx.get::<Page>(rep.page)?.grid;
+            (b.outline.iter())
+                .map(|p| ew_derive::rep_point(rep, grid, *p))
+                .collect::<Option<_>>()?
+        }
         None => {
             let (lo, hi) = drawn(tx, rep)?.0.graphic_bounds()?;
-            vec![rep.orient.apply(lo), rep.orient.apply(hi)]
+            [lo, hi]
+                .map(|p| rep.orient.apply(p))
+                .map(|p| Pt2::new(Nm(p.x.0 + rep.pos.x.0), Nm(p.y.0 + rep.pos.y.0)))
+                .to_vec()
         }
     };
-    let xs = corners.iter().map(|p| p.x.0 + rep.pos.x.0);
-    let ys = corners.iter().map(|p| p.y.0 + rep.pos.y.0);
+    let xs = corners.iter().map(|p| p.x.0);
+    let ys = corners.iter().map(|p| p.y.0);
     Some([xs.clone().min()?, ys.clone().min()?, xs.max()?, ys.max()?])
 }
 
