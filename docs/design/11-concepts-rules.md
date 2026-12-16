@@ -405,7 +405,7 @@ needs it passes the part by. Nothing is read from a description, a type code or 
 3. **A rotary drive and a gripper** give `acting` only. Their makers state the air per cycle, not a piston's travel
    (a gripper's jaw stroke is not its piston's), so piston, rod and stroke stay empty and a feature that computes from
    them passes such a part by.
-4. **Where a person types them.** In Parts, the group **Cylinder** (Cilinder), after Valve, holds the four fields.
+4. **Where a person types them.** In Parts, the group **Cylinder** (Cilinder), after Pneumatics, holds the four fields.
    It is shown for a pneumatic part (one with a `fluid` section) that is listed under Cylinders (`CylinderFluid`:
    the cylinders, the rotary drive and the gripper), by its own Listed under or else its main function's (doc 07
    §5.4), so a part drawn as a cylinder's symbol shows it as soon as its piece is chosen; it is shown as well for a
@@ -421,10 +421,14 @@ needs it passes the part by. Nothing is read from a description, a type code or 
    2: a service unit, a filter, a regulator, a lubricator, the shut-off and the soft-start valve. The air supply, a
    service unit drawn with one port, gives it at that port, 1. No member of its own is added for either flow.
 7. **A port's connection** is its `thread` as the data sheet writes it (`M5`, `G1/8`, `G1/4`, `G3/8`), or, for a
-   push-in port, `push_in_od`, the outer diameter of the tube it takes; a port gives one of the two. A fitting's
-   `port_thread` is written the same way, so a port's thread and a fitting's compare as text. A valve terminal's
-   working ports are push-in on its base: the terminal's part has an entry for ports 2 and 4 at each position p,
-   1 to its positions.
+   push-in port, `push_in_od`, the outer diameter of the tube it takes. A port gives one of the two; where it gives
+   both, the push-in size counts (the port takes the tube itself: no fitting is proposed for it and EW-FL-006
+   compares a tube at it with that size), and nothing refuses the pair. A fitting's `port_thread` is written the same
+   way, so a port's thread and a fitting's compare as text. A valve terminal's working ports are push-in on its
+   base: the terminal's part has an entry for ports 2 and 4 at each position p, 1 to its positions. A person types
+   them in Parts, group **Pneumatics** (Pneumatiek), in its ports table (Add port / Poort toevoegen), one row per
+   port: Port, Position of the port (a valve terminal's entry), Push-in for a tube of, Flow (`qn`, rules 5 and 6)
+   and Port thread (Poort, Stand van de poort, Insteek voor een slang van, Doorstroming, Poortschroefdraad).
 8. **The starter parts carry them**, consistent with one another: the cylinders and the rotary drive G1/8 at A and B, the gripper M5; the
    stand-alone valves G1/8 at every port (the piloted valve's pilot port 14 M5), 700 l/min at 2 and 4, a 5/3 valve
    600; the terminal's valves 400 (5/2) and 350 (5/3) l/min; the terminals push-in 6 mm at 2 and 4, the supply

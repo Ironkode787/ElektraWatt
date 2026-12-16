@@ -138,7 +138,7 @@ part at a glance: whether it is saved; where it lives; which devices of the open
 
 **The groups** are those the part's kind has, in this order, and no other (§2.5 says which fields each kind has):
 Identity; On the schematic; Connection points; In the cabinet; the kind's own (Enclosure, Mounting plate, Rail, Duct,
-Cable, Wire, Ferrule, Marker, Gland, Valve, Cylinder, Tube, PLC, Network ports); Technical data; Goes with it; About.
+Cable, Wire, Ferrule, Marker, Gland, Pneumatics, Cylinder, Tube, PLC, Network ports); Technical data; Goes with it; About.
 Connection points follows On the schematic because the two are one thing seen twice: where a pin is named, and what a
 wire needs at it. A cabinet has no pins and is asked for none; a wire has no size in the cabinet.
 
