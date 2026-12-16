@@ -276,6 +276,39 @@ fn new_project_says_why_create_waits_and_keeps_what_was_typed() {
     h.state_mut().shell_mut().shutdown();
 }
 
+/// New project's End user follows the customer in grey while untyped, "as the customer" at its right: a customer
+/// longer than the field is cut short before that label, never drawn under it.
+#[test]
+fn a_long_followed_customer_is_cut_before_its_label() {
+    let tmp = Tmp::new();
+    let mut h = harness_with(gui_shell(&tmp), Scripted::default(), None);
+    settle(&mut h);
+    h.get_by_label("New project…").click();
+    settle(&mut h);
+    let customer = "Example Food Processing and Packaging Cooperative of the Northern Provinces and Islands";
+    crate::support::dispatch(&mut h, "new_project.set", json!({ "customer": customer }));
+    settle(&mut h);
+    let painted: Vec<(String, egui::Rect)> = (crate::support::texts(&h).iter())
+        .map(|t| (t.galley.text().to_owned(), t.galley.rect.translate(t.pos.to_vec2())))
+        .collect();
+    let label = (painted.iter())
+        .find(|(t, _)| t == "as the customer")
+        .map(|(_, r)| *r)
+        .expect("the label");
+    // The grey copy in End user's row, beside the label; Customer's own field above holds the same words.
+    let hint = (painted.iter())
+        .find(|(t, r)| t.starts_with("Example Food") && r.y_range().contains(label.center().y))
+        .map(|(_, r)| *r)
+        .expect("the customer in grey");
+    assert!(
+        hint.right() <= label.left(),
+        "the grey copy ends at {}, the label starts at {}",
+        hint.right(),
+        label.left()
+    );
+    h.state_mut().shell_mut().shutdown();
+}
+
 /// Close with answers in the wizard asks before it goes:
 /// Back to the wizard stays, Close keeps the answers for the next time, and Close and drop my answers drops them.
 #[test]

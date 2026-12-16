@@ -57,20 +57,13 @@ fn text_field(
     let mut field = TextEdit::singleline(&mut text)
         .desired_width(width)
         .min_size(egui::vec2(0.0, t.size_control));
-    if let Some((followed, _)) = follows {
-        field = field.hint_text(components::styled(followed, &t.type_body, t.text_tertiary));
+    // Whose value it is stands in the field after the grey copy, which is cut short before it.
+    if let Some((followed, whose)) = follows {
+        field = field
+            .hint_text(components::styled(followed, &t.type_body, t.text_tertiary))
+            .suffix(components::styled(whose, &t.type_small, t.text_tertiary));
     }
     let edit = ui.add(field).labelled_by(label);
-    if let Some((_, whose)) = follows {
-        let rect = edit.rect;
-        ui.painter().text(
-            egui::pos2(rect.right() - t.space_3, rect.center().y),
-            egui::Align2::RIGHT_CENTER,
-            whose,
-            theme::font(&t.type_small),
-            t.text_tertiary.color32(),
-        );
-    }
     if focus {
         edit.request_focus();
     }
