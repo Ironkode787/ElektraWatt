@@ -46,7 +46,7 @@ WP-S1.32,S1,"Automation 1.0: scripts, jobsets, macro recorder, MCP writes",M6,1.
 WP-S1.33,S1,Plugins: WASM component host and SDK (1.x),1.x,1.x,,1.x,6,9,14,WP-S1.32,,FR-EXT-019..FR-EXT-021 FR-EXT-035..FR-EXT-037 NFR-SEC-07,NFR-SEC-07,Core developer
 WP-S1.34,S1,"Core, collaboration and automation backlog (1.x)",1.x,1.x,,1.x,8,11.5,16,WP-S1.31,,FR-PRJ-027 FR-PAG-004 FR-PAG-022 FR-SYM-027 FR-DEV-035 FR-DEV-036 FR-NUM-027 FR-MAC-016 FR-CHK-059 FR-REV-019 FR-COL-019 FR-COL-020 FR-COL-023 FR-EXT-018 FR-EXT-022 FR-I18N-014..FR-I18N-016 FR-PLC-010 FR-BUS-020 FR-BUS-021 FR-FLU-022 FR-FLU-025 FR-FLU-034,,Core developer
 WP-S1.35,S1,"Actuators and their sensors: mounted sensors, wired or plugged, the actuator list",M5,M5,,1.0,3,4,6,WP-S1.25 WP-S2.13,,FR-FLU-035 FR-FLU-036 FR-FLU-029 FR-FLU-046,AC-32 AC-43,Core developer
-WP-S1.36,S1,"Tubes for the workshop: size in the tool, numbering, estimated lengths, fittings, cut list, labels",M5,M5,,1.0,2.5,3.5,5,WP-S1.25 WP-S2.13,,FR-FLU-011 FR-FLU-013 FR-FLU-040 FR-FLU-041 FR-FLU-042 FR-FLU-046,AC-32 AC-43,Core developer
+WP-S1.36,S1,"Tubes for the workshop: size in the tool, numbering, estimated lengths, fittings, cut list, labels",M5,M5,,1.0,2,3,4.5,WP-S1.25 WP-S2.13,,FR-FLU-011 FR-FLU-013 FR-FLU-040 FR-FLU-041 FR-FLU-042 FR-FLU-046,AC-32 AC-43,Core developer
 WP-S1.37,S1,Air consumption and force,M5,M5,,1.0,2,3,4.5,WP-S1.35 WP-S1.36,,FR-FLU-044 FR-FLU-045 FR-FLU-046,AC-43,Core developer
 WP-S1.38,S1,"Parts 1.0, second part: classification, quality level, commercial data and the order list, library lint, render and pack",M6,M6,,1.0,2.5,3.5,5,WP-S1.28,,FR-PRT-018 FR-PRT-019 FR-PRT-021 FR-PRT-025 FR-PRT-032,,Core developer
 WP-S1.39,S1,"One place for parts: adding, changing and viewing a part of every kind, with its symbol",M4,M4,,1.0,,,,WP-S1.28 WP-S2.10,,,,Core developer
@@ -70,8 +70,8 @@ WP-S2.17,S2,Design language and UI polish,M-PP,M-PP,,MVP,4.3,5.8,8.3,WP-S2.05 WP
 WP-S2.18,S2,"Basic elements from the window: starter symbols, parts and joined functions",M2,M2,,MVP,2,3,4.5,WP-S2.04 WP-S1.19 WP-S7.02,,FR-DEV-005 FR-DEV-038 FR-SYM-015 FR-UI-017,,UI developer
 WP-S2.19,S2,The schematic autorouter,M2,M2,,MVP,4,5.5,9,WP-S2.04 WP-S2.12,,FR-CON-001 FR-CON-003 FR-CON-004 FR-CON-007 FR-CON-031 FR-XRF-009 FR-XRF-014,,Core developer
 WP-S2.20,S2,Drive a cylinder: the actuator column from a valve or a terminal position,M5,M5,,1.0,2,3,4.5,WP-S1.35 WP-S7.09 WP-S2.21,,FR-FLU-037 FR-FLU-029,AC-43,UI developer
-WP-S2.21,S2,"Valve terminals 2: size on placing, the positions table, input modules",M5,M5,,1.0,3,4.5,7,WP-S2.13 WP-S1.35,,FR-FLU-038 FR-FLU-039 FR-PLC-028,AC-43,UI developer
-WP-S2.22,S2,Pneumatic parts by kind,M5,M5,,1.0,1.5,2,3,WP-S7.09,,FR-FLU-043 FR-PRT-015,AC-43,UI developer
+WP-S2.21,S2,"Valve terminals 2: size on placing, the positions table, input modules",M5,M5,,1.0,2.5,4,6,WP-S2.13 WP-S1.35,,FR-FLU-038 FR-FLU-039 FR-PLC-028,AC-43,UI developer
+WP-S2.22,S2,Pneumatic parts by kind,M5,M5,,1.0,1,1.5,2.5,WP-S7.09,,FR-FLU-043 FR-PRT-015,AC-43,UI developer
 WP-S2.23,S2,Valve terminals over several pages,M5,M5,,1.0,2.5,4,6.5,WP-S2.21,,FR-FLU-047,AC-43,UI developer
 WP-S3.01,S3,"Display list, scene and symbol model",M1,M1,,MVP,4,5.5,8,WP-S1.02,,FR-SYM-001..FR-SYM-006 FR-SYM-009..FR-SYM-014 FR-SYM-016 FR-SYM-019 FR-SYM-021 FR-OUT-018,AC-02,Output and migration developer
 WP-S3.02,S3,"Frames, forms, title blocks, text and fonts",M1,M1,,MVP,3,4.5,7,WP-S3.01,,FR-PAG-014..FR-PAG-019 FR-PAG-021 FR-PAG-023 FR-PAG-029 FR-PAG-031 FR-REP-032..FR-REP-037 FR-OUT-027 NFR-REL-17,AC-01 AC-04,Output and migration developer
@@ -135,4 +135,4 @@ WP-S7.05,S7,"User documentation, rule pages and MVP tutorials",M2,M2,,MVP,4.5,6.
 WP-S7.06,S7,"M4's acceptance on the sample project: its cabinet, routed, with the blessed outputs",M4,M4,,1.0,2,3,4.5,WP-S4.08 WP-S5.07,,FR-LAY-051 FR-MFG-031,AC-34 AC-35,Content maintainer
 WP-S7.07,S7,"Documentation and tutorials 1.0, German translation",M7,M7,,1.0,3.5,5,7.5,WP-S7.05,,NFR-DOC-03 NFR-A11Y-06 NFR-COMP-06 NFR-I18N-01,NFR-DOC-03,Docs maintainer
 WP-S7.08,S7,First manufacturer data pack and content repositories,M7,M7,,1.0,1.5,2.5,4,WP-S1.38,,NFR-LIC-06,,Content maintainer
-WP-S7.09,S7,Pneumatic content 2: the symbols and generic parts a machine needs,M5,M5,,1.0,2,3,4.5,WP-S1.25,,FR-SYM-008 FR-FLU-001 FR-FLU-007,AC-43,Content maintainer
+WP-S7.09,S7,Pneumatic content 2: what the new features and the sample's machine need,M5,M5,,1.0,1,1.5,2.5,WP-S1.25,,FR-SYM-008 FR-FLU-001 FR-FLU-007,AC-43,Content maintainer

@@ -123,7 +123,7 @@ Rows that a work package of [m5.md](m5.md) takes. The lane checks each row first
 answers is deleted with a line in its report.
 
 - FT-1760 `ew-commands` (WP-S1.35): N-FL-4 makes a `drives` link from a valve's working port's own net only, so a cylinder behind a throttle gets none by itself (the checks follow the path through it since M3's review).
-- FT-1732 `content, ew-reports` (WP-S1.36): The tube cut list has no cut allowance and no order increment, and the tube labels no marker part: none has part data yet (WP-S1.25).
+- FT-1732 `content, ew-reports` (WP-S1.36): The tube cut list has no cut allowance per end and no order increment per tube part (one increment holds for the whole project), and the tube labels take a marker made for wires: a marker part cannot say that it marks tubes.
 - FT-1783 `ew-viewmodel, ew-ui` (WP-S1.36): A tube's size is chosen in the Tube tool's bar, beside its line kind; it takes the project's default now.
 - FT-1801 `ew-viewmodel` (WP-S1.36): A tube drawn in a project without a default tube stops for the project's fluid settings; offer the size where the tube is drawn.
 - FT-1769 `ew-api, ew-viewmodel` (WP-S2.21): A valve terminal part that comes in several sizes is not asked for its size when it is placed: the number of positions is the part's, and a part that names its sizes changes the part record, which the format grows only additively (decide how a part names them first).

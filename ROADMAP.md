@@ -38,7 +38,8 @@ that is running and the open work are in [docs/plan/](docs/plan/README.md).
 | M3.5 | Closed: 0.3.5 was released on 2026-11-26, hygiene, one architecture and a fix round ([plan and log](https://github.com/Ironkode787/ElektraWatt/blob/73b290039a04f6b58bd4b35a7004bfccbfee1de1/docs/plan/m3.5.md)) |
 | M4 | Closed: 0.4.0 was released on 2026-12-05, from the schematic to the built cabinet ([plan and log](https://github.com/Ironkode787/ElektraWatt/blob/724e53a3181bc7957ad38ec102ab2cae1b32c329/docs/plan/m4.md)) |
 | M4.5 | Closed: 0.4.5 was released on 2026-12-16, fixes and hygiene, with the window's code taken apart by area ([plan and log](https://github.com/Ironkode787/ElektraWatt/blob/992989e2fda6651b7c7280a17c89f0557702bcb8/docs/plan/m4.5.md)) |
-| M5 to M7, 1.x | Not started |
+| M5 | Running since 2026-12-16: fluid power, release 0.5.0 ([plan](docs/plan/m5.md)) |
+| M6, M7, 1.x | Not started |
 
 What works today, in short: the desktop window opens, edits and checks a project, with navigators, table mode, a
 history, the 2D panel layout and printing; the `ew` command-line tool imports QElectroTech projects, checks, exports

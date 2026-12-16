@@ -1,6 +1,6 @@
 # The plan
 
-**Running:** no milestone. M5, fluid power, is decided and not started ([m5.md](m5.md)); the rows that 0.4.5
+**Running:** M5, fluid power, since 2026-12-16 ([m5.md](m5.md)); its release is 0.5.0. The rows that 0.4.5
 left are in [the backlog](backlog.md). **Done:**
 M4.5, fixes and hygiene, closed with the release of 0.4.5 on 2026-12-16 ([m4.5.md](https://github.com/Ironkode787/ElektraWatt/blob/992989e2fda6651b7c7280a17c89f0557702bcb8/docs/plan/m4.5.md),
 [its plan for the structure](https://github.com/Ironkode787/ElektraWatt/blob/992989e2fda6651b7c7280a17c89f0557702bcb8/docs/plan/m4.5-architecture.md));
@@ -13,7 +13,7 @@ M2.5, maintenance, closed on 2026-11-11 ([m2.5.md](https://github.com/Ironkode78
 
 | File | What it is |
 |---|---|
-| [m5.md](m5.md) | The fluid milestone, decided and not started: its scope, its work packages, the order |
+| [m5.md](m5.md) | The milestone that is running, fluid power: its scope, its work packages, the order |
 | [backlog.md](backlog.md) | Open work, one row each, by milestone. A finished row is deleted |
 | [backlog-later.md](backlog-later.md) | Unscheduled rows: a seed for planning, not a commitment |
 | [work-packages.csv](work-packages.csv) | The work breakdown: one row per work package, built and unbuilt, with its milestone |
