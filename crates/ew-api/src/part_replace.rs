@@ -888,7 +888,7 @@ fn lead_counts(plan: &ReplacePlan, devices: usize) -> Vec<(LeadKind, usize, bool
     let pins = (layout.iter())
         .filter(|t| t.key() == "replace-pins-elsewhere")
         .map(|t| match t.args().first() {
-            Some(crate::TextArg::Plain(tags)) => tags.split(", ").count(),
+            Some(crate::TextArg::List(tags)) => tags.items.len(),
             _ => 1,
         })
         .sum();
@@ -1190,10 +1190,19 @@ fn layout_changes(
             .map(|(id, _)| id)
             .collect();
         let pins = pins_elsewhere(before, after, &placements, devices);
+        // The tags as a list, so that the lead counts them ([`lead_counts`]).
+        let comma = || ew_derive::text!("part-fields-between");
         out.push(if pins.is_empty() {
             text!("replace-layout-same")
         } else {
-            text!("replace-pins-elsewhere", pins.join(", "))
+            text!(
+                "replace-pins-elsewhere",
+                crate::TextArg::List(ew_l10n::List::new(
+                    pins.into_iter().map(crate::TextArg::Plain).collect(),
+                    comma(),
+                    comma(),
+                ))
+            )
         });
     }
     (moved, leaving, out, rail)
