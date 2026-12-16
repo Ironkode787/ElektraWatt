@@ -124,12 +124,12 @@ calculation contain nothing to exclude, while the PLC overview, the I/O list and
 203 runs `plc.bind_channel{channel, endpoint}`. It clears a previous binding of the same CP in the same transaction
 (FR-PLC-005) and is one undo step.
 
-**A sensor's signal on an input** ([11](11-concepts-rules.md) §3.4). A cylinder sensor reaches an input channel one
+**A sensor's signal on an input** ([11](11-actuators-sensors.md) §3.4). A cylinder sensor reaches an input channel one
 of two ways, and neither touches `binding`, which stays the module's pin (N3) or the served CP:
 1. **Wired:** its electrical function is drawn and wired, and the channel's **traced** target (§3.5) is that function.
    Nothing is stored for it.
 2. **Plugged:** the channel's manual `target` (FR-PLC-054) is the sensor's main function, set by `sensor.connect`
-   ([11](11-concepts-rules.md) §3.4 rule 11), which clears a stored state Spare, or by `fields.set` on the channel's
+   ([11](11-actuators-sensors.md) §3.4 rule 11), which clears a stored state Spare, or by `fields.set` on the channel's
    `target`. A plugged sensor is never drawn on an electrical page. The target gives the channel its device's state
    (§3.2), the sensor's mark prints the address in its `PlcAddress` slot (§3.6), and the I/O list names it
    (FR-PLC-023); deleting the sensor unlinks the target, deleting the module deletes the channel.
