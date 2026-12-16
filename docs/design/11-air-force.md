@@ -29,10 +29,10 @@ demand at the stated cycle rates; times, peaks and pressure drops are left out, 
    never under-counted and the force never over-stated. Port A gives the advancing stroke's pressure p_A, port B the
    retracting stroke's p_B (§3.4: the retracted end is port A's).
 3. **A cylinder's sizes** are the `fluid.cylinder` of its main part: piston diameter D, rod diameter d, stroke s and
-   acting. An absent `acting` is read from the main function's FnDef: category `SingleActing` is single-acting, any
-   other double-acting. An actuator is **sized** when D and s are given and, double-acting, d (0 for a rodless
-   cylinder). A = π/4·D², a = π/4·d². A gripper, a rotary drive and a part of one's own without these are not sized:
-   their force and air read "—" and they are not counted (rule 11).
+   acting. An absent `acting` follows the cylinder piece, as Parts shows it greyed ([07](07-pneumatic-parts.md)
+   §5.14 rule 5): ports A and B double-acting, port A alone single-acting. An actuator is **sized** when D and s are
+   given and, double-acting, d (0 for a rodless cylinder). A = π/4·D², a = π/4·d². A gripper, a rotary drive and a
+   part of one's own without these are not sized: their force and air read "—" and they are not counted (rule 11).
 4. **Force**, the theoretical force data sheets give: advancing F⁺ = p_A·A, retracting F⁻ = p_B·(A − a), a pressure
    in bar being 0.1 N/mm²; a single-acting cylinder has no retracting force ("—": its spring's), and its spring is not
    deducted from F⁺. EW-GEN-CYL-1 (32, 12, 100 mm) at 6 bar gives 483 N and 415 N, a 32 mm data sheet's figures.
@@ -66,7 +66,8 @@ demand at the stated cycle rates; times, peaks and pressure drops are left out, 
 10. **A supply's units** are its air-preparation devices: a device with a function on a FnDef whose categories hold
     `AirPreparation` and that has a port 2 (a filter, regulator, lubricator, service unit, shut-off or soft-start
     valve), or whose categories hold `Source` (the air supply), and whose **outlet** (port 2, else port 1) lies in the
-    zone. A unit's **nominal flow** is its part's `qn` at the outlet ([11](11-concepts-rules.md) §2.6 rule 6). It
+    zone. A unit's **nominal flow** is its part's `qn` at the outlet, its Standard nominal flow rate
+    ([11](11-concepts-rules.md) §2.6 rule 6), as EW-GEN-AIR-1, EW-GEN-FRL-1 and EW-GEN-REG-1 give 1 500 l/min. It
     **passes** the demand of the consumers that its outlet reaches along the paths of §5.3 (never into an exhaust),
     with the leakage allowance: a service unit at the machine's inlet passes the whole total, a regulator in front of
     one gripper that gripper's air. A unit that passes more than its nominal flow is a warning, EW-FL-019. A unit
@@ -76,13 +77,16 @@ demand at the stated cycle rates; times, peaks and pressure drops are left out, 
     **No medium** ("Geen medium": "no medium reaches its ports"), which EW-FL-010 reports at its valve.
 12. **The flow a speed needs**, for an actuator with a speed v: the larger of A·v·(p_A + p_atm)/p_atm advancing and,
     double-acting, (A − a)·v·(p_B + p_atm)/p_atm retracting, in Nl/min. Beside it stands the **valve flow**: the
-    `qn` of the driving valve's part at its working ports 2 and 4, the smaller where they differ
-    ([11](11-concepts-rules.md) §2.6 rule 5), for each valve whose tracked target the actuator is (its Driven by). A
-    valve flow below the need is an information, EW-FL-020. No speed is predicted.
+    `qn` of the driving valve at its working ports 2 and 4, the smaller where they differ, read where
+    [11](11-concepts-rules.md) §2.6 puts it (rule 5 and the row `ports[]`): for a valve of a valve terminal the module
+    part's entry for its position where one gives it, else the valve's own part, as EW-GEN-VLV-3 gives 400 l/min; for
+    each valve whose tracked target the actuator is (its Driven by). A valve whose part gives none reads "—". A valve
+    flow below the need is an information, EW-FL-020. No speed is predicted.
 13. **Where each datum is typed.** Cycles, load and speed: the Actuator table and the actuator's Properties, group
     **Duty**. The leakage allowance and the warning share: Fluid settings… ([11](11-algorithms-outputs.md) §7). A
-    cylinder's sizes and a valve's or a unit's flow: Parts, groups Cylinder and Pneumatics, whose Ready for lists the
-    feature **Air and force** (Lucht en kracht) as reading piston diameter, stroke, rod diameter and a port's flow,
+    cylinder's sizes and a valve's or a unit's **Standard nominal flow rate** (Nominaal normdebiet): Parts, groups
+    Cylinder and Pneumatics, whose Ready for lists the feature **Air and force** (Lucht en kracht) as reading piston
+    diameter, stroke, rod diameter and a port's Standard nominal flow rate,
     each passing the part by when missing ("Without piston diameter, air consumption and force pass this cylinder
     by." / "Zonder zuigerdiameter slaan luchtverbruik en kracht deze cilinder over."). Every "—" that a part's missing
     datum causes offers **Edit part…**, which opens Parts on that part at the field ([07](07-place.md) §5.7): one
@@ -114,7 +118,7 @@ demand at the stated cycle rates; times, peaks and pressure drops are left out, 
   **Pressure bar**, **Force adv. N**, **Force retr. N**, **Load share**, **Air/cycle Nl**, **Air/min Nl/min**,
   **Flow needed Nl/min** and **Valve flow l/min** ("Druk bar", "Kracht uit N", "Kracht in N", "Belastingsgraad",
   "Lucht/cyclus Nl", "Lucht/min Nl/min", "Benodigd debiet Nl/min", "Ventieldebiet l/min"). The three typed columns
-  take Fill down (Ctrl+D) with the toast "Set Cycles per minute on 6 rows · Undo", Ctrl+Enter, paste and Delete. A
+  take Fill down (Ctrl+D) with the toast "Set Cycles per minute on 5 rows · Undo", Ctrl+Enter, paste and Delete. A
   load share above the warning share stands in the warning colour with the triangle, a valve flow below the need with
   the information icon; a cell after "≈" keeps the sign. A not-sized actuator's Force adv. cell reads "— Edit part…"
   as a link that opens Parts at the part's first missing size ("— Choose part…" for an actuator without a part); its
@@ -130,10 +134,13 @@ demand at the stated cycle rates; times, peaks and pressure drops are left out, 
   all, as Function text does.
 - **Air consumption** ("Luchtverbruik", `NavKind::Air`, word `air`) is a tab of the bottom dock after the Medium
   table and before the Actuator table, in the Fluid workspace, and a button of the Fluid tab after Medium table. Its
-  rows are the report's (`air_consumption`, [11](11-algorithms-outputs.md) §8.2) in the report's order: per supply a
+  columns are Consumer (the key), Part, Pressure bar, Cycles/min, Air/cycle Nl, Air/min Nl/min, Nominal flow l/min
+  and Note; the report's Function, Cylinder, Cylinder Nl and Tubes Nl stand in its Columns menu, off. Its rows are
+  the report's (`air_consumption`, [11](11-algorithms-outputs.md) §8.2) in the report's order: per supply a
   **supply row** (the medium's name in the key column, in SemiBold on the sunken surface, its pressure, its total in
   Air/min and "from -201X1:1" in Note; a click highlights its zone as the Medium table's row does), its **actuator
-  rows** in natural tag order (Show on page and the actuator's menu, as in the Actuator table), its **leakage row**
+  rows** in natural tag order (Show on page and the actuator's menu, as in the Actuator table; a row not counted
+  says why in Note, "not counted: no piston diameter and stroke · Edit part…"), its **leakage row**
   ("Leakage 10 %", its allowance in Air/min; a click opens Fluid settings…) and its **unit rows** (tag, part,
   Nominal flow, the flow it passes in Air/min, its share in Note, the warning colour and triangle above 100 %); after
   the last supply, when there are two or more, **All supplies** ("Alle voedingen") with the sum of their totals; then
@@ -150,7 +157,8 @@ cylinders and their air and force read "—" with "No medium reaches -201M1's po
 Compressed air, 6 bar, and sets it as the Medium of the air supply -201X1 in its Properties.
 
 1. He opens the Actuator table from the Fluid tab and looks past Sensor part: -201M1 and -201M2 read 6 bar, 483 N,
-   415 N, Air/cycle 1.482 and 1.556 Nl (their tubes are 3 m and 3.5 m a side, 4 mm inside), Air/min "—".
+   415 N, Air/cycle 1.482 and 1.556 Nl (their tubes are 3 m and 3.5 m a side, 4 mm inside), Air/min "—", Valve
+   flow 400 l/min (their valves are EW-GEN-VLV-3).
 2. He types 12 in -201M1's Cycles/min, marks both rows and presses Ctrl+D: "Set Cycles per minute on 2 rows · Undo";
    Air/min reads 17.8 and 18.7 Nl/min.
 3. He types the loads he knows: 250 N on -201M1 (52 %), 400 N on -201M2, whose Load share reads 83 % in the warning
@@ -161,13 +169,14 @@ Compressed air, 6 bar, and sets it as the Medium of the air supply -201X1 in its
 5. Output ▸ Report… Air consumption prints it for the plant engineer, its notes on the last page.
 
 *His own parts.* Station 2 on page 202 has its own drop: the medium "Compressed air, station 2", 6 bar, at the air
-supply -202X1 (EW-GEN-AIR-1), then -202A1, a service unit he made in Parts with Flow 300 l/min at port 2. His lift
-cylinder -202M1 is a part he made with the Cylinder group: piston diameter 63, rod 20, stroke 200, double-acting; its
-tubes are 8/6 mm, 3 m a side by the estimate of +CAB and +FLD. He types 20 cycles and a speed of 500 mm/s, and 30
-cycles on his two 50 mm pushers and on -202M4. The second supply reads ≈ 386.8 Nl/min: -202X1 passes it at 26 % of
-1 500 l/min, -202A1 at 129 % of 300 l/min in the warning colour, and EW-FL-019 names -202A1. EW-FL-020 says that
--202M1 needs 647 Nl/min at 500 mm/s and its valve -202K1-Q1 gives 400 l/min. His rotary drive -202M5 and the gripper
--202M6 stand in the supply, not counted, with "no piston diameter and stroke in EW-GEN-ROT-1 · Edit part…".
+supply -202X1 (EW-GEN-AIR-1), then -202A1, a service unit he made in Parts with a Standard nominal flow rate of
+300 l/min at port 2. His lift cylinder -202M1 is a part he made with the Cylinder group: piston diameter 63, rod 20,
+stroke 200, double-acting; its tubes are 8/6 mm, 3 m a side by the estimate of +CAB and +FLD. He types 20 cycles and a
+speed of 500 mm/s, and 30 cycles on his two 50 mm pushers and on -202M4. The second supply reads ≈ 386.8 Nl/min:
+-202X1 passes it at 26 % of 1 500 l/min, -202A1 at 129 % of 300 l/min in the warning colour, and EW-FL-019 names
+-202A1. EW-FL-020 says that -202M1 needs 647 Nl/min at 500 mm/s and its valve -202K1-Q1, an EW-GEN-VLV-3, gives
+400 l/min. His rotary drive -202M5 and the gripper -202M6 stand in the supply, not counted, with "no piston diameter
+and stroke in EW-GEN-ROT-1 · Edit part…".
 
 **Stored and derived.** Each member is optional, so an older project opens unchanged:
 
