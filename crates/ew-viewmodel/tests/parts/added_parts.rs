@@ -433,7 +433,8 @@ fn the_replace_card_is_planned_anew_and_applies_what_it_says() {
         done(s, "part.search", json!({"text": "MY-K2", "fits": false}));
         let idx = offer(s, "MY-K2");
         done(s, "part.search", json!({"row": idx + 1}));
-        s.part_replace_words(idx).expect("what follows").lead
+        let lead = s.part_replace_words(idx).expect("what follows").lead;
+        lead.map(|clauses| clauses.into_iter().map(|(words, _)| words).collect())
     };
     let lead = open(&mut s).unwrap_or_default();
     assert!(lead.contains("1 added part is taken off"), "{lead}");

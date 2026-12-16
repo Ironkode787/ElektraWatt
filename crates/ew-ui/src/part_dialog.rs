@@ -220,12 +220,23 @@ pub(crate) fn chooser(
                 // The dialog's plan of the active row; until the shell has it for the row just taken, nothing is said.
                 let words = act.and_then(|i| shell.part_replace_words(i));
                 // The lead, every kind of thing Apply changes with its count, never scrolls: it stays in view with Apply
-                // however long the rest is (doc 07 §5.11).
+                // however long the rest is (doc 07 §5.11); a clause whose section's lines carry the warning mark carries
+                // it too.
                 let top = ui.cursor().min.y;
                 if let Some(lead) = words.as_ref().filter(|w| w.follows).and_then(|w| w.lead.as_ref()) {
-                    ui.add(
-                        egui::Label::new(RichText::new(lead).font(theme::font(&t.type_body_strong))).wrap(),
-                    );
+                    ui.horizontal_wrapped(|ui| {
+                        ui.spacing_mut().item_spacing.x = 0.0;
+                        for (clause, marked) in lead {
+                            if *marked {
+                                crate::parts_place::mark(ui, IconId::alert_triangle, t.warning.color32());
+                                ui.add_space(t.space_1);
+                            }
+                            ui.add(
+                                egui::Label::new(RichText::new(clause).font(theme::font(&t.type_body_strong)))
+                                    .wrap(),
+                            );
+                        }
+                    });
                     ui.add_space(t.space_2);
                 }
                 // As high as the list whatever the row says, so that the dialog holds still as the cursor moves.

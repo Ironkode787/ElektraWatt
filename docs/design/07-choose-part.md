@@ -72,9 +72,14 @@ recently used parts are scopes beside All, In this project and My parts.
 made anew whenever anything it reads changes (the row, the devices, the offer, the boxes and the rail's choice on the
 right side, the project's revision, the language), and Replace commits that same plan, never one remembered beside a
 fresh one. It **leads** with one sentence that names every kind of thing Replace changes with its count, a clause only
-where it is so ("-190K1 gets RLY-24; 2 added parts are taken off; 3 things move on the layout; 19 wires lose their way
-until Route."), counted from the plan; the lead stays in view above the rest, which scrolls when it is long, so that it
-and Replace are always seen together. Then five parts follow, in the order the change goes, the devices first and the
+where it is so ("-190K1 gets RLY-24; 2 added parts are taken off; 3 things move on the layout; 2 wires change size or
+colour; 19 wires lose their way until Route."). **The lead is made from the parts below:** each kind of line a part
+lists gives its clause, counted from what those lines name (the values that differ, the drawing, the added parts
+taken off and those that stay, what moves and what leaves, the terminals' levels, whose pins stand elsewhere, what
+does not fit, the wires that change size or colour, the ways that no longer hold, any other line under Wires, the
+parts list's lines, the approximate metres), so that no part says what the lead is silent about; a clause whose lines
+carry the warning mark carries it too. The lead stays in view above the rest, which scrolls when it is long, so that
+it and Replace are always seen together. Then five parts follow, in the order the change goes, the devices first and the
 lists last:
 
 1. **Whether it can stand there,** in a sentence, and the values that differ, now and then: what it trips at or
@@ -163,8 +168,9 @@ lists last:
    goes. On a plate or in a door the part keeps its corner, and an overlap is named with its neighbour before it is
    made. No Replace leaves a placement that names a part its device no longer has. **What goes is read per
    placement:** an added part's own placement goes with the added part taken off and is said so ("AUX-W of -102F1
-   leaves its rail with the added part; -102F1 stays where it stands."), a device leaves only where its own placement
-   goes, and what moves up behind a gone placement is said as any move is.
+   leaves its rail with the added part; -102F1 stays where it stands."; where -102F1 is taken off its rail as well,
+   "AUX-W of -102F1 leaves its rail along with -102F1."), a device leaves only where its own placement goes, and what
+   moves up behind a gone placement is said as any move is.
 4. **Wires:** the wires whose size or colour changes, counted and named, with the reason ("7 wires behind -102F1
    become 1 mm² (now 2.5 mm²): they are protected at 10 A, by the project's current table"), and what the
    workshop stock lacks for them; where items move, how many wires' ways no longer hold until Route, in the words of

@@ -117,9 +117,60 @@ pub struct ReplacePlan {
     /// ([`AddedRow`]), in device order.
     pub added: Vec<AddedRow>,
     /// Every kind of thing the change does, each with its count, in one sentence the dialog keeps in view beside the
-    /// button that applies it ("-190K1 gets RLY-24; 1 added part is taken off; 3 things move on the layout; 4 wires
-    /// change."): counted from the members above, never a second time.
-    pub lead: crate::Text,
+    /// button that applies it ("-190K1 gets RLY-24; 1 added part is taken off; 3 things move on the layout; 2 wires
+    /// change size or colour."), a clause each: made from the lines of the members above ([`lead_counts`]), so that no
+    /// section says something the lead is silent about.
+    pub lead: Vec<LeadClause>,
+}
+
+/// What a clause of the lead speaks for (doc 07 §5.11): one kind of line of one section of what follows, in the card's
+/// order: the part's own change, Added parts, On the layout, Wires, Lists.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+pub enum LeadKind {
+    /// The devices that get the part.
+    Gives,
+    /// The values that differ now and then.
+    Values,
+    /// The line that says the device is drawn anew, or still as before.
+    Drawn,
+    /// The added parts Apply takes off.
+    TakenOff,
+    /// The added parts that stay.
+    Stays,
+    /// The things that move along their rails, as the line names them.
+    Moves,
+    /// The placements that leave their rail or their face, a line each.
+    Leaves,
+    /// The terminals whose levels follow the part, a line each.
+    Levels,
+    /// The devices whose pins stand elsewhere on them.
+    Pins,
+    /// The marked lines of where the rail cannot make room, an overlap, a thing past its rail's end.
+    Faults,
+    /// The wires that take another size or colour, as the lines name them.
+    Restyled,
+    /// The wires whose way no longer holds until Route.
+    Ways,
+    /// The command's other lines under Wires.
+    Notes,
+    /// The parts list's lines that go, come or change.
+    Rows,
+    /// The line that says the wire metres are approximate until Route.
+    Lengths,
+}
+
+/// A clause of the lead ([`ReplacePlan::lead`]): its kind, how many things its section's lines name, whether those
+/// lines carry the warning mark, which the lead then carries too, and its words.
+#[derive(Clone, Debug)]
+pub struct LeadClause {
+    /// What it speaks for.
+    pub kind: LeadKind,
+    /// How many things the lines of its kind name.
+    pub count: usize,
+    /// Whether the section marks those lines as a warning.
+    pub marked: bool,
+    /// The clause in words with what follows it in the sentence: "; " after it, the full stop after the last.
+    pub words: crate::Text,
 }
 
 /// What tells the rows of the added parts apart ([`AddedRow`]): the added part's copy, and the part replaced that names
@@ -429,27 +480,7 @@ impl Session {
         }
         let gone = gone_placements(&q, &after, devices);
         let bom = crate::part_editor::bom_changes(&q, &after);
-        // The wires the change gives another size, colour or end: their records differ after.
-        let rewired = (after.connections().iter())
-            .filter(|(id, c)| q.connections().get(*id).is_some_and(|b| b != *c))
-            .count();
-        let lead = lead_sentence(
-            &LeadCounts {
-                devices: devices.len(),
-                part: self
-                    .offer_part(pick)
-                    .map(|p| p.part_number.as_str().to_owned())
-                    .unwrap_or_default(),
-                taken: added.iter().map(|r| r.taken.len()).sum(),
-                wires: rewired,
-                stale: stale.len(),
-                moved: moves.len(),
-                leaving: gone.len(),
-                rows: bom.0.len() + bom.1.len() + bom.2.len(),
-            },
-            (devices.len() == 1).then(|| ew_derive::short_tag(&q, first)),
-        );
-        Some(ReplacePlan {
+        let mut plan = ReplacePlan {
             command,
             values,
             drawn,
@@ -464,8 +495,13 @@ impl Session {
             wires,
             bom,
             added,
-            lead,
-        })
+            lead: Vec::new(),
+        };
+        // The lead, made from the lines of the sections above.
+        let part = (self.offer_part(pick)).map(|p| p.part_number.as_str().to_owned());
+        let tag = (devices.len() == 1).then(|| ew_derive::short_tag(&q, first));
+        plan.lead = lead_words(&plan, devices.len(), tag, part.unwrap_or_default());
+        Some(plan)
     }
 
     /// What `command` would do on the layout around `devices` (a strip's ID for a strip edit), planned on a throwaway
@@ -788,47 +824,133 @@ impl Session {
     }
 }
 
-/// What a replacement does, counted for its lead ([`ReplacePlan::lead`]).
-struct LeadCounts {
-    devices: usize,
-    part: String,
-    taken: usize,
-    wires: usize,
-    stale: usize,
-    moved: usize,
-    leaving: usize,
-    rows: usize,
+/// The clauses of the lead of `plan` for `devices` devices (doc 07 §5.11), each its kind, its count and whether it is
+/// marked: each section of what follows, each member of the plan named here so that a member added to it must be given
+/// its clause, gives a clause per kind of line it lists, counted from those lines, where it lists any; the marked ones
+/// are marked.
+fn lead_counts(plan: &ReplacePlan, devices: usize) -> Vec<(LeadKind, usize, bool)> {
+    let ReplacePlan {
+        command: _,
+        values,
+        drawn,
+        moves,
+        // The devices among `gone`, said by its lines.
+        leaving: _,
+        gone,
+        layout,
+        rail,
+        // A choice the right side offers, not a change.
+        crowded: _,
+        stale,
+        wires,
+        lengths,
+        bom,
+        added,
+        lead: _,
+    } = plan;
+    let mut out = vec![(LeadKind::Gives, devices, false)];
+    let mut push = |kind, count, marked| {
+        if count > 0 {
+            out.push((kind, count, marked));
+        }
+    };
+    // The part's own change: its values, and its drawing, which the section marks.
+    push(LeadKind::Values, values.len(), false);
+    push(LeadKind::Drawn, usize::from(drawn.is_some()), true);
+    // Added parts: those Apply takes off, those that stay, marked where a device keeps one it cannot lose.
+    push(LeadKind::TakenOff, added.iter().map(|r| r.taken.len()).sum(), false);
+    let held = added.iter().any(|r| !r.held.is_empty());
+    push(LeadKind::Stays, added.iter().map(|r| r.uses.len() - r.taken.len()).sum(), held);
+    // On the layout: the things its line of moves names (a device once, however many of its placements move), the
+    // placements that go (a line each), each line of a terminal's levels, the devices whose pins stand elsewhere, and
+    // the marked lines of where the rail cannot make room.
+    let named: BTreeSet<Id<Device>> = moves.iter().map(|(d, _)| *d).collect();
+    push(LeadKind::Moves, named.len(), false);
+    push(LeadKind::Leaves, gone.len(), false);
+    push(LeadKind::Levels, layout.iter().filter(|t| t.key().starts_with(LEVEL_NOTICE)).count(), false);
+    let pins = (layout.iter())
+        .filter(|t| t.key() == "replace-pins-elsewhere")
+        .map(|t| match t.args().first() {
+            Some(crate::TextArg::Plain(tags)) => tags.split(", ").count(),
+            _ => 1,
+        })
+        .sum();
+    push(LeadKind::Pins, pins, false);
+    push(LeadKind::Faults, rail.len(), true);
+    // Wires, every line of which the section marks: the wires its lines of another size or colour name, the ways that
+    // no longer hold, and the command's other lines.
+    push(LeadKind::Restyled, wires.iter().filter_map(wires_named).sum(), true);
+    push(LeadKind::Ways, stale.len(), true);
+    let notes = (wires.iter())
+        .filter(|t| wires_named(t).is_none() && t.key() != "replace-ways-stale")
+        .count();
+    push(LeadKind::Notes, notes, true);
+    // Lists: its rows, and that the wire metres are approximate.
+    push(LeadKind::Rows, bom.0.len() + bom.1.len() + bom.2.len(), false);
+    push(LeadKind::Lengths, usize::from(lengths.is_some()), false);
+    out
 }
 
-/// The lead of a replacement: each kind of thing it does with its count, a clause only where it does it, as one
-/// sentence ("-190K1 gets RLY-24; 1 added part is taken off; 4 wires change."); the device by its tag where it is one
-/// (`tag`).
-fn lead_sentence(c: &LeadCounts, tag: Option<String>) -> crate::Text {
-    let mut clauses = vec![match tag {
-        Some(tag) => text!("replace-lead-gives-one", tag, c.part.clone()),
-        None => crate::package::counted(key!("replace-lead-gives"), c.devices).with("part", c.part.clone()),
-    }];
-    // In the card's order: the devices, their added parts, the layout, the wires, the lists.
-    for (n, k) in [
-        (c.taken, key!("replace-lead-takes-off")),
-        (c.moved, key!("replace-lead-moves")),
-        (c.leaving, key!("replace-lead-leaves")),
-        (c.wires, key!("replace-lead-wires")),
-        (c.stale, key!("replace-lead-ways")),
-        (c.rows, key!("replace-lead-rows")),
-    ] {
-        if n > 0 {
-            clauses.push(crate::package::counted(k, n));
+/// How many wires a line of another size or colour names (`notice-part-wires`, `notice-rating-wires`): each wire
+/// number of its list and the number of its "and 3 more"; `None` for another line.
+pub fn wires_named(t: &crate::Text) -> Option<usize> {
+    fn count(arg: &crate::TextArg) -> usize {
+        match arg {
+            crate::TextArg::Plain(s) => usize::from(!s.is_empty()),
+            crate::TextArg::Text(t) if t.key() == "notice-part-wires-more" => match t.args().first() {
+                Some(crate::TextArg::Plain(n)) => n.parse().unwrap_or(0),
+                _ => 0,
+            },
+            // The words that join the list: its items are their arguments.
+            crate::TextArg::Text(t) => t.args().iter().map(count).sum(),
+            crate::TextArg::List(l) => l.items.iter().map(count).sum(),
+            _ => 0,
         }
     }
-    text!(
-        "replace-lead",
-        crate::TextArg::List(ew_l10n::List::new(
-            clauses.into_iter().map(crate::TextArg::Text).collect(),
-            text!("replace-lead-between"),
-            text!("replace-lead-between"),
-        ))
-    )
+    matches!(t.key(), "notice-part-wires" | "notice-rating-wires").then(|| t.args().first().map_or(0, count))
+}
+
+/// The lead of `plan` ([`lead_counts`]) in words, one sentence ("-190K1 gets RLY-24; 1 added part is taken off; 2 wires
+/// change size or colour."): the `devices` devices, by the tag where it is one (`tag`), get the part by its number.
+fn lead_words(plan: &ReplacePlan, devices: usize, tag: Option<String>, part: String) -> Vec<LeadClause> {
+    let counts = lead_counts(plan, devices);
+    let words = |kind: LeadKind, n: usize| -> crate::Text {
+        let counted = |key| crate::package::counted(key, n);
+        match kind {
+            LeadKind::Gives => match &tag {
+                Some(tag) => text!("replace-lead-gives-one", tag.clone(), part.clone()),
+                None => counted(key!("replace-lead-gives")).with("part", part.clone()),
+            },
+            LeadKind::Values => counted(key!("replace-lead-values")),
+            LeadKind::Drawn if plan.drawn.as_ref().is_some_and(|d| d.anew) => text!("replace-lead-drawn-anew"),
+            LeadKind::Drawn => text!("replace-lead-drawn-kept"),
+            LeadKind::TakenOff => counted(key!("replace-lead-takes-off")),
+            LeadKind::Stays => counted(key!("replace-lead-stays")),
+            LeadKind::Moves => counted(key!("replace-lead-moves")),
+            LeadKind::Leaves => counted(key!("replace-lead-leaves")),
+            LeadKind::Levels => counted(key!("replace-lead-levels")),
+            LeadKind::Pins => counted(key!("replace-lead-pins")),
+            LeadKind::Faults => counted(key!("replace-lead-faults")),
+            LeadKind::Restyled => counted(key!("replace-lead-wires")),
+            LeadKind::Ways => counted(key!("replace-lead-ways")),
+            LeadKind::Notes => counted(key!("replace-lead-notes")),
+            LeadKind::Rows => counted(key!("replace-lead-rows")),
+            LeadKind::Lengths => text!("replace-lead-lengths"),
+        }
+    };
+    let last = counts.len().saturating_sub(1);
+    (counts.into_iter().enumerate())
+        .map(|(i, (kind, count, marked))| LeadClause {
+            kind,
+            count,
+            marked,
+            words: if i == last {
+                text!("replace-lead", words(kind, count))
+            } else {
+                text!("replace-lead-clause", words(kind, count))
+            },
+        })
+        .collect()
 }
 
 /// What a change of the parts the `devices` use leaves of their added parts (doc 07 §5.4): each added part that a
@@ -947,8 +1069,14 @@ fn layout_changes(
     let mut out = Vec::new();
     let mut moved: Vec<(Id<Device>, i128)> = Vec::new();
     let mut leaving: Vec<Id<Device>> = Vec::new();
+    // Whether the device's own placement goes too: an added part's that goes then goes with it, and the device does not
+    // stay where it stands.
+    let own_goes = |d: Id<Device>| {
+        (was.iter()).any(|(id, p)| p.device == d && now.get(id).is_none() && added_part_of(before, p).is_none())
+    };
     // A placement of theirs on a face itself: it keeps its corner, said by the face a person looks at. One that goes is
-    // read per placement: an added part's own goes with the added part taken off, the device stays where it stands.
+    // read per placement: an added part's own goes with the added part taken off, the device stays where it stands
+    // unless its own goes as well.
     for (id, p) in was.iter().filter(|(_, p)| at_home(p.device)) {
         if let CarrierRef::Surface(face) = p.carrier {
             let tag = ew_derive::short_tag(before, p.device);
@@ -956,7 +1084,11 @@ fn layout_changes(
             if now.get(id).is_some() {
                 out.push(text!("replace-keeps-face", tag, face));
             } else if let Some(block) = added_part_of(before, p) {
-                out.push(text!("replace-block-leaves-face", block, tag, face));
+                out.push(if own_goes(p.device) {
+                    text!("replace-block-leaves-face-too", block, tag, face)
+                } else {
+                    text!("replace-block-leaves-face", block, tag, face)
+                });
             } else {
                 leaving.push(p.device);
                 out.push(text!("replace-leaves-face", tag, face));
@@ -972,12 +1104,12 @@ fn layout_changes(
         }
         match now.get(id) {
             None if at_home(p.device) => match added_part_of(before, p) {
-                // An added part's own placement goes with it: the device keeps its own.
-                Some(block) => out.push(text!(
-                    "replace-block-leaves-rail",
-                    block,
-                    ew_derive::short_tag(before, p.device)
-                )),
+                // An added part's own placement goes with it: the device keeps its own, unless that goes too.
+                Some(block) => out.push(if own_goes(p.device) {
+                    text!("replace-block-leaves-rail-too", block, ew_derive::short_tag(before, p.device))
+                } else {
+                    text!("replace-block-leaves-rail", block, ew_derive::short_tag(before, p.device))
+                }),
                 None => {
                     leaving.push(p.device);
                     out.push(text!(

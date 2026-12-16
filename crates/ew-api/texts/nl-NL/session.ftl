@@ -339,6 +339,8 @@ replace-keeps-face = { $p0 } blijft op zijn plaats op { $p1 }.
 replace-leaves-face = { $p0 } verlaat { $p1 }: het wacht bij de ongeplaatste apparaten.
 replace-block-leaves-rail = { $p0 } van { $p1 } gaat met het artikel van zijn rail; { $p1 } blijft staan.
 replace-block-leaves-face = { $p0 } van { $p1 } gaat met het artikel van { $p2 }; { $p1 } blijft staan.
+replace-block-leaves-rail-too = { $p0 } van { $p1 } gaat samen met { $p1 } van zijn rail.
+replace-block-leaves-face-too = { $p0 } van { $p1 } gaat samen met { $p1 } van { $p2 }.
 replace-layout-same = Op de layout verschuift niets.
 replace-pins-elsewhere = Op de rail verschuift niets; de aansluitingen van { $p0 } staan elders, zoals het artikel ze plaatst.
 replace-overlaps = { $p0 } overlapt { $p1 }.
@@ -387,7 +389,34 @@ replace-added-held-more = { $count ->
        *[many] Nog { $n } apparaten houden het, omdat een functie ervan daar getekend of bedraad is.
     }
 replace-lead = { $p0 }.
-replace-lead-between = {"; "}
+replace-lead-clause = { $p0 }{"; "}
+replace-lead-values = { $count ->
+        [one] 1 waarde van het artikel verandert
+       *[many] { $n } waarden van het artikel veranderen
+    }
+replace-lead-drawn-anew = de pagina's tekenen het opnieuw
+replace-lead-drawn-kept = de pagina's tekenen het nog als voorheen
+replace-lead-stays = { $count ->
+        [one] 1 toegevoegd artikel blijft
+       *[many] { $n } toegevoegde artikelen blijven
+    }
+replace-lead-levels = { $count ->
+        [one] de etages van 1 klem veranderen
+       *[many] de etages van { $n } klemmen veranderen
+    }
+replace-lead-pins = { $count ->
+        [one] de aansluitingen van 1 apparaat staan elders
+       *[many] de aansluitingen van { $n } apparaten staan elders
+    }
+replace-lead-faults = { $count ->
+        [one] 1 ding past niet op de layout
+       *[many] { $n } dingen passen niet op de layout
+    }
+replace-lead-notes = { $count ->
+        [one] nog 1 punt bij de draden om na te kijken
+       *[many] nog { $n } punten bij de draden om na te kijken
+    }
+replace-lead-lengths = de draadmeters van de lijsten zijn bij benadering tot Routeren
 replace-lead-gives-one = { $p0 } krijgt { $p1 }
 replace-lead-gives = { $count ->
         [one] 1 apparaat krijgt { $part }
@@ -398,8 +427,8 @@ replace-lead-takes-off = { $count ->
        *[many] { $n } toegevoegde artikelen gaan eraf
     }
 replace-lead-wires = { $count ->
-        [one] 1 draad verandert
-       *[many] { $n } draden veranderen
+        [one] 1 draad krijgt een andere doorsnede of kleur
+       *[many] { $n } draden krijgen een andere doorsnede of kleur
     }
 replace-lead-ways = { $count ->
         [one] 1 draad verliest zijn loop tot Routeren

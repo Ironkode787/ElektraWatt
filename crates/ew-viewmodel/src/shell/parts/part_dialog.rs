@@ -41,8 +41,9 @@ mod targets;
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct ReplaceWords {
     /// Every kind of thing Apply changes with its count, in one sentence the dialog keeps in view beside Apply
-    /// (`ew_api::part_replace::ReplacePlan::lead`); `None` where it says only whether the part can stand there.
-    pub lead: Option<String>,
+    /// (`ew_api::part_replace::ReplacePlan::lead`): its clauses in order, each with what follows it and whether it
+    /// carries the warning mark its section's lines carry; `None` where it says only whether the part can stand there.
+    pub lead: Option<Vec<(String, bool)>>,
     /// Whether it can stand there, and the sentence that says so or why not; in the dialog that adds (Add part…), what
     /// adding it does: "-Q1 keeps EW-GEN-SW-3. AUX-N is added; its NO contact waits to be placed. Pins 1 and 2 are named
     /// 1.1 and 1.2.".
@@ -442,7 +443,11 @@ impl Area<State> {
             && matches!(&c.target, PartTarget::Devices { devices, .. } if devices.len() == 1))
         .then(|| strings::format(key!("part-add-instead"), &[&tag]));
         let words = ReplaceWords {
-            lead: (!c.adds()).then(|| strings::render(&plan.lead)),
+            lead: (!c.adds()).then(|| {
+                (plan.lead.iter())
+                    .map(|l| (strings::render(&l.words), l.marked))
+                    .collect()
+            }),
             stands,
             values,
             drawing: plan

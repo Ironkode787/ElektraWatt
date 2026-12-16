@@ -358,6 +358,8 @@ replace-keeps-face = { $p0 } keeps its place on { $p1 }.
 replace-leaves-face = { $p0 } leaves { $p1 }: it waits among the unplaced devices.
 replace-block-leaves-rail = { $p0 } of { $p1 } leaves its rail with the added part; { $p1 } stays where it stands.
 replace-block-leaves-face = { $p0 } of { $p1 } leaves { $p2 } with the added part; { $p1 } stays where it stands.
+replace-block-leaves-rail-too = { $p0 } of { $p1 } leaves its rail along with { $p1 }.
+replace-block-leaves-face-too = { $p0 } of { $p1 } leaves { $p2 } along with { $p1 }.
 replace-layout-same = Nothing on the layout moves.
 replace-pins-elsewhere = Nothing moves along the rail; the pins of { $p0 } stand elsewhere, as the part places them.
 replace-overlaps = { $p0 } overlaps { $p1 }.
@@ -406,7 +408,34 @@ replace-added-held-more = { $count ->
        *[many] { $n } more devices keep it, as a function of it is drawn or wired there.
     }
 replace-lead = { $p0 }.
-replace-lead-between = {"; "}
+replace-lead-clause = { $p0 }{"; "}
+replace-lead-values = { $count ->
+        [one] 1 value of the part changes
+       *[many] { $n } values of the part change
+    }
+replace-lead-drawn-anew = the pages draw it anew
+replace-lead-drawn-kept = the pages still draw it as before
+replace-lead-stays = { $count ->
+        [one] 1 added part stays
+       *[many] { $n } added parts stay
+    }
+replace-lead-levels = { $count ->
+        [one] the levels of 1 terminal change
+       *[many] the levels of { $n } terminals change
+    }
+replace-lead-pins = { $count ->
+        [one] the pins of 1 device stand elsewhere
+       *[many] the pins of { $n } devices stand elsewhere
+    }
+replace-lead-faults = { $count ->
+        [one] 1 thing does not fit on the layout
+       *[many] { $n } things do not fit on the layout
+    }
+replace-lead-notes = { $count ->
+        [one] 1 more thing to check about the wires
+       *[many] { $n } more things to check about the wires
+    }
+replace-lead-lengths = the lists' wire metres are approximate until Route
 replace-lead-gives-one = { $p0 } gets { $p1 }
 replace-lead-gives = { $count ->
         [one] 1 device gets { $part }
@@ -417,8 +446,8 @@ replace-lead-takes-off = { $count ->
        *[many] { $n } added parts are taken off
     }
 replace-lead-wires = { $count ->
-        [one] 1 wire changes
-       *[many] { $n } wires change
+        [one] 1 wire changes size or colour
+       *[many] { $n } wires change size or colour
     }
 replace-lead-ways = { $count ->
         [one] 1 wire loses its way until Route

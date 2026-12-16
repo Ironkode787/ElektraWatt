@@ -149,7 +149,9 @@ fn the_part_dialog_asks_about_each_added_part() {
         ("replace-added-off-one", Some("replace-added-came-with"))
     );
     // The lead counts the block taken off from the row itself, after the part the device gets.
-    let lead = ew_api::catalogue().text_or_english(&plan.lead, "en-GB");
+    let lead: String = (plan.lead.iter())
+        .map(|c| ew_api::catalogue().text_or_english(&c.words, "en-GB"))
+        .collect();
     assert!(
         lead.contains(" gets OWN-CON-B; 1 added part is taken off"),
         "{lead}"
@@ -364,40 +366,55 @@ fn devices_of_different_parts_ask_about_their_blocks_apart() {
 }
 
 /// Replace part… on -102F1, its added part placed by itself on its rail and the box ticked: the added part's own
-/// placement goes with it and is said so, and -102F1 keeps its place. The card said -102F1 left its rail.
+/// placement goes with it and is said so, and -102F1 keeps its place. The card said -102F1 left its rail. Taken off its
+/// rail instead, -102F1 leaves too, and the added part's line says it goes along with it: the card said -102F1 stayed
+/// where it stood.
 #[test]
 fn a_block_placed_by_itself_goes_with_the_block() {
-    let (mut s, number) = sample_with_an_added_part_on_a_rail();
-    let f1 = device(&s, "-102F1");
-    let own = held(&s, number);
-    let target = PartTarget::Devices {
-        devices: vec![f1],
-        mode: AssignMode::Replace {
-            from: held(&s, "EW-GEN-MCB-1"),
-            added: None,
-        },
-    };
-    let breaker = (s.library_parts().into_iter())
-        .find(|c| c.item.part_number.as_str() == "EW-GEN-MCB-2")
-        .expect("another breaker");
-    let pick = PartPick::Library {
-        library: breaker.library_id.as_uuid(),
-        item: breaker.item_id.as_uuid(),
-    };
-    let chosen = BTreeMap::from([((own, None), true)]);
-    let plan = s.replace_plan(&target, &pick, false, &chosen).expect("a plan");
-    let keys: Vec<&str> = plan.layout.iter().map(ew_api::Text::key).collect();
-    assert!(plan.leaving.is_empty(), "-102F1 keeps its place: {keys:?}");
-    assert!(keys.contains(&"replace-block-leaves-rail"), "{keys:?}");
-    let audit = audit_replace_with(
-        &mut s,
-        "an added part placed by itself, taken off",
-        &target,
-        &pick,
-        false,
-        &chosen,
-    );
-    verdict(vec![audit]);
+    let mut audits = Vec::new();
+    for (case, number, unplace, key) in [
+        (
+            "an added part placed by itself, taken off",
+            "EW-GEN-MCB-2",
+            false,
+            "replace-block-leaves-rail",
+        ),
+        (
+            "an added part placed by itself, taken off with its device off its rail",
+            "EW-GEN-MCB-3",
+            true,
+            "replace-block-leaves-rail-too",
+        ),
+    ] {
+        let (mut s, added) = sample_with_an_added_part_on_a_rail();
+        let f1 = device(&s, "-102F1");
+        let own = held(&s, added);
+        let target = PartTarget::Devices {
+            devices: vec![f1],
+            mode: AssignMode::Replace {
+                from: held(&s, "EW-GEN-MCB-1"),
+                added: None,
+            },
+        };
+        let breaker = (s.library_parts().into_iter())
+            .find(|c| c.item.part_number.as_str() == number)
+            .expect("another breaker");
+        let pick = PartPick::Library {
+            library: breaker.library_id.as_uuid(),
+            item: breaker.item_id.as_uuid(),
+        };
+        let chosen = BTreeMap::from([((own, None), true)]);
+        let plan = s.replace_plan(&target, &pick, unplace, &chosen).expect("a plan");
+        let keys: Vec<&str> = plan.layout.iter().map(ew_api::Text::key).collect();
+        assert_eq!(
+            plan.leaving.contains(&Id::from_uuid(f1)),
+            unplace,
+            "-102F1 leaves only off its rail: {keys:?}"
+        );
+        assert!(keys.contains(&key), "{keys:?}");
+        audits.push(audit_replace_with(&mut s, case, &target, &pick, unplace, &chosen));
+    }
+    verdict(audits);
 }
 
 /// Update library of OWN-CON-A without the block under Goes with it: the blocks already on the three contactors stay,

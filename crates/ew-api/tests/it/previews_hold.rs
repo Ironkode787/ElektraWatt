@@ -567,7 +567,7 @@ fn audit_replace_with(
         .collect();
     said_moves.sort();
     a.says(format!("what moves: {said_moves:?}"), said_moves == moved, &moved);
-    a.says_who_moves(&plan.layout, moved);
+    a.says_who_moves(&plan.layout, moved.clone());
     let said_leave: BTreeSet<String> = plan.leaving.iter().map(|d| before.tags[d].clone()).collect();
     a.says(
         format!("what leaves its place: {said_leave:?}"),
@@ -712,13 +712,77 @@ fn audit_replace_with(
     );
 
     // The lists.
-    let (gone, come) = before.list_rows(&after);
+    let (rows_gone, rows_come) = before.list_rows(&after);
     let said = (plan.bom.0.len(), plan.bom.1.len(), plan.bom.2.len());
+    let rows = list_counts(rows_gone.len(), rows_come.len());
     a.says(
         format!("parts list rows (gone, come, changed) {said:?}: {:?}", plan.bom),
-        said == list_counts(gone.len(), come.len()),
-        (&gone, &come, &after.parts_list),
+        said == rows,
+        (&rows_gone, &rows_come, &after.parts_list),
     );
+
+    // A placement's line says its device stays where it stands only where the device's own place does not go.
+    for t in &plan.layout {
+        if matches!(t.key(), "replace-block-leaves-rail" | "replace-block-leaves-face") {
+            let device = match t.args().get(1) {
+                Some(ew_api::TextArg::Plain(d)) => d.clone(),
+                other => format!("{other:?}"),
+            };
+            a.says(
+                format!("{}: it stays where it stands", t.english()),
+                !left.contains(&device),
+                &left,
+            );
+        }
+    }
+
+    // The lead: a clause for each kind of line the sections list, with the count of what those lines name, read here
+    // from what the command did where the harness can, and marked where the section marks its lines.
+    let in_rows = |stays: bool| -> usize {
+        (plan.added.iter())
+            .flat_map(|r| r.uses.iter().map(|(d, n)| (*d, *n, r.key.0)))
+            .filter(|u| uses_after.contains(u) == stays)
+            .count()
+    };
+    let lines = |prefix: &str| plan.layout.iter().filter(|t| t.key().starts_with(prefix)).count();
+    let leave_lines = lines("replace-leaves-") + lines("replace-block-leaves-");
+    a.says(
+        format!("a line for each placement that goes: {leave_lines}"),
+        leave_lines == gone.len(),
+        gone.len(),
+    );
+    let pins = (plan.layout.iter())
+        .filter(|t| t.key() == "replace-pins-elsewhere")
+        .map(|t| t.english().matches(", ").count() + 1)
+        .sum();
+    let wire_notes = (plan.wires.iter())
+        .filter(|t| !t.key().ends_with("-wires") && t.key() != "replace-ways-stale")
+        .count();
+    let moved_tags: BTreeSet<&String> = moved.iter().map(|(t, _)| t).collect();
+    use ew_api::part_replace::LeadKind as K;
+    let truth = [
+        (K::Gives, devices.len(), false),
+        (K::Values, plan.values.len(), false),
+        (K::Drawn, usize::from(plan.drawn.is_some()), true),
+        (K::TakenOff, in_rows(false), false),
+        (K::Stays, in_rows(true), plan.added.iter().any(|r| !r.held.is_empty())),
+        (K::Moves, moved_tags.len(), false),
+        (K::Leaves, gone.len(), false),
+        (K::Levels, lines("notice-levels-"), false),
+        (K::Pins, pins, false),
+        (K::Faults, plan.rail.len(), true),
+        (K::Restyled, restyled.len(), true),
+        (K::Ways, stale.len(), true),
+        (K::Notes, wire_notes, true),
+        (K::Rows, rows.0 + rows.1 + rows.2, false),
+        (K::Lengths, usize::from(!stale.is_empty()), false),
+    ];
+    let truth: Vec<_> = truth.into_iter().filter(|(_, n, _)| *n > 0).collect();
+    let said: Vec<_> = plan.lead.iter().map(|c| (c.kind, c.count, c.marked)).collect();
+    let words: String = (plan.lead.iter())
+        .map(|c| ew_api::catalogue().text_or_english(&c.words, "en-GB"))
+        .collect();
+    a.says(format!("the lead: {words}"), said == truth, &truth);
 
     // The values now and then: the part the first device has after.
     let q = s.query();
@@ -906,8 +970,15 @@ fn the_part_dialog_says_what_replacing_a_part_does() {
         embed(&mut s, own);
         s
     };
-    let cases: [(&str, &str, &str, &str, bool); 10] = [
+    let cases: [(&str, &str, &str, &str, bool); 11] = [
         ("another rating", "-102F1", "EW-GEN-MCB-1", "OWN-C10", false),
+        (
+            "two poles, its wires sized by the rating",
+            "-102F1",
+            "EW-GEN-MCB-1",
+            "EW-GEN-MCB-2",
+            false,
+        ),
         (
             "twice as wide, it grows where it stands",
             "-102F1",
@@ -1004,6 +1075,21 @@ fn the_part_dialog_says_what_replacing_a_part_does() {
                 }
             }
         };
+        if case.contains("sized by the rating") {
+            // The wires' size follows the rating, so no wire's record changes: the lead still says they change, marked
+            // as the lines under Wires are (it said nothing of them, those lines below the fold).
+            let target = PartTarget::Devices {
+                devices: vec![d],
+                mode: AssignMode::Replace { from, added: None },
+            };
+            let plan = (s.replace_plan(&target, &pick, unplace, &BTreeMap::new())).expect("a plan");
+            let wires = plan.lead.iter().find(|c| c.kind == ew_api::part_replace::LeadKind::Restyled);
+            assert!(
+                wires.is_some_and(|c| c.count > 0 && c.marked),
+                "the lead names the wires: {:?}",
+                plan.lead
+            );
+        }
         let a = audit_replace(&mut s, case, &[d], from, &pick, unplace);
         if case.contains("grows where it stands") {
             // Its edge towards the rail's start stays (its clip point, at its middle, moved by 9 mm): the items after
