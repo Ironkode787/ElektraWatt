@@ -155,7 +155,7 @@ bottom dock after the Medium table, in the Fluid workspace and on the Fluid tab 
 `actuator_rows` (§8.2). Columns: Tag (frozen), Function (the function text, typed), Part, Valve, Outputs, Retracted,
 Retracted input, Extended, Extended input, Intermediate (the others, "-201B5 · I4.4"), Sensor part (typed or chosen:
 the row's sensors take it as Replace part… gives it, refused when not mountable), then the duty, force and air columns
-of FR-FLU-044 and FR-FLU-045 when they are built, and Page last. Function and Sensor part take Fill down (Ctrl+D) and
+of [§5.7](11-air-force.md#57-air-consumption-and-force), and Page last. Function and Sensor part take Fill down (Ctrl+D) and
 the toast "Set Sensor part on 12 rows · Undo". Its menu on selected rows: **Add sensors…** (the form for all of them,
 "Add sensors to 12 actuators"), **Plug into inputs of -201K1 (16 free)** for each station with free inputs (their
 unplugged sensors in table order, each actuator's retracted, intermediate, extended, into the free inputs in their

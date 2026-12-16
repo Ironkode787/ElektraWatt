@@ -90,7 +90,8 @@ while n = queue.pop_front():
     for edge (p -> q) of f:                       # Flow p->q and Open in ANY position of any section of
                                                   #   f.valve_model, Short links, transform inlet->outlet
       for (k, _) in media[n]:
-        (k', origin) = map(k, edge, role(q))      #   Exhaust3/5/82/84 -> Exhaust(k); regulator -> Regulated(root, p_set);
+        (k', origin) = map(k, edge, role(q))      #   Exhaust3/5/82/84 -> Exhaust(k); regulator -> Regulated(root,
+                                                  #   min(p_set, pressure of k)), §5.7 rule 2;
                                                   #   ejector vacuum port -> Vacuum(root); transform outlets are Direct,
                                                   #   every other edge gives Reached
         if media[net(q)] gains (k', origin): queue.push_back(net(q))
@@ -241,6 +242,7 @@ positions.
 | `tracked_target(valve)` | device links, partition | Cold | I |
 | `tube_rows()`, `tube_cut_rows()`, `tube_label_rows()`, `valve_terminal_rows(vt)`, `medium_rows()` | above | Memo | I |
 | `actuator_rows()`; `sensor_input(sensor)` (the channel and its way, [11](11-actuators-sensors.md) §3.4 rule 8) | device links, `tracked_target`, `channel_targets`, tube rows | Memo | I |
+| `air_rows()` (each actuator's pressures, force, air and flow need; each supply's consumers, total and units, [§5.7](11-air-force.md#57-air-consumption-and-force)) | zones, tube rows, `tube_props_of`, part data, `Device.duty`, `ProjectSettings.fluid`, `tracked_target` | Memo | I |
 | `checks(scope)`, scopes `device` (the valve-terminal device), `fluid_net`, `page` ([15](15-checks-revisions-collaboration.md) §2.3) | above | Memo | I |
 | Routed tube lengths (1.x) | layout, routes | Committed (`RouteTubes`, EW-LAY-011 when stale) | II |
 
@@ -274,6 +276,9 @@ reports state that checks do not replace engineering verification (NFR-COMP-04).
 | EW-FL-014 | Tube crossing a location boundary without a transition device (bulkhead); off by default | FR-FLU-032 | o | info | 1.0 |
 | EW-FL-016 | Tube without a typed length: missing (no length typed, no estimate), or an estimate | FR-FLU-046 | o r | missing: warning, error at a release; estimate: info, error at a release | 0.5.0 |
 | EW-FL-017 | Mounted sensor whose signal reaches no input: no channel's target, manual or traced, is a function of it | FR-FLU-046 | o r | warning | 1.0 |
+| EW-FL-018 | Actuator whose load is above the project's warning share of its advancing force ([§5.7](11-air-force.md#57-air-consumption-and-force) rule 5) | FR-FLU-045, FR-FLU-046 | o r | warning | 0.5.0 |
+| EW-FL-019 | Air-preparation unit that passes more air than its nominal flow, leakage allowance included (§5.7 rule 10) | FR-FLU-044, FR-FLU-046 | o r | warning | 0.5.0 |
+| EW-FL-020 | Driving valve whose nominal flow is below the flow its actuator's speed needs (§5.7 rule 12) | FR-FLU-045, FR-FLU-046 | o | info | 0.5.0 |
 
 The core rule FR-CHK-022 ([02a](02a-requirements-core.md)) covers hand-drawn or imported overviews that disagree
 with the children (MF-14). Generated overviews cannot disagree. EW-PLC-012, the address-map rule, is in
@@ -328,6 +333,27 @@ wire it" / "-201B1 (ingetrokken op -201M1) bereikt geen ingang: steek hem in een
 elektrische pagina en bedraad hem". Its quick fix (a QuickFix card) is "Plug into I4.0 of -201K1", the first free input
 in the order of [10](10-plc-behaviour.md) §3.3, one `sensor.connect`; with no free input it offers none.
 
+**EW-FL-018**, **-019** and **-020** read `air_rows()` ([§5.7](11-air-force.md#57-air-consumption-and-force)), each
+of kind conflict, scope device, one finding per device (EW-FL-020 one per valve below the need), on in every shipped
+scheme, with no quick fix: the remedy is a part or a number the person chooses. Their figures print as the tables
+print them, after "≈" where marked; Show opens the device's Duty group (a unit's Properties for -019).
+- **EW-FL-018** "Load above the warning share" ("Last boven het waarschuwingsaandeel", `120018`): "-201M2 moves
+  400 N, 83 % of its 483 N advancing at 6 bar, above the project's 70 %: choose a larger piston or a higher pressure"
+  ("-201M2 beweegt 400 N, 83 % van zijn 483 N bij uitschuiven bij 6 bar, boven de 70 % van het project: kies een
+  grotere zuiger of een hogere druk"). Hint: "A cylinder needs force to spare for friction and speed. Replace part…
+  gives it a larger piston; the share warned above is in Fluid settings…."
+- **EW-FL-019** "Unit too small for its air" ("Eenheid te klein voor haar lucht", `120019`), on the unit: "-202A1
+  passes ≈ 386.8 Nl/min, leakage 10 % included, above its nominal flow of 300 l/min: choose a unit with a larger
+  nominal flow, or lower the cycles" ("-202A1 laat ≈ 386,8 Nl/min door, lektoeslag 10 % inbegrepen, boven zijn
+  nominaal debiet van 300 l/min: kies een eenheid met een groter nominaal debiet, of verlaag de cycli"). Hint: "The
+  figure is the average demand at the cycles typed in the Actuator table; the Air consumption tab lists what it
+  passes."
+- **EW-FL-020** "Valve flow below the speed's need" ("Ventieldebiet onder de behoefte van de snelheid", `120020`),
+  information, on the actuator: "-202M1 needs 647 Nl/min to move at 500 mm/s at 6 bar; its valve -202K1-Q1 gives
+  400 l/min: a valve with a larger flow, or a lower speed" ("-202M1 heeft 647 Nl/min nodig om met 500 mm/s te
+  bewegen bij 6 bar; zijn ventiel -202K1-Q1 geeft 400 l/min: een ventiel met een groter debiet, of een lagere
+  snelheid"). No speed is predicted: the two figures stand side by side.
+
 ---
 
 ## 7. UI and UX touchpoints
@@ -346,12 +372,14 @@ in the order of [10](10-plc-behaviour.md) §3.3, one `sensor.connect`; with no f
 | Fluid navigator and Fluid workspace (1.0) | Fluid devices, lines with tube specs and lengths, media. The workspace docks the fluid navigator, the tube table and the medium table | FR-UI-003, FR-UI-006 |
 | Tables | The tube table supports fill-down of specs, lengths and fittings and Excel round trip, each edit one command (FR-EXP-004); its tool line offers Propose fittings… | FR-FLU-011, FR-FLU-041, FR-FLU-042 |
 | Tube tool's card | Line kind and Tube, the tube a new tube takes; on a project without a size its list opens by itself with Make this the project's default ticked | FR-FLU-040 |
-| Fluid settings… | Default tube, Numbering, Cut allowance per end, Estimated lengths | FR-FLU-011, FR-FLU-013, FR-FLU-041 |
+| Fluid settings… | Default tube, Numbering, Cut allowance per end, Estimated lengths, Leakage allowance, Warn above load share | FR-FLU-011, FR-FLU-013, FR-FLU-041, FR-FLU-044, FR-FLU-045 |
 | An actuator's symbol, menu and Properties | Add sensors… (the form of [11](11-actuators-sensors.md) §3.4) on its menu after Replace part…; Properties' Key row Driven by and the topic Sensors, open | FR-FLU-035 |
 | A sensor's mark, electrical symbol, menu and Properties | Key rows Mounted on and Input; Draw sensor -201B1 on an electrical page…, Plug into an input…, Wire instead…, Plug in instead…, Unplug, Go to input (§3.4 rules 6 to 9) | FR-FLU-035 |
 | Fluid tab | Add sensors… (greyed without an actuator selected) and Actuator table, beside Tube table | FR-FLU-035, FR-FLU-036 |
 | Fluid tab, group Parts | New pneumatic part: Parts at What is it?'s Pneumatics cards; a new part's toast offers Use it now ([07](07-pneumatic-parts.md) §5.14 rules 10 and 12) | FR-FLU-043 |
 | Actuator table | A bottom-dock table of the Fluid workspace after the Medium table: `actuator_rows`, Function and Sensor part typed with Fill down, row commands for many actuators (§3.4) | FR-FLU-036 |
+| Duty | An actuator's Properties group Duty after Sensors; the Actuator table's columns Cycles/min, Load, Speed (typed, Fill down) and the derived force, share, air and flow columns before Page ([§5.7](11-air-force.md#57-air-consumption-and-force)) | FR-FLU-044, FR-FLU-045 |
+| Air consumption tab | A bottom-dock table of the Fluid workspace between the Medium table and the Actuator table, a button of the Fluid tab after Medium table: the `air_consumption` rows per supply, read-only, in the report's order (§5.7); the Medium table's last column Consumption | FR-FLU-044 |
 
 **The Fluid workspace** is the built-in workspace Fluid (View ▸ Workspaces ▸ Fluid power): the
 fluid navigator (rail entry Fluid) in the left column, the tube table and the medium table as tabs of the bottom dock.
@@ -421,10 +449,18 @@ says what it changes:
    with **Same location** ("Zelfde locatie"), the length within the From location. "A tube without a typed length
    takes the length of its two ends' locations, marked as an estimate; a length typed on the tube wins." The rows
    stand in the order they were added; the refusals are [11](11-concepts-rules.md) §2.4's.
+5. **Leakage allowance** ("Lektoeslag"), %, empty showing 10 in the derived colour: "Added to the air of every
+   supply for the leaks of its fittings and tubes, such as 10." ("Opgeteld bij de lucht van elke voeding voor de
+   lekken van haar koppelingen en slangen, zoals 10.")
+6. **Warn above load share** ("Waarschuwen boven belastingsgraad"), %, empty showing 70: "A cylinder whose load is
+   more than this share of its advancing force is warned, such as 70." ("Een cilinder waarvan de last meer is dan
+   dit aandeel van zijn kracht bij uitschuiven krijgt een waarschuwing, zoals 70.") The refusals of both are
+   [§5.7](11-air-force.md#57-air-consumption-and-force)'s.
 
 The toast after Apply says what changed: the default tube ("The default tube is 6/4 mm PU now: every tube without one
 of its own takes it."), the tubes numbered ("11 tubes numbered: 201.1 … 201.11"), the estimates ("3 estimates: 9
-tubes take one").
+tubes take one"), the two shares ("Leakage allowance 15 %: every supply's total counts it." / "Load share warned
+above 60 %: 2 cylinders are above it.").
 
 The device's fluid actions stand on its symbol's menu as on
 its rows, so a valve terminal's box offers Add valve and Generate overview…. **Add valve at position n** is the window
@@ -484,9 +520,10 @@ alike (ADR-0018, FR-EXP-002).
 | Tube cut list (FR-FLU-013, 1.0) | the Tubes group of the cut list ([13](13-workshop-lists.md) §9.3): one row per tube, by its name, the tubes of one tube part (else material, od×id and colour) and piece length together: the cut length (length and the allowance at both ends) rounded up to the cut increment, total, an estimate after "≈"; after each part's pieces its order row: pieces, total, order length |
 | Tube labels (FR-FLU-013, 1.0) | per tube end: text by marking scheme (tag, or destination "-203Q1:A" / "-201U3-Q1:2"), marker part (the stock's first marker that marks tubes) |
 | Valve-terminal configuration (FR-FLU-015, 1.0) | position, module DT, module part, order code, valve DT, valve part, solenoids, channel and address, function text / process tag, occupancy and state |
-| Medium overview (FR-FLU-016, 1.0) | medium, sources (DT:port), p_nom, quality, consumers (devices whose port 1 lies in the zone, and the actuators it reaches), default tube |
+| Medium overview (FR-FLU-016, 1.0) | medium, sources (DT:port), p_nom, quality, consumers (devices whose port 1 lies in the zone, and the actuators it reaches), default tube, consumption (the supply's total in Nl/min, [§5.7](11-air-force.md#57-air-consumption-and-force) rule 9) |
 | Fluid BOM lines (FR-FLU-014, 1.0) | Tubes as consumables in m per tube part, each tube its cut length, after "≈" where one is an estimate; fittings per end; plugs and silencers from closures and devices; blanking plates; configured assemblies in assembly mode (FR-REP-005); field devices supplied by others excluded |
-| Actuator list (FR-FLU-036, 1.0) | one row per actuator ([11](11-actuators-sensors.md) §3.4): tag, function text, part, valve (the valves whose tracked target it is), outputs by solenoid ("14 Q0.0 / 12 Q0.1"), retracted sensor and its input, extended sensor and its input, intermediate sensors with inputs ("-201B5 I4.4"), the tubes at its ports with their size ("A 201.3 6×4"), the values of FR-FLU-044 and FR-FLU-045 when built, page/cell |
+| Actuator list (FR-FLU-036, 1.0) | one row per actuator ([11](11-actuators-sensors.md) §3.4): tag, function text, part, valve (the valves whose tracked target it is), outputs by solenoid ("14 Q0.0 / 12 Q0.1"), retracted sensor and its input, extended sensor and its input, intermediate sensors with inputs ("-201B5 I4.4"), the tubes at its ports with their size ("A 201.3 6×4"), cycles per minute, load, speed, pressure, force advancing and retracting, load share, air per cycle and per minute, flow needed, valve flow ([§5.7](11-air-force.md#57-air-consumption-and-force)), page/cell |
+| Air consumption (FR-FLU-044, 0.5.0) | per supply (§5.7 rule 9): the medium with its pressure, definition points and total; its actuators: tag, function text, part, cylinder ("32/12 × 100 mm, double-acting"), pressure, cycles per minute, cylinder Nl, tubes Nl, per cycle Nl, per minute Nl/min, note (why not counted); its leakage allowance; its units: tag, part, nominal flow, the flow passed and its share; then All supplies and No medium; the notes |
 
 The row sources are `tube_rows()`, `valve_terminal_rows()` and `medium_rows()` of
 `ew-derive`, shared by the report kinds and the SQL views. A terminal that is its own valve module (EW-GEN-VTM-1:
@@ -517,6 +554,36 @@ The actuator list is `actuator_rows()` of `ew-derive`, the report kind `actuator
 "Actuatorenlijst"), a report block like the tube list's, and the Actuator table's rows. An input prints its address,
 then "(105-C4)" for a wired sensor's drawn symbol or "plugged into -201K1"; a sensor without one prints "not
 connected". A position without a sensor is empty.
+
+The air consumption is `air_rows()` of `ew-derive` ([§5.7](11-air-force.md#57-air-consumption-and-force)), the report
+kind `air_consumption` ("Air consumption" / "Luchtverbruik"), a report block like the medium overview's and the Air
+consumption tab's rows. Its supplies stand in natural order of the medium's name, each a group: its header the
+medium, its pressure, its definition points and its total; its rows the actuators of rule 9 and those of rule 11 in
+natural tag order; its footer the leakage allowance ("Leakage 10 %", the allowance in Nl/min) and one row per unit in
+natural tag order ("-201X1 · EW-GEN-AIR-1 · nominal flow 1 500 l/min · passes 40.1 Nl/min · 3 %"). Then, with two
+supplies or more, the row All supplies, the group No medium, and the **notes**, rows after the last group that print on
+the last page and in the CSV and XLSX:
+
+1. "Average demand at the cycles per minute typed for each actuator, in litres of free air at 1.013 bar (Nl), at the
+   working pressure that reaches each port." ("Gemiddelde vraag bij de cycli per minuut die voor elke actuator zijn
+   getypt, in liters vrije lucht bij 1,013 bar (Nl), bij de werkdruk die elke poort bereikt.")
+2. "Per cycle: the cylinder's swept volume each way × (p + 1.013)/1.013, the inner volume of its working tubes ×
+   p/1.013, each once. Force: p × area, theoretical; a single-acting cylinder's spring is not deducted." ("Per
+   cyclus: het slagvolume van de cilinder in beide richtingen × (p + 1,013)/1,013, het binnenvolume van zijn
+   werkslangen × p/1,013, elk eenmaal. Kracht: p × oppervlak, theoretisch; de veer van een enkelwerkende cilinder is
+   niet afgetrokken.")
+3. "Not counted: stroke times and the peaks of movements that overlap; pressure drops in tubes, fittings and valves;
+   flow controls; dead volumes; ejectors, nozzles and other consumers that are no actuator. A nominal flow is the
+   maker's figure in l/min of free air." ("Niet geteld: slagtijden en de pieken van bewegingen die samenvallen;
+   drukverlies in slangen, koppelingen en ventielen; smoorventielen; dode volumes; ejectoren, blaasmondstukken en
+   andere verbruikers die geen actuator zijn. Een nominaal debiet is het getal van de fabrikant in l/min vrije
+   lucht.")
+4. "≈: a tube length is an estimate, or missing and not counted." ("≈: een slanglengte is geschat, of ontbreekt en is
+   niet geteld.")
+
+Every input of a figure is printed (the cylinder's sizes, the pressure, the cycles; a tube's inner diameter and length
+in the tube list), so a person can check a cylinder against a maker's calculator from the report alone: the cylinder
+Nl column is the calculator's figure without tubes. `ew export report --kind air_consumption` exports it.
 
 ### 8.3 Exports, CLI and SQL
 

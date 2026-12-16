@@ -22,6 +22,7 @@ mapping, and the EW-FL rule pack. It elaborates the FLU area of [02b](02b-requir
 | [§3.4 Actuators and their sensors](11-actuators-sensors.md#34-actuators-and-their-sensors) | [actuators and their sensors](11-actuators-sensors.md) |
 | [§4. Behaviour and rules](11-concepts-rules.md#4-behaviour-and-rules) | [concepts, fluid and electrical devices, rules](11-concepts-rules.md) |
 | [§5. Algorithms](11-algorithms-outputs.md#5-algorithms) | [algorithms, checks, the window, outputs and import](11-algorithms-outputs.md) |
+| [§5.7 Air consumption and force](11-air-force.md#57-air-consumption-and-force) | [air consumption and force](11-air-force.md) |
 | [§6. Check rules: the EW-FL pack](11-algorithms-outputs.md#6-check-rules-the-ew-fl-pack) | [algorithms, checks, the window, outputs and import](11-algorithms-outputs.md) |
 | [§7. UI and UX touchpoints](11-algorithms-outputs.md#7-ui-and-ux-touchpoints) | [algorithms, checks, the window, outputs and import](11-algorithms-outputs.md) |
 | [§8. Outputs](11-algorithms-outputs.md#8-outputs) | [algorithms, checks, the window, outputs and import](11-algorithms-outputs.md) |
