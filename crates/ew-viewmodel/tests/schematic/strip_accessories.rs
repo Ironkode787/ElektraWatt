@@ -412,7 +412,8 @@ fn replace_part_on_a_bracket_row_says_the_overlap_before_it() {
     done(&mut s, "part.pick", json!({"part": "OWN-EB-13.7"}));
     let said = common::toast(&s);
     assert!(
-        said.starts_with("Replaced the end bracket of -X1021 with OWN-EB-13.7. ") && said.contains(" overlaps "),
+        said.starts_with("Replaced the end bracket of -X1021 with OWN-EB-13.7. ")
+            && said.contains(" overlaps "),
         "{said}"
     );
     done(&mut s, "edit.undo", json!({}));
@@ -452,7 +453,10 @@ fn add_accessorys_form_offers_the_kind_first_and_says_when_there_is_none() {
     let f = common::form(&s);
     let part = f.fields.iter().find(|f| f.name == "part").expect("Part");
     let words: Vec<&str> = part.options.iter().map(|(_, w)| w.as_str()).collect();
-    assert!(words.first().is_some_and(|w| w.starts_with("OWN-COV-1")), "{words:?}");
+    assert!(
+        words.first().is_some_and(|w| w.starts_with("OWN-COV-1")),
+        "{words:?}"
+    );
     assert_eq!(part.value, part.options[0].0, "his cover is the default");
     assert_eq!(s.form_option_heading(&f, "part", &part.options[0].0), None);
     let bridge = (part.options.iter())
@@ -463,7 +467,9 @@ fn add_accessorys_form_offers_the_kind_first_and_says_when_there_is_none() {
         Some("Kind not said")
     );
     assert!(
-        !words.iter().any(|w| w.starts_with("OWN-EP-9") || w.starts_with("EW-GEN-EP-")),
+        !words
+            .iter()
+            .any(|w| w.starts_with("OWN-EP-9") || w.starts_with("EW-GEN-EP-")),
         "{words:?}"
     );
     assert_eq!(s.form_note(&f, "part"), None);
@@ -471,7 +477,10 @@ fn add_accessorys_form_offers_the_kind_first_and_says_when_there_is_none() {
     let f = common::form(&s);
     let part = f.fields.iter().find(|f| f.name == "part").expect("Part");
     assert_eq!(part.value, "", "no default");
-    assert!(part.options.iter().any(|(v, _)| *v == bridge.0), "the bridge is still offered");
+    assert!(
+        part.options.iter().any(|(v, _)| *v == bridge.0),
+        "the bridge is still offered"
+    );
     let none = "No partition plate is in Parts yet. Make one in Parts (kind Accessory, accessory kind Partition plate), \
                 or choose a part.";
     assert_eq!(s.form_note(&f, "part").as_deref(), Some(none));

@@ -246,9 +246,10 @@ fn a_child_row_of_an_unknown_part_is_refused() {
 fn an_accessory_parts_kind_is_read_from_its_column() {
     let text = "key,manufacturer,part_number,kind,accessory_kind\nA,Acme,A1,accessory,cover\nB,Acme,B1,accessory,\n\
                 C,Acme,C1,device,cover\n";
-    let said: Vec<Option<ew_schema::AccessoryKind>> = (parse(text, &[], project()).expect("the import").iter())
-        .map(|c| c.item.accessory_kind.clone())
-        .collect();
+    let said: Vec<Option<ew_schema::AccessoryKind>> =
+        (parse(text, &[], project()).expect("the import").iter())
+            .map(|c| c.item.accessory_kind.clone())
+            .collect();
     assert_eq!(said, [Some(ew_schema::AccessoryKind::Cover), None, None]);
     let e = parse(
         "key,manufacturer,part_number,kind,accessory_kind\nA,Acme,A1,accessory,lid\n",

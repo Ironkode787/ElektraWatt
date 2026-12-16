@@ -187,6 +187,7 @@ fn form_text(field: &str, n: usize, number: &str) -> Option<String> {
         (_, "gtin") => format!("40{n:011}"),
         (_, "description") => format!("Made by the walk {n}"),
         (_, "category") => "Walk/Own/Part".into(),
+        (_, "accessory_kind") => "cover".into(),
         ("bus", "interface") => "X5".into(),
         ("bus", "port_label") => "P1R".into(),
         ("bus", "bus") => "profinet".into(),
@@ -229,6 +230,10 @@ fn fill(t: &mut Typing<'_>, group: Group, n: usize, number: &str, found: &mut Fi
     match group {
         Group::Identity => {
             for f in ew_api::identity_fields().filter(|f| !matches!(*f, "kind" | "unit")) {
+                // What strip accessory a part is: a row of an accessory part only, as the sheet shows it.
+                if f == "accessory_kind" && t.d.text("kind") != "accessory" {
+                    continue;
+                }
                 fill_form(t, f, n, number, found, label);
             }
         }

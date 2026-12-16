@@ -53,6 +53,9 @@ fn a_parts_accessory_kind_is_optional_and_round_trips() {
         assert!(loaded.rewrite.is_empty(), "{:?}", loaded.rewrite);
         assert_eq!(loaded.lib, std::slice::from_ref(&doc));
         let path = lib_file(&doc).expect("its file");
-        assert_eq!(files[&path], lib_document_text(&doc).expect("its text").into_bytes());
+        assert_eq!(
+            files[&path],
+            lib_document_text(&doc).expect("its text").into_bytes()
+        );
     }
 }

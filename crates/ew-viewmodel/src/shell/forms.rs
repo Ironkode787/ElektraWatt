@@ -391,8 +391,7 @@ impl Frame {
     pub fn form_option_heading(&self, form: &FormDialog, field: &str, choice: &str) -> Option<String> {
         // Add accessory's Part: Kind not said over the parts that say no kind.
         if let Some(session) = self.project_session()
-            && let Some(heading) =
-                super::schematic::strip_accessories::accessory_part_heading(session, form, field, choice)
+            && let Some(heading) = accessory_part_heading(session, form, field, choice)
         {
             return Some(heading);
         }
@@ -923,4 +922,48 @@ mod tests {
         );
         assert!(strings::set_locale("en"));
     }
+}
+
+/// Add accessory's form (`strip.add_accessory`, the schematic area's strip editor), whose Part the two helpers below
+/// read.
+const ADD_ACCESSORY: &str = "strip.add_accessory";
+
+/// The kind Add accessory's form `form` has chosen (its What).
+fn form_kind(form: &FormDialog) -> &str {
+    (form.fields.iter())
+        .find(|f| f.name == "kind")
+        .map_or(ew_api::output::ACCESSORY_KINDS[0], |f| f.value.as_str())
+}
+
+/// The heading Add accessory's Part shows over its option `choice` (doc 08 §4): "Kind not said" over the first part
+/// that says no kind, after those that say they are the kind chosen; `None` for every other option and form.
+pub(in crate::shell) fn accessory_part_heading(
+    session: &ew_api::Session,
+    form: &FormDialog,
+    field: &str,
+    choice: &str,
+) -> Option<String> {
+    if (form.action, field) != (ADD_ACCESSORY, "part") {
+        return None;
+    }
+    let first_unsaid = session
+        .accessory_part_choices(form_kind(form))
+        .into_iter()
+        .find(|c| !c.said)?;
+    (first_unsaid.value == choice).then(|| strings::text(key!("form-accessory-kind-not-said")).to_owned())
+}
+
+/// The line under Add accessory's Part where no part says it is the kind chosen: that none does and where to make one
+/// (`ew_api::output::accessory_none_text`, the words `strip.add_accessory` without a part is refused with).
+pub(in crate::shell) fn accessory_part_note(
+    session: &ew_api::Session,
+    form: &FormDialog,
+    field: &str,
+) -> Option<String> {
+    if (form.action, field) != (ADD_ACCESSORY, "part") {
+        return None;
+    }
+    let kind = form_kind(form);
+    (!session.accessory_part_choices(kind).iter().any(|c| c.said))
+        .then(|| strings::render(&ew_api::output::accessory_none_text(kind)))
 }

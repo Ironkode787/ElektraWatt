@@ -378,9 +378,19 @@ fn add_accessory_offers_the_kind_own_first_then_the_starter_then_the_unsaid() {
     let (own_at, starter_at, unsaid_at) = (at(&plates, plate), at(&plates, starter), at(&plates, unsaid));
     assert_eq!(own_at, Some(0), "{plates:?}");
     let (starter_at, unsaid_at) = (starter_at.expect("the starter's"), unsaid_at.expect("the unsaid"));
-    assert!(plates[starter_at].said && !plates[unsaid_at].said && starter_at < unsaid_at, "{plates:?}");
-    assert!(plates.iter().skip_while(|c| c.said).all(|c| !c.said), "{plates:?}");
-    assert_eq!(at(&plates, cover), None, "a cover is never offered for an end plate");
+    assert!(
+        plates[starter_at].said && !plates[unsaid_at].said && starter_at < unsaid_at,
+        "{plates:?}"
+    );
+    assert!(
+        plates.iter().skip_while(|c| c.said).all(|c| !c.said),
+        "{plates:?}"
+    );
+    assert_eq!(
+        at(&plates, cover),
+        None,
+        "a cover is never offered for an end plate"
+    );
     let covers = s.accessory_part_choices("cover");
     assert_eq!(at(&covers, cover), Some(0), "{covers:?}");
     assert!(at(&covers, unsaid).is_some_and(|i| !covers[i].said));
@@ -407,7 +417,11 @@ fn add_accessory_offers_the_kind_own_first_then_the_starter_then_the_unsaid() {
         ..ew_api::PartOfferQuery::default()
     });
     let offered: Vec<(String, bool)> = offers.iter().map(|o| (o.part_number.clone(), o.unsaid)).collect();
-    assert_eq!(offered.first(), Some(&("OWN-COV-1".to_owned(), false)), "{offered:?}");
+    assert_eq!(
+        offered.first(),
+        Some(&("OWN-COV-1".to_owned(), false)),
+        "{offered:?}"
+    );
     assert!(offered.contains(&("OWN-ACC-1".to_owned(), true)), "{offered:?}");
     assert!(
         !offered.iter().any(|(n, _)| n == "OWN-EP-1" || n == "EW-GEN-EP-1"),
@@ -423,7 +437,10 @@ fn add_accessory_with_no_part_of_the_kind_asks_for_one() {
     let mut s = common::sample();
     let unsaid = own_accessory(&mut s, "OWN-ACC-1", "");
     let choices = s.accessory_part_choices("partition");
-    assert!(!choices.is_empty() && choices.iter().all(|c| !c.said), "{choices:?}");
+    assert!(
+        !choices.is_empty() && choices.iter().all(|c| !c.said),
+        "{choices:?}"
+    );
     let x = strip(&s, "-X1021");
     let add = |part: Option<String>| StripEdit::AddAccessory {
         strip: x,

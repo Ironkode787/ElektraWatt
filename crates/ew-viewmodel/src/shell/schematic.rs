@@ -26,7 +26,7 @@ mod join;
 // The strip editor's row gestures.
 mod strip_editor;
 // A strip's accessories in the strip editor: Add accessory's form, their row menus.
-pub(in crate::shell) mod strip_accessories;
+mod strip_accessories;
 // The fields of the shell that only this area names.
 mod state;
 pub(in crate::shell) use interruption::IpForms;

@@ -278,8 +278,8 @@ impl Area<State> {
             return Some(note.to_owned());
         }
         // Add accessory's Part where no part says it is the kind chosen: where to make one.
-        if let Some(note) = (self.project_session())
-            .and_then(|s| crate::shell::schematic::strip_accessories::accessory_part_note(s, form, field))
+        if let Some(note) =
+            (self.project_session()).and_then(|s| crate::shell::forms::accessory_part_note(s, form, field))
         {
             return Some(note);
         }
