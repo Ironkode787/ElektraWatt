@@ -34,22 +34,15 @@ fn strips(q: &Q) -> Vec<Id<Device>> {
 /// Terminal strips: strip → its rows in mounting order: the accessories placed before the
 /// first terminal, then each terminal (from the strip's terminal diagram) followed by the accessories placed after it.
 /// The table has a leading `strip` column, `pos` (the terminal's `seq`, an accessory's `<after_seq>.<k>`) and
-/// `bridge_part` (the part number of the terminal's bridge). Every node of a strip carries the facet `strip` (the
+/// `bridge_part` (the part number of the row's bridge: a level's own). Every node of a strip carries the facet `strip` (the
 /// case-folded strip tag).
 pub(super) fn strips_table(q: &Q, b: &mut Builder) {
     let folios = folios(q);
-    // The bridge parts by terminal: the part number of the group's part, when it has one.
-    let mut bridge_parts: BTreeMap<Id<Device>, String> = BTreeMap::new();
-    for (_, _, g) in ew_derive::bridge_groups(q) {
-        let number = g
-            .part
-            .as_ref()
-            .map(|p| ew_derive::printed_number(q, p))
-            .unwrap_or_default();
-        for t in &g.terminals {
-            bridge_parts.entry(*t).or_insert_with(|| number.clone());
-        }
-    }
+    // The bridge parts by the bridge's label (`BR1`, as the Bridge cell names it): the part number of the group's part,
+    // when it has one. A row's Bridge part is its Bridge's, so a block's level the bridge does not reach shows none.
+    let bridge_parts: BTreeMap<String, String> = (ew_derive::bridge_groups(q).into_iter())
+        .filter_map(|(label, _, g)| Some((label, ew_derive::printed_number(q, g.part.as_ref()?))))
+        .collect();
     for strip in strips(q) {
         let Some(set) =
             ew_reports::project_rows(q, &ew_schema::ReportKind::TerminalDiagram, Some(strip.as_uuid()))
@@ -251,7 +244,11 @@ pub(super) fn strips_table(q: &Q, b: &mut Builder) {
                 seqs[k].to_string()
             };
             let mut cells = vec![plain(tag.clone()), plain(pos)];
-            let bridge_part = plain(bridge_parts.get(&id).cloned().unwrap_or_default());
+            let bridge_part = plain(
+                (bridge_parts.get(cell_of(&set, &texts, "bridge")))
+                    .cloned()
+                    .unwrap_or_default(),
+            );
             let n = texts.len();
             for (c, text) in report_cells(q, &set, i, &["state"]).into_iter().enumerate() {
                 if c == bridge_part_at {

@@ -216,6 +216,37 @@ fn a_terminal_whose_part_gains_levels_has_them_numbered_on_and_its_neighbours_ke
     );
 }
 
+/// A block's level that its terminal's bridge does not reach shows no bridge part: -X1021:4 of the sample, in BR1, takes
+/// a part of three levels, and BR1 reaches its first level, not levels 9 and 10, which showed BR1's part beside an empty
+/// Bridge. A row's Bridge part is its Bridge's.
+#[test]
+fn a_level_the_bridge_does_not_reach_shows_no_bridge_part() {
+    let mut s = common::sample();
+    let three = own_terminal(&mut s, "EX-TB-3L", &[("levels", "3")]);
+    replace(&mut s, "-X1021:4", three).expect("replaced");
+    let t = s.navigator_table(NavKind::Strips);
+    let col = |key: &str| {
+        t.columns
+            .iter()
+            .position(|c| c.key == key)
+            .unwrap_or_else(|| panic!("a {key} column"))
+    };
+    let (terminal, bridge, part) = (col("terminal"), col("bridge"), col("bridge_part"));
+    let rows: Vec<(&str, &str, &str)> = (t.nodes.iter())
+        .filter(|n| n.role == NavRole::Terminal && n.cells[0] == "-X1021")
+        .map(|n| (n.cells[terminal].as_str(), n.cells[bridge].as_str(), n.cells[part].as_str()))
+        .collect();
+    let row = |number: &str| *rows.iter().find(|r| r.0 == number).expect("the row");
+    assert!(
+        row("4").1 == "BR1" && !row("4").2.is_empty(),
+        "the first level is bridged: {rows:?}"
+    );
+    for level in ["9", "10"] {
+        assert_eq!(row(level).1, "", "{rows:?}");
+        assert_eq!(row(level).2, "", "level {level} shows no bridge part: {rows:?}");
+    }
+}
+
 /// -X1021:8 of the sample takes a part of three levels of its own part's sizes: it keeps its place and nothing moves
 /// along the rail, but its levels share its width, so its pins stand elsewhere and the ways laid to them no longer
 /// hold. Replace's What follows says where the pins went beside those ways; it said "Nothing on the layout moves".
