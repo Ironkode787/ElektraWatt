@@ -47,6 +47,69 @@ pub fn missing_words(missing: &[&str]) -> Option<String> {
     Some(strings::format(key!("parts-names-missing"), &[&words.join(", ")]))
 }
 
+/// What a row of the list says it lacks while Lacks something narrows it (doc 07 §5.7): the features it lacks for, each
+/// with its fields ("Cabinet layout: width, height · Hole table: holes"), at most two, then how many more, and the
+/// fields that name a part no one holds; with the field a click on the line opens the sheet at, `None` for a part he
+/// cannot edit (a library's), which opens where Make my own stands. `None` for a row that lacks nothing.
+pub fn lack_line(row: &ew_api::parts::PartFound) -> Option<(String, Option<&'static str>)> {
+    const SHOWN: usize = 2;
+    let words = |fields: &[&'static ew_api::part_fields::PartField]| {
+        let words: Vec<String> = (fields.iter())
+            .map(|f| strings::render(&ew_api::part_fields::word_in(f.word)))
+            .collect();
+        words.join(", ")
+    };
+    // The features in the order the part's lacks give them, each once with every field it lacks.
+    let mut features: Vec<(
+        ew_api::part_fields::Feature,
+        Vec<&'static ew_api::part_fields::PartField>,
+    )> = Vec::new();
+    for lack in row.lacks.iter().filter(|l| l.is_warning()) {
+        let i = match features.iter().position(|(f, _)| *f == lack.feature) {
+            Some(i) => i,
+            None => {
+                features.push((lack.feature, Vec::new()));
+                features.len() - 1
+            }
+        };
+        for field in &lack.fields {
+            if !features[i].1.contains(field) {
+                features[i].1.push(field);
+            }
+        }
+    }
+    let missing: Vec<&'static ew_api::part_fields::PartField> = (row.missing.iter())
+        .filter_map(|p| ew_api::part_fields::field(p))
+        .collect();
+    let mut items: Vec<String> = (features.iter().take(SHOWN))
+        .map(|(feature, fields)| {
+            let feature = strings::render(&ew_api::part_fields::word(feature.word()));
+            strings::format(key!("parts-lack-line-item"), &[&feature, &words(fields)])
+        })
+        .collect();
+    let more = features.len().saturating_sub(SHOWN);
+    if more > 0 {
+        items.push(strings::format(
+            key!("parts-lack-line-more"),
+            &[&more.to_string()],
+        ));
+    }
+    if !missing.is_empty() {
+        items.push(strings::format(
+            key!("parts-lack-line-missing"),
+            &[&words(&missing)],
+        ));
+    }
+    if items.is_empty() {
+        return None;
+    }
+    let first = (features.first().and_then(|(_, fields)| fields.first()))
+        .or(missing.first())
+        .map(|f| f.path);
+    let editable = !matches!(row.lives, Lives::NotMine { .. });
+    Some((items.join(" \u{b7} "), first.filter(|_| editable)))
+}
+
 /// Where a part lives in words ([`lives_word`]), and that My parts has it too where the project holds it only on a
 /// copy of its own (a Keep taken back).
 pub fn lives_words(lives: &Lives, mine_too: bool) -> String {

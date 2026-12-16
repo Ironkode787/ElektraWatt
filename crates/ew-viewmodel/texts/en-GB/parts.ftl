@@ -412,6 +412,9 @@ parts-filter-kind = Kind
 parts-filter-kind-all = Every kind
 parts-filter-lacking = Lacks something
 parts-filter-lacking-field = Lacks its { $p0 }
+parts-lack-line-item = { $p0 }: { $p1 }
+parts-lack-line-more = and { $p0 } more
+parts-lack-line-missing = A part no one holds: { $p0 }
 parts-count = { $p0 ->
     [one] { $p0 } part
    *[other] { $p0 } parts

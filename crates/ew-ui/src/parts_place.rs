@@ -1319,7 +1319,22 @@ fn list_column(ui: &mut Ui, shell: &ShellModel, place: &PartsPlace, events: &mut
                             let param = row.param();
                             let chosen = open == Some(row.copy)
                                 || place.many.as_ref().is_some_and(|m| m.parts.contains(&param));
-                            let r = list_row(ui, row, chosen, None);
+                            // Under Lacks something a row says what it lacks; a click on that line opens the sheet at
+                            // the first field it names (doc 07 §5.7).
+                            let lack = (place.lacking == ew_viewmodel::ew_api::parts::Lacking::Something)
+                                .then(|| ew_viewmodel::shell::parts::parts_place::lack_line(row))
+                                .flatten();
+                            let (r, line) =
+                                list_row(ui, row, chosen, None, lack.as_ref().map(|(s, _)| s.as_str()));
+                            if let (Some(line), Some((_, field))) = (line, &lack)
+                                && line.clicked()
+                            {
+                                let mut open = json!({ "part": param });
+                                if let Some(field) = field {
+                                    open["field"] = json!(field);
+                                }
+                                events.push(Event::Action("parts.open", open));
+                            }
                             crate::focus::in_view(&r);
                             // A right-click opens the row's part, as a click does, and its menu offers for it what
                             // the toolbar offers, and the devices that use it (doc 07 §5.3).
@@ -1406,8 +1421,15 @@ fn head_chip(ui: &mut Ui, on: bool, text: impl Into<egui::WidgetText>) -> egui::
 
 /// One row of the list: the part number and the maker, the description under them, where it lives as a chip at the
 /// right and a dot before it where it lacks something; `place` before the number in the Workshop stock, whose row is
-/// dragged to another place as well as clicked: one named widget senses both.
-fn list_row(ui: &mut Ui, row: &PartFound, open: bool, place: Option<usize>) -> egui::Response {
+/// dragged to another place as well as clicked: one named widget senses both. With `lack` (Lacks something, doc 07
+/// §5.7) a third line says what the part lacks, a widget of its own over the row: its response is the second.
+fn list_row(
+    ui: &mut Ui,
+    row: &PartFound,
+    open: bool,
+    place: Option<usize>,
+    lack: Option<&str>,
+) -> (egui::Response, Option<egui::Response>) {
     let t = theme::current(ui.ctx());
     let width = ui.available_width();
     let sense = if place.is_some() {
@@ -1415,7 +1437,8 @@ fn list_row(ui: &mut Ui, row: &PartFound, open: bool, place: Option<usize>) -> e
     } else {
         Sense::click()
     };
-    let (rect, r) = ui.allocate_exact_size(vec2(width, 2.0 * t.size_row), sense);
+    let lines = if lack.is_some() { 3.0 } else { 2.0 };
+    let (rect, r) = ui.allocate_exact_size(vec2(width, lines * t.size_row), sense);
     let painter = ui.painter_at(rect);
     if open {
         painter.rect_filled(rect, theme::SQUARE, t.accent_subtle.color32());
@@ -1497,7 +1520,7 @@ fn list_row(ui: &mut Ui, row: &PartFound, open: bool, place: Option<usize>) -> e
         pos2(x, top + t.size_row),
         egui::Align2::LEFT_TOP,
         description,
-        small,
+        small.clone(),
         t.text_secondary.color32(),
     );
     let name = format!(
@@ -1507,7 +1530,35 @@ fn list_row(ui: &mut Ui, row: &PartFound, open: bool, place: Option<usize>) -> e
         lives_words(&row.lives, row.mine_too)
     );
     r.widget_info(|| egui::WidgetInfo::selected(egui::Role::ListItem, true, open, &name));
-    r
+    // What it lacks, in the secondary text, a link to the sheet's field: elided, its whole under the pointer.
+    let line = lack.map(|said| {
+        let at = egui::Rect::from_min_max(
+            pos2(x, top + 2.0 * t.size_row),
+            pos2(rect.right() - t.space_2, rect.bottom()),
+        );
+        let shown = elide_to(said, at.width(), |s| components::text_width(ui, s, small.clone()));
+        let galley = painter.layout_no_wrap(shown, small.clone(), t.text_secondary.color32());
+        let hit = egui::Rect::from_min_size(at.min, galley.size());
+        let line = ui.interact(hit, r.id.with("lack"), Sense::click());
+        let colour = if line.hovered() {
+            t.text_primary.color32()
+        } else {
+            t.text_secondary.color32()
+        };
+        painter.galley(hit.min, galley, colour);
+        if line.hovered() {
+            painter.hline(
+                hit.x_range(),
+                hit.bottom(),
+                theme::stroke(t.border_width, t.text_primary),
+            );
+        }
+        line.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Link, true, said));
+        components::focus_ring(ui, &line, t.radius_sm);
+        line.on_hover_text(said)
+            .on_hover_cursor(egui::CursorIcon::PointingHand)
+    });
+    (r, line)
 }
 
 /// The sheet's Kind: a choice that shows the kind's word ("Device") and offers every part kind by its word; picking one

@@ -524,6 +524,7 @@ part-feature-coil-check = Coil check
 
 part-says-identity = The parts list cannot name the part until it has { $p0 }.
 part-says-printed-list = Printed in the parts list and the order list where the column is chosen.
+part-says-order-number = Printed in the order list beside the maker's part number, by which a part is ordered where it has none.
 part-says-kind = Decides what the sheet asks for and where the part is offered.
 part-says-accessory-kind = Add accessory… offers this part for that kind.
 part-says-category = Where the part is listed when a part is chosen.

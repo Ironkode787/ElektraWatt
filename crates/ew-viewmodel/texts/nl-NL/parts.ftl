@@ -399,6 +399,9 @@ parts-filter-kind = Soort
 parts-filter-kind-all = Elke soort
 parts-filter-lacking = Mist iets
 parts-filter-lacking-field = Mist zijn { $p0 }
+parts-lack-line-item = { $p0 }: { $p1 }
+parts-lack-line-more = en nog { $p0 }
+parts-lack-line-missing = Een artikel dat niemand heeft: { $p0 }
 parts-count = { $p0 ->
     [one] { $p0 } artikel
    *[other] { $p0 } artikelen

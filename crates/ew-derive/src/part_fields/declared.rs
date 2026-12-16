@@ -12,6 +12,8 @@ use Group as G;
 use Without::{Assumed, Printed, Refused, Skipped};
 
 const LIST: &[Reader] = &[r(Ft::PartsList, Printed, key!("part-says-printed-list"))];
+// The order number is no lack: the order list prints the maker and the part number beside it, by which a buyer orders.
+const ORDER: &[Reader] = &[r(Ft::PartsList, Printed, key!("part-says-order-number"))];
 const IDENTITY: &[Reader] = &[r(Ft::PartsList, Refused, key!("part-says-identity"))];
 const ABOUT: &[Reader] = &[r(Ft::About, Printed, key!("part-says-about"))];
 const PIECES: &[Reader] = &[r(Ft::Placing, Refused, key!("part-says-pieces"))];
@@ -178,7 +180,7 @@ pub static PART_FIELDS: &[PartField] = &[
         G::Identity,
         Has::Every,
         Field,
-        LIST,
+        ORDER,
     ),
     f(
         "gtin",

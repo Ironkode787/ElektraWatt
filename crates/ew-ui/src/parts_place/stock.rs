@@ -80,7 +80,7 @@ pub(super) fn list(ui: &mut Ui, shell: &ShellModel, place: &PartsPlace, events: 
                     let param = row.param();
                     // The row is dragged to another place and clicked to open its part: the row itself senses both,
                     // named (a widget laid over it for the drag took the row's click, and had no name).
-                    let r = super::list_row(ui, row, open == Some(row.copy), Some(at.0));
+                    let (r, _) = super::list_row(ui, row, open == Some(row.copy), Some(at.0), None);
                     if r.clicked() {
                         events.push(Event::Action("parts.open", json!({ "part": param })));
                     }

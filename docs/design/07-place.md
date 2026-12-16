@@ -104,9 +104,16 @@ The list's head is a switch **Parts | Symbols**, the search field, three scopes 
 - **Filters**: Kind, Maker, each a menu with the count of hits per choice, and **Lacks something**, the parts that
   lack a datum a feature reads. A way in that looks for one datum narrows it to that one, whatever reads it, and the
   chip says which ("Lacks its order number", from the order list's toast, doc 13 §3.7); a click takes it off.
-- **A row** is two lines: the part number and the maker, then the description; at its right where the part lives
-  (mine, starter, a library's name, only this project); a dot where it lacks something, whose tooltip says what in
-  Ready for's sentences. With nothing searched the
+- **A row** is two lines (three under Lacks something, below): the part number and the maker, then the description;
+  at its right where the part lives (mine, starter, a library's name, only this project); a dot where it lacks
+  something, whose tooltip says what in
+  Ready for's sentences. Under **Lacks something** a row has a third line in the secondary text that says what: the
+  features it lacks for, each with its fields ("Footprint: width, height · Hole table: holes"), at most two, then
+  "and 2 more", and the fields that name a part no one holds. A click on that line opens the part's sheet at the group
+  of the first field it names, the field ringed; a part of a library, which cannot be edited, opens at the top, where
+  Make my own from it stands. The order number is not a lack: the order list prints the maker and the part number
+  beside it, by which a part is ordered where it has none; a shop that orders by it narrows by Lacks its order
+  number. With nothing searched the
   list stands grouped by kind with counts, under Lately opened; a part is one row, so one under Lately opened is not
   listed again under its kind, whose count still counts it.
 - Enter or a click opens the row's part in the sheet. Several rows are selected with Shift and Ctrl (§5.9).
@@ -513,7 +520,8 @@ list three times, so that it cannot be missed and is never said in other words:
   eye finds the sentence of the field in hand.
 
 **A warning and a note.** What a feature cannot do without a datum, or passes the part by for, is a warning: the
-triangle, the warning colour, the dot in the contents list and in the list of parts, and the filter Lacks something.
+triangle, the warning colour, the dot in the contents list and in the list of parts, and the filter Lacks something,
+under which each row says what its part lacks (§5.3).
 Where a feature takes a default the field says so as a note (the information icon, the tertiary colour, in the field
 or on a table's line: "Uses a default: Way of the wires"; the default named under Ready for, whose row then has the
 information icon), and the part does not count as lacking:

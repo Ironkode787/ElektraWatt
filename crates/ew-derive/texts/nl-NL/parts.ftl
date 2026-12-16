@@ -520,6 +520,7 @@ part-feature-coil-check = Spoelcontrole
 
 part-says-identity = De stuklijst kan het artikel pas noemen als het { $p0 } heeft.
 part-says-printed-list = Afgedrukt in de stuklijst en de bestellijst waar die kolom gekozen is.
+part-says-order-number = Afgedrukt in de bestellijst naast het artikelnummer van de fabrikant, waarop een artikel besteld wordt als het er geen heeft.
 part-says-kind = Bepaalt wat het blad vraagt en waar het artikel wordt aangeboden.
 part-says-accessory-kind = Toebehoren toevoegen… biedt dit artikel aan voor die soort.
 part-says-category = Waar het artikel staat als een artikel wordt gekozen.
