@@ -162,7 +162,7 @@ fn replace_all(s: &mut Session, tags: &[&str], to: Uuid) -> Result<Vec<String>, 
         mode: AssignMode::Replace { from, added: None },
     };
     let follows: Vec<String> = s
-        .replace_plan(&target, &PartPick::Held(to), false)
+        .replace_plan(&target, &PartPick::Held(to), false, &Default::default())
         .map(|p| p.layout.iter().map(ew_api::Text::english).collect())
         .unwrap_or_default();
     let command = s
@@ -272,7 +272,7 @@ fn a_terminal_whose_levels_move_its_pins_says_so_not_that_nothing_moves() {
         mode: AssignMode::Replace { from, added: None },
     };
     let plan = s
-        .replace_plan(&target, &PartPick::Held(three), false)
+        .replace_plan(&target, &PartPick::Held(three), false, &Default::default())
         .expect("a plan");
     let layout: Vec<String> = plan.layout.iter().map(ew_api::Text::english).collect();
     assert!(
