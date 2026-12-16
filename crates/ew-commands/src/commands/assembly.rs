@@ -15,7 +15,7 @@ use std::sync::Arc;
 
 use ew_schema::{
     Device, DeviceAspects, DeviceLink, DeviceLinkKind, Extra, FnDef, FnRole, Kind, LibCopy, Page, PartUse,
-    Representation, StructureAssignment, TagScheme, TagSpec,
+    Representation, SensorPosition, StructureAssignment, TagScheme, TagSpec,
 };
 use ew_units::{Nm, Pt2};
 use schemars::JsonSchema;
@@ -1023,9 +1023,10 @@ impl Command for AddValve {
 /// two devices, such as a valve that drives a field device (doc 11 §3.3: the PLC overview and the I/O
 /// list print the driven device's process tag).
 ///
-/// Creates `DeviceLink {from, to, kind}`. Both devices exist ([`CmdError::NotFound`]); rejected: `from =
-/// to` (at `/to`), and a link of the same kind between the same devices that exists already. Deleting
-/// either device deletes the link (cascade). Outcome: the link.
+/// Creates `DeviceLink {from, to, kind, at}`. Both devices exist ([`CmdError::NotFound`]); rejected: `from =
+/// to` (at `/to`), a link of the same kind between the same devices that exists already, and a position against the
+/// rules of a `senses` link (doc 11 §3.4 rules 1 and 12: the mount of a cylinder sensor `from` on its actuator `to`,
+/// which normaliser N-FL-6 draws). Deleting either device deletes the link (cascade). Outcome: the link.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct LinkDevices {
@@ -1037,6 +1038,9 @@ pub struct LinkDevices {
     pub to: Id<Device>,
     /// The relation.
     pub kind: DeviceLinkKind,
+    /// The position a sensor is mounted at, with kind `senses` only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub at: Option<SensorPosition>,
 }
 
 impl Command for LinkDevices {
@@ -1084,16 +1088,19 @@ impl Command for LinkDevices {
                 crate::words::device(tx, self.to)
             ));
         }
-        let id: Id<DeviceLink> = tx.mint();
-        tx.insert(DeviceLink {
-            id,
+        let link = DeviceLink {
+            id: tx.mint(),
             v: 1,
             from: self.from,
             to: self.to,
             kind: self.kind.clone(),
+            at: self.at.clone(),
             source_ref: None,
             extra: Extra::new(),
-        })?;
+        };
+        crate::commands::sensor::check_link_position(tx, &link)?;
+        let id = link.id;
+        tx.insert(link)?;
         Ok(Outcome::primary((Kind::DeviceLink, id.cast())))
     }
 }

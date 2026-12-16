@@ -495,6 +495,7 @@ pub(crate) fn emit_device_links(cx: &mut Cx<'_>, table: Option<&Table>) {
             from: from_id,
             to: to_id,
             kind,
+            at: None,
             source_ref: Some(source_ref("device_links", row.key())),
             extra: Default::default(),
         }));

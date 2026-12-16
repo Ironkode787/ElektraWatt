@@ -396,6 +396,7 @@ fn a_source_device_in_a_device_link_is_refused_and_nothing_is_written() {
         from: DEV_H1,
         to: DEV_K2,
         kind: DeviceLinkKind::Drives,
+        at: None,
     })
     .expect("device.link");
     let rev = e.model().rev();

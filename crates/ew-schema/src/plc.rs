@@ -1136,6 +1136,9 @@ pub struct DeviceLink {
     pub to: Id<Device>,
     /// The relation.
     pub kind: DeviceLinkKind,
+    /// The position a cylinder sensor is mounted at (doc 11 §3.4 rule 1): read with kind `senses` only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub at: Option<SensorPosition>,
     /// Import provenance.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_ref: Option<SourceRef>,
@@ -1154,6 +1157,25 @@ pub enum DeviceLinkKind {
     Drives,
     /// A mechanical linkage (FR-SYM-014).
     Linkage,
+    /// `from`, a cylinder sensor, is mounted on `to`, an actuator, at the link's `at` (doc 11 §3.4).
+    Senses,
+    /// A value of a newer format, kept verbatim.
+    #[serde(skip)]
+    Unknown(Value),
+}
+
+/// Where a cylinder sensor is mounted on its actuator (doc 11 §3.4 rule 1).
+#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+#[serde(remote = "Self")]
+#[schemars(rename = "SensorPosition")]
+pub enum SensorPosition {
+    /// The end of port A.
+    Retracted,
+    /// Intermediate position n, counted from 1, between the two ends.
+    Intermediate(u16),
+    /// The end of port B; the far end of an actuator with port A alone.
+    Extended,
     /// A value of a newer format, kept verbatim.
     #[serde(skip)]
     Unknown(Value),
@@ -1171,6 +1193,7 @@ open_enum!(
     IoDir,
     IoClass,
     DeviceLinkKind,
+    SensorPosition,
     SupplyKind,
     SupplyFeeds,
     PortMode,

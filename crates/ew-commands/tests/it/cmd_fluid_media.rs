@@ -686,6 +686,7 @@ fn a_drives_link_to_an_ancestor_fails_ew_inv_025() {
         from: DEV_A,
         to: DEV_B,
         kind: ew_schema::DeviceLinkKind::Drives,
+        at: None,
     })
     .expect("the link");
     let r = e.execute(&ew_commands::commands::AttachChildren {

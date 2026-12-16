@@ -31,7 +31,9 @@ electrical page and wired through terminals to an input) or **plugged** (into an
      `CylinderSensor`; contact kind `pole`; no CPs;
    - `ew.iso.cylinder-sensor`, its symbol (`tools/iso1219/symbols.py`): a 6 mm square standing on its foot with a
      diamond inscribed (ISO 1219-1's sensor), the insertion point at the middle of the foot, no connection point, the
-     text slots beside the square on its outer side, top to bottom `tag`, `plc_address`, `xref`;
+     text slots beside the square on its outer side, top to bottom `tag`, `plc_address`, `xref`, and under them the
+     `function_text` slot every ISO symbol has ([07a](07a-symbol-design-standard.md), placed by hand), left out of the
+     arrangement `mark` that the marks are drawn with;
    - an `xref` slot under the tag of `ew.iec.proximity-sensor-pnp` and its QET twin (a new version of each);
    - the part **EW-GEN-CYS-1** "Cylinder sensor, magnetic, PNP, three-wire, normally open, 24 V DC, M8 plug" /
      "Cilindersensor, magnetisch, PNP, driedraads, maakcontact, 24 V DC, M8-steker": template
@@ -103,6 +105,7 @@ electrical page and wired through terminals to an input) or **plugged** (into an
 | Nothing to add | -201M1 holds a sensor at every position asked for | -201M1 heeft op elke gevraagde stand al een sensor |
 | Position held, mounted already (`device.link`) | -201M1 holds -201B1 at retracted already / -201B3 is mounted on -201M2 already | -201M1 heeft -201B1 al op ingetrokken / -201B3 is al op -201M2 gemonteerd |
 | Intermediate 0, `at` on another kind | intermediate positions count from 1 / a position belongs to a senses link only | tussenstanden tellen vanaf 1 / een stand hoort alleen bij een sensorkoppeling |
+| No position (`device.link`, `fields.set` of a link's kind) | a senses link names the position the sensor is mounted at: retracted, extended or intermediate n | een sensorkoppeling noemt de stand waarop de sensor is gemonteerd: ingetrokken, uitgeschoven of tussenstand n |
 | Not a sensor (`sensor.connect`) | -104B1 is no cylinder sensor: only a sensor with the cylinder sensor mark is plugged here | -104B1 is geen cilindersensor: alleen een sensor met de cilindersensormarkering wordt hier ingestoken |
 | Input not free | I0.3 of -104A1 is not free: -104B1 is wired to it | I0.3 van -104A1 is niet vrij: -104B1 is erop bedraad |
 | Not enough inputs | -201K1 has 6 free inputs for 8 sensors: choose fewer sensors or another station | -201K1 heeft 6 vrije ingangen voor 8 sensoren: kies minder sensoren of een ander station |

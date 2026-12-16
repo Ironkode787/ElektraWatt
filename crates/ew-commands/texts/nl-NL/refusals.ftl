@@ -319,6 +319,11 @@ refusal-device-link-holder = { $p0 } kan { $p1 } niet aandrijven, want { $p1 } b
 refusal-device-link-twice = apparaat { $p0 } is al met deze soort aan { $p1 } gekoppeld
 refusal-assembly-own-child = een apparaat kan niet zijn eigen kind zijn
 refusal-device-link-itself = een apparaat kan niet naar zichzelf koppelen
+refusal-device-link-position-kind = een stand hoort alleen bij een sensorkoppeling
+refusal-device-link-no-position = een sensorkoppeling noemt de stand waarop de sensor is gemonteerd: ingetrokken, uitgeschoven of tussenstand n
+refusal-device-link-intermediate = tussenstanden tellen vanaf 1
+refusal-sensor-position-held = { $p0 } heeft { $p1 } al op { $p2 }
+refusal-sensor-mounted = { $p0 } is al op { $p1 } gemonteerd
 # box.reshape.
 refusal-box-reshape-no-box = de representatie heeft geen box; alleen een black box die met een omtrek is getekend kan van vorm veranderen
 refusal-box-reshape-slots = een ventieleiland dat als posities is getekend, krijgt zijn maat van die posities; verplaats het kader in plaats daarvan

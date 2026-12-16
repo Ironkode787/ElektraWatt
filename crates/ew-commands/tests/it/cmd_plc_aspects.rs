@@ -648,6 +648,7 @@ fn configuration_project_name_and_device_link_kind() {
             from: DEV_102F2,
             to: DEV_101F1,
             kind: DeviceLinkKind::Drives,
+            at: None,
         })
         .expect("link");
     let link: Id<DeviceLink> = typed(r.outcome.primary.expect("link"));

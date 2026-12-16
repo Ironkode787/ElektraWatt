@@ -220,6 +220,7 @@ fn device_link_creates_and_validates() {
         from,
         to,
         kind: DeviceLinkKind::Drives,
+        at: None,
     };
     let r = e.execute(&link(DEV_102F2, DEV_101F1)).expect("device.link");
     let l = row(&e, primary::<DeviceLink>(&r));

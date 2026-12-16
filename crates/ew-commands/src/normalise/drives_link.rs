@@ -152,6 +152,7 @@ impl Normaliser for DrivesLink {
                             from: valve,
                             to: *device,
                             kind: DeviceLinkKind::Drives,
+                            at: None,
                             source_ref: None,
                             extra: Extra::new(),
                         })?;

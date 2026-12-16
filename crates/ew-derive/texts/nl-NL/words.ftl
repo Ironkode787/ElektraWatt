@@ -30,6 +30,17 @@ tube-ends = { $p0 } → { $p1 }
 tube-end-junction = T-stuk
 junction-in = de aftakking in { $p0 }
 
+## A cylinder sensor's position on its actuator (doc 11 §3.4): in a sentence, and as a row of the window names it
+
+sensor-position-retracted = ingetrokken
+sensor-position-extended = uitgeschoven
+sensor-position-intermediate = tussenstand { $p0 }
+sensor-position-other = stand
+sensor-position-label-retracted = Ingetrokken
+sensor-position-label-extended = Uitgeschoven
+sensor-position-label-intermediate = Tussenstand { $p0 }
+sensor-position-label-other = Stand
+
 ## A section divider's title and a section as the PDF's outline names it
 
 divider-title = Sectie { $p0 } - Pagina { $p1 } - { $p2 } - { $p3 }

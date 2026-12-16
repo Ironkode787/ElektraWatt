@@ -719,6 +719,7 @@ impl SetFields {
                         text!("refusal-fields-link-kind-unknown", v.to_string()),
                     ));
                 }
+                crate::commands::sensor::check_link_position(tx, &l)?;
             }
             KindName::LogicalNet => {
                 set_one::<LogicalNet>(tx, t, path, value)?;

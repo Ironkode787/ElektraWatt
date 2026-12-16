@@ -660,6 +660,7 @@ fn a_valve_cannot_drive_its_terminal() {
         from: VALVE,
         to: TERMINAL,
         kind: ew_schema::DeviceLinkKind::Drives,
+        at: None,
     };
     assert_eq!(
         refusal_of(&mut e, &cmd),

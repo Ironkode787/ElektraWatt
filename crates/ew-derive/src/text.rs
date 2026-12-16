@@ -11,7 +11,7 @@ use ew_l10n::{Text, TextArg};
 use ew_mltext::MlText;
 use ew_schema::{
     AddrValue, ColourCode, ColourSpec, Corner, Csa, FluidPortRole, Hinge, Kind, LengthSource, LineKind,
-    MountKind, PotentialType, SurfaceKind, TagSpec,
+    MountKind, PotentialType, SensorPosition, SurfaceKind, TagSpec,
 };
 use ew_units::{Dec3, Nm};
 
@@ -442,6 +442,26 @@ pub fn port_role(role: &FluidPortRole) -> Text {
         FluidPortRole::Consumer => text!("port-role-consumer"),
         FluidPortRole::Sensing => text!("port-role-sensing"),
         FluidPortRole::Generic | FluidPortRole::Unknown(_) => text!("port-role-other"),
+    }
+}
+
+/// A cylinder sensor's position on its actuator in a sentence ("retracted", "intermediate 2"; doc 11 §3.4).
+pub fn sensor_position(at: &SensorPosition) -> Text {
+    match at {
+        SensorPosition::Retracted => text!("sensor-position-retracted"),
+        SensorPosition::Extended => text!("sensor-position-extended"),
+        SensorPosition::Intermediate(n) => text!("sensor-position-intermediate", n.to_string()),
+        SensorPosition::Unknown(_) => text!("sensor-position-other"),
+    }
+}
+
+/// A cylinder sensor's position as a row of the window names it ("Retracted", "Intermediate 2").
+pub fn sensor_position_label(at: &SensorPosition) -> Text {
+    match at {
+        SensorPosition::Retracted => text!("sensor-position-label-retracted"),
+        SensorPosition::Extended => text!("sensor-position-label-extended"),
+        SensorPosition::Intermediate(n) => text!("sensor-position-label-intermediate", n.to_string()),
+        SensorPosition::Unknown(_) => text!("sensor-position-label-other"),
     }
 }
 

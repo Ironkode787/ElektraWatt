@@ -31,6 +31,17 @@ tube-ends = { $p0 } → { $p1 }
 tube-end-junction = tee
 junction-in = the junction in { $p0 }
 
+## A cylinder sensor's position on its actuator (doc 11 §3.4): in a sentence, and as a row of the window names it
+
+sensor-position-retracted = retracted
+sensor-position-extended = extended
+sensor-position-intermediate = intermediate { $p0 }
+sensor-position-other = position
+sensor-position-label-retracted = Retracted
+sensor-position-label-extended = Extended
+sensor-position-label-intermediate = Intermediate { $p0 }
+sensor-position-label-other = Position
+
 ## A medium the derivation names
 
 medium-vacuum = vacuum (from { $p0 })

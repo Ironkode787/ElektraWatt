@@ -12,6 +12,42 @@
           "const": "linkage",
           "description": "A mechanical linkage (FR-SYM-014).",
           "type": "string"
+        },
+        {
+          "const": "senses",
+          "description": "`from`, a cylinder sensor, is mounted on `to`, an actuator, at the link's `at` (doc 11 §3.4).",
+          "type": "string"
+        }
+      ]
+    },
+    "SensorPosition": {
+      "description": "Where a cylinder sensor is mounted on its actuator (doc 11 §3.4 rule 1).",
+      "oneOf": [
+        {
+          "const": "retracted",
+          "description": "The end of port A.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Intermediate position n, counted from 1, between the two ends.",
+          "properties": {
+            "intermediate": {
+              "format": "uint16",
+              "maximum": 65535,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "intermediate"
+          ],
+          "type": "object"
+        },
+        {
+          "const": "extended",
+          "description": "The end of port B; the far end of an actuator with port A alone.",
+          "type": "string"
         }
       ]
     },
@@ -56,6 +92,17 @@
       "maximum": 65535,
       "minimum": 0,
       "type": "integer"
+    },
+    "at": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/SensorPosition"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The position a cylinder sensor is mounted at (doc 11 §3.4 rule 1): read with kind `senses` only."
     },
     "from": {
       "$ref": "#/$defs/Uuid",

@@ -322,6 +322,11 @@ refusal-device-link-holder = { $p0 } cannot drive { $p1 }, which holds it
 refusal-device-link-twice = device { $p0 } already links to { $p1 } with this kind
 refusal-assembly-own-child = a device cannot be its own child
 refusal-device-link-itself = a device cannot link to itself
+refusal-device-link-position-kind = a position belongs to a senses link only
+refusal-device-link-no-position = a senses link names the position the sensor is mounted at: retracted, extended or intermediate n
+refusal-device-link-intermediate = intermediate positions count from 1
+refusal-sensor-position-held = { $p0 } holds { $p1 } at { $p2 } already
+refusal-sensor-mounted = { $p0 } is mounted on { $p1 } already
 # box.reshape.
 refusal-box-reshape-no-box = the representation has no box; only a black box drawn with an outline can be reshaped
 refusal-box-reshape-slots = a valve terminal drawn as its positions takes its size from them; move the box instead
