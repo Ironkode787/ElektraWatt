@@ -1241,10 +1241,14 @@ pub(crate) fn fluid_lines(s: &Source<'_>) -> Vec<Row> {
                 )
                 .set("tube_part", number(p.part.as_ref().map(|v| v.value)))
                 .set("p_rating", p.p_rating.as_ref().map(|v| v.value.to_string()))
-                .set("length_nm", t.length.map(|n| n.0))
+                .set("length_nm", t.length.value().map(|n| n.0))
                 .set(
                     "length_source",
-                    if t.length.is_some() { "manual" } else { "missing" },
+                    match t.length {
+                        ew_derive::TubeLength::Typed(_) => "manual",
+                        ew_derive::TubeLength::Estimate { .. } => "estimate",
+                        ew_derive::TubeLength::Missing => "missing",
+                    },
                 )
                 .set("fitting_a", number(t.from.fitting))
                 .set("fitting_b", number(t.to.fitting))

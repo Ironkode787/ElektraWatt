@@ -887,9 +887,9 @@ pub const FLUID_LINE: View = View {
         ),
         i(
             "length_nm",
-            "the summed manual length; NULL when a constituent has none",
+            "the summed manual length, else the estimate of its two ends' locations (Fluid settings…); NULL without either",
         ),
-        t("length_source", "manual or missing"),
+        t("length_source", "manual, estimate or missing"),
         t(
             "fitting_a",
             "the part number of the fitting at the from end; NULL without one",

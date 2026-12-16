@@ -147,7 +147,7 @@ impl PartsSummary {
             let [order_number, type_cell, gtin] = order_cells(part.as_deref());
             let mut cells = vec![
                 Cell::Ident(pos),
-                summed_qty_cell(q, row.qty, row.length_missing),
+                Cell::stale_if(summed_qty_cell(q, row.qty, row.length_missing), row.estimate),
                 unit_cell(&row.unit),
                 part_maker_cell(q, &row.manufacturer, &row.part_number),
                 part_number_cell(&row.part_number),
@@ -292,7 +292,7 @@ impl ReportKindDef for PartsList {
                         if line.length_missing {
                             Cell::Missing(MissingReason::Length)
                         } else {
-                            qty_cell(line.qty)
+                            Cell::stale_if(qty_cell(line.qty), line.estimate)
                         },
                         unit_cell(&part.unit),
                         part_maker_cell(q, &part.manufacturer, part.part_number.as_str()),
@@ -580,6 +580,7 @@ mod tests {
             source,
             configured: false,
             length_missing: false,
+            estimate: false,
             counted: ew_derive::Counted::PerDevice,
         }
     }

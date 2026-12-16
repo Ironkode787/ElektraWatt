@@ -103,6 +103,7 @@ column-what = What
 column-note = Note
 column-occupancy = Occupancy
 column-od-id = OD×ID
+column-order-m = Order m
 column-other = Other
 column-output-bits = Output bits
 column-output-bytes = Output bytes
@@ -634,6 +635,11 @@ cell-metres-and-missing = { $metres } and { $count ->
        *[other] { $count } wires
     } without a length
 cell-qty-and-missing = { $qty } and { $count ->
+        [one] 1 piece
+       *[other] { $count } pieces
+    } without a length
+cell-order-length = Order length
+cell-order-length-missing = Order length · { $count ->
         [one] 1 piece
        *[other] { $count } pieces
     } without a length

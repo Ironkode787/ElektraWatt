@@ -183,7 +183,7 @@ fn the_cut_increment_rounds_each_piece_once() {
     let cut = lines(&s, "cut_list");
     assert_eq!(
         cut.iter()
-            .filter(|l| l.starts_with("data,EW-GEN-RAIL-1,") && l.ends_with(",1,475,0.475"))
+            .filter(|l| l.starts_with("data,EW-GEN-RAIL-1,") && l.ends_with(",1,475,0.475,"))
             .count(),
         2,
         "{cut:#?}"
@@ -281,15 +281,22 @@ fn sample_with_old_tube_cut_list() -> (Session, String, String) {
 
 /// A `tube_cut_list` block of 0.3.5 reads its stored keys as the cut list's columns at one place: it prints Description
 /// (material, size and colour, once, as wide as they were), Part number under its own heading "Tube", Pieces and Total;
-/// it sorts by the pieces (each tube one piece, the row of one's own of two last); its row of one's own keeps its texts;
-/// the row of the tube left out stays out; List columns… offers the new keys. The two tubes of 1001 mm are two pieces
-/// of 1005 mm in the cut list: each piece rounded once.
+/// it sorts by the pieces (each tube one piece, the row of one's own of two after them, the part's order row of seven
+/// last, the tube left out counted); its row of one's own keeps its texts; the row of the tube left out stays out; List
+/// columns… offers the new keys. The two tubes of 1001 mm are two pieces of 1005 mm in the cut list: each piece rounded
+/// once.
 #[test]
 fn an_old_tube_cut_list_block_reads_its_stored_keys_as_the_new_columns() {
     let (s, block, left_out) = sample_with_old_tube_cut_list();
     let printed = s.page_list_table("960").expect("folio 960 prints a list");
     assert_eq!(printed.columns, ["Description", "Tube", "Pieces", "Total m"]);
     let rows: Vec<Vec<String>> = printed.rows.iter().map(|r| r.cells.clone()).collect();
+    let (order, rows) = rows.split_last().expect("rows");
+    assert_eq!(
+        order[..3],
+        ["Tube PU 6 × 4 mm, blue", "EW-GEN-TUB-6", "7"],
+        "the part's order row last"
+    );
     let (own, tubes) = rows.split_last().expect("rows");
     assert_eq!(
         own,
@@ -313,16 +320,18 @@ fn an_old_tube_cut_list_block_reads_its_stored_keys_as_the_new_columns() {
     assert_eq!(
         lines(&s, "cut_list")
             .iter()
-            .filter(|l| l.starts_with("data,EW-GEN-TUB-6,") && l.ends_with(",1,1005,1.005"))
+            .filter(|l| l.starts_with("data,EW-GEN-TUB-6,") && l.ends_with(",1,1005,1.005,"))
             .count(),
         2,
         "two pieces of 1001 mm cut to 1005 mm"
     );
     let q = s.query();
     let set = q.get::<ew_reports::BlockRows>(ew_ids::Id::from_uuid(block.parse().unwrap()));
+    let order = ew_reports::RowKey::Name("order".to_owned());
     assert!(
         set.rows
             .iter()
+            .filter(|r| !r.id.0.contains(&order))
             .all(|r| !r.id.entities().any(|e| e.to_string() == left_out)),
         "the tube left out"
     );
@@ -357,7 +366,8 @@ fn an_old_tube_cut_list_block_reads_its_stored_keys_as_the_new_columns() {
 }
 
 /// Every row of the cut list names what it is cut for: each rail and duct row its carriers, a cover row its duct's, a
-/// cable row its cable, a wire row its wires, a tube row its tubes; the row is its first record's.
+/// cable row its cable, a wire row its wires, a tube row its tubes, a tube part's order row the tubes of its pieces; the
+/// row is its first record's.
 #[test]
 fn every_cut_list_row_names_what_it_is_cut_for() {
     let s = common::sample();
@@ -376,9 +386,11 @@ fn every_cut_list_row_names_what_it_is_cut_for() {
         .iter()
         .filter(|t| !t.site)
         .count();
+    let order = ew_reports::RowKey::Name("order".to_owned());
     let named: usize = set
         .rows
         .iter()
+        .filter(|r| !r.id.0.contains(&order))
         .filter(|r| {
             r.sources
                 .iter()
@@ -565,7 +577,7 @@ fn a_cable_with_a_length_is_cut_up_once() {
     let cut = lines(&s, "cut_list");
     assert!(
         cut.iter()
-            .any(|l| l.starts_with("data,EW-GEN-CBL-17,") && l.ends_with(",-101W1,1,10005,10.005")),
+            .any(|l| l.starts_with("data,EW-GEN-CBL-17,") && l.ends_with(",-101W1,1,10005,10.005,")),
         "{cut:#?}"
     );
 }

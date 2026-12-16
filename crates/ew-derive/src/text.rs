@@ -822,12 +822,21 @@ pub fn device_places(q: &crate::Q, places: &[crate::layout::DevicePlace]) -> Tex
     ))
 }
 
-/// Where a cable's or a tube's length comes from: "typed", "from part", "missing" (a source of a newer format too).
+/// Where a cable's length comes from: "typed", "from part", "missing" (a source of a newer format too).
 pub fn length_source(source: &LengthSource) -> Text {
     match source {
         LengthSource::Manual(_) => text!("length-source-typed"),
         LengthSource::FromPart => text!("length-source-from-part"),
         LengthSource::Missing | LengthSource::Unknown(_) => text!("length-source-missing"),
+    }
+}
+
+/// Where a tube's length comes from (doc 11 §2.4 rule 5): "typed", "estimate", "missing".
+pub fn tube_length_source(length: &crate::TubeLength) -> Text {
+    match length {
+        crate::TubeLength::Typed(_) => text!("length-source-typed"),
+        crate::TubeLength::Estimate { .. } => text!("length-source-estimate"),
+        crate::TubeLength::Missing => text!("length-source-missing"),
     }
 }
 

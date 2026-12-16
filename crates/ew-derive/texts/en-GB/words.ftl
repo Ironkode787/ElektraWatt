@@ -133,6 +133,7 @@ length-source-missing = missing
 length-source-routed = routed
 length-source-stale = stale
 length-source-site = site
+length-source-estimate = estimate
 
 ## A wire's way in its cabinet and its length (doc 12 §8, §9)
 

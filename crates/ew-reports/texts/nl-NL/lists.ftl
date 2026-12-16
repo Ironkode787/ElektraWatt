@@ -103,6 +103,7 @@ column-what = Wat
 column-note = Opmerking
 column-occupancy = Bezetting
 column-od-id = UD×BD
+column-order-m = Bestel m
 column-other = Overig
 column-output-bits = Uitgangsbits
 column-output-bytes = Uitgangsbytes
@@ -625,6 +626,11 @@ cell-metres-and-missing = { $metres } en { $count ->
        *[other] { $count } draden
     } zonder lengte
 cell-qty-and-missing = { $qty } en { $count ->
+        [one] 1 stuk
+       *[other] { $count } stuks
+    } zonder lengte
+cell-order-length = Bestellengte
+cell-order-length-missing = Bestellengte · { $count ->
         [one] 1 stuk
        *[other] { $count } stuks
     } zonder lengte

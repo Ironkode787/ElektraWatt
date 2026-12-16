@@ -5,7 +5,7 @@
 //! `tube_cut_list`, a block of a project made before the cut list, which prints the cut list's Tubes group.
 
 use ew_derive::layout::{CarrierLabel, CarrierLabelKind};
-use ew_derive::{CutFor, CutGroup, CutRow, CutWhat, Q, colour_text, short_tag};
+use ew_derive::{CutFor, CutGroup, CutRow, CutWhat, OrderLength, Q, colour_text, short_tag};
 use ew_l10n::{Text, TextArg};
 use ew_schema::{ReportBlock, ReportKind};
 use ew_units::Dec3;
@@ -16,7 +16,8 @@ use crate::kind::ReportKindDef;
 use crate::rowset::{Cell, CellType, ColumnDef, MissingReason, QtyUnit, Row, RowId, RowKey, RowKind, RowSet};
 use crate::words::selecting;
 
-/// The columns of the cut list: Part number, Description, For, Pieces, Length mm, Total m.
+/// The columns of the cut list: Part number, Description, For, Pieces, Length mm, Total m, Order m (a tube part's order
+/// row's alone).
 fn cut_columns() -> Vec<ColumnDef> {
     vec![
         ColumnDef::new("part_number", CellType::Ident, text!("column-part-number")).weighted(14),
@@ -25,6 +26,7 @@ fn cut_columns() -> Vec<ColumnDef> {
         ColumnDef::new("pieces", CellType::Number, text!("column-pieces")).weighted(6),
         ColumnDef::new("piece_length", CellType::Qty, text!("column-length-mm")).weighted(8),
         ColumnDef::new("total", CellType::Qty, text!("column-total-m")).weighted(8),
+        ColumnDef::new("order", CellType::Qty, text!("column-order-m")).weighted(8),
     ]
 }
 
@@ -193,6 +195,7 @@ fn cut_row(q: &Q, columns: &[ColumnDef], group: CutGroup, r: &CutRow) -> Row {
         CutFor::Cable(c) => Cell::ident(&short_tag(q, *c)),
         CutFor::Wire(number) => Cell::ident(number),
         CutFor::Tube(name) => words_cell(&Text::bare(name.clone())),
+        CutFor::Order(order) => return order_row(columns, cells, r, order),
     };
     set("for", what_for);
     set("pieces", Cell::Number(1));
@@ -230,5 +233,35 @@ fn cut_row(q: &Q, columns: &[ColumnDef], group: CutGroup, r: &CutRow) -> Row {
     };
     let mut row = Row::data(id, cells);
     row.sources = vec![r.source];
+    row
+}
+
+/// A tube part's order row (doc 11 §8.2), its part number and description already in `cells`: For "Order length" (with
+/// the pieces without a length, which it does not count), Pieces their count, Total m their total and Order m that
+/// total rounded up to the part's order increment, each after "≈" where one of its pieces is an estimate. Its ID is
+/// its first piece's with "order"; it stands for the tubes of its pieces.
+fn order_row(columns: &[ColumnDef], mut cells: Vec<Cell>, r: &CutRow, order: &OrderLength) -> Row {
+    let mut set = |key: &str, cell: Cell| put(columns, &mut cells, key, cell);
+    let what_for = match order.without_length {
+        0 => text!("cell-order-length"),
+        n => selecting(key!("cell-order-length-missing")).with("count", TextArg::Number(i64::from(n))),
+    };
+    set("for", words_cell(&what_for));
+    set("pieces", Cell::Number(i64::from(order.pieces)));
+    if order.pieces > 0 {
+        let metres = |nm| {
+            Cell::stale_if(
+                Cell::Qty(ew_derive::layout::metres_of_nm(nm), QtyUnit::None),
+                r.stale,
+            )
+        };
+        set("total", metres(order.total));
+        set("order", metres(order.order));
+    }
+    let mut row = Row::data(
+        RowId::entity(r.source).with(RowKey::Name("order".to_owned())),
+        cells,
+    );
+    row.sources.clone_from(&order.tubes);
     row
 }

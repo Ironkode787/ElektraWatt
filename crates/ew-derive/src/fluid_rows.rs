@@ -14,8 +14,8 @@ use ew_mltext::{MlText, natural_key};
 use ew_model::EndpointKey;
 use ew_rds::Aspect;
 use ew_schema::{
-    Channel, Connection, ConnectionKind, Device, DeviceKind, DeviceState, FluidPortRole, Function,
-    LengthSource, LineKind, LineTagScheme, Medium, MediumDef, NumberSpec, Page, Part,
+    Channel, Connection, ConnectionKind, Device, DeviceKind, DeviceState, FluidPortRole, Function, Junction,
+    LengthSource, LineKind, LineTagScheme, Medium, MediumDef, NumberSpec, Page, Part, StructureNode,
 };
 use ew_units::Nm;
 
@@ -23,9 +23,9 @@ use crate::fluid_media::{Effective, MediumZones, TubeProps, TubePropsOf, node_ne
 use crate::nets::{CpRef, NetId};
 use crate::query::{Policy, Query};
 use crate::{
-    ChannelsByCp, FluidTubes, FunctionCps, PlcAddressText, Q, StructureOf, ValveSlot, ValveSlots, cp_label,
-    folio_label, is_valve_terminal, short_tag, solenoid_coil, tracked_process_tag, tracked_target,
-    valve_functions, valve_solenoids,
+    ChannelsByCp, FluidTubes, FunctionCps, PageStructure, PlcAddressText, Q, StructureOf, ValveSlot,
+    ValveSlots, cp_label, folio_label, is_valve_terminal, short_tag, solenoid_coil, tracked_process_tag,
+    tracked_target, valve_functions, valve_solenoids,
 };
 
 /// A port role in words ("working" / "werkpoort"), in every language of the derivation's words.
@@ -67,8 +67,44 @@ pub struct TubeEnd {
     pub role: Option<FluidPortRole>,
     /// The device's location code.
     pub location: String,
+    /// The end's location node, which an estimate matches (doc 11 §2.4 rule 5): its device's (own, else its page's); a
+    /// tee's page's.
+    pub location_node: Option<Id<StructureNode>>,
     /// The fitting part at this end.
     pub fitting: Option<Id<Part>>,
+}
+
+/// A tube's length (doc 11 §2.4 rule 5, §5.4), first match wins.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum TubeLength {
+    /// The sum of its lines' typed lengths, each of its lines having one.
+    Typed(Nm),
+    /// The length of the project's estimate `row` (`fluid.estimates[row]`) for the locations of its two ends; derived,
+    /// never stored, printed after "≈".
+    Estimate {
+        /// The length.
+        length: Nm,
+        /// The estimate's row in `fluid.estimates`.
+        row: usize,
+    },
+    /// Neither.
+    Missing,
+}
+
+impl TubeLength {
+    /// The length, typed or estimated.
+    pub fn value(self) -> Option<Nm> {
+        match self {
+            TubeLength::Typed(n) | TubeLength::Estimate { length: n, .. } => Some(n),
+            TubeLength::Missing => None,
+        }
+    }
+
+    /// Whether the length is the one the tube is cut to: an estimate is not, and every list prints it, and a sum that
+    /// holds it, after "≈".
+    pub fn exact(self) -> bool {
+        !matches!(self, TubeLength::Estimate { .. })
+    }
 }
 
 /// One physical tube as the tube list prints it (doc 11 §8.2, FR-FLU-012).
@@ -90,10 +126,11 @@ pub struct TubeRow {
     pub line_kind: LineKind,
     /// The effective tube specification.
     pub props: TubeProps,
-    /// The length: the sum of the constituents' manual lengths; `None` when one has none.
-    pub length: Option<Nm>,
-    /// Where the length comes from: `Manual` when every constituent has a manual length, else `Missing`.
-    pub length_source: LengthSource,
+    /// The length: typed, an estimate or missing.
+    pub length: TubeLength,
+    /// The cut length: the length and the cut allowance at both ends (doc 11 §2.4 rule 6), not yet rounded; `None`
+    /// without a length.
+    pub cut_length: Option<Nm>,
     /// The page of the tube's own connection.
     pub page: Option<Id<Page>>,
     /// Whether an end lies outside a cabinet its other end lies inside (cut and fitted on site; doc 13 §9.3).
@@ -177,19 +214,70 @@ pub(crate) fn tube_end(q: &Q, at: EndpointKey, fitting: Option<Id<Part>>) -> Tub
                 port: cp.map(|c| c.designation.clone()).unwrap_or_default(),
                 role: cp.and_then(|c| c.port_role.clone()),
                 location: device.map(|d| location_text(q, d)).unwrap_or_default(),
+                location_node: device.and_then(|d| q.get::<StructureOf>(d).node(Aspect::Location)),
                 fitting,
             }
         }
-        EndpointKey::Junction(_) => TubeEnd {
+        EndpointKey::Junction(j) => TubeEnd {
             at,
             device: None,
             text: "tee".to_owned(),
             port: String::new(),
             role: None,
             location: String::new(),
+            location_node: q
+                .table::<Junction>()
+                .get(j)
+                .and_then(|j| q.get::<PageStructure>(j.page).node(Aspect::Location)),
             fitting,
         },
     }
+}
+
+/// The steps from location `node` up to location `to` (0 where they are one), `None` where `to` does not contain it.
+fn steps_up(q: &Q, node: Id<StructureNode>, to: Id<StructureNode>) -> Option<u32> {
+    let nodes = q.structure_nodes();
+    let (mut at, mut steps) = (Some(node), 0u32);
+    while let Some(n) = at {
+        if n == to {
+            return Some(steps);
+        }
+        // A parent chain longer than the table is a cycle no valid snapshot holds: no match.
+        if steps as usize > nodes.len() {
+            return None;
+        }
+        at = nodes.get(n).and_then(|r| r.parent);
+        steps += 1;
+    }
+    None
+}
+
+/// The estimate of a tube whose ends stand in `ends` (doc 11 §2.4 rule 5, §5.4): the row of the project's
+/// `fluid.estimates` whose two locations still exist and each contain one end, in either order, the row of the fewest
+/// steps up from the ends winning, ties to the earlier row; with its index.
+fn estimate_of(q: &Q, ends: [Option<Id<StructureNode>>; 2]) -> Option<(usize, Nm)> {
+    let [Some(e1), Some(e2)] = ends else {
+        return None;
+    };
+    let nodes = q.structure_nodes();
+    let mut best: Option<(u32, usize, Nm)> = None;
+    for (i, row) in q.project().settings.fluid.estimates.iter().enumerate() {
+        if nodes.get(row.a).is_none() || nodes.get(row.b).is_none() {
+            continue;
+        }
+        let pair = |x, y| Some(steps_up(q, e1, x)? + steps_up(q, e2, y)?);
+        let Some(steps) = [pair(row.a, row.b), pair(row.b, row.a)]
+            .into_iter()
+            .flatten()
+            .min()
+        else {
+            continue;
+        };
+        if best.is_none_or(|(s, ..)| steps < s) {
+            best = Some((steps, i, row.length));
+        }
+    }
+    best.map(|(_, i, n)| (i, n))
 }
 
 /// Whether a role makes an end the "from" end of a tube: a valve's working port.
@@ -210,6 +298,14 @@ impl Query for TubeRows {
     fn run(q: &Q, _: &()) -> Arc<Vec<TubeRow>> {
         let connections = q.connections();
         let spaces = crate::layout::laid_locations(q);
+        // A negative allowance, which Fluid settings… refuses, counts as none.
+        let allowance = q
+            .project()
+            .settings
+            .fluid
+            .cut_allowance
+            .filter(|n| n.0 > 0)
+            .unwrap_or(Nm(0));
         let mut out = Vec::new();
         for tube in q.get::<FluidTubes>(()).iter() {
             let Some(own) = connections.get(tube.id) else {
@@ -239,7 +335,7 @@ impl Query for TubeRows {
             if feeds(&to.role) && !feeds(&from.role) {
                 std::mem::swap(&mut from, &mut to);
             }
-            let mut length = Some(Nm(0));
+            let mut typed = Some(Nm(0));
             for c in &tube.constituents {
                 let manual = connections.get(*c).and_then(|c| match &c.kind {
                     ConnectionKind::Fluid(l) => match l.length {
@@ -248,11 +344,21 @@ impl Query for TubeRows {
                     },
                     _ => None,
                 });
-                length = match (length, manual) {
+                typed = match (typed, manual) {
                     (Some(sum), Some(n)) => sum.0.checked_add(n.0).map(Nm),
                     _ => None,
                 };
             }
+            let length = match typed {
+                Some(n) => TubeLength::Typed(n),
+                None => estimate_of(q, [from.location_node, to.location_node]).map_or(
+                    TubeLength::Missing,
+                    |(row, length)| TubeLength::Estimate { length, row },
+                ),
+            };
+            let cut_length = length
+                .value()
+                .and_then(|n| n.0.checked_add(allowance.0.saturating_mul(2)).map(Nm));
             let devs = [from.device, to.device];
             let site = [0, 1].into_iter().any(|i| {
                 crate::layout::is_site_end(
@@ -271,11 +377,8 @@ impl Query for TubeRows {
                 to,
                 line_kind: line.line_kind.clone(),
                 props: (*q.get::<TubePropsOf>(tube.id)).clone(),
-                length_source: match length {
-                    Some(n) => LengthSource::Manual(n),
-                    None => LengthSource::Missing,
-                },
                 length,
+                cut_length,
                 page: own.page,
                 site,
             });

@@ -12,7 +12,7 @@ use ew_derive::{
 use ew_ids::Id;
 use ew_mltext::MlText;
 use ew_model::EndpointKey;
-use ew_schema::{DeviceState, LengthSource, LibCopy, Medium, Part, ReportBlock, ReportKind, Unit};
+use ew_schema::{DeviceState, LibCopy, Medium, Part, ReportBlock, ReportKind, Unit};
 
 use super::conn::{ml_cell, put};
 use crate::kind::ReportKindDef;
@@ -38,9 +38,9 @@ fn copy_number(q: &Q, part: Option<Id<Part>>) -> String {
     .unwrap_or_default()
 }
 
-/// A length source in words.
-fn source_text(s: &LengthSource) -> MlText {
-    ew_derive::text::in_languages(&ew_derive::text::length_source(s))
+/// Where a tube's length comes from in words.
+fn source_text(length: &ew_derive::TubeLength) -> MlText {
+    ew_derive::text::in_languages(&ew_derive::text::tube_length_source(length))
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -129,14 +129,17 @@ fn tube_row(q: &Q, columns: &[ColumnDef], r: &TubeRow) -> Row {
         columns,
         &mut cells,
         "length",
-        // No length: a short mark; the Source column says that it is missing.
-        r.length.map_or_else(|| Cell::ident("—"), Cell::metres),
+        // No length: a short mark; the Source column says that it is missing. An estimate after "≈".
+        r.length.value().map_or_else(
+            || Cell::ident("—"),
+            |n| Cell::stale_if(Cell::metres(n), !r.length.exact()),
+        ),
     );
     put(
         columns,
         &mut cells,
         "length_source",
-        ml_cell(source_text(&r.length_source)),
+        ml_cell(source_text(&r.length)),
     );
     put(
         columns,

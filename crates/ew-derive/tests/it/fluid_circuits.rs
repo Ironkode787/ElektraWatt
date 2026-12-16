@@ -3,18 +3,20 @@
 
 //! Fluid 1.0 on small circuits (doc 11 §5, §8.2): the fluid BOM lines of tubes, tees, fittings and closures whichever
 //! way a tube was drawn; the shipped ejector's vacuum zone; a regulator, a defined medium at its outlet and mixed media
-//! behind a shuttle valve; the tube values level by level; gallery separators and a bulkhead's short link; and a
-//! throttle on the path to the driven device.
+//! behind a shuttle valve; the tube values level by level; gallery separators and a bulkhead's short link; a
+//! throttle on the path to the driven device; and the tubes for the workshop (doc 11 §2.4): a tube's length typed or
+//! estimated by its ends' locations, and the open ends a fitting proposal fills.
 
 use crate::common;
 
 use common::{Fx, LIBRARY, id, uid};
 use ew_derive::{
-    DevicePartLines, Effective, FluidNets, FluidTubes, Galleries, LineSource, MediumKey, MediumOrigin,
-    MediumZones, Q, TubePropsOf, TubeSource, node_net, reached_device,
+    CpRef, DevicePartLines, Effective, FittingFrom, FluidNets, FluidTubes, Galleries, LineSource, MediumKey,
+    MediumOrigin, MediumZones, NotProposed, Q, TubeLength, TubePropsOf, TubeRows, TubeSource, cp_label, fits,
+    fitting_order, node_net, reached_device, tube_ends,
 };
 use ew_model::EndpointKey;
-use ew_schema::{FluidPortRole, Part};
+use ew_schema::{FittingData, FluidPortRole, Part};
 use ew_units::{Dec3, Nm};
 use serde_json::{Value, json};
 
@@ -615,4 +617,162 @@ fn a_silencer_behind_an_interruption_point_stays_on_its_tube() {
         ends, expected,
         "the tube runs from the exhaust to the silencer behind the pair"
     );
+}
+
+const CAB: u128 = 0x60;
+const FLD: u128 = 0x61;
+const FLD_A: u128 = 0x62;
+const GONE: u128 = 0x63;
+
+/// Doc 11 §2.4 rules 5 and 6: a tube without a typed length takes the estimate of the project's row whose two
+/// locations hold its ends, in either order, the row nearest to the ends winning (a row for the end's own location
+/// before one for the location above it) and the earlier of two as near; a row naming a location no longer in the
+/// project matches nothing. Typed on every one of its lines, the length is the typed sum. The cut length adds the cut
+/// allowance at both ends. A tube to a tee on a page of no location has no length.
+#[test]
+fn a_tube_takes_its_typed_length_else_the_nearest_estimate_of_its_ends_locations() {
+    let metres = |m: i64| m * 1_000_000_000;
+    let build = |typed: bool| {
+        let mut fx = base();
+        fx.node(CAB, "location", "CAB", None)
+            .node(FLD, "location", "FLD", None)
+            .node(FLD_A, "location", "A", Some(FLD));
+        let estimate = |a: u128, b: u128, m: i64| json!({"a": uid(a), "b": uid(b), "length": metres(m)});
+        fx.project_set(
+            "settings",
+            json!({"fluid": {"cut_allowance": 15_000_000, "estimates": [
+                estimate(FLD, CAB, 4),
+                estimate(CAB, GONE, 1),
+                estimate(CAB, FLD_A, 2),
+                estimate(FLD_A, CAB, 9),
+            ]}}),
+        );
+        dev(&mut fx, V, "Q", 1, VALVE);
+        fx.record(V)["structure"] = json!({"location": uid(CAB)});
+        dev(&mut fx, C1, "M", 1, CYL);
+        fx.record(C1)["structure"] = json!({"location": uid(FLD_A)});
+        let mut tube = json!({"tube": {"part": {"copy": uid(TUBE_PART)}}});
+        if typed {
+            tube["length"] = json!({"manual": 1_500_000_000});
+        }
+        line(&mut fx, 0xc00, at(V, 1), at(C1, 0), tube);
+        fx.push(json!({
+            "$k": "junction", "id": uid(TEE), "page": uid(PAGE), "at": [0, 0], "style": "dot",
+            "sequence": [uid(0xc01)],
+        }));
+        line(&mut fx, 0xc01, at(V, 3), json!({"junction": uid(TEE)}), json!({}));
+        fx.build()
+    };
+    let rows = |typed: bool| {
+        let m = build(typed);
+        let q = Q::new(&m);
+        q.get::<TubeRows>(())
+            .iter()
+            .map(|r| (r.id, r.length, r.cut_length))
+            .collect::<Vec<_>>()
+    };
+    let estimated = rows(false);
+    let to_cylinder = estimated.iter().find(|r| r.0 == id(0xc00)).expect("the tube to -M1");
+    assert_eq!(
+        (to_cylinder.1, to_cylinder.2),
+        (
+            TubeLength::Estimate { length: Nm(metres(2)), row: 2 },
+            Some(Nm(metres(2) + 30_000_000))
+        ),
+        "the nearest row, the earlier of two"
+    );
+    let to_tee = estimated.iter().find(|r| r.0 == id(0xc01)).expect("the tube to the tee");
+    assert_eq!((to_tee.1, to_tee.2), (TubeLength::Missing, None));
+    let typed = rows(true);
+    let to_cylinder = typed.iter().find(|r| r.0 == id(0xc00)).expect("the tube to -M1");
+    assert_eq!(
+        (to_cylinder.1, to_cylinder.2),
+        (TubeLength::Typed(Nm(1_500_000_000)), Some(Nm(1_530_000_000)))
+    );
+    assert!(!TubeLength::Estimate { length: Nm(1), row: 0 }.exact() && TubeLength::Typed(Nm(1)).exact());
+}
+
+const CYL_PART: u128 = 0x818;
+const BARE_PART: u128 = 0x819;
+const C3: u128 = 0x903;
+const C4: u128 = 0x904;
+
+/// Doc 11 §2.4 rule 8: the open ends of the tubes are those at a device's port whose line has no fitting there and
+/// whose port names a thread and no push-in size; an end at a push-in port, at a tee or with a fitting is none; an end
+/// at a device without a part, at a port whose part names neither, and of a tube without an outer diameter is listed
+/// with why, not guessed. A fitting fits by its thread, without case, and its tube size; a straight one comes before an
+/// elbow, the project's before My parts' before a library's, then by part number in natural order.
+#[test]
+fn the_open_ends_are_the_threaded_ports_without_a_fitting_and_the_rest_is_listed() {
+    let mut fx = base();
+    part(
+        &mut fx,
+        CYL_PART,
+        "CYL-OWN",
+        json!({"ports": [{"designation": "A", "thread": "G1/8"}, {"designation": "B", "push_in_od": 6_000_000}]}),
+    );
+    part(&mut fx, BARE_PART, "CYL-BARE", json!({}));
+    dev(&mut fx, V, "Q", 1, VALVE);
+    for (n, counter, p) in [(C1, 1, CYL_PART), (C2, 2, BARE_PART), (C3, 3, CYL_PART), (C4, 4, CYL_PART)] {
+        dev(&mut fx, n, "M", counter, CYL);
+        fx.record(n)["parts"] = json!([{"part": {"copy": uid(p)}, "qty": "1"}]);
+    }
+    fx.push(json!({
+        "$k": "junction", "id": uid(TEE), "page": uid(PAGE), "at": [0, 0], "style": "dot",
+        "sequence": [uid(0xc02), uid(0xc03), uid(0xc04)],
+    }));
+    let tube = json!({"tube": {"part": {"copy": uid(TUBE_PART)}}});
+    let tee = || json!({"junction": uid(TEE)});
+    line(&mut fx, 0xc00, at(V, 1), at(C1, 0), tube.clone());
+    line(&mut fx, 0xc01, at(V, 3), at(C1, 1), tube.clone());
+    line(&mut fx, 0xc02, tee(), at(C2, 0), tube.clone());
+    line(&mut fx, 0xc03, tee(), at(C3, 0), json!({}));
+    let mut fitted = tube.clone();
+    fitted["fitting_b"] = json!({"copy": uid(FITTING_PART)});
+    line(&mut fx, 0xc04, tee(), at(C4, 0), fitted);
+    let m = fx.build();
+    let q = Q::new(&m);
+    let label = |n: u128, idx: u16| cp_label(&q, CpRef::new(id(n + 0x100), idx));
+    let (open, listed) = tube_ends(&q, &[]);
+    let open: Vec<_> = open
+        .iter()
+        .map(|e| (e.line, e.at_a, e.port.clone(), e.thread.as_str(), e.od))
+        .collect();
+    assert_eq!(open, [(id(0xc00), false, label(C1, 0), "G1/8", Nm(6_000_000))]);
+    let mut listed: Vec<_> = listed.into_iter().map(|l| (l.port, l.why)).collect();
+    listed.sort();
+    let mut want = vec![
+        (label(V, 1), NotProposed::NoPart),
+        (label(V, 3), NotProposed::NoPart),
+        (label(C2, 0), NotProposed::NoThread),
+        (label(C3, 0), NotProposed::NoTubeSize),
+    ];
+    want.sort();
+    assert_eq!(listed, want);
+    assert_eq!(tube_ends(&q, &[id(0xc02)]).0, [], "the tubes asked for alone");
+    assert_eq!(tube_ends(&q, &[id(0xc02)]).1.len(), 1);
+
+    let data = |thread: &str, od: i64, form: Option<&str>| -> FittingData {
+        let mut v = json!({"port_thread": thread, "tube_od": od});
+        if let Some(f) = form {
+            v["form"] = json!(f);
+        }
+        serde_json::from_value(v).expect("fitting data")
+    };
+    assert!(fits(&data("g1/8", 6_000_000, None), "G1/8", Nm(6_000_000)));
+    assert!(!fits(&data("G1/8", 8_000_000, None), "G1/8", Nm(6_000_000)));
+    assert!(!fits(&data("M5", 6_000_000, None), "G1/8", Nm(6_000_000)));
+    let straight = data("G1/8", 6_000_000, Some("straight"));
+    let unsaid = data("G1/8", 6_000_000, None);
+    let elbow = data("G1/8", 6_000_000, Some("elbow"));
+    let mut offers = vec![
+        ("ELBOW-1", fitting_order(&elbow, FittingFrom::Project, "ELBOW-1")),
+        ("LIB-1", fitting_order(&straight, FittingFrom::Library, "LIB-1")),
+        ("MINE-1", fitting_order(&unsaid, FittingFrom::Mine, "MINE-1")),
+        ("FIT-10", fitting_order(&straight, FittingFrom::Project, "FIT-10")),
+        ("FIT-9", fitting_order(&unsaid, FittingFrom::Project, "FIT-9")),
+    ];
+    offers.sort_by(|a, b| a.1.cmp(&b.1));
+    let order: Vec<&str> = offers.iter().map(|o| o.0).collect();
+    assert_eq!(order, ["FIT-9", "FIT-10", "MINE-1", "LIB-1", "ELBOW-1"]);
 }

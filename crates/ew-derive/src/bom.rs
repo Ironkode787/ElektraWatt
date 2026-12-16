@@ -64,8 +64,9 @@ pub enum LineSource {
     /// The plug or silencer part of a closed fluid port of the device (`CpOverride.closure.part`), one piece each
     /// (FR-FLU-028).
     Closure,
-    /// The tube part of a physical tube the device owns (the device of its from end, else of its to end), by its length in metres (FR-FLU-014; a
-    /// tube without a length counts none, its line's length missing).
+    /// The tube part of a physical tube the device owns (the device of its from end, else of its to end), by its cut
+    /// length in metres, not rounded (FR-FLU-014, doc 11 §8.2; an estimate marked, a tube without a length counts none,
+    /// its line's length missing).
     Tube,
     /// The fitting part at a tube end on a port of the device, one piece each, and the tee part of a fluid junction,
     /// owned by the owner of the junction's lowest tube that has one (FR-FLU-031).
@@ -136,6 +137,9 @@ pub struct PartLine {
     /// The line counts metres of a piece whose length is not known (a cable without a length, a tube without one): its
     /// quantity holds none of it, and the lists say "length missing" for it, as the cut list does.
     pub length_missing: bool,
+    /// The line counts a length that is an estimate (a tube's, doc 11 §2.4 rule 5): the lists print its quantity after
+    /// "≈".
+    pub estimate: bool,
     /// What its quantity is counted from.
     pub counted: Counted,
 }
@@ -205,22 +209,23 @@ impl Query for DevicePartLines {
             return Arc::new(Vec::new());
         }
         let parts = q.parts();
-        let mut lines = Vec::new();
-        let mut push =
-            |part: &PartRef, qty: Dec3, source: LineSource, length_missing: bool, counted: Counted| {
-                if let Some(copy) = parts.get(part.copy) {
-                    lines.push(PartLine {
-                        device: *key,
-                        part: part.copy,
-                        variant: part.variant.clone(),
-                        qty,
-                        source,
-                        configured: copy.item.kind == PartKind::Configured,
-                        length_missing,
-                        counted,
-                    });
-                }
-            };
+        // A cell, so that a tube's line is marked as an estimate after `push` made it.
+        let lines = std::cell::RefCell::new(Vec::new());
+        let push = |part: &PartRef, qty: Dec3, source: LineSource, length_missing: bool, counted: Counted| {
+            if let Some(copy) = parts.get(part.copy) {
+                lines.borrow_mut().push(PartLine {
+                    device: *key,
+                    part: part.copy,
+                    variant: part.variant.clone(),
+                    qty,
+                    source,
+                    configured: copy.item.kind == PartKind::Configured,
+                    length_missing,
+                    estimate: false,
+                    counted,
+                });
+            }
+        };
         // An end bracket held as a part use counts the brackets the rails attribute to the strip on its line.
         let brackets = strip_bracket(q, dev).and_then(|b| match b.from {
             BracketFrom::PartUse(i) => placed_brackets(q, *key).map(|(n, _)| (i, n)),
@@ -329,7 +334,9 @@ impl Query for DevicePartLines {
             if tube_owner(r) == Some(*key)
                 && let Some(part) = &r.props.part
             {
-                let metres = r.length.map(|n| metres_of_nm(i128::from(n.0)));
+                // Its cut length, the allowance at both ends in it, not rounded (doc 11 §8.2).
+                let metres = r.cut_length.map(|n| metres_of_nm(i128::from(n.0)));
+                let before = lines.borrow().len();
                 push(
                     &PartRef::new(part.value),
                     metres.unwrap_or(Dec3::ZERO),
@@ -337,6 +344,12 @@ impl Query for DevicePartLines {
                     metres.is_none(),
                     Counted::Tube,
                 );
+                let mut lines = lines.borrow_mut();
+                if lines.len() > before
+                    && let Some(l) = lines.last_mut()
+                {
+                    l.estimate = !r.length.exact();
+                }
             }
         }
         for r in tubes.iter() {
@@ -451,7 +464,7 @@ impl Query for DevicePartLines {
                 counted,
             );
         }
-        Arc::new(lines)
+        Arc::new(lines.into_inner())
     }
 }
 
@@ -681,6 +694,8 @@ pub struct BomRow {
     /// How many of its lines count a piece whose length is not known ([`PartLine::length_missing`]): the quantity
     /// holds none of them.
     pub length_missing: u32,
+    /// Whether one of its lines counts an estimate ([`PartLine::estimate`]): the quantity prints after "≈".
+    pub estimate: bool,
     /// The order unit.
     pub unit: OrderUnit,
     /// The manufacturer reference.
@@ -967,6 +982,7 @@ impl Query for BomRows {
             let e = acc.entry((l.line.configured, k)).or_default();
             e.qty = Dec3(e.qty.0.saturating_add(l.line.qty.0));
             e.length_missing = e.length_missing.saturating_add(u32::from(l.line.length_missing));
+            e.estimate |= l.line.estimate;
             e.devices.insert(l.line.device);
             for piece in page_lines(q, &l.line) {
                 if !is_bracket_line(piece.source) && piece.source != LineSource::Gland {
@@ -997,6 +1013,7 @@ impl Query for BomRows {
             Acc {
                 qty,
                 length_missing,
+                estimate,
                 devices,
                 drawn,
                 covers,
@@ -1048,6 +1065,7 @@ impl Query for BomRows {
                     configured,
                     qty,
                     length_missing,
+                    estimate,
                     unit: part.unit.clone(),
                     manufacturer: part.manufacturer.clone(),
                     part_number,
@@ -1096,6 +1114,7 @@ impl Query for BomRows {
 struct Acc {
     qty: Dec3,
     length_missing: u32,
+    estimate: bool,
     devices: BTreeSet<Id<Device>>,
     /// The devices with a line other than an end-bracket line: their representations' pages print in the Folios cell.
     drawn: BTreeSet<Id<Device>>,
@@ -1385,6 +1404,7 @@ fn assembly_lines(q: &Q) -> (Vec<Line>, BTreeSet<Id<Device>>) {
                     source: LineSource::AssemblyConfig,
                     configured: true,
                     length_missing: false,
+                    estimate: false,
                     counted: Counted::PerDevice,
                 },
                 covers: covers.clone(),

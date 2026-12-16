@@ -69,6 +69,7 @@ mod drawn_path;
 mod flow;
 mod flow_distance;
 mod fluid;
+mod fluid_fittings;
 mod fluid_media;
 mod fluid_rows;
 mod index;
@@ -143,7 +144,7 @@ pub use cp_point::{
     strip_terminal_end, terminal_drawn_function,
 };
 pub use cps::{ClampData, Cp, FunctionCps, base_cp_designation, terminal_levels};
-pub use cut_list::{CUT_INCREMENT, CutFor, CutGroup, CutRow, CutWhat, cut_rows, cut_to};
+pub use cut_list::{CUT_INCREMENT, CutFor, CutGroup, CutRow, CutWhat, OrderLength, cut_rows, cut_to};
 pub use drawn_path::{
     dir_vertical, drawn_path, on_segment, oriented_dir, page_grid, read_connection, read_junction,
     stored_path,
@@ -190,9 +191,12 @@ pub use fluid::{
     is_valve_terminal, open_working_ports, parent_chain, positions_of, reached_device, tracked_process_tag,
     tracked_target, valve_functions, valve_positions,
 };
+pub use fluid_fittings::{
+    FittingFrom, ListedEnd, NotProposed, OpenEnd, fits, fitting_order, port_data, tube_ends,
+};
 pub use fluid_media::{Effective, MediumKey, MediumOrigin, MediumZones, TubePropsOf, TubeSource, node_net};
 pub use fluid_rows::{
-    MediumRows, TubeEnd, TubeRow, TubeRows, ValveTerminalRows, VtSlot, is_blanking_plate, langs,
+    MediumRows, TubeEnd, TubeLength, TubeRow, TubeRows, ValveTerminalRows, VtSlot, is_blanking_plate, langs,
     line_kind_text, line_tag, location_text, medium_text, part_number, port_role_text, tube_spec_text,
     valve_function,
 };

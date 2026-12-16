@@ -58,7 +58,8 @@ impl LabelSet {
     /// What a stock marker that prints this set marks (`sections.marker.marks`).
     pub fn marks(self) -> MarkTarget {
         match self {
-            LabelSet::WireMarkers | LabelSet::TubeMarkers => MarkTarget::Wire,
+            LabelSet::WireMarkers => MarkTarget::Wire,
+            LabelSet::TubeMarkers => MarkTarget::Tube,
             LabelSet::TerminalMarkers | LabelSet::StripMarkers => MarkTarget::Terminal,
             LabelSet::CableMarkers => MarkTarget::Cable,
             LabelSet::DeviceLabels | LabelSet::Plates => MarkTarget::Device,

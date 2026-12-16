@@ -12,8 +12,9 @@
 //!   not cut and is left out.
 //! - **Wires**: the wire records (`wire_record_set`) cut in the shop, by wire part (else size and colour) and length,
 //!   each in the numbering order; a cable's core is cut with its cable and a field wire on site, both left out.
-//! - **Tubes**: the tube rows (`tube_rows`), by tube part (else material, size and colour) and length, each named as its
-//!   markers name it.
+//! - **Tubes**: the tube rows (`tube_rows`), by tube part (else material, size and colour) and cut length (the length
+//!   and the cut allowance at both ends), each named as its markers name it, an estimate after "≈"; after each part's
+//!   pieces its order row, their total rounded up to the part's order increment.
 //!
 //! A piece is rounded up once, here, to the project's cut increment ([`cut_to`]); a wire's length is the wire list's and
 //! never rounded again. Rails and ducts come from the layout: a project without one lists none.
@@ -104,6 +105,24 @@ pub enum CutFor {
     /// A tube, by its name ([`crate::TubeRow::name_arg`]: the line tag, else the two ends, as the tube markers name the
     /// tube).
     Tube(ew_l10n::TextArg),
+    /// The order row after the pieces of a tube part (else of a material, size and colour; doc 11 §8.2): the pieces
+    /// with a length, their total and the order length, and the pieces without a length, which it does not count.
+    Order(OrderLength),
+}
+
+/// What a tube part's order row counts (doc 11 §2.4 rule 6, §8.2).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct OrderLength {
+    /// The tubes of its pieces, with a length or not, in their rows' order: the records the row stands for.
+    pub tubes: Vec<AnyId>,
+    /// The pieces with a length.
+    pub pieces: u32,
+    /// The pieces without a length.
+    pub without_length: u32,
+    /// Their total in nanometres, each piece rounded as the list prints it.
+    pub total: i128,
+    /// The total rounded up to the part's order increment; the total where it names none.
+    pub order: i128,
 }
 
 /// One row of the cut list: one piece.
@@ -119,7 +138,8 @@ pub struct CutRow {
     /// What the piece is cut for, by record: its carrier, its cable, its wire (its connection), its tube. A list's row
     /// names it, so that a click reaches it and a choice of rows keeps it.
     pub source: AnyId,
-    /// Whether the wire's length is along a way that no longer holds (doc 12 §8.5): printed with "≈".
+    /// Whether the length is not the one the piece is cut to, printed with "≈": a wire's along a way that no longer
+    /// holds (doc 12 §8.5), a tube's estimate (doc 11 §2.4 rule 5).
     pub stale: bool,
     /// A wire without a length whose end is on a device without a location ([`crate::layout::unlocated_end`]): that
     /// device, which the list names as why the length is missing; `None` for every other piece.
@@ -331,10 +351,62 @@ pub(crate) fn wire_order(
 /// The order of a tube row: the part number (else material, size and colour), then its length, none last.
 type TubeOrder = (NaturalKey, NaturalKey, String, bool, Option<i128>);
 
+/// A length rounded up to a step; the length itself without a step.
+fn round_up(n: i128, step: Option<i128>) -> i128 {
+    match step.filter(|s| *s > 0) {
+        Some(s) if n > 0 => n.saturating_add(s - 1) / s * s,
+        _ => n,
+    }
+}
+
 /// The tubes' rows: by tube part (else material, size and colour) and length, in natural order of the part number
 /// (else material, size, colour), then length (no length last), the tubes of one part and length in the tube rows'
-/// order; a tube with an end in another location is cut on site and left out.
+/// order, each piece its cut length (the length and the allowance at both ends) rounded up, an estimate marked; after
+/// the pieces of a part (else of a material, size and colour) its order row ([`CutFor::Order`]). A tube with an end in
+/// another location is cut on site and left out.
 fn tube_rows(q: &Q) -> Vec<CutRow> {
+    let pieces = tube_pieces(q);
+    let mut out = Vec::new();
+    for group in pieces.chunk_by(|a, b| a.what == b.what) {
+        out.extend_from_slice(group);
+        out.push(order_row(q, group));
+    }
+    out
+}
+
+/// The order row of the pieces `pieces` of one tube part (else of one material, size and colour): their count and
+/// total, and the total rounded up to the part's `order_increment` (the total itself where it names none); marked as
+/// an estimate where one of the pieces it counts is.
+fn order_row(q: &Q, pieces: &[CutRow]) -> CutRow {
+    let step = match &pieces[0].what {
+        CutWhat::Part(p) => crate::printed_part(q, p)
+            .and_then(|c| c.item.sections.fluid.as_ref()?.tube.as_ref()?.order_increment)
+            .map(|n| i128::from(n.0)),
+        _ => None,
+    };
+    let counted = || pieces.iter().filter(|r| r.length.is_some());
+    let total = counted()
+        .filter_map(|r| r.length)
+        .fold(0i128, i128::saturating_add);
+    let count = |n: usize| u32::try_from(n).unwrap_or(u32::MAX);
+    CutRow {
+        what: pieces[0].what.clone(),
+        what_for: CutFor::Order(OrderLength {
+            tubes: pieces.iter().map(|r| r.source).collect(),
+            pieces: count(counted().count()),
+            without_length: count(pieces.len() - counted().count()),
+            total,
+            order: round_up(total, step),
+        }),
+        length: None,
+        source: pieces[0].source,
+        stale: counted().any(|r| r.stale),
+        no_location: None,
+    }
+}
+
+/// The tubes' pieces, sorted (see [`tube_rows`]).
+fn tube_pieces(q: &Q) -> Vec<CutRow> {
     let tubes = q.get::<TubeRows>(());
     let mut rows: Vec<(TubeOrder, CutRow)> = Vec::new();
     for t in tubes.iter().filter(|t| !t.site) {
@@ -351,7 +423,7 @@ fn tube_rows(q: &Q) -> Vec<CutRow> {
                 colour: t.props.colour.as_ref().map(|c| c.value.clone()),
             },
         };
-        let length = t.length.map(|n| cut_to(q, i128::from(n.0)));
+        let length = t.cut_length.map(|n| cut_to(q, i128::from(n.0)));
         let key = match &what {
             CutWhat::Part(p) => (natural_key(&printed_number(q, p)), natural_key(""), String::new()),
             CutWhat::Tube {
@@ -372,7 +444,7 @@ fn tube_rows(q: &Q) -> Vec<CutRow> {
                 what_for: CutFor::Tube(t.name_arg()),
                 length,
                 source: t.id.cast(),
-                stale: false,
+                stale: !t.length.exact(),
                 no_location: None,
             },
         ));
