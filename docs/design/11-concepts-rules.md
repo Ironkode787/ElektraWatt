@@ -242,14 +242,14 @@ made for tubes marks it; and fittings are proposed from the ports' threads, as a
    thread (compared without case) and its `tube_od` the tube's outer diameter (§5.4). Of the parts that fit, a
    straight one (`form` absent or `straight`) wins over an elbow (`form: elbow`), then a part the project holds over
    one of My parts over one of an installed library, then the lower part number in natural order. The preview groups
-   the open ends by thread and outer diameter, each group with the fitting that wins, which the person changes there
-   (an elbow for that group); a group no part fits is listed with its thread and size and "no fitting part fits:
-   make one in Parts". **Apply** sets every fitting of the preview in one undo step, each on its line's end
-   (`fitting_a` or `fitting_b`); a fitting already on an end stays.
+   the open ends by thread and outer diameter, smaller tubes first, each group with the fitting that wins, which the
+   person changes there (an elbow for that group); a group no part fits is listed with its thread and size and "no
+   fitting part fits: make one in Parts". **Apply** sets every fitting of the preview in one undo step, each on its
+   line's end (`fitting_a` or `fitting_b`); a fitting already on an end stays.
 
-The preview reads "22 tube ends get a fitting: 18 × G1/8 for 6 mm, 4 × M5 for 4 mm. 2 ports have no thread:
--201M3:A, -201M3:B." ("22 slanguiteinden krijgen een koppeling: 18 × G1/8 voor 6 mm, 4 × M5 voor 4 mm. 2 poorten
-hebben geen schroefdraad: -201M3:A, -201M3:B."). With no open end it says why and has no Apply: "Every tube end has
+The preview reads "22 tube ends get a fitting: 4 × M5 for 4 mm, 18 × G1/8 for 6 mm. 2 ports have no thread:
+-201M4:A, -201M4:B." ("22 slanguiteinden krijgen een koppeling: 4 × M5 voor 4 mm, 18 × G1/8 voor 6 mm. 2 poorten
+hebben geen schroefdraad: -201M4:A, -201M4:B."). With no open end it says why and has no Apply: "Every tube end has
 its fitting, or its port takes the tube itself." ("Elk slanguiteinde heeft zijn koppeling, of zijn poort neemt de
 slang zelf."). On a read-only project the action is greyed with the window's read-only reason.
 
@@ -268,14 +268,14 @@ Cut allowance per end to 15 mm and three estimates: +CAB and +CAB 500 mm, +CAB a
 EW-GEN-TUB-6; he draws the clamps' tubes, picks 4/2.7 mm PU · EW-GEN-TUB-4 for the gripper's and draws them. Each
 tube is numbered 201.12, 201.13 … as it is drawn. The Tube table shows each with its size, "≈ 3 m" and "estimate"
 for the tubes to the cylinders, "0.5 m" typed where he knows it. Propose fittings… in the table's tool line shows
-"8 tube ends get a fitting: 6 × G1/8 for 6 mm, 2 × M5 for 4 mm"; Apply. Report… gives the tube list, the cut list
+"8 tube ends get a fitting: 2 × M5 for 4 mm, 6 × G1/8 for 6 mm"; Apply. Report… gives the tube list, the cut list
 with each piece 30 mm longer and an order row per tube part, and the tube labels on EW-GEN-MRK-5. *His own parts.*
-His shop runs a 6 mm blue PA tube sold in 50 m coils, and elbows for the valves' G1/4 ports. In Parts he makes the
-tube (outer and inner diameter, material PA, colour BU, Order increment 50000 mm, "Bestelstap") and the elbow, a part
-with Fitting thread G1/4, Fitting for a tube of 6 mm and Form Elbow. On the page the card's Tube list offers his tube
-under Libraries, from My parts, and under In this project once he has used it; Propose fittings… proposes the starter
-straight fitting for the G1/4 ends where one fits, and he changes that group's fitting to his elbow; the cut list's
-order row of his tube reads 50 m, the total of its pieces rounded up to the coil.
+His shop runs a 6 mm blue PA tube sold in 50 m coils, and elbows for the cylinders' G1/8 ports. In Parts he makes
+the tube (outer and inner diameter, material PA, colour BU, Order increment 50000 mm, "Bestelstap") and the elbow, a
+part with Fitting thread G1/8, Fitting for a tube of 6 mm and Form Elbow. On the page the card's Tube list offers his
+tube under Libraries, from My parts, and under In this project once he has used it; Propose fittings… proposes the
+starter straight fitting for the G1/8 ends, and he changes that group's fitting to his elbow; the cut list's order
+row of his tube reads 50 m, the total of its pieces rounded up to the coil.
 
 **What is stored**, each optional, so that a project made before opens unchanged and reads the value shown:
 
