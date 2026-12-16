@@ -25,7 +25,7 @@ use ew_derive::{
 };
 use ew_ids::Id;
 use ew_model::{AnyRow, Model, Op};
-use ew_schema::{Connection, ConnectionKind, EndOverride};
+use ew_schema::{Connection, ConnectionKind, EndOverride, Endpoint, FunctionKind};
 use serde_json::json;
 
 /// Every physical wire of the project once, by ID.
@@ -258,12 +258,20 @@ pub fn check(before: &Q, after: &Q) -> Result<(), String> {
 /// Every wire is in the lists (doc 08 §3.7, §3.8): a connection that is a wire or a core, with an end on a potential,
 /// stands in a wire of the lists, a bond's wire too, whatever its ends meet (a pin that nothing else reaches is the
 /// bond's side, a potential of its own). A connection several wires share (a star's or a chain's arm) stands in each of
-/// them, so the rule asks for one at least. Left out: a connection that closes a ring, which forms no wire
-/// (EW-POT-012), and one whose ends meet no potential (a wire between interruption points that reaches no pin), which
-/// has no list to stand in.
+/// them, so the rule asks for one at least. A pin a drawn wire reaches is on a potential, so a wire on a page that
+/// leaves its pin on none stands in no list either (a bond's wire between two pins that have nothing else, once its
+/// ends were left out). Left out: a connection that closes a ring, which forms no wire (EW-POT-012), and one between
+/// interruption points that reaches no pin, which has no list to stand in.
 fn every_wire_listed(after: &Q, wa: &[PhysicalWire]) -> Result<(), String> {
     let partition = after.get::<PotentialPartition>(());
     let listed: BTreeSet<Id<Connection>> = wa.iter().flat_map(|w| w.constituents.iter().copied()).collect();
+    let pin = |e: &Endpoint| match e {
+        Endpoint::Cp(f, _) => after
+            .functions()
+            .get(*f)
+            .is_some_and(|f| !matches!(f.kind, FunctionKind::Ip(_))),
+        _ => false,
+    };
     for (id, c) in after.connections().iter() {
         if listed.contains(&id) || !matches!(c.kind, ConnectionKind::Wire | ConnectionKind::Core(_)) {
             continue;
@@ -273,6 +281,11 @@ fn every_wire_listed(after: &Q, wa: &[PhysicalWire]) -> Result<(), String> {
             .filter_map(ew_model::EndpointKey::of)
             .filter_map(|k| partition.potential_at(k).map(|p| p.id))
             .collect();
+        if c.page.is_some() && potentials.is_empty() && (pin(&c.a) || pin(&c.b)) {
+            return Err(format!(
+                "the connection {id}, a wire from a pin, stands in no wire of the lists and leaves its pin on no potential"
+            ));
+        }
         let ring = potentials.iter().any(|p| {
             after.get::<PhysicalWiresOf>(*p).notes.iter().any(|n| {
                 matches!(n, DeriveNote::Connectivity { code: "EW-POT-012", subject, .. } if *subject == id.cast())
