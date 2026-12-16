@@ -316,7 +316,12 @@ pub fn save_part_sections(card: &crate::properties::PartCard) -> Vec<(String, Ve
 /// The lead of a Save that asks first: that nothing is saved yet, and what its yes writes.
 fn save_part_lead(card: &crate::properties::PartCard) -> String {
     if card.saves.is_empty() {
-        strings::text(key!("save-part-lead-here")).to_owned()
+        strings::text(if card.keeps_only {
+            key!("save-part-lead-here-keeps")
+        } else {
+            key!("save-part-lead-here")
+        })
+        .to_owned()
     } else {
         crate::preview::part_save_lead(card)
     }
@@ -335,14 +340,26 @@ pub fn save_part_lines(card: &crate::properties::PartCard) -> Vec<String> {
 
 /// A Save that changes what is drawn or connected (doc 07 §5.4): headed by what its yes does, its body its lead, then
 /// the window draws [`save_part_sections`] as the part dialog draws what follows; Save and change… the Primary
-/// (`parts.save {confirm: true}`), Cancel beside it.
+/// (`parts.save {confirm: true}`), Cancel beside it. A Save that asks only to say that a cabinet keeps its sizes
+/// changes nothing of the devices: its title and its yes say Save alone.
 fn save_part_spec(card: &crate::properties::PartCard) -> DialogSpec {
     let devices = devices_named(card);
+    let (title, yes) = if card.keeps_only {
+        (
+            strings::format(key!("save-part-title-keeps"), &[&strings::render(&card.title)]),
+            strings::text(key!("save-part-yes-keeps")).to_owned(),
+        )
+    } else {
+        (
+            strings::format(
+                key!("save-part-title"),
+                &[&strings::render(&card.title), &devices],
+            ),
+            strings::format(key!("save-part-yes"), &[&devices]),
+        )
+    };
     DialogSpec {
-        title: strings::format(
-            key!("save-part-title"),
-            &[&strings::render(&card.title), &devices],
-        ),
+        title,
         body: vec![save_part_lead(card)],
         primary: DialogButton {
             // Greyed where the project refuses the change: its words stand over the buttons in the error colour.
@@ -351,7 +368,7 @@ fn save_part_spec(card: &crate::properties::PartCard) -> DialogSpec {
                 key!("save-part-yes"),
                 DialogAnswer::Action("parts.save", json!({ "confirm": true })),
             )
-            .with_label(strings::format(key!("save-part-yes"), &[&devices]))
+            .with_label(yes)
         },
         secondary: vec![cancel()],
         danger: None,

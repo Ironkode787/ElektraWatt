@@ -363,6 +363,7 @@ impl Area<State> {
             ]
             .concat(),
             cabinet: (plan.cabinet.clone(), plan.rail.clone()),
+            keeps_only: plan.keeps_only(),
             lost: plan.lost.clone(),
             kept: with.to_vec(),
             fork: false,

@@ -1284,9 +1284,11 @@ struct PartChange {
     /// The devices whose pins it says take other names, with the wires on them and the pages of the cross-references
     /// that follow.
     pins: Vec<(Id<Device>, ew_api::PinChange)>,
-    /// What it says on the layout, then where the rail cannot make room; and whether something there moves.
+    /// What it says on the layout, then where the rail cannot make room; whether something there moves, and whether a
+    /// cabinet stays apart from its part.
     layout: Vec<String>,
     moves: bool,
+    keeps: bool,
     /// What it says on the layout, as the texts it shows; and, marked, what it says is then wrong there.
     cabinet: Vec<ew_api::Text>,
     rail: Vec<ew_api::Text>,
@@ -1312,6 +1314,7 @@ macro_rules! part_change {
             pins: p.pins.clone(),
             layout: (p.cabinet.iter().chain(&p.rail)).map(|t| t.english()).collect(),
             moves: p.moves,
+            keeps: p.keeps,
             cabinet: p.cabinet.clone(),
             rail: p.rail.clone(),
         }
@@ -1493,9 +1496,13 @@ fn audit_part_change(s: &mut Session, preview: &str, case: &str, plan: &PartChan
     // An overlap or a thing past its rail's end that the change leaves, though nothing moves: said, and Save asks.
     let faults = a.says_what_the_check_finds(&plan.rail, &before, &after);
     a.says(
-        format!("on the layout {:?} (moves: {})", plan.layout, plan.moves),
-        (!moved.is_empty() || !left.is_empty() || keeps || faults) == plan.moves
-            && (!plan.moves || !plan.layout.is_empty()),
+        format!(
+            "on the layout {:?} (moves: {}, keeps: {})",
+            plan.layout, plan.moves, plan.keeps
+        ),
+        (!moved.is_empty() || !left.is_empty() || faults) == plan.moves
+            && keeps == plan.keeps
+            && (!(plan.moves || plan.keeps) || !plan.layout.is_empty()),
         (&moved, &left, faults),
     );
     a.says_who_moves(&plan.cabinet, moved);

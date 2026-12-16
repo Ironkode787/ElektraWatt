@@ -360,6 +360,9 @@ pub struct PartCard {
     /// What the change does on the layout where a device's size or mounting changes (what moves or leaves its place),
     /// then where the rail cannot make room, marked: each a sentence of the command's preview.
     pub cabinet: (Vec<ew_api::Text>, Vec<ew_api::Text>),
+    /// Whether Save asks only to say that a cabinet keeps the sizes it was set with (doc 12 §2.8): nothing of the
+    /// devices changes, so its question and its yes say Save, not Save and change.
+    pub keeps_only: bool,
     /// The parts only in this project that the Save keeps in My parts with it, by maker and number: Apply writes them
     /// and moves their uses in this project to them.
     pub kept: Vec<String>,

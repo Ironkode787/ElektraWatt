@@ -255,9 +255,10 @@ pub struct UpdatePlan {
     pub cabinet: Vec<crate::Text>,
     /// Where the rail cannot make room ([`crate::PartEditPlan::rail`]).
     pub rail: Vec<crate::Text>,
-    /// Whether something on the layout moves, leaves its place or does not fit, or a cabinet stays apart from its
-    /// part's new section (doc 12 §2.8).
+    /// Whether something on the layout moves, leaves its place or does not fit.
     pub moves: bool,
+    /// Whether a cabinet stays apart from its part's new section ([`crate::PartEditPlan::keeps`]).
+    pub keeps: bool,
     /// Why the project refuses the change, found by the preview before anything is written (a pin that goes while a
     /// wire is on it and no pin takes its place); the lists read from the preview are then empty. Save's question
     /// shows it and stands greyed, a script's Save is refused in its words (doc 07 §5.4).
@@ -274,8 +275,18 @@ impl UpdatePlan {
     }
 
     /// Whether Save of a part of My parts asks first (doc 07 §5.4): the project's change to it alters what is drawn or
-    /// connected ([`crate::part_editor::asks_first`]).
+    /// connected ([`crate::part_editor::asks_first`]), or a cabinet keeps its sizes apart from its part.
     pub fn asks_first(&self) -> bool {
+        self.keeps || self.changes_devices()
+    }
+
+    /// Whether Save asks only to say that a cabinet keeps its sizes ([`crate::PartEditPlan::keeps_only`]).
+    pub fn keeps_only(&self) -> bool {
+        self.keeps && !self.changes_devices()
+    }
+
+    /// [`Self::asks_first`] but for a cabinet that keeps its sizes.
+    fn changes_devices(&self) -> bool {
         let major = self
             .copies
             .iter()
@@ -1237,6 +1248,7 @@ impl Session {
                     cabinet: Vec::new(),
                     rail: Vec::new(),
                     moves: false,
+                    keeps: false,
                     refused: Some(e),
                 });
             }
@@ -1252,7 +1264,7 @@ impl Session {
         let undrawn = crate::part_editor::undrawn_pins(q, &after, &users);
         let (drawn, kept) = self.drawn_changes(q, &after, &preview, &users);
         let pins = crate::part_editor::pin_changes(q, &after, &users);
-        let (cabinet, rail, moves) =
+        let (cabinet, rail, moves, keeps) =
             crate::part_replace::cabinet_changes(q, &after, &preview.outcome().notices, &users);
         let devices: Vec<Id<Device>> = devices.into_iter().collect();
         Ok(UpdatePlan {
@@ -1276,6 +1288,7 @@ impl Session {
             cabinet,
             rail,
             moves,
+            keeps,
             refused: None,
         })
     }

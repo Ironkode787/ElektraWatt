@@ -115,6 +115,10 @@ part-save-lead = { $p0 ->
     [one] Er is nog niets opgeslagen: Opslaan en wijzigen schrijft { $p1 } naar Mijn artikelen; Annuleren schrijft niets.
    *[other] Er is nog niets opgeslagen: Opslaan en wijzigen schrijft deze { $p0 } artikelen naar Mijn artikelen; Annuleren schrijft niets: { $p1 }.
     }
+part-save-lead-keeps = { $p0 ->
+    [one] Er is nog niets opgeslagen: Opslaan schrijft { $p1 } naar Mijn artikelen; Annuleren schrijft niets.
+   *[other] Er is nog niets opgeslagen: Opslaan schrijft deze { $p0 } artikelen naar Mijn artikelen; Annuleren schrijft niets: { $p1 }.
+    }
 part-save-held = { $p0 ->
     [one] De kopie van { $p1 } in dit project verandert mee.
    *[other] De kopieën van { $p1 } in dit project veranderen mee.
@@ -616,11 +620,14 @@ parts-saved-here = { $p0 ->
 parts-saved-here-unused = { $p0 } is opgeslagen in dit project. Nog geen apparaat gebruikt het.
 save-part-title = { $p0 } opslaan en { $p1 } wijzigen?
 save-part-yes = Opslaan en { $p0 } wijzigen
+save-part-title-keeps = { $p0 } opslaan?
+save-part-yes-keeps = Opslaan
 save-part-devices = { $p0 ->
     [one] 1 apparaat
    *[other] { $p0 } apparaten
     }
 save-part-lead-here = Er is nog niets opgeslagen: Opslaan en wijzigen corrigeert de kopie van het artikel in dit project; Annuleren wijzigt niets.
+save-part-lead-here-keeps = Er is nog niets opgeslagen: Opslaan corrigeert de kopie van het artikel in dit project; Annuleren wijzigt niets.
 save-part-pages = Op de pagina's
 save-part-part = Het artikel
 save-part-lists = Op de lijsten

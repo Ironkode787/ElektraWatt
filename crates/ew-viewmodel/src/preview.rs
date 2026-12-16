@@ -146,11 +146,13 @@ pub(crate) fn item_entities(
 /// The lead of the card of a Save of his own parts that the project holds (doc 07 §5.9): that nothing is saved yet,
 /// what Apply saves to My parts, every part by its number, and the copies of this project that change with them.
 pub(crate) fn part_save_lead(p: &crate::properties::PartCard) -> String {
-    let saves = crate::strings::format_counted(
-        crate::count_key!("part-save-lead"),
-        p.saves.len(),
-        &[&p.saves.join(", ")],
-    );
+    // Its yes is Save alone where it asks only to say that a cabinet keeps its sizes.
+    let lead = if p.keeps_only {
+        crate::count_key!("part-save-lead-keeps")
+    } else {
+        crate::count_key!("part-save-lead")
+    };
+    let saves = crate::strings::format_counted(lead, p.saves.len(), &[&p.saves.join(", ")]);
     if p.held.is_empty() {
         return saves;
     }

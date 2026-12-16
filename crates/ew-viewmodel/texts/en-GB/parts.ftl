@@ -123,6 +123,11 @@ part-save-lead = { $p0 ->
     [one] Nothing is saved yet: Save and change writes { $p1 } to My parts; Cancel writes nothing.
    *[other] Nothing is saved yet: Save and change writes these { $p0 } parts to My parts; Cancel writes nothing: { $p1 }.
     }
+# The same where Save asks only to say that a cabinet keeps its sizes: its yes is Save.
+part-save-lead-keeps = { $p0 ->
+    [one] Nothing is saved yet: Save writes { $p1 } to My parts; Cancel writes nothing.
+   *[other] Nothing is saved yet: Save writes these { $p0 } parts to My parts; Cancel writes nothing: { $p1 }.
+    }
 part-save-held = { $p0 ->
     [one] This project's copy of { $p1 } changes with it.
    *[other] This project's copies of { $p1 } change with them.
@@ -632,11 +637,16 @@ parts-saved-here = { $p0 ->
 parts-saved-here-unused = { $p0 } is saved in this project. No device uses it yet.
 save-part-title = Save { $p0 } and change { $p1 }?
 save-part-yes = Save and change { $p0 }
+# Save's question where it asks only to say that a cabinet keeps the sizes it was set with: nothing of the devices
+# changes, so it says Save alone.
+save-part-title-keeps = Save { $p0 }?
+save-part-yes-keeps = Save
 save-part-devices = { $p0 ->
     [one] 1 device
    *[other] { $p0 } devices
     }
 save-part-lead-here = Nothing is saved yet: Save and change corrects this project's copy of the part; Cancel changes nothing.
+save-part-lead-here-keeps = Nothing is saved yet: Save corrects this project's copy of the part; Cancel changes nothing.
 save-part-pages = On the pages
 save-part-part = The part
 save-part-lists = On the lists

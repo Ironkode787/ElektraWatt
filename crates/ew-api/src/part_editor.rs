@@ -585,9 +585,11 @@ pub struct PartEditPlan {
     /// overlap and each thing past its rail's end that the change leaves, also where nothing moves
     /// ([`crate::ReplacePlan::rail`]): faults the layout check then reports.
     pub rail: Vec<crate::Text>,
-    /// Whether something on the layout moves, leaves its place or does not fit, or a cabinet stays apart from its
-    /// part's new section (doc 12 §2.8).
+    /// Whether something on the layout moves, leaves its place or does not fit.
     pub moves: bool,
+    /// Whether a cabinet stays apart from its part's new section (doc 12 §2.8): it keeps the sizes it was set with,
+    /// which Save asks first to say.
+    pub keeps: bool,
     /// Why the project refuses the correction, found by the preview before anything is done (a pin that goes while a
     /// wire is on it); the lists read from the preview are then empty ([`crate::UpdatePlan::refused`]).
     pub refused: Option<ew_commands::CmdError>,
@@ -596,9 +598,20 @@ pub struct PartEditPlan {
 impl PartEditPlan {
     /// Whether Save asks first (doc 07 §5.4): the correction changes what is drawn or connected in the project (a pin
     /// that goes or takes another name, a piece that goes, on a device that uses the part; a box or a symbol drawn
-    /// anew; a socket a bus line ends at; something on the layout that moves, leaves or does not fit). Else Save does
-    /// it at once.
+    /// anew; a socket a bus line ends at; something on the layout that moves, leaves or does not fit), or a cabinet
+    /// keeps its sizes apart from its part. Else Save does it at once.
     pub fn asks_first(&self) -> bool {
+        self.keeps || self.changes_devices()
+    }
+
+    /// Whether Save asks only to say that a cabinet keeps the sizes it was set with: nothing of the devices changes,
+    /// so its question says Save alone, not Save and change.
+    pub fn keeps_only(&self) -> bool {
+        self.keeps && !self.changes_devices()
+    }
+
+    /// [`Self::asks_first`] but for a cabinet that keeps its sizes.
+    fn changes_devices(&self) -> bool {
         self.refused.is_some()
             || asks_first(
                 self.class == ew_commands::commands::ChangeClass::Major && !self.devices.is_empty(),
@@ -1709,6 +1722,7 @@ impl Session {
             cabinet: Vec::new(),
             rail: Vec::new(),
             moves: false,
+            keeps: false,
             refused: None,
         };
         let preview = match engine.preview(&command) {
@@ -1727,7 +1741,7 @@ impl Session {
         plan.own_symbols = own_symbol_gaps(&q, &after);
         (plan.drawn, plan.kept) = self.drawn_changes(&q, &after, &preview, &plan.devices);
         plan.pins = pin_changes(&q, &after, &plan.devices);
-        (plan.cabinet, plan.rail, plan.moves) =
+        (plan.cabinet, plan.rail, plan.moves, plan.keeps) =
             crate::part_replace::cabinet_changes(&q, &after, &preview.outcome().notices, &plan.devices);
         Ok(plan)
     }

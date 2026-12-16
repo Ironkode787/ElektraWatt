@@ -838,16 +838,16 @@ fn moved_along(
 /// command makes, as Save's and Update's question say it beside Replace's: where the size or mounting of a part a
 /// device uses changes (its main part, an added part, a terminal's), what moves or leaves its place and where the rail
 /// cannot make room, as Replace says it ([`layout_changes`]), and each cabinet that stays as it is where its or its
-/// plate's part changes its section; and whether anything on the layout moves, leaves its place, does not fit or
-/// stays apart from its part, for which Save asks first. Before those, the levels a terminal gains or loses with its
-/// part ([`level_notices`]), for which Save asks first too. Nothing where no part's size, mounting, section or levels
-/// change.
+/// plate's part changes its section; whether anything on the layout moves, leaves its place or does not fit, and
+/// whether a cabinet stays apart from its part, for each of which Save asks first. Before those, the levels a terminal
+/// gains or loses with its part ([`level_notices`]), for which Save asks first too (they count as moving). Nothing
+/// where no part's size, mounting, section or levels change.
 pub(crate) fn cabinet_changes(
     before: &ew_derive::Q,
     after: &ew_derive::Q,
     notices: &[crate::Text],
     devices: &[Id<Device>],
-) -> (Vec<crate::Text>, Vec<crate::Text>, bool) {
+) -> (Vec<crate::Text>, Vec<crate::Text>, bool, bool) {
     // The size and mounting of every part a device uses: its main part, each added part, which a placement of its own
     // may stand for on a rail, and a terminal's, which its strip takes.
     let mech = |q: &ew_derive::Q, d: Id<Device>| -> Option<Vec<Option<ew_schema::MechData>>> {
@@ -886,26 +886,26 @@ pub(crate) fn cabinet_changes(
         })
         .map(|(_, e)| text!("part-cabinet-keeps", ew_derive::short_tag(before, e.device)))
         .collect();
+    let keeps = !kept.is_empty();
     // A terminal's levels that follow its part, said first, and asked about before Save.
     let levels: Vec<crate::Text> = level_notices(notices).collect();
-    let kept: Vec<crate::Text> = levels.iter().cloned().chain(kept).collect();
     if devices.iter().all(|d| mech(before, *d) == mech(after, *d)) {
-        let changes = !kept.is_empty();
-        return (kept, Vec::new(), changes);
+        let changes = !levels.is_empty();
+        return (
+            levels.into_iter().chain(kept).collect(),
+            Vec::new(),
+            changes,
+            keeps,
+        );
     }
     let ids: Vec<ew_ids::Uuid> = devices.iter().map(|d| d.as_uuid()).collect();
     let (moves, leaving, layout, rail) = layout_changes(before, after, &ids, notices);
-    let changes = !moves.is_empty() || !leaving.is_empty() || !rail.is_empty() || !kept.is_empty();
+    let changes = !moves.is_empty() || !leaving.is_empty() || !rail.is_empty() || !levels.is_empty();
     // The levels first, then what moves, then the cabinets that keep their sizes.
-    let (levels, kept) = kept.split_at(levels.len());
     (
-        levels
-            .iter()
-            .cloned()
-            .chain(layout)
-            .chain(kept.iter().cloned())
-            .collect(),
+        levels.into_iter().chain(layout).chain(kept).collect(),
         rail,
         changes,
+        keeps,
     )
 }
