@@ -1041,10 +1041,23 @@ impl Area<State> {
                     Some((part, by)) => copy(part).zip(copy(by).map(Some)),
                     None => copy(row).map(|c| (c, None)),
                 };
-                match key {
-                    Some(key) => Some(key),
-                    None => return failed(key!("error-bad-param"), &["take_off"]),
+                let Some(key) = key else {
+                    return failed(key!("error-bad-param"), &["take_off"]);
+                };
+                // A part of the devices the right side has no row for (the device's own part, a row of another
+                // choice): a box no one can tick.
+                let rows = (self.state().part_plan.as_ref())
+                    .and_then(|p| p.plan.as_ref())
+                    .is_some_and(|plan| plan.added.iter().any(|r| r.key == key));
+                if !rows {
+                    return Outcome::Refused {
+                        reason: strings::keyed(
+                            key!("reason-part-take-off-no-row"),
+                            vec![ew_api::TextArg::Plain(row.to_owned())],
+                        ),
+                    };
                 }
+                Some(key)
             }
             None => None,
         };

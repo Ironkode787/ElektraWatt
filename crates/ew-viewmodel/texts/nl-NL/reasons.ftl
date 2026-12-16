@@ -531,6 +531,7 @@ error-part-unknown = Geen artikel heet “{ $p0 }”
 error-part-no-id = Geen artikel heeft de ID “{ $p0 }”
 reason-part-favourite-local = Alleen een artikel uit een bibliotheek kan een favoriet zijn
 reason-no-part-dialog = Open eerst de artikeldialoog
+reason-part-take-off-no-row = “{ $p0 }” heeft geen rij onder Toegevoegde artikelen, dus geen vakje Eraf halen
 reason-part-placeholder-target = Een plaatsvervanger is het artikel van een apparaat; een brug of een toebehoren krijgt een echt artikel
 reason-part-edit = Er wordt een artikel bewerkt
 error-part-remove-confirm = Een artikel uit uw artikelbibliotheek verwijderen wordt niet ongedaan gemaakt: de stap vraagt om "confirm": true.

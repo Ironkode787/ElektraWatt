@@ -402,6 +402,13 @@ fn replace_part_asks_about_the_block_and_takes_it_off_in_one_step() {
         "{}",
         words.added[0].line
     );
+    // The device's own part has no row, so no box: refused in words, not ticked unseen.
+    let refused = s.dispatch("part.search", &json!({"take_off": "MY-K", "off": true}));
+    let Outcome::Refused { reason } = &refused else {
+        panic!("refused: {refused:?}")
+    };
+    let said = ew_viewmodel::strings::render(reason);
+    assert!(said.contains("“MY-K” has no row under Added parts"), "{said}");
     let part = words.added[0].part.to_string();
     done(&mut s, "part.search", json!({"take_off": part, "off": true}));
     done(&mut s, "part.pick", json!({"index": idx + 1}));

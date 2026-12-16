@@ -563,6 +563,7 @@ error-part-unknown = No part is called “{ $p0 }”
 error-part-no-id = No part has the ID “{ $p0 }”
 reason-part-favourite-local = Only a part from a library can be a favourite
 reason-no-part-dialog = Open the part dialog first
+reason-part-take-off-no-row = “{ $p0 }” has no row under Added parts, so no Take off box
 reason-part-placeholder-target = A placeholder is a device's part; a bridge or an accessory takes a real part
 reason-part-edit = A part is edited
 error-part-remove-confirm = Removing a part from your parts library is not undone: the step needs "confirm": true.
