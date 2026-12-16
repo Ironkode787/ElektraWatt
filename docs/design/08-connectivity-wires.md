@@ -389,9 +389,11 @@ potential_flow(potential):                              // memo per potential; t
 - **Bond cut.** A `Bond{a, b, kind, via}` adds a non-joining edge. Its `via` connection (the carrier of the bond
   wire) is left out of union at both levels. B1 (`Pelv0vPe`, via W27) keeps 0V and PE as two potentials (FR-CON-014,
   D-22). The bond wire is still a physical wire: physical-wire extraction runs on the full drawing graph, including
-  via connections (§3.8), and so it stays a wire when an end of it lies on no potential, a pin or a junction whose
-  every connection is a via: it is listed with the potentials of the vias that meet there. The wire list shows W27
-  with potential "0V ⇄ PE". `bond.create` refuses a `via` that does
+  via connections (§3.8), and it is in the wire lists, the tables, the counts and the numbering as every wire that
+  reaches a pin is, whatever its ends meet. Its two ends stay nodes of their page, as a drawn bond's do: a pin that
+  nothing else reaches is a potential of its own, the bond's side, and a junction whose every connection is a via
+  links the potentials of the vias that meet there. The wire list shows W27 with potential "0V ⇄ PE". `bond.create`
+  refuses a `via` that does
   not run between the bond's two ends, naming the two points it does join; a bond a saved project holds is read as it
   is.
 - **The drawn bond.** A wire drawn on a page from a 0 V point to a protective-earth point is the

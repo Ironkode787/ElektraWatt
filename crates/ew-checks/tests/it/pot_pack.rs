@@ -711,6 +711,35 @@ fn pot013_cases() {
 // (`core::clean_model_has_no_finding_from_any_shipped_rule`); the duplicate case is the unit test
 // `duplicate_wire_numbers_are_one_finding_per_label` (stored numbers arrive with FR-NUM-020).
 
+/// A project of an earlier version: W (0x2001), the wire of a bond between two pins that have nothing else, was in no
+/// wire list there, so the next wire drawn on its page (0x2002) took W's number 3.
+fn bond_wire_and_another_on_one_number() -> Model {
+    let mut fx = Fx::base();
+    for f in [0x1001, 0x1002, 0x1003, 0x1004] {
+        fx.func(f, P1);
+    }
+    let three = json!({"number": {"assigned": {"counter": 3}}});
+    fx.conn(0x2001, P1, cp(0x1001), cp(0x1002), &three);
+    fx.conn(0x2002, P1, cp(0x1003), cp(0x1004), &three);
+    fx.push(json!({
+        "$k": "bond", "id": us(0x4001), "a": {"cp": [us(0x1001), 0]}, "b": {"cp": [us(0x1002), 0]},
+        "kind": "equipotential", "via": us(0x2001),
+    }));
+    fx.build()
+}
+
+/// A bond's wire is listed whatever its ends meet (doc 08 §3.7), so in such a project the two wires print one number,
+/// which the rule reports.
+#[test]
+fn pot015_reports_a_bond_s_wire_and_another_on_one_number() {
+    let f = findings_of(&bond_wire_and_another_on_one_number(), "EW-POT-015");
+    assert_eq!(f.len(), 1, "{f:#?}");
+    assert_eq!(
+        f[0].targets,
+        vec![target(Kind::Connection, 0x2001), target(Kind::Connection, 0x2002)]
+    );
+}
+
 // ---------------------------------------------------------------------------------------------------------
 // EW-POT-016
 

@@ -7,8 +7,9 @@
 //!
 //! The extraction scope is the *bond closure* of the potential: the potential and every potential linked to
 //! it by a bond with a `via` connection, transitively (a bond wire is one wire seen from both sides), and an end
-//! of such a `via` that lies on no potential (a pin or a junction whose every connection is a `via`), which links the
-//! potentials of the vias that meet there. Its
+//! of such a `via` that lies on no potential (a junction whose every connection is a `via`, or an interruption point
+//! with nothing else; a pin there is a potential of its own, `nets`), which links the potentials of the vias that meet
+//! there. Its
 //! drawing graph holds the `Wire` and `Core` connections inside the scope and the interruption-point pair
 //! links. Rings are broken first: connections are applied in ascending ID order over a union-find that holds
 //! the pair links, so a connection that closes a cycle is the highest ID of that cycle; it forms no wire
@@ -344,8 +345,9 @@ fn own_connections(wire: &RawWire, wires_of: &BTreeMap<Id<Connection>, usize>) -
 }
 
 /// The potential, plus every potential linked to it by a bond with a `via` connection, transitively; and the ends of
-/// those vias that lie on no potential (a pin or a junction whose every connection is a via, which the potentials leave
-/// out). Such an end links the potentials of the vias that meet there, as the drawing graph does (doc 08 §3.7).
+/// those vias that lie on no potential (a junction whose every connection is a via, or an interruption point with
+/// nothing else, which the potentials leave out). Such an end links the potentials of the vias that meet there, as the
+/// drawing graph does (doc 08 §3.7).
 fn bond_closure(
     q: &Q,
     partition: &Partition,

@@ -15,13 +15,13 @@
 //!   wire, all of them (what divides); and each end set by hand the one a wire it was made from had at that clamp;
 //! - of the wires that changed: no member stands twice on the wire's own connections, no end set by hand stands on a
 //!   connection several wires share, and a member a shared connection holds is the value of every wire through it;
-//! - a bond's wire is still a wire (doc 08 §3.7): the `via` of a bond with an end on a potential stands in a wire,
-//!   also when its other end is a pin or a junction with nothing else, unless it closes a ring.
+//! - after every step that changed the model, every wire is in the lists, a bond's wire too ([`every_wire_listed`]).
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use ew_derive::{
-    DeriveNote, PhysicalWire, PhysicalWiresOf, PotentialPartition, Q, WireValues, wire_changes, wire_values,
+    DeriveNote, PhysicalWire, PhysicalWiresOf, PotentialId, PotentialPartition, Q, WireValues, wire_changes,
+    wire_values,
 };
 use ew_ids::Id;
 use ew_model::{AnyRow, Model, Op};
@@ -95,6 +95,7 @@ pub fn seed(model: &Model) -> Vec<Op> {
 /// The oracle (see the module); `before` and `after` are the states around one committed step.
 pub fn check(before: &Q, after: &Q) -> Result<(), String> {
     let (wb, wa) = (wires(before), wires(after));
+    every_wire_listed(after, &wa)?;
     let shape = |w: &PhysicalWire| (w.id, w.constituents.clone(), clamps(w));
     let shapes_before: BTreeSet<_> = wb.iter().map(shape).collect();
     let changed: Vec<bool> = wa.iter().map(|w| !shapes_before.contains(&shape(w))).collect();
@@ -251,28 +252,35 @@ pub fn check(before: &Q, after: &Q) -> Result<(), String> {
             }
         }
     }
+    Ok(())
+}
 
-    // A bond's wire is still a wire (doc 08 §3.7): a `via` that is a wire, of a bond with an end on a potential, stands
-    // in a wire, unless it closes a ring, which forms none (EW-POT-012).
-    for b in after.get::<PotentialPartition>(()).bonds() {
-        let Some(via) = b.via else { continue };
-        let lists: Vec<_> = [b.a, b.b]
+/// Every wire is in the lists (doc 08 §3.7, §3.8): a connection that is a wire or a core, with an end on a potential,
+/// stands in a wire of the lists, a bond's wire too, whatever its ends meet (a pin that nothing else reaches is the
+/// bond's side, a potential of its own). A connection several wires share (a star's or a chain's arm) stands in each of
+/// them, so the rule asks for one at least. Left out: a connection that closes a ring, which forms no wire
+/// (EW-POT-012), and one whose ends meet no potential (a wire between interruption points that reaches no pin), which
+/// has no list to stand in.
+fn every_wire_listed(after: &Q, wa: &[PhysicalWire]) -> Result<(), String> {
+    let partition = after.get::<PotentialPartition>(());
+    let listed: BTreeSet<Id<Connection>> = wa.iter().flat_map(|w| w.constituents.iter().copied()).collect();
+    for (id, c) in after.connections().iter() {
+        if listed.contains(&id) || !matches!(c.kind, ConnectionKind::Wire | ConnectionKind::Core(_)) {
+            continue;
+        }
+        let potentials: BTreeSet<PotentialId> = [&c.a, &c.b]
             .into_iter()
-            .flatten()
-            .map(|p| after.get::<PhysicalWiresOf>(p))
+            .filter_map(ew_model::EndpointKey::of)
+            .filter_map(|k| partition.potential_at(k).map(|p| p.id))
             .collect();
-        let is_wire = conns
-            .get(via)
-            .is_some_and(|c| matches!(c.kind, ConnectionKind::Wire | ConnectionKind::Core(_)));
-        let ring = lists.iter().any(|l| {
-            l.notes.iter().any(|n| {
-                matches!(n, DeriveNote::Connectivity { code: "EW-POT-012", subject, .. } if *subject == via.cast())
+        let ring = potentials.iter().any(|p| {
+            after.get::<PhysicalWiresOf>(*p).notes.iter().any(|n| {
+                matches!(n, DeriveNote::Connectivity { code: "EW-POT-012", subject, .. } if *subject == id.cast())
             })
         });
-        if is_wire && !lists.is_empty() && !ring && !wa.iter().any(|w| w.constituents.contains(&via)) {
+        if !potentials.is_empty() && !ring {
             return Err(format!(
-                "the connection {via}, the wire of the bond {}, stands in no wire",
-                b.bond
+                "the connection {id}, a wire, stands in no wire of the lists"
             ));
         }
     }

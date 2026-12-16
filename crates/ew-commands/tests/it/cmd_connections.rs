@@ -1494,12 +1494,31 @@ fn a_re_routed_bond_wire_and_an_untouched_bond_keep_their_wires() {
     assert_eq!(pe.via, Some(CON_W27), "the fixture's PE bond, untouched");
 }
 
-/// A bond's wire is still a wire (doc 08 §3.7) when the pin at one of its ends loses its other wire, so that the via is
-/// all it has: W, the bond's wire from -102F2:4 to -102F2:5, stays in the wire list with its values, and a wire drawn
-/// from that pin afterwards takes none of them and leaves them to W (the long fuzz's seed 4: the sample's 0 V terminal
-/// bonded to PE, its bridge deleted, a wire drawn from it).
+/// A bond made in one command on W, a wire whose two pins have nothing else: W stays in the wire list with its values
+/// (doc 08 §3.7), each pin a potential of its own, the bond's side.
 #[test]
-fn a_bond_s_wire_stays_a_wire_with_its_values_when_its_pin_has_nothing_else() {
+fn a_bond_on_a_wire_whose_pins_have_nothing_else_leaves_it_a_wire() {
+    let [x, y, _] = clamps3();
+    let model = with_wire_values(
+        &model_with_wire(),
+        (&x, &y),
+        400,
+        Some("BU"),
+        [Some("bare"), None],
+    );
+    let values = Some((Some(400), colour("BU"), [Some("bare".to_owned()), None]));
+    assert_eq!(wire_seen(&model, &x, &y), values, "the wire");
+    let mut e = engine(model);
+    bond_on_w(&mut e);
+    assert_eq!(wire_seen(e.model(), &x, &y), values, "the bond's wire");
+}
+
+/// A bond's wire is still a wire (doc 08 §3.7) when the pins at its ends lose their other wires, so that the via is
+/// all they have: W, the bond's wire from -102F2:4 to -102F2:5, stays in the wire list with its values, and a wire drawn
+/// from one of the pins afterwards takes none of them and leaves them to W (the long fuzz's seed 4: the sample's 0 V
+/// terminal bonded to PE, its bridge deleted, a wire drawn from it).
+#[test]
+fn a_bond_s_wire_stays_a_wire_with_its_values_when_its_pins_have_nothing_else() {
     let [x, y, t] = clamps3();
     let (other_at_x, other_at_y): (Id<Connection>, Id<Connection>) = (id(0x4600), id(0x4601));
     let (p, mut records, _) = mini_project_parts();
@@ -1529,6 +1548,15 @@ fn a_bond_s_wire_stays_a_wire_with_its_values_when_its_pin_has_nothing_else() {
         wire_seen(e.model(), &x, &y),
         values,
         "the bond's wire, alone at -102F2:4"
+    );
+    e.execute(&DeleteConnections {
+        connections: vec![other_at_y],
+    })
+    .expect("the other wire at -102F2:5 deleted");
+    assert_eq!(
+        wire_seen(e.model(), &x, &y),
+        values,
+        "the bond's wire, alone at both pins"
     );
     e.execute(&draw(cp_param(FN_102F2, 4), cp_param(FN_T2, 1), Some(PAGE_102)))
         .expect("a wire drawn from -102F2:4");

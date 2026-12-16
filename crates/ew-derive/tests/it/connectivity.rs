@@ -257,7 +257,8 @@ fn bond_via_is_cut() {
     let na = local.net_of(cp(0x1001).key()).expect("net");
     let nb = local.net_of(cp(0x1002).key()).expect("net");
     assert_ne!(na.id, nb.id);
-    assert!(!na.connections.contains(&id(0x2001)) && !nb.connections.contains(&id(0x2001)));
+    // The bond's wire ends in both nets without joining them, as an earth wire does (doc 08 §3.7).
+    assert!(na.connections.contains(&id(0x2001)) && nb.connections.contains(&id(0x2001)));
     let part = q.get::<PotentialPartition>(());
     assert_eq!(part.potential_count(), 2);
     assert_eq!(part.bonds().len(), 1);

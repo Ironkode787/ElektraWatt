@@ -9,12 +9,12 @@ use std::collections::BTreeMap;
 use crate::common;
 
 use common::*;
-use ew_commands::commands::{Connect, DeleteConnections, EndpointParam, KindName};
+use ew_commands::commands::{Connect, CreateBond, DeleteConnections, EndpointParam, KindName};
 use ew_commands::{CmdError, Engine};
 use ew_ids::Id;
 use ew_model::Model;
 use ew_model::fixture::*;
-use ew_schema::{AssignedNumber, Connection, ConnectionKind, NumberSpec};
+use ew_schema::{AssignedNumber, BondKind, Connection, ConnectionKind, NumberSpec};
 use serde_json::json;
 
 /// The mini project as the session opens it: every wire stores the number it printed.
@@ -94,6 +94,32 @@ fn a_new_wire_takes_the_next_free_number_and_no_other_number_changes() {
     assert_eq!(after, before, "no other wire changed its number");
     e.undo(&ew_commands::Origin::Gui).expect("undo");
     assert_eq!(lines(e.model()), lines_before);
+}
+
+/// A bond's wire is in the numbering whatever its ends meet (doc 08 §3.7, §5.3): W, drawn last on page 102 between two
+/// pins that have nothing else and made the wire of a bond, keeps the page's highest number, and the next wire drawn
+/// takes the one above it, not W's.
+#[test]
+fn a_bond_s_wire_keeps_its_number_from_the_next_wire() {
+    let mut e = engine(opened());
+    let w = draw(&mut e, 4, 5);
+    let top = counter(&e, w);
+    e.execute(&CreateBond {
+        a: EndpointParam::Cp {
+            function: FN_102F2,
+            idx: 4,
+        },
+        b: EndpointParam::Cp {
+            function: FN_102F2,
+            idx: 5,
+        },
+        kind: BondKind::Equipotential,
+        via: Some(w),
+    })
+    .expect("the bond");
+    let next = draw(&mut e, 10, 11);
+    assert_eq!(counter(&e, w), top, "the bond's wire keeps its number");
+    assert_eq!(counter(&e, next), top + 1, "the next wire takes the one above it");
 }
 
 /// A deleted wire's number is not given again while a higher one is in use (a gap is never filled); the page's

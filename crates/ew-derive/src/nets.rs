@@ -5,7 +5,8 @@
 //!
 //! A local net is a connected set of drawing nodes (function CPs and junctions) of one page, joined by the
 //! page's connections of kind `Wire`, `Core`, `Bus` and `Internal`. A connection named as some
-//! `Bond.via` is left out (the bond cut, doc 08 §3.7), and so is an earth wire: a connection with one end on an earth
+//! `Bond.via` is left out (the bond cut, doc 08 §3.7), its two ends staying nodes, and so is an earth wire: a
+//! connection with one end on an earth
 //! point (a pin whose role is PE or FE, a definition of that type there, or a definition or an interruption point named
 //! `PE` or `FE`) and the other in a net of the page that holds a 0 V point (the same for M, L-, and a name whose head is
 //! `0V`, `0VDC`, `M` or `L-`) or an interruption point that carries one in from another page ([`ZeroVoltIps`]), joined
@@ -161,7 +162,8 @@ pub(crate) fn ip_cp(q: &Q, ip: Id<Function>) -> Option<CpRef> {
 pub struct NetMember {
     /// The node.
     pub at: EndpointKey,
-    /// The joining connections at the node, and the earth wires that end at it, in ID order.
+    /// The joining connections at the node, and the bond wires (a bond's `via`, an earth wire) that end at it, in ID
+    /// order.
     pub via: Vec<Id<Connection>>,
 }
 
@@ -172,7 +174,8 @@ pub struct LocalNet {
     pub id: NetId,
     /// The members in node order.
     pub members: Vec<NetMember>,
-    /// The joining connections of the net, and the earth wires ([`EarthWire`]) that end in it, in ID order.
+    /// The joining connections of the net, and the bond wires (a bond's `via`, an [`EarthWire`]) that end in it, in ID
+    /// order.
     pub connections: Vec<Id<Connection>>,
 }
 
@@ -431,6 +434,14 @@ fn base(q: &Q, page: Id<Page>) -> Base {
         }
         if vias.contains(&id) {
             b.cut.push(id);
+            // Both ends stay nodes of the page, brought in by the bond's wire, as an earth wire's do: a pin that
+            // nothing else reaches is a potential of its own, the bond's side (doc 08 §3.7).
+            if let Some((x, y)) = ends(c) {
+                for e in [x, y] {
+                    b.dsu.node(e);
+                    b.via.entry(e).or_default().insert(id);
+                }
+            }
             continue;
         }
         let Some((x, y)) = ends(c) else { continue };
