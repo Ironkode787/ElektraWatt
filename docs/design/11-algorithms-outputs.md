@@ -350,6 +350,7 @@ in the order of [10](10-plc-behaviour.md) §3.3, one `sensor.connect`; with no f
 | An actuator's symbol, menu and Properties | Add sensors… (the form of [11](11-actuators-sensors.md) §3.4) on its menu after Replace part…; Properties' Key row Driven by and the topic Sensors, open | FR-FLU-035 |
 | A sensor's mark, electrical symbol, menu and Properties | Key rows Mounted on and Input; Draw sensor -201B1 on an electrical page…, Plug into an input…, Wire instead…, Plug in instead…, Unplug, Go to input (§3.4 rules 6 to 9) | FR-FLU-035 |
 | Fluid tab | Add sensors… (greyed without an actuator selected) and Actuator table, beside Tube table | FR-FLU-035, FR-FLU-036 |
+| Fluid tab, group Parts | New pneumatic part: Parts at What is it?'s Pneumatics cards; a new part's toast offers Use it now ([07](07-pneumatic-parts.md) §5.14 rules 10 and 12) | FR-FLU-043 |
 | Actuator table | A bottom-dock table of the Fluid workspace after the Medium table: `actuator_rows`, Function and Sensor part typed with Fill down, row commands for many actuators (§3.4) | FR-FLU-036 |
 
 **The Fluid workspace** is the built-in workspace Fluid (View ▸ Workspaces ▸ Fluid power): the

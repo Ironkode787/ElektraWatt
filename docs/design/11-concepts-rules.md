@@ -386,7 +386,9 @@ The k-th `function_template` entry of the part on a FnDef of contact kind `coil`
 
 **The data the fluid features read**: a cylinder's sizes, a valve's and an air-preparation part's nominal flow, and
 the ports' threads, which air consumption and force, the actuator list and the fitting proposals read. Each is optional: a part without it opens, places and prints as before, and a feature that
-needs it passes the part by. Nothing is read from a description, a type code or a part number.
+needs it passes the part by. Nothing is read from a description; of a type or a part number, only a cylinder's
+piston diameter and stroke are read ([07](07-pneumatic-parts.md) §5.14.3). Which of these data a part's sheet shows
+follows its kind ([07](07-pneumatic-parts.md) §5.14).
 
 1. **A cylinder's data** are `fluid.cylinder` (`CylinderData`), in the words of a maker's data sheet:
 
@@ -407,19 +409,19 @@ needs it passes the part by. Nothing is read from a description, a type code or 
 3. **A rotary drive and a gripper** give `acting` only. Their makers state the air per cycle, not a piston's travel
    (a gripper's jaw stroke is not its piston's), so piston, rod and stroke stay empty and a feature that computes from
    them passes such a part by.
-4. **Where a person types them.** In Parts, the group **Cylinder** (Cilinder), after Pneumatics, holds the four fields.
-   It is shown for a pneumatic part (one with a `fluid` section) that is listed under Cylinders (`CylinderFluid`:
-   the cylinders, the rotary drive and the gripper), by its own Listed under or else its main function's (doc 07
-   §5.4), so a part drawn as a cylinder's symbol shows it as soon as its piece is chosen; it is shown as well for a
-   part that holds cylinder data. On any other pneumatic part drawn on a page (a valve, a service unit) it is a group
-   shown on demand: the sheet's contents offer to add it, as they offer Network ports and PLC; a tube or a fitting
-   never offers it. A card that makes a cylinder from the start asks for the group (`Start.asks`). A part is never
-   known to be a cylinder by its number.
+4. **Where a person types them.** In Parts, the group **Cylinder** (Cilinder), after Pneumatics, holds the four fields:
+   a part of the kind Cylinder shows the four, a Gripper or drive Mode of operation alone, and any part that holds
+   cylinder data the fields it holds ([07](07-pneumatic-parts.md) §5.14 rules 3 and 7). The kind is read from the
+   part's main function, by its own Listed under or else its main function's (doc 07 §5.4), so a part drawn as a
+   cylinder's symbol shows the group as soon as its piece is chosen; no other part offers it. A part is never known to
+   be a cylinder by its number; its piston diameter and stroke are read from its type ([07](07-pneumatic-parts.md)
+   §5.14.3).
 5. **A valve's standard nominal flow** (Standard nominal flow rate / Nominaal normdebiet, l/min) is the `qn` of its
    working ports: 2, and 4 where it has one, the two alike. A valve of a valve terminal carries it on its own part,
    without a thread: its working ports are the terminal's (rule 7). A non-return, flow control, quick exhaust,
    shuttle or dual-pressure valve gives its threads only.
-6. **An air-preparation part's nominal flow** (Nominal flow rate / Nominaal debiet, l/min) is the `qn` of its outlet
+6. **An air-preparation part's nominal flow** (Standard nominal flow rate / Nominaal normdebiet, l/min, the valve's
+   word, as the makers' data sheets of service units give it too) is the `qn` of its outlet
    2: a service unit, a filter, a regulator, a lubricator, the shut-off and the soft-start valve. The air supply, a
    service unit drawn with one port, gives it at that port, 1. No member of its own is added for either flow.
 7. **A port's connection** is its `thread` as the data sheet writes it (`M5`, `G1/8`, `G1/4`, `G3/8`), or, for a
@@ -428,9 +430,11 @@ needs it passes the part by. Nothing is read from a description, a type code or 
    compares a tube at it with that size), and nothing refuses the pair. A fitting's `port_thread` is written the same
    way, so a port's thread and a fitting's compare as text. A valve terminal's working ports are push-in on its
    base: the terminal's part has an entry for ports 2 and 4 at each position p, 1 to its positions. A person types
-   them in Parts, group **Pneumatics** (Pneumatiek), in its ports table (Add port / Poort toevoegen), one row per
-   port: Port, Position of the port (a valve terminal's entry), Push-in for a tube of, Flow (`qn`, rules 5 and 6)
-   and Port thread (Poort, Stand van de poort, Insteek voor een slang van, Doorstroming, Poortschroefdraad).
+   them in Parts, group **Pneumatics** (Pneumatiek), in its table **Ports** (Poorten; Add port / Poort toevoegen), one
+   row per port: Port, Position of the port (a valve terminal's entry), Push-in for a tube of, Standard nominal flow
+   rate (`qn`, rules 5 and 6) and Port thread (Poort, Positie van de poort, Insteek voor een slang van, Nominaal
+   normdebiet, Poortschroefdraad). Which columns a kind shows, and a terminal's row that holds for every position, are
+   [07](07-pneumatic-parts.md) §5.14.1.
 8. **The starter parts carry them**, consistent with one another: the cylinders and the rotary drive G1/8 at A and B, the gripper M5; the
    stand-alone valves G1/8 at every port (the piloted valve's pilot port 14 M5), 700 l/min at 2 and 4, a 5/3 valve
    600; the terminal's valves 400 (5/2) and 350 (5/3) l/min; the terminals push-in 6 mm at 2 and 4, the supply

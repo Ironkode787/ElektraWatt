@@ -363,8 +363,8 @@ holds a copy of a part removed from My parts keeps it, and the answer names its 
 **New part…** asks first: **What is it?** The sheet shows cards in four groups (Devices; Terminals, cables and
 wiring; Cabinet; Pneumatics), each a kind in a person's words with a line of what it will be asked for: Device with
 symbols, Device drawn as a box, PLC card or station, Pushbutton or lamp in a door; Terminal, Cable, Wire, Ferrule or
-lug, Marker, Cable gland; Enclosure, Mounting plate, Rail, Wiring duct, End bracket or accessory; Valve, Tube, Other
-pneumatic device. A card is a part kind with what it presets (a pushbutton in a door is a device that mounts in a
+lug, Marker, Cable gland; Enclosure, Mounting plate, Rail, Wiring duct, End bracket or accessory; and the eleven
+pneumatic kinds from Valve to Other pneumatic device, whose sheets [§5.14](07-pneumatic-parts.md) gives. A card is a part kind with what it presets (a pushbutton in a door is a device that mounts in a
 cut-out); the cards are declared once, as the starts of the place, and a form that opens Parts with a kind names its
 start (a bus cable, a plug, a station's card).
 

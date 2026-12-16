@@ -42,6 +42,39 @@ EPLAN macros (`.ema`, `.ems`, `.emp`) reference EPLAN's own symbol libraries; th
 
 - **Pins.** The template order is kept; natural sort applies within a group of equal function definitions. Duplicate
   designations stay distinct by CP index (REF-029): the 2904602 template yields L, N, PE, +, +, −, −.
+- **Fluid rows.** `fndef-map.toml` maps EPLAN's fluid function definitions, by the numbers of EPLAN's published table
+  of function definitions, to the starter set's, where the two have the same connection points. A row may leave out
+  its `id`: it then maps every id of its category and group that no row with an id maps (EPLAN numbers a valve's
+  flow paths in the id, which EW's function definition draws).
+
+  | EPLAN (category.group.id) | EW function definition |
+  |---|---|
+  | 5100.1 (2/2 directional control valve) | `ew.fn.valve-2-2-nc-sol-spring` |
+  | 5100.2 (3/2 directional control valve) | `ew.fn.valve-3-2-sol-spring` |
+  | 5100.7 (5/2 directional control valve) | `ew.fn.valve-5-2-sol-spring` |
+  | 5100.8 (5/3 directional control valve) | `ew.fn.valve-5-3-cc` |
+  | 5101.1.6 (one-way flow control valve) | `ew.fn.flow-control-one-way` |
+  | 5101.1.9 (throttle valve) | `ew.fn.throttle` |
+  | 5101.1.10 (non-return valve) | `ew.fn.check-valve` |
+  | 5401.2.1 (filter, 2 connection points) | `ew.fn.filter` |
+  | 5500.1.1 (cylinder, 1 connection point) | `ew.fn.cylinder-single-acting` |
+  | 5500.2.1 (cylinder, 2 connection points) | `ew.fn.cylinder-double-acting` |
+  | 5504.1.2 (suction cup) | `ew.fn.suction-cup` |
+  | 5901.1.2 (silencer) | `ew.fn.silencer` |
+  | 5901.1.3 (lock, plug) | `ew.fn.plug-fluid` |
+  | 6100.1.1 (pressure sensor, 1 fluid connection point) | `ew.fn.pressure-switch` |
+
+  A fluid template no row maps (a 4/2 or a 5/4 valve, a quick exhaust valve of two connection points where EW's has
+  three, a logic item that may be an OR or an AND) is a generic pin as any other (EW-IMP-202); in Parts the part is
+  drawn as its kind by choosing What it is ([07](07-pneumatic-parts.md) §5.14). The user's table wins over these rows
+  as over the others.
+- **A valve's coils.** In a part one of whose templates maps to a directional valve, a template on one of EPLAN's
+  coil definitions (category 200) is a coil of the valve, `ew.fn.valve-coil`, and the part takes a pneumatic section
+  with a solenoid for each, 14 then 12 ([07](07-pneumatic-parts.md) §5.14 rule 4): it is a valve part as one made in
+  Parts is.
+- **A cylinder's sizes.** For a part whose main template maps to a cylinder (`CylinderFluid`), `P_ARTICLE_TYPENR`, else
+  `P_ARTICLE_PARTNR`, is read by the one rule of [07](07-pneumatic-parts.md) §5.14.3 into `fluid.cylinder {piston,
+  stroke}`; a type that reads nothing writes nothing.
 
 ### 5.3 Parts XML
 
@@ -118,8 +151,9 @@ pins (L, N, PE, +, +, −, −); the further variants and the accessories stay i
 store no assets) and the drilling positions (there is no `FeaturePattern` record) are reported, not read;
 at most 4,096 pins a part and 262,144 a file. A part carries its provenance (`eplan.edz:<file>` or `eplan.parts-xml:<file>`,
 the file's SHA-256, the date), the licence `LicenseRef-vendor-terms` and `foreign_terms`. `fndef-map.toml`
-(`data/fndef-map.toml`, rows of category, group, id, `fndef` and an optional part `kind`) ships with a handful of rows
-whose EPLAN numbering is **not verified against a real export**; the user's
+(`data/fndef-map.toml`, rows of category, group, an optional id, `fndef` and an optional part `kind`) ships with a
+handful of electrical rows whose EPLAN numbering is **not verified against a real export**, and the fluid rows of
+§5.2; the user's
 `<config dir>/imports/fndef-map.toml`, or `--fndef-map`, wins over it. The terms notice is `ew_api::eplan::TERMS_NOTICE`
 on stderr for every file that is an EDZ (`ew_import_eplan::is_edz`: the 7-Zip signature or `PK`, whatever the
 subcommand and the file's name), and a dialog once per session in the window that stands before any step of an EDZ

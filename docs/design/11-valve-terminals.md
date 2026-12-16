@@ -195,7 +195,8 @@ Q3.4–Q3.7 that go; Apply. *His own terminal:* in Parts he copies EW-GEN-VTM-2 
 8, Fewest positions 8 and Most positions 32; placed, it offers "Positions [8] 8 to 32", and a typed 40 stays in the
 field with the sentence.
 
-*What Parts shows.* A terminal part's sheet has, in its Valve group, **Kind** (Bus node: its outputs are a station's,
+*What Parts shows.* A terminal part's sheet (the card Valve terminal, [07](07-pneumatic-parts.md) §5.14) has, in its
+Pneumatics group, **Kind** (Bus node: its outputs are a station's,
 `plc.role` `station` with the positions map; Multipin: plug pins, `fluid.pins`), **Positions** (`fluid.positions`),
 **Fewest positions** and **Most positions** ("Minste posities", "Meeste posities": `fluid.position_range`, both empty
 for a part of one size) and **Solenoids per position** ("Spoelen per positie"), which writes one of the two usual
