@@ -535,13 +535,15 @@ fn lacks_something_says_what_each_part_lacks_and_opens_it_there() {
         "{features:?}"
     );
     let line = place.lack_line(row).expect("its line");
-    let named = |f: Feature| line.items.contains(&format!("{}: ", ew_viewmodel::strings::render(&word(f.word()))));
+    let named = |f: Feature| {
+        line.items
+            .contains(&format!("{}: ", ew_viewmodel::strings::render(&word(f.word()))))
+    };
+    assert!(named(Feature::HoleTable) && !named(Feature::ClampFit), "{line:?}");
     assert!(
-        named(Feature::HoleTable) && !named(Feature::ClampFit),
-        "{line:?}"
-    );
-    assert!(
-        line.more.as_ref().is_some_and(|m| m.starts_with("and ") && m.ends_with(" more")),
+        line.more
+            .as_ref()
+            .is_some_and(|m| m.starts_with("and ") && m.ends_with(" more")),
         "{line:?}"
     );
     let field = line.field.expect("his own part opens at its field");

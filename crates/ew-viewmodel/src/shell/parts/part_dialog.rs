@@ -485,7 +485,8 @@ impl Area<State> {
         .then(|| strings::format(key!("part-add-instead"), &[&tag]));
         let words = ReplaceWords {
             lead: (!c.adds()).then(|| {
-                let gives = |l: &&ew_api::part_replace::LeadClause| l.kind == ew_api::part_replace::LeadKind::Gives;
+                let gives =
+                    |l: &&ew_api::part_replace::LeadClause| l.kind == ew_api::part_replace::LeadKind::Gives;
                 Lead {
                     change: (plan.lead.iter().find(gives))
                         .map(|l| strings::render(&l.words))

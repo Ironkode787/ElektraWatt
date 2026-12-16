@@ -451,7 +451,8 @@ fn the_replace_card_is_planned_anew_and_applies_what_it_says() {
     // A script reads the same list in the dialog's description: the change, then a line each.
     let said = s.describe();
     assert!(
-        said.contains(" gets MY-K2\"\n  lead-line \"") && said.contains("  lead-line \"1 added part is taken off\"\n"),
+        said.contains(" gets MY-K2\"\n  lead-line \"")
+            && said.contains("  lead-line \"1 added part is taken off\"\n"),
         "{said}"
     );
     done(&mut s, "ui.dismiss", json!({}));
@@ -490,9 +491,13 @@ fn the_lead_folds_its_unmarked_lines_and_shows_every_marked_one() {
         .map(|(w, m)| (w.to_owned(), m))
         .to_vec(),
     };
-    let words = |shown: Vec<&(String, bool)>| -> Vec<String> { shown.into_iter().map(|(w, _)| w.clone()).collect() };
+    let words =
+        |shown: Vec<&(String, bool)>| -> Vec<String> { shown.into_iter().map(|(w, _)| w.clone()).collect() };
     let (all, folded) = lead.shown(6);
-    assert_eq!((words(all), folded), (["a", "b", "c", "d", "e", "f"].map(String::from).to_vec(), None));
+    assert_eq!(
+        (words(all), folded),
+        (["a", "b", "c", "d", "e", "f"].map(String::from).to_vec(), None)
+    );
     let (shown, folded) = lead.shown(4);
     assert_eq!(words(shown), ["a", "b", "e"]);
     assert_eq!(folded.as_deref(), Some("and 3 more changes below"));

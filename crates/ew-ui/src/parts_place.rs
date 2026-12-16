@@ -1536,9 +1536,7 @@ fn list_row(
             pos2(x, top + 2.0 * t.size_row),
             pos2(rect.right() - t.space_2, rect.bottom()),
         );
-        let shown = lack_shown(lack, at.width(), |s| {
-            components::text_width(ui, s, small.clone())
-        });
+        let shown = lack_shown(lack, at.width(), |s| components::text_width(ui, s, small.clone()));
         let galley = painter.layout_no_wrap(shown, small.clone(), t.text_secondary.color32());
         let hit = egui::Rect::from_min_size(at.min, galley.size());
         let line = ui.interact(hit, r.id.with("lack"), Sense::click());

@@ -229,7 +229,8 @@ pub(crate) fn chooser(
                         egui::Label::new(RichText::new(&lead.change).font(theme::font(&t.type_label))).wrap(),
                     );
                     // A line is its mark's height or its text's, whichever is the higher; the change takes one.
-                    let row = t.icon_sm.max(theme::font(&t.type_body).size * 1.25) + ui.spacing().item_spacing.y;
+                    let row =
+                        t.icon_sm.max(theme::font(&t.type_body).size * 1.25) + ui.spacing().item_spacing.y;
                     let room = ((height / 3.0 / row).floor() as usize).saturating_sub(1);
                     let (shown, folded) = lead.shown(room);
                     for (line, marked) in shown {

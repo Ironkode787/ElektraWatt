@@ -789,13 +789,7 @@ impl Session {
                 }
                 (_, 0) => text!("replace-added-all-stays", number.clone(), on, all),
                 (_, k) if k == uses.len() => text!("replace-added-all-off", number.clone(), on, all),
-                (_, k) => text!(
-                    "replace-added-all-some",
-                    number.clone(),
-                    on,
-                    all,
-                    k.to_string()
-                ),
+                (_, k) => text!("replace-added-all-some", number.clone(), on, all, k.to_string()),
             };
             let old_number = number_of(old_part.as_ref());
             let why = match (is_named, was_named, taken.is_empty()) {
