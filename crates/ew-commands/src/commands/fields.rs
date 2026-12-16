@@ -195,10 +195,13 @@ pub const SETTABLE: &[(KindName, &[&str])] = &[
             "kind",
             // The line kind of a fluid line (`kind.fluid.line_kind`), refused on another connection.
             "line_kind",
-            // A fluid line's tube part override (`kind.fluid.tube.part`) and manual length (`kind.fluid.length`), the
-            // tube table's cells; refused on another connection.
+            // A fluid line's tube part override (`kind.fluid.tube.part`), manual length (`kind.fluid.length`) and the
+            // fittings at its ends (`kind.fluid.fitting_a`, `fitting_b`), the tube table's cells; refused on another
+            // connection.
             "tube_part",
             "tube_length",
+            "fitting_a",
+            "fitting_b",
             "number",
             "overrides.csa",
             "overrides.colour",
@@ -602,7 +605,9 @@ impl SetFields {
             }
             KindName::Representation => set_one::<Representation>(tx, t, path, value)?,
             KindName::Connection if path == "line_kind" => set_line_kind(tx, t.cast(), value)?,
-            KindName::Connection if path == "tube_part" || path == "tube_length" => {
+            KindName::Connection
+                if matches!(path, "tube_part" | "tube_length" | "fitting_a" | "fitting_b") =>
+            {
                 set_tube_cell(tx, t.cast(), path, value)?;
             }
             KindName::Connection if path == "number" => set_wire_number(tx, t.cast(), value)?,
@@ -1663,9 +1668,10 @@ fn set_line_kind(tx: &mut TxBuilder<'_>, id: ew_ids::Id<Connection>, value: &Val
     })
 }
 
-/// A fluid line's `tube_part` (a part reference `{"copy"}`, or `null` for the derived part) or `tube_length` (a
-/// length in nanometres, or `null`: missing), as `fluid.tube.set` and `fluid.length.set` set them: the part must be a
-/// copy the project holds, the length larger than zero, the tube still valid by FI-05.
+/// A fluid line's `tube_part` (a part reference `{"copy"}`, or `null` for the derived part), `tube_length` (a
+/// length in nanometres, or `null`: missing) or `fitting_a` and `fitting_b` (the fitting at that end, a part reference
+/// or `null` for none), as `fluid.tube.set` and `fluid.length.set` set them: a part must be a copy the project holds,
+/// the length larger than zero, the tube still valid by FI-05. Whether a fitting fits its port is EW-FL-006's.
 fn set_tube_cell(
     tx: &mut TxBuilder<'_>,
     id: ew_ids::Id<Connection>,
@@ -1677,16 +1683,23 @@ fn set_tube_cell(
         return tx.reject(text!("refusal-fields-not-fluid-line", crate::words::wire(tx, id)));
     };
     let bad = || CmdError::invalid_params(SetFields::NAME, "/value", text!("refusal-fields-tube-value"));
-    if path == "tube_part" {
-        line.tube.part = match value {
-            Value::Null => None,
+    let part = |tx: &TxBuilder<'_>| -> Result<Option<ew_schema::PartRef>, CmdError> {
+        match value {
+            Value::Null => Ok(None),
             v => {
                 let part: ew_schema::PartRef = serde_json::from_value(v.clone()).map_err(|_| bad())?;
                 tx.require::<ew_schema::LibCopy<ew_schema::Part>>(part.copy)?;
-                Some(part)
+                Ok(Some(part))
             }
-        };
+        }
+    };
+    if path == "tube_part" {
+        line.tube.part = part(tx)?;
         super::fluid::check_tube(tx, &line.tube)?;
+    } else if path == "fitting_a" {
+        line.fitting_a = part(tx)?;
+    } else if path == "fitting_b" {
+        line.fitting_b = part(tx)?;
     } else {
         line.length = match value {
             Value::Null => ew_schema::LengthSource::Missing,

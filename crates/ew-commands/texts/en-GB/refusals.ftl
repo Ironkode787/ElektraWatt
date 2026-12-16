@@ -380,6 +380,10 @@ refusal-typeface-name = “{ $p0 }” is no file name: give the name without its
 refusal-languages-source-as-translation = “{ $p0 }” is the source language, not a translation
 refusal-settings-member-unknown = “{ $p0 }” is not a settable project setting; settable: { $p1 }
 refusal-settings-value = not a valid “{ $p0 }” setting: { $p1 }
+# Fluid settings… (doc 11 §2.4 "What is refused"), each under its field.
+refusal-fluid-cut-allowance = The cut allowance is a length of 0 mm or more, such as 15.
+refusal-fluid-estimate-length = An estimate is a length larger than 0 mm, such as 500.
+refusal-fluid-estimate-pair = { $p0 } and { $p1 } have an estimate already, in row { $p2 }: change that one.
 # What is wrong with a settings member's value: numbering, xref_format, the wire profiles, process_tag_scheme.
 refusal-settings-issue-default = the default “{ $p0 }” names no scheme of `schemes`; tags would silently use the profile's default scheme
 refusal-settings-issue-scheme-token = scheme “{ $p0 }”: format { $p1 } has the unknown token { $p2 }, which would print into tags; tokens are {"{"}letter{"}"}, {"{"}counter{"}"}, {"{"}subcounter{"}"}, {"{"}page{"}"}, {"{"}column{"}"}, {"{"}row{"}"}
@@ -741,7 +745,7 @@ refusal-fields-address-profinet = a PROFINET port takes a device name with its I
 refusal-fields-address-ethercat = an EtherCAT port takes a position and an alias (pos 3 alias 1001), or TBD
 refusal-fields-address-iolink = an IO-Link port takes its port number (port 2), or TBD
 refusal-fields-line-kind = a line kind is one of working, pilot, exhaust, drain and flexible
-refusal-fields-tube-value = a tube part is a part of the project, a length a length larger than zero; empty takes the computed value
+refusal-fields-tube-value = a tube part or a fitting is a part of the project, a length a length larger than zero; empty takes the computed value
 refusal-fields-copies-in-entry = give the library documents in the command's `copies`, not in an entry
 refusal-fields-address-unknown = not an address this build knows; give an address text, auto, excluded or tbd
 refusal-fields-not-settable-kind = “{ $p0 }” is not settable: { $p1 } has no settable fields

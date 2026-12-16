@@ -24,6 +24,9 @@
 //! would order them at random. A PLC channel's and a stored way's IDs stay derived from their module's and wire's
 //! new IDs.
 //!
+//! **Its tubes are numbered per page**: a new project whose fluid settings name no line-tag scheme gets `page_counter`;
+//! one whose basic project names a scheme keeps it, `none` included (doc 11 §2.4 rule 4).
+//!
 //! A project made from a directory records `Project.basic_project = {id, generation}`: the basic project's project
 //! ID and its manifest generation when it was copied (doc 07 §2.8). The built-in basic
 //! project is no directory and records nothing.
@@ -451,6 +454,11 @@ impl Session {
             project.master.created = Some(today);
         }
         options.job.write(&mut project);
+        project
+            .settings
+            .fluid
+            .line_tags
+            .get_or_insert(ew_schema::LineTagScheme::PageCounter);
         let mut model = Model::from_records(project, records, lib).map_err(|error| OpenError::Model {
             error,
             findings: Vec::new(),

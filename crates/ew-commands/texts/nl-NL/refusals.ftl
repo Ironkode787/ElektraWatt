@@ -377,6 +377,10 @@ refusal-typeface-name = “{ $p0 }” is geen bestandsnaam: geef de naam zonder 
 refusal-languages-source-as-translation = “{ $p0 }” is de brontaal, geen vertaling
 refusal-settings-member-unknown = “{ $p0 }” is geen instelbare projectinstelling; instelbaar: { $p1 }
 refusal-settings-value = geen geldige instelling “{ $p0 }”: { $p1 }
+# Fluid settings… (doc 11 §2.4 "What is refused"), each under its field.
+refusal-fluid-cut-allowance = De kniptoeslag is een lengte van 0 mm of meer, zoals 15.
+refusal-fluid-estimate-length = Een schatting is een lengte groter dan 0 mm, zoals 500.
+refusal-fluid-estimate-pair = { $p0 } en { $p1 } hebben al een schatting, in rij { $p2 }: wijzig die.
 # What is wrong with a settings member's value: numbering, xref_format, the wire profiles, process_tag_scheme.
 refusal-settings-issue-default = de standaard “{ $p0 }” noemt geen schema van `schemes`; kenmerken zouden ongemerkt het standaardschema van het profiel gebruiken
 refusal-settings-issue-scheme-token = schema “{ $p0 }”: het formaat { $p1 } heeft het onbekende element { $p2 }, dat in kenmerken zou worden afgedrukt; elementen zijn {"{"}letter{"}"}, {"{"}counter{"}"}, {"{"}subcounter{"}"}, {"{"}page{"}"}, {"{"}column{"}"}, {"{"}row{"}"}
@@ -738,7 +742,7 @@ refusal-fields-address-profinet = een PROFINET-poort krijgt een apparaatnaam met
 refusal-fields-address-ethercat = een EtherCAT-poort krijgt een positie en een alias (pos 3 alias 1001), of TBD
 refusal-fields-address-iolink = een IO-Link-poort krijgt het poortnummer (port 2), of TBD
 refusal-fields-line-kind = een leidingsoort is working, pilot, exhaust, drain of flexible
-refusal-fields-tube-value = een slangartikel is een artikel van het project, een lengte een lengte groter dan nul; leeg neemt de berekende waarde
+refusal-fields-tube-value = een slangartikel of een koppeling is een artikel van het project, een lengte een lengte groter dan nul; leeg neemt de berekende waarde
 refusal-fields-copies-in-entry = geef de bibliotheekdocumenten in `copies` van de opdracht, niet in een regel
 refusal-fields-address-unknown = geen adres dat deze versie kent; geef een adrestekst, auto, excluded of tbd
 refusal-fields-not-settable-kind = “{ $p0 }” is niet instelbaar: { $p1 } heeft geen instelbare velden

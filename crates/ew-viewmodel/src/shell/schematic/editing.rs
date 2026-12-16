@@ -163,6 +163,7 @@ fn far_offer(
         kind: Default::default(),
         computed: false,
         dot: false,
+        copies: Vec::new(),
     };
     Some((
         strings::format(key!("toast-connect-offer"), &[&own.label, label]),

@@ -293,6 +293,7 @@ fn wire_every_pin(e: &mut Engine, rep: Id<Representation>, f: Id<Function>) -> V
                 kind: ConnectionKind::Wire,
                 computed: false,
                 dot: false,
+                copies: Vec::new(),
             })
             .unwrap_or_else(|err| {
                 panic!("the wire to pin {idx} at {pin:?} (route {route:?}) is refused: {err}")
@@ -918,6 +919,7 @@ fn an_off_grid_wire_corner_is_refused_in_words() {
         kind: ConnectionKind::Wire,
         computed: false,
         dot: false,
+        copies: Vec::new(),
     }));
     assert_eq!(
         reason,

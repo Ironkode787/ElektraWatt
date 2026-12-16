@@ -332,6 +332,8 @@ pub(crate) fn ip_at(
 /// - On a page, the geometry must be on the page's connection grid (doc 06 §5.7,
 ///   `geometry::require_route`): a split point, every route vertex, and route ends that meet their CPs
 ///   exactly.
+/// - `copies` as in `device.place`: library documents embedded first, in the same transaction (the Tube tool's tube
+///   part of a library, embedded with the first tube that takes it; doc 11 §2.4 rule 2).
 /// - Rejected: both ends the same endpoint (CI-01); both ends on the same connection; a named record
 ///   that does not exist (`NotFound`); off-grid geometry. Outcome: the new connection.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
@@ -358,6 +360,10 @@ pub struct Connect {
     /// A junction made at an end on a connection is a dot instead of the bevel.
     #[serde(default, skip_serializing_if = "is_false")]
     pub dot: bool,
+    /// The library documents to embed with the connection (`lib/` JSON form): the part its kind names and its
+    /// closure, as the caller resolved it; empty when the project holds them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub copies: Vec<Value>,
 }
 
 impl Command for Connect {
@@ -368,6 +374,7 @@ impl Command for Connect {
     }
 
     fn run(&self, tx: &mut TxBuilder<'_>) -> Result<Outcome, CmdError> {
+        crate::commands::assign::embed_closure(Self::NAME, tx, &self.copies)?;
         if let Some(page) = self.page {
             tx.require::<Page>(page)?;
         }

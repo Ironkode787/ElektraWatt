@@ -162,6 +162,7 @@ fn branch_split_preserves_wire_id_frozen_number_and_committed_route() {
         kind: ConnectionKind::Wire,
         computed: false,
         dot: false,
+        copies: Vec::new(),
     })
     .expect("branch split");
 

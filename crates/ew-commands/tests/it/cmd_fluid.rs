@@ -86,6 +86,7 @@ fn draw(a: EndpointParam, b: EndpointParam, kind: ConnectionKind) -> Connect {
         kind,
         computed: false,
         dot: false,
+        copies: Vec::new(),
     }
 }
 

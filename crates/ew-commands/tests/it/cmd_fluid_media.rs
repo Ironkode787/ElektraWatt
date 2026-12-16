@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The fluid 1.0 commands (doc 11 §4.3): `fluid.medium.edit`, `fluid.medium.define`, `fluid.tube.set`,
-//! `fluid.length.set`, the `fluid` member of `project.settings.set`, normaliser N-FL-5 (`tube_tags`), `valve.add`'s
+//! `fluid.length.set`, the `fluid` member of `project.settings.set` (its refusals of Fluid settings…), normaliser N-FL-5
+//! (`tube_tags`), the tube table's `fields.set` paths of a line's fittings, `connection.draw`'s `copies`, `valve.add`'s
 //! refusal of a PLC part and invariant EW-INV-025 (FI-06).
 // A reader of ew-model's raw API (ADR-0001 amendment 2): the workspace clippy.toml guard does not apply here.
 #![allow(clippy::disallowed_methods)]
@@ -333,8 +334,10 @@ fn a_tube_length_is_manual_or_missing() {
     );
 }
 
-/// The `fluid` settings take a default tube checked against FI-05; under the line-tag scheme `page_counter` a new
-/// fluid line gets the lowest counter free on its page (N-FL-5), and without it a new line has none.
+/// The `fluid` settings take a default tube checked against FI-05. The step that turns the line-tag scheme
+/// `page_counter` on numbers the lines drawn before, in ID order (doc 11 §2.4 rule 4); under it a new fluid line gets the
+/// lowest counter free on its page (N-FL-5). `none` keeps the counters, and a new line has none; turned on again, only
+/// the lines without one are numbered.
 #[test]
 fn the_line_tag_scheme_numbers_new_fluid_lines_per_page() {
     let mut e = engine(model());
@@ -372,6 +375,7 @@ fn the_line_tag_scheme_numbers_new_fluid_lines_per_page() {
         kind: ConnectionKind::Fluid(Box::default()),
         computed: false,
         dot: false,
+        copies: Vec::new(),
     };
     let new: Id<Connection> = e
         .execute(&draw(0))
@@ -382,11 +386,13 @@ fn the_line_tag_scheme_numbers_new_fluid_lines_per_page() {
         .1
         .cast();
     let counter = |e: &Engine, c| e.model().table::<Connection>().get(&c).map(|c| c.number.clone());
+    let n = |n: u32| Some(NumberSpec::Assigned(ew_schema::AssignedNumber::new(n)));
     assert_eq!(
-        counter(&e, new),
-        Some(NumberSpec::Assigned(ew_schema::AssignedNumber::new(1)))
+        [LINE, LINE_2, new].map(|c| counter(&e, c)),
+        [n(1), n(2), n(3)],
+        "the lines drawn before numbered with the scheme"
     );
-    bulk(&mut e, &settings(serde_json::Value::Null)).unwrap();
+    bulk(&mut e, &settings(json!({"line_tags": "none"}))).unwrap();
     let plain: Id<Connection> = e
         .execute(&draw(1))
         .expect("a line")
@@ -396,6 +402,141 @@ fn the_line_tag_scheme_numbers_new_fluid_lines_per_page() {
         .1
         .cast();
     assert_eq!(counter(&e, plain), Some(NumberSpec::Unassigned));
+    assert_eq!(counter(&e, LINE), n(1), "none keeps the counters");
+    bulk(&mut e, &settings(json!({"line_tags": "page_counter"}))).unwrap();
+    assert_eq!(
+        [LINE, LINE_2, new, plain].map(|c| counter(&e, c)),
+        [n(1), n(2), n(3), n(4)]
+    );
+}
+
+/// A refusal of `project.settings.set` at its place in the value, in English.
+fn settings_refusal(r: Result<ew_commands::Receipt, CmdError>) -> (String, String) {
+    match r {
+        Err(CmdError::InvalidParams { path, text, .. }) => (path, text.english()),
+        other => panic!("expected a refusal of the value, got {other:?}"),
+    }
+}
+
+/// Fluid settings… refuses a cut allowance below 0, an estimate of 0 mm, and a pair of locations that has an estimate
+/// already, in either order, naming the row that holds it; a pair of one location twice (Same location) and a removed
+/// location stand.
+#[test]
+fn the_fluid_settings_refuse_a_negative_allowance_an_empty_estimate_and_a_pair_twice() {
+    const FLD: Id<ew_schema::StructureNode> = id(0x7a70);
+    let (p, mut records, _) = mini_project_parts();
+    records.push(Record::StructureNode(structure_node(
+        FLD,
+        ew_rds::Aspect::Location,
+        "FLD",
+        None,
+    )));
+    let mut e = engine(Model::from_records(p, records, library()).expect("the model"));
+    let set = |v: serde_json::Value| SetProjectSettings {
+        member: "fluid".into(),
+        value: v,
+    };
+    let estimate = |a: Id<ew_schema::StructureNode>, b: Id<ew_schema::StructureNode>, mm: i64| {
+        json!({"a": a.to_string(), "b": b.to_string(), "length": mm * 1_000_000})
+    };
+    assert_eq!(
+        settings_refusal(bulk(&mut e, &set(json!({"cut_allowance": -1})))),
+        (
+            "/value/cut_allowance".to_owned(),
+            "The cut allowance is a length of 0 mm or more, such as 15.".to_owned()
+        )
+    );
+    assert_eq!(
+        settings_refusal(bulk(&mut e, &set(json!({"estimates": [estimate(LOC, FLD, 0)]})))),
+        (
+            "/value/estimates/0/length".to_owned(),
+            "An estimate is a length larger than 0 mm, such as 500.".to_owned()
+        )
+    );
+    let twice = json!({"estimates": [estimate(LOC, FLD, 3000), estimate(LOC, LOC, 500), estimate(FLD, LOC, 400)]});
+    assert_eq!(
+        settings_refusal(bulk(&mut e, &set(twice))),
+        (
+            "/value/estimates/2".to_owned(),
+            "+FLD and +J-E-2416 have an estimate already, in row 1: change that one.".to_owned()
+        )
+    );
+    let removed: Id<ew_schema::StructureNode> = id(0x7a71);
+    let good = json!({"cut_allowance": 15_000_000, "estimates": [estimate(LOC, FLD, 3000), estimate(LOC, LOC, 500), estimate(removed, FLD, 400)]});
+    bulk(&mut e, &set(good)).expect("the settings");
+    let fluid = &e.model().project().settings.fluid;
+    assert_eq!(fluid.cut_allowance, Some(Nm(15_000_000)));
+    assert_eq!(fluid.estimates.len(), 3);
+}
+
+/// The tube table's Fitting A and Fitting B cells: `fields.set` of `fitting_a` and `fitting_b` on a fluid line sets the
+/// fitting at that end, `null` takes it off; a part the project does not hold is not found, and a wire refuses both.
+#[test]
+fn a_lines_fittings_are_set_and_cleared_by_their_cells() {
+    let fitting: Id<Part> = id(0x7a60);
+    let mut e = engine(model_with(vec![LibDocument::Part(part(fitting, "FIT-G18-6"))]));
+    let set = |path: &str, value: serde_json::Value| {
+        set_fields(ew_commands::commands::KindName::Connection, LINE.cast(), path, value)
+    };
+    e.execute(&set("fitting_a", json!({"copy": fitting.to_string()}))).expect("fitting a");
+    e.execute(&set("fitting_b", json!({"copy": fitting.to_string()}))).expect("fitting b");
+    let ends = |e: &Engine| {
+        let l = line(e, LINE);
+        (l.fitting_a.map(|p| p.copy), l.fitting_b.map(|p| p.copy))
+    };
+    assert_eq!(ends(&e), (Some(fitting), Some(fitting)));
+    e.execute(&set("fitting_a", serde_json::Value::Null)).expect("fitting a cleared");
+    assert_eq!(ends(&e), (None, Some(fitting)));
+    not_found(e.execute(&set("fitting_a", json!({"copy": id::<Part>(0x7a61).to_string()}))));
+    let wire = e
+        .model()
+        .table::<Connection>()
+        .iter()
+        .find(|(_, c)| matches!(c.kind, ConnectionKind::Wire))
+        .map(|(id, _)| *id)
+        .expect("a wire");
+    let r = e.execute(&set_fields(
+        ew_commands::commands::KindName::Connection,
+        wire.cast(),
+        "fitting_b",
+        json!({"copy": fitting.to_string()}),
+    ));
+    assert!(refusal(r).ends_with("is not a tube"));
+}
+
+/// `connection.draw` embeds its `copies` first, in the same step: a tube drawn with a library's tube part brings the
+/// part, and undo takes both away (doc 11 §2.4 rule 2).
+#[test]
+fn a_tube_drawn_with_a_library_part_embeds_it_in_its_step() {
+    let tube = lib_part(0xf657_0000, 0x0001, "TUB-LIB-4");
+    let copy = tube.id;
+    let mut v = serde_json::to_value(LibDocument::Part(tube)).expect("a library document");
+    let doc = LibDocument::from_value(v.clone()).expect("a library document");
+    let hash = ew_format::library_copy_hash(&doc).expect("a known kind");
+    v["sha256"] = json!(format!("sha256:{}", hash.iter().map(|b| format!("{b:02x}")).collect::<String>()));
+    let mut e = engine(model());
+    let kind = ConnectionKind::Fluid(Box::new(FluidLine {
+        tube: TubeSpec {
+            part: Some(ew_schema::PartRef::new(copy)),
+            ..TubeSpec::default()
+        },
+        ..FluidLine::default()
+    }));
+    let draw = ew_commands::commands::Connect {
+        a: cp_param(FN_A, 0),
+        b: cp_param(FN_B, 1),
+        page: Some(PAGE_102),
+        route: vec![],
+        kind,
+        computed: false,
+        dot: false,
+        copies: vec![v],
+    };
+    let new: Id<Connection> = made(e.execute(&draw).expect("the tube with its part"));
+    assert_eq!(line(&e, new).tube.part.map(|p| p.copy), Some(copy));
+    assert!(e.model().table::<ew_schema::LibCopy<Part>>().get(&copy).is_some());
+    e.undo(&ew_commands::Origin::Gui).expect("undo");
+    assert!(e.model().table::<ew_schema::LibCopy<Part>>().get(&copy).is_none());
 }
 
 /// `valve.add` refuses a part with a PLC section, which normaliser N0 would attach to a station.

@@ -290,6 +290,7 @@ impl Whole {
             }),
             computed: false,
             dot: false,
+            copies: Vec::new(),
         };
         Ok(pairs.iter().map(connection).collect())
     }
@@ -605,6 +606,7 @@ impl Frame {
                     kind: kind.clone(),
                     computed: false,
                     dot: false,
+                    copies: Vec::new(),
                 });
             }
         }

@@ -213,6 +213,7 @@ impl Dsl {
             kind,
             computed: false,
             dot: true,
+            copies: Vec::new(),
         })
     }
 }

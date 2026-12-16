@@ -194,6 +194,7 @@ fn build(model: &Model, step: &Step) -> Option<Box<dyn DynCommand>> {
             kind: Default::default(),
             computed: false,
             dot: false,
+            copies: Vec::new(),
         }),
         Step::DrawOnConnection { conn, pick, f, cp } => {
             let c = nth::<Connection>(model, *conn)?;
@@ -213,6 +214,7 @@ fn build(model: &Model, step: &Step) -> Option<Box<dyn DynCommand>> {
                 kind: Default::default(),
                 computed: false,
                 dot: false,
+                copies: Vec::new(),
             })
         }
         Step::DeleteConnection { conn } => boxed(DeleteConnections {

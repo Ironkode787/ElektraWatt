@@ -237,8 +237,71 @@ impl Command for SetProjectSettings {
     }
 }
 
+/// What Fluid settings… refuses (doc 11 §2.4 "What is refused"), each said under its field: the one place of its words,
+/// which `project.settings.set` and the dialog both say.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum FluidRefusal {
+    /// A cut allowance below 0, or none typed.
+    CutAllowance,
+    /// An estimate's length of 0 or less, or none typed.
+    EstimateLength,
+    /// An estimate's two locations, by their codes (`+CAB`), which the row `row` (from 1) holds already, in either
+    /// order.
+    Pair {
+        /// The first location.
+        a: String,
+        /// The second location.
+        b: String,
+        /// The row that holds the pair, from 1.
+        row: usize,
+    },
+}
+
+impl FluidRefusal {
+    /// The sentence.
+    pub fn text(&self) -> Text {
+        match self {
+            FluidRefusal::CutAllowance => text!("refusal-fluid-cut-allowance"),
+            FluidRefusal::EstimateLength => text!("refusal-fluid-estimate-length"),
+            FluidRefusal::Pair { a, b, row } => text!(
+                "refusal-fluid-estimate-pair",
+                a.clone(),
+                b.clone(),
+                row.to_string()
+            ),
+        }
+    }
+}
+
+/// The first value of `fluid` Fluid settings… refuses, with the JSON Pointer of its place below the member (`/cut_allowance`,
+/// `/estimates/2/length`, `/estimates/2` for a pair held already); `location` gives a location's code.
+pub fn check_fluid(
+    fluid: &ew_schema::FluidSettings,
+    location: impl Fn(ew_ids::Id<ew_schema::StructureNode>) -> String,
+) -> Result<(), (String, FluidRefusal)> {
+    if fluid.cut_allowance.is_some_and(|n| n.0 < 0) {
+        return Err(("/cut_allowance".to_owned(), FluidRefusal::CutAllowance));
+    }
+    for (i, e) in fluid.estimates.iter().enumerate() {
+        if e.length.0 <= 0 {
+            return Err((format!("/estimates/{i}/length"), FluidRefusal::EstimateLength));
+        }
+        let same = |o: &ew_schema::LengthEstimate| (o.a == e.a && o.b == e.b) || (o.a == e.b && o.b == e.a);
+        if let Some(j) = fluid.estimates[..i].iter().position(same) {
+            let refusal = FluidRefusal::Pair {
+                a: location(e.a),
+                b: location(e.b),
+                row: j + 1,
+            };
+            return Err((format!("/estimates/{i}"), refusal));
+        }
+    }
+    Ok(())
+}
+
 impl SetProjectSettings {
-    /// `fluid`: the typed member, replaced as a whole; its default tube is checked against FI-05.
+    /// `fluid`: the typed member, replaced as a whole; its default tube is checked against FI-05, its cut allowance and
+    /// its estimates as Fluid settings… refuses them ([`check_fluid`]).
     fn set_fluid(&self, tx: &mut TxBuilder<'_>) -> Result<Outcome, CmdError> {
         let fluid: ew_schema::FluidSettings = if self.value.is_null() {
             Default::default()
@@ -256,6 +319,10 @@ impl SetProjectSettings {
             })?
         };
         crate::commands::fluid::check_tube(tx, &fluid.default_tube)?;
+        let base = ew_derive::Q::new(tx.base_model());
+        check_fluid(&fluid, |n| ew_derive::layout::location_text(&base, n)).map_err(|(at, refusal)| {
+            CmdError::invalid_params(Self::NAME, format!("/value{at}"), refusal.text())
+        })?;
         let mut project = (*tx.project()).clone();
         project.settings.fluid = fluid;
         tx.set_project(project)?;

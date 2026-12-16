@@ -75,6 +75,7 @@ fn engine_with_wire() -> (Engine, Id<Connection>, Id<Function>) {
             kind: ConnectionKind::Wire,
             computed: false,
             dot: false,
+            copies: Vec::new(),
         })
         .expect("a wire between two CPs is accepted");
     let w: Id<Connection> = typed(r.outcome.primary.expect("primary"));
@@ -90,6 +91,7 @@ fn branch(w: Id<Connection>, at: Pt2, to: Id<Function>) -> Connect {
         kind: ConnectionKind::Wire,
         computed: false,
         dot: false,
+        copies: Vec::new(),
     }
 }
 

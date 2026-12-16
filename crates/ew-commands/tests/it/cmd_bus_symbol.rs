@@ -274,6 +274,7 @@ fn a_part_s_save_moves_the_line_at_a_socket_that_moved() {
             kind: serde_json::from_value::<ConnectionKind>(json!({"bus": {}})).expect("a bus line"),
             computed: false,
             dot: false,
+            copies: Vec::new(),
         })
         .expect("the line at P2");
     let line: Id<Connection> = created(&r, ew_schema::Kind::Connection)[0];
@@ -357,6 +358,7 @@ fn line_from(e: &mut Engine, (f, idx): (Id<Function>, u16), y: i64) -> Id<Connec
             kind: serde_json::from_value::<ConnectionKind>(json!({"bus": {}})).expect("a bus line"),
             computed: false,
             dot: false,
+            copies: Vec::new(),
         })
         .expect("a bus line");
     created::<Connection>(&r, ew_schema::Kind::Connection)[0]

@@ -103,7 +103,7 @@ pub use paste::{PASTE_KINDS, PASTE_MAX_RECORDS, lost_work, named_outside};
 pub use plc::is_on_module;
 pub use plc_exchange::{field_text, object_text};
 pub use revision::LABEL_ORDER_RULE;
-pub use settings::SETTABLE_SETTINGS;
+pub use settings::{FluidRefusal, SETTABLE_SETTINGS, check_fluid};
 pub use supply::SETTABLE_SUPPLY;
 pub use user_prop::user_prop_path;
 pub use workshop::{SETTABLE_WORKSHOP, WORKSHOP_PREFIX};

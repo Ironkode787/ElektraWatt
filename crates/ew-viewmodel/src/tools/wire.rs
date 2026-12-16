@@ -1264,6 +1264,7 @@ impl WireTool {
             kind: self.connection_kind(),
             computed: computed && !route.is_empty(),
             dot: self.dot,
+            copies: Vec::new(),
         };
         let (a, b) = (start.endpoint()?, end.endpoint()?);
         let pieces = pass_through(cx, start, end, route);

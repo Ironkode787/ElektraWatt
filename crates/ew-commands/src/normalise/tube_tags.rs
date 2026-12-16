@@ -6,8 +6,10 @@
 //! The tag of a fluid line is its `Connection.number`. Under the project's line-tag scheme `page_counter`
 //! (`ProjectSettings.fluid.line_tags`), a fluid line of the transaction that has no counter, or a counter another
 //! fluid line of its page holds (a copy, a move to another page), gets the lowest counter free on its page (in ID
-//! order of the lines); a line on no page gets none. Without a scheme a new fluid line carries no counter (a copied one is reset). A frozen tag
-//! is an explicit user value and stays.
+//! order of the lines); a line on no page gets none. The transaction that turns the scheme on counts every fluid line
+//! of the project as one of its own, so that the lines drawn already are numbered in the same undo step (doc 11 §2.4
+//! rule 4). Without a scheme (none, or `none`) a new fluid line carries no counter (a copied one is reset) and the
+//! counters held stay, printing nothing. A frozen tag is an explicit user value and stays.
 
 use std::collections::BTreeSet;
 
@@ -28,13 +30,19 @@ impl Normaliser for TubeTags {
     }
 
     fn run(&self, tx: &mut TxBuilder<'_>) -> Result<bool, CmdError> {
-        let scheme = tx.project().settings.fluid.line_tags == Some(LineTagScheme::PageCounter);
+        let page_counter =
+            |p: &ew_schema::Project| p.settings.fluid.line_tags == Some(LineTagScheme::PageCounter);
+        let scheme = page_counter(&tx.project());
+        let turned_on = scheme && !page_counter(ew_derive::Q::new(tx.base_model()).project());
         let mut changed = false;
-        let mut keys: Vec<Id<Connection>> = tx
-            .changed_of(Kind::Connection)
-            .into_iter()
-            .map(|k| k.1.cast::<Connection>())
-            .collect();
+        let mut keys: Vec<Id<Connection>> = if turned_on {
+            tx.iter::<Connection>().iter().map(|c| c.id).collect()
+        } else {
+            tx.changed_of(Kind::Connection)
+                .into_iter()
+                .map(|k| k.1.cast::<Connection>())
+                .collect()
+        };
         keys.sort();
         for id in keys {
             let Some(c) = tx.get::<Connection>(id) else {

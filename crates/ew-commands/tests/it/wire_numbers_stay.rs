@@ -60,6 +60,7 @@ fn draw(e: &mut Engine, a: u16, b: u16) -> Id<Connection> {
             kind: ConnectionKind::Wire,
             computed: false,
             dot: false,
+            copies: Vec::new(),
         })
         .expect("connection.draw");
     typed(r.outcome.primary.expect("the wire"))

@@ -131,6 +131,7 @@ fn a_pin_s_point_is_the_grid_s_own_number_of_its_position() {
         kind: ConnectionKind::Wire,
         computed: false,
         dot: false,
+        copies: Vec::new(),
     })
     .expect("the wire ends on the pins' points");
 }
@@ -148,6 +149,7 @@ fn a_symbol_dropped_on_a_wire_between_such_pins_is_wired_in() {
             kind: ConnectionKind::Wire,
             computed: false,
             dot: false,
+            copies: Vec::new(),
         })
         .expect("the wire");
     let w: Id<Connection> = typed(r.outcome.primary.expect("primary"));
@@ -235,6 +237,7 @@ fn a_wire_ended_on_an_older_drawing_s_wire_joins_it() {
             kind: ConnectionKind::Wire,
             computed: false,
             dot: false,
+            copies: Vec::new(),
         })
         .expect("the wire joins the stored one");
     let junction: Id<ew_schema::Junction> = r

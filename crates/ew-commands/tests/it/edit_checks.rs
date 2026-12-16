@@ -540,6 +540,7 @@ fn off_grid_positions_are_rejected() {
         kind: ConnectionKind::Wire,
         computed: false,
         dot: false,
+        copies: Vec::new(),
     };
     assert_eq!(
         rejection(e.execute(&draw(vec![pt(G, G), pt(2 * G + 1, G), pt(4 * G, G)]))),
@@ -559,6 +560,7 @@ fn off_grid_positions_are_rejected() {
         kind: ConnectionKind::Wire,
         computed: false,
         dot: false,
+        copies: Vec::new(),
     };
     assert_eq!(
         rejection(e.execute(&split(pt(3 * G + 1, G)))),
@@ -668,6 +670,7 @@ fn draw_between(fa: Id<Function>, fb: Id<Function>, route: Vec<Pt2>) -> Connect 
         kind: ConnectionKind::Wire,
         computed: false,
         dot: false,
+        copies: Vec::new(),
     }
 }
 

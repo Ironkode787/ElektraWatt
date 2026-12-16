@@ -56,6 +56,7 @@ fn draw(a: EndpointParam, b: EndpointParam, page: Option<Id<ew_schema::Page>>) -
         kind: ConnectionKind::Wire,
         computed: false,
         dot: false,
+        copies: Vec::new(),
     }
 }
 
