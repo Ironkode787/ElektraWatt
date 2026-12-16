@@ -703,6 +703,17 @@ impl Area<State> {
                         }
                     }
                 }
+                // On a page made for the drawing, each card stands clear of the frame with what it draws, its shares all
+                // drawn.
+                let mut cards: Vec<Uuid> = (command.boxes.iter())
+                    .map(|b| b.device.as_uuid())
+                    .filter(|d| *d != station)
+                    .collect();
+                cards.dedup();
+                if made_new && let Err(why) = self.keep_cards_inside(std::slice::from_ref(&folio), &cards) {
+                    self.take_back_since(start);
+                    return back(self, why);
+                }
                 let _ = self.dispatch("page.goto", &json!({ "folio": folio }));
                 // One toast says it all: a newer toast would hide an older one.
                 if !left.is_empty() {
@@ -923,6 +934,13 @@ impl Area<State> {
                     }
                     Err(why) => drawn = Outcome::Failed { message: why },
                 }
+            }
+            // Each card on this page, made for it, stands clear of the frame with what it draws, its shares all drawn.
+            let on_page: Vec<Uuid> = devices.iter().copied().filter(|d| *d != station).collect();
+            if drawn == Outcome::Done
+                && let Err(why) = self.keep_cards_inside(std::slice::from_ref(&folio), &on_page)
+            {
+                drawn = Outcome::Failed { message: why };
             }
             if drawn != Outcome::Done {
                 // What was made goes back with it, silently: the refusal is said in the view.

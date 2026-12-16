@@ -276,6 +276,7 @@ impl Whole {
             made.push(folio);
             after = made_page;
         }
+        self.keep_cards_inside(&made, &[device])?;
         Ok((made, after))
     }
 
@@ -353,6 +354,84 @@ impl Whole {
         if let Ok(set) = SetFields::of(KindName::Page, pages, "title", &title) {
             let _ = self.folded(|s| s.run_commit(&set));
         }
+    }
+
+    /// The cards `devices` on the pages `folios`, pages the program made for them (doc 10 §3.6), each moved right by whole
+    /// grid steps until the leftmost thing it draws there (its boxes, their pins and the texts left of them, read from
+    /// the page's scene once every share of it is drawn) stands a card gap inside the drawing area's left edge, where
+    /// that keeps its rightmost inside the area; a card that stands so already does not move. The page is read again
+    /// after each move, as a text that names a place (a cross-reference) changes with it. In the undo step before; the
+    /// last of `folios` is left shown.
+    pub(in crate::shell) fn keep_cards_inside(&mut self, folios: &[String], devices: &[Uuid]) -> Result<(), String> {
+        for folio in folios {
+            said(self.dispatch("page.goto", &json!({ "folio": folio })))?;
+            for device in devices {
+                let mut moves = 0;
+                while moves < 4 && self.keep_card_inside(*device)? {
+                    moves += 1;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Card `device` on the page shown moved once as [`Self::keep_cards_inside`] says: whether it moved.
+    fn keep_card_inside(&mut self, device: Uuid) -> Result<bool, String> {
+        let Some(canvas) = self.canvas() else {
+            return Ok(false);
+        };
+        let page = canvas.page();
+        let Some(area) = crate::tools::area::drawing_area(page) else {
+            return Ok(false);
+        };
+        let reps: Vec<(Uuid, (i64, i64))> = (page.tables.reps.iter())
+            .filter(|r| r.device == Some(device))
+            .map(|r| (r.id, r.pos))
+            .collect();
+        let Some(&(_, at)) = reps.first() else {
+            return Ok(false);
+        };
+        // What the card draws, in page nm, across.
+        let drawn = (page.entities.iter())
+            .filter(|(e, _)| reps.iter().any(|(id, _)| *id == e.0))
+            .flat_map(|(_, r)| {
+                let (a, b) = (r.min(), r.max());
+                [
+                    page.snapper.sheet_to_page((a.x.0, a.y.0)).0,
+                    page.snapper.sheet_to_page((b.x.0, b.y.0)).0,
+                ]
+            });
+        let Some((left, right)) = drawn.fold(None, |lr: Option<(i64, i64)>, x| {
+            Some(lr.map_or((x, x), |(l, r)| (l.min(x), r.max(x))))
+        }) else {
+            return Ok(false);
+        };
+        let want = area[0] + crate::tools::black_box::CARD_GAP;
+        if left >= want {
+            return Ok(false);
+        }
+        let grid = crate::tools::wire::PageGridMap::new(page.tables.grid);
+        let base = grid.index(at.0);
+        let mut k = 1;
+        while grid.coord(base + k) - at.0 + left < want && k < 1_000 {
+            k += 1;
+        }
+        let delta = grid.coord(base + k) - at.0;
+        if right + delta > area[2] {
+            return Ok(false);
+        }
+        let command = ew_api::commands::MoveReps {
+            reps: reps.iter().map(|(id, _)| Id::from_uuid(*id)).collect(),
+            delta: Pt2::new(Nm(delta), Nm(0)),
+            page: None,
+            steps: None,
+            items: Vec::new(),
+            routes: Vec::new(),
+            connect: Vec::new(),
+            into: None,
+            keep: None,
+        };
+        self.folded(|s| s.run_commit(&command)).map(|()| true)
     }
 
     /// Runs `step` and folds what it did into the undo step before; why it did not run.

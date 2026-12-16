@@ -229,6 +229,11 @@ impl Area<State> {
                 .find(|r| !before.contains(&r.id))
                 .map(|r| r.folio.clone());
             if let Some(made) = made {
+                // The card on the page made for it stands clear of the frame with what it draws.
+                let cards = self.cards_of(&drawings.iter().map(|(rep, _)| *rep).collect::<Vec<_>>());
+                if let Err(why) = self.keep_cards_inside(std::slice::from_ref(&made), &cards) {
+                    return self.rack_refuse(cursor, why);
+                }
                 let tag = self
                     .project_session()
                     .and_then(|s| s.device_tag(device))

@@ -102,7 +102,9 @@ eight channels a page, each page made straight after the one before in the same 
 titled from the card and its channels (**PLC 32 DI I2.0–I2.7**, then **I3.0–I3.7**, and so on). It is the same
 whichever way you draw the card: **Draw each card on a page of its own**, **All on one page…**, **Place here**, or the
 part placed with the Device tool or the Black box tool. Before you click, the hint over the page says where the
-channels go (**I2.0–I2.7 here, I3.0–I5.7 on 3 new pages after 108.**); after it, a toast names the pages, and one
+channels go: a card of a station by its addresses (**I2.0–I2.7 here, I3.0–I5.7 on 3 new pages after 108.**), a card
+placed from its part, which has no addresses yet, by its count (**8 channels here, 24 on 3 new pages after 108.**);
+after it, a toast names the pages, and one
 **Undo** takes the pages and the boxes back. A card of inputs and outputs holds eight inputs at the foot and eight
 outputs at the head of each page.
 

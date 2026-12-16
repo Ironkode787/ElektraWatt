@@ -340,7 +340,12 @@ path puts it (the Place tool, the Device browser, the Black box tool and Place h
 layout's place on the page chosen; Draw each card on a page of its own and To do's step on the card's own new page),
 and **every further share stands on a new page made straight after the page before**: its section, a multi-line page,
 the next free number after it inside the section's range, never a number before it (`card_folios`), at the first
-share's place, moved inside the drawing area by whole grid steps where that page's is narrower.
+share's place, moved inside the drawing area by whole grid steps where that page's is narrower. On a page the program
+makes for a card (its own page, a further share's, Draw on a page's new page, Move to a new page) the card's place is
+read from what it draws, once all its shares are drawn: where a text left of its boxes (a cross-reference, the
+maker) would stand closer than a card gap to the drawing area's left edge, the card moves right by whole grid steps
+until it does not, as far as its right side stays inside (`keep_cards_inside`); a card with nothing drawn left of its
+boxes stands where the layout put it. A place the person chose (a click, a drag) is never corrected.
 Where a path draws both rows, page k holds input share k at the foot and output share k at the head. A page made for a
 card is titled from the card and its share's channels, by their addresses where the station gives them, else by
 their channel numbers (`PLC 32 DI I3.0–I3.7`); a page the person placed on keeps its title. Before the click the

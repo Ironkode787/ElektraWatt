@@ -241,6 +241,40 @@ impl Frame {
         }
     }
 
+    /// The pages a move of `card` to new pages (`rep.move_to_new_page`, `rep.move_shares`) makes and the PLC cards it
+    /// moves there, which stand on them as [`Whole::keep_cards_inside`] keeps them; `None` for another card.
+    pub(super) fn cards_to_new_pages(&self, card: &crate::properties::Card) -> Option<(Vec<String>, Vec<Uuid>)> {
+        let command = &card.edit.command;
+        let reps: Vec<Uuid> = match command.name.as_str() {
+            MoveRepsToNewPage::NAME => (command.parse::<MoveRepsToNewPage>().ok()??.reps.iter())
+                .map(|r| r.as_uuid())
+                .collect(),
+            MoveShares::NAME => (command.parse::<MoveShares>().ok()??.shares.iter())
+                .filter(|s| s.page.is_none())
+                .flat_map(|s| s.reps.iter().map(|r| r.as_uuid()))
+                .collect(),
+            _ => return None,
+        };
+        Some((self.made_folios(card), self.cards_of(&reps)))
+    }
+
+    /// The PLC cards that the representations `reps` draw, each once.
+    pub(super) fn cards_of(&self, reps: &[Uuid]) -> Vec<Uuid> {
+        let Some(session) = self.project_session() else {
+            return Vec::new();
+        };
+        let q = session.query();
+        let mut cards: Vec<Uuid> = (reps.iter())
+            .filter_map(|r| q.reps().get(Id::from_uuid(*r)))
+            .filter_map(|r| q.functions().get(*r.functions.first()?)?.device)
+            .map(|d| d.as_uuid())
+            .filter(|d| session.device_card_pins(*d).is_some_and(|c| c.is_card()))
+            .collect();
+        cards.sort_unstable();
+        cards.dedup();
+        cards
+    }
+
     /// The folios of the pages the move of `card` makes, in page order, read from its preview.
     fn made_folios(&self, card: &crate::properties::Card) -> Vec<String> {
         let Some(preview) = card.preview.result.as_ref().ok() else {

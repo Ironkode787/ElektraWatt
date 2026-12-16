@@ -285,7 +285,7 @@ fn column_outline(boxes: &[BoxLayout]) -> Vec<(i64, i64)> {
 }
 
 /// The gap between two boxes of one card laid one under the other (nm).
-const CARD_GAP: i64 = 7_937_500;
+pub const CARD_GAP: i64 = 7_937_500;
 
 /// The boxes `steps` of one card on the page's grid `page_grid`, the first's top-left corner at the grid point nearest
 /// `at`, each a [`CARD_GAP`] under the one before: how Draw the card in one row stacks a card's shares on its page, where

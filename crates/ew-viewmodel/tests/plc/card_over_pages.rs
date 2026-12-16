@@ -901,3 +901,63 @@ fn a_potential_conflict_on_a_card_channel_names_the_page_of_its_share() {
         assert!(f.contains(&format!("on page {}", old[2].0)), "{f}");
     }
 }
+
+/// What card `card` draws on the page shown, read from its scene, across in page nm (leftmost, rightmost), the drawing
+/// area's left and right edges, and the left edge of its first box.
+fn card_across(s: &ShellModel, card: Uuid) -> Option<((i64, i64), (i64, i64), i64)> {
+    let canvas = s.canvas()?;
+    let page = canvas.page();
+    let area = ew_viewmodel::tools::area::drawing_area(page)?;
+    let reps: Vec<_> = (page.tables.reps.iter()).filter(|r| r.device == Some(card)).collect();
+    let xs: Vec<i64> = (page.entities.iter())
+        .filter(|(e, _)| reps.iter().any(|r| r.id == e.0))
+        .flat_map(|(_, r)| {
+            let (a, b) = (r.min(), r.max());
+            [page.snapper.sheet_to_page((a.x.0, a.y.0)).0, page.snapper.sheet_to_page((b.x.0, b.y.0)).0]
+        })
+        .collect();
+    let first = reps.iter().find(|r| r.black_box.is_some())?.pos.0;
+    Some(((*xs.iter().min()?, *xs.iter().max()?), (area[0], area[2]), first))
+}
+
+/// A card of inputs and outputs drawn after a wider card and before a starter card, each on pages of its own: its two
+/// boxes on a page carry a cross-reference to each other left of them, and on every page made for it nothing it draws
+/// (its boxes, their pins, the texts left of them) crosses the drawing area's edges, and it stands a card gap clear of
+/// the left one (it ran over the frame's row column before); the starter card, with nothing drawn left of its box,
+/// stands where a card stood before, a card gap from the edge.
+#[test]
+fn a_card_with_a_wide_text_on_its_left_stands_clear_of_the_frame_on_its_own_pages() {
+    let tmp = Tmp::new("card-over-pages-wide-text");
+    let mut s = tmp.sample_in(Mode::Headless, true, "104");
+    own_card(&mut s, "WIDE-32", &[("plc.kind", "di"), ("plc.count", "32")]);
+    own_card(
+        &mut s,
+        "DIO-32",
+        &[
+            ("plc.kind", "di"),
+            ("plc.count", "16"),
+            ("plc.kind2", "do"),
+            ("plc.count2", "16"),
+            ("plc.pin_of", "{n+1}"),
+        ],
+    );
+    let before = schematic(&s);
+    let station = station(&mut s, &["WIDE-32", "DIO-32", "EW-GEN-DI-1"]);
+    let (dio, starter) = (card_of(&s, station, "DIO-32"), card_of(&s, station, "EW-GEN-DI-1"));
+    done(&mut s, "plc.rack_next", json!({"step": "draw"}));
+    let gap = ew_viewmodel::tools::black_box::CARD_GAP;
+    let (mut dio_pages, mut starter_pages) = (0, 0);
+    for (folio, _) in schematic(&s).into_iter().filter(|p| !before.contains(p)) {
+        done(&mut s, "page.goto", json!({"folio": folio}));
+        if let Some(((left, right), (area_left, area_right), _)) = card_across(&s, dio) {
+            dio_pages += 1;
+            assert!(left >= area_left + gap, "{folio}: {left} clear of {area_left}");
+            assert!(right <= area_right, "{folio}: {right} inside {area_right}");
+        }
+        if let Some((_, (area_left, _), first)) = card_across(&s, starter) {
+            starter_pages += 1;
+            assert_eq!(first, area_left + gap, "{folio}: the starter card where it stood");
+        }
+    }
+    assert!(dio_pages >= 2 && starter_pages >= 1, "{dio_pages} {starter_pages}");
+}

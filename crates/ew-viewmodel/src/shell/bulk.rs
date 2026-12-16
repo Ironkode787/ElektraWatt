@@ -483,6 +483,7 @@ impl Whole {
             let moved_to = self.moved_to(&card);
             // The node made for the card is the step below: one undo takes both back, named as the move.
             let fold = matches!(card.origin, CardOrigin::Bulk { made: Some((_, at)), .. } if at == rev);
+            let to_new_pages = self.cards_to_new_pages(&card);
             // A delete that takes a card over pages: the pages it leaves that keep the card's title, and the page shown
             // after it when the page shown goes (doc 10 §3.6).
             let card_after = match card.edit.command.parse::<DeleteSelection>() {
@@ -496,6 +497,13 @@ impl Whole {
                 && let Some(p) = &mut self.project
             {
                 p.session.fold_last_step_named_newest();
+            }
+            // The cards a move takes to pages it makes stand clear of the frame with what they draw.
+            if out == Outcome::Done
+                && let Some((made, cards)) = to_new_pages
+                && let Err(message) = self.keep_cards_inside(&made, &cards)
+            {
+                return Outcome::Failed { message };
             }
             if out == Outcome::Done
                 && let Some((retitle, back)) = card_after
