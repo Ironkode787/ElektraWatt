@@ -737,7 +737,7 @@ fn what_follows(
             if w.wires.is_empty() {
                 line(ui, strings::text(key!("part-replace-wires-same")));
             }
-            // A wire that changes is a warning, with its cause (doc 07 §5.11, part 3).
+            // A wire that changes is a warning, with its cause (doc 07 §5.11, part 4).
             for l in &w.wires {
                 follows_line(ui, l, true);
             }

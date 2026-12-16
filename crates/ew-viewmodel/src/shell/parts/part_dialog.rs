@@ -85,7 +85,7 @@ fn follow_lines(layout: &[ew_api::Text], rail: &[ew_api::Text]) -> Vec<super::di
 }
 
 /// The parts list's lines that change as What follows lists them: those removed, added and changed, then that the wire
-/// metres are approximate until Route where ways no longer hold (doc 07 §5.11, part 4).
+/// metres are approximate until Route where ways no longer hold (doc 07 §5.11, part 5).
 fn list_lines(
     bom: &(Vec<ew_api::Text>, Vec<ew_api::Text>, Vec<ew_api::Text>),
     lengths: Option<&ew_api::Text>,

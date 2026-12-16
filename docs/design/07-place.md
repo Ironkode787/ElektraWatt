@@ -334,7 +334,11 @@ and a fourth after the first where a size or a mounting changes:
   stays as it is: a cabinet keeps the sizes it was set with. Change its cabinet… gives it what its part gives now"),
   and Save asks first ([12-placement-pages](12-placement-pages.md) §2.8);
 - **The part:** what is written to My parts, every part by its number, the parts kept in My parts with it (§3.1),
-  and that another project that holds it keeps its copy until it is opened there and says Update;
+  and that another project that holds it keeps its copy until it is opened there and says Update; where the part no
+  longer names under Goes with it an added part that devices carry, that those stay, with how many devices carry it
+  ("Added parts already on devices stay as they are: 3 devices carry AUX-11, which CON-18 no longer names. Replace
+  part… on a device takes one off."), which a Save that does not ask says in its toast and Update library on its
+  card;
 - **On the lists:** the lines of the parts list that change, or that none does.
 
 Its one button, **Save and change -103Q1** ("and change 5 devices"), writes My parts and changes the project in one
@@ -689,7 +693,14 @@ not follow from it ("No rated current given, so Wire sizing cannot use it."), by
 the dialog's foot leads there. The search reads what a part carries and what it is for (§4.3), favourites and
 recently used parts are scopes beside All, In this project and My parts.
 
-**What follows** is said for the row under the cursor, before anything is chosen, in five parts:
+**What follows** is said for the row under the cursor, before anything is chosen. It is one plan of the dialog,
+made anew whenever anything it reads changes (the row, the devices, the offer, the boxes and the rail's choice on the
+right side, the project's revision, the language), and Replace commits that same plan, never one remembered beside a
+fresh one. It **leads** with one sentence that names every kind of thing Replace changes with its count, a clause only
+where it is so ("-190K1 gets RLY-24; 2 added parts are taken off; 3 things move on the layout; 19 wires lose their way
+until Route."), counted from the plan; the lead stays in view above the rest, which scrolls when it is long, so that it
+and Replace are always seen together. Then five parts follow, in the order the change goes, the devices first and the
+lists last:
 
 1. **Whether it can stand there,** in a sentence, and the values that differ, now and then: what it trips at or
    is rated for, its width, how it mounts. Where the new part is drawn otherwise, the device is drawn anew as the new
@@ -713,9 +724,33 @@ recently used parts are scopes beside All, In this project and My parts.
    through it; it goes only with its pin, which the outcome then says.
    **A part of another kind** for a device's own part keeps its reason, and the right side offers **Add it to -Q1
    instead** (the same `part.assign` mode `append`): an auxiliary block is added, never put in the main switch's
-   place by mistake. Each **added part** of the devices that the change does not replace is a row of its own under
-   the lists (part 5).
-2. **On the layout,** for each placement of the devices: that nothing moves ("It stands where -102F1 stands"), or
+   place by mistake. Each **added part** of the devices that the change does not replace is a row of its own directly
+   under it (part 2).
+2. **Added parts:** an added part belongs to its device, not to its part, so Replace asks about each one. Each added
+   part of the devices that the change does not replace has a row with a **Take off** box and a line that says what
+   Apply does with it and why ("AUX-11 stays on -400K1. It was added by hand, and RLY-24 does not name it either:
+   check that it fits."; "AUX-11 is taken off with its NO contact 23-24, which is not drawn. CON-18 names it under
+   Goes with it, RLY-24 does not."). It stays unless the person ticks the box: a person added it, and nothing he made
+   goes without his tick. The box starts ticked, **device by device, by that device's own part replaced:** only where
+   that part names the added part under Goes with it and the new part does not (it was the old part's); the starter
+   parts name no block, so theirs stay. A row groups only the devices for which the same is true (the same added
+   part, named by the same part replaced, or by none), so a selection of -190K2 (CON-18, which names AUX-11) and
+   -190K4 (RLY-24, which does not) given CON-30 has two rows: AUX-11 on -190K2, ticked, and AUX-11 on -190K4, clear,
+   added by hand. Nothing judges whether it fits the new part: the line points at it. A device where a function of
+   the added part is drawn or something is on a pin of it keeps it whatever the box says, and the row says why
+   ("-400K1's NO contact 23-24 is drawn at 104-C3. Delete that symbol first."); where no device can lose it the box is
+   greyed; the Replace itself is never refused for it. **Replace in this project…** groups its devices the same way
+   ("AUX-11 on 3 devices: stays"), a row's box acting for all of them, and says how many lose it where some keep it
+   ("AUX-11 on 3 devices: 2 of 3 taken off.", then why the third keeps it). A ticked box sends the added part in
+   `part.assign`'s `take_off` (`{device, added}` per device, modes `replace` and `replace_everywhere`), which
+   takes it off in the same step as Remove part does: its functions that are neither drawn nor wired go with it, its
+   placements too. A script names a row in `part.search`'s `take_off` by the added part, then after a `/` the part
+   replaced that names it where one does ("AUX-11/CON-18"). A script that names one held by a drawn or wired function
+   in `part.assign` is refused whole ("AUX-11's pins 23-24 are drawn at 104-C3. Delete that symbol first, or leave
+   AUX-11 on -400K1"). The replacement and the removals are one undo step, and the toast names both ("-400K1 has
+   RLY-24 now. AUX-11 is taken off."). The box's reading of what holds an added part is the one Remove part refuses by
+   (`ew_commands::commands::holding`).
+3. **On the layout,** for each placement of the devices: that nothing moves ("It stands where -102F1 stands"), or
    what does. A terminal has no placement of its own: it stands on the plate through its strip, so the placement of
    its strip is its place, and the items on that rail that move when the strip grows are named (Replace in this
    project on a terminal part moves the rail; the take-it-off-the-rail choice below is for a device placed itself).
@@ -751,33 +786,17 @@ recently used parts are scopes beside All, In this project and My parts.
    A part that mounts another way (a part for a
    cut-out where a rail part stood) leaves its place and waits in Unplaced devices, and the line says where it
    goes. On a plate or in a door the part keeps its corner, and an overlap is named with its neighbour before it is
-   made. No Replace leaves a placement that names a part its device no longer has.
-3. **Wires:** the wires whose size or colour changes, counted and named, with the reason ("7 wires behind -102F1
+   made. No Replace leaves a placement that names a part its device no longer has. **What goes is read per
+   placement:** an added part's own placement goes with the added part taken off and is said so ("AUX-W of -102F1
+   leaves its rail with the added part; -102F1 stays where it stands."), a device leaves only where its own placement
+   goes, and what moves up behind a gone placement is said as any move is.
+4. **Wires:** the wires whose size or colour changes, counted and named, with the reason ("7 wires behind -102F1
    become 1 mm² (now 2.5 mm²): they are protected at 10 A, by the project's current table"), and what the
    workshop stock lacks for them; where items move, how many wires' ways no longer hold until Route, in the words of
    EW-LAY-011, read from the same preview the command makes.
-4. **Lists:** the lines of the parts list and of the consumables that go, come or change; the pieces of the new
+5. **Lists:** the lines of the parts list and of the consumables that go, come or change; the pieces of the new
    part that wait to be placed; the accessory choices that are dropped; where ways no longer hold, that the wire
    metres are approximate until Route.
-5. **Added parts:** an added part belongs to its device, not to its part, so Replace asks about each one. Each added
-   part of the devices that the change does not replace is a row with a **Take off** box and a line that says what
-   Apply does with it and why ("AUX-11 stays on -400K1. RLY-24 does not name it: check that it fits."; "AUX-11 is
-   taken off with its NO contact 23-24, which is not drawn. CON-18 names it under Goes with it, RLY-24 does not.").
-   It stays unless the person ticks the box: a person added it, and nothing he made goes without his tick. The box
-   starts ticked only where the part replaced names the added part under Goes with it and the new part does not (it
-   was the old part's); the starter parts name no block, so theirs stay. Nothing judges whether it fits the new
-   part: the line points at it. A device where a function of the added part is drawn or something is on a pin of it
-   keeps it whatever the box says, and the row says why ("-400K1's NO contact 23-24 is drawn at 104-C3. Delete that
-   symbol first."); where no device can lose it the box is greyed; the Replace itself is never refused for it.
-   **Replace in this project…** shows one row per added part over all its devices ("AUX-11 on 3 devices: stays"),
-   its box acting for all of them, and says how many lose it where some keep it ("AUX-11 on 3 devices: 2 of 3 taken
-   off.", then why the third keeps it). A ticked box sends the added part in `part.assign`'s `take_off` (`{device,
-   added}` per device, modes `replace` and `replace_everywhere`), which takes it off in the same step as Remove part
-   does: its functions that are neither drawn nor wired go with it, its placements too. A script that names one held
-   by a drawn or wired function is refused whole ("AUX-11's pins 23-24 are drawn at 104-C3. Delete that symbol
-   first, or leave AUX-11 on -400K1"). The replacement and the removals are one undo step, and the toast names both
-   ("-400K1 has RLY-24 now. AUX-11 is taken off."). The box's reading of what holds an added part is the one Remove
-   part refuses by (`ew_commands::commands::holding`).
 
 **Replace** (Enter; it reads **Choose** for a device that has no part yet) is the one Apply: one undo step for the
 parts, the placements and the neighbours that move, and a toast that says what was done, with Undo. Cancel changes nothing. For a device that had no part and stands on no
