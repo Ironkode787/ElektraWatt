@@ -66,8 +66,8 @@ pub struct ReplaceWords {
     /// The link that adds an offer of another kind to the device instead of replacing its part ("Add it to -Q1
     /// instead", doc 07 §5.11), in the dialog that replaces the part of one device.
     pub add_instead: Option<String>,
-    /// Whether the choice can be made, so that what follows is said; `false` for one the command refuses (a part the
-    /// device has as its own already), which says only why it cannot stand there.
+    /// Whether what follows is said, its lead first (the part in use: that it changes nothing); `false` for a choice the
+    /// command refuses (a part the device has as its own already), which says only why it cannot stand there.
     pub follows: bool,
 }
 
@@ -413,25 +413,6 @@ impl Area<State> {
                 }),
             ));
         }
-        let Some(plan) = session.replace_plan(&c.target, &offer.pick, c.unplace, &c.take_off) else {
-            let said = c.cannot_stand(i)?;
-            return Some((
-                None,
-                Some(ReplaceWords {
-                    lead: None,
-                    stands: (false, said),
-                    values: Vec::new(),
-                    drawing: None,
-                    added: Vec::new(),
-                    layout: Vec::new(),
-                    crowded: false,
-                    wires: Vec::new(),
-                    lists: Vec::new(),
-                    add_instead: None,
-                    follows: false,
-                }),
-            ));
-        };
         let tag = c.tag.clone().unwrap_or_default();
         // Adding (Add part…): what the device keeps and what the part brings, said in the place of whether it stands.
         let added = c
@@ -454,6 +435,37 @@ impl Area<State> {
                     &[&tag],
                 ),
             ),
+        };
+        // The part the devices have now changes nothing: the lead says so, nothing follows, and Replace waits.
+        let nothing = |lead: Option<Lead>, stands: (bool, String)| ReplaceWords {
+            lead,
+            stands,
+            values: Vec::new(),
+            drawing: None,
+            added: Vec::new(),
+            layout: Vec::new(),
+            crowded: false,
+            wires: Vec::new(),
+            lists: Vec::new(),
+            add_instead: None,
+            follows: true,
+        };
+        if let Some(change) = c.already_has(i) {
+            let lead = Lead {
+                change,
+                lines: Vec::new(),
+            };
+            return Some((None, Some(nothing(Some(lead), stands))));
+        }
+        let Some(plan) = session.replace_plan(&c.target, &offer.pick, c.unplace, &c.take_off) else {
+            let said = c.cannot_stand(i)?;
+            return Some((
+                None,
+                Some(ReplaceWords {
+                    follows: false,
+                    ..nothing(None, (false, said))
+                }),
+            ));
         };
         let values: Vec<(String, String, String)> = plan
             .values
@@ -1240,6 +1252,15 @@ impl Area<State> {
     /// adds the part to the device instead of replacing its part ("Add it to -Q1 instead").
     pub(crate) fn act_part_pick(&mut self, p: &Map<String, Value>) -> Outcome {
         let offer = or_return!(self.part_offer_param(p));
+        // The part the devices have now changes nothing: refused in the words Replace is greyed with on its row.
+        if !flag(p, "add")
+            && let Some(said) = (self.part_chooser())
+                .and_then(|c| (c.offers.iter().position(|o| *o == offer)).and_then(|i| c.already_has(i)))
+        {
+            return Outcome::Refused {
+                reason: ew_api::Text::bare(said.as_str()),
+            };
+        }
         // What the right side said: the dialog's plan of the row picked, with the rail's choice and the added parts
         // taken off as their boxes stand, the one Apply commits.
         let planned = (self.part_chooser())

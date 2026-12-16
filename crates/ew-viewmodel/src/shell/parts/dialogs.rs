@@ -408,8 +408,8 @@ fn part_choose_spec(c: &crate::shell::part_chooser::PartChooser) -> DialogSpec {
         // No row is chosen for the person; Choose waits for one.
         choose.disabled = Some(strings::text(key!("reason-part-choose-none")).to_owned());
     } else {
-        // An offer that cannot stand there is greyed with its reason.
-        choose.disabled = c.cursor.and_then(|i| c.cannot_stand(i));
+        // The part in use, and an offer that cannot stand there, are greyed with their reason.
+        choose.disabled = c.cursor.and_then(|i| c.greyed(i));
     }
     DialogSpec {
         secondary: vec![cancel()],

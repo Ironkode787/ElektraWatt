@@ -55,7 +55,8 @@ removing the block leaves its placement for EW-LAY-003 to name.
 parts there are that cannot and shows them on request, greyed under "Cannot stand there", each with its one reason
 ("A part of another kind: a fuse, not a circuit breaker"; "Its clamp 2 takes 0.5 to 1.5 mm²; wire 102.1 is
 2.5 mm²"). A search that finds nothing that fits says so and offers the same. The part in use now stands first,
-greyed, as the measure. No row is chosen for the person: a click or Down chooses one, and Replace and Enter wait
+greyed, as the measure: on its row the lead says that it changes nothing ("-102F1 already has EW-GEN-MCB-1"), and
+Replace waits for another row. No row is chosen for the person: a click or Down chooses one, and Replace and Enter wait
 for it.
 
 **A row shows what tells two candidates apart:** the part number, the maker, the description in the reader's

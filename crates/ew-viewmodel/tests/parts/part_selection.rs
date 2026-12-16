@@ -140,6 +140,35 @@ fn a_cable_is_offered_cable_parts_only() {
     );
 }
 
+/// The part a thing has now changes nothing (doc 07 §5.11): on its row the lead says so, Replace is greyed with it and
+/// a script's pick is refused in its words, for a breaker as for the cabinet -UC1. Before, the lead read "-102F1 gets
+/// EW-GEN-MCB-1", and Replace committed nothing under a toast that said it had.
+#[test]
+fn the_part_in_use_changes_nothing() {
+    let tmp = Tmp::new("part-sel-in-use");
+    let mut s = writable(&tmp);
+    for (tag, part) in [("-102F1", "EW-GEN-MCB-1"), ("-UC1", "EW-GEN-ENC-1")] {
+        select(&mut s, tag);
+        done(&mut s, "part.choose", json!({ "use": 0 }));
+        let row = index_of(&s, part);
+        done(&mut s, "part.search", json!({ "row": row }));
+        let said = format!("{tag} already has {part}");
+        assert_eq!(lines(&s, "lead "), [format!("lead \"{said}\"")], "{tag}");
+        assert_eq!(
+            lines(&s, "button \"Replace\""),
+            [format!("button \"Replace\" disabled: {said}")],
+            "{tag}"
+        );
+        let before = steps(&s);
+        match s.dispatch("part.pick", &json!({})) {
+            Outcome::Refused { reason } => assert_eq!(reason.english(), said, "{tag}"),
+            other => panic!("{tag}: {other:?}"),
+        }
+        assert_eq!(steps(&s), before, "{tag}");
+        done(&mut s, "ui.dismiss", json!({}));
+    }
+}
+
 /// A two-pole switch drawn from its symbol finds a part: with only parts that fit listed, "No part matches" said so
 /// and "Device without part" could not be mended. The starter's two-pole main switch
 /// fits it first, as its own function.

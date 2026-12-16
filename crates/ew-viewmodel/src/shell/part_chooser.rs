@@ -90,6 +90,25 @@ impl PartChooser {
         (!offer.stands).then(|| strings::format(key!("part-replace-cannot"), &[&why]))
     }
 
+    /// "-UC1 already has EW-GEN-ENC-1": offer `i` is the part the devices have now, which changes nothing (doc 07
+    /// §5.11), so that the lead says so and Replace waits for another row; `None` for any other row.
+    pub fn already_has(&self, i: usize) -> Option<String> {
+        let offer = self.offers.get(i).filter(|o| self.is_in_use(o))?;
+        Some(match &self.target {
+            PartTarget::Devices { devices, .. } if devices.len() > 1 => strings::format(
+                key!("part-replace-have"),
+                &[&devices.len().to_string(), &offer.part_number],
+            ),
+            _ => strings::format(key!("part-replace-has"), &[&self.target_text, &offer.part_number]),
+        })
+    }
+
+    /// Why Choose (Replace, Add) is greyed on offer `i`: the part in use now ([`Self::already_has`]), else why it cannot
+    /// stand there ([`Self::cannot_stand`]).
+    pub fn greyed(&self, i: usize) -> Option<String> {
+        self.already_has(i).or_else(|| self.cannot_stand(i))
+    }
+
     /// Whether the dialog adds a part to its devices (Add part…: `part.assign` mode `append`), not one of their own.
     pub fn adds(&self) -> bool {
         matches!(
