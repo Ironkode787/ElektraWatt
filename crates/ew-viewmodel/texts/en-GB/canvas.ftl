@@ -154,7 +154,7 @@ hint-card-no-room = { $p1 }: no room for { $p0 ->
         [one] a new page
        *[other] { $p0 } new pages
     } after { $p2 } in section { $p3 }, so a click draws nothing. Edit section… on the section's row makes its range larger.
-hint-card-own-box-wide =Its own box is wider than this page's drawing area: drawn as { $p0 } boxes of { $p1 }.
+hint-card-own-box-wide = Its own box is wider than this page's drawing area: drawn as { $p0 } boxes of { $p1 }.
 hint-box-outline = Click or { $p0 } at the opposite corner; { $p1 } starts again
 hint-box-dropped = Click or { $p0 } at the first corner; { $p1 } again leaves the tool
 tool-text = Text
