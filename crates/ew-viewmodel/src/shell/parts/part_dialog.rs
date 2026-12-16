@@ -931,6 +931,31 @@ impl Area<State> {
         Outcome::Done
     }
 
+    /// Replace part… on a strip's accessory row by a number its list does not offer: the strip edit's own refusal where
+    /// it has one (a part that says another kind: "RV-CV-2 is a cover, not an end plate.", doc 08 §4).
+    fn accessory_pick_refusal(&self, target: &PartTarget, text: &str) -> Option<Outcome> {
+        let session = &self.project.as_ref()?.session;
+        let edit = match target {
+            PartTarget::AccessoryPart { strip, index } => ew_api::output::StripEdit::AccessoryPart {
+                strip: *strip,
+                index: *index,
+                part: text.to_owned(),
+            },
+            PartTarget::Choice { strip, of } => ew_api::output::StripEdit::Choice {
+                strip: *strip,
+                of: *of,
+                part: Some(text.to_owned()),
+            },
+            _ => return None,
+        };
+        match session.strip_edit(&edit) {
+            Err(e @ ew_api::output::StripEditError::Invalid(_)) => {
+                Some(crate::shell::refusals::strip_refusal(e))
+            }
+            _ => None,
+        }
+    }
+
     /// The offer `index` (1-based), else the offer the part text names, else the active row.
     fn part_offer_param(&self, p: &Map<String, Value>) -> Result<PartOffer, Outcome> {
         let c = self
@@ -957,7 +982,8 @@ impl Area<State> {
                 .collect();
             return match hits.as_slice() {
                 [one] => Ok((*one).clone()),
-                [] => Err(failed(key!("error-part-unknown"), &[text])),
+                [] => Err((self.accessory_pick_refusal(&c.target, text))
+                    .unwrap_or_else(|| failed(key!("error-part-unknown"), &[text]))),
                 many => Err(failed(
                     key!("error-accessory-part-ambiguous"),
                     &[&many

@@ -259,9 +259,13 @@ Accepted on 2026-10-18. The decision text above is unchanged; these entries refi
       §2.5, [terminals](../design/08-terminals.md) §4). A part of kind accessory may say it is an end plate, a
       partition plate, a cover or a marker carrier (`Part.accessory_kind`, the strip accessory's own words), optional,
       appended after the released members and written only when said; on a part of another kind it is not written, and
-      a value read there is kept and ignored. A project of 0.4.0 holds none and reads unchanged: its accessory parts
-      are not said, and Add accessory still offers them. 0.4.0's reader keeps the member in `extra` and offers the
-      part for every accessory kind, as it did.
+      a value read there is kept and ignored. A project saved before (0.4.0, and 0.4.5's first candidate) takes a
+      step on open of decision 10: an accessory part copy that says no kind takes the kind its library item says (the
+      item of the copy's library and item, as Libraries ▸ Update finds it), where a library the program holds has it;
+      its hash follows its item, as after a migration, and nothing else of it changes. The next save that writes an
+      edit writes the change. A copy whose item is not found, or says none, stays not said, and Add accessory offers
+      it under Kind not said. Every reader reads the copy's own member; none asks the library. 0.4.0's reader keeps
+      the member in `extra` and offers the part for every accessory kind, as it did.
 9. **The `min_reader` stamp is the format** (2026-11-23, [ADR-0035](0035-homes-order-texts-shell.md) decision 17;
    in force: the record is accepted, and the owner's ruling of 2026-11-22 that the latest version leads covers
    the item of its plan's list). The

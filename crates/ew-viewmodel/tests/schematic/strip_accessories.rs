@@ -427,8 +427,8 @@ fn replace_part_on_a_bracket_row_says_the_overlap_before_it() {
 
 /// Add accessory's form in the window (doc 16 §5.2): with a cover of his own, Part for a cover offers it first and
 /// takes it; the bridge that says no kind stands under "Kind not said" and is not the default; his end plate and the
-/// starter's are not offered for a cover. With no partition plate in Parts, Part has no default and says where to
-/// make one, and OK without a choice is refused in the same words, nothing added.
+/// starter's are not offered for a cover. With no partition plate in Parts, Part has no default and points to the
+/// parts under Kind not said, and OK without a choice is refused asking for a part, nothing added.
 #[test]
 fn add_accessorys_form_offers_the_kind_first_and_says_when_there_is_none() {
     let tmp = Tmp::new("strip-acc-form-kind");
@@ -481,12 +481,54 @@ fn add_accessorys_form_offers_the_kind_first_and_says_when_there_is_none() {
         part.options.iter().any(|(v, _)| *v == bridge.0),
         "the bridge is still offered"
     );
-    let none = "No partition plate is in Parts yet. Make one in Parts (kind Accessory, accessory kind Partition plate), \
-                or choose a part.";
+    // Parts holds the bridge, which says no kind: the line never denies it.
+    let none = "No part in Parts says it is a partition plate. Choose one under Kind not said, or set its Accessory \
+                kind in Parts.";
     assert_eq!(s.form_note(&f, "part").as_deref(), Some(none));
     let n = steps(&s);
     let out = s.submit_form();
-    assert!(format!("{out:?}").contains(none), "{out:?}");
+    assert!(
+        format!("{out:?}").contains("No part in Parts says it is a partition plate. Name a part"),
+        "{out:?}"
+    );
     assert_eq!(steps(&s), n, "nothing added");
+    s.shutdown();
+}
+
+/// Replace part… on an end plate row by the number of a cover of his own, which its list does not offer: refused in
+/// the words of the chooser's rule, nothing changed.
+#[test]
+fn replace_part_by_the_number_of_another_kind_is_refused() {
+    let tmp = Tmp::new("strip-acc-other-kind");
+    let mut s = sample(&tmp);
+    done(&mut s, "parts.open", json!({"part": "EW-GEN-EP-1"}));
+    done(&mut s, "parts.own", json!({}));
+    for (field, value) in [
+        ("manufacturer", "Example"),
+        ("part_number", "RV-CV-2"),
+        ("accessory_kind", "cover"),
+    ] {
+        done(&mut s, "parts.field", json!({"field": field, "value": value}));
+    }
+    done(&mut s, "parts.save", json!({}));
+    done(&mut s, "parts.back", json!({}));
+    done(&mut s, "strip.edit", json!({"strip": "-X1021"}));
+    done(
+        &mut s,
+        "strip.add_accessory",
+        json!({"kind": "end_plate", "part": "EW-GEN-EP-1", "after": "3"}),
+    );
+    let row = strip_row(&s, "Pos", "3.1");
+    strip_at(&mut s, &row);
+    done(&mut s, "part.choose", json!({"target": "accessory_part"}));
+    let n = steps(&s);
+    match s.dispatch("part.pick", &json!({"part": "RV-CV-2"})) {
+        ew_viewmodel::shell::Outcome::Failed { message } => {
+            assert!(message.contains("RV-CV-2 is a cover, not an end plate."), "{message}")
+        }
+        other => panic!("refused: {other:?}"),
+    }
+    assert_eq!(steps(&s), n, "nothing changed");
+    assert_eq!(part_at(&s, "3.1"), "EW-GEN-EP-1");
     s.shutdown();
 }

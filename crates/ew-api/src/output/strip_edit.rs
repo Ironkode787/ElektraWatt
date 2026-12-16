@@ -214,16 +214,63 @@ pub(crate) fn said_as(part: &Part, word: &str) -> Option<bool> {
     }
 }
 
-/// Why Add accessory of kind `word` takes no part by itself: no part in Parts says it is that kind, and where to make
-/// one (doc 08 §4). The form says it under its Part; `strip.add_accessory` without a part is refused with it.
-pub fn accessory_none_text(word: &str) -> crate::Text {
-    match kind_of(word) {
-        AccessoryKind::EndPlate => text!("refusal-accessory-none-end-plate"),
-        AccessoryKind::Partition => text!("refusal-accessory-none-partition"),
-        AccessoryKind::Cover => text!("refusal-accessory-none-cover"),
-        AccessoryKind::Marker => text!("refusal-accessory-none-marker"),
+/// Why Add accessory of kind `word` takes no part by itself: no part in Parts says it is that kind (doc 08 §4). The
+/// form says it under its Part (`form`), `strip.add_accessory` without a part is refused with it. Where accessory
+/// parts that say no kind are in Parts (`unsaid`) it never denies them: the form points to them under Kind not said,
+/// the command asks for a part by name; either says where a kind is set. Else it says where to make one.
+pub fn accessory_none_text(word: &str, unsaid: bool, form: bool) -> crate::Text {
+    use AccessoryKind as K;
+    match (kind_of(word), unsaid, form) {
+        (K::EndPlate, false, _) => text!("refusal-accessory-none-end-plate"),
+        (K::Partition, false, _) => text!("refusal-accessory-none-partition"),
+        (K::Cover, false, _) => text!("refusal-accessory-none-cover"),
+        (K::Marker, false, _) => text!("refusal-accessory-none-marker"),
+        (K::EndPlate, true, true) => text!("note-accessory-unsaid-end-plate"),
+        (K::Partition, true, true) => text!("note-accessory-unsaid-partition"),
+        (K::Cover, true, true) => text!("note-accessory-unsaid-cover"),
+        (K::Marker, true, true) => text!("note-accessory-unsaid-marker"),
+        (K::EndPlate, true, false) => text!("refusal-accessory-unsaid-end-plate"),
+        (K::Partition, true, false) => text!("refusal-accessory-unsaid-partition"),
+        (K::Cover, true, false) => text!("refusal-accessory-unsaid-cover"),
+        (K::Marker, true, false) => text!("refusal-accessory-unsaid-marker"),
         // Add accessory refuses these before it looks for a part.
-        AccessoryKind::EndClamp | AccessoryKind::Unknown(_) => text!("reason-no-accessory-part"),
+        (K::EndClamp | K::Unknown(_), ..) => text!("reason-no-accessory-part"),
+    }
+}
+
+/// A strip accessory's kind in a sentence, with its article ("a cover"); `None` for one Add accessory does not take.
+fn kind_in_sentence(kind: &AccessoryKind) -> Option<crate::Text> {
+    match kind {
+        AccessoryKind::EndPlate => Some(text!("accessory-kind-a-end-plate")),
+        AccessoryKind::Partition => Some(text!("accessory-kind-a-partition")),
+        AccessoryKind::Cover => Some(text!("accessory-kind-a-cover")),
+        AccessoryKind::Marker => Some(text!("accessory-kind-a-marker")),
+        AccessoryKind::EndClamp | AccessoryKind::Unknown(_) => None,
+    }
+}
+
+/// A part named outright for a strip accessory of kind `word` (Add accessory's part, an accessory row's Part cell,
+/// Replace part… by number): refused when it says another kind ("RV-CV-2 is a cover, not an end plate."), the rule
+/// of the chooser ([`said_as`]); a part that says no kind is taken, and one the project does not hold yet (a
+/// catalogue part the part dialog offered for the kind) is not asked.
+fn named_for(q: &Q, copy: &str, word: &str) -> Result<(), StripEditError> {
+    let Some(part) = (Uuid::parse_str(copy).ok()).and_then(|u| q.parts().get(Id::from_uuid(u))) else {
+        return Ok(());
+    };
+    if part.item.kind != PartKind::Accessory || said_as(&part.item, word).is_some() {
+        return Ok(());
+    }
+    match (
+        part.item.accessory_kind.as_ref().and_then(kind_in_sentence),
+        kind_in_sentence(&kind_of(word)),
+    ) {
+        (Some(says), Some(wanted)) => Err(StripEditError::Invalid(text!(
+            "refusal-accessory-other-kind",
+            part.item.part_number.as_str(),
+            says,
+            wanted
+        ))),
+        _ => Ok(()),
     }
 }
 
@@ -468,6 +515,7 @@ impl Session {
                         return Err(StripEditError::Invalid(text!("refusal-strip-accessory-part")));
                     }
                     let copy = resolve(&cx, part, accessory_part_kinds(&kind))?;
+                    named_for(&q, &copy, &kind)?;
                     entry["part"] = json!({ "copy": copy });
                 }
                 StripEdit::AddAccessory {
@@ -489,12 +537,22 @@ impl Session {
                     }
                     let kinds = accessory_part_kinds(kind);
                     let copy = match part {
-                        Some(text) => resolve(&cx, text, kinds)?,
+                        Some(text) => {
+                            let copy = resolve(&cx, text, kinds)?;
+                            named_for(&q, &copy, kind)?;
+                            copy
+                        }
                         // The first part that says it is that kind; none: no part is taken by itself.
-                        None => match self.accessory_part_choices(kind).into_iter().find(|c| c.said) {
-                            Some(c) => c.value.trim_start_matches("id:").to_owned(),
-                            None => return Err(StripEditError::Invalid(accessory_none_text(kind))),
-                        },
+                        None => {
+                            let choices = self.accessory_part_choices(kind);
+                            match choices.iter().find(|c| c.said) {
+                                Some(c) => c.value.trim_start_matches("id:").to_owned(),
+                                None => {
+                                    let text = accessory_none_text(kind, !choices.is_empty(), false);
+                                    return Err(StripEditError::Invalid(text));
+                                }
+                            }
+                        }
                     };
                     let list = accessories_of(&q, &mut work, *strip)?;
                     let at = list
@@ -531,7 +589,15 @@ impl Session {
                             .get(Id::from_uuid(*of))
                             .map(|c| crate::part_offers::kind_word(&c.item.kind))
                             .unwrap_or_default();
-                        entry["part"] = json!({ "copy": resolve(&cx, text, &[kind.as_str()])? });
+                        let copy = resolve(&cx, text, &[kind.as_str()])?;
+                        // The kind the row's part says is the row's kind.
+                        let said = (q.parts().get(Id::from_uuid(*of)))
+                            .and_then(|c| c.item.accessory_kind.clone())
+                            .and_then(|k| ACCESSORY_KINDS.iter().find(|w| kind_of(w) == k));
+                        if let Some(word) = said {
+                            named_for(&q, &copy, word)?;
+                        }
+                        entry["part"] = json!({ "copy": copy });
                     }
                     list.push(entry);
                     work.member(*strip, "accessory_choices", Value::Array(list));

@@ -841,6 +841,44 @@ pub struct TerminalSides {
     pub side_2: u16,
 }
 
+/// A session's libraries, opened at their first use, with the error that made them fall back to the starter.
+type OpenedLibraries = std::sync::OnceLock<(library::Registry, Option<library::LibraryError>)>;
+
+/// The libraries of `tiers` opened, else the compiled-in starter with the reason (NFR-REL-11).
+fn open_libraries(
+    tiers: Option<&library::LibraryTiers>,
+) -> (library::Registry, Option<library::LibraryError>) {
+    match tiers {
+        None => (library::Registry::starter_only(), None),
+        Some(tiers) => match library::Registry::open(tiers) {
+            Ok(r) => (r, None),
+            Err(e) => (library::Registry::starter_only(), Some(e)),
+        },
+    }
+}
+
+/// The accessory kind the library part `(library, item)` says, at any version, as Libraries ▸ Update finds the item
+/// behind a copy: what the step on open gives a copy that says none (`ew_commands::normalise::steps_on_open`). The
+/// libraries open here at the first copy that asks, and the session then keeps them.
+fn item_accessory_kind(
+    libraries: &OpenedLibraries,
+    tiers: Option<&library::LibraryTiers>,
+    library: ew_ids::Uuid,
+    item: ew_ids::Uuid,
+) -> Option<ew_schema::AccessoryKind> {
+    let reg = &libraries.get_or_init(|| open_libraries(tiers)).0;
+    let found = reg.resolve(&ew_schema::LibRef {
+        library: ew_ids::Id::from_uuid(library),
+        item: ew_ids::Id::from_uuid(item),
+        version_req: "*".to_owned(),
+        extra: ew_schema::Extra::new(),
+    });
+    match found {
+        Ok(LibDocument::Part(p)) if p.item.kind == ew_schema::PartKind::Accessory => p.item.accessory_kind,
+        _ => None,
+    }
+}
+
 /// One open project: the facade every front-end (GUI, `ew` CLI, scripts, MCP) talks to.
 ///
 /// # Threads
@@ -870,7 +908,7 @@ pub struct Session {
     /// The tiers of [`SessionOptions::libraries`], opened at the first [`Session::libraries`].
     library_tiers: Option<library::LibraryTiers>,
     /// The opened libraries, with the error that made [`Session::libraries`] fall back to the starter.
-    libraries: std::sync::OnceLock<(library::Registry, Option<library::LibraryError>)>,
+    libraries: OpenedLibraries,
     /// The release's housekeeping trouble not yet taken by the front-end ([`Session::take_release_troubles`]).
     release_troubles: std::cell::RefCell<Vec<release_run::ReleaseTrouble>>,
     /// The date a save with changes writes as the edited date ([`Session::set_today`]).
@@ -894,7 +932,18 @@ impl Session {
 
     /// [`Session::new`], with the keys of the records the steps on open changed.
     fn numbered(model: Model, options: SessionOptions) -> (Session, Vec<ew_model::AnyKey>) {
-        let (model, numbered) = ew_commands::normalise::steps_on_open(model);
+        Session::numbered_over(model, options, std::sync::OnceLock::new())
+    }
+
+    /// [`Session::numbered`] with the libraries `libraries` opened already, or still to open.
+    fn numbered_over(
+        model: Model,
+        options: SessionOptions,
+        libraries: OpenedLibraries,
+    ) -> (Session, Vec<ew_model::AnyKey>) {
+        let (model, numbered) = ew_commands::normalise::steps_on_open(model, &|library, item| {
+            item_accessory_kind(&libraries, options.libraries.as_ref(), library, item)
+        });
         // `Gui`, `Cli { .. }` give `gui`, `cli`: the variant name, for the journal's `origin`.
         let origin = format!("{:?}", options.origin)
             .chars()
@@ -917,7 +966,7 @@ impl Session {
             ids: ids.clone(),
             today: None,
             library_tiers: options.libraries,
-            libraries: std::sync::OnceLock::new(),
+            libraries,
             release_troubles: std::cell::RefCell::new(Vec::new()),
             submit_origin: options.origin.clone(),
             reports,
@@ -1073,13 +1122,8 @@ impl Session {
     }
 
     fn opened_libraries(&self) -> &(library::Registry, Option<library::LibraryError>) {
-        self.libraries.get_or_init(|| match &self.library_tiers {
-            None => (library::Registry::starter_only(), None),
-            Some(tiers) => match library::Registry::open(tiers) {
-                Ok(r) => (r, None),
-                Err(e) => (library::Registry::starter_only(), Some(e)),
-            },
-        })
+        self.libraries
+            .get_or_init(|| open_libraries(self.library_tiers.as_ref()))
     }
 
     /// The part search over [`Session::libraries`], with `held` filled from the project's part copies
@@ -1563,7 +1607,10 @@ impl Session {
         let (mut store, model, report) = (opened.store, opened.model, opened.report);
         // A project of an earlier version takes the steps on open before a crashed session's journal replays onto it:
         // that session stepped it so, and its edits carry those numbers (doc 08 §5.7, doc 12 §2.3).
-        let (mut model, mut numbered) = ew_commands::normalise::steps_on_open(model);
+        let libraries = std::sync::OnceLock::new();
+        let (mut model, mut numbered) = ew_commands::normalise::steps_on_open(model, &|library, item| {
+            item_accessory_kind(&libraries, options.libraries.as_ref(), library, item)
+        });
         let mut unsaved = BTreeSet::new();
         let mut recovered = false;
         let mut refusal = None;
@@ -1583,7 +1630,7 @@ impl Session {
                 },
             }
         }
-        let (mut session, more) = Session::numbered(model, options);
+        let (mut session, more) = Session::numbered_over(model, options, libraries);
         numbered.extend(more);
         let dropped = dropped_copies(&session.query(), &report);
         session.persistence = Some(Persistence {

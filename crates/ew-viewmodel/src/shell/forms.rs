@@ -922,8 +922,9 @@ pub(in crate::shell) fn accessory_part_heading(
     (first_unsaid.value == choice).then(|| strings::text(key!("form-accessory-kind-not-said")).to_owned())
 }
 
-/// The line under Add accessory's Part where no part says it is the kind chosen: that none does and where to make one
-/// (`ew_api::output::accessory_none_text`, the words `strip.add_accessory` without a part is refused with).
+/// The line under Add accessory's Part where no part says it is the kind chosen (`ew_api::output::accessory_none_text`):
+/// where accessory parts that say no kind are offered, to choose one under Kind not said or set its kind; else where to
+/// make one, the words `strip.add_accessory` without a part is refused with.
 pub(in crate::shell) fn accessory_part_note(
     session: &ew_api::Session,
     form: &FormDialog,
@@ -933,8 +934,14 @@ pub(in crate::shell) fn accessory_part_note(
         return None;
     }
     let kind = form_kind(form);
-    (!session.accessory_part_choices(kind).iter().any(|c| c.said))
-        .then(|| strings::render(&ew_api::output::accessory_none_text(kind)))
+    let choices = session.accessory_part_choices(kind);
+    (!choices.iter().any(|c| c.said)).then(|| {
+        strings::render(&ew_api::output::accessory_none_text(
+            kind,
+            !choices.is_empty(),
+            true,
+        ))
+    })
 }
 
 #[cfg(test)]

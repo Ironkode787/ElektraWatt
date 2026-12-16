@@ -1374,7 +1374,7 @@ impl Session {
                 if t.is_empty() || crate::output::ACCESSORY_KINDS.contains(&t) {
                     Ok(())
                 } else {
-                    Err(message(field, key!("error-part-accessory-kind"), &[t]))
+                    Err(message(field, key!("error-part-accessory-kind-word"), &[t]))
                 }
             }
             "category" => {

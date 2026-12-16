@@ -400,8 +400,8 @@ fn bracket_part(s: &Session, strip: ew_ids::Uuid) -> Option<String> {
 }
 
 /// Without a text Add accessory takes the first part that says it is the kind (the sample holds the starter's end
-/// plates, which say so); where none says it (a new project's strip), it is refused in words that say where to make
-/// one. An end bracket is refused in words, in en-GB and nl-NL.
+/// plates, which say so); where none says it (a new project's strip), it is refused in words that ask for a part or a
+/// kind set in Parts. An end bracket is refused in words, in en-GB and nl-NL.
 #[test]
 fn add_accessory_takes_the_first_of_the_kind_or_refuses() {
     let mut fresh = common::new_project(7);
@@ -418,9 +418,10 @@ fn add_accessory_takes_the_first_of_the_kind_or_refuses() {
     let StripEditError::Invalid(text) = err else {
         panic!("refused in words: {err:?}")
     };
+    // A new project holds the starter's stock, accessory parts that say no kind: the refusal never denies them.
     assert_eq!(
         text.english(),
-        "No end plate is in Parts yet. Make one in Parts (kind Accessory, accessory kind End plate), or choose a part."
+        "No part in Parts says it is an end plate. Name a part, or set a part's Accessory kind in Parts."
     );
     let s = common::sample();
     let x = strip(&s, "-X1021");

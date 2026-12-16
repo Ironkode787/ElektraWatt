@@ -11,7 +11,10 @@
 //!   device's uses, and each placement keeps the use it realised by the steps the project was saved with, taking that
 //!   use's number;
 //! - a legend list holds no first folio and no section: its pages follow its layout page (doc 09 §2.2);
-//! - the project settings hold no `wire_default`, which no version wrote.
+//! - the project settings hold no `wire_default`, which no version wrote;
+//! - an accessory part copy that says no accessory kind takes the kind its library item says, where a library the
+//!   program holds has that item (doc 07 §2.5): a copy saved before the member existed. Its hash follows its item, as
+//!   after a migration; nothing else of it changes, and every reader then reads the copy's own member.
 //!
 //! Each step is a batch of its own, judged as the file was when it loaded ([`Model::apply_history`]: the structural
 //! invariants of a loaded file, which it passed): a step changes numbers, a placement's number and members nothing
@@ -22,20 +25,33 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use ew_derive::Q;
-use ew_ids::Id;
+use ew_ids::{Id, Uuid};
 use ew_model::{AnyKey, AnyRow, Model, Op};
-use ew_schema::{Device, Placement, ReportBlock};
+use ew_schema::{
+    AccessoryKind, Device, LibCopy, LibDocument, Part, PartKind, Placement, ReportBlock, Sha256,
+};
 
 use super::part_numbers::numbered_uses;
 
 /// The member of the project settings no version wrote, which a reader dropped on open (FT-2529).
 const WIRE_DEFAULT: &str = "wire_default";
 
-/// The steps on open of a project of an earlier version (see the module), on the model itself. Returns the model and
-/// the keys the steps changed, which the next save writes.
-pub fn steps_on_open(model: Model) -> (Model, Vec<AnyKey>) {
+/// The steps on open of a project of an earlier version (see the module), on the model itself. `item_kind` is the
+/// accessory kind the library item `(library, item)` says, where a library the program holds has it. Returns the model
+/// and the keys the steps changed, which the next save writes.
+pub fn steps_on_open(
+    model: Model,
+    item_kind: &dyn Fn(Uuid, Uuid) -> Option<AccessoryKind>,
+) -> (Model, Vec<AnyKey>) {
     let (mut model, mut keys) = super::number_on_open(model);
-    for step in [part_use_ops, legend_list_ops, wire_default_ops] {
+    let accessory_kinds = |q: &Q| accessory_kind_ops(q, item_kind);
+    let steps: [&dyn Fn(&Q) -> Vec<Op>; 4] = [
+        &part_use_ops,
+        &legend_list_ops,
+        &wire_default_ops,
+        &accessory_kinds,
+    ];
+    for step in steps {
         let ops = step(&Q::new(&model));
         if ops.is_empty() {
             continue;
@@ -58,6 +74,32 @@ fn legend_list_ops(q: &Q) -> Vec<Op> {
             after.section = None;
             ops.push(Op::update(AnyRow::of(ReportBlock::clone(b)), AnyRow::of(after)));
         }
+    }
+    ops
+}
+
+/// The ops that give each accessory part copy that says no accessory kind the kind its library item says
+/// (`item_kind` of its library and item, as Libraries ▸ Update finds the item behind a copy): a copy saved before
+/// `Part.accessory_kind` existed. Its `sha256` becomes the hash of its item, as after a migration (doc 05 §10.2); a
+/// copy that says a kind, a part of another kind and a copy whose item is not found or says none are left as they are.
+fn accessory_kind_ops(q: &Q, item_kind: &dyn Fn(Uuid, Uuid) -> Option<AccessoryKind>) -> Vec<Op> {
+    let mut ops = Vec::new();
+    for (_, copy) in q.parts().iter() {
+        if copy.item.kind != PartKind::Accessory || copy.item.accessory_kind.is_some() {
+            continue;
+        }
+        let Some(kind) = item_kind(copy.library_id.as_uuid(), copy.item_id.as_uuid()) else {
+            continue;
+        };
+        let mut after = LibCopy::<Part>::clone(copy);
+        after.item.accessory_kind = Some(kind);
+        if let Some(hash) = ew_format::library_copy_hash(&LibDocument::Part(after.clone())) {
+            after.sha256 = Sha256(hash);
+        }
+        ops.push(Op::update(
+            AnyRow::of(LibCopy::<Part>::clone(copy)),
+            AnyRow::of(after),
+        ));
     }
     ops
 }

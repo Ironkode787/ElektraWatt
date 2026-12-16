@@ -213,9 +213,9 @@ fn an_older_hand_added_bracket_decides_the_part_and_has_no_row() {
     assert_eq!(shown, 2, "{rows:?}");
 }
 
-/// Rule 3: each of the four pieces added after terminal 3 of -X1021 stands after it (Pos 3.1), makes the strip as
-/// much longer as the piece is wide, so -X1031 right after it on the test rail is pushed by that much, and is counted
-/// once more in the parts list, the assembly list and the legend.
+/// Rule 3: each of the four pieces added after terminal 3 of -X1021 (a part of one's own that says it is that kind)
+/// stands after it (Pos 3.1), makes the strip as much longer as the piece is wide, so -X1031 right after it on the
+/// test rail is pushed by that much, and is counted once more in the parts list, the assembly list and the legend.
 #[test]
 fn each_piece_added_after_terminal_3_stands_there_widens_the_strip_and_counts_once() {
     let mut widths = Vec::new();
@@ -227,7 +227,7 @@ fn each_piece_added_after_terminal_3_stands_there_widens_the_strip_and_counts_on
     ] {
         let (mut s, _) = common::strips_on_a_test_rail();
         let x = strip(&s, "-X1021");
-        let plate = copy_numbered(&s, "EW-GEN-EP-1");
+        let plate = own_accessory(&mut s, &format!("OWN-{kind}"), kind);
         let next = |s: &Session| {
             let q = s.query();
             let p = common::placement_of(s, "-X1031");
@@ -330,8 +330,8 @@ fn an_own_end_bracket_of_8_mm_draws_8_mm_on_the_layout() {
     assert_eq!(drawn(&s), vec![mm(8); before.len()]);
 }
 
-/// Makes an accessory part of one's own in the project (Parts › End bracket or accessory), numbered `number`, saying
-/// it is the strip accessory `kind` (empty: not said); its copy.
+/// Makes an accessory part of one's own in the project (Parts › End bracket or accessory), numbered `number`, 2.2 mm
+/// wide as an end plate, saying it is the strip accessory `kind` (empty: not said); its copy.
 fn own_accessory(s: &mut Session, number: &str, kind: &str) -> Uuid {
     let mut d = s
         .start_sheet(ew_api::parts::start_named("accessory").expect("a start"))
@@ -342,6 +342,7 @@ fn own_accessory(s: &mut Session, number: &str, kind: &str) -> Uuid {
         ("manufacturer", "Example"),
         ("part_number", number),
         ("accessory_kind", kind),
+        ("mech.width", "2.2"),
     ] {
         s.set_draft_field(&mut d, f, v).expect(f);
     }
@@ -430,8 +431,8 @@ fn add_accessory_offers_the_kind_own_first_then_the_starter_then_the_unsaid() {
 }
 
 /// With no part that says it is a partition plate, Add accessory has no default: `strip.add_accessory` without a part
-/// is refused in words (en-GB and nl-NL), the form says the same under its Part, and the accessory part that says no
-/// kind is offered under Kind not said; choosing it takes it and writes no kind into it.
+/// is refused in words that never deny the accessory parts Parts holds (en-GB and nl-NL), and the accessory part that
+/// says no kind is offered under Kind not said; choosing it takes it and writes no kind into it.
 #[test]
 fn add_accessory_with_no_part_of_the_kind_asks_for_one() {
     let mut s = common::sample();
@@ -453,19 +454,146 @@ fn add_accessory_with_no_part_of_the_kind_asks_for_one() {
     };
     assert_eq!(
         text.english(),
-        "No partition plate is in Parts yet. Make one in Parts (kind Accessory, accessory kind Partition plate), or \
-         choose a part."
+        "No part in Parts says it is a partition plate. Name a part, or set a part's Accessory kind in Parts."
     );
     assert_eq!(
         ew_api::catalogue().text_or_english(&text, "nl-NL"),
-        "Er staat nog geen scheidingsplaat in Artikelen. Maak er een in Artikelen (soort Toebehoren, soort toebehoren \
-         Scheidingsplaat), of kies een artikel."
+        "Geen artikel in Artikelen zegt dat het een scheidingsplaat is. Noem een artikel, of stel de Soort toebehoren \
+         van een artikel in bij Artikelen."
     );
-    assert_eq!(ew_api::output::accessory_none_text("partition"), text);
+    assert_eq!(ew_api::output::accessory_none_text("partition", true, false), text);
     let cmd = s
         .strip_edit(&add(Some(format!("id:{unsaid}"))))
         .expect("the unsaid part is chosen");
     run_cmd(&mut s, &cmd.name, cmd.params.clone());
     assert_eq!(counts(&s, unsaid).0, 1.0);
     assert_eq!(said_kind(&s, unsaid), None);
+}
+
+/// The library document `doc` edited by `edit` as JSON, with the hash of its item as edited.
+fn edited(doc: &ew_schema::LibDocument, edit: impl FnOnce(&mut serde_json::Value)) -> ew_schema::LibDocument {
+    let mut v = serde_json::to_value(doc).expect("JSON");
+    edit(&mut v);
+    let parsed = ew_schema::LibDocument::from_value(v.clone()).expect("a part document");
+    let hash = ew_format::library_copy_hash(&parsed).expect("a hash");
+    v["sha256"] = json!(ew_schema::Sha256(hash).to_string());
+    ew_schema::LibDocument::from_value(v).expect("a part document")
+}
+
+/// The sample's records as 0.4.5's first candidate saved them, before `Part.accessory_kind`: its copy of the starter's
+/// end plate EW-GEN-EP-1 at 0.1.1 says no kind; with it a copy OLD-EP-9 of an end plate of the starter parts' library
+/// whose item no library holds. The project record, the records, the copies, and the two copies' IDs.
+fn saved_before_the_member() -> (
+    ew_schema::Project,
+    Vec<ew_schema::Record>,
+    Vec<ew_schema::LibDocument>,
+    (Uuid, Uuid),
+) {
+    let (project, records, mut lib) = common::sample_records();
+    let at = (lib.iter())
+        .position(|d| matches!(d, ew_schema::LibDocument::Part(c) if c.item.part_number.as_str() == "EW-GEN-EP-1"))
+        .expect("the sample holds the end plate");
+    lib[at] = edited(&lib[at], |v| {
+        v.as_object_mut().expect("an object").remove("accessory_kind");
+        v["version"] = json!("0.1.1");
+    });
+    let ew_schema::LibDocument::Part(plate) = &lib[at] else {
+        panic!("a part")
+    };
+    let library = plate.library_id.as_uuid();
+    let item = Uuid::from_u128(0x5e47_0000_0000_4000_8000_0000_0000_0e09);
+    let copy: Id<ew_schema::Part> = ew_ids::v5::lib_copy_id(library, item);
+    let unknown = edited(&lib[at], |v| {
+        v["id"] = json!(copy.to_string());
+        v["item_id"] = json!(item.to_string());
+        v["part_number"] = json!("OLD-EP-9");
+        v["meta"]["key"] = json!("OLD-EP-9");
+    });
+    let ids = (plate.id.as_uuid(), copy.as_uuid());
+    lib.push(unknown);
+    (project, records, lib, ids)
+}
+
+/// A project saved before `Part.accessory_kind` opens (the step on open): its copy of the starter's end plate takes
+/// the kind its library item says, its hash following its item, and Add accessory of an end plate takes it by itself as
+/// 0.4.5's first candidate did, the form's first; the copy whose item no library holds stays unsaid, offered under Kind
+/// not said. What the step changes is that copy alone, which the next save writes; a second open changes nothing.
+#[test]
+fn a_project_saved_before_the_member_gives_its_starter_end_plate_its_kind() {
+    let (project, records, lib, (plate, unknown)) = saved_before_the_member();
+    let before = ew_model::Model::from_records(project.clone(), records.clone(), lib.clone()).expect("the records");
+    let s = common::session_of(project, records, lib);
+    let item_kind = |library: Uuid, item: Uuid| match s.libraries().resolve(&ew_schema::LibRef {
+        library: Id::from_uuid(library),
+        item: Id::from_uuid(item),
+        version_req: "*".to_owned(),
+        extra: ew_schema::Extra::new(),
+    }) {
+        Ok(ew_schema::LibDocument::Part(p)) => p.item.accessory_kind,
+        _ => None,
+    };
+    let keys = ew_commands::normalise::steps_on_open(before, &item_kind).1;
+    let named: Vec<bool> = (keys.iter())
+        .map(|k| format!("{k:?}").contains(&plate.to_string()))
+        .collect();
+    assert_eq!(named, [true], "the end plate's copy alone: {keys:?}");
+    assert_eq!(said_kind(&s, plate), Some(ew_schema::AccessoryKind::EndPlate));
+    assert_eq!(said_kind(&s, unknown), None, "no library holds its item");
+    let q = s.query();
+    let copy = q.parts().get(Id::from_uuid(plate)).expect("held");
+    assert_eq!(copy.version.as_str(), "0.1.1", "nothing else of it changes");
+    let doc = ew_schema::LibDocument::Part((**copy).clone());
+    assert_eq!(ew_format::library_copy_hash(&doc).map(ew_schema::Sha256), Some(copy.sha256.clone()));
+    let choices = s.accessory_part_choices("end_plate");
+    assert_eq!(choices.first().map(|c| (c.value.clone(), c.said)), Some((format!("id:{plate}"), true)));
+    assert!(choices.iter().any(|c| c.value == format!("id:{unknown}") && !c.said), "{choices:?}");
+    let x = strip(&s, "-X1021");
+    let cmd = s
+        .strip_edit(&StripEdit::AddAccessory {
+            strip: x,
+            after_seq: 3,
+            kind: "end_plate".into(),
+            part: None,
+        })
+        .expect("a default");
+    assert_eq!(cmd.params["value"][0]["part"]["copy"], json!(plate));
+    let again = ew_commands::normalise::steps_on_open(s.world().model.clone(), &item_kind).1;
+    assert!(again.is_empty(), "a second open changes nothing: {again:?}");
+}
+
+/// A part named outright for an accessory that says another kind is refused, the chooser's rule (en-GB and nl-NL): a
+/// cover named for an end plate by `strip.add_accessory`, and typed into an end plate row's Part cell; a part that says
+/// no kind named outright is taken.
+#[test]
+fn a_named_part_that_says_another_kind_is_refused() {
+    let mut s = common::sample();
+    own_accessory(&mut s, "RV-CV-2", "cover");
+    let unsaid = own_accessory(&mut s, "OWN-ACC-1", "");
+    let x = strip(&s, "-X1021");
+    let add = |part: &str| StripEdit::AddAccessory {
+        strip: x,
+        after_seq: 3,
+        kind: "end_plate".into(),
+        part: Some(part.to_owned()),
+    };
+    let refused = |e: Result<ew_api::AnyCommand, ew_api::output::StripEditError>| match e {
+        Err(ew_api::output::StripEditError::Invalid(text)) => text,
+        other => panic!("refused in words: {other:?}"),
+    };
+    let text = refused(s.strip_edit(&add("RV-CV-2")));
+    assert_eq!(text.english(), "RV-CV-2 is a cover, not an end plate.");
+    assert_eq!(
+        ew_api::catalogue().text_or_english(&text, "nl-NL"),
+        "RV-CV-2 is een afdekking, niet een eindplaat."
+    );
+    let cmd = s.strip_edit(&add("OWN-ACC-1")).expect("an unsaid part is taken");
+    assert_eq!(cmd.params["value"][0]["part"]["copy"], json!(unsaid));
+    let cmd = s.strip_edit(&add("EW-GEN-EP-1")).expect("an end plate");
+    run_cmd(&mut s, &cmd.name, cmd.params.clone());
+    let cell = s.strip_edit(&StripEdit::AccessoryPart {
+        strip: x,
+        index: 0,
+        part: "RV-CV-2".to_owned(),
+    });
+    assert_eq!(refused(cell).english(), "RV-CV-2 is a cover, not an end plate.");
 }

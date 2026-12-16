@@ -163,9 +163,14 @@ only; a strip of one-level terminals shows none ([08](08-terminals.md) §6.3).
   Marker carrier; never an end bracket, which is refused in words), **Part** (the accessory parts that say that kind,
   `Part.accessory_kind`, the person's own before the starter's; then under a line "Kind not said" the accessory parts
   that say none, so a part made before the member is still reached, each under its own number and description; never
-  one that says another kind. The default is the first that says the kind; with none there is no default, and the
-  form says "No cover is in Parts yet. Make one in Parts (kind Accessory, accessory kind Cover), or choose a part.",
-  which `strip.add_accessory` without `part` refuses with. Choosing an unsaid part writes no kind into it) and **Where** (at the start, after a terminal, at the
+  one that says another kind. The default is the first that says the kind; with none there is no default. The form
+  then never denies a part Parts holds: with accessory parts that say no kind it says "No part in Parts says it is a
+  cover. Choose one under Kind not said, or set its Accessory kind in Parts." (`strip.add_accessory` without `part`:
+  "… Name a part, or set a part's Accessory kind in Parts."); with none at all "No cover is in Parts yet. Make one
+  in Parts (kind Accessory, accessory kind Cover), or choose a part.", the command's words too. A part named
+  outright, by the command, an accessory row's Part cell or Replace part… by number, that says another kind is
+  refused: "RV-CV-2 is a cover, not an end plate."; one that says none is taken. Choosing an unsaid part writes no
+  kind into it) and **Where** (at the start, after a terminal, at the
   end; it starts after the selected row, on a derived or accessory row that row's terminal place). The toast names
   the place: "Added end plate EW-GEN-EP-1 after terminal 3 of -X1011."
 - *Properties.* A strip's Accessories row reads what it carries by kind ("2 end brackets · 1 end plate"); its link
