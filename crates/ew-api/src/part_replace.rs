@@ -17,6 +17,10 @@ use ew_derive::layout::{
 use ew_ids::Id;
 use ew_schema::{CarrierRef, Connection, Device, Enclosure, Kind, LayoutSpace, MountingSurface, Placement};
 
+use ew_commands::commands::{AssignModeParam, TakeOff};
+use ew_schema::{PartRef, PartUse};
+use std::collections::BTreeMap;
+
 use crate::part_offers::{PartPick, PartTarget};
 use crate::{AnyCommand, Session};
 
@@ -106,9 +110,37 @@ pub struct ReplacePlan {
     pub lengths: Option<crate::Text>,
     /// The component parts list's rows that go, come and change, as the part card words them.
     pub bom: (Vec<crate::Text>, Vec<crate::Text>, Vec<crate::Text>),
-    /// Each added part of the devices that stays on its device after the change, read from the preview the command
-    /// makes, one sentence each ("EW-GEN-HDL-1, an added part, stays on -101Q1"), in device order.
-    pub added: Vec<crate::Text>,
+    /// The added parts of the devices that the change does not replace, one row per part with its Take off box
+    /// ([`AddedRow`]), in device order.
+    pub added: Vec<AddedRow>,
+}
+
+/// An added part of the devices whose part is replaced (doc 07 §5.11): a row of the preview with its Take off box. An
+/// added part belongs to its device, not to its part, so it stays unless the person takes it off; the box starts
+/// ticked only where the replaced part names it under Goes with it and the new part does not. A device where a
+/// function of it is drawn or wired keeps it whatever the box says.
+#[derive(Clone, Debug)]
+pub struct AddedRow {
+    /// The added part's copy: the row's key, which the choices of [`Session::replace_plan`] name.
+    pub part: ew_ids::Uuid,
+    /// Its part number as the lists print it.
+    pub number: String,
+    /// Whether its box is ticked: as the person chose, else as it starts.
+    pub off: bool,
+    /// Whether the box can be ticked: a device has it that can lose it.
+    pub can: bool,
+    /// Each device that has it, with its added-part number.
+    pub uses: Vec<(ew_ids::Uuid, u16)>,
+    /// Those the change takes off (`part.assign`'s `take_off`): every use while the box is ticked, but those held.
+    pub taken: Vec<(ew_ids::Uuid, u16)>,
+    /// What Apply does with it ("AUX-11 stays on -400K1."; "AUX-11 is taken off with its NO contact 23-24, which is not
+    /// drawn."; "AUX-11 on 3 devices: 2 of 3 taken off.").
+    pub line: crate::Text,
+    /// Why it stands as it does: whether the new part names it under Goes with it, and the old one.
+    pub why: Option<crate::Text>,
+    /// Why a device keeps it whatever the box says, the first device's reason ("-401K1's NO contact 23-24 is drawn at
+    /// 105-C3. Delete that symbol first."), then how many more.
+    pub held: Vec<crate::Text>,
 }
 
 /// What a command does on the layout around some devices or strips ([`Session::layout_plan`]): the one answer of
@@ -303,22 +335,38 @@ impl Session {
     }
 
     /// What choosing `pick` for `target` (devices whose part is replaced) would change, with `unplace` taking the
-    /// devices off their rails rather than pushing (`part.assign`'s `on_rail`); `None` where it cannot be planned (another
-    /// target, a choice the command refuses).
-    pub fn replace_plan(&self, target: &PartTarget, pick: &PartPick, unplace: bool) -> Option<ReplacePlan> {
+    /// devices off their rails rather than pushing (`part.assign`'s `on_rail`), and the added parts of the devices taken
+    /// off or left as `chosen` says, by their copy (`true` taken off), else as their box starts ([`AddedRow`]); `None`
+    /// where it cannot be planned (another target, a choice the command refuses).
+    pub fn replace_plan(
+        &self,
+        target: &PartTarget,
+        pick: &PartPick,
+        unplace: bool,
+        chosen: &BTreeMap<ew_ids::Uuid, bool>,
+    ) -> Option<ReplacePlan> {
         let PartTarget::Devices { devices, .. } = target else {
             return None;
         };
         let mut command = self.part_pick_command(target, pick).ok()?;
-        // A command that cannot be written with `unplace` cannot be planned.
-        if unplace && let Ok(Some(assign)) = command.parse::<AssignPart>() {
+        let q = self.query();
+        // A command that cannot be written with `unplace` or with the added parts it takes off cannot be planned.
+        let mut added = Vec::new();
+        if let Ok(Some(assign)) = command.parse::<AssignPart>() {
+            added = self.added_rows(&q, &assign, pick, chosen);
             command = AnyCommand::of(&AssignPart {
-                on_rail: OnRail::Unplace,
+                on_rail: if unplace { OnRail::Unplace } else { assign.on_rail },
+                take_off: (added.iter())
+                    .flat_map(|r| &r.taken)
+                    .map(|(device, added)| TakeOff {
+                        device: Id::from_uuid(*device),
+                        added: *added,
+                    })
+                    .collect(),
                 ..assign
             })
             .ok()?;
         }
-        let q = self.query();
         let preview = self.preview_aside(&command)?;
         let after = self.query_over(preview.candidate());
         let first: Id<Device> = Id::from_uuid(*devices.first()?);
@@ -368,26 +416,6 @@ impl Session {
         if !stale.is_empty() {
             wires.push(crate::package::counted(key!("replace-ways-stale"), stale.len()));
         }
-        // An added part that the device still has after the change stays on it: said, so that it is not taken for gone.
-        let added = (devices.iter())
-            .flat_map(|d| {
-                let id: Id<Device> = Id::from_uuid(*d);
-                let (was, now) = (q.devices().get(id), after.devices().get(id));
-                (was.map(|w| w.parts.clone()).unwrap_or_default().into_iter())
-                    .filter(|u| u.added.is_some())
-                    .filter(|u| {
-                        now.is_some_and(|n| n.parts.iter().any(|v| v.added == u.added && v.part == u.part))
-                    })
-                    .map(|u| {
-                        text!(
-                            "replace-added-stays",
-                            ew_derive::printed_number(&q, &u.part),
-                            ew_derive::short_tag(&q, id)
-                        )
-                    })
-                    .collect::<Vec<_>>()
-            })
-            .collect();
         Some(ReplacePlan {
             command,
             values,
@@ -554,6 +582,165 @@ impl Session {
             .filter(|n| !n.is_empty())
             .map(|n| crate::part_pieces::symbol_words(&n))
             .or_else(|| self.drawn_as(q, p))
+    }
+
+    /// The rows of the added parts that `assign` (a replacement) leaves on its devices ([`AddedRow`]), one per added
+    /// part's copy, in device order: each ticked as `chosen` says, else where the part it replaces on the device names
+    /// it under Goes with it and the new part (`pick`) does not; a device that holds it by a drawn or wired function
+    /// ([`ew_commands::commands::holding`], the reading `take_off` refuses by) keeps it. None for another mode.
+    fn added_rows(
+        &self,
+        q: &ew_derive::Q,
+        assign: &AssignPart,
+        pick: &PartPick,
+        chosen: &BTreeMap<ew_ids::Uuid, bool>,
+    ) -> Vec<AddedRow> {
+        let everywhere = assign.mode == AssignModeParam::ReplaceEverywhere;
+        if assign.mode != AssignModeParam::Replace && !everywhere {
+            return Vec::new();
+        }
+        // The uses the step replaces (`part.assign`'s own reading): of `from` with its number, every use of it in
+        // `replace_everywhere`, else the device's own use.
+        let replaced = |u: &PartUse| match assign.from {
+            Some(from) => u.part.copy == from && (everywhere || u.added == assign.added),
+            None => u.added.is_none(),
+        };
+        let new = self.offer_part(pick);
+        let names = |p: Option<&ew_schema::Part>, copy: Id<ew_schema::Part>| {
+            p.is_some_and(|p| {
+                (p.accessories.iter())
+                    .any(|a| ew_ids::v5::lib_copy_id(a.part.library.as_uuid(), a.part.item.as_uuid()) == copy)
+            })
+        };
+        // Each added part's copy: the first use (its number as printed), the part replaced beside it, every use.
+        let mut groups: Vec<(PartRef, Option<Id<ew_schema::Part>>, Vec<(Id<Device>, u16)>)> = Vec::new();
+        for d in &assign.devices {
+            let Some(dev) = q.devices().get(*d) else {
+                continue;
+            };
+            let old = dev.parts.iter().find(|u| replaced(u)).map(|u| u.part.copy);
+            for u in dev.parts.iter().filter(|u| !replaced(u)) {
+                let Some(n) = u.added else {
+                    continue;
+                };
+                match groups.iter_mut().find(|(r, ..)| r.copy == u.part.copy) {
+                    Some((.., uses)) => uses.push((*d, n)),
+                    None => groups.push((u.part.clone(), old, vec![(*d, n)])),
+                }
+            }
+        }
+        let model = &self.world().model;
+        let number_of =
+            |p: Option<&ew_schema::Part>| p.map(|p| p.part_number.as_str().to_owned()).unwrap_or_default();
+        let new_number = number_of(new.as_ref());
+        // A function of the added part in words: its kind and its pins ("NO contact 23-24").
+        let function_words = |f: Id<ew_schema::Function>| -> Option<crate::Text> {
+            let func = q.functions().get(f)?;
+            let kind = crate::output::navigators::function_kind_short(q, func)
+                .unwrap_or_else(|| crate::output::navigators::function_kind_text(q, func));
+            let pins: Vec<String> = (q.get::<ew_derive::FunctionCps>(f).iter())
+                .map(|c| c.designation.to_string())
+                .collect();
+            Some(text!("replace-added-function", kind, pins.join("-")))
+        };
+        let list = |items: Vec<crate::Text>| {
+            crate::TextArg::List(ew_l10n::List::new(
+                items.into_iter().map(crate::TextArg::Text).collect(),
+                ew_derive::text!("part-fields-between"),
+                ew_derive::text!("part-fields-and"),
+            ))
+        };
+        let mut rows = Vec::new();
+        for (part, old, uses) in groups {
+            let copy = part.copy;
+            let number = ew_derive::printed_number(q, &part);
+            let old_part = old.and_then(|o| q.parts().get(o)).map(|c| c.item.clone());
+            let (was_named, is_named) = (names(old_part.as_ref(), copy), names(new.as_ref(), copy));
+            let off = (chosen.get(&copy.as_uuid()).copied()).unwrap_or(was_named && !is_named);
+            let holds: Vec<_> = (uses.iter())
+                .map(|(d, n)| ew_commands::commands::holding(model, *d, *n))
+                .collect();
+            let free: Vec<(ew_ids::Uuid, u16)> = (uses.iter().zip(&holds))
+                .filter(|(_, h)| h.is_none())
+                .map(|((d, n), _)| (d.as_uuid(), *n))
+                .collect();
+            let taken = if off { free.clone() } else { Vec::new() };
+            let tag = |d: Id<Device>| ew_derive::short_tag(q, d);
+            let line = match (uses.as_slice(), taken.len()) {
+                ([(d, _)], 0) => text!("replace-added-stays", number.clone(), tag(*d)),
+                ([(d, n)], _) => {
+                    let mut functions: Vec<Id<ew_schema::Function>> = (q.idx().functions_of_device(*d))
+                        .filter(|f| q.functions().get(*f).is_some_and(|x| x.added == Some(*n)))
+                        .collect();
+                    functions.sort();
+                    let words: Vec<crate::Text> = functions.into_iter().filter_map(function_words).collect();
+                    match words.len() {
+                        0 => text!("replace-added-off", number.clone()),
+                        1 => text!("replace-added-off-one", number.clone(), list(words)),
+                        _ => text!("replace-added-off-many", number.clone(), list(words)),
+                    }
+                }
+                (_, 0) => text!("replace-added-many-stays", number.clone(), uses.len().to_string()),
+                (_, k) if k == uses.len() => {
+                    text!("replace-added-many-off", number.clone(), uses.len().to_string())
+                }
+                (_, k) => text!(
+                    "replace-added-many-some",
+                    number.clone(),
+                    uses.len().to_string(),
+                    k.to_string()
+                ),
+            };
+            let old_number = number_of(old_part.as_ref());
+            let why = match (is_named, was_named, taken.is_empty()) {
+                (true, ..) => Some(text!("replace-added-named", new_number.clone())),
+                (false, true, false) => {
+                    Some(text!("replace-added-came-with", old_number, new_number.clone()))
+                }
+                (false, true, true) => Some(text!(
+                    "replace-added-came-with-check",
+                    old_number,
+                    new_number.clone()
+                )),
+                (false, false, true) => Some(text!("replace-added-unnamed", new_number.clone())),
+                (false, false, false) => None,
+            };
+            // Why a device keeps it: the first, then how many more.
+            let kept: Vec<(Id<Device>, ew_commands::commands::Hold)> = (uses.iter().zip(holds))
+                .filter_map(|((d, _), h)| Some((*d, h?)))
+                .collect();
+            let mut held: Vec<crate::Text> = (kept.first().into_iter())
+                .filter_map(|(d, h)| {
+                    let what = function_words(h.function)?;
+                    Some(match &h.by {
+                        ew_commands::commands::HeldBy::Drawn(place) => {
+                            text!("replace-added-held-drawn", tag(*d), what, place.clone())
+                        }
+                        ew_commands::commands::HeldBy::Wired(on) => {
+                            text!("replace-added-held-wired", tag(*d), what, on.clone())
+                        }
+                    })
+                })
+                .collect();
+            if kept.len() > 1 {
+                held.push(crate::package::counted(
+                    key!("replace-added-held-more"),
+                    kept.len() - 1,
+                ));
+            }
+            rows.push(AddedRow {
+                part: copy.as_uuid(),
+                number,
+                off: off && !free.is_empty(),
+                can: !free.is_empty(),
+                uses: uses.iter().map(|(d, n)| (d.as_uuid(), *n)).collect(),
+                taken,
+                line,
+                why,
+                held,
+            });
+        }
+        rows
     }
 }
 

@@ -385,7 +385,24 @@ replace-ways-stale = { $count ->
        *[many] The ways of { $n } wires no longer hold where items move: Route gives them new ones.
     }
 replace-lengths-approximate = The wire metres of the lists are approximate until Route lays the ways again.
-replace-added-stays = { $p0 }, an added part, stays on { $p1 }.
+replace-added-stays = { $p0 } stays on { $p1 }.
+replace-added-off = { $p0 } is taken off.
+replace-added-off-one = { $p0 } is taken off with its { $p1 }, which is not drawn.
+replace-added-off-many = { $p0 } is taken off with its { $p1 }, which are not drawn.
+replace-added-function = { $p0 } { $p1 }
+replace-added-many-stays = { $p0 } on { $p1 } devices: stays.
+replace-added-many-off = { $p0 } on { $p1 } devices: taken off.
+replace-added-many-some = { $p0 } on { $p1 } devices: { $p2 } of { $p1 } taken off.
+replace-added-named = { $p0 } names it under Goes with it.
+replace-added-unnamed = { $p0 } does not name it: check that it fits.
+replace-added-came-with = { $p0 } names it under Goes with it, { $p1 } does not.
+replace-added-came-with-check = { $p0 } names it under Goes with it, { $p1 } does not: check that it fits.
+replace-added-held-drawn = { $p0 }'s { $p1 } is drawn at { $p2 }. Delete that symbol first.
+replace-added-held-wired = { $p0 }'s { $p1 } has { $p2 } on it. Take that off first.
+replace-added-held-more = { $count ->
+        [one] 1 more device keeps it, as a function of it is drawn or wired there.
+       *[many] { $n } more devices keep it, as a function of it is drawn or wired there.
+    }
 part-bom-cell = { $p0 } { $p1 }
 part-bom-between = {" · "}
 part-bom-change = { $p0 }: { $p1 } → { $p2 }

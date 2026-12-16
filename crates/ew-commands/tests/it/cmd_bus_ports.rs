@@ -184,6 +184,7 @@ fn assign(
         qty: None,
         variant: None,
         on_rail: Default::default(),
+        take_off: Vec::new(),
     }
 }
 

@@ -109,6 +109,85 @@ pub(crate) fn make_functions(
     Ok(made)
 }
 
+/// What keeps a function of an added part on its device (doc 07 §5.11): it is drawn, or something is on a pin of it.
+/// The one reading of every way an added part is taken off: Remove part, a typed Parts row and `replace_all` refuse
+/// with it (the normaliser `part_functions`), `part.assign`'s `take_off` refuses with it, and the part dialog greys
+/// its Take off box with it ([`holding`]).
+#[derive(Clone, PartialEq, Debug)]
+pub struct Hold {
+    /// The function held.
+    pub function: Id<Function>,
+    /// Its pins as its symbol prints them, joined (`23-24`).
+    pub pins: String,
+    /// Whether that is one pin.
+    pub one: bool,
+    /// What holds it.
+    pub by: HeldBy,
+}
+
+/// What holds a function of an added part ([`Hold`]).
+#[derive(Clone, PartialEq, Debug)]
+pub enum HeldBy {
+    /// A symbol draws it, at its page's folio and cell (`104-C3`; the folio alone where no cell is known).
+    Drawn(String),
+    /// Something is on a pin of it: the first, in words (a wire, a potential, a bond, a channel).
+    Wired(Text),
+}
+
+/// What keeps function `f` on its device ([`Hold`]): its first representation, else the first thing on a pin; `None`
+/// where it may go.
+pub(crate) fn function_hold(tx: &TxBuilder<'_>, f: Id<Function>) -> Option<Hold> {
+    let q = ew_derive::Q::new(tx.base_model());
+    let cps: Vec<(u16, String)> = (q.get::<ew_derive::FunctionCps>(f).iter())
+        .map(|c| (c.idx, c.designation.to_string()))
+        .collect();
+    let pins = cps.iter().map(|(_, d)| d.as_str()).collect::<Vec<_>>().join("-");
+    let one = cps.len() == 1;
+    if let Some(rep) = tx.reps_of_function(f).first().copied() {
+        let cell = q.get::<ew_derive::RepAnchorCell>(rep).as_ref().clone();
+        let folio = (tx.get::<ew_schema::Representation>(rep)).and_then(|r| crate::words::folio(tx, r.page));
+        let place = match (folio, cell) {
+            (Some(folio), Some(cell)) => format!("{folio}-{cell}"),
+            (Some(folio), None) => folio,
+            (None, _) => String::new(),
+        };
+        return Some(Hold {
+            function: f,
+            pins,
+            one,
+            by: HeldBy::Drawn(place),
+        });
+    }
+    let what = (cps.iter()).find_map(|(idx, _)| {
+        crate::commands::library_update::attached(tx, f, *idx)
+            .into_iter()
+            .next()
+    })?;
+    Some(Hold {
+        function: f,
+        pins,
+        one,
+        by: HeldBy::Wired(what),
+    })
+}
+
+/// What keeps the added part `n` on `device` ([`Hold`]): the first of its functions, in ID order, that is drawn or has
+/// something on a pin; `None` where it may be taken off.
+pub(crate) fn hold(tx: &TxBuilder<'_>, device: Id<Device>, n: u16) -> Option<Hold> {
+    let mut functions = tx.functions_of_device(device);
+    functions.sort();
+    (functions.into_iter())
+        .filter(|f| tx.get::<Function>(*f).is_some_and(|x| x.added == Some(n)))
+        .find_map(|f| function_hold(tx, f))
+}
+
+/// [`hold`] on `model` as it stands: what the part dialog greys a Take off box with before anything runs.
+pub fn holding(model: &ew_model::Model, device: Id<Device>, n: u16) -> Option<Hold> {
+    // mint: a transaction that only reads (what holds an added part); it makes no new ID.
+    let mut ids = ew_ids::SystemSource;
+    hold(&TxBuilder::new(model, &mut ids), device, n)
+}
+
 /// Moves the existing `functions` onto `device` as its auxiliary functions of the added part `added` (`None`: a
 /// function without a part, which then follows nothing but its FnDef). Records, overrides and what is attached stay.
 pub(crate) fn adopt(

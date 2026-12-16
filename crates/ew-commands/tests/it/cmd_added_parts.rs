@@ -309,6 +309,7 @@ fn add(device: Id<Device>, part: Id<Part>) -> AssignPart {
         qty: None,
         variant: None,
         on_rail: OnRail::Push,
+        take_off: Vec::new(),
     }
 }
 

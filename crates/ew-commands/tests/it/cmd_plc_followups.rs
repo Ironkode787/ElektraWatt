@@ -396,6 +396,7 @@ fn replace(from: Id<Part>, to: Id<Part>) -> AssignPart {
         qty: None,
         variant: None,
         on_rail: Default::default(),
+        take_off: Vec::new(),
     }
 }
 

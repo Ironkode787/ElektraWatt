@@ -49,5 +49,10 @@ Right-click the block's row under **Parts** in Properties and choose **Remove pa
 drawn nor wired go with it; a contact that is drawn or wired keeps the block, and the message says which symbol to
 delete first.
 
+When you replace the device's own part with **Replace part…**, the block stays on the device unless you tick **Take
+off** on its row under **Added parts**: the right side says why it stands as it does, and the box starts ticked when
+the old part names the block under **Goes with it** and the new part does not. The new part and the block's removal
+are one step, which one Undo takes back.
+
 **Replace part…** on the device's own part offers a block of another kind as **Add it to -Q1 instead**, so a block is
 added, never put in the switch's place by mistake.

@@ -36,6 +36,9 @@ pub struct PartChooser {
     /// Whether a device placed on a rail is taken off it rather than making room (`part.assign`'s `on_rail`, doc 12
     /// §3.5), as the right side offers where the part does not fit its place.
     pub unplace: bool,
+    /// The Take off boxes the person set of the devices' added parts, by the added part's copy (`true` taken off); one
+    /// he has not set stands as it starts (`ew_api::part_replace::AddedRow`).
+    pub take_off: std::collections::BTreeMap<Uuid, bool>,
     /// The part replaced in the whole project (Replace in this project…), by its number.
     pub replacing: Option<String>,
     /// Whether the devices' part replaced is a part, not a placeholder (Type not known yet): the title says "Another".

@@ -49,8 +49,8 @@ pub struct ReplaceWords {
     /// Where the new part is drawn otherwise than the old: that the pages draw the device anew as the new part draws
     /// it, else that they still draw it as before and the way to draw it as the new part ([`drawing_words`]).
     pub drawing: Option<String>,
-    /// Each added part of the device that stays on it ("EW-GEN-HDL-1, an added part, stays on -101Q1.").
-    pub added: Vec<String>,
+    /// Each added part of the devices, a row with its Take off box (doc 07 §5.11).
+    pub added: Vec<AddedWords>,
     /// What happens on the layout, a line the rail cannot make room for marked.
     pub layout: Vec<super::dialogs::FollowLine>,
     /// Whether the right side offers to take the device off its rail instead (making room moves other items, or the
@@ -102,6 +102,25 @@ fn list_lines(
     .into_iter()
     .chain(lengths.map(strings::render))
     .collect()
+}
+
+/// An added part of the dialog's devices in words, a row of the right side with its Take off box
+/// (`ew_api::part_replace::AddedRow`): what Apply does with it and why, and why a device keeps it.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct AddedWords {
+    /// The added part's copy, which its box sends (`part.search {take_off, off}`).
+    pub part: Uuid,
+    /// The added part's number as the lists print it.
+    pub number: String,
+    /// Whether its box is ticked.
+    pub off: bool,
+    /// Whether the box can be ticked.
+    pub can: bool,
+    /// What Apply does with it, then why it stands as it does ("AUX-11 stays on -400K1. RLY-24 does not name it:
+    /// check that it fits.").
+    pub line: String,
+    /// Why a device keeps it whatever the box says.
+    pub held: Vec<String>,
 }
 
 /// Where a device `tag`'s part draws otherwise than before (`DrawnChange`, read from the command's own preview): the
@@ -269,7 +288,7 @@ impl Area<State> {
                 follows: true,
             });
         }
-        let Some(plan) = session.replace_plan(&c.target, &offer.pick, c.unplace) else {
+        let Some(plan) = session.replace_plan(&c.target, &offer.pick, c.unplace, &c.take_off) else {
             let said = c.cannot_stand(i)?;
             return Some(ReplaceWords {
                 stands: (false, said),
@@ -342,7 +361,19 @@ impl Area<State> {
                 .drawn
                 .as_ref()
                 .map(|d| strings::render(&drawing_words(&tag, d))),
-            added: plan.added.iter().map(strings::render).collect(),
+            added: (plan.added.iter())
+                .map(|r| AddedWords {
+                    part: r.part,
+                    number: r.number.clone(),
+                    off: r.off,
+                    can: r.can,
+                    line: (std::iter::once(&r.line).chain(&r.why))
+                        .map(strings::render)
+                        .collect::<Vec<_>>()
+                        .join(" "),
+                    held: r.held.iter().map(strings::render).collect(),
+                })
+                .collect(),
             layout: follow_lines(&plan.layout, &plan.rail),
             crowded: plan.crowded || c.unplace,
             wires: plan.wires.iter().map(strings::render).collect(),
@@ -866,6 +897,7 @@ impl Area<State> {
             cursor: None,
             naming: false,
             unplace: false,
+            take_off: Default::default(),
             replacing: t.replacing,
             another: in_use.is_some(),
             standing: 0,
@@ -877,7 +909,9 @@ impl Area<State> {
         out
     }
 
-    /// `part.search {text?, kind?, category?, fits?, view?, inactive?}`: changes the query of the open dialog.
+    /// `part.search {text?, kind?, category?, fits?, view?, inactive?}`: changes the query of the open dialog; `on_rail`
+    /// sets the rail's choice, `take_off` (an added part of the devices, by its copy's ID or its number) with `off` its
+    /// Take off box (doc 07 §5.11).
     pub(crate) fn act_part_search(&mut self, p: &Map<String, Value>) -> Outcome {
         let text = |name: &str| string_param(p, name).map(|v| v.map(str::to_owned));
         let (t, kind, category, view) = match (text("text"), text("kind"), text("category"), text("view")) {
@@ -889,9 +923,31 @@ impl Area<State> {
             Some(Some(v)) => Some(v),
             None => None,
         };
+        // An added part's Take off box (doc 07 §5.11): the part by its copy's ID, as its row gives it, or by its number.
+        let take_off = match or_return!(string_param(p, "take_off")) {
+            Some(part) => {
+                let copy = (self.part_chooser().zip(self.project_session())).and_then(|(c, session)| {
+                    let PartTarget::Devices { devices, .. } = &c.target else {
+                        return None;
+                    };
+                    let used = |id: &Uuid| (session.part_users(*id).iter()).any(|(d, _)| devices.contains(d));
+                    (part.parse::<Uuid>().ok().filter(used))
+                        .or_else(|| (devices.iter()).find_map(|d| session.device_copy_numbered(*d, part)))
+                });
+                match copy {
+                    Some(copy) => Some(copy),
+                    None => return failed(key!("error-bad-param"), &["take_off"]),
+                }
+            }
+            None => None,
+        };
         let Some(Dialog::Parts(PartsDialog::PartChoose(c))) = &mut self.dialog else {
             return Outcome::refused(key!("reason-no-part-dialog"));
         };
+        if let Some(copy) = take_off {
+            c.take_off.insert(copy, flag(p, "off"));
+            return Outcome::Done;
+        }
         if let Some(t) = t {
             c.query.text = t;
         }
@@ -1034,11 +1090,19 @@ impl Area<State> {
                 Err(e) => api_refusal(e),
             };
         }
-        let mut cmd = match project.session.part_pick_command(&pick_target, &offer.pick) {
-            Ok(cmd) => cmd,
-            Err(e) => return api_refusal(e),
+        // What the right side said: the command with the rail's choice and the added parts taken off as their boxes stand.
+        let plan = (!adds)
+            .then(|| (project.session).replace_plan(&pick_target, &offer.pick, c.unplace, &c.take_off))
+            .flatten();
+        let mut cmd = match (
+            &plan,
+            project.session.part_pick_command(&pick_target, &offer.pick),
+        ) {
+            (Some(plan), _) => plan.command.clone(),
+            (None, Ok(cmd)) => cmd,
+            (None, Err(e)) => return api_refusal(e),
         };
-        if c.unplace {
+        if c.unplace && plan.is_none() {
             // A command that cannot be written with `unplace` is refused, never committed without it.
             match cmd.parse::<AssignPart>() {
                 Ok(Some(assign)) => match AnyCommand::of(&AssignPart {
@@ -1052,18 +1116,25 @@ impl Area<State> {
                 Err(e) => return crate::shell::tools::command_failed(&e, &cmd.params),
             }
         }
-        // The drawing of a device whose new part draws otherwise: drawn anew, or as it was.
-        let stays = if adds {
-            None
-        } else {
-            project
-                .session
-                .replace_plan(&pick_target, &offer.pick, c.unplace)
-                .and_then(|plan| {
-                    plan.drawn
-                        .map(|d| strings::render(&drawing_words(c.tag.as_deref().unwrap_or_default(), &d)))
-                })
-        };
+        // The drawing of a device whose new part draws otherwise: drawn anew, or as it was; then the added parts the
+        // step takes off.
+        let stays = (plan.as_ref())
+            .and_then(|plan| plan.drawn.as_ref())
+            .map(|d| strings::render(&drawing_words(c.tag.as_deref().unwrap_or_default(), d)));
+        let taken: Vec<String> = (plan.iter().flat_map(|plan| &plan.added))
+            .filter(|r| !r.taken.is_empty())
+            .map(|r| r.number.clone())
+            .collect();
+        let taken = (!taken.is_empty()).then(|| {
+            strings::format(
+                if taken.len() == 1 {
+                    key!("toast-part-taken-off")
+                } else {
+                    key!("toast-part-taken-off-many")
+                },
+                &[&strings::and_list(&taken)],
+            )
+        });
         // What was done: the devices and the part they have now (doc 07 §5.11); an added part says so in the command's
         // own notices.
         let chosen = match &pick_target {
@@ -1131,7 +1202,7 @@ impl Area<State> {
             // What the choice did, and beside the part, with Undo (doc 07 §5.11: wires that take another size, a card
             // that joins a station).
             let mut sentences = self.notice_sentences();
-            sentences.splice(0..0, chosen.into_iter().chain(stays).chain(follows));
+            sentences.splice(0..0, chosen.into_iter().chain(taken).chain(stays).chain(follows));
             if !sentences.is_empty() {
                 let mut offers = Vec::new();
                 // Place contact arms a contact of the part just added, never one of the device's own part.

@@ -366,7 +366,24 @@ replace-ways-stale = { $count ->
        *[many] De lopen van { $n } draden kloppen niet meer waar iets verschuift: Routeren geeft nieuwe.
     }
 replace-lengths-approximate = De draadmeters van de lijsten zijn bij benadering tot Routeren de lopen opnieuw legt.
-replace-added-stays = { $p0 }, een toegevoegd artikel, blijft op { $p1 }.
+replace-added-stays = { $p0 } blijft op { $p1 }.
+replace-added-off = { $p0 } gaat eraf.
+replace-added-off-one = { $p0 } gaat eraf met zijn { $p1 }, dat niet getekend is.
+replace-added-off-many = { $p0 } gaat eraf met zijn { $p1 }, die niet getekend zijn.
+replace-added-function = { $p0 } { $p1 }
+replace-added-many-stays = { $p0 } op { $p1 } apparaten: blijft.
+replace-added-many-off = { $p0 } op { $p1 } apparaten: gaat eraf.
+replace-added-many-some = { $p0 } op { $p1 } apparaten: van { $p2 } van de { $p1 } gaat het eraf.
+replace-added-named = { $p0 } noemt het onder Hoort erbij.
+replace-added-unnamed = { $p0 } noemt het niet: kijk of het past.
+replace-added-came-with = { $p0 } noemt het onder Hoort erbij, { $p1 } niet.
+replace-added-came-with-check = { $p0 } noemt het onder Hoort erbij, { $p1 } niet: kijk of het past.
+replace-added-held-drawn = Het { $p1 } van { $p0 } staat op { $p2 }. Verwijder eerst dat symbool.
+replace-added-held-wired = Op het { $p1 } van { $p0 } zit { $p2 }. Haal dat er eerst af.
+replace-added-held-more = { $count ->
+        [one] Nog 1 apparaat houdt het, omdat een functie ervan daar getekend of bedraad is.
+       *[many] Nog { $n } apparaten houden het, omdat een functie ervan daar getekend of bedraad is.
+    }
 part-bom-cell = { $p0 } { $p1 }
 part-bom-between = {" · "}
 part-bom-change = { $p0 }: { $p1 } → { $p2 }

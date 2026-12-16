@@ -323,6 +323,79 @@ fn remove_part_takes_a_block_off_and_refuses_while_its_contact_is_drawn() {
     s.shutdown();
 }
 
+/// Replace part… on his contactor, whose part names his block under Goes with it, by a contactor of his own that does
+/// not: the right side lists the block with Take off ticked and says why; cleared by its box, it says the block stays;
+/// ticked again, Apply takes the block off with its contact in the same step, the toast says both, and one Undo brings
+/// back the part and the block.
+#[test]
+fn replace_part_asks_about_the_block_and_takes_it_off_in_one_step() {
+    let tmp = Tmp::new("added-replace");
+    let mut s = shell(&tmp);
+    own_part(&mut s, "MY-AUX", &[("ew.fn.contact-no", "53, 54")]);
+    let contactor = [("ew.fn.coil", "A1, A2"), ("ew.fn.contact-no", "13, 14")];
+    own_part(&mut s, "MY-K", &contactor);
+    own_part(&mut s, "MY-K2", &contactor);
+    // MY-K names the block under Goes with it, as a person enters it on its sheet.
+    done(&mut s, "parts.open", json!({"part": "MY-K"}));
+    done(&mut s, "parts.row", json!({"table": "accessories"}));
+    for (field, value) in [
+        ("accessories[0].part", "MY-AUX"),
+        ("accessories[0].qty", "1"),
+        ("accessories[0].per", "unit"),
+    ] {
+        done(&mut s, "parts.field", json!({"field": field, "value": value}));
+    }
+    done(&mut s, "parts.save", json!({}));
+    done(&mut s, "parts.back", json!({}));
+    let coil = place_part(&mut s, "MY-K", (60, 30));
+    let tag = tag_of(&s, &coil);
+    done(&mut s, "select.set", json!({"ids": [coil.id.to_string()]}));
+    done(&mut s, "part.choose", json!({"add": true}));
+    done(&mut s, "part.search", json!({"text": "MY-AUX", "fits": false}));
+    let idx = offer(&s, "MY-AUX");
+    done(&mut s, "part.pick", json!({"index": idx + 1}));
+    let before = uses_of(&mut s, &coil);
+    assert!(holds(&before, "MY-AUX", false), "{before:?}");
+
+    done(&mut s, "select.set", json!({"ids": [coil.id.to_string()]}));
+    done(&mut s, "part.choose", json!({"use": 0}));
+    done(&mut s, "part.search", json!({"text": "MY-K2", "fits": false}));
+    let idx = offer(&s, "MY-K2");
+    let words = s.part_replace_words(idx).expect("what follows");
+    let [row] = words.added.as_slice() else {
+        panic!("the block's row: {:?}", words.added)
+    };
+    assert!(row.off && row.can, "{row:?}");
+    assert!(
+        row.line.starts_with("MY-AUX is taken off with its ")
+            && row.line.ends_with("which is not drawn. MY-K names it under Goes with it, MY-K2 does not."),
+        "{}",
+        row.line
+    );
+    done(&mut s, "part.search", json!({"take_off": "MY-AUX", "off": false}));
+    let words = s.part_replace_words(idx).expect("what follows");
+    assert!(!words.added[0].off, "cleared");
+    assert!(
+        words.added[0].line.starts_with(&format!("MY-AUX stays on {tag}.")),
+        "{}",
+        words.added[0].line
+    );
+    let part = words.added[0].part.to_string();
+    done(&mut s, "part.search", json!({"take_off": part, "off": true}));
+    done(&mut s, "part.pick", json!({"index": idx + 1}));
+    let said = s.describe();
+    assert!(
+        said.contains(&format!("{tag} has MY-K2 now.")) && said.contains("MY-AUX is taken off."),
+        "{said}"
+    );
+    let after = uses_of(&mut s, &coil);
+    assert_eq!(after.len(), 1, "{after:?}");
+    assert!(holds(&after, "MY-K2", true), "{after:?}");
+    done(&mut s, "edit.undo", json!({}));
+    assert_eq!(uses_of(&mut s, &coil), before, "one Undo brings back both");
+    s.shutdown();
+}
+
 /// The part uses of the device `reference` names, as its Parts row holds them.
 fn parts_json(s: &mut ShellModel, reference: &str) -> serde_json::Value {
     use ew_api::output::RowValue;

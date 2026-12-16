@@ -78,6 +78,7 @@ mod typeface;
 mod user_prop;
 mod workshop;
 
+pub use added_part::{HeldBy, Hold, holding};
 pub use connection::next_in_series;
 pub use device::allowed_rep_types;
 pub use edit::BULK_ABOVE;
@@ -328,7 +329,7 @@ commands! {
     }
     parameters {
     assembly::{ChildSpec},
-    assign::{AssignModeParam, OnRail},
+    assign::{AssignModeParam, OnRail, TakeOff},
     bus::{BusLineField, PlugParam},
     cable_apply::{CableApplied},
     card_move::{ShareTo},

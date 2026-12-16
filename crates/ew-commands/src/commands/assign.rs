@@ -59,6 +59,18 @@ fn is_push(o: &OnRail) -> bool {
     *o == OnRail::Push
 }
 
+/// An added part taken off its device in the step that replaces the device's own part (`part.assign`'s `take_off`,
+/// doc 07 §5.11): the device and the added-part number.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TakeOff {
+    /// The device, one of the command's `devices`.
+    #[schemars(with = "UuidS")]
+    pub device: Id<Device>,
+    /// The number of the added part (`PartUse.added`).
+    pub added: u16,
+}
+
 /// `part.assign` (`AssignPart`): assigns a part to devices in one undo step, embedding the
 /// library copies it needs (the command carries the documents, never reads a library).
 ///
@@ -86,6 +98,14 @@ fn is_push(o: &OnRail) -> bool {
 /// - `replace_everywhere`: every part use of the copy `from` becomes `{part, qty}`, each keeping its number: the part
 ///   replaced wherever the devices use it (Replace in this project…, a placeholder replaced on every device that has
 ///   it). A device without a part use of `from` is refused.
+///
+/// An added part stays on its device unless `take_off` names it (`replace` and `replace_everywhere`, doc 07 §5.11):
+/// each `{device, added}` listed is taken off in the same step, its functions that are neither drawn nor wired going
+/// with it and its placements too, as Remove part takes it off (the normalisers `part_functions` and
+/// `part_placements`). The whole step is refused, in words, where one listed has a function drawn or something on a
+/// pin ("AUX-11's pins 23-24 are drawn at 104-C3. Delete that symbol first, or leave AUX-11 on -400K1"), and with the
+/// pointer `/take_off/i` where the device is not among `devices`, has no added part of that number, or the number is
+/// the use the step replaces; `take_off` with another mode is refused at `/take_off`.
 ///
 /// A replacement never gives a device two part uses without a number of one copy (EW-INV-027): a use without a number
 /// replaced by a part the device holds as its own already is refused in words; a use with a number may take that part
@@ -148,10 +168,88 @@ pub struct AssignPart {
     /// What a device placed on a rail does: `push` (the default) or `unplace`.
     #[serde(default, skip_serializing_if = "is_push")]
     pub on_rail: OnRail,
+    /// With mode `replace` and `replace_everywhere`: the added parts taken off their devices in the same step; empty
+    /// (the default): every added part stays.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub take_off: Vec<TakeOff>,
 }
 
 pub(super) fn is_append(m: &AssignModeParam) -> bool {
     *m == AssignModeParam::Append
+}
+
+impl AssignPart {
+    /// Refuses a `take_off` the step cannot do (`/take_off`, `/take_off/i`): another mode than `replace` and
+    /// `replace_everywhere`, a device not among `devices`, a number the device's uses do not carry, the use the step
+    /// replaces (`named`, of `from`), and an added part held by a drawn function or by something on a pin.
+    fn check_take_off(&self, tx: &TxBuilder<'_>, named: &dyn Fn(&PartUse) -> bool) -> Result<(), CmdError> {
+        let name = Self::NAME;
+        if self.take_off.is_empty() {
+            return Ok(());
+        }
+        if !matches!(
+            self.mode,
+            AssignModeParam::Replace | AssignModeParam::ReplaceEverywhere
+        ) {
+            return Err(CmdError::invalid_params(
+                name,
+                "/take_off",
+                text!("refusal-assign-take-off-mode"),
+            ));
+        }
+        for (i, t) in self.take_off.iter().enumerate() {
+            let at = format!("/take_off/{i}");
+            if !self.devices.contains(&t.device) {
+                return Err(CmdError::invalid_params(
+                    name,
+                    at,
+                    text!("refusal-assign-take-off-device"),
+                ));
+            }
+            let device = crate::words::device(tx, t.device);
+            let dev = tx.require::<Device>(t.device)?;
+            let Some(used) = dev.parts.iter().find(|u| u.added == Some(t.added)) else {
+                return Err(CmdError::invalid_params(
+                    name,
+                    at,
+                    text!("refusal-assign-take-off-none", device, t.added.to_string()),
+                ));
+            };
+            if self
+                .from
+                .is_some_and(|from| used.part.copy == from && named(used))
+            {
+                return Err(CmdError::invalid_params(
+                    name,
+                    at,
+                    text!("refusal-assign-take-off-replaced", device, t.added.to_string()),
+                ));
+            }
+            if let Some(hold) = added_part::hold(tx, t.device, t.added) {
+                let part = crate::words::part(tx, used.part.copy);
+                let pins = hold.pins;
+                return Err(CmdError::invalid_params(
+                    name,
+                    at,
+                    match (hold.by, hold.one) {
+                        (added_part::HeldBy::Drawn(place), true) => {
+                            text!("refusal-assign-take-off-drawn-one", part, pins, place, device)
+                        }
+                        (added_part::HeldBy::Drawn(place), false) => {
+                            text!("refusal-assign-take-off-drawn-many", part, pins, place, device)
+                        }
+                        (added_part::HeldBy::Wired(what), true) => {
+                            text!("refusal-assign-take-off-wired-one", part, pins, what, device)
+                        }
+                        (added_part::HeldBy::Wired(what), false) => {
+                            text!("refusal-assign-take-off-wired-many", part, pins, what, device)
+                        }
+                    },
+                ));
+            }
+        }
+        Ok(())
+    }
 }
 
 /// Embeds the documents of a command's `copies` parameter (`/copies/i`): each is checked as `library.embed` checks
@@ -307,6 +405,7 @@ impl Command for AssignPart {
                 return Err(CmdError::invalid_params(name, format!("/devices/{i}"), refusal));
             }
         }
+        self.check_take_off(tx, &named)?;
         embed_closure(name, tx, &self.copies)?;
         if !tx.exists::<LibCopy<Part>>(self.part) {
             return Err(CmdError::invalid_params(
@@ -402,6 +501,12 @@ impl Command for AssignPart {
                             ),
                         ));
                     }
+                    // The added parts taken off in the same step: their functions and placements go with them in the
+                    // normalisers, as Remove part takes one off.
+                    parts.retain(|u| {
+                        !u.added
+                            .is_some_and(|added| self.take_off.contains(&TakeOff { device: *d, added }))
+                    });
                     tx.update::<Device>(*d, |dev| dev.parts = parts)?
                 }
             }

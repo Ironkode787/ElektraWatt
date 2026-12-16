@@ -1006,7 +1006,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         ),
     ),
     with_params(
-        "text?:text, kind?:text, category?:text, fits?:bool, view?:enum(all|project|favourites|recent), inactive?:bool, on_rail?:enum(push|unplace)",
+        "text?:text, kind?:text, category?:text, fits?:bool, view?:enum(all|project|favourites|recent), inactive?:bool, on_rail?:enum(push|unplace), take_off?:text, off?:bool",
         hidden(act(
             "part.search",
             View,

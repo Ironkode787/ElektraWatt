@@ -226,7 +226,9 @@ none, its added parts kept) or `replace_everywhere` with `from` (every use of `f
 number); a replacement that would give a device a part as its own twice is refused in words naming the device by its
 tag and the part (EW-INV-027: a use with a number may take the part the device holds as its own, `[P, P#1]`), and the
 part dialog foresees it: such a part is listed among those that cannot stand there, with the reason ("-102F1 has it as
-its own part already"); and `on_rail`, what
+its own part already"); `take_off` (modes `replace` and `replace_everywhere`), the added parts `{device, added}` taken
+off in the same step, as `replace_all` takes them, and refused whole where a drawn or wired function holds one (doc 07
+§5.11, part 5 of what follows); and `on_rail`, what
 a placement on a rail does where the new part is wider: `push` (the default: the items after it make room) or
 `unplace` (the device leaves the rail and waits in Unplaced devices); it is Interactive below
 50 devices and `Bulk` from 50. It carries the library documents it needs in `copies` and never reads a library, so it

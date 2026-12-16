@@ -602,6 +602,7 @@ fn the_pads_space_the_fill() {
         qty: None,
         variant: None,
         on_rail: Default::default(),
+        take_off: Vec::new(),
     };
     f.e.execute(&padded).unwrap();
     f.e.execute(&fill(f.rail1, Some(vec![k(1), k(2)]), FillOrder::Dt))

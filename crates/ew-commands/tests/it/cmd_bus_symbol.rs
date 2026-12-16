@@ -556,6 +556,7 @@ fn assigning_another_bus_part_moves_the_lines_and_says_a_socket_gone() {
             qty: None,
             variant: None,
             on_rail: Default::default(),
+            take_off: Vec::new(),
         })
         .expect("part.assign");
     let r = e.commit(p).expect("committed");

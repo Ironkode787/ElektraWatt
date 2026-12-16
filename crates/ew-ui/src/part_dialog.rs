@@ -575,8 +575,8 @@ fn offer_row(
 
 /// The right side of the dialog (doc 07 §5.11, doc 16a §6.27): for the row under the cursor, what follows before
 /// anything is chosen: the values now and then, what moves on the layout or leaves it (with the choice to take the
-/// device off its rail instead), the wires whose size or colour follows another value, and the parts list's lines.
-/// Planned once per row (`Whole::part_replace_words`), kept in the window's memory while the row stays.
+/// device off its rail instead), the wires whose size or colour follows another value, the parts list's lines, and the
+/// devices' added parts with their Take off boxes. Planned once per row (`Whole::part_replace_words`), kept in the window's memory while the row stays.
 fn what_follows(
     ui: &mut Ui,
     (shell, c): (&ShellModel, &PartChooser),
@@ -607,6 +607,7 @@ fn what_follows(
                 c.offers.len(),
                 c.query.text.clone(),
                 c.unplace,
+                c.take_off.clone(),
                 c.adds(),
             ));
             let words: Option<ReplaceWords> = match ui.data(|d| d.get_temp::<Option<ReplaceWords>>(key)) {
@@ -686,13 +687,6 @@ fn what_follows(
                 ui.add_space(t.space_2);
                 follows_line(ui, d, true);
             }
-            // The device's added parts stay on it.
-            if !w.added.is_empty() {
-                ui.add_space(t.space_2);
-            }
-            for a in &w.added {
-                line(ui, a);
-            }
             heading(ui, key!("part-replace-layout"));
             for l in &w.layout {
                 follows_line(ui, &l.text, l.marked);
@@ -722,6 +716,35 @@ fn what_follows(
             }
             for l in &w.lists {
                 line(ui, l);
+            }
+            // The devices' added parts, each with what Apply does with it and its Take off box; a device that keeps it
+            // because a function of it is drawn or wired says why, marked (doc 07 §5.11).
+            if !w.added.is_empty() {
+                heading(ui, key!("part-replace-added"));
+            }
+            for a in &w.added {
+                line(ui, &a.line);
+                let mut off = a.off;
+                let label = strings::text(key!("part-replace-take-off"));
+                let r = ui.add_enabled(a.can, egui::Checkbox::new(&mut off, label));
+                r.widget_info(|| {
+                    egui::WidgetInfo::selected(
+                        egui::Role::CheckBox,
+                        a.can,
+                        a.off,
+                        format!("{label} {}", a.number),
+                    )
+                });
+                if r.changed() {
+                    events.push(Event::Action(
+                        "part.search",
+                        json!({ "take_off": a.part.to_string(), "off": off }),
+                    ));
+                }
+                for h in &a.held {
+                    follows_line(ui, h, true);
+                }
+                ui.add_space(t.space_1);
             }
         });
 }

@@ -39,6 +39,7 @@ use serde_json::{Value, json};
 
 use crate::common;
 
+mod added_parts;
 mod cards;
 mod strips;
 
@@ -417,10 +418,8 @@ fn list_counts(gone: usize, come: usize) -> (usize, usize, usize) {
 // -----------------------------------------------------------------------------------------------------------------
 // Replacing a part (the part dialog's "what follows", `Session::replace_plan`).
 
-/// The part dialog's "what follows" for `pick` on `devices` (their part `from` replaced), compared with what its
-/// command does: what moves on the layout and by how much, what leaves its rail, what the device is drawn as and
-/// whether its wires stay on their pins, the wires that take another size or colour, the ways that no longer hold,
-/// the parts list's rows, the values now and then, and the layout check's findings it does not name.
+/// The part dialog's "what follows" for `pick` on `devices` (their part `from` replaced), the added parts left as their
+/// boxes start ([`audit_replace_with`]).
 fn audit_replace(
     s: &mut Session,
     case: &str,
@@ -429,14 +428,33 @@ fn audit_replace(
     pick: &PartPick,
     unplace: bool,
 ) -> Audit {
-    let mut a = Audit::new("Replace part", case);
     let target = PartTarget::Devices {
         devices: devices.to_vec(),
         mode: AssignMode::Replace { from, added: None },
     };
-    let Some(plan) = s.replace_plan(&target, pick, unplace) else {
+    audit_replace_with(s, case, &target, pick, unplace, &BTreeMap::new())
+}
+
+/// The part dialog's "what follows" for `pick` on `target`'s devices, their added parts taken off as `chosen` says,
+/// compared with what its command does: each added part's row (those it takes off gone with their functions, the others
+/// where they were), what moves on the layout and by how much, what leaves its rail, what the device is drawn as and
+/// whether its wires stay on their pins, the wires that take another size or colour, the ways that no longer hold,
+/// the parts list's rows, the values now and then, and the layout check's findings it does not name.
+fn audit_replace_with(
+    s: &mut Session,
+    case: &str,
+    target: &PartTarget,
+    pick: &PartPick,
+    unplace: bool,
+    chosen: &BTreeMap<Uuid, bool>,
+) -> Audit {
+    let mut a = Audit::new("Replace part", case);
+    let PartTarget::Devices { devices, .. } = target else {
+        panic!("a replacement of devices' parts")
+    };
+    let Some(plan) = s.replace_plan(target, pick, unplace, chosen) else {
         // A choice that cannot be planned is one the command refuses.
-        let mut cmd = s.part_pick_command(&target, pick).expect("a command");
+        let mut cmd = s.part_pick_command(target, pick).expect("a command");
         if unplace {
             cmd.params["on_rail"] = json!("unplace");
         }
@@ -447,36 +465,57 @@ fn audit_replace(
     let before = Seen::of(s);
     let first_device: Id<Device> = Id::from_uuid(devices[0]);
     let rail_before = on_rail(s, first_device);
-    // The devices' added parts, each as (device, its use).
-    let added = |s: &Session| -> BTreeSet<(Uuid, String)> {
+    // The devices' added parts, each as (device, number, copy), and the numbers their functions carry.
+    let added = |s: &Session| -> (BTreeSet<(Uuid, u16, Uuid)>, BTreeSet<(Uuid, u16)>) {
         let q = s.query();
-        (devices.iter())
-            .flat_map(|d| {
-                let uses = q
-                    .devices()
-                    .get(Id::from_uuid(*d))
-                    .map(|x| x.parts.clone())
-                    .unwrap_or_default();
-                uses.into_iter()
-                    .filter(|u| u.added.is_some())
-                    .map(move |u| (*d, format!("{:?}", (u.part.copy, u.added))))
-            })
-            .collect()
+        let mut uses = BTreeSet::new();
+        let mut functions = BTreeSet::new();
+        for d in devices {
+            let id: Id<Device> = Id::from_uuid(*d);
+            for u in q.devices().get(id).map(|x| x.parts.clone()).unwrap_or_default() {
+                uses.extend(u.added.map(|n| (*d, n, u.part.copy.as_uuid())));
+            }
+            functions.extend(
+                (q.idx().functions_of_device(id))
+                    .filter_map(|f| q.functions().get(f)?.added)
+                    .map(|n| (*d, n)),
+            );
+        }
+        (uses, functions)
     };
-    let added_before = added(s);
+    let (uses_before, _) = added(s);
     s.execute(&plan.command)
         .expect("the command the dialog sends commits");
     let after = Seen::of(s);
     let ours: BTreeSet<Id<Device>> = devices.iter().map(|d| Id::from_uuid(*d)).collect();
-    let stayed = added_before.intersection(&added(s)).count();
-    a.says(
-        format!(
-            "the added parts that stay: {:?}",
-            plan.added.iter().map(|t| t.english()).collect::<Vec<_>>()
-        ),
-        plan.added.len() == stayed,
-        stayed,
-    );
+    let (uses_after, functions_after) = added(s);
+    // Each row: the uses it takes off are gone with their functions, the others stay; a row says it stays where it takes
+    // none off; and an added part the change leaves as it was is in a row.
+    for row in &plan.added {
+        let said = row.line.english();
+        for (d, n) in &row.uses {
+            let taken = row.taken.contains(&(*d, *n));
+            let stays = uses_after.contains(&(*d, *n, row.part));
+            let functions = functions_after.contains(&(*d, *n));
+            a.says(
+                format!("{said} (taken off {}: {taken})", before.tags[&Id::from_uuid(*d)]),
+                stays != taken && !(taken && functions),
+                (stays, functions),
+            );
+        }
+        a.says(
+            format!("{said}: it stays"),
+            (row.line.key() == "replace-added-stays" || row.line.key() == "replace-added-many-stays")
+                == row.taken.is_empty(),
+            &row.taken,
+        );
+    }
+    let unsaid: Vec<_> = (uses_before.intersection(&uses_after))
+        .filter(|(d, n, part)| {
+            !(plan.added.iter()).any(|r| r.part == *part && r.uses.contains(&(*d, *n)))
+        })
+        .collect();
+    a.says("every added part that stays is in a row", unsaid.is_empty(), &unsaid);
 
     // On the layout: what moves, ours too where they are pushed and not where they only grow, and by how much; ours
     // that leave.
@@ -1001,7 +1040,7 @@ fn the_page_bar_counts_the_ways_the_replace_preview_counted() {
         mode: AssignMode::Replace { from, added: None },
     };
     let plan = s
-        .replace_plan(&target, &PartPick::Held(held(&s, "OWN-TRM-6.2")), false)
+        .replace_plan(&target, &PartPick::Held(held(&s, "OWN-TRM-6.2")), false, &BTreeMap::new())
         .unwrap();
     s.execute(&plan.command).unwrap();
     let (_, bar) = s.cabinet_due("902").expect("the sample's cabinet page");
@@ -1041,7 +1080,7 @@ fn the_items_that_make_room_move_along_their_own_rail() {
         mode: AssignMode::Replace { from, added: None },
     };
     let plan = s
-        .replace_plan(&target, &PartPick::Held(held(&s, "OWN-TRM-6.2")), false)
+        .replace_plan(&target, &PartPick::Held(held(&s, "OWN-TRM-6.2")), false, &BTreeMap::new())
         .unwrap();
     let said: Vec<String> = plan.layout.iter().map(ew_api::Text::english).collect();
     assert!(
@@ -1971,7 +2010,7 @@ fn a_strip_at_its_rails_end() -> (Session, &'static str, Vec<Uuid>) {
         mode: AssignMode::Replace { from, added: None },
     };
     let plan = s
-        .replace_plan(&target, &PartPick::Held(own), false)
+        .replace_plan(&target, &PartPick::Held(own), false, &BTreeMap::new())
         .expect("a plan");
     s.execute(&plan.command).expect("its terminals take the part");
     (s, "OWN-TRM", terminals)
@@ -2038,7 +2077,7 @@ fn a_part_that_grows_into_a_fault_says_so_and_asks() {
                         mode: AssignMode::Replace { from, added: None },
                     };
                     let plan = s
-                        .replace_plan(&target, &PartPick::Held(grown), false)
+                        .replace_plan(&target, &PartPick::Held(grown), false, &BTreeMap::new())
                         .expect("a plan");
                     let asked = asks(true, &plan.layout);
                     (
@@ -2526,7 +2565,7 @@ fn the_part_dialog_says_what_replacing_a_part_of_his_own_does() {
         mode: AssignMode::Replace { from, added: None },
     };
     let plan = s
-        .replace_plan(&target, &PartPick::Held(to), false)
+        .replace_plan(&target, &PartPick::Held(to), false, &BTreeMap::new())
         .expect("a plan");
     assert!(plan.drawn.as_ref().is_some_and(|d| d.anew), "{:?}", plan.drawn);
     let a = audit_replace(

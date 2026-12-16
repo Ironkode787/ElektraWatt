@@ -931,6 +931,7 @@ impl Session {
                     qty: None,
                     variant: None,
                     on_rail: Default::default(),
+                    take_off: Vec::new(),
                 };
                 AnyCommand::of(&cmd).map_err(ApiError::Cmd)
             }
