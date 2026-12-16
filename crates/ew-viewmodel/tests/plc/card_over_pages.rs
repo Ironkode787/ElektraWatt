@@ -256,6 +256,35 @@ fn a_card_the_section_has_no_room_for_is_refused_before_anything_is_made() {
     assert!(hint.contains("no room for"), "the tool stays: {hint}");
 }
 
+/// The Place tool with WIDE-32 from its part, on a page of one's own: the click gives the card its addresses, and the
+/// pages it makes are titled by them; the hint before the click names its channels by no other words (it counts them).
+#[test]
+fn a_card_placed_from_its_part_is_planned_in_no_words_its_pages_do_not_use() {
+    let tmp = Tmp::new("card-over-pages-hint-words");
+    let mut s = tmp.sample_in(Mode::Headless, true, "104");
+    own_card(&mut s, "WIDE-32", &[("plc.kind", "di"), ("plc.count", "32")]);
+    let page = json!({"folio": "110", "type": "multi_line", "title": "Control", "at": format!("p:{}", page_id(&s, "104"))});
+    done(&mut s, "page.new", page);
+    done(&mut s, "page.goto", json!({"folio": "110"}));
+    done(&mut s, "tool.place", json!({}));
+    done(&mut s, "place.pick", json!({"part": "WIDE-32"}));
+    let p = crate::common::grid_point(&s, (10, 8));
+    crate::common::cursor(&mut s, p);
+    let hint = ew_viewmodel::command_bar::hud(&s).prompt;
+    let before = schematic(&s);
+    done(&mut s, "canvas.activate", json!({}));
+    let made: Vec<String> = (schematic(&s).into_iter())
+        .filter(|p| !before.contains(p))
+        .map(|(_, t)| t)
+        .collect();
+    assert!(!made.is_empty(), "the further shares' pages");
+    let plan = hint.split_once("WIDE-32: ").map(|(_, p)| p).expect("the plan");
+    assert!(
+        !plan.contains('\u{2013}'),
+        "no range of channel numbers in the plan {plan:?}, the pages titled {made:?}"
+    );
+}
+
 /// A card of 16 inputs and 16 outputs drawn on pages of its own: two pages, each with an input share of eight at the
 /// foot and an output share of eight at the head, titled by both shares' channels.
 #[test]

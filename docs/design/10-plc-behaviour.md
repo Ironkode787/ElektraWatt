@@ -344,7 +344,9 @@ share's place, moved inside the drawing area by whole grid steps where that page
 Where a path draws both rows, page k holds input share k at the foot and output share k at the head. A page made for a
 card is titled from the card and its share's channels, by their addresses where the station gives them, else by
 their channel numbers (`PLC 32 DI I3.0–I3.7`); a page the person placed on keeps its title. Before the click the
-pointer paths' hint pill says the plan (`-104A1: I2.0–I2.7 here, I3.0–I5.7 on 3 new pages after 108.`), and the toast
+pointer paths' hint pill says the plan (`-104A1: I2.0–I2.7 here, I3.0–I5.7 on 3 new pages after 108.`; a card placed
+from its part takes its addresses with the click, so its plan counts the channels: `part WS-DI-32: 8 channels here, 24
+on 3 new pages after 108.`), and the toast
 after it names the pages (`-104A1 is drawn on 108–111.`) with Undo. The pages and the boxes are one undo step. Every
 page number a drawing needs is found free before anything is made: where the section's range has none left after the
 page before, the hint says so first ("… no room for 3 new pages after 104 in section 1, so a click draws nothing."),

@@ -547,8 +547,9 @@ impl BlackBoxTool {
         shares.into_iter().skip(1).map(|s| vec![(s, at)]).collect()
     }
 
-    /// What a click does with a card wider than the page shown, in words (doc 10 §3.6): "part WS-DI-32: I2.0–I2.7 here,
-    /// I3.0–I5.7 on 3 new pages after 108.", after the sentence that its own box is too wide where it has one. `None`
+    /// What a click does with a card wider than the page shown, in words (doc 10 §3.6): "-104A1-A2: I2.0–I2.7 here,
+    /// I3.0–I5.7 on 3 new pages after 108.", for a card placed from its part by counts ("part WS-DI-32: 8 channels
+    /// here, 24 on 3 new pages after 108."), after the sentence that its own box is too wide where it has one. `None`
     /// for a card of one share and any other target.
     fn card_plan(&self, cx: &ToolCx<'_>) -> Option<String> {
         let card = self.card(cx)?;
@@ -560,16 +561,29 @@ impl BlackBoxTool {
         if rest.is_empty() {
             return None;
         }
-        let plan = crate::strings::format_counted(
-            crate::count_key!("hint-card-plan"),
-            rest.len(),
-            &[
-                &self.label(),
-                &card.range(&pins(std::slice::from_ref(here))),
-                &card.range(&pins(rest)),
-                &cx.page.tables.folio,
-            ],
-        );
+        let first = std::slice::from_ref(here);
+        let (label, folio) = (self.label(), &cx.page.tables.folio);
+        let plan = match &self.target {
+            // A card placed from its part takes its addresses with the click, and its pages are titled by them: before
+            // it the plan counts the channels rather than name them by words the pages will not use.
+            BoxTarget::Part { .. } => {
+                let channels = |s: &[ew_api::part_box::BoxSteps]| {
+                    let pins = pins(s);
+                    let of = |row: &[u16]| row.iter().filter(|i| pins.contains(i)).count();
+                    (of(&card.inputs) + of(&card.outputs)).to_string()
+                };
+                crate::strings::format_counted(
+                    crate::count_key!("hint-card-plan-count"),
+                    rest.len(),
+                    &[&label, &channels(first), &channels(rest), folio],
+                )
+            }
+            _ => crate::strings::format_counted(
+                crate::count_key!("hint-card-plan"),
+                rest.len(),
+                &[&label, &card.range(&pins(first)), &card.range(&pins(rest)), folio],
+            ),
+        };
         Some(match self.part_layout() {
             Some(_) => {
                 let most = here
