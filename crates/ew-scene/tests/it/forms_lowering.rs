@@ -490,7 +490,10 @@ fn a_text_of_the_job_never_crosses_its_cell() {
             let shift = |r: ew_units::Rect| ew_units::Rect::from_points(r.min() + origin, r.max() + origin);
             let cells = (frame.cells.iter().enumerate())
                 .map(|(i, c)| (CellOwner::Form, i, c.rect.0, c))
-                .chain((tb.cells.iter().enumerate()).map(|(i, c)| (CellOwner::TitleBlock, i, shift(c.rect.0), c)));
+                .chain(
+                    (tb.cells.iter().enumerate())
+                        .map(|(i, c)| (CellOwner::TitleBlock, i, shift(c.rect.0), c)),
+                );
             let mut job_cells = 0;
             for (owner, index, rect, cell) in cells {
                 if !cell.value.as_deref().is_some_and(|v| JOB_VALUES.contains(&v)) {
@@ -499,7 +502,9 @@ fn a_text_of_the_job_never_crosses_its_cell() {
                 job_cells += 1;
                 // Every glyph run that starts in the cell lies inside it.
                 for item in &out.display_list.items {
-                    let ItemKind::Glyphs(run) = &item.kind else { continue };
+                    let ItemKind::Glyphs(run) = &item.kind else {
+                        continue;
+                    };
                     let o = run.origin;
                     if o.x < rect.min().x || o.x > rect.max().x || o.y < rect.min().y || o.y > rect.max().y {
                         continue;
