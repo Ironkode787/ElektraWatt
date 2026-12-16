@@ -167,7 +167,7 @@ pub use library::{
 };
 pub use list_area::ListArea;
 pub use listed::listed_under;
-pub use medium::{FluidSettings, LineKindTube, LineTagScheme, Medium, MediumDef};
+pub use medium::{FluidSettings, LengthEstimate, LineKindTube, LineTagScheme, Medium, MediumDef};
 pub use page::{
     AddedRow, BoxCp, BoxSlots, BoxSpec, ContinuationPolicy, EmbedSpec, EmptyPolicy, Folio, GroupBreak,
     GroupSpec, ManualSelection, Page, PageType, PinMapEntry, ReportBlock, ReportColumn, ReportKind,
@@ -180,8 +180,9 @@ pub use page_item::{
 };
 pub use part_sections::{
     CableCore, CableSection, CoilData, CylinderActing, CylinderData, DoorSpec, DuctSection, EnclosureSection,
-    FerruleSection, FittingData, FluidPortData, FluidSection, FluidTransform, GalleryData, GlandSection,
-    MarkTarget, MarkerSection, PartSections, PlateSection, RailSection, SolenoidPin, TubeData, WireSection,
+    FerruleSection, FittingData, FittingForm, FluidPortData, FluidSection, FluidTransform, GalleryData,
+    GlandSection, MarkTarget, MarkerSection, PartSections, PlateSection, RailSection, SolenoidPin, TubeData,
+    WireSection,
 };
 pub use plc::{
     AddrSpec, Channel, ChannelKind, ChannelSpec, ChannelState, DeviceLink, DeviceLinkKind, Evaluation,

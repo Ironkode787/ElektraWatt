@@ -151,6 +151,8 @@ pub enum MarkTarget {
     Device,
     /// A cable.
     Cable,
+    /// A tube (doc 11 §2.4 rule 7).
+    Tube,
     /// A value of a newer format, kept verbatim.
     #[serde(skip)]
     Unknown(Value),
@@ -305,6 +307,11 @@ pub struct TubeData {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(with = "Option<NmS>")]
     pub min_bend_radius: Option<Nm>,
+    /// The step the tube is taken from stock in (1 m by the metre, 50 m a coil; doc 11 §2.4 rule 6); absent: the
+    /// cut list's order length is its pieces' total.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "Option<NmS>")]
+    pub order_increment: Option<Nm>,
     /// Unknown members.
     #[serde(flatten, deserialize_with = "de_extra")]
     pub extra: Extra,
@@ -321,9 +328,27 @@ pub struct FittingData {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(with = "Option<NmS>")]
     pub tube_od: Option<Nm>,
+    /// Its form; absent: straight (doc 11 §2.4 rule 8).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub form: Option<FittingForm>,
     /// Unknown members.
     #[serde(flatten, deserialize_with = "de_extra")]
     pub extra: Extra,
+}
+
+/// The form of a fitting part (doc 11 §2.6): a proposal takes a straight one before an elbow.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+#[serde(remote = "Self")]
+#[schemars(rename = "FittingForm")]
+pub enum FittingForm {
+    /// Straight.
+    Straight,
+    /// An elbow.
+    Elbow,
+    /// A value of a newer format, kept verbatim.
+    #[serde(skip)]
+    Unknown(Value),
 }
 
 /// The data of a cylinder part (doc 11 §2.6), as its data sheet gives them; a rotary drive and a gripper give
@@ -560,4 +585,4 @@ pub struct CableCore {
     pub extra: Extra,
 }
 
-open_enum!(FluidTransform, MarkTarget, CylinderActing);
+open_enum!(FluidTransform, MarkTarget, CylinderActing, FittingForm);

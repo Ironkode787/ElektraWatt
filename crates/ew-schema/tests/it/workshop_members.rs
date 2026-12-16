@@ -107,7 +107,7 @@ fn unknown_accessory_per_and_mark_target_survive() {
     let line = fill(concat!(
         r#"{"$k":"part","id":"@PART_MECH","library_id":"@LIB","item_id":"@ITEM_PSU","version":"0.1.1","sha256":"@HASH","#,
         r#""manufacturer":{"library":"@LIB","item":"@ITEM_MFR","version_req":"^0.1"},"part_number":"X","#,
-        r#""sections":{"marker":{"marks":"tube"}},"#,
+        r#""sections":{"marker":{"marks":"hose"}},"#,
         r#""accessories":[{"part":{"library":"@LIB","item":"@ITEM_PSU2","version_req":"^0.1"},"qty":"2","per":"cabinet"}]}"#
     ));
     let (doc, p) = part(&line);

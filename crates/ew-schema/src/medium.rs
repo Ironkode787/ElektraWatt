@@ -11,14 +11,15 @@
 
 use ew_ids::Id;
 use ew_mltext::{Ident, MlText};
-use ew_units::Dec3;
+use ew_units::{Dec3, Nm};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::StructureNode;
 use crate::connect::{LineKind, TempRange, TubeSpec};
 use crate::json::{Extra, de_extra, is_default, is_v1, v1};
 use crate::library::Discipline;
-use crate::proxy::{Dec3S, IdentS, MlTextS, UuidS};
+use crate::proxy::{Dec3S, IdentS, MlTextS, NmS, UuidS};
 use crate::value::{ColourSpec, Endpoint, SourceRef};
 
 /// A project medium (doc 11 §2.5, FR-FLU-008, rank 14): "compressed air 6 bar".
@@ -111,8 +112,9 @@ pub struct MediumDef {
     pub extra: Extra,
 }
 
-/// The project's fluid settings (doc 11 §2.4, §5.4): the default tube (level 1) and the line-tag scheme
-/// (FR-FLU-011). `ProjectSettings.fluid`, optional and additive within format 0.1.
+/// The project's fluid settings (doc 11 §2.4, §5.4): the default tube (level 1), the line-tag scheme
+/// (FR-FLU-011), the cut allowance and the estimated lengths. `ProjectSettings.fluid`, optional and additive within
+/// format 0.1.
 #[derive(Clone, PartialEq, Eq, Debug, Default, Serialize, Deserialize, JsonSchema)]
 pub struct FluidSettings {
     /// The default tube of every fluid line.
@@ -121,6 +123,31 @@ pub struct FluidSettings {
     /// The line-tag scheme; absent: fluid lines carry no tag.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub line_tags: Option<LineTagScheme>,
+    /// What the fitter cuts more at each end of a tube (doc 11 §2.4 rule 6); absent: 0.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "Option<NmS>")]
+    pub cut_allowance: Option<Nm>,
+    /// The estimated lengths by location pair, in the order they were added (doc 11 §2.4 rule 5).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub estimates: Vec<LengthEstimate>,
+    /// Unknown members.
+    #[serde(flatten, deserialize_with = "de_extra")]
+    pub extra: Extra,
+}
+
+/// The estimated length of a tube between two locations (doc 11 §2.4 rule 5): `a` and `b` are location nodes, the
+/// same node for the length within it. The links are load-tolerant: a row whose location is gone matches no tube.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
+pub struct LengthEstimate {
+    /// One location.
+    #[schemars(with = "UuidS")]
+    pub a: Id<StructureNode>,
+    /// The other location; `a` again for the length within `a`.
+    #[schemars(with = "UuidS")]
+    pub b: Id<StructureNode>,
+    /// The length.
+    #[schemars(with = "NmS")]
+    pub length: Nm,
     /// Unknown members.
     #[serde(flatten, deserialize_with = "de_extra")]
     pub extra: Extra,
@@ -141,6 +168,8 @@ impl FluidSettings {
 pub enum LineTagScheme {
     /// `{page}.{counter}`: "203.1", a counter per page.
     PageCounter,
+    /// No tags, by a person's choice: the counters are kept and print nothing (doc 11 §2.4 rule 4).
+    None,
     /// A value of a newer format, kept verbatim.
     #[serde(skip)]
     Unknown(serde_json::Value),

@@ -9,9 +9,10 @@ use crate::common;
 
 use common::fill;
 use ew_schema::{
-    ClosureKind, ConnectionKind, FluidPortRole, LengthSource, LibDocument, LineKind, Record, SlotFallback,
-    TubeMaterial,
+    ClosureKind, ConnectionKind, FittingForm, FluidPortRole, LengthSource, LibDocument, LineKind, LineTagScheme,
+    MarkTarget, ProjectSettings, Record, SlotFallback, TubeMaterial,
 };
+use ew_units::Nm;
 
 fn record(line: &str) -> Record {
     let r: Record = serde_json::from_str(line).unwrap_or_else(|e| panic!("parse failed: {e}\n{line}"));
@@ -197,6 +198,54 @@ fn a_fluid_section_types_its_solenoids_and_keeps_the_rest() {
         panic!("a part");
     };
     assert!(p.item.sections.fluid.unwrap().solenoids.is_empty());
+}
+
+/// The members of tubes for the workshop (doc 11 §2.4 "What is stored"): the scheme `none`, the cut allowance and the
+/// estimates read typed and write back in member order; a tube part's order increment, a fitting's form and a
+/// marker that marks tubes read typed; an older settings member holds none of them and writes back unchanged.
+#[test]
+fn the_tube_workshop_members_are_typed_and_an_older_project_reads_none() {
+    let json = fill(concat!(
+        r#"{"fluid":{"line_tags":"none","cut_allowance":15000000,"#,
+        r#""estimates":[{"a":"@LOC_JE2416","b":"@LOC_JE2416","length":500000000},{"a":"@LOC_JE2416","b":"@LOC_JE206","length":3000000000}]}}"#
+    ));
+    let s: ProjectSettings = serde_json::from_str(&json).unwrap();
+    assert_eq!(serde_json::to_string(&s).unwrap(), json);
+    assert_eq!(s.fluid.line_tags, Some(LineTagScheme::None));
+    assert_eq!(s.fluid.cut_allowance, Some(Nm::from_mm(15)));
+    assert_eq!(s.fluid.estimates[1].length, Nm::from_mm(3000));
+    assert_eq!(s.fluid.estimates[0].a, s.fluid.estimates[0].b, "the length within one location");
+    let older = r#"{"fluid":{"line_tags":"page_counter"}}"#;
+    let s: ProjectSettings = serde_json::from_str(older).unwrap();
+    assert_eq!((s.fluid.cut_allowance, s.fluid.estimates.len()), (None, 0));
+    assert_eq!(serde_json::to_string(&s).unwrap(), older);
+
+    let part = |sections: &str| {
+        let line = fill(&format!(
+            r#"{{"$k":"part","id":"@PART_CONT","library_id":"@LIB","item_id":"@ITEM_CONT","version":"1.0.0","sha256":"@HASH","manufacturer":{{"library":"@LIB","item":"@ITEM_MFR","version_req":"^1"}},"part_number":"X","sections":{sections}}}"#
+        ));
+        let LibDocument::Part(p) = lib(&line) else {
+            panic!("a part");
+        };
+        p.item.sections
+    };
+    let tube = part(r#"{"fluid":{"tube":{"od":6000000,"order_increment":50000000000}}}"#);
+    assert_eq!(
+        tube.fluid.unwrap().tube.unwrap().order_increment,
+        Some(Nm::from_mm(50_000))
+    );
+    let elbow = part(r#"{"fluid":{"fitting":{"port_thread":"G1/8","tube_od":6000000,"form":"elbow"}}}"#);
+    assert_eq!(
+        elbow.fluid.unwrap().fitting.unwrap().form,
+        Some(FittingForm::Elbow)
+    );
+    let newer = part(r#"{"fluid":{"fitting":{"form":"tee"}}}"#);
+    assert_eq!(
+        newer.fluid.unwrap().fitting.unwrap().form,
+        Some(FittingForm::Unknown(serde_json::json!("tee")))
+    );
+    let marker = part(r#"{"marker":{"marks":"tube","lines":1,"chars":12}}"#);
+    assert_eq!(marker.marker.unwrap().marks, MarkTarget::Tube);
 }
 
 #[test]
