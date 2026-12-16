@@ -452,5 +452,6 @@ variable has an EW xref-format token (FR-XRF-003):
   title block is a table"): a field, a logo's region and an empty one alike, the cells without a value after the
   others, so that each can be chosen in Edit frame and typed in; the block's lines are the cells' edges
   (`FormDef::cell_edges`), the rule a change of the block writes them by, so the first change draws the same lines.
-  A diagram without an embedded template gets the shipped `ew.titleblock.qet-a4` (QET's default template).
+  A diagram without an embedded template gets the shipped `ew.titleblock.qet-a4`: QET's default template with its
+  End user column 55 mm wide (doc 09 §2.7).
 

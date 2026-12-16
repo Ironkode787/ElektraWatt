@@ -422,9 +422,9 @@ pub struct StarterLibrary {
 
 impl StarterLibrary {
     /// The documents compiled into the program: the starter symbols and FnDefs (`ew_library::starter`, the
-    /// interruption point `ew.fn.ip` among them) and QET's default title block. An import without a starter
-    /// content directory takes them, so that it keeps its folio reports, and with them their connections, and
-    /// frames a diagram without a template of its own.
+    /// interruption point `ew.fn.ip` among them) and the shipped title block (QET's default, its End user column
+    /// 55 mm wide). An import without a starter content directory takes them, so that it keeps its folio reports,
+    /// and with them their connections, and frames a diagram without a template of its own.
     pub fn compiled() -> StarterLibrary {
         let docs = crate::library::starter::items()
             .iter()

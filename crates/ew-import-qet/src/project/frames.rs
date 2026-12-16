@@ -24,8 +24,8 @@
 //!   (reported). Font sizes become the styles `qet.<pt>` ([`styles`]); a cell's text has no inset
 //!   (`ew.cell.inset` 0), as QET draws it on the cell's edges. A logo stored as base64 (a PNG) or
 //!   as XML (an SVG) becomes an image in its cell, fitted and centred ([`logo_image`]); one the asset rules
-//!   refuse is reported. Without an embedded template the shipped `ew.titleblock.qet-a4` (QET's default)
-//!   applies.
+//!   refuse is reported. Without an embedded template the shipped `ew.titleblock.qet-a4` applies (QET's
+//!   default with its End user column 55 mm wide, doc 09 §2.7).
 //! - Forms are content-addressed: equal forms are one copy.
 
 use std::collections::{BTreeMap, BTreeSet};
