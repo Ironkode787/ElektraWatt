@@ -601,8 +601,10 @@ fn what_follows(
                 );
                 return;
             };
+            // The devices are in the key: the dialog of another device asks anew, whatever its row and query.
             let key = egui::Id::unique((
                 "part-replace-words",
+                format!("{:?}", c.target),
                 i,
                 c.offers.len(),
                 c.query.text.clone(),
