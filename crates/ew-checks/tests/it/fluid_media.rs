@@ -337,6 +337,49 @@ fn ew_fl_006_reports_a_tube_rated_too_low_or_of_another_size() {
     );
 }
 
+/// EW-FL-006 on a valve of a valve terminal: the port's push-in size is the module's entry for the valve's position,
+/// over the valve's own part's; an entry for another position does not apply.
+#[test]
+fn ew_fl_006_reads_a_valve_module_s_port_for_the_valve_s_position() {
+    let circuit = |position: u16| {
+        let mut fx = base();
+        fx.part(
+            0x655,
+            "MODULE-1",
+            &json!({"sections": {"fluid": {"ports": [{"designation": "2", "position": 1, "push_in_od": 8_000_000}]}}}),
+        );
+        fx.part(
+            0x656,
+            "VLV-6",
+            &json!({"sections": {"fluid": {"ports": [{"designation": "2", "push_in_od": 6_000_000}]}}}),
+        );
+        fx.push(json!({"$k": "plc_config_project", "id": us(CFG), "name": "PLC1", "profile": "siemens-tia-intl@2027.1"}));
+        fx.device(VT, "U", Some(1)).with(
+            "plc_station",
+            json!({"config_project": us(CFG), "role": "valve_terminal"}),
+        );
+        fx.with_parts(VT, &[0x655]);
+        part_of(&mut fx, V1, "Q", 1, (VALVE_DEF, VALVE_SYM));
+        fx.with_parts(V1, &[0x656]);
+        fx.rec_mut(&us(V1))["parent"] = json!(us(VT));
+        fx.rec_mut(&us(V1))["position"] = json!(position);
+        part_of(&mut fx, CYL, "M", 1, (CYL_DEF, CYL_SYM));
+        fx.conn(
+            0x4001,
+            P1,
+            at(V1, 1),
+            at(CYL, 0),
+            &json!({"kind": {"fluid": {"tube": {"part": {"copy": us(TUBE_PART)}}}}}),
+        );
+        fx
+    };
+    assert_eq!(
+        messages(&circuit(1), "EW-FL-006"),
+        ["tube -1Q1:2 → -1M1:A is 6 mm outside, but port -1Q1:2 takes 8 mm"]
+    );
+    assert_eq!(messages(&circuit(2), "EW-FL-006"), Vec::<String>::new());
+}
+
 /// EW-FL-009 (FR-FLU-019): a 24 V DC coil fed at 230 V, or at 24 V AC, reports; fed at 24 V DC it does not, nor where
 /// the potential names no AC or DC.
 #[test]
