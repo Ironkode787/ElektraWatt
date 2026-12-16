@@ -357,6 +357,11 @@ impl Engine {
         self.history.fold_last()
     }
 
+    /// [`Engine::fold_last_step`], the step named as the newest one is ([`History::fold_last_named_newest`]).
+    pub fn fold_last_step_named_newest(&mut self) -> bool {
+        self.history.fold_last_named_newest()
+    }
+
     /// Marks the current state as saved (the dirty flag, ARCH §5.3).
     pub fn mark_saved(&mut self) {
         self.history.mark_saved();

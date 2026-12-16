@@ -478,7 +478,7 @@ impl Whole {
                 .or_else(|| self.structure_toast(&card))
                 .or_else(|| renumber_toast(&card));
             let moved_to = self.moved_to(&card);
-            // The node made for the card is the step below: one undo takes both back.
+            // The node made for the card is the step below: one undo takes both back, named as the move.
             let fold = matches!(card.origin, CardOrigin::Bulk { made: Some((_, at)), .. } if at == rev);
             let Card { preview, edit, .. } = card;
             let out = self.commit(&edit.command, Kept::Card(preview, None));
@@ -486,7 +486,7 @@ impl Whole {
                 && fold
                 && let Some(p) = &mut self.project
             {
-                p.session.fold_last_step();
+                p.session.fold_last_step_named_newest();
             }
             if out == Outcome::Done
                 && let Some(mut text) = toast

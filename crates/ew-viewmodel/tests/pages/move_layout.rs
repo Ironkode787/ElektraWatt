@@ -3,7 +3,7 @@
 
 //! Move layout to another location… (doc 12 §2.2) where the cabinet is: the location's row, the layout page's row and
 //! its background each open the same form with the layout filled in; New location makes the node and moves the layout
-//! in one undo step, Cancel takes the node back; the card says what prints otherwise; Merge into… shows its card
+//! in one undo step named as the move, Cancel takes the node back; the card says what prints otherwise; Merge into… shows its card
 //! before Apply; the refusals change nothing; his own enclosure moves whole.
 
 use crate::common::{Tmp, done, form};
@@ -181,8 +181,13 @@ fn the_cabinet_offers_its_move_and_a_new_location_is_one_undo_step() {
     assert_eq!(space_location(&saved(&mut s, &tmp), space), Some(made));
     assert_eq!(placements(&s), before, "the placements stand where they stood");
 
-    // One Undo: the layout back at +CAB, +CAB2 gone.
+    // One Undo: the layout back at +CAB, +CAB2 gone; the step is the move's, not the node's.
     done(&mut s, "edit.undo", json!({}));
+    let undone = s.toast().map(|t| t.text.clone()).unwrap_or_default();
+    assert!(
+        undone.starts_with("Undone: Move layout") && !undone.contains("structure node"),
+        "{undone}"
+    );
     let session = saved(&mut s, &tmp);
     assert_eq!(space_location(&session, space), Some(old));
     assert_eq!(

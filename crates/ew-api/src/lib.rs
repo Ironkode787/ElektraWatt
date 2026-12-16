@@ -1453,6 +1453,12 @@ impl Session {
         self.engine.fold_last_step()
     }
 
+    /// [`Session::fold_last_step`], the step named as the newest one is: a move folded into the node made for it is
+    /// undone, redone and listed as the move.
+    pub fn fold_last_step_named_newest(&mut self) -> bool {
+        self.engine.fold_last_step_named_newest()
+    }
+
     /// The undo stack.
     pub fn history(&self) -> &History {
         self.engine.history()
