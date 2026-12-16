@@ -406,14 +406,7 @@ impl Session {
     /// first entry where none is marked main), as the browser files a part that names none. Listed under proposes it
     /// while the person has named none ([`Session::proposed_category`]); Save writes only what he names.
     pub(crate) fn listed_under(&self, q: &Q, p: &Part) -> Option<ew_schema::CategoryKey> {
-        p.category.clone().or_else(|| {
-            let t = p
-                .function_template
-                .iter()
-                .find(|t| t.main)
-                .or(p.function_template.first())?;
-            self.template_fndef(q, &t.fndef).map(|d| d.category)
-        })
+        p.listed_under(|r| self.template_fndef(q, r).map(|d| d.category))
     }
 
     /// Whether a held part is for what the query names: its own category's first level, or its main

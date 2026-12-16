@@ -157,6 +157,9 @@ pub struct PartSheet {
     /// The part as its texts last read ([`Session::reread`]): what the declaration's conditions ask of (the rows and
     /// groups the sheet shows, [`PartSheet::shows`]) and what Ready for reads, as the person changes the draft.
     pub(crate) read: Part,
+    /// Where that part is listed ([`Session::listed_under`]: its own category, else its main function's, from a held
+    /// copy or a library): what Listed under proposes and what shows the Cylinder group.
+    pub(crate) listed: Option<ew_schema::CategoryKey>,
     pub(crate) manufacturer: (LibRef, Vec<Value>),
     /// The names of the pins the PLC form gave when it last read: those it may take back when its channels change
     /// ([`PartSheet::pins_follow_plc`]); every other pin is the person's.
@@ -1190,6 +1193,7 @@ impl Session {
             drawn_faces: drawn_faces(q, copy, p),
             fndef: None,
             manufacturer: (p.manufacturer.clone(), Vec::new()),
+            listed: self.listed_under(q, p),
             read: c.item.clone(),
             original: c.item,
         };

@@ -312,16 +312,16 @@ static ON_DEMAND: [(Group, Holds); 3] = [
 ];
 
 /// Whether the sheet's part is a cylinder (doc 11 §2.6 rule 4): it holds cylinder data, or it is listed under Cylinders
-/// by its own Listed under, else by its main function's, a starter function as a piece's is. Never by its number.
+/// ([`PartSheet::listed`]: by its own Listed under, else by its main function's). Never by its number.
 fn is_cylinder(s: &PartSheet) -> bool {
-    let p = &s.read;
-    p.sections.fluid.as_ref().is_some_and(|f| f.cylinder.is_some())
-        || p.listed_under(|r| {
-            crate::output::starter_fndef_key(r.item.as_uuid())
-                .and_then(crate::output::starter_fndef_by_key)
-                .map(|d| d.item.category.clone())
-        })
-        .is_some_and(|c| c.0.as_str() == "CylinderFluid")
+    s.read
+        .sections
+        .fluid
+        .as_ref()
+        .is_some_and(|f| f.cylinder.is_some())
+        || s.listed
+            .as_ref()
+            .is_some_and(|(first, _, _)| first.as_str() == "CylinderFluid")
 }
 
 impl PartSheet {

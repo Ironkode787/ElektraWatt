@@ -201,6 +201,7 @@ impl Session {
     pub fn reread(&self, sheet: &mut PartSheet) {
         if self.sheet_reads(sheet) {
             sheet.read = self.sheet_part(sheet);
+            sheet.listed = self.listed_under(&self.query(), &sheet.read);
         }
     }
 
@@ -222,12 +223,13 @@ impl Session {
     }
 
     /// Where Listed under proposes the open sheet's part is listed while it names nothing: its main function's
-    /// category ([`Session::listed_under`]), as `a/b/c` the field takes; `None` where it names one or has no function.
+    /// category as the sheet last read it ([`Session::reread`]), as `a/b/c` the field takes; `None` where it names one
+    /// or has no function.
     pub fn proposed_category(&self, sheet: &PartSheet) -> Option<String> {
         if !sheet.text("category").trim().is_empty() {
             return None;
         }
-        let (a, b, c) = self.listed_under(&self.query(), sheet.read())?;
+        let (a, b, c) = sheet.listed.as_ref()?;
         Some(format!("{}/{}/{}", a.as_str(), b.as_str(), c.as_str()))
     }
 
