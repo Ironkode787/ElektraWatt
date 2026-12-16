@@ -135,4 +135,4 @@ WP-S7.05,S7,"User documentation, rule pages and MVP tutorials",M2,M2,,MVP,4.5,6.
 WP-S7.06,S7,"M4's acceptance on the sample project: its cabinet, routed, with the blessed outputs",M4,M4,,1.0,2,3,4.5,WP-S4.08 WP-S5.07,,FR-LAY-051 FR-MFG-031,AC-34 AC-35,Content maintainer
 WP-S7.07,S7,"Documentation and tutorials 1.0, German translation",M7,M7,,1.0,3.5,5,7.5,WP-S7.05,,NFR-DOC-03 NFR-A11Y-06 NFR-COMP-06 NFR-I18N-01,NFR-DOC-03,Docs maintainer
 WP-S7.08,S7,First manufacturer data pack and content repositories,M7,M7,,1.0,1.5,2.5,4,WP-S1.38,,NFR-LIC-06,,Content maintainer
-WP-S7.09,S7,Pneumatic content 2: what the new features and the sample's machine need,M5,M5,,1.0,1,1.5,2.5,WP-S1.25,,FR-SYM-008 FR-FLU-001 FR-FLU-007,AC-43,Content maintainer
+WP-S7.09,S7,"Pneumatic content 2: the part data the new features read, and what the sample's machine lacks",M5,M5,,1.0,1,1.5,2.5,WP-S1.25,,FR-SYM-008 FR-FLU-001 FR-FLU-007,AC-43,Content maintainer
