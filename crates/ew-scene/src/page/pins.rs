@@ -46,11 +46,11 @@ pub(crate) fn cell_dividers(view: &PageView) -> Vec<Item> {
     };
     let mut out = Vec::new();
     for rv in sorted_reps(view) {
-        let pins = cell_pins(rv);
+        let pins = cell_pins(view.grid, rv);
         let Some(outline) = rv.rep.box_.as_ref().and_then(|b| {
             b.outline
                 .iter()
-                .map(|p| Rect::from_point(rv.rep.pos + rv.rep.orient.apply(*p)))
+                .filter_map(|p| ew_derive::rep_point(&rv.rep, view.grid, *p).map(Rect::from_point))
                 .reduce(Rect::union)
         }) else {
             continue;
@@ -70,10 +70,10 @@ pub(crate) fn cell_dividers(view: &PageView) -> Vec<Item> {
     out
 }
 
-/// The channel pins of a PLC card drawn in one row (its [`PinText`]s with a `cell`), on the page and with the way their
-/// wires leave, from left to right; empty for any other representation. Only a pin whose wire leaves up or down on the
-/// page has a cell: a card's box turned a quarter keeps its pin texts as any box does.
-fn cell_pins(rv: &RepView) -> Vec<(Pt2, Dir4, &PinText)> {
+/// The channel pins of a PLC card drawn in one row (its [`PinText`]s with a `cell`), on a page of `grid` and with the way
+/// their wires leave, from left to right; empty for any other representation. Only a pin whose wire leaves up or down on
+/// the page has a cell: a card's box turned a quarter keeps its pin texts as any box does.
+fn cell_pins(grid: Grid, rv: &RepView) -> Vec<(Pt2, Dir4, &PinText)> {
     let Some(b) = &rv.rep.box_ else {
         return Vec::new();
     };
@@ -86,7 +86,7 @@ fn cell_pins(rv: &RepView) -> Vec<(Pt2, Dir4, &PinText)> {
             if !matches!(dir, Dir4::Up | Dir4::Down) {
                 return None;
             }
-            Some((rv.rep.pos + rv.rep.orient.apply(cp.pos), dir, pin))
+            Some((ew_derive::rep_point(&rv.rep, grid, cp.pos)?, dir, pin))
         })
         .collect();
     out.sort_by_key(|(at, _, pin)| (at.x, pin.idx));
@@ -139,7 +139,7 @@ pub(crate) fn pin_texts(view: &PageView) -> Vec<PlacedPin> {
         }
         // A card drawn in cells: each channel pin's texts level in its cell, the designation and address next to the
         // pin and the function text under it inside the box, kept within the cell's width.
-        let cells = cell_pins(rv);
+        let cells = cell_pins(view.grid, rv);
         let pitch = cells
             .windows(2)
             .map(|w| w[1].0.x.0 - w[0].0.x.0)
@@ -191,7 +191,9 @@ pub(crate) fn pin_texts(view: &PageView) -> Vec<PlacedPin> {
             if pin.text.is_empty() {
                 continue;
             }
-            let at = rep.pos + rep.orient.apply(cp.pos);
+            let Some(at) = ew_derive::rep_point(rep, view.grid, cp.pos) else {
+                continue;
+            };
             let Some((offset, angle, align)) =
                 pin_text_place(&symbol::transform_dir(&cp.dir, rep.orient), &pin.text)
             else {

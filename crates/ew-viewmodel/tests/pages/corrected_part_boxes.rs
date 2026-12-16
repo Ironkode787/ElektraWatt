@@ -144,9 +144,13 @@ fn a_box_that_would_grow_past_the_drawing_area_goes_back_inside() {
     assert!(right(&after) <= area[2], "{} past {}", right(&after), area[2]);
     let left = |b: &TableBox| b.outline.iter().map(|p| p.0).min().unwrap_or(0);
     assert!(left(&after) < left(&before), "the box went back left");
+    // Each drawn on a grid position: within 1 nm of its place shifted with the first (doc 06a §2.1).
     let shift = after.cps[0].1.0 - before.cps[0].1.0;
     assert!(
-        (0..6).all(|i| after.cps[i].1 == (before.cps[i].1.0 + shift, before.cps[i].1.1)),
+        (0..6).all(|i| {
+            let (a, b) = (after.cps[i].1, before.cps[i].1);
+            (a.0 - b.0 - shift).abs() <= 1 && a.1 == b.1
+        }),
         "the six keep their places on the box"
     );
 }

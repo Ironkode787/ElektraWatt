@@ -244,6 +244,7 @@ fn drawn_elsewhere(q: &Q, device: Id<Device>) -> Option<(String, Id<Representati
 pub fn page_plug_notes(q: &Q, page: Id<Page>) -> Vec<PlugNoteView> {
     let reps = q.reps();
     let functions = q.functions();
+    let grid = page_grid(q, ew_derive::PageRef::Drawn(page));
     let mut ids: Vec<Id<Representation>> = q.idx().reps_by_page(page).collect();
     ids.sort();
     let mut out = Vec::new();
@@ -292,7 +293,9 @@ pub fn page_plug_notes(q: &Q, page: Id<Page>) -> Vec<PlugNoteView> {
                 ew_derive::PlugPin::Common => "COM".to_owned(),
             };
             let o = rep.orient;
-            let at = rep.pos + o.apply(cp.pos);
+            let Some(at) = ew_derive::rep_point(rep, grid, cp.pos) else {
+                continue;
+            };
             let dir = crate::geometry::orient_dir(
                 crate::geometry::orient_index(o),
                 crate::output::editing::dir_of(&cp.dir),

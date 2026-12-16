@@ -636,7 +636,7 @@ fn graphics_cells(
     let mut rows: Option<(u32, u32)> = None;
     for (x, y) in [(x0, y0), (x1, y0), (x0, y1), (x1, y1)] {
         let local = Pt2::new(Nm(i64::try_from(x).ok()?), Nm(i64::try_from(y).ok()?));
-        let at = r.pos.checked_add(r.orient.checked_apply(local)?)?;
+        let at = ew_derive::rep_point(r, ew_derive::page_grid(q, r.page), local)?;
         let cell = q.get::<CellOf>((r.page, at)).as_ref().clone()?;
         let c = columns.get_or_insert((cell.column, cell.column));
         c.0 = c.0.min(cell.column);

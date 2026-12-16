@@ -128,10 +128,7 @@ pub(crate) fn follow_bus_symbols_of(
         let grid = tx.require::<Page>(rep.page)?.grid;
         let before: BTreeMap<(Id<Function>, u16), Pt2> = ew_derive::rep_drawn_cps(&drawn, &symbol)
             .into_iter()
-            .filter_map(|c| {
-                let at = drawn.pos.checked_add(drawn.orient.checked_apply(c.local)?)?;
-                Some(((c.function, c.idx), grid.settle_point(at)))
-            })
+            .filter_map(|c| Some(((c.function, c.idx), ew_derive::rep_point(&drawn, grid, c.local)?)))
             .collect();
         if crate::geometry::drawn(tx, &rep).is_some_and(|(s, _)| *s != *symbol) {
             done.symbols.push((rid, rep.page));

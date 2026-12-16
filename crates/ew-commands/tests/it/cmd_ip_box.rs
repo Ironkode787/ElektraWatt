@@ -923,24 +923,25 @@ fn reshape_to_a_triangle_moves_the_cp_of_the_vanished_edge_to_the_nearest_edge_w
     );
 }
 
-/// `box.reshape` reshapes a drifted box's untouched vertices, the drift kept: the box sits 1 nm
+/// `box.reshape` reshapes a drifted box's untouched vertices, the drift kept: the box sits 1.2 mm
 /// off the grid; widening it moves the right edge to a grid point and keeps the left vertices where they were, off
 /// the grid. A touched vertex off the grid is still refused.
 #[test]
 fn a_drifted_box_reshapes_with_its_untouched_vertices_kept() {
+    const DRIFT: i64 = 1_200_000;
     let mut e = engine(ip_model(|records| {
         for rec in records.iter_mut() {
             if let Record::Representation(r) = rec {
                 if r.id == REP_102F2 {
-                    r.pos = pt(BOX_POS + 1, BOX_POS);
+                    r.pos = pt(BOX_POS + DRIFT, BOX_POS);
                     r.box_ = Some(box_spec(rect(18, 12), standard_cps()));
                 }
             }
         }
     }));
     let old = rect(18, 12);
-    // the right edge on the grid in page coordinates: one nanometre less in box coordinates
-    let right = Nm(grid_at(20).0 - 1);
+    // the right edge on the grid in page coordinates: the drift less in box coordinates
+    let right = Nm(grid_at(20).0 - DRIFT);
     let outline = vec![
         old[0],
         Pt2::new(right, old[1].y),
@@ -958,7 +959,7 @@ fn a_drifted_box_reshapes_with_its_untouched_vertices_kept() {
     ];
     assert_eq!(
         rejection(e.execute(&reshape(touched_off_grid, None))),
-        "the outline's corner at x 60.9, y 7.9 mm on page 102 is not on the drawing grid; move it onto the grid"
+        "the outline's corner at x 62.1, y 7.9 mm on page 102 is not on the drawing grid; move it onto the grid"
     );
 }
 
@@ -977,9 +978,9 @@ fn reshape_rejections_write_nothing() {
     rejected_with(e.execute(&cmd), "no box");
     // Two outline vertices.
     invalid_at(e.execute(&reshape(vec![pt(0, 0), pt(G, 0)], None)), "/outline");
-    // An off-grid vertex.
+    // An off-grid vertex: 2 nm beside the grid (1 nm beside it is the grid's own number, doc 06a §2.1).
     let mut outline = good();
-    outline[2] = pt(outline[2].x.0, outline[2].y.0 + 1);
+    outline[2] = pt(outline[2].x.0, outline[2].y.0 + 2);
     assert_eq!(
         rejection(e.execute(&reshape(outline, None))),
         "the outline's corner at x 60.9, y 39.7 mm on page 102 is not on the drawing grid; move it onto the grid"
@@ -1006,13 +1007,13 @@ fn reshape_rejections_write_nothing() {
         )),
         "/cps/1/pos",
     );
-    // A CP off the grid (on the outline).
+    // A CP off the grid (on the outline), 2 nm along its edge.
     assert_eq!(
         rejection(e.execute(&reshape(
             good(),
             Some(vec![
                 box_cp(6, pt(4 * G, 4 * G), Dir4::Down),
-                box_cp(2, pt(2 * G + 1, 0), Dir4::Up),
+                box_cp(2, pt(2 * G + 2, 0), Dir4::Up),
             ]),
         ))),
         "the box's connection point at x 23.8, y 7.9 mm on page 102 is not on the drawing grid; move it onto the grid"

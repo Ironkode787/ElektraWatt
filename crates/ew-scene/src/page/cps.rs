@@ -55,19 +55,12 @@ pub fn drawn_cps(grid: Grid, reps: &[RepView]) -> BTreeMap<(Uuid, u16), (Pt2, Di
         // The symbol's CPs, else a black box's CPs of `Representation.box` (the derivation's rule). A direction of a
         // newer format stays unknown.
         for cp in ew_derive::rep_drawn_cps(rep, def) {
-            let Some(at) = rep
-                .orient
-                .checked_apply(cp.local)
-                .and_then(|p| rep.pos.checked_add(p))
-            else {
+            let Some(at) = ew_derive::rep_point(rep, grid, cp.local) else {
                 continue;
             };
             let dir = cp.dir.unwrap_or(Dir4::Unknown(serde_json::Value::Null));
-            map.entry((cp.function.as_uuid(), cp.idx)).or_insert((
-                grid.settle_point(at),
-                dir,
-                rep.id.as_uuid(),
-            ));
+            map.entry((cp.function.as_uuid(), cp.idx))
+                .or_insert((at, dir, rep.id.as_uuid()));
         }
         // A strip segment: one point per drawn terminal and side (`ew_derive::strip_terminal_end`).
         if !rv.terminals.is_empty() {

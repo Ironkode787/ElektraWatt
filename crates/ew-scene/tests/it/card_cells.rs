@@ -97,8 +97,10 @@ fn runs(v: &PageView) -> Vec<(String, Pt2, Pt2, bool)> {
 fn a_card_in_one_row_prints_its_channels_level_in_cells() {
     let v = view("r0");
     let r = runs(&v);
-    let (x0, y0) = (g(20), g(20));
-    let (top, bottom) = (y0, y0 + g(6));
+    let x0 = g(20);
+    // The page draws the box at the grid's own numbers (`g` rounds down, the grid to the nearest; doc 06a §2.1).
+    let drawn = |k: i64| ew_units::Grid::new(7_937_500, 3).ok().and_then(|q| q.at(k)).expect("a grid position").0;
+    let (top, bottom) = (drawn(20), drawn(26));
     for (k, (line, function)) in [
         ("0 Q0.0", Some("Pump on")),
         ("1 Q0.1", None),
@@ -162,7 +164,7 @@ fn a_card_in_one_row_prints_its_channels_level_in_cells() {
             _ => None,
         })
         .collect();
-    let middle = |a: i64, b: i64| x0 + g(a) + (g(b) - g(a)) / 2;
+    let middle = |a: i64, b: i64| drawn(20 + a) + (drawn(20 + b) - drawn(20 + a)) / 2;
     assert_eq!(dividers, [middle(5, 13), middle(13, 21)], "{dividers:?}");
 }
 

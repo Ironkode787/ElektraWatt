@@ -291,7 +291,8 @@ pub struct TableIp {
     pub external: bool,
 }
 
-/// A black box's geometry, absolute on the page.
+/// A black box's geometry, absolute on the page, where the page draws it: a point within 1 nm of a grid position is
+/// the grid's own number (`ew_derive::rep_point`).
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct TableBox {
     /// The outline's vertices.
@@ -570,10 +571,8 @@ impl Session {
             i64::try_from(page.grid.num()).unwrap_or(i64::MAX),
             i64::try_from(page.grid.den()).unwrap_or(1),
         );
-        let drawn = ew_scene::page::drawn_cps(
-            crate::output::view::page_grid(&q, page_ref),
-            &q.get::<PageRepsOf>(page_id),
-        );
+        let page_grid = crate::output::view::page_grid(&q, page_ref);
+        let drawn = ew_scene::page::drawn_cps(page_grid, &q.get::<PageRepsOf>(page_id));
         let styles = crate::output::layers::text_style_table(&q);
         // The tags where the scene's tag rule placed them, from the labels layer the page draws.
         let labels = crate::output::layers::page_layer(&q, page_ref, ew_dl::Layer::Labels);
@@ -628,17 +627,16 @@ impl Session {
                 _ => None,
             });
             let black_box = rep.box_.as_ref().map(|b| {
-                // A point of the box turned as the scene turns the representation, translated to its place.
-                let abs = |p: Pt2| {
-                    let r = pt(rep.orient.apply(p));
-                    (r.0.saturating_add(pos.0), r.1.saturating_add(pos.1))
-                };
+                // A point of the box where the page draws it (`ew_derive::rep_point`: a point within 1 nm of a grid
+                // position is the grid's own number). The format keeps a place and an offset within ±2^53, so the
+                // sum never overflows.
+                let abs = |p: Pt2| ew_derive::rep_point(&rep, page_grid, p).map(pt);
                 TableBox {
-                    outline: b.outline.iter().map(|p| abs(*p)).collect(),
+                    outline: b.outline.iter().filter_map(|p| abs(*p)).collect(),
                     cps: b
                         .cps
                         .iter()
-                        .map(|cp| (cp.idx, abs(cp.pos), orient_dir(o, dir_of(&cp.dir))))
+                        .filter_map(|cp| Some((cp.idx, abs(cp.pos)?, orient_dir(o, dir_of(&cp.dir)))))
                         .collect(),
                     valve_terminal: first
                         .as_ref()

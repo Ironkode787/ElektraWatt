@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use ew_ids::Id;
 use ew_schema::{BoxCp, BoxSpec, Connection, Dir4, Endpoint, Function, Kind, Page, Representation};
-use ew_units::{Grid, Nm, Orient2, Pt2};
+use ew_units::{Grid, Nm, Pt2};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -24,13 +24,17 @@ use ew_l10n::Text;
 /// `box.reshape` (`ReshapeBox`, FR-DEV-039): replaces the outline of a black box (a representation with a `box`),
 /// and its connection points with `cps`, or re-projects them onto the new outline.
 ///
+/// - **The grid.** Every point is judged as the page draws it (`ew_derive::rep_point`: `pos + orient(v)`, a point
+///   within 1 nm of a grid position being that position), and every coordinate the reshape sets or moves settles on
+///   the page's connection grid. A coordinate it leaves where it was is not its to judge: a box off the grid (after
+///   `page.set_grid`, an import) is reshaped on its other sides and keeps what it does not change.
 /// - `outline` is relative to the representation's `pos` (under its orientation, as `box.black` stores it): at
-///   least three vertices, each on the page's connection grid in absolute terms (`pos + orient(v)`), but for a
-///   coordinate that a vertex of the current outline has: a side kept keeps its number, also 1 nm beside the grid
-///   (a box moved by grid steps on the QET grid) or off it (a drifted box).
-/// - **With `cps`** the box's CPs are replaced: function CP indices distinct, each CP on the grid in absolute terms
-///   by the same rule (a CP moved along a kept side keeps the side's coordinate; one the box has unchanged keeps its
-///   place) and on the outline (on an edge `v(i) v(i+1)`, the outline closed).
+///   least three vertices. A vertex the old outline has, or a coordinate the old outline's vertex of the same index
+///   has, is left where it was; any other coordinate is set.
+/// - **With `cps`** the box's CPs are replaced: function CP indices distinct, each CP on the outline (on an edge
+///   `v(i) v(i+1)`, the outline closed). A CP the box has at the same point is left where it was; any other is new or
+///   moved, and its coordinate along its edge settles on the grid (both on a slanted edge), its coordinate across it
+///   being the edge's own: a pin on a side off the grid is never further off than the side.
 /// - **Without `cps`** every CP is re-projected (doc 06 §8 item 13): it keeps the index of the edge it lay on
 ///   (the first edge containing it, in outline order; on a corner the edge it leaves by its direction) and its
 ///   direction. The CPs of one edge keep their order and
@@ -49,10 +53,10 @@ use ew_l10n::Text;
 /// - Inner graphics keep their place on the page. Routes of the connections on the page at the box's CPs follow each
 ///   moved CP (`geometry::follow_end`).
 ///
-/// Rejected: a representation that does not exist or has no box; fewer than three outline vertices or one off the
-/// grid; with `cps`, two CPs with one index, a CP off the grid or off the outline, or one moved onto a corner of the
-/// outline; without `cps`, an edge too short for the CPs it carries (one grid step apart and one to spare at each
-/// corner); a box CP that a connection on the page ends at and that the new CPs no longer draw (keep it in `cps`).
+/// Rejected: a representation that does not exist or has no box; fewer than three outline vertices or a coordinate
+/// set off the grid; with `cps`, two CPs with one index, a CP off the outline or set off the grid, or one moved onto a
+/// corner of the outline; without `cps`, an edge too short for the CPs it carries (one grid step apart and one to spare
+/// at each corner); a box CP that a connection on the page ends at and that the new CPs no longer draw (keep it in `cps`).
 /// Interactive. Outcome: the representation.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -227,55 +231,66 @@ fn out_of_range<T>(tx: &TxBuilder<'_>) -> Result<T, CmdError> {
     tx.reject(text!("refusal-box-reshape-out-of-range"))
 }
 
-/// A corner or a pin that a reshape places (`p`, absolute, in range) stands on the grid, but for a coordinate that a
-/// corner of the box's old outline (`old_abs`) has: a side the reshape keeps keeps its number, as an untouched corner
-/// keeps its place, also 1 nm beside the grid's number where a move by grid steps on the QET grid set it (the box's
-/// place plus the side's offset, each rounded, docs/design/06a-drafting.md §2.1), or off the grid in a drifted box. So
-/// a side dragged moves its own coordinate only, and a pin moved along a side keeps the side's, as the Select tool
-/// sends them from the points the page holds. Else refused as [`require_on_grid`] refuses.
-fn require_side_or_grid(
+/// The law of the grid for what a reshape sets or moves (doc 06 §5.7): each coordinate of `drawn` (a point as the page
+/// draws it, [`Frame::drawn`]) that `set` names, `(x, y)`, settles on a grid position; a point within 1 nm of one is
+/// that position (docs/design/06a-drafting.md §2.1). A coordinate the reshape leaves where it was is not judged. Else
+/// refused as [`require_on_grid`] refuses, naming the point.
+fn require_settled(
     tx: &TxBuilder<'_>,
     page: Id<Page>,
     grid: Grid,
-    old_abs: &[Pt2],
-    p: Pt2,
+    drawn: Pt2,
+    set: (bool, bool),
     field: &str,
 ) -> Result<(), CmdError> {
-    let x = on_grid(grid, p.x) || old_abs.iter().any(|o| o.x == p.x);
-    let y = on_grid(grid, p.y) || old_abs.iter().any(|o| o.y == p.y);
-    if x && y {
-        return Ok(());
+    if (set.0 && !on_grid(grid, drawn.x)) || (set.1 && !on_grid(grid, drawn.y)) {
+        return require_on_grid(tx, page, drawn, field);
     }
-    require_on_grid(tx, page, p, field)
+    Ok(())
 }
 
-/// The representation's frame: its position and orientation on the page, and the page's grid.
+/// The representation the reshape changes, its frame on the page, and the page's grid.
 #[derive(Clone, Copy)]
-struct Frame {
-    pos: Pt2,
-    orient: Orient2,
+struct Frame<'a> {
+    rep: &'a Representation,
     grid: Grid,
 }
 
-impl Frame {
-    /// The absolute page point of a relative box point (`pos + orient(v)`).
+impl Frame<'_> {
+    /// The absolute page point of a relative box point as stored (`pos + orient(v)`): what [`Self::rel`] turns back
+    /// into the box's own frame, so that a point the reshape leaves keeps its number.
     fn abs(self, v: Pt2) -> Result<Pt2, OutOfRange> {
         if !point_in_range(v) {
             return Err(OutOfRange);
         }
-        add(self.pos, self.orient.apply(v))
+        add(self.rep.pos, self.rep.orient.apply(v))
     }
 
-    /// A pin's or a corner's point as the page draws it: on the grid's own number where it lies within 1 nm of a
-    /// grid position (`Grid::settle_point`, docs/design/06a-drafting.md §2.1).
+    /// A pin's or a corner's point as the page draws it (`ew_derive::rep_point`: the grid's own number where it lies
+    /// within 1 nm of a grid position, docs/design/06a-drafting.md §2.1): what the reshape compares and judges.
     fn drawn(self, v: Pt2) -> Result<Pt2, OutOfRange> {
-        self.abs(v).map(|p| self.grid.settle_point(p))
+        self.abs(v)?;
+        ew_derive::rep_point(self.rep, self.grid, v).ok_or(OutOfRange)
     }
 
     /// The relative box point of an absolute page point.
     fn rel(self, p: Pt2) -> Result<Pt2, OutOfRange> {
-        sub(p, self.pos).map(|d| self.orient.inverse().apply(d))
+        sub(p, self.rep.pos).map(|d| self.rep.orient.inverse().apply(d))
     }
+
+    /// An outline of relative vertices on the page, as stored and as drawn.
+    fn outline(self, vs: &[Pt2]) -> Result<Outline, OutOfRange> {
+        let abs = vs.iter().map(|v| self.abs(*v)).collect::<Result<_, _>>()?;
+        let drawn = vs.iter().map(|v| self.drawn(*v)).collect::<Result<_, _>>()?;
+        Ok(Outline { abs, drawn })
+    }
+}
+
+/// An outline on the page: its vertices as stored (`abs`), along which pins are placed, and as the page draws them
+/// (`drawn`), by which they are compared.
+struct Outline {
+    abs: Vec<Pt2>,
+    drawn: Vec<Pt2>,
 }
 
 impl Command for ReshapeBox {
@@ -296,8 +311,7 @@ impl Command for ReshapeBox {
         }
         let page = tx.require::<Page>(rep.page)?;
         let frame = Frame {
-            pos: rep.pos,
-            orient: rep.orient,
+            rep: &rep,
             grid: page.grid,
         };
         if self.outline.len() < 3 {
@@ -307,17 +321,19 @@ impl Command for ReshapeBox {
                 text!("refusal-box-reshape-few-vertices"),
             ));
         }
-        let (new_abs, old_abs) = self.absolute_outlines(tx, rep.page, &old, frame)?;
+        let (new_outline, old_outline) = self.outlines(tx, rep.page, &old, frame)?;
         let mut notices: Vec<Text> = Vec::new();
         let cps: Vec<BoxCp> = match &self.cps {
             Some(cps) => {
-                self.check_given_cps(tx, &rep, &old, frame, (&new_abs, &old_abs), cps)?;
+                self.check_given_cps(tx, &rep, &old, frame, &new_outline, cps)?;
                 cps.clone()
             }
             None => {
                 let (mut placed, groups) =
-                    edge_of_each_cp(tx, &old, frame, &new_abs, &old_abs, &mut notices)?;
-                for (k, at, dir) in self.place_edge_groups(tx, &old, frame, &new_abs, &old_abs, groups)? {
+                    edge_of_each_cp(tx, &old, frame, (&new_outline, &old_outline), &mut notices)?;
+                for (k, at, dir) in
+                    self.place_edge_groups(tx, &old, frame, (&new_outline, &old_outline), groups)?
+                {
                     placed[k] = Some((at, dir));
                 }
                 let mut out = Vec::with_capacity(old.cps.len());
@@ -354,44 +370,40 @@ impl Command for ReshapeBox {
 }
 
 impl ReshapeBox {
-    /// The new and the old outline in absolute page points; a vertex of the new outline stands on the grid but for a
-    /// coordinate of the box's sides ([`require_side_or_grid`]).
-    fn absolute_outlines(
+    /// The new and the old outline; each coordinate of a new vertex that the reshape sets settles on the grid
+    /// ([`require_settled`]): a vertex the old outline has, and a coordinate that the old outline's vertex of the same
+    /// index has, are left where they were (a side dragged sets one coordinate of its two corners).
+    fn outlines(
         &self,
         tx: &TxBuilder<'_>,
         page: Id<Page>,
         old: &BoxSpec,
-        frame: Frame,
-    ) -> Result<(Vec<Pt2>, Vec<Pt2>), CmdError> {
-        let mut old_abs: Vec<Pt2> = Vec::with_capacity(old.outline.len());
-        for v in &old.outline {
-            let Ok(p) = frame.abs(*v) else {
-                return out_of_range(tx);
-            };
-            old_abs.push(p);
+        frame: Frame<'_>,
+    ) -> Result<(Outline, Outline), CmdError> {
+        let (Ok(old), Ok(new)) = (frame.outline(&old.outline), frame.outline(&self.outline)) else {
+            return out_of_range(tx);
+        };
+        for (i, v) in new.drawn.iter().enumerate() {
+            if old.drawn.contains(v) {
+                continue;
+            }
+            let was = old.drawn.get(i);
+            let set = (was.is_none_or(|o| o.x != v.x), was.is_none_or(|o| o.y != v.y));
+            require_settled(tx, page, frame.grid, *v, set, &format!("/outline/{i}"))?;
         }
-        let mut new_abs: Vec<Pt2> = Vec::with_capacity(self.outline.len());
-        for (i, v) in self.outline.iter().enumerate() {
-            let Ok(p) = frame.abs(*v) else {
-                return out_of_range(tx);
-            };
-            require_side_or_grid(tx, page, frame.grid, &old_abs, p, &format!("/outline/{i}"))?;
-            new_abs.push(p);
-        }
-        Ok((new_abs, old_abs))
+        Ok((new, old))
     }
 
-    /// With `cps`: each given CP has an index of its own, stands on the grid unless the box has it unchanged (but for a
-    /// coordinate of the box's sides, [`require_side_or_grid`]), lies on the new outline, shares no point with an
-    /// earlier one and stands on no corner unless kept; and a box of a part takes no pin names. `outlines` are the new
-    /// and the old outline in absolute page points.
+    /// With `cps`: each given CP has an index of its own, lies on the new outline, stands on the grid along its edge
+    /// unless the box has it at that point ([`require_settled`]), shares no point with an earlier one and stands on no
+    /// corner unless kept; and a box of a part takes no pin names.
     fn check_given_cps(
         &self,
         tx: &TxBuilder<'_>,
         rep: &Representation,
         old: &BoxSpec,
-        frame: Frame,
-        (new_abs, old_abs): (&[Pt2], &[Pt2]),
+        frame: Frame<'_>,
+        new: &Outline,
         cps: &[BoxCp],
     ) -> Result<(), CmdError> {
         let mut seen = BTreeSet::new();
@@ -403,26 +415,34 @@ impl ReshapeBox {
                     text!("refusal-box-cp-index-twice"),
                 ));
             }
-            let Ok(p) = frame.abs(cp.pos) else {
+            let Ok(at) = frame.drawn(cp.pos) else {
                 return out_of_range(tx);
             };
-            // A pin the box has is untouched and keeps its place, as an untouched vertex does: also 1 nm
-            // beside the grid's number of its position (the box's place plus the pin's offset, each rounded,
-            // in a file of an earlier candidate). A pin that is new or moved stands on the grid, but for the
-            // coordinate of a side it stands on.
-            let kept = old.cps.iter().any(|c| c.idx == cp.idx && c.pos == cp.pos);
-            if !kept {
-                require_side_or_grid(tx, rep.page, frame.grid, old_abs, p, &format!("/cps/{i}/pos"))?;
-            }
-            if !edges(new_abs).any(|(_, a, b)| on_segment(p, a, b)) {
+            // A pin the box has at this point is left where it was, as an untouched vertex is: also off the grid.
+            let kept = old
+                .cps
+                .iter()
+                .any(|c| c.idx == cp.idx && frame.drawn(c.pos) == Ok(at));
+            let Some((_, a, b)) = edges(&new.drawn).find(|(_, a, b)| on_segment(at, *a, *b)) else {
                 return Err(CmdError::invalid_params(
                     Self::NAME,
                     format!("/cps/{i}/pos"),
                     text!("refusal-box-reshape-cp-off-outline"),
                 ));
+            };
+            // A pin new or moved stands on the grid along its edge; across it, it has the edge's own coordinate, which
+            // the outline's law judged (both coordinates along a slanted edge).
+            if !kept {
+                require_settled(
+                    tx,
+                    rep.page,
+                    frame.grid,
+                    at,
+                    (a.x != b.x, a.y != b.y),
+                    &format!("/cps/{i}/pos"),
+                )?;
             }
             // Two pins never stand on one point (a dragged pin landed on its neighbour's).
-            let at = frame.grid.settle_point(p);
             let twice = cps[..i].iter().any(|o| frame.drawn(o.pos) == Ok(at));
             if twice {
                 return Err(CmdError::invalid_params(
@@ -432,7 +452,7 @@ impl ReshapeBox {
                 ));
             }
             // A pin never stands on a corner; one stored there stays until it is moved.
-            if !kept && self.outline.iter().any(|v| frame.drawn(*v) == Ok(at)) {
+            if !kept && new.drawn.contains(&at) {
                 return Err(CmdError::invalid_params(
                     Self::NAME,
                     format!("/cps/{i}/pos"),
@@ -467,23 +487,24 @@ impl ReshapeBox {
         &self,
         tx: &TxBuilder<'_>,
         old: &BoxSpec,
-        frame: Frame,
-        new_abs: &[Pt2],
-        old_abs: &[Pt2],
+        frame: Frame<'_>,
+        (new, was): (&Outline, &Outline),
         groups: BTreeMap<usize, Vec<(usize, Pt2)>>,
     ) -> Result<Vec<(usize, Pt2, Dir4)>, CmdError> {
         let mut placed = Vec::new();
         for (i, mut group) in groups {
-            let (a, b) = (old_abs[i], old_abs[(i + 1) % old_abs.len()]);
-            let (na, nb) = (new_abs[i], new_abs[(i + 1) % new_abs.len()]);
+            // The edges compared as drawn; the pins placed on the new edge's stored coordinate across it.
+            let (a, b) = (was.drawn[i], was.drawn[(i + 1) % was.drawn.len()]);
+            let (na, nb) = (new.drawn[i], new.drawn[(i + 1) % new.drawn.len()]);
+            let across = new.abs[i];
             // Along x on a horizontal edge, else along y.
             let along_x = na.y == nb.y && na.x != nb.x;
             let coord = |p: Pt2| if along_x { p.x.0 } else { p.y.0 };
             let onto = |c: i64| {
                 if along_x {
-                    Pt2::new(Nm(c), na.y)
+                    Pt2::new(Nm(c), across.y)
                 } else {
-                    Pt2::new(na.x, Nm(c))
+                    Pt2::new(across.x, Nm(c))
                 }
             };
             group.sort_by_key(|(k, p)| (coord(*p), *k));
@@ -516,7 +537,7 @@ impl ReshapeBox {
         tx: &mut TxBuilder<'_>,
         rep: &Representation,
         old: &BoxSpec,
-        frame: Frame,
+        frame: Frame<'_>,
         cps: Vec<BoxCp>,
     ) -> Result<(), CmdError> {
         let corner = Pt2::new(
@@ -564,23 +585,23 @@ impl ReshapeBox {
 fn edge_of_each_cp(
     tx: &TxBuilder<'_>,
     old: &BoxSpec,
-    frame: Frame,
-    new_abs: &[Pt2],
-    old_abs: &[Pt2],
+    frame: Frame<'_>,
+    (new, was): (&Outline, &Outline),
     notices: &mut Vec<Text>,
 ) -> Result<(Vec<Option<(Pt2, Dir4)>>, BTreeMap<usize, Vec<(usize, Pt2)>>), CmdError> {
-    let inverse = frame.orient.inverse();
-    let area = signed_area2(new_abs);
-    let old_area = signed_area2(old_abs);
+    let inverse = frame.rep.orient.inverse();
+    let area = signed_area2(&new.drawn);
+    let old_area = signed_area2(&was.drawn);
     let mut placed: Vec<Option<(Pt2, Dir4)>> = vec![None; old.cps.len()];
     let mut groups: BTreeMap<usize, Vec<(usize, Pt2)>> = BTreeMap::new();
     for (k, cp) in old.cps.iter().enumerate() {
-        let Ok(p) = frame.abs(cp.pos) else {
+        let (Ok(p), Ok(at)) = (frame.abs(cp.pos), frame.drawn(cp.pos)) else {
             return out_of_range(tx);
         };
-        // Of two edges at a corner, the one the CP leaves by its direction.
-        let containing: Vec<(usize, Pt2, Pt2)> =
-            edges(old_abs).filter(|(_, a, b)| on_segment(p, *a, *b)).collect();
+        // Of two edges at a corner, the one the CP leaves by its direction; compared as drawn.
+        let containing: Vec<(usize, Pt2, Pt2)> = edges(&was.drawn)
+            .filter(|(_, a, b)| on_segment(at, *a, *b))
+            .collect();
         let leaves = |a: Pt2, b: Pt2| {
             outward(a, b, old_area).and_then(|d| ew_derive::oriented_dir(&d, inverse)) == Some(cp.dir.clone())
         };
@@ -590,8 +611,8 @@ fn edge_of_each_cp(
             .or(containing.first())
             .copied();
         match edge {
-            Some((i, ..)) if i < new_abs.len() => {
-                let (na, nb) = (new_abs[i], new_abs[(i + 1) % new_abs.len()]);
+            Some((i, ..)) if i < new.drawn.len() => {
+                let (na, nb) = (new.drawn[i], new.drawn[(i + 1) % new.drawn.len()]);
                 if na.x == nb.x || na.y == nb.y {
                     groups.entry(i).or_default().push((k, p));
                 } else {
@@ -600,14 +621,14 @@ fn edge_of_each_cp(
                         cp.idx.to_string(),
                         i.to_string()
                     ));
-                    placed[k] = Some((na, cp.dir.clone()));
+                    placed[k] = Some((new.abs[i], cp.dir.clone()));
                 }
             }
             _ => {
-                let (j, na, nb) = edges(new_abs)
-                    .min_by_key(|(j, a, b)| (dist2(p, nearest_on_edge(frame.grid, *a, *b, p)), *j))
-                    .unwrap_or((0, new_abs[0], new_abs[1]));
-                let q = nearest_on_edge(frame.grid, na, nb, p);
+                let (j, na, nb) = edges(&new.drawn)
+                    .min_by_key(|(j, a, b)| (dist2(at, nearest_on_edge(frame.grid, *a, *b, at)), *j))
+                    .unwrap_or((0, new.drawn[0], new.drawn[1]));
+                let q = nearest_on_edge(frame.grid, na, nb, at);
                 let dir = outward(na, nb, area)
                     .and_then(|d| ew_derive::oriented_dir(&d, inverse))
                     .unwrap_or_else(|| cp.dir.clone());
@@ -633,7 +654,7 @@ fn cp_moves(
     tx: &TxBuilder<'_>,
     rep: &Representation,
     old: &BoxSpec,
-    frame: Frame,
+    frame: Frame<'_>,
     cps: &[BoxCp],
     notices: &mut Vec<Text>,
 ) -> Result<BTreeMap<(Id<Function>, u16), Pt2>, CmdError> {

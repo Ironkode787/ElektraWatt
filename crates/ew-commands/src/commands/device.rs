@@ -1621,8 +1621,8 @@ impl Command for TransformReps {
                     .map(|(lo, hi)| vec![lo, hi])
                     .unwrap_or_default(),
             };
+            let grid = tx.require::<Page>(old.page)?.grid;
             if orient != old.orient {
-                let grid = tx.require::<Page>(old.page)?.grid;
                 // A fitted symbol (its position between grid points, its first pin on one) is fitted again after the
                 // turn, so its first pin stays on the grid.
                 let fitted = !crate::geometry::point_on_grid(grid, old.pos)
@@ -1688,7 +1688,7 @@ impl Command for TransformReps {
             // The turned body's box on the page, which a wire's end goes round.
             let turned_box = body
                 .iter()
-                .map(|p| new.orient.checked_apply(*p).and_then(|q| new.pos.checked_add(q)))
+                .map(|p| ew_derive::rep_point(&new, grid, *p))
                 .collect::<Option<Vec<Pt2>>>()
                 .and_then(|pts| {
                     let lo = Pt2::new(pts.iter().map(|q| q.x).min()?, pts.iter().map(|q| q.y).min()?);

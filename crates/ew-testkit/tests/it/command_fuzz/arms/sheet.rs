@@ -627,8 +627,8 @@ pub(super) fn rep_exchange_symbol(live: &Live, rng: &mut SplitMix64) -> Option<S
     }
 }
 
-/// What a reshaped box must satisfy afterwards: the outline as given, the CPs of these indices, each on the
-/// rectangle's outline and, at the point the page draws it, on the page grid.
+/// What a reshaped box must satisfy afterwards: the outline as given, the CPs of these indices, each, at the point the
+/// page draws it, on the rectangle's outline as the page draws it and on the page grid.
 pub(super) fn box_after_check(
     rep: Value,
     outline: Vec<(i64, i64)>,
@@ -649,22 +649,26 @@ pub(super) fn box_after_check(
             return Err(format!("the CPs are {have:?}, expected {idxs:?}"));
         }
         let grid = after.pages().get(r.page).ok_or("the page of the box")?.grid;
-        let (l, t, rt, b) = (outline[0].0, outline[0].1, outline[2].0, outline[2].1);
+        // Each point as the page draws it, the box's place plus the offset settled (`ew_derive::rep_point`): on the
+        // QET grid that sum of two rounded numbers can lie 1 nm beside the grid's own number, as after a move by steps
+        // (docs/design/06a-drafting.md §2.1, "What the design needs from the position model").
+        let drawn =
+            |p: ew_units::Pt2| ew_derive::rep_point(r, grid, p).ok_or("a point beyond the page's range");
+        let corner = |(x, y): (i64, i64)| drawn(ew_units::Pt2::new(ew_units::Nm(x), ew_units::Nm(y)));
+        let (a, z) = (corner(outline[0])?, corner(outline[2])?);
+        let (l, rt) = (a.x.0.min(z.x.0), a.x.0.max(z.x.0));
+        let (t, b) = (a.y.0.min(z.y.0), a.y.0.max(z.y.0));
+        let on_grid = |v: i64| grid.snap_point(ew_units::Nm(v)) == Some(ew_units::Nm(v));
         for c in &spec.cps {
-            let (x, y) = (c.pos.x.0, c.pos.y.0);
+            let at = drawn(c.pos)?;
+            let (x, y) = (at.x.0, at.y.0);
             let on_vertical = (x == l || x == rt) && (t..=b).contains(&y);
             let on_horizontal = (y == t || y == b) && (l..=rt).contains(&x);
             if !(on_vertical || on_horizontal) {
                 return Err(format!("CP {} at ({x}, {y}) is off the outline", c.idx));
             }
-            // The drawn point, the box's place plus the pin's offset settled: on the QET grid that sum of two rounded
-            // numbers can lie 1 nm beside the grid's own number, as after a move by steps (docs/design/06a-drafting.md
-            // §2.1, "What the design needs from the position model").
-            let drawn = grid.settle_point(r.pos + r.orient.apply(c.pos));
-            let abs = (drawn.x.0, drawn.y.0);
-            let on_grid = |v: i64| grid.snap_point(ew_units::Nm(v)) == Some(ew_units::Nm(v));
-            if !(on_grid(abs.0) && on_grid(abs.1)) {
-                return Err(format!("CP {} at {abs:?} is off the grid", c.idx));
+            if !(on_grid(x) && on_grid(y)) {
+                return Err(format!("CP {} at ({x}, {y}) is off the grid", c.idx));
             }
         }
         Ok(())
@@ -694,9 +698,10 @@ pub(super) fn box_reshape(live: &Live, rng: &mut SplitMix64) -> Option<Step> {
             "box.reshape",
             json!({"rep": b.rep, "outline": [[x0, y0], [x1w, y0]]}),
         )),
-        // The command refuses: a vertex off the page's connection grid.
+        // The command refuses: a vertex off the page's connection grid, half a step beside it (1 nm beside it is the
+        // grid's own number, docs/design/06a-drafting.md §2.1).
         3 => {
-            let outline = json!([[x0, y0], [x1w, y0], [x1w + 1, y1], [x0, y1]]);
+            let outline = json!([[x0, y0], [x1w, y0], [x1w + n / 2, y1], [x0, y1]]);
             Some(Step::cmd(
                 "box.reshape",
                 json!({"rep": b.rep, "outline": outline}),
@@ -718,7 +723,7 @@ pub(super) fn box_reshape(live: &Live, rng: &mut SplitMix64) -> Option<Step> {
             let pos = if rng.chance(2) {
                 [x0 - n, y0 - n]
             } else {
-                [x0 + 1, y0]
+                [x0 + n / 2, y0]
             };
             let cps = json!([{"idx": 0, "pos": pos, "dir": "up"}]);
             Some(Step::cmd(

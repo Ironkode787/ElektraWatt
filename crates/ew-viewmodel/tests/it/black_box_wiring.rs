@@ -179,10 +179,12 @@ fn a_black_box_mirrored_or_turned_stays_in_place_and_takes_a_wire_on_every_pin()
         done(&mut s, key, json!({}));
         let (min1, max1) = bbox(&s, &rep);
         if key == "tool.rotate_cw" {
-            // About the centre: the sides swap and the centre stays within a grid step.
-            assert_eq!(
-                (max1.0 - min1.0, max1.1 - min1.1),
-                (max0.1 - min0.1, max0.0 - min0.0)
+            // About the centre: the sides swap and the centre stays within a grid step. Each side as the page draws
+            // it, between grid positions: within 1 nm of the other's length (doc 06a §2.1).
+            let (w0, h0, w1, h1) = (max0.0 - min0.0, max0.1 - min0.1, max1.0 - min1.0, max1.1 - min1.1);
+            assert!(
+                (w1 - h0).abs() <= 1 && (h1 - w0).abs() <= 1,
+                "{key}: {w0} by {h0} became {w1} by {h1}"
             );
             let step = 2_645_834;
             assert!(((min1.0 + max1.0) - (min0.0 + max0.0)).abs() <= step, "{key}");

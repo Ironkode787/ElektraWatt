@@ -106,10 +106,16 @@ pub fn rep_cp_end(
     rep_drawn_cps(rep, symbol)
         .into_iter()
         .filter(|c| (c.function, c.idx) == (function, idx))
-        .find_map(|c| {
-            let point = rep.pos.checked_add(rep.orient.checked_apply(c.local)?)?;
-            Some((grid.settle_point(point), c.dir))
-        })
+        .find_map(|c| Some((rep_point(rep, grid, c.local)?, c.dir)))
+}
+
+/// The page point of `local`, a point in `rep`'s own frame (a symbol CP's or a box CP's place, a corner of its black
+/// box's outline), as the page draws it on a page of `grid`: `pos + orient(local)`, the grid's own number where it
+/// lies within 1 nm of a grid position (see the module documentation); `None` on overflow. The one sum of a
+/// representation's place and an offset in it: a reader of a pin's place or of a box's corner takes it from here.
+pub fn rep_point(rep: &Representation, grid: Grid, local: Pt2) -> Option<Pt2> {
+    let point = rep.pos.checked_add(rep.orient.checked_apply(local)?)?;
+    Some(grid.settle_point(point))
 }
 
 /// One function CP a representation draws by a symbol CP or a box CP ([`rep_drawn_cps`]).

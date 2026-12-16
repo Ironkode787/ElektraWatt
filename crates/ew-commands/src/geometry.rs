@@ -579,20 +579,16 @@ fn cps_of(tx: &TxBuilder<'_>, rep: &Representation) -> Vec<Result<RepCp, OutOfRa
         return Vec::new();
     };
     let rep = &rep;
-    // A point within 1 nm of a grid position is the grid's own number for it (`Grid::settle_point`, doc 06a §2.1).
-    // The commands place a CP within ±`MAX_SAFE_INTEGER`: a local place or a page point beyond it is `OutOfRange`, and a
-    // settled point beyond it keeps the unsettled one.
+    // The point the page draws (`ew_derive::rep_point`): within 1 nm of a grid position, the grid's own number for it
+    // (doc 06a §2.1). The commands place a CP within ±`MAX_SAFE_INTEGER`: a local place or a drawn point beyond it is
+    // `OutOfRange`.
     let grid = tx.get::<Page>(rep.page).map_or(Grid::MM4, |p| p.grid);
     let placed = |local: Pt2| {
-        if point_in_range(local) {
-            add(rep.pos, rep.orient.apply(local)).map(|p| {
-                Some(grid.settle_point(p))
-                    .filter(|s| point_in_range(*s))
-                    .unwrap_or(p)
-            })
-        } else {
-            Err(OutOfRange)
-        }
+        Some(local)
+            .filter(|l| point_in_range(*l))
+            .and_then(|l| ew_derive::rep_point(rep, grid, l))
+            .filter(|p| point_in_range(*p))
+            .ok_or(OutOfRange)
     };
     let out = |dir: &Dir4| {
         let (x, y) = match dir {

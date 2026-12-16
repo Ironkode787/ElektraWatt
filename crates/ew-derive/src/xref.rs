@@ -530,8 +530,9 @@ fn device_boxes(q: &Q, device: Id<Device>) -> Vec<DeviceBox> {
             let Some(rec) = reps.get(r) else { continue };
             let Some(b) = &rec.box_ else { continue };
             let mut bounds: Option<(Pt2, Pt2)> = None;
+            let grid = crate::page_grid(q, rec.page);
             for p in &b.outline {
-                let Some(at) = rec.orient.checked_apply(*p).and_then(|o| rec.pos.checked_add(o)) else {
+                let Some(at) = crate::rep_point(rec, grid, *p) else {
                     continue;
                 };
                 bounds = Some(match bounds {

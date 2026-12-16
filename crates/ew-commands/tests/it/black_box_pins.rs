@@ -10,6 +10,8 @@
 //! - a project saved with a pin 1 nm off the grid still wires, to the pin's grid number (nothing rewrites stored
 //!   coordinates);
 //! - a route to a pin follows the box on a drag;
+//! - `box.reshape` judges what it sets where the page draws it (doc 06 §5.7): a box moved by grid steps is reshaped by
+//!   its sides and pins, a box off the grid on the sides it changes, and nothing it sets goes off the grid;
 //! - a black box mirrors and turns within its own bounding box (a 90° turn about its centre, snapped to the grid),
 //!   while a symbol keeps its insertion-point pivot;
 //! - the grid refusals name the point in words: its position in mm and its page, no nm, no JSON Pointer.
@@ -21,9 +23,9 @@ use crate::common;
 use common::*;
 use ew_commands::commands::{
     Connect, EndpointParam, MoveReps, PasteFragment, PlaceBlackBox, PlaceSymbol, PlaceTarget, ReshapeBox,
-    TransformReps,
+    SetPageGrid, TransformReps,
 };
-use ew_commands::{CmdError, Engine};
+use ew_commands::{CmdError, Engine, Origin};
 use ew_ids::Id;
 use ew_model::fixture::*;
 use ew_model::{Entity, Model};
@@ -31,7 +33,7 @@ use ew_schema::{
     BoxCp, BoxSpec, Connection, ConnectionKind, Dir4, Endpoint, Extra, FnRole, Function, FunctionKind,
     Record, Representation,
 };
-use ew_units::{Nm, Orient2, Pt2};
+use ew_units::{Grid, Nm, Orient2, Pt2};
 use serde_json::json;
 
 // ---------------------------------------------------------------------------------------------------------
@@ -331,6 +333,23 @@ fn rejection<T: std::fmt::Debug>(r: Result<T, CmdError>) -> String {
     }
 }
 
+/// Runs the reshape `cmd` of the box `rep`, then its undo and its redo: undone, the representation is as before, to
+/// the nm; redone, as the reshape left it. The representation as the reshape left it.
+fn reshaped(e: &mut Engine, cmd: &ReshapeBox) -> Result<Representation, CmdError> {
+    let before = row(e, cmd.rep);
+    e.execute(cmd)?;
+    let after = row(e, cmd.rep);
+    e.undo(&Origin::Gui).expect("undo");
+    assert_eq!(row(e, cmd.rep), before, "undone, the box is as before");
+    e.redo(&Origin::Gui).expect("redo");
+    assert_eq!(
+        row(e, cmd.rep),
+        after,
+        "redone, the box is as the reshape left it"
+    );
+    Ok(after)
+}
+
 // ---------------------------------------------------------------------------------------------------------
 // Findings 1 and 2: every pin wires after a drag, a mirror or a turn
 
@@ -355,7 +374,7 @@ fn a_black_box_dragged_by_grid_steps_wires_to_every_pin() {
 /// A black box dragged down by grid steps has its lower side 1 nm beside the grid (its place plus a height of four
 /// steps, which is no whole number of nm). The Select tool reshapes it from the points the page holds: a pin moved along
 /// that side keeps the side's coordinate, and a side dragged further keeps the coordinate it does not move. Each reshape
-/// commits.
+/// commits, and its undo and redo give the box back exactly.
 #[test]
 fn a_black_box_dragged_by_grid_steps_is_reshaped_by_its_pins_and_sides() {
     for s in [[0, 1], [0, 2]] {
@@ -382,19 +401,116 @@ fn a_black_box_dragged_by_grid_steps_is_reshaped_by_its_pins_and_sides() {
             .max_by_key(|c| c.pos.x)
             .expect("a lower pin");
         pin.pos.x = Nm(at(grid().snap(p.x) + 3) - p.x.0);
-        e.execute(&reshape(o.clone(), Some(cps)))
+        reshaped(&mut e, &reshape(o.clone(), Some(cps)))
             .unwrap_or_else(|err| panic!("steps {s:?}: a pin moved along the lower side: {err:?}"));
         // One step beyond the side at `offset` from the place `from`, relative to it.
         let beyond = |from: Nm, offset: Nm| Nm(at(grid().snap(Nm(from.0 + offset.0)) + 1) - from.0);
         let x = beyond(p.x, o[1].x);
         let wider = vec![o[0], Pt2::new(x, o[1].y), Pt2::new(x, o[2].y), o[3]];
-        e.execute(&reshape(wider.clone(), None))
+        reshaped(&mut e, &reshape(wider.clone(), None))
             .unwrap_or_else(|err| panic!("steps {s:?}: the right side dragged: {err:?}"));
         let y = beyond(p.y, o[2].y);
         let taller = vec![wider[0], wider[1], Pt2::new(x, y), Pt2::new(o[3].x, y)];
-        e.execute(&reshape(taller, None))
+        reshaped(&mut e, &reshape(taller, None))
             .unwrap_or_else(|err| panic!("steps {s:?}: the lower side dragged: {err:?}"));
     }
+}
+
+/// A black box dragged a step to the right has pins of its upper side 1 nm beside the grid (its place plus each pin's
+/// offset). A script that moves that side a step up with its pins, each keeping its offset along the side, sets nothing
+/// off the grid: each pin's point along the side is the grid's own number (docs/design/06a-drafting.md §2.1). The
+/// reshape commits, and its undo and redo give the box back exactly.
+#[test]
+fn a_side_moved_with_its_pins_beside_the_grid_is_reshaped() {
+    let mut e = engine(mini_model());
+    let (pos, spec) = play_box();
+    let (rep, _) = place_box(&mut e, pos, spec);
+    e.execute(&steps(rep, [1, 0])).expect("rep.move by steps");
+    let r = row(&e, rep);
+    let b = r.box_.expect("a box");
+    let (p, o) = (r.pos, b.outline.clone());
+    assert!(
+        b.cps.iter().any(|c| c.dir == Dir4::Up && !on_grid(p + c.pos)),
+        "a pin of the upper side lies beside the grid"
+    );
+    let y = Nm(at(grid().snap(p.y) - 1) - p.y.0);
+    let outline = vec![Pt2::new(o[0].x, y), Pt2::new(o[1].x, y), o[2], o[3]];
+    let cps: Vec<BoxCp> = (b.cps.iter())
+        .map(|c| match c.dir {
+            Dir4::Up => BoxCp {
+                pos: Pt2::new(c.pos.x, y),
+                ..c.clone()
+            },
+            _ => c.clone(),
+        })
+        .collect();
+    reshaped(
+        &mut e,
+        &ReshapeBox {
+            rep,
+            outline,
+            cps: Some(cps),
+            centre: false,
+        },
+    )
+    .unwrap_or_else(|err| panic!("the upper side moved up with its pins: {err:?}"));
+    assert!(
+        pins(&e, rep).iter().all(|(_, p, _)| on_grid(*p)),
+        "every pin is drawn on the grid"
+    );
+}
+
+/// A page's grid changed to 4 mm leaves a black box drawn on the QElectroTech grid off the new grid: the change fits
+/// its first pin onto the grid, and its sides stand off it. The box is still reshaped on a side, and what the reshape
+/// does not change stays where it was; but nothing it sets goes off the grid: a new pin of the upper side at the point
+/// where the right side stood is refused in words, and nothing changes; one at a grid position along the side is taken.
+#[test]
+fn a_box_the_grid_change_left_off_the_grid_takes_no_new_pin_off_it() {
+    let mut e = engine(mini_model());
+    let (pos, spec) = play_box();
+    let (rep, _) = place_box(&mut e, pos, spec);
+    e.execute(&SetPageGrid {
+        page: PAGE_101,
+        grid: Grid::MM4,
+        area: None,
+    })
+    .expect("page.set_grid");
+    let mm4 = Grid::MM4;
+    let r = row(&e, rep);
+    let b = r.box_.clone().expect("a box");
+    let (p, o) = (r.pos, b.outline.clone());
+    let right = Nm(p.x.0 + o[1].x.0);
+    assert!(
+        mm4.snap_point(right).is_some_and(|g| (g.0 - right.0).abs() > 1),
+        "the right side stands off the 4 mm grid"
+    );
+    // The right side dragged to a line of the grid beyond it.
+    let k = mm4.snap(right) + 1;
+    let line = |k: i64| Nm(mm4.at(k).expect("on the page").0 - p.x.0);
+    let wider = vec![o[0], Pt2::new(line(k), o[1].y), Pt2::new(line(k), o[2].y), o[3]];
+    let idx = b.cps.iter().map(|c| c.idx).max().expect("pins") + 1;
+    let with_pin = |x: Nm| {
+        let mut cps = b.cps.clone();
+        cps.push(box_cp(usize::from(idx), Pt2::new(x, o[0].y), Dir4::Up));
+        ReshapeBox {
+            rep,
+            outline: wider.clone(),
+            cps: Some(cps),
+            centre: false,
+        }
+    };
+    let rev = e.model().rev();
+    assert_eq!(
+        rejection(e.execute(&with_pin(o[1].x))),
+        "the box's connection point at x 97.2, y 120 mm on page 101 is not on the drawing grid; move it onto the grid"
+    );
+    assert_eq!(e.model().rev(), rev, "nothing changed");
+    let after = reshaped(&mut e, &with_pin(line(k - 1)))
+        .unwrap_or_else(|err| panic!("a new pin on a grid line along the upper side: {err:?}"));
+    assert_eq!(
+        after.pos, r.pos,
+        "the left and the upper side stay where they were"
+    );
 }
 
 #[test]

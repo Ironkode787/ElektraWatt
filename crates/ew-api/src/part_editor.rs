@@ -834,6 +834,7 @@ pub(crate) fn redrawn_symbols(before: &Q, after: &Q) -> Vec<RedrawnSymbol> {
                 .and_then(|c| c.interface.clone())
         };
         let mut out = BTreeMap::new();
+        let grid = ew_derive::page_grid(q, rep.page);
         let drawn_cps = ew_derive::rep_drawn_cps(&drawn, &symbol);
         for c in &drawn_cps {
             let interface = interface_of(c.symbol_cp)?;
@@ -846,8 +847,7 @@ pub(crate) fn redrawn_symbols(before: &Q, after: &Q) -> Vec<RedrawnSymbol> {
                 Some(p) if several => format!("{} {}", interface.as_str(), p.designation),
                 _ => interface.as_str().to_owned(),
             };
-            let at = drawn.pos.checked_add(drawn.orient.checked_apply(c.local)?)?;
-            out.insert(words, at);
+            out.insert(words, ew_derive::rep_point(&drawn, grid, c.local)?);
         }
         Some(out)
     };

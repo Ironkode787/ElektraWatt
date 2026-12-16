@@ -337,10 +337,14 @@ The design needs two things:
 functions that give a pin's and a box pin's point return it: ew-derive's `cp_end` (and `rep_cp_end`, which takes the
 page's grid), the commands' `rep_cps`, the drawn connection points of the scene and of the page tables, the two
 importers' (tables and QElectroTech), and the tools' ghost pins (placing, the interruption point, a moved symbol's
-proposals). A move (by steps, by a script's `delta`) and the Select tool's re-solve move a wire's end by its pin's own
-displacement, which can differ from its symbol's by 1 nm. A position 1 nm beside a grid point is still off the grid to
-the commands (its pins' points are on it, but it is no fitted symbol). `Grid::settle` is the rule `settle_point`
-applies.
+proposals). A representation's place plus an offset in it (a pin, a corner of its box) is added in one place,
+`ew_derive::rep_point`, which returns the settled point; every reader of a pin's or a box corner's point takes it from
+there: `rep_cp_end`, the commands' `rep_cps` and `box.reshape`, the scene's pins, pin texts and box outlines, and the
+page tables' box (`TableBox`), from which the window's box tools read a side and a pin. `box.reshape` judges what it
+sets by that point (doc 06 §5.7). A move (by steps, by a script's `delta`) and the Select tool's re-solve move a
+wire's end by its pin's own displacement, which can differ from its symbol's by 1 nm. A position 1 nm beside a grid
+point is still off the grid to the commands (its pins' points are on it, but it is no fitted symbol). `Grid::settle`
+is the rule `settle_point` applies.
 
 A stored route and a junction are read by the same rule, so that a drawing of an older build
 (an earlier build's projects, every import) compares with its pins by equal numbers: `ew_derive::read_connection`

@@ -534,7 +534,12 @@ impl Builder<'_> {
                 .box_
                 .as_ref()
                 .filter(|_| def.cps.is_empty())
-                .map(|b| b.outline.iter().map(|p| rep.pos + rep.orient.apply(*p)).collect())
+                .map(|b| {
+                    b.outline
+                        .iter()
+                        .filter_map(|p| ew_derive::rep_point(rep, view.grid, *p))
+                        .collect()
+                })
                 .unwrap_or_default();
             let body = match outline.iter().copied().map(Rect::from_point).reduce(Rect::union) {
                 Some(r) => Some(r),
@@ -793,7 +798,7 @@ impl Builder<'_> {
             let outline = rep.box_.as_ref().filter(|_| black_box).and_then(|b| {
                 b.outline
                     .iter()
-                    .map(|p| Rect::from_point(rep.pos + rep.orient.apply(*p)))
+                    .filter_map(|p| ew_derive::rep_point(rep, view.grid, *p).map(Rect::from_point))
                     .reduce(Rect::union)
             });
             let one_pin = def.cps.len() == 1;
