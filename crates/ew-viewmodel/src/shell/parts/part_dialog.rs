@@ -356,6 +356,23 @@ impl Area<State> {
     /// right side's choices, the project's revision, the language (end of every dispatch). The right side shows it,
     /// and Apply commits it ([`Self::act_part_pick`]).
     pub(in crate::shell) fn sync_part_plan(&mut self) {
+        // The devices by their tag now, as the plan names them: a script may re-tag one while the dialog is open, and the
+        // title and the right side follow.
+        let tag = (self.part_chooser()).and_then(|c| match &c.target {
+            PartTarget::Devices { devices, .. } if c.tag.is_some() => {
+                devices.first().map(|d| self.tag_of(*d))
+            }
+            _ => None,
+        });
+        if let Some(tag) = tag
+            && let Some(Dialog::Parts(PartsDialog::PartChoose(c))) = &mut self.dialog
+            && c.tag.as_ref() != Some(&tag)
+        {
+            if c.tag.as_ref() == Some(&c.target_text) {
+                c.target_text.clone_from(&tag);
+            }
+            c.tag = Some(tag);
+        }
         let Some(c) = self.part_chooser() else {
             self.state_mut().part_plan = None;
             return;

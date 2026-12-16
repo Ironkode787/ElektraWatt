@@ -169,6 +169,29 @@ fn the_part_in_use_changes_nothing() {
     }
 }
 
+/// The dialog names its device as the project does while it is open: a script that re-tags -102F1 to -102F9 changes its
+/// title and its lead together. Before, the title kept "Another part for -102F1" over a lead that read -102F9.
+#[test]
+fn the_title_follows_a_new_tag() {
+    let tmp = Tmp::new("part-sel-retag");
+    let mut s = writable(&tmp);
+    select(&mut s, "-102F1");
+    done(&mut s, "part.choose", json!({ "use": 0 }));
+    done(
+        &mut s,
+        "command.run",
+        json!({"cmd": "fields.set", "params": {"kind": "device", "targets": [{"ref": "tag:-102F1"}],
+            "path": "tag.counter", "value": 9}}),
+    );
+    assert_eq!(lines(&s, "dialog "), ["dialog \"Another part for -102F9\""]);
+    let row = index_of(&s, "EW-GEN-MCB-1");
+    done(&mut s, "part.search", json!({ "row": row }));
+    assert_eq!(
+        lines(&s, "lead "),
+        ["lead \"-102F9 already has EW-GEN-MCB-1\""]
+    );
+}
+
 /// A two-pole switch drawn from its symbol finds a part: with only parts that fit listed, "No part matches" said so
 /// and "Device without part" could not be mended. The starter's two-pole main switch
 /// fits it first, as its own function.
