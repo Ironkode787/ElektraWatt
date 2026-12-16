@@ -2545,10 +2545,7 @@ fn a_box_moved_a_step_then_widened_has_its_drawn_pins_on_the_grid() {
     let committed = commit_picked(&mut session, "box.reshape", |_, c| {
         c.params["rep"] == live::id_json(moved) && c.params.get("cps").is_none()
     });
-    assert!(
-        committed > 0,
-        "the arm widened the box and re-projected its pins"
-    );
+    assert!(committed > 0, "the arm widened the box and re-projected its pins");
 }
 
 /// The placing law ([`arms::placed_and_seated`]) on made-up results of a placing of seed 17's shape: the arm's placing

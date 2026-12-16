@@ -366,7 +366,10 @@ fn a_black_box_dragged_by_grid_steps_is_reshaped_by_its_pins_and_sides() {
         let r = row(&e, rep);
         let b = r.box_.expect("a box");
         let (p, o) = (r.pos, b.outline.clone());
-        assert!(!on_grid(p + o[2]), "steps {s:?}: the lower side lies beside the grid");
+        assert!(
+            !on_grid(p + o[2]),
+            "steps {s:?}: the lower side lies beside the grid"
+        );
         let reshape = |outline: Vec<Pt2>, cps: Option<Vec<BoxCp>>| ReshapeBox {
             rep,
             outline,
