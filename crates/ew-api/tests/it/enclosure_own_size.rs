@@ -392,3 +392,40 @@ fn change_its_cabinet_frames_each_door_by_the_door_it_is() {
     );
     assert_eq!(doors(&s), [(0, 600), (400, 400)], "the right door as it was");
 }
+
+/// A cabinet moved to another location (Move layout to another location…) or whose location is merged into another
+/// (Merge into…) keeps its own size: the cabinet of his own with two doors, saved since with other sizes, keeps the
+/// size it was set with.
+#[test]
+fn a_cabinet_moved_or_merged_keeps_its_own_size() {
+    let location = |s: &Session, code: &str| {
+        (s.query().structure_nodes().iter())
+            .find(|(_, n)| n.code.as_str() == code)
+            .map(|(id, _)| id.as_uuid())
+            .unwrap_or_else(|| panic!("the location {code}"))
+    };
+    let (mut s, two) = two_doors();
+    let mut sheet = s.part_draft(two).expect("its sheet");
+    s.set_draft_field(&mut sheet, "sections.enclosure.width", "900")
+        .expect("width");
+    let plan = s.part_edit_plan(&sheet).expect("a plan");
+    common::run_cmd(&mut s, &plan.command.name, plan.command.params.clone());
+    let set = own(&s);
+    assert_eq!(set.as_ref().and_then(|o| o.width), Some(ew_units::Nm(600 * MM)));
+    let space = (s.query().table::<ew_schema::LayoutSpace>().ids().next()).expect("the layout space");
+    let (field, cabinet) = (location(&s, "FLD"), location(&s, "CAB"));
+    common::run_cmd(
+        &mut s,
+        "layout.space.move",
+        json!({"space": space.to_string(), "location": field.to_string()}),
+    );
+    assert_eq!(own(&s), set, "moved");
+    assert_eq!(doors(&s), [(0, 300), (300, 300)]);
+    common::run_cmd(
+        &mut s,
+        "structure.merge_nodes",
+        json!({"from": field.to_string(), "into": cabinet.to_string()}),
+    );
+    assert_eq!(own(&s), set, "merged");
+    assert_eq!(doors(&s), [(0, 300), (300, 300)]);
+}
