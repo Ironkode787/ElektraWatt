@@ -458,7 +458,7 @@ The valve terminal is **one device tree in three disciplines** (ARCH §4.3, REF-
   §8.2). An order code without a part prints and covers nothing in the parts list ([03](03-devices-tags.md) §7), and
   EW-CORE-048 judges only an assembly one of whose order codes names a part, so a code typed for the list alone gives
   no finding.
-- **The count of positions** of a terminal whose part is made in a range is its own ([11](11-concepts-rules.md) §3.2):
+- **The count of positions** of a terminal whose part is made in a range is its own ([11](11-valve-terminals.md) §3.2):
   its channels and its I/O width follow it, raising makes the new positions' channels, lowering deletes them, and A1
   moves the automatic addresses after them, all in the count's preview.
 - **Input modules.** A terminal with a bus node takes modules where its part names a module limit

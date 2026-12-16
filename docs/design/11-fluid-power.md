@@ -18,6 +18,7 @@ mapping, and the EW-FL rule pack. It elaborates the FLU area of [02b](02b-requir
 | [§1. Scope and position](11-concepts-rules.md#1-scope-and-position) | [concepts, fluid and electrical devices, rules](11-concepts-rules.md) |
 | [§2. Concepts and data](11-concepts-rules.md#2-concepts-and-data) | [concepts, fluid and electrical devices, rules](11-concepts-rules.md) |
 | [§3. Devices that are fluid and electrical](11-concepts-rules.md#3-devices-that-are-fluid-and-electrical) | [concepts, fluid and electrical devices, rules](11-concepts-rules.md) |
+| [§3.2 Valve terminals](11-valve-terminals.md#32-valve-terminals) | [valve terminals](11-valve-terminals.md) |
 | [§3.4 Actuators and their sensors](11-actuators-sensors.md#34-actuators-and-their-sensors) | [actuators and their sensors](11-actuators-sensors.md) |
 | [§4. Behaviour and rules](11-concepts-rules.md#4-behaviour-and-rules) | [concepts, fluid and electrical devices, rules](11-concepts-rules.md) |
 | [§5. Algorithms](11-algorithms-outputs.md#5-algorithms) | [algorithms, checks, the window, outputs and import](11-algorithms-outputs.md) |

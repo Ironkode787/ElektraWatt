@@ -82,7 +82,7 @@ gone (deleted, its making undone) closes. The view shows, from `Session::rack_vi
   has is refused under the rack; the PLC's name at its right likewise (`plc.rack_rename {plc}`, `fields.set name` of the
   configuration project; a name another PLC has is refused). A valve terminal's line of facts under it holds
   **Positions** (a field for a part made in a range, "Positions [8] 4 to 24", else "4 positions";
-  [11](11-concepts-rules.md) §3.2 rules 2 and 3) and **Order code 1** and **Order code 2** ([10](10-plc-behaviour.md)
+  [11](11-valve-terminals.md) §3.2 rules 2 and 3) and **Order code 1** and **Order code 2** ([10](10-plc-behaviour.md)
   §3.7), each typed in place as the tag is, an empty code reading "none" in the tertiary colour; the read-only
   order codes of the facts go;
 - **the catalogue** at the right: the place catalogue's parts (`CataloguePart::plc`, the device browser's list and
