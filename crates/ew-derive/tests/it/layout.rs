@@ -850,7 +850,11 @@ fn a_door_record_is_the_door_nearest_its_left_edge() {
     let section = two_doors(600, 200);
     let m = cabinet(Some(section.clone()), Some(section.clone()), &[300]).build();
     let q = Q::new(&m);
-    assert_eq!(ew_derive::layout::door_index(&q, id(0x40)), Some(1), "the lone right door");
+    assert_eq!(
+        ew_derive::layout::door_index(&q, id(0x40)),
+        Some(1),
+        "the lone right door"
+    );
     assert_eq!(listed_doors(&q), [(Some(0), None), (Some(1), Some(0))]);
 
     let m = cabinet(Some(section.clone()), Some(section), &[300, 0, 300]).build();
@@ -870,12 +874,19 @@ fn a_cabinet_reads_its_own_section_never_its_part_s() {
     let m = cabinet(Some(two_doors(800, 100)), Some(two_doors(600, 200)), &[]).build();
     let q = Q::new(&m);
     let own = ew_derive::layout::enclosure_section(&q, id(ENCLOSURE)).expect("its own section");
-    assert_eq!((own.width, own.usable_depth), (Some(Nm(mm(600))), Some(Nm(mm(200)))));
+    assert_eq!(
+        (own.width, own.usable_depth),
+        (Some(Nm(mm(600))), Some(Nm(mm(200))))
+    );
     let doors: Vec<_> = (ew_derive::layout::surfaces(&q, id(ENCLOSURE)).into_iter())
         .filter(|f| f.kind == ew_schema::SurfaceKind::Door)
         .map(|f| f.size)
         .collect();
-    assert_eq!(doors, [Some((Nm(mm(300)), Nm(mm(800)))); 2], "the doors of 600 mm");
+    assert_eq!(
+        doors,
+        [Some((Nm(mm(300)), Nm(mm(800)))); 2],
+        "the doors of 600 mm"
+    );
     let plate = ew_derive::layout::plate_in_enclosure(&q, id(SURFACE)).expect("the plate");
     assert_eq!(plate.enclosure_width, Some(i128::from(mm(600))));
 

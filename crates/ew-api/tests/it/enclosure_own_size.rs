@@ -27,13 +27,16 @@ fn enclosure(s: &Session) -> Id<Enclosure> {
 /// -UC1's own section.
 fn own(s: &Session) -> Option<EnclosureSection> {
     let q = s.query();
-    q.table::<Enclosure>().get(enclosure(s)).and_then(|e| e.section.clone())
+    q.table::<Enclosure>()
+        .get(enclosure(s))
+        .and_then(|e| e.section.clone())
 }
 
 /// The project of `s` as a build before the cabinet's own size wrote it (every enclosure without its section), opened.
 fn as_older(s: &Session) -> Session {
     let model = s.world().model.clone();
-    let ops: Vec<Op> = (model.table::<Enclosure>().iter())
+    let q = ew_derive::Q::new(&model);
+    let ops: Vec<Op> = (q.table::<Enclosure>().iter())
         .filter(|(_, e)| e.section.is_some())
         .map(|(_, e)| {
             let after = Enclosure {
@@ -44,7 +47,9 @@ fn as_older(s: &Session) -> Session {
         })
         .collect();
     assert!(!ops.is_empty(), "a cabinet with its own size");
-    let older = model.apply_history(&ops, model.rev().next()).expect("the older form");
+    let older = model
+        .apply_history(&ops, model.rev().next())
+        .expect("the older form");
     Session::new(older, SessionOptions::default())
 }
 
@@ -61,7 +66,16 @@ fn scenes(s: &Session) -> Vec<ew_scene::page::PageScene> {
 fn faces(s: &Session) -> Vec<String> {
     let q = s.query();
     (ew_derive::layout::surfaces(&q, enclosure(s)).into_iter())
-        .map(|f| format!("{:?} {:?} {:?} {:?} {}", f.kind, f.door, f.doors, f.size, f.record.is_some()))
+        .map(|f| {
+            format!(
+                "{:?} {:?} {:?} {:?} {}",
+                f.kind,
+                f.door,
+                f.doors,
+                f.size,
+                f.record.is_some()
+            )
+        })
         .collect()
 }
 
@@ -158,11 +172,23 @@ fn an_older_project_opens_with_its_cabinets_size_and_draws_as_before() {
     let section = own(&older).expect("the size its part gives");
     assert_eq!(
         (section.width, section.height, section.depth),
-        (Some(ew_units::Nm(600 * MM)), Some(ew_units::Nm(800 * MM)), Some(ew_units::Nm(250 * MM)))
+        (
+            Some(ew_units::Nm(600 * MM)),
+            Some(ew_units::Nm(800 * MM)),
+            Some(ew_units::Nm(250 * MM))
+        )
     );
     assert_eq!(
-        (section.doors.iter().map(|d| d.hinge.clone()).collect::<Vec<_>>(), section.edge_margin, section.usable_depth),
-        (vec![Hinge::Left], Some(ew_units::Nm(30 * MM)), Some(ew_units::Nm(200 * MM)))
+        (
+            section.doors.iter().map(|d| d.hinge.clone()).collect::<Vec<_>>(),
+            section.edge_margin,
+            section.usable_depth
+        ),
+        (
+            vec![Hinge::Left],
+            Some(ew_units::Nm(30 * MM)),
+            Some(ew_units::Nm(200 * MM))
+        )
     );
     assert!(section.plate.is_none(), "the plate's device holds the plate");
     assert_eq!(own(&older), own(&s));
@@ -243,16 +269,35 @@ fn an_older_projects_cabinet_size_goes_to_disk_with_the_first_saved_edit() {
         o
     };
     let written = |dir: &std::path::Path| -> usize {
-        (std::fs::read_dir(dir.join("layout")).into_iter().flatten().flatten())
-            .map(|e| std::fs::read_to_string(e.path()).unwrap_or_default().matches("\"section\"").count())
-            .sum()
+        (std::fs::read_dir(dir.join("layout"))
+            .into_iter()
+            .flatten()
+            .flatten())
+        .map(|e| {
+            std::fs::read_to_string(e.path())
+                .unwrap_or_default()
+                .matches("\"section\"")
+                .count()
+        })
+        .sum()
     };
     assert_eq!(written(&dir), 0, "the fixture holds no cabinet size");
-    let (mut s, _) = Session::open(&dir, store(), SessionOptions::default(), Recovery::Keep).expect("it opens");
+    let (mut s, _) =
+        Session::open(&dir, store(), SessionOptions::default(), Recovery::Keep).expect("it opens");
     let section = own(&s).expect("its part's size");
     assert_eq!(
-        (section.width, section.height, section.depth, section.plate.is_none()),
-        (Some(ew_units::Nm(750 * MM)), Some(ew_units::Nm(1000 * MM)), Some(ew_units::Nm(420 * MM)), true)
+        (
+            section.width,
+            section.height,
+            section.depth,
+            section.plate.is_none()
+        ),
+        (
+            Some(ew_units::Nm(750 * MM)),
+            Some(ew_units::Nm(1000 * MM)),
+            Some(ew_units::Nm(420 * MM)),
+            true
+        )
     );
     assert!(!s.is_dirty() && !s.history().can_undo());
     s.save().expect("a save without an edit");
@@ -265,7 +310,8 @@ fn an_older_projects_cabinet_size_goes_to_disk_with_the_first_saved_edit() {
     s.save().expect("the save of the edit");
     assert_eq!(written(&dir), 1, "the cabinet's size is on disk");
     drop(s);
-    let (again, _) = Session::open(&dir, store(), SessionOptions::default(), Recovery::Keep).expect("it opens again");
+    let (again, _) =
+        Session::open(&dir, store(), SessionOptions::default(), Recovery::Keep).expect("it opens again");
     assert_eq!(own(&again), Some(section));
     let (_, stepped) = ew_commands::normalise::steps_on_open(again.world().model.clone());
     assert!(
@@ -297,7 +343,10 @@ fn setting_a_cabinet_writes_its_size_in_one_step() {
     let starter = {
         let q = s.query();
         let device: Id<Device> = Id::from_uuid(uc1(&s));
-        q.devices().get(device).map(|d| d.parts[0].part.copy).expect("the starter cabinet")
+        q.devices()
+            .get(device)
+            .map(|d| d.parts[0].part.copy)
+            .expect("the starter cabinet")
     };
     let count = |s: &Session| s.query().table::<Enclosure>().ids().count();
     let had = count(&s);
@@ -325,14 +374,20 @@ fn change_its_cabinet_frames_each_door_by_the_door_it_is() {
     let (mut s, two) = two_doors();
     let row = cabinet_row(&s);
     assert_eq!(said(&row), "600 \u{d7} 800 \u{d7} 250 mm");
-    assert!(row.note.is_none() && row.link.is_none(), "its part gives these sizes");
+    assert!(
+        row.note.is_none() && row.link.is_none(),
+        "its part gives these sizes"
+    );
     let params = json!({"enclosure": enclosure(&s).to_string(), "kind": "door", "door": 2});
     let refused = refusal(&mut s, "layout.surface.add", params);
     assert_eq!(refused.english(), "-UC1 has 2 door(s); choose one of them");
     assert_eq!(dutch(&refused), "-UC1 heeft 2 deur(en); kies daaruit");
 
     let mut sheet = s.part_draft(two).expect("its sheet");
-    for (field, value) in [("sections.enclosure.width", "800"), ("sections.enclosure.depth", "300")] {
+    for (field, value) in [
+        ("sections.enclosure.width", "800"),
+        ("sections.enclosure.depth", "300"),
+    ] {
         s.set_draft_field(&mut sheet, field, value)
             .unwrap_or_else(|e| panic!("{field}: {e:?}"));
     }
@@ -340,7 +395,11 @@ fn change_its_cabinet_frames_each_door_by_the_door_it_is() {
     let keys: Vec<&str> = plan.cabinet.iter().map(|t| t.key()).collect();
     assert_eq!(keys, ["part-cabinet-keeps"]);
     common::run_cmd(&mut s, &plan.command.name, plan.command.params.clone());
-    assert_eq!(doors(&s), [(0, 300), (300, 300)], "the doors keep the cabinet's size");
+    assert_eq!(
+        doors(&s),
+        [(0, 300), (300, 300)],
+        "the doors keep the cabinet's size"
+    );
     let row = cabinet_row(&s);
     assert_eq!(said(&row), "600 \u{d7} 800 \u{d7} 250 mm");
     assert_eq!(
@@ -376,7 +435,10 @@ fn change_its_cabinet_frames_each_door_by_the_door_it_is() {
     );
     assert!(plan.doors_kept.is_empty());
     assert_eq!(doors(&s), [(0, 400), (400, 400)], "each door by the door it is");
-    assert!(cabinet_row(&s).note.is_none(), "the cabinet has its part's sizes now");
+    assert!(
+        cabinet_row(&s).note.is_none(),
+        "the cabinet has its part's sizes now"
+    );
 
     let one = cabinet(&mut s, "OWN-CAB-1", (600, 800, 250), (560, 760));
     let plan = give(&mut s, one);

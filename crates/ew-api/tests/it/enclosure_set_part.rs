@@ -30,7 +30,11 @@ fn own_part(s: &mut Session, kind: &str, fields: &[(&str, String)], doors: usize
     }
     for i in 0..doors {
         assert!(d.add_table_row("sections.enclosure.doors"));
-        let hinge = if doors > 1 && i + 1 == doors { "right" } else { "left" };
+        let hinge = if doors > 1 && i + 1 == doors {
+            "right"
+        } else {
+            "left"
+        };
         s.set_draft_field(&mut d, &format!("sections.enclosure.doors[{i}].hinge"), hinge)
             .expect("hinge");
     }

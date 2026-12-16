@@ -1246,6 +1246,16 @@ const OWN_NOT_LINKS: &[(&str, &str, &str)] = &[
         "LibRef to an enclosure's mounting plate part, resolved by the library, not in the project",
     ),
     (
+        "enclosure",
+        "section.plate.library",
+        "never written: a cabinet's own section holds no plate (the plate surface's device holds it, doc 12 §2.8)",
+    ),
+    (
+        "enclosure",
+        "section.plate.item",
+        "never written: a cabinet's own section holds no plate (the plate surface's device holds it, doc 12 §2.8)",
+    ),
+    (
         "part",
         "function_template[].fndef.library",
         "the library half of the LibRef link part.function_template[].fndef.item (the copy ID is v5(NS_LIBCOPY, library ‖ item))",

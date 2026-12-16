@@ -2093,7 +2093,14 @@ fn on_902(s: &Session, (w, h): (i64, i64)) -> ew_units::Rect {
 /// What a cabinet's own size shows: -UC1's section, the outlines folio 902 draws (where they stand on the page is
 /// the centring), its faces with their sizes as Surface… offers them, the Reaches row of each placement on its plate and
 /// what EW-LAY-006 finds.
-fn cabinet_shows(s: &Session) -> (Option<ew_schema::EnclosureSection>, Vec<ew_units::Rect>, Vec<String>, Vec<String>) {
+fn cabinet_shows(
+    s: &Session,
+) -> (
+    Option<ew_schema::EnclosureSection>,
+    Vec<ew_units::Rect>,
+    Vec<String>,
+    Vec<String>,
+) {
     let q = s.query();
     let (id, e) = (q.table::<ew_schema::Enclosure>().iter())
         .map(|(id, e)| (id, e.clone()))
@@ -2108,8 +2115,10 @@ fn cabinet_shows(s: &Session) -> (Option<ew_schema::EnclosureSection>, Vec<ew_un
         .collect();
     let on_plate: Vec<Uuid> = (q.table::<Placement>().iter())
         .filter(|(pid, _)| {
-            (q.get::<ew_derive::layout::PlacementGeometry>(*pid).as_ref().as_ref())
-                .is_some_and(|g| plates.contains(&g.surface))
+            (q.get::<ew_derive::layout::PlacementGeometry>(*pid)
+                .as_ref()
+                .as_ref())
+            .is_some_and(|g| plates.contains(&g.surface))
         })
         .map(|(pid, _)| pid.as_uuid())
         .collect();
@@ -2119,13 +2128,20 @@ fn cabinet_shows(s: &Session) -> (Option<ew_schema::EnclosureSection>, Vec<ew_un
         .flat_map(|p| s.property_sheet(&[*p]).sections)
         .flat_map(|sec| sec.rows)
         .filter(|r| r.key == "placement/derived.reaches")
-        .map(|r| format!("{:?}", r.words.iter().map(ew_api::Text::english).collect::<Vec<_>>()))
+        .map(|r| {
+            format!(
+                "{:?}",
+                r.words.iter().map(ew_api::Text::english).collect::<Vec<_>>()
+            )
+        })
         .collect();
     assert!(!seen.is_empty(), "a placement on the plate with its Reaches row");
     seen.extend(
-        (s.check(&ew_api::checks::FULL, ew_api::checks::CheckMode::Online).findings.iter())
-            .filter(|f| f.rule == "EW-LAY-006")
-            .map(|f| format!("{} {:?}", f.subject_english(), f.targets)),
+        (s.check(&ew_api::checks::FULL, ew_api::checks::CheckMode::Online)
+            .findings
+            .iter())
+        .filter(|f| f.rule == "EW-LAY-006")
+        .map(|f| format!("{} {:?}", f.subject_english(), f.targets)),
     );
     (e.section.clone(), outlines_902(s), faces, seen)
 }
@@ -2636,7 +2652,10 @@ fn audit_enclosure(s: &mut Session, case: &str, cabinet: Uuid) -> Audit {
             &sizes,
         );
     }
-    let own = q.table::<ew_schema::Enclosure>().get(id).and_then(|e| e.section.clone());
+    let own = q
+        .table::<ew_schema::Enclosure>()
+        .get(id)
+        .and_then(|e| e.section.clone());
     let own_words = own.as_ref().map(|o| {
         let mm: Vec<String> = [o.width, o.height, o.depth]
             .into_iter()
@@ -2711,8 +2730,13 @@ fn the_copy_and_cabinet_cards_say_what_follows() {
     audits.push(audit_enclosure(&mut s, "the same cabinet again", larger));
     audits.push(audit_enclosure(&mut s, "a smaller cabinet of his own", smaller));
     // Two doors, both made; then one door: the right one keeps its size and place.
-    let two = crate::enclosure_set_part::cabinet_with_doors(&mut s, "OWN-CAB-2", (800, 800, 250), (760, 760), 2);
-    audits.push(audit_enclosure(&mut s, "a cabinet of his own with two doors", two));
+    let two =
+        crate::enclosure_set_part::cabinet_with_doors(&mut s, "OWN-CAB-2", (800, 800, 250), (760, 760), 2);
+    audits.push(audit_enclosure(
+        &mut s,
+        "a cabinet of his own with two doors",
+        two,
+    ));
     let enclosure = (s.query().table::<ew_schema::Enclosure>().ids().next()).expect("-UC1's enclosure");
     common::run_cmd(
         &mut s,
