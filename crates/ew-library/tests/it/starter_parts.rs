@@ -90,7 +90,8 @@ const VERSION: &str = "0.1.0";
 /// 0.26.0 since the cylinders, the valves, the valve terminals and the air-preparation parts carry their pneumatic data
 /// (their sizes, threads and nominal flows, [`fluid_data`]) and the 4 mm tube EW-GEN-TUB-4 and the push-in fittings by
 /// thread EW-GEN-FIT-M5-4, -G18-4, -G18-8, -G14-6, -G14-10 and the elbow EW-GEN-FIT-L-G18-6 were added.
-const LIBRARY_VERSION: &str = "0.26.0";
+/// 0.27.0 since the tube marker EW-GEN-MRK-5 was added and the elbow EW-GEN-FIT-L-G18-6 says it is one (`form`).
+const LIBRARY_VERSION: &str = "0.27.0";
 /// The version of a part not in [`BUMPED`]: 0.1.1 since every part gained its Dutch description.
 const PART_VERSION: &str = "0.1.1";
 /// The parts whose content changed after 0.1.0, at their next patch version (the selector switch on a
@@ -101,7 +102,8 @@ const PART_VERSION: &str = "0.1.1";
 /// cores' cross-section), each one patch further since every part gained its Dutch description; the terminals, the duct
 /// and the breakers one more since they name their accessories, variant and clamps (0.21.0); the silencer, the
 /// terminal's valve and the air unit since they name how they mount (0.23.0); the end plates since they say they are
-/// end plates (0.25.1); the parts of [`fluid_data`] since they carry it (0.26.0).
+/// end plates (0.25.1); the parts of [`fluid_data`] since they carry it (0.26.0); the elbow fitting since it says its
+/// form (0.27.0).
 const BUMPED: &[(&str, &str)] = &[
     ("EW-GEN-SEL-1", "0.1.3"),
     ("EW-GEN-EP-1", "0.1.2"),
@@ -191,6 +193,7 @@ const BUMPED: &[(&str, &str)] = &[
     ("EW-GEN-FRL-2", "0.1.2"),
     ("EW-GEN-SOV-1", "0.1.2"),
     ("EW-GEN-SSV-1", "0.1.2"),
+    ("EW-GEN-FIT-L-G18-6", "0.1.2"),
 ];
 
 /// The accessories of part `number` (doc 07 §2.5, §9.2): the terminals' end plate per strip and end bracket per rail

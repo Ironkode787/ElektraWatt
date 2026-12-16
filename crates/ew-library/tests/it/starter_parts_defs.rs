@@ -252,6 +252,16 @@ fn fitting(number: &'static str, description: [&'static str; 2], thread: &str, t
     }
 }
 
+/// A push-in elbow fitting: a [`fitting`] of the form `elbow`, which a fitting proposal takes after a straight one
+/// (doc 11 §2.4 rule 8).
+fn elbow(number: &'static str, description: [&'static str; 2], thread: &str, tube_od: &str) -> Def {
+    let mut def = fitting(number, description, thread, tube_od);
+    if let Some(sections) = def.sections.as_mut() {
+        sections["fluid"]["fitting"]["form"] = json!("elbow");
+    }
+    def
+}
+
 /// A generic fluid part on its symbol's FnDef: one function, no CP pattern (its ports are the FnDef's).
 fn fluid(number: &'static str, description: [&'static str; 2], fndef: &'static str) -> Def {
     Def {
@@ -1205,7 +1215,7 @@ pub(crate) fn defs() -> Vec<Def> {
             "G1/4",
             "10",
         ),
-        fitting(
+        elbow(
             "EW-GEN-FIT-L-G18-6",
             [
                 "Push-in elbow fitting G1/8 for tube 6 mm",
@@ -2249,6 +2259,17 @@ pub(crate) fn defs() -> Vec<Def> {
                 "Kabelmerker, 1 regel van 12 tekens",
             ],
             "cable",
+            1,
+            12,
+        ),
+        // The tube markers take a marker of their own, never a wire marker (doc 11 §2.4 rule 7).
+        marker(
+            "EW-GEN-MRK-5",
+            [
+                "Tube marker, 1 line of 12 characters",
+                "Slangmerker, 1 regel van 12 tekens",
+            ],
+            "tube",
             1,
             12,
         ),
