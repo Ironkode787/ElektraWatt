@@ -340,6 +340,8 @@ impl Area<State> {
                             let args = r.args.iter().map(|a| a.clone().into()).collect();
                             strings::keyed(Key::run_time(r.key), args)
                         })
+                        // A cabinet, its plate and a cable take a part of their own kind only.
+                        .or_else(|| project.session.own_kind_text(&c.target, &o.pick))
                         // A part the device has as its own already cannot be its own a second time.
                         .or_else(|| project.session.own_twice_text(&c.target, &o.pick));
                     o.stands &= cable_why.is_none();

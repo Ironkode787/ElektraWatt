@@ -398,6 +398,10 @@ part-kind-accessory-plural = Accessories
 part-kind-configured-plural = Configured products
 part-kind-gland-plural = Glands
 part-kind-other-plural = Other parts
+# A part of another kind for a thing its records make one kind (doc 12 §3.1): the part dialog's greyed row and the refusal.
+part-kind-only-enclosure = A part of another kind: { $p0 } takes an enclosure only
+part-kind-only-mounting-plate = A part of another kind: { $p0 } takes a mounting plate only
+part-kind-only-cable = A part of another kind: { $p0 } takes a cable only
 # The things on a face counted by their kind (doc 12-3d §12.6): "4 devices, 3 cable glands".
 thing-devices = { $count ->
         [one] 1 device

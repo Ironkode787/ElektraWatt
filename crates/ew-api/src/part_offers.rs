@@ -1085,6 +1085,24 @@ impl Session {
         ))
     }
 
+    /// Why choosing `pick` for `target` would give a cabinet, its plate or a cable a part of another kind as its own,
+    /// which `part.assign` refuses in the same words ([`ew_derive::kind_misfit`]); `None` where it would not, and for a
+    /// mode that gives no own part (an added part's row, Add part…).
+    pub fn own_kind_text(&self, target: &PartTarget, pick: &PartPick) -> Option<crate::Text> {
+        let PartTarget::Devices { devices, mode } = target else {
+            return None;
+        };
+        if matches!(
+            mode,
+            AssignMode::Append | AssignMode::Replace { added: Some(_), .. }
+        ) {
+            return None;
+        }
+        let part = self.offer_part(pick)?;
+        let q = self.query();
+        (devices.iter()).find_map(|d| ew_derive::kind_misfit(&q, Id::from_uuid(*d), &part))
+    }
+
     /// The sentence that says why an offer does not fit `device` ([`OfferMisfit::misfit`], doc 07 §4.3): "It has no pin 4;
     /// -101F1:4 is wired", "Its clamp 2 takes 0.5 to 1.5 mm²; wire 102.1 is 2.5 mm²".
     pub fn misfit_text(&self, device: Uuid, misfit: &ew_derive::Misfit) -> crate::Text {

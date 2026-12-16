@@ -107,7 +107,9 @@ lists last:
    through it; it goes only with its pin, which the outcome then says.
    **A part of another kind** for a device's own part keeps its reason, and the right side offers **Add it to -Q1
    instead** (the same `part.assign` mode `append`): an auxiliary block is added, never put in the main switch's
-   place by mistake. Each **added part** of the devices that the change does not replace is a row of its own directly
+   place by mistake. A cabinet, its plate and a cable take a part of their own kind only, by its kind or by the
+   section the kind has (`ew_derive::kind_misfit`): another cannot stand there ("A part of another kind: -UC1 takes an
+   enclosure only"), and `part.assign` refuses it in the same words. Each **added part** of the devices that the change does not replace is a row of its own directly
    under it (part 2).
 2. **Added parts:** an added part belongs to its device, not to its part, so Replace asks about each one. Each added
    part of the devices that the change does not replace has a row with a **Take off** box and a line that says what

@@ -9,7 +9,7 @@
 use ew_ids::Id;
 use ew_mltext::natural_key;
 use ew_model::EndpointKey;
-use ew_schema::{Connection, Csa, Device, LibRef, Part};
+use ew_schema::{Connection, Csa, Device, Enclosure, LibRef, MountingSurface, Part, PartKind, SurfaceKind};
 use ew_units::Dec3;
 
 use crate::Q;
@@ -51,6 +51,36 @@ pub enum Misfit {
 /// by pins; a clamp without a range takes any wire.
 pub fn part_fit(q: &Q, device: Id<Device>, part: &Part, function_fits: bool) -> Option<Misfit> {
     fit_report(q, device, part, function_fits).0
+}
+
+/// Why `part` cannot be the own part of `device`, a thing its records make one kind (doc 12 §3.1): the device a cabinet
+/// names takes an enclosure, the device a plate surface names a mounting plate, a cable a cable; a part is of that kind
+/// by its kind or by the section the kind has (a parts import that names no kind gives `device`, as Enclosure… takes
+/// it). The one sentence of the part dialog's greyed row and of `part.assign`'s refusal ("A part of another kind: -UC1
+/// takes an enclosure only"); `None` where it can, for a placeholder (its kind is not known yet), and for any other
+/// device, whose function says what fits it.
+pub fn kind_misfit(q: &Q, device: Id<Device>, part: &Part) -> Option<ew_l10n::Text> {
+    let s = &part.sections;
+    let (own, by_section) = if q.table::<Enclosure>().iter().any(|(_, e)| e.device == device) {
+        (PartKind::Enclosure, s.enclosure.is_some())
+    } else if (q.table::<MountingSurface>().iter())
+        .any(|(_, s)| s.kind == SurfaceKind::Plate && s.device == Some(device))
+    {
+        (PartKind::MountingPlate, s.mounting_plate.is_some())
+    } else if q.devices().get(device)?.aspects.cable.is_some() {
+        (PartKind::Cable, !s.cable_cores.is_empty())
+    } else {
+        return None;
+    };
+    if own == part.kind || by_section || part.is_placeholder() {
+        return None;
+    }
+    let tag = crate::short_tag(q, device);
+    Some(match own {
+        PartKind::Enclosure => text!("part-kind-only-enclosure", tag),
+        PartKind::MountingPlate => text!("part-kind-only-mounting-plate", tag),
+        _ => text!("part-kind-only-cable", tag),
+    })
 }
 
 /// [`part_fit`], and whether a clamp the device has wired has no cross-section range in the part (doc 07 §4.3: such a

@@ -514,6 +514,12 @@ impl Command for AssignPart {
             // added part.
             let own_after = tx.require::<Device>(*d)?.own_part().map(|u| u.part.copy);
             if let Some(own) = own_after.filter(|_| own_after != own_before) {
+                // A cabinet, its plate and a cable are what their records make them: each takes a part of that kind.
+                let copy = tx.require::<LibCopy<Part>>(own)?;
+                if let Some(why) = ew_derive::kind_misfit(&ew_derive::Q::new(tx.base_model()), *d, &copy.item)
+                {
+                    return Err(CmdError::rejected(name, why));
+                }
                 crate::commands::terminal::cores_from_part(tx, *d, own)?;
             }
             if self.on_rail == OnRail::Unplace {
