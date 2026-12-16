@@ -220,6 +220,16 @@ fn wire_list_side_notes_distinguish_internal_field_and_open_and_explain_decks() 
             .any(|s| s.contains("Multi-level terminals: Level 1 is upper deck")),
         "expected multi-level deck note on terminal_diagram::head: {term_texts:#?}"
     );
+    // In Dutch with the window's words for a level (Parts' Levels grid: "bovenste etage", "lagere etage") and for the
+    // terminal ("etageklem"), one name per thing; it read "bovendek" and "onderdek".
+    let nl: LangTag = "nl-NL".parse().unwrap();
+    let dutch: Vec<String> = (page_head(&q, &block_of("terminal_diagram")).iter())
+        .map(|t| words::text(t, Some(&nl)))
+        .collect();
+    assert!(
+        dutch.iter().any(|s| s == "Etageklemmen: Etage 1 is de bovenste etage, Etage 2 de lagere etage."),
+        "{dutch:#?}"
+    );
 }
 
 #[test]

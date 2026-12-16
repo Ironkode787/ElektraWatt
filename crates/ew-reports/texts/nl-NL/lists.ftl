@@ -626,8 +626,8 @@ cell-no-twin-ferrule = geen tweelingadereindhuls gevonden
 cell-no-ring-lug = geen ringkabelschoen gevonden
 cell-no-marker = geen merker gevonden
 read-terminal-decks = { $three ->
-        [yes] Meerlaagsklemmen: Etage 1 is bovendek, Etage 2 onderdek, Etage 3 bodemdek.
-       *[no] Meerlaagsklemmen: Etage 1 is bovendek, Etage 2 onderdek.
+        [yes] Etageklemmen: Etage 1 is de bovenste etage, Etage 2 de lagere etage, Etage 3 de onderste etage.
+       *[no] Etageklemmen: Etage 1 is de bovenste etage, Etage 2 de lagere etage.
     }
 read-assembly-mounting-order = Bout rails en kabelgoten op de montageplaat vast voordat u apparaten vastklikt.
 cell-terminal-strip = Klemmenstrook
