@@ -564,7 +564,10 @@ fn a_name_of_35_characters_prints_whole_in_the_title_block() {
                 })
                 .collect();
             for whole in [format!("{label}{end_user}"), format!("Object: {name}")] {
-                assert!(texts.contains(&whole.as_str()), "{size}, {lang}: {whole:?} in {texts:?}");
+                assert!(
+                    texts.contains(&whole.as_str()),
+                    "{size}, {lang}: {whole:?} in {texts:?}"
+                );
             }
             let cut: Vec<_> = (out.findings.iter())
                 .filter(|f| matches!(f, FormFinding::Overflow { .. }))
