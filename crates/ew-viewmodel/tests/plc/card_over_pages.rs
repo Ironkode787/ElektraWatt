@@ -375,6 +375,18 @@ fn the_rest_of_a_card_drawn_in_part_goes_after_its_last_page() {
     assert_eq!(schematic(&s), pages, "one undo takes the page back");
 }
 
+/// Draw the rest without a card, where no station view's cursor names one: refused with the sentence that says where a
+/// card offers it, not with the rack's "Select a module".
+#[test]
+fn draw_the_rest_without_a_card_says_where_a_card_offers_it() {
+    let tmp = Tmp::new("card-over-pages-rest-which");
+    let mut s = tmp.sample_in(Mode::Headless, true, "104");
+    assert_eq!(
+        crate::common::refused(&mut s, "plc.card_rest", json!({})),
+        "reason-card-rest-no-card"
+    );
+}
+
 /// The schematic pages that draw `card`, with their titles, in page order, and the pins each draws.
 fn card_pages(s: &mut ShellModel, card: Uuid) -> (Vec<(String, String)>, Vec<usize>) {
     let mut pages = Vec::new();

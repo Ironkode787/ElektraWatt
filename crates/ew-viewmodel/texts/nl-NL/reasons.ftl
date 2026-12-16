@@ -701,6 +701,7 @@ reason-card-first-box-not-found = het eerste kader van de kaart staat niet op de
 reason-card-box-changed-nothing = het tekenen van het kader veranderde niets
 reason-card-page-no-number = De pagina na { $p1 } voor { $p0 } kan niet gemaakt worden: de sectie heeft daarna geen vrij paginanummer meer, dus er wordt niets getekend. Sectie bewerken… op de rij van de sectie maakt het bereik groter
 reason-card-rest-none = Elk kanaal van deze kaart staat op een pagina
+reason-card-rest-no-card = Kies eerst een kaart: het menu van zijn rij in het PLC-paneel, of zijn regel onder Te doen in de stationweergave, biedt De rest op eigen pagina's tekenen
 reason-not-bus-box = Selecteer een kader van een apparaat op een buspagina
 reason-rack-valve-draw = Een ventiel wordt in de cel van zijn ventieleiland op een fluïdumpagina getekend: Op een fluïdumpagina tekenen… bij Te doen tekent het eiland met zijn ventielen
 reason-rack-no-module = Kies eerst een module in het rek

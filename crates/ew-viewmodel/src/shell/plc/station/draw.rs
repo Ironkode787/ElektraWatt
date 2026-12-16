@@ -1084,13 +1084,14 @@ impl Area<State> {
     /// `plc.card_rest {card?}` (Draw the rest on pages of their own, doc 10 §3.6): the channels of `card` (absent, the
     /// card under the station view's cursor), a card drawn in part, that no page draws (a share whose box or page was
     /// deleted, the outputs of a card placed by hand), on new pages after the last page that draws it
-    /// ([`Self::draw_own_pages`] of the card), in one undo step. Refused in words for a card every page draws whole.
+    /// ([`Self::draw_own_pages`] of the card), in one undo step. Refused in words for a card every page draws whole, and
+    /// without `card` where no station view's cursor names one (the sentence says where a card offers it).
     pub(crate) fn act_plc_card_rest(&mut self, p: &Map<String, Value>) -> Outcome {
         let card = match p.get("card") {
             Some(_) => or_return!(self.record_param(p, "card")),
             None => match self.station_device() {
                 Some(device) => device,
-                None => return Outcome::refused(key!("reason-rack-no-module")),
+                None => return Outcome::refused(key!("reason-card-rest-no-card")),
             },
         };
         match self.card_rest_station(card) {

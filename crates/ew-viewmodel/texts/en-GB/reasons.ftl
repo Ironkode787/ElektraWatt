@@ -739,6 +739,7 @@ reason-card-first-box-not-found = the card's first box is not on the page shown
 reason-card-box-changed-nothing = drawing the box changed nothing
 reason-card-page-no-number = The page after { $p1 } for { $p0 } cannot be made: its section has no free page number left after it, so nothing is drawn. Edit section… on the section's row makes its range larger
 reason-card-rest-none = Every channel of this card is drawn on a page
+reason-card-rest-no-card = Choose a card first: the menu of its row in the PLC panel, or its line under To do in the station view, offers Draw the rest on pages of their own
 reason-not-bus-box = Select a box of a device on a bus page
 reason-rack-valve-draw = A valve is drawn in its valve terminal's cell on a fluid page: Draw on a fluid page… in To do draws the valve terminal with its valves
 reason-rack-no-module = Select a module in the rack first
