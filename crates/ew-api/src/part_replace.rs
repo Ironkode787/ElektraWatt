@@ -858,16 +858,31 @@ fn lead_counts(plan: &ReplacePlan, devices: usize) -> Vec<(LeadKind, usize, bool
     push(LeadKind::Values, values.len(), false);
     push(LeadKind::Drawn, usize::from(drawn.is_some()), true);
     // Added parts: those Apply takes off, those that stay, marked where a device keeps one it cannot lose.
-    push(LeadKind::TakenOff, added.iter().map(|r| r.taken.len()).sum(), false);
+    push(
+        LeadKind::TakenOff,
+        added.iter().map(|r| r.taken.len()).sum(),
+        false,
+    );
     let held = added.iter().any(|r| !r.held.is_empty());
-    push(LeadKind::Stays, added.iter().map(|r| r.uses.len() - r.taken.len()).sum(), held);
+    push(
+        LeadKind::Stays,
+        added.iter().map(|r| r.uses.len() - r.taken.len()).sum(),
+        held,
+    );
     // On the layout: the things its line of moves names (a device once, however many of its placements move), the
     // placements that go (a line each), each line of a terminal's levels, the devices whose pins stand elsewhere, and
     // the marked lines of where the rail cannot make room.
     let named: BTreeSet<Id<Device>> = moves.iter().map(|(d, _)| *d).collect();
     push(LeadKind::Moves, named.len(), false);
     push(LeadKind::Leaves, gone.len(), false);
-    push(LeadKind::Levels, layout.iter().filter(|t| t.key().starts_with(LEVEL_NOTICE)).count(), false);
+    push(
+        LeadKind::Levels,
+        layout
+            .iter()
+            .filter(|t| t.key().starts_with(LEVEL_NOTICE))
+            .count(),
+        false,
+    );
     let pins = (layout.iter())
         .filter(|t| t.key() == "replace-pins-elsewhere")
         .map(|t| match t.args().first() {
@@ -879,7 +894,11 @@ fn lead_counts(plan: &ReplacePlan, devices: usize) -> Vec<(LeadKind, usize, bool
     push(LeadKind::Faults, rail.len(), true);
     // Wires, every line of which the section marks: the wires its lines of another size or colour name, the ways that
     // no longer hold, and the command's other lines.
-    push(LeadKind::Restyled, wires.iter().filter_map(wires_named).sum(), true);
+    push(
+        LeadKind::Restyled,
+        wires.iter().filter_map(wires_named).sum(),
+        true,
+    );
     push(LeadKind::Ways, stale.len(), true);
     let notes = (wires.iter())
         .filter(|t| wires_named(t).is_none() && t.key() != "replace-ways-stale")
@@ -922,7 +941,9 @@ fn lead_words(plan: &ReplacePlan, devices: usize, tag: Option<String>, part: Str
                 None => counted(key!("replace-lead-gives")).with("part", part.clone()),
             },
             LeadKind::Values => counted(key!("replace-lead-values")),
-            LeadKind::Drawn if plan.drawn.as_ref().is_some_and(|d| d.anew) => text!("replace-lead-drawn-anew"),
+            LeadKind::Drawn if plan.drawn.as_ref().is_some_and(|d| d.anew) => {
+                text!("replace-lead-drawn-anew")
+            }
             LeadKind::Drawn => text!("replace-lead-drawn-kept"),
             LeadKind::TakenOff => counted(key!("replace-lead-takes-off")),
             LeadKind::Stays => counted(key!("replace-lead-stays")),
@@ -1072,7 +1093,8 @@ fn layout_changes(
     // Whether the device's own placement goes too: an added part's that goes then goes with it, and the device does not
     // stay where it stands.
     let own_goes = |d: Id<Device>| {
-        (was.iter()).any(|(id, p)| p.device == d && now.get(id).is_none() && added_part_of(before, p).is_none())
+        (was.iter())
+            .any(|(id, p)| p.device == d && now.get(id).is_none() && added_part_of(before, p).is_none())
     };
     // A placement of theirs on a face itself: it keeps its corner, said by the face a person looks at. One that goes is
     // read per placement: an added part's own goes with the added part taken off, the device stays where it stands
@@ -1106,9 +1128,17 @@ fn layout_changes(
             None if at_home(p.device) => match added_part_of(before, p) {
                 // An added part's own placement goes with it: the device keeps its own, unless that goes too.
                 Some(block) => out.push(if own_goes(p.device) {
-                    text!("replace-block-leaves-rail-too", block, ew_derive::short_tag(before, p.device))
+                    text!(
+                        "replace-block-leaves-rail-too",
+                        block,
+                        ew_derive::short_tag(before, p.device)
+                    )
                 } else {
-                    text!("replace-block-leaves-rail", block, ew_derive::short_tag(before, p.device))
+                    text!(
+                        "replace-block-leaves-rail",
+                        block,
+                        ew_derive::short_tag(before, p.device)
+                    )
                 }),
                 None => {
                     leaving.push(p.device);

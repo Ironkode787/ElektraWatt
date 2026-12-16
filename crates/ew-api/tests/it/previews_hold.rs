@@ -765,7 +765,11 @@ fn audit_replace_with(
         (K::Values, plan.values.len(), false),
         (K::Drawn, usize::from(plan.drawn.is_some()), true),
         (K::TakenOff, in_rows(false), false),
-        (K::Stays, in_rows(true), plan.added.iter().any(|r| !r.held.is_empty())),
+        (
+            K::Stays,
+            in_rows(true),
+            plan.added.iter().any(|r| !r.held.is_empty()),
+        ),
         (K::Moves, moved_tags.len(), false),
         (K::Leaves, gone.len(), false),
         (K::Levels, lines("notice-levels-"), false),
@@ -1083,7 +1087,10 @@ fn the_part_dialog_says_what_replacing_a_part_does() {
                 mode: AssignMode::Replace { from, added: None },
             };
             let plan = (s.replace_plan(&target, &pick, unplace, &BTreeMap::new())).expect("a plan");
-            let wires = plan.lead.iter().find(|c| c.kind == ew_api::part_replace::LeadKind::Restyled);
+            let wires = plan
+                .lead
+                .iter()
+                .find(|c| c.kind == ew_api::part_replace::LeadKind::Restyled);
             assert!(
                 wires.is_some_and(|c| c.count > 0 && c.marked),
                 "the lead names the wires: {:?}",

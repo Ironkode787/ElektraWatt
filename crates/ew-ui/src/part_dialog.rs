@@ -232,8 +232,10 @@ pub(crate) fn chooser(
                                 ui.add_space(t.space_1);
                             }
                             ui.add(
-                                egui::Label::new(RichText::new(clause).font(theme::font(&t.type_body_strong)))
-                                    .wrap(),
+                                egui::Label::new(
+                                    RichText::new(clause).font(theme::font(&t.type_body_strong)),
+                                )
+                                .wrap(),
                             );
                         }
                     });
