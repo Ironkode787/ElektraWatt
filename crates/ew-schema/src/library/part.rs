@@ -102,6 +102,12 @@ pub struct Part {
     /// draws the derived symbol, or the part's boxes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bus_symbol: Option<LibRef>,
+    /// What strip accessory the part is (doc 07 §2.5, doc 08 §4): an end plate, a partition plate, a cover or a marker
+    /// carrier, the kind Add accessory offers it for; absent: not said. It means something only on a part of kind
+    /// [`PartKind::Accessory`]; on another kind it is not written, and a value read there is kept and ignored. An
+    /// optional member without cascade semantics (ADR-0011 amendment 8): an older build keeps it unread.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub accessory_kind: Option<crate::AccessoryKind>,
     /// Unknown members and plugin keys.
     #[serde(flatten, deserialize_with = "de_extra")]
     pub extra: Extra,

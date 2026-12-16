@@ -239,3 +239,25 @@ fn a_child_row_of_an_unknown_part_is_refused() {
     );
     assert_eq!(say.to_string(), "tables-unknown: what=part, value=X");
 }
+
+/// The column `accessory_kind` says what strip accessory an accessory part is; on a part of another kind it is read
+/// and not kept, and a word that is no accessory kind refuses the import like any other choice.
+#[test]
+fn an_accessory_parts_kind_is_read_from_its_column() {
+    let text = "key,manufacturer,part_number,kind,accessory_kind\nA,Acme,A1,accessory,cover\nB,Acme,B1,accessory,\n\
+                C,Acme,C1,device,cover\n";
+    let said: Vec<Option<ew_schema::AccessoryKind>> = (parse(text, &[], project()).expect("the import").iter())
+        .map(|c| c.item.accessory_kind.clone())
+        .collect();
+    assert_eq!(said, [Some(ew_schema::AccessoryKind::Cover), None, None]);
+    let e = parse(
+        "key,manufacturer,part_number,kind,accessory_kind\nA,Acme,A1,accessory,lid\n",
+        &[],
+        project(),
+    )
+    .unwrap_err();
+    let ImportError::Said { say, .. } = &e else {
+        panic!("{e:?}")
+    };
+    assert_eq!(say.kind, "tables-cell-not-one-of");
+}

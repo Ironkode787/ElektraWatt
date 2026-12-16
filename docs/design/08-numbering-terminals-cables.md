@@ -469,7 +469,8 @@ shift by the count; the new terminals copy the reference terminal's definition a
 cell cursor in the key column: terminal rows with their symbols and wires as the page's Delete, accessory rows; never
 both at once), move (`terminal.move`: only the sequence values of the changed
 range are permuted, so groups and accessories stay where they are and a moved terminal takes the group of its new
-place), add accessory (one `fields.set` of `strip.accessories`), Bridge terminals and Take out of the bridge are each one
+place), add accessory (one `fields.set` of `strip.accessories`; its part is one that says that accessory kind, or one that
+says none, never one that says another, [16](16-panels.md) §5.2), Bridge terminals and Take out of the bridge are each one
 command and one undo step; designations never change. A terminal's Properties show its function text as "Printed
 label" and an editable "Group" row. Placing an unplaced terminal from its row (Enter, drag), bridge
 proposals (FR-TRM-008), generate levels and the strip length are not built.

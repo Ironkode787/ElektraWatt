@@ -169,6 +169,7 @@ fn placeholder_part(project: ew_ids::Uuid, kind: PartKind, description: MlText) 
         macros: Vec::new(),
         box_: None,
         bus_symbol: None,
+        accessory_kind: None,
         extra: Default::default(),
     }
 }

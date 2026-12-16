@@ -30,6 +30,8 @@ part-group-about = Over
 
 part-field-kind = Soort
 part-field-kind-in = soort
+part-field-accessory-kind = Soort toebehoren
+part-field-accessory-kind-in = soort toebehoren
 part-field-manufacturer = Fabrikant
 part-field-manufacturer-in = fabrikant
 part-field-part-number = Artikelnummer
@@ -519,6 +521,7 @@ part-feature-coil-check = Spoelcontrole
 part-says-identity = De stuklijst kan het artikel pas noemen als het { $p0 } heeft.
 part-says-printed-list = Afgedrukt in de stuklijst en de bestellijst waar die kolom gekozen is.
 part-says-kind = Bepaalt wat het blad vraagt en waar het artikel wordt aangeboden.
+part-says-accessory-kind = Toebehoren toevoegen… biedt dit artikel aan voor die soort.
 part-says-category = Waar het artikel staat als een artikel wordt gekozen.
 part-says-key = Vindt het artikel op zijn sleutel.
 part-says-gtin = Vindt het artikel wanneer op zijn GTIN wordt gezocht.

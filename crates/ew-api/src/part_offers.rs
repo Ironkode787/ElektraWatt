@@ -184,6 +184,11 @@ pub struct PartOfferQuery {
     /// The reader's language (`nl-NL`): a part's description shows in it, else in English, else in its first
     /// language ([`ew_derive::text_in`]); the text is searched in every language.
     pub lang: Option<String>,
+    /// The strip accessory the part is chosen for (`end_plate`, `partition`, `cover`, `marker`: Replace part… on an
+    /// accessory row, doc 08 §4): only the parts that say they are that kind, the person's own before the starter's,
+    /// then the accessory parts that say no kind ([`PartOffer::unsaid`]); a part that says another kind, or is of
+    /// another part kind, is not offered. `None` for every other target.
+    pub accessory: Option<String>,
 }
 
 /// One row of the dialog's list.
@@ -232,6 +237,9 @@ pub struct PartOffer {
     pub favourite: bool,
     /// Whether the part was used recently.
     pub recent: bool,
+    /// An accessory part that says no kind, offered for a strip accessory ([`PartOfferQuery::accessory`]) after those
+    /// that say they are that kind: the dialog lists it under Kind not said.
+    pub unsaid: bool,
 }
 
 /// A part's width on a rail in writing ("17.5 mm"); empty when it gives none.
@@ -334,6 +342,10 @@ fn category_matches(category: Option<&ew_schema::CategoryKey>, prefix: &[String]
 /// The order key of an offer.
 struct Key {
     recent_pos: usize,
+    /// A strip accessory's part that says no kind: after those that say it ([`PartOfferQuery::accessory`]).
+    unsaid: bool,
+    /// A strip accessory's part of a system or community library: after the person's own.
+    starter: bool,
     fit: Fit,
     rank: u8,
     /// Not found by what it is for: false leads its rank.
@@ -350,6 +362,8 @@ struct Key {
 fn key_order(a: &Key, b: &Key) -> Ordering {
     a.recent_pos
         .cmp(&b.recent_pos)
+        .then(a.unsaid.cmp(&b.unsaid))
+        .then(a.starter.cmp(&b.starter))
         .then(a.fit.cmp(&b.fit))
         .then(a.rank.cmp(&b.rank))
         .then(a.not_purpose.cmp(&b.not_purpose))
@@ -551,10 +565,13 @@ impl Session {
                 successor: self.successor_text(&p.meta.status),
                 favourite: favourite(item),
                 recent: recent_pos(item).is_some(),
+                unsaid: false,
             };
             rows.push((
                 Key {
                     recent_pos: 0,
+                    unsaid: false,
+                    starter: false,
                     fit,
                     rank,
                     not_purpose: !purpose,
@@ -635,10 +652,13 @@ impl Session {
                     successor: self.successor_text(&h.status),
                     favourite: fav,
                     recent: rec,
+                    unsaid: false,
                 };
                 rows.push((
                     Key {
                         recent_pos: 0,
+                        unsaid: false,
+                        starter: false,
                         fit,
                         rank: h.rank_tier,
                         not_purpose: !h.purpose,
@@ -721,6 +741,19 @@ impl Session {
             for (k, _) in &mut rows {
                 k.fit = Fit::Other;
             }
+        }
+        // A strip accessory's part (doc 08 §4): what the part says it is, by the one rule of Add accessory's Part.
+        if let Some(word) = &q.accessory {
+            rows.retain_mut(|(k, o)| {
+                let part = self.offer_part(&o.pick);
+                let Some(said) = part.and_then(|p| crate::output::said_as(&p, word)) else {
+                    return false;
+                };
+                o.unsaid = !said;
+                k.unsaid = !said;
+                k.starter = o.library.as_ref().is_some_and(|(_, _, tier)| !tier.writable());
+                true
+            });
         }
         if q.view == OfferView::Recent {
             for (k, o) in &mut rows {

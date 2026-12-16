@@ -386,9 +386,16 @@ impl Frame {
 
     /// The heading a form's list shows over its option `choice` where the option starts a group: Report block…'s
     /// kinds and the lists of New page…'s types under the headings of the lists
-    /// ([`super::creation::report_kind_heading`]), New page…'s page types under Pages; `None` for an option of the
-    /// group of the option before it and for every other list.
+    /// ([`super::creation::report_kind_heading`]), New page…'s page types under Pages, Add accessory's parts that say
+    /// no kind under Kind not said; `None` for an option of the group of the option before it and for every other list.
     pub fn form_option_heading(&self, form: &FormDialog, field: &str, choice: &str) -> Option<String> {
+        // Add accessory's Part: Kind not said over the parts that say no kind.
+        if let Some(session) = self.project_session()
+            && let Some(heading) =
+                super::schematic::strip_accessories::accessory_part_heading(session, form, field, choice)
+        {
+            return Some(heading);
+        }
         if !matches!(
             (form.action, field),
             ("report_block.new", "kind") | ("page.new", "type")

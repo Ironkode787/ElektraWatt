@@ -544,7 +544,10 @@ checks read it and nothing else. Two other things name a part beside a device, e
   place in one strip, an end plate where the terminal type changes, a partition plate after terminal 4, a cover, a
   marker carrier; no part can name a place in one strip. Each stands where it is put, takes its part's width on the
   layout and the rail, is counted in the parts list, the assembly list and the legend, and is drawn on the panel page
-  that draws the strip. The end brackets are no such piece (2026-12-15): they are the rail's, one at each end of a
+  that draws the strip. A part of kind accessory says which of the four it is (`Part.accessory_kind`, the strip
+  accessory's own words; absent: not said), and Add accessory offers it for that kind only, and an unsaid one for
+  each under a line of its own ([16](16-panels.md) §5.2); on a part of another kind the member is not written, and a
+  value read there is kept and ignored. The end brackets are no such piece (2026-12-15): they are the rail's, one at each end of a
   strip by the rail rule, and a strip only chooses their part, on an End bracket row of the strips table ([12](12-placement-pages.md)
   §3.4). Add accessory refuses an end bracket in words; an end bracket entry an older project holds is that choice;
 - a bridge's part (the `overrides.wire_part` of its group's carrier, [08](08-connections-terminals-cables.md) §2.3):

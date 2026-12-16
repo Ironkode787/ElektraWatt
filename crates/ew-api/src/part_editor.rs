@@ -1082,6 +1082,7 @@ impl Session {
                     "gtin" => opt_text(p.gtin.as_ref()),
                     "description" => text_of(&p.description),
                     "kind" => kind_word(&p.kind),
+                    "accessory_kind" => p.accessory_kind.as_ref().map(stored_word).unwrap_or_default(),
                     "category" => p.category.as_ref().map_or_else(String::new, |(a, b, c)| {
                         format!("{}/{}/{}", a.as_str(), b.as_str(), c.as_str())
                     }),
@@ -1368,6 +1369,14 @@ impl Session {
                 Ok(PartKind::Unknown(_)) | Err(_) => Err(message(field, key!("error-part-kind"), &[t])),
                 Ok(_) => Ok(()),
             },
+            // Not said, or one of the four a person adds to a strip at a place of its own.
+            "accessory_kind" => {
+                if t.is_empty() || crate::output::ACCESSORY_KINDS.contains(&t) {
+                    Ok(())
+                } else {
+                    Err(message(field, key!("error-part-accessory-kind"), &[t]))
+                }
+            }
             "category" => {
                 if t.is_empty() {
                     return Ok(());
@@ -1523,6 +1532,12 @@ impl Session {
             }
         }
         p.kind = serde_json::from_value(Value::String(text("kind"))).expect("checked");
+        // Written on an accessory part only; on another kind a value it had is kept, unread (doc 07 §2.5).
+        if p.kind == PartKind::Accessory {
+            let t = text("accessory_kind");
+            p.accessory_kind =
+                (!t.is_empty()).then(|| serde_json::from_value(Value::String(t)).expect("checked"));
+        }
         p.category = {
             let t = text("category");
             (!t.is_empty()).then(|| {

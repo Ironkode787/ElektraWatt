@@ -206,6 +206,7 @@ form-terminal-spacing = Tussenafstand
 # Add accessory's form (doc 16 §5.2): What, Part and Where.
 form-accessory-what = Wat
 form-accessory-part = Artikel
+form-accessory-kind-not-said = Soort niet opgegeven
 form-accessory-where = Waar
 form-accessory-where-start = aan het begin
 form-accessory-where-after = na klem { $p0 }

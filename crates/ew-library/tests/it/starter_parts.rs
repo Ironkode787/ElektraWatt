@@ -86,7 +86,8 @@ const VERSION: &str = "0.1.0";
 /// 0.24.2 since the earth stud EW-GEN-EST-6 says it is fixed in a tapped hole M6.
 /// 0.25.0 since the 0.25 and 0.34 mm² ferrules and M16–M40 locknuts were added and EW-GEN-GLD-M16..M40 name their
 /// required locknut accessories.
-const LIBRARY_VERSION: &str = "0.25.0";
+/// 0.25.1 since the end plates EW-GEN-EP-1 and EW-GEN-EP-2 say they are end plates (`accessory_kind`).
+const LIBRARY_VERSION: &str = "0.25.1";
 /// The version of a part not in [`BUMPED`]: 0.1.1 since every part gained its Dutch description.
 const PART_VERSION: &str = "0.1.1";
 /// The parts whose content changed after 0.1.0, at their next patch version (the selector switch on a
@@ -96,9 +97,12 @@ const PART_VERSION: &str = "0.1.1";
 /// major change. The on/off switch on the manual-command FnDef, letter S. The contactor's own category. The cable's
 /// cores' cross-section), each one patch further since every part gained its Dutch description; the terminals, the duct
 /// and the breakers one more since they name their accessories, variant and clamps (0.21.0); the silencer, the
-/// terminal's valve and the air unit since they name how they mount (0.23.0).
+/// terminal's valve and the air unit since they name how they mount (0.23.0); the end plates since they say they are
+/// end plates (0.25.1).
 const BUMPED: &[(&str, &str)] = &[
     ("EW-GEN-SEL-1", "0.1.3"),
+    ("EW-GEN-EP-1", "0.1.2"),
+    ("EW-GEN-EP-2", "0.1.2"),
     ("EW-GEN-VLV-1", "0.3.1"),
     ("EW-GEN-VLV-2", "0.2.1"),
     ("EW-GEN-RLY-1", "0.1.4"),
@@ -326,6 +330,12 @@ fn level_pattern(number: &str) -> Option<[(u8, &'static str, &'static str); 4]> 
     }
 }
 
+/// What strip accessory part `number` is (doc 07 §2.5): the end plates say they are end plates; the other accessory
+/// parts (bridges, duct covers, plugs, locknuts, fittings) are none of the four and say nothing.
+fn accessory_kind(number: &str) -> Option<&'static str> {
+    number.starts_with("EW-GEN-EP-").then_some("end_plate")
+}
+
 /// The version of part `number`.
 fn part_version(number: &str) -> &'static str {
     BUMPED
@@ -487,6 +497,9 @@ fn parts() -> Vec<LibDocument> {
             }
             if let Some(c) = confidence(d.number, d.kind) {
                 v["meta"]["confidence"] = c;
+            }
+            if let Some(k) = accessory_kind(d.number) {
+                v["accessory_kind"] = json!(k);
             }
             LibDocument::from_value(v).unwrap_or_else(|e| panic!("{}: {e}", d.number))
         })

@@ -160,8 +160,12 @@ only; a strip of one-level terminals shows none ([08](08-terminals.md) §6.3).
   part…'s What follows before it is chosen, in the toast of the others ("Added end plate EW-GEN-EP-1 after terminal 3
   of -X1021. -102Q1, -103F1 move up to 2.2 mm along their rail, to make room.").
 - *Add accessory…* (`strip.add_accessory`) is a form of **What** (End plate, the default, Partition plate, Cover,
-  Marker carrier; never an end bracket, which is refused in words), **Part** (the parts known as that kind first: a
-  terminal part's declaration or a strip that carries it so) and **Where** (at the start, after a terminal, at the
+  Marker carrier; never an end bracket, which is refused in words), **Part** (the accessory parts that say that kind,
+  `Part.accessory_kind`, the person's own before the starter's; then under a line "Kind not said" the accessory parts
+  that say none, so a part made before the member is still reached, each under its own number and description; never
+  one that says another kind. The default is the first that says the kind; with none there is no default, and the
+  form says "No cover is in Parts yet. Make one in Parts (kind Accessory, accessory kind Cover), or choose a part.",
+  which `strip.add_accessory` without `part` refuses with. Choosing an unsaid part writes no kind into it) and **Where** (at the start, after a terminal, at the
   end; it starts after the selected row, on a derived or accessory row that row's terminal place). The toast names
   the place: "Added end plate EW-GEN-EP-1 after terminal 3 of -X1011."
 - *Properties.* A strip's Accessories row reads what it carries by kind ("2 end brackets · 1 end plate"); its link

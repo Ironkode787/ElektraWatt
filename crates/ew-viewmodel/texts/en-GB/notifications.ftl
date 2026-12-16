@@ -493,6 +493,7 @@ toast-part-new-library-with = Part { $p0 } is in the project and in { $p1 }, kep
 toast-part-kept = { $p0 } is kept in My parts.
 toast-part-kept-with = { $p0 } is kept in My parts with { $p1 }.
 toast-part-chosen = { $p0 } has { $p1 } now.
+toast-accessory-part-chosen = Replaced { $p0 } with { $p1 }.
 toast-part-chosen-many = { $p0 } have { $p1 } now.
 toast-place-contact = Place contact
 toast-part-removed = Part removed.

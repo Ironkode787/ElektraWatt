@@ -76,8 +76,9 @@ impl Area<State> {
     /// `strip.add_accessory {kind?, part?, after?}` (Edit ▸ Add accessory, the row menus' Add accessory after…): an
     /// accessory of `kind` (an end plate where none is given) after the terminal place `after` ("start", "end" or a
     /// terminal's designation), else after the cursor row's place (an accessory row's: its terminal's; the strip row:
-    /// the start). Its part is the part text `part`, else the project's one copy of the kind's part kinds (several:
-    /// the chooser list at the row in the window, an error listing them headless). In the window without `kind`, the
+    /// the start). Its part is the part text `part` (a text several parts match: the chooser list at the row in the
+    /// window, an error listing them headless), else the first part that says it is that kind
+    /// (`Session::accessory_part_choices`); with none, it is refused with where to make one. In the window without `kind`, the
     /// form What, Part and Where opens, Where on the cursor row's place. The toast names the kind, the part and the
     /// place; the cursor moves to the new row.
     pub(crate) fn act_strip_add_accessory(&mut self, p: &Map<String, Value>) -> Outcome {
@@ -220,8 +221,7 @@ impl Area<State> {
         let kinds: Vec<(String, String)> = (ACCESSORY_KINDS.iter())
             .map(|k| ((*k).to_owned(), strings::render(&accessory_kind_word(k))))
             .collect();
-        let parts = self.accessory_part_options(ACCESSORY_KINDS[0]);
-        let part = parts.first().map(|(v, _)| v.clone()).unwrap_or_default();
+        let (parts, part) = self.accessory_part_options(ACCESSORY_KINDS[0]);
         let mut wheres = vec![(
             START.to_owned(),
             strings::text(key!("form-accessory-where-start")).to_owned(),
@@ -268,14 +268,17 @@ impl Area<State> {
         self.open_dialog(crate::shell::Dialog::Form(form))
     }
 
-    /// The parts Add accessory's Part offers for kind `kind` (`Session::accessory_part_choices`).
-    fn accessory_part_options(&self, kind: &str) -> Vec<(String, String)> {
-        (self.project.as_ref())
+    /// The parts Add accessory's Part offers for kind `kind` (`Session::accessory_part_choices`), and its default: the
+    /// first that says it is that kind, else none (the form asks for a choice).
+    fn accessory_part_options(&self, kind: &str) -> (Vec<(String, String)>, String) {
+        let choices = (self.project.as_ref())
             .map(|p| p.session.accessory_part_choices(kind))
-            .unwrap_or_default()
+            .unwrap_or_default();
+        let default = (choices.iter().find(|c| c.said)).map_or_else(String::new, |c| c.value.clone());
+        (choices.into_iter().map(|c| (c.value, c.words)).collect(), default)
     }
 
-    /// Add accessory's form after a choice: another kind offers its parts, the first chosen.
+    /// Add accessory's form after a choice: another kind offers its parts, the first that says it is that kind chosen.
     pub(in crate::shell) fn accessory_form_follow(&mut self, changed: &str) {
         if changed != "kind" {
             return;
@@ -287,11 +290,11 @@ impl Area<State> {
             .find(|f| f.name == "kind")
             .map(|f| f.value.clone())
             .unwrap_or_default();
-        let parts = self.accessory_part_options(&kind);
+        let (parts, part) = self.accessory_part_options(&kind);
         if let Some(crate::shell::Dialog::Form(form)) = &mut self.dialog
             && let Some(f) = form.fields.iter_mut().find(|f| f.name == "part")
         {
-            f.value = parts.first().map(|(v, _)| v.clone()).unwrap_or_default();
+            f.value = part;
             f.options = parts;
         }
     }
@@ -454,4 +457,44 @@ fn terminal_words(rows: &Rows, s: usize, i: usize) -> String {
         key!("accessory-at-terminal"),
         &[&rows.words(s), &rows.node(i).label],
     )
+}
+
+/// The kind Add accessory's form `form` has chosen (its What).
+fn form_kind(form: &FormDialog) -> &str {
+    (form.fields.iter())
+        .find(|f| f.name == "kind")
+        .map_or(ACCESSORY_KINDS[0], |f| f.value.as_str())
+}
+
+/// The heading Add accessory's Part shows over its option `choice` (doc 08 §4): "Kind not said" over the first part
+/// that says no kind, after those that say they are the kind chosen; `None` for every other option and form.
+pub(in crate::shell) fn accessory_part_heading(
+    session: &ew_api::Session,
+    form: &FormDialog,
+    field: &str,
+    choice: &str,
+) -> Option<String> {
+    if (form.action, field) != (ADD, "part") {
+        return None;
+    }
+    let first_unsaid = session
+        .accessory_part_choices(form_kind(form))
+        .into_iter()
+        .find(|c| !c.said)?;
+    (first_unsaid.value == choice).then(|| strings::text(key!("form-accessory-kind-not-said")).to_owned())
+}
+
+/// The line under Add accessory's Part where no part says it is the kind chosen: that none does and where to make one
+/// (`ew_api::output::accessory_none_text`, the words `strip.add_accessory` without a part is refused with).
+pub(in crate::shell) fn accessory_part_note(
+    session: &ew_api::Session,
+    form: &FormDialog,
+    field: &str,
+) -> Option<String> {
+    if (form.action, field) != (ADD, "part") {
+        return None;
+    }
+    let kind = form_kind(form);
+    (!session.accessory_part_choices(kind).iter().any(|c| c.said))
+        .then(|| strings::render(&ew_api::output::accessory_none_text(kind)))
 }

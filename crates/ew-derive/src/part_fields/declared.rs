@@ -126,6 +126,7 @@ const TERMINAL: Has = Has::Kinds(&[PartKind::Terminal]);
 const DEVICE: Has = Has::Kinds(&[PartKind::Device]);
 const BUS_KINDS: Has = Has::Kinds(&[PartKind::Device, PartKind::Accessory]);
 const CONFIGURED_KIND: Has = Has::Kinds(&[PartKind::Configured]);
+const ACCESSORY_KIND: Has = Has::Kinds(&[PartKind::Accessory]);
 
 /// Every field of a part, group by group in the sheet's order.
 pub static PART_FIELDS: &[PartField] = &[
@@ -137,6 +138,15 @@ pub static PART_FIELDS: &[PartField] = &[
         Has::Every,
         Field,
         &[r(Ft::PartChoice, Printed, key!("part-says-kind"))],
+    ),
+    f(
+        "accessory_kind",
+        key!("part-field-accessory-kind"),
+        G::Identity,
+        ACCESSORY_KIND,
+        Field,
+        // Absent: Add accessory offers the part after those that say a kind, under Kind not said; never a lack.
+        &[r(Ft::PartChoice, Printed, key!("part-says-accessory-kind"))],
     ),
     f(
         "manufacturer",

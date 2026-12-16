@@ -239,6 +239,8 @@ struct Target {
     kinds: Vec<String>,
     /// The part replaced in the whole project, by its number (Replace in this project…).
     replacing: Option<String>,
+    /// The strip accessory chosen for (`cover`): what the part says it is decides the offers (`PartOfferQuery::accessory`).
+    accessory: Option<String>,
 }
 
 impl Area<State> {
@@ -553,6 +555,7 @@ impl Area<State> {
                 function: None,
                 kinds: vec!["cable".to_owned()],
                 replacing: None,
+                accessory: None,
             });
         }
         // A bridge by one of its terminals (a new bridge's toast): the part of its group, as its Bridge part cell gives.
@@ -579,6 +582,7 @@ impl Area<State> {
                     .map(|k| (*k).to_owned())
                     .collect(),
                 replacing: None,
+                accessory: None,
             });
         }
         if let Some(strip) = or_return!(string_param(p, "strip")) {
@@ -684,6 +688,7 @@ impl Area<State> {
                 function: None,
                 kinds,
                 replacing: Some(number),
+                accessory: None,
             });
         }
         if users.is_empty() {
@@ -704,6 +709,7 @@ impl Area<State> {
             function,
             kinds: Vec::new(),
             replacing: Some(number),
+            accessory: None,
         })
     }
 
@@ -850,6 +856,7 @@ impl Area<State> {
                 function: t.function,
                 devices,
                 kinds: t.kinds,
+                accessory: t.accessory,
                 // The parts that can stand there; the others on request (doc 07 §5.11).
                 fits_only: true,
                 ..PartOfferQuery::default()
@@ -1045,6 +1052,14 @@ impl Area<State> {
                     &offer.part_number,
                 ],
             )),
+            // A strip's accessory or end bracket: the row and the part it has now.
+            PartTarget::Choice { .. } | PartTarget::AccessoryPart { .. } => Some(
+                strings::sentence_start(&strings::format(
+                    key!("toast-accessory-part-chosen"),
+                    &[&c.target_text, &offer.part_number],
+                ))
+                .into_owned(),
+            ),
             _ => None,
         };
         // An accessory replaced on every strip that carries it: a card listing the strips first, applied in one step.

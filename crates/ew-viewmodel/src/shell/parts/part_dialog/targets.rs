@@ -77,6 +77,7 @@ impl Area<State> {
                         .map(|k| (*k).to_owned())
                         .collect(),
                     replacing: None,
+                    accessory: None,
                 })
             }
             "accessory_part" => {
@@ -95,6 +96,8 @@ impl Area<State> {
                         .map(|k| (*k).to_owned())
                         .collect()
                 };
+                // What the part says it is decides what is offered (doc 08 §4); an end bracket keeps its row's rule.
+                let said = || (kind != "end_clamp").then(|| kind.to_owned());
                 // A row the terminals' parts bring, or an End bracket row: the strip's choice of its part.
                 if let Some(of) = derived_of(cursor) {
                     return Some(Target {
@@ -107,6 +110,7 @@ impl Area<State> {
                         function: None,
                         kinds: kinds(),
                         replacing: None,
+                        accessory: said(),
                     });
                 }
                 let index = accessory_index(cursor)?;
@@ -120,12 +124,13 @@ impl Area<State> {
                     target: PartTarget::AccessoryPart { strip, index },
                     text: strings::format(
                         key!("part-choose-target-accessory"),
-                        &[&cursor.label.to_lowercase(), &format!("{strip_label} {pos}")],
+                        &[&format!("{} {pos}", cursor.label.to_lowercase()), &strip_label],
                     ),
                     tag: None,
                     function: None,
                     kinds: kinds(),
                     replacing: None,
+                    accessory: said(),
                 })
             }
             _ => {
@@ -155,6 +160,7 @@ impl Area<State> {
                     function,
                     kinds: Vec::new(),
                     replacing: None,
+                    accessory: None,
                 })
             }
         }
@@ -250,6 +256,7 @@ impl Area<State> {
             function,
             kinds,
             replacing: None,
+            accessory: None,
         }))
     }
 
@@ -278,6 +285,7 @@ impl Area<State> {
             function: session.main_function(device).map(|f| f.0),
             kinds: Vec::new(),
             replacing: None,
+            accessory: None,
         })
     }
 
@@ -411,6 +419,7 @@ impl Area<State> {
             tag: Some(tag),
             kinds: Vec::new(),
             replacing: None,
+            accessory: None,
         })
     }
 }

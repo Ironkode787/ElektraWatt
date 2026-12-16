@@ -12,8 +12,9 @@
 //! - **Bridge parts**: the part of the bridge group of each terminal is set on the group's carrier
 //!   (`overrides.wire_part`), the part text resolved among the `accessory` parts; an empty text clears it.
 //! - **Accessories**: one `fields.set` of `strip.accessories` per strip, kept sorted by `after_seq` (stable);
-//!   an accessory's part text is resolved among the part kinds of its kind ([`accessory_part_kinds`]). A person adds
-//!   the four kinds of a piece at its place ([`ACCESSORY_KINDS`]); the end brackets are the rail's, and the strip only
+//!   an accessory's part text is resolved among the part kinds of its kind ([`accessory_part_kinds`]), and offered
+//!   by what the part says it is ([`said_as`]). A person adds the four kinds of a piece at its place
+//!   ([`ACCESSORY_KINDS`]); the end brackets are the rail's, and the strip only
 //!   chooses their part (doc 12 §3.4): a choice where its terminals declare a bracket, else its one bracket entry.
 //! - **Insert and move**: one `terminal.insert` (the reference terminal's function definition and part uses,
 //!   the next free whole-number designations, a block of its part's levels each with the next number) or one
@@ -26,7 +27,7 @@
 use ew_derive::{MainFunction, Q, short_tag};
 use ew_ids::Id;
 use ew_mltext::MlText;
-use ew_schema::{AccessoryKind, AnyId, Device, FnDef, LibDocument, TerminalGroup};
+use ew_schema::{AccessoryKind, AnyId, Device, FnDef, LibDocument, Part, PartKind, TerminalGroup};
 use serde_json::{Value, json};
 
 use super::fields::{FieldChoice, ParseCx, PartCopyText, PartMiss, find_part, part_order};
@@ -189,38 +190,52 @@ pub const ACCESSORY_KINDS: [&str; 4] = ["end_plate", "partition", "cover", "mark
 /// The word of an end bracket's kind, which Add accessory refuses.
 const END_BRACKET: &str = "end_clamp";
 
-/// The part kinds an accessory of kind `word` takes: an end bracket `end_bracket`; a marker carrier `marker` and
-/// `accessory`; every other accessory (and a bridge) `accessory`.
+/// The part kinds an accessory of kind `word` takes: an end bracket `end_bracket`; every other accessory (and a
+/// bridge) `accessory`, which says what strip accessory it is in its accessory kind ([`said_as`]).
 pub fn accessory_part_kinds(word: &str) -> &'static [&'static str] {
     match word {
-        "end_clamp" => &["end_bracket"],
-        "marker" => &["marker", "accessory"],
+        END_BRACKET => &["end_bracket"],
         _ => &["accessory"],
     }
 }
 
-/// The copy IDs the project knows as accessories of kind `word`: those a part's declaration names with that kind, and
-/// those a strip carries at a place of its own as that kind. A part kind says no more than "accessory" (an end plate,
-/// a cover and a bridge are all one), so these narrow Add accessory's Part to the kind.
-fn known_as(q: &Q, word: &str) -> Vec<String> {
-    let kind = kind_of(word);
-    let mut out: Vec<String> = Vec::new();
-    let declared = (q.parts().iter())
-        .flat_map(|(_, c)| c.item.accessories.clone())
-        .filter(|a| a.kind.as_ref() == Some(&kind))
-        .map(|a| ew_derive::accessory_copy(&a));
-    let carried = (q.devices().iter())
-        .filter_map(|(_, d)| d.aspects.strip.clone())
-        .flat_map(|s| s.accessories)
-        .filter(|a| a.kind == kind)
-        .map(|a| a.part.copy);
-    for id in declared.chain(carried) {
-        let id = id.as_uuid().hyphenated().to_string();
-        if !out.contains(&id) {
-            out.push(id);
-        }
+/// How a part stands among the parts offered for a strip accessory of kind `word` (doc 08 §4): `Some(true)` a part
+/// said to be that kind (an accessory part whose `accessory_kind` is it; an end bracket, for an end bracket), offered
+/// first; `Some(false)` an accessory part that says no kind, offered after them under "Kind not said" and never taken
+/// by itself; `None` a part that says another kind, or of a part kind the accessory does not take: never offered.
+pub(crate) fn said_as(part: &Part, word: &str) -> Option<bool> {
+    match part.kind {
+        PartKind::EndBracket => (word == END_BRACKET).then_some(true),
+        PartKind::Accessory if word != END_BRACKET => match &part.accessory_kind {
+            None => Some(false),
+            Some(kind) => (*kind == kind_of(word)).then_some(true),
+        },
+        _ => None,
     }
-    out
+}
+
+/// Why Add accessory of kind `word` takes no part by itself: no part in Parts says it is that kind, and where to make
+/// one (doc 08 §4). The form says it under its Part; `strip.add_accessory` without a part is refused with it.
+pub fn accessory_none_text(word: &str) -> crate::Text {
+    match kind_of(word) {
+        AccessoryKind::EndPlate => text!("refusal-accessory-none-end-plate"),
+        AccessoryKind::Partition => text!("refusal-accessory-none-partition"),
+        AccessoryKind::Cover => text!("refusal-accessory-none-cover"),
+        AccessoryKind::Marker => text!("refusal-accessory-none-marker"),
+        // Add accessory refuses these before it looks for a part.
+        AccessoryKind::EndClamp | AccessoryKind::Unknown(_) => text!("reason-no-accessory-part"),
+    }
+}
+
+/// One part Add accessory's Part offers ([`Session::accessory_part_choices`]).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct AccessoryPartChoice {
+    /// `id:<copy>`, the text the part of [`StripEdit::AddAccessory`] resolves.
+    pub value: String,
+    /// Its long form: number, maker and description.
+    pub words: String,
+    /// Whether the part says it is that kind; `false`: an accessory part that says no kind, listed under Kind not said.
+    pub said: bool,
 }
 
 /// The part kinds of a bridge's part.
@@ -320,32 +335,31 @@ impl Session {
         Some((main.as_uuid(), key))
     }
 
-    /// The parts Add accessory's Part offers for an accessory of kind `word` (doc 16 §5.2): the project's copies of
-    /// its part kinds first, then the libraries' parts it does not hold; in each, those known as that kind first
-    /// (`known_as`: a part kind says only "accessory"), each in [`part_order`] as `(value, words)`, the value
-    /// `id:<id>` that the part text of [`StripEdit::AddAccessory`] resolves, the words its long form.
-    pub fn accessory_part_choices(&self, word: &str) -> Vec<(String, String)> {
+    /// The parts Add accessory's Part offers for an accessory of kind `word` (doc 08 §4, doc 16 §5.2): the project's
+    /// copies that say they are that kind ([`said_as`]), the person's own before the starter's (those of a system or a
+    /// community library); then the accessory parts that say no kind; each in [`part_order`]. A part that says another
+    /// kind is not among them. The first that says it is that kind is the default; there is none without one.
+    pub fn accessory_part_choices(&self, word: &str) -> Vec<AccessoryPartChoice> {
         let q = self.query();
         let cx = SheetCx::new(&q, self);
-        let kinds = accessory_part_kinds(word);
-        let known = known_as(&q, word);
-        let of_kind = |list: Vec<PartCopyText>| {
-            let mut list: Vec<PartCopyText> = (list.into_iter())
-                .filter(|c| kinds.contains(&c.kind.as_str()))
-                .collect();
-            list.sort_by(|a, b| {
-                (!known.contains(&a.id))
-                    .cmp(&!known.contains(&b.id))
-                    .then_with(|| part_order(a, b))
-            });
-            list
-        };
-        let held = of_kind(cx.part_copies());
-        let more: Vec<PartCopyText> = (of_kind(cx.library_parts()).into_iter())
-            .filter(|l| !held.iter().any(|c| c.short() == l.short()))
+        let starter: Vec<Uuid> = (self.libraries().libraries().iter())
+            .filter(|l| !l.tier.writable())
+            .map(|l| l.id)
             .collect();
-        (held.into_iter().chain(more))
-            .map(|c| (format!("id:{}", c.id), c.long()))
+        let mut list: Vec<(bool, bool, PartCopyText)> = (cx.part_copies().into_iter())
+            .filter_map(|c| {
+                let copy = q.parts().get(Id::from_uuid(Uuid::parse_str(&c.id).ok()?))?;
+                let said = said_as(&copy.item, word)?;
+                Some((!said, starter.contains(&copy.library_id.as_uuid()), c))
+            })
+            .collect();
+        list.sort_by(|a, b| (a.0, a.1).cmp(&(b.0, b.1)).then_with(|| part_order(&a.2, &b.2)));
+        (list.into_iter())
+            .map(|(unsaid, _, c)| AccessoryPartChoice {
+                value: format!("id:{}", c.id),
+                words: c.long(),
+                said: !unsaid,
+            })
             .collect()
     }
 
@@ -476,7 +490,11 @@ impl Session {
                     let kinds = accessory_part_kinds(kind);
                     let copy = match part {
                         Some(text) => resolve(&cx, text, kinds)?,
-                        None => only_part(&cx, kinds, &known_as(&q, kind))?,
+                        // The first part that says it is that kind; none: no part is taken by itself.
+                        None => match self.accessory_part_choices(kind).into_iter().find(|c| c.said) {
+                            Some(c) => c.value.trim_start_matches("id:").to_owned(),
+                            None => return Err(StripEditError::Invalid(accessory_none_text(kind))),
+                        },
                     };
                     let list = accessories_of(&q, &mut work, *strip)?;
                     let at = list
@@ -636,25 +654,6 @@ fn choices(hits: Vec<PartCopyText>) -> Vec<FieldChoice> {
             note: None,
         })
         .collect()
-}
-
-/// The one project part copy of `kinds`, among those `known` as the accessory's kind where any is: none refuses
-/// `reason-no-accessory-part`, several are ambiguous.
-fn only_part(cx: &dyn ParseCx, kinds: &[&str], known: &[String]) -> Result<String, StripEditError> {
-    let mut fits: Vec<PartCopyText> = cx
-        .part_copies()
-        .into_iter()
-        .filter(|c| kinds.contains(&c.kind.as_str()))
-        .collect();
-    if fits.iter().any(|c| known.contains(&c.id)) {
-        fits.retain(|c| known.contains(&c.id));
-    }
-    fits.sort_by(part_order);
-    match fits.len() {
-        0 => Err(StripEditError::Refused(key!("reason-no-accessory-part"))),
-        1 => Ok(fits.remove(0).id),
-        _ => Err(StripEditError::Ambiguous(choices(fits))),
-    }
 }
 
 /// The terminal aspect's strip and seq of a device.

@@ -10,9 +10,9 @@ use ew_ids::Id;
 use ew_ids::v5;
 use ew_interop_api::TablesSay;
 use ew_schema::{
-    CableCore, ClampKey, Confidence, CpData, EnclosureSection, FluidSection, ItemMeta, KeyedList, LibCopy,
-    LibDocument, LibItem, LibRef, Library, Manufacturer, MechData, MountKind, OrderUnit, Part, PartKind,
-    PartSections, PlateSection, PotentialType, RailSection, Sha256, Side, TemplateFn,
+    AccessoryKind, CableCore, ClampKey, Confidence, CpData, EnclosureSection, FluidSection, ItemMeta,
+    KeyedList, LibCopy, LibDocument, LibItem, LibRef, Library, Manufacturer, MechData, MountKind, OrderUnit,
+    Part, PartKind, PartSections, PlateSection, PotentialType, RailSection, Sha256, Side, TemplateFn,
 };
 use serde::Serialize;
 use sha2::Digest;
@@ -37,6 +37,15 @@ const KINDS: &[(&str, PartKind)] = &[
     ("tube", PartKind::Tube),
     ("accessory", PartKind::Accessory),
     ("configured", PartKind::Configured),
+];
+
+/// The strip accessories an `accessory` part says it is (`Part.accessory_kind`): the four a person adds to a strip at a
+/// place of its own; an end bracket is a part kind of its own.
+const ACCESSORY_KINDS: &[(&str, AccessoryKind)] = &[
+    ("end_plate", AccessoryKind::EndPlate),
+    ("partition", AccessoryKind::Partition),
+    ("cover", AccessoryKind::Cover),
+    ("marker", AccessoryKind::Marker),
 ];
 
 /// Potential roles of CP cells.
@@ -207,6 +216,10 @@ pub(crate) fn emit(
         let manufacturer = r.req_ident("manufacturer");
         let part_number = r.req_ident("part_number");
         let kind = r.choice("kind", KINDS).unwrap_or_default();
+        // Read on an accessory part only: on another kind the cell says nothing the part keeps.
+        let accessory_kind = r
+            .choice("accessory_kind", ACCESSORY_KINDS)
+            .filter(|_| kind == PartKind::Accessory);
         let type_designation = r.ident("type_designation");
         let description = r.mltext("description");
         let unit = r
@@ -243,6 +256,7 @@ pub(crate) fn emit(
             manufacturer,
             part_number,
             kind,
+            accessory_kind,
             type_designation,
             description,
             unit,
@@ -266,6 +280,7 @@ pub(crate) fn emit(
         manufacturer,
         part_number,
         kind,
+        accessory_kind,
         type_designation,
         description,
         unit,
@@ -504,6 +519,7 @@ pub(crate) fn emit(
             macros: Vec::new(),
             box_: None,
             bus_symbol: None,
+            accessory_kind,
             extra: Default::default(),
         };
         let item_id = record_id::<LibItem>("parts", &key);

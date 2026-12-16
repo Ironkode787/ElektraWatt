@@ -255,6 +255,13 @@ Accepted on 2026-10-18. The decision text above is unchanged; these entries refi
       every page block ("report block … is page-oriented (no embedded) but has no first_folio"); one without a legend
       list opens there, and as their code reads, they know neither `PartUse.added` nor `Placement.added`, keep both in
       `extra` and read a numbered use as a further part of the device's own. Nothing more is promised.
+   4. *A part says what strip accessory it is* (0.4.5; [symbols, parts and macros](../design/07-symbols-parts-macros.md)
+      §2.5, [terminals](../design/08-terminals.md) §4). A part of kind accessory may say it is an end plate, a
+      partition plate, a cover or a marker carrier (`Part.accessory_kind`, the strip accessory's own words), optional,
+      appended after the released members and written only when said; on a part of another kind it is not written, and
+      a value read there is kept and ignored. A project of 0.4.0 holds none and reads unchanged: its accessory parts
+      are not said, and Add accessory still offers them. 0.4.0's reader keeps the member in `extra` and offers the
+      part for every accessory kind, as it did.
 9. **The `min_reader` stamp is the format** (2026-11-23, [ADR-0035](0035-homes-order-texts-shell.md) decision 17;
    in force: the record is accepted, and the owner's ruling of 2026-11-22 that the latest version leads covers
    the item of its plan's list). The

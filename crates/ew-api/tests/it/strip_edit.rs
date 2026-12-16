@@ -317,7 +317,7 @@ fn the_part_resolver_filters_by_kind_and_lists_every_match() {
         })
         .expect("the long form");
     assert_eq!(cmd.params["value"], json!({"copy": bridge}));
-    // A partition plate takes accessories: TBD resolves to the bridge. A marker carrier takes markers and accessories.
+    // A partition plate takes accessories: TBD resolves to the bridge.
     let cmd = s
         .strip_edit(&StripEdit::AddAccessory {
             strip: x,
@@ -399,11 +399,11 @@ fn bracket_part(s: &Session, strip: ew_ids::Uuid) -> Option<String> {
     ew_derive::strip_bracket(&q, device).map(|b| b.part.copy.as_uuid().to_string())
 }
 
-/// The one copy known as the kind is taken without a text (the sample's terminals declare the starter's end plate),
-/// among all the project's accessories; where none is known as the kind (a new project's strip), every accessory is
-/// offered, as a part kind says no more. An end bracket is refused in words, in en-GB and nl-NL.
+/// Without a text Add accessory takes the first part that says it is the kind (the sample holds the starter's end
+/// plates, which say so); where none says it (a new project's strip), it is refused in words that say where to make
+/// one. An end bracket is refused in words, in en-GB and nl-NL.
 #[test]
-fn add_accessory_takes_the_one_copy_or_refuses() {
+fn add_accessory_takes_the_first_of_the_kind_or_refuses() {
     let mut fresh = common::new_project(7);
     let receipt = common::run_cmd(&mut fresh, "device.create", json!({"letter": "X", "strip": {}}));
     let x = receipt.outcome.primary.expect("the strip").1.as_uuid();
@@ -415,7 +415,13 @@ fn add_accessory_takes_the_one_copy_or_refuses() {
             part: None,
         })
         .unwrap_err();
-    assert!(matches!(err, StripEditError::Ambiguous(_)), "{err:?}");
+    let StripEditError::Invalid(text) = err else {
+        panic!("refused in words: {err:?}")
+    };
+    assert_eq!(
+        text.english(),
+        "No end plate is in Parts yet. Make one in Parts (kind Accessory, accessory kind End plate), or choose a part."
+    );
     let s = common::sample();
     let x = strip(&s, "-X1021");
     let plate = copy_of(&s, "EW-GEN-EP-1", "accessory").expect("the starter's end plate");

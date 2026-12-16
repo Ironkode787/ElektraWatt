@@ -149,6 +149,14 @@ pub(crate) fn chooser(
                             // reaches one.
                             ui.spacing_mut().item_spacing.y = 0.0;
                             for (i, o) in c.offers.iter().take(n).enumerate() {
+                                // A strip accessory's parts that say no kind, under their heading (doc 08 §4).
+                                if o.unsaid && (i == 0 || c.offers.get(i - 1).is_some_and(|b| !b.unsaid)) {
+                                    ui.add_space(t.space_2);
+                                    ui.label(crate::components::small_secondary(
+                                        &t,
+                                        strings::text(key!("form-accessory-kind-not-said")),
+                                    ));
+                                }
                                 let selected = act == Some(i);
                                 let row = offer_row(ui, (c, i, o), selected, &columns, events);
                                 ui.ctx().accesskit_node_builder(row.id, |node| {

@@ -1600,6 +1600,9 @@ fn identity_rows(ui: &mut Ui, e: &OpenSheet, just_opened: bool, events: &mut Vec
     // A new part's first text field takes the focus when its sheet opens; a saved part's none.
     let mut first = just_opened && editable && d.new;
     for f in ew_viewmodel::ew_api::identity_fields() {
+        if f == ACCESSORY_KIND && d.text("kind") != "accessory" {
+            continue;
+        }
         let label = identity_label(e, f);
         if f == "kind" {
             cells.push(Box::new(move |ui, ev| {
@@ -1652,6 +1655,35 @@ fn identity_cell<'a>(
                 editable,
                 focus,
             };
+            if f == ACCESSORY_KIND {
+                // Not said, then the four kinds of a piece a person adds to a strip; its line of help under it.
+                let choices: Vec<String> = std::iter::once(String::new())
+                    .chain(
+                        ew_viewmodel::ew_api::output::ACCESSORY_KINDS
+                            .iter()
+                            .map(|k| (*k).to_owned()),
+                    )
+                    .collect();
+                let words = |w: &str| {
+                    if w.is_empty() {
+                        strings::text(key!("part-accessory-kind-none")).to_owned()
+                    } else {
+                        choice_words(f, w)
+                    }
+                };
+                if let Some(c) = crate::parts_sheet::choice(ui, &v, &choices, words) {
+                    ev.push(Event::Action("parts.field", json!({ "field": f, "value": c })));
+                }
+                ui.horizontal(|ui| {
+                    ui.add_space(crate::parts_sheet::LABEL);
+                    let t = theme::current(ui.ctx());
+                    ui.label(crate::components::small_secondary(
+                        &t,
+                        strings::text(key!("part-says-accessory-kind")),
+                    ));
+                });
+                return false;
+            }
             if f == ORDER_UNIT {
                 let choices: Vec<String> = ORDER_UNITS.iter().map(|u| (*u).to_owned()).collect();
                 if let Some(c) = crate::parts_sheet::choice(ui, &v, &choices, |w| choice_words(f, w)) {
@@ -1666,6 +1698,9 @@ fn identity_cell<'a>(
 
 /// The order unit, Sold by: a choice of [`ORDER_UNITS`].
 const ORDER_UNIT: &str = "unit";
+
+/// What strip accessory an accessory part is (doc 07 §2.5): a row of an accessory part only.
+const ACCESSORY_KIND: &str = "accessory_kind";
 
 /// The order units a part is sold by, as the file spells them.
 const ORDER_UNITS: [&str; 3] = ["piece", "m", "set"];

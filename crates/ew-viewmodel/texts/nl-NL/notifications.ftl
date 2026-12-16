@@ -436,6 +436,7 @@ toast-part-new-library-with = Artikel { $p0 } staat in het project en in { $p1 }
 toast-part-kept = { $p0 } is bewaard in Mijn artikelen.
 toast-part-kept-with = { $p0 } is bewaard in Mijn artikelen, samen met { $p1 }.
 toast-part-chosen = { $p0 } heeft nu { $p1 }.
+toast-accessory-part-chosen = { $p0 } vervangen door { $p1 }.
 toast-part-chosen-many = { $p0 } hebben nu { $p1 }.
 toast-place-contact = Contact plaatsen
 toast-part-removed = Artikel verwijderd.

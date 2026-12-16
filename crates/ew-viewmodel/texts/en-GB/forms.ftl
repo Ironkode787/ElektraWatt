@@ -210,6 +210,7 @@ form-terminal-spacing = Spacing
 # Add accessory's form (doc 16 §5.2): What, Part and Where.
 form-accessory-what = What
 form-accessory-part = Part
+form-accessory-kind-not-said = Kind not said
 form-accessory-where = Where
 form-accessory-where-start = at the start
 form-accessory-where-after = after terminal { $p0 }

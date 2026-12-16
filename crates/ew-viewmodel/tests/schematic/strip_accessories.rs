@@ -410,12 +410,74 @@ fn replace_part_on_a_bracket_row_says_the_overlap_before_it() {
         words.layout
     );
     done(&mut s, "part.pick", json!({"part": "OWN-EB-13.7"}));
-    assert!(common::toast(&s).contains(" overlaps "), "{}", common::toast(&s));
+    let said = common::toast(&s);
+    assert!(
+        said.starts_with("Replaced the end bracket of -X1021 with OWN-EB-13.7. ") && said.contains(" overlaps "),
+        "{said}"
+    );
     done(&mut s, "edit.undo", json!({}));
     assert!(
         common::toast(&s).starts_with("Undone: Replace part"),
         "{}",
         common::toast(&s)
     );
+    s.shutdown();
+}
+
+/// Add accessory's form in the window (doc 16 §5.2): with a cover of his own, Part for a cover offers it first and
+/// takes it; the bridge that says no kind stands under "Kind not said" and is not the default; his end plate and the
+/// starter's are not offered for a cover. With no partition plate in Parts, Part has no default and says where to
+/// make one, and OK without a choice is refused in the same words, nothing added.
+#[test]
+fn add_accessorys_form_offers_the_kind_first_and_says_when_there_is_none() {
+    let tmp = Tmp::new("strip-acc-form-kind");
+    let mut s = tmp.sample_in(Mode::Gui, true, "102");
+    common::import_parts(&mut s, &tmp, common::ACCESSORY_PARTS);
+    for (number, kind) in [("OWN-COV-1", "cover"), ("OWN-EP-9", "end_plate")] {
+        done(&mut s, "parts.open", json!({"part": "EW-GEN-EP-1"}));
+        done(&mut s, "parts.own", json!({}));
+        for (field, value) in [
+            ("manufacturer", "Example"),
+            ("part_number", number),
+            ("accessory_kind", kind),
+        ] {
+            done(&mut s, "parts.field", json!({"field": field, "value": value}));
+        }
+        done(&mut s, "parts.save", json!({}));
+        done(&mut s, "parts.back", json!({}));
+    }
+    done(&mut s, "strip.edit", json!({"strip": "-X1021"}));
+    done(&mut s, "strip.add_accessory", json!({}));
+    s.set_form_field("kind", "cover");
+    let f = common::form(&s);
+    let part = f.fields.iter().find(|f| f.name == "part").expect("Part");
+    let words: Vec<&str> = part.options.iter().map(|(_, w)| w.as_str()).collect();
+    assert!(words.first().is_some_and(|w| w.starts_with("OWN-COV-1")), "{words:?}");
+    assert_eq!(part.value, part.options[0].0, "his cover is the default");
+    assert_eq!(s.form_option_heading(&f, "part", &part.options[0].0), None);
+    let bridge = (part.options.iter())
+        .find(|(_, w)| w.starts_with("BRIDGE-1"))
+        .expect("the bridge, which says no kind");
+    assert_eq!(
+        s.form_option_heading(&f, "part", &bridge.0).as_deref(),
+        Some("Kind not said")
+    );
+    assert!(
+        !words.iter().any(|w| w.starts_with("OWN-EP-9") || w.starts_with("EW-GEN-EP-")),
+        "{words:?}"
+    );
+    assert_eq!(s.form_note(&f, "part"), None);
+    s.set_form_field("kind", "partition");
+    let f = common::form(&s);
+    let part = f.fields.iter().find(|f| f.name == "part").expect("Part");
+    assert_eq!(part.value, "", "no default");
+    assert!(part.options.iter().any(|(v, _)| *v == bridge.0), "the bridge is still offered");
+    let none = "No partition plate is in Parts yet. Make one in Parts (kind Accessory, accessory kind Partition plate), \
+                or choose a part.";
+    assert_eq!(s.form_note(&f, "part").as_deref(), Some(none));
+    let n = steps(&s);
+    let out = s.submit_form();
+    assert!(format!("{out:?}").contains(none), "{out:?}");
+    assert_eq!(steps(&s), n, "nothing added");
     s.shutdown();
 }

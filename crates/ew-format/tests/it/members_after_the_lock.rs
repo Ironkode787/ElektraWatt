@@ -22,3 +22,37 @@ fn a_report_blocks_new_members_follow_its_source_ref() {
     let record: Record = serde_json::from_str(line).expect("a report block");
     assert_eq!(record_line(&record).expect("its line"), line);
 }
+
+/// An end plate's part item without `accessory_kind`, as every copy before 0.4.5 is, and with it.
+const PLATE: &str = r#"{"kind":"accessory","manufacturer":{"library":"6a1d0f3e-8b25-5c74-9e1a-d3f60b8c2e47","item":"0f7b2c94-5d3a-5e81-a6f9-2b8c0e4d7a13","version_req":"^1"},"part_number":"EP-1"}"#;
+const PLATE_SAID: &str = r#"{"kind":"accessory","manufacturer":{"library":"6a1d0f3e-8b25-5c74-9e1a-d3f60b8c2e47","item":"0f7b2c94-5d3a-5e81-a6f9-2b8c0e4d7a13","version_req":"^1"},"part_number":"EP-1","accessory_kind":"end_plate"}"#;
+
+/// A part's `accessory_kind` (0.4.5, ADR-0011 amendment 8) is optional and its item's last member: a copy saved
+/// without it and one with it each read typed without a finding, keep the hash of their item, and are written back
+/// byte for byte.
+#[test]
+fn a_parts_accessory_kind_is_optional_and_round_trips() {
+    use ew_format::{hash_text, lib_document_text, lib_file, library_copy_hash, sha256};
+    use ew_schema::{AccessoryKind, LibDocument};
+    for (item, said) in [(PLATE, None), (PLATE_SAID, Some(AccessoryKind::EndPlate))] {
+        let hash = hash_text(&sha256(item.as_bytes()));
+        let line = format!(
+            r#"{{"$k":"part","id":"3d7e1a95-2c48-5b06-9f1d-8a4c0e6b2f73","library_id":"6a1d0f3e-8b25-5c74-9e1a-d3f60b8c2e47","item_id":"c19f4b62-7e03-5a8d-b4c5-1e9a0d3f6b28","version":"1.0.0","sha256":"{hash}",{}"#,
+            &item[1..]
+        );
+        let doc = LibDocument::from_json(&line).expect("a part copy");
+        assert_eq!(serde_json::to_string(&doc).expect("its line"), line);
+        assert_eq!(library_copy_hash(&doc), Some(sha256(item.as_bytes())));
+        let LibDocument::Part(copy) = &doc else {
+            panic!("a part")
+        };
+        assert_eq!(copy.item.accessory_kind, said);
+        assert!(copy.item.extra.is_empty(), "{:?}", copy.item.extra);
+        let (files, loaded) = crate::write_and_read(&[], std::slice::from_ref(&doc));
+        assert!(loaded.findings.is_empty(), "{:?}", loaded.findings);
+        assert!(loaded.rewrite.is_empty(), "{:?}", loaded.rewrite);
+        assert_eq!(loaded.lib, std::slice::from_ref(&doc));
+        let path = lib_file(&doc).expect("its file");
+        assert_eq!(files[&path], lib_document_text(&doc).expect("its text").into_bytes());
+    }
+}

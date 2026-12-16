@@ -329,3 +329,126 @@ fn an_own_end_bracket_of_8_mm_draws_8_mm_on_the_layout() {
     assert_eq!(bracket.width, mm(8));
     assert_eq!(drawn(&s), vec![mm(8); before.len()]);
 }
+
+/// Makes an accessory part of one's own in the project (Parts › End bracket or accessory), numbered `number`, saying
+/// it is the strip accessory `kind` (empty: not said); its copy.
+fn own_accessory(s: &mut Session, number: &str, kind: &str) -> Uuid {
+    let mut d = s
+        .start_sheet(ew_api::parts::start_named("accessory").expect("a start"))
+        .expect("a sheet");
+    d.to_library = false;
+    for (f, v) in [
+        ("kind", "accessory"),
+        ("manufacturer", "Example"),
+        ("part_number", number),
+        ("accessory_kind", kind),
+    ] {
+        s.set_draft_field(&mut d, f, v).expect(f);
+    }
+    let made = s.new_part_command(&d).expect("saved");
+    let preview = s.preview(&made.command).expect("a preview");
+    s.commit(preview).expect("the part is held");
+    copy_numbered(s, number)
+}
+
+/// What the held copy `part` says it is.
+fn said_kind(s: &Session, part: Uuid) -> Option<ew_schema::AccessoryKind> {
+    let q = s.query();
+    let copy = q.parts().get(Id::from_uuid(part)).expect("held");
+    copy.item.accessory_kind.clone()
+}
+
+/// Add accessory's Part for an end plate (doc 16 §5.2): the person's own end plate first and the default, the
+/// starter's end plate after it, then the accessory part that says no kind (never the default), and never the own
+/// cover. For a cover the own cover comes first and the end plate is not offered; Replace part…'s dialog keeps the same
+/// rule.
+#[test]
+fn add_accessory_offers_the_kind_own_first_then_the_starter_then_the_unsaid() {
+    let mut s = common::sample();
+    let plate = own_accessory(&mut s, "OWN-EP-1", "end_plate");
+    let unsaid = own_accessory(&mut s, "OWN-ACC-1", "");
+    let cover = own_accessory(&mut s, "OWN-COV-1", "cover");
+    let starter = copy_numbered(&s, "EW-GEN-EP-1");
+    assert_eq!(said_kind(&s, plate), Some(ew_schema::AccessoryKind::EndPlate));
+    assert_eq!(said_kind(&s, unsaid), None);
+    let at = |choices: &[ew_api::output::AccessoryPartChoice], part: Uuid| {
+        choices.iter().position(|c| c.value == format!("id:{part}"))
+    };
+    let plates = s.accessory_part_choices("end_plate");
+    let (own_at, starter_at, unsaid_at) = (at(&plates, plate), at(&plates, starter), at(&plates, unsaid));
+    assert_eq!(own_at, Some(0), "{plates:?}");
+    let (starter_at, unsaid_at) = (starter_at.expect("the starter's"), unsaid_at.expect("the unsaid"));
+    assert!(plates[starter_at].said && !plates[unsaid_at].said && starter_at < unsaid_at, "{plates:?}");
+    assert!(plates.iter().skip_while(|c| c.said).all(|c| !c.said), "{plates:?}");
+    assert_eq!(at(&plates, cover), None, "a cover is never offered for an end plate");
+    let covers = s.accessory_part_choices("cover");
+    assert_eq!(at(&covers, cover), Some(0), "{covers:?}");
+    assert!(at(&covers, unsaid).is_some_and(|i| !covers[i].said));
+    assert_eq!((at(&covers, plate), at(&covers, starter)), (None, None));
+    // The default is the own end plate.
+    let x = strip(&s, "-X1021");
+    let add = |kind: &str, part: Option<String>| StripEdit::AddAccessory {
+        strip: x,
+        after_seq: 3,
+        kind: kind.into(),
+        part,
+    };
+    let cmd = s.strip_edit(&add("end_plate", None)).expect("a default");
+    let parts: Vec<&serde_json::Value> = (cmd.params["value"].as_array().expect("the accessories").iter())
+        .filter(|a| a["after_seq"] == json!(3))
+        .map(|a| &a["part"]["copy"])
+        .collect();
+    assert_eq!(parts, [&json!(plate)]);
+    // Replace part… on a cover row: the same rule in the part dialog.
+    let offers = s.part_offers(&ew_api::PartOfferQuery {
+        view: ew_api::OfferView::Project,
+        kinds: vec!["accessory".into()],
+        accessory: Some("cover".into()),
+        ..ew_api::PartOfferQuery::default()
+    });
+    let offered: Vec<(String, bool)> = offers.iter().map(|o| (o.part_number.clone(), o.unsaid)).collect();
+    assert_eq!(offered.first(), Some(&("OWN-COV-1".to_owned(), false)), "{offered:?}");
+    assert!(offered.contains(&("OWN-ACC-1".to_owned(), true)), "{offered:?}");
+    assert!(
+        !offered.iter().any(|(n, _)| n == "OWN-EP-1" || n == "EW-GEN-EP-1"),
+        "{offered:?}"
+    );
+}
+
+/// With no part that says it is a partition plate, Add accessory has no default: `strip.add_accessory` without a part
+/// is refused in words (en-GB and nl-NL), the form says the same under its Part, and the accessory part that says no
+/// kind is offered under Kind not said; choosing it takes it and writes no kind into it.
+#[test]
+fn add_accessory_with_no_part_of_the_kind_asks_for_one() {
+    let mut s = common::sample();
+    let unsaid = own_accessory(&mut s, "OWN-ACC-1", "");
+    let choices = s.accessory_part_choices("partition");
+    assert!(!choices.is_empty() && choices.iter().all(|c| !c.said), "{choices:?}");
+    let x = strip(&s, "-X1021");
+    let add = |part: Option<String>| StripEdit::AddAccessory {
+        strip: x,
+        after_seq: 3,
+        kind: "partition".into(),
+        part,
+    };
+    let Err(ew_api::output::StripEditError::Invalid(text)) = s.strip_edit(&add(None)) else {
+        panic!("refused in words")
+    };
+    assert_eq!(
+        text.english(),
+        "No partition plate is in Parts yet. Make one in Parts (kind Accessory, accessory kind Partition plate), or \
+         choose a part."
+    );
+    assert_eq!(
+        ew_api::catalogue().text_or_english(&text, "nl-NL"),
+        "Er staat nog geen scheidingsplaat in Artikelen. Maak er een in Artikelen (soort Toebehoren, soort toebehoren \
+         Scheidingsplaat), of kies een artikel."
+    );
+    assert_eq!(ew_api::output::accessory_none_text("partition"), text);
+    let cmd = s
+        .strip_edit(&add(Some(format!("id:{unsaid}"))))
+        .expect("the unsaid part is chosen");
+    run_cmd(&mut s, &cmd.name, cmd.params.clone());
+    assert_eq!(counts(&s, unsaid).0, 1.0);
+    assert_eq!(said_kind(&s, unsaid), None);
+}

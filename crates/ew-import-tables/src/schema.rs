@@ -132,6 +132,8 @@ pub(crate) const PARTS: TableSpec = spec(
         "rail_profile",
         // The fluid section's solenoids of a valve part ("14", "14;12").
         "solenoids",
+        // What strip accessory an `accessory` part is (`end_plate`, `partition`, `cover`, `marker`).
+        "accessory_kind",
     ],
 );
 
