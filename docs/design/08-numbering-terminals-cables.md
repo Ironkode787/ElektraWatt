@@ -280,7 +280,7 @@ cable rows and in the bus cable list (FR-BUS-008).
 |---|---|---|
 | Manual, FromPart, Missing | MVP | Missing is a warning while the drawing grows and an error that blocks release in the check for delivery (EW-CORE-033, FR-CHK-033) |
 | Routed | later | from a cable's way, once Route lays cables ([12](12-panel-layout.md) §8.7: it lays wires only); stale once that way no longer holds (EW-LAY-011, FR-CBL-010) |
-| Estimated | — | not made: no length is estimated without a way ([12](12-panel-layout.md) §9, FR-LAY-053) |
+| Estimated | 0.5.0, tubes | a tube's alone: derived and never stored, the length the project's estimate of its two ends' locations gives while no length is typed, printed after "≈" with the source "estimate" ([11](11-concepts-rules.md) §2.4 rule 5, [11](11-algorithms-outputs.md) §5.4). A cable's length is not estimated: a cable has its own part's length or a typed one, and no length is estimated without a way for a wire ([12](12-panel-layout.md) §9, FR-LAY-053) |
 
 Example: -106W1 and -106W2 are FromPart (2 m, ▲). -3W1 is Missing (EF-08). The cable length is the cable's value.
 Single-wire lengths belong to [12](12-panel-layout.md) and [13](13-manufacturing-outputs.md).

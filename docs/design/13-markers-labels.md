@@ -67,7 +67,7 @@ engine serves every **label set**, the tube markers of the fluid lists among the
 | Strip markers | strip | the strip's tag | 1 | natural tag order | terminal |
 | Cable markers | cable | the cable's tag | 2 (one per end) | natural tag order | cable |
 | Device labels | device with a part of its own that is no terminal, strip, cable, enclosure, plate, rail or duct | its tag as on the device itself (`-101Q1`) | 1; 2 where the shop sets labels on the device and beside it | placed devices in mounting order (carriers from the top, left to right), then the others in natural tag order | device |
-| Tube markers | tube end | the tube's tag, else the far end as seen from this end ([11](11-fluid-power.md) §8.2) | 1 | the tube list's order | wire |
+| Tube markers | tube end | the tube's tag, else the far end as seen from this end ([11](11-fluid-power.md) §8.2) | 1 | the tube list's order | tube |
 | Plates | device placed in the door | its function text in the project's language | 1 | mounting order of the door | device |
 
 A label's **marker part** is the first marker of the workshop stock whose `marks` is the set's (the table's last

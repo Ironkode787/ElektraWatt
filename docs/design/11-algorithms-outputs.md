@@ -144,6 +144,33 @@ lookup into that map. A line with no effective od/id/material after level 4 is E
 gives no level 2. Level 1 to 4 each replace the values they set; the part of level 3 is the line's override part,
 else the part the lower levels name. `ew query tube_props id:<line>` prints each value with its source.
 
+**The length of a tube** ([11](11-concepts-rules.md) §2.4 rules 5 and 6) is a value of `tube_rows()`, with its
+source, so that the tube list, the cut list, the parts list, the checks and the air consumption read one length:
+
+```text
+length_of(tube):                                  # in tube_rows(); Typed | Estimate | Missing
+  if every line of the tube has Manual(n): Typed(sum of n)
+  ends = [location(e) for e in tube.ends]         # its device's location (own, else its page's); a tee's page's
+  if an end has none: Missing
+  rows = fluid.estimates whose two locations still exist and each contain one end,
+         in either order                          # a location contains itself and every location under it
+  best = the row of least (steps(end_1 up to its row location) + steps(end_2 up to its)),
+         ties to the earlier row
+  Estimate(best.length), else Missing
+cut_length(tube) = length + 2 × fluid.cut_allowance   # none when Missing; rounded once, in the cut list
+```
+
+So +CAB and +CAB (500 mm) is the length within the cabinet, +CAB and +FLD (3000 mm) from the cabinet to the machine,
+and the row +CAB and +CAB also serves a tube from +CAB to a door at +CAB+DOOR (one step) unless a row names the door.
+
+**The fittings that fit** an open end (§2.4 rule 8) are the fitting parts of the project, of My parts and of the
+installed libraries whose `fluid.fitting.port_thread` is the port's `thread` and whose `tube_od` is the tube's
+effective outer diameter; the port's data is read as EW-FL-006 reads it, the valve module's entry for the valve's
+position, else the device's own part (`port_data`, one lookup for the push-in size and the thread). They are
+ordered by (`form` other than straight, then the project before My parts before a library, then the part number
+in natural order), and the first is proposed. `fitting_proposal(tubes)` returns the open ends grouped by thread and
+outer diameter with that order's parts, and the listed ends with why (no thread, no part, no tube size).
+
 ### 5.5 Assembly overview generation
 
 The overview on 201/202 is made of the overview representations of the assembly device and its children ([03](03-domain-model.md) §6, FR-DEV-023). The fluid
@@ -237,7 +264,7 @@ reports state that checks do not replace engineering verification (NFR-COMP-04).
 | EW-FL-003 | Slot occupancy contradicts the configurator order code (decoder plugin) | FR-FLU-022 | f r | warning | 1.x |
 | EW-FL-004 | Spare and blank positions, listed | FR-FLU-017 | o | info | MVP |
 | EW-FL-005 | Two different direct media in one fluid net | FR-FLU-019 | o r | error | 1.0 |
-| EW-FL-006 | Tube `p_rating` below the highest `p_nom` in its net; tube od ≠ port `push_in_od` at either end | FR-FLU-020 | o r | warning | 1.0 |
+| EW-FL-006 | Tube `p_rating` below the highest `p_nom` in its net; at an end without a fitting, tube od ≠ port `push_in_od`; at an end with a fitting, the fitting's `port_thread` ≠ the port's `thread`, or its `tube_od` ≠ the tube's od | FR-FLU-020, FR-FLU-046 | o r | warning | 1.0 |
 | EW-FL-007 | Line without effective tube specification (§5.4) | FR-FLU-020 | o r | warning | 1.0 |
 | EW-FL-008 | Fluid net whose ports all have exhaust roles (3, 5, 82, 84), or that carries an `Exhaust` key, with no silencer, collector line or closure; off by default | FR-FLU-021 | o | info | 1.0 |
 | EW-FL-009 | Coil `voltage` ≠ voltage of the potential feeding the coil or its module's valve-supply pin | FR-FLU-019 | o r | error | 1.0 |
@@ -246,6 +273,7 @@ reports state that checks do not replace engineering verification (NFR-COMP-04).
 | EW-FL-012 | Port-role conflict: a valve's working port joined to an exhaust port of another valve without a valve between them; two ports of one valve function joined, unless all are exhausts | FR-FLU-032 | o r | warning | 1.0 |
 | EW-FL-013 | Occupancy: duplicate or out-of-range position, `Empty` position (lenient report of FI-02, FI-07) | FR-FLU-027 | p o | error (empty: warning) | MVP |
 | EW-FL-014 | Tube crossing a location boundary without a transition device (bulkhead); off by default | FR-FLU-032 | o | info | 1.0 |
+| EW-FL-016 | Tube without a typed length: missing (no length typed, no estimate), or an estimate | FR-FLU-046 | o r | missing: warning, error at a release; estimate: info, error at a release | 0.5.0 |
 
 The core rule FR-CHK-022 ([02a](02a-requirements-core.md)) covers hand-drawn or imported overviews that disagree
 with the children (MF-14). Generated overviews cannot disagree. EW-PLC-012, the address-map rule, is in
@@ -271,13 +299,35 @@ its medium or of the project a material, or set it on the tube", so that it agre
 the size. Its title is "Tube without specification". Fluid settings… says in a toast what the default tube is now, that
 the tubes drawn already take it, and that it lacks a material when it does.
 
+**EW-FL-016** "Tube without a length" ("Slang zonder lengte", code `120016`, completeness, scope project) reads the
+length of §5.4, one finding per tube, its target the tube, so that Show opens it with its Tube length row. A tube
+whose length is **missing** is a warning while drawing and an error at a release (`Finding::at_release`, as EW-LAY-018
+does): "tube 201.4 has no length: type it in the Tube table, or give its two locations an estimate in Fluid
+settings…" ("slang 201.4 heeft geen lengte: typ die in de slangentabel, of geef haar twee locaties een schatting in
+Instellingen fluïdtechniek…"); where an end has no location, the second half reads "-201M3 has no location for an
+estimate" ("-201M3 heeft geen locatie voor een schatting"). A tube whose length is an **estimate** is an info while
+drawing, so that the Messages list what is still estimated without a warning per tube, and an error at a release:
+"tube 201.4 is 3 m by estimate: type the length it is cut to" ("slang 201.4 is 3 m volgens schatting: typ de lengte
+waarop zij wordt geknipt"). So the check for delivery lists every tube whose length the designer still owes, and a
+released set prints no estimate. A tube that is no tube (a fitting screwed into its port, §5.1) has none. The hint:
+"Type the length in the Tube table or in the tube's Properties. An estimate from Fluid settings… serves while
+drawing; a release asks for the typed length." No quick fix: the length is a person's to type.
+
+**EW-FL-006** reports at a tube end with a fitting what the fitting does not fit, in two more forms beside `od` and
+`rating`, each naming the tube, the end and the part: `thread`, "tube 201.3: fitting EW-GEN-FIT-6 at -201M1:A is for
+G1/8, the port is M5" ("slang 201.3: koppeling EW-GEN-FIT-6 bij -201M1:A is voor G1/8, de poort is M5"), and
+`fitting_od`, "tube 201.3: fitting EW-GEN-FIT-6 at -201M1:A takes a tube of 6 mm, the tube is 4 mm" ("slang 201.3:
+koppeling EW-GEN-FIT-6 bij -201M1:A neemt een slang van 6 mm, de slang is 4 mm"). At an end with a fitting the
+tube's outer diameter is compared with the fitting, not with the port's push-in size; a value the port, the fitting
+or the tube does not name is not compared. Its hint gains "or change the fitting in the Tube table".
+
 ---
 
 ## 7. UI and UX touchpoints
 
 | Where | Behaviour | Req. |
 |---|---|---|
-| Fluid page (MVP) | The palette offers fluid symbols only (FR-SYM-006). The line tool draws `Fluid` lines of a line kind its HUD changes; autoconnect works on fluid ports only ([06](06-schematic-editor.md) §2.2). Working and pilot lines differ by dash pattern, never by colour alone (NFR-A11Y-03); drain shares the pilot pattern and is named in the hover text and property grid | FR-FLU-002 |
+| Fluid page (MVP) | The palette offers fluid symbols only (FR-SYM-006). The line tool draws `Fluid` lines of the line kind and the tube its tool options card shows; autoconnect works on fluid ports only ([06](06-schematic-editor.md) §2.2). Working and pilot lines differ by dash pattern, never by colour alone (NFR-A11Y-03); drain shares the pilot pattern and is named in the hover text and property grid | FR-FLU-002 |
 | Placing a valve part | Placing 571334 on a module position creates the valve child, its functions and the binding per map. The ghost shows the child tag, the address and the position | FR-FLU-004 |
 | Assembly overview page | Read-only content. Dragging a valve onto folio 202 is refused with "edit -202U2's children in the device navigator" ([06](06-schematic-editor.md) §8) | FR-DEV-023 |
 | Device navigator (MVP); slot table (MVP Should; rack/slot editor 1.0, FR-PLC-028) | -201U1 → modules in position order → valves. Context actions: add valve, set spare or blank, close ports, generate overview. The slot table shows the FR-FLU-015 columns next to the order codes | FR-FLU-004, FR-FLU-015 |
@@ -285,7 +335,9 @@ the tubes drawn already take it, and that it lacks a material when it does.
 | Property grid | For a tube: effective spec with provenance and an override marker. For a valve: part, position, state, coils with channels and addresses, tracked target, process tag. For a port: role, medium, gallery | FR-FLU-010 |
 | Highlight (1.0 Could) | Highlights a medium zone with pattern plus colour. Toggles a valve's position to show its flow paths as a view aid only | FR-FLU-034 |
 | Fluid navigator and Fluid workspace (1.0) | Fluid devices, lines with tube specs and lengths, media. The workspace docks the fluid navigator, the tube table and the medium table | FR-UI-003, FR-UI-006 |
-| Tables | The tube table supports fill-down of specs and lengths and Excel round trip, each edit one command (FR-EXP-004) | FR-FLU-011 |
+| Tables | The tube table supports fill-down of specs, lengths and fittings and Excel round trip, each edit one command (FR-EXP-004); its tool line offers Propose fittings… | FR-FLU-011, FR-FLU-041, FR-FLU-042 |
+| Tube tool's card | Line kind and Tube, the tube a new tube takes; on a project without a size its list opens by itself with Make this the project's default ticked | FR-FLU-040 |
+| Fluid settings… | Default tube, Numbering, Cut allowance per end, Estimated lengths | FR-FLU-011, FR-FLU-013, FR-FLU-041 |
 
 **The Fluid workspace** is the built-in workspace Fluid (View ▸ Workspaces ▸ Fluid power): the
 fluid navigator (rail entry Fluid) in the left column, the tube table and the medium table as tabs of the bottom dock.
@@ -293,7 +345,16 @@ The fluid navigator lists Valve terminals → each terminal → its modules → 
 device at a line's end), each device with its lines (`→ <the other end's port>`, from `tube_rows`), then Media, each
 with the line count of its zones. The tube table is the `tube_list` rows; its Tube part and Length cells are the new
 `fields.set` paths `tube_part` and `tube_length` of a fluid line (refused on another connection; the length typed in
-millimetres), which Properties shows on fluid lines too. The medium table is the `medium_overview` rows. **Media are
+millimetres), which Properties shows on fluid lines too. Its Fitting A and Fitting B cells are the `fields.set` paths
+`fitting_a` and `fitting_b`, written on the line whose end the row's end is (a part reference, `null` for none); a
+cell's list offers the fitting parts that fit that end first, in the order of §5.4, then None, and takes any fitting
+part's number typed (EW-FL-006 reports one that does not fit). An estimated length reads "≈ 3 m" in the derived
+cells' colour with Source "estimate"; a typed one "0.5 m" and "typed"; a missing one "—" and "missing". **Propose
+fittings…** (`fluid.propose_fittings`, a Subtle button with its icon and its words in the tube table's tool line,
+between the filter and Columns) acts on the tubes marked in the table, else on every tube; it opens its preview
+(§2.4 rule 8 in [11](11-concepts-rules.md)): the sentence, one row per group (thread, tube size, ends, the fitting
+with its list), the ends listed, Apply and Cancel; Apply is one `fields.set` of every end's fitting, one undo step,
+and its toast counts them ("22 fittings set", with Undo). The medium table is the `medium_overview` rows. **Media are
 set** by Project ▸ New medium… (a form of name, pressure and letter: one `fluid.medium.edit`) and by a fluid line's
 context menu, Medium: `<name>` (one `fluid.medium.define` at the line's end, which replaces the net's definition
 wherever it is; the entry of the medium the line's net carries is checked), which also offers the line kinds (Line:
@@ -307,10 +368,16 @@ with the part of the module's first valve, else of another module's; disabled wi
 position *n* for each empty one; a valve's
 Set spare or Set used and Blank position *n*, a blanking plate's Add valve; Plug port *p* for each open working port
 (EW-FL-001's, `ew_derive::open_working_ports`; `fluid.port.close` with a plug). Each is one undo step. **The line
-tool**: Fluid ▸ Tube on a fluid page starts the Wire tool at once, drawing lines of the kind used last
-(Working at first; `connection.draw` with `{"fluid": {"line_kind"}}`); the HUD says the kind and the project's default
-tube ("Working line · tube 6/4 mm") and its Line kind button (`fluid.tube_kind`) steps through Working, Pilot,
-Exhaust, Drain and Flexible, remembered; a project without a default tube is told once that Fluid settings… sets it.
+tool**: Fluid ▸ Tube on a fluid page starts the Wire tool at once, drawing lines of the kind and the tube used last
+(Working and Default at first; `connection.draw` with `{"fluid": {"line_kind", "tube": {"part"}}}`, the tube only
+for a tube part chosen). Its choices are the fields of the **tool options card** at the page view's top left, as the
+Interruption point's and Draw rail's are ([16a](16a-layout.md) §5.5): **Line kind** (Working, Pilot, Exhaust, Drain,
+Flexible; "Soort leiding") and **Tube** ("Slang"), the list of [11](11-concepts-rules.md) §2.4 rule 2, its field
+showing the choice ("6/4 mm PU · EW-GEN-TUB-6", "Default · 6/4 mm PU", "No size"). A choice is `tool.fluid_line
+{line_kind?, tube?, make_default?}` (`tube` a part number, `default` or `none`), remembered for the window. The HUD
+holds the tool's prompt alone: its Line kind button and the words "Working line · tube 6/4 mm" before the prompt go,
+with the action `fluid.tube_kind` and the toast that a project without a default tube was told. The first tube of a
+project without a size opens the card's list by itself ([11](11-concepts-rules.md) §2.4 rule 3).
 Draw ▸ Wire draws working lines. Fluid pages autoconnect: a placed symbol's fluid port facing a free fluid port proposes the
 join, and the committed hint is a working fluid line (`device.place`'s hint takes the fluid kind when both ends are
 fluid ports); a fluid port never proposes an electrical CP, nor an electrical CP a fluid port, on any page, and a
@@ -320,7 +387,30 @@ throttle, a coupling, a bulkhead; `ew_derive::is_fitting`) never proposes anothe
 a row of branches, not one line; a fitting facing a
 valve's or a cylinder's port still is. The placement's toast counts the tubes it draws ("connected 1 tube"). A flexible
 line is drawn as an arc between its ends: a quadratic curve whose control point stands a quarter of the chord to the
-left of it, the route's corners not drawn. Project ▸ Fluid settings… is a form of the member `fluid` of `project.settings.set`: the default tube's outer and inner diameter in mm and its material, and whether fluid lines are tagged by page and counter; the member's other values are kept, a diameter that is no length is refused in words.
+left of it, the route's corners not drawn.
+
+**Fluid settings…** (Project ▸ and Fluid ▸ Media; `fluid.settings`) is a dialog of the member `fluid` of
+`project.settings.set`, one undo step on Apply, the member's other values kept, each field with the line under it that
+says what it changes:
+
+1. **Default tube** ("Standaardslang"): the Tube tool's list without Default and New tube part…, plus None; "Every
+   tube that names no tube of its own takes it, such as 6/4 mm PU; its size and material are the tube part's." A
+   default of a size without a part, as a project made before may hold, reads "6/4 mm PU, no part" and is kept until
+   another is chosen. Its outer diameter, inner diameter and material fields go.
+2. **Numbering** ("Nummering"), the segmented None | Per page ("Geen | Per pagina"): "Per page gives every tube its
+   page and a counter, such as 201.3, on the page and in the lists; the tubes drawn already get theirs on Apply."
+3. **Cut allowance per end** ("Kniptoeslag per eind"), mm: "Added to both ends of every tube in the cut list, such as
+   15 for the depth a push-in fitting takes."
+4. **Estimated lengths** ("Geschatte lengtes"), a small table with the columns From location, To location ("Van
+   locatie", "Naar locatie", each a list of the project's locations as Project structure names them, `+CAB`) and
+   Length mm ("Lengte mm"), a row's × to remove it and **Add a pair** ("Paar toevoegen") under it; the To list starts
+   with **Same location** ("Zelfde locatie"), the length within the From location. "A tube without a typed length
+   takes the length of its two ends' locations, marked as an estimate; a length typed on the tube wins." The rows
+   stand in the order they were added; the refusals are [11](11-concepts-rules.md) §2.4's.
+
+The toast after Apply says what changed: the default tube ("The default tube is 6/4 mm PU now: every tube without one
+of its own takes it."), the tubes numbered ("11 tubes numbered: 201.1 … 201.11"), the estimates ("3 estimates: 9
+tubes take one").
 
 The device's fluid actions stand on its symbol's menu as on
 its rows, so a valve terminal's box offers Add valve and Generate overview…. **Add valve at position n** is the window
@@ -337,7 +427,9 @@ rows: **Medium**, the medium its net carries, its chip saying where it is define
 "carried through the valves"), chosen among the project's media (one `fluid.medium.define` at the tube's end through
 `Session::layout_edit`, which replaces the net's definition); and **Tube**, its effective specification ("6×4 mm PU"),
 its chip naming the sources of its size and material (the project's default tube, a medium's, a tube part's, its own
-override; §5.4), read-only. **The Fluid panel's tool line** offers Fluid settings… and New medium…, the Project tab's
+override; §5.4), read-only. Its **Tube length** shows a typed length as typed, an estimate as a derived value with
+the chip "estimate" ("schatting") naming its two locations in its tooltip ("+CAB → +FLD, Fluid settings…"), and a
+missing one empty; a length typed there replaces the estimate, and clearing it brings the estimate back. **The Fluid panel's tool line** offers Fluid settings… and New medium…, the Project tab's
 actions.
 
 The Medium row's list ends in **New medium…**; the medium its form makes is set
@@ -374,20 +466,28 @@ alike (ADR-0018, FR-EXP-002).
 
 | Row source | Columns |
 |---|---|
-| Tube list (FR-FLU-012, 1.0) | tag, from DT:port (role), to DT:port (role), medium, line kind, od×id, material, colour, tube part, length + source, fittings A/B, location change, page/cell |
-| Tube cut list (FR-FLU-013, 1.0) | the Tubes group of the cut list ([13](13-workshop-lists.md) §9.3): one row per tube, by its name, the tubes of one tube part (else material, od×id and colour) and piece length together: the piece length rounded up to the cut increment, total |
-| Tube labels (FR-FLU-013, 1.0) | per tube end: text by marking scheme (tag, or destination "-203Q1:A" / "-201U3-Q1:2"), marker part |
+| Tube list (FR-FLU-012, 1.0) | tag, from DT:port (role), to DT:port (role), medium, line kind, od×id, material, colour, tube part, length + source (typed, estimate, missing), fittings A/B, location change, page/cell |
+| Tube cut list (FR-FLU-013, 1.0) | the Tubes group of the cut list ([13](13-workshop-lists.md) §9.3): one row per tube, by its name, the tubes of one tube part (else material, od×id and colour) and piece length together: the cut length (length and the allowance at both ends) rounded up to the cut increment, total, an estimate after "≈"; after each part's pieces its order row: pieces, total, order length |
+| Tube labels (FR-FLU-013, 1.0) | per tube end: text by marking scheme (tag, or destination "-203Q1:A" / "-201U3-Q1:2"), marker part (the stock's first marker that marks tubes) |
 | Valve-terminal configuration (FR-FLU-015, 1.0) | position, module DT, module part, valve DT, valve part, solenoids, channel and address, function text / process tag, occupancy and state |
 | Medium overview (FR-FLU-016, 1.0) | medium, sources (DT:port), p_nom, quality, consumers (devices whose port 1 lies in the zone, and the actuators it reaches), default tube |
-| Fluid BOM lines (FR-FLU-014, 1.0) | Tubes as consumables in m per tube part; fittings per end; plugs and silencers from closures and devices; blanking plates; configured assemblies in assembly mode (FR-REP-005); field devices supplied by others excluded |
+| Fluid BOM lines (FR-FLU-014, 1.0) | Tubes as consumables in m per tube part, each tube its cut length, after "≈" where one is an estimate; fittings per end; plugs and silencers from closures and devices; blanking plates; configured assemblies in assembly mode (FR-REP-005); field devices supplied by others excluded |
 
 The row sources are `tube_rows()`, `valve_terminal_rows()` and `medium_rows()` of
 `ew-derive`, shared by the report kinds and the SQL views. A terminal that is its own valve module (EW-GEN-VTM-1:
 positions of its own, no child with positions) has a row per position after its own row, and its valves no module
 rows (the sample's -201K1 lists positions 1 to 4 with -201K1-Q1 … -Q4, solenoid 14, Q0.0 … Q0.6). The tube
-list prints lengths in metres. The cut list's Tubes group counts the pieces of each tube part and length; it has no
-per-end cut allowance and no order length, since no part data names an order increment. The tube labels give one row per tube
-end with the line tag, else the far end; no marker part. The medium overview counts as consumers the **valves** whose
+list prints lengths in metres, an estimate after "≈" with the source "estimate" ("schatting"), a typed one with
+"typed", none as "—" with "missing". The cut list's Tubes group counts the pieces of each tube part and cut length;
+after the pieces of a part (else of a material, size and colour) stands its **order row**: Part number and
+Description as its pieces', For "Order length" ("Bestellengte"), Pieces their count, Total m their total, and the
+cut list's column **Order m** ("Bestel m", empty in every other row) that total rounded up to the part's order
+increment (the total itself where it names none); "≈" where one of its pieces is an estimate, and "Order length · 2
+pieces without a length" where pieces have none, which it does not count. A tube cut on site stays out, as before,
+and the parts list counts it. The tube labels give one row per tube end with the line tag, else the far end, on the
+stock's first marker that marks tubes, none where the stock holds none ([13](13-markers-labels.md) §5.3). The parts
+list counts a tube part's metres as the sum of its tubes' cut lengths, not rounded, after "≈" where one is an
+estimate; a tube without a length counts none, as before. The medium overview counts as consumers the **valves** whose
 port 1 lies in a net carrying the medium (not the supply plates that feed it) and the **actuators** whose consumer port
 (a cylinder's A or B) does, so a medium set on a working line counts the cylinder it feeds. The fluid BOM
 lines are part lines of a device: a closure's part on the device of the closed port, a tube's part on the device of

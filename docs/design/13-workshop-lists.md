@@ -259,7 +259,7 @@ the pieces of one part and one length together so that the fitter cuts them in o
 | Ducts | duct part and piece length, each duct with the accessories it names per unit (its cover) beside it | the duct's path, rounded up |
 | Cables | (each cable, in natural order of its tag) | its length as entered, rounded up; a cable of its part's own length (pre-assembled) is not cut and is left out |
 | Wires | wire part, else size and colour, and length, each in the numbering order | the wire list's length, never rounded again |
-| Tubes | tube part, else material, size and colour, and length | the tube's length, rounded up |
+| Tubes | tube part, else material, size and colour, and length; after each part's pieces its order row with the column Order m ([11](11-algorithms-outputs.md) §8.2) | the tube's cut length, its length and the cut allowance at both ends ([11](11-concepts-rules.md) §2.4 rule 6), rounded up; an estimated length after "≈" |
 
 A row prints the part number and description (or the wire's size and colour, the tube's material, size and colour),
 For, the one piece it is for by its name, printed whole (the carrier by its label, "Rail 1"; the cable by its tag; the

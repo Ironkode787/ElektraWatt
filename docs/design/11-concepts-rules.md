@@ -156,23 +156,142 @@ A tube specification holds `od` and `id` (`Nm`), `material` (PU, PA, PE, PTFE, P
 ColourSpec` (an IEC 60757 code or a profile company code such as NT for natural), `part: PartRef?`, `p_rating`
 (`Dec3`, bar), `t_range` (°C) and `fittings: [PartRef?; 2]`. The line stores only overrides; the effective
 specification is resolved per field (§5.4). Lengths reuse `LengthSource` of [08](08-connections-terminals-cables.md)
-§7.6; `Routed` is 1.x (FR-FLU-024), a committed `RouteTubes` computation (ADR-0003).
+§7.6: a line stores a typed length or none, and the estimate is derived (rule 5 below); `Routed` is 1.x (FR-FLU-024),
+a committed `RouteTubes` computation (ADR-0003).
 
 `FluidLine {line_kind, tube: TubeSpec, length: LengthSource, fitting_a, fitting_b}`. The
 fittings sit on the line, one per end, not in the tube specification: a medium's or the project's default names no
 fittings. `TubeSpec {od, id, material, colour, part, p_rating, t_range}`, every value optional, is the one shape of
 a line's overrides, a medium's defaults and `ProjectSettings.fluid.default_tube`; a tube part's data is the part's
 `fluid.tube` (§2.6). `fluid.tube.set` and `fluid.length.set` write them (§4.3). The line-tag scheme is
-`ProjectSettings.fluid.line_tags`: absent (no tags) or `page_counter`, printed `{page}.{counter}` (N-FL-5, §4.2); a
-frozen number prints as written; the ISO 1219-2 line number (FR-FLU-023) is Later. A tube with a
+`ProjectSettings.fluid.line_tags`: `page_counter`, printed `{page}.{counter}` (N-FL-5, §4.2), or `none`; absent reads
+as no tags (rule 4 below); a frozen number prints as written; the ISO 1219-2 line number (FR-FLU-023) is Later. A tube with a
 tag prints it beside the line on its page, as a wire prints its number (`ew_derive::connection_number`), and in the
 tube list; its size, its tube part and a length from the drawing are not printed or derived at the tube (a length is
 typed in the tube table; routed lengths are 1.x).
 
 The line tag is `Connection.number: NumberSpec = Unassigned | Assigned{counter} | Frozen(Ident)`, the field every
 connection already has ([03](03-domain-model.md) §8.7, [08](08-connections-terminals-cables.md) §5.1). The numbering
-engine runs a separate scheme for `Fluid` connections (FR-FLU-011): none (default for imported projects),
-`{page}.{counter}` ("203.1" … "203.16"), or an ISO 1219-2 line number (FR-FLU-023). `NumberSpec::Frozen` freezes tags at release.
+engine runs a separate scheme for `Fluid` connections (FR-FLU-011): `{page}.{counter}` ("203.1" … "203.16"), the
+default of a new project, none (an imported project, or a person's choice), or an ISO 1219-2 line number (FR-FLU-023,
+Later). `NumberSpec::Frozen` freezes tags at release.
+
+**Tubes for the workshop.** A fitter cuts and marks every tube before he fits it: he finds its number at both ends,
+its size, its length, its fittings and its label. The tube carries what the drawing knows, and what the drawing does
+not know yet is estimated and printed as an estimate, as a wire's length along a way that no longer holds is printed
+after "≈". Each part is like something the program has for wires and cables: the size is picked where the tube is
+drawn, as Draw rail picks its rail part; the number is per page, as a wire's; the length is typed or estimated from
+its ends' locations; a cut allowance per end and an order increment per tube part shape the cut list; a marker part
+made for tubes marks it; and fittings are proposed from the ports' threads, as a ferrule from a wire's size.
+
+1. **The tube a new tube takes.** The Tube tool draws each tube with the tube its tool options card shows (§7): a tube
+   part, which the new line carries as its override part (`tube.part`, level 4 of §5.4), or **Default**, which sets
+   nothing on the line, so that the line takes its medium's or the project's default (§5.4). The tool starts with the
+   choice made last in this window, else Default where the project's or a medium's default tube names a size or a
+   part, else with none. A choice made while a tube is being drawn holds from the next tube on.
+2. **The list of tubes** offers, in this order: **Default**, with the size it gives ("Default · 6/4 mm PU"), where
+   the project's or a medium's default tube names one (a medium's alone: "Default · from the medium"); **In this
+   project**, the tube parts the project holds, used or not; **Libraries**, the tube parts of My parts and of the
+   installed libraries that the project does not hold; each group by outer diameter, then inner diameter, then part
+   number, each entry its size, material and number ("4/2.7 mm PU · EW-GEN-TUB-4"); and last **New tube part…**,
+   which opens Parts on New part, on its tube card where "What is it?" has one (`parts.new {start: "tube"}`), else at
+   "What is it?"; the part made there stands in the list when Parts closes. A library part is embedded with
+   the first tube that takes it, as the Tube part row embeds it. The project's tube parts stand first because they
+   are the sizes the job uses: the gripper's 4 mm and the clamps' 6 mm are both there after the first tube of each.
+3. **The first tube of a project without a size.** When the tool starts in a project whose default tube and every
+   medium's name no size and no part, and no choice was made in this window, the card's list opens by itself under
+   the line "This project has no default tube: choose the size its tubes take." ("Dit project heeft geen
+   standaardslang: kies de maat van zijn slangen."), with **Make this the project's default** ("Als standaard van het
+   project gebruiken") ticked at its foot. A pick with the tick also sets the project's default tube to that part
+   (`project.settings.set` of the member `fluid` with `default_tube: {part}`, its other values kept, one undo step),
+   with the toast "The project's default tube is EW-GEN-TUB-6 now, 6/4 mm PU: every tube without one of its own takes
+   it." ("De standaardslang van het project is nu EW-GEN-TUB-6, 6/4 mm PU: elke slang zonder eigen slangartikel
+   neemt die."); a pick without the tick is the tool's alone. Closed without a pick, the card's field reads "No size"
+   ("Geen maat") and the tubes are drawn without one, which EW-FL-007 reports.
+4. **Numbering.** A new project (`file.new`, from the starter or from a template or company standard) whose fluid
+   settings name no scheme is given `page_counter`; one that names a scheme keeps it, `none` included. Absent reads
+   as no tags, so a project made before opens with its tubes as they were. Choosing Per page in Fluid settings… gives
+   every fluid line of the project that holds no counter the lowest counter free on its page, in ID order, in the
+   same undo step (N-FL-5 counts every fluid line as one of the transaction, §4.2); choosing None writes `none` and
+   keeps the counters, which then print nothing, so that Per page again gives the same tags. A counter per project
+   is not built: it is a scheme of its own with its own counting rule.
+5. **Lengths.** A tube's length is, in this order: **typed**, the sum of its lines' typed lengths when each of its
+   lines has one; **estimate**, the length of the project's estimate that matches the locations of its two ends
+   (`fluid.estimates`, §5.4); else **missing**. An end's location is its device's location, the one the tube list
+   prints (a device's own, else its page's); a tee's is its page's. The estimate is derived and never stored on the
+   line: a changed estimate, or a device moved to another location, changes it at once, a length typed wins wherever
+   one is typed, and clearing a typed length brings the estimate back. An estimate serves the tube lengths only: a
+   cable's length is not estimated ([08](08-connections-terminals-cables.md) §7.6).
+6. **Cut allowance and order increment.** `fluid.cut_allowance` is what the fitter cuts more at each end of a tube,
+   the depth a push-in fitting takes the tube in: a tube's **cut length** is its length (typed or estimate) and twice
+   the allowance, and the cut list rounds it up once to the cut increment (`workshop.cut_increment`). A tube part's
+   `order_increment` (§2.6) is the step its tube is taken from stock in: 1 m for tube sold by the metre, 50 m for a
+   coil of 50 m; the cut list's **order length** of the part is its pieces' total rounded up to that step, the total
+   itself where the part names none.
+7. **Tube markers** take the first marker of the workshop stock that marks tubes (`marks: tube`,
+   [13](13-markers-labels.md) §5.3), never a wire marker; without one they have no marker part. The starter marker
+   EW-GEN-MRK-5 (tube marker, 1 line of 12 characters) is in a new project's stock, after the other markers;
+   Project ▸ Add the generic stock adds it to a project made before.
+8. **Fittings proposed.** **Propose fittings…** (§7) puts a fitting on each **open end** of the tubes chosen (the
+   tubes selected in the Tube table, else every tube of the project): an end at a device's port, not a tee and not
+   an interruption point, whose line has no fitting at that end, and whose port's data (§2.6: on a valve, its module's
+   entry for the valve's position, else the device's part) names a thread and no push-in size. A port whose data
+   names a push-in size takes the tube itself and is no open end: a valve terminal's push-in port, a bulkhead
+   fitting's ports. A port whose data names neither, a device without a part, and an end whose tube has no outer
+   diameter are **listed, not guessed**. A fitting part **fits** an open end when its `port_thread` is the port's
+   thread (compared without case) and its `tube_od` the tube's outer diameter (§5.4). Of the parts that fit, a
+   straight one (`form` absent or `straight`) wins over an elbow (`form: elbow`), then a part the project holds over
+   one of My parts over one of an installed library, then the lower part number in natural order. The preview groups
+   the open ends by thread and outer diameter, each group with the fitting that wins, which the person changes there
+   (an elbow for that group); a group no part fits is listed with its thread and size and "no fitting part fits:
+   make one in Parts". **Apply** sets every fitting of the preview in one undo step, each on its line's end
+   (`fitting_a` or `fitting_b`); a fitting already on an end stays.
+
+The preview reads "22 tube ends get a fitting: 18 × G1/8 for 6 mm, 4 × M5 for 4 mm. 2 ports have no thread:
+-201M3:A, -201M3:B." ("22 slanguiteinden krijgen een koppeling: 18 × G1/8 voor 6 mm, 4 × M5 voor 4 mm. 2 poorten
+hebben geen schroefdraad: -201M3:A, -201M3:B."). With no open end it says why and has no Apply: "Every tube end has
+its fitting, or its port takes the tube itself." ("Elk slanguiteinde heeft zijn koppeling, of zijn poort neemt de
+slang zelf."). On a read-only project the action is greyed with the window's read-only reason.
+
+**What is refused**, each in words under its field, with the typed text kept:
+
+| Where | Refused | en-GB | nl-NL |
+|---|---|---|---|
+| Fluid settings, Cut allowance per end | a length below 0, or no length | "The cut allowance is a length of 0 mm or more, such as 15." | "De kniptoeslag is een lengte van 0 mm of meer, zoals 15." |
+| Fluid settings, an estimate's Length | a length of 0 or less, or no length | "An estimate is a length larger than 0 mm, such as 500." | "Een schatting is een lengte groter dan 0 mm, zoals 500." |
+| Fluid settings, an estimate's two locations | a pair another row holds (in either order) | "+CAB and +FLD have an estimate already, in row 2: change that one." | "+CAB en +FLD hebben al een schatting, in rij 2: wijzig die." |
+| Parts, a tube part's Order increment | a length of 0 or less | "An order increment is a length larger than 0 mm, such as 1000 for tube sold by the metre." | "Een bestelstap is een lengte groter dan 0 mm, zoals 1000 voor slang per meter." |
+
+**What a person sees and does.** *The sample's machine.* He opens Fluid settings… (Fluid ▸ Media) and sets the
+Cut allowance per end to 15 mm and three estimates: +CAB and +CAB 500 mm, +CAB and +FLD 3000 mm, +FLD and +FLD
+1000 mm. He chooses Tube on page 201; the card at the page view's top left reads Line kind Working, Tube 6/4 mm PU ·
+EW-GEN-TUB-6; he draws the clamps' tubes, picks 4/2.7 mm PU · EW-GEN-TUB-4 for the gripper's and draws them. Each
+tube is numbered 201.12, 201.13 … as it is drawn. The Tube table shows each with its size, "≈ 3 m" and "estimate"
+for the tubes to the cylinders, "0.5 m" typed where he knows it. Propose fittings… in the table's tool line shows
+"8 tube ends get a fitting: 6 × G1/8 for 6 mm, 2 × M5 for 4 mm"; Apply. Report… gives the tube list, the cut list
+with each piece 30 mm longer and an order row per tube part, and the tube labels on EW-GEN-MRK-5. *His own parts.*
+His shop runs a 6 mm blue PA tube sold in 50 m coils, and elbows for the valves' G1/4 ports. In Parts he makes the
+tube (outer and inner diameter, material PA, colour BU, Order increment 50000 mm, "Bestelstap") and the elbow, a part
+with Fitting thread G1/4, Fitting for a tube of 6 mm and Form Elbow. On the page the card's Tube list offers his tube
+under Libraries, from My parts, and under In this project once he has used it; Propose fittings… proposes the starter
+straight fitting for the G1/4 ends where one fits, and he changes that group's fitting to his elbow; the cut list's
+order row of his tube reads 50 m, the total of its pieces rounded up to the coil.
+
+**What is stored**, each optional, so that a project made before opens unchanged and reads the value shown:
+
+| Member | Default | A project made before reads |
+|---|---|---|
+| `ProjectSettings.fluid.line_tags`: `page_counter` \| `none` | absent: no tags; a new project is given `page_counter` | absent: no tags, no counter changed on open |
+| `ProjectSettings.fluid.cut_allowance: Nm` | absent: 0 | no allowance: each piece as before |
+| `ProjectSettings.fluid.estimates: [{a, b, length}]`, `a` and `b` links to location nodes (`StructureNode` of the aspect location), `length: Nm` | absent: none | no estimate: every untyped tube missing, as before |
+| `PartSections.fluid.tube.order_increment: Nm` (§2.6) | absent: the order length is the total | as absent |
+| `PartSections.fluid.fitting.form`: `straight` \| `elbow` (§2.6) | absent: straight | every fitting straight |
+| `MarkerSection.marks: tube` ([07](07-concepts.md) §2.5) | — | an older stock holds no tube marker: the tube markers print without a marker part until one is added |
+
+A link of an estimate to a location is load-tolerant, as the fluid links of §2.7: a row whose location no longer
+exists matches no tube, and Fluid settings… shows it as "(location removed)" for the person to delete. Nothing new is
+stored on a line. Derived: a tube's length and its source, its cut length, the open ends and the proposal, a part's
+order length. The Tube tool's choice is the window's, not the project's.
 
 ### 2.5 Media
 
@@ -220,14 +339,14 @@ This is the fluid entry of `PartCopy.sections` (FR-PRT-010). It is owned by this
 | `positions` | 533361: 4 | Occupancy invariant FI-02, overview glyph count |
 | `galleries[]{gallery, tap: CpIdx?, separates: bool}` | 533354: taps 1, 3, 5 (▲U-24). 533361: transparent. Separator seal parts: `separates = true` for gallery 1 | §5.2 |
 | `overview{symbol, width}` | 533361: `ew.ovw.module`, four valve pitches | §5.5 |
-| `tube{od, id, material, colour, p_rating, t_range, min_bend_radius}` | tube parts | §5.4, EW-FL-006 |
-| `fitting{port_thread, tube_od}` | push-in fittings | EW-FL-006, BOM |
+| `tube{od, id, material, colour, p_rating, t_range, min_bend_radius, order_increment?}` | tube parts; `order_increment` 1 m for tube sold by the metre (Parts: Order increment, "Bestelstap") | §5.4, EW-FL-006; the cut list's order length (§2.4 rule 6) |
+| `fitting{port_thread, tube_od, form?}` | push-in fittings; `form` `straight` (absent) or `elbow` (Parts: Form, Straight or Elbow; "Vorm", "Recht" of "Haaks") | EW-FL-006, BOM, fitting proposals (§2.4 rule 8) |
 | `transform` | regulator, ejector, silencer | §5.3 |
 
 The section is typed whole but `overview` (the overview generator's): `ports
 [{designation, position?, thread?, push_in_od?, qn?}]`, `positions`, `coil {voltage, env, power_w}`, `galleries
-[{gallery, tap?, separates}]`, `tube` (`TubeData`: the tube values and `min_bend_radius`), `fitting {port_thread,
-tube_od}` and `transform` (`{"regulator": {outlet, p_set}}` or `{"ejector": {vacuum}}`, the outlet and vacuum ports
+[{gallery, tap?, separates}]`, `tube` (`TubeData`: the tube values, `min_bend_radius` and `order_increment`), `fitting
+{port_thread, tube_od, form}` and `transform` (`{"regulator": {outlet, p_set}}` or `{"ejector": {vacuum}}`, the outlet and vacuum ports
 by designation; the path itself is the FnDef's valve model). A gallery is named by the role of the valve ports it
 joins (`supply1`, `exhaust3`, `exhaust5`, `pilot_exhaust82`, `pilot_exhaust84`), and `tap` is the **designation** of
 the part's port, not a CP index, so a part tapping a gallery does not depend on its FnDef's CP order. A module's
@@ -578,7 +697,9 @@ draws a port at another index gets a pin map entry. N-FL-1 runs when a device is
 part use with solenoids) changed: an accessory part added or a quantity changed leaves the functions alone. The part change's preview (`Engine::preview`) shows the notices; the drawn symbol keeps its graphics and a
 notice says to exchange it. **N-FL-5** is `tube_tags`, after `wire_numbering`: under the scheme `page_counter` a fluid
 line of the transaction without a counter, or with one another fluid line of its page holds, gets the lowest free
-counter of its page; without a scheme a new line has none (`wire_numbering` leaves fluid lines to it).
+counter of its page; without a scheme a new line has none (`wire_numbering` leaves fluid lines to it). A transaction
+that sets the scheme to `page_counter` where it was not counts every fluid line of the project as one of its own, so
+that the tubes drawn before get their counters in that step (§2.4 rule 4).
 
 ### 4.3 Commands
 
