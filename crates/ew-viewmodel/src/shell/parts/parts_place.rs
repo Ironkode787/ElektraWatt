@@ -73,15 +73,6 @@ impl LackLine {
 /// What stands between two items of a lack line.
 pub const LACK_BETWEEN: &str = " \u{b7} ";
 
-impl PartsPlace {
-    /// What row `row` of the list says it lacks: while Lacks something narrows the list, else nothing ([`lack_line`]).
-    pub fn lack_line(&self, row: &ew_api::parts::PartFound) -> Option<LackLine> {
-        (self.lacking == ew_api::parts::Lacking::Something)
-            .then(|| lack_line(row))
-            .flatten()
-    }
-}
-
 /// How few parts a field of `has` can concern, the fewest first: a kind's or a section's own, then the parts that mount
 /// a certain way, the parts that stand in a cabinet, the parts with pins or drawn, and every part. A lack line names a
 /// part's own lacks before those that every part of its sort shares (the clamps of every device of one's own).
@@ -99,7 +90,7 @@ fn narrowness(has: ew_api::part_fields::Has) -> u8 {
 /// What a row of the list says it lacks while Lacks something narrows it (doc 07 §5.7): the features it lacks for, each
 /// with its fields ("Cabinet layout: width, height · Hole table: holes"), those of the fewest parts first ([`narrowness`]),
 /// at most two, then how many more, and the fields that name a part no one holds. `None` for a row that lacks nothing.
-fn lack_line(row: &ew_api::parts::PartFound) -> Option<LackLine> {
+pub(crate) fn lack_line(row: &ew_api::parts::PartFound) -> Option<LackLine> {
     const SHOWN: usize = 2;
     let words = |fields: &[&'static ew_api::part_fields::PartField]| {
         let words: Vec<String> = (fields.iter())

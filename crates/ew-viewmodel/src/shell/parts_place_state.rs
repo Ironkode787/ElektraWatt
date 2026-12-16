@@ -471,6 +471,14 @@ pub struct SymbolFound {
 }
 
 impl PartsPlace {
+    /// What row `row` of the list says it lacks: while Lacks something narrows the list, else nothing
+    /// ([`crate::shell::parts::parts_place::LackLine`]).
+    pub fn lack_line(&self, row: &PartFound) -> Option<crate::shell::parts::parts_place::LackLine> {
+        (self.lacking == ew_api::parts::Lacking::Something)
+            .then(|| crate::shell::parts::parts_place::lack_line(row))
+            .flatten()
+    }
+
     /// The count at the heading of group `group` of the list, which shows `rows` rows: Lately opened its rows; a kind
     /// the whole kind, a part of it that stands under Lately opened too, as the Kind filter counts it.
     pub fn group_count(&self, group: &ListGroup, rows: usize) -> usize {
