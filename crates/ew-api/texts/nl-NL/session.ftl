@@ -350,7 +350,8 @@ enclosure-part-door-kept = { $count ->
     }
 cabinet-size-not-known = Niet bekend
 cabinet-part-differs = Zijn artikel geeft nu andere maten: Kast wijzigen… geeft hem die.
-cabinet-change = Kast wijzigen…
+# De link van de rij Kast, naast de maten: kort, zodat de maten er nooit voor worden afgekapt.
+cabinet-change = Wijzigen…
 replace-ways-stale = { $count ->
         [one] De loop van 1 draad klopt niet meer waar iets verschuift: Routeren geeft een nieuwe.
        *[many] De lopen van { $n } draden kloppen niet meer waar iets verschuift: Routeren geeft nieuwe.

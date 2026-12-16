@@ -263,12 +263,14 @@ port X1". Absent rows drop out (a page item's other variants and a graphic's oth
 serves every nature of its kind.
 
 A set edited in a place of its own is one row with a link there: the workshop stock ("34 parts · Open in Parts",
-`parts.stock`), the text styles (Text styles…, whose dialog holds the typeface). A cabinet's device shows first among
-the rows by its nature a read-only **Cabinet** / **Kast** row, the size it was set with ("600 × 800 × 250 mm", W × H ×
-D, an unknown length left out; "Not known" / "Niet bekend" without one, [12-placement-pages](12-placement-pages.md)
-§2.8): it is not typed, since a cabinet is a bought box whose size is its part's. Where its part gives other sizes now,
-a line under it says so, with **Change its cabinet…**, which opens the part choice of the cabinet's device. The project's sections are not listed
+`parts.stock`), the text styles (Text styles…, whose dialog holds the typeface). The project's sections are not listed
 in the header (the Pages panel edits them); New section… is in its "⋯".
+
+A cabinet's device shows first among the rows by its nature a read-only **Cabinet** / **Kast** row, the size it was set
+with ("600 × 800 × 250 mm", W × H × D, an unknown length left out; "Not known" / "Niet bekend" without one,
+[12-placement-pages](12-placement-pages.md) §2.8): it is not typed, since a cabinet is a bought box whose size is its
+part's. Where its part gives other sizes now, a line under it says so, and the row's link **Change…** (Change its
+cabinet…, short so the size is never cut for it) opens the part choice of the cabinet's device.
 
 What a person toggled is remembered per `<face>/<topic>` in the window's settings (`[properties] toggled`: the topics
 whose state differs from their face's default); 0.4.0's `collapsed` list is read and dropped, so every topic starts at

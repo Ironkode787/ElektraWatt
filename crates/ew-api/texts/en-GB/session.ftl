@@ -369,7 +369,8 @@ enclosure-part-door-kept = { $count ->
     }
 cabinet-size-not-known = Not known
 cabinet-part-differs = Its part gives other sizes now: Change its cabinet… gives it those.
-cabinet-change = Change its cabinet…
+# The Cabinet row's link, beside its size: short, so the size is never cut for it.
+cabinet-change = Change…
 replace-ways-stale = { $count ->
         [one] The way of 1 wire no longer holds where items move: Route gives it a new one.
        *[many] The ways of { $n } wires no longer hold where items move: Route gives them new ones.
