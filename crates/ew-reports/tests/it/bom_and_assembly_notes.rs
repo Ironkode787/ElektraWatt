@@ -227,7 +227,9 @@ fn wire_list_side_notes_distinguish_internal_field_and_open_and_explain_decks() 
         .map(|t| words::text(t, Some(&nl)))
         .collect();
     assert!(
-        dutch.iter().any(|s| s == "Etageklemmen: Etage 1 is de bovenste etage, Etage 2 de lagere etage."),
+        dutch
+            .iter()
+            .any(|s| s == "Etageklemmen: Etage 1 is de bovenste etage, Etage 2 de lagere etage."),
         "{dutch:#?}"
     );
 }

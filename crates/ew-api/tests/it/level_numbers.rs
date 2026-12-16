@@ -234,7 +234,13 @@ fn a_level_the_bridge_does_not_reach_shows_no_bridge_part() {
     let (terminal, bridge, part) = (col("terminal"), col("bridge"), col("bridge_part"));
     let rows: Vec<(&str, &str, &str)> = (t.nodes.iter())
         .filter(|n| n.role == NavRole::Terminal && n.cells[0] == "-X1021")
-        .map(|n| (n.cells[terminal].as_str(), n.cells[bridge].as_str(), n.cells[part].as_str()))
+        .map(|n| {
+            (
+                n.cells[terminal].as_str(),
+                n.cells[bridge].as_str(),
+                n.cells[part].as_str(),
+            )
+        })
         .collect();
     let row = |number: &str| *rows.iter().find(|r| r.0 == number).expect("the row");
     assert!(
@@ -253,11 +259,7 @@ fn a_level_the_bridge_does_not_reach_shows_no_bridge_part() {
 #[test]
 fn a_terminal_whose_levels_move_its_pins_says_so_not_that_nothing_moves() {
     let mut s = common::sample();
-    let sizes = [
-        ("mech.width", "5.2"),
-        ("mech.height", "45"),
-        ("mech.depth", "40"),
-    ];
+    let sizes = [("mech.width", "5.2"), ("mech.height", "45"), ("mech.depth", "40")];
     let three = own_terminal(&mut s, "EX-TB-3L", &[&[("levels", "3")], &sizes[..]].concat());
     let device = s.resolve_reference("tag:-X1021:8").expect("the terminal");
     let from = {
@@ -273,8 +275,15 @@ fn a_terminal_whose_levels_move_its_pins_says_so_not_that_nothing_moves() {
         .replace_plan(&target, &PartPick::Held(three), false)
         .expect("a plan");
     let layout: Vec<String> = plan.layout.iter().map(ew_api::Text::english).collect();
-    assert!(plan.moves.is_empty(), "nothing moves along the rail: {:?}", plan.moves);
-    assert!(!plan.stale.is_empty(), "the ways to its pins no longer hold: {layout:?}");
+    assert!(
+        plan.moves.is_empty(),
+        "nothing moves along the rail: {:?}",
+        plan.moves
+    );
+    assert!(
+        !plan.stale.is_empty(),
+        "the ways to its pins no longer hold: {layout:?}"
+    );
     assert!(
         plan.layout.iter().all(|t| t.key() != "replace-layout-same"),
         "{layout:?}"
