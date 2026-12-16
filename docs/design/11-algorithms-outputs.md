@@ -314,10 +314,10 @@ released set prints no estimate. A tube that is no tube (a fitting screwed into 
 drawing; a release asks for the typed length." No quick fix: the length is a person's to type.
 
 **EW-FL-006** reports at a tube end with a fitting what the fitting does not fit, in two more forms beside `od` and
-`rating`, each naming the tube, the end and the part: `thread`, "tube 201.3: fitting EW-GEN-FIT-6 at -201M1:A is for
-G1/8, the port is M5" ("slang 201.3: koppeling EW-GEN-FIT-6 bij -201M1:A is voor G1/8, de poort is M5"), and
-`fitting_od`, "tube 201.3: fitting EW-GEN-FIT-6 at -201M1:A takes a tube of 6 mm, the tube is 4 mm" ("slang 201.3:
-koppeling EW-GEN-FIT-6 bij -201M1:A neemt een slang van 6 mm, de slang is 4 mm"). At an end with a fitting the
+`rating`, each naming the tube, the end and the part: `thread`, "tube 201.3: fitting EW-GEN-FIT-6 at -201M3:A is for
+G1/8, the port is M5" ("slang 201.3: koppeling EW-GEN-FIT-6 bij -201M3:A is voor G1/8, de poort is M5"), and
+`fitting_od`, "tube 201.3: fitting EW-GEN-FIT-6 at -201M3:A takes a tube of 6 mm, the tube is 4 mm" ("slang 201.3:
+koppeling EW-GEN-FIT-6 bij -201M3:A neemt een slang van 6 mm, de slang is 4 mm"). At an end with a fitting the
 tube's outer diameter is compared with the fitting, not with the port's push-in size; a value the port, the fitting
 or the tube does not name is not compared. Its hint gains "or change the fitting in the Tube table".
 

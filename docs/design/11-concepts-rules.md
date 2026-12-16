@@ -195,7 +195,7 @@ made for tubes marks it; and fittings are proposed from the ports' threads, as a
    the project's or a medium's default tube names one (a medium's alone: "Default · from the medium"); **In this
    project**, the tube parts the project holds, used or not; **Libraries**, the tube parts of My parts and of the
    installed libraries that the project does not hold; each group by outer diameter, then inner diameter, then part
-   number, each entry its size, material and number ("4/2.7 mm PU · EW-GEN-TUB-4"); and last **New tube part…**,
+   number, each entry its size, material and number ("4/2.5 mm PU · EW-GEN-TUB-4"); and last **New tube part…**,
    which opens Parts on New part, on its tube card where "What is it?" has one (`parts.new {start: "tube"}`), else at
    "What is it?"; the part made there stands in the list when Parts closes. A library part is embedded with
    the first tube that takes it, as the Tube part row embeds it. The project's tube parts stand first because they
@@ -267,7 +267,7 @@ slang zelf."). On a read-only project the action is greyed with the window's rea
 **What a person sees and does.** *The sample's machine.* He opens Fluid settings… (Fluid ▸ Media) and sets the
 Cut allowance per end to 15 mm and three estimates: +CAB and +CAB 500 mm, +CAB and +FLD 3000 mm, +FLD and +FLD
 1000 mm. He chooses Tube on page 201; the card at the page view's top left reads Line kind Working, Tube 6/4 mm PU ·
-EW-GEN-TUB-6; he draws the clamps' tubes, picks 4/2.7 mm PU · EW-GEN-TUB-4 for the gripper's and draws them. Each
+EW-GEN-TUB-6; he draws the clamps' tubes, picks 4/2.5 mm PU · EW-GEN-TUB-4 for the gripper's and draws them. Each
 tube is numbered 201.12, 201.13 … as it is drawn. The Tube table shows each with its size, "≈ 3 m" and "estimate"
 for the tubes to the cylinders, "0.5 m" typed where he knows it. Propose fittings… in the table's tool line shows
 "8 tube ends get a fitting: 2 × M5 for 4 mm, 6 × G1/8 for 6 mm"; Apply. Report… gives the tube list, the cut list
