@@ -148,13 +148,13 @@ fn the_part_dialog_asks_about_each_added_part() {
         keys(row),
         ("replace-added-off-one", Some("replace-added-came-with"))
     );
-    // The lead counts the block taken off from the row itself, after the part the device gets.
-    let lead: String = (plan.lead.iter())
+    // The lead counts the block taken off from the row itself, a line of its own after the part the device gets.
+    let lead: Vec<String> = (plan.lead.iter().take(2))
         .map(|c| ew_api::catalogue().text_or_english(&c.words, "en-GB"))
         .collect();
     assert!(
-        lead.contains(" gets OWN-CON-B; 1 added part is taken off"),
-        "{lead}"
+        lead[0].ends_with(" gets OWN-CON-B") && lead[1] == "1 added part is taken off",
+        "{lead:?}"
     );
     let a1 = audit_replace_with(
         &mut s,

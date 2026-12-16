@@ -40,10 +40,9 @@ mod targets;
 /// the row under the cursor ([`Whole::part_replace_words`](crate::shell::whole::Whole::part_replace_words)).
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct ReplaceWords {
-    /// Every kind of thing Apply changes with its count, in one sentence the dialog keeps in view beside Apply
-    /// (`ew_api::part_replace::ReplacePlan::lead`): its clauses in order, each with what follows it and whether it
-    /// carries the warning mark its section's lines carry; `None` where it says only whether the part can stand there.
-    pub lead: Option<Vec<(String, bool)>>,
+    /// Every kind of thing Apply changes with its count, which the dialog keeps in view beside Apply ([`Lead`]); `None`
+    /// where it says only whether the part can stand there.
+    pub lead: Option<Lead>,
     /// Whether it can stand there, and the sentence that says so or why not; in the dialog that adds (Add part…), what
     /// adding it does: "-Q1 keeps EW-GEN-SW-3. AUX-N is added; its NO contact waits to be placed. Pins 1 and 2 are named
     /// 1.1 and 1.2.".
@@ -70,6 +69,48 @@ pub struct ReplaceWords {
     /// Whether the choice can be made, so that what follows is said; `false` for one the command refuses (a part the
     /// device has as its own already), which says only why it cannot stand there.
     pub follows: bool,
+}
+
+/// The lead of the right side (`ew_api::part_replace::ReplacePlan::lead`, doc 07 §5.11): the change itself ("-102F1 gets
+/// EW-GEN-MCB-2"), then a line per kind of thing Apply changes, the count first ("7 wires change size or colour"), each
+/// with whether it carries the warning mark its section's lines carry.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Lead {
+    /// The change itself.
+    pub change: String,
+    /// The lines under it, in the card's order, each with whether it is marked.
+    pub lines: Vec<(String, bool)>,
+}
+
+impl Lead {
+    /// The lines as `room` lines show them: all where they fit; else every marked line, the unmarked ones in their
+    /// order as far as the room left after the last line goes, and that last line, which counts the unmarked ones
+    /// folded ("and 3 more changes below").
+    pub fn shown(&self, room: usize) -> (Vec<&(String, bool)>, Option<String>) {
+        if self.lines.len() <= room {
+            return (self.lines.iter().collect(), None);
+        }
+        let marked = self.lines.iter().filter(|(_, m)| *m).count();
+        let mut plain = room.saturating_sub(1).saturating_sub(marked);
+        let mut folded = 0;
+        let shown = (self.lines.iter())
+            .filter(|(_, m)| {
+                if *m {
+                    return true;
+                }
+                if plain > 0 {
+                    plain -= 1;
+                    return true;
+                }
+                folded += 1;
+                false
+            })
+            .collect();
+        (
+            shown,
+            (folded > 0).then(|| strings::format_count(crate::count_key!("part-replace-lead-more"), folded)),
+        )
+    }
 }
 
 /// What happens on the layout as What follows lists it: each line of `layout` a sentence, then each of `rail`, a fault
@@ -444,9 +485,15 @@ impl Area<State> {
         .then(|| strings::format(key!("part-add-instead"), &[&tag]));
         let words = ReplaceWords {
             lead: (!c.adds()).then(|| {
-                (plan.lead.iter())
-                    .map(|l| (strings::render(&l.words), l.marked))
-                    .collect()
+                let gives = |l: &&ew_api::part_replace::LeadClause| l.kind == ew_api::part_replace::LeadKind::Gives;
+                Lead {
+                    change: (plan.lead.iter().find(gives))
+                        .map(|l| strings::render(&l.words))
+                        .unwrap_or_default(),
+                    lines: (plan.lead.iter().filter(|l| !gives(l)))
+                        .map(|l| (strings::render(&l.words), l.marked))
+                        .collect(),
+                }
             }),
             stands,
             values,

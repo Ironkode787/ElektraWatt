@@ -71,15 +71,18 @@ recently used parts are scopes beside All, In this project and My parts.
 **What follows** is said for the row under the cursor, before anything is chosen. It is one plan of the dialog,
 made anew whenever anything it reads changes (the row, the devices, the offer, the boxes and the rail's choice on the
 right side, the project's revision, the language), and Replace commits that same plan, never one remembered beside a
-fresh one. It **leads** with one sentence that names every kind of thing Replace changes with its count, a clause only
-where it is so ("-190K1 gets RLY-24; 2 added parts are taken off; 3 things move on the layout; 2 wires change size or
-colour; 19 wires lose their way until Route."). **The lead is made from the parts below:** each kind of line a part
-lists gives its clause, counted from what those lines name (the values that differ, the drawing, the added parts
+fresh one. It **leads** with a short list: the change itself in the weight of the card's titles ("-190K1 gets
+RLY-24"), then a line for every kind of thing Replace changes, the count first, a line only where it is so ("2 added
+parts are taken off", "3 things move on the layout", "2 wires change size or colour", "19 wires lose their way until
+Route"), each after a bullet or the warning mark. **The lead is made from the parts below:** each kind of line a
+part lists gives its line, counted from what those lines name (the values that differ, the drawing, the added parts
 taken off and those that stay, what moves and what leaves, the terminals' levels, whose pins stand elsewhere, what
 does not fit, the wires that change size or colour, the ways that no longer hold, any other line under Wires, the
-parts list's lines, the approximate metres), so that no part says what the lead is silent about; a clause whose lines
-carry the warning mark carries it too. The lead stays in view above the rest, which scrolls when it is long, so that
-it and Replace are always seen together. Then five parts follow, in the order the change goes, the devices first and the
+parts list's lines, the approximate metres), so that no part says what the lead is silent about; a line whose part's
+lines carry the warning mark carries it too. The lead stays in view above the rest, which scrolls when it is long, so
+that it and Replace are always seen together; where its lines are more than a third of the card holds, the unmarked
+ones fold into a last line ("and 3 more changes below"), and every marked line shows. A script reads it in the
+dialog's description (`lead`, then a `lead-line` each, `marked` where it is). Then five parts follow, in the order the change goes, the devices first and the
 lists last:
 
 1. **Whether it can stand there,** in a sentence, and the values that differ, now and then: what it trips at or

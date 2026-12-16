@@ -395,35 +395,33 @@ replace-added-held-more = { $count ->
         [one] Nog 1 apparaat houdt het, omdat een functie ervan daar getekend of bedraad is.
        *[many] Nog { $n } apparaten houden het, omdat een functie ervan daar getekend of bedraad is.
     }
-replace-lead = { $p0 }.
-replace-lead-clause = { $p0 }{"; "}
 replace-lead-values = { $count ->
         [one] 1 waarde van het artikel verandert
        *[many] { $n } waarden van het artikel veranderen
     }
-replace-lead-drawn-anew = de pagina's tekenen het opnieuw
-replace-lead-drawn-kept = de pagina's tekenen het nog als voorheen
+replace-lead-drawn-anew = De pagina's tekenen het opnieuw
+replace-lead-drawn-kept = De pagina's tekenen het nog als voorheen
 replace-lead-stays = { $count ->
         [one] 1 toegevoegd artikel blijft
        *[many] { $n } toegevoegde artikelen blijven
     }
 replace-lead-levels = { $count ->
-        [one] de etages van 1 klem veranderen
-       *[many] de etages van { $n } klemmen veranderen
+        [one] 1 klem krijgt andere etages
+       *[many] { $n } klemmen krijgen andere etages
     }
 replace-lead-pins = { $count ->
-        [one] de aansluitingen van 1 apparaat staan elders
-       *[many] de aansluitingen van { $n } apparaten staan elders
+        [one] 1 apparaat heeft zijn aansluitingen elders
+       *[many] { $n } apparaten hebben hun aansluitingen elders
     }
 replace-lead-faults = { $count ->
         [one] 1 ding past niet op de layout
        *[many] { $n } dingen passen niet op de layout
     }
 replace-lead-notes = { $count ->
-        [one] nog 1 punt bij de draden om na te kijken
-       *[many] nog { $n } punten bij de draden om na te kijken
+        [one] 1 ander punt bij de draden om na te kijken
+       *[many] { $n } andere punten bij de draden om na te kijken
     }
-replace-lead-lengths = de draadmeters van de lijsten zijn bij benadering tot Routeren
+replace-lead-lengths = De draadmeters van de lijsten zijn bij benadering tot Routeren
 replace-lead-gives-one = { $p0 } krijgt { $p1 }
 replace-lead-gives = { $count ->
         [one] 1 apparaat krijgt { $part }

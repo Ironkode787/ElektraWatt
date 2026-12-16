@@ -220,28 +220,24 @@ pub(crate) fn chooser(
                 // The dialog's plan of the active row; until the shell has it for the row just taken, nothing is said.
                 let words = act.and_then(|i| shell.part_replace_words(i));
                 // The lead, every kind of thing Apply changes with its count, never scrolls: it stays in view with Apply
-                // however long the rest is (doc 07 §5.11); a clause whose section's lines carry the warning mark carries
-                // it too.
+                // however long the rest is (doc 07 §5.11). The change in the weight of the card's titles, then a line
+                // each, the warning mark before one whose section's lines carry it, a bullet before the others; where
+                // they are more than a third of the card holds, the unmarked ones fold into a last line.
                 let top = ui.cursor().min.y;
                 if let Some(lead) = words.as_ref().filter(|w| w.follows).and_then(|w| w.lead.as_ref()) {
-                    ui.horizontal_wrapped(|ui| {
-                        // The space after a clause's "; " is the spacing: wrapped with the clause, it made a row of its
-                        // own where the clause filled its row. A mark that starts a row starts it a text row lower,
-                        // with no gap.
-                        ui.spacing_mut().item_spacing = vec2(t.space_1, 0.0);
-                        for (clause, marked) in lead {
-                            let clause = clause.trim_end();
-                            if *marked {
-                                crate::parts_place::mark(ui, IconId::alert_triangle, t.warning.color32());
-                            }
-                            ui.add(
-                                egui::Label::new(
-                                    RichText::new(clause).font(theme::font(&t.type_body_strong)),
-                                )
-                                .wrap(),
-                            );
-                        }
-                    });
+                    ui.add(
+                        egui::Label::new(RichText::new(&lead.change).font(theme::font(&t.type_label))).wrap(),
+                    );
+                    // A line is its mark's height or its text's, whichever is the higher; the change takes one.
+                    let row = t.icon_sm.max(theme::font(&t.type_body).size * 1.25) + ui.spacing().item_spacing.y;
+                    let room = ((height / 3.0 / row).floor() as usize).saturating_sub(1);
+                    let (shown, folded) = lead.shown(room);
+                    for (line, marked) in shown {
+                        lead_line(ui, line, Some(*marked));
+                    }
+                    if let Some(folded) = folded {
+                        lead_line(ui, &folded, None);
+                    }
                     ui.add_space(t.space_2);
                 }
                 // As high as the list whatever the row says, so that the dialog holds still as the cursor moves.
@@ -772,6 +768,37 @@ fn what_follows(
                 line(ui, l);
             }
         });
+}
+
+/// A line of the part dialog's lead (doc 07 §5.11): the warning mark before a marked one (`Some(true)`), a bullet before
+/// the others, nothing before the line that counts the folded ones (`None`), which is in the secondary text.
+fn lead_line(ui: &mut Ui, text: &str, mark: Option<bool>) {
+    let t = theme::current(ui.ctx());
+    // The gap after the mark is the one the card's own marked lines have ([`follows_line`]).
+    ui.horizontal_top(|ui| {
+        if mark == Some(true) {
+            crate::parts_place::mark(ui, IconId::alert_triangle, t.warning.color32());
+        } else {
+            let (rect, _) = ui.allocate_exact_size(vec2(t.icon_sm, t.icon_sm), Sense::hover());
+            if mark.is_some() {
+                ui.painter()
+                    .circle_filled(rect.center(), 2.0, t.text_secondary.color32());
+            }
+        }
+        let colour = if mark.is_some() {
+            t.text_primary
+        } else {
+            t.text_secondary
+        };
+        ui.add(
+            egui::Label::new(
+                RichText::new(text)
+                    .font(theme::font(&t.type_body))
+                    .color(colour.color32()),
+            )
+            .wrap(),
+        );
+    });
 }
 
 /// A heading of what follows a change (the part dialog's right side, Save's question; doc 07 §5.4, §5.11).

@@ -105,6 +105,10 @@ part-replace-wires-same = No wire changes.
 part-replace-lists-same = No line of the parts list changes.
 part-replace-added = Added parts
 part-replace-take-off = Take off
+part-replace-lead-more = { $p0 ->
+        [one] and 1 more change below
+       *[other] and { $p0 } more changes below
+    }
 part-replace-none = Move to a row to see what follows before you choose.
 part-choose-view-all = All
 part-choose-view-project = In this project

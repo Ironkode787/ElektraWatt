@@ -108,8 +108,19 @@ impl Area<State> {
                     lines.push(format!("  label \"{line}\""));
                 }
             }
-            // The query, the window of results (50 rows, never the total) and the active row's detail.
-            PartsDialog::PartChoose(c) => part_choose_lines(c, lines),
+            // The query, the window of results (50 rows, never the total) and the active row's detail, then the lead of
+            // what choosing the active row changes, whole: the change, then a line each, a marked one so said.
+            PartsDialog::PartChoose(c) => {
+                part_choose_lines(c, lines);
+                let words = c.cursor.and_then(|i| self.part_replace_words(i));
+                if let Some(lead) = words.filter(|w| w.follows).and_then(|w| w.lead) {
+                    lines.push(format!("  lead \"{}\"", user(&lead.change)));
+                    for (line, marked) in &lead.lines {
+                        let mark = if *marked { " marked" } else { "" };
+                        lines.push(format!("  lead-line \"{}\"{mark}", user(line)));
+                    }
+                }
+            }
         }
     }
 }

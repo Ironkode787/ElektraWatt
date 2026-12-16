@@ -441,10 +441,19 @@ fn the_replace_card_is_planned_anew_and_applies_what_it_says() {
         let idx = offer(s, "MY-K2");
         done(s, "part.search", json!({"row": idx + 1}));
         let lead = s.part_replace_words(idx).expect("what follows").lead;
-        lead.map(|clauses| clauses.into_iter().map(|(words, _)| words).collect())
+        lead.map(|l| {
+            let lines: Vec<String> = l.lines.into_iter().map(|(words, _)| words).collect();
+            lines.join("\n")
+        })
     };
     let lead = open(&mut s).unwrap_or_default();
     assert!(lead.contains("1 added part is taken off"), "{lead}");
+    // A script reads the same list in the dialog's description: the change, then a line each.
+    let said = s.describe();
+    assert!(
+        said.contains(" gets MY-K2\"\n  lead-line \"") && said.contains("  lead-line \"1 added part is taken off\"\n"),
+        "{said}"
+    );
     done(&mut s, "ui.dismiss", json!({}));
     add_block(&mut s, &coil);
     done(&mut s, "settings.set", json!({"key": "language", "value": "nl"}));
@@ -461,6 +470,35 @@ fn the_replace_card_is_planned_anew_and_applies_what_it_says() {
     );
     assert!(holds(&after, "MY-K2", true), "{after:?}");
     s.shutdown();
+}
+
+/// The lead's lines past its room fold into a last line that counts them, the unmarked ones only: every marked line shows
+/// whatever the room. Its lines were one bold paragraph joined by semicolons.
+#[test]
+fn the_lead_folds_its_unmarked_lines_and_shows_every_marked_one() {
+    use ew_viewmodel::shell::parts::part_dialog::Lead;
+    let lead = Lead {
+        change: "-102F1 gets EW-GEN-MCB-2".to_owned(),
+        lines: [
+            ("a", false),
+            ("b", true),
+            ("c", false),
+            ("d", false),
+            ("e", true),
+            ("f", false),
+        ]
+        .map(|(w, m)| (w.to_owned(), m))
+        .to_vec(),
+    };
+    let words = |shown: Vec<&(String, bool)>| -> Vec<String> { shown.into_iter().map(|(w, _)| w.clone()).collect() };
+    let (all, folded) = lead.shown(6);
+    assert_eq!((words(all), folded), (["a", "b", "c", "d", "e", "f"].map(String::from).to_vec(), None));
+    let (shown, folded) = lead.shown(4);
+    assert_eq!(words(shown), ["a", "b", "e"]);
+    assert_eq!(folded.as_deref(), Some("and 3 more changes below"));
+    let (shown, folded) = lead.shown(1);
+    assert_eq!(words(shown), ["b", "e"]);
+    assert_eq!(folded.as_deref(), Some("and 4 more changes below"));
 }
 
 /// Save of his contactor without the block under Goes with it: the block already on the device stays, and the toast says

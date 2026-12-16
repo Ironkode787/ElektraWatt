@@ -783,9 +783,10 @@ fn audit_replace_with(
     ];
     let truth: Vec<_> = truth.into_iter().filter(|(_, n, _)| *n > 0).collect();
     let said: Vec<_> = plan.lead.iter().map(|c| (c.kind, c.count, c.marked)).collect();
-    let words: String = (plan.lead.iter())
+    let words = (plan.lead.iter())
         .map(|c| ew_api::catalogue().text_or_english(&c.words, "en-GB"))
-        .collect();
+        .collect::<Vec<_>>()
+        .join(" | ");
     a.says(format!("the lead: {words}"), said == truth, &truth);
 
     // The values now and then: the part the first device has after.

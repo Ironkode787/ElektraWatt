@@ -102,6 +102,10 @@ part-replace-wires-same = Geen draad verandert.
 part-replace-lists-same = Geen regel van de stuklijst verandert.
 part-replace-added = Toegevoegde artikelen
 part-replace-take-off = Eraf halen
+part-replace-lead-more = { $p0 ->
+        [one] en nog 1 wijziging hieronder
+       *[other] en nog { $p0 } wijzigingen hieronder
+    }
 part-replace-none = Ga naar een rij om te zien wat volgt voordat u kiest.
 part-choose-view-all = Alle
 part-choose-view-project = In dit project
