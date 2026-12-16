@@ -1074,9 +1074,19 @@ pub fn shard<T>(items: impl IntoIterator<Item = T>, k: usize, of: usize) -> Vec<
         .collect()
 }
 
-/// Declares one `#[test]` per shard, each running `$run($k, $of)`.
+/// Declares one `#[test]` per shard, each running `$run($k, $of)`. The tests are shards `0..$of`, one each and in order,
+/// or the tests do not build: a shard without its test would leave its cases run by none.
 macro_rules! shard_tests {
     ($run:ident, $of:literal: $($name:ident = $k:literal),+ $(,)?) => {
+        const _: () = {
+            let ks: &[usize] = &[$($k),+];
+            assert!(ks.len() == $of, "one test per shard");
+            let mut i = 0;
+            while i < ks.len() {
+                assert!(ks[i] == i, "the shards' tests are numbered from 0 in order");
+                i += 1;
+            }
+        };
         $(
             #[test]
             fn $name() {

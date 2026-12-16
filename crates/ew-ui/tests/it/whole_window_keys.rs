@@ -6,7 +6,7 @@
 //! Tab and Shift+Tab move a focus that shows its ring over the wizard's controls, and Enter presses the focused one,
 //! also while a project lies behind the wizard (its keys stay the wizard's).
 
-use crate::support::{Scripted, Tmp, dispatch, harness_with, on_sample, settle, shapes};
+use crate::support::{self, Scripted, Tmp, dispatch, harness_with, on_sample, settle, shapes};
 use egui::{Key, Modifiers};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
@@ -896,10 +896,13 @@ fn f6_walks_the_symbol_editor_and_the_project_as_the_layout_shows_it() {
 
 /// The project with each pane of the layout opened as the census opens it (Properties, Find, Jobs, Preview with a card,
 /// History, Glossary: every [`PaneKind`] but the navigators) and with each navigator: the bottom dock shows one tab of
-/// its group, the left column one of its, and F6 goes to those on show.
-#[test]
-fn f6_walks_the_project_with_each_pane_and_navigator_opened() {
-    for pane in PaneKind::ALL {
+/// its group, the left column one of its, and F6 goes to those on show. Shard `k` of `of` (`support::shard`: each walk
+/// is a window of its own; walked in one test, they passed a test's time limit in a whole run).
+fn f6_walks_the_project_with_each_pane_and_navigator_opened(k: usize, of: usize) {
+    let panes = PaneKind::ALL
+        .into_iter()
+        .chain(NavKind::ALL.into_iter().map(PaneKind::Navigator));
+    for pane in support::shard(panes, k, of) {
         let tmp = Tmp::new();
         let mut h = on_screen(&tmp, Screen::Project);
         crate::census::open_pane(&mut h, pane);
@@ -907,29 +910,32 @@ fn f6_walks_the_project_with_each_pane_and_navigator_opened() {
         f6_walks_the_screen(&mut h, &format!("the project with {pane:?} opened"));
         h.state_mut().shell_mut().shutdown();
     }
-    for kind in NavKind::ALL {
-        let tmp = Tmp::new();
-        let mut h = on_screen(&tmp, Screen::Project);
-        crate::census::open_navigator(&mut h, kind);
-        settle(&mut h);
-        f6_walks_the_screen(&mut h, &format!("the project with the {kind:?} navigator opened"));
-        h.state_mut().shell_mut().shutdown();
-    }
 }
+
+support::shard_tests!(
+    f6_walks_the_project_with_each_pane_and_navigator_opened, 7:
+    f6_walks_the_project_with_each_pane_and_navigator_opened_shard_1_of_7 = 0,
+    f6_walks_the_project_with_each_pane_and_navigator_opened_shard_2_of_7 = 1,
+    f6_walks_the_project_with_each_pane_and_navigator_opened_shard_3_of_7 = 2,
+    f6_walks_the_project_with_each_pane_and_navigator_opened_shard_4_of_7 = 3,
+    f6_walks_the_project_with_each_pane_and_navigator_opened_shard_5_of_7 = 4,
+    f6_walks_the_project_with_each_pane_and_navigator_opened_shard_6_of_7 = 5,
+    f6_walks_the_project_with_each_pane_and_navigator_opened_shard_7_of_7 = 6,
+);
 
 /// Tab over the controls of every screen of the shell ([`Screen::ALL`]) but the project (walked above), and of the symbol
 /// editor: after each Tab the shell's focus is the pane that egui's focus lies in (Parts' list and sheet, the start page's
 /// list, the editor's panels, the bars), and the ring stands round what holds it; the walk comes to every stop of F6 on
-/// the screen, no pane keeping Tab inside it. The shell's focus follows the landing, never the other way.
-#[test]
-fn tab_over_every_screen_keeps_the_shell_s_focus_where_egui_s_is() {
+/// the screen, no pane keeping Tab inside it. The shell's focus follows the landing, never the other way. Shard `k` of
+/// `of`, one walk each.
+fn tab_over_every_screen_keeps_the_shell_s_focus_where_egui_s_is(k: usize, of: usize) {
     let mut walks: Vec<(String, Screen, bool)> = Screen::ALL
         .into_iter()
         .filter(|s| *s != Screen::Project)
         .map(|s| (format!("{s:?}"), s, false))
         .collect();
     walks.push(("the symbol editor".to_owned(), Screen::Parts, true));
-    for (label, screen, editor) in walks {
+    for (label, screen, editor) in support::shard(walks, k, of) {
         let tmp = Tmp::new();
         let mut h = on_screen(&tmp, screen);
         if editor {
@@ -957,3 +963,12 @@ fn tab_over_every_screen_keeps_the_shell_s_focus_where_egui_s_is() {
         h.state_mut().shell_mut().shutdown();
     }
 }
+
+support::shard_tests!(
+    tab_over_every_screen_keeps_the_shell_s_focus_where_egui_s_is, 5:
+    tab_over_every_screen_keeps_the_shell_s_focus_where_egui_s_is_shard_1_of_5 = 0,
+    tab_over_every_screen_keeps_the_shell_s_focus_where_egui_s_is_shard_2_of_5 = 1,
+    tab_over_every_screen_keeps_the_shell_s_focus_where_egui_s_is_shard_3_of_5 = 2,
+    tab_over_every_screen_keeps_the_shell_s_focus_where_egui_s_is_shard_4_of_5 = 3,
+    tab_over_every_screen_keeps_the_shell_s_focus_where_egui_s_is_shard_5_of_5 = 4,
+);
