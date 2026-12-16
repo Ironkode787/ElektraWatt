@@ -59,7 +59,12 @@ fn contactors(drawn: bool) -> (Session, Vec<Uuid>, [Uuid; 3]) {
     };
     let mut devices = Vec::new();
     for x in [10, 20, 30] {
-        let r = place(&mut s, "ew.iec.coil@qet10", x, json!({"new_device": {"letter": "K"}}));
+        let r = place(
+            &mut s,
+            "ew.iec.coil@qet10",
+            x,
+            json!({"new_device": {"letter": "K"}}),
+        );
         let device = (r.created.iter())
             .find(|k| k.0 == Kind::Device)
             .expect("a new device")
@@ -102,9 +107,14 @@ fn block_functions(s: &Session, device: Uuid) -> Vec<Uuid> {
 
 /// `device`'s part uses: (copy, number).
 fn uses(s: &Session, device: Uuid) -> Vec<(Uuid, Option<u16>)> {
-    (s.query().devices().get(Id::from_uuid(device)).expect("the device").parts.iter())
-        .map(|u| (u.part.copy.as_uuid(), u.added))
-        .collect()
+    (s.query()
+        .devices()
+        .get(Id::from_uuid(device))
+        .expect("the device")
+        .parts
+        .iter())
+    .map(|u| (u.part.copy.as_uuid(), u.added))
+    .collect()
 }
 
 /// The keys of a row's line and of its why.
@@ -146,10 +156,17 @@ fn the_part_dialog_asks_about_each_added_part() {
         false,
         &BTreeMap::new(),
     );
-    assert!(!uses(&s, k[0]).iter().any(|(c, _)| *c == aux), "the block is gone");
+    assert!(
+        !uses(&s, k[0]).iter().any(|(c, _)| *c == aux),
+        "the block is gone"
+    );
     assert!(block_functions(&s, k[0]).is_empty(), "with its contact");
     s.undo(&Origin::Gui).expect("undo");
-    assert_eq!(uses(&s, k[0]), before, "one Undo brings back the part and the block");
+    assert_eq!(
+        uses(&s, k[0]),
+        before,
+        "one Undo brings back the part and the block"
+    );
     assert_eq!(block_functions(&s, k[0]).len(), 1, "and its contact");
     audits.push(a1);
 
@@ -197,7 +214,14 @@ fn the_part_dialog_asks_about_each_added_part() {
         let row = &plan.added[0];
         assert!(!row.off, "{case}: it starts clear");
         assert_eq!(keys(row), ("replace-added-stays", Some(why)), "{case}");
-        audits.push(audit_replace_with(&mut s, case, &target, &pick, false, &BTreeMap::new()));
+        audits.push(audit_replace_with(
+            &mut s,
+            case,
+            &target,
+            &pick,
+            false,
+            &BTreeMap::new(),
+        ));
     }
 
     // A block whose contact is drawn: its box cannot be ticked, the line says why, and a script that names it in
@@ -255,10 +279,7 @@ fn replace_in_this_project_takes_a_block_off_where_it_can() {
     };
     assert!(row.off && row.can, "{row:?}");
     assert_eq!(row.uses.len(), 3);
-    assert_eq!(
-        (row.line.key(), row.taken.len()),
-        ("replace-added-many-some", 2)
-    );
+    assert_eq!((row.line.key(), row.taken.len()), ("replace-added-many-some", 2));
     assert_eq!(
         row.held.iter().map(ew_api::Text::key).collect::<Vec<_>>(),
         ["replace-added-held-drawn"]
@@ -274,6 +295,10 @@ fn replace_in_this_project_takes_a_block_off_where_it_can() {
     let kept: Vec<bool> = (k.iter())
         .map(|d| uses(&s, *d).iter().any(|(c, _)| *c == aux))
         .collect();
-    assert_eq!(kept, [false, false, true], "two lose the block, the third keeps it");
+    assert_eq!(
+        kept,
+        [false, false, true],
+        "two lose the block, the third keeps it"
+    );
     verdict(vec![a]);
 }

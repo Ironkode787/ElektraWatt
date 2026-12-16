@@ -613,7 +613,8 @@ impl Session {
             })
         };
         // Each added part's copy: the first use (its number as printed), the part replaced beside it, every use.
-        let mut groups: Vec<(PartRef, Option<Id<ew_schema::Part>>, Vec<(Id<Device>, u16)>)> = Vec::new();
+        type Group = (PartRef, Option<Id<ew_schema::Part>>, Vec<(Id<Device>, u16)>);
+        let mut groups: Vec<Group> = Vec::new();
         for d in &assign.devices {
             let Some(dev) = q.devices().get(*d) else {
                 continue;

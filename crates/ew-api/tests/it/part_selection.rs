@@ -499,7 +499,9 @@ fn another_part_is_planned_before_it_is_chosen() {
     };
     let pick = PartPick::Held(copy_of(&s, "EW-GEN-MCB-3"));
     let before = lines(&s);
-    let plan = s.replace_plan(&target, &pick, false, &Default::default()).expect("a plan");
+    let plan = s
+        .replace_plan(&target, &pick, false, &Default::default())
+        .expect("a plan");
     let width = plan
         .values
         .iter()
@@ -528,7 +530,9 @@ fn another_part_is_planned_before_it_is_chosen() {
         all.iter().all(|l| l.contains("EW-GEN-MCB-")),
         "only the two parts' rows: {all:?}"
     );
-    let off = s.replace_plan(&target, &pick, true, &Default::default()).expect("a plan");
+    let off = s
+        .replace_plan(&target, &pick, true, &Default::default())
+        .expect("a plan");
     let layout: Vec<String> = off.layout.iter().map(ew_api::Text::english).collect();
     assert!(
         !off.crowded && layout.iter().all(|l| l.contains("-102F1")),

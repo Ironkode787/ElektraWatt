@@ -466,7 +466,8 @@ fn audit_replace_with(
     let first_device: Id<Device> = Id::from_uuid(devices[0]);
     let rail_before = on_rail(s, first_device);
     // The devices' added parts, each as (device, number, copy), and the numbers their functions carry.
-    let added = |s: &Session| -> (BTreeSet<(Uuid, u16, Uuid)>, BTreeSet<(Uuid, u16)>) {
+    type Added = (BTreeSet<(Uuid, u16, Uuid)>, BTreeSet<(Uuid, u16)>);
+    let added = |s: &Session| -> Added {
         let q = s.query();
         let mut uses = BTreeSet::new();
         let mut functions = BTreeSet::new();
@@ -511,11 +512,13 @@ fn audit_replace_with(
         );
     }
     let unsaid: Vec<_> = (uses_before.intersection(&uses_after))
-        .filter(|(d, n, part)| {
-            !(plan.added.iter()).any(|r| r.part == *part && r.uses.contains(&(*d, *n)))
-        })
+        .filter(|(d, n, part)| !(plan.added.iter()).any(|r| r.part == *part && r.uses.contains(&(*d, *n))))
         .collect();
-    a.says("every added part that stays is in a row", unsaid.is_empty(), &unsaid);
+    a.says(
+        "every added part that stays is in a row",
+        unsaid.is_empty(),
+        &unsaid,
+    );
 
     // On the layout: what moves, ours too where they are pushed and not where they only grow, and by how much; ours
     // that leave.
@@ -1040,7 +1043,12 @@ fn the_page_bar_counts_the_ways_the_replace_preview_counted() {
         mode: AssignMode::Replace { from, added: None },
     };
     let plan = s
-        .replace_plan(&target, &PartPick::Held(held(&s, "OWN-TRM-6.2")), false, &BTreeMap::new())
+        .replace_plan(
+            &target,
+            &PartPick::Held(held(&s, "OWN-TRM-6.2")),
+            false,
+            &BTreeMap::new(),
+        )
         .unwrap();
     s.execute(&plan.command).unwrap();
     let (_, bar) = s.cabinet_due("902").expect("the sample's cabinet page");
@@ -1080,7 +1088,12 @@ fn the_items_that_make_room_move_along_their_own_rail() {
         mode: AssignMode::Replace { from, added: None },
     };
     let plan = s
-        .replace_plan(&target, &PartPick::Held(held(&s, "OWN-TRM-6.2")), false, &BTreeMap::new())
+        .replace_plan(
+            &target,
+            &PartPick::Held(held(&s, "OWN-TRM-6.2")),
+            false,
+            &BTreeMap::new(),
+        )
         .unwrap();
     let said: Vec<String> = plan.layout.iter().map(ew_api::Text::english).collect();
     assert!(

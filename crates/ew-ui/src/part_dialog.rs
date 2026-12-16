@@ -728,7 +728,10 @@ fn what_follows(
                 line(ui, &a.line);
                 let mut off = a.off;
                 let label = strings::text(key!("part-replace-take-off"));
-                let r = ui.add_enabled(a.can, egui::Checkbox::new(&mut off, label));
+                // Greyed where every device keeps it: the reason is what holds it there, as the lines under it say.
+                let r = ui
+                    .add_enabled(a.can, egui::Checkbox::new(&mut off, label))
+                    .disabled_tip(a.held.join(" "));
                 r.widget_info(|| {
                     egui::WidgetInfo::selected(
                         egui::Role::CheckBox,

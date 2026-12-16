@@ -368,7 +368,9 @@ fn replace_part_asks_about_the_block_and_takes_it_off_in_one_step() {
     assert!(row.off && row.can, "{row:?}");
     assert!(
         row.line.starts_with("MY-AUX is taken off with its ")
-            && row.line.ends_with("which is not drawn. MY-K names it under Goes with it, MY-K2 does not."),
+            && row
+                .line
+                .ends_with("which is not drawn. MY-K names it under Goes with it, MY-K2 does not."),
         "{}",
         row.line
     );
@@ -376,7 +378,9 @@ fn replace_part_asks_about_the_block_and_takes_it_off_in_one_step() {
     let words = s.part_replace_words(idx).expect("what follows");
     assert!(!words.added[0].off, "cleared");
     assert!(
-        words.added[0].line.starts_with(&format!("MY-AUX stays on {tag}.")),
+        words.added[0]
+            .line
+            .starts_with(&format!("MY-AUX stays on {tag}.")),
         "{}",
         words.added[0].line
     );
