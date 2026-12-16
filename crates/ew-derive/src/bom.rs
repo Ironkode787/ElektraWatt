@@ -93,6 +93,12 @@ pub enum Counted {
         /// What the rule counted.
         units: Dec3,
     },
+    /// A strip's end brackets of the part chosen for it (its choice of the bracket its terminals declare, or its own
+    /// bracket entry), per rail group: how many the rail gives it.
+    Chosen {
+        /// The end brackets.
+        units: Dec3,
+    },
     /// Rails (`rails`) or ducts of one part, their lengths summed: how many.
     Carriers {
         /// Rails, else ducts.
@@ -230,9 +236,14 @@ impl Query for DevicePartLines {
         };
         let part_accessories = q.get::<PartAccessories>(*key);
         // The strip's end bracket, counted by the rails as `part_accessories`' rail-group line (`bracket_count`).
-        let promoted_bracket_part = strip_bracket(q, dev)
+        let bracket = strip_bracket(q, dev);
+        let promoted_bracket_part = (bracket.as_ref())
             .filter(|b| !matches!(b.from, BracketFrom::PartUse(_)))
             .map(|b| b.part.copy);
+        // Chosen for the strip (its choice of the declared bracket, or its own entry): counted as chosen for it, as the
+        // strips table says, not as brought by the part that declares another.
+        let chosen_bracket = (bracket.as_ref())
+            .is_some_and(|b| matches!(b.from, BracketFrom::Choice | BracketFrom::StripAccessory(_)));
         for (i, u) in dev.parts.iter().enumerate() {
             let by_metre = parts
                 .get(u.part.copy)
@@ -423,10 +434,14 @@ impl Query for DevicePartLines {
         }
         for a in part_accessories.iter() {
             let rail_group = a.per == AccessoryPer::RailGroup;
-            let counted = Counted::Brought {
-                with: a.with.clone(),
-                per: a.per.clone(),
-                units: a.units,
+            let counted = if rail_group && chosen_bracket {
+                Counted::Chosen { units: a.units }
+            } else {
+                Counted::Brought {
+                    with: a.with.clone(),
+                    per: a.per.clone(),
+                    units: a.units,
+                }
             };
             push(
                 &a.part,
@@ -712,6 +727,13 @@ pub enum CountedFrom {
         /// The devices of the lines (a rail group's strips).
         devices: usize,
     },
+    /// End brackets of the part chosen for these strips, per rail group ([`Counted::Chosen`]), summed.
+    Chosen {
+        /// The strips.
+        strips: Vec<Id<Device>>,
+        /// The end brackets.
+        units: Dec3,
+    },
     /// Rails or ducts of one part, lengths summed.
     Carriers {
         /// Rails, else ducts.
@@ -761,6 +783,7 @@ fn count_into(out: &mut Vec<(CountedFrom, BTreeSet<Id<Device>>)>, line: &PartLin
         | (CountedFrom::Tubes { .. }, Counted::Tube)
         | (CountedFrom::Glands { .. }, Counted::Gland(_))
         | (CountedFrom::Bridges { .. }, Counted::Bridge)
+        | (CountedFrom::Chosen { .. }, Counted::Chosen { .. })
         | (CountedFrom::Plugs { .. }, Counted::Plug(_)) => true,
         // One rule of one kind is one phrase, whatever part brings it (a strip's end plate named by two terminals).
         (CountedFrom::Brought { per, .. }, Counted::Brought { per: p, .. }) => per == p,
@@ -791,6 +814,10 @@ fn count_into(out: &mut Vec<(CountedFrom, BTreeSet<Id<Device>>)>, line: &PartLin
                 Counted::Bridge => CountedFrom::Bridges {
                     n: 0,
                     strips: Vec::new(),
+                },
+                Counted::Chosen { .. } => CountedFrom::Chosen {
+                    strips: Vec::new(),
+                    units: Dec3::ZERO,
                 },
                 Counted::Plug(_) => CountedFrom::Plugs {
                     n: 0,
@@ -856,6 +883,12 @@ fn count_into(out: &mut Vec<(CountedFrom, BTreeSet<Id<Device>>)>, line: &PartLin
         }
         (CountedFrom::Bridges { n, strips }, _) => {
             *n += 1;
+            if new_device {
+                strips.push(d);
+            }
+        }
+        (CountedFrom::Chosen { strips, units }, Counted::Chosen { units: u }) => {
+            *units = Dec3(units.0.saturating_add(u.0));
             if new_device {
                 strips.push(d);
             }

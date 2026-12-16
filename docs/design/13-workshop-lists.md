@@ -84,6 +84,7 @@ text with arguments, one phrase for each way the row's lines are counted, joined
 | what a part brings with it per piece or per metre ([07](07-symbols-parts-macros.md) §2.5) | the part it comes with, the rule and what the rule counted | "with EW-GEN-GLD-M20, per piece: 2"; "with EW-GEN-DUCT-1, per metre: 0.47 m" |
 | what a terminal's part brings per strip | the same | "with EW-GEN-TRM-1 and EW-GEN-TRM-2, per strip: 4 strips" |
 | the end brackets of the strips on their rails ([12](12-placement-pages.md) §3.4) | the part, the rule in the part sheet's words, and its sum: one bracket for each strip and one more for each group | "with EW-GEN-TRM-1, per rail group: 4 strips + 4 groups" |
+| end brackets of a part chosen for a strip (its End bracket row) | the strips it is chosen for, as the strips table says, and the same sum | "chosen for -X1021, per rail group: 1 strip + 1 group" |
 | the lengths of rails or ducts of one part | how many, summed | "2 rails, lengths summed" |
 | a cable's length, a tube's | the cable, or the tubes summed | "length of -101W1"; "11 tubes, lengths summed" |
 | a gland for each cable that leaves the cabinet | the cables counted | "2 cables that leave +CAB" |

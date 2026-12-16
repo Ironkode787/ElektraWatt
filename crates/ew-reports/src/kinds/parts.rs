@@ -480,6 +480,23 @@ fn counted_phrase(q: &Q, fact: &CountedFrom) -> ew_l10n::Text {
             };
             phrase.with("parts", numbers(with))
         }
+        CountedFrom::Chosen { strips, units } => {
+            let brackets = usize::try_from(units.0 / 1000).unwrap_or(0);
+            let tags: Vec<ew_l10n::TextArg> = (strips.iter())
+                .map(|s| ew_l10n::TextArg::Plain(ew_derive::short_tag(q, *s)))
+                .collect();
+            selecting(key!("cell-counted-chosen-rail-group"))
+                .with(
+                    "chosen",
+                    ew_l10n::Text::bare(ew_l10n::List::new(
+                        tags,
+                        text!("cell-list-comma"),
+                        text!("cell-list-and"),
+                    )),
+                )
+                .with("strips", count_arg(strips.len()))
+                .with("groups", count_arg(brackets.saturating_sub(strips.len())))
+        }
         CountedFrom::Carriers { rails: true, n } => {
             selecting(key!("cell-counted-rails")).with("count", count_arg(*n))
         }

@@ -563,6 +563,13 @@ cell-counted-per-rail-group = with { $parts }, per rail group: { $strips ->
         [one] 1 group
        *[other] { $groups } groups
     }
+cell-counted-chosen-rail-group = chosen for { $chosen }, per rail group: { $strips ->
+        [one] 1 strip
+       *[other] { $strips } strips
+    } + { $groups ->
+        [one] 1 group
+       *[other] { $groups } groups
+    }
 cell-counted-rail-group = per rail group: { $strips ->
         [one] 1 strip
        *[other] { $strips } strips

@@ -555,6 +555,13 @@ cell-counted-per-rail-group = bij { $parts }, per railgroep: { $strips ->
         [one] 1 groep
        *[other] { $groups } groepen
     }
+cell-counted-chosen-rail-group = gekozen voor { $chosen }, per railgroep: { $strips ->
+        [one] 1 klemmenstrook
+       *[other] { $strips } klemmenstroken
+    } + { $groups ->
+        [one] 1 groep
+       *[other] { $groups } groepen
+    }
 cell-counted-rail-group = per railgroep: { $strips ->
         [one] 1 klemmenstrook
        *[other] { $strips } klemmenstroken

@@ -168,6 +168,21 @@ fn a_bracket_chosen_on_a_declared_or_an_undeclared_strip_counts_alike() {
             .filter(|(_, label, cells)| label == "End bracket" && cells.contains("chosen for -X1021"))
             .collect();
         assert_eq!(chosen.len(), 2, "declared: {declared}: {chosen:?}");
+        // The parts list's Counted from says so too: it said "with EW-GEN-TRM-1" for the part the terminals declare.
+        let csv = ew_api::output::row_export(
+            &s.query(),
+            &ew_api::output::RowExport::Kind("parts_summary".to_owned()),
+            None,
+        )
+        .expect("the parts list")
+        .csv;
+        let row = (csv.lines())
+            .find(|l| l.starts_with("data,") && l.contains(",TBD,") && l.contains("-X1021"))
+            .unwrap_or_else(|| panic!("TBD's row: {csv}"));
+        assert!(
+            row.contains("chosen for -X1021, per rail group: 1 strip + 1 group"),
+            "declared: {declared}: {row}"
+        );
     }
 }
 
