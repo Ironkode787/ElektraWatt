@@ -3,8 +3,8 @@
   "id": "496e5258-a93b-5354-84af-c2c185e84d54",
   "library_id": "7202fd8b-1024-4bf1-9e99-670772eaa589",
   "item_id": "d38c6aef-caca-5f8f-bca6-b885a286739e",
-  "version": "1.1.0",
-  "sha256": "sha256:600a9c2977e9c7fb8d723e83a0ce4b3fc016e87a9065cb221b7e972940ccedbd",
+  "version": "1.2.0",
+  "sha256": "sha256:fc27cdfbaa0ee15062611b97b50a014714e7945e44ce0dc364c9cd04a3342476",
   "kind": "title_block",
   "sheet": {"width": 275166667, "height": 17991667},
   "graphics": [
@@ -41,7 +41,7 @@
       "value": "{project.reference}",
       "style": "data.small",
       "align": "middle_left",
-      "overflow": {"shrink_to_fit": {"min_cap_height": 1200000}}
+      "overflow": "ellipsis"
     },
     {
       "rect": [[12170833, 13493750], [123825000, 17991667]],
@@ -57,7 +57,7 @@
       "value": "{project.drawing_id}",
       "style": "data.small",
       "align": "middle_left",
-      "overflow": {"shrink_to_fit": {"min_cap_height": 1200000}}
+      "overflow": "ellipsis"
     },
     {
       "rect": [[123825000, 13493750], [165100000, 17991667]],
@@ -87,7 +87,7 @@
       "value": "{party.end_user.name}",
       "style": "data.small",
       "align": "middle_left",
-      "overflow": {"shrink_to_fit": {"min_cap_height": 1200000}}
+      "overflow": "ellipsis"
     },
     {
       "rect": [[192616667, 4497917], [220133333, 8995833]],
@@ -95,7 +95,7 @@
       "value": "{project.object}",
       "style": "data.small",
       "align": "middle_left",
-      "overflow": {"shrink_to_fit": {"min_cap_height": 1200000}}
+      "overflow": "ellipsis"
     },
     {
       "rect": [[192616667, 8995833], [220133333, 13493750]],
@@ -158,7 +158,7 @@
       "value": "{project.notice}",
       "style": "xref.device",
       "align": "centre",
-      "overflow": {"shrink_to_fit": {"min_cap_height": 1200000}},
+      "overflow": "ellipsis",
       "ew.cell.max_lines": 4
     }
   ],

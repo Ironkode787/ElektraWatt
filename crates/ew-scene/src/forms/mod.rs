@@ -77,7 +77,7 @@ pub use text::{CELL_PADDING, ELLIPSIS, OverflowKind, ellipsis_cut};
 use std::sync::Arc;
 
 use ew_dl::{DisplayList, ImageData, Item, Path, Stroke as DlStroke, Transform};
-use ew_schema::{FormCell, FormDef, Primitive};
+use ew_schema::{FormCell, FormDef, Overflow, Primitive};
 use ew_text::{DEFAULT_STYLE_KEY, FontSet, TextStyle, TextStyleTable};
 use ew_units::{Nm, Pt2, Rect};
 use serde_json::Value;
@@ -330,12 +330,19 @@ impl Lowerer<'_> {
     }
 
     fn cells(&mut self, form: &FormDef, owner: CellOwner, origin: Pt2) {
+        // The smallest size the form's shrinking cells go down to: an `ellipsis` cell shrinks as far before it cuts.
+        let floor = (form.cells.iter())
+            .filter_map(|c| match &c.overflow {
+                Overflow::ShrinkToFit(s) => Some(s.min_cap_height),
+                _ => None,
+            })
+            .min();
         for (index, cell) in form.cells.iter().enumerate() {
-            self.cell(cell, CellRef { owner, index }, origin);
+            self.cell(cell, CellRef { owner, index }, origin, floor);
         }
     }
 
-    fn cell(&mut self, cell: &FormCell, at: CellRef, origin: Pt2) {
+    fn cell(&mut self, cell: &FormCell, at: CellRef, origin: Pt2, floor: Option<Nm>) {
         let site = TextSite::Cell(at);
         if let Some(expr) = &cell.visible_if {
             let (visible, findings) = eval_visible_if(expr, self.bindings);
@@ -419,7 +426,12 @@ impl Lowerer<'_> {
             sheet: self.sheet,
             pixel,
         };
-        let laid = lay_out(self.fonts, &text, &style, &spec);
+        let laid = match (&cell.overflow, floor) {
+            (Overflow::Ellipsis, Some(floor)) => {
+                text::shrink_then_cut(self.fonts, &text, &style, &spec, floor)
+            }
+            _ => lay_out(self.fonts, &text, &style, &spec),
+        };
         self.missing(site, &text, &laid.shaped.missing);
         if let Some(kind) = laid.overflow {
             self.out.findings.push(FormFinding::Overflow {

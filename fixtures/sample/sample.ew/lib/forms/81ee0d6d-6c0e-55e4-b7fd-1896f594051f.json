@@ -4,7 +4,7 @@
   "library_id": "7202fd8b-1024-4bf1-9e99-670772eaa589",
   "item_id": "29099ec6-0549-51c8-8ea4-c372b103111e",
   "version": "1.2.0",
-  "sha256": "sha256:e16fb7f922271fa703c8aae0c7ab680a8b7755318e124f04d3f4f7d7a727b8f5",
+  "sha256": "sha256:0e927832d2c7b4200e1beb500e515af463cb14cedbd866663746945b8c45530a",
   "kind": "frame",
   "sheet": {"width": 297000000, "height": 210000000},
   "page_to_sheet": {"scale_ppb": 986282578, "offset": [9790000, 9790000]},
@@ -36,7 +36,7 @@
       "value": "{project.object}",
       "style": "cover.title",
       "align": "centre",
-      "overflow": {"shrink_to_fit": {"min_cap_height": 1200000}}
+      "overflow": "ellipsis"
     },
     {
       "rect": [[1318081, 22518901], [273846468, 35192754]],
@@ -57,7 +57,7 @@
       "value": "{party.customer.name}",
       "style": "text.normal",
       "align": "middle_left",
-      "overflow": {"shrink_to_fit": {"min_cap_height": 1200000}}
+      "overflow": "ellipsis"
     },
     {
       "rect": [[4978289, 47625803], [45838790, 56885320]],
@@ -85,7 +85,7 @@
       "value": "{project.drawing_id}",
       "style": "text.normal",
       "align": "middle_left",
-      "overflow": {"shrink_to_fit": {"min_cap_height": 1200000}}
+      "overflow": "ellipsis"
     },
     {
       "rect": [[4978289, 66144837], [45838790, 75404353]],
@@ -99,7 +99,7 @@
       "value": "{project.reference}",
       "style": "text.normal",
       "align": "middle_left",
-      "overflow": {"shrink_to_fit": {"min_cap_height": 1200000}}
+      "overflow": "ellipsis"
     },
     {
       "rect": [[4978289, 75404353], [45838790, 84666405]],
@@ -113,7 +113,7 @@
       "value": "{party.end_user.name}",
       "style": "text.normal",
       "align": "middle_left",
-      "overflow": {"shrink_to_fit": {"min_cap_height": 1200000}}
+      "overflow": "ellipsis"
     },
     {
       "rect": [[4978289, 84666405], [45838790, 93928456]],
@@ -225,14 +225,14 @@
       "value": "{party.panel_builder.name}",
       "style": "box.title",
       "align": "centre",
-      "overflow": {"shrink_to_fit": {"min_cap_height": 1200000}}
+      "overflow": "ellipsis"
     },
     {
       "rect": [[119854089, 99575925], [263829054, 115798456]],
       "value": "{project.notice}",
       "style": "text.normal",
       "align": "centre",
-      "overflow": {"shrink_to_fit": {"min_cap_height": 1200000}},
+      "overflow": "ellipsis",
       "ew.cell.max_lines": 3
     }
   ],

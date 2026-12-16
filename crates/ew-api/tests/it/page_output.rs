@@ -1639,6 +1639,25 @@ fn the_page_findings_summary_names_their_kinds() {
         page_findings_summary(&[empty(0), end, empty(1)]).as_deref(),
         Some("3 page findings: 2 empty fields in a frame or title block, 1 unresolved wire end")
     );
+    // A text a cell cut is still a text too long for its cell, and the line names it with the pages it was cut on.
+    let cut = |folio: &str| PageFindingAt {
+        folio: folio.into(),
+        finding: PageFinding::Form(FormFinding::Overflow {
+            cell: CellRef {
+                owner: CellOwner::TitleBlock,
+                index: 8,
+            },
+            text: "End user: Example Machines and Mixing Plants".into(),
+            kind: ew_scene::forms::OverflowKind::Truncated,
+        }),
+    };
+    assert_eq!(
+        page_findings_summary(&[cut("1"), cut("2")]).as_deref(),
+        Some(
+            "2 page findings: 2 texts too long for their cells; printed shortened with \"…\": \
+             \"End user: Example Machines and Mixing Plants\" (2 pages)"
+        )
+    );
 }
 
 /// A symbol's own multi-language text prints in the project's print language, as its title block and its lists do;

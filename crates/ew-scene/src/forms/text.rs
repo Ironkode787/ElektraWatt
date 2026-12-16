@@ -6,7 +6,7 @@
 use std::sync::Arc;
 
 use ew_dl::{Item, ShapedRun, Transform};
-use ew_schema::{Align, Overflow};
+use ew_schema::{Align, Overflow, ShrinkSpec};
 use ew_text::{FaceSpan, FontSet, Shaped, TextStyle, VerticalMetrics};
 use ew_units::{Angle2, Nm, Pt2, Rect};
 
@@ -40,6 +40,36 @@ pub fn ellipsis_cut(text: &str, avail: Nm, width: impl Fn(&str) -> Nm) -> String
         }
     }
     candidate(lo)
+}
+
+/// Lays an `ellipsis` cell of a form whose other cells shrink to fit (doc 09 §2.5): the text shrinks as they do,
+/// down to `floor`, the smallest printed cap height among them, and only what still does not fit there is cut with an
+/// ellipsis, its lines kept, so the text never leaves its cell. A cut is reported as [`OverflowKind::Truncated`].
+pub(crate) fn shrink_then_cut(
+    fonts: &FontSet,
+    text: &str,
+    style: &TextStyle,
+    spec: &BoxSpec<'_>,
+    floor: Nm,
+) -> Laid {
+    let shrink = Overflow::ShrinkToFit(ShrinkSpec {
+        min_cap_height: floor,
+        extra: Default::default(),
+    });
+    let spec = BoxSpec {
+        overflow: Some(&shrink),
+        ..*spec
+    };
+    let laid = lay_out(fonts, text, style, &spec);
+    if laid.overflow != Some(OverflowKind::ShrinkLimit) {
+        return laid;
+    }
+    // The longest prefix whose "…"-terminated text fits at the floor: a fit measures 0, a misfit more than nothing.
+    let fits = |s: &str| lay_out(fonts, s, style, &spec).overflow.is_none();
+    let cut = ellipsis_cut(text, Nm::ZERO, |s| if fits(s) { Nm::ZERO } else { Nm(1) });
+    let mut laid = lay_out(fonts, &cut, style, &spec);
+    laid.overflow = Some(OverflowKind::Truncated);
+    laid
 }
 
 /// How the text of a box ended up relative to its policy.

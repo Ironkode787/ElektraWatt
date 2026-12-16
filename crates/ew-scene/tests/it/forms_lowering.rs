@@ -452,3 +452,82 @@ fn the_cover_prints_the_shop_in_its_right_half() {
         out.findings
     );
 }
+
+/// The cells the job fills on the cover and in the title block (doc 09 §2.5): New project's fields, their followers and
+/// the shop's name and notice.
+const JOB_VALUES: [&str; 7] = [
+    "{project.object}",
+    "{project.reference}",
+    "{project.drawing_id}",
+    "{party.customer.name}",
+    "{party.end_user.name}",
+    "{party.panel_builder.name}",
+    "{project.notice}",
+];
+
+/// A text of the job never crosses its cell: a Customer, End user and Name of 30 and of 60 characters, on the cover
+/// and in a drawing page's title block, shrink as the other cells do, and where they still do not fit they are cut with
+/// "…" inside the cell; each cut is reported on its cell with the text it shortened, and none overflows.
+#[test]
+fn a_text_of_the_job_never_crosses_its_cell() {
+    let long = "Example Machines and Mixing Plants of the Northern Region Ltd.";
+    assert!(long.chars().count() >= 60);
+    let tb = title_block();
+    for len in [30, 60] {
+        let name: String = long.chars().take(len).collect();
+        let mut b = bindings();
+        for path in [
+            "party.customer.name",
+            "party.end_user.name",
+            "project.object",
+            "party.panel_builder.name",
+        ] {
+            b.text(path, &name).unwrap();
+        }
+        for (frame, what) in [(cover_frame(), "the cover"), (grid_frame(), "a drawing page")] {
+            let out = lower_form(&frame, Some(&tb), &b, bundled(), builtin());
+            let origin = ew_scene::forms::title_block_origin(&frame, &tb);
+            let shift = |r: ew_units::Rect| ew_units::Rect::from_points(r.min() + origin, r.max() + origin);
+            let cells = (frame.cells.iter().enumerate())
+                .map(|(i, c)| (CellOwner::Form, i, c.rect.0, c))
+                .chain((tb.cells.iter().enumerate()).map(|(i, c)| (CellOwner::TitleBlock, i, shift(c.rect.0), c)));
+            let mut job_cells = 0;
+            for (owner, index, rect, cell) in cells {
+                if !cell.value.as_deref().is_some_and(|v| JOB_VALUES.contains(&v)) {
+                    continue;
+                }
+                job_cells += 1;
+                // Every glyph run that starts in the cell lies inside it.
+                for item in &out.display_list.items {
+                    let ItemKind::Glyphs(run) = &item.kind else { continue };
+                    let o = run.origin;
+                    if o.x < rect.min().x || o.x > rect.max().x || o.y < rect.min().y || o.y > rect.max().y {
+                        continue;
+                    }
+                    let (left, right) = (o.x + run.layout_box.min().x, o.x + run.layout_box.max().x);
+                    assert!(
+                        left >= rect.min().x && right <= rect.max().x,
+                        "{what}, {len} characters: {:?} crosses its cell {rect:?} ({left:?} to {right:?})",
+                        run.text
+                    );
+                }
+                // A text too long is cut and reported as such on its cell, never left to overflow.
+                for f in &out.findings {
+                    if let FormFinding::Overflow { cell: at, kind, text } = f
+                        && *at == (CellRef { owner, index })
+                    {
+                        assert_eq!(*kind, OverflowKind::Truncated, "{what}, {len} characters: {text}");
+                    }
+                }
+            }
+            assert!(job_cells >= 5, "{what}: the job's cells");
+        }
+        // The title block's End user cell, 27.5 mm wide, holds neither length with its label even at the smallest
+        // size: it is cut, and the finding names it by its printed label.
+        let out = lower_form(&grid_frame(), Some(&tb), &b, bundled(), builtin());
+        let cut = out.findings.iter().any(|f| {
+            matches!(f, FormFinding::Overflow { kind: OverflowKind::Truncated, text, .. } if text.starts_with("End user: "))
+        });
+        assert!(cut, "{len} characters: {:?}", out.findings);
+    }
+}

@@ -43,7 +43,12 @@ offset (9.79, 9.79) mm), so every writer applies it with the integer arithmetic 
 v0 has no tab stops. `ShrinkToFit` reduces the style size down to `min_cap_height`, measured as printed through the
 page-to-sheet transform (§2.8); text that still does not fit is drawn at that size and overflows the cell, and the
 form finding `Overflow` reports it, because clipping is forbidden. `Ellipsis` cuts the text, appends "…" and reports
-it; `Error` draws the text unshrunk and reports it. `FitWidth` (`"fit_width"`) is QElectroTech's `hadjust`, which a
+it; in a form whose other cells shrink to fit, it first shrinks as they do, down to the smallest `min_cap_height`
+among them, and cuts only what still does not fit there, its lines kept, so the text never leaves its cell. The
+cells the job fills (the name on the drawings, the job and drawing numbers, the customer, the end user, the shop's
+name and notice) take it in the shipped title blocks (A4 1.2.0, A3 1.1.0) and the cover (1.2.0); a project that holds
+an older copy prints as before. `ew` names each cut text after its count of texts too long for their cells. `Error`
+draws the text unshrunk and reports it. `FitWidth` (`"fit_width"`) is QElectroTech's `hadjust`, which a
 QElectroTech title block's cells take ([14](14-interop.md) §4.10): its lines are never wrapped, and a text wider
 than the cell is scaled down whole (its size and, with a pixel, its pixel) until its widest
 line fits, without a floor, and placed in the cell's height scaled by the same share about its middle. Its height

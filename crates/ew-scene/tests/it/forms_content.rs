@@ -156,10 +156,11 @@ fn identities_hash_and_meta() {
         assert_eq!(copy.item_id.as_uuid(), item, "{key}");
         assert_eq!(copy.id, id, "{key}");
         // The A4 title block took its Dutch labels in 1.1.0 (FT-1874), the cover frame its own in 1.1.0 and the shop
-        // in its right half in 1.2.0.
+        // in its right half in 1.2.0; the title blocks' and the cover's job cells cut a text too long at the smallest
+        // size inside the cell (A4 1.2.0, A3 1.1.0, the cover in its 1.2.0).
         let version = match key {
-            FRAME_COVER_KEY => "1.2.0",
-            TITLE_BLOCK_KEY => "1.1.0",
+            FRAME_COVER_KEY | TITLE_BLOCK_KEY => "1.2.0",
+            TITLE_BLOCK_A3_KEY => "1.1.0",
             _ => "1.0.0",
         };
         assert_eq!(copy.version, version, "{key}");
@@ -270,6 +271,8 @@ fn title_block_cells() {
         assert_eq!(to_value!(cell.align), json!(align), "cell {n}");
         let overflow = if n == 1 {
             json!("error")
+        } else if JOB_VALUES.contains(&value) {
+            json!("ellipsis")
         } else {
             json!({"shrink_to_fit": {"min_cap_height": 1_200_000}})
         };
@@ -547,8 +550,26 @@ fn cover_cells() -> Vec<Value> {
     if let Some(notice) = cells.last_mut() {
         notice[ew_scene::forms::EXTRA_MAX_LINES] = json!(3);
     }
+    for cell in &mut cells {
+        if cell["value"].as_str().is_some_and(|v| JOB_VALUES.contains(&v)) {
+            cell["overflow"] = json!("ellipsis");
+        }
+    }
     cells
 }
+
+/// The cells the job fills, New project's fields, their followers and the shop's name and notice: a text too long
+/// shrinks as the other cells do and what still does not fit is cut with an ellipsis inside the cell, never over the
+/// cell next to it (doc 09 §2.5).
+const JOB_VALUES: [&str; 7] = [
+    "{project.object}",
+    "{project.reference}",
+    "{project.drawing_id}",
+    "{party.customer.name}",
+    "{party.end_user.name}",
+    "{party.panel_builder.name}",
+    "{project.notice}",
+];
 
 /// The cover's right half in printed millimetres: one column right of the project data box, and its rows.
 const SHOP_X: (f64, f64) = (128.00, 270.00);
@@ -567,7 +588,8 @@ fn cover_text() -> String {
     let (item, id) = identity(FRAME_COVER_KEY);
     doc["id"] = json!(id.to_string());
     doc["item_id"] = json!(item.to_string());
-    // Its labels took their Dutch in 1.1.0, its right half the shop in 1.2.0.
+    // Its labels took their Dutch in 1.1.0, its right half the shop in 1.2.0, and in the same version its job cells
+    // the cut inside the cell.
     doc["version"] = json!("1.2.0");
     doc["graphics"] = Value::Array(cover_graphics());
     doc["cells"] = Value::Array(cover_cells());

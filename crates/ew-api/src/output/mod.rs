@@ -750,7 +750,35 @@ pub fn page_findings_summary(findings: &[PageFindingAt]) -> Option<String> {
     } else {
         "findings"
     };
-    Some(format!("{} page {noun}: {}", findings.len(), what.join(", ")))
+    // A text a cell cut with an ellipsis prints shortened: each is named, as its cell printed it whole (a title block's
+    // label first), with the pages it was cut on.
+    let mut cut: Vec<(&str, usize)> = Vec::new();
+    for f in findings {
+        if let PageFinding::Form(F::Overflow {
+            text,
+            kind: ew_scene::forms::OverflowKind::Truncated,
+            ..
+        }) = &f.finding
+        {
+            match cut.iter_mut().find(|(t, _)| *t == text.as_str()) {
+                Some((_, n)) => *n += 1,
+                None => cut.push((text, 1)),
+            }
+        }
+    }
+    let cut: Vec<String> = (cut.iter())
+        .map(|(text, n)| format!("\"{text}\" ({n} {})", if *n == 1 { "page" } else { "pages" }))
+        .collect();
+    let shortened = if cut.is_empty() {
+        String::new()
+    } else {
+        format!("; printed shortened with \"…\": {}", cut.join(", "))
+    };
+    Some(format!(
+        "{} page {noun}: {}{shortened}",
+        findings.len(),
+        what.join(", ")
+    ))
 }
 
 /// The pages of an export, ready for a writer.
