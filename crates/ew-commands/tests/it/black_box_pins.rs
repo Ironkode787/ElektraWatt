@@ -20,7 +20,8 @@ use crate::common;
 
 use common::*;
 use ew_commands::commands::{
-    Connect, EndpointParam, MoveReps, PasteFragment, PlaceBlackBox, PlaceSymbol, PlaceTarget, TransformReps,
+    Connect, EndpointParam, MoveReps, PasteFragment, PlaceBlackBox, PlaceSymbol, PlaceTarget, ReshapeBox,
+    TransformReps,
 };
 use ew_commands::{CmdError, Engine};
 use ew_ids::Id;
@@ -348,6 +349,48 @@ fn a_black_box_dragged_by_grid_steps_wires_to_every_pin() {
         );
         let wires = wire_every_pin(&mut e, rep, f);
         assert_eq!(wires.len(), pins(&e, rep).len(), "steps {s:?}");
+    }
+}
+
+/// A black box dragged down by grid steps has its lower side 1 nm beside the grid (its place plus a height of four
+/// steps, which is no whole number of nm). The Select tool reshapes it from the points the page holds: a pin moved along
+/// that side keeps the side's coordinate, and a side dragged further keeps the coordinate it does not move. Each reshape
+/// commits.
+#[test]
+fn a_black_box_dragged_by_grid_steps_is_reshaped_by_its_pins_and_sides() {
+    for s in [[0, 1], [0, 2]] {
+        let mut e = engine(mini_model());
+        let (pos, spec) = play_box();
+        let (rep, _) = place_box(&mut e, pos, spec);
+        e.execute(&steps(rep, s)).expect("rep.move by steps");
+        let r = row(&e, rep);
+        let b = r.box_.expect("a box");
+        let (p, o) = (r.pos, b.outline.clone());
+        assert!(!on_grid(p + o[2]), "steps {s:?}: the lower side lies beside the grid");
+        let reshape = |outline: Vec<Pt2>, cps: Option<Vec<BoxCp>>| ReshapeBox {
+            rep,
+            outline,
+            cps,
+            centre: false,
+        };
+        // The rightmost lower pin moved to the side's free grid point, three steps from its left corner.
+        let mut cps = b.cps.clone();
+        let pin = (cps.iter_mut().filter(|c| c.dir == Dir4::Down))
+            .max_by_key(|c| c.pos.x)
+            .expect("a lower pin");
+        pin.pos.x = Nm(at(grid().snap(p.x) + 3) - p.x.0);
+        e.execute(&reshape(o.clone(), Some(cps)))
+            .unwrap_or_else(|err| panic!("steps {s:?}: a pin moved along the lower side: {err:?}"));
+        // One step beyond the side at `offset` from the place `from`, relative to it.
+        let beyond = |from: Nm, offset: Nm| Nm(at(grid().snap(Nm(from.0 + offset.0)) + 1) - from.0);
+        let x = beyond(p.x, o[1].x);
+        let wider = vec![o[0], Pt2::new(x, o[1].y), Pt2::new(x, o[2].y), o[3]];
+        e.execute(&reshape(wider.clone(), None))
+            .unwrap_or_else(|err| panic!("steps {s:?}: the right side dragged: {err:?}"));
+        let y = beyond(p.y, o[2].y);
+        let taller = vec![wider[0], wider[1], Pt2::new(x, y), Pt2::new(o[3].x, y)];
+        e.execute(&reshape(taller, None))
+            .unwrap_or_else(|err| panic!("steps {s:?}: the lower side dragged: {err:?}"));
     }
 }
 

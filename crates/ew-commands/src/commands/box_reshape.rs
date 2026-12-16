@@ -25,9 +25,12 @@ use ew_l10n::Text;
 /// and its connection points with `cps`, or re-projects them onto the new outline.
 ///
 /// - `outline` is relative to the representation's `pos` (under its orientation, as `box.black` stores it): at
-///   least three vertices, each on the page's connection grid in absolute terms (`pos + orient(v)`).
+///   least three vertices, each on the page's connection grid in absolute terms (`pos + orient(v)`), but for a
+///   coordinate that a vertex of the current outline has: a side kept keeps its number, also 1 nm beside the grid
+///   (a box moved by grid steps on the QET grid) or off it (a drifted box).
 /// - **With `cps`** the box's CPs are replaced: function CP indices distinct, each CP on the grid in absolute terms
-///   and on the outline (on an edge `v(i) v(i+1)`, the outline closed).
+///   by the same rule (a CP moved along a kept side keeps the side's coordinate; one the box has unchanged keeps its
+///   place) and on the outline (on an edge `v(i) v(i+1)`, the outline closed).
 /// - **Without `cps`** every CP is re-projected (doc 06 §8 item 13): it keeps the index of the edge it lay on
 ///   (the first edge containing it, in outline order; on a corner the edge it leaves by its direction) and its
 ///   direction. The CPs of one edge keep their order and
@@ -224,6 +227,28 @@ fn out_of_range<T>(tx: &TxBuilder<'_>) -> Result<T, CmdError> {
     tx.reject(text!("refusal-box-reshape-out-of-range"))
 }
 
+/// A corner or a pin that a reshape places (`p`, absolute, in range) stands on the grid, but for a coordinate that a
+/// corner of the box's old outline (`old_abs`) has: a side the reshape keeps keeps its number, as an untouched corner
+/// keeps its place, also 1 nm beside the grid's number where a move by grid steps on the QET grid set it (the box's
+/// place plus the side's offset, each rounded, docs/design/06a-drafting.md §2.1), or off the grid in a drifted box. So
+/// a side dragged moves its own coordinate only, and a pin moved along a side keeps the side's, as the Select tool
+/// sends them from the points the page holds. Else refused as [`require_on_grid`] refuses.
+fn require_side_or_grid(
+    tx: &TxBuilder<'_>,
+    page: Id<Page>,
+    grid: Grid,
+    old_abs: &[Pt2],
+    p: Pt2,
+    field: &str,
+) -> Result<(), CmdError> {
+    let x = on_grid(grid, p.x) || old_abs.iter().any(|o| o.x == p.x);
+    let y = on_grid(grid, p.y) || old_abs.iter().any(|o| o.y == p.y);
+    if x && y {
+        return Ok(());
+    }
+    require_on_grid(tx, page, p, field)
+}
+
 /// The representation's frame: its position and orientation on the page, and the page's grid.
 #[derive(Clone, Copy)]
 struct Frame {
@@ -286,7 +311,7 @@ impl Command for ReshapeBox {
         let mut notices: Vec<Text> = Vec::new();
         let cps: Vec<BoxCp> = match &self.cps {
             Some(cps) => {
-                self.check_given_cps(tx, &rep, &old, frame, &new_abs, cps)?;
+                self.check_given_cps(tx, &rep, &old, frame, (&new_abs, &old_abs), cps)?;
                 cps.clone()
             }
             None => {
@@ -329,8 +354,8 @@ impl Command for ReshapeBox {
 }
 
 impl ReshapeBox {
-    /// The new and the old outline in absolute page points; a vertex of the new outline that the old one does not
-    /// have stands on the grid.
+    /// The new and the old outline in absolute page points; a vertex of the new outline stands on the grid but for a
+    /// coordinate of the box's sides ([`require_side_or_grid`]).
     fn absolute_outlines(
         &self,
         tx: &TxBuilder<'_>,
@@ -338,17 +363,6 @@ impl ReshapeBox {
         old: &BoxSpec,
         frame: Frame,
     ) -> Result<(Vec<Pt2>, Vec<Pt2>), CmdError> {
-        let mut new_abs: Vec<Pt2> = Vec::with_capacity(self.outline.len());
-        for (i, v) in self.outline.iter().enumerate() {
-            let Ok(p) = frame.abs(*v) else {
-                return out_of_range(tx);
-            };
-            // A vertex of the old outline is untouched and keeps its place, also off the grid (a drifted box)
-            if !old.outline.contains(v) {
-                require_on_grid(tx, page, p, &format!("/outline/{i}"))?;
-            }
-            new_abs.push(p);
-        }
         let mut old_abs: Vec<Pt2> = Vec::with_capacity(old.outline.len());
         for v in &old.outline {
             let Ok(p) = frame.abs(*v) else {
@@ -356,19 +370,28 @@ impl ReshapeBox {
             };
             old_abs.push(p);
         }
+        let mut new_abs: Vec<Pt2> = Vec::with_capacity(self.outline.len());
+        for (i, v) in self.outline.iter().enumerate() {
+            let Ok(p) = frame.abs(*v) else {
+                return out_of_range(tx);
+            };
+            require_side_or_grid(tx, page, frame.grid, &old_abs, p, &format!("/outline/{i}"))?;
+            new_abs.push(p);
+        }
         Ok((new_abs, old_abs))
     }
 
-    /// With `cps`: each given CP has an index of its own, stands on the grid unless the box has it unchanged, lies on
-    /// the new outline, shares no point with an earlier one and stands on no corner unless kept; and a box of a part
-    /// takes no pin names.
+    /// With `cps`: each given CP has an index of its own, stands on the grid unless the box has it unchanged (but for a
+    /// coordinate of the box's sides, [`require_side_or_grid`]), lies on the new outline, shares no point with an
+    /// earlier one and stands on no corner unless kept; and a box of a part takes no pin names. `outlines` are the new
+    /// and the old outline in absolute page points.
     fn check_given_cps(
         &self,
         tx: &TxBuilder<'_>,
         rep: &Representation,
         old: &BoxSpec,
         frame: Frame,
-        new_abs: &[Pt2],
+        (new_abs, old_abs): (&[Pt2], &[Pt2]),
         cps: &[BoxCp],
     ) -> Result<(), CmdError> {
         let mut seen = BTreeSet::new();
@@ -385,10 +408,11 @@ impl ReshapeBox {
             };
             // A pin the box has is untouched and keeps its place, as an untouched vertex does: also 1 nm
             // beside the grid's number of its position (the box's place plus the pin's offset, each rounded,
-            // in a file of an earlier candidate). A pin that is new or moved stands on the grid.
+            // in a file of an earlier candidate). A pin that is new or moved stands on the grid, but for the
+            // coordinate of a side it stands on.
             let kept = old.cps.iter().any(|c| c.idx == cp.idx && c.pos == cp.pos);
             if !kept {
-                require_on_grid(tx, rep.page, p, &format!("/cps/{i}/pos"))?;
+                require_side_or_grid(tx, rep.page, frame.grid, old_abs, p, &format!("/cps/{i}/pos"))?;
             }
             if !edges(new_abs).any(|(_, a, b)| on_segment(p, a, b)) {
                 return Err(CmdError::invalid_params(

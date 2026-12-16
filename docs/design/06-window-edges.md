@@ -180,7 +180,9 @@ export start (FR-OUT-001).
     for the four sides, and the grip stops there (the texts stay as they were drawn: turned a quarter on the
     top and bottom sides, horizontal on the left and right). The representation's position follows the outline's top-left corner, so the box's texts keep their
     place relative to it. A CP never moves onto a corner; Centre the pins (the box's right-click, `box.reshape` with
-    `centre`) re-centres a box stored with one there.
+    `centre`) re-centres a box stored with one there. A side a drag keeps keeps its number: on the QET grid a box
+    moved by grid steps has its sides and pins 1 nm beside the grid's numbers, drawn on them (06a §2.1), and a side
+    dragged, or a pin moved along a side, moves its own coordinate only.
 14. **Large pastes.** Above 500 records `edit.paste` becomes `Cost::Bulk` and previews as a job (NFR-PERF-08,
     NFR-PERF-19). Autoconnect, routing, folio proposals and paste numbering break ties by ID, never by hash-map order
     or wall clock (NFR-REL-07).
