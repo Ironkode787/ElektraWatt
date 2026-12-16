@@ -344,7 +344,13 @@ replace-bracket-overlaps = Een eindsteun van { $p0 } overlapt { $p1 }.
 replace-past-end = { $p0 } komt voorbij het einde van { $p1 } te staan.
 replace-check-reports = De controle meldt dan { $p0 }.
 part-cabinet-keeps = { $p0 } blijft zoals hij is: een kast houdt de maten waarmee hij is ingesteld. Kast wijzigen… geeft hem wat zijn artikel nu geeft.
-part-cabinet-outline = De omtrek van { $p0 } en wat daaraan wordt gemeten (de ruimte tot de deur, de plaats van de montageplaat in de montagelijst) volgen zijn artikel; de montageplaat, deuren en wanden houden de maten waarmee ze zijn ingesteld. Kast wijzigen… geeft ze wat zijn artikel nu geeft.
+enclosure-part-door-kept = { $count ->
+        [one] { $door } houdt zijn maat en plaats: de nieuwe kast heeft 1 deur.
+       *[many] { $door } houdt zijn maat en plaats: de nieuwe kast heeft { $n } deuren.
+    }
+cabinet-size-not-known = Niet bekend
+cabinet-part-differs = Zijn artikel geeft nu andere maten: Kast wijzigen… geeft hem die.
+cabinet-change = Kast wijzigen…
 replace-ways-stale = { $count ->
         [one] De loop van 1 draad klopt niet meer waar iets verschuift: Routeren geeft een nieuwe.
        *[many] De lopen van { $n } draden kloppen niet meer waar iets verschuift: Routeren geeft nieuwe.
@@ -804,6 +810,7 @@ via-gland-none-seals = geen wartel van de voorraad dicht { $p0 } mm af
 via-gland-hole-on-page = op pagina { $p0 }
 via-gland-hole-placed = geplaatst
 via-gland-hole-not-placed = niet geplaatst
+via-cabinet-set = zoals ingesteld
 gland-why-no-diameter = { $p0 } heeft geen wartel: zijn kabelartikel geeft geen buitendiameter. Geef het artikel er een in Artikelen (Artikel bewerken…).
 gland-why-none-seals = { $p0 } heeft geen wartel: geen wartel van de werkvoorraad dicht zijn buitendiameter van { $p1 } mm af. Kies er een in zijn rij Wartel, of voeg een wartel aan de voorraad toe.
 gland-why-inside = { $p0 } blijft binnen { $p1 }: er is geen wartel nodig.
@@ -1454,6 +1461,7 @@ field-device-derived-plc = PLC
 field-device-derived-variant = Variant
 field-device-derived-gland = Wartel
 field-device-derived-gland-hole = Wartelgat
+field-device-derived-cabinet = Kast
 field-function-derived-supply-place = Komt van
 field-function-derived-supply-device = Apparaat of klemmenstrook daar
 field-placement-derived-holes-item = Gat

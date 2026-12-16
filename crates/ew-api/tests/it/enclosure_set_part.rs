@@ -17,7 +17,8 @@ use ew_ids::{Id, Uuid};
 use ew_schema::{Carrier, CarrierRef, Enclosure, MountingSurface, Placement, SurfaceFeature};
 use serde_json::json;
 
-/// A part of the project's own of kind `kind` with the fields `fields`, and `doors` doors hinged left.
+/// A part of the project's own of kind `kind` with the fields `fields`, and `doors` doors hinged left, the last of
+/// several on the right.
 fn own_part(s: &mut Session, kind: &str, fields: &[(&str, String)], doors: usize) -> Uuid {
     let mut d = s.new_part_draft().expect("a new part");
     d.to_library = false;
@@ -29,7 +30,8 @@ fn own_part(s: &mut Session, kind: &str, fields: &[(&str, String)], doors: usize
     }
     for i in 0..doors {
         assert!(d.add_table_row("sections.enclosure.doors"));
-        s.set_draft_field(&mut d, &format!("sections.enclosure.doors[{i}].hinge"), "left")
+        let hinge = if doors > 1 && i + 1 == doors { "right" } else { "left" };
+        s.set_draft_field(&mut d, &format!("sections.enclosure.doors[{i}].hinge"), hinge)
             .expect("hinge");
     }
     let number = fields
@@ -48,11 +50,17 @@ fn own_part(s: &mut Session, kind: &str, fields: &[(&str, String)], doors: usize
 }
 
 /// A cabinet of `w` × `h` × `d` mm with one door and its plate of `pw` × `ph` mm, numbered `number`.
-pub(crate) fn cabinet(
+pub(crate) fn cabinet(s: &mut Session, number: &str, size: (i128, i128, i128), plate: (i128, i128)) -> Uuid {
+    cabinet_with_doors(s, number, size, plate, 1)
+}
+
+/// [`cabinet`] with `doors` doors (the last of several hinged right), the width shared between them.
+pub(crate) fn cabinet_with_doors(
     s: &mut Session,
     number: &str,
     (w, h, d): (i128, i128, i128),
     (pw, ph): (i128, i128),
+    doors: usize,
 ) -> Uuid {
     let plate = format!("{number}-MP");
     own_part(
@@ -75,7 +83,7 @@ pub(crate) fn cabinet(
             ("sections.enclosure.depth", d.to_string()),
             ("sections.enclosure.plate", plate),
         ],
-        1,
+        doors,
     )
 }
 

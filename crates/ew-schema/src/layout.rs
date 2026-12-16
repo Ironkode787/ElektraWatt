@@ -11,7 +11,8 @@
 //! other member doc 03 §16 names stays verbatim in `extra` (`install`, `thermal`, `policy`, `install_type`, `doors`,
 //! `max_depth`, `segment`, `variant`), as do the carrier kinds `busbar` and `surface`, and the `placement` variant
 //! of [`CarrierRef`] (each an `Unknown` variant, kept as read). The members and kinds added since (the six faces of a
-//! cabinet, a door's hinge, a surface's datum and edge margin, the hole choices, the surface feature) are additive:
+//! cabinet, a door's hinge, a surface's datum and edge margin, the hole choices, the surface feature, an enclosure's
+//! own section) are additive:
 //! an older build keeps them in `extra` or as `Unknown`, and writes them back.
 //!
 //! Geometry is integer nanometres in the frame of the mounting surface: `u` to the right, `v` up, `w` out of the
@@ -41,7 +42,7 @@ use crate::library::MountKind;
 use crate::proxy::{IdentS, MlTextS, NmS, Pose3S, SurfacePt2S, UuidS};
 use crate::track::open_enum;
 use crate::value::PartRef;
-use crate::{Device, Function, StructureNode};
+use crate::{Device, EnclosureSection, Function, StructureNode};
 
 // ---------------------------------------------------------------------------------------------------------
 // Layout space and enclosure
@@ -91,6 +92,11 @@ pub struct Enclosure {
     /// The pose in the space: origin at the bottom-left-rear outside corner, x right, y up, z towards the door.
     #[schemars(with = "Pose3S")]
     pub pose: Pose3,
+    /// The cabinet's own size (doc 12 §2.8): its part's enclosure section as the cabinet was set with it, without
+    /// `plate` (the plate surface's device holds that); written when the cabinet is set and only then. Absent: not
+    /// known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub section: Option<EnclosureSection>,
     /// Unknown members (`install_type`, `doors`) and plugin keys.
     #[serde(flatten, deserialize_with = "de_extra")]
     pub extra: Extra,

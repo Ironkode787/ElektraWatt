@@ -191,6 +191,8 @@ fn emit_enclosures(cx: &mut Cx<'_>, table: Option<&Table>, keys: &mut LayoutKeys
             space: space_id,
             device: device_id,
             pose: Pose3::IDENTITY,
+            // The project takes its part's section when it is read (a step on open).
+            section: None,
             extra: Default::default(),
         }));
         let t = frame.first().copied().unwrap_or(Pt2::ORIGIN);

@@ -14,12 +14,15 @@
 //! - the project settings hold no `wire_default`, which no version wrote;
 //! - an accessory part copy that says no accessory kind takes the kind its library item says, where a library the
 //!   program holds has that item (doc 07 §2.5): a copy saved before the member existed. Its hash follows its item, as
-//!   after a migration; nothing else of it changes, and every reader then reads the copy's own member.
+//!   after a migration; nothing else of it changes, and every reader then reads the copy's own member;
+//! - an enclosure without its own section (`Enclosure.section`, doc 12 §2.8) takes that of its device's first part use
+//!   whose part copy has one, as the project holds the copy, without the plate: the size it was drawn with, which every
+//!   reader then reads from the enclosure; where no part of its device has one, it stays without (not known).
 //!
 //! Each step is a batch of its own, judged as the file was when it loaded ([`Model::apply_history`]: the structural
-//! invariants of a loaded file, which it passed): a step changes numbers, a placement's number and members nothing
-//! else reads, so no step is refused, and one that were would leave the others standing. After the steps every device
-//! holds EW-INV-027, which the edit path then judges.
+//! invariants of a loaded file, which it passed): a step changes numbers, a placement's number, an enclosure's own
+//! section and members nothing else reads, none of which an invariant judges, so no step is refused, and one that were
+//! would leave the others standing. After the steps every device holds EW-INV-027, which the edit path then judges.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -28,7 +31,8 @@ use ew_derive::Q;
 use ew_ids::{Id, Uuid};
 use ew_model::{AnyKey, AnyRow, Model, Op};
 use ew_schema::{
-    AccessoryKind, Device, LibCopy, LibDocument, Part, PartKind, Placement, ReportBlock, Sha256,
+    AccessoryKind, Device, Enclosure, LibCopy, LibDocument, Part, PartKind, Placement, ReportBlock,
+    Sha256,
 };
 
 use super::part_numbers::numbered_uses;
@@ -48,11 +52,12 @@ pub fn steps_on_open(
 ) -> (Model, Vec<AnyKey>) {
     let (mut model, mut keys) = super::number_on_open(model);
     let accessory_kinds = |q: &Q| accessory_kind_ops(q, item_kind);
-    let steps: [&Step; 4] = [
+    let steps: [&Step; 5] = [
         &part_use_ops,
         &legend_list_ops,
         &wire_default_ops,
         &accessory_kinds,
+        &enclosure_section_ops,
     ];
     for step in steps {
         let ops = step(&Q::new(&model));
@@ -103,6 +108,27 @@ fn accessory_kind_ops(q: &Q, item_kind: &dyn Fn(Uuid, Uuid) -> Option<AccessoryK
             AnyRow::of(LibCopy::<Part>::clone(copy)),
             AnyRow::of(after),
         ));
+    }
+    ops
+}
+
+/// The ops that give each enclosure without its own section that of its device's first part use whose copy has one,
+/// without the plate ([`ew_derive::layout::own_section`]); none where no part of its device has one.
+fn enclosure_section_ops(q: &Q) -> Vec<Op> {
+    let copies = q.table::<LibCopy<Part>>();
+    let mut ops = Vec::new();
+    for (_, e) in q.table::<Enclosure>().iter() {
+        if e.section.is_some() {
+            continue;
+        }
+        let section = (q.devices().get(e.device).into_iter())
+            .flat_map(|d| d.parts.iter())
+            .find_map(|u| copies.get(u.part.copy)?.item.sections.enclosure.clone());
+        if let Some(section) = section {
+            let mut after = Enclosure::clone(e);
+            after.section = Some(ew_derive::layout::own_section(&section));
+            ops.push(Op::update(AnyRow::of(Enclosure::clone(e)), AnyRow::of(after)));
+        }
     }
     ops
 }

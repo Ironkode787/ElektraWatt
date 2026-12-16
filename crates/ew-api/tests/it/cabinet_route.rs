@@ -680,13 +680,18 @@ fn ew_lay_006_reports_what_the_closed_door_meets() {
         .expect("an enclosure section")
         .usable_depth = Some(ew_units::Nm::from_mm(100));
     lib.push(LibDocument::Part(own.clone()));
+    // The cabinet set with it: its own size is taken from it on open, as a project without one takes it.
     for r in &mut records {
-        if let Record::Device(d) = r {
-            for u in &mut d.parts {
-                if u.part.copy == enc.id {
-                    u.part.copy = own.id;
+        match r {
+            Record::Device(d) => {
+                for u in &mut d.parts {
+                    if u.part.copy == enc.id {
+                        u.part.copy = own.id;
+                    }
                 }
             }
+            Record::Enclosure(e) => e.section = None,
+            _ => {}
         }
     }
     // The same project writing a decimal comma: the finding's lengths take its mark.

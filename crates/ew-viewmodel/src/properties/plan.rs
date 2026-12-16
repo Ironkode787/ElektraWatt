@@ -287,8 +287,9 @@ pub static DEVICE: Face = Face {
         Line::key(At::Only("device/parts")).or_says(key!("props-part-row-empty")),
         Line::key(At::Row("device/derived.variant")),
         Line::key(At::Row("device/derived.structure.location")),
-        // By nature: a bus device's PLC, a fluid source's medium, any other fluid device's ports, a valve's
-        // solenoids and its position, a valve terminal's positions.
+        // By nature: a cabinet's own size, a bus device's PLC, a fluid source's medium, any other fluid device's
+        // ports, a valve's solenoids and its position, a valve terminal's positions.
+        Line::key(At::Row("device/derived.cabinet")),
         Line::key(At::Row("device/derived.plc")),
         Line::key(At::Row("device/derived.medium")),
         Line::key(At::Row("device/derived.port")),

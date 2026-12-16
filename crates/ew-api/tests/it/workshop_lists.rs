@@ -811,16 +811,22 @@ fn the_plate_the_duct_and_what_mounts_on_another_device_have_their_place() {
     );
 }
 
-/// The plate's sides are measured from the enclosure's corner only where the enclosure's part gives its size (doc 13
-/// §6.1): measured from the bottom-right corner, the sample's plate stands at X 40–560, Y 40–760; its enclosure part
-/// without a width and a height (as a part of one's own may come) leaves the plate's place unsaid, where it printed the
-/// offsets from the left edge as if they were measured from the right.
+/// The plate's sides are measured from the enclosure's corner only where the cabinet's own size is known (doc 13 §6.1):
+/// measured from the bottom-right corner, the sample's plate stands at X 40–560, Y 40–760; its cabinet set with an
+/// enclosure part without a width and a height (as a part of one's own may come) leaves the plate's place unsaid, where
+/// it printed the offsets from the left edge as if they were measured from the right.
 #[test]
 fn the_plate_has_no_place_in_an_enclosure_of_no_known_size() {
     use ew_schema::{LibDocument, Sha256};
     let plate = |lib: Vec<LibDocument>| {
-        let (mut project, records, _) = common::sample_records();
+        let (mut project, mut records, _) = common::sample_records();
         project.settings.workshop.datum = Some(ew_schema::Corner::BottomRight);
+        // The cabinet set with its part as `lib` holds it: its own size is taken from it on open.
+        for r in &mut records {
+            if let ew_schema::Record::Enclosure(e) = r {
+                e.section = None;
+            }
+        }
         let s = common::session_of(project, records, lib);
         lines(&s, "assembly_list")
             .into_iter()

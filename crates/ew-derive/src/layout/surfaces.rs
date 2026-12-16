@@ -3,8 +3,9 @@
 
 //! The surfaces of a cabinet (doc 12 §2.8): the mounting plate and the six faces, each seen from the side it is
 //! worked from, with its sheet, its frame in the enclosure, a door's hinge, the edge margin and the datum its holes
-//! are measured from. A face the enclosure part offers is a surface before it has a record: `surfaces` lists it with
-//! its size from the part, and `layout.surface.add` makes its record from [`surface_frame`].
+//! are measured from. A face the cabinet offers is a surface before it has a record: `surfaces` lists it with its size
+//! from the cabinet's own section ([`enclosure_section`]), and `layout.surface.add` makes its record from
+//! [`surface_frame`].
 //!
 //! | Face | Kind | Sheet | `u`, `v` in the enclosure | Frame |
 //! |---|---|---|---|---|
@@ -37,8 +38,8 @@ pub struct Face {
     pub door: Option<usize>,
     /// How many doors the enclosure has: what a door's words depend on ("Door", "Left door", "Door 3").
     pub doors: usize,
-    /// The sheet's width and height (`u` × `v`): the record's when made, else the part's; `None` when the part does
-    /// not give it.
+    /// The sheet's width and height (`u` × `v`): the record's when made, else the cabinet's section's; `None` when that
+    /// does not give it.
     pub size: Option<(Nm, Nm)>,
     /// A door's hinge.
     pub hinge: Option<Hinge>,
@@ -50,15 +51,20 @@ pub struct Face {
     pub page: Option<Id<Page>>,
 }
 
-/// The enclosure section of an enclosure's device: its first part use whose part carries one.
+/// The cabinet's own size (doc 12 §2.8): the section the enclosure was set with (`Enclosure.section`), never its part's
+/// as it is now; `None` where it is not known (no outline, a face's size to be typed, the door room not judged).
 pub fn enclosure_section(q: &Q, enclosure: Id<Enclosure>) -> Option<EnclosureSection> {
-    let device = q.table::<Enclosure>().get(enclosure)?.device;
-    let copies = q.table::<LibCopy<Part>>();
-    q.devices()
-        .get(device)?
-        .parts
-        .iter()
-        .find_map(|u| copies.get(u.part.copy)?.item.sections.enclosure.clone())
+    q.table::<Enclosure>().get(enclosure)?.section.clone()
+}
+
+/// The section an enclosure takes from its part's enclosure section `part` (doc 12 §2.8): all of it but `plate`, which
+/// the plate surface's device holds. What `layout.enclosure.create`, `.create_from_part`, `.set_part` and the step on
+/// open write, and what the cabinet's Properties compare with.
+pub fn own_section(part: &EnclosureSection) -> EnclosureSection {
+    EnclosureSection {
+        plate: None,
+        ..part.clone()
+    }
 }
 
 /// How many doors an enclosure section offers: its `doors`, one when it lists none.
@@ -92,7 +98,7 @@ fn door_span(section: &EnclosureSection, i: usize) -> Option<(Nm, Nm)> {
 }
 
 /// Door `i`'s left edge in the enclosure (`x`), where its record's frame stands ([`surface_frame`]); zero where the part
-/// gives no width. A door record is door `i` when its frame stands there.
+/// gives no width. Which door a record is: [`door_places`].
 pub fn door_left(section: &EnclosureSection, i: usize) -> Nm {
     door_span(section, i).map_or(Nm::ZERO, |(l, _)| l)
 }
@@ -162,23 +168,56 @@ pub fn sheet_size(s: &MountingSurface) -> Option<(Nm, Nm)> {
     Some((w, h))
 }
 
-/// The door records of an enclosure, left to right (by the frame's `x`, then ID): the i-th is door i.
-fn door_records(q: &Q, enclosure: Id<Enclosure>) -> Vec<Id<MountingSurface>> {
-    let mut doors: Vec<(Nm, Id<MountingSurface>)> = q
+/// Which door of the cabinet's section `section` each door record is (doc 12 §2.8), the records given by their frame's
+/// `x` and their ID: left to right (by `x`, then ID), each takes the door not taken yet whose left edge ([`door_left`])
+/// is nearest its `x`, the one more to the left of two as near; a record left over takes none and is placed after the
+/// doors, in that order. Each record with its place, by place. What `surfaces`, `door_index`, `layout.surface.add` and
+/// `layout.enclosure.set_part` read.
+pub fn door_places<T: Copy + Ord>(section: &EnclosureSection, records: &[(Nm, T)]) -> Vec<(usize, T)> {
+    let mut records = records.to_vec();
+    records.sort();
+    let doors = door_count(section);
+    let mut taken = vec![false; doors];
+    let mut out: Vec<(usize, T)> = Vec::with_capacity(records.len());
+    let mut over = doors;
+    for (x, id) in records {
+        let near = (0..doors)
+            .filter(|i| !taken[*i])
+            .min_by_key(|i| ((i128::from(door_left(section, *i).0) - i128::from(x.0)).abs(), *i));
+        let place = match near {
+            Some(i) => {
+                taken[i] = true;
+                i
+            }
+            None => {
+                over += 1;
+                over - 1
+            }
+        };
+        out.push((place, id));
+    }
+    out.sort();
+    out
+}
+
+/// The door records of an enclosure with their places ([`door_places`] by the cabinet's own section), by place.
+fn door_records(q: &Q, enclosure: Id<Enclosure>) -> Vec<(usize, Id<MountingSurface>)> {
+    let doors: Vec<(Nm, Id<MountingSurface>)> = q
         .table::<MountingSurface>()
         .iter()
         .filter(|(_, s)| s.enclosure == enclosure && s.kind == SurfaceKind::Door)
         .map(|(id, s)| (s.frame.t[0], id))
         .collect();
-    doors.sort();
-    doors.into_iter().map(|(_, id)| id).collect()
+    door_places(&enclosure_section(q, enclosure).unwrap_or_default(), &doors)
 }
 
-/// A door record's place among its enclosure's doors; `None` for any other surface.
+/// A door record's place among its enclosure's doors ([`door_places`]); `None` for any other surface.
 pub fn door_index(q: &Q, surface: Id<MountingSurface>) -> Option<usize> {
     let s = q.table::<MountingSurface>().get(surface)?;
     (s.kind == SurfaceKind::Door).then_some(())?;
-    door_records(q, s.enclosure).iter().position(|d| *d == surface)
+    door_records(q, s.enclosure)
+        .into_iter()
+        .find_map(|(i, d)| (d == surface).then_some(i))
 }
 
 /// The first page, in drawn page order, that shows `surface`.
@@ -209,7 +248,8 @@ pub fn face_of(q: &Q, surface: Id<MountingSurface>) -> Option<Face> {
 
 /// `surfaces(enclosure)`: the plate, each door left to right, the left and the right side, the top and the bottom
 /// (doc 12 §2.8). A face with a record is the record's (its size, hinge and margin as stored); one without is the
-/// part's, offered to be made. A surface record of a kind of a newer format is not listed.
+/// cabinet's own section's ([`enclosure_section`]), offered to be made; a door record that takes no door of it comes
+/// after the doors ([`door_places`]). A surface record of a kind of a newer format is not listed.
 pub fn surfaces(q: &Q, enclosure: Id<Enclosure>) -> Vec<Face> {
     let section = enclosure_section(q, enclosure).unwrap_or_default();
     let records: Vec<(Id<MountingSurface>, SurfaceKind)> = {
@@ -244,7 +284,8 @@ pub fn surfaces(q: &Q, enclosure: Id<Enclosure>) -> Vec<Face> {
     let mut out = Vec::new();
     out.extend(made(&SurfaceKind::Plate).and_then(|id| face(SurfaceKind::Plate, Some(id), None)));
     for i in 0..n {
-        out.extend(face(SurfaceKind::Door, doors.get(i).copied(), Some(i)));
+        let record = doors.iter().find_map(|(at, id)| (*at == i).then_some(*id));
+        out.extend(face(SurfaceKind::Door, record, Some(i)));
     }
     for kind in [
         SurfaceKind::Left,

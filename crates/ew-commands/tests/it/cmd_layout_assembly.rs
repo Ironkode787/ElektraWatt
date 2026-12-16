@@ -1316,12 +1316,13 @@ fn a_surface_is_made_from_the_part_and_refused_in_words() {
     );
     assert_eq!(
         reason(f.e.execute(&face(f.enclosure, FaceParam::Door, Some(1)))),
-        "the part of -UC1 lists 1 door(s); choose one of them"
+        "-UC1 has 1 door(s); choose one of them"
     );
     let mut flat = fx_with(&Spec { depth: false, ..FULL });
     assert_eq!(
         reason(flat.e.execute(&face(flat.enclosure, FaceParam::Bottom, None))),
-        "the part of -UC1 gives no size for its Bottom: type its width and height"
+        "-UC1 was set without a size for its Bottom: type its width and height, or give its part the size and Change \
+         its cabinet\u{2026}"
     );
     // The refusal comes from the part's missing depth, where the window's Edit part… opens it (doc 07 §5.7).
     let refused = flat

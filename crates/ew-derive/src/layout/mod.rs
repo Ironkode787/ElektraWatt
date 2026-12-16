@@ -119,8 +119,9 @@ pub use snap::{
     end_gap, free_length, min_gap, next_fit, resolve, runs, start_gap,
 };
 pub use surfaces::{
-    Face, behind_door, door_count, door_hinge, door_index, door_left, enclosure_section, face_of, face_size,
-    from_datum, sheet_size, surface_datum, surface_frame, surface_page, surfaces, to_enclosure,
+    Face, behind_door, door_count, door_hinge, door_index, door_left, door_places, enclosure_section,
+    face_of, face_size, from_datum, own_section, sheet_size, surface_datum, surface_frame, surface_page,
+    surfaces, to_enclosure,
 };
 pub use template::{
     Paper, TEMPLATE_BAND, TEMPLATE_CROSS, TEMPLATE_MARGIN, TEMPLATE_OVERLAP, TEMPLATE_PAST, TemplateSheets,

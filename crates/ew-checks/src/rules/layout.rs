@@ -865,17 +865,17 @@ fn in_front(q: &Q, surface: Id<MountingSurface>, r: Rect) -> Option<Rect> {
 /// What stands on the plate and what it takes out of it: its targets, its name, its surface, its footprint, its take.
 type OnPlate = (Vec<Target>, Named, Id<MountingSurface>, Rect, ew_units::Nm);
 
-/// What the closed-door check judged of one cabinet with a door (doc 12 §7): whether its part gives the room between
-/// the plate and the closed door, the devices it could not judge for want of a depth (of the plate and of its doors, in
-/// placement order), the part datum the first of what it could not judge lacks, and how many collisions it found. The
-/// check's findings and the door's page read the one judgement ([`door_verdicts`]).
+/// What the closed-door check judged of one cabinet with a door (doc 12 §7): whether its own section gives the room
+/// between the plate and the closed door, the devices it could not judge for want of a depth (of the plate and of its
+/// doors, in placement order), the part datum the first of what it could not judge lacks, and how many collisions it
+/// found. The check's findings and the door's page read the one judgement ([`door_verdicts`]).
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct DoorVerdict {
     /// The cabinet's enclosure.
     pub enclosure: Id<Enclosure>,
     /// Its doors.
     pub doors: Vec<Id<MountingSurface>>,
-    /// Whether its part gives the room between the plate and the closed door: without it nothing is judged.
+    /// Whether its own section gives the room between the plate and the closed door: without it nothing is judged.
     pub room: bool,
     /// The devices not judged: they have no depth.
     pub unjudged: Vec<Id<Device>>,
@@ -908,7 +908,7 @@ fn door_lack(q: &Q, part: Option<&PartRef>) -> Option<PartLack> {
     PartLack::of(part.copy, &copy.item, PartFeature::DoorReach)
 }
 
-/// EW-LAY-006, the closed door (doc 12 §7): per cabinet whose enclosure part gives the room between the plate and the
+/// EW-LAY-006, the closed door (doc 12 §7): per cabinet whose own section gives the room between the plate and the
 /// closed door (`usable_depth`), a device or a duct of the plate that takes more than that room (`door_reach`: a
 /// device its rail's height, its depth and its front clearance, `reach`; a duct its height), and a device or a duct of
 /// the plate and a device of a door whose footprints overlap seen from the front and which together take more than

@@ -38,13 +38,14 @@ impl FaceParam {
     }
 }
 
-/// `layout.surface.add` (`AddSurface`, doc 12 §3.7): makes one face of an enclosure from its part (doc 12 §2.8): its
-/// frame, its sheet (the part's size, or `width` and `height` where given), a door's hinge and the edge margin. A door
-/// is the `door`-th of the part's doors from the left (default the first).
+/// `layout.surface.add` (`AddSurface`, doc 12 §3.7): makes one face of an enclosure from the cabinet's own section
+/// (doc 12 §2.8, `Enclosure.section`): its frame, its sheet (the section's size, or `width` and `height` where given), a
+/// door's hinge and the edge margin. A door is the `door`-th of the cabinet's doors from the left (default the first);
+/// a door record is the door it takes ([`ew_derive::layout::door_places`]).
 ///
-/// Rejected in words: the plate (it is made with the enclosure); a face the enclosure has already; a door the part
-/// does not list; a face whose size the part does not give and the act does not give either; a width or height of
-/// zero or less. Interactive. Outcome: the new surface.
+/// Rejected in words: the plate (it is made with the enclosure); a face the enclosure has already; a door the cabinet
+/// does not have; a face whose size the cabinet was not set with and the act does not give either; a width or height
+/// of zero or less. Interactive. Outcome: the new surface.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct AddSurface {
@@ -53,14 +54,14 @@ pub struct AddSurface {
     pub enclosure: Id<Enclosure>,
     /// The face.
     pub kind: FaceParam,
-    /// A door's place among the part's doors, from the left (0 …); default the first.
+    /// A door's place among the cabinet's doors, from the left (0 …); default the first.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub door: Option<u16>,
-    /// The sheet's width; default the part's.
+    /// The sheet's width; default the cabinet's section's.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(with = "Option<NmS>")]
     pub width: Option<Nm>,
-    /// The sheet's height; default the part's.
+    /// The sheet's height; default the cabinet's section's.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(with = "Option<NmS>")]
     pub height: Option<Nm>,
@@ -86,7 +87,7 @@ impl Command for AddSurface {
         if kind == SurfaceKind::Plate {
             return tx.reject(text!("refusal-layout-surface-plate", tag));
         }
-        let section = enclosure_section_of(tx, &enclosure).unwrap_or_default();
+        let section = enclosure.section.clone().unwrap_or_default();
         let doors = ew_derive::layout::door_count(&section);
         let door = (kind == SurfaceKind::Door).then(|| usize::from(self.door.unwrap_or(0)));
         if door.is_some_and(|i| i >= doors) {
@@ -98,14 +99,18 @@ impl Command for AddSurface {
             .filter(|s| s.enclosure == self.enclosure && s.kind == kind)
             .map(|s| (*s).clone())
             .collect();
-        // One record per face; of the doors, one per door the part lists: door `i` is the record whose frame stands at
-        // its left edge, and no more door records than the part lists doors.
+        // One record per face; of the doors, one per door of the cabinet: door `i` is the record that takes it.
         let made: Vec<MountingSurface> = match door {
-            Some(i) if made.len() < doors => {
-                let left = ew_derive::layout::door_left(&section, i);
-                made.into_iter().filter(|s| s.frame.t[0] == left).collect()
+            Some(i) => {
+                let records: Vec<(Nm, Id<MountingSurface>)> =
+                    made.iter().map(|s| (s.frame.t[0], s.id)).collect();
+                let taken: Vec<Id<MountingSurface>> = ew_derive::layout::door_places(&section, &records)
+                    .into_iter()
+                    .filter_map(|(at, id)| (at == i).then_some(id))
+                    .collect();
+                made.into_iter().filter(|s| taken.contains(&s.id)).collect()
             }
-            _ => made,
+            None => made,
         };
         if !made.is_empty() {
             let word = ew_derive::text::surface_of(tag.clone(), &kind, door, doors);
@@ -129,7 +134,7 @@ impl Command for AddSurface {
             }
         }
         let part_size = ew_derive::layout::face_size(&section, &kind, door);
-        // A face whose size the cabinet's part does not give: Edit part… opens the part at the size it lacks.
+        // A face whose size the cabinet was not set with: Edit part… opens its part at the size it lacks.
         let no_size = |tx: &TxBuilder<'_>| {
             let word = ew_derive::text::surface_word(&kind, door, doors);
             let lack = tx.get::<Device>(enclosure.device).and_then(|d| {

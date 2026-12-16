@@ -155,16 +155,6 @@ impl Parts {
     };
 }
 
-/// The first part copy among a device's part uses that `f` finds something in.
-fn part_section<T>(q: &Q, device: Id<Device>, f: impl Fn(&Part) -> Option<T>) -> Option<T> {
-    let device = q.devices().get(device)?.clone();
-    let parts = q.table::<LibCopy<Part>>();
-    device
-        .parts
-        .iter()
-        .find_map(|u| parts.get(u.part.copy).and_then(|c| f(&c.item)))
-}
-
 /// The bounds of a polygon.
 fn bounds(pts: &[Pt2]) -> Option<Rect> {
     let mut it = pts.iter();
@@ -172,8 +162,8 @@ fn bounds(pts: &[Pt2]) -> Option<Rect> {
     Some(it.fold(first, |r, p| r.union(Rect::from_point(*p))))
 }
 
-/// The surface's outlines (doc 12 §5.2). The plate's page: the enclosure's outer rectangle (its part's enclosure
-/// section, placed by the plate frame), the plate (the usable polygon's bounds, its own size) and the usable polygon. Any other surface's page: its sheet, its edge margin, a door's hinge and the caption
+/// The surface's outlines (doc 12 §5.2). The plate's page: the enclosure's outer rectangle (the cabinet's own section,
+/// placed by the plate frame), the plate (the usable polygon's bounds, its own size) and the usable polygon. Any other surface's page: its sheet, its edge margin, a door's hinge and the caption
 /// in the project's language (a plate is always seen from the front: its page has none). Both: the datum mark at the
 /// corner the holes are measured from.
 fn surface_outline(q: &Q, s: &MountingSurface) -> SurfaceOutline {
@@ -231,10 +221,8 @@ fn surface_outline(q: &Q, s: &MountingSurface) -> SurfaceOutline {
         };
     }
     let enclosure = q.table::<Enclosure>().get(s.enclosure).cloned().and_then(|e| {
-        let (w, h) = part_section(q, e.device, |p| {
-            let sec = p.sections.enclosure.as_ref()?;
-            Some((sec.width?, sec.height?))
-        })?;
+        let sec = ew_derive::layout::enclosure_section(q, e.id)?;
+        let (w, h) = (sec.width?, sec.height?);
         // MVP frames carry no turn: the enclosure's corner lies at minus the frame's offset.
         let [tx, ty, _] = s.frame.t;
         let a = Pt2::new(Nm(0i64.checked_sub(tx.0)?), Nm(0i64.checked_sub(ty.0)?));

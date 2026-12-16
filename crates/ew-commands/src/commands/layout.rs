@@ -719,7 +719,8 @@ fn plate_copy_id(section: &EnclosureSection) -> Option<Id<Part>> {
 }
 
 /// The enclosure of `device` in `space` and its plate surface, as `layout.enclosure.create` makes them (shared with
-/// `layout.enclosure.create_from_part`): the plate part from the section, its size from its mounting-plate
+/// `layout.enclosure.create_from_part`): the enclosure set with the part's `section` as its own (without the plate,
+/// [`ew_derive::layout::own_section`]), the plate part from the section, its size from its mounting-plate
 /// section, else its `mech`; the surface's device the first child of `device` (in ID order) that uses the plate part;
 /// the frame centring the plate in the enclosure ([`plate_frame`]).
 fn insert_enclosure(
@@ -751,6 +752,7 @@ fn insert_enclosure(
         space,
         device,
         pose,
+        section: Some(ew_derive::layout::own_section(section)),
         extra: Extra::new(),
     })?;
     let surface: Id<MountingSurface> = tx.mint();
@@ -2117,11 +2119,13 @@ fn enclosure_device(
 /// it) are embedded first. Then the enclosure's device takes the part (its part uses become one piece of it); where the
 /// new part names a plate, the plate device (the child of the enclosure's device that the plate surface names, else a
 /// new child `U1` as `layout.enclosure.create_from_part` makes it) takes that plate; a part that names no plate leaves
-/// the plate there is. Every surface the layout holds of the enclosure takes the new part's size: the plate surface its
-/// frame and usable area as the plate centred in the cabinet ([`plate_frame`]), a door, a side, the top and the bottom
-/// their frames as `layout.surface.add` makes them, a door matched by its place among the doors (one the new part
-/// does not list keeps its frame). What stands on a surface keeps its place measured from the surface's datum
-/// corner: from a corner at the top or the right its poses are moved by the change of the sheet's size.
+/// the plate there is. The enclosure takes the new part's section as its own (doc 12 §2.8, without the plate), and
+/// every surface the layout holds of it takes the new part's size: the plate surface its frame and usable area as the
+/// plate centred in the cabinet ([`plate_frame`]), a door, a side, the top and the bottom their frames as
+/// `layout.surface.add` makes them, a door record as the door of the cabinet's own section before that it is
+/// ([`ew_derive::layout::door_places`]; one whose door the new part does not list keeps its frame). What stands on a
+/// surface keeps its place measured from the surface's datum corner: from a corner at the top or the right its poses
+/// are moved by the change of the sheet's size.
 ///
 /// Rejected: an enclosure that does not exist (`/enclosure`); a part copy the project does not hold after the embed
 /// (`/part`); a part without an enclosure section (with what it lacks); a plate part the project does not hold.
@@ -2180,7 +2184,8 @@ impl Command for SetEnclosurePart {
         if plate.is_some_and(|p| !tx.exists::<LibCopy<Part>>(p)) {
             return tx.reject(text!("refusal-layout-plate-part-missing"));
         }
-        let before = enclosure_section_of(tx, &enclosure).unwrap_or_default();
+        // The cabinet's own section before (doc 12 §2.8): which door each door record is, and what it changes from.
+        let before = enclosure.section.clone().unwrap_or_default();
         let device = enclosure.device;
         let part = self.part;
         tx.update::<Device>(device, |d| d.parts = vec![one_of(part)])?;
@@ -2227,7 +2232,14 @@ impl Command for SetEnclosurePart {
                     Some(s) if s.width.is_some() && s.height.is_some() => (s.width, s.height),
                     _ => c.item.mech.as_ref().map_or((None, None), |m| (m.width, m.height)),
                 });
-        let doors_before = ew_derive::layout::door_count(&before);
+        let doors: Vec<(Nm, Id<MountingSurface>)> = (surfaces.iter())
+            .filter(|s| s.kind == SurfaceKind::Door)
+            .map(|s| (s.frame.t[0], s.id))
+            .collect();
+        let places: BTreeMap<Id<MountingSurface>, usize> = ew_derive::layout::door_places(&before, &doors)
+            .into_iter()
+            .map(|(i, id)| (id, i))
+            .collect();
         let doors_after = ew_derive::layout::door_count(&section);
         for s in surfaces {
             let mut next = s.clone();
@@ -2242,9 +2254,7 @@ impl Command for SetEnclosurePart {
                     }
                 }
                 SurfaceKind::Door => {
-                    let at =
-                        (0..doors_before).find(|i| ew_derive::layout::door_left(&before, *i) == s.frame.t[0]);
-                    if let Some(i) = at.filter(|i| *i < doors_after) {
+                    if let Some(i) = places.get(&s.id).copied().filter(|i| *i < doors_after) {
                         let size = ew_derive::layout::face_size(&section, &s.kind, Some(i));
                         if let Some((frame, usable)) =
                             ew_derive::layout::surface_frame(&section, &s.kind, Some(i), size)
@@ -2293,6 +2303,8 @@ impl Command for SetEnclosurePart {
                 tx.update::<MountingSurface>(s.id, |x| *x = next)?;
             }
         }
+        let own = ew_derive::layout::own_section(&section);
+        tx.update::<Enclosure>(self.enclosure, |e| e.section = Some(own))?;
         Ok(Outcome::primary((Kind::Enclosure, self.enclosure.cast())))
     }
 }
@@ -2731,13 +2743,4 @@ impl Command for EditEnclosure {
         tx.update::<Enclosure>(self.enclosure, |e| e.pose = pose)?;
         Ok(Outcome::primary((Kind::Enclosure, self.enclosure.cast())))
     }
-}
-
-/// The enclosure section of an enclosure's device as the transaction holds it.
-fn enclosure_section_of(tx: &TxBuilder<'_>, enclosure: &Enclosure) -> Option<EnclosureSection> {
-    tx.get::<Device>(enclosure.device)?
-        .parts
-        .iter()
-        .filter_map(|u| part_copy(tx, u.part.copy))
-        .find_map(|c| c.item.sections.enclosure.clone())
 }

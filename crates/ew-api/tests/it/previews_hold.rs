@@ -2090,12 +2090,52 @@ fn on_902(s: &Session, (w, h): (i64, i64)) -> ew_units::Rect {
         .expect("in range")
 }
 
-/// The sample's cabinet -UC1 given a cabinet of his own (800 × 1000 mm, its plate 760 × 960 mm), then the plate's part
-/// and the cabinet's part saved smaller: each Save says what follows the part and asks first (of the plate's part, that
-/// the cabinet stays as it is; of the cabinet's, that its outline and what is measured by it follow the part while
-/// its plate, doors and walls keep their sizes), the stored surfaces keep their sizes and the plate's page still draws
-/// the plate the cabinet has (760 × 960 mm, not the part's 360 × 460); Change its cabinet… then gives the cabinet the
-/// part's new sizes, as it gives any cabinet.
+/// What a cabinet's own size shows: -UC1's section, the outlines folio 902 draws (where they stand on the page is
+/// the centring), its faces with their sizes as Surface… offers them, the Reaches row of each placement on its plate and
+/// what EW-LAY-006 finds.
+fn cabinet_shows(s: &Session) -> (Option<ew_schema::EnclosureSection>, Vec<ew_units::Rect>, Vec<String>, Vec<String>) {
+    let q = s.query();
+    let (id, e) = (q.table::<ew_schema::Enclosure>().iter())
+        .map(|(id, e)| (id, e.clone()))
+        .next()
+        .expect("-UC1's enclosure");
+    let faces = (ew_derive::layout::surfaces(&q, id).into_iter())
+        .map(|f| format!("{:?} {:?} {:?}", f.kind, f.door, f.size))
+        .collect();
+    let plates: Vec<Id<ew_schema::MountingSurface>> = (q.table::<ew_schema::MountingSurface>().iter())
+        .filter(|(_, m)| m.enclosure == id && m.kind == ew_schema::SurfaceKind::Plate)
+        .map(|(sid, _)| sid)
+        .collect();
+    let on_plate: Vec<Uuid> = (q.table::<Placement>().iter())
+        .filter(|(pid, _)| {
+            (q.get::<ew_derive::layout::PlacementGeometry>(*pid).as_ref().as_ref())
+                .is_some_and(|g| plates.contains(&g.surface))
+        })
+        .map(|(pid, _)| pid.as_uuid())
+        .collect();
+    drop(q);
+    let mut seen: Vec<String> = on_plate
+        .iter()
+        .flat_map(|p| s.property_sheet(&[*p]).sections)
+        .flat_map(|sec| sec.rows)
+        .filter(|r| r.key == "placement/derived.reaches")
+        .map(|r| format!("{:?}", r.words.iter().map(ew_api::Text::english).collect::<Vec<_>>()))
+        .collect();
+    assert!(!seen.is_empty(), "a placement on the plate with its Reaches row");
+    seen.extend(
+        (s.check(&ew_api::checks::FULL, ew_api::checks::CheckMode::Online).findings.iter())
+            .filter(|f| f.rule == "EW-LAY-006")
+            .map(|f| format!("{} {:?}", f.subject_english(), f.targets)),
+    );
+    (e.section.clone(), outlines_902(s), faces, seen)
+}
+
+/// The sample's cabinet -UC1 given a cabinet of his own (800 × 1000 × 300 mm, its plate 760 × 960 mm), then the plate's
+/// part and the cabinet's part saved smaller (the cabinet's with a room to its door): each Save says that -UC1 stays as
+/// it is and asks first; the cabinet keeps its own size, so its outline and centring on 902, the sizes Surface… offers,
+/// the Reaches rows and the door check stay, the stored surfaces keep their sizes and the plate's page still draws the
+/// plate the cabinet has (760 × 960 mm, not the part's 360 × 460); Change its cabinet… then gives the cabinet the part's
+/// new sizes, as it gives any cabinet.
 #[test]
 fn a_cabinet_part_saved_with_other_sizes_leaves_the_cabinet_and_says_so() {
     let mut audits = Vec::new();
@@ -2103,28 +2143,29 @@ fn a_cabinet_part_saved_with_other_sizes_leaves_the_cabinet_and_says_so() {
     let larger = crate::enclosure_set_part::cabinet(&mut s, "OWN-CAB-L", (800, 1000, 300), (760, 960));
     audits.push(audit_enclosure(&mut s, "a larger cabinet of his own", larger));
     let set = cabinet_sizes(&s);
+    let shows = cabinet_shows(&s);
     assert!(
         outlines_902(&s).contains(&on_902(&s, (760, 960))),
         "the plate as set"
     );
-    for (case, number, sizes, says) in [
+    for (case, number, sizes) in [
         (
             "its plate's part smaller",
             "OWN-CAB-L-MP",
-            [
+            &[
                 ("sections.mounting_plate.width", "360"),
                 ("sections.mounting_plate.height", "460"),
-            ],
-            "-UC1 stays as it is",
+            ][..],
         ),
         (
             "its cabinet's part smaller",
             "OWN-CAB-L",
-            [
+            &[
                 ("sections.enclosure.width", "400"),
                 ("sections.enclosure.height", "500"),
-            ],
-            "The outline of -UC1 and what is measured by it",
+                ("sections.enclosure.depth", "200"),
+                ("sections.enclosure.usable_depth", "20"),
+            ][..],
         ),
     ] {
         let mut sheet = s.part_draft(held(&s, number)).expect("its sheet");
@@ -2135,9 +2176,7 @@ fn a_cabinet_part_saved_with_other_sizes_leaves_the_cabinet_and_says_so() {
         let plan = s.part_edit_plan(&sheet).expect("a plan");
         let said: Vec<String> = plan.cabinet.iter().map(|t| t.english()).collect();
         assert!(
-            said.iter().any(|t| t.starts_with(says))
-                && said.iter().any(|t| t.contains("Change its cabinet…"))
-                && plan.asks_first(),
+            plan.cabinet.iter().any(|t| t.key() == "part-cabinet-keeps") && plan.asks_first(),
             "{case}: {said:?}"
         );
         audits.push(audit_part_change(
@@ -2147,6 +2186,7 @@ fn a_cabinet_part_saved_with_other_sizes_leaves_the_cabinet_and_says_so() {
             &part_change!(plan, None),
         ));
         assert_eq!(cabinet_sizes(&s), set, "{case}: the surfaces keep their sizes");
+        assert_eq!(cabinet_shows(&s), shows, "{case}: the cabinet keeps its own size");
         let drawn = outlines_902(&s);
         assert!(
             drawn.contains(&on_902(&s, (760, 960))) && !drawn.contains(&on_902(&s, (360, 460))),
@@ -2545,8 +2585,8 @@ fn audit_page_copy(s: &mut Session, case: &str, spec: &ew_api::PageCopySpec) -> 
 }
 
 /// The card of another cabinet for the sample's enclosure -UC1 (`Session::enclosure_part_plan`) compared with its
-/// `layout.enclosure.set_part`: the surfaces whose size changes and their sizes after, and what no longer lies inside
-/// its surface (EW-LAY-010).
+/// `layout.enclosure.set_part`: the cabinet's own size after, the surfaces whose size changes and their sizes after,
+/// what no longer lies inside its surface (EW-LAY-010), and the doors that keep their size and place.
 fn audit_enclosure(s: &mut Session, case: &str, cabinet: Uuid) -> Audit {
     let mut a = Audit::new("Another cabinet", case);
     let enclosure = device(s, "-UC1");
@@ -2563,6 +2603,13 @@ fn audit_enclosure(s: &mut Session, case: &str, cabinet: Uuid) -> Audit {
             .collect()
     };
     let before = outside(s);
+    let frames = |s: &Session| -> BTreeMap<Id<ew_schema::MountingSurface>, ew_units::Pose3> {
+        (s.query().table::<ew_schema::MountingSurface>().iter())
+            .filter(|(_, m)| m.kind == ew_schema::SurfaceKind::Door)
+            .map(|(id, m)| (id, m.frame))
+            .collect()
+    };
+    let doors_before = frames(s);
     common::run_cmd(s, &plan.command.name, plan.command.params.clone());
     let new: Vec<String> = outside(s).difference(&before).cloned().collect();
     a.says(
@@ -2589,6 +2636,35 @@ fn audit_enclosure(s: &mut Session, case: &str, cabinet: Uuid) -> Audit {
             &sizes,
         );
     }
+    let own = q.table::<ew_schema::Enclosure>().get(id).and_then(|e| e.section.clone());
+    let own_words = own.as_ref().map(|o| {
+        let mm: Vec<String> = [o.width, o.height, o.depth]
+            .into_iter()
+            .flatten()
+            .map(|n| (n.0 / 1_000_000).to_string())
+            .collect();
+        format!("{} mm", mm.join(" \u{d7} "))
+    });
+    if let Some((what, _, then)) = &plan.cabinet {
+        a.says(
+            format!("{} becomes {}", what.english(), then.english()),
+            own_words.as_deref() == Some(then.english().as_str()),
+            &own_words,
+        );
+    }
+    // The doors the new cabinet has none for: those whose frame stayed and that take no door of its own section.
+    let doors = own.as_ref().map_or(1, ew_derive::layout::door_count);
+    let kept: Vec<String> = (ew_derive::layout::surfaces(&q, id).into_iter())
+        .filter(|f| f.door.is_some_and(|i| i >= doors))
+        .filter_map(|f| f.record)
+        .filter(|r| doors_before.get(r) == q.table::<ew_schema::MountingSurface>().get(*r).map(|m| &m.frame))
+        .map(|r| r.to_string())
+        .collect();
+    a.says(
+        format!("{} doors keep their size and place", plan.doors_kept.len()),
+        plan.doors_kept.len() == kept.len(),
+        &kept,
+    );
     a.cannot(
         &format!(
             "the datum corner ({:?}) and the plate kept ({})",
@@ -2634,6 +2710,16 @@ fn the_copy_and_cabinet_cards_say_what_follows() {
     audits.push(audit_enclosure(&mut s, "a larger cabinet of his own", larger));
     audits.push(audit_enclosure(&mut s, "the same cabinet again", larger));
     audits.push(audit_enclosure(&mut s, "a smaller cabinet of his own", smaller));
+    // Two doors, both made; then one door: the right one keeps its size and place.
+    let two = crate::enclosure_set_part::cabinet_with_doors(&mut s, "OWN-CAB-2", (800, 800, 250), (760, 760), 2);
+    audits.push(audit_enclosure(&mut s, "a cabinet of his own with two doors", two));
+    let enclosure = (s.query().table::<ew_schema::Enclosure>().ids().next()).expect("-UC1's enclosure");
+    common::run_cmd(
+        &mut s,
+        "layout.surface.add",
+        json!({"enclosure": enclosure.to_string(), "kind": "door", "door": 1}),
+    );
+    audits.push(audit_enclosure(&mut s, "a cabinet of one door after two", larger));
     verdict(audits);
 }
 

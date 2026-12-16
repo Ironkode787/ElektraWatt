@@ -81,6 +81,7 @@ fn layout_records() -> Vec<Record> {
             space: SPACE,
             device: DEV_102F2,
             pose: Pose3::IDENTITY,
+            section: None,
             extra: Extra::new(),
         }),
         Record::MountingSurface(MountingSurface {

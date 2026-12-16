@@ -5,7 +5,7 @@
 
 use ew_derive::Q;
 use ew_ids::{Id, Uuid};
-use ew_schema::{Enclosure, LibDocument, Part};
+use ew_schema::{Enclosure, EnclosureSection, LibDocument, Part};
 
 use super::layout_edit::{mm_text, tag};
 use crate::{AnyCommand, Session};
@@ -20,10 +20,15 @@ pub struct EnclosurePartPlan {
     pub tag: String,
     /// The new cabinet's part number.
     pub number: String,
+    /// The cabinet's own size ([`cabinet_size`]) before and after, where it changes: the card's first row, by its
+    /// words.
+    pub cabinet: Option<(crate::Text, crate::Text, crate::Text)>,
     /// Each surface whose size changes: its words, its size before and after.
     pub sizes: Vec<(crate::Text, String, String)>,
     /// What no longer lies inside its surface, in the layout check's words.
     pub outside: Vec<crate::Text>,
+    /// Each door record that takes no door of the new cabinet, which keeps its size and place, in words.
+    pub doors_kept: Vec<crate::Text>,
     /// Whether the new cabinet names no plate, so the plate there is stays.
     pub plate_kept: bool,
     /// The datum corner the places are kept from, where every surface of the enclosure has the same one, in words;
@@ -31,11 +36,27 @@ pub struct EnclosurePartPlan {
     pub datum: Option<crate::Text>,
 }
 
+/// A cabinet's own size in words (doc 12 §2.8): width × height × depth in millimetres ("600 × 800 × 250 mm"), a length
+/// it does not know left out; "Not known" where it knows none. What its Cabinet row in Properties and Change its
+/// cabinet…'s card say.
+pub(crate) fn cabinet_size(q: &Q, section: Option<&EnclosureSection>) -> crate::Text {
+    let lengths: Vec<String> = (section.into_iter())
+        .flat_map(|s| [s.width, s.height, s.depth])
+        .flatten()
+        .map(|n| mm_text(q, i128::from(n.0)))
+        .collect();
+    if lengths.is_empty() {
+        return text!("cabinet-size-not-known");
+    }
+    crate::Text::bare(format!("{} mm", lengths.join(" \u{d7} ")))
+}
+
 impl Session {
     /// Giving the enclosure of device `device` (an enclosure's device, -UC1) the cabinet part `pick` (doc 12 §3.1): the
     /// `layout.enclosure.set_part` with what it embeds, and what its card says before Apply, read from a preview on a
-    /// throwaway engine: each surface whose size changes, and what then no longer lies inside its surface by the
-    /// layout's own check (EW-LAY-010). `None` where `device` is no enclosure's device or the part is no cabinet (the
+    /// throwaway engine: the cabinet's own size where it changes, each surface whose size changes, what then no longer
+    /// lies inside its surface by the layout's own check (EW-LAY-010), and each door record the new cabinet has no
+    /// door for, which keeps its size and place. `None` where `device` is no enclosure's device or the part is no cabinet (the
     /// part dialog then gives the device its part as for any other).
     pub fn enclosure_part_plan(
         &self,
@@ -67,7 +88,7 @@ impl Session {
                 )
             }
         };
-        item.sections.enclosure.as_ref()?;
+        let new_section = ew_derive::layout::own_section(item.sections.enclosure.as_ref()?);
         let datum = {
             let corners: Vec<ew_schema::Corner> = (q.table::<ew_schema::MountingSurface>().iter())
                 .filter(|(_, m)| m.enclosure == enclosure)
@@ -117,6 +138,21 @@ impl Session {
                 })
                 .unwrap_or_default()
         };
+        let cabinet = {
+            let of = |q: &Q| cabinet_size(q, ew_derive::layout::enclosure_section(q, enclosure).as_ref());
+            let (old, new) = (of(&q), of(&after));
+            (old != new).then(|| (text!("field-device-derived-cabinet"), old, new))
+        };
+        // A door record whose door the new cabinet does not have keeps its frame (`layout.enclosure.set_part`).
+        let doors = ew_derive::layout::door_count(&new_section);
+        let doors_kept = ew_derive::layout::surfaces(&q, enclosure)
+            .into_iter()
+            .filter(|f| f.record.is_some() && f.door.is_some_and(|i| i >= doors))
+            .map(|f| {
+                let word = ew_derive::text::surface_word(&f.kind, f.door, f.doors);
+                crate::package::counted(key!("enclosure-part-door-kept"), doors).with("door", word)
+            })
+            .collect();
         let sizes = ew_derive::layout::surfaces(&q, enclosure)
             .into_iter()
             .filter_map(|f| {
@@ -145,8 +181,10 @@ impl Session {
             command,
             tag: tag(&q, q.table::<Enclosure>().get(enclosure)?.device),
             number: item.part_number.as_str().to_owned(),
+            cabinet,
             sizes,
             outside,
+            doors_kept,
             plate_kept,
             datum,
         }))

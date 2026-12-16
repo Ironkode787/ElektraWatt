@@ -1,5 +1,166 @@
 {
   "$defs": {
+    "DoorSpec": {
+      "additionalProperties": true,
+      "description": "One door of an enclosure part ([`EnclosureSection::doors`]).",
+      "properties": {
+        "hinge": {
+          "$ref": "#/$defs/Hinge",
+          "description": "The side it is hinged on."
+        },
+        "width": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Nm"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Its width; absent: the enclosure's width shared equally between its doors."
+        }
+      },
+      "required": [
+        "hinge"
+      ],
+      "type": "object"
+    },
+    "EnclosureSection": {
+      "additionalProperties": true,
+      "description": "The enclosure section of a part (FR-PRT-024, doc 12 §2.5), lengths in nanometres.",
+      "properties": {
+        "depth": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Nm"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Outer depth."
+        },
+        "doors": {
+          "description": "The doors, left to right (doc 12 §2.8); empty: one door over the whole front, hinged on the left.",
+          "items": {
+            "$ref": "#/$defs/DoorSpec"
+          },
+          "type": "array"
+        },
+        "edge_margin": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Nm"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The strip along its doors' and walls' edges where nothing is cut; absent: none."
+        },
+        "height": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Nm"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Outer height."
+        },
+        "plate": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LibRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The mounting plate part."
+        },
+        "usable_depth": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Nm"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The clear depth between the plate and the closed door."
+        },
+        "wall": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Nm"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Wall thickness."
+        },
+        "width": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Nm"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Outer width."
+        }
+      },
+      "type": "object"
+    },
+    "Hinge": {
+      "description": "The side a door is hinged on (doc 12 §2.8).",
+      "oneOf": [
+        {
+          "const": "left",
+          "description": "On its left edge, seen from outside.",
+          "type": "string"
+        },
+        {
+          "const": "right",
+          "description": "On its right edge, seen from outside.",
+          "type": "string"
+        }
+      ]
+    },
+    "LibRef": {
+      "additionalProperties": true,
+      "description": "A reference between library items (doc 07 §2.1): library, item and a semantic-version requirement.",
+      "properties": {
+        "item": {
+          "$ref": "#/$defs/Uuid",
+          "description": "The item's UUID, stable across versions."
+        },
+        "library": {
+          "$ref": "#/$defs/Uuid",
+          "description": "The library's UUID."
+        },
+        "version_req": {
+          "description": "A semantic-version requirement such as `\"^1\"`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "library",
+        "item",
+        "version_req"
+      ],
+      "type": "object"
+    },
+    "Nm": {
+      "description": "A length in nanometres (doc 05 §3.2). Written without fraction or exponent; JSON Schema cannot tell 5 from 5.0, the reader rejects the latter.",
+      "maximum": 9007199254740991,
+      "minimum": -9007199254740991,
+      "type": "integer"
+    },
     "Pose3": {
       "additionalProperties": false,
       "description": "A pose (doc 05 §3.2): translation t = [x, y, z] in nanometres and rotation q = [w, x, y, z], a unit quaternion in 10^-9. JSON Schema cannot express that q is unit (within 2.001 x 10^9 of 10^18 squared) and sign-normalised (w > 0, or the first non-zero component positive); the reader rejects both.",
@@ -96,6 +257,17 @@
     "pose": {
       "$ref": "#/$defs/Pose3",
       "description": "The pose in the space: origin at the bottom-left-rear outside corner, x right, y up, z towards the door."
+    },
+    "section": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/EnclosureSection"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The cabinet's own size (doc 12 §2.8): its part's enclosure section as the cabinet was set with it, without\n`plate` (the plate surface's device holds that); written when the cabinet is set and only then. Absent: not\nknown."
     },
     "space": {
       "$ref": "#/$defs/Uuid",

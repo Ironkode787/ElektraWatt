@@ -311,13 +311,13 @@ pub struct PlateInEnclosure {
     pub surface: Id<MountingSurface>,
     /// The plate's device (-UC1-U1), when it has one.
     pub plate: Option<Id<Device>>,
-    /// The enclosure's width, as its part gives it.
+    /// The enclosure's width, as the cabinet was set with it ([`enclosure_section`](super::enclosure_section)).
     pub enclosure_width: Option<i128>,
     /// The plate's width.
     pub width: i128,
     /// Its sides from the enclosure's corner the plate's holes are measured from (seen from the front): from–to across,
-    /// from–to up; `None` when the enclosure's part gives no width or no height, as the plate's frame then stands at
-    /// the enclosure's origin by default (`plate_frame`) and the corner on the far side is not known.
+    /// from–to up; `None` when the cabinet's own section gives no width or no height, as the plate's frame then stands
+    /// at the enclosure's origin by default (`plate_frame`) and the corner on the far side is not known.
     pub span: Option<((i128, i128), (i128, i128))>,
 }
 

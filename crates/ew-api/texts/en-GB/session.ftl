@@ -363,7 +363,13 @@ replace-bracket-overlaps = An end bracket of { $p0 } overlaps { $p1 }.
 replace-past-end = { $p0 } stands past the end of { $p1 }.
 replace-check-reports = The check then reports { $p0 }.
 part-cabinet-keeps = { $p0 } stays as it is: a cabinet keeps the sizes it was set with. Change its cabinet… gives it what its part gives now.
-part-cabinet-outline = The outline of { $p0 } and what is measured by it (the room to its door, its plate's place in the assembly list) follow its part; its plate, doors and walls keep the sizes they were set with. Change its cabinet… gives them what its part gives now.
+enclosure-part-door-kept = { $count ->
+        [one] { $door } keeps its size and place: the new cabinet has 1 door.
+       *[many] { $door } keeps its size and place: the new cabinet has { $n } doors.
+    }
+cabinet-size-not-known = Not known
+cabinet-part-differs = Its part gives other sizes now: Change its cabinet… gives it those.
+cabinet-change = Change its cabinet…
 replace-ways-stale = { $count ->
         [one] The way of 1 wire no longer holds where items move: Route gives it a new one.
        *[many] The ways of { $n } wires no longer hold where items move: Route gives them new ones.
@@ -830,6 +836,7 @@ via-gland-none-seals = no gland of the stock seals { $p0 } mm
 via-gland-hole-on-page = on page { $p0 }
 via-gland-hole-placed = placed
 via-gland-hole-not-placed = not placed
+via-cabinet-set = as it was set
 gland-why-no-diameter = { $p0 } has no gland: its cable part gives no outer diameter. Give the part one in Parts (Edit part…).
 gland-why-none-seals = { $p0 } has no gland: no gland of the workshop stock seals its outer diameter of { $p1 } mm. Choose one in its Gland row, or add a gland to the stock.
 gland-why-inside = { $p0 } stays inside { $p1 }: it needs no gland.
@@ -1489,6 +1496,7 @@ field-device-derived-plc = PLC
 field-device-derived-variant = Variant
 field-device-derived-gland = Gland
 field-device-derived-gland-hole = Gland hole
+field-device-derived-cabinet = Cabinet
 field-function-derived-supply-place = Comes from
 field-function-derived-supply-device = Device or strip there
 field-placement-derived-holes-item = Hole

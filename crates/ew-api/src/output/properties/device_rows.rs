@@ -725,6 +725,11 @@ impl Session {
                 }));
             }
         }
+        // A cabinet's own size (doc 12 §2.8), read-only: what it was set with; where its part gives other sizes now, a
+        // line under it says so, with Change its cabinet… (the part dialog of the cabinet).
+        if let [one] = devices.as_slice() {
+            out.extend(cabinet_row(q, *one));
+        }
         // A cable's gland where it leaves its cabinet (doc 12 §3.9): its part, chosen or proposed from the cable's outer
         // diameter, typed over to choose another gland of the project and emptied to take the proposal back; and the
         // hole it is placed in, or not placed.
@@ -1309,5 +1314,56 @@ pub(super) fn bus_symbol_row(q: &Q, device: Id<Device>) -> Option<Built> {
     row.row.note = Some(note);
     row.row.link = Some(link);
     row.row.words = vec![word];
+    Some(row)
+}
+
+/// The Cabinet row of an enclosure's device (doc 12 §2.8, doc 16 §6.1): the cabinet's own size, read-only, as it was
+/// set ([`crate::output::enclosure_part::cabinet_size`]); where its part's enclosure section (but the plate) differs now,
+/// the line under it that says so and its Change its cabinet…, the part dialog of the cabinet. `None` for a device that
+/// is no enclosure's.
+fn cabinet_row(q: &Q, device: Id<Device>) -> Option<Built> {
+    let (_, enclosure) = (q.table::<ew_schema::Enclosure>().iter()).find(|(_, e)| e.device == device)?;
+    let own = enclosure.section.clone();
+    let size = crate::output::enclosure_part::cabinet_size(q, own.as_ref());
+    let parts = q.parts();
+    let now = (q.devices().get(device)?.parts.iter()).find_map(|u| {
+        parts
+            .get(u.part.copy)?
+            .item
+            .sections
+            .enclosure
+            .as_ref()
+            .map(ew_derive::layout::own_section)
+    });
+    let mut row = derived(DerivedRow {
+        kind: "device",
+        name: "cabinet",
+        label: text!("field-device-derived-cabinet").into(),
+        partner: None,
+        category: Category::Part,
+        ty: FieldType::Text,
+        value: RowValue::One {
+            json: Value::String(size.english()),
+            text: size.english(),
+        },
+        provenance: Provenance::Derived {
+            via: text!("via-cabinet-set"),
+        },
+        actions: Vec::new(),
+    });
+    if now.is_some_and(|now| Some(now) != own) {
+        row.row.note = Some(text!("cabinet-part-differs"));
+        row.row.link = Some(super::RowLink {
+            label: text!("cabinet-change"),
+            actions: vec![
+                (
+                    "select.set",
+                    serde_json::json!({ "ids": [device.as_uuid().to_string()] }),
+                ),
+                ("part.choose", serde_json::json!({})),
+            ],
+        });
+    }
+    row.row.words = vec![size];
     Some(row)
 }

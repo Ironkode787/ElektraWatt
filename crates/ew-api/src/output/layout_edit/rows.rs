@@ -705,7 +705,8 @@ fn placement_rows(q: &Q, id: Id<Placement>) -> Option<Vec<PropRow>> {
             vec![words],
             derived_of(text!("via-part")),
         ));
-        // On the plate: what it takes out of it, and the room to the closed door where the enclosure part gives it.
+        // On the plate: what it takes out of it, and the room to the closed door where the cabinet's own section gives
+        // it.
         if face.is_none() {
             let room = q
                 .table::<MountingSurface>()
@@ -1475,17 +1476,8 @@ pub(crate) fn centred_datum(
         ew_units::Nm((area.min().y.0 + area.max().y.0) / 2),
     );
     // The enclosure's rectangle in the surface's frame: its corner at minus the frame's offset (the MVP frames).
-    let enclosure = q
-        .table::<Enclosure>()
-        .get(s.enclosure)
-        .and_then(|e| q.devices().get(e.device))
-        .and_then(|d| {
-            d.parts.iter().find_map(|u| {
-                let c = q.table::<LibCopy<Part>>().get(u.part.copy)?;
-                let sec = c.item.sections.enclosure.as_ref()?;
-                Some((i128::from(sec.width?.0), i128::from(sec.height?.0)))
-            })
-        })
+    let enclosure = ew_derive::layout::enclosure_section(q, s.enclosure)
+        .and_then(|sec| Some((i128::from(sec.width?.0), i128::from(sec.height?.0))))
         .map(|(w, h)| {
             let [tx, ty, _] = s.frame.t;
             let (tx, ty) = (i128::from(tx.0), i128::from(ty.0));

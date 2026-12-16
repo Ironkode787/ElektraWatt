@@ -263,6 +263,7 @@ fn delete_cable_on_layout_page_with_gland_and_duct_route_and_undo_passes_integri
         space: SPACE_1,
         device: DEV_UC1,
         pose: Pose3::IDENTITY,
+        section: None,
         extra: Default::default(),
     }));
     records.push(Record::MountingSurface(MountingSurface {

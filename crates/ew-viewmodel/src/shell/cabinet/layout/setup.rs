@@ -636,15 +636,16 @@ impl Area<State> {
             .unwrap_or_default()
     }
 
-    /// The card of giving an enclosure another cabinet (doc 12 §3.1): the sizes of its surfaces that change, what then no
-    /// longer lies inside its surface, a plate kept where the new cabinet names none; Apply makes it one step. The part
-    /// dialog gives way to it.
+    /// The card of giving an enclosure another cabinet (doc 12 §3.1): the cabinet's own size and the sizes of its surfaces
+    /// that change, what then no longer lies inside its surface, a door the new cabinet has no door for, a plate kept
+    /// where the new cabinet names none; Apply makes it one step. The part dialog gives way to it.
     pub(in crate::shell) fn enclosure_part_card(
         &mut self,
         plan: ew_api::output::EnclosurePartPlan,
     ) -> Outcome {
         self.dialog = None;
         let mut lines: Vec<ew_api::Text> = plan.outside.clone();
+        lines.extend(plan.doors_kept.iter().cloned());
         lines.push(match &plan.datum {
             Some(corner) => strings::keyed(
                 key!("enclosure-part-kept-from"),
@@ -664,14 +665,14 @@ impl Area<State> {
                 key!("enclosure-part-card-title"),
                 vec![plan.tag.as_str().into(), plan.number.as_str().into()],
             ),
-            fields: (plan.sizes.iter())
-                .map(|(w, old, new)| {
+            fields: (plan.cabinet.iter().cloned())
+                .chain(plan.sizes.iter().map(|(w, old, new)| {
                     (
                         w.clone(),
                         ew_api::Text::bare(old.as_str()),
                         ew_api::Text::bare(new.as_str()),
                     )
-                })
+                }))
                 .collect(),
             devices: vec![plan.tag.clone()],
             pins: Vec::new(),

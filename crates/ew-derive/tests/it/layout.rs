@@ -799,3 +799,91 @@ fn a_valve_terminal_takes_the_width_its_part_gives() {
     let (r1, _) = footprint(&q1, PL_VT);
     assert_eq!((r1.min().x, r1.max().x), (Nm(mm(180)), Nm(mm(220))), "{r1:?}");
 }
+
+/// The cabinet part of 600 × 800 × 250 mm with two doors, room 200 mm.
+const P_CABINET: u128 = 0x605;
+
+/// The enclosure section of a cabinet `w` mm wide with two doors hinged left and right, 800 × 250 mm, room `room` mm.
+fn two_doors(w: i64, room: i64) -> Value {
+    json!({"width": mm(w), "height": mm(800), "depth": mm(250), "doors": [{"hinge": "left"}, {"hinge": "right"}],
+           "usable_depth": mm(room)})
+}
+
+/// The fixture with its enclosure's device using the cabinet part `part` (an enclosure section), the enclosure set
+/// with `own` (its own section), and a door record at each of `lefts` mm (300 mm wide), in this ID order.
+fn cabinet(part: Option<Value>, own: Option<Value>, lefts: &[i64]) -> Fx {
+    let mut fx = fixture(false);
+    let mut item = json!({
+        "meta": {"key": "CAB"}, "part_number": "CAB",
+        "manufacturer": {"library": uid(common::LIBRARY), "item": uid(0x9000), "version_req": "^1"},
+    });
+    if let Some(section) = part {
+        item["sections"] = json!({"enclosure": section});
+    }
+    fx.lib_item("part", P_CABINET, item);
+    fx.record(D_ENCLOSURE)["parts"] = json!([{"part": {"copy": uid(P_CABINET)}, "qty": "1"}]);
+    if let Some(section) = own {
+        fx.record(ENCLOSURE)["section"] = section;
+    }
+    for (i, left) in lefts.iter().enumerate() {
+        fx.push(json!({"$k": "mounting_surface", "id": uid(0x40 + i as u128), "enclosure": uid(ENCLOSURE),
+            "kind": "door", "frame": {"t": [mm(*left), 0, mm(250)], "q": ew_derive::layout::Quarter::new(0).quat()},
+            "usable": [[0, 0], [mm(300), 0], [mm(300), mm(800)], [0, mm(800)]]}));
+    }
+    fx
+}
+
+/// The doors `surfaces` lists of the enclosure: each one's place and record (by its number in `cabinet`'s order).
+fn listed_doors(q: &Q) -> Vec<(Option<usize>, Option<u128>)> {
+    ew_derive::layout::surfaces(q, id(ENCLOSURE))
+        .into_iter()
+        .filter(|f| f.kind == ew_schema::SurfaceKind::Door)
+        .map(|f| (f.door, f.record.map(|r| r.as_uuid().as_u128() - 0x40)))
+        .collect()
+}
+
+/// A door record is the door of its cabinet whose left edge is nearest its frame: a right door made alone on a cabinet
+/// of two doors is the right one (the left is offered), and of three records on two doors the third takes none and is
+/// listed after them.
+#[test]
+fn a_door_record_is_the_door_nearest_its_left_edge() {
+    let section = two_doors(600, 200);
+    let m = cabinet(Some(section.clone()), Some(section.clone()), &[300]).build();
+    let q = Q::new(&m);
+    assert_eq!(ew_derive::layout::door_index(&q, id(0x40)), Some(1), "the lone right door");
+    assert_eq!(listed_doors(&q), [(Some(0), None), (Some(1), Some(0))]);
+
+    let m = cabinet(Some(section.clone()), Some(section), &[300, 0, 300]).build();
+    let q = Q::new(&m);
+    assert_eq!(
+        listed_doors(&q),
+        [(Some(0), Some(1)), (Some(1), Some(0)), (Some(2), Some(2))],
+        "the third record on two doors takes none and comes last"
+    );
+}
+
+/// A cabinet's size is its own (doc 12 §2.8): with a section on the enclosure and another on its part, the faces it
+/// offers, the plate's place in it and `enclosure_section` read the enclosure's; without one on the enclosure nothing
+/// is read from the part: no size.
+#[test]
+fn a_cabinet_reads_its_own_section_never_its_part_s() {
+    let m = cabinet(Some(two_doors(800, 100)), Some(two_doors(600, 200)), &[]).build();
+    let q = Q::new(&m);
+    let own = ew_derive::layout::enclosure_section(&q, id(ENCLOSURE)).expect("its own section");
+    assert_eq!((own.width, own.usable_depth), (Some(Nm(mm(600))), Some(Nm(mm(200)))));
+    let doors: Vec<_> = (ew_derive::layout::surfaces(&q, id(ENCLOSURE)).into_iter())
+        .filter(|f| f.kind == ew_schema::SurfaceKind::Door)
+        .map(|f| f.size)
+        .collect();
+    assert_eq!(doors, [Some((Nm(mm(300)), Nm(mm(800)))); 2], "the doors of 600 mm");
+    let plate = ew_derive::layout::plate_in_enclosure(&q, id(SURFACE)).expect("the plate");
+    assert_eq!(plate.enclosure_width, Some(i128::from(mm(600))));
+
+    let m = cabinet(Some(two_doors(800, 100)), None, &[]).build();
+    let q = Q::new(&m);
+    assert_eq!(ew_derive::layout::enclosure_section(&q, id(ENCLOSURE)), None);
+    let faces = ew_derive::layout::surfaces(&q, id(ENCLOSURE));
+    assert!(faces.iter().all(|f| f.size.is_none()), "no size: {faces:?}");
+    let plate = ew_derive::layout::plate_in_enclosure(&q, id(SURFACE)).expect("the plate");
+    assert_eq!((plate.enclosure_width, plate.span), (None, None));
+}

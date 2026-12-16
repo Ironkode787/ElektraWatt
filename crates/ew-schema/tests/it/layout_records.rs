@@ -117,7 +117,25 @@ fn a_minimal_placement_is_the_line_of_doc_12() {
         panic!("an enclosure")
     };
     assert_eq!(e.pose, ew_units::Pose3::IDENTITY);
+    assert!(e.section.is_none(), "an enclosure without its own size");
     canonical(r#"{"$k":"layout_space","id":"@SPACE_JE2416","location":"@LOC_JE2416"}"#);
+}
+
+/// An enclosure's own section (doc 12 §2.8) is the shape of a part's enclosure section after `pose`, read typed and
+/// written back byte for byte.
+#[test]
+fn an_enclosure_s_own_section_round_trips() {
+    let Record::Enclosure(e) = canonical(
+        r#"{"$k":"enclosure","id":"@ENCL_UC1","space":"@SPACE_JE2416","device":"@DEV_UC1","pose":{"t":[0,0,0],"q":[1000000000,0,0,0]},"section":{"width":600000000,"height":800000000,"depth":250000000,"doors":[{"hinge":"left"}],"edge_margin":30000000,"usable_depth":200000000}}"#,
+    ) else {
+        panic!("an enclosure")
+    };
+    let section = e.section.expect("its own section");
+    assert_eq!(
+        (section.width, section.usable_depth, section.doors.len()),
+        (Some(Nm(600 * MM)), Some(Nm(200 * MM)), 1)
+    );
+    assert!(section.plate.is_none() && e.extra.is_empty());
 }
 
 /// A surface kind, a carrier kind and parameters of a later package, a piggy-back `CarrierRef`, and newer
