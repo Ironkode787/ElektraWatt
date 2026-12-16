@@ -364,10 +364,11 @@ share's channels and numbered by the rule above, found before anything moves. Th
 wire to what stays behind kept as a pair of interruption points, and each page that goes; Apply does exactly that,
 shows the card's first page and names its pages in the toast.
 
-A page leaves with a card only in a step whose card names it before Apply: Move to page of the card, and Delete of the
-card as a whole where the delete's card shows (its row in the PLC panel or the Devices panel; "Page 107, made for
--106A1-A1, goes with it"). In those steps a page that held a share of the card before goes when it holds nothing at
-all after (no box, symbol, wire, text or picture), never by its title; one that stays takes the station's title
+A page leaves with a card only in a step whose card names it before Apply: Move to page of a card drawn over several
+pages, and Delete of such a card as a whole where the delete's card shows (its row in the PLC panel or the Devices
+panel; "Page 107, made for -106A1-A1, goes with it"); the delete of a card drawn on one page keeps its page, as for
+any device. In those steps a page that held a share of the card before goes when it holds nothing at all after (no
+box, symbol, wire, text or picture), never by its title; one that stays takes the station's title
 ("PLC") only while it still carries the title the card gave it, and a title a person typed stays. When the page shown
 goes, the card's first page is shown after a move, the page before it after a delete. Delete on the canvas (one share's
 box, or all of a card's page) deletes what is selected and nothing else: the page stays, shown, with its title, and
