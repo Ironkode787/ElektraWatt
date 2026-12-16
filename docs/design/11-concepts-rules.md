@@ -439,8 +439,8 @@ needs it passes the part by. Nothing is read from a description, a type code or 
 9. **The fittings that ship** are straight push-in fittings for each thread a starter port carries and the tubes
    that ship: M5 for 4 mm (EW-GEN-FIT-M5-4), G1/8 for 4, 6 and 8 mm (EW-GEN-FIT-G18-4, EW-GEN-FIT-6,
    EW-GEN-FIT-G18-8), G1/4 for 6, 8 and 10 mm (EW-GEN-FIT-G14-6, EW-GEN-FIT-8, EW-GEN-FIT-G14-10), and an elbow
-   G1/8 for 6 mm (EW-GEN-FIT-L-G18-6); with the tube EW-GEN-TUB-4. No starter port is G3/8, so no G3/8 fitting
-   ships. A fitting draws no symbol.
+   G1/8 for 6 mm (EW-GEN-FIT-L-G18-6, which gains `form: elbow` with that member, §2.4 rule 8); with the tube
+   EW-GEN-TUB-4. No starter port is G3/8, so no G3/8 fitting ships. A fitting draws no symbol.
 
 ### 2.7 Schema additions
 
