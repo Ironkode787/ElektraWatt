@@ -499,3 +499,36 @@ fn parts_takes_a_range_of_positions_and_refuses_one_that_cannot_be() {
     let range = copy.item.sections.fluid.as_ref().and_then(|f| f.position_range.clone());
     assert_eq!(range.map(|r| (r.min, r.max)), Some((count, 24)));
 }
+
+/// Doc 11 §8.2: the configuration list prints a terminal's first order code in its row and each further one in a row
+/// of its own under it, and lists its positions up to its own count.
+#[test]
+fn the_configuration_list_prints_the_order_codes_and_the_count() {
+    let mut s = project(2110);
+    let (_, doc) = own_terminal(&s, "OWN-VTM-4", Some((4, 16)), 4);
+    let t = place(&mut s, &doc, Some(6), (40_000_000, 40_000_000)).expect("placed with 6");
+    let configs = json!({"configs": [{"order_code": "8022-1"}, {"order_code": "8022-2"}], "bom_basis": "components"});
+    run(
+        &mut s,
+        "fields.set",
+        json!({"kind": "device", "targets": [t.to_string()], "path": "assembly", "value": configs}),
+    )
+    .expect("the order codes");
+    let q = s.query();
+    let kind = ew_api::output::RowExport::Kind("valve_terminal_config".into());
+    let csv = ew_api::output::row_export(&q, &kind, None).expect("the list").csv;
+    let lines: Vec<Vec<&str>> = csv.lines().map(|l| l.split(',').collect()).collect();
+    let column = lines[0].iter().position(|c| *c == "Order code").expect("the column");
+    assert_eq!(lines[0][column - 1], "Module part", "it stands after Module part");
+    let name = tag(&s, t);
+    let at = lines.iter().position(|l| l.get(2) == Some(&name.as_str())).expect("the terminal's row");
+    assert_eq!(lines[at][column], "8022-1");
+    assert!(
+        lines[at + 1].iter().enumerate().all(|(i, c)| c.is_empty() || i == 0 || i == column),
+        "{:?}",
+        lines[at + 1]
+    );
+    assert_eq!(lines[at + 1][column], "8022-2");
+    let positions: Vec<&str> = lines.iter().filter(|l| l.get(2) == Some(&name.as_str())).map(|l| l[column + 1]).filter(|p| !p.is_empty()).collect();
+    assert_eq!(positions, ["1", "2", "3", "4", "5", "6"]);
+}

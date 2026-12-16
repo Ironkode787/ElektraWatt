@@ -202,9 +202,10 @@ impl ReportKindDef for TubeLabels {
 // valve_terminal_config
 
 /// The valve-terminal configuration (doc 11 §8.2, FR-FLU-015): per valve terminal, a row for the terminal and each
-/// child in position order, and for a module with valve positions a row per position: position, module, module part,
-/// valve, valve part, solenoids, addresses, function text, process tag and occupancy. Row ID the module (with the
-/// position for a position row).
+/// child in position order, and for a module with valve positions a row per position up to its count: position,
+/// module, module part, order code, valve, valve part, solenoids, addresses, function text, process tag and occupancy.
+/// A terminal's row prints its first order code, each further one a row of its own under it with that cell alone. Row
+/// ID the module (with the position for a position row, with `order-code` and its number for a further code).
 #[derive(Clone, Copy, Debug)]
 pub struct ValveTerminalConfig;
 
@@ -222,6 +223,7 @@ impl ReportKindDef for ValveTerminalConfig {
             ColumnDef::new("module_position", CellType::Number, text!("column-slot")).weighted(5),
             ColumnDef::new("module", CellType::Ident, text!("column-module")).weighted(10),
             ColumnDef::new("module_part", CellType::Ident, text!("column-module-part")).weighted(10),
+            ColumnDef::new("order_code", CellType::Ident, text!("column-order-code")).weighted(10),
             ColumnDef::new("position", CellType::Number, text!("column-position")).weighted(6),
             ColumnDef::new("valve", CellType::Ident, text!("column-valve")).weighted(11),
             ColumnDef::new("valve_part", CellType::Ident, text!("column-valve-part")).weighted(10),
@@ -282,6 +284,20 @@ impl ReportKindDef for ValveTerminalConfig {
                 "process_tag",
                 Cell::ident(r.process_tag.as_deref().unwrap_or_default()),
             );
+            // A terminal's row prints its first order code, each further one a row of its own under it.
+            let codes: Vec<String> = (r.module == r.terminal && r.position.is_none())
+                .then(|| q.devices().get(r.module).and_then(|d| d.aspects.assembly.clone()))
+                .flatten()
+                .map(|a| {
+                    a.configs
+                        .iter()
+                        .map(|c| c.order_code.as_str().to_owned())
+                        .collect()
+                })
+                .unwrap_or_default();
+            if let Some(first) = codes.first() {
+                put(c, &mut cells, "order_code", Cell::ident(first));
+            }
             let mut row = Row::data(id, cells);
             row.sources = r
                 .device
@@ -290,6 +306,16 @@ impl ReportKindDef for ValveTerminalConfig {
                 .chain([r.module.cast()])
                 .collect();
             set.rows.push(row);
+            for (n, code) in (2u32..).zip(codes.iter().skip(1)) {
+                let mut cells = vec![Cell::Empty; set.columns.len()];
+                put(&set.columns, &mut cells, "order_code", Cell::ident(code));
+                let id = RowId::entity(r.module)
+                    .with(RowKey::Name("order-code".into()))
+                    .with(RowKey::Index(n));
+                let mut row = Row::data(id, cells);
+                row.sources = vec![r.module.cast()];
+                set.rows.push(row);
+            }
         }
         set
     }

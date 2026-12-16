@@ -97,6 +97,7 @@ column-mm2 = mm²
 column-mode = Mode
 column-module = Module
 column-module-part = Module part
+column-order-code = Order code
 column-no = No.
 column-surface = Surface
 column-x-mm = X mm

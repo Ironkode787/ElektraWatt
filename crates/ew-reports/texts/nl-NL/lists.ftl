@@ -97,6 +97,7 @@ column-mm2 = mm²
 column-mode = Modus
 column-module = Module
 column-module-part = Moduleartikel
+column-order-code = Bestelcode
 column-no = Nr.
 column-surface = Vlak
 column-x-mm = X mm

@@ -48,3 +48,4 @@ change here.
 - behaviour-change: A valve put on a terminal's position without a symbol for its cell (a script without its copies) says it is not drawn there and names Draw its valves in the valve terminal.
 - text-change: The Dutch word for a valve terminal's positions in Parts is "Posities" (was "Standen").
 - behaviour-change: EW-CORE-048 judges only an assembly one of whose order codes names a part: order codes typed for the configuration list alone no longer report every child as uncovered.
+- behaviour-change: The valve-terminal configuration list gains an Order code column after Module part: a terminal's row prints its first order code, each further one a row of its own under it.
