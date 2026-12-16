@@ -349,6 +349,10 @@ enclosure-part-door-kept = { $count ->
        *[many] { $door } houdt zijn maat en plaats: de nieuwe kast heeft { $n } deuren.
     }
 cabinet-size-not-known = Niet bekend
+enclosure-part-plate-keeps = { $p0 } noemt geen montageplaat: de montageplaat houdt haar maat ({ $p1 } × { $p2 } mm) en haar plaats.
+enclosure-part-plate-wider = Ze is { $p0 } mm breder dan de nieuwe kast.
+enclosure-part-plate-taller = Ze is { $p0 } mm hoger dan de nieuwe kast.
+enclosure-part-plate-larger = Ze is { $p0 } mm breder en { $p1 } mm hoger dan de nieuwe kast.
 cabinet-part-differs = Zijn artikel geeft nu andere maten: Kast wijzigen… geeft hem die.
 # De link van de rij Kast, naast de maten: kort, zodat de maten er nooit voor worden afgekapt.
 cabinet-change = Wijzigen…

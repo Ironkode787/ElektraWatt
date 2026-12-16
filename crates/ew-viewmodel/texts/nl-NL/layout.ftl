@@ -154,7 +154,6 @@ enclosure-create-new-page = Maken en op een nieuwe paneellayoutpagina tekenen
 enclosure-create-only = Alleen maken
 enclosure-change-part = Kast wijzigen…
 enclosure-part-card-title = { $p0 } wordt { $p1 }
-enclosure-part-plate-kept = { $p0 } noemt geen montageplaat: de plaat die er is blijft, op haar maat.
 enclosure-part-kept-from = Wat op elk vlak staat, houdt zijn plaats gemeten vanaf het nulpunt: { $p0 }.
 enclosure-part-kept-datum = Wat op elk vlak staat, houdt zijn plaats gemeten vanaf de nulpunthoek van dat vlak.
 enclosure-not-layout = Deze pagina is geen paneellayoutpagina. De kast wordt getekend op een nieuwe paneellayoutpagina, pagina { $p0 } in sectie { $p1 }; Alleen maken maakt de kast zonder haar te tekenen.
@@ -453,7 +452,9 @@ layout-open-door = Deur openen
 reason-layout-cutout = Het artikel komt in een uitsparing van een deur of een wand.
 hud-layout-door = Deur
 # De pagina van een deur waar de controle van de gesloten deur niet kan oordelen of de deur sluit (doc 12 §7).
-hud-door-no-room = De gesloten deur van { $p0 } wordt niet beoordeeld: het artikel geeft geen diepte tussen de plaat en de deur
+hud-door-no-room = De gesloten deur van { $p0 } wordt niet beoordeeld: de kast is ingesteld zonder diepte tussen de plaat en de deur
+# Hetzelfde, waar ook het artikel van de kast zo'n diepte niet geeft: beide stappen, in hun volgorde.
+hud-door-no-room-part = De gesloten deur van { $p0 } wordt niet beoordeeld: de kast en zijn artikel hebben geen diepte tussen de plaat en de deur. Geef het artikel die diepte en kies dan Kast wijzigen…
 hud-door-unjudged = { $p0 ->
         [one] De gesloten deur wordt niet beoordeeld voor 1 apparaat zonder diepte: { $p1 }
        *[other] De gesloten deur wordt niet beoordeeld voor { $p0 } apparaten zonder diepte, eerst { $p1 }

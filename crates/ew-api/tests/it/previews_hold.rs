@@ -2626,6 +2626,16 @@ fn audit_enclosure(s: &mut Session, case: &str, cabinet: Uuid) -> Audit {
             .collect()
     };
     let doors_before = frames(s);
+    // The plate: its frame and its size in whole millimetres.
+    let plate = |s: &Session| {
+        (s.query().table::<ew_schema::MountingSurface>().iter())
+            .find(|(_, m)| m.kind == ew_schema::SurfaceKind::Plate)
+            .and_then(|(_, m)| {
+                let (w, h) = ew_derive::layout::sheet_size(m)?;
+                Some((m.frame, (w.0 / 1_000_000, h.0 / 1_000_000)))
+            })
+    };
+    let plate_before = plate(s);
     common::run_cmd(s, &plan.command.name, plan.command.params.clone());
     let new: Vec<String> = outside(s).difference(&before).cloned().collect();
     a.says(
@@ -2684,11 +2694,35 @@ fn audit_enclosure(s: &mut Session, case: &str, cabinet: Uuid) -> Audit {
         plan.doors_kept.len() == kept.len(),
         &kept,
     );
+    // The plate a cabinet that names none keeps: its frame and its size stay, and the card says its size and how much
+    // it is wider or taller than the new cabinet.
+    let said: Vec<String> = (plan.plate_kept.iter())
+        .map(|t| ew_api::catalogue().text_or_english(t, "en-GB"))
+        .collect();
+    if let (Some((_, (w, h))), false) = (plate_before, said.is_empty()) {
+        a.says(
+            "the plate keeps its size and place".to_owned(),
+            plate(s) == plate_before,
+            &plate(s),
+        );
+        let mut expected = vec![format!(
+            "{} names no mounting plate: the mounting plate keeps its size ({w} \u{d7} {h} mm) and its place.",
+            plan.number
+        )];
+        let over = |plate: i64, outer: Option<ew_units::Nm>| outer.map(|o| plate - o.0 / 1_000_000).filter(|d| *d > 0);
+        let inside = "than the new cabinet.";
+        expected.extend(match (over(w, own.as_ref().and_then(|o| o.width)), over(h, own.as_ref().and_then(|o| o.height))) {
+            (Some(x), Some(y)) => Some(format!("It is {x} mm wider and {y} mm taller {inside}")),
+            (Some(x), None) => Some(format!("It is {x} mm wider {inside}")),
+            (None, Some(y)) => Some(format!("It is {y} mm taller {inside}")),
+            (None, None) => None,
+        });
+        a.says(said.join(" "), said == expected, &expected);
+    }
     a.cannot(
         &format!(
-            "the datum corner ({:?}) and the plate kept ({})",
-            plan.datum.as_ref().map(ew_api::Text::english),
-            plan.plate_kept
+            "the datum corner ({:?})",
+            plan.datum.as_ref().map(ew_api::Text::english)
         ),
         "enclosure_set_part.rs measures every place from its datum before and after",
     );
@@ -2744,6 +2778,19 @@ fn the_copy_and_cabinet_cards_say_what_follows() {
         json!({"enclosure": enclosure.to_string(), "kind": "door", "door": 1}),
     );
     audits.push(audit_enclosure(&mut s, "a cabinet of one door after two", larger));
+    // A smaller cabinet that names no plate: the plate of the larger one stays, wider and taller than it.
+    let bare = crate::enclosure_set_part::own_part(
+        &mut s,
+        "enclosure",
+        &[
+            ("part_number", "OWN-CAB-BARE".to_owned()),
+            ("sections.enclosure.width", "600".to_owned()),
+            ("sections.enclosure.height", "800".to_owned()),
+            ("sections.enclosure.depth", "250".to_owned()),
+        ],
+        1,
+    );
+    audits.push(audit_enclosure(&mut s, "a smaller cabinet that names no plate", bare));
     verdict(audits);
 }
 

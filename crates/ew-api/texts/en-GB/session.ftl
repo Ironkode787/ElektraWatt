@@ -368,6 +368,10 @@ enclosure-part-door-kept = { $count ->
        *[many] { $door } keeps its size and place: the new cabinet has { $n } doors.
     }
 cabinet-size-not-known = Not known
+enclosure-part-plate-keeps = { $p0 } names no mounting plate: the mounting plate keeps its size ({ $p1 } × { $p2 } mm) and its place.
+enclosure-part-plate-wider = It is { $p0 } mm wider than the new cabinet.
+enclosure-part-plate-taller = It is { $p0 } mm taller than the new cabinet.
+enclosure-part-plate-larger = It is { $p0 } mm wider and { $p1 } mm taller than the new cabinet.
 cabinet-part-differs = Its part gives other sizes now: Change its cabinet… gives it those.
 # The Cabinet row's link, beside its size: short, so the size is never cut for it.
 cabinet-change = Change…

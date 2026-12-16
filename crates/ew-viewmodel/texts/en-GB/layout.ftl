@@ -155,7 +155,6 @@ enclosure-create-new-page = Create and draw on a new panel layout page
 enclosure-create-only = Create only
 enclosure-change-part = Change its cabinet…
 enclosure-part-card-title = { $p0 } becomes { $p1 }
-enclosure-part-plate-kept = { $p0 } names no mounting plate: the plate there is stays, at its size.
 enclosure-part-kept-from = What stands on each surface keeps its place measured from its datum: { $p0 }.
 enclosure-part-kept-datum = What stands on each surface keeps its place measured from that surface's datum corner.
 enclosure-not-layout = This page is not a panel layout page. The enclosure is drawn on a new panel layout page, page { $p0 } in section { $p1 }; Create only makes the enclosure without drawing it.
@@ -454,7 +453,9 @@ layout-open-door = Open the door
 reason-layout-cutout = The part goes in a cut-out of a door or a wall.
 hud-layout-door = Door
 # A door's page where the closed-door check cannot judge whether the door closes (doc 12 §7).
-hud-door-no-room = The closed door of { $p0 } is not judged: its part gives no depth between the plate and the door
+hud-door-no-room = The closed door of { $p0 } is not judged: the cabinet was set without a depth between the plate and the door
+# The same, where the cabinet's part gives no such depth either: both steps, in their order.
+hud-door-no-room-part = The closed door of { $p0 } is not judged: neither the cabinet nor its part has a depth between the plate and the door. Give the part that depth, then Change its cabinet…
 hud-door-unjudged = { $p0 ->
         [one] The closed door is not judged for 1 device without a depth: { $p1 }
        *[other] The closed door is not judged for { $p0 } devices without a depth, { $p1 } first

@@ -29,8 +29,10 @@ The sample project has its mounting plate on page 902, its door on page 904 and 
    listed once per part to place. Put the handle on the door in front of its switch.
 5. Whether the door closes over what stands behind it is judged from the parts' depths. Where a part has no depth,
    the door's page says so in its HUD, such as "The closed door is not judged for 7 devices without a depth, -201X1
-   first", with **Edit part…**, which opens the first part at its depth. Choose **Check ▸ Check project**: a door the
-   check judged whole and found clear is said so in its toast, with the least room it found, "The door of -UC1
+   first", with **Edit part…**, which opens the first part at its depth. Where the cabinet was set without a depth
+   between the plate and the door, it says so with **Change its cabinet…**, which gives the cabinet its part's depth
+   (give the part that depth first, with **Edit part…**, where it has none). Choose **Check ▸ Check project**: a door
+   the check judged whole and found clear is said so in its toast, with the least room it found, "The door of -UC1
    closes clear: what stands behind it keeps at least 82.5 mm from the closed door."
 
 ## Holes and cut-outs

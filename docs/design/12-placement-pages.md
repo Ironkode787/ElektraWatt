@@ -411,10 +411,13 @@ face: the one measure Properties, the ghost, the hole table and the assembly lis
   longer lies inside its surface (EW-LAY-010), and each door record the new cabinet has no door for ("Right door keeps
   its size and place: the new cabinet has 1 door."), before Apply; Apply gives the enclosure's device the part, the
   enclosure the new part's section as its own size (§2.8), the plate device the plate the new cabinet names (a cabinet
-  that names none keeps the plate there is, and the card says so) and every surface the layout holds the new part's
-  size, each door record framed as the door it is in the cabinet's own section before (§2.8), what stands on a surface
-  keeping its place measured from the surface's datum corner, whichever corner that is (the card says which). Choosing
-  the part the cabinet has, after that part changed, gives the part's sizes as they are now.
+  that names none keeps the plate there is, at its size and place, and the card says so: "The mounting plate keeps
+  its size (700 × 760 mm) and its place.", and where the plate is wider or taller than the new cabinet's width and
+  height, by how much: "It is 100 mm wider than the new cabinet."; a plate that then stands out of the cabinet is not
+  checked) and every surface the layout holds the new part's size, each door record framed as the door it is in the
+  cabinet's own section before (§2.8), what stands on a surface keeping its place measured from the surface's datum
+  corner, whichever corner that is (the card says which). Choosing the part the cabinet has, after that part changed,
+  gives the part's sizes as they are now.
 - **Tags.** The enclosure device and its plate take the numbering scheme's tags, not frozen ones: the enclosure letter
   `UC` with the lowest counter no `UC` tag holds, its tag printing no page since no page draws it ([03](03-domain-model.md)
   §8.2), so `-UC1`; the plate its child `U1` (`-UC1-U1`). An older project keeps its frozen tags.

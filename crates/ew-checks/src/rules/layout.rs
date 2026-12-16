@@ -879,8 +879,9 @@ pub struct DoorVerdict {
     pub room: bool,
     /// The devices not judged: they have no depth.
     pub unjudged: Vec<Id<Device>>,
-    /// The datum the first of what is not judged lacks (the enclosure's part without the room, else the first
-    /// device's part), where a part names it.
+    /// The datum the first of what is not judged lacks, where a part names it: without the room, the datum the
+    /// cabinet's part lacks too (it then gives the cabinet none on Change its cabinet…; `None` where the part has it
+    /// and only the cabinet's own section lacks it); else the first device's part.
     pub lack: Option<PartLack>,
     /// How many collisions with the closed door it found.
     pub hits: usize,

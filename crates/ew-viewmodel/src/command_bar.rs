@@ -1859,15 +1859,38 @@ fn select_prompt(model: &Whole, stack: &mut usize, buttons: &mut Vec<HudButton>)
             Some(strings::format_count(crate::count_key!("hud-layout-glands"), n))
         };
         // A door whose closing the check cannot judge (doc 12 §7, the check's own judgement): why, how many, and the
-        // way to the first datum it lacks (Edit part…), else to the first device.
+        // way to the first datum it lacks (Edit part…), else to the first device. A cabinet set without the depth to its
+        // door gets it by Change its cabinet… (its own size, doc 12 §2.8), after Edit part… where its part lacks it too.
         let door = |t: &ew_api::output::PanelTables, buttons: &mut Vec<HudButton>| {
-            let judged = model
-                .project_session()?
+            let session = model.project_session()?;
+            let judged = session
                 .door_judgements()
                 .into_iter()
                 .find(|j| j.doors.contains(&t.surface))?;
             let text = if !judged.room {
-                strings::format(key!("hud-door-no-room"), &[&judged.cabinet])
+                let location = (session.location_enclosures().into_iter())
+                    .find(|(_, tag, ..)| *tag == judged.cabinet)
+                    .map(|(location, ..)| location);
+                if let Some((copy, field)) = judged.lack {
+                    buttons.push(button(
+                        strings::text(key!("action-part-edit-card")).to_owned(),
+                        "parts.open",
+                        serde_json::json!({ "part": format!("id:{copy}"), "field": field }),
+                    ));
+                }
+                if let Some(location) = location {
+                    buttons.push(button(
+                        strings::text(key!("enclosure-change-part")).to_owned(),
+                        "layout.enclosure_new",
+                        serde_json::json!({ "change_part": true, "location": location.to_string() }),
+                    ));
+                }
+                let key = if judged.lack.is_some() {
+                    key!("hud-door-no-room-part")
+                } else {
+                    key!("hud-door-no-room")
+                };
+                return Some(strings::format(key, &[&judged.cabinet]));
             } else if let Some((first, tag)) = judged.unjudged.first() {
                 if judged.lack.is_none() {
                     buttons.push(button(

@@ -29,8 +29,9 @@ the parts list and the enclosure legend read it from there.
    +CAB1 on this page** and puts its mounting plate on the page as it is. To give it another cabinet, such as one of
    your own, choose **Change its cabinet…** there (or **Choose…** on the **Part** row of -UC1 in Properties): the card
    gives the cabinet's size before and after, says which surfaces change size and what would no longer fit, and names
-   a door the new cabinet has none for (it keeps its size and place), and **Apply** changes the cabinet, its mounting
-   plate and its surfaces in one step.
+   a door the new cabinet has none for (it keeps its size and place) and a mounting plate it does not replace (it
+   keeps its size and place, and the card says how much wider or taller it is than the new cabinet), and **Apply**
+   changes the cabinet, its mounting plate and its surfaces in one step.
    On a page that is not a panel layout page, the button reads **Create and draw on a new panel layout page** (or
    **Draw … on a new panel layout page**): it makes the panel layout page after the page shown and draws the
    enclosure there. **Create only** beside it makes the enclosure without drawing it.

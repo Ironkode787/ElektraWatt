@@ -638,7 +638,8 @@ impl Area<State> {
 
     /// The card of giving an enclosure another cabinet (doc 12 §3.1): the cabinet's own size and the sizes of its surfaces
     /// that change, what then no longer lies inside its surface, a door the new cabinet has no door for, a plate kept
-    /// where the new cabinet names none; Apply makes it one step. The part dialog gives way to it.
+    /// where the new cabinet names none, with how much it is larger than the new cabinet's inside; Apply makes it one
+    /// step. The part dialog gives way to it.
     pub(in crate::shell) fn enclosure_part_card(
         &mut self,
         plan: ew_api::output::EnclosurePartPlan,
@@ -653,12 +654,7 @@ impl Area<State> {
             ),
             None => strings::keyed(key!("enclosure-part-kept-datum"), Vec::new()),
         });
-        if plan.plate_kept {
-            lines.push(strings::keyed(
-                key!("enclosure-part-plate-kept"),
-                vec![plan.number.as_str().into()],
-            ));
-        }
+        lines.extend(plan.plate_kept.iter().cloned());
         let card = crate::properties::PartCard {
             blocked: None,
             title: strings::keyed(

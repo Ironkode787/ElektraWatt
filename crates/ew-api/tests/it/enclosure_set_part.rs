@@ -19,7 +19,7 @@ use serde_json::json;
 
 /// A part of the project's own of kind `kind` with the fields `fields`, and `doors` doors hinged left, the last of
 /// several on the right.
-fn own_part(s: &mut Session, kind: &str, fields: &[(&str, String)], doors: usize) -> Uuid {
+pub(crate) fn own_part(s: &mut Session, kind: &str, fields: &[(&str, String)], doors: usize) -> Uuid {
     let mut d = s.new_part_draft().expect("a new part");
     d.to_library = false;
     s.set_draft_field(&mut d, "kind", kind).expect("kind");

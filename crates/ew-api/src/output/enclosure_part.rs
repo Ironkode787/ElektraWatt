@@ -29,8 +29,9 @@ pub struct EnclosurePartPlan {
     pub outside: Vec<crate::Text>,
     /// Each door record that takes no door of the new cabinet, which keeps its size and place, in words.
     pub doors_kept: Vec<crate::Text>,
-    /// Whether the new cabinet names no plate, so the plate there is stays.
-    pub plate_kept: bool,
+    /// Where the new cabinet names no plate and a plate stands: that it keeps its size and its place, and by how much it
+    /// is wider or taller than the new cabinet's inside, where it is (in words); empty otherwise.
+    pub plate_kept: Vec<crate::Text>,
     /// The datum corner the places are kept from, where every surface of the enclosure has the same one, in words;
     /// `None` where they differ (each surface's own).
     pub datum: Option<crate::Text>,
@@ -49,6 +50,33 @@ pub(crate) fn cabinet_size(q: &Q, section: Option<&EnclosureSection>) -> crate::
         return text!("cabinet-size-not-known");
     }
     crate::Text::bare(format!("{} mm", lengths.join(" \u{d7} ")))
+}
+
+/// What Change its cabinet… to the cabinet part `number` of section `new`, which names no plate, says of the plate of
+/// `enclosure` (doc 12 §3.1): `layout.enclosure.set_part` keeps its frame and its size, so it keeps its size and its
+/// place, and where it is wider or taller than the new cabinet (its width and height: its wall is a datum nothing reads),
+/// by how much. Nothing where no plate stands.
+fn plate_kept(q: &Q, enclosure: Id<Enclosure>, number: &str, new: &EnclosureSection) -> Vec<crate::Text> {
+    let Some((w, h)) = (ew_derive::layout::surfaces(q, enclosure).into_iter())
+        .find(|f| f.kind == ew_schema::SurfaceKind::Plate)
+        .and_then(|f| f.record)
+        .and_then(|r| q.table::<ew_schema::MountingSurface>().get(r))
+        .and_then(|s| ew_derive::layout::sheet_size(&s))
+    else {
+        return Vec::new();
+    };
+    let (w, h) = (i128::from(w.0), i128::from(h.0));
+    let mm = |n: i128| mm_text(q, n);
+    let mut out = vec![text!("enclosure-part-plate-keeps", number, mm(w), mm(h))];
+    let over =
+        |plate: i128, outer: Option<ew_units::Nm>| outer.map(|o| plate - i128::from(o.0)).filter(|d| *d > 0);
+    out.extend(match (over(w, new.width), over(h, new.height)) {
+        (Some(x), Some(y)) => Some(text!("enclosure-part-plate-larger", mm(x), mm(y))),
+        (Some(x), None) => Some(text!("enclosure-part-plate-wider", mm(x))),
+        (None, Some(y)) => Some(text!("enclosure-part-plate-taller", mm(y))),
+        (None, None) => None,
+    });
+    out
 }
 
 impl Session {
@@ -98,11 +126,17 @@ impl Session {
                 .then(|| corners.first().map(ew_derive::text::corner))
                 .flatten()
         };
-        let plate_kept = item
+        // A cabinet that names its plate gives the plate that one, centred; one that names none keeps the plate there is.
+        let plate_kept = if item
             .sections
             .enclosure
             .as_ref()
-            .is_some_and(|s| s.plate.is_none());
+            .is_some_and(|s| s.plate.is_some())
+        {
+            Vec::new()
+        } else {
+            plate_kept(&q, enclosure, item.part_number.as_str(), &new_section)
+        };
         let cmd = ew_commands::commands::SetEnclosurePart {
             enclosure,
             part: Id::from_uuid(copy),

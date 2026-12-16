@@ -160,13 +160,14 @@ pub struct DoorJudgement {
     pub cabinet: String,
     /// Its doors' surfaces.
     pub doors: Vec<Uuid>,
-    /// Whether its part gives the room between the plate and the closed door: without it nothing is judged.
+    /// Whether its own section gives the room between the plate and the closed door: without it nothing is judged.
     pub room: bool,
     /// Whether the door closes over what stands behind it: judged whole, and nothing hit.
     pub closes: bool,
     /// The devices not judged for want of a depth, each with its tag, in placement order.
     pub unjudged: Vec<(Uuid, String)>,
-    /// The part copy and the field the first of what is not judged lacks (Edit part… opens it there).
+    /// The part copy and the field the first of what is not judged lacks (Edit part… opens it there): without the
+    /// room, the cabinet's part where it lacks the depth too.
     pub lack: Option<(Uuid, &'static str)>,
     /// The smallest room left between what stands behind the door and the closed door, in millimetres ("42"); `None`
     /// where nothing was judged.
