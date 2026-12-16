@@ -351,6 +351,8 @@ accessory-cover-plural = Covers
 accessory-other-plural = Accessories
 ## An added part of a copy its device uses more than once, by its number (doc 12 §2.3): "EW-GEN-MCB-4 (added part 2)"
 word-added-use = { $p0 } (added part { $p1 })
+# An added part's own placement in a sentence: its device, then the part ("-102F1's AUX-W").
+placement-added = { $p0 }'s { $p1 }
 ## The surfaces of a cabinet (doc 12 §2.8)
 
 surface-plate = Mounting plate

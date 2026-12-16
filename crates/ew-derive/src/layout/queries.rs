@@ -169,6 +169,21 @@ pub fn realised_use(q: &Q, device: &Device, pl: &Placement) -> Option<PartUse> {
     realised_index(q, device, pl).map(|i| device.parts[i].clone())
 }
 
+/// The placement `pl` in a sentence, its device named `tag`: the tag alone, and for an added part's own placement the
+/// part after it ("-102F1's AUX-W", [`use_name`]), so that a line about a block that stands by itself never names its
+/// device's own place.
+pub fn placement_words(q: &Q, pl: &Placement, tag: ew_l10n::TextArg) -> ew_l10n::TextArg {
+    let Some(device) = q.devices().get(pl.device) else {
+        return tag;
+    };
+    match realised_use(q, device, pl) {
+        Some(u) if u.added.is_some() => {
+            text!("placement-added", tag, use_name(q, device, &u.part, u.added)).into()
+        }
+        _ => tag,
+    }
+}
+
 /// [`realised_use`] as the index of the use in the device's `parts`.
 pub fn realised_index(q: &Q, device: &Device, pl: &Placement) -> Option<usize> {
     realisation(q, device, pl).realised.index()

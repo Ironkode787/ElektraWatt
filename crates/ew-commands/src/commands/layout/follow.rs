@@ -297,19 +297,24 @@ pub(crate) fn follow_device_parts(tx: &mut TxBuilder<'_>, changed: &[Id<Device>]
                 }
                 verdict
             });
+            // A placement by its device's tag, an added part's own by its part after it ("-102F1's AUX-W").
+            let placed = |p: Id<Placement>| match qn.table::<Placement>().get(p) {
+                Some(pl) => ew_derive::layout::placement_words(&qn, &pl, placed_tag(tx, p)),
+                None => placed_tag(tx, p),
+            };
             let short = match judged {
                 Some(Err(SnapError::PastEnd { by, .. })) => Some(text!(
                     "notice-part-rail-short",
-                    placed_tag(tx, *p),
+                    placed(*p),
                     ew_derive::mm_exact(wider),
                     rail_in_sentence(&qb, c),
                     ew_derive::mm_exact((wider - by).max(0))
                 )),
                 Some(Err(SnapError::Locked(Some(locked)))) => Some(text!(
                     "notice-part-rail-locked",
-                    placed_tag(tx, *p),
+                    placed(*p),
                     ew_derive::mm_exact(wider),
-                    placed_tag(tx, locked),
+                    placed(locked),
                     rail_in_sentence(&qb, c)
                 )),
                 _ => None,

@@ -162,7 +162,8 @@ lists last:
    moves,** under the same mark, and the line never says that nothing moves over a layout the check then faults: a
    device turned on its rail, or of a size not known before, is not pushed and grows over its neighbour ("-102F1
    overlaps -X1031"); a strip whose terminals get wider, or an item that is pushed, passes its rail's end ("-X1031
-   stands past the end of rail 3"). These lines are the layout check's own findings on the preview the command makes
+   stands past the end of rail 3"); an added part placed by itself is named as itself, after its device ("-102F1's
+   AUX-W stands past the end of rail 2"). These lines are the layout check's own findings on the preview the command makes
    (EW-LAY-006 and EW-LAY-010: those it has after the change and not before), so they are what the next check
    reports, however the thing stands; a finding neither sentence fits names its thing ("The check then reports
    +CAB-X1031") unless a line already names it. Nothing new is moved for them. Nor does the line say that nothing

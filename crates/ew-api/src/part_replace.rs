@@ -1322,10 +1322,20 @@ fn layout_faults(before: &ew_derive::Q, after: &ew_derive::Q, homes: &[Id<Device
             };
             ew_derive::layout::carrier_label(after, c).map(ew_derive::text::carrier_in_sentence)
         };
+        // The thing past its rail's end by its placement: an added part placed by itself is not its device.
+        let placed = |a: &Id<Device>| {
+            let pl = of(Kind::Placement)
+                .next()
+                .and_then(|p| after.table::<Placement>().get(p.cast()));
+            let tag = crate::TextArg::Plain(tag(a));
+            pl.map_or(tag.clone(), |pl| {
+                ew_derive::layout::placement_words(after, &pl, tag)
+            })
+        };
         let said = match (form, devices.as_slice()) {
             (Some("placements"), [a, b]) => Some(text!("replace-overlaps", tag(a), tag(b))),
             (Some("overflow" | "off_rail" | "bracket_outside"), [a]) => {
-                rail().map(|rail| text!("replace-past-end", tag(a), rail))
+                rail().map(|rail| text!("replace-past-end", placed(a), rail))
             }
             // A strip's end bracket over its neighbour: the strip, and what it overlaps as the check names it.
             (Some("bracket_overlap"), [a]) => (f.text.named().iter())

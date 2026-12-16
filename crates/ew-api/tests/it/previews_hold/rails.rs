@@ -42,6 +42,29 @@ fn an_added_part_made_wider_says_what_moves_on_its_rail() {
     verdict(audits);
 }
 
+/// A part placed by itself that grows longer than its rail is named as itself, never as its device, whose own breaker
+/// keeps its size: Save's question says "-102F1's OWN-ADDED is 582 mm wider" and that it stands past the rail's end.
+/// Before, both lines named -102F1.
+#[test]
+fn an_added_part_past_its_rails_end_is_named_as_itself() {
+    let (s, number) = sample_with_an_added_part_on_a_rail();
+    let mut sheet = s.part_draft(held(&s, number)).expect("its sheet");
+    s.set_draft_field(&mut sheet, "mech.width", "600")
+        .expect("a width");
+    let plan = s.part_edit_plan(&sheet).expect("a plan");
+    let rail: Vec<String> = plan.rail.iter().map(|t| t.english()).collect();
+    let block = format!("-102F1's {number}");
+    assert!(
+        rail.iter().any(|l| l.starts_with(&format!("{block} is 582 mm wider"))),
+        "{rail:#?}"
+    );
+    assert!(
+        (rail.iter()).any(|l| l.starts_with(&format!("{block} stands past the end of"))),
+        "{rail:#?}"
+    );
+    assert!(!rail.iter().any(|l| l.starts_with("-102F1 is ")), "{rail:#?}");
+}
+
 /// The test rail's three strips ([`common::strips_on_a_test_rail`]) with -102F1 after them, at 170 mm (its footprint
 /// 161 to 179 mm), and a part added to it (a copy of its breaker) placed by itself beside it, at 190 mm; then the
 /// terminals made wider by Update library (10 mm): the strips grow and push both of -102F1's placements, and the
