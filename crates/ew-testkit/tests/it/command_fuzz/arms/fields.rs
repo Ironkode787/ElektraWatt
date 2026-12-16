@@ -3,10 +3,13 @@
 
 //! Arms for field values, paste and delete.
 
+use std::collections::{BTreeMap, BTreeSet};
+
+use super::super::wire_values::{clamps, wires};
 use super::*;
-use ew_derive::Q;
+use ew_derive::{PhysicalWire, Q};
 use ew_ids::Id;
-use ew_schema::{Connection, Endpoint, Function};
+use ew_schema::{Connection, Endpoint, Function, Page};
 
 pub(super) fn fields_set(live: &Live, rng: &mut SplitMix64) -> Option<Step> {
     if rng.chance(7)
@@ -342,49 +345,147 @@ pub(super) fn edit_paste(live: &Live, rng: &mut SplitMix64) -> Option<Step> {
     }
 }
 
-/// The wires a step that draws new functions with new symbols and draws no wire of its own may change (a paste of a
-/// fragment without wires, a placing without a hint; one hint's wire is the one new wire the same law allows): a symbol
-/// dropped onto a wire cuts it (normaliser 7, `connection_split`, doc 06 §3.2 and doc 13 §2.3), one wire per symbol.
-/// None is removed, each wire added or drawn otherwise has an end at a connection point of a new function (the step
-/// minted it), and there is at most one new wire per new representation. The values and numbers of the wires around
-/// such a wire follow it (doc 13 §2.3), which oracle (g) judges.
+/// The law of a step that draws functions with new symbols and no wire of its own but a placing's hint (a paste of a
+/// fragment without wires, `device.place`, `box.black`, `macro.insert`). It may change this of the connections, and
+/// nothing more:
+/// - a symbol dropped onto a wire cuts it (normaliser 7, `connection_split`: doc 06 §3.2 and §5.3, FR-CON-008; doc 13
+///   §2.3, "a device placed on a wire cuts it into two such wires"): the ends and the route of the cut connection, at a
+///   connection point of a function a new symbol draws (a new one, or one drawn once more), and one new connection from
+///   another, at most one per new representation; a hint's wire is one new connection from such a connection point
+///   (doc 06 §5.3);
+/// - a connection that stands in a wire, before or after the step, that is new or whose clamps changed may take other
+///   own values, which follow the wire (doc 13 §2.3, normaliser 8a; oracle (g) judges them), and another number: such a
+///   wire prints a number that a wire it was made from printed or the counter its carrier held already, else the next
+///   free counters of its page (doc 08 §5.3, normaliser 12; judged here, [`new_numbers`]);
+/// - no connection is removed, and every other connection holds its whole record: its ends, route, values, number and
+///   every other member.
 pub(super) fn wires_of_new_symbols(qb: &Q, qa: &Q) -> Result<(), String> {
-    let drawing = |c: &Connection| (c.a.clone(), c.b.clone(), c.page, c.route.clone(), c.kind.clone());
-    let new: Vec<Id<Function>> = qa
-        .functions()
-        .ids()
-        .filter(|f| !qb.functions().contains(*f))
+    let new: BTreeSet<Id<Function>> = (qa.reps().iter())
+        .filter(|(r, _)| !qb.reps().contains(*r))
+        .flat_map(|(_, r)| r.functions.clone())
         .collect();
     let at_new = |c: &Connection| {
         [&c.a, &c.b]
             .into_iter()
             .any(|e| matches!(e, Endpoint::Cp(g, _) if new.contains(g)))
     };
+    // The connections of the wires, before or after the step, that are new or whose clamps changed.
+    let (wb, wa) = (wires(qb), wires(qa));
+    let mut changed_wires: BTreeSet<Id<Connection>> = BTreeSet::new();
+    let mut changed_after: BTreeMap<Id<Connection>, &PhysicalWire> = BTreeMap::new();
+    for p in ew_derive::wire_changes(&wb, &wa) {
+        if !matches!((p.before, p.after), (Some(b), Some(a)) if clamps(b) == clamps(a)) {
+            let both = [p.before, p.after].into_iter().flatten();
+            changed_wires.extend(both.flat_map(|w| w.constituents.iter().copied()));
+            changed_after.extend(p.after.map(|w| (w.id, w)));
+        }
+    }
     if let Some(id) = qb.connections().ids().find(|id| !qa.connections().contains(*id)) {
         return Err(format!("the step removed the wire {id:?}"));
     }
     let mut added = 0;
     for (id, c) in qa.connections().iter() {
-        match qb.connections().get(id) {
-            None if at_new(c) => added += 1,
-            None => {
+        let Some(old) = qb.connections().get(id) else {
+            if !at_new(c) {
                 return Err(format!(
                     "the step added the wire {id:?}, which ends at no new connection point"
                 ));
             }
-            Some(old) if drawing(old) != drawing(c) && !at_new(c) => {
-                return Err(format!(
-                    "the step drew the wire {id:?} otherwise, which ends at no new connection point"
-                ));
-            }
-            Some(_) => {}
+            added += 1;
+            continue;
+        };
+        let mut may = (**old).clone();
+        if at_new(c) {
+            (may.a, may.b, may.route) = (c.a.clone(), c.b.clone(), c.route.clone());
+        }
+        if changed_wires.contains(&id) {
+            (may.overrides, may.number) = (c.overrides.clone(), c.number.clone());
+        }
+        if may != **c {
+            return Err(format!(
+                "the step changed the connection {id:?} beyond a cut, a hint's wire and the wires they change: {}",
+                differing(&may, c).join(", ")
+            ));
         }
     }
     let symbols = qa.reps().ids().filter(|r| !qb.reps().contains(*r)).count();
     if added > symbols {
         return Err(format!("the step added {added} wires with {symbols} new symbols"));
     }
+    new_numbers(qb, qa, &wb, &changed_after)
+}
+
+/// The numbers of the wires that are new or whose clamps changed (`changed`, by ID) as doc 08 §5.3 gives them: a number
+/// that a wire it was made from (one it shares a connection or a clamp with) printed, or the counter its carrier held
+/// already (a wire that enters the lists keeps the counter it carries); else the next free counters of its page, one
+/// above the highest the page's other wires print, in a row.
+fn new_numbers(
+    qb: &Q,
+    qa: &Q,
+    wb: &[PhysicalWire],
+    changed: &BTreeMap<Id<Connection>, &PhysicalWire>,
+) -> Result<(), String> {
+    let printed: BTreeMap<Id<Connection>, u32> = ew_derive::drawing_order(qb)
+        .iter()
+        .filter_map(|w| Some((w.wire, w.counter(qb)?)))
+        .collect();
+    let held = |id: Id<Connection>| match qb.connections().get(id).map(|c| &c.number) {
+        Some(ew_schema::NumberSpec::Assigned(a)) => Some(a.counter),
+        _ => None,
+    };
+    let mut top: BTreeMap<Id<Page>, u32> = BTreeMap::new();
+    let mut fresh: BTreeMap<Id<Page>, Vec<u32>> = BTreeMap::new();
+    for d in ew_derive::drawing_order(qa) {
+        let (Some(page), Some(n)) = (d.numbered_page(), d.counter(qa)) else {
+            continue;
+        };
+        if let Some(w) = changed.get(&d.wire) {
+            let mut made_from = wb
+                .iter()
+                .filter(|b| {
+                    b.constituents.iter().any(|c| w.constituents.contains(c))
+                        || clamps(b).iter().any(|c| clamps(w).contains(c))
+                })
+                .filter_map(|b| printed.get(&b.id));
+            if !made_from.any(|m| *m == n) && held(d.wire) != Some(n) {
+                fresh.entry(page).or_default().push(n);
+                continue;
+            }
+        }
+        let t = top.entry(page).or_default();
+        *t = (*t).max(n);
+    }
+    for (page, mut got) in fresh {
+        got.sort_unstable();
+        let t = top.get(&page).copied().unwrap_or(0);
+        let want: Vec<u32> = (1..=u32::try_from(got.len()).unwrap_or(u32::MAX))
+            .map(|k| t.saturating_add(k))
+            .collect();
+        if got != want {
+            return Err(format!(
+                "the step numbered new or changed wires {got:?} on a page whose next free numbers are {want:?}"
+            ));
+        }
+    }
     Ok(())
+}
+
+/// The members in which two connection records differ, by name.
+fn differing(a: &Connection, b: &Connection) -> Vec<&'static str> {
+    [
+        ("ends", a.a != b.a || a.b != b.b),
+        ("page", a.page != b.page),
+        ("route", a.route != b.route),
+        ("kind", a.kind != b.kind),
+        ("values", a.overrides != b.overrides),
+        ("number", a.number != b.number),
+        ("source", a.source_ref != b.source_ref),
+        ("computed", a.computed != b.computed),
+        ("other members", a.extra != b.extra || a.v != b.v),
+    ]
+    .into_iter()
+    .filter_map(|(name, differs)| differs.then_some(name))
+    .collect()
 }
 
 /// `fields.set` with `copies`: a connection's wire part set to a part of another library carried in the command

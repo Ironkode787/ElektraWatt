@@ -29,7 +29,7 @@ use ew_schema::{Connection, ConnectionKind, EndOverride};
 use serde_json::json;
 
 /// Every physical wire of the project once, by ID.
-fn wires(q: &Q) -> Vec<PhysicalWire> {
+pub fn wires(q: &Q) -> Vec<PhysicalWire> {
     let partition = q.get::<PotentialPartition>(());
     let mut by_id: BTreeMap<Id<Connection>, PhysicalWire> = BTreeMap::new();
     for p in partition.potentials() {
@@ -41,7 +41,7 @@ fn wires(q: &Q) -> Vec<PhysicalWire> {
 }
 
 /// The two clamps of a wire, sorted.
-fn clamps(w: &PhysicalWire) -> [ew_derive::CpRef; 2] {
+pub fn clamps(w: &PhysicalWire) -> [ew_derive::CpRef; 2] {
     let mut c = [w.ends[0].cp, w.ends[1].cp];
     c.sort();
     c

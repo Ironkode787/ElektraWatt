@@ -411,6 +411,7 @@ pub(super) fn macro_insert(live: &Live, rng: &mut SplitMix64) -> Option<Step> {
             Some(
                 cmd(params(json!([good])))
                     .counts(&[(Table::Devices, 1), (Table::Functions, 1), (Table::Reps, 1)])
+                    .check(wires_of_new_symbols)
                     .check(move |_, after| {
                         after
                             .devices()

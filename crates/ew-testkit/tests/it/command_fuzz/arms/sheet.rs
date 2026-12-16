@@ -800,12 +800,16 @@ pub(super) fn box_black(live: &Live, rng: &mut SplitMix64) -> Option<Step> {
                 p["copies"] = json!([c]);
                 parts = 1;
             }
-            Some(Step::cmd("box.black", p).counts(&[
-                (Table::Reps, 1),
-                (Table::Functions, entries),
-                (Table::Devices, 1),
-                (Table::Parts, parts),
-            ]))
+            Some(
+                Step::cmd("box.black", p)
+                    .counts(&[
+                        (Table::Reps, 1),
+                        (Table::Functions, entries),
+                        (Table::Devices, 1),
+                        (Table::Parts, parts),
+                    ])
+                    .check(wires_of_new_symbols),
+            )
         }
         // The command refuses: an entry that is no black box belongs to `device.place`.
         12 => {
@@ -840,11 +844,11 @@ pub(super) fn box_black(live: &Live, rng: &mut SplitMix64) -> Option<Step> {
                     "cps": [{"idx": 0, "dir": "right", "pos": [4 * n, n]}, {"idx": 1, "dir": "left", "pos": [0, n]}],
                 });
             }
-            Some(Step::cmd("box.black", p).counts(&[
-                (Table::Reps, 1),
-                (Table::Functions, 1),
-                (Table::Devices, 1),
-            ]))
+            Some(
+                Step::cmd("box.black", p)
+                    .counts(&[(Table::Reps, 1), (Table::Functions, 1), (Table::Devices, 1)])
+                    .check(wires_of_new_symbols),
+            )
         }
     }
 }

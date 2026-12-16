@@ -135,9 +135,14 @@ pub(super) fn part_at_another_hash(live: &Live, part: &Value) -> Option<Value> {
     )
 }
 
-/// A placing of a new function counts no connections but the wire of its hint: a symbol dropped onto a wire cuts it
-/// (normaliser 7, doc 06 §3.2, doc 13 §2.3), which [`wires_of_new_symbols`] holds it to.
+/// A placing counts no connections but the wire of its hint: a symbol dropped onto a wire cuts it (normaliser 7, doc 06
+/// §3.2, doc 13 §2.3), which [`wires_of_new_symbols`] holds every placing that commits to, whatever its target.
 pub(super) fn device_place(live: &Live, rng: &mut SplitMix64) -> Option<Step> {
+    placing(live, rng).map(|s| s.check(wires_of_new_symbols))
+}
+
+/// A `device.place` step of any target, without the law every placing is held to ([`device_place`]).
+fn placing(live: &Live, rng: &mut SplitMix64) -> Option<Step> {
     let pages = pages_taking_reps(live);
     let page = *rng.pick(&pages)?;
     let fits: Vec<&SymInfo> = live
@@ -171,16 +176,12 @@ pub(super) fn device_place(live: &Live, rng: &mut SplitMix64) -> Option<Step> {
                 p["copies"] = json!([c]);
                 parts = 1;
             }
-            Some(
-                Step::cmd("device.place", p)
-                    .counts(&[
-                        (Table::Reps, 1),
-                        (Table::Functions, entries),
-                        (Table::Devices, 1),
-                        (Table::Parts, parts),
-                    ])
-                    .check(wires_of_new_symbols),
-            )
+            Some(Step::cmd("device.place", p).counts(&[
+                (Table::Reps, 1),
+                (Table::Functions, entries),
+                (Table::Devices, 1),
+                (Table::Parts, parts),
+            ]))
         }
         // A `from_part` target that cannot be made: the command refuses it; refused: a part copy that does not exist.
         21 => {
@@ -269,7 +270,6 @@ pub(super) fn device_place(live: &Live, rng: &mut SplitMix64) -> Option<Step> {
             Some(
                 Step::cmd("device.place", p)
                     .counts(&[(Table::Reps, 1), (Table::Functions, 1), (Table::Devices, 1)])
-                    .check(wires_of_new_symbols)
                     .check(move |before, after| {
                         let strip = typed(&strip_id).ok_or("a strip ID")?;
                         let have = |q: &ew_derive::Q| -> std::collections::BTreeMap<String, u32> {
@@ -380,11 +380,7 @@ pub(super) fn device_place(live: &Live, rng: &mut SplitMix64) -> Option<Step> {
                 counts.push((Table::Connections, 1));
             }
             // A hint wires to a function on the page, which the model may refuse for its own reasons.
-            Some(
-                Step::cmd("device.place", p)
-                    .counts(&counts)
-                    .check(wires_of_new_symbols),
-            )
+            Some(Step::cmd("device.place", p).counts(&counts))
         }
     }
 }
