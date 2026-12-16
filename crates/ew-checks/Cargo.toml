@@ -31,7 +31,7 @@ toml.workspace = true
 # The rule messages in Fluent (doc 15 §3.8): one `rules.ftl` per language, compiled into the binary and
 # rendered by the one renderer (architecture §18).
 ew-l10n = { path = "../ew-l10n" }
-ew-hack = { version = "0.4.5", path = "../ew-hack" }
+ew-hack = { version = "0.5.0", path = "../ew-hack" }
 ew-ids = { path = "../ew-ids" }
 # What an import finding says (`Say`): the EW-IMP rules word the findings an import run stores in the reader's language.
 ew-interop-api = { path = "../ew-interop-api" }
