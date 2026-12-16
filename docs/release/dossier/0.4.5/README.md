@@ -57,8 +57,8 @@ after its own review. A fix round of four lanes and their follow-ups closed on 2
   are rows (FT-2578 to FT-2600).
 - **The gates.** Before each merge the whole workspace check passed on the build machine, with `cargo xtask gen`,
   `api-guard` ("0 breaking, 658 additive" at the last) and `book-po --check`; the last ran 9,565 tests, all passed,
-  5 skipped. Some gates' first runs failed only because a test passed its 120-second limit while other builds loaded
-  the machine; each such gate passed whole on its rerun (FT-2595). On the candidate's tip, the whole check and the
+  5 skipped. Two gates' first runs failed only because a test passed its 120-second limit while other builds loaded
+  the machine; each passed whole on its rerun (FT-2595). On the candidate's tip, the whole check and the
   deep run: [GATE].
 
 ## 3. What the candidate leaves open
