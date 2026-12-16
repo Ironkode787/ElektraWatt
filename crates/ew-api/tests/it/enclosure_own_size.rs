@@ -412,6 +412,11 @@ fn change_its_cabinet_frames_each_door_by_the_door_it_is() {
     );
     let link = row.link.expect("Change its cabinet…");
     assert_eq!(link.actions.last().map(|a| a.0), Some("part.choose"));
+    // The link is named as the command it runs.
+    assert_eq!(
+        (link.label.english(), dutch(&link.label)),
+        ("Change its cabinet…".to_owned(), "Kast wijzigen…".to_owned())
+    );
     add_face(&mut s, "left", None);
     assert!(
         faces(&s).contains(&format!(

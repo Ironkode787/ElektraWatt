@@ -153,14 +153,15 @@ struct RowParts<'a> {
     empty_act: Option<&'static str>,
     /// The memory key of the open state of the part card the row's Details link opens (the Part row's).
     details: Option<egui::Id>,
-    /// The Details link stands on a line of its own under the value, which it would cut beside it.
-    details_below: bool,
+    /// The link beside the value (the Details link, the row's own) stands on a line of its own under the value, which
+    /// it would cut beside it.
+    link_below: bool,
 }
 
 impl RowParts<'_> {
-    /// The value cell's height: its lines, and the Details link's line under them where it stands there.
+    /// The value cell's height: its lines, and the link's line under them where it stands there.
     fn cell_height(&self) -> f32 {
-        if self.details_below {
+        if self.link_below {
             value_lines(self.t, self.prose) + self.t.size_control_inline
         } else {
             self.t
@@ -697,16 +698,24 @@ impl PropertiesPane {
                 }
             })
             .flatten();
-        // The Part row's Part details stands after the part number, and under it where both do not fit on one line or
-        // the uses take more than one: the number is never cut for the link.
+        // The link beside the value, the Part row's Part details or the row's own (the Cabinet row's Change its
+        // cabinet…), stands after the value, and under it where both do not fit on one line beside the chip or the uses
+        // take more than one: the value is never cut for the link. A link that stands for an empty value stays in its
+        // place.
         let details = (row.key == PART_ROW).then_some(self.part_details).flatten();
-        let details_below = details.is_some()
-            && (prose.is_some() || {
+        let beside = match (details, &row.link) {
+            (Some(_), _) => Some(strings::text(key!("action-part-details")).to_owned()),
+            (None, Some(l)) if !header && !value.is_empty() => Some(strings::render(&l.label)),
+            _ => None,
+        };
+        let link_below = beside.is_some_and(|words| {
+            prose.is_some() || {
                 let w = |s: &str| body_width(ui, &t, s);
                 let room = width - 2.0 * t.space_4 - label_width - t.space_3 - reserve - 2.0 * t.space_icon;
-                w(&value) + t.space_2 + w(strings::text(key!("action-part-details"))) > room
-            });
-        let value_height = if details_below {
+                w(&value) + t.space_2 + w(&words) + chip_room(ui, &t, row).unwrap_or(0.0) > room
+            }
+        });
+        let value_height = if link_below {
             value_lines(&t, prose.as_ref()) + t.size_control_inline + 2.0 * t.space_1
         } else {
             prose.as_ref().map_or(0.0, |p| p.height + 2.0 * t.space_1)
@@ -766,7 +775,7 @@ impl PropertiesPane {
             label_across: valueless && label_width > label_column_width,
             empty_act: ew_viewmodel::properties::empty_act(sheet, row),
             details,
-            details_below,
+            link_below,
         };
         let mut child = ui.new_child(
             egui::UiBuilder::new()
@@ -1295,7 +1304,7 @@ impl PropertiesPane {
             );
             (l, words, galley)
         });
-        if let Some((_, _, g)) = &row_link {
+        if let Some((_, _, g)) = row_link.as_ref().filter(|_| !p.link_below) {
             text_right -= g.size().x + t.space_2;
         }
         let details = details.map(|(id, words, open)| {
@@ -1304,7 +1313,7 @@ impl PropertiesPane {
                 crate::theme::font(&t.type_body),
                 t.accent.color32(),
             );
-            if !p.details_below {
+            if !p.link_below {
                 text_right -= g.size().x + t.space_2;
             }
             (id, words, open, g)
@@ -1327,8 +1336,19 @@ impl PropertiesPane {
             galley,
             colour.color32(),
         );
+        // A link after the value, or under it, at its start, where beside it the value would be cut.
+        let link_at = |size: Vec2| {
+            if p.link_below {
+                egui::pos2(
+                    cell.left() + t.space_icon,
+                    cell.top() + value_lines(t, prose) + 0.5 * t.size_control_inline - size.y / 2.0,
+                )
+            } else {
+                egui::pos2(value_end + t.space_2, line_y - size.y / 2.0)
+            }
+        };
         if let Some((l, words, g)) = row_link {
-            let at = egui::pos2(value_end + t.space_2, line_y - g.size().y / 2.0);
+            let at = link_at(g.size());
             let rect = egui::Rect::from_min_size(at, g.size());
             let link = child.interact(rect, p.group_id.with("row-link"), Sense::click());
             link.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Link, true, &words));
@@ -1349,15 +1369,7 @@ impl PropertiesPane {
             }
         }
         if let Some((id, words, open, g)) = details {
-            // Under the value, at its start, where beside it the value would be cut.
-            let at = if p.details_below {
-                egui::pos2(
-                    cell.left() + t.space_icon,
-                    cell.top() + value_lines(t, prose) + 0.5 * t.size_control_inline - g.size().y / 2.0,
-                )
-            } else {
-                egui::pos2(value_end + t.space_2, line_y - g.size().y / 2.0)
-            };
+            let at = link_at(g.size());
             let rect = egui::Rect::from_min_size(at, g.size());
             let link = child.interact(rect, p.group_id.with("part-details"), Sense::click());
             link.widget_info(|| egui::WidgetInfo::selected(egui::Role::Link, true, open, &words));

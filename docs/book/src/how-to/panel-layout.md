@@ -37,8 +37,8 @@ the parts list and the enclosure legend read it from there.
    enclosure there. **Create only** beside it makes the enclosure without drawing it.
 
    A cabinet keeps the size it was set with: saving its part in Parts with other sizes leaves it as it is, and the
-   **Cabinet** row of -UC1 in Properties then says that its part gives other sizes now. Its **Change…** gives the
-   cabinet those sizes, through the same card.
+   **Cabinet** row of -UC1 in Properties then says that its part gives other sizes now. Its **Change its cabinet…**
+   gives the cabinet those sizes, through the same card.
 
 ## Rails and ducts
 

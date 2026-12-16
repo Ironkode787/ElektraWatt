@@ -359,8 +359,8 @@ enclosure-part-past-top = { $p0 } mm voorbij de bovenkant
 enclosure-part-past-bottom = { $p0 } mm voorbij de onderkant
 enclosure-part-past-and = {" en "}
 cabinet-part-differs = Zijn artikel geeft nu andere maten: Kast wijzigen… geeft hem die.
-# De link van de rij Kast, naast de maten: kort, zodat de maten er nooit voor worden afgekapt.
-cabinet-change = Wijzigen…
+# De link van de rij Kast, genoemd naar de opdracht die hij uitvoert; onder de maten waar hij ze ernaast zou afkappen.
+cabinet-change = Kast wijzigen…
 replace-ways-stale = { $count ->
         [one] De loop van 1 draad klopt niet meer waar iets verschuift: Routeren geeft een nieuwe.
        *[many] De lopen van { $n } draden kloppen niet meer waar iets verschuift: Routeren geeft nieuwe.

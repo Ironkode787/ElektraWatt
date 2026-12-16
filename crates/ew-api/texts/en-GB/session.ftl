@@ -378,8 +378,8 @@ enclosure-part-past-top = { $p0 } mm past the top
 enclosure-part-past-bottom = { $p0 } mm past the bottom
 enclosure-part-past-and = {" and "}
 cabinet-part-differs = Its part gives other sizes now: Change its cabinet… gives it those.
-# The Cabinet row's link, beside its size: short, so the size is never cut for it.
-cabinet-change = Change…
+# The Cabinet row's link, named as the command it runs; under the size where beside it the size would be cut.
+cabinet-change = Change its cabinet…
 replace-ways-stale = { $count ->
         [one] The way of 1 wire no longer holds where items move: Route gives it a new one.
        *[many] The ways of { $n } wires no longer hold where items move: Route gives them new ones.

@@ -246,7 +246,8 @@ and the "…" button stand at its first line. A device's Part row names its part
 selection whose devices hold the same uses reads the same, and one whose uses differ reads ‹varies›. Where they do
 not stand on one line they stand one use a line, with no separator (one wider than the cell wrapped at its own
 words), the row growing with them; for one device Part details stands under them (a selection has no Part
-details).
+details). A row's link beside its value (Part details, the Cabinet row's Change its cabinet…) likewise stands under
+the value where beside it the value would be cut: a value is never cut for its link.
 
 **Labels give way to
 identifiers only, down to half their width.** The word floor above does not hold for
