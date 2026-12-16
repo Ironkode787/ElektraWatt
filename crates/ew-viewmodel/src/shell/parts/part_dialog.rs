@@ -52,23 +52,88 @@ pub struct ReplaceWords {
     /// Where the new part is drawn otherwise than the old: that the pages draw the device anew as the new part draws
     /// it, else that they still draw it as before and the way to draw it as the new part ([`drawing_words`]).
     pub drawing: Option<String>,
-    /// Each added part of the devices, a row with its Take off box (doc 07 §5.11).
+    /// Each added part of the devices, a row with its Take off box (doc 07 §5.11), under its section.
     pub added: Vec<AddedWords>,
-    /// What happens on the layout, a line the rail cannot make room for marked.
-    pub layout: Vec<super::dialogs::FollowLine>,
-    /// Whether the right side offers to take the device off its rail instead (making room moves other items, or the
-    /// choice is taken).
-    pub crowded: bool,
-    /// The wires whose size or colour follows another value, with the reason.
-    pub wires: Vec<String>,
-    /// The parts list's lines that change.
-    pub lists: Vec<String>,
+    /// The sections under the part's own change, in their order ([`follow_sections`]); none with nothing under it.
+    pub sections: Vec<FollowSection>,
     /// The link that adds an offer of another kind to the device instead of replacing its part ("Add it to -Q1
     /// instead", doc 07 §5.11), in the dialog that replaces the part of one device.
     pub add_instead: Option<String>,
     /// Whether what follows is said, its lead first (the part in use: that it changes nothing); `false` for a choice the
     /// command refuses (a part the device has as its own already), which says only why it cannot stand there.
     pub follows: bool,
+}
+
+/// A section of the right side under the part's own change (doc 07 §5.11): its heading, its lines, and what stands
+/// under them.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct FollowSection {
+    /// The heading ("On the layout").
+    pub heading: String,
+    /// The lines, a fault or a wire that changes marked.
+    pub lines: Vec<super::dialogs::FollowLine>,
+    /// What stands under the lines.
+    pub under: Under,
+}
+
+/// What stands under a section's lines.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Under {
+    /// Nothing.
+    Nothing,
+    /// Each added part of [`ReplaceWords::added`] with its Take off box.
+    Added,
+    /// The choice to make room on the rail or to take the device off it instead.
+    RailChoice,
+}
+
+/// The right side's sections in their order (doc 07 §5.11): the devices' added parts, what happens on the layout (with
+/// the choice to take the device off its rail where it is `crowded`), the wires that change, each marked, or that none
+/// does, and the parts list's lines that change, or that none does. A section with nothing under it is left out, so
+/// that no heading stands alone; a row that changes nothing has none.
+fn follow_sections(
+    added: bool,
+    layout: Vec<super::dialogs::FollowLine>,
+    crowded: bool,
+    wires: Vec<String>,
+    lists: Vec<String>,
+) -> Vec<FollowSection> {
+    use super::dialogs::FollowLine;
+    let or_none = |lines: Vec<FollowLine>, none: Key<'static>| {
+        if lines.is_empty() {
+            vec![FollowLine::plain(strings::text(none))]
+        } else {
+            lines
+        }
+    };
+    let rail = if crowded {
+        Under::RailChoice
+    } else {
+        Under::Nothing
+    };
+    let wires = or_none(
+        wires.into_iter().map(FollowLine::marked).collect(),
+        key!("part-replace-wires-same"),
+    );
+    let lists = or_none(
+        lists.into_iter().map(FollowLine::plain).collect(),
+        key!("part-replace-lists-same"),
+    );
+    let added = if added { Under::Added } else { Under::Nothing };
+    [
+        (key!("part-replace-added"), Vec::new(), added),
+        (key!("part-replace-layout"), layout, rail),
+        (key!("part-replace-wires"), wires, Under::Nothing),
+        (key!("part-replace-lists"), lists, Under::Nothing),
+    ]
+    .into_iter()
+    .filter(|(_, lines, under)| !lines.is_empty() || *under != Under::Nothing)
+    .map(|(heading, lines, under)| FollowSection {
+        heading: strings::text(heading).to_owned(),
+        lines,
+        under,
+    })
+    .collect()
 }
 
 /// The lead of the right side (`ew_api::part_replace::ReplacePlan::lead`, doc 07 §5.11): the change itself ("-102F1 gets
@@ -431,10 +496,13 @@ impl Area<State> {
                     values: Vec::new(),
                     drawing: None,
                     added: Vec::new(),
-                    layout: follow_lines(&plan.layout, &plan.rail),
-                    crowded: false,
-                    wires: plan.ways().iter().map(strings::render).collect(),
-                    lists: list_lines(&plan.bom, plan.lengths().as_ref()),
+                    sections: follow_sections(
+                        false,
+                        follow_lines(&plan.layout, &plan.rail),
+                        false,
+                        plan.ways().iter().map(strings::render).collect(),
+                        list_lines(&plan.bom, plan.lengths().as_ref()),
+                    ),
                     add_instead: None,
                     follows: true,
                 }),
@@ -470,10 +538,7 @@ impl Area<State> {
             values: Vec::new(),
             drawing: None,
             added: Vec::new(),
-            layout: Vec::new(),
-            crowded: false,
-            wires: Vec::new(),
-            lists: Vec::new(),
+            sections: Vec::new(),
             add_instead: None,
             follows: true,
         };
@@ -515,7 +580,6 @@ impl Area<State> {
                 (what, word(&v.now), word(&v.then))
             })
             .collect();
-        let lists = list_lines(&plan.bom, plan.lengths.as_ref());
         // A part of another kind for a device's own part: offered as an added part instead (doc 07 §5.11).
         let add_instead = (!c.adds()
             && c.in_use.is_some()
@@ -557,10 +621,13 @@ impl Area<State> {
                     held: r.held.iter().map(strings::render).collect(),
                 })
                 .collect(),
-            layout: follow_lines(&plan.layout, &plan.rail),
-            crowded: plan.crowded || c.unplace,
-            wires: plan.wires.iter().map(strings::render).collect(),
-            lists,
+            sections: follow_sections(
+                !plan.added.is_empty(),
+                follow_lines(&plan.layout, &plan.rail),
+                plan.crowded || c.unplace,
+                plan.wires.iter().map(strings::render).collect(),
+                list_lines(&plan.bom, plan.lengths.as_ref()),
+            ),
             add_instead,
             follows: true,
         };

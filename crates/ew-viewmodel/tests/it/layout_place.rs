@@ -2072,9 +2072,9 @@ fn replace_part_on_a_placement_acts_on_its_device() {
     done(&mut shell, "part.search", json!({"row": other + 1}));
     let words = shell.part_replace_words(other).expect("what follows");
     assert!(
-        words.layout.iter().any(|l| l.text.contains("keeps its place on")),
+        (words.sections.iter().flat_map(|s| &s.lines)).any(|l| l.text.contains("keeps its place on")),
         "{:?}",
-        words.layout
+        words.sections
     );
 }
 

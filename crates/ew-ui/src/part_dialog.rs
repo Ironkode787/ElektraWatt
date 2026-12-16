@@ -16,6 +16,7 @@ use egui::{Key, RichText, ScrollArea, Sense, TextEdit, Ui, vec2};
 use ew_viewmodel::shell::ShellModel;
 use ew_viewmodel::shell::part_chooser::{PART_ROWS, PartChooser};
 use ew_viewmodel::shell::parts::offer_view_words;
+use ew_viewmodel::shell::parts::part_dialog::Under;
 use ew_viewmodel::strings;
 use ew_viewmodel::{count_key, key};
 use serde_json::json;
@@ -673,8 +674,6 @@ fn what_follows(
             if !w.follows {
                 return;
             }
-            let heading = |ui: &mut Ui, key: strings::Key<'static>| follows_heading(ui, strings::text(key));
-            let line = |ui: &mut Ui, text: &str| follows_line(ui, text, false);
             if !w.values.is_empty() {
                 egui::Grid::new("part-replace-values")
                     .num_columns(4)
@@ -706,69 +705,68 @@ fn what_follows(
                 ui.add_space(t.space_2);
                 follows_line(ui, d, true);
             }
-            // The devices' added parts, each with what Apply does with it and its Take off box; a device that keeps it
-            // because a function of it is drawn or wired says why, marked (doc 07 §5.11).
-            if !w.added.is_empty() {
-                heading(ui, key!("part-replace-added"));
-            }
-            for a in &w.added {
-                line(ui, &a.line);
-                let mut off = a.off;
-                let label = strings::text(key!("part-replace-take-off"));
-                // Greyed where every device keeps it: the reason is what holds it there, as the lines under it say.
-                let r = ui
-                    .add_enabled(a.can, egui::Checkbox::new(&mut off, label))
-                    .disabled_tip(a.held.join(" "));
-                r.widget_info(|| {
-                    egui::WidgetInfo::selected(
-                        egui::Role::CheckBox,
-                        a.can,
-                        a.off,
-                        format!("{label} {}", a.number),
-                    )
-                });
-                if r.changed() {
-                    events.push(Event::Action(
-                        "part.search",
-                        json!({ "take_off": a.part, "off": off }),
-                    ));
+            // The sections the plan gives, none with nothing under it: each its heading, its lines, and what stands under
+            // them.
+            for s in &w.sections {
+                follows_heading(ui, &s.heading);
+                if s.under == Under::Added {
+                    added_rows(ui, &w.added, events);
                 }
-                for h in &a.held {
-                    follows_line(ui, h, true);
+                for l in &s.lines {
+                    follows_line(ui, &l.text, l.marked);
                 }
-                ui.add_space(t.space_1);
-            }
-            heading(ui, key!("part-replace-layout"));
-            for l in &w.layout {
-                follows_line(ui, &l.text, l.marked);
-            }
-            if w.crowded {
-                for (unplace, key) in [
-                    (false, key!("part-replace-push")),
-                    (true, key!("part-replace-unplace")),
-                ] {
-                    if ui.radio(c.unplace == unplace, strings::text(key)).clicked() && c.unplace != unplace {
-                        let on_rail = if unplace { "unplace" } else { "push" };
-                        events.push(Event::Action("part.search", json!({ "on_rail": on_rail })));
+                if s.under == Under::RailChoice {
+                    for (unplace, key) in [
+                        (false, key!("part-replace-push")),
+                        (true, key!("part-replace-unplace")),
+                    ] {
+                        if ui.radio(c.unplace == unplace, strings::text(key)).clicked()
+                            && c.unplace != unplace
+                        {
+                            let on_rail = if unplace { "unplace" } else { "push" };
+                            events.push(Event::Action("part.search", json!({ "on_rail": on_rail })));
+                        }
                     }
                 }
             }
-            heading(ui, key!("part-replace-wires"));
-            if w.wires.is_empty() {
-                line(ui, strings::text(key!("part-replace-wires-same")));
-            }
-            // A wire that changes is a warning, with its cause (doc 07 §5.11, part 4).
-            for l in &w.wires {
-                follows_line(ui, l, true);
-            }
-            heading(ui, key!("part-replace-lists"));
-            if w.lists.is_empty() {
-                line(ui, strings::text(key!("part-replace-lists-same")));
-            }
-            for l in &w.lists {
-                line(ui, l);
-            }
         });
+}
+
+/// The devices' added parts, each with what Apply does with it and its Take off box; a device that keeps it because a
+/// function of it is drawn or wired says why, marked (doc 07 §5.11).
+fn added_rows(
+    ui: &mut Ui,
+    added: &[ew_viewmodel::shell::parts::part_dialog::AddedWords],
+    events: &mut Vec<Event>,
+) {
+    let t = theme::current(ui.ctx());
+    for a in added {
+        follows_line(ui, &a.line, false);
+        let mut off = a.off;
+        let label = strings::text(key!("part-replace-take-off"));
+        // Greyed where every device keeps it: the reason is what holds it there, as the lines under it say.
+        let r = ui
+            .add_enabled(a.can, egui::Checkbox::new(&mut off, label))
+            .disabled_tip(a.held.join(" "));
+        r.widget_info(|| {
+            egui::WidgetInfo::selected(
+                egui::Role::CheckBox,
+                a.can,
+                a.off,
+                format!("{label} {}", a.number),
+            )
+        });
+        if r.changed() {
+            events.push(Event::Action(
+                "part.search",
+                json!({ "take_off": a.part, "off": off }),
+            ));
+        }
+        for h in &a.held {
+            follows_line(ui, h, true);
+        }
+        ui.add_space(t.space_1);
+    }
 }
 
 /// A line of the part dialog's lead (doc 07 §5.11): the warning mark before a marked one (`Some(true)`), a bullet before

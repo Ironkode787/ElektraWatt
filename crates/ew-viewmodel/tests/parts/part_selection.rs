@@ -140,9 +140,10 @@ fn a_cable_is_offered_cable_parts_only() {
     );
 }
 
-/// The part a thing has now changes nothing (doc 07 §5.11): on its row the lead says so, Replace is greyed with it and
-/// a script's pick is refused in its words, for a breaker as for the cabinet -UC1. Before, the lead read "-102F1 gets
-/// EW-GEN-MCB-1", and Replace committed nothing under a toast that said it had.
+/// The part a thing has now changes nothing (doc 07 §5.11): on its row the lead says so, with no section under it,
+/// Replace is greyed with it and a script's pick is refused in its words, for a breaker as for the cabinet -UC1. Before,
+/// the lead read "-102F1 gets EW-GEN-MCB-1", and Replace committed nothing under a toast that said it had; then the
+/// heading "On the layout" stood under the lead with nothing under it.
 #[test]
 fn the_part_in_use_changes_nothing() {
     let tmp = Tmp::new("part-sel-in-use");
@@ -154,6 +155,8 @@ fn the_part_in_use_changes_nothing() {
         done(&mut s, "part.search", json!({ "row": row }));
         let said = format!("{tag} already has {part}");
         assert_eq!(lines(&s, "lead "), [format!("lead \"{said}\"")], "{tag}");
+        let words = s.part_replace_words(row - 1).expect("its words");
+        assert_eq!(words.sections, [], "{tag}: nothing follows");
         assert_eq!(
             lines(&s, "button \"Replace\""),
             [format!("button \"Replace\" disabled: {said}")],
@@ -872,21 +875,29 @@ fn another_part_lists_what_can_stand_there_with_its_data() {
         w.drawing
     );
     // The items it moves leave their wires' ways stale and the metres approximate, said in words before the choice.
+    let under = |w: &ew_viewmodel::shell::parts::part_dialog::ReplaceWords, heading: &str| -> Vec<String> {
+        (w.sections.iter().filter(|s| s.heading == heading))
+            .flat_map(|s| s.lines.iter().map(|l| l.text.clone()))
+            .collect()
+    };
+    let (wires, lists) = (under(&w, "Wires"), under(&w, "Lists"));
     assert!(
-        w.wires
+        wires
             .iter()
             .any(|l| l.contains("no longer hold where items move"))
-            && w.lists.iter().any(|l| l.contains("approximate until Route")),
-        "{:?} {:?}",
-        w.wires,
-        w.lists
+            && lists.iter().any(|l| l.contains("approximate until Route")),
+        "{:?}",
+        w.sections
     );
     assert!(ew_viewmodel::strings::set_locale("nl"));
     assert!(s.part_replace_words(mcb3).is_none(), "never the English words");
     // The next action plans it anew, in the language now.
     done(&mut s, "part.search", json!({"row": mcb3 + 1}));
     let words = s.part_replace_words(mcb3).expect("what follows");
-    let (dutch, drawing) = (words.lists.join(" "), words.drawing.unwrap_or_default());
+    let (dutch, drawing) = (
+        under(&words, "Lijsten").join(" "),
+        words.drawing.clone().unwrap_or_default(),
+    );
     assert!(ew_viewmodel::strings::set_locale("en"));
     assert!(
         dutch.contains("Artikelnummer") && !dutch.contains("Part number"),

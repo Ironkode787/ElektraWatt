@@ -403,12 +403,9 @@ fn replace_part_on_a_bracket_row_says_the_overlap_before_it() {
     done(&mut s, "part.search", json!({"row": index + 1}));
     let words = s.part_replace_words(index).expect("what follows");
     assert!(
-        words
-            .layout
-            .iter()
-            .any(|l| l.marked && l.text.contains(" overlaps ")),
+        (words.sections.iter().flat_map(|s| &s.lines)).any(|l| l.marked && l.text.contains(" overlaps ")),
         "{:?}",
-        words.layout
+        words.sections
     );
     done(&mut s, "part.pick", json!({"part": "OWN-EB-13.7"}));
     let said = common::toast(&s);

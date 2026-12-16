@@ -312,8 +312,10 @@ pub fn save_part_sections(card: &crate::properties::PartCard) -> Vec<(String, Ve
             lists.into_iter().map(FollowLine::plain).collect(),
         ),
     ]);
-    // Each line a sentence of its own, as the part dialog's lines are.
+    // Each line a sentence of its own, as the part dialog's lines are; a section with nothing under it is left out, so
+    // that no heading stands alone.
     (sections.into_iter())
+        .filter(|(_, lines)| !lines.is_empty())
         .map(|(heading, lines)| {
             let lines = (lines.into_iter())
                 .map(|l| FollowLine {

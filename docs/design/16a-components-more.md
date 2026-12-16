@@ -386,7 +386,8 @@ The place for parts and symbols ([07](07-place.md) §5) is built from the compon
   Description, Data, Width right-aligned with tabular digits, where it lives in `type.small`); the row at the
   cursor has the Selected state; a part that cannot stand there is in `color.text.disabled` with its reason under
   it in `type.small`. The right side, 430 px on `color.surface.sunken` behind a hairline, is headed by the part
-  under the cursor and holds its sections under headings in the style of the property categories (§6.8); a line
+  under the cursor and holds its sections under headings in the style of the property categories (§6.8), none
+  without something under it (the plan's `FollowSection`s, so the part in use shows none); a line
   of a section is a 16-px icon (check, warning, a dash) and a sentence, its second sentence in `type.small`,
   `color.text.secondary`; a choice the preview offers is a radio group of §6.1. Cancel and the Primary stand at
   the right of the foot, the key chips before them. **The Primary (Choose, Replace, Add) is greyed on a row that
