@@ -363,8 +363,10 @@ fn merge_shows_its_card_before_it_deletes() {
         json!({"from": "+CAB", "into": "+CAB4"}),
     );
     assert_eq!(s.revision(), rev, "nothing merged before Apply");
+    // The lead stands alone: the records the merge writes count only the devices whose own location it sets, which
+    // the Devices line, every device that goes along, would contradict.
     let summary = s.preview_summary().expect("the card");
-    assert!(summary.starts_with("Merges +CAB into +CAB4"), "{summary}");
+    assert_eq!(summary, "Merges +CAB into +CAB4");
     let notices = s.preview_pane().notice_words();
     assert_eq!(
         notices.last().map(String::as_str),

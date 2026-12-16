@@ -129,11 +129,11 @@ impl Whole {
             return Some(w.lead.as_ref().map(strings::render).unwrap_or_default());
         }
         // A card with a lead (Move to page's) says what it does, then what its count of items is made of. Move layout's
-        // lead counts the devices the move takes along, which the records it writes (the few devices whose own location
-        // it sets) would contradict: its lead stands alone, its lines below it.
+        // lead and Merge into's Devices line count the devices the move takes along, which the records it writes (the
+        // few devices whose own location it sets) would contradict: their lead stands alone, their lines below it.
         if let crate::shell::CardOrigin::Bulk { lead: Some(lead), .. } = &card.origin {
             let lead = strings::render(lead);
-            if card.preview.name == MoveLayoutSpace::NAME {
+            if card.preview.name == MoveLayoutSpace::NAME || card.preview.name == MergeStructureNodes::NAME {
                 return Some(lead);
             }
             let made_of = crate::preview::records_made_of(self.preview.entities());
