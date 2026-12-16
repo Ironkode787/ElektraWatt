@@ -17,7 +17,7 @@
 //! |---|---|---|
 //! | interruption point with `external` | [`XrefKind::External`] | none; the text is the external target |
 //! | interruption point | [`XrefKind::Ip`] | the pair partners of `stitch_graph` (star: the source lists every other point, each other point the source; chain: the one partner); none when unpaired |
-//! | the device's main function, on its main representation ([`MainRep`]) | [`XrefKind::MainToAux`] | every representation of the device's other functions, then the other representations of the main function ("same function", FR-XRF-016); contact images and auxiliaries drawn inside their own device's black box are left out |
+//! | the device's main function, on its main representation ([`MainRep`]) | [`XrefKind::MainToAux`] | every representation of the device's other functions, then the other representations of the main function ("same function", FR-XRF-016); contact images and auxiliaries drawn inside their own device's black box are left out; a plugged cylinder sensor's mark also lists the cell or box that draws its input (doc 11 §3.4 rule 10) |
 //! | the main function, on a contact image | [`XrefKind::ContactImage`] | one row per auxiliary representation (not the main function's own other representations) |
 //! | the main function, on another representation | [`XrefKind::AuxToMain`] | the main representation ("same function") |
 //! | an auxiliary function | [`XrefKind::AuxToMain`] | the main representation; [`XrefKind::InOwnBox`] (no text) when its anchor lies inside a black box of its own device on the same page (doc 06 §2.7) |
@@ -402,7 +402,15 @@ fn device_relation(
             };
         }
         if main_rep == Some(rid) {
-            let targets = aux_targets(q, device, fid, main_rep);
+            let mut targets = aux_targets(q, device, fid, main_rep);
+            // A plugged cylinder sensor's mark lists the drawn cell or box that holds its input (doc 11 §3.4 rule 10).
+            if crate::mark_function(q, device) == Some(fid)
+                && let Some(input) = crate::sensor_input(q, device)
+                && input.way == crate::SensorWay::Plugged
+                && let Some(r) = crate::input_rep(q, input.channel)
+            {
+                targets.extend(target(q, r, TargetRole::Aux));
+            }
             if targets.is_empty() {
                 return none;
             }

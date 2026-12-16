@@ -5,23 +5,27 @@
 //! valve's working port to an actuator links the valve to the device it drives.
 //!
 //! - **Trigger.** A `fluid` connection new in the transaction.
-//! - **The net.** The fluid net of that line in the transaction's state: the CPs reached through `fluid` connections, their
-//!   junctions and the `short` internal links of the functions on it (a bulkhead fitting in the cabinet's wall). A CP's port role is its FnDef CP's (the CP of the same index, the rule of `function_cps`).
+//! - **The walk.** The tracked target's ([`ew_derive::fluid_reach`]) over the transaction's state, from both ends of
+//!   that line: the fluid nets (through the `short` of an in-line fitting, a bulkhead in the cabinet's wall, too), on
+//!   through a passive in-line component (a throttle, a check valve) along its model's paths to its ports that are no
+//!   exhaust, in both directions, so a cylinder behind a throttle is linked when either of its two lines is drawn last.
+//!   A CP's port role is its FnDef CP's (the CP of the same index, the rule of `function_cps`).
 //! - **Effect.** For each valve with a working port (`working2`, `working4`) of a function on a FnDef of contact kind
-//!   `valve` in the net, and no `drives` link of its own: when the net holds a `consumer` port of exactly one device
+//!   `valve` in the walk, and no `drives` link of its own: when the walk holds a `consumer` port of exactly one device
 //!   outside the valve and its parent chain, it adds `DeviceLink {from: valve, to: that device, kind: drives}` with the
 //!   ID `v5(valve, "drives" ␟ device)`, with the notice `<valve> now drives <device>`; with two or more such devices it
 //!   adds no link and says so. An existing link is the user's and stays.
 //!
-//! Idempotent: the valve has its link after the first run. Reads records only (the transaction-read rule).
+//! Idempotent: the valve has its link after the first run.
 
 use std::collections::BTreeSet;
 
+use ew_derive::Q;
 use ew_ids::{Id, v5};
 use ew_model::EndpointKey;
 use ew_schema::{
-    Connection, ConnectionKind, ContactKind, Device, DeviceLink, DeviceLinkKind, Extra, FluidPortRole, FnDef,
-    Function, InternalKind, Kind, LibCopy,
+    Connection, ConnectionKind, ContactKind, Device, DeviceLink, DeviceLinkKind, Extra, FluidPortRole,
+    Function, Kind,
 };
 
 use crate::error::CmdError;
@@ -33,69 +37,13 @@ use crate::words;
 #[derive(Clone, Copy, Debug, Default)]
 pub struct DrivesLink;
 
-/// The CPs of the fluid net of `line` in the transaction: breadth first through `fluid` connections and junctions, and
-/// through the `short` internal links of the functions it reaches (an in-line fitting: the bulkhead a tube leaves the
-/// cabinet by).
-fn net_cps(tx: &TxBuilder<'_>, line: &Connection) -> BTreeSet<(Id<Function>, u16)> {
-    let mut seen: BTreeSet<EndpointKey> = BTreeSet::new();
-    let mut queue: Vec<EndpointKey> = [&line.a, &line.b]
-        .into_iter()
-        .filter_map(EndpointKey::of)
-        .collect();
-    while let Some(node) = queue.pop() {
-        if !seen.insert(node) {
-            continue;
-        }
-        if let EndpointKey::Cp(f, idx) = node {
-            let def = tx
-                .get::<Function>(f)
-                .and_then(|function| tx.get::<LibCopy<FnDef>>(function.def));
-            for link in def.iter().flat_map(|d| d.item.internal.iter()) {
-                if link.kind == InternalKind::Short && (link.a == idx || link.b == idx) {
-                    let other = if link.a == idx { link.b } else { link.a };
-                    queue.push(EndpointKey::Cp(f, other));
-                }
-            }
-        }
-        for c in tx.connections_at(node) {
-            let Some(c) = tx.get::<Connection>(c) else {
-                continue;
-            };
-            if !matches!(c.kind, ConnectionKind::Fluid(_)) {
-                continue;
-            }
-            queue.extend([&c.a, &c.b].into_iter().filter_map(EndpointKey::of));
-        }
-    }
-    seen.into_iter()
-        .filter_map(|k| match k {
-            EndpointKey::Cp(f, idx) => Some((f, idx)),
-            EndpointKey::Junction(_) => None,
-        })
-        .collect()
-}
-
 /// The port role of CP `idx` of a function and whether the function is a valve (its FnDef's contact kind).
-fn role_of(tx: &TxBuilder<'_>, f: Id<Function>, idx: u16) -> Option<(Id<Device>, FluidPortRole, bool)> {
-    let function = tx.get::<Function>(f)?;
+fn role_of(q: &Q, f: Id<Function>, idx: u16) -> Option<(Id<Device>, FluidPortRole, bool)> {
+    let function = q.functions().get(f)?;
     let device = function.device?;
-    let def = tx.get::<LibCopy<FnDef>>(function.def)?;
+    let def = q.fndefs().get(function.def)?;
     let role = def.item.cps.iter().find(|c| c.idx == idx)?.port_role.clone()?;
     Some((device, role, def.item.contact_kind == ContactKind::Valve))
-}
-
-/// The device and its parent chain in the transaction.
-fn chain(tx: &TxBuilder<'_>, device: Id<Device>) -> Vec<Id<Device>> {
-    let mut out = vec![device];
-    let mut at = device;
-    while let Some(p) = tx.get::<Device>(at).and_then(|d| d.parent) {
-        if out.contains(&p) {
-            break;
-        }
-        out.push(p);
-        at = p;
-    }
-    out
 }
 
 /// Devices in words: "-A", "-A and -B", "-A, -B and -C".
@@ -117,12 +65,19 @@ impl Normaliser for DrivesLink {
             .filter(|c| matches!(c.kind, ConnectionKind::Fluid(_)))
             .map(|c| (*c).clone())
             .collect();
+        if lines.is_empty() {
+            return Ok(false);
+        }
+        let now = tx.planning_model()?.clone();
+        let q = Q::new(&now);
         let mut changed = false;
         for line in lines {
             let mut valves: BTreeSet<Id<Device>> = BTreeSet::new();
             let mut consumers: BTreeSet<Id<Device>> = BTreeSet::new();
-            for (f, idx) in net_cps(tx, &line) {
-                match role_of(tx, f, idx) {
+            let ends = [&line.a, &line.b].into_iter().filter_map(EndpointKey::of);
+            for node in ew_derive::fluid_reach(&q, ends, &[], true) {
+                let EndpointKey::Cp(f, idx) = node else { continue };
+                match role_of(&q, f, idx) {
                     Some((d, FluidPortRole::Working2 | FluidPortRole::Working4, true)) => {
                         valves.insert(d);
                     }
@@ -140,7 +95,7 @@ impl Normaliser for DrivesLink {
                 if linked {
                     continue;
                 }
-                let held = chain(tx, valve);
+                let held = ew_derive::parent_chain(&q, valve);
                 let driven: Vec<Id<Device>> =
                     consumers.iter().copied().filter(|d| !held.contains(d)).collect();
                 match driven.as_slice() {

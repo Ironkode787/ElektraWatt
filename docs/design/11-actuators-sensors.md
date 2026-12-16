@@ -50,8 +50,9 @@ electrical page and wired through terminals to an input) or **plugged** (into an
      (one port: half a mark from the outline's far end); ports less than a mark and a grid step apart put the two at
      the outline's ends;
    - **away from it**: the foot one grid step beyond the outline or beyond the actuator's texts on that side (its tag
-     and function text), whichever lies further; intermediate marks one row further out (the mark's height and a grid
-     step), spread evenly between the retracted and the extended place;
+     and function text, each taken as a box from its anchor outward, an em high and 0.6 em per character wide: the
+     place is derived without measuring the font), whichever lies further; intermediate marks one row further out (the
+     mark's height and a grid step), spread evenly between the retracted and the extended place;
    - the square stands away from the actuator, its texts on its outer side along the side (the retracted mark's
      towards port A's end, the others' towards the other end; the mark mirrored for it), on the page's grid, with no
      line to the actuator.
@@ -106,8 +107,11 @@ electrical page and wired through terminals to an input) or **plugged** (into an
 | Position held, mounted already (`device.link`) | -201M1 holds -201B1 at retracted already / -201B3 is mounted on -201M2 already | -201M1 heeft -201B1 al op ingetrokken / -201B3 is al op -201M2 gemonteerd |
 | Intermediate 0, `at` on another kind | intermediate positions count from 1 / a position belongs to a senses link only | tussenstanden tellen vanaf 1 / een stand hoort alleen bij een sensorkoppeling |
 | No position (`device.link`, `fields.set` of a link's kind) | a senses link names the position the sensor is mounted at: retracted, extended or intermediate n | een sensorkoppeling noemt de stand waarop de sensor is gemonteerd: ingetrokken, uitgeschoven of tussenstand n |
+| No position (`sensor.add`) | choose at least one position: retracted, extended or intermediate n | kies ten minste één stand: ingetrokken, uitgeschoven of tussenstand n |
 | Not a sensor (`sensor.connect`) | -104B1 is no cylinder sensor: only a sensor with the cylinder sensor mark is plugged here | -104B1 is geen cilindersensor: alleen een sensor met de cilindersensormarkering wordt hier ingestoken |
-| Input not free | I0.3 of -104A1 is not free: -104B1 is wired to it | I0.3 van -104A1 is niet vrij: -104B1 is erop bedraad |
+| Not a sensor (`device.link` of a senses link) | -104B1 is no cylinder sensor: only a device whose main function is the cylinder sensor mark is mounted on an actuator | -104B1 is geen cilindersensor: alleen een apparaat waarvan de hoofdfunctie de cilindersensormarkering is, wordt op een actuator gemonteerd |
+| Input not free | I0.3 of -104A1 is not free: -104B1 is wired to it (plugged: "is plugged into it"; held by nothing: "I0.3 of -104A1 is not a free input: it is no digital input, it is reserved or deactivated, or a wire reaches its pin") | I0.3 van -104A1 is niet vrij: -104B1 is erop bedraad (ingestoken: "is erin gestoken"; door niets bezet: "I0.3 van -104A1 is geen vrije ingang: het is geen digitale ingang, het is gereserveerd of gedeactiveerd, of er komt een draad op zijn pen") |
+| One input for two sensors | I4.1 of -201K1 is given to two sensors, -201B1 and -201B2 | I4.1 van -201K1 is aan twee sensoren gegeven, -201B1 en -201B2 |
 | Not enough inputs | -201K1 has 6 free inputs for 8 sensors: choose fewer sensors or another station | -201K1 heeft 6 vrije ingangen voor 8 sensoren: kies minder sensoren of een ander station |
 | Drawn sensor without `undraw` | -201B1 is drawn on page 105: choose Plug in instead… to remove its drawing | -201B1 staat op pagina 105: kies In plaats daarvan insteken… om de tekening te verwijderen |
 | Unplug, not plugged | -201B1 is not plugged into an input | -201B1 is niet in een ingang gestoken |

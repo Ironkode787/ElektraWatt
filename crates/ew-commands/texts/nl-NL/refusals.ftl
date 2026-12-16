@@ -324,6 +324,20 @@ refusal-device-link-no-position = een sensorkoppeling noemt de stand waarop de s
 refusal-device-link-intermediate = tussenstanden tellen vanaf 1
 refusal-sensor-position-held = { $p0 } heeft { $p1 } al op { $p2 }
 refusal-sensor-mounted = { $p0 } is al op { $p1 } gemonteerd
+# sensor.add, sensor.connect and device.link of a senses link.
+refusal-sensor-not-actuator = { $p0 } is geen actuator: een sensor wordt op een cilinder, een grijper of een aandrijving gemonteerd
+refusal-sensor-not-mountable = { $p0 } heeft geen cilindersensormarkering: kies een artikel waarvan Getekend als met de markering begint, of voeg die toe in Artikelen
+refusal-sensor-actuator-undrawn = { $p0 } staat op geen fluïdumpagina: teken hem eerst en voeg dan zijn sensoren toe
+refusal-sensor-nothing-to-add = { $p0 } heeft op elke gevraagde stand al een sensor
+refusal-sensor-no-position = kies ten minste één stand: ingetrokken, uitgeschoven of tussenstand n
+refusal-sensor-not-sensor = { $p0 } is geen cilindersensor: alleen een sensor met de cilindersensormarkering wordt hier ingestoken
+refusal-sensor-not-mounted-kind = { $p0 } is geen cilindersensor: alleen een apparaat waarvan de hoofdfunctie de cilindersensormarkering is, wordt op een actuator gemonteerd
+refusal-sensor-input-wired = { $p0 } van { $p1 } is niet vrij: { $p2 } is erop bedraad
+refusal-sensor-input-plugged = { $p0 } van { $p1 } is niet vrij: { $p2 } is erin gestoken
+refusal-sensor-input-taken = { $p0 } van { $p1 } is geen vrije ingang: het is geen digitale ingang, het is gereserveerd of gedeactiveerd, of er komt een draad op zijn pen
+refusal-sensor-input-twice = { $p0 } van { $p1 } is aan twee sensoren gegeven, { $p2 } en { $p3 }
+refusal-sensor-drawn = { $p0 } staat op pagina { $p1 }: kies In plaats daarvan insteken… om de tekening te verwijderen
+refusal-sensor-not-plugged = { $p0 } is niet in een ingang gestoken
 # box.reshape.
 refusal-box-reshape-no-box = de representatie heeft geen box; alleen een black box die met een omtrek is getekend kan van vorm veranderen
 refusal-box-reshape-slots = een ventieleiland dat als posities is getekend, krijgt zijn maat van die posities; verplaats het kader in plaats daarvan

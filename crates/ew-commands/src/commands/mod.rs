@@ -223,6 +223,9 @@ commands! {
     fluid::DefineMedium,
     fluid::SetTube,
     fluid::SetLength,
+    // Cylinder sensors on their actuators (doc 11 §3.4)
+    sensor::AddSensors,
+    sensor::ConnectSensors,
     overview::GenerateOverview,
     plc::CreatePlcConfigProject,
     plc::BindChannel,
@@ -358,6 +361,7 @@ commands! {
     plc_exchange::{Resolution},
     renumber::{DeviceScope, NumberingScheme, RenumberOptions, WireScope},
     revision::{ApprovedPack, NewRevisionState, ReleasedArchive, RevisionPageNote},
+    sensor::{SensorPlug},
     structure::{DeleteNodeMode},
     structure_box::{BoxStyleParam},
     terminal::{ConductorSpec, TerminalDesignation, TerminalSpec},

@@ -40,6 +40,12 @@ sensor-position-label-retracted = Ingetrokken
 sensor-position-label-extended = Uitgeschoven
 sensor-position-label-intermediate = Tussenstand { $p0 }
 sensor-position-label-other = Stand
+# A mounted sensor's automatic function text: the actuator's text, else its tag, and the position ("Clamp 1 retracted").
+sensor-function-text = { $p0 } { $p1 }
+# A sensor's input as the actuator list prints it.
+sensor-input-wired = { $p0 } ({ $p1 })
+sensor-input-plugged = { $p0 } (ingestoken in { $p1 })
+sensor-input-none = niet aangesloten
 
 ## A section divider's title and a section as the PDF's outline names it
 

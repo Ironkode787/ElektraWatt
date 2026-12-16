@@ -505,28 +505,23 @@ fn passive(q: &Q, f: Id<Function>) -> bool {
         .is_some_and(|d| d.item.contact_kind != ContactKind::Valve && d.item.valve_model.is_some())
 }
 
-/// `reached_device(valve)` (doc 11 §3.3): the single device, other than the valve and its parent chain,
-/// with a CP in a fluid net of one of the valve's working ports (`working2`, `working4`), crossing passive in-line
-/// components ([`passive`]: a throttle does not end the path to the cylinder behind it) along the paths of their
-/// models to a port that is no exhaust, and in-line fittings ([`is_fitting`]: a bulkhead), whose net goes on through
-/// their `short`; `None` when there is no such device or more than one. Cold.
-pub fn reached_device(q: &Q, valve: Id<Device>) -> Option<Id<Device>> {
-    let chain = parent_chain(q, valve);
+/// The fluid nodes the medium reaches from `start` (doc 11 §3.3 item 2, §4.2 N-FL-4), the one walk of the tracked
+/// target and of normaliser N-FL-4: the members of the fluid nets of `start`, and on through each passive in-line
+/// component ([`passive`]: a throttle, a check valve, a quick-exhaust valve) along its model's paths to its ports that
+/// are no exhaust (a quick-exhaust valve's silencer is no driven device); with `both_ways` a path is crossed against
+/// its flow as well (N-FL-4 walks from either end of a new line). A component of a device in `skip` (the valve's own
+/// parent chain) is not crossed. Each reached net's members once, in walk order.
+pub fn fluid_reach(
+    q: &Q,
+    start: impl IntoIterator<Item = EndpointKey>,
+    skip: &[Id<Device>],
+    both_ways: bool,
+) -> Vec<EndpointKey> {
     let functions = q.functions();
     let nets = q.get::<FluidNets>(());
-    let mut queue: VecDeque<EndpointKey> = VecDeque::new();
-    for f in q.idx().functions_of_device(valve) {
-        for cp in q.get::<FunctionCps>(f).iter() {
-            if matches!(
-                cp.port_role,
-                Some(FluidPortRole::Working2 | FluidPortRole::Working4)
-            ) {
-                queue.push_back(EndpointKey::Cp(f, cp.idx));
-            }
-        }
-    }
+    let mut queue: VecDeque<EndpointKey> = start.into_iter().collect();
     let mut seen: BTreeSet<NetId> = BTreeSet::new();
-    let mut reached: Vec<Id<Device>> = Vec::new();
+    let mut out: Vec<EndpointKey> = Vec::new();
     while let Some(at) = queue.pop_front() {
         let Some(net) = nets.net_of(at) else {
             continue;
@@ -535,47 +530,74 @@ pub fn reached_device(q: &Q, valve: Id<Device>) -> Option<Id<Device>> {
             continue;
         }
         for m in &net.members {
+            out.push(*m);
             let EndpointKey::Cp(g, idx) = *m else { continue };
-            let Some(d) = functions.get(g).and_then(|g| g.device) else {
-                continue;
-            };
-            if chain.contains(&d) {
+            let skipped = functions
+                .get(g)
+                .and_then(|g| g.device)
+                .is_none_or(|d| skip.contains(&d));
+            if skipped || !passive(q, g) {
                 continue;
             }
-            // An in-line fitting (a bulkhead in the cabinet's wall) is no driven device: its `short` joins the net on its
-            // far side to this one ([`FluidNets`]), so the device behind it is reached.
-            let fitting = || {
-                functions
-                    .get(g)
-                    .and_then(|x| q.fndefs().get(x.def))
-                    .is_some_and(|x| is_fitting(&x.item))
-            };
-            if passive(q, g) {
-                // Onward, never into an exhaust (a quick-exhaust valve's silencer is no driven device).
-                let cps = q.get::<FunctionCps>(g);
-                let exhaust = |to: u16| {
-                    cps.iter().any(|c| {
-                        c.idx == to
-                            && matches!(
-                                c.port_role,
-                                Some(
-                                    FluidPortRole::Exhaust3
-                                        | FluidPortRole::Exhaust5
-                                        | FluidPortRole::PilotExhaust82
-                                        | FluidPortRole::PilotExhaust84
-                                )
+            let cps = q.get::<FunctionCps>(g);
+            let exhaust = |to: u16| {
+                cps.iter().any(|c| {
+                    c.idx == to
+                        && matches!(
+                            c.port_role,
+                            Some(
+                                FluidPortRole::Exhaust3
+                                    | FluidPortRole::Exhaust5
+                                    | FluidPortRole::PilotExhaust82
+                                    | FluidPortRole::PilotExhaust84
                             )
-                    })
-                };
-                queue.extend(
-                    crate::fluid_media::paths_from(q, g, idx)
-                        .into_iter()
-                        .filter(|to| !exhaust(*to))
-                        .map(|to| EndpointKey::Cp(g, to)),
-                );
-            } else if !fitting() && !reached.contains(&d) {
-                reached.push(d);
+                        )
+                })
+            };
+            queue.extend(
+                crate::fluid_media::paths_from(q, g, idx, both_ways)
+                    .into_iter()
+                    .filter(|to| !exhaust(*to))
+                    .map(|to| EndpointKey::Cp(g, to)),
+            );
+        }
+    }
+    out
+}
+
+/// `reached_device(valve)` (doc 11 §3.3): the single device, other than the valve and its parent chain,
+/// with a CP in a fluid net of one of the valve's working ports (`working2`, `working4`), crossing passive in-line
+/// components ([`passive`]: a throttle does not end the path to the cylinder behind it) along the paths of their
+/// models to a port that is no exhaust, and in-line fittings ([`is_fitting`]: a bulkhead), whose net goes on through
+/// their `short`; `None` when there is no such device or more than one. Cold.
+pub fn reached_device(q: &Q, valve: Id<Device>) -> Option<Id<Device>> {
+    let chain = parent_chain(q, valve);
+    let functions = q.functions();
+    let mut start: Vec<EndpointKey> = Vec::new();
+    for f in q.idx().functions_of_device(valve) {
+        for cp in q.get::<FunctionCps>(f).iter() {
+            if matches!(
+                cp.port_role,
+                Some(FluidPortRole::Working2 | FluidPortRole::Working4)
+            ) {
+                start.push(EndpointKey::Cp(f, cp.idx));
             }
+        }
+    }
+    let mut reached: Vec<Id<Device>> = Vec::new();
+    for m in fluid_reach(q, start, &chain, false) {
+        let EndpointKey::Cp(g, _) = m else { continue };
+        let Some(d) = functions.get(g).and_then(|g| g.device) else {
+            continue;
+        };
+        // An in-line fitting (a bulkhead in the cabinet's wall) is no driven device: its `short` joins the net on its
+        // far side to this one ([`FluidNets`]), so the device behind it is reached; a passive component is crossed.
+        let fitting = functions
+            .get(g)
+            .and_then(|x| q.fndefs().get(x.def))
+            .is_some_and(|x| is_fitting(&x.item));
+        if !chain.contains(&d) && !passive(q, g) && !fitting && !reached.contains(&d) {
+            reached.push(d);
         }
     }
     match reached.as_slice() {

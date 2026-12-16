@@ -41,6 +41,12 @@ sensor-position-label-retracted = Retracted
 sensor-position-label-extended = Extended
 sensor-position-label-intermediate = Intermediate { $p0 }
 sensor-position-label-other = Position
+# A mounted sensor's automatic function text: the actuator's text, else its tag, and the position ("Clamp 1 retracted").
+sensor-function-text = { $p0 } { $p1 }
+# A sensor's input as the actuator list prints it.
+sensor-input-wired = { $p0 } ({ $p1 })
+sensor-input-plugged = { $p0 } (plugged into { $p1 })
+sensor-input-none = not connected
 
 ## A medium the derivation names
 

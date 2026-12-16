@@ -553,8 +553,15 @@ fn fluid_fndef_n(def: Id<FnDef>, designations: &[&str]) -> LibCopy<FnDef> {
 
 /// A valve -Q61 (supply 1, working 2 and 4) on a terminal -U61 and two cylinders -Q62 and -Q63 (consumer A, B).
 fn actuator_model() -> Model {
+    actuator_model_with(Vec::new(), Vec::new())
+}
+
+/// [`actuator_model`] with the records `more` and the library documents `more_lib`.
+fn actuator_model_with(more: Vec<Record>, more_lib: Vec<LibDocument>) -> Model {
     let (p, mut records, _) = mini_project_parts();
     let mut lib = library();
+    lib.extend(more_lib);
+    records.extend(more);
     lib.push(LibDocument::Fndef(role_fndef(
         VALVE_DEF,
         ew_schema::ContactKind::Valve,
@@ -636,6 +643,41 @@ fn a_working_line_to_two_cylinders_links_nothing() {
             .collect::<Vec<_>>(),
         ["the working-port lines of -?Q61 reach -?Q62 and -?Q63; link the driven device by hand"]
     );
+}
+
+/// N-FL-4 crosses a throttle between the valve and the cylinder (a passive in-line component, its model's path from
+/// port 1 to port 2): the valve is linked when the line behind the throttle is drawn last as when the one before it is.
+#[test]
+fn a_throttle_between_valve_and_cylinder_keeps_the_drive() {
+    const THROTTLE_DEF: Id<FnDef> = id(0x7602);
+    const THROTTLE: Id<Device> = id(0x7614);
+    const FN_THROTTLE: Id<Function> = id(0x7624);
+    let model = || {
+        let mut throttle = role_fndef(THROTTLE_DEF, ew_schema::ContactKind::Pole, &["generic", "generic"]);
+        throttle.item.valve_model = serde_json::from_value(json!(
+            {"sections": [{"positions": [{"label": "0", "paths": [{"flow": {"from": 0, "to": 1}}]}], "rest": 0}]}
+        ))
+        .expect("a throttle's model");
+        actuator_model_with(
+            vec![
+                Record::Device(device(THROTTLE, "R", 64)),
+                Record::Function(function(FN_THROTTLE, THROTTLE, THROTTLE_DEF, FnRole::Main)),
+            ],
+            vec![LibDocument::Fndef(throttle)],
+        )
+    };
+    let lines = [
+        (cp_param(FN_VALVE, 1), cp_param(FN_THROTTLE, 0)),
+        (cp_param(FN_THROTTLE, 1), cp_param(FN_CYL_A, 0)),
+    ];
+    for order in [[0, 1], [1, 0]] {
+        let mut e = engine(model());
+        for i in order {
+            let (a, b) = lines[i].clone();
+            e.execute(&draw(a, b, fluid())).expect("a line");
+        }
+        assert_eq!(drives_links(&e), [(VALVE, CYL_A)], "lines in the order {order:?}");
+    }
 }
 
 /// N-FL-4 runs after `bus_ports` and the bus nets that follow it (doc 06 §3.2 row 16).

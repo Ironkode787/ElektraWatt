@@ -1077,6 +1077,9 @@ impl Command for LinkDevices {
                 at = p;
             }
         }
+        if self.kind == DeviceLinkKind::Senses {
+            crate::commands::sensor::check_mount(tx, self.from, self.to)?;
+        }
         if tx
             .iter::<DeviceLink>()
             .into_iter()

@@ -1899,7 +1899,7 @@ impl Query for ChannelStates {
 
 /// Whether `channel` is bound to a pin of its own module (`module`) and a wire reaches that pin: the channel without a
 /// target that counts as used until tracing finds what the wire leads to (doc 10 §3.2 step 3).
-fn own_pin_wired(q: &Q, module: Id<Device>, channel: &Channel) -> bool {
+pub(crate) fn own_pin_wired(q: &Q, module: Id<Device>, channel: &Channel) -> bool {
     match channel.binding {
         Some(Endpoint::Cp(f, idx)) => {
             q.functions().get(f).is_some_and(|f| f.device == Some(module))
@@ -2080,8 +2080,9 @@ impl Query for ChannelTexts {
                     .and_then(|d| d.process_tag.as_ref().map(|t| t.as_str().to_owned()));
                 let own_tag = own.and_then(|d| d.process_tag.as_ref().map(|t| t.as_str().to_owned()));
                 let process_tag = own_tag.or_else(|| driven.clone());
+                // The target's automatic function text: its own, a mounted sensor's from its actuator (doc 11 §3.4).
                 let function_text = own
-                    .map(|d| d.function_text.clone())
+                    .map(|d| crate::auto_function_text(q, d.id))
                     .filter(|t| !t.is_empty())
                     .or_else(|| driven.map(|t| ew_mltext::MlText::neutral(&t)));
                 let target = targets.iter().find(|t| t.channel == c.id);
@@ -2207,7 +2208,8 @@ pub struct PlcAddressTexts {
     /// The slot text: the addresses of the function's own bound CPs, else (a fluid function, contact kind
     /// `valve`) of the bound internal coil CPs of its device's other functions; in solenoid order (a CP designated
     /// `14`, then `12`, then the others by CP index), joined by `" / "`; else the addresses of the channels whose
-    /// manual or traced target the function is, in channel-ID order (a relay coil wired to a card output);
+    /// manual or traced target the function is, in channel-ID order (a relay coil wired to a card output); for a
+    /// cylinder sensor's mark, its input's, plugged or wired (doc 11 §3.4 rule 10);
     /// else, with the drawing setting `plc_address_at_terminals`, the addresses of the channels whose traced signal
     /// passes the function as a terminal (FR-PLC-018's option). `None` when no address resolves.
     pub text: Option<String>,
@@ -2327,8 +2329,17 @@ impl Query for PlcAddressText {
         let mut texts: Vec<String> = own.into_iter().map(|(_, _, _, _, t)| t).collect();
         if texts.is_empty() {
             let targeted = q.get::<ChannelsByTarget>(());
+            // A sensor's mark prints its input's address, plugged or wired (doc 11 §3.4 rule 10).
+            let mark_input = || {
+                let device = function.device?;
+                (crate::mark_function(q, device) == Some(*key))
+                    .then(|| crate::sensor_input(q, device))
+                    .flatten()
+            };
             if let Some(targeting) = targeted.targets.get(key) {
                 texts.extend(targeting.iter().filter_map(|c| address(*c)));
+            } else if let Some(input) = mark_input() {
+                texts.extend(address(input.channel));
             } else if let Some(passing) = targeted.terminals.get(key) {
                 // FR-PLC-018's option: a terminal on a traced path prints the channel's address
                 if q.get::<crate::DrawingSettingsQ>(()).plc_address_at_terminals {

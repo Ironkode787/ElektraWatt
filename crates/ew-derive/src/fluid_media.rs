@@ -154,8 +154,9 @@ fn transform_of(q: &Q, f: Id<Function>) -> Option<FluidTransform> {
     })
 }
 
-/// The CPs a key at CP `idx` of function `f` moves to along the paths of its FnDef's valve model, in CP order.
-pub(crate) fn paths_from(q: &Q, f: Id<Function>, idx: u16) -> Vec<u16> {
+/// The CPs a key at CP `idx` of function `f` moves to along the paths of its FnDef's valve model, in CP order; with
+/// `both_ways` also against a path's flow (a check valve crossed from its outlet), as N-FL-4's walk does.
+pub(crate) fn paths_from(q: &Q, f: Id<Function>, idx: u16, both_ways: bool) -> Vec<u16> {
     let Some(def) = q.functions().get(f).and_then(|x| q.fndefs().get(x.def)) else {
         return Vec::new();
     };
@@ -169,6 +170,9 @@ pub(crate) fn paths_from(q: &Q, f: Id<Function>, idx: u16) -> Vec<u16> {
                 match p {
                     ValvePath::Flow { from, to } if *from == idx => {
                         out.insert(*to);
+                    }
+                    ValvePath::Flow { from, to } if both_ways && *to == idx => {
+                        out.insert(*from);
                     }
                     ValvePath::Open { a, b } if *a == idx => {
                         out.insert(*b);
@@ -238,7 +242,7 @@ impl Query for MediumZones {
                 .unwrap_or_default();
             for member in members_of(q, n, &alone) {
                 let EndpointKey::Cp(f, idx) = member else { continue };
-                let targets = paths_from(q, f, idx);
+                let targets = paths_from(q, f, idx, false);
                 if targets.is_empty() {
                     continue;
                 }

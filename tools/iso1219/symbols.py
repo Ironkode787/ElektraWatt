@@ -450,6 +450,8 @@ def fndef_from(base, key, category, cps=None, model='keep', version='0.1.0'):
     d['category'] = category
     if cps is not None:
         d['cps'] = cps
+    if cps == []:
+        d.pop('cps')  # the format leaves an empty list out, and the seal hashes the item as the format writes it
     if model is None:
         d.pop('valve_model', None)
     elif model != 'keep':
@@ -658,7 +660,7 @@ def cylinder_sensor():
     d = symbol_from('ew.iso.pressure-switch', 'ew.iso.cylinder-sensor', 'ew.fn.cylinder-sensor',
                     'Cylinder sensor mark', 'Cilindersensormarkering', ['cylinder', 'mark', 'pneumatic', 'sensor'])
     d['graphics'] = [rect(-3, -6, 3, 0), pl([(-3, -3), (0, -6), (3, -3), (0, 0), (-3, -3)], 'p013')]
-    d['cps'] = []
+    d.pop('cps', None)
     d.pop('anchor', None)
     d['text_slots'] = [slot('tag', 4, -6, 'bottom_left'), slot('plc_address', 4, -4.5, 'middle_left'),
                        slot('xref', 4, -1.5, 'middle_left'), slot('function_text', 4, 1, 'top_left')]

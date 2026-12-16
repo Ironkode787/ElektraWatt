@@ -100,6 +100,7 @@ mod profile;
 mod q;
 mod query;
 mod rework;
+mod sensors;
 mod settings;
 mod signal_way;
 mod stitch;
@@ -187,9 +188,9 @@ pub use bus_symbol::{
 pub use flow::{Flow, FlowBfs, Load, PotentialFlow, Upstream};
 pub use flow_distance::{CpFlowDistanceOf, CpFlowDistances};
 pub use fluid::{
-    FluidNets, FluidTube, FluidTubes, Galleries, ValvePort, ValveSlot, ValveSlots, is_fitting, is_fluid,
-    is_valve_terminal, open_working_ports, parent_chain, positions_of, reached_device, tracked_process_tag,
-    tracked_target, valve_functions, valve_positions,
+    FluidNets, FluidTube, FluidTubes, Galleries, ValvePort, ValveSlot, ValveSlots, fluid_reach, is_fitting,
+    is_fluid, is_valve_terminal, open_working_ports, parent_chain, positions_of, reached_device,
+    tracked_process_tag, tracked_target, valve_functions, valve_positions,
 };
 pub use fluid_fittings::{
     FittingFrom, ListedEnd, NotProposed, OpenEnd, fits, fitting_order, port_data, tube_end_line, tube_ends,
@@ -250,6 +251,14 @@ pub use rework::{
 pub use settings::{
     DrawingSettingsQ, Member, SettingsIssue, SettingsMember, TextStyles,
     check_member as check_settings_member, company_codes, text_styles,
+};
+// Actuators and their cylinder sensors (doc 11 §3.4).
+pub use sensors::{
+    ActuatorRow, ActuatorRows, DrivenBy, FreeInput, MarkPlace, Mount, Mounts, SensorCell, SensorInput,
+    SensorMounts, SensorWay, auto_function_text, channel_address_text, driving_station, driving_valves,
+    electrical_function, free_inputs, input_rep, input_words, is_actuator, is_actuator_def, is_mark,
+    mark_function, mount_of, mountable, position_rank, rep_place_text, sensor_input, sensor_mark_place,
+    sensors_of,
 };
 pub use signal_way::{WayStation, signal_ways, ways_of};
 pub use stitch::{EdgeKind, IpInfo, Level, PairMode, ShortSource, StitchGraph, StitchGraphQ};

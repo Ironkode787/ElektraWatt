@@ -327,6 +327,20 @@ refusal-device-link-no-position = a senses link names the position the sensor is
 refusal-device-link-intermediate = intermediate positions count from 1
 refusal-sensor-position-held = { $p0 } holds { $p1 } at { $p2 } already
 refusal-sensor-mounted = { $p0 } is mounted on { $p1 } already
+# sensor.add, sensor.connect and device.link of a senses link.
+refusal-sensor-not-actuator = { $p0 } is no actuator: a sensor is mounted on a cylinder, a gripper or a drive
+refusal-sensor-not-mountable = { $p0 } has no cylinder sensor mark: choose a part whose Drawn as starts with the mark, or add it in Parts
+refusal-sensor-actuator-undrawn = { $p0 } is drawn on no fluid page: draw it first, then add its sensors
+refusal-sensor-nothing-to-add = { $p0 } holds a sensor at every position asked for
+refusal-sensor-no-position = choose at least one position: retracted, extended or intermediate n
+refusal-sensor-not-sensor = { $p0 } is no cylinder sensor: only a sensor with the cylinder sensor mark is plugged here
+refusal-sensor-not-mounted-kind = { $p0 } is no cylinder sensor: only a device whose main function is the cylinder sensor mark is mounted on an actuator
+refusal-sensor-input-wired = { $p0 } of { $p1 } is not free: { $p2 } is wired to it
+refusal-sensor-input-plugged = { $p0 } of { $p1 } is not free: { $p2 } is plugged into it
+refusal-sensor-input-taken = { $p0 } of { $p1 } is not a free input: it is no digital input, it is reserved or deactivated, or a wire reaches its pin
+refusal-sensor-input-twice = { $p0 } of { $p1 } is given to two sensors, { $p2 } and { $p3 }
+refusal-sensor-drawn = { $p0 } is drawn on page { $p1 }: choose Plug in instead… to remove its drawing
+refusal-sensor-not-plugged = { $p0 } is not plugged into an input
 # box.reshape.
 refusal-box-reshape-no-box = the representation has no box; only a black box drawn with an outline can be reshaped
 refusal-box-reshape-slots = a valve terminal drawn as its positions takes its size from them; move the box instead

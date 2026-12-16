@@ -1218,10 +1218,11 @@ impl AddModule {
     }
 }
 
-/// The letter of a new station of `part`, as a device placed from the part on a page takes it: the one the project's
-/// identifier set gives where the part is listed (`ew_schema::listed_under`: its own category, else its main
-/// function's; K for a valve terminal's bus node under EN 81346-2:2009), else `A`.
-fn station_letter(tx: &TxBuilder<'_>, part: &ew_schema::Part) -> Result<Ident, CmdError> {
+/// The letter of a new device of `part` that no page placement gives one (a station, a cylinder sensor), as a device
+/// placed from the part on a page takes it: the one the project's identifier set gives where the part is listed
+/// (`ew_schema::listed_under`: its own category, else its main function's; K for a valve terminal's bus node under EN
+/// 81346-2:2009, B for a cylinder sensor), else `A`.
+pub(crate) fn part_letter(tx: &TxBuilder<'_>, part: &ew_schema::Part) -> Result<Ident, CmdError> {
     let q = ew_derive::Q::new(tx.base_model());
     let letter = ew_rds::IdentifierSet::by_key(&q.profile().identifier_set).and_then(|set| {
         let listed = part.listed_under(|r| {
@@ -1315,7 +1316,7 @@ impl Command for AddStation {
                 {
                     return tx.reject(text!("refusal-plc-station-part", copy.item.part_number.as_str()));
                 }
-                let letter = station_letter(tx, &copy.item)?;
+                let letter = part_letter(tx, &copy.item)?;
                 let id: Id<Device> = tx.mint();
                 tx.insert(Device {
                     id,

@@ -489,7 +489,7 @@ fn follow(
         };
         let page = tx.require::<Page>(rep.page)?;
         let symbol = (rep.functions.len() == 1)
-            .then(|| symbol_for(tx, entry, def, &rep, &page))
+            .then(|| symbol_for(tx, entry, def, &rep.rep_type, page.grid))
             .flatten();
         let Some(symbol) = symbol else {
             tx.notice(text!(
@@ -572,15 +572,16 @@ fn follow(
     Ok(true)
 }
 
-/// The symbol a representation `rep` on `page` of a function following `entry` (FnDef `def`) is drawn with: the
-/// entry's own symbol where the project holds it, else the held symbol of `def` with the representation's type on the
-/// page's grid, the first by key, then by ID; `None` where there is none.
-fn symbol_for(
+/// The symbol a representation of type `rep_type` on a page of grid `grid` of a function following `entry` (FnDef
+/// `def`) is drawn with: the entry's own symbol where the project holds it, else the held symbol of `def` with that
+/// type on that grid, the first by key, then by ID; `None` where there is none. Normaliser N-FL-6 draws a sensor's mark
+/// with it too.
+pub(crate) fn symbol_for(
     tx: &TxBuilder<'_>,
     entry: &TemplateFn,
     def: Id<FnDef>,
-    rep: &Representation,
-    page: &Page,
+    rep_type: &RepType,
+    grid: Grid,
 ) -> Option<Id<SymbolDef>> {
     if let Some(r) = &entry.symbol {
         let own: Id<SymbolDef> = ew_ids::v5::lib_copy_id(r.library.as_uuid(), r.item.as_uuid());
@@ -589,7 +590,7 @@ fn symbol_for(
         }
     }
     let held: Vec<Arc<LibCopy<SymbolDef>>> = tx.iter::<LibCopy<SymbolDef>>();
-    drawing_symbol(held.iter().map(AsRef::as_ref), def, &rep.rep_type, page.grid).map(|s| s.id)
+    drawing_symbol(held.iter().map(AsRef::as_ref), def, rep_type, grid).map(|s| s.id)
 }
 
 /// The symbol among `symbols` that draws FnDef `def` as a representation of type `rep_type` on a page of grid `grid`:
