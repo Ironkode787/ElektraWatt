@@ -343,12 +343,13 @@ This is the fluid entry of `PartCopy.sections` (FR-PRT-010). It is owned by this
 | `overview{symbol, width}` | 533361: `ew.ovw.module`, four valve pitches | §5.5 |
 | `tube{od, id, material, colour, p_rating, t_range, min_bend_radius, order_increment?}` | tube parts; `order_increment` 1 m for tube sold by the metre (Parts: Order increment, "Bestelstap") | §5.4, EW-FL-006; the cut list's order length (§2.4 rule 6) |
 | `fitting{port_thread, tube_od, form?}` | push-in fittings; `form` `straight` (absent) or `elbow` (Parts: Form, Straight or Elbow; "Vorm", "Recht" of "Haaks") | EW-FL-006, BOM, fitting proposals (§2.4 rule 8) |
+| `cylinder{piston?, rod?, stroke?, acting?}` | EW-GEN-CYL-1: 32, 12, 100 mm, `double` | Air consumption and force, the actuator list (rules below) |
 | `transform` | regulator, ejector, silencer | §5.3 |
 
 The section is typed whole but `overview` (the overview generator's): `ports
 [{designation, position?, thread?, push_in_od?, qn?}]`, `positions`, `position_range {min, max}`, `coil {voltage, env, power_w}`, `galleries
 [{gallery, tap?, separates}]`, `tube` (`TubeData`: the tube values, `min_bend_radius` and `order_increment`), `fitting
-{port_thread, tube_od, form}` and `transform` (`{"regulator": {outlet, p_set}}` or `{"ejector": {vacuum}}`, the outlet and vacuum ports
+{port_thread, tube_od, form}`, `cylinder` (`CylinderData`) and `transform` (`{"regulator": {outlet, p_set}}` or `{"ejector": {vacuum}}`, the outlet and vacuum ports
 by designation; the path itself is the FnDef's valve model). A gallery is named by the role of the valve ports it
 joins (`supply1`, `exhaust3`, `exhaust5`, `pilot_exhaust82`, `pilot_exhaust84`), and `tap` is the **designation** of
 the part's port, not a CP index, so a part tapping a gallery does not depend on its FnDef's CP order. A module's
@@ -364,8 +365,8 @@ it takes that category's letter (K under EN 81346-2:2009, U allowed). Under a fi
 whose description starts with it, so "valve terminal" finds the terminal first. EW-GEN-VTS-1's one template entry is the supply plate's function, so
 placed from Device it draws ew.iso.valve-supply-plate with its ports 1, 3 and 5 and, placed in a valve terminal's box, joins the terminal (§4.3); the starter parts EW-GEN-CYL-1
 (double-acting cylinder) and EW-GEN-AIR-1 (an air supply: a service unit, on the air-supply point's FnDef) answer the
-"no part" findings of a pneumatics job's own devices. The starter tubes EW-GEN-TUB-6, -8 and -10 (polyurethane 6×4, 8×6 and 10×8 mm, blue, 10 bar; part kind
-`tube`, sold by the metre) and the push-in fittings EW-GEN-FIT-6 and -8 (G1/8 for 6 mm, G1/4 for 8 mm; kind
+"no part" findings of a pneumatics job's own devices. The starter tubes EW-GEN-TUB-4, -6, -8 and -10 (polyurethane 4×2.5, 6×4, 8×6 and 10×8 mm, blue, 10 bar; part kind
+`tube`, sold by the metre) and the push-in fittings by thread (rule 9 below; kind
 `accessory`) carry `fluid.tube` and `fluid.fitting` and no template. A fluid line's Tube part offers the parts of kind
 `tube`, the project's and the system libraries' (a library part is embedded with the edit).
 
@@ -382,6 +383,64 @@ on the module of §1 rule 6. Left out: a pilot-operated variant of every valve (
 valve with detent beside the shut-off valve, a cushioning adjustment, a hydraulic set.
 
 The k-th `function_template` entry of the part on a FnDef of contact kind `coil` is solenoid k.
+
+**The data the M5 features read** (WP-S7.09): a cylinder's sizes, a valve's and an air-preparation part's nominal
+flow, and the ports' threads, which air consumption and force (WP-S1.37), the actuator list (WP-S2.20) and the
+fitting proposals read. Each is optional: a part without it opens, places and prints as before, and a feature that
+needs it passes the part by. Nothing is read from a description, a type code or a part number.
+
+1. **A cylinder's data** are `fluid.cylinder` (`CylinderData`), in the words of a maker's data sheet:
+
+   | Member | Unit | Parts' word (en-GB / nl-NL) | Data sheet's word (en-GB / nl-NL) |
+   |---|---|---|---|
+   | `piston` | mm | Piston diameter / Zuigerdiameter | Piston diameter / Zuigerdiameter |
+   | `rod` | mm | Piston rod diameter / Zuigerstangdiameter | Piston rod diameter / Zuigerstangdiameter |
+   | `stroke` | mm | Stroke / Slag | Stroke / Slag |
+   | `acting` | `single`, `double` | Mode of operation / Werking: Single-acting, Double-acting / Enkelwerkend, Dubbelwerkend | Mode of operation: single-acting, double-acting / Werking: enkelwerkend, dubbelwerkend |
+
+   A piston diameter and a stroke are above zero; a rod diameter is zero or more. A value of `acting` of a newer
+   format is kept as it was written.
+2. **A single-acting cylinder** gives its piston, its rod and its stroke as a double-acting one does; the spring
+   returns it, so only its advancing stroke takes air. **A rodless cylinder** gives rod diameter 0: the same area
+   both ways. A through-rod cylinder is not described.
+3. **A rotary drive and a gripper** give `acting` only. Their makers state the air per cycle, not a piston's travel
+   (a gripper's jaw stroke is not its piston's), so piston, rod and stroke stay empty and a feature that computes from
+   them passes such a part by.
+4. **Where a person types them.** In Parts, the group **Cylinder** (Cilinder), after Valve, holds the four fields.
+   It is shown for a pneumatic part (one with a `fluid` section) that is listed under Cylinders (`CylinderFluid`:
+   the cylinders, the rotary drive and the gripper), by its own Listed under or else its main function's (doc 07
+   §5.4), so a part drawn as a cylinder's symbol shows it as soon as its piece is chosen; it is shown as well for a
+   part that holds cylinder data. On any other pneumatic part it is a group shown on demand: the sheet's contents
+   offer to add it, as they offer Network ports and PLC. A card that makes a cylinder from the start asks for the
+   group (`Start.asks`). A part is never known to be a cylinder by its number.
+5. **A valve's standard nominal flow** (Standard nominal flow rate / Nominaal normdebiet, l/min) is the `qn` of its
+   working ports: 2, and 4 where it has one, the two alike. A valve of a valve terminal carries it on its own part,
+   without a thread: its working ports are the terminal's (rule 7). A non-return, flow control, quick exhaust,
+   shuttle or dual-pressure valve gives its threads only.
+6. **An air-preparation part's nominal flow** (Nominal flow rate / Nominaal debiet, l/min) is the `qn` of its outlet
+   2: a service unit, a filter, a regulator, a lubricator, the shut-off and the soft-start valve. The air supply, a
+   service unit drawn with one port, gives it at that port, 1. No member of its own is added for either flow.
+7. **A port's connection** is its `thread` as the data sheet writes it (`M5`, `G1/8`, `G1/4`, `G3/8`), or, for a
+   push-in port, `push_in_od`, the outer diameter of the tube it takes; a port gives one of the two. A fitting's
+   `port_thread` is written the same way, so a port's thread and a fitting's compare as text. A valve terminal's
+   working ports are push-in on its base: the terminal's part has an entry for ports 2 and 4 at each position p,
+   1 to its positions.
+8. **The starter parts carry them**, consistent with one another: the cylinders and the rotary drive G1/8 at A and B, the gripper M5; the
+   stand-alone valves G1/8 at every port (the piloted valve's pilot port 14 M5), 700 l/min at 2 and 4, a 5/3 valve
+   600; the terminal's valves 400 (5/2) and 350 (5/3) l/min; the terminals push-in 6 mm at 2 and 4, the supply
+   plate G1/4 at 1, 3 and 5; the air-preparation parts G1/4 at 1 and 2 and 1500 l/min at their outlet:
+
+   | Part | piston, rod, stroke (mm) | acting |
+   |---|---|---|
+   | EW-GEN-CYL-1, -3, -4 | 32, 12, 100 | double |
+   | EW-GEN-CYL-2 | 20, 8, 50 | single |
+   | EW-GEN-CYL-5 (rodless) | 25, 0, 300 | double |
+   | EW-GEN-ROT-1, EW-GEN-GRP-1 | — | double |
+9. **The fittings that ship** are straight push-in fittings for each thread a starter port carries and the tubes
+   that ship: M5 for 4 mm (EW-GEN-FIT-M5-4), G1/8 for 4, 6 and 8 mm (EW-GEN-FIT-G18-4, EW-GEN-FIT-6,
+   EW-GEN-FIT-G18-8), G1/4 for 6, 8 and 10 mm (EW-GEN-FIT-G14-6, EW-GEN-FIT-8, EW-GEN-FIT-G14-10), and an elbow
+   G1/8 for 6 mm (EW-GEN-FIT-L-G18-6); with the tube EW-GEN-TUB-4. No starter port is G3/8, so no G3/8 fitting
+   ships. A fitting draws no symbol.
 
 ### 2.7 Schema additions
 
