@@ -513,6 +513,56 @@ fn a_box_the_grid_change_left_off_the_grid_takes_no_new_pin_off_it() {
     );
 }
 
+/// A page's grid changed to 4 mm leaves a black box off the new grid, its pins off it along their sides. Its lower side
+/// moved down to a line of the grid carries its pins across with it, each keeping its place along the side: so with the
+/// pins implied, and so with them given at those places by a script, one law for both (doc 06 §5.7: a coordinate the
+/// reshape leaves where it was is not judged).
+#[test]
+fn a_side_off_the_grid_moved_with_its_pins_given_or_implied_keeps_them_along_it() {
+    let mut e = engine(mini_model());
+    let (pos, spec) = play_box();
+    let (rep, _) = place_box(&mut e, pos, spec);
+    e.execute(&SetPageGrid {
+        page: PAGE_101,
+        grid: Grid::MM4,
+        area: None,
+    })
+    .expect("page.set_grid");
+    let mm4 = Grid::MM4;
+    let r = row(&e, rep);
+    let b = r.box_.clone().expect("a box");
+    let (p, o) = (r.pos, b.outline.clone());
+    let off = |v: Nm| mm4.snap_point(v) != Some(v);
+    assert!(
+        (b.cps.iter()).any(|c| c.dir == Dir4::Down && off(Nm(p.x.0 + c.pos.x.0))),
+        "a lower pin stands off the 4 mm grid along the side"
+    );
+    // The lower side a line of the grid further down.
+    let y = Nm(mm4.at(mm4.snap(Nm(p.y.0 + o[2].y.0)) + 1).expect("on the page").0 - p.y.0);
+    let lower = vec![o[0], o[1], Pt2::new(o[2].x, y), Pt2::new(o[3].x, y)];
+    let reshape = |cps: Option<Vec<BoxCp>>| ReshapeBox {
+        rep,
+        outline: lower.clone(),
+        cps,
+        centre: false,
+    };
+    let implied = reshaped(&mut e, &reshape(None)).expect("the lower side moved, its pins implied");
+    e.undo(&Origin::Gui).expect("undo");
+    let given: Vec<BoxCp> = (b.cps.iter())
+        .map(|c| match c.dir {
+            Dir4::Down => BoxCp {
+                pos: Pt2::new(c.pos.x, y),
+                ..c.clone()
+            },
+            _ => c.clone(),
+        })
+        .collect();
+    let after = reshaped(&mut e, &reshape(Some(given))).unwrap_or_else(|err| {
+        panic!("the lower side moved, its pins given where they were along it: {err:?}")
+    });
+    assert_eq!(after, implied, "given or implied, the box is reshaped alike");
+}
+
 #[test]
 fn a_mirrored_or_turned_black_box_wires_to_every_pin() {
     // X (mirror left to right), Y (mirror top to bottom), then one to four quarter turns clockwise.

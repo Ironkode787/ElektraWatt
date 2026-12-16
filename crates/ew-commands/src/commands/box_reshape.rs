@@ -32,9 +32,10 @@ use ew_l10n::Text;
 ///   least three vertices. A vertex the old outline has, or a coordinate the old outline's vertex of the same index
 ///   has, is left where it was; any other coordinate is set.
 /// - **With `cps`** the box's CPs are replaced: function CP indices distinct, each CP on the outline (on an edge
-///   `v(i) v(i+1)`, the outline closed). A CP the box has at the same point is left where it was; any other is new or
-///   moved, and its coordinate along its edge settles on the grid (both on a slanted edge), its coordinate across it
-///   being the edge's own: a pin on a side off the grid is never further off than the side.
+///   `v(i) v(i+1)`, the outline closed). A CP's coordinate along its edge (both on a slanted edge) settles on the grid
+///   where it differs from the box's CP of that index, or the CP is new; its coordinate across it is the edge's own: a
+///   pin on a side off the grid is never further off than the side, and one carried across with its side keeps its
+///   place along it, as without `cps`.
 /// - **Without `cps`** every CP is re-projected (doc 06 §8 item 13): it keeps the index of the edge it lay on
 ///   (the first edge containing it, in outline order; on a corner the edge it leaves by its direction) and its
 ///   direction. The CPs of one edge keep their order and
@@ -395,7 +396,7 @@ impl ReshapeBox {
     }
 
     /// With `cps`: each given CP has an index of its own, lies on the new outline, stands on the grid along its edge
-    /// unless the box has it at that point ([`require_settled`]), shares no point with an earlier one and stands on no
+    /// where it is new or moved along it ([`require_settled`]), shares no point with an earlier one and stands on no
     /// corner unless kept; and a box of a part takes no pin names.
     fn check_given_cps(
         &self,
@@ -418,11 +419,12 @@ impl ReshapeBox {
             let Ok(at) = frame.drawn(cp.pos) else {
                 return out_of_range(tx);
             };
-            // A pin the box has at this point is left where it was, as an untouched vertex is: also off the grid.
-            let kept = old
-                .cps
-                .iter()
-                .any(|c| c.idx == cp.idx && frame.drawn(c.pos) == Ok(at));
+            // The box's pin of this index as the page draws it; one at this point is left where it was, as an
+            // untouched vertex is: also off the grid.
+            let was = (old.cps.iter())
+                .find(|c| c.idx == cp.idx)
+                .and_then(|c| frame.drawn(c.pos).ok());
+            let kept = was == Some(at);
             let Some((_, a, b)) = edges(&new.drawn).find(|(_, a, b)| on_segment(at, *a, *b)) else {
                 return Err(CmdError::invalid_params(
                     Self::NAME,
@@ -430,18 +432,14 @@ impl ReshapeBox {
                     text!("refusal-box-reshape-cp-off-outline"),
                 ));
             };
-            // A pin new or moved stands on the grid along its edge; across it, it has the edge's own coordinate, which
-            // the outline's law judged (both coordinates along a slanted edge).
-            if !kept {
-                require_settled(
-                    tx,
-                    rep.page,
-                    frame.grid,
-                    at,
-                    (a.x != b.x, a.y != b.y),
-                    &format!("/cps/{i}/pos"),
-                )?;
-            }
+            // A pin new, or moved along its edge, stands on the grid along it; one carried across with its side keeps
+            // its place along it, as without `cps`. Across its edge it has the edge's own coordinate, which the
+            // outline's law judged (both coordinates along a slanted edge).
+            let set = (
+                a.x != b.x && was.is_none_or(|w| w.x != at.x),
+                a.y != b.y && was.is_none_or(|w| w.y != at.y),
+            );
+            require_settled(tx, rep.page, frame.grid, at, set, &format!("/cps/{i}/pos"))?;
             // Two pins never stand on one point (a dragged pin landed on its neighbour's).
             let twice = cps[..i].iter().any(|o| frame.drawn(o.pos) == Ok(at));
             if twice {

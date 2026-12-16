@@ -354,9 +354,10 @@ between close pins: ADR-0033 amendment 3). GUI tools snap before they issue the 
 A point is judged where the page draws it: within 1 nm of a grid position it is that position (06a §2.1).
 `box.reshape` judges every coordinate it sets or moves (a corner, a side, a pin, given or implied) and none it
 leaves where it was: a box off the grid (after `page.set_grid`, an import) is reshaped on its other sides and keeps
-what it does not change, but nothing new goes off the grid. A new or moved pin's coordinate along its side settles
-on the grid, and across it it is the side's own, so a pin on a side off the grid is never further off than the side;
-whether a pin lies on a side is compared on the drawn points.
+what it does not change, but nothing new goes off the grid. A pin's coordinate along its side settles on the grid
+where the reshape sets it (a new pin, one moved along its side; one carried across with its side keeps it), and
+across it it is the side's own, so a pin on a side off the grid is never further off than the side; whether a pin
+lies on a side is compared on the drawn points.
 
 Picking is on the display list's entity
 rectangles, as the hover is; a spatial index with exact kurbo picking and the per-tool priorities of the list above
