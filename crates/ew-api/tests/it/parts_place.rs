@@ -434,6 +434,40 @@ fn a_device_lists_no_network_ports_or_plc_and_a_module_does() {
     );
 }
 
+/// The Cylinder group is a drawn pneumatic part's (doc 11 §2.6 rule 4): a tube of one's own, with its pneumatic data
+/// typed, neither shows it nor offers to add it; a valve of one's own offers it.
+#[test]
+fn a_tube_never_offers_the_cylinder_group_and_a_valve_does() {
+    use ew_api::part_fields::Group;
+    let tmp = ew_testdir::Tmp::new("parts-place-cylinder");
+    let s = project(&tmp.0);
+    let start = |name| ew_api::parts::start_named(name).expect(name);
+    let mut tube = s.start_sheet(start("tube")).expect("a tube");
+    for (f, v) in [
+        ("manufacturer", "Example"),
+        ("part_number", "T-4"),
+        ("sections.fluid.tube.od", "4"),
+        ("sections.fluid.tube.id", "2.5"),
+    ] {
+        s.set_draft_field(&mut tube, f, v).expect(f);
+    }
+    s.reread(&mut tube);
+    assert!(tube.read().sections.fluid.is_some(), "the tube's pneumatic data");
+    let groups =
+        |d: &ew_api::PartSheet| -> Vec<Group> { d.sections().into_iter().chain(d.groups_to_add()).collect() };
+    assert!(!groups(&tube).contains(&Group::Cylinder), "{:?}", groups(&tube));
+    let mut valve = s.start_sheet(start("valve")).expect("a valve");
+    for (f, v) in [("manufacturer", "Example"), ("part_number", "V-1")] {
+        s.set_draft_field(&mut valve, f, v).expect(f);
+    }
+    s.reread(&mut valve);
+    assert!(
+        valve.groups_to_add().contains(&Group::Cylinder),
+        "{:?}",
+        groups(&valve)
+    );
+}
+
 /// Writes `id` at the dotted `path` of `v` (a link's field of the link table), making each member on the way and one
 /// entry of an empty list; `false` where a member on the way is no object (a variant spelt as a word).
 fn write_at(v: &mut serde_json::Value, path: &[&str], id: &str) -> bool {

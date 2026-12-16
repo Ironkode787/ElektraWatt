@@ -166,6 +166,9 @@ pub enum Has {
     Wired,
     /// A part with a pneumatic section (a valve, a valve terminal, a regulator).
     Fluid,
+    /// A drawn part with a pneumatic section (a cylinder, a valve, a service unit): not a tube or a fitting, which a
+    /// line or its end takes.
+    FluidDrawn,
     /// A part with solenoids in its pneumatic section: a solenoid valve.
     Solenoids,
     /// A part with a PLC section: a module or a station.
@@ -215,6 +218,7 @@ impl Has {
                 Has::Drawn.holds(p) && !p.function_template.is_empty() && p.sections.fluid.is_none()
             }
             Has::Fluid => p.sections.fluid.is_some(),
+            Has::FluidDrawn => Has::Drawn.holds(p) && Has::Fluid.holds(p),
             Has::Solenoids => p.sections.fluid.as_ref().is_some_and(|f| !f.solenoids.is_empty()),
             Has::Plc => p.sections.plc.is_some(),
         }
@@ -773,7 +777,7 @@ impl Has {
             Has::Cutout => key!("part-not-here-cutout"),
             Has::Behind => key!("part-not-here-behind"),
             Has::Pinned | Has::HasPins | Has::Wired => key!("part-not-here-pins"),
-            Has::Drawn => key!("part-not-here-drawn"),
+            Has::Drawn | Has::FluidDrawn => key!("part-not-here-drawn"),
             Has::Fluid => key!("part-not-here-fluid"),
             Has::Solenoids => key!("part-not-here-solenoids"),
             Has::Plc => key!("part-not-here-plc"),

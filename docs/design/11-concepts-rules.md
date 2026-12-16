@@ -409,9 +409,10 @@ needs it passes the part by. Nothing is read from a description, a type code or 
    It is shown for a pneumatic part (one with a `fluid` section) that is listed under Cylinders (`CylinderFluid`:
    the cylinders, the rotary drive and the gripper), by its own Listed under or else its main function's (doc 07
    §5.4), so a part drawn as a cylinder's symbol shows it as soon as its piece is chosen; it is shown as well for a
-   part that holds cylinder data. On any other pneumatic part it is a group shown on demand: the sheet's contents
-   offer to add it, as they offer Network ports and PLC. A card that makes a cylinder from the start asks for the
-   group (`Start.asks`). A part is never known to be a cylinder by its number.
+   part that holds cylinder data. On any other pneumatic part drawn on a page (a valve, a service unit) it is a group
+   shown on demand: the sheet's contents offer to add it, as they offer Network ports and PLC; a tube or a fitting
+   never offers it. A card that makes a cylinder from the start asks for the group (`Start.asks`). A part is never
+   known to be a cylinder by its number.
 5. **A valve's standard nominal flow** (Standard nominal flow rate / Nominaal normdebiet, l/min) is the `qn` of its
    working ports: 2, and 4 where it has one, the two alike. A valve of a valve terminal carries it on its own part,
    without a thread: its working ports are the terminal's (rule 7). A non-return, flow control, quick exhaust,
