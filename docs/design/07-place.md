@@ -108,10 +108,12 @@ The list's head is a switch **Parts | Symbols**, the search field, three scopes 
   at its right where the part lives (mine, starter, a library's name, only this project); a dot where it lacks
   something, whose tooltip says what in
   Ready for's sentences. Under **Lacks something** a row has a third line in the secondary text that says what: the
-  features it lacks for, each with its fields ("Footprint: width, height · Hole table: holes"), at most two, then
-  "and 2 more", and the fields that name a part no one holds. A click on that line opens the part's sheet at the group
-  of the first field it names, the field ringed; a part of a library, which cannot be edited, opens at the top, where
-  Make my own from it stands. The order number is not a lack: the order list prints the maker and the part number
+  features it lacks for, each with its fields ("Footprint: width, height · Hole table: holes"), those whose fields
+  the fewest parts have first (a kind's own, then a way of mounting, a part in a cabinet, a part with pins, every
+  part), so that what every device of one's own lacks (its clamps) does not hide the rest; at most two, the fields that
+  name a part no one holds, then "and 2 more", which stays where the line is cut to the column. A click on that line
+  opens the part's sheet at the group of the first field it names, the field ringed; a part of a library, which
+  cannot be edited, opens at the top, where Make my own from it stands. The order number is not a lack: the order list prints the maker and the part number
   beside it, by which a part is ordered where it has none; a shop that orders by it narrows by Lacks its order
   number. With nothing searched the
   list stands grouped by kind with counts, under Lately opened; a part is one row, so one under Lately opened is not

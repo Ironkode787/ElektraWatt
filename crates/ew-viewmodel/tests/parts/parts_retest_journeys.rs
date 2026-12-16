@@ -487,12 +487,12 @@ fn a_save_with_two_bottom_tabs_stays_in_parts() {
     assert_eq!(s.screen(), ew_viewmodel::shell::Screen::Project, "History shows");
 }
 
-/// Under Lacks something a row says what its part lacks, each feature with its fields, and its line opens the sheet at
-/// the first field it names, ringed in its group; a part he cannot edit opens where Make my own stands.
+/// Under Lacks something a row says what its part lacks, each feature with its fields, its part's own lacks before those
+/// every device of one's own shares (its clamps), and its line opens the sheet at the first field it names, ringed in its
+/// group; a part he cannot edit opens where Make my own stands. Without Lacks something no row has the line.
 #[test]
 fn lacks_something_says_what_each_part_lacks_and_opens_it_there() {
-    use ew_viewmodel::ew_api::part_fields::Group;
-    use ew_viewmodel::shell::parts::parts_place::lack_line;
+    use ew_viewmodel::ew_api::part_fields::{Group, word};
     let tmp = Tmp::new("retest-lack-line");
     let mut s = with_my_parts(&tmp);
     new_project(&mut s, &tmp, "p.ew");
@@ -510,35 +510,46 @@ fn lacks_something_says_what_each_part_lacks_and_opens_it_there() {
         done(&mut s, "parts.field", json!({"field": field, "value": value}));
     }
     done(&mut s, "parts.save", json!({}));
+    done(&mut s, "parts.find", json!({"scope": "all"}));
+    let place = s.parts_place().expect("Parts");
+    let row = (place.found.iter())
+        .find(|f| f.offer.part_number == "SM-PB-1")
+        .expect("his part");
+    assert_eq!(place.lack_line(row), None, "no line without Lacks something");
     done(&mut s, "parts.find", json!({"scope": "all", "lacking": true}));
     let place = s.parts_place().expect("Parts");
     let row = (place.found.iter())
         .find(|f| f.offer.part_number == "SM-PB-1")
         .expect("his part lacks something");
-    // It lacks its sizes for the cabinet's features and its holes for the hole table, among more than two features:
-    // the line names two, each with its fields, then how many more.
+    // It lacks its holes for the hole table, its sizes for the cabinet's features and its clamps, among more than two
+    // features: the line names two, the hole table among them, each with its fields, then how many more; the clamps
+    // every device of his lacks stand among those.
     let features: Vec<Feature> = (row.lacks.iter())
         .filter(|l| l.is_warning())
         .map(|l| l.feature)
         .collect();
     assert!(
-        [Feature::Footprint, Feature::HoleTable]
+        [Feature::Footprint, Feature::HoleTable, Feature::ClampFit]
             .iter()
             .all(|f| features.contains(f)),
         "{features:?}"
     );
-    let (line, field) = lack_line(row).expect("its line");
-    let first = row.lacks.iter().find(|l| l.is_warning()).unwrap().fields[0];
+    let line = place.lack_line(row).expect("its line");
+    let named = |f: Feature| line.items.contains(&format!("{}: ", ew_viewmodel::strings::render(&word(f.word()))));
     assert!(
-        line.contains(": ") && line.contains(" \u{b7} and ") && line.ends_with(" more"),
-        "{line}"
+        named(Feature::HoleTable) && !named(Feature::ClampFit),
+        "{line:?}"
     );
-    let field = field.expect("his own part opens at its field");
-    assert_eq!(field, first.path);
+    assert!(
+        line.more.as_ref().is_some_and(|m| m.starts_with("and ") && m.ends_with(" more")),
+        "{line:?}"
+    );
+    let field = line.field.expect("his own part opens at its field");
+    let group = Group::of(field);
     let part = row.param();
     done(&mut s, "parts.open", json!({"part": part, "field": field}));
     let open = s.parts_place().and_then(|p| p.sheet.as_ref()).expect("the sheet");
-    assert_eq!((open.group, open.field), (Some(first.group), Some(field)));
+    assert_eq!((open.group, open.field), (group, Some(field)));
     // An accessory for a door cut-out has no clamps: it lacks its width first, and the line opens the cabinet's group at
     // the width.
     make(
@@ -548,11 +559,13 @@ fn lacks_something_says_what_each_part_lacks_and_opens_it_there() {
         &[("mech.mount_kind", "door_cutout")],
     );
     done(&mut s, "parts.find", json!({"scope": "all", "lacking": true}));
-    let row = (s.parts_place().unwrap().found.iter())
+    let place = s.parts_place().unwrap();
+    let row = (place.found.iter())
         .find(|f| f.offer.part_number == "SM-BOX-1")
         .expect("the box lacks something");
-    let (line, field) = lack_line(row).expect("its line");
-    assert!(line.contains("width"), "{line}");
+    let line = place.lack_line(row).expect("its line");
+    assert!(line.items.contains("width"), "{line:?}");
+    let field = line.field;
     let part = row.param();
     done(&mut s, "parts.open", json!({"part": part, "field": field}));
     let open = s.parts_place().and_then(|p| p.sheet.as_ref()).expect("the sheet");
@@ -561,11 +574,12 @@ fn lacks_something_says_what_each_part_lacks_and_opens_it_there() {
         (Some(Group::Cabinet), Some("mech.width"))
     );
     // A part of a library he cannot edit: its line opens it without a field, where Make my own stands.
-    let (_, field) = (s.parts_place().unwrap().found.iter())
+    let place = s.parts_place().unwrap();
+    let line = (place.found.iter())
         .filter(|f| matches!(f.lives, ew_viewmodel::ew_api::parts::Lives::NotMine { .. }))
-        .find_map(lack_line)
+        .find_map(|row| place.lack_line(row))
         .expect("a starter part that lacks something");
-    assert_eq!(field, None);
+    assert_eq!(line.field, None);
 }
 
 /// The Workshop stock tab is not narrowed by the list's search, Kind, Maker or Lacks something, and a part moved up

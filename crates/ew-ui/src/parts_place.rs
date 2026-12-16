@@ -1321,16 +1321,13 @@ fn list_column(ui: &mut Ui, shell: &ShellModel, place: &PartsPlace, events: &mut
                                 || place.many.as_ref().is_some_and(|m| m.parts.contains(&param));
                             // Under Lacks something a row says what it lacks; a click on that line opens the sheet at
                             // the first field it names (doc 07 §5.7).
-                            let lack = (place.lacking == ew_viewmodel::ew_api::parts::Lacking::Something)
-                                .then(|| ew_viewmodel::shell::parts::parts_place::lack_line(row))
-                                .flatten();
-                            let (r, line) =
-                                list_row(ui, row, chosen, None, lack.as_ref().map(|(s, _)| s.as_str()));
-                            if let (Some(line), Some((_, field))) = (line, &lack)
+                            let lack = place.lack_line(row);
+                            let (r, line) = list_row(ui, row, chosen, None, lack.as_ref());
+                            if let (Some(line), Some(lack)) = (line, &lack)
                                 && line.clicked()
                             {
                                 let mut open = json!({ "part": param });
-                                if let Some(field) = field {
+                                if let Some(field) = lack.field {
                                     open["field"] = json!(field);
                                 }
                                 events.push(Event::Action("parts.open", open));
@@ -1428,7 +1425,7 @@ fn list_row(
     row: &PartFound,
     open: bool,
     place: Option<usize>,
-    lack: Option<&str>,
+    lack: Option<&ew_viewmodel::shell::parts::parts_place::LackLine>,
 ) -> (egui::Response, Option<egui::Response>) {
     let t = theme::current(ui.ctx());
     let width = ui.available_width();
@@ -1530,13 +1527,18 @@ fn list_row(
         lives_words(&row.lives, row.mine_too)
     );
     r.widget_info(|| egui::WidgetInfo::selected(egui::Role::ListItem, true, open, &name));
-    // What it lacks, in the secondary text, a link to the sheet's field: elided, its whole under the pointer.
-    let line = lack.map(|said| {
+    // What it lacks, in the secondary text, a link to the sheet's field: its items elided, how many more always shown,
+    // its whole under the pointer.
+    let line = lack.map(|lack| {
+        let said = lack.said();
+        let said = said.as_str();
         let at = egui::Rect::from_min_max(
             pos2(x, top + 2.0 * t.size_row),
             pos2(rect.right() - t.space_2, rect.bottom()),
         );
-        let shown = elide_to(said, at.width(), |s| components::text_width(ui, s, small.clone()));
+        let shown = lack_shown(lack, at.width(), |s| {
+            components::text_width(ui, s, small.clone())
+        });
         let galley = painter.layout_no_wrap(shown, small.clone(), t.text_secondary.color32());
         let hit = egui::Rect::from_min_size(at.min, galley.size());
         let line = ui.interact(hit, r.id.with("lack"), Sense::click());
@@ -1559,6 +1561,19 @@ fn list_row(
             .on_hover_cursor(egui::CursorIcon::PointingHand)
     });
     (r, line)
+}
+
+/// A row's lack line as it fits `room` by `measure`: its items elided, then how many more features, which always
+/// shows (doc 07 §5.7).
+fn lack_shown(
+    lack: &ew_viewmodel::shell::parts::parts_place::LackLine,
+    room: f32,
+    measure: impl Fn(&str) -> f32,
+) -> String {
+    let tail = (lack.more.as_ref())
+        .map(|more| format!("{}{more}", ew_viewmodel::shell::parts::parts_place::LACK_BETWEEN))
+        .unwrap_or_default();
+    elide_to(&lack.items, room - measure(&tail), &measure) + &tail
 }
 
 /// The sheet's Kind: a choice that shows the kind's word ("Device") and offers every part kind by its word; picking one
@@ -2542,4 +2557,26 @@ pub(crate) fn table_text(ui: &mut Ui, value: &str, name: &str, width: f32) -> Op
         theme::stroke(t.border_width, colour),
     );
     (text != value).then_some(text)
+}
+
+#[cfg(test)]
+mod lack_tests {
+    use super::lack_shown;
+    use ew_viewmodel::shell::parts::parts_place::LackLine;
+
+    /// One unit per char: a line that fits stays whole; a longer one elides its items and keeps how many more, which the
+    /// window cut off at the column at 1920 and 2560 alike.
+    #[test]
+    fn a_lack_line_keeps_how_many_more() {
+        let m = |s: &str| s.chars().count() as f32;
+        let lack = LackLine {
+            items: "Hole table: holes \u{b7} Footprint: width, height".to_owned(),
+            more: Some("and 2 more".to_owned()),
+            field: None,
+        };
+        assert_eq!(lack_shown(&lack, 200.0, m), lack.said());
+        let shown = lack_shown(&lack, 30.0, m);
+        assert!(shown.ends_with("\u{2026} \u{b7} and 2 more"), "{shown}");
+        assert!(m(&shown) <= 30.0, "{shown}");
+    }
 }
