@@ -389,7 +389,9 @@ start, properties, cabinet, plc, outputs, fluid) with its `State` (§9.1). The *
   `self.state()`, not through its face.
 - **An area names no other, and code stays in the area it is about.** What an area offers the others, the frame and
   the window is its face on `Whole`, `shell/whole/<area>.rs`: one forward per function, a single call through the
-  lens under the function's own name, so the caller's line reads as a call of the function. A reader the window or
+  lens under the function's own name, so the caller's line reads as a call of the function. A forward of a function
+  that only a debug build has (a test hook, `#[cfg(debug_assertions)]`) carries the same attribute and no other:
+  without it a release build finds no such function in the area and the forward calls itself. A reader the window or
   another area calls at the whole's level (`symbol_editor`, `symbol_refusal`) is such a forward on the area's face,
   never a method of `Whole` of its own. Only what reads no field of the model (a type, a word, a function of its
   arguments alone) and two areas or the frame use stands in the frame. When an area's call fails with "no method

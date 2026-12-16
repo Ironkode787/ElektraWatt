@@ -859,7 +859,8 @@ impl Crate {
         out
     }
 
-    /// The functions of area `area`'s `impl Area<State>` blocks, each with its visibility as written.
+    /// The functions of area `area`'s `impl Area<State>` blocks, each with its visibility as written, after
+    /// [`DEBUG_ONLY`] where the function is a debug build's.
     fn lens_functions(&self, area: &str) -> BTreeMap<String, String> {
         let mut out = BTreeMap::new();
         for f in self.files.iter().filter(|f| self.owner(&f.rel) == Some(area)) {
@@ -870,7 +871,7 @@ impl Crate {
                 };
                 for (start, fv, _) in items(p, &f.test, imp.open + 1, imp.close) {
                     if let Some(fk) = fn_at(p, fv) {
-                        out.insert(text(p, fk + 1), joined(p, p.skip_attrs(start), fv));
+                        out.insert(text(p, fk + 1), marked_visibility(p, start, fv));
                     }
                 }
             }
@@ -980,6 +981,21 @@ fn area_items(f: &Source, lo: usize, hi: usize, area: &str, out: &mut Vec<String
     }
 }
 
+/// The attribute of an item that only a debug build has (doc 18, "Test-build hooks").
+const DEBUG_ONLY: &str = "#[cfg(debug_assertions)]";
+
+/// The visibility of the item whose attributes begin at `start` and whose visibility ends before `fv`, after
+/// [`DEBUG_ONLY`] where the item carries it: what a forward repeats of its function.
+fn marked_visibility(p: &Parsed, start: usize, fv: usize) -> String {
+    let after = p.skip_attrs(start);
+    let vis = joined(p, after, fv);
+    if joined(p, start, after).contains(DEBUG_ONLY) {
+        format!("{DEBUG_ONLY} {vis}")
+    } else {
+        vis
+    }
+}
+
 /// Item 4 over the face of area `area`.
 fn face(krate: &Crate, f: &Source, area: &str, out: &mut Vec<String>) {
     let p = &f.p;
@@ -1004,7 +1020,10 @@ fn face(krate: &Crate, f: &Source, area: &str, out: &mut Vec<String>) {
             continue;
         };
         for (start, fv, end) in items(p, &f.test, imp.open + 1, imp.close) {
-            let Some(fk) = fn_at(p, fv).filter(|_| p.skip_attrs(start) == start) else {
+            // A forward carries no attribute but the one that says its function is a debug build's: without it a
+            // release build finds no such function in the area, and the forward calls itself.
+            let attrs = joined(p, start, p.skip_attrs(start));
+            let Some(fk) = fn_at(p, fv).filter(|_| attrs.is_empty() || attrs == DEBUG_ONLY) else {
                 out.push(finding(
                     f,
                     start,
@@ -1039,7 +1058,7 @@ fn face(krate: &Crate, f: &Source, area: &str, out: &mut Vec<String>) {
                 ));
                 continue;
             }
-            let vis = joined(p, start, fv);
+            let vis = marked_visibility(p, start, fv);
             match functions.get(&name) {
                 None => out.push(finding(
                     f,
@@ -1053,7 +1072,7 @@ fn face(krate: &Crate, f: &Source, area: &str, out: &mut Vec<String>) {
                     4,
                     &format!(
                         "`{name}` is `{vis}` in {area}'s face and `{own}` in {area}: give the forward its function's \
-                         visibility"
+                         visibility, and `{DEBUG_ONLY}` where its function has it"
                     ),
                 )),
                 Some(_) => {}
@@ -1554,6 +1573,45 @@ mod tests {
     #[test]
     fn the_small_crate_as_built_passes() {
         assert_eq!(run_with(&[]), Vec::<String>::new());
+    }
+
+    /// The area's station file with `drop_gone` a debug build's.
+    const DEBUG_STATION: &str = "use super::State; use crate::shell::whole::Area;
+         impl Area<State> {
+             pub fn station_tab(&self, at: u8) -> u8 { at }
+             #[cfg(debug_assertions)] pub(in crate::shell) fn drop_gone(&mut self) {}
+         }";
+
+    /// A forward of a debug build's function carries the same mark, and passes with it.
+    #[test]
+    fn a_forward_of_a_debug_builds_function_carries_its_mark() {
+        let face = "use super::Whole; use crate::shell::plc;
+             impl Whole {
+                 pub fn station_tab(&self, at: u8) -> u8 { self.lens::<plc::State>().station_tab(at) }
+                 #[cfg(debug_assertions)]
+                 pub(in crate::shell) fn drop_gone(&mut self) { self.lens_mut::<plc::State>().drop_gone() }
+             }";
+        let found = run_with(&[
+            ("shell/plc/station.rs", DEBUG_STATION),
+            ("shell/whole/plc.rs", face),
+        ]);
+        assert_eq!(found, Vec::<String>::new());
+        // Without the mark a release build has no `drop_gone` in the area and the forward calls itself; with a mark
+        // its function does not have, a release build loses a function the area offers; another attribute is refused.
+        let marked_alone = run_with(&[("shell/whole/plc.rs", face)]);
+        let unmarked = run_with(&[("shell/plc/station.rs", DEBUG_STATION)]);
+        let other = face.replace("#[cfg(debug_assertions)]", "#[inline]");
+        let other = run_with(&[("shell/whole/plc.rs", &other)]);
+        for (what, found) in [
+            ("a mark its function lacks", marked_alone),
+            ("no mark", unmarked),
+            ("#[inline]", other),
+        ] {
+            assert!(
+                found.iter().any(|v| v.ends_with("item 4)")),
+                "{what}: no finding of item 4 in {found:#?}"
+            );
+        }
     }
 
     /// A shell module as the fixtures replace it: the shell's module lines with `extra`.

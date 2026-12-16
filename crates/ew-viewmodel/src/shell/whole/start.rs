@@ -152,7 +152,8 @@ impl Whole {
     pub fn start_up(&mut self) {
         self.lens_mut::<start::State>().start_up()
     }
-    /// start's `set_cloud_env_for_tests`.
+    /// start's `set_cloud_env_for_tests` (a debug build's).
+    #[cfg(debug_assertions)]
     pub fn set_cloud_env_for_tests(&mut self, vars: Option<Vec<(String, std::ffi::OsString)>>) {
         self.lens_mut::<start::State>().set_cloud_env_for_tests(vars)
     }
@@ -164,7 +165,8 @@ impl Whole {
     pub fn external_choice_waiting(&self) -> bool {
         self.lens::<start::State>().external_choice_waiting()
     }
-    /// start's `set_released_for_tests`.
+    /// start's `set_released_for_tests` (a debug build's).
+    #[cfg(debug_assertions)]
     pub fn set_released_for_tests(&mut self, released: Option<&'static [&'static str]>) {
         self.lens_mut::<start::State>().set_released_for_tests(released)
     }
@@ -180,11 +182,13 @@ impl Whole {
     pub fn wizard_name(&self) -> Option<String> {
         self.lens::<start::State>().wizard_name()
     }
-    /// start's `set_migrations_for_tests`.
+    /// start's `set_migrations_for_tests` (a debug build's).
+    #[cfg(debug_assertions)]
     pub fn set_migrations_for_tests(&mut self, chain: Option<&'static ew_api::Migrations>) {
         self.lens_mut::<start::State>().set_migrations_for_tests(chain)
     }
-    /// start's `set_ew_exe_for_tests`.
+    /// start's `set_ew_exe_for_tests` (a debug build's).
+    #[cfg(debug_assertions)]
     pub fn set_ew_exe_for_tests(&mut self, path: Option<PathBuf>) {
         self.lens_mut::<start::State>().set_ew_exe_for_tests(path)
     }

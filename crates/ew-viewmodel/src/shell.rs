@@ -15,9 +15,7 @@ use std::path::{Path, PathBuf};
 
 use ew_api::commands::{Command as _, SetProfile};
 use ew_api::output::{ExportOptions, ExportPages, PageRow, PageSelection, Uuid};
-use ew_api::{
-    AnyCommand, CmdError, CmdLog, CmdLogError, DynCommand, IdSource, OpenError, OpenReport, Session,
-};
+use ew_api::{AnyCommand, CmdError, CmdLog, CmdLogError, DynCommand, OpenError, OpenReport, Session};
 use serde_json::{Map, Value, json};
 
 use crate::actions;
@@ -744,9 +742,9 @@ pub struct DispatchEntry {
     pub reason: Option<&'static str>,
 }
 
-/// A maker of [`IdSource`]s for `Frame::set_id_source_for_tests` (a debug build's).
+/// A maker of [`ew_api::IdSource`]s for `Frame::set_id_source_for_tests` (a debug build's).
 #[cfg(debug_assertions)]
-pub type IdSourceFactory = fn() -> Box<dyn IdSource + Send>;
+pub type IdSourceFactory = fn() -> Box<dyn ew_api::IdSource + Send>;
 
 /// The directory's own name, never its path.
 fn dir_name(dir: &Path) -> String {
