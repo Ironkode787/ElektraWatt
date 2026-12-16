@@ -1,6 +1,6 @@
 # The plan
 
-**Running:** M4.5, fixes and hygiene, since 2026-12-05 ([m4.5.md](m4.5.md)); its release is 0.4.5. M5, fluid
+**Running:** M4.5, fixes and hygiene, since 2026-12-05 ([m4.5.md](m4.5.md)); its release, 0.4.5, is out since 2026-12-16. M5, fluid
 power, is decided and starts after it ([m5.md](m5.md)). **Done:**
 M4, from the schematic to the built cabinet, closed with the release of 0.4.0 on 2026-12-05 ([m4.md](https://github.com/Ironkode787/ElektraWatt/blob/724e53a3181bc7957ad38ec102ab2cae1b32c329/docs/plan/m4.md));
 M3.5, hygiene, one architecture and a fix round, closed with the release of 0.3.5 on 2026-11-26 ([m3.5.md](https://github.com/Ironkode787/ElektraWatt/blob/73b290039a04f6b58bd4b35a7004bfccbfee1de1/docs/plan/m3.5.md),

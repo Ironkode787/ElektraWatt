@@ -20,7 +20,7 @@ the owner's test and his go.
 
 The items on file for 0.1.0 stand ([its dossier](../0.1.0/README.md) §1). No new item is asked for 0.4.5. The
 owner's own test of 0.4.0, the first step of the milestone's plan, was not made; his test of the first candidate
-stood for it, and his test of the second is the release's gate.
+stood for it, and the release's gate is his go (§4).
 
 ## 2. The candidates
 
@@ -28,7 +28,7 @@ stood for it, and his test of the second is the release's gate.
 |---|---|---|---|
 | `v0.4.5-rc.1` | `release/0.4`, the commit the tag names | [`checklist-rc.1.md`](checklist-rc.1.md) | Cut on 2026-12-05. Its release build passed (run 30 of `release.yml`: verify, the guide in ten and a half minutes, the Linux and the Windows package, the sums and the draft). Tested by the owner; superseded by the second candidate |
 | `v0.4.5-rc.2` | `release/0.4`, the commit the tag names | [`checklist-rc.2.md`](checklist-rc.2.md) | Cut on 2026-12-16. Its release build failed (run 31 of `release.yml`): verify and the guide passed; the Linux and the Windows package both ended at the release compile, on four functions and an import that only a release build refuses; no package and no draft. Superseded by the third candidate |
-| `v0.4.5-rc.3` | `release/0.4`, the commit the tag names | [`checklist-rc.3.md`](checklist-rc.3.md) | Cut on 2026-12-16: the second candidate with that compile mended. Its release build passed (run 32 of `release.yml`: verify, the guide in eleven minutes, the Linux and the Windows package, the sums and the draft). Waits for the owner's test and go |
+| `v0.4.5-rc.3` | `release/0.4`, the commit the tag names | [`checklist-rc.3.md`](checklist-rc.3.md) | Cut on 2026-12-16: the second candidate with that compile mended. Its release build passed (run 32 of `release.yml`: verify, the guide in eleven minutes, the Linux and the Windows package, the sums and the draft). Promoted to `v0.4.5` on the owner's go |
 
 **Before the first cut** (2026-12-05), on the tip that the release branch was moved to: two reviews read everything
 the milestone had changed in the program, by area, with no major finding; the whole workspace with the deep run
@@ -83,3 +83,19 @@ Change its cabinet…, two kinds of wire that no list holds); what a build left 
 filter by accessory kind, a check of a plate outside its cabinet, first lines on the strips' and the cabinet's
 cards); two questions for a decision (a script that gives a part the window greys; Apply without a plan from the
 part dialog); and two of the build loop (a gate beside other builds, a guide page that pins a growing count).
+
+## 4. The go
+
+Given by the owner on 2026-12-16 for `v0.4.5-rc.3`, after its release build had passed (run 32 of
+`release.yml`). The release manager fast-forwarded `main` to the working branch, one commit of documents past the
+candidate's, and dispatched the promote from it the same day: its dry run listed the tag, the commit and the
+candidate's five files and changed nothing; the real one created the tag `v0.4.5` on the candidate's commit and
+published the release `v0.4.5`, marked latest, with the five files and the summary of the notes, and verified
+the published files against `SHA256SUMS`. The release manager then read the published release back: not a draft,
+not a prerelease, the setup, the AppImage, the two archives of `ew` and `SHA256SUMS`.
+
+What the owner's own test of the candidate covered is not on record here, and the manual tests (the installers on
+a real desktop, a printer, a screen reader) are not on record as run. What stood before the go is on record
+above: each lane's review, the pass by simulated users, the gates, the deep run, and what the candidate leaves
+open (§3). What his use of the release finds becomes rows of the backlog; none of the rows open at the cut was
+held to be a reason not to release.

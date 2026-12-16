@@ -37,7 +37,7 @@ that is running and the open work are in [docs/plan/](docs/plan/README.md).
 | M3 | Closed: 0.3.0 was released on 2026-11-20, automation breadth ([plan and log](https://github.com/Ironkode787/ElektraWatt/blob/935e1507e1f6a175c7d93615fb441ada68cc82dc/docs/plan/m3.md)) |
 | M3.5 | Closed: 0.3.5 was released on 2026-11-26, hygiene, one architecture and a fix round ([plan and log](https://github.com/Ironkode787/ElektraWatt/blob/73b290039a04f6b58bd4b35a7004bfccbfee1de1/docs/plan/m3.5.md)) |
 | M4 | Closed: 0.4.0 was released on 2026-12-05, from the schematic to the built cabinet ([plan and log](https://github.com/Ironkode787/ElektraWatt/blob/724e53a3181bc7957ad38ec102ab2cae1b32c329/docs/plan/m4.md)) |
-| M4.5 | Running since 2026-12-05: fixes and hygiene, release 0.4.5 ([plan](docs/plan/m4.5.md)) |
+| M4.5 | Running since 2026-12-05: fixes and hygiene; its release, 0.4.5, is out since 2026-12-16 ([plan](docs/plan/m4.5.md)) |
 | M5 to M7, 1.x | Not started |
 
 What works today, in short: the desktop window opens, edits and checks a project, with navigators, table mode, a

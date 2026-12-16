@@ -4,9 +4,9 @@ An open-source program for designing electrical control cabinets, from the schem
 builds the cabinet from; it works offline, on Windows and Linux.
 
 <p align="center">
-  <a href="https://github.com/Ironkode787/ElektraWatt/releases/tag/v0.4.0">Download</a> ·
+  <a href="https://github.com/Ironkode787/ElektraWatt/releases/tag/v0.4.5">Download</a> ·
   <a href="docs/book/src/tutorials/index.md">Tutorials</a> ·
-  <a href="docs/release-notes/0.4.0.md">Release notes</a> ·
+  <a href="docs/release-notes/0.4.5.md">Release notes</a> ·
   <a href="ROADMAP.md">Roadmap</a>
 </p>
 
@@ -16,7 +16,7 @@ page links to the supply](docs/images/window-schematic.png)
 
 > [!NOTE]
 > ElektraWatt is an early alpha: try it out, but not yet for a job that has to be right. The latest release is
-> [0.4.0](https://github.com/Ironkode787/ElektraWatt/releases/tag/v0.4.0) of 2026-12-05.
+> [0.4.5](https://github.com/Ironkode787/ElektraWatt/releases/tag/v0.4.5) of 2026-12-16.
 
 > **Funded by [TWE-O B.V.](https://www.twe-o.nl)** All funding for ElektraWatt comes from TWE-O B.V.; the project
 > has no other funders or sponsors.
@@ -56,7 +56,7 @@ room](docs/images/window-replace-part.png)
 ![The pneumatics page of the sample project in the dark theme](docs/images/window-dark-theme.png)
 
 All pictures show the sample project `fixtures/sample/sample.ew` as the program in this repository draws it, which can
-be newer than the 0.4.0 download: the pages are `ew render` output, the window pictures frames of the program's own
+be newer than the 0.4.5 download: the pages are `ew render` output, the window pictures frames of the program's own
 offscreen renderer (`elektrawatt --headless --visual`) at 1920 × 1080, and the scripts that make them anew are in
 [docs/images/src](docs/images/src/README.md).
 
@@ -83,20 +83,20 @@ offscreen renderer (`elektrawatt --headless --visual`) at 1920 × 1080, and the 
 
 ## Get it
 
-**[ElektraWatt 0.4.0](https://github.com/Ironkode787/ElektraWatt/releases/tag/v0.4.0)** for Windows 10 and 11 and
+**[ElektraWatt 0.4.5](https://github.com/Ironkode787/ElektraWatt/releases/tag/v0.4.5)** for Windows 10 and 11 and
 for Linux on x86-64:
 
 | File | What it is |
 |---|---|
-| `ElektraWatt-0.4.0-x64-user-setup.exe` | The per-user setup for Windows: the window, the `ew` command-line tool, the starter content, the sample project and the user guide; no administrator rights needed |
-| `ElektraWatt-0.4.0-x86_64.AppImage` | The same for Linux (glibc 2.35 or newer, as on Ubuntu 22.04 and Debian 12) |
-| `ew-0.4.0-…` (`.zip`, `.tar.gz`) | The command-line tool `ew` alone |
+| `ElektraWatt-0.4.5-x64-user-setup.exe` | The per-user setup for Windows: the window, the `ew` command-line tool, the starter content, the sample project and the user guide; no administrator rights needed |
+| `ElektraWatt-0.4.5-x86_64.AppImage` | The same for Linux (glibc 2.35 or newer, as on Ubuntu 22.04 and Debian 12) |
+| `ew-0.4.5-…` (`.zip`, `.tar.gz`) | The command-line tool `ew` alone |
 | `SHA256SUMS` | The checksum of every other file |
 
 Nothing is signed yet, so Windows may warn before it runs the setup: check a download against `SHA256SUMS` first, as
 the guide's [Install ElektraWatt](docs/book/src/how-to/install.md) page shows. ElektraWatt makes no network
 connection of its own and has no telemetry ([PRIVACY.md](PRIVACY.md)). The
-[release notes](docs/release-notes/0.4.0.md) list what changed and, in section 7, what is known not to work yet.
+[release notes](docs/release-notes/0.4.5.md) list what changed and, in section 7, what is known not to work yet.
 
 The guide's [tutorials](docs/book/src/tutorials/index.md) start from a copy of the sample project that comes with
 the download.
@@ -105,8 +105,8 @@ the download.
 
 | | |
 |---|---|
-| **Released** | [0.4.0](docs/release-notes/0.4.0.md) (2026-12-05): from the schematic to the built cabinet, with the workshop's lists, the cabinet's faces and their drilling, wire ways and lengths, one package for the workshop and one place for parts |
-| **Next** | A short round of fixes and hygiene, 0.4.5; then fluid power designed, not only drawn ([roadmap](ROADMAP.md)) |
+| **Released** | [0.4.5](docs/release-notes/0.4.5.md) (2026-12-16): a fix release that makes what [0.4.0](docs/release-notes/0.4.0.md) brought hold in the hand, from the schematic to the built cabinet, with the workshop's lists, the cabinet's faces and their drilling, wire ways and lengths, one package for the workshop and one place for parts |
+| **Next** | Fluid power designed, not only drawn ([roadmap](ROADMAP.md)) |
 
 The aim for 1.0 is the scope of the established tools of this class: schematics, PLC and I/O, fluid power, a 3D
 panel layout and manufacturing outputs ([vision](docs/design/00-vision-and-scope.md)).
