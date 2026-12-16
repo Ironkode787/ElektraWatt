@@ -1675,12 +1675,16 @@ fn identity_cell<'a>(
                     ev.push(Event::Action("parts.field", json!({ "field": f, "value": c })));
                 }
                 ui.horizontal(|ui| {
-                    ui.add_space(crate::parts_sheet::LABEL);
+                    // Under the field: an empty label column, as a field's line has.
+                    crate::parts_sheet::label(ui, "", None);
                     let t = theme::current(ui.ctx());
-                    ui.label(crate::components::small_secondary(
-                        &t,
-                        strings::text(key!("part-says-accessory-kind")),
-                    ));
+                    ui.add(
+                        egui::Label::new(crate::components::small_secondary(
+                            &t,
+                            strings::text(key!("part-says-accessory-kind")),
+                        ))
+                        .wrap(),
+                    );
                 });
                 return false;
             }
