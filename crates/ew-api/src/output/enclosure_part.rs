@@ -61,7 +61,7 @@ fn plate_kept(q: &Q, enclosure: Id<Enclosure>, number: &str, new: &EnclosureSect
         .find(|f| f.kind == ew_schema::SurfaceKind::Plate)
         .and_then(|f| f.record)
         .and_then(|r| q.table::<ew_schema::MountingSurface>().get(r))
-        .and_then(|s| ew_derive::layout::sheet_size(&s))
+        .and_then(|s| ew_derive::layout::sheet_size(s))
     else {
         return Vec::new();
     };

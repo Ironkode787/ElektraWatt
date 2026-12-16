@@ -31,8 +31,7 @@ use ew_derive::Q;
 use ew_ids::{Id, Uuid};
 use ew_model::{AnyKey, AnyRow, Model, Op};
 use ew_schema::{
-    AccessoryKind, Device, Enclosure, LibCopy, LibDocument, Part, PartKind, Placement, ReportBlock,
-    Sha256,
+    AccessoryKind, Device, Enclosure, LibCopy, LibDocument, Part, PartKind, Placement, ReportBlock, Sha256,
 };
 
 use super::part_numbers::numbered_uses;

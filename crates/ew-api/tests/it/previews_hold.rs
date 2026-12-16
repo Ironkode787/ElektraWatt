@@ -2701,22 +2701,29 @@ fn audit_enclosure(s: &mut Session, case: &str, cabinet: Uuid) -> Audit {
         .collect();
     if let (Some((_, (w, h))), false) = (plate_before, said.is_empty()) {
         a.says(
-            "the plate keeps its size and place".to_owned(),
+            "the plate keeps its size and place",
             plate(s) == plate_before,
-            &plate(s),
+            plate(s),
         );
         let mut expected = vec![format!(
             "{} names no mounting plate: the mounting plate keeps its size ({w} \u{d7} {h} mm) and its place.",
             plan.number
         )];
-        let over = |plate: i64, outer: Option<ew_units::Nm>| outer.map(|o| plate - o.0 / 1_000_000).filter(|d| *d > 0);
+        let over = |plate: i64, outer: Option<ew_units::Nm>| {
+            outer.map(|o| plate - o.0 / 1_000_000).filter(|d| *d > 0)
+        };
         let inside = "than the new cabinet.";
-        expected.extend(match (over(w, own.as_ref().and_then(|o| o.width)), over(h, own.as_ref().and_then(|o| o.height))) {
-            (Some(x), Some(y)) => Some(format!("It is {x} mm wider and {y} mm taller {inside}")),
-            (Some(x), None) => Some(format!("It is {x} mm wider {inside}")),
-            (None, Some(y)) => Some(format!("It is {y} mm taller {inside}")),
-            (None, None) => None,
-        });
+        expected.extend(
+            match (
+                over(w, own.as_ref().and_then(|o| o.width)),
+                over(h, own.as_ref().and_then(|o| o.height)),
+            ) {
+                (Some(x), Some(y)) => Some(format!("It is {x} mm wider and {y} mm taller {inside}")),
+                (Some(x), None) => Some(format!("It is {x} mm wider {inside}")),
+                (None, Some(y)) => Some(format!("It is {y} mm taller {inside}")),
+                (None, None) => None,
+            },
+        );
         a.says(said.join(" "), said == expected, &expected);
     }
     a.cannot(
@@ -2790,7 +2797,11 @@ fn the_copy_and_cabinet_cards_say_what_follows() {
         ],
         1,
     );
-    audits.push(audit_enclosure(&mut s, "a smaller cabinet that names no plate", bare));
+    audits.push(audit_enclosure(
+        &mut s,
+        "a smaller cabinet that names no plate",
+        bare,
+    ));
     verdict(audits);
 }
 

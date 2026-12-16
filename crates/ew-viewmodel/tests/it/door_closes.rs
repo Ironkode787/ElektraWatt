@@ -147,7 +147,10 @@ fn a_cabinet_set_without_its_door_depth_says_so_and_change_its_cabinet_mends_it(
         ways,
         [
             ("Edit part\u{2026}".to_owned(), "parts.open".to_owned()),
-            ("Change its cabinet\u{2026}".to_owned(), "layout.enclosure_new".to_owned()),
+            (
+                "Change its cabinet\u{2026}".to_owned(),
+                "layout.enclosure_new".to_owned()
+            ),
         ]
     );
 
@@ -167,7 +170,10 @@ fn a_cabinet_set_without_its_door_depth_says_so_and_change_its_cabinet_mends_it(
     );
     assert_eq!(
         ways,
-        [("Change its cabinet\u{2026}".to_owned(), "layout.enclosure_new".to_owned())]
+        [(
+            "Change its cabinet\u{2026}".to_owned(),
+            "layout.enclosure_new".to_owned()
+        )]
     );
 
     // Its way: Change its cabinet… to the part as it is now; the door is judged.
