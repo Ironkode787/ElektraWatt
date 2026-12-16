@@ -1394,13 +1394,12 @@ fn a_wire_through_two_pairs_keeps_its_ends_when_its_middle_is_drawn_again() {
     assert_eq!(wire_seen(e.model(), &feed, &clamp).map(|w| w.2), ends());
 }
 
-/// A bond whose `via` is a connection of a chain, between that connection's own two ends, changes the wiring as a
-/// deleted connection does (doc 13 §2.3): the via leaves the chain's wires, and the wire the chain joins from -102F2:4
-/// to -T2:1 instead keeps what divides of the two it is made from and each end set by hand at its clamp, but no typed
-/// length.
+/// A bond whose `via` is a connection of a chain, between that connection's own two ends, leaves the chain's wires as
+/// they are drawn: the bond's wire is still a wire (doc 08 §3.7), also where its end at -102F2:5 has no other
+/// connection, so the wires 4–5 and 5–T2:1 keep their values (doc 13 §2.3) and no wire runs from -102F2:4 to -T2:1.
 #[test]
-fn a_bond_through_a_chains_member_rewires_it_and_the_wires_keep_their_values() {
-    let [x, _, t] = clamps3();
+fn a_bond_through_a_chains_member_leaves_its_wires_with_their_values() {
+    let [x, y, t] = clamps3();
     let (model, ids) = t_model(JunctionStyle::Bevel(Default::default()), [true, false]);
     let mut e = engine(model);
     let via = row(&e, ids[1]);
@@ -1417,9 +1416,18 @@ fn a_bond_through_a_chains_member_rewires_it_and_the_wires_keep_their_values() {
     })
     .expect("the bond");
     assert_eq!(
-        wire_seen(e.model(), &x, &t),
-        Some((None, colour("BU"), [Some("ring_lug".into()), Some("bare".into())]))
+        wire_seen(e.model(), &x, &y),
+        Some((
+            Some(250),
+            colour("BU"),
+            [Some("ring_lug".into()), Some("bare".into())]
+        ))
     );
+    assert_eq!(
+        wire_seen(e.model(), &y, &t),
+        Some((Some(300), None, [None, Some("bare".into())]))
+    );
+    assert_eq!(wire_seen(e.model(), &x, &t), None);
 }
 
 /// Bond B between -102F2:4 and -102F2:5 with W, the wire between them, as its wire.
@@ -1484,4 +1492,50 @@ fn a_re_routed_bond_wire_and_an_untouched_bond_keep_their_wires() {
     );
     let pe: Bond = row(&e, BOND_PE);
     assert_eq!(pe.via, Some(CON_W27), "the fixture's PE bond, untouched");
+}
+
+/// A bond's wire is still a wire (doc 08 §3.7) when the pin at one of its ends loses its other wire, so that the via is
+/// all it has: W, the bond's wire from -102F2:4 to -102F2:5, stays in the wire list with its values, and a wire drawn
+/// from that pin afterwards takes none of them and leaves them to W (the long fuzz's seed 4: the sample's 0 V terminal
+/// bonded to PE, its bridge deleted, a wire drawn from it).
+#[test]
+fn a_bond_s_wire_stays_a_wire_with_its_values_when_its_pin_has_nothing_else() {
+    let [x, y, t] = clamps3();
+    let (other_at_x, other_at_y): (Id<Connection>, Id<Connection>) = (id(0x4600), id(0x4601));
+    let (p, mut records, _) = mini_project_parts();
+    let mut w = connection(W, Some(PAGE_102), x.clone(), y.clone());
+    w.route = vec![pt(0, 0), pt(4 * G, 0)];
+    records.extend([
+        Record::Connection(w),
+        Record::Connection(connection(other_at_x, Some(PAGE_102), x.clone(), cp(FN_102F2, 8))),
+        Record::Connection(connection(
+            other_at_y,
+            Some(PAGE_102),
+            y.clone(),
+            cp(FN_102F2, 10),
+        )),
+    ]);
+    let model = Model::from_records(p, records, library()).expect("W with a wire at each end");
+    let model = with_wire_values(&model, (&x, &y), 400, Some("BU"), [Some("bare"), None]);
+    let values = Some((Some(400), colour("BU"), [Some("bare".to_owned()), None]));
+    let mut e = engine(model);
+    bond_on_w(&mut e);
+    assert_eq!(wire_seen(e.model(), &x, &y), values, "the bond's wire");
+    e.execute(&DeleteConnections {
+        connections: vec![other_at_x],
+    })
+    .expect("the other wire at -102F2:4 deleted");
+    assert_eq!(
+        wire_seen(e.model(), &x, &y),
+        values,
+        "the bond's wire, alone at -102F2:4"
+    );
+    e.execute(&draw(cp_param(FN_102F2, 4), cp_param(FN_T2, 1), Some(PAGE_102)))
+        .expect("a wire drawn from -102F2:4");
+    assert_eq!(
+        wire_seen(e.model(), &x, &y),
+        values,
+        "the bond's wire, after a wire drawn from its pin"
+    );
+    assert_eq!(wire_seen(e.model(), &x, &t), Some(BARE), "the new wire");
 }

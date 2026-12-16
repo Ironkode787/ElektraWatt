@@ -6,7 +6,9 @@
 //! # Extraction
 //!
 //! The extraction scope is the *bond closure* of the potential: the potential and every potential linked to
-//! it by a bond with a `via` connection, transitively (a bond wire is one wire seen from both sides). Its
+//! it by a bond with a `via` connection, transitively (a bond wire is one wire seen from both sides), and an end
+//! of such a `via` that lies on no potential (a pin or a junction whose every connection is a `via`), which links the
+//! potentials of the vias that meet there. Its
 //! drawing graph holds the `Wire` and `Core` connections inside the scope and the interruption-point pair
 //! links. Rings are broken first: connections are applied in ascending ID order over a union-find that holds
 //! the pair links, so a connection that closes a cycle is the highest ID of that cycle; it forms no wire
@@ -34,7 +36,7 @@ use crate::memo_keys::PartKey;
 use crate::nets::{CpRef, Dsu, ends};
 use crate::note::{DeriveNote, NoteFact};
 use crate::pages::PageOrderV;
-use crate::potentials::{Partition, PotentialId, PotentialPartition};
+use crate::potentials::{Partition, PotentialId, PotentialPartition, potential_id_at};
 use crate::query::{Policy, Query};
 use crate::stitch::PairMode;
 use crate::{DrawnPageOrder, PageRef, Q};
@@ -165,9 +167,10 @@ impl Query for PhysicalWiresOf {
         let _ = q.get_part::<PotentialPartition>((), PartKey::Bonds);
         let mut notes: BTreeSet<DeriveNote> = BTreeSet::new();
 
-        // 1. Extraction scope: the bond closure of the potential.
-        let closure = bond_closure(&partition, *key);
-        let mut scope: BTreeSet<EndpointKey> = BTreeSet::new();
+        // 1. Extraction scope: the bond closure of the potential, with the ends of its vias on no potential: a bond's
+        // wire is still a wire there (doc 08 §3.7), listed with the potentials it links.
+        let (closure, lone) = bond_closure(q, &partition, *key);
+        let mut scope: BTreeSet<EndpointKey> = lone;
         for id in &closure {
             let _ = q.get_part::<PotentialPartition>((), PartKey::Potential(*id));
             let _ = q.get_part::<PotentialPartition>((), PartKey::BondsOf(*id));
@@ -340,24 +343,47 @@ fn own_connections(wire: &RawWire, wires_of: &BTreeMap<Id<Connection>, usize>) -
     out
 }
 
-/// The potential, plus every potential linked to it by a bond with a `via` connection, transitively.
-fn bond_closure(partition: &Partition, key: PotentialId) -> BTreeSet<PotentialId> {
-    let mut set = BTreeSet::from([key]);
+/// The potential, plus every potential linked to it by a bond with a `via` connection, transitively; and the ends of
+/// those vias that lie on no potential (a pin or a junction whose every connection is a via, which the potentials leave
+/// out). Such an end links the potentials of the vias that meet there, as the drawing graph does (doc 08 §3.7).
+fn bond_closure(
+    q: &Q,
+    partition: &Partition,
+    key: PotentialId,
+) -> (BTreeSet<PotentialId>, BTreeSet<EndpointKey>) {
+    // What each bond with a via links: its two potentials, and an end of the via on no potential, which stands for
+    // itself. Only a bond with a side on no potential has such an end.
+    let links: Vec<Vec<Result<PotentialId, EndpointKey>>> = partition
+        .bonds()
+        .iter()
+        .filter_map(|b| {
+            let via = b.via?;
+            let mut sides: Vec<_> = [b.a, b.b].into_iter().flatten().map(Ok).collect();
+            if b.a.is_none() || b.b.is_none() {
+                let (x, y) = q.connections().get(via).and_then(|c| ends(c))?;
+                sides.extend(
+                    [x, y]
+                        .into_iter()
+                        .filter(|e| potential_id_at(q, *e).is_none())
+                        .map(Err),
+                );
+            }
+            Some(sides)
+        })
+        .collect();
+    let mut set = BTreeSet::from([Ok(key)]);
     loop {
         let mut grew = false;
-        for b in partition.bonds() {
-            if b.via.is_none() {
-                continue;
-            }
-            let (Some(x), Some(y)) = (b.a, b.b) else { continue };
-            if set.contains(&x) != set.contains(&y) {
-                set.insert(x);
-                set.insert(y);
+        for sides in &links {
+            if sides.iter().any(|s| set.contains(s)) && !sides.iter().all(|s| set.contains(s)) {
+                set.extend(sides.iter().copied());
                 grew = true;
             }
         }
         if !grew {
-            return set;
+            let potentials = set.iter().filter_map(|s| s.ok()).collect();
+            let lone = set.iter().filter_map(|s| s.err()).collect();
+            return (potentials, lone);
         }
     }
 }

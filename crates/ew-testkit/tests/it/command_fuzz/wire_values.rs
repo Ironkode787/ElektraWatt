@@ -14,16 +14,18 @@
 //!   of the other members only what a wire it was made from had (one that lost a clamp it ends at); with one such
 //!   wire, all of them (what divides); and each end set by hand the one a wire it was made from had at that clamp;
 //! - of the wires that changed: no member stands twice on the wire's own connections, no end set by hand stands on a
-//!   connection several wires share, and a member a shared connection holds is the value of every wire through it.
+//!   connection several wires share, and a member a shared connection holds is the value of every wire through it;
+//! - a bond's wire is still a wire (doc 08 §3.7): the `via` of a bond with an end on a potential stands in a wire,
+//!   also when its other end is a pin or a junction with nothing else, unless it closes a ring.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use ew_derive::{
-    PhysicalWire, PhysicalWiresOf, PotentialPartition, Q, WireValues, wire_changes, wire_values,
+    DeriveNote, PhysicalWire, PhysicalWiresOf, PotentialPartition, Q, WireValues, wire_changes, wire_values,
 };
 use ew_ids::Id;
 use ew_model::{AnyRow, Model, Op};
-use ew_schema::{Connection, EndOverride};
+use ew_schema::{Connection, ConnectionKind, EndOverride};
 use serde_json::json;
 
 /// Every physical wire of the project once, by ID.
@@ -247,6 +249,31 @@ pub fn check(before: &Q, after: &Q) -> Result<(), String> {
                     ));
                 }
             }
+        }
+    }
+
+    // A bond's wire is still a wire (doc 08 §3.7): a `via` that is a wire, of a bond with an end on a potential, stands
+    // in a wire, unless it closes a ring, which forms none (EW-POT-012).
+    for b in after.get::<PotentialPartition>(()).bonds() {
+        let Some(via) = b.via else { continue };
+        let lists: Vec<_> = [b.a, b.b]
+            .into_iter()
+            .flatten()
+            .map(|p| after.get::<PhysicalWiresOf>(p))
+            .collect();
+        let is_wire = conns
+            .get(via)
+            .is_some_and(|c| matches!(c.kind, ConnectionKind::Wire | ConnectionKind::Core(_)));
+        let ring = lists.iter().any(|l| {
+            l.notes.iter().any(|n| {
+                matches!(n, DeriveNote::Connectivity { code: "EW-POT-012", subject, .. } if *subject == via.cast())
+            })
+        });
+        if is_wire && !lists.is_empty() && !ring && !wa.iter().any(|w| w.constituents.contains(&via)) {
+            return Err(format!(
+                "the connection {via}, the wire of the bond {}, stands in no wire",
+                b.bond
+            ));
         }
     }
     Ok(())

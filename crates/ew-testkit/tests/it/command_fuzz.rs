@@ -2365,11 +2365,11 @@ fn table_import_oracles_hold() {
 }
 
 /// Oracle (g) on a 0 V defined at each junction of the sample with an arm to an interruption point named `PE`, as the
-/// long run's seed 9 did at one: that arm becomes an earth bond (doc 08 §3.7), so a wire through the point can change
-/// its clamps, and then the length the fuzz base typed for it goes (doc 13 §2.3). Before, the normaliser of a wire's
-/// own values took no potential definition for a change of the wiring, and the changed wire kept the length.
+/// long run's seed 9 did at one: the arms to earth points become earth bonds (doc 08 §3.7), and each is still a wire,
+/// also where every arm of the junction is one and the junction lies on no potential. Before, such an arm stood in no
+/// wire, the wires through the junction changed their clamps and lost the lengths the fuzz base typed for them.
 #[test]
-fn a_zero_volt_at_a_junction_of_the_pe_wiring_leaves_a_changed_wire_no_typed_length() {
+fn a_zero_volt_at_a_junction_of_the_pe_wiring_keeps_its_wires() {
     use ew_schema::{Endpoint, FunctionKind};
     let mut session = open_session(9);
     let sample = session.query();
