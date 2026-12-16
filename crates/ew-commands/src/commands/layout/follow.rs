@@ -299,7 +299,7 @@ pub(crate) fn follow_device_parts(tx: &mut TxBuilder<'_>, changed: &[Id<Device>]
             });
             // A placement by its device's tag, an added part's own by its part after it ("-102F1's AUX-W").
             let placed = |p: Id<Placement>| match qn.table::<Placement>().get(p) {
-                Some(pl) => ew_derive::layout::placement_words(&qn, &pl, placed_tag(tx, p)),
+                Some(pl) => ew_derive::layout::placement_words(&qn, pl, placed_tag(tx, p)),
                 None => placed_tag(tx, p),
             };
             let short = match judged {

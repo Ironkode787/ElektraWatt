@@ -27,9 +27,17 @@ fn a_cabinet_its_plate_and_a_cable_take_a_part_of_their_own_kind_only() {
         .expect("the plate's device")
         .as_uuid();
     let cases = [
-        (s.resolve_reference("tag:-UC1").expect("-UC1"), "EW-GEN-CBL-2", "-UC1 takes an enclosure"),
+        (
+            s.resolve_reference("tag:-UC1").expect("-UC1"),
+            "EW-GEN-CBL-2",
+            "-UC1 takes an enclosure",
+        ),
         (plate, "EW-GEN-ENC-1", "-UC1-U1 takes a mounting plate"),
-        (s.resolve_reference("tag:-101W1").expect("-101W1"), "EW-GEN-MCB-1", "-101W1 takes a cable"),
+        (
+            s.resolve_reference("tag:-101W1").expect("-101W1"),
+            "EW-GEN-MCB-1",
+            "-101W1 takes a cable",
+        ),
     ];
     for (device, number, takes) in cases {
         let said = format!("A part of another kind: {takes} only");

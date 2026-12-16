@@ -55,7 +55,8 @@ fn an_added_part_past_its_rails_end_is_named_as_itself() {
     let rail: Vec<String> = plan.rail.iter().map(|t| t.english()).collect();
     let block = format!("-102F1's {number}");
     assert!(
-        rail.iter().any(|l| l.starts_with(&format!("{block} is 582 mm wider"))),
+        rail.iter()
+            .any(|l| l.starts_with(&format!("{block} is 582 mm wider"))),
         "{rail:#?}"
     );
     assert!(

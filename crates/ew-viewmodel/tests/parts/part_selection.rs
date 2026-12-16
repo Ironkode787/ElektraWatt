@@ -186,10 +186,7 @@ fn the_title_follows_a_new_tag() {
     assert_eq!(lines(&s, "dialog "), ["dialog \"Another part for -102F9\""]);
     let row = index_of(&s, "EW-GEN-MCB-1");
     done(&mut s, "part.search", json!({ "row": row }));
-    assert_eq!(
-        lines(&s, "lead "),
-        ["lead \"-102F9 already has EW-GEN-MCB-1\""]
-    );
+    assert_eq!(lines(&s, "lead "), ["lead \"-102F9 already has EW-GEN-MCB-1\""]);
 }
 
 /// A two-pole switch drawn from its symbol finds a part: with only parts that fit listed, "No part matches" said so

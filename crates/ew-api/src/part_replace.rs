@@ -1329,7 +1329,7 @@ fn layout_faults(before: &ew_derive::Q, after: &ew_derive::Q, homes: &[Id<Device
                 .and_then(|p| after.table::<Placement>().get(p.cast()));
             let tag = crate::TextArg::Plain(tag(a));
             pl.map_or(tag.clone(), |pl| {
-                ew_derive::layout::placement_words(after, &pl, tag)
+                ew_derive::layout::placement_words(after, pl, tag)
             })
         };
         let said = match (form, devices.as_slice()) {
