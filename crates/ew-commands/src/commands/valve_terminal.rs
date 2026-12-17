@@ -387,7 +387,7 @@ pub(crate) fn refuse_row(
     if let OccupancyParam::Valve { part: Some(part), .. } = holds {
         let copy = tx.require::<LibCopy<Part>>(*part)?;
         crate::commands::assembly::refuse_plc_part(tx, &copy)?;
-        if terminal_valve_def(tx, &copy.item).is_none() {
+        if !is_terminal_valve(tx, &copy.item) {
             return tx.reject(text!(
                 "refusal-valve-not-for-terminal",
                 copy.item.part_number.as_str()
@@ -397,10 +397,10 @@ pub(crate) fn refuse_row(
     Ok(())
 }
 
-/// The valve FnDef of part `part` when it is a valve for a valve terminal: it names its solenoids, has no PLC section,
-/// and its template makes a valve without a coil of its own to wire (`ew_derive::fits_terminal`, as the device browser
-/// offers the valves for a terminal); `None` for any other part.
-fn terminal_valve_def(tx: &TxBuilder<'_>, part: &Part) -> Option<Id<FnDef>> {
+/// Whether part `part` is a valve for a valve terminal: it names its solenoids, has no PLC section, and its template
+/// makes a valve without a coil of its own to wire (`ew_derive::fits_terminal`, as the device browser offers the valves
+/// for a terminal), with a valve function.
+fn is_terminal_valve(tx: &TxBuilder<'_>, part: &Part) -> bool {
     let defs: Vec<_> = part
         .function_template
         .iter()
@@ -414,12 +414,10 @@ fn terminal_valve_def(tx: &TxBuilder<'_>, part: &Part) -> Option<Id<FnDef>> {
         .fluid
         .as_ref()
         .is_some_and(|f| !f.solenoids.is_empty());
-    if part.sections.plc.is_some() || !named || !ew_derive::fits_terminal(defs.iter().map(|d| &d.item)) {
-        return None;
-    }
-    defs.iter()
-        .find(|d| d.item.contact_kind == ContactKind::Valve)
-        .map(|d| d.id)
+    part.sections.plc.is_none()
+        && named
+        && ew_derive::fits_terminal(defs.iter().map(|d| &d.item))
+        && defs.iter().any(|d| d.item.contact_kind == ContactKind::Valve)
 }
 
 /// A device state in words.
