@@ -50,7 +50,12 @@ struct Typing<'s> {
     d: PartSheet,
     /// Counts the values typed, so that no two fields get the same one and a value moved to another field shows.
     k: usize,
+    /// The walk fills the PLC group too.
+    plc: bool,
 }
+
+/// A valve terminal's range of positions, which the walk leaves out beside PLC data ([`Typing::plc`]).
+const RANGE: &str = "sections.fluid.position_range";
 
 impl Typing<'_> {
     /// Types `text` into `field`; the refusal's words where it does not read.
@@ -131,8 +136,22 @@ fn fill_declared(t: &mut Typing<'_>, group: Group, found: &mut Findings, label: 
             return;
         }
         for (path, ty) in rows {
-            let texts = candidates(&ty, &path, t.k, false);
-            t.set_any(&path, &texts, found, label);
+            // A valve terminal's range holds its count, typed before it (Save refuses one that leaves it out): from 1
+            // to that count; none beside the walk's PLC data, which is a module's (4 DI, 2 DO) and not the solenoids
+            // of a terminal's positions, so Save refuses any range there.
+            let texts = match path.as_str() {
+                _ if path.starts_with(RANGE) && t.plc => Vec::new(),
+                "sections.fluid.position_range.min" => vec!["1".to_owned()],
+                "sections.fluid.position_range.max" => {
+                    let part = t.s.sheet_part(&t.d);
+                    let count = part.sections.fluid.and_then(|f| f.positions).unwrap_or(1);
+                    vec![count.to_string()]
+                }
+                _ => candidates(&ty, &path, t.k, false),
+            };
+            if !texts.is_empty() {
+                t.set_any(&path, &texts, found, label);
+            }
             done.push(path);
         }
         for path in tables {
@@ -408,6 +427,7 @@ fn make(
         s: &*s,
         d: s.start_sheet(start).expect("a sheet"),
         k: n * 100,
+        plc: groups.contains(&Group::Plc),
     };
     for g in groups {
         if t.d.groups_to_add().contains(g) {
@@ -428,6 +448,7 @@ fn make(
     for f in PART_FIELDS
         .iter()
         .filter(|f| matches!(f.entry, Entry::Field | Entry::Column(_)) && groups.contains(&f.group))
+        .filter(|f| !(f.path.starts_with(RANGE) && groups.contains(&Group::Plc)))
     {
         let shape: ew_schema::Part = serde_json::from_value(part.clone()).expect("a part");
         if f.has.holds(&shape) && !filled(s, &part, f.path) {
