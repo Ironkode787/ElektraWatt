@@ -650,9 +650,7 @@ pub(super) fn sensor_rows(q: &Q, device: Id<Device>) -> Vec<Built> {
             Some(i) if i.way == ew_derive::SensorWay::Plugged => {
                 ew_derive::input_rep(q, i.channel).and_then(|r| ew_derive::rep_place_text(q, r))
             }
-            Some(_) => ew_derive::electrical_function(q, device)
-                .and_then(|f| q.idx().reps_of_function(f).min())
-                .and_then(|r| ew_derive::rep_place_text(q, r)),
+            Some(_) => ew_derive::electrical_place(q, device),
             None => None,
         };
         let link = match (&input, place) {

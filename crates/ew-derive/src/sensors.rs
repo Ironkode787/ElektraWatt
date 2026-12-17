@@ -699,6 +699,15 @@ impl ActuatorRow {
     }
 }
 
+/// Where a sensor's electrical symbol is drawn ("105-C4"): the place of its electrical function's representation, the
+/// first by ID where it has several; `None` while it is drawn nowhere. The one choice of that symbol for the input's
+/// words, the sensor's Input row and Draw sensor's refusal.
+pub fn electrical_place(q: &Q, sensor: Id<Device>) -> Option<String> {
+    electrical_function(q, sensor)
+        .and_then(|f| q.idx().reps_of_function(f).min())
+        .and_then(|r| rep_place_text(q, r))
+}
+
 /// The input of a sensor in words (doc 11 §8.2), in every language.
 pub fn input_words(q: &Q, sensor: Id<Device>, input: Option<&SensorInput>) -> MlText {
     let Some(input) = input else {
@@ -710,10 +719,7 @@ pub fn input_words(q: &Q, sensor: Id<Device>, input: Option<&SensorInput>) -> Ml
             let station = station_of(q, input.module).unwrap_or(input.module);
             text!("sensor-input-plugged", address, short_tag(q, station))
         }
-        SensorWay::Wired => match electrical_function(q, sensor)
-            .and_then(|f| q.idx().reps_of_function(f).next())
-            .and_then(|r| rep_place_text(q, r))
-        {
+        SensorWay::Wired => match electrical_place(q, sensor) {
             Some(place) => text!("sensor-input-wired", address, place),
             None => return crate::langs(&address, &address),
         },

@@ -101,9 +101,7 @@ fn facts(q: &Q, sensor: Id<Device>) -> Option<SensorFacts> {
         None => SensorConnection::None,
     };
     let electrical = ew_derive::electrical_function(q, sensor);
-    let drawn = electrical
-        .and_then(|f| q.idx().reps_of_function(f).min())
-        .and_then(|r| ew_derive::rep_place_text(q, r));
+    let drawn = ew_derive::electrical_place(q, sensor);
     let words = ew_derive::input_words(q, sensor, input.as_ref());
     Some(SensorFacts {
         sensor: sensor.as_uuid(),
