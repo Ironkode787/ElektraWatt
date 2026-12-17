@@ -184,7 +184,8 @@ valve positions"); EW-GEN-VTM-1 and the multipin EW-GEN-VTP-1 are of one size.
    count that section is written for (its solenoid map's `plc.positions.count`, which Parts shows in the PLC group and
    does not type): its channels and its I/O width divided by that count, times the device's (EW-GEN-VTM-2 gives 8
    outputs at 4 positions, so 24 at 12, three bytes; a copy whose Positions is 8 gives 16 at 8), and its solenoid map
-   holds for every position. One derived reading of a module's
+   holds for every position. A part of one size, whose section Save does not check so, gives its channels and its
+   width unscaled, as written, where they do not divide evenly over that count. One derived reading of a module's
    channel count and I/O (`ew_derive::module_io`) serves channel instantiation (N1, whose trigger takes a changed
    count), the solenoid positions, address allocation (A1), the process image, the exports and the station view's
    Gives. Raising makes the new positions' channels in the same step; lowering deletes those of the positions it

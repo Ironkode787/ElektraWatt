@@ -747,7 +747,7 @@ pub fn position_count(dev: &Device, part: impl Fn(usize) -> PartPositions) -> Op
 /// device's count (its own in a range, else its part's Positions). Nothing for a device at that count, or a section
 /// whose channels or widths do not divide evenly over it (Parts refuses such a range).
 pub fn scale_to_count(section: &mut ew_schema::PlcSection, count: &PositionCount) {
-    let from = section.positions.as_ref().map_or(count.part, |p| p.count);
+    let from = written_for(section, count.part);
     let to = count.own;
     if from == to || from == 0 {
         return;
@@ -768,6 +768,12 @@ pub fn scale_to_count(section: &mut ew_schema::PlcSection, count: &PositionCount
     if let Some(p) = section.positions.as_mut() {
         p.count = to;
     }
+}
+
+/// The count of positions a part's PLC section is written for (doc 11 §3.2 rule 6): its solenoid map's
+/// `positions.count`, else `part`, the part's own count.
+fn written_for(section: &ew_schema::PlcSection, part: u16) -> u16 {
+    section.positions.as_ref().map_or(part, |p| p.count)
 }
 
 /// Whether the channels and the I/O widths of `section` divide evenly over `count` positions.
@@ -810,7 +816,7 @@ pub fn position_range_refusal(part: &ew_schema::Part) -> Option<(&'static str, e
     }
     if let Some(plc) = &part.sections.plc {
         // The PLC data is written for its own count (`scale_to_count`).
-        let count = plc.positions.as_ref().map_or(count, |m| m.count);
+        let count = written_for(plc, count);
         let outputs: u32 = plc
             .channels
             .iter()
