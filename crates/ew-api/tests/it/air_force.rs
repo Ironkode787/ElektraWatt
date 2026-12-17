@@ -368,8 +368,8 @@ fn headings(kind: &ew_schema::ReportKind, tag: &str) -> BTreeSet<String> {
 
 /// Doc 11 §8.2 and doc 09 §3.8: on the sample with a medium, a second supply that nothing uses and the cylinders'
 /// duties typed but -201M2's cycles (its Note says why it is not counted), the Air consumption and the Actuator list
-/// made as blocks on folio 910's house table cut no text, and the Air consumption prints every heading at the size
-/// folio 910 prints its table at, in English and in Dutch, and each supply as a heading across the table.
+/// made as blocks on folio 910's house table cut no text and print every heading at the size folio 910 prints its table
+/// at, in English and in Dutch; the Air consumption prints each supply as a heading across the table.
 #[test]
 fn the_printed_air_lists_cut_no_text_and_print_their_headings_at_one_size() {
     let mut s = common::sample();
@@ -403,13 +403,12 @@ fn the_printed_air_lists_cut_no_text_and_print_their_headings_at_one_size() {
             .map(|(_, b)| (json!(b.form), json!(b.section)))
             .expect("folio 910's list")
     };
-    // The Actuator list prints the columns it printed before the duty and air columns (they are offered), so its page
-    // is as it was: its Dutch sensor headings shrink there as before, and only its cut texts are looked at.
+    // The Actuator list prints the columns it printed before the duty and air columns (they are offered).
     let lists = [
-        (ew_schema::ReportKind::AirConsumption, 960, "Air consumption {n}", true),
-        (ew_schema::ReportKind::ActuatorList, 961, "Actuator list {n}", false),
+        (ew_schema::ReportKind::AirConsumption, 960, "Air consumption {n}"),
+        (ew_schema::ReportKind::ActuatorList, 961, "Actuator list {n}"),
     ];
-    for (kind, folio, title, _) in &lists {
+    for (kind, folio, title) in &lists {
         run(
             &mut s,
             "report_block.create",
@@ -438,12 +437,8 @@ fn the_printed_air_lists_cut_no_text_and_print_their_headings_at_one_size() {
             .into_iter()
             .map(|(size, _)| size)
             .collect();
-        for (kind, folio, _, one_size) in &lists {
-            let words = if *one_size {
-                headings(kind, tag)
-            } else {
-                BTreeSet::new()
-            };
+        for (kind, folio, _) in &lists {
+            let words = headings(kind, tag);
             let first = folio.to_string();
             let pages: Vec<_> = order
                 .entries
