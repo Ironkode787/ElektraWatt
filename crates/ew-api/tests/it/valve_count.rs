@@ -665,8 +665,7 @@ fn the_configuration_list_prints_the_order_codes_and_the_count() {
     let mut s = project(2110);
     let (_, doc) = own_terminal(&s, "OWN-VTM-4", Some((4, 16)), 4);
     let t = place(&mut s, &doc, Some(6), (40_000_000, 40_000_000)).expect("placed with 6");
-    let configs =
-        json!({"configs": [{"order_code": "OC-TEST-1"}, {"order_code": "OC-TEST-2"}], "bom_basis": "components"});
+    let configs = json!({"configs": [{"order_code": "OC-TEST-1"}, {"order_code": "OC-TEST-2"}], "bom_basis": "components"});
     run(
         &mut s,
         "fields.set",
@@ -739,7 +738,10 @@ fn a_terminal_takes_the_modules_its_part_names_beside_its_head() {
     add_module(&mut s, t, None).expect("the second");
     let e = add_module(&mut s, t, None).expect_err("a third is one too many");
     assert!(
-        e.contains(&format!("{} has 3 modules, more than the 2 its part allows", tag(&s, t))),
+        e.contains(&format!(
+            "{} has 3 modules, more than the 2 its part allows",
+            tag(&s, t)
+        )),
         "{e}"
     );
 }
@@ -953,7 +955,10 @@ fn an_order_code_keeps_its_place_whatever_is_typed_first() {
     type_code(&mut s, t, 1, "OC-TEST-1");
     let both = (
         ["OC-TEST-1".to_owned(), "OC-TEST-2".to_owned()],
-        vec![pair("Order code 1", "OC-TEST-1"), pair("Order code 2", "OC-TEST-2")],
+        vec![
+            pair("Order code 1", "OC-TEST-1"),
+            pair("Order code 2", "OC-TEST-2"),
+        ],
     );
     assert_eq!(codes(&s, t), both);
     let store = || {

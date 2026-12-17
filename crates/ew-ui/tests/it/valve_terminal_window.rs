@@ -1288,7 +1288,11 @@ fn a_count_refused_places_nothing_and_keeps_the_field() {
     assert_eq!(d.shell_mut().tool().name(), "black_box", "nothing placed");
     let banner = crate::relays_paste_and_ip_wires::state(&mut d)["banner"].clone();
     assert_eq!(banner, serde_json::Value::Null, "said under the field alone");
-    let why = d.shell_mut().positions_card().and_then(|c| c.refused).map(|(_, why)| why);
+    let why = d
+        .shell_mut()
+        .positions_card()
+        .and_then(|c| c.refused)
+        .map(|(_, why)| why);
     assert_eq!(
         why.as_deref(),
         Some("EW-GEN-VTM-2 takes 4 to 24 positions: type a whole number in that range.")
