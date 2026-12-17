@@ -1873,7 +1873,8 @@ impl Area<State> {
                 self.dialog = Some(Dialog::Parts(PartsDialog::PartChoose(chooser)));
                 self.dialog_gen += 1;
                 self.part_refresh();
-                let pick = Map::from_iter([("part".to_owned(), Value::String(number))]);
+                let part = self.saved_copy(item).map_or(number, |c| c.to_string());
+                let pick = Map::from_iter([("part".to_owned(), Value::String(part))]);
                 self.act_part_pick(&pick)
             }
             Origin::Browser => {
@@ -1889,23 +1890,17 @@ impl Area<State> {
                     .station_tab()
                     .is_some_and(|t| t.cursor == Some(crate::area::StationCursor::Head));
                 if from_head && self.station_draft().is_some_and(|d| d.head.is_none()) {
-                    let head = Map::from_iter([("head".to_owned(), Value::String(number))]);
+                    let part = self.saved_copy(item).map_or(number, |c| c.to_string());
+                    let head = Map::from_iter([("head".to_owned(), Value::String(part))]);
                     let _ = run_handler!(self, "plc.rack_set", &head);
                 }
                 Outcome::Done
             }
             Origin::Project | Origin::Finding { .. } => {
-                let saved = self.parts_session().and_then(|session| match mine {
-                    Some(lib) => session.library_part_draft(lib, item).ok(),
-                    // The project's copy of the item saved: another maker's part of the same number is not this one.
-                    None => {
-                        let q = session.query();
-                        let copy = (q.parts().iter())
-                            .find(|(_, c)| c.item_id.as_uuid() == item)
-                            .map(|(id, _)| id.as_uuid())?;
-                        session.part_draft(copy).ok()
-                    }
-                });
+                let saved = match mine {
+                    Some(lib) => (self.parts_session()).and_then(|s| s.library_part_draft(lib, item).ok()),
+                    None => (self.saved_copy(item)).and_then(|copy| self.parts_session()?.part_draft(copy).ok()),
+                };
                 if let Some(sheet) = saved {
                     self.open_sheet(sheet, None);
                 }
@@ -1913,6 +1908,15 @@ impl Area<State> {
                 Outcome::Done
             }
         }
+    }
+
+    /// The project's copy of the part item `item` just saved, by its ID: another maker's part of the same number is not
+    /// this one. The way back after Save opens it, the part dialog picks it and a station's empty head takes it so.
+    fn saved_copy(&self, item: Uuid) -> Option<Uuid> {
+        let q = self.parts_session()?.query();
+        (q.parts().iter())
+            .find(|(_, c)| c.item_id.as_uuid() == item)
+            .map(|(id, _)| id.as_uuid())
     }
 
     /// The sheet that waited under a part made in passing, open again: its field `field` takes the part numbered

@@ -1299,7 +1299,8 @@ impl Area<State> {
         }
     }
 
-    /// The offer `index` (1-based), else the offer the part text names, else the active row.
+    /// The offer `index` (1-based), else the held part whose copy ID `part` is, else the offer the part text names, else
+    /// the active row.
     fn part_offer_param(&self, p: &Map<String, Value>) -> Result<PartOffer, Outcome> {
         let c = self
             .part_chooser()
@@ -1318,6 +1319,12 @@ impl Area<State> {
         // A part named by its number is found among every offer, those that cannot stand there too: a script names a
         // part, not a row of the list.
         if let Some(text) = string_param(p, "part")? {
+            // A held part by its copy's ID, as Save and use for names the part just saved: another maker's part of the
+            // same number is not this one.
+            let held = text.parse::<Uuid>().ok().map(PartPick::Held);
+            if let Some(o) = c.offers.iter().find(|o| Some(&o.pick) == held.as_ref()) {
+                return Ok(o.clone());
+            }
             let hits: Vec<&PartOffer> = c
                 .offers
                 .iter()
@@ -1343,8 +1350,9 @@ impl Area<State> {
             .ok_or(Outcome::refused(key!("reason-part-choose-none")))
     }
 
-    /// `part.pick {index?, part?, add?}` (Enter): commits the choice and records a library part as recently used; `add`
-    /// adds the part to the device instead of replacing its part ("Add it to -Q1 instead").
+    /// `part.pick {index?, part?, add?}` (Enter): commits the choice and records a library part as recently used; `part`
+    /// a held part's copy ID or a text that names one offer (its number); `add` adds the part to the device instead of
+    /// replacing its part ("Add it to -Q1 instead").
     pub(crate) fn act_part_pick(&mut self, p: &Map<String, Value>) -> Outcome {
         let offer = or_return!(self.part_offer_param(p));
         // The part the devices have now changes nothing: refused in the words Replace is greyed with on its row.

@@ -986,6 +986,37 @@ fn every_list_that_offers_parts_offers_a_kept_part_once() {
     s.shutdown();
 }
 
+/// Save and use for: a terminal made from the part dialog goes to the terminal it was chosen for by its ID, never
+/// another maker's of the same number. Before, the pick went by the number, which named two terminals, and the Save
+/// failed with the terminal left without its part.
+#[test]
+fn a_part_made_from_the_part_dialog_is_the_one_its_terminal_takes() {
+    let tmp = Tmp::new("life-chooser-maker");
+    let mut s = sample(&tmp);
+    done(&mut s, "parts.new", json!({"start": "terminal"}));
+    fill(&mut s, &[("manufacturer", "Alpha"), ("part_number", "EX-TB-SAME")]);
+    done(&mut s, "parts.save", json!({}));
+    done(&mut s, "parts.back", json!({}));
+    done(&mut s, "page.goto", json!({"folio": "102"}));
+    done(&mut s, "select.set", json!({"refs": ["tag:-X1021:1"]}));
+    done(&mut s, "part.choose", json!({}));
+    done(&mut s, "parts.new", json!({"start": "terminal"}));
+    fill(&mut s, &[("manufacturer", "Zeta"), ("part_number", "EX-TB-SAME")]);
+    done(&mut s, "parts.save", json!({}));
+    done(&mut s, "part.choose", json!({}));
+    done(&mut s, "part.search", json!({"text": "EX-TB-SAME"}));
+    let Some(Dialog::Parts(PartsDialog::PartChoose(c))) = s.dialog() else {
+        panic!("the part dialog")
+    };
+    let makers: Vec<(&str, bool)> = (c.offers.iter())
+        .filter(|o| o.part_number == "EX-TB-SAME")
+        .map(|o| (o.manufacturer.as_str(), c.is_in_use(o)))
+        .collect();
+    assert!(makers.len() == 2 && makers.contains(&("Zeta", true)), "{makers:?}");
+    assert!(makers.contains(&("Alpha", false)), "{makers:?}");
+    s.shutdown();
+}
+
 /// Review round: a cabinet of My parts kept by an earlier build, whose plate reference names a project's own library
 /// (its plate never kept with it): in a new project it is still offered (Parts' list, Create enclosure), and its row
 /// and its sheet say what it names and no one holds, with the way.

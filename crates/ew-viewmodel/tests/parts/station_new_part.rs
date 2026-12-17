@@ -19,7 +19,12 @@ fn bus_rows(s: &ShellModel) -> Vec<ew_viewmodel::ew_api::BusRow> {
 
 /// A part made in the open editor: its maker and number, then Save.
 fn save_part(s: &mut ShellModel, number: &str) {
-    for (field, value) in [("manufacturer", "Example"), ("part_number", number)] {
+    save_made_by(s, "Example", number);
+}
+
+/// A part made in the open editor by `maker`: its maker and number, then Save.
+fn save_made_by(s: &mut ShellModel, maker: &str, number: &str) {
+    for (field, value) in [("manufacturer", maker), ("part_number", number)] {
         done(s, "parts.field", json!({"field": field, "value": value}));
     }
     done(s, "parts.save", json!({}));
@@ -86,4 +91,27 @@ fn a_part_saved_from_a_new_station_s_catalogue_is_offered_not_made_its_head() {
         .find(|p| p.copy == head)
         .map(|p| p.number);
     assert_eq!(number.as_deref(), Some("CPU-OWN-2"));
+}
+
+/// The part made for the empty head is its head by its ID, never another maker's part of the same number. Before, the
+/// head went by the number and took the catalogue's first of it, the maker listed first.
+#[test]
+fn the_head_made_is_the_part_saved_not_another_of_its_number() {
+    let tmp = Tmp::new("station-new-part-maker");
+    let mut s = new_project(&tmp);
+    done(&mut s, "plc.new_station", json!({}));
+    done(&mut s, "parts.new", json!({"start": "cpu"}));
+    save_made_by(&mut s, "Alpha", "CPU-SAME");
+    let other: Vec<_> = (s.station_catalogue().into_iter())
+        .filter(|p| p.number == "CPU-SAME")
+        .map(|p| p.copy)
+        .collect();
+    assert_eq!(other.len(), 1, "the first maker's part is offered");
+    done(&mut s, "plc.rack_select", json!({"head": true}));
+    done(&mut s, "parts.new", json!({"start": "cpu"}));
+    save_made_by(&mut s, "Zeta", "CPU-SAME");
+    let head = s.station_draft().and_then(|d| d.head).expect("a head");
+    let same = (s.station_catalogue().into_iter()).filter(|p| p.number == "CPU-SAME").count();
+    assert_eq!(same, 2, "both makers' parts are offered");
+    assert!(!other.contains(&head), "the head is the part saved last");
 }
