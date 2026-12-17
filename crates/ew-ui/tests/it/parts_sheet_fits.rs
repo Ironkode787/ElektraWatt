@@ -446,11 +446,7 @@ fn the_all_row_of_a_valve_writes_its_coils_pins_alone() {
         ("pieces[0].what", "ew.fn.valve-5-2-sol-spring"),
         ("pieces[0].pins", "1, 2, 3, 4, 5"),
     ] {
-        dispatch(
-            &mut h,
-            "parts.field",
-            json!({"field": field, "value": value}),
-        );
+        dispatch(&mut h, "parts.field", json!({"field": field, "value": value}));
     }
     settle(&mut h);
     assert!(

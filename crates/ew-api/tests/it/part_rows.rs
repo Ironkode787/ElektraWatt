@@ -685,10 +685,13 @@ fn a_starter_plc_card_shows_its_plc_group() {
 #[test]
 fn a_variant_row_without_its_name_is_refused_at_that_value() {
     let tmp = ew_testdir::Tmp::new("parts-row-needs");
-    let mut s = Session::libraries_only(ew_api::SessionOptions {
-        libraries: Some(common::tiers(&tmp.0)),
-        ..ew_api::SessionOptions::default()
-    }, None);
+    let mut s = Session::libraries_only(
+        ew_api::SessionOptions {
+            libraries: Some(common::tiers(&tmp.0)),
+            ..ew_api::SessionOptions::default()
+        },
+        None,
+    );
     let mut sheet = s.new_part_draft().expect("a new part");
     for (f, v) in [
         ("manufacturer", "Example"),

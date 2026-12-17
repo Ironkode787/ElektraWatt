@@ -10,10 +10,13 @@ use ew_api::{PartSheet, Session, SessionOptions};
 
 /// A session over the libraries alone whose person has a user folder under `root`.
 fn alone(root: &std::path::Path) -> Session {
-    Session::libraries_only(SessionOptions {
-        libraries: Some(common::tiers(root)),
-        ..SessionOptions::default()
-    }, None)
+    Session::libraries_only(
+        SessionOptions {
+            libraries: Some(common::tiers(root)),
+            ..SessionOptions::default()
+        },
+        None,
+    )
 }
 
 /// A terminal of his own of `number`, `width` and `height` millimetres, saved into My parts; its sheet from there.

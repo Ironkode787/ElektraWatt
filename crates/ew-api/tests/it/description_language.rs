@@ -7,8 +7,8 @@
 use crate::common;
 
 use ew_api::Session;
-use serde_json::{Value, json};
 use ew_ids::Uuid;
+use serde_json::{Value, json};
 
 /// A made-up tube of the person's own numbered `number`, copied from the starter `EW-GEN-TUB-6`, with `description`;
 /// held by the project in the step that makes the project's language `language`. Its copy ID.
@@ -52,7 +52,12 @@ fn the_parts_card_reads_and_writes_a_description_in_the_projects_language() {
     let mut s = crate::valve_count::project(2320);
     let description = json!({"da-DK": "Slange, dansk", "en-GB": "Tube", "nl-NL": "Slang"});
     let copy = tube(&mut s, "TU-MANY", 1, description, "de-DE");
-    let field = |s: &Session| s.part_draft(copy).expect("its sheet").text("description").to_owned();
+    let field = |s: &Session| {
+        s.part_draft(copy)
+            .expect("its sheet")
+            .text("description")
+            .to_owned()
+    };
     assert_eq!(field(&s), "Tube", "a German project: English");
     common::run_cmd(
         &mut s,
