@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: ElektraWatt User Guide\n"
-"POT-Creation-Date: 2026-12-17T23:00:51+01:00\n"
+"POT-Creation-Date: 2026-12-17T23:30:39Z\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -577,7 +577,7 @@ msgstr ""
 #: src/tutorials/first-page.md:45 src/tutorials/terminal-strip-and-cable.md:57
 #: src/tutorials/reports-and-pdf.md:43 src/tutorials/import-qet.md:56
 #: src/tutorials/symbol-editor.md:43 src/tutorials/plc-station.md:78
-#: src/tutorials/bus-network.md:79 src/tutorials/pneumatic-circuit.md:125
+#: src/tutorials/bus-network.md:79 src/tutorials/pneumatic-circuit.md:120
 msgid "What you learnt"
 msgstr ""
 
@@ -710,7 +710,7 @@ msgstr ""
 #: src/tutorials/terminal-strip-and-cable.md:54
 #: src/tutorials/reports-and-pdf.md:40 src/tutorials/import-qet.md:53
 #: src/tutorials/symbol-editor.md:40 src/tutorials/plc-station.md:75
-#: src/tutorials/bus-network.md:76 src/tutorials/pneumatic-circuit.md:116
+#: src/tutorials/bus-network.md:76 src/tutorials/pneumatic-circuit.md:111
 msgid ""
 "Choose **File ▸ Save** (`Ctrl+S`). The title bar no longer marks the project "
 "as changed."
@@ -1759,23 +1759,22 @@ msgstr ""
 msgid ""
 "Click the empty cell 1. The device browser opens with the valves made for a "
 "terminal; type `valve terminal` into its search and choose **Solenoid valve "
-"5/2 for a valve terminal, spring return** (EW-GEN-VLV-3). The valve -2K1-Q1 "
+"5/2 for a valve terminal, spring return** (EW-GEN-VLV-3). The valve -2Q2 "
 "stands in cell 1 with its output, Q1.0: its working ports 4 and 2 on the top "
-"edge of the cell, its ports 5, 1 and 3 joined to the galleries below it. A "
-"valve on a terminal is named after the terminal and its position."
+"edge of the cell, its ports 5, 1 and 3 joined to the galleries below it."
 msgstr ""
 
-#: src/tutorials/pneumatic-circuit.md:85
+#: src/tutorials/pneumatic-circuit.md:84
 msgid ""
-"Click the empty cell 2 and choose the same valve. The valve -2K1-Q2 stands "
-"in cell 2 with Q1.2. Click the terminal: its row **Valve positions** reads "
-"\"1 -2K1-Q1 · 2 -2K1-Q2 · 3 empty · 4 empty\". The check asks for a valve or "
-"a blanking plate in the empty cells; a right click on a cell offers both. A "
+"Click the empty cell 2 and choose the same valve. The valve -2Q3 stands in "
+"cell 2 with Q1.2. Click the terminal: its row **Valve positions** reads \"1 "
+"-2Q2 · 2 -2Q3 · 3 empty · 4 empty\". The check asks for a valve or a "
+"blanking plate in the empty cells; a right click on a cell offers both. A "
 "valve put on a position another way, in the terminal's rack or its row in "
 "the PLC list, stands in its cell the same way."
 msgstr ""
 
-#: src/tutorials/pneumatic-circuit.md:90
+#: src/tutorials/pneumatic-circuit.md:89
 msgid ""
 "Choose **Draw ▸ Place ▸ Symbol…**, choose **air-supply**, then **Draw ▸ "
 "Arrange ▸ Mirror top to bottom** (`Y`), so that its port 1 points up, and "
@@ -1785,45 +1784,37 @@ msgid ""
 "the terminal's port."
 msgstr ""
 
-#: src/tutorials/pneumatic-circuit.md:94
+#: src/tutorials/pneumatic-circuit.md:93
 msgid ""
 "Click -2X2. In Properties, open the **Medium** row and choose **Compressed "
 "air**. The air reaches the terminal's supply gallery, and through it port 1 "
 "of every valve on the terminal."
 msgstr ""
 
-#: src/tutorials/pneumatic-circuit.md:96
+#: src/tutorials/pneumatic-circuit.md:95
 msgid ""
 "Choose **Draw ▸ Place ▸ Device from part…**, choose **Cylinder "
-"double-acting, bore 32 mm, stroke 100 mm** (EW-GEN-CYL-1) and click high "
-"above -2K1-Q1. Choose **Draw ▸ Select**. The cylinder -2M2 is on the page."
+"double-acting, bore 32 mm, stroke 100 mm** (EW-GEN-CYL-1) and click above "
+"the terminal, to the right of -2Q2. Choose **Draw ▸ Select**. The cylinder "
+"-2M2 is on the page."
 msgstr ""
 
-#: src/tutorials/pneumatic-circuit.md:99
+#: src/tutorials/pneumatic-circuit.md:98
 msgid ""
-"Choose **Draw ▸ Wire** (`W`) and draw two tubes: 4 of -2K1-Q1 to A of -2M2, "
-"and 2 of -2K1-Q1 to B of -2M2. Choose **Draw ▸ Select**. The tubes leave the "
+"Choose **Draw ▸ Wire** (`W`) and draw two tubes: 4 of -2Q2 to A of -2M2, and "
+"2 of -2Q2 to B of -2M2. Choose **Draw ▸ Select**. The tubes leave the "
 "valve's working ports upwards. Click -2M2: its rows **Port A** and **Port "
 "B** read \"Compressed air, 6 bar\", the air that comes from -2X2 through the "
 "terminal and the valve."
 msgstr ""
 
-#: src/tutorials/pneumatic-circuit.md:104
+#: src/tutorials/pneumatic-circuit.md:103
 msgid ""
 "![The fluid page: the circuit to the cylinder, and the valve terminal with "
 "two valves, its supply and a cylinder](images/pneumatic-circuit.png)"
 msgstr ""
 
-#: src/tutorials/pneumatic-circuit.md:106
-msgid ""
-"Right-click the cell 2 (-2K1-Q2). Under **Position 2: -2K1-Q2** choose "
-"**Drive a cylinder…**. The card opens under the page with the cylinder "
-"chosen and its ghost above the cell; under **Speed** choose **Flow "
-"controls** and press `Enter`. The cylinder -2M3, two one-way flow controls "
-"and four tubes stand above -2K1-Q2, and the toast names them."
-msgstr ""
-
-#: src/tutorials/pneumatic-circuit.md:110
+#: src/tutorials/pneumatic-circuit.md:105
 msgid ""
 "Choose **Fluid settings** on the Fluid tab (**Fluid ▸ Fluid settings…**). "
 "Choose the **Default tube** **6/4 mm PU · EW-GEN-TUB-6** and confirm. The "
@@ -1831,7 +1822,7 @@ msgid ""
 "its own takes it.\""
 msgstr ""
 
-#: src/tutorials/pneumatic-circuit.md:113
+#: src/tutorials/pneumatic-circuit.md:108
 msgid ""
 "Choose **Tube table** on the Fluid tab (**Fluid ▸ Lists ▸ Tube table**). The "
 "tube list opens under the page, one row per tube with its two ends, its "
@@ -1839,58 +1830,51 @@ msgid ""
 "length stays empty until you type it."
 msgstr ""
 
-#: src/tutorials/pneumatic-circuit.md:119
+#: src/tutorials/pneumatic-circuit.md:114
 msgid "Two kinds of valve"
 msgstr ""
 
-#: src/tutorials/pneumatic-circuit.md:121
+#: src/tutorials/pneumatic-circuit.md:116
 msgid ""
 "A stand-alone valve, such as -2Q1, has a coil of its own: you draw it on an "
 "electrical page and wire it to a PLC output. A valve on a valve terminal "
-"with a bus node, such as -2K1-Q1, is driven inside the terminal, which is a "
-"PLC station on the bus: its output is given by its position, and nothing is "
+"with a bus node, such as -2Q2, is driven inside the terminal, which is a PLC "
+"station on the bus: its output is given by its position, and nothing is "
 "wired per solenoid."
 msgstr ""
 
-#: src/tutorials/pneumatic-circuit.md:127
+#: src/tutorials/pneumatic-circuit.md:122
 msgid ""
 "A fluid page draws the circuit with ISO 1219 symbols; the Wire tool draws "
 "tubes there."
 msgstr ""
 
-#: src/tutorials/pneumatic-circuit.md:128
+#: src/tutorials/pneumatic-circuit.md:123
 msgid ""
 "The medium is defined once, at the air supply, and every tube it reaches "
 "carries it."
 msgstr ""
 
-#: src/tutorials/pneumatic-circuit.md:129
+#: src/tutorials/pneumatic-circuit.md:124
 msgid ""
 "A valve's solenoid is drawn on an electrical page from the valve, and the "
 "two know each other."
 msgstr ""
 
-#: src/tutorials/pneumatic-circuit.md:130
+#: src/tutorials/pneumatic-circuit.md:125
 msgid ""
 "A valve terminal is drawn as its positions; a click on a cell fills it, and "
 "its valve stands there with ports a tube reaches. The terminal's own supply "
 "port 1 feeds every valve on it."
 msgstr ""
 
-#: src/tutorials/pneumatic-circuit.md:132
-msgid ""
-"**Drive a cylinder…** on a valve or a cell draws its movement in one step: "
-"the actuator, its speed control, its sensors and the tubes, in the valve's "
-"column above it."
-msgstr ""
-
-#: src/tutorials/pneumatic-circuit.md:134
+#: src/tutorials/pneumatic-circuit.md:127
 msgid ""
 "The tube table lists the tubes with their ends, medium, tube part and size; "
 "**Output ▸ Report block…** prints it as a tube list."
 msgstr ""
 
-#: src/tutorials/pneumatic-circuit.md:137
+#: src/tutorials/pneumatic-circuit.md:130
 msgid ""
 "To look up these jobs later, see [Work in the Fluid "
 "workspace](../how-to/fluid-workspace.md)."
@@ -3606,7 +3590,7 @@ msgid ""
 "```console\n"
 "$ ew sql fixtures/sample/sample.ew \"SELECT count(*) FROM api_v1_terminal\"\n"
 "count(*)\n"
-"20\n"
+"26\n"
 "1 rows\n"
 "```"
 msgstr ""
