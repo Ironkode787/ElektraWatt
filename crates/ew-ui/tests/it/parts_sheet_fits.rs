@@ -416,3 +416,100 @@ fn a_piece_of_many_pins_keeps_its_symbol_and_its_remove_button_in_the_card() {
         h.state_mut().shell_mut().shutdown();
     }
 }
+
+/// Connection points' All row of a 5/2 valve with its coil reads its coil's two pins alone and writes a value typed
+/// there onto them alone (doc 07 §5.14.2): a port takes a tube and no clamp, and has no row of the table. The part saved
+/// after it holds the typed Wires on A1 and A2 and nothing on its five ports. Before, the row read "All 7 pins",
+/// "mixed" once a pin differed, and wrote the clamp data onto the ports too.
+#[test]
+fn the_all_row_of_a_valve_writes_its_coils_pins_alone() {
+    use crate::support::{Scripted, dispatch, harness, settle};
+    use egui_kittest::kittest::Queryable as _;
+    let tmp = Tmp::new();
+    let mut h = harness(&tmp, Scripted::default(), None);
+    settle(&mut h);
+    dispatch(
+        &mut h,
+        "file.new",
+        json!({"dir": tmp.0.join("p.ew"), "template": "builtin"}),
+    );
+    dispatch(&mut h, "parts.open", json!({}));
+    dispatch(&mut h, "parts.new", json!({"start": "device"}));
+    dispatch(&mut h, "parts.row", json!({"table": "pieces"}));
+    let painted = |h: &egui_kittest::Harness<'_, ew_ui::app::App>, text: &str| {
+        crate::support::texts(h).iter().any(|t| t.galley.text() == text)
+    };
+    // The valve's ports named, its coil (the next piece) not yet: no row takes a value, and the table says why.
+    for (field, value) in [
+        ("manufacturer", "Maker"),
+        ("part_number", "VLV-ALL-1"),
+        ("pieces[0].what", "ew.fn.valve-5-2-sol-spring"),
+        ("pieces[0].pins", "1, 2, 3, 4, 5"),
+    ] {
+        dispatch(
+            &mut h,
+            "parts.field",
+            json!({"field": field, "value": value}),
+        );
+    }
+    settle(&mut h);
+    assert!(
+        painted(
+            &h,
+            "Its pins are ports: a port takes a tube, not a wire, and has its row under Ports."
+        ),
+        "the ports alone"
+    );
+    dispatch(
+        &mut h,
+        "parts.field",
+        json!({"field": "pieces[1].pins", "value": "A1, A2"}),
+    );
+    settle(&mut h);
+    assert!(painted(&h, "All 2 pins"), "the All row counts the coil's pins");
+    assert!(!painted(&h, "All 7 pins"));
+    // The All row's Wires cell is the first of its name: the coil's row below it names the same pins.
+    for typing in [false, true] {
+        let cell = (h.get_all_by_label("Wires A1, A2").next()).expect("the All row's Wires");
+        if typing {
+            cell.type_text("2");
+        } else {
+            cell.focus();
+        }
+        settle(&mut h);
+    }
+    // Enter takes the value; Save saves the part, and the sheet shows the part saved.
+    h.key_press(egui::Key::Enter);
+    settle(&mut h);
+    dispatch(&mut h, "parts.save", json!({}));
+    settle(&mut h);
+    let sheet = (h.state().shell().parts_place())
+        .and_then(|p| p.sheet.as_ref())
+        .map(|e| e.sheet.clone())
+        .expect("the saved part's sheet");
+    assert_eq!(sheet.text("part_number"), "VLV-ALL-1", "saved");
+    let table = (sheet.tables.iter())
+        .find(|x| x.path == "cp_pattern")
+        .expect("Connection points");
+    let wires = (table.columns.iter())
+        .position(|(c, _)| *c == "max_conductors")
+        .expect("Wires");
+    let held: Vec<(&str, &str)> = (table.keys.iter())
+        .zip(&table.rows)
+        .map(|(k, r)| (k.as_str(), r.get(wires).map_or("", String::as_str)))
+        .collect();
+    assert_eq!(
+        held,
+        [
+            ("1", ""),
+            ("2", ""),
+            ("3", ""),
+            ("4", ""),
+            ("5", ""),
+            ("A1", "2"),
+            ("A2", "2")
+        ],
+        "the ports hold no clamp data"
+    );
+    h.state_mut().shell_mut().shutdown();
+}

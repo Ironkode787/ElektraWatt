@@ -129,6 +129,17 @@ pub(super) fn connections_table(
         return;
     }
     let groups = d.connection_groups();
+    if groups.is_empty() {
+        // Every pin a port (a cylinder's A and B): nothing here takes a value.
+        ui.add(
+            egui::Label::new(
+                RichText::new(strings::text(key!("parts-connections-ports-only")))
+                    .color(t.text_secondary.color32()),
+            )
+            .wrap(),
+        );
+        return;
+    }
     let mixed = strings::text(key!("parts-many-mixed"));
     // The text of column `c` over `rows`: theirs where they agree, else none (the cell reads mixed).
     let shared = |rows: &[usize], c: usize| -> Option<&str> {
@@ -227,9 +238,10 @@ pub(super) fn connections_table(
                 });
             }
             ui.end_row();
-            // The All row: a value typed is every pin's; its words wrap in what the other columns leave, each word whole,
+            // The All row: a value typed is every pin's of the rows under it, never a port's, which takes a tube and no
+            // clamp (doc 07 §5.14.2) and has no row; its words wrap in what the other columns leave, each word whole,
             // and not by the pins' measured width, so that the row keeps its height while pins are typed.
-            let all: Vec<usize> = (0..table.rows.len()).collect();
+            let all: Vec<usize> = groups.iter().flat_map(|g| g.rows.iter().copied()).collect();
             let words = strings::format_count(count_key!("parts-connections-all"), all.len());
             let strong = theme::font(&t.type_body_strong);
             let longest = (words.split_whitespace())

@@ -248,8 +248,8 @@ same pins after it.
 Up to, in mm²), how many wires, whether a twin ferrule, and where a wire reaches it. Its rows are the pins as On the
 schematic names them, in its order and grouped as it groups them, so that the two read as one list:
 
-- the first row is **All pins** ("All 12 pins"; "All 6 clamps" of a terminal): a value typed there is every pin's,
-  and a cell whose pins differ reads "mixed", greyed, which is never written;
+- the first row is **All pins** ("All 12 pins"; "All 6 clamps" of a terminal): a value typed there is every pin's
+  of the rows under it, and a cell whose pins differ reads "mixed", greyed, which is never written;
 - then a row per piece, by its pins and what it is ("1/L1 – 2/T1 Contact, normally open", the dash where the piece
   joins them; "A1, A2 Coil"); a row per level of a terminal ("1 – 2 Level 1"); a row per pin of a box; for a PLC
   card one row for its channels' pins and one for its supply pins, and a row for each pin of its own. A value typed on
@@ -261,7 +261,9 @@ pin, the group says where pins come from and leads there ("No pins yet. A pin is
 the Pins cells of its pieces, above", with Name the pins, which puts the cursor in the first empty cell). A part
 that is never drawn and has pins (a plug, a bridge) names them under On the schematic as a box's pins are named (a row
 each, Add pin under them), and they head this table's rows.
-A socket of a network port takes a plug, not a wire end, and has no row.
+A socket of a network port takes a plug, not a wire end, and has no row; nor has a fluid port, which takes a tube
+(§5.14.2): the All row counts and writes the pins of the rows alone, and a part whose every pin is a port says so in
+place of the table ("Its pins are ports: a port takes a tube, not a wire, and has its row under Ports").
 
 **A field that names another part** (a cabinet's mounting plate, a Comes with row's part, a configured product's
 component) takes the part's number, and **Choose…** beside it lists the parts it can name, his first: of the kind it

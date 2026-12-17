@@ -641,6 +641,7 @@ parts-connections-level = Level { $p0 }
 parts-connections-channels = Channels
 parts-connections-supply = Supply
 parts-connections-none = No pins yet. A pin is named where the part is drawn: in the Pins cells of its pieces, above.
+parts-connections-ports-only = Its pins are ports: a port takes a tube, not a wire, and has its row under Ports.
 parts-connections-name-pins = Name the pins
 parts-connections-taken = New pins { $p0 } took the values the pins like them agree on: check them against the data sheet.
 # Save in one step (doc 07 §5.4): its toast, and its question where it changes what is drawn or connected.
