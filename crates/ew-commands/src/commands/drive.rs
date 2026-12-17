@@ -16,9 +16,8 @@ use ew_l10n::{Text, TextArg};
 use ew_mltext::MlText;
 use ew_model::EndpointKey;
 use ew_schema::{
-    Connection, ConnectionKind, Device, DeviceLink, DeviceLinkKind, DeviceState, Dir4, Extra, FluidLine,
-    FluidPortRole, FnDef, Function, Kind, LibCopy, Page, Part, PartRef, Representation, SensorPosition,
-    SymbolDef, TubeSpec,
+    Connection, ConnectionKind, Device, DeviceLink, DeviceLinkKind, DeviceState, Dir4, Extra, FluidPortRole,
+    FnDef, Function, Kind, LibCopy, Page, Part, PartRef, Representation, SensorPosition, SymbolDef, TubeSpec,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -143,11 +142,11 @@ struct Chosen {
     ports: Vec<u16>,
 }
 
+/// A part copy's main template entry and its FnDef copy, where the project holds it.
+type MainDef = (u16, Option<std::sync::Arc<LibCopy<FnDef>>>);
+
 /// The main template entry of a part copy and its FnDef copy, where the project holds it.
-fn main_def(
-    tx: &TxBuilder<'_>,
-    part: Id<Part>,
-) -> Result<(u16, Option<std::sync::Arc<LibCopy<FnDef>>>), CmdError> {
+fn main_def(tx: &TxBuilder<'_>, part: Id<Part>) -> Result<MainDef, CmdError> {
     let copy = tx.require::<LibCopy<Part>>(part)?;
     let Some((i, entry)) = copy
         .item
@@ -661,7 +660,7 @@ impl Command for DriveValve {
                 b: end(t.b)?,
                 page: Some(page),
                 route: t.route.clone(),
-                kind: ConnectionKind::Fluid(Box::new(FluidLine::default())),
+                kind: ConnectionKind::Fluid(Box::default()),
                 computed: false,
                 dot: false,
                 copies: Vec::new(),

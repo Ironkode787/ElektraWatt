@@ -161,7 +161,8 @@ fn a_range_is_filled_in_one_previewed_step() {
     let tmp = Tmp::new("positions-fill");
     let (mut s, terminal) = terminal(&tmp, 6);
     select(&mut s, terminal, 1, false);
-    let range = ["Fill", "Blanking plate", "Empty", "State"].map(str::to_owned);
+    // Doc 11 rule 14: Drive a cylinder… is among the range's commands.
+    let range = ["Fill", "Blanking plate", "Empty", "State", "Drive a cylinder…"].map(str::to_owned);
     assert!(
         !bar(&s).iter().any(|l| range.contains(l)),
         "one position has no range's commands: {:?}",

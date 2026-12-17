@@ -907,6 +907,7 @@ drive-extends = Uitschuiven met
 drive-function = Functie
 drive-cycles = Cycli per minuut
 drive-load = Last
+drive-load-unit = N
 drive-speed = Snelheid
 drive-speed-none = Geen
 drive-speed-flow = Smoorventielen

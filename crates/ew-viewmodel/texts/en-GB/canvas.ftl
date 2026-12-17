@@ -959,6 +959,7 @@ drive-extends = Extends with
 drive-function = Function
 drive-cycles = Cycles per minute
 drive-load = Load
+drive-load-unit = N
 drive-speed = Speed
 drive-speed-none = None
 drive-speed-flow = Flow controls

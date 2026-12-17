@@ -322,7 +322,7 @@ impl Area<State> {
             }]);
         }
         if p.get("range").and_then(Value::as_bool) == Some(true) {
-            let tab = self.lens::<crate::shell::plc::State>().station_tab();
+            let tab = self.station_tab();
             let (Some(terminal), Some(view)) = (tab.and_then(|t| t.station), self.shown_rack()) else {
                 return Err(Outcome::refused(key!("reason-rack-closed")));
             };
@@ -696,9 +696,7 @@ impl Area<State> {
         }
         Outcome::Done
     }
-}
 
-impl Frame {
     /// The sheet rectangle the page view of canvas `group` keeps in view while the Drive card is open (rule 15): its
     /// ghost ([`Self::drive_marks`]) and the symbol of the valve or the valve terminal it stands on.
     pub(crate) fn drive_view(&self, group: usize) -> Option<((i64, i64), (i64, i64))> {

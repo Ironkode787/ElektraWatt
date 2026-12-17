@@ -112,7 +112,8 @@ the QET 10 px grid draw the same column.
 14. **Where it starts.** **Drive a cylinder…** ("Cilinder aansturen…"), the action `fluid.drive` that opens the card:
     - in a terminal cell's menu, under the heading "Position 3: -201K1-Q3", after Replace at position 3…; on an empty
       position it reads **Fill and drive a cylinder…** ("Vullen en een cilinder aansturen…"); a blanking plate
-      offers neither;
+      offers neither, and the menu of the terminal's body, which lists every position, offers neither (one more line
+      for each position would grow it past the window);
     - in a valve's own menu, a stand-alone valve's or one in a cell, after Go to the output…;
     - in a terminal's station view, on the positions table's range ([10](10-plc-behaviour.md) §3.7), each position of
       the range in turn (rule 17);
@@ -200,7 +201,7 @@ the QET 10 px grid draw the same column.
 | Not drawn | -201K1-Q5 is drawn on no fluid page: draw it first (Draw its valves in the valve terminal) | -201K1-Q5 staat op geen fluïdumpagina: teken hem eerst (De ventielen in het ventieleiland tekenen) |
 | Exhaust throttles on a terminal | -201K1-Q3 exhausts through the galleries of -201K1: throttle its working lines instead | -201K1-Q3 ontlucht via de kanalen van -201K1: smoor in plaats daarvan zijn werkleidingen |
 | An exhaust port taken | A tube leaves port 3 of -2Q1 already: exhaust throttles stand on free exhaust ports | Er vertrekt al een slang uit poort 3 van -2Q1: uitlaatsmoringen komen op vrije uitlaatpoorten |
-| No speed part | Choose the flow control part / Choose the throttle part | Kies het eenrichtingssmoorventiel / Kies het smoorventiel |
+| No speed part | Choose the flow control part / Choose the throttle part | Kies het artikel van het eenrichtingssmoorventiel / Kies het artikel van het smoorventiel |
 | A speed part of another kind | EW-GEN-CYL-1 is no one-way flow control: choose one from the list (a throttle: "is no throttle") | EW-GEN-CYL-1 is geen eenrichtingssmoorventiel: kies er een uit de lijst (een smoorventiel: "is geen smoorventiel") |
 | A blanking plate | Position 4 of -201K1 holds a blanking plate: fill it with a valve first | Positie 4 van -201K1 heeft een blindplaat: vul hem eerst met een ventiel |
 | An empty position without a valve | Choose the valve for position 5 of -201K1 | Kies het ventiel voor positie 5 van -201K1 |

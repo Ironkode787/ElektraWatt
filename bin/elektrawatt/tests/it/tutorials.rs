@@ -884,14 +884,14 @@ fn tutorial_a_bus_network_runs_as_its_page_says() {
 /// The pneumatic tutorial: a fluid page with the air supply and its medium, the service unit, a 5/2 valve
 /// and a cylinder with flow controls, the tubes, the valve's solenoid drawn on page 1 and wired to a PLC output, a
 /// valve terminal with two positions filled, its own supply fed from a second air supply and a cylinder driven by the
-/// first valve in it, the default tube and the tube table, and the save: every step done, the end state the
-/// page names, and the page passes the lint.
+/// first valve in it, a second driven by the second valve through Drive a cylinder…, the default tube and the tube
+/// table, and the save: every step done, the end state the page names, and the page passes the lint.
 #[test]
 fn tutorial_a_pneumatic_circuit_runs_as_its_page_says() {
     let tmp = Tmp::new();
     let transcript = all_done(&run_tutorial(&tmp, "pneumatic-circuit"));
-    let [medium, valve, terminal, settings, tubes, end] =
-        <[String; 6]>::try_from(describes(&transcript)).unwrap();
+    let [medium, valve, terminal, drive, settings, tubes, end] =
+        <[String; 7]>::try_from(describes(&transcript)).unwrap();
     // Step 10: the supply point and its medium.
     assert_eq!(
         lines_of(&medium, &["properties facts", "row \"device/derived.medium\""]),
@@ -912,6 +912,9 @@ fn tutorial_a_pneumatic_circuit_runs_as_its_page_says() {
         positions.contains("\"Valve positions\" \"1 -2Q2 · 2 -2Q3 · 3 empty · 4 empty\""),
         "{positions}"
     );
+    // Step 23: Drive a cylinder… on cell 2, with flow controls.
+    let said = "toast \"Added -2M3, driven by -2Q3, with 2 flow controls and 4 tubes.\" undo";
+    assert!(drive.lines().any(|l| l == said), "{drive}");
     // Step 19: the default tube, among the toasts (the supply point's, which names its tube, stays up beside it).
     let said =
         "toast \"The default tube is 6/4 mm PU now: every tube without one of its own takes it.\" undo";
@@ -940,6 +943,15 @@ fn tutorial_a_pneumatic_circuit_runs_as_its_page_says() {
             "row \"2.8\" \"-2Q2:4\" \"-2M2:A\" \"Compressed air\" \"EW-GEN-TUB-6\" \"6×4\" \"—\" \
              \"missing\" \"\" \"\" \"\"",
             "row \"2.9\" \"-2Q2:2\" \"-2M2:B\" \"Compressed air\" \"EW-GEN-TUB-6\" \"6×4\" \"—\" \
+             \"missing\" \"\" \"\" \"\"",
+            // Step 23: Drive a cylinder… on -2Q3, each working line through its flow control.
+            "row \"2.10\" \"-2Q3:4\" \"-2R3:2\" \"Compressed air\" \"EW-GEN-TUB-6\" \"6×4\" \"—\" \
+             \"missing\" \"\" \"\" \"\"",
+            "row \"2.11\" \"-2R3:1\" \"-2M3:A\" \"Compressed air\" \"EW-GEN-TUB-6\" \"6×4\" \"—\" \
+             \"missing\" \"\" \"\" \"\"",
+            "row \"2.12\" \"-2Q3:2\" \"-2R4:2\" \"Compressed air\" \"EW-GEN-TUB-6\" \"6×4\" \"—\" \
+             \"missing\" \"\" \"\" \"\"",
+            "row \"2.13\" \"-2R4:1\" \"-2M3:B\" \"Compressed air\" \"EW-GEN-TUB-6\" \"6×4\" \"—\" \
              \"missing\" \"\" \"\" \"\"",
         ]
     );

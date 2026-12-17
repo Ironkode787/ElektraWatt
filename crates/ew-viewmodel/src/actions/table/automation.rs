@@ -568,7 +568,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     ),
     // A field of the Drive card: the card previewed again with the choice.
     with_params(
-        "position?:uint, module?:ref, fill?:ref, actuator?:ref, extends?:enum(14|12), \
+        "position?:uint, module?:ref, fill?:ref, actuator?:ref, extends?:text, \
          speed?:enum(none|flow_controls|exhaust_throttles), speed_part?:ref, \
          sensors?:enum(none|retracted|extended|both), sensor_part?:ref, function?:text, cycles?:text, load?:text",
         keeps_banner(hidden(act(

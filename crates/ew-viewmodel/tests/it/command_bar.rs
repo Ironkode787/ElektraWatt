@@ -58,6 +58,8 @@ const KEY_ONLY: &[&str] = &[
     // A PLC module's and a channel's own settings, reached through their row menus.
     "plc.module_safety",
     "plc.channel_settings",
+    // Drive a cylinder…: a valve's, a cell's and a range's menus and the command search (doc 11 rule 14).
+    "fluid.drive",
     // A fluid line's medium, reached through its context menu.
     "fluid.set_medium",
     // A bus device given to a PLC, reached through the device's own menus.

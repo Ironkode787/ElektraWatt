@@ -525,6 +525,11 @@ const OTHER_SENSES: &[(&str, &str, &str)] = &[
         "terminal",
         "a valve terminal (ventieleiland)",
     ),
+    (
+        "refusal-drive-room",
+        "terminal",
+        "a valve terminal (ventieleiland)",
+    ),
     ("form-revision-git", "tag", "the verb of Git (taggen)"),
     ("error-revision-git", "tag", "a Git tag"),
     ("revision-complete-git", "tag", "a Git tag"),

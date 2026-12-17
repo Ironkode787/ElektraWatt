@@ -385,7 +385,10 @@ fn left(ui: &mut Ui, rows: &Rows<'_>, d: &DriveCard, events: &mut Vec<Event>) {
             load.id,
             events,
         );
-        ui.label(components::small_tertiary(t, "N"));
+        ui.label(components::small_tertiary(
+            t,
+            strings::text(key!("drive-load-unit")),
+        ));
     });
 }
 

@@ -6,7 +6,7 @@
 //! entries and their reasons, the Drive card with its ghost, Next position and several valves one column after another.
 //! Not here: the column's records and the command's refusals (`ew-api`'s `drive_cylinder.rs`).
 
-use crate::common::{Tmp, done, failed, refused, tables, toast};
+use crate::common::{Tmp, done, failed, refused, sheet, tables, toast};
 
 use ew_viewmodel::command_bar::{MenuSpot, canvas_menu};
 use ew_viewmodel::ew_api::commands::SpeedParam;
@@ -67,7 +67,10 @@ fn next_position_places_the_column_and_counts_the_function_on() {
         "fluid.drive_set",
         json!({ "function": "Clamp 09", "speed": "flow_controls" }),
     );
-    assert!(card(&s).cmd.speed_part.is_some(), "the first flow control is chosen");
+    assert!(
+        card(&s).cmd.speed_part.is_some(),
+        "the first flow control is chosen"
+    );
     done(&mut s, "fluid.drive_next", json!({}));
     assert!(toast(&s).contains("driven by -201K1-Q3"), "{}", toast(&s));
     let c = card(&s);
@@ -84,7 +87,10 @@ fn next_position_places_the_column_and_counts_the_function_on() {
     // The sample's cells are narrower than 11 steps: flow controls at -Q4 would cross those of -Q3 (rule 11). Apply
     // fails with the card's words; without them the column fits.
     let words = failed(&mut s, "preview.apply", json!({}));
-    assert!(words.starts_with("the column of -201K1-Q4 would cross"), "{words}");
+    assert!(
+        words.starts_with("the column of -201K1-Q4 would cross"),
+        "{words}"
+    );
     done(&mut s, "fluid.drive_set", json!({ "speed": "none" }));
     assert_eq!(card(&s).cmd.speed_part, None);
     done(&mut s, "preview.apply", json!({}));
@@ -92,8 +98,8 @@ fn next_position_places_the_column_and_counts_the_function_on() {
     assert!(s.property_grid().card().is_none(), "the card closes");
 }
 
-/// Rule 14: on the terminal's box each valve's position offers Drive a cylinder…, greyed in words where the valve drives
-/// already, as the valve's own menu is; the command refuses it alike.
+/// Rule 14: on the terminal's box each valve's cell offers Drive a cylinder…, greyed in words where the valve drives
+/// already, as the valve's own menu is, and the body's menu of every position offers none; the command refuses it alike.
 #[test]
 fn drive_is_greyed_in_words_where_a_valve_drives_already() {
     let tmp = Tmp::new("drive-menus");
@@ -114,10 +120,30 @@ fn drive_is_greyed_in_words_where_a_valve_drives_already() {
     };
     let terminal = select(&mut s, "-201K1");
     symbol(&mut s, &terminal);
-    let drive: Vec<(u64, bool)> = canvas_menu(&s, MenuSpot::Object, None)
-        .into_iter()
-        .filter(|i| i.id == "fluid.drive")
-        .map(|i| (i.params["position"].as_u64().unwrap_or(0), i.enabled))
+    let drives = |menu: Vec<ew_viewmodel::actions::ActionItem>| -> Vec<(u64, bool)> {
+        menu.into_iter()
+            .filter(|i| i.id == "fluid.drive")
+            .map(|i| (i.params["position"].as_u64().unwrap_or(0), i.enabled))
+            .collect()
+    };
+    assert_eq!(drives(canvas_menu(&s, MenuSpot::Object, None)), []);
+    let cells = tables(&s)
+        .reps
+        .iter()
+        .filter(|r| r.device.is_some_and(|d| d.to_string() == terminal))
+        .find_map(|r| r.black_box.as_ref().filter(|b| !b.cells.is_empty()))
+        .map(|b| b.cells.clone())
+        .expect("the terminal's cells");
+    let drive: Vec<(u64, bool)> = cells
+        .iter()
+        .flat_map(|c| {
+            let [x0, y0, x1, y1] = c.rect;
+            drives(canvas_menu(
+                &s,
+                MenuSpot::Object,
+                Some(sheet(&s, ((x0 + x1) / 2, (y0 + y1) / 2))),
+            ))
+        })
         .collect();
     assert_eq!(drive, [(1, false), (2, false), (3, true), (4, true)]);
     let q1 = select(&mut s, "-201K1-Q1");
@@ -186,7 +212,8 @@ fn a_stand_alone_valve_that_cannot_take_a_column_is_refused_in_words() {
     let words = failed(&mut s, "preview.apply", json!({}));
     assert!(
         words.starts_with("the column of -")
-            && words.contains(" grid steps above the valve and the drawing area leaves 2: move the valve down"),
+            && words
+                .contains(" grid steps above the valve and the drawing area leaves 2: move the valve down"),
         "{words}"
     );
     done(&mut s, "preview.cancel", json!({}));
@@ -222,13 +249,19 @@ fn two_selected_valves_are_driven_one_after_another() {
     );
     done(&mut s, "fluid.drive", json!({}));
     let c = card(&s);
-    assert_eq!((position(&c), c.lead()), (Some(3), "of -201K1 \u{b7} 1 of 2".to_owned()));
+    assert_eq!(
+        (position(&c), c.lead()),
+        (Some(3), "of -201K1 \u{b7} 1 of 2".to_owned())
+    );
     let listed: Vec<u32> = c.positions.iter().map(|p| p.position).collect();
     assert_eq!(listed, [3, 4]);
     done(&mut s, "fluid.drive_set", json!({ "function": "Lift 1" }));
     done(&mut s, "preview.apply", json!({}));
     let c = card(&s);
-    assert_eq!((position(&c), c.lead()), (Some(4), "of -201K1 \u{b7} 2 of 2".to_owned()));
+    assert_eq!(
+        (position(&c), c.lead()),
+        (Some(4), "of -201K1 \u{b7} 2 of 2".to_owned())
+    );
     assert_eq!(c.cmd.function.as_deref(), Some("Lift 2"));
     done(&mut s, "preview.apply", json!({}));
     assert!(s.property_grid().card().is_none(), "the card closes");

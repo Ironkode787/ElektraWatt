@@ -569,9 +569,9 @@ impl Whole {
         }
         // The cell under the pointer; on the box's body every position (a right click on the body offered none),
         // each under a heading that says what holds it.
-        let cells = match at.and_then(|at| self.cell_at(rep.id, at)) {
-            Some((_, cell)) => vec![cell],
-            None => b.cells.clone(),
+        let (cells, on_cell) = match at.and_then(|at| self.cell_at(rep.id, at)) {
+            Some((_, cell)) => (vec![cell], true),
+            None => (b.cells.clone(), false),
         };
         let Some(terminal) = rep.device else {
             return true;
@@ -587,7 +587,7 @@ impl Whole {
             };
             let label = strings::format(key!("canvas-position"), &[&cell.position.to_string(), &holds]);
             out.extend(self.heading(label));
-            self.position_entries(terminal, cell, out);
+            self.position_entries(terminal, cell, on_cell, out);
             // A cut cell moves the cut (doc 11 §3.2, *A terminal over several pages*, rule 12).
             out.extend(self.cut_entries(terminal, cell.cut, &(cell.cell..cell.cell + 1)));
         }
@@ -623,8 +623,15 @@ impl Whole {
 
 impl Whole {
     /// The entries of one position of a valve terminal drawn as its positions: Fill position n… (empty), Replace… (a
-    /// valve or a blanking plate), Empty and Blanking plate.
-    fn position_entries(&self, terminal: Uuid, cell: &ew_api::output::SlotCell, out: &mut Vec<ActionItem>) {
+    /// valve or a blanking plate), Empty and Blanking plate; with `drive` (the cell under the pointer, not the body's
+    /// list of every position) Drive a cylinder….
+    fn position_entries(
+        &self,
+        terminal: Uuid,
+        cell: &ew_api::output::SlotCell,
+        drive: bool,
+        out: &mut Vec<ActionItem>,
+    ) {
         let position = cell.position.to_string();
         let fill = |replace: bool| {
             json!({ "terminal": terminal.to_string(), "module": cell.module.to_string(),
@@ -638,7 +645,9 @@ impl Whole {
         let drive = |label: Key<'static>| {
             let params = json!({ "terminal": terminal.to_string(), "module": cell.module.to_string(),
                 "position": cell.position });
-            self.aimed("fluid.drive", params, strings::text(label).to_owned())
+            drive
+                .then(|| self.aimed("fluid.drive", params, strings::text(label).to_owned()))
+                .flatten()
         };
         match (cell.holder, cell.blank) {
             (None, _) => {

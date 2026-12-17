@@ -214,33 +214,6 @@ impl Frame {
                 .is_some_and(|n| !n.filter.is_empty())
     }
 
-    /// The polylines (sheet coordinates) of the wires of canvas group `group`'s page that belong to the potential of
-    /// an open EW-POT-001 finding: the window draws them in the conflict colour over the page, a
-    /// screen-only overlay like the selection; the page's display list, its print and its export do not change.
-    /// A connection point a finding names adds the connections that end at it; a point with none
-    /// is a ring, a closed polyline one grid step across, so it is drawn with the overlay's pen and colour.
-    pub fn conflict_overlay(&self, group: usize) -> Vec<Vec<(i64, i64)>> {
-        let Some(c) = self.canvas_of(group) else {
-            return Vec::new();
-        };
-        // A refused layout drop's (doc 16a §7.3) outline and cross, on the focused group.
-        if self.area().is_some_and(|a| a.focused == group) {
-            let lines = self.tools.tool.conflict_lines();
-            if !lines.is_empty() {
-                return lines;
-            }
-        }
-        // What the Drive card's column would cross (doc 11 §7.1 rule 15).
-        let crossed = self.drive_marks(group).crossed;
-        if !crossed.is_empty() {
-            return crossed;
-        }
-        let Some((members, cps)) = self.with_online(|o| (o.conflict.clone(), o.conflict_cps.clone())) else {
-            return Vec::new();
-        };
-        c.page().conflict_lines(&members, &cps)
-    }
-
     /// The connection IDs of the potentials of the open EW-POT-001 findings of the online report, sorted.
     pub fn conflict_members(&self) -> Vec<ew_api::output::Uuid> {
         self.with_online(|o| o.conflict.clone()).unwrap_or_default()
@@ -527,6 +500,33 @@ impl Frame {
 }
 
 impl Whole {
+    /// The polylines (sheet coordinates) of the wires of canvas group `group`'s page that belong to the potential of
+    /// an open EW-POT-001 finding: the window draws them in the conflict colour over the page, a
+    /// screen-only overlay like the selection; the page's display list, its print and its export do not change.
+    /// A connection point a finding names adds the connections that end at it; a point with none
+    /// is a ring, a closed polyline one grid step across, so it is drawn with the overlay's pen and colour.
+    pub fn conflict_overlay(&self, group: usize) -> Vec<Vec<(i64, i64)>> {
+        let Some(c) = self.canvas_of(group) else {
+            return Vec::new();
+        };
+        // A refused layout drop's (doc 16a §7.3) outline and cross, on the focused group.
+        if self.area().is_some_and(|a| a.focused == group) {
+            let lines = self.tools.tool.conflict_lines();
+            if !lines.is_empty() {
+                return lines;
+            }
+        }
+        // What the Drive card's column would cross (doc 11 §7.1 rule 15).
+        let crossed = self.drive_marks(group).crossed;
+        if !crossed.is_empty() {
+            return crossed;
+        }
+        let Some((members, cps)) = self.with_online(|o| (o.conflict.clone(), o.conflict_cps.clone())) else {
+            return Vec::new();
+        };
+        c.page().conflict_lines(&members, &cps)
+    }
+
     /// `messages.next` (F8) and `messages.previous` (Shift+F8): the cursor to the next or previous finding row in the
     /// pane's order (its view, sort and filter, the collapsed groups included and then expanded), wrapping, and opens
     /// it; the pane is docked first when it is closed (the focus stays).

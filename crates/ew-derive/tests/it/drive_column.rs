@@ -5,8 +5,8 @@
 //! above a valve, read from the symbols' own ports (symbols a person drew, never a starter part's name).
 
 use ew_derive::drive_column::{
-    AreaSide, ColumnChoice, ColumnMisfit, ColumnSymbol, Extends, FitItem, FitOwner, FitShape, Misfit, Piece, Speed,
-    TubeEnd, ValveFrame, column_fit, column_shapes, drive_column,
+    AreaSide, ColumnChoice, ColumnMisfit, ColumnSymbol, Extends, FitItem, FitOwner, FitShape, Misfit, Piece,
+    Speed, TubeEnd, ValveFrame, column_fit, column_shapes, drive_column,
 };
 use ew_ids::Id;
 use ew_schema::{Dir4, FluidPortRole, SymbolDef};
@@ -21,8 +21,10 @@ fn symbol(grid: Grid, body: [i64; 4], cps: &[(u16, i64, i64, &str)]) -> SymbolDe
         if v % (4 * MM) == 0 {
             grid.at(v / (4 * MM)).unwrap().0
         } else {
-            i64::try_from(i128::from(v) * i128::from(grid.num()) / (i128::from(grid.den()) * i128::from(4 * MM)))
-                .unwrap()
+            i64::try_from(
+                i128::from(v) * i128::from(grid.num()) / (i128::from(grid.den()) * i128::from(4 * MM)),
+            )
+            .unwrap()
         }
     };
     let cps: Vec<serde_json::Value> = cps
@@ -48,7 +50,13 @@ fn valve(grid: Grid) -> SymbolDef {
     symbol(
         grid,
         [0, 0, 36, 16],
-        &[(0, 24, 16, "down"), (1, 28, 0, "up"), (2, 28, 16, "down"), (3, 20, 0, "up"), (4, 20, 16, "down")],
+        &[
+            (0, 24, 16, "down"),
+            (1, 28, 0, "up"),
+            (2, 28, 16, "down"),
+            (3, 20, 0, "up"),
+            (4, 20, 16, "down"),
+        ],
     )
 }
 
@@ -73,7 +81,14 @@ fn flow_control(grid: Grid) -> SymbolDef {
 
 /// The frame of [`valve`] at `pos` on `grid`.
 fn frame(grid: Grid, symbol: &SymbolDef, pos: Pt2, orient: Orient2) -> ValveFrame {
-    ValveFrame::of_symbol(Id::from_uuid(ew_ids::Uuid::from_u128(1)), grid, symbol, pos, orient, &ROLES)
+    ValveFrame::of_symbol(
+        Id::from_uuid(ew_ids::Uuid::from_u128(1)),
+        grid,
+        symbol,
+        pos,
+        orient,
+        &ROLES,
+    )
 }
 
 /// The grid column and row (counted upward from the valve's working ports) of `p`.
@@ -83,12 +98,13 @@ fn steps(grid: Grid, f: &ValveFrame, p: Pt2) -> (i64, i64) {
 }
 
 /// Where `piece`'s port `idx` stands, in steps from W4 and row 0.
-fn port_steps(grid: Grid, f: &ValveFrame, column: &ew_derive::drive_column::Column, end: TubeEnd) -> (i64, i64) {
-    let tube = column
-        .tubes
-        .iter()
-        .find(|t| t.a == end || t.b == end)
-        .unwrap();
+fn port_steps(
+    grid: Grid,
+    f: &ValveFrame,
+    column: &ew_derive::drive_column::Column,
+    end: TubeEnd,
+) -> (i64, i64) {
+    let tube = column.tubes.iter().find(|t| t.a == end || t.b == end).unwrap();
     let at = if tube.a == end {
         tube.route[0]
     } else {
@@ -100,7 +116,12 @@ fn port_steps(grid: Grid, f: &ValveFrame, column: &ew_derive::drive_column::Colu
 const AT: Pt2 = Pt2::new(Nm(100 * MM), Nm(200 * MM));
 const A: [u16; 2] = [0, 1];
 
-fn choice<'a>(act: &'a SymbolDef, extends: Extends, speed: Speed, fc: Option<&'a SymbolDef>) -> ColumnChoice<'a> {
+fn choice<'a>(
+    act: &'a SymbolDef,
+    extends: Extends,
+    speed: Speed,
+    fc: Option<&'a SymbolDef>,
+) -> ColumnChoice<'a> {
     ColumnChoice {
         actuator: ColumnSymbol {
             symbol: act,
@@ -119,17 +140,34 @@ fn choice<'a>(act: &'a SymbolDef, extends: Extends, speed: Speed, fc: Option<&'a
 fn a_lying_cylinder_stands_with_port_a_over_port_4() {
     for grid in [Grid::MM4, Grid::QET_10PX] {
         let (v, c) = (valve(grid), cylinder(grid));
-        let at = Pt2::new(grid.at(grid.snap(AT.x)).unwrap(), grid.at(grid.snap(AT.y)).unwrap());
+        let at = Pt2::new(
+            grid.at(grid.snap(AT.x)).unwrap(),
+            grid.at(grid.snap(AT.y)).unwrap(),
+        );
         let f = frame(grid, &v, at, Orient2::R0);
         let column = drive_column(&f, &choice(&c, Extends::With14, Speed::None, None)).unwrap();
         assert_eq!(column.placed.len(), 1);
         assert_eq!(column.placed[0].orient, Orient2::R270, "{grid:?}");
-        assert_eq!(port_steps(grid, &f, &column, TubeEnd::Piece(Piece::Actuator, 0)), (0, 4));
-        assert_eq!(port_steps(grid, &f, &column, TubeEnd::Piece(Piece::Actuator, 1)), (3, 4));
+        assert_eq!(
+            port_steps(grid, &f, &column, TubeEnd::Piece(Piece::Actuator, 0)),
+            (0, 4)
+        );
+        assert_eq!(
+            port_steps(grid, &f, &column, TubeEnd::Piece(Piece::Actuator, 1)),
+            (3, 4)
+        );
         assert_eq!(column.tubes.len(), 2);
         assert_eq!(column.tubes[0].route.len(), 2, "line A runs straight");
-        let b: Vec<(i64, i64)> = column.tubes[1].route.iter().map(|p| steps(grid, &f, *p)).collect();
-        assert_eq!(b, vec![(2, 0), (2, 1), (3, 1), (3, 4)], "line B turns once, at row 1");
+        let b: Vec<(i64, i64)> = column.tubes[1]
+            .route
+            .iter()
+            .map(|p| steps(grid, &f, *p))
+            .collect();
+        assert_eq!(
+            b,
+            vec![(2, 0), (2, 1), (3, 1), (3, 4)],
+            "line B turns once, at row 1"
+        );
         assert_eq!(column.plug, None);
     }
 }
@@ -143,8 +181,14 @@ fn extends_with_12_mirrors_the_actuator_onto_port_2() {
     let f = frame(grid, &v, AT, Orient2::R0);
     let column = drive_column(&f, &choice(&c, Extends::With12, Speed::None, None)).unwrap();
     assert!(column.placed[0].orient.is_mirrored());
-    assert_eq!(port_steps(grid, &f, &column, TubeEnd::Piece(Piece::Actuator, 0)), (2, 4));
-    assert_eq!(port_steps(grid, &f, &column, TubeEnd::Piece(Piece::Actuator, 1)), (-1, 4));
+    assert_eq!(
+        port_steps(grid, &f, &column, TubeEnd::Piece(Piece::Actuator, 0)),
+        (2, 4)
+    );
+    assert_eq!(
+        port_steps(grid, &f, &column, TubeEnd::Piece(Piece::Actuator, 1)),
+        (-1, 4)
+    );
     let valve_end = |k: usize| column.tubes[k].a;
     assert_eq!(valve_end(0), TubeEnd::Valve(1), "port 2 drives A");
     assert_eq!(valve_end(1), TubeEnd::Valve(3), "port 4 drives B");
@@ -166,11 +210,28 @@ fn flow_controls_stand_side_by_side_under_the_actuator() {
         assert_eq!(port_steps(grid, &f, &column, TubeEnd::Piece(piece, 1)), (col, 2));
         assert_eq!(port_steps(grid, &f, &column, TubeEnd::Piece(piece, 0)), (col, 6));
     }
-    assert_eq!(port_steps(grid, &f, &column, TubeEnd::Piece(Piece::Actuator, 0)), (0, 8));
-    let route = |k: usize| -> Vec<(i64, i64)> { column.tubes[k].route.iter().map(|p| steps(grid, &f, *p)).collect() };
+    assert_eq!(
+        port_steps(grid, &f, &column, TubeEnd::Piece(Piece::Actuator, 0)),
+        (0, 8)
+    );
+    let route = |k: usize| -> Vec<(i64, i64)> {
+        column.tubes[k]
+            .route
+            .iter()
+            .map(|p| steps(grid, &f, *p))
+            .collect()
+    };
     assert_eq!(route(0), vec![(0, 0), (0, 1), (-1, 1), (-1, 2)]);
-    assert_eq!(route(1), vec![(-1, 6), (-1, 7), (0, 7), (0, 8)], "line A comes back under the cylinder");
-    assert_eq!(route(3), vec![(3, 6), (3, 8)], "line B rises straight from its flow control");
+    assert_eq!(
+        route(1),
+        vec![(-1, 6), (-1, 7), (0, 7), (0, 8)],
+        "line A comes back under the cylinder"
+    );
+    assert_eq!(
+        route(3),
+        vec![(3, 6), (3, 8)],
+        "line B rises straight from its flow control"
+    );
 }
 
 /// Rules 2, 3 and 5 for a gripper a person drew with both ports down, two steps apart: it keeps its turn, port A on W4
@@ -183,8 +244,15 @@ fn a_gripper_with_its_ports_down_keeps_its_turn_and_straight_lines() {
     let f = frame(grid, &v, AT, Orient2::R0);
     let column = drive_column(&f, &choice(&g, Extends::With14, Speed::None, None)).unwrap();
     assert_eq!(column.placed[0].orient, Orient2::R0);
-    assert!(column.tubes.iter().all(|t| t.route.len() == 2), "{:?}", column.tubes);
-    assert_eq!(port_steps(grid, &f, &column, TubeEnd::Piece(Piece::Actuator, 1)), (2, 4));
+    assert!(
+        column.tubes.iter().all(|t| t.route.len() == 2),
+        "{:?}",
+        column.tubes
+    );
+    assert_eq!(
+        port_steps(grid, &f, &column, TubeEnd::Piece(Piece::Actuator, 1)),
+        (2, 4)
+    );
 }
 
 /// Rules 2, 3 and 5 for a rodless cylinder (ports left and right): it keeps its turn, its middle on W4 + 1, and each
@@ -198,8 +266,18 @@ fn a_rodless_cylinder_is_reached_from_outside() {
     let column = drive_column(&f, &choice(&r, Extends::With14, Speed::None, None)).unwrap();
     assert_eq!(column.placed[0].orient, Orient2::R0);
     let middle = column.placed[0].pos.x.0 + 16 * MM;
-    assert_eq!(steps(grid, &f, Pt2::new(Nm(middle), AT.y)).0, 1, "its middle on W4 + 1");
-    let route = |k: usize| -> Vec<(i64, i64)> { column.tubes[k].route.iter().map(|p| steps(grid, &f, *p)).collect() };
+    assert_eq!(
+        steps(grid, &f, Pt2::new(Nm(middle), AT.y)).0,
+        1,
+        "its middle on W4 + 1"
+    );
+    let route = |k: usize| -> Vec<(i64, i64)> {
+        column.tubes[k]
+            .route
+            .iter()
+            .map(|p| steps(grid, &f, *p))
+            .collect()
+    };
     // Its outline's bottom on row 4, its ports a step above it.
     assert_eq!(route(0), vec![(0, 0), (0, 1), (-4, 1), (-4, 5), (-3, 5)]);
     assert_eq!(route(1), vec![(2, 0), (2, 1), (6, 1), (6, 5), (5, 5)]);
@@ -227,13 +305,24 @@ fn a_single_acting_actuator_closes_the_other_working_port() {
     assert_eq!(column.tubes.len(), 1);
     assert_eq!(column.plug, Some(1), "port 2 is plugged");
     // A 3/2 valve: one working port.
-    let v32 = symbol(grid, [0, 0, 32, 16], &[(0, 20, 16, "down"), (1, 24, 0, "up"), (2, 28, 16, "down")]);
+    let v32 = symbol(
+        grid,
+        [0, 0, 32, 16],
+        &[(0, 20, 16, "down"), (1, 24, 0, "up"), (2, 28, 16, "down")],
+    );
     let roles = [
         (0, FluidPortRole::Supply1),
         (1, FluidPortRole::Working2),
         (2, FluidPortRole::Exhaust3),
     ];
-    let f32 = ValveFrame::of_symbol(Id::from_uuid(ew_ids::Uuid::from_u128(1)), grid, &v32, AT, Orient2::R0, &roles);
+    let f32 = ValveFrame::of_symbol(
+        Id::from_uuid(ew_ids::Uuid::from_u128(1)),
+        grid,
+        &v32,
+        AT,
+        Orient2::R0,
+        &roles,
+    );
     let cyl = cylinder(grid);
     assert_eq!(
         drive_column(&f32, &choice(&cyl, Extends::With14, Speed::None, None)),
@@ -261,10 +350,20 @@ fn exhaust_throttles_stand_under_ports_5_and_3() {
     let grid = Grid::MM4;
     let (v, c, t) = (valve(grid), cylinder(grid), flow_control(grid));
     let f = frame(grid, &v, AT, Orient2::R0);
-    let column = drive_column(&f, &choice(&c, Extends::With14, Speed::ExhaustThrottles, Some(&t))).unwrap();
+    let column = drive_column(
+        &f,
+        &choice(&c, Extends::With14, Speed::ExhaustThrottles, Some(&t)),
+    )
+    .unwrap();
     assert_eq!(column.placed.len(), 3);
-    assert_eq!(port_steps(grid, &f, &column, TubeEnd::Piece(Piece::Speed(0), 0)), (-1, -6));
-    assert_eq!(port_steps(grid, &f, &column, TubeEnd::Piece(Piece::Speed(1), 0)), (3, -6));
+    assert_eq!(
+        port_steps(grid, &f, &column, TubeEnd::Piece(Piece::Speed(0), 0)),
+        (-1, -6)
+    );
+    assert_eq!(
+        port_steps(grid, &f, &column, TubeEnd::Piece(Piece::Speed(1), 0)),
+        (3, -6)
+    );
     assert_eq!(column.tubes.len(), 4, "two working lines and two exhaust lines");
 }
 

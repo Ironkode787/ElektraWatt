@@ -85,7 +85,12 @@ fn said(shell: &ShellModel) -> Vec<String> {
         }
         // Why a position cannot drive, why Exhaust throttles and Next position are greyed.
         CardOrigin::Fluid(FluidCardOrigin::Drive(d)) => {
-            out.extend(d.positions.iter().filter_map(|p| p.reason.as_ref()).map(strings::render));
+            out.extend(
+                d.positions
+                    .iter()
+                    .filter_map(|p| p.reason.as_ref())
+                    .map(strings::render),
+            );
             out.extend(d.throttles.iter().map(strings::render));
             out.extend(d.next.as_ref().err().map(strings::render));
         }

@@ -178,12 +178,19 @@ fn a_column_of_ones_own_parts_drives_a_spare_valve_in_one_step() {
         .iter()
         .filter(|t| t.device == Some(q3))
         .filter_map(|t| texts.iter().find(|(c, _)| *c == t.channel))
-        .filter_map(|(_, t)| t.function_text.as_ref().map(|f| ew_derive::text_in(f, None).to_owned()))
+        .filter_map(|(_, t)| {
+            t.function_text
+                .as_ref()
+                .map(|f| ew_derive::text_in(f, None).to_owned())
+        })
         .collect();
     assert_eq!(printed, ["Clamp 1"]);
     let duty = made.duty.clone().expect("a duty");
     assert_eq!(
-        (duty.cycles.map(|d| d.to_string()), duty.load.map(|d| d.to_string())),
+        (
+            duty.cycles.map(|d| d.to_string()),
+            duty.load.map(|d| d.to_string())
+        ),
         (Some("12".into()), Some("300".into()))
     );
     let tag = ew_derive::short_tag(&q, cylinder);
@@ -195,7 +202,10 @@ fn a_column_of_ones_own_parts_drives_a_spare_valve_in_one_step() {
     let notices: Vec<String> = r.outcome.notices.iter().map(ew_api::Text::english).collect();
     assert_eq!(
         notices.first().map(String::as_str),
-        Some(format!("Added {tag}, driven by -201K1-Q3, with 2 flow controls, 2 sensors and 4 tubes.").as_str()),
+        Some(
+            format!("Added {tag}, driven by -201K1-Q3, with 2 flow controls, 2 sensors and 4 tubes.")
+                .as_str()
+        ),
         "{notices:?}"
     );
     // The command makes the `drives` link itself: N-FL-4 does not say again what "driven by" says.
@@ -244,7 +254,10 @@ fn a_column_that_cannot_be_made_is_refused_in_words() {
         "valve.drive: OWN-CYL-1 is no one-way flow control: choose one from the list"
     );
     assert_eq!(
-        refused(&mut s, speed(SpeedParam::ExhaustThrottles, Some(own.flow_control))),
+        refused(
+            &mut s,
+            speed(SpeedParam::ExhaustThrottles, Some(own.flow_control))
+        ),
         "valve.drive: -201K1-Q3 exhausts through the galleries of -201K1: throttle its working lines instead"
     );
     let sensors = DriveValve {
