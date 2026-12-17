@@ -686,6 +686,12 @@ impl PartPositions {
             range: s.fluid.as_ref().and_then(|f| f.position_range.clone()),
         }
     }
+
+    /// The count of positions a device placed from the part has: its `fluid.positions`, else its
+    /// `plc.positions.count`; `None` for a part without either.
+    pub fn count(&self) -> Option<u16> {
+        self.fluid.or(self.plc)
+    }
 }
 
 /// The count of positions of a device (doc 11 §3.2 rule 1).
@@ -806,7 +812,7 @@ pub fn position_range_refusal(part: &ew_schema::Part) -> Option<(&'static str, e
         return Some((MIN, text!("part-range-order", a, b)));
     }
     let p = PartPositions::of(part);
-    let Some(count) = p.fluid.or(p.plc) else {
+    let Some(count) = p.count() else {
         return Some((POSITIONS, text!("part-range-no-count")));
     };
     if !range.contains(count) {

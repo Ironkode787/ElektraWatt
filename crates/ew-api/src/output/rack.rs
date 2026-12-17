@@ -950,9 +950,10 @@ impl Session {
             // A head made in a range offers its part's count, which the header's field changes before Create.
             count: head_part.as_ref().and_then(|p| {
                 let says = ew_derive::PartPositions::of(p);
+                let count = says.count()?;
                 let range = says.range?;
                 Some(RackCount {
-                    count: says.fluid.or(says.plc)?,
+                    count,
                     range: Some((range.min, range.max)),
                 })
             }),
@@ -1584,15 +1585,10 @@ impl Session {
         }
     }
 
-    /// The valve positions a part gives a device placed from it: its `fluid.positions`, else its `plc.positions.count`
-    /// (the rule of `ew_derive::valve_positions` for one part); `None` for a part without, or one that is gone.
+    /// The valve positions a part gives a device placed from it (`ew_derive::PartPositions::count`); `None` for a part
+    /// without, or one that is gone.
     pub fn part_positions(&self, part: Uuid) -> Option<u16> {
-        let copy = self.any_part(part)?;
-        let s = &copy.item.sections;
-        s.fluid
-            .as_ref()
-            .and_then(|f| f.positions)
-            .or_else(|| s.plc.as_ref()?.positions.as_ref().map(|p| p.count))
+        ew_derive::PartPositions::of(&self.any_part(part)?.item).count()
     }
 
     /// The range of positions a valve terminal's part is made in (fewest, most; doc 11 §3.2 rule 2), which placing it
