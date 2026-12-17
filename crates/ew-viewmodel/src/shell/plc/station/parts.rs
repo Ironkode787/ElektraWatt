@@ -8,7 +8,7 @@
 //! Not here: the command an entry draws and the entries themselves (`shell/terminal_parts.rs`); the menus that hold
 //! them (`actions/menu.rs`, `shell/context_menu.rs`).
 
-use ew_api::output::{PartsChange, Uuid};
+use ew_api::output::PartsChange;
 use serde_json::{Map, Value};
 
 use crate::key;
@@ -17,27 +17,16 @@ use crate::shell::plc::State;
 use crate::shell::whole::Area;
 use crate::shell::{Outcome, failed, string_param};
 
-/// A reference parameter `name`: `Ok(None)` when absent, else the parameter's error.
-fn ref_param(p: &Map<String, Value>, name: &str) -> Result<Option<Uuid>, Outcome> {
-    match p.get(name) {
-        None | Some(Value::Null) => Ok(None),
-        Some(v) => match v.as_str().and_then(|s| s.parse::<Uuid>().ok()) {
-            Some(id) => Ok(Some(id)),
-            None => Err(failed(key!("error-bad-param"), &[name])),
-        },
-    }
-}
-
 impl Area<State> {
     /// `fluid.parts {terminal, op, first?, last?, page?}`: an entry of rule 12 on valve terminal `terminal`, whose
     /// positions `first` to `last` (from 1, as the terminal's cells are counted; `last` absent: `first` alone) it acts
     /// on: `start` Start a part here, `next` Move to the next part, `before` Move to the part before, `page` Move part
-    /// to page (`page` absent: a new page), `join` Join the drawing. Previewed in the Preview tab, Apply one undo step;
-    /// refused in words where the command would refuse it.
+    /// to page (`page` absent: a new page), `join` Join the drawing. The terminal and the page are UUIDs or references
+    /// (`tag:-201K1`, `folio:202`). Previewed in the Preview tab, Apply one undo step; refused in words where the
+    /// command would refuse it.
     pub(crate) fn act_fluid_parts(&mut self, p: &Map<String, Value>) -> Outcome {
-        let terminal = match ref_param(p, "terminal") {
-            Ok(Some(t)) => t,
-            Ok(None) => return failed(key!("error-missing-param"), &["terminal"]),
+        let terminal = match self.record_param(p, "terminal") {
+            Ok(t) => t,
             Err(e) => return e,
         };
         let op = match string_param(p, "op") {
@@ -49,9 +38,12 @@ impl Area<State> {
             (Ok(first), Ok(last)) => (first, last),
             (Err(e), _) | (_, Err(e)) => return e,
         };
-        let page = match ref_param(p, "page") {
-            Ok(page) => page,
-            Err(e) => return e,
+        let page = match p.get("page") {
+            None | Some(Value::Null) => None,
+            Some(_) => match self.record_param(p, "page") {
+                Ok(page) => Some(page),
+                Err(e) => return e,
+            },
         };
         let cell = first.and_then(|f| usize::try_from(f).ok()?.checked_sub(1));
         let cells = cell.map(|c| {
@@ -73,7 +65,10 @@ impl Area<State> {
         };
         match self.parts_command(terminal, &change) {
             Some(Ok(cmd)) => self.preview_bulk(&cmd),
-            Some(Err(words)) => Outcome::Failed { message: words },
+            // In the words of the greyed entry: a sentence.
+            Some(Err(words)) => Outcome::Failed {
+                message: crate::strings::sentence_start(&words).into_owned(),
+            },
             None => failed(key!("error-bad-param"), &["first"]),
         }
     }

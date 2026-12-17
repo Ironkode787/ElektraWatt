@@ -3,9 +3,10 @@
 
 //! A valve terminal drawn in parts over several fluid pages in the window (doc 11 §3.2, *A terminal over several
 //! pages*): a terminal of the starter part EW-GEN-VTM-2 with 24 positions, too many for its page, placed in parts from
-//! the proposal the pointer shows (rule 10), and its parts changed from its station view (rules 12 and 13).
+//! the proposal the pointer shows (rule 10), its parts changed from its station view (rules 12 and 13), and two parts
+//! on one page found and mended from Messages (rule 13).
 
-use crate::common::{Tmp, click_at, done, grid_point, make_project};
+use crate::common::{Tmp, click_at, done, grid_point, make_project, page_id};
 use ew_viewmodel::actions::{MenuEntry, station_menu};
 use ew_viewmodel::ew_api::output::Uuid;
 use ew_viewmodel::shell::plc::station::TodoFix;
@@ -191,6 +192,14 @@ fn the_station_view_changes_the_parts() {
     assert!(toast.contains(" is drawn on 102"), "{toast}");
     done(&mut s, "edit.undo", Value::Null);
     assert_eq!(parts(&s, t), before, "one undo step");
+    // A script names the terminal by its tag, and is refused in the entry's words.
+    let tag = toast.split(" is drawn on ").next().unwrap_or_default();
+    let why = crate::common::failed(
+        &mut s,
+        "fluid.parts",
+        json!({"terminal": format!("tag:{tag}"), "op": "join"}),
+    );
+    assert!(why.starts_with("Positions 1–24 of "), "{why}");
     // Rule 13: 5/3 valves, whose cells are wider, filled into the first part take it past its page.
     select(&mut s, t, 1);
     done(
@@ -228,4 +237,68 @@ fn the_station_view_changes_the_parts() {
         "{:?}",
         s.station_todo()
     );
+}
+
+/// The open EW-FL-021 rows of the Messages pane: each its key and message.
+fn not_whole(s: &ShellModel) -> Vec<(String, String)> {
+    let table = s
+        .nav(ew_viewmodel::navigators::NavKind::Messages)
+        .and_then(|n| n.table())
+        .cloned()
+        .expect("the Messages pane");
+    (table.nodes.iter())
+        .filter(|n| n.role == ew_viewmodel::navigators::NavRole::Finding && n.cells[1] == "EW-FL-021")
+        .map(|n| (n.key.clone(), n.cells[2].clone()))
+        .collect()
+}
+
+/// Rule 13, EW-FL-021's third form in the window: the box of a terminal's third part moved onto the page of its second
+/// by a script's `rep.move` (Move to page… offers no fluid page) is listed in Messages, "… has two parts on 103: …";
+/// opening the row shows 103 with that box selected; its fix Continue the drawing previews and draws the part on a page
+/// of its own, and the row is gone.
+#[test]
+fn two_parts_on_one_page_are_listed_shown_and_mended() {
+    let tmp = Tmp::new("terminal-parts-one-page");
+    let mut s = hanging(&tmp);
+    let at = grid_point(&s, (10, 10));
+    click_at(&mut s, at);
+    let t = terminal_on_show(&s);
+    let view = s.rack_view(t).expect("its view");
+    let (second, third) = (view.parts[1].folio.clone(), view.parts[2].folio.clone());
+    done(&mut s, "page.goto", json!({"folio": third}));
+    let (part, height) = {
+        let canvas = s.canvas().expect("a page");
+        let reps = &canvas.page().tables.reps;
+        let r = (reps.iter())
+            .find(|r| r.black_box.as_ref().is_some_and(|b| !b.cells.is_empty()))
+            .expect("the third part's box");
+        let ys = || r.black_box.iter().flat_map(|b| b.outline.iter().map(|p| p.1));
+        (r.id, ys().max().unwrap_or(0) - ys().min().unwrap_or(0))
+    };
+    // Under the second part's box on its page.
+    let to = page_id(&s, &second);
+    done(
+        &mut s,
+        "command.run",
+        json!({"cmd": "rep.move", "params": {"reps": [part.to_string()], "page": to, "delta": [0, 2 * height]}}),
+    );
+    done(&mut s, "messages.show", json!({"on": true}));
+    let rows = not_whole(&s);
+    assert_eq!(rows.len(), 1, "{rows:?}");
+    let (key, message) = rows[0].clone();
+    assert!(
+        message.ends_with(&format!(" has two parts on {second}: each part stands on a fluid page of its own")),
+        "{message}"
+    );
+    done(&mut s, "navigator.open", json!({"kind": "messages", "key": key}));
+    assert_eq!(s.current_folio(), Some(second.as_str()));
+    let selected: Vec<Uuid> = s.selection().items.iter().map(|e| e.0).collect();
+    assert_eq!(selected, [part]);
+    done(&mut s, "messages.fix", json!({"key": key}));
+    done(&mut s, "preview.apply", json!({}));
+    let mut pages: Vec<String> = s.rack_view(t).expect("its view").parts.into_iter().map(|p| p.folio).collect();
+    let all = pages.len();
+    pages.dedup();
+    assert_eq!(pages.len(), all, "each part on a page of its own: {pages:?}");
+    assert_eq!(not_whole(&s), Vec::<(String, String)>::new());
 }
