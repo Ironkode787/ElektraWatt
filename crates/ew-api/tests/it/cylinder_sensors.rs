@@ -266,9 +266,9 @@ fn sensors_of_ones_own_stand_beside_their_cylinder_and_follow_it() {
 }
 
 /// Rules 2, 7, 8, 9 and 10: a sensor plugged into the first free input prints that input's address on its mark and
-/// gives the input "the actuator's function text and the position"; its mark takes none of the part's pins, so the
-/// plugged sensor has no pin without a wire; an input that is not free is refused naming its sensor; unplugging frees
-/// it and says so; a sensor not plugged is refused.
+/// gives the input "the actuator's function text and the position", its card's cell the sensor on a line of its own;
+/// its mark takes none of the part's pins, so the plugged sensor has no pin without a wire; an input that is not free
+/// is refused naming its sensor; unplugging frees it and says so; a sensor not plugged is refused.
 #[test]
 fn a_plugged_sensor_prints_its_input_and_is_unplugged_in_words() {
     let mut s = common::sample();
@@ -302,6 +302,22 @@ fn a_plugged_sensor_prints_its_input_and_is_unplugged_in_words() {
         .map(|t| ew_derive::printed_text(&q, t).to_owned())
         .expect("the input's function text");
     assert!(function.ends_with(" retracted"), "{function}");
+    // The input's cell of the card drawn in one row: the sensor and its mark's place on a line of their own, so that the
+    // cell holds its lines at their size, then the input's text.
+    let held = tag(&q, retracted);
+    let place = (q.idx().reps_of_function(mark_fn).next())
+        .and_then(|r| ew_derive::rep_place_text(&q, r))
+        .expect("the mark's place");
+    let cells: Vec<String> = (q.pages().iter())
+        .flat_map(|(page, _)| {
+            let slots = q.get::<ew_api::output::PageSlotsOf>(page);
+            (slots.iter())
+                .flat_map(|(_, _, pins)| pins.iter().filter_map(|p| p.cell.clone()))
+                .collect::<Vec<_>>()
+        })
+        .filter(|c| c.contains(&held))
+        .collect();
+    assert_eq!(cells, [format!("{held} ({place})\n{function}")]);
     assert!(
         !ew_derive::free_inputs(&q, None)
             .iter()
@@ -312,7 +328,6 @@ fn a_plugged_sensor_prints_its_input_and_is_unplugged_in_words() {
         "the mark has no pin"
     );
     let station = tag(&q, input.station);
-    let held = tag(&q, retracted);
     drop(q);
     assert_eq!(unwired_pins(&s, &held), Vec::<String>::new());
     // Taken by the other sensor: refused in words.

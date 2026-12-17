@@ -270,7 +270,8 @@ pub(super) fn compose_pin_texts<'a>(
 /// The cells of a PLC card drawn in one row (doc 10 §3.6, "A card drawn in cells"): when at least two of the box's CPs
 /// are bound to channels and all of those leave its upper edge, or all its lower edge, each of their pin texts gets its
 /// channel's function text (doc 10 §3.4), else its symbol name, empty when it has neither, as its `cell`, after the tag
-/// and the mark's place of a cylinder sensor plugged into it ("-201B2 (201-C4)"). Any other box keeps its pin texts.
+/// and the mark's place of a cylinder sensor plugged into it ("-201B2 (201-C4)") on a line of their own, so that the
+/// cell holds its lines at their size rather than shrinking one long line. Any other box keeps its pin texts.
 fn card_cells(q: &Q, rep: &Representation, function: Id<Function>, pins: &mut [PinText]) {
     let Some(b) = &rep.box_ else {
         return;
@@ -317,7 +318,7 @@ fn card_cells(q: &Q, rep: &Representation, function: Id<Function>, pins: &mut [P
             });
         let text = match plugged {
             Some(sensor) if text.is_empty() => sensor,
-            Some(sensor) => format!("{sensor} {text}"),
+            Some(sensor) => format!("{sensor}\n{text}"),
             None => text,
         };
         if let Some(pin) = pins.iter_mut().find(|p| p.idx == idx) {
