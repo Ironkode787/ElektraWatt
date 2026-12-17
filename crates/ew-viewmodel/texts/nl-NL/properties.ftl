@@ -52,6 +52,7 @@ props-none = Geen gemeenschappelijke velden: de selectie bevat { $p0 }
 props-header-many = { $p0 } { $p1 }
 props-section-network-port = Netwerkpoort { $p0 }
 # The topics of the Properties faces (doc 16 §6.1): each one line, open or closed; closed, it shows its values.
+props-topic-sensors = Sensoren
 props-topic-network-port = Netwerkpoort
 props-topic-parts = Artikelgebruik
 props-topic-technical = Technische gegevens

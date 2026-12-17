@@ -79,6 +79,7 @@ static IMPLEMENTED: &[&dyn Rule] = &[
     &shipped::fluid::Occupancy,
     &shipped::fluid_media::LocationCrossing,
     &shipped::fluid_media::NoTubeLength,
+    &shipped::fluid::SensorWithoutInput,
     &shipped::iolink::PortClassRule,
     &shipped::iolink::Limits,
     &shipped::layout::UnplacedDevice,

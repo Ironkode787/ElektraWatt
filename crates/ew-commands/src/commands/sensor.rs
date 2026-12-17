@@ -71,6 +71,69 @@ pub(crate) fn check_link_position(tx: &TxBuilder<'_>, link: &DeviceLink) -> Resu
     Ok(())
 }
 
+/// A sensor part (doc 11 §3.4 rule 2): one whose template's main entry is on a cylinder sensor mark, else refused
+/// ("not mountable"); shared by `sensor.add`, `part.assign` on a mounted sensor and its table cell.
+pub(crate) fn check_mountable(tx: &TxBuilder<'_>, part: Id<Part>) -> Result<(), CmdError> {
+    let copy = tx.require::<LibCopy<Part>>(part)?;
+    let mark = |r: &ew_schema::LibRef| {
+        let def: Id<FnDef> = ew_ids::v5::lib_copy_id(r.library.as_uuid(), r.item.as_uuid());
+        tx.get::<LibCopy<FnDef>>(def)
+            .is_some_and(|d| ew_derive::is_mark(&d.item))
+    };
+    if !ew_derive::mountable(&copy.item, mark) {
+        return tx.reject(text!("refusal-sensor-not-mountable", words::part(tx, part)));
+    }
+    Ok(())
+}
+
+/// Whether `device` is mounted on an actuator (the `from` of a `senses` link).
+pub(crate) fn is_mounted(tx: &TxBuilder<'_>, device: Id<Device>) -> bool {
+    tx.iter::<DeviceLink>()
+        .into_iter()
+        .any(|l| l.kind == DeviceLinkKind::Senses && l.from == device)
+}
+
+/// The Actuator table's Sensor part cell (`fields.set` `sensor_part` on an actuator, doc 11 §3.4): the sensors mounted
+/// on `actuator` take the held part `value` (`{"copy"}`) as Replace part… gives it (`part.assign` mode `replace`),
+/// refused when the part is not mountable or the actuator holds no sensor.
+pub(crate) fn set_sensor_part(
+    tx: &mut TxBuilder<'_>,
+    actuator: Id<Device>,
+    value: &Value,
+) -> Result<(), CmdError> {
+    let part: ew_schema::PartRef = serde_json::from_value(value.clone()).map_err(|_| {
+        CmdError::invalid_params(
+            crate::commands::SetFields::NAME,
+            "/value",
+            text!("refusal-fields-tube-value"),
+        )
+    })?;
+    let mut sensors: Vec<Id<Device>> = tx
+        .iter::<DeviceLink>()
+        .into_iter()
+        .filter(|l| l.kind == DeviceLinkKind::Senses && l.to == actuator)
+        .map(|l| l.from)
+        .collect();
+    sensors.sort();
+    sensors.dedup();
+    if sensors.is_empty() {
+        return tx.reject(text!("refusal-sensor-part-none", words::device(tx, actuator)));
+    }
+    let assign = crate::commands::AssignPart {
+        devices: sensors,
+        part: part.copy,
+        copies: Vec::new(),
+        mode: crate::commands::AssignModeParam::Replace,
+        from: None,
+        added: None,
+        qty: None,
+        variant: part.variant,
+        on_rail: crate::commands::OnRail::default(),
+        take_off: Vec::new(),
+    };
+    assign.run(tx).map(|_| ())
+}
+
 /// The transaction's state as the derivation reads it.
 fn planned(tx: &mut TxBuilder<'_>) -> Result<ew_model::Model, CmdError> {
     Ok(tx.planning_model()?.clone())
@@ -172,15 +235,8 @@ impl Command for AddSensors {
                 text!("refusal-device-link-intermediate"),
             ));
         }
+        check_mountable(tx, self.part)?;
         let copy = tx.require::<LibCopy<Part>>(self.part)?;
-        let mark = |r: &ew_schema::LibRef| {
-            let def: Id<FnDef> = ew_ids::v5::lib_copy_id(r.library.as_uuid(), r.item.as_uuid());
-            tx.get::<LibCopy<FnDef>>(def)
-                .is_some_and(|d| ew_derive::is_mark(&d.item))
-        };
-        if !ew_derive::mountable(&copy.item, mark) {
-            return tx.reject(text!("refusal-sensor-not-mountable", words::part(tx, self.part)));
-        }
         let letter = crate::commands::plc::part_letter(tx, &copy.item)?;
         let mut at = self.at.clone();
         at.sort_by_key(|p| ew_derive::position_rank(Some(p)));

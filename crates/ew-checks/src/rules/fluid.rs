@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The EW-FL pack, its MVP rules (doc 15 §4.5.3, doc 11 §6): EW-FL-001, -002, -004, -011 and -013.
+//! The EW-FL pack, its MVP rules (doc 15 §4.5.3, doc 11 §6): EW-FL-001, -002, -004, -011 and -013; and EW-FL-017.
 //!
 //! # Determinism
 //!
@@ -578,5 +578,76 @@ impl Rule for Occupancy {
             }
         }
         out
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// EW-FL-017
+
+/// EW-FL-017 "Sensor without an input" (doc 11 §6): completeness, o r, warning, device.
+pub const SENSOR_WITHOUT_INPUT: RuleMeta = RuleMeta {
+    id: "EW-FL-017",
+    message: key!("rule-ew-fl-017"),
+    code: "120017",
+    kind: RuleKind::Completeness,
+    modes: Modes::letters("or"),
+    severity: Severity::Warning,
+    release_severity: None,
+    scope: ScopeKind::Device,
+    supersedes: &[],
+    release: Release::V1_0,
+};
+
+/// EW-FL-017 (doc 11 §3.4 rule 8): a sensor mounted on an actuator (a `senses` link from it) whose signal reaches no
+/// input: no channel's target, manual or traced, is a function of it. One finding per sensor, target the sensor, naming
+/// its position and its actuator. Its quick fix plugs it into the first free input in the order offered (doc 10 §3.3:
+/// the station of the valves that drive its actuator first), one `sensor.connect`; with no free input it offers none.
+#[derive(Clone, Copy, Debug)]
+pub struct SensorWithoutInput;
+
+impl Rule for SensorWithoutInput {
+    fn meta(&self) -> &'static RuleMeta {
+        &SENSOR_WITHOUT_INPUT
+    }
+
+    fn run(&self, q: &Q, scope: &Scope) -> Vec<Finding> {
+        let Scope::Device(d) = *scope else {
+            return Vec::new();
+        };
+        let Some(ew_derive::Mount {
+            actuator,
+            at: Some(at),
+            ..
+        }) = ew_derive::mount_of(q, d)
+        else {
+            return Vec::new();
+        };
+        if ew_derive::sensor_input(q, d).is_some() {
+            return Vec::new();
+        }
+        let mut f = Finding::new(
+            &SENSOR_WITHOUT_INPUT,
+            [Target::new(Kind::Device, d)],
+            "",
+            full_tag(q, d, ew_derive::text::record_name(Kind::Device)),
+        )
+        .arg("sensor", device_tag(q, d))
+        .arg("actuator", device_tag(q, actuator))
+        .arg("position", ew_derive::text::sensor_position(&at));
+        let first = ew_derive::driving_station(q, actuator);
+        if let Some(free) = ew_derive::free_inputs(q, first).first() {
+            f = f.with_fix(QuickFix {
+                label: text!(
+                    "fix-plug-sensor",
+                    free.address.clone(),
+                    device_tag(q, free.station)
+                ),
+                command: "sensor.connect".to_owned(),
+                params: serde_json::json!({
+                    "sensors": [{"sensor": d.to_string(), "input": free.channel.to_string()}],
+                }),
+            });
+        }
+        vec![f]
     }
 }

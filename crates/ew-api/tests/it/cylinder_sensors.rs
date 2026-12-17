@@ -368,3 +368,166 @@ fn a_deleted_sensor_frees_its_input() {
     assert!(mounted(&q, m1).is_empty());
     assert!(ew_derive::free_inputs(&q, None).iter().any(|f| f.channel == input.channel));
 }
+
+/// EW-FL-017 (rule 8): a mounted sensor that reaches no input is named with its position and actuator; its quick fix
+/// plugs it into the first free input, after which the finding is gone.
+#[test]
+fn a_sensor_without_an_input_is_found_and_fixed() {
+    let mut s = common::sample();
+    let m1 = device(&s, "-201M1");
+    add(&mut s, &[m1], json!(["extended"]));
+    let q = s.query();
+    let sensor = mounted(&q, m1)[0].1;
+    let sensor_tag = tag(&q, sensor);
+    let first = ew_derive::free_inputs(&q, ew_derive::driving_station(&q, m1))[0].clone();
+    let station = tag(&q, first.station);
+    drop(q);
+    let found = |s: &Session| -> Vec<ew_api::checks::Finding> {
+        s.check(&ew_api::checks::PRE_DELIVERY, ew_api::checks::CheckMode::Release)
+            .findings
+            .into_iter()
+            .filter(|f| f.rule == "EW-FL-017")
+            .collect()
+    };
+    let findings = found(&s);
+    assert_eq!(findings.len(), 1, "{findings:#?}");
+    assert_eq!(
+        ew_checks::render(&findings[0], "en-GB"),
+        format!(
+            "{sensor_tag} (extended on -201M1) reaches no input: plug it into an input, or draw it on an electrical page \
+             and wire it"
+        )
+    );
+    let fix = findings[0].fix.clone().expect("the plug fix");
+    assert_eq!(fix.label.english(), format!("Plug into {} of {station}", first.address));
+    run(&mut s, &fix.command, fix.params);
+    assert!(found(&s).is_empty());
+    assert_eq!(
+        ew_derive::sensor_input(&s.query(), sensor).map(|i| i.channel),
+        Some(first.channel)
+    );
+}
+
+/// The cell of `column` in the Actuator table's row of `actuator`.
+fn table_cell(s: &Session, actuator: Id<Device>, column: &str) -> String {
+    let t = s.navigator_table(ew_api::output::NavKind::Actuators);
+    let at = t.columns.iter().position(|c| c.key == column).unwrap_or_else(|| panic!("no column {column}"));
+    let row = (t.nodes.iter())
+        .find(|n| n.records.first() == Some(&actuator.as_uuid()))
+        .expect("the actuator's row");
+    row.cells[at].clone()
+}
+
+/// The window's view of a cylinder and its sensors (doc 11 §3.4, "Properties" and "The Actuator table"): the table's
+/// row prints each sensor with its input, Page last after Sensor part; the Sensor part cell gives the row's sensors
+/// another mountable part and refuses one that is not; an actuator's Properties show Driven by and a row per position
+/// (Retracted and Extended always, "— add…" with Add sensors… where none is mounted); a sensor's show Mounted on and
+/// Input with Plug into an input… while it is not connected; the facts and the plug into a station's inputs.
+#[test]
+fn the_window_shows_a_cylinder_s_sensors_and_sets_their_part() {
+    let mut s = common::sample();
+    let m1 = device(&s, "-201M1");
+    add(&mut s, &[m1], json!(["retracted"]));
+    let q = s.query();
+    let b1 = mounted(&q, m1)[0].1;
+    let b1_tag = tag(&q, b1);
+    drop(q);
+    // The table: the retracted sensor and its input in words, the part of its sensors, Page last.
+    let t = s.navigator_table(ew_api::output::NavKind::Actuators);
+    let keys: Vec<&str> = t.columns.iter().map(|c| c.key.as_str()).collect();
+    assert_eq!(keys.last(), Some(&"page"), "{keys:?}");
+    assert_eq!(keys[keys.len() - 2], "sensor_part", "{keys:?}");
+    assert_eq!(table_cell(&s, m1, "retracted"), b1_tag);
+    assert_eq!(table_cell(&s, m1, "retracted_input"), "not connected");
+    assert_eq!(table_cell(&s, m1, "sensor_part"), "OWN-CYS-1");
+    // The Sensor part cell: the starter's mountable part replaces the sensor's own.
+    let starter = common::library_part(&s, "EW-GEN-CYS-1");
+    let embed = s.embed_command(&[s.library_part_ref(starter).expect("a library part")]).expect("embeds");
+    s.execute(&embed).expect("embedded");
+    run(
+        &mut s,
+        "fields.set",
+        json!({"kind": "device", "targets": [m1.to_string()], "path": "sensor_part", "value": {"copy": starter.to_string()}}),
+    );
+    assert_eq!(table_cell(&s, m1, "sensor_part"), "EW-GEN-CYS-1");
+    assert_eq!(mounted(&s.query(), m1)[0].1, b1, "the sensor stays mounted");
+    // A part that is no sensor is refused, on the cell and on Replace part… of the sensor alike.
+    let cylinder_part = s
+        .query()
+        .devices()
+        .get(m1)
+        .and_then(|d| d.parts.first().map(|u| u.part.copy))
+        .expect("the cylinder's part");
+    let not_mountable = "EW-GEN-CYL-1 has no cylinder sensor mark: choose a part whose Drawn as starts with the mark, \
+                         or add it in Parts";
+    assert_eq!(
+        refusal(
+            &mut s,
+            "fields.set",
+            json!({"kind": "device", "targets": [m1.to_string()], "path": "sensor_part",
+                "value": {"copy": cylinder_part.to_string()}})
+        ),
+        format!("fields.set: {not_mountable}")
+    );
+    assert_eq!(
+        refusal(
+            &mut s,
+            "part.assign",
+            json!({"devices": [b1.to_string()], "part": cylinder_part.to_string(), "mode": "replace"})
+        ),
+        format!("part.assign: {not_mountable}")
+    );
+    // Properties of the cylinder: Driven by, the retracted sensor with its input, Extended to add.
+    let sheet = s.property_sheet(&[m1.as_uuid()]);
+    let rows: Vec<&ew_api::output::PropRow> = sheet.sections.iter().flat_map(|x| &x.rows).collect();
+    let row = |key: &str| {
+        *rows
+            .iter()
+            .find(|r| r.key == key)
+            .unwrap_or_else(|| panic!("no row {key}"))
+    };
+    let words = |r: &ew_api::output::PropRow| {
+        r.words
+            .iter()
+            .map(ew_api::Text::english)
+            .collect::<Vec<_>>()
+            .join(ew_api::output::PropRow::BETWEEN_WORDS)
+    };
+    assert!(row("device/derived.driven_by").label.text().is_some());
+    assert_eq!(words(row("device/derived.sensor[0]")), format!("{b1_tag} · not connected"));
+    let extended = row("device/derived.sensor[1]");
+    assert_eq!(words(extended), "— add…");
+    let link = extended.link.as_ref().expect("Add sensors…");
+    assert_eq!(link.label.english(), "Add sensors…");
+    assert_eq!(link.actions[0].0, "fluid.add_sensors");
+    assert_eq!(link.actions[0].1["at"], json!(["extended"]));
+    // Properties of the sensor: Mounted on and Input, with Plug into an input….
+    let sheet = s.property_sheet(&[b1.as_uuid()]);
+    let rows: Vec<&ew_api::output::PropRow> = sheet.sections.iter().flat_map(|x| &x.rows).collect();
+    let row = |key: &str| {
+        *rows
+            .iter()
+            .find(|r| r.key == key)
+            .unwrap_or_else(|| panic!("no row {key}"))
+    };
+    assert_eq!(words(row("device/derived.mounted_on")), "-201M1 · retracted");
+    let input = row("device/derived.sensor_input");
+    assert_eq!(words(input), "not connected");
+    assert_eq!(input.link.as_ref().map(|l| l.actions[0].0), Some("fluid.plug_sensor"));
+    // The facts and Plug into inputs of the driving station: the sensor takes its first free input.
+    let facts = s.sensor_facts(b1.as_uuid()).expect("a mounted sensor");
+    assert_eq!((facts.actuator, facts.at.clone()), (m1.as_uuid(), json!("retracted")));
+    assert_eq!(facts.connection, ew_api::output::SensorConnection::None);
+    let first = s.sensor_inputs(b1.as_uuid())[0].clone();
+    let (cmd, pairs) = s.plug_into_station(&[b1.as_uuid()], first.station).expect("a free input");
+    assert_eq!(pairs, [(b1_tag.clone(), first.address.clone())]);
+    s.execute(&cmd).expect("plugged");
+    assert!(matches!(
+        s.sensor_facts(b1.as_uuid()).map(|f| f.connection),
+        Some(ew_api::output::SensorConnection::Plugged { channel, .. }) if channel == first.channel
+    ));
+    assert_eq!(
+        s.plug_into_station(&[b1.as_uuid()], first.station).map(|_| ()).map_err(|e| e.english()),
+        Err("none of these sensors waits for an input: each is plugged in or wired".to_owned())
+    );
+}

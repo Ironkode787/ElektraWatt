@@ -29,9 +29,9 @@ use ew_units::{Grid, Nm, Orient2, Pt2};
 
 use crate::query::{Policy, Query};
 use crate::{
-    ChannelAddr, ChannelAddresses, ChannelTargets, ChannelsByTarget, FunctionCps, MainFunction, MainRep,
-    ModuleOrder, PageOrder, PageRef, Q, RepAnchorCell, oriented_dir, page_grid, rep_cp_end, rep_point,
-    short_tag, slot_shown, station_of, stations, text_frame,
+    ChannelAddr, ChannelAddresses, ChannelTargets, ChannelsByTarget, DrawnPageOrder, FunctionCps,
+    MainFunction, MainRep, ModuleOrder, PageRef, Q, RepAnchorCell, oriented_dir, page_grid, rep_cp_end,
+    rep_point, short_tag, slot_shown, station_of, stations, text_frame,
 };
 
 /// Whether `def` is a mark FnDef: no connection points and a category level `CylinderSensor` (doc 11 §3.4 rule 2).
@@ -53,6 +53,14 @@ pub fn mountable(part: &Part, is_mark_def: impl Fn(&LibRef) -> bool) -> bool {
         .iter()
         .find(|e| e.main)
         .is_some_and(|e| is_mark_def(&e.fndef))
+}
+
+/// Whether a part is mountable by the project's FnDef copies ([`mountable`]).
+pub fn part_mountable(q: &Q, part: &Part) -> bool {
+    mountable(part, |r| {
+        let def: Id<FnDef> = ew_ids::v5::lib_copy_id(r.library.as_uuid(), r.item.as_uuid());
+        q.fndefs().get(def).is_some_and(|d| is_mark(&d.item))
+    })
 }
 
 /// The FnDef of a function in the project's copies.
@@ -240,11 +248,12 @@ pub fn channel_address_text(q: &Q, channel: Id<Channel>) -> Option<String> {
 }
 
 /// The place of a representation as a cross-reference names it: `<folio>-<cell>`, the folio alone off the frame
-/// grid ("105-C4", "105"); `None` for a representation that is not there.
+/// grid ("105-C4", "105"); `None` for a representation that is not there. It reads [`DrawnPageOrder`]: the actuator
+/// list's rows print it and feed the report pagination.
 pub fn rep_place_text(q: &Q, rep: Id<Representation>) -> Option<String> {
     let page = q.reps().get(rep)?.page;
     let folio = q
-        .get::<PageOrder>(())
+        .get::<DrawnPageOrder>(())
         .entries
         .iter()
         .find(|e| e.page == PageRef::Drawn(page))
@@ -719,7 +728,7 @@ pub fn input_words(q: &Q, sensor: Id<Device>, input: Option<&SensorInput>) -> Ml
 }
 
 /// `actuator_rows()` (doc 11 §8.2): one row per actuator ([`is_actuator`]) in the order of its main representation's
-/// page, then its tag; an actuator drawn nowhere last. Memo.
+/// page ([`DrawnPageOrder`]: the rows feed the report pagination), then its tag; an actuator drawn nowhere last. Memo.
 #[derive(Debug)]
 pub struct ActuatorRows;
 
@@ -730,7 +739,7 @@ impl Query for ActuatorRows {
     const POLICY: Policy = Policy::Memo;
 
     fn run(q: &Q, _: &()) -> Arc<Vec<ActuatorRow>> {
-        let order = q.get::<PageOrder>(());
+        let order = q.get::<DrawnPageOrder>(());
         let tubes = q.get::<crate::TubeRows>(());
         let mut rows: Vec<(usize, ActuatorRow)> = Vec::new();
         for (device, _) in q.devices().iter() {

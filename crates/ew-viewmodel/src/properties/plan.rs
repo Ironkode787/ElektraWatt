@@ -270,6 +270,7 @@ pub static DEVICE: Face = Face {
         Topic::open("assembly", key!("category-assembly")),
         Topic::open("network_port", key!("props-topic-network-port")),
         Topic::open("bus_symbol", key!("category-bus_symbol")),
+        Topic::open("sensors", key!("props-topic-sensors")),
         Topic::closed("parts", key!("props-topic-parts")),
         Topic::closed("connection_points", key!("category-connection_points")),
         Topic::closed("technical", key!("props-topic-technical")),
@@ -296,6 +297,10 @@ pub static DEVICE: Face = Face {
         Line::key(At::Row("device/derived.solenoid")),
         Line::key(At::Row("device/derived.position")),
         Line::key(At::Row("device/derived.valve_positions")),
+        // An actuator's valves; a cylinder sensor's actuator and its input (doc 11 §3.4).
+        Line::key(At::Row("device/derived.driven_by")),
+        Line::key(At::Row("device/derived.mounted_on")),
+        Line::key(At::Row("device/derived.sensor_input")),
         // A terminal's printed label, its group and its bridge.
         Line::key(At::Row("device/derived.printed_label")),
         Line::key(At::Row("device/derived.group")),
@@ -317,6 +322,8 @@ pub static DEVICE: Face = Face {
         Line::topic("network_port", At::Row("function/bus_port")),
         Line::topic("network_port", At::Row("function/derived.sockets")),
         Line::topic("bus_symbol", At::Category(Category::BusSymbol)),
+        // An actuator's sensors, a row per position.
+        Line::topic("sensors", At::Row("device/derived.sensor")),
         // The part uses below the Part row, an added part's under its own, and a strip's accessories.
         Line::summary("parts", At::Row("device/parts[].part")),
         Line::topic("parts", At::Row("device/parts")),

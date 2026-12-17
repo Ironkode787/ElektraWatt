@@ -899,6 +899,11 @@ pub(crate) fn choices(cx: &dyn ParseCx, ty: &FieldType, member: &str, filter: &s
                     .collect();
                 all.retain(|c| c.value["copy"].as_str().is_some_and(|id| tubes.contains(id)));
             }
+            // An actuator's sensor part is a mountable part the project holds (doc 11 §3.4).
+            if member == SENSOR_PART {
+                let mountable = cx.mountable_parts();
+                all.retain(|c| c.value["copy"].as_str().is_some_and(|id| mountable.contains(id)));
+            }
             all
         }
         // A page's or a report block's form: the project's forms a page prints on, by name.

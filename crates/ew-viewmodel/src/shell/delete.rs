@@ -13,7 +13,7 @@ use std::sync::Arc;
 
 use ew_api::commands::{DeleteSelection, KindName, TargetRef};
 use ew_api::output::ThingKind;
-use ew_api::output::{Id, PageTables};
+use ew_api::output::{Id, PageTables, Uuid};
 use ew_dl::EntityRef;
 use serde_json::{Map, Value, json};
 
@@ -218,15 +218,43 @@ impl Whole {
             let undrawn = self.terminals_left_undrawn(&reps);
             delete_note(&reps, &page.tables, wires, unplaced, undrawn)
         };
+        let unmounted = self.sensors_unmounted(&page.tables, &reps, &unused);
         let out = self.commit_from_host(&cmd);
         if out == Outcome::Done {
             self.tools.result_note = note;
+            if !cut && !unmounted.is_empty() {
+                let text = crate::strings::format(
+                    key!("toast-sensors-unmounted"),
+                    &[&crate::strings::and_list(&unmounted)],
+                );
+                self.notify(text, false);
+            }
         }
         out
     }
 }
 
 impl Frame {
+    /// The tags of the sensors whose marks are among the representations `reps` of the page tables `t` and whose
+    /// actuator goes with the devices `deleted` while they stay, wired elsewhere (doc 11 §3.4 rule 5): mounted on nothing
+    /// after the delete.
+    fn sensors_unmounted(&self, t: &PageTables, reps: &[EntityRef], deleted: &[EntityRef]) -> Vec<String> {
+        let Some(session) = self.project_session() else {
+            return Vec::new();
+        };
+        let mut out: Vec<String> = Vec::new();
+        for r in t.reps.iter().filter(|r| reps.contains(&EntityRef(r.id))) {
+            let Some(facts) = r.device.and_then(|d| session.sensor_facts(d)) else {
+                continue;
+            };
+            let goes = |d: Uuid| deleted.contains(&EntityRef(d));
+            if goes(facts.actuator) && !goes(facts.sensor) && !out.contains(&facts.tag) {
+                out.push(facts.tag);
+            }
+        }
+        out
+    }
+
     /// The devices that deleting the representations `reps` leaves without any representation, in ID order: every
     /// function of the device is drawn only by `reps` or by nothing. A device is kept (its functions stay unplaced, as
     /// before, and EW-CORE-047 reports it) when another representation draws one of its functions, when it has a

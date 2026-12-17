@@ -269,8 +269,8 @@ pub(super) fn compose_pin_texts<'a>(
 
 /// The cells of a PLC card drawn in one row (doc 10 §3.6, "A card drawn in cells"): when at least two of the box's CPs
 /// are bound to channels and all of those leave its upper edge, or all its lower edge, each of their pin texts gets its
-/// channel's function text (doc 10 §3.4), else its symbol name, empty when it has neither, as its `cell`. Any other
-/// box keeps its pin texts.
+/// channel's function text (doc 10 §3.4), else its symbol name, empty when it has neither, as its `cell`, after the tag
+/// and the mark's place of a cylinder sensor plugged into it ("-201B2 (201-C4)"). Any other box keeps its pin texts.
 fn card_cells(q: &Q, rep: &Representation, function: Id<Function>, pins: &mut [PinText]) {
     let Some(b) = &rep.box_ else {
         return;
@@ -300,6 +300,26 @@ fn card_cells(q: &Q, rep: &Representation, function: Id<Function>, pins: &mut [P
                     .or_else(|| t.symbol.clone())
             })
             .unwrap_or_default();
+        // A plugged cylinder sensor has no symbol at the card: its tag and its mark's place come first.
+        let plugged = table
+            .get(channel)
+            .and_then(|c| c.target)
+            .and_then(|f| Some((f, q.functions().get(f)?.device?)))
+            .filter(|(f, d)| ew_derive::mark_function(q, *d) == Some(*f))
+            .map(|(f, d)| {
+                let place = q
+                    .idx()
+                    .reps_of_function(f)
+                    .next()
+                    .and_then(|r| ew_derive::rep_place_text(q, r));
+                let tag = ew_derive::short_tag(q, d);
+                place.map_or(tag.clone(), |p| format!("{tag} ({p})"))
+            });
+        let text = match plugged {
+            Some(sensor) if text.is_empty() => sensor,
+            Some(sensor) => format!("{sensor} {text}"),
+            None => text,
+        };
         if let Some(pin) = pins.iter_mut().find(|p| p.idx == idx) {
             pin.cell = Some(text);
         }
@@ -360,8 +380,14 @@ fn slot_values(q: &Q, page: Id<Page>, rep: &Representation, def: &SymbolDef) -> 
                 _ if label.as_ref().is_some_and(|(_, by_text)| *by_text) => None,
                 // A slot with the fallback `process_tag` prints, when the function text is empty, the
                 // process tag of the valve's tracked target, else the valve's own.
+                // A mounted cylinder sensor without a text of its own prints the automatic one ("Clamp 1 retracted").
                 _ => {
-                    let own = dev.as_ref().map(|d| neutral(&d.function_text));
+                    let own = match (dev.as_ref().map(|d| neutral(&d.function_text)), device) {
+                        (Some(t), Some(d)) if t.is_empty() => {
+                            Some(ew_derive::printed_text(q, &ew_derive::auto_function_text(q, d)).to_owned())
+                        }
+                        (own, _) => own,
+                    };
                     match (&own, &slot.fallback) {
                         (Some(t), Some(ew_schema::SlotFallback::ProcessTag)) if t.is_empty() => {
                             device.and_then(|d| ew_derive::tracked_process_tag(q, d)).or(own)

@@ -252,7 +252,8 @@ impl Area<State> {
     }
 
     /// The line under field `field` of the open form `form`: Terminal…'s Part replaced by a choice of Kind or Levels
-    /// (schematic's `terminal_part_note`), the form's own ([`FormDialog::note`]), Add accessory's Part where no part
+    /// (schematic's `terminal_part_note`), the form's own ([`FormDialog::note`]), what Add sensors… adds under its
+    /// Sensor part, Add accessory's Part where no part
     /// says it is the kind chosen, New page's place
     /// under its folio ([`Frame::new_page_place`](crate::shell::Frame::new_page_place)), and the Title
     /// block fields form's rule of the revision label before Apply (a "B" must not be refused
@@ -276,6 +277,10 @@ impl Area<State> {
         }
         if let Some(note) = form.note(field) {
             return Some(note.to_owned());
+        }
+        // Add sensors…' Sensor part: what the form adds.
+        if form.action == crate::shell::creation::ADD_SENSORS.action && field == "part" {
+            return self.sensor_adds_note(form);
         }
         // Add accessory's Part where no part says it is the kind chosen: where to make one.
         if let Some(note) =

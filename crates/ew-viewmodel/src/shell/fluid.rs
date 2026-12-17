@@ -11,6 +11,8 @@ pub mod dialogs;
 // The tube workshop: the Tube tool's card, Fluid settings…, a Fitting cell's list, Propose fittings….
 mod tubes;
 pub use tubes::{TubeCard, TubeEntry};
+// The cylinder sensors' entries.
+pub(in crate::shell) mod sensors;
 // The fields of the shell that only this area names.
 mod state;
 pub(crate) use state::State;

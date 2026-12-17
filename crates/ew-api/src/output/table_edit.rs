@@ -335,7 +335,7 @@ pub fn is_scalar(ty: &FieldType) -> bool {
 
 /// The PLC grid's and the bus navigator's cells whose field is not a scalar but has a typed editor in
 /// `Session::parse_field_input`: a channel's address and target, a module's slot, a bus port's address.
-const TYPED_PLC: [(&str, &str); 7] = [
+const TYPED_PLC: [(&str, &str); 8] = [
     ("channel", "address"),
     ("channel", "target"),
     ("device", "plc_module.slot"),
@@ -344,6 +344,8 @@ const TYPED_PLC: [(&str, &str); 7] = [
     ("connection", "tube_part"),
     ("connection", "fitting_a"),
     ("connection", "fitting_b"),
+    // The Actuator table's sensor part, a part by its number.
+    ("device", "sensor_part"),
 ];
 
 /// Why a cell is read-only (in this order), as a text key, `None` for an editable cell: "derived", "generated", "no
@@ -855,6 +857,7 @@ pub fn rows_word_key(kind: NavKind, n: usize) -> &'static str {
         NavKind::Bus => (key!("table-row-bus"), key!("table-rows-bus")),
         NavKind::Fluid | NavKind::Tubes => (key!("table-row-tubes"), key!("table-rows-tubes")),
         NavKind::Media => (key!("table-row-media"), key!("table-rows-media")),
+        NavKind::Actuators => (key!("table-row-actuators"), key!("table-rows-actuators")),
         NavKind::Potentials => (key!("table-row-potentials"), key!("table-rows-potentials")),
         NavKind::Ips => (key!("table-row-ips"), key!("table-rows-ips")),
         NavKind::Structure => (key!("table-row-structure"), key!("table-rows-structure")),

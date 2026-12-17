@@ -286,6 +286,12 @@ Makes a valve terminal with its positions, or draws a station's valve terminal o
 
 Places the air supply: where the compressed air enters the circuit.
 
+### Add sensors…
+
+Mounts sensors on the selected cylinders, grippers or drives: a mark beside each actuator for every position ticked
+(retracted, extended, intermediate), each a sensor of its own made from the sensor part chosen. Greyed while no
+actuator is selected. See [Actuator table](panels.md#actuator-table).
+
 ### Generate overview…
 
 Makes the overview page of the selected valve terminal: its positions with their valves and order codes.
@@ -316,6 +322,11 @@ Shows the tubes of the project with their medium, size, length and fittings. See
 Puts a fitting on every open tube end of the marked tubes in the tube table, or of every tube: the fitting that fits
 the port's thread and the tube, after a preview where each group's fitting can be changed. See
 [Tubes and the tube list](../../how-to/fluid-workspace.md#tubes-and-the-tube-list).
+
+### Actuator table
+
+Shows the cylinders, grippers and drives of the project with their valve, outputs and sensors. See
+[Actuator table](panels.md#actuator-table).
 
 ### Fluid settings…
 

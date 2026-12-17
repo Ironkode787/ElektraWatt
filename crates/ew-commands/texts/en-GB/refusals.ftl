@@ -341,6 +341,7 @@ refusal-sensor-input-taken = { $p0 } of { $p1 } is not a free input: it is no di
 refusal-sensor-input-twice = { $p0 } of { $p1 } is given to two sensors, { $p2 } and { $p3 }
 refusal-sensor-drawn = { $p0 } is drawn on page { $p1 }: choose Plug in instead… to remove its drawing
 refusal-sensor-not-plugged = { $p0 } is not plugged into an input
+refusal-sensor-part-none = { $p0 } holds no sensor: add sensors first
 # box.reshape.
 refusal-box-reshape-no-box = the representation has no box; only a black box drawn with an outline can be reshaped
 refusal-box-reshape-slots = a valve terminal drawn as its positions takes its size from them; move the box instead

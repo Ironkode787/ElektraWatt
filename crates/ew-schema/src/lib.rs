@@ -189,8 +189,8 @@ pub use plc::{
     ExchangeDirection, ExchangeFormat, ExchangeStamp, FieldGroup, IoClass, IoDir, IoLinkWindow, IoRange,
     IoStarts, MapSpec, OutputRatings, Owner, Ownership, PinMap, PlcAddress, PlcArea, PlcConfigProject,
     PlcModule, PlcRole, PlcSection, PlcSize, PlcStation, PortClass, PortMode, PositionMap, RackSlot,
-    RangeU16, SafetyChannel, SafetyModule, SensorPosition, SlotPath, SolenoidChannel, StationLimits, StationRole,
-    SupplyFeeds, SupplyGroup, SupplyKind, SupplyPins, SymbolPolicy, TypeIdent,
+    RangeU16, SafetyChannel, SafetyModule, SensorPosition, SlotPath, SolenoidChannel, StationLimits,
+    StationRole, SupplyFeeds, SupplyGroup, SupplyKind, SupplyPins, SymbolPolicy, TypeIdent,
 };
 pub use project::{
     Address, BasicProjectRef, CarrierFixing, DateFormat, DecimalSeparator, Delimiter, DeviceLabels,

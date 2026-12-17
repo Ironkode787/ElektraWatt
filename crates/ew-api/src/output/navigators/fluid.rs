@@ -330,6 +330,52 @@ pub(super) fn tubes_table(q: &Q, b: &mut Builder) {
     }
 }
 
+/// The actuator table (doc 11 §3.4, FR-FLU-036): the actuator list's rows (`actuator_list`), one per actuator, a
+/// device row that shows the actuator on its pages; the function text and the sensor part are edited in their cells.
+pub(super) fn actuators_table(q: &Q, b: &mut Builder) {
+    let Some(set) = ew_reports::project_rows(q, &ew_schema::ReportKind::ActuatorList, None) else {
+        return;
+    };
+    let folios = folios(q);
+    let rows = q.get::<ew_derive::ActuatorRows>(());
+    for (i, r) in set.rows.iter().enumerate() {
+        if r.kind != ew_reports::RowKind::Data {
+            continue;
+        }
+        let Some(record) = row_entity(&r.id, 0) else {
+            continue;
+        };
+        let mut texts = texts_in(q, &set, i);
+        // The sensor part, before the last column (Page): the part of the row's sensors, the first by position.
+        let device = Id::from_uuid(record);
+        let part = rows
+            .iter()
+            .find(|a| a.device == device)
+            .and_then(|a| a.sensors.first())
+            .and_then(|s| q.devices().get(s.sensor))
+            .and_then(|d| d.own_part())
+            .and_then(|u| q.parts().get(u.part.copy))
+            .map(|p| p.item.part_number.as_str().to_owned())
+            .unwrap_or_default();
+        texts.insert(texts.len().saturating_sub(1), plain(part));
+        let label = cell_text(&set, &texts, "tag");
+        let drawables = device_drawables(q, &folios, device);
+        let facets = base_facets(NavRole::Device, &drawables);
+        let n = b.push(
+            None,
+            NavRole::Device,
+            &format!("actuator:{}", row_segment(&r.id)),
+            label,
+            Vec::new(),
+            vec![record],
+            drawables,
+            Some(texts),
+            facets,
+        );
+        b.nodes[n as usize].kinds = vec!["device".to_owned()];
+    }
+}
+
 /// The medium table (doc 11 §7): the medium overview's rows (`medium_overview`), one per medium; a row highlights the
 /// medium's zones on the page (pattern and colour, doc 11 §7's highlight).
 pub(super) fn media_table(q: &Q, b: &mut Builder) {

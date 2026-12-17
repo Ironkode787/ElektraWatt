@@ -1374,6 +1374,8 @@ impl ShellModel {
         self.track_editing_page(before);
         self.sync_tool_context();
         self.lens_mut::<schematic::State>().after_commit();
+        // Draw sensor…'s next sensor on the pointer once the one before it is placed.
+        self.lens_mut::<fluid::State>().next_sensor();
         // What a paste, a macro or a copy of pages left unbound, last: its toast stands above what the action made.
         self.say_lost();
         // A finished text edit returns to Select, the selection kept.

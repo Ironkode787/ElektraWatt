@@ -9,6 +9,7 @@ use crate::properties::{
     RowValue, SheetSection, find_row, is_cp_row, is_derived, item_default, member_path,
 };
 use crate::shell::CardOrigin;
+use crate::shell::fluid::sensors::sensor_entries;
 use crate::shell::navigation::{Focus, bump};
 use crate::shell::properties::State;
 use crate::shell::whole::{Area, run_handler};
@@ -17,12 +18,30 @@ use crate::strings;
 use crate::strings::Key;
 use ew_api::AnyCommand;
 use ew_api::commands::{Command as _, KindName, SetFields, SetManyFields, SetProjectSettings};
-use ew_api::output::Id;
 use ew_api::output::table_edit::compose;
+use ew_api::output::{Id, Uuid};
 use serde_json::{Map, Value, json};
 
 /// The row whose menu offers Next free address: a bus port's Address (a function's row of this path).
 const NEXT_FREE_ADDRESS_ROW: &str = "bus_port.address";
+
+/// The key of an actuator's Sensors rows, before their index.
+const SENSORS_ROW: &str = "device/derived.sensor[";
+
+/// The sensor a row names: an actuator's Sensors row that holds one, a sensor's Input row; `None` for any other row.
+fn sensor_of_row(row: &PropRow) -> Option<Uuid> {
+    let RowValue::One { json, .. } = &row.value else {
+        return None;
+    };
+    let id = if row.key.starts_with(SENSORS_ROW) {
+        json.as_str()
+    } else if row.key == "device/derived.sensor_input" {
+        json.get("sensor").and_then(Value::as_str)
+    } else {
+        None
+    };
+    id?.parse().ok()
+}
 
 impl Area<State> {
     /// The entries of the actions menu of the row `key`: the row's actions and the link beside its value, then Make variable
@@ -155,7 +174,66 @@ impl Area<State> {
         if writable && row.key == "connection/derived.number" {
             out.push(RowMenuItem::RenumberWires);
         }
+        // A cylinder sensor's entries (doc 11 §3.4): on an actuator's Sensors row its input entries, Select sensor and
+        // Delete sensor; on a sensor's Input row its input entries beside the row's own link.
+        if writable
+            && let Some(sensor) = sensor_of_row(row)
+            && let Some(facts) = self.project_session().and_then(|s| s.sensor_facts(sensor))
+        {
+            let linked = row.link.as_ref().and_then(|l| l.actions.first()).map(|a| a.0);
+            out.extend(
+                sensor_entries(&facts)
+                    .into_iter()
+                    .filter(|e| Some(e.action) != linked)
+                    .map(|e| RowMenuItem::Sensor {
+                        action: e.action,
+                        sensor,
+                        label: e.label,
+                    }),
+            );
+            if row.key.starts_with(SENSORS_ROW) {
+                out.push(RowMenuItem::Sensor {
+                    action: "select.set",
+                    sensor,
+                    label: key!("sensor-entry-select"),
+                });
+                out.push(RowMenuItem::Sensor {
+                    action: "fluid.delete_sensor",
+                    sensor,
+                    label: key!("action-fluid-delete-sensor"),
+                });
+            }
+        }
         out
+    }
+
+    /// Runs the cylinder sensor's entry `action` labelled `label` for `sensor` (a [`RowMenuItem::Sensor`]): with the
+    /// parameters its menus give it, Select sensor and Delete sensor with the sensor.
+    pub(super) fn run_sensor_entry(
+        &mut self,
+        action: &'static str,
+        sensor: Uuid,
+        label: Key<'static>,
+    ) -> Outcome {
+        let params = match action {
+            "select.set" => json!({ "ids": [sensor.to_string()] }),
+            "fluid.delete_sensor" => json!({ "sensors": [sensor.to_string()] }),
+            _ => {
+                let entry = self
+                    .project_session()
+                    .and_then(|s| s.sensor_facts(sensor))
+                    .and_then(|f| {
+                        sensor_entries(&f)
+                            .into_iter()
+                            .find(|e| e.action == action && e.label == label)
+                    });
+                match entry {
+                    Some(e) => e.params,
+                    None => return failed(key!("error-bad-param"), &[action]),
+                }
+            }
+        };
+        self.dispatch(action, &params)
     }
 
     /// The tag of the cable whose core gives the value of the derived row `key` (a wire's cross-section or colour), which

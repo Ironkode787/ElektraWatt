@@ -67,11 +67,11 @@ electrical page and wired through terminals to an input) or **plugged** (into an
 6. **Wired.** **Draw sensor -201B1 on an electrical page…** (`fluid.draw_sensor {sensors, page?}`) works as Draw
    solenoid… does: the electrical page shown, else the form that asks which, then the electrical function's symbol on
    the pointer (`place.pick {function}`); for several sensors the next is on the pointer after each click and the
-   HUD counts ("2 of 12"). The person wires it with the Wire tool; its input is the channel whose **traced** target
+   HUD counts ("sensor 2 of 12"). The person wires it with the Wire tool; its input is the channel whose **traced** target
    ([10](10-plc-behaviour.md) §3.5) is a function of the sensor. Nothing is stored beyond the drawing and its wires.
 7. **Plugged.** **Plug into an input…** lists the free inputs ([10](10-plc-behaviour.md) §3.3, in its order, the
-   first chosen) and plugs the sensor into the one chosen: `sensor.connect` sets that channel's manual `target` to the
-   sensor's main function. Nothing is drawn.
+   first chosen; a script that names no input takes the first) and plugs the sensor into the one chosen:
+   `sensor.connect` sets that channel's manual `target` to the sensor's main function. Nothing is drawn.
 8. **The sensor's input** is the channel whose target, manual or traced, is a function of the sensor: *plugged* when
    manual, *wired* when traced. A mounted sensor with neither is *not connected* (EW-FL-017).
 9. **Changing way.** Plugged to wired: **Wire instead…** unplugs (one step: "Unplugged -201B2 from I4.1 of -201K1 ·
@@ -129,13 +129,15 @@ electrical page and wired through terminals to an input) or **plugged** (into an
 **What a person sees.** The sample's -201M1 on page 201, beside the valve terminal -201K1 with an input module:
 1. He selects -201M1. Properties show the group **Sensors**, open: *Retracted* "— add…", *Extended* "— add…".
 2. **Add sensors…** (the group's link, the cylinder's menu, the Fluid tab, the Actuator table) opens the form "Add
-   sensors to -201M1": *At* with the ticks Retracted, Extended (both ticked) and Intermediate; *Sensor part* (the part
-   used last, else EW-GEN-CYS-1; Choose… lists the mountable parts, his own first); the line "Adds -201B1
-   (retracted) and -201B2 (extended), each an EW-GEN-CYS-1."; Cancel and **Add** (`sensor.add`).
-3. The marks stand above the cylinder's tag; the toast: "Added -201B1 (retracted) and -201B2 (extended). Connect each
-   to an input: Draw on an electrical page… to wire it, or Plug into an input… where it plugs into a terminal or a
-   hub."
-4. On the Retracted row's "⋯" he chooses **Draw sensor -201B1 on an electrical page…**; the form asks which; he
+   sensors" (a form's title takes no argument): *Mounted on* "-201M1" (more than three: "12 actuators, -201M1 to
+   -212M1"), the ticks Retracted, Extended (both ticked) and Intermediate (the next intermediate number); *Sensor
+   part* (the part used last, else EW-GEN-CYS-1, else the first; its list holds the mountable parts, his own first);
+   the line "Adds -201B1 (retracted) and -201B2 (extended), part EW-GEN-CYS-1."; Cancel and **Add** (`sensor.add`).
+3. The marks stand above the cylinder's tag; the toast is `sensor.add`'s notice: "Added -201B1 (retracted) and
+   -201B2 (extended). Connect each to an input: Draw on an electrical page… to wire it, or Plug into an input… where
+   it plugs into a terminal or a hub."
+4. On the Retracted row's "⋯" he chooses **Draw on an electrical page…** (the menus' entries name no tag: the row,
+   the mark or the symbol they open on names the sensor); the form asks which; he
    clicks on page 105 under the terminal strip and wires BK through -X1051:3 to I0.3 of the input card. The row
    reads "-201B1 · I0.3 (105-C4)"; the mark prints "I0.3" and "∞ 105-C4", the symbol "(201-C4)".
 5. On the Extended row he chooses **Plug into an input…**: the list shows -201K1's free inputs first, I4.0 chosen;
@@ -145,17 +147,20 @@ electrical page and wired through terminals to an input) or **plugged** (into an
 
 *His own part:* he makes "BS-K8 reed switch, two-wire" in Parts (a device with symbols; Drawn as: Cylinder sensor
 mark, then a two-wire contact), chooses it in the form's Choose…, and goes on as above; a part he made with only the
-mark is plugged, its Draw… greyed with "-201B1's part has no electrical symbol: give it one in Parts (Drawn as)".
+mark is plugged, its Draw… greyed with "-201B1's part has no electrical symbol: give it one in Parts (Drawn as)"
+on the mark's and the table row's menu; a Properties row's "⋯" has no greyed entry, so there Draw… refuses with
+the same words when chosen.
 
 **Properties.** An actuator's Key rows gain **Driven by** (the valves whose tracked target it is, with their outputs:
 "-201K1-Q1 · Q0.0 / Q0.1"; "—" without), and the topic **Sensors**, open on an actuator: a row per position held and
 the rows Retracted and Extended always, each "-201B1 · I0.3 (105-C4)", "-201B2 · I4.1 (plugged into -201K1)",
-"-201B1 · not connected" (warning tone) or "— add…" (Add sensors… with that position ticked); a row's "⋯" holds the
-sensor's input actions, Select -201B1 and Delete sensor; the topic ends in the link Add sensors…. A sensor's Key rows
-gain **Mounted on** ("-201M1 · retracted", a link) and **Input** ("I0.3 (105-C4), wired", "I4.1, plugged into
--201K1", or "not connected" with Draw… and Plug in… side by side), whose "⋯" holds by its state Go to input, Plug into
-another input…, Wire instead…, Unplug, or Go to 105-C4, Plug in instead…. The sensor's menu on its mark, its
-electrical symbol and its rows offers the same.
+"-201B1 · not connected" (no tone of its own: a property row has none, EW-FL-017 warns) or "— add…" (Add sensors…
+with that position ticked: the topic's way to add, so no further link closes it); a row's "⋯" holds the sensor's
+input actions, Select sensor and Delete sensor. A sensor's Key rows gain **Mounted on** ("-201M1 · retracted", a
+link) and **Input** ("I0.3 (105-C4), wired", "I4.1, plugged into -201K1", or "not connected" with the link Plug into
+an input…, Draw… in its "⋯"), whose "⋯" holds by its state Go to input, Plug into another input…, Wire instead…,
+Unplug, or Go to its symbol, Plug in instead…. The sensor's menu on its mark, its electrical symbol and its rows
+offers the same.
 
 **The Actuator table** ("Actuator table" / "Actuatorentabel", `NavKind::Actuators`, word `actuators`) is a tab of the
 bottom dock after the Medium table, in the Fluid workspace and on the Fluid tab beside Tube table; its rows are
@@ -164,10 +169,11 @@ Retracted input, Extended, Extended input, Intermediate (the others, "-201B5 · 
 the row's sensors take it as Replace part… gives it, refused when not mountable), then the duty, force and air columns
 of [§5.7](11-air-force.md#57-air-consumption-and-force), and Page last. Function and Sensor part take Fill down (Ctrl+D) and
 the toast "Set Sensor part on 12 rows · Undo". Its menu on selected rows: **Add sensors…** (the form for all of them,
-"Add sensors to 12 actuators"), **Plug into inputs of -201K1 (16 free)** for each station with free inputs (their
-unplugged sensors in table order, each actuator's retracted, intermediate, extended, into the free inputs in their
-order; a Bulk card previews "-201B1 → I4.0 …"), **Draw on an electrical page…** (rule 6, one after another), Unplug
-and Show on page; on an input cell the same for its sensor.
+its Mounted on "12 actuators, -201M1 to -212M1"), **Plug into inputs of -201K1 (16 free)** for each station with free
+inputs (their sensors not connected in table order, each actuator's retracted, intermediate, extended, into the free
+inputs in their order; a Bulk card previews "-201B1 → I4.0 …"), **Draw on an electrical page…** (rule 6, one after
+another), Unplug and Show on page. A table cell has no menu of its own: an input cell's sensor is reached by its row's
+menu or its Properties.
 
 **Where a first-timer finds it:** the Sensors group open on every actuator's Properties, Add sensors… on the
 cylinder's menu after Replace part… and as a button of the Fluid tab (greyed while no actuator is selected: "Select a

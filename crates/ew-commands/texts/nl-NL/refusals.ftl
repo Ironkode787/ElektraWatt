@@ -338,6 +338,7 @@ refusal-sensor-input-taken = { $p0 } van { $p1 } is geen vrije ingang: het is ge
 refusal-sensor-input-twice = { $p0 } van { $p1 } is aan twee sensoren gegeven, { $p2 } en { $p3 }
 refusal-sensor-drawn = { $p0 } staat op pagina { $p1 }: kies In plaats daarvan insteken… om de tekening te verwijderen
 refusal-sensor-not-plugged = { $p0 } is niet in een ingang gestoken
+refusal-sensor-part-none = { $p0 } heeft geen sensor: voeg eerst sensoren toe
 # box.reshape.
 refusal-box-reshape-no-box = de representatie heeft geen box; alleen een black box die met een omtrek is getekend kan van vorm veranderen
 refusal-box-reshape-slots = een ventieleiland dat als posities is getekend, krijgt zijn maat van die posities; verplaats het kader in plaats daarvan

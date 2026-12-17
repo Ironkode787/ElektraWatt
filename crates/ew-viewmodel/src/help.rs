@@ -134,6 +134,7 @@ pub static ANCHORS: &[Anchor] = &[
     on(PANELS, "nav-cables", "cables"),
     on(PANELS, "nav-tubes", "tube-table"),
     on(PANELS, "nav-media", "medium-table"),
+    on(PANELS, "nav-actuators", "actuator-table"),
     on(PANELS, "nav-potentials", "potentials"),
     on(PANELS, "nav-ips", "interruption-points"),
     on(PANELS, "nav-structure", "project-structure"),
@@ -679,7 +680,7 @@ fn device_thing(model: &Frame, device: ew_api::output::Uuid) -> Option<Thing> {
 /// The kind of thing a list's rows are, where its rows are things on a page.
 fn list_thing(kind: NavKind) -> Option<Thing> {
     match kind {
-        NavKind::Devices | NavKind::Unplaced => Some(Thing::Device),
+        NavKind::Devices | NavKind::Unplaced | NavKind::Actuators => Some(Thing::Device),
         NavKind::Connections => Some(Thing::Wire),
         NavKind::Strips => Some(Thing::Terminal),
         NavKind::Cables => Some(Thing::Cable),
@@ -963,6 +964,7 @@ pub fn nav_topic(kind: NavKind) -> &'static str {
         NavKind::Fluid => "guide-fluid",
         NavKind::Tubes => "nav-tubes",
         NavKind::Media => "nav-media",
+        NavKind::Actuators => "nav-actuators",
         NavKind::Potentials => "nav-potentials",
         NavKind::Ips => "nav-ips",
         NavKind::Structure => "nav-structure",

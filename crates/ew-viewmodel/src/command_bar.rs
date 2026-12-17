@@ -17,6 +17,7 @@
 use crate::actions::{self, ACTIONS, ActionItem, ActionMeta, Menu};
 use crate::key;
 use crate::shell::cabinet;
+use crate::shell::fluid;
 use crate::shell::pages;
 use crate::shell::parts;
 use crate::shell::schematic;
@@ -1668,8 +1669,9 @@ fn ip_prompt(
     parts.join(" \u{b7} ")
 }
 
-/// The HUD's prompt of the Place tool (doc 16a §5.5): the predicted tag or terminal, else the symbol in words, the
-/// wires its autoconnect hints draw, then the keys; `target` the tag or terminal it names.
+/// The HUD's prompt of the Place tool (doc 16a §5.5): the sensor Draw sensor… has on the pointer of how many ("sensor 2
+/// of 12"), the predicted tag or terminal, else the symbol in words, the wires its autoconnect hints draw, then the
+/// keys; `target` the tag or terminal it names.
 fn place_prompt(
     model: &Whole,
     target: &mut Option<String>,
@@ -1698,6 +1700,10 @@ fn place_prompt(
             .symbol_title(&symbol)
             .unwrap_or_else(|| strings::choice_words(&crate::tools::symbol_name(&symbol).replace('-', "_")))
     });
+    if let Some((n, total)) = model.lens::<fluid::State>().sensor_count() {
+        let count = strings::format(key!("hud-sensor-count"), &[&n.to_string(), &total.to_string()]);
+        what = format!("{count} \u{b7} {what}");
+    }
     if hints > 0 {
         let count = strings::format_count(crate::count_key!("count-wires"), hints);
         what = format!(

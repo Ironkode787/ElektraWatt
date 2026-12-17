@@ -280,6 +280,56 @@ pub(in crate::shell) static DRAW_SOLENOID: Spec = Spec {
     ],
 };
 
+/// Draw sensor… from a page that is no electrical page (doc 11 §3.4 rule 6): as [`DRAW_PLUG`], the sensors standing
+/// as what it draws.
+pub(in crate::shell) static DRAW_SENSOR: Spec = Spec {
+    action: "fluid.draw_sensor",
+    title_key: key!("draw-page-title"),
+    fields: &[
+        field("sensors", key!("form-draw-what")),
+        field("page", key!("form-draw-page")),
+    ],
+};
+
+/// Add sensors… (doc 11 §3.4): the actuators it mounts them on, the positions ticked (Retracted and Extended, or the
+/// one a Sensors row's "— add…" names), the part; the line under the part says what it adds.
+pub(in crate::shell) static ADD_SENSORS: Spec = Spec {
+    action: "fluid.add_sensors",
+    title_key: key!("add-sensors-title"),
+    fields: &[
+        field("actuators", key!("form-sensor-on")),
+        Field {
+            name: "retracted",
+            label_key: key!("form-sensor-retracted"),
+            choices: &super::choices::BOOL,
+            default: "true",
+        },
+        Field {
+            name: "extended",
+            label_key: key!("form-sensor-extended"),
+            choices: &super::choices::BOOL,
+            default: "true",
+        },
+        Field {
+            name: "intermediate",
+            label_key: key!("form-sensor-intermediate"),
+            choices: &super::choices::BOOL,
+            default: "false",
+        },
+        field("part", key!("form-sensor-part")),
+    ],
+};
+
+/// Plug into an input… (doc 11 §3.4 rule 7): the sensor, and the free inputs in their order, the first chosen.
+pub(in crate::shell) static PLUG_SENSOR: Spec = Spec {
+    action: "fluid.plug_sensor",
+    title_key: key!("plug-sensor-title"),
+    fields: &[
+        field("sensors", key!("form-sensor")),
+        field("input", key!("form-sensor-input")),
+    ],
+};
+
 /// The usual media New medium… starts from, each with its usual nominal pressure in bar (gauge: a vacuum
 /// below the atmosphere); its name is the text `medium-preset-<word>`.
 const MEDIUM_PRESETS: &[(&str, &str)] = &[

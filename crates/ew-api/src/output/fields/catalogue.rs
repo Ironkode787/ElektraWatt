@@ -961,6 +961,19 @@ pub(super) fn walk_kind(
             };
         }
     }
+    if name == "device" {
+        // The part of the sensors mounted on an actuator (`fields.set` `sensor_part`), the Actuator table's cell; not a
+        // row of Properties, where each sensor shows its own part (doc 11 §3.4).
+        out.push(spec(
+            name,
+            SENSOR_PART,
+            FieldType::Link {
+                kind: "part".to_owned(),
+            },
+            Category::Part,
+            exposure,
+        ));
+    }
     if name == "connection" {
         // A fluid line's line kind, `fields.set` path `line_kind` (`kind.fluid.line_kind`); the sheet
         // shows it on fluid lines only.
@@ -1009,6 +1022,9 @@ pub(crate) const LINE_KIND: &str = "line_kind";
 
 /// The `fields.set` path of a fluid line's tube part override.
 pub(crate) const TUBE_PART: &str = "tube_part";
+
+/// The `fields.set` path of the part of an actuator's sensors.
+pub(crate) const SENSOR_PART: &str = "sensor_part";
 
 /// The `fields.set` path of a fluid line's manual length.
 pub(crate) const TUBE_LENGTH: &str = "tube_length";

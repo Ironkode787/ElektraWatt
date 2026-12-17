@@ -128,6 +128,8 @@ status-tip-zoom = The wheel zooms about the pointer; Shift+wheel pans sideways; 
 status-tip-zoom-scrolls = The wheel pans; Ctrl+wheel zooms about the pointer; drag with the middle button, or with Space held, to pan; { $p0 } fits the page.
 bar-draw-plug = Draw plug
 bar-plug-ports = Plug ports
+bar-add-sensors = Sensors
+bar-actuators = Actuators
 
 # The tab group's menu of every tab.
 dock-all-tabs = All tabs

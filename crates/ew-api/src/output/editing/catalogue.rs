@@ -525,7 +525,7 @@ pub(super) fn starter_symbol(key: &str) -> Option<&'static LibCopy<SymbolDef>> {
 /// The fluid symbol that draws FnDef copy `def` in a valve terminal's box (a valve in its cell, the terminal's
 /// supply in its supply end), on `grid` when one is given: the project's of the lowest ID (the one `seat_reps` draws
 /// with), else the starter's; with whether it is the starter's.
-pub(super) fn box_symbol(
+pub(in crate::output) fn box_symbol(
     q: &Q,
     def: Id<FnDef>,
     grid: Option<ew_units::Grid>,

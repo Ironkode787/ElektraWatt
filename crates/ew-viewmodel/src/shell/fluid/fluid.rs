@@ -20,8 +20,8 @@ use serde_json::{Map, Value, json};
 use super::State;
 use crate::key;
 use crate::shell::copies::{draw_valves_params, valve_copies};
-use crate::shell::creation::{DRAW_PLUG, DRAW_SOLENOID, VALVE_TERMINAL};
-use crate::shell::forms::text_param;
+use crate::shell::creation::{DRAW_PLUG, DRAW_SENSOR, DRAW_SOLENOID, VALVE_TERMINAL};
+use crate::shell::forms::{Spec, text_param};
 use crate::shell::whole::{Area, run_handler};
 use crate::shell::{Dialog, Mode, Outcome, failed};
 use crate::strings;
@@ -292,8 +292,13 @@ impl Area<State> {
             return Outcome::refused(key!("reason-not-solenoid"));
         };
         let what = strings::format(key!("props-solenoid-of"), &[&name, &tag]);
-        let out =
-            self.arm_on_electrical_page(p, (function, function), what, key!("reason-no-electrical-page"));
+        let out = self.arm_on_electrical_page(
+            p,
+            &DRAW_SOLENOID,
+            (function.to_string(), function),
+            what,
+            key!("reason-no-electrical-page"),
+        );
         if out != Outcome::Done || self.tool().name() != "place" {
             return out;
         }
@@ -325,7 +330,8 @@ impl Area<State> {
         let what = strings::format(key!("draw-plug-of"), &[&plug.tag]);
         let out = self.arm_on_electrical_page(
             p,
-            (terminal, plug.function),
+            &DRAW_PLUG,
+            (terminal.to_string(), plug.function),
             what,
             key!("reason-no-electrical-page-plug"),
         );
@@ -520,18 +526,19 @@ impl Area<State> {
         }
     }
 
-    /// [`Self::electrical_page_for`] for `target` (a solenoid's coil, or a multipin terminal: what the form names in
-    /// `what`), then `function` (the coil itself, or the terminal's plug) on the pointer there; `Done` with no tool
-    /// armed while the window asks which page.
-    fn arm_on_electrical_page(
+    /// [`Self::electrical_page_for`] with the form `spec` for `target` (a solenoid's coil, a multipin terminal or
+    /// cylinder sensors, as the form's parameter names them: what it names in `what`), then `function` (the coil itself,
+    /// the terminal's plug, the first sensor's electrical function) on the pointer there; `Done` with no tool armed while
+    /// the window asks which page.
+    pub(super) fn arm_on_electrical_page(
         &mut self,
         p: &Map<String, Value>,
-        (target, function): (Uuid, Uuid),
+        spec: &'static Spec,
+        (target, function): (String, Uuid),
         what: String,
         none: Key<'static>,
     ) -> Outcome {
-        let solenoid = target == function;
-        match self.electrical_page_for(solenoid, p, (target, what), none) {
+        match self.electrical_page_for(spec, p, (target, what), none) {
             Ok(true) => {
                 let mut pick = Map::new();
                 pick.insert("function".into(), Value::String(function.to_string()));
@@ -594,20 +601,19 @@ impl Area<State> {
         out
     }
 
-    /// Brings the electrical page a multipin terminal's plug (`solenoid` false) or a valve's solenoid is drawn on in
-    /// front (Draw plug went to page 1 without a word): the page `page` names (the folio of a
-    /// multi-line page, or `new`: a new one); without, the page in front when it is one; else in the window the form asks
-    /// which, the electrical pages and New page… (`target`, its words, stands in it as what is drawn), the next one after
-    /// the page in front chosen; headless the nearest one (`none` without any). `Ok(true)`: that page is in front;
-    /// `Ok(false)`: the form asks.
+    /// Brings the electrical page a multipin terminal's plug, a valve's solenoid or a cylinder sensor is drawn on in
+    /// front (Draw plug went to page 1 without a word), `spec` the form of the action that asks: the page `page` names
+    /// (the folio of a multi-line page, or `new`: a new one); without, the page in front when it is one; else in the
+    /// window the form asks which, the electrical pages and New page… (`target`, its parameter's value and its words,
+    /// stands in it as what is drawn), the next one after the page in front chosen; headless the nearest one (`none`
+    /// without any). `Ok(true)`: that page is in front; `Ok(false)`: the form asks.
     fn electrical_page_for(
         &mut self,
-        solenoid: bool,
+        spec: &'static Spec,
         p: &Map<String, Value>,
-        target: (ew_api::output::Uuid, String),
+        target: (String, String),
         none: Key<'static>,
     ) -> Result<bool, Outcome> {
-        let spec = if solenoid { &DRAW_SOLENOID } else { &DRAW_PLUG };
         let page = text_param(p, "page")?;
         // The form, if open, gives way to what was chosen.
         let _ = self.form_done(spec.action, Outcome::Done);
@@ -621,7 +627,11 @@ impl Area<State> {
         let folio = match page.as_str() {
             "new" => {
                 let folio = self.free_folio("multi_line");
-                let title = strings::text(key!("draw-page-new-title"));
+                let title = strings::text(if spec.action == DRAW_SENSOR.action {
+                    key!("draw-page-new-title-sensors")
+                } else {
+                    key!("draw-page-new-title")
+                });
                 let made = self.dispatch(
                     "page.new",
                     &json!({ "folio": folio, "type": "multi_line", "title": title }),
@@ -652,8 +662,8 @@ impl Area<State> {
                             .collect();
                         f.value = next.map_or_else(|| "new".to_owned(), |(_, folio, _)| folio.clone());
                     } else {
-                        f.options = vec![(target.0.to_string(), target.1.clone())];
-                        f.value = target.0.to_string();
+                        f.options = vec![(target.0.clone(), target.1.clone())];
+                        f.value = target.0.clone();
                     }
                 }
                 self.open_dialog(Dialog::Form(dialog));

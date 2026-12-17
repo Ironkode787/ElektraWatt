@@ -186,6 +186,25 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             |s, _| s.act_discipline_panel(crate::navigators::NavKind::Tubes),
         ),
     ),
+    // Fluid ▸ Lists: the actuator table (doc 11 §3.4), after the tube table's entries.
+    placed(
+        place(
+            Group::FluidLists,
+            5,
+            CommandSize::Small,
+            Some(key!("bar-actuators")),
+        ),
+        "cylinder",
+        act(
+            "fluid.actuators",
+            View,
+            Menu::Fluid,
+            &[],
+            project_open,
+            None,
+            |s, _| s.act_discipline_panel(crate::navigators::NavKind::Actuators),
+        ),
+    ),
     // Fluid ▸ Workspace: the Fluid workspace and the fluid guide, small as PLC's.
     placed(
         place(Group::FluidWorkspace, 1, CommandSize::Small, None),

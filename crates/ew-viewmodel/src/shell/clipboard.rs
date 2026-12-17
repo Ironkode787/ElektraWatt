@@ -72,8 +72,34 @@ impl Frame {
 impl Whole {
     /// What a copy takes of the selection: each entity the page shown draws as itself, a device or a function (a
     /// `select.set` by tag) as its representations on the page shown, anything else as it is; in selection order
-    /// without repeats.
+    /// without repeats. An actuator's symbol takes the marks of its sensors on that page along (doc 11 §3.4 rule 5),
+    /// so Delete, Cut, Copy and Duplicate take them too.
     pub(super) fn copy_targets(&self) -> Vec<EntityRef> {
+        let mut out = self.selected_targets();
+        if let (Some(t), Some(session)) = (self.canvas().map(|c| &c.page().tables), self.project_session()) {
+            let sensors: Vec<(Uuid, Option<Uuid>)> = t
+                .reps
+                .iter()
+                .filter(|r| out.contains(&EntityRef(r.id)))
+                .filter_map(|r| r.device)
+                .filter_map(|d| session.actuator_sensors(d))
+                .flatten()
+                .map(|f| (f.sensor, f.electrical))
+                .collect();
+            for r in &t.reps {
+                let mark = sensors.iter().any(|(s, electrical)| {
+                    r.device == Some(*s) && !electrical.is_some_and(|e| r.functions.contains(&e))
+                });
+                if mark && !out.contains(&EntityRef(r.id)) {
+                    out.push(EntityRef(r.id));
+                }
+            }
+        }
+        out
+    }
+
+    /// The entities of the selection a copy takes, before the marks of its actuators ([`Self::copy_targets`]).
+    fn selected_targets(&self) -> Vec<EntityRef> {
         let tables = self.canvas().map(|c| Arc::clone(&c.page().tables));
         let mut out: Vec<EntityRef> = Vec::new();
         for e in &self.tools.selection.items {

@@ -23,11 +23,15 @@
 //! wherever a person meets it: on its symbol here, on its navigator row ([`Whole::row_fits`], which adds the row's own
 //! Go to, Place here and Properties) and in the palette for the selection's thing ([`Whole::selection_fits`]).
 
-use ew_api::output::{Drawable, NavKind, NavNode, NavRole, PageRow, TableRep, Uuid};
+use ew_api::output::{
+    Drawable, NavKind, NavNode, NavRole, PageRow, SensorConnection, SensorFacts, TableRep, Uuid,
+};
 use serde_json::{Value, json};
 
 use super::{Frame, Outcome};
 use crate::actions::{self, ActionItem};
+use crate::shell::fluid;
+use crate::shell::fluid::sensors::{SensorEntry, sensor_entries};
 use crate::shell::plc;
 use crate::shell::properties;
 use crate::shell::schematic;
@@ -726,6 +730,14 @@ impl Whole {
                 );
             }
         }
+        // Add sensors… after Replace part… on a cylinder, a gripper or a drive (doc 11 §3.4).
+        if session.is_some_and(|s| s.is_actuator(thing.device)) {
+            out.extend(self.aimed(
+                "fluid.add_sensors",
+                json!({ "actuators": [thing.device.to_string()] }),
+                strings::text(key!("action-fluid-add-sensors")).to_owned(),
+            ));
+        }
         // Add part… (doc 07 §5.11): a part added to the device, its own part kept; never on a terminal, a strip or a
         // cable, which take no further function.
         if session.is_some_and(|s| s.takes_added_part(thing.device)) {
@@ -795,6 +807,13 @@ impl Whole {
                     out.extend(self.menu_item("devices.set_location"));
                     self.device_delete_entry(device, &mut out);
                 }
+            }
+            // An actuator's row of the Actuator table (doc 11 §3.4): its sensors' entries, Go to its symbol,
+            // Properties.
+            (NavKind::Actuators, NavRole::Device, Some(device)) => {
+                self.actuator_row_entries(device, &mut out);
+                self.go_to(kind, Some(node), &mut out);
+                out.extend(self.menu_item("props.focus"));
             }
             // A fluid navigator's device: what it offers, its fluid actions among them (doc 11 §7).
             (NavKind::Fluid, NavRole::Device, Some(device)) => {
@@ -1435,6 +1454,95 @@ impl Whole {
                         i
                     }),
             );
+        }
+        // A cylinder sensor's input entries by its way, on its mark, its electrical symbol and its rows (doc 11 §3.4).
+        if let Some(facts) = session.sensor_facts(device) {
+            for e in sensor_entries(&facts) {
+                out.extend(self.sensor_item(e));
+            }
+        }
+    }
+
+    /// The menu entry of a cylinder sensor's entry `e`, greyed with why where it says.
+    fn sensor_item(&self, e: SensorEntry) -> Option<ActionItem> {
+        let item = self.aimed(e.action, e.params, strings::text(e.label).to_owned())?;
+        Some(match e.greyed {
+            Some(why) => ActionItem {
+                enabled: false,
+                reason: Some(why),
+                ..item
+            },
+            None => item,
+        })
+    }
+
+    /// The entries of an actuator's row of the Actuator table, for the actuators selected there (the row's own when it
+    /// is not among them, doc 11 §3.4): Add sensors…; for their sensors not connected, in table order, Plug into inputs
+    /// of each station with free inputs (the driving station first) and Draw on an electrical page…; Unplug for the
+    /// plugged ones.
+    fn actuator_row_entries(&self, device: Uuid, out: &mut Vec<ActionItem>) {
+        let Some(session) = self.project_session() else {
+            return;
+        };
+        let mut actuators = self.lens::<fluid::State>().selected_actuators();
+        if !actuators.contains(&device) {
+            actuators = vec![device];
+        }
+        let label = |k: Key<'static>| strings::text(k).to_owned();
+        let ids: Vec<String> = actuators.iter().map(Uuid::to_string).collect();
+        out.extend(self.aimed(
+            "fluid.add_sensors",
+            json!({ "actuators": ids }),
+            label(key!("action-fluid-add-sensors")),
+        ));
+        let facts: Vec<SensorFacts> = actuators
+            .iter()
+            .flat_map(|a| session.actuator_sensors(*a).unwrap_or_default())
+            .collect();
+        let waiting: Vec<&SensorFacts> = facts
+            .iter()
+            .filter(|f| f.connection == SensorConnection::None)
+            .collect();
+        if let Some(first) = waiting.first() {
+            let sensors: Vec<String> = waiting.iter().map(|f| f.sensor.to_string()).collect();
+            let mut stations: Vec<(Uuid, String, usize)> = Vec::new();
+            for c in session.sensor_inputs(first.sensor) {
+                match stations.iter_mut().find(|s| s.0 == c.station) {
+                    Some(s) => s.2 += 1,
+                    None => stations.push((c.station, c.station_tag, 1)),
+                }
+            }
+            for (station, tag, free) in stations {
+                out.extend(self.aimed(
+                    "fluid.plug_sensor",
+                    json!({ "sensors": sensors, "station": station.to_string() }),
+                    strings::format(key!("sensor-entry-plug-station"), &[&tag, &free.to_string()]),
+                ));
+            }
+            let drawable: Vec<String> = waiting
+                .iter()
+                .filter(|f| f.electrical.is_some() && f.drawn.is_none())
+                .map(|f| f.sensor.to_string())
+                .collect();
+            if !drawable.is_empty() {
+                out.extend(self.aimed(
+                    "fluid.draw_sensor",
+                    json!({ "sensors": drawable }),
+                    label(key!("sensor-entry-draw")),
+                ));
+            }
+        }
+        let plugged: Vec<String> = facts
+            .iter()
+            .filter(|f| matches!(f.connection, SensorConnection::Plugged { .. }))
+            .map(|f| f.sensor.to_string())
+            .collect();
+        if !plugged.is_empty() {
+            out.extend(self.aimed(
+                "fluid.unplug_sensor",
+                json!({ "sensors": plugged }),
+                label(key!("sensor-entry-unplug")),
+            ));
         }
     }
 }

@@ -410,6 +410,44 @@ fn every_form_dialog_focuses_its_first_text_field_or_its_primary() {
     goto(&mut h, "201");
     checked.insert(check_form(&mut h, "fluid.valve_terminal", json!({})));
     dispatch(&mut h, "ui.dismiss", json!({}));
+    // Add sensors… on -201M1 (Enter adds its two), then Draw on an electrical page… of the first and Plug into an
+    // input… of the second, from the Actuator table row's menu.
+    dispatch(&mut h, "navigator.show", json!({"kind": "actuators"}));
+    let actuator_row = |h: &Harness<'_, App>| {
+        h.state()
+            .shell()
+            .nav(NavKind::Actuators)
+            .and_then(|n| n.table())
+            .and_then(|t| t.nodes.iter().find(|n| n.label == "-201M1").cloned())
+            .expect("the row of -201M1")
+    };
+    let m1 = actuator_row(&h).records[0].to_string();
+    checked.insert(check_form(
+        &mut h,
+        "fluid.add_sensors",
+        json!({ "actuators": [m1] }),
+    ));
+    let menu = ew_viewmodel::command_bar::navigator_row_menu(
+        h.state().shell(),
+        NavKind::Actuators,
+        &actuator_row(&h),
+    );
+    let sensors = (menu.iter())
+        .find(|i| i.id == "fluid.draw_sensor")
+        .map(|i| i.params["sensors"].clone())
+        .expect("Draw on an electrical page… of -201M1's sensors");
+    checked.insert(check_form(
+        &mut h,
+        "fluid.draw_sensor",
+        json!({ "sensors": [sensors[0]] }),
+    ));
+    dispatch(&mut h, "tool.select", json!({}));
+    goto(&mut h, "201");
+    checked.insert(check_form(
+        &mut h,
+        "fluid.plug_sensor",
+        json!({ "sensors": [sensors[1]] }),
+    ));
     // Draw the plug… and Draw solenoid 14… from the fluid page: the page they are drawn on is asked, for a
     // multipin terminal and a stand-alone valve placed on a new fluid page, by their menus' entries.
     dispatch(

@@ -2,17 +2,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The fluid report kinds (doc 11 §8.1, §8.2): `tube_list` (FR-FLU-012), `tube_labels` (FR-FLU-013),
-//! `valve_terminal_config` (FR-FLU-015) and `medium_overview` (FR-FLU-016), over the row sources of `ew-derive`
-//! (`tube_rows`, `valve_terminal_rows`, `medium_rows`). The tube cut list is the cut list's Tubes group (`cut_list`).
+//! `valve_terminal_config` (FR-FLU-015), `medium_overview` (FR-FLU-016) and `actuator_list` (FR-FLU-036), over the row
+//! sources of `ew-derive` (`tube_rows`, `valve_terminal_rows`, `medium_rows`, `actuator_rows`). The tube cut list is the cut list's Tubes group (`cut_list`).
 
 use ew_derive::{
-    MediumRows, PageRef, Q, TubeEnd, TubeRow, TubeRows, ValveTerminalRows, VtSlot, line_kind_text,
-    medium_text, part_number, port_role_text, short_tag, tube_spec_text,
+    ActuatorRow, ActuatorRows, MediumRows, PageRef, Q, SensorCell, TubeEnd, TubeRow, TubeRows,
+    ValveTerminalRows, VtSlot, langs, line_kind_text, medium_text, part_number, port_role_text, short_tag,
+    tube_spec_text,
 };
 use ew_ids::Id;
-use ew_mltext::MlText;
+use ew_mltext::{LangTag, MlText};
 use ew_model::EndpointKey;
-use ew_schema::{DeviceState, LibCopy, Medium, Part, ReportBlock, ReportKind, Unit};
+use ew_schema::{DeviceState, LibCopy, Medium, Part, ReportBlock, ReportKind, SensorPosition, Unit};
 
 use super::conn::{ml_cell, put};
 use crate::kind::ReportKindDef;
@@ -360,6 +361,96 @@ impl ReportKindDef for MediumOverview {
             );
             let mut row = Row::data(RowId::entity(r.medium), cells);
             row.sources = vec![r.medium.cast()];
+            set.rows.push(row);
+        }
+        set
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// actuator_list
+
+/// The actuator list (doc 11 §8.2, FR-FLU-036): one row per actuator in `actuator_rows` order (its page, then its tag);
+/// row ID the actuator. Its function text, part, the valves that drive it with their outputs by solenoid, the sensor at
+/// each end and its input in words ("I0.3 (105-C4)", "I4.1 (plugged into -201K1)", "not connected"), the intermediate
+/// sensors with theirs, the tubes at its ports with their size, and where it is drawn ("201-C4"). A position without a
+/// sensor is empty.
+#[derive(Clone, Copy, Debug)]
+pub struct ActuatorList;
+
+/// The intermediate sensors of a row with their inputs ("-201B5 I4.4"), in every language; empty without one.
+fn intermediates(r: &ActuatorRow) -> MlText {
+    let cells: Vec<&SensorCell> = r
+        .sensors
+        .iter()
+        .filter(|s| matches!(s.at, Some(SensorPosition::Intermediate(_))))
+        .collect();
+    if cells.is_empty() {
+        return MlText::default();
+    }
+    let in_lang = |lang: &str| {
+        let tag: LangTag = lang.parse().expect("a language tag");
+        cells
+            .iter()
+            .map(|s| format!("{} {}", s.tag, s.input_text.text_for(&tag).unwrap_or_default()))
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    langs(&in_lang("en-GB"), &in_lang("nl-NL"))
+}
+
+impl ReportKindDef for ActuatorList {
+    fn kind(&self) -> ReportKind {
+        ReportKind::ActuatorList
+    }
+
+    fn group(&self) -> crate::KindGroup {
+        crate::KindGroup::Fluid
+    }
+
+    fn columns(&self) -> Vec<ColumnDef> {
+        vec![
+            ColumnDef::new("tag", CellType::Ident, text!("column-tag")).weighted(8),
+            ColumnDef::new("function", CellType::Text, text!("column-function-text")).weighted(14),
+            ColumnDef::new("part", CellType::Ident, text!("column-part")).weighted(10),
+            ColumnDef::new("valve", CellType::Ident, text!("column-valve")).weighted(9),
+            ColumnDef::new("outputs", CellType::Ident, text!("column-outputs")).weighted(10),
+            ColumnDef::new("retracted", CellType::Ident, text!("column-retracted")).weighted(8),
+            ColumnDef::new("retracted_input", CellType::Text, text!("column-retracted-input")).weighted(12),
+            ColumnDef::new("extended", CellType::Ident, text!("column-extended")).weighted(8),
+            ColumnDef::new("extended_input", CellType::Text, text!("column-extended-input")).weighted(12),
+            ColumnDef::new("intermediate", CellType::Text, text!("column-intermediate")).weighted(12),
+            ColumnDef::new("tubes", CellType::Ident, text!("column-tubes")).weighted(14),
+            ColumnDef::new("page", CellType::Ident, text!("column-page")).weighted(6),
+        ]
+    }
+
+    fn rows(&self, q: &Q, _block: &ReportBlock) -> RowSet {
+        let mut set = RowSet::new(self.columns());
+        for r in q.get::<ActuatorRows>(()).iter() {
+            let c = &set.columns;
+            let mut cells = vec![Cell::Empty; c.len()];
+            put(c, &mut cells, "tag", Cell::ident(&r.tag));
+            put(c, &mut cells, "function", ml_cell(r.function_text.clone()));
+            put(c, &mut cells, "part", Cell::ident(&r.part));
+            put(c, &mut cells, "valve", Cell::ident(&r.valve_text));
+            put(c, &mut cells, "outputs", Cell::ident(&r.outputs));
+            for (at, tag, input) in [
+                (SensorPosition::Retracted, "retracted", "retracted_input"),
+                (SensorPosition::Extended, "extended", "extended_input"),
+            ] {
+                if let Some(s) = r.at(&at) {
+                    put(c, &mut cells, tag, Cell::ident(&s.tag));
+                    put(c, &mut cells, input, ml_cell(s.input_text.clone()));
+                }
+            }
+            put(c, &mut cells, "intermediate", ml_cell(intermediates(r)));
+            put(c, &mut cells, "tubes", Cell::ident(&r.tubes));
+            put(c, &mut cells, "page", Cell::ident(&r.place));
+            let mut row = Row::data(RowId::entity(r.device), cells);
+            row.sources = std::iter::once(r.device.cast())
+                .chain(r.sensors.iter().map(|s| s.sensor.cast()))
+                .collect();
             set.rows.push(row);
         }
         set

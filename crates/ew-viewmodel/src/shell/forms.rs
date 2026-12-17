@@ -743,6 +743,10 @@ impl Whole {
         } else if name == "kind" && self.in_form_of(super::creation::STRUCTURE_NEW.action) {
             self.structure_new_form_refresh();
         }
+        // Add sensors…' line under its part follows its ticks and its part.
+        if self.in_form_of(super::creation::ADD_SENSORS.action) {
+            self.refresh_sensor_adds();
+        }
     }
 }
 

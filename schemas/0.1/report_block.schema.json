@@ -370,6 +370,11 @@
           "type": "string"
         },
         {
+          "const": "actuator_list",
+          "description": "Actuator list: one row per actuator with its valves, outputs and sensors (doc 11 §8.2, FR-FLU-036).",
+          "type": "string"
+        },
+        {
           "const": "labels",
           "description": "Labels: every label of the workshop, in the order the fitter applies them (doc 13 §5.3).",
           "type": "string"

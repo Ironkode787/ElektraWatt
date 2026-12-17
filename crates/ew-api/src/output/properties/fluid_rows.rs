@@ -466,3 +466,204 @@ pub(super) fn fluid_port_rows(q: &Q, device: Id<Device>) -> Vec<Built> {
         })
         .collect()
 }
+
+/// A cylinder's rows of its sensors (doc 11 §3.4, "Properties"): on an actuator **Driven by** (the valves whose tracked
+/// target it is, with their outputs, "-201K1-Q1 · 14 Q0.0 / 12 Q0.1"; "—" without) and a row per position held with
+/// Retracted and Extended always (`sensor[k]`, the topic Sensors): "-201B1 · I0.3 (105-C4)", a link to the sensor, or
+/// "— add…" whose link Add sensors… ticks that position; on a mounted sensor **Mounted on** ("-201M1 · retracted", a link
+/// to the actuator) and **Input** (its input in words, with Plug into an input… while it is not connected, else Go to
+/// where the input or its wiring is drawn).
+pub(super) fn sensor_rows(q: &Q, device: Id<Device>) -> Vec<Built> {
+    use ew_schema::SensorPosition;
+    let mut out = Vec::new();
+    let sep = super::PropRow::BETWEEN_WORDS;
+    let plain = |s: String| crate::Text::bare(crate::TextArg::Plain(s));
+    if ew_derive::is_actuator(q, device) {
+        let rows = q.get::<ew_derive::ActuatorRows>(());
+        let row = rows.iter().find(|r| r.device == device);
+        let driven = row
+            .filter(|r| !r.valve_text.is_empty())
+            .map(|r| match r.outputs.as_str() {
+                "" => r.valve_text.clone(),
+                outputs => format!("{}{sep}{outputs}", r.valve_text),
+            })
+            .unwrap_or_else(|| "—".to_owned());
+        let valves: Vec<Value> = row
+            .map(|r| {
+                r.valves
+                    .iter()
+                    .map(|v| Value::String(v.as_uuid().to_string()))
+                    .collect()
+            })
+            .unwrap_or_default();
+        out.push(derived(DerivedRow {
+            kind: "device",
+            name: "driven_by",
+            label: text!("field-device-derived-driven-by").into(),
+            partner: None,
+            category: Category::Structure,
+            ty: FieldType::Text,
+            value: RowValue::One {
+                json: Value::Array(valves),
+                text: driven,
+            },
+            provenance: Provenance::Derived {
+                via: text!("via-driven-by"),
+            },
+            actions: Vec::new(),
+        }));
+        let mounts = ew_derive::sensors_of(q, device);
+        let mut at: Vec<SensorPosition> = mounts.iter().filter_map(|m| m.at.clone()).collect();
+        for p in [SensorPosition::Retracted, SensorPosition::Extended] {
+            if !at.contains(&p) {
+                at.push(p);
+            }
+        }
+        at.sort_by_key(|p| ew_derive::position_rank(Some(p)));
+        for (k, p) in at.iter().enumerate() {
+            let held = mounts.iter().find(|m| m.at.as_ref() == Some(p));
+            let label: super::RowLabel = ew_derive::text::sensor_position_label(p).into();
+            let position = serde_json::to_value(p).unwrap_or(Value::Null);
+            let (ty, json, words, link) = match held {
+                Some(m) => {
+                    let input = ew_derive::sensor_input(q, m.sensor);
+                    let words = vec![
+                        plain(ew_derive::short_tag(q, m.sensor)),
+                        crate::Text::bare(crate::TextArg::Ml(ew_derive::input_words(
+                            q,
+                            m.sensor,
+                            input.as_ref(),
+                        ))),
+                    ];
+                    let ty = FieldType::Link {
+                        kind: "device".into(),
+                    };
+                    (ty, Value::String(m.sensor.as_uuid().to_string()), words, None)
+                }
+                None => {
+                    let link = super::RowLink {
+                        label: text!("sensor-link-add"),
+                        actions: vec![(
+                            "fluid.add_sensors",
+                            serde_json::json!({
+                                "actuators": [device.as_uuid().to_string()], "at": [position.clone()] }),
+                        )],
+                    };
+                    (
+                        FieldType::Text,
+                        Value::Null,
+                        vec![text!("sensor-row-add")],
+                        Some(link),
+                    )
+                }
+            };
+            let text = words
+                .iter()
+                .map(crate::Text::english)
+                .collect::<Vec<_>>()
+                .join(sep);
+            let mut b = derived(DerivedRow {
+                kind: "device",
+                name: &format!("sensor[{k}]"),
+                label,
+                partner: None,
+                category: Category::Structure,
+                ty,
+                value: RowValue::One { json, text },
+                provenance: Provenance::Derived {
+                    via: text!("via-sensor-mount"),
+                },
+                actions: Vec::new(),
+            });
+            b.row.words = words;
+            b.row.link = link;
+            out.push(b);
+        }
+    }
+    if let Some(m) = ew_derive::mount_of(q, device) {
+        let position = m.at.as_ref().map_or_else(
+            || text!("sensor-position-unknown"),
+            ew_derive::text::sensor_position,
+        );
+        let words = vec![plain(ew_derive::short_tag(q, m.actuator)), position];
+        let mut b = derived(DerivedRow {
+            kind: "device",
+            name: "mounted_on",
+            label: text!("field-device-derived-mounted-on").into(),
+            partner: None,
+            category: Category::Structure,
+            ty: FieldType::Link {
+                kind: "device".into(),
+            },
+            value: RowValue::One {
+                json: Value::String(m.actuator.as_uuid().to_string()),
+                text: words
+                    .iter()
+                    .map(crate::Text::english)
+                    .collect::<Vec<_>>()
+                    .join(sep),
+            },
+            provenance: Provenance::Derived {
+                via: text!("via-sensor-mount"),
+            },
+            actions: Vec::new(),
+        });
+        b.row.words = words;
+        out.push(b);
+        let input = ew_derive::sensor_input(q, device);
+        let words = vec![crate::Text::bare(crate::TextArg::Ml(ew_derive::input_words(
+            q,
+            device,
+            input.as_ref(),
+        )))];
+        let id = device.as_uuid().to_string();
+        // Where its input is drawn: a plugged input's cell or box, a wired sensor's electrical symbol.
+        let place = match &input {
+            Some(i) if i.way == ew_derive::SensorWay::Plugged => {
+                ew_derive::input_rep(q, i.channel).and_then(|r| ew_derive::rep_place_text(q, r))
+            }
+            Some(_) => ew_derive::electrical_function(q, device)
+                .and_then(|f| q.idx().reps_of_function(f).min())
+                .and_then(|r| ew_derive::rep_place_text(q, r)),
+            None => None,
+        };
+        let link = match (&input, place) {
+            (None, _) => Some(super::RowLink {
+                label: text!("sensor-link-plug"),
+                actions: vec![(
+                    "fluid.plug_sensor",
+                    serde_json::json!({ "sensors": [id.clone()] }),
+                )],
+            }),
+            (Some(_), Some(place)) => Some(super::RowLink {
+                label: text!("sensor-link-go", place.clone()),
+                actions: vec![("nav.goto", serde_json::json!({ "text": place }))],
+            }),
+            (Some(_), None) => None,
+        };
+        let mut b = derived(DerivedRow {
+            kind: "device",
+            name: "sensor_input",
+            label: text!("field-device-derived-sensor-input").into(),
+            partner: None,
+            category: Category::Structure,
+            ty: FieldType::Text,
+            value: RowValue::One {
+                json: serde_json::json!({ "sensor": id }),
+                text: words
+                    .iter()
+                    .map(crate::Text::english)
+                    .collect::<Vec<_>>()
+                    .join(sep),
+            },
+            provenance: Provenance::Derived {
+                via: text!("via-sensor-input"),
+            },
+            actions: Vec::new(),
+        });
+        b.row.words = words;
+        b.row.link = link;
+        out.push(b);
+    }
+    out
+}

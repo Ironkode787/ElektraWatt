@@ -11,7 +11,7 @@
 use super::Seg::{self, C, L, M, Q, Z};
 
 /// The number of icons in the table.
-pub const COUNT: usize = 167;
+pub const COUNT: usize = 168;
 
 /// One icon of the table, named by its key in `snake_case` (`ew_` for the project's own glyphs).
 #[allow(non_camel_case_types, missing_docs)]
@@ -61,6 +61,7 @@ pub enum IconId {
     cpu_2,
     crosshair,
     current_location,
+    cylinder,
     database_import,
     device_floppy,
     door,
@@ -233,6 +234,7 @@ impl IconId {
         IconId::cpu_2,
         IconId::crosshair,
         IconId::current_location,
+        IconId::cylinder,
         IconId::database_import,
         IconId::device_floppy,
         IconId::door,
@@ -405,6 +407,7 @@ pub const KEYS: [&str; COUNT] = [
     "cpu-2",
     "crosshair",
     "current-location",
+    "cylinder",
     "database-import",
     "device-floppy",
     "door",
@@ -1265,6 +1268,19 @@ pub(super) static PATHS: [&[Seg]; COUNT] = [
         L(22.0, 12.0),
         M(2.0, 12.0),
         L(4.0, 12.0),
+    ],
+    // cylinder
+    &[
+        M(5.0, 6.0),
+        C(5.0, 7.657, 8.134, 9.0, 12.0, 9.0),
+        C(15.866, 9.0, 19.0, 7.657, 19.0, 6.0),
+        C(19.0, 4.343, 15.866, 3.0, 12.0, 3.0),
+        C(8.134, 3.0, 5.0, 4.343, 5.0, 6.0),
+        M(5.0, 6.0),
+        L(5.0, 18.0),
+        C(5.0, 19.657, 8.134, 21.0, 12.0, 21.0),
+        C(15.866, 21.0, 19.0, 19.657, 19.0, 18.0),
+        L(19.0, 6.0),
     ],
     // database-import
     &[

@@ -677,6 +677,10 @@ pub(crate) trait ParseCx {
     fn library_parts(&self) -> Vec<PartCopyText> {
         Vec::new()
     }
+    /// The copy IDs of the held parts a cylinder sensor is made of (`ew_derive::part_mountable`). Empty by default.
+    fn mountable_parts(&self) -> std::collections::BTreeSet<String> {
+        std::collections::BTreeSet::new()
+    }
     /// The structure nodes of the aspect of a slot named `member` (`location`): (ID, printed code path, aliases).
     fn slot_nodes(&self, member: &str) -> Vec<(String, String, Vec<String>)>;
     /// The date format a date is typed in ([`DateFormat::parse`]); ISO without a project.

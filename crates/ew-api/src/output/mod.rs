@@ -88,6 +88,9 @@ pub use refusal::{
     io_cause, output_refusal, read_cause, rework_refusal, rows_refusal, xlsx_refusal, zip_refusal,
 };
 pub(crate) mod rows;
+// Cylinder sensors as the window offers them (doc 11 §3.4).
+mod sensors;
+pub use sensors::{SensorConnection, SensorFacts, SensorInputChoice};
 // Page digests and the page change status.
 mod revisions;
 // A page's geometry for the router and the layout measures of `ew layout`.

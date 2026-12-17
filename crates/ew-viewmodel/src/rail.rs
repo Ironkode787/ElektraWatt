@@ -171,7 +171,7 @@ pub const LEFT: [(&str, &str, PaneKind); 15] = [
 pub fn nav_icon(kind: NavKind) -> Option<&'static str> {
     let entry = match kind {
         NavKind::PlcGrid => NavKind::Plc,
-        NavKind::Tubes | NavKind::Media => NavKind::Fluid,
+        NavKind::Tubes | NavKind::Media | NavKind::Actuators => NavKind::Fluid,
         k => k,
     };
     LEFT.iter()

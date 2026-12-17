@@ -516,6 +516,10 @@ rule-ew-fl-016 = { $form ->
     .title = Tube without a length
     .hint = Type the length in the Tube table or in the tube's Properties. An estimate from Fluid settings… serves while drawing; a release asks for the typed length.
 
+rule-ew-fl-017 = { $sensor } ({ $position } on { $actuator }) reaches no input: plug it into an input, or draw it on an electrical page and wire it
+    .title = Sensor without an input
+    .hint = Plug the sensor into a free input (its Input row: Plug into an input…), or draw its electrical symbol on an electrical page and wire it to an input.
+
 ## EW-LAYOUT: panel layout (at the project scope until space and surface scope kinds exist)
 
 rule-ew-lay-001 = { $form ->
@@ -1430,6 +1434,7 @@ fix-declare-pelv-bond = Declare 0 V–PE bond (PELV)
 fix-mark-cp-unused = Mark not used
 fix-reset-end = Reset to the rule
 fix-add-end-plate = Add the end plate { $p0 } after { $p1 }
+fix-plug-sensor = Plug into { $p0 } of { $p1 }
 fix-join-mark = Join the pin and the mark
 fix-plc-take-out = Take it out of the rack
 fix-plc-part-use-clear = Take the PLC data from the first part that has them

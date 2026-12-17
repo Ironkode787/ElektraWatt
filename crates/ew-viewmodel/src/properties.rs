@@ -1939,6 +1939,17 @@ pub enum RowMenuItem {
         /// The link's first action.
         action: &'static str,
     },
+    /// A cylinder sensor's entry on an actuator's Sensors row or on a sensor's Input row (doc 11 §3.4): the entry of
+    /// action `action` labelled `label` that the sensor's menus offer (`shell::fluid::sensors::sensor_entries`), or
+    /// Select sensor (`select.set`) and Delete sensor (`fluid.delete_sensor`).
+    Sensor {
+        /// The action.
+        action: &'static str,
+        /// The sensor.
+        sensor: ew_api::output::Uuid,
+        /// Its label.
+        label: Key<'static>,
+    },
 }
 
 /// What an entry of the row's actions menu does, its tooltip, where its label does not say it (Make variable read as the
@@ -1975,6 +1986,7 @@ pub fn menu_label(item: RowMenuItem) -> &'static str {
         RowMenuItem::TakeOutOfBridge => strings::text(key!("action-strip-unbridge")),
         RowMenuItem::RenumberWires => strings::text(key!("action-wires-renumber")),
         RowMenuItem::Link { action } => crate::actions::find(action).map_or(action, |a| a.label()),
+        RowMenuItem::Sensor { label, .. } => strings::text(label),
     }
 }
 

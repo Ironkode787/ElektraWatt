@@ -1059,6 +1059,10 @@ impl Session {
             {
                 continue;
             }
+            // The part of an actuator's sensors is a cell of the Actuator table only.
+            if kind == Kind::Device && spec.path == crate::output::fields::SENSOR_PART {
+                continue;
+            }
             scx.emit(spec, &spec.path, 0, &mut built);
         }
         scx.emit_unlisted("", &listed, Category::Extra, 0, &mut built);

@@ -1234,6 +1234,11 @@ impl Area<State> {
                 RowMenuItem::TakeOutOfBridge => self.dispatch("strip.unbridge", &Value::Null),
                 RowMenuItem::RenumberWires => self.dispatch("wires.renumber", &Value::Null),
                 RowMenuItem::Link { .. } => self.follow_row_link(&row),
+                RowMenuItem::Sensor {
+                    action,
+                    sensor,
+                    label,
+                } => self.run_sensor_entry(action, sensor, label),
                 RowMenuItem::NextFreeAddress => {
                     let port = self
                         .props_find(&row)

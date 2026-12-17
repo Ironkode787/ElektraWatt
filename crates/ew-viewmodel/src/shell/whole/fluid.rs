@@ -7,8 +7,8 @@
 use ew_api::output::Uuid;
 
 use super::Whole;
-use crate::shell::Outcome;
 use crate::shell::fluid;
+use crate::shell::{FormDialog, Outcome};
 use crate::tools::CellFill;
 
 impl Whole {
@@ -35,5 +35,13 @@ impl Whole {
     /// fluid's `fill_cell`.
     pub(in crate::shell) fn fill_cell(&mut self, fill: CellFill, part: Uuid) -> Outcome {
         self.lens_mut::<fluid::State>().fill_cell(fill, part)
+    }
+    /// fluid's `refresh_sensor_adds`.
+    pub(in crate::shell) fn refresh_sensor_adds(&mut self) {
+        self.lens_mut::<fluid::State>().refresh_sensor_adds();
+    }
+    /// fluid's `sensor_adds_note`.
+    pub(in crate::shell) fn sensor_adds_note(&self, form: &FormDialog) -> Option<String> {
+        self.lens::<fluid::State>().sensor_adds_note(form)
     }
 }

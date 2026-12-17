@@ -177,6 +177,10 @@ const PATHS: &[(&str, Path)] = &[
         "ew.iso.cylinder-rodless@qet10",
         Path::Part("EW-GEN-CYL-5", 0, FLUID),
     ),
+    (
+        "ew.iso.cylinder-sensor@qet10",
+        Path::Part("EW-GEN-CYS-1", 0, FLUID),
+    ),
     ("ew.iso.distributor@qet10", Path::Part("EW-GEN-DIS-1", 0, FLUID)),
     ("ew.iso.exhaust@qet10", Path::Part("EW-GEN-EXH-1", 0, FLUID)),
     (

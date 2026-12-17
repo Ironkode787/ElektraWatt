@@ -117,6 +117,16 @@ pub(super) fn valve_terminal_selected(m: &Whole) -> Result<(), Text> {
         .map_err(Into::into)
 }
 
+/// The project can be written and a cylinder, a gripper or a drive is selected (the Fluid tab's Add sensors…), else
+/// why not in words.
+pub(super) fn actuator_selected(m: &Whole) -> Result<(), Text> {
+    writable(m)?;
+    if m.lens::<fluid::State>().selected_actuators().is_empty() {
+        return Err(key!("reason-sensor-select-actuator").into());
+    }
+    Ok(())
+}
+
 /// The project can be written and the cursor of a station's view stands on a module or a valve (the PLC tab's
 /// Replace, Remove and Move), else why not in words.
 pub(super) fn station_module(m: &Whole) -> Result<(), Text> {

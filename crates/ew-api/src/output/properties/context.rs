@@ -248,6 +248,13 @@ impl ParseCx for SheetCx<'_> {
         self.library.clone()
     }
 
+    fn mountable_parts(&self) -> std::collections::BTreeSet<String> {
+        (self.q.parts().iter())
+            .filter(|(_, p)| ew_derive::part_mountable(self.q, &p.item))
+            .map(|(id, _)| id.as_uuid().hyphenated().to_string())
+            .collect()
+    }
+
     fn slot_nodes(&self, member: &str) -> Vec<(String, String, Vec<String>)> {
         let Some(aspect) = aspect_of_member(member) else {
             return Vec::new();

@@ -67,7 +67,7 @@ use cables::cables_table;
 use columns::columns_of;
 use connections::connections_table;
 use devices::devices_table;
-use fluid::{fluid_table, media_table, tubes_table};
+use fluid::{actuators_table, fluid_table, media_table, tubes_table};
 pub(crate) use function_kind::{
     fndef_name, function_kind_or_key, function_kind_printed, function_kind_short, function_kind_text,
     function_kind_words, kind_text, part_function_text,
@@ -110,6 +110,9 @@ pub enum NavKind {
     Tubes,
     /// The medium table: one row per medium (doc 11 §7), in the bottom dock of the Fluid workspace.
     Media,
+    /// The actuator table: one row per actuator with its valves and sensors (doc 11 §3.4), in the bottom dock of the
+    /// Fluid workspace.
+    Actuators,
     /// Potentials (part 2).
     Potentials,
     /// Interruption points (part 2).
@@ -132,7 +135,7 @@ pub enum NavKind {
 
 impl NavKind {
     /// The kinds in menu order.
-    pub const ALL: [NavKind; 20] = [
+    pub const ALL: [NavKind; 21] = [
         NavKind::Pages,
         NavKind::Devices,
         NavKind::Connections,
@@ -144,6 +147,7 @@ impl NavKind {
         NavKind::Fluid,
         NavKind::Tubes,
         NavKind::Media,
+        NavKind::Actuators,
         NavKind::Potentials,
         NavKind::Ips,
         NavKind::Structure,
@@ -169,6 +173,7 @@ impl NavKind {
             NavKind::Fluid => "fluid",
             NavKind::Tubes => "tubes",
             NavKind::Media => "media",
+            NavKind::Actuators => "actuators",
             NavKind::Potentials => "potentials",
             NavKind::Ips => "ips",
             NavKind::Structure => "structure",
@@ -196,10 +201,13 @@ impl NavKind {
         }
     }
 
-    /// Whether the navigator is a table of the bottom dock that opens in table mode (the PLC grid, the tube and medium
-    /// tables).
+    /// Whether the navigator is a table of the bottom dock that opens in table mode (the PLC grid, the tube, medium and
+    /// actuator tables).
     pub fn bottom_table(self) -> bool {
-        matches!(self, NavKind::PlcGrid | NavKind::Tubes | NavKind::Media)
+        matches!(
+            self,
+            NavKind::PlcGrid | NavKind::Tubes | NavKind::Media | NavKind::Actuators
+        )
     }
 }
 
@@ -734,6 +742,7 @@ impl Session {
             NavKind::Fluid => fluid_table(&q, &mut b),
             NavKind::Tubes => tubes_table(&q, &mut b),
             NavKind::Media => media_table(&q, &mut b),
+            NavKind::Actuators => actuators_table(&q, &mut b),
             NavKind::Potentials => potentials_table(&q, &mut b),
             NavKind::Ips => ips_table(&q, &mut b),
             NavKind::Structure => structure_table(&q, &mut b, false),
@@ -1298,6 +1307,7 @@ mod tests {
                 ("connection", "tube_part"),
                 ("connection", "fitting_a"),
                 ("connection", "fitting_b"),
+                ("device", "sensor_part"),
             ]
             .contains(&(kind, path));
             // A channel's safety data is a structure: its cell says to edit it in the property grid.

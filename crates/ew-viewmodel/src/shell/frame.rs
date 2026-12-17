@@ -359,6 +359,32 @@ impl Frame {
             .map_err(|_| failed(key!("error-bad-param"), &[name]))
     }
 
+    /// The records named by parameter `name`: a list of what [`Self::record_param`] takes, or one text of them joined by
+    /// commas (a form's field).
+    pub(super) fn records_param(&self, p: &Map<String, Value>, name: &str) -> Result<Vec<Uuid>, Outcome> {
+        let bad = || failed(key!("error-bad-param"), &[name]);
+        let items: Vec<String> = match p.get(name) {
+            None | Some(Value::Null) => return Err(failed(key!("error-missing-param"), &[name])),
+            Some(Value::Array(items)) => items
+                .iter()
+                .map(|v| v.as_str().map(str::to_owned))
+                .collect::<Option<_>>()
+                .ok_or_else(bad)?,
+            Some(Value::String(s)) => s.split(',').map(str::to_owned).collect(),
+            Some(_) => return Err(bad()),
+        };
+        items
+            .iter()
+            .filter(|t| !t.trim().is_empty())
+            .map(|t| {
+                self.record_param(
+                    &Map::from_iter([(name.to_owned(), Value::String(t.clone()))]),
+                    name,
+                )
+            })
+            .collect()
+    }
+
     /// Today's date as the window passed it, parsed; `None` headless.
     pub(super) fn today_date(&self) -> Option<ew_api::catalog::Date> {
         self.today.as_deref().and_then(|t| t.parse().ok())

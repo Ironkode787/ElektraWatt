@@ -54,7 +54,7 @@ const CORE_COLOUR: [(&str, &str); 1] = [("colour", key!("column-colour"))];
 
 /// The editable columns of table mode: (navigator, column key, route kind, route path).
 /// Every other column is read-only.
-pub(super) const EDITABLE_COLUMNS: [(NavKind, &str, &str, &str); 39] = [
+pub(super) const EDITABLE_COLUMNS: [(NavKind, &str, &str, &str); 41] = [
     (NavKind::Pages, "title", "page", "title"),
     (NavKind::Pages, "type", "page", "kind"),
     (NavKind::Devices, "function_text", "device", "function_text"),
@@ -109,6 +109,9 @@ pub(super) const EDITABLE_COLUMNS: [(NavKind, &str, &str, &str); 39] = [
     // Its Fitting cells: the fitting of the row's end, on the line whose end it is (`table_edit::tube_end_cell`).
     (NavKind::Tubes, "fitting_a", "connection", "fitting_a"),
     (NavKind::Tubes, "fitting_b", "connection", "fitting_b"),
+    // The Actuator table's function text and the part of the row's sensors (doc 11 §3.4).
+    (NavKind::Actuators, "function", "device", "function_text"),
+    (NavKind::Actuators, "sensor_part", "device", "sensor_part"),
     (NavKind::Structure, "designation", "structure_node", "code"),
     (
         NavKind::Structure,
@@ -234,6 +237,13 @@ fn plain_columns_of(kind: NavKind) -> Vec<NavColumn<Text>> {
         // The fluid navigator's table mode lists its tubes (`NavKind::source`).
         NavKind::Fluid | NavKind::Tubes => kind_columns(&ReportKind::TubeList, &[]),
         NavKind::Media => kind_columns(&ReportKind::MediumOverview, &[]),
+        // The actuator list's columns with Sensor part before the last, Page (doc 11 §3.4).
+        NavKind::Actuators => {
+            let mut c = kind_columns(&ReportKind::ActuatorList, &[]);
+            let at = c.len().saturating_sub(1);
+            c.insert(at, keyed("sensor_part", key!("column-sensor-part"), false));
+            c
+        }
         NavKind::Potentials => kind_columns(&ReportKind::PotentialOverview, &CORE_COLOUR),
         NavKind::Ips => own(&[
             ("name", key!("choice-name")),

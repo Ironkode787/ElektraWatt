@@ -518,6 +518,10 @@ rule-ew-fl-016 = { $form ->
     .title = Slang zonder lengte
     .hint = Typ de lengte in de slangentabel of in de eigenschappen van de slang. Een schatting uit Instellingen fluïdtechniek… dient tijdens het tekenen; een vrijgave vraagt om de getypte lengte.
 
+rule-ew-fl-017 = { $sensor } ({ $position } op { $actuator }) bereikt geen ingang: steek hem in een ingang, of teken hem op een elektrische pagina en sluit hem met draden aan
+    .title = Sensor zonder ingang
+    .hint = Steek de sensor in een vrije ingang (zijn rij Ingang: In een ingang steken…), of teken zijn elektrische symbool op een elektrische pagina en sluit het met draden op een ingang aan.
+
 rule-ew-lay-001 = { $form ->
         [part] { $device } met zijn artikel { $part } is niet geplaatst in de layout van { $location }; plaats het in de paneellayout
        *[device] { $device } is niet geplaatst in de layout van { $location }; plaats het op een rail of op de montageplaat
@@ -1410,6 +1414,7 @@ fix-declare-pelv-bond = 0 V–PE-verbinding (PELV) vastleggen
 fix-mark-cp-unused = Markeren als niet gebruikt
 fix-reset-end = Terugzetten op de regel
 fix-add-end-plate = Eindplaat { $p0 } toevoegen na { $p1 }
+fix-plug-sensor = In { $p0 } van { $p1 } steken
 fix-join-mark = Pen en markering verbinden
 fix-plc-take-out = Uit het rek halen
 fix-plc-part-use-clear = De PLC-gegevens nemen van het eerste artikel dat ze heeft

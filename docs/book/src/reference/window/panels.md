@@ -181,6 +181,16 @@ The project's media, one row per medium, with the ports that feed it, its pressu
 its default tube. With a row selected, **Highlight** (`Ctrl+Shift+H`) marks the medium's zones on the page in a
 colour and a hatch pattern; **Check ▸ Clear highlights** removes them.
 
+### Actuator table
+
+The project's cylinders, grippers and drives, one row per actuator, in the bottom dock of the
+[Fluid workspace](../../how-to/fluid-workspace.md): its tag, function text, part, the valve that drives it and that
+valve's outputs, then each sensor with its input (retracted, extended, the intermediate ones), the sensor part and its
+page. Type a function text into **Function**, or a mountable part into **Sensor part** to give the row's sensors that
+part. The menu on selected rows holds **Add sensors…**, **Plug into inputs of** a station with free inputs (the sensors
+not yet connected, in table order, previewed as one step), **Draw on an electrical page…** (one sensor after another on
+the pointer) and **Unplug**.
+
 ### Potentials
 
 The potentials with their definitions and members. See

@@ -414,6 +414,16 @@ impl Command for AssignPart {
                 text!("refusal-assign-part-missing", self.part.to_string()),
             ));
         }
+        // A mounted cylinder sensor's own part is replaced only by a mountable one (doc 11 §3.4 rule 2).
+        let own_replaced = self.mode != AssignModeParam::Append && self.added.is_none();
+        if own_replaced
+            && self
+                .devices
+                .iter()
+                .any(|d| crate::commands::sensor::is_mounted(tx, *d))
+        {
+            crate::commands::sensor::check_mountable(tx, self.part)?;
+        }
         if let Some(key) = &self.variant {
             let copy = tx.require::<LibCopy<Part>>(self.part)?;
             if copy.item.variant(key.as_str()).is_none() {

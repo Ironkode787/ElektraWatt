@@ -110,6 +110,8 @@ pub const SETTABLE: &[(KindName, &[&str])] = &[
             "accessory_choices",
             // A cable's chosen gland (doc 12 §3.9).
             "gland",
+            // The part of the sensors mounted on an actuator, the Actuator table's cell (doc 11 §3.4).
+            "sensor_part",
             "state",
             "structure",
             "structure.functional_assignment",
@@ -577,6 +579,9 @@ impl SetFields {
         value: &Value,
     ) -> Result<(), CmdError> {
         match self.kind {
+            KindName::Device if path == "sensor_part" => {
+                crate::commands::sensor::set_sensor_part(tx, t.cast(), value)?;
+            }
             KindName::Device => {
                 set_one::<Device>(tx, t, path, value)?;
                 if path == "structure" || path.starts_with("structure.") {

@@ -594,6 +594,97 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             ),
         )),
     ),
+    // Cylinder sensors (doc 11 §3.4). Add sensors… on the Fluid tab (of the selected actuators, greyed in words while
+    // none is selected), the cylinder's menu, its Properties' Sensors rows and the Actuator table, which name them.
+    with_params(
+        "actuators?:list(ref), at?:json, retracted?:bool, extended?:bool, intermediate?:bool, part?:text",
+        placed(
+            place(
+                Group::FluidPlace,
+                4,
+                CommandSize::Small,
+                Some(key!("bar-add-sensors")),
+            ),
+            "magnet",
+            enabled_when_named(
+                &["actuators"],
+                |m, _| writable(m),
+                act(
+                    "fluid.add_sensors",
+                    Command,
+                    Menu::Fluid,
+                    &[],
+                    actuator_selected,
+                    None,
+                    |s, p| s.lens_mut::<fluid::State>().act_fluid_add_sensors(p),
+                ),
+            ),
+        ),
+    ),
+    // A sensor's Draw on an electrical page… and Wire instead…: its electrical symbol on the pointer, several one
+    // after another.
+    with_params(
+        "sensors:list(ref), page?:text",
+        hidden(with_icon(
+            "bolt",
+            act(
+                "fluid.draw_sensor",
+                Command,
+                Menu::Fluid,
+                &[],
+                writable,
+                None,
+                |s, p| s.lens_mut::<fluid::State>().act_fluid_draw_sensor(p),
+            ),
+        )),
+    ),
+    // A sensor's Plug into an input…, Plug in instead… and the Actuator table's Plug into inputs of a station.
+    with_params(
+        "sensors:list(ref), input?:text, station?:ref",
+        hidden(with_icon(
+            "plug",
+            act(
+                "fluid.plug_sensor",
+                Command,
+                Menu::Fluid,
+                &[],
+                writable,
+                None,
+                |s, p| s.lens_mut::<fluid::State>().act_fluid_plug_sensor(p),
+            ),
+        )),
+    ),
+    with_params(
+        "sensors:list(ref)",
+        hidden(with_icon(
+            "plug-connected",
+            act(
+                "fluid.unplug_sensor",
+                Command,
+                Menu::Fluid,
+                &[],
+                writable,
+                None,
+                |s, p| s.lens_mut::<fluid::State>().act_fluid_unplug_sensor(p),
+            ),
+        )),
+    ),
+    // Delete sensor on an actuator's Sensors row.
+    with_params(
+        "sensors:list(ref)",
+        hidden(with_icon(
+            "trash",
+            act(
+                "fluid.delete_sensor",
+                Command,
+                Menu::Fluid,
+                &[],
+                writable,
+                None,
+                |s, p| s.lens_mut::<fluid::State>().act_fluid_delete_sensor(p),
+            ),
+        )),
+    ),
     // A multipin valve terminal's Draw the plug on an electrical page…: from any page, its menu, its Properties
     // row and the Fluid tab (of the selected terminal, greyed in words while none is selected).
     with_params(
