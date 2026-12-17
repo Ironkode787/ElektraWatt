@@ -1,4 +1,4 @@
-{"$k":"device","id":"019b76da-a93a-7000-8000-00000000013a","tag":{"letter":"A","counter":1,"scheme":"child"},"parent":"019b76da-a939-7000-8000-000000000139","position":1,"parts":[{"part":{"copy":"f97db2ba-5945-5c40-86f6-b34ba8f3b14f"},"qty":"1"}],"plc_module":{"start":{"input":{"manual":{"area":"i","byte":0}}}}}
+{"$k":"device","id":"019b76da-a93a-7000-8000-00000000013a","tag":{"letter":"A","counter":1,"scheme":"child"},"parent":"019b76da-a939-7000-8000-000000000139","position":1,"parts":[{"part":{"copy":"f97db2ba-5945-5c40-86f6-b34ba8f3b14f"},"qty":"1"}],"plc_module":{}}
 {"$k":"function","id":"019b76da-a93e-7000-8000-00000000013e","device":"019b76da-a93a-7000-8000-00000000013a","def":"3d012b01-31ef-5047-a43d-2b74f9049911","kind":"black_box","template_entry":0}
 {"$k":"channel","id":"7183cb94-f1a3-50a0-9015-eaa18add102c","module":"019b76da-a93a-7000-8000-00000000013a","number":0,"kind":"di","binding":{"cp":["019b76da-a93e-7000-8000-00000000013e",0]}}
 {"$k":"channel","id":"1e6eb7cd-f926-5c1a-96dd-c1db6e67fb7e","module":"019b76da-a93a-7000-8000-00000000013a","number":3,"kind":"di","binding":{"cp":["019b76da-a93e-7000-8000-00000000013e",3]}}
