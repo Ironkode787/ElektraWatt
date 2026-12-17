@@ -450,7 +450,9 @@ for a tube part chosen). Its choices are the fields of the **tool options card**
 Interruption point's and Draw rail's are ([16a](16a-layout.md) §5.5): **Line kind** (Working, Pilot, Exhaust, Drain,
 Flexible; "Soort leiding") and **Tube** ("Slang"), the list of [11](11-concepts-rules.md) §2.4 rule 2, its field
 showing the choice ("6/4 mm PU · EW-GEN-TUB-6", "Default · 6/4 mm PU", "No size"). A choice is `tool.fluid_line
-{line_kind?, tube?, make_default?}` (`tube` a part number, `default` or `none`), remembered for the window. The HUD
+{line_kind?, tube?, make_default?}` (`tube` a tube part's copy ID, as the list and Use it now name it so that another
+maker's tube of the same number is never taken; a part number from a script; `default` or `none`), remembered for the
+window. The HUD
 holds the tool's prompt alone: its Line kind button and the words "Working line · tube 6/4 mm" before the prompt go,
 with the action `fluid.tube_kind` and the toast that a project without a default tube was told. The first tube of a
 project without a size opens the card's list by itself ([11](11-concepts-rules.md) §2.4 rule 3).

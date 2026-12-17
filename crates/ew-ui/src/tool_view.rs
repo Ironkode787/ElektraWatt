@@ -277,7 +277,7 @@ pub(crate) fn tube_fields(
                     ui.label(crate::components::group_label(&t, strings::text(heading)));
                     ui.end_row();
                     for e in entries {
-                        pick(ui, card.chosen == e.number, &e.words, &e.number, &e.library);
+                        pick(ui, card.chosen == e.part, &e.words, &e.part, &e.library);
                     }
                 }
             });

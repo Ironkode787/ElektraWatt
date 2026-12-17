@@ -509,15 +509,11 @@ impl Area<State> {
                 |(_, c)| {
                     use ew_api::part_fields::{Pieces, PneuKind, pneumatic_kind};
                     let tube = pneumatic_kind(&c.item, &Pieces::default()) == Some(PneuKind::Tube);
-                    (
-                        c.id.as_uuid().to_string(),
-                        c.item.part_number.as_str().to_owned(),
-                        tube,
-                    )
+                    (c.id.as_uuid().to_string(), tube)
                 },
             )
         });
-        let Some((copy, number, tube)) = found else {
+        let Some((copy, tube)) = found else {
             return failed(key!("error-part-unknown"), &[&part]);
         };
         if self.parts_place.is_some() {
@@ -530,8 +526,9 @@ impl Area<State> {
         if here != Outcome::Done {
             return here;
         }
+        // Either way by its copy's ID, never its number alone.
         if tube {
-            self.dispatch("tool.fluid_line", &json!({ "tube": number }))
+            self.dispatch("tool.fluid_line", &json!({ "tube": copy }))
         } else {
             self.dispatch("place.pick", &json!({ "part": copy }))
         }

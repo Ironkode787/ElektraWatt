@@ -33,7 +33,7 @@ pub struct TubeCard {
     pub line_kind: &'static str,
     /// The Tube field's words: "6/4 mm PU · EW-GEN-TUB-6", "Default · 6/4 mm PU", "No size".
     pub tube: String,
-    /// The value of the tube chosen: `default`, `none` or a part number.
+    /// The value of the tube chosen: `default`, `none` or a part's copy ID.
     pub chosen: String,
     /// The list's Default entry, where the project or a medium names a default tube.
     pub default: Option<String>,
@@ -48,7 +48,9 @@ pub struct TubeCard {
 /// One tube part of the Tube tool's list.
 #[derive(Clone, PartialEq, Debug)]
 pub struct TubeEntry {
-    /// Its part number: the value of `tool.fluid_line`'s `tube`.
+    /// Its copy ID: the value of `tool.fluid_line`'s `tube`, so that another maker's tube of its number is not taken.
+    pub part: String,
+    /// Its part number.
     pub number: String,
     /// Its size, material and number ("4/2.5 mm PU · EW-GEN-TUB-4").
     pub words: String,
@@ -157,12 +159,13 @@ impl Area<State> {
         let (tube, chosen) = match self.tube_choice(&offers) {
             TubeChoice::Part(p) => {
                 let o = offers.iter().find(|o| o.part == p)?;
-                (self.offer_words(o), o.number.clone())
+                (self.offer_words(o), o.part.to_string())
             }
             TubeChoice::Default => (default.clone().unwrap_or_default(), "default".to_owned()),
             TubeChoice::NoSize => (strings::text(key!("tube-no-size")).to_owned(), "none".to_owned()),
         };
         let entry = |o: &TubeOffer| TubeEntry {
+            part: o.part.to_string(),
             number: o.number.clone(),
             words: self.offer_words(o),
             library: o.library.as_ref().map(strings::render).unwrap_or_default(),
@@ -184,7 +187,8 @@ impl Area<State> {
 
     /// `tool.fluid_line {line_kind?, tube?, make_default?}` (Fluid ▸ Tube, and the Tube tool's card, doc 11 §7): the
     /// Wire tool drawing fluid lines of the line kind and the tube chosen last in this window. `line_kind` is a word of
-    /// `strings::LINE_KINDS`; `tube` a tube part's number, `default` or `none`; with `make_default` a part picked is
+    /// `strings::LINE_KINDS`; `tube` a tube part's copy ID (as its list and Use it now name it, so that another maker's
+    /// tube of the same number is never taken), else its number, `default` or `none`; with `make_default` a part picked is
     /// also the project's default tube (`project.settings.set` of `fluid`, one undo step, rule 3) and the tool draws
     /// with Default. A choice made while the tool runs holds from the next tube on.
     pub(crate) fn act_tool_fluid_line(&mut self, p: &Map<String, Value>) -> Outcome {
@@ -206,8 +210,11 @@ impl Area<State> {
             "" => {}
             "default" => self.tools.tube = Some(TubeChoice::Default),
             "none" => self.tools.tube = Some(TubeChoice::NoSize),
-            number => {
-                let Some(offer) = offers.iter().find(|o| o.number.eq_ignore_ascii_case(number)) else {
+            named => {
+                let by_id = offers.iter().find(|o| o.part.to_string() == named);
+                let Some(offer) =
+                    by_id.or_else(|| offers.iter().find(|o| o.number.eq_ignore_ascii_case(named)))
+                else {
                     return failed(key!("error-bad-param"), &["tube"]);
                 };
                 if p.get("make_default").and_then(Value::as_bool) == Some(true) {

@@ -150,3 +150,40 @@ fn a_valve_for_a_terminal_is_not_offered_use_it_now() {
     let toast = s.toast().cloned().expect("the Save's toast");
     assert!(!toast.actions().contains(&"use_now"), "{:?}", toast.actions());
 }
+
+/// Rule 12 and doc 11 §2.4 rule 2: the Tube tool is armed with a tube by its ID, never by its number alone. Two makers'
+/// tubes of one number, 4 and 10 mm: Use it now on the second's Save arms the tool with the 10 mm tube, and each entry
+/// of the tool's list picked arms it with that entry's tube. Before, both went by the number and took the first.
+#[test]
+fn the_tube_tool_takes_the_tube_named_not_another_of_its_number() {
+    let tmp = Tmp::new("pneumatic-tube-maker");
+    let mut s = project(&tmp);
+    let save = |s: &mut ShellModel, maker: &str, od: &str| {
+        done(s, "parts.new", json!({"start": "tube"}));
+        field(s, "manufacturer", maker);
+        field(s, "part_number", "TU-SAME");
+        field(s, "sections.fluid.tube.od", od);
+        done(s, "parts.save", json!({}));
+        s.toast().cloned().expect("the Save's toast")
+    };
+    let _ = save(&mut s, "Example", "4");
+    done(&mut s, "parts.back", json!({}));
+    let toast = save(&mut s, "Other", "10");
+    done(
+        &mut s,
+        "notifications.run",
+        json!({"entry": toast.serial, "action": "use_now"}),
+    );
+    let card = s.tube_card().expect("the Tube tool runs");
+    assert_eq!(card.tube, "10 mm \u{b7} TU-SAME", "the tube saved");
+    let same: Vec<_> = (card.held.iter())
+        .filter(|e| e.number == "TU-SAME")
+        .cloned()
+        .collect();
+    assert_eq!(same.len(), 2, "both makers' tubes listed: {:?}", card.held);
+    for e in same {
+        done(&mut s, "tool.fluid_line", json!({"tube": e.part}));
+        let card = s.tube_card().expect("the Tube tool runs");
+        assert_eq!((&card.tube, &card.chosen), (&e.words, &e.part));
+    }
+}
