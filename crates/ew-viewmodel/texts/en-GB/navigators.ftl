@@ -74,6 +74,7 @@ empty-nav-bus = No bus ports yet
 empty-nav-fluid = No tubes yet
 empty-nav-tubes = No tubes yet
 empty-nav-media = No media yet
+empty-nav-air = No cylinders, grippers or drives yet
 empty-nav-actuators = No cylinders, grippers or drives yet
 empty-nav-potentials = No potentials yet
 empty-nav-ips = No interruption points yet
@@ -246,6 +247,11 @@ nav-title-bus = Bus
 nav-title-fluid = Fluid
 nav-title-tubes = Tube table
 nav-title-media = Medium table
+nav-title-air = Air consumption
+# A header of the Air consumption tab, which keeps the report's order (doc 11 §5.7).
+table-air-order = In the order of the report
+# The line under the Air consumption tab's grid: the first of the report's notes, every note in its tooltip.
+air-notes = Notes ({ $p0 }): { $p1 }
 nav-title-actuators = Actuator table
 nav-title-potentials = Potentials
 nav-title-ips = Interruption points

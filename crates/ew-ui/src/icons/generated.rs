@@ -11,7 +11,7 @@
 use super::Seg::{self, C, L, M, Q, Z};
 
 /// The number of icons in the table.
-pub const COUNT: usize = 168;
+pub const COUNT: usize = 169;
 
 /// One icon of the table, named by its key in `snake_case` (`ew_` for the project's own glyphs).
 #[allow(non_camel_case_types, missing_docs)]
@@ -105,6 +105,7 @@ pub enum IconId {
     folder,
     folder_plus,
     frame,
+    gauge,
     git_commit,
     grid_dots,
     hash,
@@ -278,6 +279,7 @@ impl IconId {
         IconId::folder,
         IconId::folder_plus,
         IconId::frame,
+        IconId::gauge,
         IconId::git_commit,
         IconId::grid_dots,
         IconId::hash,
@@ -451,6 +453,7 @@ pub const KEYS: [&str; COUNT] = [
     "folder",
     "folder-plus",
     "frame",
+    "gauge",
     "git-commit",
     "grid-dots",
     "hash",
@@ -2021,6 +2024,23 @@ pub(super) static PATHS: [&[Seg]; COUNT] = [
         L(7.0, 20.0),
         M(17.0, 4.0),
         L(17.0, 20.0),
+    ],
+    // gauge
+    &[
+        M(3.0, 12.0),
+        C(3.0, 16.971, 7.029, 21.0, 12.0, 21.0),
+        C(16.971, 21.0, 21.0, 16.971, 21.0, 12.0),
+        C(21.0, 7.029, 16.971, 3.0, 12.0, 3.0),
+        C(7.029, 3.0, 3.0, 7.029, 3.0, 12.0),
+        M(11.0, 12.0),
+        C(11.0, 12.552, 11.448, 13.0, 12.0, 13.0),
+        C(12.552, 13.0, 13.0, 12.552, 13.0, 12.0),
+        C(13.0, 11.448, 12.552, 11.0, 12.0, 11.0),
+        C(11.448, 11.0, 11.0, 11.448, 11.0, 12.0),
+        M(13.41, 10.59),
+        L(16.0, 8.0),
+        M(7.0, 12.0),
+        C(7.0, 9.239, 9.239, 7.0, 12.0, 7.0),
     ],
     // git-commit
     &[

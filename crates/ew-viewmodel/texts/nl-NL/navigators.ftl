@@ -70,6 +70,7 @@ empty-nav-bus = Nog geen buspoorten
 empty-nav-fluid = Nog geen slangen
 empty-nav-tubes = Nog geen slangen
 empty-nav-media = Nog geen media
+empty-nav-air = Nog geen cilinders, grijpers of aandrijvingen
 empty-nav-actuators = Nog geen cilinders, grijpers of aandrijvingen
 empty-nav-potentials = Nog geen potentialen
 empty-nav-ips = Nog geen onderbrekingspunten
@@ -236,6 +237,11 @@ nav-title-bus = Bus
 nav-title-fluid = Fluïdum
 nav-title-tubes = Slangentabel
 nav-title-media = Mediumtabel
+nav-title-air = Luchtverbruik
+# A header of the Air consumption tab, which keeps the report's order (doc 11 §5.7).
+table-air-order = In de volgorde van het rapport
+# The line under the Air consumption tab's grid: the first of the report's notes, every note in its tooltip.
+air-notes = Opmerkingen ({ $p0 }): { $p1 }
 nav-title-actuators = Actuatorentabel
 nav-title-potentials = Potentialen
 nav-title-ips = Onderbrekings­punten

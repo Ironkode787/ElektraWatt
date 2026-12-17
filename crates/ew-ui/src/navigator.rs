@@ -408,6 +408,10 @@ impl NavigatorPane {
         }
         // The table card of this navigator's gesture.
         table_card(ui, shell, self.kind, events);
+        // Under the Air consumption's grid, the first of its notes, all of them in its tooltip (doc 11 §5.7).
+        if self.kind == NavKind::Air {
+            air_notes(ui, shell);
+        }
         let visible = self.visible_rows(shell);
         let cursor = shell.nav_cursor(self.kind);
         if self.kind == NavKind::Messages {
@@ -939,6 +943,7 @@ pub(crate) fn empty_texts(kind: NavKind) -> (crate::icons::IconId, &'static str,
         NavKind::Bus => (key!("empty-nav-bus"), key!("empty-nav-text")),
         NavKind::Tubes => (key!("empty-nav-tubes"), key!("empty-nav-text")),
         NavKind::Media => (key!("empty-nav-media"), key!("empty-nav-text")),
+        NavKind::Air => (key!("empty-nav-air"), key!("empty-nav-text")),
         NavKind::Actuators => (key!("empty-nav-actuators"), key!("empty-nav-text")),
         NavKind::Fluid => (key!("empty-nav-fluid"), key!("empty-nav-text")),
         NavKind::Potentials => (key!("empty-nav-potentials"), key!("empty-nav-text")),
@@ -1604,6 +1609,47 @@ fn gland_note(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
                     events.push(Event::Action(cure.action, cure.params));
                 }
             });
+        });
+}
+
+/// The Air consumption's notes under its grid (doc 11 §5.7): the information icon and the first note in `type.small`
+/// `color.text.secondary`, cut at the pane, every note in its tooltip.
+fn air_notes(ui: &mut Ui, shell: &ShellModel) {
+    let notes = shell.air_notes();
+    let Some(first) = notes.first() else {
+        return;
+    };
+    let t = crate::components::tokens(ui);
+    let line = strings::format(key!("air-notes"), &[&notes.len().to_string(), first]);
+    let frame =
+        egui::Frame::new().inner_margin(egui::Margin::symmetric(crate::theme::margin_px(t.space_4), 0));
+    egui::Panel::bottom(ui.scope_id().with("air-notes"))
+        .resizable(false)
+        .exact_size(t.size_row)
+        .frame(frame)
+        .show(ui, |ui| {
+            let rect = ui.max_rect();
+            let icon = egui::Rect::from_min_size(
+                egui::pos2(rect.left(), rect.center().y - t.icon_sm / 2.0),
+                egui::vec2(t.icon_sm, t.icon_sm),
+            );
+            crate::icons::paint(
+                ui.painter(),
+                crate::icons::IconId::info_circle,
+                icon,
+                t.text_secondary.color32(),
+                t.icon_stroke,
+            );
+            let text = egui::Rect::from_min_max(egui::pos2(icon.right() + t.space_2, rect.top()), rect.max);
+            crate::components::paint_text(
+                ui,
+                text,
+                &line,
+                crate::theme::font(&t.type_small),
+                t.text_secondary,
+            );
+            ui.interact(rect, ui.scope_id().with("air-notes-tip"), Sense::hover())
+                .tip(notes.join("\n").as_str());
         });
 }
 

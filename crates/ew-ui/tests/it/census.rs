@@ -140,6 +140,7 @@ pub(crate) fn open_navigator(h: &mut Harness<'_, App>, kind: NavKind) {
         | NavKind::Fluid
         | NavKind::Tubes
         | NavKind::Media
+        | NavKind::Air
         | NavKind::Actuators
         | NavKind::Potentials
         | NavKind::Ips

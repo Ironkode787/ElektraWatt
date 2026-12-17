@@ -172,6 +172,14 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             |s, _| s.act_discipline_panel(crate::navigators::NavKind::Media),
         ),
     ),
+    // Fluid ▸ Media: the air consumption after the medium table (doc 11 §5.7).
+    placed(
+        place(Group::Media, 4, CommandSize::Small, None),
+        "gauge",
+        act("fluid.air", View, Menu::Fluid, &[], project_open, None, |s, _| {
+            s.act_discipline_panel(crate::navigators::NavKind::Air)
+        }),
+    ),
     // Fluid ▸ Lists: the tube table (Generate overview… is declared in `automation`; the Fluid panel is on the rail).
     placed(
         place(Group::FluidLists, 1, CommandSize::Large, None),

@@ -161,7 +161,8 @@ The fluid side of the project, on the rail as **Fluid**: **Valve terminals**, ea
 and their valves, then **Fluid devices** (cylinders, grippers and the other devices a tube ends at), each device
 with its tubes (`→` and the port at the tube's other end), then **Media**, each with the number of tubes its zones
 hold. Selecting a tube selects it on the page; in table mode the panel lists the tubes with the tube table's columns.
-Beside the filter stand **Fluid settings…** (the default tube, numbering, cut allowance and estimated lengths) and
+Beside the filter stand **Fluid settings…** (the default tube, numbering, cut allowance, leakage allowance, the load
+share warned above and estimated lengths) and
 **New medium…**.
 
 ### Tube table
@@ -177,19 +178,36 @@ after a preview.
 
 ### Medium table
 
-The project's media, one row per medium, with the ports that feed it, its pressure, quality, the devices it reaches and
-its default tube. With a row selected, **Highlight** (`Ctrl+Shift+H`) marks the medium's zones on the page in a
-colour and a hatch pattern; **Check ▸ Clear highlights** removes them.
+The project's media, one row per medium, with the ports that feed it, its pressure, quality, the devices it reaches,
+its default tube and **Consumption Nl/min**, the air its supply's cylinders take. With a row selected, **Highlight**
+(`Ctrl+Shift+H`) marks the medium's zones on the page in a colour and a hatch pattern; **Check ▸ Clear highlights**
+removes them.
+
+### Air consumption
+
+The air each supply gives, in the bottom dock of the [Fluid workspace](../../how-to/fluid-workspace.md) and on the
+Fluid tab: per supply its row (the medium, its pressure, its total and the port it comes from), its cylinders with
+their part, pressure, cycles per minute and air, the **Leakage** row (the allowance of Fluid settings…; `Enter` opens
+it) and its service units with the air each passes and its share of the unit's nominal flow, in the warning colour
+above 100 %. **All supplies** sums two supplies or more; **No medium** lists the cylinders no medium reaches. A
+cylinder its part gives no sizes for is listed, not counted: **Edit part…** in its Note opens Parts at the size it
+lacks. The rows keep the order of the report; nothing is typed here. Under the grid stands the first of the notes,
+all of them in its tooltip. **Output ▸ Report…** prints it as the report **Air consumption**.
 
 ### Actuator table
 
 The project's cylinders, grippers and drives, one row per actuator, in the bottom dock of the
-[Fluid workspace](../../how-to/fluid-workspace.md): its tag, function text, part, the valve that drives it and that
-valve's outputs, then each sensor with its input (retracted, extended, the intermediate ones), the sensor part and its
-page. Type a function text into **Function**, or a mountable part into **Sensor part** to give the row's sensors that
-part. The menu on selected rows holds **Add sensors…**, **Plug into inputs of** a station with free inputs (the sensors
-not yet connected, in table order, previewed as one step), **Draw on an electrical page…** (one sensor after another on
-the pointer) and **Unplug**.
+[Fluid workspace](../../how-to/fluid-workspace.md): its tag, function text, part, the valve that drives it, then each
+sensor with its input (retracted, extended), the sensor part, and its duty and air: **Cycles/min**, **Load N** and
+**Speed mm/s** typed, **Force adv. N**, **Load share**, **Air/min Nl/min** and **Valve flow l/min** computed.
+**Columns** adds the valve's outputs, the intermediate sensors, Pressure, Force retr., Air/cycle, Flow needed and the
+page. Type a function text into **Function**, a mountable part into **Sensor part** to give the row's sensors that
+part, and a number into the duty's cells (with its unit, `400 N`, if you like; **Fill down** and paste work on marked
+rows). A load share above the project's share stands in the warning colour with a triangle, a valve flow below the need
+with an information icon. A cylinder whose part gives no piston diameter reads **— Edit part…**, which opens Parts at
+that size; one without a part **— Choose part…**. The menu on selected rows holds **Add sensors…**, **Plug into
+inputs of** a station with free inputs (the sensors not yet connected, in table order, previewed as one step), **Draw
+on an electrical page…** (one sensor after another on the pointer) and **Unplug**.
 
 ### Potentials
 

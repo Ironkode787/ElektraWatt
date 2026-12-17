@@ -28,6 +28,10 @@ impl Whole {
     pub fn tube_card(&self) -> Option<fluid::TubeCard> {
         self.lens::<fluid::State>().tube_card()
     }
+    /// fluid's `air_notes`.
+    pub fn air_notes(&self) -> Vec<String> {
+        self.lens::<fluid::State>().air_notes()
+    }
     /// fluid's `fitting_cell_offers`.
     pub fn fitting_cell_offers(&self) -> Vec<(String, String)> {
         self.lens::<fluid::State>().fitting_cell_offers()

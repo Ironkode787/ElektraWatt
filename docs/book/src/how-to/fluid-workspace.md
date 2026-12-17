@@ -149,4 +149,22 @@ station on PROFIBUS DP", "Valve terminal · multipin, wired"):
    **Apply** sets them all in one step.
 5. To print the tube list, choose **Output ▸ Report block…** and the report **Tube list**.
 
-The panels are described in the [panel reference](../reference/window/panels.md): Fluid, Tube table and Medium table.
+## Air and force
+
+A cylinder's force and air come from its part's sizes (piston diameter, rod diameter, stroke) and the pressure of the
+medium that reaches its ports, so give the air supply its medium first (see [The medium](#the-medium)).
+
+1. Choose **Actuator table** on the Fluid tab. Each cylinder reads its pressure, its force advancing, and the air of
+   one cycle, its tubes' air included. A part made in **Parts** reads them as soon as its **Cylinder** group gives
+   its sizes; a part without them reads **— Edit part…**, which opens Parts at the size it lacks.
+2. Type the **Cycles/min**, the **Load N** it moves and its **Speed mm/s**, or type them in the cylinder's
+   Properties, group **Duty**. **Air/min** follows; a load above 70 % of the force stands in the warning colour, and
+   a valve whose nominal flow is below what the speed needs has an information icon.
+3. Choose **Air consumption** on the Fluid tab: per supply its cylinders, the leakage allowance and each service unit
+   with the air it passes, in the warning colour above its nominal flow. The checks EW-FL-018 to EW-FL-020 say the
+   same in Messages.
+4. **Fluid settings** sets the **Leakage allowance** (10 % while empty) and **Warn above load share** (70 %).
+5. To print it, choose **Output ▸ Report block…** and the report **Air consumption**.
+
+The panels are described in the [panel reference](../reference/window/panels.md): Fluid, Tube table, Medium table, Air
+consumption and Actuator table.

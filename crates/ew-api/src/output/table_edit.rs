@@ -366,7 +366,15 @@ pub fn cell_reason_key(table: &NavTable, node: &NavNode, column: usize) -> Optio
             .then_some(key!("table-reason-end-shared"));
     }
     if c.derived {
-        return Some(key!("table-reason-derived"));
+        // An actuator's figure it cannot give says why (doc 11 §5.7 "The window").
+        let why = (table.kind == NavKind::Actuators && node.cells.get(column).is_some_and(|t| t == "—"))
+            .then(|| {
+                crate::output::navigators::AIR_WHY
+                    .iter()
+                    .find(|(badge, _)| node.badges.iter().any(|b| b == badge))
+            })
+            .flatten();
+        return Some(why.map_or(key!("table-reason-derived"), |(_, k)| *k));
     }
     if table.kind == NavKind::Pages && node.badges.iter().any(|b| b == "generated") {
         return Some(key!("table-reason-generated"));
@@ -857,6 +865,7 @@ pub fn rows_word_key(kind: NavKind, n: usize) -> &'static str {
         NavKind::Bus => (key!("table-row-bus"), key!("table-rows-bus")),
         NavKind::Fluid | NavKind::Tubes => (key!("table-row-tubes"), key!("table-rows-tubes")),
         NavKind::Media => (key!("table-row-media"), key!("table-rows-media")),
+        NavKind::Air => (key!("table-row-air"), key!("table-rows-air")),
         NavKind::Actuators => (key!("table-row-actuators"), key!("table-rows-actuators")),
         NavKind::Potentials => (key!("table-row-potentials"), key!("table-rows-potentials")),
         NavKind::Ips => (key!("table-row-ips"), key!("table-rows-ips")),

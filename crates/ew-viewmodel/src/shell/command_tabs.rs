@@ -7,7 +7,7 @@
 //! - **The workspace switch** (`plc.workspace`, `fluid.workspace`): loads the discipline's workspace, or Schematic
 //!   when it is the active one.
 //! - **The guide** (`plc.guide`, `fluid.guide`): the discipline's how-to guide (`help.documentation {topic}`).
-//! - **A panel** (`plc.grid`, `bus.panel`, `fluid.tubes`, `fluid.media`): shows the
+//! - **A panel** (`plc.grid`, `bus.panel`, `fluid.tubes`, `fluid.media`, `fluid.air`): shows the
 //!   navigator, or hides it when it is shown (`navigator.show {kind, on}`); one docked behind another tab comes to the
 //!   front, and the status bar says so.
 //! - **A page** (`bus.page_new`, `fluid.page_new`): New page… with the page type chosen.

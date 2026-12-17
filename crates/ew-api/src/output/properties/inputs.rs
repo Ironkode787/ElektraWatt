@@ -70,6 +70,17 @@ impl Session {
                 text.trim()
             )));
         }
+        // An actuator's duty typed in its unit, which may follow the number ("400 N"; doc 11 §5.7 rules 16 and 17).
+        if kind == "device"
+            && let Some(member) = row_path.strip_prefix("duty.")
+        {
+            return ew_commands::commands::duty_value(member, &serde_json::Value::String(text.to_owned()))
+                .map(|v| ParsedInput {
+                    value: v.map_or(Value::Null, |v| Value::String(v.to_string())),
+                    notes: Vec::new(),
+                })
+                .map_err(InputError::Invalid);
+        }
         // A bus port's address typed as its row shows it.
         if (kind, row_path) == ("function", "bus_port.address")
             && let Some(parsed) = bus_address_input(text)

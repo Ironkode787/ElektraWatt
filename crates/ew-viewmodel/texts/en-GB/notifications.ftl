@@ -420,6 +420,12 @@ toast-medium-new = Added the medium { $p0 }.
 toast-line-medium = The tube carries { $p0 } now.
 toast-fluid-settings = The default tube is { $p0 } now: every tube without one of its own takes it.
 toast-fluid-settings-no-size = The project has no default tube size now: each tube takes its medium's or its own.
+toast-leakage = Leakage allowance { $p0 } %: every supply's total counts it.
+toast-load-warning = Load share warned above { $p1 } %: { $p0 ->
+        [0] no cylinder is above it
+        [one] 1 cylinder is above it
+       *[other] { $p0 } cylinders are above it
+    }.
 
 # A channel the bind unbound (FR-PLC-005), appended to the bind's toast.
 toast-bind-displaced = ; { $p0 } was bound there and is now unbound

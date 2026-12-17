@@ -816,6 +816,12 @@ pub(crate) fn fill_cap(t: &Tokens, pane: f32, others: f32) -> f32 {
     (pane - others).max(t.size_table_column)
 }
 
+/// Whether a row heads a group of the Air consumption tab: a supply's row, All supplies and No medium (doc 11 §5.7), in
+/// SemiBold on the sunken surface.
+fn heading_row(kind: NavKind, node: &ew_viewmodel::navigators::NavNode) -> bool {
+    kind == NavKind::Air && node.badges.iter().any(|b| b == "supply" || b == "heading")
+}
+
 /// The SemiBold cut of `type.small` (a header label, doc 16a §6.21).
 fn small_strong(t: &Tokens) -> FontId {
     theme::font(&TypeToken {
@@ -1152,12 +1158,16 @@ impl TableDelegate for Delegate<'_> {
             None => name,
         };
         response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &name));
+        // The Air consumption keeps the report's order: a header click does not sort (doc 11 §5.7).
+        let ordered = self.kind == NavKind::Air;
         let response = if column.derived {
             response.tip(strings::text(key!("table-derived")))
+        } else if ordered {
+            response.tip(strings::text(key!("table-air-order")))
         } else {
             response
         };
-        if response.clicked() {
+        if response.clicked() && !ordered {
             let descending = matches!(sorted, Some((_, false)));
             self.events.push(Event::Action(
                 "navigator.sort",
@@ -1176,6 +1186,10 @@ impl TableDelegate for Delegate<'_> {
         // Doc 16a §6.21: a marked row in `color.accent.subtle`, the hovered row in `color.state.hover`, one 1-px
         // `color.border.subtle` line under each row; no zebra.
         let key = &self.table.nodes[row.node as usize].key;
+        // The Air consumption's supply and total rows stand on the sunken surface (doc 11 §5.7).
+        if heading_row(self.kind, &self.table.nodes[row.node as usize]) {
+            painter.rect_filled(rect, theme::SQUARE, t.surface_sunken.color32());
+        }
         if self.marked.contains(key) {
             painter.rect_filled(rect, theme::SQUARE, t.accent_subtle.color32());
         }
@@ -1255,6 +1269,22 @@ impl TableDelegate for Delegate<'_> {
         }
         let is_cursor = self.cursor == Some((at, cell.col_nr));
         let on_cursor_row = self.cursor.is_some_and(|(r, _)| r == at);
+        // An actuator's load share above the project's share and a unit's share above its nominal flow in the warning
+        // colour with the triangle, a valve flow below the need with the information icon (doc 11 §5.7).
+        let has = |badge: &str| node.badges.iter().any(|b| b == badge);
+        let mark = match column.key.as_str() {
+            "load_share" if has("load_above") => Some((IconId::alert_triangle, t.warning_icon, t.warning)),
+            "note" if has("over") => Some((IconId::alert_triangle, t.warning_icon, t.warning)),
+            "valve_flow" if has("flow_short") => Some((IconId::info_circle, t.info, t.text_primary)),
+            _ => None,
+        };
+        let mark_room = mark.map_or(0.0, |_| t.icon_sm + t.space_2);
+        // The Air consumption's supply and total rows in SemiBold.
+        let font = if heading_row(self.kind, node) {
+            small_strong(&t)
+        } else {
+            theme::font(&t.type_small)
+        };
         let rect = cell_rect(
             ui,
             &t,
@@ -1262,7 +1292,7 @@ impl TableDelegate for Delegate<'_> {
             &column.key,
             || cap,
             share,
-            || crate::components::text_width(ui, &text, theme::font(&t.type_small)),
+            || crate::components::text_width(ui, &text, font.clone()) + mark_room,
         );
         // An unplaced terminal row is a drag source onto a canvas (its terminal device; the drop arms
         // Place with the terminal's main function).
@@ -1325,7 +1355,9 @@ impl TableDelegate for Delegate<'_> {
         let link = cell.col_nr == 0 || node.links.iter().any(|(k, _)| *k == column.key);
         // A tube's length that is an estimate reads in the derived cells' colour (doc 11 §7).
         let estimate = column.key == "length" && node.badges.iter().any(|b| b == "estimate");
-        let colour = if link {
+        let colour = if let Some((_, _, colour)) = mark {
+            colour
+        } else if link {
             t.accent
         } else if column.derived || accessory || estimate {
             t.text_secondary
@@ -1333,6 +1365,14 @@ impl TableDelegate for Delegate<'_> {
             t.text_primary
         };
         let mut content = rect.shrink2(vec2(t.space_4, 0.0));
+        if let Some((id, icon_colour, _)) = mark {
+            let at = Rect::from_min_size(
+                pos2(content.left(), content.center().y - t.icon_sm / 2.0),
+                vec2(t.icon_sm, t.icon_sm),
+            );
+            icons::paint(ui.painter(), id, at, icon_colour.color32(), t.icon_stroke);
+            content.min.x = at.right() + t.space_2;
+        }
         if manual {
             let icon = Rect::from_min_size(
                 pos2(content.right() - t.icon_sm, content.center().y - t.icon_sm / 2.0),
@@ -1347,10 +1387,9 @@ impl TableDelegate for Delegate<'_> {
             );
             content.max.x -= t.icon_sm + t.space_2;
         }
-        crate::components::paint_text(ui, content, &text, theme::font(&t.type_small), colour);
+        crate::components::paint_text(ui, content, &text, font.clone(), colour);
         // A cell cut with an ellipsis shows its whole text in its tooltip (a read-only cell's reason first).
-        let elided =
-            crate::components::text_width(ui, &text, theme::font(&t.type_small)) > content.width() + 0.5;
+        let elided = crate::components::text_width(ui, &text, font) > content.width() + 0.5;
         if elided && !ui.is_sizing_pass() && !capped(self.kind, &column.key) {
             self.cut.push((column.key.clone(), text.clone()));
         }

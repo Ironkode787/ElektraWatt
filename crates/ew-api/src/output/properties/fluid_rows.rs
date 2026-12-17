@@ -494,6 +494,199 @@ pub(super) fn fluid_port_rows(q: &Q, device: Id<Device>) -> Vec<Built> {
         .collect()
 }
 
+/// An actuator's derived rows of its Duty group (doc 11 §5.7 "The window"), after its typed Cycles per minute, Load and
+/// Speed: **Pressure** ("6 bar · Compressed air"), **Force advancing**, **Force retracting**, **Load share** (its chip
+/// "above 70 %" above the project's share), **Air per cycle** ("1.482 Nl · tubes 0.447"), **Air per minute** and, with
+/// a speed, **Flow needed** ("167 Nl/min · valve 400 l/min"), each `air_rows()`'s. An actuator not sized, without a
+/// part or that no medium reaches has one row, `derived.air.why`, that says so, with Edit part… or Choose part….
+pub(super) fn duty_rows(q: &Q, device: Id<Device>) -> Vec<Built> {
+    use ew_derive::NotCounted;
+    let air = q.get::<ew_derive::AirRows>(());
+    let Some(a) = air.actuators.get(&device) else {
+        return Vec::new();
+    };
+    let via = || Provenance::Derived {
+        via: text!("via-air-rows"),
+    };
+    let row = |name: &str, label: crate::Text, words: Vec<crate::Text>, provenance: Provenance| {
+        let mut b = derived(DerivedRow {
+            kind: "device",
+            name,
+            label: label.into(),
+            partner: None,
+            category: Category::Structure,
+            ty: FieldType::Text,
+            value: RowValue::One {
+                json: Value::Null,
+                text: words
+                    .iter()
+                    .map(crate::Text::english)
+                    .collect::<Vec<_>>()
+                    .join(super::PropRow::BETWEEN_WORDS),
+            },
+            provenance,
+            actions: Vec::new(),
+        });
+        b.row.words = words;
+        b
+    };
+    let tag = ew_derive::short_tag(q, device);
+    let part_number = || {
+        a.part
+            .and_then(|p| q.parts().get(p))
+            .map(|p| p.item.part_number.as_str().to_owned())
+            .unwrap_or_default()
+    };
+    let why = match &a.not_counted {
+        Some(NotCounted::NoMedium) => Some((text!("air-why-no-medium", tag), None)),
+        Some(NotCounted::NoPart) => Some((
+            text!("air-why-no-part", tag),
+            Some(super::RowLink {
+                label: text!("air-link-choose-part"),
+                actions: vec![("part.choose", serde_json::json!({}))],
+            }),
+        )),
+        Some(NotCounted::NotSized(fields)) => Some((
+            text!(
+                "air-why-not-sized",
+                part_number(),
+                ew_derive::part_fields::fields_arg(fields)
+            ),
+            a.part.map(|p| super::RowLink {
+                label: text!("air-link-edit-part"),
+                actions: vec![(
+                    "parts.open",
+                    serde_json::json!({
+                        "part": format!("id:{}", p.as_uuid()),
+                        "field": fields.first().copied().unwrap_or_default(),
+                    }),
+                )],
+            }),
+        )),
+        _ => None,
+    };
+    if let Some((words, link)) = why {
+        let mut b = row(
+            "air.why",
+            text!("field-device-derived-air-why"),
+            vec![words],
+            via(),
+        );
+        b.row.link = link;
+        return vec![b];
+    }
+    let plain = |d: ew_units::Dec3| crate::TextArg::Plain(d.to_string());
+    let mut out = Vec::new();
+    if let Some((low, high)) = a.pressure() {
+        let name =
+            a.a.or(a.b)
+                .and_then(|p| {
+                    q.table::<ew_schema::Medium>()
+                        .get(p.medium)
+                        .map(|m| m.name.clone())
+                })
+                .unwrap_or_default();
+        let words = if low == high {
+            text!("air-row-pressure", plain(high), crate::TextArg::Ml(name))
+        } else {
+            text!(
+                "air-row-pressure-range",
+                plain(low),
+                plain(high),
+                crate::TextArg::Ml(name)
+            )
+        };
+        out.push(row(
+            "air.pressure",
+            text!("field-device-derived-air-pressure"),
+            vec![words],
+            via(),
+        ));
+    }
+    let force = |f: Option<i64>| {
+        f.map_or_else(
+            || text!("air-row-none"),
+            |f| text!("air-row-force", plain(ew_derive::newtons(f))),
+        )
+    };
+    out.push(row(
+        "air.force_adv",
+        text!("field-device-derived-air-force-adv"),
+        vec![force(a.force_adv)],
+        via(),
+    ));
+    out.push(row(
+        "air.force_retr",
+        text!("field-device-derived-air-force-retr"),
+        vec![force(a.force_retr)],
+        via(),
+    ));
+    if let Some(share) = a.load_share() {
+        let provenance = if a.above(air.load_warning) {
+            Provenance::Derived {
+                via: text!("via-air-above", plain(air.load_warning)),
+            }
+        } else {
+            via()
+        };
+        out.push(row(
+            "air.load_share",
+            text!("field-device-derived-air-load-share"),
+            vec![text!("air-row-share", plain(share))],
+            provenance,
+        ));
+    }
+    // After "≈" where a tube's length is an estimate.
+    if let (Some(cycle), Some(tubes)) = (a.per_cycle, a.tubes) {
+        let (cycle, tubes) = (
+            plain(ew_derive::litres(cycle, 3)),
+            plain(ew_derive::litres(tubes, 3)),
+        );
+        let words = if a.approx {
+            text!("air-row-cycle-approx", cycle, tubes)
+        } else {
+            text!("air-row-cycle", cycle, tubes)
+        };
+        out.push(row(
+            "air.cycle",
+            text!("field-device-derived-air-cycle"),
+            vec![words],
+            via(),
+        ));
+    }
+    let minute = a.per_minute.map_or_else(
+        || text!("air-row-none"),
+        |n| {
+            let n = plain(ew_derive::litres(n, 1));
+            if a.approx {
+                text!("air-row-minute-approx", n)
+            } else {
+                text!("air-row-minute", n)
+            }
+        },
+    );
+    out.push(row(
+        "air.minute",
+        text!("field-device-derived-air-minute"),
+        vec![minute],
+        via(),
+    ));
+    if let Some(need) = a.flow_needed {
+        let need = plain(ew_derive::litres(need, 0));
+        let words = match a.valves.iter().filter_map(|v| v.qn).min() {
+            Some(qn) => text!("air-row-flow", need, plain(qn)),
+            None => text!("air-row-flow-no-valve", need),
+        };
+        out.push(row(
+            "air.flow",
+            text!("field-device-derived-air-flow"),
+            vec![words],
+            via(),
+        ));
+    }
+    out
+}
+
 /// A cylinder's rows of its sensors (doc 11 §3.4, "Properties"): on an actuator **Driven by** (the valves whose tracked
 /// target it is, with their outputs, "-201K1-Q1 · 14 Q0.0 / 12 Q0.1"; "—" without) and a row per position held with
 /// Retracted and Extended always (`sensor[k]`, the topic Sensors): "-201B1 · I0.3 (105-C4)", a link to the sensor, or

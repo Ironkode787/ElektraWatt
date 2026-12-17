@@ -271,6 +271,7 @@ pub static DEVICE: Face = Face {
         Topic::open("network_port", key!("props-topic-network-port")),
         Topic::open("bus_symbol", key!("category-bus_symbol")),
         Topic::open("sensors", key!("props-topic-sensors")),
+        Topic::open("duty", key!("props-topic-duty")),
         Topic::closed("parts", key!("props-topic-parts")),
         Topic::closed("connection_points", key!("category-connection_points")),
         Topic::closed("technical", key!("props-topic-technical")),
@@ -324,6 +325,13 @@ pub static DEVICE: Face = Face {
         Line::topic("bus_symbol", At::Category(Category::BusSymbol)),
         // An actuator's sensors, a row per position.
         Line::topic("sensors", At::Row("device/derived.sensor")),
+        // An actuator's duty typed and its air and force (doc 11 §5.7); closed, its cycles, load share and air per
+        // minute.
+        Line::summary("duty", At::Only("device/duty.cycles")),
+        Line::summary("duty", At::Only("device/derived.air.load_share")),
+        Line::summary("duty", At::Only("device/derived.air.minute")),
+        Line::topic("duty", At::Row("device/duty")),
+        Line::topic("duty", At::Row("device/derived.air")),
         // The part uses below the Part row, an added part's under its own, and a strip's accessories.
         Line::summary("parts", At::Row("device/parts[].part")),
         Line::topic("parts", At::Row("device/parts")),

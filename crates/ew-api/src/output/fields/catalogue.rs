@@ -476,6 +476,8 @@ fn typed_reader_of(kind: &str, path: &str, below: bool) -> bool {
         ("page", "grid", true),
         // A page's section is typed as a choice's words: the front matter, or a section ("4 – Control").
         ("page", "folio.section", true),
+        // An actuator's duty: each member typed in its unit ("400 N"), the first one typed making the group.
+        ("device", "duty", false),
     ];
     FIELDS
         .iter()

@@ -415,7 +415,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         ),
     ),
     with_params(
-        "tube?:text, line_tags?:text, cut_allowance?:text, estimates?:json",
+        "tube?:text, line_tags?:text, cut_allowance?:text, leakage?:text, load_warning?:text, estimates?:json",
         placed(
             place(Group::Media, 2, CommandSize::Small, None),
             "settings-2",

@@ -392,7 +392,8 @@ static PROCESS_TAG_SCHEME: Spec = Spec {
 };
 
 /// Project ▸ and Fluid ▸ Fluid settings… (doc 11 §7): the default tube (a tube part), the numbering of the tubes, the
-/// cut allowance per end; its table the estimated lengths.
+/// cut allowance per end, the leakage allowance and the load share warned above (§5.7); its table the estimated
+/// lengths.
 pub(in crate::shell) static FLUID_SETTINGS: Spec = Spec {
     action: "fluid.settings",
     title_key: key!("fluid-settings-title"),
@@ -405,6 +406,8 @@ pub(in crate::shell) static FLUID_SETTINGS: Spec = Spec {
             default: "none",
         },
         field("cut_allowance", key!("form-cut-allowance")),
+        field("leakage", key!("form-leakage")),
+        field("load_warning", key!("form-load-warning")),
     ],
 };
 

@@ -55,6 +55,7 @@ props-header-many = { $p0 } { $p1 }
 props-section-network-port = Network port { $p0 }
 # The topics of the Properties faces (doc 16 §6.1): each one line, open or closed; closed, it shows its values.
 props-topic-sensors = Sensors
+props-topic-duty = Duty
 props-topic-network-port = Network port
 props-topic-parts = Part uses
 props-topic-technical = Technical data

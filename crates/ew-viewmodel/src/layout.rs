@@ -38,6 +38,7 @@ pub fn nav_title_key(kind: NavKind) -> Key<'static> {
         NavKind::Fluid => key!("nav-title-fluid"),
         NavKind::Tubes => key!("nav-title-tubes"),
         NavKind::Media => key!("nav-title-media"),
+        NavKind::Air => key!("nav-title-air"),
         NavKind::Actuators => key!("nav-title-actuators"),
         NavKind::Potentials => key!("nav-title-potentials"),
         NavKind::Ips => key!("nav-title-ips"),
@@ -93,13 +94,14 @@ impl PaneKind {
     /// The panes of the bottom dock: they share one tab group below the page view (the
     /// Messages navigator is one of them, the Preview tab, the history panel and the
     /// glossary pane).
-    pub const BOTTOM: [PaneKind; 10] = [
+    pub const BOTTOM: [PaneKind; 11] = [
         PaneKind::Find,
         PaneKind::Jobs,
         PaneKind::Navigator(NavKind::Messages),
         PaneKind::Navigator(NavKind::PlcGrid),
         PaneKind::Navigator(NavKind::Tubes),
         PaneKind::Navigator(NavKind::Media),
+        PaneKind::Navigator(NavKind::Air),
         PaneKind::Navigator(NavKind::Actuators),
         PaneKind::Preview,
         PaneKind::History,
@@ -282,14 +284,15 @@ impl Layout {
     }
 
     /// The Fluid workspace (doc 16 §2.6, doc 11 §7): the Schematic layout with the fluid navigator shown in the left
-    /// column's navigator group and the tube table, the medium table and the actuator table as tabs of the bottom
-    /// dock.
+    /// column's navigator group and the tube table, the medium table, the air consumption and the actuator table as
+    /// tabs of the bottom dock.
     pub fn fluid() -> Layout {
         Layout::schematic()
             .with_navigator(PaneKind::Navigator(NavKind::Fluid))
             .showing(PaneKind::Navigator(NavKind::Fluid))
             .with_bottom(PaneKind::Navigator(NavKind::Tubes))
             .with_bottom(PaneKind::Navigator(NavKind::Media))
+            .with_bottom(PaneKind::Navigator(NavKind::Air))
             .with_bottom(PaneKind::Navigator(NavKind::Actuators))
             .showing(PaneKind::Navigator(NavKind::Tubes))
     }

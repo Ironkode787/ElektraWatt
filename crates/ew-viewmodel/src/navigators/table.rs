@@ -237,6 +237,12 @@ pub struct Chooser {
 /// - Tubes: the columns a person works in (doc 11 §7): the ends, the medium, the tube part and its size, the length with
 ///   its source, the fittings and the location change, all on screen at 1920 × 1080 (the ends' roles, Line, Material,
 ///   Colour and Page in the chooser).
+/// - Air consumption: what a person reads of each consumer (doc 11 §5.7): its part, pressure, cycles, air and the
+///   nominal flow with the note (Function, Cylinder, Cylinder Nl and Tubes Nl in the chooser).
+/// - Actuators: the valve and the sensors with their inputs, then the duty typed and the figures a person decides on:
+///   the advancing force, the load share, the air per minute and the valve flow (Outputs, Intermediate, Pressure,
+///   Force retracting, Air per cycle, Flow needed and Page in the chooser), so that the table reads at 1920 × 1080 with
+///   the Project panel open.
 pub fn opening_columns(kind: NavKind) -> Option<&'static [&'static str]> {
     match kind {
         NavKind::Pages => Some(&["title", "changed_in"]),
@@ -262,6 +268,32 @@ pub fn opening_columns(kind: NavKind) -> Option<&'static [&'static str]> {
             "fitting_a",
             "fitting_b",
             "location",
+        ]),
+        NavKind::Air => Some(&[
+            "part",
+            "pressure",
+            "cycles",
+            "air_cycle",
+            "air_min",
+            "nominal_flow",
+            "note",
+        ]),
+        NavKind::Actuators => Some(&[
+            "function",
+            "part",
+            "valve",
+            "retracted",
+            "retracted_input",
+            "extended",
+            "extended_input",
+            "sensor_part",
+            "cycles",
+            "load",
+            "speed",
+            "force_adv",
+            "load_share",
+            "air_min",
+            "valve_flow",
         ]),
         _ => None,
     }

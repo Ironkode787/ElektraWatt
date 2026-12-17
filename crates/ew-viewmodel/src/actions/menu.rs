@@ -374,6 +374,7 @@ pub(crate) fn switch_on(model: &Whole, id: &str) -> Option<bool> {
         "bus.panel" => model.navigator_open(crate::navigators::NavKind::Bus),
         "fluid.tubes" => model.navigator_open(crate::navigators::NavKind::Tubes),
         "fluid.media" => model.navigator_open(crate::navigators::NavKind::Media),
+        "fluid.air" => model.navigator_open(crate::navigators::NavKind::Air),
         "fluid.actuators" => model.navigator_open(crate::navigators::NavKind::Actuators),
         _ => return None,
     })

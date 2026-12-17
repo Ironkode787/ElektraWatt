@@ -647,13 +647,14 @@ fn form_fields(
                     });
                     w + t.space_2
                 });
-                let edit = ui
-                    .add(
-                        TextEdit::singleline(&mut text)
-                            .desired_width(ui.available_width() - unit_width)
-                            .min_size(egui::vec2(0.0, t.size_control)),
-                    )
-                    .labelled_by(label.id);
+                let mut line = TextEdit::singleline(&mut text)
+                    .desired_width(ui.available_width() - unit_width)
+                    .min_size(egui::vec2(0.0, t.size_control));
+                // An empty field's value in grey: what the program takes while it is empty (Leakage allowance's 10).
+                if let Some(absent) = form.placeholder(&f.name) {
+                    line = line.hint_text(absent);
+                }
+                let edit = ui.add(line).labelled_by(label.id);
                 if let Some(unit) = unit {
                     ui.add_space(t.space_2);
                     ui.label(unit);

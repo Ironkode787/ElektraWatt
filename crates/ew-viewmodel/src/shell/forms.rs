@@ -175,6 +175,17 @@ impl FormDialog {
         strings::lookup(&format!("form-unit-{}-{field}", self.action).replace(['.', '_'], "-"))
     }
 
+    /// What the empty text field `field` shows in grey: the value the program takes while it is empty (Fluid settings…'
+    /// Leakage allowance "10", doc 11 §7).
+    pub fn placeholder(&self, field: &str) -> Option<String> {
+        let absent = match (self.action, field) {
+            ("fluid.settings", "leakage") => ew_api::AIR_LEAKAGE,
+            ("fluid.settings", "load_warning") => ew_api::AIR_LOAD_WARNING,
+            _ => return None,
+        };
+        Some(strings::decimal(&absent.to_string()))
+    }
+
     /// Whether the field `field` shows for what the form holds now: Label file…'s Delimiter for a CSV only;
     /// Wire colours and sizes…' First folio for a separate page only; New page…'s section, place, grid and structure
     /// for a page only, not for a list (a list's pages are in the section that holds its folio); Move to location…'s

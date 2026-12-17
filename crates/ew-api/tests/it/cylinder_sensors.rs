@@ -838,11 +838,13 @@ fn the_window_shows_a_cylinder_s_sensors_and_sets_their_part() {
     let b1 = mounted(&q, m1)[0].1;
     let b1_tag = tag(&q, b1);
     drop(q);
-    // The table: the retracted sensor and its input in words, the part of its sensors, Page last.
+    // The table: the retracted sensor and its input in words, the part of its sensors after the sensors (the duty and
+    // the air follow it, doc 11 §5.7), Page last.
     let t = s.navigator_table(ew_api::output::NavKind::Actuators);
     let keys: Vec<&str> = t.columns.iter().map(|c| c.key.as_str()).collect();
     assert_eq!(keys.last(), Some(&"page"), "{keys:?}");
-    assert_eq!(keys[keys.len() - 2], "sensor_part", "{keys:?}");
+    let sensor_part = keys.iter().position(|k| *k == "sensor_part").expect("Sensor part");
+    assert_eq!(keys[sensor_part - 1], "intermediate", "{keys:?}");
     assert!(
         !keys.contains(&"tubes"),
         "the printed list keeps the tubes: {keys:?}"

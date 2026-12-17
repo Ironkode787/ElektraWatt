@@ -67,7 +67,9 @@ use cables::cables_table;
 use columns::columns_of;
 use connections::connections_table;
 use devices::devices_table;
-use fluid::{actuators_table, fluid_table, media_table, tubes_table};
+pub use fluid::AIR_LACK;
+pub(crate) use fluid::AIR_WHY;
+use fluid::{actuators_table, air_table, fluid_table, media_table, tubes_table};
 pub(crate) use function_kind::{
     fndef_name, function_kind_or_key, function_kind_printed, function_kind_short, function_kind_text,
     function_kind_words, kind_text, part_function_text,
@@ -110,6 +112,9 @@ pub enum NavKind {
     Tubes,
     /// The medium table: one row per medium (doc 11 §7), in the bottom dock of the Fluid workspace.
     Media,
+    /// The air consumption: per supply its cylinders' air, its leakage and its units (doc 11 §5.7), in the bottom dock
+    /// of the Fluid workspace.
+    Air,
     /// The actuator table: one row per actuator with its valves and sensors (doc 11 §3.4), in the bottom dock of the
     /// Fluid workspace.
     Actuators,
@@ -135,7 +140,7 @@ pub enum NavKind {
 
 impl NavKind {
     /// The kinds in menu order.
-    pub const ALL: [NavKind; 21] = [
+    pub const ALL: [NavKind; 22] = [
         NavKind::Pages,
         NavKind::Devices,
         NavKind::Connections,
@@ -147,6 +152,7 @@ impl NavKind {
         NavKind::Fluid,
         NavKind::Tubes,
         NavKind::Media,
+        NavKind::Air,
         NavKind::Actuators,
         NavKind::Potentials,
         NavKind::Ips,
@@ -173,6 +179,7 @@ impl NavKind {
             NavKind::Fluid => "fluid",
             NavKind::Tubes => "tubes",
             NavKind::Media => "media",
+            NavKind::Air => "air",
             NavKind::Actuators => "actuators",
             NavKind::Potentials => "potentials",
             NavKind::Ips => "ips",
@@ -201,12 +208,12 @@ impl NavKind {
         }
     }
 
-    /// Whether the navigator is a table of the bottom dock that opens in table mode (the PLC grid, the tube, medium and
-    /// actuator tables).
+    /// Whether the navigator is a table of the bottom dock that opens in table mode (the PLC grid, the tube, medium,
+    /// air consumption and actuator tables).
     pub fn bottom_table(self) -> bool {
         matches!(
             self,
-            NavKind::PlcGrid | NavKind::Tubes | NavKind::Media | NavKind::Actuators
+            NavKind::PlcGrid | NavKind::Tubes | NavKind::Media | NavKind::Air | NavKind::Actuators
         )
     }
 }
@@ -742,6 +749,7 @@ impl Session {
             NavKind::Fluid => fluid_table(&q, &mut b),
             NavKind::Tubes => tubes_table(&q, &mut b),
             NavKind::Media => media_table(&q, &mut b),
+            NavKind::Air => air_table(&q, &mut b),
             NavKind::Actuators => actuators_table(&q, &mut b),
             NavKind::Potentials => potentials_table(&q, &mut b),
             NavKind::Ips => ips_table(&q, &mut b),

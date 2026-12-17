@@ -936,6 +936,8 @@ impl Session {
         // An actuator's Driven by and its sensors, a mounted sensor's Mounted on and Input (doc 11 §3.4).
         if let [one] = devices.as_slice() {
             out.extend(super::fluid_rows::sensor_rows(q, *one));
+            // Its Duty group's figures (doc 11 §5.7).
+            out.extend(super::fluid_rows::duty_rows(q, *one));
         }
         // A multipin valve terminal's plug: where it is drawn (a link that goes there), or that it is not, which
         // draws it on an electrical page.

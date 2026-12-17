@@ -65,6 +65,14 @@ impl Area<State> {
         )
     }
 
+    /// The Air consumption tab's notes in the window's language (doc 11 §5.7): the first under its grid, every one in
+    /// its tooltip; none without a project.
+    pub(crate) fn air_notes(&self) -> Vec<String> {
+        self.project_session()
+            .map(|s| s.air_notes().iter().map(strings::render).collect())
+            .unwrap_or_default()
+    }
+
     /// A tube's size and material in words ("6/4 mm PU"); `None` without either.
     fn tube_size(&self, od: Option<i64>, id: Option<i64>, material: Option<&str>) -> Option<String> {
         let size = match (od, id) {
@@ -455,14 +463,15 @@ impl Area<State> {
         })
     }
 
-    /// `fluid.settings {tube?, line_tags?, cut_allowance?, estimates?}` (Project ▸ and Fluid ▸ Fluid settings…, doc 11
-    /// §7): one `project.settings.set` of `fluid`, its other values kept. `tube` is a tube part's number (a library's
-    /// embedded in the same step), `none`, or `keep` for a default of a size without a part; `line_tags` `none` or
-    /// `page_counter` (the tubes drawn already numbered in the same step); `cut_allowance` millimetres; `estimates` the
+    /// `fluid.settings {tube?, line_tags?, cut_allowance?, leakage?, load_warning?, estimates?}` (Project ▸ and Fluid ▸
+    /// Fluid settings…, doc 11 §7): one `project.settings.set` of `fluid`, its other values kept. `tube` is a tube
+    /// part's number (a library's embedded in the same step), `none`, or `keep` for a default of a size without a part;
+    /// `line_tags` `none` or `page_counter` (the tubes drawn already numbered in the same step); `cut_allowance`
+    /// millimetres; `leakage` and `load_warning` per cent, empty for the program's 10 and 70 (§5.7); `estimates` the
     /// rows of its table (`{"name": <from location>, "values": {<To location>: <location or same>, <Length mm>:
     /// <millimetres>}}`, a location by its ID or its code). A value left out keeps the stored one; while the form is
     /// open an empty Cut allowance per end is refused. Without parameters the window opens the form with the project's
-    /// values. The toast says what changed: the default tube, the tubes numbered, the estimates.
+    /// values. The toast says what changed: the default tube, the tubes numbered, the estimates, the two shares.
     pub(crate) fn act_fluid_settings(&mut self, p: &Map<String, Value>) -> Outcome {
         let open = self.in_form_of(FLUID_SETTINGS.action);
         if p.is_empty() && !open {
@@ -529,6 +538,36 @@ impl Area<State> {
                 None => return self.form_failed(action, strings::render(&FluidRefusal::CutAllowance.text())),
             }
         }
+        // The leakage allowance and the load share warned above (doc 11 §5.7 rule 14): per cent, "%" after the number
+        // allowed; an empty field gives the program's value back. The command refuses a share outside its range.
+        for (name, refusal) in [
+            ("leakage", FluidRefusal::Leakage),
+            ("load_warning", FluidRefusal::LoadWarning),
+        ] {
+            let text = match given_text(p, name) {
+                Err(e) => return e,
+                Ok(None) if open => Some(String::new()),
+                Ok(t) => t,
+            };
+            let Some(text) = text else {
+                continue;
+            };
+            let text = text.trim().trim_end_matches('%').trim();
+            if text.is_empty() {
+                fluid.remove(name);
+                continue;
+            }
+            match ew_units::Dec3::parse_lenient(text) {
+                Ok(share) => {
+                    fluid.insert(name.into(), json!(share.to_string()));
+                }
+                Err(_) => return self.form_failed(action, strings::render(&refusal.text())),
+            }
+        }
+        let shares_before = (
+            current.get("leakage").cloned(),
+            current.get("load_warning").cloned(),
+        );
         // The estimates, in the order of the table's rows; a row with no From location is left out.
         if let Some(rows) = p.get("estimates") {
             let Some(rows) = rows.as_array() else {
@@ -560,6 +599,7 @@ impl Area<State> {
             .unwrap_or_default();
         let estimates_before = current.get("estimates").cloned();
         let estimates_after = value.get("estimates").cloned();
+        let shares_after = (value.get("leakage").cloned(), value.get("load_warning").cloned());
         let out = self.host_create(&SetProjectSettings {
             member: "fluid".to_owned(),
             value,
@@ -601,6 +641,27 @@ impl Area<State> {
                     crate::count_key!("toast-estimates"),
                     &[rows, taking],
                     &[],
+                ));
+            }
+            // A share changed, as it reads now: the one typed, else the program's.
+            let share = |v: &Option<Value>, absent: ew_units::Dec3| {
+                strings::decimal(
+                    &v.as_ref()
+                        .and_then(Value::as_str)
+                        .map_or_else(|| absent.to_string(), str::to_owned),
+                )
+            };
+            if shares_before.0 != shares_after.0 {
+                let leakage = share(&shares_after.0, ew_api::AIR_LEAKAGE);
+                said.push(strings::format(key!("toast-leakage"), &[&leakage]));
+            }
+            if shares_before.1 != shares_after.1 {
+                let warning = share(&shares_after.1, ew_api::AIR_LOAD_WARNING);
+                let above = self.project_session().map_or(0, |s| s.loads_above_share());
+                said.push(strings::format_counted(
+                    crate::count_key!("toast-load-warning"),
+                    above,
+                    &[&warning],
                 ));
             }
             if !said.is_empty() {
@@ -721,6 +782,11 @@ impl Area<State> {
         prefill.insert("line_tags".into(), json!(scheme));
         let cut = current.get("cut_allowance").and_then(Value::as_i64).unwrap_or(0);
         prefill.insert("cut_allowance".into(), Value::String(self.tube_mm(cut)));
+        // The two shares as typed; an empty field shows the program's value in grey ([`FormDialog::placeholder`]).
+        for name in ["leakage", "load_warning"] {
+            let typed = current.get(name).and_then(Value::as_str).map(strings::decimal);
+            prefill.insert(name.into(), Value::String(typed.unwrap_or_default()));
+        }
         // The estimates' table: its location lists name a removed location so.
         let estimates: Vec<(String, String, i64)> = current
             .get("estimates")

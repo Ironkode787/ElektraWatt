@@ -1916,8 +1916,32 @@ impl Whole {
             }),
         };
         if let Some(record) = column.and_then(|c| node.links.iter().find(|(k, _)| *k == c).map(|(_, r)| *r)) {
+            // An actuator's "— Edit part…" opens Parts at the size its part lacks, its "— Choose part…" the part
+            // dialog for the actuator (doc 11 §5.7 rule 13).
+            let lacks = (node.badges.iter().any(|b| b == "edit_part")).then(|| {
+                (node.facets.iter())
+                    .find(|(f, _)| f == ew_api::output::AIR_LACK)
+                    .map(|(_, v)| v.clone())
+                    .unwrap_or_default()
+            });
+            let choose = node.badges.iter().any(|b| b == "choose_part");
             self.set_cursor(kind, &key);
-            return self.dispatch("nav.show", &json!({ "record": record.to_string() }));
+            if let Some(field) = lacks {
+                return self.dispatch(
+                    "parts.open",
+                    &json!({ "part": format!("id:{record}"), "field": field }),
+                );
+            }
+            let shown = self.dispatch("nav.show", &json!({ "record": record.to_string() }));
+            if choose && shown == Outcome::Done {
+                return run_handler!(self, "part.choose", &Map::new());
+            }
+            return shown;
+        }
+        // Enter on the Air consumption's leakage row opens Fluid settings…, where its allowance is typed (doc 11 §5.7).
+        if kind == NavKind::Air && node.badges.iter().any(|b| b == "leakage") {
+            self.set_cursor(kind, &key);
+            return run_handler!(self, "fluid.settings", &Map::new());
         }
         // Enter on a macro row arms the macro tool.
         if kind == NavKind::Macros && node.role == ew_api::output::NavRole::Macro {

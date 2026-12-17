@@ -216,6 +216,17 @@ impl SectionCx<'_, '_> {
             }
             return;
         }
+        // A duty is an actuator's (doc 11 §5.7 rule 1): another device has no Duty rows, a duty it holds kept unread.
+        if depth == 0 && self.kind == "device" && rpath == "duty" {
+            let actuator = |j: &Value| {
+                (j.get("id").and_then(Value::as_str))
+                    .and_then(|s| s.parse::<Uuid>().ok())
+                    .is_some_and(|d| ew_derive::is_actuator(self.cx.q, Id::from_uuid(d)))
+            };
+            if !self.jsons.iter().all(actuator) {
+                return;
+            }
+        }
         // What the thing is not has no row: a device's place in a parent it does not have, a legend list's first folio
         // and section (its pages follow its layout page, which its row names, doc 12 §5.4), and what belongs to another
         // kind of thing (an empty aspect of a device, a graphic's other shapes).

@@ -54,7 +54,7 @@ const CORE_COLOUR: [(&str, &str); 1] = [("colour", key!("column-colour"))];
 
 /// The editable columns of table mode: (navigator, column key, route kind, route path).
 /// Every other column is read-only.
-pub(super) const EDITABLE_COLUMNS: [(NavKind, &str, &str, &str); 41] = [
+pub(super) const EDITABLE_COLUMNS: [(NavKind, &str, &str, &str); 44] = [
     (NavKind::Pages, "title", "page", "title"),
     (NavKind::Pages, "type", "page", "kind"),
     (NavKind::Devices, "function_text", "device", "function_text"),
@@ -112,6 +112,10 @@ pub(super) const EDITABLE_COLUMNS: [(NavKind, &str, &str, &str); 41] = [
     // The Actuator table's function text and the part of the row's sensors (doc 11 §3.4).
     (NavKind::Actuators, "function", "device", "function_text"),
     (NavKind::Actuators, "sensor_part", "device", "sensor_part"),
+    // Its duty, typed in its unit (doc 11 §5.7 rule 16).
+    (NavKind::Actuators, "cycles", "device", "duty.cycles"),
+    (NavKind::Actuators, "load", "device", "duty.load"),
+    (NavKind::Actuators, "speed", "device", "duty.speed"),
     (NavKind::Structure, "designation", "structure_node", "code"),
     (
         NavKind::Structure,
@@ -124,7 +128,7 @@ pub(super) const EDITABLE_COLUMNS: [(NavKind, &str, &str, &str); 41] = [
 /// The derived columns: cells the derivation computes from other records rather than a
 /// field of the row's record (a connection's or terminal's potential, the folios a row is drawn on, counts). Drawn
 /// italic in table mode and read-only with the reason "derived".
-const DERIVED_COLUMNS: [(NavKind, &str); 17] = [
+const DERIVED_COLUMNS: [(NavKind, &str); 25] = [
     (NavKind::Pages, "changed_in"),
     (NavKind::Connections, "potential"),
     (NavKind::Cables, "potential"),
@@ -146,6 +150,15 @@ const DERIVED_COLUMNS: [(NavKind, &str); 17] = [
     (NavKind::Unplaced, "part"),
     (NavKind::Unplaced, "size"),
     (NavKind::Unplaced, "mount"),
+    // An actuator's figures (doc 11 §5.7): its pressure, forces, share, air and flows.
+    (NavKind::Actuators, "pressure"),
+    (NavKind::Actuators, "force_adv"),
+    (NavKind::Actuators, "force_retr"),
+    (NavKind::Actuators, "load_share"),
+    (NavKind::Actuators, "air_cycle"),
+    (NavKind::Actuators, "air_min"),
+    (NavKind::Actuators, "flow_needed"),
+    (NavKind::Actuators, "valve_flow"),
 ];
 
 /// The strip-editor columns of the Terminal strips navigator: (column key, its compile).
@@ -237,15 +250,16 @@ fn plain_columns_of(kind: NavKind) -> Vec<NavColumn<Text>> {
         // The fluid navigator's table mode lists its tubes (`NavKind::source`).
         NavKind::Fluid | NavKind::Tubes => kind_columns(&ReportKind::TubeList, &[]),
         NavKind::Media => kind_columns(&ReportKind::MediumOverview, &[]),
-        // The actuator list's columns without Tubes, which the printed list keeps, with Sensor part before the last,
-        // Page (doc 11 §3.4).
-        NavKind::Actuators => {
-            let mut c = kind_columns(&ReportKind::ActuatorList, &[]);
-            c.retain(|c| c.key != "tubes");
-            let at = c.len().saturating_sub(1);
-            c.insert(at, keyed("sensor_part", key!("column-sensor-part"), false));
-            c
-        }
+        NavKind::Air => kind_columns(&ReportKind::AirConsumption, &[]),
+        // The actuator list's columns with Sensor part in the place of Tubes, which the printed list keeps (doc 11 §3.4,
+        // §5.7): the duty and the figures stand after it.
+        NavKind::Actuators => kind_columns(&ReportKind::ActuatorList, &[])
+            .into_iter()
+            .map(|c| match c.key.as_str() {
+                "tubes" => keyed("sensor_part", key!("column-sensor-part"), false),
+                _ => c,
+            })
+            .collect(),
         NavKind::Potentials => kind_columns(&ReportKind::PotentialOverview, &CORE_COLOUR),
         NavKind::Ips => own(&[
             ("name", key!("choice-name")),

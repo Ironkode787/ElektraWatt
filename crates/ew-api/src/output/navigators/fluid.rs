@@ -330,15 +330,17 @@ pub(super) fn tubes_table(q: &Q, b: &mut Builder) {
     }
 }
 
-/// The actuator table (doc 11 §3.4, FR-FLU-036): the actuator list's rows (`actuator_list`) without their tubes, one per
-/// actuator, a device row that shows the actuator on its pages; the function text and the sensor part are edited in
-/// their cells.
+/// The actuator table (doc 11 §3.4, FR-FLU-036): the actuator list's rows (`actuator_list`) with the Sensor part in
+/// the place of their tubes, one per actuator, a device row that shows the actuator on its pages; the function text,
+/// the sensor part and the duty are edited in their cells. Its air and force cells are `air_rows()`'s (doc 11 §5.7,
+/// [`air_marks`]).
 pub(super) fn actuators_table(q: &Q, b: &mut Builder) {
     let Some(set) = ew_reports::project_rows(q, &ew_schema::ReportKind::ActuatorList, None) else {
         return;
     };
     let folios = folios(q);
     let rows = q.get::<ew_derive::ActuatorRows>(());
+    let air = q.get::<ew_derive::AirRows>(());
     for (i, r) in set.rows.iter().enumerate() {
         if r.kind != ew_reports::RowKind::Data {
             continue;
@@ -347,10 +349,7 @@ pub(super) fn actuators_table(q: &Q, b: &mut Builder) {
             continue;
         };
         let mut texts = texts_in(q, &set, i);
-        if let Some(tubes) = set.column("tubes") {
-            texts.remove(tubes);
-        }
-        // The sensor part, before the last column (Page): the part of the row's sensors, the first by position.
+        // The sensor part, where the printed list has the tubes: the part of the row's sensors, the first by position.
         let device = Id::from_uuid(record);
         let part = rows
             .iter()
@@ -361,22 +360,207 @@ pub(super) fn actuators_table(q: &Q, b: &mut Builder) {
             .and_then(|u| q.parts().get(u.part.copy))
             .map(|p| p.item.part_number.as_str().to_owned())
             .unwrap_or_default();
-        texts.insert(texts.len().saturating_sub(1), plain(part));
+        if let Some(tubes) = set.column("tubes") {
+            texts[tubes] = plain(part);
+        }
         let label = cell_text(&set, &texts, "tag");
         let drawables = device_drawables(q, &folios, device);
-        let facets = base_facets(NavRole::Device, &drawables);
+        let mut facets = base_facets(NavRole::Device, &drawables);
+        let (badges, links) = match air.actuators.get(&device) {
+            Some(a) => air_marks(&set, &mut texts, &mut facets, "force_adv", a, air.load_warning),
+            None => (Vec::new(), Vec::new()),
+        };
         let n = b.push(
             None,
             NavRole::Device,
             &format!("actuator:{}", row_segment(&r.id)),
             label,
-            Vec::new(),
+            badges,
             vec![record],
             drawables,
             Some(texts),
             facets,
         );
         b.nodes[n as usize].kinds = vec!["device".to_owned()];
+        b.nodes[n as usize].links = links;
+    }
+}
+
+/// The facet of a row whose actuator's part lacks a size (doc 11 §5.7 rule 13): its value is the part's field that
+/// Edit part… opens Parts at.
+pub const AIR_LACK: &str = "air_lack";
+
+/// The badges of an actuator's row of the Actuator table and the Air consumption tab (doc 11 §5.7 "The window"):
+/// `load_above` (its load share above the project's warning share, the Load share cell in the warning colour),
+/// `flow_short` (a valve flow below its need, the Valve flow cell with the information icon), `edit_part` and
+/// `choose_part` (a part that lacks a size, or none: the cell of column `at` reads "— Edit part…" or "— Choose part…"
+/// and is a link, to the part or to the actuator, its lacking field in the facet [`AIR_LACK`]), `no_medium` and
+/// `no_cycles` (why its air reads "—", [`AIR_WHY`]).
+fn air_marks(
+    set: &ew_reports::RowSet,
+    texts: &mut [Text],
+    facets: &mut Vec<(String, String)>,
+    at: &str,
+    a: &ew_derive::ActuatorAir,
+    warn: ew_units::Dec3,
+) -> (Vec<String>, Vec<(String, Uuid)>) {
+    let mut badges = Vec::new();
+    let mut links = Vec::new();
+    if a.above(warn) {
+        badges.push("load_above".to_owned());
+    }
+    if a.short_valves().next().is_some() {
+        badges.push("flow_short".to_owned());
+    }
+    let cell = set.column(at);
+    match (&a.not_counted, a.part) {
+        (Some(ew_derive::NotCounted::NoPart), _) => {
+            badges.push("choose_part".to_owned());
+            links.push((at.to_owned(), a.device.as_uuid()));
+            if let Some(c) = cell {
+                texts[c] = text!("air-choose-part");
+            }
+        }
+        (Some(ew_derive::NotCounted::NotSized(fields)), Some(part)) => {
+            badges.push("edit_part".to_owned());
+            links.push((at.to_owned(), part.as_uuid()));
+            facets.push((
+                AIR_LACK.to_owned(),
+                fields.first().copied().unwrap_or_default().to_owned(),
+            ));
+            if let Some(c) = cell {
+                texts[c] = match at {
+                    "note" => text!("air-edit-part-note", texts[c].clone()),
+                    _ => text!("air-edit-part"),
+                };
+            }
+        }
+        (Some(ew_derive::NotCounted::NoMedium), _) => badges.push("no_medium".to_owned()),
+        (Some(ew_derive::NotCounted::NoCycles), _) => badges.push("no_cycles".to_owned()),
+        _ => {}
+    }
+    (badges, links)
+}
+
+/// Why a derived cell of an actuator's row reads "—", by its row's badge ([`air_marks`]): the tooltip of the cell.
+pub const AIR_WHY: [(&str, &str); 4] = [
+    ("no_medium", key!("table-reason-air-no-medium")),
+    ("choose_part", key!("table-reason-air-no-part")),
+    ("edit_part", key!("table-reason-air-not-sized")),
+    ("no_cycles", key!("table-reason-air-no-cycles")),
+];
+
+/// The Air consumption tab (doc 11 §5.7 "The window"): the air consumption's rows (`air_consumption`) in its order, its
+/// notes left out (the tab shows them under its grid, [`Session::air_notes`]). A supply's row is its medium's (badge
+/// `supply`; a click highlights its zone), an actuator's its device's (as in the Actuator table, a not-counted one's
+/// Note a link to Edit part…), a leakage row has the badge `leakage` (a click opens Fluid settings…), a unit's row its
+/// device's (badge `over` above its nominal flow), and All supplies and No medium the badge `heading`.
+pub(super) fn air_table(q: &Q, b: &mut Builder) {
+    use ew_reports::air::{ALL, LEAKAGE, NO_MEDIUM, SUPPLY, UNIT};
+    let Some(set) = ew_reports::project_rows(q, &ew_schema::ReportKind::AirConsumption, None) else {
+        return;
+    };
+    let folios = folios(q);
+    let air = q.get::<ew_derive::AirRows>(());
+    for (i, r) in set.rows.iter().enumerate() {
+        if r.kind != ew_reports::RowKind::Data {
+            continue;
+        }
+        let mut texts = texts_in(q, &set, i);
+        let segment = row_segment(&r.id);
+        let name = match r.id.0.first() {
+            Some(ew_reports::RowKey::Name(n)) => n.as_str(),
+            _ => "",
+        };
+        // The `k`-th record the row's ID names (a supply's medium, a unit's medium then its device).
+        let entity = |k: usize| row_entity(&r.id, k);
+        let mut facets = Vec::new();
+        let (role, badges, records, drawables, links) = match name {
+            SUPPLY => (
+                NavRole::Medium,
+                vec!["supply".to_owned()],
+                entity(0).into_iter().collect(),
+                Vec::new(),
+                Vec::new(),
+            ),
+            LEAKAGE => (
+                NavRole::Medium,
+                vec!["leakage".to_owned()],
+                Vec::new(),
+                Vec::new(),
+                Vec::new(),
+            ),
+            UNIT => {
+                let device = entity(1).map(Id::<Device>::from_uuid);
+                let over = device.and_then(|d| air.unit(d)).is_some_and(|(_, u)| u.over());
+                let drawables = device.map_or_else(Vec::new, |d| device_drawables(q, &folios, d));
+                facets = base_facets(NavRole::Device, &drawables);
+                (
+                    NavRole::Device,
+                    if over { vec!["over".to_owned()] } else { Vec::new() },
+                    device.map(|d| d.as_uuid()).into_iter().collect(),
+                    drawables,
+                    Vec::new(),
+                )
+            }
+            ALL | NO_MEDIUM => (
+                NavRole::Medium,
+                vec!["heading".to_owned()],
+                Vec::new(),
+                Vec::new(),
+                Vec::new(),
+            ),
+            _ => {
+                let Some(record) = entity(0) else {
+                    continue;
+                };
+                let device = Id::<Device>::from_uuid(record);
+                let drawables = device_drawables(q, &folios, device);
+                facets = base_facets(NavRole::Device, &drawables);
+                let (badges, links) = match air.actuators.get(&device) {
+                    Some(a) => air_marks(&set, &mut texts, &mut facets, "note", a, air.load_warning),
+                    None => (Vec::new(), Vec::new()),
+                };
+                (NavRole::Device, badges, vec![record], drawables, links)
+            }
+        };
+        let label = cell_text(&set, &texts, "consumer");
+        let n = b.push(
+            None,
+            role,
+            &format!("air:{segment}"),
+            label,
+            badges,
+            records,
+            drawables,
+            Some(texts),
+            facets,
+        );
+        if role == NavRole::Device {
+            b.nodes[n as usize].kinds = vec!["device".to_owned()];
+        } else if !b.nodes[n as usize].records.is_empty() {
+            b.nodes[n as usize].kinds = vec!["medium".to_owned()];
+        }
+        b.nodes[n as usize].links = links;
+    }
+}
+
+impl Session {
+    /// The Air consumption tab's notes (doc 11 §8.2), in the reader's words: the tab shows the first under its grid,
+    /// all of them in its tooltip.
+    pub fn air_notes(&self) -> Vec<Text> {
+        ew_reports::air::notes().to_vec()
+    }
+
+    /// How many actuators have a load above the project's warning share (doc 11 §5.7 rule 5): Fluid settings…' toast
+    /// after the share changes.
+    pub fn loads_above_share(&self) -> usize {
+        let q = self.query();
+        let air = q.get::<ew_derive::AirRows>(());
+        air.actuators
+            .values()
+            .filter(|a| a.above(air.load_warning))
+            .count()
     }
 }
 

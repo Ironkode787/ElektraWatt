@@ -371,6 +371,12 @@ toast-medium-new = Medium { $p0 } toegevoegd.
 toast-line-medium = De slang voert nu { $p0 }.
 toast-fluid-settings = De standaardslang is nu { $p0 }: elke slang zonder eigen slangartikel neemt die.
 toast-fluid-settings-no-size = Het project heeft nu geen standaardmaat voor slangen: elke slang neemt die van haar medium of haar eigen.
+toast-leakage = Lektoeslag { $p0 } %: het totaal van elke voeding telt hem mee.
+toast-load-warning = Belastingsgraad gewaarschuwd boven { $p1 } %: { $p0 ->
+        [0] geen cilinder zit erboven
+        [one] 1 cilinder zit erboven
+       *[other] { $p0 } cilinders zitten erboven
+    }.
 toast-bind-displaced = ; { $p0 } was daar gekoppeld en is nu ontkoppeld
 job-kind-table = Tabelexport
 job-kind-import = Tekeningimport
