@@ -154,8 +154,8 @@ fn the_sheet_after_save_is_the_part_saved_not_another_of_its_number() {
         field(&mut s, "manufacturer", maker);
         field(&mut s, "part_number", "ZZ-50-80");
         done(&mut s, "parts.save", json!({}));
-        let shown = (s.parts_place().and_then(|p| p.sheet.as_ref()))
-            .map(|o| o.sheet.text("manufacturer").to_owned());
+        let shown =
+            (s.parts_place().and_then(|p| p.sheet.as_ref())).map(|o| o.sheet.text("manufacturer").to_owned());
         assert_eq!(shown.as_deref(), Some(maker), "the sheet after the Save");
     }
 }

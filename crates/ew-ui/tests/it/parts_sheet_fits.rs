@@ -222,7 +222,9 @@ fn connection_points_keeps_its_texts_off_its_fields_and_inside_its_section() {
                     }
                     dispatch(&mut h, "parts.row", json!({"table": "pieces"}));
                     let i = sheet(&h).pieces.len() - 1;
-                    let pins: Vec<String> = (1..=piece_pins(kind).len()).map(|n| format!("K{i}.{n}")).collect();
+                    let pins: Vec<String> = (1..=piece_pins(kind).len())
+                        .map(|n| format!("K{i}.{n}"))
+                        .collect();
                     set(&mut h, format!("pieces[{i}].what"), kind);
                     // Pins for the piece, where it is still there once its kind is chosen.
                     if sheet(&h).pieces.len() > i {
@@ -243,9 +245,7 @@ fn connection_points_keeps_its_texts_off_its_fields_and_inside_its_section() {
                 settle(&mut h);
                 settle(&mut h);
                 let at = format!("{locale} {part} {}", size.x);
-                let rows: usize = (sheet(&h).connection_groups().iter())
-                    .map(|g| g.rows.len())
-                    .sum();
+                let rows: usize = (sheet(&h).connection_groups().iter()).map(|g| g.rows.len()).sum();
                 let every = strings::format_count(count_key!("parts-connections-all"), rows);
                 let texts: Vec<(String, egui::Rect, Vec<String>)> = (crate::support::texts(&h).into_iter())
                     .map(|t| {
@@ -273,7 +273,8 @@ fn connection_points_keeps_its_texts_off_its_fields_and_inside_its_section() {
                     .map(|(_, r)| *r)
                     .min_by(|a, b| a.width().total_cmp(&b.width()))
                     .unwrap_or_else(|| panic!("{at}: the section of the All row"));
-                let starts_in = |r: &egui::Rect| room.x_range().contains(r.left()) && room.y_range().contains(r.top());
+                let starts_in =
+                    |r: &egui::Rect| room.x_range().contains(r.left()) && room.y_range().contains(r.top());
                 let fields: Vec<egui::Rect> = (nodes.iter())
                     .filter(|(role, r)| {
                         matches!(role, Role::ComboBox | Role::TextInput | Role::CheckBox) && starts_in(r)
@@ -305,7 +306,9 @@ fn connection_points_keeps_its_texts_off_its_fields_and_inside_its_section() {
                 let ends = fields.iter().map(|f| f.right()).fold(room.left(), f32::max);
                 let cut = (texts.iter()).any(|(_, r, lines)| {
                     lines.iter().any(|l| l.ends_with('\u{2026}'))
-                        && fields.iter().any(|f| f.right() >= ends - 1.0 && f.contains(r.center()))
+                        && fields
+                            .iter()
+                            .any(|f| f.right() >= ends - 1.0 && f.contains(r.center()))
                 });
                 width_at.push((ends - room.left(), cut));
             }
