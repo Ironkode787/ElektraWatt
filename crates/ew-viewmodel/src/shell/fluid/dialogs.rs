@@ -50,6 +50,23 @@ pub struct ProposeRow {
     pub offers: Vec<(String, String)>,
 }
 
+/// A card that fluid alone opens.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum FluidCardOrigin {
+    /// Drive a cylinder… (`valve.drive`, doc 11 §7.1 rule 15): the Drive card in the Preview tab, with its fields and
+    /// its ghost on the page.
+    Drive(Box<super::DriveCard>),
+}
+
+impl FluidCardOrigin {
+    /// The transcript's word (`drive`).
+    pub(in crate::shell) fn word(&self) -> &'static str {
+        match self {
+            FluidCardOrigin::Drive(_) => "drive",
+        }
+    }
+}
+
 impl FluidDialog {
     /// The help topic of the dialog (`help::dialog_topic`): the fluid guide.
     pub(crate) fn help_topic(&self) -> &'static str {

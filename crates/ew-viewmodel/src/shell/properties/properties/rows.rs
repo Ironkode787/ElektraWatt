@@ -919,6 +919,10 @@ impl Area<State> {
         if card.origin.macro_insert().is_some() {
             return self.apply_macro_card(card);
         }
+        // The Drive card places its column and goes on to the next selected valve.
+        if matches!(card.origin, CardOrigin::Fluid(_)) {
+            return self.apply_drive_card(card);
+        }
         // A table card is a navigator's table gesture.
         if matches!(card.origin, CardOrigin::Table { .. }) {
             return self.apply_table_card(card);

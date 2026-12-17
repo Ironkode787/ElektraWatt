@@ -1000,7 +1000,8 @@ pub fn card_summary(shell: &Whole) -> Option<String> {
         | CardOrigin::Route { .. }
         | CardOrigin::Cabinet(_)
         | CardOrigin::Wires(_)
-        | CardOrigin::Pages(_) => format!(
+        | CardOrigin::Pages(_)
+        | CardOrigin::Fluid(_) => format!(
             "{} · {}",
             shell.table_gesture().map_or_else(
                 || strings::format(key!("preview-title"), &[&card.command()]),

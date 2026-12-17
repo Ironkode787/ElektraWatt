@@ -545,6 +545,52 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             ),
         )),
     ),
+    // Drive a cylinder… (doc 11 §7.1 rule 14): the Drive card on a valve, a valve terminal's position (an empty one
+    // filled), the station view's marked range or the selected valves, greyed with why a valve cannot drive.
+    with_params(
+        "valve?:ref, terminal?:ref, module?:ref, position?:uint, range?:bool",
+        with_icon(
+            "cylinder",
+            enabled_when_named(
+                &["valve", "terminal", "range"],
+                drive_named,
+                act(
+                    "fluid.drive",
+                    Command,
+                    Menu::Fluid,
+                    &[],
+                    drive_selected,
+                    None,
+                    |s, p| s.lens_mut::<fluid::State>().act_fluid_drive(p),
+                ),
+            ),
+        ),
+    ),
+    // A field of the Drive card: the card previewed again with the choice.
+    with_params(
+        "position?:uint, module?:ref, fill?:ref, actuator?:ref, extends?:enum(14|12), \
+         speed?:enum(none|flow_controls|exhaust_throttles), speed_part?:ref, \
+         sensors?:enum(none|retracted|extended|both), sensor_part?:ref, function?:text, cycles?:text, load?:text",
+        keeps_banner(hidden(act(
+            "fluid.drive_set",
+            Command,
+            Menu::Fluid,
+            &[],
+            card_writable,
+            None,
+            |s, p| s.lens_mut::<fluid::State>().act_fluid_drive_set(p),
+        ))),
+    ),
+    // The Drive card's Next position: the column placed, the card on the next free position.
+    keeps_banner(hidden(act(
+        "fluid.drive_next",
+        Command,
+        Menu::Fluid,
+        &[],
+        card_writable,
+        None,
+        |s, _| s.lens_mut::<fluid::State>().act_fluid_drive_next(),
+    ))),
     // A valve terminal drawn before as a free box: Draw as slots, previewed.
     with_params(
         "rep:ref",

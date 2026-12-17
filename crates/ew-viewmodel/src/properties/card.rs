@@ -589,8 +589,9 @@ impl Card {
                 rule: None,
             });
         }
-        // A gesture of a table that cannot run is refused, not failed: its reason, as the sentence it is.
-        if matches!(self.origin, CardOrigin::Table { .. }) {
+        // A gesture of a table that cannot run is refused, not failed: its reason, as the sentence it is; so is a column
+        // of the Drive card that cannot be drawn (doc 11 §7.1 rule 15).
+        if matches!(self.origin, CardOrigin::Table { .. } | CardOrigin::Fluid(_)) {
             return Some(FailedLead {
                 text: strings::sentence_start(&message).into_owned(),
                 rule: None,

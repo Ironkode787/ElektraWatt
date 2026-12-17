@@ -74,6 +74,8 @@ pub struct DriveOffer {
     pub words: String,
     /// Whether the project holds it (In this project), else a library's (Libraries).
     pub held: bool,
+    /// How many ports a valve drives: an actuator's `consumer` ports (one for a single-acting one).
+    pub ports: usize,
 }
 
 /// One symbol of a ghost: its outline at orientation A ([`super::SymbolShape::outline`]), its orientation (`0..=7`)
@@ -107,6 +109,30 @@ pub struct DriveGhost {
     /// Its parts outside the drawing area.
     pub outside: Vec<Rect>,
 }
+
+/// One position of a valve terminal in the Drive card's Position list (rule 15), in position order.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct DrivePosition {
+    /// The module it is on (the terminal itself for a terminal without modules).
+    pub module: Uuid,
+    /// The position, 1-based.
+    pub position: u32,
+    /// The valve it holds; `None` for an empty position or a blanking plate.
+    pub valve: Option<Uuid>,
+    /// That valve's tag and its function text ("Spare"); empty without a valve.
+    pub tag: String,
+    /// The valve's function text.
+    pub function: String,
+    /// Whether it holds a blanking plate.
+    pub blank: bool,
+    /// Why no column can be drawn from it, `valve.drive`'s refusal before an actuator is chosen (it drives already, a
+    /// tube leaves a working port, a blanking plate, …); `None` where a column can stand, an empty position among them.
+    pub reason: Option<crate::Text>,
+}
+
+/// The refusals of `valve.drive` that only ask for a choice the card makes (the actuator, the valve of an empty
+/// position): a position refused so can still drive.
+const CHOICE_REFUSALS: [&str; 2] = ["refusal-drive-no-actuator", "refusal-drive-no-valve"];
 
 /// The starter's 32/100 cylinder, whose column the ghost outlines while no actuator is chosen (rule 15).
 const FRAME_CYLINDER: &str = "EW-GEN-CYL-1";
@@ -226,9 +252,9 @@ impl Session {
             let Some(entry) = part.function_template.iter().find(|e| e.main) else {
                 return;
             };
-            let Some(kind) = self
+            let Some((kind, ports)) = self
                 .drive_def(&q, &entry.fndef)
-                .and_then(|(_, d)| DriveKind::of(&d))
+                .and_then(|(_, d)| Some((DriveKind::of(&d)?, drive_column::actuator_ports(&d).len())))
             else {
                 return;
             };
@@ -250,6 +276,7 @@ impl Session {
                     kind,
                     words,
                     held: rank == 0,
+                    ports,
                 },
             ));
         };
@@ -363,19 +390,102 @@ impl Session {
         AnyCommand::of(&cmd).map_err(|_| text!("sensor-position-unread"))
     }
 
+    /// Whether `device` is a directional valve, one a column is driven from: its main function has a working port.
+    pub fn is_drive_valve(&self, device: Uuid) -> bool {
+        let q = self.query();
+        let main = *q.get::<ew_derive::MainFunction>(Id::from_uuid(device));
+        main.is_some_and(|main| {
+            q.get::<ew_derive::FunctionCps>(main).iter().any(|c| {
+                matches!(
+                    c.port_role,
+                    Some(ew_schema::FluidPortRole::Working4 | ew_schema::FluidPortRole::Working2)
+                )
+            })
+        })
+    }
+
+    /// Where valve `valve` stands on a valve terminal: the terminal, the module and the position; `None` for a
+    /// stand-alone valve.
+    pub fn drive_place(&self, valve: Uuid) -> Option<(Uuid, Uuid, u32)> {
+        let q = self.query();
+        let id = Id::from_uuid(valve);
+        let device = q.devices().get(id)?;
+        let (module, position) = (device.parent?, device.position?);
+        let terminal = *ew_derive::parent_chain(&q, id).last()?;
+        Some((terminal.as_uuid(), module.as_uuid(), position))
+    }
+
+    /// Why valve `valve` drives no new column (`valve.drive`'s `drive_blocker`): it drives an
+    /// actuator already, or a tube leaves a working port; `None` where it can.
+    pub fn drive_blocker(&self, valve: Uuid) -> Option<crate::Text> {
+        ew_commands::commands::drive_blocker(&self.query(), Id::from_uuid(valve))
+    }
+
+    /// Why exhaust throttles cannot stand where `cmd` aims (rule 7), `valve.drive`'s refusal of them before an actuator
+    /// is chosen: a valve on a terminal, a tube at an exhaust port; `None` where they can.
+    pub fn drive_throttles_blocker(&mut self, cmd: &DriveValve) -> Option<crate::Text> {
+        let mut aimed = DriveValve {
+            valve: cmd.valve,
+            terminal: cmd.terminal,
+            module: cmd.module,
+            position: cmd.position,
+            fill: cmd.fill,
+            speed: SpeedParam::ExhaustThrottles,
+            ..DriveValve::default()
+        };
+        aimed.copies = self.drive_copies(&aimed).ok()?;
+        match self.preview(&aimed) {
+            Err(crate::CmdError::Rejected { text, .. }) if !CHOICE_REFUSALS.contains(&text.key()) => Some(*text),
+            _ => None,
+        }
+    }
+
+    /// The positions of valve terminal `terminal` in position order, each with what it holds and why no column can be
+    /// drawn from it (rules 15 and 16): a valve's [`Self::drive_blocker`], a blanking plate.
+    pub fn drive_positions(&self, terminal: Uuid) -> Vec<DrivePosition> {
+        let q = self.query();
+        ew_derive::terminal_cells(&q, Id::from_uuid(terminal))
+            .iter()
+            .map(|c| {
+                let (valve, reason, blank) = match &c.slot {
+                    ew_derive::ValveSlot::Valve { device, .. } => {
+                        (Some(*device), ew_commands::commands::drive_blocker(&q, *device), false)
+                    }
+                    ew_derive::ValveSlot::Blank { .. } => {
+                        let at = c.position.to_string();
+                        let words = ew_derive::short_tag(&q, c.module);
+                        (None, Some(ew_commands::text!("refusal-drive-blank", at, words)), true)
+                    }
+                    ew_derive::ValveSlot::Empty => (None, None, false),
+                };
+                let (tag, function) = valve
+                    .and_then(|v| Some((ew_derive::short_tag(&q, v), q.devices().get(v)?)))
+                    .map(|(tag, d)| (tag, ew_derive::text_in(&d.function_text, None).to_owned()))
+                    .unwrap_or_default();
+                DrivePosition {
+                    module: c.module.as_uuid(),
+                    position: c.position,
+                    valve: valve.map(|v| v.as_uuid()),
+                    tag,
+                    function,
+                    blank,
+                    reason,
+                }
+            })
+            .collect()
+    }
+
     /// The ghost of the column `cmd` makes (rules 13 and 15), on the page it stands on; `None` where no column can be
     /// drawn (the valve is drawn on no fluid page, or the rules cannot place it). Where the command makes the column,
-    /// every symbol and tube it makes, the sensors' marks among them, with the actuator's chip; where it refuses, the
-    /// column by the rules with what it would cross and its parts outside the drawing area; without an actuator, the
-    /// frame of a column of the starter's 32/100 cylinder.
-    pub fn drive_ghost(&mut self, cmd: &DriveValve) -> Option<DriveGhost> {
-        let mut cmd = cmd.clone();
-        cmd.copies = self.drive_copies(&cmd).ok()?;
-        if cmd.actuator.is_some()
-            && let Ok(p) = self.preview(&cmd)
-        {
+    /// its preview `made`: every symbol and tube it makes, the sensors' marks among them, with the actuator's chip;
+    /// where it refuses (`made` `None`), the column by the rules with what it would cross and its parts outside the
+    /// drawing area; without an actuator, the frame of a column of the starter's 32/100 cylinder.
+    pub fn drive_ghost(&mut self, cmd: &DriveValve, made: Option<&crate::Preview>) -> Option<DriveGhost> {
+        if let Some(p) = made {
             return made_ghost(&Q::new(p.candidate()), p.created(), p.outcome().primary);
         }
+        let mut cmd = cmd.clone();
+        cmd.copies = self.drive_copies(&cmd).ok()?;
         // The model the column stands in: with the valve filled into an empty position.
         let model: Model = match (
             named_valve(&self.query(), &cmd),

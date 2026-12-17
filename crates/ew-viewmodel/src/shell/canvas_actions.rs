@@ -345,8 +345,11 @@ impl Whole {
             }
         }
         // A Route card draws its plan on the canvas, and its panel takes room from the
-        // canvas: the planned routes stay in view, or the card would list a plan nobody can judge.
-        if let Some((min, max)) = bounds(&self.route_preview(g))
+        // canvas: the planned routes stay in view, or the card would list a plan nobody can judge. So does the Drive
+        // card's column.
+        let mut planned = self.route_preview(g);
+        planned.extend(self.drive_marks(g).lines);
+        if let Some((min, max)) = bounds(&planned)
             && let Some(c) = self.canvas_mut(g)
         {
             c.show_rect(min, max);

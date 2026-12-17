@@ -634,14 +634,24 @@ impl Whole {
             json!({ "cmd": SetValveOccupancy::NAME, "params": {
                 "module": cell.module.to_string(), "position": cell.position, "occupancy": occupancy } })
         };
+        // Drive a cylinder… (doc 11 §7.1 rule 14), Fill and drive a cylinder… on an empty position.
+        let drive = |label: Key<'static>| {
+            let params = json!({ "terminal": terminal.to_string(), "module": cell.module.to_string(),
+                "position": cell.position });
+            self.aimed("fluid.drive", params, strings::text(label).to_owned())
+        };
         match (cell.holder, cell.blank) {
             (None, _) => {
                 let label = strings::format(key!("canvas-cell-fill"), &[&position]);
                 out.extend(self.aimed("fluid.cell_fill", fill(false), label));
+                out.extend(drive(key!("canvas-cell-fill-drive")));
             }
             (Some(_), blank) => {
                 let label = strings::format(key!("canvas-cell-replace"), &[&position]);
                 out.extend(self.aimed("fluid.cell_fill", fill(true), label));
+                if !blank {
+                    out.extend(drive(key!("action-fluid-drive")));
+                }
                 let label = strings::format(key!("canvas-cell-empty"), &[&position]);
                 out.extend(
                     self.aimed("command.run", occupancy(json!("empty")), label)
@@ -1335,6 +1345,11 @@ impl Whole {
             None => {
                 for s in session.valve_solenoids(device) {
                     out.extend(self.solenoid_entry(session, device, &s));
+                }
+                // Drive a cylinder… after Go to the output (doc 11 §7.1 rule 14).
+                if session.is_drive_valve(device) {
+                    let label = strings::text(key!("action-fluid-drive")).to_owned();
+                    out.extend(self.aimed("fluid.drive", json!({ "valve": device.to_string() }), label));
                 }
             }
         }

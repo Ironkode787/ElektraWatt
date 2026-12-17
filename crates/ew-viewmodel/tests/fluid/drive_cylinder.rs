@@ -1,0 +1,207 @@
+// SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Drive a cylinder… in the window (doc 11 §7.1 rules 14 to 17) on a writable copy of the sample's valve terminal
+//! -201K1, whose valves -201K1-Q1 and -Q2 drive the cylinders -201M1 and -M2 and whose -Q3 and -Q4 are spare: the
+//! entries and their reasons, the Drive card with its ghost, Next position and several valves one column after another.
+//! Not here: the column's records and the command's refusals (`ew-api`'s `drive_cylinder.rs`).
+
+use crate::common::{Tmp, done, failed, refused, tables, toast};
+
+use ew_viewmodel::command_bar::{MenuSpot, canvas_menu};
+use ew_viewmodel::ew_api::commands::SpeedParam;
+use ew_viewmodel::shell::fluid::dialogs::FluidCardOrigin;
+use ew_viewmodel::shell::fluid::{DriveAt, DriveCard};
+use ew_viewmodel::shell::{CardOrigin, Mode, ShellModel};
+use ew_viewmodel::strings;
+use serde_json::json;
+
+/// The ID of the device tagged `tag`, selected as a navigator selects it.
+fn select(s: &mut ShellModel, tag: &str) -> String {
+    done(s, "select.set", json!({ "refs": [format!("tag:{tag}")] }));
+    s.selection().items[0].0.to_string()
+}
+
+/// The open Drive card.
+#[track_caller]
+fn card(s: &ShellModel) -> DriveCard {
+    match s.property_grid().card().map(|c| &c.origin) {
+        Some(CardOrigin::Fluid(FluidCardOrigin::Drive(d))) => (**d).clone(),
+        other => panic!("no Drive card: {other:?}"),
+    }
+}
+
+/// The position the card's column stands on.
+fn position(c: &DriveCard) -> Option<u32> {
+    c.position().map(|p| p.position)
+}
+
+/// The position Next position goes to.
+fn next(c: &DriveCard) -> Option<u32> {
+    match c.next {
+        Ok(DriveAt::Position { position, .. }) => Some(position),
+        _ => None,
+    }
+}
+
+/// Rules 14 to 16: Drive a cylinder… on the spare -201K1-Q3 opens the card on its position with the first actuator
+/// chosen and its column drawn as a ghost on the page; Next position places the column, says so, and opens the card on
+/// -Q4 with the choices kept and the Function counted on; with every position driving it is greyed in words, and Apply
+/// places the last column and closes the card.
+#[test]
+fn next_position_places_the_column_and_counts_the_function_on() {
+    let tmp = Tmp::new("drive-next");
+    let mut s = tmp.sample_in(Mode::Headless, true, "201");
+    let q3 = select(&mut s, "-201K1-Q3");
+    done(&mut s, "fluid.drive", json!({ "valve": q3 }));
+    let c = card(&s);
+    assert_eq!((position(&c), c.lead()), (Some(3), "of -201K1".to_owned()));
+    assert!(c.cmd.actuator.is_some(), "the first actuator is chosen");
+    let marks = s.drive_marks(0);
+    assert!(!marks.lines.is_empty() && marks.chip.is_some(), "{marks:?}");
+    assert!(marks.crossed.is_empty() && marks.outside.is_empty(), "{marks:?}");
+    assert_eq!(next(&c), Some(4));
+
+    done(
+        &mut s,
+        "fluid.drive_set",
+        json!({ "function": "Clamp 09", "speed": "flow_controls" }),
+    );
+    assert!(card(&s).cmd.speed_part.is_some(), "the first flow control is chosen");
+    done(&mut s, "fluid.drive_next", json!({}));
+    assert!(toast(&s).contains("driven by -201K1-Q3"), "{}", toast(&s));
+    let c = card(&s);
+    assert_eq!(position(&c), Some(4));
+    assert_eq!(c.cmd.function.as_deref(), Some("Clamp 10"));
+    assert_eq!(c.cmd.speed, SpeedParam::FlowControls);
+    let why = c.next.clone().expect_err("every other position drives");
+    assert_eq!(
+        strings::render(&why),
+        "Every position of -201K1 drives an actuator or holds a blanking plate."
+    );
+    assert_eq!(refused(&mut s, "fluid.drive_next", json!({})), "drive-next-none");
+
+    // The sample's cells are narrower than 11 steps: flow controls at -Q4 would cross those of -Q3 (rule 11). Apply
+    // fails with the card's words; without them the column fits.
+    let words = failed(&mut s, "preview.apply", json!({}));
+    assert!(words.starts_with("the column of -201K1-Q4 would cross"), "{words}");
+    done(&mut s, "fluid.drive_set", json!({ "speed": "none" }));
+    assert_eq!(card(&s).cmd.speed_part, None);
+    done(&mut s, "preview.apply", json!({}));
+    assert!(toast(&s).contains("driven by -201K1-Q4"), "{}", toast(&s));
+    assert!(s.property_grid().card().is_none(), "the card closes");
+}
+
+/// Rule 14: on the terminal's box each valve's position offers Drive a cylinder…, greyed in words where the valve drives
+/// already, as the valve's own menu is; the command refuses it alike.
+#[test]
+fn drive_is_greyed_in_words_where_a_valve_drives_already() {
+    let tmp = Tmp::new("drive-menus");
+    let mut s = tmp.sample_in(Mode::Headless, true, "201");
+    let why = "-201K1-Q1 drives -201M1 already: choose a position that drives nothing";
+    // The symbol of `device` on the page selected alone: the terminal's box drawn as its positions, a valve's symbol.
+    let symbol = |s: &mut ShellModel, device: &str| {
+        let rep = tables(s)
+            .reps
+            .iter()
+            .find(|r| {
+                r.device.is_some_and(|d| d.to_string() == device)
+                    && r.black_box.as_ref().is_none_or(|b| !b.cells.is_empty())
+            })
+            .map(|r| r.id.to_string())
+            .expect("its symbol");
+        done(s, "select.set", json!({ "ids": [rep] }));
+    };
+    let terminal = select(&mut s, "-201K1");
+    symbol(&mut s, &terminal);
+    let drive: Vec<(u64, bool)> = canvas_menu(&s, MenuSpot::Object, None)
+        .into_iter()
+        .filter(|i| i.id == "fluid.drive")
+        .map(|i| (i.params["position"].as_u64().unwrap_or(0), i.enabled))
+        .collect();
+    assert_eq!(drive, [(1, false), (2, false), (3, true), (4, true)]);
+    let q1 = select(&mut s, "-201K1-Q1");
+    symbol(&mut s, &q1);
+    let item = canvas_menu(&s, MenuSpot::Object, None)
+        .into_iter()
+        .find(|i| i.id == "fluid.drive")
+        .expect("the valve's own entry");
+    assert_eq!((item.enabled, item.reason.as_deref()), (false, Some(why)));
+    assert_eq!(
+        refused(&mut s, "fluid.drive", json!({ "valve": q1 })),
+        "refusal-drive-drives"
+    );
+}
+
+/// Rule 16: Next position wraps past the positions that drive to the first free one; a blanking plate is passed over
+/// too, and says why in the Position list; a range of the station view opens one column after another (rule 17).
+#[test]
+fn next_position_wraps_past_driving_positions_and_blanking_plates() {
+    let tmp = Tmp::new("drive-wrap");
+    let mut s = tmp.sample_in(Mode::Headless, true, "201");
+    let q4 = select(&mut s, "-201K1-Q4");
+    done(&mut s, "fluid.drive", json!({ "valve": q4 }));
+    assert_eq!(next(&card(&s)), Some(3));
+    done(&mut s, "preview.cancel", json!({}));
+
+    let terminal = select(&mut s, "-201K1");
+    done(&mut s, "plc.rack_editor", json!({ "station": terminal }));
+    let at = |n: u32, to: bool| json!({ "module": terminal, "position": n, "to": to });
+    done(&mut s, "plc.rack_select", at(3, false));
+    done(&mut s, "plc.rack_positions", json!({ "op": "blank" }));
+    done(&mut s, "preview.apply", json!({}));
+    done(&mut s, "fluid.drive", json!({ "valve": q4 }));
+    let c = card(&s);
+    assert!(c.next.is_err(), "{:?}", c.next);
+    let plate = c.positions.iter().find(|p| p.position == 3).expect("position 3");
+    assert!(plate.blank && plate.reason.is_some(), "{plate:?}");
+    done(&mut s, "preview.cancel", json!({}));
+
+    // The range 1 to 4 drives from 4 alone: 1 and 2 drive, 3 holds the plate.
+    done(&mut s, "plc.rack_editor", json!({ "station": terminal }));
+    done(&mut s, "plc.rack_select", at(1, false));
+    done(&mut s, "plc.rack_select", at(4, true));
+    done(&mut s, "fluid.drive", json!({ "range": true }));
+    let c = card(&s);
+    assert_eq!((position(&c), c.queue.len()), (Some(4), 1));
+}
+
+/// Rule 17: two valves selected are driven one column after another, top to bottom then left to right, the Position
+/// list holding them alone; Apply places each column as its own undo step and goes on to the next with the Function
+/// counted on, then closes.
+#[test]
+fn two_selected_valves_are_driven_one_after_another() {
+    let tmp = Tmp::new("drive-several");
+    let mut s = tmp.sample_in(Mode::Headless, true, "201");
+    done(
+        &mut s,
+        "select.set",
+        json!({ "refs": ["tag:-201K1-Q4", "tag:-201K1-Q3"] }),
+    );
+    done(&mut s, "fluid.drive", json!({}));
+    let c = card(&s);
+    assert_eq!((position(&c), c.lead()), (Some(3), "of -201K1 \u{b7} 1 of 2".to_owned()));
+    let listed: Vec<u32> = c.positions.iter().map(|p| p.position).collect();
+    assert_eq!(listed, [3, 4]);
+    done(&mut s, "fluid.drive_set", json!({ "function": "Lift 1" }));
+    done(&mut s, "preview.apply", json!({}));
+    let c = card(&s);
+    assert_eq!((position(&c), c.lead()), (Some(4), "of -201K1 \u{b7} 2 of 2".to_owned()));
+    assert_eq!(c.cmd.function.as_deref(), Some("Lift 2"));
+    done(&mut s, "preview.apply", json!({}));
+    assert!(s.property_grid().card().is_none(), "the card closes");
+    let q3 = select(&mut s, "-201K1-Q3");
+    let q4 = select(&mut s, "-201K1-Q4");
+    assert_eq!(
+        refused(&mut s, "fluid.drive", json!({ "valve": q4 })),
+        "refusal-drive-drives"
+    );
+    // One Undo takes the second column back, the first stays.
+    done(&mut s, "edit.undo", json!({}));
+    done(&mut s, "fluid.drive", json!({ "valve": q4 }));
+    done(&mut s, "preview.cancel", json!({}));
+    assert_eq!(
+        refused(&mut s, "fluid.drive", json!({ "valve": q3 })),
+        "refusal-drive-drives"
+    );
+}

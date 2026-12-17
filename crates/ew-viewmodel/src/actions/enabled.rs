@@ -941,6 +941,38 @@ pub(super) fn cards_named(m: &Whole, _: &Map<String, Value>) -> Result<(), Text>
     }
 }
 
+/// Drive a cylinder… on the selection (doc 11 §7.1 rule 14): a valve is selected.
+pub(super) fn drive_selected(m: &Whole) -> Result<(), Text> {
+    writable(m)?;
+    if m.drive_selected().is_empty() {
+        Err(key!("reason-drive-select-valve").into())
+    } else {
+        Ok(())
+    }
+}
+
+/// Drive a cylinder… on a valve (`valve`) or a valve terminal's position (`terminal`, `module`, `position`): greyed
+/// with `valve.drive`'s reason where the valve drives an actuator already or a tube leaves a working port (rule 14).
+pub(super) fn drive_named(m: &Whole, p: &Map<String, Value>) -> Result<(), Text> {
+    writable(m)?;
+    let Some(s) = m.project_session() else {
+        return Ok(());
+    };
+    let reason = match (named_record(p, "valve"), named_record(p, "terminal")) {
+        (Some(valve), _) => s.drive_blocker(valve),
+        (None, Some(terminal)) => {
+            let module = named_record(p, "module").unwrap_or(terminal);
+            let position = p.get("position").and_then(Value::as_u64);
+            s.drive_positions(terminal)
+                .into_iter()
+                .find(|r| r.module == module && Some(u64::from(r.position)) == position)
+                .and_then(|r| r.reason)
+        }
+        (None, None) => None,
+    };
+    reason.map_or(Ok(()), Err)
+}
+
 /// Add valve (`module`): the module has a valve part to add.
 pub(super) fn valve_part_named(m: &Whole, p: &Map<String, Value>) -> Result<(), Text> {
     writable(m)?;

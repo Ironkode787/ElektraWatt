@@ -17,6 +17,7 @@ use ew_viewmodel::ew_api::Text;
 use ew_viewmodel::navigators::table::GestureCellText;
 use ew_viewmodel::shell::CardOrigin;
 use ew_viewmodel::shell::cabinet::dialogs::CabinetOrigin;
+use ew_viewmodel::shell::fluid::dialogs::FluidCardOrigin;
 use ew_viewmodel::shell::{Mode, ShellModel};
 use ew_viewmodel::strings;
 use serde_json::json;
@@ -81,6 +82,12 @@ fn said(shell: &ShellModel) -> Vec<String> {
         CardOrigin::Pages(PagesCardOrigin::PageCopy { lead, rows, .. }) => {
             out.push(strings::render(lead));
             out.extend(words(rows));
+        }
+        // Why a position cannot drive, why Exhaust throttles and Next position are greyed.
+        CardOrigin::Fluid(FluidCardOrigin::Drive(d)) => {
+            out.extend(d.positions.iter().filter_map(|p| p.reason.as_ref()).map(strings::render));
+            out.extend(d.throttles.iter().map(strings::render));
+            out.extend(d.next.as_ref().err().map(strings::render));
         }
     }
     out

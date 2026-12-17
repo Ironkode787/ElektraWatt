@@ -48,4 +48,12 @@ impl Whole {
     pub(crate) fn sensor_adds_note(&self, form: &FormDialog) -> Option<String> {
         self.lens::<fluid::State>().sensor_adds_note(form)
     }
+    /// fluid's `apply_drive_card`.
+    pub(in crate::shell) fn apply_drive_card(&mut self, card: crate::properties::Card) -> Outcome {
+        self.lens_mut::<fluid::State>().apply_drive_card(card)
+    }
+    /// fluid's `drive_selected`.
+    pub(crate) fn drive_selected(&self) -> Vec<fluid::DriveAt> {
+        self.lens::<fluid::State>().drive_selected()
+    }
 }

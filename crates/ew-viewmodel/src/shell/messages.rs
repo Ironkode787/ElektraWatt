@@ -230,6 +230,11 @@ impl Frame {
                 return lines;
             }
         }
+        // What the Drive card's column would cross (doc 11 §7.1 rule 15).
+        let crossed = self.drive_marks(group).crossed;
+        if !crossed.is_empty() {
+            return crossed;
+        }
         let Some((members, cps)) = self.with_online(|o| (o.conflict.clone(), o.conflict_cps.clone())) else {
             return Vec::new();
         };

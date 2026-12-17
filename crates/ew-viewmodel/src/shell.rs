@@ -567,6 +567,8 @@ pub enum CardOrigin {
     Wires(Box<WiresCard>),
     /// A card that pages alone opens: a copy of pages.
     Pages(pages::dialogs::PagesCardOrigin),
+    /// A card that fluid alone opens: Drive a cylinder….
+    Fluid(fluid::dialogs::FluidCardOrigin),
 }
 
 impl CardOrigin {
@@ -587,6 +589,7 @@ impl CardOrigin {
             CardOrigin::Cabinet(origin) => origin.word(),
             CardOrigin::Wires(_) => "wires",
             CardOrigin::Pages(origin) => origin.word(),
+            CardOrigin::Fluid(origin) => origin.word(),
         }
     }
 

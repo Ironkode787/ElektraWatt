@@ -75,7 +75,7 @@ pub enum SpeedParam {
 /// of another kind, with other than one or two ports a valve drives, or with two on a valve with one working port;
 /// exhaust throttles on a terminal's valve or at an exhaust port with a tube; a speed part missing or of another kind; a
 /// blanking plate or an empty position without a valve; a column that does not fit. Outcome: the actuator.
-#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, PartialEq, Eq, Debug, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct DriveValve {
     /// The valve, a stand-alone one or one on a terminal.
@@ -312,8 +312,32 @@ impl DriveValve {
     }
 }
 
-/// The valve's own refusals (rule 19) on the frame `frame` of `valve`, whose main function is `f`: it drives already,
-/// a tube leaves a working port, exhaust throttles on a terminal or at a taken exhaust port.
+/// Why valve `valve` drives no new column, whatever is chosen (rule 19), on `q`: it drives an actuator already, or a
+/// tube leaves one of its working ports (4 first); `None` where it can. The command refuses by it, and the window greys
+/// Drive a cylinder… by it (rule 14).
+pub fn drive_blocker(q: &Q, valve: Id<Device>) -> Option<Text> {
+    let tag = |d: Id<Device>| ew_derive::short_tag(q, d);
+    if let Some(driven) = ew_derive::tracked_target(q, valve) {
+        return Some(text!("refusal-drive-drives", tag(valve), tag(driven)));
+    }
+    let main = (*q.get::<ew_derive::MainFunction>(valve))?;
+    let cps = q.get::<ew_derive::FunctionCps>(main);
+    for role in [FluidPortRole::Working4, FluidPortRole::Working2] {
+        let tubed = cps.iter().filter(|c| c.port_role.as_ref() == Some(&role)).find(|c| {
+            q.idx()
+                .connections_at_cp(main, c.idx)
+                .filter_map(|id| q.connections().get(id))
+                .any(|c| matches!(c.kind, ConnectionKind::Fluid(_)))
+        });
+        if let Some(c) = tubed {
+            return Some(text!("refusal-drive-working-tube", c.designation.clone(), tag(valve)));
+        }
+    }
+    None
+}
+
+/// The valve's own refusals (rule 19) on the frame `frame` of `valve`, whose main function is `f`: those of
+/// [`drive_blocker`], then exhaust throttles on a terminal or at a taken exhaust port.
 fn refuse_valve(
     tx: &TxBuilder<'_>,
     q: &Q,
@@ -322,21 +346,8 @@ fn refuse_valve(
     f: Id<Function>,
     frame: &ValveFrame,
 ) -> Result<(), CmdError> {
-    if let Some(driven) = ew_derive::tracked_target(q, valve) {
-        return tx.reject(text!(
-            "refusal-drive-drives",
-            words::device(tx, valve),
-            words::device(tx, driven)
-        ));
-    }
-    for role in [FluidPortRole::Working4, FluidPortRole::Working2] {
-        if let Some(p) = frame.port(&role).filter(|p| lined(tx, f, p.idx)) {
-            return tx.reject(text!(
-                "refusal-drive-working-tube",
-                port_designation(q, f, p.idx),
-                words::device(tx, valve)
-            ));
-        }
+    if let Some(text) = drive_blocker(q, valve) {
+        return tx.reject(text);
     }
     if cmd.speed == SpeedParam::ExhaustThrottles {
         if let Some(parent) = tx.get::<Device>(valve).and_then(|d| d.parent) {

@@ -109,6 +109,17 @@ fn range_tools(model: &Whole) -> Vec<(String, MenuEntry)> {
             MenuEntry::Item(ActionItem { label, ..item })
         }
     };
+    // Drive a cylinder… on each position of the range in turn (doc 11 §7.1 rule 14).
+    let drive = find("fluid.drive").map(|meta| {
+        let mut item = item_of(meta, model);
+        let params = json!({ "range": true });
+        let state = params
+            .as_object()
+            .map_or(Ok(()), |p| enabled_with(meta, model, p));
+        (item.enabled, item.reason) = (state.is_ok(), state.err().map(|k| strings::render(&k)));
+        label_item(&mut item, key!("action-fluid-drive"), params);
+        MenuEntry::Item(item)
+    });
     [
         list(Submenu::PositionFill),
         op(key!("rack-blank-plate"), "blank"),
@@ -116,6 +127,7 @@ fn range_tools(model: &Whole) -> Vec<(String, MenuEntry)> {
         list(Submenu::PositionState),
     ]
     .into_iter()
+    .chain(drive)
     .map(|entry| {
         let short = match &entry {
             MenuEntry::Item(item) => item.label.clone(),

@@ -13,6 +13,9 @@ mod tubes;
 pub use tubes::{TubeCard, TubeEntry};
 // The cylinder sensors' entries.
 pub(in crate::shell) mod sensors;
+// Drive a cylinder…: the Drive card, Next position, its ghost.
+mod drive;
+pub use drive::{DriveAt, DriveCard, DriveMarks, SENSOR_CHOICES, count_on};
 // The fields of the shell that only this area names.
 mod state;
 pub(crate) use state::State;
