@@ -284,6 +284,18 @@ impl FluidRefusal {
             FluidRefusal::LoadWarning => text!("refusal-fluid-load-warning"),
         }
     }
+
+    /// Whether this refusal holds for the share `p` in per cent (doc 11 §5.7 rule 17): [`Leakage`](Self::Leakage) below
+    /// 0 or above 100, [`LoadWarning`](Self::LoadWarning) 0 or below or above 100; `false` for every other refusal. The
+    /// one place of the two ranges, which the command and Fluid settings… read.
+    pub fn refuses_share(&self, p: ew_units::Dec3) -> bool {
+        let hundred = ew_units::Dec3(100_000);
+        match self {
+            FluidRefusal::Leakage => p.0 < 0 || p > hundred,
+            FluidRefusal::LoadWarning => p.0 <= 0 || p > hundred,
+            _ => false,
+        }
+    }
 }
 
 /// The first value of `fluid` Fluid settings… refuses, with the JSON Pointer of its place below the member (`/cut_allowance`,
@@ -295,12 +307,13 @@ pub fn check_fluid(
     if fluid.cut_allowance.is_some_and(|n| n.0 < 0) {
         return Err(("/cut_allowance".to_owned(), FluidRefusal::CutAllowance));
     }
-    let hundred = ew_units::Dec3(100_000);
-    if fluid.leakage.is_some_and(|p| p.0 < 0 || p > hundred) {
-        return Err(("/leakage".to_owned(), FluidRefusal::Leakage));
-    }
-    if fluid.load_warning.is_some_and(|p| p.0 <= 0 || p > hundred) {
-        return Err(("/load_warning".to_owned(), FluidRefusal::LoadWarning));
+    for (at, share, refusal) in [
+        ("/leakage", fluid.leakage, FluidRefusal::Leakage),
+        ("/load_warning", fluid.load_warning, FluidRefusal::LoadWarning),
+    ] {
+        if share.is_some_and(|p| refusal.refuses_share(p)) {
+            return Err((at.to_owned(), refusal));
+        }
     }
     for (i, e) in fluid.estimates.iter().enumerate() {
         if e.length.0 <= 0 {

@@ -539,7 +539,8 @@ impl Area<State> {
             }
         }
         // The leakage allowance and the load share warned above (doc 11 §5.7 rule 14): per cent, "%" after the number
-        // allowed; an empty field gives the program's value back. The command refuses a share outside its range.
+        // allowed; an empty field gives the program's value back. A share outside its range is refused here in the
+        // command's words, as the cut allowance is (the command's own refusal would name the field by its key).
         for (name, refusal) in [
             ("leakage", FluidRefusal::Leakage),
             ("load_warning", FluidRefusal::LoadWarning),
@@ -558,10 +559,10 @@ impl Area<State> {
                 continue;
             }
             match ew_units::Dec3::parse_lenient(text) {
-                Ok(share) => {
+                Ok(share) if !refusal.refuses_share(share) => {
                     fluid.insert(name.into(), json!(share.to_string()));
                 }
-                Err(_) => return self.form_failed(action, strings::render(&refusal.text())),
+                _ => return self.form_failed(action, strings::render(&refusal.text())),
             }
         }
         let shares_before = (

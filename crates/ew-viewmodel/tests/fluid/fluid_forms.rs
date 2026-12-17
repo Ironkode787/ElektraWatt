@@ -110,3 +110,32 @@ fn the_cut_allowance_takes_the_projects_decimal_separator() {
         "The cut allowance is a length of 0 mm or more, such as 15."
     );
 }
+
+/// A leakage allowance or a load share warned above outside its range (doc 11 §5.7 rule 17) is refused in the form in
+/// the rule's words alone, as the cut allowance is: no field key before them, in any language.
+#[test]
+fn a_share_outside_its_range_is_refused_in_the_rules_words() {
+    let tmp = Tmp::new("fluid-settings-shares");
+    let mut s = new_project(&tmp, Mode::Gui);
+    done(&mut s, "fluid.settings", json!({}));
+    for (field, typed, said) in [
+        (
+            "leakage",
+            "101",
+            "The leakage allowance is a share from 0 to 100 %, such as 10.",
+        ),
+        (
+            "load_warning",
+            "0 %",
+            "The warning share is above 0 and at most 100 %, such as 70.",
+        ),
+    ] {
+        // The form stays open after a refusal; the share refused before is emptied, the program's value again.
+        s.set_form_field("leakage", "");
+        s.set_form_field(field, typed);
+        let Outcome::Failed { message } = s.submit_form() else {
+            panic!("{typed} is no {field}");
+        };
+        assert_eq!(message, said, "{field}");
+    }
+}
