@@ -320,10 +320,10 @@ fn solenoid_valve(
         cps: cps(&designations),
         template,
         contacts: Vec::new(),
-        tech: vec![("coil_voltage", q("24", "V"))],
+        tech: Vec::new(),
         plc: None,
         mech: None,
-        sections: Some(json!({"fluid": {"solenoids": solenoids}})),
+        sections: Some(json!({"fluid": {"solenoids": solenoids, "coil": {"voltage": "24", "env": "dc"}}})),
         unit: None,
     }
 }
@@ -956,11 +956,11 @@ pub(crate) fn defs() -> Vec<Def> {
                 ("ew.fn.valve-coil", false, vec![0, 1]),
             ],
             contacts: Vec::new(),
-            tech: vec![("coil_voltage", q("24", "V"))],
+            tech: Vec::new(),
             plc: None,
             mech: None,
             // Solenoid 14 is the physical coil A1, A2 (no internal coil)
-            sections: Some(json!({"fluid": {"solenoids": ["14"]}})),
+            sections: Some(json!({"fluid": {"solenoids": ["14"], "coil": {"voltage": "24", "env": "dc"}}})),
             unit: None,
         },
         Def {
@@ -976,11 +976,11 @@ pub(crate) fn defs() -> Vec<Def> {
                 ("ew.fn.valve-coil", false, vec![0, 1]),
             ],
             contacts: Vec::new(),
-            tech: vec![("coil_voltage", q("24", "V"))],
+            tech: Vec::new(),
             plc: None,
             mech: None,
             // Solenoid 12 (it connects 1 to 2) is the physical coil A1, A2
-            sections: Some(json!({"fluid": {"solenoids": ["12"]}})),
+            sections: Some(json!({"fluid": {"solenoids": ["12"], "coil": {"voltage": "24", "env": "dc"}}})),
             unit: None,
         },
         // A generic valve terminal without Golden A's parts: a terminal of four valve positions whose eight
@@ -1100,7 +1100,7 @@ pub(crate) fn defs() -> Vec<Def> {
                 ("ew.fn.valve-solenoid", false, Vec::new()),
             ],
             contacts: Vec::new(),
-            tech: vec![("coil_voltage", q("24", "V"))],
+            tech: Vec::new(),
             plc: None,
             // A valve stands on its terminal's rail beside it, one block with it (an assembly member, doc 12 §2.7).
             mech: ts35("10", "107", "70"),
@@ -1125,7 +1125,7 @@ pub(crate) fn defs() -> Vec<Def> {
                 ("ew.fn.valve-solenoid", false, Vec::new()),
             ],
             contacts: Vec::new(),
-            tech: vec![("coil_voltage", q("24", "V"))],
+            tech: Vec::new(),
             plc: None,
             mech: None,
             sections: Some(

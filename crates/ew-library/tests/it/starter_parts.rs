@@ -98,7 +98,10 @@ const VERSION: &str = "0.1.0";
 /// 0.29.0 since the valve terminals with a bus node EW-GEN-VTM-1 and -2 take two modules, EW-GEN-VTM-2 is made in 4 to
 /// 24 positions (its push-in ports at each of them), and the input module for a valve terminal EW-GEN-VTI-1 was added;
 /// the valve terminals' Dutch descriptions say "ventielposities".
-const LIBRARY_VERSION: &str = "0.29.0";
+/// 0.30.0 since the solenoid valves give their coil's voltage once, in their pneumatic section (`fluid.coil`, which the
+/// coil check reads), not also as technical data, and the stand-alone ones' coil pins carry the clamp of the plug they
+/// take (doc 07 §5.14.2).
+const LIBRARY_VERSION: &str = "0.30.0";
 /// The version of a part not in [`BUMPED`]: 0.1.1 since every part gained its Dutch description.
 const PART_VERSION: &str = "0.1.1";
 /// The parts whose content changed after 0.1.0, at their next patch version (the selector switch on a
@@ -113,13 +116,14 @@ const PART_VERSION: &str = "0.1.1";
 /// form (0.27.0); the bulkhead fitting, the valve terminals and the silencer since their ports say what they take
 /// (0.27.1); the proximity sensor and the residual-current device since their ratings are their technical data, not
 /// their description (0.28.0); the valve terminals with a bus node since they take modules, EW-GEN-VTM-2 since it is
-/// made in a range, and EW-GEN-VTP-1 since its Dutch description says "ventielposities" (0.29.0).
+/// made in a range, and EW-GEN-VTP-1 since its Dutch description says "ventielposities" (0.29.0); the solenoid valves
+/// since their coil's voltage is their pneumatic section's and the stand-alone ones' coil pins have a clamp (0.30.0).
 const BUMPED: &[(&str, &str)] = &[
     ("EW-GEN-SEL-1", "0.1.3"),
     ("EW-GEN-EP-1", "0.1.2"),
     ("EW-GEN-EP-2", "0.1.2"),
-    ("EW-GEN-VLV-1", "0.3.2"),
-    ("EW-GEN-VLV-2", "0.2.2"),
+    ("EW-GEN-VLV-1", "0.3.3"),
+    ("EW-GEN-VLV-2", "0.2.3"),
     ("EW-GEN-RLY-1", "0.1.4"),
     ("EW-GEN-CON-1", "0.1.5"),
     ("EW-GEN-CPU-1", "0.1.4"),
@@ -158,7 +162,7 @@ const BUMPED: &[(&str, &str)] = &[
     ("EW-GEN-CBL-25", "0.1.3"),
     ("EW-GEN-CBL-6", "0.1.2"),
     ("EW-GEN-SIL-1", "0.1.3"),
-    ("EW-GEN-VLV-3", "0.1.3"),
+    ("EW-GEN-VLV-3", "0.1.4"),
     ("EW-GEN-AIR-1", "0.1.3"),
     ("EW-GEN-EST-6", "0.1.3"),
     ("EW-GEN-GLD-M16", "0.1.2"),
@@ -174,18 +178,18 @@ const BUMPED: &[(&str, &str)] = &[
     ("EW-GEN-ROT-1", "0.1.2"),
     ("EW-GEN-PRX-1", "0.1.2"),
     ("EW-GEN-GRP-1", "0.1.2"),
-    ("EW-GEN-VLV-6", "0.1.2"),
+    ("EW-GEN-VLV-6", "0.1.3"),
     ("EW-GEN-VLV-11", "0.1.2"),
     ("EW-GEN-VLV-12", "0.1.2"),
-    ("EW-GEN-VLV-7", "0.1.2"),
-    ("EW-GEN-VLV-8", "0.1.2"),
+    ("EW-GEN-VLV-7", "0.1.3"),
+    ("EW-GEN-VLV-8", "0.1.3"),
     ("EW-GEN-VLV-14", "0.1.2"),
-    ("EW-GEN-VLV-5", "0.1.2"),
+    ("EW-GEN-VLV-5", "0.1.3"),
     ("EW-GEN-VLV-9", "0.1.2"),
     ("EW-GEN-VLV-10", "0.1.2"),
     ("EW-GEN-VLV-13", "0.1.2"),
-    ("EW-GEN-VLV-4", "0.1.2"),
-    ("EW-GEN-VLV-53", "0.1.2"),
+    ("EW-GEN-VLV-4", "0.1.3"),
+    ("EW-GEN-VLV-53", "0.1.3"),
     ("EW-GEN-VTP-1", "0.1.4"),
     ("EW-GEN-VTS-1", "0.1.2"),
     ("EW-GEN-CHK-1", "0.1.2"),
@@ -273,6 +277,14 @@ fn clamps(number: &str, designation: &str) -> Option<Value> {
         "EW-GEN-EST-6" => Some(json!({"clamp_type": "ring_stud"})),
         "EW-GEN-CPU-1" | "EW-GEN-CPU-2" | "EW-GEN-DI-1" | "EW-GEN-DO-1" | "EW-GEN-RIO-1" | "EW-GEN-VTM-1"
         | "EW-GEN-VTM-2" => Some(json!({"max_conductors": 2, "twin_ferrule": true})),
+        // A stand-alone solenoid valve's coil pins (A1, A2, B1, B2) take the clamp of the plug the coil takes, one wire
+        // of 0.5 to 1.5 mm² (doc 07 §5.14.2); its ports are no clamps.
+        "EW-GEN-VLV-1" | "EW-GEN-VLV-2" | "EW-GEN-VLV-4" | "EW-GEN-VLV-5" | "EW-GEN-VLV-6" | "EW-GEN-VLV-7"
+        | "EW-GEN-VLV-8"
+            if designation.starts_with(['A', 'B']) =>
+        {
+            Some(json!({"clamp_type": "screw", "csa_min": "0.5", "csa_max": "1.5", "max_conductors": 1}))
+        }
         _ => None,
     }
 }
@@ -280,7 +292,7 @@ fn clamps(number: &str, designation: &str) -> Option<Value> {
 /// The confidence of the sections of part `number` that hold test data (doc 07 §2.5): the clamp data of the terminals
 /// and breakers, the parts for the workshop, and the ferrules' colours, unverified against DIN 46228-4.
 fn confidence(number: &str, kind: Option<&str>) -> Option<Value> {
-    if clamps(number, "1").is_some() {
+    if clamps(number, "1").or_else(|| clamps(number, "A1")).is_some() {
         return Some(json!({"cp_pattern": "test"}));
     }
     match kind {
@@ -1301,9 +1313,10 @@ fn the_generic_cpu_has_its_dp_port() {
     }
 }
 
-/// The stand-alone valve EW-GEN-VLV-1 (0.3.2) declares solenoid 14 in its fluid section; the valve body is its main
+/// The stand-alone valve EW-GEN-VLV-1 (0.3.3) declares solenoid 14 in its fluid section; the valve body is its main
 /// function on the pattern's ports 1 to 5 (the former pattern CP "14" is gone), and its coil is the physical A1, A2 of
-/// its second function on `ew.fn.valve-coil`, so it has no internal coil.
+/// its second function on `ew.fn.valve-coil`, so it has no internal coil. The coil's voltage is its fluid section's
+/// alone, and its pins A1 and A2 are clamps of one wire while its ports are none (doc 07 §5.14.2).
 #[test]
 fn the_stand_alone_valve_declares_its_solenoid_on_its_physical_coil() {
     let parts = parts();
@@ -1314,10 +1327,23 @@ fn the_stand_alone_valve_declares_its_solenoid_on_its_physical_coil() {
             _ => None,
         })
         .expect("the generic valve");
-    assert_eq!(valve.version, "0.3.2");
+    assert_eq!(valve.version, "0.3.3");
     let fluid = valve.item.sections.fluid.as_ref().expect("a fluid section");
     let solenoids: Vec<&str> = fluid.solenoids.iter().map(|s| s.as_str()).collect();
     assert_eq!(solenoids, ["14"]);
+    assert!(
+        fluid.coil.as_ref().is_some_and(|c| c.voltage.is_some()),
+        "the coil's voltage in the fluid section"
+    );
+    assert!(
+        valve.item.tech_data.iter().all(|t| t.key.as_str() != "coil_voltage"),
+        "the coil's voltage once"
+    );
+    let clamps: Vec<(&str, Option<u8>)> = (valve.item.cp_pattern.iter())
+        .filter(|c| c.csa_max.is_some())
+        .map(|c| (c.designation.as_str(), c.max_conductors))
+        .collect();
+    assert_eq!(clamps, [("A1", Some(1)), ("A2", Some(1))]);
     let pattern: Vec<&str> = valve
         .item
         .cp_pattern

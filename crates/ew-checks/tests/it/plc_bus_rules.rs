@@ -404,6 +404,25 @@ fn ew_plc_014_output_load() {
     );
 }
 
+/// EW-PLC-014 reads a solenoid valve's coil where the part's technical data give no load (doc 11 §2.6): a 24 W coil at
+/// 24 V is a 1 A load on an output rated 500 mA.
+#[test]
+fn ew_plc_014_reads_a_valve_coils_power() {
+    const VALVE_PART: u128 = 0x606;
+    let ratings = json!({"ratings": {"channel_ma": 500, "module_ma": 800}});
+    let mut fx = card("do", "coil", &ratings, &json!({}), &json!({}));
+    fx.part(
+        VALVE_PART,
+        "VALVE-1",
+        &json!({"kind": "device", "sections": {"fluid": {"coil": {"voltage": "24", "power_w": "24"}}}}),
+    );
+    fx.with_parts(FIELD, &[VALVE_PART]);
+    assert_eq!(
+        forms(&found(&fx.build(), "EW-PLC-014")),
+        ["channel", "module"]
+    );
+}
+
 /// EW-SAF-001 (FR-PLC-042): two F-modules with F-destination 100, one outside its range; a missing address.
 #[test]
 fn ew_saf_001_f_destination() {
