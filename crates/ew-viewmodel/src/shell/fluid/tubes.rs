@@ -67,7 +67,7 @@ impl Area<State> {
 
     /// The Air consumption tab's notes in the window's language (doc 11 §5.7): the first under its grid, every one in
     /// its tooltip; none without a project.
-    pub(crate) fn air_notes(&self) -> Vec<String> {
+    pub fn air_notes(&self) -> Vec<String> {
         self.project_session()
             .map(|s| s.air_notes().iter().map(strings::render).collect())
             .unwrap_or_default()

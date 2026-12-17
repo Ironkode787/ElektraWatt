@@ -87,8 +87,16 @@ fn plant() -> Fx {
         &json!({"category": ["CylinderFluid", "Fluid", "Test"]}),
     );
     let fluid = |data: Value| json!({"sections": {"fluid": data}});
-    fx.part(AIR_PART, "OWN-AIR", &fluid(json!({"ports": [{"designation": "1", "qn": "1500"}]})));
-    fx.part(UNIT_PART, "OWN-FRL", &fluid(json!({"ports": [{"designation": "2", "qn": "300"}]})));
+    fx.part(
+        AIR_PART,
+        "OWN-AIR",
+        &fluid(json!({"ports": [{"designation": "1", "qn": "1500"}]})),
+    );
+    fx.part(
+        UNIT_PART,
+        "OWN-FRL",
+        &fluid(json!({"ports": [{"designation": "2", "qn": "300"}]})),
+    );
     fx.part(
         VALVE_PART,
         "OWN-VLV",
@@ -126,9 +134,17 @@ fn plant() -> Fx {
     }
     fx.rec_mut(&us(M1))["duty"] = json!({"load": "400"});
     fx.rec_mut(&us(M2))["duty"] = json!({"cycles": "40", "speed": "500"});
-    fx.push(json!({"$k": "medium_def", "id": us(0x4100), "at": {"cp": [us(AS1 + 0x100), 0]}, "medium": us(AIR)}));
+    fx.push(
+        json!({"$k": "medium_def", "id": us(0x4100), "at": {"cp": [us(AS1 + 0x100), 0]}, "medium": us(AIR)}),
+    );
     let mut line = |n: u128, a: (u128, u16), b: (u128, u16)| {
-        fx.conn(n, P1, Ep::Cp(a.0 + 0x100, a.1), Ep::Cp(b.0 + 0x100, b.1), &json!({"kind": {"fluid": {}}}));
+        fx.conn(
+            n,
+            P1,
+            Ep::Cp(a.0 + 0x100, a.1),
+            Ep::Cp(b.0 + 0x100, b.1),
+            &json!({"kind": {"fluid": {}}}),
+        );
     };
     line(0x4001, (AS1, 0), (A1, 0));
     for (n, q, m) in [(0x4010, Q1, M1), (0x4020, Q2, M2)] {
@@ -155,13 +171,17 @@ fn ew_fl_018_warns_a_load_above_the_projects_share() {
     let fx = plant();
     assert_eq!(
         messages(&fx, "EW-FL-018"),
-        ["-1M1 moves 400 N, 83 % of its 483 N advancing at 6 bar, above the project's 70 %: choose a larger piston or a \
-          higher pressure"]
+        [
+            "-1M1 moves 400 N, 83 % of its 483 N advancing at 6 bar, above the project's 70 %: choose a larger piston or a \
+          higher pressure"
+        ]
     );
     assert_eq!(
         dutch(&fx.build(), "EW-FL-018"),
-        ["-1M1 beweegt 400 N, 83 % van zijn 483 N bij uitschuiven bij 6 bar, boven de 70 % van het project: kies een \
-          grotere zuiger of een hogere druk"]
+        [
+            "-1M1 beweegt 400 N, 83 % van zijn 483 N bij uitschuiven bij 6 bar, boven de 70 % van het project: kies een \
+          grotere zuiger of een hogere druk"
+        ]
     );
     let mut fx = plant();
     fx.settings = json!({"fluid": {"load_warning": "90"}});
@@ -176,13 +196,17 @@ fn ew_fl_019_names_the_unit_that_passes_more_than_its_flow() {
     let fx = plant();
     assert_eq!(
         messages(&fx, "EW-FL-019"),
-        ["-1A1 passes ≈ 360.7 Nl/min, leakage 10 % included, above its nominal flow of 300 l/min: choose a unit with \
-          a larger nominal flow, or lower the cycles"]
+        [
+            "-1A1 passes ≈ 360.7 Nl/min, leakage 10 % included, above its nominal flow of 300 l/min: choose a unit with \
+          a larger nominal flow, or lower the cycles"
+        ]
     );
     assert_eq!(
         dutch(&fx.build(), "EW-FL-019"),
-        ["-1A1 laat ≈ 360,7 Nl/min door, lektoeslag 10 % inbegrepen, boven zijn nominaal debiet van 300 l/min: kies \
-          een eenheid met een groter nominaal debiet, of verlaag de cycli"]
+        [
+            "-1A1 laat ≈ 360,7 Nl/min door, lektoeslag 10 % inbegrepen, boven zijn nominaal debiet van 300 l/min: kies \
+          een eenheid met een groter nominaal debiet, of verlaag de cycli"
+        ]
     );
 }
 
@@ -193,13 +217,17 @@ fn ew_fl_020_tells_a_valve_flow_below_the_speeds_need() {
     let fx = plant();
     assert_eq!(
         messages(&fx, "EW-FL-020"),
-        ["-1M2 needs 647 Nl/min to move at 500 mm/s at 6 bar; its valve -1Q2 gives 400 l/min: a valve with a larger \
-          flow, or a lower speed"]
+        [
+            "-1M2 needs 647 Nl/min to move at 500 mm/s at 6 bar; its valve -1Q2 gives 400 l/min: a valve with a larger \
+          flow, or a lower speed"
+        ]
     );
     assert_eq!(
         dutch(&fx.build(), "EW-FL-020"),
-        ["-1M2 heeft 647 Nl/min nodig om met 500 mm/s te bewegen bij 6 bar; zijn ventiel -1Q2 geeft 400 l/min: een \
-          ventiel met een groter debiet, of een lagere snelheid"]
+        [
+            "-1M2 heeft 647 Nl/min nodig om met 500 mm/s te bewegen bij 6 bar; zijn ventiel -1Q2 geeft 400 l/min: een \
+          ventiel met een groter debiet, of een lagere snelheid"
+        ]
     );
     let mut fx = plant();
     fx.device(K1, "K", Some(1));

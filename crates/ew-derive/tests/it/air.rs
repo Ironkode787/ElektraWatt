@@ -78,7 +78,14 @@ fn base() -> Fx {
         }
         fx.lib_item("fndef", n, item);
     };
-    def(&mut fx, SRC, ["Fluid", "Source", "Test"], "pole", json!([port(0, "1", "generic")]), json!({}));
+    def(
+        &mut fx,
+        SRC,
+        ["Fluid", "Source", "Test"],
+        "pole",
+        json!([port(0, "1", "generic")]),
+        json!({}),
+    );
     def(
         &mut fx,
         UNIT,
@@ -111,26 +118,45 @@ fn base() -> Fx {
         json!([port(0, "A", "consumer"), port(1, "B", "consumer")]),
         json!({}),
     );
-    def(&mut fx, CYL_A, ["CylinderFluid", "Fluid", "Test"], "pole", json!([port(0, "A", "consumer")]), json!({}));
+    def(
+        &mut fx,
+        CYL_A,
+        ["CylinderFluid", "Fluid", "Test"],
+        "pole",
+        json!([port(0, "A", "consumer")]),
+        json!({}),
+    );
     def(
         &mut fx,
         REG,
         ["Fluid", "AirPreparation", "Test"],
         "pole",
-        json!([port(0, "1", "supply1"), port(1, "2", "working2"), port(2, "3", "exhaust3")]),
+        json!([
+            port(0, "1", "supply1"),
+            port(1, "2", "working2"),
+            port(2, "3", "exhaust3")
+        ]),
         json!({"valve_model": {"sections": [{"positions": [{"label": "0", "paths": [flow(0, 1), flow(1, 2)]}]}]}}),
     );
-    part(&mut fx, AIR_PART, "OWN-AIR", json!({"ports": [{"designation": "1", "qn": "1500"}]}));
-    part(&mut fx, UNIT_PART, "OWN-FRL", json!({"ports": [{"designation": "2", "qn": "300"}]}));
+    part(
+        &mut fx,
+        AIR_PART,
+        "OWN-AIR",
+        json!({"ports": [{"designation": "1", "qn": "1500"}]}),
+    );
+    part(
+        &mut fx,
+        UNIT_PART,
+        "OWN-FRL",
+        json!({"ports": [{"designation": "2", "qn": "300"}]}),
+    );
     part(
         &mut fx,
         VALVE_PART,
         "OWN-VLV",
         json!({"ports": [{"designation": "2", "qn": "400"}, {"designation": "4", "qn": "400"}]}),
     );
-    let cylinder = |d: i64, r: i64, s: i64| {
-        json!({"cylinder": {"piston": mm(d), "rod": mm(r), "stroke": mm(s), "acting": "double"}})
-    };
+    let cylinder = |d: i64, r: i64, s: i64| json!({"cylinder": {"piston": mm(d), "rod": mm(r), "stroke": mm(s), "acting": "double"}});
     part(&mut fx, CYL_63, "OWN-LIFT", cylinder(63, 20, 200));
     part(&mut fx, CYL_32, "OWN-PUSH", cylinder(32, 12, 100));
     part(
@@ -139,7 +165,12 @@ fn base() -> Fx {
         "OWN-CLAMP",
         json!({"cylinder": {"piston": mm(32), "stroke": mm(100)}}),
     );
-    part(&mut fx, GRIPPER, "OWN-GRIP", json!({"cylinder": {"acting": "double"}}));
+    part(
+        &mut fx,
+        GRIPPER,
+        "OWN-GRIP",
+        json!({"cylinder": {"acting": "double"}}),
+    );
     part(
         &mut fx,
         MODULE_PART,
@@ -275,8 +306,15 @@ fn a_modules_entry_for_the_valves_position_gives_the_valve_flow() {
     let q = Q::new(&m);
     let rows = q.get::<AirRows>(());
     let a = &rows.actuators[&id(M1)];
-    assert_eq!(a.valves.iter().map(|v| v.qn).collect::<Vec<_>>(), [Some(dec("700"))]);
-    assert_eq!(a.short_valves().count(), 0, "700 l/min covers the 647 its speed needs");
+    assert_eq!(
+        a.valves.iter().map(|v| v.qn).collect::<Vec<_>>(),
+        [Some(dec("700"))]
+    );
+    assert_eq!(
+        a.short_valves().count(),
+        0,
+        "700 l/min covers the 647 its speed needs"
+    );
     assert_eq!(a.not_counted, Some(NotCounted::NoCycles));
 }
 

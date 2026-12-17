@@ -70,13 +70,21 @@ fn row<'a>(table: &'a NavTable, tag: &str) -> &'a NavNode {
 
 /// The text of `node`'s cell in the column `key`.
 fn cell(table: &NavTable, node: &NavNode, key: &str) -> String {
-    let c = table.columns.iter().position(|c| c.key == key).expect("the column");
+    let c = table
+        .columns
+        .iter()
+        .position(|c| c.key == key)
+        .expect("the column");
     node.cells[c].clone()
 }
 
 /// The text of the row `key` (`device/duty.load`) of the sheet, if it has one.
 fn sheet_text(sheet: &PropertySheet, key: &str) -> Option<String> {
-    let row = sheet.sections.iter().flat_map(|s| &s.rows).find(|r| r.key == key)?;
+    let row = sheet
+        .sections
+        .iter()
+        .flat_map(|s| &s.rows)
+        .find(|r| r.key == key)?;
     Some(match &row.value {
         RowValue::One { text, .. } => text.clone(),
         _ => String::new(),
@@ -106,7 +114,11 @@ fn the_samples_cylinders_read_force_and_air_once_a_medium_reaches_them_and_their
     );
     let table = s.navigator_table(NavKind::Actuators);
     let before = row(&table, "-201M1");
-    let force = table.columns.iter().position(|c| c.key == "force_adv").expect("Force adv.");
+    let force = table
+        .columns
+        .iter()
+        .position(|c| c.key == "force_adv")
+        .expect("Force adv.");
     assert_eq!(cell(&table, before, "force_adv"), "—");
     assert_eq!(
         ew_api::output::table_edit::cell_reason_key(&table, before, force),
@@ -138,7 +150,10 @@ fn the_samples_cylinders_read_force_and_air_once_a_medium_reaches_them_and_their
         ),
         "fields.set: -201X1 is no actuator: cycles, load and speed belong to a cylinder, a gripper or a drive"
     );
-    assert_eq!(sheet_text(&s.property_sheet(&[supply.as_uuid()]), "device/duty.cycles"), None);
+    assert_eq!(
+        sheet_text(&s.property_sheet(&[supply.as_uuid()]), "device/duty.cycles"),
+        None
+    );
 
     run(
         &mut s,
@@ -149,13 +164,22 @@ fn the_samples_cylinders_read_force_and_air_once_a_medium_reaches_them_and_their
     let table = s.navigator_table(NavKind::Actuators);
     let warned = row(&table, "-201M2");
     assert_eq!(cell(&table, warned, "load_share"), "83 %");
-    assert!(warned.badges.iter().any(|b| b == "load_above"), "{:?}", warned.badges);
+    assert!(
+        warned.badges.iter().any(|b| b == "load_above"),
+        "{:?}",
+        warned.badges
+    );
     let sheet = s.property_sheet(&[m2.as_uuid()]);
     assert_eq!(sheet_text(&sheet, "device/duty.load").as_deref(), Some("400"));
-    assert_eq!(sheet_text(&sheet, "device/derived.air.load_share").as_deref(), Some("83 %"));
+    assert_eq!(
+        sheet_text(&sheet, "device/derived.air.load_share").as_deref(),
+        Some("83 %")
+    );
     assert_eq!(
         load_warnings(&s),
-        ["-201M2 moves 400 N, 83 % of its 483 N advancing at 6 bar, above the project's 70 %: choose a larger piston or a higher pressure"]
+        [
+            "-201M2 moves 400 N, 83 % of its 483 N advancing at 6 bar, above the project's 70 %: choose a larger piston or a higher pressure"
+        ]
     );
 
     // A warning share of 90 % clears it; undone, the warning is back.
@@ -173,7 +197,10 @@ fn the_samples_cylinders_read_force_and_air_once_a_medium_reaches_them_and_their
     assert_eq!(load_warnings(&s).len(), 1);
     s.undo(&Origin::Gui).expect("undo the load");
     assert!(load_warnings(&s).is_empty());
-    assert_eq!(sheet_text(&s.property_sheet(&[m2.as_uuid()]), "device/duty.load").as_deref(), Some(""));
+    assert_eq!(
+        sheet_text(&s.property_sheet(&[m2.as_uuid()]), "device/duty.load").as_deref(),
+        Some("")
+    );
 }
 
 #[test]
@@ -182,7 +209,11 @@ fn the_air_consumption_lists_a_supply_its_cylinders_and_its_leakage_in_the_repor
     give_medium(&mut s);
     let table = s.navigator_table(NavKind::Air);
     let rows: Vec<&NavNode> = table.nodes.iter().filter(|n| n.table_row).collect();
-    let at = |label: &str| rows.iter().position(|n| n.label == label).unwrap_or_else(|| panic!("no row {label}"));
+    let at = |label: &str| {
+        rows.iter()
+            .position(|n| n.label == label)
+            .unwrap_or_else(|| panic!("no row {label}"))
+    };
     // The supply's row heads its cylinders, then its leakage.
     let supply = at("Compressed air");
     assert!(rows[supply].badges.iter().any(|b| b == "supply"));
@@ -193,7 +224,12 @@ fn the_air_consumption_lists_a_supply_its_cylinders_and_its_leakage_in_the_repor
         .expect("the leakage row");
     assert!(at("-201M2") < leakage);
     // The supply's row stands for its medium, so a click highlights its zones as the Medium table's row does.
-    let medium: Vec<Uuid> = s.query().table::<ew_schema::Medium>().iter().map(|(id, _)| id.as_uuid()).collect();
+    let medium: Vec<Uuid> = s
+        .query()
+        .table::<ew_schema::Medium>()
+        .iter()
+        .map(|(id, _)| id.as_uuid())
+        .collect();
     assert_eq!(rows[supply].records, medium);
     assert!(!s.air_notes().is_empty());
 }
