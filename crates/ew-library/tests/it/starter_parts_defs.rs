@@ -1425,13 +1425,14 @@ pub(crate) fn defs() -> Vec<Def> {
             unit: None,
         },
         // The cylinder sensor (doc 11 §3.4 rule 2): its mark on the cylinder is its main function, its three-wire PNP
-        // contact the electrical one, on an M8 plug: BN +24 V (pin 1), BU 0 V (pin 3), BK the signal (pin 4).
+        // contact the electrical one, on an M8 plug: BN +24 V (pin 1), BU 0 V (pin 3), BK the signal (pin 4). Its 24 V
+        // is its technical data, not its description (a noun phrase, EW-CORE-065).
         Def {
             number: "EW-GEN-CYS-1",
             kind: None,
             description: [
-                "Cylinder sensor, magnetic, PNP, three-wire, normally open, 24 V DC, M8 plug",
-                "Cilindersensor, magnetisch, PNP, driedraads, maakcontact, 24 V DC, M8-steker",
+                "Cylinder sensor, magnetic, PNP, three-wire, normally open, M8 plug",
+                "Cilindersensor, magnetisch, PNP, driedraads, maakcontact, M8-steker",
             ],
             cps: cps(&["BN", "BK", "BU"]),
             template: vec![

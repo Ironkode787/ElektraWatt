@@ -37,10 +37,11 @@ electrical page and wired through terminals to an input) or **plugged** (into an
      3), and under them the `function_text` slot every ISO symbol has ([07a](07a-symbol-design-standard.md), placed
      by hand), left out of the arrangement `mark` that the marks are drawn with;
    - an `xref` slot under the tag of `ew.iec.proximity-sensor-pnp` and its QET twin (a new version of each);
-   - the part **EW-GEN-CYS-1** "Cylinder sensor, magnetic, PNP, three-wire, normally open, 24 V DC, M8 plug" /
-     "Cilindersensor, magnetisch, PNP, driedraads, maakcontact, 24 V DC, M8-steker": template
+   - the part **EW-GEN-CYS-1** "Cylinder sensor, magnetic, PNP, three-wire, normally open, M8 plug" /
+     "Cilindersensor, magnetisch, PNP, driedraads, maakcontact, M8-steker": template
      [`ew.fn.cylinder-sensor` (main), `ew.fn.proximity-sensor-pnp`]; pins BN (+24 V, M8 pin 1), BU (0 V, pin 3) and
-     BK (the signal, pin 4); contact `no` from BN to BK.
+     BK (the signal, pin 4); contact `no` from BN to BK; its rated voltage, 24 V, in its technical data, where
+     EW-CORE-065 wants a rating (its description is a noun phrase).
 
    A sensor of one's own is a part made in Parts as a device with symbols ([07](07-place.md) §5.5) whose Drawn as
    lists the mark first and its electrical piece after it.

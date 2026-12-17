@@ -999,3 +999,19 @@ fn gap((a0, a1): (Pt2, Pt2), (b0, b1): (Pt2, Pt2)) -> i64 {
     let dy = (b0.y.0 - a1.y.0).max(a0.y.0 - b1.y.0).max(0);
     dx + dy
 }
+
+/// Rule 2: the starter cylinder sensor's description is a noun phrase and its 24 V its technical data, so a project
+/// that mounts it, here under a number of one's own, draws no EW-CORE-065 for it.
+#[test]
+fn the_cylinder_sensor_part_raises_no_description_lint() {
+    let mut s = common::sample();
+    let m1 = device(&s, "-201M1");
+    add(&mut s, &[m1], json!(["retracted"]));
+    let check = s.check(&ew_api::checks::PRE_DELIVERY, ew_api::checks::CheckMode::Release);
+    let lint: Vec<String> = (check.findings.iter())
+        .filter(|f| f.rule == "EW-CORE-065")
+        .map(|f| ew_checks::render(f, "en-GB"))
+        .filter(|t| t.contains("OWN-CYS-1"))
+        .collect();
+    assert_eq!(lint, Vec::<String>::new());
+}
