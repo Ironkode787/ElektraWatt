@@ -47,6 +47,7 @@ change here.
 - behaviour-change: Parts takes a valve terminal's Positions beside its Fewest and Most positions, checks the three together on Save, and refuses in words a Positions outside its range, a range whose outputs do not divide over its positions, or whose top position needs a pin the plug lacks; a terminal's outputs follow its Positions.
 - behaviour-change: A valve put on a terminal's position without a symbol for its cell (a script without its copies) says it is not drawn there and names Draw its valves in the valve terminal.
 - behaviour-change: `valve.set_occupancy` refuses a part that is no valve for a valve terminal, as `valve.set_positions` does.
+- behaviour-change: The Positions field of a valve terminal being placed, and of its station view's header, takes the count when a click leaves it; a count it refuses places or changes nothing and keeps the field, as typed and with the keys.
 - behaviour-change: `ew apply` prints what each replayed line says beside its change (a valve put on a position undrawn) as `notice:` lines on stderr.
 - text-change: The Dutch word for a valve terminal's positions in Parts is "Posities" (was "Standen").
 - behaviour-change: EW-CORE-048 judges only an assembly one of whose order codes names a part: order codes typed for the configuration list alone no longer report every child as uncovered.

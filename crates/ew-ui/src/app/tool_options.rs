@@ -214,7 +214,8 @@ impl App {
                 });
             });
         // The keys go back to the tool when the pointer goes back to the sheet: with a name typed and the pointer
-        // moved to where the point goes, D turns the direction and is not typed into the name.
+        // moved to where the point goes, D turns the direction and is not typed into the name. A count the Positions
+        // field refused keeps them, to be typed on (doc 11 §3.2 rule 2).
         let to_sheet = ctx.input(|i| {
             i.pointer.delta() != egui::Vec2::ZERO
                 && i.pointer
@@ -222,6 +223,7 @@ impl App {
                     .is_some_and(|p| pane.contains(p) && !card.response.rect.contains(p))
         });
         if to_sheet
+            && !positions.as_ref().is_some_and(|c| c.refused.is_some())
             && ctx.text_edit_focused()
             && let Some(focused) = ctx.memory(|m| m.focused())
         {

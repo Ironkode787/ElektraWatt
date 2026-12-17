@@ -712,7 +712,8 @@ fn positions_fact(ui: &mut Ui, t: &Tokens, tab: &StationTab, view: &RackView, ev
 
 /// The value of header field `fact` (named `label` of `owner`): the field while it is open, else the value (`None` reads "none"),
 /// which a click opens (`plc.rack_fact {fact}`). Enter takes it (`text`), Escape or a click elsewhere leaves it; while a
-/// refusal stands under the rack a click elsewhere keeps it as typed.
+/// refusal stands under the rack a click elsewhere keeps it as typed. Positions is taken by a click elsewhere or Tab
+/// too, as the placing card's field (doc 11 §3.2 rule 2); a count refused stays in it as typed, with the keys.
 fn fact_value(
     ui: &mut Ui,
     t: &Tokens,
@@ -755,11 +756,12 @@ fn fact_value(
             }
             let (enter, escape) =
                 ui.input(|i| (i.key_pressed(egui::Key::Enter), i.key_pressed(egui::Key::Escape)));
-            if tab.error.is_some() && !enter && !escape {
+            let take = enter || (fact == RackFact::Positions && !escape);
+            if tab.error.is_some() && !take && !escape {
                 ui.data_mut(|d| d.insert_temp(id, text));
                 return;
             }
-            let params = if enter {
+            let params = if take {
                 json!({ "fact": word, "text": text })
             } else {
                 json!({ "fact": word, "cancel": true })

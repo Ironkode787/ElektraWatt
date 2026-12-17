@@ -1228,3 +1228,153 @@ fn the_tube_tool_draws_at_once_and_its_card_says_its_kind_and_size() {
     assert_eq!(card.tube, "Default \u{b7} 6/4 mm PU");
     d.shell_mut().shutdown();
 }
+
+/// The starter terminal made in a range (EW-GEN-VTM-2) on the pointer over the fluid page, its Positions field clicked,
+/// its count's last digit taken away and `digits` typed after the rest (the field opens on "4").
+fn count_typed(tmp: &Tmp, digits: &str) -> Driver {
+    let mut d = fluid_page(tmp);
+    let pick = json!({"part": "EW-GEN-VTM-2", "template": 0});
+    assert_eq!(d.shell_mut().dispatch("place.pick", &pick), Outcome::Done);
+    d.input(&Input::Hover { at: (760, 300) });
+    d.settle();
+    d.input(&click(d.find("Positions of the valve terminal").expect("the field")));
+    d.settle();
+    d.input(&key("end"));
+    d.input(&key("backspace"));
+    d.input(&typed(digits));
+    d.settle();
+    d
+}
+
+/// The count of the placing card's field, and the text it refused.
+fn card(d: &mut Driver) -> (u16, Option<String>) {
+    let c = d.shell_mut().positions_card().expect("the Positions field");
+    (c.count, c.refused.map(|(typed, _)| typed))
+}
+
+/// What a test found: a count typed while the terminal hung on the pointer (a digit typed on the page goes into the
+/// Positions field) and a click where the pointer rests placed the terminal with the count it had before; the field
+/// took the count at the click's release, after (doc 11 §3.2 rule 2: the press of the click takes it).
+#[test]
+fn the_click_that_places_takes_the_count_typed_first() {
+    let tmp = Tmp::new();
+    let mut d = fluid_page(&tmp);
+    let pick = json!({"part": "EW-GEN-VTM-2", "template": 0});
+    assert_eq!(d.shell_mut().dispatch("place.pick", &pick), Outcome::Done);
+    d.input(&Input::Hover { at: (760, 300) });
+    d.settle();
+    d.input(&typed("6"));
+    d.settle();
+    let field = "Positions of the valve terminal";
+    assert_eq!(d.value(field).as_deref(), Some("6"), "typed into the field");
+    d.input(&click((760, 300)));
+    d.settle();
+    let toast = d.shell_mut().toast().map(|t| t.text.clone()).unwrap_or_default();
+    assert!(toast.ends_with(": 6 positions, all empty."), "{toast}");
+    d.shell_mut().shutdown();
+}
+
+/// A count outside the range typed in the field and a click on the page: nothing is placed, the click says the range,
+/// and the field keeps the text and the keys, so the count is typed on and the next click places it.
+#[test]
+fn a_count_refused_places_nothing_and_keeps_the_field() {
+    let tmp = Tmp::new();
+    let mut d = count_typed(&tmp, "40");
+    d.input(&click((760, 300)));
+    d.settle();
+    assert_eq!(d.shell_mut().tool().name(), "black_box", "nothing placed");
+    let said = crate::relays_paste_and_ip_wires::state(&mut d)["banner"].clone();
+    assert_eq!(
+        said,
+        json!("EW-GEN-VTM-2 takes 4 to 24 positions: type a whole number in that range.")
+    );
+    assert_eq!(card(&mut d), (4, Some("40".to_owned())));
+    let field = "Positions of the valve terminal";
+    assert_eq!(d.value(field).as_deref(), Some("40"));
+    d.input(&key("backspace"));
+    assert_eq!(d.value(field).as_deref(), Some("4"), "the keys are the field's");
+    d.input(&key("backspace"));
+    d.input(&typed("6"));
+    d.settle();
+    // Below the first click, which is no double click then.
+    click_at(&mut d, (760, 340));
+    let toast = d.shell_mut().toast().map(|t| t.text.clone()).unwrap_or_default();
+    assert!(toast.ends_with(": 6 positions, all empty."), "{toast}");
+    d.shell_mut().shutdown();
+}
+
+/// Tab out of a count outside the range: the field keeps the text and the keys (they went to the ribbon), so what is
+/// typed next goes on in the field.
+#[test]
+fn a_count_refused_by_tab_is_typed_on() {
+    let tmp = Tmp::new();
+    let mut d = count_typed(&tmp, "40");
+    d.input(&key("tab"));
+    d.settle();
+    assert_eq!(card(&mut d), (4, Some("40".to_owned())));
+    d.input(&key("end"));
+    d.input(&key("backspace"));
+    d.input(&key("backspace"));
+    d.input(&typed("12"));
+    d.input(&key("enter"));
+    d.settle();
+    assert_eq!(card(&mut d), (12, None));
+    d.shell_mut().shutdown();
+}
+
+/// The station view's header: a count typed in its Positions field is taken by a click elsewhere, as on the placing
+/// card (the click left it unchanged); one outside the range stays in the field, with the keys, under the range's
+/// sentence.
+#[test]
+fn the_headers_count_is_taken_by_a_click_elsewhere() {
+    let tmp = Tmp::new();
+    let mut d = new_project(&tmp);
+    let station = profinet_terminal(&mut d, 0);
+    let rack = json!({"station": station.to_string()});
+    assert_eq!(d.shell_mut().dispatch("plc.rack_editor", &rack), Outcome::Done);
+    d.input(&Input::Hover { at: (1000, 600) });
+    d.settle();
+    let fact = |d: &mut Driver| d.shell_mut().station_tab().and_then(|t| t.fact.clone());
+    let field = d
+        .labels()
+        .into_iter()
+        .find(|(l, _)| l.contains("Positions") && l.contains(" of "))
+        .map(|(_, at)| at)
+        .unwrap_or_else(|| panic!("the header's Positions: {:?}", d.labels()));
+    // The header's empty right.
+    let elsewhere = (field.0 + 600, field.1);
+    d.input(&click(field));
+    d.settle();
+    d.input(&key("end"));
+    d.input(&typed("0"));
+    d.settle();
+    d.input(&click(elsewhere));
+    d.settle();
+    assert_eq!(
+        fact(&mut d),
+        Some((ew_viewmodel::area::RackFact::Positions, "40".to_owned()))
+    );
+    let error = d.shell_mut().station_tab().and_then(|t| t.error.clone());
+    assert!(
+        error
+            .and_then(|(_, e)| e.words())
+            .is_some_and(|e| e.starts_with("EW-GEN-VTM-2 takes 4 to 24 positions")),
+        "the range's sentence"
+    );
+    d.input(&key("end"));
+    d.input(&key("backspace"));
+    d.input(&key("backspace"));
+    d.input(&typed("8"));
+    d.settle();
+    d.input(&click(elsewhere));
+    d.settle();
+    assert_eq!(fact(&mut d), None, "taken");
+    // Taken, the new count waits in the Preview tab.
+    assert_eq!(
+        d.shell_mut().dispatch("preview.apply", &json!({})),
+        Outcome::Done
+    );
+    let count = d.shell_mut().rack_view(station).and_then(|v| v.count);
+    assert_eq!(count.map(|c| c.count), Some(8));
+    d.shell_mut().shutdown();
+}

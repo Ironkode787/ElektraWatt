@@ -646,9 +646,11 @@ pub(crate) fn place_fields(
 }
 
 /// The Positions field of a valve terminal's part made in a range while it hangs on the pointer (doc 11 §3.2 rule 2):
-/// "Positions [4] 4 to 24", and under it the sentence of a count it refused, which stays in the field. It commits when
-/// it is left changed (Enter, Tab, a click elsewhere: `fluid.positions`), never per keystroke; Escape leaves it. `start`:
-/// what a digit typed on the page began, which the field takes in place of its value.
+/// "Positions [4] 4 to 24", and under it the sentence of a count it refused. It commits when it is left changed (Enter,
+/// Tab, the press of a click on the page, which it goes before: `fluid.positions`), never per keystroke, however it lost
+/// the keys (the pointer moved onto the sheet takes them); Escape leaves it with the count. A text it refused stays in
+/// it with the keys, which the pointer on the sheet does not take (`App::tool_options`). `start`: what a digit typed on
+/// the page began, which the field takes in place of its value.
 pub(crate) fn positions_fields(
     ui: &mut Ui,
     card: &tools::PositionsCard,
@@ -663,29 +665,58 @@ pub(crate) fn positions_fields(
                 .refused
                 .as_ref()
                 .map_or_else(|| card.count.to_string(), |(typed, _)| typed.clone());
-            let mut text = ui
-                .data(|d| d.get_temp::<String>(id.with("text")))
-                .unwrap_or_else(|| shown.clone());
+            let typing = ui.data(|d| d.get_temp::<String>(id.with("text")));
+            // Left other than by Escape: a text refused then takes the keys back.
+            let left = ui.data(|d| d.get_temp::<bool>(id.with("left"))).unwrap_or(false);
+            let mut text = typing.clone().unwrap_or_else(|| shown.clone());
             if let Some(s) = &start {
                 text.clone_from(s);
             }
             let edit = ui.add(egui::TextEdit::singleline(&mut text).id(id).desired_width(40.0));
             let name = strings::text(key!("tool-positions-field"));
             edit.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, name));
+            let escape = ui.input(|i| i.key_pressed(egui::Key::Escape));
+            // The press of a click elsewhere leaves it (egui gives the keys up at the release, after the press placed).
+            let pressed_off = ui.input(|i| {
+                i.pointer.any_pressed() && i.pointer.interact_pos().is_some_and(|p| !edit.rect.contains(p))
+            });
+            if pressed_off && edit.has_focus() {
+                edit.surrender_focus();
+            }
+            if edit.has_focus() || start.is_some() {
+                ui.data_mut(|d| {
+                    d.insert_temp(id.with("text"), text);
+                    d.remove::<bool>(id.with("left"));
+                });
+            } else if typing.is_some() {
+                ui.data_mut(|d| {
+                    d.remove::<String>(id.with("text"));
+                    if !escape {
+                        d.insert_temp(id.with("left"), true);
+                    }
+                });
+                let commit = match (escape, &card.refused) {
+                    (false, _) => (text != shown).then_some(text),
+                    (true, Some(_)) => Some(card.count.to_string()),
+                    (true, None) => None,
+                };
+                if let Some(text) = commit {
+                    // The canvas, painted before the card, pushed the press first: the count goes before it.
+                    let press = events
+                        .iter()
+                        .position(|e| matches!(e, crate::app::Event::Action("canvas.press", _)));
+                    let at = press.unwrap_or(events.len());
+                    let commit = serde_json::json!({ "text": text });
+                    events.insert(at, crate::app::Event::Action("fluid.positions", commit));
+                }
+            } else if left && card.refused.is_some() && !ui.ctx().text_edit_focused() {
+                // Until it has them: the release of the click that left it gives them up again.
+                edit.request_focus();
+            } else if left {
+                ui.data_mut(|d| d.remove::<bool>(id.with("left")));
+            }
             if start.is_some() {
                 edit.request_focus();
-            }
-            if edit.lost_focus() {
-                ui.data_mut(|d| d.remove::<String>(id.with("text")));
-                let escape = ui.input(|i| i.key_pressed(egui::Key::Escape));
-                if !escape && text != shown {
-                    events.push(crate::app::Event::Action(
-                        "fluid.positions",
-                        serde_json::json!({ "text": text }),
-                    ));
-                }
-            } else if edit.has_focus() || start.is_some() {
-                ui.data_mut(|d| d.insert_temp(id.with("text"), text));
             }
             let (min, max) = card.range;
             ui.label(strings::format(

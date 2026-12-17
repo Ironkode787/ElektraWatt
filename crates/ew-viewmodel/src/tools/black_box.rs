@@ -951,6 +951,10 @@ impl BlackBoxTool {
 
     fn click(&mut self, cx: &ToolCx<'_>) -> ToolOutput {
         self.dropped = false;
+        // A text the Positions field refused places nothing: the click says the range (doc 11 §3.2 rule 2).
+        if let Some((_, why)) = &self.refused {
+            return ToolOutput::RefusedWith(key!("rack-count-range"), why.clone());
+        }
         if self.one_click() {
             // A bus symbol, moved inside the drawing area where it fits, asks `bus.place_ports`, which refuses in its
             // words what does not fit or covers a device: one rule for the window and a script.
