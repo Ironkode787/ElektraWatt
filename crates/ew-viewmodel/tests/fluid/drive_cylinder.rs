@@ -217,14 +217,10 @@ fn next_position_wraps_past_driving_positions_and_blanking_plates() {
 fn a_stand_alone_valve_that_cannot_take_a_column_is_refused_in_words() {
     let tmp = Tmp::new("drive-stand-alone");
     let mut s = tmp.sample_in(Mode::Headless, true, PAGE);
-    // Places the starter part `part` at (`x`, `y`) mm on the page and drives it as the command search does.
+    // Places the starter part `part` at (200, `y`) mm on the page and drives it as the command search does.
     let drive = |s: &mut ShellModel, part: &str, y: f64| {
-        done(s, "tool.place_part", json!({}));
-        done(s, "place.pick", json!({ "part": part }));
-        done(s, "cursor.set", json!({ "x_mm": 200.0, "y_mm": y }));
-        done(s, "canvas.activate", json!({}));
-        done(s, "tool.select", json!({}));
-        done(s, "fluid.drive", json!({}));
+        let valve = place_valve(s, part, y);
+        done(s, "fluid.drive", json!({ "valve": valve }));
     };
     drive(&mut s, "EW-GEN-VLV-1", 20.0);
     let words = failed(&mut s, "preview.apply", json!({}));
@@ -251,6 +247,60 @@ fn a_stand_alone_valve_that_cannot_take_a_column_is_refused_in_words() {
         ),
         "{words}"
     );
+}
+
+/// The sheet rectangle of the symbol of device `id` on the focused page.
+fn body(s: &ShellModel, id: &str) -> ((i64, i64), (i64, i64)) {
+    let t = tables(s);
+    let r = t
+        .reps
+        .iter()
+        .find(|r| r.device.is_some_and(|d| d.to_string() == id))
+        .expect("its symbol");
+    let [x0, y0, x1, y1] = r.body;
+    (sheet(s, (x0, y0)), sheet(s, (x1, y1)))
+}
+
+/// Places the starter part `part` at (200, `y`) mm on the page and returns the ID of its device, as the Drive card
+/// names it.
+fn place_valve(s: &mut ShellModel, part: &str, y: f64) -> String {
+    done(s, "tool.place_part", json!({}));
+    done(s, "place.pick", json!({ "part": part }));
+    done(s, "cursor.set", json!({ "x_mm": 200.0, "y_mm": y }));
+    done(s, "canvas.activate", json!({}));
+    done(s, "tool.select", json!({}));
+    done(s, "fluid.drive", json!({}));
+    let valve = card(s).cmd.valve.expect("a stand-alone valve").to_string();
+    done(s, "preview.cancel", json!({}));
+    valve
+}
+
+/// Rule 15 where the column is refused: the page view keeps the valve's symbol in view, clear of the HUD that floats
+/// over the pane's lowest tenth, where the person's view had it.
+#[test]
+fn a_refused_valve_is_brought_clear_of_the_hud() {
+    let tmp = Tmp::new("drive-hud");
+    let mut s = tmp.sample_in(Mode::Headless, true, PAGE);
+    // A 3/2 valve, which the first actuator, double-acting, refuses.
+    let valve = place_valve(&mut s, "EW-GEN-VLV-2", 120.0);
+    done(&mut s, "view.zoom_in", json!({}));
+    done(&mut s, "view.zoom_in", json!({}));
+    let (_, foot) = body(&s, &valve);
+    let c = s.canvas_of(0).expect("a page view");
+    let [_, y0, _, y1] = c.view_nm();
+    let down = (y1 - (y1 - y0) / 40 - foot.1) as f64 * c.points_per_nm();
+    done(&mut s, "view.pan", json!({ "dx": 0.0, "dy": down }));
+    let in_view = |s: &ShellModel| {
+        let (lo, hi) = body(s, &valve);
+        let [x0, y0, x1, y1] = s.canvas_of(0).expect("a page view").view_nm();
+        let whole = lo.0 >= x0 && lo.1 >= y0 && hi.0 <= x1 && hi.1 <= y1;
+        (whole, whole && hi.1 <= y1 - (y1 - y0) / 10)
+    };
+    assert_eq!(in_view(&s), (true, false), "the valve stands under the HUD");
+
+    done(&mut s, "fluid.drive", json!({ "valve": valve }));
+    assert!(card(&s).ghost.is_none(), "the column is refused");
+    assert_eq!(in_view(&s), (true, true), "the valve clear of the HUD");
 }
 
 /// Rule 17: two valves selected are driven one column after another, top to bottom then left to right, the Position

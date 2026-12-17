@@ -347,10 +347,13 @@ impl Whole {
         // A Route card draws its plan on the canvas, and its panel takes room from the
         // canvas: the planned routes stay in view, or the card would list a plan nobody can judge. So does the Drive
         // card's column with its valve.
-        if let Some((min, max)) = bounds(&self.route_preview(g)).or_else(|| self.drive_view(g))
-            && let Some(c) = self.canvas_mut(g)
-        {
-            c.show_rect(min, max);
+        match bounds(&self.route_preview(g)) {
+            Some((min, max)) => {
+                if let Some(c) = self.canvas_mut(g) {
+                    c.show_rect(min, max);
+                }
+            }
+            None => self.drive_in_view(g),
         }
         Outcome::Done
     }

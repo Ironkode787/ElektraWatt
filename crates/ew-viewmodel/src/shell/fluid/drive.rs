@@ -715,23 +715,42 @@ impl Area<State> {
             reason: key!("reason-drive"),
             origin: CardOrigin::Fluid(FluidCardOrigin::Drive(Box::new(drive))),
         });
-        // The page view follows the column (rule 15): its page, and the column in view.
-        if retarget && let Some(page) = page {
-            if self.canvas().map(|c| c.page().tables.page) != Some(page) {
+        // The page view follows the column (rule 15): its page, and the column in view; a refused one, its valve.
+        if retarget {
+            if let Some(page) = page
+                && self.canvas().map(|c| c.page().tables.page) != Some(page)
+            {
                 self.show_page_by_id(&page.to_string());
             }
-            if let Some(g) = self.area.as_ref().map(|a| a.focused)
-                && let Some((lo, hi)) = self.drive_view(g)
-                && let Some(c) = self.canvas_mut(g)
-            {
-                c.show_rect(lo, hi);
+            if let Some(g) = self.area.as_ref().map(|a| a.focused) {
+                self.drive_in_view(g);
             }
         }
         Outcome::Done
     }
 
+    /// Brings what the Drive card shows on canvas `group` into its view ([`Self::drive_view`], rule 15), clear of the
+    /// HUD that floats over the pane's foot: a rectangle that reaches into the pane's lowest tenth (the margin the grid
+    /// cursor keeps, [`crate::canvas::AUTO_PAN_INSET`]) is centred. When the card opens, and when its pane changes.
+    pub(crate) fn drive_in_view(&mut self, group: usize) {
+        let Some((lo, hi)) = self.drive_view(group) else {
+            return;
+        };
+        let Some(c) = self.canvas_mut(group) else {
+            return;
+        };
+        c.show_rect(lo, hi);
+        let [_, y0, _, y1] = c.view_nm();
+        let foot = y1 - ((y1 - y0) as f64 * crate::canvas::AUTO_PAN_INSET) as i64;
+        if hi.1 > foot {
+            let up = (c.centre().1 - (lo.1 / 2 + hi.1 / 2)) as f64 * c.points_per_nm();
+            c.pan_points(0.0, up);
+        }
+    }
+
     /// The sheet rectangle the page view of canvas `group` keeps in view while the Drive card is open (rule 15): its
-    /// ghost ([`Self::drive_marks`]) and the symbol of the valve or the valve terminal it stands on.
+    /// ghost ([`Self::drive_marks`]) and the symbol of the valve or the valve terminal it stands on; the symbol alone
+    /// where the column is refused.
     pub(crate) fn drive_view(&self, group: usize) -> Option<((i64, i64), (i64, i64))> {
         let marks = self.drive_marks(group);
         let on = match &self.property_grid.card()?.origin {
@@ -751,9 +770,13 @@ impl Area<State> {
                 let [x0, y0, x1, y1] = r.body;
                 [(x0, y0), (x1, y1)].map(|p| page.snapper.page_to_sheet(p))
             });
-        let mut points = marks.lines.into_iter().chain([marks.frame]).flatten().peekable();
-        points.peek()?;
-        let all: Vec<(i64, i64)> = points.chain(bodies).collect();
+        let all: Vec<(i64, i64)> = marks
+            .lines
+            .into_iter()
+            .chain([marks.frame])
+            .flatten()
+            .chain(bodies)
+            .collect();
         let lo = all.iter().copied().reduce(|a, b| (a.0.min(b.0), a.1.min(b.1)))?;
         let hi = all.iter().copied().reduce(|a, b| (a.0.max(b.0), a.1.max(b.1)))?;
         Some((lo, hi))
