@@ -754,7 +754,10 @@ never see the model (ADR-0021, ARCH §3 rule 4):
 11. **Hydraulics** (1.x, FR-FLU-025). The same records with `discipline = Hydraulic`, letter roles P, T, A, B, X,
     Y, L, and hose data (identification, manufacturing date, pipe class). A hydraulic CP never joins a pneumatic net
     (FI-01). The other media EPLAN Fluid covers (lubrication, cooling, cooling lubricant, gas;
-    [eplan-features](../research/eplan-features.md) §17) are further `discipline` values, also Later.
+    [eplan-features](../research/eplan-features.md) §17) are further `discipline` values, also Later. Until they
+    exist, a liquid is filed as hydraulic, so that it is no air supply
+    ([§5.7](11-air-force.md#57-air-consumption-and-force) rule 9), and a gas as pneumatic, whose air a cylinder
+    counts in Nl as it counts compressed air's.
 
 ---
 

@@ -332,14 +332,15 @@ pub(in crate::shell) static PLUG_SENSOR: Spec = Spec {
 };
 
 /// The usual media New medium… starts from, each with its usual nominal pressure in bar (gauge: a vacuum
-/// below the atmosphere) and the discipline it names; its name is the text `medium-preset-<word>`. The model has no
-/// discipline for cooling, lubrication or a gas yet (doc 11 §10 item 11, Later): those three are pneumatic.
+/// below the atmosphere) and the discipline it names; its name is the text `medium-preset-<word>`. Until cooling and
+/// lubrication have disciplines of their own (doc 11 §10 item 11, Later), a liquid is hydraulic, so that it is no air
+/// supply, and the inert gas pneumatic, whose air a cylinder counts as compressed air's.
 const MEDIUM_PRESETS: &[(&str, &str, Discipline)] = &[
     ("compressed_air", "6", Discipline::Pneumatic),
     ("vacuum", "-0.9", Discipline::Vacuum),
     ("hydraulic_oil", "160", Discipline::Hydraulic),
-    ("cooling_water", "4", Discipline::Pneumatic),
-    ("lubricant", "5", Discipline::Pneumatic),
+    ("cooling_water", "4", Discipline::Hydraulic),
+    ("lubricant", "5", Discipline::Hydraulic),
     ("inert_gas", "10", Discipline::Pneumatic),
 ];
 

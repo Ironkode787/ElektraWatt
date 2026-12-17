@@ -58,13 +58,21 @@ fn new_medium_starts_from_a_usual_medium_and_explains_its_fields() {
     assert!(toast(&h).contains("Hydraulic oil"), "{}", toast(&h));
 }
 
-/// A usual medium is made with the discipline it names, as its record holds it: the oil hydraulic, the vacuum a
-/// vacuum, compressed air pneumatic (the default, left out), where every usual medium was made pneumatic.
+/// A usual medium is made with the discipline it names, as its record holds it: compressed air and the inert gas
+/// pneumatic (the default, left out), the vacuum a vacuum, and the liquids (the oil, cooling water, a lubricant)
+/// hydraulic, so that none of them is an air supply; every usual medium was made pneumatic.
 #[test]
 fn a_usual_medium_is_made_with_the_discipline_it_names() {
     let tmp = Tmp::new("medium-preset-kind");
     let mut s = new_project(&tmp, Mode::Headless);
-    for preset in ["compressed_air", "vacuum", "hydraulic_oil"] {
+    for preset in [
+        "compressed_air",
+        "vacuum",
+        "hydraulic_oil",
+        "cooling_water",
+        "lubricant",
+        "inert_gas",
+    ] {
         done(&mut s, "fluid.medium_new", json!({ "preset": preset }));
     }
     done(&mut s, "file.save", json!({}));
@@ -84,6 +92,9 @@ fn a_usual_medium_is_made_with_the_discipline_it_names() {
     assert_eq!(discipline("Compressed air"), Value::Null);
     assert_eq!(discipline("Vacuum"), json!("vacuum"));
     assert_eq!(discipline("Hydraulic oil"), json!("hydraulic"));
+    assert_eq!(discipline("Cooling water"), json!("hydraulic"));
+    assert_eq!(discipline("Lubricant"), json!("hydraulic"));
+    assert_eq!(discipline("Inert gas"), Value::Null);
 }
 
 /// Fluid settings…: every field and its table of estimates say what they change, with an example.

@@ -328,12 +328,13 @@ defined twice). The derived keys carry their root medium only:
 "exhaust" in en-GB and nl-NL. A medium defined in a regulator's outlet net replaces the regulated key there.
 New medium… (F26, F27) starts from a usual medium (compressed air 6 bar, vacuum -0.9 bar, hydraulic
 oil 160 bar, cooling water 4 bar, lubricant 5 bar, inert gas 10 bar; `fluid.medium_new {preset}`), which fills the name
-and the pressure, both editable, and sets the discipline it names: vacuum for the vacuum, hydraulic for the oil,
-pneumatic for the others (cooling, lubrication and gas have no discipline of their own yet,
-[11](11-algorithms-outputs.md) §10 item 11). Nothing reads `code` (the ISO 1219-2 line number, FR-FLU-023, is Later
-and the letters are unverified), so the form has no Letter field; the action still takes `code`. Every field
-of New medium… and Fluid settings… (and of the symbol policy, the process-tag scheme, module safety and channel mode
-forms) says under it what it changes, with an example: the text `form-hint-<action>-<field>` of a form's field. The
+and the pressure, both editable, and sets the discipline it names: pneumatic for compressed air and the inert gas,
+vacuum for the vacuum, hydraulic for the oil, the cooling water and the lubricant (a liquid is filed as hydraulic
+until it has a discipline of its own, [11](11-algorithms-outputs.md) §10 item 11). Nothing reads `code` (the
+ISO 1219-2 line number, FR-FLU-023, is Later and the letters are unverified), so the form has no Letter field; the
+action still takes `code`. Every field of New medium… and Fluid settings… (and of the symbol policy, the
+process-tag scheme, module safety and channel mode forms) says under it what it changes, with an example: the text
+`form-hint-<action>-<field>` of a form's field. The
 vacuum port is the one the ejector's part names (`transform`, §2.6); the shipped ejector `ew.fn.ejector` has ports 1
 (supply), 2 (vacuum) and 3 (exhaust).
 
