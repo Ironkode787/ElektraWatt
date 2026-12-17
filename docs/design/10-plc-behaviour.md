@@ -448,11 +448,15 @@ The valve terminal is **one device tree in three disciplines** (ARCH §4.3, REF-
 - **Order codes** (51E-F13GCQP-D+H2GG, 32P-VGL-R-MAHAHAHA…-28MS) are stored verbatim on the assembly. Children are
   built by hand or in the rack/slot editor at 1.0. Configurator decoders that expand an order code into children are
   1.x plugins (IDEA-026). Slot-occupancy validation (EW-FL-003, D-40) is in [11](11-fluid-power.md).
-  The station view's header holds **Order code 1** and **Order code 2** ("Bestelcode 1", "Bestelcode 2"), the codes of
-  the terminal's first two order codes, each typed in place as the tag is (one `fields.set` of `assembly`): a
-  code typed where none is makes the order code (`{label: "Order code n", order_code}`, the `Assembly` aspect made
-  with the first), a changed one is written in place, and an emptied one removes its order code where it names no
-  part, else is refused: "Order code 1 orders EW-FES-1 in the parts list: remove it in Properties' Order codes." /
+  The station view's header holds **Order code 1** and **Order code 2** ("Bestelcode 1", "Bestelcode 2"), two of
+  the terminal's order codes, each typed in place as the tag is (one `fields.set` of `assembly`). Code n is
+  the order code labelled "Order code n" ("Bestelcode n"), the label the header gives it, else the first order code
+  labelled otherwise (in Properties) for a place no code is labelled for. A code typed where none is makes the order
+  code (`{label: "Order code n", order_code}`, the `Assembly` aspect made with the first) before the codes of the later
+  places, so code n stays the n-th whatever is typed first: an empty code 1 beside a code 2 is no member at all, the
+  code 2 alone labelled "Order code 2". A changed one is written in place, and an emptied one removes its order code
+  where it names no part, the last one the `Assembly` aspect with it (no empty `assembly` is written), else is
+  refused: "Order code 1 orders EW-FES-1 in the parts list: remove it in Properties' Order codes." /
   "Bestelcode 1 bestelt EW-FES-1 in de stuklijst: verwijder hem bij Bestelcodes in Eigenschappen." Further order
   codes, their parts and their covers stay Properties'. The configuration list prints them ([11](11-algorithms-outputs.md)
   §8.2). An order code without a part prints and covers nothing in the parts list ([03](03-devices-tags.md) §7), and

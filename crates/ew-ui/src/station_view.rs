@@ -668,7 +668,11 @@ fn terminal_facts(ui: &mut Ui, t: &Tokens, tab: &StationTab, view: &RackView, ev
         let label = strings::format(key!("rack-fact-order-code"), &[&n.to_string()]);
         ui.add_space(t.space_4);
         ui.add(egui::Label::new(small(t, &label, t.text_secondary)).selectable(false));
-        let code = view.order_codes.get(usize::from(n) - 1).map(|(_, c)| c.as_str());
+        let code = view
+            .header_codes
+            .get(usize::from(n) - 1)
+            .map(String::as_str)
+            .filter(|c| !c.is_empty());
         fact_value(
             ui,
             t,

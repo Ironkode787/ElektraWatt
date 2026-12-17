@@ -199,6 +199,9 @@ pub struct RackView {
     pub racked: bool,
     /// The station's order codes (`Assembly.configs`), the valve terminal's stored configuration: (label, code).
     pub order_codes: Vec<(String, String)>,
+    /// A valve terminal's Order code 1 and Order code 2 as its header shows them (doc 10 §3.7, [`header_places`]): the
+    /// code at each place, empty where none is.
+    pub header_codes: [String; 2],
     /// EW-PLC-011's findings on the station, as the online check gives them.
     pub findings: Vec<Finding>,
     /// Whether the station's part describes it for the PLC (a PLC section); a bus device given to a PLC whose part
@@ -716,6 +719,34 @@ fn channel_address(q: &Q, channel: Id<ew_schema::Channel>) -> Option<String> {
         })
 }
 
+/// The label a valve terminal's header gives order code `n` (doc 10 §3.7): "Order code n" / "Bestelcode n".
+fn order_code_label(n: usize) -> ew_mltext::MlText {
+    let label = |lang| crate::catalogue().text_or_english(&text!("label-order-code", n.to_string()), lang);
+    serde_json::from_value(serde_json::json!({"en": label("en-GB"), "nl": label("nl-NL")}))
+        .unwrap_or_default()
+}
+
+/// The order codes a valve terminal's header shows as Order code 1 and Order code 2 (doc 10 §3.7), by their index in
+/// `configs`: place n holds the code labelled as the header labels code n ([`order_code_label`]), so a code keeps its
+/// place whatever was typed first, and an empty code 1 beside a code 2 is no member at all; a code labelled otherwise
+/// (in Properties) takes the first place no code is labelled for, in order. `None` where no code is.
+fn header_places(configs: &[ew_schema::AssemblyConfig]) -> [Option<usize>; 2] {
+    let mut places = [None; 2];
+    for (n, place) in places.iter_mut().enumerate() {
+        let label = order_code_label(n + 1);
+        *place = configs.iter().position(|c| c.label == label);
+    }
+    for i in 0..configs.len() {
+        if places.contains(&Some(i)) {
+            continue;
+        }
+        if let Some(free) = places.iter_mut().find(|p| p.is_none()) {
+            *free = Some(i);
+        }
+    }
+    places
+}
+
 impl Session {
     /// The rack and slot editor's view of `station` (doc 10 §6); `None` for a record that is no station. A multipin
     /// valve terminal, which is no station, has the same view without a PLC, slots or findings (doc 10, the station's
@@ -800,22 +831,26 @@ impl Session {
             count: c.own,
             range: c.range.map(|r| (r.min, r.max)),
         });
-        let order_codes = device
+        let configs = device
             .aspects
             .assembly
             .as_ref()
-            .map(|a| {
-                a.configs
-                    .iter()
-                    .map(|c| {
-                        (
-                            ew_derive::printed_text(&q, &c.label).to_owned(),
-                            c.order_code.to_string(),
-                        )
-                    })
-                    .collect()
-            })
+            .map(|a| a.configs.as_slice())
             .unwrap_or_default();
+        let order_codes = configs
+            .iter()
+            .map(|c| {
+                (
+                    ew_derive::printed_text(&q, &c.label).to_owned(),
+                    c.order_code.to_string(),
+                )
+            })
+            .collect();
+        let header_codes = header_places(configs).map(|at| {
+            at.and_then(|i| configs.get(i))
+                .map(|c| c.order_code.to_string())
+                .unwrap_or_default()
+        });
         Some(RackView {
             tag: tag(&q, id),
             part: part.as_ref().map(|p| part_text(&q, p)).unwrap_or_default(),
@@ -829,6 +864,7 @@ impl Session {
             rows,
             racked,
             order_codes,
+            header_codes,
             findings: if multipin {
                 Vec::new()
             } else {
@@ -908,6 +944,7 @@ impl Session {
             rows,
             racked: false,
             order_codes: Vec::new(),
+            header_codes: Default::default(),
             findings: Vec::new(),
             described: head_part.is_some(),
             // A head made in a range offers its part's count, which the header's field changes before Create.
@@ -1621,9 +1658,10 @@ impl Session {
     }
 
     /// The `fields.set` that types order code `n` (1 or 2) of the valve terminal `station` in its view's header (doc 10
-    /// §3.7): a code typed where none is makes the order code (`{label: "Order code n", order_code}`, the `Assembly`
-    /// aspect made with the first), a changed one is written in place, and an emptied one removes its order code where
-    /// it names no part. `Ok(None)` where nothing changes. Refused in words: an emptied code that orders a part in the
+    /// §3.7), the code at place `n` ([`header_places`]): a code typed where none is makes the order code (`{label:
+    /// "Order code n", order_code}`, the `Assembly` aspect made with the first) before the codes of the later places, a
+    /// changed one is written in place, and an emptied one removes its order code where it names no part, the last one
+    /// the aspect with it. `Ok(None)` where nothing changes. Refused in words: an emptied code that orders a part in the
     /// parts list, and a text that cannot be an order code.
     pub fn order_code_edit(
         &self,
@@ -1637,29 +1675,29 @@ impl Session {
             return Ok(None);
         };
         let mut assembly = device.aspects.assembly.clone().unwrap_or_default();
-        let at = n.saturating_sub(1);
+        let places = header_places(&assembly.configs);
+        let Some(&at) = places.get(n.wrapping_sub(1)) else {
+            return Ok(None);
+        };
         let code = code.trim();
         let typed = || ew_mltext::Ident::from_input(code).map_err(|_| text!("error-order-code-text", code));
-        match assembly.configs.get(at) {
+        match at.and_then(|i| assembly.configs.get(i).map(|c| (i, c))) {
             None if code.is_empty() => return Ok(None),
             None => {
-                let label = |lang| {
-                    crate::catalogue().text_or_english(&text!("label-order-code", n.to_string()), lang)
-                };
-                let label: ew_mltext::MlText = serde_json::from_value(serde_json::json!({
-                    "en": label("en-GB"),
-                    "nl": label("nl-NL"),
-                }))
-                .unwrap_or_default();
-                assembly.configs.push(ew_schema::AssemblyConfig {
-                    label,
-                    order_code: typed()?,
-                    part: None,
-                    covers: Default::default(),
-                    extra: Default::default(),
-                });
+                // Before the codes of the later places, so that the list's order follows the places.
+                let index = places[..n - 1].iter().flatten().map(|i| i + 1).max().unwrap_or(0);
+                assembly.configs.insert(
+                    index,
+                    ew_schema::AssemblyConfig {
+                        label: order_code_label(n),
+                        order_code: typed()?,
+                        part: None,
+                        covers: Default::default(),
+                        extra: Default::default(),
+                    },
+                );
             }
-            Some(c) if code.is_empty() => {
+            Some((i, c)) if code.is_empty() => {
                 if let Some(part) = c.part.as_ref().and_then(|p| q.parts().get(p.copy)) {
                     return Err(text!(
                         "error-order-code-names-part",
@@ -1667,16 +1705,22 @@ impl Session {
                         part.item.part_number.as_str()
                     ));
                 }
-                assembly.configs.remove(at);
+                assembly.configs.remove(i);
             }
-            Some(c) if c.order_code.as_str() == code => return Ok(None),
-            Some(_) => assembly.configs[at].order_code = typed()?,
+            Some((_, c)) if c.order_code.as_str() == code => return Ok(None),
+            Some((i, _)) => assembly.configs[i].order_code = typed()?,
         }
+        // The last code emptied takes the aspect it made with it: no empty `assembly` is written.
+        let value = if assembly == ew_schema::Assembly::default() {
+            serde_json::Value::Null
+        } else {
+            serde_json::to_value(&assembly).unwrap_or_default()
+        };
         Ok(Some(crate::commands::SetFields {
             kind: crate::commands::KindName::Device,
             targets: vec![Id::from_uuid(station)],
             path: "assembly".to_owned(),
-            value: serde_json::to_value(&assembly).unwrap_or_default(),
+            value,
             copies: Vec::new(),
         }))
     }

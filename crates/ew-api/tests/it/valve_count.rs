@@ -827,3 +827,103 @@ fn the_count_never_counts_a_module() {
     assert_eq!(positions(&s, t), ("VVVV--".to_owned(), false));
     assert!(module_whole(&s, m));
 }
+
+/// Types order code `n` of `terminal` in its header as the window does (`order_code_edit`, one `fields.set`).
+fn type_code(s: &mut Session, terminal: Uuid, n: usize, code: &str) {
+    let set = s
+        .order_code_edit(terminal, n, code)
+        .expect("typed")
+        .expect("a change");
+    run(
+        s,
+        "fields.set",
+        serde_json::to_value(&set).expect("JSON"),
+    )
+    .expect("committed");
+}
+
+/// The header's two codes, and every order code with its label as the terminal stores them.
+fn codes(s: &Session, terminal: Uuid) -> ([String; 2], Vec<(String, String)>) {
+    let view = s.rack_view(terminal).expect("its view");
+    (view.header_codes, view.order_codes)
+}
+
+fn pair(label: &str, code: &str) -> (String, String) {
+    (label.to_owned(), code.to_owned())
+}
+
+/// Doc 10 §3.7: code 2 typed before code 1 stays code 2, labelled by its place, and code 1 typed next goes before it;
+/// both come back so from the disk.
+#[test]
+fn an_order_code_keeps_its_place_whatever_is_typed_first() {
+    let tmp = ew_testdir::Tmp::new("order-codes");
+    let mut s = project(2116);
+    let (_, doc) = own_terminal(&s, "OWN-VTM-4", Some((4, 16)), 4);
+    let t = place(&mut s, &doc, None, (40_000_000, 40_000_000)).expect("placed");
+    type_code(&mut s, t, 2, "8022-2");
+    assert_eq!(
+        codes(&s, t),
+        (
+            [String::new(), "8022-2".to_owned()],
+            vec![pair("Order code 2", "8022-2")]
+        )
+    );
+    type_code(&mut s, t, 1, "8022-1");
+    let both = (
+        ["8022-1".to_owned(), "8022-2".to_owned()],
+        vec![pair("Order code 1", "8022-1"), pair("Order code 2", "8022-2")],
+    );
+    assert_eq!(codes(&s, t), both);
+    let store = || {
+        let mut o = ew_api::StoreOptions::new("0.0.0-test");
+        o.state_dir = Some(tmp.path("state"));
+        o
+    };
+    let dir = tmp.path("codes.ew");
+    s.create(&dir, store()).expect("saved");
+    s.close();
+    let (again, _) = Session::open(
+        &dir,
+        store(),
+        ew_api::SessionOptions::default(),
+        ew_api::Recovery::Keep,
+    )
+    .expect("it opens again");
+    assert_eq!(codes(&again, t), both);
+}
+
+/// Doc 10 §3.7: code 1 emptied leaves code 2 at its place, and code 2 emptied next takes the `assembly` it made with
+/// it: the saved terminal holds none.
+#[test]
+fn emptied_order_codes_leave_no_member() {
+    let tmp = ew_testdir::Tmp::new("order-codes-empty");
+    let mut s = project(2117);
+    let (_, doc) = own_terminal(&s, "OWN-VTM-4", Some((4, 16)), 4);
+    let t = place(&mut s, &doc, None, (40_000_000, 40_000_000)).expect("placed");
+    type_code(&mut s, t, 1, "8022-1");
+    type_code(&mut s, t, 2, "8022-2");
+    type_code(&mut s, t, 1, "");
+    assert_eq!(
+        codes(&s, t),
+        (
+            [String::new(), "8022-2".to_owned()],
+            vec![pair("Order code 2", "8022-2")]
+        )
+    );
+    type_code(&mut s, t, 2, "");
+    assert_eq!(codes(&s, t), (Default::default(), Vec::new()));
+    assert_eq!(device(&s, t).aspects.assembly, None);
+    let mut store = ew_api::StoreOptions::new("0.0.0-test");
+    store.state_dir = Some(tmp.path("state"));
+    let dir = tmp.path("empty.ew");
+    s.create(&dir, store).expect("saved");
+    let held = std::fs::read_dir(dir.join("devices"))
+        .expect("the devices")
+        .flatten()
+        .any(|e| {
+            std::fs::read_to_string(e.path())
+                .unwrap_or_default()
+                .contains("\"assembly\"")
+        });
+    assert!(!held, "no device file holds an assembly");
+}

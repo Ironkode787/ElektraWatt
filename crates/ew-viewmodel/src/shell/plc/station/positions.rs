@@ -539,9 +539,9 @@ impl Area<State> {
                             .unwrap_or_default()
                     }
                     RackFact::OrderCode(n) => view
-                        .order_codes
+                        .header_codes
                         .get(usize::from(n) - 1)
-                        .map(|(_, c)| c.clone())
+                        .cloned()
                         .unwrap_or_default(),
                 };
                 if let Some(tab) = self.station_tab_mut() {
