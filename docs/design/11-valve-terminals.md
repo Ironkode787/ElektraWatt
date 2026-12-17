@@ -81,7 +81,10 @@ terminal's first box drawn as its positions (`ew_derive::first_slotted_box`: the
 terminal is seated
 (`fits_terminal`: a valve function and no coil FnDef with a physical CP); anything else dropped in the box stays its
 own. The browser an empty cell opens lists the valves made for a terminal alone (a part that names solenoids and fits),
-the first chosen. The box's menu lists, on a cell, that position, and on its body every position, each under a heading
+the first chosen; its choice sets the position as the positions table does (one `valve.set_positions` row), so that a
+valve filled from its cell is named as every valve of a terminal is (N-FL-2, `-2K1-Q1`) and a Replace… on a valve of
+another part takes the part in place, its tag and tubes kept. A tag an older project stored in another form
+(`-2Q2`) stays as stored; Renumber counts it on in the page's numbering, as any device of the page scheme. The box's menu lists, on a cell, that position, and on its body every position, each under a heading
 ("Position 2: empty") with Fill…, Replace…, Empty and Blanking plate, and Drive a cylinder… on a valve (Fill and drive
 a cylinder… on an empty position, [11](11-drive-cylinder.md) §7.1); the terminal's kind is a heading too. A page drawn
 before stays as it is: `valve_terminal.draw_slots {rep}` (Draw as slots, previewed) redraws a free
