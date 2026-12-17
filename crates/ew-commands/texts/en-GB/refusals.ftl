@@ -803,7 +803,6 @@ refusal-valve-count-held = positions above { $p0 } are not empty ({ $p1 }): empt
 refusal-valve-count-no-room = { $p0 } positions of { $p1 } do not fit on { $p2 } where its box stands: { $p3 } do
 refusal-valve-place-no-room = { $p0 } positions do not fit on { $p1 }: { $p2 } do
 refusal-valve-not-for-terminal = { $p0 } is no valve for a valve terminal: such a valve names its solenoids and has no PLC data
-refusal-valve-no-cell-symbol = { $p0 } has no symbol to draw it on a valve position: it would stand there undrawn
 refusal-valve-rows-empty = name at least one position
 refusal-valve-row-twice = position { $p0 } of { $p1 } is named twice
 refusal-valve-not-module-of = { $p0 } is no module of { $p1 }

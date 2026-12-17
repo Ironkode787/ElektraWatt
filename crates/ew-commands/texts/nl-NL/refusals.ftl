@@ -800,7 +800,6 @@ refusal-valve-count-held = posities boven { $p0 } zijn niet leeg ({ $p1 }): maak
 refusal-valve-count-no-room = { $p0 } posities van { $p1 } passen niet op { $p2 } waar zijn box staat: { $p3 } wel
 refusal-valve-place-no-room = { $p0 } posities passen niet op { $p1 }: { $p2 } wel
 refusal-valve-not-for-terminal = { $p0 } is geen ventiel voor een ventieleiland: zo'n ventiel noemt zijn spoelen en heeft geen PLC-gegevens
-refusal-valve-no-cell-symbol = { $p0 } heeft geen symbool om het op een ventielplaats te tekenen: het zou er ongetekend staan
 refusal-valve-rows-empty = noem ten minste één positie
 refusal-valve-row-twice = positie { $p0 } van { $p1 } staat er twee keer in
 refusal-valve-not-module-of = { $p0 } is geen module van { $p1 }

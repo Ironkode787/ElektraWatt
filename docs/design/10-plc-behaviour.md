@@ -485,8 +485,9 @@ The valve terminal is **one device tree in three disciplines** (ARCH §4.3, REF-
   a position outside the count ("-202K1 has 8 positions: there is no position 9." / "-202K1 heeft 8 posities:
   positie 9 bestaat niet."), a part that is no valve for a terminal ("EW-GEN-K-1 is no valve for a valve terminal:
   such a valve names its solenoids and has no PLC data." / "EW-GEN-K-1 is geen ventiel voor een ventieleiland: zo'n ventiel
-  noemt zijn spoelen en heeft geen PLC-gegevens.") and a valve without a symbol for its cell, in the catalogue's
-  words. On a range of positions the view offers, each one call previewed in the Preview tab with an item per position
+  noemt zijn spoelen en heeft geen PLC-gegevens."); `valve.set_occupancy`, its one-row form, refuses the same. A valve
+  without a symbol for its cell (a script without `copies`) is put on its position undrawn by either, with the notice
+  of [11](11-valve-terminals.md) §3.2, and the station view's To do offers Draw its valves. On a range of positions the view offers, each one call previewed in the Preview tab with an item per position
   that changes ("Position 3: empty → -202K1-Q3 · EW-GEN-VLV-3 · 14 Q2.4": the valve's tag, part number and outputs,
   its part's words standing in the table's Part and Gives; a
   module's position names its module, "Position 2 of -202K1-A1: …"; a state other than Used ends the valve's words),

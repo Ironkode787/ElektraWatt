@@ -497,13 +497,6 @@ fn supply_of(tx: &TxBuilder<'_>, terminal: Id<Device>) -> Option<Id<ew_schema::F
     })
 }
 
-/// The page of valve terminal `terminal`'s first box drawn as its positions (`ew_derive::first_slotted_box`), where
-/// [`seat_reps`] draws a valve put on a position; `None` for a terminal not drawn as its positions.
-pub(crate) fn cell_page(tx: &TxBuilder<'_>, terminal: Id<Device>) -> Option<Id<Page>> {
-    let boxes = slotted_boxes(tx, terminal);
-    ew_derive::first_slotted_box(boxes.iter().map(|(r, _)| r.as_ref())).map(|r| r.page)
-}
-
 /// The symbol that draws a function on FnDef copy `def` in a valve terminal's box on `page`: the lowest-ID
 /// embedded fluid symbol on the page's grid that draws `def`; `None` when the project embeds none (the window embeds
 /// it with the command that fills a position, `Session::cell_copies`).

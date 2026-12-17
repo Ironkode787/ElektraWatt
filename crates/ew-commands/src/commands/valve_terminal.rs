@@ -330,9 +330,10 @@ pub struct PositionRow {
 /// 5/2 valve, solenoid and spring · 14 Q2.4"; a module's position names its module). Refused whole: a device that is
 /// no valve terminal; no rows; a module that is not the terminal's; a position named twice or outside its module's
 /// count ("-202K1 has 8 positions: there is no position 9"); a valve part that is no valve for a terminal
-/// ("EW-GEN-K-1 is no valve for a valve terminal: such a valve names its solenoids and has no PLC data"); on a terminal
-/// drawn as its positions, a valve part new to its position for whose valve function neither the project nor `copies`
-/// holds a symbol to draw it in its cell. Bulk: previewed, one undo step. Outcome: the terminal.
+/// ("EW-GEN-K-1 is no valve for a valve terminal: such a valve names its solenoids and has no PLC data"), as
+/// [`refuse_row`] refuses it for `valve.set_occupancy` too. On a terminal drawn as its positions, a valve for whose
+/// valve function neither the project nor `copies` holds a symbol to draw it in its cell is put undrawn, which a notice
+/// says (`seat_reps`). Bulk: previewed, one undo step. Outcome: the terminal.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct SetPositions {
@@ -345,6 +346,31 @@ pub struct SetPositions {
     /// when the project holds them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub copies: Vec<Value>,
+}
+
+/// Refuses what position `p` of `module` cannot hold, as `valve.set_positions` refuses a row and `valve.set_occupancy`,
+/// its one-row form, refuses its one: a position the module lacks ([`crate::commands::fluid::refuse_position`]); a
+/// station's or module's part (the sentence that says to add it as a module); any other valve part that is no valve for
+/// a terminal ("EW-GEN-K-1 is no valve for a valve terminal: …"). A valve without a symbol for its cell is put
+/// undrawn, which `seat_reps` says in a notice (doc 11 §3.2).
+pub(crate) fn refuse_row(
+    tx: &mut TxBuilder<'_>,
+    module: Id<Device>,
+    p: u32,
+    holds: &OccupancyParam,
+) -> Result<(), CmdError> {
+    crate::commands::fluid::refuse_position(tx, module, p)?;
+    if let OccupancyParam::Valve { part: Some(part), .. } = holds {
+        let copy = tx.require::<LibCopy<Part>>(*part)?;
+        crate::commands::assembly::refuse_plc_part(tx, &copy)?;
+        if terminal_valve_def(tx, &copy.item).is_none() {
+            return tx.reject(text!(
+                "refusal-valve-not-for-terminal",
+                copy.item.part_number.as_str()
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// The valve FnDef of part `part` when it is a valve for a valve terminal: it names its solenoids, has no PLC section,
@@ -497,24 +523,7 @@ impl Command for SetPositions {
                     ),
                 ));
             }
-            crate::commands::fluid::refuse_position(tx, module, row.position)?;
-            if let OccupancyParam::Valve { part: Some(part), .. } = &row.holds {
-                let copy = tx.require::<LibCopy<Part>>(*part)?;
-                let number = copy.item.part_number.as_str().to_owned();
-                let Some(def) = terminal_valve_def(tx, &copy.item) else {
-                    return tx.reject(text!("refusal-valve-not-for-terminal", number));
-                };
-                // On a terminal drawn as its positions a valve stands in its cell: one without a symbol for it would
-                // stand there undrawn.
-                let same = child_at(tx, module, row.position)
-                    .is_some_and(|h| h.own_part().is_some_and(|u| u.part.copy == *part));
-                if !same
-                    && let Some(page) = crate::commands::assembly::cell_page(tx, t)
-                    && crate::commands::assembly::cell_symbol(tx, def, page).is_none()
-                {
-                    return tx.reject(text!("refusal-valve-no-cell-symbol", number));
-                }
-            }
+            refuse_row(tx, module, row.position, &row.holds)?;
         }
         let base = tx.base_model().clone();
         let q = ew_derive::Q::new(&base);

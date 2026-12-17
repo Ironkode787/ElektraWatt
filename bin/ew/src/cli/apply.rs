@@ -92,7 +92,13 @@ pub(super) fn run_apply(a: &ApplyCli, io: &mut Io<'_>) -> i32 {
     };
     let result = session.run_script(&log, &file);
     let (code, committed) = match &result {
-        Ok(receipts) => (0, receipts.len()),
+        Ok(receipts) => {
+            // What a line did beside its change (a valve put undrawn), as the window's toast says it.
+            for n in receipts.iter().flat_map(|r| &r.outcome.notices) {
+                io.notice(n.english());
+            }
+            (0, receipts.len())
+        }
         Err(e) => {
             io.error(e);
             (i32::from(e.exit_code()), e.committed())

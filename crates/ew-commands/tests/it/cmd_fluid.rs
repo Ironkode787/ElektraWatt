@@ -258,7 +258,7 @@ fn row<T: Entity<Marker = T>>(e: &Engine, id: Id<T>) -> Option<std::sync::Arc<T>
     e.model().table::<T>().get(&id).cloned()
 }
 
-/// [`fluid_model`] with a module -U91 of four valve positions and two valve parts.
+/// [`fluid_model`] with a module -U91 of four valve positions and two parts of valves for a terminal (solenoid 14).
 fn module_model() -> Model {
     module_model_with(Vec::new())
 }
@@ -269,12 +269,14 @@ fn module_model_with(extra: Vec<LibDocument>) -> Model {
     let mut lib = library();
     lib.extend(extra);
     lib.push(LibDocument::Fndef(fluid_fndef(PNEU, Discipline::Pneumatic)));
+    lib.push(LibDocument::Fndef(valve_52_fndef()));
+    lib.push(LibDocument::Fndef(solenoid_fndef()));
     let mut module_part = part(PART_MODULE, "MODULE-4");
     module_part.item.sections.plc =
         Some(serde_json::from_value(json!({"role": "module", "positions": {"count": 4}})).unwrap());
     lib.push(LibDocument::Part(module_part));
-    lib.push(LibDocument::Part(part(PART_VALVE, "VALVE-52")));
-    lib.push(LibDocument::Part(part(PART_OTHER, "VALVE-53")));
+    lib.push(LibDocument::Part(solenoid_valve_part(PART_VALVE, "VALVE-52", &["14"])));
+    lib.push(LibDocument::Part(solenoid_valve_part(PART_OTHER, "VALVE-53", &["14"])));
     let mut module = device(MODULE, "U", 91);
     module.parts =
         vec![serde_json::from_value(json!({"part": {"copy": PART_MODULE.to_string()}, "qty": "1"})).unwrap()];
@@ -405,8 +407,6 @@ fn a_plate_given_another_part_takes_that_parts_template_functions() {
         LibDocument::Part(copy)
     };
     let mut e = engine(module_model_with(vec![
-        LibDocument::Fndef(valve_52_fndef()),
-        LibDocument::Fndef(solenoid_fndef()),
         plate_part(PLATE_A, "PLATE-A", &[ITEM_VALVE_52]),
         plate_part(PLATE_B, "PLATE-B", &[ITEM_SOLENOID, ITEM_VALVE_52]),
     ]));

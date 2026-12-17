@@ -438,40 +438,64 @@ fn a_valve_row_sets_the_state_or_the_part_in_place() {
     );
 }
 
-/// doc 10 §3.7: on a terminal drawn as its positions, a valve whose cell symbol neither the project nor the call holds
-/// is refused, the whole step with it; FT-1793: `valve.set_occupancy` without that symbol (a script) puts the valve on
-/// its position and says it stands there undrawn, naming the command that draws it.
+/// Doc 11 §3.2 (FT-1793), doc 10 §3.7: on a terminal drawn as its positions, a valve whose cell symbol neither the
+/// project nor the call holds is put on its position undrawn by `valve.set_positions` and by `valve.set_occupancy`, its
+/// one-row form, alike, each saying so and naming the command that draws it; the one-row form refuses a part that is no
+/// valve for a terminal as the range form does.
 #[test]
-fn a_valve_without_a_symbol_for_its_cell_is_refused_or_named() {
+fn a_valve_without_a_symbol_for_its_cell_is_put_undrawn_and_named() {
     let mut s = project(2107);
     let (_, doc) = own_terminal(&s, "OWN-VTM-4", Some((4, 16)), 4);
     let t = place(&mut s, &doc, None, (40_000_000, 40_000_000)).expect("placed");
+    let name = tag(&s, t);
+    let undrawn = |r: &ew_api::Receipt| {
+        notices(r).iter().any(|n| {
+            n.starts_with(&format!("{name}-"))
+                && n.ends_with(
+                    " is not drawn in its cell: the project holds no symbol for it. Draw its valves in the valve \
+                     terminal draws it",
+                )
+        })
+    };
     let valve = library_part(&s, "EW-GEN-VLV-3");
     let part_only = s.module_part_copies(valve);
-    let e = run(
+    let r = run(
         &mut s,
         "valve.set_positions",
         json!({"terminal": t.to_string(), "copies": part_only, "rows": [
             {"position": 1, "holds": {"valve": {"state": "used", "part": valve.to_string()}}}]}),
     )
-    .expect_err("no symbol for its cell");
-    assert!(
-        e.contains("EW-GEN-VLV-3 has no symbol to draw it on a valve position: it would stand there undrawn"),
-        "{e}"
-    );
+    .expect("put on position 1");
+    assert!(undrawn(&r), "{:?}", notices(&r));
     let r = run(
         &mut s,
         "valve.set_occupancy",
-        json!({"module": t.to_string(), "position": 1, "copies": part_only,
+        json!({"module": t.to_string(), "position": 2,
         "occupancy": {"valve": {"state": "used", "part": valve.to_string()}}}),
     )
-    .expect("put on position 1");
-    let said = notices(&r);
-    let name = tag(&s, t);
+    .expect("put on position 2");
+    assert!(undrawn(&r), "{:?}", notices(&r));
+    let view = s.rack_view(t).expect("its view");
     assert!(
-        said.iter().any(|n| n.starts_with(&format!("{name}-"))
-            && n.ends_with(" is not drawn in its cell: the project holds no symbol for it. Draw its valves in the valve terminal draws it")),
-        "{said:?}"
+        view.cells
+            .iter()
+            .take(2)
+            .all(|c| c.at.part_number == "EW-GEN-VLV-3" && c.at.page.is_none()),
+        "both stand there undrawn"
+    );
+    assert!(s.valves_to_draw(t));
+    let relay = library_part(&s, "EW-GEN-RLY-1");
+    let copies = s.module_part_copies(relay);
+    let e = run(
+        &mut s,
+        "valve.set_occupancy",
+        json!({"module": t.to_string(), "position": 3, "copies": copies,
+        "occupancy": {"valve": {"state": "used", "part": relay.to_string()}}}),
+    )
+    .expect_err("a relay is no valve");
+    assert!(
+        e.contains("EW-GEN-RLY-1 is no valve for a valve terminal: such a valve names its solenoids and has no PLC data"),
+        "{e}"
     );
 }
 

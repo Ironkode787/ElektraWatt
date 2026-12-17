@@ -94,9 +94,10 @@ pub enum OccupancyParam {
 ///   [part]?}` is made, with the part's template functions when a part is given.
 /// - *empty:* the child at the position is removed as above.
 ///
-/// Refused: a device without valve positions; a position outside them; a new valve of a part with a PLC section (a
-/// station or module part, as `valve.add` refuses it). Interactive, one undo step. Outcome: the
-/// child at the position, else the module.
+/// Refused as a row of `valve.set_positions`, its range form, is refused
+/// (`crate::commands::valve_terminal::refuse_row`): a device without valve positions; a position outside them; a valve
+/// part that is no valve for a terminal. A valve put on a terminal drawn as its positions without a symbol for its cell
+/// stands there undrawn, with a notice. Interactive, one undo step. Outcome: the child at the position, else the module.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct SetValveOccupancy {
@@ -287,7 +288,7 @@ impl Command for SetValveOccupancy {
     fn run(&self, tx: &mut TxBuilder<'_>) -> Result<Outcome, CmdError> {
         embed_closure(Self::NAME, tx, &self.copies)?;
         let p = self.position;
-        refuse_position(tx, self.module, p)?;
+        crate::commands::valve_terminal::refuse_row(tx, self.module, p, &self.occupancy)?;
         let child = set_position(tx, self.module, p, &self.occupancy, false)?;
         crate::commands::assembly::seat_reps(tx, self.module)?;
         let primary = child.unwrap_or(self.module);

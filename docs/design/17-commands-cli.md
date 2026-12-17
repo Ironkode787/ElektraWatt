@@ -530,7 +530,9 @@ file)`; the `ew apply` subcommand is built (see Semantics).
   into one composite command (one undo step).
 - **`ew apply`.** A writer: it opens the project with the lock (exit 2, naming the
   reason, when it opens read-only), replays the log with `Session::run_script`, saves once after the replay (the
-  journal covers the lines in between) and releases the lock; the lines before a failing line are saved. `--preview`
+  journal covers the lines in between) and releases the lock; the lines before a failing line are saved. A replay that
+  commits every line prints each line's notices (what a command did beside its change, as the window's toast says it:
+  a valve put undrawn) as `notice:` lines on stderr. `--preview`
   replays on a read-only session (no lock, no journal, never saved) and prints the changed records (`diff_model`
   summaries: kind, ID, member paths), the printed tags and the cross-reference texts (`Session::diff_from`); BOM and
   wire rows are not in the v0 `diff_query`. `--one-step` saves only when every line commits; the composite command

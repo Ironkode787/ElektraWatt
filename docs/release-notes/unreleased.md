@@ -46,6 +46,8 @@ change here.
 - text-change: "-201K1 has 4 valve positions; position 5 does not exist" reads "-201K1 has 4 positions: there is no position 5".
 - behaviour-change: Parts shows a valve terminal's Fewest and Most positions, and Save refuses in words a range that leaves out the part's count, whose outputs do not divide over its positions, or whose top position needs a pin the plug lacks.
 - behaviour-change: A valve put on a terminal's position without a symbol for its cell (a script without its copies) says it is not drawn there and names Draw its valves in the valve terminal.
+- behaviour-change: `valve.set_occupancy` refuses a part that is no valve for a valve terminal, as `valve.set_positions` does.
+- behaviour-change: `ew apply` prints what each replayed line says beside its change (a valve put on a position undrawn) as `notice:` lines on stderr.
 - text-change: The Dutch word for a valve terminal's positions in Parts is "Posities" (was "Standen").
 - behaviour-change: EW-CORE-048 judges only an assembly one of whose order codes names a part: order codes typed for the configuration list alone no longer report every child as uncovered.
 - behaviour-change: The valve-terminal configuration list gains an Order code column after Module part: a terminal's row prints its first order code, each further one a row of its own under it.

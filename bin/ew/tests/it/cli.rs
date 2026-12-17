@@ -633,6 +633,56 @@ fn apply_exit_codes_and_one_step() {
     assert!(!project.join(".~ew.lock").exists());
 }
 
+/// Doc 11 §3.2 (FT-1793), doc 10 §3.7: `ew apply` of `valve.set_positions` without `copies`, its valve's part held by
+/// the project but no symbol for its cell, exits 0 and prints the notice; the valve stands on its position undrawn, and
+/// the station view's To do offers to draw it.
+#[test]
+fn apply_puts_a_valve_without_a_cell_symbol_undrawn() {
+    let t = Tmp::new("ew-cli-test");
+    let project = sample_copy(&t);
+    let (terminal, part, copies) = {
+        let (s, _) = ew_api::Session::open_read_only(&project, "test").expect("the sample");
+        let terminal = s.resolve_reference("-201K1").expect("-201K1");
+        let part = s
+            .library_parts()
+            .into_iter()
+            .find(|c| c.item.part_number.as_str() == "EW-GEN-VLV-53")
+            .expect("the starter 5/3 valve")
+            .id
+            .as_uuid();
+        (terminal, part, s.module_part_copies(part))
+    };
+    let log = t.0.join("valve.ewcmd");
+    let lines = [
+        serde_json::json!({"cmd": "library.embed", "params": {"copies": copies}}),
+        serde_json::json!({"cmd": "valve.set_occupancy", "params": {"module": terminal.to_string(), "position": 4,
+            "occupancy": "empty"}}),
+        serde_json::json!({"cmd": "valve.set_positions", "params": {"terminal": terminal.to_string(),
+            "rows": [{"position": 4, "holds": {"valve": {"state": "used", "part": part.to_string()}}}]}}),
+    ];
+    let mut text = String::from("{\"$schema\":\"ew.cmdlog/1\",\"label\":\"undrawn\"}\n");
+    for l in lines {
+        text.push_str(&format!("{l}\n"));
+    }
+    std::fs::write(&log, text).unwrap();
+    let o = t.ew(&["apply".as_ref(), project.as_os_str(), log.as_os_str()]);
+    assert_eq!(o.status.code(), Some(0), "{}", stderr(&o));
+    assert!(
+        stderr(&o).contains(
+            " is not drawn in its cell: the project holds no symbol for it. Draw its valves in the valve terminal \
+             draws it"
+        ),
+        "{}",
+        stderr(&o)
+    );
+    let (s, _) = ew_api::Session::open_read_only(&project, "test").expect("the saved project");
+    let view = s.rack_view(terminal).expect("its view");
+    let at = &view.cells.iter().find(|c| c.position == 4).expect("position 4").at;
+    assert_eq!(at.part_number, "EW-GEN-VLV-53");
+    assert_eq!(at.page, None, "drawn nowhere");
+    assert!(s.valves_to_draw(terminal), "the To do offers to draw it");
+}
+
 /// `SOURCE_DATE_EPOCH` (doc 17 section 3.1) sets the creation date and with it the document ID: the PDF differs
 /// from the model-dated one, carries the date, and is the same bytes on one and four threads; an invalid value
 /// exits 2 and writes nothing.
