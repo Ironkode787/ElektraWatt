@@ -276,28 +276,36 @@ valve is seated in the part that holds its position.
    cell as a cross-reference names a place (the page and the frame cell its valve point stands in): at a right edge
    "→ 202-D2", ending at the edge; at a left edge "201-D15 →", starting at it. The arrow points right on both, as the
    manifold runs and as a page link's arrow does. It is a link both ways: a click in the window shows the other part's
-   page with that cell in the middle of the view, ringed, and the PDF links it. A wider cell at the edge (a 5/3 valve)
-   moves the edge and its mark; the mark never widens the part. Derived, never stored.
+   page with that cell in the middle of the view, ringed (the link's target is the valve standing in that cell, else
+   the other part's box), and the PDF links it. A wider cell at the edge (a 5/3 valve) moves the edge and its mark;
+   the mark never widens the part. It stands half a grid step under a seated valve's tag (rule 5), in the cells'
+   number style. A part prints no list of the other parts, as a device drawn more than once does: its marks name
+   them. Derived, never stored.
 5. **Seating per part.** `seat_reps` seats each part alone: on a part's page a valve of a position it holds moves
    into its cell; a valve drawn on no page is drawn in the cell of the part that holds its position (on a terminal not
    split, in the first box as before); the supply drawn on no page is drawn in the supply end. A valve drawn on a
    part's page whose position another part holds stays where it is, and its cell names it with its place, as a valve
    drawn elsewhere is named. The cell widths, `unfit_box` and the page's cells (`page_valve_cells`) read a part's
-   cells alone.
+   cells alone. A valve standing in its cell, on any box drawn as its positions, prints its tag centred under its
+   cell, two grid steps under the box's bottom edge, unless the person has placed the tag; the tubes leave the valve
+   upwards, and its tag beside them found no clear place but on the galleries and the cell numbers, which the layout
+   reads as a frame alone.
 6. **Flowing on.** One rule lays out the parts wherever the window proposes them. From a given part on, each part
    holds as many cells from its beginning as fit where it stands (`unfit_box`'s fit: the page's drawing area and the
    other boxes, a 5/3 valve's wider cell counted), and the next part begins at the cell after: on the page of the
    next part there is, at its place, else on a new page after the page before (rule 7), at the first part's place.
    The flow ends at the terminal's last cell; a part left over goes with its box, and its page as rule 7 step 4 says.
    The parts before the given one keep their beginnings.
-7. **The command.** `valve_terminal.draw_parts {terminal, parts: [{first, page?, number?, title?}], copies?}` draws a
+7. **The command.** `valve_terminal.draw_parts {terminal, parts: [{first, page?, number?, title?}], keep?}` draws a
    terminal drawn as its positions in the parts `parts`, each beginning at its `first`; one part is the terminal in
    one box again, its box without a first position (Join the drawing). A part with `page` stands on that page; a part
    without it on a new fluid page with folio number `number` and title `title`, made straight after the page of the
-   part before as `rep.move_to_new_page` makes a page: in its section, with its frame, grid and structure. The window
-   finds the numbers first by the rule of a card's further pages (`card_folios`: the next free number after the page
-   before, inside its section's range) and gives a new page the title of the page before, so a moved cut changes no
-   title. A box keeps its place where it stays on its page; a part on another page stands at the first part's place
+   part before (the first part's: after its own page) as `rep.move_to_new_page` makes a page: in its section, with
+   its frame, grid and structure. The window finds the numbers first by the rule of a card's further pages
+   (`card_folios`: the next free number after the page before, inside its section's range); without `number` the
+   command finds it by the same rule. A new page takes the title of the page before, so a moved cut changes no
+   title. `keep` is `rep.move`'s: the forms of the interruption points that keep a tube (rule 9), which the window
+   sends. A box keeps its place where it stays on its page; a part on another page stands at the first part's place
    (the top-left corner), moved inside that page's drawing area by whole grid steps where it is narrower. Previewed
    in the Preview tab (a bulk card), one undo step, in this order:
    1. the parts are checked, and refused whole as rule 8 says;
@@ -315,18 +323,19 @@ valve is seated in the part that holds its position.
    is the card's: "-201K1 is drawn on 201–204." with Undo.
 8. **Refused**, whole, with nothing written:
    - a device drawn as its positions on no fluid page: "-201K1 is drawn as its positions on no fluid page: draw it on
-     one first." / "-201K1 is op geen fluïdtechnische pagina als zijn posities getekend: teken het eerst op een.";
+     one first." / "-201K1 is op geen fluïdumpagina als zijn posities getekend: teken het eerst op een.";
    - parts that do not begin at 1 and rise within the cells: "The parts of -201K1 begin at position 1, each after the
      one before, within its 32 positions." / "De delen van -201K1 beginnen op positie 1, elk na het vorige, binnen
      zijn 32 posities.";
-   - a page that is no fluid page: "Page 105 is no fluid page: a terminal's positions are drawn on a fluid page." /
-     "Pagina 105 is geen fluïdtechnische pagina: de posities van een ventieleiland staan op een fluïdtechnische
-     pagina.";
-   - two parts on one page: "Two parts of -201K1 would stand on 202: a page holds one part of a terminal." / "Twee
-     delen van -201K1 zouden op 202 staan: een pagina bevat één deel van een ventieleiland.";
+   - a page that is no fluid page: "Page 105 is no fluid page: a valve terminal's positions are drawn on a fluid
+     page." / "Pagina 105 is geen fluïdumpagina: de posities van een ventieleiland staan op een fluïdumpagina.";
+   - two parts on one page: "Two parts of -201K1 would stand on 202: a page holds one part of a valve terminal." /
+     "Twee delen van -201K1 zouden op 202 staan: een pagina bevat één deel van een ventieleiland.";
    - a part that would leave its page's drawing area or stand on another box (`unfit_box`): "Positions 9–16 of -201K1
      do not fit on 202 where the part stands: 7 do." / "Posities 9–16 van -201K1 passen niet op 202 waar het deel
      staat: 7 wel.";
+   - no free page number for a new part: "The section of page 204 has no free page number after it for a part of
+     -201K1." / "De sectie van pagina 204 heeft daarna geen vrij paginanummer voor een deel van -201K1.";
    - a folio another page has, and a tube that cannot be kept: as `page.new` and `rep.move` refuse them.
 9. **The tubes of a valve that moves.** Its ports 1, 3 and 5 end on the sub-base and take no tube. Each tube at a
    working port:
@@ -385,10 +394,11 @@ valve is seated in the part that holds its position.
         **Move to the next part** ("Naar het volgende deel"), on the last position of any part but the last: the cut
         moves by that position, or by every position of a range of rows that begins or ends a part; a part so
         emptied goes with its page as rule 7 step 4 says;
-      - **Move part to page** ("Deel naar pagina"), a list beside it: the project's fluid pages that hold no other
-        part of the terminal, then "A new page after 202" ("Een nieuwe pagina na 202");
+      - **Move part to page** ("Deel naar pagina"), a list beside it: the project's fluid pages that hold no part of
+        the terminal (the part's own page is where it stands already), then "A new page after 202" ("Een nieuwe
+        pagina na 202");
 
-      an entry whose result rule 8 refuses is greyed with its sentence;
+      an entry whose result rule 8 refuses is greyed with its sentence, and Apply's toast is rule 7's;
     - the head's menu in the view and the box's menu on a page hold **Join the drawing** ("De tekening
       samenvoegen"), greyed where the positions do not fit the first part's page, with rule 8's sentence;
     - the box's menu holds a row's entry on a cut cell, after the position's own entries (Drive a cylinder among
