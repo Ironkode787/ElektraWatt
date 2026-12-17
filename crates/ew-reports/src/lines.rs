@@ -195,6 +195,7 @@ impl ListMeasure {
             lines.push(printed.iter().map(|l| (l.kind, l.sources.clone())).collect());
             rows.push(MeasuredRowInput {
                 sub_rows: printed.into_iter().map(|l| (l.kind, l.cells)).collect(),
+                note: r.kind == RowKind::GroupFooter,
             });
         }
         let mut leads: Vec<String> = crate::page_head(q, block)

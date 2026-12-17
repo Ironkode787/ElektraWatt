@@ -38,7 +38,7 @@
 //! Text that does not fit its cell shrinks to a printed cap height of [`MIN_CAP_HEIGHT`]; still too wide, it is cut
 //! with an ellipsis at that size (doc 09 §7 item 5) and reported ([`TableFinding::Overflow`], carried by
 //! [`PageFinding::Table`](crate::page::PageFinding::Table)). A cell never prints over its neighbour, and never
-//! silently (FR-REP-039).
+//! silently (FR-REP-039). A note across the table ([`MeasuredRowInput::note`]) does not shrink: too wide, it wraps.
 //!
 //! # Row links
 //!
@@ -597,6 +597,9 @@ fn remap_links(
 pub struct MeasuredRowInput {
     /// Its printed lines before any break.
     pub sub_rows: Vec<(TableRowKind, Vec<String>)>,
+    /// Whether it is a note across the table (a footer under the list, doc 09 §7 item 5): its text wraps at the full
+    /// size and never shrinks, so that the notes of a list print at one size; a heading shrinks before it wraps.
+    pub note: bool,
 }
 
 /// One text of a [`MeasuredTable`], held once however many cells print it: an upper bound of its advance in font units
@@ -628,6 +631,7 @@ struct MeasuredSubRow {
 #[derive(Debug, PartialEq, Eq)]
 struct MeasuredRow {
     sub_rows: Vec<MeasuredSubRow>,
+    note: bool,
 }
 
 /// The lines of each cell of a printed line, by column ([`break_lines`]).
@@ -712,7 +716,10 @@ impl<'f> MeasuredTable<'f> {
                 let cells = cells.into_iter().map(&mut cell).collect();
                 sub_rows.push(MeasuredSubRow { kind, cells });
             }
-            measured.push(MeasuredRow { sub_rows });
+            measured.push(MeasuredRow {
+                sub_rows,
+                note: r.note,
+            });
         }
         let rows = measured;
         let leads = leads.into_iter().map(&mut cell).collect();
@@ -915,6 +922,18 @@ impl<'f> MeasuredTable<'f> {
         break_lines(&cell.text, self.fonts, &self.style, floor, avail, floor_adv)
     }
 
+    /// The lines of a heading's `cell` of `row` across the table, `across` wide: a note's broken at the full size, so
+    /// that none of its lines shrinks ([`MeasuredRowInput::note`]), a heading's at `floor` as any cell's.
+    fn across(
+        &self,
+        row: &MeasuredRow,
+        cell: &MeasuredCell,
+        floor: &TextStyle,
+        across: i64,
+    ) -> Vec<Range<usize>> {
+        self.breaks(cell, if row.note { &self.style } else { floor }, across)
+    }
+
     /// The column edges of a page that prints the rows `range` on `area` ([`MeasuredTable::edges`]) and, for each
     /// printed line of those rows in order, the lines ([`break_lines`]) of each of its cells: a heading's text across the
     /// table, a data line's cells in their columns (a cell of a column without width on one line).
@@ -928,12 +947,12 @@ impl<'f> MeasuredTable<'f> {
         let rows = &self.rows[range.start.min(self.rows.len())..range.end.min(self.rows.len())];
         let lines = rows
             .iter()
-            .flat_map(|r| &r.sub_rows)
-            .map(|sub| {
+            .flat_map(|r| r.sub_rows.iter().map(move |sub| (r, sub)))
+            .map(|(r, sub)| {
                 if sub.kind.is_heading() {
                     return vec![sub.cells.first().map_or_else(
                         || std::iter::once(0..0).collect(),
-                        |cell| self.breaks(cell, &floor, across),
+                        |cell| self.across(r, cell, &floor, across),
                     )];
                 }
                 sub.cells
@@ -989,7 +1008,10 @@ impl<'f> MeasuredTable<'f> {
             .iter()
             .map(|sub| {
                 if sub.kind.is_heading() {
-                    return sub.cells.first().map_or(1, |cell| count(cell, across));
+                    return sub
+                        .cells
+                        .first()
+                        .map_or(1, |cell| self.across(row, cell, floor, across).len());
                 }
                 sub.cells
                     .iter()
@@ -1176,6 +1198,7 @@ pub fn lower_table(
                 .iter()
                 .map(|r| MeasuredRowInput {
                     sub_rows: vec![(r.kind, r.cells.clone())],
+                    note: false,
                 })
                 .collect();
             MeasuredTable::new(view.columns.clone(), rows, Vec::new(), sheet, fonts, styles).edges(
@@ -1719,5 +1742,41 @@ mod tests {
         let pieces = break_lines(word, fonts, &style, &floor, narrow, adv(word, &floor));
         assert!(pieces.len() > 2);
         assert!(pieces.iter().all(|r| adv(&word[r.clone()], &floor) <= narrow));
+    }
+
+    /// Doc 09 §7 item 5: a note across the table that is too wide at the full size wraps at that size, as a longer note
+    /// does, where it fitted at the smallest size and shrank before; so the notes under a list print at one size. A
+    /// heading of that width still shrinks onto one line. The pagination counts the lines the page prints.
+    #[test]
+    fn a_note_too_wide_at_the_full_size_wraps_and_a_heading_shrinks() {
+        let fonts = ew_text::bundled();
+        let styles = ew_text::builtin();
+        let style = styles.resolve_or_default(DEFAULT_STYLE_KEY);
+        let (area, sheet) = (ListArea::house(false, false), SheetMap::IDENTITY);
+        let across = avail_page_width(area.left, area.right, sheet);
+        let adv = |s: &str, st: &TextStyle| fonts.shape(s, st, None).advance().0;
+        let mut text = "Average demand".to_owned();
+        while adv(&text, &style) <= across {
+            text.push_str(" at the cycles typed");
+        }
+        let printed = |note: bool| {
+            let rows = vec![MeasuredRowInput {
+                sub_rows: vec![(TableRowKind::Heading, vec![text.clone()])],
+                note,
+            }];
+            let table = MeasuredTable::new(cols(&[1, 1]), rows, Vec::new(), sheet, fonts, styles);
+            assert!(adv(&text, &table.floor) <= across, "it would fit shrunk");
+            let (printed, _) = table.page(&[], 0..1, &[], &area, sheet);
+            assert_eq!(
+                table.lines(0..1, &area, sheet),
+                i64::try_from(printed.len()).unwrap()
+            );
+            printed
+        };
+        let note = printed(true);
+        let kinds: Vec<TableRowKind> = note.iter().map(|r| r.kind).collect();
+        assert_eq!(kinds, [TableRowKind::Heading, TableRowKind::HeadingContinuation]);
+        assert!(note.iter().all(|r| adv(&r.cells[0], &style) <= across));
+        assert_eq!(printed(false).len(), 1);
     }
 }
