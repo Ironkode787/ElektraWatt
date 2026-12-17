@@ -434,6 +434,26 @@ fn a_device_lists_no_network_ports_or_plc_and_a_module_does() {
     );
 }
 
+/// A fitting is neither drawn nor mounted in a cabinet (doc 07, pneumatic parts, rule 8): its start's sheet opens on
+/// Identity and Pneumatics, which asks its thread, its tube and its form, without pins and without a width to lack, as
+/// it opens, before a maker and a number are typed.
+#[test]
+fn the_fitting_start_opens_on_its_pneumatics() {
+    use ew_api::part_fields::Group;
+    let tmp = ew_testdir::Tmp::new("parts-place-fitting");
+    let s = project(&tmp.0);
+    let fitting = ew_api::parts::start_named("fitting").expect("fitting");
+    let groups = s.start_sheet(fitting).expect("a fitting").sections();
+    assert_eq!(
+        groups.get(..2),
+        Some(&[Group::Identity, Group::Valve][..]),
+        "{groups:?}"
+    );
+    for left_out in [Group::Schematic, Group::Connections, Group::Cabinet] {
+        assert!(!groups.contains(&left_out), "{groups:?}");
+    }
+}
+
 /// The Cylinder group is a drawn pneumatic part's (doc 11 §2.6 rule 4): a tube of one's own, with its pneumatic data
 /// typed, neither shows it nor offers to add it; a valve of one's own offers it.
 #[test]

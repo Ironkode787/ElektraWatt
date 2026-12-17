@@ -924,6 +924,9 @@ pub struct Start {
     /// The groups of a device it asks for that a device without data in them does not show: what it is in the PLC,
     /// its network ports.
     pub asks: &'static [G],
+    /// The groups of its kind the sheet leaves out while the start holds: a fitting is never drawn and never mounted in
+    /// a cabinet, so its sheet opens on Identity and Pneumatics, without a width the assembly list would miss.
+    pub leaves_out: &'static [G],
     /// The section of its kind the part starts with, empty: its group asks for it, and the feature that reads it
     /// takes the part (Enclosure… offers a cabinet before its size is typed).
     pub section: Option<StartSection>,
@@ -958,6 +961,7 @@ const fn start(
         card,
         presets,
         asks: &[],
+        leaves_out: &[],
         section: None,
         port: None,
         pieces: false,
@@ -1159,9 +1163,11 @@ pub static STARTS: &[Start] = &[
         &[("kind", "tube"), ("unit", "m")],
     ),
     // A fitting a tube's end takes in a port: an accessory with its pneumatic section, whose Pneumatics group asks its
-    // thread, the tube it takes and its form (doc 11 §2.4 rule 8).
+    // thread, the tube it takes and its form (doc 11 §2.4 rule 8); not drawn and not in a cabinet (doc 07, pneumatic
+    // parts, rule 8).
     Start {
         section: Some(StartSection::Fluid),
+        leaves_out: &[G::Schematic, G::Connections, G::Cabinet],
         ..start(
             "fitting",
             card(
@@ -1255,6 +1261,8 @@ impl Session {
                 StartSection::Enclosure => sheet.original.sections.enclosure = Some(Default::default()),
             }
             (sheet.rows, sheet.tables) = self.part_rows(&self.query(), &sheet.original);
+            // The groups follow the part as last read, which holds the section before a maker and a number are typed.
+            sheet.read.sections = sheet.original.sections.clone();
         }
         sheet.start = Some(start);
         for (field, text) in start.presets {

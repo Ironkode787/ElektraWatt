@@ -434,7 +434,8 @@ impl PartSheet {
     /// a value ([`PartSheet::tech_rows`]: a ferrule's sheet, whose kind names none, has none); a group of
     /// declared rows or tables where a field of it holds for a part of the draft's kind; the pins where the kind has
     /// them; the cable's form for a cable; the network ports and the PLC section where the start asked for them
-    /// (doc 07 §5.5), where they hold a value, or where the person added them ([`PartSheet::groups_to_add`]).
+    /// (doc 07 §5.5), where they hold a value, or where the person added them ([`PartSheet::groups_to_add`]); none the
+    /// start leaves out (a fitting's pins and size).
     pub fn sections(&self) -> Vec<Group> {
         // A group shown on demand: where the start asks for it or the person added it, else where it holds a value.
         let part = self.of_kind();
@@ -461,6 +462,7 @@ impl PartSheet {
             .collect();
         out.sort();
         out.dedup();
+        out.retain(|g| !self.start.is_some_and(|start| start.leaves_out.contains(g)));
         out
     }
 
