@@ -1039,32 +1039,6 @@ fn neighbouring_marks_print_their_texts_as_blocks_at_their_own_marks() {
 /// The lines the labels layer of `page` prints for the representation `rep`, top to bottom: the glyph runs of one line
 /// joined left to right, with the line's box.
 fn printed_lines(q: &Q, page: Id<ew_schema::Page>, rep: Uuid) -> Vec<(String, (Pt2, Pt2))> {
-    fn runs(
-        items: &[ew_dl::Item],
-        groups: &[ew_dl::Transform],
-        owner: Option<Uuid>,
-        out: &mut Vec<(Uuid, String, [Pt2; 4])>,
-    ) {
-        for item in items {
-            let owner = item.entity.map(|e| e.0).or(owner);
-            match &item.kind {
-                ew_dl::ItemKind::Glyphs(run) => {
-                    if let Some(owner) = owner {
-                        let quad = run
-                            .layout_quad()
-                            .map(|q| groups.iter().rev().fold(q, |p, t| t.apply(p)));
-                        out.push((owner, run.text.clone(), quad));
-                    }
-                }
-                ew_dl::ItemKind::Group(g) => {
-                    let mut inner = groups.to_vec();
-                    inner.extend(g.transform);
-                    runs(&g.items, &inner, owner, out);
-                }
-                _ => {}
-            }
-        }
-    }
     let order = q.get::<ew_derive::PageOrder>(());
     let entry = (order.entries.iter())
         .find(|e| e.page == ew_derive::PageRef::Drawn(page))
@@ -1073,7 +1047,7 @@ fn printed_lines(q: &Q, page: Id<ew_schema::Page>, rep: Uuid) -> Vec<(String, (P
     let mut all = Vec::new();
     for (layer, list) in &scene.layers {
         if *layer == ew_dl::Layer::Labels {
-            runs(&list.items, &[], None, &mut all);
+            glyph_runs(&list.items, &[], None, &mut all);
         }
     }
     let mut mine: Vec<(String, (Pt2, Pt2))> = (all.into_iter())
@@ -1099,6 +1073,34 @@ fn printed_lines(q: &Q, page: Id<ew_schema::Page>, rep: Uuid) -> Vec<(String, (P
         }
     }
     lines
+}
+
+/// The glyph runs of `items`, each with the entity it belongs to (its own, else its group's) and its quad on the page.
+fn glyph_runs(
+    items: &[ew_dl::Item],
+    groups: &[ew_dl::Transform],
+    owner: Option<Uuid>,
+    out: &mut Vec<(Uuid, String, [Pt2; 4])>,
+) {
+    for item in items {
+        let owner = item.entity.map(|e| e.0).or(owner);
+        match &item.kind {
+            ew_dl::ItemKind::Glyphs(run) => {
+                if let Some(owner) = owner {
+                    let quad = run
+                        .layout_quad()
+                        .map(|q| groups.iter().rev().fold(q, |p, t| t.apply(p)));
+                    out.push((owner, run.text.clone(), quad));
+                }
+            }
+            ew_dl::ItemKind::Group(g) => {
+                let mut inner = groups.to_vec();
+                inner.extend(g.transform);
+                glyph_runs(&g.items, &inner, owner, out);
+            }
+            _ => {}
+        }
+    }
 }
 
 /// The gap between two boxes: their distances across and down summed, 0 where they meet.
@@ -1128,4 +1130,210 @@ fn the_sensor_parts_raise_no_description_lint() {
         .filter(|t| t.contains("OWN-CYS-1") || t.contains("EW-GEN-PRX-1"))
         .collect();
     assert_eq!(lint, Vec::<String>::new());
+}
+
+/// Sensors of one's own at retracted and extended on both of page 201's cylinders, each plugged into the next free
+/// input so that its mark prints its tag, its address and its cross-reference: the cylinders and the sensors.
+fn plugged_on_both(s: &mut Session) -> ([Id<Device>; 2], Vec<Id<Device>>) {
+    let cylinders = [device(s, "-201M1"), device(s, "-201M2")];
+    add(s, &cylinders, json!(["retracted", "extended"]));
+    let q = s.query();
+    let sensors: Vec<Id<Device>> = (cylinders.iter())
+        .flat_map(|m| mounted(&q, *m))
+        .map(|(_, d)| d)
+        .collect();
+    drop(q);
+    for sensor in &sensors {
+        let input = ew_derive::free_inputs(&s.query(), None)[0].channel;
+        run(
+            s,
+            "sensor.connect",
+            json!({"sensors": [{"sensor": sensor.to_string(), "input": input.to_string()}]}),
+        );
+    }
+    (cylinders, sensors)
+}
+
+/// A box on the page, its top-left and bottom-right corners.
+type Box2 = (Pt2, Pt2);
+
+/// Whether the insides of two boxes share a point.
+fn meet(a: Box2, b: Box2) -> bool {
+    a.0.x < b.1.x && b.0.x < a.1.x && a.0.y < b.1.y && b.0.y < a.1.y
+}
+
+/// Rule 3 over the turns and mirrors: with plugged sensors on both of page 201's cylinders, the first, the second and
+/// both of them mirrored or not and turned by each quarter, every mark prints its three texts as one block at a place
+/// of the rule, worked out here from the mark's square as it stands: beside the square on the side away from its
+/// cylinder's middle (a quarter step off; beside a left or right side with the tag above the square's top), else
+/// above the square on the page (one step beyond the place beside, over the square's edge nearer the middle). A block
+/// that lies on another block, another mark or a symbol has no free place of the rule left, and the check names it.
+#[test]
+fn a_mark_s_block_keeps_to_its_places_after_any_turn_and_mirror() {
+    for which in [&[0usize, 1][..], &[0], &[1]] {
+        for rotate in 0..4u8 {
+            for mirror in [false, true] {
+                if rotate == 0 && !mirror && which.len() == 1 {
+                    continue;
+                }
+                let case = format!("cylinders {which:?} turned {rotate} mirrored {mirror}");
+                let mut s = common::sample();
+                let (cylinders, sensors) = plugged_on_both(&mut s);
+                let q = s.query();
+                let reps: Vec<String> = (which.iter())
+                    .map(|&i| main_rep(&q, cylinders[i]).id.to_string())
+                    .collect();
+                drop(q);
+                run(
+                    &mut s,
+                    "rep.transform",
+                    json!({"reps": reps, "rotate": rotate, "mirror": mirror}),
+                );
+                blocks_keep_to_the_rule(&s, &cylinders, &sensors, &case);
+            }
+        }
+    }
+}
+
+/// The assertions of [`a_mark_s_block_keeps_to_its_places_after_any_turn_and_mirror`] for one case.
+fn blocks_keep_to_the_rule(s: &Session, cylinders: &[Id<Device>; 2], sensors: &[Id<Device>], case: &str) {
+    let q = s.query();
+    let page = mark(&q, sensors[0]).page;
+    let grid = ew_derive::page_grid(&q, page);
+    let step = i64::try_from(grid.num() / grid.den()).expect("a step");
+    // Two ticks: the layout rounds the boxes to sixteenths of a step.
+    let near = step / 8;
+    let marks: Vec<(Id<Device>, Representation)> = sensors.iter().map(|d| (*d, mark(&q, *d))).collect();
+    let mark_ids: Vec<Uuid> = marks.iter().map(|(_, r)| r.id.as_uuid()).collect();
+    let blocks: Vec<(Vec<(String, Box2)>, Box2)> = (marks.iter())
+        .map(|(_, r)| {
+            let lines = printed_lines(&q, page, r.id.as_uuid());
+            let block = (lines.iter().map(|l| l.1))
+                .reduce(|a, b| {
+                    (
+                        Pt2::new(a.0.x.min(b.0.x), a.0.y.min(b.0.y)),
+                        Pt2::new(a.1.x.max(b.1.x), a.1.y.max(b.1.y)),
+                    )
+                })
+                .unwrap_or_else(|| panic!("{case}: a block"));
+            (lines, block)
+        })
+        .collect();
+    // What a block may not lie on: the other marks, the symbols and the other texts of the page.
+    let squares: Vec<Box2> = marks.iter().map(|(_, r)| outline(&q, r)).collect();
+    let bodies: Vec<Box2> = (q.reps().iter())
+        .filter(|(id, r)| r.page == page && !mark_ids.contains(&id.as_uuid()) && r.box_.is_none())
+        .filter(|(_, r)| (q.symbols().get(r.symbol)).is_some_and(|d| d.item.graphic_bounds().is_some()))
+        .map(|(_, r)| outline(&q, r))
+        .collect();
+    let texts: Vec<Box2> = (page_texts(&q, page).into_iter())
+        .filter(|(owner, _)| !mark_ids.contains(owner))
+        .map(|(_, b)| b)
+        .collect();
+    drop(q);
+    let check = s.check(&ew_api::checks::PRE_DELIVERY, ew_api::checks::CheckMode::Release);
+    let named: Vec<String> = (check.findings.iter())
+        .filter(|f| f.page == Some(page) && (f.rule == "EW-CORE-075" || f.rule == "EW-CORE-076"))
+        .map(|f| ew_checks::render(f, "en-GB"))
+        .collect();
+    let q = s.query();
+    for (m, ((sensor, _), (lines, block))) in marks.iter().zip(&blocks).enumerate() {
+        let words: Vec<&str> = lines.iter().map(|(t, _)| t.as_str()).collect();
+        let who = format!("{case}: {}", tag(&q, *sensor));
+        assert_eq!(words.len(), 3, "{who}: {words:?}");
+        assert!(words[0].ends_with(&tag(&q, *sensor)), "{who}: {words:?}");
+        let (lo, hi) = squares[m];
+        let cylinder = outline(&q, &main_rep(&q, cylinders[m / 2]));
+        let middle = Pt2::new(
+            ew_units::Nm((cylinder.0.x.0 + cylinder.1.x.0) / 2),
+            ew_units::Nm((cylinder.0.y.0 + cylinder.1.y.0) / 2),
+        );
+        let centre = Pt2::new(ew_units::Nm((lo.x.0 + hi.x.0) / 2), ew_units::Nm((lo.y.0 + hi.y.0) / 2));
+        let (w, h) = (block.1.x.0 - block.0.x.0, block.1.y.0 - block.0.y.0);
+        let tag_h = lines[0].1.1.y.0 - lines[0].1.0.y.0;
+        let at = |x0: i64, y0: i64| {
+            (
+                Pt2::new(ew_units::Nm(x0), ew_units::Nm(y0)),
+                Pt2::new(ew_units::Nm(x0 + w), ew_units::Nm(y0 + h)),
+            )
+        };
+        let right = centre.x > middle.x;
+        // The places of the rule: on a side above or below the cylinder the outer side is left or right of the
+        // square, on a side left or right of it the outer side is above or below the square.
+        let places: Vec<Box2> = if centre.y < cylinder.0.y || centre.y > cylinder.1.y {
+            let beside = if right {
+                at(hi.x.0 + step / 4, lo.y.0 - tag_h)
+            } else {
+                at(lo.x.0 - step / 4 - w, lo.y.0 - tag_h)
+            };
+            let x0 = if right { lo.x.0 } else { hi.x.0 - w };
+            vec![beside, at(x0, beside.0.y.0 - step - h)]
+        } else {
+            let x0 = if right { lo.x.0 } else { hi.x.0 - w };
+            if centre.y > middle.y {
+                vec![at(x0, hi.y.0 + step / 4), at(x0, lo.y.0 - step - h)]
+            } else {
+                vec![at(x0, lo.y.0 - step / 4 - h)]
+            }
+        };
+        let close = |a: Box2, b: Box2| (a.0.x.0 - b.0.x.0).abs() <= near && (a.0.y.0 - b.0.y.0).abs() <= near;
+        let k = (places.iter().position(|p| close(*p, *block)))
+            .unwrap_or_else(|| panic!("{who}: the block {block:?} at none of the rule's places {places:?}"));
+        // Its lines one under the other, aligned at the edge they start from.
+        let edge = |b: Box2| if right { b.0.x.0 } else { b.1.x.0 };
+        let start = edge(lines[0].1);
+        assert!(
+            lines.iter().all(|l| (edge(l.1) - start).abs() <= near)
+                && lines.windows(2).all(|p| p[0].1.0.y < p[1].1.0.y),
+            "{who}: {lines:?}"
+        );
+        let others = |b: Box2| -> bool {
+            (blocks.iter().enumerate()).any(|(n, (_, o))| n != m && meet(b, *o))
+                || squares.iter().enumerate().any(|(n, o)| n != m && meet(b, *o))
+                || bodies.iter().chain(&texts).any(|o| meet(b, *o))
+        };
+        if others(*block) {
+            let free: Vec<&Box2> = (places.iter().enumerate())
+                .filter(|(n, p)| *n != k && !others(**p))
+                .map(|(_, p)| p)
+                .collect();
+            assert!(free.is_empty(), "{who}: lies on another while {free:?} is free");
+            // The finding names the block's owner, or its tag or address as the text another lies on.
+            let names = |t: &String| {
+                t.contains(&format!(" of {}", words[0]))
+                    || words[..2].iter().any(|w| t.contains(&format!("“{w}”")))
+            };
+            assert!(
+                named.iter().any(names),
+                "{who}: lies on another and no finding names it: {named:?}"
+            );
+        }
+    }
+}
+
+/// Every glyph run the labels layer of `page` prints, by the representation it belongs to, with its box.
+fn page_texts(q: &Q, page: Id<ew_schema::Page>) -> Vec<(Uuid, Box2)> {
+    let order = q.get::<ew_derive::PageOrder>(());
+    let entry = (order.entries.iter())
+        .find(|e| e.page == ew_derive::PageRef::Drawn(page))
+        .expect("the page in the page order");
+    let scene = ew_api::output::page_scene(q, entry);
+    let mut all = Vec::new();
+    for (layer, list) in &scene.layers {
+        if *layer == ew_dl::Layer::Labels {
+            glyph_runs(&list.items, &[], None, &mut all);
+        }
+    }
+    (all.into_iter())
+        .map(|(owner, _, quad)| {
+            let (x, y) = (quad.map(|p| p.x), quad.map(|p| p.y));
+            (
+                owner,
+                (
+                    Pt2::new(*x.iter().min().unwrap(), *y.iter().min().unwrap()),
+                    Pt2::new(*x.iter().max().unwrap(), *y.iter().max().unwrap()),
+                ),
+            )
+        })
+        .collect()
 }

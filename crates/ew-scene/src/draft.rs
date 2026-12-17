@@ -19,8 +19,8 @@
 //!   core names and texts, each also relative to the crossing or the end of its line it stands at, so that the layout
 //!   draws it where a plan's routes put it ([`ew_drafting::marks::draw_marks`], which sets its line and texts here too).
 //! - **Labels** (doc 06a §5.2): the slot texts that no override moves or turns, by their slot's kind; a drawn box's texts
-//!   (its tag, and its other texts as its data); a cylinder sensor's mark's texts, one block beside the mark, else above
-//!   it (doc 11 §3.4 rule 3); the strip tags; the wire numbers (along the wire; an unrouted wire's
+//!   (its tag, and its other texts as its data); a cylinder sensor's mark's texts, one block beside the mark's square,
+//!   else above it on the page (doc 11 §3.4 rule 3); the strip tags; the wire numbers (along the wire; an unrouted wire's
 //!   beside its dashed line); a cable mark's tag and type line.
 //! - **Fixed texts:** a slot text that an override moves or turns, the pin texts of a drawn box, the texts beside a
 //!   plug's pins, free texts, the texts of wire markers, a cable mark's core names and a moved cable tag, the captions
@@ -919,8 +919,12 @@ impl Builder<'_> {
                 };
                 self.label(ctx, text, owner, origin, first, false, Some(record));
             }
-            if sensor_mark {
-                above_its_mark(&mut ctx.page.labels[first_label..], frame.orient);
+            let mark = (ctx.page.parts.iter())
+                .find(|p| p.id == PartId(rep.id.as_uuid()))
+                .map(|p| p.body)
+                .filter(|_| sensor_mark);
+            if let Some(body) = mark {
+                sensor_mark_block(&mut ctx.page.labels[first_label..], body, frame.orient);
             }
         }
     }
@@ -1390,34 +1394,78 @@ fn follow_mark(ctx: &mut Ctx<'_>, mark: Mark, at: MarkAt, pieces: &[(Anchor, Rec
     ctx.page.marks.push(mark);
 }
 
-/// The second place of the block of a sensor mark's texts `labels` (doc 11 §3.4 rule 3): the block moved as one away
-/// from its actuator (the way from the mark's foot to its top, by its orientation `orient`) until its nearest line
-/// stands one grid step beyond its first place, which the texts beside the neighbouring marks share.
-fn above_its_mark(labels: &mut [Label], orient: Orient2) {
-    let first = |l: &Label| match &l.places {
-        Places::At(at) => at.first().map(|a| ew_drafting::Rect::sized(*a, l.size)),
-        Places::AlongWire => None,
+/// The places of the block of a sensor mark's texts `labels` (doc 11 §3.4 rule 3), derived from the mark's square
+/// `body` on the page (both relative to the mark's origin) and its orientation `orient`, whatever the slots of its
+/// symbol: the lines level, one under the other in slot order, aligned at the edge they start from.
+///
+/// - **Beside**, a quarter step off the square on its outer side: the way its texts run, the symbol's right turned and
+///   mirrored as the mark is (N-FL-6 sets it away from its cylinder's middle along the side). Beside a left or right
+///   side the tag stands above the square's top and the other lines under it; beside its top or its foot the lines run
+///   away from the actuator (the way from the mark's foot to its top).
+/// - **Above** the square on the page, one step beyond the first place's top (past the texts beside the neighbouring
+///   marks, whose tags rise above their squares), starting over the square's edge nearer its cylinder's middle and
+///   running as beside, so that it reads as this mark's and not a neighbour's. A block whose first place is above the
+///   square has no other.
+fn sensor_mark_block(labels: &mut [Label], body: ew_drafting::Rect, orient: Orient2) {
+    let lines: Vec<usize> = (0..labels.len())
+        .filter(|&i| labels[i].kind == LabelKind::SensorMark)
+        .collect();
+    let Some(&first) = lines.first() else { return };
+    let w = lines.iter().map(|&i| labels[i].size.0).max().unwrap_or(0);
+    let h = lines
+        .iter()
+        .fold(0, |h: Tick, &i| h.saturating_add(labels[i].size.1));
+    let gap = TICKS_PER_STEP / 4;
+    let run = orient.apply(Pt2::new(Nm(1), Nm::ZERO));
+    let away = orient.apply(Pt2::new(Nm::ZERO, Nm(-1)));
+    // The top-left corner of the block beside the square, and whether its lines run left (aligned at their right).
+    let (beside, leftward) = if run.y.0 == 0 {
+        let left = run.x.0 < 0;
+        let x0 = if left {
+            body.x0.saturating_sub(gap).saturating_sub(w)
+        } else {
+            body.x1.saturating_add(gap)
+        };
+        (
+            ew_drafting::Pt::new(x0, body.y0.saturating_sub(labels[first].size.1)),
+            left,
+        )
+    } else {
+        let left = away.x.0 < 0;
+        let y0 = if run.y.0 < 0 {
+            body.y0.saturating_sub(gap).saturating_sub(h)
+        } else {
+            body.y1.saturating_add(gap)
+        };
+        (
+            ew_drafting::Pt::new(if left { body.x1.saturating_sub(w) } else { body.x0 }, y0),
+            left,
+        )
     };
-    let Some(block) = (labels.iter())
-        .filter(|l| l.kind == LabelKind::SensorMark)
-        .filter_map(first)
-        .reduce(ew_drafting::Rect::union)
-    else {
-        return;
-    };
-    let up = orient.apply(Pt2::new(Nm::ZERO, Nm(-1)));
-    let lift = match (up.x.0.signum(), up.y.0.signum()) {
-        (_, -1) => ew_drafting::Pt::new(0, -(block.h() + TICKS_PER_STEP)),
-        (_, 1) => ew_drafting::Pt::new(0, block.h() + TICKS_PER_STEP),
-        (-1, _) => ew_drafting::Pt::new(-(block.w() + TICKS_PER_STEP), 0),
-        _ => ew_drafting::Pt::new(block.w() + TICKS_PER_STEP, 0),
-    };
-    for l in labels.iter_mut().filter(|l| l.kind == LabelKind::SensorMark) {
-        if let Places::At(at) = &mut l.places
-            && let Some(at_first) = at.first().copied()
-        {
-            at.push(at_first.plus(lift));
-        }
+    let above = (run.y.0 >= 0).then(|| {
+        let x0 = match (run.y.0 == 0, leftward) {
+            (true, true) => body.x1.saturating_sub(w),
+            (true, false) => body.x0,
+            (false, _) => beside.x,
+        };
+        let y0 = beside
+            .y
+            .min(body.y0)
+            .saturating_sub(TICKS_PER_STEP)
+            .saturating_sub(h);
+        ew_drafting::Pt::new(x0, y0)
+    });
+    let mut down: Tick = 0;
+    for &i in &lines {
+        let (wi, hi) = labels[i].size;
+        let line = ew_drafting::Pt::new(if leftward { w.saturating_sub(wi) } else { 0 }, down);
+        labels[i].places = Places::At(
+            std::iter::once(beside)
+                .chain(above)
+                .map(|p| p.plus(line))
+                .collect(),
+        );
+        down = down.saturating_add(hi);
     }
 }
 

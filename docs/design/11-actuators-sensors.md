@@ -60,17 +60,25 @@ electrical page and wired through terminals to an input) or **plugged** (into an
      towards port A's end, the others' towards the other end; the mark mirrored for it), on the page's grid, with no
      line to the actuator;
    - **its texts are one block**: tag, address and cross-reference keep their order and their alignment, and the text
-     placer never moves one of them alone ([06a](06a-texts-window.md) §5.2). The block's first place is beside the
-     mark on its outer side, as above. Where that place meets another mark, another mark's block or any other symbol
-     or text of the page, the block stands **above its mark**: moved as one away from the actuator until its nearest
-     line stands one grid step beyond its first place (past the texts beside the neighbouring marks, whose tags rise
-     above the squares), still aligned at the mark's outer side and running outward. Where that place is taken as
-     well, the block stays beside the mark and the check names it (EW-CORE-075 on a text, EW-CORE-076 on a symbol)
-     for the person to move. Of two blocks that meet, the one the text placer comes to first keeps its place: the mark
-     higher on the page, then the one further left ([06a](06a-texts-window.md) §5.3), whatever order the commands
-     came in. On the sample's page 201 the extended mark of -201M1 and the retracted mark of -201M2 face each other
-     across a gap too narrow for both blocks: -201B2's stays beside its mark and -201B3's stands above its own. The
-     other way round is the same picture mirrored, so the rule that needs nothing beyond the placer's order is kept;
+     placer never moves one of them alone ([06a](06a-texts-window.md) §5.2). Its places come from the mark's square
+     as it stands on the page, turned and mirrored, never from its symbol's slots: the lines level, one under the
+     other, aligned at the edge they start from. The block's first place is **beside the square on its outer side**,
+     the way the mark's texts run, which N-FL-6 sets away from its cylinder's middle along the side, a quarter grid
+     step off: beside a left or right side with the tag above the square's top and the other lines under it; beside
+     its top or its foot (the actuator turned a quarter) running away from the actuator. Where that place meets
+     another mark, another mark's block or any other symbol or text of the page, the block stands **above its mark**
+     on the page: one grid step beyond its first place (past the texts beside the neighbouring marks, whose tags rise
+     above the squares), starting over the square's edge nearer its cylinder's middle and running as beside, so that
+     it stands over its own mark and reads as its own, not as the neighbour's it runs towards. A block whose first
+     place is above its square already has no other. Where the place above is taken as well, the block stays beside
+     the mark and the check names it (EW-CORE-075 on a text, EW-CORE-076 on a symbol) for the person to move. Of two
+     blocks that meet, the one the text placer comes to first keeps its place: the mark higher on the page, then the
+     one further left ([06a](06a-texts-window.md) §5.3), whatever order the commands came in. On the sample's page 201
+     the extended mark of -201M1 and the retracted mark of -201M2 face each other across a gap too narrow for both
+     blocks: -201B2's stays beside its mark and -201B3's stands above its own. The other way round is the same picture
+     mirrored, so the rule that needs nothing beyond the placer's order is kept. With -201M1 mirrored its retracted
+     mark faces -201M2's across a gap narrower than a block: -201B1's stands above its mark, and -201B3's, whose place
+     above meets it, stays beside its own on -201B1's mark, where EW-CORE-076 names it;
    - the block's place is derived as the mark's is, by the text placer at every drawing, and never stored; a text the
      person moved stays where it was put ([06a](06a-texts-window.md) §5.4), as a dragged mark does, and leaves the
      block: the other two stay together at the block's place, and a block is moved by moving each of its texts;
