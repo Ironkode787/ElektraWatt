@@ -543,6 +543,16 @@ rule-ew-fl-020 = { $actuator } needs { $need } Nl/min to move at { DECIMAL($spee
     .title = Valve flow below the speed's need
     .hint = No speed is predicted: the flow the speed needs and the valve's nominal flow stand side by side in the Actuator table.
 
+rule-ew-fl-021 = { $form ->
+        [area] positions { $first }–{ $last } of { $terminal } leave the drawing area of { $page }: { $fit } fit there{ $after }
+        [area_none] positions { $first }–{ $last } of { $terminal } leave the drawing area of { $page }: none fits there{ $after }
+        [area_one] position { $first } of { $terminal } leaves the drawing area of { $page }{ $after }
+        [page] { $terminal } has two parts on { $page }: each part stands on a fluid page of its own{ $after }
+       *[order] { $terminal } is drawn in parts that do not each begin after the one before ({ $pages }){ $after }
+    }
+    .title = Valve terminal not drawn whole
+    .hint = A terminal's parts each stand on a fluid page of their own; Start a part here on a position in its view sets where a part begins.
+
 ## EW-LAYOUT: panel layout (at the project scope until space and surface scope kinds exist)
 
 rule-ew-lay-001 = { $form ->
@@ -1473,6 +1483,8 @@ fix-take-gland = Take { $p0 }
 fix-remove-hole = Remove the hole
 fix-drop-lost-choices = Drop the choices that find no hole
 fix-draw-valves = Draw its valves in the valve terminal
+fix-continue-drawing = Continue the drawing
+terminal-parts-no-folio = ; the section has no free page number after { $p0 }
 fix-plug-open-ports = Plug the open ports
 fix-text-style-minimum = Set to 1.2 mm
 

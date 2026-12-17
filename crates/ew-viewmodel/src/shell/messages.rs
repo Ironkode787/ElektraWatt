@@ -11,7 +11,7 @@
 //! the online check once more to read the finding's quick fix (memoised), then previews the fix.
 
 use ew_api::checks::{CheckMode, FindingState};
-use ew_api::commands::{Command as _, DrawValves, FixAll, FixCommand};
+use ew_api::commands::{Command as _, DrawParts, DrawValves, FixAll, FixCommand};
 use ew_api::output::{Id, NavKind, NavTable};
 use ew_api::{AnyCommand, DynCommand, Submit};
 use serde_json::{Map, Value};
@@ -1322,17 +1322,27 @@ fn fix_command(fix: &ew_api::checks::QuickFix, params: Value) -> AnyCommand {
 
 /// A quick fix's parameters with the library documents its command draws with: EW-CORE-047's Draw its valves in
 /// the terminal takes the symbols of the terminal's valves and its supply
-/// ([`super::copies::draw_valves_params`]); any other fix's are the rule's.
+/// ([`super::copies::draw_valves_params`]), EW-FL-021's Continue the drawing the fluid interruption points a moved
+/// valve keeps its tubes with ([`super::copies::fluid_keep`], of the first part's page); any other fix's are the rule's.
 fn fix_params(session: &ew_api::Session, fix: &ew_api::checks::QuickFix) -> Value {
     let command = fix_command(fix, fix.params.clone());
-    match command.parse::<DrawValves>() {
-        Ok(Some(draw)) => serde_json::json!(super::copies::draw_valves_params(
+    if let Ok(Some(draw)) = command.parse::<DrawValves>() {
+        return serde_json::json!(super::copies::draw_valves_params(
             session,
             draw.terminal.as_uuid(),
-        )),
-        // Another fix, or one the reader refuses: the commit refuses it in words.
-        _ => command.params,
+        ));
     }
+    if let Ok(Some(mut draw)) = command.parse::<DrawParts>() {
+        let page = draw.parts.iter().find_map(|p| p.page).map(|p| p.as_uuid());
+        let rows = session.page_rows();
+        let folio = page
+            .and_then(|page| rows.into_iter().find(|r| r.id == page))
+            .map(|r| r.folio);
+        draw.keep = folio.and_then(|f| super::copies::fluid_keep(session, &f));
+        return serde_json::json!(draw);
+    }
+    // Another fix, or one the reader refuses: the commit refuses it in words.
+    command.params
 }
 
 #[cfg(test)]

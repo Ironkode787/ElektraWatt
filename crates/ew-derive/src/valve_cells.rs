@@ -387,6 +387,9 @@ pub fn terminal_parts(q: &Q, terminal: Id<Device>) -> Vec<TerminalPart> {
         .collect();
     boxes.sort_by_key(|b| b.0);
     boxes.dedup_by_key(|b| b.0);
+    if boxes.is_empty() {
+        return Vec::new();
+    }
     let n = terminal_cells(q, terminal).len();
     let firsts: Vec<(Id<Representation>, Option<u32>)> = boxes.iter().map(|b| (b.0, b.2)).collect();
     let mut out: Vec<TerminalPart> = boxes
@@ -495,6 +498,12 @@ impl PartRoom {
             area: crate::frame_grid(q, like),
             others: Vec::new(),
         })
+    }
+
+    /// The room of the drawing area alone, the other boxes left out (EW-FL-021's first form).
+    pub fn area_only(mut self) -> PartRoom {
+        self.others.clear();
+        self
     }
 
     /// The page's grid.

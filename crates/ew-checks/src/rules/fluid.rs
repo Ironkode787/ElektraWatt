@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The EW-FL pack, its MVP rules (doc 15 §4.5.3, doc 11 §6): EW-FL-001, -002, -004, -011 and -013; and EW-FL-017.
+//! The EW-FL pack, its MVP rules (doc 15 §4.5.3, doc 11 §6): EW-FL-001, -002, -004, -011 and -013; and EW-FL-017 and
+//! -021.
 //!
 //! # Determinism
 //!
@@ -650,4 +651,198 @@ impl Rule for SensorWithoutInput {
         }
         vec![f]
     }
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// EW-FL-021
+
+/// EW-FL-021 "Valve terminal not drawn whole" (doc 11 §6): completeness, o r, warning, an error at a release, device.
+pub const TERMINAL_NOT_WHOLE: RuleMeta = RuleMeta {
+    id: "EW-FL-021",
+    message: key!("rule-ew-fl-021"),
+    code: "120021",
+    kind: RuleKind::Completeness,
+    modes: Modes::letters("or"),
+    severity: Severity::Warning,
+    release_severity: Some(Severity::Error),
+    scope: ScopeKind::Device,
+    supersedes: &[],
+    release: Release::V1_0,
+};
+
+/// EW-FL-021 (FR-FLU-047, doc 11 §3.2, *A terminal over several pages*, rule 13): a valve terminal drawn as its
+/// positions in parts that break rule 2 (in ID order not beginning at 1 and rising within its cells, or a box without
+/// a first position beside them: the pages of the boxes at fault; two parts on one page), else with a box that leaves
+/// its page's drawing area where it stands, split or not (its positions, and how many fit there). One finding per
+/// terminal, its target the first box at fault, so that Show opens its page. Its quick fix, Continue the drawing, is
+/// one `valve_terminal.draw_parts` ([`continue_drawing`]); where the section has no free page number for the new pages
+/// it offers none, and the message says so.
+#[derive(Clone, Copy, Debug)]
+pub struct TerminalNotWhole;
+
+impl Rule for TerminalNotWhole {
+    fn meta(&self) -> &'static RuleMeta {
+        &TERMINAL_NOT_WHOLE
+    }
+
+    fn run(&self, q: &Q, scope: &Scope) -> Vec<Finding> {
+        let Scope::Device(d) = *scope else {
+            return Vec::new();
+        };
+        if !ew_derive::is_fluid_terminal(q, d) {
+            return Vec::new();
+        }
+        let mut parts = ew_derive::terminal_parts(q, d);
+        if parts.is_empty() {
+            return Vec::new();
+        }
+        let n = ew_derive::terminal_cells(q, d).len();
+        let folio = |page: Id<ew_schema::Page>| {
+            q.pages()
+                .get(page)
+                .map(|p| ew_derive::folio_label(p))
+                .unwrap_or_default()
+        };
+        let finding = |p: &ew_derive::TerminalPart, form: &'static str| {
+            Finding::new(
+                &TERMINAL_NOT_WHOLE,
+                [Target::new(Kind::Representation, p.rep)],
+                "",
+                full_tag(q, d, ew_derive::text::record_name(Kind::Device)),
+            )
+            // One finding per terminal, whichever box is at fault: a waiver follows the terminal.
+            .keyed_on(&[Target::new(Kind::Device, d)])
+            .on_page(p.page)
+            .arg("form", form)
+            .arg("terminal", device_tag(q, d))
+            .at_release(Severity::Error)
+        };
+        let found = if ew_derive::is_split(&parts) {
+            // Rule 2, in ID order: each box begins after the one before, at 1 first, within the cells.
+            parts.sort_by_key(|p| p.rep);
+            let mut before: Option<u32> = None;
+            let order: Vec<&ew_derive::TerminalPart> = parts
+                .iter()
+                .filter(|p| {
+                    let rises = p.first_position.is_some_and(|f| {
+                        let after = before.map_or(f == 1, |b| f > b);
+                        before = Some(before.map_or(f, |b| b.max(f)));
+                        after && usize::try_from(f).is_ok_and(|f| f <= n)
+                    });
+                    !rises
+                })
+                .collect();
+            let mut pages = BTreeSet::new();
+            let twice = parts.iter().find(|p| !pages.insert(p.page));
+            match (order.first(), twice) {
+                (Some(first), _) => {
+                    let mut at: Vec<String> = order.iter().map(|p| folio(p.page)).collect();
+                    at.dedup();
+                    Some(finding(first, "order").arg("pages", at.join(", ")))
+                }
+                (None, Some(p)) => Some(finding(p, "page").arg("page", folio(p.page))),
+                (None, None) => None,
+            }
+        } else {
+            None
+        };
+        let found = found.or_else(|| {
+            // A box that leaves its page's drawing area where it stands, by beginnings.
+            parts.sort_by_key(|p| (p.cells.start, p.rep));
+            parts.iter().find_map(|p| {
+                let rep = q.reps().get(p.rep)?;
+                let (frame, held) = ew_derive::box_part_frame(q, rep)?;
+                let room = ew_derive::PartRoom::on_page(q, p.page, Some(d))?.area_only();
+                if held.is_empty() || room.fits(&frame, held.len()) {
+                    return None;
+                }
+                let fit = room.fitting(&frame, held.len());
+                let form = match (held.len(), fit) {
+                    (1, _) => "area_one",
+                    (_, 0) => "area_none",
+                    _ => "area",
+                };
+                Some(
+                    finding(p, form)
+                        .arg("first", (held.start + 1).to_string())
+                        .arg("last", held.end.to_string())
+                        .arg("page", folio(p.page))
+                        .arg("fit", fit.to_string()),
+                )
+            })
+        });
+        let Some(found) = found else {
+            return Vec::new();
+        };
+        vec![match continue_drawing(q, d) {
+            Ok(params) => found.arg("after", "").with_fix(QuickFix {
+                label: text!("fix-continue-drawing"),
+                command: "valve_terminal.draw_parts".to_owned(),
+                params,
+            }),
+            Err(page) => found.arg("after", text!("terminal-parts-no-folio", folio(page))),
+        }]
+    }
+}
+
+/// EW-FL-021's Continue the drawing (doc 11 §3.2, *A terminal over several pages*, rule 13): the `valve_terminal.draw_parts`
+/// of terminal `d` with its parts by their beginnings ([`ew_derive::drawn_parts`]: a part holding no cell and a box
+/// without a first position left out), the parts before the first one at fault keeping their beginnings and pages,
+/// and from it on the parts flowing on ([`ew_derive::PartFlow`]) over the pages of the parts from it, then onto new
+/// pages, which the command numbers as a card's further pages are numbered. The first at fault is the first that does
+/// not fit where it stands or stands on a page an earlier part has. The page after which the section has no free
+/// number for the new pages where it has none.
+fn continue_drawing(q: &Q, d: Id<Device>) -> Result<serde_json::Value, Id<ew_schema::Page>> {
+    let parts = ew_derive::drawn_parts(q, d);
+    let Some(first) = parts.first() else {
+        return Ok(serde_json::json!({"terminal": d.to_string(), "parts": []}));
+    };
+    let Some(flow) = ew_derive::PartFlow::of(q, d) else {
+        return Err(first.page);
+    };
+    let at = |p: &ew_derive::TerminalPart| q.reps().get(p.rep).map(|r| (p.page, r.pos));
+    let mut seen = BTreeSet::new();
+    let fault = parts
+        .iter()
+        .position(|p| {
+            let fits =
+                at(p).is_some_and(|place| flow.fit(q, Some(place), p.page, p.cells.start) >= p.cells.len());
+            !seen.insert(p.page) || !fits
+        })
+        .unwrap_or(parts.len());
+    let mut used: BTreeSet<Id<ew_schema::Page>> = parts[..fault].iter().map(|p| p.page).collect();
+    let mut drawn: Vec<(usize, Option<Id<ew_schema::Page>>)> = parts[..fault]
+        .iter()
+        .map(|p| (p.cells.start, Some(p.page)))
+        .collect();
+    if let Some(from) = parts.get(fault) {
+        let places: Vec<_> = parts[fault..]
+            .iter()
+            .filter(|p| used.insert(p.page))
+            .filter_map(at)
+            .collect();
+        let like = places.last().map_or(from.page, |(page, _)| *page);
+        drawn.extend(
+            flow.flow(q, from.cells.start, &places, like)
+                .into_iter()
+                .map(|(cell, place)| (cell, place.map(|(page, _)| page))),
+        );
+    }
+    let new = drawn.iter().filter(|(_, page)| page.is_none()).count();
+    let last = drawn
+        .iter()
+        .rev()
+        .find_map(|(_, page)| *page)
+        .unwrap_or(first.page);
+    if new > 0 && ew_derive::free_folios_after(q, last, new).is_none() {
+        return Err(last);
+    }
+    let parts: Vec<serde_json::Value> = drawn
+        .into_iter()
+        .map(|(cell, page)| match page {
+            Some(page) => serde_json::json!({"first": cell + 1, "page": page.to_string()}),
+            None => serde_json::json!({"first": cell + 1}),
+        })
+        .collect();
+    Ok(serde_json::json!({"terminal": d.to_string(), "parts": parts}))
 }

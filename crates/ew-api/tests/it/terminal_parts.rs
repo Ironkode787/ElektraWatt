@@ -347,3 +347,236 @@ fn a_terminal_drawn_before_holds_every_cell_in_each_box() {
     let n = ew_derive::terminal_cells(&q, Id::from_uuid(k1)).len();
     assert!(drawn.iter().all(|p| p.cells == (0..n)), "{drawn:?}");
 }
+
+/// The EW-FL-021 findings of a check: at a release (`release`), else while drawing.
+fn found(s: &Session, release: bool) -> Vec<ew_api::checks::Finding> {
+    let mode = if release {
+        ew_api::checks::CheckMode::Release
+    } else {
+        ew_api::checks::CheckMode::Online
+    };
+    s.check(&ew_api::checks::PRE_DELIVERY, mode)
+        .findings
+        .into_iter()
+        .filter(|f| f.rule == "EW-FL-021")
+        .collect()
+}
+
+/// A 5/3 valve of the person's own for a terminal (V53-OWN, a copy of the starter EW-GEN-VLV-53): its ID and the copies
+/// the window sends with it put on `terminal`'s positions.
+fn own_valve_53(s: &Session, terminal: Uuid) -> (Uuid, Vec<Value>) {
+    let starter = library_part(s, "EW-GEN-VLV-53");
+    let copy = s
+        .library_parts()
+        .into_iter()
+        .find(|c| c.id == Id::from_uuid(starter))
+        .expect("the starter 5/3 valve");
+    let mut doc = serde_json::to_value(ew_schema::LibDocument::Part(copy)).expect("JSON");
+    let library = Uuid::from_u128(0x5e47_0000_0000_4000_8000_0000_0000_0d01);
+    let item = Uuid::from_u128(0x5e47_0000_0000_4000_8000_0000_0000_0d53);
+    let id: Id<ew_schema::Part> = ew_ids::v5::lib_copy_id(library, item);
+    doc["id"] = json!(id.to_string());
+    doc["library_id"] = json!(library.to_string());
+    doc["item_id"] = json!(item.to_string());
+    doc["part_number"] = json!("V53-OWN");
+    let parsed = ew_schema::LibDocument::from_value(doc.clone()).expect("a part document");
+    doc["sha256"] = json!(ew_schema::Sha256(ew_format::library_copy_hash(&parsed).unwrap()).to_string());
+    let mut copies: Vec<Value> = crate::valve_count::valve_copies(s, terminal, starter)
+        .into_iter()
+        .filter(|c| c["id"] != json!(starter.to_string()))
+        .collect();
+    copies.push(doc);
+    (id.as_uuid(), copies)
+}
+
+/// VT-32 placed whole with 8 positions on 201, each filled with his own 5/3 valve, whose cells are wider than a 5/2's:
+/// the terminal and its name.
+fn filled_with_53(s: &mut Session) -> (Uuid, String) {
+    let (_, doc) = own_terminal(s, "VT-32", Some((8, 32)), 8);
+    let t = place_part(s, &doc, Some(8), AT, None).expect("placed whole");
+    let (v53, copies) = own_valve_53(s, t);
+    let rows: Vec<Value> = (1..=8)
+        .map(|p| json!({"position": p, "holds": {"valve": {"state": "used", "part": v53.to_string()}}}))
+        .collect();
+    run(
+        s,
+        "valve.set_positions",
+        json!({"terminal": t.to_string(), "rows": rows, "copies": copies}),
+    )
+    .expect("filled");
+    let name = tag(s, t);
+    (t, name)
+}
+
+/// Rule 13 (EW-FL-021) and its fault: his own 5/3 valves filled into the eight positions of VT-32's box widen their
+/// cells past the drawing area of 201, which nothing reported. The check names the positions and how many fit, in
+/// both languages, a warning while drawing and an error at a release; Continue the drawing flows the positions that
+/// do not fit onto a new page, and the finding is gone.
+#[test]
+fn a_box_filled_past_its_page_is_found_and_its_drawing_continued() {
+    let mut s = project(2305);
+    let (t, name) = filled_with_53(&mut s);
+    let f = found(&s, true);
+    assert_eq!(f.len(), 1, "{f:#?}");
+    let en = ew_checks::render(&f[0], "en-GB");
+    assert!(
+        en.starts_with(&format!("positions 1–8 of {name} leave the drawing area of 201: ")) && en.ends_with(" fit there"),
+        "{en}"
+    );
+    let nl = ew_checks::render(&f[0], "nl-NL");
+    assert!(
+        nl.starts_with(&format!("posities 1–8 van {name} vallen buiten het tekenvlak van 201: er passen er ")),
+        "{nl}"
+    );
+    assert_eq!(f[0].severity, ew_checks::Severity::Error, "an error at a release");
+    assert_eq!(found(&s, false)[0].severity, ew_checks::Severity::Warning, "a warning while drawing");
+    let fix = f[0].fix.clone().expect("Continue the drawing");
+    assert_eq!(fix.label.english(), "Continue the drawing");
+    run(&mut s, &fix.command, fix.params).expect("continued");
+    let drawn = parts(&s, t);
+    assert_eq!(drawn.first(), Some(&("201".to_owned(), Some(1))), "{drawn:?}");
+    assert_eq!(drawn.get(1).map(|p| p.0.as_str()), Some("202"), "{drawn:?}");
+    assert!(found(&s, true).is_empty());
+}
+
+/// Rule 13 (EW-FL-021) and the fault of `valve_terminal.draw_slots`: a free box of VT-32 with 32 positions drawn as its
+/// positions on 201 is wider than the page, which nothing reported. The check names its positions and the 8 that fit
+/// there; Continue the drawing draws it in four parts, on 201 and three new pages.
+#[test]
+fn an_older_box_drawn_as_its_positions_past_its_page_is_found_and_continued() {
+    let mut s = project(2306);
+    let (_, doc) = own_terminal(&s, "VT-32", Some((8, 32)), 8);
+    let starter = library_part(&s, "EW-GEN-VTM-2");
+    let key = "ew.gen.blackbox";
+    let mut copies: Vec<Value> = s
+        .starter_embed_part(starter, key)
+        .expect("closure")
+        .map_or_else(Vec::new, |e| e.copies)
+        .into_iter()
+        .filter(|c| c["id"] != json!(starter.to_string()))
+        .collect();
+    copies.push(doc.clone());
+    let symbol = s.starter_symbol_copy(key).expect("the black box");
+    let page = fluid_page(&s);
+    let (pos, _) = s.slot_box(page, AT, 1).expect("a point");
+    let r = run(
+        &mut s,
+        "box.black",
+        json!({"page": page.to_string(), "symbol": symbol.to_string(), "pos": [pos.0, pos.1],
+            "box": {"outline": [[0, 0], [8 * STEP, 0], [8 * STEP, 4 * STEP], [0, 4 * STEP]]},
+            "target": {"from_part": {"part": doc["id"], "template": 0, "letter": "K"}}, "copies": copies,
+            "positions": 32}),
+    )
+    .expect("a free box");
+    let free = r
+        .created
+        .iter()
+        .find(|k| k.0 == ew_schema::Kind::Representation)
+        .map(|k| k.1)
+        .expect("the box");
+    run(&mut s, "valve_terminal.draw_slots", json!({"rep": free.to_string()})).expect("drawn as its positions");
+    let t = s
+        .query()
+        .reps()
+        .get(Id::from_uuid(free.as_uuid()))
+        .and_then(|r| r.functions.first().copied())
+        .and_then(|f| s.query().functions().get(f).and_then(|f| f.device))
+        .expect("the terminal")
+        .as_uuid();
+    let name = tag(&s, t);
+    let f = found(&s, true);
+    assert_eq!(
+        f.iter().map(|f| ew_checks::render(f, "en-GB")).collect::<Vec<_>>(),
+        [format!("positions 1–32 of {name} leave the drawing area of 201: 8 fit there")]
+    );
+    let fix = f[0].fix.clone().expect("Continue the drawing");
+    run(&mut s, &fix.command, fix.params).expect("continued");
+    assert_eq!(
+        parts(&s, t),
+        [
+            ("201".to_owned(), Some(1)),
+            ("202".to_owned(), Some(9)),
+            ("203".to_owned(), Some(17)),
+            ("204".to_owned(), Some(25))
+        ]
+    );
+    assert!(found(&s, true).is_empty());
+}
+
+/// Rule 13 (EW-FL-021): where the section has no free page number after the terminal's last part, the message says so
+/// and no Continue the drawing is offered.
+#[test]
+fn a_terminal_whose_section_is_full_is_found_without_a_fix() {
+    let mut s = crate::common::new_project(2307);
+    let r = run(&mut s, "section.create", json!({"number": 9, "folio_range": [201, 202]})).expect("a section");
+    let section = crate::common::made(&r);
+    for n in [201, 202] {
+        run(
+            &mut s,
+            "page.create",
+            json!({"kind": "fluid", "number": n, "section": section.to_string()}),
+        )
+        .expect("a fluid page");
+    }
+    let (_, name) = filled_with_53(&mut s);
+    let f = found(&s, true);
+    assert_eq!(f.len(), 1, "{f:#?}");
+    let en = ew_checks::render(&f[0], "en-GB");
+    assert!(en.ends_with("fit there; the section has no free page number after 201"), "{en}");
+    assert!(en.starts_with(&format!("positions 1–8 of {name}")), "{en}");
+    assert!(
+        ew_checks::render(&f[0], "nl-NL").ends_with("; de sectie heeft na 201 geen vrij paginanummer"),
+        "{f:#?}"
+    );
+    assert!(f[0].fix.is_none());
+}
+
+/// Rule 13 (EW-FL-021), the forms only a file can hold, no command writing them: the sample's terminal, drawn before
+/// parts existed, holds no finding; its box beginning at position 2, or a second part on its page, is named in words.
+#[test]
+fn parts_out_of_order_or_on_one_page_are_found_in_words() {
+    assert!(found(&crate::common::sample(), true).is_empty(), "a terminal drawn before is whole");
+    let edited = |second: Option<u32>, first: u32| {
+        let (project, mut records, lib) = crate::common::sample_records();
+        let at = records
+            .iter()
+            .position(|r| matches!(r, ew_schema::Record::Representation(r) if r.box_.as_ref().is_some_and(|b| b.slots.is_some())))
+            .expect("the terminal's box");
+        let ew_schema::Record::Representation(r) = &mut records[at] else {
+            unreachable!()
+        };
+        let slots = r.box_.as_mut().and_then(|b| b.slots.as_mut()).expect("slots");
+        slots.first_position = Some(first);
+        if let Some(n) = second {
+            let mut again = r.clone();
+            // The highest ID: the second box in ID order.
+            again.id = Id::from_uuid(Uuid::from_u128(0xffff_ffff_ffff_7fff_bfff_ffff_ffff_fff0));
+            if let Some(s) = again.box_.as_mut().and_then(|b| b.slots.as_mut()) {
+                s.first_position = Some(n);
+            }
+            records.push(ew_schema::Record::Representation(again));
+        }
+        crate::common::session_of(project, records, lib)
+    };
+    let s = edited(None, 2);
+    let f = found(&s, true);
+    let q = s.query();
+    let rep = q.reps().get(Id::from_uuid(f[0].targets[0].id.as_uuid())).expect("the box").clone();
+    let terminal = q.functions().get(rep.functions[0]).and_then(|f| f.device).expect("its terminal");
+    let name = ew_derive::short_tag(&q, terminal);
+    let page = q.pages().get(rep.page).map(|p| ew_derive::folio_label(p)).expect("its page");
+    drop(q);
+    assert_eq!(
+        f.iter().map(|f| ew_checks::render(f, "en-GB")).collect::<Vec<_>>(),
+        [format!("{name} is drawn in parts that do not each begin after the one before ({page})")]
+    );
+    assert_eq!(
+        ew_checks::render(&f[0], "nl-NL"),
+        format!("{name} is getekend in delen die niet elk na het vorige beginnen ({page})")
+    );
+    let f = found(&edited(Some(3), 1), true);
+    assert_eq!(
+        f.iter().map(|f| ew_checks::render(f, "en-GB")).collect::<Vec<_>>(),
+        [format!("{name} has two parts on {page}: each part stands on a fluid page of its own")]
+    );
+}

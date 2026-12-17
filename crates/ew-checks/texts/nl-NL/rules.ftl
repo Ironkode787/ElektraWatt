@@ -545,6 +545,16 @@ rule-ew-fl-020 = { $actuator } heeft { $need } Nl/min nodig om met { DECIMAL($sp
     .title = Ventieldebiet onder de behoefte van de snelheid
     .hint = Er wordt geen snelheid voorspeld: het debiet dat de snelheid vraagt en het nominaal debiet van het ventiel staan naast elkaar in de actuatorentabel.
 
+rule-ew-fl-021 = { $form ->
+        [area] posities { $first }–{ $last } van { $terminal } vallen buiten het tekenvlak van { $page }: er passen er { $fit }{ $after }
+        [area_none] posities { $first }–{ $last } van { $terminal } vallen buiten het tekenvlak van { $page }: er past er geen{ $after }
+        [area_one] positie { $first } van { $terminal } valt buiten het tekenvlak van { $page }{ $after }
+        [page] { $terminal } heeft twee delen op { $page }: elk deel staat op een eigen fluïdumpagina{ $after }
+       *[order] { $terminal } is getekend in delen die niet elk na het vorige beginnen ({ $pages }){ $after }
+    }
+    .title = Ventieleiland niet heel getekend
+    .hint = De delen van een eiland staan elk op een eigen fluïdumpagina; Hier een deel beginnen op een positie in zijn weergave legt vast waar een deel begint.
+
 rule-ew-lay-001 = { $form ->
         [part] { $device } met zijn artikel { $part } is niet geplaatst in de layout van { $location }; plaats het in de paneellayout
        *[device] { $device } is niet geplaatst in de layout van { $location }; plaats het op een rail of op de montageplaat
@@ -1453,6 +1463,8 @@ fix-take-gland = { $p0 } nemen
 fix-remove-hole = Het gat verwijderen
 fix-drop-lost-choices = De keuzes zonder gat laten vallen
 fix-draw-valves = De ventielen in het ventieleiland tekenen
+fix-continue-drawing = De tekening voortzetten
+terminal-parts-no-folio = ; de sectie heeft na { $p0 } geen vrij paginanummer
 fix-plug-open-ports = Blindstoppen op de open poorten zetten
 fix-text-style-minimum = Op 1,2 mm zetten
 
