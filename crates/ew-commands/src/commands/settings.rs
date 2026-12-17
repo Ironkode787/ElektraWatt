@@ -293,8 +293,7 @@ pub fn check_fluid(
         if e.length.0 <= 0 {
             return Err((format!("/estimates/{i}/length"), FluidRefusal::EstimateLength));
         }
-        let same = |o: &ew_schema::LengthEstimate| (o.a == e.a && o.b == e.b) || (o.a == e.b && o.b == e.a);
-        if let Some(j) = fluid.estimates[..i].iter().position(same) {
+        if let Some(j) = fluid.estimates[..i].iter().position(|o| same_pair(o, e)) {
             let refusal = FluidRefusal::Pair {
                 a: location(e.a),
                 b: location(e.b),
@@ -304,6 +303,11 @@ pub fn check_fluid(
         }
     }
     Ok(())
+}
+
+/// Whether two estimates are of one pair of locations, in either order: Fluid settings… holds a pair once.
+pub(crate) fn same_pair(x: &ew_schema::LengthEstimate, y: &ew_schema::LengthEstimate) -> bool {
+    (x.a == y.a && x.b == y.b) || (x.a == y.b && x.b == y.a)
 }
 
 impl SetProjectSettings {

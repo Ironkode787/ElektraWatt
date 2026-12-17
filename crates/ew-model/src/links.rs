@@ -1325,7 +1325,8 @@ const OWN_NOT_LINKS: &[(&str, &str, &str)] = &[
         "the ID of the basic project this project was created from (D14), another project, not a record",
     ),
     // An estimate's locations are no link: every policy leaves no referrer of a removed record (forbid refuses the
-    // delete, unlink drops the row), and the design keeps the row (doc 11 §2.4).
+    // delete, unlink drops the row), and the design keeps the row (doc 11 §2.4). A merge of locations (and a delete
+    // that reassigns) moves them itself: `move_estimates` in ew-commands' `structure.rs`.
     (
         "project",
         "settings.fluid.estimates[].a",

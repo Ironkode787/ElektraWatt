@@ -23,6 +23,7 @@ use crate::error::CmdError;
 use crate::meta::{CommandMeta, Cost};
 use crate::proxy::{AspectS, IdentS, MlTextS, UuidS};
 use crate::tx::TxBuilder;
+use ew_l10n::Text;
 
 /// `structure.create_node`: one identifier in one aspect tree (doc 03 §5, FR-PRJ-017).
 ///
@@ -197,7 +198,8 @@ fn default_true() -> bool {
 }
 
 /// `structure.merge_nodes` (FR-PRJ-018): merges `from` into `into` within the same aspect, rewiring all
-/// children, sections, pages, devices, structure boxes, external references and any layout space, then deletes `from`.
+/// children, sections, pages, devices, structure boxes, external references, any layout space and the project's
+/// estimated lengths, then deletes `from`.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct MergeStructureNodes {
@@ -220,9 +222,12 @@ impl Command for MergeStructureNodes {
     }
 
     fn run(&self, tx: &mut TxBuilder<'_>) -> Result<Outcome, CmdError> {
-        let into = rewire_structure_node(tx, self.from, self.into, self.keep_alias)?;
+        let notices = rewire_structure_node(tx, self.from, self.into, self.keep_alias)?;
         tx.delete((Kind::StructureNode, self.from.cast()))?;
-        Ok(Outcome::primary((Kind::StructureNode, into.cast())))
+        Ok(Outcome {
+            notices,
+            ..Outcome::primary((Kind::StructureNode, self.into.cast()))
+        })
     }
 }
 
@@ -276,6 +281,7 @@ impl Command for DeleteStructureNode {
 
     fn run(&self, tx: &mut TxBuilder<'_>) -> Result<Outcome, CmdError> {
         let node = tx.require::<StructureNode>(self.node)?;
+        let mut outcome = Outcome::default();
         match self.mode {
             DeleteNodeMode::FailIfUsed => {
                 if node_is_used(tx, self.node) {
@@ -284,7 +290,7 @@ impl Command for DeleteStructureNode {
                 tx.delete((Kind::StructureNode, self.node.cast()))?;
             }
             DeleteNodeMode::ReassignTo(target) => {
-                rewire_structure_node(tx, self.node, target, false)?;
+                outcome.notices = rewire_structure_node(tx, self.node, target, false)?;
                 tx.delete((Kind::StructureNode, self.node.cast()))?;
             }
             DeleteNodeMode::ClearReferences { delete_children } => {
@@ -332,7 +338,7 @@ impl Command for DeleteStructureNode {
                 tx.delete_many(&keys)?;
             }
         }
-        Ok(Outcome::default())
+        Ok(outcome)
     }
 }
 
@@ -468,12 +474,13 @@ fn clear_slot_refs(
     )
 }
 
+/// Moves every reference to `from` onto `into` (a merge, a delete that reassigns); the notices of the estimates moved.
 fn rewire_structure_node(
     tx: &mut TxBuilder<'_>,
     from: Id<StructureNode>,
     into: Id<StructureNode>,
     keep_alias: bool,
-) -> Result<Id<StructureNode>, CmdError> {
+) -> Result<Vec<Text>, CmdError> {
     if from == into {
         return tx.reject(text!("refusal-structure-merge-same"));
     }
@@ -556,7 +563,49 @@ fn rewire_structure_node(
             }
         })?;
     }
-    Ok(into)
+    move_estimates(tx, from, into)
+}
+
+/// Moves the project's estimated lengths that name the location `from` onto `into` (doc 11 §2.4): an estimate names its
+/// locations without a link (`ew_model::NOT_LINKS`), so the merge follows it here. Where a moved row then names the pair
+/// of an earlier row, the earlier row stays and the later one goes, as Fluid settings… holds a pair once. The notices
+/// say what moved and which rows went, by their numbers before the merge.
+fn move_estimates(
+    tx: &mut TxBuilder<'_>,
+    from: Id<StructureNode>,
+    into: Id<StructureNode>,
+) -> Result<Vec<Text>, CmdError> {
+    let mut project = (*tx.project()).clone();
+    let rows = std::mem::take(&mut project.settings.fluid.estimates);
+    if !rows.iter().any(|e| e.a == from || e.b == from) {
+        return Ok(Vec::new());
+    }
+    let base = ew_derive::Q::new(tx.base_model());
+    let location = |n: Id<StructureNode>| ew_derive::layout::location_text(&base, n);
+    let mut notices = vec![text!(
+        "notice-structure-estimates-moved",
+        location(from),
+        location(into)
+    )];
+    let mut kept: Vec<(usize, ew_schema::LengthEstimate)> = Vec::new();
+    for (row, mut e) in (1usize..).zip(rows) {
+        for end in [&mut e.a, &mut e.b] {
+            if *end == from {
+                *end = into;
+            }
+        }
+        match kept.iter().find(|(_, k)| super::settings::same_pair(k, &e)) {
+            Some((first, _)) => notices.push(text!(
+                "notice-structure-estimate-dropped",
+                row.to_string(),
+                first.to_string()
+            )),
+            None => kept.push((row, e)),
+        }
+    }
+    project.settings.fluid.estimates = kept.into_iter().map(|(_, e)| e).collect();
+    tx.set_project(project)?;
+    Ok(notices)
 }
 
 /// The folio range `range` of section `section` numbered `number` (`None`: a new one), as `section.create` and

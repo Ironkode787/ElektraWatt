@@ -295,8 +295,10 @@ row of his tube reads 50 m, the total of its pieces rounded up to the coil.
 
 An estimate names its locations without a link, since every delete policy of a link leaves no row naming a removed
 record: a location can be removed under it, the row stays as it was and matches no tube, and Fluid settings… shows it as
-"(location removed)" for the person to delete. A project copied (a basic project, a project made from one) names its
-own copies of the locations; a paste carries no project settings. Nothing new is
+"(location removed)" for the person to delete. A merge of locations (and a delete that reassigns) moves the rows to the
+location that stays, in the same step; where two rows then name one pair, the first stays and the later goes, and the
+merge says so. A project copied (a basic project, a project made from one) names its own copies of the locations; a
+paste carries no project settings. Nothing new is
 stored on a line. Derived: a tube's length and its source, its cut length, the open ends and the proposal, a part's
 order length. The Tube tool's choice is the window's, not the project's.
 

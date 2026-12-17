@@ -478,6 +478,60 @@ fn the_fluid_settings_refuse_a_negative_allowance_an_empty_estimate_and_a_pair_t
     assert_eq!(fluid.estimates.len(), 3);
 }
 
+/// A merge of locations moves the estimates that name the merged-away one onto the one that stays, in its own step:
+/// +FLD into +CAB turns (+CAB, +FLD) into the length within +CAB and (+FLD, +UP) into (+CAB, +UP), the pair of row 3:
+/// the first of the two stays, row 3 goes, and the merge says both. One undo gives the rows back.
+#[test]
+fn merging_locations_moves_the_estimates_and_keeps_a_pair_once() {
+    let [cab, fld, up]: [Id<ew_schema::StructureNode>; 3] = [id(0x7a72), id(0x7a73), id(0x7a74)];
+    let (p, mut records, _) = mini_project_parts();
+    for (node, code) in [(cab, "CAB"), (fld, "FLD"), (up, "UP")] {
+        records.push(Record::StructureNode(structure_node(
+            node,
+            ew_rds::Aspect::Location,
+            code,
+            None,
+        )));
+    }
+    let mut e = engine(Model::from_records(p, records, library()).expect("the model"));
+    let estimate = |a: Id<ew_schema::StructureNode>, b: Id<ew_schema::StructureNode>, mm: i64| json!({"a": a.to_string(), "b": b.to_string(), "length": mm * 1_000_000});
+    let value =
+        json!({"estimates": [estimate(cab, fld, 3000), estimate(fld, up, 2000), estimate(cab, up, 4000)]});
+    let set = SetProjectSettings {
+        member: "fluid".into(),
+        value,
+        copies: Vec::new(),
+    };
+    bulk(&mut e, &set).expect("the estimates");
+    let rows = |e: &Engine| {
+        let fluid = &e.model().project().settings.fluid;
+        (fluid.estimates.iter())
+            .map(|r| (r.a, r.b, r.length))
+            .collect::<Vec<_>>()
+    };
+    let before = rows(&e);
+    let merge = ew_commands::commands::MergeStructureNodes {
+        from: fld,
+        into: cab,
+        keep_alias: true,
+    };
+    let merged = bulk(&mut e, &merge).expect("the merge");
+    assert_eq!(
+        rows(&e),
+        [(cab, cab, Nm::from_mm(3000)), (cab, up, Nm::from_mm(2000))]
+    );
+    let said: Vec<String> = (merged.outcome.notices.iter()).map(|n| n.english()).collect();
+    assert_eq!(
+        said,
+        [
+            "the estimated lengths of +FLD now name +CAB",
+            "estimated length row 3 goes: it now names the pair of row 2"
+        ]
+    );
+    e.undo(&ew_commands::Origin::Gui).expect("undo");
+    assert_eq!(rows(&e), before, "one undo gives the rows back");
+}
+
 /// The tube table's Fitting A and Fitting B cells: `fields.set` of `fitting_a` and `fitting_b` on a fluid line sets the
 /// fitting at that end, `null` takes it off; a part the project does not hold is not found, and a wire refuses both.
 #[test]
