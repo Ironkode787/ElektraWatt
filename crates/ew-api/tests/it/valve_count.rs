@@ -666,7 +666,7 @@ fn the_configuration_list_prints_the_order_codes_and_the_count() {
     let (_, doc) = own_terminal(&s, "OWN-VTM-4", Some((4, 16)), 4);
     let t = place(&mut s, &doc, Some(6), (40_000_000, 40_000_000)).expect("placed with 6");
     let configs =
-        json!({"configs": [{"order_code": "8022-1"}, {"order_code": "8022-2"}], "bom_basis": "components"});
+        json!({"configs": [{"order_code": "OC-TEST-1"}, {"order_code": "OC-TEST-2"}], "bom_basis": "components"});
     run(
         &mut s,
         "fields.set",
@@ -687,7 +687,7 @@ fn the_configuration_list_prints_the_order_codes_and_the_count() {
         .iter()
         .position(|l| l.get(2) == Some(&name.as_str()))
         .expect("the terminal's row");
-    assert_eq!(lines[at][column], "8022-1");
+    assert_eq!(lines[at][column], "OC-TEST-1");
     assert!(
         lines[at + 1]
             .iter()
@@ -696,7 +696,7 @@ fn the_configuration_list_prints_the_order_codes_and_the_count() {
         "{:?}",
         lines[at + 1]
     );
-    assert_eq!(lines[at + 1][column], "8022-2");
+    assert_eq!(lines[at + 1][column], "OC-TEST-2");
     let positions: Vec<&str> = lines
         .iter()
         .filter(|l| l.get(2) == Some(&name.as_str()))
@@ -926,18 +926,18 @@ fn an_order_code_keeps_its_place_whatever_is_typed_first() {
     let mut s = project(2116);
     let (_, doc) = own_terminal(&s, "OWN-VTM-4", Some((4, 16)), 4);
     let t = place(&mut s, &doc, None, (40_000_000, 40_000_000)).expect("placed");
-    type_code(&mut s, t, 2, "8022-2");
+    type_code(&mut s, t, 2, "OC-TEST-2");
     assert_eq!(
         codes(&s, t),
         (
-            [String::new(), "8022-2".to_owned()],
-            vec![pair("Order code 2", "8022-2")]
+            [String::new(), "OC-TEST-2".to_owned()],
+            vec![pair("Order code 2", "OC-TEST-2")]
         )
     );
-    type_code(&mut s, t, 1, "8022-1");
+    type_code(&mut s, t, 1, "OC-TEST-1");
     let both = (
-        ["8022-1".to_owned(), "8022-2".to_owned()],
-        vec![pair("Order code 1", "8022-1"), pair("Order code 2", "8022-2")],
+        ["OC-TEST-1".to_owned(), "OC-TEST-2".to_owned()],
+        vec![pair("Order code 1", "OC-TEST-1"), pair("Order code 2", "OC-TEST-2")],
     );
     assert_eq!(codes(&s, t), both);
     let store = || {
@@ -966,14 +966,14 @@ fn emptied_order_codes_leave_no_member() {
     let mut s = project(2117);
     let (_, doc) = own_terminal(&s, "OWN-VTM-4", Some((4, 16)), 4);
     let t = place(&mut s, &doc, None, (40_000_000, 40_000_000)).expect("placed");
-    type_code(&mut s, t, 1, "8022-1");
-    type_code(&mut s, t, 2, "8022-2");
+    type_code(&mut s, t, 1, "OC-TEST-1");
+    type_code(&mut s, t, 2, "OC-TEST-2");
     type_code(&mut s, t, 1, "");
     assert_eq!(
         codes(&s, t),
         (
-            [String::new(), "8022-2".to_owned()],
-            vec![pair("Order code 2", "8022-2")]
+            [String::new(), "OC-TEST-2".to_owned()],
+            vec![pair("Order code 2", "OC-TEST-2")]
         )
     );
     type_code(&mut s, t, 2, "");

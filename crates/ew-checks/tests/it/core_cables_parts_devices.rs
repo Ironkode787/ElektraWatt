@@ -739,7 +739,7 @@ fn core048_reports_children_not_covered_exactly_once() {
 /// so the children's own parts stand and none is reported; once one code names a part, a child it leaves out is.
 #[test]
 fn core048_judges_only_order_codes_that_name_a_part() {
-    let typed = vec![json!({"order_code": "8022-1"}), json!({"order_code": "8022-2"})];
+    let typed = vec![json!({"order_code": "OC-TEST-1"}), json!({"order_code": "OC-TEST-2"})];
     assert!(findings_of(&assembly_with(typed, "assembly").build(), "EW-CORE-048").is_empty());
     let f = findings_of(&assembly(&[&[0x101]], "assembly"), "EW-CORE-048");
     assert_eq!(

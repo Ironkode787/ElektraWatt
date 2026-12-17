@@ -344,14 +344,14 @@ fn the_header_types_the_count_and_the_order_codes() {
     assert!(words.starts_with("Positions above 6 are not empty"), "{words}");
     let shown = s.station_tab().and_then(|t| t.error.as_ref().and_then(|(_, e)| e.words()));
     assert_eq!(shown, Some(words));
-    for (fact, code) in [("order_code_1", "8023107"), ("order_code_2", "X-2")] {
+    for (fact, code) in [("order_code_1", "OC-TEST-1"), ("order_code_2", "X-2")] {
         done(&mut s, "plc.rack_fact", json!({"fact": fact, "text": code}));
     }
     let codes = |s: &ShellModel| -> Vec<String> {
         let view = s.rack_view(terminal).unwrap();
         view.order_codes.iter().map(|(_, c)| c.clone()).collect()
     };
-    assert_eq!(codes(&s), ["8023107", "X-2"]);
+    assert_eq!(codes(&s), ["OC-TEST-1", "X-2"]);
     done(
         &mut s,
         "plc.rack_fact",
