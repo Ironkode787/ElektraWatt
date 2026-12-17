@@ -24,9 +24,10 @@ electrical page and wired through terminals to an input) or **plugged** (into an
    `at` is an optional member read with kind `senses` only; a program that does not know the kind keeps it and `at`
    in `extra`. Deleting either device deletes the link.
 2. **A mountable sensor** is a device whose main function is on a **mark FnDef**: a FnDef without connection points
-   whose categories hold `CylinderSensor`. A part is mountable when its template's main entry is on one. The sensor's
-   **electrical function** is its first other function whose FnDef has physical electrical CPs; a part without one
-   is plugged only. The starter content brings:
+   whose categories hold `CylinderSensor`. A part is mountable when its template's main entry is on one. The mark
+   takes none of the part's pins ([03](03-devices-tags.md) "CP instantiation"): they are its other functions'. The
+   sensor's **electrical function** is its first other function whose FnDef has physical electrical CPs; a part
+   without one is plugged only. The starter content brings:
    - `ew.fn.cylinder-sensor` "Cylinder sensor mark" / "Cilindersensormarkering": categories `SensingPosition`,
      `CylinderSensor`; contact kind `pole`; no CPs;
    - `ew.iso.cylinder-sensor`, its symbol (`tools/iso1219/symbols.py`): a 6 mm square standing on its foot with a

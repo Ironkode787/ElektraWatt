@@ -793,10 +793,9 @@ impl Session {
     fn template_text(&self, q: &Q, p: &Part, t: &ew_schema::TemplateFn) -> Option<crate::Text> {
         let def = self.template_fndef(q, &t.fndef)?;
         let pattern: Vec<u16> = p.cp_pattern.iter().map(|c| c.idx).collect();
-        let def_cps: Vec<u16> = def.cps.iter().map(|c| c.idx).collect();
         // The entry's CP designations, else the FnDef's, as the place catalogue reads them.
         let mut cps: Vec<String> = t
-            .function_cps(&pattern, &def_cps)
+            .function_cps(&pattern, Some(&def))
             .iter()
             .filter_map(|c| p.cp_pattern.iter().find(|x| x.idx == c.pattern))
             .map(|c| c.designation.as_str().to_owned())

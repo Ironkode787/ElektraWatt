@@ -481,12 +481,8 @@ fn function_cps(
         .find_map(|p| p.templates.iter().find(|t| t.fndef == fndef).map(|t| (p, t)));
     if let Some((part, t)) = entry {
         let pattern: Vec<u16> = part.pattern.keys().copied().collect();
-        let def: Vec<u16> = cx
-            .lib
-            .fndef(fndef)
-            .map(|c| c.item.cps.as_slice().iter().map(|d| d.idx).collect())
-            .unwrap_or_default();
-        let cps: Vec<CpInfo> = pair_template_cps(&t.cps, &pattern, &def)
+        let def = cx.lib.fndef(fndef).map(|c| &c.item);
+        let cps: Vec<CpInfo> = pair_template_cps(&t.cps, &pattern, def)
             .into_iter()
             .filter_map(|c| {
                 part.pattern.get(&c.pattern).map(|p| CpInfo {

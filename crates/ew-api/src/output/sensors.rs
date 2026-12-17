@@ -232,9 +232,9 @@ impl Session {
         let reg = self.libraries();
         let mark_def = |r: &ew_schema::LibRef| {
             let def: Id<FnDef> = ew_ids::v5::lib_copy_id(r.library.as_uuid(), r.item.as_uuid());
-            q.fndefs().get(def).is_some_and(|d| ew_derive::is_mark(&d.item))
-                || matches!(reg.resolve(r), Ok(LibDocument::Fndef(c)) if ew_derive::is_mark(&c.item))
-                || crate::output::editing::starter_fndef(def).is_some_and(|c| ew_derive::is_mark(&c.item))
+            q.fndefs().get(def).is_some_and(|d| d.item.is_mark())
+                || matches!(reg.resolve(r), Ok(LibDocument::Fndef(c)) if c.item.is_mark())
+                || crate::output::editing::starter_fndef(def).is_some_and(|c| c.item.is_mark())
         };
         let starter = ew_schema::starter::LIBRARY;
         let mut out: Vec<(bool, String, Uuid, String)> = Vec::new();

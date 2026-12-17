@@ -88,6 +88,17 @@ fn mark(q: &Q, sensor: Id<Device>) -> Representation {
     (**q.reps().get(r).expect("the mark")).clone()
 }
 
+/// The EW-POT-009 findings ("has no wire") of the check that name the sensor tagged `sensor_tag`, in English.
+fn unwired_pins(s: &Session, sensor_tag: &str) -> Vec<String> {
+    s.check(&ew_api::checks::PRE_DELIVERY, ew_api::checks::CheckMode::Release)
+        .findings
+        .iter()
+        .filter(|f| f.rule == "EW-POT-009")
+        .map(|f| ew_checks::render(f, "en-GB"))
+        .filter(|t| t.contains(sensor_tag))
+        .collect()
+}
+
 /// The main representation of a device.
 fn main_rep(q: &Q, d: Id<Device>) -> Representation {
     let r = (*q.get::<ew_derive::MainRep>(d)).expect("drawn");
@@ -254,9 +265,10 @@ fn sensors_of_ones_own_stand_beside_their_cylinder_and_follow_it() {
     );
 }
 
-/// Rules 7, 8, 9 and 10: a sensor plugged into the first free input prints that input's address on its mark and gives
-/// the input "the actuator's function text and the position"; an input that is not free is refused naming its sensor;
-/// unplugging frees it and says so; a sensor not plugged is refused.
+/// Rules 2, 7, 8, 9 and 10: a sensor plugged into the first free input prints that input's address on its mark and
+/// gives the input "the actuator's function text and the position"; its mark takes none of the part's pins, so the
+/// plugged sensor has no pin without a wire; an input that is not free is refused naming its sensor; unplugging frees
+/// it and says so; a sensor not plugged is refused.
 #[test]
 fn a_plugged_sensor_prints_its_input_and_is_unplugged_in_words() {
     let mut s = common::sample();
@@ -295,9 +307,11 @@ fn a_plugged_sensor_prints_its_input_and_is_unplugged_in_words() {
             .iter()
             .any(|f| f.channel == input.channel)
     );
+    assert!(q.get::<ew_derive::FunctionCps>(mark_fn).is_empty(), "the mark has no pin");
     let station = tag(&q, input.station);
     let held = tag(&q, retracted);
     drop(q);
+    assert_eq!(unwired_pins(&s, &held), Vec::<String>::new());
     // Taken by the other sensor: refused in words.
     assert_eq!(
         refusal(&mut s, "sensor.connect", plug(extended)),
@@ -324,9 +338,10 @@ fn a_plugged_sensor_prints_its_input_and_is_unplugged_in_words() {
     );
 }
 
-/// Rules 6, 8 and 10, wired: a sensor of -201M1 whose electrical symbol is drawn beside a free input's pin and wired
+/// Rules 2, 6, 8 and 10, wired: a sensor of -201M1 whose electrical symbol is drawn beside a free input's pin and wired
 /// to it reaches that input, its way wired: its mark prints the input's address, its Input row the address, the
-/// place of its electrical symbol and "wired", and it is plugged in only with its drawing going.
+/// place of its electrical symbol and "wired"; once its supply is wired too no pin of it lacks a wire; and it is
+/// plugged in only with its drawing going.
 #[test]
 fn a_wired_sensor_reaches_its_input_through_its_wires() {
     let mut s = common::sample();
@@ -397,6 +412,44 @@ fn a_wired_sensor_reaches_its_input_through_its_wires() {
         .expect("the Input row");
     let words: Vec<String> = row.words.iter().map(ew_api::Text::english).collect();
     assert_eq!(words.join(""), format!("{} ({place}), wired", input.address));
+    // Its supply: BN to an L+ of the cards on the page, BU to an M. Its pins are its electrical function's alone (the
+    // mark takes none), so with these two wires and the signal's no pin of the sensor is left without a wire.
+    let q = s.query();
+    let station_pin = |designation: &str| {
+        (q.functions().iter())
+            .find_map(|(f, _)| {
+                let cps = q.get::<ew_derive::FunctionCps>(f);
+                let idx = cps.iter().find(|c| c.designation == designation)?.idx;
+                let rep = ew_derive::cp_rep(&q, f, idx)?;
+                (q.reps().get(rep)?.page == card.page).then_some((f, idx))
+            })
+            .unwrap_or_else(|| panic!("a drawn {designation} on the card's page"))
+    };
+    let own_pin = |designation: &str| {
+        (q.get::<ew_derive::FunctionCps>(electrical).iter())
+            .find(|c| c.designation == designation)
+            .map(|c| c.idx)
+            .unwrap_or_else(|| panic!("the sensor's {designation}"))
+    };
+    let supply = [
+        (own_pin("BN"), station_pin("L+")),
+        (own_pin("BU"), station_pin("M")),
+    ];
+    drop(q);
+    let before = unwired_pins(&s, &b1_tag);
+    assert!(
+        before.iter().any(|t| t.contains("BN")) && before.iter().any(|t| t.contains("BU")),
+        "{before:?}"
+    );
+    for (own, (f, idx)) in supply {
+        run(
+            &mut s,
+            "connection.draw",
+            json!({"page": page, "a": {"cp": {"function": electrical.to_string(), "idx": own}},
+                "b": {"cp": {"function": f.to_string(), "idx": idx}}}),
+        );
+    }
+    assert_eq!(unwired_pins(&s, &b1_tag), Vec::<String>::new());
     let free = ew_derive::free_inputs(&s.query(), None)[0].channel;
     assert_eq!(
         refusal(

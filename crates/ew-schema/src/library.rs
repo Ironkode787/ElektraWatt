@@ -1035,6 +1035,17 @@ pub struct FnDef {
     pub extra: Extra,
 }
 
+impl FnDef {
+    /// Whether this is a mark FnDef (doc 11 §3.4 rule 2): no connection points and a category level
+    /// `CylinderSensor`. A function on one stands for its sensor beside the actuator and takes none of its part's
+    /// pins ([`TemplateFn::function_cps`]).
+    #[must_use]
+    pub fn is_mark(&self) -> bool {
+        let (a, b, c) = &self.category;
+        self.cps.is_empty() && [a, b, c].iter().any(|l| l.as_str() == "CylinderSensor")
+    }
+}
+
 /// The switching model of a valve (doc 11 §2.3): one section, or two for a body with independently switched halves
 /// (2×3/2). Media propagation reads the union of the paths of every position (doc 11 §5.3).
 #[derive(Clone, PartialEq, Eq, Debug, Default, Serialize, Deserialize, JsonSchema)]

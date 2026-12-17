@@ -536,17 +536,14 @@ fn template_anchors(
         func.template_entry,
         names_def,
     )?;
-    let def: Vec<u16> = match doc {
-        LibDocument::Fndef(c) if c.id == func.def => c.item.cps.iter().map(|d| d.idx).collect(),
-        _ => tx
-            .get::<LibCopy<FnDef>>(func.def)
-            .map(|c| c.item.cps.iter().map(|d| d.idx).collect())
-            .unwrap_or_default(),
+    let def: Option<FnDef> = match doc {
+        LibDocument::Fndef(c) if c.id == func.def => Some(c.item.clone()),
+        _ => tx.get::<LibCopy<FnDef>>(func.def).map(|c| c.item.clone()),
     };
     let pattern: Vec<u16> = part.cp_pattern.iter().map(|c| c.idx).collect();
     Some(
         part.function_template[n]
-            .function_cps(&pattern, &def)
+            .function_cps(&pattern, def.as_ref())
             .into_iter()
             .map(|t| {
                 let designation = part

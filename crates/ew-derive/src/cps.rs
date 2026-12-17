@@ -368,11 +368,10 @@ fn template_cps(q: &Q, function: &Function) -> Option<Vec<Cp>> {
     let fndefs = q.fndefs();
     let def = fndefs.get(function.def);
     let def_cps: Vec<&CpDef> = def.map(|d| d.item.cps.iter().collect()).unwrap_or_default();
-    let def_idx: Vec<u16> = def_cps.iter().map(|c| c.idx).collect();
     let pattern_idx: Vec<u16> = part.cp_pattern.iter().map(|c| c.idx).collect();
     // Each pair: the pattern entry drawn, the function CP index, and the FnDef CP it stands for.
     let pairs: Vec<(&CpData, u16, Option<&CpDef>)> = template
-        .function_cps(&pattern_idx, &def_idx)
+        .function_cps(&pattern_idx, def.map(|d| &d.item))
         .into_iter()
         .filter_map(|t| {
             let c = part.cp_pattern.iter().find(|c| c.idx == t.pattern)?;

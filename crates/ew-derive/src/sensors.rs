@@ -6,10 +6,10 @@
 //!
 //! - An **actuator** is a device with a function on a FnDef whose first category is `CylinderFluid`, or a device a
 //!   sensor is mounted on ([`is_actuator`]).
-//! - A **mark FnDef** has no connection points and a category level `CylinderSensor` ([`is_mark`]); a **sensor** is a
-//!   device whose main function is on one ([`mark_function`]); a part is **mountable** when its template's main entry
-//!   is on one ([`mountable`]). The sensor's **electrical function** is its first other function with physical
-//!   electrical CPs ([`electrical_function`]).
+//! - A **mark FnDef** has no connection points and a category level `CylinderSensor` ([`FnDef::is_mark`]), and takes
+//!   none of its part's pins; a **sensor** is a device whose main function is on one ([`mark_function`]); a part is
+//!   **mountable** when its template's main entry is on one ([`mountable`]). The sensor's **electrical function** is
+//!   its first other function with physical electrical CPs ([`electrical_function`]).
 //! - The **mount** is a `DeviceLink {from: sensor, to: actuator, kind: senses, at}` ([`SensorMounts`]).
 //! - The **input** is the channel whose manual or traced target is a function of the sensor: plugged when manual, wired
 //!   when traced ([`sensor_input`]).
@@ -34,12 +34,6 @@ use crate::{
     rep_point, short_tag, slot_shown, station_of, stations, text_frame,
 };
 
-/// Whether `def` is a mark FnDef: no connection points and a category level `CylinderSensor` (doc 11 §3.4 rule 2).
-pub fn is_mark(def: &FnDef) -> bool {
-    let (a, b, c) = &def.category;
-    def.cps.is_empty() && [a, b, c].iter().any(|l| l.as_str() == "CylinderSensor")
-}
-
 /// Whether a function on `def` makes its device an actuator: the FnDef's first category is `CylinderFluid`.
 pub fn is_actuator_def(def: &FnDef) -> bool {
     def.category.0.as_str() == "CylinderFluid"
@@ -59,7 +53,7 @@ pub fn mountable(part: &Part, is_mark_def: impl Fn(&LibRef) -> bool) -> bool {
 pub fn part_mountable(q: &Q, part: &Part) -> bool {
     mountable(part, |r| {
         let def: Id<FnDef> = ew_ids::v5::lib_copy_id(r.library.as_uuid(), r.item.as_uuid());
-        q.fndefs().get(def).is_some_and(|d| is_mark(&d.item))
+        q.fndefs().get(def).is_some_and(|d| d.item.is_mark())
     })
 }
 
@@ -71,7 +65,7 @@ fn def_of(q: &Q, f: Id<Function>) -> Option<&Arc<ew_schema::LibCopy<FnDef>>> {
 /// The mark function of a sensor: its main function when that is on a mark FnDef; `None` for any other device.
 pub fn mark_function(q: &Q, sensor: Id<Device>) -> Option<Id<Function>> {
     let main = (*q.get::<MainFunction>(sensor))?;
-    def_of(q, main).is_some_and(|d| is_mark(&d.item)).then_some(main)
+    def_of(q, main).is_some_and(|d| d.item.is_mark()).then_some(main)
 }
 
 /// The electrical function of a sensor (doc 11 §3.4 rule 2): its first other function, in ID order, with a physical

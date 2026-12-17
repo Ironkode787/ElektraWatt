@@ -77,8 +77,7 @@ pub(crate) fn check_mountable(tx: &TxBuilder<'_>, part: Id<Part>) -> Result<(), 
     let copy = tx.require::<LibCopy<Part>>(part)?;
     let mark = |r: &ew_schema::LibRef| {
         let def: Id<FnDef> = ew_ids::v5::lib_copy_id(r.library.as_uuid(), r.item.as_uuid());
-        tx.get::<LibCopy<FnDef>>(def)
-            .is_some_and(|d| ew_derive::is_mark(&d.item))
+        tx.get::<LibCopy<FnDef>>(def).is_some_and(|d| d.item.is_mark())
     };
     if !ew_derive::mountable(&copy.item, mark) {
         return tx.reject(text!("refusal-sensor-not-mountable", words::part(tx, part)));

@@ -709,12 +709,8 @@ fn catalogue_part(
                 .map(|r| r.key.clone());
             // The CPs a function placed from the entry gets: the rule `function_cps` derives.
             let pattern: Vec<u16> = part.cp_pattern.iter().map(|c| c.idx).collect();
-            let def_cps: Vec<u16> = def
-                .as_ref()
-                .map(|d| d.item.cps.iter().map(|c| c.idx).collect())
-                .unwrap_or_default();
             let cps = t
-                .function_cps(&pattern, &def_cps)
+                .function_cps(&pattern, def.as_ref().map(|d| &d.item))
                 .into_iter()
                 .map(|c| {
                     let d = part

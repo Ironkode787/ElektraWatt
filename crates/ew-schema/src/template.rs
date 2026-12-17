@@ -8,7 +8,7 @@
 //! (`ew-derive`), the tables importer's connection endpoints (`ew-import-tables`), the endpoint remapping of
 //! `library.update` (`ew-commands`) and the place catalogue's preview (`ew-api`).
 
-use crate::library::{Part, TemplateFn};
+use crate::library::{FnDef, Part, TemplateFn};
 
 /// One CP of a template-origin function: the pattern entry it is drawn as, its function CP index and the FnDef CP
 /// it stands for.
@@ -24,25 +24,36 @@ pub struct TemplateCp {
 
 impl TemplateFn {
     /// The CPs of a function following this entry, in function CP index order. `pattern` lists the part's
-    /// `cp_pattern` indices and `def_cps` the FnDef copy's CP indices (each in any order; empty when the copy is
-    /// missing).
+    /// `cp_pattern` indices (in any order) and `def` is the FnDef copy (`None` when the copy is missing).
     ///
-    /// When `cps` is not empty, names as many pattern entries as the FnDef has CPs and every index it lists is in
+    /// A mark FnDef ([`FnDef::is_mark`]) takes none: the mark stands for its sensor beside the actuator, and the
+    /// sensor's other functions take its pins (doc 11 §3.4 rule 2). Otherwise, when `cps` is not empty, names as many pattern entries as the FnDef has CPs and every index it lists is in
     /// the pattern, they pair **by position**: the FnDef's `k`-th CP (in `idx` order) is drawn as pattern entry
     /// `cps[k]` and keeps the FnDef CP's `idx` (a relay's second changeover contact, pattern `[5, 6, 7]`, gets CPs
     /// 0, 1 and 2). Otherwise (an empty `cps` for the whole pattern, another count, an index outside the pattern)
     /// the selected pattern entries keep their own `idx`, in `idx` order, and stand for the FnDef CP of the same
     /// `idx`. Where the pattern's indices are the FnDef's, both readings agree.
     #[must_use]
-    pub fn function_cps(&self, pattern: &[u16], def_cps: &[u16]) -> Vec<TemplateCp> {
-        pair_template_cps(&self.cps, pattern, def_cps)
+    pub fn function_cps(&self, pattern: &[u16], def: Option<&FnDef>) -> Vec<TemplateCp> {
+        pair_template_cps(&self.cps, pattern, def)
     }
 }
 
 /// [`TemplateFn::function_cps`] for an entry given by its `cps` alone (a reader that holds the entry in another
 /// shape, such as the tables importer).
 #[must_use]
-pub fn pair_template_cps(entry_cps: &[u16], pattern: &[u16], def_cps: &[u16]) -> Vec<TemplateCp> {
+pub fn pair_template_cps(entry_cps: &[u16], pattern: &[u16], def: Option<&FnDef>) -> Vec<TemplateCp> {
+    if def.is_some_and(FnDef::is_mark) {
+        return Vec::new();
+    }
+    let def_cps: Vec<u16> = def
+        .map(|d| d.cps.iter().map(|c| c.idx).collect())
+        .unwrap_or_default();
+    pair(entry_cps, pattern, &def_cps)
+}
+
+/// The pairing of [`TemplateFn::function_cps`] by the FnDef's CP indices.
+fn pair(entry_cps: &[u16], pattern: &[u16], def_cps: &[u16]) -> Vec<TemplateCp> {
     let mut def: Vec<u16> = def_cps.to_vec();
     def.sort_unstable();
     def.dedup();
@@ -145,8 +156,8 @@ where
 
 #[cfg(test)]
 mod tests {
-    use super::{TemplateCp, template_entry_of_function};
-    use crate::library::{Part, TemplateFn};
+    use super::{TemplateCp, pair, template_entry_of_function};
+    use crate::library::{FnDef, Part, TemplateFn};
     use crate::value::LibRef;
 
     fn entry(cps: &[u16]) -> TemplateFn {
@@ -207,25 +218,43 @@ mod tests {
     #[test]
     fn as_many_pattern_cps_as_fndef_cps_pair_by_position() {
         // a contactor's aux contact 13/14 at pattern 8 and 9 of a two-CP FnDef
-        let got = entry(&[8, 9]).function_cps(&[0, 1, 2, 3, 4, 5, 6, 7, 8, 9], &[1, 0]);
+        let got = pair(&[8, 9], &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9], &[1, 0]);
         assert_eq!(got, vec![cp(8, 0, Some(0)), cp(9, 1, Some(1))]);
     }
 
     #[test]
     fn another_count_keeps_the_pattern_indices() {
-        let got = entry(&[3, 1]).function_cps(&[0, 1, 2, 3], &[0, 1, 2]);
+        let got = pair(&[3, 1], &[0, 1, 2, 3], &[0, 1, 2]);
         assert_eq!(got, vec![cp(1, 1, Some(1)), cp(3, 3, None)]);
     }
 
     #[test]
     fn an_empty_entry_takes_the_whole_pattern() {
-        let got = entry(&[]).function_cps(&[2, 0, 1], &[0, 1]);
+        let got = pair(&[], &[2, 0, 1], &[0, 1]);
         assert_eq!(got, vec![cp(0, 0, Some(0)), cp(1, 1, Some(1)), cp(2, 2, None)]);
     }
 
     #[test]
     fn an_index_outside_the_pattern_falls_back() {
-        let got = entry(&[0, 7]).function_cps(&[0, 1], &[0, 1]);
+        let got = pair(&[0, 7], &[0, 1], &[0, 1]);
         assert_eq!(got, vec![cp(0, 0, Some(0))]);
+    }
+
+    /// A mark FnDef takes none of its part's pins, whatever its entry names; a black box's FnDef, also without CPs,
+    /// still takes the whole pattern.
+    #[test]
+    fn a_mark_takes_no_pins_and_a_black_box_the_whole_pattern() {
+        let def = |category: [&str; 3], kind: &str| -> FnDef {
+            serde_json::from_value(serde_json::json!({ "category": category, "contact_kind": kind }))
+                .expect("a FnDef")
+        };
+        let mark = def(["SensingPosition", "CylinderSensor", "Mark"], "pole");
+        let black_box = def(["Assembly", "BlackBox", "Generic"], "black_box");
+        assert!(mark.is_mark() && !black_box.is_mark());
+        assert_eq!(entry(&[]).function_cps(&[0, 1, 2], Some(&mark)), vec![]);
+        assert_eq!(entry(&[0, 2]).function_cps(&[0, 1, 2], Some(&mark)), vec![]);
+        let whole = vec![cp(0, 0, None), cp(1, 1, None), cp(2, 2, None)];
+        assert_eq!(entry(&[]).function_cps(&[0, 1, 2], Some(&black_box)), whole);
+        assert_eq!(entry(&[]).function_cps(&[0, 1, 2], None), whole);
     }
 }

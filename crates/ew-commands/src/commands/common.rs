@@ -250,8 +250,9 @@ fn own_cps(
     device: &ew_schema::Device,
 ) -> Vec<(u16, Option<u8>, Option<ew_schema::Side>)> {
     use ew_schema::{FnDef, FunctionKind, LibCopy, Part, TemplateFn, template_entry_of_function};
-    let def_cps: Vec<(u16, Option<u8>, Option<ew_schema::Side>)> = tx
-        .get::<LibCopy<FnDef>>(func.def)
+    let def_copy = tx.get::<LibCopy<FnDef>>(func.def);
+    let def_cps: Vec<(u16, Option<u8>, Option<ew_schema::Side>)> = def_copy
+        .as_ref()
         .map(|c| {
             c.item
                 .cps
@@ -301,7 +302,7 @@ fn own_cps(
     if let Some((_, part, n)) = template {
         let pattern: Vec<u16> = part.cp_pattern.iter().map(|c| c.idx).collect();
         let cps: Vec<(u16, Option<u8>, Option<ew_schema::Side>)> = part.function_template[n]
-            .function_cps(&pattern, &def)
+            .function_cps(&pattern, def_copy.as_ref().map(|c| &c.item))
             .into_iter()
             .map(|t| {
                 let own = part.cp_pattern.iter().find(|c| c.idx == t.pattern);

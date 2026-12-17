@@ -318,8 +318,7 @@ fn template_cp_designations(q: &Q, f: &Function, def: &FnDef) -> Option<Vec<Stri
         .filter_map(|u| parts.get(u.part.copy).map(|p| ((), u.added, &p.item)));
     let ((), part, n) = template_entry_of_function(uses, f.added, f.template_entry, |t| names_def(t, f))?;
     let pattern: Vec<u16> = part.cp_pattern.iter().map(|c| c.idx).collect();
-    let def_idx: Vec<u16> = def.cps.iter().map(|c| c.idx).collect();
-    let mut pairs = part.function_template[n].function_cps(&pattern, &def_idx);
+    let mut pairs = part.function_template[n].function_cps(&pattern, Some(def));
     pairs.sort_by_key(|t| t.idx);
     let out: Vec<String> = pairs
         .iter()

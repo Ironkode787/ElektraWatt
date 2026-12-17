@@ -294,9 +294,8 @@ pub fn entry_for(template: &[TemplateFn], main: bool, at: Option<u16>, added: bo
 /// pattern entry's, else the FnDef's where the entry draws no pattern).
 fn entry_cps(new: &Part, n: usize, def: &FnDef) -> Vec<(u16, String)> {
     let pattern: Vec<u16> = new.cp_pattern.iter().map(|c| c.idx).collect();
-    let def_cps: Vec<u16> = def.cps.iter().map(|c| c.idx).collect();
     let cps: Vec<(u16, String)> = new.function_template[n]
-        .function_cps(&pattern, &def_cps)
+        .function_cps(&pattern, Some(def))
         .into_iter()
         .filter_map(|t| {
             let d = new.cp_pattern.iter().find(|c| c.idx == t.pattern)?;

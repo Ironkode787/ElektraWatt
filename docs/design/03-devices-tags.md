@@ -222,7 +222,10 @@ function template, else from the FnDef, and applies `cp_overrides`. Only overrid
 the CPs `1`, `2`, `N#1` and `N#2` (both printed "N", internal indices distinct), and -102F1's CP 1 prints "1 / L1".
 Which entry a function follows is one resolver, `ew_schema::template_entry_of_function`: a function of an added part
 (`Function.added`, an auxiliary block on a main switch) follows that part use alone, any other the device's own parts
-([07-behaviour-libraries](07-behaviour-libraries.md) rule 6).
+([07-behaviour-libraries](07-behaviour-libraries.md) rule 6). Which pins of the pattern it takes is one reader,
+`TemplateFn::function_cps`: a function on a mark FnDef (a cylinder sensor's mark, [11](11-actuators-sensors.md) §3.4
+rule 2) takes none, whatever its entry names; any other the entry's `cps`, the whole pattern when it names none (a
+black box). A project saved before marks holds no mark, so it reads every pin as before.
 
 **Pin names and their three homes.** A pin prints the device's rename (`cp_overrides[idx].designation`), else the
 name its part gives it (the CP pattern), else the function definition's. A rename belongs to the pin (the function

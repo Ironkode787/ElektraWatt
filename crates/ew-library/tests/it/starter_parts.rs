@@ -1117,6 +1117,52 @@ fn the_compiled_in_registry_resolves_a_part_with_its_closure() {
     );
 }
 
+/// The pins of every starter part's functions as `TemplateFn::function_cps` reads them (doc 03 §7, doc 11 §3.4 rule 2):
+/// an entry on a mark FnDef takes none, so a sensor's pins are its electrical function's alone; an entry on another
+/// FnDef without CPs (a black box's) still takes the pins it selects, the whole pattern when it names none, as before
+/// marks; and a part with a mark leaves no pin of its pattern untaken.
+#[test]
+fn a_mark_takes_no_pins_and_no_other_part_s_pins_move() {
+    let reg = Registry::starter_only();
+    let mut marks = 0;
+    for doc in reg.documents(starter_parts_library(), Kind::Part) {
+        let LibDocument::Part(p) = doc else {
+            continue;
+        };
+        let pattern: Vec<u16> = p.item.cp_pattern.iter().map(|c| c.idx).collect();
+        let mut taken: Vec<u16> = Vec::new();
+        let mut has_mark = false;
+        for t in &p.item.function_template {
+            let Ok(LibDocument::Fndef(def)) = reg.resolve(&t.fndef) else {
+                panic!("{}: a template FnDef resolves", p.item.part_number);
+            };
+            let got: Vec<u16> = t.function_cps(&pattern, Some(&def.item)).iter().map(|c| c.pattern).collect();
+            if def.item.is_mark() {
+                assert!(got.is_empty(), "{}: the mark takes {got:?}", p.item.part_number);
+                has_mark = true;
+                marks += 1;
+            } else if def.item.cps.is_empty() {
+                let mut selected: Vec<u16> = pattern
+                    .iter()
+                    .copied()
+                    .filter(|c| t.cps.is_empty() || t.cps.contains(c))
+                    .collect();
+                selected.sort_unstable();
+                assert_eq!(got, selected, "{}: a FnDef without CPs keeps its pins", p.item.part_number);
+            }
+            taken.extend(got);
+        }
+        if has_mark {
+            taken.sort_unstable();
+            taken.dedup();
+            let mut all = pattern.clone();
+            all.sort_unstable();
+            assert_eq!(taken, all, "{}: the sensor's other functions take every pin", p.item.part_number);
+        }
+    }
+    assert!(marks > 0, "the starter parts hold a cylinder sensor");
+}
+
 /// A part's accessories are in its closure (doc 07 §2.5): embedding the grey terminal embeds its end plate and its end
 /// bracket after its FnDef, and the terminal reads back with its colour, its blue variant and its clamps.
 #[test]
