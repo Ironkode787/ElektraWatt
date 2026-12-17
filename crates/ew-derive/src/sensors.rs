@@ -64,7 +64,7 @@ pub fn part_mountable(q: &Q, part: &Part) -> bool {
 }
 
 /// The FnDef of a function in the project's copies.
-fn def_of<'q>(q: &'q Q, f: Id<Function>) -> Option<&'q Arc<ew_schema::LibCopy<FnDef>>> {
+fn def_of(q: &Q, f: Id<Function>) -> Option<&Arc<ew_schema::LibCopy<FnDef>>> {
     q.fndefs().get(q.functions().get(f)?.def)
 }
 

@@ -653,7 +653,11 @@ fn a_throttle_between_valve_and_cylinder_keeps_the_drive() {
     const THROTTLE: Id<Device> = id(0x7614);
     const FN_THROTTLE: Id<Function> = id(0x7624);
     let model = || {
-        let mut throttle = role_fndef(THROTTLE_DEF, ew_schema::ContactKind::Pole, &["generic", "generic"]);
+        let mut throttle = role_fndef(
+            THROTTLE_DEF,
+            ew_schema::ContactKind::Pole,
+            &["generic", "generic"],
+        );
         throttle.item.valve_model = serde_json::from_value(json!(
             {"sections": [{"positions": [{"label": "0", "paths": [{"flow": {"from": 0, "to": 1}}]}], "rest": 0}]}
         ))

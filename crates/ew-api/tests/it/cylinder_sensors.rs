@@ -36,7 +36,10 @@ fn notices(r: &ew_api::Receipt) -> Vec<String> {
 }
 
 fn device(s: &Session, tag: &str) -> Id<Device> {
-    Id::from_uuid(s.resolve_reference(&format!("tag:{tag}")).unwrap_or_else(|e| panic!("{tag}: {e:?}")))
+    Id::from_uuid(
+        s.resolve_reference(&format!("tag:{tag}"))
+            .unwrap_or_else(|e| panic!("{tag}: {e:?}")),
+    )
 }
 
 fn tag(q: &Q, d: Id<Device>) -> String {
@@ -103,7 +106,10 @@ fn outline(q: &Q, rep: &Representation) -> (Pt2, Pt2) {
     let x = corners.iter().map(|p| p.x.0);
     let y = corners.iter().map(|p| p.y.0);
     (
-        Pt2::new(ew_units::Nm(x.clone().min().unwrap()), ew_units::Nm(y.clone().min().unwrap())),
+        Pt2::new(
+            ew_units::Nm(x.clone().min().unwrap()),
+            ew_units::Nm(y.clone().min().unwrap()),
+        ),
         Pt2::new(ew_units::Nm(x.max().unwrap()), ew_units::Nm(y.max().unwrap())),
     )
 }
@@ -137,7 +143,11 @@ fn assert_beside(q: &Q, cylinder: Id<Device>, sensors: &[(SensorPosition, Id<Dev
             Dir4::Up => mlo.y > hi.y,
             _ => mhi.y < lo.y,
         };
-        assert!(beyond, "{at:?}: the mark {mlo:?}..{mhi:?} beside the outline {lo:?}..{hi:?} away from {:?}", a.1);
+        assert!(
+            beyond,
+            "{at:?}: the mark {mlo:?}..{mhi:?} beside the outline {lo:?}..{hi:?} away from {:?}",
+            a.1
+        );
         let port = match at {
             SensorPosition::Retracted => a.0,
             _ => b.0,
@@ -148,7 +158,11 @@ fn assert_beside(q: &Q, cylinder: Id<Device>, sensors: &[(SensorPosition, Id<Dev
             m.pos.x == port.x
         };
         if !matches!(at, SensorPosition::Intermediate(_)) {
-            assert!(across, "{at:?}: the mark at {:?} across from its port at {port:?}", m.pos);
+            assert!(
+                across,
+                "{at:?}: the mark at {:?} across from its port at {port:?}",
+                m.pos
+            );
         }
     }
 }
@@ -195,7 +209,11 @@ fn sensors_of_ones_own_stand_beside_their_cylinder_and_follow_it() {
     let before: Vec<Pt2> = sensors.iter().map(|(_, d)| mark(&q, *d).pos).collect();
     let rep = main_rep(&q, m1).id;
     drop(q);
-    run(&mut s, "rep.move", json!({"reps": [rep.to_string()], "delta": [7_937_500, -7_937_500]}));
+    run(
+        &mut s,
+        "rep.move",
+        json!({"reps": [rep.to_string()], "delta": [7_937_500, -7_937_500]}),
+    );
     let q = s.query();
     for ((_, d), was) in sensors.iter().zip(&before) {
         let now = mark(&q, *d).pos;
@@ -203,7 +221,11 @@ fn sensors_of_ones_own_stand_beside_their_cylinder_and_follow_it() {
     }
     drop(q);
     // A turn: the marks go to their derived place, beside the turned cylinder.
-    run(&mut s, "rep.transform", json!({"reps": [rep.to_string()], "rotate": 1}));
+    run(
+        &mut s,
+        "rep.transform",
+        json!({"reps": [rep.to_string()], "rotate": 1}),
+    );
     let q = s.query();
     assert_beside(&q, m1, &sensors);
     drop(q);
@@ -250,10 +272,16 @@ fn a_plugged_sensor_prints_its_input_and_is_unplugged_in_words() {
     run(&mut s, "sensor.connect", plug(retracted));
     let q = s.query();
     let got = ew_derive::sensor_input(&q, retracted).expect("plugged");
-    assert_eq!((got.channel, got.way), (input.channel, ew_derive::SensorWay::Plugged));
+    assert_eq!(
+        (got.channel, got.way),
+        (input.channel, ew_derive::SensorWay::Plugged)
+    );
     let mark_fn = ew_derive::mark_function(&q, retracted).expect("the mark");
     let address = ew_derive::channel_address_text(&q, input.channel).expect("an address");
-    assert_eq!(q.get::<ew_derive::PlcAddressText>(mark_fn).text.as_deref(), Some(address.as_str()));
+    assert_eq!(
+        q.get::<ew_derive::PlcAddressText>(mark_fn).text.as_deref(),
+        Some(address.as_str())
+    );
     let texts = q.get::<ew_derive::ChannelTexts>(input.module);
     let function = texts
         .iter()
@@ -262,7 +290,11 @@ fn a_plugged_sensor_prints_its_input_and_is_unplugged_in_words() {
         .map(|t| ew_derive::printed_text(&q, t).to_owned())
         .expect("the input's function text");
     assert!(function.ends_with(" retracted"), "{function}");
-    assert!(!ew_derive::free_inputs(&q, None).iter().any(|f| f.channel == input.channel));
+    assert!(
+        !ew_derive::free_inputs(&q, None)
+            .iter()
+            .any(|f| f.channel == input.channel)
+    );
     let station = tag(&q, input.station);
     let held = tag(&q, retracted);
     drop(q);
@@ -272,11 +304,22 @@ fn a_plugged_sensor_prints_its_input_and_is_unplugged_in_words() {
         format!("sensor.connect: {address} of {station} is not free: {held} is plugged into it")
     );
     // Unplugged: the input is free again, and the toast says so.
-    let r = run(&mut s, "sensor.connect", json!({"sensors": [{"sensor": retracted.to_string()}]}));
-    assert_eq!(notices(&r), [format!("Unplugged {held} from {address} of {station}")]);
+    let r = run(
+        &mut s,
+        "sensor.connect",
+        json!({"sensors": [{"sensor": retracted.to_string()}]}),
+    );
+    assert_eq!(
+        notices(&r),
+        [format!("Unplugged {held} from {address} of {station}")]
+    );
     assert!(ew_derive::sensor_input(&s.query(), retracted).is_none());
     assert_eq!(
-        refusal(&mut s, "sensor.connect", json!({"sensors": [{"sensor": retracted.to_string()}]})),
+        refusal(
+            &mut s,
+            "sensor.connect",
+            json!({"sensors": [{"sensor": retracted.to_string()}]})
+        ),
         format!("sensor.connect: {held} is not plugged into an input")
     );
 }
@@ -309,7 +352,11 @@ fn a_wired_sensor_reaches_its_input_through_its_wires() {
         })
         .expect("a free input with a drawn pin");
     let symbol = main_rep(&q, device(&s, "-104B1")).symbol;
-    let folio = q.pages().get(card.page).map(|p| ew_derive::folio_label(p)).expect("the page");
+    let folio = q
+        .pages()
+        .get(card.page)
+        .map(|p| ew_derive::folio_label(p))
+        .expect("the page");
     drop(q);
     let page = card.page.to_string();
     // 24 steps of the page's grid away from the card, on its grid.
@@ -330,9 +377,15 @@ fn a_wired_sensor_reaches_its_input_through_its_wires() {
     );
     let q = s.query();
     let got = ew_derive::sensor_input(&q, b1).expect("wired to an input");
-    assert_eq!((got.channel, got.way), (input.channel, ew_derive::SensorWay::Wired));
+    assert_eq!(
+        (got.channel, got.way),
+        (input.channel, ew_derive::SensorWay::Wired)
+    );
     let mark_fn = ew_derive::mark_function(&q, b1).expect("the mark");
-    assert_eq!(q.get::<ew_derive::PlcAddressText>(mark_fn).text.as_deref(), Some(input.address.as_str()));
+    assert_eq!(
+        q.get::<ew_derive::PlcAddressText>(mark_fn).text.as_deref(),
+        Some(input.address.as_str())
+    );
     let place = (q.idx().reps_of_function(electrical).min())
         .and_then(|r| ew_derive::rep_place_text(&q, r))
         .expect("the electrical symbol's place");
@@ -351,7 +404,9 @@ fn a_wired_sensor_reaches_its_input_through_its_wires() {
             "sensor.connect",
             json!({"sensors": [{"sensor": b1.to_string(), "input": free.to_string()}]})
         ),
-        format!("sensor.connect: {b1_tag} is drawn on page {folio}: choose Plug in instead… to remove its drawing")
+        format!(
+            "sensor.connect: {b1_tag} is drawn on page {folio}: choose Plug in instead… to remove its drawing"
+        )
     );
 }
 
@@ -363,15 +418,16 @@ fn the_sensor_refusals_are_in_words() {
     let m2 = device(&s, "-201M2");
     let valve = device(&s, "-201K1-Q1");
     let (part, copies) = own_sensor(&s);
-    let sensor_add = |actuator: Id<Device>, at: Value| {
-        json!({"actuators": [actuator.to_string()], "at": at, "part": part, "copies": copies})
-    };
+    let sensor_add = |actuator: Id<Device>, at: Value| json!({"actuators": [actuator.to_string()], "at": at, "part": part, "copies": copies});
     assert_eq!(
         refusal(&mut s, "sensor.add", sensor_add(valve, json!(["retracted"]))),
         "sensor.add: -201K1-Q1 is no actuator: a sensor is mounted on a cylinder, a gripper or a drive"
     );
     let intermediate_zero = refusal(&mut s, "sensor.add", sensor_add(m1, json!([{"intermediate": 0}])));
-    assert!(intermediate_zero.contains("intermediate positions count from 1"), "{intermediate_zero}");
+    assert!(
+        intermediate_zero.contains("intermediate positions count from 1"),
+        "{intermediate_zero}"
+    );
     let cylinder_part = s
         .query()
         .devices()
@@ -404,20 +460,36 @@ fn the_sensor_refusals_are_in_words() {
         "device.link: a senses link names the position the sensor is mounted at: retracted, extended or intermediate n"
     );
     assert_eq!(
-        refusal(&mut s, "device.link", link(valve, m2, "drives", Some(json!("retracted")))),
+        refusal(
+            &mut s,
+            "device.link",
+            link(valve, m2, "drives", Some(json!("retracted")))
+        ),
         "device.link: a position belongs to a senses link only"
     );
     assert_eq!(
-        refusal(&mut s, "device.link", link(b1, m2, "senses", Some(json!("extended")))),
+        refusal(
+            &mut s,
+            "device.link",
+            link(b1, m2, "senses", Some(json!("extended")))
+        ),
         format!("device.link: {b1_tag} is mounted on -201M1 already")
     );
     assert_eq!(
-        refusal(&mut s, "device.link", link(valve, m1, "senses", Some(json!("extended")))),
+        refusal(
+            &mut s,
+            "device.link",
+            link(valve, m1, "senses", Some(json!("extended")))
+        ),
         "device.link: -201K1-Q1 is no cylinder sensor: only a device whose main function is the cylinder sensor mark \
          is mounted on an actuator"
     );
     assert_eq!(
-        refusal(&mut s, "sensor.connect", json!({"sensors": [{"sensor": m1.to_string()}]})),
+        refusal(
+            &mut s,
+            "sensor.connect",
+            json!({"sensors": [{"sensor": m1.to_string()}]})
+        ),
         "sensor.connect: -201M1 is no cylinder sensor: only a sensor with the cylinder sensor mark is plugged here"
     );
 }
@@ -437,10 +509,18 @@ fn a_deleted_sensor_frees_its_input() {
         "sensor.connect",
         json!({"sensors": [{"sensor": b1.to_string(), "input": input.channel.to_string()}]}),
     );
-    run(&mut s, "edit.delete", json!({"targets": [{"kind": "device", "id": b1.to_string()}]}));
+    run(
+        &mut s,
+        "edit.delete",
+        json!({"targets": [{"kind": "device", "id": b1.to_string()}]}),
+    );
     let q = s.query();
     assert!(mounted(&q, m1).is_empty());
-    assert!(ew_derive::free_inputs(&q, None).iter().any(|f| f.channel == input.channel));
+    assert!(
+        ew_derive::free_inputs(&q, None)
+            .iter()
+            .any(|f| f.channel == input.channel)
+    );
 }
 
 /// EW-FL-017 (rule 8): a mounted sensor that reaches no input is named with its position and actuator; its quick fix
@@ -473,7 +553,10 @@ fn a_sensor_without_an_input_is_found_and_fixed() {
         )
     );
     let fix = findings[0].fix.clone().expect("the plug fix");
-    assert_eq!(fix.label.english(), format!("Plug into {} of {station}", first.address));
+    assert_eq!(
+        fix.label.english(),
+        format!("Plug into {} of {station}", first.address)
+    );
     run(&mut s, &fix.command, fix.params);
     assert!(found(&s).is_empty());
     assert_eq!(
@@ -485,7 +568,11 @@ fn a_sensor_without_an_input_is_found_and_fixed() {
 /// The cell of `column` in the Actuator table's row of `actuator`.
 fn table_cell(s: &Session, actuator: Id<Device>, column: &str) -> String {
     let t = s.navigator_table(ew_api::output::NavKind::Actuators);
-    let at = t.columns.iter().position(|c| c.key == column).unwrap_or_else(|| panic!("no column {column}"));
+    let at = t
+        .columns
+        .iter()
+        .position(|c| c.key == column)
+        .unwrap_or_else(|| panic!("no column {column}"));
     let row = (t.nodes.iter())
         .find(|n| n.records.first() == Some(&actuator.as_uuid()))
         .expect("the actuator's row");
@@ -516,7 +603,9 @@ fn the_window_shows_a_cylinder_s_sensors_and_sets_their_part() {
     assert_eq!(table_cell(&s, m1, "sensor_part"), "OWN-CYS-1");
     // The Sensor part cell: the starter's mountable part replaces the sensor's own.
     let starter = common::library_part(&s, "EW-GEN-CYS-1");
-    let embed = s.embed_command(&[s.library_part_ref(starter).expect("a library part")]).expect("embeds");
+    let embed = s
+        .embed_command(&[s.library_part_ref(starter).expect("a library part")])
+        .expect("embeds");
     s.execute(&embed).expect("embedded");
     run(
         &mut s,
@@ -568,7 +657,10 @@ fn the_window_shows_a_cylinder_s_sensors_and_sets_their_part() {
             .join(ew_api::output::PropRow::BETWEEN_WORDS)
     };
     assert!(row("device/derived.driven_by").label.text().is_some());
-    assert_eq!(words(row("device/derived.sensor[0]")), format!("{b1_tag} · not connected"));
+    assert_eq!(
+        words(row("device/derived.sensor[0]")),
+        format!("{b1_tag} · not connected")
+    );
     let extended = row("device/derived.sensor[1]");
     assert_eq!(words(extended), "— add…");
     let link = extended.link.as_ref().expect("Add sensors…");
@@ -587,13 +679,21 @@ fn the_window_shows_a_cylinder_s_sensors_and_sets_their_part() {
     assert_eq!(words(row("device/derived.mounted_on")), "-201M1 · retracted");
     let input = row("device/derived.sensor_input");
     assert_eq!(words(input), "not connected");
-    assert_eq!(input.link.as_ref().map(|l| l.actions[0].0), Some("fluid.plug_sensor"));
+    assert_eq!(
+        input.link.as_ref().map(|l| l.actions[0].0),
+        Some("fluid.plug_sensor")
+    );
     // The facts and Plug into inputs of the driving station: the sensor takes its first free input.
     let facts = s.sensor_facts(b1.as_uuid()).expect("a mounted sensor");
-    assert_eq!((facts.actuator, facts.at.clone()), (m1.as_uuid(), json!("retracted")));
+    assert_eq!(
+        (facts.actuator, facts.at.clone()),
+        (m1.as_uuid(), json!("retracted"))
+    );
     assert_eq!(facts.connection, ew_api::output::SensorConnection::None);
     let first = s.sensor_inputs(b1.as_uuid())[0].clone();
-    let (cmd, pairs) = s.plug_into_station(&[b1.as_uuid()], first.station).expect("a free input");
+    let (cmd, pairs) = s
+        .plug_into_station(&[b1.as_uuid()], first.station)
+        .expect("a free input");
     assert_eq!(pairs, [(b1_tag.clone(), first.address.clone())]);
     s.execute(&cmd).expect("plugged");
     assert!(matches!(
@@ -601,7 +701,9 @@ fn the_window_shows_a_cylinder_s_sensors_and_sets_their_part() {
         Some(ew_api::output::SensorConnection::Plugged { channel, .. }) if channel == first.channel
     ));
     assert_eq!(
-        s.plug_into_station(&[b1.as_uuid()], first.station).map(|_| ()).map_err(|e| e.english()),
+        s.plug_into_station(&[b1.as_uuid()], first.station)
+            .map(|_| ())
+            .map_err(|e| e.english()),
         Err("none of these sensors waits for an input: each is plugged in or wired".to_owned())
     );
 }

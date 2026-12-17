@@ -2,12 +2,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The window's cylinder sensors (doc 11 §3.4): Add sensors… and its form, Draw sensor… one sensor after another with
-//! the HUD's count, Plug into an input… and its list, Unplug, Delete sensor, and the entries a sensor's menus and rows
-//! offer by its way ([`sensor_entries`], the one list of them).
+//! the HUD's count, Plug into an input… and its list, Unplug and Delete sensor.
 //!
 //! Not here: what a sensor is and where its input is (`ew_derive::sensors`); the session's facts and commands
-//! (`ew_api::output::sensors`); the Actuator table's rows (`navigators/fluid.rs` of ew-api) and its menu
-//! (`shell/context_menu.rs`).
+//! (`ew_api::output::sensors`); the entries a sensor's menus and rows offer (`shell/sensor_menu.rs`); the Actuator
+//! table's rows (`navigators/fluid.rs` of ew-api) and its menu (`shell/context_menu.rs`).
 
 use ew_api::commands::{ConnectSensors, DeleteSelection, KindName, SensorPlug, TargetRef};
 use ew_api::output::{Id, SensorConnection, SensorFacts, Uuid};
@@ -22,81 +21,6 @@ use crate::shell::natural::natural_cmp;
 use crate::shell::whole::{Area, run_handler};
 use crate::shell::{Dialog, Mode, Outcome, failed};
 use crate::strings;
-use crate::strings::Key;
-
-/// One entry a sensor's menus and rows offer: the action, its parameters, its label and, for an entry shown greyed,
-/// why in words.
-pub(crate) struct SensorEntry {
-    /// The action.
-    pub(crate) action: &'static str,
-    /// Its parameters.
-    pub(crate) params: Value,
-    /// Its label.
-    pub(crate) label: Key<'static>,
-    /// Why it is greyed; `None` for an entry that runs.
-    pub(crate) greyed: Option<String>,
-}
-
-/// The input entries of the mounted sensor `facts` by its way (doc 11 §3.4, Properties): not connected, Draw on an
-/// electrical page… (greyed with why for a part without an electrical symbol; Go to its symbol where it is drawn
-/// unwired) and Plug into an input…; plugged, Go to input, Plug into another input…, Wire instead… and Unplug; wired,
-/// Go to its symbol and Plug in instead…. The mark's menu, the electrical symbol's, the Properties rows' "⋯" and the
-/// Actuator table offer these.
-pub(crate) fn sensor_entries(facts: &SensorFacts) -> Vec<SensorEntry> {
-    let ids = json!({ "sensors": [facts.sensor.to_string()] });
-    let entry = |action, params: &Value, label| SensorEntry {
-        action,
-        params: params.clone(),
-        label,
-        greyed: None,
-    };
-    let go = |place: &String, label| entry("nav.goto", &json!({ "text": place }), label);
-    // Draw… for a sensor whose part draws an electrical symbol; Go to its symbol where it is drawn already.
-    let draw = |label| match (&facts.electrical, &facts.drawn) {
-        (None, _) => Some(SensorEntry {
-            greyed: Some(strings::format(
-                key!("reason-sensor-no-electrical"),
-                &[&facts.tag],
-            )),
-            ..entry("fluid.draw_sensor", &ids, label)
-        }),
-        (Some(_), None) => Some(entry("fluid.draw_sensor", &ids, label)),
-        (Some(_), Some(_)) => None,
-    };
-    let mut out = Vec::new();
-    match &facts.connection {
-        SensorConnection::None => {
-            match &facts.drawn {
-                Some(place) => out.push(go(place, key!("sensor-entry-go-symbol"))),
-                None => out.extend(draw(key!("sensor-entry-draw"))),
-            }
-            out.push(entry("fluid.plug_sensor", &ids, key!("sensor-entry-plug")));
-        }
-        SensorConnection::Plugged { place, .. } => {
-            if let Some(place) = place {
-                out.push(go(place, key!("sensor-entry-go-input")));
-            }
-            out.push(entry(
-                "fluid.plug_sensor",
-                &ids,
-                key!("sensor-entry-plug-another"),
-            ));
-            out.extend(draw(key!("sensor-entry-wire-instead")));
-            out.push(entry("fluid.unplug_sensor", &ids, key!("sensor-entry-unplug")));
-        }
-        SensorConnection::Wired { .. } => {
-            if let Some(place) = &facts.drawn {
-                out.push(go(place, key!("sensor-entry-go-symbol")));
-            }
-            out.push(entry(
-                "fluid.plug_sensor",
-                &ids,
-                key!("sensor-entry-plug-instead"),
-            ));
-        }
-    }
-    out
-}
 
 /// A sensor with the position it is mounted at, as the Add sensors… form and its toast list them: "-201B1 (retracted)".
 fn added_words(added: &[(String, ew_api::Text)]) -> String {

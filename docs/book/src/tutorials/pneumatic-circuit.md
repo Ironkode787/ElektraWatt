@@ -68,10 +68,10 @@ on the fluid page: it belongs to the valve and stands on an electrical page, whe
     The solenoid is wired to the PLC output.
 15. Click page 2 in the Pages navigator and click the valve -2Q1.
     Its row **Solenoid 14** now names the place where the coil is drawn, 1-A4.
-16. Choose **Valve terminal** on the Fluid tab (**Fluid ▸ Valve terminal…**). The device browser opens at the valve
-    terminals: choose **Valve terminal with PROFIBUS DP bus node, 4 valve positions, 8 outputs** (EW-GEN-VTM-1) and
-    click once at the left of the page, below the middle. Its rack opens in a tab beside the page's; press `Esc` to go
-    back to the page, then choose **Draw ▸ Select**.
+16. Choose **Valve terminal** on the Fluid tab (**Fluid ▸ Place ▸ Valve terminal…**). The device browser opens at
+    the valve terminals: choose **Valve terminal with PROFIBUS DP bus node, 4 valve positions, 8 outputs**
+    (EW-GEN-VTM-1) and click once at the left of the page, below the middle. Its rack opens in a tab beside the
+    page's; press `Esc` to go back to the page, then choose **Draw ▸ Select**.
     The valve terminal -2K1 is drawn as its positions: the supply end at the left with the terminal's supply port 1
     and exhaust ports 3 and 5 on its bottom edge, then four empty cells numbered 1 to 4 on the sub-base, where the
     supply and exhaust galleries run through every position. The toast says "Placed -2K1 at 2-…: 4 positions, all

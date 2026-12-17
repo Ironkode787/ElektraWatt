@@ -101,6 +101,8 @@ pub(crate) mod tools;
 mod said;
 // The typed readers of the selection.
 mod selected;
+// The entries a cylinder sensor's menus and rows offer.
+mod sensor_menu;
 // The history panel and context restore.
 mod undo_panel;
 // The wiring tools' host duties.

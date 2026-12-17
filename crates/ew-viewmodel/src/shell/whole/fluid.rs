@@ -37,11 +37,11 @@ impl Whole {
         self.lens_mut::<fluid::State>().fill_cell(fill, part)
     }
     /// fluid's `refresh_sensor_adds`.
-    pub(in crate::shell) fn refresh_sensor_adds(&mut self) {
-        self.lens_mut::<fluid::State>().refresh_sensor_adds();
+    pub(crate) fn refresh_sensor_adds(&mut self) {
+        self.lens_mut::<fluid::State>().refresh_sensor_adds()
     }
     /// fluid's `sensor_adds_note`.
-    pub(in crate::shell) fn sensor_adds_note(&self, form: &FormDialog) -> Option<String> {
+    pub(crate) fn sensor_adds_note(&self, form: &FormDialog) -> Option<String> {
         self.lens::<fluid::State>().sensor_adds_note(form)
     }
 }

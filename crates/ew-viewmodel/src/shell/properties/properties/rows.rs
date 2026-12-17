@@ -9,9 +9,9 @@ use crate::properties::{
     RowValue, SheetSection, find_row, is_cp_row, is_derived, item_default, member_path,
 };
 use crate::shell::CardOrigin;
-use crate::shell::fluid::sensors::sensor_entries;
 use crate::shell::navigation::{Focus, bump};
 use crate::shell::properties::State;
+use crate::shell::sensor_menu::sensor_entries;
 use crate::shell::whole::{Area, run_handler};
 use crate::shell::{Outcome, failed, string_param};
 use crate::strings;

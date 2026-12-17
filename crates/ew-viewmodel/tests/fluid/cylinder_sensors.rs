@@ -23,7 +23,11 @@ fn select(s: &mut ShellModel, tag: &str) -> String {
 /// The text and the JSON value of row `key` of the sheet on show.
 fn row(s: &ShellModel, key: &str) -> (String, Value) {
     let sheet = s.property_grid().sheet().expect("a sheet");
-    match &find_row(sheet, key).unwrap_or_else(|| panic!("the row {key}")).1.value {
+    match &find_row(sheet, key)
+        .unwrap_or_else(|| panic!("the row {key}"))
+        .1
+        .value
+    {
         RowValue::One { text, json } => (text.clone(), json.clone()),
         other => panic!("{key}: {other:?}"),
     }
@@ -91,7 +95,11 @@ fn add_sensors_opens_its_form_and_makes_the_two_sensors_of_a_cylinder() {
         ["true", "true", "false"]
     );
     let part = field("part");
-    let chosen = part.options.iter().find(|(v, _)| *v == part.value).map(|(_, w)| w.as_str());
+    let chosen = part
+        .options
+        .iter()
+        .find(|(v, _)| *v == part.value)
+        .map(|(_, w)| w.as_str());
     assert!(
         chosen.is_some_and(|w| w.starts_with("EW-GEN-CYS-1 (")),
         "{:?}",
@@ -100,7 +108,9 @@ fn add_sensors_opens_its_form_and_makes_the_two_sensors_of_a_cylinder() {
     let note = |s: &ShellModel| s.form_note(&form(s), "part").unwrap_or_default();
     let both = note(&s);
     assert!(
-        both.starts_with("Adds ") && both.contains("(retracted) and ") && both.ends_with("(extended), part EW-GEN-CYS-1."),
+        both.starts_with("Adds ")
+            && both.contains("(retracted) and ")
+            && both.ends_with("(extended), part EW-GEN-CYS-1."),
         "{both}"
     );
     s.set_form_field("extended", "false");
@@ -117,11 +127,20 @@ fn add_sensors_opens_its_form_and_makes_the_two_sensors_of_a_cylinder() {
         .collect();
     assert_eq!(
         both,
-        format!("Adds {} (retracted) and {} (extended), part EW-GEN-CYS-1.", tags[0], tags[1])
+        format!(
+            "Adds {} (retracted) and {} (extended), part EW-GEN-CYS-1.",
+            tags[0], tags[1]
+        )
     );
-    assert!(made.iter().all(|(text, _)| text.ends_with(" · not connected")), "{made:?}");
     assert!(
-        toast(&s).starts_with(&format!("Added {} (retracted) and {} (extended). Connect each", tags[0], tags[1])),
+        made.iter().all(|(text, _)| text.ends_with(" · not connected")),
+        "{made:?}"
+    );
+    assert!(
+        toast(&s).starts_with(&format!(
+            "Added {} (retracted) and {} (extended). Connect each",
+            tags[0], tags[1]
+        )),
         "{}",
         toast(&s)
     );
@@ -154,7 +173,12 @@ fn sensors_are_plugged_drawn_one_after_another_and_plugged_in_instead() {
     };
     assert_eq!(
         menu(&s, 0),
-        ["fluid.draw_sensor", "fluid.plug_sensor", "select.set", "fluid.delete_sensor"]
+        [
+            "fluid.draw_sensor",
+            "fluid.plug_sensor",
+            "select.set",
+            "fluid.delete_sensor"
+        ]
     );
 
     done(&mut s, "fluid.plug_sensor", json!({ "sensors": [b2] }));
@@ -174,9 +198,17 @@ fn sensors_are_plugged_drawn_one_after_another_and_plugged_in_instead() {
     // Both drawn: the plugged one is unplugged first, then the electrical page comes and the first is on the pointer.
     done(&mut s, "fluid.draw_sensor", json!({ "sensors": [b1, b2] }));
     assert_ne!(s.current_folio(), Some("201"), "an electrical page");
-    assert!(hud(&s).prompt.starts_with("sensor 1 of 2 · "), "{}", hud(&s).prompt);
+    assert!(
+        hud(&s).prompt.starts_with("sensor 1 of 2 · "),
+        "{}",
+        hud(&s).prompt
+    );
     place_somewhere(&mut s);
-    assert!(hud(&s).prompt.starts_with("sensor 2 of 2 · "), "{}", hud(&s).prompt);
+    assert!(
+        hud(&s).prompt.starts_with("sensor 2 of 2 · "),
+        "{}",
+        hud(&s).prompt
+    );
     place_somewhere(&mut s);
     assert!(!hud(&s).prompt.starts_with("sensor "), "{}", hud(&s).prompt);
     assert_eq!((reps_of(&s, &b1), reps_of(&s, &b2)), (1, 1), "both drawn here");

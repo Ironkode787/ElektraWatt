@@ -1940,7 +1940,7 @@ pub enum RowMenuItem {
         action: &'static str,
     },
     /// A cylinder sensor's entry on an actuator's Sensors row or on a sensor's Input row (doc 11 §3.4): the entry of
-    /// action `action` labelled `label` that the sensor's menus offer (`shell::fluid::sensors::sensor_entries`), or
+    /// action `action` labelled `label` that the sensor's menus offer (`shell::sensor_menu::sensor_entries`), or
     /// Select sensor (`select.set`) and Delete sensor (`fluid.delete_sensor`).
     Sensor {
         /// The action.
