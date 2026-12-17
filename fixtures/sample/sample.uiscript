@@ -1159,5 +1159,7 @@
 {"action":"select.set","params":{"refs":["tag:-201K1"]}}
 {"action":"part.replace","params":{"target":"parts"}}
 {"action":"part.pick","params":{"part":"EX-VTM-8"}}
+{"action":"wires.renumber","params":{"scope":"project"}}
+{"action":"preview.apply","params":{}}
 {"action":"file.save","params":{}}
 {"action":"app.quit","params":{}}

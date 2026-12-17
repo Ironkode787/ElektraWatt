@@ -478,7 +478,7 @@ fn cables_plc_potentials_parts() {
         channels, 16,
         "FR-UI-005: two cards of eight channels under -104A1"
     );
-    let i01 = find(&t, NavRole::Channel, "I0.1");
+    let i01 = find(&t, NavRole::Channel, "I1.1");
     assert_eq!(i01.records.len(), 2, "the channel and its module device");
     assert_eq!(i01.records[1], find(&t, NavRole::Module, "-104A1-A1").records[0]);
     assert_eq!(
@@ -486,7 +486,7 @@ fn cables_plc_potentials_parts() {
         Some(page_id(&s, "104")),
         "the page of its page cell"
     );
-    let spare = find(&t, NavRole::Channel, "I0.0");
+    let spare = find(&t, NavRole::Channel, "I1.0");
     assert_eq!(spare.badges, ["spare"]);
 
     // Potentials: block 909's rows; the wires under a potential.
@@ -627,7 +627,7 @@ fn ips_structure_blocks() {
         paged,
         [
             "2", "3", "901", "902.1", "903", "904.1", "905.1", "906", "907", "908", "909", "910", "911",
-            "912", "913", "914", "915", "925"
+            "912", "913", "914", "915", "916", "917", "918", "919", "925"
         ]
     );
     assert!(rows.iter().all(|n| n.cells[4] != "0"), "no embedded block");

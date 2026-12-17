@@ -123,8 +123,8 @@ fn the_default_io_list_lists_the_used_and_spare_channels() {
     assert!(rows.iter().all(|r| r[0] == "PLC1"), "{rows:?}");
     let mut modules: Vec<&str> = rows.iter().map(|r| r[5].as_str()).collect();
     modules.dedup();
-    assert_eq!(modules.len(), 3, "{modules:?}");
-    assert!(modules.contains(&"-104A1-A1") && modules.contains(&"-104A1-A2") && modules.contains(&"-201K1"));
+    assert_eq!(modules.len(), 4, "{modules:?}");
+    assert!(modules.contains(&"-104A1-A1") && modules.contains(&"-104A1-A2") && modules.contains(&"-201K1") && modules.contains(&"-201K1-K1"));
     for module in &modules {
         let channels: Vec<u32> = rows
             .iter()

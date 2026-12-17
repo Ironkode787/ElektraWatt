@@ -129,7 +129,7 @@ fn counted_from_says_why_a_quantity_is_what_it_is() {
     assert_eq!(counted("EW-GEN-RAIL-1"), "2 rails, lengths summed");
     assert_eq!(counted("EW-GEN-CBL-17"), "length of -101W1");
     assert_eq!(counted("EW-GEN-GLD-M20"), "2 cables that leave +CAB");
-    assert_eq!(counted("EW-GEN-TRM-1"), "16 tags");
+    assert_eq!(counted("EW-GEN-TRM-1"), "22 tags");
 }
 
 /// A list that chooses no columns prints what it printed: the sample's parts list and consumables print none of the

@@ -219,7 +219,7 @@ fn a_second_typical_lists_the_doubled_addresses_and_undoes_in_one_step() {
         .collect();
     assert_eq!(
         addresses,
-        ["I0.0", "I0.1", "I0.2", "I0.3", "I0.4", "I0.5", "I0.6", "I0.7"],
+        ["I1.0", "I1.1", "I1.2", "I1.3", "I1.4", "I1.5", "I1.6", "I1.7"],
         "the card's eight inputs: {conflicts:?}"
     );
     assert_eq!(conflicts.len(), addresses.len(), "{conflicts:?}");
