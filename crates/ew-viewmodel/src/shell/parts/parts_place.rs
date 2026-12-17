@@ -1834,7 +1834,8 @@ impl Area<State> {
                 self.session_offer(
                     "use_now",
                     key!("note-action-use-now"),
-                    vec![("fluid.use_part", serde_json::json!({ "part": number }))],
+                    // By its item: another maker's part of the same number is not this one.
+                    vec![("fluid.use_part", serde_json::json!({ "part": item.to_string() }))],
                 )
             })
             .flatten();

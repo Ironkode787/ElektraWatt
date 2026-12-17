@@ -97,6 +97,47 @@ fn use_it_now_puts_a_new_cylinder_on_the_pointer() {
     assert!(parts.starts_with("CY-32-100-X"), "{parts}");
 }
 
+/// Rule 12: Use it now places the part just saved, never another maker's part of the same number: a gripper and a
+/// cylinder of two makers under one number, each kind and each maker saved second once, and the one saved is what is
+/// placed.
+#[test]
+fn use_it_now_places_the_part_saved_not_another_of_its_number() {
+    let tmp = Tmp::new("pneumatic-use-now-maker");
+    let mut s = project(&tmp);
+    let orders = [
+        ("XX-32-100", ("gripper", "Other"), ("cylinder", "Example")),
+        ("YY-40-200", ("cylinder", "Example"), ("gripper", "Other")),
+    ];
+    for (x, (number, (first, first_maker), (second, second_maker))) in (20..).step_by(40).zip(orders) {
+        let save = |s: &mut ShellModel, start: &str, maker: &str| {
+            done(s, "parts.new", json!({"start": start}));
+            field(s, "manufacturer", maker);
+            field(s, "part_number", number);
+            done(s, "parts.save", json!({}));
+            s.toast().cloned().expect("the Save's toast")
+        };
+        let _ = save(&mut s, first, first_maker);
+        done(&mut s, "parts.back", json!({}));
+        let toast = save(&mut s, second, second_maker);
+        done(
+            &mut s,
+            "notifications.run",
+            json!({"entry": toast.serial, "action": "use_now"}),
+        );
+        let before = tables(&s).reps.clone();
+        let p = grid_point(&s, (x, 20));
+        cursor(&mut s, p);
+        done(&mut s, "canvas.activate", json!({"alt": true}));
+        let placed = (tables(&s).reps.iter())
+            .find(|r| before.iter().all(|b| b.id != r.id))
+            .map(|r| r.symbol_key.clone())
+            .expect("a part placed");
+        assert!(placed.contains(second), "{number}: {placed}");
+        done(&mut s, "ui.dismiss", json!({}));
+        done(&mut s, "tool.select", json!({}));
+    }
+}
+
 /// Rule 12: a valve for a terminal is placed at a terminal's position, so its Save's toast offers nothing.
 #[test]
 fn a_valve_for_a_terminal_is_not_offered_use_it_now() {

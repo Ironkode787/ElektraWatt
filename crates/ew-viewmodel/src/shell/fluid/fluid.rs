@@ -493,24 +493,31 @@ impl Area<State> {
     }
 
     /// `fluid.use_part {part}` (Use it now on the toast of a new pneumatic part's Save, doc 07 §5.14 rule 12): Parts
-    /// closes as Back closes it, and part `part` (its number) is placed as the Fluid tab's Place buttons place a part,
-    /// on the fluid page shown, else the nearest, else a new one: a tube as the Tube tool's tube, any other on the
-    /// pointer as the device browser gives it (a valve terminal with its Positions field).
+    /// closes as Back closes it, and part `part` (its item ID, as the toast names it, so another maker's part of the
+    /// same number is never taken; else its number) is placed as the Fluid tab's Place buttons place a part, on the
+    /// fluid page shown, else the nearest, else a new one: a tube as the Tube tool's tube, any other on the pointer as
+    /// the device browser gives it (a valve terminal with its Positions field).
     pub(crate) fn act_fluid_use_part(&mut self, p: &Map<String, Value>) -> Outcome {
         let part = match text_param(p, "part") {
             Ok(t) if !t.is_empty() => t,
             Ok(_) => return failed(key!("error-missing-param"), &["part"]),
             Err(e) => return e,
         };
-        let tube = (self.project_session().map(ew_api::Session::query)).and_then(|q| {
-            (q.parts().iter())
-                .find(|(_, c)| c.item.part_number.as_str() == part)
-                .map(|(_, c)| {
+        let found = (self.project_session().map(ew_api::Session::query)).and_then(|q| {
+            let by_item = (q.parts().iter()).find(|(_, c)| c.item_id.as_uuid().to_string() == part);
+            (by_item.or_else(|| (q.parts().iter()).find(|(_, c)| c.item.part_number.as_str() == part))).map(
+                |(_, c)| {
                     use ew_api::part_fields::{Pieces, PneuKind, pneumatic_kind};
-                    pneumatic_kind(&c.item, &Pieces::default()) == Some(PneuKind::Tube)
-                })
+                    let tube = pneumatic_kind(&c.item, &Pieces::default()) == Some(PneuKind::Tube);
+                    (
+                        c.id.as_uuid().to_string(),
+                        c.item.part_number.as_str().to_owned(),
+                        tube,
+                    )
+                },
+            )
         });
-        let Some(tube) = tube else {
+        let Some((copy, number, tube)) = found else {
             return failed(key!("error-part-unknown"), &[&part]);
         };
         if self.parts_place.is_some() {
@@ -524,9 +531,9 @@ impl Area<State> {
             return here;
         }
         if tube {
-            self.dispatch("tool.fluid_line", &json!({ "tube": part }))
+            self.dispatch("tool.fluid_line", &json!({ "tube": number }))
         } else {
-            self.dispatch("place.pick", &json!({ "part": part }))
+            self.dispatch("place.pick", &json!({ "part": copy }))
         }
     }
 
