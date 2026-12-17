@@ -42,6 +42,18 @@ fn device(s: &Session, tag: &str) -> Id<Device> {
     )
 }
 
+/// The sample without the four sensors of its machine and the input module two of them plug into, so that its
+/// cylinders take the sensors of these tests.
+fn sample() -> Session {
+    let mut s = common::sample();
+    let targets: Vec<Value> = ["-201B1", "-201B2", "-201B3", "-201B4", "-201K1-K1"]
+        .iter()
+        .map(|t| json!({"kind": "device", "id": device(&s, t).to_string()}))
+        .collect();
+    run(&mut s, "edit.delete", json!({"targets": targets}));
+    s
+}
+
 fn tag(q: &Q, d: Id<Device>) -> String {
     ew_derive::short_tag(q, d)
 }
@@ -54,6 +66,14 @@ fn own_sensor(s: &Session) -> (String, Vec<Value>) {
         .starter_embed_part(starter, "ew.iso.cylinder-sensor@qet10")
         .expect("the closure resolves")
         .map_or_else(Vec::new, |e| e.copies);
+    // The sample holds the starter's sensor (its machine's sensors): its copy is the document to make one's own from.
+    if !copies.iter().any(|d| d["part_number"] == "EW-GEN-CYS-1") {
+        let held = (common::sample_records().2.into_iter())
+            .map(|d| serde_json::to_value(d).expect("a document"))
+            .find(|d| d["part_number"] == "EW-GEN-CYS-1")
+            .expect("the sample's sensor part");
+        copies.push(held);
+    }
     let part = copies
         .iter_mut()
         .find(|d| d["part_number"] == "EW-GEN-CYS-1")
@@ -192,7 +212,7 @@ fn mounted(q: &Q, actuator: Id<Device>) -> Vec<(SensorPosition, Id<Device>)> {
 /// skipped with a notice and an intermediate one fills in.
 #[test]
 fn sensors_of_ones_own_stand_beside_their_cylinder_and_follow_it() {
-    let mut s = common::sample();
+    let mut s = sample();
     let m1 = device(&s, "-201M1");
     let r = add(&mut s, &[m1], json!(["extended", "retracted"]));
     let q = s.query();
@@ -271,7 +291,7 @@ fn sensors_of_ones_own_stand_beside_their_cylinder_and_follow_it() {
 /// is refused naming its sensor; unplugging frees it and says so; a sensor not plugged is refused.
 #[test]
 fn a_plugged_sensor_prints_its_input_and_is_unplugged_in_words() {
-    let mut s = common::sample();
+    let mut s = sample();
     let m1 = device(&s, "-201M1");
     add(&mut s, &[m1], json!(["retracted", "extended"]));
     let q = s.query();
@@ -361,7 +381,7 @@ fn a_plugged_sensor_prints_its_input_and_is_unplugged_in_words() {
 /// card whose typed target is no sensor still wants its wire.
 #[test]
 fn a_plugged_input_s_pin_needs_no_wire() {
-    let mut s = common::sample();
+    let mut s = sample();
     let (m1, m2) = (device(&s, "-201M1"), device(&s, "-201M2"));
     add(&mut s, &[m1, m2], json!(["retracted", "extended"]));
     let q = s.query();
@@ -406,7 +426,7 @@ fn a_plugged_input_s_pin_needs_no_wire() {
 /// plugged in only with its drawing going.
 #[test]
 fn a_wired_sensor_reaches_its_input_through_its_wires() {
-    let mut s = common::sample();
+    let mut s = sample();
     let m1 = device(&s, "-201M1");
     add(&mut s, &[m1], json!(["retracted"]));
     let q = s.query();
@@ -528,7 +548,7 @@ fn a_wired_sensor_reaches_its_input_through_its_wires() {
 /// Rule 12: the refusals of `sensor.add`, `device.link` of a senses link and `sensor.connect`, whole and in words.
 #[test]
 fn the_sensor_refusals_are_in_words() {
-    let mut s = common::sample();
+    let mut s = sample();
     let m1 = device(&s, "-201M1");
     let m2 = device(&s, "-201M2");
     let valve = device(&s, "-201K1-Q1");
@@ -555,7 +575,7 @@ fn the_sensor_refusals_are_in_words() {
             "sensor.add",
             json!({"actuators": [m1.to_string()], "at": ["retracted"], "part": cylinder_part.to_string()})
         ),
-        "sensor.add: EW-GEN-CYL-1 has no cylinder sensor mark: choose a part whose Drawn as starts with the mark, \
+        "sensor.add: EW-GEN-CYL-3 has no cylinder sensor mark: choose a part whose Drawn as starts with the mark, \
          or add it in Parts"
     );
     run(&mut s, "sensor.add", sensor_add(m1, json!(["retracted"])));
@@ -612,7 +632,7 @@ fn the_sensor_refusals_are_in_words() {
 /// Rule 13: deleting a sensor deletes its link and frees its input.
 #[test]
 fn a_deleted_sensor_frees_its_input() {
-    let mut s = common::sample();
+    let mut s = sample();
     let m1 = device(&s, "-201M1");
     add(&mut s, &[m1], json!(["retracted"]));
     let q = s.query();
@@ -689,7 +709,7 @@ fn card_cells(s: &Session, page: Uuid, held: &str) -> Vec<String> {
 /// sensor, which EW-FL-017 then names. Each is one undo step.
 #[test]
 fn a_sensor_plugs_into_the_input_module_of_the_terminal_that_drives_it() {
-    let mut s = common::sample();
+    let mut s = sample();
     let (k1, m1) = (device(&s, "-201K1"), device(&s, "-201M1"));
     let (module, page) = input_module_on_104(&mut s, k1);
     add(&mut s, &[m1], json!(["extended"]));
@@ -783,7 +803,7 @@ fn a_sensor_plugs_into_the_input_module_of_the_terminal_that_drives_it() {
 /// reads as before, and the module's cell on its card page prints the same.
 #[test]
 fn a_plugged_sensor_keeps_its_input_when_a_cut_moves_its_cylinder_s_valve() {
-    let mut s = common::sample();
+    let mut s = sample();
     let (k1, m2) = (device(&s, "-201K1"), device(&s, "-201M2"));
     let (_, page) = input_module_on_104(&mut s, k1);
     add(&mut s, &[m2], json!(["extended"]));
@@ -821,7 +841,7 @@ fn a_plugged_sensor_keeps_its_input_when_a_cut_moves_its_cylinder_s_valve() {
 /// plugs it into the first free input, after which the finding is gone.
 #[test]
 fn a_sensor_without_an_input_is_found_and_fixed() {
-    let mut s = common::sample();
+    let mut s = sample();
     let m1 = device(&s, "-201M1");
     add(&mut s, &[m1], json!(["extended"]));
     let q = s.query();
@@ -881,7 +901,7 @@ fn table_cell(s: &Session, actuator: Id<Device>, column: &str) -> String {
 /// connected; the facts and the plug into a station's inputs.
 #[test]
 fn the_window_shows_a_cylinder_s_sensors_and_sets_their_part() {
-    let mut s = common::sample();
+    let mut s = sample();
     let m1 = device(&s, "-201M1");
     add(&mut s, &[m1], json!(["retracted"]));
     let q = s.query();
@@ -907,10 +927,9 @@ fn the_window_shows_a_cylinder_s_sensors_and_sets_their_part() {
     assert_eq!(table_cell(&s, m1, "sensor_part"), "OWN-CYS-1");
     // The Sensor part cell: the starter's mountable part replaces the sensor's own.
     let starter = common::library_part(&s, "EW-GEN-CYS-1");
-    let embed = s
-        .embed_command(&[s.library_part_ref(starter).expect("a library part")])
-        .expect("embeds");
-    s.execute(&embed).expect("embedded");
+    // The sample holds it already (its machine's sensors were made of it).
+    let held = s.embed_command(&[s.library_part_ref(starter).expect("a library part")]);
+    assert!(held.is_err(), "the sample holds the starter's sensor");
     run(
         &mut s,
         "fields.set",
@@ -925,7 +944,7 @@ fn the_window_shows_a_cylinder_s_sensors_and_sets_their_part() {
         .get(m1)
         .and_then(|d| d.parts.first().map(|u| u.part.copy))
         .expect("the cylinder's part");
-    let not_mountable = "EW-GEN-CYL-1 has no cylinder sensor mark: choose a part whose Drawn as starts with the mark, \
+    let not_mountable = "EW-GEN-CYL-3 has no cylinder sensor mark: choose a part whose Drawn as starts with the mark, \
                          or add it in Parts";
     assert_eq!(
         refusal(
@@ -1113,8 +1132,13 @@ fn sensors_made_in_parts_from_nothing_are_mounted_and_kept() {
         .expect("its sheet");
     let like = s.new_part_draft_copying(&held).expect("a sheet like it");
     assert_eq!(like.pieces.first().map(|p| p.what.as_str()), Some(MARK));
-    // Both mounted on -201M1, then saved and reopened.
+    // Both mounted on -201M1 in place of the sample's two, then saved and reopened.
     let m1 = device(&s, "-201M1");
+    let samples: Vec<Value> = ["-201B1", "-201B2"]
+        .iter()
+        .map(|t| json!({"kind": "device", "id": device(&s, t).to_string()}))
+        .collect();
+    run(&mut s, "edit.delete", json!({"targets": samples}));
     for ((copy, _), at) in made.iter().zip(["retracted", "extended"]) {
         run(
             &mut s,
@@ -1154,7 +1178,7 @@ fn sensors_made_in_parts_from_nothing_are_mounted_and_kept() {
 /// cylinders, one stands above its mark.
 #[test]
 fn neighbouring_marks_print_their_texts_as_blocks_at_their_own_marks() {
-    let mut s = common::sample();
+    let mut s = sample();
     let cylinders = [device(&s, "-201M1"), device(&s, "-201M2")];
     add(&mut s, &cylinders, json!(["retracted", "extended"]));
     let q = s.query();
@@ -1340,7 +1364,7 @@ fn a_mark_s_block_keeps_to_its_places_after_any_turn_and_mirror() {
                     continue;
                 }
                 let case = format!("cylinders {which:?} turned {rotate} mirrored {mirror}");
-                let mut s = common::sample();
+                let mut s = sample();
                 let (cylinders, sensors) = plugged_on_both(&mut s);
                 let q = s.query();
                 let reps: Vec<String> = (which.iter())
@@ -1517,7 +1541,7 @@ pub(crate) fn page_runs(q: &Q, page: Id<ew_schema::Page>) -> Vec<(Uuid, String, 
 /// counts it); dragged to a free place, the mark stays there and the finding goes.
 #[test]
 fn a_mark_on_a_symbol_is_named_and_dragged_clear_stays() {
-    let mut s = common::sample();
+    let mut s = sample();
     let m1 = device(&s, "-201M1");
     add(&mut s, &[m1], json!(["retracted", "extended"]));
     let q = s.query();
