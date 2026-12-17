@@ -131,7 +131,8 @@ def slot(kind, x, y, align, **extra):
 
 def apply(key, graphics, cps, slots, anchor=None, links=None, new=None, version=None):
     """Writes a redrawn symbol: `cps` maps a CP index to ((x, y), dir); `slots` maps a slot kind (or
-    ('cp', i)) to ((x, y), align). The document's slot order and arrangements are kept."""
+    ('cp', i)) to ((x, y), align). The document's slot order and arrangements are kept, and so is the place of an
+    address slot that names its solenoid: a valve with two solenoids has one above each, placed by hand."""
     d = new if new is not None else load(key)
     d['graphics'] = graphics
     for c in d['cps']:
@@ -141,6 +142,8 @@ def apply(key, graphics, cps, slots, anchor=None, links=None, new=None, version=
     for s in d['text_slots']:
         k = s['kind']
         k = ('cp', k['cp_designation']) if isinstance(k, dict) else k
+        if k == 'plc_address' and 'solenoid' in s:
+            continue
         (x, y), al = slots[k]
         s['pos'] = pt(x, y)
         s['align'] = al
@@ -487,6 +490,24 @@ def fndef_from(base, key, category, cps=None, model='keep', version='0.1.0'):
     return d
 
 
+def without_solenoids(d):
+    """A valve's document drawn from a solenoid valve's without what only solenoids give it: the cross-reference to
+    where its coils are drawn (valve_xref) and an address per solenoid, so that it has the one address slot a valve
+    with one solenoid has."""
+    keep, address = [], False
+    for i, s in enumerate(d['text_slots']):
+        if s['kind'] == 'xref' or (s['kind'] == 'plc_address' and address):
+            continue
+        if s['kind'] == 'plc_address':
+            address = True
+            s.pop('solenoid', None)
+        keep.append(i)
+    d['text_slots'] = [d['text_slots'][i] for i in keep]
+    for a in d['arrangements']:
+        a['slots'] = [keep.index(i) for i in a['slots'] if i in keep]
+    return d
+
+
 def symbol_from(base, key, fn_key, en, nl, keywords):
     d = copy.deepcopy(load(base))
     d['version'] = '0.1.0'
@@ -540,7 +561,7 @@ def additions():
     fndef_from('ew.fn.frl', 'ew.fn.frl-detailed', ['AirPreparation', 'ServiceUnit', 'FrlDetailed'])
     d = symbol_from('ew.iso.frl', 'ew.iso.frl-detailed', 'ew.fn.frl-detailed',
                     'Service unit, detailed (filter, regulator, lubricator)',
-                    'Verzorgingseenheid, uitgebreid (filter, drukregelaar, oliënevelaar)',
+                    'Verzorgingseenheid, uitgebreid (filter, drukregelaar, olievernevelaar)',
                     ['filter', 'lubricator', 'pneumatic', 'regulator', 'service unit'])
     d['cps'][1]['pos'] = pt(32, 8)
     comp('ew.iso.frl-detailed', [rect(2, 1, 30, 15, 'p013'),
@@ -609,7 +630,7 @@ def additions():
         model = actuation_model(base_fn, act)
         fndef_from(base_fn, 'ew.fn.' + key, ['ValveDirectional', group, cat_last], model=model)
         d = symbol_from(base_sym, 'ew.iso.' + key, 'ew.fn.' + key, en, nl, ['pneumatic', 'valve'] + kw)
-        valve('ew.iso.' + key, 'ew.fn.' + key, new=d)
+        valve('ew.iso.' + key, 'ew.fn.' + key, new=without_solenoids(d))
     # --- cylinders (the double-acting one keeps its drawing: Golden A holds it) ----------------------------------
     for key, cat, en, nl, kw, extra in [
         ('cylinder-double-acting-magnetic', ['CylinderFluid', 'DoubleActing', 'Magnetic'],
@@ -659,7 +680,7 @@ def additions():
 def valve_solenoid():
     """ew.iec.valve-solenoid: the internal coil of a valve (ew.fn.valve-solenoid), no connection point."""
     d = load('ew.iec.valve-coil')
-    d['version'] = '0.1.0'
+    d['version'] = '0.1.1'
     d['meta']['key'] = 'ew.iec.valve-solenoid'
     d['name'] = {'en': 'Solenoid of a valve, internal coil', 'nl': 'Magneetspoel van een ventiel, interne spoel'}
     d['keywords'] = ['coil', 'internal', 'solenoid', 'valve']
@@ -670,6 +691,14 @@ def valve_solenoid():
     d['graphics'] = [rect(-2, 4, 2, 12), line(-2, 12, 2, 4)]
     d.pop('cps', None)
     d['text_slots'] = [s for s in d['text_slots'] if not isinstance(s['kind'], dict)]
+    # Its texts beside the coil: tag, address and function text on the left, the cross-reference and the data on the
+    # right.
+    beside = {'tag': ((-4, 8), 'middle_right'), 'plc_address': ((-4, 12), 'middle_right'),
+              'function_text': ((-4, 16), 'middle_right'), 'xref': ((4, 10), 'middle_left'),
+              'tech_data': ((4, 6), 'middle_left')}
+    for s in d['text_slots']:
+        (x, y), s['align'] = beside[s['kind']]
+        s['pos'] = pt(x, y)
     n = len(d['text_slots'])
     d['arrangements'] = [{'name': 'full', 'slots': list(range(n))},
                          {'name': 'tag', 'slots': [i for i, s in enumerate(d['text_slots']) if s['kind'] == 'tag']}]
