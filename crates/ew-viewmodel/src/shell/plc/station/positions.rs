@@ -292,6 +292,19 @@ impl Area<State> {
         session.device_part(holder?)
     }
 
+    /// Whether `holds` leaves a position holding `at` as it is: the same valve part in the same state, a blanking plate
+    /// (of the same part where one is named), or nothing where nothing is.
+    fn holds_already(&self, at: &ew_api::output::RackPosition, holds: &OccupancyParam) -> bool {
+        let same_part = |part: Option<Uuid>| part.is_none_or(|p| self.holder_part(at.holder) == Some(p));
+        match holds {
+            OccupancyParam::Valve { state, part } => {
+                at.state == Some(*state) && same_part(part.map(|p| p.as_uuid()))
+            }
+            OccupancyParam::Blank { part } => at.blank && same_part(part.map(|p| p.as_uuid())),
+            OccupancyParam::Empty => at.holder.is_none(),
+        }
+    }
+
     /// A range command's preview that was refused stays at the cursor in the view, in the command's words.
     fn range_refused(&mut self, cursor: Option<StationCursor>, out: Outcome) -> Outcome {
         match out {
@@ -386,7 +399,14 @@ impl Area<State> {
                 .unwrap_or_else(|| strings::text(key!("rack-paste-nothing")).to_owned());
             return self.rack_refuse(cursor, why);
         }
-        let changed = rows.len();
+        // The positions that change, not the lines: a line naming what its position holds already changes nothing.
+        let changed = rows
+            .iter()
+            .filter(|(m, n, holds)| {
+                let at = view.cells.iter().find(|c| c.module == *m && c.position == *n);
+                !at.is_some_and(|c| self.holds_already(&c.at, holds))
+            })
+            .count();
         let command = self.positions_command(terminal, rows);
         let lead = (!out.is_empty()).then(|| {
             ew_api::Text::bare(strings::format_counts(

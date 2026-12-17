@@ -244,6 +244,36 @@ fn a_paste_leaves_out_the_lines_it_cannot_place() {
     assert!(toast.ends_with("2 lines were left out."), "{toast}");
 }
 
+/// Doc 10 §3.7: the paste's card counts the positions that change, not its lines: a line naming what its position
+/// holds already changes nothing.
+#[test]
+fn a_paste_counts_the_positions_that_change() {
+    let tmp = Tmp::new("positions-paste-count");
+    let (mut s, terminal) = terminal(&tmp, 4);
+    select(&mut s, terminal, 1, false);
+    let valve = catalogue_part(&s, VALVE);
+    done(
+        &mut s,
+        "plc.rack_positions",
+        json!({"op": "fill", "part": valve.to_string()}),
+    );
+    done(&mut s, "preview.apply", json!({}));
+    done(
+        &mut s,
+        "edit.paste_clip",
+        json!({"text": format!("{VALVE}\n{VALVE}\nNO-SUCH-1\n")}),
+    );
+    let lead = {
+        let grid = s.property_grid();
+        let card = grid.card().expect("the paste's card");
+        let CardOrigin::Bulk { lead, .. } = &card.origin else {
+            panic!("a bulk card");
+        };
+        lead.as_ref().map(ew_viewmodel::shell::text_words)
+    };
+    assert_eq!(lead.as_deref(), Some("1 position changes; 1 line is left out"));
+}
+
 /// The plate of a terminal's position 2 carries part `part`, as a plate of the project does.
 fn plate_with_part(s: &mut ShellModel, terminal: Uuid, part: Uuid) {
     let occupancy = json!({"module": terminal.to_string(), "position": 2,
