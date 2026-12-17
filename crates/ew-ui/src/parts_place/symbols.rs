@@ -89,6 +89,10 @@ pub(super) fn pieces_section(ui: &mut Ui, open: &OpenSheet, editable: bool, even
             |k| strings::render(&k.words),
         )
     };
+    // Where the Pins column ends: the card's right edge less the Symbol cell (seven controls), the remove button (its
+    // padding round a glyph narrower than a control) and the three gaps of the columns, so that both stay inside the
+    // sheet however many pins a piece has and whatever the language; the pin cells and the column's header wrap within.
+    let pins_end = ui.max_rect().right() - (t.size_control * 8.0 + 5.0 * t.space_4);
     if d.pieces.is_empty() {
         ui.label(RichText::new(strings::text(key!("parts-pieces-none"))).color(t.text_secondary.color32()));
     } else {
@@ -98,7 +102,12 @@ pub(super) fn pieces_section(ui: &mut Ui, open: &OpenSheet, editable: bool, even
             .striped(false)
             .show(ui, |ui| {
                 table_header(ui, strings::text(key!("parts-piece-what")));
-                table_header(ui, strings::text(key!("parts-piece-pins")));
+                ui.scope(|ui| {
+                    // Two cells' width at the least, where a narrow window leaves less: no word of it is broken.
+                    ui.set_max_width((pins_end - ui.cursor().left()).max(2.0 * PIN_CELL));
+                    ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Wrap);
+                    table_header(ui, strings::text(key!("parts-piece-pins")));
+                });
                 table_header(ui, strings::text(key!("parts-piece-symbol")));
                 ui.label("");
                 ui.end_row();
@@ -137,7 +146,7 @@ pub(super) fn pieces_section(ui: &mut Ui, open: &OpenSheet, editable: bool, even
                                 json!({ "field": format!("pieces[{i}].what"), "value": k }),
                             ));
                         }
-                        pin_cells(ui, open, i, events);
+                        pin_cells(ui, open, (i, pins_end), events);
                     } else {
                         ui.label(words(&row.what));
                         ui.label(row.pins_text());
@@ -205,8 +214,11 @@ fn take_first_empty_pin(ctx: &egui::Context) -> bool {
 /// The Pins of piece `i` (doc 07 §5.4): one cell per pin of what it is, in the symbol's order, each waiting greyed with
 /// the name the sheet gives it (the standard's number, a valve's second coil's B1, a solenoid's 14), a line between the
 /// cells of pins the piece joins inside; a pin typed in its cell is sent as `pieces[i].pins[k]`. A piece not chosen yet
-/// has no cells.
-fn pin_cells(ui: &mut Ui, open: &OpenSheet, i: usize, events: &mut Vec<Event>) {
+/// has no cells. The cells take as many lines as they need to end before `end`, the x where the row's Symbol cell must
+/// still find room (at least one cell a line).
+fn pin_cells(ui: &mut Ui, open: &OpenSheet, (i, end): (usize, f32), events: &mut Vec<Event>) {
+    /// The room between two cells, where a line joins two pins the piece joins inside.
+    const JOIN: f32 = 14.0;
     let t = theme::current(ui.ctx());
     let Some(row) = open.sheet.pieces.get(i) else {
         return;
@@ -214,39 +226,51 @@ fn pin_cells(ui: &mut Ui, open: &OpenSheet, i: usize, events: &mut Vec<Event>) {
     let slots = ew_viewmodel::ew_api::part_pieces::piece_pins(&row.what);
     let standards = open.sheet.piece_standards(i);
     let cells = slots.len().max(row.pins.len());
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = t.space_1;
-        if cells == 0 {
-            ui.label(components::small_secondary(&t, "\u{2014}"));
-            return;
-        }
-        for k in 0..cells {
-            let slot = slots.get(k);
-            if k > 0 {
-                let (rect, _) = ui.allocate_exact_size(vec2(14.0, t.size_control), Sense::hover());
-                if slot.is_some_and(|s| s.joined_with.is_some()) {
-                    ui.painter().hline(
-                        rect.x_range(),
-                        rect.center().y,
-                        theme::stroke(t.border_width, t.text_secondary),
+    if cells == 0 {
+        ui.label(components::small_secondary(&t, "\u{2014}"));
+        return;
+    }
+    // As many cells a line as end before `end`.
+    let step = PIN_CELL + JOIN + 2.0 * t.space_1;
+    let (mut per_line, mut right) = (1, ui.cursor().left() + PIN_CELL);
+    while per_line < cells && right + step <= end {
+        right += step;
+        per_line += 1;
+    }
+    ui.vertical(|ui| {
+        ui.spacing_mut().item_spacing.y = t.space_1;
+        for line in (0..cells).collect::<Vec<_>>().chunks(per_line) {
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = t.space_1;
+                for &k in line {
+                    let slot = slots.get(k);
+                    if k > line[0] {
+                        let (rect, _) = ui.allocate_exact_size(vec2(JOIN, t.size_control), Sense::hover());
+                        if slot.is_some_and(|s| s.joined_with.is_some()) {
+                            ui.painter().hline(
+                                rect.x_range(),
+                                rect.center().y,
+                                theme::stroke(t.border_width, t.text_secondary),
+                            );
+                        }
+                    }
+                    let value = row.pins.get(k).map_or("", String::as_str);
+                    let standard = standards.get(k).map_or("", String::as_str);
+                    let name = strings::format(
+                        key!("parts-piece-pin-of"),
+                        &[&(k + 1).to_string(), &(i + 1).to_string()],
                     );
+                    let field = format!("pieces[{i}].pins[{k}]");
+                    // Name the pins of Connection points: the first empty cell takes the keys.
+                    let focus = value.is_empty() && take_first_empty_pin(ui.ctx());
+                    if let Some(text) = pin_cell(ui, (&field, value), (standard, focus), &name) {
+                        events.push(Event::Action(
+                            "parts.field",
+                            json!({ "field": field, "value": text }),
+                        ));
+                    }
                 }
-            }
-            let value = row.pins.get(k).map_or("", String::as_str);
-            let standard = standards.get(k).map_or("", String::as_str);
-            let name = strings::format(
-                key!("parts-piece-pin-of"),
-                &[&(k + 1).to_string(), &(i + 1).to_string()],
-            );
-            let field = format!("pieces[{i}].pins[{k}]");
-            // Name the pins of Connection points: the first empty cell takes the keys.
-            let focus = value.is_empty() && take_first_empty_pin(ui.ctx());
-            if let Some(text) = pin_cell(ui, (&field, value), (standard, focus), &name) {
-                events.push(Event::Action(
-                    "parts.field",
-                    json!({ "field": field, "value": text }),
-                ));
-            }
+            });
         }
     });
 }

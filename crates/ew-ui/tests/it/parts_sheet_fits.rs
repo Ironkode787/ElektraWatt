@@ -222,3 +222,84 @@ fn a_narrow_sheet_wraps_no_value_by_the_character_and_overlaps_nothing() {
         h.state_mut().shell_mut().shutdown();
     }
 }
+
+/// At 1920 × 1080, in English and in Dutch, a piece's Symbol cell and its remove button stay inside On the schematic
+/// however many pins the piece has (doc 16a §6.27): the starter's piece of the most pins and a piece of eight pins wrap
+/// their pin cells, and a click on the second piece's × removes it. Before, the × of a valve's piece stood past the
+/// sheet's edge and a click on what showed of it landed on the sheet's scroll bar.
+#[test]
+fn a_piece_of_many_pins_keeps_its_symbol_and_its_remove_button_in_the_card() {
+    use crate::support::{Scripted, dispatch, harness, settle};
+    use egui_kittest::kittest::{NodeT as _, Queryable as _};
+    use ew_viewmodel::ew_api::part_pieces::{piece_kinds_ref, piece_pins};
+    let widest = (piece_kinds_ref().iter())
+        .max_by_key(|k| piece_pins(k.key).len())
+        .map(|k| k.key)
+        .expect("a piece");
+    let tmp = Tmp::new();
+    for (language, group, symbol) in [
+        ("en", "On the schematic", "Symbol of piece"),
+        ("nl", "Op het schema", "Symbool van deel"),
+    ] {
+        let mut h = harness(&tmp, Scripted::default(), None);
+        settle(&mut h);
+        dispatch(
+            &mut h,
+            "file.new",
+            json!({"dir": tmp.0.join(format!("{language}.ew")), "template": "builtin"}),
+        );
+        dispatch(&mut h, "view.language", json!({"value": language}));
+        dispatch(&mut h, "parts.open", json!({}));
+        dispatch(&mut h, "parts.new", json!({"start": "device"}));
+        let pieces = [
+            (widest, None),
+            ("ew.fn.contact-no", Some("1, 2, 3, 4, 5, 6, 7, 8")),
+        ];
+        for (i, (what, pins)) in pieces.into_iter().enumerate() {
+            dispatch(&mut h, "parts.row", json!({"table": "pieces"}));
+            let mut fields = vec![("what", what)];
+            fields.extend(pins.map(|p| ("pins", p)));
+            for (field, value) in fields {
+                dispatch(
+                    &mut h,
+                    "parts.field",
+                    json!({"field": format!("pieces[{i}].{field}"), "value": value}),
+                );
+            }
+        }
+        settle(&mut h);
+        let card = h
+            .get_all_by_label(group)
+            .find(|n| n.accesskit_node().role() == egui::accesskit::Role::Group)
+            .map(|n| n.rect())
+            .unwrap_or_else(|| panic!("{language}: the group {group}"));
+        let inside = |r: egui::Rect| card.left() <= r.left() && r.right() <= card.right() + 1.0;
+        let cells: Vec<egui::Rect> = (h.query_all_by_label_contains(symbol))
+            .filter(|n| n.accesskit_node().role() == egui::accesskit::Role::ComboBox)
+            .map(|n| n.rect())
+            .collect();
+        // The × of the pieces: those in the card's rows, wherever they end.
+        let removes: Vec<egui::Rect> = (h.query_all_by_label("\u{d7}"))
+            .map(|n| n.rect())
+            .filter(|r| card.y_range().contains(r.center().y) && r.left() > card.left())
+            .collect();
+        assert_eq!((cells.len(), removes.len()), (2, 2), "{language}: two pieces");
+        for r in cells.iter().chain(&removes) {
+            assert!(
+                inside(*r),
+                "{language}: {r:?} past the card {card:?}: {cells:?} {removes:?}"
+            );
+        }
+        let last = *removes.iter().max_by(|a, b| a.top().total_cmp(&b.top())).expect("a ×");
+        (h.query_all_by_label("\u{d7}"))
+            .find(|n| n.rect() == last)
+            .expect("the second piece's ×")
+            .click();
+        settle(&mut h);
+        let left = (h.state().shell().parts_place())
+            .and_then(|p| p.sheet.as_ref())
+            .map_or(0, |e| e.sheet.pieces.len());
+        assert_eq!(left, 1, "{language}: the click removed the second piece");
+        h.state_mut().shell_mut().shutdown();
+    }
+}

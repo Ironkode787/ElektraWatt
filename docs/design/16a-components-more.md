@@ -379,6 +379,8 @@ The place for parts and symbols ([07](07-place.md) §5) is built from the compon
 - **A pin cell** (a piece's pins, a level's clamps): a table cell 64 px wide, its text centred; an empty one has the
   dashed frame and the standard's number in `color.text.disabled`. A 14-px hairline in `color.text.secondary` joins
   two cells whose pins the piece joins inside. The same pins head a row of Connection points, joined by an en dash.
+  A piece's cells take as many lines as they need, and the Pins header wraps with them, so that the row's Symbol cell
+  and its × stand inside the sheet however many pins the piece has (five of a valve at 1920 × 1080).
 - **The All row** of Connection points: the table's first row, its label in `type.body.strong`; a cell whose pins
   differ reads "mixed" in italics in `color.text.disabled`, which typing replaces.
 - **A picture box**: the card of a picture beside the sheet, 222 px high at 1920 × 1080 (300 px at 2560 × 1440)
