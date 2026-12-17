@@ -1082,13 +1082,16 @@ pub fn wire_along_wire(page: Id<Page>, folio: &str, wire: LayoutWire<'_>, other:
 }
 
 /// A representation as a layout rule names it (EW-CORE-069, -070): a device by its tag, an interruption point by its
-/// name, which each language words itself ("interruption point L-1", "onderbrekingspunt L-1").
+/// name and a cylinder sensor's mark by its sensor's tag, which each language words itself ("interruption point L-1",
+/// "onderbrekingspunt L-1", "the mark of sensor -201B1").
 #[derive(Clone, Copy, Debug)]
 pub enum SymbolName<'a> {
     /// A device's tag as the page prints it, with its prefix (or the symbol's key for a representation without one).
     Device(&'a str),
     /// An interruption point's name.
     Ip(&'a str),
+    /// A cylinder sensor's mark (doc 11 §3.4), by its sensor's tag as [`SymbolName::Device`].
+    SensorMark(&'a str),
 }
 
 impl<'a> SymbolName<'a> {
@@ -1097,6 +1100,7 @@ impl<'a> SymbolName<'a> {
         match self {
             SymbolName::Device(d) => ("device", d),
             SymbolName::Ip(n) => ("ip", n),
+            SymbolName::SensorMark(d) => ("sensor-mark", d),
         }
     }
 }
@@ -1345,7 +1349,8 @@ pub fn text_on_part(
 }
 
 /// EW-CORE-077: the representation `rep`, named by `symbol`, lies on `other` or, with `None`, leaves the drawing area
-/// of the page labelled `folio` (measure F7). Targets both representations.
+/// of the page labelled `folio` (measure F7). Targets both representations. A cylinder sensor's mark is told to be
+/// dragged: N-FL-6 keeps a dragged mark where it was put (doc 11 §3.4 rules 3 and 4).
 pub fn part_on_part(
     page: Id<Page>,
     folio: &str,

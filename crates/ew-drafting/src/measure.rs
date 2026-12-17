@@ -134,14 +134,14 @@ impl Quality {
     }
 }
 
-/// F7 of `page` (a part, and the part it lies on or none), by part ID: each part with pins (or drawn box) that leaves the drawing area,
-/// with `None`, and each pair whose bodies overlap, the outlines drawn round other parts and two parts with a pin on
-/// one point (an interruption point on a pin) left out.
+/// F7 of `page` (a part, and the part it lies on or none), by part ID: each part with pins (or drawn box) or a cylinder
+/// sensor's mark that leaves the drawing area, with `None`, and each pair whose bodies overlap, the outlines drawn round
+/// other parts and two parts with a pin on one point (an interruption point on a pin) left out.
 pub fn parts_on_parts(page: &DraftPage) -> Vec<(PartId, Option<PartId>)> {
     let mut solid: Vec<_> = page
         .parts
         .iter()
-        .filter(|p| !p.frame_only && !p.pins.is_empty())
+        .filter(|p| !p.frame_only && (!p.pins.is_empty() || p.role == crate::model::Role::SensorMark))
         .collect();
     solid.sort_by_key(|p| p.id);
     let pin_on_pin = |p: &crate::model::Part, o: &crate::model::Part| {

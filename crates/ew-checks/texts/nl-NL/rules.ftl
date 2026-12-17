@@ -385,13 +385,21 @@ rule-ew-core-076 = { $owner ->
 
 rule-ew-core-077 = { $symbol ->
         [ip] Onderbrekingspunt { $device }
+        [sensor-mark] De markering van sensor { $device }
        *[device] { $device }
     } { $form ->
-        [outside] staat buiten het tekengebied van pagina { $page }. Verplaats het binnen het kader.
+        [outside] staat buiten het tekengebied van pagina { $page }. { $symbol ->
+            [sensor-mark] Sleep de markering binnen het kader; daar blijft ze staan.
+           *[device] Verplaats het binnen het kader.
+        }
        *[part] ligt op { $other_symbol ->
             [ip] onderbrekingspunt { $other }
+            [sensor-mark] de markering van sensor { $other }
            *[device] { $other }
-        }. Verplaats een van beide.
+        }. { $symbol ->
+            [sensor-mark] Sleep de markering naar een vrije plek; daar blijft ze staan.
+           *[device] Verplaats een van beide.
+        }
     }
     .title = Symbool op een symbool
     .hint = Open de melding: de symbolen zijn geselecteerd. Sleep een van beide naar een vrije plek.

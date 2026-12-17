@@ -826,7 +826,7 @@ impl Builder<'_> {
                 .draft
                 .parts
                 .get(&rep.id.as_uuid())
-                .is_some_and(|f| f.sensor_mark);
+                .is_some_and(|f| f.role == Some(Role::SensorMark));
             let first_label = ctx.page.labels.len();
             for value in values {
                 let Some(slot) = def.text_slots.get(usize::from(value.slot)) else {

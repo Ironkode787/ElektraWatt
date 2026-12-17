@@ -444,8 +444,8 @@ pub(crate) fn draft_facts(q: &Q, page: PageRef, drawn: Id<ew_schema::Page>) -> e
 /// What a representation's records say it is for the rules of the placer (docs/design/06a-drafting.md §1.6, §2.2), on
 /// a page of `kind`: the direction of the interruption point it draws; on a fluid page its role by its function
 /// definitions (air preparation the source, working ports a valve, consumer ports an actuator); on a bus page by its
-/// part's bus ports (one that leads a controller, else a station); a drawn box of a PLC module with channels a card;
-/// whether it draws a cylinder sensor's mark (its first function's definition a mark, doc 11 §3.4 rule 2).
+/// part's bus ports (one that leads a controller, else a station); a drawn box of a PLC module with channels a card; a
+/// cylinder sensor's mark ([`is_sensor_mark`]) on any page.
 fn part_facts(
     q: &Q,
     kind: ew_drafting::PageKind,
@@ -462,18 +462,20 @@ fn part_facts(
         .first()
         .and_then(|f| q.functions().get(*f))
         .and_then(|f| f.device);
-    let sensor_mark = (functions.first())
+    let role = match ip {
+        Some(_) => None,
+        None if is_sensor_mark(q, rep) => Some(ew_drafting::Role::SensorMark),
+        None => role(q, kind, rep, &functions, device),
+    };
+    ew_scene::page::PartFacts { role, ip }
+}
+
+/// Whether `rep` draws a cylinder sensor's mark: its first function's definition is a mark (doc 11 §3.4 rule 2).
+fn is_sensor_mark(q: &Q, rep: &ew_schema::Representation) -> bool {
+    (rep.functions.first())
         .and_then(|f| q.functions().get(*f))
         .and_then(|f| q.fndefs().get(f.def))
-        .is_some_and(|d| d.item.is_mark());
-    ew_scene::page::PartFacts {
-        role: ip
-            .is_none()
-            .then(|| role(q, kind, rep, &functions, device))
-            .flatten(),
-        ip,
-        sensor_mark,
-    }
+        .is_some_and(|d| d.item.is_mark())
 }
 
 /// The role of a representation of `functions` and `device` by its records (see [`part_facts`]); `None` for none.
@@ -664,14 +666,20 @@ impl Reader<'_> {
             .map_or_else(String::new, |(_, _, s)| s.clone())
     }
 
-    /// A representation as a layout rule names it: an interruption point by its name, else by `words`, its tag.
+    /// A representation as a layout rule names it: an interruption point by its name, else by `words`, its tag; a
+    /// cylinder sensor's mark as its sensor's.
     fn symbol_name<'b>(&'b self, rep: Uuid, words: &'b mut String) -> rules::SymbolName<'b> {
         if let Some(n) = self.ip_name(rep) {
             return rules::SymbolName::Ip(n);
         }
         *words = self.symbol(rep);
         let words: &'b String = words;
-        rules::SymbolName::Device(words)
+        let mark = (self.q.reps().get(Id::from_uuid(rep))).is_some_and(|r| is_sensor_mark(self.q, r));
+        if mark {
+            rules::SymbolName::SensorMark(words)
+        } else {
+            rules::SymbolName::Device(words)
+        }
     }
 
     /// The owner of a text as a layout rule names it.
@@ -959,8 +967,15 @@ fn layout_findings(r: &Reader<'_>, m: &Quality, out: &mut Vec<crate::checks::Fin
     }
     for (p, o) in &f.parts_on_parts {
         let (mut a, mut b) = (String::new(), String::new());
-        let this = (Id::from_uuid(p.0), r.symbol_name(p.0, &mut a));
-        let other = o.map(|o| (Id::from_uuid(o.0), r.symbol_name(o.0, &mut b)));
+        let mut this = (Id::from_uuid(p.0), r.symbol_name(p.0, &mut a));
+        let mut other = o.map(|o| (Id::from_uuid(o.0), r.symbol_name(o.0, &mut b)));
+        // A sensor's mark leads, so that the sentence tells the person to drag it.
+        if let Some(o) = other.as_mut()
+            && matches!(o.1, rules::SymbolName::SensorMark(_))
+            && !matches!(this.1, rules::SymbolName::SensorMark(_))
+        {
+            std::mem::swap(&mut this, o);
+        }
         out.push(rules::part_on_part(page, &tables.folio, this, other));
     }
     let label = |id: ew_drafting::LabelId| m.labels.iter().find(|s| s.id == id).map(|s| s.rect);

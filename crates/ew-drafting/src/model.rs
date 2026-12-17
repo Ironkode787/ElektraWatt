@@ -305,6 +305,8 @@ pub enum Role {
     Station,
     /// A bus controller.
     Controller,
+    /// A cylinder sensor's mark (doc 11 §3.4): a symbol without pins that F7 still counts.
+    SensorMark,
     /// Anything else.
     #[default]
     Other,

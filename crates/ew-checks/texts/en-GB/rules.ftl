@@ -384,13 +384,21 @@ rule-ew-core-076 = { $owner ->
 
 rule-ew-core-077 = { $symbol ->
         [ip] Interruption point { $device }
+        [sensor-mark] The mark of sensor { $device }
        *[device] { $device }
     } { $form ->
-        [outside] stands outside the drawing area of page { $page }. Move it into the frame.
+        [outside] stands outside the drawing area of page { $page }. { $symbol ->
+            [sensor-mark] Drag the mark into the frame; it stays where it is put.
+           *[device] Move it into the frame.
+        }
        *[part] lies on { $other_symbol ->
             [ip] interruption point { $other }
+            [sensor-mark] the mark of sensor { $other }
            *[device] { $other }
-        }. Move one of them.
+        }. { $symbol ->
+            [sensor-mark] Drag the mark to a free place; it stays where it is put.
+           *[device] Move one of them.
+        }
     }
     .title = Symbol on a symbol
     .hint = Open the message: the symbols are selected. Drag one of them to a free place.

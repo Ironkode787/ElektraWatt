@@ -1337,3 +1337,58 @@ fn page_texts(q: &Q, page: Id<ew_schema::Page>) -> Vec<(Uuid, Box2)> {
         })
         .collect()
 }
+
+/// Rule 3: a quarter turn of -201M1 puts the derived mark of its extended sensor on -201M2's body; N-FL-6 leaves it
+/// there and EW-CORE-077 names it, telling the person to drag the mark (a mark has no connection points, yet the rule
+/// counts it); dragged to a free place, the mark stays there and the finding goes.
+#[test]
+fn a_mark_on_a_symbol_is_named_and_dragged_clear_stays() {
+    let mut s = common::sample();
+    let m1 = device(&s, "-201M1");
+    add(&mut s, &[m1], json!(["retracted", "extended"]));
+    let q = s.query();
+    let extended = (mounted(&q, m1).into_iter())
+        .find(|(at, _)| *at == SensorPosition::Extended)
+        .expect("the extended sensor")
+        .1;
+    let rep = main_rep(&q, m1).id;
+    drop(q);
+    run(
+        &mut s,
+        "rep.transform",
+        json!({"reps": [rep.to_string()], "rotate": 1}),
+    );
+    let on_symbols = |s: &Session| -> Vec<String> {
+        (s.check(&ew_api::checks::PRE_DELIVERY, ew_api::checks::CheckMode::Release).findings.iter())
+            .filter(|f| f.rule == "EW-CORE-077")
+            .map(|f| ew_checks::render(f, "en-GB"))
+            .collect()
+    };
+    let q = s.query();
+    let name = tag(&q, extended);
+    let m2 = tag(&q, device(&s, "-201M2"));
+    let on = mark(&q, extended);
+    drop(q);
+    let found = on_symbols(&s);
+    assert!(
+        found.iter().any(|t| t.starts_with("The mark of sensor ")
+            && t.contains(&format!("{name} lies on "))
+            && t.contains(&m2)
+            && t.ends_with("Drag the mark to a free place; it stays where it is put.")),
+        "{found:?}"
+    );
+    run(
+        &mut s,
+        "rep.move",
+        json!({"reps": [on.id.to_string()], "delta": [-7_937_500, 0]}),
+    );
+    let q = s.query();
+    let moved = mark(&q, extended).pos;
+    assert_eq!(
+        (moved.x.0 - on.pos.x.0, moved.y.0 - on.pos.y.0),
+        (-7_937_500, 0)
+    );
+    drop(q);
+    let found = on_symbols(&s);
+    assert!(!found.iter().any(|t| t.contains(&format!("{name} lies on "))), "{found:?}");
+}

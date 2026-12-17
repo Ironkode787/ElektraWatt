@@ -83,8 +83,10 @@ electrical page and wired through terminals to an input) or **plugged** (into an
      person moved stays where it was put ([06a](06a-texts-window.md) §5.4), as a dragged mark does, and leaves the
      block: the other two stay together at the block's place, and a block is moved by moving each of its texts;
    - a mark whose derived place lies on a neighbouring symbol after a turn is not solved by N-FL-6: the check names
-     it (EW-CORE-077 for the mark, EW-CORE-076 for its texts) and the person drags the mark, which then keeps its
-     place (rule 4).
+     it, EW-CORE-076 for its texts and EW-CORE-077 "Symbol on a symbol" for the mark itself (the measure's F7 counts a
+     cylinder sensor's mark, though a mark has no connection points), whose sentence leads with the mark and tells
+     the person to drag it ("The mark of sensor +FLD-201B2 lies on +FLD-201M2. Drag the mark to a free place; it
+     stays where it is put."); the dragged mark then keeps its place (rule 4).
 4. **N-FL-6 keeps the place** (§4.2): a mark goes to its derived place when its link is new or its actuator's main
    representation was turned, mirrored, exchanged or moved to another page; it follows a plain move of the actuator by
    the same distance; a mark the transaction moved itself stays where it was put, so a dragged mark keeps its place
