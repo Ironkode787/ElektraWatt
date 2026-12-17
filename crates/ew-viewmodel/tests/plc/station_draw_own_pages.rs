@@ -81,7 +81,11 @@ fn each_card_goes_on_a_page_of_its_own_the_head_on_the_first_in_one_undo_step() 
 fn a_sub_page_leaves_its_number_free_for_a_cards_page() {
     let tmp = Tmp::new("station-draw-sub-page");
     let mut s = tmp.sample_in(Mode::Headless, true, "104");
-    done(&mut s, "page.new", json!({"folio": "106.1", "type": "multi_line"}));
+    done(
+        &mut s,
+        "page.new",
+        json!({"folio": "106.1", "type": "multi_line"}),
+    );
     done(&mut s, "page.goto", json!({"folio": "104"}));
     done(&mut s, "plc.new_station", json!({}));
     done(&mut s, "plc.rack_set", json!({"head": "EW-GEN-CPU-1"}));

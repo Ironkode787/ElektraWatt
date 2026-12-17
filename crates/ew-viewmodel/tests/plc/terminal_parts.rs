@@ -257,7 +257,11 @@ fn a_part_moved_to_a_new_page_takes_the_number_of_the_page_it_leaves() {
         json!({"terminal": t.to_string(), "op": "page", "first": last + 1}),
     );
     done(&mut s, "preview.apply", json!({}));
-    assert_eq!(folios(&s), pages, "the page left goes, the new one takes its number");
+    assert_eq!(
+        folios(&s),
+        pages,
+        "the page left goes, the new one takes its number"
+    );
     let toast = s.toast().map(|t| t.text.clone()).unwrap_or_default();
     let on = pages.last().expect("the last part's page");
     assert!(toast.trim_end_matches('.').ends_with(on.as_str()), "{toast}");
