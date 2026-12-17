@@ -55,9 +55,9 @@ fn cover_wire_table(
 
 impl Whole {
     /// `fluid.medium_new {preset?, name, p_nom, code?}` (FR-FLU-008): one `fluid.medium.edit` that makes a medium of
-    /// that name, nominal pressure (bar) and ISO 1219-2 letter; a usual medium (`preset`, [`MEDIUM_PRESETS`]) gives the
-    /// name and the pressure left out. In the window a missing name or pressure opens the form, whose first field
-    /// offers the usual media.
+    /// that name, nominal pressure (bar) and ISO 1219-2 letter; a usual medium (`preset`, [`MEDIUM_PRESETS`]) gives its
+    /// discipline, and the name and the pressure left out. In the window a missing name or pressure opens the form,
+    /// whose first field offers the usual media.
     pub(crate) fn act_fluid_medium_new(&mut self, p: &Map<String, Value>) -> Outcome {
         let mut v = Vec::new();
         for name in ["preset", "name", "p_nom", "code"] {
@@ -67,10 +67,12 @@ impl Whole {
             }
         }
         let [preset, mut name, mut p_nom, code] = <[String; 4]>::try_from(v).expect("four parameters");
+        let mut discipline = None;
         if !preset.is_empty() {
-            let Some((words, pressure)) = medium_preset(&preset) else {
+            let Some((words, pressure, kind)) = medium_preset(&preset) else {
                 return failed(key!("error-bad-param"), &["preset"]);
             };
+            discipline = Some(kind);
             if name.is_empty() {
                 name = words;
             }
@@ -92,7 +94,7 @@ impl Whole {
                 {
                     f.options = MEDIUM_PRESETS
                         .iter()
-                        .filter_map(|(w, _)| medium_preset(w).map(|(words, _)| ((*w).to_owned(), words)))
+                        .filter_map(|(w, ..)| medium_preset(w).map(|(words, ..)| ((*w).to_owned(), words)))
                         .collect();
                 }
                 return out;
@@ -106,6 +108,9 @@ impl Whole {
             );
         }
         let mut set = json!({"name": name.trim(), "p_nom": pressure});
+        if let Some(kind) = discipline {
+            set["discipline"] = json!(kind);
+        }
         if !code.trim().is_empty() {
             set["code"] = Value::String(code.trim().to_owned());
         }

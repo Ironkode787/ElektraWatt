@@ -724,7 +724,7 @@ impl Whole {
             // New medium…'s usual medium fills its name and pressure, both still to be changed.
             if form.action == MEDIUM_NEW.action
                 && name == "preset"
-                && let Some((words, p_nom)) = medium_preset(value)
+                && let Some((words, p_nom, _)) = medium_preset(value)
             {
                 for f in &mut form.fields {
                     match &*f.name {

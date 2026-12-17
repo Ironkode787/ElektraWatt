@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The Air consumption tab's filter (doc 11 §5.7 "The window") on a copy of the sample whose air supply -201X1 gives
-//! Compressed air, with a second medium that nothing uses: a filter keeps a supply's row, its leakage row and its unit
-//! rows with its rows that match, and drops a supply none of whose rows match whole.
+//! The Air consumption tab (doc 11 §5.7 "The window") on a copy of the sample whose air supply -201X1 gives a medium:
+//! with a second medium that nothing uses, a filter keeps a supply's row, its leakage row and its unit rows with its
+//! rows that match, and drops a supply none of whose rows match whole; a medium that is no compressed air is no supply.
 
 use crate::common::{Tmp, done, refused};
 
@@ -35,17 +35,7 @@ fn a_filter_keeps_its_supplys_frame_and_drops_a_supply_with_nothing_that_matches
         "fluid.medium_new",
         json!({"name": "Station 2", "p_nom": "4"}),
     );
-    done(&mut s, "select.set", json!({"refs": ["tag:-201X1"]}));
-    done(&mut s, "props.edit", json!({"row": "device/derived.medium"}));
-    let at = s
-        .property_grid()
-        .choices()
-        .expect("the media")
-        .items
-        .iter()
-        .position(|(w, _)| w == "Compressed air")
-        .expect("Compressed air among the choices");
-    done(&mut s, "props.choose", json!({"index": at}));
+    choose_medium(&mut s, "Compressed air");
     done(&mut s, "navigator.show", json!({"kind": "air", "on": true}));
     let all = shown(&s);
     assert!(all.iter().any(|l| l == "Station 2"), "{all:?}");
@@ -72,6 +62,43 @@ fn a_filter_keeps_its_supplys_frame_and_drops_a_supply_with_nothing_that_matches
         json!({"kind": "air", "text": "Station"}),
     );
     assert_eq!(shown(&s), ["Station 2", leakage.as_str()]);
+}
+
+/// Chooses the medium whose words start with `words` in the Medium row of the air supply -201X1.
+fn choose_medium(s: &mut ShellModel, words: &str) {
+    done(s, "select.set", json!({"refs": ["tag:-201X1"]}));
+    done(s, "props.edit", json!({"row": "device/derived.medium"}));
+    let at = s
+        .property_grid()
+        .choices()
+        .expect("the media")
+        .items
+        .iter()
+        .position(|(w, _)| w.starts_with(words))
+        .unwrap_or_else(|| panic!("{words} among the choices"));
+    done(s, "props.choose", json!({"index": at}));
+}
+
+/// A medium that is no compressed air is no supply (doc 11 §5.7 rule 9): the usual Hydraulic oil, 160 bar chosen at
+/// the air supply has no row, no leakage row and no units in Air consumption, where it was made pneumatic and listed;
+/// compressed air chosen there after it is the supply.
+#[test]
+fn a_medium_that_is_no_compressed_air_is_no_supply() {
+    let tmp = Tmp::new("air-no-supply");
+    let mut s = tmp.sample_in(Mode::Headless, true, "201");
+    choose_medium(&mut s, "Hydraulic oil");
+    done(&mut s, "navigator.show", json!({"kind": "air", "on": true}));
+    let oil = shown(&s);
+    assert!(
+        !oil.iter()
+            .any(|l| l == "Hydraulic oil" || l.starts_with("Leakage")),
+        "{oil:?}"
+    );
+    done(&mut s, "fluid.medium_new", json!({"preset": "compressed_air"}));
+    choose_medium(&mut s, "Compressed air");
+    let air = shown(&s);
+    assert!(air.iter().any(|l| l == "Compressed air"), "{air:?}");
+    assert!(!air.iter().any(|l| l == "Hydraulic oil"), "{air:?}");
 }
 
 /// Enter in the empty Medium field of an air supply whose list nothing is highlighted in keeps the list open and says

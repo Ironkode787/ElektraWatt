@@ -8,7 +8,7 @@ use crate::common;
 
 use common::{Tmp, done};
 use ew_viewmodel::shell::{Mode, Outcome, ShellModel};
-use serde_json::json;
+use serde_json::{Value, json};
 
 fn new_project(tmp: &Tmp, mode: Mode) -> ShellModel {
     tmp.new_project_in(mode, &[])
@@ -56,6 +56,34 @@ fn new_medium_starts_from_a_usual_medium_and_explains_its_fields() {
     let mut h = new_project(&Tmp::new("medium-preset-script"), Mode::Headless);
     done(&mut h, "fluid.medium_new", json!({"preset": "hydraulic_oil"}));
     assert!(toast(&h).contains("Hydraulic oil"), "{}", toast(&h));
+}
+
+/// A usual medium is made with the discipline it names, as its record holds it: the oil hydraulic, the vacuum a
+/// vacuum, compressed air pneumatic (the default, left out), where every usual medium was made pneumatic.
+#[test]
+fn a_usual_medium_is_made_with_the_discipline_it_names() {
+    let tmp = Tmp::new("medium-preset-kind");
+    let mut s = new_project(&tmp, Mode::Headless);
+    for preset in ["compressed_air", "vacuum", "hydraulic_oil"] {
+        done(&mut s, "fluid.medium_new", json!({ "preset": preset }));
+    }
+    done(&mut s, "file.save", json!({}));
+    let text = std::fs::read_to_string(tmp.join("new.ew").join("project.jsonl")).unwrap();
+    let media: Vec<Value> = text
+        .lines()
+        .filter_map(|l| serde_json::from_str::<Value>(l).ok())
+        .filter(|r| r["$k"] == "medium")
+        .collect();
+    let discipline = |name: &str| {
+        media
+            .iter()
+            .find(|r| r["name"].to_string().contains(name))
+            .unwrap_or_else(|| panic!("{name} is made"))["discipline"]
+            .clone()
+    };
+    assert_eq!(discipline("Compressed air"), Value::Null);
+    assert_eq!(discipline("Vacuum"), json!("vacuum"));
+    assert_eq!(discipline("Hydraulic oil"), json!("hydraulic"));
 }
 
 /// Fluid settings…: every field and its table of estimates say what they change, with an example.

@@ -29,7 +29,8 @@ use ew_api::commands::{CreateReportBlock, SetPageGrid};
 use ew_api::output::{Id, PageRow, Uuid};
 use ew_api::symbols::MlText;
 use ew_api::symbols::schema::{
-    ContinuationPolicy, EmptyPolicy, FormDef, ManualSelection, ReportSource, Section, StructureNode,
+    ContinuationPolicy, Discipline, EmptyPolicy, FormDef, ManualSelection, ReportSource, Section,
+    StructureNode,
 };
 use ew_units::{Grid, Nm, Pt2};
 use serde_json::{Map, Value, json};
@@ -331,21 +332,22 @@ pub(in crate::shell) static PLUG_SENSOR: Spec = Spec {
 };
 
 /// The usual media New medium… starts from, each with its usual nominal pressure in bar (gauge: a vacuum
-/// below the atmosphere); its name is the text `medium-preset-<word>`.
-const MEDIUM_PRESETS: &[(&str, &str)] = &[
-    ("compressed_air", "6"),
-    ("vacuum", "-0.9"),
-    ("hydraulic_oil", "160"),
-    ("cooling_water", "4"),
-    ("lubricant", "5"),
-    ("inert_gas", "10"),
+/// below the atmosphere) and the discipline it names; its name is the text `medium-preset-<word>`. The model has no
+/// discipline for cooling, lubrication or a gas yet (doc 11 §10 item 11, Later): those three are pneumatic.
+const MEDIUM_PRESETS: &[(&str, &str, Discipline)] = &[
+    ("compressed_air", "6", Discipline::Pneumatic),
+    ("vacuum", "-0.9", Discipline::Vacuum),
+    ("hydraulic_oil", "160", Discipline::Hydraulic),
+    ("cooling_water", "4", Discipline::Pneumatic),
+    ("lubricant", "5", Discipline::Pneumatic),
+    ("inert_gas", "10", Discipline::Pneumatic),
 ];
 
-/// The name and the nominal pressure of preset `word` of [`MEDIUM_PRESETS`] in the UI language.
-pub(super) fn medium_preset(word: &str) -> Option<(String, &'static str)> {
-    let (_, p_nom) = MEDIUM_PRESETS.iter().find(|(w, _)| *w == word)?;
+/// The name in the UI language, the nominal pressure and the discipline of preset `word` of [`MEDIUM_PRESETS`].
+pub(super) fn medium_preset(word: &str) -> Option<(String, &'static str, &'static Discipline)> {
+    let (_, p_nom, discipline) = MEDIUM_PRESETS.iter().find(|(w, ..)| *w == word)?;
     let name = strings::lookup(&format!("medium-preset-{}", word.replace('_', "-")))?;
-    Some((name.to_owned(), p_nom))
+    Some((name.to_owned(), p_nom, discipline))
 }
 
 /// The value of a usual medium in a Medium row's choice: `preset:<word>`.
@@ -355,8 +357,8 @@ pub(super) const PRESET_PREFIX: &str = "preset:";
 pub(super) fn medium_preset_choices() -> Vec<(String, Value)> {
     MEDIUM_PRESETS
         .iter()
-        .filter_map(|(w, _)| {
-            let (name, p_nom) = medium_preset(w)?;
+        .filter_map(|(w, ..)| {
+            let (name, p_nom, _) = medium_preset(w)?;
             Some((
                 strings::format(key!("medium-preset-choice"), &[&name, p_nom]),
                 Value::String(format!("{PRESET_PREFIX}{w}")),
@@ -367,8 +369,8 @@ pub(super) fn medium_preset_choices() -> Vec<(String, Value)> {
 
 /// The `set` of `fluid.medium.edit` that makes usual medium `word`, as New medium… makes it from that preset.
 pub(super) fn medium_preset_set(word: &str) -> Option<Value> {
-    let (name, p_nom) = medium_preset(word)?;
-    Some(json!({"name": name, "p_nom": p_nom}))
+    let (name, p_nom, discipline) = medium_preset(word)?;
+    Some(json!({"name": name, "p_nom": p_nom, "discipline": discipline}))
 }
 
 /// PLC exchange ▸ Export…'s form (doc 10 §6): the format and version, the stations (tags; empty: all) and the document
