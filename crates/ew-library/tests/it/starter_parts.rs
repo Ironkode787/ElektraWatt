@@ -108,7 +108,7 @@ const PART_VERSION: &str = "0.1.1";
 /// terminal's valve and the air unit since they name how they mount (0.23.0); the end plates since they say they are
 /// end plates (0.25.1); the parts of [`fluid_data`] since they carry it (0.26.0); the elbow fitting since it says its
 /// form (0.27.0); the bulkhead fitting, the valve terminals and the silencer since their ports say what they take
-/// (0.27.1).
+/// (0.27.1); the proximity sensor since its 24 V is its technical data, not its description (0.28.0).
 const BUMPED: &[(&str, &str)] = &[
     ("EW-GEN-SEL-1", "0.1.3"),
     ("EW-GEN-EP-1", "0.1.2"),
@@ -167,6 +167,7 @@ const BUMPED: &[(&str, &str)] = &[
     ("EW-GEN-CYL-2", "0.1.2"),
     ("EW-GEN-CYL-5", "0.1.2"),
     ("EW-GEN-ROT-1", "0.1.2"),
+    ("EW-GEN-PRX-1", "0.1.2"),
     ("EW-GEN-GRP-1", "0.1.2"),
     ("EW-GEN-VLV-6", "0.1.2"),
     ("EW-GEN-VLV-11", "0.1.2"),

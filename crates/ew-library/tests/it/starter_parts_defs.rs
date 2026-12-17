@@ -641,8 +641,8 @@ pub(crate) fn defs() -> Vec<Def> {
             number: "EW-GEN-PRX-1",
             kind: None,
             description: [
-                "Proximity sensor PNP, three-wire, normally open, 24 V DC",
-                "Naderingsschakelaar PNP, driedraads, maakcontact, 24 V DC",
+                "Proximity sensor PNP, three-wire, normally open",
+                "Naderingsschakelaar PNP, driedraads, maakcontact",
             ],
             cps: cps(&["BN", "BK", "BU"]),
             template: vec![("ew.fn.proximity-sensor-pnp", true, vec![0, 1, 2])],
