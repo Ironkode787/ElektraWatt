@@ -405,7 +405,7 @@ begins."
 | Fluid tab, group Parts | New pneumatic part: Parts at What is it?'s Pneumatics cards; a new part's toast offers Use it now ([07](07-pneumatic-parts.md) §5.14 rules 10 and 12) | FR-FLU-043 |
 | Actuator table | A bottom-dock table of the Fluid workspace after the Medium table: `actuator_rows`, Function and Sensor part typed with Fill down, row commands for many actuators (§3.4) | FR-FLU-036 |
 | Duty | An actuator's Properties group Duty after Sensors; the Actuator table's columns Cycles/min, Load, Speed (typed, Fill down) and the derived force, share, air and flow columns before Page ([§5.7](11-air-force.md#57-air-consumption-and-force)) | FR-FLU-044, FR-FLU-045 |
-| Air consumption tab | A bottom-dock table of the Fluid workspace between the Medium table and the Actuator table, a button of the Fluid tab after Medium table: the `air_consumption` rows per supply, read-only, in the report's order (§5.7); the Medium table's last column Consumption | FR-FLU-044 |
+| Air consumption tab | A bottom-dock table of the Fluid workspace between the Medium table and the Actuator table, an entry of Fluid ▸ Lists after Actuator table and of the arrow of the Fluid tab's Actuators button: the `air_consumption` rows per supply, read-only, in the report's order (§5.7); the Medium table's last column Consumption | FR-FLU-044 |
 
 **The Fluid workspace** is the built-in workspace Fluid (View ▸ Workspaces ▸ Fluid power): the
 fluid navigator (rail entry Fluid) in the left column, the tube table and the medium table as tabs of the bottom dock.
