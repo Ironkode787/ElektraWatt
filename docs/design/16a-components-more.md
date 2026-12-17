@@ -106,7 +106,9 @@ no zebra, columns `size.table_column` wide and resizable): text in `color.text.p
 since no italic face is bundled, §4.8); a read-only cell shows no edit affordance and its reason as tooltip.
 
 **The columns fill the grid.** Each column is sized to its widest cell on show, at least its start
-width; a table with a filling column (the Pages Title, the Unplaced devices' Part, the Libraries Name) gives that
+width (`size.table_column`; `size.table_column_min` for a short column, and for every column of the Actuator table,
+whose opening set shows whole at 1920 × 1080 only so: a number column takes its heading and its numbers, a
+text column what its texts need, [11](11-air-force.md) §5.7); a table with a filling column (the Pages Title, the Unplaced devices' Part, the Libraries Name) gives that
 column the room the others leave, and every other table shares that room evenly among its columns, less a scroll bar's
 room. A resize of the grid sizes the columns again (a width dragged by hand gives way to it).
 

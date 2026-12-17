@@ -117,16 +117,20 @@ demand at the stated cycle rates; times, peaks and pressure drops are left out, 
   **Cycles/min**, **Load N** and **Speed mm/s** (typed; "Cycli/min", "Last N", "Snelheid mm/s"), then, derived,
   **Pressure bar**, **Force adv. N**, **Force retr. N**, **Load share**, **Air/cycle Nl**, **Air/min Nl/min**,
   **Flow needed Nl/min** and **Valve flow l/min** ("Druk bar", "Kracht uit N", "Kracht in N", "Belastingsgraad",
-  "Lucht/cyclus Nl", "Lucht/min Nl/min", "Benodigd debiet Nl/min", "Ventieldebiet l/min"). The three typed columns
+  "Lucht/cyclus Nl", "Lucht Nl/min", "Benodigd debiet Nl/min", "Ventieldebiet l/min"). The three typed columns
   take Fill down (Ctrl+D) with the toast "Set Cycles per minute on 5 rows · Undo", Ctrl+Enter, paste and Delete. A
   load share above the warning share stands in the warning colour with the triangle, a valve flow below the need with
   the information icon; a cell after "≈" keeps the sign. A not-sized actuator's Force adv. cell reads "— Edit part…"
   as a link that opens Parts at the part's first missing size ("— Choose part…" for an actuator without a part); its
-  other derived cells read "—", their tooltip says why. The table opens with the valve, the sensors and their inputs,
-  Sensor part, Cycles/min, Load N, Force adv. N, Load share and Air/min Nl/min; Outputs, Intermediate, Speed mm/s,
-  Pressure bar, Force retr. N, Air/cycle Nl, Flow needed Nl/min, Valve flow l/min and Page stand in its Columns menu,
-  off, so that it shows whole at 2560 × 1440 and its last three columns follow a short scroll at 1920 × 1080 beside
-  the Fluid panel (the speed and the valve flow are read where EW-FL-020 says them, in Messages and the Duty group).
+  other derived cells read "—", their tooltip says why. The table opens with Tag, Function text, Part, Valve,
+  Retracted, Retracted input, Extended, Extended input, Cycles/min, Load N, Force adv. N, Load share and Air/min
+  Nl/min; Outputs, Intermediate, Sensor part (it reads in Properties and in Parts), Speed mm/s, Pressure bar, Force
+  retr. N, Air/cycle Nl, Flow needed Nl/min, Valve flow l/min and Page stand in its Columns menu, off (the speed and the
+  valve flow are read where EW-FL-020 says them, in Messages and the Duty group). Each of its columns opens as wide as
+  its content, a number column its heading and its numbers, a text column what its texts need, so that the opening
+  set shows whole without a sideways scroll at 1920 × 1080 beside the Fluid panel with the docks at their default
+  widths, in English and in Dutch; for that the Dutch sensor inputs read "Ingang in" and "Ingang uit" (the cylinder's
+  "in" and "uit" of the shop floor) and Air/min "Lucht Nl/min".
 - **The Duty group** ("Duty" / "Bedrijfsgegevens") of an actuator's Properties stands after Sensors and is open, as
   Sensors is; its title line's summary joins the values of Cycles per minute, Load share and Air per minute as every
   group's does, "12 · 83 % · 17.8 Nl/min". Rows: Cycles per minute, Load and Speed (typed, empty while absent); then
@@ -166,9 +170,9 @@ demand at the stated cycle rates; times, peaks and pressure drops are left out, 
 cylinders and their air and force read "—" with "No medium reaches -201M1's ports". He chooses Fluid ▸ New medium…,
 Compressed air, 6 bar, and sets it as the Medium of the air supply -201X1 in its Properties.
 
-1. He opens the Actuator table from the Fluid tab and looks past Sensor part: -201M1 and -201M2 read 6 bar, 483 N,
-   415 N, Air/cycle 1.482 and 1.556 Nl (their tubes are 3 m and 3.5 m a side, 4 mm inside), Air/min "—", Valve
-   flow 400 l/min (their valves are EW-GEN-VLV-3).
+1. He opens the Actuator table from the Fluid tab and turns on Pressure bar, Force retr. N and Air/cycle Nl in its
+   Columns menu: -201M1 and -201M2 read 6 bar, 483 N, 415 N, Air/cycle 1.482 and 1.556 Nl (their tubes are 3 m and
+   3.5 m a side, 4 mm inside), Air/min "—", Valve flow 400 l/min (their valves are EW-GEN-VLV-3).
 2. He types 12 in -201M1's Cycles/min, marks both rows and presses Ctrl+D: "Set Cycles per minute on 2 rows · Undo";
    Air/min reads 17.8 and 18.7 Nl/min.
 3. He types the loads he knows: 250 N on -201M1 (52 %), 400 N on -201M2, whose Load share reads 83 % in the warning

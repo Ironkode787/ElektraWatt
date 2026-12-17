@@ -241,9 +241,9 @@ pub struct Chooser {
 ///   nominal flow with the note (Function, Cylinder, Cylinder Nl and Tubes Nl in the chooser).
 /// - Actuators: the valve and the sensors with their inputs, then the cycles and the load typed and the figures a person
 ///   decides on: the advancing force (where Edit part… stands), the load share and the air per minute (Outputs,
-///   Intermediate, Speed, Pressure, Force retracting, Air per cycle, Flow needed, Valve flow and Page in the chooser),
-///   so that it shows whole at 2560 × 1440 and its last three columns follow a short scroll at 1920 × 1080 beside the
-///   Fluid panel.
+///   Intermediate, Sensor part, Speed, Pressure, Force retracting, Air per cycle, Flow needed, Valve flow and Page in
+///   the chooser; Sensor part reads in Properties and in Parts too), so that it shows whole at 1920 × 1080 beside the
+///   Fluid panel, each column as wide as its content.
 pub fn opening_columns(kind: NavKind) -> Option<&'static [&'static str]> {
     match kind {
         NavKind::Pages => Some(&["title", "changed_in"]),
@@ -287,7 +287,6 @@ pub fn opening_columns(kind: NavKind) -> Option<&'static [&'static str]> {
             "retracted_input",
             "extended",
             "extended_input",
-            "sensor_part",
             "cycles",
             "load",
             "force_adv",

@@ -771,12 +771,19 @@ fn cell_rect(
 /// The width a column starts at before its content widens it: `size.table_column`, except the strip editor's Pos
 /// column, a short number like a row gutter, which starts at `size.table_column.min` so that it does not
 /// push the Terminal column out of a narrow pane, and the Pages table's Folio, as short, and the PLC grid's
-/// Address, Channel and Slot, short texts too, so that Target and Symbol fit the default rail width.
+/// Address, Channel and Slot, short texts too, so that Target and Symbol fit the default rail width, and every column
+/// of the Actuator table, whose opening set shows whole at 1920 × 1080 only so (doc 11 §5.7): a number column the
+/// width of its heading and its numbers, a text column what its texts need.
 fn start_width(t: &Tokens, kind: NavKind, key: &str) -> f32 {
     let plc_short = kind.source() == NavKind::Plc && matches!(key, "address" | "channel" | "slot" | "rack");
     // The Unplaced devices table's short texts fit their content, so that Part gives way first.
     let unplaced_short = kind == NavKind::Unplaced && matches!(key, "device" | "size" | "mount");
-    if key == "pos" || (kind == NavKind::Pages && key == "folio") || plc_short || unplaced_short {
+    if key == "pos"
+        || (kind == NavKind::Pages && key == "folio")
+        || plc_short
+        || unplaced_short
+        || kind == NavKind::Actuators
+    {
         t.size_table_column_min
     } else {
         t.size_table_column

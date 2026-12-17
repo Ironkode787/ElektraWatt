@@ -114,6 +114,59 @@ fn the_fluid_workspace_lists_valves_lines_and_tubes_and_edits_a_length() {
     h.state_mut().shell_mut().shutdown();
 }
 
+/// The Actuator table's opening columns show whole at 1920 × 1080 in the Fluid workspace with the docks at their
+/// default widths (doc 11 §5.7), in English and in Dutch, each opened in that language: each column as wide as its
+/// content, every heading of the set stands inside the grid, so no sideways scroll is needed.
+#[test]
+fn the_actuator_tables_opening_columns_show_whole_at_1920_in_english_and_dutch() {
+    let mut cut = Vec::new();
+    let mut headings = Vec::new();
+    for language in ["en", "nl"] {
+        let tmp = Tmp::new();
+        let mut h = on_sample(&tmp, "201");
+        dispatch(&mut h, "view.language", json!({ "value": language }));
+        dispatch(&mut h, "fluid.workspace", json!({}));
+        dispatch(&mut h, "navigator.show", json!({"kind": "actuators", "on": true}));
+        settle(&mut h);
+        settle(&mut h);
+        let opening = ew_viewmodel::navigators::table::opening_columns(NavKind::Actuators).expect("an opening set");
+        let labels: Vec<String> = {
+            let nav = h.state().shell().nav(NavKind::Actuators).expect("the Actuator table");
+            let t = nav.table().expect("its columns");
+            t.columns
+                .iter()
+                .filter(|c| c.key_column || opening.contains(&c.key.as_str()))
+                .map(|c| c.label.clone())
+                .collect()
+        };
+        assert_eq!(labels.len(), opening.len() + 1, "every column of the set");
+        let grid = h
+            .get_all_by_role(egui::accesskit::Role::Table)
+            .map(|n| n.rect())
+            .max_by(|a, b| a.width().total_cmp(&b.width()))
+            .expect("the grid");
+        // A cell's name starts with its column's heading ("Load N, row 1 of 2", "Tag -201M1, row 1 of 2").
+        let whole: Vec<String> = h
+            .get_all_by_role(egui::accesskit::Role::Cell)
+            .filter(|n| grid.contains_rect(n.rect()))
+            .filter_map(|n| n.accesskit_node().label())
+            .collect();
+        for label in &labels {
+            let shown = whole
+                .iter()
+                .any(|w| w.strip_prefix(label.as_str()).is_some_and(|r| r.starts_with([' ', ','])));
+            if !shown {
+                cut.push(format!("{language}: {label}"));
+            }
+        }
+        headings.push(labels);
+        dispatch(&mut h, "view.language", json!({ "value": "en" }));
+        h.state_mut().shell_mut().shutdown();
+    }
+    assert_ne!(headings[0], headings[1], "the table's headings in Dutch");
+    assert!(cut.is_empty(), "past the grid's edge at 1920: {cut:#?}");
+}
+
 /// A net whose medium is defined at its other end: the line's context menu checks that medium, and Medium: of another
 /// one replaces the net's definition rather than adding a second one beside it, so the net carries the new medium
 /// alone (not "mixed") and the menu checks it.

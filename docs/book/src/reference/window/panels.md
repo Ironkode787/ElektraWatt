@@ -200,16 +200,16 @@ report; nothing is typed here. Under the grid stands the first of the notes, all
 
 The project's cylinders, grippers and drives, one row per actuator, in the bottom dock of the [Fluid
 workspace](../../how-to/fluid-workspace.md): its tag, function text, part, the valve that drives it, then each sensor
-with its input (retracted, extended), the sensor part, and its duty and air: **Cycles/min** and **Load N** typed,
-**Force adv. N**, **Load share** and **Air/min Nl/min** computed. **Columns** adds the valve's outputs, the intermediate
-sensors, Speed (typed), Pressure, Force retr., Air/cycle, Flow needed, Valve flow and the page. Type a function text
-into **Function**, a mountable part into **Sensor part** to give the row's sensors that part, and a number into the
-duty's cells (with its unit, `400 N`, if you like; **Fill down** and paste work on marked rows). A load share above the
-project's share stands in the warning colour with a triangle, a valve flow below the need with an information icon. A
-cylinder whose part gives no piston diameter reads **— Edit part…**, which opens Parts at that size; one without a part
-**— Choose part…**. The menu on selected rows holds **Add sensors…**, **Plug into inputs of** a station with free inputs
-(the sensors not yet connected, in table order, previewed as one step), **Draw on an electrical page…** (one sensor
-after another on the pointer) and **Unplug**.
+with its input (retracted, extended), and its duty and air: **Cycles/min** and **Load N** typed, **Force adv. N**,
+**Load share** and **Air/min Nl/min** computed. **Columns** adds the valve's outputs, the intermediate sensors, the
+sensor part, Speed (typed), Pressure, Force retr., Air/cycle, Flow needed, Valve flow and the page. Type a function
+text into **Function**, a mountable part into **Sensor part** (once Columns shows it) to give the row's sensors that
+part, and a number into the duty's cells (with its unit, `400 N`, if you like; **Fill down** and paste work on marked
+rows). A load share above the project's share stands in the warning colour with a triangle, a valve flow below the need
+with an information icon. A cylinder whose part gives no piston diameter reads **— Edit part…**, which opens Parts at
+that size; one without a part **— Choose part…**. The menu on selected rows holds **Add sensors…**, **Plug into inputs
+of** a station with free inputs (the sensors not yet connected, in table order, previewed as one step), **Draw on an
+electrical page…** (one sensor after another on the pointer) and **Unplug**.
 
 ### Potentials
 
