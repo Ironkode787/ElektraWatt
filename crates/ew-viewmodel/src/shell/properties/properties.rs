@@ -678,7 +678,8 @@ impl Area<State> {
         }
     }
 
-    /// A valve terminal's Valve positions row in the window's words: `1 -K1-Q1 · 2 blanking plate · 3 empty`.
+    /// A valve terminal's Valve positions row in the window's words: `1 -K1-Q1 · 2 blanking plate · 3 empty`, a phrase a
+    /// position, so the grid wraps it at its words as prose (doc 16a §6.8).
     fn valve_positions_in_words(sheet: &mut PropertySheet, session: &ew_api::Session) {
         for section in sheet.sections.iter_mut().filter(|s| s.kind == "device") {
             let Some(terminal) = section.targets.first().copied() else {
@@ -690,12 +691,13 @@ impl Area<State> {
                 .filter(|r| r.key == "device/derived.valve_positions")
             {
                 if let RowValue::One { text, .. } = &mut row.value {
-                    *text = session
+                    let phrases: Vec<String> = session
                         .terminal_positions(terminal)
                         .iter()
                         .map(|(n, p)| format!("{n} {}", crate::area::rack_position_text(p)))
-                        .collect::<Vec<_>>()
-                        .join(" · ");
+                        .collect();
+                    *text = phrases.join(PropRow::BETWEEN_WORDS);
+                    row.words = phrases.into_iter().map(ew_api::Text::bare).collect();
                 }
             }
         }

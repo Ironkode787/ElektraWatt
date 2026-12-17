@@ -1136,25 +1136,32 @@ fn rack(
     events: &mut Vec<Event>,
 ) {
     let size = vec2(t.size_table_column, 5.0 * t.size_row * 0.72 + 2.0 * t.space_3);
-    ScrollArea::horizontal()
-        .id_salt("station-rack")
-        .auto_shrink([false, true])
-        .show(ui, |ui| {
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = t.space_2;
-                let mut last: Option<StationCursor> = None;
-                for p in all {
-                    // A valve terminal's positions stand a step apart from its slots.
-                    let position = matches!(p.cursor, StationCursor::Position { .. });
-                    if position && !matches!(last, Some(StationCursor::Position { .. })) {
-                        ui.add_space(t.space_4);
+    // A rack wider than the pane (a valve terminal of 24 positions) shows its bar under the cards, as a table wider
+    // than its pane does; the cards keep the widget colours.
+    let widgets = ui.visuals().widgets.clone();
+    ui.scope(|ui| {
+        crate::components::visible_scroll_bars(ui, t, 0.0);
+        ScrollArea::horizontal()
+            .id_salt("station-rack")
+            .auto_shrink([false, true])
+            .show(ui, |ui| {
+                ui.visuals_mut().widgets = widgets;
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = t.space_2;
+                    let mut last: Option<StationCursor> = None;
+                    for p in all {
+                        // A valve terminal's positions stand a step apart from its slots.
+                        let position = matches!(p.cursor, StationCursor::Position { .. });
+                        if position && !matches!(last, Some(StationCursor::Position { .. })) {
+                            ui.add_space(t.space_4);
+                        }
+                        last = Some(p.cursor);
+                        card(ui, t, shell, tab, p, size, events);
                     }
-                    last = Some(p.cursor);
-                    card(ui, t, shell, tab, p, size, events);
-                }
+                });
+                ui.add_space(t.space_3);
             });
-            ui.add_space(t.space_3);
-        });
+    });
     // One line that keeps its room whether it says something or not, so that a refusal standing or gone never moves
     // the lists under it (a field open in the channels stayed where the pointer had left it): the refusal, else the
     // note; a text longer than the line ends in an ellipsis, whole in its tooltip.

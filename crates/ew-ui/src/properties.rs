@@ -1283,6 +1283,8 @@ impl PropertiesPane {
         // for its empty value (a strip's Accessories, "2 end brackets · 1 end plate"), the dash would say it is not set.
         let painted = if p.label_across || (value.is_empty() && !header && row.link.is_some()) {
             String::new()
+        } else if let Some(cut) = prose.and_then(|p| p.cut.as_ref()) {
+            cut.clone()
         } else {
             shown.clone()
         };
@@ -1325,7 +1327,7 @@ impl PropertiesPane {
             None => egui::text::TextWrapping::truncate_at_width(text_width),
         };
         let galley = child.painter().layout_job(job);
-        let cut = galley.elided;
+        let cut = galley.elided || prose.is_some_and(|p| p.cut.is_some());
         let top = match prose {
             Some(_) => cell.top(),
             None => line_y - galley.size().y / 2.0,
@@ -2267,6 +2269,9 @@ struct Prose {
     height: f32,
     /// The text as it stands in the cell: the value, or the Part row's uses on their lines.
     text: String,
+    /// The text painted where the value is longer than its lines: cut after a whole word, the ellipsis after it (the
+    /// whole text is the cell's name and its tooltip).
+    cut: Option<String>,
 }
 
 /// The layout of a prose value `value` too wide for its value cell `value_w` wide, beside its chip, on one line: it
@@ -2346,19 +2351,48 @@ fn body_width(ui: &Ui, t: &crate::theme::Tokens, text: &str) -> f32 {
         .x
 }
 
-/// `text` wrapped at its words into `room` onto `rows` lines at most, with the chip's line under it when `chip`.
+/// `text` wrapped at its words into `room` onto `rows` lines at most, with the chip's line under it when `chip`. A text
+/// longer than that is cut after its last whole word that stands there with the ellipsis (doc 16a §6.8), never inside
+/// a word.
 fn wrapped(ui: &Ui, t: &crate::theme::Tokens, text: String, room: f32, rows: usize, chip: bool) -> Prose {
-    let mut job = egui::text::LayoutJob::single_section(
-        text.clone(),
-        egui::TextFormat::simple(crate::theme::font(&t.type_body), crate::theme::NONE),
-    );
-    job.wrap = prose_wrapping(room, rows);
-    let galley = ui.painter().layout_job(job);
+    let layout = |text: String| {
+        let mut job = egui::text::LayoutJob::single_section(
+            text,
+            egui::TextFormat::simple(crate::theme::font(&t.type_body), crate::theme::NONE),
+        );
+        job.wrap = prose_wrapping(room, rows);
+        ui.painter().layout_job(job)
+    };
+    let mut galley = layout(text.clone());
+    let mut cut = None;
+    if galley.elided {
+        // The most words that stand whole with the ellipsis after them, by halves; a separator they end on goes.
+        let words: Vec<&str> = text.split_whitespace().collect();
+        let upto = |n: usize| {
+            let head = words[..n].join(" ");
+            format!(
+                "{}…",
+                head.trim_end_matches(|c: char| PropRow::BETWEEN_WORDS.contains(c))
+            )
+        };
+        let (mut fits, mut over) = (0, words.len());
+        while over - fits > 1 {
+            let mid = usize::midpoint(fits, over);
+            if layout(upto(mid)).elided {
+                over = mid;
+            } else {
+                fits = mid;
+            }
+        }
+        galley = layout(upto(fits));
+        cut = Some(upto(fits));
+    }
     let height = galley.size().y + if chip { t.space_1 + t.size_chip } else { 0.0 };
     Prose {
         rows: galley.rows.len(),
         height,
         text,
+        cut,
     }
 }
 

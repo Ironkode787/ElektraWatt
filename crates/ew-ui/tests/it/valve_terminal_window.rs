@@ -1331,6 +1331,36 @@ fn a_count_refused_by_tab_is_typed_on() {
     d.shell_mut().shutdown();
 }
 
+/// What a review found: a terminal of 24 positions at 1920 × 1080 showed its Valve positions in Properties cut in the
+/// middle of a word ("3 e…y"). The row is prose: it wraps at its words, and what its lines do not hold is cut after a
+/// whole word.
+#[test]
+fn a_long_terminals_valve_positions_are_cut_at_a_word() {
+    use crate::support::{self, dispatch, settle};
+    let tmp = Tmp::new();
+    let mut h = support::on_sample(&tmp, "201");
+    dispatch(&mut h, "plc.new_station", json!({}));
+    dispatch(&mut h, "plc.rack_set", json!({"head": "EW-GEN-VTM-2"}));
+    dispatch(&mut h, "plc.rack_fact", json!({"fact": "positions", "text": "24"}));
+    dispatch(&mut h, "plc.rack_create", json!({}));
+    dispatch(&mut h, "plc.rack_select", json!({"head": true}));
+    settle(&mut h);
+    let whole: Vec<String> = (1..=24).map(|n| format!("{n} empty")).collect();
+    let whole = whole.join(" · ");
+    let painted: Vec<String> = support::texts(&h)
+        .iter()
+        .map(|t| t.galley.text().to_owned())
+        .collect();
+    let shown = painted
+        .iter()
+        .find(|t| t.starts_with("1 empty · 2 empty"))
+        .unwrap_or_else(|| panic!("the Valve positions row: {painted:?}"));
+    let kept = shown.strip_suffix('…').unwrap_or(shown);
+    assert!(whole.starts_with(kept), "{shown}");
+    let next = whole[kept.len()..].chars().next();
+    assert!(next.is_none_or(|c| c == ' '), "cut after a whole word: {shown}");
+}
+
 /// The station view's header: a count typed in its Positions field is taken by a click elsewhere, as on the placing
 /// card (the click left it unchanged); one outside the range stays in the field, with the keys, under the range's
 /// sentence.
