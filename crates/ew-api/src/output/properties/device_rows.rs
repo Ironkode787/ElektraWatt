@@ -263,9 +263,13 @@ fn tech_values(q: &Q, device: Id<Device>) -> Vec<TechValue> {
         })
         .map(str::to_owned)
         .collect();
-    let held: BTreeSet<String> = part
-        .iter()
-        .flat_map(|p| p.item.tech_data.iter().map(|t| t.key.as_str().to_owned()))
+    let of_part = part
+        .as_ref()
+        .map(|p| ew_derive::part_values(&p.item))
+        .unwrap_or_default();
+    let held: BTreeSet<String> = of_part
+        .keys()
+        .cloned()
         .chain(dev.tech_data.iter().map(|t| t.key.as_str().to_owned()))
         .filter(|k| !keys.contains(k))
         .collect();
@@ -273,17 +277,11 @@ fn tech_values(q: &Q, device: Id<Device>) -> Vec<TechValue> {
     keys.into_iter()
         .map(|key| {
             let own = dev.tech_data.iter().find(|t| t.key.as_str() == key);
-            let of_part = part.as_ref().and_then(|p| {
-                p.item
-                    .tech_data
-                    .iter()
-                    .find(|t| t.key.as_str() == key)
-                    .map(|t| (p, t))
-            });
+            let of_part = part.as_ref().zip(of_part.get(&key));
             let (text, provenance) = match (own, of_part) {
                 (Some(t), _) => (Some(tech_text(&t.value)), Provenance::Authored),
-                (None, Some((p, t))) => (
-                    Some(tech_text(&t.value)),
+                (None, Some((p, v))) => (
+                    Some(tech_text(v)),
                     Provenance::Inherited {
                         from: crate::Text::bare(p.item.part_number.as_str().to_owned()),
                     },
@@ -390,10 +388,9 @@ pub(crate) fn tech_data_with(
     };
     // The part's value read by the same rule, so that a part holding 500 mA where the field is in A compares as 0.5 A.
     let of_part = ew_derive::main_part(q, device).and_then(|p| {
-        p.item.tech_data.iter().find(|t| t.key.as_str() == key).map(|t| {
-            s.tech_value(key, &tech_text(&t.value))
-                .unwrap_or_else(|_| t.value.clone())
-        })
+        ew_derive::part_values(&p.item)
+            .remove(key)
+            .map(|v| s.tech_value(key, &tech_text(&v)).unwrap_or(v))
     });
     match value.filter(|v| of_part.as_ref() != Some(v)) {
         None => {

@@ -40,7 +40,8 @@ pub struct PartCard {
     pub description: crate::Text,
     /// The order number, else empty.
     pub order_number: String,
-    /// Every technical value: its key and its value as written (`24 V`), in the part's order.
+    /// Every technical value (`ew_derive::part_values`): its key and its value as written (`24 V`), in the part's order,
+    /// a valve's coil voltage last.
     pub tech: Vec<(String, String)>,
     /// Its size, when the part has one.
     pub size: Option<PartSize>,
@@ -92,11 +93,17 @@ impl Session {
         let part = &copy.item;
         let text =
             |t: &Option<ew_mltext::Ident>| t.as_ref().map(|i| i.as_str().to_owned()).unwrap_or_default();
-        let tech = part
+        let mut values = ew_derive::part_values(part);
+        let mut ordered: Vec<_> = part
             .tech_data
             .iter()
-            .map(|t| {
-                let v = serde_json::to_value(&t.value).unwrap_or_default();
+            .filter_map(|t| values.remove_entry(t.key.as_str()))
+            .collect();
+        ordered.extend(values);
+        let tech = ordered
+            .into_iter()
+            .map(|(key, value)| {
+                let v = serde_json::to_value(&value).unwrap_or_default();
                 let written = match (
                     v.get("value").and_then(|x| x.as_str()),
                     v.get("unit").and_then(|x| x.as_str()),
@@ -104,7 +111,7 @@ impl Session {
                     (Some(value), Some(unit)) => format!("{value} {unit}"),
                     _ => v.as_str().map_or_else(|| v.to_string(), str::to_owned),
                 };
-                (t.key.as_str().to_owned(), written)
+                (key, written)
             })
             .collect();
         let size = part.mech.as_ref().map(|m| PartSize {

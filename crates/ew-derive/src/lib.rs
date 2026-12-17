@@ -225,7 +225,7 @@ pub use pages::{
 };
 pub use part_text::{
     cores_text, main_part, manufacturer_copy, manufacturer_name, part_confidence, part_contacts,
-    part_data_text, printed_number, printed_part, tech_data_text, tech_value,
+    part_data_text, part_values, printed_number, printed_part, tech_data_text, tech_value,
 };
 pub use pattern::{PatternError, expand_pattern};
 pub use plc::{

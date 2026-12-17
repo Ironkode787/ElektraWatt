@@ -161,12 +161,14 @@ Replace in this project…, lists every device that changes before Apply.
 **Stored and derived.** No member is new and the project format does not change: the part data are
 [11](11-concepts-rules.md) §2.6's. A valve of one's own has `fluid.solenoids`, written by Save from its function (rule 4),
 as a starter valve has. A valve's coil voltage is held once, in `fluid.coil` (the starter valves no longer repeat it
-among their technical data); EW-PLC-014 reads a valve's coil power and voltage where its technical data give none
-([10](10-plc-behaviour.md)). The kind, the fields a kind shows, the greyed Mode of operation and the marks of a
-type's reading are derived; the cards are the starts' declaration, their categories the kinds' (rule 2). An older
-project and its parts open unchanged, with no step on open, and show their kind's fields. The commands are new, not
-the format: `fluid.part_new` and the parameter `group` of `parts.new`. The import's table gains fluid rows and rows
-that name a group ([14](14-eplan-dxf-step.md) §5.2), a data file of the import, not of a project.
+among their technical data); the valve's technical text at its symbol, the lists, its Properties and its part's card
+show it as its coil voltage (`coil_voltage`, 24 V) where its technical data give none, and EW-PLC-014 reads a valve's
+coil power and voltage there too ([10](10-plc-behaviour.md)). The kind, the fields a kind shows, the greyed Mode of
+operation and the marks of a type's reading are derived; the cards are the starts' declaration, their categories the
+kinds' (rule 2). An older project and its parts open unchanged, with no step on open, and show their kind's fields.
+The commands are new, not the format: `fluid.part_new` and the parameter `group` of `parts.new`. The import's table
+gains fluid rows and rows that name a group ([14](14-eplan-dxf-step.md) §5.2), a data file of the import, not of a
+project.
 
 **Checks and lists.** No rule is new. Ready for lists what a kind's readers lack and no more (the table above);
 Clamp check counts no port (§5.14.2). The coil check (EW-FL-009) reaches a valve of one's own once its solenoids are

@@ -169,12 +169,7 @@ pub fn tech_data_text(q: &Q, device: Id<Device>) -> String {
 /// cable part without them its cores and their cross-section ("5G1.5"); a terminal its clamps' largest cross-section
 /// ("2.5 mm²"); empty when it gives none.
 pub fn part_data_text(part: &Part) -> String {
-    let tech = values_text(
-        part.tech_data
-            .iter()
-            .map(|v| (v.key.as_str().to_owned(), v.value.clone()))
-            .collect(),
-    );
+    let tech = values_text(part_values(part));
     if !tech.is_empty() {
         return tech;
     }
@@ -241,17 +236,36 @@ fn values_text(mut values: BTreeMap<String, TechVal>) -> String {
     out.join(", ")
 }
 
-/// The technical data of `device` by key: its main part's values, the device's own winning by key (doc 07 §9.1 step
-/// 4); empty for a device the project does not hold.
+/// A part's technical values by key: its technical data, and a solenoid valve's coil voltage, which its pneumatic
+/// section holds alone (`fluid.coil`, doc 07-pneumatic-parts), as `coil_voltage` where they give none.
+pub fn part_values(part: &Part) -> BTreeMap<String, TechVal> {
+    let mut values: BTreeMap<String, TechVal> = part
+        .tech_data
+        .iter()
+        .map(|v| (v.key.as_str().to_owned(), v.value.clone()))
+        .collect();
+    if let Some(volts) = part
+        .sections
+        .fluid
+        .as_ref()
+        .and_then(|f| f.coil.as_ref()?.voltage)
+    {
+        values
+            .entry("coil_voltage".to_owned())
+            .or_insert_with(|| TechVal::Quantity(ew_schema::Quantity::new(volts, Unit::V)));
+    }
+    values
+}
+
+/// The technical data of `device` by key: its main part's values ([`part_values`]), the device's own winning by key
+/// (doc 07 §9.1 step 4); empty for a device the project does not hold.
 fn tech_values(q: &Q, device: Id<Device>) -> BTreeMap<String, TechVal> {
     let mut values: BTreeMap<String, TechVal> = BTreeMap::new();
     let Some(dev) = q.devices().get(device) else {
         return values;
     };
     if let Some(part) = main_part(q, device) {
-        for v in part.item.tech_data.iter() {
-            values.insert(v.key.as_str().to_owned(), v.value.clone());
-        }
+        values = part_values(&part.item);
     }
     for v in dev.tech_data.iter() {
         values.insert(v.key.as_str().to_owned(), v.value.clone());
