@@ -330,7 +330,7 @@ or the tube does not name is not compared. Its hint gains "or change the fitting
 link ([11](11-actuators-sensors.md) §3.4), on in every shipped scheme. Its message names the sensor, its position and its
 actuator: "-201B1 (retracted on -201M1) reaches no input: plug it into an input, or draw it on an electrical page and
 wire it" / "-201B1 (ingetrokken op -201M1) bereikt geen ingang: steek hem in een ingang, of teken hem op een
-elektrische pagina en bedraad hem". Its quick fix (a QuickFix card) is "Plug into I4.0 of -201K1", the first free input
+elektrische pagina en sluit hem met draden aan" (the terminology's wire is draad). Its quick fix (a QuickFix card) is "Plug into I4.0 of -201K1", the first free input
 in the order of [10](10-plc-behaviour.md) §3.3, one `sensor.connect`; with no free input it offers none.
 
 **EW-FL-018**, **-019** and **-020** read `air_rows()` ([§5.7](11-air-force.md#57-air-consumption-and-force)), each
