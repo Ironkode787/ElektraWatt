@@ -190,7 +190,7 @@ pub use flow_distance::{CpFlowDistanceOf, CpFlowDistances};
 pub use fluid::{
     FluidNets, FluidTube, FluidTubes, Galleries, PartPositions, PositionCount, ValvePort, ValveSlot,
     ValveSlots, divides_over, fluid_reach, in_module_row, is_fitting, is_fluid, is_valve_terminal,
-    open_working_ports, parent_chain, position_count, position_range_refusal, positions_of, reached_device, scale_to_count,
+    open_working_ports, parent_chain, position_count, position_range_refusal, reached_device, scale_to_count,
     tracked_process_tag, tracked_target, valve_count, valve_functions, valve_positions,
 };
 pub use fluid_fittings::{

@@ -741,11 +741,6 @@ pub fn position_count(dev: &Device, part: impl Fn(usize) -> PartPositions) -> Op
     })
 }
 
-/// The count of positions of a device ([`PositionCount::own`] of [`position_count`]).
-pub fn positions_of(dev: &Device, part: impl Fn(usize) -> PartPositions) -> Option<u16> {
-    position_count(dev, part).map(|c| c.own)
-}
-
 /// A valve terminal gives on each position what its part's PLC section gives on each at the count that section is
 /// written for (doc 11 §3.2 rule 6): its solenoid map's `positions.count`, which Parts shows and does not type, else the
 /// part's count. The channels of every spec of `section`, its I/O widths and that count are scaled from it to the
