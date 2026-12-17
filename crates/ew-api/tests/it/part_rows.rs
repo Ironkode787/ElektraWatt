@@ -510,9 +510,9 @@ fn an_enclosure_of_ones_own_takes_its_size_and_door_in_the_editor() {
     assert_eq!(section.height, Some(ew_units::Nm(1_000_000_000)));
     assert_eq!(section.edge_margin, Some(ew_units::Nm(30_000_000)));
     assert_eq!(section.doors.len(), 1);
-    assert!(lacking(part, Feature::Cabinet).is_empty());
+    assert!(lacking(part, &Default::default(), Feature::Cabinet).is_empty());
     assert_eq!(
-        lacking(part, Feature::PlateFrame)
+        lacking(part, &Default::default(), Feature::PlateFrame)
             .iter()
             .map(|f| f.path)
             .collect::<Vec<_>>(),

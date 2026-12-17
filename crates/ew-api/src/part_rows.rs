@@ -299,30 +299,15 @@ fn set_at(v: &mut Value, path: &str, value: Value) {
 /// Whether a sheet's group shown on demand holds a value.
 type Holds = fn(&PartSheet) -> bool;
 
-/// The groups a sheet shows only on demand (doc 07 §5.4), each with whether it holds a value: the network ports, the
-/// PLC section and a pneumatic part's cylinder data, which a part shows where its start asked for them, where they hold
-/// a value or where the person added them from the contents list ([`PartSheet::groups_to_add`]); the cylinder data
-/// also where the part is a cylinder ([`is_cylinder`]).
-static ON_DEMAND: [(Group, Holds); 3] = [
+/// The groups a sheet shows only on demand (doc 07 §5.4), each with whether it holds a value: the network ports and the
+/// PLC section, which a part shows where its start asked for them, where they hold a value or where the person added
+/// them from the contents list ([`PartSheet::groups_to_add`]).
+static ON_DEMAND: [(Group, Holds); 2] = [
     (Group::Ports, |s| !s.bus.is_empty()),
     (Group::Plc, |s| {
         !s.plc.role.is_empty() || s.original.sections.plc.is_some()
     }),
-    (Group::Cylinder, is_cylinder),
 ];
-
-/// Whether the sheet's part is a cylinder (doc 11 §2.6 rule 4): it holds cylinder data, or it is listed under Cylinders
-/// ([`PartSheet::listed`]: by its own Listed under, else by its main function's). Never by its number.
-fn is_cylinder(s: &PartSheet) -> bool {
-    s.read
-        .sections
-        .fluid
-        .as_ref()
-        .is_some_and(|f| f.cylinder.is_some())
-        || s.listed
-            .as_ref()
-            .is_some_and(|(first, _, _)| first.as_str() == "CylinderFluid")
-}
 
 impl PartSheet {
     /// The pins' table of Connections follows the pins (doc 07 §5.4): one row per pin in the pins' order, named by it; a
@@ -434,14 +419,15 @@ impl PartSheet {
     /// a value ([`PartSheet::tech_rows`]: a ferrule's sheet, whose kind names none, has none); a group of
     /// declared rows or tables where a field of it holds for a part of the draft's kind; the pins where the kind has
     /// them; the cable's form for a cable; the network ports and the PLC section where the start asked for them
-    /// (doc 07 §5.5), where they hold a value, or where the person added them ([`PartSheet::groups_to_add`]); none the
-    /// start leaves out (a fitting's pins and size).
+    /// (doc 07 §5.5), where they hold a value, or where the person added them ([`PartSheet::groups_to_add`]). A
+    /// pneumatic part's groups are its kind's (doc 07 §5.14 rules 7 and 8).
     pub fn sections(&self) -> Vec<Group> {
         // A group shown on demand: where the start asks for it or the person added it, else where it holds a value.
         let part = self.of_kind();
         let asks =
             |g: Group| self.start.is_some_and(|start| start.asks.contains(&g)) || self.added.contains(&g);
-        let mut out: Vec<Group> = ew_derive::part_fields::fields_of(&part)
+        let mut out: Vec<Group> = self
+            .fields(&part)
             .into_iter()
             .filter(|f| match f.group {
                 Group::Identity | Group::Technical | Group::About => false,
@@ -462,8 +448,13 @@ impl PartSheet {
             .collect();
         out.sort();
         out.dedup();
-        out.retain(|g| !self.start.is_some_and(|start| start.leaves_out.contains(g)));
         out
+    }
+
+    /// The fields `part` (the draft's part as [`PartSheet::of_kind`] reads it) has as the sheet shows them: of its
+    /// pieces' function definitions, a field held when the sheet opened kept ([`ew_derive::part_fields::fields_shown`]).
+    fn fields(&self, part: &Part) -> Vec<&'static ew_derive::part_fields::PartField> {
+        ew_derive::part_fields::fields_shown(part, &self.fndefs, &self.original)
     }
 
     /// The technical values Technical data shows, as `(key, text)`: the named ones the draft's kind has (doc 07 §2.5,
@@ -472,9 +463,9 @@ impl PartSheet {
     /// none (a ferrule) has no such group.
     pub fn tech_rows(&self) -> Vec<(String, String)> {
         let part = self.of_kind();
-        let named: Vec<&str> = ew_derive::part_fields::PART_FIELDS
-            .iter()
-            .filter(|f| f.has.holds(&part))
+        let named: Vec<&str> = self
+            .fields(&part)
+            .into_iter()
             .filter_map(|f| f.path.strip_prefix("tech_data."))
             .collect();
         let cable = self.text("kind") == "cable";
@@ -492,19 +483,22 @@ impl PartSheet {
     }
 
     /// The groups a part of the draft's kind may have that the sheet does not show yet, which its contents list offers
-    /// to add: the groups shown on demand ([`ON_DEMAND`]) that it has not.
+    /// to add: the groups shown on demand ([`ON_DEMAND`]) that it has not; on a pneumatic part only on a valve terminal,
+    /// a sensor and another pneumatic device (doc 07 §5.14 rule 8), which a bus or a PLC drives.
     pub fn groups_to_add(&self) -> Vec<Group> {
+        use ew_derive::part_fields::PneuKind as K;
         let part = self.of_kind();
         let shown = self.sections();
+        let fields = self.fields(&part);
+        let offered = match ew_derive::part_fields::pneumatic_kind(&part, &self.fndefs) {
+            None | Some(K::ValveTerminal | K::Sensor | K::Other) => true,
+            Some(_) => false,
+        };
         ON_DEMAND
             .iter()
             .map(|(g, _)| *g)
-            .filter(|g| !shown.contains(g))
-            .filter(|g| {
-                ew_derive::part_fields::fields_of(&part)
-                    .iter()
-                    .any(|f| f.group == *g)
-            })
+            .filter(|g| offered && !shown.contains(g))
+            .filter(|g| fields.iter().any(|f| f.group == *g))
             .collect()
     }
 
@@ -516,7 +510,7 @@ impl PartSheet {
     /// The part as its texts last read, of the kind its Kind field says now: what the declaration's
     /// [`ew_derive::part_fields::Has`] asks of it (its kind, its mounting, its pins, its sections), so the sheet follows
     /// a change of any of them as it is typed.
-    fn of_kind(&self) -> Part {
+    pub(crate) fn of_kind(&self) -> Part {
         let mut part = self.read.clone();
         part.kind = serde_json::from_value::<PartKind>(Value::String(self.text("kind").to_owned()))
             .unwrap_or(PartKind::Unknown(Value::Null));
@@ -526,7 +520,7 @@ impl PartSheet {
     /// Whether the sheet shows the declared row or table `path` (`mech.width`, `accessories`): a part of the draft's
     /// kind has it.
     pub fn shows(&self, path: &str) -> bool {
-        holds(path, &self.of_kind())
+        holds(path, &self.of_kind(), self)
     }
 
     /// Whether the rows of group `group` may be changed: a wire's, a ferrule's and a marker's own data on a new part or
@@ -555,9 +549,9 @@ impl PartSheet {
     /// are written back as they were.
     pub fn also_stored(&self) -> Vec<(&'static str, String)> {
         let json = serde_json::to_value(&self.original).unwrap_or(Value::Null);
-        PART_FIELDS
-            .iter()
-            .filter(|f| matches!(f.entry, Entry::Stored(_)) && f.has.holds(&self.original))
+        self.fields(&self.original)
+            .into_iter()
+            .filter(|f| matches!(f.entry, Entry::Stored(_)))
             .filter_map(|f| {
                 let ty = field_type(f.path)?;
                 let mut values: Vec<&Value> = vec![&json];
@@ -1181,12 +1175,12 @@ impl Session {
         let base = p.clone();
         let docs = self.write_rows(draft, p, &|path| !of_plc(path))?;
         let written = p.clone();
-        let gone = |path: &str| !holds(path, &written);
+        let gone = |path: &str| !holds(path, &written, draft);
         if draft.rows.iter().any(|d| row_changed(d) && gone(d.path))
             || draft.tables.iter().any(|d| table_changed(d) && gone(d.path))
         {
             *p = base;
-            return self.write_rows(draft, p, &|path| !of_plc(path) && holds(path, &written));
+            return self.write_rows(draft, p, &|path| !of_plc(path) && holds(path, &written, draft));
         }
         Ok(docs)
     }
@@ -1246,6 +1240,21 @@ impl Session {
                 .unwrap_or_default();
             let mut items = Vec::with_capacity(d.rows.len());
             for (i, texts) in d.rows.iter().enumerate() {
+                // A port's row that names its port alone is not written (doc 07 §5.14.1 rule 1).
+                let named_alone = |c: usize| {
+                    texts
+                        .iter()
+                        .enumerate()
+                        .all(|(k, x)| k == c || x.trim().is_empty())
+                };
+                if d.path == crate::part_pneumatic::PORTS
+                    && d.columns
+                        .iter()
+                        .position(|(m, _)| *m == "designation")
+                        .is_some_and(named_alone)
+                {
+                    continue;
+                }
                 let origin = d.origin.get(i).copied().flatten();
                 let mut item = origin
                     .and_then(|o| held.get(o).cloned())
@@ -1305,6 +1314,10 @@ impl Session {
             if d.key.is_some() {
                 items.sort_by_key(|i| i.get("idx").and_then(Value::as_u64));
             }
+            // A table that held nothing and gives nothing (the drawn ports' rows of their port alone) makes no section.
+            if items.is_empty() && held.is_empty() {
+                continue;
+            }
             set_at(&mut json, d.path, Value::Array(items));
         }
         if draft.section_editable(Group::Cabinet) {
@@ -1320,14 +1333,14 @@ impl Session {
     }
 }
 
-/// Whether part `part` has the declared row or table `path` (`mech.width`, `accessories`): the declaration's
-/// conditions of one of its fields hold of it.
-fn holds(path: &str, part: &Part) -> bool {
+/// Whether part `part` of sheet `sheet` has the declared row or table `path` (`mech.width`, `accessories`): one of its
+/// fields is among those the sheet shows of it ([`PartSheet::fields`]).
+fn holds(path: &str, part: &Part, sheet: &PartSheet) -> bool {
     let list = format!("{path}[].");
-    PART_FIELDS
+    sheet
+        .fields(part)
         .iter()
-        .filter(|f| f.path == path || f.path.starts_with(&list))
-        .any(|f| f.has.holds(part))
+        .any(|f| f.path == path || f.path.starts_with(&list))
 }
 
 /// Whether the declared row or table `path` stands in the PLC section's group.

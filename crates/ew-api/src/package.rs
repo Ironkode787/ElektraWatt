@@ -458,7 +458,7 @@ fn part_lacks(
         let Some(copy) = q.parts().get(id) else {
             continue;
         };
-        for lack in part_fields::lacks(&copy.item)
+        for lack in part_fields::lacks(&copy.item, &part_fields::Pieces::held(q, &copy.item))
             .iter()
             .filter(|l| features.contains(&l.feature))
         {

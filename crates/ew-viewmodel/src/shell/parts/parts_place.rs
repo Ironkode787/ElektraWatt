@@ -18,7 +18,7 @@ use ew_api::commands::KeepPart;
 use ew_api::output::{Id, NavKind, NavRole, Uuid};
 use ew_api::part_fields::{Group, PartLack};
 use ew_api::parts::{Lives, PartScope, start_named};
-use ew_api::{OfferView, PartDraftError, PartOfferQuery, PartPick, PartSheet};
+use ew_api::{OfferView, PartDraftError, PartOfferQuery, PartPick, PartSheet, PartTarget};
 use serde_json::{Map, Value};
 
 use super::part_dialog::{card_fields, draft_refusal, draft_why, matches_text, plug_description};
@@ -98,9 +98,16 @@ pub fn table_hint(path: &str) -> Option<&'static str> {
     let key = match path {
         "accessories" => key!("part-hint-accessories"),
         "variants" => key!("part-hint-variants"),
+        "sections.fluid.ports" => key!("part-hint-fluid-ports"),
         _ => return None,
     };
     Some(strings::text(key))
+}
+
+/// The title over a table of the sheet of Parts that shares its group with fields, by the table's member, where it has
+/// one: Ports under Pneumatics (doc 07 §5.14.1).
+pub fn table_title(path: &str) -> Option<&'static str> {
+    (path == "sections.fluid.ports").then(|| strings::text(key!("part-title-fluid-ports")))
 }
 
 /// The button that adds a row to a table of the sheet of Parts, by the table's member; `None` for a table whose rows
@@ -131,7 +138,7 @@ fn piece_symbols_of(session: &ew_api::Session, sheet: &PartSheet) -> Vec<Vec<(St
 /// What each field of `sheet`'s part that names another part offers ([`OpenSheet::named`]).
 fn named_offers(session: &ew_api::Session, sheet: &PartSheet) -> Vec<(&'static str, Vec<(String, String)>)> {
     let part = session.sheet_part(sheet);
-    let fields: Vec<(&'static str, Vec<String>)> = ew_api::part_fields::fields_of(&part)
+    let fields: Vec<(&'static str, Vec<String>)> = ew_api::part_fields::fields_of(&part, &sheet.fndefs)
         .into_iter()
         .filter_map(|f| ew_api::kinds_named(f.path).map(|k| (f.path, k)))
         .collect();
@@ -415,6 +422,7 @@ impl Area<State> {
             under: Vec::new(),
             sheet: None,
             asking: None,
+            asked_at: (None, 0),
             shelf_symbols: false,
             symbols: Vec::new(),
             aside: false,
@@ -850,12 +858,15 @@ impl Area<State> {
         Outcome::Done
     }
 
-    /// `parts.new {start?, like?, symbol?, bus?, field?}` (New part…, a card of What is it?, Like this, A part like
-    /// it…, New cable type…, New bus cable…, New plug…, a station's New part…): a new part's sheet in the place.
-    /// Without a start it asks What is it? first; `start` begins the sheet as that start of [`ew_api::parts::STARTS`]
+    /// `parts.new {start?, like?, group?, symbol?, bus?, field?}` (New part…, a card of What is it?, Like this, A part
+    /// like it…, New cable type…, New bus cable…, New plug…, a station's New part…): a new part's sheet in the place.
+    /// Without a start it asks What is it? first, brought into view at its group `group` (`pneumatics`, doc 07 §5.14
+    /// rule 10; another name is refused); `start` begins the sheet as that start of [`ew_api::parts::STARTS`]
     /// presets it; `like` starts it as the open part but for its number, with no part open it asks for the part to
     /// start from; `symbol` draws it with a saved symbol; `bus` makes the cable or the plug (start `plug`) for that bus,
-    /// and Save returns to the bus line's form's field `field`.
+    /// and Save returns to the bus line's form's field `field`. From Choose part… for a device whose function a
+    /// pneumatic card is for, that card's sheet opens at once with the device's function and symbol (doc 07 §5.14 rule
+    /// 11).
     pub(crate) fn act_parts_new(&mut self, p: &Map<String, Value>) -> Outcome {
         let symbol = or_return!(string_param(p, "symbol")).map(str::to_owned);
         let start = match or_return!(string_param(p, "start")) {
@@ -863,6 +874,13 @@ impl Area<State> {
             Some(name) => match start_named(name) {
                 Some(s) => Some(s),
                 None => return failed(key!("error-bad-param"), &["start"]),
+            },
+        };
+        let group = match or_return!(string_param(p, "group")) {
+            None => None,
+            Some(name) => match ew_api::parts::StartGroup::named(name) {
+                Some(g) => Some(g),
+                None => return failed(key!("error-bad-param"), &["group"]),
             },
         };
         let like = flag(p, "like");
@@ -874,7 +892,20 @@ impl Area<State> {
             return Outcome::refused(key!("reason-no-project"));
         };
         let open = self.parts_place.as_deref().and_then(|p| p.sheet.as_ref());
+        // Choose part…'s New part… for a device: the card its function is for, where a pneumatic card is.
+        let device = match &self.dialog {
+            Some(Dialog::Parts(PartsDialog::PartChoose(c)))
+                if matches!(c.target, PartTarget::Devices { .. }) =>
+            {
+                c.query.function
+            }
+            _ => None,
+        };
+        let for_device = device
+            .filter(|_| symbol.is_none() && start.is_none() && !like)
+            .and_then(|f| session.new_part_for_function(f));
         let made = match (&symbol, start, like) {
+            _ if for_device.is_some() => for_device.expect("checked"),
             (Some(address), _, _) => session.new_part_draft_for_symbol(address),
             (None, Some(start), _) => session.start_sheet(start),
             (None, None, true) if open.is_some() => {
@@ -891,6 +922,7 @@ impl Area<State> {
                 if let Some(place) = self.parts_place.as_deref_mut() {
                     place.sheet = None;
                     place.asking = Some(if like { Asking::LikeWhich } else { Asking::WhatIsIt });
+                    place.asked_at = (group, place.asked_at.1 + 1);
                 }
                 return Outcome::Done;
             }
@@ -1769,7 +1801,39 @@ impl Area<State> {
             Some(name) => strings::format(key!("toast-part-new-library"), &[&number, &strings::render(name)]),
             None => strings::format(key!("toast-part-new"), &[&number]),
         };
-        self.notify(toast, true);
+        // Use it now (doc 07 §5.14 rule 12): a pneumatic part a page places by itself, made in Parts itself (not in
+        // passing for a form, the part dialog or a station's view, nor as one of a series), is placed from the toast.
+        use ew_api::part_fields::PneuKind as K;
+        let placed_by_itself = matches!(
+            open.sheet.pneumatic_kind(),
+            Some(
+                K::Valve
+                    | K::ValveTerminal
+                    | K::Cylinder
+                    | K::Gripper
+                    | K::AirPreparation
+                    | K::Flow
+                    | K::Other
+                    | K::Tube
+            )
+        );
+        let in_place = self.parts_place.as_deref().is_some_and(|p| {
+            p.under.is_empty()
+                && matches!(
+                    p.origin,
+                    Origin::Project | Origin::Finding { .. } | Origin::Browser
+                )
+        });
+        let use_now = (placed_by_itself && in_place && !another && !alone)
+            .then(|| {
+                self.session_offer(
+                    "use_now",
+                    key!("note-action-use-now"),
+                    vec![("fluid.use_part", serde_json::json!({ "part": number }))],
+                )
+            })
+            .flatten();
+        self.notify_undo_and(toast, use_now);
         self.libraries_changed();
         if another {
             return self.parts_new_like(open);

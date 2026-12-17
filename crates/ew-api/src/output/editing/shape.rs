@@ -330,6 +330,35 @@ fn shape_with(copy: Uuid, def: &SymbolDef, fndef: Option<Arc<LibCopy<FnDef>>>) -
     }
 }
 
+/// The shape of the starter symbol that draws a pneumatic piece of what `key` is (a starter function's key with a
+/// port of a fluid discipline), as What it is draws the piece beside its words (doc 07 §5.14 rule 6); `None` for an
+/// electrical piece or one the starter draws with no symbol. Read once from the starter, which never changes.
+pub fn pneumatic_piece_shape(key: &str) -> Option<&'static SymbolShape> {
+    static SHAPES: std::sync::OnceLock<Vec<(&'static str, SymbolShape)>> = std::sync::OnceLock::new();
+    let shapes = SHAPES.get_or_init(|| {
+        (crate::part_pieces::piece_kinds_ref().iter())
+            .filter_map(|k| {
+                let def = super::catalogue::starter_fndef_by_key(k.key)?;
+                if !def.item.cps.iter().any(|c| ew_derive::is_fluid(&c.discipline)) {
+                    return None;
+                }
+                let symbol = starter_docs().iter().find_map(|(_, _, d)| match d {
+                    LibDocument::Symbol(c)
+                        if c.item.rep_type == ew_schema::RepType::MultiLine
+                            && fndef_copy(&c.item.fndef) == def.id =>
+                    {
+                        Some(c)
+                    }
+                    _ => None,
+                })?;
+                let fndef = Arc::new(def.clone());
+                Some((k.key, shape_with(symbol.id.as_uuid(), &symbol.item, Some(fndef))))
+            })
+            .collect()
+    });
+    shapes.iter().find(|(k, _)| *k == key).map(|(_, s)| s)
+}
+
 /// The body of a symbol as the scene lowers it under an orientation: the bounds of its paths (its graphics without
 /// texts, without their strokes), relative to its insertion point; `None` without a path.
 pub(super) fn body_of(geometry: &ew_scene::symbol::SymbolGeometry) -> Option<Rect> {

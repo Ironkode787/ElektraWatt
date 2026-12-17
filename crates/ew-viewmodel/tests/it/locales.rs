@@ -444,6 +444,11 @@ const OTHER_SENSES: &[(&str, &str, &str)] = &[
         "a valve terminal (ventieleiland), not a strip's terminal",
     ),
     (
+        "part-start-terminal-valve",
+        "terminal",
+        "a valve terminal (ventieleiland), not a strip's terminal",
+    ),
+    (
         "wizard-title-structure-overview",
         "device",
         "the stored title of the device tag overview (kenmerkenoverzicht), worded as the sample project prints it",
@@ -501,6 +506,11 @@ const OTHER_SENSES: &[(&str, &str, &str)] = &[
         "form-connection",
         "connection",
         "an external reference's far connection (aansluiting)",
+    ),
+    (
+        "part-hint-fluid-ports",
+        "connection",
+        "a part's pneumatic ports as its data sheet names them (aansluitingen)",
     ),
     // The release's Git tag, named "the tag" or the verb (Git's own word, "tag").
     // A computer's terminal, where `ew` runs (de opdrachtregel).

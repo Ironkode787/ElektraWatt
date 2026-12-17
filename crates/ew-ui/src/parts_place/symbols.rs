@@ -110,7 +110,7 @@ pub(super) fn pieces_section(ui: &mut Ui, open: &OpenSheet, editable: bool, even
                             .filter(|(p, _)| *p == i)
                             .map_or("", |(_, t)| t.as_str());
                         let selected = words(&row.what);
-                        let (response, picked) = crate::what_selector::what_selector(
+                        let (response, picked, active) = crate::what_selector::what_selector(
                             ui,
                             ("part-piece-what", i),
                             crate::what_selector::WhatSelector {
@@ -127,13 +127,17 @@ pub(super) fn pieces_section(ui: &mut Ui, open: &OpenSheet, editable: bool, even
                             events,
                         );
                         super::focus_added_row(&response, "pieces", i);
+                        // The picture beside the sheet shows the piece as the list's active row draws it.
+                        if let Some(key) = active {
+                            ui.ctx().data_mut(|m| m.insert_temp(active_piece(), (i, key)));
+                        }
                         if let Some(k) = picked {
                             events.push(Event::Action(
                                 "parts.field",
                                 json!({ "field": format!("pieces[{i}].what"), "value": k }),
                             ));
                         }
-                        pin_cells(ui, row, i, events);
+                        pin_cells(ui, open, i, events);
                     } else {
                         ui.label(words(&row.what));
                         ui.label(row.pins_text());
@@ -175,6 +179,12 @@ pub(super) fn pieces_section(ui: &mut Ui, open: &OpenSheet, editable: bool, even
     }
 }
 
+/// The memory key of the piece whose What it is list has a pneumatic piece's row active, with that piece's key: the
+/// schematic picture beside the sheet draws the piece so once (doc 07 §5.14 rule 6).
+pub(super) fn active_piece() -> egui::Id {
+    egui::Id::unique("parts-piece-active")
+}
+
 /// The memory key of Name the pins: the first empty pin cell takes the keys when it is drawn next.
 fn first_empty_pin() -> egui::Id {
     egui::Id::unique("parts-name-the-pins")
@@ -192,17 +202,17 @@ fn take_first_empty_pin(ctx: &egui::Context) -> bool {
         .unwrap_or(false)
 }
 
-/// The Pins of piece `i` (doc 07 §5.4): one cell per pin of what it is, in the symbol's order, each waiting with the
-/// standard's number greyed, a line between the cells of pins the piece joins inside; a pin typed in its cell is sent
-/// as `pieces[i].pins[k]`. A piece not chosen yet has no cells.
-fn pin_cells(
-    ui: &mut Ui,
-    row: &ew_viewmodel::ew_api::part_pieces::PieceRow,
-    i: usize,
-    events: &mut Vec<Event>,
-) {
+/// The Pins of piece `i` (doc 07 §5.4): one cell per pin of what it is, in the symbol's order, each waiting greyed with
+/// the name the sheet gives it (the standard's number, a valve's second coil's B1, a solenoid's 14), a line between the
+/// cells of pins the piece joins inside; a pin typed in its cell is sent as `pieces[i].pins[k]`. A piece not chosen yet
+/// has no cells.
+fn pin_cells(ui: &mut Ui, open: &OpenSheet, i: usize, events: &mut Vec<Event>) {
     let t = theme::current(ui.ctx());
+    let Some(row) = open.sheet.pieces.get(i) else {
+        return;
+    };
     let slots = ew_viewmodel::ew_api::part_pieces::piece_pins(&row.what);
+    let standards = open.sheet.piece_standards(i);
     let cells = slots.len().max(row.pins.len());
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = t.space_1;
@@ -223,7 +233,7 @@ fn pin_cells(
                 }
             }
             let value = row.pins.get(k).map_or("", String::as_str);
-            let standard = slot.map_or("", |s| s.standard.as_str());
+            let standard = standards.get(k).map_or("", String::as_str);
             let name = strings::format(
                 key!("parts-piece-pin-of"),
                 &[&(k + 1).to_string(), &(i + 1).to_string()],

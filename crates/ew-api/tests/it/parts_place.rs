@@ -243,7 +243,7 @@ fn a_starter_part_lacks_nothing_for_a_feature_that_does_not_read_its_kind() {
     for c in s.library_parts() {
         let p = &c.item;
         let number = p.part_number.as_str();
-        for l in lacks(p) {
+        for l in lacks(p, &s.part_fndefs(&s.query(), p)) {
             let fields: Vec<&str> = l.fields.iter().map(|f| f.path).collect();
             match l.feature {
                 Feature::OutputLoad => assert!(p.sections.plc.is_some(), "{number}: {fields:?}"),
@@ -454,10 +454,11 @@ fn the_fitting_start_opens_on_its_pneumatics() {
     }
 }
 
-/// The Cylinder group is a drawn pneumatic part's (doc 11 §2.6 rule 4): a tube of one's own, with its pneumatic data
-/// typed, neither shows it nor offers to add it; a valve of one's own offers it.
+/// The Cylinder group is a cylinder's alone (doc 07 §5.14 rule 8): a tube of one's own, with its pneumatic data typed,
+/// neither shows it nor offers to add it, nor any group of a pneumatic part; a valve neither shows nor offers it; a
+/// cylinder shows it.
 #[test]
-fn a_tube_never_offers_the_cylinder_group_and_a_valve_does() {
+fn the_cylinder_group_is_a_cylinders_alone() {
     use ew_api::part_fields::Group;
     let tmp = ew_testdir::Tmp::new("parts-place-cylinder");
     let s = project(&tmp.0);
@@ -475,17 +476,13 @@ fn a_tube_never_offers_the_cylinder_group_and_a_valve_does() {
     assert!(tube.read().sections.fluid.is_some(), "the tube's pneumatic data");
     let groups =
         |d: &ew_api::PartSheet| -> Vec<Group> { d.sections().into_iter().chain(d.groups_to_add()).collect() };
-    assert!(!groups(&tube).contains(&Group::Cylinder), "{:?}", groups(&tube));
-    let mut valve = s.start_sheet(start("valve")).expect("a valve");
-    for (f, v) in [("manufacturer", "Example"), ("part_number", "V-1")] {
-        s.set_draft_field(&mut valve, f, v).expect(f);
+    for g in [Group::Cylinder, Group::Valve, Group::Schematic] {
+        assert!(!groups(&tube).contains(&g), "{g:?}: {:?}", groups(&tube));
     }
-    s.reread(&mut valve);
-    assert!(
-        valve.groups_to_add().contains(&Group::Cylinder),
-        "{:?}",
-        groups(&valve)
-    );
+    let valve = s.start_sheet(start("valve")).expect("a valve");
+    assert!(!groups(&valve).contains(&Group::Cylinder), "{:?}", groups(&valve));
+    let cylinder = s.start_sheet(start("cylinder")).expect("a cylinder");
+    assert!(cylinder.sections().contains(&Group::Cylinder), "{:?}", groups(&cylinder));
 }
 
 /// Writes `id` at the dotted `path` of `v` (a link's field of the link table), making each member on the way and one

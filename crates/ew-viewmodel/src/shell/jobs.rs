@@ -395,6 +395,12 @@ impl Frame {
         self.notes.push(Note::new("edit", text).offering([offer]));
     }
 
+    /// Shows `text` as a toast of key `edit` with Undo of the step just committed and `offer` (Use it now).
+    pub(super) fn notify_undo_and(&mut self, text: String, offer: Option<Offer>) {
+        let undo = self.undo_offer();
+        self.notes.push(Note::new("edit", text).offering([undo, offer]));
+    }
+
     /// Shows `text` as a toast of key `edit` with Undo (the step just made) and Go to page `page`.
     pub(super) fn notify_undo_or_go_to(&mut self, text: String, page: ew_api::output::Uuid) {
         if self.project.is_none() {

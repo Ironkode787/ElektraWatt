@@ -6220,10 +6220,11 @@ msgstr ""
 msgid ""
 "Choose **New part** in the bar of Parts, or **New part…** in the device "
 "browser (**Draw ▸ Place ▸ Device from part…**, `Shift+I`) or in the part "
-"dialog (**Choose part…**)."
+"dialog (**Choose part…**). **Fluid ▸ New pneumatic part…** opens it at the "
+"Pneumatics cards."
 msgstr ""
 
-#: src/how-to/own-parts.md:15
+#: src/how-to/own-parts.md:16
 msgid ""
 "The sheet asks first: **What is it?** Its cards stand in four groups, "
 "Devices; Terminals, cables and wiring; Cabinet; Pneumatics, each with a line "
@@ -6232,18 +6233,18 @@ msgid ""
 "power supply or a device on a bus, **PLC card or station**, **Pushbutton or "
 "lamp in a door**, **Terminal**, **Cable**, **Wire**, **Ferrule or lug**, "
 "**Marker**, **Cable gland**, **Enclosure**, **Mounting plate**, **Rail**, "
-"**Wiring duct**, **End bracket or accessory**, **Valve**, **Tube** or "
-"**Other pneumatic device**."
+"**Wiring duct**, **End bracket or accessory**, or one of the pneumatic cards "
+"([A pneumatic part](#a-pneumatic-part))."
 msgstr ""
 
-#: src/how-to/own-parts.md:21
+#: src/how-to/own-parts.md:22
 msgid ""
 "The sheet shows what that kind needs and nothing else. Type the **Maker**, "
 "the **Part number** and a **Description**: these are all a part needs to be "
 "saved. A maker your libraries do not have yet is made with the part."
 msgstr ""
 
-#: src/how-to/own-parts.md:24
+#: src/how-to/own-parts.md:25
 msgid ""
 "Type what the data sheet gives: a terminal's clamps and width, a cable's "
 "cores and outer diameter, a cabinet's size, plate and doors. A field that "
@@ -6264,7 +6265,7 @@ msgid ""
 "it, and Ready for keeps saying it."
 msgstr ""
 
-#: src/how-to/own-parts.md:36
+#: src/how-to/own-parts.md:37
 msgid ""
 "**Save**. From the part dialog the button reads **Save and use for -102Q1**: "
 "the part goes to the devices you were choosing for, and you are back on the "
@@ -6273,7 +6274,7 @@ msgid ""
 "message names it."
 msgstr ""
 
-#: src/how-to/own-parts.md:40
+#: src/how-to/own-parts.md:41
 msgid ""
 "A field that does not read is refused under it, in words. Save is refused "
 "only when the part has no maker or no number, or when My parts or the "
@@ -6281,7 +6282,7 @@ msgid ""
 "list instead."
 msgstr ""
 
-#: src/how-to/own-parts.md:43
+#: src/how-to/own-parts.md:44
 msgid ""
 "**A part like it…**, the card under the others, or **Like this** in the bar "
 "with a part open, starts a new part with everything the other part has but "
@@ -6290,17 +6291,17 @@ msgid ""
 "the cross-section."
 msgstr ""
 
-#: src/how-to/own-parts.md:47
+#: src/how-to/own-parts.md:48
 msgid "A card such as a digital input card"
 msgstr ""
 
-#: src/how-to/own-parts.md:49
+#: src/how-to/own-parts.md:50
 msgid ""
 "Choose **PLC card or station**. Under **PLC**, the role is **Module**; "
 "choose **Channel kind ▸ DI** and type **Channels** `8`."
 msgstr ""
 
-#: src/how-to/own-parts.md:51
+#: src/how-to/own-parts.md:52
 msgid ""
 "The **Pin pattern** gives the pin of channel n: `{n+1}` gives the pins 1 to "
 "8, `X2:{n+1}` gives X2:1 to X2:8. The line under it shows the first and the "
@@ -6309,14 +6310,14 @@ msgid ""
 "the card occupies."
 msgstr ""
 
-#: src/how-to/own-parts.md:54
+#: src/how-to/own-parts.md:55
 msgid ""
 "Type the supply pins (**Supply L+ pin**, **Supply M pin**) when the card has "
 "them, and the **Allowed slots** (`1-8, 10`) when the data sheet restricts "
 "them. **Save**."
 msgstr ""
 
-#: src/how-to/own-parts.md:56
+#: src/how-to/own-parts.md:57
 msgid ""
 "Place the card beside the CPU from the device browser: it stands as a box "
 "with its pins, joins the project's CPU, and its channels are addressed and "
@@ -6324,23 +6325,23 @@ msgid ""
 "as a module."
 msgstr ""
 
-#: src/how-to/own-parts.md:60
+#: src/how-to/own-parts.md:61
 msgid ""
 "A part has channels of one kind: a card with 16 inputs and 16 outputs is two "
 "parts, one for each."
 msgstr ""
 
-#: src/how-to/own-parts.md:62
+#: src/how-to/own-parts.md:63
 msgid "A head station such as an IM 152"
 msgstr ""
 
-#: src/how-to/own-parts.md:64
+#: src/how-to/own-parts.md:65
 msgid ""
 "Choose **PLC card or station**, then **PLC role ▸ Station**; type the supply "
 "pins and **Most modules** (`32`)."
 msgstr ""
 
-#: src/how-to/own-parts.md:65
+#: src/how-to/own-parts.md:66
 msgid ""
 "Under **Network ports**, choose **Add interface**: type the interface `DP`, "
 "choose **Bus ▸ PROFIBUS DP** and **Role ▸ Slave**. Its PROFINET sister has "
@@ -6348,7 +6349,7 @@ msgid ""
 "**Save**."
 msgstr ""
 
-#: src/how-to/own-parts.md:68
+#: src/how-to/own-parts.md:69
 msgid ""
 "Place it from the device browser on a bus-topology page: it stands there as "
 "its bus symbol with its DP socket, and its supply pins wait for a schematic "
@@ -6359,38 +6360,38 @@ msgid ""
 "only answers on the bus is a head station."
 msgstr ""
 
-#: src/how-to/own-parts.md:74
+#: src/how-to/own-parts.md:75
 msgid ""
 "**New part…** at the foot of a station's catalogue starts the part the rack "
 "asks for: a CPU, a remote station, a valve terminal, a compact device or a "
 "module."
 msgstr ""
 
-#: src/how-to/own-parts.md:77
+#: src/how-to/own-parts.md:78
 msgid "A switch such as a SCALANCE, or a device on PROFINET"
 msgstr ""
 
-#: src/how-to/own-parts.md:79
+#: src/how-to/own-parts.md:80
 msgid ""
 "Choose **Device drawn as a box**. Under **Network ports**, **Add "
 "interface**: `X1`, **PROFINET**, and the number of **Ports** (sockets) of "
 "the data sheet."
 msgstr ""
 
-#: src/how-to/own-parts.md:81
+#: src/how-to/own-parts.md:82
 msgid ""
 "An **unmanaged** switch has the role **Passive**: no address, it passes the "
 "net through."
 msgstr ""
 
-#: src/how-to/own-parts.md:82
+#: src/how-to/own-parts.md:83
 msgid ""
 "A **managed** switch and a drive, an HMI or a gateway have the role "
 "**Device**: one PROFINET name and IP address for the whole interface, "
 "however many sockets it has."
 msgstr ""
 
-#: src/how-to/own-parts.md:84
+#: src/how-to/own-parts.md:85
 msgid ""
 "**Save**, then place it from the device browser on a bus-topology page with "
 "one click: it stands as its bus symbol, a socket per port, P1, P2 …, "
@@ -6403,7 +6404,7 @@ msgid ""
 "prints it, the name above the IP address, and \"TBD\" while it is open."
 msgstr ""
 
-#: src/how-to/own-parts.md:92
+#: src/how-to/own-parts.md:93
 msgid ""
 "To draw it your own way, choose **Make my own from it…** under its picture "
 "**On a bus page**: the symbol opens as a drawing of yours. Drag a socket to "
@@ -6413,25 +6414,25 @@ msgid ""
 "change, the picture names a socket your symbol does not draw."
 msgstr ""
 
-#: src/how-to/own-parts.md:97
+#: src/how-to/own-parts.md:98
 msgid ""
 "The starter parts hold such parts to begin with: EW-GEN-ESW-5 (unmanaged "
 "switch, 5 ports), EW-GEN-ESW-8 (managed switch, 8 ports) and EW-GEN-PND-1 (a "
 "PROFINET device, 2 ports)."
 msgstr ""
 
-#: src/how-to/own-parts.md:100
+#: src/how-to/own-parts.md:101
 msgid "Change a part"
 msgstr ""
 
-#: src/how-to/own-parts.md:102
+#: src/how-to/own-parts.md:103
 msgid ""
 "Open the part in Parts: from the list (type a part of its number, maker or "
 "description), or select a device and choose **Project ▸ Parts**, which opens "
 "on the device's part."
 msgstr ""
 
-#: src/how-to/own-parts.md:104
+#: src/how-to/own-parts.md:105
 msgid ""
 "A part of your own, in My parts or only in this project, opens ready to "
 "change. A starter part or a part of another library is not yours to change: "
@@ -6439,7 +6440,7 @@ msgid ""
 "with its data, which you save under a part number of your own."
 msgstr ""
 
-#: src/how-to/own-parts.md:107
+#: src/how-to/own-parts.md:108
 msgid ""
 "Change what you need and **Save**. One press: a part of My parts is saved "
 "there as its next version and the project's copy changes with it, in one "
@@ -6451,7 +6452,7 @@ msgid ""
 "reads **Save part**); with nothing changed it saves the project."
 msgstr ""
 
-#: src/how-to/own-parts.md:113
+#: src/how-to/own-parts.md:114
 msgid ""
 "Where the change alters what is drawn or connected (a pin that goes or takes "
 "another name on a device that uses the part, a box drawn anew, a socket a "
@@ -6464,7 +6465,7 @@ msgid ""
 "button stays grey: nothing is saved until the wire is moved or the pin kept."
 msgstr ""
 
-#: src/how-to/own-parts.md:119
+#: src/how-to/own-parts.md:120
 msgid ""
 "A device already drawn follows the correction: its box shows the pins and "
 "sockets the part still has, and its bus port keeps its bus, role and "
@@ -6476,7 +6477,7 @@ msgid ""
 "drawn anew and its page."
 msgstr ""
 
-#: src/how-to/own-parts.md:125
+#: src/how-to/own-parts.md:126
 msgid ""
 "A part only in this project has **Keep in my parts** in the bar: it is "
 "written into My parts with the parts only in this project that it names (its "
@@ -6490,17 +6491,17 @@ msgid ""
 "keeps its copy. **Back** returns to where you came from."
 msgstr ""
 
-#: src/how-to/own-parts.md:132
+#: src/how-to/own-parts.md:133
 msgid "Bring parts in from a file"
 msgstr ""
 
-#: src/how-to/own-parts.md:134
+#: src/how-to/own-parts.md:135
 msgid ""
 "**Import** in the bar of Parts reads a file of parts; **File ▸ Import…** "
 "goes on to Parts for one too."
 msgstr ""
 
-#: src/how-to/own-parts.md:136
+#: src/how-to/own-parts.md:137
 msgid ""
 "**A table** (CSV or Excel), such as a maker's list or a family of your own "
 "parts: Parts shows **Which column is what**, each column of the file with "
@@ -6524,7 +6525,7 @@ msgid ""
 "read the same way."
 msgstr ""
 
-#: src/how-to/own-parts.md:149
+#: src/how-to/own-parts.md:150
 msgid ""
 "**An EPLAN parts file** (an EDZ, or a parts XML): before the first EDZ of a "
 "session a notice says that the EPLAN Data Portal's terms restrict its data "
@@ -6533,20 +6534,20 @@ msgid ""
 "the changed fields before anything changes."
 msgstr ""
 
-#: src/how-to/own-parts.md:152
+#: src/how-to/own-parts.md:153
 msgid ""
 "**An outline drawing** (DXF) gives the open part its front outline, as "
 "**Import outline…** does."
 msgstr ""
 
-#: src/how-to/own-parts.md:153
+#: src/how-to/own-parts.md:154
 msgid ""
 "**A symbol file**, on the **Symbols** shelf or on the drawing: a "
 "QElectroTech element, an EPLAN symbol file or a DXF drawing opens as a "
 "drawing of your own."
 msgstr ""
 
-#: src/how-to/own-parts.md:156
+#: src/how-to/own-parts.md:157
 msgid ""
 "What a table or a parts file brings stands in the list as **This import**: "
 "each row **new**, **changed**, **the same** as the part in My parts, or "
@@ -6562,31 +6563,31 @@ msgid ""
 "**Discard** drops the set."
 msgstr ""
 
-#: src/how-to/own-parts.md:165
+#: src/how-to/own-parts.md:166
 msgid "Change many parts at once"
 msgstr ""
 
-#: src/how-to/own-parts.md:167
+#: src/how-to/own-parts.md:168
 msgid ""
 "In the list of Parts, hold **Ctrl** and click each part to take it in or out "
 "of the selection, or hold **Shift** and click to take the rows from the open "
 "part to that one."
 msgstr ""
 
-#: src/how-to/own-parts.md:169
+#: src/how-to/own-parts.md:170
 msgid ""
 "The sheet shows the fields the parts share: a value they all have, or "
 "**mixed** under a field they differ in. Where they have the same pins, the "
 "**Connections** table's cells are there too (\"Pin 1 · Clamp\")."
 msgstr ""
 
-#: src/how-to/own-parts.md:171
+#: src/how-to/own-parts.md:172
 msgid ""
 "Type a value: it goes to all of them. A field you leave **mixed** stays as "
 "each part has it."
 msgstr ""
 
-#: src/how-to/own-parts.md:172
+#: src/how-to/own-parts.md:173
 msgid ""
 "**Save** saves each part as its next version in My parts and brings the open "
 "project's copies to them in one step, which one **Undo** takes back in the "
@@ -6594,7 +6595,7 @@ msgid ""
 "connected, **Save** asks first, as for one part."
 msgstr ""
 
-#: src/how-to/own-parts.md:176
+#: src/how-to/own-parts.md:177
 msgid ""
 "A starter part among them is not yours to change: a line names it, and "
 "**Make my own from** it starts a part of your own from it. Where parts only "
@@ -6603,7 +6604,7 @@ msgid ""
 "them."
 msgstr ""
 
-#: src/how-to/own-parts.md:180
+#: src/how-to/own-parts.md:181
 msgid ""
 "**Export** in the bar of Parts writes the selected parts, or the open one, "
 "as a table (CSV, or Excel for a name ending in `.xlsx`), one column per "
@@ -6614,11 +6615,11 @@ msgid ""
 "**the same**."
 msgstr ""
 
-#: src/how-to/own-parts.md:185
+#: src/how-to/own-parts.md:186
 msgid "A terminal of several levels"
 msgstr ""
 
-#: src/how-to/own-parts.md:187
+#: src/how-to/own-parts.md:188
 msgid ""
 "Start from **Terminal** and choose its **Levels** (1 to 3). The Levels grid "
 "shows a row per level with its deck and its clamps, a on side 1 and b on "
@@ -6630,18 +6631,74 @@ msgid ""
 "the strip's rows in the Terminal strips table."
 msgstr ""
 
-#: src/how-to/own-parts.md:193
+#: src/how-to/own-parts.md:194
+msgid "A pneumatic part"
+msgstr ""
+
+#: src/how-to/own-parts.md:196
+msgid ""
+"**Fluid ▸ New pneumatic part…** opens What is it? at its Pneumatics cards: "
+"**Valve** (on its own, with its coil), **Valve for a terminal** (its coils "
+"inside it, on a valve terminal), **Valve terminal**, **Cylinder**, **Gripper "
+"or drive**, **Sensor**, **Air preparation**, **Flow or check valve**, "
+"**Fitting**, **Tube** and **Other pneumatic device**. The sheet shows what "
+"that kind needs, read from the part itself: a part drawn as a cylinder is a "
+"cylinder, whichever card it began from."
+msgstr ""
+
+#: src/how-to/own-parts.md:202
+msgid ""
+"**Pneumatics** holds the table **Ports**, a row per port the pieces draw (A "
+"and B of a cylinder, 1 to 5 of a valve), with its thread, the tube its "
+"push-in takes and its flow. A row with nothing but its port is not saved. A "
+"port takes a tube, not a wire: it has no row under Connection points."
+msgstr ""
+
+#: src/how-to/own-parts.md:205
+msgid ""
+"**A valve's coils follow its function.** Choose the valve function under "
+"**What it is** (its row shows its symbol); a bistable valve gets a second "
+"coil, with pins B1 and B2 waiting greyed, and **Solenoids** under Pneumatics "
+"reads 14, 12."
+msgstr ""
+
+#: src/how-to/own-parts.md:208
+msgid ""
+"**A cylinder's piston and stroke are read from its type.** A type written "
+"series-piston-stroke, such as CY-32-100-PPV-A, fills Piston diameter 32 and "
+"Stroke 100, each marked \"Read from its type\". A value you type instead "
+"stays. **Mode of operation** shows greyed what the cylinder piece draws "
+"until you choose one."
+msgstr ""
+
+#: src/how-to/own-parts.md:211
+msgid ""
+"**A valve terminal** has its **Kind** (Bus node or Multipin), its "
+"**Positions**, **Fewest positions** and **Most positions**, and **Solenoids "
+"per position**, which writes the outputs or the plug pins of every position."
+msgstr ""
+
+#: src/how-to/own-parts.md:214
+msgid ""
+"After **Save**, the message offers **Use it now** for a part a page places "
+"by itself: Parts closes and the part hangs on the pointer on the fluid page, "
+"a valve terminal with its Positions field, a tube as the Tube tool's tube. A "
+"valve for a terminal, a sensor and a fitting go where they belong: a "
+"position of a terminal, Add sensors… on a cylinder, a tube's end."
+msgstr ""
+
+#: src/how-to/own-parts.md:219
 msgid "A device that is a box with pins"
 msgstr ""
 
-#: src/how-to/own-parts.md:195
+#: src/how-to/own-parts.md:221
 msgid ""
 "A circuit protector, a power supply, a drive: a device the program has no "
 "symbol for is drawn as a box with its pins on the edges. The part says which "
 "pins it has and where they stand."
 msgstr ""
 
-#: src/how-to/own-parts.md:198
+#: src/how-to/own-parts.md:224
 msgid ""
 "Under **On the schematic**, **Pins** lists the part's pins, each with its "
 "name and the potential it carries. **Add pin** adds one, the cross at a "
@@ -6650,7 +6707,7 @@ msgid ""
 "symbol takes that symbol's connections: the group lists them and says so."
 msgstr ""
 
-#: src/how-to/own-parts.md:202
+#: src/how-to/own-parts.md:228
 msgid ""
 "Choose **Arrange…**. The box opens as the drawing of Parts: drag each pin "
 "along its edge or onto another edge, drag the box's edges to size it, choose "
@@ -6658,7 +6715,7 @@ msgid ""
 "part](../reference/symbol-editor.md#the-box-of-a-part))."
 msgstr ""
 
-#: src/how-to/own-parts.md:205
+#: src/how-to/own-parts.md:231
 msgid ""
 "**Draw ▸ Place ▸ Device from part…** then places the part's box with one "
 "click, laid out as you drew it. On the page the box's edges and pins can "
@@ -6671,18 +6728,18 @@ msgid ""
 "left and right sides are horizontal."
 msgstr ""
 
-#: src/how-to/own-parts.md:211
+#: src/how-to/own-parts.md:237
 msgid ""
 "To change the box of a device already drawn, choose **Arrange its box…** in "
 "its menu. Where boxes of the part are drawn already, Save asks first and "
 "names each box it draws anew, and **Save and change** redraws them."
 msgstr ""
 
-#: src/how-to/own-parts.md:214
+#: src/how-to/own-parts.md:240
 msgid "A part drawn with your own symbol"
 msgstr ""
 
-#: src/how-to/own-parts.md:216
+#: src/how-to/own-parts.md:242
 msgid ""
 "A piece's **Symbol** cell, under **On the schematic ▸ Drawn as**, offers the "
 "symbols of what the piece is; **Draw a new symbol…** draws one for it, its "
@@ -6693,7 +6750,7 @@ msgid ""
 "symbol](../reference/symbol-editor.md))."
 msgstr ""
 
-#: src/how-to/own-parts.md:221
+#: src/how-to/own-parts.md:247
 msgid ""
 "The PLC exchange with PLC software exports the stations of a configuration "
 "project; a switch or a device without a PLC section is not in the exported "
@@ -8896,40 +8953,53 @@ msgid ""
 msgstr ""
 
 #: src/reference/window/command-bar.md:295
-msgid "Generate overview…"
+msgid "New pneumatic part…"
 msgstr ""
 
 #: src/reference/window/command-bar.md:297
+msgid ""
+"Opens Parts on **What is it?** at its Pneumatics cards: a valve, a valve for "
+"a terminal, a valve terminal, a cylinder, a gripper or drive, a sensor, air "
+"preparation, a flow or check valve, a fitting, a tube or another pneumatic "
+"device. The bar shows it as **New part**, under Add sensors. See [A "
+"pneumatic part](../../how-to/own-parts.md#a-pneumatic-part)."
+msgstr ""
+
+#: src/reference/window/command-bar.md:301
+msgid "Generate overview…"
+msgstr ""
+
+#: src/reference/window/command-bar.md:303
 msgid ""
 "Makes the overview page of the selected valve terminal: its positions with "
 "their valves and order codes."
 msgstr ""
 
-#: src/reference/window/command-bar.md:299
+#: src/reference/window/command-bar.md:305
 msgid "Draw the plug on an electrical page…"
 msgstr ""
 
-#: src/reference/window/command-bar.md:301
+#: src/reference/window/command-bar.md:307
 msgid ""
 "Draws the multipin plug of the selected valve terminal on an electrical "
 "page, with a pin for each solenoid."
 msgstr ""
 
-#: src/reference/window/command-bar.md:303
+#: src/reference/window/command-bar.md:309
 msgid "Plug the open ports"
 msgstr ""
 
-#: src/reference/window/command-bar.md:305
+#: src/reference/window/command-bar.md:311
 msgid ""
 "Plugs the open working ports of the selected valves in one step, so that no "
 "port is left open."
 msgstr ""
 
-#: src/reference/window/command-bar.md:307
+#: src/reference/window/command-bar.md:313
 msgid "New medium…"
 msgstr ""
 
-#: src/reference/window/command-bar.md:309
+#: src/reference/window/command-bar.md:315
 msgid ""
 "Defines a medium (compressed air, hydraulic oil) with its colour and "
 "pattern. See [The medium](../../how-to/fluid-workspace.md#the-medium)."
@@ -8939,7 +9009,7 @@ msgstr ""
 msgid "Medium table"
 msgstr ""
 
-#: src/reference/window/command-bar.md:314
+#: src/reference/window/command-bar.md:320
 msgid ""
 "Shows the media of the project and the tube each medium takes. See [Medium "
 "table](panels.md#medium-table)."
@@ -8949,17 +9019,17 @@ msgstr ""
 msgid "Tube table"
 msgstr ""
 
-#: src/reference/window/command-bar.md:318
+#: src/reference/window/command-bar.md:324
 msgid ""
 "Shows the tubes of the project with their medium, size, length and fittings. "
 "See [Tube table](panels.md#tube-table)."
 msgstr ""
 
-#: src/reference/window/command-bar.md:320
+#: src/reference/window/command-bar.md:326
 msgid "Propose fittings…"
 msgstr ""
 
-#: src/reference/window/command-bar.md:322
+#: src/reference/window/command-bar.md:328
 msgid ""
 "Puts a fitting on every open tube end of the marked tubes in the tube table, "
 "or of every tube: the fitting that fits the port's thread and the tube, "
@@ -8971,7 +9041,7 @@ msgstr ""
 msgid "Actuator table"
 msgstr ""
 
-#: src/reference/window/command-bar.md:328
+#: src/reference/window/command-bar.md:334
 msgid ""
 "Shows the cylinders, grippers and drives of the project with their valve, "
 "outputs, sensors, duty, force and air. See [Actuator "
@@ -8983,7 +9053,7 @@ msgstr ""
 msgid "Air consumption"
 msgstr ""
 
-#: src/reference/window/command-bar.md:333
+#: src/reference/window/command-bar.md:339
 msgid ""
 "Shows the air each supply gives: its cylinders, its leakage and its service "
 "units. It is in the arrow of the Actuators button and in the Fluid menu, "
@@ -8994,7 +9064,7 @@ msgstr ""
 msgid "Fluid settings…"
 msgstr ""
 
-#: src/reference/window/command-bar.md:338
+#: src/reference/window/command-bar.md:344
 msgid ""
 "Sets the fluid defaults of the project: the default tube of every line, how "
 "the tubes are numbered, the cut allowance per end, the leakage allowance "

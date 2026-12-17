@@ -21,7 +21,7 @@ const CONTACTS: &[Reader] = &[r(Ft::ContactImage, Printed, key!("part-says-conta
 // A part that is not drawn on a schematic page (an end plate, a bridge, a plug) has its pins for its clamps alone.
 const PINS: &[Reader] = &[r_on(Ft::Placing, Printed, key!("part-says-pins"), Has::Drawn)];
 /// A piece's pins: without them named the piece has no clamps, which the clamp check and the ferrule choice read (a
-/// piece of a pneumatic part, whose ports take tubes, is placed as it is).
+/// piece of ports alone, whose ports take tubes, is placed as it is: doc 07 §5.14.2).
 const PIECE_PINS: &[Reader] = &[
     PINS[0],
     r_on(
@@ -77,7 +77,7 @@ const CLAMP_RANGE: &[Reader] = &[r_on(
     Ft::ClampFit,
     Skipped,
     key!("part-says-clamp-range"),
-    Has::HasPins,
+    Has::Clamps,
 )];
 const CABINET: &[Reader] = &[r(Ft::Cabinet, Skipped, key!("part-says-cabinet"))];
 const DOORS: &[Reader] = &[r(Ft::Surfaces, Assumed, key!("part-says-doors"))];
@@ -142,7 +142,6 @@ const VARIANTS: &[Reader] = &[r(Ft::PartsList, Printed, key!("part-says-variants
 const CONFIGURED: &[Reader] = &[r(Ft::PartsList, Printed, key!("part-says-configured"))];
 
 const NOT_READ: &str = key!("part-stored-not-read");
-const NOT_YET: &str = key!("part-stored-not-yet");
 
 const ENCLOSURE: Has = Has::Kinds(&[PartKind::Enclosure]);
 const PLATE_KIND: Has = Has::Kinds(&[PartKind::MountingPlate]);
@@ -159,6 +158,43 @@ const DEVICE: Has = Has::Kinds(&[PartKind::Device]);
 const BUS_KINDS: Has = Has::Kinds(&[PartKind::Device, PartKind::Accessory]);
 const CONFIGURED_KIND: Has = Has::Kinds(&[PartKind::Configured]);
 const ACCESSORY_KIND: Has = Has::Kinds(&[PartKind::Accessory]);
+
+// What a pneumatic kind shows (doc 07 §5.14, its table "What a kind shows" and §5.14.1's columns).
+use PneuKind as P;
+/// A part with solenoids: its coil.
+const SOLENOID_VALVE: Has = Has::Pneumatic(&[P::Valve, P::TerminalValve]);
+/// A drawn kind with a pneumatic port: the table Ports and its columns Port and Push-in.
+const PORTED: Has = Has::Pneumatic(&[
+    P::Valve,
+    P::TerminalValve,
+    P::ValveTerminal,
+    P::Cylinder,
+    P::Gripper,
+    P::Sensor,
+    P::AirPreparation,
+    P::Flow,
+    P::Other,
+]);
+/// The column Port thread: not a valve for a terminal's, whose ports are the terminal's base.
+const THREADED: Has = Has::Pneumatic(&[
+    P::Valve,
+    P::ValveTerminal,
+    P::Cylinder,
+    P::Gripper,
+    P::Sensor,
+    P::AirPreparation,
+    P::Flow,
+    P::Other,
+]);
+/// The column Standard nominal flow rate: a valve's and an air preparation's.
+const FLOWING: Has = Has::Pneumatic(&[P::Valve, P::TerminalValve, P::AirPreparation]);
+const VALVE_TERMINAL: Has = Has::Pneumatic(&[P::ValveTerminal]);
+const FITTING_KIND: Has = Has::Pneumatic(&[P::Fitting]);
+const CYLINDER: Has = Has::Pneumatic(&[P::Cylinder]);
+const ACTING: Has = Has::Pneumatic(&[P::Cylinder, P::Gripper]);
+/// Shown where held alone (rule 7): a supply plate's galleries, a regulator's outlet, an ejector's vacuum port, which
+/// the starter parts carry.
+const WHERE_HELD: Has = Has::Pneumatic(&[]);
 
 /// Every field of a part, group by group in the sheet's order.
 pub static PART_FIELDS: &[PartField] = &[
@@ -542,7 +578,7 @@ pub static PART_FIELDS: &[PartField] = &[
             Ft::WireEnds,
             Skipped,
             key!("part-says-clamp-type"),
-            Has::HasPins,
+            Has::Clamps,
         )],
     ),
     f(
@@ -573,7 +609,7 @@ pub static PART_FIELDS: &[PartField] = &[
             Ft::ClampFit,
             Skipped,
             key!("part-says-clamp-wires"),
-            Has::HasPins,
+            Has::Clamps,
         )],
     ),
     f(
@@ -590,7 +626,7 @@ pub static PART_FIELDS: &[PartField] = &[
         G::Connections,
         Has::Pinned,
         Column("cp_pattern"),
-        &[r_on(Ft::WireWay, Assumed, key!("part-says-face"), Has::HasPins)],
+        &[r_on(Ft::WireWay, Assumed, key!("part-says-face"), Has::Clamps)],
     ),
     // Enclosure
     size(
@@ -921,12 +957,13 @@ pub static PART_FIELDS: &[PartField] = &[
         GLAND_KIND,
         &[r(Ft::GlandChoice, Assumed, key!("part-says-gland-nut"))],
     ),
-    // Valve
+    // Pneumatics: each field on the kinds that show it (doc 07 §5.14); the coil's power is the technical value Power, one
+    // datum in one place, which the output load check reads, this member only where an older part holds it alone.
     f(
         "sections.fluid.coil.voltage",
         key!("part-field-fluid-coil-voltage"),
         G::Valve,
-        Has::Fluid,
+        SOLENOID_VALVE,
         Field,
         COIL,
     )
@@ -935,7 +972,7 @@ pub static PART_FIELDS: &[PartField] = &[
         "sections.fluid.coil.env",
         key!("part-field-fluid-coil-env"),
         G::Valve,
-        Has::Fluid,
+        SOLENOID_VALVE,
         Field,
         COIL,
     ),
@@ -943,14 +980,14 @@ pub static PART_FIELDS: &[PartField] = &[
         "sections.fluid.coil.power_w",
         key!("part-field-fluid-coil-power"),
         G::Valve,
-        Has::Fluid,
-        NOT_YET,
+        SOLENOID_VALVE,
+        key!("part-stored-coil-power"),
     ),
     f(
         "sections.fluid.ports[].designation",
         key!("part-field-fluid-ports-designation"),
         G::Valve,
-        Has::Fluid,
+        PORTED,
         Column("sections.fluid.ports"),
         FLUID,
     ),
@@ -958,7 +995,7 @@ pub static PART_FIELDS: &[PartField] = &[
         "sections.fluid.ports[].position",
         key!("part-field-fluid-ports-position"),
         G::Valve,
-        Has::Fluid,
+        VALVE_TERMINAL,
         Column("sections.fluid.ports"),
         FLUID,
     ),
@@ -966,7 +1003,7 @@ pub static PART_FIELDS: &[PartField] = &[
         "sections.fluid.ports[].push_in_od",
         key!("part-field-fluid-ports-push-in"),
         G::Valve,
-        Has::Fluid,
+        PORTED,
         Column("sections.fluid.ports"),
         FLUID,
     ),
@@ -974,7 +1011,7 @@ pub static PART_FIELDS: &[PartField] = &[
         "sections.fluid.ports[].qn",
         key!("part-field-fluid-ports-qn"),
         G::Valve,
-        Has::Fluid,
+        FLOWING,
         Column("sections.fluid.ports"),
         AIR_FLOW,
     )
@@ -983,7 +1020,7 @@ pub static PART_FIELDS: &[PartField] = &[
         "sections.fluid.ports[].thread",
         key!("part-field-fluid-ports-thread"),
         G::Valve,
-        Has::Fluid,
+        THREADED,
         Column("sections.fluid.ports"),
         FLUID,
     ),
@@ -991,7 +1028,7 @@ pub static PART_FIELDS: &[PartField] = &[
         "sections.fluid.solenoids[]",
         key!("part-field-fluid-solenoids"),
         G::Valve,
-        Has::Fluid,
+        SOLENOID_VALVE,
         Shown,
         FLUID,
     ),
@@ -999,7 +1036,7 @@ pub static PART_FIELDS: &[PartField] = &[
         "sections.fluid.positions",
         key!("part-field-fluid-positions"),
         G::Valve,
-        Has::Fluid,
+        VALVE_TERMINAL,
         Field,
         POSITIONS,
     ),
@@ -1007,7 +1044,7 @@ pub static PART_FIELDS: &[PartField] = &[
         "sections.fluid.position_range.min",
         key!("part-field-fluid-range-min"),
         G::Valve,
-        Has::Fluid,
+        VALVE_TERMINAL,
         Field,
         RANGE,
     ),
@@ -1015,7 +1052,7 @@ pub static PART_FIELDS: &[PartField] = &[
         "sections.fluid.position_range.max",
         key!("part-field-fluid-range-max"),
         G::Valve,
-        Has::Fluid,
+        VALVE_TERMINAL,
         Field,
         RANGE,
     ),
@@ -1023,7 +1060,7 @@ pub static PART_FIELDS: &[PartField] = &[
         "sections.fluid.pins[].pin",
         key!("part-field-fluid-pins-pin"),
         G::Valve,
-        Has::Fluid,
+        VALVE_TERMINAL,
         Shown,
         FLUID,
     ),
@@ -1031,7 +1068,7 @@ pub static PART_FIELDS: &[PartField] = &[
         "sections.fluid.pins[].solenoid",
         key!("part-field-fluid-pins-solenoid"),
         G::Valve,
-        Has::Fluid,
+        VALVE_TERMINAL,
         Shown,
         FLUID,
     ),
@@ -1039,7 +1076,7 @@ pub static PART_FIELDS: &[PartField] = &[
         "sections.fluid.galleries[].gallery",
         key!("part-field-fluid-galleries-gallery"),
         G::Valve,
-        Has::Fluid,
+        WHERE_HELD,
         Shown,
         FLUID,
     ),
@@ -1047,7 +1084,7 @@ pub static PART_FIELDS: &[PartField] = &[
         "sections.fluid.galleries[].separates",
         key!("part-field-fluid-galleries-separates"),
         G::Valve,
-        Has::Fluid,
+        WHERE_HELD,
         Shown,
         FLUID,
     ),
@@ -1055,7 +1092,7 @@ pub static PART_FIELDS: &[PartField] = &[
         "sections.fluid.galleries[].tap",
         key!("part-field-fluid-galleries-tap"),
         G::Valve,
-        Has::Fluid,
+        WHERE_HELD,
         Shown,
         FLUID,
     ),
@@ -1063,7 +1100,7 @@ pub static PART_FIELDS: &[PartField] = &[
         "sections.fluid.transform.regulator.outlet",
         key!("part-field-fluid-transform-outlet"),
         G::Valve,
-        Has::Fluid,
+        WHERE_HELD,
         Shown,
         FLUID,
     ),
@@ -1071,7 +1108,7 @@ pub static PART_FIELDS: &[PartField] = &[
         "sections.fluid.transform.regulator.p_set",
         key!("part-field-fluid-transform-pressure"),
         G::Valve,
-        Has::Fluid,
+        WHERE_HELD,
         Shown,
         FLUID,
     )
@@ -1080,7 +1117,7 @@ pub static PART_FIELDS: &[PartField] = &[
         "sections.fluid.transform.ejector.vacuum",
         key!("part-field-fluid-transform-vacuum"),
         G::Valve,
-        Has::Fluid,
+        WHERE_HELD,
         Shown,
         FLUID,
     ),
@@ -1088,7 +1125,7 @@ pub static PART_FIELDS: &[PartField] = &[
         "sections.fluid.fitting.port_thread",
         key!("part-field-fluid-fitting-thread"),
         G::Valve,
-        Has::Fitting,
+        FITTING_KIND,
         Field,
         FITTING,
     ),
@@ -1096,14 +1133,14 @@ pub static PART_FIELDS: &[PartField] = &[
         "sections.fluid.fitting.tube_od",
         key!("part-field-fluid-fitting-tube"),
         G::Valve,
-        Has::Fitting,
+        FITTING_KIND,
         FITTING,
     ),
     f(
         "sections.fluid.fitting.form",
         key!("part-field-fluid-fitting-form"),
         G::Valve,
-        Has::Fitting,
+        FITTING_KIND,
         Field,
         FITTING_FORM,
     ),
@@ -1112,7 +1149,7 @@ pub static PART_FIELDS: &[PartField] = &[
         "sections.fluid.cylinder.piston",
         key!("part-field-fluid-cylinder-piston"),
         G::Cylinder,
-        Has::FluidDrawn,
+        CYLINDER,
         AIR_SIZE,
     ),
     // A rodless cylinder's rod is 0, so the rod is no size above zero.
@@ -1120,7 +1157,7 @@ pub static PART_FIELDS: &[PartField] = &[
         "sections.fluid.cylinder.rod",
         key!("part-field-fluid-cylinder-rod"),
         G::Cylinder,
-        Has::FluidDrawn,
+        CYLINDER,
         Field,
         AIR_ROD,
     ),
@@ -1128,14 +1165,14 @@ pub static PART_FIELDS: &[PartField] = &[
         "sections.fluid.cylinder.stroke",
         key!("part-field-fluid-cylinder-stroke"),
         G::Cylinder,
-        Has::FluidDrawn,
+        CYLINDER,
         AIR_SIZE,
     ),
     f(
         "sections.fluid.cylinder.acting",
         key!("part-field-fluid-cylinder-acting"),
         G::Cylinder,
-        Has::FluidDrawn,
+        ACTING,
         Field,
         FLUID,
     ),
@@ -1647,7 +1684,7 @@ pub static PART_FIELDS: &[PartField] = &[
         "tech_data.rated_current",
         key!("part-field-tech-rated-current"),
         G::Technical,
-        DEVICE,
+        Has::Electric,
         Field,
         &[r(Ft::WireSizing, Printed, key!("part-says-rated-current"))],
     )
@@ -1656,7 +1693,7 @@ pub static PART_FIELDS: &[PartField] = &[
         "tech_data.i_load",
         key!("part-field-tech-load-current"),
         G::Technical,
-        DEVICE,
+        Has::Electric,
         Field,
         LOAD,
     )
@@ -1665,7 +1702,7 @@ pub static PART_FIELDS: &[PartField] = &[
         "tech_data.power",
         key!("part-field-tech-power"),
         G::Technical,
-        DEVICE,
+        Has::Electric,
         Field,
         LOAD,
     )
@@ -1674,7 +1711,7 @@ pub static PART_FIELDS: &[PartField] = &[
         "tech_data.voltage",
         key!("part-field-tech-voltage"),
         G::Technical,
-        DEVICE,
+        Has::Electric,
         Field,
         LOAD,
     )

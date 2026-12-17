@@ -286,6 +286,13 @@ const JUST_OPENED: &str = "choice-just-opened";
 /// the keys with its field, whose Arrow Down goes to the first row.
 pub(crate) fn choice_row(ui: &mut Ui, selected: bool, text: impl Into<egui::WidgetText>) -> Response {
     let r = ui.selectable_label(selected, text);
+    take_keys_when_opened(ui, selected, &r);
+    r
+}
+
+/// The row `r` of a choice list's list, marked when `selected`, takes the keys and is scrolled to when the list has just
+/// opened and it is the value's ([`choice_row`]); for a row drawn otherwise (a row with a picture).
+pub(crate) fn take_keys_when_opened(ui: &Ui, selected: bool, r: &Response) {
     if selected
         && ui
             .ctx()
@@ -295,7 +302,6 @@ pub(crate) fn choice_row(ui: &mut Ui, selected: bool, text: impl Into<egui::Widg
         r.request_focus();
         r.scroll_to_me(Some(egui::Align::Center));
     }
-    r
 }
 
 /// Paints doc 16a §6.13's `chevron-down` (16 px, `color.text.secondary`) as a combo box's icon, in place of egui's

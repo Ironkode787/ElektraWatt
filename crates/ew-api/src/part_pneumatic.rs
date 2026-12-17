@@ -1,0 +1,248 @@
+// SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! What the sheet reads for a pneumatic part (doc 07 §5.14): a cylinder's piston and stroke from its type (§5.14.3, the
+//! one rule of [`ew_schema::CylinderData::sizes_of_type`]) with the marks that show the reading, its mode of operation
+//! from its piece while none is typed (rule 5), and the rows the table Ports begins with (§5.14.1 rule 1).
+
+use ew_derive::part_fields::{PneuKind, is_fluid, pneumatic_kind};
+use ew_schema::{CylinderData, Part};
+
+use crate::Session;
+use crate::part_editor::PartSheet;
+use crate::part_pieces::PieceRow;
+
+/// A cylinder's piston diameter, which its type gives.
+pub const PISTON: &str = "sections.fluid.cylinder.piston";
+/// A cylinder's stroke, which its type gives.
+pub const STROKE: &str = "sections.fluid.cylinder.stroke";
+/// A cylinder's mode of operation, which its piece draws while none is typed.
+pub const ACTING: &str = "sections.fluid.cylinder.acting";
+/// The table Ports.
+pub const PORTS: &str = "sections.fluid.ports";
+
+/// Nanometres in a millimetre.
+const MM: i128 = 1_000_000;
+
+/// What a type reads at a size: the piston at [`PISTON`], the stroke at [`STROKE`].
+fn at(path: &str, sizes: (u32, u32)) -> Option<u32> {
+    match path {
+        PISTON => Some(sizes.0),
+        STROKE => Some(sizes.1),
+        _ => None,
+    }
+}
+
+impl PartSheet {
+    /// The text a cylinder's type is read from (§5.14.3 rule 1): its Type, else its part number.
+    pub(crate) fn type_text(&self) -> &str {
+        let t = self.text("type_designation").trim();
+        if t.is_empty() {
+            self.text("part_number").trim()
+        } else {
+            t
+        }
+    }
+
+    /// The pneumatic kind of the part as the sheet last read it (doc 07 §5.14 rule 3), of the kind its Kind field says.
+    pub fn pneumatic_kind(&self) -> Option<PneuKind> {
+        pneumatic_kind(&self.of_kind(), &self.fndefs)
+    }
+
+    /// The type a cylinder is read from and what it reads (§5.14.3): `None` for a part of another kind (rule 3) or
+    /// without a type; the reading `None` for a type that reads nothing.
+    pub fn type_reading(&self) -> Option<(String, Option<(u32, u32)>)> {
+        let text = self.type_text();
+        (self.pneumatic_kind() == Some(PneuKind::Cylinder) && !text.is_empty())
+            .then(|| (text.to_owned(), CylinderData::sizes_of_type(text)))
+    }
+
+    /// The mark of a cylinder's piston or stroke at `path` (§5.14.3 rule 6): "Read from its type …" where the size is
+    /// what the type reads, "Its type … reads 32 mm." where it is another; where the type reads nothing and the size is
+    /// empty, the sentence that says how a type is read. `None` elsewhere.
+    pub fn type_says(&self, path: &str) -> Option<crate::Text> {
+        let (text, reading) = self.type_reading()?;
+        let size = crate::output::parse_mm(self.row_text(path)?);
+        match reading {
+            Some(sizes) => {
+                let read = at(path, sizes)?;
+                match size {
+                    None => None,
+                    Some(s) if s == i128::from(read) * MM => Some(text!("part-type-read", text)),
+                    Some(_) => Some(text!("part-type-reads", text, format!("{read} mm"))),
+                }
+            }
+            None => {
+                (matches!(path, PISTON | STROKE) && size.is_none()).then(|| text!("part-type-reads-nothing"))
+            }
+        }
+    }
+
+    /// What Solenoids shows under Pneumatics, not typed (doc 07 §5.14 rule 4): the solenoids the valve's pieces give,
+    /// else those the part holds, joined (`14, 12`); `None` for a part of a kind with no solenoids that holds none, and
+    /// empty for a valve worked by a lever, a push button or a pilot.
+    pub fn solenoids_shown(&self) -> Option<String> {
+        let held = || {
+            (self.original.sections.fluid.iter())
+                .flat_map(|f| f.solenoids.iter().map(|s| s.as_str().to_owned()))
+                .collect::<Vec<_>>()
+        };
+        let solenoids = match self.solenoids_drawn() {
+            Some(drawn) => drawn,
+            None => held(),
+        };
+        let valve = matches!(
+            self.pneumatic_kind(),
+            Some(PneuKind::Valve | PneuKind::TerminalValve)
+        );
+        (valve || !solenoids.is_empty()).then(|| solenoids.join(", "))
+    }
+
+    /// The mode of operation a cylinder's piece draws (doc 07 §5.14 rule 5), as the file spells it, while none is typed:
+    /// `double` for a piece with ports A and B, `single` for one with port A alone; `None` where one is typed, or the
+    /// part is no cylinder, gripper or drive.
+    pub fn acting_drawn(&self) -> Option<&'static str> {
+        if !matches!(
+            self.pneumatic_kind(),
+            Some(PneuKind::Cylinder | PneuKind::Gripper)
+        ) || !self.row_text(ACTING).is_none_or(|t| t.trim().is_empty())
+        {
+            return None;
+        }
+        ew_derive::part_fields::acting_drawn(&self.of_kind(), &self.fndefs).map(|a| match a {
+            ew_schema::CylinderActing::Single => "single",
+            _ => "double",
+        })
+    }
+
+    /// The table Ports begins as the ports the pieces draw (§5.14.1 rule 1), each named in its Port cell, in their
+    /// function definitions' order: a valve for a terminal's working ports 2 and 4 alone (1, 3 and 5 are the
+    /// terminal's), a valve terminal's 2 and 4 with no position. A drawn port without a row gets one after the row of
+    /// the drawn port before it; a row added so that holds nothing but its port goes when no piece draws that port any
+    /// more; a row he gave stays. Save writes no row of its port alone.
+    pub(crate) fn ports_follow(&mut self) {
+        let pieces: &[PieceRow] = if self.drawn_as_pieces() { &self.pieces } else { &[] };
+        let inside = pieces
+            .iter()
+            .any(|p| p.what == ew_schema::starter::FN_VALVE_SOLENOID);
+        let mut drawn: Vec<String> = Vec::new();
+        if pieces.is_empty() && !self.terminal.kind.is_empty() {
+            drawn = vec!["2".to_owned(), "4".to_owned()];
+        }
+        for p in pieces {
+            for name in fluid_ports(p) {
+                if (!inside || matches!(name.as_str(), "2" | "4")) && !drawn.contains(&name) {
+                    drawn.push(name);
+                }
+            }
+        }
+        let Some(t) = self.tables.iter_mut().find(|t| t.path == PORTS) else {
+            return;
+        };
+        let Some(c) = t.columns.iter().position(|(m, _)| *m == "designation") else {
+            return;
+        };
+        let bare = |row: &[String]| row.iter().enumerate().all(|(k, x)| k == c || x.trim().is_empty());
+        let before = std::mem::replace(&mut self.ports_drawn, drawn.clone());
+        let mut k = 0;
+        while k < t.rows.len() {
+            let gone = t.origin.get(k).copied().flatten().is_none()
+                && bare(&t.rows[k])
+                && before.contains(&t.rows[k][c])
+                && !drawn.contains(&t.rows[k][c]);
+            if gone {
+                t.rows.remove(k);
+                t.origin.remove(k);
+            } else {
+                k += 1;
+            }
+        }
+        let mut at = 0;
+        for name in drawn {
+            match t.rows.iter().position(|r| r[c].trim() == name) {
+                Some(k) => at = k + 1,
+                None => {
+                    let mut row = vec![String::new(); t.columns.len()];
+                    row[c] = name;
+                    t.rows.insert(at, row);
+                    t.origin.insert(at, None);
+                    at += 1;
+                }
+            }
+        }
+    }
+}
+
+/// The ports piece `p` draws: its starter function's points of a fluid discipline, by their designations.
+fn fluid_ports(p: &PieceRow) -> Vec<String> {
+    crate::output::starter_fndef_by_key(&p.what)
+        .map(|d| {
+            (d.item.cps.iter())
+                .filter(|c| is_fluid(&c.discipline))
+                .map(|c| c.designation.as_str().to_owned())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+impl Session {
+    /// The sheet Choose part…'s New part… opens for the device of function `function` (doc 07 §5.14 rule 11): where a
+    /// pneumatic card is for its function's category (rule 2), that card's sheet, with the function as its first piece
+    /// and the symbol that draws the device as that piece's symbol, so the part draws the device as it is drawn; a valve
+    /// at a terminal's position takes the card Valve for a terminal. `None` for a device of another function, for
+    /// which What is it? is asked.
+    pub fn new_part_for_function(
+        &self,
+        function: ew_ids::Uuid,
+    ) -> Option<Result<PartSheet, crate::PartDraftError>> {
+        let q = self.query();
+        let f = q.functions().get(ew_ids::Id::from_uuid(function))?;
+        let def = q.fndefs().get(f.def)?;
+        let category = &def.item.category;
+        let mut kind = PneuKind::of_function(category.0.as_str(), category.1.as_str())?;
+        let device = f.device.and_then(|d| q.devices().get(d));
+        if kind == PneuKind::Valve && device.is_some_and(|d| d.parent.is_some() && d.position.is_some()) {
+            kind = PneuKind::TerminalValve;
+        }
+        let start = crate::parts::STARTS.iter().find(|s| s.kind == Some(kind))?;
+        let mut sheet = match self.start_sheet(start) {
+            Ok(sheet) => sheet,
+            Err(e) => return Some(Err(e)),
+        };
+        // A function of the starter's alone is a piece; another keeps the card's first piece.
+        if let Some(key) = crate::output::starter_fndef_key(def.item_id.as_uuid()) {
+            let _ = self.set_draft_field(&mut sheet, "pieces[0].what", key);
+            let symbol = (q.idx().reps_of_function(f.id))
+                .find_map(|r| q.reps().get(r).and_then(|r| q.symbols().get(r.symbol)))
+                .map(|s| crate::part_pieces::library_address(s));
+            if let Some(address) = symbol {
+                let _ = self.set_draft_field(&mut sheet, "pieces[0].symbol", &address);
+            }
+        }
+        sheet.messages.clear();
+        Some(Ok(sheet))
+    }
+
+    /// A cylinder's piston and stroke read from its type (§5.14.3 rules 4 and 5), after the Type or the part number
+    /// changed or the part's piece did: on a cylinder alone, each size where it is empty or holds what the type read
+    /// before ([`PartSheet::type_read`]), so a size typed otherwise stays. A type that reads nothing changes nothing.
+    pub(crate) fn read_type(&self, draft: &mut PartSheet) {
+        let Some(sizes) = CylinderData::sizes_of_type(draft.type_text()) else {
+            return;
+        };
+        let before = draft.type_read.replace(sizes);
+        let part: Part = self.sheet_part(draft);
+        if pneumatic_kind(&part, &self.part_fndefs(&self.query(), &part)) != Some(PneuKind::Cylinder) {
+            return;
+        }
+        for path in [PISTON, STROKE] {
+            let held = draft.row_text(path).and_then(crate::output::parse_mm);
+            let was = before.and_then(|b| at(path, b)).map(|v| i128::from(v) * MM);
+            if held.is_none() || held == was {
+                let read = at(path, sizes).map(|v| v.to_string()).unwrap_or_default();
+                // A size of the usual form reads; a message would stay at its field.
+                let _ = self.set_row_text(draft, path, &read);
+            }
+        }
+    }
+}

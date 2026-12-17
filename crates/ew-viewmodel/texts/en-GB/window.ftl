@@ -239,6 +239,7 @@ bar-instrument-list = Instrument list
 bar-bus-page = New bus page
 bar-fluid-page = Fluid page
 bar-fluid-symbol = Fluid symbol
+bar-fluid-part-new = New part
 bar-guide = Guide
 commandbar-workspaces = Workspace
 status-panel-front = The { $p0 } panel was open already: it is in front now.

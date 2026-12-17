@@ -126,13 +126,19 @@ impl OpenSheet {
     /// word than its name, that word: every piece kind, narrowed by what is typed at the list's top for that piece
     /// (case aside) to those whose name holds it in either language, whose function is for what the text names (its
     /// category or its kind of contact, as the part dialog reads what a part is for), or whose starter symbol has a
-    /// keyword that starts with it.
+    /// keyword that starts with it. On a pneumatic part the pieces its card is for come first (doc 07 §5.14 rule 2),
+    /// the card of the part's kind, else of the start it began from.
     pub fn piece_choices(&self, piece: usize) -> Vec<PieceChoice> {
         let typed = (self.piece_filter.as_ref())
             .filter(|(p, _)| *p == piece)
             .map(|(_, t)| t.as_str())
             .unwrap_or_default();
-        crate::shell::what_picker::filter_choices(typed, false)
+        let mut choices = crate::shell::what_picker::filter_choices(typed, false);
+        let card = (self.sheet.pneumatic_kind()).or_else(|| self.sheet.start.and_then(|s| s.kind));
+        if let Some(kind) = card {
+            choices.sort_by_key(|c| !ew_api::part_pieces::piece_is_for(&c.key, kind));
+        }
+        choices
     }
 
     /// Whether the person may change the part's fields: his own, or new, in a project he can write.
@@ -168,13 +174,40 @@ impl OpenSheet {
     }
 
     /// What the field at `path` says (doc 07 §5.4, §5.7): why its text cannot be read, else what follows while it is
-    /// empty, of every feature that reads it (the mark in the field, its sentences in the bubble).
+    /// empty, of every feature that reads it (the mark in the field, its sentences in the bubble); at a cylinder's
+    /// piston and stroke also what its type reads (doc 07 §5.14.3 rule 6): a note where nothing else is said, else
+    /// added to what is.
     pub fn field_says(&self, path: &str) -> Option<Says> {
         if let Some(says) = Says::refused(&self.sheet, path) {
             return Some(says);
         }
         let declared = declared_path(path);
-        says_of(&self.lacks, |f| f.path == declared, false)
+        let says = says_of(&self.lacks, |f| f.path == declared, false);
+        let Some(read) = self.sheet.type_says(path).map(|t| strings::render(&t)) else {
+            return says;
+        };
+        Some(match says {
+            Some(mut says) => {
+                says.whole = format!("{} {read}", says.whole);
+                says
+            }
+            None => Says {
+                kind: SaysKind::Note,
+                line: read.clone(),
+                whole: read,
+            },
+        })
+    }
+
+    /// What Ready for's row `ready` says besides its lacks: where it lacks a cylinder's piston or stroke and the type
+    /// reads nothing, how a type is read (doc 07 §5.14.3 rule 6).
+    pub fn ready_note(&self, ready: &ew_api::part_fields::Ready) -> Option<String> {
+        let ew_api::part_fields::Readiness::Lacks(lacks) = &ready.state else {
+            return None;
+        };
+        (lacks.iter().flat_map(|l| l.fields.iter()))
+            .find_map(|f| self.sheet.type_says(f.path))
+            .map(|t| strings::render(&t))
     }
 
     /// What the table at `table` (`cp_pattern`) says on its one line: why the text of a cell cannot be read, else what
@@ -195,14 +228,45 @@ impl OpenSheet {
         PART_FIELDS.iter().any(|f| {
             f.group == group
                 && matches!(f.entry, Entry::Form(form) if form != Form::Maker)
-                && f.has.holds(part)
+                && f.has.holds(part, &self.sheet.fndefs)
         })
     }
 
     /// What the form of group `group` (its pieces, its levels, its box's pins, its cores, its ports, its channels)
     /// says on the one line at its foot: what follows while a member that no field or table of the sheet shows is
-    /// empty, the members named first.
+    /// empty, the members named first. Under On the schematic the coil pieces that went with a valve function come
+    /// first (doc 07 §5.14 rule 4), what else it says after them in the whole.
     pub fn form_says(&self, group: Group) -> Option<Says> {
+        let says = self.lacks_of_form(group);
+        let gone: Vec<String> = (self.sheet.coils_gone.iter())
+            .filter(|_| group == Group::Schematic)
+            .map(|(solenoid, pins)| {
+                strings::format(
+                    key!("parts-pieces-coil-gone"),
+                    &[solenoid, &strings::and_list(pins)],
+                )
+            })
+            .collect();
+        if gone.is_empty() {
+            return says;
+        }
+        let line = gone.join(" ");
+        Some(match says {
+            Some(s) => Says {
+                kind: s.kind,
+                whole: format!("{line} {}", s.whole),
+                line,
+            },
+            None => Says {
+                kind: SaysKind::Note,
+                whole: line.clone(),
+                line,
+            },
+        })
+    }
+
+    /// What the lacks say on the line of the form of group `group` ([`OpenSheet::form_says`]).
+    fn lacks_of_form(&self, group: Group) -> Option<Says> {
         let in_table = |p: &str| {
             self.sheet
                 .tables
@@ -376,6 +440,10 @@ pub struct PartsPlace {
     pub sheet: Option<OpenSheet>,
     /// What New part… asks while no sheet is open.
     pub asking: Option<Asking>,
+    /// The group of What is it? the question was opened at (`parts.new {group}`; New pneumatic part…'s Pneumatics,
+    /// doc 07 §5.14 rule 1), with the number of that asking among the place's: the window brings it into view once for
+    /// each.
+    pub asked_at: (Option<ew_api::parts::StartGroup>, u64),
     /// The sheets waiting under a part made in passing (doc 07 §5.5: a cabinet's mounting plate made from its field),
     /// each with the field that takes the new part: Save returns to it with the part chosen, Back without it.
     pub under: Vec<(OpenSheet, String)>,
@@ -504,15 +572,14 @@ fn narrowness(has: ew_api::part_fields::Has) -> u8 {
     match has {
         H::Kinds(_)
         | H::Fluid
-        | H::FluidDrawn
-        | H::Fitting
+        | H::Pneumatic(_)
         | H::Solenoids
         | H::Plc
         | H::Cylinder
         | H::DoubleActing => 0,
         H::Cutout | H::Behind => 1,
         H::Placed | H::Mounted => 2,
-        H::Wired | H::Drawn | H::Pinned | H::HasPins | H::Brings => 3,
+        H::Wired | H::Drawn | H::Pinned | H::Clamps | H::Electric | H::Brings => 3,
         H::Every => 4,
     }
 }

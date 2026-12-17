@@ -138,7 +138,7 @@ fn shared_size(word: &str, part: &Part) -> Option<String> {
         .iter()
         .filter(|f| f.entry == Entry::Field && f.path.contains('.') && !f.path.contains('['))
         .filter(|f| f.path.rsplit('.').next() == Some(word))
-        .find(|f| f.has.holds(part))
+        .find(|f| f.has.holds(part, &ew_derive::part_fields::Pieces::default()))
         .map(|f| f.path.to_owned())
 }
 
@@ -250,7 +250,7 @@ impl SetRow {
     /// Whether the part lacks a datum a feature cannot do without (a warning, not a default's note).
     pub fn lacks(&self) -> bool {
         self.part.as_ref().is_some_and(|p| {
-            ew_derive::part_fields::lacks(p)
+            ew_derive::part_fields::lacks(p, &ew_derive::part_fields::Pieces::default())
                 .iter()
                 .any(ew_derive::part_fields::Lack::is_warning)
         })
@@ -616,7 +616,9 @@ impl Session {
                 },
                 Member::Field(f) => {
                     // A field the row's kind has not is no value of its part.
-                    if ew_derive::part_fields::field(f).is_some_and(|d| !d.has.holds(&shape)) {
+                    if ew_derive::part_fields::field(f)
+                        .is_some_and(|d| !d.has.holds(&shape, &ew_derive::part_fields::Pieces::default()))
+                    {
                         left_out.push(no_field(m, text));
                         continue;
                     }
@@ -812,7 +814,7 @@ impl Session {
     /// chosen that has a value, by its path, in the declaration's order, but the maker, the number, the description and
     /// the kind, which the row names already.
     pub fn set_row_texts(&self, part: &Part) -> Vec<(&'static str, String)> {
-        use ew_derive::part_fields::{Entry, PART_FIELDS};
+        use ew_derive::part_fields::Entry;
         let nil = Uuid::nil();
         let copy = LibCopy {
             id: ew_ids::Id::from_uuid(nil),
@@ -824,9 +826,9 @@ impl Session {
             item: part.clone(),
         };
         let sheet = self.draft_of(&self.query(), copy, nil);
-        PART_FIELDS
-            .iter()
-            .filter(|f| f.entry == Entry::Field && !f.path.contains('[') && f.has.holds(part))
+        ew_derive::part_fields::fields_shown(part, &sheet.fndefs, part)
+            .into_iter()
+            .filter(|f| f.entry == Entry::Field && !f.path.contains('['))
             .filter(|f| !matches!(f.path, "manufacturer" | "part_number" | "description" | "kind"))
             .filter_map(|f| {
                 let field = match f.path.strip_prefix("tech_data.") {

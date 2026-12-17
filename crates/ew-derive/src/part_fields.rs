@@ -17,9 +17,11 @@ use serde_json::Value;
 
 mod declared;
 mod member;
+mod pneumatic;
 
 pub use declared::PART_FIELDS;
 pub use member::{cable_word, member_text, report_member_text};
+pub use pneumatic::{Pieces, PneuKind, acting_drawn, is_fluid, pneumatic_kind, solenoids_of};
 
 /// The group of a part's sheet a field stands in, in the sheet's order (doc 07 §5.4): Connections follows On the
 /// schematic, where the pins it lists are named; the kinds' own groups stand between In the cabinet and Technical data.
@@ -157,23 +159,25 @@ pub enum Has {
     Brings,
     /// A part whose devices have pins: a device, a terminal, a busbar, an accessory, a configured product.
     Pinned,
-    /// A part that has pins now.
-    HasPins,
+    /// A part with a clamp now: a pin that is no port (doc 07 §5.14.2), which a wire lands on. A reader of the pins'
+    /// clamps on it reads those pins alone.
+    Clamps,
     /// A part that is drawn on a schematic page: a device, a terminal, a configured product.
     Drawn,
-    /// A part drawn with pieces whose wires land on clamps: drawn, with a piece, and no pneumatic section (whose ports
-    /// take tubes).
+    /// A part drawn with pieces whose wires land on clamps: drawn, with a piece whose pins take wires (not a piece of
+    /// ports alone, whose ports take tubes, §5.14.2). A reader of the pieces' pins on it reads those pieces alone.
     Wired,
     /// A part with a pneumatic section (a valve, a valve terminal, a regulator).
     Fluid,
-    /// A drawn part with a pneumatic section (a cylinder, a valve, a service unit): not a tube or a fitting, which a
-    /// line or its end takes.
-    FluidDrawn,
+    /// A pneumatic part of one of these kinds (doc 07 §5.14 rule 3); a sensor only where a piece has a pneumatic port (a
+    /// pressure switch), as the table Ports asks of it. A field of such a part is also shown where the part holds a
+    /// value in it (rule 7).
+    Pneumatic(&'static [PneuKind]),
     /// A part with solenoids in its pneumatic section: a solenoid valve.
     Solenoids,
-    /// A fitting, which a tube's end takes in a port (doc 11 §2.4 rule 8): an accessory with a pneumatic section, or a
-    /// part that holds a fitting's data.
-    Fitting,
+    /// A device, whose electrical values a feature reads: a pneumatic one only where a piece has an electrical point (a
+    /// valve's coil, a sensor; doc 07 §5.14 rule 8).
+    Electric,
     /// A part with a PLC section: a module or a station.
     Plc,
     /// A part that holds cylinder data: a cylinder, a gripper, a rotary drive (doc 11 §2.6).
@@ -183,8 +187,8 @@ pub enum Has {
 }
 
 impl Has {
-    /// Whether part `p` has it.
-    pub fn holds(self, p: &Part) -> bool {
+    /// Whether part `p`, of the pieces `pieces`, has it.
+    pub fn holds(self, p: &Part, pieces: &Pieces) -> bool {
         use PartKind as K;
         match self {
             Has::Every => true,
@@ -202,13 +206,13 @@ impl Has {
                     | K::Gland
             ),
             // An accessory (a plug, a bridge, an end plate) is placed with what it goes with, never on its own.
-            Has::Placed => Has::Mounted.holds(p) && !matches!(p.kind, K::Duct | K::Accessory),
+            Has::Placed => Has::Mounted.holds(p, pieces) && !matches!(p.kind, K::Duct | K::Accessory),
             Has::Cutout => matches!(
                 p.mech.as_ref().and_then(|m| m.mount_kind.as_ref()),
                 Some(MountKind::DoorCutout | MountKind::Screw)
             ),
             Has::Behind => {
-                Has::Placed.holds(p)
+                Has::Placed.holds(p, pieces)
                     && !matches!(
                         p.mech.as_ref().and_then(|m| m.mount_kind.as_ref()),
                         Some(MountKind::DoorCutout)
@@ -219,17 +223,18 @@ impl Has {
                 p.kind,
                 K::Device | K::Terminal | K::Busbar | K::Accessory | K::Configured
             ),
-            Has::HasPins => !p.cp_pattern.is_empty(),
+            Has::Clamps => p.cp_pattern.iter().any(|c| !pieces.is_port(p, c.idx)),
             Has::Drawn => matches!(p.kind, K::Device | K::Terminal | K::Configured),
             Has::Wired => {
-                Has::Drawn.holds(p) && !p.function_template.is_empty() && p.sections.fluid.is_none()
+                Has::Drawn.holds(p, pieces)
+                    && (0..p.function_template.len()).any(|k| pieces.wired_piece(p, k))
             }
             Has::Fluid => p.sections.fluid.is_some(),
-            Has::FluidDrawn => Has::Drawn.holds(p) && Has::Fluid.holds(p),
+            Has::Pneumatic(kinds) => pneumatic_kind(p, pieces)
+                .is_some_and(|k| kinds.contains(&k) && (k != PneuKind::Sensor || pieces.has_port(p))),
             Has::Solenoids => p.sections.fluid.as_ref().is_some_and(|f| !f.solenoids.is_empty()),
-            Has::Fitting => {
-                p.sections.fluid.as_ref().is_some_and(|f| f.fitting.is_some())
-                    || (p.kind == K::Accessory && Has::Fluid.holds(p))
+            Has::Electric => {
+                p.kind == K::Device && (pneumatic_kind(p, pieces).is_none() || pieces.has_electrical(p))
             }
             Has::Plc => p.sections.plc.is_some(),
             Has::Cylinder => p.sections.fluid.as_ref().is_some_and(|f| f.cylinder.is_some()),
@@ -240,6 +245,19 @@ impl Has {
                 .and_then(|f| f.cylinder.as_ref())
                 .is_some_and(|c| c.acting != Some(ew_schema::CylinderActing::Single)),
         }
+    }
+}
+
+/// Whether a part of pneumatic kind `kind` leaves the fields of `group` out (doc 07 §5.14 rule 8): In the cabinet for
+/// the kinds no layout places (they sit on the machine or in its lines); On the schematic for a fitting and a tube,
+/// which are never drawn; Connection points where no pin is a clamp (§5.14.2).
+fn leaves_out(kind: PneuKind, group: Group, p: &Part, pieces: &Pieces) -> bool {
+    use PneuKind as K;
+    match group {
+        Group::Cabinet => matches!(kind, K::Cylinder | K::Gripper | K::Sensor | K::Flow | K::Fitting),
+        Group::Schematic => matches!(kind, K::Fitting | K::Tube),
+        Group::Connections => !pieces.has_clamp(p),
+        _ => false,
     }
 }
 
@@ -680,32 +698,50 @@ pub fn field(path: &str) -> Option<&'static PartField> {
     PART_FIELDS.iter().find(|f| f.path == declared)
 }
 
-/// The fields part `p` has, in the sheet's order: group by group, each group's in the declaration's order.
-pub fn fields_of(p: &Part) -> Vec<&'static PartField> {
-    let mut out: Vec<&'static PartField> = PART_FIELDS.iter().filter(|f| f.has.holds(p)).collect();
+/// The fields part `p`, of the pieces `pieces`, has, in the sheet's order: group by group, each group's in the
+/// declaration's order.
+pub fn fields_of(p: &Part, pieces: &Pieces) -> Vec<&'static PartField> {
+    fields_shown(p, pieces, p)
+}
+
+/// [`fields_of`] as a sheet shows them while the part is open (doc 07 §5.14 rule 7): a field a pneumatic part's kind does
+/// not show, or a group it leaves out (rule 8), is shown where `p` or `opened` (the part as its sheet opened it) holds a
+/// value in it, so nothing held is hidden and a value emptied keeps its field while the part is open.
+pub fn fields_shown(p: &Part, pieces: &Pieces, opened: &Part) -> Vec<&'static PartField> {
+    let kind = pneumatic_kind(p, pieces);
+    let jsons = [p, opened].map(|x| serde_json::to_value(x).unwrap_or(Value::Null));
+    let held = |f: &PartField| jsons.iter().any(|j| held_in(j, f.path));
+    let mut out: Vec<&'static PartField> = PART_FIELDS
+        .iter()
+        .filter(|f| {
+            let shown = f.has.holds(p, pieces) && !kind.is_some_and(|k| leaves_out(k, f.group, p, pieces));
+            shown || kind.is_some() && held(f)
+        })
+        .collect();
     out.sort_by_key(|f| f.group);
     out
 }
 
-/// What part `p` lacks: every reader that is not only printed, of a field the part has and lacks, the fields merged per
-/// reader's sentence, in the order of the sheet.
-pub fn lacks(p: &Part) -> Vec<Lack> {
-    lacks_with_empty(p, &[])
+/// What part `p`, of the pieces `pieces`, lacks: every reader that is not only printed, of a field the part has and
+/// lacks, the fields merged per reader's sentence, in the order of the sheet.
+pub fn lacks(p: &Part, pieces: &Pieces) -> Vec<Lack> {
+    lacks_with_empty(p, pieces, &[])
 }
 
 /// [`lacks`], the fields at the paths `empty` lacking whatever the part gives: the identity fields a sheet holds empty,
 /// which a part cannot (a part number, a maker), its other fields read over those it was opened with.
-pub fn lacks_with_empty(p: &Part, empty: &[&str]) -> Vec<Lack> {
-    let json = serde_json::to_value(p).unwrap_or(Value::Null);
+pub fn lacks_with_empty(p: &Part, pieces: &Pieces, empty: &[&str]) -> Vec<Lack> {
+    let json = Read::of(p, pieces);
     let mut out: Vec<Lack> = Vec::new();
-    for field in fields_of(p) {
-        if matches!(field.entry, Entry::Stored(_))
-            || (present(&json, field.path) && !empty.contains(&field.path))
-        {
+    for field in fields_of(p, pieces) {
+        if matches!(field.entry, Entry::Stored(_)) {
             continue;
         }
         for reader in field.readers {
-            if reader.without == Without::Printed || !reader.on.holds(p) {
+            if reader.without == Without::Printed
+                || !reader.on.holds(p, pieces)
+                || (json.present(reader.on, field.path) && !empty.contains(&field.path))
+            {
                 continue;
             }
             match out
@@ -725,19 +761,74 @@ pub fn lacks_with_empty(p: &Part, empty: &[&str]) -> Vec<Lack> {
     out
 }
 
-/// Whether part `p` has the declared field `field` and lacks its value, whatever reads it: what Parts' Lacks something
-/// narrowed to one field looks for (the order list's toast: the order number).
-pub fn lacks_field(p: &Part, field: &PartField) -> bool {
-    field.has.holds(p) && !present(&serde_json::to_value(p).unwrap_or(Value::Null), field.path)
+/// Whether part `p`, of the pieces `pieces`, has the declared field `field` and lacks its value, whatever reads it: what
+/// Parts' Lacks something narrowed to one field looks for (the order list's toast: the order number). A clamp's field
+/// is read of the clamps alone (§5.14.2).
+pub fn lacks_field(p: &Part, pieces: &Pieces, field: &PartField) -> bool {
+    let clamps = field.readers.iter().any(|r| r.on.reads_clamps());
+    let on = if clamps { Has::Clamps } else { Has::Every };
+    field.has.holds(p, pieces) && !Read::of(p, pieces).present(on, field.path)
 }
 
-/// The fields part `p` lacks that `feature` reads: the gate a query, a rule or a command asks.
-pub fn lacking(p: &Part, feature: Feature) -> Vec<&'static PartField> {
-    lacks(p)
+/// The fields part `p`, of the pieces `pieces`, lacks that `feature` reads: the gate a query, a rule or a command asks.
+pub fn lacking(p: &Part, pieces: &Pieces, feature: Feature) -> Vec<&'static PartField> {
+    lacks(p, pieces)
         .into_iter()
         .filter(|l| l.feature == feature)
         .flat_map(|l| l.fields)
         .collect()
+}
+
+/// A part's JSON form as its readers read it ([`present`]): whole, and as a reader of the clamps reads it (§5.14.2),
+/// with only the pins that are no ports and only the pieces whose pins take wires.
+struct Read {
+    /// The part whole.
+    whole: Value,
+    /// The part as a reader of its clamps sees it.
+    clamps: Value,
+}
+
+impl Read {
+    fn of(p: &Part, pieces: &Pieces) -> Read {
+        let whole = serde_json::to_value(p).unwrap_or(Value::Null);
+        let mut clamps = whole.clone();
+        if let Some(pins) = clamps.get_mut("cp_pattern").and_then(Value::as_array_mut) {
+            pins.retain(|c| {
+                let idx = c
+                    .get("idx")
+                    .and_then(Value::as_u64)
+                    .and_then(|i| u16::try_from(i).ok());
+                idx.is_none_or(|i| !pieces.is_port(p, i))
+            });
+        }
+        if let Some(entries) = clamps.get_mut("function_template").and_then(Value::as_array_mut) {
+            let mut k = 0;
+            entries.retain(|_| {
+                k += 1;
+                pieces.wired_piece(p, k - 1)
+            });
+        }
+        Read { whole, clamps }
+    }
+
+    /// Whether the member at `path` has a value as a reader on `on` reads the part.
+    fn present(&self, on: Has, path: &str) -> bool {
+        present(
+            if on.reads_clamps() {
+                &self.clamps
+            } else {
+                &self.whole
+            },
+            path,
+        )
+    }
+}
+
+impl Has {
+    /// Whether a reader of the parts it names reads their clamps alone: a pin that is a port takes no wire (§5.14.2).
+    fn reads_clamps(self) -> bool {
+        matches!(self, Has::Clamps | Has::Wired)
+    }
 }
 
 /// What the ferrule choice ([`Feature::FerruleChoice`]) does where the workshop stock holds no part of `form` for the
@@ -767,9 +858,10 @@ pub struct PartLack {
 }
 
 impl PartLack {
-    /// What part `p` (the project's copy `copy`) lacks first that `feature` reads; `None` where it lacks nothing.
+    /// What part `p` (the project's copy `copy`) lacks first that `feature` reads; `None` where it lacks nothing. The
+    /// part is read alone ([`Pieces::default`]): the features a check or a command asks it of are no pneumatic part's.
     pub fn of(copy: ew_ids::Id<Part>, p: &Part, feature: Feature) -> Option<PartLack> {
-        let field = lacking(p, feature).first()?.path;
+        let field = lacking(p, &Pieces::default(), feature).first()?.path;
         Some(PartLack { copy, field })
     }
 }
@@ -819,17 +911,16 @@ impl Has {
     /// The sentence that says a reader does not read this part: it is not of the parts the predicate names.
     pub fn not_here(self) -> &'static str {
         match self {
-            Has::Every | Has::Kinds(_) => key!("part-not-here-kind"),
+            Has::Every | Has::Kinds(_) | Has::Pneumatic(_) | Has::Electric => key!("part-not-here-kind"),
             Has::Mounted => key!("part-not-here-mounted"),
             Has::Brings => key!("part-not-here-brings"),
             Has::Placed => key!("part-not-here-placed"),
             Has::Cutout => key!("part-not-here-cutout"),
             Has::Behind => key!("part-not-here-behind"),
-            Has::Pinned | Has::HasPins | Has::Wired => key!("part-not-here-pins"),
-            Has::Drawn | Has::FluidDrawn => key!("part-not-here-drawn"),
+            Has::Pinned | Has::Clamps | Has::Wired => key!("part-not-here-pins"),
+            Has::Drawn => key!("part-not-here-drawn"),
             Has::Fluid => key!("part-not-here-fluid"),
             Has::Solenoids => key!("part-not-here-solenoids"),
-            Has::Fitting => key!("part-not-here-fitting"),
             Has::Plc => key!("part-not-here-plc"),
             Has::Cylinder => key!("part-not-here-cylinder"),
             Has::DoubleActing => key!("part-not-here-double-acting"),
@@ -837,22 +928,22 @@ impl Has {
     }
 }
 
-/// Every feature that reads a field part `p` has, in the order of the sheet, one entry each: what it lacks, else what
-/// it reads that is given, else why it reads nothing of this part.
-pub fn ready_for(p: &Part) -> Vec<Ready> {
-    ready_for_with_empty(p, &[])
+/// Every feature that reads a field part `p`, of the pieces `pieces`, has, in the order of the sheet, one entry each:
+/// what it lacks, else what it reads that is given, else why it reads nothing of this part.
+pub fn ready_for(p: &Part, pieces: &Pieces) -> Vec<Ready> {
+    ready_for_with_empty(p, pieces, &[])
 }
 
 /// [`ready_for`], the fields at the paths `empty` lacking ([`lacks_with_empty`]).
-pub fn ready_for_with_empty(p: &Part, empty: &[&str]) -> Vec<Ready> {
-    let json = serde_json::to_value(p).unwrap_or(Value::Null);
+pub fn ready_for_with_empty(p: &Part, pieces: &Pieces, empty: &[&str]) -> Vec<Ready> {
+    let json = Read::of(p, pieces);
     let mut out: Vec<Ready> = Vec::new();
-    for field in fields_of(p) {
+    for field in fields_of(p, pieces) {
         if matches!(field.entry, Entry::Stored(_)) {
             continue;
         }
-        let given = present(&json, field.path) && !empty.contains(&field.path);
         for reader in field.readers {
+            let given = json.present(reader.on, field.path) && !empty.contains(&field.path);
             let at = match out.iter().position(|r| r.feature == reader.feature) {
                 Some(i) => i,
                 None => {
@@ -863,7 +954,7 @@ pub fn ready_for_with_empty(p: &Part, empty: &[&str]) -> Vec<Ready> {
                     out.len() - 1
                 }
             };
-            if !reader.on.holds(p) {
+            if !reader.on.holds(p, pieces) {
                 continue;
             }
             let state = &mut out[at].state;
@@ -878,7 +969,7 @@ pub fn ready_for_with_empty(p: &Part, empty: &[&str]) -> Vec<Ready> {
             }
         }
     }
-    for lack in lacks_with_empty(p, empty) {
+    for lack in lacks_with_empty(p, pieces, empty) {
         if let Some(r) = out.iter_mut().find(|r| r.feature == lack.feature) {
             match &mut r.state {
                 Readiness::Lacks(l) => l.push(lack),
@@ -887,6 +978,19 @@ pub fn ready_for_with_empty(p: &Part, empty: &[&str]) -> Vec<Ready> {
         }
     }
     out
+}
+
+/// Whether part `json` holds a value at `path` for a sheet to show (doc 07 §5.14 rule 7): [`present`], or, for a list
+/// item's member, some item has it.
+fn held_in(json: &Value, path: &str) -> bool {
+    present(json, path)
+        || path.split_once("[]").is_some_and(|(list, rest)| {
+            let items = json.pointer(&format!("/{}", list.replace('.', "/")));
+            items.and_then(Value::as_array).is_some_and(|a| {
+                a.iter()
+                    .any(|i| rest.strip_prefix('.').is_none_or(|member| present(i, member)))
+            })
+        })
 }
 
 /// Whether the member at `path` has a value in `json`: a list's item member in every item of a list that has items, a
@@ -991,7 +1095,7 @@ mod tests {
             };
             let word = serde_json::to_value(&kind).expect("a kind word");
             let p = part(word.as_str().expect("a word"), Value::Null);
-            let rows: Vec<&str> = fields_of(&p)
+            let rows: Vec<&str> = fields_of(&p, &Pieces::default())
                 .into_iter()
                 .filter(|f| f.path.starts_with("accessories[]."))
                 .map(|f| f.path)
@@ -1070,7 +1174,7 @@ mod tests {
             "enclosure",
             serde_json::json!({"sections": {"enclosure": {"depth": 300_000_000}}}),
         );
-        let lacks = lacks(&cabinet);
+        let lacks = lacks(&cabinet, &Pieces::default());
         let cabinet: Vec<&Lack> = lacks.iter().filter(|l| l.feature == Feature::Cabinet).collect();
         assert_eq!(cabinet.len(), 1, "{lacks:?}");
         let paths: Vec<&str> = cabinet[0].fields.iter().map(|f| f.path).collect();
@@ -1084,7 +1188,10 @@ mod tests {
     #[test]
     fn a_rail_without_a_profile_lacks_it_for_the_rail_fit() {
         let rail = part("rail", serde_json::json!({}));
-        let lacking: Vec<&str> = lacking(&rail, Feature::RailFit).iter().map(|f| f.path).collect();
+        let lacking: Vec<&str> = lacking(&rail, &Pieces::default(), Feature::RailFit)
+            .iter()
+            .map(|f| f.path)
+            .collect();
         assert_eq!(lacking, ["sections.rail.profile"]);
         let given = part(
             "rail",
@@ -1097,13 +1204,17 @@ mod tests {
     /// has no such field and is not warned about it (it was, and the form had no input for it).
     #[test]
     fn only_a_part_behind_the_door_keeps_room_in_front() {
-        let front = |p: &Part| fields_of(p).iter().any(|f| f.path == "mech.clearance.front");
+        let front = |p: &Part| {
+            fields_of(p, &Pieces::default())
+                .iter()
+                .any(|f| f.path == "mech.clearance.front")
+        };
         let behind = part(
             "device",
             serde_json::json!({"mech": {"mount_kind": "ts35x7_5", "depth": 70_000_000}}),
         );
         assert!(front(&behind));
-        let reach: Vec<&str> = lacking(&behind, Feature::DoorReach)
+        let reach: Vec<&str> = lacking(&behind, &Pieces::default(), Feature::DoorReach)
             .iter()
             .map(|f| f.path)
             .collect();
@@ -1124,7 +1235,7 @@ mod tests {
             "device",
             serde_json::json!({"mech": {"mount_kind": "ts35x7_5", "depth": 70_000_000, "width": 45_000_000}}),
         );
-        let lacks = lacks(&behind);
+        let lacks = lacks(&behind, &Pieces::default());
         let of = |path: &str| -> Vec<&Lack> {
             lacks
                 .iter()
@@ -1141,7 +1252,7 @@ mod tests {
     }
 
     fn lacking_is_empty(p: &Part, feature: Feature) -> bool {
-        lacking(p, feature).is_empty()
+        lacking(p, &Pieces::default(), feature).is_empty()
     }
 
     /// The order number is printed in the order list beside the maker's part number and is no lack (design 9c): a part
@@ -1155,18 +1266,18 @@ mod tests {
         );
         let without = part("device", serde_json::json!({}));
         assert!(
-            lacks(&without)
+            lacks(&without, &Pieces::default())
                 .iter()
                 .all(|l| l.fields.iter().all(|f| f.path != "order_number")),
             "{:?}",
-            lacks(&without)
+            lacks(&without, &Pieces::default())
         );
     }
 
     #[test]
     fn a_ferrule_has_no_field_in_the_cabinet() {
         let ferrule = part("ferrule", serde_json::json!({}));
-        let fields = fields_of(&ferrule);
+        let fields = fields_of(&ferrule, &Pieces::default());
         assert!(fields.iter().all(|f| f.group != Group::Cabinet), "{fields:?}");
         assert!(fields.iter().any(|f| f.group == Group::Ferrule));
     }

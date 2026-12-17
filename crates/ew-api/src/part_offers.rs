@@ -409,6 +409,12 @@ impl Session {
         p.listed_under(|r| self.template_fndef(q, r).map(|d| d.category))
     }
 
+    /// The function definitions of part `p`'s pieces, each where the project or a library holds it: what its
+    /// pneumatic kind, its ports and its clamps are read from (doc 07 §5.14).
+    pub fn part_fndefs(&self, q: &Q, p: &Part) -> ew_derive::part_fields::Pieces {
+        ew_derive::part_fields::Pieces::read(p, |t| self.template_fndef(q, &t.fndef))
+    }
+
     /// Whether a held part is for what the query names: its own category's first level, or its main
     /// template function's FnDef's first category level or contact kind, is among the query's purposes.
     fn held_purpose(&self, q: &Q, part: &Part, query: &PartOfferQuery) -> bool {

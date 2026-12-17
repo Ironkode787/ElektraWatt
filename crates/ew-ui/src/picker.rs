@@ -254,7 +254,14 @@ fn header(ui: &mut Ui, shell: &ShellModel, picker: &Picker, events: &mut Vec<Eve
         )
         .clicked()
         {
-            events.push(Event::Action("parts.new", json!({})));
+            // At the pneumatic parts What is it? opens at its Pneumatics cards (doc 07 §5.14 rule 10).
+            let params = match picker.node.trade() {
+                Some(ew_viewmodel::tools::Trade::Pneumatics) => {
+                    json!({ "group": ew_viewmodel::ew_api::parts::StartGroup::Fluid.name() })
+                }
+                _ => json!({}),
+            };
+            events.push(Event::Action("parts.new", params));
         }
     }
 }

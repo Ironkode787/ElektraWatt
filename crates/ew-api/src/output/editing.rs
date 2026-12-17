@@ -40,7 +40,7 @@ pub(crate) use catalogue::{
     starter_piece_fndefs, starter_pinned_fndefs, starter_symbol_name,
 };
 pub(crate) use shape::dir_of;
-pub use shape::{ShapeCp, SymbolShape, exchange_map};
+pub use shape::{ShapeCp, SymbolShape, exchange_map, pneumatic_piece_shape};
 pub use supply::SupplyPoint;
 pub use tables::{
     PageTables, SlotCell, TableBox, TableConnection, TableCp, TableEnd, TableItem, TableJunction,

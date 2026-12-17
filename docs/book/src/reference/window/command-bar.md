@@ -292,6 +292,12 @@ Mounts sensors on the selected cylinders, grippers or drives: a mark beside each
 (retracted, extended, intermediate), each a sensor of its own made from the sensor part chosen. Greyed while no
 actuator is selected. See [Actuator table](panels.md#actuator-table).
 
+### New pneumatic part…
+
+Opens Parts on **What is it?** at its Pneumatics cards: a valve, a valve for a terminal, a valve terminal, a cylinder,
+a gripper or drive, a sensor, air preparation, a flow or check valve, a fitting, a tube or another pneumatic device.
+The bar shows it as **New part**, under Add sensors. See [A pneumatic part](../../how-to/own-parts.md#a-pneumatic-part).
+
 ### Generate overview…
 
 Makes the overview page of the selected valve terminal: its positions with their valves and order codes.

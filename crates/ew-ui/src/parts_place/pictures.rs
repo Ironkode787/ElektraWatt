@@ -75,14 +75,28 @@ pub(super) fn pictures_column(ui: &mut Ui, shell: &ShellModel, place: &PartsPlac
                         box_sentence(ui, strings::text(key!("parts-not-drawn")));
                         return;
                     }
+                    // The piece whose What it is list has a pneumatic piece's row active, drawn as that row's piece
+                    // (doc 07 §5.14 rule 6); the memory is spent by this picture, so it holds while the row does.
+                    let active = (ui.ctx())
+                        .data_mut(|m| m.remove_temp::<(usize, String)>(super::symbols::active_piece()))
+                        .filter(|(i, key)| open.sheet.pieces.get(*i).is_some_and(|p| p.what != *key));
+                    let trying = active.as_ref().map(|(i, key)| {
+                        let mut sheet = open.sheet.clone();
+                        sheet.pieces[*i].what.clone_from(key);
+                        sheet.pieces[*i].symbol.clear();
+                        sheet
+                    });
                     // The piece whose row has the focus, in the accent colour.
-                    let mark = crate::parts_sheet::focused_field(ui.ctx())
-                        .and_then(|f| f.strip_prefix("pieces[")?.split(']').next()?.parse().ok())
+                    let mark = (active.as_ref().map(|(i, _)| *i))
+                        .or_else(|| {
+                            crate::parts_sheet::focused_field(ui.ctx())
+                                .and_then(|f| f.strip_prefix("pieces[")?.split(']').next()?.parse().ok())
+                        })
                         .map(|i: usize| {
                             let [r, g, b, _] = t.accent.color32().to_array();
                             (i, ew_dl::Color::from_rgb8(r, g, b))
                         });
-                    match shell.part_schematic(&open.sheet, mark) {
+                    match shell.part_schematic(trying.as_ref().unwrap_or(&open.sheet), mark) {
                         Some((list, size)) => {
                             rendered(
                                 ui,
@@ -127,7 +141,9 @@ pub(super) fn pictures_column(ui: &mut Ui, shell: &ShellModel, place: &PartsPlac
                 });
             crate::parts_sheet::message_line(ui, missing.as_ref());
             ui.add_space(t.space_3);
-            ready_for(ui, strings::text(key!("parts-ready-for")), &open.ready);
+            ready_for(ui, strings::text(key!("parts-ready-for")), &open.ready, |r| {
+                open.ready_note(r)
+            });
         });
 }
 
@@ -241,9 +257,15 @@ fn box_sentence(ui: &mut Ui, text: &str) {
 
 /// Ready for (doc 07 §5.7, doc 16a §6.27): one row per feature that reads the part, a check when nothing it reads is
 /// missing, a warning with each lack's sentence (the information icon where its features only take defaults), a dash
-/// when it reads nothing of this part; a hairline between rows. While a field of the sheet has the focus, the rows of
-/// the features that read it are lit, so that the eye finds the sentence of the field in hand.
-pub(super) fn ready_for(ui: &mut Ui, title: &str, ready: &[ew_viewmodel::ew_api::part_fields::Ready]) {
+/// when it reads nothing of this part; a hairline between rows, under a row's sentences what `note` says of it. While
+/// a field of the sheet has the focus, the rows of the features that read it are lit, so that the eye finds the
+/// sentence of the field in hand.
+pub(super) fn ready_for(
+    ui: &mut Ui,
+    title: &str,
+    ready: &[ew_viewmodel::ew_api::part_fields::Ready],
+    note: impl Fn(&ew_viewmodel::ew_api::part_fields::Ready) -> Option<String>,
+) {
     use ew_viewmodel::ew_api::part_fields::Readiness;
     let t = theme::current(ui.ctx());
     let focused = crate::parts_sheet::focused_field(ui.ctx())
@@ -279,10 +301,8 @@ pub(super) fn ready_for(ui: &mut Ui, title: &str, ready: &[ew_viewmodel::ew_api:
                         RichText::new(strings::text(strings::Key::run_time(r.feature.word())))
                             .font(theme::font(&t.type_body_strong)),
                     );
-                    for line in r.lines() {
-                        ui.add(
-                            egui::Label::new(components::small_secondary(&t, strings::render(&line))).wrap(),
-                        );
+                    for line in (r.lines().iter()).map(strings::render).chain(note(r)) {
+                        ui.add(egui::Label::new(components::small_secondary(&t, line)).wrap());
                     }
                 });
             });

@@ -1093,7 +1093,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     // a card of What is it?, Like this, New cable type… and a bus line's New bus cable… and New plug…, and New
     // station…'s split on the PLC tab (each names its start).
     with_params(
-        "start?:text, like?:bool, symbol?:text, bus?:text, field?:text, for_field?:text, card?:enum(apply|cancel)",
+        "start?:text, like?:bool, group?:text, symbol?:text, bus?:text, field?:text, for_field?:text, card?:enum(apply|cancel)",
         with_icon(
             "plus",
             act(

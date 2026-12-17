@@ -6,7 +6,7 @@
 //! ([`Session::keep_in_my_parts`]). The open part is a [`PartSheet`]: the part as a value with the texts as typed and
 //! their messages, read, checked and saved by the session's part editing.
 
-use ew_derive::part_fields::{Group as G, Lack};
+use ew_derive::part_fields::{Group as G, Lack, PneuKind};
 use std::collections::BTreeSet;
 
 use ew_ids::{Id, Uuid, v5};
@@ -200,8 +200,10 @@ impl Session {
     /// sheet's rows and groups and Ready for follow; while a text does not read, the last one stays.
     pub fn reread(&self, sheet: &mut PartSheet) {
         if self.sheet_reads(sheet) {
+            let q = self.query();
             sheet.read = self.sheet_part(sheet);
-            sheet.listed = self.listed_under(&self.query(), &sheet.read);
+            sheet.listed = self.listed_under(&q, &sheet.read);
+            sheet.fndefs = self.part_fndefs(&q, &sheet.read);
         }
     }
 
@@ -235,17 +237,25 @@ impl Session {
 
     /// What the open sheet's part lacks, as Ready for and the fields show it.
     pub fn sheet_lacks(&self, sheet: &PartSheet) -> Vec<Lack> {
-        ew_derive::part_fields::lacks_with_empty(&self.sheet_part(sheet), &sheet_empty_identity(sheet))
+        let part = self.sheet_part(sheet);
+        let fndefs = self.part_fndefs(&self.query(), &part);
+        ew_derive::part_fields::lacks_with_empty(&part, &fndefs, &sheet_empty_identity(sheet))
     }
 
     /// The sheet with each identity field it holds empty given the text of the part it was opened with, its message
-    /// gone: what the rest of the sheet reads as while the field waits.
+    /// gone: what the rest of the sheet reads as while the field waits. A new part, which was opened with no maker,
+    /// reads as made by `-`, as it is numbered `-`: its pieces make its kind before he names it (doc 07 §5.14 rule 3).
     fn with_held_identity(&self, sheet: &PartSheet) -> PartSheet {
         let mut held = sheet.clone();
         for field in sheet_empty_identity(sheet) {
             let text = match field {
                 "part_number" => sheet.original.part_number.as_str().to_owned(),
                 _ => ew_derive::manufacturer_name(&self.query(), &sheet.original.manufacturer),
+            };
+            let text = if text.is_empty() && sheet.new {
+                "-".to_owned()
+            } else {
+                text
             };
             held.set_text(field, &text);
             held.set_message(field, None);
@@ -279,7 +289,9 @@ impl Session {
 
     /// Ready for of the open sheet's part: every feature that reads it, one entry each.
     pub fn sheet_ready(&self, sheet: &PartSheet) -> Vec<ew_derive::part_fields::Ready> {
-        ew_derive::part_fields::ready_for_with_empty(&self.sheet_part(sheet), &sheet_empty_identity(sheet))
+        let part = self.sheet_part(sheet);
+        let fndefs = self.part_fndefs(&self.query(), &part);
+        ew_derive::part_fields::ready_for_with_empty(&part, &fndefs, &sheet_empty_identity(sheet))
     }
 
     /// The list of Parts: the parts that match `text` (as the choosers match it) in `scope`, of `kind` when given,
@@ -339,11 +351,12 @@ impl Session {
                 continue;
             }
             let missing = self.names_missing(&part);
-            let lacks = ew_derive::part_fields::lacks(&part);
+            let fndefs = self.part_fndefs(&q, &part);
+            let lacks = ew_derive::part_fields::lacks(&part, &fndefs);
             let shown = match lacking {
                 Lacking::Off => true,
                 Lacking::Something => lacks.iter().any(Lack::is_warning) || !missing.is_empty(),
-                Lacking::Field(field) => ew_derive::part_fields::lacks_field(&part, field),
+                Lacking::Field(field) => ew_derive::part_fields::lacks_field(&part, &fndefs, field),
             };
             if !shown {
                 continue;
@@ -877,6 +890,21 @@ impl StartGroup {
         StartGroup::Fluid,
     ];
 
+    /// The group's name in a command (`parts.new {group}`).
+    pub fn name(self) -> &'static str {
+        match self {
+            StartGroup::Devices => "devices",
+            StartGroup::Wiring => "wiring",
+            StartGroup::Cabinet => "cabinet",
+            StartGroup::Fluid => "pneumatics",
+        }
+    }
+
+    /// The group of name `name` ([`StartGroup::name`]).
+    pub fn named(name: &str) -> Option<StartGroup> {
+        StartGroup::ALL.into_iter().find(|g| g.name() == name)
+    }
+
     /// The group's heading.
     pub fn word(self) -> &'static str {
         match self {
@@ -924,9 +952,6 @@ pub struct Start {
     /// The groups of a device it asks for that a device without data in them does not show: what it is in the PLC,
     /// its network ports.
     pub asks: &'static [G],
-    /// The groups of its kind the sheet leaves out while the start holds: a fitting is never drawn and never mounted in
-    /// a cabinet, so its sheet opens on Identity and Pneumatics, without a width the assembly list would miss.
-    pub leaves_out: &'static [G],
     /// The section of its kind the part starts with, empty: its group asks for it, and the feature that reads it
     /// takes the part (Enclosure… offers a cabinet before its size is typed).
     pub section: Option<StartSection>,
@@ -935,6 +960,11 @@ pub struct Start {
     /// Whether a device of it is drawn as its pieces, each a symbol (On the schematic asks what each piece is and its
     /// pins); else as a box with its pins.
     pub pieces: bool,
+    /// The pneumatic kind its card begins (doc 07 §5.14 rule 2), whose function categories it is for
+    /// ([`PneuKind::categories`]); the kind of the part is read from the part, never from the start (rule 3).
+    pub kind: Option<PneuKind>,
+    /// The pieces it begins with, by their starter functions' keys, in order.
+    pub first: &'static [&'static str],
 }
 
 const fn card(
@@ -961,15 +991,40 @@ const fn start(
         card,
         presets,
         asks: &[],
-        leaves_out: &[],
         section: None,
         port: None,
         pieces: false,
+        kind: None,
+        first: &[],
+    }
+}
+
+/// A pneumatic card's start (doc 07 §5.14): a device with its pneumatic section, drawn as the pieces `first`, of kind
+/// `kind`, its title `word` and its line `line`.
+const fn pneumatic(
+    name: &'static str,
+    kind: PneuKind,
+    (word, line, icon): (&'static str, &'static str, &'static str),
+    first: &'static [&'static str],
+) -> Start {
+    Start {
+        section: Some(StartSection::Fluid),
+        pieces: true,
+        kind: Some(kind),
+        first,
+        ..start(
+            name,
+            card(StartGroup::Fluid, word, line, icon),
+            &[("kind", "device")],
+        )
     }
 }
 
 /// A PLC part's groups.
 const PLC_ASKS: &[G] = &[G::Plc, G::Ports];
+
+/// The valve function the valve cards begin with: a 5/2 valve, solenoid and spring.
+const VALVE_FIRST: &str = "ew.fn.valve-5-2-sol-spring";
 
 /// Every start of the place, the cards in the question's order (doc 07 §5.5).
 pub static STARTS: &[Start] = &[
@@ -1138,36 +1193,106 @@ pub static STARTS: &[Start] = &[
         ),
         &[("kind", "accessory")],
     ),
+    // Pneumatics (doc 07 §5.14): the valves, the drives and sensors, air and lines, then the tube and the fall-back. A
+    // valve's coil pieces follow its function (rule 4): the card names the first.
+    pneumatic(
+        "valve",
+        PneuKind::Valve,
+        (
+            key!("part-start-valve"),
+            key!("part-start-valve-alone"),
+            "droplet",
+        ),
+        &[VALVE_FIRST, ew_schema::starter::FN_VALVE_COIL],
+    ),
+    pneumatic(
+        "terminal_valve",
+        PneuKind::TerminalValve,
+        (
+            key!("part-start-terminal-valve"),
+            key!("part-start-terminal-valve-line"),
+            "droplet-half-2",
+        ),
+        &[VALVE_FIRST, ew_schema::starter::FN_VALVE_SOLENOID],
+    ),
+    // The station a terminal's view starts (doc 11, valve terminals, §3.2): eight outputs for four positions of two
+    // solenoids, its PROFINET port, drawn as a box.
     Start {
+        asks: PLC_ASKS,
+        port: Some("device"),
         section: Some(StartSection::Fluid),
-        pieces: true,
+        kind: Some(PneuKind::ValveTerminal),
         ..start(
-            "valve",
+            "valve_terminal",
             card(
                 StartGroup::Fluid,
-                key!("part-start-valve"),
-                key!("part-start-valve-line"),
-                "droplet",
+                key!("part-start-valve-terminal"),
+                key!("part-start-valve-terminal-line"),
+                "columns-3",
             ),
-            &[("kind", "device")],
+            &[
+                ("kind", "device"),
+                ("plc.role", "station"),
+                ("plc.kind", "do"),
+                ("plc.count", "8"),
+                ("sections.fluid.positions", "4"),
+                ("terminal.kind", "node"),
+                ("terminal.solenoids", "2"),
+            ],
         )
     },
-    start(
-        "tube",
-        card(
-            StartGroup::Fluid,
-            key!("part-start-tube"),
-            key!("part-start-tube-line"),
-            "pipeline",
+    pneumatic(
+        "cylinder",
+        PneuKind::Cylinder,
+        (
+            key!("part-start-cylinder"),
+            key!("part-start-cylinder-line"),
+            "cylinder",
         ),
-        &[("kind", "tube"), ("unit", "m")],
+        &["ew.fn.cylinder-double-acting"],
+    ),
+    pneumatic(
+        "gripper",
+        PneuKind::Gripper,
+        (
+            key!("part-start-gripper"),
+            key!("part-start-gripper-line"),
+            "magnet",
+        ),
+        &["ew.fn.gripper-parallel"],
+    ),
+    pneumatic(
+        "sensor",
+        PneuKind::Sensor,
+        (
+            key!("part-start-sensor"),
+            key!("part-start-sensor-line"),
+            "current-location",
+        ),
+        &["ew.fn.cylinder-sensor", "ew.fn.proximity-sensor-pnp"],
+    ),
+    pneumatic(
+        "air",
+        PneuKind::AirPreparation,
+        (key!("part-start-air"), key!("part-start-air-line"), "wind"),
+        &["ew.fn.frl"],
+    ),
+    pneumatic(
+        "flow",
+        PneuKind::Flow,
+        (
+            key!("part-start-flow"),
+            key!("part-start-flow-line"),
+            "adjustments",
+        ),
+        &["ew.fn.flow-control-one-way"],
     ),
     // A fitting a tube's end takes in a port: an accessory with its pneumatic section, whose Pneumatics group asks its
-    // thread, the tube it takes and its form (doc 11 §2.4 rule 8); not drawn and not in a cabinet (doc 07, pneumatic
-    // parts, rule 8).
+    // thread, the tube it takes and its form (doc 11 §2.4 rule 8); never drawn, never in a cabinet (its kind's groups,
+    // doc 07 §5.14 rule 8).
     Start {
         section: Some(StartSection::Fluid),
-        leaves_out: &[G::Schematic, G::Connections, G::Cabinet],
+        kind: Some(PneuKind::Fitting),
         ..start(
             "fitting",
             card(
@@ -1180,21 +1305,30 @@ pub static STARTS: &[Start] = &[
         )
     },
     Start {
-        section: Some(StartSection::Fluid),
-        pieces: true,
+        kind: Some(PneuKind::Tube),
         ..start(
-            "fluid",
+            "tube",
             card(
                 StartGroup::Fluid,
-                key!("part-start-fluid"),
-                key!("part-start-fluid-line"),
-                "wind",
+                key!("part-start-tube"),
+                key!("part-start-tube-line"),
+                "pipeline",
             ),
-            &[("kind", "device")],
+            &[("kind", "tube"), ("unit", "m")],
         )
     },
+    pneumatic(
+        "fluid",
+        PneuKind::Other,
+        (
+            key!("part-start-fluid"),
+            key!("part-start-other-line"),
+            "droplet-plus",
+        ),
+        &[],
+    ),
     // The heads of a station the rack's view asks for: a CPU leads its bus as a PROFINET controller, the others answer
-    // as devices; a valve terminal's eight channels are outputs for its valves, a compact device's inputs.
+    // as devices; a valve terminal's (above) eight channels are outputs for its valves, a compact device's inputs.
     Start {
         asks: PLC_ASKS,
         port: Some("controller"),
@@ -1204,20 +1338,6 @@ pub static STARTS: &[Start] = &[
         asks: PLC_ASKS,
         port: Some("device"),
         ..start("remote", None, &[("kind", "device"), ("plc.role", "station")])
-    },
-    Start {
-        asks: PLC_ASKS,
-        port: Some("device"),
-        ..start(
-            "valve_terminal",
-            None,
-            &[
-                ("kind", "device"),
-                ("plc.role", "station"),
-                ("plc.kind", "do"),
-                ("plc.count", "8"),
-            ],
-        )
     },
     Start {
         asks: PLC_ASKS,
@@ -1248,7 +1368,7 @@ pub fn start_named(name: &str) -> Option<&'static Start> {
 
 impl Session {
     /// A new part's sheet as `start` begins it: its kind and presets typed in, a pneumatic section where it has one,
-    /// its network port; the sheet asks for what the start decides ([`PartSheet::sections`]).
+    /// its first pieces, its network port; the sheet asks for what the start decides ([`PartSheet::sections`]).
     ///
     /// # Errors
     ///
@@ -1268,10 +1388,19 @@ impl Session {
         for (field, text) in start.presets {
             self.set_draft_field(&mut sheet, field, text)?;
         }
+        // Its first pieces as the card names them, their pins waiting to be named.
+        sheet.pieces = (start.first.iter())
+            .map(|key| crate::part_pieces::PieceRow {
+                what: (*key).to_owned(),
+                ..Default::default()
+            })
+            .collect();
+        sheet.ports_follow();
         if let Some(role) = start.port {
             sheet.add_bus_row();
             self.set_draft_field(&mut sheet, "bus.0.role", role)?;
         }
+        self.reread(&mut sheet);
         Ok(sheet)
     }
 }

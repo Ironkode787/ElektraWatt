@@ -21,8 +21,10 @@ pub(crate) struct WhatSelector<'a> {
     pub filter_text: &'a str,
 }
 
-/// Renders a searchable "What it is" combo box and returns `(combo_response, picked_key)`.
-/// `choices` is evaluated lazily only while the combo box popup is open.
+/// Renders a searchable "What it is" combo box and returns `(combo_response, picked_key, active_key)`, the active key
+/// that of the row of a pneumatic piece under the pointer or with the keys while the list is open, whose picture the
+/// pictures beside the sheet show (doc 07 §5.14 rule 6). `choices` is evaluated lazily only while the combo box popup
+/// is open.
 pub(crate) fn what_selector(
     ui: &mut Ui,
     id_salt: impl std::hash::Hash + std::fmt::Debug,
@@ -30,9 +32,10 @@ pub(crate) fn what_selector(
     choices: impl FnOnce() -> Vec<WhatChoice>,
     on_filter: impl Fn(&str) -> Event,
     events: &mut Vec<Event>,
-) -> (Response, Option<String>) {
+) -> (Response, Option<String>, Option<String>) {
     let t = theme::current(ui.ctx());
     let mut picked = None;
+    let mut active = None;
     let main_pole_key = ew_viewmodel::ew_api::part_pieces::MAIN_POLE;
     // The list scrolls under the filter, which stays at the top however far down the current choice opens it; the
     // popup's own scroll area is given room for both, so it never scrolls the filter away.
@@ -69,7 +72,18 @@ pub(crate) fn what_selector(
                             Some(w) => strings::format(key!("parts-piece-found-by"), &[&c.words, w]),
                             None => c.words.clone(),
                         };
-                        if crate::components::choice_row(ui, c.key == spec.current_key, text).clicked() {
+                        let selected = c.key == spec.current_key;
+                        let row = match ew_viewmodel::ew_api::output::pneumatic_piece_shape(&c.key) {
+                            Some(shape) => {
+                                let row = picture_row(ui, shape, selected, text);
+                                if row.hovered() || row.has_focus() {
+                                    active = Some(c.key.clone());
+                                }
+                                row
+                            }
+                            None => crate::components::choice_row(ui, selected, text),
+                        };
+                        if row.clicked() {
                             picked = Some(c.key.clone());
                         }
                     }
@@ -112,5 +126,27 @@ pub(crate) fn what_selector(
     shown
         .response
         .widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, spec.accessible_name));
-    (shown.response, picked)
+    (shown.response, picked, active)
+}
+
+/// A row of a pneumatic piece in the list (doc 07 §5.14 rule 6): two rows high, the symbol that draws it at its left
+/// and its words after it, so that the piece is a picture to click; marked when `selected`, which takes the keys and is
+/// scrolled to when the list has just opened, as [`components::choice_row`]'s row does.
+fn picture_row(
+    ui: &mut Ui,
+    shape: &ew_viewmodel::ew_api::output::SymbolShape,
+    selected: bool,
+    text: String,
+) -> Response {
+    let t = theme::current(ui.ctx());
+    let high = 2.0 * t.size_row;
+    ui.horizontal(|ui| {
+        let (rect, _) = ui.allocate_exact_size(egui::vec2(1.5 * high, high), egui::Sense::hover());
+        crate::picker::picture(ui, &t, rect, Some(shape));
+        let width = ui.available_width().max(t.size_control * 6.0);
+        let row = ui.add_sized(egui::vec2(width, high), egui::Button::selectable(selected, text));
+        components::take_keys_when_opened(ui, selected, &row);
+        row
+    })
+    .inner
 }

@@ -132,6 +132,8 @@ pub struct PartSheet {
     pub plc: crate::part_plc::PlcRows,
     /// The cable section: a cable part's cores as its form's texts, edited where the PLC section is.
     pub cable: crate::part_cable::CableRows,
+    /// A valve terminal's Kind and Solenoids per position as their texts, edited where the PLC section is.
+    pub terminal: crate::part_terminal::TerminalRows,
     /// The name of the symbol a new part made from the symbol editor is drawn with ("Make a part for this symbol…").
     pub drawn_with: Option<String>,
     /// Per pin of the part's pins, in their order, the edge the drawing gives it where the part names none (doc 12
@@ -158,8 +160,11 @@ pub struct PartSheet {
     /// groups the sheet shows, [`PartSheet::shows`]) and what Ready for reads, as the person changes the draft.
     pub(crate) read: Part,
     /// Where that part is listed ([`Session::listed_under`]: its own category, else its main function's, from a held
-    /// copy or a library): what Listed under proposes and what shows the Cylinder group.
+    /// copy or a library): what Listed under proposes.
     pub(crate) listed: Option<ew_schema::CategoryKey>,
+    /// The function definitions of that part's pieces ([`Session::part_fndefs`]): what its pneumatic kind, its ports and
+    /// its clamps are read from (doc 07 §5.14), so the sheet shows its kind's fields.
+    pub fndefs: ew_derive::part_fields::Pieces,
     pub(crate) manufacturer: (LibRef, Vec<Value>),
     /// The names of the pins the PLC form gave when it last read: those it may take back when its channels change
     /// ([`PartSheet::pins_follow_plc`]); every other pin is the person's.
@@ -172,6 +177,16 @@ pub struct PartSheet {
     /// The new pins whose Connection points took the values the pins like them agree on (doc 07 §5.4), which the
     /// table's line names.
     pub taken_over: Vec<String>,
+    /// The coil pieces with named pins that went with a valve function (doc 07 §5.14 rule 4), each as its solenoid and
+    /// its named pins (`12`, `B1`, `B2`), which On the schematic's line names before Save.
+    pub coils_gone: Vec<(String, Vec<String>)>,
+    /// The ports the pieces drew when the table Ports last followed them ([`PartSheet::ports_follow`]): a row of one
+    /// of them that holds nothing but its port is the sheet's, which goes with its port.
+    pub(crate) ports_drawn: Vec<String>,
+    /// What the cylinder's type last read (doc 07 §5.14.3 rule 5), from the type it opened with on: a size that holds
+    /// it follows the next reading, as one that is empty does. Kept through a type typed letter by letter, which reads
+    /// nothing half typed.
+    pub(crate) type_read: Option<(u32, u32)>,
 }
 
 /// The members of a bus interface row, in the form's order (`parts.field`'s `bus.<row>.<member>`): the declaration's
@@ -1184,22 +1199,31 @@ impl Session {
                 .map(crate::part_plc::rows_of)
                 .unwrap_or_else(crate::part_plc::PlcRows::new_part),
             cable: crate::part_cable::rows_of_part(p),
+            terminal: crate::part_terminal::rows_of(p),
             formed: (p.sections.plc.as_ref())
                 .map(crate::part_plc::section_pins)
                 .unwrap_or_default(),
             set_aside: Vec::new(),
             taken_over: Vec::new(),
+            coils_gone: Vec::new(),
+            ports_drawn: Vec::new(),
+            type_read: None,
             drawn_with: None,
             drawn_faces: drawn_faces(q, copy, p),
             fndef: None,
             manufacturer: (p.manufacturer.clone(), Vec::new()),
             listed: self.listed_under(q, p),
+            fndefs: self.part_fndefs(q, p),
             read: c.item.clone(),
             original: c.item,
         };
         if !sheet.formed.is_empty() {
             sheet.order_pins();
         }
+        // The table Ports shows the ports the pieces draw, those with no data as rows of their port alone.
+        sheet.ports_follow();
+        // Sizes that hold what its type reads follow another type (doc 07 §5.14.3 rule 5).
+        sheet.type_read = ew_schema::CylinderData::sizes_of_type(sheet.type_text());
         sheet
     }
 
@@ -1247,6 +1271,14 @@ impl Session {
         field: &str,
         text: &str,
     ) -> Result<(), PartDraftError> {
+        let result = self.set_field(draft, field, text);
+        // The table Ports follows the pieces, whatever changed them (a piece, the PLC form that draws a box instead).
+        draft.ports_follow();
+        result
+    }
+
+    /// [`Session::set_draft_field`] but the table Ports.
+    fn set_field(&self, draft: &mut PartSheet, field: &str, text: &str) -> Result<(), PartDraftError> {
         // Typed in the window: composed, as the part's file stores it (FT-2543).
         let text = &*ew_mltext::to_nfc(text);
         let t = text.trim();
@@ -1331,10 +1363,35 @@ impl Session {
             draft.set_message(field, None);
             return Ok(());
         }
+        if let Some(m) = crate::part_terminal::terminal_field(field) {
+            if !(draft.new || draft.own) {
+                return Err(PartDraftError::Refused(key!("reason-part-section-held")));
+            }
+            if let Some(why) = crate::part_terminal::check(m, t) {
+                draft.set_message(field, Some(why.clone()));
+                return Err(PartDraftError::Field(why));
+            }
+            draft.set_message(field, None);
+            if m == "kind" && draft.terminal.kind != t {
+                t.clone_into(&mut draft.terminal.kind);
+                self.terminal_kind_changed(draft);
+            } else if m == "solenoids" {
+                t.clone_into(&mut draft.terminal.solenoids);
+            }
+            self.terminal_outputs(draft);
+            return Ok(());
+        }
         if let Some(result) = self.set_piece_field(draft, field, text) {
+            // A part whose piece makes it a cylinder reads its type (doc 07 §5.14.3 rule 4).
+            if result.is_ok() && field.ends_with(".what") {
+                self.read_type(draft);
+            }
             return result;
         }
         if let Some(result) = self.set_row_text(draft, field, text) {
+            if field == "sections.fluid.positions" && result.is_ok() {
+                self.terminal_outputs(draft);
+            }
             return result;
         }
         let result = if let Some(key) = field.strip_prefix("tech:") {
@@ -1344,7 +1401,12 @@ impl Session {
                 return Err(PartDraftError::Refused(key!("error-part-field")));
             }
             draft.set_text(field, text);
-            self.check_field(draft, field, t)
+            let checked = self.check_field(draft, field, t);
+            // A cylinder's sizes follow its type (doc 07 §5.14.3 rule 4).
+            if checked.is_ok() && matches!(field, "type_designation" | "part_number") {
+                self.read_type(draft);
+            }
+            checked
         };
         match result {
             Ok(()) => {

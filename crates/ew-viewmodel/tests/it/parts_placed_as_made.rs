@@ -86,7 +86,7 @@ fn make(s: &mut ShellModel, start: &str, number: &str, sizes: &[(&str, String)])
         field(s, "levels", &ew_api::part_pieces::MOST_LEVELS.to_string());
     } else if pieces {
         // A contactor's coil and main pole on a schematic page; a pneumatic part's first two pieces with pins.
-        let kinds: Vec<String> = if ew_api::part_fields::Has::Fluid.holds(sheet(s).read()) {
+        let kinds: Vec<String> = if ew_api::part_fields::Has::Fluid.holds(sheet(s).read(), &sheet(s).fndefs) {
             (ew_api::part_pieces::piece_kinds().into_iter())
                 .map(|k| k.key.to_owned())
                 .filter(|k| !ew_api::part_pieces::piece_pins(k).is_empty())
@@ -137,10 +137,10 @@ fn make(s: &mut ShellModel, start: &str, number: &str, sizes: &[(&str, String)])
         pins: d.pins.iter().map(|p| p.name.clone()).collect(),
         pieces,
         levels: if levels { d.levels.len() } else { 0 },
-        drawn: ew_api::part_fields::Has::Drawn.holds(d.read()) && !station,
-        placed: ew_api::part_fields::Has::Placed.holds(d.read()),
+        drawn: ew_api::part_fields::Has::Drawn.holds(d.read(), &d.fndefs) && !station,
+        placed: ew_api::part_fields::Has::Placed.holds(d.read(), &d.fndefs),
         station,
-        fluid: ew_api::part_fields::Has::Fluid.holds(d.read()),
+        fluid: ew_api::part_fields::Has::Fluid.holds(d.read(), &d.fndefs),
         ports: s.part_bus_symbol(d).is_some(),
         tech,
     };

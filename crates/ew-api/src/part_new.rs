@@ -164,13 +164,18 @@ impl Session {
             formed: Vec::new(),
             set_aside: Vec::new(),
             taken_over: Vec::new(),
+            coils_gone: Vec::new(),
+            ports_drawn: Vec::new(),
+            type_read: None,
             cable: crate::part_cable::CableRows::new_cable(),
+            terminal: crate::part_terminal::TerminalRows::default(),
             drawn_with: None,
             drawn_faces: Vec::new(),
             fndef: None,
             manufacturer: (original.manufacturer.clone(), Vec::new()),
             // No category and no function yet.
             listed: None,
+            fndefs: ew_derive::part_fields::Pieces::default(),
             read: original.clone(),
             original,
         })
@@ -259,6 +264,7 @@ impl Session {
             p.sections.plc = Some(section);
         }
         self.apply_plc_rows(draft, &mut p)?;
+        crate::part_terminal::apply(&draft.terminal, &crate::part_terminal::rows_of(original), &mut p);
         // A part made for a symbol is drawn with it: its function definition is the main template entry.
         if p.function_template.is_empty()
             && let Some(r) = &draft.fndef

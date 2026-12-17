@@ -255,7 +255,10 @@ fn tech_values(q: &Q, device: Id<Device>) -> Vec<TechValue> {
         .flat_map(|p| {
             ew_derive::part_fields::PART_FIELDS
                 .iter()
-                .filter(|f| f.has.holds(&p.item))
+                .filter(|f| {
+                    f.has
+                        .holds(&p.item, &ew_derive::part_fields::Pieces::held(q, &p.item))
+                })
                 .filter_map(|f| f.path.strip_prefix("tech_data."))
         })
         .map(str::to_owned)

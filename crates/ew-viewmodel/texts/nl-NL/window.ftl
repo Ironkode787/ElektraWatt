@@ -214,6 +214,7 @@ bar-instrument-list = Instrumentenlijst
 bar-bus-page = Nieuwe buspagina
 bar-fluid-page = Fluïdumpagina
 bar-fluid-symbol = Fluïdumsymbool
+bar-fluid-part-new = Nieuw artikel
 bar-guide = Handleiding
 commandbar-workspaces = Werkruimte
 status-panel-front = Het paneel { $p0 } stond al open: het staat nu vooraan.

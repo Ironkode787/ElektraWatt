@@ -272,6 +272,37 @@ pub fn library_address<T>(c: &ew_schema::LibCopy<T>) -> String {
     format!("library:{}:{}", c.library_id.as_uuid(), c.item_id.as_uuid())
 }
 
+/// Whether a piece of what `key` is (a starter function's key) is one the card of pneumatic kind `kind` is for (doc
+/// 07 §5.14 rule 2): its function's category is one the card names ([`PneuKind::categories`]), which What it is lists
+/// first.
+pub fn piece_is_for(key: &str, kind: ew_derive::part_fields::PneuKind) -> bool {
+    crate::output::starter_fndef_by_key(key)
+        .is_some_and(|d| kind.is_for(d.item.category.0.as_str(), d.item.category.1.as_str()))
+}
+
+/// The solenoids the valve function of starter key `key` names ([`ew_derive::part_fields::solenoids_of`]); none for a
+/// function of no valve.
+fn solenoids_of_key(key: &str) -> Vec<String> {
+    crate::output::starter_fndef_by_key(key)
+        .map(|d| ew_derive::part_fields::solenoids_of(&d.item))
+        .unwrap_or_default()
+}
+
+/// Whether starter key `key` is a valve function.
+fn is_valve(key: &str) -> bool {
+    crate::output::starter_fndef_by_key(key)
+        .is_some_and(|d| d.item.contact_kind == ew_schema::ContactKind::Valve)
+}
+
+/// Whether starter key `key` is a valve's coil piece: its own coil or the solenoid inside it (doc 07 §5.14 rule 4).
+fn is_coil(key: &str) -> bool {
+    [
+        ew_schema::starter::FN_VALVE_COIL,
+        ew_schema::starter::FN_VALVE_SOLENOID,
+    ]
+    .contains(&key)
+}
+
 /// The names of `p`'s pins with the indexes `cps`, in their order.
 fn names(p: &Part, cps: &[u16]) -> Vec<String> {
     cps.iter()
@@ -477,6 +508,8 @@ impl PartSheet {
         fn named(n: &str, joined: bool) -> (&str, String, bool) {
             (n, n.to_owned(), joined)
         }
+        // A port is no clamp (doc 07 §5.14.2): its pin stands in no row of Connection points; the table Ports holds it.
+        let mut ports: Vec<&str> = Vec::new();
         if self.drawn_as_levels() {
             // A level's clamps are named by their letters; the pins' own names show nowhere.
             for (i, l) in self.levels.iter().enumerate() {
@@ -488,11 +521,21 @@ impl PartSheet {
         } else if self.drawn_as_pieces() {
             for p in &self.pieces {
                 let slots = piece_pins(&p.what);
+                let port = |k: usize| {
+                    (crate::output::starter_fndef_by_key(&p.what))
+                        .and_then(|d| d.item.cps.iter().nth(k))
+                        .is_some_and(|c| ew_derive::part_fields::is_fluid(&c.discipline))
+                };
+                ports.extend(
+                    (p.pins.iter().enumerate())
+                        .filter(|(k, _)| port(*k))
+                        .map(|(_, n)| n.trim()),
+                );
                 let names = p
                     .pins
                     .iter()
                     .enumerate()
-                    .filter(|(_, n)| !n.trim().is_empty())
+                    .filter(|(k, n)| !n.trim().is_empty() && !port(*k))
                     .map(|(k, n)| named(n.trim(), slots.get(k).is_some_and(|s| s.joined_with.is_some())))
                     .collect();
                 group(ConnOf::Piece(p.what.clone()), names);
@@ -517,7 +560,7 @@ impl PartSheet {
         }
         let taken: Vec<usize> = out.iter().flat_map(|g| g.rows.clone()).collect();
         for (i, k) in table.keys.iter().enumerate() {
-            if !taken.contains(&i) {
+            if !taken.contains(&i) && !ports.contains(&k.as_str()) {
                 out.push(ConnGroup {
                     of: ConnOf::Pin,
                     pins: k.clone(),
@@ -540,7 +583,80 @@ impl PartSheet {
         }
         self.pieces.remove(i);
         self.pins_from_rows();
+        self.ports_follow();
         true
+    }
+
+    /// A valve's coil pieces follow the valve function piece `i` was given (doc 07 §5.14 rule 4), whose function before
+    /// named the solenoids `before`: one coil piece per solenoid of the new function after the valve piece, those it
+    /// has kept in their order, one too many removed from the end (a named one said on the table's line, its pins with
+    /// it), one lacking added of the kind the others are (the solenoid inside a valve for a terminal, else a valve's
+    /// own coil). A valve worked by a lever or a pilot keeps no coil piece.
+    fn coils_follow(&mut self, i: usize, before: &[String]) {
+        let Some(valve) = self.pieces.get(i).map(|p| p.what.clone()) else {
+            return;
+        };
+        let solenoids = solenoids_of_key(&valve);
+        let coils = |pieces: &[PieceRow]| -> Vec<usize> {
+            (0..pieces.len()).filter(|k| is_coil(&pieces[*k].what)).collect()
+        };
+        let held = coils(&self.pieces);
+        let kind = match held.first() {
+            Some(k) if self.pieces[*k].what == ew_schema::starter::FN_VALVE_SOLENOID => {
+                ew_schema::starter::FN_VALVE_SOLENOID
+            }
+            _ => ew_schema::starter::FN_VALVE_COIL,
+        };
+        for (n, k) in held.iter().enumerate().skip(solenoids.len()).rev() {
+            let gone = self.pieces.remove(*k);
+            if gone.named().next().is_some() {
+                let solenoid = before.get(n).cloned().unwrap_or_else(|| (n + 1).to_string());
+                self.coils_gone
+                    .push((solenoid, gone.named().map(str::to_owned).collect()));
+            }
+        }
+        let mut at = coils(&self.pieces)
+            .last()
+            .copied()
+            .or_else(|| self.pieces.iter().position(|p| p.what == valve))
+            .unwrap_or(i);
+        for _ in held.len()..solenoids.len() {
+            at = (at + 1).min(self.pieces.len());
+            let row = PieceRow {
+                what: kind.to_owned(),
+                ..PieceRow::default()
+            };
+            self.pieces.insert(at, row);
+        }
+        self.coils_gone.retain(|(s, _)| !solenoids.contains(s));
+    }
+
+    /// The names piece `i`'s empty pin cells wait with, greyed (doc 07 §5.4, §5.14 rule 4): its function's pins, a
+    /// valve's second coil's B1 and B2 (as the starter valves name them), a solenoid inside a valve its solenoid (14,
+    /// 12).
+    pub fn piece_standards(&self, i: usize) -> Vec<String> {
+        let Some(row) = self.pieces.get(i) else {
+            return Vec::new();
+        };
+        let standards = piece_pins(&row.what).into_iter().map(|s| s.standard);
+        let nth = (0..i).filter(|k| is_coil(&self.pieces[*k].what)).count();
+        if !is_coil(&row.what) || nth == 0 && row.what == ew_schema::starter::FN_VALVE_COIL {
+            return standards.collect();
+        }
+        if row.what == ew_schema::starter::FN_VALVE_SOLENOID {
+            let named = (self.pieces.iter())
+                .find(|p| is_valve(&p.what))
+                .map(|p| solenoids_of_key(&p.what))
+                .and_then(|s| s.get(nth).cloned());
+            return standards.map(|s| named.clone().unwrap_or(s)).collect();
+        }
+        let letter = char::from(b'A' + u8::try_from(nth).unwrap_or(25).min(25));
+        standards
+            .map(|s| match s.strip_prefix('A') {
+                Some(rest) => format!("{letter}{rest}"),
+                None => s,
+            })
+            .collect()
     }
 
     /// A terminal of `n` levels (1 to [`MOST_LEVELS`]): a new level's clamps take the next free numbers.
@@ -673,6 +789,7 @@ impl Session {
             }
             match member {
                 "what" if t.is_empty() || piece_kinds_ref().iter().any(|k| k.key == t) => {
+                    let before = solenoids_of_key(&row.what);
                     // Another kind of piece is drawn by a symbol of its own function, with its pins.
                     if row.what != t {
                         row.symbol.clear();
@@ -682,6 +799,9 @@ impl Session {
                         }
                     }
                     t.clone_into(&mut row.what);
+                    if is_valve(t) {
+                        draft.coils_follow(i, &before);
+                    }
                     draft.pins_from_rows();
                     Ok(())
                 }
@@ -866,6 +986,28 @@ impl Session {
             }
             p.function_template = template;
         }
+        // A valve's solenoids are its valve function's, one per coil piece (doc 07 §5.14 rule 4): written from them, so
+        // a valve of one's own is a valve part to N-FL-1 and to the coil check from its first Save.
+        if let Some(solenoids) = draft.solenoids_drawn() {
+            let solenoids: Vec<Ident> = (solenoids.iter())
+                .filter_map(|s| Ident::from_input(s).ok())
+                .collect();
+            if !solenoids.is_empty() || p.sections.fluid.is_some() {
+                p.sections.fluid.get_or_insert_default().solenoids = solenoids;
+            }
+        }
         Ok(())
+    }
+}
+
+impl PartSheet {
+    /// The solenoids of a valve drawn as pieces (doc 07 §5.14 rule 4): its valve function's, one per coil piece, in
+    /// their order; `None` for a part with no valve piece.
+    pub fn solenoids_drawn(&self) -> Option<Vec<String>> {
+        let valve = (self.pieces.iter())
+            .find(|r| is_valve(&r.what))
+            .filter(|_| self.drawn_as_pieces())?;
+        let coils = self.pieces.iter().filter(|r| is_coil(&r.what)).count();
+        Some(solenoids_of_key(&valve.what).into_iter().take(coils).collect())
     }
 }

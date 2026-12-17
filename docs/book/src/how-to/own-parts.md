@@ -11,13 +11,14 @@ You need an open project.
 ## Start a new part
 
 1. Choose **New part** in the bar of Parts, or **New part…** in the device browser (**Draw ▸ Place ▸ Device from
-   part…**, `Shift+I`) or in the part dialog (**Choose part…**).
+   part…**, `Shift+I`) or in the part dialog (**Choose part…**). **Fluid ▸ New pneumatic part…** opens it at the
+   Pneumatics cards.
 2. The sheet asks first: **What is it?** Its cards stand in four groups, Devices; Terminals, cables and wiring;
    Cabinet; Pneumatics, each with a line of what it will ask for. Choose the card of your part: **Device with
    symbols** for a contactor or a breaker, **Device drawn as a box** for a power supply or a device on a bus, **PLC
    card or station**, **Pushbutton or lamp in a door**, **Terminal**, **Cable**, **Wire**, **Ferrule or lug**,
    **Marker**, **Cable gland**, **Enclosure**, **Mounting plate**, **Rail**, **Wiring duct**, **End bracket or
-   accessory**, **Valve**, **Tube** or **Other pneumatic device**.
+   accessory**, or one of the pneumatic cards ([A pneumatic part](#a-pneumatic-part)).
 3. The sheet shows what that kind needs and nothing else. Type the **Maker**, the **Part number** and a
    **Description**: these are all a part needs to be saved. A maker your libraries do not have yet is made with the
    part.
@@ -189,6 +190,31 @@ its clamps, a on side 1 and b on side 2: you type no clamp names. On the strip t
 three is 1, 2, 3, the next 4, 5, 6, and a wire end prints the level and the clamp, such as -X1:2/a. The end plate and
 the end bracket a terminal comes with go under **Comes with**; an end plate, a cover or an end bracket of your own
 starts from **End bracket or accessory**, and you choose it on the strip's rows in the Terminal strips table.
+
+## A pneumatic part
+
+**Fluid ▸ New pneumatic part…** opens What is it? at its Pneumatics cards: **Valve** (on its own, with its coil),
+**Valve for a terminal** (its coils inside it, on a valve terminal), **Valve terminal**, **Cylinder**, **Gripper or
+drive**, **Sensor**, **Air preparation**, **Flow or check valve**, **Fitting**, **Tube** and **Other pneumatic
+device**. The sheet shows what that kind needs, read from the part itself: a part drawn as a cylinder is a cylinder,
+whichever card it began from.
+
+- **Pneumatics** holds the table **Ports**, a row per port the pieces draw (A and B of a cylinder, 1 to 5 of a valve),
+  with its thread, the tube its push-in takes and its flow. A row with nothing but its port is not saved. A port takes
+  a tube, not a wire: it has no row under Connection points.
+- **A valve's coils follow its function.** Choose the valve function under **What it is** (its row shows its symbol);
+  a bistable valve gets a second coil, with pins B1 and B2 waiting greyed, and **Solenoids** under Pneumatics reads
+  14, 12.
+- **A cylinder's piston and stroke are read from its type.** A type written series-piston-stroke, such as
+  CY-32-100-PPV-A, fills Piston diameter 32 and Stroke 100, each marked "Read from its type". A value you type
+  instead stays. **Mode of operation** shows greyed what the cylinder piece draws until you choose one.
+- **A valve terminal** has its **Kind** (Bus node or Multipin), its **Positions**, **Fewest positions** and **Most
+  positions**, and **Solenoids per position**, which writes the outputs or the plug pins of every position.
+
+After **Save**, the message offers **Use it now** for a part a page places by itself: Parts closes and the part hangs
+on the pointer on the fluid page, a valve terminal with its Positions field, a tube as the Tube tool's tube. A valve
+for a terminal, a sensor and a fitting go where they belong: a position of a terminal, Add sensors… on a cylinder, a
+tube's end.
 
 ## A device that is a box with pins
 

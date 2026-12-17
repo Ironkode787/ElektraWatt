@@ -131,7 +131,7 @@ fn row_lacks_sentence(row: &ew_api::parts_set::SetRow, line: &str) -> Option<Str
     if !matches!(row.status, SetStatus::New | SetStatus::Changed) {
         return None;
     }
-    let lacks: Vec<String> = ew_api::part_fields::lacks(row.part.as_ref()?)
+    let lacks: Vec<String> = ew_api::part_fields::lacks(row.part.as_ref()?, &Default::default())
         .iter()
         .filter(|l| matches!(l.without, Without::Refused | Without::Skipped))
         .map(|l| strings::render(&l.text()))
@@ -405,7 +405,10 @@ impl Area<State> {
         };
         let part = shown.shown().and_then(|r| r.part.clone());
         (shown.texts, shown.ready) = match part {
-            Some(p) => (session.set_row_texts(&p), ew_api::part_fields::ready_for(&p)),
+            Some(p) => (
+                session.set_row_texts(&p),
+                ew_api::part_fields::ready_for(&p, &Default::default()),
+            ),
             None => (Vec::new(), Vec::new()),
         };
     }

@@ -158,6 +158,39 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             |s, _| s.act_fluid_picker("AirPreparation"),
         ),
     )),
+    // Fluid ▸ Place: New pneumatic part… opens Parts on What is it? at its Pneumatics cards (doc 07 §5.14 rule 10);
+    // small, under Add sensors…, and read New part in the bar, so that the tab keeps within 1920 in the pseudo-locale.
+    placed(
+        place(
+            Group::FluidPlace,
+            5,
+            CommandSize::Small,
+            Some(key!("bar-fluid-part-new")),
+        ),
+        "cube-plus",
+        act(
+            "fluid.part_new",
+            View,
+            Menu::Fluid,
+            &[],
+            writable,
+            None,
+            |s, _| s.act_discipline_part_new(ew_api::parts::StartGroup::Fluid),
+        ),
+    ),
+    // Use it now on the toast of a new pneumatic part's Save (doc 07 §5.14 rule 12).
+    with_params(
+        "part:text",
+        hidden(act(
+            "fluid.use_part",
+            Command,
+            Menu::Fluid,
+            &[],
+            writable,
+            None,
+            |s, p| s.lens_mut::<fluid::State>().act_fluid_use_part(p),
+        )),
+    ),
     // Fluid ▸ Media: the medium table (New medium… and Fluid settings… are declared in `automation`).
     placed(
         place(Group::Media, 3, CommandSize::Small, None),

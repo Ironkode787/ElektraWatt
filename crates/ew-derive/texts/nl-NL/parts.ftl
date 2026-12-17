@@ -284,11 +284,11 @@ part-field-fluid-transform-vacuum = Vacuümpoort van de ejector
 part-field-fluid-transform-vacuum-in = vacuümpoort van de ejector
 part-field-fluid-ports-designation = Poort
 part-field-fluid-ports-designation-in = poort
-part-field-fluid-ports-position = Stand van de poort
-part-field-fluid-ports-position-in = stand van de poort
+part-field-fluid-ports-position = Positie van de poort
+part-field-fluid-ports-position-in = positie van de poort
 part-field-fluid-ports-push-in = Insteek voor een slang van
-part-field-fluid-ports-qn = Doorstroming
-part-field-fluid-ports-qn-in = doorstroming
+part-field-fluid-ports-qn = Nominaal normdebiet
+part-field-fluid-ports-qn-in = nominaal normdebiet
 part-field-fluid-ports-thread = Poortschroefdraad
 part-field-fluid-ports-thread-in = poortschroefdraad
 part-field-fluid-fitting-thread = Schroefdraad van de koppeling
@@ -620,7 +620,7 @@ part-says-configured = Afgedrukt in de stuklijst als bestelcode met zijn samenst
 
 part-stored-not-read = Geen lijst drukt het af en geen controle leest het.
 part-stored-import = Een bestand van de fabrikant bracht het; geen lijst drukt het af.
-part-stored-not-yet = Niets leest het nog.
+part-stored-coil-power = Gelezen als het Vermogen van het artikel waar de technische gegevens er geen hebben: het blad vraagt Vermogen.
 
 ## De velden die een zin noemt samenvoegen
 

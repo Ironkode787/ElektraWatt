@@ -289,8 +289,8 @@ part-field-fluid-ports-designation-in = port
 part-field-fluid-ports-position = Position of the port
 part-field-fluid-ports-position-in = position of the port
 part-field-fluid-ports-push-in = Push-in for a tube of
-part-field-fluid-ports-qn = Flow
-part-field-fluid-ports-qn-in = flow
+part-field-fluid-ports-qn = Standard nominal flow rate
+part-field-fluid-ports-qn-in = standard nominal flow rate
 part-field-fluid-ports-thread = Port thread
 part-field-fluid-ports-thread-in = port thread
 part-field-fluid-fitting-thread = Fitting thread
@@ -624,7 +624,7 @@ part-says-configured = Printed in the parts list as the order code and its compo
 
 part-stored-not-read = No list prints it and no check reads it.
 part-stored-import = A maker's file brought it; no list prints it.
-part-stored-not-yet = Nothing reads it yet.
+part-stored-coil-power = Read as the part's Power where its technical data has none: the sheet asks Power.
 
 ## Joining the fields a sentence names
 

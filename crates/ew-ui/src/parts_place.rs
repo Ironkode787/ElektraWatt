@@ -13,7 +13,7 @@ use ew_viewmodel::ew_api::output::Uuid;
 use ew_viewmodel::ew_api::part_fields::Group;
 use ew_viewmodel::ew_api::parts::{Lives, PartFound, PartScope};
 use ew_viewmodel::shell::ShellModel;
-use ew_viewmodel::shell::parts::parts_place::{group_hint, group_line, lives_words, table_hint};
+use ew_viewmodel::shell::parts::parts_place::{group_hint, group_line, lives_words, table_hint, table_title};
 use ew_viewmodel::shell::parts_place_state::{Asking, LIST_ROWS, OpenSheet, PartsPlace};
 use ew_viewmodel::{count_key, key, strings};
 use serde_json::json;
@@ -364,7 +364,7 @@ impl PlaceView {
         }
         let Some(open) = &place.sheet else {
             if let Some(asking) = place.asking {
-                question(ui, asking, events);
+                question(ui, asking, place.asked_at, two, events);
                 return;
             }
             // In the Workshop stock, where the stock is changed: in the list.
@@ -956,12 +956,20 @@ fn group_fields(
             if group == Group::Plc {
                 save |= plc_section(ui, d, events);
             }
-            let cells = d
+            // A cylinder's Mode of operation, while empty, shows greyed what its piece draws (doc 07 §5.14 rule 5).
+            let acting = d.acting_drawn().map(|a| choice_words(ACTING, a));
+            let (before, after) = if group == Group::Valve {
+                pneumatic_cells(open, editable)
+            } else {
+                (Vec::new(), Vec::new())
+            };
+            let rows = d
                 .rows
                 .iter()
                 .filter(|r| r.group == group && d.shows(r.path))
                 .map(|row| {
-                    let cell = row_cell(Some(open), (row, None), editable, None);
+                    let hint = (row.path == ACTING).then_some(acting.as_deref()).flatten();
+                    let cell = row_cell(Some(open), (row, hint), editable, None);
                     if row.path == PLATE && editable {
                         let cell: crate::parts_sheet::Cell<'_> = Box::new(move |ui, ev| {
                             let enter = cell(ui, ev);
@@ -972,10 +980,14 @@ fn group_fields(
                     } else {
                         cell
                     }
-                })
-                .collect();
+                });
+            let cells = before.into_iter().chain(rows).chain(after).collect();
             save |= crate::parts_sheet::grid(ui, cells, events);
             for table in d.tables.iter().filter(|x| x.group == group && d.shows(x.path)) {
+                if let Some(title) = table_title(table.path) {
+                    ui.add_space(t.space_2);
+                    ui.label(RichText::new(title).font(theme::font(&t.type_label)));
+                }
                 if let Some(text) = table_hint(table.path) {
                     ui.add(egui::Label::new(components::small_secondary(&t, text)).wrap());
                 }
@@ -996,6 +1008,91 @@ fn group_fields(
 
 /// A cabinet's mounting plate, the field that names it.
 const PLATE: &str = "sections.enclosure.plate";
+
+/// A cylinder's mode of operation, which shows greyed what its piece draws while it is empty.
+const ACTING: &str = "sections.fluid.cylinder.acting";
+
+/// The cells Pneumatics shows besides its declared rows, those before them and those after them (doc 07 §5.14, doc 11
+/// valve terminals, "What Parts shows"): a valve terminal's Kind before its Positions and its Solenoids per position
+/// after them, each writing its station's outputs or its plug pins; a valve's Solenoids, which its coil pieces give and
+/// which is not typed, after its coil's fields.
+fn pneumatic_cells(
+    open: &OpenSheet,
+    editable: bool,
+) -> (
+    Vec<crate::parts_sheet::Cell<'_>>,
+    Vec<crate::parts_sheet::Cell<'_>>,
+) {
+    let d = &open.sheet;
+    let choice_cell = |field: &'static str, label: strings::Key<'static>, value: &'static [&'static str]| {
+        let cell: crate::parts_sheet::Cell<'_> = Box::new(move |ui, ev| {
+            let text = match field {
+                "terminal.kind" => d.terminal.kind.as_str(),
+                _ => d.terminal.solenoids.as_str(),
+            };
+            let v = crate::parts_sheet::Value {
+                field,
+                label: strings::text(label),
+                text,
+                unit: None,
+                help: None,
+                says: open.field_says(field),
+                hint: None,
+                editable,
+                focus: false,
+            };
+            let choices: Vec<String> = value.iter().map(|c| (*c).to_owned()).collect();
+            let words = |w: &str| match w {
+                "node" => strings::text(key!("part-terminal-kind-node")).to_owned(),
+                "multipin" => strings::text(key!("part-terminal-kind-multipin")).to_owned(),
+                "" => strings::text(key!("part-size-mount-none")).to_owned(),
+                n => n.to_owned(),
+            };
+            if let Some(c) = crate::parts_sheet::choice(ui, &v, &choices, words) {
+                ev.push(Event::Action(
+                    "parts.field",
+                    json!({ "field": field, "value": c }),
+                ));
+            }
+            false
+        });
+        cell
+    };
+    let terminal = !d.terminal.kind.is_empty()
+        || d.pneumatic_kind() == Some(ew_viewmodel::ew_api::part_fields::PneuKind::ValveTerminal);
+    if terminal {
+        return (
+            vec![choice_cell(
+                "terminal.kind",
+                key!("part-terminal-kind"),
+                &["node", "multipin"],
+            )],
+            vec![choice_cell(
+                "terminal.solenoids",
+                key!("part-terminal-solenoids"),
+                &["1", "2"],
+            )],
+        );
+    }
+    let Some(solenoids) = d.solenoids_shown() else {
+        return (Vec::new(), Vec::new());
+    };
+    let cell: crate::parts_sheet::Cell<'_> = Box::new(move |ui, _| {
+        let label = strings::text(key!("part-field-fluid-solenoids"));
+        let none = strings::text(key!("part-solenoids-none"));
+        let _ = crate::parts_sheet::line(
+            ui,
+            ("fluid.solenoids", label),
+            (&solenoids, Some(none)),
+            None,
+            None,
+            (false, false),
+            None,
+        );
+        false
+    });
+    (Vec::new(), vec![cell])
+}
 
 /// Under the value of a cabinet's mounting plate, in its cell: Choose a plate… among the plates there are, and New
 /// plate…, made in passing (doc 07 §5.5), whose Save returns here with it chosen.
@@ -2316,17 +2413,31 @@ fn read_only_facts(ui: &mut Ui, e: &OpenSheet) {
     }
 }
 
-/// The card width of What is it? and the gap between cards.
-const CARD_WIDTH: f32 = 300.0;
+/// The card width of What is it? at 1920 × 1080, and at 2560 × 1440, where the cards grow with the width (doc 07
+/// §5.14 rule 1).
+const CARD_WIDTH: [f32; 2] = [300.0, 400.0];
 
 /// New part…'s first question (doc 07 §5.5, picture v10): the starts' cards in their groups, three to a row, and A
-/// part like it…; or, after that card, the line that asks for the part to start from.
-fn question(ui: &mut Ui, asking: Asking, events: &mut Vec<Event>) {
+/// part like it…; or, after that card, the line that asks for the part to start from. Asked at a group of its cards
+/// (`asked`, [`PartsPlace::asked_at`]), Pneumatics, it opens scrolled to its end once, so that the pneumatic cards are
+/// in view (doc 07 §5.14 rule 1); asked anew it opens at its top.
+fn question(
+    ui: &mut Ui,
+    asking: Asking,
+    asked: (Option<ew_viewmodel::ew_api::parts::StartGroup>, u64),
+    two: bool,
+    events: &mut Vec<Event>,
+) {
     use ew_viewmodel::ew_api::parts::{STARTS, StartGroup};
     let t = theme::current(ui.ctx());
+    let card = CARD_WIDTH[usize::from(two)];
     let width = ui
         .available_width()
-        .min(3.0 * CARD_WIDTH + 2.0 * t.space_3 + 2.0 * t.space_5);
+        .min(3.0 * card + 2.0 * t.space_3 + 2.0 * t.space_5);
+    // The asking it last opened scrolled for: each asking scrolls once, so the person scrolls freely after it.
+    let scrolled = egui::Id::unique("parts-question-scrolled");
+    let to_end =
+        asked.0 == Some(StartGroup::Fluid) && ui.ctx().data(|d| d.get_temp::<u64>(scrolled)) != Some(asked.1);
     let rect = egui::Rect::from_min_size(
         pos2(ui.max_rect().center().x - width / 2.0, ui.cursor().top()),
         vec2(width, ui.available_height()),
@@ -2335,7 +2446,7 @@ fn question(ui: &mut Ui, asking: Asking, events: &mut Vec<Event>) {
         .rect_filled(rect, theme::radius(t.radius_lg), t.surface_panel.color32());
     ui.scope_builder(UiBuilder::new().max_rect(rect.shrink(t.space_5)), |ui| {
         ScrollArea::vertical()
-            .id_salt("parts-question")
+            .id_salt(("parts-question", asked.1))
             .auto_shrink([false, false])
             .show(ui, |ui| {
                 ui.label(
@@ -2352,7 +2463,7 @@ fn question(ui: &mut Ui, asking: Asking, events: &mut Vec<Event>) {
                 ui.label(
                     RichText::new(strings::text(key!("parts-what-is-it"))).color(t.text_secondary.color32()),
                 );
-                let cols = ((ui.available_width() + t.space_3) / (CARD_WIDTH + t.space_3))
+                let cols = ((ui.available_width() + t.space_3) / (card + t.space_3))
                     .floor()
                     .max(1.0);
                 let card_w = (ui.available_width() - (cols - 1.0) * t.space_3) / cols;
@@ -2407,6 +2518,10 @@ fn question(ui: &mut Ui, asking: Asking, events: &mut Vec<Event>) {
                         json!({ "like": true }),
                     )],
                 );
+                if to_end {
+                    ui.scroll_to_cursor(Some(egui::Align::BOTTOM));
+                    ui.ctx().data_mut(|d| d.insert_temp(scrolled, asked.1));
+                }
             });
     });
 }

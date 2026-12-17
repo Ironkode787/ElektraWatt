@@ -93,9 +93,11 @@ they are entered, and the three things the sheet does for a pneumatic part alone
    valve function its reset and its manual override), the type and the description carry them in the maker's words,
    and nothing computes with them; the force is computed (air consumption and force, [11](11-concepts-rules.md)), and
    the pressure is the medium's.
-10. **Fluid ▸ New pneumatic part.** The Fluid tab has a group **Parts** (Artikelen) after Place, with one large button
-    **New pneumatic part** (the menu and the palette read "New pneumatic part…" / "Nieuw pneumatisch artikel…"), the
-    action `fluid.part_new`: Parts opens on What is it? at its Pneumatics cards, as `parts.new {group: "pneumatics"}`
+10. **Fluid ▸ New pneumatic part.** The Fluid tab's group Place ends in a small button **New part** (Nieuw artikel),
+    under Add sensors…: a group of its own would fold the tab's last groups at 1920 × 1080 in the pseudo-locale, and
+    the button under Add sensors… takes no room. The menu and the palette read "New pneumatic part…" / "Nieuw
+    pneumatisch artikel…"; its icon is a box with a plus. The action `fluid.part_new`: Parts opens on What is it? at its
+    Pneumatics cards, as `parts.new {group: "pneumatics"}`
     opens it (`group` names a group of the question; another name is refused as a parameter that is not known). It is
     greyed with no project open, as New part… is. The device browser opened at the pneumatic parts (Fluid symbol,
     Valve terminal, Air supply) has New part… at its foot as always; there it opens the question at its Pneumatics

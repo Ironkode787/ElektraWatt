@@ -329,8 +329,11 @@ fn schematic(t: &mut Typing<'_>, found: &mut Findings, label: &str) {
             .filter(|k| !ew_api::part_pieces::piece_pins(k).is_empty())
             .take(2)
             .collect();
+        // A start's own pieces (a valve's function and coil) are typed over; more are added.
         for (i, what) in kinds.iter().enumerate() {
-            t.d.add_piece();
+            if i >= t.d.pieces.len() {
+                t.d.add_piece();
+            }
             t.set_any(
                 &format!("pieces[{i}].what"),
                 std::slice::from_ref(what),
@@ -451,7 +454,7 @@ fn make(
         .filter(|f| !(f.path.starts_with(RANGE) && groups.contains(&Group::Plc)))
     {
         let shape: ew_schema::Part = serde_json::from_value(part.clone()).expect("a part");
-        if f.has.holds(&shape) && !filled(s, &part, f.path) {
+        if f.has.holds(&shape, &s.part_fndefs(&s.query(), &shape)) && !filled(s, &part, f.path) {
             found.say(format!(
                 "{label}: the walk cannot fill {} ({:?})",
                 f.path, f.group

@@ -691,7 +691,7 @@ fn a_filled_cell_on_a_field_its_kind_lacks_is_said_of_its_row_for_every_kind_of_
                     && f.path.contains('.')
                     && !f.path.contains('[')
                     && f.path.rsplit('.').next() == Some(word)
-                    && f.has.holds(&shape)
+                    && f.has.holds(&shape, &Default::default())
             })
         };
         // The columns the kind lacks, each with a value that would be right for a kind that has it.

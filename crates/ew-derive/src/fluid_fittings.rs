@@ -18,7 +18,8 @@ use crate::Q;
 use crate::fluid_rows::{TubeEnd, TubeRow, TubeRows};
 
 /// The physical data of the port `port` of function `f` (doc 11 §2.6 rule 7, §5.4 `port_data`), read per datum: on a
-/// valve, its module's entry for the valve's position gives the connection (its thread or push-in size) where it
+/// valve, its module's entry for the valve's position, else the module's entry with no position, which holds for every
+/// position without one of its own (doc 07 §5.14.1 rule 2), gives the connection (its thread or push-in size) where it
 /// names one and the nominal flow where it gives one, the device's own part's entry each datum the module's leaves out
 /// (a terminal whose base is push-in still passes the flow of the valve on it); `None` where neither part names the
 /// port.
@@ -45,7 +46,8 @@ pub fn port_data(q: &Q, f: Id<Function>, port: &str) -> Option<FluidPortData> {
     let module = dev
         .parent
         .and_then(|m| devices.get(m))
-        .and_then(|m| position.and_then(|p| entry(m, Some(p))));
+        .zip(position)
+        .and_then(|(m, p)| entry(m, Some(p)).or_else(|| entry(m, None)));
     let own = entry(dev, None);
     let Some(mut data) = module else {
         return own;

@@ -78,6 +78,10 @@ keys! {
     FN_IP = "ew.fn.ip";
     /// The function definition of the program's own graphics (a junction, a cable mark, the bus symbol).
     FN_GRAPHIC = "ew.fn.graphic";
+    /// The coil of a valve on its own, its pins wired (A1, A2): what a new valve's coil piece is (doc 07 §5.14 rule 4).
+    FN_VALVE_COIL = "ew.fn.valve-coil";
+    /// The solenoid inside a valve on a valve terminal, driven through the terminal (its point not physical).
+    FN_VALVE_SOLENOID = "ew.fn.valve-solenoid";
     /// The black box's symbol.
     GEN_BLACKBOX = "ew.gen.blackbox";
     /// The black box's symbol, QElectroTech edition (what [`for_grid`] names on that grid).

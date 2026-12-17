@@ -422,6 +422,7 @@ note-action-go-to-page = Naar pagina
 note-action-show-messages = Meldingen tonen
 note-action-wheel-scrolls = Wiel schuift de pagina
 note-action-route-his = Ook deze routeren…
+note-action-use-now = Nu gebruiken
 history-redo-to = Tot hier opnieuw
 history-origin-gui = met de hand
 history-origin-from = uit { $p0 }

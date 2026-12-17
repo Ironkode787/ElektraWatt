@@ -315,7 +315,7 @@ fn sheet_row(
                 if r.key == "what"
                     && let (Some(w), Some(current)) = (what, value.as_deref())
                 {
-                    let (_, picked) = crate::what_selector::what_selector(
+                    let (_, picked, _) = crate::what_selector::what_selector(
                         ui,
                         ("sheet", r.key),
                         crate::what_selector::WhatSelector {

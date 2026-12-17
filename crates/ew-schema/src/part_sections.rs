@@ -380,6 +380,31 @@ pub struct CylinderData {
     pub extra: Extra,
 }
 
+impl CylinderData {
+    /// The piston diameter and the stroke, in millimetres, that a cylinder's type reads (doc 07 §5.14.3), the one rule
+    /// Parts and the EDZ import read a type by: split at its hyphens, the first group holds a letter (the series), and
+    /// the first later group that is a whole number above zero and the group right after it, a whole number above zero
+    /// too, are the piston diameter and the stroke, leading zeros read (`CY-32-100-PPV-A` reads 32 and 100,
+    /// `CY-S-10-25-P` 10 and 25). A type with no such pair reads nothing, never a wrong pair: `ABC32-100Z` (the piston
+    /// inside the series), `XY-S032-0100` (one whole number).
+    #[must_use]
+    pub fn sizes_of_type(text: &str) -> Option<(u32, u32)> {
+        let whole = |g: &str| {
+            (!g.is_empty() && g.bytes().all(|b| b.is_ascii_digit()))
+                .then(|| g.parse::<u32>().ok())
+                .flatten()
+                .filter(|n| *n > 0)
+        };
+        let mut groups = text.trim().split('-');
+        if !groups.next()?.chars().any(char::is_alphabetic) {
+            return None;
+        }
+        let piston = groups.by_ref().find_map(whole)?;
+        let stroke = whole(groups.next()?)?;
+        Some((piston, stroke))
+    }
+}
+
 /// How a cylinder is driven (doc 11 §2.6): air one way and a spring back, or air both ways.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
