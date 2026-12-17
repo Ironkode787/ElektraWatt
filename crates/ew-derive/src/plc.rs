@@ -1772,8 +1772,10 @@ impl Query for SolenoidPositions {
         let mut at: BTreeMap<u32, Id<Device>> = BTreeMap::new();
         let mut children: Vec<Id<Device>> = q.idx().device_children(*key).collect();
         children.sort();
+        // A child module stands in the row of modules, not on a valve position (doc 10 §3.7).
         for c in children {
-            if let Some(p) = devices.get(c).and_then(|d| d.position) {
+            let on_position = devices.get(c).filter(|d| !crate::in_module_row(d));
+            if let Some(p) = on_position.and_then(|d| d.position) {
                 at.entry(p).or_insert(c);
             }
         }

@@ -811,6 +811,32 @@ fn a_module_is_never_a_valve_position() {
     }
 }
 
+/// Doc 10 §3.7: a valve put on position 1 after the module (whose ID is the lower) has its solenoid bound to the
+/// position's first output (normaliser N2), and the solenoid map names that valve at position 1, not the module.
+#[test]
+fn a_valve_beside_a_module_drives_its_own_output() {
+    let mut s = project(2118);
+    let (_, doc) = own_terminal(&s, "OWN-VTM-4", Some((4, 16)), 4);
+    let t = place(&mut s, &doc, None, (40_000_000, 40_000_000)).expect("placed");
+    let m = add_module(&mut s, t, None).expect("added");
+    let v = valve(&s);
+    occupy(&mut s, t, 1, v).expect("a valve on 1");
+    let q = s.query();
+    let slots = q.get::<ew_derive::ValveSlots>(Id::from_uuid(t));
+    let Some(ew_derive::ValveSlot::Valve { device, .. }) = slots.slots.first().cloned() else {
+        panic!("a valve on 1: {:?}", slots.slots);
+    };
+    assert_ne!(device.as_uuid(), m);
+    let slots = q.get::<ew_derive::SolenoidPositions>(Id::from_uuid(t));
+    let first = slots.iter().find(|x| x.position == 1).expect("position 1");
+    assert_eq!(first.valve, Some(device));
+    let bound = q
+        .table::<ew_schema::Channel>()
+        .iter()
+        .any(|(_, c)| c.module.as_uuid() == t && c.number == 0 && c.binding.is_some());
+    assert!(bound, "output 0 of the terminal drives the valve on 1");
+}
+
 /// Doc 11 §3.2 rules 4 and 5: raising and lowering the count never count a module: with a module and valves on 1 to 4,
 /// the count goes from 6 to 4 and back, the module whole and nothing outside the positions; undo of each.
 #[test]

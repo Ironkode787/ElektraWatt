@@ -246,7 +246,8 @@ impl Normaliser for SolenoidBinding {
                 .into_iter()
                 .filter_map(|c| tx.get::<Device>(c))
                 .collect();
-            for c in children {
+            // A child module stands in the row of modules, not on a valve position (doc 10 §3.7).
+            for c in children.iter().filter(|c| !ew_derive::in_module_row(c)) {
                 if let Some(p) = c.position {
                     at.entry(p).or_insert(c.id);
                 }
