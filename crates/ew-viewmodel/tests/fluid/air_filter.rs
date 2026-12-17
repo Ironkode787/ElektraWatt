@@ -11,6 +11,36 @@ use ew_viewmodel::navigators::NavKind;
 use ew_viewmodel::shell::{Mode, ShellModel};
 use serde_json::json;
 
+/// A writable copy of the sample on 201 without the medium its script gives the air supply -201X1 (deleted through the
+/// session), so that the supply's Medium row is empty and offers the usual media.
+fn sample_without_medium(tmp: &Tmp) -> ShellModel {
+    use ew_viewmodel::ew_api::output::NavKind as Nav;
+    use ew_viewmodel::ew_api::{AnyCommand, Session, StoreOptions};
+    let (mut session, _) =
+        Session::open_read_only(std::path::Path::new(crate::common::SAMPLE), "test").expect("the sample");
+    let media: Vec<String> = (session.navigator_table(Nav::Media).nodes.iter())
+        .filter(|n| n.table_row)
+        .flat_map(|n| n.records.iter().map(ToString::to_string))
+        .collect();
+    assert!(!media.is_empty(), "the sample's medium");
+    for medium in media {
+        session
+            .execute(&AnyCommand {
+                name: "fluid.medium.edit".into(),
+                params: json!({ "medium": medium }),
+            })
+            .expect("the medium deleted");
+    }
+    let dir = tmp.0.join("no-medium.ew");
+    let mut fresh = Session::new(session.world().model.clone(), Default::default());
+    fresh.create(&dir, StoreOptions::new("test")).expect("the copy");
+    fresh.close();
+    let mut s = tmp.empty_shell(Mode::Headless);
+    done(&mut s, "file.open", json!({ "dir": dir.to_string_lossy() }));
+    done(&mut s, "page.goto", json!({ "folio": "201" }));
+    s
+}
+
 /// The labels of the Air consumption's rows on show, in display order.
 fn shown(s: &ShellModel) -> Vec<String> {
     let n = s.nav(NavKind::Air).expect("the Air consumption tab");
@@ -85,7 +115,7 @@ fn choose_medium(s: &mut ShellModel, words: &str) {
 #[test]
 fn a_medium_that_is_no_compressed_air_is_no_supply() {
     let tmp = Tmp::new("air-no-supply");
-    let mut s = tmp.sample_in(Mode::Headless, true, "201");
+    let mut s = sample_without_medium(&tmp);
     choose_medium(&mut s, "Hydraulic oil");
     done(&mut s, "navigator.show", json!({"kind": "air", "on": true}));
     let no_supply = |s: &ShellModel, name: &str| {
@@ -115,7 +145,7 @@ fn a_medium_that_is_no_compressed_air_is_no_supply() {
 #[test]
 fn enter_with_nothing_highlighted_keeps_the_list_and_says_nothing_is_chosen() {
     let tmp = Tmp::new("air-nothing-chosen");
-    let mut s = tmp.sample_in(Mode::Headless, true, "201");
+    let mut s = sample_without_medium(&tmp);
     done(
         &mut s,
         "fluid.medium_new",

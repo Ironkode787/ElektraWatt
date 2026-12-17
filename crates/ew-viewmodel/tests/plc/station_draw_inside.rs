@@ -13,6 +13,15 @@ use serde_json::json;
 fn a_cpu_drawn_on_a_full_page_stands_inside_its_drawing_area() {
     let tmp = Tmp::new("station-draw-inside");
     let mut s = tmp.sample_in(Mode::Headless, true, "104");
+    // Without the cylinder sensors -201B1 and -201B2 and their terminals, which leave 104 no room for a new box.
+    let sensors: Vec<String> = ["-201B1", "-201B2"]
+        .into_iter()
+        .map(str::to_owned)
+        .chain((3..=8).map(|n| format!("-X1041:{n}")))
+        .map(|t| format!("tag:{t}"))
+        .collect();
+    done(&mut s, "select.set", json!({ "refs": sensors }));
+    done(&mut s, "edit.delete_selection", json!({}));
     let before: Vec<_> = s
         .canvas()
         .unwrap()

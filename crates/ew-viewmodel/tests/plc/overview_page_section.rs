@@ -9,19 +9,19 @@ use crate::common::{Tmp, done};
 use ew_viewmodel::shell::Mode;
 use serde_json::json;
 
-/// The To do's three steps on a new valve terminal of the sample: its box on page 104, its box on fluid page 201,
-/// then Make the overview page, applied. The new overview page is in the section of 201, not of 104.
+/// The To do's three steps on a new valve terminal of the sample: its box on page 103, its box on fluid page 201,
+/// then Make the overview page, applied. The new overview page is in the section of 201, not of 103.
 #[test]
 fn the_overview_page_of_the_todo_stands_in_the_fluid_section() {
     let tmp = Tmp::new("overview-section");
-    let mut s = tmp.sample_in(Mode::Headless, true, "104");
+    let mut s = tmp.sample_in(Mode::Headless, true, "103");
     let _ = s.dispatch("plc.new_station", &json!({"kind": "valve_terminal"}));
     done(&mut s, "plc.rack_set", json!({"head": "EW-GEN-VTM-1"}));
     done(&mut s, "plc.rack_create", json!({}));
     let station = s.station_tab().and_then(|t| t.station).expect("the station");
     // Each step shows the page it draws on; the view opens again for the next.
     let view = json!({"station": station.to_string()});
-    done(&mut s, "plc.rack_next", json!({"step": "draw", "folio": "104"}));
+    done(&mut s, "plc.rack_next", json!({"step": "draw", "folio": "103"}));
     done(&mut s, "plc.rack_editor", view.clone());
     // On the fluid page its box is on the pointer: a click below the drawing places it.
     done(&mut s, "plc.rack_next", json!({"step": "fluid", "folio": "201"}));
@@ -50,7 +50,7 @@ fn the_overview_page_of_the_todo_stands_in_the_fluid_section() {
     assert!(!new.is_empty(), "the overview page is made");
     for folio in &new {
         assert_eq!(section_of(folio), section_of("201"), "overview page {folio}");
-        assert_ne!(section_of(folio), section_of("104"), "overview page {folio}");
+        assert_ne!(section_of(folio), section_of("103"), "overview page {folio}");
     }
     s.shutdown();
 }

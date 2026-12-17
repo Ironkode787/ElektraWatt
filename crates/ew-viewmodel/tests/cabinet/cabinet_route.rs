@@ -129,8 +129,9 @@ fn route_on_902_opens_the_cabinets_card_and_apply_stores_the_ways() {
     );
     let groups: Vec<_> = card.columns().groups().cloned().collect();
     // The wire to the earth stud keeps its typed length, longer than the way Route gives (the loop to the stud's ring
-    // lug); the sample's field devices are wired by cables, so no wire is made on site (the Made on site rows are
-    // `ew-api`'s cabinet_route tests).
+    // lug); of the sample's field devices only the cylinder sensors -201B1 and -201B2 are wired without a cable, and
+    // their wires are made on site, each said by its end in +FLD (the other Made on site rows are `ew-api`'s
+    // cabinet_route tests).
     let typed = groups[2]
         .rows
         .iter()
@@ -141,7 +142,13 @@ fn route_on_902_opens_the_cabinets_card_and_apply_stores_the_ways() {
         "{}",
         typed.cells[1]
     );
-    assert!(groups[3].rows.is_empty(), "{:?}", groups[3].rows);
+    assert!(
+        !groups[3].rows.is_empty()
+            && (groups[3].rows.iter())
+                .all(|r| r.cells[1].starts_with("its end -201B") && r.cells[1].ends_with(" is in +FLD")),
+        "{:?}",
+        groups[3].rows
+    );
     let duct = &groups[0].rows[0];
     assert!(
         duct.cells[2].contains(" wires · fullest piece ")
@@ -216,9 +223,9 @@ fn route_on_902_opens_the_cabinets_card_and_apply_stores_the_ways() {
     let card = cabinet_card(&shell).expect("the cabinet's card");
     let lead = ew_viewmodel::strings::render(&card.lead);
     assert!(lead.starts_with("Route: cabinet +CAB. "), "{lead}");
-    // The sample's field devices are wired by cables: the lead names no wire made on site.
+    // The cylinder sensors' wires are the sample's only ones made on site, as the lead says.
     assert!(
-        lead.ends_with(" a way through the ducts. Nothing has changed yet."),
+        lead.ends_with(" a way through the ducts; 6 are made on site. Nothing has changed yet."),
         "{lead}"
     );
     assert!(

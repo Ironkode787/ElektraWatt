@@ -14,6 +14,16 @@ use ew_viewmodel::properties::{RowMenuItem, RowValue, find_row};
 use ew_viewmodel::shell::{Mode, Outcome, ShellModel};
 use serde_json::{Value, json};
 
+/// A writable copy of the sample on 201 in `mode` without its cylinders' four sensors, so that -201M1 takes those of
+/// the tests and their marks are the page's only ones.
+fn sample(tmp: &Tmp, mode: Mode) -> ShellModel {
+    let mut s = tmp.sample_in(mode, true, "201");
+    let sensors = ["-201B1", "-201B2", "-201B3", "-201B4"].map(|t| select(&mut s, t));
+    done(&mut s, "fluid.delete_sensor", json!({ "sensors": sensors }));
+    done(&mut s, "select.set", json!({ "ids": [] }));
+    s
+}
+
 /// The ID of the device tagged `tag`, selected as a navigator selects it.
 fn select(s: &mut ShellModel, tag: &str) -> String {
     done(s, "select.set", json!({ "refs": [format!("tag:{tag}")] }));
@@ -76,7 +86,7 @@ fn reps_of(s: &ShellModel, device: &str) -> usize {
 #[test]
 fn add_sensors_opens_its_form_and_makes_the_two_sensors_of_a_cylinder() {
     let tmp = Tmp::new("sensors-add");
-    let mut s = tmp.sample_in(Mode::Gui, true, "201");
+    let mut s = sample(&tmp, Mode::Gui);
     done(&mut s, "props.show", json!({ "on": true }));
     assert_eq!(
         refused(&mut s, "fluid.add_sensors", json!({})),
@@ -155,7 +165,7 @@ fn add_sensors_opens_its_form_and_makes_the_two_sensors_of_a_cylinder() {
 #[test]
 fn sensors_are_plugged_drawn_one_after_another_and_plugged_in_instead() {
     let tmp = Tmp::new("sensors-connect");
-    let mut s = tmp.sample_in(Mode::Headless, true, "201");
+    let mut s = sample(&tmp, Mode::Headless);
     done(&mut s, "props.show", json!({ "on": true }));
     let m1 = select(&mut s, "-201M1");
     done(&mut s, "fluid.add_sensors", json!({ "actuators": [m1] }));
@@ -232,7 +242,7 @@ fn sensors_are_plugged_drawn_one_after_another_and_plugged_in_instead() {
 #[test]
 fn the_actuator_table_offers_its_sensors_and_delete_takes_the_marks() {
     let tmp = Tmp::new("sensors-table");
-    let mut s = tmp.sample_in(Mode::Headless, true, "201");
+    let mut s = sample(&tmp, Mode::Headless);
     done(&mut s, "props.show", json!({ "on": true }));
     let m1 = select(&mut s, "-201M1");
     done(&mut s, "fluid.add_sensors", json!({ "actuators": [m1.clone()] }));
@@ -280,7 +290,7 @@ fn the_actuator_table_offers_its_sensors_and_delete_takes_the_marks() {
 #[test]
 fn a_cylinder_turned_by_its_tag_leaves_its_marks_to_their_derived_places() {
     let tmp = Tmp::new("sensors-turn");
-    let mut s = tmp.sample_in(Mode::Headless, true, "201");
+    let mut s = sample(&tmp, Mode::Headless);
     let m1 = select(&mut s, "-201M1");
     done(&mut s, "fluid.add_sensors", json!({ "actuators": [m1.clone()] }));
     let marks = |s: &ShellModel| -> Vec<((i64, i64), u8)> {

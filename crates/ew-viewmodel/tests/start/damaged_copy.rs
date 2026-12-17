@@ -27,24 +27,29 @@ fn open_in(tmp: &Tmp, locale: &str, dir: &std::path::Path) -> ShellModel {
     s
 }
 
-/// A copy of the sample in `tmp` whose first part copy a device names is cut short: the folder and the copy's ID.
+/// A copy of the sample in `tmp` whose first copy of a starter part a device names is cut short: the folder and the
+/// copy's ID.
 fn damaged_sample(tmp: &Tmp) -> (std::path::PathBuf, String) {
     let dir = tmp.sample_copy();
     copy_dir(std::path::Path::new(common::SAMPLE), &dir);
-    // The first part copy a device names, cut short.
+    // The first copy of a starter part a device names (not the project's own valve terminal part), cut short.
     let mut shards: Vec<_> = std::fs::read_dir(dir.join("devices"))
         .unwrap()
         .map(|e| e.unwrap().path())
         .collect();
     shards.sort();
+    let starter = |copy: &str| {
+        std::fs::read_to_string(dir.join("lib/parts").join(format!("{copy}.json")))
+            .is_ok_and(|t| t.contains("\"part_number\": \"EW-GEN-"))
+    };
     let copy = shards
         .iter()
         .find_map(|p| {
             let text = std::fs::read_to_string(p).unwrap();
             let at = text.find("\"copy\":\"")? + "\"copy\":\"".len();
-            Some(text[at..at + 36].to_owned())
+            Some(text[at..at + 36].to_owned()).filter(|c| starter(c))
         })
-        .expect("a device names a part copy");
+        .expect("a device names a starter part's copy");
     std::fs::write(
         dir.join("lib/parts").join(format!("{copy}.json")),
         "{\"$k\": \"part\",\n",
@@ -89,19 +94,19 @@ fn save_as_is_refused_and_the_banner_names_the_device_and_the_copy() {
     for (locale, banner, save_as) in [
         (
             "en",
-            "This project is open read-only: the device -201K1 uses the library copy of part EW-GEN-VTM-1 from \
+            "This project is open read-only: the device -201K1-Q1 uses the library copy of part EW-GEN-VLV-3 from \
              ElektraWatt starter parts, which is damaged. Update the copy from its library first. 1 integrity \
              finding was found when the project was opened.",
-            "Save as is refused: the device -201K1 uses the library copy of part EW-GEN-VTM-1 from ElektraWatt \
+            "Save as is refused: the device -201K1-Q1 uses the library copy of part EW-GEN-VLV-3 from ElektraWatt \
              starter parts, which is damaged, and a copy of the project without it would not open. Update the copy \
              from its library first.",
         ),
         (
             "nl",
-            "Dit project is alleen-lezen geopend: het apparaat -201K1 gebruikt de bibliotheekkopie van artikel \
-             EW-GEN-VTM-1 uit ElektraWatt starter parts, die beschadigd is. Werk de kopie eerst bij vanuit de \
+            "Dit project is alleen-lezen geopend: het apparaat -201K1-Q1 gebruikt de bibliotheekkopie van artikel \
+             EW-GEN-VLV-3 uit ElektraWatt starter parts, die beschadigd is. Werk de kopie eerst bij vanuit de \
              bibliotheek. Bij het openen van het project is 1 integriteitsbevinding gevonden.",
-            "Opslaan als is geweigerd: het apparaat -201K1 gebruikt de bibliotheekkopie van artikel EW-GEN-VTM-1 \
+            "Opslaan als is geweigerd: het apparaat -201K1-Q1 gebruikt de bibliotheekkopie van artikel EW-GEN-VLV-3 \
              uit ElektraWatt starter parts, die beschadigd is, en een projectkopie zonder deze bibliotheekkopie zou \
              niet openen. Werk de kopie eerst bij vanuit de bibliotheek.",
         ),
@@ -139,7 +144,7 @@ fn the_damaged_copy_banner_stays_while_its_state_holds() {
     assert_eq!(
         s.banner(),
         Some(
-            "This project is open read-only: the device -201K1 uses the library copy of part EW-GEN-VTM-1 from \
+            "This project is open read-only: the device -201K1-Q1 uses the library copy of part EW-GEN-VLV-3 from \
              ElektraWatt starter parts, which is damaged. Update the copy from its library first."
         )
     );
@@ -148,8 +153,8 @@ fn the_damaged_copy_banner_stays_while_its_state_holds() {
     assert_eq!(
         s.banner(),
         Some(
-            "Dit project is alleen-lezen geopend: het apparaat -201K1 gebruikt de bibliotheekkopie van artikel \
-             EW-GEN-VTM-1 uit ElektraWatt starter parts, die beschadigd is. Werk de kopie eerst bij vanuit de \
+            "Dit project is alleen-lezen geopend: het apparaat -201K1-Q1 gebruikt de bibliotheekkopie van artikel \
+             EW-GEN-VLV-3 uit ElektraWatt starter parts, die beschadigd is. Werk de kopie eerst bij vanuit de \
              bibliotheek."
         )
     );
@@ -325,7 +330,7 @@ fn every_damaged_copy_a_save_as_leaves_out_is_named() {
 #[test]
 fn a_damaged_definition_copy_with_fluid_lines_opens_read_only() {
     let tmp = Tmp::new("id1484-fluid");
-    let dir = sample_with_damaged(&tmp, "fndefs/7b85e9bb-116f-5c3c-a7b6-d5260aa1c219.json");
+    let dir = sample_with_damaged(&tmp, "fndefs/e6dcc0c7-eba6-5483-b2cf-c3302e12c007.json");
     let before = tree(&dir);
     let target = tmp.0.join("save-as");
     for (locale, banner, save_as) in [

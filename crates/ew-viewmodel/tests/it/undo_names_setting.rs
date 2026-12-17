@@ -30,7 +30,7 @@ fn undo_of_a_field_names_it() {
         &mut s,
         "command.run",
         json!({"cmd": "fields.set", "params": {"kind": "device", "targets": [{"ref": "tag:-201M1"}],
-            "path": "duty.cycles", "value": "12"}}),
+            "path": "duty.cycles", "value": "15"}}),
     );
     done(&mut s, "edit.undo", json!({}));
     assert!(
