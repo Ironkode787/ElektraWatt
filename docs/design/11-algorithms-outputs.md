@@ -167,7 +167,9 @@ typed, and the fitting of the end that moved, so a typed tube keeps its length a
 **The fittings that fit** an open end (§2.4 rule 8) are the fitting parts of the project, of My parts and of the
 installed libraries whose `fluid.fitting.port_thread` is the port's `thread` and whose `tube_od` is the tube's
 effective outer diameter; the port's data is read as EW-FL-006 reads it, the valve module's entry for the valve's
-position, else the device's own part (`port_data`, one lookup for the push-in size and the thread). They are
+position, else the device's own part (`port_data`, one lookup for the push-in size and the thread; read per datum:
+the module's entry gives the connection where it names one and the flow where it gives one, the valve's own part
+each datum the entry leaves out, so a push-in base still passes its valve's `qn`). They are
 ordered by (`form` other than straight, then the project before My parts before a library, then the part number
 in natural order), and the first is proposed. `fitting_proposal(tubes)` returns the open ends grouped by thread and
 outer diameter with that order's parts, and the listed ends with why (no thread, no part, no tube size).

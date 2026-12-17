@@ -17,8 +17,10 @@ use ew_units::Nm;
 use crate::Q;
 use crate::fluid_rows::{TubeEnd, TubeRow, TubeRows};
 
-/// The physical data of the port `port` of function `f` (doc 11 §2.6 rule 7, §5.4 `port_data`): on a valve, its
-/// module's entry for the valve's position, else the device's own part's entry; `None` where neither part names the
+/// The physical data of the port `port` of function `f` (doc 11 §2.6 rule 7, §5.4 `port_data`), read per datum: on a
+/// valve, its module's entry for the valve's position gives the connection (its thread or push-in size) where it
+/// names one and the nominal flow where it gives one, the device's own part's entry each datum the module's leaves out
+/// (a terminal whose base is push-in still passes the flow of the valve on it); `None` where neither part names the
 /// port.
 pub fn port_data(q: &Q, f: Id<Function>, port: &str) -> Option<FluidPortData> {
     let device = q.functions().get(f)?.device?;
@@ -40,10 +42,23 @@ pub fn port_data(q: &Q, f: Id<Function>, port: &str) -> Option<FluidPortData> {
         })
     };
     let position = dev.position.and_then(|p| u16::try_from(p).ok());
-    dev.parent
+    let module = dev
+        .parent
         .and_then(|m| devices.get(m))
-        .and_then(|m| position.and_then(|p| entry(m, Some(p))))
-        .or_else(|| entry(dev, None))
+        .and_then(|m| position.and_then(|p| entry(m, Some(p))));
+    let own = entry(dev, None);
+    let Some(mut data) = module else {
+        return own;
+    };
+    if let Some(own) = own {
+        // The connection is one datum (thread or push-in size, §2.6 rule 7): the module's where it names one.
+        if data.thread.is_none() && data.push_in_od.is_none() {
+            data.thread = own.thread;
+            data.push_in_od = own.push_in_od;
+        }
+        data.qn = data.qn.or(own.qn);
+    }
+    Some(data)
 }
 
 /// One open end of a tube (doc 11 §2.4 rule 8): an end at a device's port whose line has no fitting there and whose

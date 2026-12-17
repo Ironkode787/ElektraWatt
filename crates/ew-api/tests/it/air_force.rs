@@ -233,3 +233,104 @@ fn the_air_consumption_lists_a_supply_its_cylinders_and_its_leakage_in_the_repor
     assert_eq!(rows[supply].records, medium);
     assert!(!s.air_notes().is_empty());
 }
+
+/// The EW-FL-020 findings of the online check the window's Problems show (the rule runs online only), in English.
+fn flow_findings(s: &Session) -> Vec<String> {
+    s.check(&ew_api::checks::PRE_DELIVERY, ew_api::checks::CheckMode::Online)
+        .findings
+        .iter()
+        .filter(|f| f.rule == "EW-FL-020")
+        .map(|f| ew_checks::render(f, "en-GB"))
+        .collect()
+}
+
+/// Types -201M1's speed in mm/s as its Actuator table cell does, and reads back its Valve flow cell and whether the
+/// cell is marked short.
+fn speed_and_valve_flow(s: &mut Session, speed: &str) -> (String, bool) {
+    let m1 = device(s, "-201M1");
+    run(
+        s,
+        "fields.set",
+        json!({"kind": "device", "targets": [m1.to_string()], "path": "duty.speed", "value": speed}),
+    );
+    let t = s.navigator_table(NavKind::Actuators);
+    let n = row(&t, "-201M1");
+    (
+        cell(&t, n, "valve_flow"),
+        n.badges.iter().any(|b| b == "flow_short"),
+    )
+}
+
+/// Doc 11 §5.7 rule 12 and EW-FL-020 through the window's path, on a valve of a valve terminal and on a stand-alone
+/// valve. The sample's -201M1 (32 mm piston, 804.2 mm²) is driven by -201K1-Q1, an EW-GEN-VLV-3 of 400 l/min on the
+/// terminal -201K1, whose push-in base names no flow. At 6 bar, 1 300 mm/s needs 804.2 mm² × 1.3 m/s × 60 s ×
+/// 7.013 / 1.013 ≈ 434 Nl/min, above 400: the cell is marked and EW-FL-020 names the valve; 1 000 mm/s needs ≈ 334 and
+/// both clear. The same valve taken off the terminal and fed at its own port 1 reads its own 400 alike.
+#[test]
+fn a_valve_flow_below_the_speeds_need_is_told_on_a_terminals_valve_and_on_a_stand_alone_one() {
+    let mut on_terminal = common::sample();
+    give_medium(&mut on_terminal);
+    let (stand_alone_project, mut records, lib) = common::sample_records();
+    let q1 = device(&on_terminal, "-201K1-Q1");
+    for r in &mut records {
+        if let ew_schema::Record::Device(d) = r
+            && d.id == q1
+        {
+            d.parent = None;
+            d.position = None;
+        }
+    }
+    let mut stand_alone = common::session_of(stand_alone_project, records, lib);
+    give_medium(&mut stand_alone);
+    // The stand-alone valve takes the medium at its own port 1, as a valve on a supply plate of its own does.
+    let body = stand_alone
+        .query()
+        .idx()
+        .functions_of_device(q1)
+        .find(|f| {
+            stand_alone
+                .query()
+                .get::<ew_derive::FunctionCps>(*f)
+                .iter()
+                .any(|c| c.designation == "1")
+        })
+        .expect("the valve body");
+    let port_1 = stand_alone
+        .query()
+        .get::<ew_derive::FunctionCps>(body)
+        .iter()
+        .find(|c| c.designation == "1")
+        .map(|c| c.idx)
+        .expect("port 1");
+    let medium = stand_alone
+        .query()
+        .table::<ew_schema::Medium>()
+        .iter()
+        .map(|(id, _)| id)
+        .next()
+        .expect("the medium");
+    run(
+        &mut stand_alone,
+        "fluid.medium.define",
+        json!({"function": body.to_string(), "idx": port_1, "medium": medium.to_string()}),
+    );
+    for (s, what) in [(&mut on_terminal, "on the terminal"), (&mut stand_alone, "stand-alone")] {
+        assert_eq!(
+            speed_and_valve_flow(s, "1300"),
+            ("400".to_owned(), true),
+            "{what}"
+        );
+        // Taken off the terminal the valve's tag no longer starts with the terminal's.
+        let told = flow_findings(s);
+        assert!(
+            told.len() == 1 && told[0].contains("Q1 gives 400"),
+            "{what}: {told:?}"
+        );
+        assert_eq!(
+            speed_and_valve_flow(s, "1000"),
+            ("400".to_owned(), false),
+            "{what}"
+        );
+        assert!(flow_findings(s).is_empty(), "{what}");
+    }
+}

@@ -29,6 +29,7 @@ const GRIPPER: u128 = 0x816;
 const MODULE_PART: u128 = 0x817;
 const REG_4: u128 = 0x818;
 const REG_8: u128 = 0x819;
+const PUSH_IN_MODULE: u128 = 0x81a;
 const AIR: u128 = 0x820;
 const PAGE: u128 = 0x10;
 
@@ -180,6 +181,16 @@ fn base() -> Fx {
             {"designation": "4", "position": 1, "qn": "700"}
         ]}),
     );
+    // A terminal whose base is push-in and names no flow, as the starter terminals' entries are.
+    part(
+        &mut fx,
+        PUSH_IN_MODULE,
+        "OWN-ISLAND-PUSH-IN",
+        json!({"ports": [
+            {"designation": "2", "position": 1, "push_in_od": 6_000_000},
+            {"designation": "4", "position": 1, "push_in_od": 6_000_000}
+        ]}),
+    );
     for (n, p) in [(REG_4, "4"), (REG_8, "8")] {
         part(
             &mut fx,
@@ -316,6 +327,37 @@ fn a_modules_entry_for_the_valves_position_gives_the_valve_flow() {
         "700 l/min covers the 647 its speed needs"
     );
     assert_eq!(a.not_counted, Some(NotCounted::NoCycles));
+}
+
+/// Doc 11 §2.6 and §5.7 rule 12: a terminal whose entry for the position gives the push-in size and no flow still
+/// passes the flow of the valve on it, its own part's 400 l/min, below the 647 the speed needs; the port keeps the
+/// base's push-in size, and no thread of the valve's is read through it.
+#[test]
+fn a_push_in_terminal_passes_the_flow_of_its_valves_own_part() {
+    let mut fx = base();
+    supply(&mut fx);
+    fx.device(K1, "K", Some(1));
+    fx.record(K1)["parts"] = json!([{"part": {"copy": uid(PUSH_IN_MODULE)}, "qty": "1"}]);
+    dev(&mut fx, Q1, "Q", 1, VALVE, Some(VALVE_PART));
+    fx.record(Q1)["parent"] = json!(uid(K1));
+    fx.record(Q1)["position"] = json!(1);
+    dev(&mut fx, M1, "M", 1, CYL, Some(CYL_63));
+    fx.record(M1)["duty"] = json!({"speed": "500"});
+    drive(&mut fx, Q1, M1, 0xb10, Some(3000));
+    let m = fx.build();
+    let q = Q::new(&m);
+    let rows = q.get::<AirRows>(());
+    let a = &rows.actuators[&id(M1)];
+    assert_eq!(
+        a.valves.iter().map(|v| v.qn).collect::<Vec<_>>(),
+        [Some(dec("400"))]
+    );
+    assert_eq!(a.short_valves().count(), 1, "400 l/min is below the 647 it needs");
+    let port = ew_derive::port_data(&q, id(Q1 + 0x100), "2").expect("the base's port 2");
+    assert_eq!(
+        (port.push_in_od.map(|o| o.0), port.thread, port.qn),
+        (Some(6_000_000), None, Some(dec("400")))
+    );
 }
 
 /// Doc 11 §5.7 rules 3, 4, 6 and 11: a cylinder part without a mode of operation on a piece with port A alone is
