@@ -249,13 +249,21 @@ impl Rows<'_> {
     }
 }
 
-/// A choice list named by the label `name`, showing `shown`, as wide as the row's room.
+/// A choice list named by the label `name`, as wide as the row's room: `shown` whole where it fits, else cut after a
+/// whole word with "…" and whole in its tooltip (doc 16a §6.27), so that a long description never widens the column.
 fn list(ui: &mut Ui, salt: &str, name: egui::Id, shown: &str, rows: impl FnOnce(&mut Ui)) {
+    let t = components::tokens(ui);
+    let width = ui.available_width();
+    let s = ui.spacing();
+    let room = width - s.icon_width - s.icon_spacing - 2.0 * s.button_padding.x;
+    let cut = components::cut_after_word(ui, shown, &theme::font(&t.type_body), room);
     let combo = egui::ComboBox::from_id_salt(salt)
-        .selected_text(shown)
-        .width(ui.available_width());
-    let r = components::choice(ui, combo, rows);
-    let _ = r.response.labelled_by(name);
+        .selected_text(cut.as_str())
+        .width(width)
+        .truncate();
+    let r = components::choice(ui, combo, rows).response;
+    let r = if cut == shown { r } else { r.tip(shown) };
+    let _ = r.labelled_by(name);
 }
 
 /// The Position list: the terminal's positions (or the selected ones), each with what it holds, one that cannot drive

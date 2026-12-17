@@ -370,20 +370,7 @@ fn line(
     (place, right): (egui::Rect, f32),
     id: egui::Id,
 ) {
-    let room = right - place.left();
-    let fits = |s: &str| components::text_width(ui, s, font.clone()) <= room;
-    let shown = if fits(text) {
-        text.to_owned()
-    } else {
-        let mut whole = String::new();
-        for word in text.split_inclusive(char::is_whitespace) {
-            if !fits(&format!("{}{}…", whole, word.trim_end())) {
-                break;
-            }
-            whole.push_str(word);
-        }
-        format!("{}…", whole.trim_end())
-    };
+    let shown = components::cut_after_word(ui, text, &font, right - place.left());
     let galley = ui.painter().layout_no_wrap(shown.clone(), font, colour);
     let at = egui::pos2(place.left(), place.center().y - galley.size().y / 2.0);
     let rect = egui::Rect::from_min_size(at, galley.size());

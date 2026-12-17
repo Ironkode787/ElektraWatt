@@ -1594,6 +1594,23 @@ pub(crate) fn text_width(ui: &Ui, text: &str, font: egui::FontId) -> f32 {
         .x
 }
 
+/// `text` within `room` in `font` on one line: whole where it fits, else cut after a whole word with "…" (its caller
+/// shows it whole in a tooltip).
+pub(crate) fn cut_after_word(ui: &Ui, text: &str, font: &egui::FontId, room: f32) -> String {
+    let fits = |s: &str| text_width(ui, s, font.clone()) <= room;
+    if fits(text) {
+        return text.to_owned();
+    }
+    let mut whole = String::new();
+    for word in text.split_inclusive(char::is_whitespace) {
+        if !fits(&format!("{}{}…", whole, word.trim_end())) {
+            break;
+        }
+        whole.push_str(word);
+    }
+    format!("{}…", whole.trim_end())
+}
+
 /// Whether the surface `id` opened in this frame: `now` is what it shows (`None` while closed), and it opened when
 /// that differs from what it showed when this was last asked (a dialog of a new opening, the palette's form of another
 /// action). Asked once a frame for each surface that keeps its first focus (doc 16a §6.12).
