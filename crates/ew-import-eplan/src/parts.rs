@@ -726,12 +726,14 @@ fn pins(
     let main_at = (groups.iter())
         .position(|g| !g.2.is_empty() && valve_part && (fndefs.fluid)(&g.0) == Some(FluidFn::Valve))
         .or_else(|| groups.iter().position(|g| !g.2.is_empty()));
+    // A cylinder's sizes from its type, else (no type) its part number, as Parts reads them (doc 07 §5.14.3).
     let mut fluid = Map::new();
+    let ty = Some(article.attr("P_ARTICLE_TYPENR"))
+        .filter(|t| !t.trim().is_empty())
+        .unwrap_or_else(|| article.attr("P_ARTICLE_PARTNR"));
     if let Some(g) = main_at.map(|n| &groups[n])
         && (fndefs.fluid)(&g.0) == Some(FluidFn::Cylinder)
-        && let Some((piston, stroke)) = ["P_ARTICLE_TYPENR", "P_ARTICLE_PARTNR"]
-            .into_iter()
-            .find_map(|a| ew_interop_api::ew_schema::CylinderData::sizes_of_type(article.attr(a)))
+        && let Some((piston, stroke)) = ew_interop_api::ew_schema::CylinderData::sizes_of_type(ty)
     {
         let nm = |mm: u32| i64::from(mm) * 1_000_000;
         fluid.insert(

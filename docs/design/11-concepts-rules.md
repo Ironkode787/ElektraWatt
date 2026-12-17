@@ -665,10 +665,13 @@ N-FL-1 (d): a new valve part whose valve entry names another FnDef **replaces th
 function's definition in place**: the function keeps its ID, representations and role; its CPs follow by
 designation, and the connections, closures and medium definitions at a port follow to the new index, those at a port
 the new valve lacks are deleted, each listed in a notice; of two old ports with one designation, which become one
-new port, the first keeps its override and its medium definition and the other's go, with a notice; a symbol CP that
-draws a port at another index gets a pin map entry. N-FL-1 runs when a device is new or its valve part (the first
-part use with solenoids) changed: an accessory part added or a quantity changed leaves the functions alone. The part change's preview (`Engine::preview`) shows the notices; the drawn symbol keeps its graphics and a
-notice says to exchange it. **N-FL-5** is `tube_tags`, after `wire_numbering`: under the scheme `page_counter` a fluid
+new port, the first keeps its override and its medium definition and the other's go, with a notice. Each
+representation is drawn in its place with the symbol that draws the new FnDef, chosen and drawn as the part
+normaliser does (doc 07 §5.11), the tubes at a port the new drawing moves following it; where no symbol draws it, it
+keeps its graphics, a symbol CP that draws a port at another index gets a pin map entry and a notice says it is still
+drawn as before. N-FL-1 runs when a device is new or its valve part (the first
+part use with solenoids) changed: an accessory part added or a quantity changed leaves the functions alone. The part
+change's preview (`Engine::preview`) shows the notices. **N-FL-5** is `tube_tags`, after `wire_numbering`: under the scheme `page_counter` a fluid
 line of the transaction without a counter, or with one another fluid line of its page holds, gets the lowest free
 counter of its page; without a scheme a new line has none (`wire_numbering` leaves fluid lines to it). A transaction
 that sets the scheme to `page_counter` where it was not counts every fluid line of the project as one of its own, so

@@ -599,8 +599,8 @@ fn emptying_a_valve_position_names_its_fluid_lines_and_the_unbound_channel() {
     );
 }
 
-/// As built at 1.0: a new valve part whose valve entry names another valve FnDef replaces the valve
-/// function's definition in place, with a notice; the preview shows the notice and commits nothing.
+/// A new valve part whose valve entry names another valve FnDef replaces the valve function's definition in place; a
+/// valve drawn on no page has nothing to redraw, so nothing is said; the preview commits nothing.
 #[test]
 fn n_fl_1_replaces_the_valve_function_of_another_valve_type_in_place() {
     const OTHER: Id<Part> = id(0x70);
@@ -616,30 +616,13 @@ fn n_fl_1_replaces_the_valve_function_of_another_valve_type_in_place() {
         .map(|(f, _)| *f)
         .find(|f| e.model().table::<Function>().get(f).map(|x| x.def) == Some(old_def))
         .expect("the valve function");
-    let notice =
-        "-102F2-Q1 has the valve function of its new part; exchange the symbol to draw the new valve type";
     let preview = e.preview(&replace_part(v, VALVE, OTHER)).expect("the preview");
-    assert_eq!(
-        preview
-            .outcome()
-            .notices
-            .iter()
-            .map(ew_l10n::Text::english)
-            .collect::<Vec<_>>(),
-        [notice]
-    );
+    assert!(preview.outcome().notices.is_empty(), "{:?}", preview.outcome().notices);
     assert_eq!(functions_of(&e, v), before, "a preview commits nothing");
     let r = e
         .execute(&replace_part(v, VALVE, OTHER))
         .expect("another valve type");
-    assert_eq!(
-        r.outcome
-            .notices
-            .iter()
-            .map(ew_l10n::Text::english)
-            .collect::<Vec<_>>(),
-        [notice]
-    );
+    assert!(r.outcome.notices.is_empty(), "{:?}", r.outcome.notices);
     assert_eq!(functions_of(&e, v).len(), 2);
     let other_def: Id<ew_schema::FnDef> = ew_ids::v5::lib_copy_id(LIBRARY_VALVE, OTHER_VALVE);
 
@@ -768,7 +751,6 @@ fn n_fl_1_carries_lines_closures_and_media_to_the_new_valve_and_names_what_goes(
     assert_eq!(
         notices,
         [
-            "-102F2-Q1 has the valve function of its new part; exchange the symbol to draw the new valve type",
             "the closure at port 4 of -102F2-Q1 went: the new valve has no port 4",
             "the second medium definition at port 2 of -102F2-Q1 went: the new valve has one port 2",
             "the settings of the second port 2 of -102F2-Q1 went: the new valve has one port 2",

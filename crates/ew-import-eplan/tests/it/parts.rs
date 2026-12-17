@@ -193,8 +193,8 @@ fn the_users_rows_are_refused_by_kind_at_their_place() {
 /// The fluid rules of doc 14 §5.2 on a made-up EDZ, the fluid part of each function definition as the caller gives it:
 /// a row without id maps the ids of its group that no row with an id maps; a valve's coil templates are each a coil
 /// of its own, solenoids 14 then 12, the valve the main function; a coil template outside a valve part is a generic
-/// pin (EW-IMP-202); a cylinder's sizes come from its type, else from its part number, and a type that reads nothing
-/// writes nothing.
+/// pin (EW-IMP-202); a cylinder's sizes come from its type, else (no type) from its part number, and a type that reads
+/// nothing writes nothing.
 #[test]
 fn a_valve_takes_its_coils_and_a_cylinder_its_sizes() {
     use ew_import_eplan::FluidFn;
@@ -221,7 +221,7 @@ fn a_valve_takes_its_coils_and_a_cylinder_its_sizes() {
         ),
         part("V2", "VX", &[("1&#10;2&#10;3&#10;4&#10;5", "5100.7.9")]),
         part("R1", "RX", &[("A1&#10;A2", "200.1.0")]),
-        part("CY-40-250-X", "CYL", &[("1&#10;2", "5500.2.1")]),
+        part("CY-40-250-X", "", &[("1&#10;2", "5500.2.1")]),
         part("C2", "AB40-250", &[("1&#10;2", "5500.2.1")]),
     );
     let mine = FndefMap::shipped()

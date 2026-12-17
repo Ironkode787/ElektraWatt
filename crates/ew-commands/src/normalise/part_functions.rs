@@ -530,45 +530,63 @@ fn follow(
         x.cp_overrides = overrides;
     })?;
     for ((rep, symbol), before) in drawn.into_iter().zip(stood) {
-        let slots = tx
-            .get::<LibCopy<SymbolDef>>(symbol)
-            .map_or(0, |s| u16::try_from(s.item.text_slots.len()).unwrap_or(u16::MAX));
-        let mut next = (*rep).clone();
-        next.symbol = symbol;
-        next.variant = 0;
-        next.pin_map = KeyedList::default();
-        next.text_slots = KeyedList::from_vec(
-            rep.text_slots
-                .iter()
-                .filter(|o| o.slot < slots)
-                .cloned()
-                .collect(),
-        )
-        .map_err(|e| CmdError::internal(format!("part_functions: text slots ({e})")))?;
-        let Ok(now) = rep_cps_checked(tx, &next) else {
-            return tx.reject(text!("refusal-exchange-out-of-range"));
-        };
-        let mut moves: BTreeMap<(Id<Function>, u16), Pt2> = BTreeMap::new();
-        for a in &now {
-            let Some(b) = before.iter().find(|b| {
-                b.function == a.function && remap.get(&(b.function, b.idx)).copied().unwrap_or(b.idx) == a.idx
-            }) else {
-                continue;
-            };
-            if let Ok(d) = sub(a.pos, b.pos)
-                && d != Pt2::ORIGIN
-            {
-                moves.entry((a.function, a.idx)).or_insert(d);
-            }
-        }
-        let page = rep.page;
-        tx.put(next);
-        if !moves.is_empty() {
-            let grid = tx.require::<Page>(page)?.grid;
-            follow_moved_cps(tx, page, grid, &moves, text!("refusal-move-what-part"))?;
-        }
+        redraw(tx, &rep, symbol, &before, |g, i| {
+            Some(remap.get(&(g, i)).copied().unwrap_or(i))
+        })?;
     }
     Ok(true)
+}
+
+/// Representation `rep` drawn with `symbol` in its place: variant 0, no pin map, the text overrides of the slots the
+/// new symbol still has; the wires at a CP the new drawing moves follow it (`follow_moved_cps`). `before` is where its
+/// CPs stood, and `now_at` the index the CP of a function at an index has now (`None`: it went). N-FL-1 redraws a
+/// valve of another valve function with it.
+pub(crate) fn redraw(
+    tx: &mut TxBuilder<'_>,
+    rep: &Representation,
+    symbol: Id<SymbolDef>,
+    before: &[crate::geometry::RepCp],
+    now_at: impl Fn(Id<Function>, u16) -> Option<u16>,
+) -> Result<(), CmdError> {
+    let slots = tx
+        .get::<LibCopy<SymbolDef>>(symbol)
+        .map_or(0, |s| u16::try_from(s.item.text_slots.len()).unwrap_or(u16::MAX));
+    let mut next = rep.clone();
+    next.symbol = symbol;
+    next.variant = 0;
+    next.pin_map = KeyedList::default();
+    next.text_slots = KeyedList::from_vec(
+        rep.text_slots
+            .iter()
+            .filter(|o| o.slot < slots)
+            .cloned()
+            .collect(),
+    )
+    .map_err(|e| CmdError::internal(format!("part_functions: text slots ({e})")))?;
+    let Ok(now) = rep_cps_checked(tx, &next) else {
+        return tx.reject(text!("refusal-exchange-out-of-range"));
+    };
+    let mut moves: BTreeMap<(Id<Function>, u16), Pt2> = BTreeMap::new();
+    for a in &now {
+        let Some(b) = before
+            .iter()
+            .find(|b| b.function == a.function && now_at(b.function, b.idx) == Some(a.idx))
+        else {
+            continue;
+        };
+        if let Ok(d) = sub(a.pos, b.pos)
+            && d != Pt2::ORIGIN
+        {
+            moves.entry((a.function, a.idx)).or_insert(d);
+        }
+    }
+    let page = rep.page;
+    tx.put(next);
+    if !moves.is_empty() {
+        let grid = tx.require::<Page>(page)?.grid;
+        follow_moved_cps(tx, page, grid, &moves, text!("refusal-move-what-part"))?;
+    }
+    Ok(())
 }
 
 /// The symbol a representation of type `rep_type` on a page of grid `grid` of a function following `entry` (FnDef

@@ -23,10 +23,12 @@
 //!   function keeps its ID, its representations and its role; every CP is matched by designation to the new FnDef's
 //!   CP, and the connections, closures and medium definitions at a CP follow it to the new index; those at a port the
 //!   new valve lacks are deleted, each listed in a notice; of two old ports with one designation, which become one new
-//!   port, the first (by index) keeps its override and its medium definition and the other's go, with a notice; a
-//!   representation whose symbol draws a CP at another index
-//!   than the new FnDef's gets a pin-map entry to it. The preview of the part change (`Engine::preview`) shows the
-//!   notices before the commit. The drawn symbol keeps its graphics: a notice says to exchange it.
+//!   port, the first (by index) keeps its override and its medium definition and the other's go, with a notice. Each
+//!   representation is drawn in its place with the symbol that draws the new FnDef, as the part normaliser chooses
+//!   and redraws it (`part_functions::symbol_for`, `part_functions::redraw`); where none does, it keeps its graphics,
+//!   a symbol CP that draws a CP at another index than the new FnDef's gets a pin-map entry to it, and a notice says
+//!   it is still drawn as before. The preview of the part change (`Engine::preview`) shows the notices before the
+//!   commit.
 //! - **Entries and functions.** A coil function is the function of an entry when its `template_entry` names that entry
 //!   and its FnDef is the entry's; the others then take, in ID order, the first entry left with their FnDef.
 //!
@@ -39,11 +41,13 @@ use ew_ids::Id;
 use ew_mltext::Ident;
 use ew_schema::{
     Connection, ContactKind, CpOverride, Device, Endpoint, Extra, FnDef, FnRole, Function, FunctionKind,
-    KeyedList, Kind, LibCopy, MediumDef, Part, PinMapEntry, Representation, SymbolDef,
+    KeyedList, Kind, LibCopy, MediumDef, Page, Part, PinMapEntry, Representation, SymbolDef, TemplateFn,
 };
 
 use crate::error::CmdError;
+use crate::geometry::{RepCp, rep_cps};
 use crate::normalise::Normaliser;
+use crate::normalise::part_functions::{redraw, symbol_for};
 use crate::tx::TxBuilder;
 use crate::words;
 
@@ -152,7 +156,7 @@ fn follow_part(tx: &mut TxBuilder<'_>, dev: &Device, part: &LibCopy<Part>) -> Re
                 .map(|(f, _)| f.clone())
                 .collect();
             for f in old {
-                replace_valve(tx, &f, *def, device)?;
+                replace_valve(tx, &f, (*def, &part.item.function_template[*i]), device)?;
             }
             changed = true;
         }
@@ -297,15 +301,30 @@ fn follow_part(tx: &mut TxBuilder<'_>, dev: &Device, part: &LibCopy<Part>) -> Re
     Ok(changed)
 }
 
-/// N-FL-1 (d): the valve function `f` takes the FnDef `def` in place; its CPs follow by designation.
+/// N-FL-1 (d): the valve function `f` takes the FnDef `def` of the valve part's template entry `entry` in place; its
+/// CPs follow by designation, and each of its representations is drawn with the symbol that draws the new FnDef.
 fn replace_valve(
     tx: &mut TxBuilder<'_>,
     f: &Function,
-    def: Id<FnDef>,
+    (def, entry): (Id<FnDef>, &TemplateFn),
     device: Id<Device>,
 ) -> Result<(), CmdError> {
     let old_def = tx.require::<LibCopy<FnDef>>(f.def)?;
     let new_def = tx.require::<LibCopy<FnDef>>(def)?;
+    // Each representation with the symbol the part normaliser would draw the new FnDef with, and where its CPs stand
+    // now; `None` where none draws it (or it draws several functions): it keeps its graphics.
+    let mut drawn: Vec<(std::sync::Arc<Representation>, Option<Id<SymbolDef>>, Vec<RepCp>)> = Vec::new();
+    for r in tx.reps_of_function(f.id) {
+        let Some(rep) = tx.get::<Representation>(r) else {
+            continue;
+        };
+        let grid = tx.require::<Page>(rep.page)?.grid;
+        let symbol = (rep.functions.len() == 1)
+            .then(|| symbol_for(tx, entry, def, &rep.rep_type, grid))
+            .flatten();
+        let before = rep_cps(tx, &rep);
+        drawn.push((rep, symbol, before));
+    }
     // Old CP index -> new CP index, by the FnDef designation.
     let map = |idx: u16| -> Option<u16> {
         let d = &old_def.item.cps.iter().find(|c| c.idx == idx)?.designation;
@@ -398,11 +417,14 @@ fn replace_valve(
             }
         }
     }
-    // Representations: a symbol CP drawing a CP at another index gets a pin-map entry.
-    for r in tx.reps_of_function(f.id) {
-        let Some(rep) = tx.get::<Representation>(r) else {
-            continue;
-        };
+    // A representation that keeps its graphics: a symbol CP drawing a CP at another index gets a pin-map entry, and a
+    // notice says it is still drawn as before.
+    for (rep, _, _) in drawn.iter().filter(|(_, s, _)| s.is_none()) {
+        let r = rep.id;
+        let page = words::page(tx, rep.page);
+        tx.notice_naming(device, move |name| {
+            text!("notice-part-drawing-kept-symbol", name, page.clone())
+        });
         let Some(symbol) = tx.get::<LibCopy<SymbolDef>>(rep.symbol) else {
             continue;
         };
@@ -455,7 +477,14 @@ fn replace_valve(
         x.def = def;
         x.cp_overrides = overrides;
     })?;
-    tx.notice_naming(device, |name| text!("notice-valve-function", name));
+    // A representation that a symbol of the new FnDef draws: redrawn in its place, as the part normaliser redraws.
+    for (rep, symbol, before) in drawn {
+        if let Some(symbol) = symbol {
+            redraw(tx, &rep, symbol, &before, |g, i| {
+                if g == f.id { map(i) } else { Some(i) }
+            })?;
+        }
+    }
     for port in dropped {
         tx.notice_naming(device, move |name| {
             text!("notice-valve-line-gone", port.clone(), name)

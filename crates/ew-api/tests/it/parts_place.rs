@@ -10,7 +10,7 @@ use ew_api::parts::{Lives, PartScope};
 use ew_api::{AnyCommand, PartDraftError, Session, SessionOptions};
 use ew_ids::Uuid;
 
-fn run(s: &mut Session, cmd: &AnyCommand) {
+pub(crate) fn run(s: &mut Session, cmd: &AnyCommand) {
     match s.execute(cmd) {
         Err(ew_api::CmdError::NeedsPreview { .. }) => {
             let p = s.preview(cmd).expect("a preview");
@@ -267,7 +267,7 @@ fn a_starter_part_lacks_nothing_for_a_feature_that_does_not_read_its_kind() {
 }
 
 /// A writable session on a copy of the sample whose person has a user folder under `tmp`.
-fn sample_with_my_parts(tmp: &ew_testdir::Tmp) -> Session {
+pub(crate) fn sample_with_my_parts(tmp: &ew_testdir::Tmp) -> Session {
     let dir = tmp.sample("sample.ew");
     let mut store = ew_api::StoreOptions::new("0.0.0-test");
     store.state_dir = Some(tmp.0.join("state"));

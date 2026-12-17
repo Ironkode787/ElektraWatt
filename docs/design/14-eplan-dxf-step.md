@@ -75,9 +75,8 @@ EPLAN macros (`.ema`, `.ems`, `.emp`) reference EPLAN's own symbol libraries; th
   other template. A function definition is a directional valve's or a cylinder's by the card of What is it? its
   category is for (Valve, Cylinder).
 - **A cylinder's sizes.** For a part whose main template maps to a cylinder (`CylinderFluid`), `P_ARTICLE_TYPENR`, else
-  (where it reads nothing) `P_ARTICLE_PARTNR`, is read by the one rule of [07](07-pneumatic-parts.md) §5.14.3 into
-  `fluid.cylinder {piston, stroke}`: a maker's part number is often its type. A type that reads nothing writes
-  nothing.
+  (where the article has none) `P_ARTICLE_PARTNR`, is read by the one rule of [07](07-pneumatic-parts.md) §5.14.3 into
+  `fluid.cylinder {piston, stroke}`, as Parts reads its Type; a type that reads nothing writes nothing.
 
 ### 5.3 Parts XML
 
