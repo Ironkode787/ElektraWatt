@@ -25,6 +25,8 @@
 //! Strip segments (doc 08 §6.7) neither refer nor are referred to, and never act as the main
 //! representation here (`MainRep` itself, which feeds tags, numbering and the BOM, only skips contact images;
 //! the cross-reference main representation is `xref_main_rep`).
+//! The parts of a valve terminal drawn in parts (doc 11 §3.2, *A terminal over several pages*, rule 4) are one
+//! drawing: its first part (the lowest ID) alone is a target, and every other part has the first part's relation.
 //! A second function with role `Main` (the model violates EW-INV-002) is treated as an auxiliary.
 //! A target without an anchor cell prints "?" for its row and column (EW-CORE-053); the
 //! reference's "3-B0" cannot arise because the cell comes from the symbol's anchor policy.
@@ -391,6 +393,14 @@ fn device_relation(
         // representations (doc 08 §6.7).
         return none;
     }
+    // A part of a valve terminal after its first prints the first part's cross-reference: the device's other drawings,
+    // never its other parts, which its cut marks name.
+    if is_part(rep)
+        && let Some((first, _)) = terminal_drawing(q, device)
+        && first != rid
+    {
+        return q.get::<XrefRelationOf>(first).as_ref().clone();
+    }
     if main == Some(fid) {
         if rep.rep_type == RepType::ContactImage {
             // The rows are the auxiliaries' contacts; another drawing of the main function itself adds none.
@@ -453,7 +463,7 @@ fn device_relation(
 /// The targets of a main representation: the representations of the device's other functions and the other
 /// representations of the main function ([`TargetRole::SameFunction`]); the caller sorts them (page-order
 /// position, row, column, representation ID). Contact images, strip segments, auxiliaries drawn in their
-/// own device's box and the main representation itself are left out.
+/// own device's box, a valve terminal's parts after its first and the main representation itself are left out.
 fn aux_targets(
     q: &Q,
     device: Id<Device>,
@@ -464,6 +474,7 @@ fn aux_targets(
     let mut seen: BTreeSet<Id<Representation>> = BTreeSet::new();
     let mut out = Vec::new();
     let boxes = q.get::<DeviceBoxes>(device);
+    let mut later_parts: Option<Vec<Id<Representation>>> = None;
     for g in q.idx().functions_of_device(device) {
         let role = if g == main {
             TargetRole::SameFunction
@@ -484,10 +495,40 @@ fn aux_targets(
             if role == TargetRole::Aux && inside_any(q, r, rec, &boxes) {
                 continue;
             }
+            if is_part(rec)
+                && later_parts
+                    .get_or_insert_with(|| terminal_drawing(q, device).map(|(_, l)| l).unwrap_or_default())
+                    .contains(&r)
+            {
+                continue;
+            }
             out.extend(target(q, r, role));
         }
     }
     out
+}
+
+/// Whether `rep` is a part of a valve terminal drawn in parts: a box drawn as its positions that carries the position
+/// it begins at (`BoxSlots.first_position`).
+fn is_part(rep: &Representation) -> bool {
+    (rep.box_.as_ref())
+        .and_then(|b| b.slots.as_ref())
+        .is_some_and(|s| s.first_position.is_some())
+}
+
+/// The parts of valve terminal `device` drawn in parts (doc 11 §3.2, *A terminal over several pages*, rule 4), one
+/// drawing to the cross-references: the first part, the lowest ID, which begins at position 1 and keeps the place
+/// of the box drawn before the split (rule 2), and the others; `None` for a device not drawn in parts.
+fn terminal_drawing(q: &Q, device: Id<Device>) -> Option<(Id<Representation>, Vec<Id<Representation>>)> {
+    let mut parts: Vec<Id<Representation>> = crate::terminal_parts(q, device)
+        .into_iter()
+        .filter(|p| p.first_position.is_some())
+        .map(|p| p.rep)
+        .collect();
+    parts.sort();
+    let first = *parts.first()?;
+    parts.remove(0);
+    Some((first, parts))
 }
 
 /// The main representation for cross-references: the smallest-ID representation of the device's main

@@ -441,9 +441,6 @@ fn slot_values(q: &Q, page: Id<Page>, rep: &Representation, def: &SymbolDef) -> 
             SlotKind::TypeDesignation => device
                 .and_then(|d| main_part(q, d))
                 .and_then(|p| p.item.type_designation.as_ref().map(|t| t.as_str().to_owned())),
-            // A part of a valve terminal drawn over several pages lists no other part: its cut marks name them (doc 11
-            // §3.2, *A terminal over several pages*, rule 4).
-            SlotKind::Xref if part_held(q, rep).is_some() => None,
             SlotKind::Xref => {
                 let x = q.get::<XrefTextOf>(rep.id);
                 // One link per listed item, so the main list "∞ 3-B2, 106-G3" links both targets.

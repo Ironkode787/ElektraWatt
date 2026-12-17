@@ -256,11 +256,12 @@ valve is seated in the part that holds its position.
    and checked as before.
 2. **The parts in order.** Of a split terminal every box drawn as its positions is a part, the parts begin at 1 and
    rise, and each stands on a fluid page of its own; EW-FL-021 reports a project that breaks this (rule 13), and no
-   command makes one. `valve_terminal.draw_parts` gives the beginnings to the terminal's boxes in ID order, so the box
-   that drew the terminal before it was split keeps position 1, and a split moves no tag, cross-reference or Go to
-   target (`MainRep` takes the lowest ID). `box.black` that would give a split terminal a box drawn as its positions
-   without a first position is refused: "-201K1 is drawn in parts: Move part to page moves a part." / "-201K1 is in
-   delen getekend: Deel naar pagina verplaatst een deel."
+   way of the window makes one (a script's `rep.move` of a part's box onto another part's page can).
+   `valve_terminal.draw_parts` gives the beginnings to the terminal's boxes in ID order, so the box that drew the
+   terminal before it was split keeps position 1, and a split moves no tag, cross-reference or Go to target
+   (`MainRep` takes the lowest ID). `box.black` that would give a split terminal a box drawn as its positions without
+   a first position is refused: "-201K1 is drawn in parts: Move part to page moves a part." / "-201K1 is in delen
+   getekend: Deel naar pagina verplaatst een deel."
 3. **The drawing of a part.** Its frame (`SlotFrame`) lays out the cells of the part alone, each as wide as its valve
    needs (a 5/3 valve) and numbered as before. The supply end stands only on the part that begins at 1; another part
    begins with its first cell at its left edge. A **cut edge** (the right edge of every part but the last, the left
@@ -279,8 +280,14 @@ valve is seated in the part that holds its position.
    page with that cell in the middle of the view, ringed (the link's target is the valve standing in that cell, else
    the other part's box), and the PDF links it. A wider cell at the edge (a 5/3 valve) moves the edge and its mark;
    the mark never widens the part. It stands half a grid step under a seated valve's tag (rule 5), in the cells'
-   number style. A part prints no list of the other parts, as a device drawn more than once does: its marks name
-   them. Derived, never stored.
+   number style. Derived, never stored. Every part prints the terminal's cross-reference to its other drawings, the
+   list the whole terminal prints (its electrical side, its bus page, its assembly overview), each item a link to the
+   same drawing, so a reader of any part's page finds the electrical side from there; it lists none of the other
+   parts, which the marks name. The list stands as a drawn box's does ([06a](06a-texts-window.md)), on a line of its
+   own beside the tag, the part number and the positions, which the layout places clear of the sub-base and every
+   other text. The other drawings name the first part's place ("(201-E1)"): the part that begins at 1 keeps the lowest
+   ID, the box that drew the terminal before it was split (rule 2), where its supply end and the start of its
+   galleries stand.
 5. **Seating per part.** `seat_reps` seats each part alone: on a part's page a valve of a position it holds moves
    into its cell; a valve drawn on no page is drawn in the cell of the part that holds its position (on a terminal not
    split, in the first box as before); the supply drawn on no page is drawn in the supply end. A valve drawn on a
@@ -407,11 +414,11 @@ valve is seated in the part that holds its position.
 13. **EW-FL-021** "Valve terminal not drawn whole" ("Ventieleiland niet heel getekend",
     [§6](11-algorithms-outputs.md#6-check-rules-the-ew-fl-pack)) reports a terminal drawn as its positions with a box
     that leaves its page's drawing area where it stands (a 5/3 valve filled into a full part, a module added, a count
-    raised by a script), split or not, and a split terminal whose boxes break rule 2 (a file edited by hand, or a box
-    an older program added). Its fix **Continue the drawing** ("De tekening voortzetten") is one
-    `valve_terminal.draw_parts`: the parts in the order of their beginnings, a part holding no cell and a box without
-    a first position left out (their valves are seated in the parts), and the parts flowing on (rule 6) from the
-    first one that does not fit. A finding on a position of a split terminal (EW-FL-013's empty position too) shows
+    raised by a script), split or not, and a split terminal whose boxes break rule 2 (a file edited by hand, a box an
+    older program added, or a part's box a script moved onto another part's page). Its fix **Continue the drawing**
+    ("De tekening voortzetten") is one `valve_terminal.draw_parts`: the parts in the order of their beginnings, a part
+    holding no cell and a box without a first position left out (their valves are seated in the parts), and the parts
+    flowing on (rule 6) from the first one that does not fit. A finding on a position of a split terminal (EW-FL-013's empty position too) shows
     the box of the part that holds it.
 
 *What a person sees.* He copies EW-GEN-VTM-2 in Parts as VT-32 with Most positions 32. On the fluid page 201 he places

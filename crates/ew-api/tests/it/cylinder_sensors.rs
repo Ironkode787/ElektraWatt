@@ -638,27 +638,21 @@ fn a_deleted_sensor_frees_its_input() {
     );
 }
 
-/// Doc 10 §3.3 and §3.7, a sensor plugged into an input module of a valve terminal: -201K1 drives -201M1, so the inputs
-/// of the starter input module put into it are offered first; plugged, the module's cell on its card prints the sensor,
-/// and the Actuator table and the I/O list name the input with the terminal's tag; deleting the module frees the
-/// sensor, which EW-FL-017 then names. Each is one undo step.
-#[test]
-fn a_sensor_plugs_into_the_input_module_of_the_terminal_that_drives_it() {
-    let mut s = common::sample();
-    let (k1, m1) = (device(&s, "-201K1"), device(&s, "-201M1"));
-    let starter = common::library_part(&s, "EW-GEN-VTI-1");
+/// The starter input module EW-GEN-VTI-1 put into the sample's valve terminal `k1`, and its card drawn on the PLC page
+/// 104: one box of its eight inputs X1 … X8 on its upper edge. The module and the page.
+fn input_module_on_104(s: &mut Session, k1: Id<Device>) -> (Id<Device>, Uuid) {
+    let starter = common::library_part(s, "EW-GEN-VTI-1");
     let copy = (s.library_parts().into_iter())
         .find(|c| c.id.as_uuid() == starter)
         .expect("the starter input module");
     let doc = serde_json::to_value(ew_schema::LibDocument::Part(copy)).expect("JSON");
     let part = json!({"part": {"copy": starter.to_string()}, "qty": "1"});
     let r = run(
-        &mut s,
+        s,
         "plc.add_module",
         json!({"station": k1.to_string(), "part": part, "copies": [doc]}),
     );
     let module: Id<Device> = Id::from_uuid(r.outcome.primary.expect("the module").1.as_uuid());
-    // Its card on the PLC page 104: one box of its eight inputs X1 … X8 on its upper edge.
     let page = s.resolve_reference("folio:104").expect("page 104");
     let draw = s
         .station_draw_params(k1.as_uuid(), page)
@@ -668,7 +662,7 @@ fn a_sensor_plugs_into_the_input_module_of_the_terminal_that_drives_it() {
         .map(|i| json!({"idx": i, "pos": [(i + 1) * step, 0], "dir": "up"}))
         .collect();
     run(
-        &mut s,
+        s,
         "plc.draw_station",
         json!({
             "station": k1.to_string(), "page": page.to_string(), "symbol": draw.symbol.to_string(),
@@ -677,6 +671,27 @@ fn a_sensor_plugs_into_the_input_module_of_the_terminal_that_drives_it() {
                 "box": {"outline": [[0, 0], [9 * step, 0], [9 * step, 2 * step], [0, 2 * step]], "cps": cps}}],
         }),
     );
+    (module, page)
+}
+
+/// The cells of the cards on `page` that print `held`.
+fn card_cells(s: &Session, page: Uuid, held: &str) -> Vec<String> {
+    let q = s.query();
+    (q.get::<ew_api::output::PageSlotsOf>(Id::from_uuid(page)).iter())
+        .flat_map(|(_, _, pins)| pins.iter().filter_map(|p| p.cell.clone()))
+        .filter(|c| c.contains(held))
+        .collect()
+}
+
+/// Doc 10 §3.3 and §3.7, a sensor plugged into an input module of a valve terminal: -201K1 drives -201M1, so the inputs
+/// of the starter input module put into it are offered first; plugged, the module's cell on its card prints the sensor,
+/// and the Actuator table and the I/O list name the input with the terminal's tag; deleting the module frees the
+/// sensor, which EW-FL-017 then names. Each is one undo step.
+#[test]
+fn a_sensor_plugs_into_the_input_module_of_the_terminal_that_drives_it() {
+    let mut s = common::sample();
+    let (k1, m1) = (device(&s, "-201K1"), device(&s, "-201M1"));
+    let (module, page) = input_module_on_104(&mut s, k1);
     add(&mut s, &[m1], json!(["extended"]));
     let q = s.query();
     let sensor = mounted(&q, m1)[0].1;
@@ -697,18 +712,13 @@ fn a_sensor_plugs_into_the_input_module_of_the_terminal_that_drives_it() {
         "one undo step"
     );
     run(&mut s, "sensor.connect", plug);
-    let q = s.query();
     // The module's cell of the input: the sensor and its mark's place, then the input's function text.
-    let cells: Vec<String> = (q.get::<ew_api::output::PageSlotsOf>(Id::from_uuid(page)).iter())
-        .flat_map(|(_, _, pins)| pins.iter().filter_map(|p| p.cell.clone()))
-        .filter(|c| c.contains(&held))
-        .collect();
+    let cells = card_cells(&s, page, &held);
     assert_eq!(cells.len(), 1, "{cells:?}");
     assert!(
         cells[0].starts_with(&format!("{held} (")) && cells[0].ends_with(")\n-201M1 extended"),
         "{cells:?}"
     );
-    drop(q);
     assert_eq!(
         table_cell(&s, m1, "extended_input"),
         format!("{} (plugged into -201K1)", first.address)
@@ -765,6 +775,42 @@ fn a_sensor_plugs_into_the_input_module_of_the_terminal_that_drives_it() {
         ew_derive::sensor_input(&s.query(), sensor).map(|i| i.channel),
         Some(first.channel)
     );
+}
+
+/// Doc 11 §3.2, *A terminal over several pages*, rule 9: a sensor of -201M2 plugged into the input module of -201K1,
+/// whose position 2 drives -201M2, keeps its input when the terminal is drawn in parts and the cut moves that valve to
+/// a page of its own, its tubes kept through pairs: the terminal still drives the cylinder, the Actuator table's row
+/// reads as before, and the module's cell on its card page prints the same.
+#[test]
+fn a_plugged_sensor_keeps_its_input_when_a_cut_moves_its_cylinder_s_valve() {
+    let mut s = common::sample();
+    let (k1, m2) = (device(&s, "-201K1"), device(&s, "-201M2"));
+    let (_, page) = input_module_on_104(&mut s, k1);
+    add(&mut s, &[m2], json!(["extended"]));
+    let q = s.query();
+    let sensor = mounted(&q, m2)[0].1;
+    let held = tag(&q, sensor);
+    let driving = ew_derive::driving_station(&q, m2);
+    let first = ew_derive::free_inputs(&q, driving)[0].clone();
+    drop(q);
+    run(
+        &mut s,
+        "sensor.connect",
+        json!({"sensors": [{"sensor": sensor.to_string(), "input": first.channel.to_string()}]}),
+    );
+    let columns = ["valve", "outputs", "extended", "extended_input", "page"];
+    let row = |s: &Session| columns.map(|c| table_cell(s, m2, c));
+    let (row_before, card_before) = (row(&s), card_cells(&s, page, &held));
+    assert_eq!(card_before.len(), 1, "{card_before:?}");
+    let p201 = s.resolve_reference("folio:201").expect("201");
+    crate::terminal_parts::draw_parts(&mut s, k1.as_uuid(), &[(1, Some(p201)), (2, None)]).expect("the cut");
+    let q = s.query();
+    let valve_page = ew_derive::cell_part(&q, k1, 1).map(|p| p.page);
+    assert_ne!(valve_page, Some(Id::from_uuid(p201)), "position 2 is drawn on another page");
+    assert_eq!(ew_derive::driving_station(&q, m2), driving);
+    drop(q);
+    assert_eq!(row(&s), row_before);
+    assert_eq!(card_cells(&s, page, &held), card_before);
 }
 
 /// EW-FL-017 (rule 8): a mounted sensor that reaches no input is named with its position and actuator; its quick fix

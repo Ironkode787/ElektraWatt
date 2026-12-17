@@ -29,7 +29,7 @@ fn place_vt32(s: &mut Session, count: u16) -> Uuid {
 }
 
 /// `valve_terminal.draw_parts` of `terminal` in `parts`, each `(first, page)` (`None`: a new page).
-fn draw_parts(
+pub(crate) fn draw_parts(
     s: &mut Session,
     terminal: Uuid,
     parts: &[(u32, Option<Uuid>)],
@@ -237,6 +237,27 @@ fn tubes(s: &Session) -> Vec<(Option<i64>, usize, usize)> {
         .collect();
     out.sort();
     out
+}
+
+/// What Propose fittings… offers on every tube: the open ends it proposes a fitting for, each a line's end at a port
+/// (an interruption point's is none), and the ports it lists instead.
+fn proposed(s: &Session) -> (Vec<(Uuid, bool)>, Vec<String>) {
+    let proposal = s.propose_fittings(&[]);
+    let ends: Vec<(Uuid, bool)> = proposal.groups.iter().flat_map(|g| g.ends.clone()).collect();
+    let q = s.query();
+    for (line, at_a) in &ends {
+        let c = q.connections().get(Id::from_uuid(*line)).expect("the line");
+        let ew_schema::Endpoint::Cp(f, _) = (if *at_a { &c.a } else { &c.b }) else {
+            panic!("an end at a port")
+        };
+        let kind = q.functions().get(*f).map(|f| f.kind.clone());
+        assert!(!matches!(kind, Some(ew_schema::FunctionKind::Ip(_))), "{line}: an interruption point's end");
+    }
+    let mut once = ends.clone();
+    once.sort();
+    once.dedup();
+    assert_eq!(once.len(), ends.len(), "each end once: {ends:?}");
+    (ends, proposal.listed.into_iter().map(|(port, _)| port).collect())
 }
 
 /// Rule 9 and the fault of a cut: position 8's valve moved to 202 by a cut moved by one stands in its cell there, its
@@ -702,8 +723,8 @@ fn parts_out_of_order_or_on_one_page_are_found_in_words() {
 
 /// Rules 3 and 4: on 202, the second of four parts, the box draws positions 9–16 alone, numbered as before, without the
 /// supply end and cut at both edges; its marks name the place of the other parts' nearest cells, "201-… →" at its left
-/// edge and "→ 203-…" at its right, each a link to what stands there on that page; no part prints the list of the
-/// others a device drawn more than once prints, which stood over its first cell.
+/// edge and "→ 203-…" at its right, each a link to what stands there on that page; no part lists the others, so a
+/// terminal drawn nowhere else prints no cross-reference on any part.
 #[test]
 fn a_middle_part_draws_its_cells_cut_and_marked() {
     let mut s = project(2308);
@@ -954,4 +975,163 @@ fn a_split_terminals_findings_show_the_part_and_reach_its_view() {
         "{:?}",
         view.findings
     );
+}
+
+/// What each drawing of `terminal` prints as its cross-reference, in page order: its page's folio, the text and the
+/// drawing each of its items links to.
+fn printed_xrefs(s: &Session, terminal: Uuid) -> Vec<(String, String, Vec<Uuid>)> {
+    let q = s.query();
+    let device = Some(Id::<ew_schema::Device>::from_uuid(terminal));
+    let mut out = Vec::new();
+    for entry in &q.get::<ew_derive::PageOrder>(()).entries {
+        if !matches!(entry.page, ew_derive::PageRef::Drawn(_)) {
+            continue;
+        }
+        for rep in ew_api::output::page_view(&q, entry).reps {
+            let of_terminal = (rep.rep.functions.first())
+                .and_then(|f| q.functions().get(*f))
+                .is_some_and(|f| f.device == device);
+            let Some(symbol) = rep.symbol.as_ref().filter(|_| of_terminal) else {
+                continue;
+            };
+            for v in &rep.slots {
+                let kind = symbol.text_slots.get(usize::from(v.slot)).map(|t| &t.kind);
+                if kind != Some(&ew_schema::SlotKind::Xref) {
+                    continue;
+                }
+                let links = (v.item_links.iter())
+                    .filter_map(|l| match l.dest {
+                        ew_dl::Destination::Representation(r) => Some(r),
+                        _ => None,
+                    })
+                    .collect();
+                out.push((entry.folio.clone(), v.text.clone(), links));
+            }
+        }
+    }
+    out
+}
+
+/// Rules 2 and 4: the sample's -201K1, drawn on the PLC page 104, the bus page 105 and its assembly overview, drawn in
+/// four parts: each part prints the terminal's cross-references to those, its text and its links (Go to) as the whole
+/// terminal's, and names none of its parts, standing clear of every other text and symbol; the other drawings print
+/// as before, 104 naming the place of the first part, which kept the box's place; drawn whole again it prints what it
+/// printed before.
+#[test]
+fn every_part_names_the_terminals_other_drawings_and_none_of_its_parts() {
+    let mut s = crate::common::sample();
+    let t = s.resolve_reference("tag:-201K1").expect("-201K1");
+    let overview = s.overview_params(t).expect("its overview");
+    let preview = s.preview(&overview).expect("the preview");
+    s.commit(preview).expect("the overview");
+    let whole = printed_xrefs(&s, t);
+    let (box_text, box_links) = (whole.iter())
+        .find(|(folio, ..)| folio == "201")
+        .map(|(_, text, links)| (text.clone(), links.clone()))
+        .expect("the box on 201 lists the others");
+    let overview_folio = {
+        let q = s.query();
+        let rep = ew_derive::overview_rep(&q, Id::from_uuid(t)).expect("its overview drawing");
+        let page = q.reps().get(rep).map(|r| r.page).expect("its page");
+        q.pages().get(page).map(|p| ew_derive::folio_label(p)).expect("a folio")
+    };
+    for folio in ["104", "105", overview_folio.as_str()] {
+        assert!(box_text.contains(&format!("{folio}-")), "{folio}: {box_text}");
+    }
+    let p201 = page_of(&s, "201");
+    draw_parts(&mut s, t, &[(1, Some(p201)), (2, None), (3, None), (4, None)]).expect("four parts");
+    let drawn: Vec<String> = parts(&s, t).into_iter().map(|(f, _)| f).collect();
+    assert_eq!(drawn.len(), 4);
+    let split = printed_xrefs(&s, t);
+    for folio in &drawn {
+        let printed = (split.iter())
+            .find(|(f, ..)| f == folio)
+            .unwrap_or_else(|| panic!("{folio} prints the terminal's cross-references: {split:?}"));
+        assert_eq!((&printed.1, &printed.2), (&box_text, &box_links), "{folio}");
+        for other in drawn.iter().filter(|o| *o != folio) {
+            assert!(!printed.1.contains(&format!("{other}-")), "{folio}: {}", printed.1);
+        }
+    }
+    let unchanged = |list: &[(String, String, Vec<Uuid>)]| -> Vec<(String, String, Vec<Uuid>)> {
+        list.iter().filter(|(f, ..)| !drawn.contains(f)).cloned().collect()
+    };
+    assert_eq!(unchanged(&split), unchanged(&whole), "the other drawings print as before");
+    let electrical = (split.iter()).find(|(f, ..)| f == "104").expect("104");
+    assert!(electrical.1.starts_with("(201-"), "{electrical:?}");
+    let check = s.check(&ew_api::checks::PRE_DELIVERY, ew_api::checks::CheckMode::Release);
+    let pages: Vec<Uuid> = drawn.iter().map(|f| page_of(&s, f)).collect();
+    let on_texts: Vec<String> = (check.findings.iter())
+        .filter(|f| {
+            f.page.is_some_and(|p| pages.contains(&p.as_uuid()))
+                && (f.rule == "EW-CORE-075" || f.rule == "EW-CORE-076")
+        })
+        .map(|f| ew_checks::render(f, "en-GB"))
+        .collect();
+    assert_eq!(on_texts, Vec::<String>::new());
+    draw_parts(&mut s, t, &[(1, Some(p201))]).expect("drawn whole");
+    assert_eq!(printed_xrefs(&s, t), whole, "drawn whole again");
+}
+
+/// Rule 9 and Propose fittings… (doc 11 §2.4 rule 8): the sample's -201K1 drawn in two parts, the cut moving the valves
+/// of positions 2 to 4 onto a page of their own and -201K1-Q2's tubes kept through pairs: Propose fittings… offers as
+/// many open ends as before, each once and at its port, none at an interruption point, and lists the same ports.
+#[test]
+fn propose_fittings_after_a_cut_offers_each_open_end_once() {
+    let mut s = crate::common::sample();
+    let t = s.resolve_reference("tag:-201K1").expect("-201K1");
+    let before = proposed(&s);
+    assert!(!before.0.is_empty(), "{before:?}");
+    let p201 = page_of(&s, "201");
+    draw_parts(&mut s, t, &[(1, Some(p201)), (2, None)]).expect("the cut");
+    let after = proposed(&s);
+    assert_eq!((after.0.len(), &after.1), (before.0.len(), &before.1), "{after:?}");
+}
+
+/// Rule 13 and the fault of the base, on a terminal drawn in parts: his own 5/3 valve put on position 3 of the first of
+/// VT-32's four full parts through the positions table stands in its cell, which widens the part past the drawing
+/// area of 201. The table refuses nothing; EW-FL-021 names the part's positions and how many fit, and Continue the
+/// drawing begins the next part at the first that does not, on 202, the parts after flowing on: the finding is gone
+/// and every position is drawn on a part.
+#[test]
+fn a_wider_valve_filled_into_a_full_part_is_found_and_its_drawing_continued() {
+    let mut s = project(2314);
+    let t = place_vt32(&mut s, 32);
+    let p201 = fluid_page(&s);
+    draw_parts(&mut s, t, &[(1, Some(p201)), (9, None), (17, None), (25, None)]).expect("four parts");
+    let (v53, copies) = own_valve_53(&s, t);
+    run(
+        &mut s,
+        "valve.set_positions",
+        json!({"terminal": t.to_string(), "copies": copies,
+            "rows": [{"position": 3, "holds": {"valve": {"state": "used", "part": v53.to_string()}}}]}),
+    )
+    .expect("the positions table puts it");
+    let (valve3, _) = valve_at(&s, t, 3);
+    assert_eq!(drawn_on(&s, valve3), ["201"]);
+    let f = found(&s, true);
+    assert_eq!(f.len(), 1, "{f:#?}");
+    let name = tag(&s, t);
+    let en = ew_checks::render(&f[0], "en-GB");
+    let fit: usize = en
+        .strip_prefix(&format!("positions 1–8 of {name} leave the drawing area of 201: "))
+        .and_then(|rest| rest.strip_suffix(" fit there"))
+        .and_then(|n| n.parse().ok())
+        .unwrap_or_else(|| panic!("{en}"));
+    assert!(fit < 8, "{en}");
+    let fix = f[0].fix.clone().expect("Continue the drawing");
+    run(&mut s, &fix.command, fix.params).expect("continued");
+    let drawn = parts(&s, t);
+    let first_two: Vec<(String, Option<u32>)> = drawn.iter().take(2).cloned().collect();
+    assert_eq!(
+        first_two,
+        [
+            ("201".to_owned(), Some(1)),
+            ("202".to_owned(), u32::try_from(fit + 1).ok())
+        ],
+        "{drawn:?}"
+    );
+    assert!(found(&s, true).is_empty());
+    assert_eq!(drawn_on(&s, valve3), ["201"]);
+    let view = s.rack_view(t).expect("its view");
+    assert!(view.cells.iter().all(|c| c.place.is_some()), "every position is drawn");
 }
