@@ -279,6 +279,59 @@ fn a_column_that_cannot_be_made_is_refused_in_words() {
     assert_eq!(tubes(&s.query()), before);
 }
 
+/// Rule 19 on an empty position: the valve the command would put there is named as the terminal names it, -201K1-Q4,
+/// not by its letter and counter alone, both where the valve refuses (exhaust throttles, rule 7) and where its column
+/// does not fit (rule 11).
+#[test]
+fn a_refusal_on_an_empty_position_names_its_valve_as_the_terminal_does() {
+    let mut s = common::sample();
+    let own = own_parts(&mut s);
+    let (terminal, q4) = (device(&s, TERMINAL), device(&s, "-201K1-Q4"));
+    let fill = s.query().devices().get(q4).and_then(|d| d.own_part()).map(|u| u.part.copy);
+    run(
+        &mut s,
+        "valve.set_occupancy",
+        json!({"module": terminal.to_string(), "position": 4, "occupancy": "empty"}),
+    );
+    let on_empty = |speed, speed_part| DriveValve {
+        valve: None,
+        terminal: Some(terminal),
+        position: Some(4),
+        fill,
+        speed,
+        speed_part,
+        ..drive(q4, Some(own.cylinder))
+    };
+    assert_eq!(
+        refused(
+            &mut s,
+            on_empty(SpeedParam::ExhaustThrottles, Some(own.flow_control))
+        ),
+        format!(
+            "valve.drive: {TERMINAL}-Q4 exhausts through the galleries of {TERMINAL}: throttle its working lines instead"
+        )
+    );
+    // An air supply drawn on a bend of the column's first tube.
+    let ghost = s.drive_ghost(&on_empty(SpeedParam::None, None), None).expect("the ghost");
+    let at = ghost.tubes.first().and_then(|t| t.get(1).copied()).expect("a bend");
+    let key = "ew.iso.air-supply@qet10";
+    if let Some(embed) = s.starter_embed(key) {
+        run(&mut s, "library.embed", json!(embed));
+    }
+    let symbol = s.starter_symbol_copy(key).expect("the starter air supply");
+    run(
+        &mut s,
+        "device.place",
+        json!({"page": ghost.page.to_string(), "symbol": symbol.to_string(), "pos": [at.0, at.1],
+            "target": {"new_device": {"letter": "X"}}}),
+    );
+    let words = refused(&mut s, on_empty(SpeedParam::None, None));
+    assert!(
+        words.starts_with(&format!("valve.drive: the column of {TERMINAL}-Q4 would cross")),
+        "{words}"
+    );
+}
+
 /// The drafting findings of the project in the online run, each its rule and message.
 fn drafting(s: &Session) -> BTreeSet<(String, String)> {
     s.check(&ew_api::checks::DRAFTING, ew_api::checks::CheckMode::Online)

@@ -399,20 +399,32 @@ fn refuse_valve(tx: &TxBuilder<'_>, q: &Q, cmd: &DriveValve, valve: Id<Device>) 
     Ok(())
 }
 
+/// The valve in words by its tag on `q`, the transaction's state: a valve the command put on an empty position has
+/// no tag in the base model, and is named as its terminal names it (`-201K1-Q4`, not `-Q4`).
+fn valve_words(tx: &TxBuilder<'_>, q: &Q, valve: Id<Device>) -> TextArg {
+    let tag = ew_derive::short_tag(q, valve);
+    if tag.is_empty() {
+        words::device(tx, valve)
+    } else {
+        TextArg::Plain(tag)
+    }
+}
+
 /// The refusal of a column the rules cannot draw from `valve` (rule 19).
 fn misfit_words(
     tx: &TxBuilder<'_>,
+    q: &Q,
     valve: Id<Device>,
     actuator: Id<Part>,
     m: &ColumnMisfit,
 ) -> Result<(), CmdError> {
     match m {
         ColumnMisfit::NoWorkingPort => {
-            tx.reject(text!("refusal-drive-no-working-port", words::device(tx, valve)))
+            tx.reject(text!("refusal-drive-no-working-port", valve_words(tx, q, valve)))
         }
         ColumnMisfit::NotUpright(d) => tx.reject(text!(
             "refusal-drive-not-upright",
-            words::device(tx, valve),
+            valve_words(tx, q, valve),
             dir_words(d)
         )),
         ColumnMisfit::PortCount(n) => tx.reject(text!(
@@ -422,7 +434,7 @@ fn misfit_words(
         )),
         ColumnMisfit::OneWorkingPort => tx.reject(text!(
             "refusal-drive-one-working-port",
-            words::device(tx, valve),
+            valve_words(tx, q, valve),
             words::part(tx, actuator)
         )),
         ColumnMisfit::Overflow => tx.reject(text!("refusal-device-place-out-of-range")),
@@ -451,7 +463,7 @@ fn crossed_words(tx: &TxBuilder<'_>, q: &Q, owner: FitOwner) -> TextArg {
 
 /// The refusal of a column that does not fit (rule 11).
 fn fit_words(tx: &TxBuilder<'_>, q: &Q, valve: Id<Device>, m: Misfit) -> Result<(), CmdError> {
-    let v = words::device(tx, valve);
+    let v = valve_words(tx, q, valve);
     match m {
         Misfit::Room { needs, leaves } => {
             let (needs, leaves) = (needs.to_string(), leaves.to_string());
@@ -511,11 +523,11 @@ impl Command for DriveValve {
         let frame = match ew_derive::drive_column::valve_frame(&q, valve) {
             Ok(f) => f,
             Err(FrameMisfit::NotDrawn) => {
-                return tx.reject(text!("refusal-drive-not-drawn", words::device(tx, valve)));
+                return tx.reject(text!("refusal-drive-not-drawn", valve_words(tx, &q, valve)));
             }
         };
         if !frame.has_working_port() {
-            return tx.reject(text!("refusal-drive-no-working-port", words::device(tx, valve)));
+            return tx.reject(text!("refusal-drive-no-working-port", valve_words(tx, &q, valve)));
         }
         let f = (*q.get::<ew_derive::MainFunction>(valve))
             .ok_or_else(|| CmdError::internal("a drawn valve without a main function"))?;
@@ -560,7 +572,7 @@ impl Command for DriveValve {
         let texts = ColumnTexts::of(&q, page);
         let column = match ew_derive::drive_column::drive_column(&frame, &choice, &texts) {
             Ok(c) => c,
-            Err(m) => return misfit_words(tx, valve, actuator.part, &m).map(|()| Outcome::default()),
+            Err(m) => return misfit_words(tx, &q, valve, actuator.part, &m).map(|()| Outcome::default()),
         };
         drop(q);
 
