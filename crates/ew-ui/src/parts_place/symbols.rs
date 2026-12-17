@@ -287,6 +287,7 @@ pub(super) fn piece_symbol_cell(
         ui,
         egui::ComboBox::from_id_salt(("part-piece-symbol", i))
             .selected_text(words(chosen))
+            .truncate()
             .width(t.size_control * 7.0),
         |ui| {
             for (a, _) in choices {
