@@ -261,7 +261,8 @@ impl Finding {
         self
     }
 
-    /// The same finding at `severity` at a release, whatever its rule's release severity.
+    /// The same finding at `severity` at a release, whatever its rule's release severity and whatever severity the
+    /// finding is reported at while drawing ([`CheckMode::finding_severity`](crate::CheckMode::finding_severity)).
     #[must_use]
     pub fn at_release(mut self, severity: Severity) -> Finding {
         self.release_severity = Some(severity);

@@ -295,7 +295,8 @@ state: waived findings keep their severity but leave the counts; superseded find
 reports what would block a delivery. EW-LAY-001 (unplaced device) is a warning while drawing and an error there, as
 EF-05 expects. EW-PLC-015 (`Tbd` address) goes from info to error. A finding may carry a release severity of its own
 where one form of its rule weighs more than the others: EW-LAY-018's gland not placed is an error at a release, its
-other forms stay warnings.
+other forms stay warnings. It holds whatever severity the finding has while drawing: EW-FL-016's estimate is an info
+there and an error at a release.
 
 **EW-REL rules run only in the gate** (`ew revision approve`, `ew revision release`, the approve and release
 dialogs, and `ew check --gate`). They test the revision workflow, not the drawing: with them in every

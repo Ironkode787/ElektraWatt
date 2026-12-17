@@ -57,10 +57,12 @@ impl CheckMode {
     }
 
     /// The effective severity of `f`, a finding of `meta`: [`CheckMode::severity`], where the finding's own release
-    /// severity ([`Finding::release_severity`]) stands for its rule's.
+    /// severity ([`Finding::release_severity`]) stands for its rule's. At a release that severity applies whatever the
+    /// finding is reported at while drawing (doc 15 §3.2): EW-FL-016's estimate is an info while drawing, an error at a
+    /// release.
     pub fn finding_severity(self, meta: &RuleMeta, f: &crate::Finding) -> Severity {
         match (self, f.release_severity) {
-            (CheckMode::Release, Some(release)) if f.severity == meta.severity => release,
+            (CheckMode::Release, Some(release)) => release,
             _ => self.severity(meta, f.severity),
         }
     }

@@ -561,9 +561,9 @@ fn ew_fl_010_reports_a_gallery_or_a_port_1_that_nothing_feeds() {
     );
 }
 
-/// EW-FL-016 (doc 11 §2.4 rule 5, §6): a tube without a typed length that takes an estimate says so, an info until a
-/// release; without an estimate for its two locations it has no length, and an end without a location is named; a
-/// typed length reports nothing.
+/// EW-FL-016 (doc 11 §2.4 rule 5, §6): a tube without a typed length that takes an estimate says so, an info while
+/// drawing and an error in the release scheme's run, as a missing length is; without an estimate for its two locations
+/// it has no length, and an end without a location is named; a typed length reports nothing.
 #[test]
 fn ew_fl_016_reports_a_tube_by_estimate_or_without_its_length() {
     const CAB: u128 = 0x670;
@@ -607,6 +607,22 @@ fn ew_fl_016_reports_a_tube_by_estimate_or_without_its_length() {
             ew_checks::Severity::Info
         )]
     );
+    let at_release = |fx: &Fx| -> Vec<ew_checks::Severity> {
+        let q = ew_derive::Q::new(&fx.build());
+        ew_checks::run(&q, &ew_checks::PRE_DELIVERY, ew_checks::CheckMode::Release)
+            .findings
+            .into_iter()
+            .filter(|f| f.rule == "EW-FL-016")
+            .map(|f| f.severity)
+            .collect()
+    };
+    for (estimate, form) in [(true, "estimate"), (false, "missing")] {
+        assert_eq!(
+            at_release(&circuit(true, estimate, false)),
+            [ew_checks::Severity::Error],
+            "{form}"
+        );
+    }
     assert_eq!(
         messages(&circuit(true, false, false), "EW-FL-016"),
         [
