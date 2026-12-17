@@ -127,10 +127,10 @@ station on PROFIBUS DP", "Valve terminal · multipin, wired"):
    the view's bar then offers **Fill**, **Blanking plate**, **Empty** and **State** for all of them, Ctrl+D fills
    the first row down and Ctrl+V pastes a list of part numbers, one a line, from the cursor's position; each shows
    its preview first, and a line it cannot place is left out with its reason.
+   **Generate overview…** on the terminal's menu makes the overview pages of its modules and valves, previewed.
 7. A terminal whose part is made in a range of sizes (EW-GEN-VTM-2: 4 to 24 positions) asks its count while it
    hangs on the pointer: type the count into **Positions** on the tool options card. Later, type a new count into
    **Positions** in its view's header, beside its **Order code 1** and **Order code 2**.
-   **Generate overview…** on the terminal's menu makes the overview pages of its modules and valves, previewed.
 
 ## Tubes and the tube list
 
