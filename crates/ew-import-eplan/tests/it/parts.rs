@@ -190,6 +190,81 @@ fn the_users_rows_are_refused_by_kind_at_their_place() {
     }
 }
 
+/// The fluid rules of doc 14 §5.2 on a made-up EDZ, the fluid part of each function definition as the caller gives it:
+/// a row without id maps the ids of its group that no row with an id maps; a valve's coil templates are each a coil
+/// of its own, solenoids 14 then 12, the valve the main function; a coil template outside a valve part is a generic
+/// pin (EW-IMP-202); a cylinder's sizes come from its type, else from its part number, and a type that reads nothing
+/// writes nothing.
+#[test]
+fn a_valve_takes_its_coils_and_a_cylinder_its_sizes() {
+    use ew_import_eplan::FluidFn;
+    const VALVE: &str = "ew.fn.valve-5-2-sol-spring";
+    let part = |pn: &str, ty: &str, templates: &[(&str, &str)]| {
+        let t: String = templates
+            .iter()
+            .map(|(pins, def)| {
+                format!(r#"<functiontemplate connectionDesignation="{pins}" functiondefinition="{def}"/>"#)
+            })
+            .collect();
+        format!(r#"<part P_ARTICLE_PARTNR="{pn}" P_ARTICLE_MANUFACTURER="Acme" P_ARTICLE_TYPENR="{ty}">{t}</part>"#)
+    };
+    let xml = format!(
+        "<partsmanagement>{}{}{}{}{}</partsmanagement>",
+        part(
+            "V1",
+            "VX",
+            &[
+                ("A1&#10;A2", "200.1.0"),
+                ("1&#10;2&#10;3&#10;4&#10;5", "5100.7.3"),
+                ("B1&#10;B2", "200.1.0")
+            ]
+        ),
+        part("V2", "VX", &[("1&#10;2&#10;3&#10;4&#10;5", "5100.7.9")]),
+        part("R1", "RX", &[("A1&#10;A2", "200.1.0")]),
+        part("CY-40-250-X", "CYL", &[("1&#10;2", "5500.2.1")]),
+        part("C2", "AB40-250", &[("1&#10;2", "5500.2.1")]),
+    );
+    let mine = FndefMap::shipped()
+        .with_user(
+            "[[map]]\ncategory = \"5100\"\ngroup = \"7\"\nid = \"9\"\nfndef = \"ew.fn.valve-5-3-cc\"\n",
+            |_| true,
+        )
+        .unwrap()
+        .fluid_by(|k| match k {
+            VALVE | "ew.fn.valve-5-3-cc" => Some(FluidFn::Valve),
+            "ew.fn.cylinder-double-acting" => Some(FluidFn::Cylinder),
+            _ => None,
+        });
+    let edz = zip_of(&[Entry::stored("a.part.xml", xml.as_bytes())], None);
+    let read = read_parts(&input("a.edz", &edz), &mine, &Limits::default()).unwrap();
+    let [v1, v2, r1, c1, c2] = read.drafts.as_slice() else {
+        panic!("five parts")
+    };
+    let functions = |d: &PartDraft| -> Vec<(String, bool)> {
+        (d.body["function_template"].as_array().unwrap().iter())
+            .map(|f| (f["fndef"]["key"].as_str().unwrap().to_owned(), f["main"] == true))
+            .collect()
+    };
+    let coil = (ew_interop_api::ew_schema::starter::FN_VALVE_COIL.to_owned(), false);
+    assert_eq!(
+        functions(v1),
+        [coil.clone(), (VALVE.to_owned(), true), coil]
+    );
+    assert_eq!(v1.body["sections"]["fluid"]["solenoids"], serde_json::json!(["14", "12"]));
+    assert_eq!(designations(v1), ["A1", "A2", "1", "2", "3", "4", "5", "B1", "B2"]);
+    // The user's row with an id wins over the shipped row of its group.
+    assert_eq!(functions(v2), [("ew.fn.valve-5-3-cc".to_owned(), true)]);
+    assert!(v2.body.get("sections").is_none());
+    // No valve: the coil's definition is mapped as any other, and no row maps it.
+    assert_eq!(functions(r1), [("ew.fn.blackbox".to_owned(), true)]);
+    assert!(codes(&read).contains(&Code::imp(202)));
+    assert_eq!(
+        c1.body["sections"]["fluid"]["cylinder"],
+        serde_json::json!({"piston": 40_000_000, "stroke": 250_000_000})
+    );
+    assert!(c2.body.get("sections").is_none());
+}
+
 /// The pins of a terminal are sorted naturally within their function definition ("10" after "3"); a lettered
 /// group keeps the template's order.
 #[test]

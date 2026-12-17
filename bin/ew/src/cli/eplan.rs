@@ -205,15 +205,16 @@ impl Leaf for ImportEplanPartsArgs {
 /// `ew import edz` and `ew import parts-xml`: a file that is an EDZ, whatever the subcommand and the file's name,
 /// shows the terms notice first (EW-IMP-201).
 pub(super) fn run_import_eplan_parts(a: &ImportEplanPartsArgs, io: &mut Io<'_>) -> i32 {
-    let fndefs = match &a.fndef_map {
-        Some(path) => match eplan::fndef_map_file(path) {
-            Ok(m) => m,
-            Err(e) => {
-                io.error(e.said_by_default());
-                return 2;
-            }
-        },
-        None => eplan::FndefMap::shipped(),
+    let fndefs = match a
+        .fndef_map
+        .as_deref()
+        .map_or_else(|| eplan::fndef_map(None), eplan::fndef_map_file)
+    {
+        Ok(m) => m,
+        Err(e) => {
+            io.error(e.said_by_default());
+            return 2;
+        }
     };
     let input = match ew_api::catalog::read_input(&a.file, &ew_api::catalog::Limits::default()) {
         Ok(i) => i,

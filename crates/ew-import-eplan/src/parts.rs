@@ -30,7 +30,7 @@ use crate::archive;
 pub const IMPORTER_ID: &str = "eplan";
 
 /// The importer's version, recorded in the report; bumped on every mapping change.
-pub const IMPORTER_VERSION: &str = "1";
+pub const IMPORTER_VERSION: &str = "2";
 
 /// The most report entries one read lists; the rest are counted (EW-IMP-001 in the stats, doc 14 §11).
 const MAX_ENTRIES: usize = 1_000;
@@ -64,7 +64,7 @@ pub enum FndefMapWhy {
     /// The TOML is not the table's: a member other than `map`, a row member other than `category`, `group`, `id`,
     /// `fndef` and `kind`, or a value that is no text.
     NotRows,
-    /// A row lacks a category, a group, an id or a fndef.
+    /// A row lacks a category, a group or a fndef, or gives an empty id.
     RowIncomplete,
     /// A row names a function definition `key` the program does not have.
     UnknownFndef(String),
@@ -81,13 +81,15 @@ fn place(text: &str, at: usize) -> (u32, u32) {
     )
 }
 
-/// One row of `fndef-map.toml`.
+/// One row of `fndef-map.toml`. A row without `id` maps every id of its category and group that no row with an id maps
+/// (doc 14 §5.2).
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Row {
     category: String,
     group: String,
-    id: String,
+    #[serde(default)]
+    id: Option<String>,
     fndef: String,
     #[serde(default)]
     kind: Option<String>,
@@ -101,15 +103,30 @@ struct MapFile {
     map: Vec<toml::Spanned<Row>>,
 }
 
+/// What an EW function definition is to the fluid rules of the import (doc 14 §5.2): a directional valve's, whose
+/// part takes its coils, or a cylinder's, whose part's type gives its sizes.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum FluidFn {
+    /// A directional valve.
+    Valve,
+    /// A cylinder.
+    Cylinder,
+}
+
 /// EPLAN's function definitions (category, group, id) and the EW function definition each stands for (doc 14 §5.2):
-/// the table that ships ([`FndefMap::shipped`]) and, over it, the user's own rows ([`FndefMap::with_user`]).
+/// the table that ships ([`FndefMap::shipped`]) and, over it, the user's own rows ([`FndefMap::with_user`]); with what
+/// each EW function definition is to the fluid rules ([`FndefMap::fluid_by`]).
 #[derive(Clone, Debug)]
 pub struct FndefMap {
-    rows: BTreeMap<(String, String, String), (String, Option<String>)>,
+    /// By category, group and id; a row without id under `None`.
+    rows: BTreeMap<(String, String, Option<String>), (String, Option<String>)>,
+    /// What an EW function definition is to the fluid rules, by its key.
+    fluid: fn(&str) -> Option<FluidFn>,
 }
 
 impl FndefMap {
-    /// The table that ships (`data/fndef-map.toml`).
+    /// The table that ships (`data/fndef-map.toml`), knowing no function definition's fluid part:
+    /// `ew_api::eplan::fndef_map` adds it from the starter library.
     pub fn shipped() -> FndefMap {
         FndefMap::default()
             .with_user(include_str!("../data/fndef-map.toml"), |_| true)
@@ -135,19 +152,27 @@ impl FndefMap {
         for row in file.map {
             let start = row.span().start;
             let r = row.into_inner();
-            let (c, g, i) = (r.category.trim(), r.group.trim(), r.id.trim());
-            if c.is_empty() || g.is_empty() || i.is_empty() || r.fndef.trim().is_empty() {
+            let (c, g, i) = (r.category.trim(), r.group.trim(), r.id.as_deref().map(str::trim));
+            if c.is_empty() || g.is_empty() || i == Some("") || r.fndef.trim().is_empty() {
                 return Err(at(start, FndefMapWhy::RowIncomplete));
             }
             if !known(r.fndef.trim()) {
                 return Err(at(start, FndefMapWhy::UnknownFndef(r.fndef.trim().to_owned())));
             }
             self.rows.insert(
-                (c.to_owned(), g.to_owned(), i.to_owned()),
+                (c.to_owned(), g.to_owned(), i.map(str::to_owned)),
                 (r.fndef.trim().to_owned(), r.kind.map(|k| k.trim().to_owned())),
             );
         }
         Ok(self)
+    }
+
+    /// This table, with `fluid` saying what an EW function definition is to the fluid rules (doc 14 §5.2): the caller
+    /// that knows the function definitions' categories gives it.
+    #[must_use]
+    pub fn fluid_by(mut self, fluid: fn(&str) -> Option<FluidFn>) -> FndefMap {
+        self.fluid = fluid;
+        self
     }
 
     /// The EW function definition keys the table names, each once, in key order.
@@ -158,8 +183,11 @@ impl FndefMap {
         keys
     }
 
+    /// The row of definition `key`: its own, else its category and group's row without id.
     fn get(&self, key: &(String, String, String)) -> Option<&(String, Option<String>)> {
-        self.rows.get(key)
+        let (c, g, i) = key;
+        (self.rows.get(&(c.clone(), g.clone(), Some(i.clone()))))
+            .or_else(|| self.rows.get(&(c.clone(), g.clone(), None)))
     }
 }
 
@@ -168,6 +196,7 @@ impl Default for FndefMap {
     fn default() -> FndefMap {
         FndefMap {
             rows: BTreeMap::new(),
+            fluid: |_| None,
         }
     }
 }
@@ -596,7 +625,15 @@ struct Unit {
     per_unit: i64,
 }
 
-/// The pins of the main variant: CPs in template order, one template function per function definition.
+/// The category of EPLAN's coil definitions, which in a valve's part are its coils (doc 14 §5.2).
+const COIL_CATEGORY: &str = "200";
+
+/// The solenoids of a valve part's coils, in their templates' order (doc 07 §5.14 rule 4).
+const SOLENOIDS: [&str; 2] = ["14", "12"];
+
+/// The pins of the main variant: CPs in template order, one template function per function definition, and one per
+/// coil of a valve. A valve part's main function is its valve, with a solenoid for each coil; a cylinder part's type
+/// gives its sizes (doc 14 §5.2).
 fn pins(
     article: &Article,
     fndefs: &FndefMap,
@@ -607,13 +644,25 @@ fn pins(
     let Some(main) = article.variants.first() else {
         return;
     };
+    let fluid_of = |t: &Template| {
+        let (fndef, _) = fndefs.get(t.key.as_ref()?)?;
+        (fndefs.fluid)(fndef)
+    };
+    let valve_part = main.templates.iter().any(|t| fluid_of(t) == Some(FluidFn::Valve));
     // The function definitions in order of first use, each with the pins of its templates.
     /// The pins of one function definition: the definition, the part kind it makes, the pins with their extras.
     type Group = (String, Option<String>, Vec<(String, Map<String, Value>)>);
     let mut groups: Vec<Group> = Vec::new();
     let mut skipped = 0usize;
+    let mut coils = 0usize;
     for t in &main.templates {
+        let coil =
+            valve_part && coils < SOLENOIDS.len() && t.key.as_ref().is_some_and(|k| k.0 == COIL_CATEGORY);
         let (fndef, kind) = match t.key.as_ref().and_then(|k| fndefs.get(k)) {
+            _ if coil => {
+                coils += 1;
+                (starter::FN_VALVE_COIL.to_owned(), None)
+            }
             Some((f, k)) => (f.clone(), k.clone()),
             None => {
                 let named = t
@@ -634,7 +683,8 @@ fn pins(
                 (starter::FN_BLACKBOX.to_owned(), None)
             }
         };
-        let slot = match groups.iter().position(|g| g.0 == fndef) {
+        // Each coil is a function of its own.
+        let slot = match groups.iter().position(|g| g.0 == fndef).filter(|_| !coil) {
             Some(i) => i,
             None => {
                 groups.push((fndef, kind, Vec::new()));
@@ -672,6 +722,24 @@ fn pins(
             Some(article.line),
         );
     }
+    // The main function: a valve part's valve, as a valve made in Parts has it, else the first with pins.
+    let main_at = (groups.iter())
+        .position(|g| !g.2.is_empty() && valve_part && (fndefs.fluid)(&g.0) == Some(FluidFn::Valve))
+        .or_else(|| groups.iter().position(|g| !g.2.is_empty()));
+    let mut fluid = Map::new();
+    if let Some(g) = main_at.map(|n| &groups[n])
+        && (fndefs.fluid)(&g.0) == Some(FluidFn::Cylinder)
+        && let Some((piston, stroke)) = ["P_ARTICLE_TYPENR", "P_ARTICLE_PARTNR"]
+            .into_iter()
+            .find_map(|a| ew_interop_api::ew_schema::CylinderData::sizes_of_type(article.attr(a)))
+    {
+        let nm = |mm: u32| i64::from(mm) * 1_000_000;
+        fluid.insert(
+            "cylinder".into(),
+            json!({"piston": nm(piston), "stroke": nm(stroke)}),
+        );
+    }
+    let mut solenoids = Vec::new();
     let mut cps = Vec::new();
     let mut template = Vec::new();
     let mut kind = None;
@@ -697,9 +765,15 @@ fn pins(
             cp.extend(extra);
             cps.push(Value::Object(cp));
         }
+        if valve_part
+            && fndef == starter::FN_VALVE_COIL
+            && let Some(s) = SOLENOIDS.get(solenoids.len())
+        {
+            solenoids.push(*s);
+        }
         let mut f = Map::new();
         f.insert("fndef".into(), builtin(&fndef));
-        if n == 0 || template.is_empty() {
+        if Some(n) == main_at {
             f.insert("main".into(), json!(true));
         }
         f.insert("cps".into(), json!(indices));
@@ -707,6 +781,12 @@ fn pins(
     }
     if cps.is_empty() {
         return;
+    }
+    if !solenoids.is_empty() {
+        fluid.insert("solenoids".into(), json!(solenoids));
+    }
+    if !fluid.is_empty() {
+        body.insert("sections".into(), json!({"fluid": fluid}));
     }
     body.insert("cp_pattern".into(), Value::Array(cps));
     body.insert("function_template".into(), Value::Array(template));

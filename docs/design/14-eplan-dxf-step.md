@@ -71,10 +71,13 @@ EPLAN macros (`.ema`, `.ems`, `.emp`) reference EPLAN's own symbol libraries; th
 - **A valve's coils.** In a part one of whose templates maps to a directional valve, a template on one of EPLAN's
   coil definitions (category 200) is a coil of the valve, `ew.fn.valve-coil`, and the part takes a pneumatic section
   with a solenoid for each, 14 then 12 ([07](07-pneumatic-parts.md) §5.14 rule 4): it is a valve part as one made in
-  Parts is.
+  Parts is, the valve its main function. Each coil is a function of its own; a third coil template is mapped as any
+  other template. A function definition is a directional valve's or a cylinder's by the card of What is it? its
+  category is for (Valve, Cylinder).
 - **A cylinder's sizes.** For a part whose main template maps to a cylinder (`CylinderFluid`), `P_ARTICLE_TYPENR`, else
-  `P_ARTICLE_PARTNR`, is read by the one rule of [07](07-pneumatic-parts.md) §5.14.3 into `fluid.cylinder {piston,
-  stroke}`; a type that reads nothing writes nothing.
+  (where it reads nothing) `P_ARTICLE_PARTNR`, is read by the one rule of [07](07-pneumatic-parts.md) §5.14.3 into
+  `fluid.cylinder {piston, stroke}`: a maker's part number is often its type. A type that reads nothing writes
+  nothing.
 
 ### 5.3 Parts XML
 

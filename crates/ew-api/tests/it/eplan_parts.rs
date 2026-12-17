@@ -471,6 +471,51 @@ fn a_report_import_says_what_it_leaves_out_and_reads_what_the_map_names() {
     assert!(!text.iter().any(|m| m.contains("listed twice")), "{text:?}");
 }
 
+/// The fluid rows of doc 14 §5.2 with the starter's function definitions, on made-up parts: a cylinder's type gives
+/// its sizes; a 5/2 valve's coil template makes it a valve part with its coil and solenoid 14; a 4/2 valve, which no
+/// row maps, is generic pins (EW-IMP-202).
+#[test]
+fn the_fluid_rows_give_a_cylinders_sizes_and_a_valves_coil() {
+    let xml = r#"<partsmanagement>
+        <part P_ARTICLE_PARTNR="1001" P_ARTICLE_MANUFACTURER="Acme" P_ARTICLE_TYPENR="CY-32-100-X">
+            <functiontemplate connectionDesignation="1&#10;2" functiondefinition="5500.2.1"/></part>
+        <part P_ARTICLE_PARTNR="1002" P_ARTICLE_MANUFACTURER="Acme">
+            <functiontemplate connectionDesignation="A1&#10;A2" functiondefinition="200.1.0"/>
+            <functiontemplate connectionDesignation="1&#10;2&#10;3&#10;4&#10;5" functiondefinition="5100.7.3"/></part>
+        <part P_ARTICLE_PARTNR="1003" P_ARTICLE_MANUFACTURER="Acme">
+            <functiontemplate connectionDesignation="1&#10;2&#10;3&#10;4" functiondefinition="5100.4.1"/></part>
+        </partsmanagement>"#;
+    let input = ImportInput::new("p.xml", xml.as_bytes().to_vec()).unwrap();
+    let fndefs = eplan::fndef_map(None).unwrap();
+    let read = ew_import_eplan::read_parts(&input, &fndefs, &Default::default()).unwrap();
+    let [cylinder, valve, other] = read.drafts.as_slice() else {
+        panic!("three parts")
+    };
+    let fluid = |d: &ew_interop_api::PartDraft| -> ew_schema::FluidSection {
+        serde_json::from_value(d.body["sections"]["fluid"].clone()).unwrap()
+    };
+    let sizes = fluid(cylinder).cylinder.unwrap();
+    assert_eq!(
+        (sizes.piston, sizes.stroke),
+        (Some(ew_units::Nm(32_000_000)), Some(ew_units::Nm(100_000_000)))
+    );
+    assert_eq!(fluid(valve).solenoids, [ew_mltext::Ident::from_input("14").unwrap()]);
+    let keys = |d: &ew_interop_api::PartDraft| -> Vec<(String, bool)> {
+        (d.body["function_template"].as_array().unwrap().iter())
+            .map(|f| (f["fndef"]["key"].as_str().unwrap().to_owned(), f["main"] == true))
+            .collect()
+    };
+    assert_eq!(
+        keys(valve),
+        [
+            (starter::FN_VALVE_COIL.to_owned(), false),
+            ("ew.fn.valve-5-2-sol-spring".to_owned(), true)
+        ]
+    );
+    assert_eq!(keys(other), [(starter::FN_BLACKBOX.to_owned(), true)]);
+    assert!(read.entries.iter().any(|e| e.code == ew_api::import::Code::imp(202)));
+}
+
 /// Every function definition the shipped table names is one of the starter library; the user's own rows win over the
 /// shipped ones and are read from the configuration directory.
 #[test]

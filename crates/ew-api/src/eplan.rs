@@ -38,14 +38,27 @@ pub const FNDEF_MAP_FILE: &str = "fndef-map.toml";
 /// The largest `fndef-map.toml` read (a table of a few hundred rows).
 const MAX_MAP_BYTES: u64 = 1024 * 1024;
 
+/// What starter function definition `key` is to the import's fluid rules (doc 14 §5.2): a valve's or a cylinder's, by
+/// the card of What is it? its category is for ([`ew_derive::part_fields::PneuKind::of_function`]).
+fn fluid_of(key: &str) -> Option<ew_import_eplan::FluidFn> {
+    use ew_derive::part_fields::PneuKind;
+    let d = crate::output::starter_fndef_by_key(key)?;
+    match PneuKind::of_function(d.item.category.0.as_str(), d.item.category.1.as_str())? {
+        PneuKind::Valve => Some(ew_import_eplan::FluidFn::Valve),
+        PneuKind::Cylinder => Some(ew_import_eplan::FluidFn::Cylinder),
+        _ => None,
+    }
+}
+
 /// The table that maps EPLAN's function definitions: the shipped one, and over it the rows of
-/// `<config dir>/imports/fndef-map.toml` when that file exists.
+/// `<config dir>/imports/fndef-map.toml` when that file exists; each with what a starter function definition is to
+/// the fluid rules.
 ///
 /// # Errors
 ///
 /// [`MapFileError`]: the file cannot be read, is above 1 MiB or is not a table of rows ([`fndef_map_file`]).
 pub fn fndef_map(config_dir: Option<&Path>) -> Result<FndefMap, MapFileError> {
-    let shipped = FndefMap::shipped();
+    let shipped = FndefMap::shipped().fluid_by(fluid_of);
     let Some(dir) = config_dir else {
         return Ok(shipped);
     };
@@ -90,6 +103,7 @@ pub fn fndef_map_file(path: &Path) -> Result<FndefMap, MapFileError> {
     // A pin the map gives a function definition the program does not have would name nothing.
     let reg = library::Registry::starter_only();
     FndefMap::shipped()
+        .fluid_by(fluid_of)
         .with_user(&text, |key| starter_fndef(&reg, key).is_some())
         .map_err(|error| MapFileError::FndefRows { file: name, error })
 }

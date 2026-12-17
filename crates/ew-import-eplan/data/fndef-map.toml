@@ -10,7 +10,8 @@
 # a row that is wrong or missing is corrected by the user's own `fndef-map.toml` in the
 # `imports` folder of the configuration directory, whose rows win over these. `fndef` is the key of a function
 # definition of the starter library (`ew-library` checks every key named here); `kind` is the part kind the
-# template makes the part (default: a device).
+# template makes the part (default: a device). A row without `id` maps every id of its category and group that no
+# row with an id maps.
 
 [[map]]
 category = "1"
@@ -73,3 +74,88 @@ category = "5"
 group = "1"
 id = "1"
 fndef = "ew.fn.lamp"
+
+# The fluid rows, by the numbers of EPLAN's published table of function definitions, where EPLAN's and the starter
+# set's definitions have the same connection points (doc 14 §5.2). A directional valve's id numbers its flow paths,
+# which EW's function definition draws: its row has none. A template on one of EPLAN's coil definitions (category
+# 200) in a valve's part is a coil of the valve, without a row here.
+
+[[map]]
+category = "5100"
+group = "1"
+fndef = "ew.fn.valve-2-2-nc-sol-spring"
+
+[[map]]
+category = "5100"
+group = "2"
+fndef = "ew.fn.valve-3-2-sol-spring"
+
+[[map]]
+category = "5100"
+group = "7"
+fndef = "ew.fn.valve-5-2-sol-spring"
+
+[[map]]
+category = "5100"
+group = "8"
+fndef = "ew.fn.valve-5-3-cc"
+
+[[map]]
+category = "5101"
+group = "1"
+id = "6"
+fndef = "ew.fn.flow-control-one-way"
+
+[[map]]
+category = "5101"
+group = "1"
+id = "9"
+fndef = "ew.fn.throttle"
+
+[[map]]
+category = "5101"
+group = "1"
+id = "10"
+fndef = "ew.fn.check-valve"
+
+[[map]]
+category = "5401"
+group = "2"
+id = "1"
+fndef = "ew.fn.filter"
+
+[[map]]
+category = "5500"
+group = "1"
+id = "1"
+fndef = "ew.fn.cylinder-single-acting"
+
+[[map]]
+category = "5500"
+group = "2"
+id = "1"
+fndef = "ew.fn.cylinder-double-acting"
+
+[[map]]
+category = "5504"
+group = "1"
+id = "2"
+fndef = "ew.fn.suction-cup"
+
+[[map]]
+category = "5901"
+group = "1"
+id = "2"
+fndef = "ew.fn.silencer"
+
+[[map]]
+category = "5901"
+group = "1"
+id = "3"
+fndef = "ew.fn.plug-fluid"
+
+[[map]]
+category = "6100"
+group = "1"
+id = "1"
+fndef = "ew.fn.pressure-switch"
