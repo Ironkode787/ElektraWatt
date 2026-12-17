@@ -309,6 +309,7 @@ reason-no-sheet = The property grid shows nothing
 reason-no-row = No property row
 reason-not-editing = No property is being edited
 reason-no-choices = No choices are open
+reason-nothing-chosen = Nothing is chosen: ↓ highlights a choice and Enter takes it; Esc closes the list
 reason-no-actions = The row has no actions
 reason-not-mltext = The row is not a multi-language text
 reason-no-card = No preview is open

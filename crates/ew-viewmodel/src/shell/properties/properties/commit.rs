@@ -1151,9 +1151,23 @@ impl Area<State> {
         (self.commit(&command, Kept::Card(state, section)), notices)
     }
 
+    /// Whether a choice editor's list is open under an empty field with nothing highlighted in it: Enter there has
+    /// nothing to take.
+    fn nothing_chosen(&self) -> bool {
+        let grid = &self.property_grid;
+        grid.choices
+            .as_ref()
+            .is_some_and(|c| c.kind == ChoiceKind::Options && c.index.is_none() && !c.items.is_empty())
+            && grid
+                .edit
+                .as_ref()
+                .is_some_and(|e| e.buffer.trim().is_empty() && e.initial.as_deref().unwrap_or("").is_empty())
+    }
+
     /// `props.choose`: `index` of the choices under a field (an ambiguous reading, the multi-language switch, a choice
     /// editor's options) or of the row's actions popup commits it; `step` (±1) moves the choices' highlight (Up,
-    /// Down); with neither the highlighted choice is committed, else the buffer (Enter in a choice editor).
+    /// Down); with neither the highlighted choice is committed, else the buffer (Enter in a choice editor), but an
+    /// empty field whose list nothing is highlighted in keeps its list and says that nothing is chosen.
     pub(crate) fn act_props_choose(&mut self, p: &Map<String, Value>) -> Outcome {
         if let Some(step) = p.get("step") {
             let Some(step) = step.as_i64() else {
@@ -1181,6 +1195,9 @@ impl Area<State> {
             },
             None => match self.property_grid.choices.as_ref().and_then(|c| c.index) {
                 Some(i) => i,
+                // Enter in an empty choice editor whose list nothing is highlighted in: the list stays open and says
+                // so, where committing the empty field would close it and set nothing, silently.
+                None if self.nothing_chosen() => return Outcome::refused(key!("reason-nothing-chosen")),
                 None if self.property_grid.edit.is_some() => return self.act_props_commit(&Map::new()),
                 None => return failed(key!("error-missing-param"), &["index"]),
             },

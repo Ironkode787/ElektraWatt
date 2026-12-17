@@ -5,7 +5,7 @@
 //! Compressed air, with a second medium that nothing uses: a filter keeps a supply's row, its leakage row and its unit
 //! rows with its rows that match, and drops a supply none of whose rows match whole.
 
-use crate::common::{Tmp, done};
+use crate::common::{Tmp, done, refused};
 
 use ew_viewmodel::navigators::NavKind;
 use ew_viewmodel::shell::{Mode, ShellModel};
@@ -72,4 +72,28 @@ fn a_filter_keeps_its_supplys_frame_and_drops_a_supply_with_nothing_that_matches
         json!({"kind": "air", "text": "Station"}),
     );
     assert_eq!(shown(&s), ["Station 2", leakage.as_str()]);
+}
+
+/// Enter in the empty Medium field of an air supply whose list nothing is highlighted in keeps the list open and says
+/// that nothing is chosen, where it closed the field and set nothing, silently; Down then Enter takes the first.
+#[test]
+fn enter_with_nothing_highlighted_keeps_the_list_and_says_nothing_is_chosen() {
+    let tmp = Tmp::new("air-nothing-chosen");
+    let mut s = tmp.sample_in(Mode::Headless, true, "201");
+    done(
+        &mut s,
+        "fluid.medium_new",
+        json!({"name": "Compressed air", "p_nom": "6"}),
+    );
+    done(&mut s, "select.set", json!({"refs": ["tag:-201X1"]}));
+    done(&mut s, "props.edit", json!({"row": "device/derived.medium"}));
+    assert_eq!(
+        refused(&mut s, "props.choose", json!({})),
+        "reason-nothing-chosen"
+    );
+    assert!(s.property_grid().choices().is_some(), "the list stays open");
+    assert!(s.property_grid().edit().is_some(), "the field stays open");
+    done(&mut s, "props.choose", json!({"step": 1}));
+    done(&mut s, "props.choose", json!({}));
+    assert!(s.property_grid().choices().is_none() && s.property_grid().edit().is_none());
 }

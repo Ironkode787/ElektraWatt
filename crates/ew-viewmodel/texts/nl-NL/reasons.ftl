@@ -287,6 +287,7 @@ reason-no-sheet = Het eigenschappenraster toont niets
 reason-no-row = Geen eigenschapsrij
 reason-not-editing = Er wordt geen eigenschap bewerkt
 reason-no-choices = Er zijn geen keuzes open
+reason-nothing-chosen = Niets gekozen: ↓ markeert een keuze en Enter neemt die; Esc sluit de lijst
 reason-no-actions = De rij heeft geen acties
 reason-not-mltext = De rij is geen meertalige tekst
 reason-no-card = Er is geen voorbeeld open

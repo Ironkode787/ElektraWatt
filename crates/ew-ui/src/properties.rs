@@ -1681,6 +1681,7 @@ impl PropertiesPane {
             self.editing = Some(session);
         }
         let shift_enter = ui.input(|i| i.modifiers.shift && i.key_pressed(Key::Enter));
+        let enter = ui.input(|i| !i.modifiers.shift && i.key_pressed(Key::Enter));
         let escape = ui.input(|i| i.key_pressed(Key::Escape));
         // A choice editor's options: Up and Down move the highlight; Enter then chooses it.
         let choices = shell.property_grid().choices().filter(|c| c.row == row.key);
@@ -1806,7 +1807,8 @@ impl PropertiesPane {
                 events.push(Event::Action("props.cancel", json!({})));
             } else if shift_enter {
                 events.push(Event::Action("props.mltext", json!({"row": row.key})));
-            } else if highlighted {
+            } else if highlighted || (enter && choices.is_some()) {
+                // Enter under open choices takes the highlighted one; the shell says when there is none to take.
                 events.push(Event::Action("props.choose", json!({})));
             } else {
                 // Tab takes the value and opens the next row's field, Shift+Tab the one before.
