@@ -136,7 +136,8 @@ pub struct FluidSettings {
 }
 
 /// The estimated length of a tube between two locations (doc 11 §2.4 rule 5): `a` and `b` are location nodes, the
-/// same node for the length within it. The links are load-tolerant: a row whose location is gone matches no tube.
+/// same node for the length within it. They name the nodes without a link: a location removed leaves the row, which
+/// matches no tube.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
 pub struct LengthEstimate {
     /// One location.

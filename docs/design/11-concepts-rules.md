@@ -288,13 +288,15 @@ row of his tube reads 50 m, the total of its pieces rounded up to the coil.
 |---|---|---|
 | `ProjectSettings.fluid.line_tags`: `page_counter` \| `none` | absent: no tags; a new project is given `page_counter` | absent: no tags, no counter changed on open |
 | `ProjectSettings.fluid.cut_allowance: Nm` | absent: 0 | no allowance: each piece as before |
-| `ProjectSettings.fluid.estimates: [{a, b, length}]`, `a` and `b` links to location nodes (`StructureNode` of the aspect location), `length: Nm` | absent: none | no estimate: every untyped tube missing, as before |
+| `ProjectSettings.fluid.estimates: [{a, b, length}]`, `a` and `b` the IDs of location nodes (`StructureNode` of the aspect location), `length: Nm` | absent: none | no estimate: every untyped tube missing, as before |
 | `PartSections.fluid.tube.order_increment: Nm` (§2.6) | absent: the order length is the total | as absent |
 | `PartSections.fluid.fitting.form`: `straight` \| `elbow` (§2.6) | absent: straight | every fitting straight |
 | `MarkerSection.marks: tube` ([07](07-concepts.md) §2.5) | — | an older stock holds no tube marker: the tube markers print without a marker part until one is added |
 
-A link of an estimate to a location is load-tolerant, as the fluid links of §2.7: a row whose location no longer
-exists matches no tube, and Fluid settings… shows it as "(location removed)" for the person to delete. Nothing new is
+An estimate names its locations without a link, since every delete policy of a link leaves no row naming a removed
+record: a location can be removed under it, the row stays as it was and matches no tube, and Fluid settings… shows it as
+"(location removed)" for the person to delete. A project copied (a basic project, a project made from one) names its
+own copies of the locations; a paste carries no project settings. Nothing new is
 stored on a line. Derived: a tube's length and its source, its cut length, the open ends and the proposal, a part's
 order length. The Tube tool's choice is the window's, not the project's.
 

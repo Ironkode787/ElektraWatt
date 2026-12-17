@@ -909,6 +909,75 @@ fn the_sample_saved_as_basic_without_devices_keeps_its_conventions() {
     basic.close();
 }
 
+/// A new location node `code` of the session's project.
+fn location(s: &mut Session, code: &str) -> ew_ids::Uuid {
+    let params = serde_json::json!({"aspect": "location", "code": code});
+    crate::common::made(&crate::common::run_cmd(s, "structure.create_node", params))
+}
+
+/// The project's estimates as `(a, b, length in nm)`.
+fn estimates(s: &Session) -> Vec<(ew_ids::Uuid, ew_ids::Uuid, i64)> {
+    let q = s.query();
+    let rows = &q.project().settings.fluid.estimates;
+    rows.iter()
+        .map(|e| (e.a.as_uuid(), e.b.as_uuid(), e.length.0))
+        .collect()
+}
+
+/// An estimate names its locations without a link (doc 11 §2.4): a location deleted under it leaves the row as it was,
+/// which a save writes and a reopen reads unchanged and without a finding. A basic project saved from the project names
+/// its own copy of the location that stays and keeps the removed one's ID, which names nothing there either.
+#[test]
+fn an_estimate_keeps_a_removed_location_through_a_save_and_a_copy() {
+    let work = temp("estimates");
+    let state = work.join("state");
+    let mut s =
+        Session::new_project(ProjectTemplate::Builtin, NewProjectKind::Schematic, options(19)).unwrap();
+    let dir = work.join("p.ew");
+    s.create(&dir, store(&state)).unwrap();
+    let (cab, gone) = (location(&mut s, "CAB"), location(&mut s, "GONE"));
+    let row = |a: ew_ids::Uuid, b: ew_ids::Uuid, mm: i64| serde_json::json!({"a": a, "b": b, "length": mm * 1_000_000});
+    let value = serde_json::json!({"estimates": [row(cab, cab, 500), row(cab, gone, 3000)]});
+    crate::common::run_cmd(
+        &mut s,
+        "project.settings.set",
+        serde_json::json!({"member": "fluid", "value": value}),
+    );
+    let before = estimates(&s);
+    crate::common::run_cmd(&mut s, "structure.delete_node", serde_json::json!({"node": gone}));
+    let node = |s: &Session, id: ew_ids::Uuid| {
+        let q = s.query();
+        let node = q
+            .table::<ew_schema::StructureNode>()
+            .get(ew_ids::Id::from_uuid(id));
+        node.map(|n| n.code.as_str().to_owned())
+    };
+    assert_eq!(node(&s, gone), None, "+GONE is deleted");
+    assert_eq!(estimates(&s), before, "the removed location's row stays");
+    s.save().unwrap();
+    s.close();
+    let reopened = reopen_sound(&dir, &state);
+    assert_eq!(estimates(&reopened), before, "written and read unchanged");
+
+    let basic_dir = work.join("basic.ew");
+    reopened
+        .save_as_basic(&basic_dir, false, true, store(&state))
+        .unwrap();
+    let basic = reopen_sound(&basic_dir, &state);
+    let copied = estimates(&basic);
+    let own = copied[0].0;
+    assert_ne!(own, cab, "a new ID");
+    assert_eq!(
+        node(&basic, own).as_deref(),
+        Some("CAB"),
+        "the basic project's own +CAB"
+    );
+    assert_eq!(node(&basic, gone), None, "+GONE names nothing there either");
+    assert_eq!(copied, [(own, own, 500_000_000), (own, gone, 3_000_000_000)]);
+    basic.close();
+    reopened.close();
+}
+
 /// The lines of each kind in a project directory's `layout/` files, and the number of those files.
 fn layout_files(dir: &Path) -> (usize, std::collections::BTreeMap<String, usize>) {
     let mut counts = std::collections::BTreeMap::new();

@@ -1324,6 +1324,20 @@ const OWN_NOT_LINKS: &[(&str, &str, &str)] = &[
         "basic_project.id",
         "the ID of the basic project this project was created from (D14), another project, not a record",
     ),
+    // An estimate's locations are no link: every policy leaves no referrer of a removed record (forbid refuses the
+    // delete, unlink drops the row), and the design keeps the row (doc 11 §2.4).
+    (
+        "project",
+        "settings.fluid.estimates[].a",
+        "a location of an estimate (doc 11 §2.4): a location removed leaves the row as it was, which matches no tube \
+         and reads \"(location removed)\" in Fluid settings… for the person to delete; nothing looks an estimate up \
+         by its location, so no index",
+    ),
+    (
+        "project",
+        "settings.fluid.estimates[].b",
+        "the other location of an estimate, as `settings.fluid.estimates[].a`",
+    ),
 ];
 
 /// The links whose target is `kind`, with their positions: a kind-erased link is listed for each of its kinds.

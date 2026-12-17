@@ -477,7 +477,7 @@
     },
     "LengthEstimate": {
       "additionalProperties": true,
-      "description": "The estimated length of a tube between two locations (doc 11 §2.4 rule 5): `a` and `b` are location nodes, the\nsame node for the length within it. The links are load-tolerant: a row whose location is gone matches no tube.",
+      "description": "The estimated length of a tube between two locations (doc 11 §2.4 rule 5): `a` and `b` are location nodes, the\nsame node for the length within it. They name the nodes without a link: a location removed leaves the row, which\nmatches no tube.",
       "properties": {
         "a": {
           "$ref": "#/$defs/Uuid",
