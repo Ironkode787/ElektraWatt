@@ -130,7 +130,7 @@ features of Ready for (§5.7):
 
 | Field (en-GB / nl-NL) | Member | Shown for | Read by |
 |---|---|---|---|
-| Coil voltage / Spoelspanning; Coil current / Stroomsoort van de spoel | `fluid.coil.voltage`, `fluid.coil.env` | a part with solenoids: Valve, Valve for a terminal | Coil check (EW-FL-009) |
+| Coil voltage / Spoelspanning; Coil current / Spoelstroomsoort | `fluid.coil.voltage`, `fluid.coil.env` | a part with solenoids: Valve, Valve for a terminal | Coil check (EW-FL-009) |
 | Solenoids / Spoelen, not typed (rule 4) | `fluid.solenoids` | a part with solenoids | the coil functions (N-FL-1), Coil check |
 | The table **Ports** (§5.14.1) | `fluid.ports[]` | a drawn kind with a pneumatic port: Valve, Valve for a terminal, Valve terminal, Cylinder, Gripper or drive, a Sensor with a port (a pressure switch), Air preparation, Flow or check valve, Other | Pneumatics (the pages and their lists), Tube check (EW-FL-006), the fittings proposed, air consumption and force |
 | Kind, Positions, Fewest positions, Most positions, Solenoids per position | `fluid.positions`, `fluid.position_range`, the station's outputs or `fluid.pins` | Valve terminal | [11](11-valve-terminals.md) §3.2, "What Parts shows" |

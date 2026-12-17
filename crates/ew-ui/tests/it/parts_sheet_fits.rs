@@ -56,6 +56,46 @@ fn a_long_row_of_pins_keeps_connection_points_inside_the_card() {
     );
 }
 
+/// A valve's Pneumatics cuts none of its labels, in English and in Dutch, at 1920 × 1080 and at 2560 × 1440: every text
+/// of the group outside a choice's box is painted whole. Before, the Dutch Coil current ("Stroomsoort van de spoel")
+/// was cut to its label column.
+#[test]
+fn a_valve_s_pneumatics_cuts_no_label() {
+    use crate::support::{Scripted, dispatch, harness, settle, texts};
+    use egui_kittest::kittest::{NodeT as _, Queryable as _};
+    let tmp = Tmp::new();
+    for (language, group) in [("en", "Pneumatics"), ("nl", "Pneumatiek")] {
+        for size in [egui::Vec2::new(1920.0, 1080.0), egui::Vec2::new(2560.0, 1440.0)] {
+            let mut h = harness(&tmp, Scripted::default(), None);
+            h.set_size(size);
+            settle(&mut h);
+            let dir = tmp.0.join(format!("{language}-{}.ew", size.x));
+            dispatch(&mut h, "file.new", json!({"dir": dir, "template": "builtin"}));
+            dispatch(&mut h, "view.language", json!({"value": language}));
+            dispatch(&mut h, "parts.open", json!({}));
+            dispatch(&mut h, "parts.new", json!({"start": "valve"}));
+            settle(&mut h);
+            settle(&mut h);
+            let card = h
+                .get_all_by_label(group)
+                .find(|n| n.accesskit_node().role() == egui::accesskit::Role::Group)
+                .map(|n| n.rect())
+                .unwrap_or_else(|| panic!("{language} {size:?}: the group {group}"));
+            let boxes: Vec<egui::Rect> = (h.root().children_recursive())
+                .filter(|n| n.accesskit_node().role() == egui::accesskit::Role::ComboBox)
+                .map(|n| n.rect())
+                .collect();
+            let cut: Vec<String> = (texts(&h).iter())
+                .filter(|t| t.galley.elided && card.contains(t.pos))
+                .filter(|t| !boxes.iter().any(|b| b.contains(t.pos)))
+                .map(|t| t.galley.text().to_owned())
+                .collect();
+            assert!(cut.is_empty(), "{language} {size:?}: cut {cut:?}");
+            h.state_mut().shell_mut().shutdown();
+        }
+    }
+}
+
 /// At 2560 × 1440 the sheet stands in two columns of groups (doc 07 §5.1): every table and button row of a group stays
 /// inside the room its group was given, its column or both, never over the group beside it. Each group is a `Group`
 /// node of that room; a contactor drawn as pieces, with a part it comes with and a hole, fills the tables.
