@@ -122,7 +122,6 @@ goes before a row of the code.
 Rows that a work package of [m5.md](m5.md) takes. The lane checks each row first: a row that the code already
 answers is deleted with a line in its report.
 
-- FT-1760 `ew-commands` (WP-S1.35): N-FL-4 makes a `drives` link from a valve's working port's own net only, so a cylinder behind a throttle gets none by itself (the checks follow the path through it since M3's review).
 - FT-2603 `ew-derive` (after WP-S1.36): A tube that ends at an interruption point has no estimated length: the estimate takes the locations of the tube's two ends on its own page and does not follow the line to the page it continues on. Until then such a tube wants a typed length (EW-FL-016 names it).
 - FT-2604 `ew-commands`: N-FL-5 counts only the assigned tube numbers of a page as taken, so it can hand out the number of a tube whose tag is frozen. Older than the tube workshop; it shows once numbers are frozen at a release and tubes are added after.
 - FT-1769 `ew-api, ew-viewmodel` (WP-S2.21): A valve terminal part that comes in several sizes is not asked for its size when it is placed: the number of positions is the part's (designed: doc 11 §3.2, The count of positions).
