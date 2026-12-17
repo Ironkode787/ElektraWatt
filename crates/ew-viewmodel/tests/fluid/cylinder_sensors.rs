@@ -198,6 +198,7 @@ fn sensors_are_plugged_drawn_one_after_another_and_plugged_in_instead() {
     // Both drawn: the plugged one is unplugged first, then the electrical page comes and the first is on the pointer.
     done(&mut s, "fluid.draw_sensor", json!({ "sensors": [b1, b2] }));
     assert_ne!(s.current_folio(), Some("201"), "an electrical page");
+    assert!(toast(&s).starts_with("Unplugged "), "the unplug's toast stays: {}", toast(&s));
     assert!(
         hud(&s).prompt.starts_with("sensor 1 of 2 · "),
         "{}",

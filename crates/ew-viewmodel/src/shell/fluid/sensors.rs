@@ -256,8 +256,9 @@ impl Area<State> {
     /// `fluid.draw_sensor {sensors, page?}` (Draw sensor -201B1 on an electrical page…, Wire instead…, doc 11 §3.4 rules
     /// 6 and 9): the electrical page `page` names or the one in front, else the form that asks which, then the first
     /// sensor's electrical symbol on the pointer; after each click the next sensor's, the HUD counting ("2 of 12"). A
-    /// plugged sensor is unplugged first, one step with its toast. A sensor whose symbol is drawn or whose part has none
-    /// is passed over; refused in words when that leaves none.
+    /// plugged sensor is unplugged first, one step with its toast, which stays: the toast "Click where…" comes only
+    /// without it. A sensor whose symbol is drawn or whose part has none is passed over; refused in words when that
+    /// leaves none.
     pub(crate) fn act_fluid_draw_sensor(&mut self, p: &Map<String, Value>) -> Outcome {
         let sensors = or_return!(self.records_param(p, "sensors"));
         self.end_sensor_run();
@@ -317,8 +318,11 @@ impl Area<State> {
         }
         self.state_mut().drawing = todo.iter().map(|(s, _, _)| *s).collect();
         self.state_mut().drawing_total = todo.len();
-        let folio = self.current_folio().unwrap_or_default().to_owned();
-        self.notify(strings::format(key!("toast-sensor-draw"), &[&tag, &folio]), false);
+        // After an unplug its toast stays, with its Undo; the HUD names the sensor on the pointer.
+        if unplug.is_empty() {
+            let folio = self.current_folio().unwrap_or_default().to_owned();
+            self.notify(strings::format(key!("toast-sensor-draw"), &[&tag, &folio]), false);
+        }
         Outcome::Done
     }
 
