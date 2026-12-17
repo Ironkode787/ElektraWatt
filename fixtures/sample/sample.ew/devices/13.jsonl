@@ -1,2 +1,7 @@
 {"$k":"device","id":"019b76da-a913-7000-8000-000000000113","tag":{"letter":"X","counter":1},"parts":[{"part":{"copy":"206622f8-b689-5f80-a044-cb83221d176a"},"qty":"1"}]}
+{"$k":"device","id":"019b76da-aa13-7000-8000-000000000213","tag":{"letter":"B","counter":1},"structure":{"location":"019b76da-a805-7000-8000-000000000005"},"parts":[{"part":{"copy":"17e9fbe6-58d1-5edc-b650-ea60b0b465f4"},"qty":"1"}]}
 {"$k":"function","id":"019b76da-a914-7000-8000-000000000114","device":"019b76da-a913-7000-8000-000000000113","def":"af2220a3-35a1-544e-9c97-fae733ddd9f8","template_entry":0}
+{"$k":"function","id":"019b76da-aa14-7000-8000-000000000214","device":"019b76da-aa13-7000-8000-000000000213","def":"2440eb97-e2a9-5dd7-ba36-d8acb8d6fb95","template_entry":0}
+{"$k":"function","id":"019b76da-aa15-7000-8000-000000000215","device":"019b76da-aa13-7000-8000-000000000213","def":"0237b6b7-c302-5816-9dec-71871b0a45e1","role":"aux","template_entry":1}
+{"$k":"medium_def","id":"019b76da-aa12-7000-8000-000000000212","at":{"cp":["019b76da-a914-7000-8000-000000000114",0]},"medium":"019b76da-aa10-7000-8000-000000000210"}
+{"$k":"device_link","id":"019b76da-aa16-7000-8000-000000000216","from":"019b76da-aa13-7000-8000-000000000213","to":"019b76da-a90d-7000-8000-00000000010d","kind":"senses","at":"retracted"}

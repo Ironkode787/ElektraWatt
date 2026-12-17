@@ -1,0 +1,53 @@
+{
+  "$k": "part",
+  "id": "3bf1b979-e227-59f0-b61b-e35c7deda751",
+  "library_id": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
+  "item_id": "039f2786-49d6-5217-a31f-fb36766a739a",
+  "version": "0.1.1",
+  "sha256": "sha256:f0f6a85488beb8481ecd516f901410bf54e43e623dbbdf7efcadc64d25809e31",
+  "meta": {"key": "EW-GEN-VTI-1", "licence": "CC0-1.0", "sources": ["ew.original"]},
+  "manufacturer": {
+    "library": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
+    "item": "f4260253-4a2b-5c11-a3d6-b01e2aa5efe6",
+    "version_req": "^0.1"
+  },
+  "part_number": "EW-GEN-VTI-1",
+  "description": {
+    "en": "Input module for a valve terminal, 8 inputs M8",
+    "nl": "Ingangsmodule voor een ventieleiland, 8 ingangen M8"
+  },
+  "category": ["Assembly", "BlackBox", "Generic"],
+  "tech_data": [{"key": "rated_voltage", "value": {"value": "24", "unit": "V"}}],
+  "cp_pattern": [
+    {"idx": 0, "designation": "X1"},
+    {"idx": 1, "designation": "X2"},
+    {"idx": 2, "designation": "X3"},
+    {"idx": 3, "designation": "X4"},
+    {"idx": 4, "designation": "X5"},
+    {"idx": 5, "designation": "X6"},
+    {"idx": 6, "designation": "X7"},
+    {"idx": 7, "designation": "X8"}
+  ],
+  "function_template": [
+    {
+      "fndef": {
+        "library": "7202fd8b-1024-4bf1-9e99-670772eaa589",
+        "item": "8f2f5a49-a5bc-5d27-815c-47dd24106efb",
+        "version_req": "^0.1",
+        "key": "ew.fn.blackbox"
+      },
+      "main": true,
+      "cps": [0, 1, 2, 3, 4, 5, 6, 7]
+    }
+  ],
+  "mech": {"width": 20000000, "height": 107000000, "depth": 70000000, "mount_kind": "ts35x7_5"},
+  "sections": {
+    "plc": {
+      "role": "module",
+      "io": [{"dir": "in", "bits": 8}],
+      "channels": {"count": 8, "kind": "di", "data_type": "Bool", "designation": "{n}"},
+      "bit_of": "n",
+      "pin_of": "X{n+1}"
+    }
+  }
+}

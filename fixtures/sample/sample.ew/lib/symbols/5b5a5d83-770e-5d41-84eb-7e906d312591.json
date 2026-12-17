@@ -1,0 +1,40 @@
+{
+  "$k": "symbol",
+  "id": "5b5a5d83-770e-5d41-84eb-7e906d312591",
+  "library_id": "7202fd8b-1024-4bf1-9e99-670772eaa589",
+  "item_id": "80d51ed1-a5e4-5f73-915c-86c020d7e975",
+  "version": "0.1.0",
+  "sha256": "sha256:85dca7d33c04a0f44c184859a87fc4af8546e418242d0b911f9c742773bea3ed",
+  "meta": {
+    "key": "ew.iso.cylinder-sensor@qet10",
+    "licence": "CC-BY-SA-4.0",
+    "sources": ["ew.original"],
+    "status": "draft"
+  },
+  "name": {"en": "Cylinder sensor mark", "nl": "Cilindersensormarkering"},
+  "keywords": ["cylinder", "mark", "pneumatic", "sensor"],
+  "rep_type": "fluid",
+  "fndef": {
+    "library": "7202fd8b-1024-4bf1-9e99-670772eaa589",
+    "item": "06caed55-e212-5125-98e5-c3a70564b8d5",
+    "version_req": "^0.1",
+    "key": "ew.fn.cylinder-sensor"
+  },
+  "grid": {"num": 7937500, "den": 3},
+  "graphics": [
+    {"rect": {"rect": [[-1984375, -3968750], [1984375, 0]], "stroke": {"pen": {"width": 264583}}}},
+    {
+      "polyline": {
+        "points": [[-1984375, -1984375], [0, -3968750], [1984375, -1984375], [0, 0], [-1984375, -1984375]],
+        "stroke": {"pen": {"width": 132292}}
+      }
+    }
+  ],
+  "text_slots": [
+    {"kind": "tag", "pos": [2645833, -3968750], "align": "bottom_left", "visible": true, "style": "data.small"},
+    {"kind": "plc_address", "pos": [2645833, -3968750], "align": "top_left", "visible": true},
+    {"kind": "xref", "pos": [2645833, -1322917], "align": "top_left", "visible": true, "style": "xref.device"},
+    {"kind": "function_text", "pos": [2645833, 661458], "align": "top_left", "visible": true}
+  ],
+  "arrangements": [{"name": "full", "slots": [0, 1, 2, 3]}, {"name": "mark", "slots": [0, 1, 2]}, {"name": "tag", "slots": [0]}]
+}

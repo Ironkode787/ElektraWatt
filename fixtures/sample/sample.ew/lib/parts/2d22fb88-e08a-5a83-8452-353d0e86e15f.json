@@ -1,0 +1,37 @@
+{
+  "$k": "part",
+  "id": "2d22fb88-e08a-5a83-8452-353d0e86e15f",
+  "library_id": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
+  "item_id": "f1cc52eb-a7eb-502a-8600-330012d08fd5",
+  "version": "0.1.2",
+  "sha256": "sha256:4afdd3d33d5c361f5616dd1093ba75ec769776ff010444ed45e558d2c3305b72",
+  "meta": {"key": "EW-GEN-CYL-3", "licence": "CC0-1.0", "sources": ["ew.original"]},
+  "manufacturer": {
+    "library": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
+    "item": "f4260253-4a2b-5c11-a3d6-b01e2aa5efe6",
+    "version_req": "^0.1"
+  },
+  "part_number": "EW-GEN-CYL-3",
+  "description": {
+    "en": "Cylinder double-acting, magnetic piston, bore 32 mm, stroke 100 mm",
+    "nl": "Cilinder dubbelwerkend, magnetische zuiger, boring 32 mm, slag 100 mm"
+  },
+  "category": ["CylinderFluid", "DoubleActing", "Magnetic"],
+  "function_template": [
+    {
+      "fndef": {
+        "library": "7202fd8b-1024-4bf1-9e99-670772eaa589",
+        "item": "e4ffc678-dc0c-5034-a246-b252fa00306a",
+        "version_req": "^0.1",
+        "key": "ew.fn.cylinder-double-acting-magnetic"
+      },
+      "main": true
+    }
+  ],
+  "sections": {
+    "fluid": {
+      "ports": [{"designation": "A", "thread": "G1/8"}, {"designation": "B", "thread": "G1/8"}],
+      "cylinder": {"piston": 32000000, "rod": 12000000, "stroke": 100000000, "acting": "double"}
+    }
+  }
+}

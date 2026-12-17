@@ -1,5 +1,9 @@
 {"$k":"device","id":"019b76da-a81f-7000-8000-00000000001f","tag":{"letter":"X","counter":4},"kind":"terminal","parts":[{"part":{"copy":"a6c45e26-ccfe-5015-b5a2-cca67d92f600","variant":"BU"},"qty":"1"}],"terminal":{"strip":"019b76da-a815-7000-8000-000000000015","seq":4,"designation":"N"}}
 {"$k":"device","id":"019b76da-a91f-7000-8000-00000000011f","tag":{"letter":"X","counter":5},"parts":[{"part":{"copy":"470bd50f-b778-5bf5-ad21-d98c797c63b4"},"qty":"1"}]}
+{"$k":"device","id":"019b76da-aa1f-7000-8000-00000000021f","tag":{"letter":"B","counter":4},"structure":{"location":"019b76da-a805-7000-8000-000000000005"},"parts":[{"part":{"copy":"17e9fbe6-58d1-5edc-b650-ea60b0b465f4"},"qty":"1"}]}
 {"$k":"function","id":"019b76da-a820-7000-8000-000000000020","device":"019b76da-a81f-7000-8000-00000000001f","def":"4a2f9ef1-5675-5510-9b47-ca86a6a84cce"}
 {"$k":"function","id":"019b76da-a920-7000-8000-000000000120","device":"019b76da-a91f-7000-8000-00000000011f","def":"508ad053-eccb-5c17-82a8-cdaab270c20e","template_entry":0}
+{"$k":"function","id":"019b76da-aa20-7000-8000-000000000220","device":"019b76da-aa1f-7000-8000-00000000021f","def":"2440eb97-e2a9-5dd7-ba36-d8acb8d6fb95","template_entry":0}
+{"$k":"function","id":"019b76da-aa21-7000-8000-000000000221","device":"019b76da-aa1f-7000-8000-00000000021f","def":"0237b6b7-c302-5816-9dec-71871b0a45e1","role":"aux","template_entry":1}
 {"$k":"potential_def","id":"019b76da-a85a-7000-8000-00000000005a","at":{"cp":["019b76da-a820-7000-8000-000000000020",1]},"name":"N","ptype":"n","props":{"csa":"2.5"}}
+{"$k":"device_link","id":"019b76da-aa22-7000-8000-000000000222","from":"019b76da-aa1f-7000-8000-00000000021f","to":"019b76da-a910-7000-8000-000000000110","kind":"senses","at":"extended"}

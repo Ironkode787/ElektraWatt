@@ -1,0 +1,43 @@
+{
+  "$k": "part",
+  "id": "17e9fbe6-58d1-5edc-b650-ea60b0b465f4",
+  "library_id": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
+  "item_id": "77235998-a7da-593b-95f3-5d3209fbf852",
+  "version": "0.1.1",
+  "sha256": "sha256:062496d22790c44e0710c86ece2bf1af2b83405b1cf682cb3a3adeffe6e6856f",
+  "meta": {"key": "EW-GEN-CYS-1", "licence": "CC0-1.0", "sources": ["ew.original"]},
+  "manufacturer": {
+    "library": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
+    "item": "f4260253-4a2b-5c11-a3d6-b01e2aa5efe6",
+    "version_req": "^0.1"
+  },
+  "part_number": "EW-GEN-CYS-1",
+  "description": {
+    "en": "Cylinder sensor, magnetic, PNP, three-wire, normally open, M8 plug",
+    "nl": "Cilindersensor, magnetisch, PNP, driedraads, maakcontact, M8-steker"
+  },
+  "category": ["SensingPosition", "CylinderSensor", "Mark"],
+  "tech_data": [{"key": "rated_voltage", "value": {"value": "24", "unit": "V"}}],
+  "cp_pattern": [{"idx": 0, "designation": "BN"}, {"idx": 1, "designation": "BK"}, {"idx": 2, "designation": "BU"}],
+  "function_template": [
+    {
+      "fndef": {
+        "library": "7202fd8b-1024-4bf1-9e99-670772eaa589",
+        "item": "06caed55-e212-5125-98e5-c3a70564b8d5",
+        "version_req": "^0.1",
+        "key": "ew.fn.cylinder-sensor"
+      },
+      "main": true
+    },
+    {
+      "fndef": {
+        "library": "7202fd8b-1024-4bf1-9e99-670772eaa589",
+        "item": "39efb487-4990-50cc-a7a9-eb1747dd631c",
+        "version_req": "^0.1",
+        "key": "ew.fn.proximity-sensor-pnp"
+      },
+      "cps": [0, 1, 2]
+    }
+  ],
+  "contacts": [{"kind": "no", "cps": ["BN", "BK"]}]
+}

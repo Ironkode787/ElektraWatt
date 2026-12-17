@@ -1,0 +1,67 @@
+{
+  "$k": "part",
+  "id": "7b8dc817-7056-52fd-89ec-be0fb60c30ea",
+  "library_id": "019b76da-aa59-7000-8000-000000000259",
+  "item_id": "019b76da-aa58-7000-8000-000000000258",
+  "version": "0.1.0",
+  "sha256": "sha256:4f29bc62b92bc87276170dcdd5234d995fdd83322aaf82692e5e19bf89abbf3d",
+  "meta": {"key": "EX-VTM-8", "licence": "CC0-1.0", "sources": ["ew.original"]},
+  "manufacturer": {
+    "library": "019b76da-aa59-7000-8000-000000000259",
+    "item": "c6484082-8f32-57e9-b0a0-8cc4da19b6c4",
+    "version_req": "^0.1"
+  },
+  "part_number": "EX-VTM-8",
+  "description": {
+    "en": "Valve terminal with PROFIBUS DP bus node, 4 valve positions, 8 outputs",
+    "nl": "Ventieleiland met PROFIBUS DP-busknooppunt, 4 ventielposities, 8 uitgangen"
+  },
+  "category": ["ValveTerminalNode", "Station", "Generic"],
+  "tech_data": [{"key": "rated_voltage", "value": {"value": "24", "unit": "V"}}],
+  "cp_pattern": [
+    {"idx": 0, "designation": "L+", "potential_role": "l_plus", "max_conductors": 2, "twin_ferrule": true},
+    {"idx": 1, "designation": "M", "potential_role": "m", "max_conductors": 2, "twin_ferrule": true}
+  ],
+  "function_template": [
+    {
+      "fndef": {
+        "library": "7202fd8b-1024-4bf1-9e99-670772eaa589",
+        "item": "d31d70bd-d668-5fa0-b956-64604e9ffd62",
+        "version_req": "^0.1",
+        "key": "ew.fn.overview"
+      },
+      "main": true,
+      "cps": [0, 1]
+    }
+  ],
+  "mech": {"width": 40000000, "height": 107000000, "depth": 70000000, "mount_kind": "ts35x7_5"},
+  "sections": {
+    "plc": {
+      "role": "station",
+      "io": [{"dir": "out", "bits": 8}],
+      "channels": {"count": 8, "kind": "do", "data_type": "Bool", "designation": "{n}"},
+      "bit_of": "n",
+      "unbound": "deactivated",
+      "positions": {"count": 4, "map": [{"solenoid": "14", "channel": "2p"}, {"solenoid": "12", "channel": "2p+1"}]},
+      "limits": {"max_modules": 2}
+    },
+    "bus": {"ports": [{"interface": "DP", "bus": "profibus_dp", "role": "slave"}]},
+    "fluid": {
+      "ports": [
+        {"designation": "2", "position": 1, "push_in_od": 6000000},
+        {"designation": "4", "position": 1, "push_in_od": 6000000},
+        {"designation": "2", "position": 2, "push_in_od": 6000000},
+        {"designation": "4", "position": 2, "push_in_od": 6000000},
+        {"designation": "2", "position": 3, "push_in_od": 6000000},
+        {"designation": "4", "position": 3, "push_in_od": 6000000},
+        {"designation": "2", "position": 4, "push_in_od": 6000000},
+        {"designation": "4", "position": 4, "push_in_od": 6000000},
+        {"designation": "1", "thread": "G1/4"},
+        {"designation": "3", "thread": "G1/4"},
+        {"designation": "5", "thread": "G1/4"}
+      ],
+      "positions": 4,
+      "position_range": {"min": 4, "max": 8}
+    }
+  }
+}

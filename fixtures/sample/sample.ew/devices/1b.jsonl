@@ -1,0 +1,4 @@
+{"$k":"device","id":"019b76da-aa1b-7000-8000-00000000021b","tag":{"letter":"B","counter":3},"structure":{"location":"019b76da-a805-7000-8000-000000000005"},"parts":[{"part":{"copy":"17e9fbe6-58d1-5edc-b650-ea60b0b465f4"},"qty":"1"}]}
+{"$k":"function","id":"019b76da-aa1c-7000-8000-00000000021c","device":"019b76da-aa1b-7000-8000-00000000021b","def":"2440eb97-e2a9-5dd7-ba36-d8acb8d6fb95","template_entry":0}
+{"$k":"function","id":"019b76da-aa1d-7000-8000-00000000021d","device":"019b76da-aa1b-7000-8000-00000000021b","def":"0237b6b7-c302-5816-9dec-71871b0a45e1","role":"aux","template_entry":1}
+{"$k":"device_link","id":"019b76da-aa1e-7000-8000-00000000021e","from":"019b76da-aa1b-7000-8000-00000000021b","to":"019b76da-a910-7000-8000-000000000110","kind":"senses","at":"retracted"}
