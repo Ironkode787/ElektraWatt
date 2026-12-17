@@ -905,7 +905,7 @@ fn draft(
     } else if let Some(text) = [n1, n2].into_iter().flatten().reduce(|a, b| format!("{a}, {b}")) {
         body.insert("description".into(), json!(text));
     }
-    // The size, in the file's unit.
+    // The size, in the file's unit; a size of 0 is none given (a part file writes 0 where it has none).
     let mut mech = Map::new();
     for (attr, member_name) in [
         ("P_ARTICLE_WIDTH", ew_interop_api::Dimension::Width),
@@ -917,6 +917,7 @@ fn draft(
             continue;
         }
         match to_nm(v, unit.per_unit) {
+            Some(0) => {}
             Some(nm) => {
                 mech.insert(ew_interop_api::Word::stored(member_name).into(), json!(nm));
             }
