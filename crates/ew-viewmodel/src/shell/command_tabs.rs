@@ -91,12 +91,6 @@ impl Whole {
         self.act_page_new(&params(json!({ "type": kind })))
     }
 
-    /// New part… with What is it? brought into view at its group `group` (Fluid ▸ New pneumatic part…).
-    pub(crate) fn act_discipline_part_new(&mut self, group: ew_api::parts::StartGroup) -> Outcome {
-        self.lens_mut::<crate::shell::parts::State>()
-            .act_parts_new(&params(json!({ "group": group.name() })))
-    }
-
     /// The Fluid tab's device browser at `category` (`AirPreparation`), on a fluid page: the one shown, else the nearest,
     /// else one made then ([`crate::shell::whole::Whole::fluid_page_here`]).
     pub(crate) fn act_fluid_picker(&mut self, category: &str) -> Outcome {

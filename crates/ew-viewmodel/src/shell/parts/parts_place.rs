@@ -858,6 +858,11 @@ impl Area<State> {
         Outcome::Done
     }
 
+    /// New part… with What is it? brought into view at its group `group` (Fluid ▸ New pneumatic part…).
+    pub(crate) fn act_discipline_part_new(&mut self, group: ew_api::parts::StartGroup) -> Outcome {
+        self.act_parts_new(&Map::from_iter([("group".to_owned(), Value::from(group.name()))]))
+    }
+
     /// `parts.new {start?, like?, group?, symbol?, bus?, field?}` (New part…, a card of What is it?, Like this, A part
     /// like it…, New cable type…, New bus cable…, New plug…, a station's New part…): a new part's sheet in the place.
     /// Without a start it asks What is it? first, brought into view at its group `group` (`pneumatics`, doc 07 §5.14

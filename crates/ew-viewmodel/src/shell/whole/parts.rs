@@ -25,6 +25,10 @@ use crate::shell::symbol_document::{Sheet, SymbolEditor};
 use crate::shell::{MacroVariable, Outcome};
 
 impl Whole {
+    /// parts' `act_discipline_part_new`.
+    pub(crate) fn act_discipline_part_new(&mut self, group: ew_api::parts::StartGroup) -> Outcome {
+        self.lens_mut::<parts::State>().act_discipline_part_new(group)
+    }
     /// parts' `add_open_part_to`.
     pub(in crate::shell) fn add_open_part_to(&mut self, device: &str) -> Outcome {
         self.lens_mut::<parts::State>().add_open_part_to(device)
