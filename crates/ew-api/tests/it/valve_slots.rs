@@ -1265,7 +1265,7 @@ fn a_stand_alone_valve_prints_where_its_coil_is_drawn() {
 
 /// Choose part… on `device`: the starter part `number` in its place with what draws it, as the part dialog sends it
 /// (`Session::assign_part`, its own part); the receipt, or the refusal in words.
-fn choose_part(s: &mut Session, device: Uuid, number: &str) -> Result<ew_api::Receipt, String> {
+pub(crate) fn choose_part(s: &mut Session, device: Uuid, number: &str) -> Result<ew_api::Receipt, String> {
     let part = (s.library_parts().iter())
         .find(|c| c.item.part_number.as_str() == number)
         .map(|c| {
@@ -1285,7 +1285,7 @@ fn choose_part(s: &mut Session, device: Uuid, number: &str) -> Result<ew_api::Re
 }
 
 /// The open findings of the check before a delivery, each as its rule and its sentence.
-fn delivery_findings(s: &Session) -> Vec<String> {
+pub(crate) fn delivery_findings(s: &Session) -> Vec<String> {
     let mut out: Vec<String> = s
         .check(&ew_api::checks::PRE_DELIVERY, ew_api::checks::CheckMode::Release)
         .findings
@@ -1414,42 +1414,6 @@ fn a_wider_valve_chosen_on_its_device_is_seated_and_its_neighbours_move() {
     assert!(
         now.content_eq(&start),
         "two Undos give the start back: {:?}",
-        now.content_diff(&start)
-    );
-}
-
-/// A wider valve whose terminal's box has no room to grow where it stands (another terminal's box beside it) is refused
-/// whole in the words of a raised count (doc 11 §3.2 rule 4), whether Choose part… gives it to the valve on the
-/// position or the positions table puts it there: one rule, one sentence, and nothing changes.
-#[test]
-fn a_wider_valve_without_room_is_refused_as_a_raised_count_is() {
-    let mut s = project(196);
-    let vt = place_drawn_terminal(&mut s, (60_000_000, 80_000_000));
-    let valves: Vec<Uuid> = (1..=4).map(|n| fill(&mut s, vt, n, true)).collect();
-    let right = cells(&s, vt).last().expect("a cell").rect[2];
-    let other = place_drawn_terminal(&mut s, (right + 8_000_000, 80_000_000));
-    assert_ne!(other, vt);
-    let start = s.world().model;
-    let name = ew_derive::short_tag(&s.query(), Id::from_uuid(vt));
-    let said = format!("4 positions of {name} do not fit on 201 where its box stands: ");
-    let chosen = choose_part(&mut s, valves[0], "EW-GEN-VLV-53").expect_err("no room");
-    let wide = library_part(&s, "EW-GEN-VLV-53");
-    let copies = merged(s.module_part_copies(wide), s.cell_copies(Some(vt), &[wide], None));
-    let table = bulk(
-        &mut s,
-        "valve.set_positions",
-        json!({"terminal": vt.to_string(), "copies": copies, "rows": [
-            {"position": 1, "holds": {"valve": {"state": "used", "part": wide.to_string()}}}]}),
-    )
-    .expect_err("no room");
-    // The refusal is worded alike; what refused it (the command, or the normaliser of a part change) differs.
-    let sentence = |e: &str| e.split_once(": ").map_or(e, |(_, t)| t).to_owned();
-    assert!(sentence(&chosen).starts_with(&said), "{chosen}");
-    assert_eq!(sentence(&table), sentence(&chosen), "one rule, one sentence");
-    let now = s.world().model;
-    assert!(
-        now.content_eq(&start),
-        "nothing changed: {:?}",
         now.content_diff(&start)
     );
 }

@@ -1200,3 +1200,151 @@ fn a_wider_valve_filled_into_a_full_part_is_found_and_its_drawing_continued() {
         "every position is drawn"
     );
 }
+
+/// Where the drawing of `f` stands: the smallest x of its representations.
+fn x_of(s: &Session, f: Id<ew_schema::Function>) -> i64 {
+    let q = s.query();
+    q.idx()
+        .reps_of_function(f)
+        .filter_map(|r| q.reps().get(r).map(|r| r.pos.x.0))
+        .min()
+        .expect("drawn")
+}
+
+/// Where the valves of positions `positions` of `terminal` stand, in order.
+fn valve_xs(s: &Session, terminal: Uuid, positions: std::ops::RangeInclusive<usize>) -> Vec<i64> {
+    positions.map(|p| x_of(s, valve_at(s, terminal, p).0)).collect()
+}
+
+/// The positions `positions` of `terminal` filled with the starter 5/2 valve for a terminal, in one step.
+fn fill_52(s: &mut Session, terminal: Uuid, positions: std::ops::RangeInclusive<u32>) {
+    let rows: Vec<(u32, Value)> = positions.map(|p| (p, valve(s))).collect();
+    set_positions(s, terminal, &rows).expect("filled");
+}
+
+/// A wider valve on a full box, its box past its page's room (doc 11 §3.2): Choose part… on the valve's device and the
+/// positions table end alike, as every way a valve gets wider does: neither refuses it for room, each seats it and moves
+/// its neighbours to the same places, and EW-FL-021 says the same of the box after each. Before, the two ways ended
+/// differently: the positions table seated it and a part chosen on the device drew it over its neighbours.
+#[test]
+fn a_wider_valve_without_room_ends_alike_by_choose_part_and_by_the_positions_table() {
+    let mut s = project(2316);
+    let (_, doc) = own_terminal(&s, "VT-32", Some((8, 32)), 8);
+    let t = place_part(&mut s, &doc, Some(8), AT, None).expect("placed whole");
+    fill_52(&mut s, t, 1..=8);
+    let start = s.world().model;
+    let before = valve_xs(&s, t, 1..=8);
+    let said = |s: &Session| -> Vec<String> {
+        (found(s, true).iter())
+            .map(|f| ew_checks::render(f, "en-GB"))
+            .collect()
+    };
+    assert_eq!(said(&s), Vec::<String>::new(), "the 5/2 valves fit");
+    let (_, device) = valve_at(&s, t, 3);
+    crate::valve_slots::choose_part(&mut s, device.as_uuid(), "EW-GEN-VLV-53").expect("not refused for room");
+    let chosen = (valve_xs(&s, t, 1..=8), said(&s));
+    assert_eq!(chosen.0[..2], before[..2], "positions 1 and 2 stay");
+    assert!(
+        chosen.0[3..].iter().zip(&before[3..]).all(|(a, b)| a > b),
+        "the valves right of position 3 move right: {chosen:?} from {before:?}"
+    );
+    assert_eq!(chosen.1.len(), 1, "EW-FL-021 names the box: {:?}", chosen.1);
+    s.undo(&Origin::Gui).expect("undo");
+    assert!(s.world().model.content_eq(&start), "undone");
+    let wide = library_part(&s, "EW-GEN-VLV-53");
+    let copies = crate::valve_count::valve_copies(&s, t, wide);
+    run(
+        &mut s,
+        "valve.set_positions",
+        json!({"terminal": t.to_string(), "copies": copies,
+            "rows": [{"position": 3, "holds": {"valve": {"state": "used", "part": wide.to_string()}}}]}),
+    )
+    .expect("the positions table puts it");
+    assert_eq!((valve_xs(&s, t, 1..=8), said(&s)), chosen, "both ways end alike");
+}
+
+/// The meeting point of a valve chosen on its device and a terminal drawn in parts (doc 11 §3.2, *A terminal over
+/// several pages*, rule 13): the starter 5/3 valve chosen through Choose part… for position 3 of the first of VT-32's
+/// four full parts is seated in its cell on 201 and the valves to its right on that part move; the parts on 202 and
+/// after stay. EW-FL-021 names the part's positions and how many fit, Continue the drawing begins the next part at the
+/// first that does not; the check then finds nothing the start lacked, and two Undos give the start back.
+#[test]
+fn a_wider_valve_chosen_on_a_full_part_is_found_and_its_drawing_continued() {
+    let mut s = project(2317);
+    let t = place_vt32(&mut s, 32);
+    let p201 = fluid_page(&s);
+    draw_parts(&mut s, t, &[(1, Some(p201)), (9, None), (17, None), (25, None)]).expect("four parts");
+    fill_52(&mut s, t, 1..=16);
+    let start = s.world().model;
+    let was = crate::valve_slots::delivery_findings(&s);
+    let before = valve_xs(&s, t, 1..=16);
+    let (valve3, device) = valve_at(&s, t, 3);
+    crate::valve_slots::choose_part(&mut s, device.as_uuid(), "EW-GEN-VLV-53").expect("not refused for room");
+    assert_eq!(drawn_on(&s, valve3), ["201"]);
+    let after = valve_xs(&s, t, 1..=16);
+    assert_eq!(after[..2], before[..2], "positions 1 and 2 stay");
+    assert!(
+        after[3..8].iter().zip(&before[3..8]).all(|(a, b)| a > b),
+        "positions 4 to 8 move right: {after:?} from {before:?}"
+    );
+    assert_eq!(after[8..], before[8..], "the parts on 202 and after stay");
+    let f = found(&s, true);
+    assert_eq!(f.len(), 1, "{f:#?}");
+    let name = tag(&s, t);
+    let en = ew_checks::render(&f[0], "en-GB");
+    let fit: usize = en
+        .strip_prefix(&format!(
+            "positions 1–8 of {name} leave the drawing area of 201: "
+        ))
+        .and_then(|rest| rest.strip_suffix(" fit there"))
+        .and_then(|n| n.parse().ok())
+        .unwrap_or_else(|| panic!("{en}"));
+    assert!(fit < 8, "{en}");
+    let fix = f[0].fix.clone().expect("Continue the drawing");
+    run(&mut s, &fix.command, fix.params).expect("continued");
+    let drawn = parts(&s, t);
+    assert_eq!(
+        drawn.get(1),
+        Some(&("202".to_owned(), u32::try_from(fit + 1).ok())),
+        "{drawn:?}"
+    );
+    assert_eq!(drawn_on(&s, valve3), ["201"]);
+    let new: Vec<String> = (crate::valve_slots::delivery_findings(&s).into_iter())
+        .filter(|f| !was.contains(f))
+        .collect();
+    assert_eq!(new, Vec::<String>::new(), "the check finds nothing new");
+    s.undo(&Origin::Gui).expect("undo Continue the drawing");
+    s.undo(&Origin::Gui).expect("undo the 5/3 valve");
+    let now = s.world().model;
+    assert!(
+        now.content_eq(&start),
+        "two Undos give the start back: {:?}",
+        now.content_diff(&start)
+    );
+}
+
+/// A wider valve chosen through Choose part… on a part that has room (doc 11 §3.2, *A terminal over several pages*,
+/// rule 5): position 2 of VT-32 drawn in three parts, 1–4 on 201, is seated in its widened cell, the valves of 3 and 4
+/// on that part move, and the valves of the parts on 202 and 203 stay; EW-FL-021 finds nothing.
+#[test]
+fn a_wider_valve_chosen_on_a_part_with_room_moves_that_parts_neighbours_alone() {
+    let mut s = project(2318);
+    let t = three_parts(&mut s);
+    fill_52(&mut s, t, 1..=16);
+    let was = crate::valve_slots::delivery_findings(&s);
+    let before = valve_xs(&s, t, 1..=16);
+    let (_, device) = valve_at(&s, t, 2);
+    crate::valve_slots::choose_part(&mut s, device.as_uuid(), "EW-GEN-VLV-53").expect("the 5/3 valve");
+    let after = valve_xs(&s, t, 1..=16);
+    assert_eq!(after[0], before[0], "position 1 stays");
+    assert!(
+        after[2..4].iter().zip(&before[2..4]).all(|(a, b)| a > b),
+        "positions 3 and 4 move right: {after:?} from {before:?}"
+    );
+    assert_eq!(after[4..], before[4..], "the parts on 202 and 203 stay");
+    assert!(found(&s, true).is_empty(), "the part has room");
+    let new: Vec<String> = (crate::valve_slots::delivery_findings(&s).into_iter())
+        .filter(|f| !was.contains(f))
+        .collect();
+    assert_eq!(new, Vec::<String>::new(), "the check finds nothing new");
+}
