@@ -131,7 +131,7 @@ fn out_writes_a_file() {
             ],
             "result written to",
             &csv,
-            |bytes| assert_eq!(bytes, b"n\n20\n"),
+            |bytes| assert_eq!(bytes, b"n\n26\n"),
         ),
         (
             "sql_dump_writes_sqlite_file",

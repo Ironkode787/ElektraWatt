@@ -86,8 +86,8 @@ cross-reference links:
 
 ```console
 $ ew export pdf fixtures/sample/sample.ew --out out/sample.pdf
-PDF written to out/sample.pdf: 55 pages, 252 links
-290 page findings: 290 empty fields in a frame or title block
+PDF written to out/sample.pdf: 64 pages, 275 links
+335 page findings: 335 empty fields in a frame or title block
 ```
 
 The second line, on the standard error stream, counts remarks about the rendering of single pages and says what
@@ -150,7 +150,7 @@ them and names the command that writes the rows of the whole project instead, su
 ```console
 $ ew sql fixtures/sample/sample.ew "SELECT count(*) FROM api_v1_terminal"
 count(*)
-20
+26
 1 rows
 ```
 

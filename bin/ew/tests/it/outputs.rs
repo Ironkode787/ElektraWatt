@@ -4,7 +4,7 @@
 //! Through the `ew` binary, on a copy of the sample: the page and row outputs (the container job is that of CI-PR-05,
 //! the `--json` rules are in `tests/conventions.rs`).
 //!
-//! The facts are the sample's, stated from its script: the 24 channel rows of folio 908, the 6 bridges of the wire
+//! The facts are the sample's, stated from its script: the 32 channel rows of folio 908, the 6 bridges of the wire
 //! list, the four strips of the terminal diagrams. The page and row outputs of a whole project are pinned by
 //! `ew-api`'s tests (`page_output`, `report_kinds`); here one command's output is compared with another's.
 
@@ -283,10 +283,10 @@ fn export_png_refuses_a_directory_it_did_not_write() {
 // ---------------------------------------------------------------------------------------------------------
 // `ew export report`
 
-/// `ew export report --block 908 --format csv` writes the sample's 24 channel rows (8 on each card
-/// of -104A1 and on the valve terminal -201K1) on folios 908 and 908.1; by the block's ID it writes the same.
+/// `ew export report --block 908 --format csv` writes the sample's 32 channel rows (8 on each card of -104A1, on the
+/// valve terminal -201K1 and on its input module) on folios 908 and 908.1; by the block's ID it writes the same.
 #[test]
-fn report_csv_writes_the_24_channel_rows_of_folio_908() {
+fn report_csv_writes_the_channel_rows_of_folio_908() {
     let t = Tmp::new("ew-outputs");
     let p = t.sample("sample.ew");
     let o = t.ew(&args([
@@ -300,7 +300,7 @@ fn report_csv_writes_the_24_channel_rows_of_folio_908() {
     ]));
     assert_eq!(o.status.code(), Some(0), "{}", stderr(&o));
     let csv = stdout(&o);
-    assert_eq!(data_rows(&csv), 24, "{csv}");
+    assert_eq!(data_rows(&csv), 32, "{csv}");
     assert!(csv.starts_with("row,Module,"), "{csv}");
     let by_id = t.ew(&args([&"export", &"report", &p, &"--block", &block_id(908)]));
     assert_eq!(stdout(&by_id), csv);
@@ -720,7 +720,7 @@ fn export_terminals_writes_one_strip_or_every_strip() {
     }
     assert_eq!(all, want);
     let counts: Vec<usize> = all.split("\nheading,").skip(1).map(data_rows).collect();
-    assert_eq!(counts, [5, 8, 5, 2]);
+    assert_eq!(counts, [5, 8, 5, 8]);
 }
 
 /// A strip that is not there exits 2 naming it; a block of another kind exits 2 naming its kind.

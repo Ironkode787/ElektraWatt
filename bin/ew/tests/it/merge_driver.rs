@@ -308,13 +308,15 @@ fn a_record_this_reader_cannot_read_leaves_the_file_as_ours() {
 #[test]
 fn a_library_document_this_reader_cannot_read_is_left_as_ours() {
     let t = Tree::new();
-    // The sample's one manufacturer, Generic.
+    // The sample's manufacturer Generic (beside Example, the maker of its own valve terminal part).
     let file = std::fs::read_dir(t.0.path("proj/sample.ew/lib/manufacturers"))
         .unwrap()
-        .next()
-        .unwrap()
-        .unwrap()
-        .file_name();
+        .map(|e| e.unwrap().path())
+        .find(|p| std::fs::read_to_string(p).unwrap().contains(r#""name": {"en": "Generic"}"#))
+        .expect("Generic")
+        .file_name()
+        .expect("a file name")
+        .to_owned();
     let doc = format!("proj/sample.ew/lib/manufacturers/{}", file.to_string_lossy());
     let doc = doc.as_str();
     let base = std::fs::read_to_string(t.0.path(doc)).unwrap();

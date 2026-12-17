@@ -16,6 +16,32 @@ use ew_viewmodel::navigators::{NavKind, NavRole};
 use serde_json::json;
 use support::{Tmp, dispatch, on_sample, settle};
 
+/// The sample's copy on 201 without the medium its script gives the air supply -201X1, deleted as the command does
+/// it, so that a test's media are the project's only ones.
+fn without_medium(tmp: &Tmp) -> egui_kittest::Harness<'static, ew_ui::app::App> {
+    let mut h = on_sample(tmp, "201");
+    dispatch(&mut h, "rail.show", json!({"pane": "fluid"}));
+    settle(&mut h);
+    let media: Vec<String> = (h.state().shell().nav(NavKind::Fluid).and_then(|n| n.table()))
+        .map(|t| {
+            (t.nodes.iter())
+                .filter(|n| n.role == NavRole::Medium)
+                .map(|n| n.records[0].to_string())
+                .collect()
+        })
+        .unwrap_or_default();
+    assert!(!media.is_empty(), "the sample's medium");
+    for medium in media {
+        dispatch(
+            &mut h,
+            "command.run",
+            json!({"cmd": "fluid.medium.edit", "params": {"medium": medium}}),
+        );
+    }
+    settle(&mut h);
+    h
+}
+
 /// The four pointer events of a double click at `at`, in one frame.
 fn double_click(h: &mut egui_kittest::Harness<'_, ew_ui::app::App>, at: egui::Pos2) {
     h.input_mut().events.push(egui::Event::PointerMoved(at));
@@ -58,13 +84,13 @@ fn the_fluid_workspace_lists_valves_lines_and_tubes_and_edits_a_length() {
         .iter()
         .find(|r| r.label == "-201K1")
         .expect("the valve terminal");
-    // FR-UI-006: the four valves the sample's script adds to the terminal's four positions.
+    // FR-UI-006: the four valves the sample's script adds to the terminal's four positions, and its input module.
     let valves: Vec<&str> = rows
         .iter()
         .filter(|r| r.parent.as_deref() == Some(terminal.key.as_str()) && r.role == NavRole::Device.word())
         .map(|r| r.label.as_str())
         .collect();
-    assert_eq!(valves, ["-201K1-Q1", "-201K1-Q2", "-201K1-Q3", "-201K1-Q4"]);
+    assert_eq!(valves, ["-201K1-K1", "-201K1-Q1", "-201K1-Q2", "-201K1-Q3", "-201K1-Q4"]);
     assert!(
         rows.iter()
             .any(|r| r.role == NavRole::Connection.word() && r.label.contains(" → -201M1:")),
@@ -180,7 +206,7 @@ fn the_actuator_tables_opening_columns_show_whole_at_1920_in_english_and_dutch()
 fn a_medium_set_on_a_line_replaces_the_definition_of_its_net() {
     use ew_viewmodel::ew_api::output::TableEnd;
     let tmp = Tmp::new();
-    let mut h = on_sample(&tmp, "201");
+    let mut h = without_medium(&tmp);
     for (name, p_nom) in [("Air 6 bar", "6"), ("Air 4 bar", "4")] {
         dispatch(&mut h, "fluid.medium_new", json!({"name": name, "p_nom": p_nom}));
     }
@@ -243,13 +269,13 @@ fn a_medium_set_on_a_line_replaces_the_definition_of_its_net() {
     h.state_mut().shell_mut().shutdown();
 }
 
-/// Media from nothing on the sample, which defines none: Fluid ▸ New medium… adds one; a fluid line's context menu on
+/// Media from nothing on the sample without its medium: Fluid ▸ New medium… adds one; a fluid line's context menu on
 /// folio 201 sets it on the line's net and sets the line's kind; the medium table's row counts the consumers and
 /// highlights the zones.
 #[test]
 fn a_medium_is_added_set_on_a_line_and_highlighted() {
     let tmp = Tmp::new();
-    let mut h = on_sample(&tmp, "201");
+    let mut h = without_medium(&tmp);
     support::open_menu(&mut h, &["Fluid"]);
     settle(&mut h);
     support::menu_node(&h, "New medium…").click();

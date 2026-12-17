@@ -31,8 +31,8 @@ fn an_export_is_recorded_and_its_file_comes_back() {
     ]);
     let text = ok(&o);
     // The sample's PLC: the CPU's station with its input and output card, and the valve terminal's station on the
-    // PROFIBUS with its one module; 8 channels each.
-    assert!(text.contains("2 stations, 3 modules, 24 channels"), "{text}");
+    // PROFIBUS with its outputs and its input module; 8 channels each.
+    assert!(text.contains("2 stations, 4 modules, 32 channels"), "{text}");
     let written = std::fs::read_to_string(&aml).unwrap();
     assert!(written.contains("SchemaVersion=\"2.15\""));
     // the snapshot is in the saved project, in the configuration project's own file

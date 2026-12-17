@@ -847,7 +847,7 @@ fn the_plc_exchange_exports_and_previews_an_import() {
     let channels = ew_testdir::sample_facts().channels;
     assert!(
         toast.starts_with(&format!(
-            "Exported plc.aml: 2 stations, 3 modules, {channels} channels"
+            "Exported plc.aml: 2 stations, 4 modules, {channels} channels"
         )),
         "{toast}"
     );
@@ -1020,7 +1020,7 @@ fn a_conflict_shows_its_default_and_never_offers_what_cannot_be_taken() {
             })
             .expect("the row")
     };
-    // The position switch on I0.1 with a process tag (the sample's devices have none), then symbols from the process
+    // The position switch on I1.1 with a process tag (the sample's devices have none), then symbols from the process
     // tags, so that the file has tags with their comments.
     dispatch(
         &mut h,
@@ -1256,8 +1256,8 @@ fn a_channel_row_selects_the_channel_alone() {
         .shell()
         .shown_rows(NavKind::Plc)
         .into_iter()
-        .find(|r| r.role == NavRole::Channel.word() && r.label == "I0.1")
-        .expect("I0.1's row");
+        .find(|r| r.role == NavRole::Channel.word() && r.label == "I1.1")
+        .expect("I1.1's row");
     h.get_by_label(&row.name).click();
     settle(&mut h);
     let selected: Vec<String> = h
@@ -1276,7 +1276,7 @@ fn a_channel_row_selects_the_channel_alone() {
         .and_then(|t| {
             t.nodes
                 .iter()
-                .find(|n| n.role == NavRole::Channel && n.label == "I0.1")
+                .find(|n| n.role == NavRole::Channel && n.label == "I1.1")
                 .map(|n| n.records[0])
         })
         .expect("the channel");

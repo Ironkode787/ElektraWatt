@@ -117,7 +117,7 @@ fn a_panel_layout_page_says_how_the_devices_reach_the_plate() {
 }
 
 /// The bus plugs were on the parts list's second page, and the line at the window's foot
-/// that said so did not stop him reading the first page as the whole list. Now the page's tab says "page 1 of 2", the
+/// that said so did not stop him reading the first page as the whole list. Now the page's tab says "page 1 of 3", the
 /// HUD says it with a button to the next page, and under the table's last row a row of the table says that the list
 /// continues there and goes there on a click; the last page has no such row and a button back.
 #[test]
@@ -145,7 +145,7 @@ fn a_parts_list_that_runs_on_says_where() {
     assert_eq!(
         hud(&mut d),
         (
-            "Page 1 of 2 of this list".to_owned(),
+            "Page 1 of 3 of this list".to_owned(),
             vec!["Next page 901.1".to_owned()]
         )
     );
@@ -153,16 +153,19 @@ fn a_parts_list_that_runs_on_says_where() {
     assert!(
         labels
             .iter()
-            .any(|l| l.contains("901") && l.contains("page 1 of 2")),
+            .any(|l| l.contains("901") && l.contains("page 1 of 3")),
         "the tab: {labels:?}"
     );
     crate::own_parts::press(&mut d, "The list continues on page 901.1 ›");
     d.input(&ew_ui::visual::Input::Wait { ms: 50 });
+    assert_eq!(hud(&mut d).0, "Page 2 of 3 of this list");
+    crate::own_parts::press(&mut d, "The list continues on page 901.2 ›");
+    d.input(&ew_ui::visual::Input::Wait { ms: 50 });
     assert_eq!(
         hud(&mut d),
         (
-            "Page 2 of 2 of this list".to_owned(),
-            vec!["Previous page 901".to_owned()]
+            "Page 3 of 3 of this list".to_owned(),
+            vec!["Previous page 901.1".to_owned()]
         )
     );
     assert!(
