@@ -1014,8 +1014,6 @@ impl Area<State> {
         }
     }
 
-    /// `parts.field {field, value}`: sets one field of the open sheet; a message shows under the field. A part that is
-    /// not the person's own refuses in words: he makes his own from it.
     /// `parts.piece_filter {piece, text}`: what is typed at the top of What it is of piece `piece` (from 1) narrows its
     /// list ([`OpenSheet::piece_choices`]), as the picker's filter narrows the picker; an empty text makes it whole.
     pub(crate) fn act_parts_piece_filter(&mut self, p: &Map<String, Value>) -> Outcome {
@@ -1038,6 +1036,8 @@ impl Area<State> {
         Outcome::Done
     }
 
+    /// `parts.field {field, value}`: sets one field of the open sheet; a message shows under the field. A part that is
+    /// not the person's own refuses in words: he makes his own from it.
     pub(crate) fn act_parts_field(&mut self, p: &Map<String, Value>) -> Outcome {
         let (field, value) = match (string_param(p, "field"), string_param(p, "value")) {
             (Ok(Some(f)), Ok(Some(v))) => (f.to_owned(), v.to_owned()),
