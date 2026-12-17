@@ -1038,8 +1038,6 @@
 {"action":"report_block.new","params":{"kind":"order_list","folio":"915"}}
 {"action":"fluid.settings","params":{"estimates":[{"name":"CAB","values":{"To location":"CAB","Length mm":"500"}},{"name":"CAB","values":{"To location":"FLD","Length mm":"3000"}},{"name":"FLD","values":{"To location":"FLD","Length mm":"1000"}}]}}
 {"action":"page.goto","params":{"folio":"201"}}
-{"action":"select.set","params":{"refs":["wire:-201K1-Q1:4 -> -201X4:1","wire:-201K1-Q1:2 -> -201X5:1","wire:-201K1-Q2:4 -> -201X6:1","wire:-201K1-Q2:2 -> -201X7:1","wire:-201X6:2 -> -201M2:A","wire:-201X7:2 -> -201M2:B","wire:-201X1:1 -> -201K1:1","wire:-201K1:3 -> -201X2:1","wire:-201K1:5 -> -201X3:1"]}}
-{"action":"props.set","params":{"row":"connection/tube_length","value":""}}
 {"action":"fluid.medium_new","params":{"preset":"compressed_air"}}
 {"action":"select.set","params":{"refs":["tag:-201X1"]}}
 {"action":"props.edit","params":{"row":"device/derived.medium"}}
