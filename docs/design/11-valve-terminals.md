@@ -219,9 +219,9 @@ Multipin: plug pins, `fluid.pins`), **Positions** (`fluid.positions`, typed: the
 one placing offers), **Fewest positions** and **Most positions** ("Minste posities", "Meeste posities":
 `fluid.position_range`, both empty for a part of one size) and **Solenoids per position** ("Spoelen per positie"),
 which writes one of the two usual patterns: one (solenoid 14 on output p, or on plug pin p + 1) or two (14 on output 2p
-and 12 on 2p + 1, or on plug pins 2p + 1 and 2p + 2), a bus node's outputs that many per position (over the positions its PLC section is written for, rule 6, else over
-Positions), a multipin's common
-on the plug's last pin; another map stays its raw field's. Save checks Positions, Fewest and Most together, whatever
+and 12 on 2p + 1, or on plug pins 2p + 1 and 2p + 2), a bus node's outputs that many per position (over the positions
+its PLC section is written for, rule 6, else over Positions), a multipin's common on the plug's last pin; another map
+stays its raw field's. Save checks Positions, Fewest and Most together, whatever
 order they were typed in: it refuses whole a Positions outside its range, at Positions ("A range of 8 to 32 positions
 leaves out the part's 40: the part's count lies in its range."); a range on a part whose channels are not its solenoid
 outputs alone, or do not divide evenly over the count its PLC section is written for (rule 6): "A range of positions
