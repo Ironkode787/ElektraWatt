@@ -611,11 +611,12 @@ pub(super) fn sensor_rows(q: &Q, device: Id<Device>) -> Vec<Built> {
         b.row.words = words;
         out.push(b);
         let input = ew_derive::sensor_input(q, device);
-        let words = vec![crate::Text::bare(crate::TextArg::Ml(ew_derive::input_words(
-            q,
-            device,
-            input.as_ref(),
-        )))];
+        let listed = crate::TextArg::Ml(ew_derive::input_words(q, device, input.as_ref()));
+        // The list's words say a plugged input's way; the row says a wired one's too ("I0.3 (105-C4), wired").
+        let words = vec![match &input {
+            Some(i) if i.way == ew_derive::SensorWay::Wired => text!("sensor-input-row-wired", listed),
+            _ => crate::Text::bare(listed),
+        }];
         let id = device.as_uuid().to_string();
         // Where its input is drawn: a plugged input's cell or box, a wired sensor's electrical symbol.
         let place = match &input {

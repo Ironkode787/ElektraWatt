@@ -67,8 +67,9 @@ electrical page and wired through terminals to an input) or **plugged** (into an
 6. **Wired.** **Draw sensor -201B1 on an electrical page…** (`fluid.draw_sensor {sensors, page?}`) works as Draw
    solenoid… does: the electrical page shown, else the form that asks which, then the electrical function's symbol on
    the pointer (`place.pick {function}`); for several sensors the next is on the pointer after each click and the
-   HUD counts ("sensor 2 of 12"). The person wires it with the Wire tool; its input is the channel whose **traced** target
-   ([10](10-plc-behaviour.md) §3.5) is a function of the sensor. Nothing is stored beyond the drawing and its wires.
+   HUD counts ("sensor 2 of 12"). The person wires it with the Wire tool; its input is the channel whose **traced**
+   target ([10](10-plc-behaviour.md) §3.5) is a function of the sensor. Nothing is stored beyond the drawing and its
+   wires.
 7. **Plugged.** **Plug into an input…** lists the free inputs ([10](10-plc-behaviour.md) §3.3, in its order, the
    first chosen; a script that names no input takes the first) and plugs the sensor into the one chosen:
    `sensor.connect` sets that channel's manual `target` to the sensor's main function. Nothing is drawn.
@@ -157,10 +158,10 @@ the rows Retracted and Extended always, each "-201B1 · I0.3 (105-C4)", "-201B2 
 "-201B1 · not connected" (no tone of its own: a property row has none, EW-FL-017 warns) or "— add…" (Add sensors…
 with that position ticked: the topic's way to add, so no further link closes it); a row's "⋯" holds the sensor's
 input actions, Select sensor and Delete sensor. A sensor's Key rows gain **Mounted on** ("-201M1 · retracted", a
-link) and **Input** ("I0.3 (105-C4), wired", "I4.1, plugged into -201K1", or "not connected" with the link Plug into
-an input…, Draw… in its "⋯"), whose "⋯" holds by its state Go to input, Plug into another input…, Wire instead…,
-Unplug, or Go to its symbol, Plug in instead…. The sensor's menu on its mark, its electrical symbol and its rows
-offers the same.
+link) and **Input** ("I0.3 (105-C4), wired", "I4.1 (plugged into -201K1)" as the Sensors rows and the list read it,
+or "not connected" with the link Plug into an input…, Draw… in its "⋯"), whose "⋯" holds by its state Go to input,
+Plug into another input…, Wire instead…, Unplug, or Go to its symbol, Plug in instead…. The sensor's menu on its
+mark, its electrical symbol and its rows offers the same.
 
 **The Actuator table** ("Actuator table" / "Actuatorentabel", `NavKind::Actuators`, word `actuators`) is a tab of the
 bottom dock after the Medium table, in the Fluid workspace and on the Fluid tab beside Tube table; its rows are

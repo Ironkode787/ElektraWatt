@@ -281,6 +281,80 @@ fn a_plugged_sensor_prints_its_input_and_is_unplugged_in_words() {
     );
 }
 
+/// Rules 6, 8 and 10, wired: a sensor of -201M1 whose electrical symbol is drawn beside a free input's pin and wired
+/// to it reaches that input, its way wired: its mark prints the input's address, its Input row the address, the
+/// place of its electrical symbol and "wired", and it is plugged in only with its drawing going.
+#[test]
+fn a_wired_sensor_reaches_its_input_through_its_wires() {
+    let mut s = common::sample();
+    let m1 = device(&s, "-201M1");
+    add(&mut s, &[m1], json!(["retracted"]));
+    let q = s.query();
+    let b1 = mounted(&q, m1)[0].1;
+    let electrical = ew_derive::electrical_function(&q, b1).expect("an electrical function");
+    let signal = (q.get::<ew_derive::FunctionCps>(electrical).iter())
+        .find(|c| c.designation == "BK")
+        .map(|c| c.idx)
+        .expect("the signal pin BK");
+    // The first free input whose pin is drawn, the card that draws it, and the symbol -104B1 is drawn with.
+    let (input, pin, card) = ew_derive::free_inputs(&q, None)
+        .into_iter()
+        .find_map(|i| {
+            let binding = q.table::<ew_schema::Channel>().get(i.channel)?.binding.clone();
+            let Some(ew_schema::Endpoint::Cp(f, idx)) = binding else {
+                return None;
+            };
+            let rep = ew_derive::cp_rep(&q, f, idx)?;
+            Some((i, (f, idx), (**q.reps().get(rep)?).clone()))
+        })
+        .expect("a free input with a drawn pin");
+    let symbol = main_rep(&q, device(&s, "-104B1")).symbol;
+    let folio = q.pages().get(card.page).map(|p| ew_derive::folio_label(p)).expect("the page");
+    drop(q);
+    let page = card.page.to_string();
+    // 24 steps of the page's grid away from the card, on its grid.
+    let grid = s.page_grid(&folio).expect("the page's grid");
+    let away = grid.num_nm * 24 / grid.den;
+    run(
+        &mut s,
+        "device.place",
+        json!({"page": page, "symbol": symbol.to_string(),
+            "pos": [card.pos.x.0 + away, card.pos.y.0 + away],
+            "target": {"existing_function": {"function": electrical.to_string()}}}),
+    );
+    run(
+        &mut s,
+        "connection.draw",
+        json!({"page": page, "a": {"cp": {"function": electrical.to_string(), "idx": signal}},
+            "b": {"cp": {"function": pin.0.to_string(), "idx": pin.1}}}),
+    );
+    let q = s.query();
+    let got = ew_derive::sensor_input(&q, b1).expect("wired to an input");
+    assert_eq!((got.channel, got.way), (input.channel, ew_derive::SensorWay::Wired));
+    let mark_fn = ew_derive::mark_function(&q, b1).expect("the mark");
+    assert_eq!(q.get::<ew_derive::PlcAddressText>(mark_fn).text.as_deref(), Some(input.address.as_str()));
+    let place = (q.idx().reps_of_function(electrical).min())
+        .and_then(|r| ew_derive::rep_place_text(&q, r))
+        .expect("the electrical symbol's place");
+    let b1_tag = tag(&q, b1);
+    drop(q);
+    let sheet = s.property_sheet(&[b1.as_uuid()]);
+    let row = (sheet.sections.iter().flat_map(|x| &x.rows))
+        .find(|r| r.key == "device/derived.sensor_input")
+        .expect("the Input row");
+    let words: Vec<String> = row.words.iter().map(ew_api::Text::english).collect();
+    assert_eq!(words.join(""), format!("{} ({place}), wired", input.address));
+    let free = ew_derive::free_inputs(&s.query(), None)[0].channel;
+    assert_eq!(
+        refusal(
+            &mut s,
+            "sensor.connect",
+            json!({"sensors": [{"sensor": b1.to_string(), "input": free.to_string()}]})
+        ),
+        format!("sensor.connect: {b1_tag} is drawn on page {folio}: choose Plug in instead… to remove its drawing")
+    );
+}
+
 /// Rule 12: the refusals of `sensor.add`, `device.link` of a senses link and `sensor.connect`, whole and in words.
 #[test]
 fn the_sensor_refusals_are_in_words() {
