@@ -5,9 +5,15 @@
 //! once a medium reaches them: the typed duty, its refusals in words, its undo, the load share warned above the
 //! project's share (EW-FL-018) and the share of Fluid settings… that clears it.
 
-use ew_api::output::{NavKind, NavNode, NavTable, PropertySheet, RowValue};
+use std::collections::BTreeSet;
+
+use ew_api::output::{NavKind, NavNode, NavTable, PropertySheet, RowValue, page_layer};
 use ew_api::{AnyCommand, Origin, Session};
+use ew_derive::PageOrder;
+use ew_dl::{Item, ItemKind, Layer};
 use ew_ids::{Id, Uuid};
+use ew_scene::page::PageFinding;
+use ew_scene::table::TableFinding;
 use ew_schema::Device;
 use serde_json::{Value, json};
 
@@ -333,4 +339,176 @@ fn a_valve_flow_below_the_speeds_need_is_told_on_a_terminals_valve_and_on_a_stan
         );
         assert!(flow_findings(s).is_empty(), "{what}");
     }
+}
+
+/// The glyph runs of a display list as (size, text), nested groups included.
+fn runs(items: &[Item]) -> Vec<(i64, String)> {
+    let mut out = Vec::new();
+    for item in items {
+        match &item.kind {
+            ItemKind::Glyphs(run) => out.push((run.size.0, run.text.to_string())),
+            ItemKind::Group(g) => out.extend(runs(&g.items)),
+            _ => {}
+        }
+    }
+    out
+}
+
+/// The headings of the columns of `kind` in the language `tag`.
+fn headings(kind: &ew_schema::ReportKind, tag: &str) -> BTreeSet<String> {
+    let lang: ew_mltext::LangTag = tag.parse().expect("a language");
+    ew_reports::Registry::builtin()
+        .get(kind)
+        .expect("the kind")
+        .columns()
+        .iter()
+        .map(|c| ew_derive::text_in(&c.label, Some(&lang)).to_owned())
+        .collect()
+}
+
+/// Doc 11 §8.2 and doc 09 §3.8: on the sample with a medium, a second supply that nothing uses and the cylinders'
+/// duties typed but -201M2's cycles (its Note says why it is not counted), the Air consumption and the Actuator list
+/// made as blocks on folio 910's house table cut no text, and the Air consumption prints every heading at the size
+/// folio 910 prints its table at, in English and in Dutch, and each supply as a heading across the table.
+#[test]
+fn the_printed_air_lists_cut_no_text_and_print_their_headings_at_one_size() {
+    let mut s = common::sample();
+    give_medium(&mut s);
+    run(
+        &mut s,
+        "fluid.medium.edit",
+        json!({"set": {"name": "Compressed air, station 2", "p_nom": "4"}}),
+    );
+    for (tag, duty) in [
+        ("-201M1", [("duty.cycles", json!("12")), ("duty.load", json!("250")), ("duty.speed", json!("500"))]),
+        (
+            "-201M2",
+            [("duty.load", json!("400")), ("duty.speed", json!("500")), ("function_text", json!({"en": "Push the part out"}))],
+        ),
+    ] {
+        let d = device(&s, tag);
+        for (path, value) in duty {
+            run(
+                &mut s,
+                "fields.set",
+                json!({"kind": "device", "targets": [d.to_string()], "path": path, "value": value}),
+            );
+        }
+    }
+    let (form, section) = {
+        let q = s.query();
+        q.report_blocks()
+            .iter()
+            .find(|(_, b)| b.first_folio == Some(910))
+            .map(|(_, b)| (json!(b.form), json!(b.section)))
+            .expect("folio 910's list")
+    };
+    // The Actuator list prints the columns it printed before the duty and air columns (they are offered), so its page
+    // is as it was: its Dutch sensor headings shrink there as before, and only its cut texts are looked at.
+    let lists = [
+        (ew_schema::ReportKind::AirConsumption, 960, "Air consumption {n}", true),
+        (ew_schema::ReportKind::ActuatorList, 961, "Actuator list {n}", false),
+    ];
+    for (kind, folio, title, _) in &lists {
+        run(
+            &mut s,
+            "report_block.create",
+            json!({"source": {"kind": kind.name()}, "form": form, "section": section, "first_folio": folio,
+                "title": title}),
+        );
+    }
+    for (dutch, tag) in [(false, "en-GB"), (true, "nl-NL")] {
+        if dutch {
+            run(
+                &mut s,
+                "project.settings.set",
+                json!({"member": "languages", "value": {"source": "nl-NL", "date": "dd_mm_yyyy",
+                    "decimal_separator": "comma"}}),
+            );
+        }
+        let q = s.query();
+        let order = q.get::<PageOrder>(());
+        let house = order
+            .entries
+            .iter()
+            .find(|e| e.folio == "910")
+            .expect("folio 910")
+            .page;
+        let house_sizes: BTreeSet<i64> = runs(&page_layer(&q, house, Layer::Tables).list.items)
+            .into_iter()
+            .map(|(size, _)| size)
+            .collect();
+        for (kind, folio, _, one_size) in &lists {
+            let words = if *one_size {
+                headings(kind, tag)
+            } else {
+                BTreeSet::new()
+            };
+            let first = folio.to_string();
+            let pages: Vec<_> = order
+                .entries
+                .iter()
+                .filter(|e| e.folio == first || e.folio.starts_with(&format!("{first}.")))
+                .collect();
+            assert!(!pages.is_empty(), "{first} prints");
+            for e in pages {
+                let layer = page_layer(&q, e.page, Layer::Tables);
+                let cut: Vec<&PageFinding> = layer
+                    .findings
+                    .iter()
+                    .filter(|f| matches!(f, PageFinding::Table(TableFinding::Overflow { .. })))
+                    .collect();
+                assert!(cut.is_empty(), "folio {} ({tag}): {cut:?}", e.folio);
+                let shrunk: Vec<(i64, String)> = runs(&layer.list.items)
+                    .into_iter()
+                    .filter(|(size, text)| words.contains(text) && !house_sizes.contains(size))
+                    .collect();
+                assert!(
+                    shrunk.is_empty(),
+                    "folio {} ({tag}): headings {shrunk:?} against {house_sizes:?}",
+                    e.folio
+                );
+            }
+        }
+    }
+    // A supply prints as its group's header across the table.
+    let q = s.query();
+    let block = q
+        .report_blocks()
+        .iter()
+        .find(|(_, b)| b.first_folio == Some(960))
+        .map(|(_, b)| b.id)
+        .expect("the Air consumption's block");
+    let set = q.get::<ew_reports::BlockRows>(block);
+    let head = set
+        .rows
+        .iter()
+        .position(|r| r.id.0.first() == Some(&ew_reports::RowKey::Name(ew_reports::air::SUPPLY.to_owned())))
+        .expect("a supply");
+    assert_eq!(set.rows[head].kind, ew_reports::RowKind::Heading);
+    // List columns… of the Actuator list offers the duty, force and air columns unticked, the others ticked.
+    let actuators = q
+        .report_blocks()
+        .iter()
+        .find(|(_, b)| b.first_folio == Some(961))
+        .map(|(_, b)| b.id.as_uuid())
+        .expect("the Actuator list's block");
+    let look = s.block_look(actuators, "en-GB").expect("its look");
+    let columns = ew_reports::Registry::builtin()
+        .get(&ew_schema::ReportKind::ActuatorList)
+        .expect("the kind")
+        .columns();
+    let offered: BTreeSet<&str> = columns
+        .iter()
+        .filter(|c| c.offered)
+        .map(|c| c.key.as_str())
+        .collect();
+    for c in &look.columns {
+        assert_eq!(c.shown, !offered.contains(c.key.as_str()), "{}", c.key);
+    }
+    assert!(offered.contains("air_min") && !offered.contains("tubes"));
+    assert_eq!(
+        ew_reports::csv::row_texts(&q, &set, head)[0],
+        "Compressed air · 6 bar · 19.6 Nl/min · from -201X1:1"
+    );
 }

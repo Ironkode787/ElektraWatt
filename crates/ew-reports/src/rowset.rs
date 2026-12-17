@@ -158,6 +158,10 @@ pub struct ColumnDef {
     /// The field of a part the column prints (`order_number`, a path of `ew_derive::part_fields`), which List
     /// columns… names with its group in Parts and the rows that lack it (doc 13 §3.7); `None` for most columns.
     pub part_field: Option<&'static str>,
+    /// Whether a block that chooses no columns of its own leaves the column out of its print: List columns… offers it,
+    /// unticked (doc 09 §3.8); the CSV and the other exports of the kind keep it. Read where the kind declares no
+    /// [`printed`](crate::ReportKindDef::printed) list. `false` for most columns.
+    pub offered: bool,
 }
 
 /// The column of `columns` a key stored on a block names: the column of that key, else the column that names it among
@@ -184,7 +188,15 @@ impl ColumnDef {
             former: &[],
             other_end: None,
             part_field: None,
+            offered: false,
         }
+    }
+
+    /// This column, which a block prints only where it is ticked in List columns… ([`ColumnDef::offered`]).
+    #[must_use]
+    pub fn offered(mut self) -> ColumnDef {
+        self.offered = true;
+        self
     }
 
     /// This column, which prints the part's field at `path` (`ew_derive::part_fields`).

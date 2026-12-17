@@ -149,10 +149,10 @@ fn cylinder_text(a: &ActuatorAir) -> Option<Text> {
 }
 
 /// The air consumption (doc 11 §8.2, FR-FLU-044): per supply (a pneumatic medium, in natural order of its name) its
-/// row (the medium, its pressure, its total and where it is defined), its actuators in natural tag order (each counted
-/// one's figures, each other's why in Note), its leakage row and its units' rows (part, nominal flow, the air passed and
-/// its share); with two supplies or more All supplies; then No medium with the actuators no pressure reaches; then the
-/// four notes. Every row a data row but the notes, which print across the table at its end.
+/// header (a heading row: the medium, its pressure, its total and where it is defined), its actuators in natural tag
+/// order (each counted one's figures, each other's why in Note), its leakage row and its units' rows (part, nominal
+/// flow, the air passed and its share); with two supplies or more All supplies; then the heading No medium with the
+/// actuators no pressure reaches; then the four notes, which print across the table at its end.
 #[derive(Clone, Copy, Debug)]
 pub struct AirConsumption;
 
@@ -165,20 +165,29 @@ impl ReportKindDef for AirConsumption {
         crate::KindGroup::Fluid
     }
 
+    /// The widths are millimetres of the house table (261 mm): a number column the width its heading takes at the full
+    /// size in the wider of English and Dutch, so every heading prints at one size; the rest to the texts. Function
+    /// text, Cylinder Nl and Tubes Nl are offered in List columns…: twelve columns do not fit the sheet at one size.
     fn columns(&self) -> Vec<ColumnDef> {
         vec![
-            ColumnDef::new("consumer", CellType::Ident, text!("column-consumer")).weighted(12),
-            ColumnDef::new("function", CellType::Text, text!("column-function-text")).weighted(12),
-            ColumnDef::new("part", CellType::Ident, text!("column-part")).weighted(10),
-            ColumnDef::new("cylinder", CellType::Text, text!("column-cylinder")).weighted(14),
-            ColumnDef::new("pressure", CellType::Qty, text!("column-pressure-bar")).weighted(6),
-            ColumnDef::new("cycles", CellType::Qty, text!("column-cycles")).weighted(6),
-            ColumnDef::new("cylinder_nl", CellType::Qty, text!("column-cylinder-nl")).weighted(6),
-            ColumnDef::new("tubes_nl", CellType::Qty, text!("column-tubes-nl")).weighted(6),
-            ColumnDef::new("air_cycle", CellType::Qty, text!("column-air-cycle")).weighted(7),
-            ColumnDef::new("air_min", CellType::Qty, text!("column-air-min")).weighted(7),
-            ColumnDef::new("nominal_flow", CellType::Qty, text!("column-nominal-flow")).weighted(7),
-            ColumnDef::new("note", CellType::Text, text!("column-note")).weighted(16),
+            ColumnDef::new("consumer", CellType::Ident, text!("column-consumer")).weighted(23),
+            ColumnDef::new("function", CellType::Text, text!("column-function-text"))
+                .weighted(22)
+                .offered(),
+            ColumnDef::new("part", CellType::Ident, text!("column-part")).weighted(23),
+            ColumnDef::new("cylinder", CellType::Text, text!("column-cylinder")).weighted(47),
+            ColumnDef::new("pressure", CellType::Qty, text!("column-pressure-bar")).weighted(21),
+            ColumnDef::new("cycles", CellType::Qty, text!("column-cycles")).weighted(18),
+            ColumnDef::new("cylinder_nl", CellType::Qty, text!("column-cylinder-nl"))
+                .weighted(18)
+                .offered(),
+            ColumnDef::new("tubes_nl", CellType::Qty, text!("column-tubes-nl"))
+                .weighted(18)
+                .offered(),
+            ColumnDef::new("air_cycle", CellType::Qty, text!("column-air-cycle")).weighted(24),
+            ColumnDef::new("air_min", CellType::Qty, text!("column-air-min")).weighted(28),
+            ColumnDef::new("nominal_flow", CellType::Qty, text!("column-nominal-flow")).weighted(35),
+            ColumnDef::new("note", CellType::Text, text!("column-note")).weighted(42),
         ]
     }
 
@@ -214,8 +223,13 @@ impl ReportKindDef for AirConsumption {
                 "consumer",
                 ml_cell(in_languages(&text!("air-no-medium"))),
             );
-            set.rows
-                .push(Row::data(RowId(vec![RowKey::Name(NO_MEDIUM.to_owned())]), cells));
+            set.rows.push(Row {
+                id: RowId(vec![RowKey::Name(NO_MEDIUM.to_owned())]),
+                kind: RowKind::Heading,
+                cells,
+                links: Vec::new(),
+                sources: Vec::new(),
+            });
             for d in &air.no_medium {
                 if let Some(a) = air.actuators.get(d) {
                     set.rows.push(actuator_row(q, &set.columns, a));
@@ -256,6 +270,27 @@ fn air_total(nl: i64, approx: bool) -> Cell {
     air(nl, 1, approx)
 }
 
+/// A supply's group header in every language of the list texts (doc 11 §8.2): the medium `name`, its pressure `p`, its
+/// total and the ports it is defined at (`sources`, none where empty), "Compressed air · 6 bar · 40.1 Nl/min · from
+/// -201X1:1", each number as the list prints a quantity in that language.
+fn supply_head(q: &Q, name: &ew_mltext::MlText, p: Dec3, s: &Supply, sources: &str) -> ew_mltext::MlText {
+    let catalogue = crate::catalogue();
+    ew_mltext::MlText::from_langs(catalogue.tags().into_iter().filter_map(|tag| {
+        let lang: ew_mltext::LangTag = tag.parse().ok()?;
+        let comma = crate::render::writes_comma(q, Some(&lang));
+        let total = crate::render::decimal(litres(s.total, 1), comma);
+        let total = if s.approx { format!("≈ {total}") } else { total };
+        let name = ew_derive::text_in(name, Some(&lang)).to_owned();
+        let pressure = crate::render::decimal(p, comma);
+        let head = if sources.is_empty() {
+            text!("air-supply-head", name, pressure, total)
+        } else {
+            text!("air-supply-head-from", name, pressure, total, sources.to_owned())
+        };
+        Some((lang, catalogue.text_or_english(&head, tag)))
+    }))
+}
+
 /// The rows of one supply: its row, its actuators, its leakage, its units.
 fn supply_rows(q: &Q, set: &mut RowSet, air: &AirRowsV, s: &Supply) {
     let columns = set.columns.clone();
@@ -263,16 +298,23 @@ fn supply_rows(q: &Q, set: &mut RowSet, air: &AirRowsV, s: &Supply) {
     let Some(m) = media.get(s.medium) else {
         return;
     };
-    let mut cells = vec![Cell::Empty; columns.len()];
-    put(&columns, &mut cells, "consumer", ml_cell(m.name.clone()));
-    put(&columns, &mut cells, "pressure", number(m.p_nom));
-    put(&columns, &mut cells, "air_min", air_total(s.total, s.approx));
     let sources = q
         .get::<ew_derive::MediumRows>(())
         .iter()
         .find(|r| r.medium == s.medium)
         .map(|r| r.sources.join(", "))
         .unwrap_or_default();
+    // The group's header (§8.2): a page prints its first cell across the table; the other cells carry the same figures
+    // for the CSV and the Air consumption tab.
+    let mut cells = vec![Cell::Empty; columns.len()];
+    put(
+        &columns,
+        &mut cells,
+        "consumer",
+        ml_cell(supply_head(q, &m.name, m.p_nom, s, &sources)),
+    );
+    put(&columns, &mut cells, "pressure", number(m.p_nom));
+    put(&columns, &mut cells, "air_min", air_total(s.total, s.approx));
     if !sources.is_empty() {
         put(
             &columns,
@@ -281,15 +323,16 @@ fn supply_rows(q: &Q, set: &mut RowSet, air: &AirRowsV, s: &Supply) {
             ml_cell(in_languages(&text!("air-from", sources))),
         );
     }
-    let mut row = Row::data(
-        RowId(vec![
+    set.rows.push(Row {
+        id: RowId(vec![
             RowKey::Name(SUPPLY.to_owned()),
             RowKey::Entity(s.medium.as_uuid()),
         ]),
+        kind: RowKind::Heading,
         cells,
-    );
-    row.sources = vec![s.medium.cast()];
-    set.rows.push(row);
+        links: Vec::new(),
+        sources: vec![s.medium.cast()],
+    });
     for d in &s.actuators {
         if let Some(a) = air.actuators.get(d) {
             set.rows.push(actuator_row(q, &columns, a));

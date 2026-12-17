@@ -185,6 +185,7 @@ impl Session {
                 .collect()
         } else {
             defs.iter()
+                .filter(|d| !d.offered)
                 .map(|d| (d.key.clone(), d.weight, MlText::default()))
                 .collect()
         };

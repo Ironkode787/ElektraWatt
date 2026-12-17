@@ -464,7 +464,8 @@ pub(super) fn air_table(q: &Q, b: &mut Builder) {
     let folios = folios(q);
     let air = q.get::<ew_derive::AirRows>(());
     for (i, r) in set.rows.iter().enumerate() {
-        if r.kind != ew_reports::RowKind::Data {
+        // The notes stand under the grid; a supply's and No medium's headers are rows of the tab.
+        if r.kind == ew_reports::RowKind::GroupFooter {
             continue;
         }
         let mut texts = texts_in(q, &set, i);
@@ -477,13 +478,25 @@ pub(super) fn air_table(q: &Q, b: &mut Builder) {
         let entity = |k: usize| row_entity(&r.id, k);
         let mut facets = Vec::new();
         let (role, badges, records, drawables, links) = match name {
-            SUPPLY => (
-                NavRole::Medium,
-                vec!["supply".to_owned()],
-                entity(0).into_iter().collect(),
-                Vec::new(),
-                Vec::new(),
-            ),
+            SUPPLY => {
+                // The key column names the medium; its pressure, total and ports stand in their own cells, where the
+                // printed header joins them.
+                let medium = entity(0).and_then(|u| {
+                    q.table::<ew_schema::Medium>()
+                        .get(Id::from_uuid(u))
+                        .map(|m| m.name.clone())
+                });
+                if let (Some(c), Some(name)) = (set.column("consumer"), medium) {
+                    texts[c] = cell_words(q, &ew_reports::Cell::Text(name));
+                }
+                (
+                    NavRole::Medium,
+                    vec!["supply".to_owned()],
+                    entity(0).into_iter().collect(),
+                    Vec::new(),
+                    Vec::new(),
+                )
+            }
             LEAKAGE => (
                 NavRole::Medium,
                 vec!["leakage".to_owned()],

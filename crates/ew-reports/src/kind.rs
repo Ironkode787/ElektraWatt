@@ -57,13 +57,17 @@ pub trait ReportKindDef: Send + Sync {
                     .collect();
                 EmbeddedLayout::every_column(&printed)
             }
-            None => EmbeddedLayout::every_column(&columns),
+            None => {
+                let printed: Vec<ColumnDef> = columns.into_iter().filter(|c| !c.offered).collect();
+                EmbeddedLayout::every_column(&printed)
+            }
         }
     }
 
     /// The columns a page block of this kind prints when the block chooses none (`ReportBlock.columns` empty, doc 09
-    /// §3.8), by key in their printed order, each at its column's weight; `None` (the default): every column. The rows,
-    /// the CSV and the other exports keep every column of [`columns`](ReportKindDef::columns).
+    /// §3.8), by key in their printed order, each at its column's weight; `None` (the default): every column that is not
+    /// only offered ([`ColumnDef::offered`]). The rows, the CSV and the other exports keep every column of
+    /// [`columns`](ReportKindDef::columns).
     fn printed(&self) -> Option<&'static [&'static str]> {
         None
     }

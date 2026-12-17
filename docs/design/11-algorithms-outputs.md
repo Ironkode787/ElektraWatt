@@ -601,16 +601,25 @@ owner of the lowest tube at it that has one; a tube between two tees has no owne
 The actuator list is `actuator_rows()` of `ew-derive`, the report kind `actuator_list` ("Actuator list" /
 "Actuatorenlijst"), a report block like the tube list's, and the Actuator table's rows. An input prints its address,
 then "(105-C4)" for a wired sensor's drawn symbol or "plugged into -201K1"; a sensor without one prints "not
-connected". A position without a sensor is empty.
+connected". A position without a sensor is empty. **Its page prints the columns it printed before the air and force
+came** (tag to tubes, then page/cell): the eleven from cycles per minute to valve flow are columns of the kind that a
+block prints only where List columns… ticks them ([09](09-reports-forms-output.md) §3.8; `ColumnDef::offered`), so a
+project made before them prints the same list page; the CSV, XLSX and `ew export report` carry every column.
 
 The air consumption is `air_rows()` of `ew-derive` ([§5.7](11-air-force.md#57-air-consumption-and-force)), the report
 kind `air_consumption` ("Air consumption" / "Luchtverbruik"), a report block like the medium overview's and the Air
 consumption tab's rows. Its supplies stand in natural order of the medium's name, each a group: its header the
-medium, its pressure, its definition points and its total; its rows the actuators of rule 9 and those of rule 11 in
-natural tag order; its footer the leakage allowance ("Leakage 10 %", the allowance in Nl/min) and one row per unit in
-natural tag order ("-201X1 · EW-GEN-AIR-1 · nominal flow 1 500 l/min · passes 40.1 Nl/min · 3 %"). Then, with two
-supplies or more, the row All supplies, the group No medium, and the **notes**, rows after the last group that print on
-the last page and in the CSV and XLSX:
+medium, its pressure, its total and its definition points, a heading row that prints across the table ("Compressed
+air · 6 bar · 40.1 Nl/min · from -201X1:1", the figures in their own cells too for the CSV and the tab); its rows the
+actuators of rule 9 and those of rule 11 in natural tag order; its footer the leakage allowance ("Leakage 10 %", the
+allowance in Nl/min) and one row per unit in natural tag order ("-201X1 · EW-GEN-AIR-1 · nominal flow 1 500 l/min ·
+passes 40.1 Nl/min · 3 %"). Then, with two supplies or more, the row All supplies, the group No medium (its header a
+heading row as well), and the **notes**, rows after the last group that print on the last page and in the CSV and
+XLSX. **The page prints nine columns**: Consumer, Part, Cylinder, Pressure bar, Cycles/min, Air/cycle Nl, Air/min
+Nl/min, Nominal flow l/min and Note, the tab's own; Function text, Cylinder Nl and Tubes Nl are offered in List
+columns…, as twelve columns do not fit the house table with every heading at one size. A number column is as wide as
+its heading at the full size in the wider of English and Dutch, and the texts share the rest, so the headings print
+at one size; the CSV and XLSX carry all twelve. The notes:
 
 1. "Average demand at the cycles per minute typed for each actuator, in litres of free air at 1.013 bar (Nl), at the
    working pressure that reaches each port." ("Gemiddelde vraag bij de cycli per minuut die voor elke actuator zijn
@@ -631,7 +640,8 @@ the last page and in the CSV and XLSX:
 
 Every input of a figure is printed (the cylinder's sizes, the pressure, the cycles; a tube's inner diameter and length
 in the tube list), so a person can check a cylinder against a maker's calculator from the report alone: the cylinder
-Nl column is the calculator's figure without tubes. `ew export report --kind air_consumption` exports it.
+Nl column (ticked in List columns…, or in the CSV) is the calculator's figure without tubes. `ew export report --kind
+air_consumption` exports it.
 
 ### 8.3 Exports, CLI and SQL
 

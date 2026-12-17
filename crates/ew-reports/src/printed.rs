@@ -14,7 +14,8 @@ pub type Printed<'s> = (usize, u32, &'s MlText);
 
 /// The columns of `set` a list prints: the block's own `own`, those the rows have, in its order, each with its width
 /// and its heading or the kind's; else the columns its kind `kind` prints ([`crate::ReportKindDef::printed`]), else
-/// every column of the rows. A key of an earlier version of the kind is read as the column it became
+/// every column of the rows that is not only offered ([`crate::ColumnDef::offered`]). A key of an earlier version of
+/// the kind is read as the column it became
 /// (`ColumnDef::former`); several former keys of one column print it once, as wide as they were together.
 pub fn printed<'s>(own: &'s [ReportColumn], kind: Option<&ReportKind>, set: &'s RowSet) -> Vec<Printed<'s>> {
     if !own.is_empty() {
@@ -51,6 +52,7 @@ pub fn printed<'s>(own: &'s [ReportColumn], kind: Option<&ReportKind>, set: &'s 
             .columns
             .iter()
             .enumerate()
+            .filter(|(_, c)| !c.offered)
             .map(|(i, c)| (i, c.weight, &c.label))
             .collect(),
     }

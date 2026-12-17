@@ -658,7 +658,9 @@ heading?}`; on a page block too it gives the printed columns in its order, `weig
 table's width (widths in millimetres serve as shares) and `heading` (a multi-language text, optional, an additive
 member) the printed heading in place of the kind's. A key the kind does not have prints nothing (the window offers
 the kind's columns only). Empty: the columns the kind prints by default (`ReportKindDef::printed`), with their
-weights; a kind that declares none prints every column, and the wire list prints the fitter's columns (13 §3.1). **A
+weights; a kind that declares none prints every column but those its columns mark as offered
+(`ColumnDef::offered`: the actuator list's duty, force and air, [11](11-algorithms-outputs.md) §8.2), and the wire
+list prints the fitter's columns (13 §3.1). **A
 kind may hold more columns than it prints:** the columns it does not print by default are offered, unticked, where the
 printed ones are chosen (the wire list's engineering columns; a part's order number, type and GTIN and what a quantity
 is counted from on the parts lists and the consumables, [13](13-workshop-lists.md) §3.7). The chosen columns are the

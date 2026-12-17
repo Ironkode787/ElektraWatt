@@ -1,5 +1,5 @@
 row,Consumer,Function text,Part,Cylinder,Pressure bar,Cycles/min,Cylinder Nl,Tubes Nl,Air/cycle Nl,Air/min Nl/min,Nominal flow l/min,Note
-data,No medium,,,,,,,,,,,
+heading,No medium,,,,,,,,,,,
 data,-201M1,,EW-GEN-CYL-1,"32/12 × 100 mm, double-acting",—,,—,—,—,—,,no medium reaches its ports
 data,-201M2,,EW-GEN-CYL-1,"32/12 × 100 mm, double-acting",—,,—,—,—,—,,no medium reaches its ports
 heading,"Average demand at the cycles per minute typed for each actuator, in litres of free air at 1.013 bar (Nl), at the working pressure that reaches each port.",,,,,,,,,,,

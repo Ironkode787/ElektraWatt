@@ -458,17 +458,40 @@ impl ReportKindDef for ActuatorList {
             ColumnDef::new("extended_input", CellType::Text, text!("column-extended-input")).weighted(12),
             ColumnDef::new("intermediate", CellType::Text, text!("column-intermediate")).weighted(12),
             ColumnDef::new("tubes", CellType::Ident, text!("column-tubes")).weighted(14),
-            ColumnDef::new("cycles", CellType::Qty, text!("column-cycles")).weighted(6),
-            ColumnDef::new("load", CellType::Qty, text!("column-load")).weighted(6),
-            ColumnDef::new("speed", CellType::Qty, text!("column-speed")).weighted(6),
-            ColumnDef::new("pressure", CellType::Qty, text!("column-pressure-bar")).weighted(6),
-            ColumnDef::new("force_adv", CellType::Qty, text!("column-force-adv")).weighted(6),
-            ColumnDef::new("force_retr", CellType::Qty, text!("column-force-retr")).weighted(6),
-            ColumnDef::new("load_share", CellType::Ident, text!("column-load-share")).weighted(6),
-            ColumnDef::new("air_cycle", CellType::Qty, text!("column-air-cycle")).weighted(7),
-            ColumnDef::new("air_min", CellType::Qty, text!("column-air-min")).weighted(7),
-            ColumnDef::new("flow_needed", CellType::Qty, text!("column-flow-needed")).weighted(7),
-            ColumnDef::new("valve_flow", CellType::Qty, text!("column-valve-flow")).weighted(7),
+            // The duty, force and air (doc 11 §5.7): List columns… ticks them into a block's print.
+            ColumnDef::new("cycles", CellType::Qty, text!("column-cycles"))
+                .weighted(6)
+                .offered(),
+            ColumnDef::new("load", CellType::Qty, text!("column-load"))
+                .weighted(6)
+                .offered(),
+            ColumnDef::new("speed", CellType::Qty, text!("column-speed"))
+                .weighted(6)
+                .offered(),
+            ColumnDef::new("pressure", CellType::Qty, text!("column-pressure-bar"))
+                .weighted(6)
+                .offered(),
+            ColumnDef::new("force_adv", CellType::Qty, text!("column-force-adv"))
+                .weighted(6)
+                .offered(),
+            ColumnDef::new("force_retr", CellType::Qty, text!("column-force-retr"))
+                .weighted(6)
+                .offered(),
+            ColumnDef::new("load_share", CellType::Ident, text!("column-load-share"))
+                .weighted(6)
+                .offered(),
+            ColumnDef::new("air_cycle", CellType::Qty, text!("column-air-cycle"))
+                .weighted(7)
+                .offered(),
+            ColumnDef::new("air_min", CellType::Qty, text!("column-air-min"))
+                .weighted(7)
+                .offered(),
+            ColumnDef::new("flow_needed", CellType::Qty, text!("column-flow-needed"))
+                .weighted(7)
+                .offered(),
+            ColumnDef::new("valve_flow", CellType::Qty, text!("column-valve-flow"))
+                .weighted(7)
+                .offered(),
             ColumnDef::new("page", CellType::Ident, text!("column-page")).weighted(6),
         ]
     }
