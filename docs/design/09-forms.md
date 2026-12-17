@@ -157,7 +157,8 @@ tracked reads only (FR-EXT-011).
   column wider: the column of End user, Object, Checked and Author is 55 mm (QElectroTech's 27.5 mm and 27.5 mm of the
   title band, whose title, Project and Description cells are as much narrower; A4 1.3.0, A3 1.2.0), so an end user or
   a name on the drawings of 35 characters prints whole with its label, at about 1.7 mm cap height in English and
-  1.5 mm in Dutch. FR-REP-037's scale cell binds `page.scale` in a block that has one; a person gives a cell that
+  1.5 mm in Dutch. Prev and Next print "Vor.:" and "Volg.:" in Dutch (A4 1.3.1, A3 1.2.1), so that a folio such as
+  950.12 fits their 13.76 mm cells. FR-REP-037's scale cell binds `page.scale` in a block that has one; a person gives a cell that
   value in its Shows (§3.9).
 - **Project properties name their rows as these cells**: Saved and Author (in Dutch Opgeslagen, Getekend), and each
   row's explanation names the cell that prints it. The job's rows carry New project's words instead ([07](07-concepts.md)

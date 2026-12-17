@@ -158,10 +158,12 @@ fn identities_hash_and_meta() {
         // The A4 title block took its Dutch labels in 1.1.0 (FT-1874), the cover frame its own in 1.1.0 and the shop
         // in its right half in 1.2.0; the title blocks' and the cover's job cells cut a text too long at the smallest
         // size inside the cell (A4 1.2.0, A3 1.1.0, the cover in its 1.2.0); the title blocks' End user / Object column
-        // took 27.5 mm of the title band (A4 1.3.0, A3 1.2.0).
+        // took 27.5 mm of the title band (A4 1.3.0, A3 1.2.0); their Dutch Prev and Next are Vor. and Volg. (A4 1.3.1,
+        // A3 1.2.1).
         let version = match key {
-            TITLE_BLOCK_KEY => "1.3.0",
-            FRAME_COVER_KEY | TITLE_BLOCK_A3_KEY => "1.2.0",
+            TITLE_BLOCK_KEY => "1.3.1",
+            TITLE_BLOCK_A3_KEY => "1.2.1",
+            FRAME_COVER_KEY => "1.2.0",
             _ => "1.0.0",
         };
         assert_eq!(copy.version, version, "{key}");
