@@ -1341,7 +1341,11 @@ fn a_long_terminals_valve_positions_are_cut_at_a_word() {
     let mut h = support::on_sample(&tmp, "201");
     dispatch(&mut h, "plc.new_station", json!({}));
     dispatch(&mut h, "plc.rack_set", json!({"head": "EW-GEN-VTM-2"}));
-    dispatch(&mut h, "plc.rack_fact", json!({"fact": "positions", "text": "24"}));
+    dispatch(
+        &mut h,
+        "plc.rack_fact",
+        json!({"fact": "positions", "text": "24"}),
+    );
     dispatch(&mut h, "plc.rack_create", json!({}));
     dispatch(&mut h, "plc.rack_select", json!({"head": true}));
     settle(&mut h);

@@ -589,8 +589,9 @@ fn n3_notices_name_the_records_in_words() {
     let mut e = engine(model_with(vec![pinned(PINNED, "DI-4", "Out{n+1}")], vec![]));
     let r = make_module_on(&mut e, DEV_3W1, PINNED);
     let cable = tag(&e, DEV_3W1);
-    let want =
-        [format!("4 channels of {cable} stay unbound: the module has no main function to carry their pins")];
+    let want = [format!(
+        "4 channels of {cable} stay unbound: the module has no main function to carry their pins"
+    )];
     assert_eq!(
         r.outcome
             .notices
