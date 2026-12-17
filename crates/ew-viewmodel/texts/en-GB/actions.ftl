@@ -96,6 +96,7 @@ step-settings-drawing = Set drawing data
 step-settings-frames = Set frames
 step-settings-languages = Set languages
 step-settings-supply = Set supply
+step-set-field = Set { $p0 }
 command-project-typeface-set = Set the project's typeface
 command-rep-exchange_symbol = Exchange symbol
 command-rep-join_device = Join device

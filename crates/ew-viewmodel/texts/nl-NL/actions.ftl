@@ -148,6 +148,7 @@ step-settings-drawing = Tekeninggegevens instellen
 step-settings-frames = Kaders instellen
 step-settings-languages = Talen instellen
 step-settings-supply = Voeding instellen
+step-set-field = { $p0 } instellen
 command-project-typeface-set = Het lettertype van het project instellen
 command-rep-exchange_symbol = Symbool wisselen
 command-rep-join_device = Bij apparaat voegen

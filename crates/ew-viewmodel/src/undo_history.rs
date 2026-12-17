@@ -135,13 +135,21 @@ impl HistoryPane {
 
     /// Doc 16a §8: an entry's label in words, its command's title ("Create page" for
     /// `page.create`); a step that moved symbols is "Arrange and route", one that routed wires alone "Route wires"
-    /// (docs/design/06a-drafting.md §7.3); a step of the project settings is named by what it sets ([`setting_words`]);
+    /// (docs/design/06a-drafting.md §7.3); a step of the project settings is named by what it sets ([`setting_words`]), one
+    /// that set a field by its label ("Set Cycles per minute");
     /// a step the window labelled with a text key by its menu entry ("Add accessory").
     pub fn label_words(row: &HistoryRow) -> String {
         if row.label == ew_api::window::ARRANGE_STEP {
             crate::strings::text(crate::key!("action-layout-arrange")).to_owned()
         } else if let Some(member) = row.label.strip_prefix(ew_api::window::SETTINGS_STEP) {
             setting_words(member)
+        } else if let Some((kind, path)) = row
+            .label
+            .strip_prefix(ew_api::window::FIELD_STEP)
+            .and_then(|f| f.split_once('/'))
+        {
+            let field = crate::strings::field_label(kind, path);
+            crate::strings::format(crate::key!("step-set-field"), &[&field])
         } else if let Some(words) = crate::strings::lookup(&row.label) {
             // A step the window named by what the person did (`ToolHost::step`): its menu entry, without its ellipsis.
             words.trim_end_matches('…').to_owned()
@@ -268,6 +276,15 @@ mod tests {
             rev,
             pages: Vec::new(),
         }
+    }
+
+    /// A step that set a field is named by the field's label, so its Undo says what it set ("Undone: Set Cycles per
+    /// minute on 201"), not the command's "Set property".
+    #[test]
+    fn a_step_that_set_a_field_is_named_by_the_field() {
+        let mut set = row(0, 2);
+        set.label = format!("{}device/duty.cycles", ew_api::window::FIELD_STEP);
+        assert_eq!(HistoryPane::label_words(&set), "Set Cycles per minute");
     }
 
     /// One row reads "1 step", two "2 steps"; no view, no header.

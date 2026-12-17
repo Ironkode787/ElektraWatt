@@ -11,14 +11,14 @@
 //! `script <base name>` for a replayed command log, `external change`, `import`, else `Origin::label`. The shell's own
 //! annotations (`quick fix <rule>`) are view state and stay in the shell.
 
-use ew_commands::{History, HistoryEntry, Origin};
+use ew_commands::{Command, History, HistoryEntry, Origin};
 use ew_derive::{PageOrder, PageRef, Q};
 use ew_ids::Id;
 use ew_model::Model;
 use ew_schema::Page;
 
 use crate::Session;
-use crate::commands::{ApplyLayout, SetProjectSettings};
+use crate::commands::{ApplyLayout, SetFields, SetProjectSettings};
 
 /// The label of a `layout.apply` step that moves symbols: Arrange and route's (docs/design/06a-drafting.md §7.3). One
 /// that moves none keeps its command's, Route's.
@@ -33,6 +33,10 @@ pub const SETTINGS_STEP: &str = "project.settings.set.";
 /// (`project.settings.set.drawing.wire_numbers`).
 pub const DRAWING_STEP: &str = "project.settings.set.drawing.";
 
+/// The label of a `fields.set` step: this prefix, the kind and the field's path (`fields.set.device/duty.cycles`), so
+/// that its Undo names the field it set.
+pub const FIELD_STEP: &str = "fields.set.";
+
 /// One entry of the history.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct HistoryRow {
@@ -40,7 +44,7 @@ pub struct HistoryRow {
     pub index: usize,
     /// The label: the command's, or [`ARRANGE_STEP`] for a `layout.apply` that moves symbols, or for a
     /// `project.settings.set` [`DRAWING_STEP`] and the setting of one drawing setting, else [`SETTINGS_STEP`] and the
-    /// member.
+    /// member, or for a `fields.set` [`FIELD_STEP`], the kind and the path.
     pub label: String,
     /// The origin as the panel prints it.
     pub origin: String,
@@ -108,6 +112,13 @@ fn label_of(e: &HistoryEntry) -> String {
     }
     if let Ok(Some(set)) = command.parse::<SetProjectSettings>() {
         return settings_step(&set);
+    }
+    // A step the window named by the menu entry the person used keeps that name (`Session::label_last_step`).
+    if e.label() == SetFields::NAME
+        && let Ok(Some(set)) = command.parse::<SetFields>()
+        && let Ok(serde_json::Value::String(kind)) = serde_json::to_value(set.kind)
+    {
+        return format!("{FIELD_STEP}{kind}/{}", set.path);
     }
     e.label().to_owned()
 }

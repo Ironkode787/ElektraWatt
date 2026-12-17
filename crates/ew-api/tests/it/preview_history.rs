@@ -230,9 +230,9 @@ fn history_view_lists_rows_origins_and_pages() {
         [
             "page.create",
             "page.create",
-            "fields.set",
-            "fields.set",
-            "fields.set",
+            "fields.set.page/title",
+            "fields.set.page/title",
+            "fields.set.page/title",
             "page.delete"
         ]
     );

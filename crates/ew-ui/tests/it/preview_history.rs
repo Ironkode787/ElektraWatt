@@ -179,7 +179,7 @@ fn the_history_panel_lists_the_steps_with_undo_to_here_and_show_changes() {
 
 /// The History header starts `space.4` inside the pane, as the Messages header does.
 /// With one step the History dock is as high as its one row needs, at 1920 × 1080 and at 2560 × 1440,
-/// and the row reads in words: the command's title and its origin, not `fields.set` and `script ui-script`.
+/// and the row reads in words: the field it set and its origin, not `fields.set` and `script ui-script`.
 #[test]
 fn a_short_history_is_a_short_dock_in_words_with_its_header_inset() {
     let tmp = Tmp::new();
@@ -212,7 +212,9 @@ fn a_short_history_is_a_short_dock_in_words_with_its_header_inset() {
             .rect();
         let row = h
             .get_all_by_role(egui::Role::Group)
-            .find(|n| n.accesskit_node().label().as_deref() == Some("1  Set property  (from ui-script)  101"))
+            .find(|n| {
+                n.accesskit_node().label().as_deref() == Some("1  Set Function text  (from ui-script)  101")
+            })
             .unwrap_or_else(|| {
                 let names: Vec<String> = h
                     .get_all_by_role(egui::Role::Group)
