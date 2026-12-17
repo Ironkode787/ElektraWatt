@@ -714,7 +714,10 @@ fn the_window_shows_a_cylinder_s_sensors_and_sets_their_part() {
     let keys: Vec<&str> = t.columns.iter().map(|c| c.key.as_str()).collect();
     assert_eq!(keys.last(), Some(&"page"), "{keys:?}");
     assert_eq!(keys[keys.len() - 2], "sensor_part", "{keys:?}");
-    assert!(!keys.contains(&"tubes"), "the printed list keeps the tubes: {keys:?}");
+    assert!(
+        !keys.contains(&"tubes"),
+        "the printed list keeps the tubes: {keys:?}"
+    );
     assert_eq!(table_cell(&s, m1, "retracted"), b1_tag);
     assert_eq!(table_cell(&s, m1, "retracted_input"), "not connected");
     assert_eq!(table_cell(&s, m1, "sensor_part"), "OWN-CYS-1");

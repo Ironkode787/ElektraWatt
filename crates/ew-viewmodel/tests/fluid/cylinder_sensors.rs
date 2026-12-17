@@ -198,7 +198,11 @@ fn sensors_are_plugged_drawn_one_after_another_and_plugged_in_instead() {
     // Both drawn: the plugged one is unplugged first, then the electrical page comes and the first is on the pointer.
     done(&mut s, "fluid.draw_sensor", json!({ "sensors": [b1, b2] }));
     assert_ne!(s.current_folio(), Some("201"), "an electrical page");
-    assert!(toast(&s).starts_with("Unplugged "), "the unplug's toast stays: {}", toast(&s));
+    assert!(
+        toast(&s).starts_with("Unplugged "),
+        "the unplug's toast stays: {}",
+        toast(&s)
+    );
     assert!(
         hud(&s).prompt.starts_with("sensor 1 of 2 · "),
         "{}",
@@ -282,7 +286,9 @@ fn a_cylinder_turned_by_its_tag_leaves_its_marks_to_their_derived_places() {
     let marks = |s: &ShellModel| -> Vec<((i64, i64), u8)> {
         let t = tables(s);
         let mut out: Vec<_> = (t.reps.iter())
-            .filter(|r| r.device.is_some_and(|d| d.to_string() != m1) && r.symbol_key.contains("cylinder-sensor"))
+            .filter(|r| {
+                r.device.is_some_and(|d| d.to_string() != m1) && r.symbol_key.contains("cylinder-sensor")
+            })
             .map(|r| (r.pos, r.orient))
             .collect();
         out.sort_unstable();
