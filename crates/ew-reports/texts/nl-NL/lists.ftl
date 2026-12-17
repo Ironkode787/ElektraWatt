@@ -691,6 +691,7 @@ air-leakage = Lektoeslag { $p0 } %
 air-cylinder-double = { $p0 } mm, dubbelwerkend
 air-cylinder-single = { $p0 } mm, enkelwerkend
 air-note-no-medium = geen medium bereikt zijn poorten
+air-note-no-pressure = zijn medium is geen perslucht boven 0 bar
 air-note-no-part = niet geteld: geen artikel
 air-note-not-sized = niet geteld: geen { $p0 } in { $p1 }
 air-note-no-cycles = niet geteld: geen cycli per minuut

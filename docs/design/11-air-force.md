@@ -59,7 +59,8 @@ demand at the stated cycle rates; times, peaks and pressure drops are left out, 
    without an inner diameter, counts nothing and marks the figure "≈" as well (EW-FL-016 and EW-FL-007 name it).
 8. **Air per minute** = air per cycle × cycles per minute. An actuator without cycles has its air per cycle and "—"
    per minute, and it is listed, not counted, in its supply.
-9. **A supply** is a pneumatic project medium (discipline `pneumatic`) with its zone. Its **consumers** are the
+9. **A supply** is a pneumatic project medium (discipline `pneumatic`) with a pressure above 0 and its zone; a
+   medium below or at 0 (a vacuum's -0.9 bar) is none: it has no row, no leakage row and no units. Its **consumers** are the
    sized actuators whose port A (else B) carries a pressure rooted in it (rule 2); its **demand** is the sum of their
    air per minute; its **total** is the demand and the **leakage allowance** (rule 14), a share of the demand. An
    actuator that two media reach counts in the medium of its port A. The Medium table's **Consumption** is the total.
@@ -74,7 +75,9 @@ demand at the stated cycle rates; times, peaks and pressure drops are left out, 
     without `qn` reads "—" with Edit part…; nothing reports it, since a plant's own supply has no figure to give.
 11. **Not counted**, each listed in its supply with why: not sized ("no piston diameter and stroke in
     EW-GEN-GRP-1"), no part, no cycles per minute; an actuator that no pressure reaches stands in the last group,
-    **No medium** ("Geen medium": "no medium reaches its ports"), which EW-FL-010 reports at its valve.
+    **No medium** ("Geen medium": "no medium reaches its ports"), which EW-FL-010 reports at its valve; where a medium
+    reaches it that gives no pressure (rule 2: a vacuum, another discipline, 0 bar or less) its Note says so, "its
+    medium is no compressed air above 0 bar" ("zijn medium is geen perslucht boven 0 bar").
 12. **The flow a speed needs**, for an actuator with a speed v: the larger of A·v·(p_A + p_atm)/p_atm advancing and,
     double-acting, (A − a)·v·(p_B + p_atm)/p_atm retracting, in Nl/min. Beside it stands the **valve flow**: the
     `qn` of the driving valve at its working ports 2 and 4, the smaller where they differ, read where
@@ -140,7 +143,8 @@ demand at the stated cycle rates; times, peaks and pressure drops are left out, 
   needed** while a speed is typed ("167 Nl/min · valve 400 l/min"). For a not-sized actuator the derived rows give way
   to one line, "EW-GEN-GRP-1 gives no piston diameter and stroke: no force or air · Edit part…" (every size it lacks, a
   double-acting part's rod diameter included); for one that no medium reaches, "No medium reaches -201M1's ports: give
-  the air supply its medium (its Properties, Medium)". With several actuators selected the typed rows take one value for
+  the air supply its medium (its Properties, Medium)", for one whose medium gives none, "-201M1's medium is no
+  compressed air above 0 bar: no force or air". With several actuators selected the typed rows take one value for
   all, as Function text does.
 - **Air consumption** ("Luchtverbruik", `NavKind::Air`, word `air`) is a tab of the bottom dock after the Medium
   table and before the Actuator table, in the Fluid workspace, and an entry of Fluid ▸ Lists after Actuator table,

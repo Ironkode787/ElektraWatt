@@ -401,6 +401,26 @@ fn single_acting_not_sized_and_no_medium_actuators() {
     assert_eq!(rows.no_medium, [id(M5)]);
 }
 
+/// Doc 11 §5.7 rules 2, 9 and 11: a pneumatic medium of -0.9 bar (the usual Vacuum) gives no working pressure, so it is
+/// no supply, with no row, leakage or unit, and the cylinder it reaches stands under No medium saying that its medium
+/// gives no pressure, not that none reaches it.
+#[test]
+fn a_medium_without_pressure_is_no_supply_and_its_cylinder_says_so() {
+    let mut fx = base();
+    supply(&mut fx);
+    fx.record(AIR)["p_nom"] = json!("-0.9");
+    dev(&mut fx, Q1, "Q", 1, VALVE, Some(VALVE_PART));
+    dev(&mut fx, M1, "M", 1, CYL, Some(CYL_32));
+    fx.record(M1)["duty"] = json!({"cycles": "12"});
+    drive(&mut fx, Q1, M1, 0xb10, Some(1000));
+    let m = fx.build();
+    let q = Q::new(&m);
+    let rows = q.get::<AirRows>(());
+    assert!(rows.supplies.is_empty(), "{:?}", rows.supplies);
+    assert_eq!(rows.actuators[&id(M1)].not_counted, Some(NotCounted::NoPressure));
+    assert_eq!(rows.no_medium, [id(M1)]);
+}
+
 /// Doc 11 §5.3 and §5.7 rule 2: behind a regulator set to 4 bar after a 6 bar supply the force is at 4 bar; one set to
 /// 8 bar passes the supply's 6.
 #[test]

@@ -124,6 +124,7 @@ fn part_number(q: &Q, part: Option<Id<Part>>) -> String {
 pub fn not_counted_text(q: &Q, a: &ActuatorAir) -> Option<Text> {
     Some(match a.not_counted.as_ref()? {
         NotCounted::NoMedium => text!("air-note-no-medium"),
+        NotCounted::NoPressure => text!("air-note-no-pressure"),
         NotCounted::NoPart => text!("air-note-no-part"),
         NotCounted::NotSized(fields) => text!(
             "air-note-not-sized",

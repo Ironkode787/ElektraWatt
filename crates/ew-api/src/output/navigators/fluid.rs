@@ -436,6 +436,7 @@ fn air_marks(
             }
         }
         (Some(ew_derive::NotCounted::NoMedium), _) => badges.push("no_medium".to_owned()),
+        (Some(ew_derive::NotCounted::NoPressure), _) => badges.push("no_pressure".to_owned()),
         (Some(ew_derive::NotCounted::NoCycles), _) => badges.push("no_cycles".to_owned()),
         _ => {}
     }
@@ -443,8 +444,9 @@ fn air_marks(
 }
 
 /// Why a derived cell of an actuator's row reads "—", by its row's badge ([`air_marks`]): the tooltip of the cell.
-pub const AIR_WHY: [(&str, &str); 4] = [
+pub const AIR_WHY: [(&str, &str); 5] = [
     ("no_medium", key!("table-reason-air-no-medium")),
+    ("no_pressure", key!("table-reason-air-no-pressure")),
     ("choose_part", key!("table-reason-air-no-part")),
     ("edit_part", key!("table-reason-air-not-sized")),
     ("no_cycles", key!("table-reason-air-no-cycles")),

@@ -539,6 +539,7 @@ pub(super) fn duty_rows(q: &Q, device: Id<Device>) -> Vec<Built> {
     };
     let why = match &a.not_counted {
         Some(NotCounted::NoMedium) => Some((text!("air-why-no-medium", tag), None)),
+        Some(NotCounted::NoPressure) => Some((text!("air-why-no-pressure", tag), None)),
         Some(NotCounted::NoPart) => Some((
             text!("air-why-no-part", tag),
             Some(super::RowLink {

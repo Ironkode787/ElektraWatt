@@ -700,6 +700,7 @@ air-leakage = Leakage { $p0 } %
 air-cylinder-double = { $p0 } mm, double-acting
 air-cylinder-single = { $p0 } mm, single-acting
 air-note-no-medium = no medium reaches its ports
+air-note-no-pressure = its medium is no compressed air above 0 bar
 air-note-no-part = not counted: no part
 air-note-not-sized = not counted: no { $p0 } in { $p1 }
 air-note-no-cycles = not counted: no cycles per minute

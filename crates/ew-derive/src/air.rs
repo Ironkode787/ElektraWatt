@@ -140,8 +140,11 @@ pub struct PortPressure {
 /// Why an actuator is listed and not counted (rule 11), in the order they are asked.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum NotCounted {
-    /// No pressure reaches its ports: it stands under No medium.
+    /// No medium reaches its ports: it stands under No medium.
     NoMedium,
+    /// The medium that reaches its ports gives no working pressure (rule 2: a vacuum, a medium of another discipline, a
+    /// pressure of 0 or less): it stands under No medium.
+    NoPressure,
     /// It has no part.
     NoPart,
     /// Its part does not give every size it needs: the fields it lacks by path, in the order Edit part… opens them
@@ -585,8 +588,18 @@ impl Query for AirRows {
                 })
                 .collect();
             let medium = a.or(b).map(|p| p.medium);
+            // Without a pressure: whether a medium reaches a working port at all, else it gives none (rule 2).
+            let reached = || {
+                w.ports.iter().flatten().any(|(at, _)| {
+                    node_net(q, *at).is_some_and(|n| zones.keys(n).any(|(k, _)| !k.is_exhaust()))
+                })
+            };
             let not_counted = if medium.is_none() {
-                Some(NotCounted::NoMedium)
+                Some(if reached() {
+                    NotCounted::NoPressure
+                } else {
+                    NotCounted::NoMedium
+                })
             } else if w.part.is_none() {
                 Some(NotCounted::NoPart)
             } else if !sized {
@@ -662,7 +675,8 @@ impl Query for AirRows {
         let mut supplies: Vec<Supply> = Vec::new();
         for row in q.get::<MediumRows>(()).iter() {
             let m = row.medium;
-            if !pneumatic(m) {
+            // A supply gives a working pressure (rules 2 and 9): a vacuum's -0.9 bar or a pressure of 0 is none.
+            if !pneumatic(m) || mediums.get(m).is_none_or(|x| x.p_nom.0 <= 0) {
                 continue;
             }
             let mut members: Vec<Id<Device>> = actuators
