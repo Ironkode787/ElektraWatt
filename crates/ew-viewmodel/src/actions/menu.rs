@@ -31,11 +31,14 @@ use crate::tools::{Ghost, GraphicShape};
 /// `plc.module_*`): each
 /// with its short label for the view's own bar (`bar-plc-module-…`, else its registry label) and as a menu entry.
 /// A command that takes a part (Replace) is a submenu of the parts that fit, one that takes a folio (Draw on a page)
-/// of the schematic pages. The view's bar and a right click on a card show them.
+/// of the schematic pages. The view's bar and a right click on a card show them. While a range of a valve terminal's
+/// positions is marked the module's commands are greyed with "Choose one position" and the range's commands follow
+/// (Fill, Blanking plate, Empty, State: doc 10 §3.7); one position is filled from the catalogue and its cells.
 pub fn station_tools(model: &Whole) -> Vec<(String, MenuEntry)> {
     // On a valve terminal's position the entries speak of the valve (`valve-plc-module-…`).
     let on_valve = on_valve_position(model);
-    ACTIONS
+    let range = marked_range(model);
+    let mut tools: Vec<(String, MenuEntry)> = ACTIONS
         .iter()
         // The view's own controls; a module's settings (Safety data…) are its row's menu.
         .filter(|a| a.hidden && a.id.starts_with("plc.module_"))
@@ -57,6 +60,10 @@ pub fn station_tools(model: &Whole) -> Vec<(String, MenuEntry)> {
             if choices.is_some() {
                 item.label = item.label.trim_end_matches('…').to_owned();
             }
+            if range {
+                item.enabled = false;
+                item.reason = Some(strings::text(key!("rack-choose-one")).to_owned());
+            }
             let entry = match choices {
                 Some(submenu) if item.enabled => MenuEntry::Submenu {
                     submenu,
@@ -67,7 +74,121 @@ pub fn station_tools(model: &Whole) -> Vec<(String, MenuEntry)> {
             };
             (short, entry)
         })
-        .collect()
+        .collect();
+    if on_valve
+        && range
+        && let Some(meta) = find("plc.rack_positions")
+    {
+        let op = |label: Key<'static>, op: &str| {
+            let mut item = item_of(meta, model);
+            label_item(&mut item, label, json!({ "op": op }));
+            MenuEntry::Item(item)
+        };
+        let list = |submenu: Submenu| {
+            let item = item_of(meta, model);
+            let label = strings::text(submenu.label_key()).to_owned();
+            if item.enabled {
+                MenuEntry::Submenu {
+                    submenu,
+                    label,
+                    items: submenu_items(submenu, &[meta], model),
+                }
+            } else {
+                MenuEntry::Item(ActionItem { label, ..item })
+            }
+        };
+        for entry in [
+            list(Submenu::PositionFill),
+            op(key!("rack-blank-plate"), "blank"),
+            op(key!("rack-empty-range"), "empty"),
+            list(Submenu::PositionState),
+        ] {
+            let short = match &entry {
+                MenuEntry::Item(item) => item.label.clone(),
+                MenuEntry::Submenu { label, .. } => label.clone(),
+                _ => String::new(),
+            };
+            tools.push((short, entry));
+        }
+    }
+    tools
+}
+
+/// The right click's menu in a station's view: [`station_tools`], and on a valve terminal's position Paste of part
+/// numbers, on a range Fill down before it (doc 10 §3.7), which the view's keys give too (Ctrl+V, Ctrl+D).
+pub fn station_menu(model: &Whole) -> Vec<MenuEntry> {
+    let mut entries: Vec<MenuEntry> = station_tools(model).into_iter().map(|(_, e)| e).collect();
+    if !on_valve_position(model) {
+        return entries;
+    }
+    if marked_range(model)
+        && let Some(meta) = find("plc.rack_positions")
+    {
+        let mut item = item_of(meta, model);
+        label_item(&mut item, key!("rack-fill-down"), json!({ "op": "fill_down" }));
+        entries.push(MenuEntry::Item(item));
+    }
+    // Paste asks the window for the system clipboard, whose text comes back as Ctrl+V's.
+    if let Some(meta) = find("edit.paste_clip") {
+        let mut item = item_of(meta, model);
+        label_item(&mut item, key!("rack-paste"), Value::Null);
+        entries.push(MenuEntry::Item(item));
+    }
+    entries
+}
+
+/// Whether a station's view marks a range of positions, more than its cursor's.
+fn marked_range(model: &Whole) -> bool {
+    model
+        .lens::<plc::State>()
+        .station_tab()
+        .is_some_and(|t| t.to.is_some() && t.to != t.cursor)
+}
+
+/// `item` under the words of `label` with `params`, its shortcut kept.
+fn label_item(item: &mut ActionItem, label: Key<'static>, params: Value) {
+    item.label = strings::text(label).to_owned();
+    if !params.is_null() {
+        item.params = params;
+    }
+}
+
+/// Fill's list on a valve terminal's positions: a blanking plate, then the valve parts of the view's catalogue that fit
+/// where the cursor stands.
+fn position_fill_items(meta: &ActionMeta, model: &Whole) -> Vec<ActionItem> {
+    let shown = model.lens::<plc::State>().station_shown();
+    let parts = shown
+        .iter()
+        .flat_map(|s| &s.catalogue)
+        .filter(|p| p.unfit.is_none())
+        .map(|p| (p.words(), json!({ "op": "fill", "part": p.copy.to_string() })));
+    let blank = (
+        strings::text(key!("rack-blank-plate")).to_owned(),
+        json!({ "op": "blank" }),
+    );
+    target_items(
+        meta,
+        model,
+        std::iter::once(blank).chain(parts).collect(),
+        key!("rack-no-part-fits"),
+    )
+}
+
+/// State's list on a valve terminal's positions: the four states of a valve.
+fn position_state_items(meta: &ActionMeta, model: &Whole) -> Vec<ActionItem> {
+    [
+        ("used", key!("rack-state-used")),
+        ("spare", key!("rack-state-spare")),
+        ("reserved", key!("rack-state-reserved")),
+        ("not_fitted", key!("rack-state-not-fitted")),
+    ]
+    .into_iter()
+    .map(|(word, label)| {
+        let mut item = item_of(meta, model);
+        label_item(&mut item, label, json!({ "op": "state", "state": word }));
+        item
+    })
+    .collect()
 }
 
 /// The shortcut text of an action as a menu shows it: its first binding, or an empty string.
@@ -373,6 +494,8 @@ fn submenu_items(submenu: Submenu, metas: &[&ActionMeta], model: &Whole) -> Vec<
         // The schematic pages by folio and title, then a new page; Move to page's read as moves ("To page 101 …") and
         // leave out the page the module is drawn on.
         Submenu::ModulePages => module_page_items(meta, model),
+        Submenu::PositionFill => position_fill_items(meta, model),
+        Submenu::PositionState => position_state_items(meta, model),
         Submenu::PlcAddressing => {
             let items = model.lens::<plc::State>().plc_addressing_items();
             if items.is_empty() {

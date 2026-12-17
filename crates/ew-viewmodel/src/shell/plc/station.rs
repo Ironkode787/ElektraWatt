@@ -25,6 +25,7 @@ use crate::strings;
 use crate::strings::Key;
 
 mod draw;
+mod positions;
 mod rack;
 
 /// A part the station view's catalogue offers: a row of the place catalogue ([`ew_api::output::CataloguePart`]) that
@@ -64,6 +65,21 @@ pub struct StationShown {
     pub plcs: Vec<(Uuid, String)>,
     /// See [`StationShown::plcs`].
     pub candidates: Vec<(Uuid, String)>,
+    /// A multipin terminal's plug (`Session::terminal_plug`): its header says it is wired by its plug, with Draw the
+    /// plug or Go to the plug; `None` for a station.
+    pub plug: Option<ew_api::output::TerminalPlug>,
+}
+
+/// The words of the entries that open the view of `device`: Positions… for a valve terminal, a multipin one too,
+/// else Rack… (doc 10 "the station's view").
+pub(crate) fn rack_label(session: Option<&ew_api::Session>, device: Uuid) -> Key<'static> {
+    let terminal =
+        session.is_some_and(|s| s.terminal_plug(device).is_some() || s.fluid_menu(device).terminal);
+    if terminal {
+        key!("action-plc-positions")
+    } else {
+        key!("action-plc-rack-editor")
+    }
 }
 
 /// What [`StationShown`] is made for: the revision, the language generation, the place catalogue's key, the view's
@@ -166,6 +182,15 @@ impl Area<State> {
         self.station_shown_of(self.station_tab()?)
     }
 
+    /// Whether the view on show is a made valve terminal's, a multipin one's too: its positions take a paste of part
+    /// numbers (doc 10 §3.7).
+    pub fn positions_shown(&self) -> bool {
+        self.station_tab().is_some_and(|t| t.draft.is_none())
+            && self
+                .station_shown()
+                .is_some_and(|s| s.rack.count.is_some() || s.rack.multipin)
+    }
+
     /// [`Self::station_shown`] for the station view of `tab`, which may stand in the group without the focus
     /// (side by side, it shows its lists too). The views of both groups are kept, so that neither is made every frame:
     /// a frame, a pointer move and the view's bar read it, and it is made again only when the project, the language,
@@ -200,6 +225,7 @@ impl Area<State> {
                 _ => Vec::new(),
             },
             todo: self.todo_of(tab, &rack),
+            plug: tab.station.and_then(|s| self.project_session()?.terminal_plug(s)),
             device,
             rack,
             plcs,
@@ -257,11 +283,17 @@ impl Area<State> {
     }
 
     /// The rack of a tab's station view: its station's (`rack_view`), or for a station not made yet the draft's
-    /// (`Session::draft_rack`).
+    /// (`Session::draft_rack`), with the count of positions typed in its header.
     pub fn rack_of(&self, tab: &StationTab) -> Option<ew_api::output::RackView> {
         self.count(|c| c.station_shown += 1);
         match (&tab.draft, tab.station) {
-            (Some(d), _) => Some(self.project_session()?.draft_rack(d.head, &d.modules)),
+            (Some(d), _) => {
+                let mut rack = self.project_session()?.draft_rack(d.head, &d.modules);
+                if let (Some(count), Some(n)) = (rack.count.as_mut(), d.positions) {
+                    count.count = n;
+                }
+                Some(rack)
+            }
             (None, Some(s)) => self.rack_view(s),
             (None, None) => None,
         }
@@ -283,6 +315,11 @@ impl Area<State> {
     pub fn is_valve_terminal(&self, device: Uuid) -> bool {
         self.project_session()
             .is_some_and(|s| s.fluid_menu(device).terminal)
+    }
+
+    /// [`rack_label`] of `device` in the project open.
+    pub fn rack_label(&self, device: Uuid) -> Key<'static> {
+        rack_label(self.project_session(), device)
     }
 
     /// The station a module was last given to: the station chooser's first button.
@@ -628,6 +665,31 @@ impl Area<State> {
                 pages,
             })
         };
+        // A multipin terminal is no station: its sides are its positions on a fluid page and its plug on an
+        // electrical page.
+        if let Some(plug) = session.terminal_plug(station) {
+            if session
+                .undrawn_fluid_terminals()
+                .iter()
+                .any(|(t, _)| *t == station)
+            {
+                out.push(step(
+                    strings::format(key!("rack-todo-fluid"), &[&name(&view.head)]),
+                    on_page("fluid", &[ew_api::PageType::Fluid], self.fluid_pages()),
+                ));
+            }
+            if plug.drawn.is_none() {
+                out.push(step(
+                    strings::format(key!("rack-todo-plug"), &[&plug.tag]),
+                    Some(TodoFix::Action {
+                        label: strings::text(key!("rack-draw-plug")).to_owned(),
+                        action: "fluid.draw_plug",
+                        params: json!({ "terminal": station.to_string() }),
+                    }),
+                ));
+            }
+            return out;
+        }
         let rows: Vec<&ew_api::output::RackRow> = std::iter::once(&view.head).chain(&view.rows).collect();
         let off: Vec<String> = session
             .off_electrical_pages(station)

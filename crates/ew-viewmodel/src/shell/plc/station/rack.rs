@@ -382,8 +382,12 @@ impl Area<State> {
         let Some(session) = frame.project.as_ref().map(|p| &p.session) else {
             return;
         };
+        // A multipin valve terminal, which is no station, has the view of its positions while it is one.
         let gone = |s: &StationTab| {
-            s.draft.is_none() && s.station.is_none_or(|id| session.plc_station_of(id) != Some(id))
+            s.draft.is_none()
+                && s.station.is_none_or(|id| {
+                    session.plc_station_of(id) != Some(id) && session.terminal_plug(id).is_none()
+                })
         };
         if let Some(a) = &mut frame.area {
             a.drop_stations(gone);
@@ -454,6 +458,7 @@ impl Area<State> {
                 config,
                 modules: Vec::new(),
                 tag: None,
+                positions: None,
             }),
             ..StationTab::default()
         });
@@ -560,7 +565,7 @@ impl Area<State> {
     }
 
     /// The places of the rack on show in the order the arrow keys walk them: the head, the slots, the positions.
-    fn rack_places(view: &ew_api::output::RackView) -> Vec<StationCursor> {
+    pub(super) fn rack_places(view: &ew_api::output::RackView) -> Vec<StationCursor> {
         std::iter::once(StationCursor::Head)
             .chain(view.rows.iter().map(|r| StationCursor::Slot {
                 rack: r.rack,
@@ -576,11 +581,14 @@ impl Area<State> {
     /// Puts the cursor of the view on show on `place` and selects the device there, as a click on a page selects a
     /// device: Properties shows it and the PLC tab's commands act on it. On a free place the station is selected,
     /// so Properties shows what the view is about.
-    fn rack_cursor(&mut self, place: Option<StationCursor>) {
+    pub(super) fn rack_cursor(&mut self, place: Option<StationCursor>) {
         let Some(tab) = self.station_tab_mut() else {
             return;
         };
         tab.cursor = place;
+        // A place chosen ends a range of positions, and closes a Part cell that was typed in.
+        tab.to = None;
+        tab.part_cell = None;
         // The keys are the rack's again, not the channel table's.
         tab.channel_cursor = None;
         // The view has the keys from here on: the arrows walk its places, Delete empties one.
@@ -603,9 +611,11 @@ impl Area<State> {
         }
     }
 
-    /// `plc.rack_select {head?, slot?, rack?, module?, position?, card?, step?}`: the cursor of the station view on
+    /// `plc.rack_select {head?, slot?, rack?, module?, position?, card?, step?, to?}`: the cursor of the station view on
     /// show: the station's head, a slot, a valve position of `module`, the place of device `card`, or `step` places
-    /// on from where it stands (the arrow keys).
+    /// on from where it stands (the arrow keys). With `to` on a valve terminal the position named, or `step` positions
+    /// on from the range's far end, becomes the far end of a range of positions from the cursor (Shift+click,
+    /// Shift+arrows, a drag; doc 10, "A range of positions"), whose valves are the window's selection.
     pub(crate) fn act_plc_rack_select(&mut self, p: &Map<String, Value>) -> Outcome {
         let Some(view) = self.shown_rack() else {
             return Outcome::refused(key!("reason-rack-closed"));
@@ -617,7 +627,13 @@ impl Area<State> {
         } else if let Some(step) = p.get("step").and_then(Value::as_i64) {
             let at = self
                 .station_tab()
-                .and_then(|t| t.cursor)
+                .and_then(|t| {
+                    if flag(p, "to") {
+                        t.to.or(t.cursor)
+                    } else {
+                        t.cursor
+                    }
+                })
                 .and_then(|c| places.iter().position(|x| *x == c));
             let last = places.len().saturating_sub(1);
             let to = match at {
@@ -659,6 +675,13 @@ impl Area<State> {
         if !places.contains(&place) {
             return failed(key!("error-bad-param"), &["slot"]);
         }
+        let from = self.station_tab().and_then(|t| t.cursor);
+        if flag(p, "to")
+            && matches!(place, StationCursor::Position { .. })
+            && matches!(from, Some(StationCursor::Position { .. }))
+        {
+            return self.extend_range(place);
+        }
         self.rack_cursor(Some(place));
         Outcome::Done
     }
@@ -687,7 +710,7 @@ impl Area<State> {
 
     /// Commits a change of the station on show: a refusal stays at `place` of its rack, a change clears it; a change
     /// that moved addresses says so under the rack (the rack's order is the truth for slots and addresses).
-    fn rack_commit(&mut self, place: Option<StationCursor>, cmd: &dyn DynCommand) -> Outcome {
+    pub(super) fn rack_commit(&mut self, place: Option<StationCursor>, cmd: &dyn DynCommand) -> Outcome {
         let addresses = |s: &Self| -> Vec<(Option<Uuid>, String)> {
             s.shown_rack()
                 .map(|v| v.rows.into_iter().map(|r| (r.module, r.addresses)).collect())
@@ -793,8 +816,10 @@ impl Area<State> {
                 }
             } else {
                 // With its head chosen the station takes modules: the cursor goes to its first free slot, and the
-                // catalogue lists the modules (on the head it lists the heads, to choose another).
+                // catalogue lists the modules (on the head it lists the heads, to choose another). Another head
+                // offers its own count of positions.
                 d.head = Some(part.copy);
+                d.positions = None;
                 StationCursor::Slot {
                     rack: 0,
                     slot: u32::try_from(d.modules.len() + 1).unwrap_or(u32::MAX),
@@ -1209,6 +1234,9 @@ impl Area<State> {
         });
         if let Some(c) = d.config {
             params["config_project"] = json!(c.to_string());
+        }
+        if let Some(n) = d.positions {
+            params["positions"] = json!(n);
         }
         // The tag typed in the form, frozen: the draft holds it only once it was read so (`rename_draft`).
         if let Some(tag) = &d.tag

@@ -164,7 +164,8 @@ fn a_module_is_replaced_removed_and_moved_from_the_bar_and_the_keys() {
 
 /// R3, a valve terminal: its view is the same screen, its positions places like slots. A valve of the catalogue goes
 /// onto the selected position and the position shows its part, as a card and as a row; a module of the catalogue is
-/// greyed there with the reason; Blanking plate closes a position; Delete empties one.
+/// greyed on a position with the reason, as its part takes its modules in slots; Blanking plate closes a position;
+/// Delete empties one.
 #[test]
 fn a_valve_terminals_positions_are_filled_like_slots() {
     let tmp = Tmp::new();
@@ -178,10 +179,13 @@ fn a_valve_terminals_positions_are_filled_like_slots() {
     let cells = |h: &Window| h.state().shell().rack_view(id).expect("the terminal").cells;
     assert_eq!(cells(&h).len(), 4, "four positions");
     assert!(cells(&h).iter().all(|c| c.at.holder.is_none()), "all empty");
-    // Its part takes no modules: no free slot stands between its head and its positions.
+    // Its part takes its modules (an input module) in slots: a free slot stands between its head and its positions.
     let rack = h.state().shell().rack_view(id).expect("the terminal");
-    assert!(rack.rows.is_empty(), "no slot: {:?}", rack.rows);
-    assert!(h.query_by_label("Free slot 2").is_none());
+    assert!(
+        rack.rows.iter().all(|r| r.module.is_none()) && !rack.rows.is_empty(),
+        "free slots: {:?}",
+        rack.rows
+    );
     click(&mut h, "Empty position 1");
     let shown = h.state().shell().station_shown().expect("the view");
     let card = shown
@@ -191,7 +195,7 @@ fn a_valve_terminals_positions_are_filled_like_slots() {
         .expect("the input card in the catalogue");
     assert_eq!(
         card.unfit.as_deref(),
-        Some("This station takes no modules: its part has no slots for them")
+        Some("A module goes into a slot, not onto a valve position")
     );
     take(&mut h, "EW-GEN-VLV-3");
     let first = cells(&h)[0].at.clone();

@@ -32,7 +32,8 @@ jump to a page from the view (a link, Go to page, Draw on a page…) shows the p
 station's tab in the strip, and `Esc` in the view goes back to the page (with a tag field or a channel cell open it
 leaves the field, and the view stays). On a valve terminal the entries that open it read **Positions…**
 ("Posities…") where they read Rack… elsewhere (its box's and its cells' menus, its panel rows), and its tab reads
-"-201K1 · positions" ("· posities"). A multipin terminal, which is no station, opens the same view: its header says
+"-201K1 · positions" ("· posities"). A multipin terminal, which is no station, opens the same view (Positions… among
+its box's plug entries, beside Draw the plug): its header says
 "Multipin, wired by its plug" ("Multipin, bedraad via zijn stekker") with Draw the plug or Go to the plug where a
 station names its PLC; it has no slots and no channels list, its To do names the fluid page and the electrical page
 (for its plug) that none draws it on yet, and its catalogue lists the valves for a terminal. One tab per station; a
@@ -83,8 +84,9 @@ gone (deleted, its making undone) closes. The view shows, from `Session::rack_vi
   configuration project; a name another PLC has is refused). A valve terminal's line of facts under it holds
   **Positions** (a field for a part made in a range, "Positions [8] 4 to 24", else "4 positions";
   [11](11-valve-terminals.md) §3.2 rules 2 and 3) and **Order code 1** and **Order code 2** ([10](10-plc-behaviour.md)
-  §3.7), each typed in place as the tag is, an empty code reading "none" in the tertiary colour; the read-only
-  order codes of the facts go;
+  §3.7), each typed in place as the tag is, an empty code reading "none" in the tertiary colour; a terminal's
+  read-only order codes of the facts go, another station keeps them as they are. New station… whose head is made in
+  a range has the Positions field too, which Create writes;
 - **the catalogue** at the right: the place catalogue's parts (`CataloguePart::plc`, the device browser's list and
   its filter matching) that fit the station, by group (`PlcGroup`), the parts that do not fit where the cursor stands
   greyed with the reason; New part… at its foot. For a station without its head New part… starts as the head (a
@@ -127,13 +129,16 @@ of a draft with something chosen asks. Each double click fills the next slot.
 
 **A range of positions.** On a valve terminal Shift+click, Shift+arrow keys or a drag across rows or cards extends the
 cursor from a position to a range of positions (`plc.rack_select {position, to}`), marked on the rows and the cards,
-its valves the window's selection. The view's bar then offers **Fill…**, **Blanking plate**, **Empty** and **State**
-(a list), its other entries greyed with "Choose one position" ("Kies één positie"), and the right click the same with
-Fill down and Paste; each is a call of [10](10-plc-behaviour.md) §3.7, previewed. The table's keys are the data
-grid's (doc 16a §6.21): F2 or typing opens the Part or State cell under the cursor, Tab goes to the next cell, Enter
-commits and goes down, Ctrl+D fills down, Ctrl+V pastes, Delete empties the range (previewed). The cards above stay
-the rack's picture and the catalogue's drop targets, and scroll sideways when the positions are more than the pane
-holds.
+its valves the window's selection. The view's bar then offers **Fill** and **State**, each a list that opens beside
+its entry (its arrow says so, no ellipsis), **Blanking plate** and **Empty**, its other entries greyed with "Choose
+one position" ("Kies één positie"), and the right click on a marked row or card (which keeps the range) the same with
+Fill down and Paste; each is a call of [10](10-plc-behaviour.md) §3.7, previewed. One position is filled as before,
+from the catalogue, its Blanking plate button and its cells, and its right click offers Paste. The table's keys are
+the data grid's (doc 16a §6.21): F2 or a click opens the Part cell of the cursor's row, Enter takes it and goes down,
+Tab takes it, Escape leaves it; typing does not open it, as typing does not open a channel's cell, since the letters
+stay the page's keys; the State cell of the cursor's row is its list, opened by a click. Ctrl+D fills down, Ctrl+V
+pastes, Delete empties the range (previewed). The cards above stay the rack's picture and the catalogue's drop
+targets, and scroll sideways when the positions are more than the pane holds.
 
 **Adding a module.** A part put into a slot of the station's view is `plc.add_module {station, part, rack?, slot?, copies?}` (a child of the station at the position after its last child, with the station's letter and the child tag scheme, an authored `rack.slot` or positional; a library part embedded in the same step); a module's slot is `fields.set plc_module.slot`. EW-PLC-011's prevent half refuses a slot another module holds (a positional module's number is a slot of rack 0), a slot outside the part's `allowed_slots` and a station beyond its limits.
 

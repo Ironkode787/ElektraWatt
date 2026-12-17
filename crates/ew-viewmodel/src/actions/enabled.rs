@@ -719,7 +719,11 @@ pub(super) fn device_page(m: &Whole) -> Result<(), Text> {
 
 /// A drawn page of a writable project for Paste (window check, item 3), of a kind that takes a paste: a kind that takes
 /// none names itself in the reason (a generated report has no canvas at all, and says so rather than the general one).
+/// A valve terminal's view takes a paste of part numbers (doc 10 §3.7), which refuses one off its positions in words.
 pub(super) fn paste_page(m: &Whole) -> Result<(), Text> {
+    if m.positions_shown() {
+        return writable(m);
+    }
     has_pages(m)?;
     writable(m)?;
     if let Some(reason) = m.paste_page_refusal() {

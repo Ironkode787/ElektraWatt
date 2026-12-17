@@ -449,7 +449,7 @@ The valve terminal is **one device tree in three disciplines** (ARCH §4.3, REF-
   built by hand or in the rack/slot editor at 1.0. Configurator decoders that expand an order code into children are
   1.x plugins (IDEA-026). Slot-occupancy validation (EW-FL-003, D-40) is in [11](11-fluid-power.md).
   The station view's header holds **Order code 1** and **Order code 2** ("Bestelcode 1", "Bestelcode 2"), the codes of
-  the terminal's first two order codes, each typed in place as the tag is (one `fields.set` of `assembly.configs`): a
+  the terminal's first two order codes, each typed in place as the tag is (one `fields.set` of `assembly`): a
   code typed where none is makes the order code (`{label: "Order code n", order_code}`, the `Assembly` aspect made
   with the first), a changed one is written in place, and an emptied one removes its order code where it names no
   part, else is refused: "Order code 1 orders EW-FES-1 in the parts list: remove it in Properties' Order codes." /
@@ -478,15 +478,15 @@ The valve terminal is **one device tree in three disciplines** (ARCH §4.3, REF-
   replaces its functions' definitions, and a coil the new part lacks unbinds its channel, listed); and a valve without
   a part sets the state of the valve there and leaves an empty or blanked position as it is, listed. It refuses whole
   a position outside the count ("-202K1 has 8 positions: there is no position 9." / "-202K1 heeft 8 posities:
-  positie 9 bestaat niet."), a part that is no valve for a terminal ("EW-GEN-K-1 is no valve for a terminal: such a
-  valve names its solenoids and has no PLC data." / "EW-GEN-K-1 is geen ventiel voor een ventieleiland: zo'n ventiel
+  positie 9 bestaat niet."), a part that is no valve for a terminal ("EW-GEN-K-1 is no valve for a valve terminal:
+  such a valve names its solenoids and has no PLC data." / "EW-GEN-K-1 is geen ventiel voor een ventieleiland: zo'n ventiel
   noemt zijn spoelen en heeft geen PLC-gegevens.") and a valve without a symbol for its cell, in the catalogue's
   words. On a range of positions the view offers, each one call previewed in the Preview tab with an item per position
   that changes ("Position 3: empty → -202K1-Q3 · EW-GEN-VLV-3 · 5/2 valve, solenoid and spring · 14 Q2.4"; a
   module's position names its module, "Position 2 of -202K1-A1: …"; a state other than Used ends the valve's words),
   Apply one undo step, its toast counting ("Filled positions 1 to 6 of -202K1 · Undo"):
-  1. **Fill…**: the valve browser of a cell (the valves for a terminal, Blanking plate first); the part chosen goes on
-     every position of the range;
+  1. **Fill**, a list beside its entry: the valve browser of a cell (the valves for a terminal, Blanking plate
+     first); the part chosen goes on every position of the range;
   2. **Blanking plate** and **Empty**: every position of the range, Empty listing the tubes and bindings each removed
      valve takes;
   3. **State** ▸ Used, Spare, Reserved, Not fitted ("Status" ▸ In gebruik, Reserve, Gereserveerd, Niet geplaatst):
@@ -503,7 +503,7 @@ The valve terminal is **one device tree in three disciplines** (ARCH §4.3, REF-
      terminal's own positions, then each module's by its manifold position); one line pasted onto a range goes to
      every position of it.
   2. An empty line leaves its position as it is. "Blanking plate" or "Blindplaat" (either language, any case) is a
-     blanking plate, as a plate part's number is.
+     blanking plate, as a plate part's number is (a part a blanking plate of the project carries).
   3. A line is matched exactly, case and the spaces around it ignored, with the part numbers, then the order numbers,
      of the project's parts, then of the parts the device browser lists; a library part is embedded in the same step.
   4. Nothing is guessed. A line that matches no part, matches two, names a part that is no valve for a terminal or
@@ -518,7 +518,7 @@ The valve terminal is **one device tree in three disciplines** (ARCH §4.3, REF-
      first position to fill." / "Plak artikelnummers op een ventielpositie: zet de cursor op de eerste positie die je
      vult."
 
-  *What a person sees.* He selects rows 1 to 6 of -202K1 (eight positions) and chooses Fill… with EW-GEN-VLV-3: the
+  *What a person sees.* He selects rows 1 to 6 of -202K1 (eight positions) and chooses Fill ▸ EW-GEN-VLV-3: the
   Preview tab lists six positions with their outputs, Apply, and the cells on page 202 fill. On another terminal he
   copies six part numbers from the maker's configurator, his own valve PV-52-12 and "Blanking plate" among them, puts
   the cursor on position 3 and presses Ctrl+V: the lines go to positions 3 to 8, and the preview marks the one he

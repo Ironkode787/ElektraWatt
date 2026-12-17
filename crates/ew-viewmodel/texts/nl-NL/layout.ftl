@@ -36,6 +36,50 @@ rack-blank = blindplaat
 rack-empty = leeg
 rack-position = Positie { $p0 }
 rack-order-code = { $p0 }: { $p1 }
+rack-fact-positions = Posities
+rack-fact-range = { $p0 } tot { $p1 }
+rack-fact-positions-fixed = { $p0 } posities
+rack-fact-order-code = Bestelcode { $p0 }
+rack-fact-none = geen
+rack-fact-field = { $p0 } van { $p1 }
+rack-fact-tip = Klik om het te wijzigen
+rack-count-range = { $p0 } heeft { $p1 } tot { $p2 } posities: typ een heel getal daartussen.
+rack-count-one-size = { $p0 } bestaat in één maat: zijn artikel geeft het { $p1 } posities.
+rack-multipin = Multipin, bedraad via zijn stekker
+rack-draw-plug = Teken de stekker
+rack-goto-plug = Ga naar de stekker
+rack-todo-plug = De stekker van { $p0 } staat nog op geen elektrische pagina.
+rack-drives = Stuurt
+rack-state = Status
+rack-state-used = In gebruik
+rack-state-spare = Reserve
+rack-state-reserved = Gereserveerd
+rack-state-not-fitted = Niet geplaatst
+rack-blank-plate = Blindplaat
+rack-pin-wired = { $p0 } pen { $p1 } ({ $p2 })
+rack-pin = { $p0 } pen { $p1 }
+rack-fill = Vullen
+rack-empty-range = Leegmaken
+rack-fill-down = Omlaag vullen
+rack-paste = Plakken
+rack-choose-one = Kies één positie
+rack-choose-position = Zet eerst de cursor op een positie.
+rack-range-no-valve = Het bereik bevat geen ventiel.
+rack-state-no-valve = Een lege positie of een blindplaat heeft geen status.
+rack-fill-down-nothing = Positie { $p0 } bevat geen artikel om omlaag te vullen.
+rack-paste-on-position = Plak artikelnummers op een positie: zet de cursor op de eerste positie die je vult.
+rack-paste-unknown = { $p0 } is geen artikel van het project of zijn bibliotheken.
+rack-paste-two = Twee artikelen hebben het nummer { $p0 }: kies er een in de lijst Artikel van de positie.
+rack-paste-not-valve = { $p0 } is geen ventiel voor een ventieleiland: zo'n ventiel noemt zijn spoelen en heeft geen PLC-gegevens.
+rack-paste-past-end = Regel { $p0 } zou op positie { $p1 } komen: { $p2 } heeft er { $p3 }. Verhoog eerst de posities in de kop.
+rack-paste-nothing = Het klembord bevat geen artikelnummer.
+rack-paste-lead = { $p0 ->
+        [one] 1 positie verandert
+       *[other] { $p0 } posities veranderen
+    }; { $p1 ->
+        [one] 1 regel blijft weg
+       *[other] { $p1 } regels blijven weg
+    }
 rack-bad-slot = “{ $p0 }” is geen slot: typ een getal, of rek en slot als 1.3
 rack-slot-taken = Slot { $p0 } is al bezet door { $p1 }: kies een vrij slot
 rack-slot-not-free = Slot { $p0 } is geen vrij slot van het station: kies een vrij slot
@@ -232,6 +276,7 @@ put-station-new-module = Een nieuwe module
 
 # A station's view: its rack as a tab beside the page tabs (doc 10 §6).
 station-tab-title = { $p0 } · rek
+station-tab-title-positions = { $p0 } · posities
 station-discard-title = Het nieuwe station sluiten?
 station-discard-text = Het station is nog niet gemaakt. Als u het tabblad sluit, gaan het gekozen kopartikel en de modules verloren.
 station-discard-close = Sluiten zonder te maken

@@ -109,7 +109,16 @@ impl Whole {
     /// Delete's `edit.delete` of the selection; for a cut (`cut`) its toast says what the cut took instead, without
     /// the sentences of the devices and terminals it leaves undrawn (its paste brings them back).
     pub(super) fn delete_selection(&mut self, cut: bool) -> Outcome {
-        // In a station's view Delete takes the card under the cursor out of its slot (a valve off its position).
+        // In a station's view Delete takes the card under the cursor out of its slot (a valve off its position); a
+        // range of a valve terminal's positions it empties, previewed.
+        if !cut
+            && self
+                .station_tab()
+                .is_some_and(|t| t.to.is_some() && t.to != t.cursor)
+        {
+            let empty = Map::from_iter([("op".to_owned(), Value::String("empty".to_owned()))]);
+            return run_handler!(self, "plc.rack_positions", &empty);
+        }
         if self.station_tab().is_some() {
             let empty = Map::from_iter([("op".to_owned(), Value::String("empty".to_owned()))]);
             return run_handler!(self, "plc.rack_slot", &empty);

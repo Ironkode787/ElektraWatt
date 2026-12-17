@@ -154,6 +154,10 @@ impl Whole {
     pub(in crate::shell) fn place_needs_designation(&mut self) -> bool {
         self.lens_mut::<schematic::State>().place_needs_designation()
     }
+    /// schematic's `positions_card`.
+    pub fn positions_card(&self) -> Option<crate::tools::PositionsCard> {
+        self.lens::<schematic::State>().positions_card()
+    }
     /// schematic's `potential_offer`.
     pub fn potential_offer(&self) -> Option<(String, String)> {
         self.lens::<schematic::State>().potential_offer()

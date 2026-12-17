@@ -82,6 +82,12 @@ count-box-pins = { $p0 ->
        *[other] { $p0 } aansluitpunten
     }
 mltext-replace = De neutrale tekst vervangen
+count-positions = { $p0 ->
+        [one] { $p0 } positie
+       *[other] { $p0 } posities
+    }
+tool-positions = Posities
+tool-positions-field = Posities van het ventieleiland
 mltext-keep = Behouden
 category-from_end = Afwerking van
 category-place = Plaats
@@ -649,6 +655,8 @@ field-word-phases = Fasen
 field-word-pin-map = Pentoewijzing
 field-word-plc-module = PLC-module
 field-word-plc-station = PLC-station
+field-word-valve-terminal = Ventieleiland
+field-device-valve-terminal-positions = Posities
 field-word-points = Punten
 field-word-port-label = Poortlabel
 field-word-pos = Positie
@@ -868,7 +876,7 @@ field-help-potential-def-circuit-class = De stroomkringklasse van de potentiaal:
 field-help-potential-def-props = Draadeigenschappen voor elke draad op de potentiaal. Ze gaan voor de profielen en de standaardwaarden; de eigen overschrijving van een draad gaat ervoor.
 field-help-potential-def-at = Het punt waar de potentiaal gedefinieerd is: een aansluitpunt of een knooppunt.
 field-help-device-derived-tag = Het kenmerk van het apparaat zoals afgedrukt (-101K1). Berekend: de nummering maakt het uit de pagina, letter en teller van het apparaat, en wijzigt het als het apparaat verhuist. Vastzetten houdt het zoals het nu is, wat de nummering ook doet; een ander kenmerk hier typen zet dat vast.
-field-help-device-derived-valve-positions = Wat elke ventielplaats van het ventieleiland bevat: een ventiel, een blindplaat of niets. Een ventielplaats vult u waar ze getekend is, of in het rek van het station (Rek…).
+field-help-device-derived-valve-positions = Wat elke ventielplaats van het ventieleiland bevat: een ventiel, een blindplaat of niets. Een ventielplaats vult u waar ze getekend is, of in de weergave van het ventieleiland (Posities…).
 field-help-device-tag = Hoe het kenmerk van het apparaat gemaakt wordt: letter, teller, vastgezet kenmerk en nummeringsschema.
 field-help-device-tag-letter = De codeletter van het kenmerk (K voor een magneetschakelaar). Wijzigen nummert het apparaat opnieuw.
 field-help-device-tag-counter = Het nummer in het kenmerk van het apparaat, zoals 1 in -101K1. De nummering houdt het; leeg geeft ze het volgende vrije nummer. Een ander nummer hier geeft het apparaat een nieuw kenmerk, en de kruisverwijzingen volgen.
@@ -940,6 +948,8 @@ field-help-device-plc-station = De instellingen van het PLC-station: het configu
 field-help-device-plc-station-config-project = Het PLC-configuratieproject waartoe het station behoort.
 field-help-device-plc-station-order = De plaats van het station tussen de stations van het configuratieproject.
 field-help-device-plc-station-role = De rol van het station, zoals kopstation of decentraal station.
+field-help-device-valve-terminal = Wat het ventieleiland zelf van zijn posities zegt.
+field-help-device-valve-terminal-positions = Hoeveel posities het ventieleiland heeft, waar zijn artikel in een bereik gemaakt wordt; buiten het bereik geldt het aantal van zijn artikel. Het veld Posities in de kop van zijn weergave wijzigt het.
 field-help-device-assembly = De instellingen van het samenstel: wat de stuklijst ervan vermeldt.
 field-help-device-assembly-bom-basis = Of de stuklijst de bestelcodes van het samenstel vermeldt of de losse artikelen.
 field-help-word-configs = De bestelcodes van het samenstel, bestelcode 1 eerst. In de stuklijst van het samenstel drukt elke bestelcode met een artikel één regel af, in plaats van de artikelregels van de apparaten die ze dekt.

@@ -107,6 +107,30 @@ pub struct RackPosition {
     pub part_number: String,
     /// The folio of the page the valve is drawn on; `None` when it is drawn nowhere.
     pub page: Option<String>,
+    /// The valve in words, as the symbol that draws it is named ("5/2 valve, solenoid and spring"); empty for a
+    /// blanking plate, an empty position and a valve the project has no symbol for.
+    pub gives: String,
+    /// The outputs of the position by solenoid in one text ("14 Q2.0 / 12 Q2.1", `ew_derive::outputs_text`); empty on
+    /// a multipin terminal and where no output has an address.
+    pub outputs: String,
+    /// On a multipin terminal the plug pins of the position: each solenoid with its pin and the address of the output
+    /// wired to that pin, if any (`("14", "3", Some("Q0.3"))`).
+    pub pins: Vec<(String, String, Option<String>)>,
+    /// The actuator the valve drives (its tracked target) with its short tag; `None` for a plate, an empty position
+    /// and a valve that drives nothing traced.
+    pub drives: Option<(Uuid, String)>,
+    /// The valve's state as its State cell lists it (a state of a newer format reads Used); `None` for a blanking
+    /// plate and an empty position.
+    pub state: Option<crate::commands::ValveStateParam>,
+}
+
+/// A valve terminal's count of positions (doc 11 §3.2), as its station view's header shows it.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct RackCount {
+    /// Its count.
+    pub count: u16,
+    /// The range its part is made in (fewest, most); `None` for a part of one size.
+    pub range: Option<(u16, u16)>,
 }
 
 /// One valve position of a valve terminal in its station view: the terminal's own positions, then those of each of
@@ -180,6 +204,11 @@ pub struct RackView {
     /// Whether the station's part describes it for the PLC (a PLC section); a bus device given to a PLC whose part
     /// says nothing of its modules has an open rack.
     pub described: bool,
+    /// A valve terminal's count of positions; `None` for any other station.
+    pub count: Option<RackCount>,
+    /// Whether it is the view of a multipin valve terminal, which is no station: no PLC, no slots, no channels; its
+    /// positions are wired by its plug.
+    pub multipin: bool,
 }
 
 /// What a PLC section gives the PLC, as a rack row says it: its channels by kind (`8 DI`, `4 AO`), else its I/O ranges
@@ -574,8 +603,60 @@ fn free_row(slot: u32, positional: bool) -> RackRow {
     }
 }
 
-/// What holds a valve position, as a row says it.
-fn position_of(q: &Q, slot: &ValveSlot) -> RackPosition {
+/// The name of the symbol that draws valve `valve`, in the language the project's pages print: its valve function's
+/// first symbol, else the project's lowest-ID fluid symbol of that function's definition ("5/2 valve, solenoid and
+/// spring"); empty where the project holds none.
+fn valve_words(q: &Q, valve: Id<Device>) -> String {
+    let Some(f) = ew_derive::valve_functions(q, valve).first().copied() else {
+        return String::new();
+    };
+    let reps = q.table::<ew_schema::Representation>();
+    let symbols = q.table::<ew_schema::LibCopy<ew_schema::SymbolDef>>();
+    let drawn = q
+        .idx()
+        .reps_of_function(f)
+        .filter_map(|r| reps.get(r))
+        .min_by_key(|r| r.id)
+        .map(|r| r.symbol);
+    let def = q.functions().get(f).map(|f| f.def);
+    let symbol = drawn.or_else(|| {
+        symbols
+            .iter()
+            .filter(|(_, s)| {
+                s.item.rep_type == ew_schema::RepType::Fluid
+                    && Some(ew_ids::v5::lib_copy_id::<ew_schema::FnDef>(
+                        s.item.fndef.library.as_uuid(),
+                        s.item.fndef.item.as_uuid(),
+                    )) == def
+            })
+            .map(|(id, _)| id)
+            .min()
+    });
+    symbol
+        .and_then(|s| symbols.get(s))
+        .map(|c| ew_derive::printed_text(q, &c.item.name).to_owned())
+        .unwrap_or_default()
+}
+
+/// What holds position `position` of `module`, as a row says it: the valve with its part, its words, its outputs (or
+/// on a multipin terminal its plug pins), what it drives and its state; a blanking plate; or nothing.
+fn position_of(q: &Q, module: Id<Device>, position: u32, slot: &ValveSlot) -> RackPosition {
+    let pins: Vec<(String, String, Option<String>)> = ew_derive::plug_pins(q, module)
+        .into_iter()
+        .filter_map(|(pin, p)| match p {
+            ew_derive::PlugPin::Solenoid {
+                position: at,
+                solenoid,
+                valve,
+            } if at == position => {
+                let wired = valve
+                    .and_then(|v| ew_derive::wired_solenoid_channel(q, v, &solenoid))
+                    .and_then(|c| channel_address(q, c));
+                Some((solenoid, pin, wired))
+            }
+            _ => None,
+        })
+        .collect();
     let empty = RackPosition {
         holder: None,
         valve: None,
@@ -584,9 +665,14 @@ fn position_of(q: &Q, slot: &ValveSlot) -> RackPosition {
         part: String::new(),
         part_number: String::new(),
         page: None,
+        gives: String::new(),
+        outputs: ew_derive::outputs_text(&ew_derive::position_outputs(q, module, position)),
+        pins,
+        drives: None,
+        state: None,
     };
     match slot {
-        ValveSlot::Valve { device, .. } => {
+        ValveSlot::Valve { device, state } => {
             let part = q
                 .devices()
                 .get(*device)
@@ -598,6 +684,14 @@ fn position_of(q: &Q, slot: &ValveSlot) -> RackPosition {
                 part: part.map(|c| part_text(q, &c.item)).unwrap_or_default(),
                 part_number: part.map(|c| part_number(&c.item)).unwrap_or_default(),
                 page: drawn_folio(q, *device),
+                gives: valve_words(q, *device),
+                drives: ew_derive::tracked_target(q, *device).map(|d| (d.as_uuid(), tag(q, d))),
+                state: Some(match state {
+                    ew_schema::DeviceState::Spare => crate::commands::ValveStateParam::Spare,
+                    ew_schema::DeviceState::Reserved => crate::commands::ValveStateParam::Reserved,
+                    ew_schema::DeviceState::NotFitted => crate::commands::ValveStateParam::NotFitted,
+                    _ => crate::commands::ValveStateParam::Used,
+                }),
                 ..empty
             }
         }
@@ -610,25 +704,43 @@ fn position_of(q: &Q, slot: &ValveSlot) -> RackPosition {
     }
 }
 
+/// The printed address of channel `channel` ("Q0.3"); `None` without one.
+fn channel_address(q: &Q, channel: Id<ew_schema::Channel>) -> Option<String> {
+    let module = q.table::<ew_schema::Channel>().get(channel)?.module;
+    q.get::<ew_derive::ChannelAddresses>(module)
+        .iter()
+        .find(|e| e.channel == channel)
+        .and_then(|e| match &e.address {
+            ew_derive::ChannelAddr::At { text, .. } => Some(text.clone()),
+            _ => None,
+        })
+}
+
 impl Session {
-    /// The rack and slot editor's view of `station` (doc 10 §6); `None` for a record that is no station.
+    /// The rack and slot editor's view of `station` (doc 10 §6); `None` for a record that is no station. A multipin
+    /// valve terminal, which is no station, has the same view without a PLC, slots or findings (doc 10, the station's
+    /// view).
     pub fn rack_view(&self, station: Uuid) -> Option<RackView> {
         let q = self.query();
         let id: Id<Device> = Id::from_uuid(station);
         let device = q.devices().get(id)?;
-        let cfg = device.aspects.plc_station.as_ref()?.config_project;
+        let multipin = ew_derive::is_multipin_terminal(&q, id);
+        let cfg = match device.aspects.plc_station.as_ref() {
+            Some(s) => Some(s.config_project),
+            None if multipin => None,
+            None => return None,
+        };
         let mut rows: Vec<RackRow> = Vec::new();
-        for m in q.get::<ModuleOrder>(cfg).iter().filter(|m| m.station == id) {
+        let modules = cfg.map(|c| q.get::<ModuleOrder>(c));
+        for m in modules.iter().flat_map(|m| m.iter()).filter(|m| m.station == id) {
             let (rack, slot, positional) = match m.slot {
                 Slot::Rack { rack, slot, .. } => (rack, u32::from(slot), false),
                 Slot::Positional(n) => (0, n, true),
                 Slot::Unresolved => continue,
             };
-            let positions = q
-                .get::<ValveSlots>(m.module)
-                .slots
-                .iter()
-                .map(|s| position_of(&q, s))
+            let positions = (1u32..)
+                .zip(q.get::<ValveSlots>(m.module).slots.iter())
+                .map(|(p, s)| position_of(&q, m.module, p, s))
                 .collect();
             rows.push(RackRow {
                 rack,
@@ -651,7 +763,7 @@ impl Session {
             rows.iter().filter(|r| r.rack == 0).map(|r| r.slot).collect();
         let last = used.iter().max().copied().unwrap_or(0);
         let upto = match max_modules {
-            _ if !section.as_ref().is_none_or(|(_, plc)| takes_modules(plc)) => 0,
+            _ if multipin || !section.as_ref().is_none_or(|(_, plc)| takes_modules(plc)) => 0,
             Some(m) if racked => u32::from(m).max(last),
             _ => last + 1,
         };
@@ -667,14 +779,27 @@ impl Session {
             .map(|c| RackCell {
                 module: c.module.as_uuid(),
                 position: c.position,
-                at: position_of(&q, &c.slot),
+                at: position_of(&q, c.module, c.position, &c.slot),
             })
             .collect();
-        let plc = q
-            .table::<ew_schema::PlcConfigProject>()
-            .get(cfg)
+        let plc = cfg
+            .and_then(|c| q.table::<ew_schema::PlcConfigProject>().get(c))
             .map(|c| c.name.to_string())
             .unwrap_or_default();
+        // The part: the one that describes the station for the PLC, else (a multipin terminal) its own.
+        let part = section.as_ref().map(|(copy, _)| copy.item.clone()).or_else(|| {
+            multipin
+                .then(|| {
+                    q.parts()
+                        .get(device.own_part()?.part.copy)
+                        .map(|c| c.item.clone())
+                })
+                .flatten()
+        });
+        let count = ew_derive::valve_count(&q, id).map(|c| RackCount {
+            count: c.own,
+            range: c.range.map(|r| (r.min, r.max)),
+        });
         let order_codes = device
             .aspects
             .assembly
@@ -693,28 +818,25 @@ impl Session {
             .unwrap_or_default();
         Some(RackView {
             tag: tag(&q, id),
-            part: section
-                .as_ref()
-                .map(|(copy, _)| part_text(&q, &copy.item))
-                .unwrap_or_default(),
-            part_number: section
-                .as_ref()
-                .map(|(copy, _)| part_number(&copy.item))
-                .unwrap_or_default(),
-            part_description: section
-                .as_ref()
-                .map(|(copy, _)| description(&q, &copy.item))
-                .unwrap_or_default(),
+            part: part.as_ref().map(|p| part_text(&q, p)).unwrap_or_default(),
+            part_number: part.as_ref().map(part_number).unwrap_or_default(),
+            part_description: part.as_ref().map(|p| description(&q, p)).unwrap_or_default(),
             head: device_row(&q, id),
             plc,
-            plc_project: Some(cfg.as_uuid()),
+            plc_project: cfg.map(|c| c.as_uuid()),
             cells,
             max_modules,
             rows,
             racked,
             order_codes,
-            findings: crate::checks::rules::plc_wiring::SlotRules.run(&q, &Scope::Station(id)),
+            findings: if multipin {
+                Vec::new()
+            } else {
+                crate::checks::rules::plc_wiring::SlotRules.run(&q, &Scope::Station(id))
+            },
             described,
+            count,
+            multipin,
         })
     }
 
@@ -788,6 +910,16 @@ impl Session {
             order_codes: Vec::new(),
             findings: Vec::new(),
             described: head_part.is_some(),
+            // A head made in a range offers its part's count, which the header's field changes before Create.
+            count: head_part.as_ref().and_then(|p| {
+                let says = ew_derive::PartPositions::of(p);
+                let range = says.range?;
+                Some(RackCount {
+                    count: says.fluid.or(says.plc)?,
+                    range: Some((range.min, range.max)),
+                })
+            }),
+            multipin: false,
         }
     }
 
@@ -1418,18 +1550,30 @@ impl Session {
     /// The valve positions a part gives a device placed from it: its `fluid.positions`, else its `plc.positions.count`
     /// (the rule of `ew_derive::valve_positions` for one part); `None` for a part without, or one that is gone.
     pub fn part_positions(&self, part: Uuid) -> Option<u16> {
-        let id = Id::from_uuid(part);
-        let copy = self.query().parts().get(id).cloned().or_else(|| {
-            self.library_parts()
-                .into_iter()
-                .find(|c| c.id == id)
-                .map(std::sync::Arc::new)
-        })?;
+        let copy = self.any_part(part)?;
         let s = &copy.item.sections;
         s.fluid
             .as_ref()
             .and_then(|f| f.positions)
             .or_else(|| s.plc.as_ref()?.positions.as_ref().map(|p| p.count))
+    }
+
+    /// The range of positions a valve terminal's part is made in (fewest, most; doc 11 §3.2 rule 2), which placing it
+    /// asks a count in; `None` for a part of one size, or one that is gone.
+    pub fn part_range(&self, part: Uuid) -> Option<(u16, u16)> {
+        let range = ew_derive::PartPositions::of(&self.any_part(part)?.item).range?;
+        Some((range.min, range.max))
+    }
+
+    /// Part copy `part` of the project, else of the libraries.
+    fn any_part(&self, part: Uuid) -> Option<std::sync::Arc<ew_schema::LibCopy<Part>>> {
+        let id = Id::from_uuid(part);
+        self.query().parts().get(id).cloned().or_else(|| {
+            self.library_parts()
+                .into_iter()
+                .find(|c| c.id == id)
+                .map(std::sync::Arc::new)
+        })
     }
 
     /// The box of a valve terminal of `count` positions drawn as its positions on `page`, its top-left corner at the
@@ -1476,13 +1620,89 @@ impl Session {
         terminal_kind(&self.query(), Id::from_uuid(device))
     }
 
+    /// The `fields.set` that types order code `n` (1 or 2) of the valve terminal `station` in its view's header (doc 10
+    /// §3.7): a code typed where none is makes the order code (`{label: "Order code n", order_code}`, the `Assembly`
+    /// aspect made with the first), a changed one is written in place, and an emptied one removes its order code where
+    /// it names no part. `Ok(None)` where nothing changes. Refused in words: an emptied code that orders a part in the
+    /// parts list, and a text that cannot be an order code.
+    pub fn order_code_edit(
+        &self,
+        station: Uuid,
+        n: usize,
+        code: &str,
+    ) -> Result<Option<crate::commands::SetFields>, crate::Text> {
+        let q = self.query();
+        let id: Id<Device> = Id::from_uuid(station);
+        let Some(device) = q.devices().get(id) else {
+            return Ok(None);
+        };
+        let mut assembly = device.aspects.assembly.clone().unwrap_or_default();
+        let at = n.saturating_sub(1);
+        let code = code.trim();
+        let typed = || ew_mltext::Ident::from_input(code).map_err(|_| text!("error-order-code-text", code));
+        match assembly.configs.get(at) {
+            None if code.is_empty() => return Ok(None),
+            None => {
+                let label = |lang| {
+                    crate::catalogue().text_or_english(&text!("label-order-code", n.to_string()), lang)
+                };
+                let label: ew_mltext::MlText = serde_json::from_value(serde_json::json!({
+                    "en": label("en-GB"),
+                    "nl": label("nl-NL"),
+                }))
+                .unwrap_or_default();
+                assembly.configs.push(ew_schema::AssemblyConfig {
+                    label,
+                    order_code: typed()?,
+                    part: None,
+                    covers: Default::default(),
+                    extra: Default::default(),
+                });
+            }
+            Some(c) if code.is_empty() => {
+                if let Some(part) = c.part.as_ref().and_then(|p| q.parts().get(p.copy)) {
+                    return Err(text!(
+                        "error-order-code-names-part",
+                        n.to_string(),
+                        part.item.part_number.as_str()
+                    ));
+                }
+                assembly.configs.remove(at);
+            }
+            Some(c) if c.order_code.as_str() == code => return Ok(None),
+            Some(_) => assembly.configs[at].order_code = typed()?,
+        }
+        Ok(Some(crate::commands::SetFields {
+            kind: crate::commands::KindName::Device,
+            targets: vec![Id::from_uuid(station)],
+            path: "assembly".to_owned(),
+            value: serde_json::to_value(&assembly).unwrap_or_default(),
+            copies: Vec::new(),
+        }))
+    }
+
+    /// The parts the project's blanking plates carry: a part number of one of them pasted onto a valve position is a
+    /// blanking plate (doc 10 §3.7, paste rule 2).
+    pub fn plate_parts(&self) -> Vec<Uuid> {
+        let q = self.query();
+        let mut out: Vec<Uuid> = q
+            .devices()
+            .iter()
+            .filter(|(_, d)| d.kind == Some(ew_schema::DeviceKind::BlankingPlate))
+            .filter_map(|(_, d)| d.own_part().map(|u| u.part.copy.as_uuid()))
+            .collect();
+        out.sort();
+        out.dedup();
+        out
+    }
+
     /// The valve positions of a valve terminal, left to right (`ew_derive::terminal_cells`: its own, then its modules'),
     /// each its number on its module and what holds it; empty for a device without.
     pub fn terminal_positions(&self, terminal: Uuid) -> Vec<(u32, RackPosition)> {
         let q = self.query();
         ew_derive::terminal_cells(&q, Id::from_uuid(terminal))
             .into_iter()
-            .map(|c| (c.position, position_of(&q, &c.slot)))
+            .map(|c| (c.position, position_of(&q, c.module, c.position, &c.slot)))
             .collect()
     }
     /// The valve part a module's position takes from the libraries while the project has no valve to copy (Add

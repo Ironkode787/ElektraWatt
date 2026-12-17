@@ -18,7 +18,8 @@ use crate::strings::Key;
 
 impl Area<State> {
     /// A device's PLC entries, on its symbol on any page and on its rows in the Devices and Bus
-    /// panels: a station offers Rack… (a network switch has none) and names its PLC; a bus device that belongs to no
+    /// panels: a station offers Rack… (a valve terminal Positions…, a network switch nothing) and names its PLC; a bus
+    /// device that belongs to no
     /// PLC offers Add to `<PLC>` for each PLC of the project and Add to a new PLC; a device whose bus ports are all
     /// passive (a switch, a plug) says in a disabled row why it takes no part.
     pub(in crate::shell) fn plc_entries(&self, device: Uuid, out: &mut Vec<ActionItem>) {
@@ -30,7 +31,7 @@ impl Area<State> {
             PlcOffer::Station(name) => {
                 // A network switch belongs to its PLC with no rack.
                 if !session.network_switch(device) {
-                    let label = strings::text(key!("action-plc-rack-editor")).to_owned();
+                    let label = strings::text(self.rack_label(device)).to_owned();
                     out.extend(self.aimed(
                         "plc.rack_editor",
                         json!({ "station": device.to_string() }),

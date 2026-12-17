@@ -590,6 +590,11 @@ impl Area<State> {
         let slots = part_copy
             .filter(|_| fluid)
             .and_then(|p| self.project.as_ref()?.session.part_positions(p));
+        // A terminal's part made in a range asks its count on the tool options card, from its part's count.
+        let range = part_copy.and_then(|p| {
+            let session = &self.project.as_ref()?.session;
+            session.part_range(p).zip(session.part_positions(p))
+        });
         // Drawn as its positions, its supply ports stand in its left end.
         let mut copies = copies;
         if let (Some(_), Some(project), Some(c)) = (slots, &self.project, self.canvas()) {
@@ -600,6 +605,7 @@ impl Area<State> {
             .with_copies(copies)
             .with_rep_type(rep_type)
             .with_slots(slots)
+            .with_range(range)
             .with_drawn_as_box(drawn_as_box);
         let one_click = tool.one_click();
         self.activate_tool(Box::new(tool));
@@ -714,6 +720,42 @@ impl Area<State> {
         self.activate_tool(Box::new(tool));
         self.tools.overlay = overlay;
         Outcome::Done
+    }
+
+    /// The tool options card's Positions field while a valve terminal's part made in a range hangs on the pointer
+    /// (doc 11 §3.2 rule 2); `None` otherwise.
+    pub fn positions_card(&self) -> Option<crate::tools::PositionsCard> {
+        let any = self.tools.tool.as_any()?;
+        any.downcast_ref::<crate::tools::BlackBoxTool>()?.positions_card()
+    }
+
+    /// `fluid.positions {text}`: the count typed into the Positions field while a valve terminal's part made in a range
+    /// hangs on the pointer; the box drawn as positions follows it. A count outside the part's range, or no whole
+    /// number, stays in the field with the sentence under it, and is refused in those words.
+    pub(crate) fn act_fluid_positions(&mut self, p: &Map<String, Value>) -> Outcome {
+        let text = match string_param(p, "text") {
+            Ok(Some(t)) => t.to_owned(),
+            Ok(None) => return failed(key!("error-missing-param"), &["text"]),
+            Err(e) => return e,
+        };
+        let tool = self
+            .tools
+            .tool
+            .as_any_mut()
+            .and_then(|a| a.downcast_mut::<crate::tools::BlackBoxTool>())
+            .filter(|t| t.positions_card().is_some());
+        let Some(tool) = tool else {
+            return Outcome::refused(key!("reason-no-positions-field"));
+        };
+        if tool.set_positions(&text) {
+            return Outcome::Done;
+        }
+        let why = tool
+            .positions_card()
+            .and_then(|c| c.refused)
+            .map(|(_, why)| why)
+            .unwrap_or_default();
+        Outcome::Failed { message: why }
     }
 }
 

@@ -21,11 +21,16 @@
 //! (`plc.rack_move`). A double click on a part of the catalogue puts it where the cursor stands, else into the first
 //! free place; a part dragged onto a place goes there, onto a module replaces its part (`plc.rack_add`,
 //! `plc.rack_slot`). A place that refuses a change is outlined in the error colour with the reason under the rack.
-//! The keys (arrows, Delete) are the canvas's, which the shell reads for the view.
+//! The keys (arrows, Delete) are the canvas's, which the shell reads for the view. On a valve terminal Shift+click,
+//! Shift and an arrow, or a drag across positions mark a range of positions, which the bar fills, blanks, empties or
+//! sets the state of (doc 10 §3.7); its table's Part and State cells are typed into and chosen in place.
 
 use egui::{Align2, Rect, Response, RichText, ScrollArea, Sense, Ui, UiBuilder, pos2, vec2};
 use ew_viewmodel::actions::MenuEntry;
-use ew_viewmodel::area::{StationCursor, StationKind, StationTab, rack_position_text, rack_slot_text};
+use ew_viewmodel::area::{
+    RackFact, StationCursor, StationKind, StationTab, rack_position_text, rack_range, rack_slot_text,
+};
+use ew_viewmodel::ew_api::commands::ValveStateParam;
 use ew_viewmodel::ew_api::output::{PlcGroup, RackView, Uuid};
 use ew_viewmodel::key;
 use ew_viewmodel::shell::ShellModel;
@@ -47,6 +52,9 @@ const PANE_PADDINGS: f32 = 4.0;
 /// The module list's columns in `size.table_column`s: the slot, the tag, the part (0: the room the others leave),
 /// the kind, the address and the page.
 const MODULE_COLUMNS: [f32; 6] = [0.7, 1.0, 0.0, 0.8, 1.25, 1.35];
+/// A valve terminal's positions table: the module list's columns with Drives and State before the page, the position
+/// and the valve's words wider.
+const POSITION_COLUMNS: [f32; 8] = [0.85, 0.9, 0.0, 1.5, 1.25, 0.8, 0.9, 1.0];
 /// The narrowest the module list's part column gets, in `size.table_column`s.
 const PART_COLUMN_MIN: f32 = 0.5;
 /// The channel list: where the number's column ends and where the address's ends, in `size.table_column`s.
@@ -91,6 +99,32 @@ struct Place {
     addresses: String,
     page: Option<String>,
     drawn: bool,
+    /// A valve position's actuator, which its valve drives, with its tag.
+    drives: Option<(Uuid, String)>,
+    /// A valve's state; `None` for a plate, an empty position and any other place.
+    state: Option<ValveStateParam>,
+    /// Whether it is a position of the range marked from the cursor.
+    marked: bool,
+}
+
+/// The words of a valve's state in its State cell and list.
+fn state_words(state: ValveStateParam) -> &'static str {
+    strings::text(match state {
+        ValveStateParam::Used => key!("rack-state-used"),
+        ValveStateParam::Spare => key!("rack-state-spare"),
+        ValveStateParam::Reserved => key!("rack-state-reserved"),
+        ValveStateParam::NotFitted => key!("rack-state-not-fitted"),
+    })
+}
+
+/// The word of a state in `plc.rack_cell {state}`.
+fn state_word(state: ValveStateParam) -> &'static str {
+    match state {
+        ValveStateParam::Used => "used",
+        ValveStateParam::Spare => "spare",
+        ValveStateParam::Reserved => "reserved",
+        ValveStateParam::NotFitted => "not_fitted",
+    }
 }
 
 impl Place {
@@ -138,8 +172,9 @@ fn group_word(group: Option<PlcGroup>) -> &'static str {
     }
 }
 
-/// The places of `view`, in the rack's order: the head, the slots, a valve terminal's positions.
-fn places(view: &RackView, draft: bool) -> Vec<Place> {
+/// The places of `view`, in the rack's order: the head, the slots, a valve terminal's positions, those of `range`
+/// marked.
+fn places(view: &RackView, draft: bool, range: &[(Uuid, u32)]) -> Vec<Place> {
     let row = |r: &ew_viewmodel::ew_api::output::RackRow, cursor, slot: String, number: String| Place {
         cursor,
         device: r.module.filter(|_| !draft),
@@ -159,6 +194,9 @@ fn places(view: &RackView, draft: bool) -> Vec<Place> {
         addresses: r.addresses.clone(),
         page: r.page.clone(),
         drawn: r.drawn,
+        drives: None,
+        state: None,
+        marked: false,
     };
     let mut out = vec![row(
         &view.head,
@@ -202,10 +240,29 @@ fn places(view: &RackView, draft: bool) -> Vec<Place> {
             } else {
                 c.at.part_number.clone()
             },
-            gives: String::new(),
-            addresses: String::new(),
+            // What the position holds in words, and its outputs by solenoid, a multipin terminal's by plug pin.
+            gives: if c.at.blank {
+                strings::text(key!("rack-blank-plate")).to_owned()
+            } else {
+                c.at.gives.clone()
+            },
+            addresses: if c.at.pins.is_empty() {
+                c.at.outputs.clone()
+            } else {
+                c.at.pins
+                    .iter()
+                    .map(|(solenoid, pin, address)| match address {
+                        Some(a) => strings::format(key!("rack-pin-wired"), &[solenoid, pin, a]),
+                        None => strings::format(key!("rack-pin"), &[solenoid, pin]),
+                    })
+                    .collect::<Vec<_>>()
+                    .join(" / ")
+            },
             page: c.at.page.clone(),
             drawn: c.at.page.is_some(),
+            drives: c.at.drives.clone(),
+            state: c.at.state,
+            marked: range.len() > 1 && range.contains(&(c.module, c.position)),
         });
     }
     out
@@ -309,7 +366,8 @@ pub(crate) fn show(
     };
     let shown: &StationShown = &shown;
     let mut out = Vec::new();
-    let all = places(&shown.rack, tab.draft.is_some());
+    let range = rack_range(&shown.rack, tab.cursor, tab.to);
+    let all = places(&shown.rack, tab.draft.is_some(), &range);
     // Side by side, the view without the focus leaves out its catalogue where the room is short: a click in it gives
     // it the focus, and the catalogue with it.
     let with_catalogue = focused || full.width() >= wide_enough(&t);
@@ -331,7 +389,8 @@ pub(crate) fn show(
                 // What is left to do first, under the rack: the lists end at the bottom right, where the toasts stand
                 // (doc 16a §6.10), and the To do's buttons are the next step.
                 todo(ui, &t, shell, shown, &mut out);
-                table(ui, &t, shell, tab, &all, &mut out);
+                let positions = shown.rack.count.is_some() || shown.rack.multipin;
+                table(ui, &t, (shell, tab, positions), &all, &mut out);
                 channels(ui, &t, shown, &all, (tab, focused), &mut out);
                 ui.add_space(t.space_5);
             });
@@ -406,7 +465,10 @@ fn header(ui: &mut Ui, t: &Tokens, tab: &StationTab, shown: &StationShown, event
                 view.part.clone()
             };
             // The part is cut where the PLC it belongs to begins (a narrow pane, side by side).
-            let plc = strings::format(key!("rack-belongs-to"), &[&view.plc]);
+            let plc = match &shown.plug {
+                Some(_) => strings::text(key!("rack-multipin")).to_owned(),
+                None => strings::format(key!("rack-belongs-to"), &[&view.plc]),
+            };
             let plc_width = line(ui, &plc, &t.type_small, t.text_secondary, f32::INFINITY)
                 .size()
                 .x;
@@ -418,8 +480,27 @@ fn header(ui: &mut Ui, t: &Tokens, tab: &StationTab, shown: &StationShown, event
                         .truncate(),
                 );
             });
-            // The PLC's own name changes in place too: a click on it.
+            // The PLC's own name changes in place too: a click on it. A multipin terminal is no station: it is wired by
+            // its plug, which is drawn or goes to from here.
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if let Some(plug) = &shown.plug {
+                    let (label, action, params) = match &plug.drawn {
+                        Some(place) => (key!("rack-goto-plug"), "nav.goto", json!({ "text": place })),
+                        None => (
+                            key!("rack-draw-plug"),
+                            "fluid.draw_plug",
+                            json!({ "terminal": tab.station.map(|s| s.to_string()) }),
+                        ),
+                    };
+                    if components::button(ui, Kind::Subtle, strings::text(label), None, 0.0).clicked() {
+                        events.push(Event::Action(action, params));
+                    }
+                    ui.add(
+                        egui::Label::new(small(t, strings::text(key!("rack-multipin")), t.text_secondary))
+                            .selectable(false),
+                    );
+                    return;
+                }
                 match (view.plc_project, &tab.rename) {
                     (Some(id), Some((renamed, text))) if *renamed == id => {
                         let name = strings::format(key!("rack-rename-plc-field"), &[&view.plc]);
@@ -447,11 +528,18 @@ fn header(ui: &mut Ui, t: &Tokens, tab: &StationTab, shown: &StationShown, event
         if !view.described {
             facts.push(strings::text(key!("rack-not-described")).to_owned());
         }
-        for (label, code) in &view.order_codes {
-            facts.push(strings::format(key!("rack-order-code"), &[label, code]));
+        // A valve terminal's line of facts holds its Positions and its two order codes, each typed in place.
+        let terminal = view.count.is_some() || view.multipin;
+        if !terminal {
+            for (label, code) in &view.order_codes {
+                facts.push(strings::format(key!("rack-order-code"), &[label, code]));
+            }
         }
-        if !facts.is_empty() {
+        if !facts.is_empty() || terminal {
             ui.horizontal_wrapped(|ui| {
+                if terminal {
+                    terminal_facts(ui, t, tab, view, events);
+                }
                 for fact in facts {
                     ui.add(egui::Label::new(small(t, fact, t.text_tertiary)).selectable(false));
                 }
@@ -535,6 +623,10 @@ fn header(ui: &mut Ui, t: &Tokens, tab: &StationTab, shown: &StationShown, event
             }
         }
     });
+    // A head made in a range takes its count of positions before Create.
+    if view.count.as_ref().is_some_and(|c| c.range.is_some()) {
+        ui.horizontal_wrapped(|ui| positions_fact(ui, t, tab, view, events));
+    }
     // A device in the project that can be this station is offered as it: Use -3K1, which is on the bus.
     if !shown.candidates.is_empty() {
         ui.horizontal_wrapped(|ui| {
@@ -549,6 +641,143 @@ fn header(ui: &mut Ui, t: &Tokens, tab: &StationTab, shown: &StationShown, event
                 }
             }
         });
+    }
+}
+
+/// The word of a field of a valve terminal's header in `plc.rack_fact {fact}`.
+fn fact_word(fact: RackFact) -> &'static str {
+    match fact {
+        RackFact::Positions => "positions",
+        RackFact::OrderCode(1) => "order_code_1",
+        RackFact::OrderCode(_) => "order_code_2",
+    }
+}
+
+/// A valve terminal's line of facts (doc 10 "the station's view", the header): Positions, then Order code 1 and Order
+/// code 2, each changed in place as the tag is; an empty code reads "none" in the tertiary colour.
+fn terminal_facts(ui: &mut Ui, t: &Tokens, tab: &StationTab, view: &RackView, events: &mut Vec<Event>) {
+    positions_fact(ui, t, tab, view, events);
+    if tab.station.is_none() {
+        return;
+    }
+    for n in [1u8, 2] {
+        let label = strings::format(key!("rack-fact-order-code"), &[&n.to_string()]);
+        ui.add_space(t.space_4);
+        ui.add(egui::Label::new(small(t, &label, t.text_secondary)).selectable(false));
+        let code = view.order_codes.get(usize::from(n) - 1).map(|(_, c)| c.as_str());
+        fact_value(
+            ui,
+            t,
+            tab,
+            (RackFact::OrderCode(n), &label, &owner(tab, view)),
+            code,
+            events,
+        );
+    }
+}
+
+/// The Positions field of a valve terminal's header: its count typed in place with the range its part is made in
+/// ("Positions [8] 4 to 24"), else the count in words ("4 positions").
+fn positions_fact(ui: &mut Ui, t: &Tokens, tab: &StationTab, view: &RackView, events: &mut Vec<Event>) {
+    let Some(count) = &view.count else {
+        return;
+    };
+    let n = count.count.to_string();
+    let Some((min, max)) = count.range else {
+        let words = strings::format(key!("rack-fact-positions-fixed"), &[&n]);
+        ui.add(egui::Label::new(small(t, words, t.text_secondary)).selectable(false));
+        return;
+    };
+    let label = strings::text(key!("rack-fact-positions"));
+    ui.add(egui::Label::new(small(t, label, t.text_secondary)).selectable(false));
+    fact_value(
+        ui,
+        t,
+        tab,
+        (RackFact::Positions, label, &owner(tab, view)),
+        Some(&n),
+        events,
+    );
+    let range = strings::format(key!("rack-fact-range"), &[&min.to_string(), &max.to_string()]);
+    ui.add(egui::Label::new(small(t, range, t.text_tertiary)).selectable(false));
+}
+
+/// The value of header field `fact` (named `label` of `owner`): the field while it is open, else the value (`None` reads "none"),
+/// which a click opens (`plc.rack_fact {fact}`). Enter takes it (`text`), Escape or a click elsewhere leaves it; while a
+/// refusal stands under the rack a click elsewhere keeps it as typed.
+fn fact_value(
+    ui: &mut Ui,
+    t: &Tokens,
+    tab: &StationTab,
+    (fact, label, owner): (RackFact, &str, &str),
+    value: Option<&str>,
+    events: &mut Vec<Event>,
+) {
+    let word = fact_word(fact);
+    let name = strings::format(key!("rack-fact-field"), &[label, owner]);
+    match &tab.fact {
+        Some((open, typed)) if *open == fact => {
+            let id = egui::Id::unique(("station-fact", word));
+            let mut text = ui
+                .data(|d| d.get_temp::<String>(id))
+                .unwrap_or_else(|| typed.clone());
+            let started = ui
+                .data(|d| d.get_temp::<bool>(id.with("started")))
+                .unwrap_or(false);
+            let width = line(ui, &text, &t.type_small, t.text_primary, f32::INFINITY)
+                .size()
+                .x;
+            let response = ui.add(
+                egui::TextEdit::singleline(&mut text)
+                    .id(id.with("edit"))
+                    .font(theme::font(&t.type_small))
+                    .desired_width(width.max(t.size_table_column * 0.5) + t.space_5),
+            );
+            ui.ctx()
+                .accesskit_node_builder(response.id, |n| n.set_label(name.as_str()));
+            if !started {
+                response.request_focus();
+                ui.data_mut(|d| d.insert_temp(id.with("started"), true));
+            }
+            if !response.lost_focus() {
+                ui.data_mut(|d| d.insert_temp(id, text));
+                return;
+            }
+            let (enter, escape) =
+                ui.input(|i| (i.key_pressed(egui::Key::Enter), i.key_pressed(egui::Key::Escape)));
+            if tab.error.is_some() && !enter && !escape {
+                ui.data_mut(|d| d.insert_temp(id, text));
+                return;
+            }
+            let params = if enter {
+                json!({ "fact": word, "text": text })
+            } else {
+                json!({ "fact": word, "cancel": true })
+            };
+            events.push(Event::Action("plc.rack_fact", params));
+            ui.data_mut(|d| {
+                d.remove::<String>(id);
+                d.remove::<bool>(id.with("started"));
+            });
+        }
+        _ => {
+            let (shown, colour) = match value.filter(|v| !v.is_empty()) {
+                Some(v) => (v.to_owned(), t.text_primary),
+                None => (strings::text(key!("rack-fact-none")).to_owned(), t.text_tertiary),
+            };
+            let tip = strings::text(key!("rack-fact-tip"));
+            if editable(ui, t, &shown, &t.type_small, colour, &name, tip).clicked() {
+                events.push(Event::Action("plc.rack_fact", json!({ "fact": word })));
+            }
+        }
+    }
+}
+
+/// What a header field's name says it belongs to: the station's tag, else "New station".
+fn owner(tab: &StationTab, view: &RackView) -> String {
+    match tab.station {
+        Some(_) => view.tag.clone(),
+        None => strings::text(key!("rack-new-title")).to_owned(),
     }
 }
 
@@ -730,8 +959,34 @@ fn interact(
     response: &Response,
     events: &mut Vec<Event>,
 ) {
-    if response.clicked() || response.secondary_clicked() {
+    // Shift+click from a position marks the range to another (a right click keeps the range it is on); a drag across
+    // positions marks the range from where it started.
+    let position = matches!(p.cursor, StationCursor::Position { .. });
+    let from_position = matches!(tab.cursor, Some(StationCursor::Position { .. }));
+    let shift = ui.input(|i| i.modifiers.shift);
+    if response.clicked() || (response.secondary_clicked() && !p.marked) {
+        let mut at = p.select();
+        if shift && position && from_position {
+            at["to"] = json!(true);
+        }
+        events.push(Event::Action("plc.rack_select", at));
+    }
+    let dragging = egui::Id::unique("station-range-drag");
+    if position && response.drag_started() {
+        ui.data_mut(|d| d.insert_temp(dragging, true));
         events.push(Event::Action("plc.rack_select", p.select()));
+    }
+    if ui.input(|i| !i.pointer.primary_down()) {
+        ui.data_mut(|d| d.remove::<bool>(dragging));
+    } else if position
+        && ui.data(|d| d.get_temp::<bool>(dragging)).unwrap_or(false)
+        && response.contains_pointer()
+        && tab.cursor != Some(p.cursor)
+        && tab.to != Some(p.cursor)
+    {
+        let mut at = p.select();
+        at["to"] = json!(true);
+        events.push(Event::Action("plc.rack_select", at));
     }
     // A tag of question marks (a module drawn on no page) says where its number comes from.
     if p.device.is_some() && !p.drawn && p.unnumbered {
@@ -799,10 +1054,7 @@ fn interact(
 /// with their choices, drawn as every right-click menu of the window is ([`crate::menu::entries_fitted`]: as wide as
 /// its widest entry, a greyed one's reason on a line under it, a submenu beside its entry).
 fn menu(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
-    let entries: Vec<MenuEntry> = ew_viewmodel::actions::station_tools(shell)
-        .into_iter()
-        .map(|(_, entry)| entry)
-        .collect();
+    let entries: Vec<MenuEntry> = ew_viewmodel::actions::station_menu(shell);
     crate::menu::entries_fitted(ui, &entries, events);
 }
 
@@ -933,7 +1185,8 @@ fn card(
 ) {
     let (rect, response) = ui.allocate_exact_size(size, Sense::click_and_drag());
     let name = p.name();
-    let selected = tab.cursor == Some(p.cursor);
+    // A position of the marked range is drawn as the cursor's.
+    let selected = tab.cursor == Some(p.cursor) || p.marked;
     response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, selected, &name));
     let refused = tab.error.as_ref().is_some_and(|(at, _)| *at == Some(p.cursor));
     let painter = ui.painter();
@@ -1048,38 +1301,50 @@ fn card(
 }
 
 /// The places as a table (doc 16a §6.7): slot, module, part (always: a module without one says so and offers Choose
-/// part…), what it gives, its addresses, and the page it is drawn on as a link, else Draw on a page….
+/// part…), what it gives, its addresses, and the page it is drawn on as a link, else Draw on a page…. A valve
+/// terminal's (`positions`) is its positions table: Drives and State before the page, the Part and State cells of the
+/// cursor's position typed and chosen in place (doc 10 §3.7).
 fn table(
     ui: &mut Ui,
     t: &Tokens,
-    shell: &ShellModel,
-    tab: &StationTab,
+    (shell, tab, positions): (&ShellModel, &StationTab, bool),
     all: &[Place],
     events: &mut Vec<Event>,
 ) {
     ui.add_space(t.space_4);
     let width = ui.available_width();
-    let fixed = MODULE_COLUMNS.map(|share| t.size_table_column * share);
+    let columns: &[f32] = if positions {
+        &POSITION_COLUMNS
+    } else {
+        &MODULE_COLUMNS
+    };
+    let fixed: Vec<f32> = columns.iter().map(|share| t.size_table_column * share).collect();
     // The part takes the room the other columns leave; in a narrow pane (side by side) it is cut first, its text whole
     // on hover.
     let rest = (width - fixed.iter().sum::<f32>()).max(t.size_table_column * PART_COLUMN_MIN);
-    let widths = fixed.map(|w| if w == 0.0 { rest } else { w });
-    let cells = |row: Rect| -> [Rect; 6] {
+    let widths: Vec<f32> = fixed.iter().map(|w| if *w == 0.0 { rest } else { *w }).collect();
+    let cells = |row: Rect| -> Vec<Rect> {
         let mut x = row.left();
-        widths.map(|w| {
-            let cell = Rect::from_min_max(pos2(x + t.space_4, row.top()), pos2(x + w, row.bottom()));
-            x += w;
-            cell
-        })
+        widths
+            .iter()
+            .map(|w| {
+                let cell = Rect::from_min_max(pos2(x + t.space_4, row.top()), pos2(x + w, row.bottom()));
+                x += w;
+                cell
+            })
+            .collect()
     };
-    let heads = [
+    let mut heads = vec![
         key!("rack-slot"),
         key!("rack-module"),
         key!("rack-part"),
         key!("rack-gives"),
         key!("rack-addresses"),
-        key!("rack-drawn-on"),
     ];
+    if positions {
+        heads.extend([key!("rack-drives"), key!("rack-state")]);
+    }
+    heads.push(key!("rack-drawn-on"));
     let (head, _) = ui.allocate_exact_size(vec2(width, t.size_table_header), Sense::hover());
     ui.painter().rect_filled(head, 0.0, t.surface_sunken.color32());
     for (cell, k) in cells(head).into_iter().zip(heads) {
@@ -1100,8 +1365,9 @@ fn table(
         let (row, response) = ui.allocate_exact_size(vec2(width, t.size_row), Sense::click_and_drag());
         let name = p.name();
         let selected = tab.cursor == Some(p.cursor);
-        response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Row, true, selected, &name));
-        if selected {
+        response
+            .widget_info(|| egui::WidgetInfo::selected(egui::Role::Row, true, selected || p.marked, &name));
+        if selected || p.marked {
             ui.painter().rect_filled(row, 0.0, t.accent_subtle.color32());
             let bar = Rect::from_min_max(
                 pos2(row.left(), row.top() + t.space_2),
@@ -1116,7 +1382,10 @@ fn table(
             [row.left_bottom(), row.right_bottom()],
             theme::stroke(t.border_width, t.border_subtle),
         );
-        let [slot, module, part, gives, addresses, drawn] = cells(row);
+        let all_cells = cells(row);
+        let [slot, module, part, gives, addresses] = [0, 1, 2, 3, 4].map(|i| all_cells[i]);
+        let drawn = all_cells[all_cells.len() - 1];
+        let position = matches!(p.cursor, StationCursor::Position { .. });
         let text = |ui: &mut Ui, cell: Rect, text: &str, colour: theme::Rgba| {
             if !text.is_empty() {
                 put_left(
@@ -1130,13 +1399,31 @@ fn table(
         };
         text(ui, slot, &p.slot, t.text_secondary);
         interact(ui, t, shell, tab, p, &response, events);
+        if position {
+            // A position's Part cell is typed into where the cursor stands; Drives and State say what its valve does.
+            part_cell(ui, t, tab, p, part, events);
+            if let Some((actuator, tag)) = &p.drives {
+                in_cell(ui, all_cells[5], |ui| {
+                    let link = crate::components::link(ui, egui::Link::new(small(t, tag, t.accent)));
+                    if link.clicked() {
+                        events.push(Event::Action(
+                            "nav.show",
+                            json!({ "record": actuator.to_string() }),
+                        ));
+                    }
+                });
+            }
+            if let Some(state) = p.state {
+                state_cell(ui, t, selected, state, all_cells[6], events);
+            }
+        }
         if !p.taken {
             // A slot is free, a valve position empty.
-            let word = match p.cursor {
-                StationCursor::Position { .. } => key!("rack-empty"),
-                _ => key!("rack-free"),
-            };
-            text(ui, module, strings::text(word), t.text_tertiary);
+            if position {
+                text(ui, gives, strings::text(key!("rack-empty")), t.text_secondary);
+            } else {
+                text(ui, module, strings::text(key!("rack-free")), t.text_tertiary);
+            }
             continue;
         }
         if p.tag.is_empty() && tab.draft.is_some() {
@@ -1178,7 +1465,9 @@ fn table(
                 _ => text(ui, module, &p.tag, t.text_primary),
             }
         }
-        if p.part.is_empty() {
+        if position {
+            // Drawn in its Part cell above.
+        } else if p.part.is_empty() {
             // The fault a person met as an empty cell: said in words, with the way out beside it.
             in_cell(ui, part, |ui| {
                 ui.scope(|ui| {
@@ -1226,6 +1515,147 @@ fn table(
             });
         });
     }
+}
+
+/// The Part cell of a valve position in `cell`: its part (a plate's words), and on the cursor's position a click opens
+/// it (`plc.rack_cell`, as F2 does), which then is a field: Enter takes it and goes down, Tab takes it, Escape leaves
+/// it. A number it does not know stays in the field with the sentence under the rack.
+fn part_cell(ui: &mut Ui, t: &Tokens, tab: &StationTab, p: &Place, cell: Rect, events: &mut Vec<Event>) {
+    let on_cursor = tab.cursor == Some(p.cursor);
+    if let (true, Some(typed)) = (on_cursor, &tab.part_cell) {
+        let name = strings::format(
+            key!("rack-fact-field"),
+            &[strings::text(key!("rack-part")), &p.slot],
+        );
+        in_cell(ui, cell, |ui| {
+            let id = egui::Id::unique(("station-part-cell", p.number.as_str()));
+            let mut text = ui
+                .data(|d| d.get_temp::<String>(id))
+                .unwrap_or_else(|| typed.clone());
+            let started = ui
+                .data(|d| d.get_temp::<bool>(id.with("started")))
+                .unwrap_or(false);
+            let field = crate::components::paint_cell_editor(ui.painter(), t, cell, cell.left());
+            ui.spacing_mut().interact_size.y = field.height();
+            let response = ui.put(
+                field,
+                egui::TextEdit::singleline(&mut text)
+                    .id(id.with("edit"))
+                    .frame(egui::Frame::NONE)
+                    .margin(egui::Margin::ZERO)
+                    .font(theme::font(&t.type_small))
+                    .text_color(t.text_primary.color32())
+                    .align(egui::Align2::LEFT_CENTER)
+                    .desired_width(f32::INFINITY),
+            );
+            ui.ctx()
+                .accesskit_node_builder(response.id, |n| n.set_label(name.as_str()));
+            if !started {
+                response.request_focus();
+                ui.data_mut(|d| d.insert_temp(id.with("started"), true));
+            }
+            if !response.lost_focus() {
+                ui.data_mut(|d| d.insert_temp(id, text));
+                return;
+            }
+            let (enter, tab_key, escape) = ui.input(|i| {
+                (
+                    i.key_pressed(egui::Key::Enter),
+                    i.key_pressed(egui::Key::Tab),
+                    i.key_pressed(egui::Key::Escape),
+                )
+            });
+            if tab.error.is_some() && !enter && !tab_key && !escape {
+                ui.data_mut(|d| d.insert_temp(id, text));
+                return;
+            }
+            let params = if enter || tab_key {
+                json!({ "text": text, "down": enter })
+            } else {
+                json!({ "cancel": true })
+            };
+            events.push(Event::Action("plc.rack_cell", params));
+            ui.data_mut(|d| {
+                d.remove::<String>(id);
+                d.remove::<bool>(id.with("started"));
+            });
+        });
+        return;
+    }
+    if !p.part.is_empty() {
+        put_left(
+            ui,
+            cell,
+            egui::Label::new(small(t, &p.part, t.text_primary))
+                .selectable(false)
+                .truncate(),
+        );
+    }
+    if on_cursor && tab.draft.is_none() {
+        let id = egui::Id::unique(("station-part-open", p.number.as_str()));
+        let open = ui.interact(cell, id, Sense::click());
+        let name = strings::format(
+            key!("rack-fact-field"),
+            &[strings::text(key!("rack-part")), &p.slot],
+        );
+        open.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &name));
+        if open.tip(strings::text(key!("rack-fact-tip"))).clicked() {
+            events.push(Event::Action("plc.rack_cell", json!({})));
+        }
+    }
+}
+
+/// The State cell of a valve in `cell`: its state in words, and on the cursor's position (`selected`) the list of the
+/// four states, the one chosen set at once (`plc.rack_cell {column: state}`).
+fn state_cell(
+    ui: &mut Ui,
+    t: &Tokens,
+    selected: bool,
+    state: ValveStateParam,
+    cell: Rect,
+    events: &mut Vec<Event>,
+) {
+    in_cell(ui, cell, |ui| {
+        let words = state_words(state);
+        if !selected {
+            ui.add(
+                egui::Label::new(small(t, words, t.text_secondary))
+                    .selectable(false)
+                    .truncate(),
+            );
+            return;
+        }
+        let label = ui.add(
+            egui::Label::new(small(t, format!("{words} ▾"), t.text_primary))
+                .selectable(false)
+                .sense(Sense::click()),
+        );
+        let name = strings::format(
+            key!("rack-fact-field"),
+            &[strings::text(key!("rack-state")), words],
+        );
+        label.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, &name));
+        let open = egui::Popup::is_id_open(ui.ctx(), egui::Popup::default_response_id(&label));
+        ui.ctx()
+            .accesskit_node_builder(label.id, |n| n.set_expanded(open));
+        egui::Popup::menu(&label)
+            .style(crate::menu::menu_style(t))
+            .show(|ui| {
+                for s in [
+                    ValveStateParam::Used,
+                    ValveStateParam::Spare,
+                    ValveStateParam::Reserved,
+                    ValveStateParam::NotFitted,
+                ] {
+                    if ui.selectable_label(s == state, state_words(s)).clicked() {
+                        events.push(Event::Action(
+                            "plc.rack_cell",
+                            json!({ "column": "state", "state": state_word(s) }),
+                        ));
+                    }
+                }
+            });
+    });
 }
 
 /// Choose part… of a module without a part: the cursor goes to the module, and the parts that fit its slot are
@@ -1674,8 +2104,10 @@ fn catalogue(ui: &mut Ui, t: &Tokens, shown: &StationShown, tab: &StationTab, ev
         {
             events.push(Event::Action("parts.new", json!({ "start": kind })));
         }
-        // A valve position that holds no valve is closed with a blanking plate: no part of the catalogue.
+        // A valve position that holds no valve is closed with a blanking plate: no part of the catalogue. A range has
+        // its own Blanking plate in the view's bar.
         if matches!(tab.cursor, Some(StationCursor::Position { .. }))
+            && (tab.to.is_none() || tab.to == tab.cursor)
             && components::button(
                 ui,
                 Kind::Secondary,

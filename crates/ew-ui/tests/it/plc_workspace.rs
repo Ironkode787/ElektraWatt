@@ -603,8 +603,8 @@ fn a_long_station_stays_usable_and_a_taken_slot_is_refused() {
     h.state_mut().shell_mut().shutdown();
 }
 
-/// FR-PLC-028 on the sample: the valve terminal's Rack… opens its view, which lists the four valve positions its head
-/// holds (EW-GEN-VTM-1 has no modules), and no EW-PLC-011 finding. A modular terminal's modules beside its stored
+/// FR-PLC-028 on the sample: the valve terminal's Positions… opens its view, which lists the four valve positions its
+/// head holds (-201K1 has no modules), and no EW-PLC-011 finding. A modular terminal's modules beside its stored
 /// order codes are `ew-api`'s `rack_editor` tests.
 #[test]
 fn the_valve_terminal_shows_its_positions() {
@@ -628,9 +628,9 @@ fn the_valve_terminal_shows_its_positions() {
     settle(&mut h);
     h.get_by_label(&station.name).click_secondary();
     settle(&mut h);
-    support::menu_node(&h, "Rack…").click();
+    support::menu_node(&h, "Positions…").click();
     settle(&mut h);
-    h.get_by_label("-201K1 · rack");
+    h.get_by_label("-201K1 · positions");
     for position in 1..=4 {
         assert!(
             h.query_all_by_label_contains(&format!("Position {position}"))

@@ -1288,8 +1288,9 @@ pub struct StationModule {
 /// section becomes an I/O device with an open rack. Then each of `modules` becomes a device under the station, as
 /// `plc.add_module` makes it, at the next position, positional; normaliser N1 instantiates their channels. Refused in
 /// words: both or neither of `device` and `part`; a device that is a station or a PLC module already; a `part` whose
-/// PLC section is not a station's; a module part that is not a module's. `copies` are library documents embedded first.
-/// Outcome: the station.
+/// PLC section is not a station's; a module part that is not a module's; `positions` outside the range of a head part
+/// made in one (doc 11 section 3.2 rule 2), or given for a head of one size other than its count. `copies` are library
+/// documents embedded first. Outcome: the station.
 #[derive(Clone, PartialEq, Eq, Debug, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct AddStation {
@@ -1310,6 +1311,10 @@ pub struct AddStation {
     /// A tag of its own, frozen (the New station form names it); absent: the tag its page gives it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tag: Option<ew_schema::FrozenTag>,
+    /// The count of positions of a valve terminal whose part is made in a range (doc 11 section 3.2); absent: its
+    /// part's count.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub positions: Option<u16>,
     /// Library documents (`lib/` JSON form) embedded first.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub copies: Vec<serde_json::Value>,
@@ -1413,6 +1418,9 @@ impl Command for AddStation {
                 });
             }
         })?;
+        if let Some(n) = self.positions {
+            super::valve_terminal::give_count(tx, id, n)?;
+        }
         for m in &self.modules {
             AddModule {
                 station: id,

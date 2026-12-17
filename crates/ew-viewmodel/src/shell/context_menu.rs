@@ -1347,8 +1347,10 @@ impl Whole {
         }
         self.device_medium_entries(session, device, out);
         // A multipin terminal's plug, from any page: Go to the plug where it is drawn, else Draw the plug on an
-        // electrical page… (`fluid.draw_plug`), a box with a pin each.
+        // electrical page… (`fluid.draw_plug`), a box with a pin each; and Positions…, the view of its positions.
         if let Some(plug) = session.terminal_plug(device) {
+            let label = strings::text(key!("action-plc-positions")).to_owned();
+            out.extend(self.aimed("plc.rack_editor", json!({ "station": device.to_string() }), label));
             out.extend(match &plug.drawn {
                 Some(place) => self.aimed(
                     "nav.goto",

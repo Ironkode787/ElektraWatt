@@ -38,6 +38,10 @@ impl Whole {
     pub fn station_shown(&self) -> Option<Arc<StationShown>> {
         self.lens::<plc::State>().station_shown()
     }
+    /// plc's `positions_shown`.
+    pub fn positions_shown(&self) -> bool {
+        self.lens::<plc::State>().positions_shown()
+    }
     /// plc's `station_shown_of`.
     pub fn station_shown_of(&self, tab: &StationTab) -> Option<Arc<StationShown>> {
         self.lens::<plc::State>().station_shown_of(tab)

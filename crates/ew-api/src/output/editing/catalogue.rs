@@ -170,6 +170,8 @@ pub struct CataloguePart {
     pub library_name: String,
     /// The part number.
     pub part_number: String,
+    /// The order number; empty without one (a valve position's paste matches it after the part numbers).
+    pub order_number: String,
     /// The part's description in words (the picker row leads with it): its neutral text, else its first
     /// language's; empty when it has none.
     pub description: String,
@@ -797,6 +799,11 @@ fn catalogue_part(
         library,
         library_name: String::new(),
         part_number: part.part_number.as_str().to_owned(),
+        order_number: part
+            .order_number
+            .as_ref()
+            .map(|o| o.as_str().to_owned())
+            .unwrap_or_default(),
         // In the project's language, else English, else the first, as the lists print a text.
         description: ew_derive::text_in(
             &part.description,

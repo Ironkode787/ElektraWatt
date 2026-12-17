@@ -46,7 +46,9 @@ impl App {
             .shell
             .draw_card()
             .map(|card| (card, self.shell.layout_options().grid_mm));
-        let start = (place.is_some() || draw.is_some())
+        // A valve terminal's part made in a range asks its count while it hangs on the pointer (doc 11 §3.2 rule 2).
+        let positions = self.shell.positions_card();
+        let start = (place.is_some() || draw.is_some() || positions.is_some())
             .then_some(())
             .filter(|_| {
                 !ctx.text_edit_focused()
@@ -65,7 +67,8 @@ impl App {
                 })
             });
         let place_start = place.as_ref().and(start.clone());
-        let draw_start = draw.as_ref().and(start);
+        let draw_start = draw.as_ref().and(start.clone());
+        let positions_start = positions.as_ref().and(start);
         // The Tube tool's Line kind and Tube (doc 11 §7).
         let tube = self.shell.tube_card();
         if !(ip
@@ -75,6 +78,7 @@ impl App {
             || layout.is_some()
             || place.is_some()
             || draw.is_some()
+            || positions.is_some()
             || tube.is_some())
         {
             self.options_rect = None;
@@ -193,6 +197,9 @@ impl App {
                         }
                         if let Some(card) = &tube {
                             crate::tool_view::tube_fields(ui, card, events);
+                        }
+                        if let Some(card) = &positions {
+                            crate::tool_view::positions_fields(ui, card, positions_start.clone(), events);
                         }
                         if let Some((draw_card, grid_mm)) = &draw {
                             crate::tool_view::draw_fields(

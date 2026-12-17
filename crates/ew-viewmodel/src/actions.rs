@@ -34,7 +34,8 @@ mod table;
 pub use enabled::enabled_with;
 pub(crate) use enabled::{SaveFront, editable_page, page_type_reason, save_front};
 pub use menu::{
-    ActionItem, MenuEntry, MenuModel, group_metas, menu_model, shortcut_text, station_tools, workspace_label,
+    ActionItem, MenuEntry, MenuModel, group_metas, menu_model, shortcut_text, station_menu, station_tools,
+    workspace_label,
 };
 pub(crate) use menu::{heading, item_of, page_choices, submenu_entries, switch_on};
 
@@ -165,6 +166,10 @@ pub enum Submenu {
     ModuleParts,
     /// A station's view, Draw on a page: one item per schematic page, then a new page.
     ModulePages,
+    /// A valve terminal's view, Fill: a blanking plate, then one item per valve part that fits its positions.
+    PositionFill,
+    /// A valve terminal's view, State: the four states of a valve.
+    PositionState,
     /// PLC, Addresses: the addressing commands of each configuration project
     /// (plc's `plc_addressing_items`).
     PlcAddressing,
@@ -227,6 +232,8 @@ impl Submenu {
             Submenu::AttachCards => key!("action-plc-attach-cards"),
             Submenu::ModuleParts => key!("action-plc-module-replace"),
             Submenu::ModulePages => key!("action-plc-module-draw"),
+            Submenu::PositionFill => key!("rack-fill"),
+            Submenu::PositionState => key!("rack-state"),
             Submenu::PlcAddressing => key!("submenu-plc-addressing"),
             Submenu::SymbolPolicy => key!("action-plc-symbol-policy"),
             Submenu::InstrumentList => key!("action-plc-instrument-list"),

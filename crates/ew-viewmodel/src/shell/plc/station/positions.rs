@@ -1,0 +1,629 @@
+// SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! A valve terminal's positions in its station view (doc 10 §3.7, doc 10 "the station's view", doc 11 §3.2): the
+//! header's Positions and Order code fields, a range of positions and what the view's bar does on it (Fill…,
+//! Blanking plate, Empty, State, Fill down, Paste of part numbers), and the Part and State cells of the positions
+//! table. Each range command is one `valve.set_positions`, previewed in the Preview tab; a cell is a one-row call
+//! committed at once, as a table cell is.
+
+use ew_api::commands::{OccupancyParam, PositionRow, SetCount, SetPositions, ValveStateParam};
+use ew_api::output::{CataloguePart, Id, RackView, Uuid};
+use serde_json::{Map, Value};
+
+use crate::area::{RackFact, StationCursor, rack_range};
+use crate::key;
+use crate::shell::copies::valve_copies;
+use crate::shell::plc::State;
+use crate::shell::whole::Area;
+use crate::shell::{CardOrigin, Outcome, failed, flag, string_param};
+use crate::strings;
+
+/// What one pasted or typed line names for a valve position (doc 10 §3.7, paste rules 2 to 4).
+#[derive(Clone, PartialEq, Eq, Debug)]
+enum Line {
+    /// An empty line: the position stays as it is.
+    Keep,
+    /// What the position holds after.
+    Holds(OccupancyParam),
+    /// Left out, with its reason.
+    Out(String),
+}
+
+/// The words a blanking plate is pasted or typed as, in either language and any case (paste rule 2).
+const BLANK_WORDS: [&str; 2] = ["blanking plate", "blindplaat"];
+
+/// A state of the State cell and the bar's State list by its word in the parameters (`used`, `spare`, `reserved`,
+/// `not_fitted`).
+fn state_param(word: &str) -> Option<ValveStateParam> {
+    match word {
+        "used" => Some(ValveStateParam::Used),
+        "spare" => Some(ValveStateParam::Spare),
+        "reserved" => Some(ValveStateParam::Reserved),
+        "not_fitted" => Some(ValveStateParam::NotFitted),
+        _ => None,
+    }
+}
+
+/// What `line` names (paste rules 2 to 4): a blanking plate (the words, or the number of a part a blanking plate of the
+/// project carries), a valve part matched exactly (case and the spaces around it ignored) with the part numbers, then
+/// the order numbers, of the project's parts, then of the libraries' parts the device browser lists; nothing guessed.
+fn match_line(line: &str, parts: &[CataloguePart], plates: &[Uuid]) -> Line {
+    let line = line.split('\t').next().unwrap_or_default().trim();
+    if line.is_empty() {
+        return Line::Keep;
+    }
+    let lower = line.to_lowercase();
+    if BLANK_WORDS.contains(&lower.as_str()) {
+        return Line::Holds(OccupancyParam::Blank { part: None });
+    }
+    let same = |s: &str| !s.is_empty() && s.to_lowercase() == lower;
+    let held = |p: &&CataloguePart| p.library.is_none();
+    let from_library = |p: &&CataloguePart| p.library.is_some();
+    let hits: Vec<&CataloguePart> = [
+        parts
+            .iter()
+            .filter(held)
+            .filter(|p| same(&p.part_number))
+            .collect::<Vec<_>>(),
+        parts
+            .iter()
+            .filter(held)
+            .filter(|p| same(&p.order_number))
+            .collect(),
+        parts
+            .iter()
+            .filter(from_library)
+            .filter(|p| same(&p.part_number))
+            .collect(),
+        parts
+            .iter()
+            .filter(from_library)
+            .filter(|p| same(&p.order_number))
+            .collect(),
+    ]
+    .into_iter()
+    .find(|h| !h.is_empty())
+    .unwrap_or_default();
+    match hits.as_slice() {
+        [] => Line::Out(strings::format(key!("rack-paste-unknown"), &[line])),
+        [p] if plates.contains(&p.copy) => Line::Holds(OccupancyParam::Blank {
+            part: Some(Id::from_uuid(p.copy)),
+        }),
+        [p] if p.terminal_valve => Line::Holds(OccupancyParam::Valve {
+            state: ValveStateParam::Used,
+            part: Some(Id::from_uuid(p.copy)),
+        }),
+        [p] => Line::Out(strings::format(key!("rack-paste-not-valve"), &[&p.part_number])),
+        _ => Line::Out(strings::format(key!("rack-paste-two"), &[line])),
+    }
+}
+
+impl Area<State> {
+    /// The range of positions of the view on show, in the rack's order ([`rack_range`]); empty where the cursor stands
+    /// on no position.
+    fn shown_range(&self, view: &RackView) -> Vec<(Uuid, u32)> {
+        let tab = self.station_tab();
+        rack_range(view, tab.and_then(|t| t.cursor), tab.and_then(|t| t.to))
+    }
+
+    /// Makes `place` the far end of the range from the cursor (`plc.rack_select {to}`): the valves of the range are
+    /// the window's selection, so Properties shows them.
+    pub(super) fn extend_range(&mut self, place: StationCursor) -> Outcome {
+        let Some(view) = self.shown_rack() else {
+            return Outcome::refused(key!("reason-rack-closed"));
+        };
+        if let Some(tab) = self.station_tab_mut() {
+            tab.to = Some(place);
+            tab.part_cell = None;
+        }
+        let range = self.shown_range(&view);
+        let items = view
+            .cells
+            .iter()
+            .filter(|c| range.contains(&(c.module, c.position)))
+            .filter_map(|c| c.at.holder)
+            .map(ew_dl::EntityRef)
+            .collect();
+        if self
+            .tools
+            .selection
+            .apply(&crate::tools::SelectionChange::Replace(items))
+        {
+            self.announce_selection();
+        }
+        Outcome::Done
+    }
+
+    /// The `valve.set_positions` of `rows` (`(module, position, holds)`) on the terminal on show, with the copies its
+    /// library valve parts need and the symbols that draw them in their cells.
+    fn positions_command(&self, terminal: Uuid, rows: Vec<(Uuid, u32, OccupancyParam)>) -> SetPositions {
+        let mut copies: Vec<Value> = Vec::new();
+        if let Some(session) = self.project_session() {
+            for (module, _, holds) in &rows {
+                if let OccupancyParam::Valve { part: Some(part), .. } = holds {
+                    for doc in valve_copies(session, *module, part.as_uuid()) {
+                        if !copies.contains(&doc) {
+                            copies.push(doc);
+                        }
+                    }
+                }
+            }
+        }
+        SetPositions {
+            terminal: Id::from_uuid(terminal),
+            rows: rows
+                .into_iter()
+                .map(|(module, position, holds)| PositionRow {
+                    module: (module != terminal).then(|| Id::from_uuid(module)),
+                    position,
+                    holds,
+                })
+                .collect(),
+            copies,
+        }
+    }
+
+    /// `plc.rack_positions {op, part?, state?, column?, text?}`: what the view's bar and the table's menu do on the
+    /// range of positions (else the cursor's position), each one `valve.set_positions` previewed in the Preview tab
+    /// (doc 10 §3.7): `fill` puts valve part `part` on every position (a held valve takes it in place), `blank` a
+    /// blanking plate, `empty` empties them, `state` sets every valve's state (`used`, `spare`, `reserved`,
+    /// `not_fitted`), `fill_down` puts the first row's part (with `column` `state`, its state) on the other rows, and
+    /// `paste` puts the lines of `text` (the clipboard's) one a position from the cursor's (paste rules 1 to 5).
+    pub(crate) fn act_plc_rack_positions(&mut self, p: &Map<String, Value>) -> Outcome {
+        let op = match string_param(p, "op") {
+            Ok(Some(op)) => op.to_owned(),
+            Ok(None) => return failed(key!("error-missing-param"), &["op"]),
+            Err(e) => return e,
+        };
+        let terminal = or_return!(self.rack_station());
+        let Some(view) = self.shown_rack() else {
+            return Outcome::refused(key!("reason-rack-closed"));
+        };
+        let cursor = self.station_tab().and_then(|t| t.cursor);
+        let range = self.shown_range(&view);
+        if op == "paste" {
+            let text = match string_param(p, "text") {
+                Ok(t) => t.unwrap_or_default().to_owned(),
+                Err(e) => return e,
+            };
+            return self.paste_positions(terminal, &view, &range, &text);
+        }
+        if range.is_empty() {
+            return self.rack_refuse(cursor, strings::text(key!("rack-choose-position")).to_owned());
+        }
+        let cell = |m: Uuid, n: u32| view.cells.iter().find(|c| c.module == m && c.position == n);
+        let rows: Vec<(Uuid, u32, OccupancyParam)> = match op.as_str() {
+            "fill" => {
+                let part = or_return!(self.record_param(p, "part"));
+                range
+                    .iter()
+                    .map(|(m, n)| {
+                        let state = cell(*m, *n)
+                            .and_then(|c| c.at.state)
+                            .unwrap_or(ValveStateParam::Used);
+                        let holds = OccupancyParam::Valve {
+                            state,
+                            part: Some(Id::from_uuid(part)),
+                        };
+                        (*m, *n, holds)
+                    })
+                    .collect()
+            }
+            "blank" => range
+                .iter()
+                .map(|(m, n)| (*m, *n, OccupancyParam::Blank { part: None }))
+                .collect(),
+            "empty" => range
+                .iter()
+                .map(|(m, n)| (*m, *n, OccupancyParam::Empty))
+                .collect(),
+            "state" => {
+                let word = string_param(p, "state").ok().flatten().unwrap_or_default();
+                let Some(state) = state_param(word) else {
+                    return failed(key!("error-bad-param"), &["state"]);
+                };
+                // Every valve of the range; a plate or an empty position has no state.
+                range
+                    .iter()
+                    .filter(|(m, n)| cell(*m, *n).is_some_and(|c| c.at.state.is_some()))
+                    .map(|(m, n)| (*m, *n, OccupancyParam::Valve { state, part: None }))
+                    .collect()
+            }
+            "fill_down" => {
+                let Some(((m0, n0), rest)) = range.split_first() else {
+                    return Outcome::Done;
+                };
+                let first = cell(*m0, *n0).map(|c| c.at.clone());
+                let by_state = string_param(p, "column").ok().flatten() == Some("state");
+                let holds = match first {
+                    Some(at) if by_state && at.state.is_some() => {
+                        at.state.map(|state| OccupancyParam::Valve { state, part: None })
+                    }
+                    Some(at) if !by_state && at.blank => Some(OccupancyParam::Blank { part: None }),
+                    Some(at) if !by_state => {
+                        self.valve_part_at(at.holder).map(|part| OccupancyParam::Valve {
+                            state: ValveStateParam::Used,
+                            part: Some(Id::from_uuid(part)),
+                        })
+                    }
+                    _ => None,
+                };
+                let Some(holds) = holds else {
+                    return self.rack_refuse(
+                        cursor,
+                        strings::format(key!("rack-fill-down-nothing"), &[&n0.to_string()]),
+                    );
+                };
+                rest.iter()
+                    .map(|(m, n)| {
+                        let holds = match &holds {
+                            OccupancyParam::Valve { part: Some(part), .. } => OccupancyParam::Valve {
+                                state: cell(*m, *n)
+                                    .and_then(|c| c.at.state)
+                                    .unwrap_or(ValveStateParam::Used),
+                                part: Some(*part),
+                            },
+                            other => other.clone(),
+                        };
+                        (*m, *n, holds)
+                    })
+                    .filter(|(m, n, holds)| {
+                        !matches!(holds, OccupancyParam::Valve { part: None, .. })
+                            || cell(*m, *n).is_some_and(|c| c.at.state.is_some())
+                    })
+                    .collect()
+            }
+            _ => return failed(key!("error-bad-param"), &["op"]),
+        };
+        if rows.is_empty() {
+            return self.rack_refuse(cursor, strings::text(key!("rack-range-no-valve")).to_owned());
+        }
+        let command = self.positions_command(terminal, rows);
+        let out = self.preview_bulk(&command);
+        self.range_refused(cursor, out)
+    }
+
+    /// The part copy of the valve `holder`, as its row names it; `None` for no valve or a valve without a part.
+    fn valve_part_at(&self, holder: Option<Uuid>) -> Option<Uuid> {
+        let session = self.project_session()?;
+        session.device_part(holder?)
+    }
+
+    /// A range command's preview that was refused stays at the cursor in the view, in the command's words.
+    fn range_refused(&mut self, cursor: Option<StationCursor>, out: Outcome) -> Outcome {
+        match out {
+            Outcome::Failed { message } => self.rack_refuse(cursor, message),
+            other => other,
+        }
+    }
+
+    /// Paste of part numbers onto the positions (paste rules 1 to 5): line 1 to the cursor's position (else the
+    /// range's first) and each next line to the next position in the table's order, one line onto a range to every
+    /// position of it; the lines that name nothing known are left out with their reasons, listed on the card.
+    fn paste_positions(
+        &mut self,
+        terminal: Uuid,
+        view: &RackView,
+        range: &[(Uuid, u32)],
+        text: &str,
+    ) -> Outcome {
+        let cursor = self.station_tab().and_then(|t| t.cursor);
+        if range.is_empty() {
+            return self.rack_refuse(cursor, strings::text(key!("rack-paste-on-position")).to_owned());
+        }
+        let parts = self
+            .tools
+            .catalogue
+            .as_ref()
+            .map(|(_, c)| c.parts.clone())
+            .unwrap_or_default();
+        let plates = self
+            .project_session()
+            .map(ew_api::Session::plate_parts)
+            .unwrap_or_default();
+        let lines: Vec<&str> = text.lines().collect();
+        let lines: &[&str] = match lines.iter().rposition(|l| !l.trim().is_empty()) {
+            Some(last) => &lines[..=last],
+            None => &[],
+        };
+        let start = view
+            .cells
+            .iter()
+            .position(|c| (c.module, c.position) == range[0])
+            .unwrap_or(0);
+        let tag = view.tag.clone();
+        let count = view.cells.len();
+        // One line onto a range goes to every position of it.
+        let targets: Vec<(usize, (Uuid, u32))> = if lines.len() == 1 && range.len() > 1 {
+            range.iter().map(|r| (0, *r)).collect()
+        } else {
+            (0..lines.len()).map(|i| (i, (Uuid::nil(), 0))).collect()
+        };
+        let mut rows: Vec<(Uuid, u32, OccupancyParam)> = Vec::new();
+        let mut out: Vec<String> = Vec::new();
+        for (i, at) in targets {
+            let place = if at.1 == 0 {
+                view.cells.get(start + i).map(|c| (c.module, c.position))
+            } else {
+                Some(at)
+            };
+            match (match_line(lines[i], &parts, &plates), place) {
+                (Line::Keep, _) => {}
+                (_, None) => out.push(strings::format(
+                    key!("rack-paste-past-end"),
+                    &[
+                        &(i + 1).to_string(),
+                        &(start + i + 1).to_string(),
+                        &tag,
+                        &count.to_string(),
+                    ],
+                )),
+                (Line::Holds(holds), Some((m, n))) => {
+                    let holds = match holds {
+                        OccupancyParam::Valve { part, .. } => OccupancyParam::Valve {
+                            state: view
+                                .cells
+                                .iter()
+                                .find(|c| c.module == m && c.position == n)
+                                .and_then(|c| c.at.state)
+                                .unwrap_or(ValveStateParam::Used),
+                            part,
+                        },
+                        other => other,
+                    };
+                    rows.push((m, n, holds));
+                }
+                (Line::Out(why), Some(_)) => out.push(why),
+            }
+        }
+        if rows.is_empty() {
+            let why = out
+                .first()
+                .cloned()
+                .unwrap_or_else(|| strings::text(key!("rack-paste-nothing")).to_owned());
+            return self.rack_refuse(cursor, why);
+        }
+        let changed = rows.len();
+        let command = self.positions_command(terminal, rows);
+        let lead = (!out.is_empty()).then(|| {
+            ew_api::Text::bare(strings::format_counts(
+                crate::count_key!("rack-paste-lead"),
+                &[changed, out.len()],
+                &[],
+            ))
+        });
+        let origin = CardOrigin::Bulk {
+            rows: out
+                .into_iter()
+                .map(|why| crate::preview::PreviewNotice::line(ew_api::Text::bare(why)))
+                .collect(),
+            lead,
+            made: None,
+        };
+        let out = self.preview_host_card_as(&command, key!("reason-bulk"), origin);
+        self.range_refused(cursor, out)
+    }
+
+    /// `plc.rack_cell {column?, text?, state?, down?, cancel?}`: the Part cell of the position under the cursor (F2 or a
+    /// click opens it with `text` absent; `text` commits it, and with `down` (Enter) the cursor goes to the next
+    /// position; `cancel` closes it) and its State list (`column` `state` with `state`). Each is a one-row
+    /// `valve.set_positions` committed at once, as a table cell is; a number the Part cell does not know is refused
+    /// under the row in the paste's words.
+    pub(crate) fn act_plc_rack_cell(&mut self, p: &Map<String, Value>) -> Outcome {
+        let terminal = or_return!(self.rack_station());
+        let Some(view) = self.shown_rack() else {
+            return Outcome::refused(key!("reason-rack-closed"));
+        };
+        let cursor = self.station_tab().and_then(|t| t.cursor);
+        let Some(StationCursor::Position { module, position }) = cursor else {
+            return self.rack_refuse(cursor, strings::text(key!("rack-choose-position")).to_owned());
+        };
+        let at = view
+            .cells
+            .iter()
+            .find(|c| c.module == module && c.position == position)
+            .map(|c| c.at.clone());
+        if flag(p, "cancel") {
+            if let Some(tab) = self.station_tab_mut() {
+                tab.part_cell = None;
+            }
+            return Outcome::Done;
+        }
+        let holds = if string_param(p, "column").ok().flatten() == Some("state") {
+            let word = string_param(p, "state").ok().flatten().unwrap_or_default();
+            let Some(state) = state_param(word) else {
+                return failed(key!("error-bad-param"), &["state"]);
+            };
+            if at.as_ref().and_then(|a| a.state).is_none() {
+                return self.rack_refuse(cursor, strings::text(key!("rack-state-no-valve")).to_owned());
+            }
+            OccupancyParam::Valve { state, part: None }
+        } else {
+            let text = match string_param(p, "text") {
+                Ok(Some(t)) => t.to_owned(),
+                Ok(None) => {
+                    // The field opens with the position's part number (a plate's words).
+                    let shown = at
+                        .map(|a| {
+                            if a.blank {
+                                strings::text(key!("rack-blank-plate")).to_owned()
+                            } else {
+                                a.part_number
+                            }
+                        })
+                        .unwrap_or_default();
+                    if let Some(tab) = self.station_tab_mut() {
+                        tab.part_cell = Some(shown);
+                    }
+                    return Outcome::Done;
+                }
+                Err(e) => return e,
+            };
+            let parts = self
+                .tools
+                .catalogue
+                .as_ref()
+                .map(|(_, c)| c.parts.clone())
+                .unwrap_or_default();
+            let plates = self
+                .project_session()
+                .map(ew_api::Session::plate_parts)
+                .unwrap_or_default();
+            match match_line(&text, &parts, &plates) {
+                Line::Keep => {
+                    if let Some(tab) = self.station_tab_mut() {
+                        tab.part_cell = None;
+                    }
+                    return Outcome::Done;
+                }
+                Line::Out(why) => {
+                    if let Some(tab) = self.station_tab_mut() {
+                        tab.part_cell = Some(text);
+                    }
+                    return self.rack_refuse(cursor, why);
+                }
+                Line::Holds(OccupancyParam::Valve { part, .. }) => OccupancyParam::Valve {
+                    state: at.and_then(|a| a.state).unwrap_or(ValveStateParam::Used),
+                    part,
+                },
+                Line::Holds(other) => other,
+            }
+        };
+        let command = self.positions_command(terminal, vec![(module, position, holds)]);
+        let out = self.rack_commit(cursor, &command);
+        if out != Outcome::Done {
+            return out;
+        }
+        if let Some(tab) = self.station_tab_mut() {
+            tab.part_cell = None;
+        }
+        if flag(p, "down") {
+            let step = Map::from_iter([("step".to_owned(), Value::from(1))]);
+            return self.act_plc_rack_select(&step);
+        }
+        out
+    }
+
+    /// `plc.rack_fact {fact, text?, cancel?}`: a field of a valve terminal's header typed in place (`fact`
+    /// `positions`, `order_code_1` or `order_code_2`): without `text` it opens with the value, `cancel` closes it, and
+    /// `text` sets it. A new count is `valve_terminal.set_count`, previewed in the Preview tab (for a station not made
+    /// yet it is the count Create gives it); an order code is one `fields.set` of the terminal's order codes. A value
+    /// refused stays in the field with the sentence under the rack.
+    pub(crate) fn act_plc_rack_fact(&mut self, p: &Map<String, Value>) -> Outcome {
+        let fact = match string_param(p, "fact").ok().flatten() {
+            Some("positions") => RackFact::Positions,
+            Some("order_code_1") => RackFact::OrderCode(1),
+            Some("order_code_2") => RackFact::OrderCode(2),
+            _ => return failed(key!("error-bad-param"), &["fact"]),
+        };
+        let Some(view) = self.shown_rack() else {
+            return Outcome::refused(key!("reason-rack-closed"));
+        };
+        if flag(p, "cancel") {
+            if let Some(tab) = self.station_tab_mut() {
+                tab.fact = None;
+            }
+            return Outcome::Done;
+        }
+        let draft = self.station_tab().and_then(|t| t.draft.clone());
+        let text = match string_param(p, "text") {
+            Ok(Some(t)) => t.trim().to_owned(),
+            Ok(None) => {
+                let shown = match fact {
+                    RackFact::Positions => {
+                        let typed = draft.as_ref().and_then(|d| d.positions);
+                        typed
+                            .or(view.count.as_ref().map(|c| c.count))
+                            .map(|n| n.to_string())
+                            .unwrap_or_default()
+                    }
+                    RackFact::OrderCode(n) => view
+                        .order_codes
+                        .get(usize::from(n) - 1)
+                        .map(|(_, c)| c.clone())
+                        .unwrap_or_default(),
+                };
+                if let Some(tab) = self.station_tab_mut() {
+                    tab.fact = Some((fact, shown));
+                }
+                return Outcome::Done;
+            }
+            Err(e) => return e,
+        };
+        let head = Some(StationCursor::Head);
+        let keep = |s: &mut Self, why: String| {
+            if let Some(tab) = s.station_tab_mut() {
+                tab.fact = Some((fact, text.clone()));
+            }
+            s.rack_refuse(head, why)
+        };
+        let out = match fact {
+            RackFact::Positions => {
+                let Some(count) = view.count.clone() else {
+                    return failed(key!("error-bad-param"), &["fact"]);
+                };
+                let Some((min, max)) = count.range else {
+                    let n = count.count.to_string();
+                    return keep(
+                        self,
+                        strings::format(key!("rack-count-one-size"), &[&view.tag, &n]),
+                    );
+                };
+                let typed = text.parse::<u16>().ok().filter(|n| (min..=max).contains(n));
+                let Some(n) = typed else {
+                    let words = [view.part_number.as_str(), &min.to_string(), &max.to_string()];
+                    return keep(self, strings::format(key!("rack-count-range"), &words));
+                };
+                if draft.is_some() {
+                    if let Some(tab) = self.station_tab_mut()
+                        && let Some(d) = tab.draft.as_mut()
+                    {
+                        d.positions = Some(n);
+                        tab.fact = None;
+                        tab.error = None;
+                    }
+                    return Outcome::Done;
+                }
+                let terminal = or_return!(self.rack_station());
+                if n == count.count {
+                    Outcome::Done
+                } else {
+                    let out = self.preview_bulk(&SetCount {
+                        terminal: Id::from_uuid(terminal),
+                        count: n,
+                        copies: Vec::new(),
+                    });
+                    if let Outcome::Failed { message } = out {
+                        return keep(self, message);
+                    }
+                    out
+                }
+            }
+            RackFact::OrderCode(n) => {
+                let terminal = or_return!(self.rack_station());
+                let Some(session) = self.project_session() else {
+                    return Outcome::refused(key!("reason-no-project"));
+                };
+                match session.order_code_edit(terminal, usize::from(n), &text) {
+                    Ok(None) => Outcome::Done,
+                    Ok(Some(set)) => {
+                        let out = self.rack_commit(head, &set);
+                        if let Outcome::Failed { message } = out {
+                            return keep(self, message);
+                        }
+                        out
+                    }
+                    Err(why) => {
+                        let why = strings::render(&why);
+                        return keep(self, why);
+                    }
+                }
+            }
+        };
+        if let Some(tab) = self.station_tab_mut() {
+            tab.fact = None;
+        }
+        out
+    }
+}

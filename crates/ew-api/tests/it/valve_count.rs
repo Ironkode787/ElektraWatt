@@ -354,7 +354,7 @@ fn several_positions_are_set_in_one_step() {
     )
     .expect_err("a relay is no valve");
     assert!(
-        e.contains("EW-GEN-RLY-1 is no valve for a terminal: such a valve names its solenoids and has no PLC data"),
+        e.contains("EW-GEN-RLY-1 is no valve for a valve terminal: such a valve names its solenoids and has no PLC data"),
         "{e}"
     );
 }

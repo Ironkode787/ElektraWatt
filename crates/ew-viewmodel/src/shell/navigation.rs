@@ -373,15 +373,24 @@ impl Frame {
 }
 
 impl Whole {
-    /// A tab's title: `<folio> <title>`; a station's view `<tag> · rack` (a station drawn nowhere by its part
-    /// number, one not made yet "New station").
+    /// A tab's title: `<folio> <title>`; a station's view `<tag> · rack`, a valve terminal's `<tag> · positions` (a
+    /// station drawn nowhere by its part number, one not made yet "New station").
     pub fn tab_title(&self, tab: &Tab) -> String {
         if let Some(s) = &tab.station {
             return match s.station.and_then(|id| self.rack_view(id)) {
-                Some(v) if v.head.unnumbered && !v.part.is_empty() => {
-                    strings::format(key!("station-tab-title"), &[&v.part_number])
+                Some(v) => {
+                    let key = if v.count.is_some() || v.multipin {
+                        key!("station-tab-title-positions")
+                    } else {
+                        key!("station-tab-title")
+                    };
+                    let name = if v.head.unnumbered && !v.part.is_empty() {
+                        &v.part_number
+                    } else {
+                        &v.tag
+                    };
+                    strings::format(key, &[name])
                 }
-                Some(v) => strings::format(key!("station-tab-title"), &[&v.tag]),
                 None => strings::text(key!("rack-new-title")).to_owned(),
             };
         }
@@ -1875,12 +1884,16 @@ impl Whole {
     // The grid cursor
 
     pub(crate) fn act_cursor(&mut self, p: &Map<String, Value>, dx: i64, dy: i64, cell: bool) -> Outcome {
-        // In a station's view the arrows go from slot to slot, or from cell to cell of its channel table.
+        // In a station's view the arrows go from slot to slot, or from cell to cell of its channel table; Shift and an
+        // arrow extend a range of a valve terminal's positions (doc 10 "A range of positions").
         if self.station_tab().is_some() {
-            if self.step_channel_cursor(dx, dy) {
+            if !cell && self.step_channel_cursor(dx, dy) {
                 return Outcome::Done;
             }
-            let step = Map::from_iter([("step".to_owned(), Value::from(dx + dy))]);
+            let mut step = Map::from_iter([("step".to_owned(), Value::from(dx + dy))]);
+            if cell {
+                step.insert("to".to_owned(), Value::Bool(true));
+            }
             return run_handler!(self, "plc.rack_select", &step);
         }
         let g = or_return!(self.group_param(p));

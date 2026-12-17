@@ -21,8 +21,8 @@
 
 use ew_api::commands::{
     Command as _, DeleteSelection, DeviceScope, FreezeAddresses, MergeStructureNodes, MoveLayoutSpace,
-    NumberingScheme, PageScope, Readdress, RenumberDevices, RenumberOptions, RenumberPages, RenumberWires,
-    UpdateLibraryCopies, WireScope,
+    NumberingScheme, OccupancyParam, PageScope, Readdress, RenumberDevices, RenumberOptions, RenumberPages,
+    RenumberWires, SetPositions, UpdateLibraryCopies, WireScope,
 };
 use ew_api::output::{Id, Uuid};
 use ew_api::{DynCommand, PurgeError, Submit};
@@ -479,6 +479,7 @@ impl Whole {
                 .or(copied)
                 .or_else(|| self.libraries_update_toast(&card))
                 .or_else(|| self.structure_toast(&card))
+                .or_else(|| self.positions_toast(&card))
                 .or_else(|| {
                     let (device, on) = self.shares_moved_to(&card)?;
                     Some(self.card_drawn_on(device, &on))
@@ -551,6 +552,44 @@ fn renumber_toast(card: &Card) -> Option<String> {
 }
 
 impl Frame {
+    /// What Apply of a card of a valve terminal's positions did (doc 10 §3.7), as its toast says it: what went on the
+    /// positions, from the first to the last, and how many pasted lines were left out; `None` for another card.
+    fn positions_toast(&self, card: &Card) -> Option<String> {
+        if card.edit.command.name != SetPositions::NAME {
+            return None;
+        }
+        let set = card.edit.command.parse::<SetPositions>().ok()??;
+        let tag = self
+            .project_session()?
+            .device_tag(set.terminal.as_uuid())
+            .unwrap_or_default();
+        let all = |f: fn(&OccupancyParam) -> bool| set.rows.iter().all(|r| f(&r.holds));
+        let key = if all(|h| matches!(h, OccupancyParam::Valve { part: Some(_), .. })) {
+            crate::count_key!("toast-positions-filled")
+        } else if all(|h| matches!(h, OccupancyParam::Blank { .. })) {
+            crate::count_key!("toast-positions-blanked")
+        } else if all(|h| matches!(h, OccupancyParam::Empty)) {
+            crate::count_key!("toast-positions-emptied")
+        } else if all(|h| matches!(h, OccupancyParam::Valve { part: None, .. })) {
+            crate::count_key!("toast-positions-state")
+        } else {
+            crate::count_key!("toast-positions-set")
+        };
+        let (first, last) = (set.rows.first()?.position, set.rows.last()?.position);
+        let mut text = strings::format_counted(
+            key,
+            set.rows.len(),
+            &[&first.to_string(), &last.to_string(), &tag],
+        );
+        if let CardOrigin::Bulk { rows, .. } = &card.origin
+            && !rows.is_empty()
+        {
+            let left = strings::format_count(crate::count_key!("toast-lines-left-out"), rows.len());
+            text = format!("{text} {left}");
+        }
+        Some(text)
+    }
+
     /// What Apply of Move layout's or Merge into's card did, as its toast says it, read before it commits: the layout
     /// of one location moved to another, one node merged into another; `None` for another card.
     fn structure_toast(&self, card: &Card) -> Option<String> {

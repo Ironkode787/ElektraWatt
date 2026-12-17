@@ -82,6 +82,12 @@ count-box-pins = { $p0 ->
        *[other] { $p0 } connection points
     }
 mltext-replace = Replace the neutral text
+count-positions = { $p0 ->
+        [one] { $p0 } position
+       *[other] { $p0 } positions
+    }
+tool-positions = Positions
+tool-positions-field = Positions of the valve terminal
 mltext-keep = Keep it
 category-from_end = From end
 category-place = Place
@@ -657,6 +663,8 @@ field-word-phases = Phases
 field-word-pin-map = Pin map
 field-word-plc-module = PLC module
 field-word-plc-station = PLC station
+field-word-valve-terminal = Valve terminal
+field-device-valve-terminal-positions = Positions
 field-word-points = Points
 field-word-port-label = Port label
 field-word-pos = Position
@@ -877,7 +885,7 @@ field-help-potential-def-circuit-class = The circuit class of the potential: mai
 field-help-potential-def-props = Wire properties for every wire on the potential. They come before the profiles and the defaults; a wire's own override comes before them.
 field-help-potential-def-at = The point where the potential is defined: a connection point or a junction.
 field-help-device-derived-tag = The device's tag as printed (-101K1). Computed: the numbering makes it from the device's page, letter and counter, and changes it when the device moves. Freeze keeps it as it is now, whatever the numbering does; typing another tag here freezes that one.
-field-help-device-derived-valve-positions = What each valve position of the valve terminal holds: a valve, a blanking plate, or nothing. A position is filled where it is drawn, or in the station's rack (Rack…).
+field-help-device-derived-valve-positions = What each valve position of the valve terminal holds: a valve, a blanking plate, or nothing. A position is filled where it is drawn, or in the valve terminal's view (Positions…).
 field-help-device-tag = How the device's tag is made: its letter, its counter, a frozen tag and the numbering scheme.
 field-help-device-tag-letter = The code letter of the tag (K for a contactor). Changing it renumbers the device.
 field-help-device-tag-counter = The number in the device's tag, such as 1 in -101K1. Numbering keeps it; empty, it gives the next free number. Another number here retags the device and its cross-references follow.
@@ -949,6 +957,8 @@ field-help-device-plc-station = The PLC station's settings: its configuration pr
 field-help-device-plc-station-config-project = The PLC configuration project the station belongs to.
 field-help-device-plc-station-order = The station's place among the stations of its configuration project.
 field-help-device-plc-station-role = The station's role, such as the head station or a remote one.
+field-help-device-valve-terminal = What the valve terminal itself says of its positions.
+field-help-device-valve-terminal-positions = How many positions the valve terminal has, where its part is made in a range; outside the range its part's count holds. The Positions field in the header of its view changes it.
 field-help-device-assembly = The assembly's settings: what its bill of materials lists.
 field-help-device-assembly-bom-basis = Whether the bill of materials lists the assembly's order codes or its components.
 field-help-word-configs = The assembly's order codes, order code 1 first. In the assembly's bill of materials each order code with a part prints one line in place of the part lines of the devices it covers.

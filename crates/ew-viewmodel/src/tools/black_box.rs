@@ -25,7 +25,10 @@
 //!
 //! **A valve terminal drawn as its positions** ([`BlackBoxTool::with_slots`], doc 11 §3.2): the box is sized by the
 //! terminal's positions, not by two clicks; armed, the tool shows it dashed with its top-left corner at the pointer, and
-//! one click commits `box.black` with `box: {outline, slots: {pitch}}` (`ew_api::geometry::slot_box`). **A multipin
+//! one click commits `box.black` with `box: {outline, slots: {pitch}}` (`ew_api::geometry::slot_box`). **A terminal's
+//! part made in a range** ([`BlackBoxTool::with_range`], doc 11 §3.2 rule 2) gives the tool options card a Positions
+//! field: the count it starts at is the part's, a new one grows or shrinks the box drawn as positions, and the click
+//! sends it as `positions`. **A multipin
 //! terminal's plug** ([`BlackBoxTool::with_pins`]) is placed the same way, sized by its pins down its two sides
 //! ([`pin_layout`]). Such a one-click box stands inside the frame's drawing area, moved there by whole grid steps where
 //! it would leave it, and is refused with its size where it is larger than the area (`reason-box-too-large`) and on
@@ -40,7 +43,7 @@
 //! outline a vertex grip moves that vertex alone and an edge grip translates an axis-aligned edge (another edge is
 //! refused, `reason-grip-not-axis`). Select drags them (and a box CP along the outline) and commits `box.reshape`.
 
-use crate::key;
+use crate::{key, strings};
 use ew_api::AnyCommand;
 use ew_api::commands::{Command as _, PlaceBlackBox, PlaceBusSymbol, PortsTarget};
 use ew_api::geometry::Dir;
@@ -307,6 +310,18 @@ pub fn card_column(
     Some(out)
 }
 
+/// The Positions field of the tool options card while a valve terminal's part made in a range hangs on the pointer
+/// (doc 11 §3.2 rule 2): "Positions [4] 4 to 24".
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct PositionsCard {
+    /// The count a click gives the terminal.
+    pub count: u16,
+    /// The range its part is made in (fewest, most).
+    pub range: (u16, u16),
+    /// A text the field refused, with the sentence under it; it stays in the field.
+    pub refused: Option<(String, String)>,
+}
+
 /// The tool's state.
 #[derive(Clone, PartialEq, Eq, Debug)]
 enum State {
@@ -336,6 +351,11 @@ pub struct BlackBoxTool {
     /// Whether a part without a symbol of its own is placed as a device (Place, Insert device, the station view's
     /// Place here), not drawn with the Black box tool: its pins give its box, one click places it.
     drawn_as_box: bool,
+    /// A valve terminal's part made in a range: its range and the count a click gives the terminal
+    /// ([`Self::with_range`]).
+    range: Option<((u16, u16), u16)>,
+    /// A Positions text the card refused, with the sentence under it.
+    refused: Option<(String, String)>,
     /// The pages after its first of the card the last click put down ([`Self::further_pages`]), which the host makes
     /// and draws in its commit's step.
     further: Vec<SharePage>,
@@ -358,6 +378,8 @@ impl BlackBoxTool {
             slots: None,
             pins: false,
             drawn_as_box: false,
+            range: None,
+            refused: None,
             further: Vec::new(),
             plan: None,
             pages_after: None,
@@ -374,6 +396,59 @@ impl BlackBoxTool {
     pub fn with_slots(mut self, count: Option<u16>) -> BlackBoxTool {
         self.slots = count.filter(|n| *n > 0);
         self
+    }
+
+    /// The tool placing a valve terminal whose part is made in `range` (fewest, most) with `count` positions, which
+    /// the tool options card's Positions field changes (doc 11 §3.2 rule 2); `None` for any other part.
+    pub fn with_range(mut self, range: Option<((u16, u16), u16)>) -> BlackBoxTool {
+        self.range = range;
+        self
+    }
+
+    /// The Positions field of the tool options card; `None` unless the part is made in a range.
+    pub fn positions_card(&self) -> Option<PositionsCard> {
+        let (range, count) = self.range?;
+        Some(PositionsCard {
+            count,
+            range,
+            refused: self.refused.clone(),
+        })
+    }
+
+    /// The count typed into the Positions field: a whole number in the range becomes the count a click gives, and the
+    /// box drawn as positions grows or shrinks with it; anything else stays in the field with the sentence that says
+    /// the range. `false` when it was refused.
+    pub fn set_positions(&mut self, text: &str) -> bool {
+        let Some(((min, max), _)) = self.range else {
+            return false;
+        };
+        match text
+            .trim()
+            .parse::<u16>()
+            .ok()
+            .filter(|n| (min..=max).contains(n))
+        {
+            Some(n) => {
+                self.range = Some(((min, max), n));
+                if self.slots.is_some() {
+                    self.slots = Some(n);
+                }
+                self.refused = None;
+                true
+            }
+            None => {
+                let number = match &self.target {
+                    BoxTarget::Part { number, .. } => number.clone(),
+                    _ => String::new(),
+                };
+                let why = strings::format(
+                    key!("rack-count-range"),
+                    &[&number, &min.to_string(), &max.to_string()],
+                );
+                self.refused = Some((text.to_owned(), why));
+                false
+            }
+        }
     }
 
     /// The tool placing a multipin valve terminal's plug: one click, the box sized by its pins ([`pin_layout`]).
@@ -761,6 +836,9 @@ impl BlackBoxTool {
         if let Some(t) = &self.rep_type {
             params["rep_type"] = Value::String(t.clone());
         }
+        if let Some((_, count)) = self.range {
+            params["positions"] = json!(count);
+        }
         Some(Box::new(AnyCommand::named::<PlaceBlackBox>(params)))
     }
 
@@ -1054,12 +1132,21 @@ impl Tool for BlackBoxTool {
             BoxTarget::Ports { shape, .. } => shape.sockets.len(),
             _ => self.cps().len(),
         };
+        // A valve terminal drawn as its positions counts its positions, not the pins of its part's box.
+        let plan = self.plan.clone().or_else(|| {
+            self.slots
+                .map(|n| strings::format_count(crate::count_key!("count-positions"), usize::from(n)))
+        });
         Some(Ghost::Box {
             outline,
             cps,
-            plan: self.plan.clone(),
+            plan,
             pages_after: self.pages_after.clone(),
         })
+    }
+
+    fn as_any(&self) -> Option<&dyn std::any::Any> {
+        Some(self)
     }
 
     fn as_any_mut(&mut self) -> Option<&mut dyn std::any::Any> {

@@ -645,6 +645,60 @@ pub(crate) fn place_fields(
     }
 }
 
+/// The Positions field of a valve terminal's part made in a range while it hangs on the pointer (doc 11 §3.2 rule 2):
+/// "Positions [4] 4 to 24", and under it the sentence of a count it refused, which stays in the field. It commits when
+/// it is left changed (Enter, Tab, a click elsewhere: `fluid.positions`), never per keystroke; Escape leaves it. `start`:
+/// what a digit typed on the page began, which the field takes in place of its value.
+pub(crate) fn positions_fields(
+    ui: &mut Ui,
+    card: &tools::PositionsCard,
+    start: Option<String>,
+    events: &mut Vec<crate::app::Event>,
+) {
+    let id = egui::Id::unique("tool-positions");
+    ui.vertical(|ui| {
+        ui.horizontal(|ui| {
+            ui.label(strings::text(key!("tool-positions")));
+            let shown = card
+                .refused
+                .as_ref()
+                .map_or_else(|| card.count.to_string(), |(typed, _)| typed.clone());
+            let mut text = ui
+                .data(|d| d.get_temp::<String>(id.with("text")))
+                .unwrap_or_else(|| shown.clone());
+            if let Some(s) = &start {
+                text.clone_from(s);
+            }
+            let edit = ui.add(egui::TextEdit::singleline(&mut text).id(id).desired_width(40.0));
+            let name = strings::text(key!("tool-positions-field"));
+            edit.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, name));
+            if start.is_some() {
+                edit.request_focus();
+            }
+            if edit.lost_focus() {
+                ui.data_mut(|d| d.remove::<String>(id.with("text")));
+                let escape = ui.input(|i| i.key_pressed(egui::Key::Escape));
+                if !escape && text != shown {
+                    events.push(crate::app::Event::Action(
+                        "fluid.positions",
+                        serde_json::json!({ "text": text }),
+                    ));
+                }
+            } else if edit.has_focus() || start.is_some() {
+                ui.data_mut(|d| d.insert_temp(id.with("text"), text));
+            }
+            let (min, max) = card.range;
+            ui.label(strings::format(
+                key!("rack-fact-range"),
+                &[&min.to_string(), &max.to_string()],
+            ));
+        });
+        if let Some((_, why)) = &card.refused {
+            ui.label(egui::RichText::new(why).color(ui.visuals().error_fg_color));
+        }
+    });
+}
+
 /// The layout place options on the tool options card (doc 16a §5.2, §6.20): the sticky mode Free | Push | Swap and the
 /// grid step 5 mm | 1 mm, each a segmented control that sends `layout.options` with its member.
 pub(crate) fn layout_fields(ui: &mut Ui, options: tools::LayoutOptions, events: &mut Vec<crate::app::Event>) {

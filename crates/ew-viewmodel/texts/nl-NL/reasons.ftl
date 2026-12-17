@@ -389,6 +389,7 @@ reason-bind-module-undrawn = De module van het kanaal staat nog op geen schemapa
 reason-bind-off-card = Het aansluitpunt ligt niet op de module van het kanaal: een kanaal koppelt een pen van zijn module of de spoel van een ventiel erop
 reason-no-cards-without-cpu = Geen PLC-module wacht op een station: een module komt in een station via zijn rek, met Rek op het tabblad PLC
 reason-rack-closed = Er is geen rek van een station open: open er een met Rek op het tabblad PLC
+reason-no-positions-field = Er hangt geen ventieleiland met een bereik van posities aan de aanwijzer
 reason-rack-no-part = Er wordt geen moduleartikel aangeboden: importeer artikelen met PLC-modulegegevens of installeer een artikelbibliotheek
 reason-line-no-port = De slang eindigt op geen aansluitpunt: een medium wordt op een poort gedefinieerd
 reason-bind-wired-pins = Het apparaat is met meer dan één pen van de module bedraad: zet het kanaal op de pen van de module die u bedoelt

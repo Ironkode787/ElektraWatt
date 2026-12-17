@@ -464,8 +464,11 @@ impl Whole {
                 _ => {}
             }
         }
-        // In a made station's view F2 opens the channel cell the keyboard cursor stands on, else changes the tag
-        // under the cursor, the station's on its head.
+        // In a made station's view F2 opens the channel cell the keyboard cursor stands on, else the Part cell of a
+        // valve terminal's position, else changes the tag under the cursor, the station's on its head.
+        let on_position = self.station_tab().is_some_and(|t| {
+            t.draft.is_none() && matches!(t.cursor, Some(crate::area::StationCursor::Position { .. }))
+        });
         if action == "text.edit"
             && self.focused_navigator().is_none()
             && self.station_tab().is_some_and(|t| t.draft.is_none())
@@ -473,7 +476,14 @@ impl Whole {
             if self.station_channel_cursor().is_some() {
                 return ("plc.rack_channel", Value::Null);
             }
+            if on_position {
+                return ("plc.rack_cell", Value::Null);
+            }
             return ("plc.rack_rename", Value::Null);
+        }
+        // On a valve terminal's positions Ctrl+D fills down (doc 10 §3.7).
+        if action == "edit.duplicate" && self.focused_navigator().is_none() && on_position {
+            return ("plc.rack_positions", json!({ "op": "fill_down" }));
         }
         match action {
             "pages.move_up" if strips => ("strip.move", json!({ "step": -1 })),

@@ -77,6 +77,24 @@ pub struct StationTab {
     /// on a cell or Tab puts it there, and it stays when the field closes; F2 opens it and the arrows walk the cells,
     /// until a place chosen in the rack takes the keys back.
     pub channel_cursor: Option<(ew_api::output::Uuid, &'static str)>,
+    /// The far end of a range of a valve terminal's positions (Shift+click, Shift+arrows, a drag): the range runs from
+    /// the cursor to it in the rack's order; `None` for the cursor's place alone.
+    pub to: Option<StationCursor>,
+    /// A field of a valve terminal's header being typed in, with the text it opens with, which is the typed text after
+    /// a refusal.
+    pub fact: Option<(RackFact, String)>,
+    /// The Part cell of the position under the cursor being typed in, with its text.
+    pub part_cell: Option<String>,
+}
+
+/// A field of a valve terminal's header in its station view (doc 10, the station's view), each typed in place as the
+/// tag is.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum RackFact {
+    /// Its count of positions, for a part made in a range (`valve_terminal.set_count`).
+    Positions,
+    /// Its first or second order code (1 or 2; `fields.set assembly.configs`).
+    OrderCode(u8),
 }
 
 /// A place in a station's rack.
@@ -557,6 +575,31 @@ pub fn rack_position_text(p: &ew_api::output::RackPosition) -> String {
     }
 }
 
+/// The positions of `view` from `cursor` to `to` in the rack's order (a valve terminal's own positions, then each
+/// module's), as `(module, position)`: the cursor's position alone without `to`; empty where the cursor stands on no
+/// position.
+pub fn rack_range(
+    view: &ew_api::output::RackView,
+    cursor: Option<StationCursor>,
+    to: Option<StationCursor>,
+) -> Vec<(ew_api::output::Uuid, u32)> {
+    let at = |c: Option<StationCursor>| match c {
+        Some(StationCursor::Position { module, position }) => view
+            .cells
+            .iter()
+            .position(|x| x.module == module && x.position == position),
+        _ => None,
+    };
+    let Some(a) = at(cursor) else {
+        return Vec::new();
+    };
+    let b = at(to).unwrap_or(a);
+    view.cells[a.min(b)..=a.max(b)]
+        .iter()
+        .map(|c| (c.module, c.position))
+        .collect()
+}
+
 /// What a new station is, as the new-station dialog asks it; it narrows the head parts offered
 /// (`Session::station_parts`).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -639,6 +682,9 @@ pub struct StationDraft {
     pub modules: Vec<Uuid>,
     /// The tag typed for it, which Create gives it frozen; `None`: the tag its page gives it when it is drawn.
     pub tag: Option<String>,
+    /// The count of positions typed for a valve terminal whose head part is made in a range, which Create gives it;
+    /// `None`: its part's count.
+    pub positions: Option<u16>,
 }
 
 #[cfg(test)]

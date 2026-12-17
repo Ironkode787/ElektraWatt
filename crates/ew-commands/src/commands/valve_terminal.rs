@@ -262,7 +262,7 @@ pub(crate) fn refuse_unfit_placement(
 }
 
 /// Gives a terminal placed from a part made in a range its count (doc 11 §3.2 rule 2): `positions` of `box.black`
-/// and `device.place`, refused outside the range as `valve_terminal.set_count` refuses it. A count equal to the part's
+/// and `plc.add_station`, refused outside the range as `valve_terminal.set_count` refuses it. A count equal to the part's
 /// is stored as none.
 pub(crate) fn give_count(
     tx: &mut TxBuilder<'_>,
@@ -327,7 +327,7 @@ pub struct PositionRow {
 /// 5/2 valve, solenoid and spring · 14 Q2.4"; a module's position names its module). Refused whole: a device that is
 /// no valve terminal; no rows; a module that is not the terminal's; a position named twice or outside its module's
 /// count ("-202K1 has 8 positions: there is no position 9"); a valve part that is no valve for a terminal
-/// ("EW-GEN-K-1 is no valve for a terminal: such a valve names its solenoids and has no PLC data"); on a terminal
+/// ("EW-GEN-K-1 is no valve for a valve terminal: such a valve names its solenoids and has no PLC data"); on a terminal
 /// drawn as its positions, a valve part new to its position for whose valve function neither the project nor `copies`
 /// holds a symbol to draw it in its cell. Bulk: previewed, one undo step. Outcome: the terminal.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]

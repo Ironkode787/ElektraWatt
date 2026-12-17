@@ -149,8 +149,10 @@ multipin EW-GEN-VTP-1 are of one size.
 2. **Asked on placing.** While a part made in a range hangs on the pointer (Fluid ▸ Place ▸ Valve terminal…'s A new
    terminal…, the device browser, Parts' Use it now, `place.pick`), the tool options card ([16a](16a-layout.md) §5.2)
    shows **Positions** with the range after it, "Positions [4] 4 to 24" ("Posities [4] 4 tot 24"), starting at the
-   part's count. A digit typed while the box hangs on the pointer goes into the field, and on a fluid page the box
-   drawn as positions grows and shrinks with it. The click places the terminal with its count in the same undo step
+   part's count. A digit typed while the box hangs on the pointer goes into the field, which takes the count when it
+   is left (Enter, Tab, the press of the click on the page; never a keystroke at a time, as the card's other fields,
+   doc 16a §5.2); on a fluid page the box drawn as positions then grows and shrinks with it, and the pointer's note
+   counts positions ("8 positions"), not connection points. The click places the terminal with its count in the same undo step
    (`positions` of `box.black`, refused outside the range: a terminal's main function is its box, which `box.black`
    places and `device.place` does not); a part of one size shows no field. A
    value outside the range, or no whole number, stays in the field with the sentence under it: "EW-GEN-VTM-2 takes 4

@@ -50,3 +50,9 @@ change here.
 - behaviour-change: EW-CORE-048 judges only an assembly one of whose order codes names a part: order codes typed for the configuration list alone no longer report every child as uncovered.
 - behaviour-change: The valve-terminal configuration list gains an Order code column after Module part: a terminal's row prints its first order code, each further one a row of its own under it.
 - behaviour-change: The starter valve terminal EW-GEN-VTM-2 is made in 4 to 24 positions, the two valve terminals with a bus node take two modules, and the starter part EW-GEN-VTI-1, an input module for a valve terminal with eight M8 inputs, was added.
+- behaviour-change: A valve terminal's station view is its positions table: Drives and State columns, a position's part typed into its row, and a range of positions (Shift or a drag) filled, blanked, emptied or given a state, filled down (Ctrl+D) or pasted into from a list of part numbers (Ctrl+V), each one previewed undo step.
+- behaviour-change: A valve terminal's station view types its count of positions and its first two order codes in its header; New station… asks the count of a head made in a range.
+- behaviour-change: Placing a valve terminal part made in a range asks its count on the tool options card, and the pointer's note counts positions, not connection points.
+- behaviour-change: On a valve terminal the entries that open the station view read Positions…, and its tab "· positions"; a multipin valve terminal opens the same view from its box.
+- text-change: "is no valve for a terminal" reads "is no valve for a valve terminal".
+- api-add: The window's actions `plc.rack_positions`, `plc.rack_cell`, `plc.rack_fact` and `fluid.positions` script a valve terminal's positions table, its header and the count asked on placing; `plc.rack_select` takes `to`, the far end of a range.

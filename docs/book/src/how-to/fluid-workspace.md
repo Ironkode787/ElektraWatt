@@ -120,9 +120,16 @@ station on PROFIBUS DP", "Valve terminal · multipin, wired"):
    page, and that page shows with the plug on the pointer; click once where it goes. With an electrical page in
    front it is drawn there. Its pins stand down both sides, and beside each pin stands the valve
    and solenoid it drives. Wire a pin to a PLC output, and the valve on the fluid page shows that output.
-6. <a id="the-positions-of-a-valve-terminal"></a>The terminal's rack (**Rack…**, a tab beside the page tabs) shows its positions as places like slots: select one
-   and double-click a valve in the catalogue; its right-click menu offers **Replace valve**, **Empty the position** and
-   **Blanking plate**.
+6. <a id="the-positions-of-a-valve-terminal"></a>The terminal's view (**Positions…**, a tab beside the page tabs) shows its positions as places like slots and as a
+   table: select one and double-click a valve in the catalogue, or press F2 and type its part number into the
+   **Part** cell; its right-click menu offers **Replace valve**, **Empty the position** and **Blanking plate**, and
+   its **State** cell sets Used, Spare, Reserved or Not fitted. Shift+click or drag across rows to mark a range:
+   the view's bar then offers **Fill**, **Blanking plate**, **Empty** and **State** for all of them, Ctrl+D fills
+   the first row down and Ctrl+V pastes a list of part numbers, one a line, from the cursor's position; each shows
+   its preview first, and a line it cannot place is left out with its reason.
+7. A terminal whose part is made in a range of sizes (EW-GEN-VTM-2: 4 to 24 positions) asks its count while it
+   hangs on the pointer: type the count into **Positions** on the tool options card. Later, type a new count into
+   **Positions** in its view's header, beside its **Order code 1** and **Order code 2**.
    **Generate overview…** on the terminal's menu makes the overview pages of its modules and valves, previewed.
 
 ## Tubes and the tube list

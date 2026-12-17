@@ -55,7 +55,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         )),
     ),
     with_params(
-        "head?:bool, slot?:uint, rack?:uint, module?:ref, position?:uint, card?:ref, step?:int",
+        "head?:bool, slot?:uint, rack?:uint, module?:ref, position?:uint, card?:ref, step?:int, to?:bool",
         hidden(act(
             "plc.rack_select",
             View,
@@ -880,6 +880,61 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             writable,
             None,
             |s, p| s.lens_mut::<plc::State>().act_plc_rack_rename(p),
+        )),
+    ),
+    // A valve terminal's positions in its view (doc 10 §3.7): the range commands of the view's bar and menu, the Part
+    // and State cells of the positions table, and the header's Positions and Order code fields.
+    with_params(
+        "op:text, part?:ref, state?:text, column?:text, text?:text",
+        hidden(act(
+            "plc.rack_positions",
+            Command,
+            Menu::Project,
+            &[],
+            writable,
+            None,
+            |s, p| s.lens_mut::<plc::State>().act_plc_rack_positions(p),
+        )),
+    ),
+    with_params(
+        "column?:text, text?:text, state?:text, down?:bool, cancel?:bool",
+        hidden(act(
+            "plc.rack_cell",
+            Command,
+            Menu::Project,
+            &[],
+            writable,
+            None,
+            |s, p| s.lens_mut::<plc::State>().act_plc_rack_cell(p),
+        )),
+    ),
+    with_params(
+        "fact:text, text?:text, cancel?:bool",
+        hidden(act(
+            "plc.rack_fact",
+            Command,
+            Menu::Project,
+            &[],
+            writable,
+            None,
+            |s, p| s.lens_mut::<plc::State>().act_plc_rack_fact(p),
+        )),
+    ),
+    // The Positions field of the tool options card while a valve terminal's part made in a range hangs on the pointer
+    // (doc 11 §3.2 rule 2).
+    with_params(
+        "text:text",
+        hidden(act(
+            "fluid.positions",
+            Command,
+            Menu::Project,
+            &[],
+            project_open,
+            None,
+            |s, p| {
+                s.lens_mut::<crate::shell::schematic::State>()
+                    .act_fluid_positions(p)
+            },
         )),
     ),
     // A channel's symbol or function text typed in the view's channel table.

@@ -643,6 +643,30 @@ toast-terminal-valves-drawn = The valves of { $p0 } stand in its cells, its supp
 toast-fluid-page-made = Fluid page { $p0 } made for it.
 toast-card-joined = { $p0 } joined { $p1 } in slot { $p2 }.
 toast-station-on-bus-page = { $p0 } is drawn on this bus page; Rack… fills its slots.
+toast-positions-filled = { $p0 ->
+        [one] Filled position { $p1 } of { $p3 }
+       *[other] Filled positions { $p1 } to { $p2 } of { $p3 }
+    }.
+toast-positions-blanked = { $p0 ->
+        [one] Put a blanking plate on position { $p1 } of { $p3 }
+       *[other] Put blanking plates on positions { $p1 } to { $p2 } of { $p3 }
+    }.
+toast-positions-emptied = { $p0 ->
+        [one] Emptied position { $p1 } of { $p3 }
+       *[other] Emptied positions { $p1 } to { $p2 } of { $p3 }
+    }.
+toast-positions-state = { $p0 ->
+        [one] Set the state of position { $p1 } of { $p3 }
+       *[other] Set the state of positions { $p1 } to { $p2 } of { $p3 }
+    }.
+toast-positions-set = { $p0 ->
+        [one] Set position { $p1 } of { $p3 }
+       *[other] Set positions { $p1 } to { $p2 } of { $p3 }
+    }.
+toast-lines-left-out = { $p0 ->
+        [one] 1 line was left out
+       *[other] { $p0 } lines were left out
+    }.
 toast-show-folder = Show in folder
 toast-tutorial-here = The tutorial's practice project is under Tutorials in your projects folder.
 toast-tutorial-second-window = The tutorial's practice project is under Tutorials in your projects folder; it opens in a second window, and your project stays open here.

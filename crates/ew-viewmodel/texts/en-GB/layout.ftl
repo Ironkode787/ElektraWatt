@@ -36,6 +36,50 @@ rack-blank = blanking plate
 rack-empty = empty
 rack-position = Position { $p0 }
 rack-order-code = { $p0 }: { $p1 }
+rack-fact-positions = Positions
+rack-fact-range = { $p0 } to { $p1 }
+rack-fact-positions-fixed = { $p0 } positions
+rack-fact-order-code = Order code { $p0 }
+rack-fact-none = none
+rack-fact-field = { $p0 } of { $p1 }
+rack-fact-tip = Click to change it
+rack-count-range = { $p0 } takes { $p1 } to { $p2 } positions: type a whole number in that range.
+rack-count-one-size = { $p0 } is made in one size: its part gives it { $p1 } positions.
+rack-multipin = Multipin, wired by its plug
+rack-draw-plug = Draw the plug
+rack-goto-plug = Go to the plug
+rack-todo-plug = The plug of { $p0 } is on no electrical page yet.
+rack-drives = Drives
+rack-state = State
+rack-state-used = Used
+rack-state-spare = Spare
+rack-state-reserved = Reserved
+rack-state-not-fitted = Not fitted
+rack-blank-plate = Blanking plate
+rack-pin-wired = { $p0 } pin { $p1 } ({ $p2 })
+rack-pin = { $p0 } pin { $p1 }
+rack-fill = Fill
+rack-empty-range = Empty
+rack-fill-down = Fill down
+rack-paste = Paste
+rack-choose-one = Choose one position
+rack-choose-position = Put the cursor on a position first.
+rack-range-no-valve = The range holds no valve.
+rack-state-no-valve = An empty position or a blanking plate has no state.
+rack-fill-down-nothing = Position { $p0 } holds no part to fill down.
+rack-paste-on-position = Paste part numbers onto a valve position: put the cursor on the first position to fill.
+rack-paste-unknown = { $p0 } is no part of the project or its libraries.
+rack-paste-two = Two parts have the number { $p0 }: choose one in the position's Part list.
+rack-paste-not-valve = { $p0 } is no valve for a valve terminal: such a valve names its solenoids and has no PLC data.
+rack-paste-past-end = Line { $p0 } would go to position { $p1 }: { $p2 } has { $p3 }. Raise its positions in the header first.
+rack-paste-nothing = The clipboard holds no part number.
+rack-paste-lead = { $p0 ->
+        [one] 1 position changes
+       *[other] { $p0 } positions change
+    }; { $p1 ->
+        [one] 1 line is left out
+       *[other] { $p1 } lines are left out
+    }
 rack-bad-slot = “{ $p0 }” is no slot: type a number, or rack and slot as 1.3
 rack-slot-taken = Slot { $p0 } holds { $p1 } already: choose a free slot
 rack-slot-not-free = Slot { $p0 } is no free slot of the station: choose a free one
@@ -233,6 +277,7 @@ put-station-new-module = A new module
 
 # A station's view: its rack as a tab beside the page tabs (doc 10 §6).
 station-tab-title = { $p0 } · rack
+station-tab-title-positions = { $p0 } · positions
 station-discard-title = Close the new station?
 station-discard-text = The station is not made yet. Closing its tab loses the head part and the modules you chose.
 station-discard-close = Close without making it

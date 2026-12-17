@@ -18,6 +18,7 @@ use serde_json::{Map, Value};
 
 use super::navigation::bump;
 use super::said::Banner;
+use super::whole::run_handler;
 use super::{Mode, Outcome, failed, string_param};
 use crate::clipboard::{ClipKind, ClipboardState, copy_refusal, fragment_words};
 use crate::key;
@@ -265,6 +266,15 @@ impl Whole {
             },
             Err(e) => return e,
         };
+        // In a valve terminal's view the clipboard's lines are part numbers, one a position (doc 10 §3.7); off its
+        // positions the paste is refused in words.
+        if self.positions_shown() {
+            let paste = Map::from_iter([
+                ("op".to_owned(), Value::String("paste".to_owned())),
+                ("text".to_owned(), Value::String(text)),
+            ]);
+            return run_handler!(self, "plc.rack_positions", &paste);
+        }
         let dropped = self.clip.dropped();
         self.arm_paste(text, dropped, &[])
     }

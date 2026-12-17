@@ -359,11 +359,11 @@ impl Frame {
             .map(|v| Offer::steps(word, label, v, steps))
     }
 
-    /// Rack…: the view of station `station`, offered while the project session lasts.
+    /// Rack… (a valve terminal's Positions…): the view of station `station`, offered while the project session lasts.
     pub(super) fn rack_offer(&self, station: ew_api::output::Uuid) -> Option<Offer> {
         self.session_offer(
             "rack",
-            key!("action-plc-rack-editor"),
+            crate::shell::plc::station::rack_label(self.project_session(), station),
             vec![(
                 "plc.rack_editor",
                 serde_json::json!({ "station": station.to_string() }),

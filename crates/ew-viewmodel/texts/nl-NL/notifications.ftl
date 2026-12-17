@@ -585,6 +585,30 @@ toast-terminal-valves-drawn = De ventielen van { $p0 } staan in hun vakken, de v
 toast-fluid-page-made = Fluïdumpagina { $p0 } is ervoor gemaakt.
 toast-card-joined = { $p0 } is in slot { $p2 } van { $p1 } gezet.
 toast-station-on-bus-page = { $p0 } staat op deze buspagina; Rek… vult zijn sloten.
+toast-positions-filled = { $p0 ->
+        [one] Positie { $p1 } van { $p3 } gevuld
+       *[other] Posities { $p1 } tot { $p2 } van { $p3 } gevuld
+    }.
+toast-positions-blanked = { $p0 ->
+        [one] Blindplaat op positie { $p1 } van { $p3 } gezet
+       *[other] Blindplaten op posities { $p1 } tot { $p2 } van { $p3 } gezet
+    }.
+toast-positions-emptied = { $p0 ->
+        [one] Positie { $p1 } van { $p3 } leeggemaakt
+       *[other] Posities { $p1 } tot { $p2 } van { $p3 } leeggemaakt
+    }.
+toast-positions-state = { $p0 ->
+        [one] Status van positie { $p1 } van { $p3 } gezet
+       *[other] Status van posities { $p1 } tot { $p2 } van { $p3 } gezet
+    }.
+toast-positions-set = { $p0 ->
+        [one] Positie { $p1 } van { $p3 } gezet
+       *[other] Posities { $p1 } tot { $p2 } van { $p3 } gezet
+    }.
+toast-lines-left-out = { $p0 ->
+        [one] 1 regel bleef weg
+       *[other] { $p0 } regels bleven weg
+    }.
 toast-show-folder = In map tonen
 toast-tutorial-here = Het oefenproject van de zelfstudie staat onder Tutorials in uw projectenmap.
 toast-tutorial-second-window = Het oefenproject van de zelfstudie staat onder Tutorials in uw projectenmap; het opent in een tweede venster en uw project blijft hier open.
