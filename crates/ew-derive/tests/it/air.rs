@@ -4,7 +4,7 @@
 //! Air consumption and force (doc 11 §5.7) on small circuits of parts a person made: the forces, the air per cycle and
 //! per minute of a cylinder and its tubes, a supply's total and the share each unit passes, the flow a speed needs
 //! against the valve's, a valve terminal module's entry for its position, a single-acting cylinder, an actuator not
-//! sized or without a medium, and the pressure behind a regulator.
+//! sized or without a medium, the pressure behind a regulator, and doc 11's story of station 2 whole.
 
 use crate::common;
 
@@ -424,4 +424,90 @@ fn the_force_behind_a_regulator_is_at_the_lower_of_its_set_and_inlet_pressure() 
     // 0.4 N/mm² × π/4 × 32² = 321.7 N; at 6 bar 482.5 N.
     assert_eq!(force(REG_4), Some(dec("322")));
     assert_eq!(force(REG_8), Some(dec("483")));
+}
+
+/// Doc 11 §5.7's story of station 2, whole, from the document's numbers: the lift cylinder 63/20 × 200 mm at 20 cycles
+/// and 500 mm/s, two pushers 50/20 × 50 mm and the stop cylinder 32/12 × 50 mm at 30 cycles, each on 8/6 mm tubes of
+/// 3 m a side by the estimate of +CAB and +FLD, a rotary drive and a gripper without sizes, behind a service unit of
+/// 300 l/min after an air supply of 1 500 l/min. Each row is rounded once where it is printed and the total is taken of
+/// the values before (rule 15), so the printed rows add up to 401.6 and the total prints 401.5.
+#[test]
+fn the_story_of_station_2_computes_whole_from_the_documents_numbers() {
+    const CAB: u128 = 0x60;
+    const FLD: u128 = 0x61;
+    const CYL_50: u128 = 0x81b;
+    const CYL_STOP: u128 = 0x81c;
+    const ROTARY: u128 = 0x81d;
+    const Q4: u128 = 0x90c;
+    const Q5: u128 = 0x90d;
+    const Q6: u128 = 0x90e;
+    const M6: u128 = 0x90f;
+    let mut fx = base();
+    fx.node(CAB, "location", "CAB", None).node(FLD, "location", "FLD", None);
+    fx.project_set(
+        "settings",
+        json!({"fluid": {"estimates": [{"a": uid(CAB), "b": uid(FLD), "length": 3_000_000_000_i64}]}}),
+    );
+    let cylinder = |d: i64, r: i64, s: i64| json!({"cylinder": {"piston": mm(d), "rod": mm(r), "stroke": mm(s), "acting": "double"}});
+    part(&mut fx, CYL_50, "OWN-PUSHER", cylinder(50, 20, 50));
+    part(&mut fx, CYL_STOP, "OWN-STOP", cylinder(32, 12, 50));
+    part(&mut fx, ROTARY, "OWN-ROTARY", json!({}));
+    supply(&mut fx);
+    let station = [
+        (Q1, M1, CYL_63, Some(json!({"cycles": "20", "speed": "500"}))),
+        (Q2, M2, CYL_50, Some(json!({"cycles": "30"}))),
+        (Q3, M3, CYL_50, Some(json!({"cycles": "30"}))),
+        (Q4, M4, CYL_STOP, Some(json!({"cycles": "30"}))),
+        (Q5, M5, ROTARY, None),
+        (Q6, M6, GRIPPER, None),
+    ];
+    for (n, (valve, actuator, cylinder, duty)) in (1..).zip(station) {
+        dev(&mut fx, valve, "Q", n, VALVE, Some(VALVE_PART));
+        fx.record(valve)["structure"] = json!({"location": uid(CAB)});
+        dev(&mut fx, actuator, "M", n, CYL, Some(cylinder));
+        fx.record(actuator)["structure"] = json!({"location": uid(FLD)});
+        if let Some(duty) = duty {
+            fx.record(actuator)["duty"] = duty;
+        }
+        drive(&mut fx, valve, actuator, 0xb00 + 0x10 * u128::from(n), None);
+    }
+    let m = fx.build();
+    let q = Q::new(&m);
+    let rows = q.get::<AirRows>(());
+    // The rows as the Air consumption list prints them, each after "≈": its tubes' lengths are the estimate's.
+    let printed: Vec<(Dec3, bool)> = [M1, M2, M3, M4]
+        .iter()
+        .map(|m| {
+            let a = &rows.actuators[&id(*m)];
+            (litres(a.per_minute.expect("counted"), 1), a.approx)
+        })
+        .collect();
+    let story = [("184.0", true), ("67.7", true), ("67.7", true), ("45.7", true)];
+    assert_eq!(printed, story.map(|(v, approx)| (dec(v), approx)));
+    for m in [M5, M6] {
+        assert!(
+            matches!(rows.actuators[&id(m)].not_counted, Some(NotCounted::NotSized(_))),
+            "listed, not counted"
+        );
+    }
+    let s = rows.supply(id(AIR)).expect("the supply");
+    assert_eq!((s.counted, s.actuators.len()), (4, 6));
+    assert_eq!(litres(s.leakage, 1), dec("36.5"), "Leakage 10 %");
+    assert_eq!((litres(s.total, 1), s.approx), (dec("401.5"), true), "≈ 401.5 Nl/min");
+    let rows_printed = printed
+        .iter()
+        .map(|r| r.0)
+        .chain([litres(s.leakage, 1)])
+        .try_fold(Dec3::ZERO, Dec3::checked_add);
+    assert_eq!(rows_printed, Some(dec("401.6")), "the printed rows differ from the total in the last digit");
+    // 401.54 / 1 500 = 26.8 % and 401.54 / 300 = 133.8 %, above its nominal flow (EW-FL-019).
+    let (_, source) = rows.unit(id(AS1)).expect("the air supply");
+    assert_eq!((source.share(), source.over()), (Some(dec("27")), false));
+    let (_, unit) = rows.unit(id(A1)).expect("the service unit");
+    assert_eq!((unit.share(), unit.over()), (Some(dec("134")), true));
+    // EW-FL-020: the lift needs 647 Nl/min at 500 mm/s, its valve gives 400 l/min.
+    let lift = &rows.actuators[&id(M1)];
+    assert_eq!(lift.flow_needed.map(|n| litres(n, 0)), Some(dec("647")));
+    let short: Vec<_> = lift.short_valves().map(|v| (v.valve, v.qn)).collect();
+    assert_eq!(short, [(id(Q1), Some(dec("400")))]);
 }

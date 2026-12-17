@@ -185,10 +185,13 @@ Compressed air, 6 bar, and sets it as the Medium of the air supply -201X1 in its
 *His own parts.* Station 2 on page 202 has its own drop: the medium "Compressed air, station 2", 6 bar, at the air
 supply -202X1 (EW-GEN-AIR-1), then -202A1, a service unit he made in Parts with a Standard nominal flow rate of
 300 l/min at port 2. His lift cylinder -202M1 is a part he made with the Cylinder group: piston diameter 63, rod 20,
-stroke 200, double-acting; its tubes are 8/6 mm, 3 m a side by the estimate of +CAB and +FLD. He types 20 cycles and a
-speed of 500 mm/s, and 30 cycles on his two 50 mm pushers and on -202M4. The second supply reads ≈ 386.8 Nl/min:
--202X1 passes it at 26 % of 1 500 l/min, -202A1 at 129 % of 300 l/min in the warning colour, and EW-FL-019 names
--202A1. EW-FL-020 says that -202M1 needs 647 Nl/min at 500 mm/s and its valve -202K1-Q1, an EW-GEN-VLV-3, gives
+stroke 200, double-acting. His two pushers -202M2 and -202M3 are a part of his, 50/20 × 50 mm, his stop cylinder
+-202M4 another, 32/12 × 50 mm; every valve stands in +CAB and every actuator in +FLD, so each tube is 8/6 mm (the
+medium's), 3 m a side by the estimate of +CAB and +FLD. He types 20 cycles and a speed of 500 mm/s on the lift, and 30
+cycles on the pushers and on -202M4. The second supply reads ≈ 401.5 Nl/min: the Air consumption tab lists ≈ 184.0,
+≈ 67.7, ≈ 67.7 and ≈ 45.7 Nl/min (9.202, 2.255, 2.255 and 1.522 Nl a cycle, 1.005 Nl of each in the tubes) and
+Leakage 10 % 36.5, whose printed rows add up to 401.6 (rule 15). -202X1 passes it at 27 % of 1 500 l/min, -202A1 at
+134 % of 300 l/min in the warning colour, and EW-FL-019 names -202A1. EW-FL-020 says that -202M1 needs 647 Nl/min at 500 mm/s and its valve -202K1-Q1, an EW-GEN-VLV-3, gives
 400 l/min. His rotary drive -202M5 and the gripper -202M6 stand in the supply, not counted, with "no piston diameter
 and stroke in EW-GEN-ROT-1 · Edit part…".
 

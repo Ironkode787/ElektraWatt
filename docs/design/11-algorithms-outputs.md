@@ -348,8 +348,8 @@ print them, after "≈" where marked; Show opens the device's Duty group (a unit
   grotere zuiger of een hogere druk"). Hint: "A cylinder needs force to spare for friction and speed. Replace part…
   gives it a larger piston; the share warned above is in Fluid settings…."
 - **EW-FL-019** "Unit too small for its air" ("Eenheid te klein voor haar lucht", `120019`), on the unit: "-202A1
-  passes ≈ 386.8 Nl/min, leakage 10 % included, above its nominal flow of 300 l/min: choose a unit with a larger
-  nominal flow, or lower the cycles" ("-202A1 laat ≈ 386,8 Nl/min door, lektoeslag 10 % inbegrepen, boven zijn
+  passes ≈ 401.5 Nl/min, leakage 10 % included, above its nominal flow of 300 l/min: choose a unit with a larger
+  nominal flow, or lower the cycles" ("-202A1 laat ≈ 401,5 Nl/min door, lektoeslag 10 % inbegrepen, boven zijn
   nominaal debiet van 300 l/min: kies een eenheid met een groter nominaal debiet, of verlaag de cycli"). Hint: "The
   figure is the average demand at the cycles typed in the Actuator table; the Air consumption tab lists what it
   passes."
