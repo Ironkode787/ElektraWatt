@@ -67,7 +67,7 @@ fn a_traced_signal_shows_its_way_from_each_station() {
     assert_eq!(
         words(&first),
         [
-            "channel I0.1 · -104A1-A1:2",
+            "channel I1.1 · -104A1-A1:2",
             "wire 104.5",
             "terminal -X1041:2/a",
             "cable_core -104W1 BK",

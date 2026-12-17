@@ -294,11 +294,17 @@ fn a_terminal_joined_into_another_is_its_second_level_with_its_number() {
 /// the block's second level without a number of its own, so the duplicate is gone and both rows print the number.
 #[test]
 fn two_terminals_of_one_number_become_one_block_of_two_levels() {
-    // Terminal 6 (the sample's only one) renumbered 5 in the records, as a lenient import leaves a duplicate.
+    // Terminal 6 of the strip renumbered 5 in the records, as a lenient import leaves a duplicate.
+    let on = Id::<Device>::from_uuid(
+        crate::common::sample()
+            .resolve_reference(&format!("tag:{STRIP}"))
+            .expect("the strip"),
+    );
     let mut s = sample_over(|records| {
         for r in records.iter_mut() {
             if let Record::Device(d) = r
                 && let Some(t) = d.aspects.terminal.as_mut()
+                && t.strip == on
                 && t.designation.as_str() == "6"
             {
                 t.designation = "5".parse().expect("a designation");

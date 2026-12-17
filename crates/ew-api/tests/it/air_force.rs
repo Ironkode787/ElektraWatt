@@ -456,6 +456,13 @@ fn headings(kind: &ew_schema::ReportKind, tag: &str) -> BTreeSet<String> {
 #[test]
 fn the_printed_air_lists_cut_no_text_and_print_their_headings_at_one_size() {
     let mut s = sample();
+    // Without the sample's four sensors: their cells leave the Dutch Actuator list no room to spare for its headings,
+    // which then shrink as doc 09 §7 item 5 lets them.
+    let sensors: Vec<Value> = ["-201B1", "-201B2", "-201B3", "-201B4"]
+        .iter()
+        .map(|t| json!({"kind": "device", "id": device(&s, t).to_string()}))
+        .collect();
+    run(&mut s, "edit.delete", json!({"targets": sensors}));
     give_medium(&mut s);
     run(
         &mut s,

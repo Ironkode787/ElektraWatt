@@ -54,10 +54,10 @@ fn every_view_has_its_documented_columns_and_the_sample_counts() {
             .rows[0][0]
             .text()
     };
-    // The sample's script: 20 terminals on the strips -X1011, -X1021, -X1031 and -X1041, 4 cables with 17 cores (5, 4
+    // The sample's script: 26 terminals on the strips -X1011, -X1021, -X1031 and -X1041, 4 cables with 17 cores (5, 4
     // and a shield, 4, 2 and a shield), the two bridge groups of -X1021, the one bond (0 V to PE), a row per page, 11
-    // tubes, no medium.
-    assert_eq!(count("api_v1_terminal"), "20");
+    // tubes, one medium.
+    assert_eq!(count("api_v1_terminal"), "26");
     assert_eq!(count("api_v1_cable"), "4");
     assert_eq!(count("api_v1_conductor"), "17");
     assert_eq!(
@@ -74,9 +74,10 @@ fn every_view_has_its_documented_columns_and_the_sample_counts() {
     assert_eq!(count("api_v1_page"), pages);
     assert_eq!(count("api_v1_meta"), "1");
     assert_eq!(count("api_v1_fluid_line"), "11");
-    assert_eq!(count("api_v1_medium"), "0");
-    // The 24 channels of the two cards and the valve terminal; 6 outputs used: two lamps and four valves.
-    assert_eq!(count("api_v1_plc_channel"), "24");
+    assert_eq!(count("api_v1_medium"), "1");
+    // The 32 channels of the two cards, the valve terminal and its input module; 6 outputs used: two lamps and four
+    // valves.
+    assert_eq!(count("api_v1_plc_channel"), "32");
     assert_eq!(
         reader
             .query("SELECT count(*) FROM api_v1_plc_channel WHERE state = 'used' AND address LIKE 'Q%'")
@@ -108,8 +109,8 @@ fn fr_ext_006_counts_terminals_and_denies_attach() {
     let set = reader.query("SELECT count(*) FROM api_v1_terminal").unwrap();
     assert_eq!(
         set.rows[0][0].text(),
-        "20",
-        "-X1011: 5, -X1021: 8, -X1031: 5, -X1041: 2"
+        "26",
+        "-X1011: 5, -X1021: 8, -X1031: 5, -X1041: 8"
     );
     assert!(matches!(
         reader.query("ATTACH 'other.db' AS x"),
@@ -220,7 +221,7 @@ fn a_modules_valve_positions_are_rows_of_the_derivation_and_of_the_view() {
     let mut valves: Vec<(u64, String, String)> = Vec::new();
     for v in values
         .iter_mut()
-        .filter(|v| v["$k"] == "device" && v["parent"] == terminal_id.as_str())
+        .filter(|v| v["$k"] == "device" && v["parent"] == terminal_id.as_str() && v.get("plc_module").is_none())
     {
         let position = v["position"].as_u64().expect("a valve's position");
         v["parent"] = json!(module_id);
@@ -279,9 +280,10 @@ fn a_modules_valve_positions_are_rows_of_the_derivation_and_of_the_view() {
         .collect();
     assert_eq!(
         rows.len(),
-        2 + 4,
-        "the terminal, the module and its four positions: {rows:#?}"
+        2 + 4 + 1,
+        "the terminal, the module and its four positions, the input module: {rows:#?}"
     );
+    assert_eq!(rows[6].slot, VtSlot::Module, "the input module -201K1-K1");
     assert_eq!(
         (rows[0].module.to_string(), rows[0].slot.clone(), rows[0].position),
         (terminal_id.clone(), VtSlot::Module, None)

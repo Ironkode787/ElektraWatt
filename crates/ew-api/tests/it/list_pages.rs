@@ -884,6 +884,19 @@ fn how_to_read_the_papers_site_line_tracks_wires_and_tubes() {
         assert!(!targets.is_empty(), "the sample has tubes to +FLD");
         common::run_cmd(s, "edit.delete", json!({"targets": targets}));
     };
+    // The sample's single site wires: those of its sensors -201B1 and -201B2 to -X1041, no cable's cores.
+    let delete_site_wires = |s: &mut Session| {
+        let targets: Vec<serde_json::Value> = s
+            .query()
+            .get::<ew_derive::WireRecordSet>(())
+            .iter()
+            .filter(|r| r.flags.field && !matches!(r.length, ew_derive::WireLength::WithCable(_)))
+            .flat_map(|r| r.wire.constituents.clone())
+            .map(|c| json!({"kind": "connection", "id": c.to_string()}))
+            .collect();
+        assert!(!targets.is_empty(), "the sample has wires to +FLD");
+        common::run_cmd(s, "edit.delete", json!({"targets": targets}));
+    };
     let nl_tag: ew_mltext::LangTag = "nl-NL".parse().expect("a tag");
     let notes_nl = |s: &Session| -> Vec<String> {
         let q = s.query();
@@ -893,8 +906,9 @@ fn how_to_read_the_papers_site_line_tracks_wires_and_tubes() {
             .collect()
     };
 
-    // 1. Sample (no single site wires, 4 site tubes; cable cores alone do not trigger "wire"): tubes only.
-    let sample = common::sample();
+    // 1. Sample without its single site wires (4 site tubes; cable cores alone do not trigger "wire"): tubes only.
+    let mut sample = common::sample();
+    delete_site_wires(&mut sample);
     let en = reading(&sample, true);
     let nl = notes_nl(&sample);
     assert!(
@@ -952,8 +966,9 @@ fn how_to_read_the_papers_site_line_tracks_wires_and_tubes() {
         "{nl:#?}"
     );
 
-    // 4. Sample with site tubes deleted (cable cores still present): no site line.
+    // 4. Sample with site wires and tubes deleted (cable cores still present): no site line.
     let mut neither = common::sample();
+    delete_site_wires(&mut neither);
     delete_site_tubes(&mut neither);
     assert!(!says(&reading(&neither, true), "on site"));
     assert!(!says(&notes_nl(&neither), "ter plaatse"));
@@ -1251,15 +1266,16 @@ fn a_block_that_runs_onto_the_next_page_repeats_its_heading() {
         .filter(|(_, r)| r.kind == ew_scene::table::TableRowKind::Heading)
         .filter(|(_, r)| r.cells.first().is_some_and(|c| c.starts_with(&heading)))
         .collect();
-    assert_eq!(
-        printed.len(),
-        2,
-        "{heading:?} once and once continued: {printed:#?}"
+    assert!(
+        printed.len() >= 2 && !printed[0].1.cells[0].contains("continued"),
+        "{heading:?} once, then continued: {printed:#?}"
     );
-    let (page, continued) = &printed[1];
-    assert_ne!(*page, printed[0].0, "on the next page");
-    assert_eq!(table(&s, *page).rows.first(), Some(continued), "at the top of it");
-    assert!(continued.cells[0].contains("continued"), "{continued:?}");
+    for pair in printed.windows(2) {
+        let (page, continued) = &pair[1];
+        assert_ne!(*page, pair[0].0, "on the next page");
+        assert_eq!(table(&s, *page).rows.first(), Some(continued), "at the top of it");
+        assert!(continued.cells[0].contains("continued"), "{continued:?}");
+    }
 }
 
 /// The text a heading row prints: its first cell, as the sample's English list page prints it.

@@ -1130,10 +1130,20 @@ fn every_part_names_the_terminals_other_drawings_and_none_of_its_parts() {
 
 /// Rule 9 and Propose fittings… (doc 11 §2.4 rule 8): the sample's -201K1 drawn in two parts, the cut moving the valves
 /// of positions 2 to 4 onto a page of their own and -201K1-Q2's tubes kept through pairs: Propose fittings… offers as
-/// many open ends as before, each once and at its port, none at an interruption point, and lists the same ports.
+/// many open ends as before, each once and at its port, none at an interruption point, and lists the same ports. The
+/// sample's tubes come without the fittings its script accepted, so that every end is open.
 #[test]
 fn propose_fittings_after_a_cut_offers_each_open_end_once() {
-    let mut s = crate::common::sample();
+    let (project, mut records, lib) = crate::common::sample_records();
+    for r in &mut records {
+        if let ew_schema::Record::Connection(c) = r
+            && let ew_schema::ConnectionKind::Fluid(f) = &mut c.kind
+        {
+            f.fitting_a = None;
+            f.fitting_b = None;
+        }
+    }
+    let mut s = crate::common::session_of(project, records, lib);
     let t = s.resolve_reference("tag:-201K1").expect("-201K1");
     let before = proposed(&s);
     assert!(!before.0.is_empty(), "{before:?}");

@@ -210,8 +210,15 @@ fn every_query_answers_on_the_sample() {
             // The contactor's coil lists its four contacts: the self-hold contact on 102, the three main contacts on
             // 103.
             "xref_text_of" => assert_eq!(out, json!({"text": "∞ 102-D5, 103-D2, 103-D3\n103-D3"})),
-            // The sample defines no medium.
-            "medium_zones" => assert_eq!(out, json!({"zones": []})),
+            // The sample's supply -201X1 gives its port compressed air, which reaches the valves.
+            "medium_zones" => {
+                let zones = out["zones"].as_array().expect("zones");
+                assert!(
+                    zones.iter().any(|z| z["at"] == "-201X1:1"
+                        && z["media"][0] == json!({"medium": "Compressed air", "origin": "direct"})),
+                    "{out}"
+                );
+            }
             "tube_props" => assert!(out.get("od").is_some(), "{out}"),
             "bom_rows" => {
                 let rows = out["rows"].as_array().unwrap();

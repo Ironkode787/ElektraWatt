@@ -628,7 +628,7 @@ fn a_dutch_project_names_its_files_in_dutch() {
     assert!(wires.starts_with("[Draadlijst]\n"), "{wires}");
     for words in [
         "Dit pakket bouwt +CAB. Niet erin gemonteerd",
-        "de apparaten van +FLD (-103M1, -104B1, -201M1, -201M2)",
+        "de apparaten van +FLD (-103M1, -104B1, -201B1, -201B2, -201B3, -201B4, -201M1, -201M2)",
         "labels op EW-GEN-MRK-1, Draadmerker, 2 regels van 12 tekens. Eén aan elk eind van een draad",
     ] {
         assert!(contents.contains(words), "{words}: {contents}");

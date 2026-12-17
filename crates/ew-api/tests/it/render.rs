@@ -26,8 +26,8 @@ fn lang(s: &str) -> LangTag {
     s.parse().unwrap()
 }
 
-/// Tag-range compression (doc 09 §3.6): a run of one kind (the four valves), terminal runs of three strips that drop
-/// the strip prefix and a strip of two terminals listed, a list of terminals and a list of two devices, and no devices.
+/// Tag-range compression (doc 09 §3.6): a run of one kind (the four valves), terminal runs of four strips that drop
+/// the strip prefix, a list of terminals and a list of two devices, and no devices.
 #[test]
 fn tag_ranges_compress_runs_and_list_the_rest() {
     let s = common::sample();
@@ -36,10 +36,10 @@ fn tag_ranges_compress_runs_and_list_the_rest() {
         ("EW-GEN-VLV-3", "-201K1-Q1 … -201K1-Q4"),
         (
             "EW-GEN-TRM-1",
-            "-X1011:L1 … L3, -X1021:1 … 8, -X1031:U … W, -X1041:1, -X1041:2",
+            "-X1011:L1 … L3, -X1021:1 … 8, -X1031:U … W, -X1041:1 … 8",
         ),
         ("EW-GEN-TRM-2", "-X1011:PE, -X1031:PE, -X1031:SH"),
-        ("EW-GEN-CYL-1", "-201M1, -201M2"),
+        ("EW-GEN-CYL-3", "-201M1, -201M2"),
     ] {
         let row = bom_row(&q, part_number);
         assert_eq!(compress_range(&q, &row.devices), want, "row {part_number}");

@@ -1629,9 +1629,10 @@ fn a_cables_cores_follow_its_own_part_and_never_an_added_one() {
 }
 
 /// A module's `plc_module.part_use`, a position among its part uses, names the same use whatever leaves before it: on
-/// the valve terminal -201K1 with the uses VTM-1, MCB-1 #1, DO-1 #2 and VTM-1 #3 and its PLC data from DO-1, Remove part
-/// on MCB-1 leaves DO-1 the module's part; a use replaced in place keeps it; the module's own use removed clears it and
-/// says so; an index that names no use, or a use without PLC data, is EW-PLC-017, with a fix that clears it.
+/// the valve terminal -201K1 with the uses EX-VTM-8, MCB-1 #1, DO-1 #2 and VTM-1 #3 and its PLC data from DO-1,
+/// Remove part on MCB-1 leaves DO-1 the module's part; a use replaced in place keeps it; the module's own use removed
+/// clears it and says so; an index that names no use, or a use without PLC data, is EW-PLC-017, with a fix that clears
+/// it.
 #[test]
 fn a_modules_named_part_use_follows_its_use() {
     use ew_api::{AssignMode, PartPick, PartTarget};
@@ -1639,6 +1640,8 @@ fn a_modules_named_part_use_follows_its_use() {
     let module: Id<Device> = Id::from_uuid(s.resolve_reference("tag:-201K1").expect("-201K1"));
     let [vtm, mcb, dout, din] =
         ["EW-GEN-VTM-1", "EW-GEN-MCB-1", "EW-GEN-DO-1", "EW-GEN-DI-1"].map(|n| copy_numbered(&s, n));
+    // The terminal's own part, made in Parts from the starter's VTM-1.
+    let own = copy_numbered(&s, "EX-VTM-8");
     for copy in [mcb, dout, vtm] {
         let target = PartTarget::Devices {
             devices: vec![module.as_uuid()],
@@ -1662,7 +1665,7 @@ fn a_modules_named_part_use_follows_its_use() {
     };
     assert_eq!(
         uses(&s),
-        [(vtm, None), (mcb, Some(1)), (dout, Some(2)), (vtm, Some(3))]
+        [(own, None), (mcb, Some(1)), (dout, Some(2)), (vtm, Some(3))]
     );
     let read = |s: &Session| {
         let q = s.query();
@@ -1760,7 +1763,7 @@ fn a_modules_named_part_use_follows_its_use() {
     assert!(f.message().contains("EW-GEN-MCB-1"), "{}", f.message());
     let fix = f.fix.expect("a fix");
     common::run_cmd(&mut s, &fix.command, fix.params);
-    assert_eq!(read(&s), (None, Some(vtm)));
+    assert_eq!(read(&s), (None, Some(own)));
     assert!(findings(&s).is_empty());
 }
 

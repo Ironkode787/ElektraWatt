@@ -454,7 +454,8 @@ fn the_page_tables_of_folios_101_to_103_match_the_drawing_and_the_scene() {
 /// `TableRep::tag_at` stands where the scene prints the tag, after the tag rule
 /// moved it, never at the tag slot's default: on every drawn page of the sample,
 /// each reported tag is the labels layer's anchor of its representation's tag, raised by the one text height of its
-/// style: one for the devices' tags, one for the terminals' designations.
+/// style: one for the devices' tags, one for the terminals' designations, one for the small tags of the cylinder
+/// sensors' marks.
 #[test]
 fn tag_at_is_where_the_labels_layer_prints_the_tag() {
     let s = common::sample();
@@ -462,10 +463,21 @@ fn tag_at_is_where_the_labels_layer_prints_the_tag() {
     let order = q.get::<PageOrder>(());
     let mut raised = std::collections::BTreeSet::new();
     let mut reported = 0;
-    let terminal = |rep: &ew_api::output::TableRep| {
-        rep.device
+    #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+    enum Kind {
+        Device,
+        Terminal,
+        Mark,
+    }
+    let kind = |rep: &ew_api::output::TableRep| {
+        if rep.symbol_key.starts_with("ew.iso.cylinder-sensor@") {
+            return Kind::Mark;
+        }
+        let terminal = rep
+            .device
             .and_then(|d| q.devices().get(Id::<Device>::from_uuid(d)).cloned())
-            .is_some_and(|d| d.aspects.terminal.is_some())
+            .is_some_and(|d| d.aspects.terminal.is_some());
+        if terminal { Kind::Terminal } else { Kind::Device }
     };
     for entry in &order.entries {
         let Some(t) = s.page_tables(&entry.folio) else {
@@ -479,15 +491,15 @@ fn tag_at_is_where_the_labels_layer_prints_the_tag() {
                 .get(&rep.id)
                 .unwrap_or_else(|| panic!("{}: the labels layer prints the tag of {}", entry.folio, rep.id));
             assert_eq!(at.0, drawn.x.0, "{}: {}", entry.folio, rep.id);
-            raised.insert((terminal(rep), drawn.y.0 - at.1));
+            raised.insert((kind(rep), drawn.y.0 - at.1));
             reported += 1;
         }
     }
     assert!(reported > 0);
-    let kinds: Vec<bool> = raised.iter().map(|(t, _)| *t).collect();
+    let kinds: Vec<Kind> = raised.iter().map(|(k, _)| *k).collect();
     assert_eq!(
         kinds,
-        [false, true],
+        [Kind::Device, Kind::Terminal, Kind::Mark],
         "one raise each, the style's text height: {raised:?}"
     );
 }

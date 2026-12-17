@@ -75,7 +75,7 @@ fn the_cpu_in_the_rack_editor() {
         .map(|r| r.slot)
         .collect();
     assert_eq!(free, [3], "the slot after the positional modules");
-    assert_eq!(v.rows[0].addresses, "I0.0–I0.7");
+    assert_eq!(v.rows[0].addresses, "I1.0–I1.7");
     assert!(v.findings.is_empty());
 
     add(&mut s, "EW-GEN-DI-1").expect("slot 3 is allowed");

@@ -423,7 +423,7 @@ fn the_cover_tables_print_the_profiles_rows_in_their_tables() {
 
 /// PART DATA of an assembly with configurations (doc 11 §5.5 step 6, D-36), embedded on the pneumatics page 201. The
 /// set-up gives the valve terminal -201K1 two configurations: the first without a label, on the terminal's own part
-/// EW-GEN-VTM-1 and covering its four valves; the second labelled "Valve block", with an order code and no part. The
+/// EX-VTM-8 and covering its four valves; the second labelled "Valve block", with an order code and no part. The
 /// box lists the terminal's two configurations (its label, else "Order Code n"; the configured part's maker, part
 /// number and description, else the order code alone) and no row of a valve: the valves drawn on 201 stand for their
 /// root, the terminal. The parts list in assembly mode prints the configured row as "A<pos>" with the four valves in
@@ -442,7 +442,8 @@ fn part_data_lists_an_assemblys_configurations_and_the_parts_list_its_configured
     let terminal_id = values[terminal]["id"].as_str().unwrap().to_owned();
     let mut valves: Vec<String> = values
         .iter()
-        .filter(|v| v["$k"] == "device" && v["parent"] == terminal_id.as_str())
+        // Its valves, not its input module.
+        .filter(|v| v["$k"] == "device" && v["parent"] == terminal_id.as_str() && v.get("plc_module").is_none())
         .map(|v| v["id"].as_str().unwrap().to_owned())
         .collect();
     valves.sort();
@@ -487,8 +488,8 @@ fn part_data_lists_an_assemblys_configurations_and_the_parts_list_its_configured
         [
             [
                 "Order Code 1",
-                "Generic",
-                "EW-GEN-VTM-1",
+                "Example",
+                "EX-VTM-8",
                 "Valve terminal with PROFIBUS DP bus node, 4 valve positions, 8 outputs"
             ],
             ["Valve block", "", "VT-BLOCK-2", ""],
@@ -512,7 +513,7 @@ fn part_data_lists_an_assemblys_configurations_and_the_parts_list_its_configured
         panic!("one configured row: {configured:#?}")
     };
     assert!(
-        printed(row).contains(&"EW-GEN-VTM-1".to_owned()),
+        printed(row).contains(&"EX-VTM-8".to_owned()),
         "{:?}",
         printed(row)
     );

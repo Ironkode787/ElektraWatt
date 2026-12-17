@@ -187,9 +187,9 @@ fn the_test_rail_has_four_brackets() {
     );
 }
 
-/// The free lengths (`L − Σ items − Σ brackets`): rail 1 181 mm and rail 2 169.6 mm (470 mm less their devices,
-/// -102F1 being unplaced and the lamps and pushbuttons in the door, and on rail 2 -X1041 with its brackets), the test
-/// rail 336.4 mm (470 mm less the three strips, 93.6 mm, and four brackets).
+/// The free lengths (`L − Σ items − Σ brackets`): rail 1 181 mm and rail 2 138.4 mm (470 mm less their devices,
+/// -102F1 being unplaced and the lamps and pushbuttons in the door, and on rail 2 -X1041's eight terminals with its
+/// brackets), the test rail 336.4 mm (470 mm less the three strips, 93.6 mm, and four brackets).
 #[test]
 fn free_lengths_of_the_rails() {
     let (s, r1, r2, rail) = session();
@@ -200,7 +200,7 @@ fn free_lengths_of_the_rails() {
         let items = rail_items(&q, rail);
         free_length(axis.length, &items, &brackets(&items)) * 10 / MM
     };
-    assert_eq!((free(r1), free(r2), free(rail)), (2210, 1696, 3364));
+    assert_eq!((free(r1), free(r2), free(rail)), (2210, 1384, 3364));
 }
 
 /// The sample's carriers are Rail 1, Rail 2 and Duct 1.
