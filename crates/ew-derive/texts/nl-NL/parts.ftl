@@ -638,6 +638,7 @@ part-not-here-cutout = Het gaat niet in een uitsparing en wordt niet vastgeschro
 part-not-here-behind = Het zit in de uitsparing van de deur: de gesloten deur hoeft er niets voor vrij te houden.
 part-not-here-pins = Het heeft geen aansluitingen: dit geldt niet.
 part-not-here-clamps = Het heeft geen aansluiting die een draad neemt: dit geldt niet.
+part-not-here-named-clamps = Geen aansluiting ervan die een draad neemt is benoemd: dit geldt zodra er een is.
 part-not-here-drawn = Het wordt niet op een schemapagina getekend: dit geldt niet.
 part-not-here-fluid = Het heeft geen pneumatische gegevens: dit geldt niet.
 part-not-here-solenoids = Het heeft geen spoelen: er is geen spoel te controleren.

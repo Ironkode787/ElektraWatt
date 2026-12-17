@@ -214,7 +214,10 @@ fluid discipline (pneumatic, vacuum or hydraulic, `CpDef.discipline`). A port ta
 
 1. Connection points has no row for it, and Clamp check, Ferrule choice and Lacks something ask nothing of it (Ready
    for: "It has no pin that takes a wire: this does not apply." / "Het heeft geen aansluiting die een draad neemt:
-   dit geldt niet."); it is named under On the schematic as any pin is.
+   dit geldt niet."); it is named under On the schematic as any pin is. Where a reader of a pin's clamp finds no pin
+   named that takes a wire (a sensor's pins not named yet, or ports alone), Ready for says "No pin of it that takes a
+   wire is named: this applies once one is." / "Geen aansluiting ervan die een draad neemt is benoemd: dit geldt
+   zodra er een is.", never that it does not apply.
 2. A part's other pins are clamps, as on any device: a stand-alone valve's coil pins A1 and A2 are asked what a wire
    needs, as a relay coil's are, and so are a sensor's and a pressure switch's contact pins.
 3. Where the function definition cannot be read (its library is missing), the pin is a clamp.

@@ -193,3 +193,26 @@ fn the_clamp_check_reads_the_pins_that_are_no_ports() {
     let clamped: Part = serde_json::from_value(doc).unwrap();
     assert!(lacking(&clamped, &read, Feature::ClampFit).is_empty());
 }
+
+/// A sensor whose pins are not named yet has no pin that takes a wire named: Way of the wires says it applies once one
+/// is, not that it does not apply.
+#[test]
+fn way_of_the_wires_waits_for_a_sensor_s_pins_to_be_named() {
+    use ew_derive::part_fields::{Readiness, ready_for};
+    let says = |p: &Part, read: &Pieces| -> Option<String> {
+        (ready_for(p, read).into_iter())
+            .find(|r| r.feature == Feature::WireWay)
+            .filter(|r| matches!(r.state, Readiness::NotHere(_)))
+            .map(|r| r.lines().iter().map(ew_l10n::Text::english).collect())
+    };
+    let sensor = def(
+        ["SensingPosition", "Proximity", "PNP"],
+        "no",
+        &[("BN", "electrical", true), ("BK", "electrical", true)],
+    );
+    let (unnamed, read) = part(&[(sensor, &[])], json!({}));
+    assert_eq!(
+        says(&unnamed, &read).as_deref(),
+        Some("No pin of it that takes a wire is named: this applies once one is.")
+    );
+}
