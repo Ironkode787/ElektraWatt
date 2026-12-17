@@ -25,6 +25,7 @@ mapping, and the EW-FL rule pack. It elaborates the FLU area of [02b](02b-requir
 | [§5.7 Air consumption and force](11-air-force.md#57-air-consumption-and-force) | [air consumption and force](11-air-force.md) |
 | [§6. Check rules: the EW-FL pack](11-algorithms-outputs.md#6-check-rules-the-ew-fl-pack) | [algorithms, checks, the window, outputs and import](11-algorithms-outputs.md) |
 | [§7. UI and UX touchpoints](11-algorithms-outputs.md#7-ui-and-ux-touchpoints) | [algorithms, checks, the window, outputs and import](11-algorithms-outputs.md) |
+| [§7.1 Drive a cylinder](11-drive-cylinder.md#71-drive-a-cylinder) | [drive a cylinder](11-drive-cylinder.md) |
 | [§8. Outputs](11-algorithms-outputs.md#8-outputs) | [algorithms, checks, the window, outputs and import](11-algorithms-outputs.md) |
 | [§9. QET pneumatic import](11-algorithms-outputs.md#9-qet-pneumatic-import) | [algorithms, checks, the window, outputs and import](11-algorithms-outputs.md) |
 | [§10. Edge cases and pitfalls](11-algorithms-outputs.md#10-edge-cases-and-pitfalls) | [algorithms, checks, the window, outputs and import](11-algorithms-outputs.md) |

@@ -358,6 +358,15 @@ rows), Jobs (§6.19 and §6.25), History (§6.24) and Preview (§6.23).
 
 **Close.** A bottom pane alone in the dock, without the tab row, carries the dock's close button at its header's right end; the command that opens Messages closes it again (`messages.show` without `on` toggles, as History, Preview and Jobs do), and Escape with the focus in Messages closes it once a tool at work has had its Escape. **The canvas keeps its view.** Opening, closing or dragging a dock, or collapsing the rail, keeps each canvas tab's zoom and every page point at its place in the window: the side that comes or goes shows more or less of the page, and nothing on it moves (the host sends the pane's corner with its size, `view.canvas_resize {origin_x, origin_y}`); the view once kept its centre, so the page jumped by half the dock's width. A fitted view the person has not touched refits, a card's region fits its pane, and the view still keeps some of the sheet in it; a fit happens otherwise only on the host's first size of a canvas group, a page change or an explicit fit. **The clamp.** The display clamp above also leaves the page view at least half the window's client height, so in a short window `size.dock.bottom_min` gives way to it.
 
+**A card with fields** (the Drive card, [11](11-drive-cylinder.md) §7.1): under the header row and the lead, its fields
+stand in two columns of rows, each 480 px wide at most with `space.6` between them: a label in `type.small`
+`color.text.secondary`, `size.dialog.label` wide, then its control, `size.control` high. The left column holds the
+Actuator list, Extends with (a segmented control, §6.20), Function, and Cycles per minute beside Load on one row; the
+right column Speed, three picture tiles 112 × 56 px with the word under each (the chosen one with a 2-px
+`color.accent` border, a greyed one at 40 % with its reason as tooltip), its part list under them, then Sensors (a
+segmented control) and Sensor part. Details follow under both columns. At 1920 × 1080 the card shows whole in the
+dock's default share; at 2560 × 1440 the columns keep their width and the Details show more rows.
+
 **The dock grows with its content.** Messages, Find, Preview,
 Glossary, History and Jobs report their list's height; the dock is shown no higher than the shown pane needs and,
 while the split keeps its default share (350/1000), grows past the page view's half to at most 40 % of the window's

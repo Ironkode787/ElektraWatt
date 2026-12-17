@@ -509,7 +509,9 @@ The valve terminal is **one device tree in three disciplines** (ARCH §4.3, REF-
   5. **Paste** (Ctrl+V, Edit ▸ Paste) of part numbers onto the Part column, below.
 
   A Part cell typed into is a one-row call, committed at once with its toast as a table cell is; a number it does not
-  know is refused under the row in the words of paste rule 4.
+  know is refused under the row in the words of paste rule 4. **Drive a cylinder…** on the range is no range call: it
+  opens the Drive card on each position of the range in turn, each column its own undo step
+  ([11](11-drive-cylinder.md) §7.1 rule 17).
 - **Paste of part numbers** (FR-FLU-039):
   1. The clipboard's text is read one line a position (of a line with tabs, its first cell). Line 1 goes to the
      cursor's position, else the range's first, and each next line to the next position in the table's order (the

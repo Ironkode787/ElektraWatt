@@ -82,7 +82,8 @@ terminal is seated
 (`fits_terminal`: a valve function and no coil FnDef with a physical CP); anything else dropped in the box stays its
 own. The browser an empty cell opens lists the valves made for a terminal alone (a part that names solenoids and fits),
 the first chosen. The box's menu lists, on a cell, that position, and on its body every position, each under a heading
-("Position 2: empty") with Fill…, Replace…, Empty and Blanking plate; the terminal's kind is a heading too. A page drawn
+("Position 2: empty") with Fill…, Replace…, Empty and Blanking plate, and Drive a cylinder… on a valve (Fill and drive
+a cylinder… on an empty position, [11](11-drive-cylinder.md) §7.1); the terminal's kind is a heading too. A page drawn
 before stays as it is: `valve_terminal.draw_slots {rep}` (Draw as slots, previewed) redraws a free
 box as its positions. A box drawn as its positions is not reshaped (`box.reshape` refuses it).
 
