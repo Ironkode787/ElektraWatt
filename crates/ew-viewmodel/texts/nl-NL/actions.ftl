@@ -58,7 +58,7 @@
 # term: merge driver = samenvoegdriver (not: mergedriver)
 # term: parts list = stuklijst
 # term: valve terminal = ventieleiland
-# term: valve slot = ventielplaats (not: ventielpositie)
+# term: valve position = ventielpositie (not: ventielplaats)
 # term: equipotential bond = potentiaalvereffening
 # term: shield bond = afschermingsverbinding
 # term: FE–PE bond = FE–PE-verbinding
@@ -177,7 +177,7 @@ command-terminal-swap_sides = Klemzijden wisselen
 command-valve-add = Ventiel toevoegen
 command-sensor-add = Sensoren toevoegen
 command-sensor-connect = Sensoren aansluiten
-command-valve-set_occupancy = Ventielplaats instellen
+command-valve-set_occupancy = Ventielpositie instellen
 command-valve-set_positions = Posities van een ventieleiland instellen
 command-valve_terminal-set_count = Het aantal posities van een ventieleiland wijzigen
 command-valve_terminal-generate_overview = Overzicht van een ventieleiland genereren

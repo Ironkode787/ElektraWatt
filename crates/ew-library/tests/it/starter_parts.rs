@@ -96,7 +96,8 @@ const VERSION: &str = "0.1.0";
 /// EW-GEN-SIL-1 says its thread (Propose fittings… listed their ports as having no thread).
 /// 0.28.0 since the cylinder sensor EW-GEN-CYS-1 was added (doc 11 §3.4).
 /// 0.29.0 since the valve terminals with a bus node EW-GEN-VTM-1 and -2 take two modules, EW-GEN-VTM-2 is made in 4 to
-/// 24 positions (its push-in ports at each of them), and the input module for a valve terminal EW-GEN-VTI-1 was added.
+/// 24 positions (its push-in ports at each of them), and the input module for a valve terminal EW-GEN-VTI-1 was added;
+/// the valve terminals' Dutch descriptions say "ventielposities".
 const LIBRARY_VERSION: &str = "0.29.0";
 /// The version of a part not in [`BUMPED`]: 0.1.1 since every part gained its Dutch description.
 const PART_VERSION: &str = "0.1.1";
@@ -111,8 +112,8 @@ const PART_VERSION: &str = "0.1.1";
 /// end plates (0.25.1); the parts of [`fluid_data`] since they carry it (0.26.0); the elbow fitting since it says its
 /// form (0.27.0); the bulkhead fitting, the valve terminals and the silencer since their ports say what they take
 /// (0.27.1); the proximity sensor and the residual-current device since their ratings are their technical data, not
-/// their description (0.28.0); the valve terminals with a bus node since they take modules, and EW-GEN-VTM-2 since it
-/// is made in a range (0.29.0).
+/// their description (0.28.0); the valve terminals with a bus node since they take modules, EW-GEN-VTM-2 since it is
+/// made in a range, and EW-GEN-VTP-1 since its Dutch description says "ventielposities" (0.29.0).
 const BUMPED: &[(&str, &str)] = &[
     ("EW-GEN-SEL-1", "0.1.3"),
     ("EW-GEN-EP-1", "0.1.2"),
@@ -185,7 +186,7 @@ const BUMPED: &[(&str, &str)] = &[
     ("EW-GEN-VLV-13", "0.1.2"),
     ("EW-GEN-VLV-4", "0.1.2"),
     ("EW-GEN-VLV-53", "0.1.2"),
-    ("EW-GEN-VTP-1", "0.1.3"),
+    ("EW-GEN-VTP-1", "0.1.4"),
     ("EW-GEN-VTS-1", "0.1.2"),
     ("EW-GEN-CHK-1", "0.1.2"),
     ("EW-GEN-FCV-1", "0.1.2"),

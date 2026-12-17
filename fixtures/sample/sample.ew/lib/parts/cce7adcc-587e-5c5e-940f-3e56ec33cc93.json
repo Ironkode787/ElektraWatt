@@ -4,7 +4,7 @@
   "library_id": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
   "item_id": "4ae9c93a-452e-5373-bdce-b8b24456bc2e",
   "version": "0.1.7",
-  "sha256": "sha256:5d5803ec13a7c1fefe358da55f58e8262f2dfd5c13ddc52ce8ccaabde430f221",
+  "sha256": "sha256:9f630255a66af869b0578979e3fd92bd6bcac7197ac4a0188c960341b5f31be2",
   "meta": {
     "key": "EW-GEN-VTM-1",
     "licence": "CC0-1.0",
@@ -19,7 +19,7 @@
   "part_number": "EW-GEN-VTM-1",
   "description": {
     "en": "Valve terminal with PROFIBUS DP bus node, 4 valve positions, 8 outputs",
-    "nl": "Ventieleiland met PROFIBUS DP-busknooppunt, 4 ventielplaatsen, 8 uitgangen"
+    "nl": "Ventieleiland met PROFIBUS DP-busknooppunt, 4 ventielposities, 8 uitgangen"
   },
   "category": ["ValveTerminalNode", "Station", "Generic"],
   "tech_data": [{"key": "rated_voltage", "value": {"value": "24", "unit": "V"}}],

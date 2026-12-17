@@ -448,11 +448,11 @@ rule-ew-fl-002 = { $form ->
     .hint = Geef elke magneetspoel die het ventielartikel noemt één PLC-uitgang (op een ventieleiland met busknooppunt een kanaal van het ventieleiland, op een multipol-ventieleiland de uitgang die met een draad op zijn stekkerpen is aangesloten), en geen uitgang aan een andere spoel.
 
 rule-ew-fl-004 = { $form ->
-        [blank] { $module }: ventielplaats { $position } is afgesloten met een blindplaat, { $device }
-       *[valve] { $module }: ventielplaats { $position } bevat een reserveventiel, { $device }
+        [blank] { $module }: positie { $position } is afgesloten met een blindplaat, { $device }
+       *[valve] { $module }: positie { $position } bevat een reserveventiel, { $device }
     }
-    .title = Ventielplaatsen in reserve
-    .hint = Houd het reserveventiel of de blindplaat bewust, of plaats een gebruikt ventiel op de ventielplaats.
+    .title = Posities in reserve
+    .hint = Houd het reserveventiel of de blindplaat bewust, of plaats een gebruikt ventiel op de positie.
 
 rule-ew-fl-005 = het fluïdumnet bij { $at } voert { $media } rechtstreeks; houd één medium per net
     .title = Twee media in één net
@@ -504,15 +504,15 @@ rule-ew-fl-012 = { $form ->
     .hint = Teken elke werkleiding naar een verbruiker, en verbind geen twee poorten van één ventiel.
 
 rule-ew-fl-013 = { $form ->
-        [both] { $parent }: ventielplaats { $position } bevat zowel { $a } als { $b }
+        [both] { $parent }: positie { $position } bevat zowel { $a } als { $b }
         [modules] { $parent }: positie { $position } bevat zowel { $a } als { $b }
-        [outside] { $module }: ventielplaats { $position } ligt buiten de { $count } ventielplaatsen
-        [outside_free] { $module }: ventielplaats { $position } ligt buiten de { $count } ventielplaatsen; vrije ventielplaatsen: { $free }
-        [outside_full] { $module }: ventielplaats { $position } ligt buiten de { $count } ventielplaatsen; elke ventielplaats is bezet
-       *[empty] { $module }: ventielplaats { $position } is leeg; plaats een ventiel, of een blindplaat (rechtsklik op de plaats: Blindplaat)
+        [outside] { $module }: positie { $position } ligt buiten de { $count } ventielposities
+        [outside_free] { $module }: positie { $position } ligt buiten de { $count } ventielposities; vrije posities: { $free }
+        [outside_full] { $module }: positie { $position } ligt buiten de { $count } ventielposities; elke positie is bezet
+       *[empty] { $module }: positie { $position } is leeg; plaats een ventiel, of een blindplaat (rechtsklik op de positie: Blindplaat)
     }
     .title = Bezetting
-    .hint = Geef elke ventielplaats één ventiel of blindplaat (rechtsklik op de plaats: Blindplaat), en elke module een eigen positie.
+    .hint = Geef elke ventielpositie één ventiel of blindplaat (rechtsklik op de positie: Blindplaat), en elke module een eigen positie.
 
 rule-ew-fl-014 = slang { $tube } gaat van { $from } naar { $to } zonder schotdoorvoer
     .title = Slang verlaat een locatie
@@ -1428,7 +1428,7 @@ fix-plc-take-out = Uit het rek halen
 fix-plc-part-use-clear = De PLC-gegevens nemen van het eerste artikel dat ze heeft
 plc-part-use-none = { $p0 } staat als module in de PLC en neemt zijn PLC-gegevens van een artikel dat het niet heeft
 fix-plc-bind-pins = De kanalen aan hun pinnen koppelen
-fix-blank-position = Blindplaat op ventielplaats { $p0 }
+fix-blank-position = Blindplaat op positie { $p0 }
 fix-edit-part = Artikel bewerken…
 fix-open-bus-symbol = Het bussymbool openen
 fix-choose-part = Artikel kiezen…

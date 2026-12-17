@@ -267,12 +267,12 @@ fn ew_fl_004_lists_spare_valves_and_blanking_plates() {
             ),
         ]
     );
-    // "ventielplaats" for a valve slot.
+    // "positie" for a valve terminal's position.
     assert_eq!(
         dutch(&fx.build(), "EW-FL-004"),
         [
-            "-1U3: ventielplaats 2 bevat een reserveventiel, -1Q2",
-            "-1U3: ventielplaats 3 is afgesloten met een blindplaat, -?Q3",
+            "-1U3: positie 2 bevat een reserveventiel, -1Q2",
+            "-1U3: positie 3 is afgesloten met een blindplaat, -?Q3",
         ]
     );
     assert_eq!(
@@ -281,9 +281,9 @@ fn ew_fl_004_lists_spare_valves_and_blanking_plates() {
             ew_checks::messages::hint("EW-FL-004", "nl-NL").as_deref()
         ),
         (
-            Some("Ventielplaatsen in reserve"),
+            Some("Posities in reserve"),
             Some(
-                "Houd het reserveventiel of de blindplaat bewust, of plaats een gebruikt ventiel op de ventielplaats."
+                "Houd het reserveventiel of de blindplaat bewust, of plaats een gebruikt ventiel op de positie."
             )
         )
     );
@@ -363,19 +363,19 @@ fn ew_fl_013_reports_the_occupancy_defects() {
             ),
         ]
     );
-    // "ventielplaats" for a valve slot; a module's place on the valve terminal stays a "positie".
+    // "positie" for a valve position and for a module's place on the valve terminal alike.
     assert_eq!(
         dutch(&fx.build(), "EW-FL-013"),
         [
             "-1U1: positie 1 bevat zowel -1U3 als -1U4",
-            "-1U3: ventielplaats 1 bevat zowel -1Q1 als -1Q2",
-            "-1U3: ventielplaats 2 is leeg; plaats een ventiel, of een blindplaat (rechtsklik op de plaats: Blindplaat)",
-            "-1U3: ventielplaats 4 is leeg; plaats een ventiel, of een blindplaat (rechtsklik op de plaats: Blindplaat)",
-            "-1U3: ventielplaats 5 ligt buiten de 4 ventielplaatsen",
-            "-1U4: ventielplaats 1 is leeg; plaats een ventiel, of een blindplaat (rechtsklik op de plaats: Blindplaat)",
-            "-1U4: ventielplaats 2 is leeg; plaats een ventiel, of een blindplaat (rechtsklik op de plaats: Blindplaat)",
-            "-1U4: ventielplaats 3 is leeg; plaats een ventiel, of een blindplaat (rechtsklik op de plaats: Blindplaat)",
-            "-1U4: ventielplaats 4 is leeg; plaats een ventiel, of een blindplaat (rechtsklik op de plaats: Blindplaat)",
+            "-1U3: positie 1 bevat zowel -1Q1 als -1Q2",
+            "-1U3: positie 2 is leeg; plaats een ventiel, of een blindplaat (rechtsklik op de positie: Blindplaat)",
+            "-1U3: positie 4 is leeg; plaats een ventiel, of een blindplaat (rechtsklik op de positie: Blindplaat)",
+            "-1U3: positie 5 ligt buiten de 4 ventielposities",
+            "-1U4: positie 1 is leeg; plaats een ventiel, of een blindplaat (rechtsklik op de positie: Blindplaat)",
+            "-1U4: positie 2 is leeg; plaats een ventiel, of een blindplaat (rechtsklik op de positie: Blindplaat)",
+            "-1U4: positie 3 is leeg; plaats een ventiel, of een blindplaat (rechtsklik op de positie: Blindplaat)",
+            "-1U4: positie 4 is leeg; plaats een ventiel, of een blindplaat (rechtsklik op de positie: Blindplaat)",
         ]
     );
 }
@@ -406,7 +406,7 @@ fn ew_fl_013_prevents_a_valve_outside_or_at_a_held_position() {
         nl.iter()
             .map(|f| ew_checks::messages::render(f, "nl-NL"))
             .collect::<Vec<_>>(),
-        ["-1U3: ventielplaats 6 ligt buiten de 4 ventielplaatsen; vrije ventielplaatsen: 2, 3, 4"]
+        ["-1U3: positie 6 ligt buiten de 4 ventielposities; vrije posities: 2, 3, 4"]
     );
     let mut held = fx.clone();
     valve(&mut held, V2, 2, 1, None);

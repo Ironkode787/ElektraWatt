@@ -44,9 +44,9 @@ valve-terminal-title = Ventieleiland
 valve-terminal-draw-here = { $p0 } hier tekenen
 valve-terminal-new = Een nieuw ventieleiland…
 fluid-page-title = Pneumatiek
-# Dezelfde opdrachten op een ventielplaats van een ventieleiland (rechtsklik op een plaats): de woorden van het ventiel.
+# Dezelfde opdrachten op een positie van een ventieleiland (rechtsklik op een positie): de woorden van het ventiel.
 valve-plc-module-replace = Ventiel vervangen
-valve-plc-module-remove = Plaats leegmaken
+valve-plc-module-remove = Positie leegmaken
 valve-plc-module-draw = Ventiel op een pagina tekenen
 valve-plc-module-goto = Naar de pagina van het ventiel
 valve-plc-module-left = Ventiel naar links

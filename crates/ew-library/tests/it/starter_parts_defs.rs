@@ -993,7 +993,7 @@ pub(crate) fn defs() -> Vec<Def> {
             kind: None,
             description: [
                 "Valve terminal with PROFIBUS DP bus node, 4 valve positions, 8 outputs",
-                "Ventieleiland met PROFIBUS DP-busknooppunt, 4 ventielplaatsen, 8 uitgangen",
+                "Ventieleiland met PROFIBUS DP-busknooppunt, 4 ventielposities, 8 uitgangen",
             ],
             cps: vec![("L+", Some("l_plus")), ("M", Some("m"))],
             template: vec![("ew.fn.overview", true, range(0, 2))],
@@ -1019,7 +1019,7 @@ pub(crate) fn defs() -> Vec<Def> {
             kind: None,
             description: [
                 "Valve terminal with PROFINET bus node, 4 to 24 valve positions",
-                "Ventieleiland met PROFINET-busknooppunt, 4 tot 24 ventielplaatsen",
+                "Ventieleiland met PROFINET-busknooppunt, 4 tot 24 ventielposities",
             ],
             cps: vec![("L+", Some("l_plus")), ("M", Some("m"))],
             template: vec![("ew.fn.overview", true, range(0, 2))],
@@ -1071,7 +1071,7 @@ pub(crate) fn defs() -> Vec<Def> {
             kind: None,
             description: [
                 "Multipin valve terminal, 8 valve positions, 25-pin plug",
-                "Multipin-ventieleiland, 8 ventielplaatsen, 25-polige stekker",
+                "Multipin-ventieleiland, 8 ventielposities, 25-polige stekker",
             ],
             cps: cps(&[
                 "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "25",
