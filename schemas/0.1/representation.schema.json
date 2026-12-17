@@ -188,6 +188,15 @@
       "additionalProperties": true,
       "description": "The cells of a valve terminal's box ([`BoxSpec::slots`]): the cells stand left to right after the supply end, each\n`pitch` wide; their content is derived from the terminal's valve positions, never stored.",
       "properties": {
+        "first_position": {
+          "description": "The terminal's cell this box begins at, from 1, where the terminal is drawn in parts on several fluid pages\n(doc 11 §3.2, *A terminal over several pages*): the box holds the cells from it up to the cell before the next\npart's beginning. Absent: the box holds every cell. An optional member without cascade semantics (ADR-0011\namendment 10): an older build keeps it and draws every cell.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
         "pitch": {
           "$ref": "#/$defs/Nm",
           "description": "The width of one cell."

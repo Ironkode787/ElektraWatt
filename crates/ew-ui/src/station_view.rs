@@ -99,6 +99,11 @@ struct Place {
     addresses: String,
     page: Option<String>,
     drawn: bool,
+    /// A valve position's cell on a terminal drawn as its positions (`202-D2`), which Drawn on names and goes to.
+    place: Option<String>,
+    /// Whether a valve position is the last of a part of a terminal drawn over several pages, before another: a heavier
+    /// line divides the two parts.
+    part_end: bool,
     /// A valve position's actuator, which its valve drives, with its tag.
     drives: Option<(Uuid, String)>,
     /// A valve's state; `None` for a plate, an empty position and any other place.
@@ -194,6 +199,8 @@ fn places(view: &RackView, draft: bool, range: &[(Uuid, u32)]) -> Vec<Place> {
         addresses: r.addresses.clone(),
         page: r.page.clone(),
         drawn: r.drawn,
+        place: None,
+        part_end: false,
         drives: None,
         state: None,
         marked: false,
@@ -212,7 +219,8 @@ fn places(view: &RackView, draft: bool, range: &[(Uuid, u32)]) -> Vec<Place> {
         };
         out.push(row(r, cursor, slot.clone(), slot));
     }
-    for c in &view.cells {
+    let part_ends: Vec<usize> = view.parts.iter().rev().skip(1).map(|p| p.cells.end).collect();
+    for (i, c) in view.cells.iter().enumerate() {
         let n = c.position.to_string();
         out.push(Place {
             cursor: StationCursor::Position {
@@ -260,6 +268,8 @@ fn places(view: &RackView, draft: bool, range: &[(Uuid, u32)]) -> Vec<Place> {
             },
             page: c.at.page.clone(),
             drawn: c.at.page.is_some(),
+            place: c.place.clone(),
+            part_end: part_ends.contains(&(i + 1)),
             drives: c.at.drives.clone(),
             state: c.at.state,
             marked: range.len() > 1 && range.contains(&(c.module, c.position)),
@@ -549,6 +559,7 @@ fn header(ui: &mut Ui, t: &Tokens, tab: &StationTab, shown: &StationShown, event
                 }
             });
         }
+        parts_line(ui, t, view, events);
         return;
     };
     ui.horizontal(|ui| {
@@ -682,6 +693,34 @@ fn terminal_facts(ui: &mut Ui, t: &Tokens, tab: &StationTab, view: &RackView, ev
             events,
         );
     }
+}
+
+/// Under the facts, the line of a valve terminal drawn over several pages (doc 11 §3.2, *A terminal over several pages*,
+/// rule 12): "Drawn in 4 parts: 201 (1–8), 202 (9–16), …", each folio a link to its page.
+fn parts_line(ui: &mut Ui, t: &Tokens, view: &RackView, events: &mut Vec<Event>) {
+    if view.parts.len() < 2 {
+        return;
+    }
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing.x = t.space_1;
+        let line = strings::format(key!("rack-parts-line"), &[&view.parts.len().to_string()]);
+        ui.add(egui::Label::new(small(t, line, t.text_secondary)).selectable(false));
+        let last = view.parts.len() - 1;
+        for (k, part) in view.parts.iter().enumerate() {
+            let link = crate::components::link(ui, egui::Link::new(small(t, &part.folio, t.accent)));
+            let name = strings::format(key!("rack-page"), &[&part.folio]);
+            link.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Link, true, &name));
+            if link.clicked() {
+                events.push(Event::Action("page.goto", json!({ "folio": part.folio })));
+            }
+            let run = match part.cells.len() {
+                1 => format!("({})", part.cells.start + 1),
+                _ => format!("({}\u{2013}{})", part.cells.start + 1, part.cells.end),
+            };
+            let run = if k < last { format!("{run},") } else { run };
+            ui.add(egui::Label::new(small(t, run, t.text_secondary)).selectable(false));
+        }
+    });
 }
 
 /// The Positions field of a valve terminal's header: its count typed in place with the range its part is made in
@@ -1397,9 +1436,15 @@ fn table(
         } else if response.hovered() {
             ui.painter().rect_filled(row, 0.0, t.state_hover.color32());
         }
+        // A heavier line divides two parts of a terminal drawn over several pages.
+        let (width, colour) = if p.part_end {
+            (t.border_width * 2.0, t.border_default)
+        } else {
+            (t.border_width, t.border_subtle)
+        };
         ui.painter().line_segment(
             [row.left_bottom(), row.right_bottom()],
-            theme::stroke(t.border_width, t.border_subtle),
+            theme::stroke(width, colour),
         );
         let all_cells = cells(row);
         let [slot, module, part, gives, addresses] = [0, 1, 2, 3, 4].map(|i| all_cells[i]);
@@ -1418,6 +1463,15 @@ fn table(
         };
         text(ui, slot, &p.slot, t.text_secondary);
         interact(ui, t, shell, tab, p, &response, events);
+        // A position of a terminal drawn as its positions names its cell's place, an empty one too, a link to it.
+        if let Some(place) = &p.place {
+            in_cell(ui, drawn, |ui| {
+                let link = crate::components::link(ui, egui::Link::new(small(t, place, t.accent)));
+                if link.clicked() {
+                    events.push(Event::Action("nav.goto", json!({ "text": place })));
+                }
+            });
+        }
         if position {
             // A position's Part cell is typed into where the cursor stands; Drives and State say what its valve does.
             part_cell(ui, t, tab, p, part, events);
@@ -1505,6 +1559,8 @@ fn table(
         let Some(device) = p.device else { continue };
         in_cell(ui, drawn, |ui| {
             ui.scope(|ui| match &p.page {
+                // A position of a terminal drawn as its positions: its cell's place, a link to it (Drawn on above).
+                _ if p.place.is_some() => {}
                 Some(folio) => {
                     let label = strings::format(key!("rack-page"), &[folio]);
                     let link = crate::components::link(ui, egui::Link::new(small(t, label, t.accent)));

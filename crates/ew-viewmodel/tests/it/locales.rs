@@ -584,6 +584,22 @@ const OTHER_SENSES: &[(&str, &str, &str)] = &[
         "the command `part.assign`",
     ),
     ("refusal-revision-git-tag", "tag", "a Git tag"),
+    // A part of a valve terminal drawn over several pages (deel, doc 11 §3.2).
+    ("command-valve_terminal-draw_parts", "part", "a part of a terminal drawn over several pages (deel)"),
+    ("action-fluid-parts", "part", "a part of a terminal drawn over several pages (deel)"),
+    ("rack-parts-line", "part", "a part of a terminal drawn over several pages (deel)"),
+    ("rack-parts-start", "part", "a part of a terminal drawn over several pages (deel)"),
+    ("rack-parts-to-before", "part", "a part of a terminal drawn over several pages (deel)"),
+    ("rack-parts-to-next", "part", "a part of a terminal drawn over several pages (deel)"),
+    ("rack-parts-to-page", "part", "a part of a terminal drawn over several pages (deel)"),
+    ("refusal-parts-no-folio", "part", "a part of a terminal drawn over several pages (deel)"),
+    ("refusal-parts-no-room-one", "part", "a part of a terminal drawn over several pages (deel)"),
+    ("refusal-parts-no-room", "part", "a part of a terminal drawn over several pages (deel)"),
+    ("refusal-parts-not-fluid", "part", "a part of a terminal drawn over several pages (deel)"),
+    ("refusal-parts-one-page", "part", "a part of a terminal drawn over several pages (deel)"),
+    ("refusal-parts-order", "part", "a part of a terminal drawn over several pages (deel)"),
+    ("refusal-terminal-drawn-in-parts", "part", "a part of a terminal drawn over several pages (deel)"),
+    ("rule-ew-fl-021", "part", "a part of a terminal drawn over several pages (deel)"),
 ];
 
 /// The terminology table heads the nl-NL file with its rows; over the

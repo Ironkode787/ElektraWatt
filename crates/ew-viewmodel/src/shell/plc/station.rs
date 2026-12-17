@@ -25,6 +25,7 @@ use crate::strings;
 use crate::strings::Key;
 
 mod draw;
+mod parts;
 mod positions;
 mod rack;
 

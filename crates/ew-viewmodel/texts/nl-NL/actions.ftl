@@ -181,6 +181,7 @@ command-sensor-connect = Sensoren aansluiten
 command-valve-set_occupancy = Ventielpositie instellen
 command-valve-set_positions = Posities van een ventieleiland instellen
 command-valve_terminal-set_count = Het aantal posities van een ventieleiland wijzigen
+command-valve_terminal-draw_parts = Een ventieleiland in delen over meerdere pagina's tekenen
 command-valve_terminal-generate_overview = Overzicht van een ventieleiland genereren
 command-valve_terminal-draw_slots = Ventieleiland als posities tekenen
 command-valve_terminal-draw_valves = De ventielen van een ventieleiland erin tekenen
@@ -908,6 +909,7 @@ action-plc-rack-positions = Posities van het ventieleiland wijzigen
 action-plc-rack-cell = In een cel van een positie typen
 action-plc-rack-fact = Een veld van het ventieleiland wijzigen
 action-fluid-positions = Het aantal posities van het geplaatste ventieleiland typen
+action-fluid-parts = De delen van het ventieleiland wijzigen
 action-plc-add-to-plc = Aan PLC toevoegen
 # De tabbladen PLC en Fluïdum van de opdrachtbalk en de werkruimtekeuze.
 menu-plc = PLC

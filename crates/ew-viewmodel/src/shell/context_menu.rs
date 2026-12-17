@@ -588,6 +588,13 @@ impl Whole {
             let label = strings::format(key!("canvas-position"), &[&cell.position.to_string(), &holds]);
             out.extend(self.heading(label));
             self.position_entries(terminal, cell, out);
+            // A cut cell moves the cut (doc 11 §3.2, *A terminal over several pages*, rule 12).
+            out.extend(self.cut_entries(terminal, cell.cut, &(cell.cell..cell.cell + 1)));
+        }
+        // A terminal drawn over several pages is drawn in one box again by Join the drawing.
+        if b.cells.first().is_some_and(|c| c.cut.0) || b.cells.last().is_some_and(|c| c.cut.1) {
+            let label = strings::text(key!("rack-parts-join")).to_owned();
+            out.extend(self.parts_entry(terminal, ew_api::output::PartsChange::Join, label));
         }
         true
     }

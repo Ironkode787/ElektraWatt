@@ -129,6 +129,7 @@ command-sensor-connect = Connect sensors
 command-valve-set_occupancy = Set valve position
 command-valve-set_positions = Set positions of a valve terminal
 command-valve_terminal-set_count = Change the count of positions of a valve terminal
+command-valve_terminal-draw_parts = Draw a valve terminal in parts over several pages
 command-valve_terminal-generate_overview = Generate a valve terminal's overview
 command-valve_terminal-draw_slots = Draw a valve terminal as its positions
 command-valve_terminal-draw_valves = Draw a valve terminal's valves in it
@@ -937,6 +938,7 @@ action-plc-rack-positions = Change positions of the valve terminal
 action-plc-rack-cell = Type in a cell of a position
 action-plc-rack-fact = Change a field of the valve terminal
 action-fluid-positions = Type the count of positions of the valve terminal placed
+action-fluid-parts = Change the parts of the valve terminal
 action-plc-add-to-plc = Add to PLC
 # The PLC and Fluid tabs of the command bar and the workspace switch.
 menu-plc = PLC

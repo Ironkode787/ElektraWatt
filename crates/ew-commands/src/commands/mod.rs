@@ -110,6 +110,7 @@ pub use plc_exchange::{field_text, object_text};
 pub use revision::LABEL_ORDER_RULE;
 pub use settings::{FluidRefusal, SETTABLE_SETTINGS, check_fluid};
 pub use supply::SETTABLE_SUPPLY;
+pub use terminal_parts::no_room as parts_no_room;
 pub use user_prop::user_prop_path;
 pub use workshop::{SETTABLE_WORKSHOP, WORKSHOP_PREFIX};
 

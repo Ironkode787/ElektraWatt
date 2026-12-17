@@ -329,6 +329,11 @@ pub struct SlotCell {
     pub holder: Option<Uuid>,
     /// Whether the holder is a blanking plate.
     pub blank: bool,
+    /// Its cell of the terminal, 0-based, as `ew_derive::terminal_cells` counts them.
+    pub cell: usize,
+    /// Whether it is the first cell of a part drawn over several pages with a part before it, and whether the last with
+    /// a part after it (doc 11 §3.2, *A terminal over several pages*): its cut edges, where its menu moves the cut.
+    pub cut: (bool, bool),
 }
 
 /// The cells and the supply end of valve terminal `terminal`'s box drawn as its positions in `frame`, holding the cells
@@ -341,8 +346,10 @@ fn table_cells(
     held: std::ops::Range<usize>,
 ) -> (Vec<SlotCell>, Option<[i64; 4]>) {
     let (top, _, bottom) = frame.rows();
+    let (left, right) = frame.cuts();
+    let last = held.len().saturating_sub(1);
     let cells = ew_derive::terminal_cells(q, terminal)
-        .get(held)
+        .get(held.clone())
         .unwrap_or_default()
         .iter()
         .enumerate()
@@ -359,6 +366,8 @@ fn table_cells(
                 rect: [l.0, top.0, r.0, bottom.0],
                 holder,
                 blank,
+                cell: held.start + i,
+                cut: (left && i == 0, right && i == last),
             }
         })
         .collect();

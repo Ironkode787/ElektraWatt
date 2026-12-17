@@ -261,15 +261,11 @@ fn seated_symbol(q: &Q, page: Id<Page>, device: Id<Device>) -> Option<Id<Represe
 }
 
 /// The mark at a cut edge of a part (*A terminal over several pages*, rule 4): the place of cell `cell` of terminal
-/// `terminal`, the other part's nearest, as a cross-reference names a place (the page and the frame cell its valve
-/// point stands in, `→ 202-D2` at a right edge, `201-D15 →` at a left one), linked to the symbol of the valve standing
-/// in it, else to that part's box. `None` where no part holds the cell.
+/// `terminal`, the other part's nearest (`ew_derive::cell_place`: `→ 202-D2` at a right edge, `201-D15 →` at a left
+/// one), linked to the symbol of the valve standing in it, else to that part's box. `None` where no part holds the
+/// cell.
 fn cut_mark(q: &Q, terminal: Id<Device>, cell: usize, right: bool) -> Option<CutMark> {
-    let part = ew_derive::cell_part(q, terminal, cell)?;
-    let rep = q.reps().get(part.rep)?;
-    let (frame, held) = ew_derive::box_part_frame(q, rep)?;
-    let at = frame.valve_at(cell.checked_sub(held.start)?, None);
-    let place = place_at(q, part.page, at)?;
+    let (place, part) = ew_derive::cell_place(q, terminal, cell)?;
     let target = match ew_derive::terminal_cells(q, terminal).get(cell).map(|c| &c.slot) {
         Some(ew_derive::ValveSlot::Valve { device, .. }) => seated_symbol(q, part.page, *device),
         _ => None,

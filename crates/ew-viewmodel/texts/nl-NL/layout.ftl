@@ -320,6 +320,14 @@ rack-catalogue-no-hit = Geen artikel past bij het filter.
 rack-belongs-to = Hoort bij PLC: { $p0 }
 rack-drawn-on = Getekend op
 rack-page = Pagina { $p0 }
+# Een ventieleiland over meerdere pagina's getekend (doc 11 §3.2): zijn regel met delen en de opties die zijn delen wijzigen.
+rack-parts-line = Getekend in { $p0 } delen:
+rack-parts-start = Hier een deel beginnen
+rack-parts-to-before = Naar het vorige deel
+rack-parts-to-next = Naar het volgende deel
+rack-parts-to-page = Deel naar pagina
+rack-parts-new-page = Een nieuwe pagina na { $p0 }
+rack-parts-join = De tekening samenvoegen
 rack-no-part = Geen artikel
 rack-choose-part = Artikel kiezen…
 rack-draw-own-pages = Elke kaart op een eigen pagina tekenen

@@ -106,6 +106,7 @@ column-hole = Gat
 column-what = Wat
 column-note = Opmerking
 column-occupancy = Bezetting
+column-drawn-at = Getekend op
 column-od-id = UD×BD
 column-order-m = Bestel m
 column-other = Overig

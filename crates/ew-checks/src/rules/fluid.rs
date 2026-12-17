@@ -456,6 +456,23 @@ fn outside(q: &Q, module: Id<Device>, n: u16, p: u32, child: Id<Device>, tail: (
     .arg("free", free)
 }
 
+/// The part that holds position `position` of module `module` of a valve terminal drawn in parts (`ew_derive::cell_part`);
+/// `None` for a terminal not drawn in parts.
+fn part_holding(q: &Q, module: Id<Device>, position: u32) -> Option<ew_derive::TerminalPart> {
+    let terminal = if ew_derive::is_fluid_terminal(q, module) {
+        module
+    } else {
+        q.devices().get(module)?.parent?
+    };
+    if !ew_derive::is_split(&ew_derive::terminal_parts(q, terminal)) {
+        return None;
+    }
+    let cell = ew_derive::terminal_cells(q, terminal)
+        .iter()
+        .position(|c| c.module == module && c.position == position)?;
+    ew_derive::cell_part(q, terminal, cell)
+}
+
 /// EW-FL-013 (FR-FLU-027, FI-02, FI-07): per module (`valve_slots`), a second child at a position (T13)
 /// and a child outside 1 … n (T12), errors, and each empty position (T19), a warning; per device, two modules of its
 /// children at one position (FI-07, T13), an error. Prevent mode refuses a batch that puts a touched device at a held
@@ -493,24 +510,36 @@ impl Rule for Occupancy {
                 continue;
             }
             let p = i + 1;
+            // On a terminal drawn in parts the finding shows the box of the part that holds the position (doc 11 §3.2,
+            // *A terminal over several pages*, rule 13), keyed on the module as before.
+            let part = u32::try_from(p).ok().and_then(|p| part_holding(q, d, p));
+            let target = part.as_ref().map_or(Target::new(Kind::Device, d), |part| {
+                Target::new(Kind::Representation, part.rep)
+            });
+            let mut finding = Finding::new(
+                &OCCUPANCY,
+                [target],
+                format!("empty:{p}"),
+                full_tag(q, d, ew_derive::text::record_name(ew_schema::Kind::Device)),
+            );
+            if let Some(part) = &part {
+                finding = finding
+                    .keyed_on(&[Target::new(Kind::Device, d)])
+                    .on_page(part.page);
+            }
             out.push(
-                Finding::new(
-                    &OCCUPANCY,
-                    [Target::new(Kind::Device, d)],
-                    format!("empty:{p}"),
-                    full_tag(q, d, ew_derive::text::record_name(ew_schema::Kind::Device)),
-                )
-                .with_severity(Severity::Warning)
-                .arg("form", "empty")
-                .arg("module", module.clone())
-                .arg("position", p.to_string())
-                // A re-test searched the parts for a blanking plate: the fix fits one, Fix all every one.
-                .with_fix(QuickFix {
-                    label: text!("fix-blank-position", p.to_string()),
-                    command: "valve.set_occupancy".to_owned(),
-                    params: serde_json::json!({ "module": d.to_string(), "position": p,
+                finding
+                    .with_severity(Severity::Warning)
+                    .arg("form", "empty")
+                    .arg("module", module.clone())
+                    .arg("position", p.to_string())
+                    // A re-test searched the parts for a blanking plate: the fix fits one, Fix all every one.
+                    .with_fix(QuickFix {
+                        label: text!("fix-blank-position", p.to_string()),
+                        command: "valve.set_occupancy".to_owned(),
+                        params: serde_json::json!({ "module": d.to_string(), "position": p,
                         "occupancy": { "blank": {} } }),
-                }),
+                    }),
             );
         }
         for (p, modules) in modules_by_position(q, d) {

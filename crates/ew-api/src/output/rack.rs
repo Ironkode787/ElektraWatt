@@ -143,6 +143,9 @@ pub struct RackCell {
     pub position: u32,
     /// What holds it.
     pub at: RackPosition,
+    /// The place of its cell on a terminal drawn as its positions (`202-D2`, `ew_derive::cell_place`), which Drawn on
+    /// names and goes to; `None` for a terminal not so drawn.
+    pub place: Option<String>,
 }
 
 /// One channel of a module in its station's view: its address, its symbol name, its function text and what is wired
@@ -187,6 +190,10 @@ pub struct RackView {
     pub plc_project: Option<Uuid>,
     /// A valve terminal's positions, left to right; empty for any other station.
     pub cells: Vec<RackCell>,
+    /// The parts of a valve terminal drawn as its positions, in the order of their beginnings (doc 11 §3.2, *A terminal
+    /// over several pages*, rule 12): one for a terminal in one box, several for one drawn over several pages; empty
+    /// for any other.
+    pub parts: Vec<super::RackPart>,
     /// The most modules the station's part takes, when it says.
     pub max_modules: Option<u16>,
     /// The slots: the occupied ones in slot order (the station itself, where it is its own module, is the head and
@@ -807,10 +814,12 @@ impl Session {
         rows.retain(|r| r.module != Some(station));
         let cells = ew_derive::terminal_cells(&q, id)
             .into_iter()
-            .map(|c| RackCell {
+            .enumerate()
+            .map(|(i, c)| RackCell {
                 module: c.module.as_uuid(),
                 position: c.position,
                 at: position_of(&q, c.module, c.position, &c.slot),
+                place: ew_derive::cell_place(&q, id, i).map(|(place, _)| place),
             })
             .collect();
         let plc = cfg
@@ -860,6 +869,7 @@ impl Session {
             plc,
             plc_project: cfg.map(|c| c.as_uuid()),
             cells,
+            parts: super::rack_parts::rack_parts(&q, id),
             max_modules,
             rows,
             racked,
@@ -940,6 +950,7 @@ impl Session {
             plc: String::new(),
             plc_project: None,
             cells: Vec::new(),
+            parts: Vec::new(),
             max_modules,
             rows,
             racked: false,
@@ -2155,16 +2166,17 @@ impl Session {
         };
         q.idx().functions_of_device(t).any(|f| {
             q.idx().reps_of_function(f).any(|r| {
-                let Some((r, frame)) = q
+                let Some((r, (frame, held))) = q
                     .reps()
                     .get(r)
-                    .and_then(|r| Some((r, ew_derive::box_frame(&q, r)?)))
+                    .and_then(|r| Some((r, ew_derive::box_part_frame(&q, r)?)))
                 else {
                     return false;
                 };
-                valves.iter().any(|(i, fns)| {
+                // A part draws the cells it holds, counted from its first.
+                valves.iter().filter(|(i, _)| held.contains(i)).any(|(i, fns)| {
                     fns.iter()
-                        .any(|f| off(*f, r.page, &|extent| frame.valve_at(*i, extent)))
+                        .any(|f| off(*f, r.page, &|extent| frame.valve_at(*i - held.start, extent)))
                 })
             })
         })

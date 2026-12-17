@@ -79,6 +79,8 @@ mod project_diff;
 // The rack and slot editor's view (FR-PLC-028).
 pub(crate) mod properties;
 mod rack;
+// A valve terminal's parts in its station view (doc 11 §3.2).
+mod rack_parts;
 // Page rasters and the row exports: their XLSX and CSV presets.
 mod raster;
 // Why an export, an archive or a workbook was not written, in a window's words.
@@ -226,6 +228,7 @@ pub use rack::{
     SolenoidSeat, StationDevice, StationDraw, TerminalKind, TerminalPlug, TerminalSeat, ValveSolenoid,
     gives_text,
 };
+pub use rack_parts::{PartsChange, RackPart};
 pub use raster::{DEFAULT_DPI, DPI_RANGE, page_png, sheet_image};
 pub use revisions::{PageDigest, changed_now, changed_pages, last_changed_in, page_digest, page_digests};
 pub use route_measures::{

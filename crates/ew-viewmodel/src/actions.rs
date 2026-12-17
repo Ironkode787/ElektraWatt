@@ -170,6 +170,8 @@ pub enum Submenu {
     PositionFill,
     /// A valve terminal's view, State: the four states of a valve.
     PositionState,
+    /// A valve terminal's view, Move part to page: the fluid pages that hold no part of it, then a new page.
+    PartPages,
     /// PLC, Addresses: the addressing commands of each configuration project
     /// (plc's `plc_addressing_items`).
     PlcAddressing,
@@ -234,6 +236,7 @@ impl Submenu {
             Submenu::ModulePages => key!("action-plc-module-draw"),
             Submenu::PositionFill => key!("rack-fill"),
             Submenu::PositionState => key!("rack-state"),
+            Submenu::PartPages => key!("rack-parts-to-page"),
             Submenu::PlcAddressing => key!("submenu-plc-addressing"),
             Submenu::SymbolPolicy => key!("action-plc-symbol-policy"),
             Submenu::InstrumentList => key!("action-plc-instrument-list"),

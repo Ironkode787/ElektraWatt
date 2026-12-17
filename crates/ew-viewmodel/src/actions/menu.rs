@@ -133,6 +133,7 @@ fn range_tools(model: &Whole) -> Vec<(String, MenuEntry)> {
 pub fn station_menu(model: &Whole) -> Vec<MenuEntry> {
     let mut entries: Vec<MenuEntry> = station_tools(model).into_iter().map(|(_, e)| e).collect();
     if !on_valve_position(model) {
+        entries.extend(join_entry(model));
         return entries;
     }
     let range = marked_range(model);
@@ -151,7 +152,55 @@ pub fn station_menu(model: &Whole) -> Vec<MenuEntry> {
         entries.push(MenuEntry::Separator);
         entries.extend(module_tools(model, true).into_iter().map(|(_, e)| e));
     }
+    let parts = parts_entries(model);
+    if !parts.is_empty() {
+        entries.push(MenuEntry::Separator);
+        entries.extend(parts);
+    }
     entries
+}
+
+/// The valve terminal of the station view on show, with its view, where it is drawn as its positions (doc 11 §3.2).
+fn drawn_terminal(model: &Whole) -> Option<(ew_api::output::Uuid, ew_api::output::RackView)> {
+    let plc = model.lens::<plc::State>();
+    let terminal = plc.station_tab()?.station?;
+    let shown = plc.station_shown()?;
+    (!shown.rack.parts.is_empty()).then(|| (terminal, shown.rack.clone()))
+}
+
+/// Join the drawing on the head of a valve terminal drawn in parts (doc 11 §3.2, *A terminal over several pages*, rule
+/// 12), greyed where its positions do not fit the first part's page.
+fn join_entry(model: &Whole) -> Option<MenuEntry> {
+    let tab = model.lens::<plc::State>().station_tab()?;
+    if tab.cursor != Some(crate::area::StationCursor::Head) {
+        return None;
+    }
+    let (terminal, view) = drawn_terminal(model)?;
+    if view.parts.len() < 2 {
+        return None;
+    }
+    let label = strings::text(key!("rack-parts-join")).to_owned();
+    let item = model.parts_entry(terminal, ew_api::output::PartsChange::Join, label)?;
+    Some(MenuEntry::Item(item))
+}
+
+/// Rule 12's entries on the station view's position or marked range of a valve terminal drawn as its positions
+/// ([`Whole::part_entries`]): a terminal in one box is one part.
+fn parts_entries(model: &Whole) -> Vec<MenuEntry> {
+    let Some((terminal, view)) = drawn_terminal(model) else {
+        return Vec::new();
+    };
+    let Some(tab) = model.lens::<plc::State>().station_tab() else {
+        return Vec::new();
+    };
+    let range = crate::area::rack_range(&view, tab.cursor, tab.to);
+    let index =
+        |at: &(ew_api::output::Uuid, u32)| view.cells.iter().position(|c| (c.module, c.position) == *at);
+    let found: Vec<usize> = range.iter().filter_map(index).collect();
+    let (Some(lo), Some(hi)) = (found.iter().min(), found.iter().max()) else {
+        return Vec::new();
+    };
+    model.part_entries(terminal, &view.parts, &(*lo..*hi + 1))
 }
 
 /// Whether a station's view marks a range of positions, more than its cursor's.
@@ -514,6 +563,8 @@ fn submenu_items(submenu: Submenu, metas: &[&ActionMeta], model: &Whole) -> Vec<
         Submenu::ModulePages => module_page_items(meta, model),
         Submenu::PositionFill => position_fill_items(meta, model),
         Submenu::PositionState => position_state_items(meta, model),
+        // Built with its entry (`Whole::part_entries`), which knows the part.
+        Submenu::PartPages => Vec::new(),
         Submenu::PlcAddressing => {
             let items = model.lens::<plc::State>().plc_addressing_items();
             if items.is_empty() {

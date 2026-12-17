@@ -10,7 +10,7 @@ use std::collections::BTreeSet;
 use std::ops::Range;
 
 use ew_ids::Id;
-use ew_l10n::Text;
+use ew_l10n::{Text, TextArg};
 use ew_mltext::MlText;
 use ew_model::EndpointKey;
 use ew_schema::{
@@ -334,23 +334,7 @@ impl Command for DrawParts {
             .run(tx)?;
         }
         if let Some((page, fit, held)) = unfit_box(tx, t)? {
-            let at = folio(tx, page);
-            return tx.reject(if held.len() == 1 {
-                text!(
-                    "refusal-parts-no-room-one",
-                    (held.start + 1).to_string(),
-                    name,
-                    at
-                )
-            } else {
-                text!(
-                    "refusal-parts-no-room",
-                    ew_derive::part_positions(&held),
-                    name,
-                    at,
-                    fit.to_string()
-                )
-            });
+            return tx.reject(no_room(&held, name, folio(tx, page), fit));
         }
         tube_notices.extend(kept_tubes(tx)?);
         let mut outcome = Outcome::primary((Kind::Device, t.cast()));
@@ -359,6 +343,28 @@ impl Command for DrawParts {
         outcome.notices.extend(tube_notices);
         outcome.notices.extend(page_notices);
         Ok(outcome)
+    }
+}
+
+/// Rule 8's sentence for a part holding the cells `held` of terminal `name` that does not fit on page `folio` where it
+/// stands, with how many of them do ("Positions 9–16 of -201K1 do not fit on 202 where the part stands: 7 do."): the
+/// command's refusal, and the reason a window entry that would draw such a part is greyed with.
+pub fn no_room(held: &Range<usize>, name: impl Into<TextArg>, folio: String, fit: usize) -> Text {
+    if held.len() == 1 {
+        text!(
+            "refusal-parts-no-room-one",
+            (held.start + 1).to_string(),
+            name.into(),
+            folio
+        )
+    } else {
+        text!(
+            "refusal-parts-no-room",
+            ew_derive::part_positions(held),
+            name.into(),
+            folio,
+            fit.to_string()
+        )
     }
 }
 

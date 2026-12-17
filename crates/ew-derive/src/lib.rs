@@ -305,10 +305,10 @@ pub use treatment::{
 };
 pub use valve_cells::{
     BREAK_ZIGZAG, CELL_STEPS, GALLERY_PORTS, PartFlow, PartRoom, PlugPin, SlotFrame, TerminalPart, box_frame,
-    box_part_frame, cell_extents, cell_part, device_fits_terminal, drawn_parts, first_slotted_box,
-    fits_terminal, flow_parts, graphics_x_extent, is_fluid_terminal, is_multipin_terminal, is_split,
-    is_supply_def, part_cells, part_positions, plug_pins, solenoid_pin, terminal_cells, terminal_parts,
-    terminal_supply, wired_solenoid_channel,
+    box_part_frame, cell_extents, cell_part, cell_place, device_fits_terminal, drawn_at, drawn_parts,
+    first_slotted_box, fits_terminal, flow_parts, graphics_x_extent, is_fluid_terminal, is_multipin_terminal,
+    is_split, is_supply_def, part_cells, part_positions, plug_pins, solenoid_pin, terminal_cells,
+    terminal_parts, terminal_supply, wired_solenoid_channel,
 };
 pub use wire_profile::{
     Attrs, ColourProfile, ProfileKey, ProfileRowFor, SizeProfile, WireProfilesQ, csa_short_of,

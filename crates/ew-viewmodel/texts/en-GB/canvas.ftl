@@ -148,6 +148,10 @@ hint-card-plan-count = { $p1 }: { $p2 } channels here, { $p3 } on { $p0 ->
         [one] a new page
        *[other] { $p0 } new pages
     } after { $p4 }.
+hint-terminal-plan = { $p1 }: positions { $p2 } here, { $p3 } on { $p0 ->
+        [one] a new page
+       *[other] { $p0 } new pages
+    } after { $p4 }.
 hint-card-no-room = { $p1 }: no room for { $p0 ->
         [one] a new page
        *[other] { $p0 } new pages

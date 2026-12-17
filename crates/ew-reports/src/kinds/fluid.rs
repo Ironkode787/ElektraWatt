@@ -203,7 +203,8 @@ impl ReportKindDef for TubeLabels {
 
 /// The valve-terminal configuration (doc 11 §8.2, FR-FLU-015): per valve terminal, a row for the terminal and each
 /// child in position order, and for a module with valve positions a row per position up to its count: position,
-/// module, module part, order code, valve, valve part, solenoids, addresses, function text, process tag and occupancy.
+/// module, module part, order code, valve, valve part, solenoids, addresses, function text, process tag, occupancy and
+/// where it is drawn (`ew_derive::drawn_at`: a position's cell, on the part that holds it).
 /// A terminal's row prints its first order code, each further one a row of its own under it with that cell alone. Row
 /// ID the module (with the position for a position row, with `order-code` and its number for a further code).
 #[derive(Clone, Copy, Debug)]
@@ -232,6 +233,7 @@ impl ReportKindDef for ValveTerminalConfig {
             ColumnDef::new("function", CellType::Text, text!("column-function-text")).weighted(12),
             ColumnDef::new("process_tag", CellType::Ident, text!("column-process-tag")).weighted(11),
             ColumnDef::new("occupancy", CellType::Text, text!("column-occupancy")).weighted(12),
+            ColumnDef::new("drawn_at", CellType::Ident, text!("column-drawn-at")).weighted(9),
         ]
     }
 
@@ -297,6 +299,9 @@ impl ReportKindDef for ValveTerminalConfig {
                 .unwrap_or_default();
             if let Some(first) = codes.first() {
                 put(c, &mut cells, "order_code", Cell::ident(first));
+            }
+            if let Some(at) = ew_derive::drawn_at(q, r) {
+                put(c, &mut cells, "drawn_at", Cell::ident(&at));
             }
             let mut row = Row::data(id, cells);
             row.sources = r

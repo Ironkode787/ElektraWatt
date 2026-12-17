@@ -363,6 +363,9 @@ pub struct BlackBoxTool {
     plan: Option<String>,
     /// For such a card, what it is called and how many new pages a click makes, which the host finds free or not.
     pages_after: Option<(String, usize)>,
+    /// The positions the parts after its first begin at of the valve terminal the last click put down in parts (doc 11
+    /// §3.2, *A terminal over several pages*, rule 10), which the host draws on new pages in its commit's step.
+    parts_after: Vec<u32>,
 }
 
 impl BlackBoxTool {
@@ -383,6 +386,7 @@ impl BlackBoxTool {
             further: Vec::new(),
             plan: None,
             pages_after: None,
+            parts_after: Vec::new(),
         }
     }
 
@@ -554,6 +558,8 @@ impl BlackBoxTool {
         }
         Some(match self.slots {
             Some(n) => {
+                // A terminal wider than the drawing area: its first part (rule 10).
+                let n = self.first_part(cx).unwrap_or(n);
                 let (pos, outline, pitch) = ew_api::geometry::slot_box(cx.page.tables.grid, at, n)?;
                 ((pos, outline, Vec::new()), Some(pitch))
             }
@@ -567,6 +573,55 @@ impl BlackBoxTool {
                 (card_on_grid(&steps, cx.page.tables.grid, at)?, None)
             }
         })
+    }
+
+    /// The cells of the first part of a valve terminal drawn as its positions whose box does not fit across the page's
+    /// drawing area (doc 11 §3.2, *A terminal over several pages*, rule 10): as many as fit across it beside the supply
+    /// end; `None` where every cell fits, for one cell that does not, and for any other target.
+    fn first_part(&self, cx: &ToolCx<'_>) -> Option<u16> {
+        let n = self.slots?;
+        let area = super::area::drawing_area(cx.page)?;
+        let grid = PageGridMap::new(cx.page.tables.grid);
+        let fits = |k: u16| {
+            ew_api::geometry::slot_box(cx.page.tables.grid, (area[0], area[1]), k).is_some_and(
+                |(pos, outline, _)| super::area::fit_in_area(Some(area), grid, pos, &outline).is_ok(),
+            )
+        };
+        if fits(n) {
+            return None;
+        }
+        (1..n).rev().find(|k| fits(*k))
+    }
+
+    /// The positions the parts after the first begin at, from 1, of a valve terminal a click puts down in parts (rule
+    /// 10): each new page, made like this one at the first part's place, holds as many empty cells as the first part;
+    /// empty where the terminal fits whole.
+    fn rest_parts(&self, cx: &ToolCx<'_>) -> Vec<u32> {
+        let (Some(n), Some(k)) = (self.slots, self.first_part(cx)) else {
+            return Vec::new();
+        };
+        (u32::from(k) + 1..=u32::from(n))
+            .step_by(usize::from(k))
+            .collect()
+    }
+
+    /// What a click does with a valve terminal wider than the page shown, in words (rule 10): "part VT-32: positions
+    /// 1–8 here, 9–32 on 3 new pages after 201."; `None` where it fits whole.
+    fn terminal_plan(&self, cx: &ToolCx<'_>) -> Option<String> {
+        let (n, k) = (self.slots?, self.first_part(cx)?);
+        let pages = self.rest_parts(cx).len();
+        let run = |a: u16, b: u16| {
+            if a == b {
+                a.to_string()
+            } else {
+                format!("{a}\u{2013}{b}")
+            }
+        };
+        Some(crate::strings::format_counted(
+            crate::count_key!("hint-terminal-plan"),
+            pages,
+            &[&self.label(), &run(1, k), &run(k + 1, n), &cx.page.tables.folio],
+        ))
     }
 
     /// The tool drawing boxes of representation type `rep_type` (`topology` on a bus-topology page).
@@ -804,7 +859,11 @@ impl BlackBoxTool {
             BoxTarget::Ports { .. } => return None,
             BoxTarget::Station { .. } => Value::Null,
         };
-        let b = box_json(&outline, &cps, pitch);
+        let mut b = box_json(&outline, &cps, pitch);
+        // The first part of a terminal placed in parts begins at position 1; the host draws the others (rule 10).
+        if self.first_part(cx).is_some() {
+            b["slots"]["first_position"] = json!(1);
+        }
         // A station's device: the station draws it, with or without its functions made yet.
         if let BoxTarget::Station { station, device, .. } = &self.target {
             let boxes: Vec<Value> = (layouts.iter())
@@ -942,10 +1001,14 @@ impl BlackBoxTool {
             State::Armed { .. } => State::Armed { at: Some(p) },
             State::Outline { first, .. } => State::Outline { first, at: p },
         };
-        self.plan = self.card_plan(cx);
+        self.plan = self.card_plan(cx).or_else(|| self.terminal_plan(cx));
         self.pages_after = (self.card_shares(cx))
             .filter(|s| s.len() > 1)
-            .map(|s| (self.label(), s.len() - 1));
+            .map(|s| (self.label(), s.len() - 1))
+            .or_else(|| {
+                let rest = self.rest_parts(cx);
+                (!rest.is_empty()).then(|| (self.label(), rest.len()))
+            });
         ToolOutput::Transient(self.overlay(cx))
     }
 
@@ -973,6 +1036,7 @@ impl BlackBoxTool {
                 }
             }
             self.further = self.further_pages(cx);
+            self.parts_after = self.rest_parts(cx);
             return match self.command(cx) {
                 Some(cmd) => ToolOutput::Commit(cmd),
                 None => ToolOutput::None,
@@ -1094,6 +1158,11 @@ impl Tool for BlackBoxTool {
                 || matches!(self.target(), BoxTarget::Station { .. }),
             card_pages: if cmd.name() == PlaceBlackBox::NAME || cmd.name() == DrawStation::NAME {
                 self.further.clone()
+            } else {
+                Vec::new()
+            },
+            terminal_parts: if cmd.name() == PlaceBlackBox::NAME {
+                self.parts_after.clone()
             } else {
                 Vec::new()
             },

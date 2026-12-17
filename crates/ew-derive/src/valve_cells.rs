@@ -459,6 +459,57 @@ pub fn cell_part(q: &Q, terminal: Id<Device>, cell: usize) -> Option<TerminalPar
         .min_by_key(|p| p.rep)
 }
 
+/// The place of cell `cell` of valve terminal `terminal` (0-based, of [`terminal_cells`]) as a cross-reference names a
+/// place (`202-D2`): the folio of the page of the box that holds it ([`cell_part`]) and the frame cell a valve's
+/// insertion point in it stands in there, the folio alone off the frame's grid; with that box. `None` where no box
+/// drawn as its positions holds the cell. The mark at a cut edge, the station view's Drawn on and the configuration
+/// list's Drawn at name a cell by it.
+pub fn cell_place(q: &Q, terminal: Id<Device>, cell: usize) -> Option<(String, TerminalPart)> {
+    let part = cell_part(q, terminal, cell)?;
+    let rep = q.reps().get(part.rep)?;
+    let (frame, held) = box_part_frame(q, rep)?;
+    let at = frame.valve_at(cell.checked_sub(held.start)?, None);
+    let place = place_name(
+        q,
+        part.page,
+        q.get::<crate::CellOf>((part.page, at)).as_ref().as_ref(),
+    )?;
+    Some((place, part))
+}
+
+/// A place as a cross-reference names it: the folio of page `page` and the frame cell `cell` (`202-D2`), the folio
+/// alone without a cell; `None` for a page that is gone. The folio is the page's own label, not read from the page
+/// order, which the lists that name a place are pages of.
+fn place_name(q: &Q, page: Id<Page>, cell: Option<&impl std::fmt::Display>) -> Option<String> {
+    let folio = crate::folio_label(q.pages().get(page)?);
+    Some(match cell {
+        Some(cell) => format!("{folio}-{cell}"),
+        None => folio,
+    })
+}
+
+/// Where a row of the valve-terminal configuration is drawn, its Drawn at (doc 11 §8.2): a position the place of the
+/// cell that holds it on a terminal drawn as its positions ([`cell_place`]: on the part that holds it), else of its
+/// valve's main symbol, else none; the terminal's own row the place of its main representation; a module's none.
+pub fn drawn_at(q: &Q, row: &crate::fluid_rows::VtRow) -> Option<String> {
+    let rep_place = |device: Id<Device>| {
+        let rep = (*q.get::<crate::MainRep>(device))?;
+        let page = q.reps().get(rep)?.page;
+        place_name(q, page, q.get::<crate::RepAnchorCell>(rep).as_ref().as_ref())
+    };
+    let Some(position) = row.position else {
+        return (row.module == row.terminal)
+            .then(|| rep_place(row.terminal))
+            .flatten();
+    };
+    let cell = terminal_cells(q, row.terminal)
+        .iter()
+        .position(|c| c.module == row.module && c.position == position);
+    cell.and_then(|i| cell_place(q, row.terminal, i))
+        .map(|(place, _)| place)
+        .or_else(|| row.device.and_then(rep_place))
+}
+
 /// The room a part of valve terminal `terminal` has on a page (doc 11 §3.2, *A terminal over several pages*, rule 6,
 /// and rule 4 of the count): the page's drawing area and the boxes of other devices on it. One fit for seating,
 /// the checks and the layout of the parts.
@@ -699,6 +750,49 @@ impl PartFlow {
         flow_parts(self.extents.len(), from, places, |place, first| {
             self.fit(q, place.copied(), like, first)
         })
+    }
+
+    /// The first of the parts `parts` that would not fit where `valve_terminal.draw_parts` stands it (rule 7: the
+    /// terminal's boxes in ID order take the parts in order, a box that stays on its page keeps its place, any other
+    /// part stands at the first part's place moved inside its page's drawing area): each part's first cell (0-based)
+    /// with its page, `None` for a new page made like page `like`. Its cells, its page and how many of them fit there;
+    /// `None` where every part fits. The window greys an entry whose parts the command would refuse by it.
+    pub fn unfit(
+        &self,
+        q: &Q,
+        parts: &[(usize, Option<Id<Page>>)],
+        like: Id<Page>,
+    ) -> Option<(Range<usize>, Option<Id<Page>>, usize)> {
+        let n = self.extents.len();
+        let mut boxes: Vec<(Id<Representation>, Id<Page>)> = self
+            .terminal
+            .map(|t| terminal_parts(q, t).iter().map(|p| (p.rep, p.page)).collect())
+            .unwrap_or_default();
+        boxes.sort_by_key(|b| b.0);
+        for (k, (first, page)) in parts.iter().enumerate() {
+            let end = parts.get(k + 1).map_or(n, |p| p.0).min(n);
+            let cells = (*first).min(end)..end;
+            let room = match page {
+                Some(p) => PartRoom::on_page(q, *p, self.terminal),
+                None => PartRoom::on_new_page(q, like),
+            };
+            let Some(room) = room else { continue };
+            let frame = |at: Pt2| {
+                SlotFrame::new(room.grid(), at, self.pitch)
+                    .part(&cells, n)
+                    .with_cells(&self.extents[cells.clone()])
+            };
+            let stays = boxes.get(k).filter(|(_, p)| Some(*p) == *page);
+            let at = match stays.and_then(|(r, _)| q.reps().get(*r)) {
+                Some(rep) => rep.pos,
+                None => room.inside(&frame(self.anchor), cells.len()),
+            };
+            let fit = room.fitting(&frame(at), cells.len());
+            if fit < cells.len() {
+                return Some((cells, *page, fit));
+            }
+        }
+        None
     }
 }
 

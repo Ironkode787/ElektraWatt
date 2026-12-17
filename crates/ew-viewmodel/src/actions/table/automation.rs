@@ -920,6 +920,20 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             |s, p| s.lens_mut::<plc::State>().act_plc_rack_fact(p),
         )),
     ),
+    // A valve terminal's parts (doc 11 §3.2, "A terminal over several pages", rule 12): the entries of a position's row
+    // in its station view, of its head and of its box on a page.
+    with_params(
+        "terminal:ref, op:enum(start|next|before|page|join), first?:uint, last?:uint, page?:ref",
+        hidden(act(
+            "fluid.parts",
+            Command,
+            Menu::Project,
+            &[],
+            writable,
+            None,
+            |s, p| s.lens_mut::<plc::State>().act_fluid_parts(p),
+        )),
+    ),
     // The Positions field of the tool options card while a valve terminal's part made in a range hangs on the pointer
     // (doc 11 §3.2 rule 2).
     with_params(

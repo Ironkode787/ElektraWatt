@@ -106,6 +106,7 @@ column-hole = Hole
 column-what = What
 column-note = Note
 column-occupancy = Occupancy
+column-drawn-at = Drawn at
 column-od-id = OD×ID
 column-order-m = Order m
 column-other = Other

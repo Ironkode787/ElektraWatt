@@ -551,7 +551,7 @@ rule-ew-fl-021 = { $form ->
        *[order] { $terminal } is drawn in parts that do not each begin after the one before ({ $pages }){ $after }
     }
     .title = Valve terminal not drawn whole
-    .hint = A terminal's parts each stand on a fluid page of their own; Start a part here on a position in its view sets where a part begins.
+    .hint = A valve terminal's parts each stand on a fluid page of their own; Start a part here on a position in its view sets where a part begins.
 
 ## EW-LAYOUT: panel layout (at the project scope until space and surface scope kinds exist)
 

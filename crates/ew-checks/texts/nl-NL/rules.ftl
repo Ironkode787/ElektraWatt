@@ -553,7 +553,7 @@ rule-ew-fl-021 = { $form ->
        *[order] { $terminal } is getekend in delen die niet elk na het vorige beginnen ({ $pages }){ $after }
     }
     .title = Ventieleiland niet heel getekend
-    .hint = De delen van een eiland staan elk op een eigen fluïdumpagina; Hier een deel beginnen op een positie in zijn weergave legt vast waar een deel begint.
+    .hint = De delen van een ventieleiland staan elk op een eigen fluïdumpagina; Hier een deel beginnen op een positie in zijn weergave legt vast waar een deel begint.
 
 rule-ew-lay-001 = { $form ->
         [part] { $device } met zijn artikel { $part } is niet geplaatst in de layout van { $location }; plaats het in de paneellayout

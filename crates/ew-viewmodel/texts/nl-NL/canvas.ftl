@@ -142,6 +142,10 @@ hint-card-plan-count = { $p1 }: { $p2 } kanalen hier, { $p3 } op { $p0 ->
         [one] een nieuwe pagina
        *[other] { $p0 } nieuwe pagina's
     } na { $p4 }.
+hint-terminal-plan = { $p1 }: posities { $p2 } hier, { $p3 } op { $p0 ->
+        [one] een nieuwe pagina
+       *[other] { $p0 } nieuwe pagina's
+    } na { $p4 }.
 hint-card-no-room = { $p1 }: geen ruimte voor { $p0 ->
         [one] een nieuwe pagina
        *[other] { $p0 } nieuwe pagina's

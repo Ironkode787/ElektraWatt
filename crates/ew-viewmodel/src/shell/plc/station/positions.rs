@@ -7,7 +7,7 @@
 //! table. Each range command is one `valve.set_positions`, previewed in the Preview tab; a cell is a one-row call
 //! committed at once, as a table cell is.
 
-use ew_api::commands::{OccupancyParam, PositionRow, SetCount, SetPositions, ValveStateParam};
+use ew_api::commands::{NewPartPage, OccupancyParam, PositionRow, SetCount, SetPositions, ValveStateParam};
 use ew_api::output::{CataloguePart, Id, RackView, Uuid};
 use serde_json::{Map, Value};
 
@@ -611,11 +611,30 @@ impl Area<State> {
                 if n == count.count {
                     Outcome::Done
                 } else {
+                    // Positions that no longer fit where the last part stands flow onto new pages after it, numbered
+                    // as a card's further pages are (doc 11 §3.2, *A terminal over several pages*, rule 11).
+                    let need = self
+                        .project_session()
+                        .map_or(0, |s| s.count_new_pages(terminal, n));
+                    let after = view.parts.last().map(|p| p.page);
+                    let new_pages = match (need, after) {
+                        (0, _) | (_, None) => Vec::new(),
+                        (need, after) => match self.card_folios(after, need, &view.tag) {
+                            Ok(folios) => folios
+                                .iter()
+                                .map(|f| NewPartPage {
+                                    number: f.parse().ok(),
+                                    title: Default::default(),
+                                })
+                                .collect(),
+                            Err(why) => return keep(self, why),
+                        },
+                    };
                     let out = self.preview_bulk(&SetCount {
                         terminal: Id::from_uuid(terminal),
                         count: n,
                         copies: Vec::new(),
-                        new_pages: Vec::new(),
+                        new_pages,
                     });
                     if let Outcome::Failed { message } = out {
                         return keep(self, message);

@@ -565,6 +565,10 @@ pub struct Follows {
     /// The shares after the first of a card the command draws, each on a page of its own that the host makes after the
     /// page drawn on and draws in the same step (doc 10 §3.6): every channel of a card wider than the page is placed.
     pub card_pages: Vec<black_box::SharePage>,
+    /// The positions the parts after the first begin at of a valve terminal the command places in parts, each part on
+    /// a new page that the host makes after the page drawn on and draws in the same step (doc 11 §3.2, *A terminal
+    /// over several pages*, rule 10).
+    pub terminal_parts: Vec<u32>,
 }
 
 /// A placement's part of [`Follows`].

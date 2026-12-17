@@ -835,7 +835,9 @@ impl Whole {
         // A card wider than the page takes new pages after this one: each is found free before anything is made, and
         // a card the section has no room for is refused whole, the page and the tool as they were (doc 10 §3.6).
         let page = self.page_rows().get(self.page_index()).map(|r| r.id);
-        let folios = match (follows.card_pages.len(), page) {
+        // So does a valve terminal placed in parts (doc 11 §3.2, *A terminal over several pages*, rule 10).
+        let further = follows.card_pages.len() + follows.terminal_parts.len();
+        let folios = match (further, page) {
             (0, _) | (_, None) => Vec::new(),
             (count, Some(page)) => match self.card_folios(Some(page), count, "") {
                 Ok(folios) => folios,
@@ -884,6 +886,15 @@ impl Whole {
         let (out, card_said) = match out {
             Outcome::Done if !follows.card_pages.is_empty() => {
                 match self.continue_placed_card(any.as_ref(), (&follows.card_pages, &folios)) {
+                    Ok(said) => (Outcome::Done, Some(said)),
+                    Err(message) => {
+                        self.take_back_since(start);
+                        (Outcome::Failed { message }, None)
+                    }
+                }
+            }
+            Outcome::Done if !follows.terminal_parts.is_empty() => {
+                match self.continue_placed_terminal(any.as_ref(), (&follows.terminal_parts, &folios)) {
                     Ok(said) => (Outcome::Done, Some(said)),
                     Err(message) => {
                         self.take_back_since(start);
@@ -995,29 +1006,7 @@ impl Whole {
                 ShareDraw::Station(station.station.as_uuid()),
             )
         } else if let Ok(Some(first)) = placed.parse::<PlaceBlackBox>() {
-            // The function the box made: the black box new on the page.
-            let before = self.tools.before_commit.clone();
-            self.sync_views();
-            let now = self.canvas().map(|c| Arc::clone(&c.page().tables));
-            let function = now
-                .as_ref()
-                .and_then(|now| {
-                    now.reps
-                        .iter()
-                        .find(|r| {
-                            r.black_box.is_some()
-                                && !before
-                                    .as_ref()
-                                    .is_some_and(|b| b.reps.iter().any(|b| b.id == r.id))
-                        })
-                        .and_then(|r| r.functions.first().copied())
-                })
-                .ok_or_else(lost)?;
-            let device = self
-                .project_session()
-                .and_then(|s| s.query().functions().get(Id::from_uuid(function))?.device)
-                .map(|d| d.as_uuid())
-                .ok_or_else(lost)?;
+            let (function, device) = self.placed_box().ok_or_else(lost)?;
             let draw = ShareDraw::Function {
                 function,
                 first: Box::new(first.clone()),
@@ -1035,6 +1024,81 @@ impl Whole {
         self.sync_views();
         let mut on = vec![folio];
         on.extend(made);
+        Ok(self.card_drawn_on(device, &on))
+    }
+
+    /// The black box the commit just placed on the page shown (new there since `before_commit`): its first function
+    /// and that function's device.
+    fn placed_box(&mut self) -> Option<(ew_api::output::Uuid, ew_api::output::Uuid)> {
+        let before = self.tools.before_commit.clone();
+        self.sync_views();
+        let now = self.canvas().map(|c| Arc::clone(&c.page().tables))?;
+        let function = now
+            .reps
+            .iter()
+            .find(|r| {
+                r.black_box.is_some()
+                    && !before
+                        .as_ref()
+                        .is_some_and(|b| b.reps.iter().any(|b| b.id == r.id))
+            })
+            .and_then(|r| r.functions.first().copied())?;
+        let device = self
+            .project_session()?
+            .query()
+            .functions()
+            .get(Id::from_uuid(function))?
+            .device?;
+        Some((function, device.as_uuid()))
+    }
+
+    /// The valve terminal whose first part the command `placed` (`box.black`) just drew, its other parts drawn beginning
+    /// at `firsts` on new pages after the page it was placed on (doc 11 §3.2, *A terminal over several pages*, rule 10:
+    /// one `valve_terminal.draw_parts`), on the pages `folios` found free before the command ran, in the command's step;
+    /// that page is shown again. The toast's sentence of the terminal's pages, as a card's, else why it could not go on
+    /// (the caller takes the terminal back).
+    fn continue_placed_terminal(
+        &mut self,
+        placed: Option<&AnyCommand>,
+        (firsts, folios): (&[u32], &[String]),
+    ) -> Result<String, String> {
+        let lost = || strings::text(key!("reason-card-first-box-not-found")).to_owned();
+        let first = placed
+            .and_then(|p| p.parse::<PlaceBlackBox>().ok().flatten())
+            .ok_or_else(lost)?;
+        let (_, device) = self.placed_box().ok_or_else(lost)?;
+        let page = first.page.as_uuid();
+        let folio = (self.page_rows().iter())
+            .find(|r| r.id == page)
+            .map(|r| r.folio.clone())
+            .ok_or_else(lost)?;
+        let mut parts = vec![ew_api::commands::PartAt {
+            first: 1,
+            page: Some(first.page),
+            number: None,
+            title: Default::default(),
+        }];
+        parts.extend(
+            firsts
+                .iter()
+                .zip(folios)
+                .map(|(f, folio)| ew_api::commands::PartAt {
+                    first: *f,
+                    page: None,
+                    number: folio.parse().ok(),
+                    title: Default::default(),
+                }),
+        );
+        let draw = ew_api::commands::DrawParts {
+            terminal: Id::from_uuid(device),
+            parts,
+            keep: None,
+        };
+        self.folded(|s| s.run_commit(&draw))?;
+        let _ = self.dispatch("page.goto", &serde_json::json!({ "folio": folio }));
+        self.sync_views();
+        let mut on = vec![folio];
+        on.extend(folios.iter().cloned());
         Ok(self.card_drawn_on(device, &on))
     }
 }

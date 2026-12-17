@@ -321,6 +321,14 @@ rack-catalogue-no-hit = No part matches the filter.
 rack-belongs-to = Belongs to PLC: { $p0 }
 rack-drawn-on = Drawn on
 rack-page = Page { $p0 }
+# A valve terminal drawn over several pages (doc 11 §3.2): its parts line and the entries that change its parts.
+rack-parts-line = Drawn in { $p0 } parts:
+rack-parts-start = Start a part here
+rack-parts-to-before = Move to the part before
+rack-parts-to-next = Move to the next part
+rack-parts-to-page = Move part to page
+rack-parts-new-page = A new page after { $p0 }
+rack-parts-join = Join the drawing
 rack-no-part = No part
 rack-choose-part = Choose part…
 rack-draw-own-pages = Draw each card on a page of its own

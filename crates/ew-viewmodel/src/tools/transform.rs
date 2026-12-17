@@ -173,6 +173,8 @@ mod tests {
             rect: [x0, 0, x0 + 10, 20],
             holder: None,
             blank: false,
+            cell: 0,
+            cut: (false, false),
         };
         let terminal = TableBox {
             outline: Vec::new(),
