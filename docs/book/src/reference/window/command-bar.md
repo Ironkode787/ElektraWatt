@@ -313,11 +313,6 @@ Defines a medium (compressed air, hydraulic oil) with its colour and pattern. Se
 
 Shows the media of the project and the tube each medium takes. See [Medium table](panels.md#medium-table).
 
-### Air consumption
-
-Shows the air each supply gives: its cylinders, its leakage and its service units. See
-[Air consumption](panels.md#air-consumption).
-
 ### Tube table
 
 Shows the tubes of the project with their medium, size, length and fittings. See [Tube table](panels.md#tube-table).
@@ -331,7 +326,12 @@ the port's thread and the tube, after a preview where each group's fitting can b
 ### Actuator table
 
 Shows the cylinders, grippers and drives of the project with their valve, outputs, sensors, duty, force and air. See
-[Actuator table](panels.md#actuator-table).
+[Actuator table](panels.md#actuator-table). The button reads Actuators; its arrow also offers Air consumption.
+
+### Air consumption
+
+Shows the air each supply gives: its cylinders, its leakage and its service units. It is in the arrow of the
+Actuators button and in the Fluid menu, under Lists. See [Air consumption](panels.md#air-consumption).
 
 ### Fluid settings…
 

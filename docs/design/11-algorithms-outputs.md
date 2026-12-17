@@ -482,7 +482,8 @@ says what it changes:
 6. **Warn above load share** ("Waarschuwen boven belastingsgraad"), %, empty showing 70: "A cylinder whose load is
    more than this share of its advancing force is warned, such as 70." ("Een cilinder waarvan de last meer is dan
    dit aandeel van zijn kracht bij uitschuiven krijgt een waarschuwing, zoals 70.") The refusals of both are
-   [§5.7](11-air-force.md#57-air-consumption-and-force)'s.
+   [§5.7](11-air-force.md#57-air-consumption-and-force)'s. Items 5 and 6 stand after item 3, above the Estimated
+   lengths table: the dialog draws its fields first and its table under them.
 
 The toast after Apply says what changed: the default tube ("The default tube is 6/4 mm PU now: every tube without one
 of its own takes it."), the tubes numbered ("11 tubes numbered: 201.1 … 201.11."), the estimates ("3 estimates: 9

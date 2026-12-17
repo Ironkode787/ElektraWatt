@@ -434,6 +434,8 @@ pub const SPLITS: &[(&str, &[&str])] = &[
     ),
     // New station… and New part…, for a card or a head station of one's own.
     ("plc.new_station", &["plc.new_station", "parts.new"]),
+    // The actuator table and the air its actuators use (doc 11 §5.7).
+    ("fluid.actuators", &["fluid.actuators", "fluid.air"]),
 ];
 
 /// One entry of a menu button's menu: the action and the label the menu gives it (`None`: the action's own).

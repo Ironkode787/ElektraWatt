@@ -122,35 +122,41 @@ demand at the stated cycle rates; times, peaks and pressure drops are left out, 
   load share above the warning share stands in the warning colour with the triangle, a valve flow below the need with
   the information icon; a cell after "≈" keeps the sign. A not-sized actuator's Force adv. cell reads "— Edit part…"
   as a link that opens Parts at the part's first missing size ("— Choose part…" for an actuator without a part); its
-  other derived cells read "—", their tooltip says why.
+  other derived cells read "—", their tooltip says why. The table opens with the valve, the sensors and their inputs,
+  Sensor part, the three typed columns, Force adv. N, Load share, Air/min Nl/min and Valve flow l/min; Outputs,
+  Intermediate, Pressure bar, Force retr. N, Air/cycle Nl, Flow needed Nl/min and Page stand in its Columns menu,
+  off, so that it reads at 1920 × 1080 beside the Project panel.
 - **The Duty group** ("Duty" / "Bedrijfsgegevens") of an actuator's Properties stands after Sensors and is open, as
-  Sensors is; its title line's summary is "12/min · 83 % of its force · 17.8 Nl/min". Rows: Cycles per minute, Load
-  and Speed (typed, empty while absent); then derived: **Pressure** ("6 bar · Compressed air"), **Force advancing**,
-  **Force retracting**, **Load share** (warning tone and "above 70 %" in its chip), **Air per cycle** ("1.482 Nl ·
-  tubes 0.447"), **Air per minute**, and **Flow needed** while a speed is typed ("167 Nl/min · valve 400 l/min").
-  For a not-sized actuator the derived rows give way to one line, "EW-GEN-GRP-1 gives no piston diameter and stroke:
-  no force or air · Edit part…"; for one that no medium reaches, "No medium reaches -201M1's ports: give the air
-  supply its medium (its Properties, Medium)". With several actuators selected the typed rows take one value for
+  Sensors is; its title line's summary joins the values of Cycles per minute, Load share and Air per minute as every
+  group's does, "12 · 83 % · 17.8 Nl/min". Rows: Cycles per minute, Load and Speed (typed, empty while absent); then
+  derived: **Pressure** ("6 bar · Compressed air"), **Force advancing**, **Force retracting**, **Load share** (warning
+  tone and "above 70 %" in its chip), **Air per cycle** ("1.482 Nl · tubes 0.447"), **Air per minute**, and **Flow
+  needed** while a speed is typed ("167 Nl/min · valve 400 l/min"). For a not-sized actuator the derived rows give way
+  to one line, "EW-GEN-GRP-1 gives no piston diameter and stroke: no force or air · Edit part…" (every size it lacks, a
+  double-acting part's rod diameter included); for one that no medium reaches, "No medium reaches -201M1's ports: give
+  the air supply its medium (its Properties, Medium)". With several actuators selected the typed rows take one value for
   all, as Function text does.
 - **Air consumption** ("Luchtverbruik", `NavKind::Air`, word `air`) is a tab of the bottom dock after the Medium
-  table and before the Actuator table, in the Fluid workspace, and a button of the Fluid tab after Medium table. Its
-  columns are Consumer (the key), Part, Pressure bar, Cycles/min, Air/cycle Nl, Air/min Nl/min, Nominal flow l/min
-  and Note; the report's Function, Cylinder, Cylinder Nl and Tubes Nl stand in its Columns menu, off. Its rows are
-  the report's (`air_consumption`, [11](11-algorithms-outputs.md) §8.2) in the report's order: per supply a
-  **supply row** (the medium's name in the key column, in SemiBold on the sunken surface, its pressure, its total in
-  Air/min and "from -201X1:1" in Note; a click highlights its zone as the Medium table's row does), its **actuator
-  rows** in natural tag order (Show on page and the actuator's menu, as in the Actuator table; a row not counted
-  says why in Note, "not counted: no piston diameter and stroke · Edit part…"), its **leakage row**
-  ("Leakage 10 %", its allowance in Air/min; a click opens Fluid settings…) and its **unit rows** (tag, part,
-  Nominal flow, the flow it passes in Air/min, its share in Note, the warning colour and triangle above 100 %); after
-  the last supply, when there are two or more, **All supplies** ("Alle voedingen") with the sum of their totals; then
-  **No medium**. A header click does not sort (the tooltip: "In the order of the report"); the filter keeps a
-  supply's row and its leakage row with any of its rows that match. Nothing is typed here. Under the grid stands the
-  notes' first line, all of them in its tooltip.
+  table and before the Actuator table, in the Fluid workspace, and an entry of Fluid ▸ Lists after Actuator table,
+  which the arrow of the Fluid tab's Actuators button offers as well (Actuators is a split button: a button of its own
+  does not fit the Fluid tab at 1920 in the pseudo-locale, [16a](16a-layout.md) §5.2). Its columns are Consumer (the
+  key), Part, Pressure bar, Cycles/min, Air/cycle Nl, Air/min Nl/min, Nominal flow l/min and Note; the report's
+  Function, Cylinder, Cylinder Nl and Tubes Nl stand in its Columns menu, off. Its rows are the report's
+  (`air_consumption`, [11](11-algorithms-outputs.md) §8.2) in the report's order: per supply a **supply row** (the
+  medium's name in the key column, in SemiBold on the sunken surface, its pressure, its total in Air/min and "from
+  -201X1:1" in Note; a click highlights its zone as the Medium table's row does), its **actuator rows** in natural tag
+  order (Show on page and the actuator's menu, as in the Actuator table; a row not counted says why in Note, "not
+  counted: no piston diameter and stroke · Edit part…"), its **leakage row** ("Leakage 10 %", its allowance in
+  Air/min; Enter or a double click opens Fluid settings…, a click selects it as any row) and its **unit rows** (tag,
+  part, Nominal flow, the flow it passes in Air/min, its share in Note, the warning colour and triangle above
+  100 %); after the last supply, when there are two or more, **All supplies** ("Alle voedingen") with the sum of their
+  totals; then **No medium**. A header click does not sort (the tooltip: "In the order of the report"); the filter
+  keeps a supply's row and its leakage row with any of its rows that match. Nothing is typed here. Under the grid
+  stands the notes' first line, all of them in its tooltip.
 - **The Medium table** gains **Consumption Nl/min** ("Verbruik Nl/min"), last: the supply's total, after "≈" where
   marked, "—" while nothing is counted.
-- **Where a first-timer finds it:** the Duty group open on every actuator, the Fluid tab's Air consumption button,
-  the Actuator table's columns, the command search ("air", "lucht").
+- **Where a first-timer finds it:** the Duty group open on every actuator, the Actuators button's arrow on the Fluid
+  tab and Fluid ▸ Lists, the Actuator table's columns, the command search ("air", "lucht").
 
 **What a person sees and does.** *The sample's machine.* The sample defines no medium, so no pressure reaches its
 cylinders and their air and force read "—" with "No medium reaches -201M1's ports". He chooses Fluid ▸ New medium…,
@@ -186,9 +192,10 @@ and stroke in EW-GEN-ROT-1 · Edit part…".
 | `ProjectSettings.fluid.leakage: Dec3` (%) | absent: 10 | 10 % |
 | `ProjectSettings.fluid.load_warning: Dec3` (%) | absent: 70 | 70 % |
 
-A program that does not know `duty` keeps it in `extra`; a device that is no actuator keeps a duty it holds and
-nothing reads it. Derived, in `air_rows()` of `ew-derive` (one query for the Actuator table and list, the Air
-consumption tab and report, the Medium table, the Duty group and the three rules): each port's pressures, each
-actuator's forces, share, air per cycle and per minute with the "≈" mark, flow needed and valve flow, and each
-supply's consumers, demand, total and units with the flow each passes. The checks are EW-FL-018 to -020
-([11](11-algorithms-outputs.md) §6); the list is the Air consumption report and the actuator list's columns (§8.2).
+A program that does not know `duty` keeps it in `extra`; a device that is no actuator keeps a duty it holds and nothing
+reads it. Derived, in `air_rows()` of `ew-derive` (one query for the Actuator table and list, the Air consumption tab
+and report, the Medium table, the Duty group and the three rules): each port's pressures, each actuator's forces, share,
+air per cycle and per minute with the "≈" mark, flow needed and valve flow, and each supply's consumers, demand, total
+and units with the flow each passes. It reckons in whole small units (µm², nl, mN), so every figure is the same on every
+machine until it is rounded, once, where it is printed. The checks are EW-FL-018 to -020 ([11](11-algorithms-outputs.md)
+§6); the list is the Air consumption report and the actuator list's columns (§8.2).

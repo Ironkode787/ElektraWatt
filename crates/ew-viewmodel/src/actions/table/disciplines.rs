@@ -172,14 +172,6 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             |s, _| s.act_discipline_panel(crate::navigators::NavKind::Media),
         ),
     ),
-    // Fluid ▸ Media: the air consumption after the medium table (doc 11 §5.7).
-    placed(
-        place(Group::Media, 4, CommandSize::Small, None),
-        "gauge",
-        act("fluid.air", View, Menu::Fluid, &[], project_open, None, |s, _| {
-            s.act_discipline_panel(crate::navigators::NavKind::Air)
-        }),
-    ),
     // Fluid ▸ Lists: the tube table (Generate overview… is declared in `automation`; the Fluid panel is on the rail).
     placed(
         place(Group::FluidLists, 1, CommandSize::Large, None),
@@ -211,6 +203,20 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             project_open,
             None,
             |s, _| s.act_discipline_panel(crate::navigators::NavKind::Actuators),
+        ),
+    ),
+    // Fluid ▸ Lists: the air consumption after the actuator table (doc 11 §5.7), in the split of Actuators: a button of
+    // its own does not fit the Fluid tab at 1920 in the pseudo-locale (doc 16a §5.2).
+    with_icon(
+        "gauge",
+        act(
+            "fluid.air",
+            View,
+            Menu::Fluid,
+            &[],
+            project_open,
+            grp(Group::FluidLists),
+            |s, _| s.act_discipline_panel(crate::navigators::NavKind::Air),
         ),
     ),
     // Fluid ▸ Workspace: the Fluid workspace and the fluid guide, small as PLC's.

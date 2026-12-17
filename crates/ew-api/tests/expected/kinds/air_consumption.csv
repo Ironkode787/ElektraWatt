@@ -1,0 +1,8 @@
+row,Consumer,Function text,Part,Cylinder,Pressure bar,Cycles/min,Cylinder Nl,Tubes Nl,Air/cycle Nl,Air/min Nl/min,Nominal flow l/min,Note
+data,No medium,,,,,,,,,,,
+data,-201M1,,EW-GEN-CYL-1,"32/12 × 100 mm, double-acting",—,,—,—,—,—,,no medium reaches its ports
+data,-201M2,,EW-GEN-CYL-1,"32/12 × 100 mm, double-acting",—,,—,—,—,—,,no medium reaches its ports
+heading,"Average demand at the cycles per minute typed for each actuator, in litres of free air at 1.013 bar (Nl), at the working pressure that reaches each port.",,,,,,,,,,,
+heading,"Per cycle: the cylinder's swept volume each way × (p + 1.013)/1.013, the inner volume of its working tubes × p/1.013, each once. Force: p × area, theoretical; a single-acting cylinder's spring is not deducted.",,,,,,,,,,,
+heading,"Not counted: stroke times and the peaks of movements that overlap; pressure drops in tubes, fittings and valves; flow controls; dead volumes; ejectors, nozzles and other consumers that are no actuator. A nominal flow is the maker's figure in l/min of free air.",,,,,,,,,,,
+heading,"≈: a tube length is an estimate, or missing and not counted.",,,,,,,,,,,
