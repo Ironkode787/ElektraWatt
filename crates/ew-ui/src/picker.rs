@@ -1033,6 +1033,18 @@ pub(crate) fn picture(
         );
         return;
     };
+    outline(&painter, t, rect.shrink(t.space_6), shape, true);
+}
+
+/// The outline of a symbol shape in the sheet's ink, fitted in `room`, with its connection points as open markers where
+/// `cps`: [`picture`]'s drawing, and a list row's picture (What it is, doc 07 §5.14 rule 6) without its sheet.
+pub(crate) fn outline(
+    painter: &egui::Painter,
+    t: &Tokens,
+    room: egui::Rect,
+    shape: &ew_viewmodel::ew_api::output::SymbolShape,
+    cps: bool,
+) {
     // The bounds of the outline and the connection points, in nm.
     let points = shape
         .outline
@@ -1047,7 +1059,6 @@ pub(crate) fn picture(
     if x0 > x1 {
         return;
     }
-    let room = rect.shrink(t.space_6);
     let (w, h) = (((x1 - x0) as f32).max(1.0), ((y1 - y0) as f32).max(1.0));
     let scale = (room.width() / w).min(room.height() / h);
     let centre = egui::pos2((x0 + x1) as f32 / 2.0, (y0 + y1) as f32 / 2.0);
@@ -1060,7 +1071,7 @@ pub(crate) fn picture(
         let points: Vec<egui::Pos2> = line.iter().map(|p| at(*p)).collect();
         painter.add(egui::Shape::line(points, ink));
     }
-    for cp in &shape.cps {
+    for cp in shape.cps.iter().filter(|_| cps) {
         painter.circle_stroke(
             at(cp.at),
             t.space_1 + t.border_width,

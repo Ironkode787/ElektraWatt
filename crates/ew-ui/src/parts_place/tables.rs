@@ -161,6 +161,10 @@ pub(super) fn declared_table(
 ) {
     let t = theme::current(ui.ctx());
     let header = |c: &str| column_head(table.path, c);
+    // The columns the part's kind shows, by their index among the table's.
+    let shown: Vec<bool> = (table.columns.iter())
+        .map(|(member, _)| open.sheet.shows_column(table.path, member))
+        .collect();
     let small_secondary = |text: String| {
         RichText::new(text)
             .font(theme::font(&t.type_small))
@@ -203,7 +207,7 @@ pub(super) fn declared_table(
             + ui.spacing().item_spacing.x;
         let mut fixed = key_w;
         let mut texts = 0usize;
-        for (member, ty) in &table.columns {
+        for ((member, ty), _) in table.columns.iter().zip(&shown).filter(|(_, s)| **s) {
             let hw = measure(&header(member), theme::font(&t.type_small));
             if controls(ty).is_some() {
                 fixed += cell_width(&t, ty, scale).max(hw);
@@ -227,7 +231,7 @@ pub(super) fn declared_table(
             fixed += measure("\u{d7}", theme::font(&t.type_body)) + 2.0 * ui.spacing().button_padding.x;
         }
         let grid_cols = usize::from(table.key.is_some())
-            + table.columns.len()
+            + shown.iter().filter(|s| **s).count()
             + usize::from(editable && table.path == "accessories")
             + usize::from(editable && table.key.is_none());
         fixed += spacing.x * grid_cols.saturating_sub(1) as f32;
@@ -248,7 +252,7 @@ pub(super) fn declared_table(
                 if let Some(k) = table.key {
                     ui.label(small_secondary(header(k)));
                 }
-                for (c, _) in &table.columns {
+                for ((c, _), _) in table.columns.iter().zip(&shown).filter(|(_, s)| **s) {
                     ui.label(small_secondary(header(c)));
                 }
                 ui.end_row();
@@ -258,6 +262,9 @@ pub(super) fn declared_table(
                         ui.label(RichText::new(key_text).font(theme::font(&t.type_body_strong)));
                     }
                     for (c, ((member, ty), text)) in table.columns.iter().zip(cells).enumerate() {
+                        if !shown[c] {
+                            continue;
+                        }
                         let field = format!("{}[{i}].{member}", table.path);
                         let name = format!("{} {}", header(member), i + 1);
                         if editable && !open.offers(&field).is_empty() {

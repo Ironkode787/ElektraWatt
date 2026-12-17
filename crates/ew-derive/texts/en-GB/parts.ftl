@@ -641,6 +641,7 @@ part-not-here-placed = It is not placed on a rail or the plate: this does not ap
 part-not-here-cutout = It neither goes in a cut-out nor is screwed on: it needs no holes.
 part-not-here-behind = It sits in the door's cut-out: the closed door has nothing to clear in front of it.
 part-not-here-pins = It has no pins: this does not apply.
+part-not-here-clamps = It has no pin that takes a wire: this does not apply.
 part-not-here-drawn = It is not drawn on a schematic page: this does not apply.
 part-not-here-fluid = It has no pneumatic data: this does not apply.
 part-not-here-solenoids = It has no solenoids: there is no coil to check.

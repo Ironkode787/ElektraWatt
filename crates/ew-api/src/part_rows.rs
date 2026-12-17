@@ -523,6 +523,14 @@ impl PartSheet {
         holds(path, &self.of_kind(), self)
     }
 
+    /// Whether the sheet shows column `member` of the declared table `table` (`sections.fluid.ports`, `qn`): a column
+    /// whose field the draft's kind has, as a pneumatic part's Ports follow its kind (doc 07 §5.14.1), one it does not
+    /// shown where a row holds a value in it; a cell that is no declared field (a hole's kind and size) with its table.
+    pub fn shows_column(&self, table: &str, member: &str) -> bool {
+        let path = format!("{table}[].{member}");
+        ew_derive::part_fields::field(&path).is_none() || self.shows(&path)
+    }
+
     /// Whether the rows of group `group` may be changed: a wire's, a ferrule's and a marker's own data on a new part or
     /// one of one's own that is not a library copy being forked; the pins' clamps and what goes with the part on any part
     /// the editor saves; the others on a part of one's own or a new one.

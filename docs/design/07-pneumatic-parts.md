@@ -47,8 +47,9 @@ they are entered, and the three things the sheet does for a pneumatic part alone
    presets and the pieces it begins with by their function definitions. The function categories a card is for (a
    category, or a category and its second level, as `CylinderFluid.Gripper`) are its kind's, declared with the kinds
    (`ew_derive::part_fields::PneuKind::categories`), where rule 3 reads them: the readers of a part's fields cannot
-   reach the starts. Those categories are the one place that says which functions a card is for: What it is lists the pieces of them first and then every other piece; the kind
-   (rule 3) reads them; New part… of Choose part… finds its card by them (rule 11).
+   reach the starts. Those categories are the one place that says which functions a card is for: What it is lists
+   the pieces of them first and then every other piece; the kind (rule 3) reads them; New part… of Choose part… finds
+   its card by them (rule 11).
 3. **The kind a part is** is read from the part, the first of these that holds, and never stored:
    1. **Tube**: its part kind is tube;
    2. **Fitting**: it has a fitting section (`fluid.fitting`);
@@ -79,17 +80,18 @@ they are entered, and the three things the sheet does for a pneumatic part alone
 6. **What it is shows pictures for pneumatic pieces.** In the list of What it is, a row of a pneumatic piece is two
    rows high, its symbol drawn at its left, so that "5/2 valve, solenoid and spring" is a picture to click; the picture
    beside the sheet follows the list's active row where it is a pneumatic piece's, and shows the piece chosen while an
-   electrical row is active. Electrical pieces keep their rows.
+   electrical row is active. A pneumatic piece is pictured, in the list and beside the sheet, by its fluid page's
+   symbol. Electrical pieces keep their rows.
 7. **What a kind shows** is the table below; a field or a group a kind does not show is shown where the part holds a
    value in it, so nothing held is ever hidden (a starter part, an imported part, a part typed by hand). A field so
    shown that is emptied stays while the part is open, the sheet holding still (§5.4), and is not shown the next time.
-8. **What a kind leaves out** besides: **In the cabinet** is not shown for a Cylinder, a Gripper or drive, a Sensor,
-   a Flow or check valve and a Fitting, which sit on the machine or in its lines where no layout places them; Technical
-   data's electrical values (Rated current, Load current, Power, Voltage) only where a piece has an electrical pin (a
-   valve's coil, a sensor); **Connection points** only where a pin is not a port (§5.14.2); **On the schematic** not
-   for a Fitting and a Tube, which are never drawn; **Network ports** and **PLC** are offered only on a Valve terminal
-   (as its Kind asks), a Sensor and an Other pneumatic device. **Cylinder** is shown on the kinds of the table only
-   and offered on demand on no other part.
+8. **What a kind leaves out** besides: **In the cabinet**, and its picture beside the sheet, is not shown for a
+   Cylinder, a Gripper or drive, a Sensor, a Flow or check valve and a Fitting, which sit on the machine or in its
+   lines where no layout places them; Technical data's electrical values (Rated current, Load current, Power,
+   Voltage) only where a piece has an electrical pin (a valve's coil, a sensor); **Connection points** only where a
+   pin is not a port (§5.14.2); **On the schematic** not for a Fitting and a Tube, which are never drawn; **Network
+   ports** and **PLC** are offered only on a Valve terminal (as its Kind asks), a Sensor and an Other pneumatic
+   device. **Cylinder** is shown on the kinds of the table only and offered on demand on no other part.
 9. **Not asked at all:** Cushioning, Position sensing, Type of reset, Manual override, Operating pressure and
    Theoretical force. The piece draws the first four (the cylinder's symbol its cushioning and its magnetic piston, the
    valve function its reset and its manual override), the type and the description carry them in the maker's words,
@@ -206,8 +208,9 @@ the kind; a column a kind does not show is shown where a row holds a value in it
 A pin of a part is a **port** when the connection point it stands for, of its piece's function definition, has a
 fluid discipline (pneumatic, vacuum or hydraulic, `CpDef.discipline`). A port takes a tube, not a wire:
 
-1. Connection points has no row for it, and Clamp check, Ferrule choice and Lacks something ask nothing of it; it is
-   named under On the schematic as any pin is.
+1. Connection points has no row for it, and Clamp check, Ferrule choice and Lacks something ask nothing of it (Ready
+   for: "It has no pin that takes a wire: this does not apply." / "Het heeft geen aansluiting die een draad neemt:
+   dit geldt niet."); it is named under On the schematic as any pin is.
 2. A part's other pins are clamps, as on any device: a stand-alone valve's coil pins A1 and A2 are asked what a wire
    needs, as a relay coil's are, and so are a sensor's and a pressure switch's contact pins.
 3. Where the function definition cannot be read (its library is missing), the pin is a clamp.

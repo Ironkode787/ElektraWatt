@@ -917,7 +917,9 @@ impl Has {
             Has::Placed => key!("part-not-here-placed"),
             Has::Cutout => key!("part-not-here-cutout"),
             Has::Behind => key!("part-not-here-behind"),
-            Has::Pinned | Has::Clamps | Has::Wired => key!("part-not-here-pins"),
+            Has::Pinned => key!("part-not-here-pins"),
+            // A part whose pins are ports alone has pins, none that takes a wire (doc 07 §5.14.2).
+            Has::Clamps | Has::Wired => key!("part-not-here-clamps"),
             Has::Drawn => key!("part-not-here-drawn"),
             Has::Fluid => key!("part-not-here-fluid"),
             Has::Solenoids => key!("part-not-here-solenoids"),

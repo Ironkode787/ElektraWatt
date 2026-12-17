@@ -1305,37 +1305,44 @@ const PIECE_GAP: ew_units::Nm = ew_units::Nm(8_000_000);
 impl Session {
     /// The schematic picture of `part` (doc 07 §5.6): each piece of its function template drawn by its own symbol
     /// (`TemplateFn.symbol`, from the project or an installed library), else by a symbol of its function (the project's
-    /// of the lowest ID, else the starter's), left to right in template order, as a page draws a symbol's lines; with
-    /// the picture's width and height; the piece `mark` names (its row among the pieces, from 0) drawn in its colour,
-    /// the row a person is in. `None` when no piece has a symbol.
+    /// of the lowest ID, else the starter's), a schematic page's before a fluid page's (a pneumatic piece, doc 07 §5.14
+    /// rule 6), left to right in template order, as a page draws a symbol's lines; with the picture's width and height;
+    /// the piece `mark` names (its row among the pieces, from 0) drawn in its colour, the row a person is in. `None`
+    /// when no piece has a symbol.
     pub fn part_schematic(
         &self,
         part: &Part,
         mark: Option<(usize, ew_dl::Color)>,
     ) -> Option<(ew_dl::DisplayList, (ew_units::Nm, ew_units::Nm))> {
         let q = self.query();
+        const DRAWN: [RepType; 2] = [RepType::MultiLine, RepType::Fluid];
         let symbol_of = |entry: &ew_schema::TemplateFn| -> Option<SymbolDef> {
             let def = fndef_copy(&entry.fndef);
-            let draws = |s: &SymbolDef| s.rep_type == RepType::MultiLine && fndef_copy(&s.fndef) == def;
+            let draws = |s: &SymbolDef, rep: &RepType| s.rep_type == *rep && fndef_copy(&s.fndef) == def;
             let own = entry
                 .symbol
                 .as_ref()
                 .and_then(|r| match self.libraries().resolve(r) {
-                    Ok(LibDocument::Symbol(c)) if draws(&c.item) => Some((c.id.as_uuid(), c.item)),
+                    Ok(LibDocument::Symbol(c)) if DRAWN.iter().any(|rep| draws(&c.item, rep)) => {
+                        Some((c.id.as_uuid(), c.item))
+                    }
                     _ => None,
                 });
-            let mut held: Vec<(Uuid, SymbolDef)> = q
-                .symbols()
-                .iter()
-                .filter(|(_, s)| draws(&s.item))
-                .map(|(id, s)| (id.as_uuid(), s.item.clone()))
-                .collect();
-            held.sort_by_key(|(id, _)| *id);
-            let starter = starter_docs().iter().filter_map(|(_, _, d)| match d {
-                LibDocument::Symbol(c) if draws(&c.item) => Some((c.id.as_uuid(), c.item.clone())),
-                _ => None,
-            });
-            ew_derive::placed_symbol(entry, own.into_iter().chain(held).chain(starter))
+            let of_rep = |rep: &RepType| {
+                let mut held: Vec<(Uuid, SymbolDef)> = q
+                    .symbols()
+                    .iter()
+                    .filter(|(_, s)| draws(&s.item, rep))
+                    .map(|(id, s)| (id.as_uuid(), s.item.clone()))
+                    .collect();
+                held.sort_by_key(|(id, _)| *id);
+                let starter = starter_docs().iter().filter_map(|(_, _, d)| match d {
+                    LibDocument::Symbol(c) if draws(&c.item, rep) => Some((c.id.as_uuid(), c.item.clone())),
+                    _ => None,
+                });
+                held.into_iter().chain(starter).collect::<Vec<_>>()
+            };
+            ew_derive::placed_symbol(entry, own.into_iter().chain(DRAWN.iter().flat_map(of_rep)))
         };
         let mut list = ew_dl::DisplayList::new();
         let (mut x, mut height) = (0i64, 0i64);

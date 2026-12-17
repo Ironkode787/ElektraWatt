@@ -115,20 +115,30 @@ pub(super) fn pictures_column(ui: &mut Ui, shell: &ShellModel, place: &PartsPlac
                     on_a_bus_page(ui, open, &bus, events);
                     ui.add_space(t.space_3);
                 }
-                picture_card(ui, key!("part-group-cabinet"), |ui| {
-                    match open.sheet.front_preview() {
-                        Some((list, size)) => {
-                            let margin = t.size_row * 2.0;
-                            if let Some(shown) =
-                                rendered(ui, "parts-front", key!("part-front-preview"), &list, size, margin)
-                            {
-                                size_marks(ui, shown, &open.sheet);
+                // A pneumatic part whose kind leaves In the cabinet out has no front to picture (doc 07 §5.14 rule 8).
+                let in_cabinet =
+                    open.sheet.pneumatic_kind().is_none() || open.sheet.sections().contains(&Group::Cabinet);
+                if in_cabinet {
+                    picture_card(ui, key!("part-group-cabinet"), |ui| {
+                        match open.sheet.front_preview() {
+                            Some((list, size)) => {
+                                let margin = t.size_row * 2.0;
+                                if let Some(shown) = rendered(
+                                    ui,
+                                    "parts-front",
+                                    key!("part-front-preview"),
+                                    &list,
+                                    size,
+                                    margin,
+                                ) {
+                                    size_marks(ui, shown, &open.sheet);
+                                }
                             }
+                            None => box_sentence(ui, strings::text(key!("parts-no-front"))),
                         }
-                        None => box_sentence(ui, strings::text(key!("parts-no-front"))),
-                    }
-                });
-                ui.add_space(t.space_4);
+                    });
+                    ui.add_space(t.space_4);
+                }
             }
             // A part it names that no one holds: said over Ready for, with the way, on a line that is always there.
             let missing = open

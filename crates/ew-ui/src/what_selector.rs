@@ -130,8 +130,9 @@ pub(crate) fn what_selector(
 }
 
 /// A row of a pneumatic piece in the list (doc 07 §5.14 rule 6): two rows high, the symbol that draws it at its left
-/// and its words after it, so that the piece is a picture to click; marked when `selected`, which takes the keys and is
-/// scrolled to when the list has just opened, as [`components::choice_row`]'s row does.
+/// and its words after it, the whole row one choice to click, so that the piece is a picture to click; marked when
+/// `selected`, which takes the keys and is scrolled to when the list has just opened, as [`components::choice_row`]'s
+/// row does.
 fn picture_row(
     ui: &mut Ui,
     shape: &ew_viewmodel::ew_api::output::SymbolShape,
@@ -140,13 +141,26 @@ fn picture_row(
 ) -> Response {
     let t = theme::current(ui.ctx());
     let high = 2.0 * t.size_row;
-    ui.horizontal(|ui| {
-        let (rect, _) = ui.allocate_exact_size(egui::vec2(1.5 * high, high), egui::Sense::hover());
-        crate::picker::picture(ui, &t, rect, Some(shape));
-        let width = ui.available_width().max(t.size_control * 6.0);
-        let row = ui.add_sized(egui::vec2(width, high), egui::Button::selectable(selected, text));
-        components::take_keys_when_opened(ui, selected, &row);
-        row
-    })
-    .inner
+    let words = ui.painter().layout_no_wrap(
+        text.clone(),
+        theme::font(&t.type_body),
+        egui::Color32::PLACEHOLDER,
+    );
+    let words_at = 2.5 * high + t.space_2;
+    let width = (ui.available_width())
+        .max(t.size_control * 6.0)
+        .max(words_at + words.size().x + t.space_3);
+    let (rect, row) = ui.allocate_exact_size(egui::vec2(width, high), egui::Sense::click());
+    row.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, ui.is_enabled(), selected, &text));
+    let look = ui.style().interact_selectable(&row, selected);
+    if selected || row.hovered() || row.has_focus() {
+        ui.painter()
+            .rect_filled(rect, look.corner_radius, look.weak_bg_fill);
+    }
+    let picture = egui::Rect::from_min_size(rect.min, egui::vec2(2.5 * high, high)).shrink(t.space_2);
+    crate::picker::outline(&ui.painter_at(rect), &t, picture, shape, false);
+    let at = egui::pos2(rect.min.x + words_at, rect.center().y - words.size().y / 2.0);
+    ui.painter().galley(at, words, look.text_color());
+    components::take_keys_when_opened(ui, selected, &row);
+    row
 }

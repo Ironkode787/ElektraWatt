@@ -331,8 +331,9 @@ fn shape_with(copy: Uuid, def: &SymbolDef, fndef: Option<Arc<LibCopy<FnDef>>>) -
 }
 
 /// The shape of the starter symbol that draws a pneumatic piece of what `key` is (a starter function's key with a
-/// port of a fluid discipline), as What it is draws the piece beside its words (doc 07 §5.14 rule 6); `None` for an
-/// electrical piece or one the starter draws with no symbol. Read once from the starter, which never changes.
+/// port of a fluid discipline), as What it is draws the piece beside its words (doc 07 §5.14 rule 6): its fluid page's
+/// symbol, else a schematic page's; `None` for an electrical piece or one the starter draws with no symbol. Read once
+/// from the starter, which never changes.
 pub fn pneumatic_piece_shape(key: &str) -> Option<&'static SymbolShape> {
     static SHAPES: std::sync::OnceLock<Vec<(&'static str, SymbolShape)>> = std::sync::OnceLock::new();
     let shapes = SHAPES.get_or_init(|| {
@@ -342,15 +343,19 @@ pub fn pneumatic_piece_shape(key: &str) -> Option<&'static SymbolShape> {
                 if !def.item.cps.iter().any(|c| ew_derive::is_fluid(&c.discipline)) {
                     return None;
                 }
-                let symbol = starter_docs().iter().find_map(|(_, _, d)| match d {
-                    LibDocument::Symbol(c)
-                        if c.item.rep_type == ew_schema::RepType::MultiLine
-                            && fndef_copy(&c.item.fndef) == def.id =>
-                    {
-                        Some(c)
-                    }
-                    _ => None,
-                })?;
+                let drawn = |rep: &ew_schema::RepType| {
+                    starter_docs().iter().find_map(|(_, _, d)| match d {
+                        LibDocument::Symbol(c)
+                            if c.item.rep_type == *rep && fndef_copy(&c.item.fndef) == def.id =>
+                        {
+                            Some(c)
+                        }
+                        _ => None,
+                    })
+                };
+                let symbol = [ew_schema::RepType::Fluid, ew_schema::RepType::MultiLine]
+                    .iter()
+                    .find_map(drawn)?;
                 let fndef = Arc::new(def.clone());
                 Some((k.key, shape_with(symbol.id.as_uuid(), &symbol.item, Some(fndef))))
             })

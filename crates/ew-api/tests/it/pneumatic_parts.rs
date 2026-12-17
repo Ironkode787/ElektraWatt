@@ -219,3 +219,33 @@ fn a_part_for_a_device_starts_from_its_function() {
     assert_eq!(valve.pneumatic_kind(), Some(PneuKind::TerminalValve));
     assert!(s.new_part_for_function(main("-101F1")).is_none());
 }
+
+/// §5.14.1: the table Ports' columns follow the kind: a cylinder's are its port, its push-in size and its thread; a
+/// valve's add the standard nominal flow rate; a valve terminal's the position, and no flow. Rule 6: the sheet's
+/// picture and What it is draw a pneumatic piece by its fluid symbol.
+#[test]
+fn the_ports_columns_follow_the_kind_and_a_cylinder_is_pictured() {
+    const PORTS: &str = "sections.fluid.ports";
+    let s = crate::common::new_project(13);
+    let columns = |start: &str| -> Vec<&'static str> {
+        let d = s
+            .start_sheet(ew_api::parts::start_named(start).expect(start))
+            .expect("its sheet");
+        let table = d.tables.iter().find(|t| t.path == PORTS).expect("Ports");
+        (table.columns.iter())
+            .map(|(m, _)| *m)
+            .filter(|m| d.shows_column(PORTS, m))
+            .collect()
+    };
+    assert_eq!(columns("cylinder"), ["designation", "push_in_od", "thread"]);
+    assert_eq!(columns("valve"), ["designation", "push_in_od", "qn", "thread"]);
+    assert_eq!(columns("valve_terminal"), ["designation", "position", "push_in_od", "thread"]);
+    let cylinder = s
+        .start_sheet(ew_api::parts::start_named("cylinder").expect("cylinder"))
+        .expect("its sheet");
+    assert!(s.part_schematic(&s.sheet_part(&cylinder), None).is_some());
+    // What it is draws a pneumatic piece beside its words by its fluid symbol, an electrical piece by none.
+    let shape = ew_api::output::pneumatic_piece_shape;
+    assert!(shape("ew.fn.valve-5-2-sol-spring").is_some() && shape("ew.fn.cylinder-double-acting").is_some());
+    assert!(shape("ew.fn.coil").is_none());
+}
