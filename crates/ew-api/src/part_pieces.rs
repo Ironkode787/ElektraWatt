@@ -523,7 +523,7 @@ impl PartSheet {
                 let slots = piece_pins(&p.what);
                 let port = |k: usize| {
                     (crate::output::starter_fndef_by_key(&p.what))
-                        .and_then(|d| d.item.cps.iter().nth(k))
+                        .and_then(|d| d.item.cps.as_slice().get(k))
                         .is_some_and(|c| ew_derive::part_fields::is_fluid(&c.discipline))
                 };
                 ports.extend(

@@ -54,6 +54,10 @@ use crate::words;
 /// The most derived IDs a new function tries past `v5(device, entry)` before the transaction is refused.
 const FRESH_TRIES: usize = 8;
 
+/// A representation of a replaced valve function: itself, the symbol that draws the new FnDef (`None` where none does)
+/// and where its CPs stand before.
+type Drawn = (std::sync::Arc<Representation>, Option<Id<SymbolDef>>, Vec<RepCp>);
+
 /// Normaliser N-FL-1.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct ValveFunctions;
@@ -313,7 +317,7 @@ fn replace_valve(
     let new_def = tx.require::<LibCopy<FnDef>>(def)?;
     // Each representation with the symbol the part normaliser would draw the new FnDef with, and where its CPs stand
     // now; `None` where none draws it (or it draws several functions): it keeps its graphics.
-    let mut drawn: Vec<(std::sync::Arc<Representation>, Option<Id<SymbolDef>>, Vec<RepCp>)> = Vec::new();
+    let mut drawn: Vec<Drawn> = Vec::new();
     for r in tx.reps_of_function(f.id) {
         let Some(rep) = tx.get::<Representation>(r) else {
             continue;

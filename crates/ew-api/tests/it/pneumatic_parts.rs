@@ -22,7 +22,7 @@ fn device(s: &Session, tag: &str) -> Id<ew_schema::Device> {
 /// The functions of `device` whose definition is of contact kind `kind`, by ID.
 fn functions(s: &Session, device: Id<ew_schema::Device>, kind: &ContactKind) -> Vec<Id<Function>> {
     let q = s.query();
-    let mut out: Vec<Id<Function>> = (q.idx().functions_of_device(device).into_iter())
+    let mut out: Vec<Id<Function>> = (q.idx().functions_of_device(device))
         .filter(|f| {
             (q.functions().get(*f))
                 .and_then(|f| q.fndefs().get(f.def))
@@ -308,7 +308,8 @@ fn a_cylinder_s_mode_of_operation_follows_its_piece() {
         .expect("its sheet");
     assert_eq!(c.acting_drawn(), Some("double"));
     // As the sheet does after each field: its part read anew from its texts.
-    s.set_draft_field(&mut c, "pieces[0].what", "ew.fn.cylinder-single-acting").unwrap();
+    s.set_draft_field(&mut c, "pieces[0].what", "ew.fn.cylinder-single-acting")
+        .unwrap();
     s.reread(&mut c);
     assert_eq!(c.acting_drawn(), Some("single"));
     let part = s.sheet_part(&c);
