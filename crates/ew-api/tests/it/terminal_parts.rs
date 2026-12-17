@@ -771,7 +771,7 @@ fn a_raised_count_needs_the_pages_its_positions_flow_onto() {
 #[test]
 fn a_split_terminals_findings_show_the_part_and_reach_its_view() {
     let mut s = project(2312);
-    let t = three_parts(&mut s);
+    three_parts(&mut s);
     let p202 = page_of(&s, "202");
     let check = s.check(&ew_api::checks::PRE_DELIVERY, ew_api::checks::CheckMode::Online);
     let empty = (check.findings.iter())
