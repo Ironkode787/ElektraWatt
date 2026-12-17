@@ -938,9 +938,11 @@ impl Session {
                     line: r.line,
                     number: r.part_number.clone(),
                     maker,
+                    // In English before the first of its languages, as the part chooser lists a part of a library
+                    // (`ew_derive::text_in`): a maker's file can give two dozen.
                     description: part
                         .as_ref()
-                        .map(|p| crate::part_offers::text_of(&p.description))
+                        .map(|p| ew_derive::text_in(&p.description, None).to_owned())
                         .unwrap_or_default(),
                     kind: part
                         .as_ref()

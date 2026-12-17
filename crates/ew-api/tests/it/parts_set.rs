@@ -1015,3 +1015,20 @@ fn a_row_over_a_held_wire_part_says_its_wire_data_is_kept() {
         &ew_api::PartDraftError::Refused("reason-part-section-held")
     );
 }
+
+/// A maker's file can give a part's description in two dozen languages: the set lists it in English, not in the first
+/// of them in tag order; made-up texts.
+#[test]
+fn an_eplan_set_lists_a_description_of_many_languages_in_english() {
+    let tmp = ew_testdir::Tmp::new("parts-set-languages");
+    let s = project(&tmp.0);
+    let xml = r#"<part P_ARTICLE_PARTNR="1001" P_ARTICLE_MANUFACTURER="Acme"
+        P_ARTICLE_DESCR1="bg_BG@B;de_DE@D;en_US@Valve;nl_NL@Klep;"/>"#;
+    let input = ImportInput::new("p.xml", xml.as_bytes().to_vec()).expect("an input");
+    let fndefs = ew_api::eplan::fndef_map(None).expect("the table");
+    let import = ew_api::parts_set::SetTarget::of(s.libraries())
+        .read_eplan(&input, &fndefs)
+        .expect("the read");
+    let set = s.eplan_set(&input, &fndefs, import);
+    assert_eq!(set.rows[0].description, "Valve");
+}
