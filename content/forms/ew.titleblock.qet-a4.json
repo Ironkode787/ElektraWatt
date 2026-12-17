@@ -537,7 +537,7 @@
       ],
       "label": {
         "en-GB": "Prev:",
-        "nl-NL": "Vorige:"
+        "nl-NL": "Vor.:"
       },
       "value": "{page.prev}",
       "style": "pin",
@@ -561,7 +561,7 @@
       ],
       "label": {
         "en-GB": "Next:",
-        "nl-NL": "Volgende:"
+        "nl-NL": "Volg.:"
       },
       "value": "{page.next}",
       "style": "pin",
