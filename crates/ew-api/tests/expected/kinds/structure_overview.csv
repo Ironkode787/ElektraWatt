@@ -23,7 +23,8 @@ data,+CAB-104A1-A1,Device,,EW-GEN-DI-1,+CAB
 data,+CAB-104A1-A2,Device,,EW-GEN-DO-1,+CAB
 data,+CAB-104E1,Device,,EW-GEN-LMP-3,+CAB
 data,+CAB-104E2,Device,,EW-GEN-LMP-2,+CAB
-data,+CAB-201K1,Device,,EW-GEN-VTM-1,+CAB
+data,+CAB-201K1,Device,,EX-VTM-8,+CAB
+data,+CAB-201K1-K1,Device,,EW-GEN-VTI-1,+CAB
 data,+CAB-201K1-Q1,Device,,EW-GEN-VLV-3,+CAB
 data,+CAB-201K1-Q2,Device,,EW-GEN-VLV-3,+CAB
 data,+CAB-201K1-Q3,Device,Spare,EW-GEN-VLV-3,+CAB
@@ -43,5 +44,9 @@ data,+CAB-X1031,Device,,,+CAB
 data,+CAB-X1041,Device,,,+CAB
 data,+FLD-103M1,Device,,EW-GEN-MOT-1,+FLD
 data,+FLD-104B1,Device,,EW-GEN-POS-1,+FLD
-data,+FLD-201M1,Device,,EW-GEN-CYL-1,+FLD
-data,+FLD-201M2,Device,,EW-GEN-CYL-1,+FLD
+data,+FLD-201B1,Device,,EW-GEN-CYS-1,+FLD
+data,+FLD-201B2,Device,,EW-GEN-CYS-1,+FLD
+data,+FLD-201B3,Device,,EW-GEN-CYS-1,+FLD
+data,+FLD-201B4,Device,,EW-GEN-CYS-1,+FLD
+data,+FLD-201M1,Device,,EW-GEN-CYL-3,+FLD
+data,+FLD-201M2,Device,,EW-GEN-CYL-3,+FLD

@@ -3,8 +3,8 @@
   "id": "496e5258-a93b-5354-84af-c2c185e84d54",
   "library_id": "7202fd8b-1024-4bf1-9e99-670772eaa589",
   "item_id": "d38c6aef-caca-5f8f-bca6-b885a286739e",
-  "version": "1.3.0",
-  "sha256": "sha256:08a3a6ac24396af0546e4d2c73ad77038da597692fc446ed0df424b76ecdf744",
+  "version": "1.3.1",
+  "sha256": "sha256:0a0cd212236e33d7615aa534ad5429f6319ce7a7dcf5006866b47f3e8ee6826a",
   "kind": "title_block",
   "sheet": {"width": 275166667, "height": 17991667},
   "graphics": [
@@ -139,7 +139,7 @@
     },
     {
       "rect": [[247650000, 4497917], [261408333, 8995833]],
-      "label": {"en-GB": "Prev:", "nl-NL": "Vorige:"},
+      "label": {"en-GB": "Prev:", "nl-NL": "Vor.:"},
       "value": "{page.prev}",
       "style": "pin",
       "align": "centre",
@@ -147,7 +147,7 @@
     },
     {
       "rect": [[261408333, 4497917], [275166667, 8995833]],
-      "label": {"en-GB": "Next:", "nl-NL": "Volgende:"},
+      "label": {"en-GB": "Next:", "nl-NL": "Volg.:"},
       "value": "{page.next}",
       "style": "pin",
       "align": "centre",
