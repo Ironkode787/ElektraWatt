@@ -34,6 +34,7 @@ pub(crate) mod connection;
 mod device;
 mod drafting;
 mod drawing;
+mod drive;
 mod duty;
 mod edit;
 mod exchange;
@@ -235,6 +236,8 @@ commands! {
     // Cylinder sensors on their actuators (doc 11 §3.4)
     sensor::AddSensors,
     sensor::ConnectSensors,
+    // A movement drawn above its valve in one step (doc 11 §7.1)
+    drive::DriveValve,
     overview::GenerateOverview,
     plc::CreatePlcConfigProject,
     plc::BindChannel,
@@ -351,6 +354,7 @@ commands! {
     connection::{IpAtEnd, WiringChoice},
     device::{BusSymbolAt, ConnectHint, HintCp, MoveHint, PlaceTarget, PortsTarget},
     drafting::{JunctionPlace, MarkerPlace, PartMove},
+    drive::{ExtendsParam, SpeedParam},
     exchange::{ExchangePin},
     fluid::{ClosureKindParam, ClosureParam, MediumParam, OccupancyParam, TubeField, ValveStateParam},
     form_edit::{FieldFromCell, GridAxis, PictureInCell},

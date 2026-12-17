@@ -1,0 +1,243 @@
+// SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Drive a cylinder (doc 11 §7.1) on the sample's valve terminal -201K1, with parts of one's own made from the
+//! starter's: `valve.drive` makes in one undo step the records a person draws by hand, and refuses whole and in words.
+
+use ew_api::commands::{DriveValve, ExtendsParam, SpeedParam};
+use ew_api::{AnyCommand, Session};
+use ew_derive::Q;
+use ew_ids::{Id, Uuid};
+use ew_schema::{ConnectionKind, Device, DeviceState, LibDocument, Part, SensorPosition};
+use serde_json::{Value, json};
+
+use crate::common;
+
+fn run(s: &mut Session, name: &str, params: Value) -> ew_api::Receipt {
+    s.execute(&AnyCommand {
+        name: name.into(),
+        params,
+    })
+    .unwrap_or_else(|e| panic!("{name}: {e:?}"))
+}
+
+fn device(s: &Session, tag: &str) -> Id<Device> {
+    Id::from_uuid(
+        s.resolve_reference(&format!("tag:{tag}"))
+            .unwrap_or_else(|e| panic!("{tag}: {e:?}")),
+    )
+}
+
+/// A part of a library of one's own (`number`, the starter's `starter` under another number), embedded in the project
+/// as Parts leaves a part one makes there.
+fn own_part(s: &mut Session, starter: &str, number: &str, n: u128) -> Id<Part> {
+    let copy = s
+        .library_parts()
+        .into_iter()
+        .find(|c| c.item.part_number.as_str() == starter)
+        .unwrap_or_else(|| panic!("{starter}"));
+    let mut copies: Vec<Value> = s
+        .starter_embed_part(copy.id.as_uuid(), "")
+        .expect("the closure resolves")
+        .map_or_else(Vec::new, |e| e.copies)
+        .into_iter()
+        .filter(|d| d["$k"] != "part")
+        .collect();
+    let mut part = serde_json::to_value(LibDocument::Part(copy)).expect("a part document");
+    let library = Uuid::from_u128(0x5e47_0000_0000_4000_8000_0000_0000_0d00 + 2 * n);
+    let item = Uuid::from_u128(0x5e47_0000_0000_4000_8000_0000_0000_0d01 + 2 * n);
+    let id: Id<Part> = ew_ids::v5::lib_copy_id(library, item);
+    part["id"] = json!(id.to_string());
+    part["library_id"] = json!(library.to_string());
+    part["item_id"] = json!(item.to_string());
+    part["part_number"] = json!(number);
+    let parsed = LibDocument::from_value(part.clone()).expect("a part document");
+    part["sha256"] = json!(ew_schema::Sha256(ew_format::library_copy_hash(&parsed).unwrap()).to_string());
+    copies.push(part);
+    run(s, "library.embed", json!({ "copies": copies }));
+    id
+}
+
+/// The parts of one's own a column is made of: a cylinder, a one-way flow control and a cylinder sensor.
+struct Own {
+    cylinder: Id<Part>,
+    flow_control: Id<Part>,
+    sensor: Id<Part>,
+}
+
+fn own_parts(s: &mut Session) -> Own {
+    Own {
+        cylinder: own_part(s, "EW-GEN-CYL-1", "OWN-CYL-1", 0),
+        flow_control: own_part(s, "EW-GEN-FCV-1", "OWN-FCV-1", 1),
+        sensor: own_part(s, "EW-GEN-CYS-1", "OWN-CYS-1", 2),
+    }
+}
+
+/// The card's `valve.drive` for `valve` with `actuator` and nothing else.
+fn drive(valve: Id<Device>, actuator: Option<Id<Part>>) -> DriveValve {
+    DriveValve {
+        valve: Some(valve),
+        terminal: None,
+        module: None,
+        position: None,
+        fill: None,
+        actuator,
+        extends: ExtendsParam::With14,
+        speed: SpeedParam::None,
+        speed_part: None,
+        sensors: Vec::new(),
+        sensor_part: None,
+        function: None,
+        cycles: None,
+        load: None,
+        copies: Vec::new(),
+    }
+}
+
+/// `cmd` composed as the card sends it, run; the refusal in English.
+fn refused(s: &mut Session, cmd: DriveValve) -> String {
+    let any = s.drive_command(cmd).expect("composed");
+    s.execute(&any).expect_err("refused").to_string()
+}
+
+/// The fluid lines of the project.
+fn tubes(q: &Q) -> usize {
+    q.connections()
+        .iter()
+        .filter(|(_, c)| matches!(c.kind, ConnectionKind::Fluid(_)))
+        .count()
+}
+
+/// The findings of `rule` in the release run.
+fn findings(s: &Session, rule: &str) -> usize {
+    s.check(&ew_api::checks::PRE_DELIVERY, ew_api::checks::CheckMode::Release)
+        .findings
+        .iter()
+        .filter(|f| f.rule == rule)
+        .count()
+}
+
+/// The devices made from part `part`.
+fn made_of(q: &Q, part: Id<Part>) -> Vec<Id<Device>> {
+    q.devices()
+        .iter()
+        .filter(|(_, d)| d.own_part().is_some_and(|u| u.part.copy == part))
+        .map(|(id, _)| id)
+        .collect()
+}
+
+/// Rule 12 with parts of one's own: driving the spare -201K1-Q3 with flow controls, both sensors, a function text and a
+/// duty makes one cylinder, two flow controls, two sensors and four tubes; the valve drives the cylinder through its
+/// tubes, is used and carries no function text, its plugs gone; no port stays open and no `drives` link disagrees
+/// (EW-FL-001, EW-FL-011); the toast names what it made; one Undo removes it all.
+#[test]
+fn a_column_of_ones_own_parts_drives_a_spare_valve_in_one_step() {
+    let mut s = common::sample();
+    let own = own_parts(&mut s);
+    let q3 = device(&s, "-201K1-Q3");
+    let (open, disagree) = (findings(&s, "EW-FL-001"), findings(&s, "EW-FL-011"));
+    let before = tubes(&s.query());
+    let was = (**s.query().devices().get(q3).expect("-201K1-Q3")).clone();
+    let cmd = DriveValve {
+        speed: SpeedParam::FlowControls,
+        speed_part: Some(own.flow_control),
+        sensors: vec![SensorPosition::Retracted, SensorPosition::Extended],
+        sensor_part: Some(own.sensor),
+        function: Some("Clamp 1".into()),
+        cycles: Some(json!(12)),
+        load: Some(json!("300 N")),
+        ..drive(q3, Some(own.cylinder))
+    };
+    let any = s.drive_command(cmd).expect("composed");
+    let r = s.execute(&any).unwrap_or_else(|e| panic!("{e}"));
+    let q = s.query();
+    let cylinder: Id<Device> = Id::from_uuid(common::made(&r));
+    assert_eq!(made_of(&q, own.cylinder), [cylinder]);
+    assert_eq!(made_of(&q, own.flow_control).len(), 2);
+    assert_eq!(ew_derive::tracked_target(&q, q3), Some(cylinder));
+    let sensors: Vec<(Option<SensorPosition>, Id<Device>)> = ew_derive::sensors_of(&q, cylinder)
+        .into_iter()
+        .map(|m| (m.at, m.sensor))
+        .collect();
+    assert_eq!(
+        sensors.iter().map(|s| s.0.clone()).collect::<Vec<_>>(),
+        [Some(SensorPosition::Retracted), Some(SensorPosition::Extended)]
+    );
+    assert!(sensors.iter().all(|(_, d)| made_of(&q, own.sensor).contains(d)));
+    assert_eq!(tubes(&q) - before, 4);
+    let valve = q.devices().get(q3).expect("-201K1-Q3").clone();
+    assert_eq!(valve.state, DeviceState::Used);
+    assert!(valve.function_text.is_empty(), "{:?}", valve.function_text);
+    let made = q.devices().get(cylinder).expect("the cylinder").clone();
+    assert_eq!(ew_derive::text_in(&made.function_text, None), "Clamp 1");
+    let duty = made.duty.clone().expect("a duty");
+    assert_eq!(
+        (duty.cycles.map(|d| d.to_string()), duty.load.map(|d| d.to_string())),
+        (Some("12".into()), Some("300".into()))
+    );
+    let tag = ew_derive::short_tag(&q, cylinder);
+    drop(q);
+    assert_eq!(
+        (findings(&s, "EW-FL-001"), findings(&s, "EW-FL-011")),
+        (open, disagree)
+    );
+    let notices: Vec<String> = r.outcome.notices.iter().map(ew_api::Text::english).collect();
+    assert_eq!(
+        notices.first().map(String::as_str),
+        Some(format!("Added {tag}, driven by -201K1-Q3, with 2 flow controls, 2 sensors and 4 tubes.").as_str()),
+        "{notices:?}"
+    );
+    // One Undo removes the column and gives the valve back as it was.
+    s.undo(&ew_api::Origin::Gui).unwrap();
+    let q = s.query();
+    assert!(made_of(&q, own.cylinder).is_empty());
+    assert!(made_of(&q, own.flow_control).is_empty());
+    assert_eq!(tubes(&q), before);
+    let valve = (**q.devices().get(q3).expect("-201K1-Q3")).clone();
+    assert_eq!((valve.state, valve.function_text), (was.state, was.function_text));
+}
+
+/// Rule 19: a valve that drives already, no actuator, a part of another kind, a missing or wrong speed part, exhaust
+/// throttles on a terminal's valve and a sensor list without its part are refused whole and in words, nothing made.
+#[test]
+fn a_column_that_cannot_be_made_is_refused_in_words() {
+    let mut s = common::sample();
+    let own = own_parts(&mut s);
+    let (q1, q3) = (device(&s, "-201K1-Q1"), device(&s, "-201K1-Q3"));
+    let before = tubes(&s.query());
+    assert_eq!(
+        refused(&mut s, drive(q1, Some(own.cylinder))),
+        "valve.drive: -201K1-Q1 drives -201M1 already: choose a position that drives nothing"
+    );
+    assert_eq!(
+        refused(&mut s, drive(q3, None)),
+        "valve.drive: choose the actuator: a cylinder, a gripper or a swivel unit"
+    );
+    assert_eq!(
+        refused(&mut s, drive(q3, Some(own.flow_control))),
+        "valve.drive: OWN-FCV-1 is no actuator: choose a cylinder, a gripper or a swivel unit"
+    );
+    let speed = |speed, part| DriveValve {
+        speed,
+        speed_part: part,
+        ..drive(q3, Some(own.cylinder))
+    };
+    assert_eq!(
+        refused(&mut s, speed(SpeedParam::FlowControls, None)),
+        "valve.drive: choose the flow control part"
+    );
+    assert_eq!(
+        refused(&mut s, speed(SpeedParam::FlowControls, Some(own.cylinder))),
+        "valve.drive: OWN-CYL-1 is no one-way flow control: choose one from the list"
+    );
+    assert_eq!(
+        refused(&mut s, speed(SpeedParam::ExhaustThrottles, Some(own.flow_control))),
+        "valve.drive: -201K1-Q3 exhausts through the galleries of -201K1: throttle its working lines instead"
+    );
+    let sensors = DriveValve {
+        sensors: vec![SensorPosition::Retracted],
+        ..drive(q3, Some(own.cylinder))
+    };
+    assert_eq!(refused(&mut s, sensors), "valve.drive: choose the sensor part");
+    assert_eq!(tubes(&s.query()), before);
+}

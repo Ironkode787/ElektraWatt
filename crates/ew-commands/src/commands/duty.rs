@@ -75,6 +75,17 @@ pub(crate) fn set_duty(
     }
     let v = duty_value(member, value)
         .map_err(|text| CmdError::invalid_params(crate::commands::SetFields::NAME, "/value", text))?;
+    write_duty(tx, id, member, v)
+}
+
+/// Writes the duty member `member` of actuator `id` as `v`, the others kept, an empty duty removed; the caller has
+/// checked both (`set_duty`, `valve.drive` on the actuator it makes).
+pub(crate) fn write_duty(
+    tx: &mut TxBuilder<'_>,
+    id: Id<Device>,
+    member: &str,
+    v: Option<Dec3>,
+) -> Result<(), CmdError> {
     tx.update::<Device>(id, |d| {
         let mut duty = d.duty.take().unwrap_or_default();
         match member {
