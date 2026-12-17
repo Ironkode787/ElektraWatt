@@ -94,7 +94,8 @@ fn cell(ui: &mut Ui, t: &Tokens, width: f32, text: &mut String, name: &str, hint
 }
 
 /// One cell chosen from `list` (`(value, words)`): a choice list in the cell, its value shown by its words (the value
-/// itself where the list lacks it), named as a cell field is. The value picked, if one was.
+/// itself where the list lacks it), cut at the cell's end so that the columns after it keep their place, named as a
+/// cell field is. The value picked, if one was.
 fn list_cell(
     ui: &mut Ui,
     t: &Tokens,
@@ -116,7 +117,8 @@ fn list_cell(
             ui,
             egui::ComboBox::from_id_salt(("form-table-list", id))
                 .selected_text(RichText::new(shown).font(theme::font(&t.type_small)))
-                .width(field.width()),
+                .width(field.width())
+                .truncate(),
             |ui| {
                 for (v, words) in list {
                     if components::choice_row(ui, v == value, words).clicked() && v != value {
@@ -185,7 +187,22 @@ pub(crate) fn show(ui: &mut Ui, table: &FormTable, events: &mut Vec<Event>) -> O
         };
         (widest + 2.0 * t.space_4).max(t.size_table_column).min(room)
     } else {
-        t.size_table_column
+        // A first column chosen from a list is as wide as its longest words (Fluid settings…' "(location removed)"),
+        // with the list's padding and arrow as egui lays them out, up to a third of the table.
+        let font = theme::font(&t.type_small);
+        let s = ui.spacing();
+        let list_room = 2.0 * (t.space_2 + s.button_padding.x) + s.icon_spacing + s.icon_width;
+        let widest = (table.lists.first().into_iter().flatten())
+            .map(|(_, words)| {
+                ui.painter()
+                    .layout_no_wrap(words.clone(), font.clone(), t.text_primary.color32())
+                    .size()
+                    .x
+            })
+            .fold(0.0_f32, f32::max);
+        (widest + list_room)
+            .max(t.size_table_column)
+            .min(ui.available_width() / 3.0)
     };
     let remove_width = if table.fixed {
         0.0

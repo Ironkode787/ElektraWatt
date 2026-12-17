@@ -505,3 +505,50 @@ fn the_valve_terminals_overview_is_generated_from_its_row() {
     assert!(drawn, "the overview drawn on {page}");
     h.state_mut().shell_mut().shutdown();
 }
+
+/// Fluid settings…' estimate of a location removed since reads "(location removed)" and can still be removed: the
+/// table's columns keep their widths, so its row's remove button stands inside the dialog at 1920 × 1080.
+#[test]
+fn an_estimate_of_a_removed_location_can_be_removed() {
+    let tmp = Tmp::new();
+    let mut h = on_sample(&tmp, "201");
+    dispatch(
+        &mut h,
+        "structure.new",
+        json!({"kind": "location", "designation": "GONE"}),
+    );
+    let row = |from: &str, to: &str, length: &str| {
+        json!({"name": from, "values": {"To location": to, "Length mm": length}})
+    };
+    dispatch(
+        &mut h,
+        "fluid.settings",
+        json!({"estimates": [row("CAB", "FLD", "3000"), row("GONE", "same", "700")]}),
+    );
+    dispatch(
+        &mut h,
+        "structure.delete",
+        json!({"node": "GONE", "resolution": "fail_if_used"}),
+    );
+    dispatch(&mut h, "fluid.settings", json!({}));
+    settle(&mut h);
+    let removed = match h.state().shell().dialog() {
+        Some(ew_viewmodel::shell::Dialog::Form(f)) => f.table.as_ref().is_some_and(|t| {
+            let key = &t.rows[1].key;
+            (t.lists[0].iter()).any(|(v, words)| v == key && words == "(location removed)")
+        }),
+        _ => false,
+    };
+    assert!(removed, "the removed location's row");
+    // The dialog's last button ends where its content does, whichever of Apply and Cancel the platform puts last.
+    let right = |label: &str| {
+        let node = support::off_chrome(&h, label).unwrap_or_else(|| panic!("{label}"));
+        node.accesskit_node().bounding_box().expect(label).x1
+    };
+    let (remove, end) = (right("Remove pair 2"), right("Apply").max(right("Cancel")));
+    assert!(
+        remove <= end,
+        "the remove button ends at {remove}, the dialog's content at {end}"
+    );
+    h.state_mut().shell_mut().shutdown();
+}
