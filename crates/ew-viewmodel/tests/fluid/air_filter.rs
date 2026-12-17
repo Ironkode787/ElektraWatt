@@ -80,25 +80,34 @@ fn choose_medium(s: &mut ShellModel, words: &str) {
 }
 
 /// A medium that is no compressed air is no supply (doc 11 §5.7 rule 9): the usual Hydraulic oil, 160 bar chosen at
-/// the air supply has no row, no leakage row and no units in Air consumption, where it was made pneumatic and listed;
-/// compressed air chosen there after it is the supply.
+/// the air supply, and a medium made by hand with Kind Hydraulic, have no row, no leakage row and no units in Air
+/// consumption, where both were made pneumatic and listed; compressed air chosen there after them is the supply.
 #[test]
 fn a_medium_that_is_no_compressed_air_is_no_supply() {
     let tmp = Tmp::new("air-no-supply");
     let mut s = tmp.sample_in(Mode::Headless, true, "201");
     choose_medium(&mut s, "Hydraulic oil");
     done(&mut s, "navigator.show", json!({"kind": "air", "on": true}));
-    let oil = shown(&s);
-    assert!(
-        !oil.iter()
-            .any(|l| l == "Hydraulic oil" || l.starts_with("Leakage")),
-        "{oil:?}"
-    );
+    let no_supply = |s: &ShellModel, name: &str| {
+        let rows = shown(s);
+        assert!(
+            !rows.iter().any(|l| l == name || l.starts_with("Leakage")),
+            "{rows:?}"
+        );
+    };
+    no_supply(&s, "Hydraulic oil");
+    let water = json!({"name": "Koelwater", "p_nom": "3", "discipline": "hydraulic"});
+    done(&mut s, "fluid.medium_new", water);
+    choose_medium(&mut s, "Koelwater");
+    no_supply(&s, "Koelwater");
     done(&mut s, "fluid.medium_new", json!({"preset": "compressed_air"}));
     choose_medium(&mut s, "Compressed air");
     let air = shown(&s);
     assert!(air.iter().any(|l| l == "Compressed air"), "{air:?}");
-    assert!(!air.iter().any(|l| l == "Hydraulic oil"), "{air:?}");
+    assert!(
+        !air.iter().any(|l| l == "Hydraulic oil" || l == "Koelwater"),
+        "{air:?}"
+    );
 }
 
 /// Enter in the empty Medium field of an air supply whose list nothing is highlighted in keeps the list open and says

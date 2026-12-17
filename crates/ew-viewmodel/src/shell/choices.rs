@@ -90,6 +90,8 @@ closed_choices! {
     LINE_KINDS = crate::strings::LINE_KINDS;
     /// Fluid settings…' Numbering: None | Per page.
     LINE_TAGS = &["none", "page_counter"];
+    /// New medium…'s Kind: the disciplines a medium takes (`fluid.medium.edit`).
+    MEDIUM_KINDS = &["pneumatic", "vacuum", "hydraulic"];
     /// Supply's systems: what comes in from the mains.
     SUPPLY_SYSTEMS = &["supply_1p", "supply_3p", "supply_3p_no_n", "supply_dc", "supply_own"];
     /// New field of your own…'s One value for: the whole project or each page.

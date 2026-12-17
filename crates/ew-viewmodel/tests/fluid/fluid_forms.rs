@@ -19,8 +19,9 @@ fn toast(s: &ShellModel) -> String {
     s.toast().map(|n| n.lines().0.to_owned()).unwrap_or_default()
 }
 
-/// New medium… starts from a usual medium: choosing one fills the name and its usual pressure, both still editable;
-/// the form has no field that nothing reads (the ISO 1219-2 letter), and every field says what it is for.
+/// New medium… starts from a usual medium: choosing one fills the name, its usual pressure and its kind, all still
+/// editable; the Kind opens on pneumatic and says what each kind is for; the form has no field that nothing reads (the
+/// ISO 1219-2 letter), and every field says what it is for.
 #[test]
 fn new_medium_starts_from_a_usual_medium_and_explains_its_fields() {
     let tmp = Tmp::new("medium-preset");
@@ -28,7 +29,17 @@ fn new_medium_starts_from_a_usual_medium_and_explains_its_fields() {
     done(&mut s, "fluid.medium_new", json!({}));
     let form = common::form(&s);
     let names: Vec<&str> = form.fields.iter().map(|f| f.name.as_ref()).collect();
-    assert_eq!(names, ["preset", "name", "p_nom"]);
+    assert_eq!(names, ["preset", "name", "p_nom", "discipline"]);
+    let kind = &form.fields[3];
+    assert_eq!(kind.value, "pneumatic");
+    let words: Vec<String> = kind
+        .choices
+        .iter()
+        .map(|c| form.choice_words("discipline", c))
+        .collect();
+    assert_eq!(words, ["Pneumatic (air or gas)", "Vacuum", "Hydraulic (liquid)"]);
+    s.set_form_field("preset", "cooling_water");
+    assert_eq!(common::form(&s).fields[3].value, "hydraulic");
     let preset = &form.fields[0];
     assert!(
         preset
@@ -45,8 +56,12 @@ fn new_medium_starts_from_a_usual_medium_and_explains_its_fields() {
     let form = common::form(&s);
     let value = |n: &str| form.fields.iter().find(|f| f.name == n).unwrap().value.clone();
     assert_eq!(
-        (value("name"), value("p_nom")),
-        ("Compressed air".to_owned(), "6".to_owned())
+        (value("name"), value("p_nom"), value("discipline")),
+        (
+            "Compressed air".to_owned(),
+            "6".to_owned(),
+            "pneumatic".to_owned()
+        )
     );
     // Still editable: the person's own pressure is the one made.
     s.set_form_field("p_nom", "7");
@@ -60,11 +75,12 @@ fn new_medium_starts_from_a_usual_medium_and_explains_its_fields() {
 
 /// A usual medium is made with the discipline it names, as its record holds it: compressed air and the inert gas
 /// pneumatic (the default, left out), the vacuum a vacuum, and the liquids (the oil, cooling water, a lubricant)
-/// hydraulic, so that none of them is an air supply; every usual medium was made pneumatic.
+/// hydraulic, so that none of them is an air supply; every usual medium was made pneumatic. A medium typed by hand
+/// takes the Kind chosen in the form.
 #[test]
 fn a_usual_medium_is_made_with_the_discipline_it_names() {
     let tmp = Tmp::new("medium-preset-kind");
-    let mut s = new_project(&tmp, Mode::Headless);
+    let mut s = new_project(&tmp, Mode::Gui);
     for preset in [
         "compressed_air",
         "vacuum",
@@ -75,6 +91,11 @@ fn a_usual_medium_is_made_with_the_discipline_it_names() {
     ] {
         done(&mut s, "fluid.medium_new", json!({ "preset": preset }));
     }
+    done(&mut s, "fluid.medium_new", json!({}));
+    s.set_form_field("name", "Koelwater 3 bar");
+    s.set_form_field("p_nom", "3");
+    s.set_form_field("discipline", "hydraulic");
+    assert_eq!(s.submit_form(), Outcome::Done);
     done(&mut s, "file.save", json!({}));
     let text = std::fs::read_to_string(tmp.join("new.ew").join("project.jsonl")).unwrap();
     let media: Vec<Value> = text
@@ -95,6 +116,7 @@ fn a_usual_medium_is_made_with_the_discipline_it_names() {
     assert_eq!(discipline("Cooling water"), json!("hydraulic"));
     assert_eq!(discipline("Lubricant"), json!("hydraulic"));
     assert_eq!(discipline("Inert gas"), Value::Null);
+    assert_eq!(discipline("Koelwater"), json!("hydraulic"));
 }
 
 /// Fluid settings…: every field and its table of estimates say what they change, with an example.

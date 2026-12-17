@@ -721,15 +721,16 @@ impl Whole {
                     }
                 }
             }
-            // New medium…'s usual medium fills its name and pressure, both still to be changed.
+            // New medium…'s usual medium fills its name, pressure and kind, all still to be changed.
             if form.action == MEDIUM_NEW.action
                 && name == "preset"
-                && let Some((words, p_nom, _)) = medium_preset(value)
+                && let Some((words, p_nom, kind)) = medium_preset(value)
             {
                 for f in &mut form.fields {
                     match &*f.name {
                         "name" => f.value.clone_from(&words),
                         "p_nom" => p_nom.clone_into(&mut f.value),
+                        "discipline" => kind.clone_into(&mut f.value),
                         _ => {}
                     }
                 }

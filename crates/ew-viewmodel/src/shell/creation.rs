@@ -29,8 +29,7 @@ use ew_api::commands::{CreateReportBlock, SetPageGrid};
 use ew_api::output::{Id, PageRow, Uuid};
 use ew_api::symbols::MlText;
 use ew_api::symbols::schema::{
-    ContinuationPolicy, Discipline, EmptyPolicy, FormDef, ManualSelection, ReportSource, Section,
-    StructureNode,
+    ContinuationPolicy, EmptyPolicy, FormDef, ManualSelection, ReportSource, Section, StructureNode,
 };
 use ew_units::{Grid, Nm, Pt2};
 use serde_json::{Map, Value, json};
@@ -232,8 +231,9 @@ fn node_path(nodes: &[NodeRow], id: Id<StructureNode>) -> Vec<String> {
     out
 }
 
-/// New medium… (doc 11 §2.5, FR-FLU-008): a usual medium to start from, then the medium's name and its nominal
-/// pressure in bar. The ISO 1219-2 letter (`code`) is no field: nothing reads it yet; the action takes it.
+/// New medium… (doc 11 §2.5, FR-FLU-008): a usual medium to start from, then the medium's name, its nominal pressure
+/// in bar and its kind, the discipline (pneumatic to start with; a usual medium sets its own). The ISO 1219-2 letter
+/// (`code`) is no field: nothing reads it yet; the action takes it.
 pub(super) static MEDIUM_NEW: Spec = Spec {
     action: "fluid.medium_new",
     title_key: key!("medium-new-title"),
@@ -241,6 +241,12 @@ pub(super) static MEDIUM_NEW: Spec = Spec {
         field("preset", key!("form-medium-preset")),
         field("name", key!("form-name")),
         field("p_nom", key!("form-medium-pressure")),
+        Field {
+            name: "discipline",
+            label_key: key!("form-kind"),
+            choices: &super::choices::MEDIUM_KINDS,
+            default: "pneumatic",
+        },
     ],
 };
 
@@ -335,17 +341,18 @@ pub(in crate::shell) static PLUG_SENSOR: Spec = Spec {
 /// below the atmosphere) and the discipline it names; its name is the text `medium-preset-<word>`. Until cooling and
 /// lubrication have disciplines of their own (doc 11 §10 item 11, Later), a liquid is hydraulic, so that it is no air
 /// supply, and the inert gas pneumatic, whose air a cylinder counts as compressed air's.
-const MEDIUM_PRESETS: &[(&str, &str, Discipline)] = &[
-    ("compressed_air", "6", Discipline::Pneumatic),
-    ("vacuum", "-0.9", Discipline::Vacuum),
-    ("hydraulic_oil", "160", Discipline::Hydraulic),
-    ("cooling_water", "4", Discipline::Hydraulic),
-    ("lubricant", "5", Discipline::Hydraulic),
-    ("inert_gas", "10", Discipline::Pneumatic),
+const MEDIUM_PRESETS: &[(&str, &str, &str)] = &[
+    ("compressed_air", "6", "pneumatic"),
+    ("vacuum", "-0.9", "vacuum"),
+    ("hydraulic_oil", "160", "hydraulic"),
+    ("cooling_water", "4", "hydraulic"),
+    ("lubricant", "5", "hydraulic"),
+    ("inert_gas", "10", "pneumatic"),
 ];
 
-/// The name in the UI language, the nominal pressure and the discipline of preset `word` of [`MEDIUM_PRESETS`].
-pub(super) fn medium_preset(word: &str) -> Option<(String, &'static str, &'static Discipline)> {
+/// The name in the UI language, the nominal pressure and the discipline (a word of New medium…'s Kind,
+/// [`super::choices::MEDIUM_KINDS`]) of preset `word` of [`MEDIUM_PRESETS`].
+pub(super) fn medium_preset(word: &str) -> Option<(String, &'static str, &'static str)> {
     let (_, p_nom, discipline) = MEDIUM_PRESETS.iter().find(|(w, ..)| *w == word)?;
     let name = strings::lookup(&format!("medium-preset-{}", word.replace('_', "-")))?;
     Some((name.to_owned(), p_nom, discipline))
