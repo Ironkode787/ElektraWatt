@@ -278,35 +278,6 @@ fn a_tubes_properties_show_its_estimate_until_one_is_typed() {
     );
 }
 
-/// The tube table opens on what the workshop types and reads, so that Source, the fittings and the location change
-/// stand on screen at 1920 × 1080; Medium, Material, Colour, the ends' roles and the page stay under Columns.
-#[test]
-fn the_tube_table_opens_on_the_workshops_columns() {
-    let tmp = Tmp::new("tube-columns");
-    let (mut s, _) = two_controls(&tmp);
-    done(&mut s, "navigator.show", json!({"kind": "tubes"}));
-    let shown = |s: &ShellModel| -> Vec<String> {
-        let n = s.nav(NavKind::Tubes).expect("the tube table");
-        let (table, mode) = (n.table().expect("its rows"), n.table_mode().expect("its columns"));
-        (mode.shown_columns(table).into_iter())
-            .map(|i| table.columns[i].key.clone())
-            .collect()
-    };
-    let opened = shown(&s);
-    for key in ["length_source", "fitting_a", "fitting_b", "location"] {
-        assert!(opened.iter().any(|k| k == key), "{key}: {opened:?}");
-    }
-    for key in ["medium", "material", "colour", "page"] {
-        assert!(!opened.iter().any(|k| k == key), "{key}: {opened:?}");
-    }
-    done(
-        &mut s,
-        "table.columns",
-        json!({"kind": "tubes", "show": ["colour"]}),
-    );
-    assert!(shown(&s).iter().any(|k| k == "colour"), "{:?}", shown(&s));
-}
-
 /// Rule 8 and the Fitting cells: Propose fittings… previews every open tube end by thread and tube size with the
 /// fitting that wins, Apply sets them all in one undo step and its toast counts them; afterwards nothing is left to
 /// propose; the Fitting cell's list offers the fits first, then None.
