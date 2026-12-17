@@ -53,9 +53,12 @@ electrical page and wired through terminals to an input) or **plugged** (into an
      (one port: half a mark from the outline's far end); ports less than a mark and a grid step apart put the two at
      the outline's ends;
    - **away from it**: the foot one grid step beyond the outline or beyond the actuator's texts on that side (its tag
-     and function text, each taken as a box from its anchor outward, an em high and 0.6 em per character wide: the
-     place is derived without measuring the font), whichever lies further; intermediate marks one row further out (the
-     mark's height and a grid step), spread evenly between the retracted and the extended place;
+     and function text, each taken as a box at its slot as the fit of Drive a cylinder takes it
+     ([11-drive-cylinder](11-drive-cylinder.md) rule 11: an em high and 0.6 em per character wide, on the side of its
+     anchor its alignment and the turn put it; the place is derived without measuring the font), counted where the box
+     lies across the marks' span along the side: a text beside the outline lifts no mark), whichever lies further;
+     intermediate marks one row further out (the mark's height and a grid step), spread evenly between the retracted
+     and the extended place;
    - the square stands away from the actuator, its texts on its outer side along the side (the retracted mark's
      towards port A's end, the others' towards the other end; the mark mirrored for it), on the page's grid, with no
      line to the actuator;

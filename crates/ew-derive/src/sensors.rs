@@ -478,8 +478,9 @@ fn unit(d: &Dir4) -> (i64, i64) {
 ///   half a mark inside the outline's far end; with ports less than a mark and a grid step apart (or none), the two
 ///   half a mark inside the outline's ends, the retracted at port A's.
 /// - **Away from it**: the foot one grid step beyond the outline and beyond the actuator's shown tag and function
-///   text (each taken as a box from its anchor outward: an em high and 0.6 em per character wide), rounded outward to
-///   the page's grid; an intermediate mark one row further out (the mark's height and a grid step), placed at
+///   text where its box lies across the marks' span along the side (each box as [`crate::drive_column`]'s fit takes
+///   it: an em high, 0.6 em per character wide, on the side of its anchor its alignment and the turn put it), rounded
+///   outward to the page's grid; an intermediate mark one row further out (the mark's height and a grid step), placed at
 ///   `n / (k + 1)` of the way from the retracted to the extended place, `k` the highest intermediate the actuator
 ///   holds (at least `n`).
 /// - **The orientation**: the square away from the actuator (`R0` above it, `R90` right, `R180` below, `R270`
@@ -552,7 +553,12 @@ pub fn sensor_mark_place(
         }
         [] => (a0 + half, a1 - half),
     };
-    // Away from the actuator: beyond the outline and its shown tag and function text.
+    // Away from the actuator: beyond the outline and its shown tag and function text on that side, a text counted
+    // where its box lies across the marks' span along the side (a tag beside the outline does not lift them).
+    let marks = (
+        retracted.min(extended).saturating_sub(half),
+        retracted.max(extended).saturating_add(half),
+    );
     let mut reach = corners.iter().map(|p| away(*p)).max()?;
     let frame = text_frame(rep, symbol);
     let styles = crate::text_styles(q);
@@ -586,13 +592,20 @@ pub fn sensor_mark_place(
             .iter()
             .find(|s| s.key.as_str() == style)
             .map_or(3_500_000, |s| s.em.0);
-        let chars = i64::try_from(content.chars().count()).unwrap_or(i64::MAX / 1_000_000);
-        let extent = if vertical {
-            em
-        } else {
-            em.saturating_mul(6).saturating_mul(chars) / 10
-        };
-        reach = reach.max(away(anchor).saturating_add(extent));
+        // The box as the fit of Drive a cylinder takes it: on the side of its anchor its alignment and the turn put it.
+        let (ix, iy) = crate::drive_column::into_of(&slot.align);
+        let into = frame.orient.apply(Pt2::new(Nm(ix), Nm(iy)));
+        let b = crate::drive_column::text_box(
+            anchor,
+            (into.x.0, into.y.0),
+            em,
+            content.chars().count(),
+            crate::drive_column::reads_upward(slot.rot),
+        );
+        let (lo, hi) = (b.min(), b.max());
+        if crate::drive_column::spans_overlap((along(lo), along(hi)), marks) {
+            reach = reach.max(away(lo)).max(away(hi));
+        }
     }
     let row = match at {
         SensorPosition::Intermediate(_) => mark_h + step,

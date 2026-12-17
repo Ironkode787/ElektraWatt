@@ -10,7 +10,10 @@ use ew_api::commands::{DriveValve, ExtendsParam, SpeedParam};
 use ew_api::{AnyCommand, Session};
 use ew_derive::Q;
 use ew_ids::{Id, Uuid};
-use ew_schema::{ConnectionKind, Device, DeviceState, LibDocument, Part, SensorPosition};
+use ew_units::{Nm, Pt2};
+use ew_schema::{
+    ConnectionKind, Device, DeviceState, LibDocument, Part, Representation, SensorPosition, SlotKind,
+};
 use serde_json::{Value, json};
 
 use crate::common;
@@ -329,6 +332,102 @@ fn a_refusal_on_an_empty_position_names_its_valve_as_the_terminal_does() {
     assert!(
         words.starts_with(&format!("valve.drive: the column of {TERMINAL}-Q4 would cross")),
         "{words}"
+    );
+}
+
+/// §3.4 rule 3 on a column's cylinder: a sensor's mark stands one grid step beyond the outline or beyond the actuator's
+/// texts on that side, whichever lies further. Its tag and function text, which the column stands above it, lift the
+/// marks over them; moved beside the outline, they lift nothing, and the marks stand one step above the outline (two
+/// at most, rounded outward to the grid).
+#[test]
+fn the_marks_of_a_columns_sensors_clear_the_texts_on_their_side_alone() {
+    let mut s = common::sample();
+    let own = own_parts(&mut s);
+    let cmd = DriveValve {
+        speed: SpeedParam::FlowControls,
+        speed_part: Some(own.flow_control),
+        sensors: vec![SensorPosition::Retracted, SensorPosition::Extended],
+        sensor_part: Some(own.sensor),
+        function: Some("Clamp 1".into()),
+        ..drive(device(&s, SPARE), Some(own.cylinder))
+    };
+    let any = s.drive_command(cmd).expect("composed");
+    s.execute(&any).expect("driven");
+    let q = s.query();
+    let [cylinder] = made_of(&q, own.cylinder)[..] else {
+        panic!("one cylinder")
+    };
+    let rid = (*q.get::<ew_derive::MainRep>(cylinder)).expect("drawn");
+    let rep: Representation = (**q.reps().get(rid).expect("the representation")).clone();
+    let symbol = q.symbols().get(rep.symbol).expect("its symbol").item.clone();
+    let grid = ew_derive::page_grid(&q, rep.page);
+    let step = i64::try_from(grid.num() / grid.den()).expect("a step");
+    let (lo, hi) = symbol.graphic_bounds().expect("graphics");
+    let top = [lo, hi]
+        .into_iter()
+        .map(|p| ew_derive::rep_point(&rep, grid, p).expect("on the page").y.0)
+        .min()
+        .expect("a top");
+    // How far the retracted mark's foot stands above the outline, where rule 3 places it now.
+    let foot = |q: &Q| {
+        let m = ew_derive::sensors_of(q, cylinder)
+            .into_iter()
+            .find(|m| m.at == Some(SensorPosition::Retracted))
+            .expect("the retracted sensor");
+        let f = ew_derive::mark_function(q, m.sensor).expect("a mark function");
+        let r = q.idx().reps_of_function(f).next().expect("the mark is drawn");
+        let mut mark: Representation = (**q.reps().get(r).expect("the mark")).clone();
+        let mark_symbol = q.symbols().get(mark.symbol).expect("its symbol").item.clone();
+        let place = ew_derive::sensor_mark_place(q, cylinder, &SensorPosition::Retracted, &mark_symbol)
+            .expect("a place");
+        (mark.pos, mark.orient) = (place.pos, place.orient);
+        let (mlo, mhi) = mark_symbol.graphic_bounds().expect("graphics");
+        let bottom = [mlo, mhi]
+            .into_iter()
+            .map(|p| ew_derive::rep_point(&mark, grid, p).expect("on the page").y.0)
+            .max()
+            .expect("a foot");
+        top - bottom
+    };
+    assert!(
+        foot(&q) > 2 * step + 1,
+        "the texts above the outline lift the marks over them"
+    );
+    drop(q);
+    // The tag and the function text moved beside the outline, six steps left of it and a step above its top: higher
+    // than the outline, but not over the marks. The point of the text frame that lands there, whatever the turn.
+    let x0 = [lo, hi, Pt2::new(lo.x, hi.y), Pt2::new(hi.x, lo.y)]
+        .into_iter()
+        .map(|p| ew_derive::rep_point(&rep, grid, p).expect("on the page").x.0)
+        .min()
+        .expect("a left edge");
+    let target = Pt2::new(Nm(x0 - 6 * step), Nm(top - step));
+    let frame = ew_derive::text_frame(&rep, &symbol);
+    let (tx, ty) = (target.x.0 - rep.pos.x.0, target.y.0 - rep.pos.y.0);
+    let left = [(tx, ty), (-ty, tx), (-tx, -ty), (ty, -tx), (-tx, ty), (ty, tx), (tx, -ty), (-ty, -tx)]
+        .into_iter()
+        .map(|(x, y)| Pt2::new(Nm(x), Nm(y)))
+        .min_by_key(|l| {
+            frame
+                .place(*l)
+                .map_or(i64::MAX, |p| (p.x.0 - target.x.0).abs() + (p.y.0 - target.y.0).abs())
+        })
+        .map(|l| [l.x.0, l.y.0])
+        .expect("a point");
+    for (i, slot) in symbol.text_slots.iter().enumerate() {
+        if matches!(slot.kind, SlotKind::Tag | SlotKind::FunctionText) {
+            run(
+                &mut s,
+                "rep.text_set",
+                json!({"rep": rid.to_string(), "slot": i, "pos": left}),
+            );
+        }
+    }
+    let gap = foot(&s.query());
+    // A step and a nanometre more: the grid's points are rounded to the nanometre.
+    assert!(
+        (step..=2 * step + 1).contains(&gap),
+        "the mark's foot {gap} above the outline, a step is {step}"
     );
 }
 

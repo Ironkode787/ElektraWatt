@@ -820,7 +820,7 @@ fn text_length(em: i64, chars: usize) -> i64 {
 
 /// The box of a text of `chars` characters at `anchor`, `em` high: it lies on the side of the anchor `into` points to
 /// (`-1`, `0` or `1` per axis: before, centred on, after), along x, or along y for an upright text (`vertical`).
-fn text_box(anchor: Pt2, into: (i64, i64), em: i64, chars: usize, vertical: bool) -> Rect {
+pub(crate) fn text_box(anchor: Pt2, into: (i64, i64), em: i64, chars: usize, vertical: bool) -> Rect {
     let long = text_length(em, chars);
     let (w, h) = if vertical { (em, long) } else { (long, em) };
     let span = |at: i64, size: i64, side: i64| match side.signum() {
@@ -834,7 +834,7 @@ fn text_box(anchor: Pt2, into: (i64, i64), em: i64, chars: usize, vertical: bool
 }
 
 /// The direction from a text's anchor into its box, per axis, of an alignment.
-fn into_of(align: &Align) -> (i64, i64) {
+pub(crate) fn into_of(align: &Align) -> (i64, i64) {
     match align {
         Align::TopLeft => (1, 1),
         Align::TopCentre => (0, 1),
@@ -849,7 +849,7 @@ fn into_of(align: &Align) -> (i64, i64) {
 }
 
 /// Whether a text at `angle` reads upward (its readable angle nearer 90° than 0°).
-fn reads_upward(angle: Angle2) -> bool {
+pub(crate) fn reads_upward(angle: Angle2) -> bool {
     let a = angle.normalized().0.rem_euclid(180_000);
     (45_000..135_000).contains(&a)
 }
@@ -1123,7 +1123,7 @@ pub fn drawing_area(q: &Q, page: Id<Page>) -> Option<Rect> {
 }
 
 /// Whether two spans overlap: share more than an end (a span of no length lies inside the other).
-fn spans_overlap(a: (i64, i64), b: (i64, i64)) -> bool {
+pub(crate) fn spans_overlap(a: (i64, i64), b: (i64, i64)) -> bool {
     if a.0 == a.1 {
         b.0 < a.0 && a.0 < b.1
     } else if b.0 == b.1 {
