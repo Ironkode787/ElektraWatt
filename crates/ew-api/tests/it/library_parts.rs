@@ -87,7 +87,11 @@ fn no_starter_part_raises_the_description_lint() {
     let embed = s.embed_command(&refs).expect("embeds");
     s.execute(&embed).expect("embedded");
     let q = s.query();
-    let held: Vec<&str> = q.parts().iter().map(|(_, p)| p.item.part_number.as_str()).collect();
+    let held: Vec<&str> = q
+        .parts()
+        .iter()
+        .map(|(_, p)| p.item.part_number.as_str())
+        .collect();
     assert!(parts.iter().all(|c| held.contains(&c.item.part_number.as_str())));
     drop(q);
     let check = s.check(&ew_api::checks::PRE_DELIVERY, ew_api::checks::CheckMode::Release);

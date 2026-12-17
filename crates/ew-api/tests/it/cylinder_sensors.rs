@@ -1226,7 +1226,10 @@ fn blocks_keep_to_the_rule(s: &Session, cylinders: &[Id<Device>; 2], sensors: &[
             ew_units::Nm((cylinder.0.x.0 + cylinder.1.x.0) / 2),
             ew_units::Nm((cylinder.0.y.0 + cylinder.1.y.0) / 2),
         );
-        let centre = Pt2::new(ew_units::Nm((lo.x.0 + hi.x.0) / 2), ew_units::Nm((lo.y.0 + hi.y.0) / 2));
+        let centre = Pt2::new(
+            ew_units::Nm((lo.x.0 + hi.x.0) / 2),
+            ew_units::Nm((lo.y.0 + hi.y.0) / 2),
+        );
         let (w, h) = (block.1.x.0 - block.0.x.0, block.1.y.0 - block.0.y.0);
         let tag_h = lines[0].1.1.y.0 - lines[0].1.0.y.0;
         let at = |x0: i64, y0: i64| {
@@ -1337,10 +1340,12 @@ fn a_mark_on_a_symbol_is_named_and_dragged_clear_stays() {
         json!({"reps": [rep.to_string()], "rotate": 1}),
     );
     let on_symbols = |s: &Session| -> Vec<String> {
-        (s.check(&ew_api::checks::PRE_DELIVERY, ew_api::checks::CheckMode::Release).findings.iter())
-            .filter(|f| f.rule == "EW-CORE-077")
-            .map(|f| ew_checks::render(f, "en-GB"))
-            .collect()
+        (s.check(&ew_api::checks::PRE_DELIVERY, ew_api::checks::CheckMode::Release)
+            .findings
+            .iter())
+        .filter(|f| f.rule == "EW-CORE-077")
+        .map(|f| ew_checks::render(f, "en-GB"))
+        .collect()
     };
     let q = s.query();
     let name = tag(&q, extended);
@@ -1362,11 +1367,11 @@ fn a_mark_on_a_symbol_is_named_and_dragged_clear_stays() {
     );
     let q = s.query();
     let moved = mark(&q, extended).pos;
-    assert_eq!(
-        (moved.x.0 - on.pos.x.0, moved.y.0 - on.pos.y.0),
-        (-7_937_500, 0)
-    );
+    assert_eq!((moved.x.0 - on.pos.x.0, moved.y.0 - on.pos.y.0), (-7_937_500, 0));
     drop(q);
     let found = on_symbols(&s);
-    assert!(!found.iter().any(|t| t.contains(&format!("{name} lies on "))), "{found:?}");
+    assert!(
+        !found.iter().any(|t| t.contains(&format!("{name} lies on "))),
+        "{found:?}"
+    );
 }

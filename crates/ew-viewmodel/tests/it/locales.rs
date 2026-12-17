@@ -1096,7 +1096,10 @@ fn the_member_words_that_read_alike_in_english_read_alike_in_dutch() {
     }
     let two: Vec<_> = (dutch.into_iter())
         .filter(|(e, d)| {
-            let may = TWO_MEANINGS.iter().find(|(w, _)| w == e).map_or(&[][..], |(_, m)| &m[..]);
+            let may = TWO_MEANINGS
+                .iter()
+                .find(|(w, _)| w == e)
+                .map_or(&[][..], |(_, m)| &m[..]);
             d.len() > 1 && !d.iter().all(|w| may.contains(w))
         })
         .collect();

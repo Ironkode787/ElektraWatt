@@ -575,10 +575,7 @@ pub(crate) fn defs() -> Vec<Def> {
         Def {
             number: "EW-GEN-RCD-1",
             kind: None,
-            description: [
-                "Residual-current device, 2 poles",
-                "Aardlekschakelaar, 2-polig",
-            ],
+            description: ["Residual-current device, 2 poles", "Aardlekschakelaar, 2-polig"],
             cps: cps(&["1", "2", "N", "N"]),
             template: vec![("ew.fn.rcd-2p", true, range(0, 4))],
             contacts: Vec::new(),
