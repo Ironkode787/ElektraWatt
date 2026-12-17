@@ -637,7 +637,7 @@ toast-devices-renumbered = { $p0 ->
     }.
 toast-placed-positions-empty = { $p0 }: { $p1 } positions, all empty.
 toast-placed-positions = { $p0 }: { $p1 } positions, { $p2 } of them empty.
-toast-terminal-undrawn = The project's valve terminal { $p0 } is drawn on no fluid page yet: Fluid ▸ Valve terminal draws it here.
+toast-terminal-undrawn = The project's valve terminal { $p0 } is drawn on no fluid page yet: Fluid ▸ Place ▸ Valve terminal… draws it here.
 toast-terminal-draw = Click where { $p0 } goes on page { $p1 }: it is drawn as its positions, its valves in their cells.
 toast-terminal-valves-drawn = The valves of { $p0 } stand in its cells, its supply ports 1, 3 and 5 at its left end.
 toast-fluid-page-made = Fluid page { $p0 } made for it.

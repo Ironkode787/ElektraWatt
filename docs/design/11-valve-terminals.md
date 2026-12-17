@@ -65,7 +65,7 @@ Place tool places such a box with one click (`box.black` with `slots`), then giv
 terminal and its positions ("Placed -201K1 at 201-B2: 4 positions, all empty."), and a click whose box would overlap
 another box is refused in words. A terminal made first as a PLC station (the New
 station view, its valves in its rack) is drawn on a fluid page by `fluid.draw_terminal` (its view's Draw on a
-fluid page… in To do, its row in the PLC panel, and Fluid ▸ Valve terminal…, which on a fluid page offers each terminal drawn on
+fluid page… in To do, its row in the PLC panel, and Fluid ▸ Place ▸ Valve terminal…, which on a fluid page offers each terminal drawn on
 no fluid page first, "Draw -104A1 here", then "A new terminal…"): its box of positions on the pointer, joined to the
 terminal as its main function (`join_device`), or another drawing of its main function where it has one; a new terminal
 placed while another is undrawn says so in its placement toast. A valve placed or moved into a cell takes that
@@ -146,7 +146,7 @@ multipin EW-GEN-VTP-1 are of one size.
    count; a value outside the range, or under a part without one (a file written by hand), is not read. The part's
    count lies in its range and is the one a new terminal is offered. A range on a module with positions under a
    terminal (a sub-base) is not read: the module has its part's count.
-2. **Asked on placing.** While a part made in a range hangs on the pointer (Fluid ▸ Valve terminal…'s A new
+2. **Asked on placing.** While a part made in a range hangs on the pointer (Fluid ▸ Place ▸ Valve terminal…'s A new
    terminal…, the device browser, Parts' Use it now, `place.pick`), the tool options card ([16a](16a-layout.md) §5.2)
    shows **Positions** with the range after it, "Positions [4] 4 to 24" ("Posities [4] 4 tot 24"), starting at the
    part's count. A digit typed while the box hangs on the pointer goes into the field, and on a fluid page the box
@@ -186,7 +186,7 @@ multipin EW-GEN-VTP-1 are of one size.
    holds it; else the terminal takes the new part's count, refused as rule 5 refuses while a position above it is
    held.
 
-*What a person sees.* On the fluid page 202 he chooses Fluid ▸ Valve terminal…, A new terminal…, then EW-GEN-VTM-2: its
+*What a person sees.* On the fluid page 202 he chooses Fluid ▸ Place ▸ Valve terminal…, A new terminal…, then EW-GEN-VTM-2: its
 box hangs on the pointer with four cells, and the card reads "Positions [4] 4 to 24". He types 8; the box shows eight
 cells, and a click places -202K1 with the toast "Placed -202K1 at 202-C1: 8 positions, all empty." Its view opens with
 eight position cards, "Positions [8] 4 to 24" in the header and the head's row "16 DO · Q2.0–Q3.7". Later he types 12
