@@ -1321,7 +1321,10 @@ fn assert_seated(s: &Session, terminal: Uuid, valves: &[Uuid]) {
         assert_eq!(working.len(), 2, "position {n}: {working:?}");
         for (d, (x, y)) in working {
             assert_eq!(y, c[i].rect[1], "port {d} of position {n} on the top edge");
-            assert!(c[i].rect[0] < x && x < c[i].rect[2], "port {d} of position {n} in its cell: {c:?}");
+            assert!(
+                c[i].rect[0] < x && x < c[i].rect[2],
+                "port {d} of position {n} in its cell: {c:?}"
+            );
             assert!(ends.contains(&(x, y)), "a tube ends at port {d} of position {n}");
         }
     }
@@ -1397,7 +1400,11 @@ fn a_wider_valve_chosen_on_its_device_is_seated_and_its_neighbours_move() {
     assert_eq!(new(&s), Vec::<String>::new(), "with the 5/3 valve");
 
     choose_part(&mut s, valves[0], "EW-GEN-VLV-3").expect("the 5/2 valve again");
-    assert_eq!(widths(&cells(&s, vt)), narrow, "every position as wide as at the start");
+    assert_eq!(
+        widths(&cells(&s, vt)),
+        narrow,
+        "every position as wide as at the start"
+    );
     assert_seated(&s, vt, &valves);
     assert_eq!(new(&s), Vec::<String>::new(), "with the 5/2 valve again");
 
@@ -1427,10 +1434,7 @@ fn a_wider_valve_without_room_is_refused_as_a_raised_count_is() {
     let said = format!("4 positions of {name} do not fit on 201 where its box stands: ");
     let chosen = choose_part(&mut s, valves[0], "EW-GEN-VLV-53").expect_err("no room");
     let wide = library_part(&s, "EW-GEN-VLV-53");
-    let copies = merged(
-        s.module_part_copies(wide),
-        s.cell_copies(Some(vt), &[wide], None),
-    );
+    let copies = merged(s.module_part_copies(wide), s.cell_copies(Some(vt), &[wide], None));
     let table = bulk(
         &mut s,
         "valve.set_positions",
@@ -1443,7 +1447,11 @@ fn a_wider_valve_without_room_is_refused_as_a_raised_count_is() {
     assert!(sentence(&chosen).starts_with(&said), "{chosen}");
     assert_eq!(sentence(&table), sentence(&chosen), "one rule, one sentence");
     let now = s.world().model;
-    assert!(now.content_eq(&start), "nothing changed: {:?}", now.content_diff(&start));
+    assert!(
+        now.content_eq(&start),
+        "nothing changed: {:?}",
+        now.content_diff(&start)
+    );
 }
 
 /// N-FL-1 (d) on a stand-alone valve: a 5/2 valve with a tube at every port, given a 3/2 valve on its device (Choose

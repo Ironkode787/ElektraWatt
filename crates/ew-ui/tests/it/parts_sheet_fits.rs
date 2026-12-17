@@ -290,7 +290,10 @@ fn a_piece_of_many_pins_keeps_its_symbol_and_its_remove_button_in_the_card() {
                 "{language}: {r:?} past the card {card:?}: {cells:?} {removes:?}"
             );
         }
-        let last = *removes.iter().max_by(|a, b| a.top().total_cmp(&b.top())).expect("a ×");
+        let last = *removes
+            .iter()
+            .max_by(|a, b| a.top().total_cmp(&b.top()))
+            .expect("a ×");
         (h.query_all_by_label("\u{d7}"))
             .find(|n| n.rect() == last)
             .expect("the second piece's ×")
