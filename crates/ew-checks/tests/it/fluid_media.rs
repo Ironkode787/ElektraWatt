@@ -587,7 +587,13 @@ fn ew_fl_016_reports_a_tube_by_estimate_or_without_its_length() {
         if typed {
             fluid["length"] = json!({"manual": 1_500_000_000_i64});
         }
-        fx.conn(0x4001, P1, at(SRC, 0), at(CYL, 0), &json!({"kind": {"fluid": fluid}}));
+        fx.conn(
+            0x4001,
+            P1,
+            at(SRC, 0),
+            at(CYL, 0),
+            &json!({"kind": {"fluid": fluid}}),
+        );
         fx
     };
     let estimated = circuit(true, true, false).build();
@@ -610,7 +616,9 @@ fn ew_fl_016_reports_a_tube_by_estimate_or_without_its_length() {
     );
     assert_eq!(
         messages(&circuit(false, true, false), "EW-FL-016"),
-        ["tube -1AS1:1 → -1M1:A has no length: type it in the Tube table; -1M1:A has no location for an estimate"]
+        [
+            "tube -1AS1:1 → -1M1:A has no length: type it in the Tube table; -1M1:A has no location for an estimate"
+        ]
     );
     assert_eq!(
         messages(&circuit(true, true, true), "EW-FL-016"),

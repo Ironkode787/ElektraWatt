@@ -913,7 +913,8 @@ fn tutorial_a_pneumatic_circuit_runs_as_its_page_says() {
         "{positions}"
     );
     // Step 19: the default tube, among the toasts (the supply point's, which names its tube, stays up beside it).
-    let said = "toast \"The default tube is 6/4 mm PU now: every tube without one of its own takes it.\" undo";
+    let said =
+        "toast \"The default tube is 6/4 mm PU now: every tube without one of its own takes it.\" undo";
     assert!(settings.lines().any(|l| l == said), "{settings}");
     // Step 20: the tube table, a row per tube numbered on its page in the order drawn, with its ends, medium, size and
     // the default tube's part.

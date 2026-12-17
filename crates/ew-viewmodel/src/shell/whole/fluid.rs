@@ -21,7 +21,7 @@ impl Whole {
         self.lens_mut::<fluid::State>().new_fluid_page()
     }
     /// fluid's `act_tool_fluid_line`.
-    pub(in crate::shell) fn tool_fluid_line(&mut self, p: &serde_json::Map<String, serde_json::Value>) -> Outcome {
+    pub(crate) fn act_tool_fluid_line(&mut self, p: &serde_json::Map<String, serde_json::Value>) -> Outcome {
         self.lens_mut::<fluid::State>().act_tool_fluid_line(p)
     }
     /// fluid's `tube_card`.
