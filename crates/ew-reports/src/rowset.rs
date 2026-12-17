@@ -607,6 +607,9 @@ pub enum QtyUnit {
     /// A gauge (`14 AWG`, `250 kcmil`) whose area in mm² the quantity is: a page prints both under a heading of mm²
     /// (`14 AWG (2.08)`), every export writes the gauge alone (FR-CON-032), and the area sorts it among the sizes in mm².
     Gauge(String),
+    /// A pure number rounded to so many decimal places, which it prints with every one of them (`747.0` beside `711.3`):
+    /// one column of figures prints one number of decimals (doc 11 §5.7 rule 15 rounds them where they are printed).
+    Places(u8),
 }
 
 /// Why a [`Cell::Missing`] value is missing.

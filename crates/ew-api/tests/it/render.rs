@@ -126,6 +126,26 @@ fn values_render_by_kind_language_and_form() {
             render(&q, &Cell::Qty(Dec3(24_000), QtyUnit::Unit(Unit::DegC)), &d),
             "24 °C",
         ),
+        // A figure rounded to its places prints every one of them, so one column prints one number of decimals.
+        (
+            "one place",
+            render(&q, &Cell::Qty(Dec3(747_000), QtyUnit::Places(1)), &d),
+            "747.0",
+        ),
+        (
+            "one place nl-NL",
+            render(
+                &q,
+                &Cell::Qty(Dec3(747_000), QtyUnit::Places(1)),
+                &in_lang("nl-NL"),
+            ),
+            "747,0",
+        ),
+        (
+            "three places",
+            render(&q, &Cell::Qty(Dec3(450), QtyUnit::Places(3)), &d),
+            "0.450",
+        ),
         // Absent values and markers.
         ("TBD", render(&q, &Cell::Tbd, &d), "TBD"),
         ("TBD text of the options", render(&q, &Cell::Tbd, &offen), "offen"),

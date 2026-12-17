@@ -43,9 +43,12 @@ fn dash() -> Cell {
     Cell::ident("—")
 }
 
-/// Litres of free air (nl in) to `decimals`, after "≈" where `approx`.
-fn air(nl: i64, decimals: u32, approx: bool) -> Cell {
-    Cell::stale_if(number(litres(nl, decimals)), approx)
+/// Litres of free air (nl in) to `decimals`, printed with all of them, after "≈" where `approx`.
+fn air(nl: i64, decimals: u8, approx: bool) -> Cell {
+    Cell::stale_if(
+        Cell::Qty(litres(nl, u32::from(decimals)), QtyUnit::Places(decimals)),
+        approx,
+    )
 }
 
 /// A pressure range in bar as printed: "6", or "4–6" where the force's and the air's differ.
@@ -295,7 +298,7 @@ fn supply_head(q: &Q, name: &ew_mltext::MlText, p: Dec3, s: &Supply, sources: &s
     ew_mltext::MlText::from_langs(catalogue.tags().into_iter().filter_map(|tag| {
         let lang: ew_mltext::LangTag = tag.parse().ok()?;
         let comma = crate::render::writes_comma(q, Some(&lang));
-        let total = crate::render::decimal(litres(s.total, 1), comma);
+        let total = crate::render::fixed(litres(s.total, 1), 1, comma);
         let total = match (s.counted, s.approx) {
             (0, _) => "—".to_owned(),
             (_, true) => format!("≈ {total}"),

@@ -97,8 +97,9 @@ demand at the stated cycle rates; times, peaks and pressure drops are left out, 
 14. **The project's two values**, `ProjectSettings.fluid.leakage` and `.load_warning`, are percentages: the leakage
     allowance, 10 when absent, and the warning share, 70 when absent.
 15. **Rounding** is done once, where a value is printed: Nl per cycle to three decimals, Nl/min to one, a force to
-    whole N, a share to whole per cent, a flow need to whole Nl/min. Sums and shares are taken of the values before
-    rounding, so a total may differ from its printed rows in the last digit.
+    whole N, a share to whole per cent, a flow need to whole Nl/min; a figure prints all its decimals, "747.0" beside
+    "711.3", so a column prints one number of them. Sums and shares are taken of the values before rounding, so a
+    total may differ from its printed rows in the last digit.
 16. **Commands**, each one undo step: `fields.set` of a device's `duty.cycles`, `duty.load` and `duty.speed` (a
     number, or `null` to clear), several devices in one step (Fill down, Ctrl+Enter, a paste); Fluid settings…
     writes `leakage` and `load_warning` with the member `fluid` of `project.settings.set`, its other values kept. A

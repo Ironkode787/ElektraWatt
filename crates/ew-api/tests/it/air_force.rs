@@ -274,6 +274,32 @@ fn a_supply_that_counts_nothing_reads_a_dash_as_the_medium_table_does() {
     assert_eq!(figures(&s), ["19.6", "1.8", "19.6", "1 %", "19.6"]);
 }
 
+/// Doc 11 §5.7 rule 15: a figure is rounded where it is printed, Nl/min to one decimal, and prints that decimal when it
+/// is 0, so one column prints one number of decimals in the window, on the page and in the CSV (one renderer).
+#[test]
+fn a_figure_rounded_to_a_whole_prints_its_decimal_as_its_column_does() {
+    let mut s = common::sample();
+    give_medium(&mut s);
+    let m1 = device(&s, "-201M1");
+    // 1.482 Nl a cycle at 27 cycles: 40.01 Nl/min, 4.00 of leakage, 44.02 in all.
+    run(
+        &mut s,
+        "fields.set",
+        json!({"kind": "device", "targets": [m1.to_string()], "path": "duty.cycles", "value": "27"}),
+    );
+    let air = s.navigator_table(NavKind::Air);
+    let actuators = s.navigator_table(NavKind::Actuators);
+    let media = s.navigator_table(NavKind::Media);
+    assert_eq!(cell(&air, row(&air, "-201M1"), "air_min"), "40.0");
+    assert_eq!(cell(&actuators, row(&actuators, "-201M1"), "air_min"), "40.0");
+    assert_eq!(cell(&air, row(&air, "Compressed air"), "air_min"), "44.0");
+    assert_eq!(cell(&media, row(&media, "Compressed air"), "consumption"), "44.0");
+    assert_eq!(
+        sheet_text(&s.property_sheet(&[m1.as_uuid()]), "device/derived.air.minute").as_deref(),
+        Some("40.0 Nl/min")
+    );
+}
+
 /// The EW-FL-020 findings of the online check the window's Problems show (the rule runs online only), in English.
 fn flow_findings(s: &Session) -> Vec<String> {
     s.check(&ew_api::checks::PRE_DELIVERY, ew_api::checks::CheckMode::Online)

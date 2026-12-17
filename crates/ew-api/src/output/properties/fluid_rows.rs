@@ -577,6 +577,14 @@ pub(super) fn duty_rows(q: &Q, device: Id<Device>) -> Vec<Built> {
         return vec![b];
     }
     let plain = |d: ew_units::Dec3| crate::TextArg::Plain(d.to_string());
+    // Litres of free air rounded to `n` places, printed with all of them as the lists print them (rule 15).
+    let litres = |nl: i64, n: u8| {
+        crate::TextArg::Plain(ew_reports::render::fixed(
+            ew_derive::litres(nl, u32::from(n)),
+            n,
+            false,
+        ))
+    };
     let mut out = Vec::new();
     if let Some((low, high)) = a.pressure() {
         let name =
@@ -645,10 +653,7 @@ pub(super) fn duty_rows(q: &Q, device: Id<Device>) -> Vec<Built> {
     }
     // After "≈" where a tube's length is an estimate.
     if let (Some(cycle), Some(tubes)) = (a.per_cycle, a.tubes) {
-        let (cycle, tubes) = (
-            plain(ew_derive::litres(cycle, 3)),
-            plain(ew_derive::litres(tubes, 3)),
-        );
+        let (cycle, tubes) = (litres(cycle, 3), litres(tubes, 3));
         let words = if a.approx {
             text!("air-row-cycle-approx", cycle, tubes)
         } else {
@@ -664,7 +669,7 @@ pub(super) fn duty_rows(q: &Q, device: Id<Device>) -> Vec<Built> {
     let minute = a.per_minute.map_or_else(
         || text!("air-row-none"),
         |n| {
-            let n = plain(ew_derive::litres(n, 1));
+            let n = litres(n, 1);
             if a.approx {
                 text!("air-row-minute-approx", n)
             } else {

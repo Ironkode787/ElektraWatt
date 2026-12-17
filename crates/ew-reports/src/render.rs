@@ -90,7 +90,10 @@ fn render_with(q: &Q, cell: &Cell, opts: &RenderOptions, paginate: bool) -> Stri
             if let QtyUnit::Gauge(gauge) = unit {
                 return ew_derive::text::gauge_text(gauge, *v, &|d| decimal(d, comma));
             }
-            let n = decimal(*v, comma);
+            let n = match unit {
+                QtyUnit::Places(places) => fixed(*v, *places, comma),
+                _ => decimal(*v, comma),
+            };
             if is_piece(unit) {
                 return format!("{n} {}", words(&text!("cell-piece"), opts));
             }
@@ -243,7 +246,7 @@ fn is_piece(u: &QtyUnit) -> bool {
 /// The typographic symbol of a unit other than the piece ([`is_piece`]); empty for a pure number.
 fn unit_symbol(u: &QtyUnit) -> &'static str {
     match u {
-        QtyUnit::None | QtyUnit::Gauge(_) => "",
+        QtyUnit::None | QtyUnit::Gauge(_) | QtyUnit::Places(_) => "",
         QtyUnit::Unit(u) => u.symbol(),
         QtyUnit::Order(o) => match o {
             OrderUnit::Piece => "",
@@ -277,6 +280,20 @@ pub fn writes_comma(q: &Q, lang: Option<&LangTag>) -> bool {
 /// 750 → "0.75", 1500 → "1.5", 2000 → "2", -5 → "-0.005".
 pub fn decimal(v: Dec3, comma: bool) -> String {
     let s = v.to_string();
+    if comma { s.replace('.', ",") } else { s }
+}
+
+/// A decimal with at least `places` fractional digits, zeros added where [`decimal`] drops them: 747 to one place →
+/// "747.0", 0.45 to three → "0.450". A value rounded finer than `places` keeps its digits.
+pub fn fixed(v: Dec3, places: u8, comma: bool) -> String {
+    let mut s = v.to_string();
+    let have = s.split_once('.').map_or(0, |(_, f)| f.len());
+    if have == 0 && places > 0 {
+        s.push('.');
+    }
+    for _ in have..usize::from(places) {
+        s.push('0');
+    }
     if comma { s.replace('.', ",") } else { s }
 }
 
