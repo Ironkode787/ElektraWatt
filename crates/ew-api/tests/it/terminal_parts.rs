@@ -677,8 +677,10 @@ fn a_terminal_whose_section_is_full_is_found_without_a_fix() {
     assert!(f[0].fix.is_none());
 }
 
-/// Rule 13 (EW-FL-021), the forms only a file can hold, no command writing them: the sample's terminal, drawn before
-/// parts existed, holds no finding; its box beginning at position 2, or a second part on its page, is named in words.
+/// Rule 13 (EW-FL-021), the forms a file can hold: the sample's terminal, drawn before parts existed, holds no
+/// finding; its box alone beginning at position 2 (as a copy of a page that held a later part draws one), a second
+/// box before it in ID order beginning at 1, or a second part on its page, is named in words. The box alone is mended by
+/// Continue the drawing, which draws it from position 1; the command refused it.
 #[test]
 fn parts_out_of_order_or_on_one_page_are_found_in_words() {
     assert!(
@@ -732,12 +734,23 @@ fn parts_out_of_order_or_on_one_page_are_found_in_words() {
             .map(|f| ew_checks::render(f, "en-GB"))
             .collect::<Vec<_>>(),
         [format!(
-            "{name} is drawn in parts that do not each begin after the one before ({page})"
+            "{name} is drawn in one part, which begins at position 2 ({page}): a valve terminal's first part begins at position 1"
         )]
     );
     assert_eq!(
         ew_checks::render(&f[0], "nl-NL"),
-        format!("{name} is getekend in delen die niet elk na het vorige beginnen ({page})")
+        format!(
+            "{name} is getekend in één deel, dat op positie 2 begint ({page}): het eerste deel van een ventieleiland begint op positie 1"
+        )
+    );
+    let mut mended = edited(None, 2);
+    let fix = f[0].fix.clone().expect("Continue the drawing");
+    run(&mut mended, &fix.command, fix.params).expect("drawn from position 1");
+    assert!(found(&mended, true).is_empty(), "{:?}", found(&mended, true));
+    let f = found(&edited(Some(1), 2), true);
+    assert_eq!(
+        ew_checks::render(&f[0], "en-GB"),
+        format!("{name} is drawn in parts that do not each begin after the one before ({page})")
     );
     let f = found(&edited(Some(3), 1), true);
     assert_eq!(

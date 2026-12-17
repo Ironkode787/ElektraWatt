@@ -362,21 +362,24 @@ print them, after "≈" where marked; Show opens the device's Duty group (a unit
 **EW-FL-021** "Valve terminal not drawn whole" ("Ventieleiland niet heel getekend", `120021`, completeness, scope
 device) runs on every terminal drawn as its positions, on in every shipped scheme, a warning while drawing and an
 error at a release (`Finding::at_release`), one finding per terminal, its target the first box at fault, so that Show
-opens its page. Three forms:
+opens its page. Four forms:
 - a box that leaves its page's drawing area where it stands: "Positions 17–25 of -201K1 leave the drawing area of
   203: 8 fit there" ("Posities 17–25 van -201K1 vallen buiten het tekenvlak van 203: er passen er 8"); a terminal in
   one box names all its positions;
 - parts that do not begin at 1 and rise, or a box without a first position beside them: "-201K1 is drawn in parts
   that do not each begin after the one before (202, 205)" ("-201K1 is getekend in delen die niet elk na het vorige
   beginnen (202, 205)"), the pages of the boxes at fault;
+- one part alone that does not begin at 1 (a copy of a page that held a later part): "-221K1 is drawn in one part,
+  which begins at position 9 (221): a valve terminal's first part begins at position 1" ("-221K1 is getekend in één
+  deel, dat op positie 9 begint (221): het eerste deel van een ventieleiland begint op positie 1");
 - two parts on one page: "-201K1 has two parts on 202: each part stands on a fluid page of its own" ("-201K1 heeft
   twee delen op 202: elk deel staat op een eigen fluïdumpagina").
 
 Its quick fix (a QuickFix card) is **Continue the drawing** ("De tekening voortzetten"), one
 `valve_terminal.draw_parts` with its preview: the parts by their beginnings, a part holding no cell and a box without
-a first position left out, and the parts flowing on from the first that does not fit, onto new pages numbered as a
-card's further pages are. Where the section has no free number left it offers none, and the message ends "; the
-section has no free page number after 203" ("; de sectie heeft na 203 geen vrij paginanummer"). Hint: "A valve
+a first position left out, and the parts flowing on from the first that does not fit (from position 1 where the
+first part begins later), onto new pages numbered as a card's further pages are. Where the section has no free
+number left it offers none, and the message ends "; the section has no free page number after 203" ("; de sectie heeft na 203 geen vrij paginanummer"). Hint: "A valve
 terminal's parts each stand on a fluid page of their own; Start a part here on a position in its view sets where a
 part begins." Its station view's To do lists the finding with the fix as its button.
 

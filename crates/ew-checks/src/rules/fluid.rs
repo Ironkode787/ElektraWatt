@@ -701,7 +701,8 @@ pub const TERMINAL_NOT_WHOLE: RuleMeta = RuleMeta {
 
 /// EW-FL-021 (FR-FLU-047, doc 11 §3.2, *A terminal over several pages*, rule 13): a valve terminal drawn as its
 /// positions in parts that break rule 2 (in ID order not beginning at 1 and rising within its cells, or a box without
-/// a first position beside them: the pages of the boxes at fault; two parts on one page), else with a box that leaves
+/// a first position beside them: the pages of the boxes at fault; one part alone not beginning at 1: its position and
+/// page; two parts on one page), else with a box that leaves
 /// its page's drawing area where it stands, split or not (its positions, and how many fit there). One finding per
 /// terminal, its target the first box at fault, so that Show opens its page. Its quick fix, Continue the drawing, is
 /// one `valve_terminal.draw_parts` ([`continue_drawing`]); where the section has no free page number for the new pages
@@ -764,6 +765,12 @@ impl Rule for TerminalNotWhole {
             let mut pages = BTreeSet::new();
             let twice = parts.iter().find(|p| !pages.insert(p.page));
             match (order.first(), twice) {
+                // One part alone that does not begin at 1 (a copy of a page that held a later part): no parts in order.
+                (Some(first), _) if parts.len() == 1 => Some(
+                    finding(first, "first")
+                        .arg("first", first.first_position.unwrap_or_default().to_string())
+                        .arg("page", folio(first.page)),
+                ),
                 (Some(first), _) => {
                     let mut at: Vec<String> = order.iter().map(|p| folio(p.page)).collect();
                     at.dedup();
@@ -819,8 +826,9 @@ impl Rule for TerminalNotWhole {
 /// without a first position left out), the parts before the first one at fault keeping their beginnings and pages,
 /// and from it on the parts flowing on ([`ew_derive::PartFlow`]) over the pages of the parts from it, then onto new
 /// pages, numbered as a card's further pages are ([`ew_derive::free_folios_after`]). The first at fault is the first that does
-/// not fit where it stands or stands on a page an earlier part has. The page after which the section has no free
-/// number for the new pages where it has none.
+/// not fit where it stands or stands on a page an earlier part has, or the first part where it does not begin at 1,
+/// from which the parts then flow from 1. The page after which the section has no free number for the new pages where
+/// it has none.
 fn continue_drawing(q: &Q, d: Id<Device>) -> Result<serde_json::Value, Id<ew_schema::Page>> {
     let parts = ew_derive::drawn_parts(q, d);
     let Some(first) = parts.first() else {
@@ -836,7 +844,8 @@ fn continue_drawing(q: &Q, d: Id<Device>) -> Result<serde_json::Value, Id<ew_sch
         .position(|p| {
             let fits =
                 at(p).is_some_and(|place| flow.fit(q, Some(place), p.page, p.cells.start) >= p.cells.len());
-            !seen.insert(p.page) || !fits
+            // The first part begins at position 1: one that begins later is at fault, and the drawing flows from 1.
+            (p.rep == first.rep && p.cells.start != 0) || !seen.insert(p.page) || !fits
         })
         .unwrap_or(parts.len());
     let mut used: BTreeSet<Id<ew_schema::Page>> = parts[..fault].iter().map(|p| p.page).collect();
@@ -851,8 +860,9 @@ fn continue_drawing(q: &Q, d: Id<Device>) -> Result<serde_json::Value, Id<ew_sch
             .filter_map(at)
             .collect();
         let like = places.last().map_or(from.page, |(page, _)| *page);
+        let start = parts[..fault].last().map_or(0, |p| p.cells.end);
         drawn.extend(
-            flow.flow(q, from.cells.start, &places, like)
+            flow.flow(q, start, &places, like)
                 .into_iter()
                 .map(|(cell, place)| (cell, place.map(|(page, _)| page))),
         );

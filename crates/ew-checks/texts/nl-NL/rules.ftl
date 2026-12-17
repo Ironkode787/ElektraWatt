@@ -550,6 +550,7 @@ rule-ew-fl-021 = { $form ->
         [area_none] posities { $first }–{ $last } van { $terminal } vallen buiten het tekenvlak van { $page }: er past er geen{ $after }
         [area_one] positie { $first } van { $terminal } valt buiten het tekenvlak van { $page }{ $after }
         [page] { $terminal } heeft twee delen op { $page }: elk deel staat op een eigen fluïdumpagina{ $after }
+        [first] { $terminal } is getekend in één deel, dat op positie { $first } begint ({ $page }): het eerste deel van een ventieleiland begint op positie 1{ $after }
        *[order] { $terminal } is getekend in delen die niet elk na het vorige beginnen ({ $pages }){ $after }
     }
     .title = Ventieleiland niet heel getekend

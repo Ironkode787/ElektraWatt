@@ -548,6 +548,7 @@ rule-ew-fl-021 = { $form ->
         [area_none] positions { $first }–{ $last } of { $terminal } leave the drawing area of { $page }: none fits there{ $after }
         [area_one] position { $first } of { $terminal } leaves the drawing area of { $page }{ $after }
         [page] { $terminal } has two parts on { $page }: each part stands on a fluid page of its own{ $after }
+        [first] { $terminal } is drawn in one part, which begins at position { $first } ({ $page }): a valve terminal's first part begins at position 1{ $after }
        *[order] { $terminal } is drawn in parts that do not each begin after the one before ({ $pages }){ $after }
     }
     .title = Valve terminal not drawn whole
