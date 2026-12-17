@@ -517,9 +517,7 @@ fn an_estimate_of_a_removed_location_can_be_removed() {
         "structure.new",
         json!({"kind": "location", "designation": "GONE"}),
     );
-    let row = |from: &str, to: &str, length: &str| {
-        json!({"name": from, "values": {"To location": to, "Length mm": length}})
-    };
+    let row = |from: &str, to: &str, length: &str| json!({"name": from, "values": {"To location": to, "Length mm": length}});
     dispatch(
         &mut h,
         "fluid.settings",
