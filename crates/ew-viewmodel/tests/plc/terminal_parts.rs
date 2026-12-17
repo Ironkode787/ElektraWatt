@@ -239,6 +239,30 @@ fn the_station_view_changes_the_parts() {
     );
 }
 
+/// Rule 12 and the fault of a gap: Move part to page ▸ a new page after the page before, on the last part, which stands
+/// alone on its page, counts that page free, as it then holds nothing: the part goes on a new page of the same number,
+/// no gap stays, and the toast names the page.
+#[test]
+fn a_part_moved_to_a_new_page_takes_the_number_of_the_page_it_leaves() {
+    let tmp = Tmp::new("terminal-parts-new-page");
+    let mut s = hanging(&tmp);
+    let at = grid_point(&s, (10, 10));
+    click_at(&mut s, at);
+    let t = terminal_on_show(&s);
+    let pages = folios(&s);
+    let last = parts(&s, t).last().map(|p| p.start).expect("its last part");
+    done(
+        &mut s,
+        "fluid.parts",
+        json!({"terminal": t.to_string(), "op": "page", "first": last + 1}),
+    );
+    done(&mut s, "preview.apply", json!({}));
+    assert_eq!(folios(&s), pages, "the page left goes, the new one takes its number");
+    let toast = s.toast().map(|t| t.text.clone()).unwrap_or_default();
+    let on = pages.last().expect("the last part's page");
+    assert!(toast.trim_end_matches('.').ends_with(on.as_str()), "{toast}");
+}
+
 /// The open EW-FL-021 rows of the Messages pane: each its key and message.
 fn not_whole(s: &ShellModel) -> Vec<(String, String)> {
     let table = s

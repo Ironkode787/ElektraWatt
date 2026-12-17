@@ -322,7 +322,10 @@ valve is seated in the part that holds its position.
    3. each valve whose cell now stands on another page than its symbol moves into it there (`rep.move`), its tubes
       as rule 9 says, and every part is seated (rule 5);
    4. each page a part left that holds nothing at all after goes, as the pages of a card's Move to page go
-      (`rep.move_shares`), named in the preview; a page that holds anything else stays, with its title.
+      (`rep.move_shares`), named in the preview; a page that holds anything else stays, with its title. A new page
+      numbered as the next free number after the page before takes a lower number a page that went gave up, where
+      that is then the next free one: a part alone on 214 moved to a new page after 213 goes on a new 214, no gap
+      left.
 
    Its notices are the preview's lines: each part, "Positions 9–16 on 202" ("Posities 9–16 op 202"; a new page:
    "Positions 9–16 on a new page 202" / "Posities 9–16 op een nieuwe pagina 202"); each valve that moves, "Position 8:

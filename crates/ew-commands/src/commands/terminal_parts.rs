@@ -66,7 +66,8 @@ pub struct PartAt {
 /// it there (`rep.move` with `keep`: a tube whose other end stays behind is kept as a pair of interruption points, and
 /// a tube that runs through such a pair to an end on the page the valve goes to is drawn whole there again, the pair
 /// going); every part is seated (`seat_reps`); each page a part or a valve left that then holds nothing at all goes,
-/// as `rep.move_shares` lets one go.
+/// as `rep.move_shares` lets one go; a new page made as the first free number after the page before takes a lower
+/// number such a page gave up where that is now the first free one, so that no gap stays where the page left was.
 ///
 /// Refused: a device drawn as its positions on no fluid page; parts that do not begin at 1 and rise within the cells;
 /// a page that is no fluid page; two parts on one page; a part that would leave its page's drawing area or stand on
@@ -102,6 +103,13 @@ fn is_fluid_page(tx: &TxBuilder<'_>, page: Id<Page>) -> bool {
 /// The printed folio of page `page`.
 fn folio(tx: &TxBuilder<'_>, page: Id<Page>) -> String {
     words::folio(tx, page).unwrap_or_default()
+}
+
+/// The first folio number after page `before` that no page prints, in its section's range, as a card's further pages
+/// are numbered ([`ew_derive::free_folios_after`]); `None` where the range has none left.
+fn first_free_after(tx: &mut TxBuilder<'_>, before: Id<Page>) -> Result<Option<u32>, CmdError> {
+    let q = ew_derive::Q::new(tx.planning_model()?);
+    Ok(ew_derive::free_folios_after(&q, before, 1).and_then(|f| f.first().copied()))
 }
 
 impl Command for DrawParts {
@@ -177,29 +185,26 @@ impl Command for DrawParts {
         let mut part_notices: Vec<Text> = Vec::new();
         let mut pages: Vec<Id<Page>> = Vec::new();
         let mut made: Vec<bool> = Vec::new();
+        // Whether a page made took the first free number after the page before: such a page takes a lower one a page
+        // this step empties gives up (below).
+        let mut next: Vec<bool> = Vec::new();
         for part in &self.parts {
             if let Some(page) = part.page {
                 pages.push(page);
                 made.push(false);
+                next.push(false);
                 continue;
             }
             let before = pages.last().copied().unwrap_or(first_box.page);
-            let number = match part.number {
-                Some(number) => number,
-                None => {
-                    let q = ew_derive::Q::new(tx.planning_model()?);
-                    match ew_derive::free_folios_after(&q, before, 1).and_then(|f| f.first().copied()) {
-                        Some(number) => number,
-                        None => {
-                            return tx.reject(text!("refusal-parts-no-folio", folio(tx, before), name));
-                        }
-                    }
-                }
+            let free = first_free_after(tx, before)?;
+            let Some(number) = part.number.or(free) else {
+                return tx.reject(text!("refusal-parts-no-folio", folio(tx, before), name));
             };
             let (out, page) = super::device::page_after(tx, before, Some(number), &part.title, None)?;
             part_notices.extend(out.notices);
             pages.push(page);
             made.push(true);
+            next.push(free == Some(number));
         }
 
         // The boxes in ID order take the beginnings in order: where a box moves to another page, and every box made
@@ -253,14 +258,6 @@ impl Command for DrawParts {
             crate::geometry::require_rep_on_grid(tx, page, &next, "/parts")?;
             tx.insert(next)?;
         }
-        for (k, range) in ranges.iter().enumerate() {
-            let (what, page) = (ew_derive::part_positions(range), folio(tx, pages[k]));
-            part_notices.push(if made[k] {
-                text!("notice-parts-part-new", what, page)
-            } else {
-                text!("notice-parts-part", what, page)
-            });
-        }
 
         // Each valve, and the supply, whose cell now stands on another page moves into it there, in cell order.
         let home = |i: Option<usize>| -> Id<Page> {
@@ -268,6 +265,7 @@ impl Command for DrawParts {
             pages[ranges.iter().rposition(|r| r.start <= i).unwrap_or(0)]
         };
         seated.sort_by_key(|(r, i)| (i.map_or(0, |i| i + 1), *r));
+        let mut valves_moved: Vec<(usize, Id<Device>, Id<Page>)> = Vec::new();
         let mut valve_notices: Vec<Text> = Vec::new();
         let mut tube_notices: Vec<Text> = Vec::new();
         for (rep, cell) in seated {
@@ -307,12 +305,7 @@ impl Command for DrawParts {
             valve_notices.extend(moved.notices.into_iter().filter(|x| x.key() != PAIR));
             left.insert(r.page);
             if let (Some(i), Some(d)) = (cell, device) {
-                valve_notices.push(text!(
-                    "notice-parts-valve-moves",
-                    cells[i].1.to_string(),
-                    words::device(tx, d),
-                    folio(tx, to)
-                ));
+                valves_moved.push((i, d, to));
             }
         }
         seat_reps(tx, t)?;
@@ -323,8 +316,15 @@ impl Command for DrawParts {
             .into_iter()
             .filter(|p| !pages.contains(p) && super::card_move::holds_nothing(tx, *p))
             .collect();
+        let mut freed: BTreeSet<u32> = BTreeSet::new();
         for page in &empty {
-            page_notices.push(text!("notice-move-shares-page-goes", folio(tx, *page)));
+            let printed = folio(tx, *page);
+            if let Some(p) = tx.get::<Page>(*page)
+                && printed == p.folio.number.to_string()
+            {
+                freed.insert(p.folio.number);
+            }
+            page_notices.push(text!("notice-move-shares-page-goes", printed));
         }
         if !empty.is_empty() {
             DeletePages {
@@ -332,6 +332,39 @@ impl Command for DrawParts {
                 delete_devices: false,
             }
             .run(tx)?;
+        }
+        // A page made as the first free number after the page before takes a number a page that went gave up where it is
+        // now the first free one after it: a part moved to a new page after 213 from 214, which it stood on alone, goes
+        // on a new 214, not on 215 beside a gap.
+        for k in 0..pages.len() {
+            if !next[k] {
+                continue;
+            }
+            let before = if k == 0 { first_box.page } else { pages[k - 1] };
+            let Some(free) = first_free_after(tx, before)?.filter(|n| freed.contains(n)) else {
+                continue;
+            };
+            let mut page = (*tx.require::<Page>(pages[k])?).clone();
+            if free < page.folio.number {
+                page.folio.number = free;
+                tx.put(page);
+            }
+        }
+        for (k, range) in ranges.iter().enumerate() {
+            let (what, page) = (ew_derive::part_positions(range), folio(tx, pages[k]));
+            part_notices.push(if made[k] {
+                text!("notice-parts-part-new", what, page)
+            } else {
+                text!("notice-parts-part", what, page)
+            });
+        }
+        for (i, d, to) in valves_moved {
+            valve_notices.push(text!(
+                "notice-parts-valve-moves",
+                cells[i].1.to_string(),
+                words::device(tx, d),
+                folio(tx, to)
+            ));
         }
         if let Some((page, fit, held)) = unfit_box(tx, t)? {
             return tx.reject(no_room(&held, name, folio(tx, page), fit));

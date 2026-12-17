@@ -480,12 +480,12 @@ impl Whole {
                 .or_else(|| self.libraries_update_toast(&card))
                 .or_else(|| self.structure_toast(&card))
                 .or_else(|| self.positions_toast(&card))
-                .or_else(|| self.parts_toast(&card))
                 .or_else(|| {
                     let (device, on) = self.shares_moved_to(&card)?;
                     Some(self.card_drawn_on(device, &on))
                 })
                 .or_else(|| renumber_toast(&card));
+            let parts_of = Self::parts_card_terminal(&card);
             let moved_to = self.moved_to(&card);
             // The node made for the card is the step below: one undo takes both back, named as the move.
             let fold = matches!(card.origin, CardOrigin::Bulk { made: Some((_, at)), .. } if at == rev);
@@ -519,6 +519,7 @@ impl Whole {
                     let _ = self.dispatch("page.goto", &json!({ "folio": folio }));
                 }
             }
+            let toast = toast.or_else(|| parts_of.map(|t| self.parts_toast(t)));
             if out == Outcome::Done
                 && let Some(mut text) = toast
             {

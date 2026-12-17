@@ -62,23 +62,26 @@ impl Whole {
         Some(Ok(cmd))
     }
 
-    /// What Apply of a card of `valve_terminal.draw_parts` did, as its toast (rule 7): the card's, "-201K1 is drawn on
-    /// 201–204."; `None` for another card.
-    pub(in crate::shell) fn parts_toast(&self, card: &crate::properties::Card) -> Option<String> {
+    /// The terminal a card of `valve_terminal.draw_parts` draws; `None` for another card.
+    pub(in crate::shell) fn parts_card_terminal(card: &crate::properties::Card) -> Option<Uuid> {
         let Ok(Some(cmd)) = card.edit.command.parse::<DrawParts>() else {
             return None;
         };
+        Some(cmd.terminal.as_uuid())
+    }
+
+    /// What Apply of a card of `valve_terminal.draw_parts` on `terminal` did, as its toast (rule 7), read once applied,
+    /// as the step may number a new page lower than the card did: "-201K1 is drawn on 201–204.".
+    pub(in crate::shell) fn parts_toast(&self, terminal: Uuid) -> String {
         let rows = self.page_rows();
-        let on: Vec<String> = (cmd.parts.iter())
-            .filter_map(|p| match p.page {
-                Some(page) => rows
-                    .iter()
-                    .find(|r| r.id == page.as_uuid())
-                    .map(|r| r.folio.clone()),
-                None => p.number.map(|n| n.to_string()),
-            })
+        let parts = (self.project_session())
+            .and_then(|s| s.rack_view(terminal))
+            .map(|v| v.parts)
+            .unwrap_or_default();
+        let on: Vec<String> = (parts.iter())
+            .filter_map(|p| rows.iter().find(|r| r.id == p.page).map(|r| r.folio.clone()))
             .collect();
-        Some(self.card_drawn_on(cmd.terminal.as_uuid(), &on))
+        self.card_drawn_on(terminal, &on)
     }
 
     /// One entry of rule 12 on valve terminal `terminal`: `fluid.parts` doing `change`, labelled `label`, greyed with
