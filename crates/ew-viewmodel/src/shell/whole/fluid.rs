@@ -56,6 +56,10 @@ impl Whole {
     pub(crate) fn drive_selected(&self) -> Vec<fluid::DriveAt> {
         self.lens::<fluid::State>().drive_selected()
     }
+    /// fluid's `drive_view_back`.
+    pub(in crate::shell) fn drive_view_back(&mut self) {
+        self.lens_mut::<fluid::State>().drive_view_back()
+    }
     /// fluid's `drive_in_view`.
     pub(crate) fn drive_in_view(&mut self, group: usize) {
         self.lens_mut::<fluid::State>().drive_in_view(group)

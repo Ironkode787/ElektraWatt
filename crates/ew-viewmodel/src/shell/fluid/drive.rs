@@ -297,7 +297,42 @@ impl Area<State> {
             ghost: None,
             details: Vec::new(),
         };
+        // The view the person had, back when the card closes; a card opened over it keeps the first.
+        if !self.drive_open() {
+            let g = self.area.as_ref().map_or(0, |a| a.focused);
+            self.state_mut().drive_back = self
+                .canvas_of(g)
+                .map(|c| (g, c.page().tables.page, c.viewport(), c.pane()));
+        }
         self.show_drive(card, true)
+    }
+
+    /// Whether the Drive card is open.
+    fn drive_open(&self) -> bool {
+        matches!(
+            self.property_grid.card().map(|c| &c.origin),
+            Some(CardOrigin::Fluid(FluidCardOrigin::Drive(_)))
+        )
+    }
+
+    /// The page view the person had before the Drive card moved it, back once the card has closed (Cancel, the Apply
+    /// that ends it, its tab closed), on the same page: its zoom, and its top left where it was, so that the room the
+    /// card's tab gives back opens below it.
+    pub(in crate::shell) fn drive_view_back(&mut self) {
+        let Some((g, page, was, pane)) = self.state_mut().drive_back.take() else {
+            return;
+        };
+        let Some(c) = self.canvas_mut(g).filter(|c| c.page().tables.page == page) else {
+            return;
+        };
+        let k = c.points_per_nm() / c.zoom() * was.zoom;
+        let now = c.pane();
+        let half = |d: f64| (d / 2.0 / k).round() as i64;
+        let centre = (
+            was.centre.0 + half(now.0 - pane.0),
+            was.centre.1 + half(now.1 - pane.1),
+        );
+        c.set_viewport(&crate::canvas::Viewport { centre, ..was });
     }
 
     /// Where `fluid.drive` opens the card: its `valve` (on a terminal, its position), its `terminal`'s `position`, the
@@ -544,6 +579,7 @@ impl Area<State> {
             self.notify(said, true);
         }
         let Some(at) = to else {
+            self.drive_view_back();
             return Outcome::Done;
         };
         match drive.queue.iter().position(|q| *q == at) {
@@ -731,8 +767,12 @@ impl Area<State> {
 
     /// Brings what the Drive card shows on canvas `group` into its view ([`Self::drive_view`], rule 15), clear of the
     /// HUD that floats over the pane's foot: a rectangle that reaches into the pane's lowest tenth (the margin the grid
-    /// cursor keeps, [`crate::canvas::AUTO_PAN_INSET`]) is centred. When the card opens, and when its pane changes.
+    /// cursor keeps, [`crate::canvas::AUTO_PAN_INSET`]) is centred. When the card opens, and when its pane changes;
+    /// once the card has closed without Cancel or Apply (its tab closed), the view it moved comes back.
     pub(crate) fn drive_in_view(&mut self, group: usize) {
+        if !self.drive_open() {
+            return self.drive_view_back();
+        }
         let Some((lo, hi)) = self.drive_view(group) else {
             return;
         };

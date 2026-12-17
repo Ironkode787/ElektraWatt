@@ -988,12 +988,15 @@ impl Area<State> {
         self.run_edit(rebuilt, true)
     }
 
-    /// `preview.cancel` (the card's Cancel, Escape): the preview is dropped, and a node made for it (Move layout's New
-    /// location) taken back while nothing came after it.
+    /// `preview.cancel` (the card's Cancel, Escape): the preview is dropped, a node made for it (Move layout's New
+    /// location) taken back while nothing came after it, and the view the Drive card moved given back.
     pub(crate) fn act_preview_cancel(&mut self) -> Outcome {
         let Some(card) = self.property_grid.card.take() else {
             return Outcome::refused(key!("reason-no-card"));
         };
+        if matches!(card.origin, CardOrigin::Fluid(_)) {
+            self.drive_view_back();
+        }
         if let CardOrigin::Bulk {
             made: Some((_, at)), ..
         } = card.origin

@@ -21,4 +21,7 @@ pub(crate) struct State {
     /// The Drive card's last column (doc 11 §7.1 rule 15): its actuator, speed part and sensor part stand first in the
     /// next card's lists, and its valve first for the next empty position of its terminal.
     pub(super) drive: Option<ew_api::commands::DriveValve>,
+    /// The page view the Drive card moved (rule 15): its canvas group, its page, its view and the pane it had, back
+    /// when the card closes.
+    pub(super) drive_back: Option<(usize, Uuid, crate::canvas::Viewport, (f64, f64))>,
 }

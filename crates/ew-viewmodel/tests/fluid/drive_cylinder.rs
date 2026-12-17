@@ -303,6 +303,29 @@ fn a_refused_valve_is_brought_clear_of_the_hud() {
     assert_eq!(in_view(&s), (true, true), "the valve clear of the HUD");
 }
 
+/// Rule 15: the page view the card moves to its column comes back as the person had it when the card closes, with
+/// Cancel and with the Apply that ends it.
+#[test]
+fn the_view_the_card_moved_comes_back_when_it_closes() {
+    let tmp = Tmp::new("drive-view-back");
+    let mut s = tmp.sample_in(Mode::Headless, true, PAGE);
+    let q3 = select(&mut s, SPARE);
+    // A view zoomed in on the page's top left, away from the terminal.
+    for _ in 0..3 {
+        done(&mut s, "view.zoom_in", json!({}));
+    }
+    done(&mut s, "view.pan", json!({ "dx": 2000.0, "dy": 2000.0 }));
+    let view = |s: &ShellModel| s.canvas_of(0).expect("a page view").view_nm();
+    let before = view(&s);
+    for close in ["preview.cancel", "preview.apply"] {
+        done(&mut s, "fluid.drive", json!({ "valve": q3 }));
+        assert_ne!(view(&s), before, "the card shows its column");
+        done(&mut s, close, json!({}));
+        assert!(s.property_grid().card().is_none(), "{close} closes the card");
+        assert_eq!(view(&s), before, "{close}");
+    }
+}
+
 /// Rule 17: two valves selected are driven one column after another, top to bottom then left to right, the Position
 /// list holding them alone; Apply places each column as its own undo step and goes on to the next with the Function
 /// counted on, then closes.
