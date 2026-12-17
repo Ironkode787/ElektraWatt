@@ -9114,19 +9114,35 @@ msgstr ""
 
 #: src/how-to/fluid-workspace.md:123
 msgid ""
-"<a id=\"the-positions-of-a-valve-terminal\"></a>The terminal's rack "
-"(**Rack…**, a tab beside the page tabs) shows its positions as places like "
-"slots: select one and double-click a valve in the catalogue; its right-click "
-"menu offers **Replace valve**, **Empty the position** and **Blanking "
-"plate**. **Generate overview…** on the terminal's menu makes the overview "
-"pages of its modules and valves, previewed."
+"<a id=\"the-positions-of-a-valve-terminal\"></a>The terminal's view "
+"(**Positions…**, a tab beside the page tabs) shows its positions as places "
+"like slots and as a table: select one and double-click a valve in the "
+"catalogue, or press F2 and type its part number into the **Part** cell; its "
+"right-click menu offers **Replace valve**, **Empty the position** and "
+"**Blanking plate**, and its **State** cell sets Used, Spare, Reserved or Not "
+"fitted. Shift+click or drag across rows to mark a range: the view's bar then "
+"offers **Fill**, **Blanking plate**, **Empty** and **State** for all of "
+"them, Ctrl+D fills the first row down and Ctrl+V pastes a list of part "
+"numbers, one a line, from the cursor's position; each shows its preview "
+"first, and a line it cannot place is left out with its reason. **Generate "
+"overview…** on the terminal's menu makes the overview pages of its modules "
+"and valves, previewed."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:128
+#: src/how-to/fluid-workspace.md:131
+msgid ""
+"A terminal whose part is made in a range of sizes (EW-GEN-VTM-2: 4 to 24 "
+"positions) asks its count while it hangs on the pointer: type the count into "
+"**Positions** on the tool options card. Later, type a new count into "
+"**Positions** in its view's header, beside its **Order code 1** and **Order "
+"code 2**."
+msgstr ""
+
+#: src/how-to/fluid-workspace.md:135
 msgid "Tubes and the tube list"
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:130
+#: src/how-to/fluid-workspace.md:137
 msgid ""
 "Choose **Fluid settings** on the Fluid tab. **Default tube** is the tube "
 "part every tube without one of its own takes, with its size and material; "
@@ -9136,14 +9152,14 @@ msgid ""
 "until one is typed on it."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:134
+#: src/how-to/fluid-workspace.md:141
 msgid ""
 "Choose **Tube table** on the Fluid tab: one row per tube, with the columns "
 "the [Tube table](../reference/window/panels.md#tube-table) opens with. A "
 "length from **Estimated lengths** reads \"≈ 3 m\" in grey."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:137
+#: src/how-to/fluid-workspace.md:144
 msgid ""
 "Type a length into **Length** (in mm, or with its unit: `2 m`, `35 cm`), and "
 "**Source** says it is typed; type a tube part into **Tube part** the same "
@@ -9152,7 +9168,7 @@ msgid ""
 "then **None**."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:140
+#: src/how-to/fluid-workspace.md:147
 msgid ""
 "**Propose fittings…** in the table's tool line puts a fitting on every open "
 "end of the marked tubes, or of every tube when none is marked. Its preview "
@@ -9160,13 +9176,13 @@ msgid ""
 "**Apply** sets them all in one step."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:143
+#: src/how-to/fluid-workspace.md:150
 msgid ""
 "To print the tube list, choose **Output ▸ Report block…** and the report "
 "**Tube list**."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:145
+#: src/how-to/fluid-workspace.md:152
 msgid ""
 "The panels are described in the [panel "
 "reference](../reference/window/panels.md): Fluid, Tube table and Medium "
