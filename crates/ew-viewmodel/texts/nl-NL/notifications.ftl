@@ -342,6 +342,7 @@ banner-paste-refused = Niet geplakt: { $p0 }
 notices-title = Kennisgevingen van derden
 notices-generated-missing = De kennisgevingen van de Rust-crates worden voor elke release gegenereerd (THIRD-PARTY-NOTICES.txt naast de applicatie); deze build heeft er geen.
 toast-valve-added = { $p0 } toegevoegd op positie { $p1 } van { $p2 }; klik waar het symbool komt.
+toast-valve-seated = { $p0 } toegevoegd op positie { $p1 } van { $p2 }, in zijn cel.
 toast-seat-valve = { $p0 } is nu het ventiel op positie { $p1 } van { $p2 }.
 toast-seat-plate = { $p0 } is nu een voedingsplaat van { $p1 }.
 toast-seat-full = Het ventieleiland heeft geen vrije ventielpositie: { $p0 } blijft een los ventiel.

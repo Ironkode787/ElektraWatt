@@ -73,7 +73,8 @@ impl Area<State> {
     /// `fluid.valve_add {module, position}` (doc 11 §7): a valve terminal's Add valve at position
     /// n: one `valve.set_occupancy` with the part of its other valves, else the libraries' valve for its positions
     /// (embedded with it), then the new valve's symbol on the pointer when the page shown takes it, so that a click
-    /// places it; a toast names the valve and its position.
+    /// places it; a toast names the valve and its position, and asks for the click only where the valve is not drawn in
+    /// its cell.
     pub(crate) fn act_fluid_valve_add(&mut self, p: &Map<String, Value>) -> Outcome {
         let module = or_return!(self.record_param(p, "module"));
         let Some(position) = p.get("position").and_then(Value::as_u64) else {
@@ -102,13 +103,15 @@ impl Area<State> {
         let valve = session.valve_at(module, position);
         let tag = valve.and_then(|v| session.device_tag(v)).unwrap_or_default();
         let module_tag = session.device_tag(module).unwrap_or_default();
-        // On a terminal drawn as its positions the valve stands in its cell already.
+        // On a terminal drawn as its positions the valve stands in its cell already: nothing goes on the pointer.
         let seated = session.drawn_as_positions(module);
+        let said = if seated {
+            key!("toast-valve-seated")
+        } else {
+            key!("toast-valve-added")
+        };
         self.notify(
-            strings::format(
-                key!("toast-valve-added"),
-                &[&tag, &position.to_string(), &module_tag],
-            ),
+            strings::format(said, &[&tag, &position.to_string(), &module_tag]),
             true,
         );
         if let Some(valve) = valve.filter(|_| self.canvas().is_some() && !seated) {

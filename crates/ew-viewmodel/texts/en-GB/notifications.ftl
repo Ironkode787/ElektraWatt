@@ -389,6 +389,7 @@ banner-paste-refused = Not pasted: { $p0 }
 notices-title = Third-party notices
 notices-generated-missing = The notices of the Rust crates are generated for every release (THIRD-PARTY-NOTICES.txt next to the application); this build has none.
 toast-valve-added = Added { $p0 } at position { $p1 } of { $p2 }; click where its symbol goes.
+toast-valve-seated = Added { $p0 } at position { $p1 } of { $p2 }, in its cell.
 toast-seat-valve = { $p0 } is the valve at position { $p1 } of { $p2 } now.
 toast-seat-plate = { $p0 } is a supply plate of { $p1 } now.
 toast-seat-full = The valve terminal has no free valve position: { $p0 } stays a valve of its own.

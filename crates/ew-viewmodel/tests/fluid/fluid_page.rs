@@ -55,6 +55,12 @@ fn a_cells_fill_and_the_terminals_add_valve_name_a_valve_alike() {
         "fluid.valve_add",
         json!({ "module": cell.module.to_string(), "position": 2 }),
     );
+    // The valve stands in its cell: nothing waits for a click.
+    let said = crate::common::toast(&s);
+    assert!(
+        said.ends_with(", in its cell.") && s.tool_ghost().is_none(),
+        "{said}"
+    );
     done(&mut s, "select.set", json!({ "ids": [rep.to_string()] }));
     let tag = crate::common::state(&s)["properties"]["title"]
         .as_str()
