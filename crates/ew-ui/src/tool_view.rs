@@ -242,27 +242,19 @@ pub(crate) fn tube_fields(
         |ui| {
             // The first tube of a project with no default: what the list asks, over its rows.
             if card.first {
-                ui.add(
-                    egui::Label::new(crate::components::small_secondary(
-                        &t,
-                        strings::text(key!("tube-card-first")),
-                    ))
-                    .wrap(),
-                );
+                ui.label(crate::components::small_secondary(
+                    &t,
+                    strings::text(key!("tube-card-first")),
+                ));
                 ui.separator();
             }
-            // A row: the tube's words, the library it comes from at the right of the list.
+            // A row: the tube's words, and in a column of its own the library it comes from, so that the list is as
+            // wide as its widest row.
             let mut pick = |ui: &mut Ui, chosen: bool, words: &str, value: &str, library: &str| {
-                let row = ui.horizontal(|ui| {
-                    let row = crate::components::choice_row(ui, chosen, words);
-                    if !library.is_empty() {
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            ui.label(crate::components::small_secondary(&t, library));
-                        });
-                    }
-                    row
-                });
-                if row.inner.clicked() {
+                let row = crate::components::choice_row(ui, chosen, words);
+                ui.label(crate::components::small_secondary(&t, library));
+                ui.end_row();
+                if row.clicked() {
                     picked = true;
                     let mut params = serde_json::json!({ "tube": value });
                     if card.first && tick && value != "default" {
@@ -271,21 +263,24 @@ pub(crate) fn tube_fields(
                     events.push(fluid_line(params));
                 }
             };
-            if let Some(default) = &card.default {
-                pick(ui, card.chosen == "default", default, "default", "");
-            }
-            for (heading, entries) in [
-                (key!("tube-card-held"), &card.held),
-                (key!("tube-card-libraries"), &card.libraries),
-            ] {
-                if entries.is_empty() {
-                    continue;
+            egui::Grid::new("tube-card-rows").num_columns(2).show(ui, |ui| {
+                if let Some(default) = &card.default {
+                    pick(ui, card.chosen == "default", default, "default", "");
                 }
-                ui.label(crate::components::group_label(&t, strings::text(heading)));
-                for e in entries {
-                    pick(ui, card.chosen == e.number, &e.words, &e.number, &e.library);
+                for (heading, entries) in [
+                    (key!("tube-card-held"), &card.held),
+                    (key!("tube-card-libraries"), &card.libraries),
+                ] {
+                    if entries.is_empty() {
+                        continue;
+                    }
+                    ui.label(crate::components::group_label(&t, strings::text(heading)));
+                    ui.end_row();
+                    for e in entries {
+                        pick(ui, card.chosen == e.number, &e.words, &e.number, &e.library);
+                    }
                 }
-            }
+            });
             ui.separator();
             let new = crate::components::button_with_icon(
                 ui,
