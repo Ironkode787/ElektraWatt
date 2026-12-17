@@ -170,6 +170,17 @@ fn a_column_of_ones_own_parts_drives_a_spare_valve_in_one_step() {
     assert!(valve.function_text.is_empty(), "{:?}", valve.function_text);
     let made = q.devices().get(cylinder).expect("the cylinder").clone();
     assert_eq!(ew_derive::text_in(&made.function_text, None), "Clamp 1");
+    // The valve's output prints the function text of the cylinder its tubes reach (doc 10 §3.4): the valve has none.
+    let k1 = device(&s, "-201K1");
+    let texts = q.get::<ew_derive::ChannelTexts>(k1);
+    let printed: Vec<String> = q
+        .get::<ew_derive::ChannelTargets>(k1)
+        .iter()
+        .filter(|t| t.device == Some(q3))
+        .filter_map(|t| texts.iter().find(|(c, _)| *c == t.channel))
+        .filter_map(|(_, t)| t.function_text.as_ref().map(|f| ew_derive::text_in(f, None).to_owned()))
+        .collect();
+    assert_eq!(printed, ["Clamp 1"]);
     let duty = made.duty.clone().expect("a duty");
     assert_eq!(
         (duty.cycles.map(|d| d.to_string()), duty.load.map(|d| d.to_string())),
@@ -187,6 +198,8 @@ fn a_column_of_ones_own_parts_drives_a_spare_valve_in_one_step() {
         Some(format!("Added {tag}, driven by -201K1-Q3, with 2 flow controls, 2 sensors and 4 tubes.").as_str()),
         "{notices:?}"
     );
+    // The command makes the `drives` link itself: N-FL-4 does not say again what "driven by" says.
+    assert!(!notices.iter().any(|n| n.contains(" now drives ")), "{notices:?}");
     // One Undo removes the column and gives the valve back as it was.
     s.undo(&ew_api::Origin::Gui).unwrap();
     let q = s.query();

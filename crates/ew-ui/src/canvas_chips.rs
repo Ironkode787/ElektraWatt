@@ -327,6 +327,11 @@ pub fn plan(ui: &Ui, input: &ChipInput<'_>, canvas: &CanvasModel, shell: &ShellM
             screen(canvas.page().snapper.page_to_sheet(at)),
         );
     }
+    // The Drive card's column: the actuator's tag and function, or "Choose the actuator" on its frame (doc 11 §7.1
+    // rule 15). Its point is in sheet nm already.
+    if let Some((at, words)) = shell.drive_marks(input.group).chip {
+        placer.put(ChipKind::Label, words, point(screen(at)));
+    }
     // A note stands beside its point, clear of the chips placed before it: Route's door note, and a selected wire's
     // chip and its door label.
     for (at, words) in marks

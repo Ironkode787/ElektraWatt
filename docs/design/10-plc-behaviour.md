@@ -233,8 +233,10 @@ reports a tag outside it. Sorting by the parts and tokens over them are not buil
 
 **Function texts** are never typed at the channel. The function-text column of the PLC overview and the I/O list
 prints the target's function text, else the tracked process tag of the device the target drives
-(`DeviceLink{Drives}`, [11](11-fluid-power.md) §3.1, §3.3). Used valves carry no function text of their own, so
--201U3-Q1 prints TA05-V-15 from -203Q1; "Spare" stays a manual function text of the spare valves. Reports keep
+(`DeviceLink{Drives}`, else the device its working lines reach, [11](11-fluid-power.md) §3.1, §3.3), else that
+device's function text. Used valves carry no function text of their own, so -201U3-Q1 prints TA05-V-15 from -203Q1,
+and a valve whose cylinder has no process tag prints the cylinder's text ("Clamp 1", as Drive a cylinder writes it);
+"Spare" stays a manual function text of the spare valves. Reports keep
 function text and process tag as separate columns. Editing -203Q1's process tag, or a valve's manual function
 text on folio 203, changes folio 908, the I/O list and the AML comment in the same commit (FR-PLC-022).
 

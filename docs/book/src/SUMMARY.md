@@ -199,6 +199,7 @@
     - [`user_prop.remove`](reference/commands/user_prop.remove.md)
     - [`user_prop.rename`](reference/commands/user_prop.rename.md)
     - [`valve.add`](reference/commands/valve.add.md)
+    - [`valve.drive`](reference/commands/valve.drive.md)
     - [`valve.set_occupancy`](reference/commands/valve.set_occupancy.md)
     - [`valve.set_positions`](reference/commands/valve.set_positions.md)
     - [`valve_terminal.draw_parts`](reference/commands/valve_terminal.draw_parts.md)

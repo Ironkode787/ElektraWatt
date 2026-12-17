@@ -178,6 +178,7 @@ command-terminal-swap_sides = Klemzijden wisselen
 command-valve-add = Ventiel toevoegen
 command-sensor-add = Sensoren toevoegen
 command-sensor-connect = Sensoren aansluiten
+command-valve-drive = Cilinder aansturen
 command-valve-set_occupancy = Ventielpositie instellen
 command-valve-set_positions = Posities van een ventieleiland instellen
 command-valve_terminal-set_count = Het aantal posities van een ventieleiland wijzigen

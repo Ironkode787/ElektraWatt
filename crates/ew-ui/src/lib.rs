@@ -32,6 +32,8 @@ mod command_bar;
 // The small components (buttons, badges, chips, empty states, cards) and the dialog frame.
 mod components;
 mod dialog;
+// The Drive card's fields and keys in the Preview tab.
+mod drive_card;
 pub use dialog::FooterPlatform;
 pub mod dock;
 pub mod find;

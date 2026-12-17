@@ -282,6 +282,10 @@ impl App {
         // does not fire.
         let form_key = matches!(self.shell.dialog(), Some(ew_viewmodel::shell::Dialog::Form(_)))
             && ctx.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::Enter));
+        // The Drive card's Ctrl+Enter (Next position) and Enter (Apply) go before the keymap too (doc 11 §7.1 rule 15).
+        if self.shell.dialog().is_none() {
+            crate::drive_card::keys(ctx, &self.shell, events);
+        }
         self.route_keys(ctx, events);
         // While the picker is open it owns the keyboard. The panes paint before it and
         // a focused one (the navigator's type-ahead, a Properties row, the canvas) would take the frame's keys and

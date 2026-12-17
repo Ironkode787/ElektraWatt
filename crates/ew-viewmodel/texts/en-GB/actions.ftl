@@ -126,6 +126,7 @@ command-terminal-swap_sides = Swap terminal sides
 command-valve-add = Add valve
 command-sensor-add = Add sensors
 command-sensor-connect = Connect sensors
+command-valve-drive = Drive a cylinder
 command-valve-set_occupancy = Set valve position
 command-valve-set_positions = Set positions of a valve terminal
 command-valve_terminal-set_count = Change the count of positions of a valve terminal

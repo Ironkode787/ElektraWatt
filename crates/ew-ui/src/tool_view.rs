@@ -107,6 +107,26 @@ pub fn marks_of(
             }),
     );
     out.extend(cabinet_marks(shell, group, hovered));
+    // The Drive card's column in the ghost token, its frame dashed without an actuator, its part outside the drawing
+    // area hatched (doc 11 §7.1 rule 15); what it would cross is the conflict overlay's.
+    let drive = shell.drive_marks(group);
+    let lines = drive.lines.into_iter().map(|points| (points, Dash::Solid));
+    out.extend(
+        lines
+            .chain((!drive.frame.is_empty()).then_some((drive.frame, Dash::Dashed)))
+            .map(|(points, dash)| ToolMark::Polyline {
+                points,
+                dash,
+                token: ToolToken::Ghost,
+            }),
+    );
+    out.extend(drive.outside.into_iter().map(|(a, b)| ToolMark::Hatch {
+        r: ew_units::Rect::from_points(
+            ew_units::Pt2::new(ew_units::Nm(a.0), ew_units::Nm(a.1)),
+            ew_units::Pt2::new(ew_units::Nm(b.0), ew_units::Nm(b.1)),
+        ),
+        token: ToolToken::Stale,
+    }));
     // A selected duct's fullest piece, hatched (doc 12-3d §12.5).
     if let Some(c) = shell.canvas_of(group) {
         let snapper = &c.page().snapper;

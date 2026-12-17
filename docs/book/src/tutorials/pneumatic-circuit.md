@@ -93,7 +93,7 @@ on the fluid page: it belongs to the valve and stands on an electrical page, whe
 20. Click -2X2. In Properties, open the **Medium** row and choose **Compressed air**.
     The air reaches the terminal's supply gallery, and through it port 1 of every valve on the terminal.
 21. Choose **Draw ▸ Place ▸ Device from part…**, choose **Cylinder double-acting, bore 32 mm, stroke 100 mm**
-    (EW-GEN-CYL-1) and click above the terminal, to the right of -2Q2. Choose **Draw ▸ Select**.
+    (EW-GEN-CYL-1) and click high above -2Q2. Choose **Draw ▸ Select**.
     The cylinder -2M2 is on the page.
 22. Choose **Draw ▸ Wire** (`W`) and draw two tubes: 4 of -2Q2 to A of -2M2, and 2 of -2Q2 to B of -2M2.
     Choose **Draw ▸ Select**.
@@ -102,13 +102,17 @@ on the fluid page: it belongs to the valve and stands on an electrical page, whe
 
     ![The fluid page: the circuit to the cylinder, and the valve terminal with two valves, its supply and a cylinder](images/pneumatic-circuit.png)
 
-23. Choose **Fluid settings** on the Fluid tab (**Fluid ▸ Fluid settings…**). Choose the **Default tube**
+23. Right-click the cell 2 (-2Q3). Under **Position 2: -2Q3** choose **Drive a cylinder…**. The card opens under the
+    page with the cylinder chosen and its ghost above the cell; under **Speed** choose **Flow controls** and press
+    `Enter`.
+    The cylinder -2M3, two one-way flow controls and four tubes stand above -2Q3, and the toast names them.
+24. Choose **Fluid settings** on the Fluid tab (**Fluid ▸ Fluid settings…**). Choose the **Default tube**
     **6/4 mm PU · EW-GEN-TUB-6** and confirm.
     The toast says "The default tube is 6/4 mm PU now: every tube without one of its own takes it."
-24. Choose **Tube table** on the Fluid tab (**Fluid ▸ Lists ▸ Tube table**).
+25. Choose **Tube table** on the Fluid tab (**Fluid ▸ Lists ▸ Tube table**).
     The tube list opens under the page, one row per tube with its two ends, its medium (Compressed air), its tube
     part EW-GEN-TUB-6 and its size, 6×4. The length stays empty until you type it.
-25. Choose **File ▸ Save** (`Ctrl+S`).
+26. Choose **File ▸ Save** (`Ctrl+S`).
     The title bar no longer marks the project as changed.
 
 ## Two kinds of valve
@@ -124,6 +128,8 @@ station on the bus: its output is given by its position, and nothing is wired pe
 - A valve's solenoid is drawn on an electrical page from the valve, and the two know each other.
 - A valve terminal is drawn as its positions; a click on a cell fills it, and its valve stands there with ports a
   tube reaches. The terminal's own supply port 1 feeds every valve on it.
+- **Drive a cylinder…** on a valve or a cell draws its movement in one step: the actuator, its speed control, its
+  sensors and the tubes, in the valve's column above it.
 - The tube table lists the tubes with their ends, medium, tube part and size; **Output ▸ Report block…** prints it as a
   tube list.
 

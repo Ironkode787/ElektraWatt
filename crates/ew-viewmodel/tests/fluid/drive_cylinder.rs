@@ -166,6 +166,48 @@ fn next_position_wraps_past_driving_positions_and_blanking_plates() {
     assert_eq!((position(&c), c.queue.len()), (Some(4), 1));
 }
 
+/// Rule 19 on stand-alone valves, in the card's words: a valve under the drawing area's top edge has no room for its
+/// column, one turned a quarter points its working ports aside, and a 3/2 valve has one working port for a
+/// double-acting cylinder.
+#[test]
+fn a_stand_alone_valve_that_cannot_take_a_column_is_refused_in_words() {
+    let tmp = Tmp::new("drive-stand-alone");
+    let mut s = tmp.sample_in(Mode::Headless, true, "201");
+    // Places the starter part `part` at (`x`, `y`) mm on the page and drives it as the command search does.
+    let drive = |s: &mut ShellModel, part: &str, y: f64| {
+        done(s, "tool.place_part", json!({}));
+        done(s, "place.pick", json!({ "part": part }));
+        done(s, "cursor.set", json!({ "x_mm": 200.0, "y_mm": y }));
+        done(s, "canvas.activate", json!({}));
+        done(s, "tool.select", json!({}));
+        done(s, "fluid.drive", json!({}));
+    };
+    drive(&mut s, "EW-GEN-VLV-1", 20.0);
+    let words = failed(&mut s, "preview.apply", json!({}));
+    assert!(
+        words.starts_with("the column of -")
+            && words.contains(" grid steps above the valve and the drawing area leaves 2: move the valve down"),
+        "{words}"
+    );
+    done(&mut s, "preview.cancel", json!({}));
+    done(&mut s, "tool.rotate_cw", json!({}));
+    done(&mut s, "fluid.drive", json!({}));
+    let words = failed(&mut s, "preview.apply", json!({}));
+    assert!(
+        words.ends_with(" point right: turn the valve so that they point up"),
+        "{words}"
+    );
+    done(&mut s, "preview.cancel", json!({}));
+    drive(&mut s, "EW-GEN-VLV-2", 120.0);
+    let words = failed(&mut s, "preview.apply", json!({}));
+    assert!(
+        words.ends_with(
+            " has one working port and EW-GEN-CYL-1 needs two: choose a single-acting actuator or a 5/2 or 5/3 valve"
+        ),
+        "{words}"
+    );
+}
+
 /// Rule 17: two valves selected are driven one column after another, top to bottom then left to right, the Position
 /// list holding them alone; Apply places each column as its own undo step and goes on to the next with the Function
 /// counted on, then closes.

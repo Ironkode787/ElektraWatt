@@ -2134,17 +2134,21 @@ impl Query for ChannelTexts {
                 });
                 let device = targets.iter().find(|t| t.channel == c.id).and_then(|t| t.device);
                 let own = device.and_then(|d| devices.get(d));
-                let driven = device
-                    .and_then(|d| driven_device(q, d))
+                // The device the target drives: its `drives` link, else the one its tubes reach (doc 11 §3.3).
+                let driven = device.and_then(|d| crate::tracked_target(q, d));
+                let driven_tag = driven
                     .and_then(|d| devices.get(d))
                     .and_then(|d| d.process_tag.as_ref().map(|t| t.as_str().to_owned()));
                 let own_tag = own.and_then(|d| d.process_tag.as_ref().map(|t| t.as_str().to_owned()));
-                let process_tag = own_tag.or_else(|| driven.clone());
-                // The target's automatic function text: its own, a mounted sensor's from its actuator (doc 11 §3.4).
+                let process_tag = own_tag.or_else(|| driven_tag.clone());
+                // The target's automatic function text: its own, a mounted sensor's from its actuator (doc 11 §3.4);
+                // else the driven device's process tag, else its function text (a used valve carries none, doc 10
+                // §3.4).
+                let auto = |d: Id<Device>| Some(crate::auto_function_text(q, d)).filter(|t| !t.is_empty());
                 let function_text = own
-                    .map(|d| crate::auto_function_text(q, d.id))
-                    .filter(|t| !t.is_empty())
-                    .or_else(|| driven.map(|t| ew_mltext::MlText::neutral(&t)));
+                    .and_then(|d| auto(d.id))
+                    .or_else(|| driven_tag.map(|t| ew_mltext::MlText::neutral(&t)))
+                    .or_else(|| driven.and_then(auto));
                 let target = targets.iter().find(|t| t.channel == c.id);
                 let symbol = c.symbol.as_ref().map(|s| s.as_str().to_owned()).or_else(|| {
                     let policy = policy.as_ref()?;

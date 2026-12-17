@@ -11,13 +11,14 @@ use ew_derive::drive_column::{
     AreaSide, Column, ColumnChoice, ColumnMisfit, ColumnSymbol, Extends, FitOwner, FrameMisfit, Misfit,
     Piece, Speed, TubeEnd, ValveFrame,
 };
-use ew_ids::Id;
+use ew_ids::{Id, v5};
 use ew_l10n::{Text, TextArg};
 use ew_mltext::MlText;
 use ew_model::EndpointKey;
 use ew_schema::{
-    Connection, ConnectionKind, Device, DeviceState, Dir4, FluidLine, FluidPortRole, FnDef, Function, Kind,
-    LibCopy, Page, Part, PartRef, Representation, SensorPosition, SymbolDef, TubeSpec,
+    Connection, ConnectionKind, Device, DeviceLink, DeviceLinkKind, DeviceState, Dir4, Extra, FluidLine,
+    FluidPortRole, FnDef, Function, Kind, LibCopy, Page, Part, PartRef, Representation, SensorPosition,
+    SymbolDef, TubeSpec,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -323,14 +324,21 @@ pub fn drive_blocker(q: &Q, valve: Id<Device>) -> Option<Text> {
     let main = (*q.get::<ew_derive::MainFunction>(valve))?;
     let cps = q.get::<ew_derive::FunctionCps>(main);
     for role in [FluidPortRole::Working4, FluidPortRole::Working2] {
-        let tubed = cps.iter().filter(|c| c.port_role.as_ref() == Some(&role)).find(|c| {
-            q.idx()
-                .connections_at_cp(main, c.idx)
-                .filter_map(|id| q.connections().get(id))
-                .any(|c| matches!(c.kind, ConnectionKind::Fluid(_)))
-        });
+        let tubed = cps
+            .iter()
+            .filter(|c| c.port_role.as_ref() == Some(&role))
+            .find(|c| {
+                q.idx()
+                    .connections_at_cp(main, c.idx)
+                    .filter_map(|id| q.connections().get(id))
+                    .any(|c| matches!(c.kind, ConnectionKind::Fluid(_)))
+            });
         if let Some(c) = tubed {
-            return Some(text!("refusal-drive-working-tube", c.designation.clone(), tag(valve)));
+            return Some(text!(
+                "refusal-drive-working-tube",
+                c.designation.clone(),
+                tag(valve)
+            ));
         }
     }
     None
@@ -679,6 +687,19 @@ impl Command for DriveValve {
                 }
             })?;
         }
+
+        // The valve's drives link, as N-FL-4 adds it to the tubes just drawn: made here, the toast's "driven by" is the
+        // one sentence that says it (N-FL-4 finds it made and says nothing).
+        tx.insert(DeviceLink {
+            id: Id::from_uuid(v5::drives_link_id(valve.as_uuid(), act.as_uuid())),
+            v: 1,
+            from: valve,
+            to: act,
+            kind: DeviceLinkKind::Drives,
+            at: None,
+            source_ref: None,
+            extra: Extra::new(),
+        })?;
 
         // The actuator's function text and duty.
         if let Some(text) = self.function.as_deref().map(str::trim).filter(|t| !t.is_empty()) {

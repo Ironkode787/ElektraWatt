@@ -435,7 +435,10 @@ impl Area<State> {
                 // A duty typed as a number is its text.
                 let text = match value {
                     Value::Number(n) => n.to_string(),
-                    _ => or_return!(string_param(p, name)).unwrap_or_default().trim().to_owned(),
+                    _ => or_return!(string_param(p, name))
+                        .unwrap_or_default()
+                        .trim()
+                        .to_owned(),
                 };
                 match text.is_empty() {
                     true => fields.remove(name),
@@ -619,9 +622,8 @@ impl Area<State> {
             SpeedParam::FlowControls => Some(DriveKind::FlowControl),
             SpeedParam::ExhaustThrottles => Some(DriveKind::Throttle),
         };
-        drive.cmd.speed_part = speed_kind.and_then(|k| {
-            first_of(&[k], drive.cmd.speed_part.map(|p| p.as_uuid()), &drive.offers)
-        });
+        drive.cmd.speed_part =
+            speed_kind.and_then(|k| first_of(&[k], drive.cmd.speed_part.map(|p| p.as_uuid()), &drive.offers));
         drive.cmd.sensor_part = if drive.cmd.sensors.is_empty() {
             None
         } else {
@@ -637,7 +639,11 @@ impl Area<State> {
             [] => None,
             valves => {
                 let now = drive.cmd.fill.map(|p| p.as_uuid());
-                let id = valves.iter().find(|(id, _)| Some(*id) == now).unwrap_or(&valves[0]).0;
+                let id = valves
+                    .iter()
+                    .find(|(id, _)| Some(*id) == now)
+                    .unwrap_or(&valves[0])
+                    .0;
                 Some(Id::from_uuid(id))
             }
         };
@@ -681,14 +687,11 @@ impl Area<State> {
             if self.canvas().map(|c| c.page().tables.page) != Some(page) {
                 self.show_page_by_id(&page.to_string());
             }
-            if let Some(g) = self.area.as_ref().map(|a| a.focused) {
-                let marks = self.drive_marks(g);
-                let points = marks.lines.iter().chain([&marks.frame]).flatten();
-                let lo = points.clone().copied().reduce(|a, b| (a.0.min(b.0), a.1.min(b.1)));
-                let hi = points.copied().reduce(|a, b| (a.0.max(b.0), a.1.max(b.1)));
-                if let (Some(lo), Some(hi), Some(c)) = (lo, hi, self.canvas_mut(g)) {
-                    c.show_rect(lo, hi);
-                }
+            if let Some(g) = self.area.as_ref().map(|a| a.focused)
+                && let Some((lo, hi)) = self.drive_view(g)
+                && let Some(c) = self.canvas_mut(g)
+            {
+                c.show_rect(lo, hi);
             }
         }
         Outcome::Done
@@ -696,6 +699,35 @@ impl Area<State> {
 }
 
 impl Frame {
+    /// The sheet rectangle the page view of canvas `group` keeps in view while the Drive card is open (rule 15): its
+    /// ghost ([`Self::drive_marks`]) and the symbol of the valve or the valve terminal it stands on.
+    pub(crate) fn drive_view(&self, group: usize) -> Option<((i64, i64), (i64, i64))> {
+        let marks = self.drive_marks(group);
+        let on = match &self.property_grid.card()?.origin {
+            CardOrigin::Fluid(FluidCardOrigin::Drive(d)) => match DriveAt::of(&d.cmd)? {
+                DriveAt::Valve(v) => v,
+                DriveAt::Position { terminal, .. } => terminal,
+            },
+            _ => return None,
+        };
+        let page = self.canvas_of(group)?.page();
+        let bodies = page
+            .tables
+            .reps
+            .iter()
+            .filter(|r| r.device == Some(on))
+            .flat_map(|r| {
+                let [x0, y0, x1, y1] = r.body;
+                [(x0, y0), (x1, y1)].map(|p| page.snapper.page_to_sheet(p))
+            });
+        let mut points = marks.lines.into_iter().chain([marks.frame]).flatten().peekable();
+        points.peek()?;
+        let all: Vec<(i64, i64)> = points.chain(bodies).collect();
+        let lo = all.iter().copied().reduce(|a, b| (a.0.min(b.0), a.1.min(b.1)))?;
+        let hi = all.iter().copied().reduce(|a, b| (a.0.max(b.0), a.1.max(b.1)))?;
+        Some((lo, hi))
+    }
+
     /// The Drive card's ghost on canvas `group` (rule 15) while the card is current and its column stands on the page
     /// shown: the symbols and tubes, the frame without an actuator with the chip "Choose the actuator", what it would
     /// cross, its parts outside the drawing area and the actuator's chip.
@@ -717,7 +749,12 @@ impl Frame {
         }
         let snapper = &page.snapper;
         let sheet = |p: (i64, i64)| snapper.page_to_sheet(p);
-        let corners = |r: &ew_units::Rect| (sheet((r.min().x.0, r.min().y.0)), sheet((r.max().x.0, r.max().y.0)));
+        let corners = |r: &ew_units::Rect| {
+            (
+                sheet((r.min().x.0, r.min().y.0)),
+                sheet((r.max().x.0, r.max().y.0)),
+            )
+        };
         let ring = |r: &ew_units::Rect| {
             let ((x0, y0), (x1, y1)) = corners(r);
             vec![(x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0)]
@@ -777,7 +814,11 @@ fn drive_next(drive: &DriveCard, at: DriveAt) -> Result<DriveAt, ew_api::Text> {
             position: p.position,
         })
         .ok_or_else(|| {
-            let tag = drive.terminal.as_ref().map(|(_, t)| t.clone()).unwrap_or_default();
+            let tag = drive
+                .terminal
+                .as_ref()
+                .map(|(_, t)| t.clone())
+                .unwrap_or_default();
             strings::keyed(key!("drive-next-none"), vec![tag.into()])
         })
 }

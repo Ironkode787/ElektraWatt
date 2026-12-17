@@ -435,7 +435,9 @@ impl Session {
         };
         aimed.copies = self.drive_copies(&aimed).ok()?;
         match self.preview(&aimed) {
-            Err(crate::CmdError::Rejected { text, .. }) if !CHOICE_REFUSALS.contains(&text.key()) => Some(*text),
+            Err(crate::CmdError::Rejected { text, .. }) if !CHOICE_REFUSALS.contains(&text.key()) => {
+                Some(*text)
+            }
             _ => None,
         }
     }
@@ -448,13 +450,19 @@ impl Session {
             .iter()
             .map(|c| {
                 let (valve, reason, blank) = match &c.slot {
-                    ew_derive::ValveSlot::Valve { device, .. } => {
-                        (Some(*device), ew_commands::commands::drive_blocker(&q, *device), false)
-                    }
+                    ew_derive::ValveSlot::Valve { device, .. } => (
+                        Some(*device),
+                        ew_commands::commands::drive_blocker(&q, *device),
+                        false,
+                    ),
                     ew_derive::ValveSlot::Blank { .. } => {
                         let at = c.position.to_string();
                         let words = ew_derive::short_tag(&q, c.module);
-                        (None, Some(ew_commands::text!("refusal-drive-blank", at, words)), true)
+                        (
+                            None,
+                            Some(ew_commands::text!("refusal-drive-blank", at, words)),
+                            true,
+                        )
                     }
                     ew_derive::ValveSlot::Empty => (None, None, false),
                 };

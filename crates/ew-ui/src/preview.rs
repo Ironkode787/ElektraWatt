@@ -1028,6 +1028,11 @@ pub fn show(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
                     return;
                 }
                 let blocked = card.preview.refusal_words();
+                // The Drive card's header holds Next position beside Apply.
+                if let Some(d) = crate::drive_card::card(shell) {
+                    crate::drive_card::header_buttons(ui, d, blocked.as_deref(), events);
+                    return;
+                }
                 components::apply_cancel(
                     ui,
                     components::apply_action(&card.origin),
@@ -1073,6 +1078,11 @@ pub fn show(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
             if let CardOrigin::PasteVersions(c) = &card.origin {
                 inset(ui, &mut |ui| paste_block(ui, c, events));
             }
+            // A Drive card that cannot draw its column keeps its fields, to choose otherwise.
+            if let Some(d) = crate::drive_card::card(shell) {
+                ui.add_space(t.space_2);
+                inset(ui, &mut |ui| crate::drive_card::block(ui, d, events));
+            }
             return;
         }
         // One summary line, shared with the text interface.
@@ -1084,6 +1094,10 @@ pub fn show(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
         }
         if let CardOrigin::Cabinet(CabinetOrigin::Part(p)) = &card.origin {
             inset(ui, &mut |ui| part_block(ui, p));
+        }
+        if let Some(d) = crate::drive_card::card(shell) {
+            ui.add_space(t.space_2);
+            inset(ui, &mut |ui| crate::drive_card::block(ui, d, events));
         }
         ui.add_space(t.space_2);
         let [entities, tags, xrefs, wires, pages] = rows(&t, shell);

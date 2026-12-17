@@ -110,7 +110,7 @@
 {"action":"props.choose","params":{"index":0}}
 {"action":"tool.place_part"}
 {"action":"place.pick","params":{"part":"EW-GEN-CYL-1"}}
-{"action":"cursor.set","params":{"x_mm":98.555,"y_mm":113.35}}
+{"action":"cursor.set","params":{"x_mm":69.2,"y_mm":89.7}}
 {"action":"canvas.activate"}
 {"action":"tool.select"}
 {"action":"tool.wire"}
@@ -123,6 +123,10 @@
 {"action":"cursor.set","params":{"pin":"-2M2:B"}}
 {"action":"canvas.activate"}
 {"action":"tool.select"}
+{"action":"fluid.drive","params":{"terminal":"tag:-2K1","position":2}}
+{"action":"fluid.drive_set","params":{"speed":"flow_controls"}}
+{"action":"preview.apply"}
+{"action":"ui.describe"}
 {"action":"fluid.settings","params":{"tube":"EW-GEN-TUB-6"}}
 {"action":"ui.describe"}
 {"action":"fluid.tubes"}
