@@ -25,6 +25,9 @@ use crate::proxy::UuidS;
 use crate::tx::TxBuilder;
 use crate::words;
 
+/// A position `valve.set_positions` changes: its module, its number, what it held in words and its outputs.
+type PositionChange = (Id<Device>, u32, Text, Vec<(String, String)>);
+
 /// `valve_terminal.set_count` (`SetCount`, doc 11 §3.2 rules 3 to 6): a valve terminal's own count of positions,
 /// within the range its part is made in.
 ///
@@ -515,7 +518,7 @@ impl Command for SetPositions {
         }
         let base = tx.base_model().clone();
         let q = ew_derive::Q::new(&base);
-        let mut changes: Vec<(Id<Device>, u32, Text, Vec<(String, String)>)> = Vec::new();
+        let mut changes: Vec<PositionChange> = Vec::new();
         for row in &self.rows {
             let module = row.module.unwrap_or(t);
             let outputs = ew_derive::position_outputs(&q, module, row.position);

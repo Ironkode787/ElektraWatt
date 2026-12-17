@@ -189,7 +189,11 @@ fn a_terminal_made_in_a_range_is_placed_with_the_count_asked() {
     let t = place(&mut s, &doc, Some(6), (40_000_000, 40_000_000)).expect("placed with 6");
     assert_eq!(count(&s, t), Some(6));
     assert_eq!(
-        device(&s, t).aspects.valve_terminal.as_ref().and_then(|v| v.positions),
+        device(&s, t)
+            .aspects
+            .valve_terminal
+            .as_ref()
+            .and_then(|v| v.positions),
         Some(6)
     );
     assert_eq!(outputs(&s, t).len(), 12, "two outputs a position");
@@ -220,7 +224,11 @@ fn the_count_is_raised_and_lowered_in_its_station_view() {
     assert_eq!(four.len(), 8);
     let r = set_count(&mut s, t, 6).expect("raised to 6");
     assert_eq!(count(&s, t), Some(6));
-    assert_eq!(outputs(&s, t)[..8], four[..], "the outputs held keep their addresses");
+    assert_eq!(
+        outputs(&s, t)[..8],
+        four[..],
+        "the outputs held keep their addresses"
+    );
     assert_eq!(outputs(&s, t).len(), 12);
     let name = tag(&s, t);
     assert!(
@@ -230,13 +238,18 @@ fn the_count_is_raised_and_lowered_in_its_station_view() {
     );
     let e = set_count(&mut s, t, 16).expect_err("no room for 16");
     assert!(
-        e.contains(&format!("16 positions of {name} do not fit on 201 where its box stands: ")),
+        e.contains(&format!(
+            "16 positions of {name} do not fit on 201 where its box stands: "
+        )),
         "{e}"
     );
     let v = valve(&s);
     set_positions(&mut s, t, &[(5, v), (6, json!({"blank": {}}))]).expect("filled");
     let e = set_count(&mut s, t, 4).expect_err("5 and 6 are held");
-    assert!(e.contains(&format!("positions above 4 are not empty ({name}-")), "{e}");
+    assert!(
+        e.contains(&format!("positions above 4 are not empty ({name}-")),
+        "{e}"
+    );
     assert!(e.contains(", a blanking plate at 6): empty them first"), "{e}");
     set_positions(&mut s, t, &[(5, json!("empty")), (6, json!("empty"))]).expect("emptied");
     let six = outputs(&s, t);
@@ -245,10 +258,17 @@ fn the_count_is_raised_and_lowered_in_its_station_view() {
     assert_eq!(outputs(&s, t), four);
     let said = notices(&r);
     assert!(
-        said.contains(&format!("position 6 of {name} goes, with its outputs {}, {}", six[10], six[11])),
+        said.contains(&format!(
+            "position 6 of {name} goes, with its outputs {}, {}",
+            six[10], six[11]
+        )),
         "{said:?}"
     );
-    assert_eq!(device(&s, t).aspects.valve_terminal, None, "back at the part's count");
+    assert_eq!(
+        device(&s, t).aspects.valve_terminal,
+        None,
+        "back at the part's count"
+    );
     s.undo(&Origin::Gui).expect("undo");
     assert_eq!(count(&s, t), Some(6));
     assert_eq!(outputs(&s, t).len(), 12);
@@ -267,7 +287,8 @@ fn lowering_the_count_moves_the_outputs_after_it() {
     assert_ne!(before, after, "b's outputs follow a's");
     let said = notices(&r);
     assert!(
-        said.iter().any(|n| n.contains(&before[0]) && n.contains(&after[0])),
+        said.iter()
+            .any(|n| n.contains(&before[0]) && n.contains(&after[0])),
         "{said:?}"
     );
 }
@@ -327,8 +348,12 @@ fn several_positions_are_set_in_one_step() {
     let said = notices(&r);
     let outs = outputs(&s, t);
     assert!(
-        said.iter().any(|n| n.starts_with(&format!("position 3: empty → {name}-"))
-            && n.ends_with(&format!(" · EW-GEN-VLV-3 · 5/2 valve, solenoid and spring · 14 {}", outs[4]))),
+        said.iter()
+            .any(|n| n.starts_with(&format!("position 3: empty → {name}-"))
+                && n.ends_with(&format!(
+                    " · EW-GEN-VLV-3 · 5/2 valve, solenoid and spring · 14 {}",
+                    outs[4]
+                ))),
         "{said:?}"
     );
     let held = |s: &Session| {
@@ -342,7 +367,10 @@ fn several_positions_are_set_in_one_step() {
     s.undo(&Origin::Gui).expect("undo");
     assert_eq!(held(&s), 0, "one undo step");
     let e = set_positions(&mut s, t, &[(1, v.clone()), (7, v)]).expect_err("there is no 7");
-    assert!(e.contains(&format!("{name} has 6 positions: there is no position 7")), "{e}");
+    assert!(
+        e.contains(&format!("{name} has 6 positions: there is no position 7")),
+        "{e}"
+    );
     assert_eq!(held(&s), 0, "refused whole");
     let relay = library_part(&s, "EW-GEN-RLY-1");
     let copies = s.module_part_copies(relay);
@@ -378,13 +406,19 @@ fn a_valve_row_sets_the_state_or_the_part_in_place() {
     let r = set_positions(
         &mut s,
         t,
-        &[(1, json!({"valve": {"state": "spare"}})), (2, json!({"valve": {"state": "spare"}}))],
+        &[
+            (1, json!({"valve": {"state": "spare"}})),
+            (2, json!({"valve": {"state": "spare"}})),
+        ],
     )
     .expect("states");
     assert_eq!(device(&s, one).state, ew_schema::DeviceState::Spare);
     let said = notices(&r);
     assert!(
-        said.contains(&format!("position 2 of {} holds no valve: it stays empty", tag(&s, t))),
+        said.contains(&format!(
+            "position 2 of {} holds no valve: it stays empty",
+            tag(&s, t)
+        )),
         "{said:?}"
     );
     let other = library_part(&s, "EW-GEN-VLV-53");
@@ -466,7 +500,12 @@ fn parts_takes_a_range_of_positions_and_refuses_one_that_cannot_be() {
     let mut own = s.new_part_draft_copying(&sheet).expect("Make my own");
     let min = "sections.fluid.position_range.min";
     let max = "sections.fluid.position_range.max";
-    for (f, v) in [("manufacturer", "Example"), ("part_number", "MY-VTM"), (min, "8"), (max, "32")] {
+    for (f, v) in [
+        ("manufacturer", "Example"),
+        ("part_number", "MY-VTM"),
+        (min, "8"),
+        (max, "32"),
+    ] {
         s.set_draft_field(&mut own, f, v).expect(f);
     }
     let refused = |s: &mut Session, own: &ew_api::PartSheet| match s.new_part_command(own) {
@@ -478,15 +517,31 @@ fn parts_takes_a_range_of_positions_and_refuses_one_that_cannot_be() {
     };
     let (at, said) = refused(&mut s, &own);
     assert_eq!(at, max);
-    assert!(said[0].starts_with("A range of 8 to 32 positions leaves out the part's "), "{said:?}");
-    assert!(said[1].starts_with("Een bereik van 8 tot 32 posities laat de "), "{said:?}");
+    assert!(
+        said[0].starts_with("A range of 8 to 32 positions leaves out the part's "),
+        "{said:?}"
+    );
+    assert!(
+        said[1].starts_with("Een bereik van 8 tot 32 posities laat de "),
+        "{said:?}"
+    );
     s.set_draft_field(&mut own, max, "").expect("emptied");
     let (at, said) = refused(&mut s, &own);
     assert_eq!(at, max);
-    assert!(said[0].starts_with("A range of positions needs both its fewest and its most"), "{said:?}");
+    assert!(
+        said[0].starts_with("A range of positions needs both its fewest and its most"),
+        "{said:?}"
+    );
     s.set_draft_field(&mut own, min, "").expect("emptied");
-    let count = starter.item.sections.fluid.as_ref().and_then(|f| f.positions).expect("a count");
-    s.set_draft_field(&mut own, min, &count.to_string()).expect("the count");
+    let count = starter
+        .item
+        .sections
+        .fluid
+        .as_ref()
+        .and_then(|f| f.positions)
+        .expect("a count");
+    s.set_draft_field(&mut own, min, &count.to_string())
+        .expect("the count");
     s.set_draft_field(&mut own, max, "24").expect("24");
     let made = s.new_part_command(&own).expect("saved");
     run(&mut s, &made.command.name.clone(), made.command.params.clone()).expect("committed");
@@ -496,7 +551,12 @@ fn parts_takes_a_range_of_positions_and_refuses_one_that_cannot_be() {
         .iter()
         .find(|(_, c)| c.item.part_number.as_str() == "MY-VTM")
         .expect("the project holds MY-VTM");
-    let range = copy.item.sections.fluid.as_ref().and_then(|f| f.position_range.clone());
+    let range = copy
+        .item
+        .sections
+        .fluid
+        .as_ref()
+        .and_then(|f| f.position_range.clone());
     assert_eq!(range.map(|r| (r.min, r.max)), Some((count, 24)));
 }
 
@@ -507,7 +567,8 @@ fn the_configuration_list_prints_the_order_codes_and_the_count() {
     let mut s = project(2110);
     let (_, doc) = own_terminal(&s, "OWN-VTM-4", Some((4, 16)), 4);
     let t = place(&mut s, &doc, Some(6), (40_000_000, 40_000_000)).expect("placed with 6");
-    let configs = json!({"configs": [{"order_code": "8022-1"}, {"order_code": "8022-2"}], "bom_basis": "components"});
+    let configs =
+        json!({"configs": [{"order_code": "8022-1"}, {"order_code": "8022-2"}], "bom_basis": "components"});
     run(
         &mut s,
         "fields.set",
@@ -518,18 +579,32 @@ fn the_configuration_list_prints_the_order_codes_and_the_count() {
     let kind = ew_api::output::RowExport::Kind("valve_terminal_config".into());
     let csv = ew_api::output::row_export(&q, &kind, None).expect("the list").csv;
     let lines: Vec<Vec<&str>> = csv.lines().map(|l| l.split(',').collect()).collect();
-    let column = lines[0].iter().position(|c| *c == "Order code").expect("the column");
+    let column = lines[0]
+        .iter()
+        .position(|c| *c == "Order code")
+        .expect("the column");
     assert_eq!(lines[0][column - 1], "Module part", "it stands after Module part");
     let name = tag(&s, t);
-    let at = lines.iter().position(|l| l.get(2) == Some(&name.as_str())).expect("the terminal's row");
+    let at = lines
+        .iter()
+        .position(|l| l.get(2) == Some(&name.as_str()))
+        .expect("the terminal's row");
     assert_eq!(lines[at][column], "8022-1");
     assert!(
-        lines[at + 1].iter().enumerate().all(|(i, c)| c.is_empty() || i == 0 || i == column),
+        lines[at + 1]
+            .iter()
+            .enumerate()
+            .all(|(i, c)| c.is_empty() || i == 0 || i == column),
         "{:?}",
         lines[at + 1]
     );
     assert_eq!(lines[at + 1][column], "8022-2");
-    let positions: Vec<&str> = lines.iter().filter(|l| l.get(2) == Some(&name.as_str())).map(|l| l[column + 1]).filter(|p| !p.is_empty()).collect();
+    let positions: Vec<&str> = lines
+        .iter()
+        .filter(|l| l.get(2) == Some(&name.as_str()))
+        .map(|l| l[column + 1])
+        .filter(|p| !p.is_empty())
+        .collect();
     assert_eq!(positions, ["1", "2", "3", "4", "5", "6"]);
 }
 

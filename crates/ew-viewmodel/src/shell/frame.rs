@@ -385,6 +385,19 @@ impl Frame {
             .collect()
     }
 
+    /// The words of the entries that open the view of `device`: Positions… for a valve terminal, a multipin one too,
+    /// else Rack… (doc 10 "the station's view"). The PLC menus and the jobs' offers read it.
+    pub(super) fn rack_label(&self, device: Uuid) -> crate::strings::Key<'static> {
+        let terminal = self
+            .project_session()
+            .is_some_and(|s| s.terminal_plug(device).is_some() || s.fluid_menu(device).terminal);
+        if terminal {
+            key!("action-plc-positions")
+        } else {
+            key!("action-plc-rack-editor")
+        }
+    }
+
     /// Today's date as the window passed it, parsed; `None` headless.
     pub(super) fn today_date(&self) -> Option<ew_api::catalog::Date> {
         self.today.as_deref().and_then(|t| t.parse().ok())

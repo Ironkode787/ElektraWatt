@@ -363,7 +363,7 @@ impl Frame {
     pub(super) fn rack_offer(&self, station: ew_api::output::Uuid) -> Option<Offer> {
         self.session_offer(
             "rack",
-            crate::shell::plc::station::rack_label(self.project_session(), station),
+            self.rack_label(station),
             vec![(
                 "plc.rack_editor",
                 serde_json::json!({ "station": station.to_string() }),

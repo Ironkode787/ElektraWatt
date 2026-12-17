@@ -31,7 +31,10 @@ fn terminal(tmp: &Tmp, count: u16) -> (ShellModel, Uuid) {
         json!({"fact": "positions", "text": count.to_string()}),
     );
     done(&mut s, "plc.rack_create", json!({}));
-    let station = s.station_tab().and_then(|t| t.station).expect("the terminal is made");
+    let station = s
+        .station_tab()
+        .and_then(|t| t.station)
+        .expect("the terminal is made");
     (s, station)
 }
 
@@ -67,7 +70,12 @@ fn saved_device(
     done(s, "file.save", json!({}));
     let (session, _) =
         ew_viewmodel::ew_api::Session::open_read_only(&tmp.0.join("new.ew"), "test").expect("the project");
-    let ids: Vec<Uuid> = session.query().devices().iter().map(|(id, _)| id.as_uuid()).collect();
+    let ids: Vec<Uuid> = session
+        .query()
+        .devices()
+        .iter()
+        .map(|(id, _)| id.as_uuid())
+        .collect();
     ids.into_iter().find(|d| is(&session, *d))
 }
 
@@ -92,7 +100,11 @@ fn a_new_station_takes_the_count_typed_in_its_header() {
     done(&mut s, "plc.new_station", json!({}));
     done(&mut s, "plc.rack_set", json!({"head": "EW-GEN-VTM-2"}));
     let shown = s.station_shown().expect("the draft's view");
-    let count = shown.rack.count.clone().expect("a head made in a range has a count");
+    let count = shown
+        .rack
+        .count
+        .clone()
+        .expect("a head made in a range has a count");
     assert_eq!((count.count, count.range), (4, Some((4, 24))));
     let words = failed(
         &mut s,
@@ -113,7 +125,8 @@ fn a_new_station_takes_the_count_typed_in_its_header() {
     let terminal = s.station_tab().and_then(|t| t.station).expect("made");
     assert_eq!(holds(&s, terminal), vec!["-"; 6]);
     assert!(
-        s.tab_title(s.area().unwrap().groups[0].active_tab()).ends_with("· positions"),
+        s.tab_title(s.area().unwrap().groups[0].active_tab())
+            .ends_with("· positions"),
         "a valve terminal's tab names its positions"
     );
 }
@@ -146,8 +159,14 @@ fn a_range_is_filled_in_one_previewed_step() {
     assert_eq!(
         (tab.cursor, tab.to),
         (
-            Some(StationCursor::Position { module: terminal, position: 1 }),
-            Some(StationCursor::Position { module: terminal, position: 3 })
+            Some(StationCursor::Position {
+                module: terminal,
+                position: 1
+            }),
+            Some(StationCursor::Position {
+                module: terminal,
+                position: 3
+            })
         )
     );
     let valve = catalogue_part(&s, VALVE);
@@ -220,10 +239,7 @@ fn a_paste_leaves_out_the_lines_it_cannot_place() {
     );
     assert!(lead, "the card says how many lines are left out");
     done(&mut s, "preview.apply", json!({}));
-    assert_eq!(
-        holds(&s, terminal),
-        ["-", VALVE, "-", "plate"].map(str::to_owned)
-    );
+    assert_eq!(holds(&s, terminal), ["-", VALVE, "-", "plate"].map(str::to_owned));
     let toast = s.toast().map(|t| t.text.clone()).unwrap_or_default();
     assert!(toast.ends_with("2 lines were left out."), "{toast}");
 }
@@ -251,7 +267,11 @@ fn the_header_types_the_count_and_the_order_codes() {
         view.order_codes.iter().map(|(_, c)| c.clone()).collect()
     };
     assert_eq!(codes(&s), ["8023107", "X-2"]);
-    done(&mut s, "plc.rack_fact", json!({"fact": "order_code_1", "text": ""}));
+    done(
+        &mut s,
+        "plc.rack_fact",
+        json!({"fact": "order_code_1", "text": ""}),
+    );
     assert_eq!(codes(&s), ["X-2"]);
 }
 
@@ -264,7 +284,10 @@ fn the_part_and_state_cells_are_typed_in_place() {
     let (mut s, terminal) = terminal(&tmp, 4);
     select(&mut s, terminal, 1, false);
     done(&mut s, "plc.rack_cell", json!({}));
-    assert_eq!(s.station_tab().and_then(|t| t.part_cell.clone()), Some(String::new()));
+    assert_eq!(
+        s.station_tab().and_then(|t| t.part_cell.clone()),
+        Some(String::new())
+    );
     let words = failed(&mut s, "plc.rack_cell", json!({"text": "NOPE-7"}));
     assert_eq!(words, "NOPE-7 is no part of the project or its libraries.");
     assert_eq!(
@@ -275,7 +298,10 @@ fn the_part_and_state_cells_are_typed_in_place() {
     assert_eq!(holds(&s, terminal), [VALVE, "-", "-", "-"].map(str::to_owned));
     assert_eq!(
         s.station_tab().and_then(|t| t.cursor),
-        Some(StationCursor::Position { module: terminal, position: 2 }),
+        Some(StationCursor::Position {
+            module: terminal,
+            position: 2
+        }),
         "Enter goes down"
     );
     select(&mut s, terminal, 1, false);
@@ -296,7 +322,11 @@ fn placing_a_terminal_asks_its_count() {
     let tmp = Tmp::new("positions-placing");
     let mut s = tmp.empty_shell(Mode::Headless);
     make_project(&mut s, &tmp.0.join("new.ew"), &[("102", "fluid", "Fluid")]);
-    done(&mut s, "place.pick", json!({"part": "EW-GEN-VTM-2", "template": 0}));
+    done(
+        &mut s,
+        "place.pick",
+        json!({"part": "EW-GEN-VTM-2", "template": 0}),
+    );
     let card = s.positions_card().expect("the card asks the count");
     assert_eq!((card.count, card.range, card.refused), (4, (4, 24), None));
     let words = failed(&mut s, "fluid.positions", json!({"text": "30"}));
@@ -336,22 +366,37 @@ fn a_multipin_terminal_opens_its_positions() {
     let tmp = Tmp::new("positions-multipin");
     let mut s = tmp.empty_shell(Mode::Headless);
     make_project(&mut s, &tmp.0.join("new.ew"), &[("102", "fluid", "Fluid")]);
-    done(&mut s, "place.pick", json!({"part": "EW-GEN-VTP-1", "template": 0}));
+    done(
+        &mut s,
+        "place.pick",
+        json!({"part": "EW-GEN-VTP-1", "template": 0}),
+    );
     let at = grid_point(&s, (10, 10));
     click_at(&mut s, at);
     let terminal = saved_device(&mut s, &tmp, |session, d| session.terminal_plug(d).is_some())
         .expect("the multipin terminal");
-    done(&mut s, "plc.rack_editor", json!({"station": terminal.to_string()}));
+    done(
+        &mut s,
+        "plc.rack_editor",
+        json!({"station": terminal.to_string()}),
+    );
     let shown = s.station_shown().expect("its view");
     assert!(shown.rack.multipin && shown.plug.is_some());
     assert!(
-        shown.catalogue.iter().all(|p| p.group == ew_viewmodel::ew_api::output::PlcGroup::Valve),
+        shown
+            .catalogue
+            .iter()
+            .all(|p| p.group == ew_viewmodel::ew_api::output::PlcGroup::Valve),
         "its catalogue lists valves alone"
     );
     let todo: Vec<String> = shown.todo.iter().map(|t| t.text.clone()).collect();
     assert!(
-        todo.iter().any(|t| t.starts_with("The plug of ") && t.ends_with("is on no electrical page yet.")),
+        todo.iter()
+            .any(|t| t.starts_with("The plug of ") && t.ends_with("is on no electrical page yet.")),
         "{todo:?}"
     );
-    assert!(s.tab_title(s.area().unwrap().groups[0].active_tab()).ends_with("· positions"));
+    assert!(
+        s.tab_title(s.area().unwrap().groups[0].active_tab())
+            .ends_with("· positions")
+    );
 }

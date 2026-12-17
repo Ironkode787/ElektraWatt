@@ -70,18 +70,6 @@ pub struct StationShown {
     pub plug: Option<ew_api::output::TerminalPlug>,
 }
 
-/// The words of the entries that open the view of `device`: Positions… for a valve terminal, a multipin one too,
-/// else Rack… (doc 10 "the station's view").
-pub(crate) fn rack_label(session: Option<&ew_api::Session>, device: Uuid) -> Key<'static> {
-    let terminal =
-        session.is_some_and(|s| s.terminal_plug(device).is_some() || s.fluid_menu(device).terminal);
-    if terminal {
-        key!("action-plc-positions")
-    } else {
-        key!("action-plc-rack-editor")
-    }
-}
-
 /// What [`StationShown`] is made for: the revision, the language generation, the place catalogue's key, the view's
 /// own state and the page it stands on (its To do draws there).
 pub(crate) type StationKey = (u64, u64, Option<(u64, u64, String)>, StationTab, usize);
@@ -315,11 +303,6 @@ impl Area<State> {
     pub fn is_valve_terminal(&self, device: Uuid) -> bool {
         self.project_session()
             .is_some_and(|s| s.fluid_menu(device).terminal)
-    }
-
-    /// [`rack_label`] of `device` in the project open.
-    pub fn rack_label(&self, device: Uuid) -> Key<'static> {
-        rack_label(self.project_session(), device)
     }
 
     /// The station a module was last given to: the station chooser's first button.

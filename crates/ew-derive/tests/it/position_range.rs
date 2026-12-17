@@ -110,7 +110,11 @@ fn the_count_is_the_devices_where_the_range_holds_it() {
     let m = fixture(Some(12)).build();
     let q = Q::new(&m);
     let under = ew_derive::valve_count(&q, id(UNDER)).expect("a count");
-    assert_eq!((under.own, under.range), (4, None), "a sub-base's range is not read");
+    assert_eq!(
+        (under.own, under.range),
+        (4, None),
+        "a sub-base's range is not read"
+    );
 }
 
 /// Rule 6: at 12 positions the station gives 24 outputs in 24 bits, its map at 12 positions.
@@ -175,7 +179,8 @@ fn parts_refuses_a_range_a_terminal_cannot_be_made_in() {
         refusal(v),
         Some((
             "sections.fluid.position_range.max",
-            "A range of 8 to 32 positions leaves out the part's 4: the part's count lies in its range.".into()
+            "A range of 8 to 32 positions leaves out the part's 4: the part's count lies in its range."
+                .into()
         ))
     );
     let mut v = terminal_part();
