@@ -1897,10 +1897,11 @@ impl Area<State> {
             Origin::Project | Origin::Finding { .. } => {
                 let saved = self.parts_session().and_then(|session| match mine {
                     Some(lib) => session.library_part_draft(lib, item).ok(),
+                    // The project's copy of the item saved: another maker's part of the same number is not this one.
                     None => {
                         let q = session.query();
                         let copy = (q.parts().iter())
-                            .find(|(_, c)| c.item.part_number.as_str() == number)
+                            .find(|(_, c)| c.item_id.as_uuid() == item)
                             .map(|(id, _)| id.as_uuid())?;
                         session.part_draft(copy).ok()
                     }

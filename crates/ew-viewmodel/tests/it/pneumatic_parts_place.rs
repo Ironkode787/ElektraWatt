@@ -138,6 +138,28 @@ fn use_it_now_places_the_part_saved_not_another_of_its_number() {
     }
 }
 
+/// The sheet a Save shows again is the part saved, never another maker's part of the same number: cylinders of five
+/// makers under one number, and after each Save the sheet is that maker's. Before, a Save showed whichever part of the
+/// number came first by its copy's ID, a random ID: the five Saves each showed their own in one order of 120.
+#[test]
+fn the_sheet_after_save_is_the_part_saved_not_another_of_its_number() {
+    let tmp = Tmp::new("pneumatic-saved-sheet");
+    let mut s = project(&tmp);
+    let makers = ["Other", "Example", "Third", "Fourth", "Fifth"];
+    for (n, maker) in makers.into_iter().enumerate() {
+        if n > 0 {
+            done(&mut s, "parts.back", json!({}));
+        }
+        done(&mut s, "parts.new", json!({"start": "cylinder"}));
+        field(&mut s, "manufacturer", maker);
+        field(&mut s, "part_number", "ZZ-50-80");
+        done(&mut s, "parts.save", json!({}));
+        let shown = (s.parts_place().and_then(|p| p.sheet.as_ref()))
+            .map(|o| o.sheet.text("manufacturer").to_owned());
+        assert_eq!(shown.as_deref(), Some(maker), "the sheet after the Save");
+    }
+}
+
 /// Rule 12: a valve for a terminal is placed at a terminal's position, so its Save's toast offers nothing.
 #[test]
 fn a_valve_for_a_terminal_is_not_offered_use_it_now() {
