@@ -422,7 +422,7 @@ fn put_on_position(tx: &TxBuilder<'_>, valve: Id<Device>) -> bool {
 
 /// The terminal a position of `parent` belongs to: `parent` itself when it is a valve terminal, else its parent when
 /// that is one.
-fn terminal_of(tx: &TxBuilder<'_>, parent: Id<Device>) -> Option<Id<Device>> {
+pub(crate) fn terminal_of(tx: &TxBuilder<'_>, parent: Id<Device>) -> Option<Id<Device>> {
     if is_terminal(tx, parent) {
         return Some(parent);
     }

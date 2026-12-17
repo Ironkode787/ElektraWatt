@@ -79,7 +79,7 @@ mod terminal;
 mod terminal_parts;
 mod typeface;
 mod user_prop;
-mod valve_terminal;
+pub(crate) mod valve_terminal;
 mod workshop;
 
 pub use added_part::{HeldBy, Hold, holding};

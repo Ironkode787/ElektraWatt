@@ -596,7 +596,7 @@ impl Command for SetModulePart {
         if self.parts.is_some() && crate::commands::assembly::is_terminal(tx, m) {
             // Rule 8: a part of more positions grows the box only where its page has room, as raising the count does.
             let now = crate::commands::fluid::count_in(tx, &dev).map_or(0, |c| c.own);
-            crate::commands::valve_terminal::seat_counted(tx, m, was, now)?;
+            crate::commands::valve_terminal::seat_with_room(tx, m, (now > was).then_some(now))?;
         }
         let mut outcome = Outcome::primary((Kind::Device, m.cast()));
         outcome.notices = notices;

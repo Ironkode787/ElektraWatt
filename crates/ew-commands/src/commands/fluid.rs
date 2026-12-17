@@ -291,7 +291,7 @@ impl Command for SetValveOccupancy {
         let p = self.position;
         crate::commands::valve_terminal::refuse_row(tx, self.module, p, &self.occupancy)?;
         let child = set_position(tx, self.module, p, &self.occupancy, false)?;
-        crate::commands::assembly::seat_reps(tx, self.module)?;
+        crate::commands::valve_terminal::seat_with_room(tx, self.module, None)?;
         let primary = child.unwrap_or(self.module);
         Ok(Outcome::primary((Kind::Device, primary.cast())))
     }

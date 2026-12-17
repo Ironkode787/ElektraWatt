@@ -669,8 +669,11 @@ new port, the first keeps its override and its medium definition and the other's
 representation is drawn in its place with the symbol that draws the new FnDef, chosen and drawn as the part
 normaliser does (doc 07 §5.11), the tubes at a port the new drawing moves following it; where no symbol draws it, it
 keeps its graphics, a symbol CP that draws a port at another index gets a pin map entry and a notice says it is still
-drawn as before. N-FL-1 runs when a device is new or its valve part (the first
-part use with solenoids) changed: an accessory part added or a quantity changed leaves the functions alone. The part
+drawn as before. A valve on a position of a terminal drawn as its positions is then seated as the positions table
+seats it ([11](11-valve-terminals.md) §3.2): a wider valve widens its cell and the valves to its right move with their
+tubes, never refused for room; where its part then leaves its page, EW-FL-021 reports it. N-FL-1 runs when a device
+is new or its valve part (the first part use with solenoids) changed: an accessory part added or a quantity changed
+leaves the functions alone. The part
 change's preview (`Engine::preview`) shows the notices. **N-FL-5** is `tube_tags`, after `wire_numbering`: under the scheme `page_counter` a fluid
 line of the transaction without a counter, or with one another fluid line of its page holds, gets the lowest free
 counter of its page; without a scheme a new line has none (`wire_numbering` leaves fluid lines to it). A transaction

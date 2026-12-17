@@ -27,8 +27,10 @@
 //!   representation is drawn in its place with the symbol that draws the new FnDef, as the part normaliser chooses
 //!   and redraws it (`part_functions::symbol_for`, `part_functions::redraw`); where none does, it keeps its graphics,
 //!   a symbol CP that draws a CP at another index than the new FnDef's gets a pin-map entry to it, and a notice says
-//!   it is still drawn as before. The preview of the part change (`Engine::preview`) shows the notices before the
-//!   commit.
+//!   it is still drawn as before. A valve on a position of a terminal is then seated as the positions table seats it
+//!   (`valve_terminal::seat_with_room`): a wider valve widens its cell and the valves to its right move with their
+//!   tubes; where its part then leaves its page, EW-FL-021 says so (doc 11 §3.2, *A terminal over several pages*).
+//!   The preview of the part change (`Engine::preview`) shows the notices before the commit.
 //! - **Entries and functions.** A coil function is the function of an entry when its `template_entry` names that entry
 //!   and its FnDef is the entry's; the others then take, in ID order, the first entry left with their FnDef.
 //!
@@ -95,6 +97,8 @@ impl Normaliser for ValveFunctions {
 
     fn run(&self, tx: &mut TxBuilder<'_>) -> Result<bool, CmdError> {
         let mut changed = false;
+        // The modules or terminals whose valve on a position was replaced: seated again once every device follows.
+        let mut seat: BTreeSet<Id<Device>> = BTreeSet::new();
         for key in tx.changed_of(Kind::Device) {
             let Some(dev) = tx.get::<Device>(key.1.cast()) else {
                 continue;
@@ -105,14 +109,25 @@ impl Normaliser for ValveFunctions {
             if !valve_part_changed(tx, &dev, part.id) {
                 continue;
             }
-            changed |= follow_part(tx, &dev, &part)?;
+            let (followed, replaced) = follow_part(tx, &dev, &part)?;
+            changed |= followed;
+            if replaced
+                && dev.position.is_some()
+                && let Some(parent) = dev.parent
+            {
+                seat.insert(parent);
+            }
+        }
+        for parent in seat {
+            crate::commands::valve_terminal::seat_with_room(tx, parent, None)?;
         }
         Ok(changed)
     }
 }
 
-/// One device's functions made to follow its valve part.
-fn follow_part(tx: &mut TxBuilder<'_>, dev: &Device, part: &LibCopy<Part>) -> Result<bool, CmdError> {
+/// One device's functions made to follow its valve part: whether anything changed, and whether its valve function was
+/// replaced (d).
+fn follow_part(tx: &mut TxBuilder<'_>, dev: &Device, part: &LibCopy<Part>) -> Result<(bool, bool), CmdError> {
     let solenoids = ew_derive::valve_solenoids(&part.item)
         .unwrap_or_default()
         .to_vec();
@@ -139,6 +154,7 @@ fn follow_part(tx: &mut TxBuilder<'_>, dev: &Device, part: &LibCopy<Part>) -> Re
     }
     let mut has_main = held.iter().any(|(f, _)| f.role == FnRole::Main);
     let mut changed = false;
+    let mut replaced = false;
     // The device is named in a notice as the transaction leaves it (`TxBuilder::notice_naming`), a refusal now.
     let device = dev.id;
 
@@ -163,6 +179,7 @@ fn follow_part(tx: &mut TxBuilder<'_>, dev: &Device, part: &LibCopy<Part>) -> Re
                 replace_valve(tx, &f, (*def, &part.item.function_template[*i]), device)?;
             }
             changed = true;
+            replaced = true;
         }
     }
 
@@ -302,7 +319,7 @@ fn follow_part(tx: &mut TxBuilder<'_>, dev: &Device, part: &LibCopy<Part>) -> Re
         })?;
         changed = true;
     }
-    Ok(changed)
+    Ok((changed, replaced))
 }
 
 /// N-FL-1 (d): the valve function `f` takes the FnDef `def` of the valve part's template entry `entry` in place; its

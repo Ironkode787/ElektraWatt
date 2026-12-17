@@ -128,6 +128,18 @@ fn place_into(
     at: (i64, i64),
     terminal: Uuid,
 ) -> Result<Uuid, String> {
+    place(s, number, symbol, at, Some(terminal))
+}
+
+/// Places part `number`'s main function with its symbol `symbol` at `at`, into `terminal` when one is given; the new
+/// device.
+fn place(
+    s: &mut Session,
+    number: &str,
+    symbol: &str,
+    at: (i64, i64),
+    terminal: Option<Uuid>,
+) -> Result<Uuid, String> {
     let part = library_part(s, number);
     let key = edition(s, symbol);
     let copies = s
@@ -137,15 +149,14 @@ fn place_into(
     let symbol = s.starter_symbol_copy(&key).expect("the symbol");
     let page = fluid_page(s);
     let snapped = s.slot_box(page, at, 1).expect("a point").0;
+    let mut params = json!({"page": page.to_string(), "symbol": symbol.to_string(), "pos": [snapped.0, snapped.1],
+        "target": {"from_part": {"part": part.to_string(), "template": 0, "letter": "Q"}}, "copies": copies});
+    if let Some(t) = terminal {
+        params["into"] = json!(t.to_string());
+    }
     let mut out = Err(String::new());
     let made = new_devices(s, |s| {
-        out = run(
-            s,
-            "device.place",
-            json!({"page": page.to_string(), "symbol": symbol.to_string(), "pos": [snapped.0, snapped.1],
-            "target": {"from_part": {"part": part.to_string(), "template": 0, "letter": "Q"}},
-            "copies": copies, "into": terminal.to_string()}),
-        );
+        out = run(s, "device.place", params);
     });
     out.map(|()| made[0])
 }
@@ -1250,4 +1261,243 @@ fn a_stand_alone_valve_prints_where_its_coil_is_drawn() {
     let drawn = q.idx().reps_of_function(coil).next().expect("the coil is drawn");
     let place = ew_derive::rep_place_text(&q, drawn).expect("the coil's place");
     assert_eq!(printed, [format!("∞ {place}")]);
+}
+
+/// Choose part… on `device`: the starter part `number` in its place with what draws it, as the part dialog sends it
+/// (`Session::assign_part`, its own part); the receipt, or the refusal in words.
+fn choose_part(s: &mut Session, device: Uuid, number: &str) -> Result<ew_api::Receipt, String> {
+    let part = (s.library_parts().iter())
+        .find(|c| c.item.part_number.as_str() == number)
+        .map(|c| {
+            json!({"library": c.library_id.as_uuid().to_string(), "item": c.item_id.as_uuid().to_string(),
+            "version_req": "*"})
+        })
+        .unwrap_or_else(|| panic!("{number} among the library parts"));
+    let part: ew_schema::LibRef = serde_json::from_value(part).expect("a reference");
+    let cmd = s
+        .assign_part(&[device], &part, ew_api::AssignMode::Own, ew_units::Dec3::ONE)
+        .map_err(|e| format!("{e:?}"))?;
+    match s.execute(&cmd) {
+        Err(ew_api::CmdError::NeedsPreview { .. }) => s.preview(&cmd).and_then(|p| s.commit(p)),
+        other => other,
+    }
+    .map_err(|e| format!("{e}"))
+}
+
+/// The open findings of the check before a delivery, each as its rule and its sentence.
+fn delivery_findings(s: &Session) -> Vec<String> {
+    let mut out: Vec<String> = s
+        .check(&ew_api::checks::PRE_DELIVERY, ew_api::checks::CheckMode::Release)
+        .findings
+        .iter()
+        .filter(|f| f.is_open())
+        .map(|f| format!("{}: {}", f.rule, ew_checks::render(f, "en-GB")))
+        .collect();
+    out.sort();
+    out
+}
+
+/// The ends of the fluid lines on page 201.
+fn tube_ends(s: &Session) -> Vec<(i64, i64)> {
+    tables(s)
+        .connections
+        .iter()
+        .filter(|w| w.kind == "fluid")
+        .flat_map(|w| w.polyline.first().into_iter().chain(w.polyline.last()).copied())
+        .collect()
+}
+
+/// Each valve of `valves`, the k-th on position k, stands in its cell of the terminal's box with ports 2 and 4 on the
+/// cell's top edge, and a tube ends at each of them.
+fn assert_seated(s: &Session, terminal: Uuid, valves: &[Uuid]) {
+    let c = cells(s, terminal);
+    let ends = tube_ends(s);
+    for (i, v) in valves.iter().enumerate() {
+        let n = i + 1;
+        let working: Vec<(String, (i64, i64))> = ports(s, *v)
+            .into_iter()
+            .filter(|(d, _)| d == "2" || d == "4")
+            .collect();
+        assert_eq!(working.len(), 2, "position {n}: {working:?}");
+        for (d, (x, y)) in working {
+            assert_eq!(y, c[i].rect[1], "port {d} of position {n} on the top edge");
+            assert!(c[i].rect[0] < x && x < c[i].rect[2], "port {d} of position {n} in its cell: {c:?}");
+            assert!(ends.contains(&(x, y)), "a tube ends at port {d} of position {n}");
+        }
+    }
+}
+
+/// A valve on a terminal given a wider part on its device (Choose part…, N-FL-1 (d)) is seated as the positions table
+/// seats it (doc 11 §3.2): 5/2 → 5/3 widens position 1 and the valves to its right move with their tubes, back to 5/2
+/// narrows it again; every valve's cylinder keeps its tubes, a sensor stays on its cylinder, the check finds nothing the
+/// start lacked after each step, and two Undos give the start back. Before, the 5/3 was drawn over its neighbours and
+/// the check named it twice (EW-CORE-077).
+#[test]
+fn a_wider_valve_chosen_on_its_device_is_seated_and_its_neighbours_move() {
+    let mut s = project(195);
+    let vt = place_drawn_terminal(&mut s, (60_000_000, 80_000_000));
+    let valves: Vec<Uuid> = (1..=4).map(|n| fill(&mut s, vt, n, true)).collect();
+    let c = cells(&s, vt);
+    // Each cell's width in tenths of a millimetre: a cell's edges lie on thirds of a nanometre (the 10 px grid).
+    let widths = |c: &[SlotCell]| -> Vec<i64> {
+        c.iter()
+            .map(|x| (x.rect[2] - x.rect[0] + 50_000) / 100_000)
+            .collect()
+    };
+    let narrow = widths(&c);
+    let mut cylinders = Vec::new();
+    for (i, v) in valves.iter().enumerate() {
+        let cyl = place_into(
+            &mut s,
+            "EW-GEN-CYL-1",
+            "ew.iso.cylinder-double-acting",
+            (centre(&c[i]).0, 30_000_000),
+            vt,
+        )
+        .expect("the cylinder");
+        tube(&mut s, (*v, "4"), (cyl, "A")).expect("a tube to port 4");
+        tube(&mut s, (*v, "2"), (cyl, "B")).expect("a tube to port 2");
+        cylinders.push(cyl);
+    }
+    let air = place_into(
+        &mut s,
+        "EW-GEN-AIR-1",
+        "ew.iso.air-supply",
+        (20_000_000, 150_000_000),
+        vt,
+    )
+    .expect("the air supply");
+    tube(&mut s, (air, "1"), (vt, "1")).expect("a tube to the supply port");
+    let sensor = library_part(&s, "EW-GEN-CYS-1");
+    let copies = s
+        .starter_embed_part(sensor, &edition(&s, "ew.iso.cylinder-sensor"))
+        .expect("closure")
+        .map_or_else(Vec::new, |e| e.copies);
+    run(
+        &mut s,
+        "sensor.add",
+        json!({"actuators": [cylinders[1].to_string()], "at": ["extended"], "part": sensor.to_string(),
+        "copies": copies}),
+    )
+    .expect("a sensor on the second cylinder");
+    assert_seated(&s, vt, &valves);
+    let start = s.world().model;
+    let found = delivery_findings(&s);
+    let new = |s: &Session| -> Vec<String> {
+        (delivery_findings(s).into_iter())
+            .filter(|f| !found.contains(f))
+            .collect()
+    };
+
+    choose_part(&mut s, valves[0], "EW-GEN-VLV-53").expect("the 5/3 valve");
+    let wide = widths(&cells(&s, vt));
+    assert!(wide[0] > narrow[0], "position 1 is wider: {wide:?}");
+    assert_eq!(wide[1..], narrow[1..], "the others keep their width");
+    assert_seated(&s, vt, &valves);
+    assert_eq!(new(&s), Vec::<String>::new(), "with the 5/3 valve");
+
+    choose_part(&mut s, valves[0], "EW-GEN-VLV-3").expect("the 5/2 valve again");
+    assert_eq!(widths(&cells(&s, vt)), narrow, "every position as wide as at the start");
+    assert_seated(&s, vt, &valves);
+    assert_eq!(new(&s), Vec::<String>::new(), "with the 5/2 valve again");
+
+    s.undo(&ew_api::Origin::Gui).expect("undo the 5/2 valve");
+    s.undo(&ew_api::Origin::Gui).expect("undo the 5/3 valve");
+    let now = s.world().model;
+    assert!(
+        now.content_eq(&start),
+        "two Undos give the start back: {:?}",
+        now.content_diff(&start)
+    );
+}
+
+/// A wider valve whose terminal's box has no room to grow where it stands (another terminal's box beside it) is refused
+/// whole in the words of a raised count (doc 11 §3.2 rule 4), whether Choose part… gives it to the valve on the
+/// position or the positions table puts it there: one rule, one sentence, and nothing changes.
+#[test]
+fn a_wider_valve_without_room_is_refused_as_a_raised_count_is() {
+    let mut s = project(196);
+    let vt = place_drawn_terminal(&mut s, (60_000_000, 80_000_000));
+    let valves: Vec<Uuid> = (1..=4).map(|n| fill(&mut s, vt, n, true)).collect();
+    let right = cells(&s, vt).last().expect("a cell").rect[2];
+    let other = place_drawn_terminal(&mut s, (right + 8_000_000, 80_000_000));
+    assert_ne!(other, vt);
+    let start = s.world().model;
+    let name = ew_derive::short_tag(&s.query(), Id::from_uuid(vt));
+    let said = format!("4 positions of {name} do not fit on 201 where its box stands: ");
+    let chosen = choose_part(&mut s, valves[0], "EW-GEN-VLV-53").expect_err("no room");
+    let wide = library_part(&s, "EW-GEN-VLV-53");
+    let copies = merged(
+        s.module_part_copies(wide),
+        s.cell_copies(Some(vt), &[wide], None),
+    );
+    let table = bulk(
+        &mut s,
+        "valve.set_positions",
+        json!({"terminal": vt.to_string(), "copies": copies, "rows": [
+            {"position": 1, "holds": {"valve": {"state": "used", "part": wide.to_string()}}}]}),
+    )
+    .expect_err("no room");
+    // The refusal is worded alike; what refused it (the command, or the normaliser of a part change) differs.
+    let sentence = |e: &str| e.split_once(": ").map_or(e, |(_, t)| t).to_owned();
+    assert!(sentence(&chosen).starts_with(&said), "{chosen}");
+    assert_eq!(sentence(&table), sentence(&chosen), "one rule, one sentence");
+    let now = s.world().model;
+    assert!(now.content_eq(&start), "nothing changed: {:?}", now.content_diff(&start));
+}
+
+/// N-FL-1 (d) on a stand-alone valve: a 5/2 valve with a tube at every port, given a 3/2 valve on its device (Choose
+/// part…), keeps its tubes at ports 1, 2 and 3, which end at the new symbol's ports; the tubes at 4 and 5, ports the new
+/// valve lacks, are deleted, each said in words: "the line at port 4 of -201Q1 went: the new valve has no port 4".
+#[test]
+fn a_valve_given_fewer_ports_says_which_tubes_went() {
+    let mut s = project(198);
+    let at = |x: i64, y: i64| (x * 1_000_000, y * 1_000_000);
+    let valve = place(
+        &mut s,
+        "EW-GEN-VLV-1",
+        "ew.iso.valve-5-2-sol-spring",
+        at(100, 100),
+        None,
+    )
+    .expect("the valve");
+    let cyl = place(
+        &mut s,
+        "EW-GEN-CYL-1",
+        "ew.iso.cylinder-double-acting",
+        at(100, 40),
+        None,
+    )
+    .expect("the cylinder");
+    let air = place(&mut s, "EW-GEN-AIR-1", "ew.iso.air-supply", at(40, 160), None).expect("the air supply");
+    let quiet: Vec<Uuid> = [70, 130]
+        .into_iter()
+        .map(|x| place(&mut s, "EW-GEN-SIL-1", "ew.iso.silencer", at(x, 160), None).expect("a silencer"))
+        .collect();
+    for (port, other) in [
+        ("4", (cyl, "A")),
+        ("2", (cyl, "B")),
+        ("1", (air, "1")),
+        ("3", (quiet[0], "1")),
+        ("5", (quiet[1], "1")),
+    ] {
+        tube(&mut s, (valve, port), other).expect(port);
+    }
+    assert_eq!(tube_ends(&s).len(), 10, "five tubes");
+    let r = choose_part(&mut s, valve, "EW-GEN-VLV-2").expect("the 3/2 valve");
+    let name = ew_derive::short_tag(&s.query(), Id::from_uuid(valve));
+    let said: Vec<String> = r.outcome.notices.iter().map(ew_api::Text::english).collect();
+    for port in ["4", "5"] {
+        let line = format!("the line at port {port} of {name} went: the new valve has no port {port}");
+        assert!(said.contains(&line), "{line}: {said:?}");
+    }
+    assert_eq!(tube_ends(&s).len(), 6, "the tubes at 1, 2 and 3 stay");
+    let ends = tube_ends(&s);
+    let mut kept: Vec<String> = Vec::new();
+    for (d, p) in ports(&s, valve) {
+        assert!(ends.contains(&p), "a tube ends at port {d}");
+        kept.push(d);
+    }
+    kept.sort();
+    assert_eq!(kept, ["1", "2", "3"], "the 3/2 valve's ports");
 }

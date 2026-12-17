@@ -224,9 +224,9 @@ impl Command for SetCount {
             }
         }
         if new > count.own && !self.new_pages.is_empty() {
-            notices.extend(flow_on(tx, t, &self.new_pages, count.own, new)?);
+            notices.extend(flow_on(tx, t, &self.new_pages, new)?);
         } else {
-            seat_counted(tx, t, count.own, new)?;
+            seat_with_room(tx, t, (new > count.own).then_some(new))?;
             notices.extend(drop_empty_parts(tx, t)?);
         }
         notices.extend(crate::commands::plc::readdress_notices(tx, &before, &affected)?);
@@ -236,20 +236,26 @@ impl Command for SetCount {
     }
 }
 
-/// Seats the valves of `terminal`, whose count of positions went from `was` to `now` (`seat_reps`), and refuses a box
-/// drawn as its positions that grew out of its page's drawing area or onto another box, saying how many fit there
-/// (doc 11 §3.2 rule 4): "10 positions of -202K1 do not fit on 202 where its box stands: 8 do". Raising the count and
-/// replacing the part by one of more positions (rule 8) are refused by this one check.
-pub(crate) fn seat_counted(
+/// Seats the valves of the terminal whose positions `parent` gives (`seat_reps`): the one end of every step that
+/// changes what its cells hold or how many there are (doc 11 §3.2, *A terminal over several pages*, rule 13). A wider
+/// valve, whether the positions table, the one-row form or a part chosen on the valve (N-FL-1 (d)) puts it there,
+/// widens its cell and moves its neighbours; where its part then leaves its page, EW-FL-021 says so with its fix
+/// Continue the drawing. Only a count raised in this step to `raised` (rule 4; a part of more positions, rule 8) is
+/// refused where a box drawn as its positions grew out of its page's drawing area or onto another box, saying how many
+/// fit there: "10 positions of -202K1 do not fit on 202 where its box stands: 8 do".
+pub(crate) fn seat_with_room(
     tx: &mut TxBuilder<'_>,
-    terminal: Id<Device>,
-    was: u16,
-    now: u16,
+    parent: Id<Device>,
+    raised: Option<u16>,
 ) -> Result<(), CmdError> {
-    crate::commands::assembly::seat_reps(tx, terminal)?;
-    if now > was
-        && let Some((page, fit, _)) = crate::commands::assembly::unfit_box(tx, terminal)?
-    {
+    crate::commands::assembly::seat_reps(tx, parent)?;
+    let Some(now) = raised else {
+        return Ok(());
+    };
+    let Some(terminal) = crate::commands::assembly::terminal_of(tx, parent) else {
+        return Ok(());
+    };
+    if let Some((page, fit, _)) = crate::commands::assembly::unfit_box(tx, terminal)? {
         return tx.reject(text!(
             "refusal-valve-count-no-room",
             now.to_string(),
@@ -275,15 +281,14 @@ fn parts_as_drawn(parts: &[ew_derive::TerminalPart]) -> Vec<crate::commands::Par
         .collect()
 }
 
-/// Rule 11 of a terminal over several pages (doc 11 §3.2): a raised count of `terminal` grows its last part; where that
-/// no longer fits where it stands, the positions flow on from it (`ew_derive::PartFlow`) onto the pages `new_pages`,
-/// drawn by `valve_terminal.draw_parts`, whose lines are returned. Refused as [`seat_counted`] refuses where the pages
-/// do not hold the parts that flow on.
+/// Rule 11 of a terminal over several pages (doc 11 §3.2): a count of `terminal` raised to `now` grows its last part;
+/// where that no longer fits where it stands, the positions flow on from it (`ew_derive::PartFlow`) onto the pages
+/// `new_pages`, drawn by `valve_terminal.draw_parts`, whose lines are returned. Refused as [`seat_with_room`] refuses
+/// where the pages do not hold the parts that flow on.
 fn flow_on(
     tx: &mut TxBuilder<'_>,
     terminal: Id<Device>,
     new_pages: &[NewPartPage],
-    was: u16,
     now: u16,
 ) -> Result<Vec<Text>, CmdError> {
     crate::commands::assembly::seat_reps(tx, terminal)?;
@@ -294,12 +299,12 @@ fn flow_on(
     let q = ew_derive::Q::new(&model);
     let parts = ew_derive::drawn_parts(&q, terminal);
     let (Some(last), Some(flow)) = (parts.last(), ew_derive::PartFlow::of(&q, terminal)) else {
-        return seat_counted(tx, terminal, was, now).map(|()| Vec::new());
+        return seat_with_room(tx, terminal, Some(now)).map(|()| Vec::new());
     };
     let at = q.reps().get(last.rep).map_or(flow.anchor, |r| r.pos);
     let laid = flow.flow(&q, last.cells.start, &[(last.page, at)], last.page);
     if laid.iter().filter(|(_, place)| place.is_none()).count() > new_pages.len() {
-        return seat_counted(tx, terminal, was, now).map(|()| Vec::new());
+        return seat_with_room(tx, terminal, Some(now)).map(|()| Vec::new());
     }
     let mut kept = parts_as_drawn(&parts[..parts.len() - 1]);
     let mut pages = new_pages.iter();
@@ -470,7 +475,8 @@ pub struct PositionRow {
 /// ("EW-GEN-K-1 is no valve for a valve terminal: such a valve names its solenoids and has no PLC data"), as
 /// [`refuse_row`] refuses it for `valve.set_occupancy` too. On a terminal drawn as its positions, a valve for whose
 /// valve function neither the project nor `copies` holds a symbol to draw it in its cell is put undrawn, which a notice
-/// says (`seat_reps`). Bulk: previewed, one undo step. Outcome: the terminal.
+/// says; a wider valve is seated, its neighbours moved, whether its part has room or not ([`seat_with_room`]). Bulk:
+/// previewed, one undo step. Outcome: the terminal.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct SetPositions {
@@ -650,7 +656,7 @@ impl Command for SetPositions {
             crate::commands::fluid::set_position(tx, module, row.position, &row.holds, true)?;
             changes.push((module, row.position, before, outputs));
         }
-        crate::commands::assembly::seat_reps(tx, t)?;
+        seat_with_room(tx, t, None)?;
         // Worded once the normalisers are done: a new valve by the tag numbering gives it.
         for (module, p, before, outputs) in changes {
             tx.notice_named(move |tx| {

@@ -106,7 +106,12 @@ a terminal drawn as its positions) draws what is missing and moves valves an ear
 a valve whose symbol on the box's page is wider (a 5/3 valve, fifteen steps) takes its width and a step to spare
 (`SlotFrame::with_cells`, `ew_derive::box_frame`); `seat_reps` gives the box the outline of those cells, its corner kept,
 so it grows to the right, and the valves of the cells to its right move with their tubes; the sub-base and the cell
-numbers follow. A terminal drawn before keeps its place. The starter parts hold a 5/3 valve for a terminal,
+numbers follow. Every way a valve on a position gets wider ends the same, in one function (`seat_with_room`): the
+positions table, its one-row form, the terminal's part and a part chosen on the valve's device (Choose part…, N-FL-1
+(d)). The valve is seated and its neighbours move; where its part then leaves its page, EW-FL-021 reports it with its
+fix Continue the drawing (*A terminal over several pages*, rule 13). A wider valve is never refused for room; only a
+count raised by a command that names no new pages is (rules 4 and 8 of the count). A terminal drawn before keeps its
+place. The starter parts hold a 5/3 valve for a terminal,
 EW-GEN-VLV-53 (closed centre, solenoids 14 and 12). Only a valve for a terminal whose valve FnDef has no fluid symbol
 (`CataloguePart::cell_symbol`) is listed by the station view and the cell's browser with the reason, and not put on a
 position. A command that puts a valve on a position of a terminal drawn as its positions while the project holds no
@@ -202,7 +207,7 @@ valve positions"); EW-GEN-VTM-1 and the multipin EW-GEN-VTP-1 are of one size.
    and the common is a pin no position of the range takes (`plug_pins` reads the pins up to the range's top).
 8. **Replacing the part** (Replace on the head, `plc.set_module_part`) keeps the count where the new part's range
    holds it; else the terminal takes the new part's count, refused as rule 5 refuses while a position above it is
-   held, and as rule 4 refuses where the box would grow out of its room (one check, `seat_counted`, for both).
+   held, and as rule 4 refuses where the box would grow out of its room (one check, `seat_with_room`, for both).
 
 *What a person sees.* On the fluid page 202 he chooses Fluid ▸ Place ▸ Valve terminal…, A new terminal…, then EW-GEN-VTM-2: its
 box hangs on the pointer with four cells, and the card reads "Positions [4] 4 to 24". He types 8; the box shows eight
