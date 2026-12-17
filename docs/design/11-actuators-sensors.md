@@ -72,7 +72,8 @@ electrical page and wired through terminals to an input) or **plugged** (into an
      across a gap too narrow for both blocks: -201B2's stays beside its mark and -201B3's stands above its own. The
      other way round is the same picture mirrored, so the rule that needs nothing beyond the placer's order is kept;
    - the block's place is derived as the mark's is, by the text placer at every drawing, and never stored; a text the
-     person moved stays where it was put ([06a](06a-texts-window.md) §5.4), as a dragged mark does;
+     person moved stays where it was put ([06a](06a-texts-window.md) §5.4), as a dragged mark does, and leaves the
+     block: the other two stay together at the block's place, and a block is moved by moving each of its texts;
    - a mark whose derived place lies on a neighbouring symbol after a turn is not solved by N-FL-6: the check names
      it (EW-CORE-077 for the mark, EW-CORE-076 for its texts) and the person drags the mark, which then keeps its
      place (rule 4).
