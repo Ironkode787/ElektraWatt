@@ -115,10 +115,10 @@ pub enum SortBy {
 }
 
 impl SortBy {
-    /// Whether a navigator kind has an order of its own: the Terminal strips' mounting order and the one order of the
-    /// structure (`ew_derive::structure_order`).
+    /// Whether a navigator kind has an order of its own: the Terminal strips' mounting order, the one order of the
+    /// structure (`ew_derive::structure_order`) and the Air consumption report's order (doc 11 §5.7).
     pub fn has_order(kind: NavKind) -> bool {
-        matches!(kind, NavKind::Strips | NavKind::Structure)
+        matches!(kind, NavKind::Strips | NavKind::Structure | NavKind::Air)
     }
 
     /// The default sort of a navigator kind: `Order` where it has one ([`SortBy::has_order`]), else the label.

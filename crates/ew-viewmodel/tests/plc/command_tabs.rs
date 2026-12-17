@@ -47,9 +47,19 @@ fn every_plc_and_fluid_command_has_a_button_on_its_tab() {
         if !discipline || ROW_ONLY.contains(&a.id) {
             continue;
         }
+        let on_tab = |id: &str| {
+            ACTIONS.iter().any(|m| {
+                m.id == id
+                    && m.placement
+                        .is_some_and(|p| matches!(p.tab, Tab::Plc | Tab::Fluid))
+            })
+        };
+        // A command in the split of a button there counts as its button's (Air consumption in Actuators').
+        let in_split = ew_viewmodel::command_bar::SPLITS
+            .iter()
+            .any(|(main, variants)| variants.contains(&a.id) && on_tab(main));
         assert!(
-            a.placement
-                .is_some_and(|p| matches!(p.tab, Tab::Plc | Tab::Fluid)),
+            on_tab(a.id) || in_split,
             "{} has no button on the PLC or the Fluid tab",
             a.id
         );

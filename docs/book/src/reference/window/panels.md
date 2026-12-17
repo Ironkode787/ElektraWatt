@@ -18,19 +18,19 @@ highlights**.
 
 ### Properties
 
-The property grid: the members of the selection, each editable in place. Its header names what is picked, with a line
-of facts under it (what it is, where it is drawn, its structure) and a filter icon; Ctrl+F opens the filter there too,
-and it finds a row in a closed topic. The rows looked for and edited most come first, such as a device's tag, function
-text, part and location, or a wire's number, potential, cross-section and colour. Below them each topic is one line:
-closed, it shows its values, such as Technical data 16 A · C; a click, or Enter on it, opens it, and the pane
-remembers what you opened or closed. More, last, holds what a rare case needs. A read-only value is grey and a set one
-black; a value that comes from elsewhere is in italics. The pointer resting on a row's label explains the row. A derived value's chip
-names where it comes from, such as the profile or the potential. A row's menu holds the actions of that member, such
-as Choose part on the Parts row, Go to source on a derived value, and Mark not used on a device's connection point. A
-wire and an interruption point show their potential's definition, where its type and voltage are set, or Define
-potential… when it has none. An edit counts once you leave the field, and Ctrl+Z takes it back; an edit that changes
-more than its field, such as a numbering format that renames devices, first shows in Preview what changes and waits
-for Apply. View ▸ Panels ▸ Properties shows it; Edit ▸ Properties of selection moves the focus to it. See [Choose
+The property grid: the members of the selection, each editable in place. Its header names what is picked, with a line of
+facts under it (what it is, where it is drawn, its structure) and a filter icon; Ctrl+F opens the filter there too, and
+it finds a row in a closed topic. The rows looked for and edited most come first, such as a device's tag, function text,
+part and location, or a wire's number, potential, cross-section and colour. Below them each topic is one line: closed,
+it shows its values, such as Technical data 16 A · C; a click, or Enter on it, opens it, and the pane remembers what you
+opened or closed. More, last, holds what a rare case needs. A read-only value is grey and a set one black; a value that
+comes from elsewhere is in italics. The pointer resting on a row's label explains the row. A derived value's chip names
+where it comes from, such as the profile or the potential. A row's menu holds the actions of that member, such as Choose
+part on the Parts row, Go to source on a derived value, and Mark not used on a device's connection point. A wire and an
+interruption point show their potential's definition, where its type and voltage are set, or Define potential… when it
+has none. An edit counts once you leave the field, and Ctrl+Z takes it back; an edit that changes more than its field,
+such as a numbering format that renames devices, first shows in Preview what changes and waits for Apply. View ▸ Panels
+▸ Properties shows it; Edit ▸ Properties of selection moves the focus to it. See [Choose
 parts](../../how-to/choose-parts.md).
 
 ### Find
@@ -86,15 +86,15 @@ The pages in folio order, flat or by section. The pages by function and location
 [Project structure](#project-structure).
 
 The two buttons beside the filter make a page and a section; a right click on a section offers the same, and Edit
-section… changes that section's title and folio range (Project properties link each section to it as well). A right click
-on a page opens it and offers Open page in a new tab, Title block fields…, Page properties, New page… and Delete page.
-A section is a range of folios with a title, such as 100 to 199: New section proposes the next number and the next
-hundred, and the tree lists the section at once, still empty. New page fills in the next free folio: after the page
-you right-clicked, inside its section; after the last page of a section you right-clicked (its first folio when it is
+section… changes that section's title and folio range (Project properties link each section to it as well). A right
+click on a page opens it and offers Open page in a new tab, Title block fields…, Page properties, New page… and Delete
+page. A section is a range of folios with a title, such as 100 to 199: New section proposes the next number and the next
+hundred, and the tree lists the section at once, still empty. New page fills in the next free folio: after the page you
+right-clicked, inside its section; after the last page of a section you right-clicked (its first folio when it is
 empty); else, in the section for pages of the kind you choose (the one that holds such pages, or whose title says so:
-Pneumatics for a fluid page), after the open page. Place offers the end of the section instead. The folio stays yours
-to change: the dialog says where the number in the field puts the page ("Stands after 101 Wiring, before 105
-Controls") and which page has a folio already taken; a number you typed stays when you change the kind.
+Pneumatics for a fluid page), after the open page. Place offers the end of the section instead. The folio stays yours to
+change: the dialog says where the number in the field puts the page ("Stands after 101 Wiring, before 105 Controls") and
+which page has a folio already taken; a number you typed stays when you change the kind.
 
 ### Devices
 
@@ -135,11 +135,11 @@ its name written with hyphens for spaces (`bus:profibus-dp`).
 
 ### PLC grid
 
-The PLC navigator's channels as a table, in the bottom dock of the [PLC workspace](../../how-to/plc-workspace.md): address,
-target, symbol, function text, designation, module, channel, kind, data type, signal range, safety, process tag,
-state, the page it is placed on, station, rack, slot and comment. The designation, address, symbol, state, target,
-comment, data type and signal range are edited in their cells, the slot in its cell as a number or `<rack>.<slot>`;
-a channel's safety data is edited in Properties. Its filter takes the PLC navigator's words.
+The PLC navigator's channels as a table, in the bottom dock of the [PLC workspace](../../how-to/plc-workspace.md):
+address, target, symbol, function text, designation, module, channel, kind, data type, signal range, safety, process
+tag, state, the page it is placed on, station, rack, slot and comment. The designation, address, symbol, state, target,
+comment, data type and signal range are edited in their cells, the slot in its cell as a number or `<rack>.<slot>`; a
+channel's safety data is edited in Properties. Its filter takes the PLC navigator's words.
 
 ### Bus
 
@@ -149,11 +149,12 @@ segment's members in order from its start (a port at an end marked *end*, a conn
 or *not terminated*, the cables between them), and **Ports without a net**. Selecting a net shows its name, bus, rate
 and master in Properties; selecting a port shows its interface, role, address, termination and nets.
 
-As a table each port is a row: device, interface, address, termination, listed in, bus, role and nets. A port on a
-drawn bus line stands twice, under its logical net and again under its physical net's segment, and **Listed in** says
-which row is which (*logical net*, *physical net* or *no net*). Type an address into its cell as the row shows it: a number for a PROFIBUS station, a PROFINET device name with its IP address (`cpx-1
-192.168.0.10`, then `mask` and `gateway` with theirs), `pos 2` and `alias 1001` for EtherCAT, `port 3` for an IO-Link
-port, or `TBD`; an empty cell is a port without an address. The termination cell takes on or off.
+As a table each port is a row: device, interface, address, termination, listed in, bus, role and nets. A port on a drawn
+bus line stands twice, under its logical net and again under its physical net's segment, and **Listed in** says which
+row is which (*logical net*, *physical net* or *no net*). Type an address into its cell as the row shows it: a number
+for a PROFIBUS station, a PROFINET device name with its IP address (`cpx-1 192.168.0.10`, then `mask` and `gateway` with
+theirs), `pos 2` and `alias 1001` for EtherCAT, `port 3` for an IO-Link port, or `TBD`; an empty cell is a port without
+an address. The termination cell takes on or off.
 
 ### Fluid
 
@@ -197,18 +198,18 @@ report; nothing is typed here. Under the grid stands the first of the notes, all
 
 ### Actuator table
 
-The project's cylinders, grippers and drives, one row per actuator, in the bottom dock of the
-[Fluid workspace](../../how-to/fluid-workspace.md): its tag, function text, part, the valve that drives it, then each
-sensor with its input (retracted, extended), the sensor part, and its duty and air: **Cycles/min**, **Load N** and
-**Speed mm/s** typed, **Force adv. N**, **Load share**, **Air/min Nl/min** and **Valve flow l/min** computed.
-**Columns** adds the valve's outputs, the intermediate sensors, Pressure, Force retr., Air/cycle, Flow needed and the
-page. Type a function text into **Function**, a mountable part into **Sensor part** to give the row's sensors that
-part, and a number into the duty's cells (with its unit, `400 N`, if you like; **Fill down** and paste work on marked
-rows). A load share above the project's share stands in the warning colour with a triangle, a valve flow below the need
-with an information icon. A cylinder whose part gives no piston diameter reads **— Edit part…**, which opens Parts at
-that size; one without a part **— Choose part…**. The menu on selected rows holds **Add sensors…**, **Plug into
-inputs of** a station with free inputs (the sensors not yet connected, in table order, previewed as one step), **Draw
-on an electrical page…** (one sensor after another on the pointer) and **Unplug**.
+The project's cylinders, grippers and drives, one row per actuator, in the bottom dock of the [Fluid
+workspace](../../how-to/fluid-workspace.md): its tag, function text, part, the valve that drives it, then each sensor
+with its input (retracted, extended), the sensor part, and its duty and air: **Cycles/min** and **Load N** typed,
+**Force adv. N**, **Load share** and **Air/min Nl/min** computed. **Columns** adds the valve's outputs, the intermediate
+sensors, Speed (typed), Pressure, Force retr., Air/cycle, Flow needed, Valve flow and the page. Type a function text
+into **Function**, a mountable part into **Sensor part** to give the row's sensors that part, and a number into the
+duty's cells (with its unit, `400 N`, if you like; **Fill down** and paste work on marked rows). A load share above the
+project's share stands in the warning colour with a triangle, a valve flow below the need with an information icon. A
+cylinder whose part gives no piston diameter reads **— Edit part…**, which opens Parts at that size; one without a part
+**— Choose part…**. The menu on selected rows holds **Add sensors…**, **Plug into inputs of** a station with free inputs
+(the sensors not yet connected, in table order, previewed as one step), **Draw on an electrical page…** (one sensor
+after another on the pointer) and **Unplug**.
 
 ### Potentials
 

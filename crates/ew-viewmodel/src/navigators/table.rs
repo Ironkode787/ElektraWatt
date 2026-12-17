@@ -239,10 +239,11 @@ pub struct Chooser {
 ///   Colour and Page in the chooser).
 /// - Air consumption: what a person reads of each consumer (doc 11 §5.7): its part, pressure, cycles, air and the
 ///   nominal flow with the note (Function, Cylinder, Cylinder Nl and Tubes Nl in the chooser).
-/// - Actuators: the valve and the sensors with their inputs, then the duty typed and the figures a person decides on:
-///   the advancing force, the load share, the air per minute and the valve flow (Outputs, Intermediate, Pressure,
-///   Force retracting, Air per cycle, Flow needed and Page in the chooser), so that the table reads at 1920 × 1080 with
-///   the Project panel open.
+/// - Actuators: the valve and the sensors with their inputs, then the cycles and the load typed and the figures a person
+///   decides on: the advancing force (where Edit part… stands), the load share and the air per minute (Outputs,
+///   Intermediate, Speed, Pressure, Force retracting, Air per cycle, Flow needed, Valve flow and Page in the chooser),
+///   so that it shows whole at 2560 × 1440 and its last three columns follow a short scroll at 1920 × 1080 beside the
+///   Fluid panel.
 pub fn opening_columns(kind: NavKind) -> Option<&'static [&'static str]> {
     match kind {
         NavKind::Pages => Some(&["title", "changed_in"]),
@@ -289,11 +290,9 @@ pub fn opening_columns(kind: NavKind) -> Option<&'static [&'static str]> {
             "sensor_part",
             "cycles",
             "load",
-            "speed",
             "force_adv",
             "load_share",
             "air_min",
-            "valve_flow",
         ]),
         _ => None,
     }

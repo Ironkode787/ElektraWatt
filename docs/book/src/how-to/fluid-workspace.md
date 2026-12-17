@@ -154,12 +154,14 @@ station on PROFIBUS DP", "Valve terminal · multipin, wired"):
 A cylinder's force and air come from its part's sizes (piston diameter, rod diameter, stroke) and the pressure of the
 medium that reaches its ports, so give the air supply its medium first (see [The medium](#the-medium)).
 
-1. Choose **Actuators** on the Fluid tab (the Actuator table). Each cylinder reads its pressure, its force advancing,
-   and the air of one cycle, its tubes' air included. A part made in **Parts** reads them as soon as its **Cylinder**
-   group gives its sizes; a part without them reads **— Edit part…**, which opens Parts at the size it lacks.
-2. Type the **Cycles/min**, the **Load N** it moves and its **Speed mm/s**, or type them in the cylinder's
-   Properties, group **Duty**. **Air/min** follows; a load above 70 % of the force stands in the warning colour, and
-   a valve whose nominal flow is below what the speed needs has an information icon.
+1. Choose **Actuators** on the Fluid tab (the Actuator table). Each cylinder reads its force advancing; **Columns**
+   adds its pressure and the air of one cycle, its tubes' air included. A part made in **Parts** reads them as soon as
+   its **Cylinder** group gives its sizes; a part without them reads **— Edit part…**, which opens Parts at the size it
+   lacks.
+2. Type the **Cycles/min** and the **Load N** it moves, or type them in the cylinder's Properties, group **Duty**,
+   with its **Speed**. **Air/min** follows; a load above 70 % of the force stands in the warning colour, and a valve
+   whose nominal flow is below what the speed needs has an information icon in the column **Valve flow** (under
+   **Columns**).
 3. Choose **Fluid ▸ Lists ▸ Air consumption** (or the arrow of **Actuators** on the Fluid tab): per supply its
    cylinders, the leakage allowance and each service unit with the air it passes, in the warning colour above its
    nominal flow. The checks EW-FL-018 to EW-FL-020 say the same in Messages.

@@ -325,12 +325,16 @@ pub static DEVICE: Face = Face {
         Line::topic("bus_symbol", At::Category(Category::BusSymbol)),
         // An actuator's sensors, a row per position.
         Line::topic("sensors", At::Row("device/derived.sensor")),
-        // An actuator's duty typed and its air and force (doc 11 §5.7); closed, its cycles, load share and air per
-        // minute.
+        // An actuator's duty typed, then its air and force in the order of doc 11 §5.7 (its summary: its cycles, load
+        // share and air per minute).
         Line::summary("duty", At::Only("device/duty.cycles")),
-        Line::summary("duty", At::Only("device/derived.air.load_share")),
-        Line::summary("duty", At::Only("device/derived.air.minute")),
         Line::topic("duty", At::Row("device/duty")),
+        Line::topic("duty", At::Only("device/derived.air.pressure")),
+        Line::topic("duty", At::Only("device/derived.air.force_adv")),
+        Line::topic("duty", At::Only("device/derived.air.force_retr")),
+        Line::summary("duty", At::Only("device/derived.air.load_share")),
+        Line::topic("duty", At::Only("device/derived.air.cycle")),
+        Line::summary("duty", At::Only("device/derived.air.minute")),
         Line::topic("duty", At::Row("device/derived.air")),
         // The part uses below the Part row, an added part's under its own, and a strip's accessories.
         Line::summary("parts", At::Row("device/parts[].part")),

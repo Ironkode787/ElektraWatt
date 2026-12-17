@@ -629,12 +629,18 @@ pub(super) fn duty_rows(q: &Q, device: Id<Device>) -> Vec<Built> {
         } else {
             via()
         };
-        out.push(row(
+        let mut built = row(
             "air.load_share",
             text!("field-device-derived-air-load-share"),
             vec![text!("air-row-share", plain(share))],
             provenance,
-        ));
+        );
+        // The grid has no warning tone for a row: the line under it says the share is passed (EW-FL-018 says it in
+        // the header's findings).
+        if a.above(air.load_warning) {
+            built.row.note = Some(text!("via-air-above", plain(air.load_warning)));
+        }
+        out.push(built);
     }
     // After "≈" where a tube's length is an estimate.
     if let (Some(cycle), Some(tubes)) = (a.per_cycle, a.tubes) {

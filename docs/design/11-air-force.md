@@ -123,14 +123,16 @@ demand at the stated cycle rates; times, peaks and pressure drops are left out, 
   the information icon; a cell after "≈" keeps the sign. A not-sized actuator's Force adv. cell reads "— Edit part…"
   as a link that opens Parts at the part's first missing size ("— Choose part…" for an actuator without a part); its
   other derived cells read "—", their tooltip says why. The table opens with the valve, the sensors and their inputs,
-  Sensor part, the three typed columns, Force adv. N, Load share, Air/min Nl/min and Valve flow l/min; Outputs,
-  Intermediate, Pressure bar, Force retr. N, Air/cycle Nl, Flow needed Nl/min and Page stand in its Columns menu,
-  off, so that it reads at 1920 × 1080 beside the Project panel.
+  Sensor part, Cycles/min, Load N, Force adv. N, Load share and Air/min Nl/min; Outputs, Intermediate, Speed mm/s,
+  Pressure bar, Force retr. N, Air/cycle Nl, Flow needed Nl/min, Valve flow l/min and Page stand in its Columns menu,
+  off, so that it shows whole at 2560 × 1440 and its last three columns follow a short scroll at 1920 × 1080 beside
+  the Fluid panel (the speed and the valve flow are read where EW-FL-020 says them, in Messages and the Duty group).
 - **The Duty group** ("Duty" / "Bedrijfsgegevens") of an actuator's Properties stands after Sensors and is open, as
   Sensors is; its title line's summary joins the values of Cycles per minute, Load share and Air per minute as every
   group's does, "12 · 83 % · 17.8 Nl/min". Rows: Cycles per minute, Load and Speed (typed, empty while absent); then
-  derived: **Pressure** ("6 bar · Compressed air"), **Force advancing**, **Force retracting**, **Load share** (warning
-  tone and "above 70 %" in its chip), **Air per cycle** ("1.482 Nl · tubes 0.447"), **Air per minute**, and **Flow
+  derived: **Pressure** ("6 bar · Compressed air"), **Force advancing**, **Force retracting**, **Load share**
+  ("above 70 %" in its chip's tooltip and on a line under it: the grid has no warning tone for a row, and the header
+  counts EW-FL-018 among its findings), **Air per cycle** ("1.482 Nl · tubes 0.447"), **Air per minute**, and **Flow
   needed** while a speed is typed ("167 Nl/min · valve 400 l/min"). For a not-sized actuator the derived rows give way
   to one line, "EW-GEN-GRP-1 gives no piston diameter and stroke: no force or air · Edit part…" (every size it lacks, a
   double-acting part's rod diameter included); for one that no medium reaches, "No medium reaches -201M1's ports: give
