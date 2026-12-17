@@ -303,7 +303,8 @@ impl Shape {
 /// than [`LABEL_CLEAR`],
 /// [`LABEL_RANK`] for each place down its list; ties to the earlier place) of those inside the drawing area: a text
 /// never stands outside it. Where every place leaves the area, its places moved in (onto its own part's body too) are
-/// its places. There a symbol's text does not count the first place of another text of its symbol against itself. One repair round follows: for each such
+/// its places. There a symbol's text does not count the first place of another text of its symbol against itself. A
+/// sensor mark's block without a clear place stays at its first place in the area instead. One repair round follows: for each such
 /// label, each label it lies on is tried at each of its other clear places in turn, and that label then at its first
 /// clear place; the first change that lowers the labels' cost on the page is kept, and while the label still lies on
 /// another, the next one it lay on is tried. Every list is read in a fixed order, so the
@@ -388,7 +389,12 @@ pub fn settle_labels(page: &DraftPage) -> Vec<Settled> {
                 units[v].owner == units[u].owner && units[v].kind.own_text() && units[u].kind.own_text()
             })
             .collect();
+        // A sensor mark's block without a clear place stays at its first place in the area, beside its mark, where the
+        // check names it.
         let k = clear.unwrap_or_else(|| {
+            if units[u].kind == LabelKind::SensorMark {
+                return pool.first().copied().unwrap_or(0);
+            }
             pool.into_iter()
                 .min_by_key(|&k| {
                     let taken = if authors(&units[u], k) {
@@ -481,15 +487,17 @@ fn list_of(
 }
 
 /// The rows of the row rule ([`place_row`]): the units of one kind and label number on parts of one shape (the
-/// same body and pins) whose origins stand level, two or more, left to right. A pin's number, a text along a wire and
-/// a text of the two-rows rule (wider than its row's pitch: staggered) are no row's.
+/// same body and pins) whose origins stand level, two or more, left to right. A pin's number, a text along a wire,
+/// a text of the two-rows rule (wider than its row's pitch: staggered) and a sensor mark's block (it goes above its
+/// mark only where its own place is taken) are no row's.
 fn like_rows(ground: &Ground<'_>, units: &[Unit]) -> Vec<Vec<usize>> {
     // A row's key: the kind, the label number, the block's size in labels, the line its parts stand on, their shape.
     type Key = (LabelKind, u32, usize, Tick, (Rect, Vec<(Pt, Option<Side>)>));
     let mut rows: BTreeMap<Key, Vec<(Tick, usize)>> = BTreeMap::new();
     for (u, unit) in units.iter().enumerate() {
         let Owner::Part(p) = unit.owner else { continue };
-        if unit.along || unit.stagger || matches!(unit.kind, LabelKind::PinNumber(_)) {
+        if unit.along || unit.stagger || matches!(unit.kind, LabelKind::PinNumber(_) | LabelKind::SensorMark)
+        {
             continue;
         }
         let Some(part) = ground.parts.get(&p) else {

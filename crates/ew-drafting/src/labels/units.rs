@@ -19,6 +19,9 @@ use super::{Ground, Unit};
 /// and stand on one side of its body (left of its middle, right of it, or across it) and one under the other are one block: it is placed as one
 /// label of their joined box, with the places of its first member's kind, and its members keep their places in it. A
 /// member that overlaps another at its first place, or stands beside the block, is placed on its own.
+///
+/// The texts of a cylinder sensor's mark ([`LabelKind::SensorMark`]) are one block whatever their gaps: the place of
+/// each rank in its list is its members' places of that rank joined, so that no text of the block moves alone.
 pub(super) fn units(ground: &Ground<'_>) -> Vec<Unit> {
     let page = ground.page;
     let mut order: Vec<usize> = (0..page.labels.len()).collect();
@@ -53,9 +56,14 @@ pub(super) fn units(ground: &Ground<'_>) -> Vec<Unit> {
     // Per part and side: (priority, top, ID, index, first place) of each text there.
     type Side = (u8, Tick, LabelId, usize, Rect);
     let mut sides: BTreeMap<(PartId, i8), Vec<Side>> = BTreeMap::new();
+    let mut sensor_marks: BTreeMap<PartId, Vec<usize>> = BTreeMap::new();
     let mut out: Vec<Unit> = Vec::new();
     for &i in &order {
         let l = &page.labels[i];
+        if let (LabelKind::SensorMark, Owner::Part(p)) = (l.kind, l.owner) {
+            sensor_marks.entry(p).or_default().push(i);
+            continue;
+        }
         let first = match (&l.places, l.owner) {
             (Places::At(at), Owner::Part(p)) if l.kind.blocks() => at.first().and_then(|a| {
                 let part = ground.parts.get(&p)?;
@@ -122,6 +130,39 @@ pub(super) fn units(ground: &Ground<'_>) -> Vec<Unit> {
             });
         }
         out.extend(rest.into_iter().map(alone));
+    }
+    for (p, members) in sensor_marks {
+        let places: Vec<Vec<Rect>> = members
+            .iter()
+            .map(|&i| match (&page.labels[i].places, ground.parts.get(&p)) {
+                (Places::At(at), Some(part)) => at
+                    .iter()
+                    .map(|a| Rect::sized(part.at.plus(*a), page.labels[i].size))
+                    .collect(),
+                _ => Vec::new(),
+            })
+            .collect();
+        let ranks = places.iter().map(Vec::len).min().unwrap_or(0);
+        let given: Vec<Rect> = (0..ranks)
+            .filter_map(|k| places.iter().map(|v| v[k]).reduce(Rect::union))
+            .collect();
+        let Some(first) = given.first().copied() else {
+            out.extend(members.into_iter().map(alone));
+            continue;
+        };
+        out.push(Unit {
+            members: members
+                .iter()
+                .zip(&places)
+                .map(|(&i, v)| (i, v[0].top_left().minus(first.top_left())))
+                .collect(),
+            size: first.size(),
+            kind: LabelKind::SensorMark,
+            owner: Owner::Part(p),
+            given,
+            along: false,
+            stagger: false,
+        });
     }
     out
 }

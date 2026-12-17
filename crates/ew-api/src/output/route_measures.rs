@@ -444,7 +444,8 @@ pub(crate) fn draft_facts(q: &Q, page: PageRef, drawn: Id<ew_schema::Page>) -> e
 /// What a representation's records say it is for the rules of the placer (docs/design/06a-drafting.md §1.6, §2.2), on
 /// a page of `kind`: the direction of the interruption point it draws; on a fluid page its role by its function
 /// definitions (air preparation the source, working ports a valve, consumer ports an actuator); on a bus page by its
-/// part's bus ports (one that leads a controller, else a station); a drawn box of a PLC module with channels a card.
+/// part's bus ports (one that leads a controller, else a station); a drawn box of a PLC module with channels a card;
+/// whether it draws a cylinder sensor's mark (its first function's definition a mark, doc 11 §3.4 rule 2).
 fn part_facts(
     q: &Q,
     kind: ew_drafting::PageKind,
@@ -461,12 +462,17 @@ fn part_facts(
         .first()
         .and_then(|f| q.functions().get(*f))
         .and_then(|f| f.device);
+    let sensor_mark = (functions.first())
+        .and_then(|f| q.functions().get(*f))
+        .and_then(|f| q.fndefs().get(f.def))
+        .is_some_and(|d| d.item.is_mark());
     ew_scene::page::PartFacts {
         role: ip
             .is_none()
             .then(|| role(q, kind, rep, &functions, device))
             .flatten(),
         ip,
+        sensor_mark,
     }
 }
 

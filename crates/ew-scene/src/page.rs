@@ -621,6 +621,8 @@ pub struct PartFacts {
     /// Its role by its function definitions or its part on a fluid or a bus page (air preparation, valve,
     /// actuator, controller, station), or as a PLC module's box with channels (a card); `None` for no such role.
     pub role: Option<ew_drafting::Role>,
+    /// It draws a cylinder sensor's mark (doc 11 §3.4 rule 3): its texts are one block, beside the mark, else above it.
+    pub sensor_mark: bool,
 }
 
 /// A strip's bridge (doc 08 §6.5): the clamp it joins on each of its terminals, by the function and CP index

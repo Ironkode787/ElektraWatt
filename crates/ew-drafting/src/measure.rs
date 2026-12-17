@@ -519,15 +519,17 @@ fn texts(
         let kind = page.labels.iter().find(|l| l.id == id)?.kind;
         Some((kind, labels.iter().find(|s| s.id == id)?.rect))
     };
-    // Two texts of one owner both at their first places stand as the symbol's author set them.
+    // Two texts of one owner both at their first places stand as the symbol's author set them, and so do two texts of
+    // a sensor mark's block wherever it stands: the block moves as one.
     let authors = |a: LabelId, t: &TextRef| match t {
         TextRef::Label(b) => {
+            let (x, y) = (settled(a), settled(*b));
+            let block = [x, y]
+                .iter()
+                .all(|s| s.is_some_and(|(kind, _)| kind == LabelKind::SensorMark));
             a.owner == b.owner
-                && rank.get(&a) == Some(&0)
-                && rank.get(b) == Some(&0)
-                && settled(a)
-                    .zip(settled(*b))
-                    .is_some_and(|(x, y)| crate::labels::authors_layout(x, y))
+                && (block || (rank.get(&a) == Some(&0) && rank.get(b) == Some(&0)))
+                && x.zip(y).is_some_and(|(x, y)| crate::labels::authors_layout(x, y))
         }
         TextRef::Fixed(..) => false,
     };

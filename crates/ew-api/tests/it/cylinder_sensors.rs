@@ -801,7 +801,7 @@ fn sensors_made_in_parts_from_nothing_are_mounted_and_kept() {
         let mut d = s
             .start_sheet(ew_api::parts::start_named(start).expect(start))
             .expect("a sheet");
-        let mut set = |d: &mut ew_api::PartSheet, field: &str, text: &str| {
+        let set = |d: &mut ew_api::PartSheet, field: &str, text: &str| {
             s.set_draft_field(d, field, text)
                 .unwrap_or_else(|e| panic!("{start}: {field} = {text}: {e:?}"));
         };
@@ -873,4 +873,129 @@ fn sensors_made_in_parts_from_nothing_are_mounted_and_kept() {
         want.sort();
         assert_eq!(got, want);
     }
+}
+
+/// Rule 3, neighbouring marks: on the sample's page 201 with sensors on both cylinders, each plugged so that its mark
+/// prints its tag, its input's address and the cross-reference to that input, every mark prints its three texts as
+/// one block, in their order and aligned on its outer side, each line nearer its own mark than any other, and the
+/// check finds no text on a text or on a symbol on the page: where the blocks of two marks meet between the
+/// cylinders, one stands above its mark.
+#[test]
+fn neighbouring_marks_print_their_texts_as_blocks_at_their_own_marks() {
+    let mut s = common::sample();
+    let cylinders = [device(&s, "-201M1"), device(&s, "-201M2")];
+    add(&mut s, &cylinders, json!(["retracted", "extended"]));
+    let q = s.query();
+    let sensors: Vec<Id<Device>> = (cylinders.iter())
+        .flat_map(|m| mounted(&q, *m))
+        .map(|(_, d)| d)
+        .collect();
+    drop(q);
+    for sensor in &sensors {
+        let input = ew_derive::free_inputs(&s.query(), None)[0].channel;
+        run(
+            &mut s,
+            "sensor.connect",
+            json!({"sensors": [{"sensor": sensor.to_string(), "input": input.to_string()}]}),
+        );
+    }
+    let q = s.query();
+    let marks: Vec<(Id<Device>, Representation)> = sensors.iter().map(|d| (*d, mark(&q, *d))).collect();
+    let page = marks[0].1.page;
+    let squares: Vec<(Uuid, (Pt2, Pt2))> = (marks.iter())
+        .map(|(_, r)| (r.id.as_uuid(), outline(&q, r)))
+        .collect();
+    for (sensor, rep) in &marks {
+        let lines = printed_lines(&q, page, rep.id.as_uuid());
+        let words: Vec<&str> = lines.iter().map(|(t, _)| t.as_str()).collect();
+        let function = ew_derive::mark_function(&q, *sensor).expect("the mark");
+        let address = q.get::<ew_derive::PlcAddressText>(function).text.clone();
+        let xref = q.get::<ew_derive::XrefTextOf>(rep.id).text.clone();
+        assert_eq!(words.len(), 3, "{words:?}");
+        assert!(words[0].ends_with(&tag(&q, *sensor)), "{words:?}");
+        assert_eq!((Some(words[1].to_owned()), words[2]), (address, xref.as_str()));
+        // Aligned on the outer side: a mirrored mark's lines end at one x, the others' start at one.
+        let edge = |(_, (lo, hi)): &(String, (Pt2, Pt2))| if rep.orient.is_mirrored() { hi.x.0 } else { lo.x.0 };
+        let first = edge(&lines[0]);
+        assert!(lines.iter().all(|l| (edge(l) - first).abs() < 50_000), "{lines:?}");
+        // At its own mark: every line nearer its own square than any other mark's.
+        let own = squares.iter().find(|(r, _)| *r == rep.id.as_uuid()).expect("its square").1;
+        for (text, b) in &lines {
+            let near = gap(*b, own);
+            assert!(
+                squares.iter().all(|(r, o)| *r == rep.id.as_uuid() || gap(*b, *o) > near),
+                "{text} of {} stands nearer another mark",
+                tag(&q, *sensor)
+            );
+        }
+    }
+    drop(q);
+    let check = s.check(&ew_api::checks::PRE_DELIVERY, ew_api::checks::CheckMode::Release);
+    let on_texts: Vec<String> = (check.findings.iter())
+        .filter(|f| f.page == Some(page) && (f.rule == "EW-CORE-075" || f.rule == "EW-CORE-076"))
+        .map(|f| ew_checks::render(f, "en-GB"))
+        .collect();
+    assert_eq!(on_texts, Vec::<String>::new());
+}
+
+/// The lines the labels layer of `page` prints for the representation `rep`, top to bottom: the glyph runs of one line
+/// joined left to right, with the line's box.
+fn printed_lines(q: &Q, page: Id<ew_schema::Page>, rep: Uuid) -> Vec<(String, (Pt2, Pt2))> {
+    fn runs(items: &[ew_dl::Item], groups: &[ew_dl::Transform], owner: Option<Uuid>, out: &mut Vec<(Uuid, String, [Pt2; 4])>) {
+        for item in items {
+            let owner = item.entity.map(|e| e.0).or(owner);
+            match &item.kind {
+                ew_dl::ItemKind::Glyphs(run) => {
+                    if let Some(owner) = owner {
+                        let quad = run.layout_quad().map(|q| groups.iter().rev().fold(q, |p, t| t.apply(p)));
+                        out.push((owner, run.text.clone(), quad));
+                    }
+                }
+                ew_dl::ItemKind::Group(g) => {
+                    let mut inner = groups.to_vec();
+                    inner.extend(g.transform);
+                    runs(&g.items, &inner, owner, out);
+                }
+                _ => {}
+            }
+        }
+    }
+    let order = q.get::<ew_derive::PageOrder>(());
+    let entry = (order.entries.iter())
+        .find(|e| e.page == ew_derive::PageRef::Drawn(page))
+        .expect("the page in the page order");
+    let scene = ew_api::output::page_scene(q, entry);
+    let mut all = Vec::new();
+    for (layer, list) in &scene.layers {
+        if *layer == ew_dl::Layer::Labels {
+            runs(&list.items, &[], None, &mut all);
+        }
+    }
+    let mut mine: Vec<(String, (Pt2, Pt2))> = (all.into_iter())
+        .filter(|(owner, _, _)| *owner == rep)
+        .map(|(_, text, quad)| {
+            let (x, y) = (quad.map(|p| p.x), quad.map(|p| p.y));
+            let lo = Pt2::new(*x.iter().min().unwrap(), *y.iter().min().unwrap());
+            (text, (lo, Pt2::new(*x.iter().max().unwrap(), *y.iter().max().unwrap())))
+        })
+        .collect();
+    mine.sort_by_key(|(_, (lo, _))| (lo.y.0, lo.x.0));
+    let mut lines: Vec<(String, (Pt2, Pt2))> = Vec::new();
+    for (text, (lo, hi)) in mine {
+        match lines.last_mut() {
+            Some((t, (l, h))) if l.y == lo.y => {
+                t.push_str(&text);
+                *h = Pt2::new(hi.x.max(h.x), hi.y.max(h.y));
+            }
+            _ => lines.push((text, (lo, hi))),
+        }
+    }
+    lines
+}
+
+/// The gap between two boxes: their distances across and down summed, 0 where they meet.
+fn gap((a0, a1): (Pt2, Pt2), (b0, b1): (Pt2, Pt2)) -> i64 {
+    let dx = (b0.x.0 - a1.x.0).max(a0.x.0 - b1.x.0).max(0);
+    let dy = (b0.y.0 - a1.y.0).max(a0.y.0 - b1.y.0).max(0);
+    dx + dy
 }

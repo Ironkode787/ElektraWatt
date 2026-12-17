@@ -4,7 +4,7 @@
   "library_id": "7202fd8b-1024-4bf1-9e99-670772eaa589",
   "item_id": "35ffdc47-005b-52f4-b28b-1014ba02382d",
   "version": "0.1.0",
-  "sha256": "sha256:7fdf44a52ae07eb099402ce1f9b93ec7621a0d3b922b0a5d3b38af25a037e504",
+  "sha256": "sha256:1260ff7f7e8c6cfcdc5edd73cd5114ac6d422683b4374dfe051ad00ab472e891",
   "meta": {
     "key": "ew.iso.cylinder-sensor",
     "licence": "CC-BY-SA-4.0",
@@ -90,7 +90,8 @@
         -6000000
       ],
       "align": "bottom_left",
-      "visible": true
+      "visible": true,
+      "style": "data.small"
     },
     {
       "kind": "plc_address",

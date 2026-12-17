@@ -38,6 +38,7 @@ stand over its tag.
 | Function text of a path | centred under the path beyond the lower trunk; right of the load | 4 |
 | Name of a mark (interruption point, supply mark) | in line with the wire beyond the arrow: left of an incoming mark, right of an outgoing one; beyond the arrow over the wire's line, then under it (marks one step apart, where a name is taller than the step: one name stands in line, the next steps aside); above the arrow | 3 |
 | Cross-reference of a mark | under the wire on the wire's side of the arrow; above the wire there; the same past the number of the pin the mark is set on (an interruption point on a contact's pin); under and over the mark's name where the name stands | 3 |
+| Tag, address and cross-reference of a cylinder sensor's mark ([11](11-actuators-sensors.md) §3.4 rule 3) | one block whatever their gaps, its texts in their order and alignment: beside the mark on its outer side (its slots); above the mark, the block moved as one away from the actuator until its nearest line stands one grid step beyond its first place. None of a kind | 2 |
 | Name of a terminal | right below the terminal's point; left below it | 1 |
 | Strip designation | left of the strip's first terminal, level with it; above it; above the terminal's name, where it stands over the terminal; above it, ending at its left edge; centred below it; right of it, level with it (where a wire comes to the terminal round its left and over its top) | 4 |
 | Wire number, tube tag | each wire's number once on the page, on a segment it runs through (`PageWireNumbers`, [03](03-project-pages.md) §5.1). Along the wire (`along_wire`): on a vertical stretch right of the line, turned to read from the bottom; on a horizontal stretch above the line. Tried first on the parts of its straight stretches that no other wire of the page runs along (a chain drawn as one line) and that are at least the text's length plus two steps long (`NUMBER_ROOM`), then on each straight stretch that long, each in the same order: first level with the number of a parallel wire beside it that is already placed (`NUMBER_LEVEL`), then at the middle and quarters (`NUMBER_AT`), then sliding offsets along the stretch down to `LABEL_CLEAR` of its ends, then the same on the other side of the line. When no stretch reaches `NUMBER_ROOM`, every straight stretch (longest first) offers sliding offsets along its clear interior (`±HALF`, `±TICKS_PER_STEP`, and tight-end bounds `lo + half(w) + LABEL_CLEAR` / `hi − half(w) − LABEL_CLEAR`, or small `±HALF` / `±TICKS_PER_STEP` shifts anchored to the stretch when shorter than `w`) before collapsing to the midpoint alone | 5 |
@@ -88,7 +89,8 @@ takes the place of least cost (C4, C5) of those inside the drawing area, and is 
 outside the area. Where every place of a label leaves the area, its places moved in, onto
 its own part's body too, are its places. There the first place of another text of the same symbol (its tag,
 cross-reference, data, contact list) not yet placed costs nothing, as that text moves on, and a neighbour's first place
-costs as a text: a symbol's texts stand by their own symbol before a neighbour's. One repair round follows: for each such label, each label
+costs as a text: a symbol's texts stand by their own symbol before a neighbour's. A sensor mark's block with no clear
+place stays at its first place in the area instead, where the check names it. One repair round follows: for each such label, each label
 it lies on is tried at each of its other clear places in turn, and the label without a clear place then at its first
 clear place; the first change that lowers the labels' cost on the page is kept, and while the label still lies on
 another, the next one it lay on is tried. The result does not depend on the order of the page's lists.
@@ -115,7 +117,8 @@ line) take one place for each of their texts: when the first of them comes in th
 down every one's list at which all of them are clear is taken for all, so the tags and cross-references of a row of
 relays stand alike and a wire across one tag's first place moves the row's tags, not that one. Where their lists are
 not alike (a wire leaves one of them upward) or no place is clear for all, each is placed on its own; texts wider than
-the row's pitch keep the two-rows rule of §5.2.
+the row's pitch keep the two-rows rule of §5.2. A sensor mark's block is no row's: it goes above its mark only where
+its own place is taken.
 
 **The stacked-marks rule.** A symbol's author may have set a mark's name above its arrow (an imported library, a
 symbol of the person's own). Such a mark is three to four steps tall with its texts, and marks stacked two

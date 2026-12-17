@@ -565,6 +565,9 @@ pub enum LabelKind {
     MarkName,
     /// The cross-reference of an interruption point or supply mark.
     MarkXref,
+    /// A text of a cylinder sensor's mark (doc 11 §3.4 rule 3): its tag, address and cross-reference are one block,
+    /// whose places are its adapter's alone.
+    SensorMark,
     /// The name of a terminal.
     TerminalName,
     /// The designation of a strip, at its first terminal.
@@ -597,6 +600,7 @@ impl LabelKind {
             LabelKind::PinNumber(_) => (1, false, false, false),
             LabelKind::TerminalName => (1, true, false, true),
             LabelKind::Tag => (2, true, true, true),
+            LabelKind::SensorMark => (2, true, false, false),
             LabelKind::BoxTag => (2, true, false, true),
             LabelKind::Xref => (3, true, true, false),
             LabelKind::ContactList => (3, true, true, true),

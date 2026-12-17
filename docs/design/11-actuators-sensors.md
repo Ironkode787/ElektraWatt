@@ -32,9 +32,10 @@ electrical page and wired through terminals to an input) or **plugged** (into an
      `CylinderSensor`; contact kind `pole`; no CPs;
    - `ew.iso.cylinder-sensor`, its symbol (`tools/iso1219/symbols.py`): a 6 mm square standing on its foot with a
      diamond inscribed (ISO 1219-1's sensor), the insertion point at the middle of the foot, no connection point, the
-     text slots beside the square on its outer side, top to bottom `tag`, `plc_address`, `xref`, and under them the
-     `function_text` slot every ISO symbol has ([07a](07a-symbol-design-standard.md), placed by hand), left out of the
-     arrangement `mark` that the marks are drawn with;
+     text slots beside the square on its outer side, top to bottom `tag`, `plc_address`, `xref` (the tag in the
+     `data.small` style of the two under it, so that the block of three is no wider than its longest line needs, rule
+     3), and under them the `function_text` slot every ISO symbol has ([07a](07a-symbol-design-standard.md), placed
+     by hand), left out of the arrangement `mark` that the marks are drawn with;
    - an `xref` slot under the tag of `ew.iec.proximity-sensor-pnp` and its QET twin (a new version of each);
    - the part **EW-GEN-CYS-1** "Cylinder sensor, magnetic, PNP, three-wire, normally open, 24 V DC, M8 plug" /
      "Cilindersensor, magnetisch, PNP, driedraads, maakcontact, 24 V DC, M8-steker": template
@@ -56,7 +57,24 @@ electrical page and wired through terminals to an input) or **plugged** (into an
      mark's height and a grid step), spread evenly between the retracted and the extended place;
    - the square stands away from the actuator, its texts on its outer side along the side (the retracted mark's
      towards port A's end, the others' towards the other end; the mark mirrored for it), on the page's grid, with no
-     line to the actuator.
+     line to the actuator;
+   - **its texts are one block**: tag, address and cross-reference keep their order and their alignment, and the text
+     placer never moves one of them alone ([06a](06a-texts-window.md) §5.2). The block's first place is beside the
+     mark on its outer side, as above. Where that place meets another mark, another mark's block or any other symbol
+     or text of the page, the block stands **above its mark**: moved as one away from the actuator until its nearest
+     line stands one grid step beyond its first place (past the texts beside the neighbouring marks, whose tags rise
+     above the squares), still aligned at the mark's outer side and running outward. Where that place is taken as
+     well, the block stays beside the mark and the check names it (EW-CORE-075 on a text, EW-CORE-076 on a symbol)
+     for the person to move. Of two blocks that meet, the one the text placer comes to first keeps its place: the mark
+     higher on the page, then the one further left ([06a](06a-texts-window.md) §5.3), whatever order the commands
+     came in. On the sample's page 201 the extended mark of -201M1 and the retracted mark of -201M2 face each other
+     across a gap too narrow for both blocks: -201B2's stays beside its mark and -201B3's stands above its own. The
+     other way round is the same picture mirrored, so the rule that needs nothing beyond the placer's order is kept;
+   - the block's place is derived as the mark's is, by the text placer at every drawing, and never stored; a text the
+     person moved stays where it was put ([06a](06a-texts-window.md) §5.4), as a dragged mark does;
+   - a mark whose derived place lies on a neighbouring symbol after a turn is not solved by N-FL-6: the check names
+     it (EW-CORE-077 for the mark, EW-CORE-076 for its texts) and the person drags the mark, which then keeps its
+     place (rule 4).
 4. **N-FL-6 keeps the place** (§4.2): a mark goes to its derived place when its link is new or its actuator's main
    representation was turned, mirrored, exchanged or moved to another page; it follows a plain move of the actuator by
    the same distance; a mark the transaction moved itself stays where it was put, so a dragged mark keeps its place

@@ -117,6 +117,7 @@ fn pin_places(q: Pt, side: Option<Side>, (w, h): (Tick, Tick)) -> Vec<Rect> {
 /// | strip designation | left of the terminal at its middle; centred above it; the same past the terminal's name; above it, ending at its left edge |
 /// | wire number | along the wire ([`along_wire`]) |
 /// | cable tag and type | the type before the mark's line and the tag after it; both after it (tag over type); both before it |
+/// | text of a sensor mark | none: the adapter's alone |
 fn part_places(ground: &Ground<'_>, unit: &Unit, s: &Shape, name: Option<Rect>) -> Vec<Rect> {
     let (b, g) = (s.body, LABEL_CLEAR);
     let (w, h) = unit.size;
@@ -323,6 +324,8 @@ fn part_places(ground: &Ground<'_>, unit: &Unit, s: &Shape, name: Option<Rect>) 
                 bx(b.x1 + g, c.y - half(h), unit.size),
             ]
         }
+        // A sensor mark's block stands at its adapter's places alone: beside the mark, then above it.
+        LabelKind::SensorMark => Vec::new(),
         LabelKind::Tag
         | LabelKind::Xref
         | LabelKind::Data

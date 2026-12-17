@@ -19,7 +19,8 @@
 //!   core names and texts, each also relative to the crossing or the end of its line it stands at, so that the layout
 //!   draws it where a plan's routes put it ([`ew_drafting::marks::draw_marks`], which sets its line and texts here too).
 //! - **Labels** (doc 06a §5.2): the slot texts that no override moves or turns, by their slot's kind; a drawn box's texts
-//!   (its tag, and its other texts as its data); the strip tags; the wire numbers (along the wire; an unrouted wire's
+//!   (its tag, and its other texts as its data); a cylinder sensor's mark's texts, one block beside the mark, else above
+//!   it (doc 11 §3.4 rule 3); the strip tags; the wire numbers (along the wire; an unrouted wire's
 //!   beside its dashed line); a cable mark's tag and type line.
 //! - **Fixed texts:** a slot text that an override moves or turns, the pin texts of a drawn box, the texts beside a
 //!   plug's pins, free texts, the texts of wire markers, a cable mark's core names and a moved cable tag, the captions
@@ -821,6 +822,12 @@ impl Builder<'_> {
                         .any(|o| o.slot == n && (o.pos.is_some() || o.angle.is_some()))
             };
             let places = symbol::slot_places(def, frame.orient, printed);
+            let sensor_mark = view
+                .draft
+                .parts
+                .get(&rep.id.as_uuid())
+                .is_some_and(|f| f.sensor_mark);
+            let first_label = ctx.page.labels.len();
             for value in values {
                 let Some(slot) = def.text_slots.get(usize::from(value.slot)) else {
                     continue;
@@ -882,6 +889,7 @@ impl Builder<'_> {
                     continue;
                 }
                 let kind = match slot.kind {
+                    _ if sensor_mark => LabelKind::SensorMark,
                     SlotKind::Tag if black_box => LabelKind::BoxTag,
                     _ if black_box => LabelKind::BoxData,
                     SlotKind::Tag if terminal => LabelKind::TerminalName,
@@ -910,6 +918,9 @@ impl Builder<'_> {
                     Some(o) => kind == LabelKind::BoxData && self.box_of(&text).is_some_and(|b| o.holds(b)),
                 };
                 self.label(ctx, text, owner, origin, first, false, Some(record));
+            }
+            if sensor_mark {
+                above_its_mark(&mut ctx.page.labels[first_label..], frame.orient);
             }
         }
     }
@@ -1377,6 +1388,37 @@ fn follow_mark(ctx: &mut Ctx<'_>, mark: Mark, at: MarkAt, pieces: &[(Anchor, Rec
     // (A mark whose anchors the page cannot tell stands as it is.)
     mark.follow = placed.map(|pieces| Follow { at, pieces });
     ctx.page.marks.push(mark);
+}
+
+/// The second place of the block of a sensor mark's texts `labels` (doc 11 §3.4 rule 3): the block moved as one away
+/// from its actuator (the way from the mark's foot to its top, by its orientation `orient`) until its nearest line
+/// stands one grid step beyond its first place, which the texts beside the neighbouring marks share.
+fn above_its_mark(labels: &mut [Label], orient: Orient2) {
+    let first = |l: &Label| match &l.places {
+        Places::At(at) => at.first().map(|a| ew_drafting::Rect::sized(*a, l.size)),
+        Places::AlongWire => None,
+    };
+    let Some(block) = (labels.iter())
+        .filter(|l| l.kind == LabelKind::SensorMark)
+        .filter_map(first)
+        .reduce(ew_drafting::Rect::union)
+    else {
+        return;
+    };
+    let up = orient.apply(Pt2::new(Nm::ZERO, Nm(-1)));
+    let lift = match (up.x.0.signum(), up.y.0.signum()) {
+        (_, -1) => ew_drafting::Pt::new(0, -(block.h() + TICKS_PER_STEP)),
+        (_, 1) => ew_drafting::Pt::new(0, block.h() + TICKS_PER_STEP),
+        (-1, _) => ew_drafting::Pt::new(-(block.w() + TICKS_PER_STEP), 0),
+        _ => ew_drafting::Pt::new(block.w() + TICKS_PER_STEP, 0),
+    };
+    for l in labels.iter_mut().filter(|l| l.kind == LabelKind::SensorMark) {
+        if let Places::At(at) = &mut l.places
+            && let Some(at_first) = at.first().copied()
+        {
+            at.push(at_first.plus(lift));
+        }
+    }
 }
 
 /// The label number of a strip tag at its terminal (past every slot index).
