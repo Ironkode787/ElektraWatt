@@ -509,6 +509,38 @@ fn a_patch_update_shows_the_field_diff_and_the_device() {
     assert_eq!(state(&s).0, CopyState::Current);
 }
 
+/// A coil voltage held in a copy's technical data and its coil (`fluid.coil`) alike, which the library's next version
+/// holds in its coil alone: the update's lines say nothing of it, as its value stays.
+#[test]
+fn an_update_that_moves_a_coil_voltage_to_the_coil_says_nothing_of_it() {
+    let (_root, t, lib) = company("ew-api-coil-moved");
+    let mut s = sample(Some(t));
+    let (_g1, item) = replace_psu_on_g1(&mut s, lib);
+    let copy = copy_in(lib, item);
+    let mut next = serde_json::to_value(s.libraries().resolve(&lib_ref(lib, item)).unwrap()).unwrap();
+    let mut version = |v: &str, tech: Value| {
+        next["version"] = json!(v);
+        next["tech_data"] = tech;
+        next["sections"] = json!({"fluid": {"coil": {"voltage": "24", "env": "dc"}}});
+        s.libraries_mut()
+            .write(lib, &[LibDocument::from_value(next.clone()).unwrap()])
+            .unwrap();
+        let plan = s.update_from_library(&[copy], &[]).unwrap();
+        let lines: Vec<String> = plan.copies[0].summary.iter().map(ew_api::Text::english).collect();
+        commit(&mut s, &plan.command);
+        lines
+    };
+    version(
+        "1.0.1",
+        json!([{"key": "coil_voltage", "value": {"value": "24", "unit": "V"}}]),
+    );
+    let lines = version("1.0.2", json!([]));
+    assert!(
+        !lines.iter().any(|l| l.to_lowercase().contains("voltage")),
+        "{lines:?}"
+    );
+}
+
 /// The library's next version of EW-GEN-PSU-1 names a manufacturer the project does not hold. The plan's
 /// `library.update` embeds it in the same command; the command without it is refused with the missing item listed.
 #[test]

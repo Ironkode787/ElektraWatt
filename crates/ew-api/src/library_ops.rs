@@ -1597,12 +1597,13 @@ impl Session {
                 }
                 said.push(f.path.to_owned());
             }
-            // The technical values, by their key.
+            // The technical values, by their key, as the lists read them (a valve's coil voltage from its coil, not
+            // said gone where a newer copy holds it there alone).
             if let (LibDocument::Part(o), LibDocument::Part(n)) = (held, lib) {
                 let values = |p: &ew_schema::Part| -> std::collections::BTreeMap<String, String> {
-                    p.tech_data
+                    ew_derive::part_values(p)
                         .iter()
-                        .map(|t| (t.key.as_str().to_owned(), crate::part_editor::tech_text(&t.value)))
+                        .map(|(k, v)| (k.clone(), crate::part_editor::tech_text(v)))
                         .collect()
                 };
                 let (a, b) = (values(&o.item), values(&n.item));
