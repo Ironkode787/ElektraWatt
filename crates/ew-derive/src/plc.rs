@@ -61,8 +61,9 @@ use crate::query::{Policy, Query};
 // Shared helpers
 
 /// The part use of a module device that supplies its PLC section, as it prints ([`crate::printed_part`]), with the
-/// section; a valve terminal made in a range reads it at its own count ([`crate::scale_to_count`]), so that its
-/// channels, its I/O width and its solenoid positions follow the count for every reader.
+/// section; a valve terminal reads it at its count of positions ([`crate::scale_to_count`]: its own in a range, else
+/// its part's Positions, from the count the section is written for), so that its channels, its I/O width and its
+/// solenoid positions follow the count for every reader.
 pub fn module_part(q: &Q, module: Id<Device>) -> Option<(Arc<LibCopy<Part>>, PlcSection)> {
     let dev = q.devices().get(module)?;
     let named = dev.aspects.plc_module.as_ref().and_then(|m| m.part_use);
@@ -75,13 +76,7 @@ pub fn module_part(q: &Q, module: Id<Device>) -> Option<(Arc<LibCopy<Part>>, Plc
         Some(i) => with_plc(usize::from(i)),
         None => (0..dev.parts.len()).find_map(with_plc),
     }?;
-    if dev
-        .aspects
-        .valve_terminal
-        .as_ref()
-        .is_some_and(|v| v.positions.is_some())
-        && let Some(count) = crate::valve_count(q, module)
-    {
+    if let Some(count) = crate::valve_count(q, module) {
         crate::scale_to_count(&mut plc, &count);
     }
     Some((copy, plc))

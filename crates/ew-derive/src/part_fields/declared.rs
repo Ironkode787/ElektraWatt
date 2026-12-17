@@ -979,7 +979,7 @@ pub static PART_FIELDS: &[PartField] = &[
         key!("part-field-fluid-positions"),
         G::Valve,
         Has::Fluid,
-        Shown,
+        Field,
         POSITIONS,
     ),
     f(

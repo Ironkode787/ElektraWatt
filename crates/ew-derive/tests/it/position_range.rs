@@ -178,11 +178,16 @@ fn parts_refuses_a_range_a_terminal_cannot_be_made_in() {
     assert_eq!(
         refusal(v),
         Some((
-            "sections.fluid.position_range.max",
+            "sections.fluid.positions",
             "A range of 8 to 32 positions leaves out the part's 4: the part's count lies in its range."
                 .into()
         ))
     );
+    // Positions 8 in 8 to 32, the PLC data still written for its four positions: two outputs a position, as before.
+    let mut v = terminal_part();
+    v["sections"]["fluid"]["position_range"] = json!({"min": 8, "max": 32});
+    v["sections"]["fluid"]["positions"] = json!(8);
+    assert_eq!(refusal(v), None);
     let mut v = terminal_part();
     v["sections"]["fluid"]["position_range"] = json!({"min": 6, "max": 4});
     assert_eq!(

@@ -44,7 +44,7 @@ change here.
 - api-add: `valve_terminal.set_count` changes a valve terminal's count of positions, `valve.set_positions` sets several of its positions in one step, and `box.black` takes the count of a terminal it places (`positions`).
 - behaviour-change: A valve terminal part made in a range of positions is placed with the count asked for and changed later; its outputs, addresses, cells and plug pins follow the count, and replacing its part keeps the count where the new part's range holds it.
 - text-change: "-201K1 has 4 valve positions; position 5 does not exist" reads "-201K1 has 4 positions: there is no position 5".
-- behaviour-change: Parts shows a valve terminal's Fewest and Most positions, and Save refuses in words a range that leaves out the part's count, whose outputs do not divide over its positions, or whose top position needs a pin the plug lacks.
+- behaviour-change: Parts takes a valve terminal's Positions beside its Fewest and Most positions, checks the three together on Save, and refuses in words a Positions outside its range, a range whose outputs do not divide over its positions, or whose top position needs a pin the plug lacks; a terminal's outputs follow its Positions.
 - behaviour-change: A valve put on a terminal's position without a symbol for its cell (a script without its copies) says it is not drawn there and names Draw its valves in the valve terminal.
 - behaviour-change: `valve.set_occupancy` refuses a part that is no valve for a valve terminal, as `valve.set_positions` does.
 - behaviour-change: `ew apply` prints what each replayed line says beside its change (a valve put on a position undrawn) as `notice:` lines on stderr.

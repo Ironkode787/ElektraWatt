@@ -528,10 +528,12 @@ fn a_valve_without_a_symbol_for_its_cell_is_put_undrawn_and_named() {
     );
 }
 
-/// What Parts shows (doc 11 §3.2): his own terminal made from EW-GEN-VTM-2 takes Fewest and Most positions as typed;
-/// Save refuses a range that leaves out the part's count, and a range with one end, at the field, in words.
+/// What Parts shows (doc 11 §3.2), his own terminal's journey: Like this from EW-GEN-VTM-2, Positions 8, Fewest 8 and
+/// Most 32, typed in any order, are saved together; placed, it is asked 8 in 8 to 32 and gives sixteen outputs (its PLC
+/// data written for four positions); its sheet reopened reads them back. Positions outside its range, and a range with
+/// one end, are refused on Save at their field, in words.
 #[test]
-fn parts_takes_a_range_of_positions_and_refuses_one_that_cannot_be() {
+fn his_own_terminal_takes_its_positions_and_range_in_parts() {
     let tmp = ew_testdir::Tmp::new("valve-count-parts");
     let mut s = Session::new_project(
         ew_api::ProjectTemplate::Builtin,
@@ -542,6 +544,7 @@ fn parts_takes_a_range_of_positions_and_refuses_one_that_cannot_be() {
         },
     )
     .expect("a new project");
+    run(&mut s, "page.create", json!({"kind": "fluid", "number": 201})).expect("the fluid page");
     let starter = s
         .library_parts()
         .into_iter()
@@ -551,15 +554,21 @@ fn parts_takes_a_range_of_positions_and_refuses_one_that_cannot_be() {
         .library_part_draft(starter.library_id.as_uuid(), starter.item_id.as_uuid())
         .expect("its sheet");
     let mut own = s.new_part_draft_copying(&sheet).expect("Make my own");
+    let positions = "sections.fluid.positions";
     let min = "sections.fluid.position_range.min";
     let max = "sections.fluid.position_range.max";
-    for (f, v) in [
-        ("manufacturer", "Example"),
-        ("part_number", "MY-VTM"),
-        (min, "8"),
-        (max, "32"),
-    ] {
+    for (f, v) in [("manufacturer", "Example"), ("part_number", "MY-VTM")] {
         s.set_draft_field(&mut own, f, v).expect(f);
+    }
+    let typed = [(positions, "8"), (min, "8"), (max, "32")];
+    for order in [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]] {
+        let mut draft = own.clone();
+        for i in order {
+            let (f, v) = typed[i];
+            s.set_draft_field(&mut draft, f, v).expect(f);
+        }
+        s.new_part_command(&draft)
+            .unwrap_or_else(|e| panic!("{order:?}: {e:?}"));
     }
     let refused = |s: &mut Session, own: &ew_api::PartSheet| match s.new_part_command(own) {
         Err(ew_api::PartDraftError::Field(m)) => (
@@ -568,10 +577,13 @@ fn parts_takes_a_range_of_positions_and_refuses_one_that_cannot_be() {
         ),
         other => panic!("{:?}", other.map(|_| ())),
     };
+    for (f, v) in [(positions, "40"), (min, "8"), (max, "32")] {
+        s.set_draft_field(&mut own, f, v).expect(f);
+    }
     let (at, said) = refused(&mut s, &own);
-    assert_eq!(at, max);
+    assert_eq!(at, positions);
     assert!(
-        said[0].starts_with("A range of 8 to 32 positions leaves out the part's "),
+        said[0].starts_with("A range of 8 to 32 positions leaves out the part's 40"),
         "{said:?}"
     );
     assert!(
@@ -585,32 +597,30 @@ fn parts_takes_a_range_of_positions_and_refuses_one_that_cannot_be() {
         said[0].starts_with("A range of positions needs both its fewest and its most"),
         "{said:?}"
     );
-    s.set_draft_field(&mut own, min, "").expect("emptied");
-    let count = starter
-        .item
-        .sections
-        .fluid
-        .as_ref()
-        .and_then(|f| f.positions)
-        .expect("a count");
-    s.set_draft_field(&mut own, min, &count.to_string())
-        .expect("the count");
-    s.set_draft_field(&mut own, max, "24").expect("24");
+    for (f, v) in typed {
+        s.set_draft_field(&mut own, f, v).expect(f);
+    }
     let made = s.new_part_command(&own).expect("saved");
     run(&mut s, &made.command.name.clone(), made.command.params.clone()).expect("committed");
-    let q = s.query();
-    let (_, copy) = q
+    let id = s
+        .query()
         .parts()
         .iter()
         .find(|(_, c)| c.item.part_number.as_str() == "MY-VTM")
+        .map(|(id, _)| id.as_uuid())
         .expect("the project holds MY-VTM");
-    let range = copy
-        .item
-        .sections
-        .fluid
-        .as_ref()
-        .and_then(|f| f.position_range.clone());
-    assert_eq!(range.map(|r| (r.min, r.max)), Some((count, 24)));
+    assert_eq!(s.part_positions(id), Some(8), "placing asks 8");
+    assert_eq!(s.part_range(id), Some((8, 32)));
+    // The project holds the part: placing it sends no copy of it.
+    let doc = json!({"id": id.to_string(), "sections": {"fluid": {"positions": 8}}});
+    let t = place(&mut s, &doc, None, (40_000_000, 40_000_000)).expect("placed");
+    assert_eq!(count(&s, t), Some(8));
+    assert_eq!(outputs(&s, t).len(), 16, "two outputs a position");
+    let again = s.part_draft(id).expect("its sheet again");
+    assert_eq!(
+        [positions, min, max].map(|f| again.text(f).to_owned()),
+        ["8", "8", "32"]
+    );
 }
 
 /// Doc 11 §8.2: the configuration list prints a terminal's first order code in its row and each further one in a row

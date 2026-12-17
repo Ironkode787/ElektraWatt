@@ -746,13 +746,15 @@ pub fn positions_of(dev: &Device, part: impl Fn(usize) -> PartPositions) -> Opti
     position_count(dev, part).map(|c| c.own)
 }
 
-/// A part made in a range gives on each position what it gives on each at its count (doc 11 §3.2 rule 6): the
-/// channels of every spec of `section`, its I/O widths and its solenoid map's count, scaled from the part's count to
-/// the device's. Nothing for a part of one size, a device at its part's count, or a section whose channels or widths
-/// do not divide evenly over the part's count (Parts refuses such a range).
+/// A valve terminal gives on each position what its part's PLC section gives on each at the count that section is
+/// written for (doc 11 §3.2 rule 6): its solenoid map's `positions.count`, which Parts shows and does not type, else the
+/// part's count. The channels of every spec of `section`, its I/O widths and that count are scaled from it to the
+/// device's count (its own in a range, else its part's Positions). Nothing for a device at that count, or a section
+/// whose channels or widths do not divide evenly over it (Parts refuses such a range).
 pub fn scale_to_count(section: &mut ew_schema::PlcSection, count: &PositionCount) {
-    let (from, to) = (count.part, count.own);
-    if count.range.is_none() || from == to || from == 0 {
+    let from = section.positions.as_ref().map_or(count.part, |p| p.count);
+    let to = count.own;
+    if from == to || from == 0 {
         return;
     }
     if !divides_over(section, from) {
@@ -784,13 +786,16 @@ pub fn divides_over(section: &ew_schema::PlcSection, count: u16) -> bool {
         && section.io.iter().all(|r| r.bits % u32::from(count) == 0)
 }
 
-/// Why Parts refuses the range of positions of `part` (doc 11 §3.2, "What Parts shows"): the field that says it
-/// (`sections.fluid.position_range.min` or `.max`) and the sentence; `None` for a part without a range, or with a range
-/// a terminal can be made in. Refused: a range whose fewest is above its most; a range without the part's count, or that
-/// leaves it out; on a terminal with a bus node, outputs that do not divide evenly over the count or are not the
-/// solenoids of its positions alone; on a multipin terminal, a top position whose solenoid needs a pin above the plug's
-/// last.
+/// Why Parts refuses the range of positions of `part` (doc 11 §3.2, "What Parts shows"), checked on Save with
+/// Positions, Fewest and Most together, whatever order they were typed in: the field that says it
+/// (`sections.fluid.positions`, `sections.fluid.position_range.min` or `.max`) and the sentence; `None` for a part
+/// without a range, or with a range a terminal can be made in. Refused: a range whose fewest is above its most; a
+/// range without the part's count (at Positions), or that leaves out Positions (at Positions, the count outside its
+/// range); on a terminal with a bus node, outputs that do not divide evenly over the count its PLC section is written
+/// for, or are not the solenoids of those positions alone; on a multipin terminal, a top position whose solenoid needs
+/// a pin above the plug's last.
 pub fn position_range_refusal(part: &ew_schema::Part) -> Option<(&'static str, ew_l10n::Text)> {
+    const POSITIONS: &str = "sections.fluid.positions";
     const MIN: &str = "sections.fluid.position_range.min";
     const MAX: &str = "sections.fluid.position_range.max";
     let fluid = part.sections.fluid.as_ref()?;
@@ -801,13 +806,16 @@ pub fn position_range_refusal(part: &ew_schema::Part) -> Option<(&'static str, e
     }
     let p = PartPositions::of(part);
     let Some(count) = p.fluid.or(p.plc) else {
-        return Some((MAX, text!("part-range-no-count")));
+        return Some((POSITIONS, text!("part-range-no-count")));
     };
     if !range.contains(count) {
         let (a, b, c) = (range.min.to_string(), range.max.to_string(), count.to_string());
-        return Some((MAX, text!("part-range-leaves-out", a, b, c)));
+        let at = if p.fluid.is_some() { POSITIONS } else { MAX };
+        return Some((at, text!("part-range-leaves-out", a, b, c)));
     }
     if let Some(plc) = &part.sections.plc {
+        // The PLC data is written for its own count (`scale_to_count`).
+        let count = plc.positions.as_ref().map_or(count, |m| m.count);
         let outputs: u32 = plc
             .channels
             .iter()

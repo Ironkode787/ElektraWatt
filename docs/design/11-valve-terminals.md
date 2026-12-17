@@ -176,9 +176,11 @@ multipin EW-GEN-VTP-1 are of one size.
    sentence names: "Positions above 6 are not empty (-202K1-Q7, a blanking plate at 8): empty them first." /
    "Posities boven 6 zijn niet leeg (-202K1-Q7, een blindplaat op 8): maak ze eerst leeg." Else the positions above
    go with their channels, and the box shrinks.
-6. **Channels and addresses.** A part made in a range gives on each position what it gives on each at its count: its
-   channels and its I/O width divided by its count, times the device's (EW-GEN-VTM-2 gives 8 outputs at 4 positions,
-   so 24 at 12, three bytes), and its solenoid map holds for every position. One derived reading of a module's
+6. **Channels and addresses.** A terminal gives on each position what its part's PLC section gives on each at the
+   count that section is written for (its solenoid map's `plc.positions.count`, which Parts shows in the PLC group and
+   does not type): its channels and its I/O width divided by that count, times the device's (EW-GEN-VTM-2 gives 8
+   outputs at 4 positions, so 24 at 12, three bytes; a copy whose Positions is 8 gives 16 at 8), and its solenoid map
+   holds for every position. One derived reading of a module's
    channel count and I/O (`ew_derive::module_io`) serves channel instantiation (N1, whose trigger takes a changed
    count), the solenoid positions, address allocation (A1), the process image, the exports and the station view's
    Gives. Raising makes the new positions' channels in the same step; lowering deletes those of the positions it
@@ -202,18 +204,20 @@ Q3.4–Q3.7 that go; Apply. *His own terminal:* in Parts he copies EW-GEN-VTM-2 
 field with the sentence.
 
 *What Parts shows.* A terminal part's sheet (the card Valve terminal, [07](07-pneumatic-parts.md) §5.14) has, in its
-Pneumatics group, **Kind** (Bus node: its outputs are a station's,
-`plc.role` `station` with the positions map; Multipin: plug pins, `fluid.pins`), **Positions** (`fluid.positions`),
-**Fewest positions** and **Most positions** ("Minste posities", "Meeste posities": `fluid.position_range`, both empty
-for a part of one size) and **Solenoids per position** ("Spoelen per positie"), which writes one of the two usual
-patterns: one (solenoid 14 on output p, or on plug pin p + 1) or two (14 on output 2p and 12 on 2p + 1, or on plug
-pins 2p + 1 and 2p + 2), a bus node's outputs that many per position, a multipin's common on the plug's last pin;
-another map stays its raw field's. Saving refuses whole a range that leaves out the count; a range on a part whose
-channels are not its solenoid outputs alone, or do not divide evenly over its count: "A range of positions needs the
-same outputs on every position: 10 outputs do not divide over 4 positions." / "Een bereik van posities vraagt
-evenveel uitgangen per positie: 10 uitgangen zijn niet over 4 posities te verdelen."; and a multipin range whose top
-position needs a pin the plug lacks: "With 12 positions solenoid 12 needs plug pin 26: the plug has 25 pins." / "Met
-12 posities vraagt spoel 12 stekkerpen 26: de stekker heeft 25 pennen."
+Pneumatics group, **Kind** (Bus node: its outputs are a station's, `plc.role` `station` with the positions map;
+Multipin: plug pins, `fluid.pins`), **Positions** (`fluid.positions`, typed: the count a terminal of the part has, the
+one placing offers), **Fewest positions** and **Most positions** ("Minste posities", "Meeste posities":
+`fluid.position_range`, both empty for a part of one size) and **Solenoids per position** ("Spoelen per positie"),
+which writes one of the two usual patterns: one (solenoid 14 on output p, or on plug pin p + 1) or two (14 on output 2p
+and 12 on 2p + 1, or on plug pins 2p + 1 and 2p + 2), a bus node's outputs that many per position, a multipin's common
+on the plug's last pin; another map stays its raw field's. Save checks Positions, Fewest and Most together, whatever
+order they were typed in: it refuses whole a Positions outside its range, at Positions ("A range of 8 to 32 positions
+leaves out the part's 40: the part's count lies in its range."); a range on a part whose channels are not its solenoid
+outputs alone, or do not divide evenly over the count its PLC section is written for (rule 6): "A range of positions
+needs the same outputs on every position: 10 outputs do not divide over 4 positions." / "Een bereik van posities
+vraagt evenveel uitgangen per positie: 10 uitgangen zijn niet over 4 posities te verdelen."; and a multipin range whose
+top position needs a pin the plug lacks: "With 12 positions solenoid 12 needs plug pin 26: the plug has 25 pins." /
+"Met 12 posities vraagt spoel 12 stekkerpen 26: de stekker heeft 25 pennen."
 
 *Stored and derived.* Stored are the part's `fluid.position_range {min, max}` (optional, absent for one size) and the
 device's `valve_terminal.positions` (optional, absent for the part's count, the aspect typed for it, §2.7), both
