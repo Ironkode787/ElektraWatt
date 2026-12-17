@@ -19,7 +19,7 @@ use serde_json::Value;
 use super::bus_rows::{bus_address_in_words, plc_addresses_in_words};
 use super::connection_rows::{ip_ends, potential_row, route_in_cells};
 use super::context::SheetCx;
-use super::fluid_rows::fluid_line_rows;
+use super::fluid_rows::{fluid_line_rows, tube_length_estimate};
 use super::{
     DerivedRow, PropRow, Provenance, RowAction, RowLabel, RowValue, SheetSection, added_numbers_read_only,
     json_at, lookup, ml_text, module_use_in_words, part_function_row, part_uses_in_words, profile_chooser,
@@ -1053,6 +1053,7 @@ impl Session {
             // wire overrides; below, the derived wire rows). A wire's number is its one derived Wire number row.
             if kind == Kind::Connection
                 && ((crate::output::fields::FLUID_LINE_PATHS.contains(&spec.path.as_str()) && !fluid_lines)
+                    || crate::output::fields::FITTING_PATHS.contains(&spec.path.as_str())
                     || spec.path == "number"
                     || (["kind", "overrides"].contains(&spec.path.as_str()) && fluid_lines))
             {
@@ -1135,6 +1136,7 @@ impl Session {
             });
         }
         if fluid_lines {
+            tube_length_estimate(q, cx, &targets, &mut built);
             built.extend(fluid_line_rows(q, cx, &targets));
         }
         // A generated page shows its Kind, as a drawn page does: the page type `report`.

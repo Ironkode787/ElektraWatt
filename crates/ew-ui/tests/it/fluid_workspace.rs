@@ -306,8 +306,8 @@ fn a_medium_is_added_set_on_a_line_and_highlighted() {
     h.state_mut().shell_mut().shutdown();
 }
 
-/// Fluid ▸ Tube draws at once; the HUD's Line kind steps to Pilot, and the Wire tool then draws a
-/// pilot line between two free fluid ports of fluid page 201.
+/// Fluid ▸ Tube draws at once; Pilot chosen in the Line kind list of its card, the Wire tool then draws a pilot line
+/// between two free fluid ports of fluid page 201.
 #[test]
 fn the_tube_tools_line_kind_draws_a_pilot_line() {
     let tmp = Tmp::new();
@@ -317,7 +317,10 @@ fn the_tube_tools_line_kind_draws_a_pilot_line() {
     support::menu_node(&h, "Tube").click();
     settle(&mut h);
     assert_eq!(h.state().shell().tool().name(), "wire", "no dialog first");
-    h.get_by_label("Line kind: next").click();
+    h.get_by_role_and_label(egui::accesskit::Role::ComboBox, "Line kind")
+        .click();
+    settle(&mut h);
+    h.get_by_label("Pilot").click();
     settle(&mut h);
     assert_eq!(h.state().shell().tool().name(), "wire");
     let free: Vec<(i64, i64)> = {

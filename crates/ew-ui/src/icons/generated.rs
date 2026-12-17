@@ -11,7 +11,7 @@
 use super::Seg::{self, C, L, M, Q, Z};
 
 /// The number of icons in the table.
-pub const COUNT: usize = 166;
+pub const COUNT: usize = 167;
 
 /// One icon of the table, named by its key in `snake_case` (`ew_` for the project's own glyphs).
 #[allow(non_camel_case_types, missing_docs)]
@@ -104,6 +104,7 @@ pub enum IconId {
     folder,
     folder_plus,
     frame,
+    git_commit,
     grid_dots,
     hash,
     help_circle,
@@ -275,6 +276,7 @@ impl IconId {
         IconId::folder,
         IconId::folder_plus,
         IconId::frame,
+        IconId::git_commit,
         IconId::grid_dots,
         IconId::hash,
         IconId::help_circle,
@@ -446,6 +448,7 @@ pub const KEYS: [&str; COUNT] = [
     "folder",
     "folder-plus",
     "frame",
+    "git-commit",
     "grid-dots",
     "hash",
     "help-circle",
@@ -2002,6 +2005,18 @@ pub(super) static PATHS: [&[Seg]; COUNT] = [
         L(7.0, 20.0),
         M(17.0, 4.0),
         L(17.0, 20.0),
+    ],
+    // git-commit
+    &[
+        M(9.0, 12.0),
+        C(9.0, 13.657, 10.343, 15.0, 12.0, 15.0),
+        C(13.657, 15.0, 15.0, 13.657, 15.0, 12.0),
+        C(15.0, 10.343, 13.657, 9.0, 12.0, 9.0),
+        C(10.343, 9.0, 9.0, 10.343, 9.0, 12.0),
+        M(12.0, 3.0),
+        L(12.0, 9.0),
+        M(12.0, 15.0),
+        L(12.0, 21.0),
     ],
     // grid-dots
     &[

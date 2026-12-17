@@ -281,6 +281,7 @@ impl Area<State> {
         let cmd = SetProjectSettings {
             member: "text_styles".to_owned(),
             value,
+            copies: Vec::new(),
         };
         self.commit_noted(&cmd, Some(done))
     }

@@ -1,0 +1,794 @@
+// SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The tube workshop in the window (doc 11 §2.4, §7): the Tube tool's card and its choices (`tool.fluid_line`), Fluid
+//! settings… (`fluid.settings`), the list of a tube table's Fitting cell and Propose fittings…
+//! (`fluid.propose_fittings`, its preview a dialog of this area's).
+
+use ew_api::FluidRefusal;
+use ew_api::commands::SetProjectSettings;
+use ew_api::output::{NavKind, Uuid};
+use ew_api::tubes::{FittingOffer, NotProposed, TubeOffer};
+use serde_json::{Map, Value, json};
+
+use super::State;
+use super::dialogs::{FluidDialog, ProposeCard, ProposeRow};
+use crate::key;
+use crate::shell::creation::FLUID_SETTINGS;
+use crate::shell::forms::{FormRow, FormTable, given_text, text_param};
+use crate::shell::whole::Area;
+use crate::shell::{Dialog, Mode, Outcome, failed};
+use crate::strings;
+use crate::tools::{TubeChoice, WireKind, WireTool};
+
+/// The value of Fluid settings…' Default tube that keeps a default of a size without a part ("6/4 mm PU, no part").
+const KEEP: &str = "keep";
+
+/// What the Tube tool's card shows (doc 11 §7): its Line kind and its Tube, with the list of tubes (§2.4 rule 2).
+#[derive(Clone, PartialEq, Debug)]
+pub struct TubeCard {
+    /// The line kinds as `(word, words)`, in schema order.
+    pub line_kinds: Vec<(&'static str, String)>,
+    /// The line kind chosen.
+    pub line_kind: &'static str,
+    /// The Tube field's words: "6/4 mm PU · EW-GEN-TUB-6", "Default · 6/4 mm PU", "No size".
+    pub tube: String,
+    /// The value of the tube chosen: `default`, `none` or a part number.
+    pub chosen: String,
+    /// The list's Default entry, where the project or a medium names a default tube.
+    pub default: Option<String>,
+    /// The tube parts the project holds (In this project).
+    pub held: Vec<TubeEntry>,
+    /// My parts' and the installed libraries' tube parts the project does not hold (Libraries).
+    pub libraries: Vec<TubeEntry>,
+    /// Whether the list opens by itself under its line, with Make this the project's default (rule 3).
+    pub first: bool,
+}
+
+/// One tube part of the Tube tool's list.
+#[derive(Clone, PartialEq, Debug)]
+pub struct TubeEntry {
+    /// Its part number: the value of `tool.fluid_line`'s `tube`.
+    pub number: String,
+    /// Its size, material and number ("4/2.5 mm PU · EW-GEN-TUB-4").
+    pub words: String,
+    /// The name of the library it comes from ("Generic", "My parts"); empty where no installed library names it.
+    pub library: String,
+}
+
+impl Area<State> {
+    /// A tube's diameter `nm` in millimetres with the project's decimal separator (`2.5`, `2,5`).
+    fn tube_mm(&self, nm: i64) -> String {
+        strings::mm(
+            i128::from(nm),
+            strings::LengthOf::project(self.project.as_ref().map(|p| &p.session)),
+        )
+    }
+
+    /// A tube's size and material in words ("6/4 mm PU"); `None` without either.
+    fn tube_size(&self, od: Option<i64>, id: Option<i64>, material: Option<&str>) -> Option<String> {
+        let size = match (od, id) {
+            (Some(od), Some(id)) => Some(format!("{}/{} mm", self.tube_mm(od), self.tube_mm(id))),
+            (Some(od), None) => Some(format!("{} mm", self.tube_mm(od))),
+            _ => None,
+        };
+        match (size, material) {
+            (Some(s), Some(m)) => Some(format!("{s} {m}")),
+            (s, m) => s.or_else(|| m.map(str::to_owned)),
+        }
+    }
+
+    /// A tube part's words in the list: its size and material, then its number.
+    fn offer_words(&self, o: &TubeOffer) -> String {
+        match self.tube_size(o.od, o.id, o.material) {
+            Some(size) => format!("{size} \u{b7} {}", o.number),
+            None => o.number.clone(),
+        }
+    }
+
+    /// The tube parts the Tube tool offers, kept for (session, revision): its card reads them every frame.
+    fn tube_offers(&self) -> Vec<TubeOffer> {
+        let Some(session) = self.project_session() else {
+            return Vec::new();
+        };
+        let key = (self.project_epoch().unwrap_or(0), self.revision().unwrap_or(0));
+        if let Some((k, offers)) = self.tools.tube_offers.borrow().as_ref()
+            && *k == key
+        {
+            return offers.clone();
+        }
+        let offers = session.tube_offers();
+        *self.tools.tube_offers.borrow_mut() = Some((key, offers.clone()));
+        offers
+    }
+
+    /// Whether the project or a medium names a default tube, a size or a part.
+    fn default_named(&self) -> bool {
+        self.project_session()
+            .is_some_and(|s| s.default_tube().is_some() || s.medium_names_tube())
+    }
+
+    /// The tube the Tube tool draws with (doc 11 §2.4 rule 1): the choice made in this window while it still stands (a
+    /// part still offered, Default while a default tube is named), else Default where one is named, else no size.
+    fn tube_choice(&self, offers: &[TubeOffer]) -> TubeChoice {
+        let named = self.default_named();
+        match self.tools.tube {
+            Some(TubeChoice::Part(p)) if offers.iter().any(|o| o.part == p) => TubeChoice::Part(p),
+            Some(TubeChoice::NoSize) => TubeChoice::NoSize,
+            _ if named => TubeChoice::Default,
+            _ => TubeChoice::NoSize,
+        }
+    }
+
+    /// The Default entry's words: the size the project's default tube gives ("Default · 6/4 mm PU"), or that a medium
+    /// gives it; `None` where neither names one.
+    fn default_words(&self) -> Option<String> {
+        let session = self.project_session()?;
+        match session.default_tube() {
+            Some(d) => {
+                let size = self
+                    .tube_size(d.od, d.id, d.material)
+                    .or(d.number)
+                    .unwrap_or_default();
+                Some(strings::format(key!("tube-default"), &[&size]))
+            }
+            None => session
+                .medium_names_tube()
+                .then(|| strings::text(key!("tube-default-medium")).to_owned()),
+        }
+    }
+
+    /// The Tube tool's card while the Tube tool runs (the Wire tool on a fluid page); `None` otherwise.
+    pub fn tube_card(&self) -> Option<TubeCard> {
+        if self.tools.tool.name() != "wire" || self.wire_kind() != Ok(Some(WireKind::Fluid)) {
+            return None;
+        }
+        self.project_session()?;
+        let offers = self.tube_offers();
+        let default = self.default_words();
+        let (tube, chosen) = match self.tube_choice(&offers) {
+            TubeChoice::Part(p) => {
+                let o = offers.iter().find(|o| o.part == p)?;
+                (self.offer_words(o), o.number.clone())
+            }
+            TubeChoice::Default => (default.clone().unwrap_or_default(), "default".to_owned()),
+            TubeChoice::NoSize => (strings::text(key!("tube-no-size")).to_owned(), "none".to_owned()),
+        };
+        let entry = |o: &TubeOffer| TubeEntry {
+            number: o.number.clone(),
+            words: self.offer_words(o),
+            library: o.library.as_ref().map(strings::render).unwrap_or_default(),
+        };
+        Some(TubeCard {
+            line_kinds: strings::LINE_KINDS
+                .iter()
+                .map(|w| (*w, strings::field_choice_text("connection", "line_kind", w)))
+                .collect(),
+            line_kind: self.tools.tube_kind.unwrap_or("working"),
+            tube,
+            chosen,
+            default,
+            held: offers.iter().filter(|o| o.held).map(entry).collect(),
+            libraries: offers.iter().filter(|o| !o.held).map(entry).collect(),
+            first: self.tools.tube.is_none() && !self.default_named(),
+        })
+    }
+
+    /// `tool.fluid_line {line_kind?, tube?, make_default?}` (Fluid ▸ Tube, and the Tube tool's card, doc 11 §7): the
+    /// Wire tool drawing fluid lines of the line kind and the tube chosen last in this window. `line_kind` is a word of
+    /// `strings::LINE_KINDS`; `tube` a tube part's number, `default` or `none`; with `make_default` a part picked is
+    /// also the project's default tube (`project.settings.set` of `fluid`, one undo step, rule 3) and the tool draws
+    /// with Default. A choice made while the tool runs holds from the next tube on.
+    pub(crate) fn act_tool_fluid_line(&mut self, p: &Map<String, Value>) -> Outcome {
+        if self.wire_kind() != Ok(Some(WireKind::Fluid)) {
+            return Outcome::refused(key!("reason-not-fluid-page"));
+        }
+        let (kind, tube) = match (text_param(p, "line_kind"), text_param(p, "tube")) {
+            (Ok(k), Ok(t)) => (k, t),
+            (Err(e), _) | (_, Err(e)) => return e,
+        };
+        if !kind.is_empty() {
+            let Some((word, _)) = strings::line_kind_named(&kind) else {
+                return failed(key!("error-bad-param"), &["line_kind"]);
+            };
+            self.tools.tube_kind = Some(word);
+        }
+        let offers = self.tube_offers();
+        match tube.as_str() {
+            "" => {}
+            "default" => self.tools.tube = Some(TubeChoice::Default),
+            "none" => self.tools.tube = Some(TubeChoice::NoSize),
+            number => {
+                let Some(offer) = offers.iter().find(|o| o.number.eq_ignore_ascii_case(number)) else {
+                    return failed(key!("error-bad-param"), &["tube"]);
+                };
+                if p.get("make_default").and_then(Value::as_bool) == Some(true) {
+                    let out = self.make_default_tube(offer);
+                    if out != Outcome::Done {
+                        return out;
+                    }
+                    self.tools.tube = Some(TubeChoice::Default);
+                } else {
+                    self.tools.tube = Some(TubeChoice::Part(offer.part));
+                }
+            }
+        }
+        let Some((_, line_kind)) = strings::line_kind_named(self.tools.tube_kind.unwrap_or("working")) else {
+            return failed(key!("error-bad-param"), &["line_kind"]);
+        };
+        // The offers again: a part made the default is the project's now, and embeds nothing more.
+        let offers = self.tube_offers();
+        let tube = match self.tube_choice(&offers) {
+            TubeChoice::Part(part) => offers
+                .iter()
+                .find(|o| o.part == part)
+                .map(|o| (o.part, o.copies.clone())),
+            TubeChoice::Default | TubeChoice::NoSize => None,
+        };
+        // The running Tube tool takes the choice; any other tool gives way to it.
+        if self.tools.tool.name() == "wire"
+            && let Some(t) = self
+                .tools
+                .tool
+                .as_any_mut()
+                .and_then(|a| a.downcast_mut::<WireTool>())
+        {
+            t.set_fluid(line_kind, tube);
+            return Outcome::Done;
+        }
+        self.activate_tool(Box::new(
+            WireTool::new()
+                .with_kind(Some(WireKind::Fluid))
+                .with_line_kind(line_kind)
+                .with_tube(tube),
+        ));
+        Outcome::Done
+    }
+
+    /// The tube part `offer` made the project's default tube: one `project.settings.set` of `fluid` (its other values
+    /// kept), the library part embedded in the same step, and the toast that says so (doc 11 §2.4 rule 3).
+    fn make_default_tube(&mut self, offer: &TubeOffer) -> Outcome {
+        let mut fluid = self
+            .settings_member("fluid")
+            .as_object()
+            .cloned()
+            .unwrap_or_default();
+        fluid.insert(
+            "default_tube".into(),
+            json!({ "part": { "copy": offer.part.to_string() } }),
+        );
+        let out = self.host_create(&SetProjectSettings {
+            member: "fluid".to_owned(),
+            value: Value::Object(fluid),
+            copies: offer.copies.clone(),
+        });
+        if out == Outcome::Done {
+            let size = self
+                .tube_size(offer.od, offer.id, offer.material)
+                .unwrap_or_default();
+            self.notify(
+                strings::format(key!("toast-tube-default-made"), &[&offer.number, &size]),
+                true,
+            );
+        }
+        out
+    }
+
+    /// The list of a tube table's Fitting cell being edited (doc 11 §7): the fitting parts that fit its end, in the
+    /// order of §5.4, each as `(number, words)`, then None (`""`); empty for every other cell.
+    pub fn fitting_cell_offers(&self) -> Vec<(String, String)> {
+        let Some(nav) = self.generic(NavKind::Tubes) else {
+            return Vec::new();
+        };
+        let Some(edit) = nav.table_mode().and_then(|m| m.edit()) else {
+            return Vec::new();
+        };
+        let end = match edit.column.as_str() {
+            "fitting_a" => 0,
+            "fitting_b" => 1,
+            _ => return Vec::new(),
+        };
+        let (Some(session), Some((_, node))) = (self.project_session(), nav.node_of(&edit.row)) else {
+            return Vec::new();
+        };
+        let Some(tube) = node.records.first() else {
+            return Vec::new();
+        };
+        session
+            .tube_end_offers(*tube, end)
+            .iter()
+            .map(|o| (o.number.clone(), self.fitting_words(o)))
+            .chain([(String::new(), strings::choice_text("none"))])
+            .collect()
+    }
+
+    /// A fitting part's words in a list: "EW-GEN-FIT-6 · straight · G1/8 for 6 mm".
+    fn fitting_words(&self, o: &FittingOffer) -> String {
+        let form = strings::text(if o.elbow {
+            key!("fitting-form-elbow")
+        } else {
+            key!("fitting-form-straight")
+        });
+        strings::format(
+            key!("fitting-offer"),
+            &[&o.number, form, &o.thread, &self.tube_mm(o.od)],
+        )
+    }
+
+    /// `fluid.propose_fittings {group?, part?, apply?}` (the tube table's Propose fittings…, doc 11 §2.4 rule 8): without
+    /// parameters its preview of the tubes marked in the tube table, else of every tube; `group` (1-based) with `part`
+    /// (a part number of the group's, empty for none) changes the fitting of a group; `apply` sets every fitting of the
+    /// preview (without one open, of the proposal as it stands) as one `fields.set_many`, one undo step, and its toast
+    /// counts them.
+    pub(crate) fn act_fluid_propose_fittings(&mut self, p: &Map<String, Value>) -> Outcome {
+        let open = match &self.dialog {
+            Some(Dialog::Fluid(FluidDialog::ProposeFittings(card))) => Some(card.clone()),
+            _ => None,
+        };
+        if p.get("apply").and_then(Value::as_bool) == Some(true) {
+            let card = match open {
+                Some(card) => *card,
+                None => match self.propose_card() {
+                    Ok(card) => card,
+                    Err(out) => return out,
+                },
+            };
+            let Some(command) = card.proposal.command(&card.chosen) else {
+                return Outcome::refused(key!("reason-propose-nothing"));
+            };
+            let set = card.proposal.ends_set(&card.chosen);
+            let out = self.host_create(&command);
+            if out == Outcome::Done {
+                self.dialog = None;
+                self.notify(
+                    strings::format_count(crate::count_key!("toast-fittings-set"), set),
+                    true,
+                );
+            }
+            return out;
+        }
+        if let Some(group) = p.get("group") {
+            let Some(mut card) = open else {
+                return Outcome::refused(key!("reason-propose-closed"));
+            };
+            let Some(i) = group
+                .as_u64()
+                .and_then(|g| usize::try_from(g).ok()?.checked_sub(1))
+            else {
+                return failed(key!("error-bad-param"), &["group"]);
+            };
+            let part = match text_param(p, "part") {
+                Ok(t) => t,
+                Err(e) => return e,
+            };
+            let Some(g) = card.proposal.groups.get(i) else {
+                return failed(key!("error-bad-param"), &["group"]);
+            };
+            let choice = if part.is_empty() {
+                None
+            } else {
+                match g.offers.iter().position(|o| o.number.eq_ignore_ascii_case(&part)) {
+                    Some(at) => Some(at),
+                    None => return failed(key!("error-bad-param"), &["part"]),
+                }
+            };
+            card.chosen[i] = choice;
+            self.dialog = Some(Dialog::Fluid(FluidDialog::ProposeFittings(card)));
+            return Outcome::Done;
+        }
+        match self.propose_card() {
+            Ok(card) => self.open_dialog(Dialog::Fluid(FluidDialog::ProposeFittings(Box::new(card)))),
+            Err(out) => out,
+        }
+    }
+
+    /// Propose fittings…' preview of the tubes marked in the tube table, else of every tube: each group with the
+    /// fitting that wins, the sentence and the rows in words.
+    fn propose_card(&self) -> Result<ProposeCard, Outcome> {
+        let session = &crate::shell::gated(&self.project)?.session;
+        let marked: Vec<Uuid> = self
+            .generic(NavKind::Tubes)
+            .and_then(|n| {
+                let table = n.table()?;
+                Some(
+                    table
+                        .nodes
+                        .iter()
+                        .filter(|node| n.marked().contains(&node.key))
+                        .filter_map(|node| node.records.first().copied())
+                        .collect(),
+                )
+            })
+            .unwrap_or_default();
+        let proposal = session.propose_fittings(&marked);
+        let chosen: Vec<Option<usize>> = proposal
+            .groups
+            .iter()
+            .map(|g| (!g.offers.is_empty()).then_some(0))
+            .collect();
+        let ends: usize = proposal.groups.iter().map(|g| g.ends.len()).sum();
+        let mut sentence = if ends == 0 {
+            strings::text(key!("propose-fittings-none")).to_owned()
+        } else {
+            let groups: Vec<String> = proposal
+                .groups
+                .iter()
+                .map(|g| {
+                    strings::format(
+                        key!("propose-fittings-group"),
+                        &[&g.ends.len().to_string(), &g.thread, &self.tube_mm(g.od)],
+                    )
+                })
+                .collect();
+            strings::format_counted(
+                crate::count_key!("propose-fittings-sentence"),
+                ends,
+                &[&groups.join(", ")],
+            )
+        };
+        // The ends listed, not guessed, by their reason.
+        for (why, key) in [
+            (
+                NotProposed::NoThread,
+                crate::count_key!("propose-fittings-no-thread"),
+            ),
+            (NotProposed::NoPart, crate::count_key!("propose-fittings-no-part")),
+            (
+                NotProposed::NoTubeSize,
+                crate::count_key!("propose-fittings-no-size"),
+            ),
+        ] {
+            let ports: Vec<&str> = proposal
+                .listed
+                .iter()
+                .filter(|(_, w)| *w == why)
+                .map(|(port, _)| port.as_str())
+                .collect();
+            if !ports.is_empty() {
+                sentence.push(' ');
+                sentence.push_str(&strings::format_counted(key, ports.len(), &[&ports.join(", ")]));
+            }
+        }
+        let rows = proposal
+            .groups
+            .iter()
+            .map(|g| ProposeRow {
+                thread: g.thread.clone(),
+                tube: format!("{} mm", self.tube_mm(g.od)),
+                ends: g.ends.len(),
+                offers: g
+                    .offers
+                    .iter()
+                    .map(|o| {
+                        let library = o.library.as_ref().map(strings::render).unwrap_or_default();
+                        (self.fitting_words(o), library)
+                    })
+                    .collect(),
+            })
+            .collect();
+        Ok(ProposeCard {
+            proposal,
+            chosen,
+            sentence,
+            rows,
+        })
+    }
+
+    /// `fluid.settings {tube?, line_tags?, cut_allowance?, estimates?}` (Project ▸ and Fluid ▸ Fluid settings…, doc 11
+    /// §7): one `project.settings.set` of `fluid`, its other values kept. `tube` is a tube part's number (a library's
+    /// embedded in the same step), `none`, or `keep` for a default of a size without a part; `line_tags` `none` or
+    /// `page_counter` (the tubes drawn already numbered in the same step); `cut_allowance` millimetres; `estimates` the
+    /// rows of its table (`{"name": <from location>, "values": {<To location>: <location or same>, <Length mm>:
+    /// <millimetres>}}`, a location by its ID or its code). A value left out keeps the stored one; while the form is
+    /// open an empty Cut allowance per end is refused. Without parameters the window opens the form with the project's
+    /// values. The toast says what changed: the default tube, the tubes numbered, the estimates.
+    pub(crate) fn act_fluid_settings(&mut self, p: &Map<String, Value>) -> Outcome {
+        let open = self.in_form_of(FLUID_SETTINGS.action);
+        if p.is_empty() && !open {
+            return self.open_fluid_settings();
+        }
+        let action = FLUID_SETTINGS.action;
+        let current = self.settings_member("fluid");
+        let mut fluid = current.as_object().cloned().unwrap_or_default();
+        let mut copies = Vec::new();
+        let mut said = Vec::new();
+        // The default tube.
+        let offers = self.tube_offers();
+        match given_text(p, "tube") {
+            Err(e) => return e,
+            Ok(None) => {}
+            Ok(Some(t)) if t == KEEP => {}
+            Ok(Some(t)) if t.is_empty() || t == "none" => {
+                if fluid.remove("default_tube").is_some() {
+                    said.push(strings::text(key!("toast-fluid-settings-no-size")).to_owned());
+                }
+            }
+            Ok(Some(number)) => {
+                let Some(offer) = offers.iter().find(|o| o.number.eq_ignore_ascii_case(&number)) else {
+                    return failed(key!("error-bad-param"), &["tube"]);
+                };
+                let tube = json!({ "part": { "copy": offer.part.to_string() } });
+                if fluid.get("default_tube") != Some(&tube) {
+                    let size = self.tube_size(offer.od, offer.id, offer.material);
+                    let words = size.unwrap_or_else(|| offer.number.clone());
+                    said.push(strings::format(key!("toast-fluid-settings"), &[&words]));
+                    copies.clone_from(&offer.copies);
+                    fluid.insert("default_tube".into(), tube);
+                }
+            }
+        }
+        // Numbering: absent reads as none, so a project made before keeps it absent.
+        match given_text(p, "line_tags") {
+            Err(e) => return e,
+            Ok(None) => {}
+            Ok(Some(w)) if w == "none" => {
+                if fluid.contains_key("line_tags") {
+                    fluid.insert("line_tags".into(), json!("none"));
+                }
+            }
+            Ok(Some(w)) if w == "page_counter" => {
+                fluid.insert("line_tags".into(), json!("page_counter"));
+            }
+            Ok(Some(_)) => return failed(key!("error-bad-param"), &["line_tags"]),
+        }
+        // The cut allowance: an empty field of the open form is no length.
+        let cut = match given_text(p, "cut_allowance") {
+            Err(e) => return e,
+            Ok(None) if open => Some(String::new()),
+            Ok(c) => c,
+        };
+        if let Some(text) = cut {
+            match ew_api::output::parse_mm(&text).filter(|nm| *nm >= 0) {
+                Some(0) => {
+                    fluid.remove("cut_allowance");
+                }
+                Some(nm) => {
+                    fluid.insert("cut_allowance".into(), json!(nm));
+                }
+                None => return self.form_failed(action, strings::render(&FluidRefusal::CutAllowance.text())),
+            }
+        }
+        // The estimates, in the order of the table's rows; a row with no From location is left out.
+        if let Some(rows) = p.get("estimates") {
+            let Some(rows) = rows.as_array() else {
+                return failed(key!("error-bad-param"), &["estimates"]);
+            };
+            match self.estimates_of(rows) {
+                Ok(estimates) => {
+                    if fluid
+                        .get("estimates")
+                        .map_or(estimates.is_empty(), |e| *e == Value::Array(estimates.clone()))
+                    {
+                        // Unchanged.
+                    } else if estimates.is_empty() {
+                        fluid.remove("estimates");
+                    } else {
+                        fluid.insert("estimates".into(), Value::Array(estimates));
+                    }
+                }
+                Err(out) => return out,
+            }
+        }
+        let value = Value::Object(fluid);
+        if value == current || (current.is_null() && value == json!({})) {
+            return self.form_done(action, Outcome::Done);
+        }
+        let before = self
+            .project_session()
+            .map(|s| s.tube_states())
+            .unwrap_or_default();
+        let estimates_before = current.get("estimates").cloned();
+        let estimates_after = value.get("estimates").cloned();
+        let out = self.host_create(&SetProjectSettings {
+            member: "fluid".to_owned(),
+            value,
+            copies,
+        });
+        if out == Outcome::Done {
+            let after = self
+                .project_session()
+                .map(|s| s.tube_states())
+                .unwrap_or_default();
+            // The tubes that got their tag on this Apply, first and last in natural order.
+            let mut numbered: Vec<&str> = after
+                .iter()
+                .filter(|(id, tag, _)| {
+                    !tag.is_empty() && before.iter().any(|(b, was, _)| b == id && was.is_empty())
+                })
+                .map(|(_, tag, _)| tag.as_str())
+                .collect();
+            numbered.sort_by(|a, b| crate::shell::natural::natural_cmp(a, b));
+            if let (Some(first), Some(last)) = (numbered.first(), numbered.last()) {
+                let range = if first == last {
+                    (*first).to_owned()
+                } else {
+                    format!("{first} \u{2026} {last}")
+                };
+                said.push(strings::format_counted(
+                    crate::count_key!("toast-tubes-numbered"),
+                    numbered.len(),
+                    &[&range],
+                ));
+            }
+            if estimates_before != estimates_after {
+                let rows = estimates_after
+                    .as_ref()
+                    .and_then(Value::as_array)
+                    .map_or(0, Vec::len);
+                let taking = after.iter().filter(|(_, _, estimate)| *estimate).count();
+                said.push(strings::format_counts(
+                    crate::count_key!("toast-estimates"),
+                    &[rows, taking],
+                    &[],
+                ));
+            }
+            if !said.is_empty() {
+                self.notify(said.join(" "), true);
+            }
+        }
+        self.form_done(action, out)
+    }
+
+    /// The estimates of Fluid settings…' table rows as the member `fluid.estimates` stores them; a row with an empty
+    /// From location is left out, an empty To location is the same location, a length that is none refused in words.
+    fn estimates_of(&mut self, rows: &[Value]) -> Result<Vec<Value>, Outcome> {
+        let locations = self
+            .project_session()
+            .map(|s| s.layout_locations())
+            .unwrap_or_default();
+        // A location by its ID (a removed one's too) or its code.
+        let node = |text: &str| -> Option<String> {
+            locations
+                .iter()
+                .find(|(id, code)| {
+                    id.to_string() == text || code == text || code.trim_start_matches('+') == text
+                })
+                .map(|(id, _)| id.to_string())
+                .or_else(|| text.parse::<Uuid>().ok().map(|u| u.to_string()))
+        };
+        let to_column = strings::text(key!("form-estimate-to"));
+        let length_column = strings::text(key!("form-estimate-length"));
+        let mut out = Vec::new();
+        for row in rows {
+            let from = row.get("name").and_then(Value::as_str).unwrap_or_default().trim();
+            if from.is_empty() {
+                continue;
+            }
+            let values = row.get("values");
+            let cell = |name: &str| {
+                values
+                    .and_then(|v| v.get(name))
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .trim()
+                    .to_owned()
+            };
+            let Some(a) = node(from) else {
+                return Err(failed(key!("error-bad-param"), &["estimates"]));
+            };
+            let to = cell(to_column);
+            let b = if to.is_empty() || to == "same" {
+                a.clone()
+            } else {
+                match node(&to) {
+                    Some(b) => b,
+                    None => return Err(failed(key!("error-bad-param"), &["estimates"])),
+                }
+            };
+            let Some(length) = ew_api::output::parse_mm(&cell(length_column)).filter(|nm| *nm > 0) else {
+                let why = strings::render(&FluidRefusal::EstimateLength.text());
+                return Err(self.form_failed(FLUID_SETTINGS.action, why));
+            };
+            out.push(json!({ "a": a, "b": b, "length": length }));
+        }
+        Ok(out)
+    }
+
+    /// Opens Fluid settings… with the project's values (headless a call without parameters fails, as every settings
+    /// form's does).
+    fn open_fluid_settings(&mut self) -> Outcome {
+        if self.mode == Mode::Headless {
+            return failed(key!("error-missing-param"), &["tube"]);
+        }
+        let Some(session) = self.project_session() else {
+            return Outcome::refused(key!("reason-no-project"));
+        };
+        let current = self.settings_member("fluid");
+        let offers = self.tube_offers();
+        let default = session.default_tube();
+        let locations = session.layout_locations();
+        // The Default tube: a part the list offers by its number, a size without a part kept as it reads.
+        let mut options = Vec::new();
+        let tube = match &default {
+            None => "none".to_owned(),
+            Some(d) => match d.number.as_ref().filter(|_| d.part.is_some()) {
+                Some(number) => number.clone(),
+                None => {
+                    let size = self.tube_size(d.od, d.id, d.material).unwrap_or_default();
+                    options.push((
+                        KEEP.to_owned(),
+                        strings::format(key!("tube-size-no-part"), &[&size]),
+                    ));
+                    KEEP.to_owned()
+                }
+            },
+        };
+        options.extend(offers.iter().map(|o| (o.number.clone(), self.offer_words(o))));
+        options.push(("none".to_owned(), strings::choice_text("none")));
+        let mut prefill = Map::new();
+        prefill.insert("tube".into(), Value::String(tube));
+        let scheme = current.get("line_tags").and_then(Value::as_str).unwrap_or("none");
+        prefill.insert("line_tags".into(), json!(scheme));
+        let cut = current.get("cut_allowance").and_then(Value::as_i64).unwrap_or(0);
+        prefill.insert("cut_allowance".into(), Value::String(self.tube_mm(cut)));
+        // The estimates' table: its location lists name a removed location so.
+        let estimates: Vec<(String, String, i64)> = current
+            .get("estimates")
+            .and_then(Value::as_array)
+            .map(|rows| {
+                rows.iter()
+                    .filter_map(|r| {
+                        Some((
+                            r.get("a")?.as_str()?.to_owned(),
+                            r.get("b")?.as_str()?.to_owned(),
+                            r.get("length")?.as_i64()?,
+                        ))
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        let mut places: Vec<(String, String)> = locations
+            .iter()
+            .map(|(id, code)| (id.to_string(), code.clone()))
+            .collect();
+        for (a, b, _) in &estimates {
+            for node in [a, b] {
+                if !places.iter().any(|(id, _)| id == node) {
+                    let removed = strings::text(key!("form-estimate-removed")).to_owned();
+                    places.push((node.clone(), removed));
+                }
+            }
+        }
+        let same = (
+            "same".to_owned(),
+            strings::text(key!("form-estimate-same")).to_owned(),
+        );
+        let rows = estimates
+            .iter()
+            .map(|(a, b, length)| FormRow {
+                key: a.clone(),
+                cells: vec![
+                    if a == b { "same".to_owned() } else { b.clone() },
+                    self.tube_mm(*length),
+                ],
+            })
+            .collect();
+        let table = FormTable {
+            name: "estimates",
+            heading_key: key!("form-estimates"),
+            fixed: false,
+            key_label: key!("form-estimate-from"),
+            add_key: key!("form-estimate-add"),
+            columns: vec![
+                (strings::text(key!("form-estimate-to")).to_owned(), String::new()),
+                (
+                    strings::text(key!("form-estimate-length")).to_owned(),
+                    String::new(),
+                ),
+            ],
+            rows,
+            lists: vec![
+                places.clone(),
+                std::iter::once(same).chain(places).collect(),
+                Vec::new(),
+            ],
+        };
+        let mut dialog = FLUID_SETTINGS.dialog(&prefill);
+        dialog.ok_key = key!("dialog-apply");
+        if let Some(f) = dialog.fields.iter_mut().find(|f| f.name == "tube") {
+            f.options = options;
+        }
+        dialog.table = Some(table);
+        self.open_dialog(Dialog::Form(dialog))
+    }
+}

@@ -167,6 +167,8 @@ pub mod cabinet_route;
 pub mod routing;
 // `.ewz` opened read-only and the export of the saved generation.
 mod transport;
+// The tube workshop's offers: the Tube tool's tubes, a tube end's fittings, Propose fittings….
+pub mod tubes;
 pub mod verify;
 
 use std::collections::BTreeSet;

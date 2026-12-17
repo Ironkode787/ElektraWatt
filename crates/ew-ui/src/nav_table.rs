@@ -1006,8 +1006,14 @@ impl Delegate<'_> {
                 json!({"kind": word, "text": *self.buffer}),
             ));
         }
+        // A tube end's Fitting cell lists the fittings that fit under it, then None (doc 11 §7); a press on one takes
+        // it, before the field's lost focus could set what was typed.
+        let picked = self.fitting_list(ui, field, word);
         // The editor says, in a tooltip under it (doc 16a §6.18's style), the form of a bus port's address or
         // termination and, with more than one row marked, that Ctrl+Enter sets them all; Enter sets the cursor row.
+        if picked {
+            return;
+        }
         if let Some(hint) = &self.commit_hint {
             crate::components::show_tip(ui.ctx(), egui::containers::Tooltip::for_widget(&response), hint);
         }
@@ -1025,6 +1031,44 @@ impl Delegate<'_> {
                     .push(Event::Action("table.commit", json!({ "kind": word })));
             }
         }
+    }
+
+    /// The list under a tube table's Fitting cell being edited (`ShellModel::fitting_cell_offers`): its rows in a popup
+    /// under the editor's `field`; a press on a row sets the cell to it (`table.input`, `table.commit`). `true` when a
+    /// row was taken; nothing for every other cell.
+    fn fitting_list(&mut self, ui: &mut Ui, field: Rect, word: &str) -> bool {
+        if self.kind != NavKind::Tubes {
+            return false;
+        }
+        let offers = self.shell.fitting_cell_offers();
+        if offers.is_empty() {
+            return false;
+        }
+        let t = self.tokens.clone();
+        let mut picked = None;
+        egui::Area::new(self.edit_id.with("fits"))
+            .order(egui::Order::Foreground)
+            .fixed_pos(field.left_bottom() + vec2(0.0, t.space_1))
+            .show(ui.ctx(), |ui| {
+                egui::Frame::popup(ui.style()).show(ui, |ui| {
+                    for (number, words) in &offers {
+                        let row = ui.selectable_label(*number == *self.buffer, words);
+                        if row.hovered() && ui.input(|i| i.pointer.primary_pressed()) {
+                            picked = Some(number.clone());
+                        }
+                    }
+                });
+            });
+        let Some(number) = picked else {
+            return false;
+        };
+        self.events.push(Event::Action(
+            "table.input",
+            json!({"kind": word, "text": number}),
+        ));
+        self.events
+            .push(Event::Action("table.commit", json!({ "kind": word })));
+        true
     }
 
     /// The frozen key column's right edge: a 1-px `color.table.frozen_edge` line down `rect` (doc 16a §6.21).
@@ -1279,9 +1323,11 @@ impl TableDelegate for Delegate<'_> {
         // The row's first cell names its record, and a cell that names another thing (a channel's Target, its Module)
         // names that: a link, in the link colour (doc 16a §6.6, §6.21); every other cell is a value.
         let link = cell.col_nr == 0 || node.links.iter().any(|(k, _)| *k == column.key);
+        // A tube's length that is an estimate reads in the derived cells' colour (doc 11 §7).
+        let estimate = column.key == "length" && node.badges.iter().any(|b| b == "estimate");
         let colour = if link {
             t.accent
-        } else if column.derived || accessory {
+        } else if column.derived || accessory || estimate {
             t.text_secondary
         } else {
             t.text_primary

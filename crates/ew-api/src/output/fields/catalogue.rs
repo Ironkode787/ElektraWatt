@@ -988,6 +988,18 @@ pub(super) fn walk_kind(
             Category::Part,
             exposure,
         ));
+        // The fittings at its ends (`kind.fluid.fitting_a`, `fitting_b`): the tube table's Fitting cells.
+        for path in FITTING_PATHS {
+            out.push(spec(
+                name,
+                path,
+                FieldType::Optional(Box::new(FieldType::Link {
+                    kind: "part".to_owned(),
+                })),
+                Category::Part,
+                exposure,
+            ));
+        }
     }
     out
 }
@@ -1003,6 +1015,10 @@ pub(crate) const TUBE_LENGTH: &str = "tube_length";
 
 /// The rows a connection shows on fluid lines only.
 pub(crate) const FLUID_LINE_PATHS: [&str; 3] = [LINE_KIND, TUBE_PART, TUBE_LENGTH];
+
+/// The `fields.set` paths of the fittings at a fluid line's ends a and b: the tube table's Fitting cells, no row of
+/// Properties.
+pub(crate) const FITTING_PATHS: [&str; 2] = ["fitting_a", "fitting_b"];
 
 /// The type of a fluid line's line kind: the five line kinds in schema order.
 pub(crate) fn line_kind_type() -> FieldType {

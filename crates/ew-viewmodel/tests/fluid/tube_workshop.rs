@@ -1,0 +1,321 @@
+// SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The tube workshop in the window (doc 11 §2.4): the Tube tool's card and its list, the first tube's default, a choice
+//! made while a tube is drawn, Fluid settings…' numbering and estimates, the tube table's Fitting cells and Propose
+//! fittings….
+
+use crate::common;
+
+use common::{Tmp, at, done, failed, tables, toast};
+use ew_viewmodel::navigators::NavKind;
+use ew_viewmodel::shell::fluid::dialogs::FluidDialog;
+use ew_viewmodel::shell::{Dialog, Mode, Outcome, ShellModel};
+use serde_json::json;
+
+/// A new project with its fluid page 201 on show and two flow controls on it (their ports 1 and 2 threaded G1/8):
+/// the shell and the ports as page points, the first control's 1 and 2, then the second's.
+fn two_controls(tmp: &Tmp) -> (ShellModel, Vec<(i64, i64)>) {
+    let mut s = tmp.new_project_in(Mode::Gui, &[("201", "fluid", "Tubes")]);
+    done(&mut s, "page.goto", json!({"folio": "201"}));
+    for k in [(20, 20), (40, 30)] {
+        done(
+            &mut s,
+            "place.pick",
+            json!({"part": "EW-GEN-FCV-1", "template": 0}),
+        );
+        let sn = &s.canvas().unwrap().page().snapper;
+        let q = sn.page_to_sheet((sn.page_of_index(k.0), sn.page_of_index(k.1)));
+        for a in ["canvas.pointer", "canvas.press", "canvas.release"] {
+            done(&mut s, a, at(q, json!({"alt": true})));
+        }
+        done(&mut s, "tool.select", json!({}));
+    }
+    let t = tables(&s);
+    let mut reps: Vec<_> = t.reps.iter().map(|r| r.id).collect();
+    reps.sort_by_key(|id| t.reps.iter().find(|r| r.id == *id).map(|r| r.pos));
+    let port = |rep, label: &str| {
+        t.cps
+            .iter()
+            .find(|c| c.rep == rep && c.label.ends_with(label))
+            .map(|c| c.at)
+            .expect("the port")
+    };
+    let ports = reps
+        .iter()
+        .flat_map(|r| [port(*r, ":1"), port(*r, ":2")])
+        .collect();
+    (s, ports)
+}
+
+/// A click of the running tool at page point `p`.
+fn click(s: &mut ShellModel, p: (i64, i64)) {
+    let q = s.canvas().unwrap().page().snapper.page_to_sheet(p);
+    for a in ["canvas.pointer", "canvas.press", "canvas.release"] {
+        done(s, a, at(q, json!({})));
+    }
+}
+
+/// The cells of the tube table's column `key`, in its order.
+fn cells(s: &ShellModel, key: &str) -> Vec<String> {
+    let table = s
+        .nav(NavKind::Tubes)
+        .and_then(|n| n.table())
+        .expect("the tube table");
+    let c = table.columns.iter().position(|c| c.key == key).expect(key);
+    table.nodes.iter().map(|n| n.cells[c].clone()).collect()
+}
+
+/// Rules 1 to 3: in a project that names no default tube the Tube tool's list opens by itself and its field reads No
+/// size; the list holds the libraries' tubes by size, each with its size, material and number; a part picked with
+/// Make this the project's default is the default in one undo step with its part embedded, the toast says so and
+/// the tool draws with Default from then on.
+#[test]
+fn the_first_tube_asks_for_the_projects_default() {
+    let tmp = Tmp::new("tube-first");
+    let (mut s, _) = two_controls(&tmp);
+    done(&mut s, "tool.fluid_line", json!({}));
+    let card = s.tube_card().expect("the Tube tool's card");
+    assert!(card.first, "rule 3: the list opens by itself");
+    assert_eq!((card.tube.as_str(), card.chosen.as_str()), ("No size", "none"));
+    assert_eq!(card.default, None, "no Default without a default tube");
+    assert!(card.held.is_empty(), "{:?}", card.held);
+    let numbers: Vec<&str> = card.libraries.iter().map(|e| e.number.as_str()).collect();
+    let at = |n: &str| numbers.iter().position(|x| *x == n).expect(n);
+    assert!(
+        at("EW-GEN-TUB-4") < at("EW-GEN-TUB-6") && at("EW-GEN-TUB-6") < at("EW-GEN-TUB-10"),
+        "rule 2: by size: {numbers:?}"
+    );
+    assert_eq!(
+        card.libraries[at("EW-GEN-TUB-4")].words,
+        "4/2.5 mm PU \u{b7} EW-GEN-TUB-4"
+    );
+    let steps = s.recorded_commands().len();
+    done(
+        &mut s,
+        "tool.fluid_line",
+        json!({"tube": "EW-GEN-TUB-6", "make_default": true}),
+    );
+    assert_eq!(
+        toast(&s),
+        "The project's default tube is EW-GEN-TUB-6 now, 6/4 mm PU: every tube without one of its own takes it."
+    );
+    assert_eq!(s.recorded_commands().len(), steps + 1, "one undo step");
+    let card = s.tube_card().unwrap();
+    assert!(!card.first);
+    assert_eq!(
+        (card.tube.as_str(), card.chosen.as_str()),
+        ("Default \u{b7} 6/4 mm PU", "default")
+    );
+    assert!(
+        card.held.iter().any(|e| e.number == "EW-GEN-TUB-6"),
+        "the part is the project's now: {:?}",
+        card.held
+    );
+    done(&mut s, "edit.undo", json!({}));
+    let card = s.tube_card().unwrap();
+    assert!(
+        card.held.is_empty() && card.default.is_none(),
+        "the undo takes the default and its part back: {card:?}"
+    );
+}
+
+/// Rule 1: a tube part chosen while a tube is drawn holds from the next tube on, and a library part is embedded with
+/// the first tube that takes it.
+#[test]
+fn a_tube_chosen_while_drawing_holds_from_the_next_tube() {
+    let tmp = Tmp::new("tube-next");
+    let (mut s, ports) = two_controls(&tmp);
+    done(&mut s, "fluid.settings", json!({"tube": "EW-GEN-TUB-6"}));
+    done(&mut s, "tool.fluid_line", json!({}));
+    click(&mut s, ports[1]);
+    done(&mut s, "tool.fluid_line", json!({"tube": "EW-GEN-TUB-4"}));
+    click(&mut s, ports[2]);
+    let held = |s: &ShellModel| {
+        let card = s.tube_card().unwrap();
+        card.held.iter().map(|e| e.number.clone()).collect::<Vec<_>>()
+    };
+    assert_eq!(held(&s), ["EW-GEN-TUB-6"], "the first tube takes the default");
+    click(&mut s, ports[0]);
+    click(&mut s, ports[3]);
+    assert_eq!(held(&s), ["EW-GEN-TUB-4", "EW-GEN-TUB-6"], "embedded with its first tube");
+    done(&mut s, "tool.select", json!({}));
+    done(&mut s, "navigator.show", json!({"kind": "tubes"}));
+    let mut parts = cells(&s, "part");
+    parts.sort();
+    assert_eq!(parts, ["EW-GEN-TUB-4", "EW-GEN-TUB-6"]);
+}
+
+/// Fluid settings…: Numbering Per page numbers the tubes drawn already on Apply and the toast names them; an estimate
+/// is counted in the toast; an estimate of no length and a second estimate of one pair are refused in words.
+#[test]
+fn fluid_settings_number_the_tubes_and_keep_estimates() {
+    let tmp = Tmp::new("tube-settings");
+    let (mut s, ports) = two_controls(&tmp);
+    done(
+        &mut s,
+        "fluid.settings",
+        json!({"tube": "EW-GEN-TUB-6", "line_tags": "none"}),
+    );
+    done(&mut s, "tool.fluid_line", json!({}));
+    for (a, b) in [(1, 2), (0, 3)] {
+        click(&mut s, ports[a]);
+        click(&mut s, ports[b]);
+    }
+    done(&mut s, "tool.select", json!({}));
+    done(&mut s, "fluid.settings", json!({"line_tags": "page_counter"}));
+    assert_eq!(toast(&s), "2 tubes numbered: 201.1 … 201.2.");
+    for code in ["CAB", "FLD"] {
+        done(
+            &mut s,
+            "structure.new",
+            json!({"kind": "location", "designation": code}),
+        );
+    }
+    let row = |to: &str, length: &str| {
+        json!({"name": "CAB", "values": {"To location": to, "Length mm": length}})
+    };
+    done(
+        &mut s,
+        "fluid.settings",
+        json!({"estimates": [row("FLD", "3000")]}),
+    );
+    assert_eq!(toast(&s), "1 estimate: no tube takes one.");
+    assert_eq!(
+        failed(&mut s, "fluid.settings", json!({"estimates": [row("FLD", "0")]})),
+        "An estimate is a length larger than 0 mm, such as 500."
+    );
+    let twice = failed(
+        &mut s,
+        "fluid.settings",
+        json!({"estimates": [row("FLD", "3000"), row("FLD", "2000")]}),
+    );
+    assert!(twice.contains("have an estimate already"), "{twice}");
+}
+
+/// Doc 11 §7: a tube's Tube length that is not typed shows its estimate, with the chip "estimate" naming its two
+/// locations; a length typed there replaces it, and clearing it brings the estimate back.
+#[test]
+fn a_tubes_properties_show_its_estimate_until_one_is_typed() {
+    use ew_viewmodel::properties::{RowValue, chip_text, chip_word, find_row};
+    let tmp = Tmp::new("tube-estimate-row");
+    let (mut s, ports) = two_controls(&tmp);
+    done(&mut s, "fluid.settings", json!({"tube": "EW-GEN-TUB-6"}));
+    done(&mut s, "tool.fluid_line", json!({}));
+    click(&mut s, ports[1]);
+    click(&mut s, ports[2]);
+    done(&mut s, "tool.select", json!({}));
+    done(
+        &mut s,
+        "structure.new",
+        json!({"kind": "location", "designation": "CAB"}),
+    );
+    let devices: Vec<String> = tables(&s)
+        .reps
+        .iter()
+        .filter_map(|r| r.device)
+        .map(|d| d.to_string())
+        .collect();
+    for d in devices {
+        done(&mut s, "select.set", json!({"ids": [d]}));
+        done(
+            &mut s,
+            "props.set",
+            json!({"row": "device/derived.structure.location", "value": "+CAB"}),
+        );
+    }
+    let within = json!({"name": "CAB", "values": {"To location": "CAB", "Length mm": "500"}});
+    done(&mut s, "fluid.settings", json!({"estimates": [within]}));
+    let tube = tables(&s)
+        .connections
+        .iter()
+        .find(|c| c.kind == "fluid")
+        .map(|c| c.id.to_string())
+        .expect("the tube");
+    let length = |s: &mut ShellModel| {
+        done(s, "select.set", json!({"ids": [tube.clone()]}));
+        let sheet = s.property_grid().sheet().expect("the tube's sheet");
+        let (_, row) = find_row(sheet, "connection/tube_length").expect("Tube length");
+        let text = match &row.value {
+            RowValue::One { text, .. } => text.clone(),
+            _ => String::new(),
+        };
+        (text, chip_word(&row.provenance).to_owned(), chip_text(&row.provenance))
+    };
+    let (text, word, chip) = length(&mut s);
+    assert!(text.starts_with("500"), "the estimate: {text}");
+    assert_eq!(word, "estimate");
+    assert!(chip.contains("+CAB \u{2192} +CAB, Fluid settings\u{2026}"), "{chip}");
+    let set = |value: &str| json!({"row": "connection/tube_length", "value": value});
+    done(&mut s, "props.set", set("800"));
+    let (text, word, _) = length(&mut s);
+    assert!(text.starts_with("800") && word.is_empty(), "typed: {text} {word}");
+    done(&mut s, "props.set", set(""));
+    let (text, word, _) = length(&mut s);
+    assert!(text.starts_with("500") && word == "estimate", "back: {text} {word}");
+}
+
+/// Rule 8 and the Fitting cells: Propose fittings… previews every open tube end by thread and tube size with the
+/// fitting that wins, Apply sets them all in one undo step and its toast counts them; afterwards nothing is left to
+/// propose; the Fitting cell's list offers the fits first, then None.
+#[test]
+fn propose_fittings_sets_every_open_end_in_one_step() {
+    let tmp = Tmp::new("tube-propose");
+    let (mut s, ports) = two_controls(&tmp);
+    done(&mut s, "fluid.settings", json!({"tube": "EW-GEN-TUB-6"}));
+    done(&mut s, "tool.fluid_line", json!({}));
+    click(&mut s, ports[1]);
+    click(&mut s, ports[2]);
+    done(&mut s, "tool.select", json!({}));
+    done(&mut s, "navigator.show", json!({"kind": "tubes"}));
+    done(&mut s, "fluid.propose_fittings", json!({}));
+    let Some(Dialog::Fluid(FluidDialog::ProposeFittings(card))) = s.dialog() else {
+        panic!("the preview: {:?}", s.dialog());
+    };
+    assert_eq!(card.sentence, "2 tube ends get a fitting: 2 × G1/8 for 6 mm.");
+    let (words, _) = &card.rows[0].offers[card.chosen[0].expect("a fit")];
+    assert!(words.ends_with("straight \u{b7} G1/8 for 6 mm"), "straight first: {words}");
+    let number = words.split(" \u{b7} ").next().unwrap().to_owned();
+    let steps = s.recorded_commands().len();
+    done(&mut s, "fluid.propose_fittings", json!({"apply": true}));
+    assert_eq!(toast(&s), "2 fittings set.");
+    assert_eq!(s.recorded_commands().len(), steps + 1, "one undo step");
+    assert_eq!((cells(&s, "fitting_a"), cells(&s, "fitting_b")), (vec![number.clone()], vec![number.clone()]));
+    done(&mut s, "fluid.propose_fittings", json!({}));
+    let Some(Dialog::Fluid(FluidDialog::ProposeFittings(card))) = s.dialog() else {
+        panic!("the preview");
+    };
+    assert_eq!(
+        card.sentence,
+        "Every tube end has its fitting, or its port takes the tube itself."
+    );
+    assert!(matches!(
+        s.dispatch("fluid.propose_fittings", &json!({"apply": true})),
+        Outcome::Refused { .. }
+    ));
+    done(&mut s, "ui.dismiss", json!({}));
+    done(&mut s, "edit.undo", json!({}));
+    assert_eq!(cells(&s, "fitting_a"), [""]);
+    // The Fitting cell: the fits, then None.
+    done(&mut s, "navigator.table", json!({"kind": "tubes"}));
+    let row = s
+        .nav(NavKind::Tubes)
+        .and_then(|n| n.table())
+        .map(|t| t.nodes[0].key.clone())
+        .unwrap();
+    done(
+        &mut s,
+        "table.edit",
+        json!({"kind": "tubes", "row": row, "column": "fitting_a"}),
+    );
+    let offers = s.fitting_cell_offers();
+    assert_eq!(offers.first().map(|(n, _)| n.as_str()), Some(number.as_str()));
+    assert_eq!(offers.last().map(|(n, w)| (n.as_str(), w.as_str())), Some(("", "None")));
+    done(
+        &mut s,
+        "table.input",
+        json!({"kind": "tubes", "text": number}),
+    );
+    done(&mut s, "table.commit", json!({"kind": "tubes"}));
+    assert_eq!(cells(&s, "fitting_a"), [number]);
+}

@@ -1045,6 +1045,7 @@ via-project-default-tube = the project's default tube
 via-medium = medium { $p0 }
 via-tube-part = tube part { $p0 }
 via-no-tube-spec = no default tube, medium tube or tube part
+via-tube-estimate = { $p0 } → { $p1 }, Fluid settings…
 via-primary-part = primary part
 via-part = part
 bus-symbol-derived-note = Drawn from { $p0 }'s network ports; it follows the part when its ports change.

@@ -341,21 +341,20 @@ static PROCESS_TAG_SCHEME: Spec = Spec {
     fields: &[field("scheme", key!("form-process-tag-scheme"))],
 };
 
-/// Project ▸ Fluid settings… (doc 11 §2.4, §5.4): the default tube of every fluid line (outer and inner diameter in
-/// mm, material) and whether fluid lines carry a tag of their page and a counter.
-static FLUID_SETTINGS: Spec = Spec {
+/// Project ▸ and Fluid ▸ Fluid settings… (doc 11 §7): the default tube (a tube part), the numbering of the tubes, the
+/// cut allowance per end; its table the estimated lengths.
+pub(in crate::shell) static FLUID_SETTINGS: Spec = Spec {
     action: "fluid.settings",
     title_key: key!("fluid-settings-title"),
     fields: &[
-        field("od", key!("form-tube-od")),
-        field("id", key!("form-tube-id")),
-        field("material", key!("form-tube-material")),
+        field("tube", key!("form-default-tube")),
         Field {
             name: "line_tags",
-            label_key: key!("form-line-tags"),
-            choices: &super::choices::BOOL,
-            default: "false",
+            label_key: key!("form-numbering"),
+            choices: &super::choices::LINE_TAGS,
+            default: "none",
         },
+        field("cut_allowance", key!("form-cut-allowance")),
     ],
 };
 
@@ -399,10 +398,6 @@ static CHANNEL_SETTINGS: Spec = Spec {
         field("requirement", key!("form-safety-requirement")),
     ],
 };
-
-/// The field whose type gives the tube materials Fluid settings… offers (a medium's default tube has the project
-/// default's type).
-const TUBE_MATERIAL: (&str, &str) = ("medium", "default_tube.material");
 
 pub(super) static PAGE_NEW: Spec = Spec {
     action: "page.new",

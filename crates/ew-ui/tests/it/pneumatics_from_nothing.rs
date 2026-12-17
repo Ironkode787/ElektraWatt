@@ -201,9 +201,15 @@ fn sheet_pixel(d: &mut Driver) -> impl Fn((i64, i64)) -> (i64, i64) + use<> {
     }
 }
 
-/// Draws a tube with the Wire tool from port `a` to port `b` (window pixels), then Escape.
+/// Draws a tube with the Wire tool from port `a` to port `b` (window pixels), then Escape. In a project without a default
+/// tube the Tube tool's list asks for a size first: it is answered with No size, as closing it does.
 pub(crate) fn draw_tube(d: &mut Driver, a: (i64, i64), b: (i64, i64)) {
     let _ = d.shell_mut().dispatch("tool.wire", &json!({}));
+    if d.shell_mut().tube_card().is_some_and(|c| c.first) {
+        let _ = d
+            .shell_mut()
+            .dispatch("tool.fluid_line", &json!({"tube": "none"}));
+    }
     click_at(d, a);
     click_at(d, b);
     d.input(&key("escape"));
@@ -579,29 +585,21 @@ pub(crate) fn findings(d: &mut Driver, rule: &str) -> Vec<String> {
 }
 
 /// P2-D: after Fluid settings named a 6×4 default tube, EW-FL-007 still said "no tube specification" on tubes the tube
-/// table showed as 6×4, and Apply said nothing. The rule asks a material as well; now Apply's toast says the default
-/// tube reaches the tubes drawn and lacks a material, the finding names the material, and a material clears it.
+/// table showed as 6×4, and Apply said nothing. The default tube is a tube part now (doc 11 §7), its size and material
+/// the part's: Apply's toast names them, and the tube drawn already is specified.
 #[test]
 fn the_default_tube_and_ew_fl_007_agree() {
     let tmp = Tmp::new();
     let mut d = fluid_page(&tmp);
     one_tube(&mut d);
-    let settings = json!({"od": "6", "id": "4"});
+    let settings = json!({"tube": "EW-GEN-TUB-6"});
     assert_eq!(d.shell_mut().dispatch("fluid.settings", &settings), Outcome::Done);
     d.settle();
     let toast = d.shell_mut().toast().map(|t| t.text.clone()).unwrap_or_default();
-    assert!(
-        toast.contains("6 × 4 mm") && toast.contains("drawn already") && toast.contains("without a material"),
-        "{toast}"
+    assert_eq!(
+        toast,
+        "The default tube is 6/4 mm PU now: every tube without one of its own takes it."
     );
-    let messages = findings(&mut d, "EW-FL-007");
-    assert!(
-        messages.len() == 1 && messages[0].contains("is 6×4 mm but has no material"),
-        "{messages:?}"
-    );
-    let settings = json!({"material": "pu"});
-    assert_eq!(d.shell_mut().dispatch("fluid.settings", &settings), Outcome::Done);
-    d.settle();
     assert!(findings(&mut d, "EW-FL-007").is_empty(), "the tube is specified");
     d.shell_mut().shutdown();
 }
@@ -695,7 +693,7 @@ fn a_tubes_properties_show_and_set_its_medium_and_its_tube() {
     assert!(d.find("New medium…").is_some(), "New medium… on the Fluid panel");
     let medium = json!({"name": "Compressed air", "p_nom": "6"});
     assert_eq!(d.shell_mut().dispatch("fluid.medium_new", &medium), Outcome::Done);
-    let settings = json!({"od": "6", "id": "4", "material": "pu"});
+    let settings = json!({"tube": "EW-GEN-TUB-6"});
     assert_eq!(d.shell_mut().dispatch("fluid.settings", &settings), Outcome::Done);
     one_tube_selected(&mut d);
     let edit = json!({"row": "connection/derived.medium"});
@@ -713,9 +711,10 @@ fn a_tubes_properties_show_and_set_its_medium_and_its_tube() {
     let (text, chip) = prop_row(&mut d, "connection/derived.medium");
     assert_eq!(text, "Compressed air");
     assert!(chip.contains("medium defined at"), "{chip}");
+    // The project's default tube is a tube part: its size and material are the part's.
     let (text, chip) = prop_row(&mut d, "connection/derived.tube");
     assert_eq!(text, "6×4 mm PU");
-    assert!(chip.contains("the project's default tube"), "{chip}");
+    assert!(chip.contains("tube part EW-GEN-TUB-6"), "{chip}");
     d.shell_mut().shutdown();
 }
 
@@ -1182,7 +1181,8 @@ fn a_tubes_finding_chip_lists_its_findings() {
     one_tube(&mut d);
     let rows = chip_findings(&mut d);
     assert!(!rows.is_empty(), "the tube's findings are listed");
-    assert!(rows.iter().all(|r| r.contains("-201X1:1 → -201M1:A")), "{rows:?}");
+    // A new project numbers its tubes per page: the tube's name is its tag.
+    assert!(rows.iter().all(|r| r.contains("tube 201.1")), "{rows:?}");
     let cylinder = device_drawn(&mut d, "ew.iso.cylinder");
     let _ = d
         .shell_mut()

@@ -60,7 +60,7 @@ fn twenty_tubes_of_one_length_are_each_named_on_a_row_of_their_own() {
     .unwrap()
     .csv
     .lines()
-    .filter(|l| l.starts_with("data,"))
+    .filter(|l| l.starts_with("data,") && !l.contains(",Order length,"))
     .count();
     assert!(
         cabinet_tubes >= 20 && cabinet_tubes < tubes.len(),
@@ -70,14 +70,16 @@ fn twenty_tubes_of_one_length_are_each_named_on_a_row_of_their_own() {
     let csv = row_export(&session.query(), &RowExport::Kind("cut_list".to_owned()), None)
         .unwrap()
         .csv;
-    // The Tubes group's rows: each one cabinet tube by its name in For, one piece of 500 mm.
-    let rows: Vec<Vec<String>> = csv
+    // The Tubes group's rows: each one cabinet tube by its name in For, one piece of 500 mm; each part's pieces end
+    // with its Order length row.
+    let (rows, order): (Vec<Vec<String>>, Vec<Vec<String>>) = csv
         .lines()
         .skip_while(|l| !l.starts_with("heading,Tubes"))
         .skip(1)
         .take_while(|l| l.starts_with("data,"))
         .map(fields)
-        .collect();
+        .partition(|r| r[3] != "Order length");
+    assert!(!order.is_empty(), "{csv}");
     assert_eq!(rows.len(), cabinet_tubes, "{csv}");
     let mut names: Vec<&str> = rows.iter().map(|r| r[3].as_str()).collect();
     for row in &rows {

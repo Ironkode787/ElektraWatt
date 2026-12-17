@@ -1758,3 +1758,7 @@ field-help-word-item-state = How the project's copy stands to its library: curre
 field-help-word-item-devices = The devices the macro inserts, by tag and function text.
 field-help-word-item-variables = The values a person gives when the macro is inserted.
 field-help-word-item-value-sets = The named sets of values the macro offers for its variables.
+field-connection-fitting-a = Fitting A
+field-connection-fitting-b = Fitting B
+field-help-connection-fitting-a = The fitting at this tube's end a, a fitting part such as EW-GEN-FIT-6; empty: none.
+field-help-connection-fitting-b = The fitting at this tube's end b, a fitting part such as EW-GEN-FIT-6; empty: none.

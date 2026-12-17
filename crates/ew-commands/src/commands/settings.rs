@@ -123,6 +123,9 @@ pub(crate) fn member_value<T: DeserializeOwned>(member: &str, value: &Value) -> 
 /// (`ew_commands::derived_diff`, `Session::derived_diff`); a change of the drawing settings is interactive. Undoable
 /// as one step. Outcome: none.
 ///
+/// `copies`: library documents (`lib/` JSON form) embedded first, in the same transaction, as `fields.set` embeds
+/// them: a library tube part made the project's default tube (doc 11 §2.4 rule 3, Fluid settings…) is one undo step.
+///
 /// The commands `project.drawing.set`, `project.frames.set` and `project.languages.set` of an earlier version are
 /// aliases, their parameters the value of their member; `project.supply.set {path, value}` is an alias too, as the
 /// member `supply.<path>`.
@@ -135,6 +138,9 @@ pub struct SetProjectSettings {
     pub member: String,
     /// The member's new value in its JSON shape; `null` removes it (the profile's default applies).
     pub value: Value,
+    /// The library documents to embed first (`lib/` JSON form); empty when the project holds what the value names.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub copies: Vec<Value>,
 }
 
 impl Command for SetProjectSettings {
@@ -173,6 +179,7 @@ impl Command for SetProjectSettings {
     }
 
     fn run(&self, tx: &mut TxBuilder<'_>) -> Result<Outcome, CmdError> {
+        crate::commands::assign::embed_closure(Self::NAME, tx, &self.copies)?;
         match self.member.as_str() {
             DRAWING_MEMBER => return crate::commands::drawing::set(tx, &self.value),
             FRAMES_MEMBER => return crate::commands::frames::set(tx, &self.value),

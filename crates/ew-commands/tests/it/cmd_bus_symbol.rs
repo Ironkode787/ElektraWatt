@@ -581,6 +581,7 @@ fn a_text_style_change_moves_the_lines_with_the_sockets() {
         .preview(&ew_commands::commands::SetProjectSettings {
             member: "text_styles".into(),
             value: json!({"data.small": {"size": 4_762_500}}),
+            copies: Vec::new(),
         })
         .expect("project.settings.set");
     e.commit(p).expect("committed");

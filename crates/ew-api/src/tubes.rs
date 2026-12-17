@@ -1,0 +1,341 @@
+// SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The tube workshop's offers (doc 11 §2.4 rules 2 and 8, §7): the tube parts the Tube tool's list and Fluid
+//! settings…' Default tube offer ([`Session::tube_offers`]), the fitting parts that fit a tube end
+//! ([`Session::fitting_offers`], the tube table's Fitting cells), and Propose fittings…' proposal
+//! ([`Session::propose_fittings`]) with the one command of its Apply ([`FittingProposal::command`]). The open ends and
+//! the order of the parts that fit are `ew_derive`'s; this module reads the project's, My parts' and the installed
+//! libraries' parts for them.
+
+use std::collections::BTreeSet;
+
+use ew_commands::commands::{KindName, SetFields, SetManyFields};
+use ew_derive::{fits, fitting_order};
+use ew_ids::{Id, Uuid};
+use ew_mltext::natural_cmp;
+use ew_units::Nm;
+use serde_json::{Value, json};
+
+pub use ew_derive::{FittingFrom, NotProposed};
+
+use crate::Session;
+
+/// One tube part the Tube tool's list and Fluid settings…' Default tube offer (doc 11 §2.4 rule 2).
+#[derive(Clone, PartialEq, Debug)]
+pub struct TubeOffer {
+    /// The part copy's ID (the ID its copy has, or will have, in the project).
+    pub part: Uuid,
+    /// The part number.
+    pub number: String,
+    /// The outer diameter, nm.
+    pub od: Option<i64>,
+    /// The inner diameter, nm.
+    pub id: Option<i64>,
+    /// The material's printed abbreviation (`PU`).
+    pub material: Option<&'static str>,
+    /// Whether the project holds it (In this project), else a library's (Libraries).
+    pub held: bool,
+    /// The name of the library it comes from ("Generic", "My parts"); `None` for one no library installed names.
+    pub library: Option<crate::Text>,
+    /// The library documents a tube drawn with it embeds; empty for a part the project holds.
+    pub copies: Vec<Value>,
+}
+
+/// The project's default tube as the Tube tool's list and Fluid settings… read it (doc 11 §2.4 rules 2 and 3, §7): the
+/// part it names and the size and material it gives, its own values over the part's.
+#[derive(Clone, PartialEq, Debug, Default)]
+pub struct DefaultTube {
+    /// The part's copy ID; `None` for a default of a size without a part.
+    pub part: Option<Uuid>,
+    /// The part's number.
+    pub number: Option<String>,
+    /// The outer diameter, nm.
+    pub od: Option<i64>,
+    /// The inner diameter, nm.
+    pub id: Option<i64>,
+    /// The material's printed abbreviation (`PU`).
+    pub material: Option<&'static str>,
+}
+
+/// One fitting part offered for a tube end (doc 11 §2.4 rule 8): a group of Propose fittings…, a tube table's Fitting
+/// cell.
+#[derive(Clone, PartialEq, Debug)]
+pub struct FittingOffer {
+    /// The part copy's ID (the ID its copy has, or will have, in the project).
+    pub part: Uuid,
+    /// The part number.
+    pub number: String,
+    /// Whether it is an elbow (`form: elbow`), else straight.
+    pub elbow: bool,
+    /// The thread it screws into (`G1/8`).
+    pub thread: String,
+    /// The outer diameter of the tube it takes, nm.
+    pub od: i64,
+    /// Where it comes from: the project, My parts or an installed library.
+    pub from: FittingFrom,
+    /// The name of the library it comes from ("My parts", "Generic"); `None` for a part the project holds.
+    pub library: Option<crate::Text>,
+    /// The library documents setting it embeds; empty for a part the project holds.
+    pub copies: Vec<Value>,
+    /// Its fitting data, which `fits` and `fitting_order` read.
+    data: ew_schema::FittingData,
+}
+
+/// The open ends of one thread and one tube size in Propose fittings…' preview, with the fitting parts that fit them,
+/// the winner first.
+#[derive(Clone, PartialEq, Debug)]
+pub struct FittingGroup {
+    /// The ports' thread as the first port's data writes it (`G1/8`).
+    pub thread: String,
+    /// The tubes' outer diameter, nm.
+    pub od: i64,
+    /// The ends: the line and whether its end a (`fitting_a`), else its end b.
+    pub ends: Vec<(Uuid, bool)>,
+    /// The fitting parts that fit, in the order of doc 11 §5.4; empty where none does ("make one in Parts").
+    pub offers: Vec<FittingOffer>,
+}
+
+/// Propose fittings…' preview (doc 11 §2.4 rule 8): the open ends by group, smaller tubes first, and the ends listed
+/// instead, each with its reason.
+#[derive(Clone, PartialEq, Debug, Default)]
+pub struct FittingProposal {
+    /// The groups.
+    pub groups: Vec<FittingGroup>,
+    /// The ends listed, not guessed: the port as `DT:port` and why.
+    pub listed: Vec<(String, NotProposed)>,
+}
+
+impl FittingProposal {
+    /// The `fields.set_many` of Apply: on every end of each group, the fitting `chosen` names for it (an index into
+    /// its offers; `None` for a group left without), each on its line's end, with the library documents they bring;
+    /// `None` when it sets nothing.
+    pub fn command(&self, chosen: &[Option<usize>]) -> Option<SetManyFields> {
+        let mut edits = Vec::new();
+        let mut copies = Vec::new();
+        let mut seen = BTreeSet::new();
+        for (group, choice) in self.groups.iter().zip(chosen) {
+            let Some(offer) = choice.and_then(|i| group.offers.get(i)) else {
+                continue;
+            };
+            for (line, at_a) in &group.ends {
+                edits.push(SetFields {
+                    kind: KindName::Connection,
+                    targets: vec![Id::from_uuid(*line)],
+                    path: if *at_a { "fitting_a" } else { "fitting_b" }.to_owned(),
+                    value: json!({ "copy": offer.part.to_string() }),
+                    copies: Vec::new(),
+                });
+            }
+            // A document two parts bring is embedded once.
+            for doc in &offer.copies {
+                if seen.insert(doc.get("id").map(Value::to_string).unwrap_or_default()) {
+                    copies.push(doc.clone());
+                }
+            }
+        }
+        (!edits.is_empty()).then_some(SetManyFields { edits, copies })
+    }
+
+    /// The ends Apply sets with `chosen`: those of the groups a fitting is chosen for.
+    pub fn ends_set(&self, chosen: &[Option<usize>]) -> usize {
+        self.groups
+            .iter()
+            .zip(chosen)
+            .filter(|(g, c)| c.is_some_and(|i| i < g.offers.len()))
+            .map(|(g, _)| g.ends.len())
+            .sum()
+    }
+}
+
+impl Session {
+    /// The tube parts the Tube tool's list offers (doc 11 §2.4 rule 2): those the project holds, then My parts' and the
+    /// installed libraries' that it does not hold, each group by outer diameter, inner diameter and part number in
+    /// natural order.
+    pub fn tube_offers(&self) -> Vec<TubeOffer> {
+        let mut offers: Vec<TubeOffer> = self
+            .layout_part_offers("tube")
+            .into_iter()
+            .map(|o| {
+                let tube = o.sections.fluid.as_ref().and_then(|f| f.tube.as_ref());
+                TubeOffer {
+                    part: o.part,
+                    number: o.number,
+                    od: tube.and_then(|t| t.od).map(|n| n.0),
+                    id: tube.and_then(|t| t.id).map(|n| n.0),
+                    material: tube
+                        .and_then(|t| t.material.as_ref())
+                        .map(ew_schema::TubeMaterial::code),
+                    held: o.copies.is_empty(),
+                    library: self.library_words(o.library),
+                    copies: o.copies,
+                }
+            })
+            .collect();
+        offers.sort_by(|a, b| {
+            b.held
+                .cmp(&a.held)
+                .then(a.od.cmp(&b.od))
+                .then(a.id.cmp(&b.id))
+                .then_with(|| natural_cmp(&a.number, &b.number))
+        });
+        offers
+    }
+
+    /// The project's default tube; `None` where it names no size and no part.
+    pub fn default_tube(&self) -> Option<DefaultTube> {
+        let q = self.query();
+        let spec = &q.project().settings.fluid.default_tube;
+        if spec.od.is_none() && spec.part.is_none() {
+            return None;
+        }
+        let parts = q.table::<ew_schema::LibCopy<ew_schema::Part>>();
+        let copy = spec.part.as_ref().and_then(|p| parts.get(p.copy));
+        let tube = copy.and_then(|c| c.item.sections.fluid.as_ref()?.tube.as_ref());
+        Some(DefaultTube {
+            part: spec.part.as_ref().map(|p| p.copy.as_uuid()),
+            number: copy.map(|c| c.item.part_number.as_str().to_owned()),
+            od: spec.od.or(tube.and_then(|t| t.od)).map(|n| n.0),
+            id: spec.id.or(tube.and_then(|t| t.id)).map(|n| n.0),
+            material: spec
+                .material
+                .as_ref()
+                .or(tube.and_then(|t| t.material.as_ref()))
+                .map(ew_schema::TubeMaterial::code),
+        })
+    }
+
+    /// Whether a medium of the project names a default tube, a size or a part, its own or a line kind's (doc 11 §2.4
+    /// rules 2 and 3).
+    pub fn medium_names_tube(&self) -> bool {
+        let q = self.query();
+        let names = |t: &ew_schema::TubeSpec| t.od.is_some() || t.part.is_some();
+        q.table::<ew_schema::Medium>()
+            .iter()
+            .any(|(_, m)| names(&m.default_tube) || m.line_kind_tubes.iter().any(|t| names(&t.tube)))
+    }
+
+    /// Every tube's ID, its tag (empty without one) and whether its length is an estimate, in the tube list's order:
+    /// what Fluid settings…' toast counts (doc 11 §7).
+    pub fn tube_states(&self) -> Vec<(Uuid, String, bool)> {
+        let q = self.query();
+        q.get::<ew_derive::TubeRows>(())
+            .iter()
+            .map(|r| {
+                let estimate = matches!(r.length, ew_derive::TubeLength::Estimate { .. });
+                (r.id.as_uuid(), r.tag.clone(), estimate)
+            })
+            .collect()
+    }
+
+    /// Every fitting part offered: the project's, then My parts' and the installed libraries' that it does not hold.
+    fn fitting_parts(&self) -> Vec<FittingOffer> {
+        self.layout_part_offers("fitting")
+            .into_iter()
+            .filter_map(|o| {
+                let f = o.sections.fluid.as_ref()?.fitting.as_ref()?;
+                let held = o.copies.is_empty();
+                let from = match self.lives_in(o.library) {
+                    _ if held => FittingFrom::Project,
+                    crate::parts::Lives::Mine => FittingFrom::Mine,
+                    _ => FittingFrom::Library,
+                };
+                Some(FittingOffer {
+                    part: o.part,
+                    number: o.number,
+                    elbow: matches!(f.form, Some(ew_schema::FittingForm::Elbow)),
+                    thread: f
+                        .port_thread
+                        .as_ref()
+                        .map(|t| t.as_str().to_owned())
+                        .unwrap_or_default(),
+                    od: f.tube_od.map_or(0, |n| n.0),
+                    from,
+                    library: (!held).then(|| self.library_words(o.library)).flatten(),
+                    copies: o.copies,
+                    data: f.clone(),
+                })
+            })
+            .collect()
+    }
+
+    /// The fitting parts that fit an end of `thread` and the tube size `od` (nm), in the order of doc 11 §5.4 (straight
+    /// before elbow, the project's before My parts' before a library's, then the part number).
+    pub fn fitting_offers(&self, thread: &str, od: i64) -> Vec<FittingOffer> {
+        fitting_offers_of(&self.fitting_parts(), thread, od)
+    }
+
+    /// The fitting parts that fit the end `end` (0 the From end, 1 the To end) of tube `tube`, as the tube table's
+    /// Fitting cell offers them; empty for an end whose port names no thread or whose tube no size.
+    pub fn tube_end_offers(&self, tube: Uuid, end: usize) -> Vec<FittingOffer> {
+        let q = self.query();
+        let rows = q.get::<ew_derive::TubeRows>(());
+        let Some(row) = rows.iter().find(|r| r.id.as_uuid() == tube) else {
+            return Vec::new();
+        };
+        let Some(e) = [&row.from, &row.to].get(end).copied() else {
+            return Vec::new();
+        };
+        let ew_model::EndpointKey::Cp(f, _) = e.at else {
+            return Vec::new();
+        };
+        let thread = ew_derive::port_data(&q, f, &e.port).and_then(|d| d.thread);
+        match (thread, row.props.od.as_ref()) {
+            (Some(thread), Some(od)) => self.fitting_offers(thread.as_str(), od.value.0),
+            _ => Vec::new(),
+        }
+    }
+
+    /// The line the end `end` (0 the From end, 1 the To end) of tube `tube` is the end of, and whether its end a: where
+    /// the tube table's Fitting cell of that end writes (`fitting_a`, else `fitting_b`); `None` for a tube the project
+    /// does not have.
+    pub fn tube_end(&self, tube: Uuid, end: usize) -> Option<(Uuid, bool)> {
+        let q = self.query();
+        let rows = q.get::<ew_derive::TubeRows>(());
+        let row = rows.iter().find(|r| r.id.as_uuid() == tube)?;
+        let e = [&row.from, &row.to].get(end).copied()?;
+        ew_derive::tube_end_line(&q, row, e).map(|(line, at_a)| (line.as_uuid(), at_a))
+    }
+
+    /// Propose fittings… on the tubes `tubes` (every tube where empty; doc 11 §2.4 rule 8): the open ends grouped by
+    /// thread (without case) and tube size, smaller tubes first, each group with the parts that fit, and the ends
+    /// listed instead.
+    pub fn propose_fittings(&self, tubes: &[Uuid]) -> FittingProposal {
+        let q = self.query();
+        let tubes: Vec<Id<ew_schema::Connection>> = tubes.iter().map(|t| Id::from_uuid(*t)).collect();
+        let (open, listed) = ew_derive::tube_ends(&q, &tubes);
+        let parts = self.fitting_parts();
+        let mut groups: Vec<FittingGroup> = Vec::new();
+        for end in open {
+            let at = (end.line.as_uuid(), end.at_a);
+            match groups
+                .iter_mut()
+                .find(|g| g.od == end.od.0 && g.thread.eq_ignore_ascii_case(&end.thread))
+            {
+                Some(g) => g.ends.push(at),
+                None => groups.push(FittingGroup {
+                    offers: fitting_offers_of(&parts, &end.thread, end.od.0),
+                    thread: end.thread,
+                    od: end.od.0,
+                    ends: vec![at],
+                }),
+            }
+        }
+        groups.sort_by(|a, b| a.od.cmp(&b.od).then_with(|| natural_cmp(&a.thread, &b.thread)));
+        FittingProposal {
+            groups,
+            listed: listed.into_iter().map(|l| (l.port, l.why)).collect(),
+        }
+    }
+}
+
+/// The parts of `parts` that fit an end of `thread` and `od`, in the order of doc 11 §5.4.
+fn fitting_offers_of(parts: &[FittingOffer], thread: &str, od: i64) -> Vec<FittingOffer> {
+    let mut out: Vec<FittingOffer> = parts
+        .iter()
+        .filter(|o| fits(&o.data, thread, Nm(od)))
+        .cloned()
+        .collect();
+    out.sort_by_cached_key(|o| fitting_order(&o.data, o.from, &o.number));
+    out
+}

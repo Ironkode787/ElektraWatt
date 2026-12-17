@@ -224,7 +224,6 @@ action-project-crossings = Show crossings as hops
 action-project-wire-numbers = Show wire numbers on the pages
 action-project-wire-numbering = Number wires by potential
 action-tool-fluid-line = Tube
-action-fluid-tube-kind = Line kind: next
 action-nav-show = Show
 action-fluid-draw-terminal = Draw the valve terminal on a fluid page…
 
@@ -1089,3 +1088,4 @@ action-structure-new-section-here = New section here…
 action-structure-unassign = Unassign
 action-structure-block-inherit = Unassign on this page
 action-structure-reset = Reset to section
+action-fluid-propose-fittings = Propose fittings…

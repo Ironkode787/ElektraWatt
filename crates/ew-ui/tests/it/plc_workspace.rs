@@ -1212,26 +1212,25 @@ fn a_settings_value_left_out_keeps_the_stored_one() {
     dispatch(
         &mut h,
         "fluid.settings",
-        json!({"od": "6", "id": "4", "material": "pu", "line_tags": true}),
+        json!({"tube": "EW-GEN-TUB-6", "line_tags": "page_counter", "cut_allowance": "15"}),
     );
-    dispatch(&mut h, "fluid.settings", json!({"od": "8"}));
+    dispatch(&mut h, "fluid.settings", json!({"cut_allowance": "10"}));
     dispatch(&mut h, "fluid.settings", json!({}));
-    assert_eq!(form_value(&h, "od"), "8");
-    assert_eq!(form_value(&h, "id"), "4", "kept");
-    assert_eq!(form_value(&h, "material"), "pu", "kept");
-    assert_eq!(form_value(&h, "line_tags"), "true", "kept");
-    let materials: Vec<String> = match h.state().shell().dialog() {
+    assert_eq!(form_value(&h, "cut_allowance"), "10");
+    assert_eq!(form_value(&h, "tube"), "EW-GEN-TUB-6", "kept");
+    assert_eq!(form_value(&h, "line_tags"), "page_counter", "kept");
+    let tubes: Vec<String> = match h.state().shell().dialog() {
         Some(ew_viewmodel::shell::Dialog::Form(f)) => f
             .fields
             .iter()
-            .find(|f| f.name == "material")
-            .map(|f| f.options.iter().map(|(w, _)| w.clone()).collect())
+            .find(|f| f.name == "tube")
+            .map(|f| f.options.iter().map(|(v, _)| v.clone()).collect())
             .unwrap_or_default(),
         other => panic!("{other:?}"),
     };
     assert!(
-        ["pu", "steel"].iter().all(|m| materials.iter().any(|w| w == m)),
-        "{materials:?}"
+        ["EW-GEN-TUB-4", "EW-GEN-TUB-6", "none"].iter().all(|m| tubes.iter().any(|v| v == m)),
+        "the tube parts, then None: {tubes:?}"
     );
     h.state_mut().shell_mut().shutdown();
 }
@@ -1365,9 +1364,8 @@ fn the_process_tag_and_fluid_settings_are_set_from_the_project_menu() {
     settle(&mut h);
     support::menu_node(&h, "Fluid settings…").click();
     settle(&mut h);
-    type_into(&mut h, "Default tube: outer diameter (mm)", "6");
-    type_into(&mut h, "Default tube: inner diameter (mm)", "4");
-    h.get_by_label("Tag tubes by page and counter").click();
+    type_into(&mut h, "Cut allowance per end", "15");
+    h.get_by_label("Per page").click();
     settle(&mut h);
     support::off_chrome(&h, "Apply").expect("Apply").click();
     settle(&mut h);
@@ -1377,9 +1375,8 @@ fn the_process_tag_and_fluid_settings_are_set_from_the_project_menu() {
         h.state().shell().dialog()
     );
     dispatch(&mut h, "fluid.settings", json!({}));
-    assert_eq!(form_value(&h, "od"), "6");
-    assert_eq!(form_value(&h, "id"), "4");
-    assert_eq!(form_value(&h, "line_tags"), "true");
+    assert_eq!(form_value(&h, "cut_allowance"), "15");
+    assert_eq!(form_value(&h, "line_tags"), "page_counter");
     dispatch(&mut h, "ui.dismiss", json!({}));
     assert!(!h.state().shell().plc_addresses_at_terminals_on());
     support::open_menu(&mut h, &["PLC", "Addresses"]);

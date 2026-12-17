@@ -316,6 +316,26 @@ impl NavigatorPane {
                             if let Some(nav) = table_nav {
                                 crate::nav_table::chooser(ui, shell, nav, events);
                             }
+                            // The tube table's Propose fittings… between the filter and Columns (doc 11 §7): a Subtle
+                            // button with its icon and words, greyed with its reason.
+                            if self.kind == NavKind::Tubes
+                                && let Some(b) =
+                                    ew_viewmodel::command_bar::action_button(shell, "fluid.propose_fittings")
+                            {
+                                let reason = b.reason.as_deref().filter(|_| !b.enabled);
+                                if crate::components::button_with_icon(
+                                    ui,
+                                    crate::components::Kind::Subtle,
+                                    crate::icons::IconId::from_key(b.icon),
+                                    b.name(),
+                                    reason,
+                                    0.0,
+                                )
+                                .clicked()
+                                {
+                                    events.push(Event::Action(b.id, serde_json::Value::Null));
+                                }
+                            }
                             // The PLC panel's and grid's Addresses menu: Re-address…, Make manual addresses automatic…
                             // and Freeze addresses… where a person looks for them, not only on a row's right-click.
                             if matches!(self.kind, NavKind::Plc | NavKind::PlcGrid) {

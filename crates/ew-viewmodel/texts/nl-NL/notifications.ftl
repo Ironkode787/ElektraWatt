@@ -9,7 +9,6 @@ announce-place = { $p0 } plaatsen: { $p1 }, variant { $p2 }, op { $p3 }
 announce-place-no-cell = { $p0 } plaatsen: { $p1 }, variant { $p2 }
 banner-host-commit = { $p0 } mislukt: { $p1 }
 announce-wire-routing = Draad: routeren vanaf { $p0 }. Klik op een aansluitpunt; { $p1 } verwijdert de laatste knik; { $p2 } annuleert
-toast-tube-no-size = Dit project heeft geen standaardslang: Fluïdum ▸ Instellingen fluïdtechniek… stelt de maat in, en de rij Slang van elke slang wijzigt die.
 toast-wire-numbers-on = Draadnummers worden nu afgedrukt op elke pagina van het project, in de PDF en bij afdrukken.
 toast-wire-numbers-off = Draadnummers worden niet meer afgedrukt, op geen enkele pagina van het project.
 toast-wire-numbering-potential = Elke draad van een potentiaal krijgt nu hetzelfde nummer, dat van zijn potentiaal, in het hele project.
@@ -367,8 +366,7 @@ toast-plc-export = { $p0 } geëxporteerd: { $p1 }, { $p2 }, { $p3 }, { $p4 }.
 toast-plc-import = { $p0 } geïmporteerd.
 toast-medium-new = Medium { $p0 } toegevoegd.
 toast-line-medium = De slang voert nu { $p0 }.
-toast-fluid-settings = De standaardslang is nu { $p0 }: elke slang zonder eigen maat neemt haar over, ook de slangen die al getekend zijn.
-toast-fluid-settings-no-material = De standaardslang is nu { $p0 }, zonder materiaal: elke slang zonder eigen maat neemt haar over, ook de slangen die al getekend zijn; geef haar een materiaal om hun specificatie compleet te maken.
+toast-fluid-settings = De standaardslang is nu { $p0 }: elke slang zonder eigen slangartikel neemt die.
 toast-fluid-settings-no-size = Het project heeft nu geen standaardmaat voor slangen: elke slang neemt die van haar medium of haar eigen.
 toast-bind-displaced = ; { $p0 } was daar gekoppeld en is nu ontkoppeld
 job-kind-table = Tabelexport
@@ -642,4 +640,21 @@ toast-fixings-followed = { $p0 ->
 toast-ways-stale = { $p0 ->
         [one] De loop van 1 draad klopt niet meer
        *[other] De lopen van { $p0 } draden kloppen niet meer
+    }.
+toast-tube-default-made = De standaardslang van het project is nu { $p0 }, { $p1 }: elke slang zonder eigen slangartikel neemt die.
+toast-tubes-numbered = { $p0 ->
+        [one] 1 slang genummerd
+       *[other] { $p0 } slangen genummerd
+    }: { $p1 }.
+toast-estimates = { $p0 ->
+        [one] 1 schatting
+       *[other] { $p0 } schattingen
+    }: { $p1 ->
+        [0] geen slang neemt er een
+        [one] 1 slang neemt er een
+       *[other] { $p1 } slangen nemen er een
+    }.
+toast-fittings-set = { $p0 ->
+        [one] 1 koppeling gezet
+       *[other] { $p0 } koppelingen gezet
     }.

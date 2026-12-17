@@ -1019,6 +1019,7 @@ via-project-default-tube = de standaardslang van het project
 via-medium = medium { $p0 }
 via-tube-part = slangartikel { $p0 }
 via-no-tube-spec = geen standaardslang, mediumslang of slangartikel
+via-tube-estimate = { $p0 } → { $p1 }, Instellingen fluïdtechniek…
 via-primary-part = primair artikel
 via-part = artikel
 bus-symbol-derived-note = Getekend uit de netwerkpoorten van { $p0 }; het volgt het artikel wanneer zijn poorten veranderen.

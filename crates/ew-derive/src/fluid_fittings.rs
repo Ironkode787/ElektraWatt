@@ -102,7 +102,7 @@ pub fn tube_ends(q: &Q, tubes: &[Id<Connection>]) -> (Vec<OpenEnd>, Vec<ListedEn
             {
                 continue;
             }
-            let Some((line, at_a)) = line_at(q, r, end) else {
+            let Some((line, at_a)) = tube_end_line(q, r, end) else {
                 continue;
             };
             if end.fitting.is_some() {
@@ -142,8 +142,9 @@ pub fn tube_ends(q: &Q, tubes: &[Id<Connection>]) -> (Vec<OpenEnd>, Vec<ListedEn
     (open, listed)
 }
 
-/// The line of tube `r` whose end `end` is, and whether at its end a.
-fn line_at(q: &Q, r: &TubeRow, end: &TubeEnd) -> Option<(Id<Connection>, bool)> {
+/// The line of tube `r` whose end `end` is, and whether at its end a: where the fitting at that end is written
+/// (`fitting_a` or `fitting_b`, the tube table's Fitting cells).
+pub fn tube_end_line(q: &Q, r: &TubeRow, end: &TubeEnd) -> Option<(Id<Connection>, bool)> {
     let connections = q.connections();
     r.constituents.iter().find_map(|c| {
         let line = connections.get(*c)?;

@@ -219,6 +219,7 @@ fn labels_form(profile: &ew_api::LabelProfile) -> FormDialog {
                 (words[2].clone(), String::new()),
             ],
             rows,
+            lists: Vec::new(),
         }),
     }
 }
@@ -551,6 +552,7 @@ impl Area<State> {
         let cmd = SetProjectSettings {
             member: "workshop.label_profile".to_owned(),
             value,
+            copies: Vec::new(),
         };
         let out = match self.run_commit(&cmd) {
             Outcome::Done => {

@@ -1693,6 +1693,7 @@ fn set_drawing(crossings: Option<Option<&str>>) -> SetProjectSettings {
     SetProjectSettings {
         member: "drawing".into(),
         value: Value::Object(value),
+        copies: Vec::new(),
     }
 }
 
@@ -1777,6 +1778,7 @@ fn drawing_set_tells_null_from_absent() {
     e.execute(&SetProjectSettings {
         member: "drawing".into(),
         value: json!({"marker_mode": "none"}),
+        copies: Vec::new(),
     })
     .unwrap();
     assert_eq!(

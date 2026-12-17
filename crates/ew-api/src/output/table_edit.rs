@@ -169,6 +169,19 @@ pub fn wire_end_cell(table: &NavTable, node: &NavNode, column: usize) -> Option<
     }
 }
 
+/// A tube table row's Fitting A or Fitting B cell (doc 11 §7): the end (0 the From end, 1 the To end) whose fitting the
+/// cell sets on the line whose end it is ([`crate::Session::tube_end`]); `None` for every other cell.
+pub fn tube_end_cell(table: &NavTable, column: usize) -> Option<usize> {
+    if table.kind != NavKind::Tubes {
+        return None;
+    }
+    match table.columns.get(column)?.key.as_str() {
+        "fitting_a" => Some(0),
+        "fitting_b" => Some(1),
+        _ => None,
+    }
+}
+
 /// The records a cell of route (`route_kind`, `path`) sets on a row: a conductor route takes a core row's conductor
 /// (the records after its cable), a potential definition route a potential row's record when it is a `potential_def`
 /// (not the bond row's, nor a connection point naming the potential), a wire's override the wire's own connection
@@ -322,13 +335,15 @@ pub fn is_scalar(ty: &FieldType) -> bool {
 
 /// The PLC grid's and the bus navigator's cells whose field is not a scalar but has a typed editor in
 /// `Session::parse_field_input`: a channel's address and target, a module's slot, a bus port's address.
-const TYPED_PLC: [(&str, &str); 5] = [
+const TYPED_PLC: [(&str, &str); 7] = [
     ("channel", "address"),
     ("channel", "target"),
     ("device", "plc_module.slot"),
     ("function", "bus_port.address"),
-    // The tube table's tube part, a part by its number.
+    // The tube table's tube part and fittings, a part by its number.
     ("connection", "tube_part"),
+    ("connection", "fitting_a"),
+    ("connection", "fitting_b"),
 ];
 
 /// Why a cell is read-only (in this order), as a text key, `None` for an editable cell: "derived", "generated", "no

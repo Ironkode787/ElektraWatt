@@ -415,7 +415,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         ),
     ),
     with_params(
-        "od?:text, id?:text, material?:text, line_tags?:text",
+        "tube?:text, line_tags?:text, cut_allowance?:text, estimates?:json",
         placed(
             place(Group::Media, 2, CommandSize::Small, None),
             "settings-2",
@@ -426,7 +426,25 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 &[],
                 writable,
                 None,
-                |s, p| s.act_fluid_settings(p),
+                |s, p| s.lens_mut::<fluid::State>().act_fluid_settings(p),
+            ),
+        ),
+    ),
+    // The tube table's Propose fittings… (doc 11 §2.4 rule 8), in its tool line and on the Fluid tab: its preview, a
+    // group's fitting changed, Apply.
+    with_params(
+        "group?:uint, part?:text, apply?:bool",
+        placed(
+            place(Group::FluidLists, 2, CommandSize::Small, None),
+            "git-commit",
+            act(
+                "fluid.propose_fittings",
+                Command,
+                Menu::Fluid,
+                &[],
+                writable,
+                None,
+                |s, p| s.lens_mut::<fluid::State>().act_fluid_propose_fittings(p),
             ),
         ),
     ),

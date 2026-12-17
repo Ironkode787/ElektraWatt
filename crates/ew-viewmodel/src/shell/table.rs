@@ -17,8 +17,8 @@
 
 use std::sync::Arc;
 
-use ew_api::commands::{Command as _, DefinePotential, SetManyFields};
-use ew_api::output::table_edit::{channel_text_cell, wire_end_cell};
+use ew_api::commands::{Command as _, DefinePotential, SetFields, SetManyFields};
+use ew_api::output::table_edit::{channel_text_cell, tube_end_cell, wire_end_cell};
 use ew_api::output::{Id, InputError, NavKind, NavNode, NavTable, StripEdit, StripEditError, Uuid};
 use ew_api::{AnyCommand, Exposure, Submit};
 use serde_json::{Map, Value};
@@ -433,6 +433,16 @@ impl Frame {
                     None => Err(reason(key!("table-reason-end-outside"))),
                 }
             }
+            // A tube end's fitting is set on the line whose end it is, at its end a or b.
+            None if tube_end_cell(&view.table, col).is_some() => {
+                match self.tube_end_of(&view.table, node, col) {
+                    Some((_, at_a)) => Ok((
+                        "connection".to_owned(),
+                        if at_a { "fitting_a" } else { "fitting_b" }.to_owned(),
+                    )),
+                    None => Err(reason(key!("table-reason-end-outside"))),
+                }
+            }
             None => strip_route(&view.table, node, col)
                 .or_else(|| view.table.columns[col].route.clone())
                 .ok_or_else(|| reason(key!("table-reason-no-command"))),
@@ -453,9 +463,47 @@ impl Frame {
         self.project_session()?.wire_end(&node.records, end)
     }
 
+    /// The command `c` with the library parts its values name and the project does not hold embedded in the same step
+    /// (`copies`): a tube part or a fitting chosen in a cell from a library, as Properties embeds one.
+    fn with_part_copies(&self, mut c: Compiled) -> Compiled {
+        let Some(project) = &self.project else {
+            return c;
+        };
+        if c.command.name != SetFields::NAME && c.command.name != SetManyFields::NAME {
+            return c;
+        }
+        let params = &c.command.params;
+        let values: Vec<&Value> = match params.get("edits").and_then(Value::as_array) {
+            Some(edits) => edits.iter().filter_map(|e| e.get("value")).collect(),
+            None => params.get("value").into_iter().collect(),
+        };
+        let mut copies: Vec<Value> = Vec::new();
+        for part in values
+            .iter()
+            .filter_map(|v| v.get("copy")?.as_str()?.parse::<Uuid>().ok())
+        {
+            for doc in project.session.module_part_copies(part) {
+                if !copies.contains(&doc) {
+                    copies.push(doc);
+                }
+            }
+        }
+        if !copies.is_empty() {
+            c.command.params["copies"] = Value::Array(copies);
+        }
+        c
+    }
+
+    /// The line a tube row's Fitting cell sets and whether at its end a ([`tube_end_cell`], `Session::tube_end`);
+    /// `None` for every other cell.
+    fn tube_end_of(&self, table: &NavTable, node: &NavNode, col: usize) -> Option<(Uuid, bool)> {
+        let end = tube_end_cell(table, col)?;
+        self.project_session()?.tube_end(*node.records.first()?, end)
+    }
+
     /// The records a cell of route (`kind`, `path`) sets: a PLC channel's Function text the wired device
-    /// ([`Frame::channel_device`]), a wire's end the connection that lands on it ([`Frame::wire_end_of`]),
-    /// every other cell its row's ([`row_targets`]).
+    /// ([`Frame::channel_device`]), a wire's end the connection that lands on it ([`Frame::wire_end_of`]), a tube
+    /// end's fitting the line whose end it is ([`Frame::tube_end_of`]), every other cell its row's ([`row_targets`]).
     fn cell_targets(
         &self,
         table: &NavTable,
@@ -467,6 +515,13 @@ impl Frame {
         if wire_end_cell(table, node, col).is_some() {
             return self
                 .wire_end_of(table, node, col)
+                .map(|(c, _)| c)
+                .into_iter()
+                .collect();
+        }
+        if tube_end_cell(table, col).is_some() {
+            return self
+                .tube_end_of(table, node, col)
                 .map(|(c, _)| c)
                 .into_iter()
                 .collect();
@@ -574,7 +629,7 @@ impl Whole {
         let compiled = compile(&gesture, &mut |k, t, m| self.member_base(k, t, m));
         // The strip-editor cells compile through `Session::strip_edits`, into the same one command.
         let compiled = match self.strip_compiled(&gesture) {
-            Ok(strip) => merge_compiled(compiled, strip),
+            Ok(strip) => merge_compiled(compiled, strip).map(|c| self.with_part_copies(c)),
             Err(outcome) => return outcome,
         };
         let blocking = gesture.blocking();

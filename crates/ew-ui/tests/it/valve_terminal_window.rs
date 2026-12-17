@@ -1171,13 +1171,15 @@ fn the_medium_row_and_the_tube_mode_say_what_was_chosen() {
 }
 
 /// A cabinet run (friction 26, 27): Tube opened a small dialog first, so the clicks meant for the ports fell
-/// into it, and nothing showed the tube's size. Tube starts drawing at once with the line kind used last, the HUD says
-/// the kind and the project's tube and changes the kind, and a project without a default tube is told once where its
-/// size is set.
+/// into it, and nothing showed the tube's size. Tube starts drawing at once; its card on the page shows the line kind
+/// and the tube (doc 11 §2.4 rules 1 to 3, §7). In a project without a default tube the card's list opens by itself
+/// under its line, the clicks on the ports still draw the tube, and the field reads No size; a part picked with Make
+/// this the project's default is the default, which the field shows. The HUD holds the prompt alone.
 #[test]
-fn the_tube_tool_draws_at_once_and_says_its_kind_and_size() {
+fn the_tube_tool_draws_at_once_and_its_card_says_its_kind_and_size() {
     let tmp = Tmp::new();
     let mut d = fluid_page(&tmp);
+    d.enable_accesskit();
     place_symbol(&mut d, "ew.iso.cylinder-double-acting@qet10", (900, 600));
     place_symbol(&mut d, "ew.iso.air-supply@qet10", (1300, 800));
     let (cylinder, supply) = (
@@ -1191,35 +1193,38 @@ fn the_tube_tool_draws_at_once_and_says_its_kind_and_size() {
     );
     assert!(d.shell_mut().dialog().is_none(), "no dialog first");
     assert_eq!(d.shell_mut().tool().name(), "wire");
-    let toast = d.shell_mut().toast().map(|t| t.text.clone()).unwrap_or_default();
-    assert!(toast.starts_with("This project has no default tube"), "{toast}");
-    let hud = |d: &mut Driver| ew_viewmodel::command_bar::hud(d.shell_mut());
-    let h = hud(&mut d);
-    assert!(
-        h.prompt.starts_with("Working line · no default tube"),
-        "{}",
-        h.prompt
-    );
-    assert!(h.quick.contains(&"fluid.tube_kind"), "{:?}", h.quick);
+    // A frame of the window with the tool running (a dispatch alone draws none).
+    d.input(&Input::Hover { at: b });
+    d.settle();
+    let texts = d.texts();
+    for line in [
+        "Line kind",
+        "This project has no default tube: choose the size its tubes take.",
+        "Make this the project's default",
+    ] {
+        assert!(texts.iter().any(|t| t == line), "{line}: {texts:?}");
+    }
+    let h = ew_viewmodel::command_bar::hud(d.shell_mut());
+    assert!(!h.prompt.contains("No size"), "the prompt alone: {}", h.prompt);
     click_at(&mut d, a);
     click_at(&mut d, b);
     d.input(&key("escape"));
     d.settle();
     assert_eq!(tubes(&mut d), 1, "the clicks drew the tube");
-    // The kind is changed in the HUD and remembered; the project's tube shows once it is set.
+    // Escape ended the tool; armed again, it keeps the answer.
+    let _ = d.shell_mut().dispatch("tool.fluid_line", &json!({}));
+    let card = d.shell_mut().tube_card().expect("the card");
+    assert_eq!(card.tube, "No size", "closed without a pick");
+    assert!(!card.first, "asked once");
     assert_eq!(
-        d.shell_mut().dispatch("fluid.tube_kind", &json!({})),
+        d.shell_mut().dispatch(
+            "tool.fluid_line",
+            &json!({"tube": "EW-GEN-TUB-6", "make_default": true})
+        ),
         Outcome::Done
     );
-    let set = json!({"od": "6", "id": "4"});
-    assert_eq!(d.shell_mut().dispatch("fluid.settings", &set), Outcome::Done);
-    let _ = d.shell_mut().dispatch("tool.select", &json!({}));
-    let _ = d.shell_mut().dispatch("tool.fluid_line", &json!({}));
-    let h = hud(&mut d);
-    assert!(
-        !h.prompt.starts_with("Working") && h.prompt.contains(" line · tube 6/4 mm"),
-        "{}",
-        h.prompt
-    );
+    d.settle();
+    let card = d.shell_mut().tube_card().expect("the card");
+    assert_eq!(card.tube, "Default \u{b7} 6/4 mm PU");
     d.shell_mut().shutdown();
 }

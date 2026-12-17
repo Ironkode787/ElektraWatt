@@ -259,6 +259,7 @@ pub fn shipped_frames(default: &str) -> Option<SetProjectSettings> {
                 { "page_type": "section_divider", "form": nogrid },
             ],
         }),
+        copies: Vec::new(),
     })
 }
 

@@ -1186,6 +1186,7 @@ impl Area<State> {
                     add_key: key!("form-value-set-add"),
                     columns,
                     rows,
+                    lists: Vec::new(),
                 }),
             };
             return self.open_dialog(Dialog::Form(form));

@@ -1296,6 +1296,8 @@ mod tests {
                 ("device", "plc_module.slot"),
                 ("function", "bus_port.address"),
                 ("connection", "tube_part"),
+                ("connection", "fitting_a"),
+                ("connection", "fitting_b"),
             ]
             .contains(&(kind, path));
             // A channel's safety data is a structure: its cell says to edit it in the property grid.

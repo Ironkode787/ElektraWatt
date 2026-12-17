@@ -1057,6 +1057,7 @@ impl Area<State> {
                                     }],
                                 })
                                 .collect(),
+                            lists: Vec::new(),
                         }),
                     };
                     self.open_dialog(crate::shell::Dialog::Form(form))
@@ -1286,6 +1287,7 @@ impl Area<State> {
                                 }],
                             })
                             .collect(),
+                        lists: Vec::new(),
                     }),
                 };
                 return self.open_dialog(crate::shell::Dialog::Form(form));

@@ -251,9 +251,16 @@ impl Frame {
 }
 
 impl Whole {
-    /// `tool.wire` (W): arms the Wire tool with the page type's connection kind.
+    /// `tool.wire` (W): arms the Wire tool with the page type's connection kind; on a fluid page the Tube tool drawing
+    /// working lines with the tube its card chose last (`tool.fluid_line`).
     pub(crate) fn act_tool_wire(&mut self) -> Outcome {
         match self.wire_kind() {
+            Ok(Some(WireKind::Fluid)) => {
+                let mut p = serde_json::Map::new();
+                p.insert("line_kind".into(), serde_json::json!("working"));
+                self.lens_mut::<crate::shell::fluid::State>()
+                    .act_tool_fluid_line(&p)
+            }
             Ok(kind) => {
                 self.activate_tool(Box::new(WireTool::new().with_kind(kind)));
                 Outcome::Done
@@ -483,6 +490,7 @@ impl Whole {
         let cmd = SetProjectSettings {
             member: "drawing".to_owned(),
             value: json!({ "crossings": crossings }),
+            copies: Vec::new(),
         };
         self.run_commit(&cmd)
     }
@@ -500,6 +508,7 @@ impl Whole {
         let cmd = SetProjectSettings {
             member: "drawing".to_owned(),
             value: json!({ "wire_numbers": if on { json!(true) } else { Value::Null } }),
+            copies: Vec::new(),
         };
         let out = self.run_commit(&cmd);
         if out == Outcome::Done {
@@ -526,6 +535,7 @@ impl Whole {
         let cmd = SetProjectSettings {
             member: "drawing".to_owned(),
             value: json!({ "wire_numbering": if on { json!("per_potential") } else { Value::Null } }),
+            copies: Vec::new(),
         };
         let out = self.run_commit(&cmd);
         if out == Outcome::Done {
@@ -633,6 +643,7 @@ impl Whole {
         let cmd = SetProjectSettings {
             member: "drawing".to_owned(),
             value: json!({ "plc_address_at_terminals": if on { json!(true) } else { Value::Null } }),
+            copies: Vec::new(),
         };
         self.run_commit(&cmd)
     }

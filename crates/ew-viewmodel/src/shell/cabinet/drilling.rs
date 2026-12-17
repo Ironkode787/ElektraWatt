@@ -123,6 +123,7 @@ impl Area<State> {
                     add_key: key!("form-value-set-add"),
                     columns: vec![(strings::text(key!("drilling-tick")).to_owned(), TICK.to_owned())],
                     rows,
+                    lists: Vec::new(),
                 }),
             }));
         }

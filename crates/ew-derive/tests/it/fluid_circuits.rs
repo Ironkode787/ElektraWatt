@@ -765,7 +765,7 @@ fn the_open_ends_are_the_threaded_ports_without_a_fitting_and_the_rest_is_listed
     let straight = data("G1/8", 6_000_000, Some("straight"));
     let unsaid = data("G1/8", 6_000_000, None);
     let elbow = data("G1/8", 6_000_000, Some("elbow"));
-    let mut offers = vec![
+    let mut offers = [
         ("ELBOW-1", fitting_order(&elbow, FittingFrom::Project, "ELBOW-1")),
         ("LIB-1", fitting_order(&straight, FittingFrom::Library, "LIB-1")),
         ("MINE-1", fitting_order(&unsaid, FittingFrom::Mine, "MINE-1")),

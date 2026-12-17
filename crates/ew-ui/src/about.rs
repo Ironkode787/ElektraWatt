@@ -12,6 +12,7 @@
 use egui::{ScrollArea, TextEdit, Ui};
 use ew_viewmodel::dialogs::DialogAnswer;
 use ew_viewmodel::key;
+use ew_viewmodel::shell::fluid::dialogs::FluidDialog;
 use ew_viewmodel::shell::outputs::dialogs::OutputsDialog;
 use ew_viewmodel::shell::pages::dialogs::PagesDialog;
 use ew_viewmodel::shell::parts::dialogs::PartsDialog;
@@ -297,6 +298,9 @@ pub fn show(
             | Dialog::DiscardStation
             | Dialog::Schematic(SchematicDialog::ChooseStation { .. }) => {}
             Dialog::Plc(PlcDialog::PlcImport(card)) => crate::automation::plc_import(ui, card, events),
+            Dialog::Fluid(FluidDialog::ProposeFittings(card)) => {
+                crate::automation::propose_fittings(ui, card, events)
+            }
             // The import card lists the kinds of findings under what they ask of the reader: a heading per group, then
             // one row per kind, the first few of each group.
             Dialog::Start(StartDialog::ImportQet { groups, .. }) => {
@@ -632,13 +636,28 @@ fn form_fields(
                 }
             } else if f.choices.is_empty() {
                 let mut text = f.value.clone();
+                // A length's unit after its field (Cut allowance per end's "mm"), `space.2` from it.
+                let unit = form.unit(&f.name);
+                let unit_width = unit.map_or(0.0, |u| {
+                    let w = ui.fonts_mut(|fonts| {
+                        fonts
+                            .layout_no_wrap(u.to_owned(), font.clone(), crate::theme::NONE)
+                            .size()
+                            .x
+                    });
+                    w + t.space_2
+                });
                 let edit = ui
                     .add(
                         TextEdit::singleline(&mut text)
-                            .desired_width(ui.available_width())
+                            .desired_width(ui.available_width() - unit_width)
                             .min_size(egui::vec2(0.0, t.size_control)),
                     )
                     .labelled_by(label.id);
+                if let Some(unit) = unit {
+                    ui.add_space(t.space_2);
+                    ui.label(unit);
+                }
                 if first {
                     edit.request_focus();
                     first = false;
@@ -650,17 +669,29 @@ fn form_fields(
                 submit |= edit.lost_focus()
                     && ui.input(|i| i.key_pressed(egui::Key::Enter))
                     && crate::dialog::enter_may_submit(ui.ctx());
+            } else if form.segmented(&f.name) {
+                // A choice of two or three short words as a segmented control (doc 16a §6.20, Numbering's None | Per
+                // page).
+                let words: Vec<String> = f.choices.iter().map(|c| form.choice_words(&f.name, c)).collect();
+                let labels: Vec<(&str, bool)> = words
+                    .iter()
+                    .zip(f.choices.iter())
+                    .map(|(w, c)| (w.as_str(), f.value == *c))
+                    .collect();
+                if let Some(i) = crate::tool_view::segmented(ui, &f.label_text(), &labels) {
+                    events.push(Event::FormField(f.name.to_string(), f.choices[i].to_owned()));
+                }
             } else {
                 let combo = crate::components::choice(
                     ui,
                     egui::ComboBox::from_id_salt(("form-choice", &f.name))
-                        .selected_text(strings::choice_text(&f.value))
+                        .selected_text(form.choice_words(&f.name, &f.value))
                         .width(ui.available_width())
                         .height(list_height(ui)),
                     |ui| {
                         menu_rows(ui, &t);
                         for choice in f.choices {
-                            let word = strings::choice_text(choice);
+                            let word = form.choice_words(&f.name, choice);
                             let mut item = ui.selectable_label(f.value == *choice, word);
                             if let Some(tip) = shell.form_choice_tip(form, &f.name, choice) {
                                 item = item.on_hover_text(tip);

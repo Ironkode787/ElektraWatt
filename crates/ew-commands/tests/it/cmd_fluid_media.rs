@@ -344,6 +344,7 @@ fn the_line_tag_scheme_numbers_new_fluid_lines_per_page() {
     let settings = |v: serde_json::Value| SetProjectSettings {
         member: "fluid".into(),
         value: v,
+        copies: Vec::new(),
     };
     assert_eq!(
         refusal(bulk(
@@ -435,6 +436,7 @@ fn the_fluid_settings_refuse_a_negative_allowance_an_empty_estimate_and_a_pair_t
     let set = |v: serde_json::Value| SetProjectSettings {
         member: "fluid".into(),
         value: v,
+        copies: Vec::new(),
     };
     let estimate = |a: Id<ew_schema::StructureNode>, b: Id<ew_schema::StructureNode>, mm: i64| {
         json!({"a": a.to_string(), "b": b.to_string(), "length": mm * 1_000_000})

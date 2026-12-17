@@ -128,6 +128,8 @@ pub struct LayoutPartOffer {
     /// The part's sections (a cable's cores, a bus part's bus section), read with the offer so that a form needs no
     /// second read of the libraries.
     pub sections: ew_schema::PartSections,
+    /// The library the part comes from (the project's own ID for a part made in it).
+    pub library: Uuid,
 }
 
 /// One face of a cabinet as Surface… offers it (doc 12 §3.8): `surfaces(enclosure)` in the session's words.
@@ -1407,20 +1409,31 @@ impl Session {
     /// of that kind by part number, then the libraries' parts of that kind the project does not hold, each with
     /// the `copies` that embed it and its closure; an enclosure part's plate part and its closure come along. For
     /// `enclosure` the parts with an enclosure section, of any kind; for `rail` only parts with a rail section; for `cable` (New
-    /// cable…) only parts with cable cores; for `plug` (a bus line's Cable…) the accessories with a bus interface;
-    /// nothing for any other word. A library part whose closure does not
+    /// cable…) only parts with cable cores; for `plug` (a bus line's Cable…) the accessories with a bus interface; for
+    /// `tube` (the Tube tool's list) the tube parts; for `fitting` (a tube end's fitting) the parts with fitting data, of
+    /// any kind; nothing for any other word. A library part whose closure does not
     /// resolve is left out.
     pub fn layout_part_offers(&self, kind: &str) -> Vec<LayoutPartOffer> {
+        let fitting = kind == "fitting";
         let kind = match kind {
             "enclosure" => PartKind::Enclosure,
             "rail" => PartKind::Rail,
             "duct" => PartKind::Duct,
             "cable" => PartKind::Cable,
-            "plug" => PartKind::Accessory,
+            "plug" | "fitting" => PartKind::Accessory,
+            "tube" => PartKind::Tube,
             _ => return Vec::new(),
         };
         let q = self.query();
         let usable = |c: &LibCopy<Part>| {
+            if fitting {
+                return c
+                    .item
+                    .sections
+                    .fluid
+                    .as_ref()
+                    .is_some_and(|f| f.fitting.is_some());
+            }
             // An enclosure is made from a part's enclosure section alone (`layout.enclosure.create_from_part`): a part
             // with one is offered whatever its kind (a parts import gives the kind `device` when its row names none).
             (c.item.kind == kind || (kind == PartKind::Enclosure && c.item.sections.enclosure.is_some()))
@@ -1449,6 +1462,7 @@ impl Session {
                 .and_then(|m| Some((i128::from(m.width?.0), i128::from(m.height?.0)))),
             copies,
             sections: c.item.sections.clone(),
+            library: c.library_id.as_uuid(),
         };
         // A part is one entry, by the rule every list that offers parts reads (doc 07 §5.8).
         let not_offered = self.not_offered();

@@ -116,6 +116,7 @@ impl Command for AdoptFrames {
         SetProjectSettings {
             member: crate::commands::FRAMES_MEMBER.to_owned(),
             value: self.frames.clone(),
+            copies: Vec::new(),
         }
         .run(tx)?;
         if let Some(form) = self.lists_form {

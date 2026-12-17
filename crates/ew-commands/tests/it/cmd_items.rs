@@ -140,6 +140,7 @@ fn declare_house_colour(e: &mut Engine) {
         member: "colour_profile".into(),
         value: json!({"key": "house", "codes": [{"code": "DBU", "base": "BU", "shade": "dark"}],
             "rows": [{"colour": ["DBU"]}]}),
+        copies: Vec::new(),
     };
     let preview = e.preview(&profile).expect("a colour profile (a bulk command)");
     e.commit(preview).expect("committed");
@@ -1262,6 +1263,7 @@ fn drawing_set(value: serde_json::Value) -> SetProjectSettings {
     SetProjectSettings {
         member: "drawing".into(),
         value,
+        copies: Vec::new(),
     }
 }
 

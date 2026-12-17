@@ -146,3 +146,98 @@ pub(crate) fn plc_import(
             }
         });
 }
+
+/// Propose fittings…' preview (doc 11 §2.4 rule 8, §7) under its sentence: one row per group of open ends, its thread,
+/// its tube size and how many ends, and the fitting it gets as a choice list (the fits in their order, each with the
+/// library it comes from, then None); a group no part fits says so in its row.
+pub(crate) fn propose_fittings(
+    ui: &mut Ui,
+    card: &ew_viewmodel::shell::fluid::dialogs::ProposeCard,
+    events: &mut Vec<Event>,
+) {
+    let t = theme::current(ui.ctx());
+    if card.rows.is_empty() {
+        return;
+    }
+    ui.add_space(t.space_2);
+    egui::Grid::new("propose-fittings")
+        .num_columns(4)
+        .spacing(egui::vec2(t.space_4, t.space_2))
+        .show(ui, |ui| {
+            for key in [
+                key!("propose-fittings-thread"),
+                key!("propose-fittings-tube"),
+                key!("propose-fittings-ends"),
+                key!("propose-fittings-fitting"),
+            ] {
+                ui.label(crate::components::group_label(&t, strings::text(key)));
+            }
+            ui.end_row();
+            let none = strings::choice_text("none");
+            for (i, ((row, chosen), group)) in card
+                .rows
+                .iter()
+                .zip(&card.chosen)
+                .zip(&card.proposal.groups)
+                .enumerate()
+            {
+                ui.label(&row.thread);
+                ui.label(&row.tube);
+                ui.label(row.ends.to_string());
+                if row.offers.is_empty() {
+                    ui.label(
+                        RichText::new(strings::text(key!("propose-fittings-no-fit")))
+                            .color(t.text_secondary.color32()),
+                    );
+                } else {
+                    let shown = chosen
+                        .and_then(|c| row.offers.get(c))
+                        .map_or(none.as_str(), |(words, _)| words.as_str());
+                    // Named by its column and its group ("Fitting, G1/8 6 mm").
+                    let name = strings::format(
+                        key!("form-table-cell"),
+                        &[
+                            strings::text(key!("propose-fittings-fitting")),
+                            &format!("{} {}", row.thread, row.tube),
+                        ],
+                    );
+                    let combo = crate::components::choice(
+                        ui,
+                        egui::ComboBox::from_id_salt(("propose-fitting", i)).selected_text(shown),
+                        |ui| {
+                            for (at, (words, library)) in row.offers.iter().enumerate() {
+                                ui.horizontal(|ui| {
+                                    let picked =
+                                        crate::components::choice_row(ui, *chosen == Some(at), words);
+                                    if !library.is_empty() {
+                                        ui.label(crate::components::small_secondary(&t, library));
+                                    }
+                                    if picked.clicked()
+                                        && *chosen != Some(at)
+                                        && let Some(offer) = group.offers.get(at)
+                                    {
+                                        events.push(Event::Action(
+                                            "fluid.propose_fittings",
+                                            json!({ "group": i + 1, "part": offer.number }),
+                                        ));
+                                    }
+                                });
+                            }
+                            if crate::components::choice_row(ui, chosen.is_none(), &none).clicked()
+                                && chosen.is_some()
+                            {
+                                events.push(Event::Action(
+                                    "fluid.propose_fittings",
+                                    json!({ "group": i + 1, "part": "" }),
+                                ));
+                            }
+                        },
+                    );
+                    combo
+                        .response
+                        .widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, &name));
+                }
+                ui.end_row();
+            }
+        });
+}

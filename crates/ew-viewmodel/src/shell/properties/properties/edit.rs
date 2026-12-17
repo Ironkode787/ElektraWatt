@@ -833,6 +833,7 @@ impl Area<State> {
             &SetProjectSettings {
                 member: "size_profile".to_owned(),
                 value,
+                copies: Vec::new(),
             },
             key!("wizard-field-size"),
         );
@@ -872,6 +873,7 @@ impl Area<State> {
             &SetProjectSettings {
                 member: "colour_profile".to_owned(),
                 value,
+                copies: Vec::new(),
             },
             key!("wizard-field-colour"),
         );
@@ -927,6 +929,7 @@ impl Area<State> {
             &SetProjectSettings {
                 member: "numbering".to_owned(),
                 value,
+                copies: Vec::new(),
             },
             key!("wizard-step-numbering"),
         );

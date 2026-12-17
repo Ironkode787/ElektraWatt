@@ -192,7 +192,7 @@ pub use fluid::{
     tracked_target, valve_functions, valve_positions,
 };
 pub use fluid_fittings::{
-    FittingFrom, ListedEnd, NotProposed, OpenEnd, fits, fitting_order, port_data, tube_ends,
+    FittingFrom, ListedEnd, NotProposed, OpenEnd, fits, fitting_order, port_data, tube_end_line, tube_ends,
 };
 pub use fluid_media::{Effective, MediumKey, MediumOrigin, MediumZones, TubePropsOf, TubeSource, node_net};
 pub use fluid_rows::{

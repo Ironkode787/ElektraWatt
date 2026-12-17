@@ -105,8 +105,6 @@ hint-tube-bend-beside = De klik plaatste een knik naast een aansluiting, niet er
 hint-tube-start-beside = De klik lag naast een aansluiting, niet erop: een slang begint op de aansluiting zelf; klik op de ring.
 hint-tube-ended-beside = De zojuist getekende slang knikt naast een aansluiting zonder erop aan te sluiten; { $p0 } neemt de slang terug.
 wire-readout = { $p0 } mm
-hud-tube = { $p0 } leiding · slang { $p1 } mm
-hud-tube-no-size = { $p0 } leiding · geen standaardslang
 junction-title = Aftakking { $p0 }
 junction-style = Stijl
 junction-style-dot = Punt
@@ -864,3 +862,13 @@ cabinet-route-all = { $p0 ->
        *[other] Alle draden opnieuw routeren ({ $p0 } meer, waarvan de lopen kloppen)
     }
 cabinet-route-all-on = Alle draden opnieuw routeren (0 meer: elke draad is gepland)
+tube-card-line-kind = Soort leiding
+tube-card-tube = Slang
+tube-card-first = Dit project heeft geen standaardslang: kies de maat van zijn slangen.
+tube-card-make-default = Als standaard van het project gebruiken
+tube-card-held = In dit project
+tube-card-libraries = Bibliotheken
+tube-card-new = Nieuw slangartikel…
+tube-default = Standaard · { $p0 }
+tube-default-medium = Standaard · van het medium
+tube-no-size = Geen maat

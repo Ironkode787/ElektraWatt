@@ -944,6 +944,7 @@ pub fn dialog_topic(dialog: &Dialog) -> &'static str {
         Dialog::ImportEplan { .. } => "dialog-import-eplan",
         Dialog::DiscardStation => "dialog-rack",
         Dialog::Plc(d) => d.help_topic(),
+        Dialog::Fluid(d) => d.help_topic(),
         Dialog::Schematic(d) => d.help_topic(),
     }
 }

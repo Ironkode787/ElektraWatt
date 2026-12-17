@@ -54,11 +54,11 @@ use ew_api::commands::{Command as _, Connect, ConnectMany, EndpointParam};
 use ew_api::geometry::Dir;
 use ew_api::output::{Id, Uuid};
 use ew_api::routing::{ToolEnd, route_wire, unrouted_line, wire_clear};
-use ew_api::symbols::schema::{BusLine, ConnectionKind, FluidLine, LineKind};
+use ew_api::symbols::schema::{BusLine, ConnectionKind, FluidLine, LineKind, PartRef, TubeSpec};
 use ew_dl::EntityRef;
 use ew_units::Rect;
 use ew_units::arith::div_round_ties_toward_zero;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::{
     Anchor, Button, CanvasEvent, MarkerKind, Mods, Overlay, OverlayItem, RouteInfo, Style, Token, Tool,
@@ -963,6 +963,12 @@ pub struct WireTool {
     kind: Option<WireKind>,
     /// The line kind of a fluid line the tool draws (Draw ▸ Fluid line…); `None` a working line.
     line_kind: Option<LineKind>,
+    /// The tube part a fluid line of the tool carries (`tube.part`, doc 11 §2.4 rule 1) and the library documents the
+    /// first tube that takes it embeds; `None`: nothing set on the line.
+    tube: Option<TubePart>,
+    /// The line kind and the tube the Tube tool's card chose while a tube was being drawn: they hold from the next
+    /// tube on.
+    next: Option<(LineKind, Option<TubePart>)>,
     /// A click that left a free point right beside a connection point, and that point (function, index): the hint says
     /// so until the next wire starts.
     missed: Option<(Missed, (Uuid, u16))>,
@@ -970,6 +976,9 @@ pub struct WireTool {
     /// §7.6).
     dot: bool,
 }
+
+/// A tube part a fluid line carries and the library documents the first tube that takes it embeds.
+type TubePart = (Uuid, Vec<Value>);
 
 /// What a click beside a connection point left.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -995,12 +1004,17 @@ pub enum WireKind {
 }
 
 impl WireKind {
-    /// The kind as `connection.draw` takes it: a fluid line of `line_kind` (a working line without one).
-    fn connection_kind(self, line_kind: Option<&LineKind>) -> ConnectionKind {
+    /// The kind as `connection.draw` takes it: a fluid line of `line_kind` (a working line without one) with the tube
+    /// part `tube` (none: the line takes its medium's or the project's default tube).
+    fn connection_kind(self, line_kind: Option<&LineKind>, tube: Option<Uuid>) -> ConnectionKind {
         match self {
             WireKind::Overview => ConnectionKind::Overview,
             WireKind::Fluid => ConnectionKind::Fluid(Box::new(FluidLine {
                 line_kind: line_kind.cloned().unwrap_or_default(),
+                tube: TubeSpec {
+                    part: tube.map(|p| PartRef::new(Id::from_uuid(p))),
+                    ..TubeSpec::default()
+                },
                 ..FluidLine::default()
             })),
             WireKind::Bus => ConnectionKind::Bus(BusLine::default()),
@@ -1038,6 +1052,8 @@ impl WireTool {
             labels: (None, None),
             kind: None,
             line_kind: None,
+            tube: None,
+            next: None,
             missed: None,
             dot: false,
         }
@@ -1056,11 +1072,29 @@ impl WireTool {
         self
     }
 
+    /// The tool drawing fluid lines with the tube part `tube` and the library documents that embed it (`None`: nothing
+    /// set on the line).
+    pub fn with_tube(mut self, tube: Option<(Uuid, Vec<Value>)>) -> WireTool {
+        self.tube = tube;
+        self
+    }
+
+    /// The Tube tool's card chose `line_kind` and `tube`: at once while no tube is being drawn, else from the next tube
+    /// on (doc 11 §2.4 rule 1).
+    pub fn set_fluid(&mut self, line_kind: LineKind, tube: Option<(Uuid, Vec<Value>)>) {
+        if matches!(self.state, State::Routing { .. }) {
+            self.next = Some((line_kind, tube));
+        } else {
+            self.line_kind = Some(line_kind);
+            self.tube = tube;
+        }
+    }
+
     /// The connection kind a wire of the tool is drawn as.
     fn connection_kind(&self) -> ConnectionKind {
         match self.kind {
             None => ConnectionKind::Wire,
-            Some(kind) => kind.connection_kind(self.line_kind.as_ref()),
+            Some(kind) => kind.connection_kind(self.line_kind.as_ref(), self.tube.as_ref().map(|(p, _)| *p)),
         }
     }
 
@@ -1256,7 +1290,9 @@ impl WireTool {
         // Without a clear route, the wire is stored unrouted.
         let route: &[(i64, i64)] = if self.direct { &[] } else { route };
         let computed = self.bends() == 0;
-        let draw = |a: EndpointParam, b: EndpointParam, route: &[(i64, i64)]| Connect {
+        // A library tube part is embedded with the first piece that takes it.
+        let copies = self.tube.as_ref().map(|(_, c)| c.clone()).unwrap_or_default();
+        let draw = |a: EndpointParam, b: EndpointParam, route: &[(i64, i64)], copies: Vec<Value>| Connect {
             a,
             b,
             page: Some(Id::from_uuid(cx.page.tables.page)),
@@ -1264,19 +1300,25 @@ impl WireTool {
             kind: self.connection_kind(),
             computed: computed && !route.is_empty(),
             dot: self.dot,
-            copies: Vec::new(),
+            copies,
         };
         let (a, b) = (start.endpoint()?, end.endpoint()?);
         let pieces = pass_through(cx, start, end, route);
         if pieces.is_empty() {
-            return Some(Box::new(draw(a, b, route)));
+            return Some(Box::new(draw(a, b, route, copies)));
         }
         let connections: Vec<Connect> = pieces
             .iter()
-            .map(|p| {
+            .enumerate()
+            .map(|(i, p)| {
                 let from = p.from.map_or_else(|| a.clone(), cp_endpoint);
                 let to = p.to.map_or_else(|| b.clone(), cp_endpoint);
-                draw(from, to, &p.route)
+                draw(
+                    from,
+                    to,
+                    &p.route,
+                    if i == 0 { copies.clone() } else { Vec::new() },
+                )
             })
             .collect();
         Some(Box::new(ConnectMany { connections }))
@@ -1313,6 +1355,11 @@ impl WireTool {
         self.full_junction = near_full_junction(cx, at, mods.alt);
         match self.state.clone() {
             State::Armed { .. } => {
+                // The card's choice made while the last tube was being drawn holds from this one on.
+                if let Some((line_kind, tube)) = self.next.take() {
+                    self.line_kind = Some(line_kind);
+                    self.tube = tube;
+                }
                 if !target.is_end() {
                     self.missed = cp_beside(cx, target.at(), None).map(|cp| (Missed::Start, cp));
                     self.state = State::Armed { target: Some(target) };

@@ -313,3 +313,30 @@ package-refused = { $p0 ->
         [one] { $p1 } is released, and 1 error stands now: mend it, which opens a new revision, and write its draft.
        *[other] { $p1 } is released, and { $p0 } errors stand now: mend them, which opens a new revision, and write its draft.
     }
+propose-fittings-title = Propose fittings
+propose-fittings-sentence = { $p0 ->
+        [one] 1 tube end gets a fitting
+       *[other] { $p0 } tube ends get a fitting
+    }: { $p1 }.
+propose-fittings-group = { $p0 } × { $p1 } for { $p2 } mm
+propose-fittings-none = Every tube end has its fitting, or its port takes the tube itself.
+propose-fittings-no-thread = { $p0 ->
+        [one] 1 port has no thread
+       *[other] { $p0 } ports have no thread
+    }: { $p1 }.
+propose-fittings-no-part = { $p0 ->
+        [one] 1 port is on a device without a part
+       *[other] { $p0 } ports are on a device without a part
+    }: { $p1 }.
+propose-fittings-no-size = { $p0 ->
+        [one] 1 end is on a tube without a size
+       *[other] { $p0 } ends are on a tube without a size
+    }: { $p1 }.
+propose-fittings-no-fit = no fitting part fits: make one in Parts
+propose-fittings-thread = Thread
+propose-fittings-tube = Tube
+propose-fittings-ends = Ends
+propose-fittings-fitting = Fitting
+fitting-offer = { $p0 } · { $p1 } · { $p2 } for { $p3 } mm
+fitting-form-straight = straight
+fitting-form-elbow = elbow

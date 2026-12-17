@@ -2061,6 +2061,10 @@ pub fn chip_word(p: &Provenance) -> &'static str {
         Provenance::Derived { via } if first_phrase(via).key() == "prop-via-core" => {
             strings::text(key!("chip-word-cable"))
         }
+        // A tube's length from the project's estimates: the Tube table's word for it.
+        Provenance::Derived { via } if says(via, &["via-tube-estimate"]) => {
+            strings::text(key!("nav-badge-estimate"))
+        }
         Provenance::Derived { via }
             if via.key() == "via-project-default"
                 || ["prop-via-built-in", "via-colour-no-row"].contains(&first_phrase(via).key()) =>

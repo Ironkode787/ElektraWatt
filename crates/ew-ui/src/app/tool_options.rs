@@ -8,7 +8,7 @@ use super::*;
 impl App {
     /// The tool options card at the page view's top left: the fields of the IP tool,
     /// the Text tool's binding, the Wire marker's fields and the Structure box's style and fields,
-    /// which the removed tool strip held, and the layout place options. Shown only while one of those
+    /// which the removed tool strip held, the Tube tool's Line kind and Tube, and the layout place options. Shown only while one of those
     /// tools runs (or Select drags a placement); returns the card's frame (the canvas chips keep off it).
     pub(super) fn tool_options(
         &mut self,
@@ -66,7 +66,17 @@ impl App {
             });
         let place_start = place.as_ref().and(start.clone());
         let draw_start = draw.as_ref().and(start);
-        if !(ip || text || marker || structure_box || layout.is_some() || place.is_some() || draw.is_some()) {
+        // The Tube tool's Line kind and Tube (doc 11 §7).
+        let tube = self.shell.tube_card();
+        if !(ip
+            || text
+            || marker
+            || structure_box
+            || layout.is_some()
+            || place.is_some()
+            || draw.is_some()
+            || tube.is_some())
+        {
             self.options_rect = None;
             self.options_typing = false;
             return None;
@@ -180,6 +190,9 @@ impl App {
                         }
                         if let Some(options) = layout {
                             crate::tool_view::layout_fields(ui, options, events);
+                        }
+                        if let Some(card) = &tube {
+                            crate::tool_view::tube_fields(ui, card, events);
                         }
                         if let Some((draw_card, grid_mm)) = &draw {
                             crate::tool_view::draw_fields(

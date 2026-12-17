@@ -9,6 +9,7 @@
 use super::super::enabled::*;
 use super::super::*;
 use crate::shell::cabinet;
+use crate::shell::fluid;
 use crate::shell::pages;
 use crate::shell::properties;
 use crate::shell::schematic;
@@ -712,9 +713,9 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             |s, _| s.act_tool_wire(),
         ),
     ))),
-    // Fluid ▸ Tubes ▸ Tube…: the Wire tool drawing fluid lines of a kind picked first.
+    // Fluid ▸ Tubes ▸ Tube: the Wire tool drawing fluid lines of the line kind and the tube its card chose last.
     with_params(
-        "line_kind?:text",
+        "line_kind?:text, tube?:text, make_default?:bool",
         placed(
             place(Group::Tubes, 2, CommandSize::Large, None),
             "pipeline",
@@ -725,22 +726,9 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 &[],
                 fluid_page,
                 None,
-                |s, p| s.act_tool_fluid_line(p),
+                |s, p| s.lens_mut::<fluid::State>().act_tool_fluid_line(p),
             ),
         ),
-    ),
-    // The Tube tool's Line kind in the HUD: the next kind, remembered.
-    with_icon(
-        "arrows-sort",
-        hidden(act(
-            "fluid.tube_kind",
-            Command,
-            Menu::Fluid,
-            &[],
-            fluid_page,
-            None,
-            |s, p| s.act_fluid_tube_kind(p),
-        )),
     ),
     // Ctrl+Enter: a click with Alt held at the grid cursor (a placement without its autoconnect proposals, a bend
     // without object snaps), the keyboard's twin of `canvas.activate {alt}` (per-context chords).

@@ -122,7 +122,7 @@ use ew_units::{Nm, Rect};
 pub(crate) use host::{GridFit, PasteFit, Refusal, ResultNote, ToolHost};
 pub use host::{
     LINK_PREVIEW_DWELL_MS, LINK_PREVIEW_PANE, LinkPreview, PREVIEW_DWELL_MS, PreviewRefusal, PreviewState,
-    PreviewStatus,
+    PreviewStatus, TubeChoice,
 };
 pub use measure::{MeasureTool, distance_nm, measure_label};
 pub use overlay::{Anchor, Dash, MarkerKind, Overlay, OverlayItem, Style, Token, paths_on_sheet};

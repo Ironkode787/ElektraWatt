@@ -39,7 +39,7 @@ mod getters;
 
 pub mod plc;
 
-pub(crate) mod fluid;
+pub mod fluid;
 
 // The closed sets of a form field's choices.
 pub mod choices;
@@ -472,6 +472,8 @@ pub enum Dialog {
     Schematic(schematic::dialogs::SchematicDialog),
     /// A dialog that plc alone opens.
     Plc(plc::dialogs::PlcDialog),
+    /// A dialog that fluid alone opens.
+    Fluid(fluid::dialogs::FluidDialog),
 }
 
 /// Where a card was opened: the property grid, the find pane's replace, or the parts table import (the transcript's
@@ -973,7 +975,8 @@ mod choice_word_tests {
             }
             // The accessory has one English word, "End bracket" (16a §8 item 4); the connection
             // grids read as the status bar writes them, "4 mm" and "QET 10 px"; a drawing's unit is its symbol, "mm";
-            // Supply's systems name their conductors, "Single phase: L, N, PE"; a file's form reads "Excel" and "CSV".
+            // Supply's systems name their conductors, "Single phase: L, N, PE"; a file's form reads "Excel" and "CSV";
+            // a tag scheme of page and counter shows its example, "Page and counter (203.1)".
             if !matches!(
                 v.as_str(),
                 "end_clamp"
@@ -988,6 +991,7 @@ mod choice_word_tests {
                     | "yd"
                     | "xlsx"
                     | "csv"
+                    | "page_counter"
             ) && !v.starts_with("supply_")
             {
                 assert_eq!(choice_text(v), choice_words(v), "{v}");

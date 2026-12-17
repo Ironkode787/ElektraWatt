@@ -20,7 +20,8 @@
 //! header is its name, and a cell field is named "`<column>`, `<first column>`". A row's text that is still wider is
 //! cut at its column's end with "…", never painted under the next column.
 //! A column of ticks ([`TICK`], Give location's devices) is a tick box per row, named as a cell field is, as wide as
-//! its header's name or its tick.
+//! its header's name or its tick. A column with a list ([`FormTable::lists`], Fluid settings…' locations) is a choice
+//! list per row, its value shown by its words.
 
 use egui::{RichText, TextEdit, Ui};
 use ew_viewmodel::key;
@@ -90,6 +91,45 @@ fn cell(ui: &mut Ui, t: &Tokens, width: f32, text: &mut String, name: &str, hint
         info
     });
     edit.changed()
+}
+
+/// One cell chosen from `list` (`(value, words)`): a choice list in the cell, its value shown by its words (the value
+/// itself where the list lacks it), named as a cell field is. The value picked, if one was.
+fn list_cell(
+    ui: &mut Ui,
+    t: &Tokens,
+    width: f32,
+    (value, list): (&str, &[(String, String)]),
+    id: (usize, usize),
+    name: &str,
+) -> Option<String> {
+    let (cell, _) = ui.allocate_exact_size(egui::vec2(width, t.size_row), egui::Sense::hover());
+    let field = cell.shrink2(egui::vec2(t.space_2, 0.0));
+    let shown = list
+        .iter()
+        .find(|(v, _)| v == value)
+        .map_or(value, |(_, words)| words.as_str());
+    let mut picked = None;
+    ui.scope_builder(egui::UiBuilder::new().max_rect(field), |ui| {
+        ui.spacing_mut().interact_size.y = field.height();
+        let combo = components::choice(
+            ui,
+            egui::ComboBox::from_id_salt(("form-table-list", id))
+                .selected_text(RichText::new(shown).font(theme::font(&t.type_small)))
+                .width(field.width()),
+            |ui| {
+                for (v, words) in list {
+                    if components::choice_row(ui, v == value, words).clicked() && v != value {
+                        picked = Some(v.clone());
+                    }
+                }
+            },
+        );
+        combo
+            .response
+            .widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, name));
+    });
+    picked
 }
 
 /// Paints `table` under a form's fields and pushes its edits; the row under the pointer, if any.
@@ -241,7 +281,12 @@ pub(crate) fn show(ui: &mut Ui, table: &FormTable, events: &mut Vec<Event>) -> O
                                 key!("form-table-cell"),
                                 &[strings::text(table.key_label), &row_words],
                             );
-                            if cell(ui, &t, key_width, &mut key, &name, key_hint) {
+                            if let Some(list) = table.lists.first().filter(|l| !l.is_empty()) {
+                                if let Some(v) = list_cell(ui, &t, key_width, (&row.key, list), (i, 0), &name)
+                                {
+                                    events.push(Event::FormTableCell(i, None, v));
+                                }
+                            } else if cell(ui, &t, key_width, &mut key, &name, key_hint) {
                                 events.push(Event::FormTableCell(i, None, key));
                             }
                         }
@@ -280,7 +325,11 @@ pub(crate) fn show(ui: &mut Ui, table: &FormTable, events: &mut Vec<Event>) -> O
                                     var_type_word(ty),
                                 )
                             };
-                            if cell(ui, &t, width, &mut text, &name, &hint) {
+                            if let Some(list) = table.lists.get(c + 1).filter(|l| !l.is_empty()) {
+                                if let Some(v) = list_cell(ui, &t, width, (value, list), (i, c + 1), &name) {
+                                    events.push(Event::FormTableCell(i, Some(c), v));
+                                }
+                            } else if cell(ui, &t, width, &mut text, &name, &hint) {
                                 events.push(Event::FormTableCell(i, Some(c), text));
                             }
                         }

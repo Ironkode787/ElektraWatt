@@ -168,11 +168,15 @@ impl Area<State> {
     }
 
     /// The lines under the table of the open form `form` (doc 13 §3.7): of List columns…, what the column of row `row`
-    /// (the row under the pointer) holds where its heading does not say it all, then where the choice is kept; empty
-    /// for another form.
+    /// (the row under the pointer) holds where its heading does not say it all, then where the choice is kept; of
+    /// another form the table's own line (`form-hint-<action>-<table>`, Fluid settings…' Estimated lengths), if any.
     pub fn form_table_note(&self, form: &FormDialog, row: Option<usize>) -> Vec<String> {
         if form.action != COLUMNS {
-            return Vec::new();
+            return (form.table.as_ref())
+                .and_then(|t| form.note(t.name))
+                .map(str::to_owned)
+                .into_iter()
+                .collect();
         }
         let Some(look) = self.list_on_show(true) else {
             return Vec::new();
@@ -362,6 +366,7 @@ impl Area<State> {
                         (words[3].clone(), String::new()),
                     ],
                     rows,
+                    lists: Vec::new(),
                 }),
             }));
         }
@@ -519,6 +524,7 @@ impl Area<State> {
                     add_key: key!("form-value-set-add"),
                     columns: headings.iter().map(|(_, h)| (h.clone(), String::new())).collect(),
                     rows,
+                    lists: Vec::new(),
                 }),
             }));
         }

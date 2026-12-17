@@ -1,9 +1,8 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! With Fluid settings' "Tag tubes by page and counter" on, the tubes carry their tags on the page too, not in the
-//! tube table alone. Each tube prints its tag beside it; without the setting,
-//! none.
+//! With Fluid settings' Numbering Per page, the tubes carry their tags on the page too, not in the tube table alone.
+//! Each tube prints its tag beside it; with Numbering None, none.
 
 use crate::common;
 
@@ -73,7 +72,7 @@ fn a_tube_prints_its_tag_beside_it_when_tubes_are_tagged() {
         vec![port(reps[0], ":2"), port(reps[1], ":1")]
     };
     let tag = |s: &ShellModel| page_texts(s).into_iter().filter(|t| t == "201.1").count();
-    done(&mut s, "fluid.settings", json!({"line_tags": "true"}));
+    done(&mut s, "fluid.settings", json!({"line_tags": "page_counter"}));
     done(&mut s, "tool.fluid_line", json!({}));
     for p in &ports {
         let q = s.canvas().unwrap().page().snapper.page_to_sheet(*p);
@@ -85,6 +84,6 @@ fn a_tube_prints_its_tag_beside_it_when_tubes_are_tagged() {
     assert_eq!(tables(&s).connections.len(), 1, "the tube");
     assert_eq!(tag(&s), 1, "the tag beside the tube: {:?}", page_texts(&s));
     // Without the setting, no tag.
-    done(&mut s, "fluid.settings", json!({"line_tags": "false"}));
+    done(&mut s, "fluid.settings", json!({"line_tags": "none"}));
     assert_eq!(tag(&s), 0, "no tag without the setting");
 }

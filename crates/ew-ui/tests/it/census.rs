@@ -16,6 +16,7 @@
 //! No step commits to disk: the dialogs are dismissed, the copies are dropped with their `Tmp`.
 
 use crate::support;
+use ew_viewmodel::shell::fluid::dialogs::FluidDialog;
 use ew_viewmodel::shell::outputs::dialogs::OutputsDialog;
 use ew_viewmodel::shell::pages::dialogs::PagesDialog;
 use ew_viewmodel::shell::parts::dialogs::PartsDialog;
@@ -295,6 +296,7 @@ enum DialogKind {
     Rework,
     Labels,
     Package,
+    ProposeFittings,
 }
 
 impl DialogKind {
@@ -336,7 +338,8 @@ impl DialogKind {
             Self::ChooseStation => Self::Rework,
             Self::Rework => Self::Labels,
             Self::Labels => Self::Package,
-            Self::Package => return None,
+            Self::Package => Self::ProposeFittings,
+            Self::ProposeFittings => return None,
         })
     }
 
@@ -383,6 +386,7 @@ fn kind(d: &Dialog) -> DialogKind {
         Dialog::Outputs(OutputsDialog::Rework(_)) => DialogKind::Rework,
         Dialog::Outputs(OutputsDialog::Labels(_)) => DialogKind::Labels,
         Dialog::Outputs(OutputsDialog::Package(_)) => DialogKind::Package,
+        Dialog::Fluid(FluidDialog::ProposeFittings(_)) => DialogKind::ProposeFittings,
     }
 }
 
@@ -439,6 +443,7 @@ fn open_dialog(tmp: &Tmp, kind: DialogKind) -> Harness<'static, App> {
         // The sample has no release: the dialog says how to get one.
         DialogKind::Rework => simple("rework.show", json!({})),
         DialogKind::Labels => simple("labels.show", json!({})),
+        DialogKind::ProposeFittings => simple("fluid.propose_fittings", json!({})),
         DialogKind::Package => simple("package.export", json!({})),
         // Closing the view of a station not made yet, with its head chosen, asks.
         DialogKind::DiscardStation => {

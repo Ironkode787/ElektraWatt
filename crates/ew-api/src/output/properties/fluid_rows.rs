@@ -168,6 +168,52 @@ pub(super) fn fluid_line_rows(q: &Q, cx: &SheetCx<'_>, targets: &[Uuid]) -> Vec<
     vec![medium, tube]
 }
 
+/// A fluid line's **Tube length** that is not typed shows its tube's estimate (doc 11 §7, §2.4 rule 5): the length of
+/// the project's estimate for the locations of its ends, derived, its chip naming the two locations ("estimate", "+CAB →
+/// +FLD, Fluid settings…"); a length typed there replaces it, and clearing it brings it back. Lines of different
+/// estimates keep the row empty.
+pub(super) fn tube_length_estimate(q: &Q, cx: &SheetCx<'_>, targets: &[Uuid], built: &mut [Built]) {
+    use ew_derive::{TubeLength, TubeRows};
+    let key = format!("connection/{}", crate::output::fields::TUBE_LENGTH);
+    let Some(b) = built
+        .iter_mut()
+        .find(|b| b.row.key == key && b.row.value == RowValue::Absent)
+    else {
+        return;
+    };
+    let rows = q.get::<TubeRows>(());
+    let mut estimate = None;
+    for t in targets {
+        let id: Id<Connection> = Id::from_uuid(*t);
+        let length = rows
+            .iter()
+            .find(|r| r.constituents.contains(&id))
+            .map(|r| r.length);
+        let Some(TubeLength::Estimate { length, row }) = length else {
+            return;
+        };
+        if estimate.is_some_and(|e| e != (length, row)) {
+            return;
+        }
+        estimate = Some((length, row));
+    }
+    let Some((length, row)) = estimate else {
+        return;
+    };
+    let Some(e) = q.project().settings.fluid.estimates.get(row) else {
+        return;
+    };
+    let place = |n| ew_derive::layout::location_text(q, n);
+    let json = Value::from(length.0);
+    b.row.value = RowValue::One {
+        text: crate::output::fields::format_with(cx, &b.row.ty, &json),
+        json,
+    };
+    b.row.provenance = Provenance::Derived {
+        via: text!("via-tube-estimate", place(e.a), place(e.b)),
+    };
+}
+
 /// The fluid port of a source device, by what it is (a source drawn in the symbol editor or made in the part
 /// editor is one too, whatever its category): a device whose only fluid port is a supply or plain port (no consumer's,
 /// no sensing port), on a function that is no interruption point; `None` for any other device.

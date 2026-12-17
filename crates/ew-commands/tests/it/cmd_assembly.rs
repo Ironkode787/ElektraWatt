@@ -722,6 +722,7 @@ fn supply_set(path: &str, value: Value) -> SetProjectSettings {
     SetProjectSettings {
         member: format!("supply.{path}"),
         value,
+        copies: Vec::new(),
     }
 }
 

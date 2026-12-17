@@ -20,6 +20,14 @@ impl Whole {
     pub(in crate::shell) fn new_fluid_page(&mut self) -> String {
         self.lens_mut::<fluid::State>().new_fluid_page()
     }
+    /// fluid's `tube_card`.
+    pub fn tube_card(&self) -> Option<fluid::TubeCard> {
+        self.lens::<fluid::State>().tube_card()
+    }
+    /// fluid's `fitting_cell_offers`.
+    pub fn fitting_cell_offers(&self) -> Vec<(String, String)> {
+        self.lens::<fluid::State>().fitting_cell_offers()
+    }
     /// fluid's `fill_cell`.
     pub(in crate::shell) fn fill_cell(&mut self, fill: CellFill, part: Uuid) -> Outcome {
         self.lens_mut::<fluid::State>().fill_cell(fill, part)

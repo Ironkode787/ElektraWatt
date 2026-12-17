@@ -441,10 +441,14 @@ pub(crate) fn parse_input(
             notes: Vec::new(),
         }),
         FieldType::Enum { options } => parse_enum(options, text),
-        FieldType::Link { kind } if kind == "part" => resolve_part(cx, text, None).map(|copy| ParsedInput {
-            value: serde_json::json!({ "copy": copy }),
-            notes: Vec::new(),
-        }),
+        // A fitting at a tube's end is an accessory (the Fitting start's kind).
+        FieldType::Link { kind } if kind == "part" => {
+            let fitting = crate::output::fields::FITTING_PATHS.contains(&member);
+            resolve_part(cx, text, fitting.then_some(&["accessory"][..])).map(|copy| ParsedInput {
+                value: serde_json::json!({ "copy": copy }),
+                notes: Vec::new(),
+            })
+        }
         FieldType::Link { kind } if kind == "form" => parse_form(cx, text),
         FieldType::Slot => parse_slot(cx, member, text),
         FieldType::Uuid | FieldType::Link { .. } => Err(invalid(text!("refusal-input-shown"))),

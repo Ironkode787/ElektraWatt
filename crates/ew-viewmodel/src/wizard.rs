@@ -1156,6 +1156,7 @@ impl Draft {
                 "date": self.get("date_format"),
                 "decimal_separator": self.get("decimal"),
             }),
+            copies: Vec::new(),
         })
     }
 
@@ -1316,6 +1317,7 @@ impl Draft {
             Box::new(SetProjectSettings {
                 member: member.to_owned(),
                 value,
+                copies: Vec::new(),
             })
         };
         let mut out = Vec::new();

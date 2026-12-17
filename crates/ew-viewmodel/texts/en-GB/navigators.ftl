@@ -356,3 +356,4 @@ list-columns-order = Order
 list-columns-kept = The choice is kept with this list, and Export list… writes the same columns; the lists of a company standard give every new project theirs.
 list-rows-table = Rows the model does not hold, listed with the list's own rows; empty rows are left out
 list-rows-row = Row
+nav-badge-estimate = estimate

@@ -1365,7 +1365,7 @@ pub struct HudModel {
     pub tool_label: String,
     /// The tool's icon key.
     pub icon: &'static str,
-    /// The quick tools: the three, and the Tube tool's Line kind while it draws tubes.
+    /// The quick tools: the three.
     pub quick: Vec<&'static str>,
     /// What the tool works on (the predicted tag or terminal of Place), when it says.
     pub target: Option<String>,
@@ -1449,7 +1449,7 @@ pub fn hud(model: &Whole) -> HudModel {
     let mut field_prompt = None;
     let mut buttons = Vec::new();
     let hint = || crate::status::hint(model);
-    // The Tube tool (the Wire tool on a fluid page) says what it draws first: its line kind and tube.
+    // The Tube tool (the Wire tool on a fluid page) is named Tube.
     let tube = name == "wire" && model.wire_kind() == Ok(Some(crate::tools::WireKind::Fluid));
     let prompt = match model.lens::<schematic::State>().tool_ghost() {
         None if name == "select" && tool.state() == "idle" => select_prompt(model, &mut stack, &mut buttons),
@@ -1580,11 +1580,6 @@ pub fn hud(model: &Whole) -> HudModel {
         }
         None => model.card_prompt().unwrap_or(prompt),
     };
-    let prompt = if tube {
-        format!("{} \u{b7} {prompt}", model.tube_words())
-    } else {
-        prompt
-    };
     // The Tube tool's mode reads Tube, as its button (a re-test read "Wire").
     let (action, tool_label) = match actions::find("tool.fluid_line").filter(|_| tube) {
         Some(a) => (
@@ -1605,11 +1600,7 @@ pub fn hud(model: &Whole) -> HudModel {
         tool: action,
         tool_label,
         icon: actions::find(action).and_then(|a| a.icon).unwrap_or("pointer"),
-        quick: if tube {
-            QUICK_TOOLS.iter().copied().chain(["fluid.tube_kind"]).collect()
-        } else {
-            QUICK_TOOLS.to_vec()
-        },
+        quick: QUICK_TOOLS.to_vec(),
         target,
         prompt,
         stack,

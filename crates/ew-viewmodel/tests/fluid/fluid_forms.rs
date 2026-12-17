@@ -58,7 +58,7 @@ fn new_medium_starts_from_a_usual_medium_and_explains_its_fields() {
     assert!(toast(&h).contains("Hydraulic oil"), "{}", toast(&h));
 }
 
-/// Fluid settings…: every field says what it changes, with an example.
+/// Fluid settings…: every field and its table of estimates say what they change, with an example.
 #[test]
 fn the_fluid_settings_fields_say_what_they_change() {
     let tmp = Tmp::new("fluid-settings-hints");
@@ -69,14 +69,16 @@ fn the_fluid_settings_fields_say_what_they_change() {
         let note = form
             .note(&f.name)
             .unwrap_or_else(|| panic!("{} has no hint", f.name));
-        assert!(note.contains("such as"), "{}: {note}", f.name);
+        assert!(note.contains("such as") || f.name == "line_tags" && note.contains("201.3"), "{}: {note}", f.name);
     }
+    let table = form.table.as_ref().expect("Estimated lengths");
+    assert!(form.note(table.name).is_some_and(|n| n.contains("a length typed on the tube wins")));
 }
 
-/// A tube's diameters read with the project's decimal separator, as every length of the project does: a project that
-/// writes a comma gets 4,3 in the form and in the toast, not 4.3.
+/// The cut allowance reads with the project's decimal separator, as every length of the project does: a project that
+/// writes a comma gets 1,5 back in the form, and a negative allowance is refused in words.
 #[test]
-fn the_tube_size_takes_the_projects_decimal_separator() {
+fn the_cut_allowance_takes_the_projects_decimal_separator() {
     let tmp = Tmp::new("fluid-settings-comma");
     let mut s = new_project(&tmp, Mode::Gui);
     let comma = json!({"member": "languages", "value": {"source": "en-GB", "decimal_separator": "comma"}});
@@ -86,18 +88,15 @@ fn the_tube_size_takes_the_projects_decimal_separator() {
         json!({"cmd": "project.settings.set", "params": comma}),
     );
     done(&mut s, "fluid.settings", json!({}));
-    s.set_form_field("od", "6,5");
-    s.set_form_field("id", "4.3");
+    s.set_form_field("cut_allowance", "1,5");
     assert_eq!(s.submit_form(), Outcome::Done);
-    assert!(toast(&s).contains("6,5 × 4,3 mm"), "{}", toast(&s));
     done(&mut s, "fluid.settings", json!({}));
     let form = common::form(&s);
     let value = |n: &str| form.fields.iter().find(|f| f.name == n).unwrap().value.clone();
-    assert_eq!((value("od"), value("id")), ("6,5".to_owned(), "4,3".to_owned()));
-    // A size that is none: its example takes the field's mark too, in an English window.
-    s.set_form_field("od", "wide");
+    assert_eq!(value("cut_allowance"), "1,5");
+    s.set_form_field("cut_allowance", "-1");
     let Outcome::Failed { message } = s.submit_form() else {
-        panic!("“wide” is no diameter");
+        panic!("-1 is no cut allowance");
     };
-    assert!(message.ends_with("such as 6 or 4,3"), "{message}");
+    assert_eq!(message, "The cut allowance is a length of 0 mm or more, such as 15.");
 }

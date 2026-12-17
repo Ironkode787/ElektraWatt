@@ -1748,3 +1748,7 @@ field-help-word-item-state = Hoe de kopie van het project zich tot haar biblioth
 field-help-word-item-devices = De apparaten die de macro invoegt, met kenmerk en functietekst.
 field-help-word-item-variables = De waarden die iemand opgeeft wanneer de macro wordt ingevoegd.
 field-help-word-item-value-sets = De benoemde sets waarden die de macro voor zijn variabelen biedt.
+field-connection-fitting-a = Koppeling A
+field-connection-fitting-b = Koppeling B
+field-help-connection-fitting-a = De koppeling aan eind a van deze slang, een koppelingsartikel zoals EW-GEN-FIT-6; leeg: geen.
+field-help-connection-fitting-b = De koppeling aan eind b van deze slang, een koppelingsartikel zoals EW-GEN-FIT-6; leeg: geen.

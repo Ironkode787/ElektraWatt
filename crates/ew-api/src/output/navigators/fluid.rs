@@ -283,7 +283,8 @@ fn texts_in(q: &Q, set: &ew_reports::RowSet, i: usize) -> Vec<Text> {
 
 /// The tube table (doc 11 §7, FR-FLU-011): the tube list's rows (`tube_list`), one per tube, its effective tube spec
 /// and length with their sources; the tube part and the length are edited in their cells (`fields.set` `tube_part`,
-/// `tube_length` on the line).
+/// `tube_length` on the line), the fitting of each end in its Fitting cell. A tube whose length is an estimate carries
+/// the badge `estimate`: its Length cell reads in the derived cells' colour.
 pub(super) fn tubes_table(q: &Q, b: &mut Builder) {
     let Some(set) = ew_reports::project_rows(q, &ew_schema::ReportKind::TubeList, None) else {
         return;
@@ -304,12 +305,22 @@ pub(super) fn tubes_table(q: &Q, b: &mut Builder) {
                 .collect(),
         );
         let facets = base_facets(NavRole::Connection, &drawables);
+        let estimate = set
+            .columns
+            .iter()
+            .position(|c| c.key == "length")
+            .and_then(|c| r.cells.get(c))
+            .is_some_and(|c| matches!(c, ew_reports::Cell::Stale(..)));
         let n = b.push(
             None,
             NavRole::Connection,
             &format!("tube:{}", row_segment(&r.id)),
             label,
-            Vec::new(),
+            if estimate {
+                vec!["estimate".to_owned()]
+            } else {
+                Vec::new()
+            },
             vec![record],
             drawables,
             Some(texts),

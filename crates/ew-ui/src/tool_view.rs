@@ -201,6 +201,135 @@ pub(crate) fn text_fields(ui: &mut Ui, current_bind: Option<&str>, events: &mut 
     );
 }
 
+/// The Tube tool's fields on the tool options card (doc 11 §7, §2.4 rules 1 to 3): its Line kind and its Tube, each
+/// choice sent as `tool.fluid_line`. The Tube list holds Default (where the project or a medium names one), the tubes
+/// In this project, then those of the Libraries with the library's name at the right, then New tube part…. In a
+/// project that names no default tube the list opens by itself under its line, with Make this the project's default
+/// (ticked); closed without a pick the field reads No size, and the list stays shut from then on.
+pub(crate) fn tube_fields(
+    ui: &mut Ui,
+    card: &ew_viewmodel::shell::fluid::TubeCard,
+    events: &mut Vec<crate::app::Event>,
+) {
+    let t = crate::theme::current(ui.ctx());
+    let fluid_line = |params: serde_json::Value| crate::app::Event::Action("tool.fluid_line", params);
+    let shown = card
+        .line_kinds
+        .iter()
+        .find(|(w, _)| *w == card.line_kind)
+        .map_or("", |(_, words)| words.as_str());
+    let label = ui.label(strings::text(key!("tube-card-line-kind")));
+    let kinds = crate::components::choice(
+        ui,
+        egui::ComboBox::from_id_salt("tube-line-kind").selected_text(shown),
+        |ui| {
+            for (word, words) in &card.line_kinds {
+                let chosen = *word == card.line_kind;
+                if crate::components::choice_row(ui, chosen, words).clicked() && !chosen {
+                    events.push(fluid_line(serde_json::json!({ "line_kind": word })));
+                }
+            }
+        },
+    );
+    kinds.response.labelled_by(label.id);
+    let label = ui.label(strings::text(key!("tube-card-tube")));
+    let tick_id = egui::Id::unique("tube-card-make-default");
+    let mut tick = ui.data(|d| d.get_temp::<bool>(tick_id)).unwrap_or(true);
+    let mut picked = false;
+    let combo = crate::components::choice(
+        ui,
+        egui::ComboBox::from_id_salt("tube-card-tube").selected_text(&card.tube),
+        |ui| {
+            // The first tube of a project with no default: what the list asks, over its rows.
+            if card.first {
+                ui.add(
+                    egui::Label::new(crate::components::small_secondary(
+                        &t,
+                        strings::text(key!("tube-card-first")),
+                    ))
+                    .wrap(),
+                );
+                ui.separator();
+            }
+            // A row: the tube's words, the library it comes from at the right of the list.
+            let mut pick = |ui: &mut Ui, chosen: bool, words: &str, value: &str, library: &str| {
+                let row = ui.horizontal(|ui| {
+                    let row = crate::components::choice_row(ui, chosen, words);
+                    if !library.is_empty() {
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            ui.label(crate::components::small_secondary(&t, library));
+                        });
+                    }
+                    row
+                });
+                if row.inner.clicked() {
+                    picked = true;
+                    let mut params = serde_json::json!({ "tube": value });
+                    if card.first && tick && value != "default" {
+                        params["make_default"] = serde_json::json!(true);
+                    }
+                    events.push(fluid_line(params));
+                }
+            };
+            if let Some(default) = &card.default {
+                pick(ui, card.chosen == "default", default, "default", "");
+            }
+            for (heading, entries) in [
+                (key!("tube-card-held"), &card.held),
+                (key!("tube-card-libraries"), &card.libraries),
+            ] {
+                if entries.is_empty() {
+                    continue;
+                }
+                ui.label(crate::components::group_label(&t, strings::text(heading)));
+                for e in entries {
+                    pick(ui, card.chosen == e.number, &e.words, &e.number, &e.library);
+                }
+            }
+            ui.separator();
+            let new = crate::components::button_with_icon(
+                ui,
+                crate::components::Kind::Subtle,
+                Some(crate::icons::IconId::plus),
+                strings::text(key!("tube-card-new")),
+                None,
+                0.0,
+            );
+            if new.clicked() {
+                picked = true;
+                events.push(crate::app::Event::Action(
+                    "parts.new",
+                    serde_json::json!({ "start": "tube" }),
+                ));
+            }
+            // Make this the project's default, ticked: the pick sets the project's default tube too.
+            if card.first {
+                ui.separator();
+                if ui
+                    .checkbox(&mut tick, strings::text(key!("tube-card-make-default")))
+                    .changed()
+                {
+                    ui.data_mut(|d| d.insert_temp(tick_id, tick));
+                }
+            }
+        },
+    );
+    let combo = combo.response.labelled_by(label.id);
+    // The list opens by itself once for a project with no default tube; closed without a pick it says No size.
+    let ctx = ui.ctx().clone();
+    let popup = combo.id.with("popup");
+    let open = egui::Popup::is_id_open(&ctx, popup);
+    let asked_id = egui::Id::unique("tube-card-asked");
+    let asked = ctx.data(|d| d.get_temp::<bool>(asked_id)).unwrap_or(false);
+    if card.first && !asked {
+        egui::Popup::open_id(&ctx, popup);
+        ctx.data_mut(|d| d.insert_temp(asked_id, true));
+        ctx.request_repaint();
+    } else if card.first && asked && !open && !picked {
+        events.push(fluid_line(serde_json::json!({ "tube": "none" })));
+    }
+}
+
 /// The Wire marker tool's fields in the tool strip: the cross-section and the colours, each sent as `marker.fields`
 /// with its member (`""` clears it) when it is left changed, by Enter, Tab, a click on another field or the pointer
 /// going back to the sheet, as every field of the tool options card commits; Escape leaves it unchanged: what the

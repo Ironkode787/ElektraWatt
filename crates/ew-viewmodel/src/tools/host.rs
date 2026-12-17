@@ -255,11 +255,15 @@ pub(crate) struct ToolHost {
     /// Whether a move connects its autoconnect proposals, kept across tools for the session (on until
     /// `tool.connect_on_move` turns it off).
     pub connect_on_move: bool,
-    /// The line kind the Tube tool draws, the one chosen last; `None` before any: working lines. Kept across the Tube
-    /// tool's armings.
+    /// The line kind the Tube tool draws, the one chosen last in this window; `None` before any: working lines. Kept
+    /// across the Tube tool's armings.
     pub tube_kind: Option<&'static str>,
-    /// Whether the Tube tool said once that the project has no default tube: once a session, across its armings.
-    pub tube_size_said: bool,
+    /// The tube the Tube tool draws, the one chosen last in this window (doc 11 §2.4 rule 1); `None` before any: Default
+    /// where the project or a medium names a default tube, else no size, its card's list opening by itself (rule 3).
+    pub tube: Option<TubeChoice>,
+    /// The Tube tool's tube offers of (session, revision): read again only when the revision changes (its card reads
+    /// them every frame).
+    pub tube_offers: std::cell::RefCell<Option<TubeOffers>>,
     /// Whether a `layout.*` commit of this dispatch announces the selected placement's live text once the page is
     /// read again (at the end of the dispatch).
     pub layout_announce: bool,
@@ -295,6 +299,20 @@ pub(crate) struct ToolHost {
 
 /// The cached part offers of a draw tool: the (session, revision, kind) they were computed for, and the offers.
 pub(crate) type DrawOffers = ((u64, u64, &'static str), Vec<super::DrawPart>);
+
+/// The Tube tool's tube offers and the (session, revision) they were read at.
+pub type TubeOffers = ((u64, u64), Vec<ew_api::tubes::TubeOffer>);
+
+/// The Tube tool's choice of tube (doc 11 §2.4 rule 1).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum TubeChoice {
+    /// Default: nothing set on the line, which takes its medium's or the project's default tube.
+    Default,
+    /// No size: the card's list closed without a pick, or `none` chosen.
+    NoSize,
+    /// A tube part, by its copy ID: the line's `tube.part`.
+    Part(ew_api::output::Uuid),
+}
 
 /// A commit's result line, said in the toast once the page tables show the result.
 #[derive(Clone, PartialEq, Eq, Debug)]

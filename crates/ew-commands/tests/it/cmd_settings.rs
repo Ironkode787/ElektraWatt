@@ -17,6 +17,7 @@ fn set(member: &str, value: Value) -> SetProjectSettings {
     SetProjectSettings {
         member: member.into(),
         value,
+        copies: Vec::new(),
     }
 }
 

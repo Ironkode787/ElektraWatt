@@ -109,8 +109,6 @@ hint-tube-bend-beside = The click placed a bend beside a port, not on it: click 
 hint-tube-start-beside = The click was beside a port, not on it: a tube starts on the port itself; click on its ring.
 hint-tube-ended-beside = The tube just drawn bends beside a port without joining it; { $p0 } takes the tube back.
 wire-readout = { $p0 } mm
-hud-tube = { $p0 } line · tube { $p1 } mm
-hud-tube-no-size = { $p0 } line · no default tube
 junction-title = Junction { $p0 }
 junction-style = Style
 junction-style-dot = Dot
@@ -916,3 +914,13 @@ cabinet-route-all = { $p0 ->
        *[other] Route every wire again ({ $p0 } more, whose ways hold)
     }
 cabinet-route-all-on = Route every wire again (0 more: every wire is planned)
+tube-card-line-kind = Line kind
+tube-card-tube = Tube
+tube-card-first = This project has no default tube: choose the size its tubes take.
+tube-card-make-default = Make this the project's default
+tube-card-held = In this project
+tube-card-libraries = Libraries
+tube-card-new = New tube part…
+tube-default = Default · { $p0 }
+tube-default-medium = Default · from the medium
+tube-no-size = No size

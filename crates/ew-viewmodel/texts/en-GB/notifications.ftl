@@ -9,7 +9,6 @@ announce-place = Place { $p0 }: { $p1 }, variant { $p2 }, at { $p3 }
 announce-place-no-cell = Place { $p0 }: { $p1 }, variant { $p2 }
 banner-host-commit = { $p0 } failed: { $p1 }
 announce-wire-routing = Wire: routing from { $p0 }. Click a connection point; { $p1 } removes the last bend; { $p2 } cancels
-toast-tube-no-size = This project has no default tube: Fluid ▸ Fluid settings… sets its size, and each tube's Tube row changes it.
 # Show wire numbers on the pages and Number wires by potential: what the switch now is, for the whole project.
 toast-wire-numbers-on = Wire numbers now print on every page of the project, in the PDF and in print.
 toast-wire-numbers-off = Wire numbers no longer print on any page of the project.
@@ -416,8 +415,7 @@ toast-plc-export = Exported { $p0 }: { $p1 }, { $p2 }, { $p3 }, { $p4 }.
 toast-plc-import = Imported { $p0 }.
 toast-medium-new = Added the medium { $p0 }.
 toast-line-medium = The tube carries { $p0 } now.
-toast-fluid-settings = The default tube is { $p0 } now: every tube without one of its own takes it, the tubes drawn already too.
-toast-fluid-settings-no-material = The default tube is { $p0 } now, without a material: every tube without one of its own takes it, the tubes drawn already too; give it a material to complete their specification.
+toast-fluid-settings = The default tube is { $p0 } now: every tube without one of its own takes it.
 toast-fluid-settings-no-size = The project has no default tube size now: each tube takes its medium's or its own.
 
 # A channel the bind unbound (FR-PLC-005), appended to the bind's toast.
@@ -700,4 +698,21 @@ toast-fixings-followed = { $p0 ->
 toast-ways-stale = { $p0 ->
         [one] The way of 1 wire no longer holds
        *[other] The ways of { $p0 } wires no longer hold
+    }.
+toast-tube-default-made = The project's default tube is { $p0 } now, { $p1 }: every tube without one of its own takes it.
+toast-tubes-numbered = { $p0 ->
+        [one] 1 tube numbered
+       *[other] { $p0 } tubes numbered
+    }: { $p1 }.
+toast-estimates = { $p0 ->
+        [one] 1 estimate
+       *[other] { $p0 } estimates
+    }: { $p1 ->
+        [0] no tube takes one
+        [one] 1 tube takes one
+       *[other] { $p1 } tubes take one
+    }.
+toast-fittings-set = { $p0 ->
+        [one] 1 fitting set
+       *[other] { $p0 } fittings set
     }.

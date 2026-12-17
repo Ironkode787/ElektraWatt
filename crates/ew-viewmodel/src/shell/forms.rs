@@ -158,6 +158,23 @@ impl FormDialog {
         }
     }
 
+    /// Whether the closed choice `field` is drawn as a segmented control (Fluid settings…' Numbering: None | Per page).
+    pub fn segmented(&self, field: &str) -> bool {
+        matches!((self.action, field), ("fluid.settings", "line_tags"))
+    }
+
+    /// The words of `choice` of the closed choice `field`: the form's own (`form-choice-<action>-<field>-<choice>`,
+    /// Numbering's "Per page"), else the choice's.
+    pub fn choice_words(&self, field: &str, choice: &str) -> String {
+        strings::lookup(&format!("form-choice-{}-{field}-{choice}", self.action).replace(['.', '_'], "-"))
+            .map_or_else(|| strings::choice_text(choice), str::to_owned)
+    }
+
+    /// The unit after the text field `field` (Cut allowance per end's "mm"): its `form-unit-<action>-<field>` text.
+    pub fn unit(&self, field: &str) -> Option<&'static str> {
+        strings::lookup(&format!("form-unit-{}-{field}", self.action).replace(['.', '_'], "-"))
+    }
+
     /// Whether the field `field` shows for what the form holds now: Label file…'s Delimiter for a CSV only;
     /// Wire colours and sizes…' First folio for a separate page only; New page…'s section, place, grid and structure
     /// for a page only, not for a list (a list's pages are in the section that holds its folio); Move to location…'s
@@ -435,6 +452,10 @@ pub struct FormTable {
     pub columns: Vec<(String, String)>,
     /// The rows in order.
     pub rows: Vec<FormRow>,
+    /// The run-time lists of the columns whose cells are chosen, not typed, each `(value, words)`: the first column's
+    /// at 0, then one per column (Fluid settings…' locations); an empty list for a typed column, none at all for a
+    /// table without lists.
+    pub lists: Vec<Vec<(String, String)>>,
 }
 
 /// The type word of a [`FormTable`] column of ticks (Give location's devices): a cell is a tick box, [`TICKED`] when
@@ -759,10 +780,17 @@ impl Frame {
             } else {
                 String::new()
             };
-            table.rows.push(FormRow {
-                key,
-                cells: vec![String::new(); table.columns.len()],
-            });
+            // A chosen cell starts at its list's first value (Fluid settings…' first location, Same location).
+            let first = |i: usize| {
+                (table.lists.get(i))
+                    .and_then(|l| l.first())
+                    .map(|(v, _)| v.clone())
+            };
+            let key = first(0).unwrap_or(key);
+            let cells = (1..=table.columns.len())
+                .map(|i| first(i).unwrap_or_default())
+                .collect();
+            table.rows.push(FormRow { key, cells });
             form.error = None;
         }
     }

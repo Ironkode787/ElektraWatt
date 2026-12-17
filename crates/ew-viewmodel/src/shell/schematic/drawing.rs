@@ -526,6 +526,7 @@ impl Area<State> {
         let cmd = SetProjectSettings {
             member: "drawing".to_owned(),
             value: json!({ "marker_mode": value }),
+            copies: Vec::new(),
         };
         let outcome = self.run_commit(&cmd);
         if matches!(outcome, Outcome::Done) {

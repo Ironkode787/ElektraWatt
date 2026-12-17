@@ -1,13 +1,12 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The creation actions that open a form or a settings form: a medium, the form that puts a station on a page, the fluid and PLC settings, a fluid line's kind, an external reference, a list and a report block.
+//! The creation actions that open a form or a settings form: a medium, the form that puts a station on a page, the PLC settings, an external reference, a list and a report block.
 
 use super::{
-    CHANNEL_SETTINGS, EXTERNAL_REF_NEW, FLUID_SETTINGS, MEDIUM_NEW, MEDIUM_PRESETS, MODULE_SAFETY,
-    PROCESS_TAG_SCHEME, PUT_STATION, REPORT_NEW, SYMBOL_POLICY, TUBE_MATERIAL, WIRE_STANDARD,
-    folio_after_last, medium_preset, report_block, report_kind_title, report_kind_words, report_kinds,
-    section_of,
+    CHANNEL_SETTINGS, EXTERNAL_REF_NEW, MEDIUM_NEW, MEDIUM_PRESETS, MODULE_SAFETY, PROCESS_TAG_SCHEME,
+    PUT_STATION, REPORT_NEW, SYMBOL_POLICY, WIRE_STANDARD, folio_after_last, medium_preset, report_block,
+    report_kind_title, report_kind_words, report_kinds, section_of,
 };
 use crate::key;
 use crate::shell::Frame;
@@ -174,7 +173,7 @@ impl Whole {
 
 impl Frame {
     /// The project settings member `member` as JSON (`Value::Null` when absent).
-    pub(super) fn settings_member(&self, member: &str) -> Value {
+    pub(in crate::shell) fn settings_member(&self, member: &str) -> Value {
         self.project_session()
             .and_then(|s| serde_json::to_value(&s.query().project().settings).ok())
             .and_then(|v| v.get(member).cloned())
@@ -196,11 +195,6 @@ impl Whole {
         }
         let mut dialog = spec.dialog(&prefill);
         dialog.ok_key = key!("dialog-apply");
-        if spec.action == FLUID_SETTINGS.action
-            && let Some(f) = dialog.fields.iter_mut().find(|f| f.name == "material")
-        {
-            f.options = self.enum_options(TUBE_MATERIAL.0, TUBE_MATERIAL.1, &f.value);
-        }
         self.open_dialog(Dialog::Form(dialog))
     }
 
@@ -227,134 +221,9 @@ impl Whole {
         let out = self.host_create(&SetProjectSettings {
             member: "process_tag_scheme".to_owned(),
             value,
+            copies: Vec::new(),
         });
         self.form_done(PROCESS_TAG_SCHEME.action, out)
-    }
-
-    /// `fluid.settings {od, id, material, line_tags}` (Project ▸ Fluid settings…, doc 11 §2.4, §5.4): the default tube's
-    /// outer and inner diameter (mm; empty removes it) and material, and whether fluid lines are tagged by page and
-    /// counter, as one `project.settings.set` of the member `fluid` (its other values kept). Without parameters the
-    /// window opens the form with the project's values.
-    pub(crate) fn act_fluid_settings(&mut self, p: &Map<String, Value>) -> Outcome {
-        let current = self.settings_member("fluid");
-        if p.is_empty() && !self.in_form_of(FLUID_SETTINGS.action) {
-            let tube = &current["default_tube"];
-            let mm = |v: &Value| v.as_i64().map(|nm| self.tube_mm(nm)).map(Value::String);
-            let mut prefill = Map::new();
-            for (name, value) in [
-                ("od", mm(&tube["od"])),
-                ("id", mm(&tube["id"])),
-                (
-                    "material",
-                    tube["material"].as_str().map(|m| Value::String(m.to_owned())),
-                ),
-                (
-                    "line_tags",
-                    Some(json!(current.get("line_tags").is_some().to_string())),
-                ),
-            ] {
-                if let Some(v) = value {
-                    prefill.insert(name.into(), v);
-                }
-            }
-            return self.open_settings_form(&FLUID_SETTINGS, prefill, "od");
-        }
-        let mut fluid = current.as_object().cloned().unwrap_or_default();
-        let mut tube = fluid
-            .get("default_tube")
-            .and_then(Value::as_object)
-            .cloned()
-            .unwrap_or_default();
-        for name in ["od", "id"] {
-            let text = match given_text(p, name) {
-                Ok(Some(t)) => t,
-                Ok(None) => continue,
-                Err(e) => return e,
-            };
-            if text.is_empty() {
-                tube.remove(name);
-                continue;
-            }
-            match ew_api::output::parse_mm(&text).filter(|nm| *nm > 0) {
-                Some(nm) => {
-                    tube.insert(name.into(), json!(nm));
-                }
-                None => {
-                    // The example in the field's own mark.
-                    let why = strings::format(key!("error-tube-size"), &[&text, &self.tube_mm(4_300_000)]);
-                    return self.form_failed(FLUID_SETTINGS.action, why);
-                }
-            }
-        }
-        // A material this version does not offer (one of a newer format) passes through unchanged.
-        let stored = tube.get("material").and_then(Value::as_str).map(str::to_owned);
-        match given_text(p, "material") {
-            Ok(None) => {}
-            Ok(Some(m)) if m.is_empty() => {
-                tube.remove("material");
-            }
-            Ok(Some(m))
-                if self
-                    .enum_options(
-                        TUBE_MATERIAL.0,
-                        TUBE_MATERIAL.1,
-                        stored.as_deref().unwrap_or_default(),
-                    )
-                    .iter()
-                    .any(|(w, _)| *w == m) =>
-            {
-                tube.insert("material".into(), Value::String(m));
-            }
-            Ok(Some(_)) => return failed(key!("error-bad-param"), &["material"]),
-            Err(e) => return e,
-        }
-        if tube.is_empty() {
-            fluid.remove("default_tube");
-        } else {
-            fluid.insert("default_tube".into(), Value::Object(tube.clone()));
-        }
-        match given_flag(p, "line_tags") {
-            Some(true) => {
-                fluid.insert("line_tags".into(), json!("page_counter"));
-            }
-            Some(false) => {
-                fluid.remove("line_tags");
-            }
-            None => {}
-        }
-        // Apply shows its change: the toast says what the default tube is now and that the
-        // tubes drawn already take it; without a material it says the tubes still lack one (EW-FL-007).
-        let size = match (
-            tube.get("od").and_then(Value::as_i64),
-            tube.get("id").and_then(Value::as_i64),
-        ) {
-            (Some(od), Some(id)) => Some(format!("{} × {} mm", self.tube_mm(od), self.tube_mm(id))),
-            _ => None,
-        };
-        let material = tube
-            .get("material")
-            .and_then(Value::as_str)
-            .map(strings::choice_text);
-        let toast = match (size, material) {
-            (Some(size), Some(material)) => {
-                strings::format(key!("toast-fluid-settings"), &[&format!("{size} {material}")])
-            }
-            (Some(size), None) => strings::format(key!("toast-fluid-settings-no-material"), &[&size]),
-            _ => strings::text(key!("toast-fluid-settings-no-size")).to_owned(),
-        };
-        let value = if fluid.is_empty() {
-            Value::Null
-        } else {
-            Value::Object(fluid)
-        };
-        let out = self.host_create(&SetProjectSettings {
-            member: "fluid".to_owned(),
-            value,
-        });
-        if out == Outcome::Done {
-            self.notify(toast, true);
-        }
-        self.form_done(FLUID_SETTINGS.action, out)
     }
 }
 
@@ -577,91 +446,6 @@ impl Whole {
             copies: Vec::new(),
         });
         self.form_done(CHANNEL_SETTINGS.action, out)
-    }
-
-    /// `tool.fluid_line {line_kind}` (Draw ▸ Fluid line…, doc 11 §7): the Wire tool drawing fluid lines of a
-    /// line kind on a fluid page. Without `line_kind` the window opens the line-kind picker (the kinds in words, working
-    /// first).
-    pub(crate) fn act_tool_fluid_line(&mut self, p: &Map<String, Value>) -> Outcome {
-        if self.wire_kind() != Ok(Some(crate::tools::WireKind::Fluid)) {
-            return Outcome::refused(key!("reason-not-fluid-page"));
-        }
-        let kind = match text_param(p, "line_kind") {
-            Ok(k) => k,
-            Err(e) => return e,
-        };
-        // Without a kind the tool starts at once with the one used last (a dialog first caught the clicks meant
-        // for the ports); Line kind in the HUD changes it.
-        let word = if kind.is_empty() {
-            self.tools.tube_kind.unwrap_or("working")
-        } else {
-            kind.as_str()
-        };
-        let Some(line_kind) = crate::strings::line_kind_named(word) else {
-            return failed(key!("error-bad-param"), &["line_kind"]);
-        };
-        self.tools.tube_kind = Some(line_kind.0);
-        self.activate_tool(Box::new(
-            crate::tools::WireTool::new()
-                .with_kind(Some(crate::tools::WireKind::Fluid))
-                .with_line_kind(line_kind.1),
-        ));
-        // The first tube of a project without a default tube says where its size is set, once.
-        if self.default_tube_mm().is_none() && !std::mem::replace(&mut self.tools.tube_size_said, true) {
-            self.notify(strings::text(key!("toast-tube-no-size")).to_owned(), false);
-        }
-        Outcome::Done
-    }
-
-    /// `fluid.tube_kind` (the Tube tool's Line kind in the HUD): the next line kind, remembered; the Tube
-    /// tool, while it draws no tube, takes it at once.
-    pub(crate) fn act_fluid_tube_kind(&mut self, _p: &Map<String, Value>) -> Outcome {
-        let kinds = crate::strings::LINE_KINDS;
-        let now = self.tools.tube_kind.unwrap_or("working");
-        let next = kinds
-            .iter()
-            .position(|w| *w == now)
-            .map_or(kinds[0], |i| kinds[(i + 1) % kinds.len()]);
-        let Some(line_kind) = crate::strings::line_kind_named(next) else {
-            return failed(key!("error-bad-param"), &["line_kind"]);
-        };
-        self.tools.tube_kind = Some(line_kind.0);
-        if self.tools.tool.name() == "wire" && self.tools.tool.state() != "routing" {
-            self.activate_tool(Box::new(
-                crate::tools::WireTool::new()
-                    .with_kind(Some(crate::tools::WireKind::Fluid))
-                    .with_line_kind(line_kind.1),
-            ));
-        }
-        Outcome::Done
-    }
-}
-
-impl Frame {
-    /// A tube's diameter `nm` in millimetres with the project's decimal separator (`4.3`, `4,3`), as its form takes it.
-    fn tube_mm(&self, nm: i64) -> String {
-        strings::mm(
-            i128::from(nm),
-            strings::LengthOf::project(self.project.as_ref().map(|p| &p.session)),
-        )
-    }
-
-    /// The project's default tube as `outer/inner` millimetres (`6/4`); `None` without one.
-    pub(super) fn default_tube_mm(&self) -> Option<String> {
-        let tube = self.settings_member("fluid")["default_tube"].clone();
-        let mm = |v: &Value| v.as_i64().map(|nm| self.tube_mm(nm));
-        Some(format!("{}/{}", mm(&tube["od"])?, mm(&tube["id"])?))
-    }
-
-    /// What the Tube tool draws, as the HUD says it: its line kind and the project's default tube ("Working
-    /// line · tube 6/4 mm"), or that the project has none and where it is set.
-    pub(crate) fn tube_words(&self) -> String {
-        let kind = self.tools.tube_kind.unwrap_or("working");
-        let kind = strings::field_choice_text("connection", "line_kind", kind);
-        match self.default_tube_mm() {
-            Some(size) => strings::format(key!("hud-tube"), &[&kind, &size]),
-            None => strings::format(key!("hud-tube-no-size"), &[&kind]),
-        }
     }
 }
 

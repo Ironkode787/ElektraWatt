@@ -307,3 +307,30 @@ package-refused = { $p0 ->
         [one] { $p1 } is vrijgegeven, en er staat nu 1 fout: herstel die, wat een nieuwe revisie opent, en schrijf het concept daarvan.
        *[other] { $p1 } is vrijgegeven, en er staan nu { $p0 } fouten: herstel ze, wat een nieuwe revisie opent, en schrijf het concept daarvan.
     }
+propose-fittings-title = Koppelingen voorstellen
+propose-fittings-sentence = { $p0 ->
+        [one] 1 slanguiteinde krijgt een koppeling
+       *[other] { $p0 } slanguiteinden krijgen een koppeling
+    }: { $p1 }.
+propose-fittings-group = { $p0 } × { $p1 } voor { $p2 } mm
+propose-fittings-none = Elk slanguiteinde heeft zijn koppeling, of zijn poort neemt de slang zelf.
+propose-fittings-no-thread = { $p0 ->
+        [one] 1 poort heeft geen schroefdraad
+       *[other] { $p0 } poorten hebben geen schroefdraad
+    }: { $p1 }.
+propose-fittings-no-part = { $p0 ->
+        [one] 1 poort zit op een apparaat zonder artikel
+       *[other] { $p0 } poorten zitten op een apparaat zonder artikel
+    }: { $p1 }.
+propose-fittings-no-size = { $p0 ->
+        [one] 1 uiteinde zit aan een slang zonder maat
+       *[other] { $p0 } uiteinden zitten aan een slang zonder maat
+    }: { $p1 }.
+propose-fittings-no-fit = geen koppelingsartikel past: maak er een in Artikelen
+propose-fittings-thread = Schroefdraad
+propose-fittings-tube = Slang
+propose-fittings-ends = Uiteinden
+propose-fittings-fitting = Koppeling
+fitting-offer = { $p0 } · { $p1 } · { $p2 } voor { $p3 } mm
+fitting-form-straight = recht
+fitting-form-elbow = haaks

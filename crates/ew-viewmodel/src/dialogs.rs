@@ -236,6 +236,8 @@ pub fn spec(dialog: &Dialog, model: &Whole) -> DialogSpec {
         },
         // A dialog of plc's: its own read.
         Dialog::Plc(d) => model.lens::<crate::shell::plc::State>().dialog_spec(d),
+        // A dialog of fluid's: its own read.
+        Dialog::Fluid(d) => model.lens::<crate::shell::fluid::State>().dialog_spec(d),
         // Recover, Open read-only (also Escape), Discard… apart; after a failed recovery Open read-only leads.
         Dialog::Recovery {
             name,
