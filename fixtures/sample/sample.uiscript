@@ -1133,10 +1133,10 @@
 {"action":"navigator.show","params":{"kind":"tubes"}}
 {"action":"fluid.propose_fittings","params":{}}
 {"action":"fluid.propose_fittings","params":{"apply":true}}
-{"action":"report_block.new","params":{"kind":"tube_list","folio":"926"}}
-{"action":"report_block.new","params":{"kind":"actuator_list","folio":"927"}}
-{"action":"report_block.new","params":{"kind":"air_consumption","folio":"928"}}
-{"action":"report_block.new","params":{"kind":"valve_terminal_config","folio":"929"}}
+{"action":"report_block.new","params":{"kind":"tube_list","folio":"930"}}
+{"action":"report_block.new","params":{"kind":"actuator_list","folio":"931"}}
+{"action":"report_block.new","params":{"kind":"air_consumption","folio":"932"}}
+{"action":"report_block.new","params":{"kind":"valve_terminal_config","folio":"933"}}
 {"action":"page.goto","params":{"folio":"902"}}
 {"action":"select.set","params":{"refs":[]}}
 {"action":"tool.select","params":{}}

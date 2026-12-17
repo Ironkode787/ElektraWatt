@@ -615,7 +615,7 @@ fn ips_structure_blocks() {
     );
     // Report blocks: the wizard's standard layout, nine page blocks, the legends Enclosure… and Surface… made as 902's,
     // 904's and 905's pages, the workshop lists 912 to 914, the order list 915, the hole table 925 and the fluid
-    // lists 926 to 929.
+    // lists 930 to 933.
     let t = s.navigator_table(NavKind::Blocks);
     assert_tree_contract(&t);
     let rows = table_rows(&t);
@@ -628,7 +628,7 @@ fn ips_structure_blocks() {
         paged,
         [
             "2", "3", "901", "902.1", "903", "904.1", "905.1", "906", "907", "908", "909", "910", "911",
-            "912", "913", "914", "915", "925", "926", "927", "928", "929"
+            "912", "913", "914", "915", "925", "930", "931", "932", "933"
         ]
     );
     assert!(rows.iter().all(|n| n.cells[4] != "0"), "no embedded block");

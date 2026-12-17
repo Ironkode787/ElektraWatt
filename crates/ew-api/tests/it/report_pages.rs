@@ -66,8 +66,9 @@ fn the_sample_page_order_includes_the_generated_pages_with_three_toc_pages() {
     ] {
         assert!(labels.contains(&f), "folio {f} is missing");
     }
-    // The hole table of 25 holes runs on to 925.1.
-    assert_eq!(labels.last(), Some(&"925.1"));
+    // The hole table of 25 holes runs on to 925.1; the fluid lists stand after it.
+    assert_eq!(at("925.1"), at("925") + 1);
+    assert!(at("925.1") < at("930"));
 
     // A list of more than one page continues on the pages right after it (the parts list 901 on 901.1, the wire list
     // 907 on 907.1), and a layout's legend follows its layout (902.1 after 902).
