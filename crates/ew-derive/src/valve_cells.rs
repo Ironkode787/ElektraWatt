@@ -356,6 +356,21 @@ pub fn part_cells(boxes: &[(Id<Representation>, Option<u32>)], n: usize) -> Vec<
         .collect()
 }
 
+/// The positions the cells `cells` (0-based, of [`terminal_cells`]) of a part are, in words: "positions 9–16", one
+/// cell "position 17" (doc 11 §3.2, *A terminal over several pages*, rules 3 and 7): what a part prints under its
+/// terminal's tag and part number, and what a step's lines name it by.
+pub fn part_positions(cells: &Range<usize>) -> ew_l10n::Text {
+    if cells.len() == 1 {
+        text!("words-parts-position", (cells.start + 1).to_string())
+    } else {
+        text!(
+            "words-parts-positions",
+            (cells.start + 1).to_string(),
+            cells.end.to_string()
+        )
+    }
+}
+
 /// One box of a valve terminal drawn as its positions and the cells it holds: a part where the terminal is drawn in
 /// parts (doc 11 §3.2, *A terminal over several pages*).
 #[derive(Clone, PartialEq, Eq, Debug)]

@@ -121,7 +121,7 @@ use ew_reports::{BlockRows, Cell, EmbeddedLayout, LinkTarget, Registry, Row, Row
 use ew_scene::embedded::{CoverTables, EmbeddedContent, EmbeddedTable, EmbeddedView, Lookup};
 use ew_scene::forms::{AssetRef, BoundValue, PageBindings};
 use ew_scene::page::{
-    BreakMarkView, BreakSide, BridgeView, CellView, ConnectionView, CpTarget, FrameView, ItemLink,
+    BreakMarkView, BreakSide, BridgeView, CellView, ConnectionView, CpTarget, CutMark, FrameView, ItemLink,
     JunctionView, PinText, PlugNoteView, RepView, SegmentTerminal, SlotValue, StripTagView, SymbolRef,
     ValveCellsView, ValveGlyph, ValveGlyphsView,
 };

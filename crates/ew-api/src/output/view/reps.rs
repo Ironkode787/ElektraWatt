@@ -7,17 +7,13 @@
 #[allow(clippy::wildcard_imports)]
 use super::*;
 
-/// A valve standing in a cell of a valve terminal's box drawn on `page` stands with its insertion point on the cell's
-/// top line, so a PLC address place of its symbol higher than one grid step under that point ran across the line (the
-/// valves with one solenoid). There each such place is drawn one step of the symbol's grid under it, the row of the
-/// two-solenoid valves' places, inside the cell; a place a person moved, a turned valve and a valve drawn anywhere else
-/// keep the symbol's place. Drawn only: the record is not changed.
-fn addresses_in_cell(
-    q: &Q,
-    page: Id<Page>,
-    rep: Arc<Representation>,
-    def: &SymbolDef,
-) -> Arc<Representation> {
+/// A valve standing in a cell of a valve terminal's box drawn on `page` (a part of it there holding the valve's cell)
+/// stands with its insertion point on the cell's top line, so a PLC address place of its symbol higher than one grid
+/// step under that point ran across the line (the valves with one solenoid). There each such place is drawn one step of
+/// the symbol's grid under it, the row of the two-solenoid valves' places, inside the cell (its tag prints under the
+/// box, `ew_scene::page::seated_tag_at`). A place a person moved, a turned valve and a valve drawn anywhere else keep
+/// the symbol's place. Drawn only: the record is not changed.
+fn texts_in_cell(q: &Q, page: Id<Page>, rep: Arc<Representation>, def: &SymbolDef) -> Arc<Representation> {
     let Some(step) = def.grid.at(1).zip(def.grid.at(0)).map(|(a, b)| a - b) else {
         return rep;
     };
@@ -26,21 +22,30 @@ fn addresses_in_cell(
     let holders: Vec<Id<Device>> = device_of(&rep)
         .map(|d| ew_derive::parent_chain(q, d).into_iter().skip(1).collect())
         .unwrap_or_default();
-    let in_cell = rep.orient == ew_units::Orient2::R0
-        && !holders.is_empty()
-        && q.idx().reps_by_page(page).any(|r| {
-            q.reps().get(r).is_some_and(|b| {
-                b.box_.as_ref().is_some_and(|x| x.slots.is_some())
-                    && device_of(b).is_some_and(|d| holders.contains(&d))
-            })
-        });
+    let valve = device_of(&rep);
+    // A part on this page holds the valve's cell (every box of a terminal not drawn in parts holds every cell).
+    let holds_here = |d: Id<Device>| {
+        let cells = ew_derive::terminal_cells(q, d);
+        let Some(i) = cells.iter().position(
+            |c| matches!(c.slot, ew_derive::ValveSlot::Valve { device, .. } if Some(device) == valve),
+        ) else {
+            return false;
+        };
+        ew_derive::terminal_parts(q, d)
+            .iter()
+            .any(|p| p.page == page && p.cells.contains(&i))
+    };
+    let in_cell = rep.orient == ew_units::Orient2::R0 && holders.iter().any(|d| holds_here(*d));
     if !in_cell {
         return rep;
     }
     let mut out = (*rep).clone();
     for (i, slot) in def.text_slots.iter().enumerate() {
         let Ok(index) = u16::try_from(i) else { break };
-        if slot.kind == SlotKind::PlcAddress && slot.pos.y < step && out.text_slots.get(&index).is_none() {
+        if out.text_slots.get(&index).is_some() {
+            continue;
+        }
+        if slot.kind == SlotKind::PlcAddress && slot.pos.y < step {
             out.text_slots.insert(ew_schema::SlotOverride {
                 slot: index,
                 pos: Some(ew_units::Pt2::new(slot.pos.x, step)),
@@ -77,7 +82,7 @@ impl Query for PageRepsOf {
                 None => (None, stored),
             };
             let rep = match &symbol {
-                Some(def) => addresses_in_cell(q, *key, rep, def),
+                Some(def) => texts_in_cell(q, *key, rep, def),
                 None => rep,
             };
             let terminal = symbol.as_ref().is_some_and(|s| ew_derive::terminal_symbol(q, s));
@@ -420,9 +425,18 @@ fn slot_values(q: &Q, page: Id<Page>, rep: &Representation, def: &SymbolDef) -> 
             SlotKind::PartNumber if bus => device
                 .and_then(|d| main_part(q, d))
                 .map(|p| bus_part_words(q, &p.item)),
-            SlotKind::PartNumber => device
-                .and_then(|d| main_part(q, d))
-                .map(|p| p.item.part_number.as_str().to_owned()),
+            // A part of a valve terminal drawn over several pages prints its positions under its part number, in the
+            // language the pages print (doc 11 §3.2, *A terminal over several pages*, rule 3).
+            SlotKind::PartNumber => device.and_then(|d| main_part(q, d)).map(|p| {
+                let number = p.item.part_number.as_str();
+                match part_held(q, rep) {
+                    Some(held) => {
+                        let words = ew_derive::text::in_languages(&ew_derive::part_positions(&held));
+                        format!("{number}\n{}", ew_derive::printed_text(q, &words))
+                    }
+                    None => number.to_owned(),
+                }
+            }),
             SlotKind::OrderCode => device.map(|d| order_code_text(q, d)),
             SlotKind::TypeDesignation => device
                 .and_then(|d| main_part(q, d))
@@ -486,6 +500,18 @@ fn slot_values(q: &Q, page: Id<Page>, rep: &Representation, def: &SymbolDef) -> 
         }
     }
     out
+}
+
+/// The cells box `rep` holds where it is a part of a valve terminal drawn in parts (`ew_derive::terminal_parts`); `None`
+/// for any other representation and a terminal not drawn in parts.
+fn part_held(q: &Q, rep: &Representation) -> Option<std::ops::Range<usize>> {
+    rep.box_.as_ref()?.slots.as_ref()?.first_position?;
+    let terminal = q.functions().get(*rep.functions.first()?)?.device?;
+    ew_derive::terminal_parts(q, terminal)
+        .into_iter()
+        .find(|p| p.rep == rep.id)
+        .map(|p| p.cells)
+        .filter(|cells| !cells.is_empty())
 }
 
 /// Each line of `text`, printed in `slot`'s style, cut with "…" to `room` where it is wider (doc 10 §2.7).

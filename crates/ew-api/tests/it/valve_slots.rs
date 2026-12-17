@@ -999,6 +999,7 @@ fn a_project_made_before_draws_its_valves_in_the_terminal() {
         ew_scene::page::CellView::Valve {
             elsewhere: Some(_),
             drawn_at: Some((place, rep)),
+            ..
         } => {
             assert!(place.starts_with("202"), "{place}");
             assert_eq!(q.reps().get(*rep).map(|r| r.page.as_uuid()), Some(page202));

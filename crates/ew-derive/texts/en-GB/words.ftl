@@ -43,6 +43,9 @@ sensor-position-label-intermediate = Intermediate { $p0 }
 sensor-position-label-other = Position
 # A mounted sensor's automatic function text: the actuator's text, else its tag, and the position ("Clamp 1 retracted").
 sensor-function-text = { $p0 } { $p1 }
+# The positions a part of a valve terminal drawn over several pages holds, under its tag and part number and in a step's lines.
+words-parts-positions = positions { $p0 }–{ $p1 }
+words-parts-position = position { $p0 }
 # A sensor's input as the actuator list prints it.
 sensor-input-wired = { $p0 } ({ $p1 })
 sensor-input-plugged = { $p0 } (plugged into { $p1 })

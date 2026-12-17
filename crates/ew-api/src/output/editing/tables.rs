@@ -331,16 +331,20 @@ pub struct SlotCell {
     pub blank: bool,
 }
 
-/// The cells and the supply end of valve terminal `terminal`'s box drawn as its positions in `frame`
-/// ([`TableBox::cells`]; `ew_derive::box_frame`: each cell as wide as its valve needs).
+/// The cells and the supply end of valve terminal `terminal`'s box drawn as its positions in `frame`, holding the cells
+/// `held` of the terminal ([`TableBox::cells`]; `ew_derive::box_part_frame`: each cell as wide as its valve needs, a
+/// part's cells alone, the supply end on the part that begins at 1 only).
 fn table_cells(
     q: &ew_derive::Q,
     terminal: Id<Device>,
     frame: &ew_derive::SlotFrame,
+    held: std::ops::Range<usize>,
 ) -> (Vec<SlotCell>, Option<[i64; 4]>) {
     let (top, _, bottom) = frame.rows();
     let cells = ew_derive::terminal_cells(q, terminal)
-        .into_iter()
+        .get(held)
+        .unwrap_or_default()
+        .iter()
         .enumerate()
         .map(|(i, c)| {
             let (l, r) = frame.cell_x(i);
@@ -359,7 +363,8 @@ fn table_cells(
         })
         .collect();
     let origin = frame.origin();
-    (cells, Some([origin.x.0, top.0, frame.end_x().0, bottom.0]))
+    let supply_end = (!frame.cuts().0).then_some([origin.x.0, top.0, frame.end_x().0, bottom.0]);
+    (cells, supply_end)
 }
 
 /// The derived potential of a [`TableCp`]: its name, and whether that name is only the fallback.
@@ -659,11 +664,11 @@ impl Session {
                 }
             });
             let black_box = black_box.map(|mut b| {
-                if let (Some(frame), Some(terminal)) = (
-                    ew_derive::box_frame(&q, &rep),
+                if let (Some((frame, held)), Some(terminal)) = (
+                    ew_derive::box_part_frame(&q, &rep),
                     first.as_ref().and_then(|f| f.device),
                 ) {
-                    (b.cells, b.supply_end) = table_cells(&q, terminal, &frame);
+                    (b.cells, b.supply_end) = table_cells(&q, terminal, &frame, held);
                 }
                 b
             });

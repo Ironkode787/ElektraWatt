@@ -94,19 +94,6 @@ fn part_range(first: u32, next: Option<u32>, n: usize) -> Range<usize> {
     at(first)..next.map_or(n, at)
 }
 
-/// The positions of a part in words, counted from 1: "positions 9–16", "position 17".
-pub(crate) fn positions_words(cells: &Range<usize>) -> Text {
-    if cells.len() == 1 {
-        text!("words-parts-position", (cells.start + 1).to_string())
-    } else {
-        text!(
-            "words-parts-positions",
-            (cells.start + 1).to_string(),
-            cells.end.to_string()
-        )
-    }
-}
-
 /// Whether page `page` is a fluid page.
 fn is_fluid_page(tx: &TxBuilder<'_>, page: Id<Page>) -> bool {
     tx.get::<Page>(page).is_some_and(|p| p.kind == PageType::Fluid)
@@ -267,7 +254,7 @@ impl Command for DrawParts {
             tx.insert(next)?;
         }
         for (k, range) in ranges.iter().enumerate() {
-            let (what, page) = (positions_words(range), folio(tx, pages[k]));
+            let (what, page) = (ew_derive::part_positions(range), folio(tx, pages[k]));
             part_notices.push(if made[k] {
                 text!("notice-parts-part-new", what, page)
             } else {
@@ -358,7 +345,7 @@ impl Command for DrawParts {
             } else {
                 text!(
                     "refusal-parts-no-room",
-                    positions_words(&held),
+                    ew_derive::part_positions(&held),
                     name,
                     at,
                     fit.to_string()

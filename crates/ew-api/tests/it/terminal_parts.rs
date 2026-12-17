@@ -580,3 +580,75 @@ fn parts_out_of_order_or_on_one_page_are_found_in_words() {
         [format!("{name} has two parts on {page}: each part stands on a fluid page of its own")]
     );
 }
+
+/// Rules 3 and 4: on 202, the second of four parts, the box draws positions 9–16 alone, numbered as before, without the
+/// supply end and cut at both edges; its marks name the place of the other parts' nearest cells, "201-… →" at its left
+/// edge and "→ 203-…" at its right, each a link to what stands there on that page.
+#[test]
+fn a_middle_part_draws_its_cells_cut_and_marked() {
+    let mut s = project(2308);
+    let t = place_vt32(&mut s, 32);
+    let p201 = fluid_page(&s);
+    draw_parts(&mut s, t, &[(1, Some(p201)), (9, None), (17, None), (25, None)]).expect("drawn in parts");
+    let (p202, p203) = (page_of(&s, "202"), page_of(&s, "203"));
+    let q = s.query();
+    let views = ew_api::output::page_valve_cells(&q, Id::from_uuid(p202));
+    assert_eq!(views.len(), 1);
+    let v = &views[0];
+    assert_eq!(
+        v.cells.iter().map(|(n, _)| *n).collect::<Vec<u32>>(),
+        (9..=16).collect::<Vec<u32>>()
+    );
+    assert_eq!(v.frame.cuts(), (true, true));
+    assert!(!v.supply, "the supply end stands on the first part alone");
+    let marks: Vec<(bool, &str)> = v.marks.iter().map(|m| (m.right, m.text.as_str())).collect();
+    assert_eq!(marks.len(), 2, "{marks:?}");
+    assert!(!marks[0].0 && marks[0].1.starts_with("201-") && marks[0].1.ends_with(" →"), "{marks:?}");
+    assert!(marks[1].0 && marks[1].1.starts_with("→ 203-"), "{marks:?}");
+    let page_of_rep = |r: Id<ew_schema::Representation>| q.reps().get(r).map(|r| r.page.as_uuid());
+    assert_eq!(page_of_rep(v.marks[0].target), Some(p201));
+    assert_eq!(page_of_rep(v.marks[1].target), Some(p203));
+    let first = ew_api::output::page_valve_cells(&q, Id::from_uuid(p201));
+    assert_eq!(first[0].frame.cuts(), (false, true));
+    assert_eq!(first[0].marks.iter().map(|m| m.right).collect::<Vec<_>>(), [true]);
+}
+
+/// The fault of the sample's page 201: a valve's tag, driven off its slot by the tubes leaving it upwards, took a place
+/// on the galleries and the cell numbers, as the layout reads the box round them as a frame alone. A valve standing in
+/// its cell prints its tag under the box, centred under its cell, and the page holds no text on a text.
+#[test]
+fn a_valve_in_its_cell_prints_its_tag_under_the_box() {
+    let s = crate::common::sample();
+    let page = page_of(&s, "201");
+    let q = s.query();
+    let views = ew_api::output::page_valve_cells(&q, Id::from_uuid(page));
+    let seated: Vec<Uuid> = views
+        .iter()
+        .flat_map(|v| v.cells.iter())
+        .filter_map(|(_, c)| match c {
+            ew_scene::page::CellView::Valve { seated: Some(rep), .. } => Some(rep.as_uuid()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(seated.len(), 4, "the four valves stand in their cells");
+    drop(q);
+    // Each tag prints under the box's bottom edge, centred under its cell, where the window's tag anchor is too.
+    let tables = s.page_tables("201").expect("201");
+    let bottom = tables
+        .reps
+        .iter()
+        .filter_map(|r| r.black_box.as_ref().filter(|b| !b.cells.is_empty()))
+        .flat_map(|b| b.cells.iter().map(|c| c.rect[3]))
+        .max()
+        .expect("the box");
+    for rep in &seated {
+        let at = tables.reps.iter().find(|r| r.id == *rep).and_then(|r| r.tag_at).expect("its tag");
+        assert!(at.1 > bottom, "{rep}: {at:?} under {bottom}");
+    }
+    let check = s.check(&ew_api::checks::PRE_DELIVERY, ew_api::checks::CheckMode::Release);
+    let on_texts: Vec<String> = (check.findings.iter())
+        .filter(|f| f.page == Some(Id::from_uuid(page)) && (f.rule == "EW-CORE-075" || f.rule == "EW-CORE-076"))
+        .map(|f| ew_checks::render(f, "en-GB"))
+        .collect();
+    assert_eq!(on_texts, Vec::<String>::new());
+}

@@ -255,7 +255,11 @@ impl Builder<'_> {
     /// galleries; a thin line between two cells above it, the line that closes the supply end (dashed while no supply
     /// stands there), and per cell: nothing more for a valve whose symbol stands in it, its tag for one drawn on no page or
     /// on another page, with the place it is drawn at under it as a jump to it, a plate with both diagonals for a
-    /// blanking plate, a dashed outline for an empty position. The box's outline is the black box's own.
+    /// blanking plate, a dashed outline for an empty position. The box's outline is the black box's own. A part of a
+    /// terminal drawn over several pages (*A terminal over several pages*, rule 3) draws its cells alone, the supply end
+    /// on the first part only; at a cut edge no line closes the sub-base, its galleries run to the edge. Under the box
+    /// stand the marks of its cut edges ([`cell_texts`]); the labels layer prints its valves' tags there
+    /// ([`seated_tag_at`]).
     fn valve_cells(&mut self, view: &PageView) {
         let stroke = wire_stroke(view.grid);
         let thin = Stroke {
@@ -272,15 +276,33 @@ impl Builder<'_> {
             let (top, band, bottom) = f.rows();
             let end = f.end_x();
             let right = f.cell_x(n - 1).1;
+            let (left_cut, right_cut) = f.cuts();
 
-            self.push(
-                Item::path(
-                    Path::rect(Rect::from_points(Pt2::new(end, band), Pt2::new(right, bottom))),
-                    Some(stroke.clone()),
-                    None,
-                )
-                .with_entity(e),
-            );
+            if left_cut || right_cut {
+                // The sub-base's top and bottom lines, its sides only where the part is not cut.
+                let mut lines = vec![
+                    [Pt2::new(end, band), Pt2::new(right, band)],
+                    [Pt2::new(end, bottom), Pt2::new(right, bottom)],
+                ];
+                if !left_cut {
+                    lines.push([Pt2::new(end, band), Pt2::new(end, bottom)]);
+                }
+                if !right_cut {
+                    lines.push([Pt2::new(right, band), Pt2::new(right, bottom)]);
+                }
+                for line in lines {
+                    self.push(Item::path(Path::polyline(&line), Some(stroke.clone()), None).with_entity(e));
+                }
+            } else {
+                self.push(
+                    Item::path(
+                        Path::rect(Rect::from_points(Pt2::new(end, band), Pt2::new(right, bottom))),
+                        Some(stroke.clone()),
+                        None,
+                    )
+                    .with_entity(e),
+                );
+            }
             for k in 0..ew_derive::GALLERY_PORTS.len() {
                 let y = f.gallery_y(k);
                 self.push(
@@ -316,14 +338,16 @@ impl Builder<'_> {
             } else {
                 stroke.clone().dashed(DashPattern::Dash42)
             };
-            self.push(
-                Item::path(
-                    Path::polyline(&[Pt2::new(end, top), Pt2::new(end, bottom)]),
-                    Some(end_stroke),
-                    None,
-                )
-                .with_entity(e),
-            );
+            if !left_cut {
+                self.push(
+                    Item::path(
+                        Path::polyline(&[Pt2::new(end, top), Pt2::new(end, bottom)]),
+                        Some(end_stroke),
+                        None,
+                    )
+                    .with_entity(e),
+                );
+            }
             // A quarter of a grid step: the margin of a plate or an empty outline inside its cell.
             let margin = Nm((band.0 - top.0) / 16);
             // The numbers stand under the last gallery.
@@ -361,6 +385,7 @@ impl Builder<'_> {
                     CellView::Valve {
                         elsewhere: Some(tag),
                         drawn_at,
+                        ..
                     } => {
                         let mid = inner.min().y.0 + (inner.max().y.0 - inner.min().y.0) / 2;
                         self.text(&TextSpec {
@@ -406,6 +431,18 @@ impl Builder<'_> {
                         self.push(Item::path(Path::rect(inner), Some(dashed), None).with_entity(e));
                     }
                 }
+            }
+            for t in cell_texts(v) {
+                self.text(&TextSpec {
+                    text: t.text,
+                    at: t.at,
+                    angle: Angle2(0),
+                    align: &t.align,
+                    style_key: VALVE_GLYPH_STYLE,
+                    entity: t.entity,
+                    link: t.link,
+                    items: &[],
+                });
             }
         }
     }

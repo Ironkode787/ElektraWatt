@@ -399,6 +399,9 @@ pub enum CellView {
         /// Where such a valve is drawn: the place its symbol stands at on another page (`3-B2`) and that
         /// symbol, which the place links to; `None` for a valve drawn nowhere.
         drawn_at: Option<(String, Id<Representation>)>,
+        /// The symbol of the valve standing in the cell, whose tag slot prints under the box, centred under the cell
+        /// ([`seated_tag_at`]), unless a person placed it.
+        seated: Option<Id<Representation>>,
     },
     /// A blanking plate, drawn as one: a plate with both diagonals.
     Blank,
@@ -437,6 +440,20 @@ pub struct ValveCellsView {
     /// The valves' ports that end on the sub-base: each port's x on the page and the gallery it joins (its
     /// index in `ew_derive::GALLERY_PORTS`).
     pub taps: Vec<(Nm, usize)>,
+    /// The marks at its cut edges, where the terminal is drawn in parts.
+    pub marks: Vec<CutMark>,
+}
+
+/// The mark at a cut edge of a part of a valve terminal drawn over several pages (doc 11 §3.2, *A terminal over several
+/// pages*, rule 4): the place of the other part's nearest cell, under the box's bottom edge ([`cell_texts`]).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct CutMark {
+    /// Whether it stands at the right edge ("→ 202-D2", ending at it), else at the left ("201-D15 →", starting at it).
+    pub right: bool,
+    /// The text.
+    pub text: String,
+    /// What it links to: the symbol of the valve standing in that cell, else that part's box.
+    pub target: Id<Representation>,
 }
 
 /// The side of a representation a break mark closes (see [`BreakMarkView`]).
@@ -464,8 +481,8 @@ pub const BREAK_GAP: Nm = Nm(1_000_000);
 /// The room a block's level tie leaves to each symbol's body: 0.5 mm.
 pub const LEVEL_TIE_GAP: Nm = Nm(500_000);
 
-/// The amplitude of a break mark's zig-zag: 1.5 mm.
-pub const BREAK_ZIGZAG: Nm = Nm(1_500_000);
+/// The amplitude of a break mark's zig-zag: 1.5 mm, which a cut edge of a valve terminal's part takes too.
+pub use ew_derive::BREAK_ZIGZAG;
 
 /// Which layer set a page has (ADR-0015 amendment 2).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]

@@ -137,10 +137,11 @@ pub fn page_valve_glyphs(q: &Q, page: Id<Page>) -> Vec<ValveGlyphsView> {
 }
 
 /// The cells of the valve terminals drawn as their positions on a drawn page (doc 11 §3.2): for each box
-/// representation with `slots`, in representation-ID order, its frame and per cell (`terminal_cells`) its number and
-/// what it holds (a valve not drawn on this page with its tag and where it is drawn), whether its supply stands on the
-/// page, and the valves' ports that end on its sub-base with the gallery each joins. A plain
-/// function of the tracked reads of `q`, like `page_valve_glyphs`.
+/// representation with `slots`, in representation-ID order, its frame and per cell it holds (`terminal_cells`, a
+/// part's alone: *A terminal over several pages*, rule 5) its number and what it holds (a valve not drawn on this page
+/// with its tag and where it is drawn, a valve standing in it with its tag), whether its supply stands on the page, the
+/// valves' ports that end on its sub-base with the gallery each joins, and the marks at a part's cut edges (rule 4). A
+/// plain function of the tracked reads of `q`, like `page_valve_glyphs`.
 pub fn page_valve_cells(q: &Q, page: Id<Page>) -> Vec<ValveCellsView> {
     let reps = q.reps();
     let functions = q.functions();
@@ -169,13 +170,16 @@ pub fn page_valve_cells(q: &Q, page: Id<Page>) -> Vec<ValveCellsView> {
         };
         // The page is read only where a box is drawn as its positions: a page record's change (a renumber) leaves the
         // symbol layers of the other pages alone. Each cell is as wide as its valve needs.
-        let Some(frame) = ew_derive::box_frame(q, rep) else {
+        let Some((frame, held)) = ew_derive::box_part_frame(q, rep) else {
             continue;
         };
         let (_, band, _) = frame.rows();
         let mut taps: Vec<(Nm, usize)> = Vec::new();
-        let cells = ew_derive::terminal_cells(q, terminal)
-            .into_iter()
+        let all = ew_derive::terminal_cells(q, terminal);
+        let cells = all
+            .get(held.clone())
+            .unwrap_or_default()
+            .iter()
             .map(|c| {
                 let view = match c.slot {
                     ew_derive::ValveSlot::Valve { device, .. } if drawn_here(device) => {
@@ -195,11 +199,13 @@ pub fn page_valve_cells(q: &Q, page: Id<Page>) -> Vec<ValveCellsView> {
                         CellView::Valve {
                             elsewhere: None,
                             drawn_at: None,
+                            seated: seated_symbol(q, page, device),
                         }
                     }
                     ew_derive::ValveSlot::Valve { device, .. } => CellView::Valve {
                         elsewhere: Some(crate::output::properties::device_tag_text(q, device)),
                         drawn_at: drawn_elsewhere(q, device),
+                        seated: None,
                     },
                     ew_derive::ValveSlot::Blank { .. } => CellView::Blank,
                     ew_derive::ValveSlot::Empty => CellView::Empty,
@@ -212,28 +218,88 @@ pub fn page_valve_cells(q: &Q, page: Id<Page>) -> Vec<ValveCellsView> {
                 .reps_of_function(f)
                 .any(|r| reps.get(r).is_some_and(|r| r.page == page))
         });
+        let mut marks = Vec::new();
+        if let Some(before) = held.start.checked_sub(1) {
+            marks.extend(cut_mark(q, terminal, before, false));
+        }
+        if held.end < all.len() && !held.is_empty() {
+            marks.extend(cut_mark(q, terminal, held.end, true));
+        }
         out.push(ValveCellsView {
             rep: rid,
             frame,
             cells,
             supply,
             taps,
+            marks,
         });
     }
     out
 }
 
+/// The symbol of a valve standing in its cell on page `page` (the first of its functions' symbols there without a box),
+/// whose tag slot prints under the box (`ew_scene::page::seated_tag_at`). `None` where a person placed the tag slot: it
+/// stands where it was put.
+fn seated_symbol(q: &Q, page: Id<Page>, device: Id<Device>) -> Option<Id<Representation>> {
+    let reps = q.reps();
+    let rep = ew_derive::valve_functions(q, device)
+        .into_iter()
+        .flat_map(|f| q.idx().reps_of_function(f).collect::<Vec<_>>())
+        .filter(|r| reps.get(*r).is_some_and(|r| r.page == page && r.box_.is_none()))
+        .min()?;
+    let r = reps.get(rep)?;
+    let symbol = q.symbols().get(r.symbol)?;
+    let slot = symbol
+        .item
+        .text_slots
+        .iter()
+        .position(|s| s.kind == SlotKind::Tag)?;
+    if r.text_slots.get(&u16::try_from(slot).ok()?).is_some() {
+        return None;
+    }
+    Some(rep)
+}
+
+/// The mark at a cut edge of a part (*A terminal over several pages*, rule 4): the place of cell `cell` of terminal
+/// `terminal`, the other part's nearest, as a cross-reference names a place (the page and the frame cell its valve
+/// point stands in, `→ 202-D2` at a right edge, `201-D15 →` at a left one), linked to the symbol of the valve standing
+/// in it, else to that part's box. `None` where no part holds the cell.
+fn cut_mark(q: &Q, terminal: Id<Device>, cell: usize, right: bool) -> Option<CutMark> {
+    let part = ew_derive::cell_part(q, terminal, cell)?;
+    let rep = q.reps().get(part.rep)?;
+    let (frame, held) = ew_derive::box_part_frame(q, rep)?;
+    let at = frame.valve_at(cell.checked_sub(held.start)?, None);
+    let place = place_at(q, part.page, at)?;
+    let target = match ew_derive::terminal_cells(q, terminal).get(cell).map(|c| &c.slot) {
+        Some(ew_derive::ValveSlot::Valve { device, .. }) => seated_symbol(q, part.page, *device),
+        _ => None,
+    };
+    Some(CutMark {
+        right,
+        text: if right {
+            format!("→ {place}")
+        } else {
+            format!("{place} →")
+        },
+        target: target.unwrap_or(part.rep),
+    })
+}
+
+/// A place on page `page` as a cross-reference names it: `<folio>-<cell>`, the folio alone off the frame grid.
+fn place_at(q: &Q, page: Id<Page>, at: ew_units::Pt2) -> Option<String> {
+    let folio = crate::output::properties::folio_of(q, page)?;
+    Some(match q.get::<ew_derive::CellOf>((page, at)).as_ref() {
+        Some(cell) => format!("{folio}-{cell}"),
+        None => folio,
+    })
+}
+
 /// Where a valve of a cell that is not drawn on the cell's page is drawn: the place of its main symbol
-/// (`<folio>-<cell>`, the folio alone off the frame grid) and that symbol; `None` for a valve drawn nowhere.
+/// ([`place_at`]) and that symbol; `None` for a valve drawn nowhere.
 fn drawn_elsewhere(q: &Q, device: Id<Device>) -> Option<(String, Id<Representation>)> {
     let rep = (*q.get::<ew_derive::MainRep>(device))?;
     let r = q.reps().get(rep)?;
-    let folio = crate::output::properties::folio_of(q, r.page)?;
-    let place = match q.get::<ew_derive::CellOf>((r.page, r.pos)).as_ref() {
-        Some(cell) => format!("{folio}-{cell}"),
-        None => folio,
-    };
-    Some((place, rep))
+    Some((place_at(q, r.page, r.pos)?, rep))
 }
 
 /// The texts beside the pins of the multipin valve terminals' plugs on a drawn page: for each box

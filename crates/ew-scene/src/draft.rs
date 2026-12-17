@@ -523,6 +523,20 @@ impl Builder<'_> {
                     .push(ticks.outward(Rect::from_points(first, last)).grown(1));
             }
         }
+        // A valve terminal's galleries and cell numbers (doc 11 §3.2) are drawn by the cells, no record: the box round
+        // them is frame only, so a valve's tag driven off its slot by the tubes took a place on the galleries. A text
+        // keeps clear of them, from the first gallery's line down, as of the frame's bands; the router does not read it.
+        for v in &view.valve_cells {
+            let Some(last) = v.cells.len().checked_sub(1) else {
+                continue;
+            };
+            let (_, _, bottom) = v.frame.rows();
+            let right = v.frame.cell_x(last).1;
+            page.keep_out.push(ticks.outward(Rect::from_points(
+                Pt2::new(v.frame.end_x(), v.frame.gallery_y(0)),
+                Pt2::new(right, bottom),
+            )));
+        }
         let owners = cp_owners(view);
         let frames: Vec<ew_ids::Uuid> = view.valve_cells.iter().map(|v| v.rep.as_uuid()).collect();
         let mut origins: BTreeMap<ew_ids::Uuid, ew_drafting::Pt> = BTreeMap::new();
@@ -691,6 +705,25 @@ impl Builder<'_> {
                     ctx.page.fixed_texts.push(FixedText {
                         owner: n.rep.as_uuid(),
                         rect: r,
+                    });
+                }
+            }
+        }
+        // The marks under a valve terminal's part print with its cells: fixed texts.
+        for v in &view.valve_cells {
+            for c in crate::page::cell_texts(v) {
+                let t = Text::plain(
+                    c.text,
+                    c.at,
+                    Angle2(0),
+                    c.align,
+                    crate::page::VALVE_GLYPH_STYLE,
+                    c.entity,
+                );
+                if let Some(b) = self.box_of(&t) {
+                    ctx.page.fixed_texts.push(FixedText {
+                        owner: c.entity.0,
+                        rect: ticks.outward(b),
                     });
                 }
             }
@@ -885,6 +918,18 @@ impl Builder<'_> {
                     conflict,
                 };
                 if moved || turned || bus {
+                    self.fixed(ctx, text, Some(record));
+                    continue;
+                }
+                // A valve standing in its cell prints its tag under the box (doc 11 §3.2): a fixed text.
+                if let (SlotKind::Tag, Some(at)) =
+                    (&slot.kind, crate::page::seated_tag_at(&view.valve_cells, rep.id))
+                {
+                    let text = Text {
+                        at,
+                        align: Align::BottomCentre,
+                        ..text
+                    };
                     self.fixed(ctx, text, Some(record));
                     continue;
                 }

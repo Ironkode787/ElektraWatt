@@ -242,3 +242,66 @@ pub(crate) fn plug_note_place(n: &PlugNoteView) -> (Pt2, Angle2, Align) {
         ),
     }
 }
+
+/// A grid step of a valve terminal's box: its sub-base is four steps high.
+fn cell_step(f: &ew_derive::SlotFrame) -> Nm {
+    let (top, band, _) = f.rows();
+    Nm((band.0 - top.0) / 4)
+}
+
+/// Where the tag of valve symbol `rep` standing in a cell of one of `cells` prints (doc 11 §3.2): centred under its cell,
+/// its foot two grid steps below the box's bottom edge (aligned bottom centre, as a tag stands on its anchor). Beside the tubes that leave the valve upwards its
+/// symbol's tag slot found no place clear of the output above it, and the layout, which reads the box as a frame,
+/// put it on the galleries. `None` for a symbol standing in no cell (or whose tag a person placed).
+pub(crate) fn seated_tag_at(cells: &[ValveCellsView], rep: Id<Representation>) -> Option<Pt2> {
+    cells.iter().find_map(|v| {
+        let i = v
+            .cells
+            .iter()
+            .position(|(_, c)| matches!(c, CellView::Valve { seated: Some(r), .. } if *r == rep))?;
+        let (l, r) = v.frame.cell_x(i);
+        let (_, _, bottom) = v.frame.rows();
+        Some(Pt2::new(
+            Nm(l.0 + (r.0 - l.0) / 2),
+            bottom + Nm(cell_step(&v.frame).0 * 2),
+        ))
+    })
+}
+
+/// One mark a valve terminal's part prints under its bottom edge ([`cell_texts`]).
+pub(crate) struct CellText<'a> {
+    pub(crate) text: &'a str,
+    pub(crate) at: Pt2,
+    pub(crate) align: Align,
+    pub(crate) entity: EntityRef,
+    pub(crate) link: Option<Link>,
+}
+
+/// The marks at the cut edges of a valve terminal's part `v` (doc 11 §3.2, *A terminal over several pages*, rule 4),
+/// which the page draws with its cells and the layout keeps the other texts clear of: under the box, a text line below
+/// its valves' tags ([`seated_tag_at`]), ending at a right edge and starting at a left one, each a link to the other
+/// part.
+pub(crate) fn cell_texts(v: &ValveCellsView) -> Vec<CellText<'_>> {
+    let f = &v.frame;
+    let (_, _, bottom) = f.rows();
+    let step = cell_step(f);
+    let mut out = Vec::new();
+    let Some(last) = v.cells.len().checked_sub(1) else {
+        return out;
+    };
+    for m in &v.marks {
+        let (x, align) = if m.right {
+            (f.cell_x(last).1, Align::TopRight)
+        } else {
+            (f.end_x(), Align::TopLeft)
+        };
+        out.push(CellText {
+            text: &m.text,
+            at: Pt2::new(x, bottom + Nm(step.0 * 5 / 2)),
+            align,
+            entity: EntityRef(v.rep.as_uuid()),
+            link: Some(Link::Source(Destination::Representation(m.target.as_uuid()))),
+        });
+    }
+    out
+}
