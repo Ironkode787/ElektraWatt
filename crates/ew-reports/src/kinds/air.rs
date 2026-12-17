@@ -206,12 +206,12 @@ impl ReportKindDef for AirConsumption {
                 "consumer",
                 ml_cell(in_languages(&text!("air-all-supplies"))),
             );
-            put(
-                &set.columns,
-                &mut cells,
-                "air_min",
-                air_total(total, air.supplies.iter().any(|s| s.approx)),
-            );
+            let all = if air.supplies.iter().all(|s| s.counted == 0) {
+                dash()
+            } else {
+                air_total(total, air.supplies.iter().any(|s| s.approx))
+            };
+            put(&set.columns, &mut cells, "air_min", all);
             set.rows
                 .push(Row::data(RowId(vec![RowKey::Name(ALL.to_owned())]), cells));
         }
@@ -270,6 +270,22 @@ fn air_total(nl: i64, approx: bool) -> Cell {
     air(nl, 1, approx)
 }
 
+/// A figure of supply `s` in Nl/min, its total, its leakage or a unit's flow, after "≈" where marked: "—" while the
+/// supply counts no actuator and the figure is nothing (doc 11 §5.7 "The window").
+fn supply_air(s: &Supply, nl: i64, approx: bool) -> Cell {
+    if s.counted == 0 && nl == 0 {
+        dash()
+    } else {
+        air_total(nl, approx)
+    }
+}
+
+/// The total of supply `s` as every list prints it: the Air consumption's supply row and the medium overview's
+/// Consumption, "—" while it counts no actuator.
+pub fn supply_total(s: &Supply) -> Cell {
+    supply_air(s, s.total, s.approx)
+}
+
 /// A supply's group header in every language of the list texts (doc 11 §8.2): the medium `name`, its pressure `p`, its
 /// total and the ports it is defined at (`sources`, none where empty), "Compressed air · 6 bar · 40.1 Nl/min · from
 /// -201X1:1", each number as the list prints a quantity in that language.
@@ -279,7 +295,11 @@ fn supply_head(q: &Q, name: &ew_mltext::MlText, p: Dec3, s: &Supply, sources: &s
         let lang: ew_mltext::LangTag = tag.parse().ok()?;
         let comma = crate::render::writes_comma(q, Some(&lang));
         let total = crate::render::decimal(litres(s.total, 1), comma);
-        let total = if s.approx { format!("≈ {total}") } else { total };
+        let total = match (s.counted, s.approx) {
+            (0, _) => "—".to_owned(),
+            (_, true) => format!("≈ {total}"),
+            (_, false) => total,
+        };
         let name = ew_derive::text_in(name, Some(&lang)).to_owned();
         let pressure = crate::render::decimal(p, comma);
         let head = if sources.is_empty() {
@@ -314,7 +334,7 @@ fn supply_rows(q: &Q, set: &mut RowSet, air: &AirRowsV, s: &Supply) {
         ml_cell(supply_head(q, &m.name, m.p_nom, s, &sources)),
     );
     put(&columns, &mut cells, "pressure", number(m.p_nom));
-    put(&columns, &mut cells, "air_min", air_total(s.total, s.approx));
+    put(&columns, &mut cells, "air_min", supply_total(s));
     if !sources.is_empty() {
         put(
             &columns,
@@ -348,7 +368,12 @@ fn supply_rows(q: &Q, set: &mut RowSet, air: &AirRowsV, s: &Supply) {
             &text!("air-leakage", air.leakage.to_string()),
         )),
     );
-    put(&columns, &mut cells, "air_min", air_total(s.leakage, s.approx));
+    put(
+        &columns,
+        &mut cells,
+        "air_min",
+        supply_air(s, s.leakage, s.approx),
+    );
     set.rows.push(Row::data(
         RowId(vec![
             RowKey::Name(LEAKAGE.to_owned()),
@@ -371,8 +396,8 @@ fn supply_rows(q: &Q, set: &mut RowSet, air: &AirRowsV, s: &Supply) {
             "nominal_flow",
             u.qn.map_or_else(dash, number),
         );
-        put(&columns, &mut cells, "air_min", air_total(u.passes, u.approx));
-        if let Some(share) = u.share() {
+        put(&columns, &mut cells, "air_min", supply_air(s, u.passes, u.approx));
+        if let Some(share) = u.share().filter(|_| s.counted > 0 || u.passes > 0) {
             put(&columns, &mut cells, "note", share_cell(share));
         }
         let mut row = Row::data(

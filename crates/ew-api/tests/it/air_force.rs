@@ -240,6 +240,40 @@ fn the_air_consumption_lists_a_supply_its_cylinders_and_its_leakage_in_the_repor
     assert!(!s.air_notes().is_empty());
 }
 
+/// Doc 11 §5.7 "The window": while a supply counts no actuator (no cycles are typed), its total, its leakage and its
+/// unit's flow read "—", as the Medium table's Consumption does, and the unit gives no share; once a cylinder is counted
+/// they are figures.
+#[test]
+fn a_supply_that_counts_nothing_reads_a_dash_as_the_medium_table_does() {
+    let mut s = common::sample();
+    give_medium(&mut s);
+    let figures = |s: &Session| {
+        let air = s.navigator_table(NavKind::Air);
+        let leakage = air
+            .nodes
+            .iter()
+            .find(|n| n.table_row && n.badges.iter().any(|b| b == "leakage"))
+            .expect("the leakage row");
+        let media = s.navigator_table(NavKind::Media);
+        [
+            cell(&air, row(&air, "Compressed air"), "air_min"),
+            cell(&air, leakage, "air_min"),
+            cell(&air, row(&air, "-201X1"), "air_min"),
+            cell(&air, row(&air, "-201X1"), "note"),
+            cell(&media, row(&media, "Compressed air"), "consumption"),
+        ]
+    };
+    assert_eq!(figures(&s), ["—", "—", "—", "", "—"]);
+    let m1 = device(&s, "-201M1");
+    run(
+        &mut s,
+        "fields.set",
+        json!({"kind": "device", "targets": [m1.to_string()], "path": "duty.cycles", "value": "12"}),
+    );
+    // EW-GEN-CYL-1 at 6 bar: 1.482 Nl a cycle, 17.8 Nl/min at 12 cycles, 10 % leakage.
+    assert_eq!(figures(&s), ["19.6", "1.8", "19.6", "1 %", "19.6"]);
+}
+
 /// The EW-FL-020 findings of the online check the window's Problems show (the rule runs online only), in English.
 fn flow_findings(s: &Session) -> Vec<String> {
     s.check(&ew_api::checks::PRE_DELIVERY, ew_api::checks::CheckMode::Online)

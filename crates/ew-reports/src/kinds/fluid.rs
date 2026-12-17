@@ -389,12 +389,7 @@ impl ReportKindDef for MediumOverview {
             );
             // A supply's total (doc 11 §5.7 rule 9), "—" while nothing is counted; a medium of another discipline none.
             if let Some(s) = air.supply(r.medium) {
-                let total = if s.counted == 0 {
-                    Cell::ident("—")
-                } else {
-                    Cell::stale_if(Cell::Qty(ew_derive::litres(s.total, 1), QtyUnit::None), s.approx)
-                };
-                put(c, &mut cells, "consumption", total);
+                put(c, &mut cells, "consumption", super::air::supply_total(s));
             }
             let mut row = Row::data(RowId::entity(r.medium), cells);
             row.sources = vec![r.medium.cast()];

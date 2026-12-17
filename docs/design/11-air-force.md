@@ -156,8 +156,9 @@ demand at the stated cycle rates; times, peaks and pressure drops are left out, 
   Air/min; Enter or a double click opens Fluid settings…, a click selects it as any row) and its **unit rows** (tag,
   part, Nominal flow, the flow it passes in Air/min, its share in Note, the warning colour and triangle above
   100 %); after the last supply, when there are two or more, **All supplies** ("Alle voedingen") with the sum of their
-  totals; then **No medium**. A header click does not sort (the tooltip: "In the order of the report"); the filter
-  keeps a supply's row, its leakage row and its unit rows with any of its rows that match (the units pass the
+  totals; then **No medium**. While a supply counts no actuator, its total, its leakage and the flow of a unit that
+  passes nothing read "—", as its Consumption in the Medium table does. A header click does not sort (the tooltip:
+  "In the order of the report"); the filter keeps a supply's row, its leakage row and its unit rows with any of its rows that match (the units pass the
   supply's whole flow, so they stay beside the one actuator a filter finds), No medium's heading with its matching
   rows, and drops a supply none of whose rows match whole. Nothing is typed here. Under the grid stands the notes'
   first line, all of them in its tooltip.
