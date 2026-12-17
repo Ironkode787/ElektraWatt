@@ -611,7 +611,8 @@ impl Area<State> {
     }
 
     /// The estimates of Fluid settings…' table rows as the member `fluid.estimates` stores them; a row with an empty
-    /// From location is left out, an empty To location is the same location, a length that is none refused in words.
+    /// From location is left out, an empty To location is the same location, a length that is none and a pair held
+    /// already are refused in words.
     fn estimates_of(&mut self, rows: &[Value]) -> Result<Vec<Value>, Outcome> {
         let locations = self
             .project_session()
@@ -629,8 +630,10 @@ impl Area<State> {
         };
         let to_column = strings::text(key!("form-estimate-to"));
         let length_column = strings::text(key!("form-estimate-length"));
-        let mut out = Vec::new();
-        for row in rows {
+        let mut out: Vec<Value> = Vec::new();
+        // The table's row (from 1) of each estimate of `out`.
+        let mut row_of: Vec<usize> = Vec::new();
+        for (i, row) in rows.iter().enumerate() {
             let from = row.get("name").and_then(Value::as_str).unwrap_or_default().trim();
             if from.is_empty() {
                 continue;
@@ -660,7 +663,23 @@ impl Area<State> {
                 let why = strings::render(&FluidRefusal::EstimateLength.text());
                 return Err(self.form_failed(FLUID_SETTINGS.action, why));
             };
+            // A pair held already, in either order: said as the command says it, without the command's name.
+            let held = |e: &Value| (e["a"] == a && e["b"] == b) || (e["a"] == b && e["b"] == a);
+            if let Some(j) = out.iter().position(held) {
+                let code = |id: &str| {
+                    (locations.iter().find(|(n, _)| n.to_string() == id))
+                        .map_or_else(|| id.to_owned(), |(_, code)| code.clone())
+                };
+                let pair = FluidRefusal::Pair {
+                    a: code(&a),
+                    b: code(&b),
+                    row: row_of[j],
+                };
+                let why = strings::render(&pair.text());
+                return Err(self.form_failed(FLUID_SETTINGS.action, why));
+            }
             out.push(json!({ "a": a, "b": b, "length": length }));
+            row_of.push(i + 1);
         }
         Ok(out)
     }

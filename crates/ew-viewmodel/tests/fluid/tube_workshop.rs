@@ -193,7 +193,10 @@ fn fluid_settings_number_the_tubes_and_keep_estimates() {
         "fluid.settings",
         json!({"estimates": [row("FLD", "3000"), row("FLD", "2000")]}),
     );
-    assert!(twice.contains("have an estimate already"), "{twice}");
+    assert_eq!(
+        twice,
+        "+CAB and +FLD have an estimate already, in row 1: change that one."
+    );
 }
 
 /// Doc 11 §7: a tube's Tube length that is not typed shows its estimate, with the chip "estimate" naming its two
