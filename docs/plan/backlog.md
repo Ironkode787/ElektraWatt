@@ -124,9 +124,6 @@ answers is deleted with a line in its report.
 
 - FT-2603 `ew-derive` (after WP-S1.36): A tube that ends at an interruption point has no estimated length: the estimate takes the locations of the tube's two ends on its own page and does not follow the line to the page it continues on. Until then such a tube wants a typed length (EW-FL-016 names it).
 - FT-2604 `ew-commands`: N-FL-5 counts only the assigned tube numbers of a page as taken, so it can hand out the number of a tube whose tag is frozen. Older than the tube workshop; it shows once numbers are frozen at a release and tubes are added after.
-- FT-1769 `ew-api, ew-viewmodel` (WP-S2.21): A valve terminal part that comes in several sizes is not asked for its size when it is placed: the number of positions is the part's (designed: doc 11 §3.2, The count of positions).
-- FT-1773 `ew-ui` (WP-S2.21): A wiring test of the multipin valve terminal's plug in the window: a PLC output wired to a plug pin by clicks drives the solenoid at session level only; no window test does it by clicks.
-- FT-1793 `ew-api, ew-commands` (WP-S2.21): A valve stays undrawn when a valve terminal's positions are filled through `ew apply` without the symbols (`copies`), and nothing says so (designed: the command's notice, doc 11 §3.2). Draw its valves in the valve terminal draws them.
 
 ## M6
 
