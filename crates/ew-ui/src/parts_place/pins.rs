@@ -140,28 +140,30 @@ pub(super) fn connections_table(
     };
     let key_text = |i: usize| table.keys.get(i).map_or("", String::as_str);
     // The pins' column takes what the other columns leave of the card, so the table never runs past it: its long
-    // lists ("A1, A2, 1/L1, …") elide, whole in their tooltips.
+    // lists ("A1, A2, 1/L1, …") elide, whole in their tooltips. A column is as wide as its cells, or its head's longest
+    // word: a head wraps ("Takes from / (mm²)"), as a line breaks, at a space or after a dash ("Twin- / adereindhuls").
     let small = theme::font(&t.type_small);
-    let others: f32 = table
-        .columns
-        .iter()
+    let head_widths: Vec<f32> = (table.columns.iter())
         .map(|(c, ty)| {
-            super::tables::cell_width(&t, ty, 1.0).max(crate::components::text_width(
-                ui,
-                &header(c),
-                small.clone(),
-            )) + t.space_3
+            let head = header(c);
+            let word = (head.split_whitespace())
+                .flat_map(|w| w.split_inclusive('-'))
+                .map(|w| crate::components::text_width(ui, w, small.clone()))
+                .fold(0.0, f32::max);
+            super::tables::cell_width(&t, ty, 1.0).max(word)
         })
-        .sum();
+        .collect();
+    let others: f32 = head_widths.iter().map(|w| w + t.space_3).sum();
     let room = ui.available_width();
     let (least, most) = (t.size_control * 2.0, t.size_control * 6.0);
     // The columns' own widths are known after a frame: the last frame's overflow past the card is taken off the pins.
     let measured = ui.scope_id().with(("connections-width", table.path));
+    // What the other columns leave: the pins' first width, and the All row's, which stays while pins are typed.
+    let left = (room - others - t.icon_sm - 2.0 * t.space_3).clamp(least, most);
     let pins_width = match ui.data(|m| m.get_temp::<(f32, f32)>(measured)) {
-        Some((pins, width)) => pins - (width - room),
-        None => room - others - t.icon_sm - 2.0 * t.space_3,
-    }
-    .clamp(least, most);
+        Some((pins, width)) => (pins - (width - room)).clamp(least, most),
+        None => left,
+    };
     let cells_of = |ui: &mut Ui, rows: &[usize], salt: (u8, usize), events: &mut Vec<Event>| {
         for (c, (member, ty)) in table.columns.iter().enumerate() {
             let same = shared(rows, c);
@@ -215,22 +217,29 @@ pub(super) fn connections_table(
         .num_columns(table.columns.len() + 2)
         .spacing(vec2(t.space_3, t.space_2))
         .show(ui, |ui| {
+            // The heads stand at the top of their row, each wrapped to its column.
             ui.label("");
-            super::table_header(ui, strings::text(key!("parts-connections-pins")));
-            for (c, _) in &table.columns {
-                super::table_header(ui, &header(c));
+            ui.vertical(|ui| super::table_header(ui, strings::text(key!("parts-connections-pins"))));
+            for ((c, _), width) in table.columns.iter().zip(&head_widths) {
+                ui.vertical(|ui| {
+                    ui.set_width(*width);
+                    super::table_header(ui, &header(c));
+                });
             }
             ui.end_row();
-            // The All row: a value typed is every pin's.
+            // The All row: a value typed is every pin's; its words wrap in what the other columns leave, each word whole,
+            // and not by the pins' measured width, so that the row keeps its height while pins are typed.
             let all: Vec<usize> = (0..table.rows.len()).collect();
+            let words = strings::format_count(count_key!("parts-connections-all"), all.len());
+            let strong = theme::font(&t.type_body_strong);
+            let longest = (words.split_whitespace())
+                .map(|w| crate::components::text_width(ui, w, strong.clone()))
+                .fold(0.0, f32::max);
             ui.label("");
-            ui.label(
-                RichText::new(strings::format_count(
-                    count_key!("parts-connections-all"),
-                    all.len(),
-                ))
-                .font(theme::font(&t.type_body_strong)),
-            );
+            ui.vertical(|ui| {
+                ui.set_max_width(left.max(longest));
+                ui.add(egui::Label::new(RichText::new(&words).font(strong.clone())).wrap());
+            });
             cells_of(ui, &all, (0, 0), events);
             ui.end_row();
             for (gi, g) in groups.iter().enumerate() {

@@ -56,6 +56,76 @@ fn a_long_row_of_pins_keeps_connection_points_inside_the_card() {
     );
 }
 
+/// At 1920 × 1080 Connection points keeps its last column, Wired at, inside the card in English and in Dutch, whose
+/// heads and All row are the longer: it ends where the fields' right column (Mounts on) ends, as a head wraps to its
+/// column and the All row to the pins' column; as in the test above, their centres no more than the half width of the
+/// table's choice (70 px) apart. Before, the Dutch table ran past the card and cut Bedraad aan.
+#[test]
+fn connection_points_keeps_its_last_column_in_the_card_in_dutch_too() {
+    use crate::support::{Scripted, dispatch, harness, settle};
+    use egui_kittest::kittest::{NodeT as _, Queryable as _};
+    let tmp = Tmp::new();
+    for (language, wired, mounts, every) in [
+        ("en", "Wired at", "Mounts on", "All 4 pins"),
+        ("nl", "Bedraad aan", "Montage op", "Alle 4 aansluitingen"),
+    ] {
+        let mut h = harness(&tmp, Scripted::default(), None);
+        settle(&mut h);
+        dispatch(
+            &mut h,
+            "file.new",
+            json!({"dir": tmp.0.join(format!("{language}.ew")), "template": "builtin"}),
+        );
+        dispatch(&mut h, "view.language", json!({"value": language}));
+        dispatch(&mut h, "parts.open", json!({}));
+        dispatch(&mut h, "parts.new", json!({"start": "device"}));
+        let pieces = [("ew.fn.coil", "A1, A2"), ("ew.fn.contact-no", "13, 14")];
+        for (i, (what, pins)) in pieces.into_iter().enumerate() {
+            dispatch(&mut h, "parts.row", json!({"table": "pieces"}));
+            for (field, value) in [("what", what), ("pins", pins)] {
+                dispatch(
+                    &mut h,
+                    "parts.field",
+                    json!({"field": format!("pieces[{i}].{field}"), "value": value}),
+                );
+            }
+        }
+        settle(&mut h);
+        settle(&mut h);
+        let combos = |label: &str| -> Vec<egui::Rect> {
+            (h.query_all_by_label_contains(label))
+                .filter(|n| n.accesskit_node().role() == egui::accesskit::Role::ComboBox)
+                .map(|n| n.rect())
+                .collect()
+        };
+        let edge = (combos(mounts).iter())
+            .map(|r| r.center().x)
+            .fold(f32::MIN, f32::max);
+        let cells = combos(wired);
+        assert!(cells.len() >= 2, "{language}: the All row's and a piece's");
+        for r in &cells {
+            assert!(
+                r.center().x <= edge + 70.0,
+                "{language}: {wired} {r:?} past {mounts}, its centre at {edge}"
+            );
+        }
+        // The All row wraps between its words, never inside one ("aansluiti / ngen").
+        let all = (crate::support::texts(&h).into_iter())
+            .find(|t| t.galley.text() == every)
+            .unwrap_or_else(|| panic!("{language}: the All row"));
+        let rows: Vec<String> = (all.galley.rows.iter())
+            .map(|r| r.glyphs.iter().map(|g| g.chr).collect())
+            .collect();
+        for row in &rows[..rows.len() - 1] {
+            assert!(
+                row.ends_with(char::is_whitespace),
+                "{language}: the All row wraps inside a word: {rows:?}"
+            );
+        }
+        h.state_mut().shell_mut().shutdown();
+    }
+}
+
 /// A valve's Pneumatics cuts none of its labels, in English and in Dutch, at 1920 × 1080 and at 2560 × 1440: every text
 /// of the group outside a choice's box is painted whole. Before, the Dutch Coil current ("Stroomsoort van de spoel")
 /// was cut to its label column.
