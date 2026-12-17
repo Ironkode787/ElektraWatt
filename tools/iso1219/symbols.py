@@ -319,7 +319,8 @@ def valve_xref():
         if 'solenoid' not in actuators or any(s['kind'] == 'xref' for s in d['text_slots']):
             continue
         x, y = next(s['pos'] for s in d['text_slots'] if s['kind'] == 'function_text')
-        d['text_slots'].append({'kind': 'xref', 'pos': [x, y + q(XREF_UNDER)], 'align': 'top_left', 'visible': True})
+        d['text_slots'].append({'kind': 'xref', 'pos': [x, y + q(XREF_UNDER)], 'align': 'top_left', 'visible': True,
+                                'style': 'xref.device'})
         for a in d['arrangements']:
             if a['name'] == 'full':
                 a['slots'].append(len(d['text_slots']) - 1)
@@ -679,9 +680,10 @@ def cylinder_sensor():
     """ew.fn.cylinder-sensor and its symbol ew.iso.cylinder-sensor (doc 11 §3.4 rule 2): the mark of a sensor mounted on
     an actuator, no connection point. A 6 mm square standing on its foot with ISO 1219-1's diamond inscribed, the
     insertion point at the middle of the foot; the texts beside the square on its outer side, tag, address and
-    cross-reference from the top, the tag in the data style of the two under it, so that the three read as one block
-    no wider than its longest line needs (doc 11 §3.4 rule 3). Its function-text slot (every ISO symbol has one)
-    stands under them, outside the arrangement `mark` a mark is drawn with."""
+    cross-reference from the top on whole millimetres, the tag in the data style of the address under it, so that the
+    three read as one block no wider than its longest line needs (doc 11 §3.4 rule 3), the cross-reference in the
+    style of every device's. Its function-text slot (every ISO symbol has one) stands under them, outside the
+    arrangement `mark` a mark is drawn with."""
     fndef_from('ew.fn.pressure-switch', 'ew.fn.cylinder-sensor', ['SensingPosition', 'CylinderSensor', 'Mark'], cps=[])
     d = symbol_from('ew.iso.pressure-switch', 'ew.iso.cylinder-sensor', 'ew.fn.cylinder-sensor',
                     'Cylinder sensor mark', 'Cilindersensormarkering', ['cylinder', 'mark', 'pneumatic', 'sensor'])
@@ -689,7 +691,7 @@ def cylinder_sensor():
     d.pop('cps', None)
     d.pop('anchor', None)
     d['text_slots'] = [slot('tag', 4, -6, 'bottom_left', style='data.small'),
-                       slot('plc_address', 4, -4.5, 'middle_left'), slot('xref', 4, -1.5, 'middle_left'),
+                       slot('plc_address', 4, -6, 'top_left'), slot('xref', 4, -2, 'top_left', style='xref.device'),
                        slot('function_text', 4, 1, 'top_left')]
     d['arrangements'] = [{'name': 'full', 'slots': [0, 1, 2, 3]}, {'name': 'mark', 'slots': [0, 1, 2]},
                          {'name': 'tag', 'slots': [0]}]

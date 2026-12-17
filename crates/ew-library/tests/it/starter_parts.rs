@@ -1136,7 +1136,11 @@ fn a_mark_takes_no_pins_and_no_other_part_s_pins_move() {
             let Ok(LibDocument::Fndef(def)) = reg.resolve(&t.fndef) else {
                 panic!("{}: a template FnDef resolves", p.item.part_number);
             };
-            let got: Vec<u16> = t.function_cps(&pattern, Some(&def.item)).iter().map(|c| c.pattern).collect();
+            let got: Vec<u16> = t
+                .function_cps(&pattern, Some(&def.item))
+                .iter()
+                .map(|c| c.pattern)
+                .collect();
             if def.item.is_mark() {
                 assert!(got.is_empty(), "{}: the mark takes {got:?}", p.item.part_number);
                 has_mark = true;
@@ -1148,7 +1152,11 @@ fn a_mark_takes_no_pins_and_no_other_part_s_pins_move() {
                     .filter(|c| t.cps.is_empty() || t.cps.contains(c))
                     .collect();
                 selected.sort_unstable();
-                assert_eq!(got, selected, "{}: a FnDef without CPs keeps its pins", p.item.part_number);
+                assert_eq!(
+                    got, selected,
+                    "{}: a FnDef without CPs keeps its pins",
+                    p.item.part_number
+                );
             }
             taken.extend(got);
         }
@@ -1157,7 +1165,11 @@ fn a_mark_takes_no_pins_and_no_other_part_s_pins_move() {
             taken.dedup();
             let mut all = pattern.clone();
             all.sort_unstable();
-            assert_eq!(taken, all, "{}: the sensor's other functions take every pin", p.item.part_number);
+            assert_eq!(
+                taken, all,
+                "{}: the sensor's other functions take every pin",
+                p.item.part_number
+            );
         }
     }
     assert!(marks > 0, "the starter parts hold a cylinder sensor");

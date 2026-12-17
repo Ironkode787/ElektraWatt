@@ -33,8 +33,8 @@ electrical page and wired through terminals to an input) or **plugged** (into an
    - `ew.iso.cylinder-sensor`, its symbol (`tools/iso1219/symbols.py`): a 6 mm square standing on its foot with a
      diamond inscribed (ISO 1219-1's sensor), the insertion point at the middle of the foot, no connection point, the
      text slots beside the square on its outer side, top to bottom `tag`, `plc_address`, `xref` (the tag in the
-     `data.small` style of the two under it, so that the block of three is no wider than its longest line needs, rule
-     3), and under them the `function_text` slot every ISO symbol has ([07a](07a-symbol-design-standard.md), placed
+     `data.small` style of the address under it, so that the block of three is no wider than its longest line needs,
+     rule 3; the cross-reference in `xref.device`, as every device's), and under them the `function_text` slot every ISO symbol has ([07a](07a-symbol-design-standard.md), placed
      by hand), left out of the arrangement `mark` that the marks are drawn with;
    - an `xref` slot under the tag of `ew.iec.proximity-sensor-pnp` and its QET twin (a new version of each);
    - the part **EW-GEN-CYS-1** "Cylinder sensor, magnetic, PNP, three-wire, normally open, M8 plug" /

@@ -4,7 +4,7 @@
   "library_id": "7202fd8b-1024-4bf1-9e99-670772eaa589",
   "item_id": "c94660f7-c781-5ed3-b94d-9540dedce932",
   "version": "0.1.2",
-  "sha256": "sha256:d4f44b5660b7e8e73295169f875516f96c8dd9d1aa74470d3492d172de029641",
+  "sha256": "sha256:6549c59ed0a83035534fa49f3489da87d86fc3aee71674f3e1e31d0d292c9678",
   "meta": {
     "key": "ew.iec.proximity-sensor-pnp@qet10",
     "licence": "CC-BY-SA-4.0",
@@ -276,7 +276,8 @@
         7937500
       ],
       "align": "top_right",
-      "visible": true
+      "visible": true,
+      "style": "xref.device"
     }
   ],
   "arrangements": [

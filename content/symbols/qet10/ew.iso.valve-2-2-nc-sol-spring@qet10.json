@@ -4,7 +4,7 @@
   "library_id": "7202fd8b-1024-4bf1-9e99-670772eaa589",
   "item_id": "2e2b943b-94b7-541d-ac9f-d985874a1cdf",
   "version": "0.3.0",
-  "sha256": "sha256:1ceff4a947006f3c0032019a192b1b798108603a9af76d9795f0d3c62a877ff6",
+  "sha256": "sha256:6fe55a0bab8fbeabfe4e4b27fd2f3f6f16dd1f328449301b2b0ae17f157dafe4",
   "meta": {
     "key": "ew.iso.valve-2-2-nc-sol-spring@qet10",
     "licence": "CC-BY-SA-4.0",
@@ -392,7 +392,8 @@
         13890625
       ],
       "align": "top_left",
-      "visible": true
+      "visible": true,
+      "style": "xref.device"
     }
   ],
   "arrangements": [

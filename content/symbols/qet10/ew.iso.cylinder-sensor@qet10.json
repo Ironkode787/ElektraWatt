@@ -4,7 +4,7 @@
   "library_id": "7202fd8b-1024-4bf1-9e99-670772eaa589",
   "item_id": "80d51ed1-a5e4-5f73-915c-86c020d7e975",
   "version": "0.1.0",
-  "sha256": "sha256:7bdcf16d014711940da394039d19f482231598ddbd1579d2deddaa99aebea3b7",
+  "sha256": "sha256:85dca7d33c04a0f44c184859a87fc4af8546e418242d0b911f9c742773bea3ed",
   "meta": {
     "key": "ew.iso.cylinder-sensor@qet10",
     "licence": "CC-BY-SA-4.0",
@@ -101,19 +101,20 @@
       "kind": "plc_address",
       "pos": [
         2645833,
-        -2976562
+        -3968750
       ],
-      "align": "middle_left",
+      "align": "top_left",
       "visible": true
     },
     {
       "kind": "xref",
       "pos": [
         2645833,
-        -992187
+        -1322917
       ],
-      "align": "middle_left",
-      "visible": true
+      "align": "top_left",
+      "visible": true,
+      "style": "xref.device"
     },
     {
       "kind": "function_text",

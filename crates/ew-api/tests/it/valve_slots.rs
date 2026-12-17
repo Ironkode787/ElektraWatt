@@ -1217,7 +1217,10 @@ fn a_stand_alone_valve_prints_where_its_coil_is_drawn() {
     let coil_copies = s.starter_embed(&coil_key).map_or_else(Vec::new, |e| e.copies);
     let coil_symbol = s.starter_symbol_copy(&coil_key).expect("the coil's symbol");
     let electrical = s.page_tables("101").expect("page 101").page;
-    let at = s.slot_box(electrical, (40_000_000, 40_000_000), 1).expect("a point").0;
+    let at = s
+        .slot_box(electrical, (40_000_000, 40_000_000), 1)
+        .expect("a point")
+        .0;
     run(
         &mut s,
         "device.place",

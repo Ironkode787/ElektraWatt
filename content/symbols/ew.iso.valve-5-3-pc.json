@@ -4,7 +4,7 @@
   "library_id": "7202fd8b-1024-4bf1-9e99-670772eaa589",
   "item_id": "0aafae2f-c514-5f41-a79e-5b857fcbd3f0",
   "version": "0.4.0",
-  "sha256": "sha256:09b616ddf7186e9f2cd2eb7bc884d90a690cb30aead46863961dfb369668fa6e",
+  "sha256": "sha256:2ddb40f67c3544fdb697fd6730c2cf0bab2ff4ad623b4802e8eaf6e7d00c27fe",
   "meta": {
     "key": "ew.iso.valve-5-3-pc",
     "licence": "CC-BY-SA-4.0",
@@ -802,7 +802,8 @@
         21000000
       ],
       "align": "top_left",
-      "visible": true
+      "visible": true,
+      "style": "xref.device"
     }
   ],
   "arrangements": [

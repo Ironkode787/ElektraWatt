@@ -307,7 +307,10 @@ fn a_plugged_sensor_prints_its_input_and_is_unplugged_in_words() {
             .iter()
             .any(|f| f.channel == input.channel)
     );
-    assert!(q.get::<ew_derive::FunctionCps>(mark_fn).is_empty(), "the mark has no pin");
+    assert!(
+        q.get::<ew_derive::FunctionCps>(mark_fn).is_empty(),
+        "the mark has no pin"
+    );
     let station = tag(&q, input.station);
     let held = tag(&q, retracted);
     drop(q);
@@ -795,7 +798,12 @@ fn sensors_made_in_parts_from_nothing_are_mounted_and_kept() {
     assert_eq!(piece_words(MARK).as_deref(), Some("Cylinder sensor mark"));
     let mut made = Vec::new();
     for (start, number, electrical, pins) in [
-        ("device", "OWN-CYS-3", "ew.fn.proximity-sensor-pnp", ["BN", "BK", "BU"].as_slice()),
+        (
+            "device",
+            "OWN-CYS-3",
+            "ew.fn.proximity-sensor-pnp",
+            ["BN", "BK", "BU"].as_slice(),
+        ),
         ("fluid", "OWN-REED-2", "ew.fn.contact-no", ["BN", "BU"].as_slice()),
     ] {
         let mut d = s
@@ -863,7 +871,10 @@ fn sensors_made_in_parts_from_nothing_are_mounted_and_kept() {
         let device = q.devices().get(*sensor).expect("the sensor");
         assert_eq!(device.parts.first().map(|u| u.part.copy), Some(*copy));
         let mark = ew_derive::mark_function(&q, *sensor).expect("its mark");
-        assert!(q.get::<ew_derive::FunctionCps>(mark).is_empty(), "the mark takes no pin");
+        assert!(
+            q.get::<ew_derive::FunctionCps>(mark).is_empty(),
+            "the mark takes no pin"
+        );
         let electrical = ew_derive::electrical_function(&q, *sensor).expect("its electrical function");
         let mut got: Vec<String> = (q.get::<ew_derive::FunctionCps>(electrical).iter())
             .map(|c| c.designation.to_string())
@@ -915,15 +926,25 @@ fn neighbouring_marks_print_their_texts_as_blocks_at_their_own_marks() {
         assert!(words[0].ends_with(&tag(&q, *sensor)), "{words:?}");
         assert_eq!((Some(words[1].to_owned()), words[2]), (address, xref.as_str()));
         // Aligned on the outer side: a mirrored mark's lines end at one x, the others' start at one.
-        let edge = |(_, (lo, hi)): &(String, (Pt2, Pt2))| if rep.orient.is_mirrored() { hi.x.0 } else { lo.x.0 };
+        let edge =
+            |(_, (lo, hi)): &(String, (Pt2, Pt2))| if rep.orient.is_mirrored() { hi.x.0 } else { lo.x.0 };
         let first = edge(&lines[0]);
-        assert!(lines.iter().all(|l| (edge(l) - first).abs() < 50_000), "{lines:?}");
+        assert!(
+            lines.iter().all(|l| (edge(l) - first).abs() < 50_000),
+            "{lines:?}"
+        );
         // At its own mark: every line nearer its own square than any other mark's.
-        let own = squares.iter().find(|(r, _)| *r == rep.id.as_uuid()).expect("its square").1;
+        let own = squares
+            .iter()
+            .find(|(r, _)| *r == rep.id.as_uuid())
+            .expect("its square")
+            .1;
         for (text, b) in &lines {
             let near = gap(*b, own);
             assert!(
-                squares.iter().all(|(r, o)| *r == rep.id.as_uuid() || gap(*b, *o) > near),
+                squares
+                    .iter()
+                    .all(|(r, o)| *r == rep.id.as_uuid() || gap(*b, *o) > near),
                 "{text} of {} stands nearer another mark",
                 tag(&q, *sensor)
             );
@@ -941,13 +962,20 @@ fn neighbouring_marks_print_their_texts_as_blocks_at_their_own_marks() {
 /// The lines the labels layer of `page` prints for the representation `rep`, top to bottom: the glyph runs of one line
 /// joined left to right, with the line's box.
 fn printed_lines(q: &Q, page: Id<ew_schema::Page>, rep: Uuid) -> Vec<(String, (Pt2, Pt2))> {
-    fn runs(items: &[ew_dl::Item], groups: &[ew_dl::Transform], owner: Option<Uuid>, out: &mut Vec<(Uuid, String, [Pt2; 4])>) {
+    fn runs(
+        items: &[ew_dl::Item],
+        groups: &[ew_dl::Transform],
+        owner: Option<Uuid>,
+        out: &mut Vec<(Uuid, String, [Pt2; 4])>,
+    ) {
         for item in items {
             let owner = item.entity.map(|e| e.0).or(owner);
             match &item.kind {
                 ew_dl::ItemKind::Glyphs(run) => {
                     if let Some(owner) = owner {
-                        let quad = run.layout_quad().map(|q| groups.iter().rev().fold(q, |p, t| t.apply(p)));
+                        let quad = run
+                            .layout_quad()
+                            .map(|q| groups.iter().rev().fold(q, |p, t| t.apply(p)));
                         out.push((owner, run.text.clone(), quad));
                     }
                 }
@@ -976,7 +1004,10 @@ fn printed_lines(q: &Q, page: Id<ew_schema::Page>, rep: Uuid) -> Vec<(String, (P
         .map(|(_, text, quad)| {
             let (x, y) = (quad.map(|p| p.x), quad.map(|p| p.y));
             let lo = Pt2::new(*x.iter().min().unwrap(), *y.iter().min().unwrap());
-            (text, (lo, Pt2::new(*x.iter().max().unwrap(), *y.iter().max().unwrap())))
+            (
+                text,
+                (lo, Pt2::new(*x.iter().max().unwrap(), *y.iter().max().unwrap())),
+            )
         })
         .collect();
     mine.sort_by_key(|(_, (lo, _))| (lo.y.0, lo.x.0));

@@ -1126,10 +1126,14 @@ fn before_ft698(doc: &LibDocument) -> LibDocument {
     for slot in v["text_slots"].as_array_mut().unwrap() {
         slot.as_object_mut().unwrap().remove("fallback");
     }
-    // The function-text slot appended later still (FT-2209) goes first.
+    // The function-text slot appended later still (FT-2209) and the solenoid valve's cross-reference slot appended
+    // after it (doc 11 §3.1) go first.
     let mut dropped = Vec::new();
     let slots = v["text_slots"].as_array_mut().unwrap();
-    if slots.last().is_some_and(|s| s["kind"] == json!("function_text")) {
+    while slots
+        .last()
+        .is_some_and(|s| s["kind"] == json!("function_text") || s["kind"] == json!("xref"))
+    {
         slots.pop();
         dropped.push(json!(slots.len()));
     }
@@ -1156,7 +1160,7 @@ fn symbol_key(d: &LibDocument) -> Option<String> {
 
 /// The product path of a symbol change: over the sample as an older project held it (its lamp, position switch and
 /// 5/2 valve at 0.1.0, rebuilt from the new copies), the library status offers exactly those three copies an update, a
-/// minor one to the starter's 0.2.x (the 5/2 valve a major one to its 0.4.0, which names the FnDef's 0.2); "update
+/// minor one to the starter's 0.2.x (the 5/2 valve a major one to its shipped version, which names the FnDef's 0.2); "update
 /// from library" updates them in one command, after which the held copies equal the sample's own, no copy has an
 /// update left and the valve -201K1-Q1 prints its channel address Q0.0.
 #[test]
@@ -1189,7 +1193,7 @@ fn update_from_library_brings_older_symbols_to_the_plc_address_slot() {
         .collect();
     let valve = device(&s, "-201K1-Q1");
     assert!(!slot_texts(&s, valve).iter().any(|t| t == "Q0.0"));
-    // Each update is to the shipped version; the 5/2 valve's is the major one to its redrawn 0.4.0.
+    // Each update is to the shipped version; the 5/2 valve's is the major one past its redrawing (0.4.0).
     let target = |copy: Uuid| {
         let doc = current
             .iter()

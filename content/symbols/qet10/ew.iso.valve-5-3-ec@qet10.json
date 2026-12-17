@@ -4,7 +4,7 @@
   "library_id": "7202fd8b-1024-4bf1-9e99-670772eaa589",
   "item_id": "16768f7e-4e16-5372-a26d-1c14736dc73f",
   "version": "0.4.0",
-  "sha256": "sha256:afe6773048c805c95cfe41163c27437727b0252db683120561a98240ba5016ad",
+  "sha256": "sha256:f8a998ece894dfd8a9bb8e8161404dfa0680fa14e733152d18ff8b5c9eddd46b",
   "meta": {
     "key": "ew.iso.valve-5-3-ec@qet10",
     "licence": "CC-BY-SA-4.0",
@@ -836,7 +836,8 @@
         13890625
       ],
       "align": "top_left",
-      "visible": true
+      "visible": true,
+      "style": "xref.device"
     }
   ],
   "arrangements": [
