@@ -507,13 +507,15 @@ impl Area<State> {
             Ok(None) => None,
             Err(e) => return e,
         };
+        // The head part and the kinds of station it can head.
         let head = match p.get("head") {
             Some(_) => {
                 let part = or_return!(self.catalogue_part(p, "head"));
-                if part.plc.as_ref().is_none_or(|x| x.heads.is_empty()) {
+                let kinds = part.plc.map(|x| x.heads).unwrap_or_default();
+                if kinds.is_empty() {
                     return failed(key!("error-bad-param"), &["head"]);
                 }
-                Some(part.copy)
+                Some((part.copy, kinds))
             }
             None => None,
         };
@@ -553,8 +555,15 @@ impl Area<State> {
                 // Another kind of station has another head.
                 d.head = None;
             }
-            if let Some(h) = head {
+            if let Some((h, kinds)) = head {
                 d.head = Some(h);
+                // The head says what the station is: a kind it cannot head follows it (a valve terminal's head makes
+                // a valve terminal).
+                if !kinds.contains(&d.kind.word())
+                    && let Some(k) = kinds.first().copied().and_then(StationKind::from_word)
+                {
+                    d.kind = k;
+                }
             }
             if let Some(c) = config {
                 d.config = c;

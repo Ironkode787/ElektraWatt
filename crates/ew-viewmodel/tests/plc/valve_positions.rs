@@ -8,7 +8,7 @@
 //! starter part made in 4 to 24 positions.
 
 use crate::common::{Tmp, click_at, done, failed, grid_point, make_project};
-use ew_viewmodel::area::{RackFact, StationCursor};
+use ew_viewmodel::area::{RackFact, StationCursor, StationKind};
 use ew_viewmodel::ew_api::commands::ValveStateParam;
 use ew_viewmodel::ew_api::output::Uuid;
 use ew_viewmodel::shell::{CardOrigin, Mode, ShellModel};
@@ -36,6 +36,20 @@ fn terminal(tmp: &Tmp, count: u16) -> (ShellModel, Uuid) {
         .and_then(|t| t.station)
         .expect("the terminal is made");
     (s, station)
+}
+
+/// Doc 10, the station's view: the head chosen in New station… says what the station is; a valve terminal's head
+/// makes the draft a valve terminal, not the PLC (CPU) it opened as.
+#[test]
+fn a_valve_terminals_head_makes_the_new_station_a_valve_terminal() {
+    let tmp = Tmp::new("draft-kind");
+    let mut s = tmp.empty_shell(Mode::Headless);
+    make_project(&mut s, &tmp.0.join("new.ew"), &[]);
+    done(&mut s, "plc.new_station", json!({}));
+    done(&mut s, "plc.rack_set", json!({"head": "EW-GEN-VTM-2"}));
+    let kind = s.station_tab().and_then(|t| t.draft.as_ref()).map(|d| d.kind);
+    assert_eq!(kind, Some(StationKind::ValveTerminal));
+    s.shutdown();
 }
 
 /// What the positions of `terminal` hold, left to right: the part number of a valve, `plate` for a blanking plate,
