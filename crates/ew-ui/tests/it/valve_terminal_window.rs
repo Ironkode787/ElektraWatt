@@ -1276,8 +1276,9 @@ fn the_click_that_places_takes_the_count_typed_first() {
     d.shell_mut().shutdown();
 }
 
-/// A count outside the range typed in the field and a click on the page: nothing is placed, the click says the range,
-/// and the field keeps the text and the keys, so the count is typed on and the next click places it.
+/// A count outside the range typed in the field and a click on the page: nothing is placed, the range's sentence stands
+/// under the field alone (no banner repeats it, doc 16a P3), and the field keeps the text and the keys, so the count is
+/// typed on and the next click places it.
 #[test]
 fn a_count_refused_places_nothing_and_keeps_the_field() {
     let tmp = Tmp::new();
@@ -1285,10 +1286,12 @@ fn a_count_refused_places_nothing_and_keeps_the_field() {
     d.input(&click((760, 300)));
     d.settle();
     assert_eq!(d.shell_mut().tool().name(), "black_box", "nothing placed");
-    let said = crate::relays_paste_and_ip_wires::state(&mut d)["banner"].clone();
+    let banner = crate::relays_paste_and_ip_wires::state(&mut d)["banner"].clone();
+    assert_eq!(banner, serde_json::Value::Null, "said under the field alone");
+    let why = d.shell_mut().positions_card().and_then(|c| c.refused).map(|(_, why)| why);
     assert_eq!(
-        said,
-        json!("EW-GEN-VTM-2 takes 4 to 24 positions: type a whole number in that range.")
+        why.as_deref(),
+        Some("EW-GEN-VTM-2 takes 4 to 24 positions: type a whole number in that range.")
     );
     assert_eq!(card(&mut d), (4, Some("40".to_owned())));
     let field = "Positions of the valve terminal";

@@ -224,6 +224,23 @@ impl Frame {
 }
 
 impl Whole {
+    /// Whether the active tool's options card shows `text` under its field (a valve terminal's Positions it refused):
+    /// said there, which is recorded, so that neither the banner nor the status bar says it again (P3).
+    pub(super) fn said_in_tool_field(&mut self, text: &str) -> bool {
+        let shown = self
+            .tools
+            .tool
+            .as_any()
+            .and_then(|a| a.downcast_ref::<crate::tools::BlackBoxTool>())
+            .and_then(crate::tools::BlackBoxTool::positions_card)
+            .and_then(|c| c.refused)
+            .is_some_and(|(_, why)| why == text);
+        if shown {
+            self.said_at(Said::ToolField);
+        }
+        shown
+    }
+
     /// A failure or incomplete Cut refusal becomes a banner when the shell shows none of its own; a banner this raised
     /// before is replaced by the new failure (a second refusal kept the first's banner, which named the wrong
     /// point). One fact in one place (doc 16a P3): a refusal the navigator's inline field shows under itself (an F2

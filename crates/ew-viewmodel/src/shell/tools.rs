@@ -643,7 +643,6 @@ impl Whole {
         }
         match self.run_tool(ev) {
             Some(out) => {
-                // A refusal in the tool's own words stands as a plain one does.
                 let refused = matches!(out, ToolOutput::Refused(_) | ToolOutput::RefusedWith(..));
                 let committed = matches!(out, ToolOutput::Commit(_));
                 let out = self.apply_tool_output(out);
@@ -771,31 +770,18 @@ impl Whole {
                 self.tools.overlay = Overlay::default();
                 self.tools.preview = None;
                 self.tools.announcement = Some(text.clone());
-                // A refusal the tool's options card shows under its field is said there alone (doc 16a P3).
-                let in_field = self
-                    .tools
-                    .tool
-                    .as_any()
-                    .and_then(|a| a.downcast_ref::<crate::tools::BlackBoxTool>())
-                    .and_then(crate::tools::BlackBoxTool::positions_card)
-                    .and_then(|c| c.refused)
-                    .is_some_and(|(_, why)| why == text);
-                if in_field {
-                    self.said_at(crate::shell::said::Said::ToolField);
-                    return Outcome::Refused {
-                        reason: reason_key.into(),
-                    };
-                }
-                self.tools.notice = Some(crate::strings::Kept::said(text.clone()));
-                self.tools.notice_sticky = true;
-                // A part in a cut-out dropped on the plate or a rail: the toast offers the door's page (doc 12 §3.3).
-                if reason_key == key!("reason-layout-cutout") {
-                    let door = self.session_offer(
-                        "open_door",
-                        key!("layout-open-door"),
-                        vec![("layout.surface_page", serde_json::json!({ "surface": "door" }))],
-                    );
-                    self.notify_offer(text, door);
+                if !self.said_in_tool_field(&text) {
+                    self.tools.notice = Some(crate::strings::Kept::said(text.clone()));
+                    self.tools.notice_sticky = true;
+                    // A part in a cut-out on the plate or a rail: the toast offers the door's page (doc 12 §3.3).
+                    if reason_key == key!("reason-layout-cutout") {
+                        let door = self.session_offer(
+                            "open_door",
+                            key!("layout-open-door"),
+                            vec![("layout.surface_page", serde_json::json!({ "surface": "door" }))],
+                        );
+                        self.notify_offer(text, door);
+                    }
                 }
                 Outcome::Refused {
                     reason: reason_key.into(),
