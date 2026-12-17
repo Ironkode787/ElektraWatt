@@ -636,10 +636,11 @@ fn table_cell(s: &Session, actuator: Id<Device>, column: &str) -> String {
 }
 
 /// The window's view of a cylinder and its sensors (doc 11 §3.4, "Properties" and "The Actuator table"): the table's
-/// row prints each sensor with its input, Page last after Sensor part, no tubes; the Sensor part cell gives the row's sensors
-/// another mountable part and refuses one that is not; an actuator's Properties show Driven by and a row per position
-/// (Retracted and Extended always, "— add…" with Add sensors… where none is mounted); a sensor's show Mounted on and
-/// Input with Plug into an input… while it is not connected; the facts and the plug into a station's inputs.
+/// row prints each sensor with its input, Page last after Sensor part, no tubes; the Sensor part cell gives the row's
+/// sensors another mountable part and refuses one that is not; an actuator's Properties show Driven by and a row per
+/// position (Retracted and Extended always, "— add…" with Add sensors… where none is mounted); a sensor's show its
+/// automatic function text inherited from the cylinder, Mounted on and Input with Plug into an input… while it is not
+/// connected; the facts and the plug into a station's inputs.
 #[test]
 fn the_window_shows_a_cylinder_s_sensors_and_sets_their_part() {
     let mut s = common::sample();
@@ -734,6 +735,19 @@ fn the_window_shows_a_cylinder_s_sensors_and_sets_their_part() {
             .unwrap_or_else(|| panic!("no row {key}"))
     };
     assert_eq!(words(row("device/derived.mounted_on")), "-201M1 · retracted");
+    // Its Function text row shows the automatic text it prints, inherited from its cylinder.
+    let function = row("device/function_text");
+    assert!(
+        matches!(&function.value, ew_api::output::RowValue::One { text, .. } if text == "-201M1 retracted"),
+        "{:?}",
+        function.value
+    );
+    assert_eq!(
+        function.provenance,
+        ew_api::output::Provenance::Inherited {
+            from: ew_api::Text::bare("-201M1".to_owned())
+        }
+    );
     let input = row("device/derived.sensor_input");
     assert_eq!(words(input), "not connected");
     assert_eq!(
