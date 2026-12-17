@@ -405,3 +405,61 @@ fn a_part_made_from_a_list_comes_back_chosen_by_its_copy() {
         .map(|o| o.words.clone());
     assert!(words.is_some_and(|w| w.ends_with("FC-OWN")), "the flow control chosen");
 }
+
+/// The layout findings of the project saved at `file` (EW-CORE: a tube through a text, a number on a symbol, …), each
+/// its rule and message.
+fn layout(s: &mut ShellModel, file: &std::path::Path) -> std::collections::BTreeSet<(String, String)> {
+    use ew_viewmodel::ew_api::checks::{CheckMode, DRAFTING};
+    done(s, "file.save", json!({}));
+    let (session, _) = ew_viewmodel::ew_api::Session::open_read_only(file, "test").expect("the saved project");
+    (session.check(&DRAFTING, CheckMode::Online).findings.into_iter())
+        .filter(|f| f.rule.starts_with("EW-CORE-"))
+        .map(|f| (f.rule.to_owned(), f.message()))
+        .collect()
+}
+
+/// Rules 4, 7 and 11 where a column has room: a stand-alone 5/2 valve takes exhaust throttles on its exhaust ports and
+/// both sensors, and an empty position of a new valve terminal takes a column, filled and driven; neither adds a layout
+/// finding, compared by rule and message.
+#[test]
+fn a_column_with_room_adds_no_layout_finding() {
+    use crate::common::{cursor, grid_point};
+    let tmp = Tmp::new("drive-room");
+    let file = tmp.0.join("new.ew");
+    let mut s = tmp.empty_shell(Mode::Headless);
+    crate::common::make_project(&mut s, &file, &[("2", "fluid", "Valve"), ("3", "fluid", "Terminal")]);
+    let place = |s: &mut ShellModel, folio: &str, part: &str| {
+        done(s, "page.goto", json!({ "folio": folio }));
+        done(s, "tool.place_part", json!({}));
+        done(s, "place.pick", json!({ "part": part }));
+        let at = grid_point(s, (20, 50));
+        cursor(s, at);
+        done(s, "canvas.activate", json!({}));
+        let _ = s.dispatch("ui.dismiss", &json!({}));
+        done(s, "tool.select", json!({}));
+    };
+    place(&mut s, "2", "EW-GEN-VLV-1");
+    let before = layout(&mut s, &file);
+    done(&mut s, "fluid.drive", json!({}));
+    done(
+        &mut s,
+        "fluid.drive_set",
+        json!({ "speed": "exhaust_throttles", "sensors": "both", "function": "Lift 1" }),
+    );
+    assert!(card(&s).cmd.speed_part.is_some(), "a throttle chosen");
+    done(&mut s, "preview.apply", json!({}));
+    let added: Vec<_> = layout(&mut s, &file).difference(&before).cloned().collect();
+    assert_eq!(added, [], "the stand-alone valve's column");
+
+    place(&mut s, "3", "EW-GEN-VTM-2");
+    let (terminal, cells) = (tables(&s).reps.iter())
+        .find_map(|r| Some((r.device?, r.black_box.as_ref()?.cells.clone())))
+        .expect("the terminal drawn as its positions");
+    let cell = cells.last().expect("its last position");
+    let before = layout(&mut s, &file);
+    let at = json!({ "terminal": terminal.to_string(), "module": cell.module.to_string(), "position": cell.position });
+    done(&mut s, "fluid.drive", at);
+    done(&mut s, "preview.apply", json!({}));
+    let added: Vec<_> = layout(&mut s, &file).difference(&before).cloned().collect();
+    assert_eq!(added, [], "the column on the new terminal");
+}

@@ -297,23 +297,41 @@ fn drafting(s: &Session) -> BTreeSet<(String, String)> {
 fn a_column_on_the_sample_adds_no_layout_finding() {
     for speed in [SpeedParam::FlowControls, SpeedParam::None] {
         let mut s = common::sample();
-        let own = own_parts(&mut s);
-        let before = drafting(&s);
-        let cmd = DriveValve {
-            speed,
-            speed_part: (speed == SpeedParam::FlowControls).then_some(own.flow_control),
-            sensors: vec![SensorPosition::Retracted, SensorPosition::Extended],
-            sensor_part: Some(own.sensor),
-            function: Some("Clamp 1".into()),
-            ..drive(device(&s, SPARE), Some(own.cylinder))
-        };
-        let any = s.drive_command(cmd).expect("composed");
-        s.execute(&any).unwrap_or_else(|e| panic!("{speed:?}: {e}"));
-        let added: Vec<_> = drafting(&s)
-            .difference(&before)
-            .filter(|(rule, _)| rule.starts_with("EW-CORE-"))
-            .cloned()
-            .collect();
-        assert_eq!(added, [], "{speed:?}");
+        assert_eq!(spare_column(&mut s, speed), [], "{speed:?}");
     }
+}
+
+/// The layout findings driving the sample's spare valve with `speed` and both sensors adds, by rule and message.
+fn spare_column(s: &mut Session, speed: SpeedParam) -> Vec<(String, String)> {
+    let own = own_parts(s);
+    let before = drafting(s);
+    let cmd = DriveValve {
+        speed,
+        speed_part: (speed == SpeedParam::FlowControls).then_some(own.flow_control),
+        sensors: vec![SensorPosition::Retracted, SensorPosition::Extended],
+        sensor_part: Some(own.sensor),
+        function: Some("Clamp 1".into()),
+        ..drive(device(s, SPARE), Some(own.cylinder))
+    };
+    let any = s.drive_command(cmd).expect("composed");
+    s.execute(&any).unwrap_or_else(|e| panic!("{speed:?}: {e}"));
+    (drafting(s).difference(&before))
+        .filter(|(rule, _)| rule.starts_with("EW-CORE-"))
+        .cloned()
+        .collect()
+}
+
+/// Rules 4 and 11 on a terminal's second part: the sample's terminal cut after its first position draws the spare
+/// valve on a page of its own, where its column with flow controls adds no layout finding either.
+#[test]
+fn a_column_on_a_terminals_second_part_adds_no_layout_finding() {
+    let mut s = common::sample();
+    let p201 = s.resolve_reference("folio:201").expect("201");
+    let terminal = device(&s, TERMINAL).as_uuid();
+    crate::terminal_parts::draw_parts(&mut s, terminal, &[(1, Some(p201)), (2, None)]).expect("the cut");
+    let q = s.query();
+    let page = ew_derive::cell_part(&q, Id::from_uuid(terminal), 2).map(|p| p.page);
+    assert_ne!(page, Some(Id::from_uuid(p201)), "the spare valve on the second part");
+    drop(q);
+    assert_eq!(spare_column(&mut s, SpeedParam::FlowControls), []);
 }
