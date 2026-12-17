@@ -14,7 +14,7 @@ use ew_viewmodel::shell::{Mode, Outcome, ShellModel};
 use serde_json::{Value, json};
 
 /// A shell on a new project, the person's user folder (My parts) under `tmp`.
-fn project(tmp: &Tmp) -> ShellModel {
+pub(crate) fn project(tmp: &Tmp) -> ShellModel {
     project_in(tmp, Mode::Headless)
 }
 
@@ -59,7 +59,7 @@ fn sheet(s: &ShellModel) -> &ew_api::PartSheet {
         .sheet
 }
 
-fn field(s: &mut ShellModel, field: &str, value: &str) {
+pub(crate) fn field(s: &mut ShellModel, field: &str, value: &str) {
     done(s, "parts.field", json!({"field": field, "value": value}));
 }
 

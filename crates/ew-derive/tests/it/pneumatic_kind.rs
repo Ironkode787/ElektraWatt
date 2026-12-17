@@ -1,0 +1,163 @@
+// SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! A pneumatic part's kind, what its sheet shows and what its clamps lack (doc 07 §5.14 rules 3 and 7, §5.14.2), on
+//! made-up parts and function definitions: the kind is read from the pieces, never from the card a part began from.
+
+use ew_derive::part_fields::{Feature, Group, Pieces, PneuKind, fields_of, lacking, pneumatic_kind};
+use ew_ids::Uuid;
+use ew_schema::{FnDef, Part};
+use serde_json::{Value, json};
+
+const LIBRARY: u128 = 0x5150;
+
+/// A function definition of category `category` and contact kind `contact`, its points `(designation, discipline,
+/// physical)`.
+fn def(category: [&str; 3], contact: &str, cps: &[(&str, &str, bool)]) -> FnDef {
+    let cps: Vec<Value> = (cps.iter().enumerate())
+        .map(|(i, (d, discipline, physical))| {
+            json!({"idx": i, "designation": d, "discipline": discipline, "physical": physical})
+        })
+        .collect();
+    serde_json::from_value(json!({"category": category, "contact_kind": contact, "cps": cps})).unwrap()
+}
+
+/// A 5/2 valve function, its ports 1 to 5.
+fn valve() -> FnDef {
+    let ports: Vec<(&str, &str, bool)> = ["1", "2", "3", "4", "5"].map(|p| (p, "pneumatic", true)).to_vec();
+    def(["ValveDirectional", "Valve52", "SolenoidSpring"], "valve", &ports)
+}
+
+/// A double-acting cylinder function (`second`: `DoubleActing`), or a gripper's (`Gripper`), its ports A and B.
+fn cylinder(second: &str) -> FnDef {
+    let ports = [("A", "pneumatic", true), ("B", "pneumatic", true)];
+    def(["CylinderFluid", second, "Cylinder"], "pole", &ports)
+}
+
+/// A coil with the pins A1 and A2, or (`inside`) a solenoid inside a valve, its point 14 not physical.
+fn coil(inside: bool) -> FnDef {
+    let cat = ["SolenoidActuator", "Coil", "A1A2"];
+    if inside {
+        def(cat, "coil", &[("14", "electrical", false)])
+    } else {
+        def(cat, "coil", &[("A1", "electrical", true), ("A2", "electrical", true)])
+    }
+}
+
+/// A part of maker "Example" drawn as `pieces`, each a function and the pins it names, the first the main one, with
+/// the members `extra` over it; and its pieces.
+fn part(pieces: &[(FnDef, &[&str])], extra: Value) -> (Part, Pieces) {
+    let item = |k: usize| Uuid::from_u128(0x7000 + k as u128);
+    let mut cps: Vec<Value> = Vec::new();
+    let mut template: Vec<Value> = Vec::new();
+    for (k, (_, pins)) in pieces.iter().enumerate() {
+        let first = cps.len();
+        for pin in *pins {
+            cps.push(json!({"idx": cps.len(), "designation": pin}));
+        }
+        template.push(json!({
+            "fndef": {"library": Uuid::from_u128(LIBRARY).to_string(), "item": item(k).to_string(), "version_req": "^1"},
+            "main": k == 0,
+            "cps": (first..cps.len()).collect::<Vec<_>>(),
+        }));
+    }
+    let mut doc = json!({
+        "part_number": "EX-1",
+        "manufacturer": {"library": Uuid::from_u128(LIBRARY).to_string(), "item": Uuid::from_u128(0x9000).to_string(), "version_req": "^1"},
+        "cp_pattern": cps,
+        "function_template": template,
+    });
+    for (k, v) in extra.as_object().expect("members") {
+        doc[k] = v.clone();
+    }
+    let p: Part = serde_json::from_value(doc).unwrap();
+    let defs: Vec<FnDef> = pieces.iter().map(|(d, _)| d.clone()).collect();
+    let read = Pieces::read(&p, |t| {
+        (0..defs.len())
+            .find(|k| t.fndef.item.as_uuid() == item(*k))
+            .map(|k| defs[k].clone())
+    });
+    (p, read)
+}
+
+const PORTS: &[&str] = &["1", "2", "3", "4", "5"];
+
+/// Rule 3: a valve whose coil is a solenoid inside it is a valve for a terminal, one with a coil of its own a valve; a
+/// part drawn with a cylinder's piece is a cylinder whatever card it began from, a gripper's piece a gripper.
+#[test]
+fn the_kind_follows_the_pieces() {
+    let kind = |pieces: &[(FnDef, &[&str])]| {
+        let (p, read) = part(pieces, json!({}));
+        pneumatic_kind(&p, &read)
+    };
+    assert_eq!(
+        kind(&[(valve(), PORTS), (coil(true), &["14"])]),
+        Some(PneuKind::TerminalValve)
+    );
+    assert_eq!(
+        kind(&[(valve(), PORTS), (coil(false), &["A1", "A2"])]),
+        Some(PneuKind::Valve)
+    );
+    assert_eq!(kind(&[(cylinder("DoubleActing"), &["A", "B"])]), Some(PneuKind::Cylinder));
+    assert_eq!(kind(&[(cylinder("Gripper"), &["A", "B"])]), Some(PneuKind::Gripper));
+}
+
+/// Rules 7 and the table of what a kind shows: a tube shows no Pneumatics group and a fitting no Ports; a cylinder shows
+/// no coil, unless it holds a coil voltage, which is then shown.
+#[test]
+fn a_kind_shows_its_fields_and_every_field_that_holds_a_value() {
+    let paths = |p: &Part, read: &Pieces| -> Vec<&str> { fields_of(p, read).iter().map(|f| f.path).collect() };
+    let (tube, read) = part(
+        &[],
+        json!({"kind": "tube", "sections": {"fluid": {"tube": {"od": 6_000_000, "id": 4_000_000}}}}),
+    );
+    assert!(
+        !fields_of(&tube, &read).iter().any(|f| f.group == Group::Valve),
+        "{:?}",
+        paths(&tube, &read)
+    );
+    let (fitting, read) = part(
+        &[],
+        json!({"sections": {"fluid": {"fitting": {"port_thread": "G1/8", "tube_od": 6_000_000}}}}),
+    );
+    assert!(
+        !paths(&fitting, &read).contains(&"sections.fluid.ports"),
+        "{:?}",
+        paths(&fitting, &read)
+    );
+    let (plain, read) = part(&[(cylinder("DoubleActing"), &["A", "B"])], json!({}));
+    assert!(!paths(&plain, &read).contains(&"sections.fluid.coil.voltage"));
+    let (held, read) = part(
+        &[(cylinder("DoubleActing"), &["A", "B"])],
+        json!({"sections": {"fluid": {"coil": {"voltage": "24"}}}}),
+    );
+    assert!(paths(&held, &read).contains(&"sections.fluid.coil.voltage"));
+}
+
+/// §5.14.2 and proof 3: a cylinder's ports A and B are no clamps, so the clamp check lacks nothing of it; a stand-alone
+/// valve's ports 1 to 5 are none either, so it lacks clamp data while its coil pins A1 and A2 have none and nothing
+/// once they have it.
+#[test]
+fn the_clamp_check_reads_the_pins_that_are_no_ports() {
+    let (cyl, read) = part(&[(cylinder("DoubleActing"), &["A", "B"])], json!({}));
+    assert!(lacking(&cyl, &read, Feature::ClampFit).is_empty());
+    let pieces = [(valve(), PORTS), (coil(false), &["A1", "A2"][..])];
+    let (bare, read) = part(&pieces, json!({}));
+    assert!(!lacking(&bare, &read, Feature::ClampFit).is_empty());
+    // The coil pins A1 and A2 given the clamp of their plug; the ports none.
+    let mut doc = serde_json::to_value(&bare).unwrap();
+    for cp in doc["cp_pattern"].as_array_mut().expect("its pins") {
+        if cp["designation"].as_str().is_some_and(|d| d.starts_with('A')) {
+            for (k, v) in [
+                ("clamp_type", json!("screw")),
+                ("csa_min", json!("0.5")),
+                ("csa_max", json!("1.5")),
+                ("max_conductors", json!(1)),
+            ] {
+                cp[k] = v;
+            }
+        }
+    }
+    let clamped: Part = serde_json::from_value(doc).unwrap();
+    assert!(lacking(&clamped, &read, Feature::ClampFit).is_empty());
+}

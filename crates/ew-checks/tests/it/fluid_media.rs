@@ -337,47 +337,66 @@ fn ew_fl_006_reports_a_tube_rated_too_low_or_of_another_size() {
     );
 }
 
+/// A valve with a 6 mm port 2 at `position` of the valve terminal whose part's fluid section is `module`, its port 2
+/// tubed to a cylinder.
+fn valve_on_module(module: &Value, position: u16) -> Fx {
+    let mut fx = base();
+    fx.part(0x655, "MODULE-1", &json!({"sections": {"fluid": module}}));
+    fx.part(
+        0x656,
+        "VLV-6",
+        &json!({"sections": {"fluid": {"ports": [{"designation": "2", "push_in_od": 6_000_000}]}}}),
+    );
+    fx.push(json!({"$k": "plc_config_project", "id": us(CFG), "name": "PLC1", "profile": "siemens-tia-intl@2027.1"}));
+    fx.device(VT, "U", Some(1)).with(
+        "plc_station",
+        json!({"config_project": us(CFG), "role": "valve_terminal"}),
+    );
+    fx.with_parts(VT, &[0x655]);
+    part_of(&mut fx, V1, "Q", 1, (VALVE_DEF, VALVE_SYM));
+    fx.with_parts(V1, &[0x656]);
+    fx.rec_mut(&us(V1))["parent"] = json!(us(VT));
+    fx.rec_mut(&us(V1))["position"] = json!(position);
+    part_of(&mut fx, CYL, "M", 1, (CYL_DEF, CYL_SYM));
+    fx.conn(
+        0x4001,
+        P1,
+        at(V1, 1),
+        at(CYL, 0),
+        &json!({"kind": {"fluid": {"tube": {"part": {"copy": us(TUBE_PART)}}}}}),
+    );
+    fx
+}
+
 /// EW-FL-006 on a valve of a valve terminal: the port's push-in size is the module's entry for the valve's position,
 /// over the valve's own part's; an entry for another position does not apply.
 #[test]
 fn ew_fl_006_reads_a_valve_module_s_port_for_the_valve_s_position() {
-    let circuit = |position: u16| {
-        let mut fx = base();
-        fx.part(
-            0x655,
-            "MODULE-1",
-            &json!({"sections": {"fluid": {"ports": [{"designation": "2", "position": 1, "push_in_od": 8_000_000}]}}}),
-        );
-        fx.part(
-            0x656,
-            "VLV-6",
-            &json!({"sections": {"fluid": {"ports": [{"designation": "2", "push_in_od": 6_000_000}]}}}),
-        );
-        fx.push(json!({"$k": "plc_config_project", "id": us(CFG), "name": "PLC1", "profile": "siemens-tia-intl@2027.1"}));
-        fx.device(VT, "U", Some(1)).with(
-            "plc_station",
-            json!({"config_project": us(CFG), "role": "valve_terminal"}),
-        );
-        fx.with_parts(VT, &[0x655]);
-        part_of(&mut fx, V1, "Q", 1, (VALVE_DEF, VALVE_SYM));
-        fx.with_parts(V1, &[0x656]);
-        fx.rec_mut(&us(V1))["parent"] = json!(us(VT));
-        fx.rec_mut(&us(V1))["position"] = json!(position);
-        part_of(&mut fx, CYL, "M", 1, (CYL_DEF, CYL_SYM));
-        fx.conn(
-            0x4001,
-            P1,
-            at(V1, 1),
-            at(CYL, 0),
-            &json!({"kind": {"fluid": {"tube": {"part": {"copy": us(TUBE_PART)}}}}}),
-        );
-        fx
-    };
+    let module = json!({"ports": [{"designation": "2", "position": 1, "push_in_od": 8_000_000}]});
+    let circuit = |position: u16| valve_on_module(&module, position);
     assert_eq!(
         messages(&circuit(1), "EW-FL-006"),
         ["tube -1Q1:2 → -1M1:A is 6 mm outside, but port -1Q1:2 takes 8 mm"]
     );
     assert_eq!(messages(&circuit(2), "EW-FL-006"), Vec::<String>::new());
+}
+
+/// EW-FL-006 on a valve terminal of 4 to 24 positions (doc 07 §5.14.1 rule 2): its row of port 2 without a position
+/// holds at position 7, which has no row of its own; the row of position 1 holds at position 1 alone.
+#[test]
+fn ew_fl_006_reads_a_terminal_s_row_without_position_at_any_other_position() {
+    let module = json!({
+        "position_range": {"min": 4, "max": 24},
+        "ports": [
+            {"designation": "2", "push_in_od": 8_000_000},
+            {"designation": "2", "position": 1, "push_in_od": 6_000_000},
+        ],
+    });
+    assert_eq!(
+        messages(&valve_on_module(&module, 7), "EW-FL-006"),
+        ["tube -1Q1:2 → -1M1:A is 6 mm outside, but port -1Q1:2 takes 8 mm"]
+    );
+    assert_eq!(messages(&valve_on_module(&module, 1), "EW-FL-006"), Vec::<String>::new());
 }
 
 /// EW-FL-006 on a fitting (doc 11 §2.4 rule 8, §6): a fitting at a port of another thread, or for a tube of another

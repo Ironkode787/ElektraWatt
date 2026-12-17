@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Pneumatic parts by kind (doc 07 §5.14), made in Parts with made-up makers and numbers: what a valve of one's own
-//! writes and what replacing the sample's valve by it keeps.
+//! Pneumatic parts by kind (doc 07 §5.14), made in Parts with made-up makers and numbers: a cylinder's sizes read from
+//! its type, a valve's coils following its function, the sheet a device's function opens, and what a valve of one's
+//! own writes and keeps where it replaces the sample's valve.
 
 use crate::parts_place::{run, sample_with_my_parts};
 
@@ -128,4 +129,93 @@ fn a_valve_replaced_by_another_valve_function_keeps_its_place_and_its_tubes() {
     assert_eq!(draws, new_def, "drawn with the new valve's symbol");
     assert_eq!([tubes_at(&s, valve, "2"), tubes_at(&s, valve, "4")], tubes, "its tubes at 2 and 4");
     assert_eq!(functions(&s, q1, &ContactKind::Coil).len(), 2, "both coils");
+}
+
+/// The paths of a cylinder's piston and stroke on the sheet.
+const PISTON: &str = "sections.fluid.cylinder.piston";
+const STROKE: &str = "sections.fluid.cylinder.stroke";
+
+/// Proof 1 of doc 07 §5.14.3: a cylinder typed CY-40-250-X reads piston 40 and stroke 250, each marked as read; another
+/// type, CY-50-80-X, is followed; a piston typed 45 stays under another type, marked with what the type reads;
+/// AB40-250 reads nothing and says how a type is read; a gripper reads nothing.
+#[test]
+fn a_cylinder_reads_its_piston_and_stroke_from_its_type() {
+    let s = crate::common::new_project(11);
+    let start = |name| ew_api::parts::start_named(name).expect(name);
+    let sizes = |d: &ew_api::PartSheet| (d.text(PISTON).to_owned(), d.text(STROKE).to_owned());
+    let says = |d: &ew_api::PartSheet, path| d.type_says(path).map(|t| t.english());
+    let mut c = s.start_sheet(start("cylinder")).expect("a cylinder");
+    s.set_draft_field(&mut c, "type_designation", "CY-40-250-X").unwrap();
+    assert_eq!(sizes(&c), ("40".to_owned(), "250".to_owned()));
+    assert_eq!(says(&c, PISTON).as_deref(), Some("Read from its type CY-40-250-X."));
+    s.set_draft_field(&mut c, "type_designation", "CY-50-80-X").unwrap();
+    assert_eq!(sizes(&c), ("50".to_owned(), "80".to_owned()));
+    s.set_draft_field(&mut c, PISTON, "45").unwrap();
+    s.set_draft_field(&mut c, "type_designation", "CY-63-100-X").unwrap();
+    assert_eq!(sizes(&c), ("45".to_owned(), "100".to_owned()));
+    assert_eq!(says(&c, PISTON).as_deref(), Some("Its type CY-63-100-X reads 63 mm."));
+    let mut none = s.start_sheet(start("cylinder")).expect("a cylinder");
+    s.set_draft_field(&mut none, "type_designation", "AB40-250").unwrap();
+    assert_eq!(sizes(&none), (String::new(), String::new()));
+    assert!(says(&none, PISTON).is_some_and(|t| t.contains("series-piston-stroke")));
+    let mut gripper = s.start_sheet(start("gripper")).expect("a gripper");
+    s.set_draft_field(&mut gripper, "type_designation", "CY-40-250-X").unwrap();
+    assert!(gripper.text(PISTON).is_empty() && gripper.type_reading().is_none());
+}
+
+/// Rule 4: a stand-alone valve's coil pieces follow its function: a 5/2 valve with two solenoids has two coils and
+/// shows Solenoids 14, 12; back to one solenoid, one coil and 14.
+#[test]
+fn a_valve_s_coils_follow_its_function() {
+    let s = crate::common::new_project(12);
+    let mut v = s
+        .start_sheet(ew_api::parts::start_named("valve").expect("valve"))
+        .expect("a valve");
+    let coils = |d: &ew_api::PartSheet| {
+        (d.pieces.iter())
+            .filter(|p| p.what == ew_schema::starter::FN_VALVE_COIL)
+            .count()
+    };
+    assert_eq!(coils(&v), 1);
+    s.set_draft_field(&mut v, "pieces[0].what", "ew.fn.valve-5-2-sol-sol").unwrap();
+    assert_eq!((coils(&v), v.solenoids_shown().as_deref()), (2, Some("14, 12")));
+    s.set_draft_field(&mut v, "pieces[0].what", "ew.fn.valve-5-2-sol-spring").unwrap();
+    assert_eq!((coils(&v), v.solenoids_shown().as_deref()), (1, Some("14")));
+}
+
+/// Rule 11: Choose part…'s New part… on a device of a pneumatic function opens its card's sheet with the device's
+/// function and symbol as the first piece: the sample's cylinder -201M1 a cylinder, its valve -201K1-Q1 on the
+/// terminal a valve for a terminal; on a circuit breaker it opens nothing of its own.
+#[test]
+fn a_part_for_a_device_starts_from_its_function() {
+    use ew_derive::part_fields::PneuKind;
+    let s = crate::common::sample();
+    let main = |tag: &str| -> Uuid {
+        let q = s.query();
+        let d = device(&s, tag);
+        let f = (q.idx().functions_of_device(d).into_iter())
+            .find(|f| q.functions().get(*f).is_some_and(|f| f.role == ew_schema::FnRole::Main))
+            .expect("its main function");
+        f.as_uuid()
+    };
+    let cylinder = s
+        .new_part_for_function(main("-201M1"))
+        .expect("a pneumatic function")
+        .expect("its sheet");
+    assert_eq!(cylinder.pneumatic_kind(), Some(PneuKind::Cylinder));
+    // Its function, drawn with the starter's symbol, which the empty address names.
+    let key = {
+        let q = s.query();
+        let f = q.functions().get(Id::from_uuid(main("-201M1"))).expect("its function");
+        let d = q.fndefs().get(f.def).expect("its definition");
+        d.item.meta.key.as_ref().map(|k| k.as_str().to_owned())
+    };
+    assert_eq!(Some(cylinder.pieces[0].what.clone()), key);
+    assert_eq!(cylinder.pieces[0].symbol, "", "the device's symbol, the starter's");
+    let valve = s
+        .new_part_for_function(main("-201K1-Q1"))
+        .expect("a pneumatic function")
+        .expect("its sheet");
+    assert_eq!(valve.pneumatic_kind(), Some(PneuKind::TerminalValve));
+    assert!(s.new_part_for_function(main("-101F1")).is_none());
 }

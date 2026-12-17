@@ -1,0 +1,85 @@
+// SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Pneumatic parts in the window (doc 07 §5.14 rules 2, 10 and 12): New pneumatic part… asks What is it? at its
+//! Pneumatics cards, What it is lists a card's pieces first, and the toast of a new part's Save offers Use it now where
+//! a page places the part by itself. Made-up makers and numbers.
+
+use crate::common::{Tmp, assert_failed, done};
+use crate::parts_placed_as_made::{field, project};
+use ew_viewmodel::ew_api::part_fields::PneuKind;
+use ew_viewmodel::ew_api::part_pieces::piece_is_for;
+use ew_viewmodel::ew_api::parts::StartGroup;
+use ew_viewmodel::shell::ShellModel;
+use ew_viewmodel::shell::parts_place_state::Asking;
+use serde_json::json;
+
+/// What the place asks and at which group.
+fn asked(s: &ShellModel) -> Option<(Option<Asking>, Option<StartGroup>)> {
+    s.parts_place().map(|p| (p.asking, p.asked_at.0))
+}
+
+/// Rule 10: Fluid ▸ New pneumatic part… and `parts.new {group: "pneumatics"}` ask What is it? at its Pneumatics cards;
+/// a group the question has not is refused.
+#[test]
+fn new_pneumatic_part_asks_what_is_it_at_its_pneumatics() {
+    let tmp = Tmp::new("pneumatic-question");
+    let mut s = project(&tmp);
+    done(&mut s, "fluid.part_new", json!({}));
+    assert_eq!(asked(&s), Some((Some(Asking::WhatIsIt), Some(StartGroup::Fluid))));
+    done(&mut s, "parts.back", json!({}));
+    done(&mut s, "parts.new", json!({"group": "pneumatics"}));
+    assert_eq!(asked(&s), Some((Some(Asking::WhatIsIt), Some(StartGroup::Fluid))));
+    assert_failed(&mut s, "parts.new", json!({"group": "nothing"}));
+}
+
+/// Rule 2: What it is lists the pieces of the card's categories first: on a cylinder's sheet a cylinder's function
+/// comes before any electrical piece.
+#[test]
+fn what_it_is_lists_the_card_s_pieces_first() {
+    let tmp = Tmp::new("pneumatic-pieces");
+    let mut s = project(&tmp);
+    done(&mut s, "parts.new", json!({"start": "cylinder"}));
+    let open = s.parts_place().and_then(|p| p.sheet.as_ref()).expect("a sheet open");
+    let choices = open.piece_choices(0);
+    let first = choices.first().expect("pieces to choose");
+    assert!(
+        piece_is_for(&first.key, PneuKind::Cylinder),
+        "{:?}",
+        choices.iter().take(3).map(|c| &c.key).collect::<Vec<_>>()
+    );
+}
+
+/// Rule 12: the toast of a new cylinder's Save offers Use it now, which closes Parts and puts the cylinder on the
+/// pointer, on a fluid page made for it; a valve for a terminal, placed at a terminal's position, is offered nothing.
+#[test]
+fn use_it_now_puts_a_new_cylinder_on_the_pointer() {
+    let tmp = Tmp::new("pneumatic-use-now");
+    let mut s = project(&tmp);
+    done(&mut s, "parts.new", json!({"start": "cylinder"}));
+    field(&mut s, "manufacturer", "Example");
+    field(&mut s, "part_number", "CY-32-100-X");
+    done(&mut s, "parts.save", json!({}));
+    let toast = s.toast().cloned().expect("the Save's toast");
+    assert!(toast.actions().contains(&"use_now"), "{:?}", toast.actions());
+    done(
+        &mut s,
+        "notifications.run",
+        json!({"entry": toast.serial, "action": "use_now"}),
+    );
+    assert!(s.parts_place().is_none(), "Parts closed");
+    assert_eq!(s.tool().name(), "place");
+}
+
+/// Rule 12: a valve for a terminal is placed at a terminal's position, so its Save's toast offers nothing.
+#[test]
+fn a_valve_for_a_terminal_is_not_offered_use_it_now() {
+    let tmp = Tmp::new("pneumatic-no-use-now");
+    let mut s = project(&tmp);
+    done(&mut s, "parts.new", json!({"start": "terminal_valve"}));
+    field(&mut s, "manufacturer", "Example");
+    field(&mut s, "part_number", "VX-1");
+    done(&mut s, "parts.save", json!({}));
+    let toast = s.toast().cloned().expect("the Save's toast");
+    assert!(!toast.actions().contains(&"use_now"), "{:?}", toast.actions());
+}
