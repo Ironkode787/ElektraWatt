@@ -98,8 +98,9 @@ impl Whole {
         out
     }
 
-    /// The entities of the selection a copy takes, before the marks of its actuators ([`Self::copy_targets`]).
-    fn selected_targets(&self) -> Vec<EntityRef> {
+    /// The entities of the selection a copy takes, before the marks of its actuators ([`Self::copy_targets`]): what a
+    /// move, a turn and a mirror take.
+    pub(super) fn selected_targets(&self) -> Vec<EntityRef> {
         let tables = self.canvas().map(|c| Arc::clone(&c.page().tables));
         let mut out: Vec<EntityRef> = Vec::new();
         for e in &self.tools.selection.items {

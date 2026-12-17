@@ -794,11 +794,12 @@ impl Area<State> {
 
     /// The representations of the page shown that the selection names by reference: for a selected device or function
     /// the page tables do not list, the representations drawing it; empty when nothing of the selection is drawn here.
+    /// An actuator's marks are not among them: N-FL-6 puts them where its turn or move leaves them (doc 11 §3.4 rule 4).
     fn drawn_reps_of_selection(&self) -> Vec<EntityRef> {
         let Some(page) = self.canvas().map(|c| Arc::clone(c.page())) else {
             return Vec::new();
         };
-        self.copy_targets()
+        self.selected_targets()
             .into_iter()
             .filter(|e| crate::tools::entity_kind(&page.tables, *e) == Some(EntityKind::Rep))
             .collect()

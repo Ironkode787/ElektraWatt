@@ -268,3 +268,38 @@ fn the_actuator_table_offers_its_sensors_and_delete_takes_the_marks() {
     }
     s.shutdown();
 }
+
+/// A cylinder selected by its tag turns as its symbol selected on the page does: its marks are not turned with it as a
+/// group but go to the places N-FL-6 derives (doc 11 §3.4 rules 4 and 5: only Delete, Cut, Copy and Duplicate take
+/// them along).
+#[test]
+fn a_cylinder_turned_by_its_tag_leaves_its_marks_to_their_derived_places() {
+    let tmp = Tmp::new("sensors-turn");
+    let mut s = tmp.sample_in(Mode::Headless, true, "201");
+    let m1 = select(&mut s, "-201M1");
+    done(&mut s, "fluid.add_sensors", json!({ "actuators": [m1.clone()] }));
+    let marks = |s: &ShellModel| -> Vec<((i64, i64), u8)> {
+        let t = tables(s);
+        let mut out: Vec<_> = (t.reps.iter())
+            .filter(|r| r.device.is_some_and(|d| d.to_string() != m1) && r.symbol_key.contains("cylinder-sensor"))
+            .map(|r| (r.pos, r.orient))
+            .collect();
+        out.sort_unstable();
+        out
+    };
+    let rep = tables(&s)
+        .reps
+        .iter()
+        .find(|r| r.device.is_some_and(|d| d.to_string() == m1))
+        .expect("the cylinder's symbol")
+        .id;
+    done(&mut s, "select.set", json!({ "ids": [rep.to_string()] }));
+    done(&mut s, "tool.rotate_cw", json!({}));
+    let by_symbol = marks(&s);
+    done(&mut s, "edit.undo", json!({}));
+    select(&mut s, "-201M1");
+    done(&mut s, "tool.rotate_cw", json!({}));
+    assert_eq!(marks(&s).len(), 2, "both marks on the page");
+    assert_eq!(marks(&s), by_symbol);
+    s.shutdown();
+}
