@@ -240,13 +240,14 @@ impl Area<State> {
                     Some(at) if by_state && at.state.is_some() => {
                         at.state.map(|state| OccupancyParam::Valve { state, part: None })
                     }
-                    Some(at) if !by_state && at.blank => Some(OccupancyParam::Blank { part: None }),
-                    Some(at) if !by_state => {
-                        self.valve_part_at(at.holder).map(|part| OccupancyParam::Valve {
-                            state: ValveStateParam::Used,
-                            part: Some(Id::from_uuid(part)),
-                        })
-                    }
+                    // A plate's part goes down with it.
+                    Some(at) if !by_state && at.blank => Some(OccupancyParam::Blank {
+                        part: self.holder_part(at.holder).map(Id::from_uuid),
+                    }),
+                    Some(at) if !by_state => self.holder_part(at.holder).map(|part| OccupancyParam::Valve {
+                        state: ValveStateParam::Used,
+                        part: Some(Id::from_uuid(part)),
+                    }),
                     _ => None,
                 };
                 let Some(holds) = holds else {
@@ -284,8 +285,9 @@ impl Area<State> {
         self.range_refused(cursor, out)
     }
 
-    /// The part copy of the valve `holder`, as its row names it; `None` for no valve or a valve without a part.
-    fn valve_part_at(&self, holder: Option<Uuid>) -> Option<Uuid> {
+    /// The part copy of the valve or blanking plate `holder`, as its row names it; `None` for an empty position or a
+    /// holder without a part.
+    fn holder_part(&self, holder: Option<Uuid>) -> Option<Uuid> {
         let session = self.project_session()?;
         session.device_part(holder?)
     }

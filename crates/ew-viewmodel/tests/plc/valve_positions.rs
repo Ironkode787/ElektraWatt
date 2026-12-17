@@ -244,6 +244,53 @@ fn a_paste_leaves_out_the_lines_it_cannot_place() {
     assert!(toast.ends_with("2 lines were left out."), "{toast}");
 }
 
+/// The plate of a terminal's position 2 carries part `part`, as a plate of the project does.
+fn plate_with_part(s: &mut ShellModel, terminal: Uuid, part: Uuid) {
+    let occupancy = json!({"module": terminal.to_string(), "position": 2,
+        "occupancy": {"blank": {"part": part.to_string()}}});
+    done(
+        s,
+        "command.run",
+        json!({"cmd": "valve.set_occupancy", "params": occupancy}),
+    );
+}
+
+/// Doc 10 §3.7, Fill down: the first row's blanking plate goes down with its part; the bar's Blanking plate keeps the
+/// part of a plate it finds.
+#[test]
+fn a_plate_keeps_its_part_down_the_range() {
+    let tmp = Tmp::new("positions-plate-part");
+    let (mut s, terminal) = terminal(&tmp, 4);
+    select(&mut s, terminal, 1, false);
+    let valve = catalogue_part(&s, VALVE);
+    done(
+        &mut s,
+        "plc.rack_positions",
+        json!({"op": "fill", "part": valve.to_string()}),
+    );
+    done(&mut s, "preview.apply", json!({}));
+    plate_with_part(&mut s, terminal, valve);
+    select(&mut s, terminal, 2, false);
+    select(&mut s, terminal, 4, true);
+    done(&mut s, "plc.rack_positions", json!({"op": "fill_down"}));
+    done(&mut s, "preview.apply", json!({}));
+    select(&mut s, terminal, 1, false);
+    select(&mut s, terminal, 4, true);
+    done(&mut s, "plc.rack_positions", json!({"op": "blank"}));
+    done(&mut s, "preview.apply", json!({}));
+    assert_eq!(holds(&s, terminal), vec!["plate"; 4]);
+    done(&mut s, "file.save", json!({}));
+    let (session, _) =
+        ew_viewmodel::ew_api::Session::open_read_only(&tmp.0.join("new.ew"), "test").expect("the project");
+    let view = session.rack_view(terminal).expect("its rack");
+    let parts: Vec<Option<Uuid>> = view
+        .cells
+        .iter()
+        .map(|c| c.at.holder.and_then(|h| session.device_part(h)))
+        .collect();
+    assert_eq!(parts, [None, Some(valve), Some(valve), Some(valve)]);
+}
+
 /// Doc 10 "the station's view", the header: Positions typed in place is `valve_terminal.set_count`, previewed; Order
 /// code 1 and 2 are typed in place, and an emptied code goes.
 #[test]
