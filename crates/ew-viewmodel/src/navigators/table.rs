@@ -234,6 +234,9 @@ pub struct Chooser {
 /// - Connections: what the fitter's work is typed and read in (doc 13 §12): the ends with their pins, the colour, the
 ///   cross-section, the length and the treatment of each end; the dock widens the column to show them (Potential,
 ///   Source, Via, Wire part, Pages, Length from, the ends' parts and strip lengths in the chooser).
+/// - Tubes: the columns a person works in (doc 11 §7): the ends, the medium, the tube part and its size, the length with
+///   its source, the fittings and the location change, all on screen at 1920 × 1080 (the ends' roles, Line, Material,
+///   Colour and Page in the chooser).
 pub fn opening_columns(kind: NavKind) -> Option<&'static [&'static str]> {
     match kind {
         NavKind::Pages => Some(&["title", "changed_in"]),
@@ -247,6 +250,18 @@ pub fn opening_columns(kind: NavKind) -> Option<&'static [&'static str]> {
             "length",
             "from_end",
             "to_end",
+        ]),
+        NavKind::Fluid | NavKind::Tubes => Some(&[
+            "from",
+            "to",
+            "medium",
+            "part",
+            "size",
+            "length",
+            "length_source",
+            "fitting_a",
+            "fitting_b",
+            "location",
         ]),
         _ => None,
     }

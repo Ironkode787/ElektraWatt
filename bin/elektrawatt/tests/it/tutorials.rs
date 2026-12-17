@@ -921,26 +921,26 @@ fn tutorial_a_pneumatic_circuit_runs_as_its_page_says() {
     assert_eq!(
         lines_of(&tubes, &["row \"2."]),
         [
-            "row \"2.1\" \"-2M1:A\" \"consumer\" \"-2R1:1\" \"port\" \"Compressed air\" \"working\" \"6×4\" \"PU\" \"BU\" \
-             \"EW-GEN-TUB-6\" \"—\" \"missing\" \"\" \"\" \"\" \"2\" cursor \"Tag\"",
-            "row \"2.2\" \"-2Q1:4\" \"working\" \"-2R1:2\" \"port\" \"Compressed air\" \"working\" \"6×4\" \"PU\" \"BU\" \
-             \"EW-GEN-TUB-6\" \"—\" \"missing\" \"\" \"\" \"\" \"2\"",
-            "row \"2.3\" \"-2M1:B\" \"consumer\" \"-2R2:1\" \"port\" \"Compressed air\" \"working\" \"6×4\" \"PU\" \"BU\" \
-             \"EW-GEN-TUB-6\" \"—\" \"missing\" \"\" \"\" \"\" \"2\"",
-            "row \"2.4\" \"-2Q1:2\" \"working\" \"-2R2:2\" \"port\" \"Compressed air\" \"working\" \"6×4\" \"PU\" \"BU\" \
-             \"EW-GEN-TUB-6\" \"—\" \"missing\" \"\" \"\" \"\" \"2\"",
-            "row \"2.5\" \"-2X1:1\" \"port\" \"-2V1:1\" \"supply\" \"Compressed air\" \"working\" \"6×4\" \"PU\" \"BU\" \
-             \"EW-GEN-TUB-6\" \"—\" \"missing\" \"\" \"\" \"\" \"2\"",
-            "row \"2.6\" \"-2V1:2\" \"working\" \"-2Q1:1\" \"supply\" \"Compressed air\" \"working\" \"6×4\" \"PU\" \"BU\" \
-             \"EW-GEN-TUB-6\" \"—\" \"missing\" \"\" \"\" \"\" \"2\"",
+            "row \"2.1\" \"-2M1:A\" \"-2R1:1\" \"Compressed air\" \"EW-GEN-TUB-6\" \"6×4\" \"—\" \
+             \"missing\" \"\" \"\" \"\" cursor \"Tag\"",
+            "row \"2.2\" \"-2Q1:4\" \"-2R1:2\" \"Compressed air\" \"EW-GEN-TUB-6\" \"6×4\" \"—\" \
+             \"missing\" \"\" \"\" \"\"",
+            "row \"2.3\" \"-2M1:B\" \"-2R2:1\" \"Compressed air\" \"EW-GEN-TUB-6\" \"6×4\" \"—\" \
+             \"missing\" \"\" \"\" \"\"",
+            "row \"2.4\" \"-2Q1:2\" \"-2R2:2\" \"Compressed air\" \"EW-GEN-TUB-6\" \"6×4\" \"—\" \
+             \"missing\" \"\" \"\" \"\"",
+            "row \"2.5\" \"-2X1:1\" \"-2V1:1\" \"Compressed air\" \"EW-GEN-TUB-6\" \"6×4\" \"—\" \
+             \"missing\" \"\" \"\" \"\"",
+            "row \"2.6\" \"-2V1:2\" \"-2Q1:1\" \"Compressed air\" \"EW-GEN-TUB-6\" \"6×4\" \"—\" \
+             \"missing\" \"\" \"\" \"\"",
             // Step 19: the terminal's own supply port 1.
-            "row \"2.7\" \"-2X2:1\" \"port\" \"-2K1:1\" \"supply\" \"Compressed air\" \"working\" \"6×4\" \"PU\" \"BU\" \
-             \"EW-GEN-TUB-6\" \"—\" \"missing\" \"\" \"\" \"\" \"2\"",
+            "row \"2.7\" \"-2X2:1\" \"-2K1:1\" \"Compressed air\" \"EW-GEN-TUB-6\" \"6×4\" \"—\" \
+             \"missing\" \"\" \"\" \"\"",
             // Steps 21 and 22: the terminal's valve -2Q2 drives the cylinder -2M2, fed through the terminal.
-            "row \"2.8\" \"-2Q2:4\" \"working\" \"-2M2:A\" \"consumer\" \"Compressed air\" \"working\" \"6×4\" \"PU\" \"BU\" \
-             \"EW-GEN-TUB-6\" \"—\" \"missing\" \"\" \"\" \"\" \"2\"",
-            "row \"2.9\" \"-2Q2:2\" \"working\" \"-2M2:B\" \"consumer\" \"Compressed air\" \"working\" \"6×4\" \"PU\" \"BU\" \
-             \"EW-GEN-TUB-6\" \"—\" \"missing\" \"\" \"\" \"\" \"2\"",
+            "row \"2.8\" \"-2Q2:4\" \"-2M2:A\" \"Compressed air\" \"EW-GEN-TUB-6\" \"6×4\" \"—\" \
+             \"missing\" \"\" \"\" \"\"",
+            "row \"2.9\" \"-2Q2:2\" \"-2M2:B\" \"Compressed air\" \"EW-GEN-TUB-6\" \"6×4\" \"—\" \
+             \"missing\" \"\" \"\" \"\"",
         ]
     );
     assert_eq!(

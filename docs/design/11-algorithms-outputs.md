@@ -385,7 +385,10 @@ print them, after "≈" where marked; Show opens the device's Duty group (a unit
 fluid navigator (rail entry Fluid) in the left column, the tube table and the medium table as tabs of the bottom dock.
 The fluid navigator lists Valve terminals → each terminal → its modules → their valves, then Fluid devices (every other
 device at a line's end), each device with its lines (`→ <the other end's port>`, from `tube_rows`), then Media, each
-with the line count of its zones. The tube table is the `tube_list` rows; its Tube part and Length cells are the new
+with the line count of its zones. The tube table is the `tube_list` rows. It opens on the columns a person works in, in
+this order: Tag, From, To, Medium, Tube part, OD×ID, Length, Source, Fitting A, Fitting B and Location change, all on
+screen at 1920 × 1080 with the Project panel open; the ends' roles, Line, Material, Colour and Page stay under
+Columns. Its Tube part and Length cells are the new
 `fields.set` paths `tube_part` and `tube_length` of a fluid line (refused on another connection; the length typed in
 millimetres), which Properties shows on fluid lines too. Its Fitting A and Fitting B cells are the `fields.set` paths
 `fitting_a` and `fitting_b`, written on the line whose end the row's end is (a part reference, `null` for none); a

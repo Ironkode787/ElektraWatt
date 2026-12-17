@@ -106,8 +106,8 @@ on the fluid page: it belongs to the valve and stands on an electrical page, whe
     **6/4 mm PU · EW-GEN-TUB-6** and confirm.
     The toast says "The default tube is 6/4 mm PU now: every tube without one of its own takes it."
 24. Choose **Tube table** on the Fluid tab (**Fluid ▸ Lists ▸ Tube table**).
-    The tube list opens under the page, one row per tube with its two ends, its medium (Compressed air), its line kind
-    and its size, 6×4 PU. The length stays empty until you type it.
+    The tube list opens under the page, one row per tube with its two ends, its medium (Compressed air), its tube
+    part EW-GEN-TUB-6 and its size, 6×4. The length stays empty until you type it.
 25. Choose **File ▸ Save** (`Ctrl+S`).
     The title bar no longer marks the project as changed.
 
@@ -124,6 +124,7 @@ station on the bus: its output is given by its position, and nothing is wired pe
 - A valve's solenoid is drawn on an electrical page from the valve, and the two know each other.
 - A valve terminal is drawn as its positions; a click on a cell fills it, and its valve stands there with ports a
   tube reaches. The terminal's own supply port 1 feeds every valve on it.
-- The tube table lists the tubes with their ends, medium and size; **Output ▸ Report block…** prints it as a tube list.
+- The tube table lists the tubes with their ends, medium, tube part and size; **Output ▸ Report block…** prints it as a
+  tube list.
 
 To look up these jobs later, see [Work in the Fluid workspace](../how-to/fluid-workspace.md).
