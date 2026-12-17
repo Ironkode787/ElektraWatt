@@ -120,5 +120,8 @@ fn a_row_of_terminals_wider_than_the_area_is_refused_with_its_size() {
         notice.contains("does not fit in this page's drawing area"),
         "{notice}"
     );
+    // Its own words stand in the status bar as a plain refusal's do: the pause after it keeps them.
+    done(&mut s, "canvas.dwell", json!({"ms": 80}));
+    assert_eq!(s.tool_notice(), Some(notice));
     s.shutdown();
 }

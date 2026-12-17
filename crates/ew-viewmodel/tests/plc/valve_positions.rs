@@ -435,6 +435,40 @@ fn placing_a_terminal_asks_its_count() {
     assert_eq!(holds(&s, terminal).len(), 8);
 }
 
+/// Doc 11 §3.2 rule 2 and doc 16a P3: a count the Positions field refuses is said once, under the field: neither the
+/// banner nor the status bar repeats it, when it is typed nor when the click it refuses follows.
+#[test]
+fn a_refused_count_is_said_under_its_field_alone() {
+    let tmp = Tmp::new("positions-said-once");
+    let mut s = tmp.empty_shell(Mode::Headless);
+    make_project(&mut s, &tmp.0.join("new.ew"), &[("102", "fluid", "Fluid")]);
+    done(
+        &mut s,
+        "place.pick",
+        json!({"part": "EW-GEN-VTM-2", "template": 0}),
+    );
+    let typed = s.run_said(
+        Some("fluid.positions"),
+        |s| s.dispatch("fluid.positions", &json!({"text": "30"})),
+        |_| false,
+    );
+    assert!(matches!(typed, ew_viewmodel::shell::Outcome::Failed { .. }));
+    let sentence = s.positions_card().and_then(|c| c.refused).map(|(_, why)| why);
+    assert!(sentence.is_some(), "the field says it");
+    assert_eq!(s.banner(), None, "no banner repeats it");
+    let at = grid_point(&s, (10, 10));
+    crate::common::cursor(&mut s, at);
+    let clicked = s.run_said(
+        Some("canvas.activate"),
+        |s| s.dispatch("canvas.activate", &json!({})),
+        |_| false,
+    );
+    assert!(matches!(clicked, ew_viewmodel::shell::Outcome::Refused { .. }), "{clicked:?}");
+    assert_eq!(s.banner(), None);
+    assert_eq!(s.tool_notice(), None, "the status bar does not repeat it");
+    assert_eq!(s.positions_card().and_then(|c| c.refused).map(|(_, why)| why), sentence);
+}
+
 /// Doc 10 "the station's view": a multipin terminal, which is no station, opens the same view under Positions…: it
 /// says it is wired by its plug, its catalogue lists the valves for a terminal alone, and its To do names the
 /// electrical page its plug is on none of.

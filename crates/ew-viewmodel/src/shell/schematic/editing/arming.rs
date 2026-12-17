@@ -731,7 +731,7 @@ impl Area<State> {
 
     /// `fluid.positions {text}`: the count typed into the Positions field while a valve terminal's part made in a range
     /// hangs on the pointer; the box drawn as positions follows it. A count outside the part's range, or no whole
-    /// number, stays in the field with the sentence under it, and is refused in those words.
+    /// number, stays in the field with the sentence under it, and is refused in those words, said there alone.
     pub(crate) fn act_fluid_positions(&mut self, p: &Map<String, Value>) -> Outcome {
         let text = match string_param(p, "text") {
             Ok(Some(t)) => t.to_owned(),
@@ -755,6 +755,7 @@ impl Area<State> {
             .and_then(|c| c.refused)
             .map(|(_, why)| why)
             .unwrap_or_default();
+        self.said_at(crate::shell::said::Said::ToolField);
         Outcome::Failed { message: why }
     }
 }

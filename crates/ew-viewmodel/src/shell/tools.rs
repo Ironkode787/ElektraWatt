@@ -643,7 +643,8 @@ impl Whole {
         }
         match self.run_tool(ev) {
             Some(out) => {
-                let refused = matches!(out, ToolOutput::Refused(_));
+                // A refusal in the tool's own words stands as a plain one does.
+                let refused = matches!(out, ToolOutput::Refused(_) | ToolOutput::RefusedWith(..));
                 let committed = matches!(out, ToolOutput::Commit(_));
                 let out = self.apply_tool_output(out);
                 // The refused press's point; a refused Enter (no pointer point) is kept until the pointer or the
@@ -769,6 +770,22 @@ impl Whole {
             ToolOutput::RefusedWith(reason_key, text) => {
                 self.tools.overlay = Overlay::default();
                 self.tools.preview = None;
+                self.tools.announcement = Some(text.clone());
+                // A refusal the tool's options card shows under its field is said there alone (doc 16a P3).
+                let in_field = self
+                    .tools
+                    .tool
+                    .as_any()
+                    .and_then(|a| a.downcast_ref::<crate::tools::BlackBoxTool>())
+                    .and_then(crate::tools::BlackBoxTool::positions_card)
+                    .and_then(|c| c.refused)
+                    .is_some_and(|(_, why)| why == text);
+                if in_field {
+                    self.said_at(crate::shell::said::Said::ToolField);
+                    return Outcome::Refused {
+                        reason: reason_key.into(),
+                    };
+                }
                 self.tools.notice = Some(crate::strings::Kept::said(text.clone()));
                 self.tools.notice_sticky = true;
                 // A part in a cut-out dropped on the plate or a rail: the toast offers the door's page (doc 12 §3.3).
@@ -778,9 +795,8 @@ impl Whole {
                         key!("layout-open-door"),
                         vec![("layout.surface_page", serde_json::json!({ "surface": "door" }))],
                     );
-                    self.notify_offer(text.clone(), door);
+                    self.notify_offer(text, door);
                 }
-                self.tools.announcement = Some(text);
                 Outcome::Refused {
                     reason: reason_key.into(),
                 }

@@ -158,6 +158,8 @@ pub(super) enum Said {
     Sheet,
     /// In the line of the table of a navigator in table mode, where a refused cell edit stands.
     Table,
+    /// Under the field of the active tool's options card that holds the refused text (a valve terminal's Positions).
+    ToolField,
 }
 
 impl Frame {
@@ -272,7 +274,7 @@ impl Whole {
         };
         // What the step said itself, under the palette's form, under a drawn Properties row (a `props.*` action's),
         // under a station's rack, with the symbol editor's draft, in a toast that offers the way on, under the
-        // wizard's field or at the foot of Parts' sheet, is not made a banner as well (P3).
+        // wizard's field, at the foot of Parts' sheet or under a tool's field, is not made a banner as well (P3).
         match self.reported.placed.take() {
             Some(Said::Row(row)) if action.is_some_and(|a| a.starts_with("props.")) && drew_row(&row) => {
                 return;
@@ -284,7 +286,8 @@ impl Whole {
                 | Said::Toast
                 | Said::Wizard
                 | Said::Sheet
-                | Said::Table,
+                | Said::Table
+                | Said::ToolField,
             ) => {
                 return;
             }
