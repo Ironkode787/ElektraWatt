@@ -144,7 +144,7 @@ fn the_station_view_changes_the_parts() {
     done(&mut s, "plc.rack_select", json!({"head": true}));
     let join = menu(&s).into_iter().find(|(l, ..)| l == "Join the drawing").expect("on the head");
     assert!(
-        !join.1 && join.2.as_deref().is_some_and(|why| why.contains("positions 1–24 of ")),
+        !join.1 && join.2.as_deref().is_some_and(|why| why.starts_with("Positions 1–24 of ")),
         "{join:?}"
     );
     select(&mut s, t, 2);

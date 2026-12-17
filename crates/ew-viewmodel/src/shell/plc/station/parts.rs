@@ -126,9 +126,10 @@ impl Whole {
             params["last"] = last;
         }
         let mut item = self.aimed("fluid.parts", params, label)?;
+        // The reason stands alone under the entry: it starts with a capital.
         if let Err(words) = state {
             item.enabled = false;
-            item.reason = Some(words);
+            item.reason = Some(strings::sentence_start(&words).into_owned());
         }
         Some(item)
     }
