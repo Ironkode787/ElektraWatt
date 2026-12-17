@@ -250,9 +250,12 @@ impl Frame {
                 .map(crate::preview::PreviewNotice::line)
                 .collect(),
         };
-        self.preview
-            .notices
-            .extend(super::tools::preview_notices(&preview.outcome().notices));
+        // Then the command's notices the card has not placed among its own lines (Merge into… puts them before its last).
+        let said = super::tools::preview_notices(&preview.outcome().notices);
+        let rest: Vec<_> = (said.into_iter())
+            .filter(|n| !self.preview.notices.contains(n))
+            .collect();
+        self.preview.notices.extend(rest);
         let position = |page: Uuid| rows.iter().position(|r| r.id == page);
         let mut pages: Vec<usize> = preview
             .affected_pages()

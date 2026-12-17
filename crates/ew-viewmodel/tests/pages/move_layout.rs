@@ -385,6 +385,11 @@ fn merge_shows_its_card_before_it_deletes() {
         notices.iter().any(|n| n.starts_with("Devices moved: ")),
         "{notices:?}"
     );
+    let estimates = (notices.iter()).position(|n| n.starts_with("Estimated lengths moved: "));
+    assert!(
+        estimates.is_some_and(|i| i + 1 < notices.len()),
+        "the estimates' line before the last: {notices:?}"
+    );
     done(&mut s, "preview.apply", json!({}));
     assert_eq!(
         s.toast().map(|t| t.text.clone()).as_deref(),

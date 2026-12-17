@@ -871,8 +871,8 @@ fn move_layout_preview_details(
 }
 
 /// Merge into…'s lines, read from its preview: what it moves ([`moved_notices`]) with the devices whose node of
-/// `aspect` changes, the child nodes and the layout it gives the node `into`, then that the node merged (in words,
-/// `from`) is deleted.
+/// `aspect` changes, the child nodes and the layout it gives the node `into`, the command's notices (the estimated
+/// lengths it moves), then that the node merged (in words, `from`) is deleted.
 fn merge_preview_details(
     session: &ew_api::Session,
     preview: &ew_api::Preview,
@@ -900,6 +900,8 @@ fn merge_preview_details(
             ));
         }
     }
+    // What the command moves beyond its records (the estimated lengths) stands with the rest, before the closing line.
+    rows.extend(crate::shell::tools::preview_notices(&preview.outcome().notices));
     rows.push(crate::preview::PreviewNotice::line(strings::keyed(
         key!("preview-merge-deleted"),
         vec![from.into()],

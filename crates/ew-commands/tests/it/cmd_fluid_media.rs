@@ -524,8 +524,8 @@ fn merging_locations_moves_the_estimates_and_keeps_a_pair_once() {
     assert_eq!(
         said,
         [
-            "the estimated lengths of +FLD now name +CAB",
-            "estimated length row 3 goes: it now names the pair of row 2"
+            "estimated lengths moved: those of +FLD now name +CAB",
+            "estimated length row 3 is deleted: it now names the pair of row 2"
         ]
     );
     e.undo(&ew_commands::Origin::Gui).expect("undo");
