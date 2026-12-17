@@ -638,6 +638,135 @@ fn a_deleted_sensor_frees_its_input() {
     );
 }
 
+/// Doc 10 §3.3 and §3.7, a sensor plugged into an input module of a valve terminal: -201K1 drives -201M1, so the inputs
+/// of the starter input module put into it are offered first; plugged, the module's cell on its card prints the sensor,
+/// and the Actuator table and the I/O list name the input with the terminal's tag; deleting the module frees the
+/// sensor, which EW-FL-017 then names. Each is one undo step.
+#[test]
+fn a_sensor_plugs_into_the_input_module_of_the_terminal_that_drives_it() {
+    let mut s = common::sample();
+    let (k1, m1) = (device(&s, "-201K1"), device(&s, "-201M1"));
+    let starter = common::library_part(&s, "EW-GEN-VTI-1");
+    let copy = (s.library_parts().into_iter())
+        .find(|c| c.id.as_uuid() == starter)
+        .expect("the starter input module");
+    let doc = serde_json::to_value(ew_schema::LibDocument::Part(copy)).expect("JSON");
+    let part = json!({"part": {"copy": starter.to_string()}, "qty": "1"});
+    let r = run(
+        &mut s,
+        "plc.add_module",
+        json!({"station": k1.to_string(), "part": part, "copies": [doc]}),
+    );
+    let module: Id<Device> = Id::from_uuid(r.outcome.primary.expect("the module").1.as_uuid());
+    // Its card on the PLC page 104: one box of its eight inputs X1 … X8 on its upper edge.
+    let page = s.resolve_reference("folio:104").expect("page 104");
+    let draw = s
+        .station_draw_params(k1.as_uuid(), page)
+        .expect("the page's frame");
+    let step = 7_937_500_i64;
+    let cps: Vec<Value> = (0..8_i64)
+        .map(|i| json!({"idx": i, "pos": [(i + 1) * step, 0], "dir": "up"}))
+        .collect();
+    run(
+        &mut s,
+        "plc.draw_station",
+        json!({
+            "station": k1.to_string(), "page": page.to_string(), "symbol": draw.symbol.to_string(),
+            "copies": draw.copies,
+            "boxes": [{"device": module.to_string(), "pos": [draw.at.0, draw.at.1 + 2 * step],
+                "box": {"outline": [[0, 0], [9 * step, 0], [9 * step, 2 * step], [0, 2 * step]], "cps": cps}}],
+        }),
+    );
+    add(&mut s, &[m1], json!(["extended"]));
+    let q = s.query();
+    let sensor = mounted(&q, m1)[0].1;
+    let held = tag(&q, sensor);
+    let offered = ew_derive::free_inputs(&q, ew_derive::driving_station(&q, m1));
+    let first = offered.first().expect("a free input").clone();
+    assert_eq!(
+        (first.station, first.module, first.number),
+        (k1, module, 0),
+        "{offered:?}"
+    );
+    drop(q);
+    let plug = json!({"sensors": [{"sensor": sensor.to_string(), "input": first.channel.to_string()}]});
+    run(&mut s, "sensor.connect", plug.clone());
+    s.undo(&ew_api::Origin::Gui).expect("undo the plug");
+    assert!(
+        ew_derive::sensor_input(&s.query(), sensor).is_none(),
+        "one undo step"
+    );
+    run(&mut s, "sensor.connect", plug);
+    let q = s.query();
+    // The module's cell of the input: the sensor and its mark's place, then the input's function text.
+    let cells: Vec<String> = (q.get::<ew_api::output::PageSlotsOf>(Id::from_uuid(page)).iter())
+        .flat_map(|(_, _, pins)| pins.iter().filter_map(|p| p.cell.clone()))
+        .filter(|c| c.contains(&held))
+        .collect();
+    assert_eq!(cells.len(), 1, "{cells:?}");
+    assert!(
+        cells[0].starts_with(&format!("{held} (")) && cells[0].ends_with(")\n-201M1 extended"),
+        "{cells:?}"
+    );
+    drop(q);
+    assert_eq!(
+        table_cell(&s, m1, "extended_input"),
+        format!("{} (plugged into -201K1)", first.address)
+    );
+    // The I/O list names it on the input of the terminal's module in slot 1.
+    let form = (s.query().report_blocks().iter())
+        .find(|(_, b)| b.source == ew_schema::ReportSource::Kind(ew_schema::ReportKind::PlcOverview))
+        .map(|(_, b)| b.form)
+        .expect("the PLC overview's block");
+    let r = run(
+        &mut s,
+        "report_block.create",
+        json!({"source": {"kind": "io_list"}, "form": form, "first_folio": 950, "title": "I/O List {n}"}),
+    );
+    let block: Id<ew_schema::ReportBlock> = Id::from_uuid(r.outcome.primary.expect("the block").1.as_uuid());
+    let q = s.query();
+    let set = q.get::<ew_reports::BlockRows>(block);
+    let rows: Vec<Vec<String>> = (0..set.rows.len())
+        .map(|i| ew_reports::csv::row_texts(&q, &set, i))
+        .filter(|r| r.iter().any(|c| c == &held))
+        .collect();
+    // Station, slot, address, target and state.
+    let cells: Vec<[&str; 5]> = (rows.iter())
+        .map(|r| [&r[2], &r[4], &r[10], &r[16], &r[19]].map(String::as_str))
+        .collect();
+    assert_eq!(
+        cells,
+        [["-201K1", "1", first.address.as_str(), held.as_str(), "used"]]
+    );
+    drop(q);
+    // The module deleted: the sensor is free again, and EW-FL-017 names it; one undo brings both back.
+    run(
+        &mut s,
+        "edit.delete",
+        json!({"targets": [{"kind": "device", "id": module.to_string()}]}),
+    );
+    assert!(ew_derive::sensor_input(&s.query(), sensor).is_none());
+    let found: Vec<String> = (s
+        .check(&ew_api::checks::PRE_DELIVERY, ew_api::checks::CheckMode::Release)
+        .findings)
+        .iter()
+        .filter(|f| f.rule == "EW-FL-017")
+        .map(|f| ew_checks::render(f, "en-GB"))
+        .collect();
+    assert_eq!(
+        found,
+        [format!(
+            "{held} (extended on -201M1) reaches no input: plug it into an input, or draw it on an electrical page and \
+             wire it"
+        )]
+    );
+    s.undo(&ew_api::Origin::Gui).expect("undo the deletion");
+    assert_eq!(
+        ew_derive::sensor_input(&s.query(), sensor).map(|i| i.channel),
+        Some(first.channel)
+    );
+}
+
 /// EW-FL-017 (rule 8): a mounted sensor that reaches no input is named with its position and actuator; its quick fix
 /// plugs it into the first free input, after which the finding is gone.
 #[test]
