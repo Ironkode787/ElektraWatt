@@ -351,7 +351,6 @@ toast-solenoid-draw = Klik waar magneetspoel { $p0 } van { $p1 } komt op pagina 
 toast-sensor-draw = Klik waar sensor { $p0 } komt op pagina { $p1 }.
 toast-sensor-plugged = { $p0 } in { $p1 } gestoken.
 toast-sensors-unmounted = { $p0 } blijft, bedraad: nu op geen actuator gemonteerd.
-toast-sensor-unplugged = { $p0 } uitgenomen.
 toast-zoom-way-back = Ver ingezoomd: { $p0 }, of Pagina passend rechtsonder op de pagina, toont de hele pagina weer.
 toast-plug-draw = Klik waar de stekker van { $p0 } komt op pagina { $p1 }.
 toast-ports-plugged = Blindstoppen op de open werkpoorten van { $p0 } gezet.

@@ -26,7 +26,7 @@ use crate::strings;
 fn added_words(added: &[(String, ew_api::Text)]) -> String {
     let items: Vec<String> = added
         .iter()
-        .map(|(tag, at)| strings::format(key!("sensor-added-item"), &[tag, &strings::render(at)]))
+        .map(|(tag, at)| strings::format(key!("notice-sensor-added-item"), &[tag, &strings::render(at)]))
         .collect();
     strings::and_list(&items)
 }
@@ -488,22 +488,10 @@ impl Area<State> {
             undraw: false,
         };
         let out = self.run_commit(&cmd);
-        if out == Outcome::Done {
-            let items: Vec<String> = facts
-                .iter()
-                .map(|f| match &f.connection {
-                    SensorConnection::Plugged { address, station, .. } => strings::format(
-                        key!("sensor-unplugged-item"),
-                        &[
-                            &f.tag,
-                            &strings::format(key!("sensor-input-choice"), &[address, station]),
-                        ],
-                    ),
-                    _ => f.tag.clone(),
-                })
-                .collect();
-            let text = strings::format(key!("toast-sensor-unplugged"), &[&strings::and_list(&items)]);
-            self.notify(text, true);
+        // The command's notices: each sensor and the input it left ("Unplugged -201B2 from I4.1 of -201K1").
+        let said = self.tools.commit_notices.join("; ");
+        if out == Outcome::Done && !said.is_empty() {
+            self.notify(said, true);
         }
         out
     }

@@ -398,7 +398,6 @@ toast-solenoid-draw = Click where solenoid { $p0 } of { $p1 } goes on page { $p2
 toast-sensor-draw = Click where sensor { $p0 } goes on page { $p1 }.
 toast-sensor-plugged = Plugged { $p0 } into { $p1 }.
 toast-sensors-unmounted = { $p0 } stays, wired: mounted on no actuator now.
-toast-sensor-unplugged = Unplugged { $p0 }.
 toast-zoom-way-back = Zoomed far in: { $p0 }, or Fit page at the page's lower right, shows the whole page again.
 toast-plug-draw = Click where the plug of { $p0 } goes on page { $p1 }.
 toast-ports-plugged = Plugged the open working ports of { $p0 }.
