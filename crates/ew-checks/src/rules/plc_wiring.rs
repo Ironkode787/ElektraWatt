@@ -397,7 +397,8 @@ pub const SLOT_RULES: RuleMeta = RuleMeta {
 /// (`PlcSection.allowed_slots`, discriminator `slot`, target the module), more modules than the station's part allows (`limits.max_modules`,
 /// `max_modules`), and more input or output bytes than it allows (`limits.max_input_bytes`, `max_output_bytes`;
 /// discriminators `input` and `output`; target the station; an IO-Link master counts the bytes of its ports' windows,
-/// `module_io`). The station itself counts as a module when it carries the aspect. Its prevent half refuses the edit
+/// `module_io`). The station itself counts as a module when it carries the aspect, except a valve terminal's head, whose
+/// limit names the modules beside it. Its prevent half refuses the edit
 /// that creates a violation, over the stations of the touched devices, channels and parts before and after the batch.
 #[derive(Clone, Copy, Debug)]
 pub struct SlotRules;
@@ -504,7 +505,10 @@ impl Rule for SlotRules {
             return out;
         };
         let confidence = part_confidence(&copy, "plc");
-        let count = modules.len() as u64;
+        // A valve terminal's limit counts the modules beside its head (doc 10 §3.7), which carries the aspect for the
+        // outputs of its valve positions.
+        let beside = ew_derive::is_valve_terminal(q, station);
+        let count = modules.iter().filter(|(m, _)| !(beside && *m == station)).count() as u64;
         let checks = [
             ("max_modules", count, limits.max_modules.map(u64::from)),
             ("input", input, limits.max_input_bytes.map(u64::from)),

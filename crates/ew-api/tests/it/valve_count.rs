@@ -728,6 +728,22 @@ fn his_own_input_module_goes_into_a_free_slot_of_the_terminal() {
     assert_eq!(s.plc_station_of(m), Some(t));
 }
 
+/// Doc 10 §3.7, EW-PLC-011: a terminal whose part takes two modules takes two beside its head, and the third is refused
+/// in words.
+#[test]
+fn a_terminal_takes_the_modules_its_part_names_beside_its_head() {
+    let mut s = project(2120);
+    let (_, doc) = own_terminal(&s, "OWN-VTM-4", Some((4, 16)), 4);
+    let t = place(&mut s, &doc, None, (40_000_000, 40_000_000)).expect("placed");
+    add_module(&mut s, t, None).expect("the first");
+    add_module(&mut s, t, None).expect("the second");
+    let e = add_module(&mut s, t, None).expect_err("a third is one too many");
+    assert!(
+        e.contains(&format!("{} has 3 modules, more than the 2 its part allows", tag(&s, t))),
+        "{e}"
+    );
+}
+
 /// His own input module of 16 inputs, a copy of the starter `EW-GEN-VTI-1` with his number and channel count: its copy
 /// ID and its document.
 fn own_module(s: &Session) -> (Uuid, Value) {

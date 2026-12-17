@@ -466,9 +466,9 @@ The valve terminal is **one device tree in three disciplines** (ARCH §4.3, REF-
   its channels and its I/O width follow it, raising makes the new positions' channels, lowering deletes them, and A1
   moves the automatic addresses after them, all in the count's preview.
 - **Input modules.** A terminal with a bus node takes modules where its part names a module limit
-  (`plc.limits.max_modules`); EW-GEN-VTM-1 and EW-GEN-VTM-2 take two. The starter part **EW-GEN-VTI-1**, "Input module
-  for a valve terminal, 8 inputs M8" ("Ingangsmodule voor een ventieleiland, 8 ingangen M8"), is a module part (`plc.role`
-  `module`, eight `di` channels, `io` in 8 bits, a black box with the sockets' signal pins X1 … X8), put into a
+  (`plc.limits.max_modules`, the modules beside its head, which EW-PLC-011 holds it to); EW-GEN-VTM-1 and EW-GEN-VTM-2
+  take two. The starter part **EW-GEN-VTI-1**, "Input module for a valve terminal, 8 inputs M8" ("Ingangsmodule voor
+  een ventieleiland, 8 ingangen M8"), is a module part (`plc.role` `module`, eight `di` channels, `io` in 8 bits, a black box with the sockets' signal pins X1 … X8), put into a
   terminal's free slot in its station view as a card is (`plc.add_module`). Its inputs are the station's: A1 gives
   them the PLC's next input addresses, the station view's table shows them in the module's row ("8 DI · I4.0–I4.7"),
   the I/O list and the exports list them under the station, and a sensor plugged into an input (§3.3) is offered them
