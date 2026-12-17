@@ -249,3 +249,24 @@ fn the_ports_columns_follow_the_kind_and_a_cylinder_is_pictured() {
     assert!(shape("ew.fn.valve-5-2-sol-spring").is_some() && shape("ew.fn.cylinder-double-acting").is_some());
     assert!(shape("ew.fn.coil").is_none());
 }
+
+/// Rule 5: while Mode of operation is empty a cylinder shows, greyed, what its piece draws: ports A and B double-acting,
+/// port A alone single-acting; a value typed wins, and nothing is written for the greyed value.
+#[test]
+fn a_cylinder_s_mode_of_operation_follows_its_piece() {
+    const ACTING: &str = "sections.fluid.cylinder.acting";
+    let s = crate::common::new_project(14);
+    let mut c = s
+        .start_sheet(ew_api::parts::start_named("cylinder").expect("cylinder"))
+        .expect("its sheet");
+    assert_eq!(c.acting_drawn(), Some("double"));
+    // As the sheet does after each field: its part read anew from its texts.
+    s.set_draft_field(&mut c, "pieces[0].what", "ew.fn.cylinder-single-acting").unwrap();
+    s.reread(&mut c);
+    assert_eq!(c.acting_drawn(), Some("single"));
+    let part = s.sheet_part(&c);
+    let held = part.sections.fluid.as_ref().and_then(|f| f.cylinder.as_ref());
+    assert!(held.is_none_or(|c| c.acting.is_none()), "{held:?}");
+    s.set_draft_field(&mut c, ACTING, "double").unwrap();
+    assert_eq!(c.acting_drawn(), None);
+}
