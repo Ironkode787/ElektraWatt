@@ -414,8 +414,10 @@ pub struct PartUpdates {
 }
 
 /// The held copy `held` with what the imported part `new` knows laid over it: the description, the numbers, the
-/// pins, the function template, the free properties, the size, the importer's own members and its provenance. What
-/// the file does not carry (technical data, category, contacts, sections, the potential roles of unchanged pins) stays.
+/// pins, the function template with the solenoids it names, the free properties, the size, the importer's own members
+/// and its provenance; of its pneumatic section (doc 14 §5.2) a cylinder's piston and stroke where the held part has
+/// none, so what a person typed stays. What the file does not carry (technical data, category, contacts, the other
+/// sections, the potential roles of unchanged pins) stays.
 fn merged(held: &Part, new: &Part) -> Part {
     let mut out = held.clone();
     if !new.description.is_empty() {
@@ -448,8 +450,25 @@ fn merged(held: &Part, new: &Part) -> Part {
         }
         out.cp_pattern = cps;
     }
+    let fluid = new.sections.fluid.clone().unwrap_or_default();
     if !new.function_template.is_empty() {
         out.function_template = new.function_template.clone();
+        // A valve's solenoids are its template's coils (doc 07 §5.14 rule 4): they come with the template.
+        if !fluid.solenoids.is_empty()
+            || out
+                .sections
+                .fluid
+                .as_ref()
+                .is_some_and(|f| !f.solenoids.is_empty())
+        {
+            out.sections.fluid.get_or_insert_with(Default::default).solenoids = fluid.solenoids.clone();
+        }
+    }
+    if let Some(sizes) = fluid.cylinder {
+        let kept = (out.sections.fluid.get_or_insert_with(Default::default).cylinder)
+            .get_or_insert_with(Default::default);
+        kept.piston = kept.piston.or(sizes.piston);
+        kept.stroke = kept.stroke.or(sizes.stroke);
     }
     for f in &new.free_props {
         let f: FreeProp = f.clone();
