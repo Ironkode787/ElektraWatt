@@ -485,7 +485,7 @@ fn module_profile(tx: &TxBuilder<'_>, module: Id<Device>) -> String {
 /// `parts` removes. The aspect's `part_use` follows its use among the new `parts`, and is cleared with a notice where
 /// that use left, as N1 does. A valve terminal keeps its own count of positions where the new part's range holds it,
 /// else takes the new part's count (doc 11 §3.2 rule 8), refused as `valve_terminal.set_count` refuses lowering while
-/// a position above that count is held. Rejected: a device without the `plc_module` aspect; new `parts` in which the
+/// a position above that count is held, and raising where its box drawn as its positions would not fit. Rejected: a device without the `plc_module` aspect; new `parts` in which the
 /// `part_use` still names no entry (at `/parts`: the count would fall to 0 and every channel go); a part copy that
 /// does not exist and a module that does not exist ([`CmdError::NotFound`]). A module whose parts and
 /// channels need no change gives an empty transaction,
@@ -515,6 +515,7 @@ impl Command for SetModulePart {
         if before.aspects.plc_module.is_none() {
             return tx.reject(text!("refusal-plc-not-module", crate::words::device(tx, m)));
         }
+        let was = crate::commands::fluid::count_in(tx, &before).map_or(0, |c| c.own);
         if let Some(parts) = &self.parts {
             for u in parts {
                 tx.require::<LibCopy<Part>>(u.part.copy)?;
@@ -593,7 +594,9 @@ impl Command for SetModulePart {
             tx.delete_many(&doomed)?;
         }
         if self.parts.is_some() && crate::commands::assembly::is_terminal(tx, m) {
-            crate::commands::assembly::seat_reps(tx, m)?;
+            // Rule 8: a part of more positions grows the box only where its page has room, as raising the count does.
+            let now = crate::commands::fluid::count_in(tx, &dev).map_or(0, |c| c.own);
+            crate::commands::valve_terminal::seat_counted(tx, m, was, now)?;
         }
         let mut outcome = Outcome::primary((Kind::Device, m.cast()));
         outcome.notices = notices;

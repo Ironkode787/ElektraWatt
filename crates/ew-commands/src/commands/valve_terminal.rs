@@ -190,24 +190,37 @@ impl Command for SetCount {
                 tx.delete_many(&keys)?;
             }
         }
-        crate::commands::assembly::seat_reps(tx, t)?;
-        // Rule 4: a box drawn as its positions grows only where its page has room.
-        if new > count.own
-            && let Some((page, fit)) = crate::commands::assembly::unfit_box(tx, t)
-        {
-            return tx.reject(text!(
-                "refusal-valve-count-no-room",
-                new.to_string(),
-                name,
-                page_words(tx, page),
-                fit.to_string()
-            ));
-        }
+        seat_counted(tx, t, count.own, new)?;
         notices.extend(crate::commands::plc::readdress_notices(tx, &before, &affected)?);
         let mut outcome = Outcome::primary((Kind::Device, t.cast()));
         outcome.notices = notices;
         Ok(outcome)
     }
+}
+
+/// Seats the valves of `terminal`, whose count of positions went from `was` to `now` (`seat_reps`), and refuses a box
+/// drawn as its positions that grew out of its page's drawing area or onto another box, saying how many fit there
+/// (doc 11 §3.2 rule 4): "10 positions of -202K1 do not fit on 202 where its box stands: 8 do". Raising the count and
+/// replacing the part by one of more positions (rule 8) are refused by this one check.
+pub(crate) fn seat_counted(
+    tx: &mut TxBuilder<'_>,
+    terminal: Id<Device>,
+    was: u16,
+    now: u16,
+) -> Result<(), CmdError> {
+    crate::commands::assembly::seat_reps(tx, terminal)?;
+    if now > was
+        && let Some((page, fit)) = crate::commands::assembly::unfit_box(tx, terminal)
+    {
+        return tx.reject(text!(
+            "refusal-valve-count-no-room",
+            now.to_string(),
+            words::device(tx, terminal),
+            page_words(tx, page),
+            fit.to_string()
+        ));
+    }
+    Ok(())
 }
 
 /// Refuses a count of `terminal` below a position its valves or blanking plates hold (doc 11 §3.2 rules 5 and 8),

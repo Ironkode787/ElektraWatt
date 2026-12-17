@@ -334,6 +334,35 @@ fn replacing_the_part_keeps_or_gives_up_the_count() {
     assert_eq!(outputs(&s, t).len(), 6);
 }
 
+/// Rules 4 and 8: a part of more positions than the terminal's box has room for on its page is refused as raising the
+/// count to them is, saying how many fit; the terminal keeps its part and its count.
+#[test]
+fn replacing_the_part_grows_the_box_only_where_it_fits() {
+    let mut s = project(2115);
+    let (own, doc) = own_terminal(&s, "OWN-VTM-4", Some((4, 16)), 4);
+    let t = place(&mut s, &doc, None, (40_000_000, 40_000_000)).expect("placed");
+    let (wide, wide_doc) = own_terminal(&s, "OWN-VTM-16", None, 16);
+    run(&mut s, "library.embed", json!({"copies": [wide_doc]})).expect("embedded");
+    let e = run(
+        &mut s,
+        "plc.set_module_part",
+        json!({"module": t.to_string(), "parts": [{"part": {"copy": wide.to_string()}, "qty": "1"}]}),
+    )
+    .expect_err("16 do not fit");
+    let name = tag(&s, t);
+    assert!(
+        e.contains(&format!(
+            "16 positions of {name} do not fit on 201 where its box stands: "
+        )),
+        "{e}"
+    );
+    assert_eq!(count(&s, t), Some(4));
+    assert_eq!(
+        device(&s, t).own_part().map(|u| u.part.copy.as_uuid()),
+        Some(own)
+    );
+}
+
 /// doc 10 §3.7: six positions filled in one step, worded per position, and undone in one; a position past the count and
 /// a part that is no valve for a terminal refuse the whole step.
 #[test]

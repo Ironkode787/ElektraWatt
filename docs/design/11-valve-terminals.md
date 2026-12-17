@@ -190,7 +190,7 @@ multipin EW-GEN-VTP-1 are of one size.
    and the common is a pin no position of the range takes (`plug_pins` reads the pins up to the range's top).
 8. **Replacing the part** (Replace on the head, `plc.set_module_part`) keeps the count where the new part's range
    holds it; else the terminal takes the new part's count, refused as rule 5 refuses while a position above it is
-   held.
+   held, and as rule 4 refuses where the box would grow out of its room (one check, `seat_counted`, for both).
 
 *What a person sees.* On the fluid page 202 he chooses Fluid ▸ Place ▸ Valve terminal…, A new terminal…, then EW-GEN-VTM-2: its
 box hangs on the pointer with four cells, and the card reads "Positions [4] 4 to 24". He types 8; the box shows eight
