@@ -374,8 +374,8 @@ pub struct CellEdit {
 }
 
 /// The rows of the table on show: the table rows that pass the filter (and, with a `scope`, the children of the
-/// node of that key), sorted by the sort column (or the label), natural, ascending or descending, ties by node order.
-/// One level, a pure function.
+/// node of that key; on the Air consumption with the frame of their group, doc 11 §5.7), sorted by the sort
+/// column (or the label), natural, ascending or descending, ties by node order. One level, a pure function.
 pub fn table_rows(
     table: &NavTable,
     sort: &SortBy,
@@ -400,9 +400,10 @@ pub fn table_rows(
         }
     };
     let filtering = !query.is_empty();
-    let mut rows: Vec<usize> = (0..table.nodes.len())
-        .filter(|&i| {
-            let n = &table.nodes[i];
+    let mut kept: Vec<bool> = table
+        .nodes
+        .iter()
+        .map(|n| {
             let in_scope = scope.is_none_or(|s| {
                 n.parent
                     .is_some_and(|p| table.nodes.get(p as usize).is_some_and(|x| x.key == s))
@@ -410,6 +411,10 @@ pub fn table_rows(
             n.table_row && in_scope && (!filtering || query.matches(&n.tokens, &n.facets, &n.label, &n.cells))
         })
         .collect();
+    if filtering && table.kind == NavKind::Air {
+        keep_air_frames(table, &mut kept);
+    }
+    let mut rows: Vec<usize> = (0..table.nodes.len()).filter(|&i| kept[i]).collect();
     rows.sort_by(|&a, &b| {
         if by_order && descending {
             // `Order` descending: the node order reversed.
@@ -430,6 +435,28 @@ pub fn table_rows(
             set_size: size,
         })
         .collect()
+}
+
+/// The Air consumption's filter (doc 11 §5.7): a group is a head row (a supply's row, badge `supply`; All supplies or
+/// No medium, badge `heading`) and the rows after it up to the next head. A group any of whose rows match keeps its
+/// frame with them: its head, its leakage row (`leakage`) and its unit rows (`unit`); a group none of whose rows match
+/// goes whole.
+fn keep_air_frames(table: &NavTable, kept: &mut [bool]) {
+    let has = |i: usize, badge: &str| table.nodes[i].badges.iter().any(|b| b == badge);
+    let head = |i: usize| has(i, "supply") || has(i, "heading");
+    let mut start = 0;
+    while start < table.nodes.len() {
+        let end = (start + 1..table.nodes.len())
+            .find(|&i| head(i))
+            .unwrap_or(table.nodes.len());
+        if kept[start..end].contains(&true) {
+            for i in start..end {
+                let frame = (i == start && head(i)) || has(i, "leakage") || has(i, "unit");
+                kept[i] |= frame && table.nodes[i].table_row;
+            }
+        }
+        start = end;
+    }
 }
 
 /// The node indices a gesture acts on: the marked rows on show, in display order, else the cursor row.

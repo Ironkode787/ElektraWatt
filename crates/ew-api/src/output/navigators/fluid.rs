@@ -454,7 +454,8 @@ pub const AIR_WHY: [(&str, &str); 4] = [
 /// notes left out (the tab shows them under its grid, [`Session::air_notes`]). A supply's row is its medium's (badge
 /// `supply`; a click highlights its zone), an actuator's its device's (as in the Actuator table, a not-counted one's
 /// Note a link to Edit part…), a leakage row has the badge `leakage` (a click opens Fluid settings…), a unit's row its
-/// device's (badge `over` above its nominal flow), and All supplies and No medium the badge `heading`.
+/// device's (badge `unit`, and `over` above its nominal flow), and All supplies and No medium the badge `heading`. The
+/// window's filter reads `supply`, `heading`, `leakage` and `unit` to keep a group's frame with its matching rows.
 pub(super) fn air_table(q: &Q, b: &mut Builder) {
     use ew_reports::air::{ALL, LEAKAGE, NO_MEDIUM, SUPPLY, UNIT};
     let Some(set) = ew_reports::project_rows(q, &ew_schema::ReportKind::AirConsumption, None) else {
@@ -495,9 +496,13 @@ pub(super) fn air_table(q: &Q, b: &mut Builder) {
                 let over = device.and_then(|d| air.unit(d)).is_some_and(|(_, u)| u.over());
                 let drawables = device.map_or_else(Vec::new, |d| device_drawables(q, &folios, d));
                 facets = base_facets(NavRole::Device, &drawables);
+                let mut badges = vec!["unit".to_owned()];
+                if over {
+                    badges.push("over".to_owned());
+                }
                 (
                     NavRole::Device,
-                    if over { vec!["over".to_owned()] } else { Vec::new() },
+                    badges,
                     device.map(|d| d.as_uuid()).into_iter().collect(),
                     drawables,
                     Vec::new(),
