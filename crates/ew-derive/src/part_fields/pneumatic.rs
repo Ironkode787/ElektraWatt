@@ -163,7 +163,7 @@ impl Pieces {
             let Some(k) = t.cps.iter().position(|c| *c == idx) else {
                 return false;
             };
-            d.and_then(|d| d.cps.iter().nth(k))
+            d.and_then(|d| d.cps.as_slice().get(k))
                 .is_some_and(|c| is_fluid(&c.discipline))
         })
     }

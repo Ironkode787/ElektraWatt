@@ -206,7 +206,9 @@ fn a_valve_takes_its_coils_and_a_cylinder_its_sizes() {
                 format!(r#"<functiontemplate connectionDesignation="{pins}" functiondefinition="{def}"/>"#)
             })
             .collect();
-        format!(r#"<part P_ARTICLE_PARTNR="{pn}" P_ARTICLE_MANUFACTURER="Acme" P_ARTICLE_TYPENR="{ty}">{t}</part>"#)
+        format!(
+            r#"<part P_ARTICLE_PARTNR="{pn}" P_ARTICLE_MANUFACTURER="Acme" P_ARTICLE_TYPENR="{ty}">{t}</part>"#
+        )
     };
     let xml = format!(
         "<partsmanagement>{}{}{}{}{}</partsmanagement>",
@@ -245,13 +247,19 @@ fn a_valve_takes_its_coils_and_a_cylinder_its_sizes() {
             .map(|f| (f["fndef"]["key"].as_str().unwrap().to_owned(), f["main"] == true))
             .collect()
     };
-    let coil = (ew_interop_api::ew_schema::starter::FN_VALVE_COIL.to_owned(), false);
-    assert_eq!(
-        functions(v1),
-        [coil.clone(), (VALVE.to_owned(), true), coil]
+    let coil = (
+        ew_interop_api::ew_schema::starter::FN_VALVE_COIL.to_owned(),
+        false,
     );
-    assert_eq!(v1.body["sections"]["fluid"]["solenoids"], serde_json::json!(["14", "12"]));
-    assert_eq!(designations(v1), ["A1", "A2", "1", "2", "3", "4", "5", "B1", "B2"]);
+    assert_eq!(functions(v1), [coil.clone(), (VALVE.to_owned(), true), coil]);
+    assert_eq!(
+        v1.body["sections"]["fluid"]["solenoids"],
+        serde_json::json!(["14", "12"])
+    );
+    assert_eq!(
+        designations(v1),
+        ["A1", "A2", "1", "2", "3", "4", "5", "B1", "B2"]
+    );
     // The user's row with an id wins over the shipped row of its group.
     assert_eq!(functions(v2), [("ew.fn.valve-5-3-cc".to_owned(), true)]);
     assert!(v2.body.get("sections").is_none());

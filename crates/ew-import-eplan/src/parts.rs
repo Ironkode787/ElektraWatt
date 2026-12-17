@@ -113,13 +113,16 @@ pub enum FluidFn {
     Cylinder,
 }
 
+/// Where a row of the function-definition table stands: EPLAN's category, group and id, `None` for a row without id.
+type RowAt = (String, String, Option<String>);
+
 /// EPLAN's function definitions (category, group, id) and the EW function definition each stands for (doc 14 §5.2):
 /// the table that ships ([`FndefMap::shipped`]) and, over it, the user's own rows ([`FndefMap::with_user`]); with what
 /// each EW function definition is to the fluid rules ([`FndefMap::fluid_by`]).
 #[derive(Clone, Debug)]
 pub struct FndefMap {
     /// By category, group and id; a row without id under `None`.
-    rows: BTreeMap<(String, String, Option<String>), (String, Option<String>)>,
+    rows: BTreeMap<RowAt, (String, Option<String>)>,
     /// What an EW function definition is to the fluid rules, by its key.
     fluid: fn(&str) -> Option<FluidFn>,
 }

@@ -40,7 +40,10 @@ fn what_it_is_lists_the_card_s_pieces_first() {
     let tmp = Tmp::new("pneumatic-pieces");
     let mut s = project(&tmp);
     done(&mut s, "parts.new", json!({"start": "cylinder"}));
-    let open = s.parts_place().and_then(|p| p.sheet.as_ref()).expect("a sheet open");
+    let open = s
+        .parts_place()
+        .and_then(|p| p.sheet.as_ref())
+        .expect("a sheet open");
     let choices = open.piece_choices(0);
     let first = choices.first().expect("pieces to choose");
     assert!(

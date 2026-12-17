@@ -279,8 +279,8 @@ fn clamps(number: &str, designation: &str) -> Option<Value> {
         | "EW-GEN-VTM-2" => Some(json!({"max_conductors": 2, "twin_ferrule": true})),
         // A stand-alone solenoid valve's coil pins (A1, A2, B1, B2) take the clamp of the plug the coil takes, one wire
         // of 0.5 to 1.5 mm² (doc 07 §5.14.2); its ports are no clamps.
-        "EW-GEN-VLV-1" | "EW-GEN-VLV-2" | "EW-GEN-VLV-4" | "EW-GEN-VLV-5" | "EW-GEN-VLV-6" | "EW-GEN-VLV-7"
-        | "EW-GEN-VLV-8"
+        "EW-GEN-VLV-1" | "EW-GEN-VLV-2" | "EW-GEN-VLV-4" | "EW-GEN-VLV-5" | "EW-GEN-VLV-6"
+        | "EW-GEN-VLV-7" | "EW-GEN-VLV-8"
             if designation.starts_with(['A', 'B']) =>
         {
             Some(json!({"clamp_type": "screw", "csa_min": "0.5", "csa_max": "1.5", "max_conductors": 1}))
@@ -1336,7 +1336,11 @@ fn the_stand_alone_valve_declares_its_solenoid_on_its_physical_coil() {
         "the coil's voltage in the fluid section"
     );
     assert!(
-        valve.item.tech_data.iter().all(|t| t.key.as_str() != "coil_voltage"),
+        valve
+            .item
+            .tech_data
+            .iter()
+            .all(|t| t.key.as_str() != "coil_voltage"),
         "the coil's voltage once"
     );
     let clamps: Vec<(&str, Option<u8>)> = (valve.item.cp_pattern.iter())

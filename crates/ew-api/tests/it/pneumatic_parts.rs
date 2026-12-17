@@ -13,7 +13,10 @@ use ew_schema::{ContactKind, Endpoint, FnDef, Function, LibRef};
 
 /// The device tagged `tag`.
 fn device(s: &Session, tag: &str) -> Id<ew_schema::Device> {
-    Id::from_uuid(s.resolve_reference(tag).unwrap_or_else(|_| panic!("no device {tag}")))
+    Id::from_uuid(
+        s.resolve_reference(tag)
+            .unwrap_or_else(|_| panic!("no device {tag}")),
+    )
 }
 
 /// The functions of `device` whose definition is of contact kind `kind`, by ID.
@@ -106,7 +109,12 @@ fn a_valve_replaced_by_another_valve_function_keeps_its_place_and_its_tubes() {
         .map(|(id, _)| id.as_uuid())
         .collect();
     let cmd = s
-        .assign_part(&users, &new_ref, AssignMode::ReplaceEverywhere { from }, ew_units::Dec3::ONE)
+        .assign_part(
+            &users,
+            &new_ref,
+            AssignMode::ReplaceEverywhere { from },
+            ew_units::Dec3::ONE,
+        )
         .expect("Replace in this project");
     run(&mut s, &cmd);
 
@@ -114,20 +122,33 @@ fn a_valve_replaced_by_another_valve_function_keeps_its_place_and_its_tubes() {
     let d = q.devices().get(q1).expect("the valve keeps its ID");
     assert_eq!(d.parts[0].part.copy.as_uuid(), copy);
     assert_eq!(d.position, position, "its position on the terminal");
-    assert_eq!(functions(&s, q1, &ContactKind::Valve), [valve], "its valve function");
+    assert_eq!(
+        functions(&s, q1, &ContactKind::Valve),
+        [valve],
+        "its valve function"
+    );
     let new_def: Id<FnDef> = q.functions().get(valve).expect("the valve function").def;
     assert_eq!(
-        q.fndefs().get(new_def).and_then(|d| d.item.meta.key.as_ref().map(|k| k.as_str().to_owned())).as_deref(),
+        q.fndefs()
+            .get(new_def)
+            .and_then(|d| d.item.meta.key.as_ref().map(|k| k.as_str().to_owned()))
+            .as_deref(),
         Some("ew.fn.valve-5-2-sol-sol")
     );
     let rep = q.reps().get(rep_before.id).expect("its representation");
     assert_eq!(rep.pos, rep_before.pos, "its symbol's place");
     assert_eq!(rep.page, rep_before.page);
     let symbol = q.symbols().get(rep.symbol).expect("its symbol, held");
-    let draws: Id<FnDef> =
-        ew_ids::v5::lib_copy_id(symbol.item.fndef.library.as_uuid(), symbol.item.fndef.item.as_uuid());
+    let draws: Id<FnDef> = ew_ids::v5::lib_copy_id(
+        symbol.item.fndef.library.as_uuid(),
+        symbol.item.fndef.item.as_uuid(),
+    );
     assert_eq!(draws, new_def, "drawn with the new valve's symbol");
-    assert_eq!([tubes_at(&s, valve, "2"), tubes_at(&s, valve, "4")], tubes, "its tubes at 2 and 4");
+    assert_eq!(
+        [tubes_at(&s, valve, "2"), tubes_at(&s, valve, "4")],
+        tubes,
+        "its tubes at 2 and 4"
+    );
     assert_eq!(functions(&s, q1, &ContactKind::Coil).len(), 2, "both coils");
 }
 
@@ -145,21 +166,32 @@ fn a_cylinder_reads_its_piston_and_stroke_from_its_type() {
     let sizes = |d: &ew_api::PartSheet| (d.text(PISTON).to_owned(), d.text(STROKE).to_owned());
     let says = |d: &ew_api::PartSheet, path| d.type_says(path).map(|t| t.english());
     let mut c = s.start_sheet(start("cylinder")).expect("a cylinder");
-    s.set_draft_field(&mut c, "type_designation", "CY-40-250-X").unwrap();
+    s.set_draft_field(&mut c, "type_designation", "CY-40-250-X")
+        .unwrap();
     assert_eq!(sizes(&c), ("40".to_owned(), "250".to_owned()));
-    assert_eq!(says(&c, PISTON).as_deref(), Some("Read from its type CY-40-250-X."));
-    s.set_draft_field(&mut c, "type_designation", "CY-50-80-X").unwrap();
+    assert_eq!(
+        says(&c, PISTON).as_deref(),
+        Some("Read from its type CY-40-250-X.")
+    );
+    s.set_draft_field(&mut c, "type_designation", "CY-50-80-X")
+        .unwrap();
     assert_eq!(sizes(&c), ("50".to_owned(), "80".to_owned()));
     s.set_draft_field(&mut c, PISTON, "45").unwrap();
-    s.set_draft_field(&mut c, "type_designation", "CY-63-100-X").unwrap();
+    s.set_draft_field(&mut c, "type_designation", "CY-63-100-X")
+        .unwrap();
     assert_eq!(sizes(&c), ("45".to_owned(), "100".to_owned()));
-    assert_eq!(says(&c, PISTON).as_deref(), Some("Its type CY-63-100-X reads 63 mm."));
+    assert_eq!(
+        says(&c, PISTON).as_deref(),
+        Some("Its type CY-63-100-X reads 63 mm.")
+    );
     let mut none = s.start_sheet(start("cylinder")).expect("a cylinder");
-    s.set_draft_field(&mut none, "type_designation", "AB40-250").unwrap();
+    s.set_draft_field(&mut none, "type_designation", "AB40-250")
+        .unwrap();
     assert_eq!(sizes(&none), (String::new(), String::new()));
     assert!(says(&none, PISTON).is_some_and(|t| t.contains("series-piston-stroke")));
     let mut gripper = s.start_sheet(start("gripper")).expect("a gripper");
-    s.set_draft_field(&mut gripper, "type_designation", "CY-40-250-X").unwrap();
+    s.set_draft_field(&mut gripper, "type_designation", "CY-40-250-X")
+        .unwrap();
     assert!(gripper.text(PISTON).is_empty() && gripper.type_reading().is_none());
 }
 
@@ -177,9 +209,11 @@ fn a_valve_s_coils_follow_its_function() {
             .count()
     };
     assert_eq!(coils(&v), 1);
-    s.set_draft_field(&mut v, "pieces[0].what", "ew.fn.valve-5-2-sol-sol").unwrap();
+    s.set_draft_field(&mut v, "pieces[0].what", "ew.fn.valve-5-2-sol-sol")
+        .unwrap();
     assert_eq!((coils(&v), v.solenoids_shown().as_deref()), (2, Some("14, 12")));
-    s.set_draft_field(&mut v, "pieces[0].what", "ew.fn.valve-5-2-sol-spring").unwrap();
+    s.set_draft_field(&mut v, "pieces[0].what", "ew.fn.valve-5-2-sol-spring")
+        .unwrap();
     assert_eq!((coils(&v), v.solenoids_shown().as_deref()), (1, Some("14")));
 }
 
@@ -194,7 +228,11 @@ fn a_part_for_a_device_starts_from_its_function() {
         let q = s.query();
         let d = device(&s, tag);
         let f = (q.idx().functions_of_device(d).into_iter())
-            .find(|f| q.functions().get(*f).is_some_and(|f| f.role == ew_schema::FnRole::Main))
+            .find(|f| {
+                q.functions()
+                    .get(*f)
+                    .is_some_and(|f| f.role == ew_schema::FnRole::Main)
+            })
             .expect("its main function");
         f.as_uuid()
     };
@@ -206,12 +244,18 @@ fn a_part_for_a_device_starts_from_its_function() {
     // Its function, drawn with the starter's symbol, which the empty address names.
     let key = {
         let q = s.query();
-        let f = q.functions().get(Id::from_uuid(main("-201M1"))).expect("its function");
+        let f = q
+            .functions()
+            .get(Id::from_uuid(main("-201M1")))
+            .expect("its function");
         let d = q.fndefs().get(f.def).expect("its definition");
         d.item.meta.key.as_ref().map(|k| k.as_str().to_owned())
     };
     assert_eq!(Some(cylinder.pieces[0].what.clone()), key);
-    assert_eq!(cylinder.pieces[0].symbol, "", "the device's symbol, the starter's");
+    assert_eq!(
+        cylinder.pieces[0].symbol, "",
+        "the device's symbol, the starter's"
+    );
     let valve = s
         .new_part_for_function(main("-201K1-Q1"))
         .expect("a pneumatic function")
@@ -239,7 +283,10 @@ fn the_ports_columns_follow_the_kind_and_a_cylinder_is_pictured() {
     };
     assert_eq!(columns("cylinder"), ["designation", "push_in_od", "thread"]);
     assert_eq!(columns("valve"), ["designation", "push_in_od", "qn", "thread"]);
-    assert_eq!(columns("valve_terminal"), ["designation", "position", "push_in_od", "thread"]);
+    assert_eq!(
+        columns("valve_terminal"),
+        ["designation", "position", "push_in_od", "thread"]
+    );
     let cylinder = s
         .start_sheet(ew_api::parts::start_named("cylinder").expect("cylinder"))
         .expect("its sheet");

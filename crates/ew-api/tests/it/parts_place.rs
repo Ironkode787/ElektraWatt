@@ -482,7 +482,11 @@ fn the_cylinder_group_is_a_cylinders_alone() {
     let valve = s.start_sheet(start("valve")).expect("a valve");
     assert!(!groups(&valve).contains(&Group::Cylinder), "{:?}", groups(&valve));
     let cylinder = s.start_sheet(start("cylinder")).expect("a cylinder");
-    assert!(cylinder.sections().contains(&Group::Cylinder), "{:?}", groups(&cylinder));
+    assert!(
+        cylinder.sections().contains(&Group::Cylinder),
+        "{:?}",
+        groups(&cylinder)
+    );
 }
 
 /// Writes `id` at the dotted `path` of `v` (a link's field of the link table), making each member on the way and one

@@ -40,7 +40,11 @@ fn coil(inside: bool) -> FnDef {
     if inside {
         def(cat, "coil", &[("14", "electrical", false)])
     } else {
-        def(cat, "coil", &[("A1", "electrical", true), ("A2", "electrical", true)])
+        def(
+            cat,
+            "coil",
+            &[("A1", "electrical", true), ("A2", "electrical", true)],
+        )
     }
 }
 
@@ -98,15 +102,22 @@ fn the_kind_follows_the_pieces() {
         kind(&[(valve(), PORTS), (coil(false), &["A1", "A2"])]),
         Some(PneuKind::Valve)
     );
-    assert_eq!(kind(&[(cylinder("DoubleActing"), &["A", "B"])]), Some(PneuKind::Cylinder));
-    assert_eq!(kind(&[(cylinder("Gripper"), &["A", "B"])]), Some(PneuKind::Gripper));
+    assert_eq!(
+        kind(&[(cylinder("DoubleActing"), &["A", "B"])]),
+        Some(PneuKind::Cylinder)
+    );
+    assert_eq!(
+        kind(&[(cylinder("Gripper"), &["A", "B"])]),
+        Some(PneuKind::Gripper)
+    );
 }
 
 /// Rules 7 and the table of what a kind shows: a tube shows no Pneumatics group and a fitting no Ports; a cylinder shows
 /// no coil, unless it holds a coil voltage, which is then shown.
 #[test]
 fn a_kind_shows_its_fields_and_every_field_that_holds_a_value() {
-    let paths = |p: &Part, read: &Pieces| -> Vec<&str> { fields_of(p, read).iter().map(|f| f.path).collect() };
+    let paths =
+        |p: &Part, read: &Pieces| -> Vec<&str> { fields_of(p, read).iter().map(|f| f.path).collect() };
     let (tube, read) = part(
         &[],
         json!({"kind": "tube", "sections": {"fluid": {"tube": {"od": 6_000_000, "id": 4_000_000}}}}),

@@ -417,10 +417,7 @@ fn ew_plc_014_reads_a_valve_coils_power() {
         &json!({"kind": "device", "sections": {"fluid": {"coil": {"voltage": "24", "power_w": "24"}}}}),
     );
     fx.with_parts(FIELD, &[VALVE_PART]);
-    assert_eq!(
-        forms(&found(&fx.build(), "EW-PLC-014")),
-        ["channel", "module"]
-    );
+    assert_eq!(forms(&found(&fx.build(), "EW-PLC-014")), ["channel", "module"]);
 }
 
 /// EW-SAF-001 (FR-PLC-042): two F-modules with F-destination 100, one outside its range; a missing address.

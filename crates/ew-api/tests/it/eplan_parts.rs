@@ -499,7 +499,10 @@ fn the_fluid_rows_give_a_cylinders_sizes_and_a_valves_coil() {
         (sizes.piston, sizes.stroke),
         (Some(ew_units::Nm(32_000_000)), Some(ew_units::Nm(100_000_000)))
     );
-    assert_eq!(fluid(valve).solenoids, [ew_mltext::Ident::from_input("14").unwrap()]);
+    assert_eq!(
+        fluid(valve).solenoids,
+        [ew_mltext::Ident::from_input("14").unwrap()]
+    );
     let keys = |d: &ew_interop_api::PartDraft| -> Vec<(String, bool)> {
         (d.body["function_template"].as_array().unwrap().iter())
             .map(|f| (f["fndef"]["key"].as_str().unwrap().to_owned(), f["main"] == true))
@@ -513,7 +516,11 @@ fn the_fluid_rows_give_a_cylinders_sizes_and_a_valves_coil() {
         ]
     );
     assert_eq!(keys(other), [(starter::FN_BLACKBOX.to_owned(), true)]);
-    assert!(read.entries.iter().any(|e| e.code == ew_api::import::Code::imp(202)));
+    assert!(
+        read.entries
+            .iter()
+            .any(|e| e.code == ew_api::import::Code::imp(202))
+    );
 }
 
 /// Every function definition the shipped table names is one of the starter library; the user's own rows win over the

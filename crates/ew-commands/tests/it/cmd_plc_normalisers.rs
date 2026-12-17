@@ -617,7 +617,11 @@ fn n_fl_1_replaces_the_valve_function_of_another_valve_type_in_place() {
         .find(|f| e.model().table::<Function>().get(f).map(|x| x.def) == Some(old_def))
         .expect("the valve function");
     let preview = e.preview(&replace_part(v, VALVE, OTHER)).expect("the preview");
-    assert!(preview.outcome().notices.is_empty(), "{:?}", preview.outcome().notices);
+    assert!(
+        preview.outcome().notices.is_empty(),
+        "{:?}",
+        preview.outcome().notices
+    );
     assert_eq!(functions_of(&e, v), before, "a preview commits nothing");
     let r = e
         .execute(&replace_part(v, VALVE, OTHER))

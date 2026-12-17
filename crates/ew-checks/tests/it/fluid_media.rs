@@ -396,7 +396,10 @@ fn ew_fl_006_reads_a_terminal_s_row_without_position_at_any_other_position() {
         messages(&valve_on_module(&module, 7), "EW-FL-006"),
         ["tube -1Q1:2 → -1M1:A is 6 mm outside, but port -1Q1:2 takes 8 mm"]
     );
-    assert_eq!(messages(&valve_on_module(&module, 1), "EW-FL-006"), Vec::<String>::new());
+    assert_eq!(
+        messages(&valve_on_module(&module, 1), "EW-FL-006"),
+        Vec::<String>::new()
+    );
 }
 
 /// EW-FL-006 on a fitting (doc 11 §2.4 rule 8, §6): a fitting at a port of another thread, or for a tube of another
