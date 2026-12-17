@@ -1038,10 +1038,7 @@ fn every_valve_for_a_terminal_has_its_size_on_the_rail() {
     for (number, rec) in valves {
         let mech = &rec["mech"];
         assert_eq!(mech["mount_kind"], "ts35x7_5", "{number}: {mech}");
-        assert!(
-            mech["width"].as_i64().is_some_and(|w| w > 0),
-            "{number}: {mech}"
-        );
+        assert!(mech["width"].as_i64().is_some_and(|w| w > 0), "{number}: {mech}");
     }
 }
 

@@ -7,10 +7,10 @@
 
 use crate::common::{Tmp, assert_failed, cursor, done, grid_point, tables};
 use crate::parts_placed_as_made::{field, project};
-use ew_viewmodel::properties::{RowValue, find_row};
 use ew_viewmodel::ew_api::part_fields::PneuKind;
 use ew_viewmodel::ew_api::part_pieces::piece_is_for;
 use ew_viewmodel::ew_api::parts::StartGroup;
+use ew_viewmodel::properties::{RowValue, find_row};
 use ew_viewmodel::shell::ShellModel;
 use ew_viewmodel::shell::parts_place_state::Asking;
 use serde_json::json;

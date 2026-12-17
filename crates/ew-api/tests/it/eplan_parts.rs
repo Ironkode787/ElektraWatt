@@ -530,7 +530,11 @@ fn the_fluid_rows_give_a_cylinders_sizes_and_a_valves_coil() {
     );
     // Two coils make the mapped monostable valve its bistable variant; one coil on a 5/3 valve, which has none with
     // one solenoid, stays with solenoid 14, and the notes say so.
-    let named = |d| -> Vec<String> { (fluid(d).solenoids.iter()).map(|s| s.as_str().to_owned()).collect() };
+    let named = |d| -> Vec<String> {
+        (fluid(d).solenoids.iter())
+            .map(|s| s.as_str().to_owned())
+            .collect()
+    };
     assert_eq!(keys(bistable)[1], ("ew.fn.valve-5-2-sol-sol".to_owned(), true));
     assert_eq!(named(bistable), ["14", "12"]);
     assert_eq!(keys(mid)[1], ("ew.fn.valve-5-3-cc".to_owned(), true));
@@ -552,7 +556,13 @@ fn a_re_import_lays_the_file_s_cylinder_sizes_over_what_the_held_part_lacks() {
         ..common::tiers(&root.0)
     };
     let mut reg = Registry::open(&tiers).unwrap();
-    let lib = (reg.create(&root.0.join("company").join("mine.ewlib"), "mine", "Mine", "NOASSERTION")).unwrap();
+    let lib = (reg.create(
+        &root.0.join("company").join("mine.ewlib"),
+        "mine",
+        "Mine",
+        "NOASSERTION",
+    ))
+    .unwrap();
     let xml = r#"<partsmanagement>
         <part P_ARTICLE_PARTNR="1001" P_ARTICLE_MANUFACTURER="Acme" P_ARTICLE_TYPENR="CY-32-100-X">
             <functiontemplate connectionDesignation="1&#10;2" functiondefinition="5500.2.1"/></part>
@@ -593,8 +603,16 @@ fn a_re_import_lays_the_file_s_cylinder_sizes_over_what_the_held_part_lacks() {
     let again = eplan::import_into_library(&mut reg, lib, &input, &fndefs, write, false).unwrap();
     assert_eq!(again.import.counts().updated, 2);
     let sizes = |number: &str| {
-        let c = held(&reg, number).item.sections.fluid.and_then(|f| f.cylinder).expect(number);
-        (c.piston.map(|n| n.0 / 1_000_000), c.stroke.map(|n| n.0 / 1_000_000))
+        let c = held(&reg, number)
+            .item
+            .sections
+            .fluid
+            .and_then(|f| f.cylinder)
+            .expect(number);
+        (
+            c.piston.map(|n| n.0 / 1_000_000),
+            c.stroke.map(|n| n.0 / 1_000_000),
+        )
     };
     assert_eq!(sizes("1001"), (Some(32), Some(100)), "the file's sizes");
     assert_eq!(sizes("1002"), (Some(40), Some(250)), "the typed stroke stays");

@@ -229,7 +229,10 @@ fn a_valve_takes_its_coils_and_a_cylinder_its_sizes() {
         part(
             "V3",
             "VX",
-            &[("A1&#10;A2", "200.1.0"), ("1&#10;2&#10;3&#10;4&#10;5", "5100.7.9")]
+            &[
+                ("A1&#10;A2", "200.1.0"),
+                ("1&#10;2&#10;3&#10;4&#10;5", "5100.7.9")
+            ]
         ),
         part("R1", "RX", &[("A1&#10;A2", "200.1.0")]),
         part("CY-40-250-X", "", &[("1&#10;2", "5500.2.1")]),
@@ -390,7 +393,10 @@ fn a_size_of_0_is_no_size() {
     let xml = r#"<partsmanagement><part P_ARTICLE_PARTNR="V9" P_ARTICLE_MANUFACTURER="Acme"
         P_ARTICLE_WIDTH="0" P_ARTICLE_HEIGHT="0,0" P_ARTICLE_DEPTH="12"/></partsmanagement>"#;
     let read = read("parts.xml", xml.as_bytes()).unwrap();
-    assert_eq!(read.drafts[0].body["mech"], serde_json::json!({"depth": 12_000_000}));
+    assert_eq!(
+        read.drafts[0].body["mech"],
+        serde_json::json!({"depth": 12_000_000})
+    );
 }
 
 /// FR-IMP-028: a parts XML of 50 parts with variants, accessories and free properties; its `length-unit` scales the

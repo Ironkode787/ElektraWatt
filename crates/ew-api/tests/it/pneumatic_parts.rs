@@ -167,8 +167,7 @@ fn a_type_that_reads_nothing_empties_what_the_type_before_it_read() {
     s.set_draft_field(&mut c, "type_designation", "CY-40-250-X")
         .unwrap();
     s.set_draft_field(&mut c, PISTON, "45").unwrap();
-    s.set_draft_field(&mut c, "type_designation", "AB40-250")
-        .unwrap();
+    s.set_draft_field(&mut c, "type_designation", "AB40-250").unwrap();
     assert_eq!(sizes(&c), ("45".to_owned(), String::new()));
 }
 
