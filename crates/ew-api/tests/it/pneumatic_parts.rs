@@ -156,6 +156,22 @@ fn a_valve_replaced_by_another_valve_function_keeps_its_place_and_its_tubes() {
 const PISTON: &str = "sections.fluid.cylinder.piston";
 const STROKE: &str = "sections.fluid.cylinder.stroke";
 
+/// Rule 4 of doc 07 §5.14.3: a type that reads nothing empties the sizes the type before it read, so none stands
+/// unmarked; a size typed otherwise stays.
+#[test]
+fn a_type_that_reads_nothing_empties_what_the_type_before_it_read() {
+    let s = crate::common::new_project(11);
+    let start = ew_api::parts::start_named("cylinder").expect("cylinder");
+    let sizes = |d: &ew_api::PartSheet| (d.text(PISTON).to_owned(), d.text(STROKE).to_owned());
+    let mut c = s.start_sheet(start).expect("a cylinder");
+    s.set_draft_field(&mut c, "type_designation", "CY-40-250-X")
+        .unwrap();
+    s.set_draft_field(&mut c, PISTON, "45").unwrap();
+    s.set_draft_field(&mut c, "type_designation", "AB40-250")
+        .unwrap();
+    assert_eq!(sizes(&c), ("45".to_owned(), String::new()));
+}
+
 /// Proof 1 of doc 07 §5.14.3: a cylinder typed CY-40-250-X reads piston 40 and stroke 250, each marked as read; another
 /// type, CY-50-80-X, is followed; a piston typed 45 stays under another type, marked with what the type reads;
 /// AB40-250 reads nothing and says how a type is read; a gripper reads nothing.

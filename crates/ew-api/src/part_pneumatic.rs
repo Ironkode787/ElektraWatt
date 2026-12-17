@@ -225,21 +225,23 @@ impl Session {
 
     /// A cylinder's piston and stroke read from its type (§5.14.3 rules 4 and 5), after the Type or the part number
     /// changed or the part's piece did: on a cylinder alone, each size where it is empty or holds what the type read
-    /// before ([`PartSheet::type_read`]), so a size typed otherwise stays. A type that reads nothing changes nothing.
+    /// before ([`PartSheet::type_read`]), so a size typed otherwise stays; a type that reads nothing empties a size that
+    /// held the reading before it, so what stands is that type's reading (rule 4).
     pub(crate) fn read_type(&self, draft: &mut PartSheet) {
-        let Some(sizes) = CylinderData::sizes_of_type(draft.type_text()) else {
-            return;
-        };
-        let before = draft.type_read.replace(sizes);
+        let sizes = CylinderData::sizes_of_type(draft.type_text());
+        let before = std::mem::replace(&mut draft.type_read, sizes);
         let part: Part = self.sheet_part(draft);
         if pneumatic_kind(&part, &self.part_fndefs(&self.query(), &part)) != Some(PneuKind::Cylinder) {
             return;
         }
+        let nm = |s: Option<(u32, u32)>, path| s.and_then(|s| at(path, s)).map(|v| i128::from(v) * MM);
         for path in [PISTON, STROKE] {
             let held = draft.row_text(path).and_then(crate::output::parse_mm);
-            let was = before.and_then(|b| at(path, b)).map(|v| i128::from(v) * MM);
-            if held.is_none() || held == was {
-                let read = at(path, sizes).map(|v| v.to_string()).unwrap_or_default();
+            if (held.is_none() || held == nm(before, path)) && held != nm(sizes, path) {
+                let read = sizes
+                    .and_then(|s| at(path, s))
+                    .map(|v| v.to_string())
+                    .unwrap_or_default();
                 // A size of the usual form reads; a message would stay at its field.
                 let _ = self.set_row_text(draft, path, &read);
             }
