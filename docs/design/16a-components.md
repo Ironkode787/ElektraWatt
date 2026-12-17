@@ -241,7 +241,7 @@ identifier (the Tag value beside its chip in a narrow column, for one) keeps its
 yielding first, its labels wrapping and a single overlong label word cut with its tooltip. A
 prose value wraps at its words onto up to three lines, its row growing with it, and only a value longer than three
 lines is cut, after a whole word, with its whole text as its tooltip. A valve terminal's Valve positions ("1 -202K1-Q1 ·
-2 blanking plate · 3 empty") is such prose. Beside a value on more than one line the label, the chooser's mark
+2 blanking plate · 3 empty") is such prose; it wraps between its positions, never inside one that fits a line. Beside a value on more than one line the label, the chooser's mark
 and the "…" button stand at its first line. A device's Part row names its part uses joined by " · "
 ("EW-GEN-MCB-4 × 1 · EW-GEN-MCB-4 (added part 1) × 1"), an identifier by its first part number, never cut; a
 selection whose devices hold the same uses reads the same, and one whose uses differ reads ‹varies›. Where they do

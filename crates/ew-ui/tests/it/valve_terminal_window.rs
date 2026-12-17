@@ -1332,8 +1332,8 @@ fn a_count_refused_by_tab_is_typed_on() {
 }
 
 /// What a review found: a terminal of 24 positions at 1920 × 1080 showed its Valve positions in Properties cut in the
-/// middle of a word ("3 e…y"). The row is prose: it wraps at its words, and what its lines do not hold is cut after a
-/// whole word.
+/// middle of a word ("3 e…y"). The row is prose: it wraps between its positions (a line never starts inside one,
+/// "7 / leeg"), and what its lines do not hold is cut after a whole word.
 #[test]
 fn a_long_terminals_valve_positions_are_cut_at_a_word() {
     use crate::support::{self, dispatch, settle};
@@ -1351,18 +1351,40 @@ fn a_long_terminals_valve_positions_are_cut_at_a_word() {
     settle(&mut h);
     let whole: Vec<String> = (1..=24).map(|n| format!("{n} empty")).collect();
     let whole = whole.join(" · ");
-    let painted: Vec<String> = support::texts(&h)
+    // Its painted lines, the no-break spaces read as spaces.
+    let lines = support::texts(&h)
         .iter()
-        .map(|t| t.galley.text().to_owned())
-        .collect();
-    let shown = painted
-        .iter()
-        .find(|t| t.starts_with("1 empty · 2 empty"))
-        .unwrap_or_else(|| panic!("the Valve positions row: {painted:?}"));
-    let kept = shown.strip_suffix('…').unwrap_or(shown);
+        .map(|t| &t.galley)
+        .find(|g| g.text().replace('\u{a0}', " ").starts_with("1 empty · 2 empty"))
+        .map(|g| {
+            g.rows
+                .iter()
+                .map(|r| {
+                    r.glyphs
+                        .iter()
+                        .map(|x| x.chr)
+                        .collect::<String>()
+                        .replace('\u{a0}', " ")
+                })
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_else(|| panic!("the Valve positions row"));
+    assert!(lines.len() > 1, "wrapped: {lines:?}");
+    assert!(
+        lines
+            .iter()
+            .all(|l| l.trim_start().starts_with(|c: char| c.is_ascii_digit())),
+        "each line starts with a position: {lines:?}"
+    );
+    // The lines broke at spaces.
+    let shown = lines.iter().map(|l| l.trim()).collect::<Vec<_>>().join(" ");
+    let kept = shown.strip_suffix('…').unwrap_or(&shown).trim_end();
     assert!(whole.starts_with(kept), "{shown}");
-    let next = whole[kept.len()..].chars().next();
-    assert!(next.is_none_or(|c| c == ' '), "cut after a whole word: {shown}");
+    let rest = &whole[kept.len()..];
+    assert!(
+        rest.is_empty() || rest.starts_with(" · "),
+        "cut after a whole position: {shown}"
+    );
 }
 
 /// The station view's header: a count typed in its Positions field is taken by a click elsewhere, as on the placing

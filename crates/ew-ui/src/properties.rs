@@ -1283,8 +1283,8 @@ impl PropertiesPane {
         // for its empty value (a strip's Accessories, "2 end brackets · 1 end plate"), the dash would say it is not set.
         let painted = if p.label_across || (value.is_empty() && !header && row.link.is_some()) {
             String::new()
-        } else if let Some(cut) = prose.and_then(|p| p.cut.as_ref()) {
-            cut.clone()
+        } else if let Some(painted) = prose.and_then(|p| p.painted.as_ref()) {
+            painted.clone()
         } else {
             shown.clone()
         };
@@ -1327,7 +1327,7 @@ impl PropertiesPane {
             None => egui::text::TextWrapping::truncate_at_width(text_width),
         };
         let galley = child.painter().layout_job(job);
-        let cut = galley.elided || prose.is_some_and(|p| p.cut.is_some());
+        let cut = galley.elided || prose.is_some_and(|p| p.cut);
         let top = match prose {
             Some(_) => cell.top(),
             None => line_y - galley.size().y / 2.0,
@@ -2269,9 +2269,11 @@ struct Prose {
     height: f32,
     /// The text as it stands in the cell: the value, or the Part row's uses on their lines.
     text: String,
-    /// The text painted where the value is longer than its lines: cut after a whole word, the ellipsis after it (the
-    /// whole text is the cell's name and its tooltip).
-    cut: Option<String>,
+    /// The text painted where it differs from `text`: its phrases kept whole on a line, and where the value is longer
+    /// than its lines, cut after a whole word with the ellipsis after it.
+    painted: Option<String>,
+    /// The value is longer than its lines: its whole text is the tooltip.
+    cut: bool,
 }
 
 /// The layout of a prose value `value` too wide for its value cell `value_w` wide, beside its chip, on one line: it
@@ -2300,7 +2302,24 @@ fn prose_layout(
     if body_width(ui, t, value) + chip.unwrap_or(0.0) <= room {
         return None;
     }
-    Some(wrapped(ui, t, value.to_owned(), room, 3, chip.is_some()))
+    // A row's phrases (its words, joined by `PropRow::BETWEEN_WORDS`: "7 empty · 8 -202K1-Q8") break between one
+    // another, never inside one that fits on a line: its spaces and the one before the separator after it do not break.
+    let laid = if row.words.is_empty() {
+        value.to_owned()
+    } else {
+        value
+            .split(PropRow::BETWEEN_WORDS)
+            .map(|p| {
+                if body_width(ui, t, p) <= room {
+                    p.replace(' ', "\u{a0}")
+                } else {
+                    p.to_owned()
+                }
+            })
+            .collect::<Vec<_>>()
+            .join(&PropRow::BETWEEN_WORDS.replacen(' ', "\u{a0}", 1))
+    };
+    Some(wrapped(ui, t, value.to_owned(), laid, room, 3, chip.is_some()))
 }
 
 /// The Part row's uses ([`PropRow::words`], "EW-GEN-MCB-4 (added part 1) × 1") where they do not stand on one line
@@ -2314,7 +2333,16 @@ fn uses_layout(ui: &Ui, t: &crate::theme::Tokens, row: &PropRow, value_w: f32) -
     if body_width(ui, t, &uses.join(PropRow::BETWEEN_WORDS)) + chip.unwrap_or(0.0) <= room {
         return None;
     }
-    Some(wrapped(ui, t, uses.join("\n"), room, usize::MAX, chip.is_some()))
+    let uses = uses.join("\n");
+    Some(wrapped(
+        ui,
+        t,
+        uses.clone(),
+        uses,
+        room,
+        usize::MAX,
+        chip.is_some(),
+    ))
 }
 
 /// Whether `row` is the Part row of a device or of a selection that holds the same uses, whose uses
@@ -2351,10 +2379,18 @@ fn body_width(ui: &Ui, t: &crate::theme::Tokens, text: &str) -> f32 {
         .x
 }
 
-/// `text` wrapped at its words into `room` onto `rows` lines at most, with the chip's line under it when `chip`. A text
-/// longer than that is cut after its last whole word that stands there with the ellipsis (doc 16a §6.8), never inside
-/// a word.
-fn wrapped(ui: &Ui, t: &crate::theme::Tokens, text: String, room: f32, rows: usize, chip: bool) -> Prose {
+/// `text` laid out as `laid` (the same words, some joined by no-break spaces) and wrapped at its words into `room` onto
+/// `rows` lines at most, with the chip's line under it when `chip`. A text longer than that is cut after its last whole
+/// word that stands there with the ellipsis (doc 16a §6.8), never inside a word.
+fn wrapped(
+    ui: &Ui,
+    t: &crate::theme::Tokens,
+    text: String,
+    laid: String,
+    room: f32,
+    rows: usize,
+    chip: bool,
+) -> Prose {
     let layout = |text: String| {
         let mut job = egui::text::LayoutJob::single_section(
             text,
@@ -2363,17 +2399,17 @@ fn wrapped(ui: &Ui, t: &crate::theme::Tokens, text: String, room: f32, rows: usi
         job.wrap = prose_wrapping(room, rows);
         ui.painter().layout_job(job)
     };
-    let mut galley = layout(text.clone());
-    let mut cut = None;
-    if galley.elided {
-        // The most words that stand whole with the ellipsis after them, by halves; a separator they end on goes.
-        let words: Vec<&str> = text.split_whitespace().collect();
+    let mut galley = layout(laid.clone());
+    let cut = galley.elided;
+    let painted = if cut {
+        // The most words (what no-break spaces join is one) that stand whole with the ellipsis after them, by halves;
+        // a separator they end on goes.
+        let words: Vec<&str> = laid.split(' ').collect();
         let upto = |n: usize| {
             let head = words[..n].join(" ");
-            format!(
-                "{}…",
-                head.trim_end_matches(|c: char| PropRow::BETWEEN_WORDS.contains(c))
-            )
+            let head =
+                head.trim_end_matches(|c: char| c.is_whitespace() || PropRow::BETWEEN_WORDS.contains(c));
+            format!("{head}…")
         };
         let (mut fits, mut over) = (0, words.len());
         while over - fits > 1 {
@@ -2385,12 +2421,15 @@ fn wrapped(ui: &Ui, t: &crate::theme::Tokens, text: String, room: f32, rows: usi
             }
         }
         galley = layout(upto(fits));
-        cut = Some(upto(fits));
-    }
+        upto(fits)
+    } else {
+        laid
+    };
     let height = galley.size().y + if chip { t.space_1 + t.size_chip } else { 0.0 };
     Prose {
         rows: galley.rows.len(),
         height,
+        painted: (painted != text).then_some(painted),
         text,
         cut,
     }
