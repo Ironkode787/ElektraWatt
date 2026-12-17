@@ -218,8 +218,6 @@ pub fn sheet_of(form: Option<&FormDef>) -> (Nm, Nm, SheetMap) {
 /// The sheet used when a page has no frame form: A4 landscape (297 mm × 210 mm).
 pub const DEFAULT_SHEET: (Nm, Nm) = (Nm(297_000_000), Nm(210_000_000));
 
-pub use ew_schema::MARKER_STYLE;
-
 /// The text style of a cable mark's tag: the device tag's.
 pub const CABLE_TAG_STYLE: &str = "tag.main";
 

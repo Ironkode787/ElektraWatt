@@ -213,8 +213,7 @@ fn a_column_of_ones_own_parts_drives_a_spare_valve_in_one_step() {
     assert_eq!(
         notices.first().map(String::as_str),
         Some(
-            format!("Added {tag}, driven by {SPARE}, with 2 flow controls, 2 sensors and 4 tubes.")
-                .as_str()
+            format!("Added {tag}, driven by {SPARE}, with 2 flow controls, 2 sensors and 4 tubes.").as_str()
         ),
         "{notices:?}"
     );
@@ -331,7 +330,11 @@ fn a_column_on_a_terminals_second_part_adds_no_layout_finding() {
     crate::terminal_parts::draw_parts(&mut s, terminal, &[(1, Some(p201)), (2, None)]).expect("the cut");
     let q = s.query();
     let page = ew_derive::cell_part(&q, Id::from_uuid(terminal), 2).map(|p| p.page);
-    assert_ne!(page, Some(Id::from_uuid(p201)), "the spare valve on the second part");
+    assert_ne!(
+        page,
+        Some(Id::from_uuid(p201)),
+        "the spare valve on the second part"
+    );
     drop(q);
     assert_eq!(spare_column(&mut s, SpeedParam::FlowControls), []);
 }

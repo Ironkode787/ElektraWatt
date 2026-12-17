@@ -47,7 +47,11 @@ fn the_drive_card_keeps_long_parts_inside_its_lists() {
             }
             dispatch(&mut h, "select.set", json!({ "refs": ["tag:-201K1-Q3"] }));
             dispatch(&mut h, "fluid.drive", json!({}));
-            dispatch(&mut h, "fluid.drive_set", json!({ "speed": "flow_controls", "sensors": "both" }));
+            dispatch(
+                &mut h,
+                "fluid.drive_set",
+                json!({ "speed": "flow_controls", "sensors": "both" }),
+            );
             let offers = match h.state().shell().property_grid().card().map(|c| &c.origin) {
                 Some(CardOrigin::Fluid(FluidCardOrigin::Drive(d))) => d.offers.clone(),
                 other => panic!("{locale}: no Drive card: {other:?}"),
@@ -70,7 +74,8 @@ fn the_drive_card_keeps_long_parts_inside_its_lists() {
             };
             // The card: from its Position list down to the Details under it (the status bar's Notifications where the
             // pane ends first), as far right as its header's Cancel.
-            let right = (nodes(strings::text(key!("card-cancel"))).iter()).fold(f32::MIN, |r, n| r.max(n.right()));
+            let right =
+                (nodes(strings::text(key!("card-cancel"))).iter()).fold(f32::MIN, |r, n| r.max(n.right()));
             let status = strings::format(key!("status-notifications"), &[""]);
             let status = status.split(' ').next().unwrap_or_default();
             let bottom = (nodes(strings::text(key!("preview-notices"))).iter())
@@ -82,7 +87,10 @@ fn the_drive_card_keeps_long_parts_inside_its_lists() {
                 .filter(|r| r.top() < bottom)
                 .collect();
             let top = lists.iter().fold(f32::MAX, |t, l| t.min(l.top()));
-            assert!(right > 0.0 && bottom < f32::MAX && top < bottom, "{at}: the card's edges");
+            assert!(
+                right > 0.0 && bottom < f32::MAX && top < bottom,
+                "{at}: the card's edges"
+            );
             let within = |r: egui::Rect| r.top() >= top && r.top() < bottom;
             for n in h.root().children_recursive() {
                 let role = n.accesskit_node().role();
@@ -106,7 +114,9 @@ fn the_drive_card_keeps_long_parts_inside_its_lists() {
             if !cut.is_empty() {
                 problems.push(format!("{at}: cut {cut:?}"));
             }
-            if !(card.iter()).any(|t| lists.iter().any(|b| b.contains(t.pos)) && t.galley.text().ends_with('…')) {
+            if !(card.iter())
+                .any(|t| lists.iter().any(|b| b.contains(t.pos)) && t.galley.text().ends_with('…'))
+            {
                 problems.push(format!("{at}: no list cut its long words"));
             }
             h.state_mut().shell_mut().shutdown();

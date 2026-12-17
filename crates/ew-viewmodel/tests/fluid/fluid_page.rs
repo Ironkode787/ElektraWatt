@@ -50,12 +50,22 @@ fn a_cells_fill_and_the_terminals_add_valve_name_a_valve_alike() {
     done(&mut s, "fluid.cell_fill", cell_of(1));
     done(&mut s, "picker.filter", json!({ "text": "valve terminal" }));
     done(&mut s, "picker.choose", json!({}));
-    done(&mut s, "fluid.valve_add", json!({ "module": cell.module.to_string(), "position": 2 }));
+    done(
+        &mut s,
+        "fluid.valve_add",
+        json!({ "module": cell.module.to_string(), "position": 2 }),
+    );
     done(&mut s, "select.set", json!({ "ids": [rep.to_string()] }));
-    let tag = crate::common::state(&s)["properties"]["title"].as_str().unwrap_or_default().to_owned();
+    let tag = crate::common::state(&s)["properties"]["title"]
+        .as_str()
+        .unwrap_or_default()
+        .to_owned();
     let describe = s.describe();
     let row = (describe.lines())
-        .find(|l| l.trim_start().starts_with("row \"device/derived.valve_positions\""))
+        .find(|l| {
+            l.trim_start()
+                .starts_with("row \"device/derived.valve_positions\"")
+        })
         .unwrap_or_else(|| panic!("its positions: {describe}"));
     assert!(
         row.contains(&format!("\"1 {tag}-Q1 · 2 {tag}-Q2 · 3 empty · 4 empty\"")),

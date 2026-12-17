@@ -5,8 +5,8 @@
 //! above a valve, read from the symbols' own ports (symbols a person drew, never a starter part's name).
 
 use ew_derive::drive_column::{
-    AreaSide, Column, ColumnChoice, ColumnMisfit, ColumnSymbol, ColumnTexts, Extends, FitItem, FitOwner, FitShape,
-    Misfit, Piece, Speed, TubeEnd, ValveFrame, column_fit,
+    AreaSide, Column, ColumnChoice, ColumnMisfit, ColumnSymbol, ColumnTexts, Extends, FitItem, FitOwner,
+    FitShape, Misfit, Piece, Speed, TubeEnd, ValveFrame, column_fit,
 };
 use ew_ids::Id;
 use ew_schema::{Dir4, FluidPortRole, SymbolDef};

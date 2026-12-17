@@ -167,7 +167,10 @@ fn drive_is_greyed_in_words_where_a_valve_drives_already() {
         .into_iter()
         .find(|i| i.id == "fluid.drive")
         .expect("the valve's own entry");
-    assert_eq!((item.enabled, item.reason.as_deref()), (false, Some(why.as_str())));
+    assert_eq!(
+        (item.enabled, item.reason.as_deref()),
+        (false, Some(why.as_str()))
+    );
     assert_eq!(
         refused(&mut s, "fluid.drive", json!({ "valve": q1 })),
         "refusal-drive-drives"
@@ -310,13 +313,8 @@ fn the_details_say_what_the_column_adds_and_what_the_spare_valve_loses() {
         "fluid.drive_set",
         json!({ "speed": "flow_controls", "sensors": "both" }),
     );
-    let details = |s: &ShellModel| -> Vec<String> {
-        s.preview_pane()
-            .notices()
-            .iter()
-            .map(|n| n.words())
-            .collect()
-    };
+    let details =
+        |s: &ShellModel| -> Vec<String> { s.preview_pane().notices().iter().map(|n| n.words()).collect() };
     let en = details(&s);
     let adds = &en[0];
     assert!(
@@ -331,9 +329,7 @@ fn the_details_say_what_the_column_adds_and_what_the_spare_valve_loses() {
     done(&mut s, "view.language", json!({ "value": "nl" }));
     let nl = details(&s);
     assert!(
-        nl[0].starts_with("Voegt -")
-            && nl[0].contains(" (ingetrokken) en -")
-            && nl[0].ends_with(") toe"),
+        nl[0].starts_with("Voegt -") && nl[0].contains(" (ingetrokken) en -") && nl[0].ends_with(") toe"),
         "{nl:?}"
     );
     assert_eq!(nl[1], format!("De functietekst Spare van {SPARE} vervalt"));
@@ -351,9 +347,7 @@ fn the_details_say_what_the_column_adds_and_what_the_spare_valve_loses() {
     let q4 = select(&mut s, SPARE_2);
     done(&mut s, "fluid.drive", json!({ "valve": q4 }));
     assert!(
-        details(&s).contains(&format!(
-            "{SPARE_2} becomes used; its function text Spare goes"
-        )),
+        details(&s).contains(&format!("{SPARE_2} becomes used; its function text Spare goes")),
         "{:?}",
         details(&s)
     );
@@ -403,7 +397,10 @@ fn a_part_made_from_a_list_comes_back_chosen_by_its_copy() {
     let words = (c.speed_parts().into_iter())
         .find(|o| Some(o.part) == part)
         .map(|o| o.words.clone());
-    assert!(words.is_some_and(|w| w.ends_with("FC-OWN")), "the flow control chosen");
+    assert!(
+        words.is_some_and(|w| w.ends_with("FC-OWN")),
+        "the flow control chosen"
+    );
 }
 
 /// The layout findings of the project saved at `file` (EW-CORE: a tube through a text, a number on a symbol, …), each
@@ -411,7 +408,8 @@ fn a_part_made_from_a_list_comes_back_chosen_by_its_copy() {
 fn layout(s: &mut ShellModel, file: &std::path::Path) -> std::collections::BTreeSet<(String, String)> {
     use ew_viewmodel::ew_api::checks::{CheckMode, DRAFTING};
     done(s, "file.save", json!({}));
-    let (session, _) = ew_viewmodel::ew_api::Session::open_read_only(file, "test").expect("the saved project");
+    let (session, _) =
+        ew_viewmodel::ew_api::Session::open_read_only(file, "test").expect("the saved project");
     (session.check(&DRAFTING, CheckMode::Online).findings.into_iter())
         .filter(|f| f.rule.starts_with("EW-CORE-"))
         .map(|f| (f.rule.to_owned(), f.message()))
@@ -427,7 +425,11 @@ fn a_column_with_room_adds_no_layout_finding() {
     let tmp = Tmp::new("drive-room");
     let file = tmp.0.join("new.ew");
     let mut s = tmp.empty_shell(Mode::Headless);
-    crate::common::make_project(&mut s, &file, &[("2", "fluid", "Valve"), ("3", "fluid", "Terminal")]);
+    crate::common::make_project(
+        &mut s,
+        &file,
+        &[("2", "fluid", "Valve"), ("3", "fluid", "Terminal")],
+    );
     let place = |s: &mut ShellModel, folio: &str, part: &str| {
         done(s, "page.goto", json!({ "folio": folio }));
         done(s, "tool.place_part", json!({}));

@@ -48,15 +48,15 @@ use ew_drafting::{
     WireId,
 };
 use ew_ids::Id;
-use ew_schema::{Align, ConnectionKind, Dir4, Endpoint, SlotKind};
+use ew_schema::{Align, ConnectionKind, Dir4, Endpoint, MARKER_STYLE, SlotKind};
 use ew_text::TextStyle;
 use ew_units::{Angle2, Nm, Orient2, Pt2, Rect};
 
 use crate::forms::FrameGeometry;
 use crate::page::{
-    Builder, CABLE_KIND_STYLE, CABLE_TAG_STYLE, ItemLink, MARKER_STYLE, MarkerText, PageFinding, PageView,
-    PrintedText, Printer, SlotTextBox, TextSpec, bottom_align, cp_owners, drawing_area, layout_bounds,
-    page_rect, pin_texts, polyline_of, sorted_connections, sorted_reps, up_by, wire_stroke,
+    Builder, CABLE_KIND_STYLE, CABLE_TAG_STYLE, ItemLink, MarkerText, PageFinding, PageView, PrintedText,
+    Printer, SlotTextBox, TextSpec, bottom_align, cp_owners, drawing_area, layout_bounds, page_rect,
+    pin_texts, polyline_of, sorted_connections, sorted_reps, up_by, wire_stroke,
 };
 use crate::symbol;
 use crate::ticks::Ticks;
