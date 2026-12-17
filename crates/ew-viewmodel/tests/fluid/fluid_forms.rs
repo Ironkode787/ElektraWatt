@@ -69,10 +69,17 @@ fn the_fluid_settings_fields_say_what_they_change() {
         let note = form
             .note(&f.name)
             .unwrap_or_else(|| panic!("{} has no hint", f.name));
-        assert!(note.contains("such as") || f.name == "line_tags" && note.contains("201.3"), "{}: {note}", f.name);
+        assert!(
+            note.contains("such as") || f.name == "line_tags" && note.contains("201.3"),
+            "{}: {note}",
+            f.name
+        );
     }
     let table = form.table.as_ref().expect("Estimated lengths");
-    assert!(form.note(table.name).is_some_and(|n| n.contains("a length typed on the tube wins")));
+    assert!(
+        form.note(table.name)
+            .is_some_and(|n| n.contains("a length typed on the tube wins"))
+    );
 }
 
 /// The cut allowance reads with the project's decimal separator, as every length of the project does: a project that
@@ -98,5 +105,8 @@ fn the_cut_allowance_takes_the_projects_decimal_separator() {
     let Outcome::Failed { message } = s.submit_form() else {
         panic!("-1 is no cut allowance");
     };
-    assert_eq!(message, "The cut allowance is a length of 0 mm or more, such as 15.");
+    assert_eq!(
+        message,
+        "The cut allowance is a length of 0 mm or more, such as 15."
+    );
 }

@@ -672,16 +672,25 @@ fn a_tube_takes_its_typed_length_else_the_nearest_estimate_of_its_ends_locations
             .collect::<Vec<_>>()
     };
     let estimated = rows(false);
-    let to_cylinder = estimated.iter().find(|r| r.0 == id(0xc00)).expect("the tube to -M1");
+    let to_cylinder = estimated
+        .iter()
+        .find(|r| r.0 == id(0xc00))
+        .expect("the tube to -M1");
     assert_eq!(
         (to_cylinder.1, to_cylinder.2),
         (
-            TubeLength::Estimate { length: Nm(metres(2)), row: 2 },
+            TubeLength::Estimate {
+                length: Nm(metres(2)),
+                row: 2
+            },
             Some(Nm(metres(2) + 30_000_000))
         ),
         "the nearest row, the earlier of two"
     );
-    let to_tee = estimated.iter().find(|r| r.0 == id(0xc01)).expect("the tube to the tee");
+    let to_tee = estimated
+        .iter()
+        .find(|r| r.0 == id(0xc01))
+        .expect("the tube to the tee");
     assert_eq!((to_tee.1, to_tee.2), (TubeLength::Missing, None));
     let typed = rows(true);
     let to_cylinder = typed.iter().find(|r| r.0 == id(0xc00)).expect("the tube to -M1");
@@ -689,7 +698,14 @@ fn a_tube_takes_its_typed_length_else_the_nearest_estimate_of_its_ends_locations
         (to_cylinder.1, to_cylinder.2),
         (TubeLength::Typed(Nm(1_500_000_000)), Some(Nm(1_530_000_000)))
     );
-    assert!(!TubeLength::Estimate { length: Nm(1), row: 0 }.exact() && TubeLength::Typed(Nm(1)).exact());
+    assert!(
+        !TubeLength::Estimate {
+            length: Nm(1),
+            row: 0
+        }
+        .exact()
+            && TubeLength::Typed(Nm(1)).exact()
+    );
 }
 
 const CYL_PART: u128 = 0x818;
@@ -713,7 +729,12 @@ fn the_open_ends_are_the_threaded_ports_without_a_fitting_and_the_rest_is_listed
     );
     part(&mut fx, BARE_PART, "CYL-BARE", json!({}));
     dev(&mut fx, V, "Q", 1, VALVE);
-    for (n, counter, p) in [(C1, 1, CYL_PART), (C2, 2, BARE_PART), (C3, 3, CYL_PART), (C4, 4, CYL_PART)] {
+    for (n, counter, p) in [
+        (C1, 1, CYL_PART),
+        (C2, 2, BARE_PART),
+        (C3, 3, CYL_PART),
+        (C4, 4, CYL_PART),
+    ] {
         dev(&mut fx, n, "M", counter, CYL);
         fx.record(n)["parts"] = json!([{"part": {"copy": uid(p)}, "qty": "1"}]);
     }

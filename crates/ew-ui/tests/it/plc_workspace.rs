@@ -1229,7 +1229,9 @@ fn a_settings_value_left_out_keeps_the_stored_one() {
         other => panic!("{other:?}"),
     };
     assert!(
-        ["EW-GEN-TUB-4", "EW-GEN-TUB-6", "none"].iter().all(|m| tubes.iter().any(|v| v == m)),
+        ["EW-GEN-TUB-4", "EW-GEN-TUB-6", "none"]
+            .iter()
+            .all(|m| tubes.iter().any(|v| v == m)),
         "the tube parts, then None: {tubes:?}"
     );
     h.state_mut().shell_mut().shutdown();

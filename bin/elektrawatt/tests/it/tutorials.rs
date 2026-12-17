@@ -913,33 +913,33 @@ fn tutorial_a_pneumatic_circuit_runs_as_its_page_says() {
         "{positions}"
     );
     // Step 19: the default tube, among the toasts (the supply point's, which names its tube, stays up beside it).
-    let said = "toast \"The default tube is 6 × 4 mm PU (polyurethane) now: every tube without one of its own takes it, \
-                the tubes drawn already too.\" undo";
+    let said = "toast \"The default tube is 6/4 mm PU now: every tube without one of its own takes it.\" undo";
     assert!(settings.lines().any(|l| l == said), "{settings}");
-    // Step 20: the tube table, a row per tube with its ends, medium and size.
+    // Step 20: the tube table, a row per tube numbered on its page in the order drawn, with its ends, medium, size and
+    // the default tube's part.
     assert_eq!(
-        lines_of(&tubes, &["row \"\" \"-2"]),
+        lines_of(&tubes, &["row \"2."]),
         [
-            "row \"\" \"-2M1:A\" \"consumer\" \"-2R1:1\" \"port\" \"Compressed air\" \"working\" \"6×4\" \"PU\" \"\" \"\" \
-             \"—\" \"missing\" \"\" \"\" \"\" \"2\" cursor \"Tag\"",
-            "row \"\" \"-2M1:B\" \"consumer\" \"-2R2:1\" \"port\" \"Compressed air\" \"working\" \"6×4\" \"PU\" \"\" \"\" \
-             \"—\" \"missing\" \"\" \"\" \"\" \"2\"",
-            "row \"\" \"-2Q1:2\" \"working\" \"-2R2:2\" \"port\" \"Compressed air\" \"working\" \"6×4\" \"PU\" \"\" \"\" \
-             \"—\" \"missing\" \"\" \"\" \"\" \"2\"",
-            "row \"\" \"-2Q1:4\" \"working\" \"-2R1:2\" \"port\" \"Compressed air\" \"working\" \"6×4\" \"PU\" \"\" \"\" \
-             \"—\" \"missing\" \"\" \"\" \"\" \"2\"",
-            // Steps 21 and 22: the terminal's valve -2Q2 drives the cylinder -2M2, fed through the terminal.
-            "row \"\" \"-2Q2:2\" \"working\" \"-2M2:B\" \"consumer\" \"Compressed air\" \"working\" \"6×4\" \"PU\" \"\" \"\" \
-             \"—\" \"missing\" \"\" \"\" \"\" \"2\"",
-            "row \"\" \"-2Q2:4\" \"working\" \"-2M2:A\" \"consumer\" \"Compressed air\" \"working\" \"6×4\" \"PU\" \"\" \"\" \
-             \"—\" \"missing\" \"\" \"\" \"\" \"2\"",
-            "row \"\" \"-2V1:2\" \"working\" \"-2Q1:1\" \"supply\" \"Compressed air\" \"working\" \"6×4\" \"PU\" \"\" \"\" \
-             \"—\" \"missing\" \"\" \"\" \"\" \"2\"",
-            "row \"\" \"-2X1:1\" \"port\" \"-2V1:1\" \"supply\" \"Compressed air\" \"working\" \"6×4\" \"PU\" \"\" \"\" \
-             \"—\" \"missing\" \"\" \"\" \"\" \"2\"",
+            "row \"2.1\" \"-2M1:A\" \"consumer\" \"-2R1:1\" \"port\" \"Compressed air\" \"working\" \"6×4\" \"PU\" \"BU\" \
+             \"EW-GEN-TUB-6\" \"—\" \"missing\" \"\" \"\" \"\" \"2\" cursor \"Tag\"",
+            "row \"2.2\" \"-2Q1:4\" \"working\" \"-2R1:2\" \"port\" \"Compressed air\" \"working\" \"6×4\" \"PU\" \"BU\" \
+             \"EW-GEN-TUB-6\" \"—\" \"missing\" \"\" \"\" \"\" \"2\"",
+            "row \"2.3\" \"-2M1:B\" \"consumer\" \"-2R2:1\" \"port\" \"Compressed air\" \"working\" \"6×4\" \"PU\" \"BU\" \
+             \"EW-GEN-TUB-6\" \"—\" \"missing\" \"\" \"\" \"\" \"2\"",
+            "row \"2.4\" \"-2Q1:2\" \"working\" \"-2R2:2\" \"port\" \"Compressed air\" \"working\" \"6×4\" \"PU\" \"BU\" \
+             \"EW-GEN-TUB-6\" \"—\" \"missing\" \"\" \"\" \"\" \"2\"",
+            "row \"2.5\" \"-2X1:1\" \"port\" \"-2V1:1\" \"supply\" \"Compressed air\" \"working\" \"6×4\" \"PU\" \"BU\" \
+             \"EW-GEN-TUB-6\" \"—\" \"missing\" \"\" \"\" \"\" \"2\"",
+            "row \"2.6\" \"-2V1:2\" \"working\" \"-2Q1:1\" \"supply\" \"Compressed air\" \"working\" \"6×4\" \"PU\" \"BU\" \
+             \"EW-GEN-TUB-6\" \"—\" \"missing\" \"\" \"\" \"\" \"2\"",
             // Step 19: the terminal's own supply port 1.
-            "row \"\" \"-2X2:1\" \"port\" \"-2K1:1\" \"supply\" \"Compressed air\" \"working\" \"6×4\" \"PU\" \"\" \"\" \
-             \"—\" \"missing\" \"\" \"\" \"\" \"2\"",
+            "row \"2.7\" \"-2X2:1\" \"port\" \"-2K1:1\" \"supply\" \"Compressed air\" \"working\" \"6×4\" \"PU\" \"BU\" \
+             \"EW-GEN-TUB-6\" \"—\" \"missing\" \"\" \"\" \"\" \"2\"",
+            // Steps 21 and 22: the terminal's valve -2Q2 drives the cylinder -2M2, fed through the terminal.
+            "row \"2.8\" \"-2Q2:4\" \"working\" \"-2M2:A\" \"consumer\" \"Compressed air\" \"working\" \"6×4\" \"PU\" \"BU\" \
+             \"EW-GEN-TUB-6\" \"—\" \"missing\" \"\" \"\" \"\" \"2\"",
+            "row \"2.9\" \"-2Q2:2\" \"working\" \"-2M2:B\" \"consumer\" \"Compressed air\" \"working\" \"6×4\" \"PU\" \"BU\" \
+             \"EW-GEN-TUB-6\" \"—\" \"missing\" \"\" \"\" \"\" \"2\"",
         ]
     );
     assert_eq!(

@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The EW-FL 1.0 rules that compare what a circuit joins (doc 11 §6): EW-FL-005, -006, -009 and -012, and the two that
-//! find what a circuit lacks, EW-FL-007 (a tube's specification) and EW-FL-010 (a supply), each made to report on a
-//! small circuit and kept silent on the correct one beside it.
+//! The EW-FL 1.0 rules that compare what a circuit joins (doc 11 §6): EW-FL-005, -006, -009 and -012, and the three that
+//! find what a circuit lacks, EW-FL-007 (a tube's specification), EW-FL-010 (a supply) and EW-FL-016 (a tube's
+//! length), each made to report on a small circuit and kept silent on the correct one beside it.
 
 use crate::common;
 
@@ -380,6 +380,45 @@ fn ew_fl_006_reads_a_valve_module_s_port_for_the_valve_s_position() {
     assert_eq!(messages(&circuit(2), "EW-FL-006"), Vec::<String>::new());
 }
 
+/// EW-FL-006 on a fitting (doc 11 §2.4 rule 8, §6): a fitting at a port of another thread, or for a tube of another
+/// size, reports; a fitting of the port's thread, without case, and of the tube's size reports nothing.
+#[test]
+fn ew_fl_006_compares_a_fitting_with_its_port_and_its_tube() {
+    let circuit = |thread: &str, tube_od: i64| {
+        let mut fx = base();
+        part_of(&mut fx, SRC, "AS", 1, (ONE_DEF, ONE_SYM));
+        part_of(&mut fx, CYL, "M", 1, (CYL_DEF, CYL_SYM));
+        fx.part(
+            0x654,
+            "CYL-1",
+            &json!({"sections": {"fluid": {"ports": [{"designation": "A", "thread": "G1/8"}]}}}),
+        );
+        fx.with_parts(CYL, &[0x654]);
+        fx.part(
+            0x657,
+            "FIT-1",
+            &json!({"sections": {"fluid": {"fitting": {"port_thread": thread, "tube_od": tube_od}}}}),
+        );
+        let tube = json!({"part": {"copy": us(TUBE_PART)}});
+        let kind = json!({"fluid": {"tube": tube, "fitting_b": {"copy": us(0x657)}}});
+        fx.conn(0x4001, P1, at(SRC, 0), at(CYL, 0), &json!({ "kind": kind }));
+        medium_def(&mut fx, 0x5001, at(SRC, 0), AIR_4);
+        fx
+    };
+    assert_eq!(
+        messages(&circuit("M5", 6_000_000), "EW-FL-006"),
+        ["tube -1AS1:1 → -1M1:A: fitting FIT-1 at -1M1:A is for M5, the port is G1/8"]
+    );
+    assert_eq!(
+        messages(&circuit("G1/8", 4_000_000), "EW-FL-006"),
+        ["tube -1AS1:1 → -1M1:A: fitting FIT-1 at -1M1:A takes a tube of 4 mm, the tube is 6 mm"]
+    );
+    assert_eq!(
+        messages(&circuit("g1/8", 6_000_000), "EW-FL-006"),
+        Vec::<String>::new()
+    );
+}
+
 /// EW-FL-009 (FR-FLU-019): a 24 V DC coil fed at 230 V, or at 24 V AC, reports; fed at 24 V DC it does not, nor where
 /// the potential names no AC or DC.
 #[test]
@@ -518,6 +557,63 @@ fn ew_fl_010_reports_a_gallery_or_a_port_1_that_nothing_feeds() {
     assert_eq!(messages(&fx, "EW-FL-010"), Vec::<String>::new());
     assert_eq!(
         messages(&valve(Some("not_fitted")), "EW-FL-010"),
+        Vec::<String>::new()
+    );
+}
+
+/// EW-FL-016 (doc 11 §2.4 rule 5, §6): a tube without a typed length that takes an estimate says so, an info until a
+/// release; without an estimate for its two locations it has no length, and an end without a location is named; a
+/// typed length reports nothing.
+#[test]
+fn ew_fl_016_reports_a_tube_by_estimate_or_without_its_length() {
+    const CAB: u128 = 0x670;
+    const FLD: u128 = 0x671;
+    let circuit = |located: bool, estimate: bool, typed: bool| {
+        let mut fx = base();
+        for (n, code) in [(CAB, "CAB"), (FLD, "FLD")] {
+            fx.push(json!({"$k": "structure_node", "id": us(n), "aspect": "location", "code": code}));
+        }
+        part_of(&mut fx, SRC, "AS", 1, (ONE_DEF, ONE_SYM));
+        part_of(&mut fx, CYL, "M", 1, (CYL_DEF, CYL_SYM));
+        fx.rec_mut(&us(SRC))["structure"] = json!({"location": us(CAB)});
+        if located {
+            fx.rec_mut(&us(CYL))["structure"] = json!({"location": us(FLD)});
+        }
+        if estimate {
+            let row = json!({"a": us(FLD), "b": us(CAB), "length": 3_000_000_000_i64});
+            fx.settings = json!({"fluid": {"estimates": [row]}});
+        }
+        let mut fluid = json!({"tube": {"part": {"copy": us(TUBE_PART)}}});
+        if typed {
+            fluid["length"] = json!({"manual": 1_500_000_000_i64});
+        }
+        fx.conn(0x4001, P1, at(SRC, 0), at(CYL, 0), &json!({"kind": {"fluid": fluid}}));
+        fx
+    };
+    let estimated = circuit(true, true, false).build();
+    assert_eq!(
+        findings_of(&estimated, "EW-FL-016")
+            .iter()
+            .map(|f| (f.message(), f.severity))
+            .collect::<Vec<_>>(),
+        [(
+            "tube -1AS1:1 → -1M1:A is 3 m by estimate: type the length it is cut to".to_owned(),
+            ew_checks::Severity::Info
+        )]
+    );
+    assert_eq!(
+        messages(&circuit(true, false, false), "EW-FL-016"),
+        [
+            "tube -1AS1:1 → -1M1:A has no length: type it in the Tube table, or give its two locations an estimate \
+             in Fluid settings…"
+        ]
+    );
+    assert_eq!(
+        messages(&circuit(false, true, false), "EW-FL-016"),
+        ["tube -1AS1:1 → -1M1:A has no length: type it in the Tube table; -1M1:A has no location for an estimate"]
+    );
+    assert_eq!(
+        messages(&circuit(true, true, true), "EW-FL-016"),
         Vec::<String>::new()
     );
 }

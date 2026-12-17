@@ -9,8 +9,8 @@ use crate::common;
 
 use common::fill;
 use ew_schema::{
-    ClosureKind, ConnectionKind, FittingForm, FluidPortRole, LengthSource, LibDocument, LineKind, LineTagScheme,
-    MarkTarget, ProjectSettings, Record, SlotFallback, TubeMaterial,
+    ClosureKind, ConnectionKind, FittingForm, FluidPortRole, LengthSource, LibDocument, LineKind,
+    LineTagScheme, MarkTarget, ProjectSettings, Record, SlotFallback, TubeMaterial,
 };
 use ew_units::Nm;
 
@@ -214,7 +214,10 @@ fn the_tube_workshop_members_are_typed_and_an_older_project_reads_none() {
     assert_eq!(s.fluid.line_tags, Some(LineTagScheme::None));
     assert_eq!(s.fluid.cut_allowance, Some(Nm::from_mm(15)));
     assert_eq!(s.fluid.estimates[1].length, Nm::from_mm(3000));
-    assert_eq!(s.fluid.estimates[0].a, s.fluid.estimates[0].b, "the length within one location");
+    assert_eq!(
+        s.fluid.estimates[0].a, s.fluid.estimates[0].b,
+        "the length within one location"
+    );
     let older = r#"{"fluid":{"line_tags":"page_counter"}}"#;
     let s: ProjectSettings = serde_json::from_str(older).unwrap();
     assert_eq!((s.fluid.cut_allowance, s.fluid.estimates.len()), (None, 0));

@@ -138,7 +138,11 @@ fn a_tube_chosen_while_drawing_holds_from_the_next_tube() {
     assert_eq!(held(&s), ["EW-GEN-TUB-6"], "the first tube takes the default");
     click(&mut s, ports[0]);
     click(&mut s, ports[3]);
-    assert_eq!(held(&s), ["EW-GEN-TUB-4", "EW-GEN-TUB-6"], "embedded with its first tube");
+    assert_eq!(
+        held(&s),
+        ["EW-GEN-TUB-4", "EW-GEN-TUB-6"],
+        "embedded with its first tube"
+    );
     done(&mut s, "tool.select", json!({}));
     done(&mut s, "navigator.show", json!({"kind": "tubes"}));
     let mut parts = cells(&s, "part");
@@ -172,9 +176,8 @@ fn fluid_settings_number_the_tubes_and_keep_estimates() {
             json!({"kind": "location", "designation": code}),
         );
     }
-    let row = |to: &str, length: &str| {
-        json!({"name": "CAB", "values": {"To location": to, "Length mm": length}})
-    };
+    let row =
+        |to: &str, length: &str| json!({"name": "CAB", "values": {"To location": to, "Length mm": length}});
     done(
         &mut s,
         "fluid.settings",
@@ -240,19 +243,29 @@ fn a_tubes_properties_show_its_estimate_until_one_is_typed() {
             RowValue::One { text, .. } => text.clone(),
             _ => String::new(),
         };
-        (text, chip_word(&row.provenance).to_owned(), chip_text(&row.provenance))
+        (
+            text,
+            chip_word(&row.provenance).to_owned(),
+            chip_text(&row.provenance),
+        )
     };
     let (text, word, chip) = length(&mut s);
     assert!(text.starts_with("500"), "the estimate: {text}");
     assert_eq!(word, "estimate");
-    assert!(chip.contains("+CAB \u{2192} +CAB, Fluid settings\u{2026}"), "{chip}");
+    assert!(
+        chip.contains("+CAB \u{2192} +CAB, Fluid settings\u{2026}"),
+        "{chip}"
+    );
     let set = |value: &str| json!({"row": "connection/tube_length", "value": value});
     done(&mut s, "props.set", set("800"));
     let (text, word, _) = length(&mut s);
     assert!(text.starts_with("800") && word.is_empty(), "typed: {text} {word}");
     done(&mut s, "props.set", set(""));
     let (text, word, _) = length(&mut s);
-    assert!(text.starts_with("500") && word == "estimate", "back: {text} {word}");
+    assert!(
+        text.starts_with("500") && word == "estimate",
+        "back: {text} {word}"
+    );
 }
 
 /// Rule 8 and the Fitting cells: Propose fittings… previews every open tube end by thread and tube size with the
@@ -274,13 +287,19 @@ fn propose_fittings_sets_every_open_end_in_one_step() {
     };
     assert_eq!(card.sentence, "2 tube ends get a fitting: 2 × G1/8 for 6 mm.");
     let (words, _) = &card.rows[0].offers[card.chosen[0].expect("a fit")];
-    assert!(words.ends_with("straight \u{b7} G1/8 for 6 mm"), "straight first: {words}");
+    assert!(
+        words.ends_with("straight \u{b7} G1/8 for 6 mm"),
+        "straight first: {words}"
+    );
     let number = words.split(" \u{b7} ").next().unwrap().to_owned();
     let steps = s.recorded_commands().len();
     done(&mut s, "fluid.propose_fittings", json!({"apply": true}));
     assert_eq!(toast(&s), "2 fittings set.");
     assert_eq!(s.recorded_commands().len(), steps + 1, "one undo step");
-    assert_eq!((cells(&s, "fitting_a"), cells(&s, "fitting_b")), (vec![number.clone()], vec![number.clone()]));
+    assert_eq!(
+        (cells(&s, "fitting_a"), cells(&s, "fitting_b")),
+        (vec![number.clone()], vec![number.clone()])
+    );
     done(&mut s, "fluid.propose_fittings", json!({}));
     let Some(Dialog::Fluid(FluidDialog::ProposeFittings(card))) = s.dialog() else {
         panic!("the preview");
@@ -310,12 +329,11 @@ fn propose_fittings_sets_every_open_end_in_one_step() {
     );
     let offers = s.fitting_cell_offers();
     assert_eq!(offers.first().map(|(n, _)| n.as_str()), Some(number.as_str()));
-    assert_eq!(offers.last().map(|(n, w)| (n.as_str(), w.as_str())), Some(("", "None")));
-    done(
-        &mut s,
-        "table.input",
-        json!({"kind": "tubes", "text": number}),
+    assert_eq!(
+        offers.last().map(|(n, w)| (n.as_str(), w.as_str())),
+        Some(("", "None"))
     );
+    done(&mut s, "table.input", json!({"kind": "tubes", "text": number}));
     done(&mut s, "table.commit", json!({"kind": "tubes"}));
     assert_eq!(cells(&s, "fitting_a"), [number]);
 }

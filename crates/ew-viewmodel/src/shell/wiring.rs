@@ -258,8 +258,7 @@ impl Whole {
             Ok(Some(WireKind::Fluid)) => {
                 let mut p = serde_json::Map::new();
                 p.insert("line_kind".into(), serde_json::json!("working"));
-                self.lens_mut::<crate::shell::fluid::State>()
-                    .act_tool_fluid_line(&p)
+                self.tool_fluid_line(&p)
             }
             Ok(kind) => {
                 self.activate_tool(Box::new(WireTool::new().with_kind(kind)));

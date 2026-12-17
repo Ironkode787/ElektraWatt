@@ -438,9 +438,7 @@ fn the_fluid_settings_refuse_a_negative_allowance_an_empty_estimate_and_a_pair_t
         value: v,
         copies: Vec::new(),
     };
-    let estimate = |a: Id<ew_schema::StructureNode>, b: Id<ew_schema::StructureNode>, mm: i64| {
-        json!({"a": a.to_string(), "b": b.to_string(), "length": mm * 1_000_000})
-    };
+    let estimate = |a: Id<ew_schema::StructureNode>, b: Id<ew_schema::StructureNode>, mm: i64| json!({"a": a.to_string(), "b": b.to_string(), "length": mm * 1_000_000});
     assert_eq!(
         settings_refusal(bulk(&mut e, &set(json!({"cut_allowance": -1})))),
         (
@@ -455,7 +453,8 @@ fn the_fluid_settings_refuse_a_negative_allowance_an_empty_estimate_and_a_pair_t
             "An estimate is a length larger than 0 mm, such as 500.".to_owned()
         )
     );
-    let twice = json!({"estimates": [estimate(LOC, FLD, 3000), estimate(LOC, LOC, 500), estimate(FLD, LOC, 400)]});
+    let twice =
+        json!({"estimates": [estimate(LOC, FLD, 3000), estimate(LOC, LOC, 500), estimate(FLD, LOC, 400)]});
     assert_eq!(
         settings_refusal(bulk(&mut e, &set(twice))),
         (
@@ -478,16 +477,24 @@ fn a_lines_fittings_are_set_and_cleared_by_their_cells() {
     let fitting: Id<Part> = id(0x7a60);
     let mut e = engine(model_with(vec![LibDocument::Part(part(fitting, "FIT-G18-6"))]));
     let set = |path: &str, value: serde_json::Value| {
-        set_fields(ew_commands::commands::KindName::Connection, LINE.cast(), path, value)
+        set_fields(
+            ew_commands::commands::KindName::Connection,
+            LINE.cast(),
+            path,
+            value,
+        )
     };
-    e.execute(&set("fitting_a", json!({"copy": fitting.to_string()}))).expect("fitting a");
-    e.execute(&set("fitting_b", json!({"copy": fitting.to_string()}))).expect("fitting b");
+    e.execute(&set("fitting_a", json!({"copy": fitting.to_string()})))
+        .expect("fitting a");
+    e.execute(&set("fitting_b", json!({"copy": fitting.to_string()})))
+        .expect("fitting b");
     let ends = |e: &Engine| {
         let l = line(e, LINE);
         (l.fitting_a.map(|p| p.copy), l.fitting_b.map(|p| p.copy))
     };
     assert_eq!(ends(&e), (Some(fitting), Some(fitting)));
-    e.execute(&set("fitting_a", serde_json::Value::Null)).expect("fitting a cleared");
+    e.execute(&set("fitting_a", serde_json::Value::Null))
+        .expect("fitting a cleared");
     assert_eq!(ends(&e), (None, Some(fitting)));
     not_found(e.execute(&set("fitting_a", json!({"copy": id::<Part>(0x7a61).to_string()}))));
     let wire = e
@@ -515,7 +522,10 @@ fn a_tube_drawn_with_a_library_part_embeds_it_in_its_step() {
     let mut v = serde_json::to_value(LibDocument::Part(tube)).expect("a library document");
     let doc = LibDocument::from_value(v.clone()).expect("a library document");
     let hash = ew_format::library_copy_hash(&doc).expect("a known kind");
-    v["sha256"] = json!(format!("sha256:{}", hash.iter().map(|b| format!("{b:02x}")).collect::<String>()));
+    v["sha256"] = json!(format!(
+        "sha256:{}",
+        hash.iter().map(|b| format!("{b:02x}")).collect::<String>()
+    ));
     let mut e = engine(model());
     let kind = ConnectionKind::Fluid(Box::new(FluidLine {
         tube: TubeSpec {
