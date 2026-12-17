@@ -275,8 +275,16 @@ fn module_model_with(extra: Vec<LibDocument>) -> Model {
     module_part.item.sections.plc =
         Some(serde_json::from_value(json!({"role": "module", "positions": {"count": 4}})).unwrap());
     lib.push(LibDocument::Part(module_part));
-    lib.push(LibDocument::Part(solenoid_valve_part(PART_VALVE, "VALVE-52", &["14"])));
-    lib.push(LibDocument::Part(solenoid_valve_part(PART_OTHER, "VALVE-53", &["14"])));
+    lib.push(LibDocument::Part(solenoid_valve_part(
+        PART_VALVE,
+        "VALVE-52",
+        &["14"],
+    )));
+    lib.push(LibDocument::Part(solenoid_valve_part(
+        PART_OTHER,
+        "VALVE-53",
+        &["14"],
+    )));
     let mut module = device(MODULE, "U", 91);
     module.parts =
         vec![serde_json::from_value(json!({"part": {"copy": PART_MODULE.to_string()}, "qty": "1"})).unwrap()];

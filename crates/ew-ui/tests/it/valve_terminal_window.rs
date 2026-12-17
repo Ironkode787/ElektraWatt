@@ -1237,7 +1237,9 @@ fn count_typed(tmp: &Tmp, digits: &str) -> Driver {
     assert_eq!(d.shell_mut().dispatch("place.pick", &pick), Outcome::Done);
     d.input(&Input::Hover { at: (760, 300) });
     d.settle();
-    d.input(&click(d.find("Positions of the valve terminal").expect("the field")));
+    d.input(&click(
+        d.find("Positions of the valve terminal").expect("the field"),
+    ));
     d.settle();
     d.input(&key("end"));
     d.input(&key("backspace"));
@@ -1370,10 +1372,7 @@ fn the_headers_count_is_taken_by_a_click_elsewhere() {
     d.settle();
     assert_eq!(fact(&mut d), None, "taken");
     // Taken, the new count waits in the Preview tab.
-    assert_eq!(
-        d.shell_mut().dispatch("preview.apply", &json!({})),
-        Outcome::Done
-    );
+    assert_eq!(d.shell_mut().dispatch("preview.apply", &json!({})), Outcome::Done);
     let count = d.shell_mut().rack_view(station).and_then(|v| v.count);
     assert_eq!(count.map(|c| c.count), Some(8));
     d.shell_mut().shutdown();

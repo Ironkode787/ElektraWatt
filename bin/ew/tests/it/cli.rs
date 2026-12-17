@@ -677,7 +677,12 @@ fn apply_puts_a_valve_without_a_cell_symbol_undrawn() {
     );
     let (s, _) = ew_api::Session::open_read_only(&project, "test").expect("the saved project");
     let view = s.rack_view(terminal).expect("its view");
-    let at = &view.cells.iter().find(|c| c.position == 4).expect("position 4").at;
+    let at = &view
+        .cells
+        .iter()
+        .find(|c| c.position == 4)
+        .expect("position 4")
+        .at;
     assert_eq!(at.part_number, "EW-GEN-VLV-53");
     assert_eq!(at.page, None, "drawn nowhere");
     assert!(s.valves_to_draw(terminal), "the To do offers to draw it");

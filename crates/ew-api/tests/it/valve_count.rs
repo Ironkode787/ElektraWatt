@@ -357,10 +357,7 @@ fn replacing_the_part_grows_the_box_only_where_it_fits() {
         "{e}"
     );
     assert_eq!(count(&s, t), Some(4));
-    assert_eq!(
-        device(&s, t).own_part().map(|u| u.part.copy.as_uuid()),
-        Some(own)
-    );
+    assert_eq!(device(&s, t).own_part().map(|u| u.part.copy.as_uuid()), Some(own));
 }
 
 /// doc 10 §3.7: six positions filled in one step, worded per position, and undone in one; a position past the count and
@@ -844,12 +841,7 @@ fn type_code(s: &mut Session, terminal: Uuid, n: usize, code: &str) {
         .order_code_edit(terminal, n, code)
         .expect("typed")
         .expect("a change");
-    run(
-        s,
-        "fields.set",
-        serde_json::to_value(&set).expect("JSON"),
-    )
-    .expect("committed");
+    run(s, "fields.set", serde_json::to_value(&set).expect("JSON")).expect("committed");
 }
 
 /// The header's two codes, and every order code with its label as the terminal stores them.
