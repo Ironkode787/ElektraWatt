@@ -351,8 +351,8 @@ pub struct PositionRow {
 /// State, Fill down) and its paste of part numbers make it.
 ///
 /// One notice per position that changes, what it held → what it holds ("position 3: empty → -202K1-Q3 · EW-GEN-VLV-3 ·
-/// 5/2 valve, solenoid and spring · 14 Q2.4"; a module's position names its module). Refused whole: a device that is
-/// no valve terminal; no rows; a module that is not the terminal's; a position named twice or outside its module's
+/// 14 Q2.4": tag, part number and outputs; a module's position names its module). Refused whole: a device that is no
+/// valve terminal; no rows; a module that is not the terminal's; a position named twice or outside its module's
 /// count ("-202K1 has 8 positions: there is no position 9"); a valve part that is no valve for a terminal
 /// ("EW-GEN-K-1 is no valve for a valve terminal: such a valve names its solenoids and has no PLC data"), as
 /// [`refuse_row`] refuses it for `valve.set_occupancy` too. On a terminal drawn as its positions, a valve for whose
@@ -432,39 +432,9 @@ fn state_words(state: &DeviceState) -> Text {
     }
 }
 
-/// The name of the symbol that draws valve `valve` (its valve function's first symbol, else the project's lowest-ID
-/// fluid symbol of that function's definition), as its library item names it ("5/2 valve, solenoid and spring");
-/// `None` where the project holds none or it has no name.
-fn valve_symbol_name(tx: &TxBuilder<'_>, valve: Id<Device>) -> Option<ew_mltext::MlText> {
-    let f = crate::commands::assembly::valve_function(tx, valve)?;
-    let drawn = tx
-        .reps_of_function(f)
-        .into_iter()
-        .filter_map(|r| tx.get::<ew_schema::Representation>(r))
-        .min_by_key(|r| r.id)
-        .map(|r| r.symbol);
-    let def = tx.get::<ew_schema::Function>(f)?.def;
-    let symbol = drawn.or_else(|| {
-        tx.iter::<LibCopy<ew_schema::SymbolDef>>()
-            .into_iter()
-            .filter(|s| {
-                s.item.rep_type == ew_schema::RepType::Fluid
-                    && ew_ids::v5::lib_copy_id::<FnDef>(
-                        s.item.fndef.library.as_uuid(),
-                        s.item.fndef.item.as_uuid(),
-                    ) == def
-            })
-            .map(|s| s.id)
-            .min()
-    })?;
-    tx.get::<LibCopy<ew_schema::SymbolDef>>(symbol)
-        .map(|c| c.item.name.clone())
-        .filter(|n| !n.is_empty())
-}
-
-/// What position `p` of `module` holds, in words: "empty", "blanking plate", or the valve by its tag, its part number,
-/// the name of its symbol and its outputs by solenoid (`outputs`: the position's, `ew_derive::position_outputs`), its
-/// state where it is not used ("-202K1-Q3 · EW-GEN-VLV-3 · 5/2 valve, solenoid and spring · 14 Q2.4").
+/// What position `p` of `module` holds, in words: "empty", "blanking plate", or the valve by its tag, its part number
+/// and its outputs by solenoid (`outputs`: the position's, `ew_derive::position_outputs`), its state where it is not
+/// used ("-202K1-Q3 · EW-GEN-VLV-3 · 14 Q2.4"). The valve's own words are its part's, which the part number names.
 fn position_words(tx: &TxBuilder<'_>, module: Id<Device>, p: u32, outputs: &[(String, String)]) -> Text {
     let Some(held) = child_at(tx, module, p) else {
         return text!("words-valve-empty");
@@ -486,7 +456,6 @@ fn position_words(tx: &TxBuilder<'_>, module: Id<Device>, p: u32, outputs: &[(St
     let more: Vec<TextArg> = part
         .map(|c| TextArg::from(c.item.part_number.as_str()))
         .into_iter()
-        .chain(valve_symbol_name(tx, held.id).map(TextArg::Ml))
         .chain(
             Some(ew_derive::outputs_text(&mine))
                 .filter(|t| !t.is_empty())

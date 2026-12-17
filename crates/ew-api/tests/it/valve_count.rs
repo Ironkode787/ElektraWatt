@@ -401,8 +401,8 @@ fn replacing_the_part_grows_the_box_only_where_it_fits() {
     assert_eq!(device(&s, t).own_part().map(|u| u.part.copy.as_uuid()), Some(own));
 }
 
-/// doc 10 §3.7: six positions filled in one step, worded per position, and undone in one; a position past the count and
-/// a part that is no valve for a terminal refuse the whole step.
+/// doc 10 §3.7: six positions filled in one step, worded per position by tag, part number and outputs alone, and undone
+/// in one; a position past the count and a part that is no valve for a terminal refuse the whole step.
 #[test]
 fn several_positions_are_set_in_one_step() {
     let mut s = project(2105);
@@ -414,15 +414,12 @@ fn several_positions_are_set_in_one_step() {
     let r = set_positions(&mut s, t, &rows).expect("filled 1 to 6");
     let said = notices(&r);
     let outs = outputs(&s, t);
-    assert!(
-        said.iter()
-            .any(|n| n.starts_with(&format!("position 3: empty → {name}-"))
-                && n.ends_with(&format!(
-                    " · EW-GEN-VLV-3 · 5/2 valve, solenoid and spring · 14 {}",
-                    outs[4]
-                ))),
-        "{said:?}"
-    );
+    let line = said
+        .iter()
+        .find(|n| n.starts_with(&format!("position 3: empty → {name}-")))
+        .expect("position 3 worded");
+    let words: Vec<&str> = line.split(" · ").skip(1).collect();
+    assert_eq!(words, ["EW-GEN-VLV-3", &format!("14 {}", outs[4])], "{line}");
     let held = |s: &Session| {
         s.query()
             .devices()
