@@ -297,6 +297,8 @@ def valve(key, fn_key, version=None, new=None):
         'tag': ((17, -1), 'bottom_right'),
         'function_text': ((left, 15), 'top_left'),
         'plc_address': ((left, 3), 'bottom_left'),
+        # A solenoid valve's (valve_xref): one line under the function text.
+        'xref': ((left, 15 + XREF_UNDER), 'top_left'),
     }
     for i in des:
         (x, y), d = cp[i]
@@ -304,6 +306,29 @@ def valve(key, fn_key, version=None, new=None):
     anchor = (16, 8) if n == 2 else (24, 8)
     apply(key, g, cp, slots, anchor=anchor, new=new, version=version)
 
+
+def valve_xref():
+    """An `xref` slot on each valve of VALVES moved by a solenoid (doc 11 §3.1), one line under its function text: a
+    stand-alone valve prints there where its coils are drawn on the electrical pages ("∞ 105-C4"); a valve on a valve
+    terminal, whose coil is never drawn, prints nothing. A symbol that gets the slot is raised a minor version, and the
+    slot joins its arrangement `full`; one that has the slot is left as it is."""
+    for key, fn_key in VALVES:
+        actuators = [a['actuator'] if isinstance(a['actuator'], str) else next(iter(a['actuator']))
+                     for s in fndef(fn_key)['valve_model']['sections'] for a in s['actuation']]
+        d = load(key)
+        if 'solenoid' not in actuators or any(s['kind'] == 'xref' for s in d['text_slots']):
+            continue
+        x, y = next(s['pos'] for s in d['text_slots'] if s['kind'] == 'function_text')
+        d['text_slots'].append({'kind': 'xref', 'pos': [x, y + q(XREF_UNDER)], 'align': 'top_left', 'visible': True})
+        for a in d['arrangements']:
+            if a['name'] == 'full':
+                a['slots'].append(len(d['text_slots']) - 1)
+        major, minor, _ = d['version'].split('.')
+        d['version'] = f'{major}.{int(minor) + 1}.0'
+        save(key, d)
+
+
+XREF_UNDER = 6
 
 VALVES = [
     ('ew.iso.valve-2-2-nc-sol-spring', 'ew.fn.valve-2-2-nc-sol-spring'),
@@ -677,5 +702,6 @@ if __name__ == '__main__':
     components()
     additions()
     valve_solenoid()
+    valve_xref()
     cylinder_sensor()
     print('drawn; now run `cargo xtask symbols-qet10`')

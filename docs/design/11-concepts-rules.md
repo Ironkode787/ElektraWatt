@@ -521,6 +521,10 @@ per declared solenoid (FR-FLU-003). Assigning the part creates both through the 
   fallback is a slot option `fallback: ProcessTag`, so reports keep the two values in separate columns (Open
   question 5). Used valves carry no function text of their own; "Spare" stays a manual function text.
 - **`CpDesignation(idx)`** prints the port designations.
+- **`Xref`** prints where the valve's coils are drawn ("∞ 105-C4", the main representation's list,
+  [03](03-connectivity.md) §10): every shipped valve moved by a solenoid has the slot one line under its function
+  text (`tools/iso1219/symbols.py`, `valve_xref`); a valve on a valve terminal, whose coil is never drawn, prints
+  nothing there.
 
 A valve declares solenoid s
 exactly when s is in `fluid.solenoids` of its valve part, and its coil CP is the first non-physical CP with the

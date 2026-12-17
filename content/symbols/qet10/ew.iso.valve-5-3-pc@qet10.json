@@ -3,8 +3,8 @@
   "id": "8ca6a40c-29ef-53c1-b627-90e4f8275170",
   "library_id": "7202fd8b-1024-4bf1-9e99-670772eaa589",
   "item_id": "f9b7900e-2b69-5e1e-b9a3-84c258466dc7",
-  "version": "0.3.0",
-  "sha256": "sha256:a0500dbf9050a8c2e1cfc43ffaa026b059689b771cf9dda240ada0c4ad504ddb",
+  "version": "0.4.0",
+  "sha256": "sha256:b843699c6c753dac04774309c9b4c2bcba7abe1b6163a6c18edc15c3ec4d9570",
   "meta": {
     "key": "ew.iso.valve-5-3-pc@qet10",
     "licence": "CC-BY-SA-4.0",
@@ -862,6 +862,15 @@
       "align": "bottom_right",
       "visible": true,
       "solenoid": "12"
+    },
+    {
+      "kind": "xref",
+      "pos": [
+        -3968750,
+        13890625
+      ],
+      "align": "top_left",
+      "visible": true
     }
   ],
   "arrangements": [
@@ -876,7 +885,8 @@
         5,
         6,
         7,
-        8
+        8,
+        9
       ]
     },
     {

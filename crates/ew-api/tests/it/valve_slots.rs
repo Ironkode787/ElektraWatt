@@ -1175,3 +1175,75 @@ fn a_valve_with_one_solenoid_prints_its_address_inside_its_cell() {
     let stored = q.reps().get(Id::from_uuid(rep.id)).expect("the record");
     assert!(stored.text_slots.is_empty(), "the record is not changed");
 }
+
+/// Doc 11 §3.1: a stand-alone solenoid valve whose coil is drawn on an electrical page prints, in its symbol's
+/// cross-reference slot, where the coil stands.
+#[test]
+fn a_stand_alone_valve_prints_where_its_coil_is_drawn() {
+    let mut s = project(186);
+    run(
+        &mut s,
+        "page.create",
+        json!({"kind": "multi_line", "number": 101}),
+    )
+    .expect("the electrical page");
+    let part = library_part(&s, "EW-GEN-VLV-1");
+    let key = edition(&s, "ew.iso.valve-5-2-sol-spring");
+    let copies = s
+        .starter_embed_part(part, &key)
+        .expect("closure")
+        .map_or_else(Vec::new, |e| e.copies);
+    let symbol = s.starter_symbol_copy(&key).expect("the valve's symbol");
+    let page = fluid_page(&s);
+    let at = s.slot_box(page, (60_000_000, 60_000_000), 1).expect("a point").0;
+    let valve = new_devices(&mut s, |s| {
+        run(
+            s,
+            "device.place",
+            json!({"page": page.to_string(), "symbol": symbol.to_string(), "pos": [at.0, at.1],
+            "target": {"from_part": {"part": part.to_string(), "template": 0, "letter": "Q"}},
+            "copies": copies}),
+        )
+        .expect("the valve");
+    })[0];
+    let coil = s
+        .query()
+        .functions()
+        .iter()
+        .find(|(_, f)| f.device == Some(Id::from_uuid(valve)) && f.role != ew_schema::FnRole::Main)
+        .map(|(id, _)| id)
+        .expect("the coil");
+    let coil_key = edition(&s, "ew.iec.valve-coil");
+    let coil_copies = s.starter_embed(&coil_key).map_or_else(Vec::new, |e| e.copies);
+    let coil_symbol = s.starter_symbol_copy(&coil_key).expect("the coil's symbol");
+    let electrical = s.page_tables("101").expect("page 101").page;
+    let at = s.slot_box(electrical, (40_000_000, 40_000_000), 1).expect("a point").0;
+    run(
+        &mut s,
+        "device.place",
+        json!({"page": electrical.to_string(), "symbol": coil_symbol.to_string(), "pos": [at.0, at.1],
+        "target": {"existing_function": {"function": coil.to_string()}}, "copies": coil_copies}),
+    )
+    .expect("the coil");
+    let rep = rep_of(&s, valve);
+    let q = s.query();
+    let symbol = q
+        .symbols()
+        .get(Id::from_uuid(rep.symbol))
+        .expect("the symbol")
+        .item
+        .clone();
+    let slots = q.get::<ew_api::output::PageSlotsOf>(Id::from_uuid(page));
+    let printed: Vec<String> = slots
+        .iter()
+        .find(|(r, _, _)| r.as_uuid() == rep.id)
+        .map(|(_, values, _)| values.clone())
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|v| symbol.text_slots[usize::from(v.slot)].kind == ew_schema::SlotKind::Xref)
+        .map(|v| v.text)
+        .collect();
+    let drawn = q.idx().reps_of_function(coil).next().expect("the coil is drawn");
+    let place = ew_derive::rep_place_text(&q, drawn).expect("the coil's place");
+    assert_eq!(printed, [format!("∞ {place}")]);
+}

@@ -3,8 +3,8 @@
   "id": "9a679452-b303-538f-ad7c-138c81300526",
   "library_id": "7202fd8b-1024-4bf1-9e99-670772eaa589",
   "item_id": "2e2b943b-94b7-541d-ac9f-d985874a1cdf",
-  "version": "0.2.0",
-  "sha256": "sha256:34cc2480ab63d42524d425410c369d3cbd30c7daed2c01ce206fb270151d05bf",
+  "version": "0.3.0",
+  "sha256": "sha256:1ceff4a947006f3c0032019a192b1b798108603a9af76d9795f0d3c62a877ff6",
   "meta": {
     "key": "ew.iso.valve-2-2-nc-sol-spring@qet10",
     "licence": "CC-BY-SA-4.0",
@@ -384,6 +384,15 @@
       ],
       "align": "bottom_left",
       "visible": true
+    },
+    {
+      "kind": "xref",
+      "pos": [
+        -1984375,
+        13890625
+      ],
+      "align": "top_left",
+      "visible": true
     }
   ],
   "arrangements": [
@@ -394,7 +403,8 @@
         1,
         2,
         3,
-        4
+        4,
+        5
       ]
     },
     {

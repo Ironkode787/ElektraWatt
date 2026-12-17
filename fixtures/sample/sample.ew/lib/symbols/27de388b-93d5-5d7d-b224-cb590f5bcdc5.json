@@ -3,8 +3,8 @@
   "id": "27de388b-93d5-5d7d-b224-cb590f5bcdc5",
   "library_id": "7202fd8b-1024-4bf1-9e99-670772eaa589",
   "item_id": "ae948a66-e07b-55fa-b47d-4fb2e8f02873",
-  "version": "0.4.0",
-  "sha256": "sha256:fb8bb43bb9eb043a196aa59c323eacf3a31d97876f56d91a6ff9183259f0479a",
+  "version": "0.5.0",
+  "sha256": "sha256:0d32defc9a1d77c6f8f1b1b44a378d9b69612b93c7f363b802c496b3d0cef449",
   "meta": {
     "key": "ew.iso.valve-5-2-sol-spring@qet10",
     "licence": "CC-BY-SA-4.0",
@@ -108,10 +108,11 @@
     {"kind": {"cp_designation": 2}, "pos": [19182292, 11244792], "align": "middle_left", "visible": true},
     {"kind": {"cp_designation": 3}, "pos": [13890625, -661458], "align": "middle_left", "visible": true},
     {"kind": {"cp_designation": 4}, "pos": [13890625, 11244792], "align": "middle_left", "visible": true},
-    {"kind": "plc_address", "pos": [-1984375, 1984375], "align": "bottom_left", "visible": true}
+    {"kind": "plc_address", "pos": [-1984375, 1984375], "align": "bottom_left", "visible": true},
+    {"kind": "xref", "pos": [-1984375, 13890625], "align": "top_left", "visible": true}
   ],
   "arrangements": [
-    {"name": "full", "slots": [0, 1, 2, 3, 4, 5, 6, 7]},
+    {"name": "full", "slots": [0, 1, 2, 3, 4, 5, 6, 7, 8]},
     {"name": "tag", "slots": [0]},
     {"name": "ports", "slots": [1, 2, 3, 4, 5, 6, 7]}
   ],
