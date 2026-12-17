@@ -1,69 +1,70 @@
-row,Part number,Description,For,Pieces,Length mm,Total m
-heading,Rails,,,,,
-data,EW-GEN-RAIL-1,DIN rail TS 35 × 7.5,Rail 1,1,470,0.47
-data,EW-GEN-RAIL-1,DIN rail TS 35 × 7.5,Rail 2,1,470,0.47
-heading,Ducts,,,,,
-data,EW-GEN-DUCT-1,Wiring duct 40 × 60 mm,Duct 1,1,470,0.47
-data,EW-GEN-COV-40,"Duct cover, 40 mm wide",Duct 1,1,470,0.47
-heading,Cables,,,,,
-data,EW-GEN-CBL-17,"Cable 5G2.5 mm², cores brown, black, grey, blue and green-yellow",-101W1,1,10000,10
-data,EW-GEN-CBL-25,"Cable 4G2.5 mm², cores brown, black, grey and green-yellow, shielded",-103W1,1,5000,5
-data,EW-GEN-CBL-6,"Cable 4G0.75 mm², cores brown, black, grey and green-yellow",-104W1,1,6000,6
-data,EW-GEN-CBL-2,"PROFIBUS cable, 2 cores green and red, shielded",-105W1,1,800,0.8
-heading,Wires,,,,,
-data,EW-GEN-WIRE-0.75-BK,"Single-core wire 0.75 mm², fine-stranded, black",104.2,1,1270,1.27
-data,EW-GEN-WIRE-0.75-BK,"Single-core wire 0.75 mm², fine-stranded, black",104.6,1,1330,1.33
-data,EW-GEN-WIRE-0.75-BU,"Single-core wire 0.75 mm², fine-stranded, blue",101.18,1,115,0.115
-data,EW-GEN-WIRE-0.75-BU,"Single-core wire 0.75 mm², fine-stranded, blue",104.1,1,140,0.14
-data,EW-GEN-WIRE-0.75-BU,"Single-core wire 0.75 mm², fine-stranded, blue",104.7,1,160,0.16
-data,EW-GEN-WIRE-0.75-BU,"Single-core wire 0.75 mm², fine-stranded, blue",102.6,1,215,0.215
-data,EW-GEN-WIRE-0.75-BU,"Single-core wire 0.75 mm², fine-stranded, blue",101.19,1,425,0.425
-data,EW-GEN-WIRE-0.75-BU,"Single-core wire 0.75 mm², fine-stranded, blue",101.20,1,580,0.58
-data,EW-GEN-WIRE-0.75-BU,"Single-core wire 0.75 mm², fine-stranded, blue",104.11,1,715,0.715
-data,EW-GEN-WIRE-0.75-BU,"Single-core wire 0.75 mm², fine-stranded, blue",102.9,1,1220,1.22
-data,EW-GEN-WIRE-0.75-BU,"Single-core wire 0.75 mm², fine-stranded, blue",104.3,1,1255,1.255
-data,EW-GEN-WIRE-0.75-BU,"Single-core wire 0.75 mm², fine-stranded, blue",104.9,1,1355,1.355
-data,EW-GEN-WIRE-0.75-DBU,"Single-core wire 0.75 mm², fine-stranded, dark blue",101.15,1,115,0.115
-data,EW-GEN-WIRE-0.75-DBU,"Single-core wire 0.75 mm², fine-stranded, dark blue",101.16,1,180,0.18
-data,EW-GEN-WIRE-0.75-DBU,"Single-core wire 0.75 mm², fine-stranded, dark blue",101.17,1,445,0.445
-data,EW-GEN-WIRE-0.75-DBU,"Single-core wire 0.75 mm², fine-stranded, dark blue",104.10,1,510,0.51
-data,EW-GEN-WIRE-0.75-DBU,"Single-core wire 0.75 mm², fine-stranded, dark blue",104.8,1,590,0.59
-data,EW-GEN-WIRE-0.75-DBU,"Single-core wire 0.75 mm², fine-stranded, dark blue",104.5,1,700,0.7
-data,EW-GEN-WIRE-0.75-DBU,"Single-core wire 0.75 mm², fine-stranded, dark blue",104.4,1,710,0.71
-data,EW-GEN-WIRE-2.5-BK,"Single-core wire 2.5 mm², fine-stranded, black",101.1,1,180,0.18
-data,EW-GEN-WIRE-2.5-BK,"Single-core wire 2.5 mm², fine-stranded, black",101.2,1,190,0.19
-data,EW-GEN-WIRE-2.5-BK,"Single-core wire 2.5 mm², fine-stranded, black",101.3,1,205,0.205
-data,EW-GEN-WIRE-2.5-BK,"Single-core wire 2.5 mm², fine-stranded, black",101.6,1,235,0.235
-data,EW-GEN-WIRE-2.5-BK,"Single-core wire 2.5 mm², fine-stranded, black",103.1,1,235,0.235
-data,EW-GEN-WIRE-2.5-BK,"Single-core wire 2.5 mm², fine-stranded, black",103.3,1,240,0.24
-data,EW-GEN-WIRE-2.5-BK,"Single-core wire 2.5 mm², fine-stranded, black",101.13,1,245,0.245
-data,EW-GEN-WIRE-2.5-BK,"Single-core wire 2.5 mm², fine-stranded, black",103.4,1,250,0.25
-data,EW-GEN-WIRE-2.5-BK,"Single-core wire 2.5 mm², fine-stranded, black",103.2,1,650,0.65
-data,EW-GEN-WIRE-2.5-BK,"Single-core wire 2.5 mm², fine-stranded, black",103.5,1,650,0.65
-data,EW-GEN-WIRE-2.5-BK,"Single-core wire 2.5 mm², fine-stranded, black",103.6,1,655,0.655
-data,EW-GEN-WIRE-2.5-BK,"Single-core wire 2.5 mm², fine-stranded, black",101.7,1,680,0.68
-data,EW-GEN-WIRE-2.5-BK,"Single-core wire 2.5 mm², fine-stranded, black",101.8,1,680,0.68
-data,EW-GEN-WIRE-2.5-BK,"Single-core wire 2.5 mm², fine-stranded, black",101.9,1,680,0.68
-data,EW-GEN-WIRE-2.5-BU,"Single-core wire 2.5 mm², fine-stranded, blue",101.14,1,250,0.25
-data,EW-GEN-WIRE-2.5-BU,"Single-core wire 2.5 mm², fine-stranded, blue",101.5,1,520,0.52
-data,EW-GEN-WIRE-2.5-DBU,"Single-core wire 2.5 mm², fine-stranded, dark blue",102.3,1,160,0.16
-data,EW-GEN-WIRE-2.5-DBU,"Single-core wire 2.5 mm², fine-stranded, dark blue",102.1,1,200,0.2
-data,EW-GEN-WIRE-2.5-DBU,"Single-core wire 2.5 mm², fine-stranded, dark blue",102.7,1,225,0.225
-data,EW-GEN-WIRE-2.5-DBU,"Single-core wire 2.5 mm², fine-stranded, dark blue",102.2,1,1160,1.16
-data,EW-GEN-WIRE-2.5-DBU,"Single-core wire 2.5 mm², fine-stranded, dark blue",102.5,1,1235,1.235
-data,EW-GEN-WIRE-2.5-DBU,"Single-core wire 2.5 mm², fine-stranded, dark blue",102.8,1,1235,1.235
-data,EW-GEN-WIRE-2.5-DBU,"Single-core wire 2.5 mm², fine-stranded, dark blue",102.4,1,1270,1.27
-data,EW-GEN-WIRE-2.5-GNYE,"Single-core wire 2.5 mm², fine-stranded, green-yellow",103.7,1,110,0.11
-data,EW-GEN-WIRE-2.5-GNYE,"Single-core wire 2.5 mm², fine-stranded, green-yellow",101.11,1,735,0.735
-data,EW-GEN-WIRE-2.5-GNYE,"Single-core wire 2.5 mm², fine-stranded, green-yellow",103.8,1,800,0.8
-data,EW-GEN-WIRE-2.5-GNYE,"Single-core wire 2.5 mm², fine-stranded, green-yellow",101.10,1,910,0.91
-data,EW-GEN-WIRE-2.5-GNYE,"Single-core wire 2.5 mm², fine-stranded, green-yellow",101.4,1,965,0.965
-data,EW-GEN-WIRE-2.5-GNYE,"Single-core wire 2.5 mm², fine-stranded, green-yellow",101.12,1,1000,1
-heading,Tubes,,,,,
-data,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue",-201K1:3 → -201X2:1,1,100,0.1
-data,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue",-201K1:5 → -201X3:1,1,100,0.1
-data,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue",-201X1:1 → -201K1:1,1,400,0.4
-data,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue",-201K1-Q1:2 → -201X5:1,1,500,0.5
-data,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue",-201K1-Q1:4 → -201X4:1,1,500,0.5
-data,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue",-201K1-Q2:2 → -201X7:1,1,500,0.5
-data,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue",-201K1-Q2:4 → -201X6:1,1,500,0.5
+row,Part number,Description,For,Pieces,Length mm,Total m,Order m
+heading,Rails,,,,,,
+data,EW-GEN-RAIL-1,DIN rail TS 35 × 7.5,Rail 1,1,470,0.47,
+data,EW-GEN-RAIL-1,DIN rail TS 35 × 7.5,Rail 2,1,470,0.47,
+heading,Ducts,,,,,,
+data,EW-GEN-DUCT-1,Wiring duct 40 × 60 mm,Duct 1,1,470,0.47,
+data,EW-GEN-COV-40,"Duct cover, 40 mm wide",Duct 1,1,470,0.47,
+heading,Cables,,,,,,
+data,EW-GEN-CBL-17,"Cable 5G2.5 mm², cores brown, black, grey, blue and green-yellow",-101W1,1,10000,10,
+data,EW-GEN-CBL-25,"Cable 4G2.5 mm², cores brown, black, grey and green-yellow, shielded",-103W1,1,5000,5,
+data,EW-GEN-CBL-6,"Cable 4G0.75 mm², cores brown, black, grey and green-yellow",-104W1,1,6000,6,
+data,EW-GEN-CBL-2,"PROFIBUS cable, 2 cores green and red, shielded",-105W1,1,800,0.8,
+heading,Wires,,,,,,
+data,EW-GEN-WIRE-0.75-BK,"Single-core wire 0.75 mm², fine-stranded, black",104.2,1,1270,1.27,
+data,EW-GEN-WIRE-0.75-BK,"Single-core wire 0.75 mm², fine-stranded, black",104.6,1,1330,1.33,
+data,EW-GEN-WIRE-0.75-BU,"Single-core wire 0.75 mm², fine-stranded, blue",101.18,1,115,0.115,
+data,EW-GEN-WIRE-0.75-BU,"Single-core wire 0.75 mm², fine-stranded, blue",104.1,1,140,0.14,
+data,EW-GEN-WIRE-0.75-BU,"Single-core wire 0.75 mm², fine-stranded, blue",104.7,1,160,0.16,
+data,EW-GEN-WIRE-0.75-BU,"Single-core wire 0.75 mm², fine-stranded, blue",102.6,1,215,0.215,
+data,EW-GEN-WIRE-0.75-BU,"Single-core wire 0.75 mm², fine-stranded, blue",101.19,1,425,0.425,
+data,EW-GEN-WIRE-0.75-BU,"Single-core wire 0.75 mm², fine-stranded, blue",101.20,1,580,0.58,
+data,EW-GEN-WIRE-0.75-BU,"Single-core wire 0.75 mm², fine-stranded, blue",104.11,1,715,0.715,
+data,EW-GEN-WIRE-0.75-BU,"Single-core wire 0.75 mm², fine-stranded, blue",102.9,1,1220,1.22,
+data,EW-GEN-WIRE-0.75-BU,"Single-core wire 0.75 mm², fine-stranded, blue",104.3,1,1255,1.255,
+data,EW-GEN-WIRE-0.75-BU,"Single-core wire 0.75 mm², fine-stranded, blue",104.9,1,1355,1.355,
+data,EW-GEN-WIRE-0.75-DBU,"Single-core wire 0.75 mm², fine-stranded, dark blue",101.15,1,115,0.115,
+data,EW-GEN-WIRE-0.75-DBU,"Single-core wire 0.75 mm², fine-stranded, dark blue",101.16,1,180,0.18,
+data,EW-GEN-WIRE-0.75-DBU,"Single-core wire 0.75 mm², fine-stranded, dark blue",101.17,1,445,0.445,
+data,EW-GEN-WIRE-0.75-DBU,"Single-core wire 0.75 mm², fine-stranded, dark blue",104.10,1,510,0.51,
+data,EW-GEN-WIRE-0.75-DBU,"Single-core wire 0.75 mm², fine-stranded, dark blue",104.8,1,590,0.59,
+data,EW-GEN-WIRE-0.75-DBU,"Single-core wire 0.75 mm², fine-stranded, dark blue",104.5,1,700,0.7,
+data,EW-GEN-WIRE-0.75-DBU,"Single-core wire 0.75 mm², fine-stranded, dark blue",104.4,1,710,0.71,
+data,EW-GEN-WIRE-2.5-BK,"Single-core wire 2.5 mm², fine-stranded, black",101.1,1,180,0.18,
+data,EW-GEN-WIRE-2.5-BK,"Single-core wire 2.5 mm², fine-stranded, black",101.2,1,190,0.19,
+data,EW-GEN-WIRE-2.5-BK,"Single-core wire 2.5 mm², fine-stranded, black",101.3,1,205,0.205,
+data,EW-GEN-WIRE-2.5-BK,"Single-core wire 2.5 mm², fine-stranded, black",101.6,1,235,0.235,
+data,EW-GEN-WIRE-2.5-BK,"Single-core wire 2.5 mm², fine-stranded, black",103.1,1,235,0.235,
+data,EW-GEN-WIRE-2.5-BK,"Single-core wire 2.5 mm², fine-stranded, black",103.3,1,240,0.24,
+data,EW-GEN-WIRE-2.5-BK,"Single-core wire 2.5 mm², fine-stranded, black",101.13,1,245,0.245,
+data,EW-GEN-WIRE-2.5-BK,"Single-core wire 2.5 mm², fine-stranded, black",103.4,1,250,0.25,
+data,EW-GEN-WIRE-2.5-BK,"Single-core wire 2.5 mm², fine-stranded, black",103.2,1,650,0.65,
+data,EW-GEN-WIRE-2.5-BK,"Single-core wire 2.5 mm², fine-stranded, black",103.5,1,650,0.65,
+data,EW-GEN-WIRE-2.5-BK,"Single-core wire 2.5 mm², fine-stranded, black",103.6,1,655,0.655,
+data,EW-GEN-WIRE-2.5-BK,"Single-core wire 2.5 mm², fine-stranded, black",101.7,1,680,0.68,
+data,EW-GEN-WIRE-2.5-BK,"Single-core wire 2.5 mm², fine-stranded, black",101.8,1,680,0.68,
+data,EW-GEN-WIRE-2.5-BK,"Single-core wire 2.5 mm², fine-stranded, black",101.9,1,680,0.68,
+data,EW-GEN-WIRE-2.5-BU,"Single-core wire 2.5 mm², fine-stranded, blue",101.14,1,250,0.25,
+data,EW-GEN-WIRE-2.5-BU,"Single-core wire 2.5 mm², fine-stranded, blue",101.5,1,520,0.52,
+data,EW-GEN-WIRE-2.5-DBU,"Single-core wire 2.5 mm², fine-stranded, dark blue",102.3,1,160,0.16,
+data,EW-GEN-WIRE-2.5-DBU,"Single-core wire 2.5 mm², fine-stranded, dark blue",102.1,1,200,0.2,
+data,EW-GEN-WIRE-2.5-DBU,"Single-core wire 2.5 mm², fine-stranded, dark blue",102.7,1,225,0.225,
+data,EW-GEN-WIRE-2.5-DBU,"Single-core wire 2.5 mm², fine-stranded, dark blue",102.2,1,1160,1.16,
+data,EW-GEN-WIRE-2.5-DBU,"Single-core wire 2.5 mm², fine-stranded, dark blue",102.5,1,1235,1.235,
+data,EW-GEN-WIRE-2.5-DBU,"Single-core wire 2.5 mm², fine-stranded, dark blue",102.8,1,1235,1.235,
+data,EW-GEN-WIRE-2.5-DBU,"Single-core wire 2.5 mm², fine-stranded, dark blue",102.4,1,1270,1.27,
+data,EW-GEN-WIRE-2.5-GNYE,"Single-core wire 2.5 mm², fine-stranded, green-yellow",103.7,1,110,0.11,
+data,EW-GEN-WIRE-2.5-GNYE,"Single-core wire 2.5 mm², fine-stranded, green-yellow",101.11,1,735,0.735,
+data,EW-GEN-WIRE-2.5-GNYE,"Single-core wire 2.5 mm², fine-stranded, green-yellow",103.8,1,800,0.8,
+data,EW-GEN-WIRE-2.5-GNYE,"Single-core wire 2.5 mm², fine-stranded, green-yellow",101.10,1,910,0.91,
+data,EW-GEN-WIRE-2.5-GNYE,"Single-core wire 2.5 mm², fine-stranded, green-yellow",101.4,1,965,0.965,
+data,EW-GEN-WIRE-2.5-GNYE,"Single-core wire 2.5 mm², fine-stranded, green-yellow",101.12,1,1000,1,
+heading,Tubes,,,,,,
+data,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue",-201K1:3 → -201X2:1,1,100,0.1,
+data,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue",-201K1:5 → -201X3:1,1,100,0.1,
+data,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue",-201X1:1 → -201K1:1,1,400,0.4,
+data,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue",-201K1-Q1:2 → -201X5:1,1,500,0.5,
+data,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue",-201K1-Q1:4 → -201X4:1,1,500,0.5,
+data,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue",-201K1-Q2:2 → -201X7:1,1,500,0.5,
+data,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue",-201K1-Q2:4 → -201X6:1,1,500,0.5,
+data,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue",Order length,7,,2.6,2.6

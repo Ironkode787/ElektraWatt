@@ -1195,6 +1195,17 @@
       "additionalProperties": true,
       "description": "The data of a fitting part (doc 11 §2.6).",
       "properties": {
+        "form": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FittingForm"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Its form; absent: straight (doc 11 §2.4 rule 8)."
+        },
         "port_thread": {
           "anyOf": [
             {
@@ -1219,6 +1230,21 @@
         }
       },
       "type": "object"
+    },
+    "FittingForm": {
+      "description": "The form of a fitting part (doc 11 §2.6): a proposal takes a straight one before an elbow.",
+      "oneOf": [
+        {
+          "const": "straight",
+          "description": "Straight.",
+          "type": "string"
+        },
+        {
+          "const": "elbow",
+          "description": "An elbow.",
+          "type": "string"
+        }
+      ]
     },
     "FluidPortData": {
       "additionalProperties": true,
@@ -2097,6 +2123,11 @@
         {
           "const": "cable",
           "description": "A cable.",
+          "type": "string"
+        },
+        {
+          "const": "tube",
+          "description": "A tube (doc 11 §2.4 rule 7).",
           "type": "string"
         }
       ]
@@ -3774,6 +3805,17 @@
             }
           ],
           "description": "The outer diameter."
+        },
+        "order_increment": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Nm"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The step the tube is taken from stock in (1 m by the metre, 50 m a coil; doc 11 §2.4 rule 6); absent: the\ncut list's order length is its pieces' total."
         },
         "p_rating": {
           "anyOf": [

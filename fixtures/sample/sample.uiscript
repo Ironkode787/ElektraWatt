@@ -7,6 +7,7 @@
 {"action":"structure.new","params":{"kind":"location","designation":"UP"}}
 {"action":"structure.new","params":{"kind":"location","designation":"FLD"}}
 {"action":"structure.new","params":{"kind":"location","designation":"CAB"}}
+{"action":"fluid.settings","params":{"line_tags":"none"}}
 {"action":"props.project","params":{}}
 {"action":"props.set","params":{"row":"project/master.document_title","value":"Sample conveyor"}}
 {"action":"props.set","params":{"row":"project/master.project_ref","value":"SAMPLE"}}

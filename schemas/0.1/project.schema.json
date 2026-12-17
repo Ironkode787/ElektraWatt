@@ -311,11 +311,29 @@
     },
     "FluidSettings": {
       "additionalProperties": true,
-      "description": "The project's fluid settings (doc 11 §2.4, §5.4): the default tube (level 1) and the line-tag scheme\n(FR-FLU-011). `ProjectSettings.fluid`, optional and additive within format 0.1.",
+      "description": "The project's fluid settings (doc 11 §2.4, §5.4): the default tube (level 1), the line-tag scheme\n(FR-FLU-011), the cut allowance and the estimated lengths. `ProjectSettings.fluid`, optional and additive within\nformat 0.1.",
       "properties": {
+        "cut_allowance": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Nm"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the fitter cuts more at each end of a tube (doc 11 §2.4 rule 6); absent: 0."
+        },
         "default_tube": {
           "$ref": "#/$defs/TubeSpec",
           "description": "The default tube of every fluid line."
+        },
+        "estimates": {
+          "description": "The estimated lengths by location pair, in the order they were added (doc 11 §2.4 rule 5).",
+          "items": {
+            "$ref": "#/$defs/LengthEstimate"
+          },
+          "type": "array"
         },
         "line_tags": {
           "anyOf": [
@@ -457,12 +475,41 @@
       "pattern": "^(?:[a-z]{2,3}(?:-[a-z]{3}){0,3}|[a-z]{4,8})(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|[0-9]{3}))?(?:-(?:[a-z0-9]{5,8}|[0-9][a-z0-9]{3}))*(?:-[a-wy-z0-9](?:-[a-z0-9]{2,8})+)*(?:-x(?:-[a-z0-9]{1,8})+)?$",
       "type": "string"
     },
+    "LengthEstimate": {
+      "additionalProperties": true,
+      "description": "The estimated length of a tube between two locations (doc 11 §2.4 rule 5): `a` and `b` are location nodes, the\nsame node for the length within it. The links are load-tolerant: a row whose location is gone matches no tube.",
+      "properties": {
+        "a": {
+          "$ref": "#/$defs/Uuid",
+          "description": "One location."
+        },
+        "b": {
+          "$ref": "#/$defs/Uuid",
+          "description": "The other location; `a` again for the length within `a`."
+        },
+        "length": {
+          "$ref": "#/$defs/Nm",
+          "description": "The length."
+        }
+      },
+      "required": [
+        "a",
+        "b",
+        "length"
+      ],
+      "type": "object"
+    },
     "LineTagScheme": {
       "description": "How fluid lines are tagged (doc 11 §2.4, FR-FLU-011).",
       "oneOf": [
         {
           "const": "page_counter",
           "description": "`{page}.{counter}`: \"203.1\", a counter per page.",
+          "type": "string"
+        },
+        {
+          "const": "none",
+          "description": "No tags, by a person's choice: the counters are kept and print nothing (doc 11 §2.4 rule 4).",
           "type": "string"
         }
       ]

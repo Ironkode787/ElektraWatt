@@ -1,0 +1,18 @@
+{
+  "$k": "part",
+  "id": "3fa8d931-147b-5b58-866a-28929d687f0c",
+  "library_id": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
+  "item_id": "2d1b9804-84e3-50db-a321-344f42196202",
+  "version": "0.1.1",
+  "sha256": "sha256:fd6b30dc61466bc310f996c4d4703a7023a5b8a47d83a4eda583085981274748",
+  "meta": {"key": "EW-GEN-MRK-5", "licence": "CC0-1.0", "sources": ["ew.original"], "confidence": {"part": "test"}},
+  "kind": "marker",
+  "manufacturer": {
+    "library": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
+    "item": "f4260253-4a2b-5c11-a3d6-b01e2aa5efe6",
+    "version_req": "^0.1"
+  },
+  "part_number": "EW-GEN-MRK-5",
+  "description": {"en": "Tube marker, 1 line of 12 characters", "nl": "Slangmerker, 1 regel van 12 tekens"},
+  "sections": {"marker": {"marks": "tube", "lines": 1, "chars": 12}}
+}
