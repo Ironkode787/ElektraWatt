@@ -287,7 +287,9 @@ fn two_parts_on_one_page_are_listed_shown_and_mended() {
     assert_eq!(rows.len(), 1, "{rows:?}");
     let (key, message) = rows[0].clone();
     assert!(
-        message.ends_with(&format!(" has two parts on {second}: each part stands on a fluid page of its own")),
+        message.ends_with(&format!(
+            " has two parts on {second}: each part stands on a fluid page of its own"
+        )),
         "{message}"
     );
     done(&mut s, "navigator.open", json!({"kind": "messages", "key": key}));
@@ -296,7 +298,13 @@ fn two_parts_on_one_page_are_listed_shown_and_mended() {
     assert_eq!(selected, [part]);
     done(&mut s, "messages.fix", json!({"key": key}));
     done(&mut s, "preview.apply", json!({}));
-    let mut pages: Vec<String> = s.rack_view(t).expect("its view").parts.into_iter().map(|p| p.folio).collect();
+    let mut pages: Vec<String> = s
+        .rack_view(t)
+        .expect("its view")
+        .parts
+        .into_iter()
+        .map(|p| p.folio)
+        .collect();
     let all = pages.len();
     pages.dedup();
     assert_eq!(pages.len(), all, "each part on a page of its own: {pages:?}");

@@ -806,7 +806,11 @@ fn a_plugged_sensor_keeps_its_input_when_a_cut_moves_its_cylinder_s_valve() {
     crate::terminal_parts::draw_parts(&mut s, k1.as_uuid(), &[(1, Some(p201)), (2, None)]).expect("the cut");
     let q = s.query();
     let valve_page = ew_derive::cell_part(&q, k1, 1).map(|p| p.page);
-    assert_ne!(valve_page, Some(Id::from_uuid(p201)), "position 2 is drawn on another page");
+    assert_ne!(
+        valve_page,
+        Some(Id::from_uuid(p201)),
+        "position 2 is drawn on another page"
+    );
     assert_eq!(ew_derive::driving_station(&q, m2), driving);
     drop(q);
     assert_eq!(row(&s), row_before);

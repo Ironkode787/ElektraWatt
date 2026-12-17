@@ -251,7 +251,10 @@ fn proposed(s: &Session) -> (Vec<(Uuid, bool)>, Vec<String>) {
             panic!("an end at a port")
         };
         let kind = q.functions().get(*f).map(|f| f.kind.clone());
-        assert!(!matches!(kind, Some(ew_schema::FunctionKind::Ip(_))), "{line}: an interruption point's end");
+        assert!(
+            !matches!(kind, Some(ew_schema::FunctionKind::Ip(_))),
+            "{line}: an interruption point's end"
+        );
     }
     let mut once = ends.clone();
     once.sort();
@@ -1033,7 +1036,10 @@ fn every_part_names_the_terminals_other_drawings_and_none_of_its_parts() {
         let q = s.query();
         let rep = ew_derive::overview_rep(&q, Id::from_uuid(t)).expect("its overview drawing");
         let page = q.reps().get(rep).map(|r| r.page).expect("its page");
-        q.pages().get(page).map(|p| ew_derive::folio_label(p)).expect("a folio")
+        q.pages()
+            .get(page)
+            .map(|p| ew_derive::folio_label(p))
+            .expect("a folio")
     };
     for folio in ["104", "105", overview_folio.as_str()] {
         assert!(box_text.contains(&format!("{folio}-")), "{folio}: {box_text}");
@@ -1049,13 +1055,24 @@ fn every_part_names_the_terminals_other_drawings_and_none_of_its_parts() {
             .unwrap_or_else(|| panic!("{folio} prints the terminal's cross-references: {split:?}"));
         assert_eq!((&printed.1, &printed.2), (&box_text, &box_links), "{folio}");
         for other in drawn.iter().filter(|o| *o != folio) {
-            assert!(!printed.1.contains(&format!("{other}-")), "{folio}: {}", printed.1);
+            assert!(
+                !printed.1.contains(&format!("{other}-")),
+                "{folio}: {}",
+                printed.1
+            );
         }
     }
     let unchanged = |list: &[(String, String, Vec<Uuid>)]| -> Vec<(String, String, Vec<Uuid>)> {
-        list.iter().filter(|(f, ..)| !drawn.contains(f)).cloned().collect()
+        list.iter()
+            .filter(|(f, ..)| !drawn.contains(f))
+            .cloned()
+            .collect()
     };
-    assert_eq!(unchanged(&split), unchanged(&whole), "the other drawings print as before");
+    assert_eq!(
+        unchanged(&split),
+        unchanged(&whole),
+        "the other drawings print as before"
+    );
     let electrical = (split.iter()).find(|(f, ..)| f == "104").expect("104");
     assert!(electrical.1.starts_with("(201-"), "{electrical:?}");
     let check = s.check(&ew_api::checks::PRE_DELIVERY, ew_api::checks::CheckMode::Release);
@@ -1084,7 +1101,11 @@ fn propose_fittings_after_a_cut_offers_each_open_end_once() {
     let p201 = page_of(&s, "201");
     draw_parts(&mut s, t, &[(1, Some(p201)), (2, None)]).expect("the cut");
     let after = proposed(&s);
-    assert_eq!((after.0.len(), &after.1), (before.0.len(), &before.1), "{after:?}");
+    assert_eq!(
+        (after.0.len(), &after.1),
+        (before.0.len(), &before.1),
+        "{after:?}"
+    );
 }
 
 /// Rule 13 and the fault of the base, on a terminal drawn in parts: his own 5/3 valve put on position 3 of the first of
@@ -1113,7 +1134,9 @@ fn a_wider_valve_filled_into_a_full_part_is_found_and_its_drawing_continued() {
     let name = tag(&s, t);
     let en = ew_checks::render(&f[0], "en-GB");
     let fit: usize = en
-        .strip_prefix(&format!("positions 1–8 of {name} leave the drawing area of 201: "))
+        .strip_prefix(&format!(
+            "positions 1–8 of {name} leave the drawing area of 201: "
+        ))
         .and_then(|rest| rest.strip_suffix(" fit there"))
         .and_then(|n| n.parse().ok())
         .unwrap_or_else(|| panic!("{en}"));
@@ -1133,5 +1156,8 @@ fn a_wider_valve_filled_into_a_full_part_is_found_and_its_drawing_continued() {
     assert!(found(&s, true).is_empty());
     assert_eq!(drawn_on(&s, valve3), ["201"]);
     let view = s.rack_view(t).expect("its view");
-    assert!(view.cells.iter().all(|c| c.place.is_some()), "every position is drawn");
+    assert!(
+        view.cells.iter().all(|c| c.place.is_some()),
+        "every position is drawn"
+    );
 }
