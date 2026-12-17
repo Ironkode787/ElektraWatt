@@ -116,8 +116,10 @@ the QET 10 px grid draw the same column.
 13. **The preview** is the card's (rule 15): the ghost draws every symbol and tube of the column in `canvas.ghost`
     with one label chip ([16a](16a-design-language.md) §7.3), the actuator's tag and function text ("-203M1 · Clamp 1"). The card's Details
     say what it makes: "Adds -203M1 (EW-GEN-CYL-1), -203R1 and -203R2 (EW-GEN-FCV-1), -203B1 (retracted) and -203B2
-    (extended) (EW-GEN-CYS-1) and 4 tubes (Default · 6/4 mm PU)"; "-203K1-Q3 becomes used; its function text Spare
-    goes". After Apply the toast: "Added -203M1, driven by -203K1-Q1, with 2 flow controls, 2 sensors and 4 tubes." /
+    (extended) (EW-GEN-CYS-1) and 4 tubes (Default · 6/4 mm PU)", each tube with the words the Tube tool gives it;
+    then what the valve loses: "-203K1-Q3 becomes used; its function text Spare goes" ("The function text Spare of
+    -203K1-Q3 goes" for a valve already used), read from the preview's records (`Session::drive_made`). The toast and
+    the sensors' notice, which say it again in the past tense, are left out of the Details. After Apply the toast: "Added -203M1, driven by -203K1-Q1, with 2 flow controls, 2 sensors and 4 tubes." /
     "-203M1 toegevoegd, aangestuurd door -203K1-Q1, met 2 eenrichtingssmoorventielen, 2 sensoren en 4 slangen.",
     with Undo; the sensors' own notice follows it as `sensor.add`'s ("Connect each to an input: …").
 14. **Where it starts.** **Drive a cylinder…** ("Cilinder aansturen…"), the action `fluid.drive` that opens the card:

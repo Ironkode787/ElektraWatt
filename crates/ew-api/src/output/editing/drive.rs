@@ -3,7 +3,8 @@
 
 //! Drive a cylinder in the window (doc 11 §7.1 rules 10, 13 and 15): the parts the Drive card offers
 //! ([`Session::drive_offers`]), the `valve.drive` it sends with the library documents it needs
-//! ([`Session::drive_command`]) and its ghost on the page ([`Session::drive_ghost`]).
+//! ([`Session::drive_command`]), its ghost on the page ([`Session::drive_ghost`]) and what its Details say it makes
+//! ([`Session::drive_made`]).
 //!
 //! Not here: the column's rules (`ew_derive::drive_column`); the command (`valve.drive` of ew-commands); the card
 //! (`shell/fluid/drive.rs` of ew-viewmodel).
@@ -14,7 +15,10 @@ use std::sync::Arc;
 use ew_derive::Q;
 use ew_derive::drive_column::{self, Misfit};
 use ew_ids::{Id, Uuid};
-use ew_schema::{Connection, Device, FnDef, Kind, LibDocument, LibRef, Page, Part, Representation};
+use ew_schema::{
+    Connection, ConnectionKind, Device, DeviceState, FnDef, Kind, LibDocument, LibRef, Page, Part,
+    Representation,
+};
 use ew_units::{Pt2, Rect};
 use serde_json::Value;
 
@@ -103,6 +107,23 @@ pub struct DriveGhost {
     pub crossed: Vec<Rect>,
     /// Its parts outside the drawing area.
     pub outside: Vec<Rect>,
+}
+
+/// A device a column adds, as the Drive card's Details name it: its tag, with the position a sensor is mounted at.
+pub type MadeDevice = (String, Option<crate::Text>);
+
+/// What a column makes and changes (rule 13), read from its preview's records: what the Drive card's Details say
+/// before Apply.
+#[derive(Clone, PartialEq, Debug, Default)]
+pub struct DriveMade {
+    /// The devices it adds in the order made, grouped by their part (its number; `None` for a device without a part).
+    pub parts: Vec<(Option<String>, Vec<MadeDevice>)>,
+    /// The tubes it draws, grouped by their own tube part (its copy and number; `None` for the tube the project's
+    /// default gives), with how many.
+    pub tubes: Vec<(Option<(Uuid, String)>, usize)>,
+    /// The valve it drives from, where Apply changes it: its tag, whether it becomes used, and the function text it
+    /// carries, which goes (empty for none).
+    pub valve: Option<(String, bool, String)>,
 }
 
 /// One position of a valve terminal in the Drive card's Position list (rule 15), in position order.
@@ -521,6 +542,76 @@ impl Session {
             Ok(()) => {}
         }
         Some(ghost)
+    }
+
+    /// What the column of `cmd` makes and changes (rule 13), from its preview `made`: the devices and tubes it adds,
+    /// and what becomes of its valve.
+    pub fn drive_made(&self, cmd: &DriveValve, made: &crate::Preview) -> DriveMade {
+        let now = self.query();
+        let after = Q::new(made.candidate());
+        let mut out = DriveMade::default();
+        let mut groups: Vec<Option<Id<Part>>> = Vec::new();
+        for k in made.created() {
+            match k.0 {
+                Kind::Device => {
+                    let id = k.1.cast::<Device>();
+                    let Some(d) = after.devices().get(id) else {
+                        continue;
+                    };
+                    let part = d.own_part().map(|u| &u.part);
+                    let at = ew_derive::mount_of(&after, id).and_then(|m| m.at);
+                    let entry = (
+                        ew_derive::short_tag(&after, id),
+                        at.as_ref().map(ew_derive::text::sensor_position),
+                    );
+                    let copy = part.map(|p| p.copy);
+                    match groups.iter().position(|g| *g == copy) {
+                        Some(i) => out.parts[i].1.push(entry),
+                        None => {
+                            let number = part
+                                .and_then(|p| ew_derive::printed_part(&after, p))
+                                .map(|c| c.item.part_number.as_str().to_owned());
+                            groups.push(copy);
+                            out.parts.push((number, vec![entry]));
+                        }
+                    }
+                }
+                Kind::Connection => {
+                    let Some(ConnectionKind::Fluid(line)) =
+                        after.connections().get(k.1.cast::<Connection>()).map(|c| &c.kind)
+                    else {
+                        continue;
+                    };
+                    let tube = line.tube.part.as_ref().map(|p| {
+                        let number = ew_derive::printed_part(&after, p)
+                            .map(|c| c.item.part_number.as_str().to_owned())
+                            .unwrap_or_default();
+                        (p.copy.as_uuid(), number)
+                    });
+                    match out
+                        .tubes
+                        .iter_mut()
+                        .find(|t| t.0.as_ref().map(|t| t.0) == tube.as_ref().map(|t| t.0))
+                    {
+                        Some(t) => t.1 += 1,
+                        None => out.tubes.push((tube, 1)),
+                    }
+                }
+                _ => {}
+            }
+        }
+        let lang = ew_derive::print_language(&now);
+        out.valve = named_valve(&now, cmd).and_then(|v| {
+            let (was, is) = (now.devices().get(v)?, after.devices().get(v)?);
+            let used = was.state != DeviceState::Used && is.state == DeviceState::Used;
+            let text = if is.function_text.is_empty() {
+                ew_derive::text_in(&was.function_text, lang.as_ref()).to_owned()
+            } else {
+                String::new()
+            };
+            (used || !text.is_empty()).then(|| (ew_derive::short_tag(&now, v), used, text))
+        });
+        out
     }
 }
 

@@ -925,3 +925,12 @@ drive-next = Volgende positie
 drive-chip-choose = Kies de actuator
 drive-next-none = Elke positie van { $p0 } stuurt een actuator aan of heeft een blindplaat.
 drive-next-terminal = Volgende positie loopt langs de posities van een ventieleiland.
+drive-details-adds = Voegt { $p0 } toe
+drive-details-with = { $p0 } ({ $p1 })
+drive-details-tubes = { $p0 ->
+        [one] 1 slang ({ $p1 })
+       *[other] { $p0 } slangen ({ $p1 })
+    }
+drive-details-used = { $p0 } komt in gebruik
+drive-details-used-text = { $p0 } komt in gebruik; zijn functietekst { $p1 } vervalt
+drive-details-text = De functietekst { $p1 } van { $p0 } vervalt

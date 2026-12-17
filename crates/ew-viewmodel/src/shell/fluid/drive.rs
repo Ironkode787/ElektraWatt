@@ -10,7 +10,7 @@
 //! `actions/menu.rs`); the card's drawing (`preview.rs` of ew-ui).
 
 use ew_api::commands::{DriveValve, SpeedParam};
-use ew_api::output::{DriveGhost, DriveKind, DriveOffer, DrivePosition, Id, Uuid};
+use ew_api::output::{DriveGhost, DriveKind, DriveMade, DriveOffer, DrivePosition, Id, Uuid};
 use ew_api::{CmdError, Submit};
 use serde_json::{Map, Value, json};
 
@@ -131,6 +131,9 @@ pub struct DriveCard {
     pub next: Result<DriveAt, ew_api::Text>,
     /// The column's ghost on its page; `None` where no column can be drawn.
     pub ghost: Option<DriveGhost>,
+    /// What the Details say before Apply (rule 13): what the column adds, then what becomes of its valve; empty where
+    /// the column is refused.
+    pub details: Vec<ew_api::Text>,
 }
 
 impl DriveCard {
@@ -292,6 +295,7 @@ impl Area<State> {
             throttles: None,
             next: Err(ew_api::Text::bare("")),
             ghost: None,
+            details: Vec::new(),
         };
         self.show_drive(card, true)
     }
@@ -659,6 +663,7 @@ impl Area<State> {
             Err(text) => Err(CmdError::rejected("valve.drive", text.clone())),
         };
         drive.ghost = session.drive_ghost(&drive.cmd, result.as_ref().ok());
+        let made = result.as_ref().ok().map(|p| session.drive_made(&drive.cmd, p));
         let derived = result
             .as_ref()
             .map(|p| session.derived_diff(p))
@@ -667,6 +672,7 @@ impl Area<State> {
         let Ok(command) = composed.or_else(|_| ew_api::AnyCommand::of(&drive.cmd)) else {
             return Outcome::Done;
         };
+        drive.details = made.map(|m| self.drive_details(&m)).unwrap_or_default();
         let page = drive.ghost.as_ref().map(|g| g.page);
         self.property_grid.card = Some(Card {
             preview: PreviewState {
@@ -776,6 +782,64 @@ impl Area<State> {
             outside: ghost.outside.iter().map(corners).collect(),
             chip,
         }
+    }
+
+    /// The Details of the column `made` (rule 13): "Adds -203M1 (EW-GEN-CYL-1), -203R1 and -203R2 (EW-GEN-FCV-1),
+    /// -203B1 (retracted) and -203B2 (extended) (EW-GEN-CYS-1) and 4 tubes (Default · 6/4 mm PU)", then what becomes of
+    /// its valve ("-203K1-Q3 becomes used; its function text Spare goes"), each worded where the pane draws it.
+    fn drive_details(&self, made: &DriveMade) -> Vec<ew_api::Text> {
+        let list = |items: Vec<ew_api::TextArg>| {
+            ew_api::TextArg::List(ew_l10n::List::new(
+                items,
+                key!("list-joined-comma").into(),
+                key!("list-joined-and").into(),
+            ))
+        };
+        let mut adds: Vec<ew_api::TextArg> = (made.parts.iter())
+            .map(|(number, devices)| {
+                let devices = (devices.iter())
+                    .map(|(tag, at)| match at {
+                        Some(at) => {
+                            strings::keyed(key!("drive-details-with"), vec![tag.into(), at.clone().into()])
+                                .into()
+                        }
+                        None => tag.into(),
+                    })
+                    .collect();
+                match number {
+                    Some(n) => {
+                        strings::keyed(key!("drive-details-with"), vec![list(devices), n.into()]).into()
+                    }
+                    None => list(devices),
+                }
+            })
+            .collect();
+        let offers = self.tube_offers();
+        for (tube, n) in &made.tubes {
+            let words: ew_api::TextArg = match tube {
+                None => self
+                    .default_words()
+                    .unwrap_or_else(|| key!("tube-no-size").into())
+                    .into(),
+                Some((copy, number)) => (offers.iter().find(|o| o.part == *copy))
+                    .map_or_else(|| number.clone(), |o| self.offer_words(o))
+                    .into(),
+            };
+            adds.push(strings::counted(crate::count_key!("drive-details-tubes"), *n, vec![words]).into());
+        }
+        let mut details = vec![strings::keyed(key!("drive-details-adds"), vec![list(adds)])];
+        details.extend(
+            made.valve
+                .as_ref()
+                .map(|(tag, used, text)| match (used, text.is_empty()) {
+                    (true, true) => strings::keyed(key!("drive-details-used"), vec![tag.into()]),
+                    (true, false) => {
+                        strings::keyed(key!("drive-details-used-text"), vec![tag.into(), text.into()])
+                    }
+                    (false, _) => strings::keyed(key!("drive-details-text"), vec![tag.into(), text.into()]),
+                }),
+        );
+        details
     }
 }
 

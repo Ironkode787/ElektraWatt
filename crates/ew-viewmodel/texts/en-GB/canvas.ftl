@@ -977,3 +977,13 @@ drive-next = Next position
 drive-chip-choose = Choose the actuator
 drive-next-none = Every position of { $p0 } drives an actuator or holds a blanking plate.
 drive-next-terminal = Next position steps through a valve terminal's positions.
+# The Drive card's Details before Apply (doc 11 §7.1 rule 13): "Adds -203M1 (EW-GEN-CYL-1), … and 4 tubes (Default · 6/4 mm PU)".
+drive-details-adds = Adds { $p0 }
+drive-details-with = { $p0 } ({ $p1 })
+drive-details-tubes = { $p0 ->
+        [one] 1 tube ({ $p1 })
+       *[other] { $p0 } tubes ({ $p1 })
+    }
+drive-details-used = { $p0 } becomes used
+drive-details-used-text = { $p0 } becomes used; its function text { $p1 } goes
+drive-details-text = The function text { $p1 } of { $p0 } goes

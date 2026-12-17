@@ -130,11 +130,11 @@ use sha2::{Digest, Sha256};
 pub use ew_rds::category_trade;
 
 pub use editing::{
-    CatalogueSymbol, CatalogueTemplateFn, DriveGhost, DriveKind, DriveOffer, DrivePosition, GhostSymbol,
-    JunctionWire, PageTables, PlaceCatalogue, PlacedBy, ShapeCp, SlotCell, SupplyPoint, SymbolShape,
-    TableBox, TableConnection, TableCp, TableEnd, TableItem, TableJunction, TablePotential, TableRep,
-    TableStructureBox, address_copy, crossed_outlines, exchange_map, ip_direction_word, page_type_takes,
-    pneumatic_piece_shape,
+    CatalogueSymbol, CatalogueTemplateFn, DriveGhost, DriveKind, DriveMade, DriveOffer, DrivePosition,
+    GhostSymbol, JunctionWire, PageTables, PlaceCatalogue, PlacedBy, ShapeCp, SlotCell, SupplyPoint,
+    SymbolShape, TableBox, TableConnection, TableCp, TableEnd, TableItem, TableJunction, TablePotential,
+    TableRep, TableStructureBox, address_copy, crossed_outlines, exchange_map, ip_direction_word,
+    page_type_takes, pneumatic_piece_shape,
 };
 /// The style a text without one prints with (`text.normal`): a free text's Style row names it.
 pub use ew_text::DEFAULT_STYLE_KEY;

@@ -89,7 +89,7 @@ impl Area<State> {
     }
 
     /// A tube part's words in the list: its size and material, then its number.
-    fn offer_words(&self, o: &TubeOffer) -> String {
+    pub(super) fn offer_words(&self, o: &TubeOffer) -> String {
         match self.tube_size(o.od, o.id, o.material) {
             Some(size) => format!("{size} \u{b7} {}", o.number),
             None => o.number.clone(),
@@ -97,7 +97,7 @@ impl Area<State> {
     }
 
     /// The tube parts the Tube tool offers, kept for (session, revision): its card reads them every frame.
-    fn tube_offers(&self) -> Vec<TubeOffer> {
+    pub(super) fn tube_offers(&self) -> Vec<TubeOffer> {
         let Some(session) = self.project_session() else {
             return Vec::new();
         };
@@ -132,7 +132,7 @@ impl Area<State> {
 
     /// The Default entry's words: the size the project's default tube gives ("Default · 6/4 mm PU"), or that a medium
     /// gives it; `None` where neither names one.
-    fn default_words(&self) -> Option<String> {
+    pub(super) fn default_words(&self) -> Option<ew_api::Text> {
         let session = self.project_session()?;
         match session.default_tube() {
             Some(d) => {
@@ -140,11 +140,11 @@ impl Area<State> {
                     .tube_size(d.od, d.id, d.material)
                     .or(d.number)
                     .unwrap_or_default();
-                Some(strings::format(key!("tube-default"), &[&size]))
+                Some(strings::keyed(key!("tube-default"), vec![size.into()]))
             }
             None => session
                 .medium_names_tube()
-                .then(|| strings::text(key!("tube-default-medium")).to_owned()),
+                .then(|| key!("tube-default-medium").into()),
         }
     }
 
@@ -155,7 +155,7 @@ impl Area<State> {
         }
         self.project_session()?;
         let offers = self.tube_offers();
-        let default = self.default_words();
+        let default = self.default_words().as_ref().map(strings::render);
         let (tube, chosen) = match self.tube_choice(&offers) {
             TubeChoice::Part(p) => {
                 let o = offers.iter().find(|o| o.part == p)?;

@@ -295,3 +295,66 @@ fn two_selected_valves_are_driven_one_after_another() {
         "refusal-drive-drives"
     );
 }
+
+/// Rule 13: before Apply the Details say what the column adds, each part's devices under its number with a sensor's
+/// position, the tubes with the tube they take, and what the valve loses: the sample's spare valve its function text, a
+/// valve set spare also its state; in Dutch alike. The toast's past tense ("Added …") is not among them.
+#[test]
+fn the_details_say_what_the_column_adds_and_what_the_spare_valve_loses() {
+    let tmp = Tmp::new("drive-details");
+    let mut s = tmp.sample_in(Mode::Headless, true, PAGE);
+    let q3 = select(&mut s, SPARE);
+    done(&mut s, "fluid.drive", json!({ "valve": q3 }));
+    done(
+        &mut s,
+        "fluid.drive_set",
+        json!({ "speed": "flow_controls", "sensors": "both" }),
+    );
+    let details = |s: &ShellModel| -> Vec<String> {
+        s.preview_pane()
+            .notices()
+            .iter()
+            .map(|n| n.words())
+            .collect()
+    };
+    let en = details(&s);
+    let adds = &en[0];
+    assert!(
+        adds.starts_with("Adds -")
+            && adds.contains(" (retracted) and -")
+            && adds.contains(" (extended) (")
+            && adds.contains(" tubes ("),
+        "{en:?}"
+    );
+    assert_eq!(en[1], format!("The function text Spare of {SPARE} goes"));
+    assert!(!en.iter().any(|l| l.starts_with("Added")), "{en:?}");
+    done(&mut s, "view.language", json!({ "value": "nl" }));
+    let nl = details(&s);
+    assert!(
+        nl[0].starts_with("Voegt -")
+            && nl[0].contains(" (ingetrokken) en -")
+            && nl[0].ends_with(") toe"),
+        "{nl:?}"
+    );
+    assert_eq!(nl[1], format!("De functietekst Spare van {SPARE} vervalt"));
+    done(&mut s, "view.language", json!({ "value": "en" }));
+    done(&mut s, "preview.cancel", json!({}));
+
+    // A valve set spare becomes used as well.
+    let terminal = select(&mut s, TERMINAL);
+    let spare = json!({ "module": terminal, "position": 4, "occupancy": { "valve": { "state": "spare" } } });
+    done(
+        &mut s,
+        "command.run",
+        json!({ "cmd": "valve.set_occupancy", "params": spare }),
+    );
+    let q4 = select(&mut s, SPARE_2);
+    done(&mut s, "fluid.drive", json!({ "valve": q4 }));
+    assert!(
+        details(&s).contains(&format!(
+            "{SPARE_2} becomes used; its function text Spare goes"
+        )),
+        "{:?}",
+        details(&s)
+    );
+}

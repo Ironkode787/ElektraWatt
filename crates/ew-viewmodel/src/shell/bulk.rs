@@ -243,17 +243,19 @@ impl Frame {
                 .map(crate::preview::PreviewNotice::line)
                 .collect(),
             other => other
-                .pages_rows()
+                .notice_rows()
                 .unwrap_or_default()
                 .iter()
                 .cloned()
                 .map(crate::preview::PreviewNotice::line)
                 .collect(),
         };
-        // Then the command's notices the card has not placed among its own lines (Merge into… puts them before its last).
+        // Then the command's notices the card has not placed among its own lines (Merge into… puts them before its last)
+        // nor says in its own words.
         let said = super::tools::preview_notices(&preview.outcome().notices);
+        let retold = card.origin.retold();
         let rest: Vec<_> = (said.into_iter())
-            .filter(|n| !self.preview.notices.contains(n))
+            .filter(|n| !self.preview.notices.contains(n) && !retold.contains(&n.words.key()))
             .collect();
         self.preview.notices.extend(rest);
         let position = |page: Uuid| rows.iter().position(|r| r.id == page);

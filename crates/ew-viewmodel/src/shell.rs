@@ -601,11 +601,24 @@ impl CardOrigin {
         }
     }
 
-    /// What a copy of pages' card says first in the Preview tab's notices, one line each; `None` for another card.
-    pub(crate) fn pages_rows(&self) -> Option<&[ew_api::Text]> {
+    /// What a card says first in the Preview tab's notices, one line each: a copy of pages' card, the Drive card's
+    /// Details (doc 11 §7.1 rule 13); `None` for another card.
+    pub(crate) fn notice_rows(&self) -> Option<&[ew_api::Text]> {
         match self {
             CardOrigin::Pages(origin) => Some(origin.rows()),
+            CardOrigin::Fluid(fluid::dialogs::FluidCardOrigin::Drive(drive)) => Some(&drive.details),
             _ => None,
+        }
+    }
+
+    /// The keys of the command's notices that the card's own rows say before Apply, which the Preview tab leaves out:
+    /// the Drive card's Details say what its toast and the sensors' notice say after Apply.
+    pub(crate) fn retold(&self) -> &'static [&'static str] {
+        match self {
+            CardOrigin::Fluid(fluid::dialogs::FluidCardOrigin::Drive(_)) => {
+                &["notice-drive-added", "notice-sensors-added"]
+            }
+            _ => &[],
         }
     }
 
