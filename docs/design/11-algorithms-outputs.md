@@ -463,7 +463,7 @@ tubes take one."), the two shares ("Leakage allowance 15 %: every supply's total
 above 60 %: 2 cylinders are above it."); like every toast, each ends with a full stop, Propose fittings…' too ("22
 fittings set.").
 
-**As built** (where the rules left a choice). A pick with Make this the project's default embeds a library part in
+A pick with Make this the project's default embeds a library part in
 the same undo step (`project.settings.set` takes `copies`, as `connect` does for a tube's part), and the tool draws
 with Default from then on. Fluid settings…' Default tube list is a form's closed list, without group headings. Writing
 the estimates from the form keeps each row's locations and length, not a row's unknown members. Propose fittings…

@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: ElektraWatt User Guide\n"
-"POT-Creation-Date: 2026-12-17T01:12:44Z\n"
+"POT-Creation-Date: 2026-12-17T01:30:02Z\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -1824,10 +1824,10 @@ msgstr ""
 
 #: src/tutorials/pneumatic-circuit.md:108
 msgid ""
-"Choose **Tube table** on the Fluid tab (**Fluid ▸ Tube table**). The tube "
-"list opens under the page, one row per tube with its two ends, its medium "
-"(Compressed air), its line kind and its size, 6×4 PU. The length stays empty "
-"until you type it."
+"Choose **Tube table** on the Fluid tab (**Fluid ▸ Lists ▸ Tube table**). The "
+"tube list opens under the page, one row per tube with its two ends, its "
+"medium (Compressed air), its line kind and its size, 6×4 PU. The length "
+"stays empty until you type it."
 msgstr ""
 
 #: src/tutorials/pneumatic-circuit.md:114

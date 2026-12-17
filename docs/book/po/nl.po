@@ -2648,15 +2648,15 @@ msgstr ""
 
 #: src/tutorials/pneumatic-circuit.md:108
 msgid ""
-"Choose **Tube table** on the Fluid tab (**Fluid ▸ Tube table**). The tube "
-"list opens under the page, one row per tube with its two ends, its medium "
-"(Compressed air), its line kind and its size, 6×4 PU. The length stays empty "
-"until you type it."
+"Choose **Tube table** on the Fluid tab (**Fluid ▸ Lists ▸ Tube table**). The "
+"tube list opens under the page, one row per tube with its two ends, its "
+"medium (Compressed air), its line kind and its size, 6×4 PU. The length "
+"stays empty until you type it."
 msgstr ""
-"Kies **Slangentabel** op het tabblad Fluïdum (**Fluïdum ▸ Slangentabel**). "
-"De slangenlijst opent onder de pagina, één rij per slang met zijn twee "
-"einden, zijn medium (Perslucht), zijn leidingsoort en zijn maat, 6×4 PU. De "
-"lengte blijft leeg tot u hem typt."
+"Kies **Slangentabel** op het tabblad Fluïdum (**Fluïdum ▸ Lijsten ▸ "
+"Slangentabel**). De slangenlijst opent onder de pagina, één rij per slang "
+"met zijn twee einden, zijn medium (Perslucht), zijn leidingsoort en zijn "
+"maat, 6×4 PU. De lengte blijft leeg tot u hem typt."
 
 #: src/tutorials/pneumatic-circuit.md:114
 msgid "Two kinds of valve"
