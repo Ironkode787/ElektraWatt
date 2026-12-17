@@ -293,6 +293,47 @@ fn lowering_the_count_moves_the_outputs_after_it() {
     );
 }
 
+/// Rule 6: a channel that goes with its position is named with everything it held: its symbol, its function text, its
+/// target chosen by hand and its binding.
+#[test]
+fn lowering_names_all_a_channel_held() {
+    let mut s = project(2119);
+    let (_, doc) = own_terminal(&s, "OWN-VTM-4", Some((4, 16)), 4);
+    let t = place(&mut s, &doc, Some(6), (40_000_000, 40_000_000)).expect("placed with 6");
+    let q = s.query();
+    let channel = |n: u16| {
+        q.table::<ew_schema::Channel>()
+            .iter()
+            .find(|(_, c)| c.module.as_uuid() == t && c.number == n)
+            .map(|(id, _)| id.to_string())
+            .expect("the channel")
+    };
+    let (ten, eleven) = (channel(10), channel(11));
+    let function = q
+        .table::<ew_schema::Function>()
+        .iter()
+        .find(|(_, f)| f.device.is_some_and(|d| d.as_uuid() == t))
+        .map(|(id, _)| id.to_string())
+        .expect("a function of the terminal");
+    drop(q);
+    let set = |s: &mut Session, target: &str, path: &str, value: Value| {
+        run(
+            s,
+            "fields.set",
+            json!({"kind": "channel", "targets": [target], "path": path, "value": value}),
+        )
+        .expect("set");
+    };
+    set(&mut s, &ten, "symbol", json!("Y6_14"));
+    set(&mut s, &ten, "comment", json!({"en": "Spare air"}));
+    set(&mut s, &eleven, "target", json!(function));
+    let r = set_count(&mut s, t, 4).expect("lowered");
+    let said = notices(&r).join("\n");
+    assert!(said.contains("symbol Y6_14"), "{said}");
+    assert!(said.contains("the function text “Spare air”"), "{said}");
+    assert!(said.contains("chosen by hand"), "{said}");
+}
+
 /// Rule 1: a terminal of a project made before, without a count of its own, has its part's: the sample's -201K1 four.
 #[test]
 fn a_terminal_made_before_has_its_parts_count() {

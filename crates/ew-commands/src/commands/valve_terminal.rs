@@ -34,9 +34,9 @@ type PositionChange = (Id<Device>, u32, Text, Vec<(String, String)>);
 /// Raising adds empty positions above the count, their channels made in the same step (normaliser N1 reads the
 /// terminal's PLC section at its count); a box drawn as its positions grows to the right. Lowering removes the
 /// positions above the new count with their channels; the notices list each position that goes with its outputs, and
-/// each channel that held a symbol or an address typed by hand. The automatic addresses after the terminal's that move
-/// are listed old → new, as the re-address preview lists them; a manual or frozen address stays. A count equal to the
-/// part's is stored as none (the part's).
+/// each channel that held a symbol, an address typed by hand, a function text, a target chosen by hand or a binding.
+/// The automatic addresses after the terminal's that move are listed old → new, as the re-address preview lists them; a
+/// manual or frozen address stays. A count equal to the part's is stored as none (the part's).
 ///
 /// Refused: a device without positions, or whose part is made in one size; a count outside the range; lowering while a
 /// position above the new count holds a valve or a blanking plate (named); raising where a box drawn as its positions
@@ -176,6 +176,17 @@ impl Command for SetCount {
                     && let Some(a) = printed.get(&c.id)
                 {
                     held.push(text!("notice-valve-manual-address", a.clone()).into());
+                }
+                if !c.comment.is_empty() {
+                    held.push(text!("notice-valve-function-text", TextArg::Ml(c.comment.clone())).into());
+                }
+                if let Some(f) = c.target {
+                    held.push(text!("notice-valve-manual-target", words::function(tx, f)).into());
+                }
+                if c.binding.is_some() {
+                    let bound =
+                        crate::normalise::channel_instantiation::binding_words(tx, c.binding.as_ref());
+                    held.push(bound.into());
                 }
                 if !held.is_empty() {
                     notices.push(text!(
