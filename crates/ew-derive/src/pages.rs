@@ -95,32 +95,14 @@ pub fn map_ml(src: &MlText, f: impl Fn(&str) -> String) -> MlText {
     )
 }
 
-/// The text of `src` printed in `lang` (doc 09 §4.7): the neutral text; else the string of exactly `lang`; else of
-/// its language (`nl-NL` for `nl`, `nl` for `nl-NL`); else English's, by the same rule; else the first language in
-/// tag order; else empty. A text in many languages (a QElectroTech element's name: `ar`, `cs`, `de`, `en` …) thus
-/// prints in English, not in the first of them, where `lang` is absent or not among its languages.
+/// The text of `src` printed in `lang` (doc 09 §4.7): [`MlText::text_in`], the one rule of every reader.
 pub fn text_in<'a>(src: &'a MlText, lang: Option<&LangTag>) -> &'a str {
-    if let Some(n) = src.as_neutral() {
-        return n;
-    }
-    printed_tag(src, lang)
-        .and_then(|t| src.get(t))
-        .unwrap_or_default()
+    src.text_in(lang)
 }
 
-/// The language of `src` that [`text_in`] prints in `lang`, and so the one a field of one language shows it in and a
-/// text typed there writes; `None` for a neutral text or one without a language.
+/// The language of `src` that [`text_in`] prints in `lang` ([`MlText::printed_tag`]).
 pub fn printed_tag<'a>(src: &'a MlText, lang: Option<&LangTag>) -> Option<&'a LangTag> {
-    let in_language = |l: &LangTag| {
-        src.languages().find(|t| *t == l).or_else(|| {
-            src.languages()
-                .find(|t| t.language().eq_ignore_ascii_case(l.language()))
-        })
-    };
-    let english = "en".parse::<LangTag>().ok();
-    lang.and_then(in_language)
-        .or_else(|| english.as_ref().and_then(in_language))
-        .or_else(|| src.languages().next())
+    src.printed_tag(lang)
 }
 
 /// `src` as the project's pages print it ([`text_in`] in [`print_language`]): the one way the window reads a text a

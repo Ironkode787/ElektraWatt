@@ -405,9 +405,13 @@ impl Area<State> {
             }
         };
         self.tools.picker = None;
-        // With no project the place works on the libraries alone, read anew at each opening.
-        self.parts_alone =
-            (!self.has_project()).then(|| Box::new(ew_api::Session::libraries_only(self.session_options())));
+        // With no project the place works on the libraries alone, read anew at each opening, in the window's language.
+        self.parts_alone = (!self.has_project()).then(|| {
+            Box::new(ew_api::Session::libraries_only(
+                self.session_options(),
+                strings::rule_language().parse().ok(),
+            ))
+        });
         self.parts_place = Some(Box::new(PartsPlace {
             origin,
             query: String::new(),

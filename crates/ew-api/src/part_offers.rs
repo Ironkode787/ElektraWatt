@@ -250,18 +250,6 @@ fn width_text(p: &Part) -> String {
         .unwrap_or_default()
 }
 
-/// The neutral text of a description, else its first language's.
-pub(crate) fn text_of(t: &ew_mltext::MlText) -> String {
-    if let Some(n) = t.as_neutral() {
-        return n.to_owned();
-    }
-    t.languages()
-        .next()
-        .and_then(|l| t.get(l))
-        .unwrap_or_default()
-        .to_owned()
-}
-
 /// The word of a part kind (its JSON form).
 pub(crate) fn kind_word(kind: &PartKind) -> String {
     serde_json::to_value(kind)
@@ -963,7 +951,7 @@ impl Session {
                             c.item.part_number.as_str().to_owned(),
                             self.library_manufacturer(&c.item.manufacturer),
                             kind_word(&c.item.kind),
-                            text_of(&c.item.description),
+                            ew_derive::printed_text(&self.query(), &c.item.description).to_owned(),
                         ]];
                         (copy, extra, docs)
                     }

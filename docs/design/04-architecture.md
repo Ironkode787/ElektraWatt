@@ -205,7 +205,7 @@ home is too high: the thing moves down. A function that exists is made public be
 |---|---|
 | Integer arithmetic: rounding with a named tie rule, `gcd`, the safe-integer bound, lengths to grid steps | `ew-units` (`arith`, `grid`), public |
 | An identifier and every naming scheme of a derived (version 5) identifier | `ew-ids` |
-| A multi-language text: the neutral text or the first language, language matching, natural order, confusable characters | `ew-mltext` |
+| A multi-language text: the text shown in a language (`MlText::text_in`: that language, English, the first), the neutral text or the first language, language matching, natural order, confusable characters | `ew-mltext` |
 | The validation and the parse of a stored value (a date, a hash, a version) | the value's type in `ew-schema`, as `FromStr` |
 | A rule about one stored record alone (the envelope of a library copy, the function CP a symbol CP stands for) | a method of the record in `ew-schema` |
 | The names of starter content that code refers to | `ew_schema::starter`, one table; the library's audit checks each name exists |

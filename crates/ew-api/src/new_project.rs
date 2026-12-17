@@ -506,10 +506,16 @@ impl Session {
 
     /// A session over the libraries of `options` alone, no project open (Parts from the start page, doc 07 §5.8): its
     /// project is empty, held in memory only and never written; a part is read from the libraries and a new one saved
-    /// into My parts ([`Session::new_part_in_my_parts`]).
-    pub fn libraries_only(mut options: SessionOptions) -> Session {
+    /// into My parts ([`Session::new_part_in_my_parts`]). Its language is `language`, the window's, where given: a text
+    /// of several languages (a part's description) reads in it as a project's reads in the project's.
+    pub fn libraries_only(mut options: SessionOptions, language: Option<ew_mltext::LangTag>) -> Session {
         let ids = crate::SessionIds::of(options.ids.take());
-        let (project, _, _) = builtin(ids.next(), NewProjectKind::Schematic);
+        let (mut project, _, _) = builtin(ids.next(), NewProjectKind::Schematic);
+        project.languages = language.map(|source| ew_schema::ProjectLanguages {
+            source,
+            translations: ew_schema::Set::default(),
+            extra: ew_schema::Extra::new(),
+        });
         options.ids = Some(Box::new(ids));
         let model = Model::from_records(project, [], [])
             .unwrap_or_else(|_| unreachable!("a project record without records is a model"));

@@ -21,7 +21,7 @@ use serde_json::Value;
 
 use crate::library::ItemQuery;
 use crate::output::FieldType;
-use crate::part_offers::{PartPick, kind_word, lib_ref, text_of};
+use crate::part_offers::{PartPick, kind_word, lib_ref};
 use crate::{AnyCommand, Session};
 
 /// The identity fields of a draft in the sheet's order (`parts.field`'s `field`): the declaration's fields of
@@ -1083,7 +1083,7 @@ impl Session {
             && let Ok(LibDocument::Manufacturer(m)) = self.libraries().resolve(&maker)
             && let Some(slot) = draft.fields.iter_mut().find(|(f, _)| *f == "manufacturer")
         {
-            slot.1 = text_of(&m.item.name);
+            slot.1 = ew_derive::printed_text(q, &m.item.name).to_owned();
         }
         draft
     }
@@ -1114,7 +1114,8 @@ impl Session {
                     "type_designation" => opt_text(p.type_designation.as_ref()),
                     "order_number" => opt_text(p.order_number.as_ref()),
                     "gtin" => opt_text(p.gtin.as_ref()),
-                    "description" => text_of(&p.description),
+                    // In the project's language (the window's without a project), else English, never the first.
+                    "description" => ew_derive::printed_text(q, &p.description).to_owned(),
                     "kind" => kind_word(&p.kind),
                     "accessory_kind" => p.accessory_kind.as_ref().map(stored_word).unwrap_or_default(),
                     "category" => p.category.as_ref().map_or_else(String::new, |(a, b, c)| {
@@ -1606,18 +1607,13 @@ impl Session {
         p.type_designation = opt("type_designation");
         p.order_number = opt("order_number");
         p.gtin = opt("gtin");
+        // A description typed is written in the language the sheet shows it in, the others kept.
         let description = draft.text("description").trim().to_owned();
-        if description != text_of(&p.description) {
-            if p.description.is_neutral() {
-                p.description.set_neutral(&description);
-            } else {
-                let tag = p
-                    .description
-                    .languages()
-                    .next()
-                    .cloned()
-                    .expect("a language text");
-                p.description.set_lang(tag, &description);
+        let language = ew_derive::print_language(&self.query());
+        if description != p.description.text_in(language.as_ref()) {
+            match p.description.printed_tag(language.as_ref()).cloned() {
+                Some(tag) => p.description.set_lang(tag, &description),
+                None => p.description.set_neutral(&description),
             }
         }
         p.kind = serde_json::from_value(Value::String(text("kind"))).expect("checked");

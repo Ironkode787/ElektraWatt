@@ -117,7 +117,7 @@ pub struct LayoutPartOffer {
     pub part: Uuid,
     /// The part number.
     pub number: String,
-    /// The description in its neutral text, else its first language.
+    /// The description in the project's language ([`ew_derive::printed_text`]), else English, else its first language.
     pub description: String,
     /// A rail part's profile; a duct part's `W × H` in nm (`mech`), when known.
     pub profile: Option<ew_schema::MountKind>,
@@ -1448,12 +1448,7 @@ impl Session {
         let offer = |c: &LibCopy<Part>, copies: Vec<Value>| LayoutPartOffer {
             part: c.id.as_uuid(),
             number: c.item.part_number.as_str().to_owned(),
-            description: c
-                .item
-                .description
-                .neutral_or_first()
-                .unwrap_or_default()
-                .to_owned(),
+            description: ew_derive::printed_text(&q, &c.item.description).to_owned(),
             profile: c.item.sections.rail.as_ref().map(|r| r.profile.clone()),
             size: c
                 .item

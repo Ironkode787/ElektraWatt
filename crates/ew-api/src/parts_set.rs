@@ -786,7 +786,7 @@ impl Session {
             let by_library = match reg.resolve(m) {
                 Ok(LibDocument::Manufacturer(d)) => {
                     d.item.key.as_str().to_lowercase() == maker
-                        || crate::part_offers::text_of(&d.item.name).to_lowercase() == maker
+                        || ew_derive::printed_text(&q, &d.item.name).to_lowercase() == maker
                 }
                 _ => false,
             };
@@ -870,7 +870,7 @@ impl Session {
                 _ => None,
             }))
             .map(|m| {
-                let name = crate::part_offers::text_of(&m.item.name);
+                let name = ew_derive::printed_text(&q, &m.item.name).to_owned();
                 let name = if name.is_empty() {
                     m.item.key.to_string()
                 } else {

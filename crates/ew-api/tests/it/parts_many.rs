@@ -13,7 +13,7 @@ fn alone(root: &std::path::Path) -> Session {
     Session::libraries_only(SessionOptions {
         libraries: Some(common::tiers(root)),
         ..SessionOptions::default()
-    })
+    }, None)
 }
 
 /// A terminal of his own of `number`, `width` and `height` millimetres, saved into My parts; its sheet from there.

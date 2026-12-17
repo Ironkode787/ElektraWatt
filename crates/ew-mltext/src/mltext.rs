@@ -155,8 +155,37 @@ impl MlText {
         }
     }
 
+    /// The text shown in `lang`, every reader's one rule: the neutral text; else the string of exactly `lang`; else of
+    /// its language (`nl-NL` for `nl`, `nl` for `nl-NL`); else English's, by the same rule; else the first language in
+    /// tag order; else empty. A text in many languages (a maker's description in two dozen, a QElectroTech element's
+    /// name: `ar`, `cs`, `de`, `en` …) thus shows in English, not in the first of them, where `lang` is absent or not
+    /// among its languages.
+    pub fn text_in(&self, lang: Option<&LangTag>) -> &str {
+        if let Some(n) = self.as_neutral() {
+            return n;
+        }
+        self.printed_tag(lang)
+            .and_then(|t| self.get(t))
+            .unwrap_or_default()
+    }
+
+    /// The language of this text that [`text_in`](MlText::text_in) shows in `lang`, and so the one a field of one
+    /// language shows it in and a text typed there writes; `None` for a neutral text.
+    pub fn printed_tag(&self, lang: Option<&LangTag>) -> Option<&LangTag> {
+        let in_language = |l: &LangTag| {
+            self.languages().find(|t| *t == l).or_else(|| {
+                self.languages()
+                    .find(|t| t.language().eq_ignore_ascii_case(l.language()))
+            })
+        };
+        let english = "en".parse::<LangTag>().ok();
+        lang.and_then(in_language)
+            .or_else(|| english.as_ref().and_then(in_language))
+            .or_else(|| self.languages().next())
+    }
+
     /// The text shown where no display language applies: the neutral text (possibly empty), else the string of
-    /// the first language in tag order.
+    /// the first language in tag order. A text shown to a reader takes [`text_in`](MlText::text_in).
     pub fn neutral_or_first(&self) -> Option<&str> {
         self.as_neutral()
             .or_else(|| self.languages().next().and_then(|l| self.get(l)))

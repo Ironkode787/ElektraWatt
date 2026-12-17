@@ -258,10 +258,13 @@ Every report block and navigator table exports from its `RowSet` with exactly th
   `RowSet` formatting with another display language (FR-I18N-005, 1.0). Identifiers never change (FR-I18N-002).
 - **Stacked texts.** Function texts may print "NL / EN" in one field via `ml(stacked: …)` (FR-I18N-004).
 - **Fallback.** A missing translation prints the source text and appears in the `untranslated` report.
-  `ew_derive::text_in`, every output's one rule: a text prints in the project's language: its neutral
-  text, else the string of that language (or of its language, `nl` for `nl-NL`), else English's, else the first
-  language's in tag order. A text in many languages (a QElectroTech element's name: `ar`, `cs`, `de`, `en` …) thus
-  prints in English where the project names no language or the text lacks it, not in the first of them.
+  `MlText::text_in` (`ew-mltext`, `ew_derive::text_in` on a page), every reader's one rule: a text prints in the
+  project's language: its neutral text, else the string of that language (or of its language, `nl` for `nl-NL`), else
+  English's, else the first language's in tag order. A text in many languages (a QElectroTech element's name: `ar`,
+  `cs`, `de`, `en` …, a maker's description in two dozen) thus prints in English where the project names no language
+  or the text lacks it, not in the first of them. The window reads a part's description by the same rule: Parts' card
+  in the project's language (with no project open, the window's), a description typed there written in that language
+  and the others kept; a text of the window's words in the window's language.
 - **Language-independent pagination.** With the default fixed-height rows (§3.2), every language yields the same
   page set, folios, TOC and links, so AC-42 holds: only translated texts differ. A block with wrapping enabled may
   paginate differently per language; the export then warns and lists the page-count differences (FR-REP-049).

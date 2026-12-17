@@ -288,13 +288,10 @@ impl From<List> for TextArg {
     }
 }
 
-/// `m` in the language `tag`: its text of exactly that tag, else its neutral text or its first language.
+/// `m` in the language `tag` ([`ew_mltext::MlText::text_in`]): its neutral text, else that language's, else English's,
+/// else its first language's; a part's description in many languages never reads in the first of them.
 pub(crate) fn in_language(m: &ew_mltext::MlText, tag: &str) -> String {
-    tag.parse::<ew_mltext::LangTag>()
-        .ok()
-        .and_then(|t| m.text_for(&t))
-        .or_else(|| m.neutral_or_first())
-        .unwrap_or_default()
+    m.text_in(tag.parse::<ew_mltext::LangTag>().ok().as_ref())
         .to_owned()
 }
 
@@ -504,5 +501,21 @@ mod tests {
             format!("{t:?}"),
             "Text { key: \"words-page\", args: [Plain(\"101\")] }"
         );
+    }
+
+    /// A made-up description in Danish, English and German, given as a text's argument, reads in Dutch as English,
+    /// never as its first language, and in German as German. Before, a language it lacked read its first, Danish.
+    #[test]
+    fn a_description_in_many_languages_reads_in_english_where_the_language_lacks() {
+        let tag = |t: &str| t.parse::<ew_mltext::LangTag>().expect("a tag");
+        let m = ew_mltext::MlText::from_langs([
+            (tag("da-DK"), "Ventil, dansk"),
+            (tag("de-DE"), "Ventil, deutsch"),
+            (tag("en-GB"), "Valve"),
+        ]);
+        let t = text("words-page", vec![TextArg::Ml(m.clone())]);
+        assert_eq!(t.english(), "page Valve");
+        assert_eq!(in_language(&m, "nl-NL"), "Valve");
+        assert_eq!(in_language(&m, "de-DE"), "Ventil, deutsch");
     }
 }
