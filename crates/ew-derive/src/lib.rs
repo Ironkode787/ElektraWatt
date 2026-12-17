@@ -67,6 +67,7 @@ mod consumables;
 mod cp_point;
 mod cps;
 mod cut_list;
+pub mod drive_column;
 mod drawn_path;
 mod flow;
 mod flow_distance;
