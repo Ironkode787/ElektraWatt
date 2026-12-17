@@ -11,7 +11,8 @@
 //! main function's FnDef copy; the first CP with that designation, by index, is the pin (a designation
 //! survives a reordering of the FnDef's CPs, an index does not). The binding is set
 //! only when the pin resolves and no other channel binds it (a CP is in at most one channel, FR-PLC-005);
-//! otherwise the channel stays unbound and a notice says why. A channel that is bound already (an explicit
+//! otherwise the channel stays unbound and a notice says why (one notice for the channels of a module without a main
+//! function, as one added and not drawn yet). A channel that is bound already (an explicit
 //! binding in the same transaction) is left as it is. Channels that existed before the transaction are not bound
 //! by this rule, so an explicit unbinding stays, except on a module that gains its main function in the transaction
 //! (a module made without functions, as `plc.add_station` makes them, drawn now): its unbound channels are bound as
@@ -223,9 +224,7 @@ impl Normaliser for ModulePinBinding {
             }
         }
         fresh.sort_by_key(|c| (c.module, c.number, c.id));
-        for c in fresh {
-            changed |= bind_channel(tx, &c)?;
-        }
+        changed |= bind_channels(tx, fresh)?;
         Ok(changed)
     }
 }
@@ -233,23 +232,59 @@ impl Normaliser for ModulePinBinding {
 /// Binds the unbound channels of `module` to the pins its part's pin map gives them, as a channel made with a drawn
 /// module is bound: `plc.bind_pins`, the quick fix of a module drawn with every channel unbound. Whether one changed.
 pub(crate) fn bind_free_pins(tx: &mut TxBuilder<'_>, module: Id<Device>) -> Result<bool, CmdError> {
+    let free = channels_by_number(tx, module)
+        .into_values()
+        .filter(|c| c.binding.is_none())
+        .collect();
+    bind_channels(tx, free)
+}
+
+/// What became of an unbound channel: bound, left unbound with a notice, or waiting for its module's main function to
+/// carry the pin it names.
+enum Bind {
+    Bound,
+    Left,
+    NoMain(String),
+}
+
+/// Binds `channels` as [`bind_channel`] does. The channels of a module without a main function (added and not drawn
+/// yet; drawing it binds them) wait with one notice for the module, not one per channel. Whether one was bound.
+fn bind_channels(tx: &mut TxBuilder<'_>, channels: Vec<Arc<Channel>>) -> Result<bool, CmdError> {
     let mut changed = false;
-    for c in channels_by_number(tx, module).into_values() {
-        if c.binding.is_none() {
-            changed |= bind_channel(tx, &c)?;
+    let mut waiting: std::collections::BTreeMap<Id<Device>, Vec<(String, String)>> = Default::default();
+    for c in channels {
+        match bind_channel(tx, &c)? {
+            Bind::Bound => changed = true,
+            Bind::Left => {}
+            Bind::NoMain(pin) => waiting
+                .entry(c.module)
+                .or_default()
+                .push((c.number.to_string(), pin)),
+        }
+    }
+    for (module, channels) in waiting {
+        if let [(number, pin)] = channels.as_slice() {
+            let (number, pin) = (number.clone(), pin.clone());
+            tx.notice_naming(module, move |m| {
+                text!("notice-pin-no-main", number.clone(), m, pin.clone())
+            });
+        } else {
+            let n = channels.len().to_string();
+            tx.notice_naming(module, move |m| text!("notice-pin-no-main-all", n.clone(), m));
         }
     }
     Ok(changed)
 }
 
 /// Binds the unbound channel `c` to the pin its module's part gives it (see the module documentation); a channel that
-/// cannot be bound stays unbound with a notice that says why. Whether it was bound.
-fn bind_channel(tx: &mut TxBuilder<'_>, c: &Channel) -> Result<bool, CmdError> {
+/// cannot be bound stays unbound with a notice that says why, but for a module without a main function, which
+/// [`bind_channels`] words once.
+fn bind_channel(tx: &mut TxBuilder<'_>, c: &Channel) -> Result<Bind, CmdError> {
     let Some(dev) = tx.get::<Device>(c.module) else {
-        return Ok(false);
+        return Ok(Bind::Left);
     };
     let Some(pin_of) = module_section(tx, &dev).and_then(|s| s.pin_of) else {
-        return Ok(false); // no physical pins: an internal channel (N2 binds valve coils)
+        return Ok(Bind::Left); // no physical pins: an internal channel (N2 binds valve coils)
     };
     let Some(pin) = ew_derive::channel_pin(&pin_of, c.number) else {
         let (number, why) = (
@@ -260,14 +295,10 @@ fn bind_channel(tx: &mut TxBuilder<'_>, c: &Channel) -> Result<bool, CmdError> {
             Some(e) => text!("notice-pin-map-none-why", number.clone(), module, e.clone()),
             None => text!("notice-pin-map-none", number.clone(), module),
         });
-        return Ok(false);
+        return Ok(Bind::Left);
     };
     let Some(main) = main_function(tx, c.module) else {
-        let (number, pin) = (c.number.to_string(), pin.to_string());
-        tx.notice_naming(c.module, move |m| {
-            text!("notice-pin-no-main", number.clone(), m, pin.clone())
-        });
-        return Ok(false);
+        return Ok(Bind::NoMain(pin.to_string()));
     };
     let part = module_part_copy(tx, &dev);
     let Some(idx) = pin_idx(tx, part.as_deref(), &main, &pin) else {
@@ -275,7 +306,7 @@ fn bind_channel(tx: &mut TxBuilder<'_>, c: &Channel) -> Result<bool, CmdError> {
         tx.notice_naming(c.module, move |m| {
             text!("notice-pin-no-cp", number.clone(), m, pin.clone())
         });
-        return Ok(false);
+        return Ok(Bind::Left);
     };
     // whether some channel binds the pin: an index lookup with read-your-writes
     if !tx.channels_at_cp(main.id, idx).is_empty() {
@@ -283,9 +314,9 @@ fn bind_channel(tx: &mut TxBuilder<'_>, c: &Channel) -> Result<bool, CmdError> {
         tx.notice_naming(c.module, move |m| {
             text!("notice-pin-bound-other", number.clone(), m, pin.clone())
         });
-        return Ok(false);
+        return Ok(Bind::Left);
     }
     let endpoint = Endpoint::Cp(main.id, idx);
     tx.update::<Channel>(c.id, |c| c.binding = Some(endpoint))?;
-    Ok(true)
+    Ok(Bind::Bound)
 }

@@ -585,7 +585,8 @@ pub enum Slot {
         /// The subslot.
         subslot: Option<u16>,
     },
-    /// The 1-based rank among the station's positional modules (manifold order).
+    /// The 1-based rank among the station's positional modules (manifold order); a valve terminal's head, which is
+    /// its own module, is 0 and its modules are counted beside it (doc 10 §3.7).
     Positional(u32),
     /// A slot form of a newer format: listed after the others, not ranked, never addressed.
     Unresolved,
@@ -660,6 +661,23 @@ pub fn station_tree<K: Ord>(q: &Q, station: Id<Device>, key: impl Fn(Id<Device>)
     walk
 }
 
+/// The slot of module `module` in its station ([`ModuleOrder`]), the one every place numbers it by: the station's
+/// view, the lists, Properties and the slot rules; `None` for a device that is no module of a station.
+pub fn module_slot(q: &Q, module: Id<Device>) -> Option<Slot> {
+    let station = station_of(q, module)?;
+    let cfg = q
+        .devices()
+        .get(station)?
+        .aspects
+        .plc_station
+        .as_ref()?
+        .config_project;
+    q.get::<ModuleOrder>(cfg)
+        .iter()
+        .find(|m| m.module == module)
+        .map(|m| m.slot)
+}
+
 /// The modules of one station: rack slots first, then positional modules in manifold order.
 fn station_modules(q: &Q, station: Id<Device>) -> Vec<OrderedModule> {
     let devices = q.devices();
@@ -688,6 +706,8 @@ fn station_modules(q: &Q, station: Id<Device>) -> Vec<OrderedModule> {
         }
     }
     racks.sort_by_key(|m| (m.slot, m.module));
+    // A valve terminal's head is slot 0: its modules are counted beside it, the first is 1 (doc 10 §3.7).
+    let head = usize::from(positional.first() == Some(&station) && crate::is_valve_terminal(q, station));
     racks.extend(
         positional
             .into_iter()
@@ -695,7 +715,7 @@ fn station_modules(q: &Q, station: Id<Device>) -> Vec<OrderedModule> {
             .map(|(i, module)| OrderedModule {
                 station,
                 module,
-                slot: Slot::Positional(u32::try_from(i + 1).unwrap_or(u32::MAX)),
+                slot: Slot::Positional(u32::try_from(i + 1 - head).unwrap_or(u32::MAX)),
             }),
     );
     racks.extend(unresolved.into_iter().map(|module| OrderedModule {

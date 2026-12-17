@@ -176,6 +176,7 @@ notice-pin-taken = kanaal { $p0 } van { $p1 } is losgekoppeld: een ander kanaal 
 notice-pin-map-none = kanaal { $p0 } van { $p1 } blijft losgekoppeld: de pentoewijzing van zijn artikel geeft er geen pin voor
 notice-pin-map-none-why = kanaal { $p0 } van { $p1 } blijft losgekoppeld: de pentoewijzing van zijn artikel geeft er geen pin voor ({ $p2 })
 notice-pin-no-main = kanaal { $p0 } van { $p1 } blijft losgekoppeld: de module heeft geen hoofdfunctie die pin { $p2 } draagt
+notice-pin-no-main-all = { $p0 } kanalen van { $p1 } blijven losgekoppeld: de module heeft geen hoofdfunctie die hun pinnen draagt
 notice-pin-no-cp = kanaal { $p0 } van { $p1 } blijft losgekoppeld: geen aansluitpunt van zijn hoofdfunctie heet { $p2 }
 notice-pin-bound-other = kanaal { $p0 } van { $p1 } blijft losgekoppeld: een ander kanaal is aan zijn pin { $p2 } gekoppeld
 notice-station-joins = station { $p0 } komt in configuratieproject { $p1 }

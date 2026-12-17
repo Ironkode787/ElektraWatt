@@ -574,7 +574,8 @@ impl Session {
         let seats: Vec<Option<Seat>> = devices
             .iter()
             .map(|d| {
-                let dev = q.devices().get(*d)?;
+                // A PLC module stands in the row of modules, its slot its PLC group's (doc 10 §3.7).
+                let dev = q.devices().get(*d).filter(|dev| !ew_derive::in_module_row(dev))?;
                 let module = dev.parent.filter(|p| ew_derive::valve_positions(q, *p).is_some());
                 (module.is_some() || ew_derive::device_fits_terminal(q, *d))
                     .then_some((module, module.and(dev.position)))

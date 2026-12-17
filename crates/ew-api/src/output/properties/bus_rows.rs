@@ -96,6 +96,43 @@ pub(super) fn plc_addresses_in_words(
     }
 }
 
+/// A positional module's Slot row in words: the slot its station numbers it by ([`ew_derive::module_slot`]; a valve
+/// terminal's first module beside the head is 1, doc 10 §3.7), derived as its start addresses are. An authored slot
+/// shows as it is typed.
+pub(super) fn plc_slot_in_words(q: &Q, cx: &SheetCx<'_>, targets: &[Uuid], built: &mut [Built]) {
+    let Some(b) = built
+        .iter_mut()
+        .find(|b| !b.derived && b.row.path == "plc_module.slot")
+    else {
+        return;
+    };
+    let positional = |t: &Uuid| {
+        q.devices()
+            .get(Id::from_uuid(*t))
+            .and_then(|d| d.aspects.plc_module.as_ref())
+            .is_some_and(|m| m.slot == ew_schema::SlotPath::Positional)
+    };
+    if !targets.iter().all(positional) {
+        return;
+    }
+    let per = targets
+        .iter()
+        .map(|t| {
+            let text = ew_derive::module_slot(q, Id::from_uuid(*t))
+                .and_then(ew_derive::slot_short)
+                .unwrap_or_default();
+            let provenance = Provenance::Derived {
+                via: text!("via-plc-address-auto"),
+            };
+            (Some(Value::String(text)), provenance)
+        })
+        .collect();
+    let (value, provenance) = merge(cx, &FieldType::Text, per);
+    b.row.value = value;
+    b.row.provenance = provenance;
+    b.row.ty = FieldType::Text;
+}
+
 /// The Sockets row of one network port's function (doc 10 §2.7): the sockets its interface has on the bus symbol, as
 /// the part's network ports give them ("P1 · P2"), the interface's name for its one socket; `None` for anything else.
 pub(super) fn sockets_row(q: &Q, targets: &[Uuid]) -> Option<Built> {

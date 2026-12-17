@@ -127,7 +127,10 @@ another module. [03](03-domain-model.md) §13 states the same rule.
 `SlotPath::Positional` derives the slot as the 1-based rank of the module among the station's I/O-module descendants,
 ordered by `Device.position` (manifold order). The valve terminal -201U1 uses `Positional`: -201U3 … -201U8 are slots 1–6 and -202U2
 is slot 7. -201U2, -201U9, -202U1 and -202U3 carry no `PlcModule` and do not count. The slot therefore never depends
-on a tag or on the page a child is drawn on (D-41).
+on a tag or on the page a child is drawn on (D-41). A valve terminal whose head is its own module (its bus node gives
+the outputs of its valve positions) counts its modules beside the head: the head is slot 0 and the first module slot 1,
+as its station's view, the configuration list, Properties, the slot rules and a tag-based address all number it
+(`ew_derive::module_slot`).
 
 A slot prints in two forms. The lists and the SQL views print `<rack>.<slot>` (`0.3`, `ew_derive::slot_text`); the
 PLC grid prints a slot of rack 0 as the slot alone (`3`, `ew_derive::slot_short`), and its typed Slot cell reads that

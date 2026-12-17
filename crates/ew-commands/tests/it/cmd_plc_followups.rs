@@ -585,18 +585,12 @@ fn n3_notices_name_the_records_in_words() {
         want
     );
 
-    // a module device without a main function (the cable -3W1 has none)
+    // a module device without a main function (the cable -3W1 has none): one notice for its channels
     let mut e = engine(model_with(vec![pinned(PINNED, "DI-4", "Out{n+1}")], vec![]));
     let r = make_module_on(&mut e, DEV_3W1, PINNED);
     let cable = tag(&e, DEV_3W1);
-    let want: Vec<String> = (0..4)
-        .map(|n| {
-            format!(
-                "channel {n} of {cable} stays unbound: the module has no main function to carry pin Out{}",
-                n + 1
-            )
-        })
-        .collect();
+    let want =
+        [format!("4 channels of {cable} stay unbound: the module has no main function to carry their pins")];
     assert_eq!(
         r.outcome
             .notices

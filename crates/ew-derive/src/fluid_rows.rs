@@ -576,7 +576,16 @@ impl Query for ValveTerminalRows {
                 .collect();
             children.sort();
             for (position, module) in children {
-                let module_position = (position != u32::MAX).then_some(position);
+                // A PLC module's place is its slot beside the head, as its station view numbers it; a sub-base's its
+                // position on the terminal.
+                let module_position = match devices.get(module).filter(|d| crate::in_module_row(d)) {
+                    Some(_) => crate::module_slot(q, module).and_then(|s| match s {
+                        crate::Slot::Positional(n) => Some(n),
+                        crate::Slot::Rack { slot, .. } => Some(u32::from(slot)),
+                        crate::Slot::Unresolved => None,
+                    }),
+                    None => (position != u32::MAX).then_some(position),
+                };
                 module_rows(&mut out, vt, module, module_position);
             }
         }

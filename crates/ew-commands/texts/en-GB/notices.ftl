@@ -177,6 +177,7 @@ notice-pin-taken = channel { $p0 } of { $p1 } is unbound: another channel binds 
 notice-pin-map-none = channel { $p0 } of { $p1 } stays unbound: its part's pin map gives no pin for it
 notice-pin-map-none-why = channel { $p0 } of { $p1 } stays unbound: its part's pin map gives no pin for it ({ $p2 })
 notice-pin-no-main = channel { $p0 } of { $p1 } stays unbound: the module has no main function to carry pin { $p2 }
+notice-pin-no-main-all = { $p0 } channels of { $p1 } stay unbound: the module has no main function to carry their pins
 notice-pin-no-cp = channel { $p0 } of { $p1 } stays unbound: no CP of its main function is named { $p2 }
 notice-pin-bound-other = channel { $p0 } of { $p1 } stays unbound: another channel binds its pin { $p2 }
 notice-station-joins = station { $p0 } joins configuration project { $p1 }

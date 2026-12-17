@@ -746,6 +746,64 @@ fn a_terminal_takes_the_modules_its_part_names_beside_its_head() {
     );
 }
 
+/// Doc 10 §2.3: a terminal's modules are counted beside its head. Its first module is slot 1 in its station's view, in
+/// the configuration list and in Properties, and the view's free slot after it is 2.
+#[test]
+fn a_terminals_first_module_is_slot_1_in_every_place() {
+    use ew_api::output::RowValue;
+    let mut s = project(2121);
+    let (_, doc) = own_terminal(&s, "OWN-VTM-4", Some((4, 16)), 4);
+    let t = place(&mut s, &doc, None, (40_000_000, 40_000_000)).expect("placed");
+    let m = add_module(&mut s, t, None).expect("added");
+    let view = s.rack_view(t).expect("the terminal's view");
+    let slot_of = |module: Option<Uuid>| view.rows.iter().find(|r| r.module == module).map(|r| r.slot);
+    assert_eq!(slot_of(Some(m)), Some(1), "the view");
+    assert_eq!(slot_of(None), Some(2), "the free slot after it");
+    let listed = s
+        .query()
+        .get::<ew_derive::ValveTerminalRows>(())
+        .iter()
+        .find(|r| r.module == Id::from_uuid(m))
+        .and_then(|r| r.module_position);
+    assert_eq!(listed, Some(1), "the configuration list");
+    let sheet = s.property_sheet(&[m]);
+    let row = sheet
+        .sections
+        .iter()
+        .flat_map(|x| x.rows.iter())
+        .find(|r| r.key == "device/plc_module.slot")
+        .expect("the Slot row");
+    let RowValue::One { text, .. } = &row.value else {
+        panic!("one value")
+    };
+    assert_eq!(text, "1", "Properties");
+}
+
+/// Doc 10 §3.3: a module added and not drawn yet binds its channels when it is drawn; the addition says so once for the
+/// module, not once per channel.
+#[test]
+fn a_module_added_says_once_that_its_channels_wait_for_its_drawing() {
+    let mut s = project(2122);
+    let (_, doc) = own_terminal(&s, "OWN-VTM-4", Some((4, 16)), 4);
+    let t = place(&mut s, &doc, None, (40_000_000, 40_000_000)).expect("placed");
+    let (id, module) = own_module(&s);
+    let r = run(
+        &mut s,
+        "plc.add_module",
+        json!({"station": t.to_string(), "part": {"part": {"copy": id.to_string()}, "qty": "1"}, "copies": [module]}),
+    )
+    .expect("added");
+    let unbound: Vec<String> = r
+        .outcome
+        .notices
+        .iter()
+        .map(|n| n.english())
+        .filter(|n| n.contains("unbound"))
+        .collect();
+    assert_eq!(unbound.len(), 1, "{unbound:?}");
+    assert!(unbound[0].starts_with("16 channels of "), "{unbound:?}");
+}
+
 /// His own input module of 16 inputs, a copy of the starter `EW-GEN-VTI-1` with his number and channel count: its copy
 /// ID and its document.
 fn own_module(s: &Session) -> (Uuid, Value) {

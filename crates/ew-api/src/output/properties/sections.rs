@@ -16,7 +16,7 @@ use ew_model::EndpointKey;
 use ew_schema::Kind;
 use serde_json::Value;
 
-use super::bus_rows::{bus_address_in_words, plc_addresses_in_words};
+use super::bus_rows::{bus_address_in_words, plc_addresses_in_words, plc_slot_in_words};
 use super::connection_rows::{ip_ends, potential_row, route_in_cells};
 use super::context::SheetCx;
 use super::fluid_rows::{fluid_line_rows, tube_length_estimate};
@@ -1082,6 +1082,7 @@ impl Session {
             part_uses_in_words(q, &targets, &mut built);
             terminal_levels_in_words(q, &targets, &mut built);
             module_use_in_words(q, &targets, &mut built);
+            plc_slot_in_words(q, cx, &targets, &mut built);
             strip_accessories_in_words(q, &targets, &mut built);
             super::fluid_rows::sensor_function_text(q, cx, &targets, &mut built);
         }
