@@ -105,10 +105,16 @@ struct MapFile {
 
 /// What an EW function definition is to the fluid rules of the import (doc 14 §5.2): a directional valve's, whose
 /// part takes its coils, or a cylinder's, whose part's type gives its sizes.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, PartialEq, Eq, Debug)]
 pub enum FluidFn {
     /// A directional valve.
-    Valve,
+    Valve {
+        /// The solenoids its function names, in their order ("14", "12").
+        solenoids: Vec<String>,
+        /// The other functions of its way and positions by their key, each with the solenoids it names: a
+        /// monostable valve's bistable variant and the other way round.
+        variants: Vec<(String, Vec<String>)>,
+    },
     /// A cylinder.
     Cylinder,
 }
@@ -631,12 +637,9 @@ struct Unit {
 /// The category of EPLAN's coil definitions, which in a valve's part are its coils (doc 14 §5.2).
 const COIL_CATEGORY: &str = "200";
 
-/// The solenoids of a valve part's coils, in their templates' order (doc 07 §5.14 rule 4).
-const SOLENOIDS: [&str; 2] = ["14", "12"];
-
 /// The pins of the main variant: CPs in template order, one template function per function definition, and one per
-/// coil of a valve. A valve part's main function is its valve, with a solenoid for each coil; a cylinder part's type
-/// gives its sizes (doc 14 §5.2).
+/// coil of a valve. A valve part's main function is its valve, whose solenoids its coils reach (doc 07 §5.14 rule 4,
+/// as Parts draws them); a cylinder part's type gives its sizes (doc 14 §5.2).
 fn pins(
     article: &Article,
     fndefs: &FndefMap,
@@ -651,21 +654,16 @@ fn pins(
         let (fndef, _) = fndefs.get(t.key.as_ref()?)?;
         (fndefs.fluid)(fndef)
     };
-    let valve_part = main.templates.iter().any(|t| fluid_of(t) == Some(FluidFn::Valve));
+    let valve_part = (main.templates.iter()).any(|t| matches!(fluid_of(t), Some(FluidFn::Valve { .. })));
     // The function definitions in order of first use, each with the pins of its templates.
     /// The pins of one function definition: the definition, the part kind it makes, the pins with their extras.
     type Group = (String, Option<String>, Vec<(String, Map<String, Value>)>);
     let mut groups: Vec<Group> = Vec::new();
     let mut skipped = 0usize;
-    let mut coils = 0usize;
     for t in &main.templates {
-        let coil =
-            valve_part && coils < SOLENOIDS.len() && t.key.as_ref().is_some_and(|k| k.0 == COIL_CATEGORY);
+        let coil = valve_part && t.key.as_ref().is_some_and(|k| k.0 == COIL_CATEGORY);
         let (fndef, kind) = match t.key.as_ref().and_then(|k| fndefs.get(k)) {
-            _ if coil => {
-                coils += 1;
-                (starter::FN_VALVE_COIL.to_owned(), None)
-            }
+            _ if coil => (starter::FN_VALVE_COIL.to_owned(), None),
             Some((f, k)) => (f.clone(), k.clone()),
             None => {
                 let named = t
@@ -727,8 +725,45 @@ fn pins(
     }
     // The main function: a valve part's valve, as a valve made in Parts has it, else the first with pins.
     let main_at = (groups.iter())
-        .position(|g| !g.2.is_empty() && valve_part && (fndefs.fluid)(&g.0) == Some(FluidFn::Valve))
+        .position(|g| {
+            !g.2.is_empty() && valve_part && matches!((fndefs.fluid)(&g.0), Some(FluidFn::Valve { .. }))
+        })
         .or_else(|| groups.iter().position(|g| !g.2.is_empty()));
+    // A valve's solenoids are those of its function its coils reach, as Parts draws them (doc 07 §5.14 rule 4): a
+    // function that names another count gives way to the one variant that names as many (monostable, bistable);
+    // without one the coils stay and the notes say so.
+    let mut solenoids = Vec::new();
+    if let Some(n) = main_at
+        && let Some(FluidFn::Valve {
+            solenoids: mut named,
+            variants,
+        }) = (fndefs.fluid)(&groups[n].0)
+    {
+        let coils = (groups.iter())
+            .filter(|g| g.0 == starter::FN_VALVE_COIL && !g.2.is_empty())
+            .count();
+        if named.len() != coils {
+            let mut fits = variants.into_iter().filter(|(_, s)| s.len() == coils);
+            match (fits.next(), fits.next()) {
+                (Some((key, s)), None) => {
+                    groups[n].0 = key;
+                    named = s;
+                }
+                _ => notes.push(
+                    Code::imp(202),
+                    Severity::Warning,
+                    EplanSay::ValveCoilsKept {
+                        part: ew_interop_api::Datum::from_file(article.attr("P_ARTICLE_PARTNR")),
+                        coils: coils.into(),
+                        solenoids: named.len().into(),
+                    },
+                    Some(member),
+                    Some(article.line),
+                ),
+            }
+        }
+        solenoids = named.into_iter().take(coils).collect();
+    }
     // A cylinder's sizes from its type, else (no type) its part number, as Parts reads them (doc 07 §5.14.3).
     let mut fluid = Map::new();
     let ty = Some(article.attr("P_ARTICLE_TYPENR"))
@@ -744,7 +779,6 @@ fn pins(
             json!({"piston": nm(piston), "stroke": nm(stroke)}),
         );
     }
-    let mut solenoids = Vec::new();
     let mut cps = Vec::new();
     let mut template = Vec::new();
     let mut kind = None;
@@ -769,12 +803,6 @@ fn pins(
             cp.insert("designation".into(), json!(designation));
             cp.extend(extra);
             cps.push(Value::Object(cp));
-        }
-        if valve_part
-            && fndef == starter::FN_VALVE_COIL
-            && let Some(s) = SOLENOIDS.get(solenoids.len())
-        {
-            solenoids.push(*s);
         }
         let mut f = Map::new();
         f.insert("fndef".into(), builtin(&fndef));

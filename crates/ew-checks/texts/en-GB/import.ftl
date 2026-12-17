@@ -372,6 +372,7 @@ import-qet-collection-element-twice = { $path }: the same element as an earlier 
 
 import-eplan-terms-notice-shown = the EPLAN Data Portal terms notice was shown before this EDZ import
 import-eplan-fndef-not-mapped = the function definition “{ $definition }” of part “{ $part }” is not in the function-definition table: its pins are generic
+import-eplan-valve-coils-kept = valve part “{ $part }” has { $coils } coils, its valve function { $solenoids } solenoids: the coils stay, with the function's solenoids as far as they go; a row of your own in the function-definition table names another function
 import-eplan-edz-is-zip = the EDZ is a ZIP archive, not a 7-Zip archive
 import-eplan-edz-models-ignored = { $count } 3D model files (.e3d) are ignored: the STEP model of the part is used
 import-eplan-edz-members-ignored = { $count } other members of the EDZ are not read (pictures and the like)

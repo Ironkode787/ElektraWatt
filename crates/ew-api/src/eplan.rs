@@ -39,12 +39,21 @@ pub const FNDEF_MAP_FILE: &str = "fndef-map.toml";
 const MAX_MAP_BYTES: u64 = 1024 * 1024;
 
 /// What starter function definition `key` is to the import's fluid rules (doc 14 §5.2): a valve's or a cylinder's, by
-/// the card of What is it? its category is for ([`ew_derive::part_fields::PneuKind::of_function`]).
+/// the card of What is it? its category is for ([`ew_derive::part_fields::PneuKind::of_function`]); a valve's with
+/// the solenoids it names, and its variants: the other valve functions of its way and positions.
 fn fluid_of(key: &str) -> Option<ew_import_eplan::FluidFn> {
-    use ew_derive::part_fields::PneuKind;
+    use ew_derive::part_fields::{PneuKind, solenoids_of};
     let d = crate::output::starter_fndef_by_key(key)?;
-    match PneuKind::of_function(d.item.category.0.as_str(), d.item.category.1.as_str())? {
-        PneuKind::Valve => Some(ew_import_eplan::FluidFn::Valve),
+    let c = &d.item.category;
+    match PneuKind::of_function(c.0.as_str(), c.1.as_str())? {
+        PneuKind::Valve => Some(ew_import_eplan::FluidFn::Valve {
+            solenoids: solenoids_of(&d.item),
+            variants: (crate::output::starter_pinned_fndefs())
+                .filter(|(k, v)| *k != key && v.item.contact_kind == d.item.contact_kind)
+                .filter(|(_, v)| (&v.item.category.0, &v.item.category.1) == (&c.0, &c.1))
+                .map(|(k, v)| (k.to_owned(), solenoids_of(&v.item)))
+                .collect(),
+        }),
         PneuKind::Cylinder => Some(ew_import_eplan::FluidFn::Cylinder),
         _ => None,
     }

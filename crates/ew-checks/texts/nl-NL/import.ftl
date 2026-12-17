@@ -373,6 +373,7 @@ import-qet-collection-element-twice = { $path }: hetzelfde element als in een ee
 
 import-eplan-terms-notice-shown = de voorwaardenmelding van de EPLAN Data Portal is voor deze EDZ-import getoond
 import-eplan-fndef-not-mapped = de functiedefinitie “{ $definition }” van artikel “{ $part }” staat niet in de functiedefinitietabel: de pinnen zijn algemeen
+import-eplan-valve-coils-kept = ventielartikel “{ $part }” heeft { $coils } spoelen, zijn ventielfunctie { $solenoids }: de spoelen blijven, met de spoelnummers van de functie zover die reiken; een eigen regel in de functiedefinitietabel noemt een andere functie
 import-eplan-edz-is-zip = de EDZ is een ZIP-archief, geen 7-Zip-archief
 import-eplan-edz-models-ignored = { $count } 3D-modelbestanden (.e3d) genegeerd: het STEP-model van het artikel wordt gebruikt
 import-eplan-edz-members-ignored = { $count } andere onderdelen van de EDZ worden niet gelezen (afbeeldingen en dergelijke)

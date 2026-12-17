@@ -472,8 +472,8 @@ fn a_report_import_says_what_it_leaves_out_and_reads_what_the_map_names() {
 }
 
 /// The fluid rows of doc 14 §5.2 with the starter's function definitions, on made-up parts: a cylinder's type gives
-/// its sizes; a 5/2 valve's coil template makes it a valve part with its coil and solenoid 14; a 4/2 valve, which no
-/// row maps, is generic pins (EW-IMP-202).
+/// its sizes; a 5/2 valve's coil template makes it a valve part with its coil and solenoid 14, two make it bistable;
+/// a 4/2 valve, which no row maps, is generic pins (EW-IMP-202).
 #[test]
 fn the_fluid_rows_give_a_cylinders_sizes_and_a_valves_coil() {
     let xml = r#"<partsmanagement>
@@ -484,12 +484,19 @@ fn the_fluid_rows_give_a_cylinders_sizes_and_a_valves_coil() {
             <functiontemplate connectionDesignation="1&#10;2&#10;3&#10;4&#10;5" functiondefinition="5100.7.3"/></part>
         <part P_ARTICLE_PARTNR="1003" P_ARTICLE_MANUFACTURER="Acme">
             <functiontemplate connectionDesignation="1&#10;2&#10;3&#10;4" functiondefinition="5100.4.1"/></part>
+        <part P_ARTICLE_PARTNR="1004" P_ARTICLE_MANUFACTURER="Acme">
+            <functiontemplate connectionDesignation="A1&#10;A2" functiondefinition="200.1.0"/>
+            <functiontemplate connectionDesignation="1&#10;2&#10;3&#10;4&#10;5" functiondefinition="5100.7.3"/>
+            <functiontemplate connectionDesignation="B1&#10;B2" functiondefinition="200.1.0"/></part>
+        <part P_ARTICLE_PARTNR="1005" P_ARTICLE_MANUFACTURER="Acme">
+            <functiontemplate connectionDesignation="A1&#10;A2" functiondefinition="200.1.0"/>
+            <functiontemplate connectionDesignation="1&#10;2&#10;3&#10;4&#10;5" functiondefinition="5100.8.3"/></part>
         </partsmanagement>"#;
     let input = ImportInput::new("p.xml", xml.as_bytes().to_vec()).unwrap();
     let fndefs = eplan::fndef_map(None).unwrap();
     let read = ew_import_eplan::read_parts(&input, &fndefs, &Default::default()).unwrap();
-    let [cylinder, valve, other] = read.drafts.as_slice() else {
-        panic!("three parts")
+    let [cylinder, valve, other, bistable, mid] = read.drafts.as_slice() else {
+        panic!("five parts")
     };
     let fluid = |d: &ew_interop_api::PartDraft| -> ew_schema::FluidSection {
         serde_json::from_value(d.body["sections"]["fluid"].clone()).unwrap()
@@ -520,6 +527,18 @@ fn the_fluid_rows_give_a_cylinders_sizes_and_a_valves_coil() {
         read.entries
             .iter()
             .any(|e| e.code == ew_api::import::Code::imp(202))
+    );
+    // Two coils make the mapped monostable valve its bistable variant; one coil on a 5/3 valve, which has none with
+    // one solenoid, stays with solenoid 14, and the notes say so.
+    let named = |d| -> Vec<String> { (fluid(d).solenoids.iter()).map(|s| s.as_str().to_owned()).collect() };
+    assert_eq!(keys(bistable)[1], ("ew.fn.valve-5-2-sol-sol".to_owned(), true));
+    assert_eq!(named(bistable), ["14", "12"]);
+    assert_eq!(keys(mid)[1], ("ew.fn.valve-5-3-cc".to_owned(), true));
+    assert_eq!(named(mid), ["14"]);
+    assert!(
+        (read.entries.iter()).any(|e| e.say.kind == "eplan-valve-coils-kept"),
+        "{:?}",
+        read.entries
     );
 }
 

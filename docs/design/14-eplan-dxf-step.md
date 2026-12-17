@@ -69,11 +69,14 @@ EPLAN macros (`.ema`, `.ems`, `.emp`) reference EPLAN's own symbol libraries; th
   drawn as its kind by choosing What it is ([07](07-pneumatic-parts.md) §5.14). The user's table wins over these rows
   as over the others.
 - **A valve's coils.** In a part one of whose templates maps to a directional valve, a template on one of EPLAN's
-  coil definitions (category 200) is a coil of the valve, `ew.fn.valve-coil`, and the part takes a pneumatic section
-  with a solenoid for each, 14 then 12 ([07](07-pneumatic-parts.md) §5.14 rule 4): it is a valve part as one made in
-  Parts is, the valve its main function. Each coil is a function of its own; a third coil template is mapped as any
-  other template. A function definition is a directional valve's or a cylinder's by the card of What is it? its
-  category is for (Valve, Cylinder).
+  coil definitions (category 200) is a coil of the valve, `ew.fn.valve-coil`: it is a valve part as one made in
+  Parts is, the valve its main function, each coil a function of its own. The file's coils say how many solenoids
+  the valve has, none for a valve without one: where the mapped valve function names another count, the import takes
+  the one variant of its way and positions that names as many (monostable, bistable); without one it keeps the
+  coils and says so (EW-IMP-202). The pneumatic section holds the function's solenoids the coils reach, in order, as
+  Parts draws them ([07](07-pneumatic-parts.md) §5.14 rule 4), so a Save there rewrites nothing. A function
+  definition is a directional valve's or a cylinder's by the card of What is it? its category is for (Valve,
+  Cylinder).
 - **A cylinder's sizes.** For a part whose main template maps to a cylinder (`CylinderFluid`), `P_ARTICLE_TYPENR`, else
   (where the article has none) `P_ARTICLE_PARTNR`, is read by the one rule of [07](07-pneumatic-parts.md) §5.14.3 into
   `fluid.cylinder {piston, stroke}`, as Parts reads its Type; a type that reads nothing writes nothing.
