@@ -224,8 +224,8 @@ pub use pages::{
     print_language, printed_tag, printed_text, section_ranks, text_in,
 };
 pub use part_text::{
-    cores_text, main_part, manufacturer_copy, manufacturer_name, part_confidence, part_contacts,
-    part_data_text, part_values, printed_number, printed_part, tech_data_text, tech_value,
+    coil_voltage, cores_text, main_part, manufacturer_copy, manufacturer_name, part_confidence,
+    part_contacts, part_data_text, part_values, printed_number, printed_part, tech_data_text, tech_value,
 };
 pub use pattern::{PatternError, expand_pattern};
 pub use plc::{

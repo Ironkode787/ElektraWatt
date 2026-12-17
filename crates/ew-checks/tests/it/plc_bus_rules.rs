@@ -420,6 +420,26 @@ fn ew_plc_014_reads_a_valve_coils_power() {
     assert_eq!(forms(&found(&fx.build(), "EW-PLC-014")), ["channel", "module"]);
 }
 
+/// A valve's voltage is its coil's, read first by the one reader EW-FL-009 reads too: a Voltage of 230 V an older sheet
+/// left in its technical data does not make its 24 W coil at 24 V a 104 mA load.
+#[test]
+fn ew_plc_014_reads_a_valve_s_coil_voltage_first() {
+    const VALVE_PART: u128 = 0x606;
+    let ratings = json!({"ratings": {"channel_ma": 500, "module_ma": 800}});
+    let mut fx = card("do", "coil", &ratings, &json!({}), &json!({}));
+    fx.part(
+        VALVE_PART,
+        "VALVE-1",
+        &json!({
+            "kind": "device",
+            "tech_data": [{"key": "voltage", "value": {"value": "230", "unit": "V"}}],
+            "sections": {"fluid": {"coil": {"voltage": "24", "power_w": "24"}}},
+        }),
+    );
+    fx.with_parts(FIELD, &[VALVE_PART]);
+    assert_eq!(forms(&found(&fx.build(), "EW-PLC-014")), ["channel", "module"]);
+}
+
 /// EW-SAF-001 (FR-PLC-042): two F-modules with F-destination 100, one outside its range; a missing address.
 #[test]
 fn ew_saf_001_f_destination() {

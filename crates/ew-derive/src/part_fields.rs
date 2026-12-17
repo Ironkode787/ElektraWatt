@@ -178,6 +178,9 @@ pub enum Has {
     /// A device, whose electrical values a feature reads: a pneumatic one only where a piece has an electrical point (a
     /// valve's coil, a sensor; doc 07 §5.14 rule 8).
     Electric,
+    /// An [`Has::Electric`] device whose supply voltage a feature reads, but not a solenoid valve: its voltage is its
+    /// coil's, asked once, as Coil voltage (doc 07 §5.14, `fluid.coil`).
+    Supply,
     /// A part with a PLC section: a module or a station.
     Plc,
     /// A part that holds cylinder data: a cylinder, a gripper, a rotary drive (doc 11 §2.6).
@@ -235,6 +238,13 @@ impl Has {
             Has::Solenoids => p.sections.fluid.as_ref().is_some_and(|f| !f.solenoids.is_empty()),
             Has::Electric => {
                 p.kind == K::Device && (pneumatic_kind(p, pieces).is_none() || pieces.has_electrical(p))
+            }
+            Has::Supply => {
+                Has::Electric.holds(p, pieces)
+                    && !matches!(
+                        pneumatic_kind(p, pieces),
+                        Some(PneuKind::Valve | PneuKind::TerminalValve)
+                    )
             }
             Has::Plc => p.sections.plc.is_some(),
             Has::Cylinder => p.sections.fluid.as_ref().is_some_and(|f| f.cylinder.is_some()),
@@ -911,7 +921,9 @@ impl Has {
     /// The sentence that says a reader does not read this part: it is not of the parts the predicate names.
     pub fn not_here(self) -> &'static str {
         match self {
-            Has::Every | Has::Kinds(_) | Has::Pneumatic(_) | Has::Electric => key!("part-not-here-kind"),
+            Has::Every | Has::Kinds(_) | Has::Pneumatic(_) | Has::Electric | Has::Supply => {
+                key!("part-not-here-kind")
+            }
             Has::Mounted => key!("part-not-here-mounted"),
             Has::Brings => key!("part-not-here-brings"),
             Has::Placed => key!("part-not-here-placed"),

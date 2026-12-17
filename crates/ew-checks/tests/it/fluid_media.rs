@@ -480,6 +480,33 @@ fn ew_fl_009_reports_a_coil_fed_at_another_voltage_or_current() {
     }
 }
 
+/// EW-FL-009 reads a valve's coil voltage through the one reader EW-PLC-014 reads too: an older copy that holds it in
+/// its technical data alone (`coil_voltage`, no `fluid.coil`) is checked as well.
+#[test]
+fn ew_fl_009_reads_an_older_copy_s_coil_voltage() {
+    const OLD_VALVE_PART: u128 = 0x654;
+    let mut fx = base();
+    fx.part(
+        OLD_VALVE_PART,
+        "VLV-OLD",
+        &json!({"tech_data": [{"key": "coil_voltage", "value": {"value": "24", "unit": "V"}}]}),
+    );
+    fx.device(V1, "Q", Some(1));
+    fx.with_parts(V1, &[OLD_VALVE_PART]);
+    fx.push(json!({"$k": "function", "id": us(V1 + 0x100), "device": us(V1), "def": us(COIL_DEF)}));
+    fx.push(json!({
+        "$k": "representation", "id": us(V1 + 0x200), "functions": [us(V1 + 0x100)], "page": us(P1),
+        "symbol": us(COIL_SYM), "pos": [0, 0],
+    }));
+    fx.func(0x7401, P1);
+    fx.conn(0x4001, P1, Ep::Cp(V1 + 0x100, 0), Ep::Cp(0x7401, 0), &Value::Null);
+    fx.def(0x5001, Ep::Cp(0x7401, 0), &json!({"voltage": "230"}));
+    assert_eq!(
+        messages(&fx, "EW-FL-009"),
+        ["-1Q1: the coil takes 24 V, but -1Q1:A1 (230 V) feed it"]
+    );
+}
+
 /// EW-FL-007 (FR-FLU-020): a fluid line with no tube has no tube specification, and a tube with its two diameters but
 /// no material says the material is missing; the tube of a part with both diameters and a material, and a line whose
 /// medium gives a default tube, report nothing.

@@ -629,10 +629,10 @@ impl Rule for CoilVoltage {
         let parts = q.parts();
         let Some((voltage, env, solenoids)) = dev.parts.iter().find_map(|u| {
             let item = &parts.get(u.part.copy)?.item;
-            let coil = item.sections.fluid.as_ref()?.coil.as_ref()?;
+            let coil = item.sections.fluid.as_ref().and_then(|f| f.coil.as_ref());
             Some((
-                coil.voltage?,
-                coil.env.clone(),
+                ew_derive::coil_voltage(item)?,
+                coil.and_then(|c| c.env.clone()),
                 valve_solenoids(item).map(<[_]>::to_vec).unwrap_or_default(),
             ))
         }) else {

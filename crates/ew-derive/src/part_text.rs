@@ -237,7 +237,8 @@ fn values_text(mut values: BTreeMap<String, TechVal>) -> String {
 }
 
 /// A part's technical values by key: its technical data, and a solenoid valve's coil voltage, which its pneumatic
-/// section holds alone (`fluid.coil`, doc 07-pneumatic-parts), as `coil_voltage` where they give none.
+/// section holds (`fluid.coil`, doc 07-pneumatic-parts), as `coil_voltage` over an older copy's technical value of
+/// that key.
 pub fn part_values(part: &Part) -> BTreeMap<String, TechVal> {
     let mut values: BTreeMap<String, TechVal> = part
         .tech_data
@@ -250,11 +251,21 @@ pub fn part_values(part: &Part) -> BTreeMap<String, TechVal> {
         .as_ref()
         .and_then(|f| f.coil.as_ref()?.voltage)
     {
-        values
-            .entry("coil_voltage".to_owned())
-            .or_insert_with(|| TechVal::Quantity(ew_schema::Quantity::new(volts, Unit::V)));
+        values.insert(
+            "coil_voltage".to_owned(),
+            TechVal::Quantity(ew_schema::Quantity::new(volts, Unit::V)),
+        );
     }
     values
+}
+
+/// A solenoid valve's coil voltage as [`part_values`] gives it: its pneumatic section's, else an older copy's technical
+/// `coil_voltage`. The one reader of a valve's voltage, for EW-FL-009 and EW-PLC-014 alike.
+pub fn coil_voltage(part: &Part) -> Option<ew_units::Dec3> {
+    match part_values(part).remove("coil_voltage")? {
+        TechVal::Quantity(q) if q.unit == Unit::V => Some(q.value),
+        _ => None,
+    }
 }
 
 /// The technical data of `device` by key: its main part's values ([`part_values`]), the device's own winning by key

@@ -687,8 +687,9 @@ address or a symbol on a channel that reaches nothing and that nobody marked spa
 AO; EW-PLC-011 reads `allowed_slots` and `limits` and has its prevent half; EW-PLC-013 reports an FE pin on PE within
 a station's device tree (the finding that supersedes EW-POT-003's, EF-22) and the L+ and M pins of `supply_groups`
 that are unconnected or of another potential type; EW-PLC-014 reads the target device's technical data `i_load` (A),
-else `power` (W) at `voltage` (V, 24 V when absent), a valve's power and voltage, where its technical data give none,
-being its coil's (`fluid.coil`), against `ratings`; EW-SAF-001 judges uniqueness project-wide;
+else `power` (W) at `voltage` (V, 24 V when absent), a valve's power, where its technical data give none, being its
+coil's and its voltage its coil's first (`fluid.coil`, else an older copy's `coil_voltage`: one reader with EW-FL-009,
+`ew_derive::coil_voltage`), against `ratings`; EW-SAF-001 judges uniqueness project-wide;
 EW-SAF-003 reads `SafetyChannel.test_pulse` and the signal of that pin; EW-BUS-002 takes the part's `address_range`,
 else PROFIBUS 0–125; EW-BUS-003 judges the subnet against the master port's address and mask; EW-BUS-006 holds
 PROFIBUS limits (32 stations, 1200 … 100 m by rate, no stubs above 1.5 Mbit/s) as unverified data, for a segment

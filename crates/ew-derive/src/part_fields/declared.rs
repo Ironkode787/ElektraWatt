@@ -1711,7 +1711,7 @@ pub static PART_FIELDS: &[PartField] = &[
         "tech_data.voltage",
         key!("part-field-tech-voltage"),
         G::Technical,
-        Has::Electric,
+        Has::Supply,
         Field,
         LOAD,
     )

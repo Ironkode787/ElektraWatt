@@ -88,7 +88,8 @@ they are entered, and the three things the sheet does for a pneumatic part alone
 8. **What a kind leaves out** besides: **In the cabinet**, and its picture beside the sheet, is not shown for a
    Cylinder, a Gripper or drive, a Sensor, a Flow or check valve and a Fitting, which sit on the machine or in its
    lines where no layout places them; Technical data's electrical values (Rated current, Load current, Power,
-   Voltage) only where a piece has an electrical pin (a valve's coil, a sensor); **Connection points** only where a
+   Voltage) only where a piece has an electrical pin (a valve's coil, a sensor), and Voltage not for a Valve or a
+   Valve for a terminal, whose voltage is asked once, as Coil voltage; **Connection points** only where a
    pin is not a port (§5.14.2); **On the schematic** not for a Fitting and a Tube, which are never drawn; **Network
    ports** and **PLC** are offered only on a Valve terminal (as its Kind asks), a Sensor and an Other pneumatic
    device. **Cylinder** is shown on the kinds of the table only and offered on demand on no other part.
@@ -162,8 +163,9 @@ Replace in this project…, lists every device that changes before Apply.
 [11](11-concepts-rules.md) §2.6's. A valve of one's own has `fluid.solenoids`, written by Save from its function (rule 4),
 as a starter valve has. A valve's coil voltage is held once, in `fluid.coil` (the starter valves no longer repeat it
 among their technical data); the valve's technical text at its symbol, the lists, its Properties and its part's card
-show it as its coil voltage (`coil_voltage`, 24 V) where its technical data give none, and EW-PLC-014 reads a valve's
-coil power and voltage there too ([10](10-plc-behaviour.md)). The kind, the fields a kind shows, the greyed Mode of
+show it as its coil voltage (`coil_voltage`, 24 V) over an older copy's technical value, and one reader
+(`ew_derive::coil_voltage`) gives it to EW-FL-009 and EW-PLC-014 alike, which reads a valve's coil power there too
+([10](10-plc-behaviour.md)). The kind, the fields a kind shows, the greyed Mode of
 operation and the marks of a type's reading are derived; the cards are the starts' declaration, their categories the
 kinds' (rule 2). An older project and its parts open unchanged, with no step on open, and show their kind's fields.
 The commands are new, not the format: `fluid.part_new` and the parameter `group` of `parts.new`. The import's table

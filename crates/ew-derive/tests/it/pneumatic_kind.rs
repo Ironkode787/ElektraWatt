@@ -145,6 +145,27 @@ fn a_kind_shows_its_fields_and_every_field_that_holds_a_value() {
     assert!(paths(&held, &read).contains(&"sections.fluid.coil.voltage"));
 }
 
+/// A solenoid valve's voltage is asked once, as Coil voltage: its Technical data show no Voltage beside it (but its
+/// Power), unless the part holds one (rule 7); a device of no pneumatic kind keeps Voltage.
+#[test]
+fn a_valve_asks_its_voltage_once() {
+    let paths =
+        |p: &Part, read: &Pieces| -> Vec<&str> { fields_of(p, read).iter().map(|f| f.path).collect() };
+    let pieces: &[(FnDef, &[&str])] = &[(valve(), PORTS), (coil(false), &["A1", "A2"])];
+    let (valve, read) = part(pieces, json!({}));
+    let shown = paths(&valve, &read);
+    assert!(shown.contains(&"sections.fluid.coil.voltage"), "{shown:?}");
+    assert!(shown.contains(&"tech_data.power"), "{shown:?}");
+    assert!(!shown.contains(&"tech_data.voltage"), "{shown:?}");
+    let (held, read) = part(
+        pieces,
+        json!({"tech_data": [{"key": "voltage", "value": {"value": "24", "unit": "V"}}]}),
+    );
+    assert!(paths(&held, &read).contains(&"tech_data.voltage"));
+    let (plain, read) = part(&[], json!({}));
+    assert!(paths(&plain, &read).contains(&"tech_data.voltage"));
+}
+
 /// §5.14.2 and proof 3: a cylinder's ports A and B are no clamps, so the clamp check lacks nothing of it; a stand-alone
 /// valve's ports 1 to 5 are none either, so it lacks clamp data while its coil pins A1 and A2 have none and nothing
 /// once they have it.

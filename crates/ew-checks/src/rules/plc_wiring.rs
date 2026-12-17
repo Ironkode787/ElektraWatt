@@ -709,9 +709,10 @@ pub const OUTPUT_LOAD: RuleMeta = RuleMeta {
     release: Release::V1_0,
 };
 
-/// The load current of a device in milliamperes from its parts' technical data: `i_load` in A, else `power` in W at
-/// `voltage` in V (24 V when the part states none); a solenoid valve's coil power and voltage (`fluid.coil`, doc 11
-/// §2.6) where its technical data give none. `None` without either.
+/// The load current of a device in milliamperes from its parts' technical data: `i_load` in A, else `power` in W (a
+/// solenoid valve's coil power, `fluid.coil`, doc 11 §2.6, where its technical data give none) at a solenoid valve's
+/// coil voltage ([`ew_derive::coil_voltage`], the one reader of it), else `voltage` in V, else 24 V. `None` without
+/// either.
 fn load_ma(q: &Q, device: Id<Device>) -> Option<u64> {
     let dev = q.devices().get(device)?;
     let parts = q.parts();
@@ -736,9 +737,11 @@ fn load_ma(q: &Q, device: Id<Device>) -> Option<u64> {
         return u64::try_from(ma).ok();
     }
     let mw = quantity("power", Unit::W).or_else(|| coil(|c| c.power_w))?;
-    let mv = quantity("voltage", Unit::V)
-        .or_else(|| coil(|c| c.voltage))
-        .unwrap_or(24_000);
+    let coil_mv = dev
+        .parts
+        .iter()
+        .find_map(|u| ew_derive::coil_voltage(&parts.get(u.part.copy)?.item).map(|d| d.0));
+    let mv = coil_mv.or_else(|| quantity("voltage", Unit::V)).unwrap_or(24_000);
     (mv > 0)
         .then(|| u64::try_from(mw.saturating_mul(1000) / mv).ok())
         .flatten()
