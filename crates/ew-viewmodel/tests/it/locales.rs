@@ -1069,9 +1069,12 @@ fn the_reworded_texts_in_both_languages() {
 
 /// A member's or a value's word (`field-word-`, `choice-`, a field's own `field-`) names one thing wherever the window
 /// shows it, so the words that read alike in English read alike in Dutch: a field that means another thing has its
-/// own English words.
+/// own English words, but for the English words of [`TWO_MEANINGS`].
 #[test]
 fn the_member_words_that_read_alike_in_english_read_alike_in_dutch() {
+    /// English words with two meanings that Dutch words apart, each with the Dutch words it may take: "Output" is a
+    /// PLC's output ("Uitgang") and what the program puts out, the Output tab ("Uitvoer").
+    const TWO_MEANINGS: [(&str, [&str; 2]); 1] = [("Output", ["Uitgang", "Uitvoer"])];
     fn words(locale: &str) -> std::collections::BTreeMap<String, String> {
         shipped_file(locale)
             .lines()
@@ -1091,6 +1094,11 @@ fn the_member_words_that_read_alike_in_english_read_alike_in_dutch() {
             dutch.entry(english.as_str()).or_default().insert(d.as_str());
         }
     }
-    let two: Vec<_> = dutch.into_iter().filter(|(_, d)| d.len() > 1).collect();
+    let two: Vec<_> = (dutch.into_iter())
+        .filter(|(e, d)| {
+            let may = TWO_MEANINGS.iter().find(|(w, _)| w == e).map_or(&[][..], |(_, m)| &m[..]);
+            d.len() > 1 && !d.iter().all(|w| may.contains(w))
+        })
+        .collect();
     assert_eq!(two, Vec::new());
 }
