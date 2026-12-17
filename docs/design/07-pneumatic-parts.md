@@ -272,3 +272,21 @@ The test of it works on a copy of the sample: the valve on the terminal -201K1 i
 terminal made from its card with another valve function (5/2 with two solenoids); the valve keeps its ID, its
 position, the place of its symbol on 201 and the connections of the tubes at its ports 2 and 4. Where one of these
 does not hold, the replacement is mended so that it holds, in N-FL-1, the one rule a valve's functions follow.
+
+#### 5.14.5 A sensor without its electrical piece
+
+A Sensor part whose only piece is its mark (one an EDZ brought, [14](14-eplan-dxf-step.md) §5.2.1 rule 8, or one whose
+electrical piece a person removed) is plugged only ([11](11-actuators-sensors.md) §3.4 rule 2): it is mounted on a
+cylinder and listed, and no wire is drawn to it. The pins it holds that no piece takes (an imported sensor's wires BK,
+BN and BU) stand alone under Connection points, as any such pin does.
+
+1. On the schematic shows, under the mark, the row **Its electrical piece: choose…** / **Zijn elektrische deel:
+   kiezen…**, which opens What it is on the functions with electrical pins. Its Pins cell names the pins that wait:
+   "its wires BK, BN, BU wait for it" / "zijn draden BK, BN, BU wachten erop", else nothing.
+2. The piece chosen there takes the pins that wait, each on the point of its function definition that has its name
+   where every one has such a point (a three-wire sensor's BN, BK and BU, whatever their order), else in their order;
+   its pin cells show them, a person may rename them as any, and a pin keeps the description its file gave it.
+3. Until then Ready for's Schematic is a lack: "Plugged only: its wires are drawn once it says its electrical piece."
+   / "Alleen ingestoken: zijn draden worden getekend zodra het zijn elektrische deel noemt."; Clamp check and Ferrule
+   choice say that no pin of it that takes a wire is named (§5.14.2 rule 1).
+4. The piece chosen stays when the part's file is imported again ([14](14-eplan-dxf-step.md) §5.2.1 rule 12).

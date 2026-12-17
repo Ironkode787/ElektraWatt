@@ -346,7 +346,7 @@ Each EW-IMP rule has a catalogue kind (completeness, conflict or hygiene), mode 
 | EW-IMP-205 | Unit converted | A length unit other than mm converted | info | 1.0 | FR-IMP-028 | — |
 | EW-IMP-208 | Pieces read from the macro | A part without function templates had its pieces and ports read from its schematic macro ([14](14-eplan-dxf-step.md) §5.2.1) | info | 1.0 | FR-IMP-025 | — |
 | EW-IMP-209 | Macro not read | A part's schematic macro is not in the file or cannot be read: the part comes in without pieces | warning | 1.0 | FR-IMP-025 | — |
-| EW-IMP-210 | Sensor drawn as its row's | A sensor part is drawn as the three-wire function its row names, which its file does not confirm (PNP or NPN, normally open or closed) | info | 1.0 | FR-IMP-028 | — |
+| EW-IMP-210 | Sensor comes in as its mark | A sensor part comes in as its cylinder sensor mark, plugged only, its wires held as pins no piece takes: its file does not say which electrical piece they are (PNP or NPN, normally open or closed); a person chooses it in Parts ([07](07-pneumatic-parts.md) §5.14.5) | info | 1.0 | FR-IMP-028 | — |
 | EW-IMP-256 | CP snapped | A connection point snapped to the grid by the symbol wizard | warning | 1.0 | FR-IMP-034 | — |
 | EW-IMP-301 | Derived column edited | A derived column edited in a round-trip table | warning | MVP | FR-PLC-038, FR-EXT-028 | — |
 | EW-IMP-302 | Row changed in EW since export | Kept, listed | info | MVP | FR-PLC-038, FR-EXT-028 | — |
