@@ -161,14 +161,18 @@ The fluid side of the project, on the rail as **Fluid**: **Valve terminals**, ea
 and their valves, then **Fluid devices** (cylinders, grippers and the other devices a tube ends at), each device
 with its tubes (`→` and the port at the tube's other end), then **Media**, each with the number of tubes its zones
 hold. Selecting a tube selects it on the page; in table mode the panel lists the tubes with the tube table's columns.
-Beside the filter stand **Fluid settings…** (the default tube and tube tags) and **New medium…**.
+Beside the filter stand **Fluid settings…** (the default tube, numbering, cut allowance and estimated lengths) and
+**New medium…**.
 
 ### Tube table
 
 The tube list as a table, in the bottom dock of the [Fluid workspace](../../how-to/fluid-workspace.md): one row per
 tube with its ends and their port roles, medium, line kind, size, material, colour, tube part, length and where the
-length comes from, fittings, a change of location and its page. Type a tube part into **Tube part** (a part of the
-project) and a length in millimetres into **Length**; an empty cell goes back to the computed value.
+length comes from, fittings, a change of location and its page. Type a tube part into **Tube part** and a length in
+millimetres into **Length**; an empty cell goes back to the computed value. A length from Fluid settings…' Estimated
+lengths reads "≈ 3 m" in grey. **Fitting A** and **Fitting B** list the fittings that fit their end, then None.
+**Propose fittings…** in the tool line puts a fitting on every open end of the marked tubes (of all, with none marked),
+after a preview.
 
 ### Medium table
 

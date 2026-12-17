@@ -19,3 +19,15 @@ change here.
 - behaviour-change: Parts shows a Cylinder group (piston diameter, piston rod diameter, stroke, mode of operation) for a pneumatic part drawn as a cylinder, a rotary drive or a gripper, and offers it on any other pneumatic part.
 - behaviour-change: The starter cylinders, valves, valve terminals and air-preparation parts carry their sizes, port threads, push-in sizes and nominal flows; a valve terminal's tubes are checked against its 6 mm push-in ports.
 - behaviour-change: New starter parts: the tube PU 4 × 2.5 mm and push-in fittings M5 for 4 mm, G1/8 for 4 and 8 mm, G1/4 for 6 and 10 mm and an elbow G1/8 for 6 mm.
+- format-variant: project LineTagScheme none (tubes without tags, chosen in Fluid settings…)
+- format-variant: part MarkTarget tube (a marker made for tubes)
+- format-variant: project settings.fluid: the cut allowance per end (`cut_allowance`) and the estimated tube lengths between two locations (`estimates`: `a`, `b`, `length`), each optional; an older project opens unchanged.
+- format-variant: part sections.fluid: a tube part's `order_increment` and a fitting part's `form` (`straight`, `elbow`), each optional; an older part reads as before.
+- behaviour-change: The Tube tool's card picks the tube a new tube takes: Default, the project's tube parts, then the libraries' by size, and New tube part…; in a project without a default tube its list opens by itself, and a pick can make that tube the project's default.
+- behaviour-change: A new project numbers its tubes per page (201.1, 201.2 …); Fluid settings… chooses Per page or None and numbers the tubes drawn already in the same step.
+- behaviour-change: Fluid settings… sets the default tube by its part, a cut allowance per end and estimated tube lengths between two locations; the Tube table and a tube's Properties show an estimate with the word "estimate", and EW-FL-016 reports a tube without a length.
+- behaviour-change: The cut list cuts each tube longer by the allowance at both ends and adds an order length per tube part, rounded up to the part's Order increment.
+- behaviour-change: Tube labels take the first marker of the workshop stock made for tubes; the starter tube marker EW-GEN-MRK-5 joins a new project's stock and Project ▸ Add the generic stock.
+- behaviour-change: Propose fittings… (Tube table, Fluid tab) puts a fitting on every open tube end from its port's thread and its tube's size, each group's fitting changeable, in one undo step; the Tube table shows Fitting A and Fitting B, and EW-FL-006 compares a fitting with its port and its tube.
+- api-add: `tool.fluid_line` takes `tube` and `make_default`; `fluid.propose_fittings {group?, part?, apply?}`; `fluid.settings` takes `tube`, `cut_allowance` and `estimates`; the commands `project.settings.set` and `connect` take `copies`; `fields.set` writes a tube's `fitting_a` and `fitting_b`.
+- api-break: `fluid.settings` no longer takes `od`, `id` and `material` (the default tube is a tube part: `tube`), and `fluid.tube_kind` is gone (the Tube tool's card chooses the line kind: `tool.fluid_line {line_kind}`).

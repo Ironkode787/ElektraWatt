@@ -102,10 +102,9 @@ on the fluid page: it belongs to the valve and stands on an electrical page, whe
 
     ![The fluid page: the circuit to the cylinder, and the valve terminal with two valves, its supply and a cylinder](images/pneumatic-circuit.png)
 
-23. Choose **Fluid settings** on the Fluid tab (**Fluid ▸ Fluid settings…**). Type the default tube's outer diameter
-    `6`, inner diameter `4`, choose the material **PU**, and confirm.
-    The toast says "The default tube is 6 × 4 mm PU (polyurethane) now: every tube without one of its own takes it,
-    the tubes drawn already too."
+23. Choose **Fluid settings** on the Fluid tab (**Fluid ▸ Fluid settings…**). Choose the **Default tube**
+    **6/4 mm PU · EW-GEN-TUB-6** and confirm.
+    The toast says "The default tube is 6/4 mm PU now: every tube without one of its own takes it."
 24. Choose **Tube table** on the Fluid tab (**Fluid ▸ Tube table**).
     The tube list opens under the page, one row per tube with its two ends, its medium (Compressed air), its line kind
     and its size, 6×4 PU. The length stays empty until you type it.

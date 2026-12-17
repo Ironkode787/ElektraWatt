@@ -309,11 +309,18 @@ Shows the media of the project and the tube each medium takes. See [Medium table
 
 ### Tube table
 
-Shows the tubes of the project with their medium, size and length. See [Tube table](panels.md#tube-table).
+Shows the tubes of the project with their medium, size, length and fittings. See [Tube table](panels.md#tube-table).
+
+### Propose fittings…
+
+Puts a fitting on every open tube end of the marked tubes in the tube table, or of every tube: the fitting that fits
+the port's thread and the tube, after a preview where each group's fitting can be changed. See
+[Tubes and the tube list](../../how-to/fluid-workspace.md#tubes-and-the-tube-list).
 
 ### Fluid settings…
 
-Sets the fluid defaults of the project: the default tube of every line and how the tubes are numbered.
+Sets the fluid defaults of the project: the default tube of every line, how the tubes are numbered, the cut allowance
+per end and the estimated lengths between locations.
 
 ### Fluid workspace
 

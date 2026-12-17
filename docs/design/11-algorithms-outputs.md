@@ -458,9 +458,23 @@ says what it changes:
    [§5.7](11-air-force.md#57-air-consumption-and-force)'s.
 
 The toast after Apply says what changed: the default tube ("The default tube is 6/4 mm PU now: every tube without one
-of its own takes it."), the tubes numbered ("11 tubes numbered: 201.1 … 201.11"), the estimates ("3 estimates: 9
-tubes take one"), the two shares ("Leakage allowance 15 %: every supply's total counts it." / "Load share warned
-above 60 %: 2 cylinders are above it.").
+of its own takes it."), the tubes numbered ("11 tubes numbered: 201.1 … 201.11."), the estimates ("3 estimates: 9
+tubes take one."), the two shares ("Leakage allowance 15 %: every supply's total counts it." / "Load share warned
+above 60 %: 2 cylinders are above it."); like every toast, each ends with a full stop, Propose fittings…' too ("22
+fittings set.").
+
+**As built** (where the rules left a choice). A pick with Make this the project's default embeds a library part in
+the same undo step (`project.settings.set` takes `copies`, as `connect` does for a tube's part), and the tool draws
+with Default from then on. Fluid settings…' Default tube list is a form's closed list, without group headings. Writing
+the estimates from the form keeps each row's locations and length, not a row's unknown members. Propose fittings…
+stands in the Tube table's tool line and on the Fluid tab's Lists group (every fluid command has its button there),
+its icon a ring on a line (Tabler `git-commit`). Its preview gives each group a None entry beside the parts that fit,
+and after the ports with no thread it lists "2 ports are on a device without a part: …" ("2 poorten zitten op een
+apparaat zonder artikel: …") and "2 ends are on a tube without a size: …" ("2 uiteinden zitten aan een slang zonder
+maat: …"). A fitting is set in the Tube table's **Fitting A** and **Fitting B** cells, each a list of the parts that
+fit that end, and not in a tube's Properties; a library part chosen there is embedded in the same step (`fields.set`
+takes `copies`), as the Tube part row does. A tube's Tube length chip reads "estimate", its tooltip "computed · +CAB →
++FLD, Fluid settings…".
 
 The device's fluid actions stand on its symbol's menu as on
 its rows, so a valve terminal's box offers Add valve and Generate overview…. **Add valve at position n** is the window

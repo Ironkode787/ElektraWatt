@@ -123,7 +123,7 @@
 {"action":"cursor.set","params":{"pin":"-2M2:B"}}
 {"action":"canvas.activate"}
 {"action":"tool.select"}
-{"action":"fluid.settings","params":{"od":"6","id":"4","material":"pu"}}
+{"action":"fluid.settings","params":{"tube":"EW-GEN-TUB-6"}}
 {"action":"ui.describe"}
 {"action":"fluid.tubes"}
 {"action":"ui.describe"}

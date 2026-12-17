@@ -42,8 +42,10 @@ The Fluid workspace shows the pneumatics beside the page:
    device browser, so what you place has its part. A bare ISO 1219 symbol without a part is **Draw ▸ Place ▸ Symbol…**.
 3. A symbol placed with a port facing a free port is joined to it with a tube; hold `Alt` as you click to place it
    without one. `R` before the click turns it.
-4. Choose **Tube** on the Fluid tab and click from port to port. The bar under the page says the line kind and the
-   project's tube, such as "Working line · tube 6/4 mm"; its **Line kind** button changes the kind for the next tubes.
+4. Choose **Tube** on the Fluid tab and click from port to port. The card at the page's top left shows the **Line
+   kind** and the **Tube** the next tubes take: **Default** (the project's default tube), a tube part of the project or
+   of a library, or **New tube part…**. In a project without a default tube the list opens by itself: pick a tube and
+   keep **Make this the project's default** ticked. A choice made while you draw holds from the next tube.
    **Draw ▸ Wire** draws working lines.
 5. Right-click a tube to change its line kind (**Line kind: Working**, **Line kind: Pilot** and the others) or its
    medium. A flexible tube is drawn as an arc.
@@ -125,11 +127,18 @@ station on PROFIBUS DP", "Valve terminal · multipin, wired"):
 
 ## Tubes and the tube list
 
-1. Choose **Fluid settings** on the Fluid tab for the default tube of every line: its outer and inner diameter in mm
-   and its material. A toast says what the default tube is now; it reaches the tubes drawn already.
-2. Choose **Tube table** on the Fluid tab: one row per tube with its two ends, medium, line kind, size and material.
+1. Choose **Fluid settings** on the Fluid tab. **Default tube** is the tube part every tube without one of its own
+   takes, with its size and material; **Numbering** **Per page** gives every tube its page and a counter, such as 201.3;
+   **Cut allowance per end** is added to both ends of every tube in the cut list; **Estimated lengths** gives a tube
+   between two locations a length until one is typed on it.
+2. Choose **Tube table** on the Fluid tab: one row per tube with its two ends, medium, line kind, size, material, length
+   and the fitting at each end. A length from **Estimated lengths** reads "≈ 3 m" in grey.
 3. Type a length into **Length** (in mm, or with its unit: `2 m`, `35 cm`) or a tube part into **Tube part**;
-   **Source** then says the value is manual. An empty cell goes back to the computed value.
-4. To print the tube list, choose **Output ▸ Report block…** and the report **Tube list**.
+   **Source** then says the value is manual. An empty cell goes back to the computed value. **Fitting A** and
+   **Fitting B** list the fittings that fit the port's thread and the tube, then **None**.
+4. **Propose fittings…** in the table's tool line puts a fitting on every open end of the marked tubes, or of every
+   tube when none is marked. Its preview says how many ends get which fitting; change a group's fitting there, and
+   **Apply** sets them all in one step.
+5. To print the tube list, choose **Output ▸ Report block…** and the report **Tube list**.
 
 The panels are described in the [panel reference](../reference/window/panels.md): Fluid, Tube table and Medium table.
