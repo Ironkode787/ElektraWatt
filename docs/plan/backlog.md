@@ -123,9 +123,8 @@ Rows that a work package of [m5.md](m5.md) takes. The lane checks each row first
 answers is deleted with a line in its report.
 
 - FT-1760 `ew-commands` (WP-S1.35): N-FL-4 makes a `drives` link from a valve's working port's own net only, so a cylinder behind a throttle gets none by itself (the checks follow the path through it since M3's review).
-- FT-1732 `content, ew-reports` (WP-S1.36): The tube cut list has no cut allowance per end and no order increment per tube part (one increment holds for the whole project), and the tube labels take a marker made for wires: a marker part cannot say that it marks tubes.
-- FT-1783 `ew-viewmodel, ew-ui` (WP-S1.36): A tube's size is chosen in the Tube tool's bar, beside its line kind; it takes the project's default now.
-- FT-1801 `ew-viewmodel` (WP-S1.36): A tube drawn in a project without a default tube stops for the project's fluid settings; offer the size where the tube is drawn.
+- FT-2603 `ew-derive` (after WP-S1.36): A tube that ends at an interruption point has no estimated length: the estimate takes the locations of the tube's two ends on its own page and does not follow the line to the page it continues on. Until then such a tube wants a typed length (EW-FL-016 names it).
+- FT-2604 `ew-commands`: N-FL-5 counts only the assigned tube numbers of a page as taken, so it can hand out the number of a tube whose tag is frozen. Older than the tube workshop; it shows once numbers are frozen at a release and tubes are added after.
 - FT-1769 `ew-api, ew-viewmodel` (WP-S2.21): A valve terminal part that comes in several sizes is not asked for its size when it is placed: the number of positions is the part's (designed: doc 11 §3.2, The count of positions).
 - FT-1773 `ew-ui` (WP-S2.21): A wiring test of the multipin valve terminal's plug in the window: a PLC output wired to a plug pin by clicks drives the solenoid at session level only; no window test does it by clicks.
 - FT-1793 `ew-api, ew-commands` (WP-S2.21): A valve stays undrawn when a valve terminal's positions are filled through `ew apply` without the symbols (`copies`), and nothing says so (designed: the command's notice, doc 11 §3.2). Draw its valves in the valve terminal draws them.
