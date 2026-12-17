@@ -313,6 +313,8 @@ fn the_sample_prints_the_addresses_of_its_bound_devices() {
         }
     }
     printed.sort();
+    // A wired sensor prints its address twice: at its cylinder on 201 and with its contact on 104.
+    printed.dedup();
     folios.sort_unstable();
     folios.dedup();
     assert_eq!(folios, [104, 201]);

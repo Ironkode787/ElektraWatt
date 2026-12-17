@@ -227,7 +227,7 @@ fn a_parts_list_links_each_device_to_its_main_representation() {
     unlinked.dedup();
     assert_eq!(
         unlinked,
-        ["-101W1", "-103W1", "-104W1", "-105W1", "-UC1", "-UC1-U1"]
+        ["-101W1", "-103W1", "-104W1", "-105W1", "-201K1-K1", "-UC1", "-UC1-U1"]
     );
     let f1 = rows
         .iter()
@@ -288,7 +288,7 @@ fn the_toc_and_the_device_tag_overview_link_their_pages_and_devices() {
         .collect();
     assert_eq!(
         unlinked,
-        ["-101W1", "-103W1", "-104W1", "-105W1", "+CAB-UC1", "+CAB-UC1-U1"]
+        ["-101W1", "-103W1", "-104W1", "-105W1", "+CAB-201K1-K1", "+CAB-UC1", "+CAB-UC1-U1"]
     );
     for r in devices.iter().filter(|r| !r.links.is_empty()) {
         let links = links_of(r, 0);
@@ -303,7 +303,11 @@ fn the_toc_and_the_device_tag_overview_link_their_pages_and_devices() {
     }
 
     let plc = block_rows(&q, "908");
-    let bound = plc.iter().filter(|r| !r.cells[11].is_empty()).count();
+    // A sensor plugged into the valve terminal's input module -201K1-K1 has no connection point to link.
+    let bound = plc
+        .iter()
+        .filter(|r| !r.cells[11].is_empty() && !r.cells.iter().any(|c| c == "-201K1-K1"))
+        .count();
     let cp = plc
         .iter()
         .flat_map(|r| &r.links)
@@ -318,7 +322,7 @@ fn the_toc_and_the_device_tag_overview_link_their_pages_and_devices() {
     assert_eq!(plc.iter().flat_map(|r| &r.links).count(), cp);
 }
 
-/// The and the fixture blocks (918 `device_list`, 916 `terminal_overview`, 917 `open_items`) draw the
+/// The and the fixture blocks (921 `device_list`, 922 `terminal_overview`, 920 `open_items`) draw the
 /// links: a device's tag and main-representation cell link the cell the latter prints; a strip links its main
 /// representation; an open item links its page, else its first device's main representation, else nothing. Two open
 /// items are made for it: the valve terminal's DP address left TBD (neither a page nor a device: no link) and the
@@ -329,9 +333,9 @@ fn the_fixture_blocks_draw_their_links() {
     let b = block(&s.query(), 910);
     let (form, section) = (json!(b.form), json!(b.section));
     for (kind, folio, title) in [
-        ("device_list", 918, "Device List {n}"),
-        ("terminal_overview", 916, "Terminal Overview {n}"),
-        ("open_items", 917, "Open Items {n}"),
+        ("device_list", 921, "Device List {n}"),
+        ("terminal_overview", 922, "Terminal Overview {n}"),
+        ("open_items", 920, "Open Items {n}"),
     ] {
         run(
             &mut s,
@@ -362,7 +366,7 @@ fn the_fixture_blocks_draw_their_links() {
     );
     let q = s.query();
 
-    for r in block_rows(&q, "918") {
+    for r in block_rows(&q, "921") {
         let main_rep = r.cells[5].clone();
         if main_rep.is_empty() {
             assert_eq!(r.links, [], "{}", r.cells[0]);
@@ -376,7 +380,7 @@ fn the_fixture_blocks_draw_their_links() {
         assert_eq!(targets(&s, &links), [want.clone(), want], "{}", r.cells[0]);
     }
 
-    let strips: Vec<(String, Vec<Target>)> = block_rows(&q, "916")
+    let strips: Vec<(String, Vec<Target>)> = block_rows(&q, "922")
         .iter()
         .map(|r| (r.cells[0].clone(), targets(&s, &links_of(r, 0))))
         .collect();
@@ -390,7 +394,7 @@ fn the_fixture_blocks_draw_their_links() {
         ]
     );
 
-    let items: Vec<(String, Vec<Target>)> = block_rows(&q, "917")
+    let items: Vec<(String, Vec<Target>)> = block_rows(&q, "920")
         .iter()
         .map(|r| {
             assert!(r.links.iter().all(|l| l.column == 1 && l.span.is_none()));

@@ -6,10 +6,11 @@
 //!
 //! FR-PLC-052's acceptance: "The overview box of a module shows its channels; its bound rows print the cells of what
 //! they drive; drawing on it changes no potential." The sample has no such box, so the tests add a `plc_overview`
-//! block on folio 201 selecting the valve terminal -201K1 (eight outputs, four of them driving the valves on 201).
+//! block on folio 201 selecting the valve terminal -201K1 (eight outputs, four of them driving the valves on 201, and
+//! the eight inputs of its input module).
 //!
 //! Tests:
-//! - `the_box_of_201k1_on_201_lists_its_eight_channels_with_the_cells_of_its_valves`
+//! - `the_box_of_201k1_on_201_lists_its_channels_with_the_cells_of_its_valves`
 //! - `a_module_selection_lists_that_module_only_and_a_station_selection_its_cards`
 //! - `the_box_changes_no_potential`
 
@@ -48,8 +49,8 @@ fn printed_rect(x0: i64, y0: i64, x1: i64, y1: i64) -> Bounds {
     Bounds(Rect::from_points(p(x0, y0), p(x1, y1)))
 }
 
-/// A `plc_overview` block embedded on folio 201 (printed 100.00–230.00 × 16.31–93.00 mm: a title band, a header row
-/// and eight rows of 6.52 mm), selecting the devices `include`; built from the sample's embedded legend block.
+/// A `plc_overview` block embedded on folio 201 (printed 100.00–230.00 × 16.31–145.16 mm: a title band, a header row
+/// and sixteen rows of 6.52 mm), selecting the devices `include`; built from the sample's embedded legend block.
 fn overview_box(include: &[&str]) -> ReportBlock {
     let s = common::sample_with_legend_box();
     let (_, records, _) = common::sample_records_with_legend_box();
@@ -78,7 +79,7 @@ fn overview_box(include: &[&str]) -> ReportBlock {
         .id;
     let embed = b.embedded.as_mut().expect("embedded");
     embed.page = Id::from_uuid(page);
-    embed.rect = printed_rect(10_000, 1_631, 23_000, 9_300);
+    embed.rect = printed_rect(10_000, 1_631, 23_000, 14_516);
     b
 }
 
@@ -96,11 +97,11 @@ fn rows(q: &Q, id: Id<ReportBlock>) -> Vec<Vec<String>> {
         .collect()
 }
 
-/// The box of -201K1 on 201 draws "PLC OVERVIEW", the six headers and the eight channels Q0.0 … Q0.7 with their
-/// numbers, symbols, function texts and states; the bound rows print the frame cells of their valves on folio 201; the
-/// cells link to the bound CPs; nothing overflows.
+/// The box of -201K1 on 201 draws "PLC OVERVIEW", the six headers and the channels Q0.0 … Q0.7 and I0.0 … I0.7 with
+/// their numbers, symbols, function texts and states; the bound rows print the frame cells of their valves and sensors
+/// on folio 201; the outputs' cells link to the bound CPs; nothing overflows.
 #[test]
-fn the_box_of_201k1_on_201_lists_its_eight_channels_with_the_cells_of_its_valves() {
+fn the_box_of_201k1_on_201_lists_its_channels_with_the_cells_of_its_valves() {
     let block = overview_box(&["-201K1"]);
     let id = block.id;
     let s = session_with(block);
@@ -117,7 +118,7 @@ fn the_box_of_201k1_on_201_lists_its_eight_channels_with_the_cells_of_its_valves
         })
         .collect();
     let rows = rows(&q, id);
-    assert_eq!(rows.len(), 8);
+    assert_eq!(rows.len(), 16);
     // the printed columns of each row: channel, address, symbol, function, state, page
     let printed: Vec<[&str; 6]> = rows
         .iter()
@@ -137,17 +138,17 @@ fn the_box_of_201k1_on_201_lists_its_eight_channels_with_the_cells_of_its_valves
         box_texts.extend(r.iter().filter(|t| !t.is_empty()));
     }
     assert_eq!(texts, box_texts, "the box is the page's only table");
-    // the bound rows link their page cell to the valve's CP (doc 10 §5)
+    // the bound outputs link their page cell to the valve's CP (doc 10 §5); a plugged sensor has no CP to link
     let set = q.get::<BlockRows>(id);
     let linked = set.rows.iter().filter(|r| !r.links.is_empty()).count();
-    let bound = EXPECTED_ROWS.iter().filter(|r| !r[5].is_empty()).count();
+    let bound = EXPECTED_ROWS[..8].iter().filter(|r| !r[5].is_empty()).count();
     assert_eq!(linked, bound);
 }
 
-/// The printed cells of -201K1's eight rows: channel, address, symbol, function text, state, page. The sample's
-/// script puts the valves on the even outputs and names the two spare valves "Spare"; the odd outputs are
-/// deactivated.
-const EXPECTED_ROWS: [[&str; 6]; 8] = [
+/// The printed cells of -201K1's rows: channel, address, symbol, function text, state, page. The sample's script puts
+/// the valves on the even outputs and names the two spare valves "Spare"; the odd outputs are deactivated. Its input
+/// module -201K1-K1 follows with -201M2's two sensors plugged into its first two inputs, the other six spare.
+const EXPECTED_ROWS: [[&str; 6]; 16] = [
     ["0", "Q0.0", "", "", "used", "201-E4"],
     ["1", "Q0.1", "", "", "deactivated", ""],
     ["2", "Q0.2", "", "", "used", "201-E6"],
@@ -156,6 +157,14 @@ const EXPECTED_ROWS: [[&str; 6]; 8] = [
     ["5", "Q0.5", "", "", "deactivated", ""],
     ["6", "Q0.6", "", "Spare", "used", "201-E9"],
     ["7", "Q0.7", "", "", "deactivated", ""],
+    ["0", "I0.0", "", "-201M2 retracted", "used", "201-B6"],
+    ["1", "I0.1", "", "-201M2 extended", "used", "201-B6"],
+    ["2", "I0.2", "", "", "spare", ""],
+    ["3", "I0.3", "", "", "spare", ""],
+    ["4", "I0.4", "", "", "spare", ""],
+    ["5", "I0.5", "", "", "spare", ""],
+    ["6", "I0.6", "", "", "spare", ""],
+    ["7", "I0.7", "", "", "spare", ""],
 ];
 
 /// A selection naming a module lists that module's rows only; one naming the CPU's station lists the rows of
@@ -185,6 +194,7 @@ fn a_module_selection_lists_that_module_only_and_a_station_selection_its_cards()
     let modules: Vec<String> = rows(&q, both.id).into_iter().map(|r| r[0].clone()).collect();
     let mut expected = vec!["-104A1-A1".to_owned(); 8];
     expected.extend(vec!["-201K1".to_owned(); 8]);
+    expected.extend(vec!["-201K1-K1".to_owned(); 8]);
     assert_eq!(modules, expected, "in plc_rows order");
 }
 

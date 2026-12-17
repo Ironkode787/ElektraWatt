@@ -53,13 +53,13 @@ fn the_network_address_and_bus_cable_lists() {
     );
 }
 
-/// FR-REP-045: the PLC card list holds the input card -104A1-A1 (one used channel, seven spare), the output card
-/// -104A1-A2 (two used, six spare, from QB1) and the valve terminal's eight outputs (four valves, the other four
-/// deactivated).
+/// FR-REP-045: the PLC card list holds the input card -104A1-A1 (three used channels, five spare, from IB1), the output
+/// card -104A1-A2 (two used, six spare, from QB1), the valve terminal's eight outputs (four valves, the other four
+/// deactivated) and its input module -201K1-K1 (two plugged sensors, six spare, from IB0).
 #[test]
 fn the_plc_card_list() {
     let cards = sample_rows("plc_card_list");
-    assert_eq!(cards.len(), 3, "{cards:#?}");
+    assert_eq!(cards.len(), 4, "{cards:#?}");
     let sum = |col: usize| -> i64 {
         cards
             .iter()
@@ -72,13 +72,14 @@ fn the_plc_card_list() {
             .sum()
     };
     // the first field is the row kind
-    assert_eq!((sum(9), sum(10), sum(11), sum(12)), (7, 13, 0, 4));
+    assert_eq!((sum(9), sum(10), sum(11), sum(12)), (11, 17, 0, 4));
     let card = |module: &str| {
         cards
             .iter()
             .find(|l| l.contains(&format!(",{module},")))
             .unwrap_or_else(|| panic!("no row of {module}"))
     };
-    assert!(card("-104A1-A1").contains(",IB0,"), "{}", card("-104A1-A1"));
+    assert!(card("-104A1-A1").contains(",IB1,"), "{}", card("-104A1-A1"));
+    assert!(card("-201K1-K1").contains(",IB0,"), "{}", card("-201K1-K1"));
     assert!(card("-104A1-A2").contains(",QB1,"), "{}", card("-104A1-A2"));
 }

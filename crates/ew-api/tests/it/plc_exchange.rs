@@ -25,16 +25,21 @@ use ew_plc::{Choice, State};
 use ew_schema::{Channel, ChannelState, Device, ExchangeDirection, ForeignId, PlcConfigProject};
 use serde_json::{Value, json};
 
-/// The target of each used channel of the sample with the process tag and the function text the set-up gives it: the
-/// four valves of -201K1 on Q0.0 … Q0.6, the sensor on I0.1 and the two lamps on Q1.1 and Q1.2 of -104A1.
-const TARGETS: [(&str, &str, &str); 7] = [
-    ("-201K1-Q1", "CL-V-01", "Clamp close"),
-    ("-201K1-Q2", "CL-V-02", "Clamp open"),
-    ("-201K1-Q3", "CL-V-03", "Lift up"),
-    ("-201K1-Q4", "CL-V-04", "Lift down"),
-    ("-104B1", "CV-B-01", "Part present"),
-    ("-104E1", "CV-E-01", "Running"),
-    ("-104E2", "CV-E-02", "Fault"),
+/// The station, the target of each used channel of the sample with the process tag and the function text the set-up
+/// gives it: the four valves of -201K1 on Q0.0 … Q0.6 and the sensors plugged into its input module on I0.0 and I0.1;
+/// the sensors on I1.1, I1.4 and I1.6 and the two lamps on Q1.1 and Q1.2 of -104A1.
+const TARGETS: [(&str, &str, &str, &str); 11] = [
+    ("-201K1", "-201K1-Q1", "CL-V-01", "Clamp close"),
+    ("-201K1", "-201K1-Q2", "CL-V-02", "Clamp open"),
+    ("-201K1", "-201K1-Q3", "CL-V-03", "Lift up"),
+    ("-201K1", "-201K1-Q4", "CL-V-04", "Lift down"),
+    ("-201K1", "-201B3", "CL-B-03", "Pusher back"),
+    ("-201K1", "-201B4", "CL-B-04", "Pusher out"),
+    ("-104A1", "-104B1", "CV-B-01", "Part present"),
+    ("-104A1", "-201B1", "CL-B-01", "Clamp open"),
+    ("-104A1", "-201B2", "CL-B-02", "Clamp closed"),
+    ("-104A1", "-104E1", "CV-E-01", "Running"),
+    ("-104A1", "-104E2", "CV-E-02", "Fault"),
 ];
 
 /// The symbol the template makes of a process tag (doc 10 §3.4: an IEC identifier).
@@ -46,8 +51,8 @@ fn symbol(process_tag: &str) -> String {
 fn symbols(of: &[&str]) -> BTreeSet<String> {
     TARGETS
         .iter()
-        .filter(|(t, _, _)| of.iter().any(|st| t.starts_with(st)))
-        .map(|(_, p, _)| symbol(p))
+        .filter(|(st, _, _, _)| of.iter().any(|o| st.starts_with(o)))
+        .map(|(_, _, p, _)| symbol(p))
         .collect()
 }
 
@@ -104,7 +109,7 @@ fn exchange() -> Session {
             "value": {"template": "{target.process_tag}"},
         }),
     );
-    for (tag, process_tag, text) in TARGETS {
+    for (_, tag, process_tag, text) in TARGETS {
         let target = device(&s, tag);
         for (path, value) in [
             ("process_tag", json!(process_tag)),
@@ -175,7 +180,7 @@ fn findings(s: &Session, rule: &str) -> Vec<ew_api::checks::Finding> {
 }
 
 /// FR-PLC-029, FR-PLC-056, FR-EXP-009: the AML export of station -104A1 is AR APC 1.4.0 on CAEX 2.15 with its
-/// input module on I0 and its output module on Q1, 16 channels and the three tags linked to their channels; it
+/// input module on I1 and its output module on Q1, 16 channels and the five tags linked to their channels; it
 /// carries the project's own IDs and IEC designations and no person field; the same model gives the same bytes; 1.2.0
 /// differs in its version.
 #[test]
@@ -214,7 +219,7 @@ fn the_aml_export_of_a_station_is_ar_apc_on_caex_2_15() {
     assert_eq!(
         items,
         [
-            ("-104A1-A1", 1, vec![(0, 8, IoType::Input)], 8),
+            ("-104A1-A1", 1, vec![(1, 8, IoType::Input)], 8),
             ("-104A1-A2", 2, vec![(1, 8, IoType::Output)], 8),
         ]
     );
@@ -235,9 +240,9 @@ fn the_aml_export_of_a_station_is_ar_apc_on_caex_2_15() {
         );
     }
     let sensor = image.tags.iter().find(|t| t.name == "CV_B_01").unwrap();
-    assert_eq!(sensor.address.as_deref(), Some("0.1"));
+    assert_eq!(sensor.address.as_deref(), Some("1.1"));
     assert_eq!(sensor.io, Some(IoType::Input));
-    assert_eq!(export.counts, [1, 2, 16, 3]);
+    assert_eq!(export.counts, [1, 2, 16, 5]);
 
     // no person field: none of the project's party texts is in the file
     let parties = serde_json::to_value(&s.query().project().parties).unwrap();
@@ -270,7 +275,7 @@ fn the_aml_export_of_a_station_is_ar_apc_on_caex_2_15() {
 }
 
 /// FR-PLC-036, FR-PLC-037: the tag table has exactly the ten columns and one row per used channel with its
-/// symbol and its TIA address; the PLCopen list has the same seven variables with IEC addresses.
+/// symbol and its TIA address; the PLCopen list has the same eleven variables with IEC addresses.
 #[test]
 fn the_tag_table_and_the_gvl_hold_the_used_channels() {
     let mut s = exchange();
@@ -311,7 +316,7 @@ fn the_tag_table_and_the_gvl_hold_the_used_channels() {
         assert!(gvl.contains(&format!("<variable name=\"{symbol}\"")), "{symbol}");
     }
     assert!(gvl.contains("<variable name=\"CL_V_01\" address=\"%QX0.0\">"));
-    assert!(gvl.contains("<variable name=\"CV_B_01\" address=\"%IX0.1\">"));
+    assert!(gvl.contains("<variable name=\"CV_B_01\" address=\"%IX1.1\">"));
     assert!(
         gvl.contains(">Clamp close · "),
         "the documentation starts with the function text"

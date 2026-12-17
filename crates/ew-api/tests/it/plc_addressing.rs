@@ -189,8 +189,8 @@ fn the_iec_profile_reads_a_bit_without_its_size() {
     assert!(format!("{err}").contains("%QX0.1"), "{err}");
 }
 
-/// The part of the sample's valve terminal.
-const VALVE_TERMINAL: &str = "EW-GEN-VTM-1";
+/// The part of the sample's valve terminal, made in Parts from the starter's EW-GEN-VTM-1.
+const VALVE_TERMINAL: &str = "EX-VTM-8";
 
 /// The valve terminal's solenoid-position map with solenoids 14 and 12 swapped: 14 on the odd channel of its position,
 /// where the sample binds every valve's coil 14 to the even one.
@@ -510,7 +510,8 @@ fn freezing_keeps_every_printed_address() {
 
 /// FR-PLC-014: `plc.readdress` turns -104A1-A2's manual start back to `auto`, its preview lists the eight changed
 /// addresses with old and new text, and one undo restores the manual start; `plc.convert_manual_to_auto` drops a
-/// manual start equal to the automatic one (the input card's I0) and keeps (and names) one that differs.
+/// manual start equal to the automatic one (the input card's I1, after the valve terminal's input module) and keeps
+/// (and names) one that differs.
 #[test]
 fn readdress_and_convert_manual_to_auto() {
     let mut s = crate::common::sample();
@@ -544,11 +545,11 @@ fn readdress_and_convert_manual_to_auto() {
     s.undo(&Origin::Gui).expect("one undo step");
     assert_eq!(texts(&s.query(), u5)[0], "Q10.0");
 
-    // -104A1-A1 keeps I0 under auto, so a manual I0 is dropped; -104A1-A2's manual Q10 stays
+    // -104A1-A1 keeps I1 under auto, so a manual I1 is dropped; -104A1-A2's manual Q10 stays
     run(
         &mut s,
         "plc.set_start",
-        json!({"modules": [u6.to_string()], "dir": "input", "spec": "I0"}),
+        json!({"modules": [u6.to_string()], "dir": "input", "spec": "I1"}),
     );
     let receipt = bulk(
         &mut s,

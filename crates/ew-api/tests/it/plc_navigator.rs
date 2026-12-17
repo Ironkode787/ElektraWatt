@@ -89,7 +89,8 @@ fn with_channels(edits: &[(&NavNode, Value)]) -> Session {
 
 /// PG1: the configuration project above the stations -104A1 and -201K1, its role word as a station's badge, the module
 /// levels, and the `unplaced` badge on exactly the channels without a binding (the valve terminal's four deactivated
-/// outputs, which no valve takes), beside `spare` on the spare channels.
+/// outputs, which no valve takes), beside `spare` on the spare channels. The channels of the valve terminal's input
+/// module have no pin a page could draw: the sensors plugged into it are left out of the `unplaced` rules.
 #[test]
 fn the_tree_levels_and_badges() {
     let s = common::sample();
@@ -104,14 +105,16 @@ fn the_tree_levels_and_badges() {
     let all = channels(&t);
     assert_eq!(
         all.len(),
-        24,
-        "two cards and the valve terminal, eight channels each"
+        32,
+        "two cards, the valve terminal and its input module, eight channels each"
     );
     for n in &all {
         let state = cell(&t, n, "state");
         let unplaced = n.badges.iter().any(|b| b == "unplaced");
-        assert_eq!(unplaced, cell(&t, n, "placed_on").is_empty(), "{:?}", n.cells);
-        assert_eq!(unplaced, state == "deactivated", "{:?}", n.cells);
+        if cell(&t, n, "module") != "-201K1-K1" {
+            assert_eq!(unplaced, cell(&t, n, "placed_on").is_empty(), "{:?}", n.cells);
+            assert_eq!(unplaced, state == "deactivated", "{:?}", n.cells);
+        }
         assert_eq!(n.badges.iter().any(|b| b == "spare"), state == "spare");
         assert_eq!(n.records.len(), 2, "the channel and its module");
         assert_eq!(n.kinds, ["channel", "device"]);
@@ -119,7 +122,8 @@ fn the_tree_levels_and_badges() {
 }
 
 /// PG4: each facet on the sample, then after the edit that sets it. FR-PLC-021: `spare` shows the spare channels,
-/// those of the two cards without a target; `unplaced` those drawn on no page.
+/// those of the two cards and of the valve terminal's input module without a target; `unplaced` those drawn on no
+/// page.
 #[test]
 fn each_facet_on_the_sample() {
     let s = common::sample();
@@ -129,13 +133,14 @@ fn each_facet_on_the_sample() {
     for n in &spare {
         assert!(cell(&t, n, "target").is_empty(), "a spare channel has no target");
         assert!(
-            ["-104A1-A1", "-104A1-A2"].contains(&cell(&t, n, "module")),
-            "FR-PLC-021: a channel of the two cards"
+            ["-104A1-A1", "-104A1-A2", "-201K1-K1"].contains(&cell(&t, n, "module")),
+            "FR-PLC-021: a channel of the two cards or of the input module"
         );
     }
     let unplaced = with(&t, "unplaced", "");
     assert!(!unplaced.is_empty());
-    for n in channels(&t) {
+    // The plugged sensors' channels aside, as in `the_tree_levels_and_badges`.
+    for n in channels(&t).into_iter().filter(|n| cell(&t, n, "module") != "-201K1-K1") {
         assert_eq!(
             unplaced.iter().any(|u| u.key == n.key),
             cell(&t, n, "placed_on").is_empty(),
