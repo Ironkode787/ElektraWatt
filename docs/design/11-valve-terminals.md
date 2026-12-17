@@ -355,9 +355,9 @@ valve is seated in the part that holds its position.
      keeps its number; the line made on the valve's new page is numbered there by N-FL-5, and the lists name the tube
      by that line, as every tube continued through a pair is named by its line at the target point. The new line
      takes the line's kind and tube, a typed length of 0 mm where the line's length was typed (§5.4 sums a tube's
-     lines), and the fitting of the valve's end, which the line that stays gives up. A length that was an estimate is
-     none while the tube runs through the pair, since an estimate does not follow a pair yet (§5.4), and EW-FL-016
-     names the tube. The preview says it: "Tube 201.3
+     lines), and the fitting of the valve's end, which the line that stays gives up. A length that was an estimate
+     stays the same estimate: §5.4 takes it between the locations of the tube's two ends, and the pair joins the tube
+     without making an end of it (§5.1). The preview says it: "Tube 201.3
      to -201M8:A continues through the pair IP-3 and is listed as 202.4." / "Slang 201.3 naar -201M8:A loopt door via
      het paar IP-3 en staat in de lijsten als 202.4.";
    - whose line runs through such a pair to an end on the page the valve goes to is drawn whole there again: the
