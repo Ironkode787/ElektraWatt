@@ -716,7 +716,7 @@ msgstr ""
 "Kies **Bestand ▸ Opslaan** (`Ctrl+S`). De titelbalk markeert het project "
 "niet meer als gewijzigd, en de statusbalk zegt Opgeslagen."
 
-#: src/tutorials/first-page.md:45 src/tutorials/terminal-strip-and-cable.md:57 src/tutorials/reports-and-pdf.md:43 src/tutorials/import-qet.md:56 src/tutorials/symbol-editor.md:43 src/tutorials/plc-station.md:78 src/tutorials/bus-network.md:79 src/tutorials/pneumatic-circuit.md:120
+#: src/tutorials/first-page.md:45 src/tutorials/terminal-strip-and-cable.md:57 src/tutorials/reports-and-pdf.md:43 src/tutorials/import-qet.md:56 src/tutorials/symbol-editor.md:43 src/tutorials/plc-station.md:78 src/tutorials/bus-network.md:79 src/tutorials/pneumatic-circuit.md:124
 msgid "What you learnt"
 msgstr "Wat u hebt geleerd"
 
@@ -920,7 +920,7 @@ msgstr ""
 "een kabeltype…**: het artikelvenster toont eerst de kabelartikelen die "
 "passen, en de andere grijs met de reden."
 
-#: src/tutorials/terminal-strip-and-cable.md:54 src/tutorials/reports-and-pdf.md:40 src/tutorials/import-qet.md:53 src/tutorials/symbol-editor.md:40 src/tutorials/plc-station.md:75 src/tutorials/bus-network.md:76 src/tutorials/pneumatic-circuit.md:111
+#: src/tutorials/terminal-strip-and-cable.md:54 src/tutorials/reports-and-pdf.md:40 src/tutorials/import-qet.md:53 src/tutorials/symbol-editor.md:40 src/tutorials/plc-station.md:75 src/tutorials/bus-network.md:76 src/tutorials/pneumatic-circuit.md:115
 msgid ""
 "Choose **File ▸ Save** (`Ctrl+S`). The title bar no longer marks the project "
 "as changed."
@@ -2603,14 +2603,12 @@ msgstr ""
 #: src/tutorials/pneumatic-circuit.md:95
 msgid ""
 "Choose **Draw ▸ Place ▸ Device from part…**, choose **Cylinder "
-"double-acting, bore 32 mm, stroke 100 mm** (EW-GEN-CYL-1) and click above "
-"the terminal, to the right of -2Q2. Choose **Draw ▸ Select**. The cylinder "
-"-2M2 is on the page."
+"double-acting, bore 32 mm, stroke 100 mm** (EW-GEN-CYL-1) and click high "
+"above -2Q2. Choose **Draw ▸ Select**. The cylinder -2M2 is on the page."
 msgstr ""
 "Kies **Tekenen ▸ Plaatsen ▸ Apparaat uit artikel…**, kies **Cylinder "
-"double-acting, bore 32 mm, stroke 100 mm** (EW-GEN-CYL-1) en klik boven het "
-"eiland, rechts van -2Q2. Kies **Tekenen ▸ Selecteren**. De cilinder -2M2 "
-"staat op de pagina."
+"double-acting, bore 32 mm, stroke 100 mm** (EW-GEN-CYL-1) en klik hoog boven "
+"-2Q2. Kies **Tekenen ▸ Selecteren**. De cilinder -2M2 staat op de pagina."
 
 #: src/tutorials/pneumatic-circuit.md:98
 msgid ""
@@ -2636,6 +2634,21 @@ msgstr ""
 
 #: src/tutorials/pneumatic-circuit.md:105
 msgid ""
+"Right-click the cell 2 (-2Q3). Under **Position 2: -2Q3** choose **Drive a "
+"cylinder…**. The card opens under the page with the cylinder chosen and its "
+"ghost above the cell; under **Speed** choose **Flow controls** and press "
+"`Enter`. The cylinder -2M3, two one-way flow controls and four tubes stand "
+"above -2Q3, and the toast names them."
+msgstr ""
+"Klik met de rechtermuisknop op cel 2 (-2Q3). Kies onder **Positie 2: -2Q3** "
+"**Cilinder aansturen…**. De kaart opent onder de pagina met de cilinder "
+"gekozen en zijn schaduw boven de cel; kies onder **Snelheid** "
+"**Smoorventielen** en druk op `Enter`. De cilinder -2M3, twee "
+"eenrichtingssmoorventielen en vier slangen staan boven -2Q3, en de "
+"notificatie noemt ze."
+
+#: src/tutorials/pneumatic-circuit.md:109
+msgid ""
 "Choose **Fluid settings** on the Fluid tab (**Fluid ▸ Fluid settings…**). "
 "Choose the **Default tube** **6/4 mm PU · EW-GEN-TUB-6** and confirm. The "
 "toast says \"The default tube is 6/4 mm PU now: every tube without one of "
@@ -2646,7 +2659,7 @@ msgstr ""
 "EW-GEN-TUB-6** en bevestig. De notificatie zegt \"De standaardslang is nu "
 "6/4 mm PU: elke slang zonder eigen slangartikel neemt die.\""
 
-#: src/tutorials/pneumatic-circuit.md:108
+#: src/tutorials/pneumatic-circuit.md:112
 msgid ""
 "Choose **Tube table** on the Fluid tab (**Fluid ▸ Lists ▸ Tube table**). The "
 "tube list opens under the page, one row per tube with its two ends, its "
@@ -2658,11 +2671,11 @@ msgstr ""
 "met zijn twee einden, zijn medium (Perslucht), zijn slangartikel "
 "EW-GEN-TUB-6 en zijn maat, 6×4. De lengte blijft leeg tot u hem typt."
 
-#: src/tutorials/pneumatic-circuit.md:114
+#: src/tutorials/pneumatic-circuit.md:118
 msgid "Two kinds of valve"
 msgstr "Twee soorten ventielen"
 
-#: src/tutorials/pneumatic-circuit.md:116
+#: src/tutorials/pneumatic-circuit.md:120
 msgid ""
 "A stand-alone valve, such as -2Q1, has a coil of its own: you draw it on an "
 "electrical page and wire it to a PLC output. A valve on a valve terminal "
@@ -2676,7 +2689,7 @@ msgstr ""
 "dat een PLC-station op de bus is: zijn uitgang volgt uit zijn positie, en "
 "per magneetspoel wordt niets bedraad."
 
-#: src/tutorials/pneumatic-circuit.md:122
+#: src/tutorials/pneumatic-circuit.md:126
 msgid ""
 "A fluid page draws the circuit with ISO 1219 symbols; the Wire tool draws "
 "tubes there."
@@ -2684,7 +2697,7 @@ msgstr ""
 "Een fluïdumpagina tekent het schema met symbolen volgens ISO 1219; het "
 "gereedschap Draad tekent daar slangen."
 
-#: src/tutorials/pneumatic-circuit.md:123
+#: src/tutorials/pneumatic-circuit.md:127
 msgid ""
 "The medium is defined once, at the air supply, and every tube it reaches "
 "carries it."
@@ -2692,7 +2705,7 @@ msgstr ""
 "Het medium wordt één keer vastgelegd, bij de persluchtvoeding, en elke slang "
 "die het bereikt voert het."
 
-#: src/tutorials/pneumatic-circuit.md:124
+#: src/tutorials/pneumatic-circuit.md:128
 msgid ""
 "A valve's solenoid is drawn on an electrical page from the valve, and the "
 "two know each other."
@@ -2700,7 +2713,7 @@ msgstr ""
 "De magneetspoel van een ventiel wordt vanuit het ventiel op een elektrische "
 "pagina getekend, en de twee kennen elkaar."
 
-#: src/tutorials/pneumatic-circuit.md:125
+#: src/tutorials/pneumatic-circuit.md:129
 msgid ""
 "A valve terminal is drawn as its positions; a click on a cell fills it, and "
 "its valve stands there with ports a tube reaches. The terminal's own supply "
@@ -2710,7 +2723,17 @@ msgstr ""
 "hem, en zijn ventiel staat daar met poorten die een slang bereikt. De "
 "voedingspoort 1 van het eiland zelf voedt elk ventiel erop."
 
-#: src/tutorials/pneumatic-circuit.md:127
+#: src/tutorials/pneumatic-circuit.md:131
+msgid ""
+"**Drive a cylinder…** on a valve or a cell draws its movement in one step: "
+"the actuator, its speed control, its sensors and the tubes, in the valve's "
+"column above it."
+msgstr ""
+"**Cilinder aansturen…** op een ventiel of een cel tekent zijn beweging in "
+"één stap: de actuator, zijn snelheidsregeling, zijn sensoren en de slangen, "
+"in de kolom van het ventiel erboven."
+
+#: src/tutorials/pneumatic-circuit.md:133
 msgid ""
 "The tube table lists the tubes with their ends, medium, tube part and size; "
 "**Output ▸ Report block…** prints it as a tube list."
@@ -2718,7 +2741,7 @@ msgstr ""
 "De slangentabel toont de slangen met hun einden, medium, slangartikel en "
 "maat; **Uitvoer ▸ Rapportblok…** drukt hem af als slangenlijst."
 
-#: src/tutorials/pneumatic-circuit.md:130
+#: src/tutorials/pneumatic-circuit.md:136
 msgid ""
 "To look up these jobs later, see [Work in the Fluid "
 "workspace](../how-to/fluid-workspace.md)."

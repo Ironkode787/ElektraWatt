@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: ElektraWatt User Guide\n"
-"POT-Creation-Date: 2026-12-17T14:46:57Z\n"
+"POT-Creation-Date: 2026-12-17T17:07:36+01:00\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -577,7 +577,7 @@ msgstr ""
 #: src/tutorials/first-page.md:45 src/tutorials/terminal-strip-and-cable.md:57
 #: src/tutorials/reports-and-pdf.md:43 src/tutorials/import-qet.md:56
 #: src/tutorials/symbol-editor.md:43 src/tutorials/plc-station.md:78
-#: src/tutorials/bus-network.md:79 src/tutorials/pneumatic-circuit.md:120
+#: src/tutorials/bus-network.md:79 src/tutorials/pneumatic-circuit.md:124
 msgid "What you learnt"
 msgstr ""
 
@@ -710,7 +710,7 @@ msgstr ""
 #: src/tutorials/terminal-strip-and-cable.md:54
 #: src/tutorials/reports-and-pdf.md:40 src/tutorials/import-qet.md:53
 #: src/tutorials/symbol-editor.md:40 src/tutorials/plc-station.md:75
-#: src/tutorials/bus-network.md:76 src/tutorials/pneumatic-circuit.md:111
+#: src/tutorials/bus-network.md:76 src/tutorials/pneumatic-circuit.md:115
 msgid ""
 "Choose **File ▸ Save** (`Ctrl+S`). The title bar no longer marks the project "
 "as changed."
@@ -1794,9 +1794,8 @@ msgstr ""
 #: src/tutorials/pneumatic-circuit.md:95
 msgid ""
 "Choose **Draw ▸ Place ▸ Device from part…**, choose **Cylinder "
-"double-acting, bore 32 mm, stroke 100 mm** (EW-GEN-CYL-1) and click above "
-"the terminal, to the right of -2Q2. Choose **Draw ▸ Select**. The cylinder "
-"-2M2 is on the page."
+"double-acting, bore 32 mm, stroke 100 mm** (EW-GEN-CYL-1) and click high "
+"above -2Q2. Choose **Draw ▸ Select**. The cylinder -2M2 is on the page."
 msgstr ""
 
 #: src/tutorials/pneumatic-circuit.md:98
@@ -1816,13 +1815,22 @@ msgstr ""
 
 #: src/tutorials/pneumatic-circuit.md:105
 msgid ""
+"Right-click the cell 2 (-2Q3). Under **Position 2: -2Q3** choose **Drive a "
+"cylinder…**. The card opens under the page with the cylinder chosen and its "
+"ghost above the cell; under **Speed** choose **Flow controls** and press "
+"`Enter`. The cylinder -2M3, two one-way flow controls and four tubes stand "
+"above -2Q3, and the toast names them."
+msgstr ""
+
+#: src/tutorials/pneumatic-circuit.md:109
+msgid ""
 "Choose **Fluid settings** on the Fluid tab (**Fluid ▸ Fluid settings…**). "
 "Choose the **Default tube** **6/4 mm PU · EW-GEN-TUB-6** and confirm. The "
 "toast says \"The default tube is 6/4 mm PU now: every tube without one of "
 "its own takes it.\""
 msgstr ""
 
-#: src/tutorials/pneumatic-circuit.md:108
+#: src/tutorials/pneumatic-circuit.md:112
 msgid ""
 "Choose **Tube table** on the Fluid tab (**Fluid ▸ Lists ▸ Tube table**). The "
 "tube list opens under the page, one row per tube with its two ends, its "
@@ -1830,11 +1838,11 @@ msgid ""
 "length stays empty until you type it."
 msgstr ""
 
-#: src/tutorials/pneumatic-circuit.md:114
+#: src/tutorials/pneumatic-circuit.md:118
 msgid "Two kinds of valve"
 msgstr ""
 
-#: src/tutorials/pneumatic-circuit.md:116
+#: src/tutorials/pneumatic-circuit.md:120
 msgid ""
 "A stand-alone valve, such as -2Q1, has a coil of its own: you draw it on an "
 "electrical page and wire it to a PLC output. A valve on a valve terminal "
@@ -1843,38 +1851,45 @@ msgid ""
 "wired per solenoid."
 msgstr ""
 
-#: src/tutorials/pneumatic-circuit.md:122
+#: src/tutorials/pneumatic-circuit.md:126
 msgid ""
 "A fluid page draws the circuit with ISO 1219 symbols; the Wire tool draws "
 "tubes there."
 msgstr ""
 
-#: src/tutorials/pneumatic-circuit.md:123
+#: src/tutorials/pneumatic-circuit.md:127
 msgid ""
 "The medium is defined once, at the air supply, and every tube it reaches "
 "carries it."
 msgstr ""
 
-#: src/tutorials/pneumatic-circuit.md:124
+#: src/tutorials/pneumatic-circuit.md:128
 msgid ""
 "A valve's solenoid is drawn on an electrical page from the valve, and the "
 "two know each other."
 msgstr ""
 
-#: src/tutorials/pneumatic-circuit.md:125
+#: src/tutorials/pneumatic-circuit.md:129
 msgid ""
 "A valve terminal is drawn as its positions; a click on a cell fills it, and "
 "its valve stands there with ports a tube reaches. The terminal's own supply "
 "port 1 feeds every valve on it."
 msgstr ""
 
-#: src/tutorials/pneumatic-circuit.md:127
+#: src/tutorials/pneumatic-circuit.md:131
+msgid ""
+"**Drive a cylinder…** on a valve or a cell draws its movement in one step: "
+"the actuator, its speed control, its sensors and the tubes, in the valve's "
+"column above it."
+msgstr ""
+
+#: src/tutorials/pneumatic-circuit.md:133
 msgid ""
 "The tube table lists the tubes with their ends, medium, tube part and size; "
 "**Output ▸ Report block…** prints it as a tube list."
 msgstr ""
 
-#: src/tutorials/pneumatic-circuit.md:130
+#: src/tutorials/pneumatic-circuit.md:136
 msgid ""
 "To look up these jobs later, see [Work in the Fluid "
 "workspace](../how-to/fluid-workspace.md)."
