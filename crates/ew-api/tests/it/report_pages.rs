@@ -100,14 +100,15 @@ fn the_sample_page_order_includes_the_generated_pages_with_three_toc_pages() {
     assert_eq!(g.id, v5::report_page_id(toc, 0));
     assert_eq!(g.page_count, 3);
 
-    // Prev/Next run through the generated pages (FR-PAG-013): 1 has no Prev, the hole table 925 no Next.
+    // Prev/Next run through the generated pages (FR-PAG-013): 1 has no Prev, the valve terminal's configuration 933
+    // no Next.
     let first = order.entries[0].page;
     assert!(order.prev(first).is_none());
     assert_eq!(order.next(first).map(|e| e.page), Some(toc1));
     assert_eq!(order.next(toc1).map(|e| e.page), Some(toc2));
     let last = order.entries.last().unwrap().page;
     assert!(order.next(last).is_none());
-    assert_eq!(title(&q, last), "Hole table (continued)");
+    assert_eq!(title(&q, last), "Valve-terminal configuration");
 }
 
 /// A generated page of a block outside every section (the TOC) takes the structure all drawn pages share: with the

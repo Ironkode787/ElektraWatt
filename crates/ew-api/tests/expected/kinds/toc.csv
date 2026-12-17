@@ -57,9 +57,9 @@ data,915,Order list,,+CAB
 data,915.1,Order list (continued),,+CAB
 data,915.2,Order list (continued),,+CAB
 data,915.3,Order list (continued),,+CAB
-data,916,Tube list,,+CAB
-data,917,Actuator list,,+CAB
-data,918,Air consumption,,+CAB
-data,919,Valve-terminal configuration,,+CAB
 data,925,Hole table,,+CAB
 data,925.1,Hole table (continued),,+CAB
+data,930,Tube list,,+CAB
+data,931,Actuator list,,+CAB
+data,932,Air consumption,,+CAB
+data,933,Valve-terminal configuration,,+CAB
