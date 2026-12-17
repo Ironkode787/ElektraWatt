@@ -67,7 +67,7 @@ fn the_fluid_workspace_lists_valves_lines_and_tubes_and_edits_a_length() {
     assert_eq!(valves, ["-201K1-Q1", "-201K1-Q2", "-201K1-Q3", "-201K1-Q4"]);
     assert!(
         rows.iter()
-            .any(|r| r.role == NavRole::Connection.word() && r.label.starts_with("→ -201M1:")),
+            .any(|r| r.role == NavRole::Connection.word() && r.label.contains(" → -201M1:")),
         "the first valve's lines to its cylinder"
     );
     // The tube table: a length typed into the first tube's cell becomes manual.

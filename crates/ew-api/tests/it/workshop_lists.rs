@@ -283,8 +283,8 @@ fn sample_with_old_tube_cut_list() -> (Session, String, String) {
 /// (material, size and colour, once, as wide as they were), Part number under its own heading "Tube", Pieces and Total;
 /// it sorts by the pieces (each tube one piece, the row of one's own of two after them, the part's order row of seven
 /// last, the tube left out counted); its row of one's own keeps its texts; the row of the tube left out stays out; List
-/// columns… offers the new keys. The two tubes of 1001 mm are two pieces of 1005 mm in the cut list: each piece rounded
-/// once.
+/// columns… offers the new keys. The two tubes of 1001 mm are two pieces of 1035 mm in the cut list: the sample's cut
+/// allowance of 15 mm at each end, each piece rounded once.
 #[test]
 fn an_old_tube_cut_list_block_reads_its_stored_keys_as_the_new_columns() {
     let (s, block, left_out) = sample_with_old_tube_cut_list();
@@ -309,21 +309,22 @@ fn an_old_tube_cut_list_block_reads_its_stored_keys_as_the_new_columns() {
             .all(|r| r[..3] == ["Tube PU 6 × 4 mm, blue", "EW-GEN-TUB-6", "1"]),
         "{rows:?}"
     );
-    // The sample's seven cabinet tubes (site tubes leave the cut list) but the one left out: one of the two of 1001 mm is out.
+    // The sample's seven cabinet tubes (site tubes leave the cut list) but the one left out: one of the two of 1001 mm is
+    // out. Each is cut 15 mm longer at both ends.
     let mut totals: Vec<&str> = tubes.iter().map(|r| r[3].as_str()).collect();
     totals.sort_unstable();
     assert_eq!(
         totals,
-        ["0.1", "0.1", "0.4", "0.5", "0.5", "1.005"],
+        ["0.13", "0.13", "0.43", "0.53", "0.53", "1.035"],
         "the row of the tube left out is out"
     );
     assert_eq!(
         lines(&s, "cut_list")
             .iter()
-            .filter(|l| l.starts_with("data,EW-GEN-TUB-6,") && l.ends_with(",1,1005,1.005,"))
+            .filter(|l| l.starts_with("data,EW-GEN-TUB-6,") && l.ends_with(",1,1035,1.035,"))
             .count(),
         2,
-        "two pieces of 1001 mm cut to 1005 mm"
+        "two pieces of 1001 mm and twice 15 mm cut to 1035 mm"
     );
     let q = s.query();
     let set = q.get::<ew_reports::BlockRows>(ew_ids::Id::from_uuid(block.parse().unwrap()));
@@ -400,7 +401,7 @@ fn every_cut_list_row_names_what_it_is_cut_for() {
         .sum();
     assert_eq!(named, tubes, "every cabinet tube on one row");
     drop(q);
-    // A tube row's For names each of its tubes as its markers do: its two ends, the sample's tubes having no tag.
+    // A tube row's For names each of its tubes as its markers do: its tag, the sample's tubes being numbered per page.
     let rows: Vec<String> = lines(&s, "cut_list")
         .into_iter()
         .skip_while(|l| !l.starts_with("heading,Tubes,"))
@@ -409,9 +410,9 @@ fn every_cut_list_row_names_what_it_is_cut_for() {
     let q = s.query();
     for t in q.get::<ew_derive::TubeRows>(()).iter() {
         let name = ew_derive::text_in(&t.name(), None).to_owned();
-        assert!(name.contains('→'), "{name}");
+        assert_eq!(name, t.tag, "a numbered tube is named by its tag");
         assert_eq!(
-            rows.iter().any(|l| l.contains(&name)),
+            rows.iter().any(|l| l.contains(&format!(",{name},"))),
             !t.site,
             "{name}: {rows:#?}"
         );
@@ -1168,10 +1169,10 @@ fn a_silencer_drawn_on_a_port_is_screwed_into_it() {
             .collect()
     };
     assert_eq!(ids.len(), 2, "one line to each silencer");
+    // The lists name the tubes by their tags.
+    let tags = ["-201X2:1", "-201X3:1"].map(|p| format!(",{},", common::tube_at(&sample, p)));
     assert!(
-        lines(&sample, "cut_list")
-            .iter()
-            .any(|l| l.contains("-201K1:3 → -201X2:1")),
+        lines(&sample, "cut_list").iter().any(|l| l.contains(&tags[0])),
         "on a tube of its own it is a tube"
     );
     drop(sample);
@@ -1189,9 +1190,11 @@ fn a_silencer_drawn_on_a_port_is_screwed_into_it() {
     for kind in ["cut_list", "tube_list", "labels"] {
         let rows = lines(&s, kind);
         assert!(
-            !rows
-                .iter()
-                .any(|l| l.contains("-201X2:1") || l.contains("-201X3:1")),
+            !rows.iter().any(|l| {
+                l.contains("-201X2:1")
+                    || l.contains("-201X3:1")
+                    || tags.iter().any(|t| l.contains(t.as_str()))
+            }),
             "{kind}: {rows:#?}"
         );
     }
@@ -1229,14 +1232,17 @@ fn site_tubes_are_left_out_of_cut_lists() {
         tube_list.iter().any(|l| l.contains("-201M1")),
         "tube_list keeps +FLD tubes:\n{tube_list:#?}"
     );
+    // The lists name the tubes by their tags.
+    let named = |port: &str| format!(",{},", common::tube_at(&s, port));
+    let site = ["-201M1:A", "-201M1:B", "-201M2:A", "-201M2:B"].map(named);
     for kind in ["cut_list", "tube_cut_list"] {
         let rows = lines(&s, kind);
         assert!(
-            !rows.iter().any(|l| l.contains("-201M1") || l.contains("-201M2")),
+            !rows.iter().any(|l| site.iter().any(|t| l.contains(t.as_str()))),
             "{kind} must leave +CAB to +FLD tubes out:\n{rows:#?}"
         );
         assert!(
-            rows.iter().any(|l| l.contains("-201K1:3 → -201X2:1")),
+            rows.iter().any(|l| l.contains(&named("-201X2:1"))),
             "{kind} keeps cabinet tubes:\n{rows:#?}"
         );
     }

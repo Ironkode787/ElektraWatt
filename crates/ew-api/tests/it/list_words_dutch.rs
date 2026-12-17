@@ -234,11 +234,12 @@ fn a_dutch_projects_lists_print_the_programs_own_words_in_dutch() {
             .iter()
             .any(|c| c.starts_with("Ø ") && c.contains('.'))
     );
-    // A tube marker's For: the tube's ends (a text of the derivation) inside the lists' words "… at …".
+    // A tube marker's For: the tube's name (its tag) inside the lists' words "… at …".
+    let tube = format!("{} ", common::tube_at(&english, "-201X2:1"));
     let tube_for = |s: &Session| -> Vec<String> {
         cells(s, "labels")
             .into_iter()
-            .filter(|c| c.contains(" → "))
+            .filter(|c| c.starts_with(&tube))
             .collect()
     };
     let (en_for, nl_for) = (tube_for(&english), tube_for(&dutch));

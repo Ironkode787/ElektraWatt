@@ -553,6 +553,17 @@ pub fn wire_between(s: &Session, a: &str, b: &str) -> String {
         .to_owned()
 }
 
+/// The tag of the tube with an end at `port` ("-201X2:1"), as the lists and the findings name a tagged tube: a test
+/// finds a tube by its ends, never by its generated tag.
+pub fn tube_at(s: &Session, port: &str) -> String {
+    s.query()
+        .get::<ew_derive::TubeRows>(())
+        .iter()
+        .find(|r| r.from.text == port || r.to.text == port)
+        .map(|r| r.tag.clone())
+        .unwrap_or_else(|| panic!("no tube at {port}"))
+}
+
 /// Runs a command through preview and commit when it is a bulk command, else directly; panics with the refusal.
 pub fn run_cmd(s: &mut Session, name: &str, params: serde_json::Value) -> ew_api::Receipt {
     let cmd = ew_api::AnyCommand {

@@ -334,6 +334,45 @@ fn a_tube_length_is_manual_or_missing() {
     );
 }
 
+/// A fluid line drawn from `FN_A`'s connection point `a` to `FN_B`'s on page 102.
+fn draw(e: &mut Engine, a: u16) -> Id<Connection> {
+    let ends = |function| ew_commands::commands::EndpointParam::Cp { function, idx: a };
+    let connect = ew_commands::commands::Connect {
+        a: ends(FN_A),
+        b: ends(FN_B),
+        page: Some(PAGE_102),
+        route: vec![],
+        kind: ConnectionKind::Fluid(Box::default()),
+        computed: false,
+        dot: false,
+        copies: Vec::new(),
+    };
+    e.execute(&connect)
+        .expect("a line")
+        .outcome
+        .primary
+        .unwrap()
+        .1
+        .cast()
+}
+
+/// The tag counter of line `c`.
+fn counter(e: &Engine, c: Id<Connection>) -> Option<NumberSpec> {
+    e.model().table::<Connection>().get(&c).map(|c| c.number.clone())
+}
+
+/// A project written before tubes were numbered (its fluid settings without `line_tags`) stays untagged (doc 11 §2.4
+/// rule 4): a fluid line drawn in it gets no counter, and the lines it holds keep none.
+#[test]
+fn a_project_written_without_line_tags_keeps_its_fluid_lines_untagged() {
+    let mut e = engine(model());
+    assert_eq!(e.model().project().settings.fluid.line_tags, None);
+    let new = draw(&mut e, 0);
+    for c in [LINE, LINE_2, new] {
+        assert_eq!(counter(&e, c), Some(NumberSpec::Unassigned), "{c:?}");
+    }
+}
+
 /// The `fluid` settings take a default tube checked against FI-05. The step that turns the line-tag scheme
 /// `page_counter` on numbers the lines drawn before, in ID order (doc 11 §2.4 rule 4); under it a new fluid line gets the
 /// lowest counter free on its page (N-FL-5). `none` keeps the counters, and a new line has none; turned on again, only
@@ -362,31 +401,7 @@ fn the_line_tag_scheme_numbers_new_fluid_lines_per_page() {
         e.model().project().settings.fluid.default_tube.material,
         Some(TubeMaterial::Pu)
     );
-    let draw = |a: u16| ew_commands::commands::Connect {
-        a: ew_commands::commands::EndpointParam::Cp {
-            function: FN_A,
-            idx: a,
-        },
-        b: ew_commands::commands::EndpointParam::Cp {
-            function: FN_B,
-            idx: a,
-        },
-        page: Some(PAGE_102),
-        route: vec![],
-        kind: ConnectionKind::Fluid(Box::default()),
-        computed: false,
-        dot: false,
-        copies: Vec::new(),
-    };
-    let new: Id<Connection> = e
-        .execute(&draw(0))
-        .expect("a line")
-        .outcome
-        .primary
-        .unwrap()
-        .1
-        .cast();
-    let counter = |e: &Engine, c| e.model().table::<Connection>().get(&c).map(|c| c.number.clone());
+    let new = draw(&mut e, 0);
     let n = |n: u32| Some(NumberSpec::Assigned(ew_schema::AssignedNumber::new(n)));
     assert_eq!(
         [LINE, LINE_2, new].map(|c| counter(&e, c)),
@@ -394,14 +409,7 @@ fn the_line_tag_scheme_numbers_new_fluid_lines_per_page() {
         "the lines drawn before numbered with the scheme"
     );
     bulk(&mut e, &settings(json!({"line_tags": "none"}))).unwrap();
-    let plain: Id<Connection> = e
-        .execute(&draw(1))
-        .expect("a line")
-        .outcome
-        .primary
-        .unwrap()
-        .1
-        .cast();
+    let plain = draw(&mut e, 1);
     assert_eq!(counter(&e, plain), Some(NumberSpec::Unassigned));
     assert_eq!(counter(&e, LINE), n(1), "none keeps the counters");
     bulk(&mut e, &settings(json!({"line_tags": "page_counter"}))).unwrap();

@@ -540,8 +540,9 @@ fn a_tube_through_a_bulkhead_raises_no_crossing_and_one_without_does() {
     })
     .expect("moved");
     let named = crossings(&s);
+    let tube = format!("tube {} ", common::tube_at(&s, "-201X2:1"));
     assert!(
-        named.len() == 1 && named[0].contains("-201X2:1") && named[0].contains("from +CAB to +FLD"),
+        named.len() == 1 && named[0].contains(&tube) && named[0].contains("from +CAB to +FLD"),
         "{named:?}"
     );
 }
@@ -565,8 +566,9 @@ fn a_fitting_in_no_wall_ends_no_crossing() {
         .filter(|f| f.rule == "EW-FL-014")
         .map(|f| ew_api::checks::messages::render(f, "en-GB"))
         .collect();
+    let tube = format!("tube {} ", common::tube_at(&s, "-201X4:2"));
     assert!(
-        named.len() == 1 && named[0].contains("-201X4:") && named[0].contains("from +CAB to +FLD"),
+        named.len() == 1 && named[0].contains(&tube) && named[0].contains("from +CAB to +FLD"),
         "{named:?}"
     );
 }

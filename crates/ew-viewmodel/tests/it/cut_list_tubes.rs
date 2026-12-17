@@ -70,8 +70,8 @@ fn twenty_tubes_of_one_length_are_each_named_on_a_row_of_their_own() {
     let csv = row_export(&session.query(), &RowExport::Kind("cut_list".to_owned()), None)
         .unwrap()
         .csv;
-    // The Tubes group's rows: each one cabinet tube by its name in For, one piece of 500 mm; each part's pieces end
-    // with its Order length row.
+    // The Tubes group's rows: each one cabinet tube by its name in For (its tag), one piece of 530 mm (the sample's 15 mm
+    // at each end); each part's pieces end with its Order length row.
     let (rows, order): (Vec<Vec<String>>, Vec<Vec<String>>) = csv
         .lines()
         .skip_while(|l| !l.starts_with("heading,Tubes"))
@@ -84,10 +84,10 @@ fn twenty_tubes_of_one_length_are_each_named_on_a_row_of_their_own() {
     let mut names: Vec<&str> = rows.iter().map(|r| r[3].as_str()).collect();
     for row in &rows {
         assert!(
-            row[3].contains(" → ") && !row[3].contains(", "),
-            "one tube by its ends: {row:?}"
+            !row[3].is_empty() && !row[3].contains(", "),
+            "one tube by its tag: {row:?}"
         );
-        assert_eq!((row[4].as_str(), row[5].as_str()), ("1", "500"), "{row:?}");
+        assert_eq!((row[4].as_str(), row[5].as_str()), ("1", "530"), "{row:?}");
     }
     names.sort_unstable();
     names.dedup();

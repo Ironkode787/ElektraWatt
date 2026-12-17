@@ -3,8 +3,8 @@
   "id": "cce7adcc-587e-5c5e-940f-3e56ec33cc93",
   "library_id": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
   "item_id": "4ae9c93a-452e-5373-bdce-b8b24456bc2e",
-  "version": "0.1.5",
-  "sha256": "sha256:ed093b4918fe113e4a7391f2eea2a3f01f3cc601047823eefeb270d4dd34cdd8",
+  "version": "0.1.6",
+  "sha256": "sha256:291012d769760a89d8792a3d4ac4a4a71d9ad5e87f082e127c12ca9825bf335e",
   "meta": {
     "key": "EW-GEN-VTM-1",
     "licence": "CC0-1.0",
@@ -59,7 +59,10 @@
         {"designation": "2", "position": 3, "push_in_od": 6000000},
         {"designation": "4", "position": 3, "push_in_od": 6000000},
         {"designation": "2", "position": 4, "push_in_od": 6000000},
-        {"designation": "4", "position": 4, "push_in_od": 6000000}
+        {"designation": "4", "position": 4, "push_in_od": 6000000},
+        {"designation": "1", "thread": "G1/4"},
+        {"designation": "3", "thread": "G1/4"},
+        {"designation": "5", "thread": "G1/4"}
       ],
       "positions": 4
     }

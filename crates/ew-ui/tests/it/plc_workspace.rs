@@ -1366,7 +1366,12 @@ fn the_process_tag_and_fluid_settings_are_set_from_the_project_menu() {
     settle(&mut h);
     support::menu_node(&h, "Fluid settings…").click();
     settle(&mut h);
-    type_into(&mut h, "Cut allowance per end", "15");
+    assert_eq!(form_value(&h, "cut_allowance"), "15", "the sample's allowance");
+    h.get_by_label("Cut allowance per end").click();
+    h.run_ok();
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+    h.event(egui::Event::Text("20".to_owned()));
+    settle(&mut h);
     h.get_by_label("Per page").click();
     settle(&mut h);
     support::off_chrome(&h, "Apply").expect("Apply").click();
@@ -1377,7 +1382,7 @@ fn the_process_tag_and_fluid_settings_are_set_from_the_project_menu() {
         h.state().shell().dialog()
     );
     dispatch(&mut h, "fluid.settings", json!({}));
-    assert_eq!(form_value(&h, "cut_allowance"), "15");
+    assert_eq!(form_value(&h, "cut_allowance"), "20");
     assert_eq!(form_value(&h, "line_tags"), "page_counter");
     dispatch(&mut h, "ui.dismiss", json!({}));
     assert!(!h.state().shell().plc_addresses_at_terminals_on());

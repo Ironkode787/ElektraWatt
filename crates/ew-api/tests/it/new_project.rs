@@ -843,9 +843,15 @@ fn the_sample_saved_as_basic_without_devices_keeps_its_conventions() {
     assert_eq!(b["kind"], "basic");
     assert_ne!(b["id"], g["id"], "a new project ID");
     assert_eq!(b.get("basic_project"), None);
-    for member in ["settings", "master", "derivation_profile", "languages"] {
+    for member in ["master", "derivation_profile", "languages"] {
         assert_eq!(b.get(member), g.get(member), "the project's {member}");
     }
+    // The settings name the structure's nodes (the estimates' locations) by the basic project's own IDs.
+    assert_eq!(
+        crate::common::ids_numbered(&b["settings"].to_string()),
+        crate::common::ids_numbered(&g["settings"].to_string()),
+        "the project's settings"
+    );
     let (gc, bc) = (kind_counts(&sample), kind_counts(&basic));
     for kind in [
         "device",

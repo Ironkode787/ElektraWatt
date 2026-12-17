@@ -3,8 +3,8 @@
   "id": "470bd50f-b778-5bf5-ad21-d98c797c63b4",
   "library_id": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
   "item_id": "ace19b7d-0f62-5d5c-924c-dac73eeef2a7",
-  "version": "0.1.1",
-  "sha256": "sha256:647eb1026c95b4ed7b6cbadd554296b469809972cc7ac083ff884b193b66ce64",
+  "version": "0.1.2",
+  "sha256": "sha256:f6c1b5eaf707e2e494cd59f8849733eb80cd5715986637b0053b7dd0d0b296b2",
   "meta": {"key": "EW-GEN-BHF-6", "licence": "CC0-1.0", "sources": ["ew.original"]},
   "manufacturer": {
     "library": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
@@ -35,5 +35,8 @@
     "mount_kind": "door_cutout",
     "front_shape": "round",
     "holes": [{"x": 10000000, "y": 10000000, "hole": {"round": {"d": 12500000}}}]
+  },
+  "sections": {
+    "fluid": {"ports": [{"designation": "1", "push_in_od": 6000000}, {"designation": "2", "push_in_od": 6000000}]}
   }
 }
