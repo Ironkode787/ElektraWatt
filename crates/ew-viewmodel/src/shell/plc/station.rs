@@ -580,14 +580,22 @@ impl Area<State> {
                 .iter()
                 .map(|t| t.id.as_uuid())
                 .find(|id| view.rows.iter().any(|r| r.module == Some(*id)));
+            // A finding with a quick fix (EW-FL-021's Continue the drawing) has it as its button.
+            let mend = f.fix.as_ref().map(|fix| TodoFix::Action {
+                label: ew_api::checks::messages::fix_label(fix, lang),
+                action: "messages.fix",
+                params: json!({ "finding": f.fingerprint.to_string() }),
+            });
             out.push(StationTodo {
                 text: ew_api::checks::messages::render(f, lang),
                 error: true,
-                fix: card.map(|c| TodoFix::Action {
-                    label: strings::text(key!("rack-todo-show")).to_owned(),
-                    action: "plc.rack_select",
-                    params: json!({ "card": c.to_string() }),
-                }),
+                fix: card
+                    .map(|c| TodoFix::Action {
+                        label: strings::text(key!("rack-todo-show")).to_owned(),
+                        action: "plc.rack_select",
+                        params: json!({ "card": c.to_string() }),
+                    })
+                    .or(mend),
             });
         }
         for r in view

@@ -209,7 +209,8 @@ pub struct RackView {
     /// A valve terminal's Order code 1 and Order code 2 as its header shows them (doc 10 §3.7, [`header_places`]): the
     /// code at each place, empty where none is.
     pub header_codes: [String; 2],
-    /// EW-PLC-011's findings on the station, as the online check gives them.
+    /// EW-PLC-011's findings on the station, and on a valve terminal EW-FL-021's (doc 11 §3.2, *A terminal over several
+    /// pages*, rule 12), as the online check gives them.
     pub findings: Vec<Finding>,
     /// Whether the station's part describes it for the PLC (a PLC section); a bus device given to a PLC whose part
     /// says nothing of its modules has an open rack.
@@ -879,7 +880,10 @@ impl Session {
                 Vec::new()
             } else {
                 crate::checks::rules::plc_wiring::SlotRules.run(&q, &Scope::Station(id))
-            },
+            }
+            .into_iter()
+            .chain(crate::checks::rules::fluid::TerminalNotWhole.run(&q, &Scope::Device(id)))
+            .collect(),
             described,
             count,
             multipin,

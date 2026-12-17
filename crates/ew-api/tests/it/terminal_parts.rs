@@ -652,3 +652,127 @@ fn a_valve_in_its_cell_prints_its_tag_under_the_box() {
         .collect();
     assert_eq!(on_texts, Vec::<String>::new());
 }
+
+/// VT-32 with 16 positions drawn in three parts, 1–4 on 201, 5–12 on 202 and 13–16 on 203: the terminal.
+fn three_parts(s: &mut Session) -> Uuid {
+    let t = place_vt32(s, 16);
+    let p201 = fluid_page(s);
+    draw_parts(s, t, &[(1, Some(p201)), (5, None), (13, None)]).expect("drawn in parts");
+    t
+}
+
+/// The parts the station view of `terminal` names: each part's folio and the cells it holds.
+fn view_parts(s: &Session, terminal: Uuid) -> Vec<(String, std::ops::Range<usize>)> {
+    let view = s.rack_view(terminal).expect("its view");
+    view.parts.into_iter().map(|p| (p.folio, p.cells)).collect()
+}
+
+/// What a station view's change draws: each part's first position and page; else the sentence that refuses it.
+fn change(s: &Session, terminal: Uuid, change: &ew_api::output::PartsChange) -> Result<Vec<(u32, Option<Uuid>)>, String> {
+    match s.parts_change(terminal, change).expect("the entry applies") {
+        Ok(cmd) => Ok(cmd.parts.iter().map(|p| (p.first, p.page.map(|p| p.as_uuid()))).collect()),
+        Err(words) => Err(words.english()),
+    }
+}
+
+/// Rule 12: the station view names the parts, each with its folio and the cells it holds, and each position, an empty
+/// one too, the place of the cell that holds it: the place the cut marks and the configuration list's Drawn at name.
+#[test]
+fn the_station_view_names_the_parts_and_where_each_position_is_drawn() {
+    let mut s = project(2309);
+    let t = three_parts(&mut s);
+    assert_eq!(
+        view_parts(&s, t),
+        [("201".to_owned(), 0..4), ("202".to_owned(), 4..12), ("203".to_owned(), 12..16)]
+    );
+    let view = s.rack_view(t).expect("its view");
+    let places: Vec<String> = view.cells.iter().map(|c| c.place.clone().expect("each position is drawn")).collect();
+    for (cells, folio) in [(0..4, "201-"), (4..12, "202-"), (12..16, "203-")] {
+        assert!(places[cells].iter().all(|p| p.starts_with(folio)), "{places:?}");
+    }
+    let p202 = page_of(&s, "202");
+    let q = s.query();
+    let marks = &ew_api::output::page_valve_cells(&q, Id::from_uuid(p202))[0].marks;
+    let texts: Vec<&str> = marks.iter().map(|m| m.text.as_str()).collect();
+    assert_eq!(texts, [format!("{} →", places[3]), format!("→ {}", places[12])]);
+    let rows = q.get::<ew_derive::ValveTerminalRows>(());
+    let drawn_at: Vec<Option<String>> = rows
+        .iter()
+        .filter(|r| r.terminal == Id::from_uuid(t) && r.position.is_some())
+        .map(|r| ew_derive::drawn_at(&q, r))
+        .collect();
+    assert_eq!(drawn_at, places.into_iter().map(Some).collect::<Vec<_>>(), "the list's Drawn at");
+}
+
+/// Rule 12's entries, each one `valve_terminal.draw_parts` laid out by the one flow of the parts, or rule 8's sentence:
+/// Move to the part before takes 5–6 onto 201, Move to the next part 11–12 onto 203; a whole part moved on leaves
+/// 5–16 to 203, where they do not fit; Start a part here at 7 flows the rest over 203 and a new page; Join the drawing
+/// does not fit on 201; Move part to page offers the one fluid page that holds no part, and the page the part leaves
+/// goes with it.
+#[test]
+fn each_entry_of_the_station_view_draws_the_parts_or_says_why_not() {
+    use ew_api::output::PartsChange;
+    let mut s = project(2310);
+    let t = three_parts(&mut s);
+    let name = tag(&s, t);
+    let (p201, p202, p203) = (page_of(&s, "201"), page_of(&s, "202"), page_of(&s, "203"));
+    assert_eq!(
+        change(&s, t, &PartsChange::ToBefore(4..6)),
+        Ok(vec![(1, Some(p201)), (7, Some(p202)), (13, Some(p203))])
+    );
+    assert_eq!(
+        change(&s, t, &PartsChange::ToNext(10..12)),
+        Ok(vec![(1, Some(p201)), (5, Some(p202)), (11, Some(p203))])
+    );
+    let e = change(&s, t, &PartsChange::ToNext(4..12)).expect_err("5–16 do not fit on 203");
+    assert!(e.contains(&format!("positions 5–16 of {name} do not fit on 203")), "{e}");
+    assert_eq!(
+        change(&s, t, &PartsChange::Start(6)),
+        Ok(vec![(1, Some(p201)), (5, Some(p202)), (7, Some(p203)), (15, None)])
+    );
+    let e = change(&s, t, &PartsChange::Join).expect_err("1–16 do not fit on 201");
+    assert!(e.contains(&format!("positions 1–16 of {name} do not fit on 201")), "{e}");
+    run(&mut s, "page.create", json!({"kind": "fluid", "number": 210})).expect("page 210");
+    let p210 = page_of(&s, "210");
+    assert_eq!(s.part_pages(t, 12), [(p210, "210".to_owned())]);
+    let moved = change(&s, t, &PartsChange::ToPage(12, Some(p210))).expect("the part moves to 210");
+    assert_eq!(moved, [(1, Some(p201)), (5, Some(p202)), (13, Some(p210))]);
+    draw_parts(&mut s, t, &moved).expect("moved");
+    assert_eq!(view_parts(&s, t).last(), Some(&("210".to_owned(), 12..16)));
+    assert!(!folios(&s).contains(&"203".to_owned()), "the page the part left goes: {:?}", folios(&s));
+}
+
+/// Rule 11: the new pages a raised count flows onto, which the window numbers: none while the last part has room, one
+/// for each further page's worth.
+#[test]
+fn a_raised_count_needs_the_pages_its_positions_flow_onto() {
+    let mut s = project(2311);
+    let t = three_parts(&mut s);
+    assert_eq!(
+        [16, 20, 21, 32, 8].map(|n| s.count_new_pages(t, n)),
+        [0, 0, 1, 2, 0],
+        "203 holds 13–16 and has room for 8"
+    );
+}
+
+/// Rule 13: an empty position of a terminal drawn in parts is shown on the part that holds it, and its station view's
+/// To do lists EW-FL-021 with Continue the drawing.
+#[test]
+fn a_split_terminals_findings_show_the_part_and_reach_its_view() {
+    let mut s = project(2312);
+    let t = three_parts(&mut s);
+    let p202 = page_of(&s, "202");
+    let check = s.check(&ew_api::checks::PRE_DELIVERY, ew_api::checks::CheckMode::Online);
+    let empty = (check.findings.iter())
+        .find(|f| f.rule == "EW-FL-013" && f.discriminator == "empty:6")
+        .expect("position 6 is empty");
+    assert_eq!(empty.page, Some(Id::from_uuid(p202)));
+    let mut s = project(2313);
+    let (t, _) = filled_with_53(&mut s);
+    let view = s.rack_view(t).expect("its view");
+    assert!(
+        view.findings.iter().any(|f| f.rule == "EW-FL-021" && f.fix.is_some()),
+        "{:?}",
+        view.findings
+    );
+}

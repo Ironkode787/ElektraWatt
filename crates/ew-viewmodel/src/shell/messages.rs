@@ -843,10 +843,21 @@ impl Whole {
 }
 
 impl Whole {
-    /// `messages.fix {key?}`: previews the quick fix of a finding row (default the cursor row) and opens its card in the
-    /// Messages pane, whatever FR-UI-044's policy would say; a finding from a part's missing datum opens Parts at the
-    /// field (Edit part…); a finding without either refuses `reason-no-fix`.
+    /// `messages.fix {key?, finding?}`: previews the quick fix of a finding row (default the cursor row), or of the
+    /// finding of fingerprint `finding` (a station view's To do), and opens its card in the Messages pane, whatever
+    /// FR-UI-044's policy would say; a finding from a part's missing datum opens Parts at the field (Edit part…); a
+    /// finding without either refuses `reason-no-fix`.
     pub(crate) fn act_messages_fix(&mut self, p: &Map<String, Value>) -> Outcome {
+        match string_param(p, "finding") {
+            Err(e) => return e,
+            Ok(Some(fp)) => {
+                return match self.finding_of(fp) {
+                    Some(finding) => self.run_finding_fix(finding),
+                    None => Outcome::refused(key!("reason-no-fix")),
+                };
+            }
+            Ok(None) => {}
+        }
         let key = match string_param(p, "key") {
             Err(e) => return e,
             Ok(Some(k)) => k.to_owned(),

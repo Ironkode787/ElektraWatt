@@ -816,7 +816,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         ),
     ),
     with_params(
-        "key?:text",
+        "key?:text, finding?:text",
         hidden(in_navigator(with_icon(
             "wand",
             act(
