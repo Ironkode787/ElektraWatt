@@ -124,6 +124,7 @@ answers is deleted with a line in its report.
 
 - FT-2603 `ew-derive` (after WP-S1.36): A tube that ends at an interruption point has no estimated length: the estimate takes the locations of the tube's two ends on its own page and does not follow the line to the page it continues on. Until then such a tube wants a typed length (EW-FL-016 names it).
 - FT-2604 `ew-commands`: N-FL-5 counts only the assigned tube numbers of a page as taken, so it can hand out the number of a tube whose tag is frozen. Older than the tube workshop; it shows once numbers are frozen at a release and tubes are added after.
+- FT-2605 `ew-commands, ew-viewmodel, ew-reports` (after WP-S1.37): A medium cannot be changed in the window once it is made: no Properties row, table cell or form sets its name, pressure or kind, so a medium made before New medium… asked its Kind (an oil or a cooling water medium of an older project) stays pneumatic and is listed as an air supply in Air consumption; only a typed `fluid.medium.edit` changes it. Needs the edit path designed first (a cell of the Medium table or a form that keeps the medium's other values, the kind narrowed to the three words New medium… offers), and with it a Kind column offered under Columns in the Medium table and the printed medium overview.
 
 ## M6
 
