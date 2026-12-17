@@ -44,9 +44,10 @@ they are entered, and the three things the sheet does for a pneumatic part alone
    scrolled to its end, so that the four rows of Pneumatics and Or start from are in view, the Cabinet cards above
    them and the Devices a scroll away. At 2560 × 1440 the cards grow with the width and the question fits whole.
 2. **A card is a start,** declared once among the starts of the place (`ew_api::parts::STARTS`, §5.5): its kind and
-   presets, the pieces it begins with by their function definitions, and the function categories it is for (a
-   category, or a category and its second level, as `CylinderFluid.Gripper`). Those categories are the one place that
-   says which functions a card is for: What it is lists the pieces of them first and then every other piece; the kind
+   presets and the pieces it begins with by their function definitions. The function categories a card is for (a
+   category, or a category and its second level, as `CylinderFluid.Gripper`) are its kind's, declared with the kinds
+   (`ew_derive::part_fields::PneuKind::categories`), where rule 3 reads them: the readers of a part's fields cannot
+   reach the starts. Those categories are the one place that says which functions a card is for: What it is lists the pieces of them first and then every other piece; the kind
    (rule 3) reads them; New part… of Choose part… finds its card by them (rule 11).
 3. **The kind a part is** is read from the part, the first of these that holds, and never stored:
    1. **Tube**: its part kind is tube;
@@ -77,7 +78,8 @@ they are entered, and the three things the sheet does for a pneumatic part alone
    value typed wins. Nothing is written for the greyed value, as for Listed under (§5.4).
 6. **What it is shows pictures for pneumatic pieces.** In the list of What it is, a row of a pneumatic piece is two
    rows high, its symbol drawn at its left, so that "5/2 valve, solenoid and spring" is a picture to click; the picture
-   beside the sheet follows the list's active row. Electrical pieces keep their rows.
+   beside the sheet follows the list's active row where it is a pneumatic piece's, and shows the piece chosen while an
+   electrical row is active. Electrical pieces keep their rows.
 7. **What a kind shows** is the table below; a field or a group a kind does not show is shown where the part holds a
    value in it, so nothing held is ever hidden (a starter part, an imported part, a part typed by hand). A field so
    shown that is emptied stays while the part is open, the sheet holding still (§5.4), and is not shown the next time.
@@ -97,24 +99,26 @@ they are entered, and the three things the sheet does for a pneumatic part alone
     under Add sensors…: a group of its own would fold the tab's last groups at 1920 × 1080 in the pseudo-locale, and
     the button under Add sensors… takes no room. The menu and the palette read "New pneumatic part…" / "Nieuw
     pneumatisch artikel…"; its icon is a box with a plus. The action `fluid.part_new`: Parts opens on What is it? at its
-    Pneumatics cards, as `parts.new {group: "pneumatics"}`
-    opens it (`group` names a group of the question; another name is refused as a parameter that is not known). It is
-    greyed with no project open, as New part… is. The device browser opened at the pneumatic parts (Fluid symbol,
-    Valve terminal, Air supply) has New part… at its foot as always; there it opens the question at its Pneumatics
-    cards too.
+    Pneumatics cards, as `parts.new {group: "pneumatics"}` opens it (`group` names a group of the question; another
+    name is refused as a parameter that is not known). It is greyed where the project cannot be written (none open, or
+    open read-only), as the Fluid tab's other commands are. The device browser opened at the pneumatic parts (Fluid
+    symbol, Valve terminal, Air supply) has New part… at its foot as always; there it opens the question at its
+    Pneumatics cards too.
 11. **A part for a device that has none** is Choose part…'s New part… (§5.11). On a device whose main function is one a
     pneumatic card is for (rule 2), it opens that card's sheet at once, with the device's function as the first piece
     and the device's symbol as that piece's symbol, so that the part draws the device as it is drawn; Save and use for
-    -201M1 returns to the dialog with it chosen, as for any part. A device of another function opens What is it? as
-    before.
+    -201M1 returns to the dialog with it chosen, as for any part. A valve at a terminal's position opens Valve for a
+    terminal. A function of a library of his own, which What it is cannot name, leaves the card's first piece as it
+    begins. A device of another function opens What is it? as before.
 12. **Use it now.** The toast of the Save of a new part ("… is in the project and in My parts.") offers **Use it now**
     (Nu gebruiken) for a kind a page places by itself: Parts closes as Back closes it, and the part is placed as the
     Fluid tab's Place buttons place it, on the page shown where it is a fluid page, else on the nearest fluid page or
     a new one: a drawn kind on the pointer as the device browser gives it (`place.pick`), a valve terminal with its
     Positions card ([11](11-valve-terminals.md) §3.2 rule 2), a tube as the Tube tool with it as its tube. A valve for a
     terminal, a sensor and a fitting are placed where they belong (a terminal's position, Add sensors… on a cylinder, a
-    tube's end), so their toast offers nothing. Where the toast offers Use it for -102F1… (a part made from another
-    that devices use, §5.8), that offer stands alone; with no project open there is none.
+    tube's end), so their toast offers nothing. It is offered for a part made in Parts itself, not for one made in
+    passing (for a field, from the part dialog or a station's view) nor for one of a series (Save and another); with no
+    project open there is none.
 13. **Reads as.** The sheet's heading (the part number, the description, the maker) is how the parts list names the
     part; no second line repeats it.
 
@@ -154,11 +158,13 @@ Replace in this project…, lists every device that changes before Apply.
 
 **Stored and derived.** No member is new and the project format does not change: the part data are
 [11](11-concepts-rules.md) §2.6's. A valve of one's own has `fluid.solenoids`, written by Save from its function (rule 4),
-as a starter valve has. The kind, the fields a kind shows, the greyed Mode of operation and the marks of a
-type's reading are derived; the cards and their categories are the starts' declaration. An older project and its
-parts open unchanged, with no step on open, and show their kind's fields. The commands are new, not the format:
-`fluid.part_new` and the parameter `group` of `parts.new`. The import's table gains fluid rows and rows that name a
-group ([14](14-eplan-dxf-step.md) §5.2), a data file of the import, not of a project.
+as a starter valve has. A valve's coil voltage is held once, in `fluid.coil` (the starter valves no longer repeat it
+among their technical data); EW-PLC-014 reads a valve's coil power and voltage where its technical data give none
+([10](10-plc-behaviour.md)). The kind, the fields a kind shows, the greyed Mode of operation and the marks of a
+type's reading are derived; the cards are the starts' declaration, their categories the kinds' (rule 2). An older
+project and its parts open unchanged, with no step on open, and show their kind's fields. The commands are new, not
+the format: `fluid.part_new` and the parameter `group` of `parts.new`. The import's table gains fluid rows and rows
+that name a group ([14](14-eplan-dxf-step.md) §5.2), a data file of the import, not of a project.
 
 **Checks and lists.** No rule is new. Ready for lists what a kind's readers lack and no more (the table above);
 Clamp check counts no port (§5.14.2). The coil check (EW-FL-009) reaches a valve of one's own once its solenoids are
@@ -221,8 +227,9 @@ clamp of the plug they take (screw, 0.5 to 1.5 mm², one wire), so that they sta
    (the piston inside the series) and XY-S032-0100 (one whole number) give no reading, never a wrong one.
 3. **Only a cylinder.** The reading is made on a part of the kind Cylinder alone (rule 3), never on a gripper or a
    rotary drive, whose second number is a jaw stroke or an angle, nor on another kind.
-4. **When.** When the Type (or the part number read in its place) is changed and left (Enter, Tab or another field),
-   and when a part with a Type becomes a cylinder (its piece chosen); never when a part opens.
+4. **When.** When the Type (or the part number read in its place) is changed, at each change the sheet is given, and
+   when a part with a Type becomes a cylinder (its piece chosen); never when a part opens. A size that holds the
+   reading before follows the next (rule 5), so what stands when the Type is left is that Type's reading.
 5. **What it fills.** Piston diameter and Stroke, each where it is empty or holds what the type before it read, so a
    part made Like this and given another type follows it; a value typed otherwise stays. Piston rod diameter and Mode
    of operation are not read. The values are the draft's: Save writes them and Discard drops them, with the rest.
