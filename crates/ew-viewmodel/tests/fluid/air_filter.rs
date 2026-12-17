@@ -25,8 +25,16 @@ fn shown(s: &ShellModel) -> Vec<String> {
 fn a_filter_keeps_its_supplys_frame_and_drops_a_supply_with_nothing_that_matches() {
     let tmp = Tmp::new("air-filter");
     let mut s = tmp.sample_in(Mode::Headless, true, "201");
-    done(&mut s, "fluid.medium_new", json!({"name": "Compressed air", "p_nom": "6"}));
-    done(&mut s, "fluid.medium_new", json!({"name": "Station 2", "p_nom": "4"}));
+    done(
+        &mut s,
+        "fluid.medium_new",
+        json!({"name": "Compressed air", "p_nom": "6"}),
+    );
+    done(
+        &mut s,
+        "fluid.medium_new",
+        json!({"name": "Station 2", "p_nom": "4"}),
+    );
     done(&mut s, "select.set", json!({"refs": ["tag:-201X1"]}));
     done(&mut s, "props.edit", json!({"row": "device/derived.medium"}));
     let at = s
@@ -48,12 +56,20 @@ fn a_filter_keeps_its_supplys_frame_and_drops_a_supply_with_nothing_that_matches
         .clone();
     // One cylinder's tag: its supply's row, the cylinder, the supply's leakage and its unit, the supply -201X1 itself
     // (EW-GEN-AIR-1 gives a nominal flow). Station 2 matches nothing and goes whole, All supplies with it.
-    done(&mut s, "navigator.filter", json!({"kind": "air", "text": "-201M1"}));
+    done(
+        &mut s,
+        "navigator.filter",
+        json!({"kind": "air", "text": "-201M1"}),
+    );
     assert_eq!(
         shown(&s),
         ["Compressed air", "-201M1", leakage.as_str(), "-201X1"]
     );
     // A supply's own name keeps its frame and none of its cylinders.
-    done(&mut s, "navigator.filter", json!({"kind": "air", "text": "Station"}));
+    done(
+        &mut s,
+        "navigator.filter",
+        json!({"kind": "air", "text": "Station"}),
+    );
     assert_eq!(shown(&s), ["Station 2", leakage.as_str()]);
 }

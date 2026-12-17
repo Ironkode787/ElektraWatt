@@ -129,9 +129,14 @@ fn the_actuator_tables_opening_columns_show_whole_at_1920_in_english_and_dutch()
         dispatch(&mut h, "navigator.show", json!({"kind": "actuators", "on": true}));
         settle(&mut h);
         settle(&mut h);
-        let opening = ew_viewmodel::navigators::table::opening_columns(NavKind::Actuators).expect("an opening set");
+        let opening =
+            ew_viewmodel::navigators::table::opening_columns(NavKind::Actuators).expect("an opening set");
         let labels: Vec<String> = {
-            let nav = h.state().shell().nav(NavKind::Actuators).expect("the Actuator table");
+            let nav = h
+                .state()
+                .shell()
+                .nav(NavKind::Actuators)
+                .expect("the Actuator table");
             let t = nav.table().expect("its columns");
             t.columns
                 .iter()
@@ -152,9 +157,10 @@ fn the_actuator_tables_opening_columns_show_whole_at_1920_in_english_and_dutch()
             .filter_map(|n| n.accesskit_node().label())
             .collect();
         for label in &labels {
-            let shown = whole
-                .iter()
-                .any(|w| w.strip_prefix(label.as_str()).is_some_and(|r| r.starts_with([' ', ','])));
+            let shown = whole.iter().any(|w| {
+                w.strip_prefix(label.as_str())
+                    .is_some_and(|r| r.starts_with([' ', ',']))
+            });
             if !shown {
                 cut.push(format!("{language}: {label}"));
             }

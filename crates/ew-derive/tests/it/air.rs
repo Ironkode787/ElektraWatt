@@ -443,7 +443,8 @@ fn the_story_of_station_2_computes_whole_from_the_documents_numbers() {
     const Q6: u128 = 0x90e;
     const M6: u128 = 0x90f;
     let mut fx = base();
-    fx.node(CAB, "location", "CAB", None).node(FLD, "location", "FLD", None);
+    fx.node(CAB, "location", "CAB", None)
+        .node(FLD, "location", "FLD", None);
     fx.project_set(
         "settings",
         json!({"fluid": {"estimates": [{"a": uid(CAB), "b": uid(FLD), "length": 3_000_000_000_i64}]}}),
@@ -493,13 +494,21 @@ fn the_story_of_station_2_computes_whole_from_the_documents_numbers() {
     let s = rows.supply(id(AIR)).expect("the supply");
     assert_eq!((s.counted, s.actuators.len()), (4, 6));
     assert_eq!(litres(s.leakage, 1), dec("36.5"), "Leakage 10 %");
-    assert_eq!((litres(s.total, 1), s.approx), (dec("401.5"), true), "≈ 401.5 Nl/min");
+    assert_eq!(
+        (litres(s.total, 1), s.approx),
+        (dec("401.5"), true),
+        "≈ 401.5 Nl/min"
+    );
     let rows_printed = printed
         .iter()
         .map(|r| r.0)
         .chain([litres(s.leakage, 1)])
         .try_fold(Dec3::ZERO, Dec3::checked_add);
-    assert_eq!(rows_printed, Some(dec("401.6")), "the printed rows differ from the total in the last digit");
+    assert_eq!(
+        rows_printed,
+        Some(dec("401.6")),
+        "the printed rows differ from the total in the last digit"
+    );
     // 401.54 / 1 500 = 26.8 % and 401.54 / 300 = 133.8 %, above its nominal flow (EW-FL-019).
     let (_, source) = rows.unit(id(AS1)).expect("the air supply");
     assert_eq!((source.share(), source.over()), (Some(dec("27")), false));

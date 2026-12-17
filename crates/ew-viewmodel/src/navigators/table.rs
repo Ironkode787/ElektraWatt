@@ -449,9 +449,9 @@ fn keep_air_frames(table: &NavTable, kept: &mut [bool]) {
             .find(|&i| head(i))
             .unwrap_or(table.nodes.len());
         if kept[start..end].contains(&true) {
-            for i in start..end {
+            for (i, keep) in kept.iter_mut().enumerate().take(end).skip(start) {
                 let frame = (i == start && head(i)) || has(i, "leakage") || has(i, "unit");
-                kept[i] |= frame && table.nodes[i].table_row;
+                *keep |= frame && table.nodes[i].table_row;
             }
         }
         start = end;

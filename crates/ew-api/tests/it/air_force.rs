@@ -320,7 +320,10 @@ fn a_valve_flow_below_the_speeds_need_is_told_on_a_terminals_valve_and_on_a_stan
         "fluid.medium.define",
         json!({"function": body.to_string(), "idx": port_1, "medium": medium.to_string()}),
     );
-    for (s, what) in [(&mut on_terminal, "on the terminal"), (&mut stand_alone, "stand-alone")] {
+    for (s, what) in [
+        (&mut on_terminal, "on the terminal"),
+        (&mut stand_alone, "stand-alone"),
+    ] {
         assert_eq!(
             speed_and_valve_flow(s, "1300"),
             ("400".to_owned(), true),
@@ -380,10 +383,21 @@ fn the_printed_air_lists_cut_no_text_and_print_their_headings_at_one_size() {
         json!({"set": {"name": "Compressed air, station 2", "p_nom": "4"}}),
     );
     for (tag, duty) in [
-        ("-201M1", [("duty.cycles", json!("12")), ("duty.load", json!("250")), ("duty.speed", json!("500"))]),
+        (
+            "-201M1",
+            [
+                ("duty.cycles", json!("12")),
+                ("duty.load", json!("250")),
+                ("duty.speed", json!("500")),
+            ],
+        ),
         (
             "-201M2",
-            [("duty.load", json!("400")), ("duty.speed", json!("500")), ("function_text", json!({"en": "Push the part out"}))],
+            [
+                ("duty.load", json!("400")),
+                ("duty.speed", json!("500")),
+                ("function_text", json!({"en": "Push the part out"})),
+            ],
         ),
     ] {
         let d = device(&s, tag);
