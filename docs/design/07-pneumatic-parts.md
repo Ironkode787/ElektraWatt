@@ -178,9 +178,7 @@ written. The parts list prints a part as before.
 
 **Left out.** A valve's function read from its type (the sheet asks it in one click); a table of type families a
 person extends (one rule reads the families that write series-piston-stroke, and the others are typed in a minute);
-cushioning and position sensing as fields (rule 9); a second Reads as line (rule 13); a push-in fitting from an EDZ,
-which no fluid row maps: it comes in as a part without a function, and a fitting of that maker is made on the Fitting
-card.
+cushioning and position sensing as fields (rule 9); a second Reads as line (rule 13).
 
 #### 5.14.1 The table Ports
 
@@ -197,7 +195,10 @@ the kind; a column a kind does not show is shown where a row holds a value in it
 | Port thread / Poortschroefdraad | `thread` | yes | — | yes | yes | yes |
 
 1. **The rows begin as the ports the pieces draw,** in their function definition's order (A, B; 1 to 5; a service
-   unit's 1, 2, 3), each named in its Port cell as text. A valve for a terminal's rows are its working ports 2 and 4
+   unit's 1, 2, 3), each named in its Port cell as text: as the piece names that pin, else as its function definition
+   names the point, so that a part whose pins carry a maker's names (a cylinder's 1 and 2, read from its file,
+   [14](14-eplan-dxf-step.md) §5.2.1) has one row per port under the name its devices print and the port's readers
+   look up. A valve for a terminal's rows are its working ports 2 and 4
    (where its function has a 4), since 1, 3 and 5 are the terminal's; a valve terminal's rows are 2 and 4 with no
    position. A row whose other cells are empty is not written. Add port (Poort toevoegen) adds a row for a port the
    pieces do not draw: a pilot port, a terminal's port at one position.

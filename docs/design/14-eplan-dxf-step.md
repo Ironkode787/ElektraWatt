@@ -20,7 +20,8 @@ EPLAN macros (`.ema`, `.ems`, `.emp`) reference EPLAN's own symbol libraries; th
 
 - **Container.** 7-Zip normally, ZIP for a minority (C-1, EW-IMP-203); content sniffing decides. Encrypted archives
   are refused. Members are read under the archive limits of §11, and only `*.part.xml`, pictures, drilling and
-  connection-point data are opened.
+  connection-point data, and the schematic macro a part without function templates names (§5.2.1 rule 3), are
+  opened.
 - **Initiation.** User action only, local file only; the Data Portal terms notice is shown before the first EDZ
   import of a session and logged (EW-IMP-201, FR-IMP-026; wording in [07](07-symbols-parts-macros.md) §3.6). The
   network sandbox job asserts that the import opens no connection (NFR-PRIV-01).
@@ -35,6 +36,9 @@ EPLAN macros (`.ema`, `.ems`, `.emp`) reference EPLAN's own symbol libraries; th
 | `P_ARTICLE_PICTUREFILE` | picture asset, user library only |
 | `<variant>` (`P_ARTICLE_VARIANT`) | part variant |
 | `<functiontemplate connectionDesignation connectiondescription terminalNr functiondefinition>` | template function with CPs; FnDef through `fndef-map.toml` (EPLAN category/group/id → EW FnDef), else a generic pin (EW-IMP-202) |
+| `P_ARTICLE_GROUPSYMBOLMACRO` (a part without templates) | its functions, read from that macro as templates (§5.2.1 rules 2 and 3) |
+| `P_ARTICLE_PRODUCTSUBGROUP` | a tube part or a fitting (§5.2.1 rule 1) |
+| `P_ARTICLE_CONNECTIONDESIGNATION` (of the first `<variant>`) | the threads of a drawn fluid part's ports (§5.2.1 rule 9) |
 | `<accessorylist>`, `<freeproperty>` | accessories; user properties |
 | `<drillingPosition>`, connection-point patterns | `FeaturePattern`, 3D CP data in the EW part frame with the source transform kept ([12](12-panel-layout.md) OQ 13) (FR-IMP-027) |
 | `.e3d` | ignored in favour of STEP (EW-IMP-204) |
@@ -42,44 +46,179 @@ EPLAN macros (`.ema`, `.ems`, `.emp`) reference EPLAN's own symbol libraries; th
 
 - **Pins.** The template order is kept; natural sort applies within a group of equal function definitions. Duplicate
   designations stay distinct by CP index (REF-029): the 2904602 template yields L, N, PE, +, +, −, −.
-- **Fluid rows.** `fndef-map.toml` maps EPLAN's fluid function definitions, by the numbers of EPLAN's published table
-  of function definitions, to the starter set's, where the two have the same connection points. A row may leave out
-  its `id`: it then maps every id of its category and group that no row with an id maps (EPLAN numbers a valve's
-  flow paths in the id, which EW's function definition draws).
+- **Fluid parts.** A pneumatic part comes in as its kind, with its ports, its coils and what else its file says with
+  certainty (§5.2.1).
 
-  | EPLAN (category.group.id) | EW function definition |
-  |---|---|
-  | 5100.1 (2/2 directional control valve) | `ew.fn.valve-2-2-nc-sol-spring` |
-  | 5100.2 (3/2 directional control valve) | `ew.fn.valve-3-2-sol-spring` |
-  | 5100.7 (5/2 directional control valve) | `ew.fn.valve-5-2-sol-spring` |
-  | 5100.8 (5/3 directional control valve) | `ew.fn.valve-5-3-cc` |
-  | 5101.1.6 (one-way flow control valve) | `ew.fn.flow-control-one-way` |
-  | 5101.1.9 (throttle valve) | `ew.fn.throttle` |
-  | 5101.1.10 (non-return valve) | `ew.fn.check-valve` |
-  | 5401.2.1 (filter, 2 connection points) | `ew.fn.filter` |
-  | 5500.1.1 (cylinder, 1 connection point) | `ew.fn.cylinder-single-acting` |
-  | 5500.2.1 (cylinder, 2 connection points) | `ew.fn.cylinder-double-acting` |
-  | 5504.1.2 (suction cup) | `ew.fn.suction-cup` |
-  | 5901.1.2 (silencer) | `ew.fn.silencer` |
-  | 5901.1.3 (lock, plug) | `ew.fn.plug-fluid` |
-  | 6100.1.1 (pressure sensor, 1 fluid connection point) | `ew.fn.pressure-switch` |
+#### 5.2.1 Fluid parts from a maker's files
 
-  A fluid template no row maps (a 4/2 or a 5/4 valve, a quick exhaust valve of two connection points where EW's has
-  three, a logic item that may be an OR or an AND) is a generic pin as any other (EW-IMP-202); in Parts the part is
-  drawn as its kind by choosing What it is ([07](07-pneumatic-parts.md) §5.14). The user's table wins over these rows
-  as over the others.
-- **A valve's coils.** In a part one of whose templates maps to a directional valve, a template on one of EPLAN's
-  coil definitions (category 200) is a coil of the valve, `ew.fn.valve-coil`: it is a valve part as one made in
-  Parts is, the valve its main function, each coil a function of its own. The file's coils say how many solenoids
-  the valve has, none for a valve without one: where the mapped valve function names another count, the import takes
-  the one variant of its way and positions that names as many (monostable, bistable); without one it keeps the
-  coils and says so (EW-IMP-202). The pneumatic section holds the function's solenoids the coils reach, in order, as
-  Parts draws them ([07](07-pneumatic-parts.md) §5.14 rule 4), so a Save there rewrites nothing. A function
-  definition is a directional valve's or a cylinder's by the card of What is it? its category is for (Valve,
-  Cylinder).
-- **A cylinder's sizes.** For a part whose main template maps to a cylinder (`CylinderFluid`), `P_ARTICLE_TYPENR`, else
-  (where the article has none) `P_ARTICLE_PARTNR`, is read by the one rule of [07](07-pneumatic-parts.md) §5.14.3 into
-  `fluid.cylinder {piston, stroke}`, as Parts reads its Type; a type that reads nothing writes nothing.
+**The concept.** A maker's EDZ for a pneumatic part often holds no function template: the part's functions stand in
+the schematic macro the part names and the archive ships, and the part file adds EPLAN's product group and its ports'
+connection designations. The import makes of it what the card of its kind makes in Parts ([07](07-pneumatic-parts.md)
+§5.14): a tube or a fitting by its product group, a drawn part by its pieces with its ports, its coils and its pilot,
+a cylinder with its threads and the sizes its type reads. It never guesses a value: what the file does not say with
+certainty stays empty, and the part's card asks for it as it asks a part made by hand (Lacks something, Ready for);
+where a number of EPLAN's names several of EW's functions, the table names one and a note says so. The macro
+is a second format, read as narrowly as the part file: a few attributes of one variant; nothing is drawn from it
+(§5.1).
+
+**The rules.**
+
+1. **A tube and a fitting by their product group.** `P_ARTICLE_PRODUCTSUBGROUP` is EPLAN's own numbering of its parts
+   management's product subgroups, the same for every maker. Three name a kind that is never drawn:
+
+   | Subgroup | EPLAN's word | The part |
+   |---|---|---|
+   | 82 | Tubes | a tube part (`kind: tube`) |
+   | 217 | Pipes | a tube part |
+   | 126 | Screw connections | a fitting (`kind: accessory`, `fluid.fitting {}`) |
+
+   Such a part reads no function, neither its templates nor its macro: it has no piece and no pin. A tube part's
+   template on a connection (EPLAN's category 4, whose designation is the connection's colour or number) gives its
+   colour, `fluid.tube.colour`, where the designation is a colour code as EW writes one (BU, BK, GNYE), else nothing.
+   Every other part's kind follows its pieces (doc 07 §5.14 rule 3): a product group names no valve's way and no
+   cylinder's acting, and the import takes no piece from one.
+2. **Where the functions come from.** A part's function templates; a part with none, the functions of its schematic
+   macro (`P_ARTICLE_GROUPSYMBOLMACRO`, EPLAN's "Schematic macro"). The graphical macro (`P_ARTICLE_MACRO`, a layout
+   outline) is never read, and a part with templates never reads its macro. A function of the macro becomes a template
+   as the part file's do (its definition, its points by name with their descriptions); from there the two are one:
+   the same table, the same rules 4 to 10, the same code.
+3. **The macro read.** The macro is the archive's member whose name ends in `/` and the path the part gives after
+   `$(MD_MACROS)\` (`\` read as `/`, letter case ignored), read under the archive limits of §11 and the XML limits of
+   the symbol import (no DTD; the depth, attribute and value bounds). Of it only this is read:
+   1. the root `EplanPxfRoot`, with `PxfVersion="1.23"`;
+   2. of its `MacroVariant` children one: the first whose `MacroFuncType` is 8 (EPLAN's fluid representation), else
+      the first; the others repeat the same functions at another angle or in another representation;
+   3. in it, every `O17` element that carries `A1381`, at any depth, in document order, as one function: its
+      definition `A1381`.`A1382`.`A1383` (category, group, id; each trimmed, none empty, else the element is passed
+      over), its points `A185` split at `;`, and their descriptions `A186` split the same way, by position.
+
+   Nothing else is read: no graphic, position, text, other attribute or other variant. A part whose macro is not in
+   the archive, or is above a limit, no XML, of another PXF version or without a function, comes in as before, without
+   a piece, and EW-IMP-209 says which; the file is never refused for a macro.
+4. **Pieces.** A function whose definition a row of the table maps is a piece of the part, as a template is (one per
+   function definition, its pins together). The part's main piece is a valve part's valve, else the first piece with
+   pins, as before.
+5. **Points and the functions that are no piece.** A named point is a pin; a point without a name is passed over.
+   1. A function no row maps that names no point makes nothing and is not reported: a frame (EPLAN's black boxes 1303
+      and 6003), a graphic part of a function, a junction inside a valve's drawing (a distributor, 5900, with unnamed
+      points), an operating element without a port. One that names a point makes a generic black box of those pins, as
+      before (EW-IMP-202, said once per definition of a part).
+   2. **A device connection is the main piece's.** A function on EPLAN's device connections, 6002 for fluid power and
+      1302 for electrical engineering, is no piece: its named points are pins of the part's main piece, each with its
+      description (a valve's ports 1 to 5, which a macro may name one connection at a time; a sensor's wires BK, BN and
+      BU).
+   3. **A pilot.** An operating element (5103) that names a point is the valve's pilot: the point (14) is a pin of the
+      valve.
+   4. **A coil.** In a part whose main piece is a directional valve, a function on EPLAN's coil definitions (200) or on
+      its electrical valve definitions (1100, the solenoid's electrical side, as a maker's macro holds it) is a coil of
+      the valve, `ew.fn.valve-coil`, a piece of its own, its named points its pins (x1, x2).
+6. **One piece of two.** A row may name in `of` the definitions a maker draws its piece from, side by side: a part that
+   has a function of each definition the row lists has the row's piece in their place, once, its pins the named points
+   of those functions, each name once, in their order. The shipped table draws the one-way flow control (5101.1.6) of
+   a throttle (5101.1.9) and a non-return valve (5101.1.10). A part with one of them alone keeps that one.
+7. **A valve's actuation.** A valve has as many solenoids as coils (rule 5.4) and as many pilots as pilot points (rule
+   5.3). The function its row names stays where it names as many of each; else the one function of the same way and
+   positions that names as many takes its place (monostable or bistable by its coils, a pilot valve by its pilot);
+   where none or several do (no number of a macro tells a lever from a push button), the row's function stays and
+   EW-IMP-202 says what the file has. The pneumatic section holds the function's solenoids the coils reach, in order,
+   as Parts draws them (doc 07 §5.14 rule 4), so a Save there rewrites nothing. A function definition is a directional
+   valve's or a cylinder's by the card of What is it? its category is for (Valve, Cylinder).
+8. **A sensor.** A part whose main piece is the function the Sensor card of Parts begins after its mark
+   (`ew.fn.proximity-sensor-pnp`, doc 07 §5.14) has that mark, `ew.fn.cylinder-sensor`, as its main piece before it,
+   as the card begins a sensor: it is mounted on a cylinder by Add sensors… and wired as any
+   ([11](11-actuators-sensors.md) §3.4 rule 2). The shipped table maps a proximity switch (603.99) to that function,
+   the starter set's one three-wire sensor; EPLAN's number does not tell PNP from NPN or a normally open output from a
+   normally closed one, and EW-IMP-210 says so for each such part.
+9. **Pins go to the points of their name.** Within a piece, where every pin's name is a point of its function
+   definition, each pin is that point (a sensor's BK, BN and BU in whatever order the file gives them; a valve's 1 to 5
+   and 14); else the pins are its points in natural order (a cylinder's 1 and 2 are A and B). The pins keep the file's
+   names.
+10. **Threads.** `P_ARTICLE_CONNECTIONDESIGNATION` of the part's first `<variant>`, one line per connection, gives the
+    threads of a drawn fluid part's ports: the k-th line is the thread of the main piece's k-th port in the order of
+    rule 9, written as `fluid.ports[] {designation: the pin's name, thread}`, where the lines are exactly as many as
+    those ports; else no thread is read. A line is text, as Port thread is (doc 07 §5.14.1 rule 3).
+11. **Nothing from the note.** `P_ARTICLE_NOTE` is not read: its lines ("Piston diameter : 32 mm") are a maker's own
+    words, in up to 25 languages, not a form of EPLAN's. A tube's diameters, a valve's flow, a coil's voltage, a
+    fitting's thread and tube size stay empty, and the part's card asks for them.
+12. **Read again.** A part read again lays what its file knows over the part held, as before; of the pneumatic section
+    a port's thread where the held port has none, a tube's colour where the held tube has none, a cylinder's sizes
+    where the held cylinder has none: what a person typed stays.
+
+**The fluid rows** of `fndef-map.toml` map EPLAN's fluid function definitions, by the numbers of EPLAN's published
+table of function definitions, to the starter set's where the two have the same connection points. A row may leave out
+its `id`: it then maps every id of its category and group that no row with an id maps (EPLAN numbers a valve's flow
+paths and its actuation in the id, which EW's function definition draws and rule 7 chooses). `of` lists definitions as
+`"c.g.i"` (rule 6).
+
+| EPLAN (category.group.id) | EW function definition |
+|---|---|
+| 5100.1 (2/2 directional control valve) | `ew.fn.valve-2-2-nc-sol-spring` |
+| 5100.2 (3/2 directional control valve) | `ew.fn.valve-3-2-sol-spring` |
+| 5100.7 (5/2 directional control valve) | `ew.fn.valve-5-2-sol-spring` |
+| 5100.8 (5/3 directional control valve) | `ew.fn.valve-5-3-cc` |
+| 5101.1.6 (one-way flow control valve), `of` 5101.1.9 and 5101.1.10 | `ew.fn.flow-control-one-way` |
+| 5101.1.9 (throttle valve) | `ew.fn.throttle` |
+| 5101.1.10 (non-return valve) | `ew.fn.check-valve` |
+| 5401.2.1 (filter, 2 connection points) | `ew.fn.filter` |
+| 5500.1.1 (cylinder, 1 connection point) | `ew.fn.cylinder-single-acting` |
+| 5500.2.1 (cylinder, 2 connection points) | `ew.fn.cylinder-double-acting` |
+| 5504.1.2 (suction cup) | `ew.fn.suction-cup` |
+| 5901.1.2 (silencer) | `ew.fn.silencer` |
+| 5901.1.3 (lock, plug) | `ew.fn.plug-fluid` |
+| 6100.1.1 (pressure sensor, 1 fluid connection point) | `ew.fn.pressure-switch` |
+| 603.99 (proximity switch) | `ew.fn.proximity-sensor-pnp` |
+
+A fluid function no row maps (a 4/2 or a 5/4 valve, a quick exhaust valve of two connection points where EW's has
+three, a logic item that may be an OR or an AND) is a generic pin as any other (EW-IMP-202); in Parts the part is drawn
+as its kind by choosing What it is ([07](07-pneumatic-parts.md) §5.14). The user's table wins over these rows as over
+the others; his rows may use `of` as well.
+
+**A cylinder's sizes.** For a part whose main piece maps to a cylinder (`CylinderFluid`), `P_ARTICLE_TYPENR`, else
+(where the article has none) `P_ARTICLE_PARTNR`, is read by the one rule of [07](07-pneumatic-parts.md) §5.14.3 into
+`fluid.cylinder {piston, stroke}`, as Parts reads its Type; a type that reads nothing writes nothing.
+
+**What a person sees.** *The plan's case.* He downloads a maker's EDZ for a cylinder, a solenoid valve, a piloted
+valve, a one-way flow control, a push-in fitting, a tube and a cylinder sensor, and imports them in Parts (Import…,
+past the terms notice) or with `ew import edz`. In Parts, This import lists the seven as they will be; What was read
+says, row by row, where the pieces came from and what each lacks: "Row 3, EXA.100200: the pieces and ports of part
+“EXA.100200” are read from its schematic macro “CY-32.ems”: its part file holds no function template." and "Row 3,
+EXA.100200, comes in without what a list or a check needs of it: Without a piston rod diameter, air consumption and
+force pass this cylinder by. …". Save 7 to My parts writes them. Opened, the cylinder is a Cylinder drawn as
+"Cylinder, double-acting" with ports 1 and 2, each with Port thread G1/8; Piston diameter 32 and Stroke 100 carry
+"Read from its type CY-32-100-XA.";
+Piston rod diameter is empty and Lacks something marks it. The solenoid valve is a Valve, "5/2 valve, solenoid and
+spring", ports 1 to 5, its coil x1, x2, Solenoids 14, and Coil voltage asked. The piloted valve is "5/2 valve, pilot
+and spring" with its pilot port 14 and no coil. The flow control is a Flow or check valve drawn as the one-way flow
+control, ports 1 and 2, threads asked. The fitting is a Fitting and the tube a Tube (blue), each with no pin and their
+sizes asked. The sensor is a Sensor, its mark and the three-wire sensor with the file's wires BN, BK and BU, and What
+was read says that the file does not tell PNP from NPN (EW-IMP-210). On the command line the same notes
+print with their codes: "EW-IMP-208 info: …: the pieces and ports of part “EXA.100200” are read from its schematic
+macro “CY-32.ems”". *Parts of his own.* A maker that numbers a valve another way is mapped by a row of his own
+`fndef-map.toml`, which may compose a piece with `of`; an imported part is his in Parts like
+any; read again, the file fills what the part lacks and what he typed stays.
+
+**Stored and derived.** Nothing new is stored and the project format does not change: an imported part holds the
+members a part made in Parts holds (its kind, pins, function template, `fluid.solenoids`, `fluid.ports[].thread`,
+`fluid.tube.colour`, `fluid.fitting`, `fluid.cylinder`). The macro itself is not kept. The table's rows gain the
+optional member `of`; a user's table without it reads as before. `IMPORTER_VERSION` steps to 3.
+
+**Checks and lists.** EW-IMP-208 (info): a part's pieces are read from its schematic macro. EW-IMP-209 (warning): a
+part's schematic macro is not read, with why. EW-IMP-210 (info): a sensor is drawn as the three-wire PNP sensor its
+row names. EW-IMP-202 is said once per definition of a part, only where a named point becomes a generic pin, and for a
+valve whose actuation no function names alone. Their words, en-GB and nl-NL:
+
+| Note | en-GB | nl-NL |
+|---|---|---|
+| EW-IMP-208 | the pieces and ports of part “{part}” are read from its schematic macro “{macro}”: its part file holds no function template | de delen en poorten van artikel “{part}” zijn gelezen uit zijn schemamacro “{macro}”: het artikelbestand heeft geen functiesjabloon |
+| EW-IMP-209, not in the file | part “{part}” names its schematic macro “{macro}”, which the file does not hold: it comes in without pieces; choose what it is in Parts | artikel “{part}” noemt zijn schemamacro “{macro}”, die het bestand niet bevat: het komt binnen zonder delen; kies in Artikelen wat het is |
+| EW-IMP-209, not readable | the schematic macro “{macro}” of part “{part}” cannot be read: it comes in without pieces; choose what it is in Parts | de schemamacro “{macro}” van artikel “{part}” kan niet worden gelezen: het komt binnen zonder delen; kies in Artikelen wat het is |
+| EW-IMP-210 | sensor part “{part}” is drawn as “{function}”: its file does not say PNP or NPN, normally open or closed; if it is another, choose its electrical piece in Parts | sensorartikel “{part}” wordt getekend als “{function}”: het bestand zegt niet of het PNP of NPN is, maakcontact of verbreekcontact; is het een ander, kies dan in Artikelen zijn elektrische deel |
+| EW-IMP-202, a valve's actuation | valve part “{part}” has {coils} coils and {pilots} pilot ports, which no valve function of its way names alone: it keeps the function of its row, with its solenoids as far as the coils go; choose its valve function in Parts, or name it in a row of your own | ventielartikel “{part}” heeft {coils} spoelen en {pilots} stuurpoorten, die geen enkele ventielfunctie van zijn wegen alleen noemt: het houdt de functie van zijn regel, met zijn spoelnummers zover de spoelen reiken; kies in Artikelen zijn ventielfunctie, of noem die in een eigen regel |
+
+`{macro}` is the macro's file name, without its folders. In the window, What was read says for each row of an EPLAN
+file the import's notes on its part, after the row's status and before what it lacks, as one sentence: "Row {line},
+{part}: {the notes, joined by "; "}." / "Rij {line}, {part}: {…}.". No list changes: the parts list prints an imported
+part as any.
 
 ### 5.3 Parts XML
 

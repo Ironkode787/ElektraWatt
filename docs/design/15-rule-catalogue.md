@@ -340,10 +340,13 @@ Each EW-IMP rule has a catalogue kind (completeness, conflict or hygiene), mode 
 | EW-IMP-121 | Several IP names on one potential | Several interruption-point names on one potential | info | MVP | FR-IMP-012 | D-24; MF-17 |
 | EW-IMP-123 | Cross-section mark differs | A QET cross-section mark differs from the derived wire property; the derived value is kept and the mark's value reported | warning | MVP | FR-IMP-017 | D-08 |
 | EW-IMP-201 | EDZ terms notice | The Data Portal terms notice was shown | info | 1.0 | FR-IMP-026 | — |
-| EW-IMP-202 | Function definition unmapped | No FnDef mapping for an EPLAN function template; generic pin used. Also a valve part whose coils the mapped valve function and its variants do not fit: the coils are kept | warning | 1.0 | FR-IMP-028 | — |
+| EW-IMP-202 | Function definition unmapped | No FnDef mapping for an EPLAN function that names a point; generic pins used, said once per definition of a part (a function without a named point makes nothing, [14](14-eplan-dxf-step.md) §5.2.1 rule 5). Also a valve part whose coils and pilot ports the mapped valve function and its variants do not fit: its row's function is kept | warning | 1.0 | FR-IMP-028 | — |
 | EW-IMP-203 | ZIP-format EDZ | An EDZ in a ZIP rather than a 7-Zip container | info | 1.0 | FR-IMP-025 | — |
 | EW-IMP-204 | EDZ extras ignored | Extras such as `.e3d` ignored in favour of STEP | info | 1.0 | FR-IMP-027 | — |
 | EW-IMP-205 | Unit converted | A length unit other than mm converted | info | 1.0 | FR-IMP-028 | — |
+| EW-IMP-208 | Pieces read from the macro | A part without function templates had its pieces and ports read from its schematic macro ([14](14-eplan-dxf-step.md) §5.2.1) | info | 1.0 | FR-IMP-025 | — |
+| EW-IMP-209 | Macro not read | A part's schematic macro is not in the file or cannot be read: the part comes in without pieces | warning | 1.0 | FR-IMP-025 | — |
+| EW-IMP-210 | Sensor drawn as its row's | A sensor part is drawn as the three-wire function its row names, which its file does not confirm (PNP or NPN, normally open or closed) | info | 1.0 | FR-IMP-028 | — |
 | EW-IMP-256 | CP snapped | A connection point snapped to the grid by the symbol wizard | warning | 1.0 | FR-IMP-034 | — |
 | EW-IMP-301 | Derived column edited | A derived column edited in a round-trip table | warning | MVP | FR-PLC-038, FR-EXT-028 | — |
 | EW-IMP-302 | Row changed in EW since export | Kept, listed | info | MVP | FR-PLC-038, FR-EXT-028 | — |
