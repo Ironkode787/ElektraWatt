@@ -1464,13 +1464,13 @@ pub struct PartBusSymbol {
 }
 
 /// The starter functions a piece of a part drawn with symbols can be (doc 07 §5.4, Drawn as): each starter FnDef with
-/// connection points that is not a box, a bus port or a terminal, by its key, with its pins' designations, in the
-/// starter's order.
+/// connection points that is not a box, a bus port or a terminal, and each mark FnDef, the first piece of a cylinder
+/// sensor, which has none (doc 11 §3.4 rule 2), by its key, with its pins' designations, in the starter's order.
 pub(crate) fn starter_piece_fndefs() -> impl Iterator<Item = (&'static str, &'static LibCopy<FnDef>)> {
     use ew_schema::ContactKind;
     starter_docs().iter().filter_map(|(key, _, d)| match d {
         LibDocument::Fndef(c)
-            if !c.item.cps.is_empty()
+            if (!c.item.cps.is_empty() || c.item.is_mark())
                 && !matches!(
                     c.item.contact_kind,
                     ContactKind::BlackBox | ContactKind::BusPort | ContactKind::Terminal

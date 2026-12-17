@@ -760,3 +760,117 @@ fn the_window_shows_a_cylinder_s_sensors_and_sets_their_part() {
         Err("none of these sensors waits for an input: each is plugged in or wired".to_owned())
     );
 }
+
+/// What `key` is in the window's words, as the What it is list of a piece shows it; `None` when it is no kind of piece.
+fn piece_words(key: &str) -> Option<String> {
+    ew_api::part_pieces::piece_kinds_ref()
+        .iter()
+        .find(|k| k.key == key)
+        .map(|k| k.words.english())
+}
+
+/// Rule 2's "His own part", through Parts itself: a three-wire sensor on the device start and a two-wire one on the
+/// fluid start, each made from nothing as the mark and its electrical piece, save; each sheet reopens with the mark
+/// as its first piece, in words; a sheet like the starter's EW-GEN-CYS-1 shows the mark too. `sensor.add` mounts the
+/// two on -201M1, whose marks take no pin while the electrical functions take the sensors' pins, and the project keeps
+/// them through a save and a reopen.
+#[test]
+fn sensors_made_in_parts_from_nothing_are_mounted_and_kept() {
+    const MARK: &str = "ew.fn.cylinder-sensor";
+    let tmp = ew_testdir::Tmp::new("own-sensors");
+    let dir = tmp.path("sample.ew");
+    ew_testdir::copy_dir(&common::repo().join("fixtures/sample/sample.ew"), &dir);
+    let open = || {
+        let mut store = ew_api::StoreOptions::new("0.0.0-test");
+        store.state_dir = Some(tmp.path("state"));
+        let options = ew_api::SessionOptions {
+            libraries: Some(common::tiers(&tmp.path("libraries"))),
+            ..ew_api::SessionOptions::default()
+        };
+        Session::open(&dir, store, options, ew_api::Recovery::Keep)
+            .expect("the sample opens")
+            .0
+    };
+    let mut s = open();
+    assert_eq!(piece_words(MARK).as_deref(), Some("Cylinder sensor mark"));
+    let mut made = Vec::new();
+    for (start, number, electrical, pins) in [
+        ("device", "OWN-CYS-3", "ew.fn.proximity-sensor-pnp", ["BN", "BK", "BU"].as_slice()),
+        ("fluid", "OWN-REED-2", "ew.fn.contact-no", ["BN", "BU"].as_slice()),
+    ] {
+        let mut d = s
+            .start_sheet(ew_api::parts::start_named(start).expect(start))
+            .expect("a sheet");
+        let mut set = |d: &mut ew_api::PartSheet, field: &str, text: &str| {
+            s.set_draft_field(d, field, text)
+                .unwrap_or_else(|e| panic!("{start}: {field} = {text}: {e:?}"));
+        };
+        set(&mut d, "manufacturer", "Example");
+        set(&mut d, "part_number", number);
+        d.add_piece();
+        set(&mut d, "pieces[0].what", MARK);
+        d.add_piece();
+        set(&mut d, "pieces[1].what", electrical);
+        set(&mut d, "pieces[1].pins", &pins.join(", "));
+        let new = s
+            .new_part_command(&d)
+            .unwrap_or_else(|e| panic!("{number} saves: {e:?}"));
+        match s.execute(&new.command) {
+            Err(ew_api::CmdError::NeedsPreview { .. }) => {
+                let preview = s.preview(&new.command).expect("a preview");
+                s.commit(preview).expect("committed");
+            }
+            other => {
+                other.expect("committed");
+            }
+        }
+        let copy = (s.query().parts().iter())
+            .find(|(_, c)| c.item.part_number.as_str() == number)
+            .map(|(id, _)| id)
+            .expect("the project holds the part");
+        let again = s.part_draft(copy.as_uuid()).expect("its sheet");
+        let pieces: Vec<(&str, Vec<&str>)> = (again.pieces.iter())
+            .map(|p| (p.what.as_str(), p.named().collect()))
+            .collect();
+        assert_eq!(pieces, [(MARK, vec![]), (electrical, pins.to_vec())], "{number}");
+        made.push((copy, pins));
+    }
+    // A part like the starter's: its first piece is the mark, in words.
+    let starter = (s.library_parts().into_iter())
+        .find(|c| c.item.part_number.as_str() == "EW-GEN-CYS-1")
+        .expect("the starter's sensor");
+    let held = s
+        .library_part_draft(starter.library_id.as_uuid(), starter.item_id.as_uuid())
+        .expect("its sheet");
+    let like = s.new_part_draft_copying(&held).expect("a sheet like it");
+    assert_eq!(like.pieces.first().map(|p| p.what.as_str()), Some(MARK));
+    // Both mounted on -201M1, then saved and reopened.
+    let m1 = device(&s, "-201M1");
+    for ((copy, _), at) in made.iter().zip(["retracted", "extended"]) {
+        run(
+            &mut s,
+            "sensor.add",
+            json!({"actuators": [m1.to_string()], "at": [at], "part": copy.to_string()}),
+        );
+    }
+    s.save().expect("the project saves");
+    drop(s);
+    let s = open();
+    let q = s.query();
+    let sensors = mounted(&q, m1);
+    assert_eq!(sensors.len(), made.len(), "{sensors:?}");
+    for ((_, sensor), (copy, pins)) in sensors.iter().zip(&made) {
+        let device = q.devices().get(*sensor).expect("the sensor");
+        assert_eq!(device.parts.first().map(|u| u.part.copy), Some(*copy));
+        let mark = ew_derive::mark_function(&q, *sensor).expect("its mark");
+        assert!(q.get::<ew_derive::FunctionCps>(mark).is_empty(), "the mark takes no pin");
+        let electrical = ew_derive::electrical_function(&q, *sensor).expect("its electrical function");
+        let mut got: Vec<String> = (q.get::<ew_derive::FunctionCps>(electrical).iter())
+            .map(|c| c.designation.to_string())
+            .collect();
+        let mut want: Vec<String> = pins.iter().map(|p| (*p).to_owned()).collect();
+        got.sort();
+        want.sort();
+        assert_eq!(got, want);
+    }
+}
