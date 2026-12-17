@@ -100,7 +100,8 @@ const VERSION: &str = "0.1.0";
 /// the valve terminals' Dutch descriptions say "ventielposities".
 /// 0.30.0 since the solenoid valves give their coil's voltage once, in their pneumatic section (`fluid.coil`, which the
 /// coil check reads), not also as technical data, and the stand-alone ones' coil pins carry the clamp of the plug they
-/// take (doc 07 §5.14.2).
+/// take (doc 07 §5.14.2); the 5/3 valve for a valve terminal EW-GEN-VLV-53 has the 5/2's size on its rail (a 5/3 put in
+/// a 5/2's place overlapped its neighbours in the layout).
 const LIBRARY_VERSION: &str = "0.30.0";
 /// The version of a part not in [`BUMPED`]: 0.1.1 since every part gained its Dutch description.
 const PART_VERSION: &str = "0.1.1";
@@ -117,7 +118,8 @@ const PART_VERSION: &str = "0.1.1";
 /// (0.27.1); the proximity sensor and the residual-current device since their ratings are their technical data, not
 /// their description (0.28.0); the valve terminals with a bus node since they take modules, EW-GEN-VTM-2 since it is
 /// made in a range, and EW-GEN-VTP-1 since its Dutch description says "ventielposities" (0.29.0); the solenoid valves
-/// since their coil's voltage is their pneumatic section's and the stand-alone ones' coil pins have a clamp (0.30.0).
+/// since their coil's voltage is their pneumatic section's and the stand-alone ones' coil pins have a clamp, the 5/3 for
+/// a valve terminal also since it has its size (0.30.0).
 const BUMPED: &[(&str, &str)] = &[
     ("EW-GEN-SEL-1", "0.1.3"),
     ("EW-GEN-EP-1", "0.1.2"),
@@ -1012,6 +1014,34 @@ fn the_layout_parts_read_back_from_the_shipped_files() {
         assert_eq!(rec.get(member), Some(&value), "{number}");
         assert!(rec.get("category").is_none(), "{number}");
         assert!(rec.get("function_template").is_none(), "{number}");
+    }
+}
+
+/// Every valve for a valve terminal (solenoids and no pins of its own: its coils inside, driven through the terminal)
+/// stands on the terminal's rail with a size, so that the layout seats it in its position: a 5/3 without one, put in
+/// a 5/2's place, overlapped its neighbours (EW-LAY-006).
+#[test]
+fn every_valve_for_a_terminal_has_its_size_on_the_rail() {
+    let shipped = shipped_parts();
+    let valves: Vec<(&String, &Value)> = (shipped.iter())
+        .filter(|(_, rec)| {
+            rec.get("cp_pattern").is_none()
+                && rec["sections"]["fluid"]["solenoids"]
+                    .as_array()
+                    .is_some_and(|s| !s.is_empty())
+        })
+        .collect();
+    assert!(
+        valves.iter().any(|(n, _)| n.as_str() == "EW-GEN-VLV-3"),
+        "the 5/2 is one"
+    );
+    for (number, rec) in valves {
+        let mech = &rec["mech"];
+        assert_eq!(mech["mount_kind"], "ts35x7_5", "{number}: {mech}");
+        assert!(
+            mech["width"].as_i64().is_some_and(|w| w > 0),
+            "{number}: {mech}"
+        );
     }
 }
 

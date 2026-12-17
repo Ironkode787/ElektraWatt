@@ -1127,7 +1127,8 @@ pub(crate) fn defs() -> Vec<Def> {
             contacts: Vec::new(),
             tech: Vec::new(),
             plc: None,
-            mech: None,
+            // On its terminal's rail as the 5/2 stands, in one position's width.
+            mech: ts35("10", "107", "70"),
             sections: Some(
                 json!({"fluid": {"solenoids": ["14", "12"], "coil": {"voltage": "24", "env": "dc"}}}),
             ),
