@@ -249,11 +249,14 @@ made for tubes marks it; and fittings are proposed from the ports' threads, as a
    fitting part fits: make one in Parts". **Apply** sets every fitting of the preview in one undo step, each on its
    line's end (`fitting_a` or `fitting_b`); a fitting already on an end stays.
 
-The preview reads "22 tube ends get a fitting: 4 × M5 for 4 mm, 18 × G1/8 for 6 mm. 2 ports have no thread:
--201M4:A, -201M4:B." ("22 slanguiteinden krijgen een koppeling: 4 × M5 voor 4 mm, 18 × G1/8 voor 6 mm. 2 poorten
-hebben geen schroefdraad: -201M4:A, -201M4:B."). With no open end it says why and has no Apply: "Every tube end has
-its fitting, or its port takes the tube itself." ("Elk slanguiteinde heeft zijn koppeling, of zijn poort neemt de
-slang zelf."). On a read-only project the action is greyed with the window's read-only reason.
+The preview reads "22 tube ends get a fitting: 4 × M5 for 4 mm, 18 × G1/8 for 6 mm." ("22 slanguiteinden krijgen
+een koppeling: 4 × M5 voor 4 mm, 18 × G1/8 voor 6 mm."). Under its rows a **Not proposed** part gives a line per
+reason: the ports in tag order (the first five and how many more), why and where it is mended, "-201M4:A, -201M4:B:
+their parts name no thread for these ports; give them one in Parts." ("-201M4:A, -201M4:B: hun artikelen noemen geen
+schroefdraad voor deze poorten; geef ze er een in Artikelen."). With no open end it says why and has no Apply: "Every
+tube end has its fitting, or its port takes the tube itself." ("Elk slanguiteinde heeft zijn koppeling, of zijn poort
+neemt de slang zelf."), or, with ends not proposed, "No tube end gets a fitting." ("Geen slanguiteinde krijgt een
+koppeling."). On a read-only project the action is greyed with the window's read-only reason.
 
 **What is refused**, each in words under its field, with the typed text kept:
 

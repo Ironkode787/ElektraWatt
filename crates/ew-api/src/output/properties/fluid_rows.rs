@@ -170,8 +170,9 @@ pub(super) fn fluid_line_rows(q: &Q, cx: &SheetCx<'_>, targets: &[Uuid]) -> Vec<
 
 /// A fluid line's **Tube length** that is not typed shows its tube's estimate (doc 11 §7, §2.4 rule 5): the length of
 /// the project's estimate for the locations of its ends, derived, its chip naming the two locations ("estimate", "+CAB →
-/// +FLD, Fluid settings…"); a length typed there replaces it, and clearing it brings it back. Lines of different
-/// estimates keep the row empty.
+/// +FLD, Fluid settings…"); a length typed there replaces it, and clearing it brings it back. Its value stays null (no
+/// line stores it), so the estimate's own length typed is a change that stores it. Lines of different estimates keep the
+/// row empty.
 pub(super) fn tube_length_estimate(q: &Q, cx: &SheetCx<'_>, targets: &[Uuid], built: &mut [Built]) {
     use ew_derive::{TubeLength, TubeRows};
     let key = format!("connection/{}", crate::output::fields::TUBE_LENGTH);
@@ -204,10 +205,9 @@ pub(super) fn tube_length_estimate(q: &Q, cx: &SheetCx<'_>, targets: &[Uuid], bu
         return;
     };
     let place = |n| ew_derive::layout::location_text(q, n);
-    let json = Value::from(length.0);
     b.row.value = RowValue::One {
-        text: crate::output::fields::format_with(cx, &b.row.ty, &json),
-        json,
+        text: crate::output::fields::format_with(cx, &b.row.ty, &Value::from(length.0)),
+        json: Value::Null,
     };
     b.row.provenance = Provenance::Derived {
         via: text!("via-tube-estimate", place(e.a), place(e.b)),

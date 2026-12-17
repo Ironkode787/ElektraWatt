@@ -197,7 +197,7 @@ fn fluid_settings_number_the_tubes_and_keep_estimates() {
 }
 
 /// Doc 11 §7: a tube's Tube length that is not typed shows its estimate, with the chip "estimate" naming its two
-/// locations; a length typed there replaces it, and clearing it brings the estimate back.
+/// locations; a length typed there replaces it, the estimate's own length too, and clearing it brings the estimate back.
 #[test]
 fn a_tubes_properties_show_its_estimate_until_one_is_typed() {
     use ew_viewmodel::properties::{RowValue, chip_text, chip_word, find_row};
@@ -265,6 +265,13 @@ fn a_tubes_properties_show_its_estimate_until_one_is_typed() {
     assert!(
         text.starts_with("500") && word == "estimate",
         "back: {text} {word}"
+    );
+    // The estimate's own length, typed, is typed: the tube is measured, no longer estimated.
+    done(&mut s, "props.set", set("500"));
+    let (text, word, _) = length(&mut s);
+    assert!(
+        text.starts_with("500") && word.is_empty(),
+        "typed as estimated: {text} {word}"
     );
 }
 
@@ -336,4 +343,18 @@ fn propose_fittings_sets_every_open_end_in_one_step() {
     done(&mut s, "table.input", json!({"kind": "tubes", "text": number}));
     done(&mut s, "table.commit", json!({"kind": "tubes"}));
     assert_eq!(cells(&s, "fitting_a"), [number]);
+}
+
+/// Rule 8 on the sample, whose ports its starter parts describe: the bulkhead fittings take the tube themselves (push-in
+/// 6 mm), the valve terminal's supply and exhausts and the silencers are threaded, so their ends are proposed and the
+/// preview has no Not proposed part.
+#[test]
+fn propose_fittings_on_the_sample_leaves_no_port_without_its_data() {
+    let tmp = Tmp::new("tube-propose-sample");
+    let mut s = tmp.sample_in(Mode::Headless, true, "201");
+    done(&mut s, "fluid.propose_fittings", json!({}));
+    let Some(Dialog::Fluid(FluidDialog::ProposeFittings(card))) = s.dialog() else {
+        panic!("the preview: {:?}", s.dialog());
+    };
+    assert_eq!(card.not_proposed, Vec::<String>::new());
 }

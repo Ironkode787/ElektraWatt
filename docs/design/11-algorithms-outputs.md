@@ -469,9 +469,10 @@ with Default from then on. Fluid settings…' Default tube list is a form's clos
 the estimates from the form keeps each row's locations and length, not a row's unknown members. Propose fittings…
 stands in the Tube table's tool line and on the Fluid tab's Lists group (every fluid command has its button there),
 its icon a ring on a line (Tabler `git-commit`). Its preview gives each group a None entry beside the parts that fit,
-and after the ports with no thread it lists "2 ports are on a device without a part: …" ("2 poorten zitten op een
-apparaat zonder artikel: …") and "2 ends are on a tube without a size: …" ("2 uiteinden zitten aan een slang zonder
-maat: …"). A fitting is set in the Tube table's **Fitting A** and **Fitting B** cells, each a list of the parts that
+and its Not proposed part, after the ports with no thread, says "-201M5:A: its device has no part; Edit ▸ Choose part…
+gives it one." ("-201M5:A: het apparaat heeft geen artikel; Bewerken ▸ Artikel kiezen… geeft het er een.") and
+"-201M6:A, -201M6:B: their tubes have no size; give them a tube part in the Tube table." ("-201M6:A, -201M6:B: hun
+slangen hebben geen maat; geef ze een slangartikel in de Slangentabel."). A fitting is set in the Tube table's **Fitting A** and **Fitting B** cells, each a list of the parts that
 fit that end, and not in a tube's Properties; a library part chosen there is embedded in the same step (`fields.set`
 takes `copies`), as the Tube part row does. A tube's Tube length chip reads "estimate", its tooltip "computed · +CAB →
 +FLD, Fluid settings…".

@@ -314,18 +314,20 @@ propose-fittings-sentence = { $p0 ->
     }: { $p1 }.
 propose-fittings-group = { $p0 } × { $p1 } voor { $p2 } mm
 propose-fittings-none = Elk slanguiteinde heeft zijn koppeling, of zijn poort neemt de slang zelf.
-propose-fittings-no-thread = { $p0 ->
-        [one] 1 poort heeft geen schroefdraad
-       *[other] { $p0 } poorten hebben geen schroefdraad
-    }: { $p1 }.
-propose-fittings-no-part = { $p0 ->
-        [one] 1 poort zit op een apparaat zonder artikel
-       *[other] { $p0 } poorten zitten op een apparaat zonder artikel
-    }: { $p1 }.
-propose-fittings-no-size = { $p0 ->
-        [one] 1 uiteinde zit aan een slang zonder maat
-       *[other] { $p0 } uiteinden zitten aan een slang zonder maat
-    }: { $p1 }.
+propose-fittings-none-open = Geen slanguiteinde krijgt een koppeling.
+propose-fittings-not-proposed = Niet voorgesteld
+propose-fittings-no-thread = { $p1 }: { $p0 ->
+        [one] het artikel noemt geen schroefdraad voor deze poort; geef die er een in Artikelen.
+       *[other] hun artikelen noemen geen schroefdraad voor deze poorten; geef ze er een in Artikelen.
+    }
+propose-fittings-no-part = { $p1 }: { $p0 ->
+        [one] het apparaat heeft geen artikel; Bewerken ▸ Artikel kiezen… geeft het er een.
+       *[other] hun apparaten hebben geen artikel; Bewerken ▸ Artikel kiezen… geeft ze er een.
+    }
+propose-fittings-no-size = { $p1 }: { $p0 ->
+        [one] de slang heeft geen maat; geef die een slangartikel in de Slangentabel.
+       *[other] hun slangen hebben geen maat; geef ze een slangartikel in de Slangentabel.
+    }
 propose-fittings-no-fit = geen koppelingsartikel past: maak er een in Artikelen
 propose-fittings-thread = Schroefdraad
 propose-fittings-tube = Slang

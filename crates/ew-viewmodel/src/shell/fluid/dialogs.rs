@@ -17,7 +17,7 @@ use crate::strings;
 #[derive(Clone, PartialEq, Debug)]
 pub enum FluidDialog {
     /// Propose fittings…' preview (doc 11 §2.4 rule 8, §7): the sentence, one row per group of open ends with the
-    /// fitting chosen, Apply and Cancel.
+    /// fitting chosen, the ends not proposed, Apply and Cancel.
     ProposeFittings(Box<ProposeCard>),
 }
 
@@ -28,10 +28,12 @@ pub struct ProposeCard {
     pub proposal: ew_api::tubes::FittingProposal,
     /// Per group, the fitting chosen: an index into its offers, `None` for none.
     pub chosen: Vec<Option<usize>>,
-    /// The sentence over the groups: how many ends get a fitting, by group, and the ports listed.
+    /// The sentence over the groups: how many ends get a fitting, by group.
     pub sentence: String,
     /// One row per group, in the proposal's order.
     pub rows: Vec<ProposeRow>,
+    /// The Not proposed part: one line per reason an end gets no fitting, its ports and where it is mended.
+    pub not_proposed: Vec<String>,
 }
 
 /// One group of Propose fittings…' preview in words.
@@ -87,7 +89,7 @@ impl Area<State> {
     /// The describe text's lines of fluid's dialog `dialog` after its title, its specification `spec`.
     pub(crate) fn dialog_lines(&self, dialog: &FluidDialog, spec: &DialogSpec, lines: &mut Vec<String>) {
         match dialog {
-            // The sentence, then each group with the fitting chosen.
+            // The sentence, each group with the fitting chosen, then the ends not proposed.
             FluidDialog::ProposeFittings(card) => {
                 for line in &spec.body {
                     lines.push(format!("  label \"{}\"", user(line)));
@@ -107,6 +109,13 @@ impl Area<State> {
                         row.ends,
                         user(&fitting)
                     ));
+                }
+                if !card.not_proposed.is_empty() {
+                    let heading = strings::text(key!("propose-fittings-not-proposed"));
+                    lines.push(format!("  label \"{}\"", user(heading)));
+                    for line in &card.not_proposed {
+                        lines.push(format!("  note \"{}\"", user(line)));
+                    }
                 }
             }
         }

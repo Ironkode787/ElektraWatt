@@ -383,7 +383,7 @@ impl Area<State> {
     }
 
     /// Propose fittings…' preview of the tubes marked in the tube table, else of every tube: each group with the
-    /// fitting that wins, the sentence and the rows in words.
+    /// fitting that wins, the sentence, the rows in words and the ends not proposed.
     fn propose_card(&self) -> Result<ProposeCard, Outcome> {
         let session = &crate::shell::gated(&self.project)?.session;
         let marked: Vec<Uuid> = self
@@ -407,7 +407,10 @@ impl Area<State> {
             .map(|g| (!g.offers.is_empty()).then_some(0))
             .collect();
         let ends: usize = proposal.groups.iter().map(|g| g.ends.len()).sum();
-        let mut sentence = if ends == 0 {
+        let not_proposed = not_proposed(&proposal.listed);
+        let sentence = if ends == 0 && !not_proposed.is_empty() {
+            strings::text(key!("propose-fittings-none-open")).to_owned()
+        } else if ends == 0 {
             strings::text(key!("propose-fittings-none")).to_owned()
         } else {
             let groups: Vec<String> = proposal
@@ -426,29 +429,6 @@ impl Area<State> {
                 &[&groups.join(", ")],
             )
         };
-        // The ends listed, not guessed, by their reason.
-        for (why, key) in [
-            (
-                NotProposed::NoThread,
-                crate::count_key!("propose-fittings-no-thread"),
-            ),
-            (NotProposed::NoPart, crate::count_key!("propose-fittings-no-part")),
-            (
-                NotProposed::NoTubeSize,
-                crate::count_key!("propose-fittings-no-size"),
-            ),
-        ] {
-            let ports: Vec<&str> = proposal
-                .listed
-                .iter()
-                .filter(|(_, w)| *w == why)
-                .map(|(port, _)| port.as_str())
-                .collect();
-            if !ports.is_empty() {
-                sentence.push(' ');
-                sentence.push_str(&strings::format_counted(key, ports.len(), &[&ports.join(", ")]));
-            }
-        }
         let rows = proposal
             .groups
             .iter()
@@ -471,6 +451,7 @@ impl Area<State> {
             chosen,
             sentence,
             rows,
+            not_proposed,
         })
     }
 
@@ -790,5 +771,79 @@ impl Area<State> {
         }
         dialog.table = Some(table);
         self.open_dialog(Dialog::Form(dialog))
+    }
+}
+
+/// How many ports a line of Propose fittings…' Not proposed part names before it counts the rest.
+const NOT_PROPOSED_SHOWN: usize = 5;
+
+/// The lines of Propose fittings…' Not proposed part (doc 11 §2.4 rule 8, §7), one per reason: the ports in tag order,
+/// the first [`NOT_PROPOSED_SHOWN`] and how many more, why they get no fitting and where that is filled in.
+pub(crate) fn not_proposed(listed: &[(String, NotProposed)]) -> Vec<String> {
+    [
+        (
+            NotProposed::NoThread,
+            crate::count_key!("propose-fittings-no-thread"),
+        ),
+        (NotProposed::NoPart, crate::count_key!("propose-fittings-no-part")),
+        (
+            NotProposed::NoTubeSize,
+            crate::count_key!("propose-fittings-no-size"),
+        ),
+    ]
+    .into_iter()
+    .filter_map(|(why, key)| {
+        let mut ports: Vec<String> = listed
+            .iter()
+            .filter(|(_, w)| *w == why)
+            .map(|(port, _)| port.clone())
+            .collect();
+        ports.sort_by_cached_key(|p| ew_api::output::nav_natural_key(p));
+        (!ports.is_empty()).then(|| {
+            strings::format_counted(
+                key,
+                ports.len(),
+                &[&crate::preview::shortened(&ports, NOT_PROPOSED_SHOWN)],
+            )
+        })
+    })
+    .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The Not proposed part names the ports in tag order (-201X2 before -201X10), the first five and how many more,
+    /// and says where each reason is mended, in either language; a reason without a port has no line.
+    #[test]
+    fn the_ends_not_proposed_are_sorted_cut_short_and_say_where_to_fill_them_in() {
+        let ports = [
+            "-201X10:1",
+            "-201X2:1",
+            "-201X3:1",
+            "-201X1:2",
+            "-201X1:1",
+            "-201X4:1",
+            "-201X5:1",
+        ];
+        let mut listed: Vec<(String, NotProposed)> = ports
+            .iter()
+            .map(|p| ((*p).to_owned(), NotProposed::NoThread))
+            .collect();
+        listed.push(("-201M1:A".to_owned(), NotProposed::NoPart));
+        assert_eq!(
+            not_proposed(&listed),
+            [
+                "-201X1:1, -201X1:2, -201X2:1, -201X3:1, -201X4:1 and 2 more: their parts name no thread for these \
+                 ports; give them one in Parts.",
+                "-201M1:A: its device has no part; Edit ▸ Choose part… gives it one.",
+            ]
+        );
+        assert!(strings::set_locale("nl"));
+        assert_eq!(
+            not_proposed(&listed[7..]),
+            ["-201M1:A: het apparaat heeft geen artikel; Bewerken ▸ Artikel kiezen… geeft het er een."]
+        );
     }
 }

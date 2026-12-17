@@ -149,16 +149,36 @@ pub(crate) fn plc_import(
 
 /// Propose fittings…' preview (doc 11 §2.4 rule 8, §7) under its sentence: one row per group of open ends, its thread,
 /// its tube size and how many ends, and the fitting it gets as a choice list (the fits in their order, each with the
-/// library it comes from, then None); a group no part fits says so in its row.
+/// library it comes from, then None); a group no part fits says so in its row. Under them the Not proposed part: a
+/// heading, then a line per reason an end gets no fitting.
 pub(crate) fn propose_fittings(
     ui: &mut Ui,
     card: &ew_viewmodel::shell::fluid::dialogs::ProposeCard,
     events: &mut Vec<Event>,
 ) {
     let t = theme::current(ui.ctx());
-    if card.rows.is_empty() {
-        return;
+    if !card.rows.is_empty() {
+        propose_rows(ui, card, events);
     }
+    if !card.not_proposed.is_empty() {
+        ui.add_space(t.space_4);
+        ui.label(crate::components::group_label(
+            &t,
+            strings::text(key!("propose-fittings-not-proposed")),
+        ));
+        for line in &card.not_proposed {
+            ui.label(line);
+        }
+    }
+}
+
+/// Propose fittings…' rows: one per group of open ends, its fitting a choice list.
+fn propose_rows(
+    ui: &mut Ui,
+    card: &ew_viewmodel::shell::fluid::dialogs::ProposeCard,
+    events: &mut Vec<Event>,
+) {
+    let t = theme::current(ui.ctx());
     ui.add_space(t.space_2);
     egui::Grid::new("propose-fittings")
         .num_columns(4)

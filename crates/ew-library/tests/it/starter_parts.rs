@@ -91,7 +91,10 @@ const VERSION: &str = "0.1.0";
 /// (their sizes, threads and nominal flows, [`fluid_data`]) and the 4 mm tube EW-GEN-TUB-4 and the push-in fittings by
 /// thread EW-GEN-FIT-M5-4, -G18-4, -G18-8, -G14-6, -G14-10 and the elbow EW-GEN-FIT-L-G18-6 were added.
 /// 0.27.0 since the tube marker EW-GEN-MRK-5 was added and the elbow EW-GEN-FIT-L-G18-6 says it is one (`form`).
-const LIBRARY_VERSION: &str = "0.27.0";
+/// 0.27.1 since the bulkhead fitting EW-GEN-BHF-6 says its ports take a 6 mm tube, the valve terminals EW-GEN-VTM-1, -2
+/// and EW-GEN-VTP-1 thread their supply and exhausts 1, 3 and 5 G1/4 as their supply plate does, and the silencer
+/// EW-GEN-SIL-1 says its thread (Propose fittings… listed their ports as having no thread).
+const LIBRARY_VERSION: &str = "0.27.1";
 /// The version of a part not in [`BUMPED`]: 0.1.1 since every part gained its Dutch description.
 const PART_VERSION: &str = "0.1.1";
 /// The parts whose content changed after 0.1.0, at their next patch version (the selector switch on a
@@ -103,7 +106,8 @@ const PART_VERSION: &str = "0.1.1";
 /// and the breakers one more since they name their accessories, variant and clamps (0.21.0); the silencer, the
 /// terminal's valve and the air unit since they name how they mount (0.23.0); the end plates since they say they are
 /// end plates (0.25.1); the parts of [`fluid_data`] since they carry it (0.26.0); the elbow fitting since it says its
-/// form (0.27.0).
+/// form (0.27.0); the bulkhead fitting, the valve terminals and the silencer since their ports say what they take
+/// (0.27.1).
 const BUMPED: &[(&str, &str)] = &[
     ("EW-GEN-SEL-1", "0.1.3"),
     ("EW-GEN-EP-1", "0.1.2"),
@@ -132,8 +136,8 @@ const BUMPED: &[(&str, &str)] = &[
     ("EW-GEN-TRM-3", "0.1.3"),
     ("EW-GEN-DUCT-1", "0.1.2"),
     ("EW-GEN-CBL-1", "0.1.2"),
-    ("EW-GEN-VTM-1", "0.1.5"),
-    ("EW-GEN-VTM-2", "0.1.3"),
+    ("EW-GEN-VTM-1", "0.1.6"),
+    ("EW-GEN-VTM-2", "0.1.4"),
     ("EW-GEN-CBL-3", "0.1.2"),
     ("EW-GEN-PB-1", "0.1.3"),
     ("EW-GEN-PB-2", "0.1.3"),
@@ -147,7 +151,7 @@ const BUMPED: &[(&str, &str)] = &[
     ("EW-GEN-CBL-17", "0.1.3"),
     ("EW-GEN-CBL-25", "0.1.3"),
     ("EW-GEN-CBL-6", "0.1.2"),
-    ("EW-GEN-SIL-1", "0.1.2"),
+    ("EW-GEN-SIL-1", "0.1.3"),
     ("EW-GEN-VLV-3", "0.1.3"),
     ("EW-GEN-AIR-1", "0.1.3"),
     ("EW-GEN-EST-6", "0.1.3"),
@@ -175,7 +179,7 @@ const BUMPED: &[(&str, &str)] = &[
     ("EW-GEN-VLV-13", "0.1.2"),
     ("EW-GEN-VLV-4", "0.1.2"),
     ("EW-GEN-VLV-53", "0.1.2"),
-    ("EW-GEN-VTP-1", "0.1.2"),
+    ("EW-GEN-VTP-1", "0.1.3"),
     ("EW-GEN-VTS-1", "0.1.2"),
     ("EW-GEN-CHK-1", "0.1.2"),
     ("EW-GEN-FCV-1", "0.1.2"),
@@ -194,6 +198,7 @@ const BUMPED: &[(&str, &str)] = &[
     ("EW-GEN-SOV-1", "0.1.2"),
     ("EW-GEN-SSV-1", "0.1.2"),
     ("EW-GEN-FIT-L-G18-6", "0.1.2"),
+    ("EW-GEN-BHF-6", "0.1.2"),
 ];
 
 /// The accessories of part `number` (doc 07 §2.5, §9.2): the terminals' end plate per strip and end bracket per rail
@@ -344,7 +349,8 @@ fn bus_section(number: &str) -> Option<Value> {
 
 /// The pneumatic data of part `number` (doc 11 §2.6 rules 1 to 8), merged into its fluid section: a
 /// cylinder's sizes and how it acts, its ports' threads, the nominal flow (l/min) of a valve at its working ports and of
-/// an air-preparation part at its outlet, and a valve terminal's push-in working ports at each of its positions.
+/// an air-preparation part at its outlet, a valve terminal's push-in working ports at each of its positions and its
+/// threaded supply and exhausts, the bulkhead fitting's push-in ports and the silencer's thread.
 fn fluid_data(number: &str) -> Option<Value> {
     // Each of `designations` with `thread` (none: a valve on a terminal, whose ports are the terminal's), and `flow` at
     // those of `at`.
@@ -374,11 +380,13 @@ fn fluid_data(number: &str) -> Option<Value> {
         }
         c
     };
-    // A valve terminal's working ports 2 and 4, push-in 6 mm, at each of its `positions`.
-    let push_in = |positions: u16| {
-        let list: Vec<Value> = (1..=positions)
+    // A valve terminal's working ports 2 and 4, push-in 6 mm, at each of its `positions`, and its supply 1 and exhausts 3
+    // and 5, threaded G1/4 as its supply plate EW-GEN-VTS-1's are.
+    let terminal = |positions: u16| {
+        let mut list: Vec<Value> = (1..=positions)
             .flat_map(|p| ["2", "4"].map(|d| json!({"designation": d, "position": p, "push_in_od": mm("6")})))
             .collect();
+        list.extend(["1", "3", "5"].map(|d| json!({"designation": d, "thread": "G1/4"})));
         json!(list)
     };
     const VALVE_52: [&str; 5] = ["1", "2", "3", "4", "5"];
@@ -423,8 +431,8 @@ fn fluid_data(number: &str) -> Option<Value> {
         // A terminal's valves: the flow at their working ports, which are the terminal's.
         "EW-GEN-VLV-3" => json!({"ports": ports(&WORKING, None, "400", &WORKING)}),
         "EW-GEN-VLV-53" => json!({"ports": ports(&WORKING, None, "350", &WORKING)}),
-        "EW-GEN-VTM-1" | "EW-GEN-VTM-2" => json!({"ports": push_in(4)}),
-        "EW-GEN-VTP-1" => json!({"ports": push_in(8)}),
+        "EW-GEN-VTM-1" | "EW-GEN-VTM-2" => json!({"ports": terminal(4)}),
+        "EW-GEN-VTP-1" => json!({"ports": terminal(8)}),
         "EW-GEN-VTS-1" => json!({"ports": threads(&["1", "3", "5"], "G1/4")}),
         // The flow and logic valves: their threads only.
         "EW-GEN-CHK-1" | "EW-GEN-FCV-1" | "EW-GEN-THR-1" | "EW-GEN-SHV-1" | "EW-GEN-DPV-1" => {
@@ -438,6 +446,12 @@ fn fluid_data(number: &str) -> Option<Value> {
         }
         // The air supply's one port is its outlet.
         "EW-GEN-AIR-1" => json!({"ports": ports(&["1"], Some("G1/4"), "1500", &["1"])}),
+        // The bulkhead fitting takes a 6 mm tube at either side of the wall; the silencer screws in by its thread.
+        "EW-GEN-BHF-6" => {
+            let ports = ["1", "2"].map(|d| json!({"designation": d, "push_in_od": mm("6")}));
+            json!({ "ports": ports })
+        }
+        "EW-GEN-SIL-1" => json!({"ports": threads(&["1"], "G1/8")}),
         _ => return None,
     })
 }

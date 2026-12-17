@@ -320,18 +320,20 @@ propose-fittings-sentence = { $p0 ->
     }: { $p1 }.
 propose-fittings-group = { $p0 } × { $p1 } for { $p2 } mm
 propose-fittings-none = Every tube end has its fitting, or its port takes the tube itself.
-propose-fittings-no-thread = { $p0 ->
-        [one] 1 port has no thread
-       *[other] { $p0 } ports have no thread
-    }: { $p1 }.
-propose-fittings-no-part = { $p0 ->
-        [one] 1 port is on a device without a part
-       *[other] { $p0 } ports are on a device without a part
-    }: { $p1 }.
-propose-fittings-no-size = { $p0 ->
-        [one] 1 end is on a tube without a size
-       *[other] { $p0 } ends are on a tube without a size
-    }: { $p1 }.
+propose-fittings-none-open = No tube end gets a fitting.
+propose-fittings-not-proposed = Not proposed
+propose-fittings-no-thread = { $p1 }: { $p0 ->
+        [one] its part names no thread for this port; give it one in Parts.
+       *[other] their parts name no thread for these ports; give them one in Parts.
+    }
+propose-fittings-no-part = { $p1 }: { $p0 ->
+        [one] its device has no part; Edit ▸ Choose part… gives it one.
+       *[other] their devices have no part; Edit ▸ Choose part… gives them one.
+    }
+propose-fittings-no-size = { $p1 }: { $p0 ->
+        [one] its tube has no size; give it a tube part in the Tube table.
+       *[other] their tubes have no size; give them a tube part in the Tube table.
+    }
 propose-fittings-no-fit = no fitting part fits: make one in Parts
 propose-fittings-thread = Thread
 propose-fittings-tube = Tube
