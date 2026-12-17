@@ -133,8 +133,8 @@ station on PROFIBUS DP", "Valve terminal · multipin, wired"):
    between two locations a length until one is typed on it.
 2. Choose **Tube table** on the Fluid tab: one row per tube with its two ends, medium, line kind, size, material, length
    and the fitting at each end. A length from **Estimated lengths** reads "≈ 3 m" in grey.
-3. Type a length into **Length** (in mm, or with its unit: `2 m`, `35 cm`) or a tube part into **Tube part**;
-   **Source** then says the value is manual. An empty cell goes back to the computed value. **Fitting A** and
+3. Type a length into **Length** (in mm, or with its unit: `2 m`, `35 cm`), and **Source** says it is typed; type a
+   tube part into **Tube part** the same way. An empty cell goes back to the computed value. **Fitting A** and
    **Fitting B** list the fittings that fit the port's thread and the tube, then **None**.
 4. **Propose fittings…** in the table's tool line puts a fitting on every open end of the marked tubes, or of every
    tube when none is marked. Its preview says how many ends get which fitting; change a group's fitting there, and
