@@ -138,7 +138,8 @@ the QET 10 px grid draw the same column.
 
 15. **The Drive card** stands in the Preview tab (the `Drive` card of [16](16-cards.md), The cards), titled "Drive a cylinder"
     ("Cilinder aansturen"), and draws the ghost on the page the valve is drawn on, the page view following it so that
-    the column and the valve's symbol (on a terminal, its box) both show above the card. Its
+    the column and the valve's symbol (on a terminal, its box) both show above the card, clear of the HUD (a refused
+    column: the valve's symbol alone); when the card closes, the view the person had comes back. Its
     lead names the position: **Position** (a list of the terminal's positions, each with what it holds, "3 ·
     -201K1-Q3 · Spare"; a position that drives or holds a blanking plate greyed with its reason) "of -201K1", or the
     valve's tag for a stand-alone valve. Its fields, in two columns ([16a](16a-design-language.md) §5.7):
