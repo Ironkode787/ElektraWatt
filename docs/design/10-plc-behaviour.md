@@ -469,7 +469,12 @@ The valve terminal is **one device tree in three disciplines** (ARCH §4.3, REF-
   them the PLC's next input addresses, the station view's table shows them in the module's row ("8 DI · I4.0–I4.7"),
   the I/O list and the exports list them under the station, and a sensor plugged into an input (§3.3) is offered them
   first where the terminal drives its actuator. A module of one's own is made in Parts as a copy of EW-GEN-VTI-1 with
-  its part number and its channel count.
+  its part number and its channel count. **A terminal's modules and its valve positions are two rows of numbers that
+  never meet:** a module takes a module slot (1 up to the part's module limit; its `Device.position` counts the
+  terminal's modules alone, `ew_derive::in_module_row`: a child with `PlcModule`), a valve or a blanking plate takes a
+  valve position (1 up to the count). No command that sets, fills, pastes or empties a position reads, replaces or
+  deletes a module; no module command reads or takes a valve position; raising and lowering the count never count a
+  module, and EW-FL-013 judges valves and plates alone. A project made before (valves, no modules) reads the same.
 - **The positions table** is the station view's table for a terminal ([10](10-window.md), the station's view); the
   page's cells make the same commands. `valve.set_positions {terminal, rows: [{module?, position, holds}], copies?}`
   sets several positions in one undo step, each row's `holds` as `valve.set_occupancy`'s `occupancy`

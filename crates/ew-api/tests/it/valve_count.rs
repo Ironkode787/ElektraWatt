@@ -619,7 +619,21 @@ fn his_own_input_module_goes_into_a_free_slot_of_the_terminal() {
     let view = s.rack_view(t).expect("the terminal's view");
     assert_eq!(view.max_modules, Some(2));
     assert!(view.rows.iter().any(|r| r.module.is_none()), "a free slot");
-    let starter = Id::from_uuid(library_part(&s, "EW-GEN-VTI-1"));
+    let m = add_module(&mut s, t, None).expect("added");
+    let inputs = outputs(&s, m);
+    assert_eq!(inputs.len(), 16);
+    assert!(inputs.iter().all(|a| a.starts_with('I')), "{inputs:?}");
+    let view = s.rack_view(t).expect("the terminal's view");
+    let row = view.rows.iter().find(|r| r.module == Some(m)).expect("its row");
+    assert_eq!(row.gives, "16 DI");
+    assert_eq!(row.part_number, "MY-VTI-16");
+    assert_eq!(s.plc_station_of(m), Some(t));
+}
+
+/// His own input module of 16 inputs, a copy of the starter `EW-GEN-VTI-1` with his number and channel count: its copy
+/// ID and its document.
+fn own_module(s: &Session) -> (Uuid, Value) {
+    let starter = Id::from_uuid(library_part(s, "EW-GEN-VTI-1"));
     let copy = s
         .library_parts()
         .into_iter()
@@ -637,20 +651,126 @@ fn his_own_input_module_goes_into_a_free_slot_of_the_terminal() {
     module["sections"]["plc"]["io"][0]["bits"] = json!(16);
     let parsed = ew_schema::LibDocument::from_value(module.clone()).expect("a part document");
     module["sha256"] = json!(ew_schema::Sha256(ew_format::library_copy_hash(&parsed).unwrap()).to_string());
-    let part = json!({"part": {"copy": id.to_string()}, "qty": "1"});
-    let r = run(
-        &mut s,
-        "plc.add_module",
-        json!({"station": t.to_string(), "part": part, "copies": [module]}),
+    (id.as_uuid(), module)
+}
+
+/// `plc.add_module` of his own input module into `terminal`, in `slot` where given: the module.
+fn add_module(s: &mut Session, terminal: Uuid, slot: Option<u16>) -> Result<Uuid, String> {
+    let (id, module) = own_module(s);
+    let mut params = json!({"station": terminal.to_string(), "part": {"part": {"copy": id.to_string()}, "qty": "1"},
+        "copies": [module]});
+    if let Some(slot) = slot {
+        params["slot"] = json!(slot);
+    }
+    let r = run(s, "plc.add_module", params)?;
+    Ok(r.outcome.primary.expect("the module").1.as_uuid())
+}
+
+/// `valve.set_occupancy` of position `p` of `terminal`, with the valve part's copies.
+fn occupy(s: &mut Session, terminal: Uuid, p: u32, occupancy: Value) -> Result<ew_api::Receipt, String> {
+    let copies = valve_copies(s, terminal, library_part(s, "EW-GEN-VLV-3"));
+    run(
+        s,
+        "valve.set_occupancy",
+        json!({"module": terminal.to_string(), "position": p, "occupancy": occupancy, "copies": copies}),
     )
-    .expect("added");
-    let m = r.outcome.primary.expect("the module").1.as_uuid();
-    let inputs = outputs(&s, m);
-    assert_eq!(inputs.len(), 16);
-    assert!(inputs.iter().all(|a| a.starts_with('I')), "{inputs:?}");
+}
+
+/// What each of the terminal's own positions holds: `V` a valve, `B` a blanking plate, `-` nothing; and whether a child
+/// stands outside its positions (EW-FL-013).
+fn positions(s: &Session, terminal: Uuid) -> (String, bool) {
+    let slots = s.query().get::<ew_derive::ValveSlots>(Id::from_uuid(terminal));
+    let held = slots
+        .slots
+        .iter()
+        .map(|v| match v {
+            ew_derive::ValveSlot::Valve { .. } => 'V',
+            ew_derive::ValveSlot::Blank { .. } => 'B',
+            ew_derive::ValveSlot::Empty => '-',
+        })
+        .collect();
+    (held, !slots.outside.is_empty())
+}
+
+/// Whether module `m` is there with its sixteen inputs.
+fn module_whole(s: &Session, m: Uuid) -> bool {
+    s.query().devices().get(Id::from_uuid(m)).is_some() && outputs(s, m).len() == 16
+}
+
+/// Doc 10 §3.7: a terminal whose valve positions are all held takes its module into the free slot its station view
+/// offers; the valves stay on their positions, none outside; one undo takes the module back.
+#[test]
+fn a_terminal_full_of_valves_takes_its_modules() {
+    let mut s = project(2112);
+    let (_, doc) = own_terminal(&s, "OWN-VTM-4", Some((4, 16)), 4);
+    let t = place(&mut s, &doc, None, (40_000_000, 40_000_000)).expect("placed");
+    let v = valve(&s);
+    let rows: Vec<(u32, Value)> = (1..=4).map(|p| (p, v.clone())).collect();
+    set_positions(&mut s, t, &rows).expect("filled 1 to 4");
     let view = s.rack_view(t).expect("the terminal's view");
-    let row = view.rows.iter().find(|r| r.module == Some(m)).expect("its row");
-    assert_eq!(row.gives, "16 DI");
-    assert_eq!(row.part_number, "MY-VTI-16");
-    assert_eq!(s.plc_station_of(m), Some(t));
+    let free = view
+        .rows
+        .iter()
+        .find(|r| r.module.is_none())
+        .expect("a free slot");
+    let slot = u16::try_from(free.slot).expect("a slot");
+    let m = add_module(&mut s, t, Some(slot)).expect("into the free slot");
+    assert!(module_whole(&s, m));
+    assert_eq!(positions(&s, t), ("VVVV".to_owned(), false));
+    s.undo(&Origin::Gui).expect("undo");
+    assert!(s.query().devices().get(Id::from_uuid(m)).is_none());
+    assert_eq!(positions(&s, t), ("VVVV".to_owned(), false));
+}
+
+/// Doc 10 §3.7: in an empty terminal a module stands in the row of modules, so position 1 takes a valve, a blanking
+/// plate, a paste and Empty while the module keeps its sixteen inputs; each undo brings the position back alone.
+#[test]
+fn a_module_is_never_a_valve_position() {
+    let mut s = project(2113);
+    let (_, doc) = own_terminal(&s, "OWN-VTM-4", Some((4, 16)), 4);
+    let t = place(&mut s, &doc, None, (40_000_000, 40_000_000)).expect("placed");
+    let m = add_module(&mut s, t, None).expect("added");
+    assert_eq!(positions(&s, t), ("----".to_owned(), false));
+    let v = valve(&s);
+    occupy(&mut s, t, 1, v.clone()).expect("a valve on 1");
+    assert_eq!(positions(&s, t), ("V---".to_owned(), false));
+    assert!(module_whole(&s, m));
+    occupy(&mut s, t, 1, json!({"blank": {}})).expect("a blanking plate on 1");
+    assert_eq!(positions(&s, t), ("B---".to_owned(), false));
+    assert!(module_whole(&s, m));
+    set_positions(&mut s, t, &[(1, v)]).expect("pasted onto 1");
+    assert_eq!(positions(&s, t), ("V---".to_owned(), false));
+    assert!(module_whole(&s, m));
+    occupy(&mut s, t, 1, json!("empty")).expect("emptied");
+    assert_eq!(positions(&s, t), ("----".to_owned(), false));
+    assert!(module_whole(&s, m));
+    for held in ["V---", "B---", "V---", "----"] {
+        s.undo(&Origin::Gui).expect("undo");
+        assert_eq!(positions(&s, t).0, held);
+        assert!(module_whole(&s, m));
+    }
+}
+
+/// Doc 11 §3.2 rules 4 and 5: raising and lowering the count never count a module: with a module and valves on 1 to 4,
+/// the count goes from 6 to 4 and back, the module whole and nothing outside the positions; undo of each.
+#[test]
+fn the_count_never_counts_a_module() {
+    let mut s = project(2114);
+    let (_, doc) = own_terminal(&s, "OWN-VTM-4", Some((4, 16)), 4);
+    let t = place(&mut s, &doc, Some(6), (40_000_000, 40_000_000)).expect("placed with 6");
+    let v = valve(&s);
+    let rows: Vec<(u32, Value)> = (1..=4).map(|p| (p, v.clone())).collect();
+    set_positions(&mut s, t, &rows).expect("filled 1 to 4");
+    let m = add_module(&mut s, t, None).expect("added");
+    set_count(&mut s, t, 4).expect("lowered to 4");
+    assert_eq!(positions(&s, t), ("VVVV".to_owned(), false));
+    assert!(module_whole(&s, m));
+    set_count(&mut s, t, 5).expect("raised to 5");
+    assert_eq!(positions(&s, t), ("VVVV-".to_owned(), false));
+    assert!(module_whole(&s, m));
+    s.undo(&Origin::Gui).expect("undo the raise");
+    assert_eq!(positions(&s, t), ("VVVV".to_owned(), false));
+    s.undo(&Origin::Gui).expect("undo the lowering");
+    assert_eq!(positions(&s, t), ("VVVV--".to_owned(), false));
+    assert!(module_whole(&s, m));
 }

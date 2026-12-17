@@ -125,12 +125,13 @@ pub(crate) fn count_in(tx: &TxBuilder<'_>, module: &Device) -> Option<ew_derive:
     })
 }
 
-/// The child of `module` at `position`: of two, the lower ID.
+/// The child of `module` at valve position `position`: of two, the lower ID. A module of the terminal stands in the row
+/// of modules ([`ew_derive::in_module_row`]) and is never read, so no command that sets a position replaces one.
 pub(crate) fn child_at(tx: &TxBuilder<'_>, module: Id<Device>, position: u32) -> Option<Arc<Device>> {
     tx.children_of(module)
         .into_iter()
         .filter_map(|c| tx.get::<Device>(c))
-        .filter(|d| d.position == Some(position))
+        .filter(|d| d.position == Some(position) && !ew_derive::in_module_row(d))
         .min_by_key(|d| d.id)
 }
 

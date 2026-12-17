@@ -856,11 +856,19 @@ pub fn position_range_refusal(part: &ew_schema::Part) -> Option<(&'static str, e
     None
 }
 
+/// Whether a child of a valve terminal stands in its row of modules, not in its row of valve positions: it carries the
+/// `plc_module` aspect. The two rows are numbers that never meet (doc 10 §3.7): a module's `Device.position` counts the
+/// terminal's modules alone, a valve's or a plate's its valve positions, and a reader of either row passes the other
+/// by.
+pub fn in_module_row(child: &Device) -> bool {
+    child.aspects.plc_module.is_some()
+}
+
 /// `valve_slots(module)` (doc 11 §5.6): the occupancy of each position 1 … n of a module, n its
 /// [`valve_positions`]: a [`ValveSlot::Valve`] (of two valve or plate children at a position, the lower ID holds it), a
 /// [`ValveSlot::Blank`] or [`ValveSlot::Empty`]; a child that is neither a valve nor a plate leaves its position empty.
-/// The second children at a position and the children outside 1 … n are listed apart (EW-FL-013). Empty for a device
-/// that is no module. Policy Memo.
+/// The second children at a position and the children outside 1 … n are listed apart (EW-FL-013); a child module
+/// ([`in_module_row`]) is in neither. Empty for a device that is no module. Policy Memo.
 #[derive(Debug)]
 pub struct ValveSlots;
 
@@ -896,7 +904,9 @@ impl Query for ValveSlots {
         let mut held = vec![false; usize::from(count)];
         for c in children {
             let Some(d) = devices.get(c) else { continue };
-            let Some(p) = d.position else { continue };
+            let Some(p) = d.position.filter(|_| !in_module_row(d)) else {
+                continue;
+            };
             let Some(i) = usize::try_from(p)
                 .ok()
                 .filter(|i| (1..=usize::from(count)).contains(i))

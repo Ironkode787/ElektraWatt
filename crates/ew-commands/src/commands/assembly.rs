@@ -55,19 +55,29 @@ fn ancestors(tx: &TxBuilder<'_>, device: Id<Device>) -> Vec<Id<Device>> {
     out
 }
 
-/// The positions taken among the children of `parent`, except `skip`: position → child. The children come from the
+/// A child's place among its parent's children: its row (whether it stands in the row of modules,
+/// [`ew_derive::in_module_row`]) and its position in that row. A valve terminal's modules and its valve positions are two
+/// rows of numbers that never meet (doc 10 §3.7).
+type Seat = (bool, u32);
+
+/// The seat of `device` at `position`.
+fn seat(device: &Device, position: u32) -> Seat {
+    (ew_derive::in_module_row(device), position)
+}
+
+/// The seats taken among the children of `parent`, except `skip`: seat → child. The children come from the
 /// parent index (`TxBuilder::children_of`), not a scan of the device table, so an edit of an unrelated device leaves a
 /// prepared attach valid (ADR-0008).
 fn taken_positions(
     tx: &TxBuilder<'_>,
     parent: Id<Device>,
     skip: &BTreeSet<Id<Device>>,
-) -> BTreeMap<u32, Id<Device>> {
+) -> BTreeMap<Seat, Id<Device>> {
     tx.children_of(parent)
         .into_iter()
         .filter(|c| !skip.contains(c))
         .filter_map(|c| tx.get::<Device>(c))
-        .filter_map(|d| d.position.map(|p| (p, d.id)))
+        .filter_map(|d| d.position.map(|p| (seat(&d, p), d.id)))
         .collect()
 }
 
@@ -79,7 +89,8 @@ fn taken_positions(
 /// keeps none). At least one child; children distinct and different from the parent; all exist
 /// ([`CmdError::NotFound`]). Rejected: a position 0 (positions are 1-based, at `/children/i/position`); two
 /// children of the command at one position; a position another child of the parent already holds (no
-/// push insert in v0: move that child first); a child that is the parent's ancestor (the assembly graph is
+/// push insert in v0: move that child first), a position counted in the child's row (a valve terminal's modules and
+/// its valve positions are two rows that never meet, doc 10 §3.7); a child that is the parent's ancestor (the assembly graph is
 /// acyclic, EW-INV-009). With `swap`, a held position is exchanged instead: its holder takes the old position of the
 /// child that comes (refused when that child had no position on this parent). A child that has another parent moves to
 /// this one. A child tag (`tag.scheme =
@@ -119,7 +130,7 @@ impl Command for AttachChildren {
         }
         tx.require::<Device>(self.parent)?;
         let mut seen = BTreeSet::new();
-        let mut positions: BTreeMap<u32, Id<Device>> = BTreeMap::new();
+        let mut positions: BTreeMap<Seat, Id<Device>> = BTreeMap::new();
         for (i, c) in self.children.iter().enumerate() {
             if !seen.insert(c.device) {
                 return Err(CmdError::invalid_params(
@@ -142,9 +153,9 @@ impl Command for AttachChildren {
                     text!("refusal-params-positions-one-based"),
                 ));
             }
-            tx.require::<Device>(c.device)?;
+            let d = tx.require::<Device>(c.device)?;
             if let Some(p) = c.position {
-                if let Some(other) = positions.insert(p, c.device) {
+                if let Some(other) = positions.insert(seat(&d, p), c.device) {
                     return tx.reject(text!(
                         "refusal-assembly-position-twice",
                         p.to_string(),
@@ -163,8 +174,8 @@ impl Command for AttachChildren {
         }
         let taken = taken_positions(tx, self.parent, &seen);
         let mut swaps: Vec<(Id<Device>, Option<u32>)> = Vec::new();
-        for (p, child) in &positions {
-            if let Some(holder) = taken.get(p) {
+        for (at @ (_, p), child) in &positions {
+            if let Some(holder) = taken.get(at) {
                 let old = tx
                     .get::<Device>(*child)
                     .filter(|d| d.parent == Some(self.parent))
@@ -828,7 +839,7 @@ pub(crate) fn seat_on_terminal(
     let t = tx.require::<Device>(terminal)?;
     let count = crate::commands::fluid::count_in(tx, &t).map_or(0, |c| c.own);
     let taken = taken_positions(tx, terminal, &BTreeSet::from([device]));
-    let Some(position) = (1..=u32::from(count)).find(|p| !taken.contains_key(p)) else {
+    let Some(position) = (1..=u32::from(count)).find(|p| !taken.contains_key(&seat(&d, *p))) else {
         return Ok(());
     };
     AttachChildren {
@@ -1051,10 +1062,11 @@ impl Command for AddValve {
             tx.get::<LibCopy<FnDef>>(def)
                 .is_some_and(|d| d.item.contact_kind == ew_schema::ContactKind::Valve)
         });
+        // The valve, no module, takes a seat of the row of valve positions.
         let taken = taken_positions(tx, self.module, &BTreeSet::new());
         let position = match self.position {
             Some(p) => {
-                if let Some(holder) = taken.get(&p) {
+                if let Some(holder) = taken.get(&(false, p)) {
                     // The module and the holder in words.
                     return tx.reject(text!(
                         "refusal-valve-position-held",
@@ -1065,7 +1077,9 @@ impl Command for AddValve {
                 }
                 p
             }
-            None => (1..).find(|p| !taken.contains_key(p)).unwrap_or(u32::MAX),
+            None => (1..)
+                .find(|p| !taken.contains_key(&(false, *p)))
+                .unwrap_or(u32::MAX),
         };
         let letter = self
             .letter

@@ -25,7 +25,9 @@ flowchart TB
 
 - **Order.** Modules are children of the assembly device, ordered by `Device.position` (manifold order). Valves are
   children of their sub-base. Position p runs from 1 to the module's count of positions (*The count of positions*
-  below). The address map's index is p − 1.
+  below). The address map's index is p − 1. A terminal with positions of its own holds its valves and its modules
+  (an input module) as children both: the two are rows of numbers that never meet, a module's position counting the
+  modules alone and a valve's the valve positions ([10](10-plc-behaviour.md) §3.7).
 - **Occupancy** is derived per position:
   - `Valve(state)`: a valve child with state used, spare or reserved ("valve fitted, unused" when spare), or not
     fitted (planned position, no valve supplied: no BOM line, no EW-FL-001, its coils' channels deactivated);

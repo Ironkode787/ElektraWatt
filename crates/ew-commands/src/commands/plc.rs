@@ -1118,7 +1118,8 @@ fn module_profile_of(
 /// station, in a slot.
 ///
 /// Creates `Device {tag: {letter: the station's, counter: position, scheme: child}, parent: station, position, parts:
-/// [part], plc_module: {slot}}` at the position after the station's last child; normaliser N1 instantiates its
+/// [part], plc_module: {slot}}` at the position after the station's last module (a valve terminal's valve positions
+/// are another row, doc 10 §3.7); normaliser N1 instantiates its
 /// channels. With `slot`, the module's slot is `rack.slot` (rack 0 when `rack` is absent); without, it is positional,
 /// so the module follows the station's modules. With `count` (the rack dialog's count field), that many modules of the
 /// part, in the slots from `slot` on, or one after the other. Refused: a station without the `plc_station` aspect; a part whose PLC
@@ -1190,7 +1191,9 @@ impl Command for AddModule {
 }
 
 impl AddModule {
-    /// One module of the part under `station`, at its next position, in `slot` (rack `rack`, else 0) or positional.
+    /// One module of the part under `station`, at its next position among the station's modules, in `slot` (rack
+    /// `rack`, else 0) or positional. A valve terminal's valve positions are another row of numbers
+    /// ([`ew_derive::in_module_row`], doc 10 §3.7): a valve or a plate neither counts nor is counted.
     fn add_one(
         &self,
         tx: &mut TxBuilder<'_>,
@@ -1200,7 +1203,9 @@ impl AddModule {
         let position = tx
             .children_of(self.station)
             .into_iter()
-            .filter_map(|c| tx.get::<Device>(c).and_then(|d| d.position))
+            .filter_map(|c| tx.get::<Device>(c))
+            .filter(|d| ew_derive::in_module_row(d))
+            .filter_map(|d| d.position)
             .max()
             .unwrap_or(0)
             .saturating_add(1);
