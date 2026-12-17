@@ -449,7 +449,7 @@ impl Navigator {
             anchor: None,
             table: None,
             applied: None,
-            table_mode: kind.bottom_table().then(table::TableMode::default),
+            table_mode: kind.bottom_table().then(|| table::TableMode::opening(kind)),
             cache: VisCache::default(),
             rebuilds: std::cell::Cell::new(0),
         }
