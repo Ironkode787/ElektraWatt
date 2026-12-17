@@ -244,7 +244,7 @@ fn a_column_that_cannot_be_made_is_refused_in_words() {
     );
     assert_eq!(
         refused(&mut s, drive(q3, None)),
-        "valve.drive: choose the actuator: a cylinder, a gripper or a swivel unit"
+        "valve.drive: choose the actuator, a cylinder, a gripper or a swivel unit; where its list holds none, make one with New part… at its foot"
     );
     assert_eq!(
         refused(&mut s, drive(q3, Some(own.flow_control))),

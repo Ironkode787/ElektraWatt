@@ -1449,7 +1449,11 @@ impl Area<State> {
             editor.shown = false;
         }
         match place.origin {
-            Origin::Project | Origin::Station | Origin::Browser | Origin::Finding { .. } => {}
+            Origin::Project
+            | Origin::Station
+            | Origin::Browser
+            | Origin::Finding { .. }
+            | Origin::Drive { .. } => {}
             Origin::Chooser(c) => {
                 self.dialog = Some(Dialog::Parts(PartsDialog::PartChoose(c)));
                 self.dialog_gen += 1;
@@ -1882,6 +1886,18 @@ impl Area<State> {
                 self.parts_place = None;
                 Outcome::Done
             }
+            Origin::Drive { field, .. } => {
+                // Made from a list of the Drive card: back to the card with it chosen in that list, by its copy.
+                self.parts_place = None;
+                match self.saved_copy(item) {
+                    Some(copy) => run_handler!(
+                        self,
+                        "fluid.drive_set",
+                        &Map::from_iter([(field.to_owned(), Value::String(copy.to_string()))])
+                    ),
+                    None => Outcome::Done,
+                }
+            }
             Origin::Station => {
                 // Made from the view of a station not made yet with its empty head chosen, a part that can head a
                 // station is its head; else the part stands in the view's catalogue, offered.
@@ -1913,7 +1929,8 @@ impl Area<State> {
     }
 
     /// The project's copy of the part item `item` just saved, by its ID: another maker's part of the same number is not
-    /// this one. The way back after Save opens it, the part dialog picks it and a station's empty head takes it so.
+    /// this one. The way back after Save opens it, the part dialog picks it, a station's empty head takes it and the
+    /// Drive card chooses it so.
     fn saved_copy(&self, item: Uuid) -> Option<Uuid> {
         let q = self.parts_session()?.query();
         (q.parts().iter())

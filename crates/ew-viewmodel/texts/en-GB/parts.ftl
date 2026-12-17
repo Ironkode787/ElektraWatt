@@ -370,6 +370,7 @@ reason-piece-no-symbol = No symbol draws this piece yet: draw a new one.
 reason-symbol-is-yours = The symbol is yours already.
 parts-strip-choosing = You are choosing a part for { $p0 }.
 parts-strip-form = A part for { $p0 }.
+parts-strip-drive = A part for the Drive card's { $p0 } list: Save brings it back chosen there.
 parts-back-to-messages = Back to Messages
 parts-strip-finding = Opened from a finding.
 parts-strip-finding-page = Opened from a finding on page { $p0 }.

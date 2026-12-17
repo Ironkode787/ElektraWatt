@@ -358,3 +358,50 @@ fn the_details_say_what_the_column_adds_and_what_the_spare_valve_loses() {
         details(&s)
     );
 }
+
+/// Rule 15: New part… of the Actuator list opens Parts at its Pneumatics cards and Back leaves the card as it was; a
+/// cylinder made there comes back chosen on Save by its copy: two makers' cylinders of one number are both listed, and
+/// each Save chooses its own. A flow control made from the speed part's list comes back chosen there.
+#[test]
+fn a_part_made_from_a_list_comes_back_chosen_by_its_copy() {
+    let tmp = Tmp::new("drive-new-part");
+    let mut s = tmp.sample_in(Mode::Headless, true, PAGE);
+    let q3 = select(&mut s, SPARE);
+    done(&mut s, "fluid.drive", json!({ "valve": q3 }));
+    let before = card(&s).cmd.clone();
+    done(&mut s, "fluid.drive_part_new", json!({ "list": "actuator" }));
+    assert!(s.parts_place().is_some(), "Parts opens");
+    done(&mut s, "parts.back", json!({}));
+    assert_eq!(card(&s).cmd, before, "Back leaves the card as it was");
+    let save = |s: &mut ShellModel, list: &str, start: &str, maker: &str, number: &str| {
+        done(s, "fluid.drive_part_new", json!({ "list": list }));
+        done(s, "parts.new", json!({ "start": start }));
+        for (field, value) in [("manufacturer", maker), ("part_number", number)] {
+            done(s, "parts.field", json!({ "field": field, "value": value }));
+        }
+        done(s, "parts.save", json!({}));
+        assert!(s.parts_place().is_none(), "Parts closes on Save");
+    };
+    let mut chosen = Vec::new();
+    for maker in ["Example", "Other"] {
+        save(&mut s, "actuator", "cylinder", maker, "CY-SAME");
+        let c = card(&s);
+        let actuator = c.actuator().expect("the cylinder chosen");
+        assert!(actuator.words.ends_with("CY-SAME"), "{}", actuator.words);
+        chosen.push(actuator.part);
+    }
+    assert_ne!(chosen[0], chosen[1], "each Save chooses its own maker's cylinder");
+    let listed = (card(&s).offers.iter())
+        .filter(|o| o.words.ends_with("CY-SAME"))
+        .count();
+    assert_eq!(listed, 2, "both makers' cylinders are listed");
+
+    done(&mut s, "fluid.drive_set", json!({ "speed": "flow_controls" }));
+    save(&mut s, "speed_part", "flow", "Example", "FC-OWN");
+    let c = card(&s);
+    let part = c.cmd.speed_part.map(|p| p.as_uuid());
+    let words = (c.speed_parts().into_iter())
+        .find(|o| Some(o.part) == part)
+        .map(|o| o.words.clone());
+    assert!(words.is_some_and(|w| w.ends_with("FC-OWN")), "the flow control chosen");
+}

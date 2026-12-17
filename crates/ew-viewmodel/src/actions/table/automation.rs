@@ -581,6 +581,19 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             |s, p| s.lens_mut::<fluid::State>().act_fluid_drive_set(p),
         ))),
     ),
+    // New part… of a list of the Drive card: Parts on the cards that make one, its Save back to the card with it chosen.
+    with_params(
+        "list:enum(actuator|speed_part|sensor_part)",
+        hidden(act(
+            "fluid.drive_part_new",
+            View,
+            Menu::Fluid,
+            &[],
+            card_writable,
+            None,
+            |s, p| s.lens_mut::<fluid::State>().act_fluid_drive_part_new(p),
+        )),
+    ),
     // The Drive card's Next position: the column placed, the card on the next free position.
     keeps_banner(hidden(act(
         "fluid.drive_next",

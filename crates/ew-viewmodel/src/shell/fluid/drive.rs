@@ -384,6 +384,33 @@ impl Area<State> {
         }
     }
 
+    /// `fluid.drive_part_new {list}` (New part…, last in the Drive card's Actuator, Flow control or Throttle and Sensor
+    /// part lists, rule 15): Parts opens on the cards that make such a part, the actuator at its Pneumatics cards, the
+    /// speed part at Flow or check valve, the sensor at Sensor; its Save returns to the card with the part chosen in
+    /// that list by its copy (`Origin::Drive`), Back without it.
+    pub(crate) fn act_fluid_drive_part_new(&mut self, p: &Map<String, Value>) -> Outcome {
+        let Some(drive) = self.drive_card() else {
+            return Outcome::refused(key!("reason-no-card"));
+        };
+        let (field, list, (start, kind)) = match string_param(p, "list") {
+            Ok(Some("actuator")) => ("actuator", key!("drive-actuator"), ("group", "pneumatics")),
+            Ok(Some("speed_part")) if drive.cmd.speed == SpeedParam::ExhaustThrottles => {
+                ("speed_part", key!("drive-throttle"), ("start", "flow"))
+            }
+            Ok(Some("speed_part")) => ("speed_part", key!("drive-flow-control"), ("start", "flow")),
+            Ok(Some("sensor_part")) => ("sensor_part", key!("drive-sensor-part"), ("start", "sensor")),
+            Ok(_) => return failed(key!("error-bad-param"), &["list"]),
+            Err(e) => return e,
+        };
+        let out = self.dispatch("parts.new", &json!({ start: kind }));
+        if out == Outcome::Done
+            && let Some(place) = self.parts_place.as_deref_mut()
+        {
+            place.origin = crate::shell::parts_place_state::Origin::Drive { field, list };
+        }
+        out
+    }
+
     /// `fluid.drive_set {position?, module?, fill?, actuator?, extends?, speed?, speed_part?, sensors?, sensor_part?,
     /// function?, cycles?, load?}` (a field of the Drive card, rule 15): the choices given, the card previewed again
     /// with them and its ghost redrawn. `position` (on `module`) is another position of the Position list; a part by

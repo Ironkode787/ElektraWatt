@@ -304,14 +304,15 @@ fn part_rows(ui: &mut Ui, offers: &[(&str, Uuid)], now: Option<Uuid>, field: &st
             events.push(set(field, json!(id.to_string())));
         }
     }
-    new_part(ui, events);
+    new_part(ui, field, events);
 }
 
-/// New part…, last in a part list: Parts on its fluid cards.
-fn new_part(ui: &mut Ui, events: &mut Vec<Event>) {
+/// New part…, last in the part list that sets `field`: Parts on the cards that make such a part, its Save back here with
+/// it chosen.
+fn new_part(ui: &mut Ui, field: &str, events: &mut Vec<Event>) {
     ui.separator();
     if components::choice_row(ui, false, strings::text(key!("drive-new-part"))).clicked() {
-        events.push(Event::Action("parts.new", json!({ "start": "fluid" })));
+        events.push(Event::Action("fluid.drive_part_new", json!({ "list": field })));
     }
 }
 
@@ -331,7 +332,7 @@ fn left(ui: &mut Ui, rows: &Rows<'_>, d: &DriveCard, events: &mut Vec<Event>) {
                     }
                 }
             }
-            new_part(ui, events);
+            new_part(ui, "actuator", events);
         });
     });
     if d.extends_shown() {

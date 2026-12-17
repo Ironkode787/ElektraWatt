@@ -357,6 +357,7 @@ reason-piece-no-symbol = Nog geen symbool tekent dit deel: teken een nieuw.
 reason-symbol-is-yours = Het symbool is al van u.
 parts-strip-choosing = U kiest een artikel voor { $p0 }.
 parts-strip-form = Een artikel voor { $p0 }.
+parts-strip-drive = Een artikel voor de lijst { $p0 } van de kaart Cilinder aansturen: Opslaan brengt het daar gekozen terug.
 parts-back-to-messages = Terug naar Meldingen
 parts-strip-finding = Geopend vanuit een bevinding.
 parts-strip-finding-page = Geopend vanuit een bevinding op pagina { $p0 }.

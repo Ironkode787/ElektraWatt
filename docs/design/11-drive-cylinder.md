@@ -149,17 +149,19 @@ the QET 10 px grid draw the same column.
       categories `CylinderFluid` with any kind but `Gripper` and `SemiRotary` (a cushioned or a magnetic cylinder is a
       cylinder too), `Gripper`, `SemiRotary`), the one used last in this
       window first, then In this project, then Libraries with My parts first, each entry its description and part
-      number; last **New part…**, which opens Parts on its Pneumatics cards (`parts.new {group: "pneumatics"}`), where
-      the Cylinder and Gripper or drive cards make one ([07](07-pneumatic-parts.md) §5.14); the part made there stands
-      chosen when Parts closes, as the Tube list's New tube part… does;
+      number; last **New part…** (`fluid.drive_part_new {list}`), which opens Parts on its Pneumatics cards, where
+      the Cylinder and Gripper or drive cards make one ([07](07-pneumatic-parts.md) §5.14); its Save closes Parts with
+      the part chosen in the list by its copy (another maker's part of its number is never taken), Back without it;
+      where no library and no project holds an actuator, the card's refusal says to make one with New part…;
     - **Extends with** (Uitschuiven met): 14 | 12, a segmented control; hidden on one working port;
     - **Function** (Functie): the actuator's function text;
     - **Speed** (Snelheid): three pictures, **None**, **Flow controls**, **Exhaust throttles** ("Geen",
       "Smoorventielen", "Uitlaatsmoring"), the third greyed on a terminal with its reason; beside the chosen one its
       part, the one-way flow controls (`FlowControl`, `OneWay`) or the throttles (`FlowControl`, `Throttle`) in the
-      same order, with New part…;
+      same order, with New part… (the Flow or check valve card);
     - **Sensors** (Sensoren): **None | Retracted | Extended | Both** ("Geen", "Ingetrokken", "Uitgeschoven",
-      "Beide"), and **Sensor part**, the mountable parts (§3.4 rule 2) in the same order, with New part…;
+      "Beide"), and **Sensor part**, the mountable parts (§3.4 rule 2) in the same order, with New part… (the Sensor
+      card);
     - **Cycles per minute** and **Load** (Cycli per minuut, Last), the duty (§5.7), empty unless typed.
 
     The header holds Apply (Enter), **Next position** (Ctrl+Enter) and Cancel (Escape). Enter applies from a field of

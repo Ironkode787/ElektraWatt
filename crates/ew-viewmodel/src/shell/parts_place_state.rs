@@ -50,6 +50,14 @@ pub enum Origin {
         /// The page ("904 Door"), where the finding is shown on one.
         page: Option<String>,
     },
+    /// New part… of a list of the Drive card (doc 11 §7.1 rule 15): Save returns to the card with the part chosen in
+    /// that list by its copy, Back without it.
+    Drive {
+        /// The member of `fluid.drive_set` the list sets (`actuator`, `speed_part`, `sensor_part`).
+        field: &'static str,
+        /// The list's label, which the strip names.
+        list: crate::strings::Key<'static>,
+    },
 }
 
 /// The open part of the place.
@@ -735,6 +743,10 @@ impl PartsPlace {
                 key!("parts-strip-form"),
                 &[strings::text(f.title_key)],
             )),
+            Origin::Drive { list, .. } => Some(strings::format(
+                key!("parts-strip-drive"),
+                &[strings::text(*list)],
+            )),
         }
     }
 
@@ -747,7 +759,7 @@ impl PartsPlace {
             Origin::Project | Origin::Station | Origin::Browser => strings::text(key!("parts-back")),
             Origin::Finding { .. } => strings::text(key!("parts-back-to-messages")),
             Origin::Chooser(_) => strings::text(key!("parts-back-without-choosing")),
-            Origin::Form(_) => strings::text(key!("parts-back-without-it")),
+            Origin::Form(_) | Origin::Drive { .. } => strings::text(key!("parts-back-without-it")),
         }
     }
 
