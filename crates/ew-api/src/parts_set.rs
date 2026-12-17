@@ -130,15 +130,16 @@ fn unfit(m: &Member) -> Option<MapError> {
     })
 }
 
-/// The field of a shared size `word` ([`SHARED_SIZES`]) a part of kind `kind` has (`sections.enclosure.width` of a
-/// cabinet, `mech.width` of a device); `None` where the kind has none (a plate's depth, a wire's width).
-fn shared_size(word: &str, part: &Part) -> Option<String> {
+/// The field of a shared size `word` ([`SHARED_SIZES`]) part `part` with pieces `pieces` has
+/// (`sections.enclosure.width` of a cabinet, `mech.width` of a device); `None` where its kind has none (a plate's
+/// depth, a wire's width).
+fn shared_size(word: &str, part: &Part, pieces: &ew_derive::part_fields::Pieces) -> Option<String> {
     use ew_derive::part_fields::{Entry, PART_FIELDS};
     PART_FIELDS
         .iter()
         .filter(|f| f.entry == Entry::Field && f.path.contains('.') && !f.path.contains('['))
         .filter(|f| f.path.rsplit('.').next() == Some(word))
-        .find(|f| f.has.holds(part, &ew_derive::part_fields::Pieces::default()))
+        .find(|f| f.has.holds(part, pieces))
         .map(|f| f.path.to_owned())
 }
 
@@ -223,6 +224,9 @@ pub struct SetRow {
     pub status: SetStatus,
     /// The part as it will be saved; `None` for a refused row.
     pub part: Option<Part>,
+    /// The function definitions of the part's pieces ([`Session::part_fndefs`]): what its pneumatic kind, and so the
+    /// fields it has and lacks, is read by where it lists no category of its own (doc 07 §5.14 rule 3).
+    pub pieces: ew_derive::part_fields::Pieces,
     /// A changed row's members that change, each with what it holds now and what it will hold.
     pub changes: Vec<crate::FieldChange>,
     /// Whether the row names a Like part the row does not use: the part exists already.
@@ -250,7 +254,7 @@ impl SetRow {
     /// Whether the part lacks a datum a feature cannot do without (a warning, not a default's note).
     pub fn lacks(&self) -> bool {
         self.part.as_ref().is_some_and(|p| {
-            ew_derive::part_fields::lacks(p, &ew_derive::part_fields::Pieces::default())
+            ew_derive::part_fields::lacks(p, &self.pieces)
                 .iter()
                 .any(ew_derive::part_fields::Lack::is_warning)
         })
@@ -607,18 +611,19 @@ impl Session {
                 Member::Field(f) if cable && f == OUTER_DIAMETER => "cable.diameter".to_owned(),
                 // A held part keeps its maker and its number: they are what found it.
                 Member::Field(f) if held.is_some() && (f == "manufacturer" || f == "part_number") => continue,
-                Member::Field(f) if SHARED_SIZES.contains(&f.as_str()) => match shared_size(f, &shape) {
-                    Some(path) => path,
-                    None => {
-                        left_out.push(no_field(m, text));
-                        continue;
+                Member::Field(f) if SHARED_SIZES.contains(&f.as_str()) => {
+                    match shared_size(f, &shape, &sheet.fndefs) {
+                        Some(path) => path,
+                        None => {
+                            left_out.push(no_field(m, text));
+                            continue;
+                        }
                     }
-                },
+                }
                 Member::Field(f) => {
-                    // A field the row's kind has not is no value of its part.
-                    if ew_derive::part_fields::field(f)
-                        .is_some_and(|d| !d.has.holds(&shape, &ew_derive::part_fields::Pieces::default()))
-                    {
+                    // A field the row's kind has not is no value of its part: the kind by its pieces too (a cylinder
+                    // of his own lists no category).
+                    if ew_derive::part_fields::field(f).is_some_and(|d| !d.has.holds(&shape, &sheet.fndefs)) {
                         left_out.push(no_field(m, text));
                         continue;
                     }
@@ -857,6 +862,7 @@ impl Session {
         source: SetSource,
     ) -> PartsSet {
         let reg = self.libraries();
+        let q = self.query();
         let makers: BTreeMap<(Uuid, Uuid), String> = manufacturer_master(reg)
             .into_iter()
             .chain(import.manufacturers.iter().filter_map(|d| match d {
@@ -951,6 +957,9 @@ impl Session {
                     like_unused: likes.iter().any(|n| *n == r.part_number.trim()),
                     left_out: r.left_out.clone(),
                     status,
+                    pieces: (part.as_ref())
+                        .map(|p| self.part_fndefs(&q, p))
+                        .unwrap_or_default(),
                     part,
                     changes,
                 }

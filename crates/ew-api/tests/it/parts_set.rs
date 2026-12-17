@@ -1032,3 +1032,42 @@ fn an_eplan_set_lists_a_description_of_many_languages_in_english() {
     let set = s.eplan_set(&input, &fndefs, import);
     assert_eq!(set.rows[0].description, "Valve");
 }
+
+/// A cylinder of his own in My parts lists no category: a table read over it reads its kind by its piece, so the row's
+/// piston and stroke are typed, not left out as fields it has not, and what it lacks is a cylinder's.
+#[test]
+fn a_row_over_a_cylinder_of_his_own_types_its_piston_and_stroke() {
+    let tmp = ew_testdir::Tmp::new("parts-set-cylinder");
+    let mut s = project(&tmp.0);
+    let start = ew_api::parts::start_named("cylinder").expect("the cylinder's start");
+    let mut sheet = s.start_sheet(start).expect("a cylinder");
+    for (f, v) in [("manufacturer", "Example"), ("part_number", "CY-1")] {
+        s.set_draft_field(&mut sheet, f, v).expect(f);
+    }
+    s.new_part_in_my_parts(&sheet).expect("saved into My parts");
+    let table = "Maker;Article;Piston;Stroke\nExample;CY-1;32;100\n";
+    let input = ImportInput::new("t.csv", table.as_bytes().to_vec()).expect("an input");
+    let map = ColumnMap::new(
+        None,
+        [
+            ("manufacturer", "Maker"),
+            ("part_number", "Article"),
+            ("sections.fluid.cylinder.piston", "Piston"),
+            ("sections.fluid.cylinder.stroke", "Stroke"),
+        ],
+    )
+    .expect("the map");
+    let set = s.table_set(&input, &map).expect("the set");
+    let row = &set.rows[0];
+    assert!(row.left_out.is_empty(), "{:?}", row.left_out);
+    assert_eq!(row.status, SetStatus::Changed, "{row:?}");
+    let sizes = (row.part.as_ref())
+        .and_then(|p| p.sections.fluid.as_ref()?.cylinder.clone())
+        .expect("its sizes");
+    let mm = |n: i64| Some(ew_units::Nm(n * 1_000_000));
+    assert_eq!((sizes.piston, sizes.stroke), (mm(32), mm(100)));
+    assert_eq!(
+        ew_derive::part_fields::pneumatic_kind(row.part.as_ref().unwrap(), &row.pieces),
+        Some(ew_derive::part_fields::PneuKind::Cylinder)
+    );
+}

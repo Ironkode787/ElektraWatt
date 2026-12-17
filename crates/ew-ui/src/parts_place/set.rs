@@ -29,7 +29,7 @@ fn passes(place: &PartsPlace, row: &SetRow) -> bool {
             ew_viewmodel::ew_api::parts::Lacking::Off => true,
             ew_viewmodel::ew_api::parts::Lacking::Something => row.lacks(),
             ew_viewmodel::ew_api::parts::Lacking::Field(f) => (row.part.as_ref())
-                .is_some_and(|p| ew_viewmodel::ew_api::part_fields::lacks_field(p, &Default::default(), f)),
+                .is_some_and(|p| ew_viewmodel::ew_api::part_fields::lacks_field(p, &row.pieces, f)),
         }
 }
 
