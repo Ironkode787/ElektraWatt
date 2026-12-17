@@ -1217,21 +1217,27 @@ fn a_settings_value_left_out_keeps_the_stored_one() {
     dispatch(&mut h, "fluid.settings", json!({"cut_allowance": "10"}));
     dispatch(&mut h, "fluid.settings", json!({}));
     assert_eq!(form_value(&h, "cut_allowance"), "10");
-    assert_eq!(form_value(&h, "tube"), "EW-GEN-TUB-6", "kept");
     assert_eq!(form_value(&h, "line_tags"), "page_counter", "kept");
-    let tubes: Vec<String> = match h.state().shell().dialog() {
+    // The list's choices are the tubes by their IDs, named by their sizes and numbers, then None.
+    let tubes: Vec<(String, String)> = match h.state().shell().dialog() {
         Some(ew_viewmodel::shell::Dialog::Form(f)) => f
             .fields
             .iter()
             .find(|f| f.name == "tube")
-            .map(|f| f.options.iter().map(|(v, _)| v.clone()).collect())
+            .map(|f| f.options.clone())
             .unwrap_or_default(),
         other => panic!("{other:?}"),
     };
+    let tube = form_value(&h, "tube");
     assert!(
-        ["EW-GEN-TUB-4", "EW-GEN-TUB-6", "none"]
+        (tubes.iter()).any(|(v, words)| *v == tube && words.ends_with("EW-GEN-TUB-6")),
+        "kept: {tube} in {tubes:?}"
+    );
+    assert!(
+        ["EW-GEN-TUB-4", "EW-GEN-TUB-6"]
             .iter()
-            .all(|m| tubes.iter().any(|v| v == m)),
+            .all(|m| tubes.iter().any(|(_, words)| words.ends_with(m)))
+            && tubes.iter().any(|(v, _)| v == "none"),
         "the tube parts, then None: {tubes:?}"
     );
     h.state_mut().shell_mut().shutdown();

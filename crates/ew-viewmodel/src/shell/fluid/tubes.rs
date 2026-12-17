@@ -472,7 +472,8 @@ impl Area<State> {
 
     /// `fluid.settings {tube?, line_tags?, cut_allowance?, leakage?, load_warning?, estimates?}` (Project ▸ and Fluid ▸
     /// Fluid settings…, doc 11 §7): one `project.settings.set` of `fluid`, its other values kept. `tube` is a tube
-    /// part's number (a library's embedded in the same step), `none`, or `keep` for a default of a size without a part;
+    /// part's copy ID (as the form's list names it, so that another maker's tube of the same number is never taken),
+    /// else its number (a library's embedded in the same step), `none`, or `keep` for a default of a size without a part;
     /// `line_tags` `none` or `page_counter` (the tubes drawn already numbered in the same step); `cut_allowance`
     /// millimetres; `leakage` and `load_warning` per cent, empty for the program's 10 and 70 (§5.7); `estimates` the
     /// rows of its table (`{"name": <from location>, "values": {<To location>: <location or same>, <Length mm>:
@@ -500,8 +501,11 @@ impl Area<State> {
                     said.push(strings::text(key!("toast-fluid-settings-no-size")).to_owned());
                 }
             }
-            Ok(Some(number)) => {
-                let Some(offer) = offers.iter().find(|o| o.number.eq_ignore_ascii_case(&number)) else {
+            Ok(Some(named)) => {
+                let by_id = offers.iter().find(|o| o.part.to_string() == named);
+                let Some(offer) =
+                    by_id.or_else(|| offers.iter().find(|o| o.number.eq_ignore_ascii_case(&named)))
+                else {
                     return failed(key!("error-bad-param"), &["tube"]);
                 };
                 let tube = json!({ "part": { "copy": offer.part.to_string() } });
@@ -766,12 +770,12 @@ impl Area<State> {
         let offers = self.tube_offers();
         let default = session.default_tube();
         let locations = session.layout_locations();
-        // The Default tube: a part the list offers by its number, a size without a part kept as it reads.
+        // The Default tube: a part the list offers by its copy's ID, a size without a part kept as it reads.
         let mut options = Vec::new();
         let tube = match &default {
             None => "none".to_owned(),
-            Some(d) => match d.number.as_ref().filter(|_| d.part.is_some()) {
-                Some(number) => number.clone(),
+            Some(d) => match d.part.filter(|_| d.number.is_some()) {
+                Some(part) => part.to_string(),
                 None => {
                     let size = self.tube_size(d.od, d.id, d.material).unwrap_or_default();
                     options.push((
@@ -782,7 +786,7 @@ impl Area<State> {
                 }
             },
         };
-        options.extend(offers.iter().map(|o| (o.number.clone(), self.offer_words(o))));
+        options.extend(offers.iter().map(|o| (o.part.to_string(), self.offer_words(o))));
         options.push(("none".to_owned(), strings::choice_text("none")));
         let mut prefill = Map::new();
         prefill.insert("tube".into(), Value::String(tube));

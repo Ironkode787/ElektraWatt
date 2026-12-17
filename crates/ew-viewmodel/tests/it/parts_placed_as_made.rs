@@ -19,7 +19,7 @@ pub(crate) fn project(tmp: &Tmp) -> ShellModel {
 }
 
 /// [`project`] in `mode` (the window's dialogs ask in `Mode::Gui`).
-fn project_in(tmp: &Tmp, mode: Mode) -> ShellModel {
+pub(crate) fn project_in(tmp: &Tmp, mode: Mode) -> ShellModel {
     let mine = LibraryTiers::under(&tmp.0.join("data"), &tmp.0.join("cache"), Vec::new(), Vec::new());
     let mut s = ShellModel::new(mode, tmp.config().with_libraries(Some(mine)));
     done(

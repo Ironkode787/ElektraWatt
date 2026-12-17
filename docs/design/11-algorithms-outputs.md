@@ -502,7 +502,9 @@ fittings set.").
 
 A pick with Make this the project's default embeds a library part in
 the same undo step (`project.settings.set` takes `copies`, as `connect` does for a tube's part), and the tool draws
-with Default from then on. Fluid settings…' Default tube list is a form's closed list, without group headings. Writing
+with Default from then on. Fluid settings…' Default tube list is a form's closed list, without group headings, its
+choices the tubes by their IDs, as the Tube tool's list names them, so that another maker's tube of the same number
+is never the one chosen; a script may still name a tube by its number. Writing
 the estimates from the form keeps each row's locations and length, not a row's unknown members. Propose fittings…
 stands in the Tube table's tool line and on the Fluid tab's Lists group (every fluid command has its button there),
 its icon a ring on a line (Tabler `git-commit`). Its preview gives each group a None entry beside the parts that fit,

@@ -209,3 +209,38 @@ fn the_tube_tool_takes_the_tube_named_not_another_of_its_number() {
         assert_eq!((&card.tube, &card.chosen), (&e.words, &e.part));
     }
 }
+
+/// Doc 11 §7: Fluid settings' Default tube lists a tube by its ID, never by its number alone. Two makers' tubes of one
+/// number, 4 and 10 mm, are two choices of the form's list, and each chosen is the default tube its Apply's toast names.
+/// Before, both choices were the number and either made the first the default.
+#[test]
+fn fluid_settings_take_the_tube_chosen_not_another_of_its_number() {
+    let tmp = Tmp::new("pneumatic-default-tube-maker");
+    let mut s = crate::parts_placed_as_made::project_in(&tmp, ew_viewmodel::shell::Mode::Gui);
+    for (maker, od) in [("Example", "4"), ("Other", "10")] {
+        done(&mut s, "parts.new", json!({"start": "tube"}));
+        field(&mut s, "manufacturer", maker);
+        field(&mut s, "part_number", "TU-SAME");
+        field(&mut s, "sections.fluid.tube.od", od);
+        done(&mut s, "parts.save", json!({}));
+        done(&mut s, "parts.back", json!({}));
+    }
+    done(&mut s, "fluid.settings", json!({}));
+    let list = (crate::common::form(&s).fields.into_iter())
+        .find(|f| f.name == "tube")
+        .map(|f| f.options)
+        .expect("the Default tube's list");
+    let same: Vec<(String, String)> = (list.iter())
+        .filter(|(_, words)| words.ends_with("TU-SAME"))
+        .cloned()
+        .collect();
+    assert_eq!(same.len(), 2, "both makers' tubes listed: {list:?}");
+    assert_ne!(same[0].0, same[1].0, "two choices");
+    done(&mut s, "ui.dismiss", json!({}));
+    for (choice, words) in same {
+        done(&mut s, "fluid.settings", json!({"tube": choice}));
+        let size = words.split(" \u{b7} ").next().unwrap_or_default();
+        let toast = s.toast().map(|t| t.text.clone()).unwrap_or_default();
+        assert!(toast.contains(&format!(" {size} ")), "{words}: {toast}");
+    }
+}
