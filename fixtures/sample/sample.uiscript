@@ -1070,6 +1070,7 @@
 {"action":"cursor.set","params":{"x_mm":119.39,"y_mm":148.095}}
 {"action":"tool.place","params":{}}
 {"action":"place.pick","params":{"designation":"4","strip":"-X1041","part":"EW-GEN-TRM-1"}}
+{"action":"tool.mirror_y","params":{}}
 {"action":"canvas.activate","params":{"alt":true}}
 {"action":"ui.dismiss","params":{}}
 {"action":"cursor.set","params":{"x_mm":129.828,"y_mm":119.39}}
@@ -1086,6 +1087,7 @@
 {"action":"cursor.set","params":{"x_mm":161.143,"y_mm":148.095}}
 {"action":"tool.place","params":{}}
 {"action":"place.pick","params":{"designation":"7","strip":"-X1041","part":"EW-GEN-TRM-1"}}
+{"action":"tool.mirror_y","params":{}}
 {"action":"canvas.activate","params":{"alt":true}}
 {"action":"ui.dismiss","params":{}}
 {"action":"cursor.set","params":{"x_mm":171.581,"y_mm":119.39}}
