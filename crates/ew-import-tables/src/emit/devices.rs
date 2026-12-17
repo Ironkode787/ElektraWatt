@@ -273,6 +273,7 @@ pub(crate) fn emit_devices(cx: &mut Cx<'_>, table: Option<&Table>) {
                 valve_terminal: None,
             },
             gland: None,
+            duty: None,
             extra: Default::default(),
         };
         pending.push((row, parent, device));
@@ -399,6 +400,7 @@ pub(crate) fn emit_terminals(cx: &mut Cx<'_>, table: Option<&Table>) {
                 valve_terminal: None,
             },
             gland: None,
+            duty: None,
             extra: Default::default(),
         }));
     }

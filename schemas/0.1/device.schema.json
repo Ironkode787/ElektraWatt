@@ -255,6 +255,46 @@
         }
       ]
     },
+    "Duty": {
+      "additionalProperties": true,
+      "description": "The duty of an actuator (doc 11 §5.7 rule 1): what the person types of its use, each value optional.",
+      "properties": {
+        "cycles": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Dec3"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The double strokes per minute, 0 or more."
+        },
+        "load": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Dec3"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The force the cylinder moves advancing (N), 0 or more."
+        },
+        "speed": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Dec3"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The piston speed wanted (mm/s), above 0."
+        }
+      },
+      "type": "object"
+    },
     "FrozenTag": {
       "additionalProperties": true,
       "description": "A frozen product designation (doc 03 §8.5): \"S51\" printed without the product sign.",
@@ -1387,6 +1427,17 @@
         }
       ],
       "description": "Cable."
+    },
+    "duty": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Duty"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "An actuator's duty (doc 11 §5.7 rule 1): its cycles per minute, load and speed, as typed; absent: nothing typed.\nA device that is no actuator keeps a duty it holds, and nothing reads it."
     },
     "function_text": {
       "$ref": "#/$defs/MlText",

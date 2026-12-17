@@ -208,6 +208,7 @@ pub fn device(device_id: Id<Device>, letter: &str, counter: u32) -> Device {
         source_ref: None,
         aspects: DeviceAspects::default(),
         gland: None,
+        duty: None,
         extra: Extra::new(),
     }
 }

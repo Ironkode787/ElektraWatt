@@ -112,6 +112,10 @@ pub const SETTABLE: &[(KindName, &[&str])] = &[
             "gland",
             // The part of the sensors mounted on an actuator, the Actuator table's cell (doc 11 §3.4).
             "sensor_part",
+            // An actuator's duty, the Actuator table's and the Duty group's typed values (doc 11 §5.7).
+            "duty.cycles",
+            "duty.load",
+            "duty.speed",
             "state",
             "structure",
             "structure.functional_assignment",
@@ -581,6 +585,9 @@ impl SetFields {
         match self.kind {
             KindName::Device if path == "sensor_part" => {
                 crate::commands::sensor::set_sensor_part(tx, t.cast(), value)?;
+            }
+            KindName::Device if let Some(member) = path.strip_prefix("duty.") => {
+                crate::commands::duty::set_duty(tx, t, member, value)?;
             }
             KindName::Device => {
                 set_one::<Device>(tx, t, path, value)?;

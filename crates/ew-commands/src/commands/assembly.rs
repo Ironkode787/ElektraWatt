@@ -1099,6 +1099,7 @@ impl Command for AddValve {
             source_ref: None,
             aspects: DeviceAspects::default(),
             gland: None,
+            duty: None,
             extra: Extra::new(),
         })?;
         if let Some(def) = self.fndef.filter(|_| !from_part) {

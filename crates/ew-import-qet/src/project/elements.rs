@@ -619,6 +619,7 @@ impl Mx<'_, '_> {
             aspects,
             extra,
             gland: None,
+            duty: None,
         }));
         id
     }

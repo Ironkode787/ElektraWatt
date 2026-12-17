@@ -52,6 +52,8 @@
 ew_l10n::texts!(crate);
 
 mod accessories;
+/// Air consumption and force (doc 11 §5.7); its paths of a cylinder's sizes, `air::PISTON`, are Edit part…'s fields.
+pub mod air;
 mod assembly;
 mod bom;
 mod bond_carrier;
@@ -127,6 +129,10 @@ pub use accessories::{
     BracketFrom, DeclaredBracket, DerivedAccessory, PartAccessories, StripBracket, accessory_copy,
     accessory_part, bracket_count, carrier_accessories, declared_bracket, is_strip_end_bracket_accessory,
     part_brings, placed_brackets, strip_accessories, strip_bracket,
+};
+pub use air::{
+    ActuatorAir, AirRows, AirRowsV, NotCounted, P_ATM, PortPressure, Supply, UnitAir, ValveFlow, leakage,
+    litres, load_warning, newtons, percent,
 };
 pub use assembly::{
     AssemblyBreakMarks, BreakSide, assembly_members, device_descendants, order_code_part, order_code_text,

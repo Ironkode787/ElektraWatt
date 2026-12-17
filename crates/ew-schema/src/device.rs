@@ -10,7 +10,7 @@
 
 use ew_ids::Id;
 use ew_mltext::{Ident, MlText};
-use ew_units::Nm;
+use ew_units::{Dec3, Nm};
 use schemars::JsonSchema;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -18,7 +18,7 @@ use serde_json::{Map, Value};
 
 use crate::json::{Extra, de_extra, is_default, is_false, is_v1, v1};
 use crate::library::{FnDef, Side};
-use crate::proxy::{IdentS, MlTextS, NmS, UuidS};
+use crate::proxy::{Dec3S, IdentS, MlTextS, NmS, UuidS};
 use crate::set::{KeyedList, Set, keyed};
 use crate::track::{ValueDe, buffer, de_member, open_enum, raise};
 use crate::value::{PartRef, PartUse, SourceRef, StructureAssignment, TechValue};
@@ -75,6 +75,10 @@ pub struct Device {
     /// diameter and the workshop stock.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gland: Option<PartRef>,
+    /// An actuator's duty (doc 11 §5.7 rule 1): its cycles per minute, load and speed, as typed; absent: nothing typed.
+    /// A device that is no actuator keeps a duty it holds, and nothing reads it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub duty: Option<Duty>,
     /// Manual function text (the automatic text falls back to the path function text, FR-DEV-011).
     #[serde(default, skip_serializing_if = "MlText::is_empty")]
     #[schemars(with = "MlTextS")]
@@ -283,6 +287,26 @@ impl DeviceAspects {
             valve_terminal: aspect(map, "valve_terminal")?,
         })
     }
+}
+
+/// The duty of an actuator (doc 11 §5.7 rule 1): what the person types of its use, each value optional.
+#[derive(Clone, PartialEq, Eq, Debug, Default, Serialize, Deserialize, JsonSchema)]
+pub struct Duty {
+    /// The double strokes per minute, 0 or more.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "Option<Dec3S>")]
+    pub cycles: Option<Dec3>,
+    /// The force the cylinder moves advancing (N), 0 or more.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "Option<Dec3S>")]
+    pub load: Option<Dec3>,
+    /// The piston speed wanted (mm/s), above 0.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "Option<Dec3S>")]
+    pub speed: Option<Dec3>,
+    /// Unknown members.
+    #[serde(flatten, deserialize_with = "de_extra")]
+    pub extra: Extra,
 }
 
 /// The stored tag data (doc 03 §8.2).

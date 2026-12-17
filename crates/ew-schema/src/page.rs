@@ -540,6 +540,8 @@ pub enum ReportKind {
     MediumOverview,
     /// Actuator list: one row per actuator with its valves, outputs and sensors (doc 11 §8.2, FR-FLU-036).
     ActuatorList,
+    /// Air consumption: per supply its actuators' air, its leakage allowance and its units (doc 11 §8.2, FR-FLU-044).
+    AirConsumption,
     /// Labels: every label of the workshop, in the order the fitter applies them (doc 13 §5.3).
     Labels,
     /// Assembly lists: per terminal strip the order the fitter mounts it in (doc 13 §6, FR-MFG-016).

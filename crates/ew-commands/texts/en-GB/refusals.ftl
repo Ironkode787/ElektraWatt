@@ -329,6 +329,10 @@ refusal-sensor-position-held = { $p0 } holds { $p1 } at { $p2 } already
 refusal-sensor-mounted = { $p0 } is mounted on { $p1 } already
 # sensor.add, sensor.connect and device.link of a senses link.
 refusal-sensor-not-actuator = { $p0 } is no actuator: a sensor is mounted on a cylinder, a gripper or a drive
+refusal-duty-not-actuator = { $p0 } is no actuator: cycles, load and speed belong to a cylinder, a gripper or a drive
+refusal-duty-cycles = Cycles per minute is a number of 0 or more, such as 12.
+refusal-duty-load = A load is a force of 0 N or more, such as 400.
+refusal-duty-speed = A speed is larger than 0 mm/s, such as 500.
 refusal-sensor-not-mountable = { $p0 } has no cylinder sensor mark: choose a part whose Drawn as starts with the mark, or add it in Parts
 refusal-sensor-actuator-undrawn = { $p0 } is drawn on no fluid page: draw it first, then add its sensors
 refusal-sensor-nothing-to-add = { $p0 } holds a sensor at every position asked for
@@ -403,6 +407,8 @@ refusal-settings-value = not a valid “{ $p0 }” setting: { $p1 }
 # Fluid settings… (doc 11 §2.4 "What is refused"), each under its field.
 refusal-fluid-cut-allowance = The cut allowance is a length of 0 mm or more, such as 15.
 refusal-fluid-estimate-length = An estimate is a length larger than 0 mm, such as 500.
+refusal-fluid-leakage = The leakage allowance is a share from 0 to 100 %, such as 10.
+refusal-fluid-load-warning = The warning share is above 0 and at most 100 %, such as 70.
 refusal-fluid-estimate-pair = { $p0 } and { $p1 } have an estimate already, in row { $p2 }: change that one.
 # What is wrong with a settings member's value: numbering, xref_format, the wire profiles, process_tag_scheme.
 refusal-settings-issue-default = the default “{ $p0 }” names no scheme of `schemes`; tags would silently use the profile's default scheme

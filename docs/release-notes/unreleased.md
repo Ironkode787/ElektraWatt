@@ -65,3 +65,9 @@ change here.
 - behaviour-change: A module without a main function (one added and not drawn yet) says once that its channels stay unbound, not once a channel.
 - behaviour-change: A head chosen in New station… says what the station is: a valve terminal's head makes it a valve terminal.
 - behaviour-change: A station view's rack wider than its pane shows its scroll bar; a prose value in Properties longer than its three lines (a valve terminal's Valve positions) is cut after a whole word, and Valve positions wraps between its positions.
+- format-variant: device duty: an actuator's cycles per minute, load (N) and speed (mm/s) (`duty`: `cycles`, `load`, `speed`), each optional; an older project opens unchanged.
+- format-variant: project settings.fluid: the leakage allowance (`leakage`, %, absent 10) and the load share warned above (`load_warning`, %, absent 70), each optional; an older project opens unchanged.
+- format-variant: report_block ReportKind air_consumption
+- `api-add`: `fields.set` writes an actuator's `duty.cycles`, `duty.load` and `duty.speed` (a number, its unit after it allowed, or `null`); `project.settings.set` of `fluid` takes `leakage` and `load_warning`; the report kind `air_consumption`; the checks EW-FL-018 "Load above the warning share", EW-FL-019 "Unit too small for its air" and EW-FL-020 "Valve flow below the speed's need".
+- `behaviour-change`: a regulator's outlet carries the lower of its set pressure and its inlet's, so one set above its supply passes the supply's pressure (doc 11 §5.3).
+- `behaviour-change`: the actuator list prints each actuator's duty, pressure, forces, load share, air per cycle and per minute, flow needed and valve flow; the medium overview prints each supply's consumption; the new list Air consumption gives per supply its cylinders' air, the leakage allowance and what each service unit passes, with its notes; Parts' Ready for names the feature Air and force.

@@ -112,6 +112,7 @@ impl Command for CreateDevice {
                 ..DeviceAspects::default()
             },
             gland: None,
+            duty: None,
             extra: Extra::new(),
         })?;
         if let Some(def) = self.main_fndef {
@@ -2511,6 +2512,7 @@ pub(crate) fn insert_part_device(
         source_ref: None,
         aspects: DeviceAspects::default(),
         gland: None,
+        duty: None,
         extra: Extra::new(),
     })?;
     Ok(device)
@@ -2600,6 +2602,7 @@ fn insert_new_device(
         source_ref: None,
         aspects: DeviceAspects::default(),
         gland: None,
+        duty: None,
         extra: Extra::new(),
     })
 }

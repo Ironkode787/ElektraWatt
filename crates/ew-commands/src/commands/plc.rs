@@ -1248,6 +1248,7 @@ impl AddModule {
                 ..ew_schema::DeviceAspects::default()
             },
             gland: None,
+            duty: None,
             extra: Extra::new(),
         })?;
         Ok(id)
@@ -1376,6 +1377,7 @@ impl Command for AddStation {
                     source_ref: None,
                     aspects: ew_schema::DeviceAspects::default(),
                     gland: None,
+                    duty: None,
                     extra: Extra::new(),
                 })?;
                 id

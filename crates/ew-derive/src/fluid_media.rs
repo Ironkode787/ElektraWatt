@@ -6,7 +6,8 @@
 //! **Propagation** seeds every medium definition (`medium_def`) at its CP's fluid net and follows, to a fixpoint,
 //! every path of every switching position of every section of a function's valve model (a `flow` path from its
 //! `from` CP to its `to` CP only, an `open` path both ways). A key reaching a port with an exhaust role (3, 5, 82,
-//! 84) becomes `Exhaust(root)`; a key reaching the outlet of a regulator part becomes `Regulated(root, p_set)`, the
+//! 84) becomes `Exhaust(root)`; a key reaching the outlet of a regulator part becomes `Regulated(root, p)`, p the lower
+//! of its set pressure and the key's own (a regulator cannot raise the pressure), the
 //! vacuum port of an ejector part `Vacuum(root)`, both direct; a medium defined in the regulator's outlet net replaces
 //! the regulated key (doc 11 §2.5). The union over all positions describes what a port
 //! *can* carry, which is what tube sizing and the pressure checks need; it never depends on a simulated state. A
@@ -55,6 +56,16 @@ impl MediumKey {
     /// Whether it is an exhaust key.
     pub fn is_exhaust(&self) -> bool {
         matches!(self, MediumKey::Exhaust(_))
+    }
+
+    /// The pressure it carries (bar): a project medium's nominal pressure, a regulated key's; `None` for vacuum and
+    /// exhaust, and for a medium that is gone.
+    pub fn pressure(&self, q: &Q) -> Option<Dec3> {
+        match self {
+            MediumKey::Defined(m) => q.table::<Medium>().get(*m).map(|m| m.p_nom),
+            MediumKey::Regulated(_, p) => Some(*p),
+            MediumKey::Vacuum(_) | MediumKey::Exhaust(_) => None,
+        }
     }
 
     /// The text it prints as: the medium's name; "compressed air 6 bar → 4 bar"; "vacuum (from compressed air 6
@@ -264,10 +275,13 @@ impl Query for MediumZones {
                     for k in &keys {
                         let root = k.root();
                         let (key, origin) = match &transform {
+                            // A regulator cannot raise the pressure: its outlet carries the lower of its set pressure
+                            // and its inlet's (doc 11 §5.7 rule 2).
                             Some(FluidTransform::Regulator { outlet, p_set })
                                 if outlet.as_str() == cp.designation =>
                             {
-                                (MediumKey::Regulated(root, *p_set), MediumOrigin::Direct)
+                                let inlet = k.pressure(q).map_or(*p_set, |p| p.min(*p_set));
+                                (MediumKey::Regulated(root, inlet), MediumOrigin::Direct)
                             }
                             Some(FluidTransform::Ejector { vacuum }) if vacuum.as_str() == cp.designation => {
                                 (MediumKey::Vacuum(root), MediumOrigin::Direct)

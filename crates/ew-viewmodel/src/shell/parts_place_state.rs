@@ -502,7 +502,14 @@ pub const LACK_BETWEEN: &str = " \u{b7} ";
 fn narrowness(has: ew_api::part_fields::Has) -> u8 {
     use ew_api::part_fields::Has as H;
     match has {
-        H::Kinds(_) | H::Fluid | H::FluidDrawn | H::Fitting | H::Solenoids | H::Plc => 0,
+        H::Kinds(_)
+        | H::Fluid
+        | H::FluidDrawn
+        | H::Fitting
+        | H::Solenoids
+        | H::Plc
+        | H::Cylinder
+        | H::DoubleActing => 0,
         H::Cutout | H::Behind => 1,
         H::Placed | H::Mounted => 2,
         H::Wired | H::Drawn | H::Pinned | H::HasPins | H::Brings => 3,

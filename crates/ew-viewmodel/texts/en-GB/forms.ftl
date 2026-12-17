@@ -275,6 +275,7 @@ report-kind-tip-enclosure-legend = Lists the devices mounted on a cabinet surfac
 report-kind-tip-check-report = Lists all active check findings with their rule ID, severity, affected target, and page.
 report-kind-tip-tube-list = Lists every pneumatic or hydraulic tube with its tag, medium, dimensions, and end points.
 report-kind-tip-actuator-list = Lists every cylinder, gripper and drive with its valve, its outputs and its sensors with their inputs.
+report-kind-tip-air-consumption = Lists per supply the air its cylinders take at their cycles, the leakage and what each service unit passes.
 report-kind-tip-tube-cut-list = Lists tubes grouped for cutting with their material, outer diameter, and cut lengths.
 report-kind-tip-tube-labels = Lists tube marker texts ready for printing and workshop labelling.
 report-kind-tip-valve-terminal-config = Shows each valve terminal's manifold positions, solenoid assignments, and PLC addresses.

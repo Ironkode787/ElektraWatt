@@ -18,8 +18,8 @@ use ew_ids::Id;
 use ew_mltext::natural_key;
 use ew_model::EndpointKey;
 use ew_schema::{
-    AcDc, ContactKind, CpOverride, Device, DeviceState, FluidPortRole, Function, Kind, Medium,
-    MountingSurface, Placement, SupplyKind, SurfaceKind,
+    AcDc, ContactKind, CpOverride, Device, DeviceState, FluidPortRole, Function, Kind, MountingSurface,
+    Placement, SupplyKind, SurfaceKind,
 };
 use ew_units::Dec3;
 
@@ -165,14 +165,9 @@ meta!(
 /// The highest nominal pressure a net can carry: the media's `p_nom`, a regulated key's set pressure (exhaust and
 /// vacuum aside).
 fn highest_pressure(q: &Q, net: NetId) -> Option<Dec3> {
-    let media = q.table::<Medium>();
     q.get::<MediumZones>(())
         .keys(net)
-        .filter_map(|(k, _)| match k {
-            MediumKey::Defined(m) => media.get(*m).map(|m| m.p_nom),
-            MediumKey::Regulated(_, p) => Some(*p),
-            MediumKey::Vacuum(_) | MediumKey::Exhaust(_) => None,
-        })
+        .filter_map(|(k, _)| k.pressure(q))
         .max()
 }
 

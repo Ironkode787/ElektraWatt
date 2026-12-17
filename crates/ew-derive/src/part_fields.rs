@@ -176,6 +176,10 @@ pub enum Has {
     Fitting,
     /// A part with a PLC section: a module or a station.
     Plc,
+    /// A part that holds cylinder data: a cylinder, a gripper, a rotary drive (doc 11 §2.6).
+    Cylinder,
+    /// A part that holds cylinder data not said to be single-acting: its retracting stroke reads the rod.
+    DoubleActing,
 }
 
 impl Has {
@@ -228,6 +232,13 @@ impl Has {
                     || (p.kind == K::Accessory && Has::Fluid.holds(p))
             }
             Has::Plc => p.sections.plc.is_some(),
+            Has::Cylinder => p.sections.fluid.as_ref().is_some_and(|f| f.cylinder.is_some()),
+            Has::DoubleActing => p
+                .sections
+                .fluid
+                .as_ref()
+                .and_then(|f| f.cylinder.as_ref())
+                .is_some_and(|c| c.acting != Some(ew_schema::CylinderActing::Single)),
         }
     }
 }
@@ -363,6 +374,8 @@ pub enum Feature {
     Fluid,
     /// The check of a tube against its ports and its pressure.
     TubeFit,
+    /// A cylinder's air consumption and force, and the flow of the valves and units that feed it (doc 11 §5.7).
+    AirForce,
     /// The check of a coil against its output.
     CoilCheck,
     /// How full a wiring duct is (EW-LAY-007).
@@ -409,6 +422,7 @@ impl Feature {
             Feature::Accessories => key!("part-feature-accessories"),
             Feature::Fluid => key!("part-feature-fluid"),
             Feature::TubeFit => key!("part-feature-tube-fit"),
+            Feature::AirForce => key!("part-feature-air-force"),
             Feature::CoilCheck => key!("part-feature-coil-check"),
             Feature::DuctFill => key!("part-feature-duct-fill"),
             Feature::WireWay => key!("part-feature-wire-way"),
@@ -505,6 +519,20 @@ impl Lack {
         ));
         sentence(self.says, words)
     }
+}
+
+/// The words of the declared fields at `paths` as a sentence names them, joined in the reader's language ("piston
+/// diameter and stroke"): the sizes a not-sized actuator lacks (doc 11 §5.7 rule 11).
+pub fn fields_arg(paths: &[&str]) -> TextArg {
+    TextArg::List(ew_l10n::List::new(
+        paths
+            .iter()
+            .filter_map(|p| field(p))
+            .map(|f| TextArg::Text(word_in(f.word)))
+            .collect(),
+        text!("part-fields-between"),
+        text!("part-fields-and"),
+    ))
 }
 
 /// The text of a declared key (a word, a group's, a feature's): checked when the declaration was built.
@@ -803,6 +831,8 @@ impl Has {
             Has::Solenoids => key!("part-not-here-solenoids"),
             Has::Fitting => key!("part-not-here-fitting"),
             Has::Plc => key!("part-not-here-plc"),
+            Has::Cylinder => key!("part-not-here-cylinder"),
+            Has::DoubleActing => key!("part-not-here-double-acting"),
         }
     }
 }

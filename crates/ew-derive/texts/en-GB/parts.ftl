@@ -537,6 +537,7 @@ part-feature-assembly-list = Assembly list
 part-feature-accessories = Accessories
 part-feature-fluid = Pneumatics
 part-feature-tube-fit = Tube check
+part-feature-air-force = Air and force
 part-feature-coil-check = Coil check
 
 ## What a reader does without the field ({ $p0 }: the fields lacking, in words), or what the field is for
@@ -603,6 +604,8 @@ part-says-positions = The valve positions the island holds. Its width is what it
 part-says-position-range = The counts of positions the valve terminal is made in: a valve terminal placed from it is asked its count in that range, and its outputs follow the count. Both empty for a valve terminal of one size.
 part-says-tube = Without { $p0 } the check that the tube fits its ports and the pressure skips it.
 part-says-tube-data = Printed in the tube list.
+part-says-air-force = Without { $p0 }, air consumption and force pass this cylinder by.
+part-says-air-force-flow = Compared with the flow a cylinder's speed needs and the air a service unit passes.
 part-says-order-increment = The cut list's order row rounds the tube's total up to it, such as 1000 for tube sold by the metre; without it the order length is the total.
 part-says-fitting = Without { $p0 } the check that the fitting fits its port and its tube passes it by, and Propose fittings… does not offer it.
 part-says-fitting-form = Propose fittings… offers a straight fitting before an elbow; none said is straight.
@@ -643,6 +646,8 @@ part-not-here-fluid = It has no pneumatic data: this does not apply.
 part-not-here-solenoids = It has no solenoids: there is no coil to check.
 part-not-here-plc = It is no PLC module or station: this does not apply.
 part-not-here-fitting = It is no fitting: no tube's end takes it in a port.
+part-not-here-cylinder = It gives no cylinder data: this does not apply.
+part-not-here-double-acting = It is single-acting: its spring retracts it.
 part-says-main = Which piece carries the device's tag on the page.
 part-says-piece-symbol = The symbol a page draws the piece with; without one, the first symbol of what the piece is.
 part-says-bus-symbol = The symbol of one's own that a bus page draws every device of the part with; without one, the program's, from the network ports.

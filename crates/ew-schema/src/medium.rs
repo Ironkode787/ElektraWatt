@@ -112,9 +112,9 @@ pub struct MediumDef {
     pub extra: Extra,
 }
 
-/// The project's fluid settings (doc 11 §2.4, §5.4): the default tube (level 1), the line-tag scheme
-/// (FR-FLU-011), the cut allowance and the estimated lengths. `ProjectSettings.fluid`, optional and additive within
-/// format 0.1.
+/// The project's fluid settings (doc 11 §2.4, §5.4, §5.7): the default tube (level 1), the line-tag scheme
+/// (FR-FLU-011), the cut allowance, the estimated lengths, the leakage allowance and the load share warned above.
+/// `ProjectSettings.fluid`, optional and additive within format 0.1.
 #[derive(Clone, PartialEq, Eq, Debug, Default, Serialize, Deserialize, JsonSchema)]
 pub struct FluidSettings {
     /// The default tube of every fluid line.
@@ -130,6 +130,14 @@ pub struct FluidSettings {
     /// The estimated lengths by location pair, in the order they were added (doc 11 §2.4 rule 5).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub estimates: Vec<LengthEstimate>,
+    /// The leakage allowance (%) added to the air of every supply (doc 11 §5.7 rule 14); absent: 10.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "Option<Dec3S>")]
+    pub leakage: Option<Dec3>,
+    /// The share of its advancing force (%) above which a cylinder's load is warned (doc 11 §5.7 rule 14); absent: 70.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "Option<Dec3S>")]
+    pub load_warning: Option<Dec3>,
     /// Unknown members.
     #[serde(flatten, deserialize_with = "de_extra")]
     pub extra: Extra,

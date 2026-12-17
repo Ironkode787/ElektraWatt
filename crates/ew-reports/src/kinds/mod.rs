@@ -8,6 +8,8 @@
 
 use crate::kind::ReportKindDef;
 
+// Air consumption and force: the kind and the cells of an actuator's figures (doc 11 §5.7)
+pub mod air;
 mod assembly_list;
 mod cable_overview;
 mod conn;
@@ -38,6 +40,7 @@ mod terminal_overview;
 mod toc;
 mod wire_list;
 
+pub use air::AirConsumption;
 pub use assembly_list::AssemblyList;
 pub use cable_overview::{CableOverview, cable_length_words, length_source_cell};
 pub use consumables::Consumables;
@@ -116,6 +119,7 @@ pub(crate) fn builtin() -> Vec<&'static dyn ReportKindDef> {
         &ValveTerminalConfig,
         &MediumOverview,
         &ActuatorList,
+        &AirConsumption,
         &Labels,
         &AssemblyList,
         &CutList,

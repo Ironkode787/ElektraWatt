@@ -530,6 +530,21 @@ rule-ew-fl-017 = { $sensor } ({ $position } op { $actuator }) bereikt geen ingan
     .title = Sensor zonder ingang
     .hint = Steek de sensor in een vrije ingang (zijn rij Ingang: In een ingang steken…), of teken zijn elektrische symbool op een elektrische pagina en sluit het met draden op een ingang aan.
 
+rule-ew-fl-018 = { $actuator } beweegt { DECIMAL($load) } N, { $share } % van zijn { $force } N bij uitschuiven bij { DECIMAL($pressure) } bar, boven de { DECIMAL($warn) } % van het project: kies een grotere zuiger of een hogere druk
+    .title = Last boven het waarschuwingsaandeel
+    .hint = Een cilinder heeft kracht over nodig voor wrijving en snelheid. Artikel vervangen… geeft hem een grotere zuiger; het waarschuwingsaandeel staat in Instellingen fluïdtechniek….
+
+rule-ew-fl-019 = { $unit } laat { $approx ->
+        [yes] ≈ { DECIMAL($passes) }
+       *[no] { DECIMAL($passes) }
+    } Nl/min door, lektoeslag { DECIMAL($leakage) } % inbegrepen, boven zijn nominaal debiet van { DECIMAL($qn) } l/min: kies een eenheid met een groter nominaal debiet, of verlaag de cycli
+    .title = Eenheid te klein voor haar lucht
+    .hint = Het getal is de gemiddelde vraag bij de cycli die in de actuatorentabel zijn getypt; het tabblad Luchtverbruik somt op wat zij doorlaat.
+
+rule-ew-fl-020 = { $actuator } heeft { $need } Nl/min nodig om met { DECIMAL($speed) } mm/s te bewegen bij { DECIMAL($pressure) } bar; zijn ventiel { $valve } geeft { DECIMAL($qn) } l/min: een ventiel met een groter debiet, of een lagere snelheid
+    .title = Ventieldebiet onder de behoefte van de snelheid
+    .hint = Er wordt geen snelheid voorspeld: het debiet dat de snelheid vraagt en het nominaal debiet van het ventiel staan naast elkaar in de actuatorentabel.
+
 rule-ew-lay-001 = { $form ->
         [part] { $device } met zijn artikel { $part } is niet geplaatst in de layout van { $location }; plaats het in de paneellayout
        *[device] { $device } is niet geplaatst in de layout van { $location }; plaats het op een rail of op de montageplaat

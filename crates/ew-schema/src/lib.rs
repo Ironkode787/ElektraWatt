@@ -129,9 +129,10 @@ pub use connect::{
 };
 pub use device::{
     AccessoryChoice, AccessoryKind, Assembly, AssemblyConfig, BomBasis, Cable, ClosureKind, CoreIdMode,
-    CpOverride, Device, DeviceAspects, DeviceKind, DeviceState, FnRole, FrozenTag, Function, FunctionKind,
-    IpDirection, IpSpec, LabelMode, LengthSource, LevelRole, LevelSpec, PortClosure, Realisation, Realised,
-    Strip, StripAccessory, TagPrint, TagScheme, TagSign, TagSpec, Terminal, TerminalGroup, ValveTerminal,
+    CpOverride, Device, DeviceAspects, DeviceKind, DeviceState, Duty, FnRole, FrozenTag, Function,
+    FunctionKind, IpDirection, IpSpec, LabelMode, LengthSource, LevelRole, LevelSpec, PortClosure,
+    Realisation, Realised, Strip, StripAccessory, TagPrint, TagScheme, TagSign, TagSpec, Terminal,
+    TerminalGroup, ValveTerminal,
 };
 pub use error::{Cause, MalformedVariant, SchemaError, ValueCause};
 pub use exchange::{ExchangeObject, ExchangeRecord, ForeignId};

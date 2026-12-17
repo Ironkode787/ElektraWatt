@@ -348,12 +348,14 @@ impl ReportKindDef for MediumOverview {
             ColumnDef::new("consumers", CellType::Range, text!("column-consumers")).weighted(20),
             ColumnDef::new("consumer_count", CellType::Number, text!("column-count")).weighted(6),
             ColumnDef::new("default_tube", CellType::Ident, text!("column-default-tube")).weighted(12),
+            ColumnDef::new("consumption", CellType::Qty, text!("column-consumption")).weighted(8),
         ]
     }
 
     fn rows(&self, q: &Q, _block: &ReportBlock) -> RowSet {
         let mut set = RowSet::new(self.columns());
         let media = q.table::<Medium>();
+        let air = q.get::<ew_derive::AirRows>(());
         for r in q.get::<MediumRows>(()).iter() {
             let Some(m) = media.get(r.medium) else { continue };
             let c = &set.columns;
@@ -385,6 +387,15 @@ impl ReportKindDef for MediumOverview {
                 "default_tube",
                 Cell::ident(&tube_spec_text(q, &m.default_tube)),
             );
+            // A supply's total (doc 11 §5.7 rule 9), "—" while nothing is counted; a medium of another discipline none.
+            if let Some(s) = air.supply(r.medium) {
+                let total = if s.counted == 0 {
+                    Cell::ident("—")
+                } else {
+                    Cell::stale_if(Cell::Qty(ew_derive::litres(s.total, 1), QtyUnit::None), s.approx)
+                };
+                put(c, &mut cells, "consumption", total);
+            }
             let mut row = Row::data(RowId::entity(r.medium), cells);
             row.sources = vec![r.medium.cast()];
             set.rows.push(row);
@@ -447,12 +458,24 @@ impl ReportKindDef for ActuatorList {
             ColumnDef::new("extended_input", CellType::Text, text!("column-extended-input")).weighted(12),
             ColumnDef::new("intermediate", CellType::Text, text!("column-intermediate")).weighted(12),
             ColumnDef::new("tubes", CellType::Ident, text!("column-tubes")).weighted(14),
+            ColumnDef::new("cycles", CellType::Qty, text!("column-cycles")).weighted(6),
+            ColumnDef::new("load", CellType::Qty, text!("column-load")).weighted(6),
+            ColumnDef::new("speed", CellType::Qty, text!("column-speed")).weighted(6),
+            ColumnDef::new("pressure", CellType::Qty, text!("column-pressure-bar")).weighted(6),
+            ColumnDef::new("force_adv", CellType::Qty, text!("column-force-adv")).weighted(6),
+            ColumnDef::new("force_retr", CellType::Qty, text!("column-force-retr")).weighted(6),
+            ColumnDef::new("load_share", CellType::Ident, text!("column-load-share")).weighted(6),
+            ColumnDef::new("air_cycle", CellType::Qty, text!("column-air-cycle")).weighted(7),
+            ColumnDef::new("air_min", CellType::Qty, text!("column-air-min")).weighted(7),
+            ColumnDef::new("flow_needed", CellType::Qty, text!("column-flow-needed")).weighted(7),
+            ColumnDef::new("valve_flow", CellType::Qty, text!("column-valve-flow")).weighted(7),
             ColumnDef::new("page", CellType::Ident, text!("column-page")).weighted(6),
         ]
     }
 
     fn rows(&self, q: &Q, _block: &ReportBlock) -> RowSet {
         let mut set = RowSet::new(self.columns());
+        let air = q.get::<ew_derive::AirRows>(());
         for r in q.get::<ActuatorRows>(()).iter() {
             let c = &set.columns;
             let mut cells = vec![Cell::Empty; c.len()];
@@ -472,6 +495,9 @@ impl ReportKindDef for ActuatorList {
             }
             put(c, &mut cells, "intermediate", ml_cell(intermediates(r)));
             put(c, &mut cells, "tubes", Cell::ident(&r.tubes));
+            if let Some(a) = air.actuators.get(&r.device) {
+                super::air::actuator_cells(q, c, &mut cells, a);
+            }
             put(c, &mut cells, "page", Cell::ident(&r.place));
             let mut row = Row::data(RowId::entity(r.device), cells);
             row.sources = std::iter::once(r.device.cast())

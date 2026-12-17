@@ -909,6 +909,7 @@ fn new_device(
         source_ref: None,
         aspects,
         gland: None,
+        duty: None,
         extra: Extra::new(),
     })?;
     Ok(id)
@@ -1135,6 +1136,7 @@ impl Command for ApplyInstrumentList {
                         source_ref: None,
                         aspects: DeviceAspects::default(),
                         gland: None,
+                        duty: None,
                         extra: Extra::new(),
                     })?;
                     id

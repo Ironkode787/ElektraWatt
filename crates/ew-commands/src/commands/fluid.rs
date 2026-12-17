@@ -237,6 +237,7 @@ fn new_child(
         source_ref: None,
         aspects: DeviceAspects::default(),
         gland: None,
+        duty: None,
         extra: Extra::new(),
     })?;
     Ok(id)

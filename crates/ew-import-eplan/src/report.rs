@@ -435,6 +435,7 @@ pub fn read_report(
                     aspects: DeviceAspects::default(),
                     extra,
                     gland: None,
+                    duty: None,
                 }));
                 records.push(Record::Function(function(&ids, &dkey, device, blackbox)));
             }
@@ -532,6 +533,7 @@ pub fn read_report(
                         },
                         extra,
                         gland: None,
+                        duty: None,
                     }));
                     id
                 });
@@ -624,6 +626,7 @@ pub fn read_report(
                         ..DeviceAspects::default()
                     },
                     gland: None,
+                    duty: None,
                     extra: if part.is_empty() {
                         Extra::new()
                     } else {

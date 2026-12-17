@@ -110,6 +110,27 @@ const ORDER_STEP: &[Reader] = &[r(Ft::PartsList, Printed, key!("part-says-order-
 const FITTING: &[Reader] = &[r(Ft::TubeFit, Skipped, key!("part-says-fitting"))];
 // Absent: straight, never a lack.
 const FITTING_FORM: &[Reader] = &[r(Ft::TubeFit, Printed, key!("part-says-fitting-form"))];
+// A cylinder's sizes: air consumption and force pass a cylinder by without them (doc 11 §5.7 rules 3 and 13); the rod
+// only where the part is not said to be single-acting, whose retracting stroke is its spring's.
+const AIR_SIZE: &[Reader] = &[
+    FLUID[0],
+    r_on(Ft::AirForce, Skipped, key!("part-says-air-force"), Has::Cylinder),
+];
+const AIR_ROD: &[Reader] = &[
+    FLUID[0],
+    r_on(
+        Ft::AirForce,
+        Skipped,
+        key!("part-says-air-force"),
+        Has::DoubleActing,
+    ),
+];
+// A port's standard nominal flow: the valve flow beside a cylinder's need and a unit's share; nothing reports it missing
+// (a plant's own supply has no figure to give).
+const AIR_FLOW: &[Reader] = &[
+    FLUID[0],
+    r(Ft::AirForce, Printed, key!("part-says-air-force-flow")),
+];
 const PLC: &[Reader] = &[r(Ft::Plc, Printed, key!("part-says-plc"))];
 /// The output load check reads the ratings of a PLC module or station, not of every device.
 const RATINGS: &[Reader] = &[r_on(Ft::OutputLoad, Skipped, key!("part-says-ratings"), Has::Plc)];
@@ -955,7 +976,7 @@ pub static PART_FIELDS: &[PartField] = &[
         G::Valve,
         Has::Fluid,
         Column("sections.fluid.ports"),
-        FLUID,
+        AIR_FLOW,
     )
     .unit("l/min"),
     f(
@@ -1092,7 +1113,7 @@ pub static PART_FIELDS: &[PartField] = &[
         key!("part-field-fluid-cylinder-piston"),
         G::Cylinder,
         Has::FluidDrawn,
-        FLUID,
+        AIR_SIZE,
     ),
     // A rodless cylinder's rod is 0, so the rod is no size above zero.
     f(
@@ -1101,14 +1122,14 @@ pub static PART_FIELDS: &[PartField] = &[
         G::Cylinder,
         Has::FluidDrawn,
         Field,
-        FLUID,
+        AIR_ROD,
     ),
     size(
         "sections.fluid.cylinder.stroke",
         key!("part-field-fluid-cylinder-stroke"),
         G::Cylinder,
         Has::FluidDrawn,
-        FLUID,
+        AIR_SIZE,
     ),
     f(
         "sections.fluid.cylinder.acting",

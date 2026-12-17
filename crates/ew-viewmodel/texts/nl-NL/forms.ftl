@@ -271,6 +271,7 @@ report-kind-tip-enclosure-legend = Somt de apparaten op een montagevlak op met l
 report-kind-tip-check-report = Somt alle actieve controlebevindingen op met regel-ID, ernst, doel en pagina.
 report-kind-tip-tube-list = Somt elke pneumatische of hydraulische slang op met kenmerk, medium, maten en aansluitingen.
 report-kind-tip-actuator-list = Somt elke cilinder, grijper en aandrijving op met zijn ventiel, zijn uitgangen en zijn sensoren met hun ingangen.
+report-kind-tip-air-consumption = Somt per voeding de lucht op die haar cilinders bij hun cycli nemen, de lekkage en wat elke verzorgingseenheid doorlaat.
 report-kind-tip-tube-cut-list = Somt slangen gegroepeerd voor het op maat knippen op met materiaal, buitendiameter en kniplengte.
 report-kind-tip-tube-labels = Somt de merkerteksten voor slangen op, klaar voor afdrukken en werkplaatslabeling.
 report-kind-tip-valve-terminal-config = Toont van elk ventieleiland de posities, magneetventielen en gekoppelde PLC-adressen.

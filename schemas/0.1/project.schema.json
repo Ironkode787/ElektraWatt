@@ -311,7 +311,7 @@
     },
     "FluidSettings": {
       "additionalProperties": true,
-      "description": "The project's fluid settings (doc 11 §2.4, §5.4): the default tube (level 1), the line-tag scheme\n(FR-FLU-011), the cut allowance and the estimated lengths. `ProjectSettings.fluid`, optional and additive within\nformat 0.1.",
+      "description": "The project's fluid settings (doc 11 §2.4, §5.4, §5.7): the default tube (level 1), the line-tag scheme\n(FR-FLU-011), the cut allowance, the estimated lengths, the leakage allowance and the load share warned above.\n`ProjectSettings.fluid`, optional and additive within format 0.1.",
       "properties": {
         "cut_allowance": {
           "anyOf": [
@@ -335,6 +335,17 @@
           },
           "type": "array"
         },
+        "leakage": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Dec3"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The leakage allowance (%) added to the air of every supply (doc 11 §5.7 rule 14); absent: 10."
+        },
         "line_tags": {
           "anyOf": [
             {
@@ -345,6 +356,17 @@
             }
           ],
           "description": "The line-tag scheme; absent: fluid lines carry no tag."
+        },
+        "load_warning": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Dec3"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The share of its advancing force (%) above which a cylinder's load is warned (doc 11 §5.7 rule 14); absent: 70."
         }
       },
       "type": "object"

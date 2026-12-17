@@ -326,6 +326,10 @@ refusal-sensor-position-held = { $p0 } heeft { $p1 } al op { $p2 }
 refusal-sensor-mounted = { $p0 } is al op { $p1 } gemonteerd
 # sensor.add, sensor.connect and device.link of a senses link.
 refusal-sensor-not-actuator = { $p0 } is geen actuator: een sensor wordt op een cilinder, een grijper of een aandrijving gemonteerd
+refusal-duty-not-actuator = { $p0 } is geen actuator: cycli, last en snelheid horen bij een cilinder, een grijper of een aandrijving
+refusal-duty-cycles = Cycli per minuut is een getal van 0 of meer, zoals 12.
+refusal-duty-load = Een last is een kracht van 0 N of meer, zoals 400.
+refusal-duty-speed = Een snelheid is groter dan 0 mm/s, zoals 500.
 refusal-sensor-not-mountable = { $p0 } heeft geen cilindersensormarkering: kies een artikel waarvan Getekend als met de markering begint, of voeg die toe in Artikelen
 refusal-sensor-actuator-undrawn = { $p0 } staat op geen fluïdumpagina: teken hem eerst en voeg dan zijn sensoren toe
 refusal-sensor-nothing-to-add = { $p0 } heeft op elke gevraagde stand al een sensor
@@ -400,6 +404,8 @@ refusal-settings-value = geen geldige instelling “{ $p0 }”: { $p1 }
 # Fluid settings… (doc 11 §2.4 "What is refused"), each under its field.
 refusal-fluid-cut-allowance = De kniptoeslag is een lengte van 0 mm of meer, zoals 15.
 refusal-fluid-estimate-length = Een schatting is een lengte groter dan 0 mm, zoals 500.
+refusal-fluid-leakage = De lektoeslag is een aandeel van 0 tot 100 %, zoals 10.
+refusal-fluid-load-warning = Het waarschuwingsaandeel is groter dan 0 en ten hoogste 100 %, zoals 70.
 refusal-fluid-estimate-pair = { $p0 } en { $p1 } hebben al een schatting, in rij { $p2 }: wijzig die.
 # What is wrong with a settings member's value: numbering, xref_format, the wire profiles, process_tag_scheme.
 refusal-settings-issue-default = de standaard “{ $p0 }” noemt geen schema van `schemes`; kenmerken zouden ongemerkt het standaardschema van het profiel gebruiken

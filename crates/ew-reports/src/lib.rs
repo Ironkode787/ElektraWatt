@@ -69,7 +69,7 @@ pub use kind::{
     EmbeddedLayout, KindGroup, KindParams, ParamDef, ParamKind, ParamValue, Registry, ReportKindDef,
     kind_params, page_head,
 };
-pub use kinds::{cable_length_words, hole_owner_words, length_source_cell};
+pub use kinds::{air, cable_length_words, hole_owner_words, length_source_cell};
 pub use layout::{Layouts, PageLayout};
 pub use paginate::{BlockSpec, Break, Continuation, Measure, Slice, paginate};
 pub use per_end::{EndColumn, EndLine, per_end};

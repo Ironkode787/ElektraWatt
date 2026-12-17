@@ -262,6 +262,10 @@ pub enum FluidRefusal {
         /// The row that holds the pair, from 1.
         row: usize,
     },
+    /// A leakage allowance below 0 or above 100 % (doc 11 §5.7 rule 17).
+    Leakage,
+    /// A load share warned above of 0 or less, or above 100 % (doc 11 §5.7 rule 17).
+    LoadWarning,
 }
 
 impl FluidRefusal {
@@ -276,6 +280,8 @@ impl FluidRefusal {
                 b.clone(),
                 row.to_string()
             ),
+            FluidRefusal::Leakage => text!("refusal-fluid-leakage"),
+            FluidRefusal::LoadWarning => text!("refusal-fluid-load-warning"),
         }
     }
 }
@@ -288,6 +294,13 @@ pub fn check_fluid(
 ) -> Result<(), (String, FluidRefusal)> {
     if fluid.cut_allowance.is_some_and(|n| n.0 < 0) {
         return Err(("/cut_allowance".to_owned(), FluidRefusal::CutAllowance));
+    }
+    let hundred = ew_units::Dec3(100_000);
+    if fluid.leakage.is_some_and(|p| p.0 < 0 || p > hundred) {
+        return Err(("/leakage".to_owned(), FluidRefusal::Leakage));
+    }
+    if fluid.load_warning.is_some_and(|p| p.0 <= 0 || p > hundred) {
+        return Err(("/load_warning".to_owned(), FluidRefusal::LoadWarning));
     }
     for (i, e) in fluid.estimates.iter().enumerate() {
         if e.length.0 <= 0 {

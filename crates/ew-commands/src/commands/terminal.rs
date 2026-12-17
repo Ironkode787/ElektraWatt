@@ -239,6 +239,7 @@ pub(crate) fn insert_terminal(
             ..DeviceAspects::default()
         },
         gland: None,
+        duty: None,
         extra: Extra::new(),
     })?;
     let function: Id<Function> = tx.mint();
@@ -822,6 +823,7 @@ impl Command for CreateCable {
                 ..DeviceAspects::default()
             },
             gland: None,
+            duty: None,
             extra: Extra::new(),
         })?;
         insert_conductors(tx, id, &self.conductors)?;

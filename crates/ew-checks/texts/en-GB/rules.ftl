@@ -528,6 +528,21 @@ rule-ew-fl-017 = { $sensor } ({ $position } on { $actuator }) reaches no input: 
     .title = Sensor without an input
     .hint = Plug the sensor into a free input (its Input row: Plug into an input…), or draw its electrical symbol on an electrical page and wire it to an input.
 
+rule-ew-fl-018 = { $actuator } moves { DECIMAL($load) } N, { $share } % of its { $force } N advancing at { DECIMAL($pressure) } bar, above the project's { DECIMAL($warn) } %: choose a larger piston or a higher pressure
+    .title = Load above the warning share
+    .hint = A cylinder needs force to spare for friction and speed. Replace part… gives it a larger piston; the share warned above is in Fluid settings….
+
+rule-ew-fl-019 = { $unit } passes { $approx ->
+        [yes] ≈ { DECIMAL($passes) }
+       *[no] { DECIMAL($passes) }
+    } Nl/min, leakage { DECIMAL($leakage) } % included, above its nominal flow of { DECIMAL($qn) } l/min: choose a unit with a larger nominal flow, or lower the cycles
+    .title = Unit too small for its air
+    .hint = The figure is the average demand at the cycles typed in the Actuator table; the Air consumption tab lists what it passes.
+
+rule-ew-fl-020 = { $actuator } needs { $need } Nl/min to move at { DECIMAL($speed) } mm/s at { DECIMAL($pressure) } bar; its valve { $valve } gives { DECIMAL($qn) } l/min: a valve with a larger flow, or a lower speed
+    .title = Valve flow below the speed's need
+    .hint = No speed is predicted: the flow the speed needs and the valve's nominal flow stand side by side in the Actuator table.
+
 ## EW-LAYOUT: panel layout (at the project scope until space and surface scope kinds exist)
 
 rule-ew-lay-001 = { $form ->

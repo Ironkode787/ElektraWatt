@@ -16,6 +16,8 @@ pub mod device;
 pub mod fluid;
 // The EW-FL 1.0 rules
 pub mod fluid_media;
+// The EW-FL rules of air consumption and force
+pub mod fluid_air;
 pub mod imp;
 // The EW-IOL rules
 pub mod iolink;

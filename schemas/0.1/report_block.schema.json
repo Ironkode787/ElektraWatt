@@ -375,6 +375,11 @@
           "type": "string"
         },
         {
+          "const": "air_consumption",
+          "description": "Air consumption: per supply its actuators' air, its leakage allowance and its units (doc 11 §8.2, FR-FLU-044).",
+          "type": "string"
+        },
+        {
           "const": "labels",
           "description": "Labels: every label of the workshop, in the order the fitter applies them (doc 13 §5.3).",
           "type": "string"

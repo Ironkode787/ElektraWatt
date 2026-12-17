@@ -533,6 +533,7 @@ part-feature-assembly-list = Montagelijst
 part-feature-accessories = Toebehoren
 part-feature-fluid = Pneumatiek
 part-feature-tube-fit = Slangcontrole
+part-feature-air-force = Lucht en kracht
 part-feature-coil-check = Spoelcontrole
 
 ## Wat een lezer doet zonder het veld, of waarvoor het veld is
@@ -599,6 +600,8 @@ part-says-position-range = De aantallen posities waarin het ventieleiland gemaak
 part-says-fluid = Gelezen door de pneumatische pagina's en hun lijsten.
 part-says-tube = Zonder { $p0 } slaat de controle of de slang op zijn poorten en de druk past hem over.
 part-says-tube-data = Afgedrukt in de slangenlijst.
+part-says-air-force = Zonder { $p0 } slaan luchtverbruik en kracht deze cilinder over.
+part-says-air-force-flow = Vergeleken met het debiet dat de snelheid van een cilinder vraagt en de lucht die een verzorgingseenheid doorlaat.
 part-says-order-increment = De bestelrij van de kniplijst rondt het totaal van de slang erop af, zoals 1000 voor slang per meter; zonder is de bestellengte het totaal.
 part-says-fitting = Zonder { $p0 } slaat de controle of de koppeling op haar poort en haar slang past haar over, en biedt Koppelingen voorstellen… haar niet aan.
 part-says-fitting-form = Koppelingen voorstellen… biedt een rechte koppeling aan vóór een haakse; zonder vorm is zij recht.
@@ -639,6 +642,8 @@ part-not-here-fluid = Het heeft geen pneumatische gegevens: dit geldt niet.
 part-not-here-solenoids = Het heeft geen spoelen: er is geen spoel te controleren.
 part-not-here-plc = Het is geen PLC-module of -station: dit geldt niet.
 part-not-here-fitting = Het is geen koppeling: geen slangeinde neemt het in een poort.
+part-not-here-cylinder = Het geeft geen cilindergegevens: dit geldt niet.
+part-not-here-double-acting = Het is enkelwerkend: zijn veer trekt hem terug.
 part-says-main = Welk deel het kenmerk van het apparaat op de pagina draagt.
 part-says-piece-symbol = Het symbool waarmee een pagina het deel tekent; zonder, het eerste symbool van wat het deel is.
 part-says-bus-symbol = Het eigen symbool waarmee een buspagina elk apparaat van het artikel tekent; zonder, dat van het programma, uit de netwerkpoorten.
