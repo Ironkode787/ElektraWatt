@@ -336,6 +336,14 @@ fn the_header_types_the_count_and_the_order_codes() {
     done(&mut s, "plc.rack_fact", json!({"fact": "positions", "text": "8"}));
     done(&mut s, "preview.apply", json!({}));
     assert_eq!(holds(&s, terminal).len(), 8);
+    // A lowering refused stands under the rack as a sentence of its own.
+    select(&mut s, terminal, 8, false);
+    done(&mut s, "plc.rack_positions", json!({"op": "blank"}));
+    done(&mut s, "preview.apply", json!({}));
+    let words = failed(&mut s, "plc.rack_fact", json!({"fact": "positions", "text": "6"}));
+    assert!(words.starts_with("Positions above 6 are not empty"), "{words}");
+    let shown = s.station_tab().and_then(|t| t.error.as_ref().and_then(|(_, e)| e.words()));
+    assert_eq!(shown, Some(words));
     for (fact, code) in [("order_code_1", "8023107"), ("order_code_2", "X-2")] {
         done(&mut s, "plc.rack_fact", json!({"fact": fact, "text": code}));
     }

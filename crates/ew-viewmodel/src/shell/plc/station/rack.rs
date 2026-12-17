@@ -699,8 +699,10 @@ impl Area<State> {
         }
     }
 
-    /// Writes `why` at `place` of the rack on show and fails with it.
+    /// Writes `why` at `place` of the rack on show and fails with it; on its own line there, a command's words start with
+    /// a capital.
     pub(super) fn rack_refuse(&mut self, place: Option<StationCursor>, why: String) -> Outcome {
+        let why = strings::sentence_start(&why).into_owned();
         if let Some(tab) = self.station_tab_mut() {
             tab.error = Some((place, strings::Kept::said(why.clone())));
             self.said_at(crate::shell::said::Said::Station);
