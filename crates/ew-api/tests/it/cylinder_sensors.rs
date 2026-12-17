@@ -1105,18 +1105,24 @@ fn gap((a0, a1): (Pt2, Pt2), (b0, b1): (Pt2, Pt2)) -> i64 {
     dx + dy
 }
 
-/// Rule 2: the starter cylinder sensor's description is a noun phrase and its 24 V its technical data, so a project
-/// that mounts it, here under a number of one's own, draws no EW-CORE-065 for it.
+/// Rule 2: the starter sensors' descriptions are noun phrases and their 24 V their technical data, so a project that
+/// mounts the cylinder sensor (here under a number of one's own) or holds the proximity sensor draws no EW-CORE-065 for
+/// them.
 #[test]
-fn the_cylinder_sensor_part_raises_no_description_lint() {
+fn the_sensor_parts_raise_no_description_lint() {
     let mut s = common::sample();
     let m1 = device(&s, "-201M1");
     add(&mut s, &[m1], json!(["retracted"]));
+    let proximity = common::library_part(&s, "EW-GEN-PRX-1");
+    let embed = s
+        .embed_command(&[s.library_part_ref(proximity).expect("a library part")])
+        .expect("embeds");
+    s.execute(&embed).expect("embedded");
     let check = s.check(&ew_api::checks::PRE_DELIVERY, ew_api::checks::CheckMode::Release);
     let lint: Vec<String> = (check.findings.iter())
         .filter(|f| f.rule == "EW-CORE-065")
         .map(|f| ew_checks::render(f, "en-GB"))
-        .filter(|t| t.contains("OWN-CYS-1"))
+        .filter(|t| t.contains("OWN-CYS-1") || t.contains("EW-GEN-PRX-1"))
         .collect();
     assert_eq!(lint, Vec::<String>::new());
 }
