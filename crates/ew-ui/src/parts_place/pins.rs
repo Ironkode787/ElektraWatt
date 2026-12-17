@@ -93,6 +93,10 @@ pub(super) fn levels_section(
     );
 }
 
+/// The widths of Connection points' cells at this share of a sheet table's: seven columns beside the pins end inside the
+/// sheet at 1920 × 1080 in every language (doc 16a §6.27), its numbers a count of wires or a cross-section ("2", "2.5").
+const CELLS: f32 = 0.8;
+
 /// Connection points (doc 07 §5.4, picture P1): the All row, whose value typed is every pin's, then a row per piece, per
 /// level, per pin of a box or per kind of a PLC card's pins, in On the schematic's order (`1/L1 – 2/T1 Contact, normally
 /// open`); a value typed on a row is every one of its pins', a cell whose pins differ reads "mixed", and a row opened
@@ -150,87 +154,110 @@ pub(super) fn connections_table(
         texts.all(|x| x == first).then_some(first.as_str())
     };
     let key_text = |i: usize| table.keys.get(i).map_or("", String::as_str);
-    // The pins' column takes what the other columns leave of the card, so the table never runs past it: its long
-    // lists ("A1, A2, 1/L1, …") elide, whole in their tooltips. A column is as wide as its cells, or its head's longest
-    // word: a head wraps ("Takes from / (mm²)"), as a line breaks, at a space or after a dash ("Twin- / adereindhuls").
+    // The pins' column is as wide as its head and the All row need on one line, no wider: a row's long list of pins
+    // ("A1, A2, 1/L1, …") elides in it, whole in its tooltip, and what the row is stands on a line of its own under it.
+    // A column is as wide as its cells, or its head's longest word: a head wraps ("Takes from / (mm²)"), as a line
+    // breaks, at a space or after a dash ("Twin- / adereindhuls").
     let small = theme::font(&t.type_small);
+    let strong = theme::font(&t.type_body_strong);
     let head_widths: Vec<f32> = (table.columns.iter())
         .map(|(c, ty)| {
             let head = header(c);
             let word = (head.split_whitespace())
                 .flat_map(|w| w.split_inclusive('-'))
-                .map(|w| crate::components::text_width(ui, w, small.clone()))
+                .map(|w| components::text_width(ui, w, small.clone()))
                 .fold(0.0, f32::max);
-            super::tables::cell_width(&t, ty, 1.0).max(word)
+            super::tables::cell_width(&t, ty, CELLS).max(word)
         })
         .collect();
-    let others: f32 = head_widths.iter().map(|w| w + t.space_3).sum();
-    let room = ui.available_width();
-    let (least, most) = (t.size_control * 2.0, t.size_control * 6.0);
-    // The columns' own widths are known after a frame: the last frame's overflow past the card is taken off the pins.
-    let measured = ui.scope_id().with(("connections-width", table.path));
-    // What the other columns leave: the pins' first width, and the All row's, which stays while pins are typed.
-    let left = (room - others - t.icon_sm - 2.0 * t.space_3).clamp(least, most);
-    let pins_width = match ui.data(|m| m.get_temp::<(f32, f32)>(measured)) {
-        Some((pins, width)) => (pins - (width - room)).clamp(least, most),
-        None => left,
-    };
-    let cells_of = |ui: &mut Ui, rows: &[usize], salt: (u8, usize), events: &mut Vec<Event>| {
-        for (c, (member, ty)) in table.columns.iter().enumerate() {
-            let same = shared(rows, c);
-            let text = same.unwrap_or_default();
-            let first = rows[0];
-            let field = format!("{}[{first}].{member}", table.path);
-            let pins: Vec<&str> = rows.iter().map(|i| key_text(*i)).collect();
-            let name = format!("{} {}", header(member), pins.join(", "));
-            if !editable {
-                let words = match ty.inner() {
-                    ew_viewmodel::ew_api::output::FieldType::Enum { .. } if !text.is_empty() => {
-                        strings::field_choice_text("part", &field, text)
-                    }
-                    _ if same.is_none() => mixed.to_owned(),
-                    _ => text.to_owned(),
-                };
-                ui.label(RichText::new(words).color(t.text_secondary.color32()));
-                continue;
-            }
-            // A value typed on the row is every one of its pins'.
-            let mut typed = Vec::new();
-            let drawn = (*member == "face")
-                .then(|| d.drawn_faces.get(first).map(String::as_str))
-                .flatten();
-            // The All row, a group's row and a pin's row name the same first cell: each row a place of its own.
-            ui.push_id(("connections-cell", salt, c), |ui| {
-                super::tables::table_cell_scaled(
-                    ui,
-                    &field,
-                    &name,
-                    ty,
-                    (text, drawn),
-                    (1.0, same.is_none().then_some(mixed)),
-                    &mut typed,
-                );
+    let all: Vec<usize> = groups.iter().flat_map(|g| g.rows.iter().copied()).collect();
+    let every = strings::format_count(count_key!("parts-connections-all"), all.len());
+    let pins_head = strings::text(key!("parts-connections-pins"));
+    let pins_width = components::text_width(ui, pins_head, small.clone()).max(components::text_width(
+        ui,
+        &every,
+        strong.clone(),
+    ));
+    // A row's words stand under its pins' line: a cell of a row with words keeps their room under it, so that it stands
+    // on that line.
+    let words_height = t.type_small.line;
+    let under = |ui: &mut Ui, below: bool, cell: &mut dyn FnMut(&mut Ui)| {
+        if below {
+            ui.vertical(|ui| {
+                ui.spacing_mut().item_spacing.y = t.space_1;
+                cell(ui);
+                ui.add_space(words_height);
             });
-            for e in typed {
-                if let Event::Action(_, v) = &e {
-                    let value = v["value"].clone();
-                    for i in rows {
-                        events.push(Event::Action(
-                            "parts.field",
-                            json!({ "field": format!("{}[{i}].{member}", table.path), "value": value }),
-                        ));
+        } else {
+            cell(ui);
+        }
+    };
+    let cells_of =
+        |ui: &mut Ui, rows: &[usize], (salt, below): ((u8, usize), bool), events: &mut Vec<Event>| {
+            for (c, (member, ty)) in table.columns.iter().enumerate() {
+                let same = shared(rows, c);
+                let text = same.unwrap_or_default();
+                let first = rows[0];
+                let field = format!("{}[{first}].{member}", table.path);
+                let pins: Vec<&str> = rows.iter().map(|i| key_text(*i)).collect();
+                let name = format!("{} {}", header(member), pins.join(", "));
+                if !editable {
+                    let words = match ty.inner() {
+                        ew_viewmodel::ew_api::output::FieldType::Enum { .. } if !text.is_empty() => {
+                            strings::field_choice_text("part", &field, text)
+                        }
+                        _ if same.is_none() => mixed.to_owned(),
+                        _ => text.to_owned(),
+                    };
+                    under(ui, below, &mut |ui| {
+                        ui.label(RichText::new(&words).color(t.text_secondary.color32()));
+                    });
+                    continue;
+                }
+                // A value typed on the row is every one of its pins'.
+                let mut typed = Vec::new();
+                let drawn = (*member == "face")
+                    .then(|| d.drawn_faces.get(first).map(String::as_str))
+                    .flatten();
+                // The All row, a group's row and a pin's row name the same first cell: each row a place of its own.
+                ui.push_id(("connections-cell", salt, c), |ui| {
+                    under(ui, below, &mut |ui| {
+                        super::tables::table_cell_scaled(
+                            ui,
+                            &field,
+                            &name,
+                            ty,
+                            (text, drawn),
+                            (CELLS, same.is_none().then_some(mixed)),
+                            &mut typed,
+                        );
+                    });
+                });
+                for e in typed {
+                    if let Event::Action(_, v) = &e {
+                        let value = v["value"].clone();
+                        for i in rows {
+                            events.push(Event::Action(
+                                "parts.field",
+                                json!({ "field": format!("{}[{i}].{member}", table.path), "value": value }),
+                            ));
+                        }
                     }
                 }
             }
-        }
-    };
-    let shown = egui::Grid::new(("part-connections", table.path))
+        };
+    // The chevrons' column is an icon wide.
+    egui::Grid::new(("part-connections", table.path))
         .num_columns(table.columns.len() + 2)
         .spacing(vec2(t.space_3, t.space_2))
+        .min_col_width(t.icon_sm)
         .show(ui, |ui| {
             // The heads stand at the top of their row, each wrapped to its column.
             ui.label("");
-            ui.vertical(|ui| super::table_header(ui, strings::text(key!("parts-connections-pins"))));
+            ui.vertical(|ui| {
+                ui.set_width(pins_width);
+                super::table_header(ui, pins_head);
+            });
             for ((c, _), width) in table.columns.iter().zip(&head_widths) {
                 ui.vertical(|ui| {
                     ui.set_width(*width);
@@ -239,26 +266,17 @@ pub(super) fn connections_table(
             }
             ui.end_row();
             // The All row: a value typed is every pin's of the rows under it, never a port's, which takes a tube and no
-            // clamp (doc 07 §5.14.2) and has no row; its words wrap in what the other columns leave, each word whole,
-            // and not by the pins' measured width, so that the row keeps its height while pins are typed.
-            let all: Vec<usize> = groups.iter().flat_map(|g| g.rows.iter().copied()).collect();
-            let words = strings::format_count(count_key!("parts-connections-all"), all.len());
-            let strong = theme::font(&t.type_body_strong);
-            let longest = (words.split_whitespace())
-                .map(|w| crate::components::text_width(ui, w, strong.clone()))
-                .fold(0.0, f32::max);
+            // clamp (doc 07 §5.14.2) and has no row; its words on one line, as wide as the pins' column.
             ui.label("");
-            ui.vertical(|ui| {
-                ui.set_max_width(left.max(longest));
-                ui.add(egui::Label::new(RichText::new(&words).font(strong.clone())).wrap());
-            });
-            cells_of(ui, &all, (0, 0), events);
+            ui.add(egui::Label::new(RichText::new(&every).font(strong.clone())).extend());
+            cells_of(ui, &all, ((0, 0), false), events);
             ui.end_row();
             for (gi, g) in groups.iter().enumerate() {
                 let rows = &g.rows;
                 let id = ui.scope_id().with(("connections-open", rows[0]));
                 let open = ui.data(|m| m.get_temp::<bool>(id)).unwrap_or(false);
                 let pins: Vec<&str> = rows.iter().map(|i| key_text(*i)).collect();
+                let what = group_words(&g.of);
                 if rows.len() > 1 {
                     let words = strings::format(
                         if open {
@@ -273,36 +291,53 @@ pub(super) fn connections_table(
                     } else {
                         IconId::chevron_right
                     };
-                    let (rect, r) = ui.allocate_exact_size(vec2(t.icon_sm, t.icon_sm), Sense::click());
-                    crate::icons::paint(
-                        ui.painter(),
-                        icon,
-                        rect,
-                        t.text_secondary.color32(),
-                        t.icon_stroke,
-                    );
-                    r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &words));
-                    if r.clicked() {
-                        ui.data_mut(|m| m.insert_temp(id, !open));
-                    }
+                    // The chevron on the pins' line.
+                    under(ui, what.is_some(), &mut |ui| {
+                        let (line, r) =
+                            ui.allocate_exact_size(vec2(t.icon_sm, t.size_control), Sense::click());
+                        crate::icons::paint(
+                            ui.painter(),
+                            icon,
+                            egui::Rect::from_center_size(line.center(), vec2(t.icon_sm, t.icon_sm)),
+                            t.text_secondary.color32(),
+                            t.icon_stroke,
+                        );
+                        r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &words));
+                        if r.clicked() {
+                            ui.data_mut(|m| m.insert_temp(id, !open));
+                        }
+                    });
                 } else {
                     ui.label("");
                 }
-                // The row's pins, and under them what it is, whole: wrapped, never cut.
-                ui.vertical(|ui| {
-                    ui.set_max_width(pins_width);
-                    crate::parts_sheet::elided(ui, RichText::new(&g.pins), pins_width);
-                    if let Some(w) = group_words(&g.of) {
-                        ui.add(egui::Label::new(crate::components::small_secondary(&t, w)).wrap());
-                    }
-                });
-                cells_of(ui, rows, (1, gi), events);
+                // The row's pins, its fields on their line; under them what the row is, across the row, written once
+                // the row's end is known.
+                let (pins_line, words_line) = ui
+                    .vertical(|ui| {
+                        ui.spacing_mut().item_spacing.y = t.space_1;
+                        let pins = ui.allocate_exact_size(vec2(pins_width, t.size_control), Sense::hover());
+                        let words = what.is_some().then(|| {
+                            ui.allocate_exact_size(vec2(pins_width, words_height), Sense::hover())
+                                .0
+                        });
+                        (pins.0, words)
+                    })
+                    .inner;
+                cells_of(ui, rows, ((1, gi), what.is_some()), events);
+                let body = (theme::font(&t.type_body), ui.visuals().text_color());
+                let scope = ui.scope_id();
+                let salt = |s: &str| scope.with(("connections-line", s, gi));
+                line(ui, &g.pins, body, (pins_line, pins_line.right()), salt("pins"));
+                if let (Some(what), Some(place)) = (what, words_line) {
+                    let muted = (small.clone(), t.text_secondary.color32());
+                    line(ui, &what, muted, (place, ui.min_rect().right()), salt("words"));
+                }
                 ui.end_row();
                 if open {
                     for i in rows {
                         ui.label("");
                         ui.label(key_text(*i));
-                        cells_of(ui, &[*i], (2, *i), events);
+                        cells_of(ui, &[*i], ((2, *i), false), events);
                         ui.end_row();
                     }
                 }
@@ -322,12 +357,41 @@ pub(super) fn connections_table(
             .wrap(),
         );
     }
-    let width = shown.response.rect.width();
-    if ui.data(|m| m.get_temp::<(f32, f32)>(measured)) != Some((pins_width, width)) {
-        ui.data_mut(|m| m.insert_temp(measured, (pins_width, width)));
-        if (width - room).abs() > 0.5 && pins_width > least && pins_width < most {
-            ui.ctx().request_repaint();
+}
+
+/// One line of a row of Connection points (doc 07 §5.4): `text` in `font` and `colour` on the middle of `place`, from its
+/// left to `right`: whole where it fits, else cut after a whole word with "…", whole in its tooltip; a label for
+/// AccessKit, `id` telling it from the other lines. Painted into its place, so that the row stands alike in every pass
+/// of a frame and its line of words runs under the fields, never widening the pins' column.
+fn line(
+    ui: &mut Ui,
+    text: &str,
+    (font, colour): (egui::FontId, egui::Color32),
+    (place, right): (egui::Rect, f32),
+    id: egui::Id,
+) {
+    let room = right - place.left();
+    let fits = |s: &str| components::text_width(ui, s, font.clone()) <= room;
+    let shown = if fits(text) {
+        text.to_owned()
+    } else {
+        let mut whole = String::new();
+        for word in text.split_inclusive(char::is_whitespace) {
+            if !fits(&format!("{}{}…", whole, word.trim_end())) {
+                break;
+            }
+            whole.push_str(word);
         }
+        format!("{}…", whole.trim_end())
+    };
+    let galley = ui.painter().layout_no_wrap(shown.clone(), font, colour);
+    let at = egui::pos2(place.left(), place.center().y - galley.size().y / 2.0);
+    let rect = egui::Rect::from_min_size(at, galley.size());
+    ui.painter().galley(at, galley, colour);
+    let r = ui.interact(rect, id, Sense::hover());
+    r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, text));
+    if shown != text {
+        r.tip(text);
     }
 }
 

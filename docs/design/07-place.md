@@ -256,6 +256,11 @@ schematic names them, in its order and grouped as it groups them, so that the tw
   a row is every pin's of that row;
 - a row opens to its pins, each changed on its own.
 
+A row's fields stand on the line of its pins, as the All row's stand on its words. What the row is stands on a line
+of its own under them, muted, running under the fields across the row: never over a field, never cut inside a word,
+and cut after a whole word with "…" (whole in its tooltip) only where the row ends. The Pins column is as wide as its
+heading and the All row's words need on one line, no wider; a longer list of pins is cut there the same way.
+
 The rows are the pieces', not the values': what is typed never moves a pin to another row. While the part has no
 pin, the group says where pins come from and leads there ("No pins yet. A pin is named where the part is drawn: in
 the Pins cells of its pieces, above", with Name the pins, which puts the cursor in the first empty cell). A part

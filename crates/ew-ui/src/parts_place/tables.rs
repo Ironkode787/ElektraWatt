@@ -11,6 +11,7 @@ use serde_json::json;
 
 use super::{named_edit, says_yes};
 use crate::app::Event;
+use crate::components::Tip as _;
 use crate::theme;
 
 /// The widths of a compact table's cells (Comes with): its part numbers, choices and counts at this share of a sheet
@@ -80,11 +81,15 @@ pub(super) fn table_cell_scaled(
                     .color(t.text_secondary.color32()),
                 (None, None) => RichText::new(words(text)),
             };
+            // The choice keeps its column's width (the last column's, what the table leaves): a longer text is cut
+            // with "…" and whole in its tooltip (doc 16a §6.27).
+            let shown = selected.text().to_owned();
             let r = crate::components::choice(
                 ui,
                 egui::ComboBox::from_id_salt(field)
                     .selected_text(selected)
-                    .width(cell_width(&t, ty, scale)),
+                    .width(cell_width(&t, ty, scale))
+                    .truncate(),
                 |ui| {
                     for c in &choices {
                         if crate::components::choice_row(ui, c == text, words(c)).clicked() {
@@ -94,6 +99,13 @@ pub(super) fn table_cell_scaled(
                 },
             )
             .response;
+            let s = ui.spacing();
+            let room = r.rect.width() - s.icon_width - s.icon_spacing - 2.0 * s.button_padding.x;
+            let r = if crate::components::text_width(ui, &shown, theme::font(&t.type_body)) > room {
+                r.tip(shown)
+            } else {
+                r
+            };
             r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, name));
             if let Some(c) = picked.filter(|c| c != text) {
                 events.push(Event::Action(

@@ -381,8 +381,11 @@ The place for parts and symbols ([07](07-place.md) §5) is built from the compon
   two cells whose pins the piece joins inside. The same pins head a row of Connection points, joined by an en dash.
   A piece's cells take as many lines as they need, and the Pins header wraps with them, so that the row's Symbol cell
   and its × stand inside the sheet however many pins the piece has (five of a valve at 1920 × 1080).
-- **The All row** of Connection points: the table's first row, its label in `type.body.strong`; a cell whose pins
-  differ reads "mixed" in italics in `color.text.disabled`, which typing replaces.
+- **The All row** of Connection points: the table's first row, its label in `type.body.strong` on one line; a cell
+  whose pins differ reads "mixed" in italics in `color.text.disabled`, which typing replaces. A piece's row has its
+  pins on its fields' line and what it is under them in `type.small`, `color.text.secondary`, across the row
+  ([07](07-place.md) §5.4). The table's cells are four fifths of a sheet table's and its last choice takes what the
+  other columns leave, so that it ends inside the sheet at 1920 × 1080 in English, Dutch and the pseudo-locale.
 - **A picture box**: the card of a picture beside the sheet, 222 px high at 1920 × 1080 (300 px at 2560 × 1440)
   whatever it shows: the picture, or one sentence in `type.small`, `color.text.secondary`, centred in it.
 - **The part dialog** ([07](07-choose-part.md) §5.11): a dialog of §6.12, 1,320 × 800 px at 1920 × 1080 and never wider

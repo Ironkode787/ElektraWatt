@@ -58,7 +58,7 @@ fn a_long_row_of_pins_keeps_connection_points_inside_the_card() {
 
 /// At 1920 × 1080 Connection points keeps its last column, Wired at, inside the card in English and in Dutch, whose
 /// heads and All row are the longer: it ends where the fields' right column (Mounts on) ends, as a head wraps to its
-/// column and the All row to the pins' column; as in the test above, their centres no more than the half width of the
+/// column; as in the test above, their centres no more than the half width of the
 /// table's choice (70 px) apart. Before, the Dutch table ran past the card and cut Bedraad aan.
 #[test]
 fn connection_points_keeps_its_last_column_in_the_card_in_dutch_too() {
@@ -164,6 +164,161 @@ fn a_valve_s_pneumatics_cuts_no_label() {
             h.state_mut().shell_mut().shutdown();
         }
     }
+}
+
+/// Connection points' rows (doc 07 §5.4): a row's fields stand on the line of its pins and what the row is stands on a
+/// line of its own under them, across the row. No text stands over a field or wraps inside a word, and the table ends
+/// inside its section, in English, Dutch and the pseudo-locale, at 1920 × 1080 and at 2560 × 1440, where it is no wider
+/// than at 1920 unless its last choice was cut there. Two parts: a 5/2 valve with its coil, and a device made up of the
+/// pieces of the longest words. Before, the coil's words ran over the Clamp field in English, and in Dutch broke inside
+/// "magneetventiel" and pushed Wired at past the section.
+#[test]
+fn connection_points_keeps_its_texts_off_its_fields_and_inside_its_section() {
+    use crate::support::{Scripted, dispatch, harness, settle};
+    use egui::accesskit::Role;
+    use egui_kittest::kittest::{NodeT as _, Queryable as _};
+    use ew_viewmodel::ew_api::part_pieces::{ConnOf, piece_kinds_ref, piece_pins};
+    use ew_viewmodel::{count_key, key, strings};
+    type H = egui_kittest::Harness<'static, ew_ui::app::App>;
+    let tmp = Tmp::new();
+    let sheet = |h: &H| {
+        (h.state().shell().parts_place())
+            .and_then(|p| p.sheet.as_ref())
+            .map(|e| e.sheet.clone())
+            .expect("the part's sheet")
+    };
+    let set = |h: &mut H, field: String, value: &str| {
+        dispatch(h, "parts.field", json!({"field": field, "value": value}));
+    };
+    let mut problems = Vec::new();
+    for locale in ["en-GB", "nl-NL", strings::PSEUDO] {
+        for part in ["valve", "longest"] {
+            let mut h = harness(&tmp, Scripted::default(), None);
+            assert!(strings::set_locale(locale), "{locale}");
+            settle(&mut h);
+            let file = tmp.0.join(format!("{locale}-{part}.ew"));
+            dispatch(&mut h, "file.new", json!({"dir": file, "template": "builtin"}));
+            dispatch(&mut h, "parts.open", json!({}));
+            dispatch(&mut h, "parts.new", json!({"start": "device"}));
+            if part == "valve" {
+                // The valve's ports have no row; its coil, the piece it brings, has.
+                dispatch(&mut h, "parts.row", json!({"table": "pieces"}));
+                set(&mut h, "pieces[0].what".into(), "ew.fn.valve-5-2-sol-spring");
+                set(&mut h, "pieces[0].pins".into(), "1, 2, 3, 4, 5");
+                set(&mut h, "pieces[1].pins".into(), "A1, A2");
+            } else {
+                // The pieces of the longest words in this language, until three of them have rows: a piece of ports has
+                // none.
+                let mut kinds: Vec<(String, &str)> = (piece_kinds_ref().iter())
+                    .map(|k| (strings::render(&k.words), k.key))
+                    .collect();
+                kinds.sort_by_key(|(w, _)| std::cmp::Reverse(w.chars().count()));
+                for (_, kind) in kinds {
+                    let rows = (sheet(&h).connection_groups().iter())
+                        .filter(|g| matches!(g.of, ConnOf::Piece(_)))
+                        .count();
+                    if rows == 3 {
+                        break;
+                    }
+                    dispatch(&mut h, "parts.row", json!({"table": "pieces"}));
+                    let i = sheet(&h).pieces.len() - 1;
+                    let pins: Vec<String> = (1..=piece_pins(kind).len()).map(|n| format!("K{i}.{n}")).collect();
+                    set(&mut h, format!("pieces[{i}].what"), kind);
+                    // Pins for the piece, where it is still there once its kind is chosen.
+                    if sheet(&h).pieces.len() > i {
+                        set(&mut h, format!("pieces[{i}].pins"), &pins.join(", "));
+                    }
+                }
+            }
+            let mut width_at = Vec::new();
+            for size in [egui::Vec2::new(1920.0, 1080.0), egui::Vec2::new(2560.0, 1440.0)] {
+                h.set_size(size);
+                settle(&mut h);
+                // The section brought into sight by its contents link: a text out of sight is not painted.
+                let link = strings::format(
+                    key!("part-section-name"),
+                    &[strings::text(key!("part-group-connections"))],
+                );
+                h.get_by_label(&link).click();
+                settle(&mut h);
+                settle(&mut h);
+                let at = format!("{locale} {part} {}", size.x);
+                let rows: usize = (sheet(&h).connection_groups().iter())
+                    .map(|g| g.rows.len())
+                    .sum();
+                let every = strings::format_count(count_key!("parts-connections-all"), rows);
+                let texts: Vec<(String, egui::Rect, Vec<String>)> = (crate::support::texts(&h).into_iter())
+                    .map(|t| {
+                        let lines = (t.galley.rows.iter())
+                            .map(|r| r.glyphs.iter().map(|g| g.chr).collect())
+                            .collect();
+                        let rect = egui::Rect::from_min_size(t.pos, t.galley.size());
+                        (t.galley.text().to_owned(), rect, lines)
+                    })
+                    .collect();
+                let all = (texts.iter())
+                    .find(|(text, _, _)| *text == every)
+                    .map(|(_, r, _)| *r)
+                    .unwrap_or_else(|| {
+                        let shown: Vec<&String> = texts.iter().map(|(text, _, _)| text).collect();
+                        panic!("{at}: the All row {every:?} in {shown:?}")
+                    });
+                let nodes: Vec<(Role, egui::Rect)> = (h.root().children_recursive())
+                    .filter(|n| n.accesskit_node().bounding_box().is_some())
+                    .map(|n| (n.accesskit_node().role(), n.rect()))
+                    .collect();
+                // The section: the group, named by its heading, whose room holds the All row.
+                let room = (nodes.iter())
+                    .filter(|(role, r)| *role == Role::Group && r.contains(all.center()))
+                    .map(|(_, r)| *r)
+                    .min_by(|a, b| a.width().total_cmp(&b.width()))
+                    .unwrap_or_else(|| panic!("{at}: the section of the All row"));
+                let starts_in = |r: &egui::Rect| room.x_range().contains(r.left()) && room.y_range().contains(r.top());
+                let fields: Vec<egui::Rect> = (nodes.iter())
+                    .filter(|(role, r)| {
+                        matches!(role, Role::ComboBox | Role::TextInput | Role::CheckBox) && starts_in(r)
+                    })
+                    .map(|(_, r)| *r)
+                    .collect();
+                for f in fields.iter().filter(|f| f.right() > room.right() + 1.0) {
+                    problems.push(format!("{at}: a field {f:?} ends past the section {room:?}"));
+                }
+                for (text, r, lines) in texts.iter().filter(|(_, r, _)| starts_in(r)) {
+                    if r.right() > room.right() + 1.0 {
+                        problems.push(format!("{at}: {text:?} {r:?} ends past the section {room:?}"));
+                    }
+                    let over = |f: &&egui::Rect| {
+                        let shared = r.intersect(**f);
+                        shared.width() > 1.0 && shared.height() > 1.0 && !f.expand(1.0).contains_rect(*r)
+                    };
+                    if let Some(f) = fields.iter().find(over) {
+                        problems.push(format!("{at}: {text:?} {r:?} over the field {f:?}"));
+                    }
+                    if lines[..lines.len().saturating_sub(1)]
+                        .iter()
+                        .any(|l| !l.ends_with(|c: char| c.is_whitespace() || c == '-'))
+                    {
+                        problems.push(format!("{at}: {text:?} wraps inside a word: {lines:?}"));
+                    }
+                }
+                // The table's width, and whether its last choice took what the others left: its text cut.
+                let ends = fields.iter().map(|f| f.right()).fold(room.left(), f32::max);
+                let cut = (texts.iter()).any(|(_, r, lines)| {
+                    lines.iter().any(|l| l.ends_with('\u{2026}'))
+                        && fields.iter().any(|f| f.right() >= ends - 1.0 && f.contains(r.center()))
+                });
+                width_at.push((ends - room.left(), cut));
+            }
+            let ((at_1920, cut), (at_2560, _)) = (width_at[0], width_at[1]);
+            if !cut && at_2560 > at_1920 + 1.0 {
+                problems.push(format!(
+                    "{locale} {part}: the table is {at_2560} wide at 2560, {at_1920} at 1920"
+                ));
+            }
+            h.state_mut().shell_mut().shutdown();
+        }
+    }
+    assert!(problems.is_empty(), "{problems:#?}");
 }
 
 /// At 2560 × 1440 the sheet stands in two columns of groups (doc 07 §5.1): every table and button row of a group stays
