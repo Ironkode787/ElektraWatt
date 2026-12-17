@@ -1899,7 +1899,9 @@ impl Area<State> {
             Origin::Project | Origin::Finding { .. } => {
                 let saved = match mine {
                     Some(lib) => (self.parts_session()).and_then(|s| s.library_part_draft(lib, item).ok()),
-                    None => (self.saved_copy(item)).and_then(|copy| self.parts_session()?.part_draft(copy).ok()),
+                    None => {
+                        (self.saved_copy(item)).and_then(|copy| self.parts_session()?.part_draft(copy).ok())
+                    }
                 };
                 if let Some(sheet) = saved {
                     self.open_sheet(sheet, None);

@@ -994,7 +994,10 @@ fn a_part_made_from_the_part_dialog_is_the_one_its_terminal_takes() {
     let tmp = Tmp::new("life-chooser-maker");
     let mut s = sample(&tmp);
     done(&mut s, "parts.new", json!({"start": "terminal"}));
-    fill(&mut s, &[("manufacturer", "Alpha"), ("part_number", "EX-TB-SAME")]);
+    fill(
+        &mut s,
+        &[("manufacturer", "Alpha"), ("part_number", "EX-TB-SAME")],
+    );
     done(&mut s, "parts.save", json!({}));
     done(&mut s, "parts.back", json!({}));
     done(&mut s, "page.goto", json!({"folio": "102"}));
@@ -1012,7 +1015,10 @@ fn a_part_made_from_the_part_dialog_is_the_one_its_terminal_takes() {
         .filter(|o| o.part_number == "EX-TB-SAME")
         .map(|o| (o.manufacturer.as_str(), c.is_in_use(o)))
         .collect();
-    assert!(makers.len() == 2 && makers.contains(&("Zeta", true)), "{makers:?}");
+    assert!(
+        makers.len() == 2 && makers.contains(&("Zeta", true)),
+        "{makers:?}"
+    );
     assert!(makers.contains(&("Alpha", false)), "{makers:?}");
     s.shutdown();
 }

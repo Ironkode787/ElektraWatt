@@ -111,7 +111,9 @@ fn the_head_made_is_the_part_saved_not_another_of_its_number() {
     done(&mut s, "parts.new", json!({"start": "cpu"}));
     save_made_by(&mut s, "Zeta", "CPU-SAME");
     let head = s.station_draft().and_then(|d| d.head).expect("a head");
-    let same = (s.station_catalogue().into_iter()).filter(|p| p.number == "CPU-SAME").count();
+    let same = (s.station_catalogue().into_iter())
+        .filter(|p| p.number == "CPU-SAME")
+        .count();
     assert_eq!(same, 2, "both makers' parts are offered");
     assert!(!other.contains(&head), "the head is the part saved last");
 }
