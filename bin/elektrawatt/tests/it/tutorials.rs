@@ -915,11 +915,11 @@ fn tutorial_a_pneumatic_circuit_runs_as_its_page_says() {
     // Step 23: Drive a cylinder… on cell 2, with flow controls.
     let said = "toast \"Added -2M3, driven by -2K1-Q2, with 2 flow controls and 4 tubes.\" undo";
     assert!(drive.lines().any(|l| l == said), "{drive}");
-    // Step 19: the default tube, among the toasts (the supply point's, which names its tube, stays up beside it).
+    // Step 24: the default tube, among the toasts (the supply point's, which names its tube, stays up beside it).
     let said =
         "toast \"The default tube is 6/4 mm PU now: every tube without one of its own takes it.\" undo";
     assert!(settings.lines().any(|l| l == said), "{settings}");
-    // Step 20: the tube table, a row per tube numbered on its page in the order drawn, with its ends, medium, size and
+    // Step 25: the tube table, a row per tube numbered on its page in the order drawn, with its ends, medium, size and
     // the default tube's part.
     assert_eq!(
         lines_of(&tubes, &["row \"2."]),
