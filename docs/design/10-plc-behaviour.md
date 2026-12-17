@@ -482,7 +482,8 @@ The valve terminal is **one device tree in three disciplines** (ARCH §4.3, REF-
   such a valve names its solenoids and has no PLC data." / "EW-GEN-K-1 is geen ventiel voor een ventieleiland: zo'n ventiel
   noemt zijn spoelen en heeft geen PLC-gegevens.") and a valve without a symbol for its cell, in the catalogue's
   words. On a range of positions the view offers, each one call previewed in the Preview tab with an item per position
-  that changes ("Position 3: empty → -202K1-Q3 · EW-GEN-VLV-3 · 5/2 valve, solenoid and spring · 14 Q2.4"; a
+  that changes ("Position 3: empty → -202K1-Q3 · EW-GEN-VLV-3 · 14 Q2.4": the valve's tag, part number and outputs,
+  its part's words standing in the table's Part and Gives; a
   module's position names its module, "Position 2 of -202K1-A1: …"; a state other than Used ends the valve's words),
   Apply one undo step, its toast counting ("Filled positions 1 to 6 of -202K1 · Undo"):
   1. **Fill**, a list beside its entry: the valve browser of a cell (the valves for a terminal, Blanking plate

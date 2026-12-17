@@ -54,7 +54,7 @@ const PANE_PADDINGS: f32 = 4.0;
 const MODULE_COLUMNS: [f32; 6] = [0.7, 1.0, 0.0, 0.8, 1.25, 1.35];
 /// A valve terminal's positions table: the module list's columns with Drives and State before the page, the position
 /// and the valve's words wider.
-const POSITION_COLUMNS: [f32; 8] = [0.85, 0.9, 0.0, 1.5, 1.25, 0.8, 0.9, 1.0];
+const POSITION_COLUMNS: [f32; 8] = [0.85, 0.9, 0.0, 1.3, 1.1, 0.8, 0.9, 1.35];
 /// The narrowest the module list's part column gets, in `size.table_column`s.
 const PART_COLUMN_MIN: f32 = 0.5;
 /// The channel list: where the number's column ends and where the address's ends, in `size.table_column`s.
@@ -391,7 +391,10 @@ pub(crate) fn show(
                 todo(ui, &t, shell, shown, &mut out);
                 let positions = shown.rack.count.is_some() || shown.rack.multipin;
                 table(ui, &t, (shell, tab, positions), &all, &mut out);
-                channels(ui, &t, shown, &all, (tab, focused), &mut out);
+                // A multipin terminal has no channels: its plug's pins are its outputs.
+                if !shown.rack.multipin {
+                    channels(ui, &t, shown, &all, (tab, focused), &mut out);
+                }
                 ui.add_space(t.space_5);
             });
     });
@@ -522,10 +525,11 @@ fn header(ui: &mut Ui, t: &Tokens, tab: &StationTab, shown: &StationShown, event
             });
         });
         let mut facts: Vec<String> = Vec::new();
-        if let Some(m) = view.max_modules {
+        // A multipin terminal takes no modules: nothing is said of them.
+        if let Some(m) = view.max_modules.filter(|_| !view.multipin) {
             facts.push(strings::format(key!("rack-max-modules"), &[&m.to_string()]));
         }
-        if !view.described {
+        if !view.described && !view.multipin {
             facts.push(strings::text(key!("rack-not-described")).to_owned());
         }
         // A valve terminal's line of facts holds its Positions and its two order codes, each typed in place.
@@ -731,6 +735,8 @@ fn fact_value(
                 egui::TextEdit::singleline(&mut text)
                     .id(id.with("edit"))
                     .font(theme::font(&t.type_small))
+                    // It grows with what is typed (an order code is long), never scrolling its start out of sight.
+                    .clip_text(false)
                     .desired_width(width.max(t.size_table_column * 0.5) + t.space_5),
             );
             ui.ctx()

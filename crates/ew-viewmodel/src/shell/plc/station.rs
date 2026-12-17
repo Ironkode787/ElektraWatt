@@ -421,6 +421,8 @@ impl Area<State> {
         let terminal = !view.cells.is_empty();
         // A station whose part takes no modules has no slot, free or taken (a valve terminal of valve positions alone).
         let no_slots = view.rows.is_empty();
+        // A multipin terminal takes valves alone: no module is listed for it.
+        let multipin = view.multipin;
         let tokens = crate::tools::filter_tokens(&tab.filter);
         // A library PLC part that nothing draws is listed too, greyed with what to do (not left out silently).
         let mut out: Vec<(bool, StationPart)> = cat
@@ -434,7 +436,7 @@ impl Area<State> {
                         (plc.group, plc.gives.as_str(), &[][..])
                     }
                     (_, Some(_)) => return None,
-                    (Some(plc), None) if plc.heads.is_empty() => {
+                    (Some(plc), None) if plc.heads.is_empty() && !multipin => {
                         (plc.group, plc.gives.as_str(), plc.allowed.as_slice())
                     }
                     (None, None) if p.terminal_valve && terminal => {

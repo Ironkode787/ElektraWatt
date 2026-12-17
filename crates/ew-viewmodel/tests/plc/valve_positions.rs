@@ -127,7 +127,7 @@ fn bar(s: &ShellModel) -> Vec<String> {
 }
 
 /// Doc 10 "A range of positions" and §3.7: Shift and a position extend the cursor to a range, the view's bar then
-/// offers the range's commands, Fill puts one valve part on each of its positions in one previewed step, Apply's toast
+/// holds the range's commands, its right click greys the module's, Fill puts one valve part on each of its positions in one previewed step, Apply's toast
 /// says what went where, and one Undo takes it back.
 #[test]
 fn a_range_is_filled_in_one_previewed_step() {
@@ -141,11 +141,7 @@ fn a_range_is_filled_in_one_previewed_step() {
         bar(&s)
     );
     select(&mut s, terminal, 3, true);
-    assert!(
-        range.iter().all(|l| bar(&s).contains(l)),
-        "a range's commands: {:?}",
-        bar(&s)
-    );
+    assert_eq!(bar(&s), range, "the bar holds the range's commands alone");
     let tab = s.station_tab().expect("the view");
     assert_eq!(
         (tab.cursor, tab.to),
@@ -168,10 +164,10 @@ fn a_range_is_filled_in_one_previewed_step() {
     );
     let toast = s.toast().map(|t| t.text.clone()).unwrap_or_default();
     assert!(toast.starts_with("Filled positions 1 to 3 of "), "{toast}");
-    // The view's bar greys the module's commands on a range.
-    let greyed = ew_viewmodel::actions::station_tools(&s)
+    // The right click greys the module's commands on a range.
+    let greyed = ew_viewmodel::actions::station_menu(&s)
         .into_iter()
-        .filter_map(|(_, e)| match e {
+        .filter_map(|e| match e {
             ew_viewmodel::actions::MenuEntry::Item(i) if i.id.starts_with("plc.module_") => i.reason,
             _ => None,
         })
@@ -333,7 +329,8 @@ fn placing_a_terminal_asks_its_count() {
 }
 
 /// Doc 10 "the station's view": a multipin terminal, which is no station, opens the same view under Positions…: it
-/// says it is wired by its plug, and its To do names the electrical page its plug is on none of.
+/// says it is wired by its plug, its catalogue lists the valves for a terminal alone, and its To do names the
+/// electrical page its plug is on none of.
 #[test]
 fn a_multipin_terminal_opens_its_positions() {
     let tmp = Tmp::new("positions-multipin");
@@ -347,6 +344,10 @@ fn a_multipin_terminal_opens_its_positions() {
     done(&mut s, "plc.rack_editor", json!({"station": terminal.to_string()}));
     let shown = s.station_shown().expect("its view");
     assert!(shown.rack.multipin && shown.plug.is_some());
+    assert!(
+        shown.catalogue.iter().all(|p| p.group == ew_viewmodel::ew_api::output::PlcGroup::Valve),
+        "its catalogue lists valves alone"
+    );
     let todo: Vec<String> = shown.todo.iter().map(|t| t.text.clone()).collect();
     assert!(
         todo.iter().any(|t| t.starts_with("The plug of ") && t.ends_with("is on no electrical page yet.")),

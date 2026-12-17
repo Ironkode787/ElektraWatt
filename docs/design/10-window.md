@@ -129,10 +129,11 @@ of a draft with something chosen asks. Each double click fills the next slot.
 
 **A range of positions.** On a valve terminal Shift+click, Shift+arrow keys or a drag across rows or cards extends the
 cursor from a position to a range of positions (`plc.rack_select {position, to}`), marked on the rows and the cards,
-its valves the window's selection. The view's bar then offers **Fill** and **State**, each a list that opens beside
-its entry (its arrow says so, no ellipsis), **Blanking plate** and **Empty**, its other entries greyed with "Choose
-one position" ("Kies één positie"), and the right click on a marked row or card (which keeps the range) the same with
-Fill down and Paste; each is a call of [10](10-plc-behaviour.md) §3.7, previewed. One position is filled as before,
+its valves the window's selection. The view's bar then holds **Fill** and **State**, each a list that opens beside
+its entry (its arrow says so, no ellipsis), **Blanking plate** and **Empty**, in place of its other entries, which
+take one position (beside them the bar would not fit at 1920 × 1080); the right click on a marked row or card (which
+keeps the range) offers the same with Fill down and Paste, then the other entries greyed with "Choose one position"
+("Kies één positie"); each is a call of [10](10-plc-behaviour.md) §3.7, previewed. One position is filled as before,
 from the catalogue, its Blanking plate button and its cells, and its right click offers Paste. The table's keys are
 the data grid's (doc 16a §6.21): F2 or a click opens the Part cell of the cursor's row, Enter takes it and goes down,
 Tab takes it, Escape leaves it; typing does not open it, as typing does not open a channel's cell, since the letters

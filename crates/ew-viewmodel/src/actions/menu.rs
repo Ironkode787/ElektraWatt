@@ -27,18 +27,26 @@ use crate::strings;
 use crate::strings::Key;
 use crate::tools::{Ghost, GraphicShape};
 
+/// The commands of a station view's bar: while a range of a valve terminal's positions is marked the range's (Fill,
+/// Blanking plate, Empty, State: doc 10 §3.7), else [`module_tools`]. One position is filled from the catalogue and its
+/// cells.
+pub fn station_tools(model: &Whole) -> Vec<(String, MenuEntry)> {
+    if marked_range(model) {
+        return range_tools(model);
+    }
+    module_tools(model, false)
+}
+
 /// The commands on the module under a station view's cursor, in registry order (the view's own actions
 /// `plc.module_*`): each
 /// with its short label for the view's own bar (`bar-plc-module-…`, else its registry label) and as a menu entry.
 /// A command that takes a part (Replace) is a submenu of the parts that fit, one that takes a folio (Draw on a page)
-/// of the schematic pages. The view's bar and a right click on a card show them. While a range of a valve terminal's
-/// positions is marked the module's commands are greyed with "Choose one position" and the range's commands follow
-/// (Fill, Blanking plate, Empty, State: doc 10 §3.7); one position is filled from the catalogue and its cells.
-pub fn station_tools(model: &Whole) -> Vec<(String, MenuEntry)> {
+/// of the schematic pages. The view's bar and a right click on a card show them; `greyed`, each greyed with "Choose one
+/// position" (a range is marked).
+fn module_tools(model: &Whole, greyed: bool) -> Vec<(String, MenuEntry)> {
     // On a valve terminal's position the entries speak of the valve (`valve-plc-module-…`).
     let on_valve = on_valve_position(model);
-    let range = marked_range(model);
-    let mut tools: Vec<(String, MenuEntry)> = ACTIONS
+    ACTIONS
         .iter()
         // The view's own controls; a module's settings (Safety data…) are its row's menu.
         .filter(|a| a.hidden && a.id.starts_with("plc.module_"))
@@ -60,7 +68,7 @@ pub fn station_tools(model: &Whole) -> Vec<(String, MenuEntry)> {
             if choices.is_some() {
                 item.label = item.label.trim_end_matches('…').to_owned();
             }
-            if range {
+            if greyed {
                 item.enabled = false;
                 item.reason = Some(strings::text(key!("rack-choose-one")).to_owned());
             }
@@ -74,56 +82,61 @@ pub fn station_tools(model: &Whole) -> Vec<(String, MenuEntry)> {
             };
             (short, entry)
         })
-        .collect();
-    if on_valve
-        && range
-        && let Some(meta) = find("plc.rack_positions")
-    {
-        let op = |label: Key<'static>, op: &str| {
-            let mut item = item_of(meta, model);
-            label_item(&mut item, label, json!({ "op": op }));
-            MenuEntry::Item(item)
-        };
-        let list = |submenu: Submenu| {
-            let item = item_of(meta, model);
-            let label = strings::text(submenu.label_key()).to_owned();
-            if item.enabled {
-                MenuEntry::Submenu {
-                    submenu,
-                    label,
-                    items: submenu_items(submenu, &[meta], model),
-                }
-            } else {
-                MenuEntry::Item(ActionItem { label, ..item })
+        .collect()
+}
+
+/// The commands on a marked range of a valve terminal's positions (doc 10 §3.7): Fill and State, each a list beside
+/// its entry, Blanking plate and Empty.
+fn range_tools(model: &Whole) -> Vec<(String, MenuEntry)> {
+    let Some(meta) = find("plc.rack_positions") else {
+        return Vec::new();
+    };
+    let op = |label: Key<'static>, op: &str| {
+        let mut item = item_of(meta, model);
+        label_item(&mut item, label, json!({ "op": op }));
+        MenuEntry::Item(item)
+    };
+    let list = |submenu: Submenu| {
+        let item = item_of(meta, model);
+        let label = strings::text(submenu.label_key()).to_owned();
+        if item.enabled {
+            MenuEntry::Submenu {
+                submenu,
+                label,
+                items: submenu_items(submenu, &[meta], model),
             }
-        };
-        for entry in [
-            list(Submenu::PositionFill),
-            op(key!("rack-blank-plate"), "blank"),
-            op(key!("rack-empty-range"), "empty"),
-            list(Submenu::PositionState),
-        ] {
-            let short = match &entry {
-                MenuEntry::Item(item) => item.label.clone(),
-                MenuEntry::Submenu { label, .. } => label.clone(),
-                _ => String::new(),
-            };
-            tools.push((short, entry));
+        } else {
+            MenuEntry::Item(ActionItem { label, ..item })
         }
-    }
-    tools
+    };
+    [
+        list(Submenu::PositionFill),
+        op(key!("rack-blank-plate"), "blank"),
+        op(key!("rack-empty-range"), "empty"),
+        list(Submenu::PositionState),
+    ]
+    .into_iter()
+    .map(|entry| {
+        let short = match &entry {
+            MenuEntry::Item(item) => item.label.clone(),
+            MenuEntry::Submenu { label, .. } => label.clone(),
+            _ => String::new(),
+        };
+        (short, entry)
+    })
+    .collect()
 }
 
 /// The right click's menu in a station's view: [`station_tools`], and on a valve terminal's position Paste of part
-/// numbers, on a range Fill down before it (doc 10 §3.7), which the view's keys give too (Ctrl+V, Ctrl+D).
+/// numbers, on a range Fill down before it (doc 10 §3.7), which the view's keys give too (Ctrl+V, Ctrl+D); on a range
+/// then the module's commands, greyed with "Choose one position".
 pub fn station_menu(model: &Whole) -> Vec<MenuEntry> {
     let mut entries: Vec<MenuEntry> = station_tools(model).into_iter().map(|(_, e)| e).collect();
     if !on_valve_position(model) {
         return entries;
     }
-    if marked_range(model)
-        && let Some(meta) = find("plc.rack_positions")
-    {
+    let range = marked_range(model);
+    if range && let Some(meta) = find("plc.rack_positions") {
         let mut item = item_of(meta, model);
         label_item(&mut item, key!("rack-fill-down"), json!({ "op": "fill_down" }));
         entries.push(MenuEntry::Item(item));
@@ -133,6 +146,10 @@ pub fn station_menu(model: &Whole) -> Vec<MenuEntry> {
         let mut item = item_of(meta, model);
         label_item(&mut item, key!("rack-paste"), Value::Null);
         entries.push(MenuEntry::Item(item));
+    }
+    if range {
+        entries.push(MenuEntry::Separator);
+        entries.extend(module_tools(model, true).into_iter().map(|(_, e)| e));
     }
     entries
 }
