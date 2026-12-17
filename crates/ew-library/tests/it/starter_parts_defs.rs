@@ -576,13 +576,17 @@ pub(crate) fn defs() -> Vec<Def> {
             number: "EW-GEN-RCD-1",
             kind: None,
             description: [
-                "Residual-current device, 2 poles, 30 mA",
-                "Aardlekschakelaar, 2-polig, 30 mA",
+                "Residual-current device, 2 poles",
+                "Aardlekschakelaar, 2-polig",
             ],
             cps: cps(&["1", "2", "N", "N"]),
             template: vec![("ew.fn.rcd-2p", true, range(0, 4))],
             contacts: Vec::new(),
-            tech: vec![("rated_current", q("40", "A"))],
+            // Its 30 mA is its technical data, not its description (a noun phrase, EW-CORE-065).
+            tech: vec![
+                ("rated_current", q("40", "A")),
+                ("rated_residual_current", q("30", "mA")),
+            ],
             plc: None,
             mech: ts35("36", "85", "70"),
             sections: None,

@@ -452,6 +452,7 @@ part-tech-input-voltage = Ingangsspanning
 part-tech-output-current = Uitgangsstroom
 part-tech-output-voltage = Uitgangsspanning
 part-tech-rated-power = Nominaal vermogen
+part-tech-rated-residual-current = Nominale aanspreekstroom
 part-tech-rated-voltage = Nominale spanning
 part-tech-setpoint = Instelwaarde
 

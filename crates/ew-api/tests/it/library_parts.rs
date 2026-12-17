@@ -75,6 +75,29 @@ fn a_new_project_lists_the_sixteen_starter_parts_with_their_manufacturer() {
     );
 }
 
+/// No starter part raises EW-CORE-065: a description says what the part is, its ratings are its technical data
+/// (doc 15 §4.2), so a project that holds every starter part draws no description lint.
+#[test]
+fn no_starter_part_raises_the_description_lint() {
+    let mut s = fresh();
+    let parts = s.library_parts();
+    let refs: Vec<_> = (parts.iter())
+        .map(|c| s.library_part_ref(c.id.as_uuid()).expect("a library part"))
+        .collect();
+    let embed = s.embed_command(&refs).expect("embeds");
+    s.execute(&embed).expect("embedded");
+    let q = s.query();
+    let held: Vec<&str> = q.parts().iter().map(|(_, p)| p.item.part_number.as_str()).collect();
+    assert!(parts.iter().all(|c| held.contains(&c.item.part_number.as_str())));
+    drop(q);
+    let check = s.check(&ew_api::checks::PRE_DELIVERY, ew_api::checks::CheckMode::Release);
+    let lint: Vec<String> = (check.findings.iter())
+        .filter(|f| f.rule == "EW-CORE-065")
+        .map(|f| ew_checks::render(f, "en-GB"))
+        .collect();
+    assert_eq!(lint, Vec::<String>::new());
+}
+
 /// The catalogue's parts as the picker lists them: maker, part number and whether the project holds the part.
 fn catalogue_order(s: &Session) -> Vec<(String, String, bool)> {
     let folio = s.page_labels()[0].clone();

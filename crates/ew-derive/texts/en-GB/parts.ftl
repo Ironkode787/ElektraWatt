@@ -456,6 +456,7 @@ part-tech-input-voltage = Input voltage
 part-tech-output-current = Output current
 part-tech-output-voltage = Output voltage
 part-tech-rated-power = Rated power
+part-tech-rated-residual-current = Rated residual current
 part-tech-rated-voltage = Rated voltage
 part-tech-setpoint = Setpoint
 
