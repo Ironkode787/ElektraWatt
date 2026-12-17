@@ -48,6 +48,26 @@ fn device(s: &Session, tag: &str) -> Id<Device> {
     )
 }
 
+/// The sample before its machine took its air: its medium deleted, its cylinders' cycles and loads cleared.
+fn sample() -> Session {
+    let mut s = common::sample();
+    let media: Vec<String> = (s.query().table::<ew_schema::Medium>().iter())
+        .map(|(id, _)| id.to_string())
+        .collect();
+    for medium in media {
+        run(&mut s, "fluid.medium.edit", json!({"medium": medium}));
+    }
+    let cylinders = [device(&s, "-201M1").to_string(), device(&s, "-201M2").to_string()];
+    for path in ["duty.cycles", "duty.load"] {
+        run(
+            &mut s,
+            "fields.set",
+            json!({"kind": "device", "targets": cylinders, "path": path, "value": null}),
+        );
+    }
+    s
+}
+
 /// The sample's air supply -201X1 gives "Compressed air" at 6 bar from its port, in one step.
 fn give_medium(s: &mut Session) {
     let supply = device(s, "-201X1");
@@ -109,7 +129,7 @@ fn load_warnings(s: &Session) -> Vec<String> {
 
 #[test]
 fn the_samples_cylinders_read_force_and_air_once_a_medium_reaches_them_and_their_load_is_warned() {
-    let mut s = common::sample();
+    let mut s = sample();
     let m1 = device(&s, "-201M1");
     let m2 = device(&s, "-201M2");
     // No medium: the cylinder says why it has no force, in its Properties and in the cell's tooltip.
@@ -211,7 +231,7 @@ fn the_samples_cylinders_read_force_and_air_once_a_medium_reaches_them_and_their
 
 #[test]
 fn the_air_consumption_lists_a_supply_its_cylinders_and_its_leakage_in_the_reports_order() {
-    let mut s = common::sample();
+    let mut s = sample();
     give_medium(&mut s);
     let table = s.navigator_table(NavKind::Air);
     let rows: Vec<&NavNode> = table.nodes.iter().filter(|n| n.table_row).collect();
@@ -245,7 +265,7 @@ fn the_air_consumption_lists_a_supply_its_cylinders_and_its_leakage_in_the_repor
 /// they are figures.
 #[test]
 fn a_supply_that_counts_nothing_reads_a_dash_as_the_medium_table_does() {
-    let mut s = common::sample();
+    let mut s = sample();
     give_medium(&mut s);
     let figures = |s: &Session| {
         let air = s.navigator_table(NavKind::Air);
@@ -278,7 +298,7 @@ fn a_supply_that_counts_nothing_reads_a_dash_as_the_medium_table_does() {
 /// is 0, so one column prints one number of decimals in the window, on the page and in the CSV (one renderer).
 #[test]
 fn a_figure_rounded_to_a_whole_prints_its_decimal_as_its_column_does() {
-    let mut s = common::sample();
+    let mut s = sample();
     give_medium(&mut s);
     let m1 = device(&s, "-201M1");
     // 1.482 Nl a cycle at 27 cycles: 40.01 Nl/min, 4.00 of leakage, 44.02 in all.
@@ -435,7 +455,7 @@ fn headings(kind: &ew_schema::ReportKind, tag: &str) -> BTreeSet<String> {
 /// its table at, in English and in Dutch; the Air consumption prints each supply as a heading across the table.
 #[test]
 fn the_printed_air_lists_cut_no_text_and_print_their_headings_at_one_size() {
-    let mut s = common::sample();
+    let mut s = sample();
     give_medium(&mut s);
     run(
         &mut s,
