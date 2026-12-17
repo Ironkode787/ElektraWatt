@@ -60,6 +60,7 @@ change here.
 - text-change: "is no valve for a terminal" reads "is no valve for a valve terminal".
 - api-add: The window's actions `plc.rack_positions`, `plc.rack_cell`, `plc.rack_fact` and `fluid.positions` script a valve terminal's positions table, its header and the count asked on placing; `plc.rack_select` takes `to`, the far end of a range.
 - behaviour-change: A valve terminal counts its modules beside its head, slot 0: its first module is slot 1 in its station view, the configuration list, the slot rules and a tag-based address; Properties shows a positional module's slot, derived.
+- behaviour-change: In an existing project, the I/O list and the PLC card list print a valve terminal's head that is its own module in slot 0, where they printed 1; its modules count from 1.
 - behaviour-change: A module without a main function (one added and not drawn yet) says once that its channels stay unbound, not once a channel.
 - behaviour-change: A head chosen in New station… says what the station is: a valve terminal's head makes it a valve terminal.
-- behaviour-change: A station view's rack wider than its pane shows its scroll bar; a prose value in Properties longer than its three lines (a valve terminal's Valve positions) is cut after a whole word.
+- behaviour-change: A station view's rack wider than its pane shows its scroll bar; a prose value in Properties longer than its three lines (a valve terminal's Valve positions) is cut after a whole word, and Valve positions wraps between its positions.
