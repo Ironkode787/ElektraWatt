@@ -480,6 +480,7 @@ impl Whole {
                 .or_else(|| self.libraries_update_toast(&card))
                 .or_else(|| self.structure_toast(&card))
                 .or_else(|| self.positions_toast(&card))
+                .or_else(|| self.parts_toast(&card))
                 .or_else(|| {
                     let (device, on) = self.shares_moved_to(&card)?;
                     Some(self.card_drawn_on(device, &on))

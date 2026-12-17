@@ -153,6 +153,8 @@ fn the_station_view_changes_the_parts() {
     assert_eq!(parts(&s, t), before, "a preview changes nothing");
     done(&mut s, "preview.apply", json!({}));
     assert_eq!(parts(&s, t)[0], 0..1, "{:?}", parts(&s, t));
+    let toast = s.toast().map(|t| t.text.clone()).unwrap_or_default();
+    assert!(toast.contains(" is drawn on 102"), "{toast}");
     done(&mut s, "edit.undo", Value::Null);
     assert_eq!(parts(&s, t), before, "one undo step");
     // Rule 13: 5/3 valves, whose cells are wider, filled into the first part take it past its page.

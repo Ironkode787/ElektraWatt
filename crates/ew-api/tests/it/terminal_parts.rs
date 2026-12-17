@@ -583,7 +583,8 @@ fn parts_out_of_order_or_on_one_page_are_found_in_words() {
 
 /// Rules 3 and 4: on 202, the second of four parts, the box draws positions 9–16 alone, numbered as before, without the
 /// supply end and cut at both edges; its marks name the place of the other parts' nearest cells, "201-… →" at its left
-/// edge and "→ 203-…" at its right, each a link to what stands there on that page.
+/// edge and "→ 203-…" at its right, each a link to what stands there on that page; no part prints the list of the
+/// others a device drawn more than once prints, which stood over its first cell.
 #[test]
 fn a_middle_part_draws_its_cells_cut_and_marked() {
     let mut s = project(2308);
@@ -611,6 +612,16 @@ fn a_middle_part_draws_its_cells_cut_and_marked() {
     let first = ew_api::output::page_valve_cells(&q, Id::from_uuid(p201));
     assert_eq!(first[0].frame.cuts(), (false, true));
     assert_eq!(first[0].marks.iter().map(|m| m.right).collect::<Vec<_>>(), [true]);
+    for entry in &q.get::<ew_derive::PageOrder>(()).entries {
+        for rep in ew_api::output::page_view(&q, entry).reps {
+            let Some(symbol) = &rep.symbol else { continue };
+            let listed = rep.slots.iter().any(|v| {
+                let xref = symbol.text_slots.get(usize::from(v.slot)).map(|t| &t.kind);
+                xref == Some(&ew_schema::SlotKind::Xref) && !v.text.is_empty()
+            });
+            assert!(!listed, "{}: {:?}", entry.folio, rep.slots);
+        }
+    }
 }
 
 /// The fault of the sample's page 201: a valve's tag, driven off its slot by the tubes leaving it upwards, took a place

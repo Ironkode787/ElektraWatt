@@ -35,10 +35,11 @@ fn ref_param(p: &Map<String, Value>, name: &str) -> Result<Option<Uuid>, Outcome
 }
 
 impl Whole {
-    /// The command `change` draws on valve terminal `terminal` (rule 12): its new pages after the last part with a page
-    /// numbered by a card's rule (any other new page by the command's, the same rule), its tubes to what stays behind
-    /// kept through pairs of the first part's page's interruption points; else why not, in words: rule 8's sentence,
-    /// or a card's when the section has no free number for each new page.
+    /// The command `change` draws on valve terminal `terminal` (rule 12): its new pages, one run of parts (the parts a
+    /// cut flows onto, or a part moved to a new page), numbered by a card's rule after the page of the part before (the
+    /// first part's: after its own page), its tubes to what stays behind kept through pairs of the first part's page's
+    /// interruption points; else why not, in words: rule 8's sentence, or a card's when the section has no free number
+    /// for each new page.
     pub(crate) fn parts_command(
         &self,
         terminal: Uuid,
@@ -49,20 +50,20 @@ impl Whole {
             Ok(cmd) => cmd,
             Err(words) => return Some(Err(crate::shell::text_words(&words))),
         };
-        let run = cmd
-            .parts
-            .iter()
-            .rposition(|p| p.page.is_some())
-            .map_or(0, |k| k + 1);
-        let after = cmd.parts[..run].iter().rev().find_map(|p| p.page);
-        let fresh = cmd.parts.len() - run;
-        if fresh > 0 && after.is_some() {
+        if let Some(start) = cmd.parts.iter().position(|p| p.page.is_none()) {
+            let fresh = cmd.parts[start..].iter().take_while(|p| p.page.is_none()).count();
+            let after = match cmd.parts[..start].iter().rev().find_map(|p| p.page) {
+                Some(page) => Some(page.as_uuid()),
+                None => session
+                    .rack_view(terminal)
+                    .and_then(|v| v.parts.first().map(|p| p.page)),
+            };
             let tag = session.device_tag(terminal).unwrap_or_default();
-            let folios = match self.card_folios(after.map(|p| p.as_uuid()), fresh, &tag) {
+            let folios = match self.card_folios(after, fresh, &tag) {
                 Ok(folios) => folios,
                 Err(words) => return Some(Err(words)),
             };
-            for (part, folio) in cmd.parts[run..].iter_mut().zip(folios) {
+            for (part, folio) in cmd.parts[start..start + fresh].iter_mut().zip(folios) {
                 part.number = folio.parse().ok();
             }
         }
@@ -73,6 +74,25 @@ impl Whole {
             .map(|r| r.folio.clone());
         cmd.keep = folio.and_then(|f| crate::shell::copies::fluid_keep(session, &f));
         Some(Ok(cmd))
+    }
+
+    /// What Apply of a card of `valve_terminal.draw_parts` did, as its toast (rule 7): the card's, "-201K1 is drawn on
+    /// 201–204."; `None` for another card.
+    pub(in crate::shell) fn parts_toast(&self, card: &crate::properties::Card) -> Option<String> {
+        let Ok(Some(cmd)) = card.edit.command.parse::<DrawParts>() else {
+            return None;
+        };
+        let rows = self.page_rows();
+        let on: Vec<String> = (cmd.parts.iter())
+            .filter_map(|p| match p.page {
+                Some(page) => rows
+                    .iter()
+                    .find(|r| r.id == page.as_uuid())
+                    .map(|r| r.folio.clone()),
+                None => p.number.map(|n| n.to_string()),
+            })
+            .collect();
+        Some(self.card_drawn_on(cmd.terminal.as_uuid(), &on))
     }
 
     /// One entry of rule 12 on valve terminal `terminal`: `fluid.parts` doing `change`, labelled `label`, greyed with
