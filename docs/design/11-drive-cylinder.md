@@ -34,28 +34,35 @@ the QET 10 px grid draw the same column.
    with Extends with 14, W2 with 12, so that the two lines never cross. A lying cylinder's port B then stands three
    steps beside it, a gripper's on the other working port's column. A symbol whose ports point two ways stands with
    its middle on W4 + 1.
-4. **Height.** The actuator's lowest point (a lying cylinder's port ends, a rodless cylinder's outline) stands on
-   row 4; with flow controls on row t + 2, where t is the flow controls' top row (rule 6): row 8 with the shipped
-   ones.
-5. **The lines.** Each working line runs from its valve port straight up to row 1, across to its next column and up
-   again: the flow control's column with flow controls, else its **approach column**. With flow controls it goes on
-   from the flow control's top port up to row t + 1, across to the approach column and up. The approach column is the
+4. **Height.** The rows are as high as the texts that print in them need, on either grid. A straight stretch of tube
+   between two turns or ports carries its number (N-FL-5: the page's folio, a point and the highest counter the
+   column can give, in the style of a wire's number, 0.6 em per character); it rises at least that number's length
+   and a step at either end, and more where a port's name (its designation, as the symbol's slot puts it) reaches
+   along the tube beyond its port. A line turns no lower than its port's name reaches: one row above the valve's
+   ports, or more. Without a number scheme that numbers tubes the stretches keep one step. The actuator's lowest point
+   (a lying cylinder's port ends, a rodless cylinder's outline) stands at least on row 4: without flow controls one
+   stretch above the turn of rule 5 (row 6 on the QET grid, row 5 on a 4 mm grid with the shipped parts), with flow
+   controls a turn above the flow controls' top row t (rule 6).
+5. **The lines.** Each working line runs from its valve port straight up to its turn (rule 4), across to its next
+   column and up again: the flow control's column with flow controls, else its **approach column**. With flow controls
+   it goes on from the flow control's top port up a stretch, across to the approach column and up. The approach column is the
    port's own column for a port that points down, and the column one step outside the actuator, on the side the port
    points to, for one that points sideways: the line rises there to the port's row and turns in. A line whose columns
    agree runs straight; every bend lies on a grid point. With the shipped parts: line A straight from port 4 to A,
-   line B one step out at row 1 to B's column (as the sample draws it); a gripper's two lines straight.
+   line B one step out at its turn to B's column (as the sample draws it); a gripper's two lines straight.
 6. **Flow controls** ("one-way flow controls in both working lines") stand upright with port 1 up, towards the
    actuator, and port 2 down, towards the valve, as the pneumatic tutorial draws them by hand, on the columns W4 − 1
-   and W2 + 1: four steps apart, a step between their bodies, each one step outside its working port. Port 2 stands
-   on row 2 and port 1 on row t, its length above it (row 6 with the shipped ones, whose ports are four steps apart).
+   and W2 + 1: four steps apart, a step between their bodies, each one step outside its working port. Port 2 stands a
+   stretch above the turn (rule 4) and port 1 on row t, its length above it (the shipped ones' ports are four steps
+   apart).
    An actuator with one working line gets one flow control, on that line's outer column. Whether a flow control
    throttles the exhaust air is its part's: the model gives a flow control no direction ([11](11-concepts-rules.md)
    §2.2).
 7. **Exhaust throttles** ("exhaust throttles at 3 and 5") are offered for a stand-alone valve alone: a valve on a
    terminal exhausts through its galleries (rule 19). They stand upright, port 1 up, under ports 5 and 3 (under the
    exhaust ports the valve has: a 3/2 valve's port 3 alone): each line
-   runs from its exhaust port one step down, one step out to W4 − 1 or W2 + 1, and down to the throttle's port 1,
-   two steps under the ports' row; each throttle's port 2 stays open, the exhaust (EW-FL-008 asks for no silencer
+   runs from its exhaust port down past its port's name (one step at least), one step out to W4 − 1 or W2 + 1, and
+   down a stretch (rule 4) to the throttle's port 1; each throttle's port 2 stays open, the exhaust (EW-FL-008 asks for no silencer
    unless the project turns it on). The working lines run as without speed control.
 8. **One working line.** A single-acting actuator has port A alone: its line runs by rule 5, and on a valve with two
    working ports the other is closed with a blanking plug in the same step, as Plug ports closes it
@@ -71,10 +78,14 @@ the QET 10 px grid draw the same column.
     that outer diameter in the Tube list's order (In this project, then Libraries), embedded as the Tube part row
     embeds it; with none, Default, and EW-FL-006 names the end. Fittings are not made: **Propose fittings…** proposes
     them from the ports' threads, as for any tube.
-11. **The fit.** The column's items are each symbol's graphics, each tag and function text taken as a box (an em
-    high, 0.6 em per character, as §3.4 rule 3 takes them; the tube numbers N-FL-5 writes are left out: they stand
-    on their own tubes), each mark's square and each tube's segments, as the command has made them, after online
-    numbering and N-FL-6, so that the texts measured are the ones the page prints. It fits when every item lies
+11. **The fit.** The column's items are each symbol's graphics, each tag, function text and port name taken as a box
+    at its slot (an em high, 0.6 em per character, as §3.4 rule 3 takes them), each tube's number beside the middle
+    of its longest straight stretch (right of a vertical one, above a level one, where the text placer stands it
+    first), each mark's square and each tube's segments, as the command has made them, after N-FL-5, online
+    numbering and N-FL-6, so that the texts measured are the ones the page prints; the page's tubes count with their
+    numbers too. A box at its slot is wider than most printed texts and stands where the symbol puts it, not where
+    the page's text placer may move it: the fit can refuse a column whose texts would print clear, never pass one
+    whose texts it finds crossing. One fit serves the command and the card's ghost (rule 15). It fits when every item lies
     inside the page's drawing area, no text overlaps another item on the page, and no symbol or tube lies within one
     grid step of a symbol or tube of the page; the valve, its terminal's box and their texts are left out, and so are
     the marks' blocks (rule 9). On a terminal of 11-step cells the columns of neighbouring positions fit side by side:
@@ -155,7 +166,9 @@ the QET 10 px grid draw the same column.
     closes. Each change redraws the ghost.
     The card opens with Extends with 14, Speed None, Sensors None, Function empty and each list's first entry chosen;
     a list without an entry leaves Apply greyed with its reason, and the ghost draws the column's frame alone (the
-    rectangle of a 32/100 cylinder's column, dashed) with the chip "Choose the actuator". A column that does not fit
+    rectangle of the column of the first cylinder the Actuator list offers, dashed; none where it offers none) with
+    the chip "Choose the actuator". The ghost is the command's own sketch of the column, measured by its own fit (rule
+    11), so that it never differs from what Apply draws. A column that does not fit
     (rule 11) leaves the ghost drawn, outlines in `canvas.conflict` what it would cross, and the card leads with the
     refusal's sentence ([16a](16a-design-language.md) §6.23) with Apply greyed; a column that reaches past the drawing area is drawn so, its
     part outside the area hatched as `canvas.stale` is.

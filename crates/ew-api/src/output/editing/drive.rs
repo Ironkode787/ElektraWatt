@@ -12,20 +12,15 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use ew_derive::Q;
-use ew_derive::drive_column::{self, ColumnChoice, ColumnSymbol, Extends, Misfit, Piece, Speed};
+use ew_derive::drive_column::{self, Misfit};
 use ew_ids::{Id, Uuid};
-use ew_model::Model;
-use ew_schema::{
-    Connection, Device, FnDef, Kind, LibDocument, LibRef, Page, Part, Representation, SymbolDef,
-};
+use ew_schema::{Connection, Device, FnDef, Kind, LibDocument, LibRef, Page, Part, Representation};
 use ew_units::{Pt2, Rect};
 use serde_json::Value;
 
 use super::catalogue::{box_symbol, fndef_of};
 use super::shape::shape_of;
-use crate::commands::{
-    DriveValve, ExtendsParam, OccupancyParam, SetValveOccupancy, SpeedParam, ValveStateParam,
-};
+use crate::commands::DriveValve;
 use crate::{AnyCommand, Session};
 
 /// What a part offered for a column is (rule 15), by its main function's category.
@@ -99,7 +94,7 @@ pub struct DriveGhost {
     pub symbols: Vec<GhostSymbol>,
     /// Its tubes, each its route.
     pub tubes: Vec<Vec<(i64, i64)>>,
-    /// Without an actuator chosen, the rectangle of a column of the starter's 32/100 cylinder, drawn dashed alone.
+    /// Without an actuator chosen, the rectangle of the column of the first cylinder offered, drawn dashed alone.
     pub frame: Option<Rect>,
     /// The actuator's tag and function text ("-203M1 · Clamp 1") and the top-left corner of its symbol, where the
     /// command would make it; `None` for a column the command refuses.
@@ -129,13 +124,6 @@ pub struct DrivePosition {
     /// tube leaves a working port, a blanking plate, …); `None` where a column can stand, an empty position among them.
     pub reason: Option<crate::Text>,
 }
-
-/// The refusals of `valve.drive` that only ask for a choice the card makes (the actuator, the valve of an empty
-/// position): a position refused so can still drive.
-const CHOICE_REFUSALS: [&str; 2] = ["refusal-drive-no-actuator", "refusal-drive-no-valve"];
-
-/// The starter's 32/100 cylinder, whose column the ghost outlines while no actuator is chosen (rule 15).
-const FRAME_CYLINDER: &str = "EW-GEN-CYL-1";
 
 /// A point as the window's overlays take it.
 fn pt(p: Pt2) -> (i64, i64) {
@@ -421,25 +409,17 @@ impl Session {
         ew_commands::commands::drive_blocker(&self.query(), Id::from_uuid(valve))
     }
 
-    /// Why exhaust throttles cannot stand where `cmd` aims (rule 7), `valve.drive`'s refusal of them before an actuator
-    /// is chosen: a valve on a terminal, a tube at an exhaust port; `None` where they can.
-    pub fn drive_throttles_blocker(&mut self, cmd: &DriveValve) -> Option<crate::Text> {
-        let mut aimed = DriveValve {
-            valve: cmd.valve,
-            terminal: cmd.terminal,
-            module: cmd.module,
-            position: cmd.position,
-            fill: cmd.fill,
-            speed: SpeedParam::ExhaustThrottles,
-            ..DriveValve::default()
-        };
-        aimed.copies = self.drive_copies(&aimed).ok()?;
-        match self.preview(&aimed) {
-            Err(crate::CmdError::Rejected { text, .. }) if !CHOICE_REFUSALS.contains(&text.key()) => {
-                Some(*text)
-            }
+    /// Why exhaust throttles cannot stand where `cmd` aims (rule 7), `valve.drive`'s refusal of them
+    /// (`throttles_blocker`): a valve on a terminal or an empty position of one, a tube at an exhaust port; `None` where
+    /// they can.
+    pub fn drive_throttles_blocker(&self, cmd: &DriveValve) -> Option<crate::Text> {
+        let q = self.query();
+        let valve = named_valve(&q, cmd);
+        let empty = match (valve, cmd.terminal, cmd.position) {
+            (None, Some(terminal), Some(p)) => Some((terminal, p)),
             _ => None,
-        }
+        };
+        ew_commands::commands::throttles_blocker(&q, valve, empty)
     }
 
     /// The positions of valve terminal `terminal` in position order, each with what it holds and why no column can be
@@ -484,127 +464,57 @@ impl Session {
     }
 
     /// The ghost of the column `cmd` makes (rules 13 and 15), on the page it stands on; `None` where no column can be
-    /// drawn (the valve is drawn on no fluid page, or the rules cannot place it). Where the command makes the column,
-    /// its preview `made`: every symbol and tube it makes, the sensors' marks among them, with the actuator's chip;
-    /// where it refuses (`made` `None`), the column by the rules with what it would cross and its parts outside the
-    /// drawing area; without an actuator, the frame of a column of the starter's 32/100 cylinder.
+    /// drawn (the valve is drawn on no fluid page, the rules cannot place it, or no cylinder is offered for the frame).
+    /// Where the command makes the column, its preview `made`: every symbol and tube it makes, the sensors' marks among
+    /// them, with the actuator's chip. Where it refuses (`made` `None`), the command's sketch of it
+    /// (`DriveValve::sketch`): the same records without a chip, with what the command's fit (`ColumnFit`) finds it
+    /// crossing and its parts outside the drawing area; without an actuator, the frame of the column of the first
+    /// cylinder the card offers.
     pub fn drive_ghost(&mut self, cmd: &DriveValve, made: Option<&crate::Preview>) -> Option<DriveGhost> {
         if let Some(p) = made {
             return made_ghost(&Q::new(p.candidate()), p.created(), p.outcome().primary);
         }
-        let mut cmd = cmd.clone();
-        cmd.copies = self.drive_copies(&cmd).ok()?;
-        // The model the column stands in: with the valve filled into an empty position.
-        let model: Model = match (
-            named_valve(&self.query(), &cmd),
-            cmd.fill,
-            cmd.terminal,
-            cmd.position,
-        ) {
-            (None, Some(fill), Some(terminal), Some(position)) => {
-                let fill_cmd = SetValveOccupancy {
-                    module: cmd.module.unwrap_or(terminal),
-                    position,
-                    occupancy: OccupancyParam::Valve {
-                        state: ValveStateParam::Used,
-                        part: Some(fill),
-                    },
-                    copies: cmd.copies.clone(),
-                };
-                self.preview(&fill_cmd).ok()?.candidate().clone()
-            }
-            _ => self.world().model.clone(),
+        // The command's sketch: the column made where it does not fit, measured by the command's own fit.
+        let mut sketch = DriveValve {
+            sketch: true,
+            ..cmd.clone()
         };
-        let q = Q::new(&model);
-        let valve = named_valve(&q, &cmd)?;
-        let frame = drive_column::valve_frame(&q, valve).ok()?;
-        let page = frame.page;
-        let grid = frame.grid;
-        // A piece's symbol on the page's grid: the project's, else the starter's.
-        let symbol_of = |part: Uuid| -> Option<(Id<SymbolDef>, SymbolDef, FnDef)> {
-            let (id, def) = self.drive_part_def(&q, part)?;
-            let (s, _) = box_symbol(&q, id, Some(grid))?;
-            Some((s.id, s.item, def))
-        };
-        let frame_only = cmd.actuator.is_none();
-        let actuator = match cmd.actuator {
-            Some(a) => symbol_of(a.as_uuid())?,
-            None => {
-                let part = self
-                    .library_parts()
-                    .into_iter()
-                    .find(|c| c.item.part_number.as_str() == FRAME_CYLINDER)?;
-                symbol_of(part.id.as_uuid())?
-            }
-        };
-        let speed = cmd.speed_part.and_then(|p| symbol_of(p.as_uuid()));
-        let actuator_ports = drive_column::actuator_ports(&actuator.2);
-        let speed_ports = speed
-            .as_ref()
-            .map(|s| drive_column::speed_ports(&s.2))
-            .unwrap_or_default();
-        let choice = ColumnChoice {
-            actuator: ColumnSymbol {
-                symbol: &actuator.1,
-                ports: &actuator_ports,
-            },
-            extends: match cmd.extends {
-                ExtendsParam::With14 => Extends::With14,
-                ExtendsParam::With12 => Extends::With12,
-            },
-            speed: match (&speed, cmd.speed) {
-                (None, _) | (_, SpeedParam::None) => Speed::None,
-                (_, SpeedParam::FlowControls) => Speed::FlowControls,
-                (_, SpeedParam::ExhaustThrottles) => Speed::ExhaustThrottles,
-            },
-            speed_symbol: speed.as_ref().map(|s| ColumnSymbol {
-                symbol: &s.1,
-                ports: &speed_ports,
-            }),
-        };
-        let column = drive_column::drive_column(&frame, &choice).ok()?;
-        let symbol = |piece: Piece| match piece {
-            Piece::Actuator => Some(&actuator),
-            Piece::Speed(_) => speed.as_ref(),
-        };
-        let shapes = drive_column::column_shapes(&column, |piece| symbol(piece).map(|s| s.1.clone()));
-        let mut ghost = DriveGhost {
-            page: page.as_uuid(),
-            ..DriveGhost::default()
-        };
+        let frame_only = sketch.actuator.is_none();
         if frame_only {
-            ghost.frame = shapes.iter().map(|s| s.rect()).reduce(Rect::union);
-            return Some(ghost);
+            let first = self
+                .drive_offers()
+                .into_iter()
+                .find(|o| o.kind == DriveKind::Cylinder)?;
+            sketch.actuator = Some(Id::from_uuid(first.part));
         }
-        for p in &column.placed {
-            if let Some((id, item, _)) = symbol(p.piece) {
-                ghost.symbols.push(GhostSymbol {
-                    outline: shape_of(&q, id.as_uuid(), item).outline.into(),
-                    orient: crate::geometry::orient_index(p.orient),
-                    at: pt(p.pos),
-                });
-            }
-        }
-        ghost.tubes = column
-            .tubes
-            .iter()
-            .map(|t| t.route.iter().copied().map(pt).collect())
+        sketch.copies = self.drive_copies(&sketch).ok()?;
+        let p = self.preview(&sketch).ok()?;
+        let q = Q::new(p.candidate());
+        let mut ghost = made_ghost(&q, p.created(), p.outcome().primary)?;
+        ghost.chip = None;
+        let valve = named_valve(&q, &sketch)?;
+        let tubes: Vec<Id<Connection>> = (p.created().iter())
+            .filter(|k| k.0 == Kind::Connection)
+            .map(|k| k.1.cast())
             .collect();
-        // What it would cross, and its parts outside the drawing area.
-        let mut leave: BTreeSet<Id<Device>> = ew_derive::parent_chain(&q, valve).into_iter().collect();
-        leave.insert(valve);
-        let items = drive_column::page_fit_items(&q, page, &leave, &BTreeSet::new());
-        let area = drive_column::drawing_area(&q, page);
-        match drive_column::column_fit(grid, column.row0, area, &shapes, &items) {
+        let fit = drive_column::ColumnFit::of(&q, valve, &tubes)?;
+        let whole = fit.shapes.iter().map(|s| s.rect()).reduce(Rect::union);
+        if frame_only {
+            return Some(DriveGhost {
+                page: ghost.page,
+                frame: whole,
+                ..DriveGhost::default()
+            });
+        }
+        match fit.misfit() {
             Err(Misfit::Crosses(owners)) => {
-                ghost.crossed = items
-                    .iter()
+                ghost.crossed = (fit.items.iter())
                     .filter(|i| owners.contains(&i.owner))
                     .map(|i| i.shape.rect())
                     .collect();
             }
             Err(Misfit::Room { .. } | Misfit::Past { .. }) => {
-                if let (Some(r), Some(area)) = (shapes.iter().map(|s| s.rect()).reduce(Rect::union), area) {
+                if let (Some(r), Some(area)) = (whole, fit.area) {
                     ghost.outside = outside(r, area);
                 }
             }

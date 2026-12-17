@@ -4,6 +4,8 @@
 //! Drive a cylinder (doc 11 §7.1) on the sample's valve terminal -201K1, with parts of one's own made from the
 //! starter's: `valve.drive` makes in one undo step the records a person draws by hand, and refuses whole and in words.
 
+use std::collections::BTreeSet;
+
 use ew_api::commands::{DriveValve, ExtendsParam, SpeedParam};
 use ew_api::{AnyCommand, Session};
 use ew_derive::Q;
@@ -12,6 +14,13 @@ use ew_schema::{ConnectionKind, Device, DeviceState, LibDocument, Part, SensorPo
 use serde_json::{Value, json};
 
 use crate::common;
+
+/// What these tests need of the sample, in one place: the valve on position 1 of its valve terminal -201K1 (page 201),
+/// which drives -201M1, and the spare valve on position 3 (function text Spare); a changed sample moves here.
+const TERMINAL: &str = "-201K1";
+const DRIVING: &str = "-201K1-Q1";
+const DRIVEN: &str = "-201M1";
+const SPARE: &str = "-201K1-Q3";
 
 fn run(s: &mut Session, name: &str, params: Value) -> ew_api::Receipt {
     s.execute(&AnyCommand {
@@ -91,6 +100,7 @@ fn drive(valve: Id<Device>, actuator: Option<Id<Part>>) -> DriveValve {
         cycles: None,
         load: None,
         copies: Vec::new(),
+        sketch: false,
     }
 }
 
@@ -134,10 +144,10 @@ fn made_of(q: &Q, part: Id<Part>) -> Vec<Id<Device>> {
 fn a_column_of_ones_own_parts_drives_a_spare_valve_in_one_step() {
     let mut s = common::sample();
     let own = own_parts(&mut s);
-    let q3 = device(&s, "-201K1-Q3");
+    let q3 = device(&s, SPARE);
     let (open, disagree) = (findings(&s, "EW-FL-001"), findings(&s, "EW-FL-011"));
     let before = tubes(&s.query());
-    let was = (**s.query().devices().get(q3).expect("-201K1-Q3")).clone();
+    let was = (**s.query().devices().get(q3).expect(SPARE)).clone();
     let cmd = DriveValve {
         speed: SpeedParam::FlowControls,
         speed_part: Some(own.flow_control),
@@ -165,13 +175,13 @@ fn a_column_of_ones_own_parts_drives_a_spare_valve_in_one_step() {
     );
     assert!(sensors.iter().all(|(_, d)| made_of(&q, own.sensor).contains(d)));
     assert_eq!(tubes(&q) - before, 4);
-    let valve = q.devices().get(q3).expect("-201K1-Q3").clone();
+    let valve = q.devices().get(q3).expect(SPARE).clone();
     assert_eq!(valve.state, DeviceState::Used);
     assert!(valve.function_text.is_empty(), "{:?}", valve.function_text);
     let made = q.devices().get(cylinder).expect("the cylinder").clone();
     assert_eq!(ew_derive::text_in(&made.function_text, None), "Clamp 1");
     // The valve's output prints the function text of the cylinder its tubes reach (doc 10 §3.4): the valve has none.
-    let k1 = device(&s, "-201K1");
+    let k1 = device(&s, TERMINAL);
     let texts = q.get::<ew_derive::ChannelTexts>(k1);
     let printed: Vec<String> = q
         .get::<ew_derive::ChannelTargets>(k1)
@@ -203,7 +213,7 @@ fn a_column_of_ones_own_parts_drives_a_spare_valve_in_one_step() {
     assert_eq!(
         notices.first().map(String::as_str),
         Some(
-            format!("Added {tag}, driven by -201K1-Q3, with 2 flow controls, 2 sensors and 4 tubes.")
+            format!("Added {tag}, driven by {SPARE}, with 2 flow controls, 2 sensors and 4 tubes.")
                 .as_str()
         ),
         "{notices:?}"
@@ -216,7 +226,7 @@ fn a_column_of_ones_own_parts_drives_a_spare_valve_in_one_step() {
     assert!(made_of(&q, own.cylinder).is_empty());
     assert!(made_of(&q, own.flow_control).is_empty());
     assert_eq!(tubes(&q), before);
-    let valve = (**q.devices().get(q3).expect("-201K1-Q3")).clone();
+    let valve = (**q.devices().get(q3).expect(SPARE)).clone();
     assert_eq!((valve.state, valve.function_text), (was.state, was.function_text));
 }
 
@@ -226,11 +236,11 @@ fn a_column_of_ones_own_parts_drives_a_spare_valve_in_one_step() {
 fn a_column_that_cannot_be_made_is_refused_in_words() {
     let mut s = common::sample();
     let own = own_parts(&mut s);
-    let (q1, q3) = (device(&s, "-201K1-Q1"), device(&s, "-201K1-Q3"));
+    let (q1, q3) = (device(&s, DRIVING), device(&s, SPARE));
     let before = tubes(&s.query());
     assert_eq!(
         refused(&mut s, drive(q1, Some(own.cylinder))),
-        "valve.drive: -201K1-Q1 drives -201M1 already: choose a position that drives nothing"
+        format!("valve.drive: {DRIVING} drives {DRIVEN} already: choose a position that drives nothing")
     );
     assert_eq!(
         refused(&mut s, drive(q3, None)),
@@ -258,7 +268,9 @@ fn a_column_that_cannot_be_made_is_refused_in_words() {
             &mut s,
             speed(SpeedParam::ExhaustThrottles, Some(own.flow_control))
         ),
-        "valve.drive: -201K1-Q3 exhausts through the galleries of -201K1: throttle its working lines instead"
+        format!(
+            "valve.drive: {SPARE} exhausts through the galleries of {TERMINAL}: throttle its working lines instead"
+        )
     );
     let sensors = DriveValve {
         sensors: vec![SensorPosition::Retracted],
@@ -266,4 +278,42 @@ fn a_column_that_cannot_be_made_is_refused_in_words() {
     };
     assert_eq!(refused(&mut s, sensors), "valve.drive: choose the sensor part");
     assert_eq!(tubes(&s.query()), before);
+}
+
+/// The drafting findings of the project in the online run, each its rule and message.
+fn drafting(s: &Session) -> BTreeSet<(String, String)> {
+    s.check(&ew_api::checks::DRAFTING, ew_api::checks::CheckMode::Online)
+        .findings
+        .iter()
+        .map(|f| (f.rule.to_owned(), f.message().clone()))
+        .collect()
+}
+
+/// Rules 4 and 11: the column's rows make room for the texts that print in them, so driving the spare valve of the
+/// sample, with flow controls and without, adds no layout finding (EW-CORE: a tube through a text, a number on a
+/// symbol, …), compared by rule and message; what a new tube or device asks of its data (a length, a place in the
+/// cabinet) is no layout finding.
+#[test]
+fn a_column_on_the_sample_adds_no_layout_finding() {
+    for speed in [SpeedParam::FlowControls, SpeedParam::None] {
+        let mut s = common::sample();
+        let own = own_parts(&mut s);
+        let before = drafting(&s);
+        let cmd = DriveValve {
+            speed,
+            speed_part: (speed == SpeedParam::FlowControls).then_some(own.flow_control),
+            sensors: vec![SensorPosition::Retracted, SensorPosition::Extended],
+            sensor_part: Some(own.sensor),
+            function: Some("Clamp 1".into()),
+            ..drive(device(&s, SPARE), Some(own.cylinder))
+        };
+        let any = s.drive_command(cmd).expect("composed");
+        s.execute(&any).unwrap_or_else(|e| panic!("{speed:?}: {e}"));
+        let added: Vec<_> = drafting(&s)
+            .difference(&before)
+            .filter(|(rule, _)| rule.starts_with("EW-CORE-"))
+            .cloned()
+            .collect();
+        assert_eq!(added, [], "{speed:?}");
+    }
 }

@@ -1313,6 +1313,7 @@ refusal-drive-crosses = the column of { $p0 } would cross { $p1 }: move them, or
 refusal-words-drive-tube = tube { $p0 }
 refusal-words-drive-tube-untagged = a tube
 refusal-words-drive-text = a text
+refusal-words-drive-position = the valve of position { $p0 }
 refusal-words-dir-left = left
 refusal-words-dir-right = right
 refusal-words-dir-down = down

@@ -3,19 +3,20 @@
 
 //! The column of Drive a cylinder (doc 11 §7.1 rules 1 to 11): where an actuator, its speed control and its tubes
 //! stand above a valve, in grid steps of the valve's page ([`drive_column`]), and whether they fit there
-//! ([`column_fit`]).
+//! ([`ColumnFit`]).
 //!
-//! The column is geometry over the valve's frame ([`ValveFrame`]: read from the project by [`valve_frame`], or from
-//! the cell a valve will fill by [`ValveFrame::of_symbol`]) and the symbols it places. `valve.drive` places its records
-//! by it and the Drive card draws its ghost by it, so both read one rule. The numbers of the rules are the constants
-//! below; a column of another shape changes them and nothing else.
+//! The column is geometry over the valve's frame ([`ValveFrame`]: read from the project by [`valve_frame`], or from a
+//! symbol by [`ValveFrame::of_symbol`]), the symbols it places and the sizes of the texts its rows make room for
+//! ([`ColumnTexts`]). `valve.drive` places its records by it and measures them by [`ColumnFit`], which the Drive
+//! card's ghost reads too, so both read one rule. The numbers of the rules are the constants below; a column of another
+//! shape changes them and nothing else.
 
 use std::collections::BTreeSet;
 
 use ew_ids::Id;
 use ew_schema::{
-    Align, Connection, Device, Dir4, FluidPortRole, Page, PageItemKind, Representation, SlotKind, SymbolCp,
-    SymbolDef, TextAlign,
+    Align, Connection, Device, Dir4, Endpoint, FluidPortRole, Page, PageItemKind, Representation, SlotKind,
+    SymbolCp, SymbolDef, TextAlign,
 };
 use ew_units::{Angle2, Grid, Nm, Orient2, Pt2, Rect};
 
@@ -23,26 +24,24 @@ use crate::{
     FunctionCps, MainFunction, MainRep, Q, oriented_dir, page_grid, rep_point, short_tag, slot_shown,
 };
 
-/// Rule 4: the row the actuator's lowest point stands on without flow controls.
+/// Rule 4: the least row the actuator's lowest point stands on without flow controls.
 const ACTUATOR_ROW: i64 = 4;
-/// Rule 4: the rows between the flow controls' top row `t` and the actuator's lowest point (`t + 2`).
-const ABOVE_FLOW_CONTROLS: i64 = 2;
-/// Rule 5: the row a working line turns across on above its valve port (and above a flow control's top port, `t + 1`).
+/// Rule 5: the least rows a line runs from a port before it turns across (more where the port's name reaches further).
 const TURN_ROW: i64 = 1;
-/// Rule 6: the row a flow control's port 2 stands on.
-const FLOW_CONTROL_ROW: i64 = 2;
 /// Rule 6: how far a flow control stands outside its working port, in columns.
 const FLOW_CONTROL_OUT: i64 = 1;
 /// Rule 3: a symbol whose ports point two ways stands with its middle this many columns right of W4.
 const MIDDLE_OUT: i64 = 1;
 /// Rule 5: how far outside the actuator a line rises to a port that points sideways, in columns.
 const APPROACH_OUT: i64 = 1;
-/// Rule 7: the rows an exhaust line drops below its port before it turns out, and the row of a throttle's port 1.
+/// Rule 7: the least rows an exhaust line drops below its port before it turns out.
 const EXHAUST_TURN: i64 = 1;
-/// Rule 7: the rows a throttle's port 1 stands under the exhaust ports' row.
-const THROTTLE_ROW: i64 = 2;
 /// Rule 7: how far a throttle stands outside its exhaust port's working column, in columns.
 const THROTTLE_OUT: i64 = 1;
+/// Rule 4: the steps a tube's number keeps clear of either end of the stretch it stands on.
+const NUMBER_CLEAR: i64 = 1;
+/// Rules 5 to 7: the most tubes a column draws (two working lines of two tubes each, or two lines and two exhausts).
+const MOST_TUBES: usize = 4;
 
 /// Which working port drives the actuator's port A (rule 3, `extends`).
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -77,6 +76,96 @@ pub struct ValvePort {
     pub at: Pt2,
     /// The direction a tube leaves it in; `None` when unknown.
     pub dir: Option<Dir4>,
+    /// How far its name reaches beyond it along its tube ([`name_reach`]).
+    pub reach: Nm,
+}
+
+/// The sizes of the texts a column's rows make room for (rule 4), as rule 11 measures a text: an em high, 0.6 em
+/// a character.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub struct ColumnTexts {
+    /// The length of the longest number a tube of the column can print; nothing where tubes print none.
+    pub number: Nm,
+    /// The em of a port's name.
+    pub name: Nm,
+}
+
+impl ColumnTexts {
+    /// The texts of a column on `page`: its tubes' numbers under the scheme `page_counter`, `{page}.{counter}` with a
+    /// counter up to the page's numbered lines and the column's own (N-FL-5 gives each the lowest free one), in the
+    /// style of a wire's number; the ports' names in a CP designation's style.
+    pub fn of(q: &Q, page: Id<Page>) -> ColumnTexts {
+        let name = name_em(q);
+        let counted = q.project().settings.fluid.line_tags == Some(ew_schema::LineTagScheme::PageCounter);
+        let label = q.pages().get(page).map(|p| crate::folio_label(p));
+        let (true, Some(label)) = (counted, label) else {
+            return ColumnTexts {
+                number: Nm::ZERO,
+                name,
+            };
+        };
+        let held = q
+            .idx()
+            .connections_by_page(page)
+            .filter_map(|c| q.connections().get(c))
+            .filter(|c| matches!(c.number, ew_schema::NumberSpec::Assigned(_)))
+            .count();
+        let chars = label.chars().count() + 1 + (held + MOST_TUBES).to_string().len();
+        ColumnTexts {
+            number: Nm(text_length(style_em(q, ew_schema::MARKER_STYLE), chars)),
+            name,
+        }
+    }
+}
+
+/// The em of a port's name: a CP designation's style.
+fn name_em(q: &Q) -> Nm {
+    Nm(style_em(
+        q,
+        ew_schema::slot_default_style(false, &SlotKind::CpDesignation(0)),
+    ))
+}
+
+/// How far the name of a port at `at` reaches beyond it along a tube that leaves it towards `dir` (rule 4): its
+/// anchor `anchor`'s distance past the port and an em `em` beyond it; nothing without a name.
+fn name_reach(at: Pt2, dir: Option<&Dir4>, anchor: Option<Pt2>, em: Nm) -> Nm {
+    let (Some(anchor), Some(dir)) = (anchor, dir) else {
+        return Nm::ZERO;
+    };
+    let (dx, dy) = (anchor.x.0 - at.x.0, anchor.y.0 - at.y.0);
+    let past = match dir {
+        Dir4::Up => -dy,
+        Dir4::Down => dy,
+        Dir4::Left => -dx,
+        Dir4::Right => dx,
+        _ => return Nm::ZERO,
+    };
+    Nm(past.saturating_add(em.0).max(0))
+}
+
+/// The name slot of symbol CP `cp`: its slot index and the slot.
+fn name_slot<'a>(symbol: &'a SymbolDef, cp: &SymbolCp) -> Option<(u16, &'a ew_schema::TextSlot)> {
+    symbol
+        .text_slots
+        .iter()
+        .enumerate()
+        .find_map(|(i, s)| match s.kind {
+            SlotKind::CpDesignation(idx) if idx == cp.idx => Some((u16::try_from(i).ok()?, s)),
+            _ => None,
+        })
+}
+
+/// How far the name of `cp`, a CP of `symbol` placed at `pos` in `orient` and showing its slots as drawn, reaches
+/// beyond its port ([`name_reach`]).
+fn placed_reach(symbol: &SymbolDef, cp: &SymbolCp, pos: Pt2, orient: Orient2, em: Nm) -> Nm {
+    let place = |p: Pt2| pos.checked_add(orient.checked_apply(p)?);
+    let anchor = name_slot(symbol, cp)
+        .filter(|(_, s)| s.visible)
+        .and_then(|(_, s)| place(s.pos));
+    match place(cp.pos) {
+        Some(at) => name_reach(at, oriented_dir(&cp.dir, orient).as_ref(), anchor, em),
+        None => Nm::ZERO,
+    }
 }
 
 /// The valve a column stands on (rule 1): its page, the page's grid and its fluid ports as drawn.
@@ -92,14 +181,14 @@ pub struct ValveFrame {
 
 impl ValveFrame {
     /// The frame of a valve drawn with `symbol` at `pos` in `orient` on `page` of `grid`, whose function's CPs have the
-    /// roles `roles` (`(idx, role)`): the frame of a valve a cell will hold, before it is placed.
+    /// roles `roles` (`(idx, role)`), its slots shown as the symbol draws them and its ports' names `name` em high.
     pub fn of_symbol(
         page: Id<Page>,
         grid: Grid,
         symbol: &SymbolDef,
-        pos: Pt2,
-        orient: Orient2,
+        (pos, orient): (Pt2, Orient2),
         roles: &[(u16, FluidPortRole)],
+        name: Nm,
     ) -> ValveFrame {
         let ports = roles
             .iter()
@@ -111,6 +200,7 @@ impl ValveFrame {
                     idx: *idx,
                     at,
                     dir: oriented_dir(&cp.dir, orient),
+                    reach: placed_reach(symbol, cp, pos, orient, name),
                 })
             })
             .collect();
@@ -172,24 +262,39 @@ pub fn column_rep(q: &Q, valve: Id<Device>) -> Option<(Id<Representation>, Id<Pa
 }
 
 /// The frame of `valve` as the project draws it (rule 1): its main function's fluid ports where its representation on
-/// a fluid page draws them ([`column_rep`]).
+/// a fluid page draws them ([`column_rep`]), with how far their names reach.
 pub fn valve_frame(q: &Q, valve: Id<Device>) -> Result<ValveFrame, FrameMisfit> {
     let (rid, page) = column_rep(q, valve).ok_or(FrameMisfit::NotDrawn)?;
     let main = (*q.get::<MainFunction>(valve)).ok_or(FrameMisfit::NotDrawn)?;
     let rep = q.reps().get(rid).ok_or(FrameMisfit::NotDrawn)?;
     let (symbol, rep) = crate::drawn(q, rep).ok_or(FrameMisfit::NotDrawn)?;
     let grid = page_grid(q, page);
+    let em = name_em(q);
+    let frame = crate::text_frame(&rep, &symbol);
     let ports = q
         .get::<FunctionCps>(main)
         .iter()
         .filter_map(|c| {
             let role = c.port_role.clone()?;
             let (at, dir) = crate::rep_cp_end(&rep, &symbol, grid, main, c.idx)?;
+            let anchor = symbol
+                .cps
+                .as_slice()
+                .iter()
+                .find(|s| s.fn_cp == c.idx)
+                .and_then(|cp| name_slot(&symbol, cp))
+                .filter(|(i, _)| slot_shown(&rep, &symbol, *i))
+                .and_then(|(i, s)| {
+                    let over = rep.text_slots.iter().find(|o| o.slot == i).and_then(|o| o.pos);
+                    frame.place(over.unwrap_or(s.pos))
+                });
+            let reach = name_reach(at, dir.as_ref(), anchor, em);
             Some(ValvePort {
                 role,
                 idx: c.idx,
                 at,
                 dir,
+                reach,
             })
         })
         .collect();
@@ -277,8 +382,6 @@ pub struct Column {
     pub tubes: Vec<ColumnTube>,
     /// The valve CP closed with a blanking plug: the other working port of a single-acting actuator.
     pub plug: Option<u16>,
-    /// The row the valve's working ports stand on (row 0), as a page y.
-    pub row0: Nm,
 }
 
 /// Why a column cannot be drawn from a valve (rule 19), before it is placed.
@@ -383,6 +486,33 @@ impl Steps {
         let y = self.grid.at(self.grid.snap(p.y)).ok_or(ColumnMisfit::Overflow)?;
         Ok(Pt2::new(x, y))
     }
+
+    /// The whole steps a length `d` takes, rounded up.
+    fn steps(&self, d: Nm) -> i64 {
+        let (num, den) = (i128::from(self.grid.num()), i128::from(self.grid.den()));
+        let n = (i128::from(d.0.max(0)) * den + num - 1) / num.max(1);
+        i64::try_from(n).unwrap_or(i64::MAX)
+    }
+
+    /// Rule 5: the rows a line runs from a port whose name reaches `reach` before it turns across: past the name.
+    fn turn(&self, reach: Nm, least: i64) -> i64 {
+        self.steps(reach).max(least)
+    }
+
+    /// Rule 4: the rows a straight stretch of tube rises between ends whose names reach `lo` and `hi` along it: room for
+    /// a number `number` long at its middle, [`NUMBER_CLEAR`] and the names clear of either end; without a number, for
+    /// the names.
+    fn rise(&self, number: Nm, lo: Nm, hi: Nm) -> i64 {
+        if number.0 <= 0 {
+            return self.steps(Nm(lo.0.saturating_add(hi.0))).max(1);
+        }
+        let clear = self.grid.at(NUMBER_CLEAR).unwrap_or(Nm::ZERO);
+        let need = number
+            .0
+            .saturating_add(lo.max(clear).0)
+            .saturating_add(hi.max(clear).0);
+        self.steps(Nm(need))
+    }
 }
 
 /// `a + b`, or the overflow misfit.
@@ -407,9 +537,13 @@ fn upright(s: &ColumnSymbol<'_>) -> Result<(Orient2, Pt2, Pt2), ColumnMisfit> {
     Ok((orient, turned(p1)?, turned(p2)?))
 }
 
-/// The column of `choice` on the valve of `frame` (rules 1 to 8; see the module documentation). Its places are
-/// grid points of the page, the ends of its routes the ports' own points.
-pub fn drive_column(frame: &ValveFrame, choice: &ColumnChoice<'_>) -> Result<Column, ColumnMisfit> {
+/// The column of `choice` on the valve of `frame` (rules 1 to 8; see the module documentation), its rows high enough for
+/// the texts `texts` (rule 4). Its places are grid points of the page, the ends of its routes the ports' own points.
+pub fn drive_column(
+    frame: &ValveFrame,
+    choice: &ColumnChoice<'_>,
+    texts: &ColumnTexts,
+) -> Result<Column, ColumnMisfit> {
     let working = frame.working();
     let (Some(first), w4) = (working.first(), frame.port(&FluidPortRole::Working4)) else {
         return Err(ColumnMisfit::NoWorkingPort);
@@ -449,15 +583,36 @@ pub fn drive_column(frame: &ValveFrame, choice: &ColumnChoice<'_>) -> Result<Col
         }
     };
 
-    // Rule 6: the flow controls' geometry (their top row `t`), before the actuator's height (rule 4).
+    // Rule 5: the lines, port A's from the extend port first, and the row they turn across on above the valve: past
+    // the names of the ports they leave.
+    let lines: Vec<(&ValvePort, usize)> = std::iter::once((extend, 0))
+        .chain(other.filter(|_| n == 2).map(|o| (o, 1)))
+        .collect();
+    let turn_row = s.turn(
+        lines.iter().map(|(v, _)| v.reach).max().unwrap_or_default(),
+        TURN_ROW,
+    );
+    // The reach of port `i` of a speed device standing upright in `orient` (rule 4).
+    let speed_reach = |sym: &ColumnSymbol<'_>, orient: Orient2, i: usize| {
+        sym.cp(i).map_or(Nm::ZERO, |c| {
+            placed_reach(sym.symbol, c, Pt2::default(), orient, texts.name)
+        })
+    };
+
+    // Rule 6: the flow controls' rows, before the actuator's height (rule 4): port 2 a rise above the turn, port 1 its
+    // body above port 2, and the turn back to the actuator a rise above port 1.
     let flow = match (choice.speed, &choice.speed_symbol) {
         (Speed::FlowControls, Some(sym)) => Some((sym, upright(sym)?)),
         _ => None,
     };
-    let top_row = match &flow {
-        Some((_, (_, p1, p2))) => FLOW_CONTROL_ROW + s.grid.snap(p2.y - p1.y).max(1),
-        None => 0,
-    };
+    let flow_rows = flow.as_ref().map(|(sym, (o, p1, p2))| {
+        let port2 = turn_row + s.rise(texts.number, Nm::ZERO, speed_reach(sym, *o, 1));
+        let port1 = port2 + s.grid.snap(p2.y - p1.y).max(1);
+        (
+            port2,
+            port1 + s.rise(texts.number, speed_reach(sym, *o, 0), Nm::ZERO),
+        )
+    });
 
     // Rule 2: the actuator's turn.
     let act = &choice.actuator;
@@ -490,12 +645,17 @@ pub fn drive_column(frame: &ValveFrame, choice: &ColumnChoice<'_>) -> Result<Col
         let w4c = s.col(w4.unwrap_or(extend).at.x);
         Nm(s.x(w4c + MIDDLE_OUT)?.0 - (lo.x.0 + hi.x.0) / 2)
     };
-    // Rule 4: its lowest point (its outline's or a port's) on row 4, or 2 rows above the flow controls.
+    // Rule 4: its lowest point (its outline's or a port's) past its ports' names above the turn back from the flow
+    // controls; without them a rise above the turn, on row 4 at least.
+    let reach = cps
+        .iter()
+        .map(|c| placed_reach(act.symbol, c, Pt2::default(), orient, texts.name))
+        .max()
+        .unwrap_or_default();
     let lowest = ports.iter().map(|p| p.0.y).fold(hi.y, Nm::max);
-    let row = if flow.is_some() {
-        top_row + ABOVE_FLOW_CONTROLS
-    } else {
-        ACTUATOR_ROW
+    let row = match flow_rows {
+        Some((_, back)) => back + s.turn(reach, TURN_ROW),
+        None => (turn_row + s.rise(texts.number, Nm::ZERO, reach)).max(ACTUATOR_ROW),
     };
     let pos = s.on_grid(Pt2::new(x, Nm(s.y(row)?.0 - lowest.0)))?;
     let mut placed = vec![Placed {
@@ -505,11 +665,7 @@ pub fn drive_column(frame: &ValveFrame, choice: &ColumnChoice<'_>) -> Result<Col
     }];
     let (left, right) = (Nm(pos.x.0 + lo.x.0), Nm(pos.x.0 + hi.x.0));
 
-    // Rule 5: the lines, port A's from the extend port first.
     let mut tubes = Vec::new();
-    let lines: Vec<(&ValvePort, usize)> = std::iter::once((extend, 0))
-        .chain(other.filter(|_| n == 2).map(|o| (o, 1)))
-        .collect();
     for (i, (valve, k)) in lines.iter().enumerate() {
         let (local, dir) = &ports[*k];
         let port = s.point(pos, *local)?;
@@ -530,10 +686,10 @@ pub fn drive_column(frame: &ValveFrame, choice: &ColumnChoice<'_>) -> Result<Col
                 port,
             ])
         };
-        match &flow {
-            Some((sym, (fo, p1, p2))) => {
+        match (&flow, flow_rows) {
+            (Some((sym, (fo, p1, p2))), Some((port2, back))) => {
                 let col = outer(valve, FLOW_CONTROL_OUT);
-                let at = s.on_grid(sub(Pt2::new(s.x(col)?, s.y(FLOW_CONTROL_ROW)?), *p2)?)?;
+                let at = s.on_grid(sub(Pt2::new(s.x(col)?, s.y(port2)?), *p2)?)?;
                 let piece = Piece::Speed(i);
                 placed.push(Placed {
                     piece,
@@ -541,7 +697,7 @@ pub fn drive_column(frame: &ValveFrame, choice: &ColumnChoice<'_>) -> Result<Col
                     orient: *fo,
                 });
                 let (top, bottom) = (s.point(at, *p1)?, s.point(at, *p2)?);
-                let turn = s.y(TURN_ROW)?;
+                let turn = s.y(turn_row)?;
                 tubes.push(ColumnTube {
                     a: TubeEnd::Valve(valve.idx),
                     b: TubeEnd::Piece(piece, sym.ports[1]),
@@ -555,20 +711,22 @@ pub fn drive_column(frame: &ValveFrame, choice: &ColumnChoice<'_>) -> Result<Col
                 tubes.push(ColumnTube {
                     a: TubeEnd::Piece(piece, sym.ports[0]),
                     b: a_end,
-                    route: into(top, s.y(s.row(top.y) + TURN_ROW)?),
+                    route: into(top, s.y(back)?),
                 });
             }
-            None => tubes.push(ColumnTube {
+            _ => tubes.push(ColumnTube {
                 a: TubeEnd::Valve(valve.idx),
                 b: a_end,
-                route: into(valve.at, s.y(TURN_ROW)?),
+                route: into(valve.at, s.y(turn_row)?),
             }),
         }
     }
 
-    // Rule 7: a throttle under each exhaust port, its port 2 open.
+    // Rule 7: a throttle under each exhaust port, its port 2 open: the line drops past the port's name, turns out and
+    // drops a rise to the throttle's port 1.
     if let (Speed::ExhaustThrottles, Some(sym)) = (choice.speed, &choice.speed_symbol) {
         let (to, p1, _) = upright(sym)?;
+        let rise = s.rise(texts.number, Nm::ZERO, speed_reach(sym, to, 0));
         let exhausts = [
             (FluidPortRole::Exhaust5, w4, -THROTTLE_OUT),
             (FluidPortRole::Exhaust3, w2, THROTTLE_OUT),
@@ -580,7 +738,8 @@ pub fn drive_column(frame: &ValveFrame, choice: &ColumnChoice<'_>) -> Result<Col
             };
             let col = s.col(working.map_or(e.at.x, |w| w.at.x)) + by;
             let row = s.row(e.at.y);
-            let at = s.on_grid(sub(Pt2::new(s.x(col)?, s.y(row - THROTTLE_ROW)?), p1)?)?;
+            let drop = s.turn(e.reach, EXHAUST_TURN);
+            let at = s.on_grid(sub(Pt2::new(s.x(col)?, s.y(row - drop - rise)?), p1)?)?;
             let piece = Piece::Speed(k);
             k += 1;
             placed.push(Placed {
@@ -589,7 +748,7 @@ pub fn drive_column(frame: &ValveFrame, choice: &ColumnChoice<'_>) -> Result<Col
                 orient: to,
             });
             let top = s.point(at, p1)?;
-            let turn = s.y(row - EXHAUST_TURN)?;
+            let turn = s.y(row - drop)?;
             tubes.push(ColumnTube {
                 a: TubeEnd::Valve(e.idx),
                 b: TubeEnd::Piece(piece, sym.ports[0]),
@@ -600,12 +759,7 @@ pub fn drive_column(frame: &ValveFrame, choice: &ColumnChoice<'_>) -> Result<Col
 
     // Rule 8: a single-acting actuator's other working port is closed.
     let plug = other.filter(|_| n == 1).map(|o| o.idx);
-    Ok(Column {
-        placed,
-        tubes,
-        plug,
-        row0: s.y(0)?,
-    })
+    Ok(Column { placed, tubes, plug })
 }
 
 /// What owns an item of the fit (rule 11).
@@ -657,13 +811,17 @@ fn style_em(q: &Q, style: &str) -> i64 {
         .map_or(3_500_000, |s| s.em.0)
 }
 
+/// The length of a text of `chars` characters, `em` high (rule 11): 0.6 em a character.
+fn text_length(em: i64, chars: usize) -> i64 {
+    em.saturating_mul(6)
+        .saturating_mul(i64::try_from(chars).unwrap_or(i64::MAX))
+        / 10
+}
+
 /// The box of a text of `chars` characters at `anchor`, `em` high: it lies on the side of the anchor `into` points to
 /// (`-1`, `0` or `1` per axis: before, centred on, after), along x, or along y for an upright text (`vertical`).
 fn text_box(anchor: Pt2, into: (i64, i64), em: i64, chars: usize, vertical: bool) -> Rect {
-    let long = em
-        .saturating_mul(6)
-        .saturating_mul(i64::try_from(chars).unwrap_or(i64::MAX))
-        / 10;
+    let long = text_length(em, chars);
     let (w, h) = if vertical { (em, long) } else { (long, em) };
     let span = |at: i64, size: i64, side: i64| match side.signum() {
         1 => (at, at.saturating_add(size)),
@@ -697,8 +855,8 @@ fn reads_upward(angle: Angle2) -> bool {
 }
 
 /// The fit items of representation `rep` drawn with `symbol` (its symbol copy's item) for `device`: its graphics as a
-/// body and its shown tag and function text as text boxes (`texts`: the tag and the function text it prints, else
-/// read from the project), each on the side of its anchor its alignment and the turn put it.
+/// body and, with `texts`, its shown tag, function text and ports' names as text boxes, each on the side of its anchor
+/// its alignment and the turn put it.
 pub fn rep_fit_items(
     q: &Q,
     rep: &Representation,
@@ -751,10 +909,25 @@ pub fn rep_fit_items(
     let frame = crate::text_frame(rep, symbol);
     let tag = short_tag(q, device);
     let function = crate::printed_text(q, &crate::auto_function_text(q, device)).to_owned();
+    // The name of symbol CP `idx`: its function CP's designation.
+    let name = |idx: u16| -> String {
+        let Some(cp) = symbol.cps.as_slice().iter().find(|c| c.idx == idx) else {
+            return String::new();
+        };
+        rep.functions
+            .iter()
+            .find_map(|f| {
+                (q.get::<FunctionCps>(*f).iter())
+                    .find(|c| c.idx == cp.fn_cp)
+                    .map(|c| c.designation.clone())
+            })
+            .unwrap_or_default()
+    };
     for (i, slot) in symbol.text_slots.iter().enumerate() {
         let content = match slot.kind {
-            SlotKind::Tag => &tag,
-            SlotKind::FunctionText => &function,
+            SlotKind::Tag => tag.clone(),
+            SlotKind::FunctionText => function.clone(),
+            SlotKind::CpDesignation(idx) => name(idx),
             _ => continue,
         };
         let Ok(i) = u16::try_from(i) else { continue };
@@ -787,9 +960,41 @@ pub fn rep_fit_items(
     out
 }
 
-/// The fit items of `page` (rule 11): each representation's graphics and its shown tag and function text, each
-/// connection's segments and each free text, but those of the devices and connections `leave` names (the valve, its
-/// terminal and the column itself).
+/// The box of the number fluid line `c` prints (rule 11): its line tag in the style of a wire's number, beside the
+/// middle of its longest straight stretch (the first of equal ones), where the text placer stands it first: right of a
+/// vertical stretch, reading upward, above a horizontal one. `None` for a line that prints none.
+fn number_box(q: &Q, c: &Connection) -> Option<Rect> {
+    if !matches!(c.kind, ew_schema::ConnectionKind::Fluid(_)) {
+        return None;
+    }
+    let tag = crate::line_tag(q, c);
+    if tag.is_empty() {
+        return None;
+    }
+    let (_, w) = c
+        .route
+        .windows(2)
+        .filter(|w| w[0] != w[1] && (w[0].x == w[1].x || w[0].y == w[1].y))
+        .enumerate()
+        .min_by_key(|(i, w)| {
+            let length = (w[1].x.0 - w[0].x.0).abs() + (w[1].y.0 - w[0].y.0).abs();
+            (std::cmp::Reverse(length), *i)
+        })?;
+    let (a, b) = (w[0], w[1]);
+    let em = style_em(q, ew_schema::MARKER_STYLE);
+    let chars = tag.chars().count();
+    Some(if a.x == b.x {
+        let mid = Pt2::new(a.x, Nm(a.y.0 + (b.y.0 - a.y.0) / 2));
+        text_box(mid, (1, 0), em, chars, true)
+    } else {
+        let mid = Pt2::new(Nm(a.x.0 + (b.x.0 - a.x.0) / 2), a.y);
+        text_box(mid, (0, -1), em, chars, false)
+    })
+}
+
+/// The fit items of `page` (rule 11): each representation's graphics and its shown tag, function text and ports'
+/// names, each connection's segments and its number, and each free text, but those of the devices and connections
+/// `leave` names (the valve, its terminal and the column itself).
 pub fn page_fit_items(
     q: &Q,
     page: Id<Page>,
@@ -828,6 +1033,10 @@ pub fn page_fit_items(
         out.extend(c.route.windows(2).map(|w| FitItem {
             owner: FitOwner::Tube(cid),
             shape: FitShape::Segment(w[0], w[1]),
+        }));
+        out.extend(number_box(q, c).map(|r| FitItem {
+            owner: FitOwner::Tube(cid),
+            shape: FitShape::Text(r),
         }));
     }
     for (_, item) in q.page_items().iter() {
@@ -993,29 +1202,86 @@ pub fn column_fit(
     }
 }
 
-/// The shapes of a column's symbols and tubes before it is placed: each placed symbol's graphics (`symbols`, by its
-/// piece) and each tube's segments. The window outlines what the column would cross by them; the command reads the
-/// records it made ([`rep_fit_items`]).
-pub fn column_shapes(column: &Column, symbol_of: impl Fn(Piece) -> Option<SymbolDef>) -> Vec<FitShape> {
-    let mut out: Vec<FitShape> = column
-        .placed
-        .iter()
-        .filter_map(|p| {
-            let symbol = symbol_of(p.piece)?;
-            let (lo, hi) = turned_bounds(&symbol, p.orient)?;
-            Some(FitShape::Body(Rect::from_points(
-                p.pos.checked_add(lo)?,
-                p.pos.checked_add(hi)?,
-            )))
-        })
-        .collect();
-    out.extend(
-        column
-            .tubes
+/// A column as the project holds it, measured for its fit (rule 11): its own shapes, the page's items it keeps off and
+/// the page's drawing area. The one measure of `valve.drive`, which refuses a column that does not fit, and of the
+/// Drive card's ghost, which outlines what the column would cross.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct ColumnFit {
+    /// The page's grid.
+    pub grid: Grid,
+    /// Row 0, the valve's working ports' row, as a page y.
+    pub row0: Nm,
+    /// The page's drawing area.
+    pub area: Option<Rect>,
+    /// The column's shapes: its pieces' graphics and texts, its sensors' marks, its tubes and their numbers.
+    pub shapes: Vec<FitShape>,
+    /// The page's items but those of the valve, its terminal and the column ([`page_fit_items`]).
+    pub items: Vec<FitItem>,
+}
+
+impl ColumnFit {
+    /// The fit of the column of `valve` its tubes `tubes` draw, as the project holds them (after the normalisers, so
+    /// that the texts are those the page prints): its pieces are the devices the tubes reach but the valve, each with
+    /// its texts, and their sensors' marks, their squares without their blocks (rule 9). `None` for a valve drawn on no
+    /// fluid page.
+    pub fn of(q: &Q, valve: Id<Device>, tubes: &[Id<Connection>]) -> Option<ColumnFit> {
+        let frame = valve_frame(q, valve).ok()?;
+        let row0 = frame.grid.at(frame.grid.snap(frame.working().first()?.at.y))?;
+        let mut leave: BTreeSet<Id<Device>> = crate::parent_chain(q, valve).into_iter().collect();
+        leave.insert(valve);
+        let lines: Vec<&Connection> = tubes
             .iter()
-            .flat_map(|t| t.route.windows(2).map(|w| FitShape::Segment(w[0], w[1]))),
-    );
-    out
+            .filter_map(|t| q.connections().get(*t).map(|c| &**c))
+            .collect();
+        let pieces: BTreeSet<Id<Device>> = lines
+            .iter()
+            .flat_map(|c| [&c.a, &c.b])
+            .filter_map(|e| match e {
+                Endpoint::Cp(f, _) => q.functions().get(*f).and_then(|f| f.device),
+                _ => None,
+            })
+            .filter(|d| !leave.contains(d))
+            .collect();
+        let mut reps: Vec<(Id<Representation>, Id<Device>, bool)> = Vec::new();
+        for d in &pieces {
+            reps.extend((*q.get::<MainRep>(*d)).map(|r| (r, *d, true)));
+            for mount in crate::sensors_of(q, *d) {
+                leave.insert(mount.sensor);
+                let mark =
+                    crate::mark_function(q, mount.sensor).and_then(|f| q.idx().reps_of_function(f).next());
+                reps.extend(mark.map(|r| (r, mount.sensor, false)));
+            }
+        }
+        leave.extend(pieces);
+        let mut shapes = Vec::new();
+        for (r, device, texts) in reps {
+            let Some((symbol, rep)) = q.reps().get(r).and_then(|rec| crate::drawn(q, rec)) else {
+                continue;
+            };
+            shapes.extend(
+                rep_fit_items(q, &rep, &symbol, Some(device), texts)
+                    .into_iter()
+                    .map(|i| i.shape),
+            );
+        }
+        for c in &lines {
+            shapes.extend(c.route.windows(2).map(|w| FitShape::Segment(w[0], w[1])));
+            shapes.extend(number_box(q, c).map(FitShape::Text));
+        }
+        let left: BTreeSet<Id<Connection>> = tubes.iter().copied().collect();
+        Some(ColumnFit {
+            grid: frame.grid,
+            row0,
+            area: drawing_area(q, frame.page),
+            shapes,
+            items: page_fit_items(q, frame.page, &leave, &left),
+        })
+    }
+
+    /// Whether the column fits ([`column_fit`]).
+    pub fn misfit(&self) -> Result<(), Misfit> {
+        column_fit(self.grid, self.row0, self.area, &self.shapes, &self.items)
+    }
 }
 
 /// The outer diameter a push-in port at an end of fluid line `line` asks that the line's tube does not give (rule 10):

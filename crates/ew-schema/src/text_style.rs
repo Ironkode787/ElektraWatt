@@ -208,6 +208,10 @@ pub fn slot_default_style(terminal: bool, kind: &crate::SlotKind) -> &'static st
     }
 }
 
+/// The text style of a wire's number and a wire marker's text, one place for the page scene and the column of Drive a
+/// cylinder, which makes room for its tubes' numbers.
+pub const MARKER_STYLE: &str = "marker";
+
 /// The group of style `key`: its built-in row's; a style a project adds is the page's own.
 pub fn text_style_group(key: &str) -> TextStyleGroup {
     BUILTIN_TEXT_STYLES

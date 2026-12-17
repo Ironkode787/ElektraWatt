@@ -8,13 +8,12 @@ use std::collections::BTreeSet;
 
 use ew_derive::Q;
 use ew_derive::drive_column::{
-    AreaSide, Column, ColumnChoice, ColumnMisfit, ColumnSymbol, Extends, FitOwner, FrameMisfit, Misfit,
-    Piece, Speed, TubeEnd, ValveFrame,
+    AreaSide, ColumnChoice, ColumnFit, ColumnMisfit, ColumnSymbol, ColumnTexts, Extends, FitOwner,
+    FrameMisfit, Misfit, Piece, Speed, TubeEnd,
 };
 use ew_ids::{Id, v5};
 use ew_l10n::{Text, TextArg};
 use ew_mltext::MlText;
-use ew_model::EndpointKey;
 use ew_schema::{
     Connection, ConnectionKind, Device, DeviceLink, DeviceLinkKind, DeviceState, Dir4, Extra, FluidPortRole,
     FnDef, Function, Kind, LibCopy, Page, Part, PartRef, Representation, SensorPosition, SymbolDef, TubeSpec,
@@ -68,7 +67,8 @@ pub enum SpeedParam {
 /// (as `connection.draw` draws a fluid line, with a tube part where a push-in port asks one, rule 10); the sensors at
 /// `sensors` made from `sensor_part` (as `sensor.add`); the actuator's function text and duty (`function`, `cycles`,
 /// `load`, as `fields.set` writes them). `copies` are the library documents to embed first. The column must fit where it
-/// stands (rule 11): inside the drawing area, crossing nothing of the page.
+/// stands (rule 11): inside the drawing area, crossing nothing of the page, measured by `ColumnFit` after the
+/// normalisers, its texts as the page prints them.
 ///
 /// Refused, whole and in words (rule 19): a valve that drives already or has a tube at a working port; a valve drawn on
 /// no fluid page, without a working port or turned so that its working ports do not point up; an actuator part missing,
@@ -130,6 +130,12 @@ pub struct DriveValve {
     /// The library documents to embed first (`lib/` JSON form).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub copies: Vec<Value>,
+    /// A sketch, never a parameter: the column is made where it does not fit, so that the Drive card's ghost draws it
+    /// from the records the command makes and outlines what `ColumnFit` finds it crossing (rule 15). Only a preview
+    /// takes it; the command a person applies is read from its parameters, without it.
+    #[serde(skip)]
+    #[schemars(skip)]
+    pub sketch: bool,
 }
 
 /// A part chosen for a piece of the column: its copy, the template entry its main function comes from, its FnDef and
@@ -178,22 +184,6 @@ fn dir_words(d: &Dir4) -> Text {
     }
 }
 
-/// The printed designation of CP `idx` of function `f` (`4`).
-fn port_designation(q: &Q, f: Id<Function>, idx: u16) -> String {
-    q.get::<ew_derive::FunctionCps>(f)
-        .iter()
-        .find(|c| c.idx == idx)
-        .map_or_else(|| idx.to_string(), |c| c.designation.clone())
-}
-
-/// Whether a fluid line ends at CP `idx` of `f`.
-fn lined(tx: &TxBuilder<'_>, f: Id<Function>, idx: u16) -> bool {
-    tx.connections_at(EndpointKey::Cp(f, idx))
-        .into_iter()
-        .filter_map(|c| tx.get::<Connection>(c))
-        .any(|c| matches!(c.kind, ConnectionKind::Fluid(_)))
-}
-
 /// The transaction's state as the derivation reads it.
 fn planned(tx: &mut TxBuilder<'_>) -> Result<ew_model::Model, CmdError> {
     Ok(tx.planning_model()?.clone())
@@ -231,14 +221,24 @@ impl DriveValve {
                         words::device(tx, module)
                     ));
                 };
-                let holds = OccupancyParam::Valve {
-                    state: ValveStateParam::Used,
-                    part: Some(part),
-                };
-                crate::commands::valve_terminal::refuse_row(tx, module, p, &holds)?;
-                let child = crate::commands::fluid::set_position(tx, module, p, &holds, false)?;
-                crate::commands::assembly::seat_reps(tx, module)?;
-                child.ok_or_else(|| CmdError::internal("a filled position holds no valve"))
+                // As the terminal's own Fill puts a valve on a position: named by N-FL-2, seated in its cell.
+                let out = crate::commands::SetValveOccupancy {
+                    module,
+                    position: p,
+                    occupancy: OccupancyParam::Valve {
+                        state: ValveStateParam::Used,
+                        part: Some(part),
+                    },
+                    copies: Vec::new(),
+                }
+                .run(tx)?;
+                for n in out.notices {
+                    tx.notice(n);
+                }
+                out.primary
+                    .map(|k| k.1.cast::<Device>())
+                    .filter(|d| *d != module)
+                    .ok_or_else(|| CmdError::internal("a filled position holds no valve"))
             }
         }
     }
@@ -343,37 +343,58 @@ pub fn drive_blocker(q: &Q, valve: Id<Device>) -> Option<Text> {
     None
 }
 
-/// The valve's own refusals (rule 19) on the frame `frame` of `valve`, whose main function is `f`: those of
-/// [`drive_blocker`], then exhaust throttles on a terminal or at a taken exhaust port.
-fn refuse_valve(
-    tx: &TxBuilder<'_>,
-    q: &Q,
-    cmd: &DriveValve,
-    valve: Id<Device>,
-    f: Id<Function>,
-    frame: &ValveFrame,
-) -> Result<(), CmdError> {
+/// Why exhaust throttles cannot stand on valve `valve` (rule 7), on `q`, whatever else is chosen: a valve on a valve
+/// terminal exhausts through its galleries, as one put on the empty position `empty` (its terminal and position) will;
+/// a tube leaves one of its exhaust ports (3 first). `None` where they can. The command refuses by it, and the Drive
+/// card greys Exhaust throttles by it (rule 15).
+pub fn throttles_blocker(q: &Q, valve: Option<Id<Device>>, empty: Option<(Id<Device>, u32)>) -> Option<Text> {
+    let tag = |d: Id<Device>| ew_derive::short_tag(q, d);
+    let terminal = match (valve, empty) {
+        (_, Some((terminal, p))) => Some((
+            text!("refusal-words-drive-position", p.to_string()).into(),
+            terminal,
+        )),
+        (Some(v), None) => (q.devices().get(v)?.parent.is_some())
+            .then(|| ew_derive::parent_chain(q, v).last().copied())
+            .flatten()
+            .map(|t| (TextArg::from(tag(v)), t)),
+        (None, None) => None,
+    };
+    if let Some((named, terminal)) = terminal {
+        return Some(text!("refusal-drive-throttles-terminal", named, tag(terminal)));
+    }
+    let valve = valve?;
+    let main = (*q.get::<ew_derive::MainFunction>(valve))?;
+    let cps = q.get::<ew_derive::FunctionCps>(main);
+    for role in [FluidPortRole::Exhaust3, FluidPortRole::Exhaust5] {
+        let tubed = (cps.iter())
+            .filter(|c| c.port_role.as_ref() == Some(&role))
+            .find(|c| {
+                (q.idx().connections_at_cp(main, c.idx))
+                    .filter_map(|id| q.connections().get(id))
+                    .any(|c| matches!(c.kind, ConnectionKind::Fluid(_)))
+            });
+        if let Some(c) = tubed {
+            return Some(text!(
+                "refusal-drive-exhaust-tube",
+                c.designation.clone(),
+                tag(valve)
+            ));
+        }
+    }
+    None
+}
+
+/// The valve's own refusals (rule 19): those of [`drive_blocker`], then with exhaust throttles those of
+/// [`throttles_blocker`].
+fn refuse_valve(tx: &TxBuilder<'_>, q: &Q, cmd: &DriveValve, valve: Id<Device>) -> Result<(), CmdError> {
     if let Some(text) = drive_blocker(q, valve) {
         return tx.reject(text);
     }
-    if cmd.speed == SpeedParam::ExhaustThrottles {
-        if let Some(parent) = tx.get::<Device>(valve).and_then(|d| d.parent) {
-            let terminal = tx.get::<Device>(parent).and_then(|m| m.parent).unwrap_or(parent);
-            return tx.reject(text!(
-                "refusal-drive-throttles-terminal",
-                words::device(tx, valve),
-                words::device(tx, terminal)
-            ));
-        }
-        for role in [FluidPortRole::Exhaust3, FluidPortRole::Exhaust5] {
-            if let Some(p) = frame.port(&role).filter(|p| lined(tx, f, p.idx)) {
-                return tx.reject(text!(
-                    "refusal-drive-exhaust-tube",
-                    port_designation(q, f, p.idx),
-                    words::device(tx, valve)
-                ));
-            }
-        }
+    if cmd.speed == SpeedParam::ExhaustThrottles
+        && let Some(text) = throttles_blocker(q, Some(valve), None)
+    {
+        return tx.reject(text);
     }
     Ok(())
 }
@@ -498,7 +519,7 @@ impl Command for DriveValve {
         }
         let f = (*q.get::<ew_derive::MainFunction>(valve))
             .ok_or_else(|| CmdError::internal("a drawn valve without a main function"))?;
-        refuse_valve(tx, &q, self, valve, f, &frame)?;
+        refuse_valve(tx, &q, self, valve)?;
         let page = frame.page;
         let actuator = self.actuator(tx, page)?;
         let speed = self.speed_part(tx, page)?;
@@ -536,7 +557,8 @@ impl Command for DriveValve {
                 ports: &s.ports,
             }),
         };
-        let column = match ew_derive::drive_column::drive_column(&frame, &choice) {
+        let texts = ColumnTexts::of(&q, page);
+        let column = match ew_derive::drive_column::drive_column(&frame, &choice, &texts) {
             Ok(c) => c,
             Err(m) => return misfit_words(tx, valve, actuator.part, &m).map(|()| Outcome::default()),
         };
@@ -760,84 +782,18 @@ impl Command for DriveValve {
             }
         }
 
-        // Rule 11: the column fits where it stands, its texts as the page will print them.
+        // Rule 11: the column fits where it stands, its texts as the page will print them (a sketch for the card's
+        // ghost is made where it does not).
+        crate::normalise::Normaliser::run(&crate::normalise::TubeTags, tx)?;
         crate::normalise::Normaliser::run(&crate::normalise::OnlineNumbering, tx)?;
         crate::normalise::Normaliser::run(&crate::normalise::SensorMarks, tx)?;
-        self.refuse_misfit(tx, valve, &column, &made, &tubes)?;
-        Ok(Outcome::primary((Kind::Device, act.cast())))
-    }
-}
-
-impl DriveValve {
-    /// Refuses a column that does not fit (rule 11): its pieces, its sensors' marks and its tubes as the transaction made
-    /// them, against the page without the valve, its terminal and the column.
-    fn refuse_misfit(
-        &self,
-        tx: &mut TxBuilder<'_>,
-        valve: Id<Device>,
-        column: &Column,
-        made: &[(Piece, Id<Function>, Id<Representation>)],
-        tubes: &[Id<Connection>],
-    ) -> Result<(), CmdError> {
         let model = planned(tx)?;
         let q = Q::new(&model);
-        let mut leave: BTreeSet<Id<Device>> = ew_derive::parent_chain(&q, valve).into_iter().collect();
-        leave.insert(valve);
-        let mut reps: Vec<(Id<Representation>, bool)> = made.iter().map(|m| (m.2, true)).collect();
-        for (_, f, _) in made {
-            leave.extend(q.functions().get(*f).and_then(|f| f.device));
+        if !self.sketch
+            && let Some(Err(m)) = ColumnFit::of(&q, valve, &tubes).map(|fit| fit.misfit())
+        {
+            return fit_words(tx, &q, valve, m).map(|()| Outcome::default());
         }
-        // The sensors' marks: their squares, without their blocks (rule 9).
-        let act = made
-            .iter()
-            .find(|m| m.0 == Piece::Actuator)
-            .and_then(|m| q.functions().get(m.1).and_then(|f| f.device));
-        if let Some(act) = act {
-            for mount in ew_derive::sensors_of(&q, act) {
-                leave.insert(mount.sensor);
-                if let Some(r) = ew_derive::mark_function(&q, mount.sensor)
-                    .and_then(|f| q.idx().reps_of_function(f).next())
-                {
-                    reps.push((r, false));
-                }
-            }
-        }
-        let Some(page) = made.first().and_then(|m| q.reps().get(m.2)).map(|r| r.page) else {
-            return Ok(());
-        };
-        let mut shapes = Vec::new();
-        for (r, texts) in reps {
-            let Some(rec) = q.reps().get(r) else { continue };
-            let Some((symbol, rep)) = ew_derive::drawn(&q, rec) else {
-                continue;
-            };
-            let device = rec
-                .functions
-                .first()
-                .and_then(|f| q.functions().get(*f))
-                .and_then(|f| f.device);
-            shapes.extend(
-                ew_derive::drive_column::rep_fit_items(&q, &rep, &symbol, device, texts)
-                    .into_iter()
-                    .map(|i| i.shape),
-            );
-        }
-        for t in tubes {
-            if let Some(c) = q.connections().get(*t) {
-                shapes.extend(
-                    c.route
-                        .windows(2)
-                        .map(|w| ew_derive::drive_column::FitShape::Segment(w[0], w[1])),
-                );
-            }
-        }
-        let left: BTreeSet<Id<Connection>> = tubes.iter().copied().collect();
-        let items = ew_derive::drive_column::page_fit_items(&q, page, &leave, &left);
-        let grid = q.pages().get(page).map_or(ew_units::Grid::MM4, |p| p.grid);
-        let area = ew_derive::drive_column::drawing_area(&q, page);
-        match ew_derive::drive_column::column_fit(grid, column.row0, area, &shapes, &items) {
-            Ok(()) => Ok(()),
-            Err(m) => fit_words(tx, &q, valve, m),
-        }
+        Ok(Outcome::primary((Kind::Device, act.cast())))
     }
 }

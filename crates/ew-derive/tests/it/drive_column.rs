@@ -5,14 +5,21 @@
 //! above a valve, read from the symbols' own ports (symbols a person drew, never a starter part's name).
 
 use ew_derive::drive_column::{
-    AreaSide, ColumnChoice, ColumnMisfit, ColumnSymbol, Extends, FitItem, FitOwner, FitShape, Misfit, Piece,
-    Speed, TubeEnd, ValveFrame, column_fit, column_shapes, drive_column,
+    AreaSide, Column, ColumnChoice, ColumnMisfit, ColumnSymbol, ColumnTexts, Extends, FitItem, FitOwner, FitShape,
+    Misfit, Piece, Speed, TubeEnd, ValveFrame, column_fit,
 };
 use ew_ids::Id;
 use ew_schema::{Dir4, FluidPortRole, SymbolDef};
 use ew_units::{Grid, Nm, Orient2, Pt2, Rect};
 
 const MM: i64 = 1_000_000;
+/// The em of a port's name and of a tube's number in a new project.
+const EM: i64 = 1_852_083;
+
+/// The column of `c` on `f` with no texts to make room for.
+fn drive_column(f: &ValveFrame, c: &ColumnChoice<'_>) -> Result<Column, ColumnMisfit> {
+    ew_derive::drive_column::drive_column(f, c, &ColumnTexts::default())
+}
 
 /// A symbol on `grid` with a rectangle `body` (mm) and CPs `(fn_cp, x mm, y mm, dir)`.
 fn symbol(grid: Grid, body: [i64; 4], cps: &[(u16, i64, i64, &str)]) -> SymbolDef {
@@ -79,15 +86,30 @@ fn flow_control(grid: Grid) -> SymbolDef {
     symbol(grid, [2, 2, 14, 14], &[(0, 0, 8, "left"), (1, 16, 8, "right")])
 }
 
+/// [`flow_control`] with its ports' names where the starter's symbol stands them: a millimetre past each port and
+/// three above its line.
+fn named_flow_control(grid: Grid) -> SymbolDef {
+    let mut fc = flow_control(grid);
+    let name = |cp: usize, past: i64, align: &str| -> ew_schema::TextSlot {
+        let at = fc.cps.as_slice()[cp].pos;
+        serde_json::from_value(serde_json::json!({ "kind": { "cp_designation": cp },
+            "pos": [at.x.0 + past, at.y.0 - 3 * MM], "align": align, "visible": true }))
+        .unwrap()
+    };
+    let names = [name(0, -MM, "middle_right"), name(1, MM, "middle_left")];
+    fc.text_slots.extend(names);
+    fc
+}
+
 /// The frame of [`valve`] at `pos` on `grid`.
 fn frame(grid: Grid, symbol: &SymbolDef, pos: Pt2, orient: Orient2) -> ValveFrame {
     ValveFrame::of_symbol(
         Id::from_uuid(ew_ids::Uuid::from_u128(1)),
         grid,
         symbol,
-        pos,
-        orient,
+        (pos, orient),
         &ROLES,
+        Nm(EM),
     )
 }
 
@@ -319,9 +341,9 @@ fn a_single_acting_actuator_closes_the_other_working_port() {
         Id::from_uuid(ew_ids::Uuid::from_u128(1)),
         grid,
         &v32,
-        AT,
-        Orient2::R0,
+        (AT, Orient2::R0),
         &roles,
+        Nm(EM),
     );
     let cyl = cylinder(grid);
     assert_eq!(
@@ -367,6 +389,52 @@ fn exhaust_throttles_stand_under_ports_5_and_3() {
     assert_eq!(column.tubes.len(), 4, "two working lines and two exhaust lines");
 }
 
+/// Rule 4 on both grids: the rows make room for each tube's number on a straight stretch, a step clear of either end,
+/// and a line turns across only past the name of the port it leaves. The texts as a new project prints them: a tube's
+/// number of six characters ("201.15"), ports' names an em high a millimetre past their ports.
+#[test]
+fn rows_make_room_for_the_tube_numbers_and_the_port_names() {
+    let texts = ColumnTexts {
+        number: Nm(EM * 6 * 6 / 10),
+        name: Nm(EM),
+    };
+    for grid in [Grid::MM4, Grid::QET_10PX] {
+        let step = grid.at(1).unwrap().0;
+        let (v, c, fc) = (valve(grid), cylinder(grid), named_flow_control(grid));
+        let at = Pt2::new(
+            grid.at(grid.snap(AT.x)).unwrap(),
+            grid.at(grid.snap(AT.y)).unwrap(),
+        );
+        let f = frame(grid, &v, at, Orient2::R0);
+        let column = |speed: Speed| {
+            ew_derive::drive_column::drive_column(&f, &choice(&c, Extends::With14, speed, Some(&fc)), &texts)
+                .unwrap()
+        };
+        for speed in [Speed::None, Speed::FlowControls, Speed::ExhaustThrottles] {
+            for t in column(speed).tubes {
+                let longest = (t.route.windows(2))
+                    .map(|w| (w[1].x.0 - w[0].x.0).abs() + (w[1].y.0 - w[0].y.0).abs())
+                    .max()
+                    .unwrap();
+                assert!(
+                    longest >= texts.number.0 + 2 * step,
+                    "{grid:?} {speed:?}: no stretch holds the number of {:?}",
+                    t.route
+                );
+            }
+        }
+        // The line from a flow control's port 1 turns across past the port's name, which reaches a millimetre and an
+        // em above it.
+        let up = column(Speed::FlowControls).tubes[1].route.clone();
+        assert_eq!(up[0].x, up[1].x, "{grid:?}: it leaves port 1 upward");
+        assert!(
+            up[0].y.0 - up[1].y.0 >= MM + EM,
+            "{grid:?}: it turns {} nm above port 1",
+            up[0].y.0 - up[1].y.0
+        );
+    }
+}
+
 /// Rule 11: a column near the top edge is refused with the steps it needs and the steps the area leaves; one past the
 /// right edge with how far; one over another device's text with that device.
 #[test]
@@ -375,14 +443,24 @@ fn the_fit_tells_room_side_and_what_it_crosses() {
     let (v, c) = (valve(grid), cylinder(grid));
     let f = frame(grid, &v, AT, Orient2::R0);
     let column = drive_column(&f, &choice(&c, Extends::With14, Speed::None, None)).unwrap();
-    let shapes = column_shapes(&column, |_| Some(c.clone()));
+    // Its shapes: the cylinder's body and its tubes' segments.
+    let p = column.placed[0];
+    let (lo, hi) = c.graphic_bounds().unwrap();
+    let corner = |q: Pt2| p.pos.checked_add(p.orient.apply(q)).unwrap();
+    let mut shapes = vec![FitShape::Body(Rect::from_points(corner(lo), corner(hi)))];
+    shapes.extend(
+        column
+            .tubes
+            .iter()
+            .flat_map(|t| t.route.windows(2).map(|w| FitShape::Segment(w[0], w[1]))),
+    );
     let area = |x0: i64, y0: i64, x1: i64, y1: i64| {
         Some(Rect::from_points(
             Pt2::new(Nm(x0 * MM), Nm(y0 * MM)),
             Pt2::new(Nm(x1 * MM), Nm(y1 * MM)),
         ))
     };
-    let row0 = column.row0;
+    let row0 = f.port(&FluidPortRole::Working4).unwrap().at.y;
     // The column reaches six steps above row 0 (row 4 and the cylinder's two-step barrel).
     assert_eq!(
         column_fit(grid, row0, area(0, 188, 400, 400), &shapes, &[]),

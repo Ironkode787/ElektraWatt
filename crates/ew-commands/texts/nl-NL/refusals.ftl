@@ -1310,6 +1310,7 @@ refusal-drive-crosses = de kolom van { $p0 } zou { $p1 } kruisen: verplaats die 
 refusal-words-drive-tube = slang { $p0 }
 refusal-words-drive-tube-untagged = een slang
 refusal-words-drive-text = een tekst
+refusal-words-drive-position = het ventiel van positie { $p0 }
 refusal-words-dir-left = naar links
 refusal-words-dir-right = naar rechts
 refusal-words-dir-down = omlaag

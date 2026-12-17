@@ -16,6 +16,15 @@ use ew_viewmodel::shell::{CardOrigin, Mode, ShellModel};
 use ew_viewmodel::strings;
 use serde_json::json;
 
+/// What these tests need of the sample, in one place (a changed sample moves here): fluid page 201 with the valve
+/// terminal -201K1, whose -Q1 drives -201M1 and whose -Q3 and -Q4 are spare.
+const PAGE: &str = "201";
+const TERMINAL: &str = "-201K1";
+const DRIVING: &str = "-201K1-Q1";
+const DRIVEN: &str = "-201M1";
+const SPARE: &str = "-201K1-Q3";
+const SPARE_2: &str = "-201K1-Q4";
+
 /// The ID of the device tagged `tag`, selected as a navigator selects it.
 fn select(s: &mut ShellModel, tag: &str) -> String {
     done(s, "select.set", json!({ "refs": [format!("tag:{tag}")] }));
@@ -46,16 +55,16 @@ fn next(c: &DriveCard) -> Option<u32> {
 
 /// Rules 14 to 16: Drive a cylinder… on the spare -201K1-Q3 opens the card on its position with the first actuator
 /// chosen and its column drawn as a ghost on the page; Next position places the column, says so, and opens the card on
-/// -Q4 with the choices kept and the Function counted on; with every position driving it is greyed in words, and Apply
-/// places the last column and closes the card.
+/// -Q4 with the choices kept and the Function counted on; with every position driving it is greyed in words, and a
+/// column that does not fit is refused in the card's words.
 #[test]
 fn next_position_places_the_column_and_counts_the_function_on() {
     let tmp = Tmp::new("drive-next");
-    let mut s = tmp.sample_in(Mode::Headless, true, "201");
-    let q3 = select(&mut s, "-201K1-Q3");
+    let mut s = tmp.sample_in(Mode::Headless, true, PAGE);
+    let q3 = select(&mut s, SPARE);
     done(&mut s, "fluid.drive", json!({ "valve": q3 }));
     let c = card(&s);
-    assert_eq!((position(&c), c.lead()), (Some(3), "of -201K1".to_owned()));
+    assert_eq!((position(&c), c.lead()), (Some(3), format!("of {TERMINAL}")));
     assert!(c.cmd.actuator.is_some(), "the first actuator is chosen");
     let marks = s.drive_marks(0);
     assert!(!marks.lines.is_empty() && marks.chip.is_some(), "{marks:?}");
@@ -72,7 +81,7 @@ fn next_position_places_the_column_and_counts_the_function_on() {
         "the first flow control is chosen"
     );
     done(&mut s, "fluid.drive_next", json!({}));
-    assert!(toast(&s).contains("driven by -201K1-Q3"), "{}", toast(&s));
+    assert!(toast(&s).contains(&format!("driven by {SPARE}")), "{}", toast(&s));
     let c = card(&s);
     assert_eq!(position(&c), Some(4));
     assert_eq!(c.cmd.function.as_deref(), Some("Clamp 10"));
@@ -80,22 +89,28 @@ fn next_position_places_the_column_and_counts_the_function_on() {
     let why = c.next.clone().expect_err("every other position drives");
     assert_eq!(
         strings::render(&why),
-        "Every position of -201K1 drives an actuator or holds a blanking plate."
+        format!("Every position of {TERMINAL} drives an actuator or holds a blanking plate.")
     );
     assert_eq!(refused(&mut s, "fluid.drive_next", json!({})), "drive-next-none");
 
-    // The sample's cells are narrower than 11 steps: flow controls at -Q4 would cross those of -Q3 (rule 11). Apply
-    // fails with the card's words; without them the column fits.
+    // The sample's cells are narrower than 11 steps: flow controls at the next position would cross those of the spare
+    // (rule 11); without them the fit, which measures a text at its slot, finds the cylinder's tag on the tag of the
+    // spare's flow control, whose rows make room for the tubes' numbers. Apply fails with the card's words, which say
+    // what to do, and the card stays.
     let words = failed(&mut s, "preview.apply", json!({}));
     assert!(
-        words.starts_with("the column of -201K1-Q4 would cross"),
+        words.starts_with(&format!("the column of {SPARE_2} would cross")),
         "{words}"
     );
     done(&mut s, "fluid.drive_set", json!({ "speed": "none" }));
     assert_eq!(card(&s).cmd.speed_part, None);
-    done(&mut s, "preview.apply", json!({}));
-    assert!(toast(&s).contains("driven by -201K1-Q4"), "{}", toast(&s));
-    assert!(s.property_grid().card().is_none(), "the card closes");
+    let words = failed(&mut s, "preview.apply", json!({}));
+    assert!(
+        words.starts_with(&format!("the column of {SPARE_2} would cross -"))
+            && words.ends_with(": move them, or choose another position"),
+        "{words}"
+    );
+    assert!(s.property_grid().card().is_some(), "the card stays");
 }
 
 /// Rule 14: on the terminal's box each valve's cell offers Drive a cylinder…, greyed in words where the valve drives
@@ -103,8 +118,8 @@ fn next_position_places_the_column_and_counts_the_function_on() {
 #[test]
 fn drive_is_greyed_in_words_where_a_valve_drives_already() {
     let tmp = Tmp::new("drive-menus");
-    let mut s = tmp.sample_in(Mode::Headless, true, "201");
-    let why = "-201K1-Q1 drives -201M1 already: choose a position that drives nothing";
+    let mut s = tmp.sample_in(Mode::Headless, true, PAGE);
+    let why = format!("{DRIVING} drives {DRIVEN} already: choose a position that drives nothing");
     // The symbol of `device` on the page selected alone: the terminal's box drawn as its positions, a valve's symbol.
     let symbol = |s: &mut ShellModel, device: &str| {
         let rep = tables(s)
@@ -118,7 +133,7 @@ fn drive_is_greyed_in_words_where_a_valve_drives_already() {
             .expect("its symbol");
         done(s, "select.set", json!({ "ids": [rep] }));
     };
-    let terminal = select(&mut s, "-201K1");
+    let terminal = select(&mut s, TERMINAL);
     symbol(&mut s, &terminal);
     let drives = |menu: Vec<ew_viewmodel::actions::ActionItem>| -> Vec<(u64, bool)> {
         menu.into_iter()
@@ -146,13 +161,13 @@ fn drive_is_greyed_in_words_where_a_valve_drives_already() {
         })
         .collect();
     assert_eq!(drive, [(1, false), (2, false), (3, true), (4, true)]);
-    let q1 = select(&mut s, "-201K1-Q1");
+    let q1 = select(&mut s, DRIVING);
     symbol(&mut s, &q1);
     let item = canvas_menu(&s, MenuSpot::Object, None)
         .into_iter()
         .find(|i| i.id == "fluid.drive")
         .expect("the valve's own entry");
-    assert_eq!((item.enabled, item.reason.as_deref()), (false, Some(why)));
+    assert_eq!((item.enabled, item.reason.as_deref()), (false, Some(why.as_str())));
     assert_eq!(
         refused(&mut s, "fluid.drive", json!({ "valve": q1 })),
         "refusal-drive-drives"
@@ -164,13 +179,13 @@ fn drive_is_greyed_in_words_where_a_valve_drives_already() {
 #[test]
 fn next_position_wraps_past_driving_positions_and_blanking_plates() {
     let tmp = Tmp::new("drive-wrap");
-    let mut s = tmp.sample_in(Mode::Headless, true, "201");
-    let q4 = select(&mut s, "-201K1-Q4");
+    let mut s = tmp.sample_in(Mode::Headless, true, PAGE);
+    let q4 = select(&mut s, SPARE_2);
     done(&mut s, "fluid.drive", json!({ "valve": q4 }));
     assert_eq!(next(&card(&s)), Some(3));
     done(&mut s, "preview.cancel", json!({}));
 
-    let terminal = select(&mut s, "-201K1");
+    let terminal = select(&mut s, TERMINAL);
     done(&mut s, "plc.rack_editor", json!({ "station": terminal }));
     let at = |n: u32, to: bool| json!({ "module": terminal, "position": n, "to": to });
     done(&mut s, "plc.rack_select", at(3, false));
@@ -198,7 +213,7 @@ fn next_position_wraps_past_driving_positions_and_blanking_plates() {
 #[test]
 fn a_stand_alone_valve_that_cannot_take_a_column_is_refused_in_words() {
     let tmp = Tmp::new("drive-stand-alone");
-    let mut s = tmp.sample_in(Mode::Headless, true, "201");
+    let mut s = tmp.sample_in(Mode::Headless, true, PAGE);
     // Places the starter part `part` at (`x`, `y`) mm on the page and drives it as the command search does.
     let drive = |s: &mut ShellModel, part: &str, y: f64| {
         done(s, "tool.place_part", json!({}));
@@ -241,17 +256,17 @@ fn a_stand_alone_valve_that_cannot_take_a_column_is_refused_in_words() {
 #[test]
 fn two_selected_valves_are_driven_one_after_another() {
     let tmp = Tmp::new("drive-several");
-    let mut s = tmp.sample_in(Mode::Headless, true, "201");
+    let mut s = tmp.sample_in(Mode::Headless, true, PAGE);
     done(
         &mut s,
         "select.set",
-        json!({ "refs": ["tag:-201K1-Q4", "tag:-201K1-Q3"] }),
+        json!({ "refs": [format!("tag:{SPARE_2}"), format!("tag:{SPARE}")] }),
     );
     done(&mut s, "fluid.drive", json!({}));
     let c = card(&s);
     assert_eq!(
         (position(&c), c.lead()),
-        (Some(3), "of -201K1 \u{b7} 1 of 2".to_owned())
+        (Some(3), format!("of {TERMINAL} \u{b7} 1 of 2"))
     );
     let listed: Vec<u32> = c.positions.iter().map(|p| p.position).collect();
     assert_eq!(listed, [3, 4]);
@@ -260,13 +275,13 @@ fn two_selected_valves_are_driven_one_after_another() {
     let c = card(&s);
     assert_eq!(
         (position(&c), c.lead()),
-        (Some(4), "of -201K1 \u{b7} 2 of 2".to_owned())
+        (Some(4), format!("of {TERMINAL} \u{b7} 2 of 2"))
     );
     assert_eq!(c.cmd.function.as_deref(), Some("Lift 2"));
     done(&mut s, "preview.apply", json!({}));
     assert!(s.property_grid().card().is_none(), "the card closes");
-    let q3 = select(&mut s, "-201K1-Q3");
-    let q4 = select(&mut s, "-201K1-Q4");
+    let q3 = select(&mut s, SPARE);
+    let q4 = select(&mut s, SPARE_2);
     assert_eq!(
         refused(&mut s, "fluid.drive", json!({ "valve": q4 })),
         "refusal-drive-drives"
