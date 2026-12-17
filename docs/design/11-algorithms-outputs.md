@@ -161,6 +161,8 @@ cut_length(tube) = length + 2 × fluid.cut_allowance   # none when Missing; roun
 
 So +CAB and +CAB (500 mm) is the length within the cabinet, +CAB and +FLD (3000 mm) from the cabinet to the machine,
 and the row +CAB and +CAB also serves a tube from +CAB to a door at +CAB+DOOR (one step) unless a row names the door.
+A line a cross-page move makes on the new page (doc 06 §3.4's pair) takes `Manual(0)` where the line it continues was
+typed, and the fitting of the end that moved, so a typed tube keeps its length and its fittings once.
 
 **The fittings that fit** an open end (§2.4 rule 8) are the fitting parts of the project, of My parts and of the
 installed libraries whose `fluid.fitting.port_thread` is the port's `thread` and whose `tube_od` is the tube's
@@ -279,6 +281,7 @@ reports state that checks do not replace engineering verification (NFR-COMP-04).
 | EW-FL-018 | Actuator whose load is above the project's warning share of its advancing force ([§5.7](11-air-force.md#57-air-consumption-and-force) rule 5) | FR-FLU-045, FR-FLU-046 | o r | warning | 0.5.0 |
 | EW-FL-019 | Air-preparation unit that passes more air than its nominal flow, leakage allowance included (§5.7 rule 10) | FR-FLU-044, FR-FLU-046 | o r | warning | 0.5.0 |
 | EW-FL-020 | Driving valve whose nominal flow is below the flow its actuator's speed needs (§5.7 rule 12) | FR-FLU-045, FR-FLU-046 | o | info | 0.5.0 |
+| EW-FL-021 | Valve terminal drawn as its positions with a box that leaves its page's drawing area, or drawn in parts that do not begin at 1 and rise ([11](11-valve-terminals.md) §3.2, *A terminal over several pages*, rule 13) | FR-FLU-047 | o r | warning, error at a release | 0.5.0 |
 
 The core rule FR-CHK-022 ([02a](02a-requirements-core.md)) covers hand-drawn or imported overviews that disagree
 with the children (MF-14). Generated overviews cannot disagree. EW-PLC-012, the address-map rule, is in
@@ -354,6 +357,25 @@ print them, after "≈" where marked; Show opens the device's Duty group (a unit
   bewegen bij 6 bar; zijn ventiel -202K1-Q1 geeft 400 l/min: een ventiel met een groter debiet, of een lagere
   snelheid"). No speed is predicted: the two figures stand side by side.
 
+**EW-FL-021** "Valve terminal not drawn whole" ("Ventieleiland niet heel getekend", `120021`, completeness, scope
+device) runs on every terminal drawn as its positions, on in every shipped scheme, a warning while drawing and an
+error at a release (`Finding::at_release`), one finding per terminal, its target the first box at fault, so that Show
+opens its page. Two forms:
+- a box that leaves its page's drawing area where it stands: "Positions 17–25 of -201K1 leave the drawing area of
+  203: 8 fit there" ("Posities 17–25 van -201K1 vallen buiten het tekenvlak van 203: er passen er 8"); a terminal in
+  one box names all its positions;
+- parts that do not begin at 1 and rise, or a box without a first position beside them: "-201K1 is drawn in parts
+  that do not each begin after the one before (202, 205)" ("-201K1 is getekend in delen die niet elk na het vorige
+  beginnen (202, 205)"), the pages of the boxes at fault.
+
+Its quick fix (a QuickFix card) is **Continue the drawing** ("De tekening voortzetten"), one
+`valve_terminal.draw_parts` with its preview: the parts by their beginnings, a part holding no cell and a box without
+a first position left out, and the parts flowing on from the first that does not fit, onto new pages numbered as a
+card's further pages are. Where the section has no free number left it offers none, and the message ends "; the
+section has no free page number after 203" ("; de sectie heeft na 203 geen vrij paginanummer"). Hint: "A terminal's
+parts each stand on a fluid page of their own; Start a part here on a position in its view sets where a part
+begins."
+
 ---
 
 ## 7. UI and UX touchpoints
@@ -364,6 +386,7 @@ print them, after "≈" where marked; Show opens the device's Duty group (a unit
 | Placing a valve part | Placing 571334 on a module position creates the valve child, its functions and the binding per map. The ghost shows the child tag, the address and the position | FR-FLU-004 |
 | Placing a valve terminal | A part made in a range: the tool options card's Positions field, the box on the pointer growing with it ([11](11-valve-terminals.md) §3.2 rule 2) | FR-FLU-038 |
 | A terminal's station view | Positions… opens it; the header's Positions and Order code 1 and 2; the positions table with Drives and State, range commands, Fill down and paste of part numbers ([10](10-plc-behaviour.md) §3.7, [10](10-window.md)) | FR-FLU-038, FR-FLU-039 |
+| A terminal over several pages | Placing one wider than the page: the plan on the prompt line, the first part on the pointer, the others on new pages with the click; in its view the line Drawn in 4 parts: 201 (1–8), 202 (9–16), … under the facts, the cell's place under Drawn on, a position's Start a part here, Move to the part before or next part, Move part to page, the head's Join the drawing; on a page a part's positions under its tag and a cut edge's mark, a link to the other part ([11](11-valve-terminals.md) §3.2, *A terminal over several pages*) | FR-FLU-047 |
 | Assembly overview page | Read-only content. Dragging a valve onto folio 202 is refused with "edit -202U2's children in the device navigator" ([06](06-schematic-editor.md) §8) | FR-DEV-023 |
 | Device navigator (MVP); slot table (MVP Should; rack/slot editor 1.0, FR-PLC-028) | -201U1 → modules in position order → valves. Context actions: add valve, set spare or blank, close ports, generate overview. The terminal's station view is its slot table: the positions table, its order codes in the header | FR-FLU-004, FR-FLU-015 |
 | PLC navigator | Dragging channel 1 of -201U3 onto -201U3-Q1 on folio 203 binds coil 14 | FR-PLC-020 |
@@ -537,7 +560,7 @@ alike (ADR-0018, FR-EXP-002).
 | Tube list (FR-FLU-012, 1.0) | tag, from DT:port (role), to DT:port (role), medium, line kind, od×id, material, colour, tube part, length + source (typed, estimate, missing), fittings A/B, location change, page/cell |
 | Tube cut list (FR-FLU-013, 1.0) | the Tubes group of the cut list ([13](13-workshop-lists.md) §9.3): one row per tube, by its name, the tubes of one tube part (else material, od×id and colour) and piece length together: the cut length (length and the allowance at both ends) rounded up to the cut increment, total, an estimate after "≈"; after each part's pieces its order row: pieces, total, order length |
 | Tube labels (FR-FLU-013, 1.0) | per tube end: text by marking scheme (tag, or destination "-203Q1:A" / "-201U3-Q1:2"), marker part (the stock's first marker that marks tubes) |
-| Valve-terminal configuration (FR-FLU-015, 1.0) | position, module DT, module part, order code, valve DT, valve part, solenoids, channel and address, function text / process tag, occupancy and state |
+| Valve-terminal configuration (FR-FLU-015, 1.0) | position, module DT, module part, order code, valve DT, valve part, solenoids, channel and address, function text / process tag, occupancy and state, drawn at |
 | Medium overview (FR-FLU-016, 1.0) | medium, sources (DT:port), p_nom, quality, consumers (devices whose port 1 lies in the zone, and the actuators it reaches), default tube, consumption (the supply's total in Nl/min, [§5.7](11-air-force.md#57-air-consumption-and-force) rule 9) |
 | Fluid BOM lines (FR-FLU-014, 1.0) | Tubes as consumables in m per tube part, each tube its cut length, after "≈" where one is an estimate; fittings per end; plugs and silencers from closures and devices; blanking plates; configured assemblies in assembly mode (FR-REP-005); field devices supplied by others excluded |
 | Actuator list (FR-FLU-036, 1.0) | one row per actuator ([11](11-actuators-sensors.md) §3.4): tag, function text, part, valve (the valves whose tracked target it is), outputs by solenoid ("14 Q0.0 / 12 Q0.1"), retracted sensor and its input, extended sensor and its input, intermediate sensors with inputs ("-201B5 I4.4"), the tubes at its ports with their size ("A 201.3 6×4"), cycles per minute, load, speed, pressure, force advancing and retracting, load share, air per cycle and per minute, flow needed, valve flow ([§5.7](11-air-force.md#57-air-consumption-and-force)), page/cell |
@@ -550,7 +573,10 @@ rows (the sample's -201K1 lists positions 1 to 4 with -201K1-Q1 … -Q4, solenoi
 list's **Order code** column ("Bestelcode") stands after Module part: a terminal's row prints its first order code, and
 each further one stands in a row of its own under it with that cell alone; a terminal without one leaves it empty. It
 lists a terminal's positions up to its count (§3.2 of [11](11-concepts-rules.md)). A column the list gains later
-stands after Occupancy, so that a sheet read by column keeps its columns. The tube
+stands after Occupancy, so that a sheet read by column keeps its columns: **Drawn at** ("Getekend op") is the first,
+a position's place the cell's that holds it on a terminal drawn as its positions ("202-D2", on the part that holds
+it where the terminal is drawn in parts), else its valve's symbol's, else empty, and a terminal's row the place of
+its main representation. The tube
 list prints lengths in metres, an estimate after "≈" with the source "estimate" ("schatting"), a typed one with
 "typed", none as "—" with "missing". The cut list's Tubes group counts the pieces of each tube part and cut length;
 after the pieces of a part (else of a material, size and colour) stands its **order row**: Part number and

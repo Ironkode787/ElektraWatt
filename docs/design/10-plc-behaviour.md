@@ -388,7 +388,9 @@ to another page, its first share there and the others each on a new page after i
 share's channels and numbered by the rule above, found before anything moves. The move is one command
 (`rep.move_shares`), and its preview card comes first, as for a card on one page: what moves to which pages, each
 wire to what stays behind kept as a pair of interruption points, and each page that goes; Apply does exactly that,
-shows the card's first page and names its pages in the toast.
+shows the card's first page and names its pages in the toast. A valve terminal of more positions than a fluid page
+holds is drawn in parts by the same page numbers, plan, toast and pages that go, each part stored as the position it
+begins at ([11](11-valve-terminals.md) §3.2, *A terminal over several pages*).
 
 A page leaves with a card only in a step whose card names it before Apply: Move to page of a card drawn over several
 pages, and Delete of such a card as a whole where the delete's card shows (its row in the PLC panel or the Devices

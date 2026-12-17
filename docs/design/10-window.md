@@ -56,7 +56,9 @@ gone (deleted, its making undone) closes. The view shows, from `Session::rack_vi
   12 Q2.1"), on a multipin terminal its plug pins ("14 pin 3 (Q0.3)" where an output is wired to the pin, else "14
   pin 3"); Drives the actuator it drives (its tracked target, a link to its drawing); State Used, Spare, Reserved or
   Not fitted, a list; nothing in Drives and State for a plate or an empty position. The head's row gives its outputs
-  ("16 DO", "Q2.0–Q3.7");
+  ("16 DO", "Q2.0–Q3.7"). On a terminal drawn as its positions a position's Drawn on names the place of its cell
+  ("202-D2"), a link, an empty position's too; on one drawn in parts a heavier line divides two parts
+  ([11](11-valve-terminals.md) §3.2, *A terminal over several pages*, rule 12);
 - **the channels** of the module under the cursor (`Session::module_channels`: address, symbol name, the device
   wired to it as a link to its drawing, printed against the card as the lists print a device, `ew_derive::tag_against`:
   `+FLD-104B1` where it stands in another location); a click on a Symbol or Function text cell opens it (`plc.rack_channel`) in the
@@ -65,7 +67,8 @@ gone (deleted, its making undone) closes. The view shows, from `Session::rack_vi
   cursor stands on and the arrows walk the cells, as in the window's other tables, until a place chosen in the rack
   takes the keys back;
 - **To do** (`Area<plc::State>::station_todo`), the first of the lists under the rack, clear of the toasts at their bottom
-  right (doc 16a §6.10): EW-PLC-011's findings on the station with the error icon and word and Show,
+  right (doc 16a §6.10): EW-PLC-011's findings on the station with the error icon and word and Show, EW-FL-021's
+  on a valve terminal with its fix Continue the drawing as the button,
   a module without a part (Choose part…), then each side of the station on no page of its kind: the devices no
   electrical page draws (`Session::off_electrical_pages`; a drawing on a bus page or as positions on a fluid page does
   not count), a station with bus interfaces on no bus page, a valve terminal on no fluid page; the electrical side's
@@ -85,8 +88,10 @@ gone (deleted, its making undone) closes. The view shows, from `Session::rack_vi
   **Positions** (a field for a part made in a range, "Positions [8] 4 to 24", else "4 positions";
   [11](11-valve-terminals.md) §3.2 rules 2 and 3) and **Order code 1** and **Order code 2** ([10](10-plc-behaviour.md)
   §3.7), each typed in place as the tag is, an empty code reading "none" in the tertiary colour; a terminal's
-  read-only order codes of the facts go, another station keeps them as they are. New station… whose head is made in
-  a range has the Positions field too, which Create writes;
+  read-only order codes of the facts go, another station keeps them as they are. Under it a terminal drawn in parts
+  has a line of its parts, "Drawn in 3 parts: 201 (1–8), 202 (9–16), 203 (17–24)" ("Getekend in 3 delen: …"), each
+  folio a link to its part. New station… whose head is made in a range has the Positions field too, which Create
+  writes;
 - **the catalogue** at the right: the place catalogue's parts (`CataloguePart::plc`, the device browser's list and
   its filter matching) that fit the station, by group (`PlcGroup`), the parts that do not fit where the cursor stands
   greyed with the reason; New part… at its foot. For a station without its head New part… starts as the head (a
@@ -118,7 +123,10 @@ the boxes there in the same undo step (`rep.move_to_new_page`), the toast naming
 position they speak of the valve (Replace valve, Empty the position), and a move or a drawing of its own, which a
 position does not take, is greyed with the reason; on a free place each says to take a part from the catalogue. They
 are no buttons of the PLC tab: with six more the tab folds at 1920 × 1080 in Dutch and in the long-text locale (doc
-16a §5.3, law 3). On a free place the station is selected. A double click on a catalogue part puts
+16a §5.3, law 3). On a position of a terminal drawn as its positions the right click adds where its part begins and
+ends (Start a part here, Move to the part before, Move to the next part, Move part to page with its list), and the
+head's adds Join the drawing, each one `valve_terminal.draw_parts` with its preview ([11](11-valve-terminals.md)
+§3.2, *A terminal over several pages*, rule 12). On a free place the station is selected. A double click on a catalogue part puts
 it into the cursor's free slot, else the first free one, a drag onto the place it is let go over, onto a module
 replacing its part (`plc.rack_add`); a card dragged to a free slot moves there and onto another module changes places
 with it (`plc.rack_move`: `fields.set plc_module.slot`, `fields.set_many`, or `assembly.attach` for two modules

@@ -161,9 +161,11 @@ valve positions"); EW-GEN-VTM-1 and the multipin EW-GEN-VTP-1 are of one size.
    to 24 positions: type a whole number in that range." / "EW-GEN-VTM-2 heeft 4 tot 24 posities: typ een heel getal
    daartussen." The field keeps the keys then, wherever the click or Tab that left it went, and the pointer on the
    sheet does not take them, so the count is typed on; a click on the page places nothing and says the sentence;
-   Escape gives the field its count back. A count whose box does not fit the page's drawing area is refused at the click with how many fit:
-   "12 positions do not fit on 202: 8 do." / "12 posities passen niet op 202: 8 wel." (an A3 fluid page on the 4 mm
-   grid holds eight cells of 5/2 valves); on an electrical page the box does not grow with the count. New station…
+   Escape gives the field its count back. A count whose box does not fit across the page's drawing area is drawn in
+   parts on new pages after it (*A terminal over several pages*, rule 10; an A3 fluid page on the 4 mm grid holds
+   eight cells of 5/2 valves); a script's `box.black` whose box does not fit is refused with how many fit: "12
+   positions do not fit on 202: 8 do." / "12 posities passen niet op 202: 8 wel." On an electrical page the box does
+   not grow with the count. New station…
    with such a head takes the count from its header's field (rule 3), written by Create.
 3. **Changed later.** The station view's header shows the count beside the part: a field for a part made in a range
    ("Positions [8] 4 to 24"), typed in place as the tag is, else the words "4 positions" ([10](10-window.md), the
@@ -173,9 +175,11 @@ valve positions"); EW-GEN-VTM-1 and the multipin EW-GEN-VTP-1 are of one size.
    of a part of one size it is refused: "-201K1 is made in one size: its part gives it 4 positions." / "-201K1 bestaat
    in één maat: zijn artikel geeft het 4 posities."
 4. **Raising** adds empty positions above the count, with their channels (rule 6). A box drawn as positions grows to
-   the right, as for a wider valve (`seat_reps`), and the command refuses whole where a grown box would leave its
-   page's drawing area or overlap another box, saying how many fit there: "10 positions of -202K1 do not fit on 202
-   where its box stands: 8 do." / "10 posities van -202K1 passen niet op 202 waar zijn box staat: 8 wel."
+   the right, as for a wider valve (`seat_reps`); the positions it has no room for where it stands go on new parts
+   on new pages after it (*A terminal over several pages*, rule 11). A command that names no new pages (a script) is
+   refused whole where a grown box would leave its page's drawing area or overlap another box, saying how many fit
+   there: "10 positions of -202K1 do not fit on 202 where its box stands: 8 do." / "10 posities van -202K1 passen
+   niet op 202 waar zijn box staat: 8 wel."
 5. **Lowering** is refused whole while a position above the new count holds a valve or a blanking plate, which the
    sentence names: "Positions above 6 are not empty (-202K1-Q7, a blanking plate at 8): empty them first." /
    "Posities boven 6 zijn niet leeg (-202K1-Q7, een blindplaat op 8): maak ze eerst leeg." Else the positions above
@@ -203,10 +207,10 @@ valve positions"); EW-GEN-VTM-1 and the multipin EW-GEN-VTP-1 are of one size.
 box hangs on the pointer with four cells, and the card reads "Positions [4] 4 to 24". He types 8; the box shows eight
 cells, and a click places -202K1 with the toast "Placed -202K1 at 202-C1: 8 positions, all empty." Its view opens with
 eight position cards, "Positions [8] 4 to 24" in the header and the head's row "16 DO · Q2.0–Q3.7". Later he types 12
-there, and it is refused: 202 has room for eight. He types 6: the Preview tab lists positions 7 and 8 and the outputs
-Q3.4–Q3.7 that go; Apply. *His own terminal:* in Parts he copies EW-GEN-VTM-2 and gives it his part number, Positions
-8, Fewest positions 8 and Most positions 32; placed, it offers "Positions [8] 8 to 32", and a typed 40 stays in the
-field with the sentence.
+there: 202 has room for eight, and the Preview tab draws positions 9 to 12 on a new page after 202; he cancels. He
+types 6: the Preview tab lists positions 7 and 8 and the outputs Q3.4–Q3.7 that go; Apply. *His own terminal:* in
+Parts he copies EW-GEN-VTM-2 and gives it his part number, Positions 8, Fewest positions 8 and Most positions 32;
+placed, it offers "Positions [8] 8 to 32", and a typed 40 stays in the field with the sentence.
 
 *What Parts shows.* A terminal part's sheet (the card Valve terminal, [07](07-pneumatic-parts.md) §5.14) has, in its
 Pneumatics group, **Kind** (Bus node: its outputs are a station's, `plc.role` `station` with the positions map;
@@ -230,3 +234,196 @@ additive within the format (ADR-0011 amendment 10) with a `format-variant` line 
 copies the aspect with its device. The cells, the channels' count, the I/O width and the pin texts are derived. No
 rule is new: EW-FL-013 judges positions against the device's count, so a valve above it (a file edited by hand) is
 its out-of-range position.
+
+**A terminal over several pages.** A terminal of more positions than a fluid page holds is drawn in **parts**, as a
+PLC card wider than its page is drawn in shares on pages of its own ([10](10-plc-behaviour.md) §3.6): each part a box
+drawn as its positions, holding a run of consecutive positions on a fluid page of its own, and the terminal still one
+device with one tag. Its new pages are numbered by the card's rule, and its plan, its preview and its toast say it in
+the card's words. What is the terminal's own: where a part begins is stored on its box (a box of cells carries no
+pins that would say it, as a card's share does), the supply end is drawn once, the cut edges carry marks, and each
+valve is seated in the part that holds its position.
+
+1. **A part.** A box drawn as its positions may carry the position it begins at, `slots.first_position`
+   (`BoxSlots.first_position`, optional, from 1). The terminal's cells are counted from 1 left to right as
+   `terminal_cells` lists them: on a terminal whose positions are its own these are its positions; on one whose cells
+   stand on modules of positions (a project made before) the count runs on through the modules, and the cells keep
+   printing their module's numbers. A terminal is **split** while one of its boxes carries a first position; each such
+   box is a **part** and holds the cells from its first position up to the cell before the next part's, the last part
+   up to the terminal's last cell. Where a part ends is never stored: it is where the next one begins, so every cell
+   stands in one part, and a raised count or an added module grows the last part. A box without a first position holds
+   every cell, as before: a terminal drawn in one box, or in several boxes none of which carries one, is drawn, seated
+   and checked as before.
+2. **The parts in order.** Of a split terminal every box drawn as its positions is a part, the parts begin at 1 and
+   rise, and each stands on a fluid page of its own; EW-FL-021 reports a project that breaks this (rule 13), and no
+   command makes one. `valve_terminal.draw_parts` gives the beginnings to the terminal's boxes in ID order, so the box
+   that drew the terminal before it was split keeps position 1, and a split moves no tag, cross-reference or Go to
+   target (`MainRep` takes the lowest ID). `box.black` that would give a split terminal a box drawn as its positions
+   without a first position is refused: "-201K1 is drawn in parts: Move part to page moves a part." / "-201K1 is in
+   delen getekend: Deel naar pagina verplaatst een deel."
+3. **The drawing of a part.** Its frame (`SlotFrame`) lays out the cells of the part alone, each as wide as its valve
+   needs (a 5/3 valve) and numbered as before. The supply end stands only on the part that begins at 1; another part
+   begins with its first cell at its left edge. A **cut edge** (the right edge of every part but the last, the left
+   edge of every part but the first) is a break line: the outline's side there runs straight with one zigzag across
+   the middle of the sub-base, the zigzag of an assembly overview's break mark
+   ([§5.5](11-algorithms-outputs.md#55-assembly-overview-generation) step 5), inside the cell's width, written into the
+   box's outline by `seat_reps` as the outline is written today. The sub-base and the galleries 1, 3 and 5 run to the
+   cut edge, and no straight line closes the sub-base there. Under the terminal's tag and part number every part
+   prints its positions, "positions 9–16" ("posities 9–16"; one cell: "position 17" / "positie 17"), in the part
+   number's style and the language the pages print. The galleries are derived from the position order, not from the
+   drawing (§5.2): air at the supply reaches the last position on the last page, and EW-FL-010 works unchanged.
+4. **The mark.** At each cut edge, under the box's bottom edge, a text names the place of the other part's nearest
+   cell as a cross-reference names a place (the page and the frame cell its valve point stands in): at a right edge
+   "→ 202-D2", ending at the edge; at a left edge "201-D15 →", starting at it. The arrow points right on both, as the
+   manifold runs and as a page link's arrow does. It is a link both ways: a click in the window shows the other part's
+   page with that cell in the middle of the view, ringed, and the PDF links it. A wider cell at the edge (a 5/3 valve)
+   moves the edge and its mark; the mark never widens the part. Derived, never stored.
+5. **Seating per part.** `seat_reps` seats each part alone: on a part's page a valve of a position it holds moves
+   into its cell; a valve drawn on no page is drawn in the cell of the part that holds its position (on a terminal not
+   split, in the first box as before); the supply drawn on no page is drawn in the supply end. A valve drawn on a
+   part's page whose position another part holds stays where it is, and its cell names it with its place, as a valve
+   drawn elsewhere is named. The cell widths, `unfit_box` and the page's cells (`page_valve_cells`) read a part's
+   cells alone.
+6. **Flowing on.** One rule lays out the parts wherever the window proposes them. From a given part on, each part
+   holds as many cells from its beginning as fit where it stands (`unfit_box`'s fit: the page's drawing area and the
+   other boxes, a 5/3 valve's wider cell counted), and the next part begins at the cell after: on the page of the
+   next part there is, at its place, else on a new page after the page before (rule 7), at the first part's place.
+   The flow ends at the terminal's last cell; a part left over goes with its box, and its page as rule 7 step 4 says.
+   The parts before the given one keep their beginnings.
+7. **The command.** `valve_terminal.draw_parts {terminal, parts: [{first, page?, number?, title?}], copies?}` draws a
+   terminal drawn as its positions in the parts `parts`, each beginning at its `first`; one part is the terminal in
+   one box again, its box without a first position (Join the drawing). A part with `page` stands on that page; a part
+   without it on a new fluid page with folio number `number` and title `title`, made straight after the page of the
+   part before as `rep.move_to_new_page` makes a page: in its section, with its frame, grid and structure. The window
+   finds the numbers first by the rule of a card's further pages (`card_folios`: the next free number after the page
+   before, inside its section's range) and gives a new page the title of the page before, so a moved cut changes no
+   title. A box keeps its place where it stays on its page; a part on another page stands at the first part's place
+   (the top-left corner), moved inside that page's drawing area by whole grid steps where it is narrower. Previewed
+   in the Preview tab (a bulk card), one undo step, in this order:
+   1. the parts are checked, and refused whole as rule 8 says;
+   2. the new pages are made; the terminal's boxes in ID order take the beginnings in order, a box moving to its
+      part's page where it stood on another, a box made for each part beyond them (`box.black` of the main function,
+      as Draw on a fluid page makes another drawing), a box left over deleted;
+   3. each valve whose cell now stands on another page than its symbol moves into it there (`rep.move`), its tubes
+      as rule 9 says, and every part is seated (rule 5);
+   4. each page a part left that holds nothing at all after goes, as the pages of a card's Move to page go
+      (`rep.move_shares`), named in the preview; a page that holds anything else stays, with its title.
+
+   Its notices are the preview's lines: each part, "Positions 9–16 on 202" ("Posities 9–16 op 202"; a new page:
+   "Positions 9–16 on a new page 202" / "Posities 9–16 op een nieuwe pagina 202"); each valve that moves, "Position 8:
+   -201K1-Q8 moves to 202" ("Positie 8: -201K1-Q8 gaat naar 202"); each tube of rule 9; each page that goes. The toast
+   is the card's: "-201K1 is drawn on 201–204." with Undo.
+8. **Refused**, whole, with nothing written:
+   - a device drawn as its positions on no fluid page: "-201K1 is drawn as its positions on no fluid page: draw it on
+     one first." / "-201K1 is op geen fluïdtechnische pagina als zijn posities getekend: teken het eerst op een.";
+   - parts that do not begin at 1 and rise within the cells: "The parts of -201K1 begin at position 1, each after the
+     one before, within its 32 positions." / "De delen van -201K1 beginnen op positie 1, elk na het vorige, binnen
+     zijn 32 posities.";
+   - a page that is no fluid page: "Page 105 is no fluid page: a terminal's positions are drawn on a fluid page." /
+     "Pagina 105 is geen fluïdtechnische pagina: de posities van een ventieleiland staan op een fluïdtechnische
+     pagina.";
+   - two parts on one page: "Two parts of -201K1 would stand on 202: a page holds one part of a terminal." / "Twee
+     delen van -201K1 zouden op 202 staan: een pagina bevat één deel van een ventieleiland.";
+   - a part that would leave its page's drawing area or stand on another box (`unfit_box`): "Positions 9–16 of -201K1
+     do not fit on 202 where the part stands: 7 do." / "Posities 9–16 van -201K1 passen niet op 202 waar het deel
+     staat: 7 wel.";
+   - a folio another page has, and a tube that cannot be kept: as `page.new` and `rep.move` refuse them.
+9. **The tubes of a valve that moves.** Its ports 1, 3 and 5 end on the sub-base and take no tube. Each tube at a
+   working port:
+   - whose other end stays on another page is kept as a pair of fluid interruption points, as `rep.move`'s `keep`
+     keeps a wire ([06](06-commands-connecting.md) §3.4), one tube through the pair (§5.1). The line that stays
+     keeps its number; the line made on the valve's new page is numbered there by N-FL-5, and the lists name the tube
+     by that line, as every tube continued through a pair is named by its line at the target point. The new line
+     takes the line's kind and tube, a typed length of 0 mm where the line's length was typed (§5.4 sums a tube's
+     lines), and the fitting of the valve's end, which the line that stays gives up. A length that was an estimate is
+     none while the tube runs through the pair, since an estimate does not follow a pair yet (§5.4), and EW-FL-016
+     names the tube. The preview says it: "Tube 201.3
+     to -201M8:A continues through the pair IP-3 and is listed as 202.4." / "Slang 201.3 naar -201M8:A loopt door via
+     het paar IP-3 en staat in de lijsten als 202.4.";
+   - whose line runs through such a pair to an end on the page the valve goes to is drawn whole there again: the
+     pair and the line at the valve's side go, and the far line ends at the valve's port with its own number, its
+     route dropped for Route to draw. "Tube 202.4 to -201M8:A is drawn whole on 201 again: the pair IP-3 goes." /
+     "Slang 202.4 naar -201M8:A is weer heel getekend op 201: het paar IP-3 vervalt."
+
+   The cylinder stays where it is drawn, and so do its sensors and their marks. An actuator's column drawn from a
+   cell (Drive a cylinder, [§7](11-algorithms-outputs.md#7-ui-and-ux-touchpoints)) stands above the cell on the page
+   of the part that holds it, and stays where it is when a cut moves the valve.
+10. **The proposal on placing.** While a terminal drawn as its positions hangs on the pointer (every path of rule 2 of
+    the count, and Draw on a fluid page… of its view, `fluid.draw_terminal`) and its cells do not fit across the
+    page's drawing area:
+    - the ghost is the first part, as many cells as fit across the drawing area beside the supply end, at the pointer
+      moved inside the drawing area; the other parts flow on from it (rule 6) on new pages after this one (an A3 fluid
+      page on the 4 mm grid holds eight cells beside the supply end, so 32 positions take 201 and three new pages);
+    - the prompt line ends with the plan in the card's form: "part EW-GEN-VTM-2: positions 1–8 here, 9–32 on 3 new
+      pages after 201." / "artikel EW-GEN-VTM-2: posities 1–8 hier, 9–32 op 3 nieuwe pagina's na 201." (a terminal
+      that exists, by its tag); where the section has no free number for each new page it says the card's sentence
+      instead ("… no room for 3 new pages after 201 in section 2, so a click draws nothing."), and a click places
+      nothing;
+    - the click, or Enter, places the first part (`box.black` with its first position) and draws the others in the
+      same undo step (`valve_terminal.draw_parts`), as a card's further shares are drawn; the toast names the pages
+      with Undo. A click whose first part would stand on another box is refused as before.
+
+    The positions are empty when a terminal is placed, so no other split is offered then: the parts are chosen in the
+    station's view (rule 12), once the valves are known.
+11. **Raising and lowering** (rules 4 and 5 of the count). Raising grows the last part (rule 1). Where it no longer
+    fits where it stands, `valve_terminal.set_count` with `new_pages: [{number, title}]` flows on from the last part
+    (rule 6) onto those pages, which the window numbers by `card_folios`, and the preview lists the parts; so a
+    terminal of 24 positions on 201 to 203 raised to 28 draws 25–28 on a new page after 203, and nothing on 201 to
+    203 moves. Without `new_pages` it is refused with how many fit, as today. Lowering takes the positions off the
+    last parts; a part that would begin past the new count goes with its box, and its page as rule 7 step 4 says.
+    Replacing the part (rule 8 of the count) keeps refusing a count the parts cannot hold where they stand.
+12. **In the station's view** ([10](10-window.md), the station's view), where the parts are chosen:
+    - under the facts line a split terminal has a line of its parts, "Drawn in 4 parts: 201 (1–8), 202 (9–16), 203
+      (17–24), 204 (25–32)" ("Getekend in 4 delen: …"), each folio a link to its part;
+    - the positions table's **Drawn on** of a position names its cell's place ("202-D2"), a link to it, for every
+      position of a terminal drawn as its positions, an empty one too; a heavier line divides two parts;
+    - a position's row menu holds, after its other entries, these, each one `valve_terminal.draw_parts` previewed in
+      the Preview tab, Apply one undo step:
+      - **Start a part here** ("Hier een deel beginnen"), on a position that does not begin its part: a part begins
+        at it, and the parts flow on from it (rule 6) over the pages of the parts after it, then new pages;
+      - **Move to the part before** ("Naar het vorige deel"), on the first position of any part but the first, and
+        **Move to the next part** ("Naar het volgende deel"), on the last position of any part but the last: the cut
+        moves by that position, or by every position of a range of rows that begins or ends a part; a part so
+        emptied goes with its page as rule 7 step 4 says;
+      - **Move part to page** ("Deel naar pagina"), a list beside it: the project's fluid pages that hold no other
+        part of the terminal, then "A new page after 202" ("Een nieuwe pagina na 202");
+
+      an entry whose result rule 8 refuses is greyed with its sentence;
+    - the head's menu in the view and the box's menu on a page hold **Join the drawing** ("De tekening
+      samenvoegen"), greyed where the positions do not fit the first part's page, with rule 8's sentence;
+    - the box's menu holds a row's entry on a cut cell, after the position's own entries (Drive a cylinder among
+      them): Move to the next part on a part's last cell, Move to the part before on a part's first;
+    - To do lists EW-FL-021's findings on the terminal, each with its fix as its button.
+13. **EW-FL-021** "Valve terminal not drawn whole" ("Ventieleiland niet heel getekend",
+    [§6](11-algorithms-outputs.md#6-check-rules-the-ew-fl-pack)) reports a terminal drawn as its positions with a box
+    that leaves its page's drawing area where it stands (a 5/3 valve filled into a full part, a module added, a count
+    raised by a script), split or not, and a split terminal whose boxes break rule 2 (a file edited by hand, or a box
+    an older program added). Its fix **Continue the drawing** ("De tekening voortzetten") is one
+    `valve_terminal.draw_parts`: the parts in the order of their beginnings, a part holding no cell and a box without
+    a first position left out (their valves are seated in the parts), and the parts flowing on (rule 6) from the
+    first one that does not fit. A finding on a position of a split terminal (EW-FL-013's empty position too) shows
+    the box of the part that holds it.
+
+*What a person sees.* He copies EW-GEN-VTM-2 in Parts as VT-32 with Most positions 32. On the fluid page 201 he places
+it with Positions 32: the ghost shows eight cells, and the prompt line reads "part VT-32: positions 1–8 here, 9–32 on 3
+new pages after 201." He clicks: 201 holds positions 1 to 8 with the supply end, and the new pages 202, 203 and 204,
+each titled "Pneumatics" as 201 is, hold the rest at the same place; the toast reads "-201K1 is drawn on 201–204." He
+pastes thirty part numbers into the positions table, and the valves stand in their cells on their parts' pages.
+Station 1 of his machine has six valves, so he chooses Start a part here on position 7: the preview lists "Positions
+1–6 on 201", the parts flowing on over 202 to 204, and onto a new page 205 where those cannot hold them all, and each
+valve that changes page; Apply. On 201 the right edge reads "→ 202-D2", on 202 the left edge "201-D15 →". Station
+3's valves he wants on a page of his own, 206: Move part to page ▸ 206 on the first position of part 3 puts it on 206
+at the place it had on 203, and 203, which then holds nothing, goes, as the preview said. He draws the cylinders above
+their valves. A last valve of station 2 belongs to station 3 after all: Move to the next part on it moves it to 206,
+where part 3 has a cell to spare, and its cylinder's two tubes continue from 202 through pairs of interruption points,
+as the preview listed. Later he fills a 5/3 valve into the last position of part 3, and the part grows past 206's
+right edge: To do reads EW-FL-021's sentence with Continue the drawing, whose preview moves that position on to the
+next part, and the parts after it on as far as they need. The configuration list's Drawn at column names each
+position's place.
+
+*Stored and derived.* Stored is a box's `slots.first_position` (optional, absent: every cell), additive within the
+format (ADR-0011 amendment 10) with a `format-variant` line in the release notes; a part's outline is written as every
+box's is. Derived: where a part ends, the parts' frames and cells, the cut edges' marks and their links, the line
+"positions 9–16", the places in the station's view and the configuration list, the proposal and EW-FL-021. A project
+with one box per terminal, or several boxes without a first position, reads and draws as before. An older program
+reads every part as holding every position: it keeps the first position as an unknown member and draws every cell
+from each part's corner; it need not open a newer project.

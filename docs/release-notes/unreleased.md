@@ -41,6 +41,7 @@ change here.
 - `behaviour-change`: a cylinder behind a throttle or a check valve is linked to the valve that drives it whichever of its two lines is drawn last (FT-1760); a mounted sensor without a function text of its own prints its actuator's and its position ("Clamp 1 retracted") in its drawings, the card cells and the I/O list.
 - format-variant: part sections.fluid.position_range: the range `{min, max}` of counts a valve terminal part is made in, optional (absent for one size); an older project opens unchanged.
 - format-variant: device aspects.valve_terminal.positions: a valve terminal's own count of positions within its part's range, optional (absent: the part's count); an older project opens unchanged.
+- format-variant: representation box.slots.first_position: the position a part of a valve terminal drawn in parts on several fluid pages begins at, optional (absent: the box holds every position); an older project opens unchanged.
 - api-add: `valve_terminal.set_count` changes a valve terminal's count of positions, `valve.set_positions` sets several of its positions in one step, and `box.black` takes the count of a terminal it places (`positions`).
 - behaviour-change: A valve terminal part made in a range of positions is placed with the count asked for and changed later; its outputs, addresses, cells and plug pins follow the count, and replacing its part keeps the count where the new part's range holds it.
 - text-change: "-201K1 has 4 valve positions; position 5 does not exist" reads "-201K1 has 4 positions: there is no position 5".
