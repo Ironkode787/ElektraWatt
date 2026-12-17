@@ -63,6 +63,13 @@ fn f2_opens_the_channel_cell_the_keyboard_cursor_stands_on() {
     );
     let (name, _) = s.shortcut_action("text.edit");
     assert_eq!(name, "plc.rack_channel", "F2 acts on the channel cell");
+    // Shift and an arrow walk the table as well.
+    key(&mut s, "cursor.cell_up");
+    assert_eq!(
+        s.station_channel_cursor().map(|(c, _)| c.to_string()),
+        Some(first.clone()),
+        "Shift+Up in the table"
+    );
     // A place chosen in the rack takes the keys back: F2 changes the tag there.
     done(&mut s, "plc.rack_select", json!({"slot": 1}));
     assert_eq!(s.shortcut_action("text.edit").0, "plc.rack_rename");

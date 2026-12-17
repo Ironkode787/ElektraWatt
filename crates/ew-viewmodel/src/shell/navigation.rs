@@ -1884,10 +1884,11 @@ impl Whole {
     // The grid cursor
 
     pub(crate) fn act_cursor(&mut self, p: &Map<String, Value>, dx: i64, dy: i64, cell: bool) -> Outcome {
-        // In a station's view the arrows go from slot to slot, or from cell to cell of its channel table; Shift and an
-        // arrow extend a range of a valve terminal's positions (doc 10 "A range of positions").
+        // In a station's view the arrows go from slot to slot, or from cell to cell of its channel table, with Shift as
+        // well; outside the table Shift and an arrow extend a range of a valve terminal's positions (doc 10 "A range of
+        // positions").
         if self.station_tab().is_some() {
-            if !cell && self.step_channel_cursor(dx, dy) {
+            if self.step_channel_cursor(dx, dy) {
                 return Outcome::Done;
             }
             let mut step = Map::from_iter([("step".to_owned(), Value::from(dx + dy))]);
