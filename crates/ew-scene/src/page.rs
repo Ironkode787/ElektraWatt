@@ -64,7 +64,7 @@
 //!   overview segment at one side of a representation's symbol bounds `b` (in its orientation): at
 //!   `x = pos.x + b.max.x + BREAK_GAP` for the right side, `pos.x + b.min.x − BREAK_GAP` for the left, a vertical
 //!   stroke from `b.min.y − BREAK_GAP` to `b.max.y + BREAK_GAP` (relative to `pos.y`) with a zig-zag of
-//!   amplitude [`BREAK_ZIGZAG`] at its middle, in the page's [`wire_stroke`], tagged with the representation.
+//!   amplitude [`ew_derive::BREAK_ZIGZAG`] at its middle, in the page's [`wire_stroke`], tagged with the representation.
 //!   A mark whose representation or symbol is not in the view draws nothing.
 //! - **Junctions** draw the caller's junction symbol at `at` in the bevel's orientation; without a symbol a
 //!   dot is a filled black disc of radius [`JUNCTION_DOT_RADIUS`].
@@ -480,9 +480,6 @@ pub const BREAK_GAP: Nm = Nm(1_000_000);
 
 /// The room a block's level tie leaves to each symbol's body: 0.5 mm.
 pub const LEVEL_TIE_GAP: Nm = Nm(500_000);
-
-/// The amplitude of a break mark's zig-zag: 1.5 mm, which a cut edge of a valve terminal's part takes too.
-pub use ew_derive::BREAK_ZIGZAG;
 
 /// Which layer set a page has (ADR-0015 amendment 2).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]

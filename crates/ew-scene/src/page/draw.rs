@@ -135,7 +135,7 @@ impl Builder<'_> {
             let y0 = pos.y + b.min().y - BREAK_GAP;
             let y1 = pos.y + b.max().y + BREAK_GAP;
             let ym = Nm((y0.0 + y1.0) / 2);
-            let a = BREAK_ZIGZAG;
+            let a = ew_derive::BREAK_ZIGZAG;
             let half = Nm(a.0 / 2);
             let pts = [
                 Pt2::new(x, y0),

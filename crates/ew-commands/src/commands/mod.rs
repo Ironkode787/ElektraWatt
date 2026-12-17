@@ -100,7 +100,6 @@ pub use library_update::{ChangeClass, CopyDiff, FieldChange, classify_update};
 pub use macro_insert::{binding_field_ok, coerce_value, instantiate};
 #[cfg(debug_assertions)]
 pub use merge::record_file_of;
-pub use page::folio_in_section;
 pub use page_copy::{
     PAGE_COPY_KINDS, REPRODUCED, TextNames, designation_moves, names_tag, renamed, renamed_mltext, text_names,
 };

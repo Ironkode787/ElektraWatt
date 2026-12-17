@@ -190,11 +190,13 @@ pub use cmdlog::{CmdLog, CmdLogError, SCHEMA as CMDLOG_SCHEMA};
 pub use ew_commands::commands::outside as commands;
 pub use ew_commands::commands::{
     BULK_ABOVE, ChangeClass, FieldChange, FluidRefusal, JoinWay, MAX_AXIS, MAX_FIRST, MIN_CELL,
-    classify_update, folio_in_section, lost_work, next_in_series, parts_no_room,
+    classify_update, lost_work, next_in_series, parts_no_room,
 };
 /// The air values of a project that sets none (doc 11 §5.7 rule 14), in per cent: the leakage allowance and the load
 /// share warned above, which Fluid settings… shows in its empty fields.
 pub use ew_derive::air::{LEAKAGE as AIR_LEAKAGE, LOAD_WARNING as AIR_LOAD_WARNING};
+/// The first free folio number after another inside a section's range, as the commands find a new page's.
+pub use ew_derive::folio_in_section;
 /// The headings the window offers the list kinds under, in their order.
 pub use ew_reports::KindGroup as ReportKindGroup;
 /// The name of a list kind and the words it is searched for by, in a shipped language: the window offers the kinds

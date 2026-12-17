@@ -103,6 +103,10 @@ mod said;
 mod selected;
 // The entries a cylinder sensor's menus and rows offer.
 mod sensor_menu;
+// What a placing draws after its first box: a card's further shares, a valve terminal's further parts.
+mod placed_shares;
+// A valve terminal's parts as the window changes them.
+mod terminal_parts;
 // The history panel and context restore.
 mod undo_panel;
 // The wiring tools' host duties.

@@ -129,7 +129,7 @@ pub(super) fn section_pages(tx: &TxBuilder<'_>, section: Option<Id<Section>>) ->
     }
 }
 
-pub use ew_derive::folio_in_section;
+use ew_derive::folio_in_section;
 
 /// The folio proposal of doc 06 §5.6 after `after`: the next number, or one in the section's range where `after` lies
 /// below it ([`folio_in_section`]); else a sub-page of `after`.
