@@ -139,6 +139,32 @@ fn his_terminal_of_32_positions_is_drawn_on_four_pages() {
     assert_eq!(folios(&s), ["1", "201"], "one undo takes the pages back");
 }
 
+/// Rule 7 and the fault of a rule of the command's own: a new part's page is numbered as a card's further pages are,
+/// by the one rule ([`ew_api::free_folios`], which the window's card split calls), so a sub-page 202.1 leaves 202 free.
+/// The command took 203, a number the card split would not.
+#[test]
+fn a_new_part_page_takes_the_number_a_sub_page_leaves_free() {
+    let mut s = project(2315);
+    let t = place_vt32(&mut s, 16);
+    let p201 = fluid_page(&s);
+    run(
+        &mut s,
+        "page.create",
+        json!({"kind": "fluid", "number": 202, "label": "202.1"}),
+    )
+    .expect("the sub-page");
+    assert_eq!(
+        ew_api::free_folios(&s.query(), (0, u32::MAX), 201, 1),
+        [202],
+        "the card's rule"
+    );
+    draw_parts(&mut s, t, &[(1, Some(p201)), (9, None)]).expect("drawn in parts");
+    assert_eq!(
+        parts(&s, t),
+        [("201".to_owned(), Some(1)), ("202".to_owned(), Some(9))]
+    );
+}
+
 /// Rule 8: each refusal in words, nothing written: parts that do not begin at 1 and rise, a page that is no fluid page,
 /// two parts on one page, and a part that leaves its page.
 #[test]

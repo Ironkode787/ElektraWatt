@@ -49,25 +49,39 @@ pub fn folio_in_section(range: (u32, u32), after: Option<u32>, free: impl Fn(u32
     (start..=range.1).find(|n| free(*n))
 }
 
-/// The folio numbers of `count` new pages made one after another straight after page `after`, as a card's further
-/// pages are numbered (doc 10 §3.6): each the first number after the one before inside the section's range that no
-/// page has ([`folio_in_section`]); `None` where the range has not that many left, or the page is gone.
+/// The folio numbers of up to `count` new pages made one after another after the number `after` inside the folio range
+/// `range`, as a card's further pages are numbered (doc 10 §3.6): each the first number after the one before
+/// ([`folio_in_section`]) that no page the window shows prints ([`PageOrderV::shown_by_folio`]: a drawn page, a
+/// divider, a generated page, the place of a report block without rows), so that a sub-page 202.1 leaves 202 free, as
+/// `page.create` takes it; fewer where the range runs out. The one rule of a new page's number after another: a card's
+/// further pages, a valve terminal's parts and EW-FL-021's fix.
+pub fn free_folios(q: &Q, range: (u32, u32), after: u32, count: usize) -> Vec<u32> {
+    let order = q.get::<PageOrder>(());
+    let mut out: Vec<u32> = Vec::new();
+    let mut before = after;
+    while out.len() < count {
+        let Some(n) = folio_in_section(range, Some(before), |n| {
+            order.shown_by_folio(&n.to_string()).is_none()
+        }) else {
+            break;
+        };
+        out.push(n);
+        before = n;
+    }
+    out
+}
+
+/// [`free_folios`] straight after page `after`, in its section's range: `None` where the range has not `count` left,
+/// or the page is gone.
 pub fn free_folios_after(q: &Q, after: Id<Page>, count: usize) -> Option<Vec<u32>> {
-    let pages = q.table::<Page>();
-    let page = pages.get(after)?;
+    let page = q.table::<Page>().get(after)?;
     let range = page
         .folio
         .section
         .and_then(|s| q.table::<Section>().get(s).map(|s| s.folio_range))
         .unwrap_or((0, u32::MAX));
-    let taken: BTreeSet<u32> = pages.iter().map(|(_, p)| p.folio.number).collect();
-    let mut out: Vec<u32> = Vec::new();
-    let mut before = page.folio.number;
-    while out.len() < count {
-        before = folio_in_section(range, Some(before), |n| !taken.contains(&n))?;
-        out.push(before);
-    }
-    Some(out)
+    let out = free_folios(q, range, page.folio.number, count);
+    (out.len() == count).then_some(out)
 }
 
 /// Applies `f` to every language string of `src` (or to its neutral text).

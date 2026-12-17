@@ -195,8 +195,9 @@ pub use ew_commands::commands::{
 /// The air values of a project that sets none (doc 11 §5.7 rule 14), in per cent: the leakage allowance and the load
 /// share warned above, which Fluid settings… shows in its empty fields.
 pub use ew_derive::air::{LEAKAGE as AIR_LEAKAGE, LOAD_WARNING as AIR_LOAD_WARNING};
-/// The first free folio number after another inside a section's range, as the commands find a new page's.
-pub use ew_derive::folio_in_section;
+/// The first free folio number after another inside a section's range, as the commands find a new page's; the numbers
+/// of new pages made one after another, as a card's further pages and a valve terminal's parts take them.
+pub use ew_derive::{folio_in_section, free_folios};
 /// The headings the window offers the list kinds under, in their order.
 pub use ew_reports::KindGroup as ReportKindGroup;
 /// The name of a list kind and the words it is searched for by, in a shipped language: the window offers the kinds

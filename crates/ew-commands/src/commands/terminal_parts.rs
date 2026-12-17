@@ -45,8 +45,8 @@ pub struct PartAt {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(with = "Option<UuidS>")]
     pub page: Option<Id<Page>>,
-    /// The new page's folio number; absent: the first number after the page before that no page has, inside its
-    /// section's range, as a card's further pages are numbered.
+    /// The new page's folio number; absent: the first number after the page before that no page prints (a sub-page
+    /// 202.1 leaves 202 free), inside its section's range, as a card's further pages are numbered.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub number: Option<u32>,
     /// The new page's title; absent: the title of the page before.

@@ -84,10 +84,10 @@ pub(in crate::shell) fn folio_run(folios: &[String]) -> String {
 
 impl Whole {
     /// The folios of `count` new pages for a card, each the first free number after the one before inside the section's
-    /// range by the commands' rule ([`ew_api::folio_in_section`], doc 10 §3.6), found before anything is made: after
-    /// page `after`, else from the page New page proposes for a wiring page, which is the first of them. A number before
-    /// the page, or past the section's range, is never taken. Else the refusal, which names `what` and the page the next
-    /// one would follow.
+    /// range by the commands' rule ([`ew_api::free_folios`], doc 10 §3.6), found before anything is made: after page
+    /// `after`, else from the page New page proposes for a wiring page, which is the first of them. A number before the
+    /// page, or past the section's range, is never taken. Else the refusal, which names `what` and the page the next one
+    /// would follow.
     pub(in crate::shell) fn card_folios(
         &self,
         after: Option<Uuid>,
@@ -114,30 +114,24 @@ impl Whole {
                 found.map(|(_, s)| s.folio_range)
             })
             .unwrap_or((0, u32::MAX));
-        let labels = self.page_labels();
         let mut out: Vec<String> = Vec::new();
-        let mut before = start.clone();
         if after.is_none() && count > 0 {
             if start.is_empty() {
                 return Err(strings::format(key!("reason-card-page-no-number"), &[what, ""]));
             }
-            out.push(start);
+            out.push(start.clone());
         }
-        while out.len() < count {
-            let next = number(&before).and_then(|k| {
-                ew_api::folio_in_section(range, Some(k), |n| {
-                    let n = n.to_string();
-                    !labels.contains(&n) && !out.contains(&n)
-                })
-            });
-            let Some(next) = next else {
-                return Err(strings::format(
-                    key!("reason-card-page-no-number"),
-                    &[what, &before],
-                ));
-            };
-            before = next.to_string();
-            out.push(before.clone());
+        let found = match (number(&start), self.project_session()) {
+            (Some(k), Some(session)) => ew_api::free_folios(&session.query(), range, k, count - out.len()),
+            _ => Vec::new(),
+        };
+        out.extend(found.iter().map(u32::to_string));
+        if out.len() < count {
+            let before = out.last().unwrap_or(&start);
+            return Err(strings::format(
+                key!("reason-card-page-no-number"),
+                &[what, before],
+            ));
         }
         Ok(out)
     }

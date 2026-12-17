@@ -818,7 +818,7 @@ impl Rule for TerminalNotWhole {
 /// of terminal `d` with its parts by their beginnings ([`ew_derive::drawn_parts`]: a part holding no cell and a box
 /// without a first position left out), the parts before the first one at fault keeping their beginnings and pages,
 /// and from it on the parts flowing on ([`ew_derive::PartFlow`]) over the pages of the parts from it, then onto new
-/// pages, which the command numbers as a card's further pages are numbered. The first at fault is the first that does
+/// pages, numbered as a card's further pages are ([`ew_derive::free_folios_after`]). The first at fault is the first that does
 /// not fit where it stands or stands on a page an earlier part has. The page after which the section has no free
 /// number for the new pages where it has none.
 fn continue_drawing(q: &Q, d: Id<Device>) -> Result<serde_json::Value, Id<ew_schema::Page>> {
@@ -863,14 +863,16 @@ fn continue_drawing(q: &Q, d: Id<Device>) -> Result<serde_json::Value, Id<ew_sch
         .rev()
         .find_map(|(_, page)| *page)
         .unwrap_or(first.page);
-    if new > 0 && ew_derive::free_folios_after(q, last, new).is_none() {
-        return Err(last);
-    }
+    // The new pages' numbers, found here on the whole page order (its generated pages as well, which the command's
+    // own model does not page), as the window finds a card's.
+    let mut numbers = ew_derive::free_folios_after(q, last, new)
+        .ok_or(last)?
+        .into_iter();
     let parts: Vec<serde_json::Value> = drawn
         .into_iter()
         .map(|(cell, page)| match page {
             Some(page) => serde_json::json!({"first": cell + 1, "page": page.to_string()}),
-            None => serde_json::json!({"first": cell + 1}),
+            None => serde_json::json!({"first": cell + 1, "number": numbers.next()}),
         })
         .collect();
     Ok(serde_json::json!({"terminal": d.to_string(), "parts": parts}))

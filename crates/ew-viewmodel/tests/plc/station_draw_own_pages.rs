@@ -74,6 +74,30 @@ fn each_card_goes_on_a_page_of_its_own_the_head_on_the_first_in_one_undo_step() 
     );
 }
 
+/// The cards' pages are numbered by the rule a valve terminal's parts share (doc 10 §3.6, `ew_api::free_folios`), as
+/// the card split numbered them before: a sub-page 106.1 after 105 leaves 106 free, and the station's two cards drawn
+/// from 104 go on 106 and 107.
+#[test]
+fn a_sub_page_leaves_its_number_free_for_a_cards_page() {
+    let tmp = Tmp::new("station-draw-sub-page");
+    let mut s = tmp.sample_in(Mode::Headless, true, "104");
+    done(&mut s, "page.new", json!({"folio": "106.1", "type": "multi_line"}));
+    done(&mut s, "page.goto", json!({"folio": "104"}));
+    done(&mut s, "plc.new_station", json!({}));
+    done(&mut s, "plc.rack_set", json!({"head": "EW-GEN-CPU-1"}));
+    done(&mut s, "plc.rack_create", json!({}));
+    done(&mut s, "plc.rack_add", json!({"part": "EW-GEN-DI-1"}));
+    done(&mut s, "plc.rack_add", json!({"part": "EW-GEN-DO-1"}));
+    let station = s.station_tab().and_then(|t| t.station).expect("the station");
+    done(&mut s, "plc.rack_next", json!({"step": "draw"}));
+    let view = s.rack_view(station).expect("the station's rack");
+    let on: Vec<String> = (view.rows.iter())
+        .filter(|r| r.module.is_some())
+        .filter_map(|r| r.page.clone())
+        .collect();
+    assert_eq!(on, ["106", "107"], "a card a page, 106.1 leaving 106 free");
+}
+
 /// A card of one's own of 32 inputs, wider than a page's row, drawn from the station view by To do's next step (each
 /// card on a page of its own) and by Draw on a page… on a new page (doc 10 §3.6): it continues on pages of its own, one
 /// share of eight channels a page, four pages in a row in the section, each titled by its share's channels; every

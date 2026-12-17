@@ -220,7 +220,7 @@ pub use numbering::{
 };
 pub use pages::{
     GeneratedPage, Origin, PageEntry, PageKey, PageOrder, PageOrderV, PageRef, PageRefStructure, PageTitle,
-    SectionStructure, drawn_page_key, folio_in_section, folio_label, free_folios_after, map_ml,
+    SectionStructure, drawn_page_key, folio_in_section, folio_label, free_folios, free_folios_after, map_ml,
     print_language, printed_tag, printed_text, section_ranks, text_in,
 };
 pub use part_text::{
