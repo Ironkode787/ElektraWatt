@@ -2,7 +2,8 @@
 
 A connection of a placed device that has no wire. Left out: interruption points, terminal connection points, unplaced
 functions, non-physical and optional connection points, and connection points of another discipline (fluid ports are
-EW-FL-001's). A connection joined by a bridge, a rail or a declared link counts as connected. A connection marked not
+EW-FL-001's). A connection joined by a bridge, a rail or a declared link counts as connected, and so does the pin of
+a PLC input a cylinder sensor is plugged into. A connection marked not
 used is reported at info. Each function is checked on the first page it is drawn on.
 
 ## Why

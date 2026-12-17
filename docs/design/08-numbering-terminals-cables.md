@@ -437,7 +437,9 @@ BFS from main; every PE-typed CP not reached → error with the nearest reached 
   entry of a terminating bus connector or a parallel duplicate pin;
 - the pin of a PLC channel whose effective state is spare, reserved or deactivated ([10](10-plc-and-bus.md) §3.2):
   the channel's state already says that the pin stays free, so a card with one used channel gives no warning for the
-  other seven.
+  other seven;
+- the pin of a channel a cylinder sensor is plugged into ([11](11-actuators-sensors.md) §3.4 rule 7): the plug is its
+  connection. A channel whose typed target is no sensor's mark still wants its wire.
 
 Marking a CP `unused` turns the warning into an info.
 

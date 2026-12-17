@@ -1070,7 +1070,9 @@ pub const UNCONNECTED_CP: RuleMeta = RuleMeta {
 /// declared link joins it). A CP marked `unused` is an info. Each function is checked on the first page of its
 /// representations (page order), so a function drawn twice is reported once; one finding per CP, target the
 /// function, discriminator the CP index, shown on that page. Left out too: the pin of a PLC channel whose effective
-/// state is spare, reserved or deactivated (doc 10 §3.2): the channel's state says that it stays unconnected. A pin with an interruption point's unjoined CP within [`MARK_BESIDE_PIN_NM`] of it
+/// state is spare, reserved or deactivated (doc 10 §3.2): the channel's state says that it stays unconnected; and the
+/// pin of a channel a cylinder sensor is plugged into (doc 11 §3.4 rule 7): the plug is its connection. A pin with an
+/// interruption point's unjoined CP within [`MARK_BESIDE_PIN_NM`] of it
 /// on the page says so, and its quick fix joins the two instead of marking the pin not used (a mark dropped a
 /// grid step beside a supply pin, and the fix offered was "Mark not used").
 #[derive(Clone, Copy, Debug)]
@@ -1175,7 +1177,7 @@ impl Rule for UnconnectedCp {
                 let at = EndpointKey::Cp(f, c.idx);
                 if q.idx().connections_at(at).next().is_some()
                     || partition.is_node(at)
-                    || idle_channel_pin(q, f, c.idx)
+                    || channel_pin_needs_no_wire(q, f, c.idx)
                 {
                     continue;
                 }
@@ -1250,18 +1252,25 @@ fn mark_unused(function: &Function, idx: u16) -> Option<QuickFix> {
     })
 }
 
-/// Whether CP `idx` of `function` is the pin of a PLC channel whose effective state (doc 10 §3.2) says it is meant to
-/// stay unconnected: spare, reserved or deactivated.
-fn idle_channel_pin(q: &Q, function: Id<Function>, idx: u16) -> bool {
+/// Whether CP `idx` of `function` is the pin of a PLC channel that needs no wire there: one whose effective state (doc
+/// 10 §3.2) says it is meant to stay unconnected (spare, reserved or deactivated), or one a cylinder sensor is plugged
+/// into (its target the sensor's mark, doc 11 §3.4 rule 7). A channel whose typed target is anything else still wants
+/// its wire.
+fn channel_pin_needs_no_wire(q: &Q, function: Id<Function>, idx: u16) -> bool {
     q.get::<ChannelsByCp>(()).at_cp(function, idx).any(|channel| {
         q.table::<Channel>().get(channel).is_some_and(|c| {
-            q.get::<ChannelStates>(c.module).iter().any(|(id, state)| {
-                *id == channel
-                    && matches!(
-                        state,
-                        EffectiveState::Spare | EffectiveState::Reserved | EffectiveState::Deactivated
-                    )
-            })
+            let plugged = c
+                .target
+                .and_then(|t| Some((t, q.functions().get(t)?.device?)))
+                .is_some_and(|(t, sensor)| ew_derive::mark_function(q, sensor) == Some(t));
+            plugged
+                || q.get::<ChannelStates>(c.module).iter().any(|(id, state)| {
+                    *id == channel
+                        && matches!(
+                            state,
+                            EffectiveState::Spare | EffectiveState::Reserved | EffectiveState::Deactivated
+                        )
+                })
         })
     })
 }

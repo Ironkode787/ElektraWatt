@@ -356,6 +356,50 @@ fn a_plugged_sensor_prints_its_input_and_is_unplugged_in_words() {
     );
 }
 
+/// EW-POT-009 counts the pin of an input a cylinder sensor is plugged into as connected (rule 7: the plug is its
+/// connection): four sensors plugged into the inputs of -104A1 leave no finding on the card, while an input of the same
+/// card whose typed target is no sensor still wants its wire.
+#[test]
+fn a_plugged_input_s_pin_needs_no_wire() {
+    let mut s = common::sample();
+    let (m1, m2) = (device(&s, "-201M1"), device(&s, "-201M2"));
+    add(&mut s, &[m1, m2], json!(["retracted", "extended"]));
+    let q = s.query();
+    let sensors: Vec<Uuid> = [m1, m2]
+        .iter()
+        .flat_map(|a| mounted(&q, *a))
+        .map(|(_, d)| d.as_uuid())
+        .collect();
+    drop(q);
+    let station = device(&s, "-104A1");
+    let (cmd, pairs) = s
+        .plug_into_station(&sensors, station.as_uuid())
+        .expect("free inputs");
+    assert_eq!(pairs.len(), 4, "{pairs:?}");
+    s.execute(&cmd).expect("plugged");
+    assert_eq!(unwired_pins(&s, "-104A1-A1:"), Vec::<String>::new());
+    let q = s.query();
+    let free = (ew_derive::free_inputs(&q, None).into_iter())
+        .find(|f| f.station == station)
+        .expect("a free input of -104A1");
+    let cylinder = (q.functions().iter())
+        .find(|(_, f)| f.device == Some(m1))
+        .map(|(id, _)| id)
+        .expect("-201M1's function");
+    drop(q);
+    run(
+        &mut s,
+        "fields.set",
+        json!({"kind": "channel", "targets": [free.channel.to_string()], "path": "target", "value": cylinder.to_string()}),
+    );
+    assert_eq!(
+        unwired_pins(&s, "-104A1-A1:").len(),
+        1,
+        "{:?}",
+        unwired_pins(&s, "-104A1-A1:")
+    );
+}
+
 /// Rules 2, 6, 8 and 10, wired: a sensor of -201M1 whose electrical symbol is drawn beside a free input's pin and wired
 /// to it reaches that input, its way wired: its mark prints the input's address, its Input row the address, the
 /// place of its electrical symbol and "wired"; once its supply is wired too no pin of it lacks a wire; and it is
