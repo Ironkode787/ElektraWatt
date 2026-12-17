@@ -56,7 +56,7 @@ impl Whole {
         let rows = self.page_rows();
         let first = cmd.parts.iter().find_map(|p| p.page).map(|p| p.as_uuid());
         let folio = first
-            .and_then(|page| rows.into_iter().find(|r| r.id == page))
+            .and_then(|page| rows.iter().find(|r| r.id == page))
             .map(|r| r.folio.clone());
         cmd.keep = folio.and_then(|f| crate::shell::copies::fluid_keep(session, &f));
         Some(Ok(cmd))

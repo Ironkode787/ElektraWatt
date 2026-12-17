@@ -46,7 +46,12 @@ pub(crate) fn fluid_page(s: &Session) -> Uuid {
 
 /// A valve terminal of the person's own, copied from the starter `EW-GEN-VTM-2` with the part number `number`, of
 /// `count` positions with two outputs each, made in `range` (none: one size): its copy ID and its document.
-pub(crate) fn own_terminal(s: &Session, number: &str, range: Option<(u16, u16)>, count: u16) -> (Uuid, Value) {
+pub(crate) fn own_terminal(
+    s: &Session,
+    number: &str,
+    range: Option<(u16, u16)>,
+    count: u16,
+) -> (Uuid, Value) {
     let starter = Id::from_uuid(library_part(s, "EW-GEN-VTM-2"));
     let copy = s
         .library_parts()
@@ -169,7 +174,11 @@ pub(crate) fn valve_copies(s: &Session, terminal: Uuid, valve: Uuid) -> Vec<Valu
 }
 
 /// `valve.set_positions` of `rows` (`(position, holds)`), with the valve part's copies.
-pub(crate) fn set_positions(s: &mut Session, terminal: Uuid, rows: &[(u32, Value)]) -> Result<ew_api::Receipt, String> {
+pub(crate) fn set_positions(
+    s: &mut Session,
+    terminal: Uuid,
+    rows: &[(u32, Value)],
+) -> Result<ew_api::Receipt, String> {
     let valve = library_part(s, "EW-GEN-VLV-3");
     let rows: Vec<Value> = rows
         .iter()

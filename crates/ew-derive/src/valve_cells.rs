@@ -543,7 +543,7 @@ impl PartRoom {
                     .as_ref()?
                     .outline
                     .iter()
-                    .map(|p| crate::rep_point(&r, grid, *p))
+                    .map(|p| crate::rep_point(r, grid, *p))
                     .collect::<Option<_>>()?;
                 let xs = pts.iter().map(|p| p.x.0);
                 let ys = pts.iter().map(|p| p.y.0);
@@ -691,6 +691,9 @@ pub fn flow_parts<P: Clone>(
     out
 }
 
+/// Where a part of a valve terminal stands: its page and its box's top-left corner.
+pub type PartPlace = (Id<Page>, Pt2);
+
 /// How the parts of a valve terminal are laid out (doc 11 §3.2, *A terminal over several pages*, rule 6): its cells'
 /// widths, its boxes' pitch and the first part's place, which a part on a new page takes. With [`flow_parts`] the one
 /// layout of the placing proposal, Start a part here, a raised count and EW-FL-021's fix.
@@ -721,7 +724,7 @@ impl PartFlow {
 
     /// How many cells from cell `first` (0-based) a part holds where it stands ([`PartRoom::fitting`]): on page `page`
     /// with its top-left corner `at`, else (`None`) on a new page made like page `like` at the first part's place.
-    pub fn fit(&self, q: &Q, place: Option<(Id<Page>, Pt2)>, like: Id<Page>, first: usize) -> usize {
+    pub fn fit(&self, q: &Q, place: Option<PartPlace>, like: Id<Page>, first: usize) -> usize {
         let n = self.extents.len();
         let (room, at) = match place {
             Some((page, at)) => (PartRoom::on_page(q, page, self.terminal), at),
@@ -744,9 +747,9 @@ impl PartFlow {
         &self,
         q: &Q,
         from: usize,
-        places: &[(Id<Page>, Pt2)],
+        places: &[PartPlace],
         like: Id<Page>,
-    ) -> Vec<(usize, Option<(Id<Page>, Pt2)>)> {
+    ) -> Vec<(usize, Option<PartPlace>)> {
         flow_parts(self.extents.len(), from, places, |place, first| {
             self.fit(q, place.copied(), like, first)
         })

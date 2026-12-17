@@ -376,15 +376,15 @@ pub(super) fn slotted_boxes(tx: &TxBuilder<'_>, terminal: Id<Device>) -> Vec<Slo
         .collect()
 }
 
+/// A box that does not fit where it stands ([`unfit_box`]): its page, how many fit there, and the cells it holds.
+pub(crate) type Unfit = (Id<Page>, usize, std::ops::Range<usize>);
+
 /// A box of valve terminal `terminal` drawn as its positions that does not fit where it stands (doc 11 §3.2 rules 2
 /// and 4 of the count; *A terminal over several pages*, rule 8): it leaves its page's drawing area or overlaps
 /// another device's box (`ew_derive::PartRoom`, the one fit). The page, how many of the terminal's own positions
 /// fit there (its modules' positions after them), of a part of a terminal drawn in parts how many of its cells, and
 /// the cells the box holds; `None` when every box fits. A box that holds no cell is left out.
-pub(crate) fn unfit_box(
-    tx: &mut TxBuilder<'_>,
-    terminal: Id<Device>,
-) -> Result<Option<(Id<Page>, usize, std::ops::Range<usize>)>, CmdError> {
+pub(crate) fn unfit_box(tx: &mut TxBuilder<'_>, terminal: Id<Device>) -> Result<Option<Unfit>, CmdError> {
     let cells = cells_in(tx, terminal);
     let own = cells.iter().filter(|(m, _, _)| *m == terminal).count();
     let extra = cells.len().saturating_sub(own);

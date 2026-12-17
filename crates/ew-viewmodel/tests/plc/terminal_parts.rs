@@ -16,7 +16,11 @@ use serde_json::{Value, json};
 fn hanging(tmp: &Tmp) -> ShellModel {
     let mut s = tmp.empty_shell(Mode::Headless);
     make_project(&mut s, &tmp.0.join("new.ew"), &[("102", "fluid", "Fluid")]);
-    done(&mut s, "place.pick", json!({"part": "EW-GEN-VTM-2", "template": 0}));
+    done(
+        &mut s,
+        "place.pick",
+        json!({"part": "EW-GEN-VTM-2", "template": 0}),
+    );
     done(&mut s, "fluid.positions", json!({"text": "24"}));
     s
 }
@@ -101,11 +105,21 @@ fn a_terminal_too_wide_for_its_page_is_placed_in_parts() {
     let t = terminal_on_show(&s);
     let drawn = parts(&s, t);
     assert_eq!((drawn.len(), drawn[0].clone()), (pages + 1, 0..k), "{drawn:?}");
-    assert_eq!(folios(&s).len(), pages + 2, "page 1, 102 and the new pages: {:?}", folios(&s));
+    assert_eq!(
+        folios(&s).len(),
+        pages + 2,
+        "page 1, 102 and the new pages: {:?}",
+        folios(&s)
+    );
     let toast = s.toast().map(|t| t.text.clone()).unwrap_or_default();
     assert!(toast.contains(" is drawn on 102"), "{toast}");
     done(&mut s, "edit.undo", Value::Null);
-    assert_eq!(folios(&s).len(), 2, "one undo takes it all back: {:?}", folios(&s));
+    assert_eq!(
+        folios(&s).len(),
+        2,
+        "one undo takes it all back: {:?}",
+        folios(&s)
+    );
 }
 
 /// Rules 12 and 13: the station view's right click on a position of a terminal placed in parts holds Start a part
@@ -125,26 +139,46 @@ fn the_station_view_changes_the_parts() {
     let k = before[0].end;
     select(&mut s, t, k);
     let at_end = menu(&s);
-    let next = at_end.iter().find(|(l, ..)| l == "Move to the next part").expect("on the part's last cell");
+    let next = at_end
+        .iter()
+        .find(|(l, ..)| l == "Move to the next part")
+        .expect("on the part's last cell");
     assert!(!next.1, "the next part is full");
     assert!(
-        next.2.as_deref().is_some_and(|why| why.contains("do not fit on 103")),
+        next.2
+            .as_deref()
+            .is_some_and(|why| why.contains("do not fit on 103")),
         "{next:?}"
     );
     for label in ["Start a part here", "Move part to page"] {
-        assert!(at_end.iter().any(|(l, on, _)| l == label && *on), "{label}: {at_end:?}");
+        assert!(
+            at_end.iter().any(|(l, on, _)| l == label && *on),
+            "{label}: {at_end:?}"
+        );
     }
     select(&mut s, t, k + 1);
     let at_start = menu(&s);
     assert!(
-        at_start.iter().any(|(l, on, _)| l == "Move to the part before" && !on),
+        at_start
+            .iter()
+            .any(|(l, on, _)| l == "Move to the part before" && !on),
         "{at_start:?}"
     );
-    assert!(!at_start.iter().any(|(l, ..)| l == "Start a part here"), "a part begins there: {at_start:?}");
-    done(&mut s, "plc.rack_select", json!({"head": true}));
-    let join = menu(&s).into_iter().find(|(l, ..)| l == "Join the drawing").expect("on the head");
     assert!(
-        !join.1 && join.2.as_deref().is_some_and(|why| why.starts_with("Positions 1–24 of ")),
+        !at_start.iter().any(|(l, ..)| l == "Start a part here"),
+        "a part begins there: {at_start:?}"
+    );
+    done(&mut s, "plc.rack_select", json!({"head": true}));
+    let join = menu(&s)
+        .into_iter()
+        .find(|(l, ..)| l == "Join the drawing")
+        .expect("on the head");
+    assert!(
+        !join.1
+            && join
+                .2
+                .as_deref()
+                .is_some_and(|why| why.starts_with("Positions 1–24 of ")),
         "{join:?}"
     );
     select(&mut s, t, 2);
@@ -176,9 +210,11 @@ fn the_station_view_changes_the_parts() {
     );
     done(&mut s, "preview.apply", json!({}));
     let fix = s.station_todo().into_iter().find_map(|t| match t.fix {
-        Some(TodoFix::Action { label, action, params }) if label == "Continue the drawing" => {
-            Some((action, params))
-        }
+        Some(TodoFix::Action {
+            label,
+            action,
+            params,
+        }) if label == "Continue the drawing" => Some((action, params)),
         _ => None,
     });
     let (action, params) = fix.unwrap_or_else(|| panic!("To do: {:?}", s.station_todo()));
@@ -186,7 +222,9 @@ fn the_station_view_changes_the_parts() {
     done(&mut s, "preview.apply", json!({}));
     assert!(parts(&s, t)[0].end < k, "{:?}", parts(&s, t));
     assert!(
-        !s.station_todo().iter().any(|t| matches!(&t.fix, Some(TodoFix::Action { label, .. }) if label == "Continue the drawing")),
+        !s.station_todo().iter().any(
+            |t| matches!(&t.fix, Some(TodoFix::Action { label, .. }) if label == "Continue the drawing")
+        ),
         "{:?}",
         s.station_todo()
     );

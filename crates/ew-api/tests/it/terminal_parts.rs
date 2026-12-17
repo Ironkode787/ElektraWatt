@@ -29,7 +29,11 @@ fn place_vt32(s: &mut Session, count: u16) -> Uuid {
 }
 
 /// `valve_terminal.draw_parts` of `terminal` in `parts`, each `(first, page)` (`None`: a new page).
-fn draw_parts(s: &mut Session, terminal: Uuid, parts: &[(u32, Option<Uuid>)]) -> Result<ew_api::Receipt, String> {
+fn draw_parts(
+    s: &mut Session,
+    terminal: Uuid,
+    parts: &[(u32, Option<Uuid>)],
+) -> Result<ew_api::Receipt, String> {
     let parts: Vec<Value> = parts
         .iter()
         .map(|(first, page)| match page {
@@ -65,7 +69,11 @@ fn parts(s: &Session, terminal: Uuid) -> Vec<(String, Option<u32>)> {
     let mut boxes: Vec<(Uuid, String, Option<u32>)> = ew_derive::terminal_parts(&q, Id::from_uuid(terminal))
         .into_iter()
         .map(|p| {
-            let folio = q.pages().get(p.page).map(|p| ew_derive::folio_label(p)).unwrap_or_default();
+            let folio = q
+                .pages()
+                .get(p.page)
+                .map(|p| ew_derive::folio_label(p))
+                .unwrap_or_default();
             (p.rep.as_uuid(), folio, p.first_position)
         })
         .collect();
@@ -97,8 +105,8 @@ fn his_terminal_of_32_positions_is_drawn_on_four_pages() {
     let mut s = project(2301);
     let t = place_vt32(&mut s, 32);
     let p201 = fluid_page(&s);
-    let r = draw_parts(&mut s, t, &[(1, Some(p201)), (9, None), (17, None), (25, None)])
-        .expect("drawn in parts");
+    let r =
+        draw_parts(&mut s, t, &[(1, Some(p201)), (9, None), (17, None), (25, None)]).expect("drawn in parts");
     assert_eq!(
         parts(&s, t),
         [
@@ -109,12 +117,20 @@ fn his_terminal_of_32_positions_is_drawn_on_four_pages() {
         ]
     );
     let said = notices(&r);
-    for line in ["positions 1–8 on 201", "positions 9–16 on a new page 202", "positions 25–32 on a new page 204"] {
+    for line in [
+        "positions 1–8 on 201",
+        "positions 9–16 on a new page 202",
+        "positions 25–32 on a new page 204",
+    ] {
         assert!(said.iter().any(|n| n == line), "{line}: {said:?}");
     }
     let title = |s: &Session, folio: &str| {
         let q = s.query();
-        let page = q.pages().iter().find(|(_, p)| ew_derive::folio_label(p) == folio).map(|(_, p)| p.title.clone());
+        let page = q
+            .pages()
+            .iter()
+            .find(|(_, p)| ew_derive::folio_label(p) == folio)
+            .map(|(_, p)| p.title.clone());
         page.expect("the page")
     };
     assert_eq!(title(&s, "203"), title(&s, "201"), "titled as the page before");
@@ -132,7 +148,11 @@ fn parts_that_break_the_rules_are_refused_in_words() {
     let p201 = fluid_page(&s);
     let name = tag(&s, t);
     let before = parts(&s, t);
-    for bad in [vec![(2, Some(p201))], vec![(1, Some(p201)), (1, None)], vec![(1, Some(p201)), (40, None)]] {
+    for bad in [
+        vec![(2, Some(p201))],
+        vec![(1, Some(p201)), (1, None)],
+        vec![(1, Some(p201)), (40, None)],
+    ] {
         let e = draw_parts(&mut s, t, &bad).expect_err("not rising");
         assert!(
             e.contains(&format!(
@@ -141,15 +161,25 @@ fn parts_that_break_the_rules_are_refused_in_words() {
             "{e}"
         );
     }
-    run(&mut s, "page.create", json!({"kind": "multi_line", "number": 105})).expect("page 105");
+    run(
+        &mut s,
+        "page.create",
+        json!({"kind": "multi_line", "number": 105}),
+    )
+    .expect("page 105");
     let p105 = page_of(&s, "105");
     let e = draw_parts(&mut s, t, &[(1, Some(p201)), (9, Some(p105))]).expect_err("not fluid");
     assert!(e.contains("page 105 is no fluid page"), "{e}");
     let e = draw_parts(&mut s, t, &[(1, Some(p201)), (9, Some(p201))]).expect_err("one page");
-    assert!(e.contains(&format!("two parts of {name} would stand on 201")), "{e}");
+    assert!(
+        e.contains(&format!("two parts of {name} would stand on 201")),
+        "{e}"
+    );
     let e = draw_parts(&mut s, t, &[(1, Some(p201)), (16, None)]).expect_err("1 to 15 do not fit");
     assert!(
-        e.contains(&format!("positions 1–15 of {name} do not fit on 201 where the part stands: 8 do")),
+        e.contains(&format!(
+            "positions 1–15 of {name} do not fit on 201 where the part stands: 8 do"
+        )),
         "{e}"
     );
     assert_eq!(parts(&s, t), before, "nothing written");
@@ -216,8 +246,12 @@ fn tubes(s: &Session) -> Vec<(Option<i64>, usize, usize)> {
 #[test]
 fn a_cut_moved_by_one_keeps_the_valves_tubes_through_pairs() {
     let mut s = project(2303);
-    run(&mut s, "project.settings.set", json!({"member": "fluid", "value": {"line_tags": "page_counter"}}))
-        .expect("tags");
+    run(
+        &mut s,
+        "project.settings.set",
+        json!({"member": "fluid", "value": {"line_tags": "page_counter"}}),
+    )
+    .expect("tags");
     let t = place_vt32(&mut s, 12);
     let p201 = fluid_page(&s);
     draw_parts(&mut s, t, &[(1, Some(p201)), (9, None)]).expect("two parts");
@@ -257,7 +291,12 @@ fn a_cut_moved_by_one_keeps_the_valves_tubes_through_pairs() {
         .expect("a tube");
         lines.push(r.outcome.primary.expect("the line").1.to_string());
     }
-    run(&mut s, "fluid.length.set", json!({"lines": [lines[0]], "length": 400_000_000})).expect("400 mm");
+    run(
+        &mut s,
+        "fluid.length.set",
+        json!({"lines": [lines[0]], "length": 400_000_000}),
+    )
+    .expect("400 mm");
     let fit = library_part(&s, "EW-GEN-FIT-6");
     let copies = s.module_part_copies(fit);
     run(&mut s, "library.embed", json!({"copies": copies})).expect("the fitting");
@@ -280,8 +319,14 @@ fn a_cut_moved_by_one_keeps_the_valves_tubes_through_pairs() {
     );
     let said = notices(&r);
     let name = tag(&s, device8.as_uuid());
-    assert!(said.contains(&format!("position 8: {name} moves to 202")), "{said:?}");
-    let kept: Vec<&String> = said.iter().filter(|n| n.contains("continues through the pair")).collect();
+    assert!(
+        said.contains(&format!("position 8: {name} moves to 202")),
+        "{said:?}"
+    );
+    let kept: Vec<&String> = said
+        .iter()
+        .filter(|n| n.contains("continues through the pair"))
+        .collect();
     assert_eq!(kept.len(), 2, "{said:?}");
     assert!(kept.iter().all(|n| n.contains("is listed as 202.")), "{kept:?}");
     let ips = |s: &Session| {
@@ -296,9 +341,16 @@ fn a_cut_moved_by_one_keeps_the_valves_tubes_through_pairs() {
     let r = draw_parts(&mut s, t, &[(1, Some(p201)), (9, Some(p202))]).expect("moved back");
     assert_eq!(drawn_on(&s, valve8), ["201"]);
     assert_eq!(ips(&s), 0, "the pairs go");
-    assert_eq!(tubes(&s), [(None, 0, 1), (Some(400_000_000), 2, 1)], "each tube one line again");
     assert_eq!(
-        notices(&r).iter().filter(|n| n.contains("is drawn whole on 201 again")).count(),
+        tubes(&s),
+        [(None, 0, 1), (Some(400_000_000), 2, 1)],
+        "each tube one line again"
+    );
+    assert_eq!(
+        notices(&r)
+            .iter()
+            .filter(|n| n.contains("is drawn whole on 201 again"))
+            .count(),
         2,
         "{:?}",
         notices(&r)
@@ -313,8 +365,12 @@ fn a_raised_count_flows_onto_a_new_page_and_a_lowered_one_takes_it_back() {
     let (_, doc) = own_terminal(&s, "VT-32", Some((8, 32)), 8);
     let t = place_part(&mut s, &doc, Some(8), AT, None).expect("placed whole");
     assert_eq!(parts(&s, t), [("201".to_owned(), None)]);
-    let e = run(&mut s, "valve_terminal.set_count", json!({"terminal": t.to_string(), "count": 12}))
-        .expect_err("a script without new pages");
+    let e = run(
+        &mut s,
+        "valve_terminal.set_count",
+        json!({"terminal": t.to_string(), "count": 12}),
+    )
+    .expect_err("a script without new pages");
     assert!(e.contains("do not fit on 201 where its box stands"), "{e}");
     let r = run(
         &mut s,
@@ -322,14 +378,29 @@ fn a_raised_count_flows_onto_a_new_page_and_a_lowered_one_takes_it_back() {
         json!({"terminal": t.to_string(), "count": 12, "new_pages": [{}]}),
     )
     .expect("raised onto a new page");
-    assert_eq!(parts(&s, t), [("201".to_owned(), Some(1)), ("202".to_owned(), Some(9))]);
-    assert!(notices(&r).iter().any(|n| n == "positions 9–12 on a new page 202"), "{:?}", notices(&r));
-    let r = run(&mut s, "valve_terminal.set_count", json!({"terminal": t.to_string(), "count": 8}))
-        .expect("lowered");
+    assert_eq!(
+        parts(&s, t),
+        [("201".to_owned(), Some(1)), ("202".to_owned(), Some(9))]
+    );
+    assert!(
+        notices(&r)
+            .iter()
+            .any(|n| n == "positions 9–12 on a new page 202"),
+        "{:?}",
+        notices(&r)
+    );
+    let r = run(
+        &mut s,
+        "valve_terminal.set_count",
+        json!({"terminal": t.to_string(), "count": 8}),
+    )
+    .expect("lowered");
     assert_eq!(parts(&s, t), [("201".to_owned(), None)]);
     assert_eq!(folios(&s), ["1", "201"], "the emptied page goes");
     assert!(
-        notices(&r).iter().any(|n| n == "page 202 holds nothing after the move and goes with it"),
+        notices(&r)
+            .iter()
+            .any(|n| n == "page 202 holds nothing after the move and goes with it"),
         "{:?}",
         notices(&r)
     );
@@ -420,16 +491,24 @@ fn a_box_filled_past_its_page_is_found_and_its_drawing_continued() {
     assert_eq!(f.len(), 1, "{f:#?}");
     let en = ew_checks::render(&f[0], "en-GB");
     assert!(
-        en.starts_with(&format!("positions 1–8 of {name} leave the drawing area of 201: ")) && en.ends_with(" fit there"),
+        en.starts_with(&format!(
+            "positions 1–8 of {name} leave the drawing area of 201: "
+        )) && en.ends_with(" fit there"),
         "{en}"
     );
     let nl = ew_checks::render(&f[0], "nl-NL");
     assert!(
-        nl.starts_with(&format!("posities 1–8 van {name} vallen buiten het tekenvlak van 201: er passen er ")),
+        nl.starts_with(&format!(
+            "posities 1–8 van {name} vallen buiten het tekenvlak van 201: er passen er "
+        )),
         "{nl}"
     );
     assert_eq!(f[0].severity, ew_checks::Severity::Error, "an error at a release");
-    assert_eq!(found(&s, false)[0].severity, ew_checks::Severity::Warning, "a warning while drawing");
+    assert_eq!(
+        found(&s, false)[0].severity,
+        ew_checks::Severity::Warning,
+        "a warning while drawing"
+    );
     let fix = f[0].fix.clone().expect("Continue the drawing");
     assert_eq!(fix.label.english(), "Continue the drawing");
     run(&mut s, &fix.command, fix.params).expect("continued");
@@ -474,7 +553,12 @@ fn an_older_box_drawn_as_its_positions_past_its_page_is_found_and_continued() {
         .find(|k| k.0 == ew_schema::Kind::Representation)
         .map(|k| k.1)
         .expect("the box");
-    run(&mut s, "valve_terminal.draw_slots", json!({"rep": free.to_string()})).expect("drawn as its positions");
+    run(
+        &mut s,
+        "valve_terminal.draw_slots",
+        json!({"rep": free.to_string()}),
+    )
+    .expect("drawn as its positions");
     let t = s
         .query()
         .reps()
@@ -486,8 +570,12 @@ fn an_older_box_drawn_as_its_positions_past_its_page_is_found_and_continued() {
     let name = tag(&s, t);
     let f = found(&s, true);
     assert_eq!(
-        f.iter().map(|f| ew_checks::render(f, "en-GB")).collect::<Vec<_>>(),
-        [format!("positions 1–32 of {name} leave the drawing area of 201: 8 fit there")]
+        f.iter()
+            .map(|f| ew_checks::render(f, "en-GB"))
+            .collect::<Vec<_>>(),
+        [format!(
+            "positions 1–32 of {name} leave the drawing area of 201: 8 fit there"
+        )]
     );
     let fix = f[0].fix.clone().expect("Continue the drawing");
     run(&mut s, &fix.command, fix.params).expect("continued");
@@ -508,7 +596,12 @@ fn an_older_box_drawn_as_its_positions_past_its_page_is_found_and_continued() {
 #[test]
 fn a_terminal_whose_section_is_full_is_found_without_a_fix() {
     let mut s = crate::common::new_project(2307);
-    let r = run(&mut s, "section.create", json!({"number": 9, "folio_range": [201, 202]})).expect("a section");
+    let r = run(
+        &mut s,
+        "section.create",
+        json!({"number": 9, "folio_range": [201, 202]}),
+    )
+    .expect("a section");
     let section = crate::common::made(&r);
     for n in [201, 202] {
         run(
@@ -522,7 +615,10 @@ fn a_terminal_whose_section_is_full_is_found_without_a_fix() {
     let f = found(&s, true);
     assert_eq!(f.len(), 1, "{f:#?}");
     let en = ew_checks::render(&f[0], "en-GB");
-    assert!(en.ends_with("fit there; the section has no free page number after 201"), "{en}");
+    assert!(
+        en.ends_with("fit there; the section has no free page number after 201"),
+        "{en}"
+    );
     assert!(en.starts_with(&format!("positions 1–8 of {name}")), "{en}");
     assert!(
         ew_checks::render(&f[0], "nl-NL").ends_with("; de sectie heeft na 201 geen vrij paginanummer"),
@@ -535,7 +631,10 @@ fn a_terminal_whose_section_is_full_is_found_without_a_fix() {
 /// parts existed, holds no finding; its box beginning at position 2, or a second part on its page, is named in words.
 #[test]
 fn parts_out_of_order_or_on_one_page_are_found_in_words() {
-    assert!(found(&crate::common::sample(), true).is_empty(), "a terminal drawn before is whole");
+    assert!(
+        found(&crate::common::sample(), true).is_empty(),
+        "a terminal drawn before is whole"
+    );
     let edited = |second: Option<u32>, first: u32| {
         let (project, mut records, lib) = crate::common::sample_records();
         let at = records
@@ -561,14 +660,30 @@ fn parts_out_of_order_or_on_one_page_are_found_in_words() {
     let s = edited(None, 2);
     let f = found(&s, true);
     let q = s.query();
-    let rep = q.reps().get(Id::from_uuid(f[0].targets[0].id.as_uuid())).expect("the box").clone();
-    let terminal = q.functions().get(rep.functions[0]).and_then(|f| f.device).expect("its terminal");
+    let rep = q
+        .reps()
+        .get(Id::from_uuid(f[0].targets[0].id.as_uuid()))
+        .expect("the box")
+        .clone();
+    let terminal = q
+        .functions()
+        .get(rep.functions[0])
+        .and_then(|f| f.device)
+        .expect("its terminal");
     let name = ew_derive::short_tag(&q, terminal);
-    let page = q.pages().get(rep.page).map(|p| ew_derive::folio_label(p)).expect("its page");
+    let page = q
+        .pages()
+        .get(rep.page)
+        .map(|p| ew_derive::folio_label(p))
+        .expect("its page");
     drop(q);
     assert_eq!(
-        f.iter().map(|f| ew_checks::render(f, "en-GB")).collect::<Vec<_>>(),
-        [format!("{name} is drawn in parts that do not each begin after the one before ({page})")]
+        f.iter()
+            .map(|f| ew_checks::render(f, "en-GB"))
+            .collect::<Vec<_>>(),
+        [format!(
+            "{name} is drawn in parts that do not each begin after the one before ({page})"
+        )]
     );
     assert_eq!(
         ew_checks::render(&f[0], "nl-NL"),
@@ -576,8 +691,12 @@ fn parts_out_of_order_or_on_one_page_are_found_in_words() {
     );
     let f = found(&edited(Some(3), 1), true);
     assert_eq!(
-        f.iter().map(|f| ew_checks::render(f, "en-GB")).collect::<Vec<_>>(),
-        [format!("{name} has two parts on {page}: each part stands on a fluid page of its own")]
+        f.iter()
+            .map(|f| ew_checks::render(f, "en-GB"))
+            .collect::<Vec<_>>(),
+        [format!(
+            "{name} has two parts on {page}: each part stands on a fluid page of its own"
+        )]
     );
 }
 
@@ -604,7 +723,10 @@ fn a_middle_part_draws_its_cells_cut_and_marked() {
     assert!(!v.supply, "the supply end stands on the first part alone");
     let marks: Vec<(bool, &str)> = v.marks.iter().map(|m| (m.right, m.text.as_str())).collect();
     assert_eq!(marks.len(), 2, "{marks:?}");
-    assert!(!marks[0].0 && marks[0].1.starts_with("201-") && marks[0].1.ends_with(" →"), "{marks:?}");
+    assert!(
+        !marks[0].0 && marks[0].1.starts_with("201-") && marks[0].1.ends_with(" →"),
+        "{marks:?}"
+    );
     assert!(marks[1].0 && marks[1].1.starts_with("→ 203-"), "{marks:?}");
     let page_of_rep = |r: Id<ew_schema::Representation>| q.reps().get(r).map(|r| r.page.as_uuid());
     assert_eq!(page_of_rep(v.marks[0].target), Some(p201));
@@ -637,7 +759,9 @@ fn a_valve_in_its_cell_prints_its_tag_under_the_box() {
         .iter()
         .flat_map(|v| v.cells.iter())
         .filter_map(|(_, c)| match c {
-            ew_scene::page::CellView::Valve { seated: Some(rep), .. } => Some(rep.as_uuid()),
+            ew_scene::page::CellView::Valve {
+                seated: Some(rep), ..
+            } => Some(rep.as_uuid()),
             _ => None,
         })
         .collect();
@@ -653,12 +777,19 @@ fn a_valve_in_its_cell_prints_its_tag_under_the_box() {
         .max()
         .expect("the box");
     for rep in &seated {
-        let at = tables.reps.iter().find(|r| r.id == *rep).and_then(|r| r.tag_at).expect("its tag");
+        let at = tables
+            .reps
+            .iter()
+            .find(|r| r.id == *rep)
+            .and_then(|r| r.tag_at)
+            .expect("its tag");
         assert!(at.1 > bottom, "{rep}: {at:?} under {bottom}");
     }
     let check = s.check(&ew_api::checks::PRE_DELIVERY, ew_api::checks::CheckMode::Release);
     let on_texts: Vec<String> = (check.findings.iter())
-        .filter(|f| f.page == Some(Id::from_uuid(page)) && (f.rule == "EW-CORE-075" || f.rule == "EW-CORE-076"))
+        .filter(|f| {
+            f.page == Some(Id::from_uuid(page)) && (f.rule == "EW-CORE-075" || f.rule == "EW-CORE-076")
+        })
         .map(|f| ew_checks::render(f, "en-GB"))
         .collect();
     assert_eq!(on_texts, Vec::<String>::new());
@@ -679,9 +810,17 @@ fn view_parts(s: &Session, terminal: Uuid) -> Vec<(String, std::ops::Range<usize
 }
 
 /// What a station view's change draws: each part's first position and page; else the sentence that refuses it.
-fn change(s: &Session, terminal: Uuid, change: &ew_api::output::PartsChange) -> Result<Vec<(u32, Option<Uuid>)>, String> {
+fn change(
+    s: &Session,
+    terminal: Uuid,
+    change: &ew_api::output::PartsChange,
+) -> Result<Vec<(u32, Option<Uuid>)>, String> {
     match s.parts_change(terminal, change).expect("the entry applies") {
-        Ok(cmd) => Ok(cmd.parts.iter().map(|p| (p.first, p.page.map(|p| p.as_uuid()))).collect()),
+        Ok(cmd) => Ok(cmd
+            .parts
+            .iter()
+            .map(|p| (p.first, p.page.map(|p| p.as_uuid())))
+            .collect()),
         Err(words) => Err(words.english()),
     }
 }
@@ -694,10 +833,18 @@ fn the_station_view_names_the_parts_and_where_each_position_is_drawn() {
     let t = three_parts(&mut s);
     assert_eq!(
         view_parts(&s, t),
-        [("201".to_owned(), 0..4), ("202".to_owned(), 4..12), ("203".to_owned(), 12..16)]
+        [
+            ("201".to_owned(), 0..4),
+            ("202".to_owned(), 4..12),
+            ("203".to_owned(), 12..16)
+        ]
     );
     let view = s.rack_view(t).expect("its view");
-    let places: Vec<String> = view.cells.iter().map(|c| c.place.clone().expect("each position is drawn")).collect();
+    let places: Vec<String> = view
+        .cells
+        .iter()
+        .map(|c| c.place.clone().expect("each position is drawn"))
+        .collect();
     for (cells, folio) in [(0..4, "201-"), (4..12, "202-"), (12..16, "203-")] {
         assert!(places[cells].iter().all(|p| p.starts_with(folio)), "{places:?}");
     }
@@ -712,7 +859,11 @@ fn the_station_view_names_the_parts_and_where_each_position_is_drawn() {
         .filter(|r| r.terminal == Id::from_uuid(t) && r.position.is_some())
         .map(|r| ew_derive::drawn_at(&q, r))
         .collect();
-    assert_eq!(drawn_at, places.into_iter().map(Some).collect::<Vec<_>>(), "the list's Drawn at");
+    assert_eq!(
+        drawn_at,
+        places.into_iter().map(Some).collect::<Vec<_>>(),
+        "the list's Drawn at"
+    );
 }
 
 /// Rule 12's entries, each one `valve_terminal.draw_parts` laid out by the one flow of the parts, or rule 8's sentence:
@@ -736,13 +887,24 @@ fn each_entry_of_the_station_view_draws_the_parts_or_says_why_not() {
         Ok(vec![(1, Some(p201)), (5, Some(p202)), (11, Some(p203))])
     );
     let e = change(&s, t, &PartsChange::ToNext(4..12)).expect_err("5–16 do not fit on 203");
-    assert!(e.contains(&format!("positions 5–16 of {name} do not fit on 203")), "{e}");
+    assert!(
+        e.contains(&format!("positions 5–16 of {name} do not fit on 203")),
+        "{e}"
+    );
     assert_eq!(
         change(&s, t, &PartsChange::Start(6)),
-        Ok(vec![(1, Some(p201)), (5, Some(p202)), (7, Some(p203)), (15, None)])
+        Ok(vec![
+            (1, Some(p201)),
+            (5, Some(p202)),
+            (7, Some(p203)),
+            (15, None)
+        ])
     );
     let e = change(&s, t, &PartsChange::Join).expect_err("1–16 do not fit on 201");
-    assert!(e.contains(&format!("positions 1–16 of {name} do not fit on 201")), "{e}");
+    assert!(
+        e.contains(&format!("positions 1–16 of {name} do not fit on 201")),
+        "{e}"
+    );
     run(&mut s, "page.create", json!({"kind": "fluid", "number": 210})).expect("page 210");
     let p210 = page_of(&s, "210");
     assert_eq!(s.part_pages(t, 12), [(p210, "210".to_owned())]);
@@ -750,7 +912,11 @@ fn each_entry_of_the_station_view_draws_the_parts_or_says_why_not() {
     assert_eq!(moved, [(1, Some(p201)), (5, Some(p202)), (13, Some(p210))]);
     draw_parts(&mut s, t, &moved).expect("moved");
     assert_eq!(view_parts(&s, t).last(), Some(&("210".to_owned(), 12..16)));
-    assert!(!folios(&s).contains(&"203".to_owned()), "the page the part left goes: {:?}", folios(&s));
+    assert!(
+        !folios(&s).contains(&"203".to_owned()),
+        "the page the part left goes: {:?}",
+        folios(&s)
+    );
 }
 
 /// Rule 11: the new pages a raised count flows onto, which the window numbers: none while the last part has room, one
@@ -782,7 +948,9 @@ fn a_split_terminals_findings_show_the_part_and_reach_its_view() {
     let (t, _) = filled_with_53(&mut s);
     let view = s.rack_view(t).expect("its view");
     assert!(
-        view.findings.iter().any(|f| f.rule == "EW-FL-021" && f.fix.is_some()),
+        view.findings
+            .iter()
+            .any(|f| f.rule == "EW-FL-021" && f.fix.is_some()),
         "{:?}",
         view.findings
     );
