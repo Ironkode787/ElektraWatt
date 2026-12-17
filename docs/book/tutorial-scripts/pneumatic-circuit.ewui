@@ -114,11 +114,11 @@
 {"action":"canvas.activate"}
 {"action":"tool.select"}
 {"action":"tool.wire"}
-{"action":"cursor.set","params":{"pin":"-2Q2:4"}}
+{"action":"cursor.set","params":{"pin":"-2K1-Q1:4"}}
 {"action":"canvas.activate"}
 {"action":"cursor.set","params":{"pin":"-2M2:A"}}
 {"action":"canvas.activate"}
-{"action":"cursor.set","params":{"pin":"-2Q2:2"}}
+{"action":"cursor.set","params":{"pin":"-2K1-Q1:2"}}
 {"action":"canvas.activate"}
 {"action":"cursor.set","params":{"pin":"-2M2:B"}}
 {"action":"canvas.activate"}

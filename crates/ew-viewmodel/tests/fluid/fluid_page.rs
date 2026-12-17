@@ -25,6 +25,44 @@ fn fluid_lines(s: &ShellModel) -> usize {
         .count()
 }
 
+/// N-FL-2 has one form for a terminal's valve: a valve put in a cell of the terminal drawn as its positions (Fill
+/// position n…, the device browser's choice) and one added from the terminal (Add valve) are both named after the
+/// terminal and their position, and the terminal's positions list them so.
+#[test]
+fn a_cells_fill_and_the_terminals_add_valve_name_a_valve_alike() {
+    let tmp = Tmp::new("cell-fill-tag");
+    let mut s = tmp.empty_shell(Mode::Headless);
+    crate::common::make_project(&mut s, &tmp.0.join("new.ew"), &[("2", "fluid", "Pneumatics")]);
+    done(&mut s, "page.goto", json!({ "folio": "2" }));
+    done(&mut s, "fluid.valve_terminal", json!({}));
+    done(&mut s, "place.pick", json!({ "part": "EW-GEN-VTM-1" }));
+    let at = grid_point(&s, (10, 40));
+    cursor(&mut s, at);
+    done(&mut s, "canvas.activate", json!({}));
+    // Its rack opens in a tab beside the page's: back to the page.
+    done(&mut s, "ui.dismiss", json!({}));
+    done(&mut s, "tool.select", json!({}));
+    let tables = crate::common::tables(&s);
+    let (rep, terminal, cell) = (tables.reps.iter())
+        .find_map(|r| Some((r.id, r.device?, r.black_box.as_ref()?.cells.first()?.clone())))
+        .expect("the terminal drawn as its positions");
+    let cell_of = |n: u32| json!({ "terminal": terminal.to_string(), "module": cell.module.to_string(), "position": n });
+    done(&mut s, "fluid.cell_fill", cell_of(1));
+    done(&mut s, "picker.filter", json!({ "text": "valve terminal" }));
+    done(&mut s, "picker.choose", json!({}));
+    done(&mut s, "fluid.valve_add", json!({ "module": cell.module.to_string(), "position": 2 }));
+    done(&mut s, "select.set", json!({ "ids": [rep.to_string()] }));
+    let tag = crate::common::state(&s)["properties"]["title"].as_str().unwrap_or_default().to_owned();
+    let describe = s.describe();
+    let row = (describe.lines())
+        .find(|l| l.trim_start().starts_with("row \"device/derived.valve_positions\""))
+        .unwrap_or_else(|| panic!("its positions: {describe}"));
+    assert!(
+        row.contains(&format!("\"1 {tag}-Q1 · 2 {tag}-Q2 · 3 empty · 4 empty\"")),
+        "{row}"
+    );
+}
+
 /// On fluid page 201 a silencer placed facing a valve's free fluid port autoconnects to it, and the committed
 /// connection is a fluid line, not a wire.
 #[test]

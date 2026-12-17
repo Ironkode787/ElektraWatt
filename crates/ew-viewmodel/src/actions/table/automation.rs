@@ -513,9 +513,9 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         )),
     ),
     // A position of a valve terminal drawn as its positions: Fill position n… and Replace… open the device
-    // browser narrowed to valves for a terminal; the valve chosen (or `part`) is placed in that cell.
+    // browser narrowed to valves for a terminal; the position takes the valve chosen (or `part`).
     with_params(
-        "terminal:ref, module:ref, position:uint, replace?:bool, part?:ref",
+        "terminal:ref, module:ref, position:uint, part?:ref",
         hidden(with_icon(
             "droplet-plus",
             act(

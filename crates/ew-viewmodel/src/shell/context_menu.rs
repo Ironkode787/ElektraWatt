@@ -633,10 +633,8 @@ impl Whole {
         out: &mut Vec<ActionItem>,
     ) {
         let position = cell.position.to_string();
-        let fill = |replace: bool| {
-            json!({ "terminal": terminal.to_string(), "module": cell.module.to_string(),
-                "position": cell.position, "replace": replace })
-        };
+        let fill = json!({ "terminal": terminal.to_string(), "module": cell.module.to_string(),
+            "position": cell.position });
         let occupancy = |occupancy: Value| {
             json!({ "cmd": SetValveOccupancy::NAME, "params": {
                 "module": cell.module.to_string(), "position": cell.position, "occupancy": occupancy } })
@@ -652,12 +650,12 @@ impl Whole {
         match (cell.holder, cell.blank) {
             (None, _) => {
                 let label = strings::format(key!("canvas-cell-fill"), &[&position]);
-                out.extend(self.aimed("fluid.cell_fill", fill(false), label));
+                out.extend(self.aimed("fluid.cell_fill", fill, label));
                 out.extend(drive(key!("canvas-cell-fill-drive")));
             }
             (Some(_), blank) => {
                 let label = strings::format(key!("canvas-cell-replace"), &[&position]);
-                out.extend(self.aimed("fluid.cell_fill", fill(true), label));
+                out.extend(self.aimed("fluid.cell_fill", fill, label));
                 if !blank {
                     out.extend(drive(key!("action-fluid-drive")));
                 }

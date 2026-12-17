@@ -344,10 +344,6 @@ pub struct CellFill {
     pub module: ew_api::output::Uuid,
     /// The position on that module.
     pub position: u32,
-    /// Whether the chosen valve replaces the cell's valve or blanking plate.
-    pub replace: bool,
-    /// A grid point in the cell's left part on the page, where the valve is placed.
-    pub at: (i64, i64),
 }
 
 impl Picker {

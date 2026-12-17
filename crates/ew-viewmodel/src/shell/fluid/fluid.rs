@@ -9,12 +9,11 @@
 //! terminal's rack in the station view in `shell/plc/station.rs`.
 
 use ew_api::commands::{
-    ClosePort, ClosureKindParam, ClosureParam, Command as _, DrawSlots, FixCommand, PlaceSymbol, PlaceTarget,
-    SetValveOccupancy,
+    ClosePort, ClosureKindParam, ClosureParam, Command as _, DrawSlots, FixCommand, OccupancyParam,
+    PositionRow, SetPositions, SetValveOccupancy, ValveStateParam,
 };
 use ew_api::output::{Id, Uuid};
-use ew_api::symbols::{MlText, ident};
-use ew_units::{Nm, Orient2, Pt2};
+use ew_api::symbols::MlText;
 use serde_json::{Map, Value, json};
 
 use super::State;
@@ -172,8 +171,8 @@ impl Area<State> {
         out
     }
 
-    /// `fluid.cell_fill {terminal, module, position, replace?, part?}`: Fill position n… or Replace… on a
-    /// cell of a valve terminal drawn as its positions on the page shown: with `part`, that valve is placed in the cell
+    /// `fluid.cell_fill {terminal, module, position, part?}`: Fill position n… or Replace… on a cell of a valve
+    /// terminal drawn as its positions on the page shown: with `part`, the position takes that valve
     /// ([`Self::fill_cell`]); without, the device browser opens narrowed to valves for a terminal, and its choice does
     /// it. Refused in words when the terminal is not drawn as its positions on the page shown.
     pub(crate) fn act_fluid_cell_fill(&mut self, p: &Map<String, Value>) -> Outcome {
@@ -182,34 +181,20 @@ impl Area<State> {
         let Some(position) = p.get("position").and_then(Value::as_u64) else {
             return failed(key!("error-missing-param"), &["position"]);
         };
-        let replace = p.get("replace").and_then(Value::as_bool).unwrap_or(false);
-        let at = self.canvas().and_then(|c| {
-            let t = &c.page().tables;
-            let grid = crate::tools::wire::PageGridMap::new(t.grid);
-            let cell = t
-                .reps
-                .iter()
+        let shown = self.canvas().is_some_and(|c| {
+            (c.page().tables.reps.iter())
                 .filter(|r| r.device == Some(terminal))
                 .filter_map(|r| r.black_box.as_ref())
                 .flat_map(|b| b.cells.iter())
-                .find(|c| c.module == module && u64::from(c.position) == position)?;
-            Some((
-                grid.coord(grid.index(cell.rect[0]) + 1),
-                grid.coord(grid.index(cell.rect[1]) + 2),
-            ))
+                .any(|c| c.module == module && u64::from(c.position) == position)
         });
-        let Some(at) = at else {
-            return Outcome::refused(key!("reason-cell-not-shown"));
-        };
-        let Ok(position) = u32::try_from(position) else {
+        let (true, Ok(position)) = (shown, u32::try_from(position)) else {
             return Outcome::refused(key!("reason-cell-not-shown"));
         };
         let fill = crate::tools::CellFill {
             terminal,
             module,
             position,
-            replace,
-            at,
         };
         if p.contains_key("part") {
             let part = or_return!(self.record_param(p, "part"));
@@ -225,59 +210,27 @@ impl Area<State> {
         out
     }
 
-    /// Places valve part `part` in the cell `fill` names: one `device.place` of the part's main function with its
-    /// symbol at the cell's point, into the terminal (the cell is its position; `replace` removes the cell's valve or
-    /// blanking plate), one undo step; the toast says where it sits.
+    /// Puts valve part `part` on the position `fill` names, as the terminal's positions table fills one: one
+    /// `valve.set_positions` row, one undo step. A valve made there is named and seated in its cell as every valve of a
+    /// terminal is (N-FL-2: `-2K1-Q3`); a blanking plate there goes; a valve of another part takes the part in place
+    /// (its tag and tubes stay). Its notice says what the position held and holds.
     pub(in crate::shell) fn fill_cell(&mut self, fill: crate::tools::CellFill, part: Uuid) -> Outcome {
         self.tools.picker = None;
-        let Some(cat) = self.catalogue() else {
-            return Outcome::refused(key!("reason-no-catalogue"));
+        let Some(session) = self.project_session() else {
+            return Outcome::refused(key!("reason-no-project"));
         };
-        let Some(row) = cat.parts.iter().find(|r| r.copy == part) else {
-            return Outcome::refused(key!("reason-valve-no-part"));
-        };
-        let Some(f) = row.functions.iter().find(|f| f.main).or(row.functions.first()) else {
-            return Outcome::refused(key!("reason-no-symbol-for-function"));
-        };
-        let Some(key) = f.symbol.clone() else {
-            return Outcome::refused(key!("reason-no-symbol-for-function"));
-        };
-        let (Some(project), Some(c)) = (self.project.as_ref(), self.canvas()) else {
-            return Outcome::refused(key!("reason-no-page"));
-        };
-        let symbol = cat
-            .symbols
-            .iter()
-            .find(|s| s.key == key)
-            .and_then(|s| s.copy)
-            .or_else(|| project.session.starter_symbol_copy(&key));
-        let Some(symbol) = symbol else {
-            return Outcome::refused(key!("reason-unknown-symbol"));
-        };
-        let copies = match project.session.starter_embed_part(part, &key) {
-            Ok(Some(embed)) => embed.copies,
-            Ok(None) => Vec::new(),
-            Err(keys) => return failed(key!("error-part-fndef-missing"), &[&keys.join(", ")]),
-        };
-        let page = Id::from_uuid(c.page().tables.page);
-        self.run_logged(&PlaceSymbol {
-            page,
-            symbol: Id::from_uuid(symbol),
-            pos: Pt2::new(Nm(fill.at.0), Nm(fill.at.1)),
-            orient: Orient2::default(),
-            rep_type: None,
-            variant: 0,
-            target: PlaceTarget::FromPart {
-                part: Id::from_uuid(part),
-                template: f.index,
-                letter: row.letter.clone().unwrap_or_else(|| ident!("Q")),
-                part_variant: None,
-                device: None,
-            },
-            connect: Vec::new(),
+        let copies = valve_copies(session, fill.module, part);
+        self.run_logged(&SetPositions {
+            terminal: Id::from_uuid(fill.terminal),
+            rows: vec![PositionRow {
+                module: Some(Id::from_uuid(fill.module)),
+                position: fill.position,
+                holds: OccupancyParam::Valve {
+                    state: ValveStateParam::Used,
+                    part: Some(Id::from_uuid(part)),
+                },
+            }],
             copies,
-            into: Some(Id::from_uuid(fill.terminal)),
-            replace: fill.replace,
         })
     }
 

@@ -909,11 +909,11 @@ fn tutorial_a_pneumatic_circuit_runs_as_its_page_says() {
     // Steps 17 and 18: the terminal's positions.
     let positions = line_of(&terminal, "row \"device/derived.valve_positions\"");
     assert!(
-        positions.contains("\"Valve positions\" \"1 -2Q2 · 2 -2Q3 · 3 empty · 4 empty\""),
+        positions.contains("\"Valve positions\" \"1 -2K1-Q1 · 2 -2K1-Q2 · 3 empty · 4 empty\""),
         "{positions}"
     );
     // Step 23: Drive a cylinder… on cell 2, with flow controls.
-    let said = "toast \"Added -2M3, driven by -2Q3, with 2 flow controls and 4 tubes.\" undo";
+    let said = "toast \"Added -2M3, driven by -2K1-Q2, with 2 flow controls and 4 tubes.\" undo";
     assert!(drive.lines().any(|l| l == said), "{drive}");
     // Step 19: the default tube, among the toasts (the supply point's, which names its tube, stays up beside it).
     let said =
@@ -939,17 +939,17 @@ fn tutorial_a_pneumatic_circuit_runs_as_its_page_says() {
             // Step 19: the terminal's own supply port 1.
             "row \"2.7\" \"-2X2:1\" \"-2K1:1\" \"Compressed air\" \"EW-GEN-TUB-6\" \"6×4\" \"—\" \
              \"missing\" \"\" \"\" \"\"",
-            // Steps 21 and 22: the terminal's valve -2Q2 drives the cylinder -2M2, fed through the terminal.
-            "row \"2.8\" \"-2Q2:4\" \"-2M2:A\" \"Compressed air\" \"EW-GEN-TUB-6\" \"6×4\" \"—\" \
+            // Steps 21 and 22: the terminal's valve -2K1-Q1 drives the cylinder -2M2, fed through the terminal.
+            "row \"2.8\" \"-2K1-Q1:4\" \"-2M2:A\" \"Compressed air\" \"EW-GEN-TUB-6\" \"6×4\" \"—\" \
              \"missing\" \"\" \"\" \"\"",
-            "row \"2.9\" \"-2Q2:2\" \"-2M2:B\" \"Compressed air\" \"EW-GEN-TUB-6\" \"6×4\" \"—\" \
+            "row \"2.9\" \"-2K1-Q1:2\" \"-2M2:B\" \"Compressed air\" \"EW-GEN-TUB-6\" \"6×4\" \"—\" \
              \"missing\" \"\" \"\" \"\"",
-            // Step 23: Drive a cylinder… on -2Q3, each working line through its flow control.
-            "row \"2.10\" \"-2Q3:4\" \"-2R3:2\" \"Compressed air\" \"EW-GEN-TUB-6\" \"6×4\" \"—\" \
+            // Step 23: Drive a cylinder… on -2K1-Q2, each working line through its flow control.
+            "row \"2.10\" \"-2K1-Q2:4\" \"-2R3:2\" \"Compressed air\" \"EW-GEN-TUB-6\" \"6×4\" \"—\" \
              \"missing\" \"\" \"\" \"\"",
             "row \"2.11\" \"-2R3:1\" \"-2M3:A\" \"Compressed air\" \"EW-GEN-TUB-6\" \"6×4\" \"—\" \
              \"missing\" \"\" \"\" \"\"",
-            "row \"2.12\" \"-2Q3:2\" \"-2R4:2\" \"Compressed air\" \"EW-GEN-TUB-6\" \"6×4\" \"—\" \
+            "row \"2.12\" \"-2K1-Q2:2\" \"-2R4:2\" \"Compressed air\" \"EW-GEN-TUB-6\" \"6×4\" \"—\" \
              \"missing\" \"\" \"\" \"\"",
             "row \"2.13\" \"-2R4:1\" \"-2M3:B\" \"Compressed air\" \"EW-GEN-TUB-6\" \"6×4\" \"—\" \
              \"missing\" \"\" \"\" \"\"",

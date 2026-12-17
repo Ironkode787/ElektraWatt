@@ -79,11 +79,12 @@ on the fluid page: it belongs to the valve and stands on an electrical page, whe
 17. Click the empty cell 1. The device browser opens with the valves made for a terminal; type `valve terminal` into
     its search and choose
     **Solenoid valve 5/2 for a valve terminal, spring return** (EW-GEN-VLV-3).
-    The valve -2Q2 stands in cell 1 with its output, Q1.0: its working ports 4 and 2 on the top edge of the cell, its
-    ports 5, 1 and 3 joined to the galleries below it.
+    The valve -2K1-Q1 stands in cell 1 with its output, Q1.0: its working ports 4 and 2 on the top edge of the cell,
+    its ports 5, 1 and 3 joined to the galleries below it. A valve on a terminal is named after the terminal and its
+    position.
 18. Click the empty cell 2 and choose the same valve.
-    The valve -2Q3 stands in cell 2 with Q1.2. Click the terminal: its row **Valve positions** reads "1 -2Q2 · 2 -2Q3
-    · 3 empty · 4 empty". The check asks for a valve or a blanking plate in the empty cells; a right click on a cell
+    The valve -2K1-Q2 stands in cell 2 with Q1.2. Click the terminal: its row **Valve positions** reads "1 -2K1-Q1 ·
+    2 -2K1-Q2 · 3 empty · 4 empty". The check asks for a valve or a blanking plate in the empty cells; a right click on a cell
     offers both. A valve put on a position another way, in the terminal's rack or its row in the PLC list, stands in
     its cell the same way.
 19. Choose **Draw ▸ Place ▸ Symbol…**, choose **air-supply**, then **Draw ▸ Arrange ▸ Mirror top to bottom** (`Y`),
@@ -93,19 +94,19 @@ on the fluid page: it belongs to the valve and stands on an electrical page, whe
 20. Click -2X2. In Properties, open the **Medium** row and choose **Compressed air**.
     The air reaches the terminal's supply gallery, and through it port 1 of every valve on the terminal.
 21. Choose **Draw ▸ Place ▸ Device from part…**, choose **Cylinder double-acting, bore 32 mm, stroke 100 mm**
-    (EW-GEN-CYL-1) and click high above -2Q2. Choose **Draw ▸ Select**.
+    (EW-GEN-CYL-1) and click high above -2K1-Q1. Choose **Draw ▸ Select**.
     The cylinder -2M2 is on the page.
-22. Choose **Draw ▸ Wire** (`W`) and draw two tubes: 4 of -2Q2 to A of -2M2, and 2 of -2Q2 to B of -2M2.
+22. Choose **Draw ▸ Wire** (`W`) and draw two tubes: 4 of -2K1-Q1 to A of -2M2, and 2 of -2K1-Q1 to B of -2M2.
     Choose **Draw ▸ Select**.
     The tubes leave the valve's working ports upwards. Click -2M2: its rows **Port A** and **Port B** read
     "Compressed air, 6 bar", the air that comes from -2X2 through the terminal and the valve.
 
     ![The fluid page: the circuit to the cylinder, and the valve terminal with two valves, its supply and a cylinder](images/pneumatic-circuit.png)
 
-23. Right-click the cell 2 (-2Q3). Under **Position 2: -2Q3** choose **Drive a cylinder…**. The card opens under the
-    page with the cylinder chosen and its ghost above the cell; under **Speed** choose **Flow controls** and press
-    `Enter`.
-    The cylinder -2M3, two one-way flow controls and four tubes stand above -2Q3, and the toast names them.
+23. Right-click the cell 2 (-2K1-Q2). Under **Position 2: -2K1-Q2** choose **Drive a cylinder…**. The card opens
+    under the page with the cylinder chosen and its ghost above the cell; under **Speed** choose **Flow controls** and
+    press `Enter`.
+    The cylinder -2M3, two one-way flow controls and four tubes stand above -2K1-Q2, and the toast names them.
 24. Choose **Fluid settings** on the Fluid tab (**Fluid ▸ Fluid settings…**). Choose the **Default tube**
     **6/4 mm PU · EW-GEN-TUB-6** and confirm.
     The toast says "The default tube is 6/4 mm PU now: every tube without one of its own takes it."
@@ -118,7 +119,7 @@ on the fluid page: it belongs to the valve and stands on an electrical page, whe
 ## Two kinds of valve
 
 A stand-alone valve, such as -2Q1, has a coil of its own: you draw it on an electrical page and wire it to a PLC
-output. A valve on a valve terminal with a bus node, such as -2Q2, is driven inside the terminal, which is a PLC
+output. A valve on a valve terminal with a bus node, such as -2K1-Q1, is driven inside the terminal, which is a PLC
 station on the bus: its output is given by its position, and nothing is wired per solenoid.
 
 ## What you learnt
