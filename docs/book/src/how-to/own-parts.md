@@ -11,8 +11,8 @@ You need an open project.
 ## Start a new part
 
 1. Choose **New part** in the bar of Parts, or **New part…** in the device browser (**Draw ▸ Place ▸ Device from
-   part…**, `Shift+I`) or in the part dialog (**Choose part…**). **Fluid ▸ New pneumatic part…** opens it at the
-   Pneumatics cards.
+   part…**, `Shift+I`) or in the part dialog (**Choose part…**). **Fluid ▸ Place ▸ New pneumatic part…** opens it at
+   the Pneumatics cards.
 2. The sheet asks first: **What is it?** Its cards stand in four groups, Devices; Terminals, cables and wiring;
    Cabinet; Pneumatics, each with a line of what it will ask for. Choose the card of your part: **Device with
    symbols** for a contactor or a breaker, **Device drawn as a box** for a power supply or a device on a bus, **PLC
@@ -193,11 +193,11 @@ starts from **End bracket or accessory**, and you choose it on the strip's rows 
 
 ## A pneumatic part
 
-**Fluid ▸ New pneumatic part…** opens What is it? at its Pneumatics cards: **Valve** (on its own, with its coil),
-**Valve for a terminal** (its coils inside it, on a valve terminal), **Valve terminal**, **Cylinder**, **Gripper or
-drive**, **Sensor**, **Air preparation**, **Flow or check valve**, **Fitting**, **Tube** and **Other pneumatic
-device**. The sheet shows what that kind needs, read from the part itself: a part drawn as a cylinder is a cylinder,
-whichever card it began from.
+**Fluid ▸ Place ▸ New pneumatic part…** opens What is it? at its Pneumatics cards: **Valve** (on its own, with its
+coil), **Valve for a terminal** (its coils inside it, on a valve terminal), **Valve terminal**, **Cylinder**,
+**Gripper or drive**, **Sensor**, **Air preparation**, **Flow or check valve**, **Fitting**, **Tube** and **Other
+pneumatic device**. The sheet shows what that kind needs, read from the part itself: a part drawn as a cylinder is a
+cylinder, whichever card it began from.
 
 - **Pneumatics** holds the table **Ports**, a row per port the pieces draw (A and B of a cylinder, 1 to 5 of a valve),
   with its thread, the tube its push-in takes and its flow. A row with nothing but its port is not saved. A port takes
