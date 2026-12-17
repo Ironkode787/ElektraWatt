@@ -615,6 +615,7 @@ impl Area<State> {
                         terminal: Id::from_uuid(terminal),
                         count: n,
                         copies: Vec::new(),
+                        new_pages: Vec::new(),
                     });
                     if let Outcome::Failed { message } = out {
                         return keep(self, message);

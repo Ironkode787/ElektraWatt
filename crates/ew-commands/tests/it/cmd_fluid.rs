@@ -900,6 +900,7 @@ fn moving_a_slotted_manifold_box_moves_seated_valves_and_supply() {
             inner: Vec::new(),
             slots: Some(BoxSlots {
                 pitch: Nm(6 * G),
+                first_position: None,
                 extra: Extra::new(),
             }),
             extra: Extra::new(),

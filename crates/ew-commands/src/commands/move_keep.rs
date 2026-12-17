@@ -12,8 +12,8 @@ use ew_ids::Id;
 use ew_mltext::Ident;
 use ew_model::EndpointKey;
 use ew_schema::{
-    Connection, Endpoint, Extra, Function, FunctionKind, IpDirection, Junction, NumberSpec, Page, SymbolDef,
-    WireOverrides,
+    Connection, ConnectionKind, Endpoint, Extra, FluidLine, Function, FunctionKind, IpDirection, Junction,
+    LengthSource, NumberSpec, Page, SymbolDef, WireOverrides,
 };
 use ew_units::{Grid, Nm, Pt2};
 use schemars::JsonSchema;
@@ -229,7 +229,9 @@ fn pair_name(tx: &TxBuilder<'_>, c: &Connection, taken: &BTreeSet<String>) -> Id
 /// `to`: the source point on `from` on the free grid point of the wire's old path nearest to its moved end
 /// (`old` gives an end's point before the move; `taken` the points of the page left that a pin, a junction or a
 /// source point of this move holds), the wire shortened to it; the target point on `to` at the moving end, joined to
-/// it by a wire of length zero with the old wire's kind (the wire keeps its values as `own_values` says, doc 13 §2.3).
+/// it by a wire of length zero with the old wire's kind (the wire keeps its values as `own_values` says, doc 13 §2.3);
+/// a fluid line's new piece takes a typed length of 0 mm where the line's was typed, and the fitting of the moved end,
+/// which the line that stays gives up (doc 11 §5.4).
 /// `names` gathers the pairs' names. The notice that
 /// names the pair. Refused in words: no free grid point left on the path.
 #[allow(clippy::too_many_arguments)]
@@ -283,6 +285,8 @@ pub(super) fn cut(
         kept
     };
     let ip_end = Endpoint::Cp(source, idx);
+    // A fluid line's fitting at the moved end goes with that end to the new line (doc 11 §5.4).
+    let mut moved_fitting = None;
     tx.update::<Connection>(k.connection, |w| {
         if moving_is_b {
             w.b = ip_end.clone();
@@ -290,6 +294,13 @@ pub(super) fn cut(
             w.a = ip_end.clone();
         }
         w.route = route;
+        if let ConnectionKind::Fluid(line) = &mut w.kind {
+            moved_fitting = if moving_is_b {
+                line.fitting_b.take()
+            } else {
+                line.fitting_a.take()
+            };
+        }
     })?;
     // The target point at the moving end on the new page, joined to it by a wire of length zero.
     let Some(arrive) = end_point(tx, &k.moving, to) else {
@@ -300,6 +311,23 @@ pub(super) fn cut(
     let (target, tidx) =
         super::connection::ip_at(tx, to, keep.target, name.clone(), IpDirection::Target, arrive)?;
     let joined: Id<Connection> = tx.mint();
+    // A fluid line on the new page is one tube with the line it continues (doc 11 §5.1): it takes its line kind and
+    // tube, a typed length of 0 mm where that line's was typed (a tube sums its lines' lengths, §5.4), else none, and the
+    // fitting of the end that moved; so a kept tube counts its length and its fittings once.
+    let kind = match &c.kind {
+        ConnectionKind::Fluid(line) => ConnectionKind::Fluid(Box::new(FluidLine {
+            line_kind: line.line_kind.clone(),
+            tube: line.tube.clone(),
+            length: match line.length {
+                LengthSource::Manual(_) => LengthSource::Manual(Nm(0)),
+                _ => LengthSource::Missing,
+            },
+            fitting_a: None,
+            fitting_b: moved_fitting,
+            extra: Extra::new(),
+        })),
+        other => other.clone(),
+    };
     tx.insert(Connection {
         id: joined,
         v: 1,
@@ -307,7 +335,7 @@ pub(super) fn cut(
         b: k.moving.clone(),
         page: Some(to),
         route: Vec::new(),
-        kind: c.kind.clone(),
+        kind,
         overrides: WireOverrides::default(),
         number: NumberSpec::default(),
         source_ref: None,

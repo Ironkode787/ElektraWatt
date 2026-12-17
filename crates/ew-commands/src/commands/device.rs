@@ -1230,42 +1230,12 @@ impl Command for MoveRepsToNewPage {
         let Some(first) = self.reps.first() else {
             return tx.reject(text!("refusal-rep-move-nothing"));
         };
-        let from = tx.require::<Page>(tx.require::<Representation>(*first)?.page)?;
-        // An explicit number stands in the section whose folio range holds it (doc 06 §2.3, "Where a made page
-        // goes"), the page moved from in the front matter or not; none for a number no section holds.
-        let section = match (self.number, &self.new_section) {
-            (Some(n), None) => tx
-                .iter::<ew_schema::Section>()
-                .iter()
-                .find(|s| s.folio_range.0 <= n && n <= s.folio_range.1)
-                .map(|s| s.id),
-            _ => None,
-        };
-        let made = crate::commands::page::CreatePage {
-            section,
-            number: self.number,
-            label: None,
-            after: Some(from.id),
-            kind: from.kind.clone(),
-            // A page made for what moves off a page continues it: it takes that page's title when none is given.
-            title: if self.title.is_empty() {
-                from.title.clone()
-            } else {
-                self.title.clone()
-            },
-            structure: from.structure.clone(),
-            form: from.form,
-            grid: from.grid,
-            new_section: self.new_section.clone(),
-        }
-        .run(tx)?;
-        let Some((_, page)) = made.primary else {
-            return Err(CmdError::internal("page.create made no page"));
-        };
+        let from = tx.require::<Representation>(*first)?.page;
+        let (made, page) = page_after(tx, from, self.number, &self.title, self.new_section.clone())?;
         let moved = MoveReps {
             reps: self.reps.clone(),
             delta: zero(),
-            page: Some(page.cast()),
+            page: Some(page),
             steps: None,
             items: Vec::new(),
             routes: Vec::new(),
@@ -1278,6 +1248,52 @@ impl Command for MoveRepsToNewPage {
         notices.extend(moved.notices);
         Ok(Outcome { notices, ..made })
     }
+}
+
+/// A new page straight after page `from`, as `rep.move_to_new_page` and `valve_terminal.draw_parts` make one: folio
+/// `number` in the section whose folio range holds it (none where no section does), or in the section `new_section`
+/// makes, else proposed as `page.create` proposes one after `from`; with `from`'s type, frame form, structure and grid,
+/// titled `title`, else as `from` is. Refused as `page.create` refuses. The outcome of `page.create` and the page.
+pub(crate) fn page_after(
+    tx: &mut TxBuilder<'_>,
+    from: Id<Page>,
+    number: Option<u32>,
+    title: &MlText,
+    new_section: Option<crate::commands::CreateSection>,
+) -> Result<(Outcome, Id<Page>), CmdError> {
+    let from = tx.require::<Page>(from)?;
+    // An explicit number stands in the section whose folio range holds it (doc 06 §2.3, "Where a made page
+    // goes"), the page moved from in the front matter or not; none for a number no section holds.
+    let section = match (number, &new_section) {
+        (Some(n), None) => tx
+            .iter::<ew_schema::Section>()
+            .iter()
+            .find(|s| s.folio_range.0 <= n && n <= s.folio_range.1)
+            .map(|s| s.id),
+        _ => None,
+    };
+    let made = crate::commands::page::CreatePage {
+        section,
+        number,
+        label: None,
+        after: Some(from.id),
+        kind: from.kind.clone(),
+        // A page made for what moves off a page continues it: it takes that page's title when none is given.
+        title: if title.is_empty() {
+            from.title.clone()
+        } else {
+            title.clone()
+        },
+        structure: from.structure.clone(),
+        form: from.form,
+        grid: from.grid,
+        new_section,
+    }
+    .run(tx)?;
+    let Some((_, page)) = made.primary else {
+        return Err(CmdError::internal("page.create made no page"));
+    };
+    Ok((made, page.cast()))
 }
 
 impl MoveReps {
@@ -2155,8 +2171,17 @@ impl Command for PlaceBlackBox {
             return tx.reject(text!("refusal-box-black-out-of-range"));
         }
         let slotted = record.box_.as_ref().is_some_and(|b| b.slots.is_some());
-        tx.insert(record)?;
+        // A part of a terminal drawn in parts (doc 11 §3.2, *A terminal over several pages*): the window draws the
+        // parts after it in the same step (`valve_terminal.draw_parts`).
+        let part = super::assembly::first_position(&record).is_some();
         let device = tx.require::<Function>(function)?.device;
+        if slotted
+            && !part
+            && let Some(device) = device
+        {
+            super::assembly::refuse_whole_box_of_split(tx, device)?;
+        }
+        tx.insert(record)?;
         // A terminal made in a range takes the count asked for on placing.
         if let (Some(n), Some(device)) = (self.positions, device) {
             super::valve_terminal::give_count(tx, device, n)?;
@@ -2164,7 +2189,7 @@ impl Command for PlaceBlackBox {
         // A valve terminal drawn as its positions: its valves drawn on this page stand in their cells.
         if slotted && let Some(device) = device {
             super::assembly::seat_reps(tx, device)?;
-            if let Some(n) = self.positions {
+            if let Some(n) = self.positions.filter(|_| !part) {
                 super::valve_terminal::refuse_unfit_placement(tx, device, n)?;
             }
         }

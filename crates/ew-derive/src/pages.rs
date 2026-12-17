@@ -34,6 +34,42 @@ pub fn folio_label(page: &Page) -> String {
     }
 }
 
+/// The folio a page takes in a section after the number `after` (doc 06 "A page moved into a section"): the first
+/// number that is both after `after` and inside `range` and that `free` accepts; `None` where the range holds none.
+/// `after` is the section's last page for a page that comes in (`page.reorder`, New page on a section), the page it is
+/// made from for one made after another (`page.create`'s proposal, New page on a page); `None` starts at the range's
+/// first folio. A page below the range (a project saved before the ranges were held) is passed over, so the number
+/// is never one of another section's. The one rule of a page's new number in a section: the commands, the checks and
+/// the window's proposals call it.
+pub fn folio_in_section(range: (u32, u32), after: Option<u32>, free: impl Fn(u32) -> bool) -> Option<u32> {
+    let start = match after {
+        Some(n) => n.checked_add(1)?.max(range.0),
+        None => range.0,
+    };
+    (start..=range.1).find(|n| free(*n))
+}
+
+/// The folio numbers of `count` new pages made one after another straight after page `after`, as a card's further
+/// pages are numbered (doc 10 §3.6): each the first number after the one before inside the section's range that no
+/// page has ([`folio_in_section`]); `None` where the range has not that many left, or the page is gone.
+pub fn free_folios_after(q: &Q, after: Id<Page>, count: usize) -> Option<Vec<u32>> {
+    let pages = q.table::<Page>();
+    let page = pages.get(after)?;
+    let range = page
+        .folio
+        .section
+        .and_then(|s| q.table::<Section>().get(s).map(|s| s.folio_range))
+        .unwrap_or((0, u32::MAX));
+    let taken: BTreeSet<u32> = pages.iter().map(|(_, p)| p.folio.number).collect();
+    let mut out: Vec<u32> = Vec::new();
+    let mut before = page.folio.number;
+    while out.len() < count {
+        before = folio_in_section(range, Some(before), |n| !taken.contains(&n))?;
+        out.push(before);
+    }
+    Some(out)
+}
+
 /// Applies `f` to every language string of `src` (or to its neutral text).
 pub fn map_ml(src: &MlText, f: impl Fn(&str) -> String) -> MlText {
     if let Some(n) = src.as_neutral() {

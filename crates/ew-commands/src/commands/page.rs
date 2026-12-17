@@ -129,20 +129,7 @@ pub(super) fn section_pages(tx: &TxBuilder<'_>, section: Option<Id<Section>>) ->
     }
 }
 
-/// The folio a page takes in a section after the number `after` (doc 06 "A page moved into a section"): the first
-/// number that is both after `after` and inside `range` and that `free` accepts; `None` where the range holds none.
-/// `after` is the section's last page for a page that comes in (`page.reorder`, New page on a section), the page it is
-/// made from for one made after another (`page.create`'s proposal, New page on a page); `None` starts at the range's
-/// first folio. A page below the range (a project saved before the ranges were held) is passed over, so the number
-/// is never one of another section's. The one rule of a page's new number in a section: the commands and the
-/// window's proposals call it.
-pub fn folio_in_section(range: (u32, u32), after: Option<u32>, free: impl Fn(u32) -> bool) -> Option<u32> {
-    let start = match after {
-        Some(n) => n.checked_add(1)?.max(range.0),
-        None => range.0,
-    };
-    (start..=range.1).find(|n| free(*n))
-}
+pub use ew_derive::folio_in_section;
 
 /// The folio proposal of doc 06 §5.6 after `after`: the next number, or one in the section's range where `after` lies
 /// below it ([`folio_in_section`]); else a sub-page of `after`.

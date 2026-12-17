@@ -220,8 +220,8 @@ pub use numbering::{
 };
 pub use pages::{
     GeneratedPage, Origin, PageEntry, PageKey, PageOrder, PageOrderV, PageRef, PageRefStructure, PageTitle,
-    SectionStructure, drawn_page_key, folio_label, map_ml, print_language, printed_tag, printed_text,
-    section_ranks, text_in,
+    SectionStructure, drawn_page_key, folio_in_section, folio_label, free_folios_after, map_ml,
+    print_language, printed_tag, printed_text, section_ranks, text_in,
 };
 pub use part_text::{
     cores_text, main_part, manufacturer_copy, manufacturer_name, part_confidence, part_contacts,
@@ -304,9 +304,11 @@ pub use treatment::{
     Undecided, clamp_conductors, end_connection, end_through, rule_for, stock_part,
 };
 pub use valve_cells::{
-    CELL_STEPS, GALLERY_PORTS, PlugPin, SlotFrame, box_frame, device_fits_terminal, first_slotted_box,
-    fits_terminal, graphics_x_extent, is_fluid_terminal, is_multipin_terminal, is_supply_def, plug_pins,
-    solenoid_pin, terminal_cells, terminal_supply, wired_solenoid_channel,
+    BREAK_ZIGZAG, CELL_STEPS, GALLERY_PORTS, PartFlow, PartRoom, PlugPin, SlotFrame, TerminalPart, box_frame,
+    box_part_frame, cell_extents, cell_part, device_fits_terminal, drawn_parts, first_slotted_box,
+    fits_terminal, flow_parts, graphics_x_extent, is_fluid_terminal, is_multipin_terminal, is_split,
+    is_supply_def, part_cells, plug_pins, solenoid_pin, terminal_cells, terminal_parts, terminal_supply,
+    wired_solenoid_channel,
 };
 pub use wire_profile::{
     Attrs, ColourProfile, ProfileKey, ProfileRowFor, SizeProfile, WireProfilesQ, csa_short_of,

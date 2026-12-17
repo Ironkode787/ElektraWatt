@@ -136,7 +136,7 @@ impl Command for MoveShares {
 }
 
 /// Whether page `page` holds nothing at all: no symbol, wire, junction, text or box.
-fn holds_nothing(tx: &TxBuilder<'_>, page: Id<Page>) -> bool {
+pub(super) fn holds_nothing(tx: &TxBuilder<'_>, page: Id<Page>) -> bool {
     tx.reps_on_page(page).is_empty()
         && tx.connections_on_page(page).is_empty()
         && tx.junctions_on_page(page).is_empty()

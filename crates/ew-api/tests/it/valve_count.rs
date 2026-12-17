@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 
 use crate::common::{library_part, new_project};
 
-fn run(s: &mut Session, name: &str, params: Value) -> Result<ew_api::Receipt, String> {
+pub(crate) fn run(s: &mut Session, name: &str, params: Value) -> Result<ew_api::Receipt, String> {
     let cmd = AnyCommand {
         name: name.into(),
         params,
@@ -34,19 +34,19 @@ fn device(s: &Session, id: Uuid) -> std::sync::Arc<Device> {
 }
 
 /// The project with a fluid page 201.
-fn project(seed: u64) -> Session {
+pub(crate) fn project(seed: u64) -> Session {
     let mut s = new_project(seed);
     run(&mut s, "page.create", json!({"kind": "fluid", "number": 201})).expect("the fluid page");
     s
 }
 
-fn fluid_page(s: &Session) -> Uuid {
+pub(crate) fn fluid_page(s: &Session) -> Uuid {
     s.page_tables("201").expect("page 201").page
 }
 
 /// A valve terminal of the person's own, copied from the starter `EW-GEN-VTM-2` with the part number `number`, of
 /// `count` positions with two outputs each, made in `range` (none: one size): its copy ID and its document.
-fn own_terminal(s: &Session, number: &str, range: Option<(u16, u16)>, count: u16) -> (Uuid, Value) {
+pub(crate) fn own_terminal(s: &Session, number: &str, range: Option<(u16, u16)>, count: u16) -> (Uuid, Value) {
     let starter = Id::from_uuid(library_part(s, "EW-GEN-VTM-2"));
     let copy = s
         .library_parts()
@@ -82,6 +82,18 @@ fn own_terminal(s: &Session, number: &str, range: Option<(u16, u16)>, count: u16
 
 /// Places the terminal `doc` (a document of [`own_terminal`]) drawn as `positions` positions near `at` on page 201.
 fn place(s: &mut Session, doc: &Value, positions: Option<u16>, at: (i64, i64)) -> Result<Uuid, String> {
+    place_part(s, doc, positions, at, None)
+}
+
+/// [`place`], its box the first part of a terminal drawn in parts beginning at `first` where given, as the window
+/// places the first part of a terminal too wide for its page.
+pub(crate) fn place_part(
+    s: &mut Session,
+    doc: &Value,
+    positions: Option<u16>,
+    at: (i64, i64),
+    first: Option<u32>,
+) -> Result<Uuid, String> {
     let starter = library_part(s, "EW-GEN-VTM-2");
     let key = "ew.gen.blackbox";
     let mut copies: Vec<Value> = s
@@ -97,7 +109,10 @@ fn place(s: &mut Session, doc: &Value, positions: Option<u16>, at: (i64, i64)) -
     let symbol = s.starter_symbol_copy(key).expect("the black box");
     let page = fluid_page(s);
     let count = positions.or_else(|| doc["sections"]["fluid"]["positions"].as_u64().map(|n| n as u16));
-    let (pos, b) = s.slot_box(page, at, count.unwrap_or(4)).expect("a box");
+    let (pos, mut b) = s.slot_box(page, at, count.unwrap_or(4)).expect("a box");
+    if let Some(first) = first {
+        b["slots"]["first_position"] = json!(first);
+    }
     let before: Vec<Uuid> = s.query().devices().iter().map(|(id, _)| id.as_uuid()).collect();
     let mut params = json!({"page": page.to_string(), "symbol": symbol.to_string(), "pos": [pos.0, pos.1], "box": b,
         "target": {"from_part": {"part": doc["id"], "template": 0, "letter": "K"}}, "copies": copies});
@@ -143,7 +158,7 @@ fn set_count(s: &mut Session, terminal: Uuid, n: u16) -> Result<ew_api::Receipt,
 }
 
 /// The copies the window sends with a valve part put on `terminal`'s positions: the part and the symbol of its cell.
-fn valve_copies(s: &Session, terminal: Uuid, valve: Uuid) -> Vec<Value> {
+pub(crate) fn valve_copies(s: &Session, terminal: Uuid, valve: Uuid) -> Vec<Value> {
     let mut copies = s.module_part_copies(valve);
     for c in s.cell_copies(Some(terminal), &[valve], None) {
         if !copies.iter().any(|x| x["id"] == c["id"]) {
@@ -154,7 +169,7 @@ fn valve_copies(s: &Session, terminal: Uuid, valve: Uuid) -> Vec<Value> {
 }
 
 /// `valve.set_positions` of `rows` (`(position, holds)`), with the valve part's copies.
-fn set_positions(s: &mut Session, terminal: Uuid, rows: &[(u32, Value)]) -> Result<ew_api::Receipt, String> {
+pub(crate) fn set_positions(s: &mut Session, terminal: Uuid, rows: &[(u32, Value)]) -> Result<ew_api::Receipt, String> {
     let valve = library_part(s, "EW-GEN-VLV-3");
     let rows: Vec<Value> = rows
         .iter()
@@ -168,15 +183,15 @@ fn set_positions(s: &mut Session, terminal: Uuid, rows: &[(u32, Value)]) -> Resu
     )
 }
 
-fn valve(s: &Session) -> Value {
+pub(crate) fn valve(s: &Session) -> Value {
     json!({"valve": {"state": "used", "part": library_part(s, "EW-GEN-VLV-3").to_string()}})
 }
 
-fn notices(r: &ew_api::Receipt) -> Vec<String> {
+pub(crate) fn notices(r: &ew_api::Receipt) -> Vec<String> {
     r.outcome.notices.iter().map(ew_api::Text::english).collect()
 }
 
-fn tag(s: &Session, d: Uuid) -> String {
+pub(crate) fn tag(s: &Session, d: Uuid) -> String {
     ew_derive::short_tag(&s.query(), Id::from_uuid(d))
 }
 

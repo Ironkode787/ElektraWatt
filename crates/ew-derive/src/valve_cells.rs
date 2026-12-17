@@ -12,8 +12,10 @@
 //! with the galleries through it ([`GALLERY_PORTS`], one row each, which join those ports in the model, doc 11 §5.2)
 //! and the cell numbers under them.
 
+use std::ops::Range;
+
 use ew_ids::Id;
-use ew_schema::{ContactKind, Device, FluidPortRole, FnDef, Primitive, SymbolDef};
+use ew_schema::{ContactKind, Device, FluidPortRole, FnDef, Page, Primitive, Representation, SymbolDef};
 use ew_units::{Grid, Nm, Pt2};
 
 use crate::{Q, ValveSlot, ValveSlots};
@@ -38,6 +40,9 @@ pub const GALLERY_PORTS: [FluidPortRole; 3] = [
 ];
 /// The row of the supply plate's insertion point: its ports end on the bottom edge.
 const SUPPLY_TOP: i64 = 3;
+/// The amplitude of a break line's zigzag: an assembly overview's break mark's (doc 11 §5.5 step 5) and a valve
+/// terminal's cut edge's (doc 11 §3.2, *A terminal over several pages*, rule 3), 1.5 mm.
+pub const BREAK_ZIGZAG: Nm = Nm(1_500_000);
 
 /// One cell of a slotted box: the module whose position it is (the terminal itself, or a sub-base), the position,
 /// and what it holds.
@@ -126,7 +131,8 @@ pub fn graphics_x_extent(symbol: &SymbolDef) -> Option<(Nm, Nm)> {
 }
 
 /// The geometry of a slotted box on its page: the grid, the grid indices of its top-left corner, the cell width in
-/// grid steps, and the width of each cell that needs more (a 5/3 valve).
+/// grid steps, the width of each cell that needs more (a 5/3 valve), and, for a part of a terminal drawn in parts,
+/// its cut edges. Its cells are counted from the box's first, 0-based.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct SlotFrame {
     grid: Grid,
@@ -135,6 +141,10 @@ pub struct SlotFrame {
     cell: i64,
     /// The width of cell `i` in grid steps, at least `cell`; a cell after the last is `cell` wide.
     widths: Vec<i64>,
+    /// The width of the supply end in grid steps: [`END_STEPS`], none on a part that does not begin at 1.
+    end: i64,
+    /// Whether the left and the right edge are cut edges, where another part of the terminal continues.
+    cuts: (bool, bool),
 }
 
 impl SlotFrame {
@@ -148,7 +158,24 @@ impl SlotFrame {
             y0: grid.snap(pos.y),
             cell,
             widths: Vec::new(),
+            end: END_STEPS,
+            cuts: (false, false),
         }
+    }
+
+    /// The frame of a box that holds the cells `cells` of a terminal of `n` cells ([`part_cells`]; doc 11 §3.2, *A
+    /// terminal over several pages*, rule 3): a cut edge on the left where it begins after the terminal's first cell
+    /// (no supply end: another part holds it), and on the right where it ends before the last.
+    pub fn part(mut self, cells: &Range<usize>, n: usize) -> SlotFrame {
+        let (left, right) = (cells.start > 0, cells.end < n);
+        self.end = if left { 0 } else { END_STEPS };
+        self.cuts = (left, right);
+        self
+    }
+
+    /// Whether the left and the right edge are cut edges ([`Self::part`]).
+    pub fn cuts(&self) -> (bool, bool) {
+        self.cuts
     }
 
     /// The frame with each cell as wide as the valve drawn in it needs: `extents[i]` is the graphics extent of
@@ -200,22 +227,52 @@ impl SlotFrame {
         let known = i.min(self.widths.len());
         let wide: i64 = self.widths[..known].iter().fold(0, |a, w| a.saturating_add(*w));
         let rest = i64::try_from(i - known).unwrap_or(i64::MAX / 2);
-        END_STEPS
+        self.end
             .saturating_add(wide)
             .saturating_add(self.cell.saturating_mul(rest))
     }
 
-    /// The outline of a box of `n` cells, relative to its top-left corner (clockwise from it).
-    pub fn outline(&self, n: usize) -> Vec<Pt2> {
+    /// The rectangle of a box of `n` cells, relative to its top-left corner (clockwise from it): what it takes on its
+    /// page, the zigzags of its cut edges left out.
+    pub fn corners(&self, n: usize) -> [Pt2; 4] {
         let o = self.origin();
         let w = self.x(self.col(n)) - o.x;
         let h = self.y(HEIGHT_STEPS) - o.y;
-        vec![
+        [
             Pt2::ORIGIN,
             Pt2::new(w, Nm(0)),
             Pt2::new(w, h),
             Pt2::new(Nm(0), h),
         ]
+    }
+
+    /// The outline of a box of `n` cells, relative to its top-left corner (clockwise from it): its rectangle, each cut
+    /// edge with one zigzag of [`BREAK_ZIGZAG`] across the middle of the sub-base, as an assembly overview's break mark
+    /// is drawn, at the edge itself.
+    pub fn outline(&self, n: usize) -> Vec<Pt2> {
+        let [tl, tr, br, bl] = self.corners(n);
+        let o = self.origin();
+        let (band, bottom) = (self.y(BAND_TOP) - o.y, self.y(HEIGHT_STEPS) - o.y);
+        let ym = Nm(band.0 + (bottom.0 - band.0) / 2);
+        let (a, half) = (BREAK_ZIGZAG, Nm(BREAK_ZIGZAG.0 / 2));
+        // Down an edge at x: the overview's zigzag, as its break mark runs.
+        let zigzag = |x: Nm| {
+            [
+                Pt2::new(x, ym - a),
+                Pt2::new(x + a, ym - half),
+                Pt2::new(x - a, ym + half),
+                Pt2::new(x, ym + a),
+            ]
+        };
+        let mut out = vec![tl, tr];
+        if self.cuts.1 {
+            out.extend(zigzag(tr.x));
+        }
+        out.extend([br, bl]);
+        if self.cuts.0 {
+            out.extend(zigzag(bl.x).into_iter().rev());
+        }
+        out
     }
 
     /// The left and right x of cell `i` (0-based), on the page.
@@ -228,9 +285,9 @@ impl SlotFrame {
         (self.y(0), self.y(BAND_TOP), self.y(HEIGHT_STEPS))
     }
 
-    /// The right x of the supply end, on the page.
+    /// The right x of the supply end, on the page: the left edge on a part without one.
     pub fn end_x(&self) -> Nm {
-        self.x(END_STEPS)
+        self.x(self.end)
     }
 
     /// The y of the row of gallery `k` of [`GALLERY_PORTS`], on the page.
@@ -269,10 +326,368 @@ impl SlotFrame {
     }
 }
 
-/// The frame of box representation `rep` of a valve terminal drawn as its positions (`BoxSpec.slots`) on its page,
-/// each cell as wide as the valve drawn in it there needs ([`SlotFrame::with_cells`]: the widest symbol of the cell's
-/// valve on the box's page); `None` for a representation that is no such box or a page that is gone.
+/// Which cells each box of a valve terminal drawn as its positions holds (doc 11 §3.2, *A terminal over several
+/// pages*, rule 1), the terminal having `n` cells: `boxes` are its boxes with the first position each carries
+/// (`BoxSlots.first_position`), the result their cells in the same order, as 0-based indices of [`terminal_cells`]. A
+/// terminal none of whose boxes carries a first position is drawn whole in each. Else a box that carries one holds
+/// the cells from it up to the cell before the next one's beginning (by beginning, then by ID), the last up to the
+/// terminal's last cell: where a part ends is never stored, so a raised count grows the last part; a box beside them
+/// without a first position holds every cell, as before. A range may be empty (a part that begins past the last cell,
+/// or where another begins too).
+pub fn part_cells(boxes: &[(Id<Representation>, Option<u32>)], n: usize) -> Vec<Range<usize>> {
+    let start = |f: u32| usize::try_from(f.saturating_sub(1)).map_or(n, |s| s.min(n));
+    let mut begun: Vec<(usize, Id<Representation>)> = boxes
+        .iter()
+        .filter_map(|(r, f)| Some((start((*f)?), *r)))
+        .collect();
+    begun.sort();
+    boxes
+        .iter()
+        .map(|(r, f)| {
+            let Some(s) = f.map(start) else {
+                return 0..n;
+            };
+            let next = begun
+                .iter()
+                .position(|b| *b == (s, *r))
+                .and_then(|k| begun.get(k + 1));
+            s..next.map_or(n, |b| b.0.max(s))
+        })
+        .collect()
+}
+
+/// One box of a valve terminal drawn as its positions and the cells it holds: a part where the terminal is drawn in
+/// parts (doc 11 §3.2, *A terminal over several pages*).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct TerminalPart {
+    /// The box.
+    pub rep: Id<Representation>,
+    /// Its page.
+    pub page: Id<Page>,
+    /// The position it begins at (`BoxSlots.first_position`); `None` for a box that holds every cell.
+    pub first_position: Option<u32>,
+    /// The cells it holds ([`part_cells`]), 0-based indices of [`terminal_cells`].
+    pub cells: Range<usize>,
+}
+
+/// The boxes of valve terminal `terminal` drawn as its positions, each with the cells it holds ([`part_cells`]), in the
+/// order of their beginnings, then of their IDs; empty for a terminal drawn so on no page. The terminal is drawn in
+/// parts when one of them carries a first position ([`is_split`]).
+pub fn terminal_parts(q: &Q, terminal: Id<Device>) -> Vec<TerminalPart> {
+    let reps = q.reps();
+    let mut boxes: Vec<(Id<Representation>, Id<Page>, Option<u32>)> = q
+        .idx()
+        .functions_of_device(terminal)
+        .flat_map(|f| q.idx().reps_of_function(f).collect::<Vec<_>>())
+        .filter_map(|r| {
+            let rep = reps.get(r)?;
+            let slots = rep.box_.as_ref()?.slots.as_ref()?;
+            Some((r, rep.page, slots.first_position))
+        })
+        .collect();
+    boxes.sort_by_key(|b| b.0);
+    boxes.dedup_by_key(|b| b.0);
+    let n = terminal_cells(q, terminal).len();
+    let firsts: Vec<(Id<Representation>, Option<u32>)> = boxes.iter().map(|b| (b.0, b.2)).collect();
+    let mut out: Vec<TerminalPart> = boxes
+        .into_iter()
+        .zip(part_cells(&firsts, n))
+        .map(|((rep, page, first_position), cells)| TerminalPart {
+            rep,
+            page,
+            first_position,
+            cells,
+        })
+        .collect();
+    out.sort_by_key(|p| (p.cells.start, p.rep));
+    out
+}
+
+/// Whether a terminal of the boxes `parts` ([`terminal_parts`]) is drawn in parts: one of them carries a first
+/// position.
+pub fn is_split(parts: &[TerminalPart]) -> bool {
+    parts.iter().any(|p| p.first_position.is_some())
+}
+
+/// The parts valve terminal `terminal` is drawn in as `valve_terminal.draw_parts` takes them on (doc 11 §3.2, *A
+/// terminal over several pages*, rules 11 and 13): of a terminal drawn in parts those that carry a first position and
+/// hold a cell, in the order of their beginnings; else its first box (the lowest ID) alone, holding every cell. A box
+/// without a first position beside parts, and a part holding no cell, are left out. Empty for a terminal drawn as its
+/// positions on no page.
+pub fn drawn_parts(q: &Q, terminal: Id<Device>) -> Vec<TerminalPart> {
+    let parts = terminal_parts(q, terminal);
+    if is_split(&parts) {
+        return parts
+            .into_iter()
+            .filter(|p| p.first_position.is_some() && !p.cells.is_empty())
+            .collect();
+    }
+    parts.into_iter().min_by_key(|p| p.rep).into_iter().collect()
+}
+
+/// The box of valve terminal `terminal` drawn as its positions that holds its cell `cell` (0-based, of
+/// [`terminal_cells`]): of a terminal drawn in parts the part whose run holds it, else its first box (the lowest ID,
+/// [`first_slotted_box`]); `None` where no box holds it. One lookup for every reader of a cell's page and place.
+pub fn cell_part(q: &Q, terminal: Id<Device>, cell: usize) -> Option<TerminalPart> {
+    let parts = terminal_parts(q, terminal);
+    if is_split(&parts) {
+        return parts
+            .into_iter()
+            .find(|p| p.first_position.is_some() && p.cells.contains(&cell));
+    }
+    parts
+        .into_iter()
+        .filter(|p| p.cells.contains(&cell))
+        .min_by_key(|p| p.rep)
+}
+
+/// The room a part of valve terminal `terminal` has on a page (doc 11 §3.2, *A terminal over several pages*, rule 6,
+/// and rule 4 of the count): the page's drawing area and the boxes of other devices on it. One fit for seating,
+/// the checks and the layout of the parts.
+#[derive(Clone, Debug)]
+pub struct PartRoom {
+    grid: Grid,
+    area: Option<ew_schema::FrameGrid>,
+    others: Vec<[i64; 4]>,
+}
+
+impl PartRoom {
+    /// The room on page `page`: its drawing area, and every box on it that draws no function of `terminal` (every box
+    /// for a terminal not placed yet).
+    pub fn on_page(q: &Q, page: Id<Page>, terminal: Option<Id<Device>>) -> Option<PartRoom> {
+        let grid = q.pages().get(page)?.grid;
+        let (reps, functions) = (q.reps(), q.functions());
+        let others = q
+            .idx()
+            .reps_by_page(page)
+            .filter_map(|r| reps.get(r))
+            .filter(|r| r.box_.as_ref().is_some_and(|b| !b.outline.is_empty()))
+            .filter(|r| {
+                r.functions
+                    .first()
+                    .and_then(|f| functions.get(*f)?.device)
+                    .is_none_or(|d| Some(d) != terminal)
+            })
+            .filter_map(|r| {
+                let pts: Vec<Pt2> = r
+                    .box_
+                    .as_ref()?
+                    .outline
+                    .iter()
+                    .map(|p| crate::rep_point(&r, grid, *p))
+                    .collect::<Option<_>>()?;
+                let xs = pts.iter().map(|p| p.x.0);
+                let ys = pts.iter().map(|p| p.y.0);
+                Some([xs.clone().min()?, ys.clone().min()?, xs.max()?, ys.max()?])
+            })
+            .collect();
+        Some(PartRoom {
+            grid,
+            area: crate::frame_grid(q, page),
+            others,
+        })
+    }
+
+    /// The room on a new page made after page `like` with its frame and grid: its drawing area, no other box.
+    pub fn on_new_page(q: &Q, like: Id<Page>) -> Option<PartRoom> {
+        Some(PartRoom {
+            grid: q.pages().get(like)?.grid,
+            area: crate::frame_grid(q, like),
+            others: Vec::new(),
+        })
+    }
+
+    /// The page's grid.
+    pub fn grid(&self) -> Grid {
+        self.grid
+    }
+
+    /// Whether a box of `frame` holding its first `n` cells fits where the frame stands: its rectangle lies inside the
+    /// drawing area (a page without a frame grid has no edge) and on no other box.
+    pub fn fits(&self, frame: &SlotFrame, n: usize) -> bool {
+        let o = frame.origin();
+        let corners: Vec<Pt2> = frame
+            .corners(n)
+            .iter()
+            .map(|p| Pt2::new(Nm(o.x.0.saturating_add(p.x.0)), Nm(o.y.0.saturating_add(p.y.0))))
+            .collect();
+        let inside = self
+            .area
+            .as_ref()
+            .is_none_or(|a| corners.iter().all(|c| crate::in_drawing_area(a, self.grid, *c)));
+        let (x0, y0, x1, y1) = corners
+            .iter()
+            .fold((i64::MAX, i64::MAX, i64::MIN, i64::MIN), |(a, b, c, d), p| {
+                (a.min(p.x.0), b.min(p.y.0), c.max(p.x.0), d.max(p.y.0))
+            });
+        inside
+            && !self
+                .others
+                .iter()
+                .any(|o| x0 < o[2] && o[0] < x1 && y0 < o[3] && o[1] < y1)
+    }
+
+    /// How many of its first `most` cells a box of `frame` holds where it stands and fits ([`Self::fits`]).
+    pub fn fitting(&self, frame: &SlotFrame, most: usize) -> usize {
+        (0..=most)
+            .take_while(|n| self.fits(frame, *n))
+            .last()
+            .unwrap_or(0)
+    }
+
+    /// The top-left corner a box of `frame` holding its first `n` cells takes on this page where it would leave the
+    /// drawing area at its corner: moved left and up by whole grid steps until it lies inside, else where it stands.
+    pub fn inside(&self, frame: &SlotFrame, n: usize) -> Pt2 {
+        let o = frame.origin();
+        let Some(area) = self.area.as_ref() else {
+            return o;
+        };
+        let [_, _, br, _] = frame.corners(n);
+        let (mut dx, mut dy) = (0i64, 0i64);
+        let fits = |dx: i64, dy: i64| {
+            let at = |k: i64, base: Nm| self.grid.at(self.grid.snap(base).saturating_sub(k));
+            match (at(dx, o.x), at(dy, o.y)) {
+                (Some(x), Some(y)) => crate::in_drawing_area(area, self.grid, Pt2::new(x + br.x, y + br.y)),
+                _ => false,
+            }
+        };
+        while !fits(dx, 0) && dx < 10_000 {
+            dx += 1;
+        }
+        while !fits(dx, dy) && dy < 10_000 {
+            dy += 1;
+        }
+        if !fits(dx, dy) {
+            return o;
+        }
+        let x = self
+            .grid
+            .at(self.grid.snap(o.x).saturating_sub(dx))
+            .unwrap_or(o.x);
+        let y = self
+            .grid
+            .at(self.grid.snap(o.y).saturating_sub(dy))
+            .unwrap_or(o.y);
+        Pt2::new(x, y)
+    }
+}
+
+/// The widths the cells of valve terminal `terminal` take when its parts are laid out (doc 11 §3.2, *A terminal over
+/// several pages*, rule 6): per cell of [`terminal_cells`], the graphics extent of the widest symbol of the valve that
+/// holds it, wherever it is drawn (a valve that moves to another part takes its symbol along); `None` for a cell no
+/// drawn valve holds. [`SlotFrame::with_cells`] takes them.
+pub fn cell_extents(q: &Q, terminal: Id<Device>) -> Vec<Option<(Nm, Nm)>> {
+    let (reps, symbols) = (q.reps(), q.symbols());
+    terminal_cells(q, terminal)
+        .iter()
+        .map(|c| match c.slot {
+            ValveSlot::Valve { device, .. } => crate::fluid::valve_functions(q, device)
+                .into_iter()
+                .flat_map(|f| q.idx().reps_of_function(f).collect::<Vec<_>>())
+                .filter_map(|r| reps.get(r))
+                .filter(|r| r.box_.is_none())
+                .filter_map(|r| graphics_x_extent(&symbols.get(r.symbol)?.item))
+                .max_by_key(|(min, max)| *max - *min),
+            _ => None,
+        })
+        .collect()
+}
+
+/// The parts of a terminal of `n` cells laid out from cell `from` on (doc 11 §3.2, *A terminal over several pages*,
+/// rule 6): each part holds as many cells from its beginning as `fit` says fit where it stands, at least one, and the
+/// next begins at the cell after, at the next of `places` there is, else on a new page; the flow ends at the last
+/// cell. `fit(place, first)` counts the cells from cell `first` (0-based) that fit at `place` (`None`: a new page after
+/// the page before). Each part's first cell with its place, the part that begins at `from` first; the parts before it
+/// are the caller's. The one rule of the placing proposal, Start a part here, a raised count and EW-FL-021's fix.
+pub fn flow_parts<P: Clone>(
+    n: usize,
+    from: usize,
+    places: &[P],
+    mut fit: impl FnMut(Option<&P>, usize) -> usize,
+) -> Vec<(usize, Option<P>)> {
+    let mut out = Vec::new();
+    let mut first = from;
+    while first < n {
+        let place = places.get(out.len());
+        let held = fit(place, first).clamp(1, n - first);
+        out.push((first, place.cloned()));
+        first += held;
+    }
+    out
+}
+
+/// How the parts of a valve terminal are laid out (doc 11 §3.2, *A terminal over several pages*, rule 6): its cells'
+/// widths, its boxes' pitch and the first part's place, which a part on a new page takes. With [`flow_parts`] the one
+/// layout of the placing proposal, Start a part here, a raised count and EW-FL-021's fix.
+#[derive(Clone, Debug)]
+pub struct PartFlow {
+    /// The terminal, whose own boxes are no other box in its way; `None` for one not placed yet.
+    pub terminal: Option<Id<Device>>,
+    /// The widths of its cells, one per cell ([`cell_extents`]).
+    pub extents: Vec<Option<(Nm, Nm)>>,
+    /// Its boxes' cell pitch.
+    pub pitch: Nm,
+    /// The first part's top-left corner.
+    pub anchor: Pt2,
+}
+
+impl PartFlow {
+    /// The layout of terminal `terminal` as it is drawn; `None` where it is drawn as its positions on no page.
+    pub fn of(q: &Q, terminal: Id<Device>) -> Option<PartFlow> {
+        let first = terminal_parts(q, terminal).into_iter().next()?;
+        let rep = q.reps().get(first.rep)?;
+        Some(PartFlow {
+            terminal: Some(terminal),
+            extents: cell_extents(q, terminal),
+            pitch: rep.box_.as_ref()?.slots.as_ref()?.pitch,
+            anchor: rep.pos,
+        })
+    }
+
+    /// How many cells from cell `first` (0-based) a part holds where it stands ([`PartRoom::fitting`]): on page `page`
+    /// with its top-left corner `at`, else (`None`) on a new page made like page `like` at the first part's place.
+    pub fn fit(&self, q: &Q, place: Option<(Id<Page>, Pt2)>, like: Id<Page>, first: usize) -> usize {
+        let n = self.extents.len();
+        let (room, at) = match place {
+            Some((page, at)) => (PartRoom::on_page(q, page, self.terminal), at),
+            None => (PartRoom::on_new_page(q, like), self.anchor),
+        };
+        let Some(room) = room else {
+            return 0;
+        };
+        let cells = first.min(n)..n;
+        let frame = SlotFrame::new(room.grid(), at, self.pitch)
+            .part(&cells, n)
+            .with_cells(&self.extents[cells.clone()]);
+        room.fitting(&frame, cells.len())
+    }
+
+    /// The parts laid out from cell `from` on ([`flow_parts`]): over the places `places` (a page with a part's top-left
+    /// corner), then on new pages, each made after the page before like page `like`; each part's first cell with its
+    /// place, `None` for a new page.
+    pub fn flow(
+        &self,
+        q: &Q,
+        from: usize,
+        places: &[(Id<Page>, Pt2)],
+        like: Id<Page>,
+    ) -> Vec<(usize, Option<(Id<Page>, Pt2)>)> {
+        flow_parts(self.extents.len(), from, places, |place, first| {
+            self.fit(q, place.copied(), like, first)
+        })
+    }
+}
+
+/// The frame of box representation `rep` of a valve terminal drawn as its positions (`BoxSpec.slots`) on its page:
+/// the cells its part holds ([`terminal_parts`], [`SlotFrame::part`]), each as wide as the valve drawn in it there
+/// needs ([`SlotFrame::with_cells`]: the widest symbol of the cell's valve on the box's page), counted from the part's
+/// first; `None` for a representation that is no such box or a page that is gone.
 pub fn box_frame(q: &Q, rep: &ew_schema::Representation) -> Option<SlotFrame> {
+    box_part_frame(q, rep).map(|(frame, _)| frame)
+}
+
+/// [`box_frame`] with the cells of the terminal the box holds (0-based, of [`terminal_cells`]).
+pub fn box_part_frame(q: &Q, rep: &ew_schema::Representation) -> Option<(SlotFrame, Range<usize>)> {
     let slots = rep.box_.as_ref()?.slots.as_ref()?;
     let grid = q.pages().get(rep.page)?.grid;
     let terminal = rep
@@ -282,10 +697,16 @@ pub fn box_frame(q: &Q, rep: &ew_schema::Representation) -> Option<SlotFrame> {
         .and_then(|f| f.device);
     let frame = SlotFrame::new(grid, rep.pos, slots.pitch);
     let Some(terminal) = terminal else {
-        return Some(frame);
+        return Some((frame, 0..0));
     };
+    let all = terminal_cells(q, terminal);
+    let held = terminal_parts(q, terminal)
+        .into_iter()
+        .find(|p| p.rep == rep.id)
+        .map_or(0..all.len(), |p| p.cells);
+    let frame = frame.part(&held, all.len());
     let (reps, symbols) = (q.reps(), q.symbols());
-    let extents: Vec<Option<(Nm, Nm)>> = terminal_cells(q, terminal)
+    let extents: Vec<Option<(Nm, Nm)>> = all[held.clone()]
         .iter()
         .map(|c| match c.slot {
             ValveSlot::Valve { device, .. } => crate::fluid::valve_functions(q, device)
@@ -298,7 +719,7 @@ pub fn box_frame(q: &Q, rep: &ew_schema::Representation) -> Option<SlotFrame> {
             _ => None,
         })
         .collect();
-    Some(frame.with_cells(&extents))
+    Some((frame.with_cells(&extents), held))
 }
 
 /// A valve terminal's first box drawn as its positions (doc 11 §3.2): of `reps`, the representations of the terminal's
@@ -504,4 +925,51 @@ pub fn wired_solenoid_channel(q: &Q, valve: Id<Device>, solenoid: &str) -> Optio
         .collect();
     hits.sort();
     hits.first().copied()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rep(n: u128) -> Id<Representation> {
+        Id::from_uuid(ew_ids::Uuid::from_u128(n))
+    }
+
+    /// Doc 11 §3.2, *A terminal over several pages*, rule 1: a part ends where the next begins (by beginning, not by
+    /// ID), the last holds the rest; a part that begins past the last cell holds none; a box without a first position
+    /// holds every cell, beside parts too, and a terminal none of whose boxes carries one is whole in each.
+    #[test]
+    fn a_part_ends_where_the_next_begins() {
+        let (a, b, c) = (rep(1), rep(2), rep(3));
+        assert_eq!(
+            part_cells(&[(a, Some(1)), (b, Some(9)), (c, Some(17))], 32),
+            [0..8, 8..16, 16..32]
+        );
+        assert_eq!(
+            part_cells(&[(c, Some(1)), (a, Some(17)), (b, Some(9))], 32),
+            [0..8, 16..32, 8..16]
+        );
+        assert_eq!(part_cells(&[(a, Some(1)), (b, Some(40))], 12), [0..12, 12..12]);
+        assert_eq!(part_cells(&[(a, Some(1)), (b, None)], 12), [0..12, 0..12]);
+        assert_eq!(part_cells(&[(a, None), (b, None)], 4), [0..4, 0..4]);
+    }
+
+    /// Rule 6: each part holds what fits where it stands, at least one cell, and the next begins at the cell after: over
+    /// the places given, then on new pages, until the last cell.
+    #[test]
+    fn the_parts_flow_on_over_the_places_then_new_pages() {
+        let laid = flow_parts(
+            32,
+            6,
+            &["202", "203"],
+            |place, _| if place.is_some() { 8 } else { 10 },
+        );
+        assert_eq!(laid, [(6, Some("202")), (14, Some("203")), (22, None)]);
+        let laid = flow_parts(3, 0, &[] as &[&str], |_, _| 0);
+        assert_eq!(
+            laid,
+            [(0, None), (1, None), (2, None)],
+            "a part holds one cell at least"
+        );
+    }
 }

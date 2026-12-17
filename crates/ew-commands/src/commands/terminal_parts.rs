@@ -1,0 +1,582 @@
+// SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! A valve terminal drawn in parts over several fluid pages (doc 11 §3.2, *A terminal over several pages*):
+//! `valve_terminal.draw_parts` (`DrawParts`) gives the terminal's boxes their beginnings, moves each valve into the
+//! part that holds its position with its tubes kept as pairs of interruption points, and lets the pages it left
+//! empty go.
+
+use std::collections::BTreeSet;
+use std::ops::Range;
+
+use ew_ids::Id;
+use ew_l10n::Text;
+use ew_mltext::MlText;
+use ew_model::EndpointKey;
+use ew_schema::{
+    Connection, ConnectionKind, Device, Endpoint, Function, FunctionKind, IpDirection, Kind, Page, PageType,
+    Representation,
+};
+use ew_units::Pt2;
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+use super::assembly::{cells_in, is_valve_device, reps_on, seat_reps, slotted_boxes, supply_of, unfit_box};
+use crate::command::{Command, Outcome};
+use crate::commands::{DeletePages, KeepAsIps, MoveReps};
+use crate::error::CmdError;
+use crate::meta::CommandMeta;
+use crate::proxy::{MlTextS, UuidS};
+use crate::tx::TxBuilder;
+use crate::words;
+
+/// The key of the notice by which `rep.move` names a pair of interruption points it makes: a moved valve's tubes are
+/// said by this command's own lines instead.
+const PAIR: &str = "notice-rep-move-keep-pair";
+
+/// One part of [`DrawParts`]: where it begins and the page it stands on.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PartAt {
+    /// The position it begins at, from 1: a cell of the terminal, counted as `terminal_cells` lists them.
+    pub first: u32,
+    /// The fluid page it stands on; absent: a new page made straight after the page of the part before (of the first
+    /// part, after the page its box stands on).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "Option<UuidS>")]
+    pub page: Option<Id<Page>>,
+    /// The new page's folio number; absent: the first number after the page before that no page has, inside its
+    /// section's range, as a card's further pages are numbered.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub number: Option<u32>,
+    /// The new page's title; absent: the title of the page before.
+    #[serde(default, skip_serializing_if = "MlText::is_empty")]
+    #[schemars(with = "MlTextS")]
+    pub title: MlText,
+}
+
+/// `valve_terminal.draw_parts` (`DrawParts`, doc 11 §3.2, *A terminal over several pages*, rule 7): draws a valve
+/// terminal drawn as its positions in the parts `parts`, each beginning at its `first`; one part draws it in one box
+/// again, its box without a first position (Join the drawing).
+///
+/// In this order: the parts are checked (refused whole, below); the new pages are made; the terminal's boxes in ID
+/// order take the beginnings in order, a box moving to its part's page where it stood on another (at the first part's
+/// place, moved inside that page's drawing area by whole grid steps), a box made for each part beyond them (a copy of
+/// the first), a box left over deleted; each valve seated in a box whose cell now stands on another page moves into
+/// it there (`rep.move` with `keep`: a tube whose other end stays behind is kept as a pair of interruption points, and
+/// a tube that runs through such a pair to an end on the page the valve goes to is drawn whole there again, the pair
+/// going); every part is seated (`seat_reps`); each page a part or a valve left that then holds nothing at all goes,
+/// as `rep.move_shares` lets one go.
+///
+/// Refused: a device drawn as its positions on no fluid page; parts that do not begin at 1 and rise within the cells;
+/// a page that is no fluid page; two parts on one page; a part that would leave its page's drawing area or stand on
+/// another box (how many fit is said); a folio another page has, no free number for a new page, and a tube that
+/// cannot be kept, as `page.create` and `rep.move` refuse them. Bulk: previewed, one undo step. Outcome: the
+/// terminal, with a line per part, per valve that changes page, per tube kept or drawn whole again and per page that
+/// goes.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DrawParts {
+    /// The valve terminal.
+    #[schemars(with = "UuidS")]
+    pub terminal: Id<Device>,
+    /// The parts, in the order of their beginnings, at least one.
+    pub parts: Vec<PartAt>,
+    /// The interruption points that keep a tube whose other end stays behind, as `rep.move`'s `keep`; absent: such a
+    /// tube is refused as `rep.move` refuses it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub keep: Option<KeepAsIps>,
+}
+
+/// The cells a part holds that begins at `first` (from 1) before the part beginning at `next`, of `n` cells.
+fn part_range(first: u32, next: Option<u32>, n: usize) -> Range<usize> {
+    let at = |f: u32| usize::try_from(f.saturating_sub(1)).map_or(n, |s| s.min(n));
+    at(first)..next.map_or(n, at)
+}
+
+/// The positions of a part in words, counted from 1: "positions 9–16", "position 17".
+pub(crate) fn positions_words(cells: &Range<usize>) -> Text {
+    if cells.len() == 1 {
+        text!("words-parts-position", (cells.start + 1).to_string())
+    } else {
+        text!(
+            "words-parts-positions",
+            (cells.start + 1).to_string(),
+            cells.end.to_string()
+        )
+    }
+}
+
+/// Whether page `page` is a fluid page.
+fn is_fluid_page(tx: &TxBuilder<'_>, page: Id<Page>) -> bool {
+    tx.get::<Page>(page).is_some_and(|p| p.kind == PageType::Fluid)
+}
+
+/// The printed folio of page `page`.
+fn folio(tx: &TxBuilder<'_>, page: Id<Page>) -> String {
+    words::folio(tx, page).unwrap_or_default()
+}
+
+impl Command for DrawParts {
+    const NAME: &'static str = "valve_terminal.draw_parts";
+
+    fn meta() -> CommandMeta {
+        CommandMeta::edit(Self::NAME).bulk()
+    }
+
+    fn run(&self, tx: &mut TxBuilder<'_>) -> Result<Outcome, CmdError> {
+        let t = self.terminal;
+        tx.require::<Device>(t)?;
+        let name = words::device(tx, t);
+        let boxes = slotted_boxes(tx, t);
+        let Some(first_box) = boxes
+            .iter()
+            .find(|(r, _, _)| is_fluid_page(tx, r.page))
+            .map(|b| b.0.clone())
+        else {
+            return tx.reject(text!("refusal-parts-not-drawn", name));
+        };
+        let cells = cells_in(tx, t);
+        let n = cells.len();
+        let firsts: Vec<u32> = self.parts.iter().map(|p| p.first).collect();
+        let rising = firsts.first() == Some(&1)
+            && firsts.windows(2).all(|w| w[0] < w[1])
+            && firsts.iter().all(|f| usize::try_from(*f).is_ok_and(|f| f <= n));
+        if !rising {
+            return tx.reject(text!("refusal-parts-order", name, n.to_string()));
+        }
+        let mut seen: BTreeSet<Id<Page>> = BTreeSet::new();
+        for page in self.parts.iter().filter_map(|p| p.page) {
+            tx.require::<Page>(page)?;
+            if !is_fluid_page(tx, page) {
+                return tx.reject(text!("refusal-parts-not-fluid", folio(tx, page)));
+            }
+            if !seen.insert(page) {
+                return tx.reject(text!("refusal-parts-one-page", name, folio(tx, page)));
+            }
+        }
+        let ranges: Vec<Range<usize>> = (0..firsts.len())
+            .map(|k| part_range(firsts[k], firsts.get(k + 1).copied(), n))
+            .collect();
+
+        // What stands in the boxes before anything changes: each seated valve symbol with its cell, the supply's with
+        // none; and the pages the boxes stand on.
+        let mut seated: Vec<(Id<Representation>, Option<usize>)> = Vec::new();
+        for (b, frame, held) in &boxes {
+            for i in held.clone() {
+                let Some(valve) = cells[i].2.filter(|h| is_valve_device(tx, *h)) else {
+                    continue;
+                };
+                for r in reps_on(tx, valve, b.page, true) {
+                    if !seated.iter().any(|(s, _)| *s == r.id) {
+                        seated.push((r.id, Some(i)));
+                    }
+                }
+            }
+            if held.start == 0 && !frame.cuts().0 {
+                let supply = supply_of(tx, t)
+                    .map(|f| tx.reps_of_function(f))
+                    .unwrap_or_default();
+                for r in supply.into_iter().filter_map(|r| tx.get::<Representation>(r)) {
+                    if r.page == b.page && r.box_.is_none() && !seated.iter().any(|(s, _)| *s == r.id) {
+                        seated.push((r.id, None));
+                    }
+                }
+            }
+        }
+        let mut left: BTreeSet<Id<Page>> = boxes.iter().map(|(b, _, _)| b.page).collect();
+
+        // The pages: each part's, a new one made straight after the page before.
+        let mut part_notices: Vec<Text> = Vec::new();
+        let mut pages: Vec<Id<Page>> = Vec::new();
+        let mut made: Vec<bool> = Vec::new();
+        for part in &self.parts {
+            if let Some(page) = part.page {
+                pages.push(page);
+                made.push(false);
+                continue;
+            }
+            let before = pages.last().copied().unwrap_or(first_box.page);
+            let number = match part.number {
+                Some(number) => number,
+                None => {
+                    let q = ew_derive::Q::new(tx.planning_model()?);
+                    match ew_derive::free_folios_after(&q, before, 1).and_then(|f| f.first().copied()) {
+                        Some(number) => number,
+                        None => {
+                            return tx.reject(text!("refusal-parts-no-folio", folio(tx, before), name));
+                        }
+                    }
+                }
+            };
+            let (out, page) = super::device::page_after(tx, before, Some(number), &part.title, None)?;
+            part_notices.extend(out.notices);
+            pages.push(page);
+            made.push(true);
+        }
+
+        // The boxes in ID order take the beginnings in order: where a box moves to another page, and every box made
+        // for a part beyond them, at the first part's place moved inside the page's drawing area.
+        let anchor = first_box.pos;
+        let one = self.parts.len() == 1;
+        let place = |tx: &mut TxBuilder<'_>, page: Id<Page>, k: usize| -> Result<Pt2, CmdError> {
+            let pitch = first_box
+                .box_
+                .as_ref()
+                .and_then(|b| b.slots.as_ref())
+                .map(|s| s.pitch)
+                .unwrap_or_default();
+            let q = ew_derive::Q::new(tx.planning_model()?);
+            let Some(room) = ew_derive::PartRoom::on_page(&q, page, Some(t)) else {
+                return Ok(anchor);
+            };
+            let frame = ew_derive::SlotFrame::new(room.grid(), anchor, pitch).part(&ranges[k], n);
+            Ok(room.inside(&frame, ranges[k].len()))
+        };
+        for (k, (b, _, _)) in boxes.iter().enumerate() {
+            let Some(page) = pages.get(k).copied() else {
+                tx.delete((Kind::Representation, b.id.cast()))?;
+                continue;
+            };
+            let pos = if b.page == page {
+                b.pos
+            } else {
+                place(tx, page, k)?
+            };
+            let mut next = (**b).clone();
+            next.page = page;
+            next.pos = pos;
+            if let Some(slots) = next.box_.as_mut().and_then(|x| x.slots.as_mut()) {
+                slots.first_position = (!one).then_some(firsts[k]);
+            }
+            crate::geometry::require_rep_on_grid(tx, page, &next, "/parts")?;
+            tx.put(next);
+        }
+        for (k, page) in pages.iter().copied().enumerate().skip(boxes.len()) {
+            let mut next = (*first_box).clone();
+            next.id = tx.mint();
+            next.v = 1;
+            next.page = page;
+            next.pos = place(tx, page, k)?;
+            next.source_ref = None;
+            next.locked = false;
+            if let Some(slots) = next.box_.as_mut().and_then(|x| x.slots.as_mut()) {
+                slots.first_position = Some(firsts[k]);
+            }
+            crate::geometry::require_rep_on_grid(tx, page, &next, "/parts")?;
+            tx.insert(next)?;
+        }
+        for (k, range) in ranges.iter().enumerate() {
+            let (what, page) = (positions_words(range), folio(tx, pages[k]));
+            part_notices.push(if made[k] {
+                text!("notice-parts-part-new", what, page)
+            } else {
+                text!("notice-parts-part", what, page)
+            });
+        }
+
+        // Each valve, and the supply, whose cell now stands on another page moves into it there, in cell order.
+        let home = |i: Option<usize>| -> Id<Page> {
+            let i = i.unwrap_or(0);
+            pages[ranges.iter().rposition(|r| r.start <= i).unwrap_or(0)]
+        };
+        seated.sort_by_key(|(r, i)| (i.map_or(0, |i| i + 1), *r));
+        let mut valve_notices: Vec<Text> = Vec::new();
+        let mut tube_notices: Vec<Text> = Vec::new();
+        for (rep, cell) in seated {
+            let Some(r) = tx.get::<Representation>(rep) else {
+                continue;
+            };
+            let to = home(cell);
+            if r.page == to {
+                continue;
+            }
+            // A valve drawn on that page already keeps that drawing; this one stays where it is.
+            let device = r
+                .functions
+                .first()
+                .and_then(|f| tx.get::<Function>(*f))
+                .and_then(|f| f.device);
+            if let Some(d) = device.filter(|_| cell.is_some())
+                && !reps_on(tx, d, to, true).is_empty()
+            {
+                continue;
+            }
+            tube_notices.extend(rejoin(tx, &r, to)?);
+            let at = point_in(tx, t, rep, cell, to).unwrap_or(r.pos);
+            let delta = crate::geometry::sub(at, r.pos).unwrap_or(Pt2::ORIGIN);
+            let moved = MoveReps {
+                reps: vec![rep],
+                delta,
+                page: Some(to),
+                steps: None,
+                items: Vec::new(),
+                routes: Vec::new(),
+                connect: Vec::new(),
+                into: None,
+                keep: self.keep.clone(),
+            }
+            .run_move(tx)?;
+            valve_notices.extend(moved.notices.into_iter().filter(|x| x.key() != PAIR));
+            left.insert(r.page);
+            if let (Some(i), Some(d)) = (cell, device) {
+                valve_notices.push(text!(
+                    "notice-parts-valve-moves",
+                    cells[i].1.to_string(),
+                    words::device(tx, d),
+                    folio(tx, to)
+                ));
+            }
+        }
+        seat_reps(tx, t)?;
+
+        // Each page left that holds nothing at all goes.
+        let mut page_notices: Vec<Text> = Vec::new();
+        let empty: Vec<Id<Page>> = left
+            .into_iter()
+            .filter(|p| !pages.contains(p) && super::card_move::holds_nothing(tx, *p))
+            .collect();
+        for page in &empty {
+            page_notices.push(text!("notice-move-shares-page-goes", folio(tx, *page)));
+        }
+        if !empty.is_empty() {
+            DeletePages {
+                pages: empty,
+                delete_devices: false,
+            }
+            .run(tx)?;
+        }
+        if let Some((page, fit, held)) = unfit_box(tx, t)? {
+            let at = folio(tx, page);
+            return tx.reject(if held.len() == 1 {
+                text!(
+                    "refusal-parts-no-room-one",
+                    (held.start + 1).to_string(),
+                    name,
+                    at
+                )
+            } else {
+                text!(
+                    "refusal-parts-no-room",
+                    positions_words(&held),
+                    name,
+                    at,
+                    fit.to_string()
+                )
+            });
+        }
+        tube_notices.extend(kept_tubes(tx)?);
+        let mut outcome = Outcome::primary((Kind::Device, t.cast()));
+        outcome.notices = part_notices;
+        outcome.notices.extend(valve_notices);
+        outcome.notices.extend(tube_notices);
+        outcome.notices.extend(page_notices);
+        Ok(outcome)
+    }
+}
+
+/// Where valve or supply symbol `rep` of terminal `t` stands in its cell `cell` (the supply end for `None`) in the
+/// part on page `to`, as the boxes stand now.
+fn point_in(
+    tx: &TxBuilder<'_>,
+    t: Id<Device>,
+    rep: Id<Representation>,
+    cell: Option<usize>,
+    to: Id<Page>,
+) -> Option<Pt2> {
+    let r = tx.get::<Representation>(rep)?;
+    let (_, frame, held) = slotted_boxes(tx, t)
+        .into_iter()
+        .find(|(b, _, held)| b.page == to && cell.is_none_or(|i| held.contains(&i)))?;
+    let Some(i) = cell else {
+        return Some(frame.supply_at());
+    };
+    let extent = tx
+        .get::<ew_schema::LibCopy<ew_schema::SymbolDef>>(r.symbol)
+        .and_then(|s| ew_derive::graphics_x_extent(&s.item));
+    Some(frame.valve_at(i - held.start, extent))
+}
+
+/// A fluid line's far end in words: a connection point as the lists print it, else the end in words.
+fn end_words(q: &ew_derive::Q, tx: &TxBuilder<'_>, end: &Endpoint) -> ew_l10n::TextArg {
+    match end {
+        Endpoint::Cp(f, i) => ew_derive::cp_label(q, ew_derive::CpRef::new(*f, *i)).into(),
+        other => words::endpoint(tx, other).into(),
+    }
+}
+
+/// The fitting of a fluid line at its end `end`.
+fn fitting_at(c: &Connection, end: &Endpoint) -> Option<ew_schema::PartRef> {
+    let ConnectionKind::Fluid(line) = &c.kind else {
+        return None;
+    };
+    if c.a == *end {
+        line.fitting_a.clone()
+    } else {
+        line.fitting_b.clone()
+    }
+}
+
+/// Rule 9's second case: each tube of the valve symbol `rep` that runs through a pair of interruption points to an end
+/// on page `to`, where the valve goes, is drawn whole there again: the pair and the line at the valve's side go, and
+/// the far line ends at the valve's port with its own number and the valve end's fitting, its route dropped for Route
+/// to draw. A line per tube.
+fn rejoin(tx: &mut TxBuilder<'_>, rep: &Representation, to: Id<Page>) -> Result<Vec<Text>, CmdError> {
+    let mut out = Vec::new();
+    for cp in crate::geometry::rep_cps(tx, rep) {
+        let end = Endpoint::Cp(cp.function, cp.idx);
+        for cid in tx.connections_at(EndpointKey::Cp(cp.function, cp.idx)) {
+            let Some(near) = tx.get::<Connection>(cid) else {
+                continue;
+            };
+            if near.page != Some(rep.page) || !matches!(near.kind, ConnectionKind::Fluid(_)) {
+                continue;
+            }
+            let other = if near.a == end { &near.b } else { &near.a };
+            let Endpoint::Cp(target, _) = other else {
+                continue;
+            };
+            let Some(FunctionKind::Ip(spec)) = tx.get::<Function>(*target).map(|f| f.kind.clone()) else {
+                continue;
+            };
+            if spec.direction != IpDirection::Target {
+                continue;
+            }
+            let on_to = |f: Id<Function>| {
+                tx.reps_of_function(f)
+                    .into_iter()
+                    .any(|r| tx.get::<Representation>(r).is_some_and(|r| r.page == to))
+            };
+            let source = tx
+                .iter::<Function>()
+                .iter()
+                .find(|f| {
+                    matches!(&f.kind, FunctionKind::Ip(s) if s.name == spec.name && s.direction == IpDirection::Source)
+                        && on_to(f.id)
+                })
+                .map(|f| f.id);
+            let Some(source) = source else {
+                continue;
+            };
+            let far = tx
+                .connections_of_function(source)
+                .into_iter()
+                .filter_map(|c| tx.get::<Connection>(c))
+                .find(|c| c.page == Some(to) && matches!(c.kind, ConnectionKind::Fluid(_)));
+            let Some(far) = far else {
+                continue;
+            };
+            let at_a = matches!(&far.a, Endpoint::Cp(f, _) if *f == source);
+            let far_end = if at_a { far.b.clone() } else { far.a.clone() };
+            let (listed, far_words, port) = {
+                let model = tx.planning_model()?.clone();
+                let q = ew_derive::Q::new(&model);
+                (
+                    ew_derive::line_tag(&q, &near),
+                    end_words(&q, tx, &far_end),
+                    end_words(&q, tx, &end),
+                )
+            };
+            let fitting = fitting_at(&near, &end);
+            tx.update::<Connection>(far.id, |w| {
+                if at_a {
+                    w.a = end.clone();
+                } else {
+                    w.b = end.clone();
+                }
+                w.route.clear();
+                if let ConnectionKind::Fluid(line) = &mut w.kind {
+                    if at_a {
+                        line.fitting_a = fitting.clone();
+                    } else {
+                        line.fitting_b = fitting.clone();
+                    }
+                }
+            })?;
+            let mut gone = vec![(Kind::Connection, cid.cast())];
+            for f in [*target, source] {
+                gone.extend(
+                    tx.reps_of_function(f)
+                        .into_iter()
+                        .map(|r| (Kind::Representation, r.cast())),
+                );
+                gone.push((Kind::Function, f.cast()));
+            }
+            tx.delete_many(&gone)?;
+            let page = folio(tx, to);
+            out.push(if listed.is_empty() {
+                text!(
+                    "notice-parts-tube-whole-plain",
+                    port,
+                    far_words,
+                    page,
+                    spec.name.to_string()
+                )
+            } else {
+                text!(
+                    "notice-parts-tube-whole",
+                    listed,
+                    far_words,
+                    page,
+                    spec.name.to_string()
+                )
+            });
+        }
+    }
+    Ok(out)
+}
+
+/// Rule 9's first case, said once the tubes are numbered: each tube this step kept as a pair of interruption points
+/// (a target point it made, on a fluid line), by the number of the line that stays, its far end, the pair and the
+/// number of the line on the valve's new page, which the lists name it by (N-FL-5 numbers it here as at the commit).
+fn kept_tubes(tx: &mut TxBuilder<'_>) -> Result<Vec<Text>, CmdError> {
+    crate::normalise::Normaliser::run(&crate::normalise::TubeTags, tx)?;
+    let mut made: Vec<(Id<Function>, ew_schema::IpSpec)> = tx
+        .changed_of(Kind::Function)
+        .into_iter()
+        .filter(|k| tx.is_new(k))
+        .filter_map(|k| tx.get::<Function>(k.1.cast()))
+        .filter_map(|f| match &f.kind {
+            FunctionKind::Ip(spec) => Some((f.id, spec.clone())),
+            _ => None,
+        })
+        .collect();
+    made.sort_by_key(|(f, _)| *f);
+    let line_at = |tx: &TxBuilder<'_>, f: Id<Function>| {
+        tx.connections_of_function(f)
+            .into_iter()
+            .filter_map(|c| tx.get::<Connection>(c))
+            .find(|c| matches!(c.kind, ConnectionKind::Fluid(_)))
+    };
+    let mut out = Vec::new();
+    for (target, spec) in made.iter().filter(|(_, s)| s.direction == IpDirection::Target) {
+        let Some(source) = made
+            .iter()
+            .find(|(_, s)| s.name == spec.name && s.direction == IpDirection::Source)
+            .map(|(f, _)| *f)
+        else {
+            continue;
+        };
+        let (Some(joined), Some(stays)) = (line_at(tx, *target), line_at(tx, source)) else {
+            continue;
+        };
+        let at = |c: &Connection, f: Id<Function>| -> Endpoint {
+            if matches!(&c.a, Endpoint::Cp(x, _) if *x == f) {
+                c.b.clone()
+            } else {
+                c.a.clone()
+            }
+        };
+        let (valve_end, far_end) = (at(&joined, *target), at(&stays, source));
+        let model = tx.planning_model()?.clone();
+        let q = ew_derive::Q::new(&model);
+        let (was, now) = (ew_derive::line_tag(&q, &stays), ew_derive::line_tag(&q, &joined));
+        let (port, far) = (end_words(&q, tx, &valve_end), end_words(&q, tx, &far_end));
+        out.push(if now.is_empty() {
+            text!("notice-parts-tube-pair-plain", port, far, spec.name.to_string())
+        } else {
+            text!("notice-parts-tube-pair", was, far, spec.name.to_string(), now)
+        });
+    }
+    Ok(out)
+}

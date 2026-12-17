@@ -9,6 +9,7 @@ use std::collections::BTreeMap;
 
 use ew_ids::Id;
 use ew_l10n::{Text, TextArg};
+use ew_mltext::MlText;
 use ew_schema::{
     AddrSpec, Channel, ContactKind, Device, DeviceState, Extra, FnDef, Kind, LibCopy, Part, ValveTerminal,
 };
@@ -21,7 +22,7 @@ use crate::commands::assign::embed_closure;
 use crate::commands::fluid::{OccupancyParam, child_at, count_in, is_plate};
 use crate::error::CmdError;
 use crate::meta::CommandMeta;
-use crate::proxy::UuidS;
+use crate::proxy::{MlTextS, UuidS};
 use crate::tx::TxBuilder;
 use crate::words;
 
@@ -38,10 +39,15 @@ type PositionChange = (Id<Device>, u32, Text, Vec<(String, String)>);
 /// The automatic addresses after the terminal's that move are listed old → new, as the re-address preview lists them; a
 /// manual or frozen address stays. A count equal to the part's is stored as none (the part's).
 ///
+/// A terminal drawn as its positions grows its last part; where that no longer fits where it stands, the positions flow
+/// on from it onto the new pages `new_pages` as `valve_terminal.draw_parts` draws them (doc 11 §3.2, *A terminal over
+/// several pages*, rule 11). Lowering takes positions off the last parts; a part that would begin past the new count
+/// goes with its box, and its page where that holds nothing then.
+///
 /// Refused: a device without positions, or whose part is made in one size; a count outside the range; lowering while a
 /// position above the new count holds a valve or a blanking plate (named); raising where a box drawn as its positions
-/// would leave its page's drawing area or overlap another box (how many fit there is said). Bulk: previewed, one undo
-/// step. Outcome: the terminal.
+/// would leave its page's drawing area or overlap another box and `new_pages` does not hold the parts that flow on (how
+/// many fit there is said). Bulk: previewed, one undo step. Outcome: the terminal.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct SetCount {
@@ -53,6 +59,22 @@ pub struct SetCount {
     /// The library documents to embed (`lib/` JSON form): the symbols its cells draw; may be empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub copies: Vec<Value>,
+    /// The new pages, in order, that positions which do not fit where the terminal's last part stands flow onto.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub new_pages: Vec<NewPartPage>,
+}
+
+/// A new page of [`SetCount`]'s `new_pages`, made as `valve_terminal.draw_parts` makes a part's.
+#[derive(Clone, PartialEq, Eq, Debug, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct NewPartPage {
+    /// Its folio number; absent: the first number after the page before that no page has.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub number: Option<u32>,
+    /// Its title; absent: the title of the page before.
+    #[serde(default, skip_serializing_if = "MlText::is_empty")]
+    #[schemars(with = "MlTextS")]
+    pub title: MlText,
 }
 
 /// The part number of the part that gives `device` its positions (its own part), else its tag.
@@ -201,7 +223,12 @@ impl Command for SetCount {
                 tx.delete_many(&keys)?;
             }
         }
-        seat_counted(tx, t, count.own, new)?;
+        if new > count.own && !self.new_pages.is_empty() {
+            notices.extend(flow_on(tx, t, &self.new_pages, count.own, new)?);
+        } else {
+            seat_counted(tx, t, count.own, new)?;
+            notices.extend(drop_empty_parts(tx, t)?);
+        }
         notices.extend(crate::commands::plc::readdress_notices(tx, &before, &affected)?);
         let mut outcome = Outcome::primary((Kind::Device, t.cast()));
         outcome.notices = notices;
@@ -221,7 +248,7 @@ pub(crate) fn seat_counted(
 ) -> Result<(), CmdError> {
     crate::commands::assembly::seat_reps(tx, terminal)?;
     if now > was
-        && let Some((page, fit)) = crate::commands::assembly::unfit_box(tx, terminal)
+        && let Some((page, fit, _)) = crate::commands::assembly::unfit_box(tx, terminal)?
     {
         return tx.reject(text!(
             "refusal-valve-count-no-room",
@@ -232,6 +259,92 @@ pub(crate) fn seat_counted(
         ));
     }
     Ok(())
+}
+
+/// The parts of `terminal` drawn as its positions as `valve_terminal.draw_parts` takes them back
+/// (`ew_derive::drawn_parts`), each beginning where it begins and standing where it stands.
+fn parts_as_drawn(parts: &[ew_derive::TerminalPart]) -> Vec<crate::commands::PartAt> {
+    parts
+        .iter()
+        .map(|p| crate::commands::PartAt {
+            first: u32::try_from(p.cells.start + 1).unwrap_or(u32::MAX),
+            page: Some(p.page),
+            number: None,
+            title: MlText::default(),
+        })
+        .collect()
+}
+
+/// Rule 11 of a terminal over several pages (doc 11 §3.2): a raised count of `terminal` grows its last part; where that
+/// no longer fits where it stands, the positions flow on from it (`ew_derive::PartFlow`) onto the pages `new_pages`,
+/// drawn by `valve_terminal.draw_parts`, whose lines are returned. Refused as [`seat_counted`] refuses where the pages
+/// do not hold the parts that flow on.
+fn flow_on(
+    tx: &mut TxBuilder<'_>,
+    terminal: Id<Device>,
+    new_pages: &[NewPartPage],
+    was: u16,
+    now: u16,
+) -> Result<Vec<Text>, CmdError> {
+    crate::commands::assembly::seat_reps(tx, terminal)?;
+    if crate::commands::assembly::unfit_box(tx, terminal)?.is_none() {
+        return Ok(Vec::new());
+    }
+    let model = tx.planning_model()?.clone();
+    let q = ew_derive::Q::new(&model);
+    let parts = ew_derive::drawn_parts(&q, terminal);
+    let (Some(last), Some(flow)) = (parts.last(), ew_derive::PartFlow::of(&q, terminal)) else {
+        return seat_counted(tx, terminal, was, now).map(|()| Vec::new());
+    };
+    let at = q.reps().get(last.rep).map_or(flow.anchor, |r| r.pos);
+    let laid = flow.flow(&q, last.cells.start, &[(last.page, at)], last.page);
+    if laid.iter().filter(|(_, place)| place.is_none()).count() > new_pages.len() {
+        return seat_counted(tx, terminal, was, now).map(|()| Vec::new());
+    }
+    let mut kept = parts_as_drawn(&parts[..parts.len() - 1]);
+    let mut pages = new_pages.iter();
+    for (first, place) in laid {
+        let first = u32::try_from(first + 1).unwrap_or(u32::MAX);
+        let new = place
+            .is_none()
+            .then(|| pages.next())
+            .flatten()
+            .cloned()
+            .unwrap_or_default();
+        kept.push(crate::commands::PartAt {
+            first,
+            page: place.map(|(page, _)| page),
+            number: new.number,
+            title: new.title,
+        });
+    }
+    let drawn = crate::commands::DrawParts {
+        terminal,
+        parts: kept,
+        keep: None,
+    }
+    .run(tx)?;
+    Ok(drawn.notices)
+}
+
+/// Rule 11 of a terminal over several pages (doc 11 §3.2): after a lowered count, a part of `terminal` that begins past
+/// its last position goes with its box, and its page where that holds nothing then (`valve_terminal.draw_parts` of
+/// the parts that hold a position, whose lines are returned); nothing for a terminal whose parts all hold one.
+fn drop_empty_parts(tx: &mut TxBuilder<'_>, terminal: Id<Device>) -> Result<Vec<Text>, CmdError> {
+    let model = tx.planning_model()?.clone();
+    let q = ew_derive::Q::new(&model);
+    let all = ew_derive::terminal_parts(&q, terminal);
+    let parts = ew_derive::drawn_parts(&q, terminal);
+    if !ew_derive::is_split(&all) || parts.len() == all.len() {
+        return Ok(Vec::new());
+    }
+    let drawn = crate::commands::DrawParts {
+        terminal,
+        parts: parts_as_drawn(&parts),
+        keep: None,
+    }
+    .run(tx)?;
+    Ok(drawn.notices)
 }
 
 /// Refuses a count of `terminal` below a position its valves or blanking plates hold (doc 11 §3.2 rules 5 and 8),
@@ -277,7 +390,7 @@ pub(crate) fn refuse_unfit_placement(
     terminal: Id<Device>,
     count: u16,
 ) -> Result<(), CmdError> {
-    if let Some((page, fit)) = crate::commands::assembly::unfit_box(tx, terminal) {
+    if let Some((page, fit, _)) = crate::commands::assembly::unfit_box(tx, terminal)? {
         return tx.reject(text!(
             "refusal-valve-place-no-room",
             count.to_string(),

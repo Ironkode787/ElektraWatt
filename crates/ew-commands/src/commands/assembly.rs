@@ -221,7 +221,7 @@ impl Command for AttachChildren {
 }
 
 /// Whether `device` has a function on a FnDef of contact kind `valve` (as the transaction holds it).
-fn is_valve_device(tx: &TxBuilder<'_>, device: Id<Device>) -> bool {
+pub(super) fn is_valve_device(tx: &TxBuilder<'_>, device: Id<Device>) -> bool {
     tx.functions_of_device(device).into_iter().any(|f| {
         tx.get::<ew_schema::Function>(f)
             .and_then(|f| tx.get::<LibCopy<FnDef>>(f.def))
@@ -303,13 +303,36 @@ pub(crate) fn cells_in(tx: &TxBuilder<'_>, terminal: Id<Device>) -> Vec<CellIn> 
     out
 }
 
-/// The slotted boxes of valve terminal `terminal` (`BoxSpec.slots`): each representation with its frame on its page,
-/// each cell as wide as the valve drawn in it on that page needs (`ew_derive::box_frame`, as the transaction holds
-/// it).
-fn slotted_boxes(
-    tx: &TxBuilder<'_>,
-    terminal: Id<Device>,
-) -> Vec<(Arc<Representation>, ew_derive::SlotFrame)> {
+/// The position a box drawn as a terminal's positions begins at (`BoxSlots.first_position`): a part of a terminal
+/// drawn in parts; `None` for any other representation.
+pub(crate) fn first_position(rep: &Representation) -> Option<u32> {
+    rep.box_.as_ref()?.slots.as_ref()?.first_position
+}
+
+/// Refuses another box drawn as its positions without a first position for valve terminal `terminal` drawn in parts
+/// (doc 11 §3.2, *A terminal over several pages*, rule 2): "-201K1 is drawn in parts: Move part to page moves a
+/// part." `box.black` and `valve_terminal.draw_slots` call it.
+pub(crate) fn refuse_whole_box_of_split(tx: &TxBuilder<'_>, terminal: Id<Device>) -> Result<(), CmdError> {
+    if slotted_boxes(tx, terminal)
+        .iter()
+        .any(|(r, _, _)| first_position(r).is_some())
+    {
+        return tx.reject(text!(
+            "refusal-terminal-drawn-in-parts",
+            crate::words::device(tx, terminal)
+        ));
+    }
+    Ok(())
+}
+
+/// A slotted box of a valve terminal as the transaction holds it: the representation, its frame on its page and the
+/// terminal's cells its part holds (0-based, of [`cells_in`]).
+type SlottedBox = (Arc<Representation>, ew_derive::SlotFrame, std::ops::Range<usize>);
+
+/// The slotted boxes of valve terminal `terminal` (`BoxSpec.slots`) in ID order: each representation with its frame
+/// on its page and the cells its part holds (`ew_derive::part_cells`: a terminal drawn in parts), each cell as wide
+/// as the valve drawn in it on that page needs (`ew_derive::box_frame`, as the transaction holds it).
+pub(super) fn slotted_boxes(tx: &TxBuilder<'_>, terminal: Id<Device>) -> Vec<SlottedBox> {
     let mut reps: Vec<Id<Representation>> = tx
         .functions_of_device(terminal)
         .into_iter()
@@ -318,12 +341,21 @@ fn slotted_boxes(
     reps.sort();
     reps.dedup();
     let cells = cells_in(tx, terminal);
-    reps.into_iter()
+    let boxes: Vec<Arc<Representation>> = reps
+        .into_iter()
         .filter_map(|r| tx.get::<Representation>(r))
-        .filter_map(|r| {
+        .filter(|r| r.box_.as_ref().is_some_and(|b| b.slots.is_some()))
+        .collect();
+    let firsts: Vec<(Id<Representation>, Option<u32>)> =
+        boxes.iter().map(|r| (r.id, first_position(r))).collect();
+    let held = ew_derive::part_cells(&firsts, cells.len());
+    boxes
+        .into_iter()
+        .zip(held)
+        .filter_map(|(r, held)| {
             let slots = r.box_.as_ref()?.slots.as_ref()?;
             let grid = tx.get::<Page>(r.page)?.grid;
-            let extents: Vec<Option<(Nm, Nm)>> = cells
+            let extents: Vec<Option<(Nm, Nm)>> = cells[held.clone()]
                 .iter()
                 .map(|(_, _, holder)| {
                     let valve = holder.filter(|h| is_valve_device(tx, *h))?;
@@ -336,66 +368,43 @@ fn slotted_boxes(
                         .max_by_key(|(min, max)| *max - *min)
                 })
                 .collect();
-            let frame = ew_derive::SlotFrame::new(grid, r.pos, slots.pitch).with_cells(&extents);
-            Some((r, frame))
+            let frame = ew_derive::SlotFrame::new(grid, r.pos, slots.pitch)
+                .part(&held, cells.len())
+                .with_cells(&extents);
+            Some((r, frame, held))
         })
         .collect()
 }
 
 /// A box of valve terminal `terminal` drawn as its positions that does not fit where it stands (doc 11 §3.2 rules 2
-/// and 4): it leaves its page's drawing area or overlaps another device's box. The page, and how many of the
-/// terminal's own positions fit there (its modules' positions after them); `None` when every box fits.
-pub(crate) fn unfit_box(tx: &TxBuilder<'_>, terminal: Id<Device>) -> Option<(Id<Page>, usize)> {
-    let cells = cells_in(tx, terminal).len();
-    let own = cells_in(tx, terminal)
-        .iter()
-        .filter(|(m, _, _)| *m == terminal)
-        .count();
-    let extra = cells.saturating_sub(own);
-    for (rep, frame) in slotted_boxes(tx, terminal) {
-        let page = tx.get::<Page>(rep.page)?;
-        let grid = crate::numbering::frame_grid(tx, &page);
-        let others: Vec<[i64; 4]> = tx
-            .reps_on_page(rep.page)
-            .into_iter()
-            .filter(|r| *r != rep.id)
-            .filter_map(|r| tx.get::<Representation>(r))
-            .filter(|r| r.box_.is_some())
-            .filter(|r| {
-                r.functions
-                    .first()
-                    .and_then(|f| tx.get::<ew_schema::Function>(*f)?.device)
-                    .is_none_or(|d| d != terminal)
-            })
-            .filter_map(|r| crate::geometry::rep_body(tx, &r))
-            .collect();
-        let fits = |n: usize| {
-            let corners: Vec<Pt2> = frame
-                .outline(n)
-                .into_iter()
-                .filter_map(|p| crate::geometry::add(rep.pos, rep.orient.apply(p)).ok())
-                .collect();
-            let inside = grid.as_ref().is_none_or(|g| {
-                corners
-                    .iter()
-                    .all(|c| ew_derive::in_drawing_area(g, page.grid, *c))
-            });
-            let (x0, y0, x1, y1) = corners
-                .iter()
-                .fold((i64::MAX, i64::MAX, i64::MIN, i64::MIN), |(a, b, c, d), p| {
-                    (a.min(p.x.0), b.min(p.y.0), c.max(p.x.0), d.max(p.y.0))
-                });
-            inside
-                && !others
-                    .iter()
-                    .any(|o| x0 < o[2] && o[0] < x1 && y0 < o[3] && o[1] < y1)
+/// and 4 of the count; *A terminal over several pages*, rule 8): it leaves its page's drawing area or overlaps
+/// another device's box (`ew_derive::PartRoom`, the one fit). The page, how many of the terminal's own positions
+/// fit there (its modules' positions after them), of a part of a terminal drawn in parts how many of its cells, and
+/// the cells the box holds; `None` when every box fits. A box that holds no cell is left out.
+pub(crate) fn unfit_box(
+    tx: &mut TxBuilder<'_>,
+    terminal: Id<Device>,
+) -> Result<Option<(Id<Page>, usize, std::ops::Range<usize>)>, CmdError> {
+    let cells = cells_in(tx, terminal);
+    let own = cells.iter().filter(|(m, _, _)| *m == terminal).count();
+    let extra = cells.len().saturating_sub(own);
+    let boxes = slotted_boxes(tx, terminal);
+    let q = ew_derive::Q::new(tx.planning_model()?);
+    for (rep, frame, held) in boxes {
+        let Some(room) = ew_derive::PartRoom::on_page(&q, rep.page, Some(terminal)) else {
+            continue;
         };
-        if !fits(cells) {
-            let n = (0..own).rev().find(|n| fits(n + extra)).unwrap_or(0);
-            return Some((rep.page, n));
+        if held.is_empty() || room.fits(&frame, held.len()) {
+            continue;
         }
+        let n = if held.len() == cells.len() {
+            (0..own).rev().find(|n| room.fits(&frame, n + extra)).unwrap_or(0)
+        } else {
+            room.fitting(&frame, held.len())
+        };
+        return Ok(Some((rep.page, n, held)));
     }
-    None
+    Ok(None)
 }
 
 /// Whether this transaction put `valve` on its position: it is new, or its parent or position changed.
@@ -437,14 +446,15 @@ fn cell_under(
     let cells = cells_in(tx, terminal);
     slotted_boxes(tx, terminal)
         .into_iter()
-        .filter(|(b, _)| b.page == r.page)
-        .find_map(|(_, frame)| frame.cell_at(cells.len(), at))
-        .map(|i| (cells[i].0, cells[i].1))
+        .filter(|(b, _, _)| b.page == r.page)
+        .find_map(|(_, frame, held)| Some(held.start + frame.cell_at(held.len(), at)?))
+        .and_then(|i| cells.get(i))
+        .map(|c| (c.0, c.1))
 }
 
 /// The representations of `device` on `page` that are no box, in ID order: of its valve functions only with
 /// `valves_only`.
-fn reps_on(
+pub(super) fn reps_on(
     tx: &TxBuilder<'_>,
     device: Id<Device>,
     page: Id<Page>,
@@ -479,7 +489,7 @@ fn is_supply_function(tx: &TxBuilder<'_>, f: Id<ew_schema::Function>) -> bool {
 /// The supply of valve terminal `terminal` as the transaction holds it (`ew_derive::terminal_supply`): the terminal's
 /// own lowest-ID function on a supply FnDef, else of its children without a position in ID order, of the first supply
 /// plate (a child whose part taps a gallery) its lowest-ID function. `None` when it has neither.
-fn supply_of(tx: &TxBuilder<'_>, terminal: Id<Device>) -> Option<Id<ew_schema::Function>> {
+pub(super) fn supply_of(tx: &TxBuilder<'_>, terminal: Id<Device>) -> Option<Id<ew_schema::Function>> {
     let mut children: Vec<Id<Device>> = tx
         .children_of(terminal)
         .into_iter()
@@ -596,8 +606,15 @@ pub(crate) fn seated_reps_of_box(tx: &TxBuilder<'_>, rep: &Representation) -> Ve
     else {
         return Vec::new();
     };
+    // The cells of its part, and its supply where it holds the first (doc 11 §3.2, *A terminal over several pages*).
+    let Some((_, frame, held)) = slotted_boxes(tx, terminal)
+        .into_iter()
+        .find(|(b, _, _)| b.id == rep.id)
+    else {
+        return Vec::new();
+    };
     let mut out = Vec::new();
-    for (_, _, holder) in cells_in(tx, terminal) {
+    for (_, _, holder) in &cells_in(tx, terminal)[held] {
         let Some(valve) = holder.filter(|h| is_valve_device(tx, *h)) else {
             continue;
         };
@@ -605,7 +622,7 @@ pub(crate) fn seated_reps_of_box(tx: &TxBuilder<'_>, rep: &Representation) -> Ve
             out.push(r.id);
         }
     }
-    if let Some(supply) = supply_of(tx, terminal) {
+    if let Some(supply) = supply_of(tx, terminal).filter(|_| !frame.cuts().0) {
         let mut reps = tx.reps_of_function(supply);
         reps.sort();
         if let Some(r) = reps
@@ -623,13 +640,17 @@ pub(crate) fn seated_reps_of_box(tx: &TxBuilder<'_>, rep: &Representation) -> Ve
 /// the valves' functions made first, as normaliser N-FL-1 makes them, so that a valve that has just taken
 /// a position is drawn in the same step. On each such page every representation of a valve function of the valve
 /// holding cell `i` moves to the cell's valve point, and the first representation of the supply to the supply end
-/// ([`supply_of`]: a supply plate's, or the terminal's own); their tubes follow as `rep.move` makes them follow. On the
-/// first such page (`ew_derive::first_slotted_box`: the lowest box ID), a valve drawn on no page gets its symbol in its cell, and the supply drawn on no
-/// page gets its symbol in the supply end; then each box takes the cell widths its valves need there
-/// (`ew_derive::SlotFrame::with_cells`: a valve wider than a cell widens its own), its outline growing to the right; a terminal without a supply gets its own (a function on the embedded supply
+/// ([`supply_of`]: a supply plate's, or the terminal's own); their tubes follow as `rep.move` makes them follow. A
+/// valve drawn on no page gets its symbol in its cell in the box that holds it (the part whose run holds its position
+/// where the terminal is drawn in parts, doc 11 §3.2, *A terminal over several pages*, rule 5; else the first box,
+/// `ew_derive::first_slotted_box`: the lowest box ID), and the supply drawn on no page gets its symbol in the supply
+/// end of the box that holds the first cell; then each box takes the cell widths its valves need there
+/// (`ew_derive::SlotFrame::with_cells`: a valve wider than a cell widens its own), its outline growing to the right,
+/// a part's with its cut edges; a terminal without a supply gets its own (a function on the embedded supply
 /// FnDef, `ew_derive::is_supply_def`), so that its ports 1, 3 and 5 take a tube there. A symbol is drawn only when the
-/// project embeds one for the page ([`cell_symbol`]). A valve drawn on another page stays there. Nothing for a parent of
-/// no valve terminal or a terminal not drawn as its positions.
+/// project embeds one for the page ([`cell_symbol`]). A valve drawn on another page, or on a part's page whose
+/// position another part holds, stays where it is. Nothing for a parent of no valve terminal or a terminal not drawn
+/// as its positions.
 pub(crate) fn seat_reps(tx: &mut TxBuilder<'_>, parent: Id<Device>) -> Result<(), CmdError> {
     let Some(terminal) = terminal_of(tx, parent) else {
         return Ok(());
@@ -640,29 +661,43 @@ pub(crate) fn seat_reps(tx: &mut TxBuilder<'_>, parent: Id<Device>) -> Result<()
     }
     crate::normalise::Normaliser::run(&crate::normalise::ValveFunctions, tx)?;
     let cells = cells_in(tx, terminal);
-    let first = ew_derive::first_slotted_box(boxes.iter().map(|(r, _)| r.as_ref())).map(|r| r.id);
-    if let Some((first, frame)) = boxes.iter().find(|(r, _)| Some(r.id) == first) {
-        for (i, (_, _, holder)) in cells.iter().enumerate() {
-            let Some(f) = holder
-                .filter(|h| is_valve_device(tx, *h))
-                .and_then(|v| valve_function(tx, v))
-                .filter(|f| !drawn(tx, *f))
-            else {
-                continue;
-            };
-            let Some(def) = tx.get::<ew_schema::Function>(f).map(|f| f.def) else {
-                continue;
-            };
-            if let Some(symbol) = cell_symbol(tx, def, first.page) {
-                let extent = tx
-                    .get::<LibCopy<ew_schema::SymbolDef>>(symbol)
-                    .and_then(|s| ew_derive::graphics_x_extent(&s.item));
-                draw_in_box(tx, f, symbol, (first.page, frame.valve_at(i, extent)), None)?;
-            } else if let Some(valve) = holder.filter(|v| put_on_position(tx, *v)) {
-                // A valve put on its position without a symbol for its cell (a script without `copies`) says so.
-                tx.notice_naming(valve, |tag| text!("notice-valve-not-in-cell", tag));
-            }
+    let split = boxes.iter().any(|(r, _, _)| first_position(r).is_some());
+    // The box that holds cell `i`: of a terminal drawn in parts the part whose run holds it, else the first box.
+    let home = |i: usize| -> Option<&SlottedBox> {
+        match split {
+            true => (boxes.iter()).find(|(r, _, held)| first_position(r).is_some() && held.contains(&i)),
+            false => boxes.first(),
         }
+    };
+    for (i, (_, _, holder)) in cells.iter().enumerate() {
+        let Some(f) = holder
+            .filter(|h| is_valve_device(tx, *h))
+            .and_then(|v| valve_function(tx, v))
+            .filter(|f| !drawn(tx, *f))
+        else {
+            continue;
+        };
+        let (Some(def), Some((b, frame, held))) = (tx.get::<ew_schema::Function>(f).map(|f| f.def), home(i))
+        else {
+            continue;
+        };
+        if let Some(symbol) = cell_symbol(tx, def, b.page) {
+            let extent = tx
+                .get::<LibCopy<ew_schema::SymbolDef>>(symbol)
+                .and_then(|s| ew_derive::graphics_x_extent(&s.item));
+            draw_in_box(
+                tx,
+                f,
+                symbol,
+                (b.page, frame.valve_at(i - held.start, extent)),
+                None,
+            )?;
+        } else if let Some(valve) = holder.filter(|v| put_on_position(tx, *v)) {
+            // A valve put on its position without a symbol for its cell (a script without `copies`) says so.
+            tx.notice_naming(valve, |tag| text!("notice-valve-not-in-cell", tag));
+        }
+    }
+    if let Some((first, frame, _)) = home(0).filter(|(_, frame, _)| !frame.cuts().0) {
         let supply = match supply_of(tx, terminal) {
             Some(f) => Some(f),
             None => {
@@ -695,10 +730,11 @@ pub(crate) fn seat_reps(tx: &mut TxBuilder<'_>, parent: Id<Device>) -> Result<()
     }
     let supply = supply_of(tx, terminal);
     // With the valves drawn, each cell is as wide as its valve needs (a 5/3 valve): the box keeps its corner and
-    // grows or shrinks to the right, and the valves of the cells to its right move with their tubes.
-    for (b, frame) in slotted_boxes(tx, terminal) {
-        let outline = frame.outline(cells.len());
-        if b.box_.as_ref().is_some_and(|x| x.outline != outline) {
+    // grows or shrinks to the right, and the valves of the cells to its right move with their tubes. A part seats the
+    // cells of its run alone; one that holds no cell keeps its outline.
+    for (b, frame, held) in slotted_boxes(tx, terminal) {
+        let outline = frame.outline(held.len());
+        if !held.is_empty() && b.box_.as_ref().is_some_and(|x| x.outline != outline) {
             tx.update::<Representation>(b.id, |r| {
                 if let Some(x) = r.box_.as_mut() {
                     x.outline = outline;
@@ -706,7 +742,7 @@ pub(crate) fn seat_reps(tx: &mut TxBuilder<'_>, parent: Id<Device>) -> Result<()
             })?;
         }
         let mut targets: Vec<(Id<Representation>, Pt2)> = Vec::new();
-        for (i, (_, _, holder)) in cells.iter().enumerate() {
+        for (i, (_, _, holder)) in cells.iter().enumerate().filter(|(i, _)| held.contains(i)) {
             let Some(valve) = holder.filter(|h| is_valve_device(tx, *h)) else {
                 continue;
             };
@@ -714,10 +750,13 @@ pub(crate) fn seat_reps(tx: &mut TxBuilder<'_>, parent: Id<Device>) -> Result<()
                 let extent = tx
                     .get::<LibCopy<ew_schema::SymbolDef>>(r.symbol)
                     .and_then(|s| ew_derive::graphics_x_extent(&s.item));
-                targets.push((r.id, frame.valve_at(i, extent)));
+                targets.push((r.id, frame.valve_at(i - held.start, extent)));
             }
         }
-        let mut reps: Vec<Id<Representation>> = supply.map(|f| tx.reps_of_function(f)).unwrap_or_default();
+        let mut reps: Vec<Id<Representation>> = supply
+            .filter(|_| !frame.cuts().0)
+            .map(|f| tx.reps_of_function(f))
+            .unwrap_or_default();
         reps.sort();
         if let Some(r) = reps
             .into_iter()
@@ -903,6 +942,7 @@ impl Command for DrawSlots {
         if n == 0 {
             return tx.reject(text!("refusal-draw-slots-no-positions", name));
         }
+        refuse_whole_box_of_split(tx, device)?;
         let connected = rep.functions.iter().any(|f| {
             old.cps
                 .iter()
@@ -923,6 +963,7 @@ impl Command for DrawSlots {
             inner: Vec::new(),
             slots: Some(ew_schema::BoxSlots {
                 pitch,
+                first_position: None,
                 extra: Extra::new(),
             }),
             extra: old.extra.clone(),

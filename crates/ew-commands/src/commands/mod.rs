@@ -76,6 +76,7 @@ pub(crate) mod structure_box;
 mod supply;
 mod swap_sides;
 mod terminal;
+mod terminal_parts;
 mod typeface;
 mod user_prop;
 mod valve_terminal;
@@ -224,6 +225,8 @@ commands! {
     // Several positions of a valve terminal in one step, and its own count of positions
     valve_terminal::SetPositions,
     valve_terminal::SetCount,
+    // A valve terminal drawn in parts over several fluid pages
+    terminal_parts::DrawParts,
     fluid::ClosePort,
     fluid::EditMedium,
     fluid::DefineMedium,
@@ -371,7 +374,8 @@ commands! {
     structure::{DeleteNodeMode},
     structure_box::{BoxStyleParam},
     terminal::{ConductorSpec, TerminalDesignation, TerminalSpec},
-    valve_terminal::{PositionRow},
+    terminal_parts::{PartAt},
+    valve_terminal::{NewPartPage, PositionRow},
     }
 }
 

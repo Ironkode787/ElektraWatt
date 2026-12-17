@@ -304,6 +304,12 @@ pub struct BoxSlots {
     /// The width of one cell.
     #[schemars(with = "NmS")]
     pub pitch: Nm,
+    /// The terminal's cell this box begins at, from 1, where the terminal is drawn in parts on several fluid pages
+    /// (doc 11 §3.2, *A terminal over several pages*): the box holds the cells from it up to the cell before the next
+    /// part's beginning. Absent: the box holds every cell. An optional member without cascade semantics (ADR-0011
+    /// amendment 10): an older build keeps it and draws every cell.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub first_position: Option<u32>,
     /// Unknown members.
     #[serde(flatten, deserialize_with = "de_extra")]
     pub extra: Extra,
