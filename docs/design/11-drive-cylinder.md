@@ -152,9 +152,9 @@ the QET 10 px grid draw the same column.
     Function, which counts on: a whole number at its end goes up by one, its digits' width kept ("Clamp 1" → "Clamp
     2", "Clamp 09" → "Clamp 10"); a text without one stays, selected, so that typing replaces it. With no free
     position left it is greyed: "Every position of -201K1 drives an actuator or holds a blanking plate." / "Elke positie
-    van -201K1 stuurt een actuator aan of heeft een blindplaat." On a terminal whose positions stand on several pages
-    the next position may stand on another page, which the page view then shows (a terminal over several pages:
-    [11](11-valve-terminals.md)). Next position is for a terminal's positions; on a stand-alone valve it is greyed:
+    van -201K1 stuurt een actuator aan of heeft een blindplaat." On a terminal drawn in parts over several pages the
+    column stands above its cell on the page of the part that holds it, and the next position may stand on another
+    part's page, which the page view then shows (a terminal over several pages: [11](11-valve-terminals.md)). Next position is for a terminal's positions; on a stand-alone valve it is greyed:
     "Next position steps through a valve terminal's positions."
 17. **Several selected.** Valves or cells selected together, or a range of the positions table, give the card one
     column at a time: position order on a terminal, else the selection's order on the page (top to bottom, left to
