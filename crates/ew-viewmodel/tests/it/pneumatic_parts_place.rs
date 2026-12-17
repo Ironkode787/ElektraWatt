@@ -5,8 +5,9 @@
 //! Pneumatics cards, What it is lists a card's pieces first, and the toast of a new part's Save offers Use it now where
 //! a page places the part by itself. Made-up makers and numbers.
 
-use crate::common::{Tmp, assert_failed, done};
+use crate::common::{Tmp, assert_failed, cursor, done, grid_point, tables};
 use crate::parts_placed_as_made::{field, project};
+use ew_viewmodel::properties::{RowValue, find_row};
 use ew_viewmodel::ew_api::part_fields::PneuKind;
 use ew_viewmodel::ew_api::part_pieces::piece_is_for;
 use ew_viewmodel::ew_api::parts::StartGroup;
@@ -54,7 +55,7 @@ fn what_it_is_lists_the_card_s_pieces_first() {
 }
 
 /// Rule 12: the toast of a new cylinder's Save offers Use it now, which closes Parts and puts the cylinder on the
-/// pointer, on a fluid page made for it; a valve for a terminal, placed at a terminal's position, is offered nothing.
+/// pointer, on a fluid page: a click places it, its device of that part.
 #[test]
 fn use_it_now_puts_a_new_cylinder_on_the_pointer() {
     let tmp = Tmp::new("pneumatic-use-now");
@@ -72,6 +73,28 @@ fn use_it_now_puts_a_new_cylinder_on_the_pointer() {
     );
     assert!(s.parts_place().is_none(), "Parts closed");
     assert_eq!(s.tool().name(), "place");
+    assert_eq!(
+        ew_viewmodel::ew_api::output::page_kind_name(&s.page_rows()[s.page_index()].kind),
+        "fluid"
+    );
+    // A click places what the pointer holds: the new cylinder.
+    let before = tables(&s).reps.clone();
+    let p = grid_point(&s, (20, 20));
+    cursor(&mut s, p);
+    done(&mut s, "canvas.activate", json!({"alt": true}));
+    let placed = (tables(&s).reps.iter())
+        .find(|r| before.iter().all(|b| b.id != r.id))
+        .map(|r| r.id.to_string())
+        .expect("the cylinder placed");
+    done(&mut s, "ui.dismiss", json!({}));
+    done(&mut s, "tool.select", json!({}));
+    done(&mut s, "select.set", json!({"ids": [placed]}));
+    let sheet = s.property_grid().sheet().expect("its Properties");
+    let parts = match &find_row(sheet, "device/parts").expect("the Parts row").1.value {
+        RowValue::One { text, .. } => text.clone(),
+        other => format!("{other:?}"),
+    };
+    assert!(parts.starts_with("CY-32-100-X"), "{parts}");
 }
 
 /// Rule 12: a valve for a terminal is placed at a terminal's position, so its Save's toast offers nothing.
