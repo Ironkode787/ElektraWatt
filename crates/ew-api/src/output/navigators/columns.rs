@@ -237,9 +237,11 @@ fn plain_columns_of(kind: NavKind) -> Vec<NavColumn<Text>> {
         // The fluid navigator's table mode lists its tubes (`NavKind::source`).
         NavKind::Fluid | NavKind::Tubes => kind_columns(&ReportKind::TubeList, &[]),
         NavKind::Media => kind_columns(&ReportKind::MediumOverview, &[]),
-        // The actuator list's columns with Sensor part before the last, Page (doc 11 §3.4).
+        // The actuator list's columns without Tubes, which the printed list keeps, with Sensor part before the last,
+        // Page (doc 11 §3.4).
         NavKind::Actuators => {
             let mut c = kind_columns(&ReportKind::ActuatorList, &[]);
+            c.retain(|c| c.key != "tubes");
             let at = c.len().saturating_sub(1);
             c.insert(at, keyed("sensor_part", key!("column-sensor-part"), false));
             c

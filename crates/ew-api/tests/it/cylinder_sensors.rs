@@ -636,7 +636,7 @@ fn table_cell(s: &Session, actuator: Id<Device>, column: &str) -> String {
 }
 
 /// The window's view of a cylinder and its sensors (doc 11 §3.4, "Properties" and "The Actuator table"): the table's
-/// row prints each sensor with its input, Page last after Sensor part; the Sensor part cell gives the row's sensors
+/// row prints each sensor with its input, Page last after Sensor part, no tubes; the Sensor part cell gives the row's sensors
 /// another mountable part and refuses one that is not; an actuator's Properties show Driven by and a row per position
 /// (Retracted and Extended always, "— add…" with Add sensors… where none is mounted); a sensor's show Mounted on and
 /// Input with Plug into an input… while it is not connected; the facts and the plug into a station's inputs.
@@ -654,6 +654,7 @@ fn the_window_shows_a_cylinder_s_sensors_and_sets_their_part() {
     let keys: Vec<&str> = t.columns.iter().map(|c| c.key.as_str()).collect();
     assert_eq!(keys.last(), Some(&"page"), "{keys:?}");
     assert_eq!(keys[keys.len() - 2], "sensor_part", "{keys:?}");
+    assert!(!keys.contains(&"tubes"), "the printed list keeps the tubes: {keys:?}");
     assert_eq!(table_cell(&s, m1, "retracted"), b1_tag);
     assert_eq!(table_cell(&s, m1, "retracted_input"), "not connected");
     assert_eq!(table_cell(&s, m1, "sensor_part"), "OWN-CYS-1");

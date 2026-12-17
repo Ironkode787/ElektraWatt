@@ -330,8 +330,9 @@ pub(super) fn tubes_table(q: &Q, b: &mut Builder) {
     }
 }
 
-/// The actuator table (doc 11 §3.4, FR-FLU-036): the actuator list's rows (`actuator_list`), one per actuator, a
-/// device row that shows the actuator on its pages; the function text and the sensor part are edited in their cells.
+/// The actuator table (doc 11 §3.4, FR-FLU-036): the actuator list's rows (`actuator_list`) without their tubes, one per
+/// actuator, a device row that shows the actuator on its pages; the function text and the sensor part are edited in
+/// their cells.
 pub(super) fn actuators_table(q: &Q, b: &mut Builder) {
     let Some(set) = ew_reports::project_rows(q, &ew_schema::ReportKind::ActuatorList, None) else {
         return;
@@ -346,6 +347,9 @@ pub(super) fn actuators_table(q: &Q, b: &mut Builder) {
             continue;
         };
         let mut texts = texts_in(q, &set, i);
+        if let Some(tubes) = set.column("tubes") {
+            texts.remove(tubes);
+        }
         // The sensor part, before the last column (Page): the part of the row's sensors, the first by position.
         let device = Id::from_uuid(record);
         let part = rows
