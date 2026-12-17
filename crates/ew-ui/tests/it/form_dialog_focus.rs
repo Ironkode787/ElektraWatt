@@ -412,7 +412,11 @@ fn every_form_dialog_focuses_its_first_text_field_or_its_primary() {
     dispatch(&mut h, "ui.dismiss", json!({}));
     // Add sensors… on -201M1 (Enter adds its two), then Draw on an electrical page… of the first and Plug into an
     // input… of the second, from the Actuator table row's menu; the sample's own two sensors of -201M1 deleted first.
-    dispatch(&mut h, "select.set", json!({"refs": ["tag:-201B1", "tag:-201B2"]}));
+    dispatch(
+        &mut h,
+        "select.set",
+        json!({"refs": ["tag:-201B1", "tag:-201B2"]}),
+    );
     let own: Vec<String> = (h.state().shell().selection().items.iter())
         .map(|i| i.0.to_string())
         .collect();

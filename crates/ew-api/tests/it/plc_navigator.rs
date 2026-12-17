@@ -140,7 +140,10 @@ fn each_facet_on_the_sample() {
     let unplaced = with(&t, "unplaced", "");
     assert!(!unplaced.is_empty());
     // The plugged sensors' channels aside, as in `the_tree_levels_and_badges`.
-    for n in channels(&t).into_iter().filter(|n| cell(&t, n, "module") != "-201K1-K1") {
+    for n in channels(&t)
+        .into_iter()
+        .filter(|n| cell(&t, n, "module") != "-201K1-K1")
+    {
         assert_eq!(
             unplaced.iter().any(|u| u.key == n.key),
             cell(&t, n, "placed_on").is_empty(),

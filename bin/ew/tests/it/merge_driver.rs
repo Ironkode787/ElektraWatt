@@ -312,7 +312,11 @@ fn a_library_document_this_reader_cannot_read_is_left_as_ours() {
     let file = std::fs::read_dir(t.0.path("proj/sample.ew/lib/manufacturers"))
         .unwrap()
         .map(|e| e.unwrap().path())
-        .find(|p| std::fs::read_to_string(p).unwrap().contains(r#""name": {"en": "Generic"}"#))
+        .find(|p| {
+            std::fs::read_to_string(p)
+                .unwrap()
+                .contains(r#""name": {"en": "Generic"}"#)
+        })
         .expect("Generic")
         .file_name()
         .expect("a file name")

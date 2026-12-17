@@ -443,7 +443,9 @@ fn part_data_lists_an_assemblys_configurations_and_the_parts_list_its_configured
     let mut valves: Vec<String> = values
         .iter()
         // Its valves, not its input module.
-        .filter(|v| v["$k"] == "device" && v["parent"] == terminal_id.as_str() && v.get("plc_module").is_none())
+        .filter(|v| {
+            v["$k"] == "device" && v["parent"] == terminal_id.as_str() && v.get("plc_module").is_none()
+        })
         .map(|v| v["id"].as_str().unwrap().to_owned())
         .collect();
     valves.sort();

@@ -65,7 +65,11 @@ fn the_sample_holds_its_manufacturer_copy_and_no_reference_keeps_a_key() {
             _ => None,
         })
         .collect();
-    assert_eq!(names, ["Generic", "Example"], "the starter's maker and the maker of the valve terminal made in Parts");
+    assert_eq!(
+        names,
+        ["Generic", "Example"],
+        "the starter's maker and the maker of the valve terminal made in Parts"
+    );
     let parts: Vec<_> = lib
         .iter()
         .filter_map(|d| match d {

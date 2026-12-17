@@ -219,10 +219,9 @@ fn a_modules_valve_positions_are_rows_of_the_derivation_and_of_the_view() {
     let module_id = Uuid::from_u128(0x4d4f_d001).to_string();
     // The valves by position, each moved onto the module; the fourth is spare.
     let mut valves: Vec<(u64, String, String)> = Vec::new();
-    for v in values
-        .iter_mut()
-        .filter(|v| v["$k"] == "device" && v["parent"] == terminal_id.as_str() && v.get("plc_module").is_none())
-    {
+    for v in values.iter_mut().filter(|v| {
+        v["$k"] == "device" && v["parent"] == terminal_id.as_str() && v.get("plc_module").is_none()
+    }) {
         let position = v["position"].as_u64().expect("a valve's position");
         v["parent"] = json!(module_id);
         if position == 4 {

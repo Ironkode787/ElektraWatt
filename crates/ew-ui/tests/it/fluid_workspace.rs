@@ -90,7 +90,10 @@ fn the_fluid_workspace_lists_valves_lines_and_tubes_and_edits_a_length() {
         .filter(|r| r.parent.as_deref() == Some(terminal.key.as_str()) && r.role == NavRole::Device.word())
         .map(|r| r.label.as_str())
         .collect();
-    assert_eq!(valves, ["-201K1-K1", "-201K1-Q1", "-201K1-Q2", "-201K1-Q3", "-201K1-Q4"]);
+    assert_eq!(
+        valves,
+        ["-201K1-K1", "-201K1-Q1", "-201K1-Q2", "-201K1-Q3", "-201K1-Q4"]
+    );
     assert!(
         rows.iter()
             .any(|r| r.role == NavRole::Connection.word() && r.label.contains(" → -201M1:")),
