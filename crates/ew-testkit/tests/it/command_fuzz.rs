@@ -2549,13 +2549,13 @@ fn a_box_moved_a_step_then_widened_has_its_drawn_pins_on_the_grid() {
 }
 
 /// The placing law ([`arms::placed_and_seated`]) on made-up results of a placing of seed 17's shape: the arm's placing
-/// of a function of a valve the terminal holds passes, and so does a new function, drawn on no page, of a device two
-/// levels under the terminal (as a valve on a sub-base is). The law refuses each drawing the seating never makes (doc
-/// 11 §3.2: once, on the first box's page, a valve in a cell or the supply): the seated supply drawn twice, the placed
-/// function drawn in the box instead of on the page it was placed on, the seated supply on the page of a box that is
-/// not the terminal's first, a function of the valve besides its valve function (a copy of the placed one with a higher
-/// ID, as a coil is) seated, and the terminal's main function drawn there again; and a new function of a device the
-/// terminal does not hold.
+/// of a function of a valve the terminal holds, on a page other than the terminal's box, passes, and so does a new
+/// function, drawn on no page, of a device two levels under the terminal (as a valve on a sub-base is). The law refuses
+/// each drawing the seating never makes (doc 11 §3.2: once, on the first box's page, a valve in a cell or the supply):
+/// the seated supply drawn twice, the placed function drawn in the box instead of on the page it was placed on, the
+/// seated supply on the page of a box that is not the terminal's first, a function of the valve besides its valve
+/// function (a copy of the placed one with a higher ID, as a coil is) seated, and the terminal's main function drawn
+/// there again; and a new function of a device the terminal does not hold.
 #[test]
 fn the_placing_law_refuses_what_the_seating_never_draws() {
     use ew_model::{AnyRow, Op};
@@ -2569,12 +2569,23 @@ fn the_placing_law_refuses_what_the_seating_never_draws() {
         .find(|a| a.command == "device.place")
         .expect("the device.place arm");
     let before = session.world().model;
+    // The page of the terminal's box: a placing there cannot tell the placed function drawn in the box from the placed
+    // function drawn where it was placed, so the arm's placing stands on another page.
+    let box_page = {
+        let q = session.query();
+        (q.reps().iter())
+            .find(|(_, r)| r.box_.as_ref().is_some_and(|b| b.slots.is_some()))
+            .map(|(_, r)| live::id_json(r.page))
+            .expect("the terminal's box")
+    };
     let params = (0..3_000)
         .find_map(|seed| {
             let Some(Step::Cmd(c)) = (arm.build)(&live, &mut SplitMix64::new(seed)) else {
                 return None;
             };
-            if !held.contains(&c.params["target"]["existing_function"]["function"].to_string()) {
+            if !held.contains(&c.params["target"]["existing_function"]["function"].to_string())
+                || c.params["page"] == box_page
+            {
                 return None;
             }
             let applied = apply(&mut session, &c, &mut FuzzStats::default())
