@@ -99,6 +99,19 @@ pub(crate) fn place_part(
     at: (i64, i64),
     first: Option<u32>,
 ) -> Result<Uuid, String> {
+    let page = fluid_page(s);
+    place_on(s, page, doc, positions, at, first)
+}
+
+/// [`place_part`] on page `page`.
+pub(crate) fn place_on(
+    s: &mut Session,
+    page: Uuid,
+    doc: &Value,
+    positions: Option<u16>,
+    at: (i64, i64),
+    first: Option<u32>,
+) -> Result<Uuid, String> {
     let starter = library_part(s, "EW-GEN-VTM-2");
     let key = "ew.gen.blackbox";
     let mut copies: Vec<Value> = s
@@ -112,7 +125,6 @@ pub(crate) fn place_part(
         copies.push(doc.clone());
     }
     let symbol = s.starter_symbol_copy(key).expect("the black box");
-    let page = fluid_page(s);
     let count = positions.or_else(|| doc["sections"]["fluid"]["positions"].as_u64().map(|n| n as u16));
     let (pos, mut b) = s.slot_box(page, at, count.unwrap_or(4)).expect("a box");
     if let Some(first) = first {

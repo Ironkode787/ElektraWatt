@@ -798,6 +798,29 @@ impl Command for DriveValve {
         // ghost is made where it does not).
         crate::normalise::Normaliser::run(&crate::normalise::TubeTags, tx)?;
         crate::normalise::Normaliser::run(&crate::normalise::OnlineNumbering, tx)?;
+        // Rule 9: each piece's tag, numbered now, and the actuator's function text where the column puts them, before
+        // the sensors' marks are placed beyond the actuator's texts.
+        let model = planned(tx)?;
+        let q = Q::new(&model);
+        let places: Vec<(Id<Representation>, Vec<ew_schema::SlotOverride>)> = made
+            .iter()
+            .filter_map(|(piece, function, rep)| {
+                let (symbol, drawn) = ew_derive::drawn(&q, q.reps().get(*rep)?)?;
+                let device = q.functions().get(*function)?.device?;
+                let actuator = *piece == Piece::Actuator;
+                let overrides =
+                    ew_derive::drive_column::piece_text_places(&q, &frame, &drawn, &symbol, device, actuator);
+                Some((*rep, overrides))
+            })
+            .collect();
+        drop(q);
+        for (rep, overrides) in places {
+            tx.update::<Representation>(rep, |r| {
+                for o in overrides {
+                    r.text_slots.insert(o);
+                }
+            })?;
+        }
         crate::normalise::Normaliser::run(&crate::normalise::SensorMarks, tx)?;
         let model = planned(tx)?;
         let q = Q::new(&model);

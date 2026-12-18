@@ -510,3 +510,136 @@ fn a_column_on_a_terminals_second_part_adds_no_layout_finding() {
     drop(q);
     assert_eq!(spare_column(&mut s, SpeedParam::FlowControls), []);
 }
+
+/// Rule 9 and the fault of a turned actuator's tag: the column writes where each of its texts stands, so that every
+/// text its pieces print (the cylinder, turned a quarter, with its tag and function text, and the flow controls with
+/// their tags) lies inside a box the fit measures for that piece.
+#[test]
+fn a_columns_texts_print_inside_the_boxes_its_fit_measures() {
+    let mut s = common::sample();
+    let own = own_parts(&mut s);
+    let before: BTreeSet<_> = s.query().reps().iter().map(|(id, _)| id).collect();
+    let cmd = DriveValve {
+        speed: SpeedParam::FlowControls,
+        speed_part: Some(own.flow_control),
+        function: Some("Clamp 1".into()),
+        ..drive(device(&s, SPARE), Some(own.cylinder))
+    };
+    let any = s.drive_command(cmd).expect("composed");
+    s.execute(&any).expect("driven");
+    let q = s.query();
+    let made: Vec<_> = (q.reps().iter()).filter(|(id, _)| !before.contains(id)).collect();
+    let page = made.first().map(|(_, r)| r.page).expect("pieces drawn");
+    let printed = crate::cylinder_sensors::page_runs(&q, page);
+    let mut seen = 0;
+    for (id, rec) in &made {
+        let Some(d) = rec.functions.first().and_then(|f| q.functions().get(*f)).and_then(|f| f.device) else {
+            continue;
+        };
+        let (symbol, rep) = ew_derive::drawn(&q, rec).expect("drawn");
+        let boxes: Vec<_> = ew_derive::drive_column::rep_fit_items(&q, &rep, &symbol, Some(d), true)
+            .into_iter()
+            .filter_map(|i| match i.shape {
+                ew_derive::drive_column::FitShape::Text(r) => Some(r),
+                _ => None,
+            })
+            .collect();
+        // A printed run (its line's box, higher than the em the fit takes) lies in a box when its middle does and its
+        // length along the box's line stays inside it, but for a few hundredths of a millimetre of rounding.
+        let within = |(lo, hi): (ew_units::Pt2, ew_units::Pt2)| {
+            let (mx, my) = ((lo.x.0 + hi.x.0) / 2, (lo.y.0 + hi.y.0) / 2);
+            boxes.iter().any(|b| {
+                let (b0, b1) = (b.min(), b.max());
+                let middle = (b0.x.0..=b1.x.0).contains(&mx) && (b0.y.0..=b1.y.0).contains(&my);
+                let along = if b1.x.0 - b0.x.0 >= b1.y.0 - b0.y.0 {
+                    lo.x.0 >= b0.x.0 - 50_000 && hi.x.0 <= b1.x.0 + 50_000
+                } else {
+                    lo.y.0 >= b0.y.0 - 50_000 && hi.y.0 <= b1.y.0 + 50_000
+                };
+                middle && along
+            })
+        };
+        // The texts the column places: the tag and the actuator's function text (a port's name stays at its slot).
+        let tag = ew_derive::short_tag(&q, d);
+        let placed = [tag.as_str(), "Clamp 1"];
+        let ours = |(owner, words, _): &&(Uuid, String, _)| *owner == id.as_uuid() && placed.contains(&words.as_str());
+        for (_, _, run) in printed.iter().filter(ours) {
+            assert!(within(*run), "{tag}: a text at {run:?} outside {boxes:?}");
+            seen += 1;
+        }
+    }
+    let turned = made.iter().any(|(_, r)| r.orient != ew_units::Orient2::R0);
+    assert!(turned && seen == 4, "a turned piece and the column's four texts: {seen}");
+}
+
+/// The project's devices, representations and connections as written, by ID.
+fn records(q: &Q) -> std::collections::BTreeMap<Uuid, Value> {
+    let mut out = std::collections::BTreeMap::new();
+    for (id, r) in q.reps().iter() {
+        out.insert(id.as_uuid(), serde_json::to_value(&**r).expect("JSON"));
+    }
+    for (id, d) in q.devices().iter() {
+        out.insert(id.as_uuid(), serde_json::to_value(&**d).expect("JSON"));
+    }
+    for (id, c) in q.connections().iter() {
+        out.insert(id.as_uuid(), serde_json::to_value(&**c).expect("JSON"));
+    }
+    out
+}
+
+/// Rules 9 and 11 over the class: neighbouring positions of a valve terminal of one's own, eight of 5/2 valves or five
+/// of the wider 5/3 ones the page's width holds, each filled and driven in turn as Next position drives them (with flow
+/// controls or without, both sensors), on a fluid page whose folio has one to four digits, so that the tags run from
+/// -3R1 to -1201R16 (counters of one and two digits): every column is applied, the page then has no layout finding
+/// (EW-CORE) it had not before, and every record a column made is the same, as written, after each neighbour is made.
+#[test]
+fn neighbouring_columns_fit_on_pages_of_every_folio() {
+    for (seed, folio) in [3u32, 21, 201, 1201].into_iter().enumerate() {
+        for speed in [SpeedParam::FlowControls, SpeedParam::None] {
+            for (valve, positions) in [("EW-GEN-VLV-3", 8), ("EW-GEN-VLV-53", 5)] {
+                let case = format!("page {folio}, {speed:?}, {valve}");
+                let mut s = common::new_project(seed as u64);
+                run(&mut s, "page.create", json!({"kind": "fluid", "number": folio}));
+                let page = s.page_tables(&folio.to_string()).expect("the page").page;
+                let (_, doc) = crate::valve_count::own_terminal(&s, "VT-8", None, 8);
+                let terminal =
+                    crate::valve_count::place_on(&mut s, page, &doc, Some(8), (20_000_000, 110_000_000), None)
+                        .unwrap_or_else(|e| panic!("{case}: {e}"));
+                let own = own_parts(&mut s);
+                let fill = common::library_part(&s, valve);
+                let copies = crate::valve_count::valve_copies(&s, terminal, fill);
+                let before = drafting(&s);
+                let mut made = std::collections::BTreeMap::new();
+                for position in 1..=positions {
+                    let start = records(&s.query());
+                    let cmd = DriveValve {
+                        valve: None,
+                        terminal: Some(Id::from_uuid(terminal)),
+                        position: Some(position),
+                        fill: Some(Id::from_uuid(fill)),
+                        copies: copies.clone(),
+                        speed,
+                        speed_part: (speed == SpeedParam::FlowControls).then_some(own.flow_control),
+                        sensors: vec![SensorPosition::Retracted, SensorPosition::Extended],
+                        sensor_part: Some(own.sensor),
+                        function: Some(format!("Clamp {position}")),
+                        ..drive(Id::from_uuid(terminal), Some(own.cylinder))
+                    };
+                    let any = s.drive_command(cmd).expect("composed");
+                    s.execute(&any)
+                        .unwrap_or_else(|e| panic!("{case}, position {position}: {e}"));
+                    let now = records(&s.query());
+                    for (id, was) in &made {
+                        assert_eq!(now.get(id), Some(was), "{case}: {id} changed at position {position}");
+                    }
+                    made.extend(now.into_iter().filter(|(id, _)| !start.contains_key(id)));
+                }
+                let added: Vec<_> = (drafting(&s).difference(&before))
+                    .filter(|(rule, _)| rule.starts_with("EW-CORE-"))
+                    .cloned()
+                    .collect();
+                assert_eq!(added, [], "{case}");
+            }
+        }
+    }
+}

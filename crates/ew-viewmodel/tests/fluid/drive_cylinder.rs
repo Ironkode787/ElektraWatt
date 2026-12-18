@@ -55,8 +55,8 @@ fn next(c: &DriveCard) -> Option<u32> {
 
 /// Rules 14 to 16: Drive a cylinder… on the spare -201K1-Q3 opens the card on its position with the first actuator
 /// chosen and its column drawn as a ghost on the page; Next position places the column, says so, and opens the card on
-/// -Q4 with the choices kept and the Function counted on; with every position driving it is greyed in words, and a
-/// column that does not fit is refused in the card's words.
+/// -Q4 with the choices kept and the Function counted on; with every position driving it is greyed in words, and the
+/// column of -Q4 with flow controls stands beside that of -Q3 (rule 9).
 #[test]
 fn next_position_places_the_column_and_counts_the_function_on() {
     let tmp = Tmp::new("drive-next");
@@ -93,24 +93,10 @@ fn next_position_places_the_column_and_counts_the_function_on() {
     );
     assert_eq!(refused(&mut s, "fluid.drive_next", json!({})), "drive-next-none");
 
-    // The sample's cells are narrower than 11 steps: flow controls at the next position would cross those of the spare
-    // (rule 11); without them the fit, which measures a text at its slot, finds the cylinder's tag on the tag of the
-    // spare's flow control, whose rows make room for the tubes' numbers. Apply fails with the card's words, which say
-    // what to do, and the card stays.
-    let words = failed(&mut s, "preview.apply", json!({}));
-    assert!(
-        words.starts_with(&format!("the column of {SPARE_2} would cross")),
-        "{words}"
-    );
-    done(&mut s, "fluid.drive_set", json!({ "speed": "none" }));
-    assert_eq!(card(&s).cmd.speed_part, None);
-    let words = failed(&mut s, "preview.apply", json!({}));
-    assert!(
-        words.starts_with(&format!("the column of {SPARE_2} would cross -"))
-            && words.ends_with(": move them, or choose another position"),
-        "{words}"
-    );
-    assert!(s.property_grid().card().is_some(), "the card stays");
+    // Rule 9: the spare's column keeps its texts to its own span, so the neighbour's column with flow controls stands
+    // beside it.
+    done(&mut s, "preview.apply", json!({}));
+    assert!(toast(&s).contains(&format!("driven by {SPARE_2}")), "{}", toast(&s));
 }
 
 /// Rule 14: on the terminal's box each valve's cell offers Drive a cylinder…, greyed in words where the valve drives

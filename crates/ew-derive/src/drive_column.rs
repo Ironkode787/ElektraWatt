@@ -16,7 +16,7 @@ use std::collections::BTreeSet;
 use ew_ids::Id;
 use ew_schema::{
     Align, Connection, Device, Dir4, Endpoint, FluidPortRole, Page, PageItemKind, Representation, SlotKind,
-    SymbolCp, SymbolDef, TextAlign,
+    SymbolCp, SymbolDef, TextAlign, TextSlot,
 };
 use ew_units::{Angle2, Grid, Nm, Orient2, Pt2, Rect};
 
@@ -42,6 +42,9 @@ const THROTTLE_OUT: i64 = 1;
 const NUMBER_CLEAR: i64 = 1;
 /// Rules 5 to 7: the most tubes a column draws (two working lines of two tubes each, or two lines and two exhausts).
 const MOST_TUBES: usize = 4;
+/// Rule 9: how far a column's texts reach outside its working ports, in half steps: 4½ steps, so that the columns of
+/// neighbouring positions of an 11-step terminal keep their texts in spans that touch and never overlap.
+const TEXT_OUT: i64 = 9;
 
 /// Which working port drives the actuator's port A (rule 3, `extends`).
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -223,6 +226,29 @@ impl ValveFrame {
     /// Whether the valve has a working port: whether a column can drive anything from it.
     pub fn has_working_port(&self) -> bool {
         !self.working().is_empty()
+    }
+
+    /// Rule 9: the span across the page a column of this valve keeps its texts in, as page x: from [`TEXT_OUT`] half
+    /// steps left of W4 to as far right of W2 (a valve's one working port taken as W4, a port 2 alone as W2). It is the
+    /// valve's alone: what a neighbour holds never moves it. `None` without a working port.
+    pub fn text_span(&self) -> Option<(Nm, Nm)> {
+        let col = |p: &ValvePort| self.grid.snap(p.at.x);
+        let w4 = match (
+            self.port(&FluidPortRole::Working4),
+            self.port(&FluidPortRole::Working2),
+        ) {
+            (Some(p), _) => col(p),
+            (None, Some(p)) => col(p) - 2,
+            (None, None) => return None,
+        };
+        let out = i64::try_from(
+            i128::from(TEXT_OUT) * i128::from(self.grid.num()) / (2 * i128::from(self.grid.den())),
+        )
+        .ok()?;
+        Some((
+            Nm(self.grid.at(w4)?.0.checked_sub(out)?),
+            Nm(self.grid.at(w4 + 2)?.0.checked_add(out)?),
+        ))
     }
 }
 
@@ -854,6 +880,181 @@ pub(crate) fn reads_upward(angle: Angle2) -> bool {
     (45_000..135_000).contains(&a)
 }
 
+/// The angle a text an override turns to `angle` prints at, and whether the turn of 180° that keeps it readable was
+/// applied to reach it: a direction in `(90°, 270°]` is turned half round (`ew_scene::symbol::upright_angle`).
+fn readable(angle: Angle2) -> (Angle2, bool) {
+    let a = i64::from(angle.normalized().0);
+    let turned = a > 90_000 && a <= 270_000;
+    let a = if turned { a - 180_000 } else { a };
+    (Angle2(i32::try_from(a.rem_euclid(360_000)).unwrap_or(0)), turned)
+}
+
+/// The direction from a text's anchor into its box on the page, per axis, of a slot aligned `align` that an override
+/// turns to `angle`, as the page prints it (`ew_scene::symbol::placed_align` in the representation's own frame): the
+/// alignment read along the printed text, reversed by the turn that keeps it readable; a text reading upward runs up
+/// the page with the feet of its glyphs to the right.
+fn text_into(align: &Align, angle: Angle2) -> (i64, i64) {
+    let (printed, turned) = readable(angle);
+    let (ix, iy) = into_of(align);
+    let (dx, dy) = if turned { (-ix, -iy) } else { (ix, iy) };
+    if reads_upward(printed) {
+        (dy, -dx)
+    } else {
+        (dx, dy)
+    }
+}
+
+/// The box of the text, `chars` characters long, that slot `i` of `symbol` prints on `rep` (rule 11): an em of its
+/// style high and 0.6 em a character long, at its point (the representation's override of it, else the slot's), on the
+/// side of the point its alignment and the turn put it; a slot an override turns lies as the page prints it
+/// ([`text_into`]). The fit of a column and the place of a sensor's mark measure a symbol's texts by it alone.
+pub(crate) fn slot_box(
+    q: &Q,
+    rep: &Representation,
+    symbol: &SymbolDef,
+    i: u16,
+    chars: usize,
+) -> Option<Rect> {
+    let slot = symbol.text_slots.get(usize::from(i))?;
+    let over = rep.text_slots.iter().find(|o| o.slot == i);
+    let frame = crate::text_frame(rep, symbol);
+    let anchor = frame.place(over.and_then(|o| o.pos).unwrap_or(slot.pos))?;
+    let em = style_em(q, &slot_style(slot));
+    let (into, upward) = match over.and_then(|o| o.angle) {
+        Some(a) => (text_into(&slot.align, a), reads_upward(readable(a).0)),
+        None => {
+            let (ix, iy) = into_of(&slot.align);
+            let into = frame.orient.apply(Pt2::new(Nm(ix), Nm(iy)));
+            ((into.x.0, into.y.0), reads_upward(slot.rot))
+        }
+    };
+    Some(text_box(anchor, into, em, chars, upward))
+}
+
+/// The text style of slot `slot`: its own, else its kind's default.
+fn slot_style(slot: &TextSlot) -> String {
+    slot.style.as_ref().map_or_else(
+        || ew_schema::slot_default_style(false, &slot.kind).to_owned(),
+        |s| s.as_str().to_owned(),
+    )
+}
+
+/// Rule 9: where the tag (and an actuator's function text) of a piece of a column stands, as the overrides the column
+/// writes on its representation `rep` (drawn with `symbol` for `device`, on the valve of `frame`): each its slot, its
+/// point in the representation's frame and its angle, so that the page prints the text where the fit measures it. Each
+/// text, taken as rule 11 takes it, keeps inside the valve's span ([`ValveFrame::text_span`]) and a quarter step clear
+/// of the body and of the span's edges, so that a column's texts never reach a neighbour's, whatever stands there:
+/// - the actuator's tag above its outline and its function text above the tag, level, from the outline's left edge,
+///   moved left as far as the span's right edge asks;
+/// - a flow control's or a throttle's tag beside its body, on the side away from the column's middle, level and at
+///   the body's middle where it is no longer than the room to the span's edge, else turned a quarter, reading upward.
+pub fn piece_text_places(
+    q: &Q,
+    frame: &ValveFrame,
+    rep: &Representation,
+    symbol: &SymbolDef,
+    device: Id<Device>,
+    actuator: bool,
+) -> Vec<ew_schema::SlotOverride> {
+    let (Some((lo, hi)), Some(FitShape::Body(body))) = (
+        frame.text_span(),
+        rep_fit_items(q, rep, symbol, Some(device), false)
+            .first()
+            .map(|i| i.shape),
+    ) else {
+        return Vec::new();
+    };
+    let step = i64::try_from(i128::from(frame.grid.num()) / i128::from(frame.grid.den().max(1))).unwrap_or(0);
+    let clear = step / 4;
+    let (lo, hi) = (lo.0 + clear / 2, hi.0 - clear / 2);
+    let (b0, b1) = (body.min(), body.max());
+    let left = b0.x.0 + b1.x.0 < lo + hi;
+    let middle = b0.y.0 + (b1.y.0 - b0.y.0) / 2;
+    let tag = short_tag(q, device);
+    let function = crate::printed_text(q, &crate::auto_function_text(q, device)).to_owned();
+    let tframe = crate::text_frame(rep, symbol);
+    let kinds: &[SlotKind] = if actuator {
+        &[SlotKind::Tag, SlotKind::FunctionText]
+    } else {
+        &[SlotKind::Tag]
+    };
+    let mut bottom = b0.y.0 - clear;
+    let mut out = Vec::new();
+    for kind in kinds {
+        let Some((i, slot)) = (symbol.text_slots.iter().enumerate()).find(|(_, s)| s.kind == *kind) else {
+            continue;
+        };
+        let Ok(i) = u16::try_from(i) else { continue };
+        let content = if *kind == SlotKind::Tag { &tag } else { &function };
+        if content.is_empty() || !slot_shown(rep, symbol, i) {
+            continue;
+        }
+        let em = style_em(q, &slot_style(slot));
+        let len = text_length(em, content.chars().count());
+        let rect = |x0: i64, y0: i64, x1: i64, y1: i64| (x0, y0, x1, y1);
+        // The box, whether it stands turned, and the side of its anchor wanted along its line (where the printed text,
+        // shorter than its box, begins).
+        let (b, upward, want) = if actuator {
+            let x0 = if b0.x.0 + len > hi {
+                (hi - len).max(lo)
+            } else {
+                b0.x.0
+            };
+            let b = rect(x0, bottom - em, x0 + len, bottom);
+            bottom -= em + clear;
+            (b, false, 1)
+        } else {
+            let room = if left {
+                b0.x.0 - clear - lo
+            } else {
+                hi - b1.x.0 - clear
+            };
+            let (near, side) = if left {
+                (b0.x.0 - clear, -1)
+            } else {
+                (b1.x.0 + clear, 1)
+            };
+            let across = |w: i64| if left { (near - w, near) } else { (near, near + w) };
+            if len <= room {
+                let (x0, x1) = across(len);
+                (rect(x0, middle - em / 2, x1, middle + em / 2), false, side)
+            } else {
+                let (x0, x1) = across(em);
+                (rect(x0, middle - len / 2, x1, middle + len / 2), true, -1)
+            }
+        };
+        let angles: [i32; 2] = if upward { [90_000, 270_000] } else { [0, 180_000] };
+        let into_of_angle = |a: i32| text_into(&slot.align, Angle2(a));
+        let along = |into: (i64, i64)| if upward { into.1 } else { into.0 };
+        let angle = angles
+            .into_iter()
+            .find(|a| along(into_of_angle(*a)) == want)
+            .unwrap_or(angles[0]);
+        let into = into_of_angle(angle);
+        let end = |d: i64, a: i64, z: i64| match d.signum() {
+            1 => a,
+            -1 => z,
+            _ => a + (z - a) / 2,
+        };
+        let anchor = Pt2::new(Nm(end(into.0, b.0, b.2)), Nm(end(into.1, b.1, b.3)));
+        let Some(pos) = anchor
+            .checked_sub(tframe.origin)
+            .and_then(|d| tframe.orient.inverse().checked_apply(d))
+        else {
+            continue;
+        };
+        let was = rep.text_slots.iter().find(|o| o.slot == i);
+        out.push(ew_schema::SlotOverride {
+            slot: i,
+            pos: Some(pos),
+            angle: Some(Angle2(angle)),
+            visible: was.and_then(|o| o.visible),
+            extra: was.map(|o| o.extra.clone()).unwrap_or_default(),
+        });
+    }
+    out
+}
+
 /// The fit items of representation `rep` drawn with `symbol` (its symbol copy's item) for `device`: its graphics as a
 /// body and, with `texts`, its shown tag, function text and ports' names as text boxes, each on the side of its anchor
 /// its alignment and the turn put it.
@@ -906,7 +1107,6 @@ pub fn rep_fit_items(
     let Some(device) = device else {
         return out;
     };
-    let frame = crate::text_frame(rep, symbol);
     let tag = short_tag(q, device);
     let function = crate::printed_text(q, &crate::auto_function_text(q, device)).to_owned();
     // The name of symbol CP `idx`: its function CP's designation.
@@ -934,28 +1134,12 @@ pub fn rep_fit_items(
         if content.is_empty() || !slot_shown(rep, symbol, i) {
             continue;
         }
-        let over = rep.text_slots.iter().find(|o| o.slot == i);
-        let local = over.and_then(|o| o.pos).unwrap_or(slot.pos);
-        let Some(anchor) = frame.place(local) else {
-            continue;
-        };
-        let style = slot
-            .style
-            .as_ref()
-            .map(|s| s.as_str().to_owned())
-            .unwrap_or_else(|| ew_schema::slot_default_style(false, &slot.kind).to_owned());
-        let (ix, iy) = into_of(&slot.align);
-        let into = frame.orient.apply(Pt2::new(Nm(ix), Nm(iy)));
-        out.push(FitItem {
-            owner,
-            shape: FitShape::Text(text_box(
-                anchor,
-                (into.x.0, into.y.0),
-                style_em(q, &style),
-                content.chars().count(),
-                reads_upward(slot.rot),
-            )),
-        });
+        if let Some(b) = slot_box(q, rep, symbol, i, content.chars().count()) {
+            out.push(FitItem {
+                owner,
+                shape: FitShape::Text(b),
+            });
+        }
     }
     out
 }

@@ -31,7 +31,7 @@ use crate::query::{Policy, Query};
 use crate::{
     ChannelAddr, ChannelAddresses, ChannelTargets, ChannelsByTarget, DrawnPageOrder, FunctionCps,
     MainFunction, MainRep, ModuleOrder, PageRef, Q, RepAnchorCell, oriented_dir, page_grid, rep_cp_end,
-    rep_point, short_tag, slot_shown, station_of, stations, text_frame,
+    rep_point, short_tag, slot_shown, station_of, stations,
 };
 
 /// Whether a function on `def` makes its device an actuator: the FnDef's first category is `CylinderFluid`.
@@ -560,8 +560,6 @@ pub fn sensor_mark_place(
         retracted.max(extended).saturating_add(half),
     );
     let mut reach = corners.iter().map(|p| away(*p)).max()?;
-    let frame = text_frame(rep, symbol);
-    let styles = crate::text_styles(q);
     let tag = short_tag(q, actuator);
     let function = crate::printed_text(q, &auto_function_text(q, actuator)).to_owned();
     for (i, slot) in symbol.text_slots.iter().enumerate() {
@@ -574,34 +572,10 @@ pub fn sensor_mark_place(
         if content.is_empty() || !slot_shown(rep, symbol, i) {
             continue;
         }
-        let local = rep
-            .text_slots
-            .iter()
-            .find(|o| o.slot == i)
-            .and_then(|o| o.pos)
-            .unwrap_or(slot.pos);
-        let Some(anchor) = frame.place(local) else {
+        // The box as the fit of Drive a cylinder takes it.
+        let Some(b) = crate::drive_column::slot_box(q, rep, symbol, i, content.chars().count()) else {
             continue;
         };
-        let style = slot
-            .style
-            .as_ref()
-            .map(|s| s.as_str().to_owned())
-            .unwrap_or_else(|| ew_schema::slot_default_style(false, &slot.kind).to_owned());
-        let em = styles
-            .iter()
-            .find(|s| s.key.as_str() == style)
-            .map_or(3_500_000, |s| s.em.0);
-        // The box as the fit of Drive a cylinder takes it: on the side of its anchor its alignment and the turn put it.
-        let (ix, iy) = crate::drive_column::into_of(&slot.align);
-        let into = frame.orient.apply(Pt2::new(Nm(ix), Nm(iy)));
-        let b = crate::drive_column::text_box(
-            anchor,
-            (into.x.0, into.y.0),
-            em,
-            content.chars().count(),
-            crate::drive_column::reads_upward(slot.rot),
-        );
         let (lo, hi) = (b.min(), b.max());
         if crate::drive_column::spans_overlap((along(lo), along(hi)), marks) {
             reach = reach.max(away(lo)).max(away(hi));

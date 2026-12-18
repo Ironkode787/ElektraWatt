@@ -1478,6 +1478,13 @@ fn blocks_keep_to_the_rule(s: &Session, cylinders: &[Id<Device>; 2], sensors: &[
 
 /// Every glyph run the labels layer of `page` prints, by the representation it belongs to, with its box.
 fn page_texts(q: &Q, page: Id<ew_schema::Page>) -> Vec<(Uuid, Box2)> {
+    (page_runs(q, page).into_iter())
+        .map(|(owner, _, b)| (owner, b))
+        .collect()
+}
+
+/// [`page_texts`] with each run's words.
+pub(crate) fn page_runs(q: &Q, page: Id<ew_schema::Page>) -> Vec<(Uuid, String, Box2)> {
     let order = q.get::<ew_derive::PageOrder>(());
     let entry = (order.entries.iter())
         .find(|e| e.page == ew_derive::PageRef::Drawn(page))
@@ -1490,10 +1497,11 @@ fn page_texts(q: &Q, page: Id<ew_schema::Page>) -> Vec<(Uuid, Box2)> {
         }
     }
     (all.into_iter())
-        .map(|(owner, _, quad)| {
+        .map(|(owner, words, quad)| {
             let (x, y) = (quad.map(|p| p.x), quad.map(|p| p.y));
             (
                 owner,
+                words,
                 (
                     Pt2::new(*x.iter().min().unwrap(), *y.iter().min().unwrap()),
                     Pt2::new(*x.iter().max().unwrap(), *y.iter().max().unwrap()),

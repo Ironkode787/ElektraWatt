@@ -68,10 +68,27 @@ the QET 10 px grid draw the same column.
    working ports the other is closed with a blanking plug in the same step, as Plug ports closes it
    ([11](11-concepts-rules.md) §4.3, `fluid.port.close`). On a valve with one working port that port is the extend
    port, and the card asks no Extends with.
-9. **Texts and marks.** Each symbol's texts stand in its own slots, where a hand-placed symbol has them (a flow
-   control's tag beside it, the actuator's tag and function text beside or above its outline); the sensors' marks and
-   their blocks stand where §3.4 rule 3 puts them, a block without room beside its mark above it. The column moves no
-   text.
+9. **Texts and marks.** A column's place and its texts depend on the column alone, never on whether a neighbour
+   exists: making a neighbour never moves or re-letters a column that stands. Its texts keep inside its **span**, 4½
+   steps outside its working ports (W4 − 4½ to W2 + 4½; a valve's one working port taken as W4, a port 2 alone as
+   W2), so that the columns of neighbouring positions of an 11-step terminal own spans that touch and never overlap
+   (`ValveFrame::text_span`). One function, `drive_column::piece_text_places`, decides where the tag of each symbol it
+   places and the actuator's function text stand, each taken as rule 11 measures it, a quarter step clear of the body
+   and of the span's edges, and the command writes them as the representation's text overrides (a place and an
+   angle), so that the page prints each where the fit measures it and the ghost, made by the same command, shows them
+   there too:
+   - the actuator's tag above its outline and its function text above the tag, level, from the outline's left edge,
+     moved left as far as the span's right edge asks;
+   - a flow control's or a throttle's tag beside its body, on the side away from the column's middle, level at the
+     body's middle where it is no longer than the room to the span's edge, else turned a quarter, reading upward. With
+     the shipped parts on the QET grid the room is 1¾ steps: a tag turns there, and stands level on a 4 mm grid only
+     when it is short. Two level tags sharing the gap between two columns at different heights was the first choice;
+     it holds only while both neighbours have flow controls in the same rows (a neighbour without them has its
+     cylinder at the flow controls' height), so each column keeps to its span instead.
+
+   A port's name stays in its slot. The sensors' marks and their blocks stand where §3.4 rule 3 puts them, beyond the
+   actuator's texts, a block without room beside its mark above it. A refusal for a neighbour remains only where
+   something drawn by hand stands in the way (rule 11).
 10. **The tube a line takes.** Default, which sets nothing on the line ([11](11-concepts-rules.md) §2.4 rule 1), so
     that it takes its medium's or the project's default tube. Where an end of the line is a push-in port
     (`push_in_od`) whose size the default tube's outer diameter does not fit, the line takes the first tube part of
@@ -79,9 +96,10 @@ the QET 10 px grid draw the same column.
     embeds it; with none, Default, and EW-FL-006 names the end. Fittings are not made: **Propose fittings…** proposes
     them from the ports' threads, as for any tube.
 11. **The fit.** The column's items are each symbol's graphics, each tag, function text and port name taken as a box
-    at its slot (an em high, 0.6 em per character, as §3.4 rule 3 takes them), each tube's number beside the middle
-    of its longest straight stretch (right of a vertical one, above a level one, where the text placer stands it
-    first), each mark's square and each tube's segments, as the command has made them, after N-FL-5, online
+    at its slot or where its override puts it (rule 9: the place and the angle the page prints it at; an em high, 0.6
+    em per character, as §3.4 rule 3 takes them, by one function, `drive_column::slot_box`), each tube's number
+    beside the middle of its longest straight stretch (right of a vertical one, above a level one, where the text
+    placer stands it first), each mark's square and each tube's segments, as the command has made them, after N-FL-5, online
     numbering and N-FL-6, so that the texts measured are the ones the page prints; the page's tubes count with their
     numbers too. A box at its slot is wider than most printed texts and stands where the symbol puts it, not where
     the page's text placer may move it: the fit can refuse a column whose texts would print clear, never pass one
