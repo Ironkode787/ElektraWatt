@@ -199,7 +199,7 @@ pub fn page_valve_cells(q: &Q, page: Id<Page>) -> Vec<ValveCellsView> {
                         CellView::Valve {
                             elsewhere: None,
                             drawn_at: None,
-                            seated: seated_symbol(q, page, device),
+                            seated: ew_derive::seated_symbol(q, page, device),
                         }
                     }
                     ew_derive::ValveSlot::Valve { device, .. } => CellView::Valve {
@@ -237,29 +237,6 @@ pub fn page_valve_cells(q: &Q, page: Id<Page>) -> Vec<ValveCellsView> {
     out
 }
 
-/// The symbol of a valve standing in its cell on page `page` (the first of its functions' symbols there without a box),
-/// whose tag slot prints under the box (`ew_scene::page::seated_tag_at`). `None` where a person placed the tag slot: it
-/// stands where it was put.
-fn seated_symbol(q: &Q, page: Id<Page>, device: Id<Device>) -> Option<Id<Representation>> {
-    let reps = q.reps();
-    let rep = ew_derive::valve_functions(q, device)
-        .into_iter()
-        .flat_map(|f| q.idx().reps_of_function(f).collect::<Vec<_>>())
-        .filter(|r| reps.get(*r).is_some_and(|r| r.page == page && r.box_.is_none()))
-        .min()?;
-    let r = reps.get(rep)?;
-    let symbol = q.symbols().get(r.symbol)?;
-    let slot = symbol
-        .item
-        .text_slots
-        .iter()
-        .position(|s| s.kind == SlotKind::Tag)?;
-    if r.text_slots.get(&u16::try_from(slot).ok()?).is_some() {
-        return None;
-    }
-    Some(rep)
-}
-
 /// The mark at a cut edge of a part (*A terminal over several pages*, rule 4): the place of cell `cell` of terminal
 /// `terminal`, the other part's nearest (`ew_derive::cell_place`: `→ 202-D2` at a right edge, `201-D15 →` at a left
 /// one), linked to the symbol of the valve standing in it, else to that part's box. `None` where no part holds the
@@ -267,7 +244,7 @@ fn seated_symbol(q: &Q, page: Id<Page>, device: Id<Device>) -> Option<Id<Represe
 fn cut_mark(q: &Q, terminal: Id<Device>, cell: usize, right: bool) -> Option<CutMark> {
     let (place, part) = ew_derive::cell_place(q, terminal, cell)?;
     let target = match ew_derive::terminal_cells(q, terminal).get(cell).map(|c| &c.slot) {
-        Some(ew_derive::ValveSlot::Valve { device, .. }) => seated_symbol(q, part.page, *device),
+        Some(ew_derive::ValveSlot::Valve { device, .. }) => ew_derive::seated_symbol(q, part.page, *device),
         _ => None,
     };
     Some(CutMark {

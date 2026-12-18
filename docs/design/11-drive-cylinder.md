@@ -96,8 +96,9 @@ the QET 10 px grid draw the same column.
     embeds it; with none, Default, and EW-FL-006 names the end. Fittings are not made: **Propose fittings…** proposes
     them from the ports' threads, as for any tube.
 11. **The fit.** The column's items are each symbol's graphics, each tag, function text and port name taken as a box
-    at its slot or where its override puts it (rule 9: the place and the angle the page prints it at; an em high, 0.6
-    em per character, as §3.4 rule 3 takes them, by one function, `drive_column::slot_box`), each tube's number
+    at its slot or where its override puts it (rule 9: the place and the angle the page prints it at; the tag of a
+    valve standing in its terminal's cell under that cell, where §3.2 prints it; an em high, 0.6 em per character,
+    as §3.4 rule 3 takes them, by one function, `drive_column::slot_box`), each tube's number
     beside the middle of its longest straight stretch (right of a vertical one, above a level one, where the text
     placer stands it first), each mark's square and each tube's segments, as the command has made them, after N-FL-5, online
     numbering and N-FL-6, so that the texts measured are the ones the page prints; the page's tubes count with their

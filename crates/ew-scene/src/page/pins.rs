@@ -243,28 +243,16 @@ pub(crate) fn plug_note_place(n: &PlugNoteView) -> (Pt2, Angle2, Align) {
     }
 }
 
-/// A grid step of a valve terminal's box: its sub-base is four steps high.
-fn cell_step(f: &ew_derive::SlotFrame) -> Nm {
-    let (top, band, _) = f.rows();
-    Nm((band.0 - top.0) / 4)
-}
-
-/// Where the tag of valve symbol `rep` standing in a cell of one of `cells` prints (doc 11 §3.2): centred under its cell,
-/// its foot two grid steps below the box's bottom edge (aligned bottom centre, as a tag stands on its anchor). Beside the tubes that leave the valve upwards its
-/// symbol's tag slot found no place clear of the output above it, and the layout, which reads the box as a frame,
-/// put it on the galleries. `None` for a symbol standing in no cell (or whose tag a person placed).
+/// Where the tag of valve symbol `rep` standing in a cell of one of `cells` prints ([`ew_derive::SlotFrame::tag_at`],
+/// which the fit of a column of Drive a cylinder measures too): the layout, which reads the box as a frame, put its
+/// symbol's tag slot on the galleries. `None` for a symbol standing in no cell (or whose tag a person placed).
 pub(crate) fn seated_tag_at(cells: &[ValveCellsView], rep: Id<Representation>) -> Option<Pt2> {
     cells.iter().find_map(|v| {
         let i = v
             .cells
             .iter()
             .position(|(_, c)| matches!(c, CellView::Valve { seated: Some(r), .. } if *r == rep))?;
-        let (l, r) = v.frame.cell_x(i);
-        let (_, _, bottom) = v.frame.rows();
-        Some(Pt2::new(
-            Nm(l.0 + (r.0 - l.0) / 2),
-            bottom + Nm(cell_step(&v.frame).0 * 2),
-        ))
+        Some(v.frame.tag_at(i))
     })
 }
 
@@ -284,7 +272,7 @@ pub(crate) struct CellText<'a> {
 pub(crate) fn cell_texts(v: &ValveCellsView) -> Vec<CellText<'_>> {
     let f = &v.frame;
     let (_, _, bottom) = f.rows();
-    let step = cell_step(f);
+    let step = f.step();
     let mut out = Vec::new();
     let Some(last) = v.cells.len().checked_sub(1) else {
         return out;

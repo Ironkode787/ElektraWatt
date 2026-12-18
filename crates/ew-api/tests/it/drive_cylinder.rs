@@ -513,12 +513,20 @@ fn a_column_on_a_terminals_second_part_adds_no_layout_finding() {
 
 /// Rule 9 and the fault of a turned actuator's tag: the column writes where each of its texts stands, so that every
 /// text its pieces print (the cylinder, turned a quarter, with its tag and function text, and the flow controls with
-/// their tags) lies inside a box the fit measures for that piece.
+/// their tags) lies inside a box the fit measures for that piece; and so does the tag of the valve, which stands in its
+/// terminal's cell and prints under the box, where a neighbouring column's fit measures it.
 #[test]
 fn a_columns_texts_print_inside_the_boxes_its_fit_measures() {
     let mut s = common::sample();
     let own = own_parts(&mut s);
-    let before: BTreeSet<_> = s.query().reps().iter().map(|(id, _)| id).collect();
+    let spare = device(&s, SPARE);
+    let seated = (s.query().reps().iter())
+        .filter(|(_, r)| r.box_.is_none())
+        .find(|(_, r)| (r.functions.first()).and_then(|f| s.query().functions().get(*f)?.device) == Some(spare))
+        .map(|(id, _)| id)
+        .expect("the spare valve's symbol");
+    let mut before: BTreeSet<_> = s.query().reps().iter().map(|(id, _)| id).collect();
+    before.remove(&seated);
     let cmd = DriveValve {
         speed: SpeedParam::FlowControls,
         speed_part: Some(own.flow_control),
@@ -569,7 +577,7 @@ fn a_columns_texts_print_inside_the_boxes_its_fit_measures() {
         }
     }
     let turned = made.iter().any(|(_, r)| r.orient != ew_units::Orient2::R0);
-    assert!(turned && seen == 4, "a turned piece and the column's four texts: {seen}");
+    assert!(turned && seen == 5, "a turned piece, the column's four texts and the valve's tag: {seen}");
 }
 
 /// The project's devices, representations and connections as written, by ID.
@@ -589,15 +597,17 @@ fn records(q: &Q) -> std::collections::BTreeMap<Uuid, Value> {
 
 /// Rules 9 and 11 over the class: neighbouring positions of a valve terminal of one's own, eight of 5/2 valves or five
 /// of the wider 5/3 ones the page's width holds, each filled and driven in turn as Next position drives them (with flow
-/// controls or without, both sensors), on a fluid page whose folio has one to four digits, so that the tags run from
-/// -3R1 to -1201R16 (counters of one and two digits): every column is applied, the page then has no layout finding
-/// (EW-CORE) it had not before, and every record a column made is the same, as written, after each neighbour is made.
+/// controls or without, both sensors), on a fluid page whose folio has one to four digits and with a terminal whose
+/// counter has one or two digits, so that the tags run from -3R1 to -1201R16 and from -3K1-Q1 to -1201K12-Q8: every
+/// column is applied, the page then has no layout finding (EW-CORE) it had not before, and every record a column made is
+/// the same, as written, after each neighbour is made.
 #[test]
 fn neighbouring_columns_fit_on_pages_of_every_folio() {
-    for (seed, folio) in [3u32, 21, 201, 1201].into_iter().enumerate() {
+    let folios = [3u32, 21, 201, 1201].into_iter().enumerate();
+    for ((seed, folio), counter) in folios.flat_map(|f| [(f, 1u32), (f, 12)]) {
         for speed in [SpeedParam::FlowControls, SpeedParam::None] {
             for (valve, positions) in [("EW-GEN-VLV-3", 8), ("EW-GEN-VLV-53", 5)] {
-                let case = format!("page {folio}, {speed:?}, {valve}");
+                let case = format!("page {folio}, terminal K{counter}, {speed:?}, {valve}");
                 let mut s = common::new_project(seed as u64);
                 run(&mut s, "page.create", json!({"kind": "fluid", "number": folio}));
                 let page = s.page_tables(&folio.to_string()).expect("the page").page;
@@ -605,6 +615,9 @@ fn neighbouring_columns_fit_on_pages_of_every_folio() {
                 let terminal =
                     crate::valve_count::place_on(&mut s, page, &doc, Some(8), (20_000_000, 110_000_000), None)
                         .unwrap_or_else(|e| panic!("{case}: {e}"));
+                let target = json!([terminal.to_string()]);
+                let set = json!({"kind": "device", "targets": target, "path": "tag.counter", "value": counter});
+                run(&mut s, "fields.set", set);
                 let own = own_parts(&mut s);
                 let fill = common::library_part(&s, valve);
                 let copies = crate::valve_count::valve_copies(&s, terminal, fill);

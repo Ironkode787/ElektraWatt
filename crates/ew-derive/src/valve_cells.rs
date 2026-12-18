@@ -15,7 +15,9 @@
 use std::ops::Range;
 
 use ew_ids::Id;
-use ew_schema::{ContactKind, Device, FluidPortRole, FnDef, Page, Primitive, Representation, SymbolDef};
+use ew_schema::{
+    ContactKind, Device, FluidPortRole, FnDef, Page, Primitive, Representation, SlotKind, SymbolDef,
+};
 use ew_units::{Grid, Nm, Pt2};
 
 use crate::{Q, ValveSlot, ValveSlots};
@@ -283,6 +285,21 @@ impl SlotFrame {
     /// The y of the top edge, of the sub-base's top edge and of the bottom edge, on the page.
     pub fn rows(&self) -> (Nm, Nm, Nm) {
         (self.y(0), self.y(BAND_TOP), self.y(HEIGHT_STEPS))
+    }
+
+    /// A grid step of the box: its sub-base is four steps high.
+    pub fn step(&self) -> Nm {
+        let (top, band, _) = self.rows();
+        Nm((band.0 - top.0) / 4)
+    }
+
+    /// Where the tag of the valve standing in cell `i` (0-based) prints (doc 11 §3.2): centred under the cell, its foot
+    /// two grid steps below the box's bottom edge, aligned bottom centre as a tag stands on its anchor. Beside the tubes
+    /// that leave the valve upwards its symbol's tag slot found no place clear of the output above it.
+    pub fn tag_at(&self, i: usize) -> Pt2 {
+        let (l, r) = self.cell_x(i);
+        let (_, _, bottom) = self.rows();
+        Pt2::new(Nm(l.0 + (r.0 - l.0) / 2), bottom + Nm(self.step().0 * 2))
     }
 
     /// The right x of the supply end, on the page: the left edge on a part without one.
@@ -841,6 +858,50 @@ pub fn box_part_frame(q: &Q, rep: &ew_schema::Representation) -> Option<(SlotFra
         })
         .collect();
     Some((frame.with_cells(&extents), held))
+}
+
+/// The symbol of a valve standing in its cell on page `page` (the first of its functions' symbols there without a box),
+/// whose tag slot prints under the box ([`SlotFrame::tag_at`]). `None` where a person placed the tag slot: it stands
+/// where it was put.
+pub fn seated_symbol(q: &Q, page: Id<Page>, device: Id<Device>) -> Option<Id<Representation>> {
+    let reps = q.reps();
+    let rep = crate::fluid::valve_functions(q, device)
+        .into_iter()
+        .flat_map(|f| q.idx().reps_of_function(f).collect::<Vec<_>>())
+        .filter(|r| reps.get(*r).is_some_and(|r| r.page == page && r.box_.is_none()))
+        .min()?;
+    let r = reps.get(rep)?;
+    let symbol = q.symbols().get(r.symbol)?;
+    let slot = symbol
+        .item
+        .text_slots
+        .iter()
+        .position(|s| s.kind == SlotKind::Tag)?;
+    if r.text_slots.get(&u16::try_from(slot).ok()?).is_some() {
+        return None;
+    }
+    Some(rep)
+}
+
+/// Where the tag of valve symbol `rep` prints when the valve stands in its cell ([`seated_symbol`]): under that cell
+/// of the first box by ID on its page that holds it ([`SlotFrame::tag_at`]), as the page draws it. `None` for any other
+/// representation.
+pub fn seated_tag_at(q: &Q, rep: Id<Representation>) -> Option<Pt2> {
+    let r = q.reps().get(rep)?;
+    let valve = (r.functions.first())
+        .and_then(|f| q.functions().get(*f))
+        .and_then(|f| f.device)?;
+    if seated_symbol(q, r.page, valve) != Some(rep) {
+        return None;
+    }
+    let terminal = *crate::parent_chain(q, valve).last()?;
+    let cell = (terminal_cells(q, terminal).iter())
+        .position(|c| matches!(c.slot, ValveSlot::Valve { device, .. } if device == valve))?;
+    let part = (terminal_parts(q, terminal).into_iter())
+        .filter(|p| p.page == r.page && p.cells.contains(&cell))
+        .min_by_key(|p| p.rep)?;
+    let (frame, held) = box_part_frame(q, q.reps().get(part.rep)?)?;
+    Some(frame.tag_at(cell.checked_sub(held.start)?))
 }
 
 /// A valve terminal's first box drawn as its positions (doc 11 §3.2): of `reps`, the representations of the terminal's

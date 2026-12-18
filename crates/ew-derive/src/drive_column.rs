@@ -907,7 +907,9 @@ fn text_into(align: &Align, angle: Angle2) -> (i64, i64) {
 /// The box of the text, `chars` characters long, that slot `i` of `symbol` prints on `rep` (rule 11): an em of its
 /// style high and 0.6 em a character long, at its point (the representation's override of it, else the slot's), on the
 /// side of the point its alignment and the turn put it; a slot an override turns lies as the page prints it
-/// ([`text_into`]). The fit of a column and the place of a sensor's mark measure a symbol's texts by it alone.
+/// ([`text_into`]), and the tag of a valve standing in its terminal's cell under that cell
+/// ([`crate::seated_tag_at`]). The fit of a column and the place of a sensor's mark measure a symbol's texts by it
+/// alone.
 pub(crate) fn slot_box(
     q: &Q,
     rep: &Representation,
@@ -916,10 +918,15 @@ pub(crate) fn slot_box(
     chars: usize,
 ) -> Option<Rect> {
     let slot = symbol.text_slots.get(usize::from(i))?;
+    let em = style_em(q, &slot_style(slot));
+    if slot.kind == SlotKind::Tag
+        && let Some(at) = crate::seated_tag_at(q, rep.id)
+    {
+        return Some(text_box(at, into_of(&Align::BottomCentre), em, chars, false));
+    }
     let over = rep.text_slots.iter().find(|o| o.slot == i);
     let frame = crate::text_frame(rep, symbol);
     let anchor = frame.place(over.and_then(|o| o.pos).unwrap_or(slot.pos))?;
-    let em = style_em(q, &slot_style(slot));
     let (into, upward) = match over.and_then(|o| o.angle) {
         Some(a) => (text_into(&slot.align, a), reads_upward(readable(a).0)),
         None => {

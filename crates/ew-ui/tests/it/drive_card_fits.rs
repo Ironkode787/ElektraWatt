@@ -18,10 +18,15 @@ use serde_json::json;
 const LONG: &str = "Compact double-acting cylinder with magnetic piston, adjustable cushioning at both ends and \
                     a through piston rod for the left-hand clamping station";
 
-/// At 1920 × 1080 and 2560 × 1440, in English, Dutch and the pseudo-locale, with the long parts chosen: no control of
-/// the card ends right of its header's last button, and no text outside a list's box is cut; the lists' own words are
-/// cut, whole in their tooltips. Before, the Actuator list took its whole text's width, the right column ran past the
-/// card and Speed's tiles were cut.
+/// A valve terminal's tag far longer than the sample's, which the Details name with its valve's: its counter made long.
+const COUNTER: &str = "123456789";
+const TERMINAL: &str = "-201K123456789";
+
+/// At 1920 × 1080 and 2560 × 1440, in English, Dutch and the pseudo-locale, with the long parts chosen and a long valve
+/// tag: no control of the card ends right of its header's last button, and no text outside a list's box is cut; the
+/// lists' own words are cut, whole in their tooltips; the Details' lines wrap inside the card, never past its header's
+/// last button. Before, the Actuator list took its whole text's width, the right column ran past the card and Speed's
+/// tiles were cut.
 #[test]
 fn the_drive_card_keeps_long_parts_inside_its_lists() {
     let tmp = Tmp::new();
@@ -32,7 +37,11 @@ fn the_drive_card_keeps_long_parts_inside_its_lists() {
             let mut h = on_sample_sized(&tmp, &name, Some("201"), size);
             assert!(strings::set_locale(locale), "{locale}");
             // Each run its own numbers: My parts keeps what an earlier run saved.
-            let (cylinder, flow) = (format!("CY-LONG-{run}{big}"), format!("FC-LONG-{run}{big}"));
+            // The flow control's number long enough that the Details' line naming it wraps at 1920 × 1080.
+            let (cylinder, flow) = (
+                format!("CY-LONG-{run}{big}"),
+                format!("FC-LONG-ORDER-CODE-FOR-THE-LEFT-HAND-CLAMPING-STATION-{run}{big}"),
+            );
             for (start, number) in [("cylinder", cylinder.as_str()), ("flow", flow.as_str())] {
                 dispatch(&mut h, "parts.new", json!({ "start": start }));
                 for (field, value) in [
@@ -45,8 +54,12 @@ fn the_drive_card_keeps_long_parts_inside_its_lists() {
                 dispatch(&mut h, "parts.save", json!({}));
                 dispatch(&mut h, "parts.back", json!({}));
             }
-            dispatch(&mut h, "select.set", json!({ "refs": ["tag:-201K1-Q3"] }));
-            dispatch(&mut h, "fluid.drive", json!({}));
+            dispatch(&mut h, "select.set", json!({ "refs": ["tag:-201K1"] }));
+            let counter = json!({ "row": "device/tag.counter", "value": COUNTER });
+            dispatch(&mut h, "props.set", counter);
+            dispatch(&mut h, "preview.apply", json!({}));
+            let spare = json!({ "terminal": format!("tag:{TERMINAL}"), "position": 3 });
+            dispatch(&mut h, "fluid.drive", spare);
             dispatch(
                 &mut h,
                 "fluid.drive_set",
@@ -73,9 +86,10 @@ fn the_drive_card_keeps_long_parts_inside_its_lists() {
                     .collect()
             };
             // The card: from its Position list down to the Details under it (the status bar's Notifications where the
-            // pane ends first), as far right as its header's Cancel.
-            let right =
-                (nodes(strings::text(key!("card-cancel"))).iter()).fold(f32::MIN, |r, n| r.max(n.right()));
+            // pane ends first), as far right as its header's last button (Next position, right of Apply and Cancel).
+            let right = (nodes(strings::text(key!("card-cancel"))).iter())
+                .chain(nodes(strings::text(key!("drive-next"))).iter())
+                .fold(f32::MIN, |r, n| r.max(n.right()));
             let status = strings::format(key!("status-notifications"), &[""]);
             let status = status.split(' ').next().unwrap_or_default();
             let bottom = (nodes(strings::text(key!("preview-notices"))).iter())
@@ -118,6 +132,24 @@ fn the_drive_card_keeps_long_parts_inside_its_lists() {
                 .any(|t| lists.iter().any(|b| b.contains(t.pos)) && t.galley.text().ends_with('…'))
             {
                 problems.push(format!("{at}: no list cut its long words"));
+            }
+            // The Details, under their header down to the status bar (the pseudo-locale's taller card leaves them below
+            // it): every line inside the card, whole; at 1920 × 1080 in English and Dutch the valve's long tag among
+            // them and the line naming the parts wrapped.
+            let details = (nodes(strings::text(key!("preview-notices"))).iter()).fold(f32::MAX, |b, n| b.min(n.bottom()));
+            let end = (nodes(status).iter()).fold(f32::MAX, |b, n| b.min(n.top()));
+            let said: Vec<_> = (texts(&h).into_iter())
+                .filter(|t| t.pos.y >= details && t.pos.y < end)
+                .collect();
+            for t in &said {
+                if t.galley.elided || t.pos.x + t.galley.size().x > right + 0.5 {
+                    problems.push(format!("{at}: Details {:?} past the card at {right}", t.galley.text()));
+                }
+            }
+            let named = said.iter().any(|t| t.galley.text().contains(TERMINAL));
+            let wrapped = said.iter().any(|t| t.galley.rows.len() > 1);
+            if locale != strings::PSEUDO && big == 0 && !(named && wrapped) {
+                problems.push(format!("{at}: Details naming {TERMINAL} {named}, wrapped {wrapped}"));
             }
             h.state_mut().shell_mut().shutdown();
         }
