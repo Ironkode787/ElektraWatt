@@ -717,8 +717,8 @@ pub fn input_words(q: &Q, sensor: Id<Device>, input: Option<&SensorInput>) -> Ml
 }
 
 /// How a sensor's signal reaches its input (doc 11 §8.2), in every language: "plugged into -201K1" for a plugged
-/// sensor; for a wired one the terminals its electrical symbol's wires land on, strip by strip in drawn order
-/// ("through -X1041:3,4,5"), or "wired directly" where they land on none; empty without an input.
+/// sensor; for a wired one the terminals its electrical symbol's wires land on ([`wired_terminals`]: "through
+/// -X1041:3,4,5"), or "wired directly" where they land on none; empty without an input.
 pub fn through_words(q: &Q, sensor: Id<Device>, input: Option<&SensorInput>) -> MlText {
     let Some(input) = input else {
         return MlText::default();
@@ -741,34 +741,54 @@ pub fn through_words(q: &Q, sensor: Id<Device>, input: Option<&SensorInput>) -> 
 }
 
 /// The terminals a sensor's electrical symbol is wired to, one text per strip in the strips' tag order, each with its
-/// terminals in drawn order ("-X1041:3,4,5").
+/// terminals in the strip's order ("-X1041:3,4,5"). Its wires are followed through junctions, interruption-point
+/// pairs, cable cores and plugs (a pin of a function of contact kind terminal that stands on no strip) to the first
+/// terminal of a strip on each way; never through a terminal, a bridge or any other device.
 fn wired_terminals(q: &Q, sensor: Id<Device>) -> Vec<String> {
+    use crate::stitch::{EdgeKind, Level};
     let Some(f) = electrical_function(q, sensor) else {
         return Vec::new();
     };
     let devices = q.devices();
-    let connections = q.connections();
+    let functions = q.functions();
+    let strip_terminal = |function: Id<Function>| {
+        let device = functions.get(function)?.device?;
+        devices.get(device)?.aspects.terminal.as_ref()
+    };
+    let plug = |function: Id<Function>| {
+        strip_terminal(function).is_none()
+            && (functions.get(function))
+                .and_then(|x| q.fndefs().get(x.def))
+                .is_some_and(|d| d.item.contact_kind == ew_schema::ContactKind::Terminal)
+    };
+    let graph = q.get::<crate::StitchGraphQ>(());
+    let mut next: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+    for e in graph.edges.iter().filter(|e| match &e.kind {
+        EdgeKind::Short { function, .. } => plug(*function),
+        _ => e.level == Level::Net,
+    }) {
+        next.entry(e.a).or_default().push(e.b);
+        next.entry(e.b).or_default().push(e.a);
+    }
+    let mut seen: std::collections::BTreeSet<usize> = (q.get::<FunctionCps>(f).iter())
+        .filter_map(|cp| graph.node_of(crate::CpRef::new(f, cp.idx).key()))
+        .collect();
+    let mut queue: Vec<usize> = seen.iter().copied().collect();
     let mut by_strip: BTreeMap<String, Vec<(u32, String)>> = BTreeMap::new();
-    for cp in q.get::<FunctionCps>(f).iter() {
-        let at = crate::CpRef::new(f, cp.idx).key();
-        for id in q.idx().connections_at(at) {
-            let Some((a, b)) = connections.get(id).and_then(|c| crate::nets::ends(c)) else {
-                continue;
-            };
-            let far = if a == at { b } else { a };
-            let Some(device) = crate::CpRef::of(far)
-                .and_then(|c| q.functions().get(c.function))
-                .and_then(|fun| fun.device)
-            else {
-                continue;
-            };
-            let Some(t) = devices.get(device).and_then(|d| d.aspects.terminal.as_ref()) else {
-                continue;
-            };
+    while let Some(n) = queue.pop() {
+        for t in (graph.nodes[n].members.iter())
+            .filter_map(|m| crate::CpRef::of(*m))
+            .filter_map(|cp| strip_terminal(cp.function))
+        {
             let entry = (t.seq, t.designation.to_string());
             let list = by_strip.entry(short_tag(q, t.strip)).or_default();
             if !list.contains(&entry) {
                 list.push(entry);
+            }
+        }
+        for m in next.get(&n).into_iter().flatten() {
+            if seen.insert(*m) {
+                queue.push(*m);
             }
         }
     }

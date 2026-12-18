@@ -942,6 +942,52 @@ fn an_input_cell_holds_its_address_and_connected_through_names_the_way() {
     assert_eq!(offered, ["retracted_through true", "extended_through true"]);
 }
 
+/// Connected through follows a sensor's wires through a junction: a wire from a corner of -201B1's BU wire to the clamp
+/// that -201B2's BU wire lands on splits the BU wire there, and -201M1's retracted cell names both clamps the junction
+/// reaches, not the junction's absence of a terminal.
+#[test]
+fn connected_through_follows_a_wire_through_its_junction() {
+    let mut s = common::sample();
+    let q = s.query();
+    // The connection at the BU pin of a sensor's electrical symbol.
+    let bu_wire = |tag: &str| {
+        let f = ew_derive::electrical_function(&q, device(&s, tag)).expect("an electrical symbol");
+        let idx = (q.get::<ew_derive::FunctionCps>(f).iter())
+            .find(|c| c.designation == "BU")
+            .map(|c| c.idx)
+            .expect("the BU pin");
+        let at = ew_schema::Endpoint::Cp(f, idx);
+        (q.connections().iter())
+            .find(|(_, c)| c.a == at || c.b == at)
+            .map(|(_, c)| (ew_schema::Connection::clone(c), at))
+            .expect("the BU wire")
+    };
+    let (b1, _) = bu_wire("-201B1");
+    let (b2, b2_pin) = bu_wire("-201B2");
+    let Some(ew_schema::Endpoint::Cp(clamp, idx)) = [&b2.a, &b2.b].into_iter().find(|e| **e != b2_pin).cloned()
+    else {
+        panic!("-201B2's BU wire ends on a clamp");
+    };
+    let corner = *b1.route.get(1).filter(|_| b1.route.len() > 2).expect("a corner of -201B1's BU wire");
+    let page = b1.page.expect("drawn on a page").to_string();
+    drop(q);
+    run(
+        &mut s,
+        "connection.draw",
+        json!({"page": page,
+            "a": {"on_connection": {"connection": b1.id.to_string(), "at": [corner.x.0, corner.y.0]}},
+            "b": {"cp": {"function": clamp.to_string(), "idx": idx}}}),
+    );
+    let q = s.query();
+    let m1 = device(&s, "-201M1");
+    let through = (q.get::<ew_derive::ActuatorRows>(()).iter())
+        .find(|r| r.device == m1)
+        .and_then(|r| r.sensors.iter().find(|c| c.at == Some(SensorPosition::Retracted)))
+        .and_then(|c| c.through.text_for(&"en-GB".parse().expect("a language")).map(|w| w.to_string()))
+        .expect("-201M1's retracted cell");
+    assert_eq!(through, "through -X1041:3,4,5,8");
+}
+
 /// The cell of `column` in the Actuator table's row of `actuator`.
 fn table_cell(s: &Session, actuator: Id<Device>, column: &str) -> String {
     let t = s.navigator_table(ew_api::output::NavKind::Actuators);
