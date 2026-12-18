@@ -237,6 +237,18 @@ const KIND_WORDS: &[(&str, &str, &str, bool)] = &[
         true,
     ),
     (
+        "DoubleActing",
+        "Magnetic",
+        key!("kind-words-magnetic-double-acting-cylinder"),
+        true,
+    ),
+    (
+        "DoubleActing",
+        "Cushioned",
+        key!("kind-words-cushioned-double-acting-cylinder"),
+        true,
+    ),
+    (
         "SingleActing",
         "Cylinder",
         key!("kind-words-single-acting-cylinder"),
@@ -338,4 +350,58 @@ fn template_cp_designations(q: &Q, f: &Function, def: &FnDef) -> Option<Vec<Stri
         .map(|c| c.designation.as_str().to_owned())
         .collect();
     (!out.is_empty()).then_some(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Every starter FnDef's kind reads in words in English and in Dutch: each category entry the generic rule prints
+    /// has words of its own (a `kind-segment-<entry>` text, the last entry's word, or a [`KIND_WORDS`] row for the
+    /// pair), so no entry is printed as it is stored, whatever its form; and no word of the kind is one of its
+    /// category's compound entries (`DoubleActing`, `ProximitySensor`, `Valve52`), run together in lower case.
+    #[test]
+    fn every_starter_kind_reads_in_words_in_english_and_dutch() {
+        let mut raw = Vec::new();
+        for item in ew_library::starter::items() {
+            let Ok(ew_schema::LibDocument::Fndef(c)) = ew_schema::LibDocument::from_json(item.json) else {
+                continue;
+            };
+            let (a, b, d) = &c.item.category;
+            let entries: Vec<&str> = [a, b, d].iter().map(|e| e.as_str()).filter(|e| !e.is_empty()).collect();
+            let [.., before, last] = entries.as_slice() else {
+                continue;
+            };
+            if kind_words(before, last).is_none() {
+                let last_worded =
+                    segment_text(last).is_some() || LAST_ENTRY_WORDS.iter().any(|(e, _)| last.eq_ignore_ascii_case(e));
+                for entry in [(!last_worded).then_some(*last), segment_text(before).is_none().then_some(*before)]
+                    .into_iter()
+                    .flatten()
+                {
+                    raw.push(format!("{}: the entry {entry} has no words", item.key));
+                }
+            }
+            let compound: Vec<&str> = (entries.iter().copied())
+                .filter(|e| e.chars().any(|ch| ch.is_ascii_lowercase()))
+                .filter(|e| {
+                    e.chars().filter(char::is_ascii_uppercase).count() > 1
+                        || e.chars().any(|ch| ch.is_ascii_digit())
+                })
+                .collect();
+            let Some(kind) = kind_text(&c.item, &[]) else {
+                continue;
+            };
+            for tag in ["en-GB", "nl-NL"] {
+                let words = crate::catalogue().text_or_english(&kind, tag);
+                if words
+                    .split([' ', '-'])
+                    .any(|w| compound.iter().any(|e| e.eq_ignore_ascii_case(w)))
+                {
+                    raw.push(format!("{} {tag}: {words}", item.key));
+                }
+            }
+        }
+        assert!(raw.is_empty(), "{raw:#?}");
+    }
 }
