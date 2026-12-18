@@ -837,7 +837,8 @@ impl Query for ActuatorRows {
                         tag: short_tag(q, m.sensor),
                         input_text: match &input {
                             Some(i) => {
-                                let address = channel_address_text(q, i.channel).unwrap_or_else(|| "?".to_owned());
+                                let address =
+                                    channel_address_text(q, i.channel).unwrap_or_else(|| "?".to_owned());
                                 crate::langs(&address, &address)
                             }
                             None => crate::text::in_languages(&text!("sensor-input-none")),

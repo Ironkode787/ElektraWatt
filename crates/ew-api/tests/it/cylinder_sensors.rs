@@ -909,8 +909,20 @@ fn an_input_cell_holds_its_address_and_connected_through_names_the_way() {
     assert_eq!(
         cells,
         [
-            ["-201M1", "I1.4", "I1.4", "through -X1041:3,4,5", "via -X1041:3,4,5"],
-            ["-201M2", "I0.0", "I0.0", "plugged into -201K1", "ingestoken in -201K1"],
+            [
+                "-201M1",
+                "I1.4",
+                "I1.4",
+                "through -X1041:3,4,5",
+                "via -X1041:3,4,5"
+            ],
+            [
+                "-201M2",
+                "I0.0",
+                "I0.0",
+                "plugged into -201K1",
+                "ingestoken in -201K1"
+            ],
         ]
         .map(|r| r.map(str::to_owned))
     );

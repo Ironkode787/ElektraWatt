@@ -291,7 +291,9 @@ fn renumber_previews(mode: Mode) {
         "{pages:?}"
     );
     assert!(
-        pages.iter().all(|(f, a)| ["106", "106.1"].contains(&f.as_str()) == a.is_some()),
+        pages
+            .iter()
+            .all(|(f, a)| ["106", "106.1"].contains(&f.as_str()) == a.is_some()),
         "{pages:?}"
     );
     assert!(

@@ -455,14 +455,22 @@ impl ReportKindDef for ActuatorList {
             ColumnDef::new("retracted", CellType::Ident, text!("column-retracted")).weighted(8),
             ColumnDef::new("retracted_input", CellType::Text, text!("column-retracted-input")).weighted(12),
             // How each input is reached ("plugged into -201K1", "through -X1041:3,4,5"): ticked by List columns….
-            ColumnDef::new("retracted_through", CellType::Text, text!("column-retracted-through"))
-                .weighted(12)
-                .offered(),
+            ColumnDef::new(
+                "retracted_through",
+                CellType::Text,
+                text!("column-retracted-through"),
+            )
+            .weighted(12)
+            .offered(),
             ColumnDef::new("extended", CellType::Ident, text!("column-extended")).weighted(8),
             ColumnDef::new("extended_input", CellType::Text, text!("column-extended-input")).weighted(12),
-            ColumnDef::new("extended_through", CellType::Text, text!("column-extended-through"))
-                .weighted(12)
-                .offered(),
+            ColumnDef::new(
+                "extended_through",
+                CellType::Text,
+                text!("column-extended-through"),
+            )
+            .weighted(12)
+            .offered(),
             ColumnDef::new("intermediate", CellType::Text, text!("column-intermediate")).weighted(12),
             ColumnDef::new("tubes", CellType::Ident, text!("column-tubes")).weighted(14),
             // The duty, force and air (doc 11 §5.7): List columns… ticks them into a block's print.
@@ -515,8 +523,18 @@ impl ReportKindDef for ActuatorList {
             put(c, &mut cells, "valve", Cell::ident(&r.valve_text));
             put(c, &mut cells, "outputs", Cell::ident(&r.outputs));
             for (at, tag, input, through) in [
-                (SensorPosition::Retracted, "retracted", "retracted_input", "retracted_through"),
-                (SensorPosition::Extended, "extended", "extended_input", "extended_through"),
+                (
+                    SensorPosition::Retracted,
+                    "retracted",
+                    "retracted_input",
+                    "retracted_through",
+                ),
+                (
+                    SensorPosition::Extended,
+                    "extended",
+                    "extended_input",
+                    "extended_through",
+                ),
             ] {
                 if let Some(s) = r.at(&at) {
                     put(c, &mut cells, tag, Cell::ident(&s.tag));
