@@ -1251,6 +1251,41 @@ mod tests {
         );
     }
 
+    /// Every starter FnDef's kind reads in words in English and in Dutch: no word of it is one of its category's
+    /// compound entries (`DoubleActing`, `ProximitySensor`, `Valve52`), as written or run together in lower case.
+    #[test]
+    fn every_starter_kind_reads_in_words_in_english_and_dutch() {
+        let mut raw = Vec::new();
+        for item in ew_library::starter::items() {
+            let Ok(ew_schema::LibDocument::Fndef(c)) = ew_schema::LibDocument::from_json(item.json) else {
+                continue;
+            };
+            let (a, b, d) = &c.item.category;
+            let compound: Vec<&str> = [a, b, d]
+                .iter()
+                .map(|e| e.as_str())
+                .filter(|e| e.chars().any(|ch| ch.is_ascii_lowercase()))
+                .filter(|e| {
+                    e.chars().filter(char::is_ascii_uppercase).count() > 1
+                        || e.chars().any(|ch| ch.is_ascii_digit())
+                })
+                .collect();
+            let Some(kind) = kind_text(&c.item, &[]) else {
+                continue;
+            };
+            for tag in ["en-GB", "nl-NL"] {
+                let words = crate::catalogue().text_or_english(&kind, tag);
+                if words
+                    .split([' ', '-'])
+                    .any(|w| compound.iter().any(|e| e.eq_ignore_ascii_case(w)))
+                {
+                    raw.push(format!("{} {tag}: {words}", item.key));
+                }
+            }
+        }
+        assert!(raw.is_empty(), "{raw:#?}");
+    }
+
     #[test]
     fn kinds_and_roles_have_their_words() {
         for k in NavKind::ALL {

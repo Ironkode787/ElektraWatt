@@ -237,6 +237,18 @@ const KIND_WORDS: &[(&str, &str, &str, bool)] = &[
         true,
     ),
     (
+        "SingleActing",
+        "Cylinder",
+        key!("kind-words-single-acting-cylinder"),
+        true,
+    ),
+    (
+        "CylinderSensor",
+        "Mark",
+        key!("kind-words-cylinder-sensor-mark"),
+        true,
+    ),
+    (
         "ProcessValve",
         "TwoWay",
         key!("kind-words-two-way-process-valve"),
