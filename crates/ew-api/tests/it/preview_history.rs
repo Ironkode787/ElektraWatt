@@ -110,9 +110,10 @@ fn preview_entities_label_added_changed_and_removed_records_in_order() {
     }
 }
 
-/// A renumber of the sample's section 1 in steps of two (102 to 103, 103 to 105, 104 to 107, 105 to 109): its preview
-/// lists the four page records, changed in their folio only; every tag that changes is a tag of a device on a moved
-/// page, which follows its page (the sample's page-based numbering), and cross-references change.
+/// A renumber of the sample's section 1 in steps of two (102 to 103, 103 to 105, 104 to 107, 105 to 109, and the
+/// sub-page 105.1 with its page): its preview lists the five page records, changed in their folio only; every tag that
+/// changes is a tag of a device on a moved page, which follows its page (the sample's page-based numbering), and
+/// cross-references change.
 #[test]
 fn a_page_renumber_previews_its_pages_and_the_tags_that_follow() {
     let mut s = crate::common::sample();
@@ -130,7 +131,7 @@ fn a_page_renumber_previews_its_pages_and_the_tags_that_follow() {
         ))
         .unwrap();
     let entities = s.preview_entities(&p);
-    assert_eq!(entities.len(), 4, "{entities:?}");
+    assert_eq!(entities.len(), 5, "{entities:?}");
     assert!(
         entities
             .iter()

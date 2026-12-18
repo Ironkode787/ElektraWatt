@@ -80,7 +80,7 @@ fn an_edit_while_the_set_builds_is_applied_and_the_set_keeps_its_revision() {
     poll_until(&mut s, &wakes, |s| s.print_progress().is_none());
     assert_eq!(
         labels(&s),
-        ["100", "101", "102", "103", "104", "105"],
+        ["100", "101", "102", "103", "104", "105", "105.1"],
         "the revision it started from"
     );
     s.shutdown();

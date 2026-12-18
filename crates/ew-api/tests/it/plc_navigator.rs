@@ -89,8 +89,7 @@ fn with_channels(edits: &[(&NavNode, Value)]) -> Session {
 
 /// PG1: the configuration project above the stations -104A1 and -201K1, its role word as a station's badge, the module
 /// levels, and the `unplaced` badge on exactly the channels without a binding (the valve terminal's four deactivated
-/// outputs, which no valve takes), beside `spare` on the spare channels. The channels of the valve terminal's input
-/// module have no pin a page could draw: the sensors plugged into it are left out of the `unplaced` rules.
+/// outputs, which no valve takes), beside `spare` on the spare channels.
 #[test]
 fn the_tree_levels_and_badges() {
     let s = common::sample();
@@ -111,10 +110,8 @@ fn the_tree_levels_and_badges() {
     for n in &all {
         let state = cell(&t, n, "state");
         let unplaced = n.badges.iter().any(|b| b == "unplaced");
-        if cell(&t, n, "module") != "-201K1-K1" {
-            assert_eq!(unplaced, cell(&t, n, "placed_on").is_empty(), "{:?}", n.cells);
-            assert_eq!(unplaced, state == "deactivated", "{:?}", n.cells);
-        }
+        assert_eq!(unplaced, cell(&t, n, "placed_on").is_empty(), "{:?}", n.cells);
+        assert_eq!(unplaced, state == "deactivated", "{:?}", n.cells);
         assert_eq!(n.badges.iter().any(|b| b == "spare"), state == "spare");
         assert_eq!(n.records.len(), 2, "the channel and its module");
         assert_eq!(n.kinds, ["channel", "device"]);
@@ -139,11 +136,7 @@ fn each_facet_on_the_sample() {
     }
     let unplaced = with(&t, "unplaced", "");
     assert!(!unplaced.is_empty());
-    // The plugged sensors' channels aside, as in `the_tree_levels_and_badges`.
-    for n in channels(&t)
-        .into_iter()
-        .filter(|n| cell(&t, n, "module") != "-201K1-K1")
-    {
+    for n in channels(&t) {
         assert_eq!(
             unplaced.iter().any(|u| u.key == n.key),
             cell(&t, n, "placed_on").is_empty(),

@@ -1081,7 +1081,7 @@ fn a_library_enclosure_part_is_offered_with_its_plate_and_creates_the_enclosure(
         let docs = vec![
             sample_doc_in(lib, part_named("EW-GEN-ENC-1")),
             sample_doc_in(lib, part_named("EW-GEN-PLT-1")),
-            sample_doc_in(lib, |d| matches!(d, ew_schema::LibDocument::Manufacturer(_))),
+            sample_doc_in(lib, |d| matches!(d, ew_schema::LibDocument::Manufacturer(m) if m.item.key.as_str() == "Generic")),
         ];
         reg.write(lib, &docs).unwrap();
     }

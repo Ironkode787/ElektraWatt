@@ -561,7 +561,7 @@ fn tutorial_4_reports_and_pdf_runs_as_its_page_says() {
     assert!(
         toast.len() == 1
             && toast[0]
-                .starts_with("toast \"Exported reports.pdf: 10 drawing pages, 3 section divider pages and ")
+                .starts_with("toast \"Exported reports.pdf: 11 drawing pages, 3 section divider pages and ")
             && toast[0].contains(" report pages, "),
         "{toast:?}"
     );

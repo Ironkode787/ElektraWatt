@@ -569,11 +569,11 @@ fn a_section_selection_is_the_sections_pages_with_its_divider() {
     let sections = |spec: &str| PageSelection::parse_sections(spec).expect("a section list");
     assert_eq!(
         labels(sections("1")).unwrap(),
-        ["100", "101", "102", "103", "104", "105"]
+        ["100", "101", "102", "103", "104", "105", "105.1"]
     );
     assert_eq!(
-        labels(sections("9,1")).unwrap()[..7],
-        ["100", "101", "102", "103", "104", "105", "900"]
+        labels(sections("9,1")).unwrap()[..8],
+        ["100", "101", "102", "103", "104", "105", "105.1", "900"]
     );
     assert_eq!(
         labels(sections("7")).unwrap_err().to_string(),
@@ -932,7 +932,7 @@ fn every_kind_of_failure_of_a_list_a_rework_and_an_ewz_reads_in_each_language() 
     );
 }
 
-/// Section 1 on A5 with the fit prints the six pages on A5 landscape sheets, each stamped
+/// Section 1 on A5 with the fit prints the seven pages on A5 landscape sheets, each stamped
 /// "scaled 70 %" (min(210/297, 148/210)); each page's content is the export page's list item for
 /// item and its overlay is the stamp alone; read back, every page is 210 × 148 mm and prints its stamp once; the set
 /// is the same bytes twice and after a record shuffle.
@@ -948,8 +948,8 @@ fn the_print_set_of_section_1_on_a5_is_stamped_and_stable() {
         })
         .expect("section 1 exports");
     let labels: Vec<String> = set.pages.iter().map(|p| p.label.clone()).collect();
-    assert_eq!(labels, ["100", "101", "102", "103", "104", "105"]);
-    assert_eq!(set.stamps, vec![Some("scaled 70 %".to_owned()); 6]);
+    assert_eq!(labels, ["100", "101", "102", "103", "104", "105", "105.1"]);
+    assert_eq!(set.stamps, vec![Some("scaled 70 %".to_owned()); 7]);
     assert!(set.notices.is_empty());
     for (page, exported) in set.pages.iter().zip(&export.pages) {
         assert!(
@@ -974,7 +974,7 @@ fn the_print_set_of_section_1_on_a5_is_stamped_and_stable() {
     let read = pdf_read::PdfFile::parse(&set.pdf)
         .and_then(|f| f.pages())
         .expect("the print set reads back");
-    assert_eq!(read.len(), 6);
+    assert_eq!(read.len(), 7);
     for ((page, stamp), r) in set.pages.iter().zip(&set.stamps).zip(&read) {
         let stamp = stamp.as_deref().unwrap_or_default();
         assert_eq!(
@@ -1007,8 +1007,8 @@ fn a4_with_the_fit_has_no_stamp_and_a_set_on_its_sheets_is_the_export() {
             ..PrintOptions::default()
         })
         .unwrap();
-    assert_eq!(a4.stamps, vec![None; 6]);
-    assert_eq!((0..6).map(|i| a4.percent(i)).collect::<Vec<_>>(), [100; 6]);
+    assert_eq!(a4.stamps, vec![None; 7]);
+    assert_eq!((0..7).map(|i| a4.percent(i)).collect::<Vec<_>>(), [100; 7]);
     let range = s
         .print_set(&PrintOptions {
             pages: PageSelection::parse("101-105").unwrap(),

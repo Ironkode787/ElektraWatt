@@ -150,7 +150,7 @@ fn the_print_job_builds_the_print_set_of_its_revision() {
     let labels: Vec<&str> = set.pages.iter().map(|p| p.label.as_str()).collect();
     assert_eq!(
         labels,
-        ["100", "101", "102", "103", "104", "105"],
+        ["100", "101", "102", "103", "104", "105", "105.1"],
         "the snapshot's section 1"
     );
     assert!(set == sync, "the job's set is the synchronous set");
@@ -170,7 +170,7 @@ fn a_cancelled_print_job_is_cancelled() {
         job.progress(),
         Progress {
             done: 0,
-            total: 6,
+            total: 7,
 
             phase: "building"
         }

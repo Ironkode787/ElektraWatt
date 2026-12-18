@@ -23,9 +23,9 @@ use ew_mltext::MlText;
 use ew_schema::Record;
 use ew_schema::{ReportBlock, ReportKind, ReportSource};
 
-/// The sample's pages without the report engine: the title page, the nine drawn pages and the three section
+/// The sample's pages without the report engine: the title page, the ten drawn pages and the three section
 /// dividers.
-const PAGES_WITHOUT_REPORTS: usize = 13;
+const PAGES_WITHOUT_REPORTS: usize = 14;
 
 /// The ID of the sample's table of contents block (folio 2).
 fn toc_block() -> Id<ReportBlock> {
@@ -290,8 +290,8 @@ fn assert_toc_lists_every_page_once(order: &PageOrderV) {
 fn large_projects_settle_the_toc_with_every_page_listed_once() {
     let s = common::sample();
     let fixed = PAGES_WITHOUT_REPORTS as u32;
-    // D = 12 + extra other pages, 23 rows per TOC page, one TOC block: n = ceil(D / 22). 12 fixed pages + 8 = 20 others
-    // settle at 1 TOC page; 547 others need 25 (24 pages hold 552 rows, short of 547 + 24); 10,012 need 456.
+    // D = 13 + extra other pages, 23 rows per TOC page, one TOC block: n = ceil(D / 22). 13 fixed pages + 8 = 21 others
+    // settle at 1 TOC page; 548 others need 25 (24 pages hold 552 rows, short of 548 + 24); 10,013 need 456.
     for (extra, toc_pages) in [(8, 1), (535, 25), (600, 28), (2_000, 92), (10_000, 456)] {
         let q = Q::new(&s.world().model).with_report_pages(scripted(extra));
         let order = q.get::<PageOrder>(());

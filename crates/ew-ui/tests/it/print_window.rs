@@ -61,8 +61,8 @@ fn the_print_dialog_shows_every_text_inside_it_at_both_sizes() {
             "Paper",
             "Scale to fit",
             "Monochrome",
-            // Section 1: its divider and the five pages the sample draws in it.
-            "1 of 6",
+            // Section 1: its divider and the six pages the sample draws in it.
+            "1 of 7",
             "Previous",
             "Next",
             "Print…",
@@ -77,7 +77,7 @@ fn the_print_dialog_shows_every_text_inside_it_at_both_sizes() {
         }
         h.get_by_label("Next").click();
         settle(&mut h);
-        assert!(h.query_by_label("2 of 6").is_some(), "Next moves the preview");
+        assert!(h.query_by_label("2 of 7").is_some(), "Next moves the preview");
         h.state_mut().shell_mut().shutdown();
     }
 }

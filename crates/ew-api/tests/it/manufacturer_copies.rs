@@ -58,16 +58,17 @@ fn pages(s: &Session) -> Vec<ew_scene::page::PageView> {
 #[test]
 fn the_sample_holds_its_manufacturer_copy_and_no_reference_keeps_a_key() {
     let (_, _, lib) = common::sample_records();
-    let names: Vec<&str> = lib
+    let mut names: Vec<&str> = lib
         .iter()
         .filter_map(|d| match d {
             LibDocument::Manufacturer(m) => Some(m.item.key.as_str()),
             _ => None,
         })
         .collect();
+    names.sort_unstable();
     assert_eq!(
         names,
-        ["Generic", "Example"],
+        ["Example", "Generic"],
         "the starter's maker and the maker of the valve terminal made in Parts"
     );
     let parts: Vec<_> = lib

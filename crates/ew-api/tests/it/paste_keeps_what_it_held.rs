@@ -66,12 +66,12 @@ fn drawn(q: &Q, p: Id<Page>) -> BTreeMap<(i64, i64, Uuid), Id<Device>> {
         .collect()
 }
 
-/// A channel as a paste keeps it: every member but its ID, its module, its binding (compared apart) and its own symbol
-/// and manual address, which a paste clears as it clears a frozen tag.
+/// A channel as a paste keeps it: every member but its ID, its module, its binding and its target (compared apart) and
+/// its own symbol and manual address, which a paste clears as it clears a frozen tag.
 fn kept_of(c: &Channel) -> Value {
     let mut v = serde_json::to_value(c).expect("a channel");
     let o = v.as_object_mut().expect("an object");
-    for member in ["id", "module", "binding", "symbol", "address"] {
+    for member in ["id", "module", "binding", "target", "symbol", "address"] {
         o.remove(member);
     }
     v
@@ -195,6 +195,17 @@ fn a_paste_keeps_what_every_module_station_channel_and_link_held() {
                     pasted.binding.is_some(),
                     bound_in_copy,
                     "{tag} channel {n}'s binding"
+                );
+                // A target the copy holds (a device drawn on the page) is the copy's; a sensor plugged in from
+                // another page stays plugged into the original's input alone.
+                let target_in_copy = ch
+                    .target
+                    .and_then(|f| q.functions().get(f).and_then(|f| f.device))
+                    .is_some_and(|t| copy_of.contains_key(&t));
+                assert_eq!(
+                    pasted.target.is_some(),
+                    target_in_copy,
+                    "{tag} channel {n}'s target"
                 );
             }
             compared += usize::from(!mine.is_empty() || dev.aspects.plc_module.is_some());

@@ -825,7 +825,7 @@ fn print_of_section_1_on_a5_names_its_folios() {
             "$schema": "ew.print-result/1",
             "adapter": "file",
             "printer": "",
-            "pages": ["100", "101", "102", "103", "104", "105"],
+            "pages": ["100", "101", "102", "103", "104", "105", "105.1"],
             "paper": "A5",
             "scale": 70,
             "notices": [],
@@ -963,7 +963,7 @@ fn export_pdf_takes_sections() {
         &"pdf",
         &p,
         &"--pages",
-        &"100,101-105",
+        &"100,101-105,105.1",
         &"--out",
         &b,
     ]));

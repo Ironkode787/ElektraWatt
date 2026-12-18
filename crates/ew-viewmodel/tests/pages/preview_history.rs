@@ -121,7 +121,8 @@ fn b1_settings(shell: &mut ShellModel) {
 const B1_TAGS: [&str; 2] = ["  tag \"-E56\" \"-102E1\"", "  tag \"-F55\" \"-102F1\""];
 
 /// The sample with the lamp -102E1 and the breaker -102F1 frozen to the free-form tags E56 and F55 (the reference
-/// project's kind of tag), and folio 105, the last of section 1, renumbered to 106: what the renumbers below give back.
+/// project's kind of tag), and folio 105, the last of section 1, renumbered to 106 with its sub-page 105.1: what the
+/// renumbers below give back.
 fn renumbered_from_the_sample(shell: &mut ShellModel) {
     for (tag, frozen) in [("-102E1", "E56"), ("-102F1", "F55")] {
         done(
@@ -131,18 +132,18 @@ fn renumbered_from_the_sample(shell: &mut ShellModel) {
                 "path": "tag.frozen", "value": {"text": frozen}}}),
         );
     }
-    let page = common::page_id(shell, "105");
+    let pages = [common::page_id(shell, "105"), common::page_id(shell, "105.1")];
     done(
         shell,
         "command.run",
-        json!({"cmd": "page.renumber", "params": {"scope": {"pages": [page]}, "start": 106}}),
+        json!({"cmd": "page.renumber", "params": {"scope": {"pages": pages}, "start": 106}}),
     );
 }
 
 /// The reference project's renumber scenario on the sample, through the window's steps in `mode`: B1's renumber
-/// previews its tag changes in the Preview tab, B2's renumber of section 1 from 101 gives folio 106 back its 105 with
-/// its tags and cross-reference texts and the page list; each Accept commits one transaction and a save after its undo
-/// equals the save before it, `generation` aside.
+/// previews its tag changes in the Preview tab, B2's renumber of section 1 from 101 gives folio 106 back its 105 (and
+/// 106.1 its 105.1) with its tags and cross-reference texts and the page list; each Accept commits one transaction and
+/// a save after its undo equals the save before it, `generation` aside.
 fn renumber_previews(mode: Mode) {
     let tmp = Tmp::new("pv2");
     let mut shell = tmp.sample_in(mode, true, "101");
@@ -255,7 +256,7 @@ fn renumber_previews(mode: Mode) {
     let rev = shell.revision().unwrap();
     assert_eq!(section[0], format!("preview \"page.renumber\" ready rev {rev}"));
     assert!(
-        section[1].starts_with("  summary records 1 tags "),
+        section[1].starts_with("  summary records 2 tags "),
         "{section:#?}"
     );
     // The dialog's card leads with the tags it changes.
@@ -283,13 +284,14 @@ fn renumber_previews(mode: Mode) {
         section.iter().filter(|l| l.starts_with("  page ")).count(),
         pages.len()
     );
-    // The page whose folio changes is named by both folios; the others by their folio.
+    // The pages whose folio changes are named by both folios; the others by their folio.
     assert!(
-        pages.contains(&("106".to_owned(), Some("105".to_owned()))),
+        pages.contains(&("106".to_owned(), Some("105".to_owned())))
+            && pages.contains(&("106.1".to_owned(), Some("105.1".to_owned()))),
         "{pages:?}"
     );
     assert!(
-        pages.iter().all(|(f, a)| (f == "106") == a.is_some()),
+        pages.iter().all(|(f, a)| ["106", "106.1"].contains(&f.as_str()) == a.is_some()),
         "{pages:?}"
     );
     assert!(

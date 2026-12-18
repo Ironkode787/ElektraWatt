@@ -492,7 +492,7 @@ fn part_data_lists_an_assemblys_configurations_and_the_parts_list_its_configured
                 "Order Code 1",
                 "Example",
                 "EX-VTM-8",
-                "Valve terminal with PROFIBUS DP bus node, 4 valve positions, 8 outputs"
+                "Valve terminal with PROFIBUS DP bus node, 4 to 8 valve positions, 2 outputs each"
             ],
             ["Valve block", "", "VT-BLOCK-2", ""],
         ]

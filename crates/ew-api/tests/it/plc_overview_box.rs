@@ -138,10 +138,10 @@ fn the_box_of_201k1_on_201_lists_its_channels_with_the_cells_of_its_valves() {
         box_texts.extend(r.iter().filter(|t| !t.is_empty()));
     }
     assert_eq!(texts, box_texts, "the box is the page's only table");
-    // the bound outputs link their page cell to the valve's CP (doc 10 §5); a plugged sensor has no CP to link
+    // every row with a page links its page cell: a bound output to the valve's CP (doc 10 §5), an input to its module
     let set = q.get::<BlockRows>(id);
     let linked = set.rows.iter().filter(|r| !r.links.is_empty()).count();
-    let bound = EXPECTED_ROWS[..8].iter().filter(|r| !r[5].is_empty()).count();
+    let bound = EXPECTED_ROWS.iter().filter(|r| !r[5].is_empty()).count();
     assert_eq!(linked, bound);
 }
 
@@ -157,14 +157,14 @@ const EXPECTED_ROWS: [[&str; 6]; 16] = [
     ["5", "Q0.5", "", "", "deactivated", ""],
     ["6", "Q0.6", "", "Spare", "used", "201-E9"],
     ["7", "Q0.7", "", "", "deactivated", ""],
-    ["0", "I0.0", "", "-201M2 retracted", "used", "201-B6"],
-    ["1", "I0.1", "", "-201M2 extended", "used", "201-B6"],
-    ["2", "I0.2", "", "", "spare", ""],
-    ["3", "I0.3", "", "", "spare", ""],
-    ["4", "I0.4", "", "", "spare", ""],
-    ["5", "I0.5", "", "", "spare", ""],
-    ["6", "I0.6", "", "", "spare", ""],
-    ["7", "I0.7", "", "", "spare", ""],
+    ["0", "I0.0", "", "-201M2 retracted", "used", "105.1-H0"],
+    ["1", "I0.1", "", "-201M2 extended", "used", "105.1-H0"],
+    ["2", "I0.2", "", "", "spare", "105.1-H0"],
+    ["3", "I0.3", "", "", "spare", "105.1-H0"],
+    ["4", "I0.4", "", "", "spare", "105.1-H0"],
+    ["5", "I0.5", "", "", "spare", "105.1-H0"],
+    ["6", "I0.6", "", "", "spare", "105.1-H0"],
+    ["7", "I0.7", "", "", "spare", "105.1-H0"],
 ];
 
 /// A selection naming a module lists that module's rows only; one naming the CPU's station lists the rows of

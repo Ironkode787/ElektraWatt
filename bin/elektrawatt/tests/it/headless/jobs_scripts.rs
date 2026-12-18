@@ -121,7 +121,7 @@ pub(crate) fn jb4_the_export_script_is_byte_identical_twice_writes_the_cli_pdf_a
         assert_eq!(steps[9]["outcome"], "refused");
         assert_eq!(steps[9]["reason"], "reason-file-exists");
         let d = steps[4]["describe"].as_str().unwrap();
-        // The sample's pages: the title page and its 7 drawn pages, the dividers of its sections 1, 2 and 9, and the
+        // The sample's pages: the title page and its 10 drawn pages, the dividers of its sections 1, 2 and 9, and the
         // generated report pages.
         let (sample, _) = Session::open_read_only(Path::new(SAMPLE), "test").unwrap();
         let pages = sample.page_labels().len();
@@ -134,9 +134,9 @@ pub(crate) fn jb4_the_export_script_is_byte_identical_twice_writes_the_cli_pdf_a
         );
         assert!(
             d.contains(&format!(
-                "notifications 1\n  notification 1 \"Exported out.pdf: 10 drawing pages, 3 section divider pages and {} \
+                "notifications 1\n  notification 1 \"Exported out.pdf: 11 drawing pages, 3 section divider pages and {} \
                  report pages, ",
-                pages - 13
+                pages - 14
             )),
             "{d}"
         );
@@ -150,9 +150,9 @@ pub(crate) fn jb4_the_export_script_is_byte_identical_twice_writes_the_cli_pdf_a
         // P-2: the second export of the same file says "again".
         assert!(
             d.contains(&format!(
-                "notification 2 \"Exported out.pdf again: 10 drawing pages, 3 section divider pages and {} report \
+                "notification 2 \"Exported out.pdf again: 11 drawing pages, 3 section divider pages and {} report \
                  pages, ",
-                pages - 13
+                pages - 14
             )),
             "{d}"
         );
