@@ -45,14 +45,15 @@ data,1,Strip,-X1031,,,,,48.2,30–78.2,,see -X1031 below
 data,2,Device,-104A1,,EW-GEN-CPU-2,"PLC CPU with PROFINET and PROFIBUS DP interfaces, without on-board I/O",,100,78.2–178.2,,
 data,3,Device,-104A1-A1,,EW-GEN-DI-1,"PLC digital input card, 8 channels",,25,178.2–203.2,,
 data,4,Device,-104A1-A2,,EW-GEN-DO-1,"PLC digital output card, 8 channels",,25,203.2–228.2,,
-data,5,Device,-201K1,,EX-VTM-8,"Valve terminal with PROFIBUS DP bus node, 4 valve positions, 8 outputs",,40,228.2–268.2,,
-data,6,Device,-201K1-Q1,,EW-GEN-VLV-3,"Solenoid valve 5/2 for a valve terminal, spring return",,10,268.2–278.2,,
-data,7,Device,-201K1-Q2,,EW-GEN-VLV-3,"Solenoid valve 5/2 for a valve terminal, spring return",,10,278.2–288.2,,
-data,8,Device,-201K1-Q3,,EW-GEN-VLV-3,"Solenoid valve 5/2 for a valve terminal, spring return",,10,288.2–298.2,,
-data,9,Device,-201K1-Q4,,EW-GEN-VLV-3,"Solenoid valve 5/2 for a valve terminal, spring return",,10,298.2–308.2,,
-data,10,Device,-201X1,,EW-GEN-AIR-1,Air supply: service unit G1/4 with shut-off valve and filter regulator,,40,308.2–348.2,,
-data,,Gap,,,,,,46.8,348.2–395,,
-data,11,Strip,-X1041,,,,,63.8,395–458.8,,see -X1041 below
+data,5,Device,-201K1,,EX-VTM-8,"Valve terminal with PROFIBUS DP bus node, 4 to 8 valve positions, 2 outputs each",,40,228.2–268.2,,
+data,6,Device,-201K1-K1,,EW-GEN-VTI-1,"Input module for a valve terminal, 8 inputs M8",,20,268.2–288.2,,
+data,7,Device,-201K1-Q1,,EW-GEN-VLV-3,"Solenoid valve 5/2 for a valve terminal, spring return",,10,288.2–298.2,,
+data,8,Device,-201K1-Q2,,EW-GEN-VLV-3,"Solenoid valve 5/2 for a valve terminal, spring return",,10,298.2–308.2,,
+data,9,Device,-201K1-Q3,,EW-GEN-VLV-3,"Solenoid valve 5/2 for a valve terminal, spring return",,10,308.2–318.2,,
+data,10,Device,-201K1-Q4,,EW-GEN-VLV-3,"Solenoid valve 5/2 for a valve terminal, spring return",,10,318.2–328.2,,
+data,11,Device,-201X1,,EW-GEN-AIR-1,Air supply: service unit G1/4 with shut-off valve and filter regulator,,40,328.2–368.2,,
+data,,Gap,,,,,,26.8,368.2–395,,
+data,12,Strip,-X1041,,,,,63.8,395–458.8,,see -X1041 below
 data,,Gap,,,,,,11.2,458.8–470,,to the rail's end
 heading,-X1031 · on rail 2 from 30 to 78.2 mm · rail cut to 470 mm · 5 terminals · 48.2 mm with its end brackets,,,,,,,,,,
 data,1,End bracket,,,EW-GEN-EB-1,End bracket for TS 35,,10,,-X1031,with EW-GEN-TRM-1

@@ -10,6 +10,7 @@ data,102,Control 24 V DC,,+CAB
 data,103,Motor,,+CAB
 data,104,PLC,,+CAB
 data,105,PROFIBUS DP,,+CAB
+data,105.1,Valve terminal inputs,,+CAB
 data,200,+CAB - Section 2 - Page 200 - 299 - Pneumatics,,+CAB
 data,201,Pneumatics,,+CAB
 data,900,+CAB - Section 9 - Page 900 - 999 - Nomenclature,,+CAB

@@ -23,11 +23,11 @@ data,-201K1,EX-VTM-8,Q0.4,4,4,DO,,Spare,,-201K1-Q3,used,201-E8
 data,-201K1,EX-VTM-8,Q0.5,5,5,DO,,,,,deactivated,
 data,-201K1,EX-VTM-8,Q0.6,6,6,DO,,Spare,,-201K1-Q4,used,201-E9
 data,-201K1,EX-VTM-8,Q0.7,7,7,DO,,,,,deactivated,
-data,-201K1-K1,EW-GEN-VTI-1,I0.0,0,0,DI,,-201M2 retracted,,-201B3,used,201-B6
-data,-201K1-K1,EW-GEN-VTI-1,I0.1,1,1,DI,,-201M2 extended,,-201B4,used,201-B6
-data,-201K1-K1,EW-GEN-VTI-1,I0.2,2,2,DI,,,,,spare,
-data,-201K1-K1,EW-GEN-VTI-1,I0.3,3,3,DI,,,,,spare,
-data,-201K1-K1,EW-GEN-VTI-1,I0.4,4,4,DI,,,,,spare,
-data,-201K1-K1,EW-GEN-VTI-1,I0.5,5,5,DI,,,,,spare,
-data,-201K1-K1,EW-GEN-VTI-1,I0.6,6,6,DI,,,,,spare,
-data,-201K1-K1,EW-GEN-VTI-1,I0.7,7,7,DI,,,,,spare,
+data,-201K1-K1,EW-GEN-VTI-1,I0.0,0,0,DI,,-201M2 retracted,,-201B3,used,105.1-H0
+data,-201K1-K1,EW-GEN-VTI-1,I0.1,1,1,DI,,-201M2 extended,,-201B4,used,105.1-H0
+data,-201K1-K1,EW-GEN-VTI-1,I0.2,2,2,DI,,,,,spare,105.1-H0
+data,-201K1-K1,EW-GEN-VTI-1,I0.3,3,3,DI,,,,,spare,105.1-H0
+data,-201K1-K1,EW-GEN-VTI-1,I0.4,4,4,DI,,,,,spare,105.1-H0
+data,-201K1-K1,EW-GEN-VTI-1,I0.5,5,5,DI,,,,,spare,105.1-H0
+data,-201K1-K1,EW-GEN-VTI-1,I0.6,6,6,DI,,,,,spare,105.1-H0
+data,-201K1-K1,EW-GEN-VTI-1,I0.7,7,7,DI,,,,,spare,105.1-H0

@@ -22,14 +22,14 @@ data,18,1,pc,,Generic,EW-GEN-LMP-3,"Signal lamp, green",1 tag,Devices,,,-104E1,1
 data,19,1,pc,,Generic,EW-GEN-POS-1,Position switch with one normally open contact,1 tag,Devices,,,-104B1,104
 data,20,1,pc,,Generic,EW-GEN-LMP-2,"Signal lamp, red",1 tag,Devices,,,-104E2,104
 data,21,1,pc,,Generic,EW-GEN-CPU-2,"PLC CPU with PROFINET and PROFIBUS DP interfaces, without on-board I/O",1 tag,Devices,,,-104A1,104
-data,22,1,pc,,Example,EX-VTM-8,"Valve terminal with PROFIBUS DP bus node, 4 valve positions, 8 outputs",1 tag,Devices,,,-201K1,201
-data,23,1,pc,,Generic,EW-GEN-AIR-1,Air supply: service unit G1/4 with shut-off valve and filter regulator,1 tag,Devices,,,-201X1,201
-data,24,2,pc,,Generic,EW-GEN-SIL-1,Silencer G1/8,2 tags,Devices,,,"-201X2, -201X3",201
-data,25,4,pc,,Generic,EW-GEN-CYS-1,"Cylinder sensor, magnetic, PNP, three-wire, normally open, M8 plug",4 tags,Devices,,,"-201B1, -201B2, -201B3, -201B4",201
-data,26,2,pc,,Generic,EW-GEN-CYL-3,"Cylinder double-acting, magnetic piston, bore 32 mm, stroke 100 mm",2 tags,Devices,,,"-201M1, -201M2",201
-data,27,4,pc,,Generic,EW-GEN-BHF-6,Bulkhead push-in fitting M12 for tube 6 mm,4 tags,Devices,,,"-201X4, -201X5, -201X6, -201X7",201
-data,28,4,pc,,Generic,EW-GEN-VLV-3,"Solenoid valve 5/2 for a valve terminal, spring return",4 tags,Devices,,,-201K1-Q1 … -201K1-Q4,201
-data,29,1,pc,,Generic,EW-GEN-VTI-1,"Input module for a valve terminal, 8 inputs M8",1 tag,Devices,,,-201K1-K1,
+data,22,1,pc,,Generic,EW-GEN-VTI-1,"Input module for a valve terminal, 8 inputs M8",1 tag,Devices,,,-201K1-K1,105.1
+data,23,1,pc,,Example,EX-VTM-8,"Valve terminal with PROFIBUS DP bus node, 4 to 8 valve positions, 2 outputs each",1 tag,Devices,,,-201K1,201
+data,24,1,pc,,Generic,EW-GEN-AIR-1,Air supply: service unit G1/4 with shut-off valve and filter regulator,1 tag,Devices,,,-201X1,201
+data,25,2,pc,,Generic,EW-GEN-SIL-1,Silencer G1/8,2 tags,Devices,,,"-201X2, -201X3",201
+data,26,4,pc,,Generic,EW-GEN-CYS-1,"Cylinder sensor, magnetic, PNP, three-wire, normally open, M8 plug",4 tags,Devices,,,"-201B1, -201B2, -201B3, -201B4",201
+data,27,2,pc,,Generic,EW-GEN-CYL-3,"Cylinder double-acting, magnetic piston, bore 32 mm, stroke 100 mm",2 tags,Devices,,,"-201M1, -201M2",201
+data,28,4,pc,,Generic,EW-GEN-BHF-6,Bulkhead push-in fitting M12 for tube 6 mm,4 tags,Devices,,,"-201X4, -201X5, -201X6, -201X7",201
+data,29,4,pc,,Generic,EW-GEN-VLV-3,"Solenoid valve 5/2 for a valve terminal, spring return",4 tags,Devices,,,-201K1-Q1 … -201K1-Q4,201
 heading,Tubes,,,,,,,,,,,,
 data,30,13.93,m,,Generic,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue","11 tubes, lengths summed",Tubes,,,"-201K1, -201K1-Q1, -201K1-Q2, -201X1, -201X4, -201X5, -201X6, -201X7",201
 heading,Enclosures,,,,,,,,,,,,
