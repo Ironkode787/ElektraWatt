@@ -10,10 +10,10 @@ use ew_api::commands::{DriveValve, ExtendsParam, SpeedParam};
 use ew_api::{AnyCommand, Session};
 use ew_derive::Q;
 use ew_ids::{Id, Uuid};
-use ew_units::{Nm, Pt2};
 use ew_schema::{
     ConnectionKind, Device, DeviceState, LibDocument, Part, Representation, SensorPosition, SlotKind,
 };
+use ew_units::{Nm, Pt2};
 use serde_json::{Value, json};
 
 use crate::common;
@@ -290,7 +290,12 @@ fn a_refusal_on_an_empty_position_names_its_valve_as_the_terminal_does() {
     let mut s = common::sample();
     let own = own_parts(&mut s);
     let (terminal, q4) = (device(&s, TERMINAL), device(&s, "-201K1-Q4"));
-    let fill = s.query().devices().get(q4).and_then(|d| d.own_part()).map(|u| u.part.copy);
+    let fill = s
+        .query()
+        .devices()
+        .get(q4)
+        .and_then(|d| d.own_part())
+        .map(|u| u.part.copy);
     run(
         &mut s,
         "valve.set_occupancy",
@@ -315,8 +320,14 @@ fn a_refusal_on_an_empty_position_names_its_valve_as_the_terminal_does() {
         )
     );
     // An air supply drawn on a bend of the column's first tube.
-    let ghost = s.drive_ghost(&on_empty(SpeedParam::None, None), None).expect("the ghost");
-    let at = ghost.tubes.first().and_then(|t| t.get(1).copied()).expect("a bend");
+    let ghost = s
+        .drive_ghost(&on_empty(SpeedParam::None, None), None)
+        .expect("the ghost");
+    let at = ghost
+        .tubes
+        .first()
+        .and_then(|t| t.get(1).copied())
+        .expect("a bend");
     let key = "ew.iso.air-supply@qet10";
     if let Some(embed) = s.starter_embed(key) {
         run(&mut s, "library.embed", json!(embed));
@@ -404,16 +415,25 @@ fn the_marks_of_a_columns_sensors_clear_the_texts_on_their_side_alone() {
     let target = Pt2::new(Nm(x0 - 6 * step), Nm(top - step));
     let frame = ew_derive::text_frame(&rep, &symbol);
     let (tx, ty) = (target.x.0 - rep.pos.x.0, target.y.0 - rep.pos.y.0);
-    let left = [(tx, ty), (-ty, tx), (-tx, -ty), (ty, -tx), (-tx, ty), (ty, tx), (tx, -ty), (-ty, -tx)]
-        .into_iter()
-        .map(|(x, y)| Pt2::new(Nm(x), Nm(y)))
-        .min_by_key(|l| {
-            frame
-                .place(*l)
-                .map_or(i64::MAX, |p| (p.x.0 - target.x.0).abs() + (p.y.0 - target.y.0).abs())
+    let left = [
+        (tx, ty),
+        (-ty, tx),
+        (-tx, -ty),
+        (ty, -tx),
+        (-tx, ty),
+        (ty, tx),
+        (tx, -ty),
+        (-ty, -tx),
+    ]
+    .into_iter()
+    .map(|(x, y)| Pt2::new(Nm(x), Nm(y)))
+    .min_by_key(|l| {
+        frame.place(*l).map_or(i64::MAX, |p| {
+            (p.x.0 - target.x.0).abs() + (p.y.0 - target.y.0).abs()
         })
-        .map(|l| [l.x.0, l.y.0])
-        .expect("a point");
+    })
+    .map(|l| [l.x.0, l.y.0])
+    .expect("a point");
     for (i, slot) in symbol.text_slots.iter().enumerate() {
         if matches!(slot.kind, SlotKind::Tag | SlotKind::FunctionText) {
             run(
