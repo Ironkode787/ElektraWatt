@@ -740,8 +740,11 @@ fn a_sensor_plugs_into_the_input_module_of_the_terminal_that_drives_it() {
         "{cells:?}"
     );
     assert_eq!(
-        table_cell(&s, m1, "extended_input"),
-        format!("{} (plugged into -201K1)", first.address)
+        [
+            table_cell(&s, m1, "extended_input"),
+            table_cell(&s, m1, "extended_through")
+        ],
+        [first.address.clone(), "plugged into -201K1".to_owned()]
     );
     // The I/O list names it on the input of the terminal's module in slot 1.
     let form = (s.query().report_blocks().iter())
@@ -877,6 +880,54 @@ fn a_sensor_without_an_input_is_found_and_fixed() {
         ew_derive::sensor_input(&s.query(), sensor).map(|i| i.channel),
         Some(first.channel)
     );
+}
+
+/// Doc 11 §8.2 on the sample's machine: an input cell holds the address alone, and Connected through says how the signal
+/// gets there, in English and in Dutch: -201M1's sensors are wired through the terminals of -X1041, -201M2's plugged
+/// into the input module of -201K1. Both Connected through columns are offered: Columns and List columns… add them.
+#[test]
+fn an_input_cell_holds_its_address_and_connected_through_names_the_way() {
+    let s = common::sample();
+    let q = s.query();
+    let words = |t: &ew_mltext::MlText, lang: &str| {
+        let lang: ew_mltext::LangTag = lang.parse().expect("a language");
+        t.text_for(&lang).map(|w| w.to_string()).unwrap_or_default()
+    };
+    let cells: Vec<[String; 5]> = (q.get::<ew_derive::ActuatorRows>(()).iter())
+        .flat_map(|r| r.sensors.iter().map(move |c| (r, c)))
+        .filter(|(_, c)| c.at == Some(SensorPosition::Retracted))
+        .map(|(r, c)| {
+            [
+                r.tag.clone(),
+                words(&c.input_text, "en-GB"),
+                words(&c.input_text, "nl-NL"),
+                words(&c.through, "en-GB"),
+                words(&c.through, "nl-NL"),
+            ]
+        })
+        .collect();
+    assert_eq!(
+        cells,
+        [
+            ["-201M1", "I1.4", "I1.4", "through -X1041:3,4,5", "via -X1041:3,4,5"],
+            ["-201M2", "I0.0", "I0.0", "plugged into -201K1", "ingestoken in -201K1"],
+        ]
+        .map(|r| r.map(str::to_owned))
+    );
+    drop(q);
+    let m2 = device(&s, "-201M2");
+    assert_eq!(
+        ["retracted_input", "retracted_through"].map(|c| table_cell(&s, m2, c)),
+        ["I0.0", "plugged into -201K1"].map(str::to_owned)
+    );
+    let offered: Vec<String> = (ew_reports::Registry::builtin().get(&ew_schema::ReportKind::ActuatorList))
+        .expect("the kind")
+        .columns()
+        .into_iter()
+        .filter(|c| c.key.ends_with("_through"))
+        .map(|c| format!("{} {}", c.key, c.offered))
+        .collect();
+    assert_eq!(offered, ["retracted_through true", "extended_through true"]);
 }
 
 /// The cell of `column` in the Actuator table's row of `actuator`.

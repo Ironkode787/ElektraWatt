@@ -202,12 +202,14 @@ mark, its electrical symbol and its rows offers the same.
 **The Actuator table** ("Actuator table" / "Actuatorentabel", `NavKind::Actuators`, word `actuators`) is a tab of the
 bottom dock after the Medium table, in the Fluid workspace and on the Fluid tab beside Tube table; its rows are
 `actuator_rows` (§8.2). Columns: Tag (frozen), Function (the function text, typed), Part, Valve, Outputs, Retracted,
-Retracted input, Extended, Extended input, Intermediate (the others, "-201B5 · I4.4"), Sensor part (typed or chosen:
-the row's sensors take it as Replace part… gives it, refused when not mountable), then the duty, force and air columns
-of [§5.7](11-air-force.md#57-air-consumption-and-force), and Page last. It opens with Tag, Function, Part, Valve, the
-sensors and their inputs, and §5.7's Cycles/min, Load N, Force adv. N, Load share and Air/min, each column as wide as its
-content, so that the set shows whole at 1920 × 1080; Outputs, Intermediate, Sensor part (it reads in Properties and in
-Parts) and the others wait in its Columns menu. Function and Sensor part take Fill down (Ctrl+D) and
+Retracted input, Extended, Extended input (each input its address alone, "I0.3"), Retracted connected through and
+Extended connected through ("plugged into -201K1", "through -X1041:3,4,5": §8.2), Intermediate (the others,
+"-201B5 · I4.4"), Sensor part (typed or chosen: the row's sensors take it as Replace part… gives it, refused when not
+mountable), then the duty, force and air columns of [§5.7](11-air-force.md#57-air-consumption-and-force), and Page
+last. It opens with Tag, Function, Part, Valve, the sensors and their inputs, and §5.7's Cycles/min, Load N, Force adv.
+N, Load share and Air/min, each column as wide as its content, so that the set shows whole at 1920 × 1080; Outputs, the
+two Connected through, Intermediate, Sensor part (it reads in Properties and in Parts) and the others wait in its
+Columns menu. Function and Sensor part take Fill down (Ctrl+D) and
 the toast "Set Sensor part on 12 rows · Undo". Its menu on selected rows: **Add sensors…** (the form for all of them,
 its Mounted on "12 actuators, -201M1 to -212M1"), **Plug into inputs of -201K1 (16 free)** for each station with free
 inputs (their sensors not connected in table order, each actuator's retracted, intermediate, extended, into the free

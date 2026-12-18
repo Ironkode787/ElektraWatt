@@ -128,8 +128,8 @@ demand at the stated cycle rates; times, peaks and pressure drops are left out, 
   as a link that opens Parts at the part's first missing size ("— Choose part…" for an actuator without a part); its
   other derived cells read "—", their tooltip says why. The table opens with Tag, Function text, Part, Valve,
   Retracted, Retracted input, Extended, Extended input, Cycles/min, Load N, Force adv. N, Load share and Air/min
-  Nl/min; Outputs, Intermediate, Sensor part (it reads in Properties and in Parts), Speed mm/s, Pressure bar, Force
-  retr. N, Air/cycle Nl, Flow needed Nl/min, Valve flow l/min and Page stand in its Columns menu, off (the speed and the
+  Nl/min; Outputs, the two Connected through (each input itself reads its address alone), Intermediate, Sensor part (it
+  reads in Properties and in Parts), Speed mm/s, Pressure bar, Force retr. N, Air/cycle Nl, Flow needed Nl/min, Valve flow l/min and Page stand in its Columns menu, off (the speed and the
   valve flow are read where EW-FL-020 says them, in Messages and the Duty group). Each of its columns opens as wide as
   its content, a number column its heading and its numbers, a text column what its texts need, so that the opening
   set shows whole without a sideways scroll at 1920 × 1080 beside the Fluid panel with the docks at their default

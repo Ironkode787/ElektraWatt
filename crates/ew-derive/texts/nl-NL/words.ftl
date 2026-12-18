@@ -45,10 +45,15 @@ sensor-function-text = { $p0 } { $p1 }
 # The positions a part of a valve terminal drawn over several pages holds, under its tag and part number and in a step's lines.
 words-parts-positions = posities { $p0 }–{ $p1 }
 words-parts-position = positie { $p0 }
-# A sensor's input as the actuator list prints it.
+# A sensor's input as its Properties rows read it (the actuator list prints the address alone, or sensor-input-none).
 sensor-input-wired = { $p0 } ({ $p1 })
 sensor-input-plugged = { $p0 } (ingestoken in { $p1 })
 sensor-input-none = niet aangesloten
+# How a sensor's signal reaches its input, the actuator list's Connected through: plugged into a station, through
+# terminals (strip and terminals, "-X1041:3,4,5"), or wired without one.
+sensor-through-plugged = ingestoken in { $p0 }
+sensor-through-terminals = via { $p0 }
+sensor-through-direct = rechtstreeks bedraad
 
 ## A section divider's title and a section as the PDF's outline names it
 

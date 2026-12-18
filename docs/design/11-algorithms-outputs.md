@@ -608,12 +608,18 @@ its from end in metres, else of its to end (a tube from a tee), a fitting on the
 owner of the lowest tube at it that has one; a tube between two tees has no owner.
 
 The actuator list is `actuator_rows()` of `ew-derive`, the report kind `actuator_list` ("Actuator list" /
-"Actuatorenlijst"), a report block like the tube list's, and the Actuator table's rows. An input prints its address,
-then "(105-C4)" for a wired sensor's drawn symbol or "plugged into -201K1"; a sensor without one prints "not
-connected". A position without a sensor is empty. **Its page prints the columns it printed before the air and force
-came** (tag to tubes, then page/cell): the eleven from cycles per minute to valve flow are columns of the kind that a
-block prints only where List columns… ticks them ([09](09-reports-forms-output.md) §3.8; `ColumnDef::offered`), so a
-project made before them prints the same list page; the CSV, XLSX and `ew export report` carry every column.
+"Actuatorenlijst"), a report block like the tube list's, and the Actuator table's rows. An input cell prints the
+address alone ("I0.3"); a sensor without one prints "not connected". How the signal gets there is a column of its
+own per end, **Retracted connected through** and **Extended connected through** ("In aangesloten via", "Uit
+aangesloten via"): "plugged into -201K1" ("ingestoken in -201K1") for a plugged sensor, the terminals its electrical
+symbol's wires land on, strip by strip in drawn order, for a wired one ("through -X1041:3,4,5", "via -X1041:3,4,5"),
+"wired directly" ("rechtstreeks bedraad") where they land on none; offered (`ColumnDef::offered`), so the window's
+Columns and List columns… add them and the CSV always carries them. The sensor's Properties rows keep the place in
+their words ("I0.3 (105-C4)"). A position without a sensor is empty. **Its page prints the columns it printed before
+the air and force came** (tag to tubes, then page/cell): the eleven from cycles per minute to valve flow are columns of
+the kind that a block prints only where List columns… ticks them ([09](09-reports-forms-output.md) §3.8;
+`ColumnDef::offered`), so a project made before them prints the same list page; the CSV, XLSX and `ew export report`
+carry every column.
 
 The air consumption is `air_rows()` of `ew-derive` ([§5.7](11-air-force.md#57-air-consumption-and-force)), the report
 kind `air_consumption` ("Air consumption" / "Luchtverbruik"), a report block like the medium overview's and the Air
