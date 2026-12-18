@@ -4,7 +4,7 @@
   "library_id": "7202fd8b-1024-4bf1-9e99-670772eaa589",
   "item_id": "ea7f2df2-f5f9-5f0c-934c-00635e1ec2d4",
   "version": "0.1.0",
-  "sha256": "sha256:f9b11b7c747c08984b37457829ae4c9a00c30cc56f474ef160f720a9e12265b6",
+  "sha256": "sha256:ce3006a13424499a1878de110d4a94c5fd6cfd2f0185c81923a0c11b510867b8",
   "meta": {
     "key": "ew.iso.cylinder-double-acting-cushioned",
     "licence": "CC-BY-SA-4.0",
@@ -194,9 +194,9 @@
       },
       "pos": [
         -1000000,
-        3000000
+        5000000
       ],
-      "align": "bottom_right",
+      "align": "top_right",
       "visible": true
     },
     {
@@ -205,9 +205,9 @@
       },
       "pos": [
         -1000000,
-        15000000
+        17000000
       ],
-      "align": "bottom_right",
+      "align": "top_right",
       "visible": true
     }
   ],

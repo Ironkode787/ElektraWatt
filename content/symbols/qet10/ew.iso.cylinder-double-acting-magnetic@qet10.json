@@ -4,7 +4,7 @@
   "library_id": "7202fd8b-1024-4bf1-9e99-670772eaa589",
   "item_id": "aa1b5cd2-1287-56cf-8ed5-d801591776b1",
   "version": "0.1.0",
-  "sha256": "sha256:084dab7bb1788f2cabe19c4d6fc143077d9e731524908cf0cb3c724221e8302c",
+  "sha256": "sha256:3c1ed849b596c1815e5499899cea91a94ab50a9839113161cfa5a708607f7ca1",
   "meta": {
     "key": "ew.iso.cylinder-double-acting-magnetic@qet10",
     "licence": "CC-BY-SA-4.0",
@@ -200,9 +200,9 @@
       },
       "pos": [
         -661458,
-        1984375
+        3307292
       ],
-      "align": "bottom_right",
+      "align": "top_right",
       "visible": true
     },
     {
@@ -211,9 +211,9 @@
       },
       "pos": [
         -661458,
-        9921875
+        11244792
       ],
-      "align": "bottom_right",
+      "align": "top_right",
       "visible": true
     }
   ],
