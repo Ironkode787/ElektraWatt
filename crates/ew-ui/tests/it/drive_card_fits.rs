@@ -136,20 +136,26 @@ fn the_drive_card_keeps_long_parts_inside_its_lists() {
             // The Details, under their header down to the status bar (the pseudo-locale's taller card leaves them below
             // it): every line inside the card, whole; at 1920 × 1080 in English and Dutch the valve's long tag among
             // them and the line naming the parts wrapped.
-            let details = (nodes(strings::text(key!("preview-notices"))).iter()).fold(f32::MAX, |b, n| b.min(n.bottom()));
+            let details = (nodes(strings::text(key!("preview-notices"))).iter())
+                .fold(f32::MAX, |b, n| b.min(n.bottom()));
             let end = (nodes(status).iter()).fold(f32::MAX, |b, n| b.min(n.top()));
             let said: Vec<_> = (texts(&h).into_iter())
                 .filter(|t| t.pos.y >= details && t.pos.y < end)
                 .collect();
             for t in &said {
                 if t.galley.elided || t.pos.x + t.galley.size().x > right + 0.5 {
-                    problems.push(format!("{at}: Details {:?} past the card at {right}", t.galley.text()));
+                    problems.push(format!(
+                        "{at}: Details {:?} past the card at {right}",
+                        t.galley.text()
+                    ));
                 }
             }
             let named = said.iter().any(|t| t.galley.text().contains(TERMINAL));
             let wrapped = said.iter().any(|t| t.galley.rows.len() > 1);
             if locale != strings::PSEUDO && big == 0 && !(named && wrapped) {
-                problems.push(format!("{at}: Details naming {TERMINAL} {named}, wrapped {wrapped}"));
+                problems.push(format!(
+                    "{at}: Details naming {TERMINAL} {named}, wrapped {wrapped}"
+                ));
             }
             h.state_mut().shell_mut().shutdown();
         }

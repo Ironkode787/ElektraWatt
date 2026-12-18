@@ -522,7 +522,9 @@ fn a_columns_texts_print_inside_the_boxes_its_fit_measures() {
     let spare = device(&s, SPARE);
     let seated = (s.query().reps().iter())
         .filter(|(_, r)| r.box_.is_none())
-        .find(|(_, r)| (r.functions.first()).and_then(|f| s.query().functions().get(*f)?.device) == Some(spare))
+        .find(|(_, r)| {
+            (r.functions.first()).and_then(|f| s.query().functions().get(*f)?.device) == Some(spare)
+        })
         .map(|(id, _)| id)
         .expect("the spare valve's symbol");
     let mut before: BTreeSet<_> = s.query().reps().iter().map(|(id, _)| id).collect();
@@ -541,7 +543,12 @@ fn a_columns_texts_print_inside_the_boxes_its_fit_measures() {
     let printed = crate::cylinder_sensors::page_runs(&q, page);
     let mut seen = 0;
     for (id, rec) in &made {
-        let Some(d) = rec.functions.first().and_then(|f| q.functions().get(*f)).and_then(|f| f.device) else {
+        let Some(d) = rec
+            .functions
+            .first()
+            .and_then(|f| q.functions().get(*f))
+            .and_then(|f| f.device)
+        else {
             continue;
         };
         let (symbol, rep) = ew_derive::drawn(&q, rec).expect("drawn");
@@ -570,14 +577,19 @@ fn a_columns_texts_print_inside_the_boxes_its_fit_measures() {
         // The texts the column places: the tag and the actuator's function text (a port's name stays at its slot).
         let tag = ew_derive::short_tag(&q, d);
         let placed = [tag.as_str(), "Clamp 1"];
-        let ours = |(owner, words, _): &&(Uuid, String, _)| *owner == id.as_uuid() && placed.contains(&words.as_str());
+        let ours = |(owner, words, _): &&(Uuid, String, _)| {
+            *owner == id.as_uuid() && placed.contains(&words.as_str())
+        };
         for (_, _, run) in printed.iter().filter(ours) {
             assert!(within(*run), "{tag}: a text at {run:?} outside {boxes:?}");
             seen += 1;
         }
     }
     let turned = made.iter().any(|(_, r)| r.orient != ew_units::Orient2::R0);
-    assert!(turned && seen == 5, "a turned piece, the column's four texts and the valve's tag: {seen}");
+    assert!(
+        turned && seen == 5,
+        "a turned piece, the column's four texts and the valve's tag: {seen}"
+    );
 }
 
 /// The project's devices, representations and connections as written, by ID.
@@ -612,11 +624,18 @@ fn neighbouring_columns_fit_on_pages_of_every_folio() {
                 run(&mut s, "page.create", json!({"kind": "fluid", "number": folio}));
                 let page = s.page_tables(&folio.to_string()).expect("the page").page;
                 let (_, doc) = crate::valve_count::own_terminal(&s, "VT-8", None, 8);
-                let terminal =
-                    crate::valve_count::place_on(&mut s, page, &doc, Some(8), (20_000_000, 110_000_000), None)
-                        .unwrap_or_else(|e| panic!("{case}: {e}"));
+                let terminal = crate::valve_count::place_on(
+                    &mut s,
+                    page,
+                    &doc,
+                    Some(8),
+                    (20_000_000, 110_000_000),
+                    None,
+                )
+                .unwrap_or_else(|e| panic!("{case}: {e}"));
                 let target = json!([terminal.to_string()]);
-                let set = json!({"kind": "device", "targets": target, "path": "tag.counter", "value": counter});
+                let set =
+                    json!({"kind": "device", "targets": target, "path": "tag.counter", "value": counter});
                 run(&mut s, "fields.set", set);
                 let own = own_parts(&mut s);
                 let fill = common::library_part(&s, valve);
@@ -643,7 +662,11 @@ fn neighbouring_columns_fit_on_pages_of_every_folio() {
                         .unwrap_or_else(|e| panic!("{case}, position {position}: {e}"));
                     let now = records(&s.query());
                     for (id, was) in &made {
-                        assert_eq!(now.get(id), Some(was), "{case}: {id} changed at position {position}");
+                        assert_eq!(
+                            now.get(id),
+                            Some(was),
+                            "{case}: {id} changed at position {position}"
+                        );
                     }
                     made.extend(now.into_iter().filter(|(id, _)| !start.contains_key(id)));
                 }

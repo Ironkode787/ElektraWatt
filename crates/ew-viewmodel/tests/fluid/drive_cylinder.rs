@@ -96,7 +96,11 @@ fn next_position_places_the_column_and_counts_the_function_on() {
     // Rule 9: the spare's column keeps its texts to its own span, so the neighbour's column with flow controls stands
     // beside it.
     done(&mut s, "preview.apply", json!({}));
-    assert!(toast(&s).contains(&format!("driven by {SPARE_2}")), "{}", toast(&s));
+    assert!(
+        toast(&s).contains(&format!("driven by {SPARE_2}")),
+        "{}",
+        toast(&s)
+    );
 }
 
 /// Rule 14: on the terminal's box each valve's cell offers Drive a cylinder…, greyed in words where the valve drives
