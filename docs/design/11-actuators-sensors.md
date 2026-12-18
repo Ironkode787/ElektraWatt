@@ -67,7 +67,9 @@ electrical page and wired through terminals to an input) or **plugged** (into an
      as it stands on the page, turned and mirrored, never from its symbol's slots: the lines level, one under the
      other, aligned at the edge they start from. The block's first place is **beside the square on its outer side**,
      the way the mark's texts run, which N-FL-6 sets away from its cylinder's middle along the side, a quarter grid
-     step off: beside a left or right side with the tag above the square's top and the other lines under it; beside
+     step off: beside a right side with the tag above the square's top, beside a left side with the tag at the
+     square's middle (so that the blocks of two neighbouring columns of Drive a cylinder, meeting between them, stand
+     at different heights: [11-drive-cylinder](11-drive-cylinder.md) rule 9), the other lines under it; beside
      its top or its foot (the actuator turned a quarter) running away from the actuator. Where that place meets
      another mark, another mark's block or any other symbol or text of the page, the block stands **above its mark**
      on the page: one grid step beyond its first place (past the texts beside the neighbouring marks, whose tags rise

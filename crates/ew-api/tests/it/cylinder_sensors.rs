@@ -1327,7 +1327,8 @@ fn meet(a: Box2, b: Box2) -> bool {
 /// Rule 3 over the turns and mirrors: with plugged sensors on both of page 201's cylinders, the first, the second and
 /// both of them mirrored or not and turned by each quarter, every mark prints its three texts as one block at a place
 /// of the rule, worked out here from the mark's square as it stands: beside the square on the side away from its
-/// cylinder's middle (a quarter step off; beside a left or right side with the tag above the square's top), else
+/// cylinder's middle (a quarter step off; beside a right side with the tag above the square's top, beside a left side
+/// with it at the square's middle), else
 /// above the square on the page (one step beyond the place beside, over the square's edge nearer the middle). A block
 /// that lies on another block, another mark or a symbol has no free place of the rule left, and the check names it.
 #[test]
@@ -1429,10 +1430,10 @@ fn blocks_keep_to_the_rule(s: &Session, cylinders: &[Id<Device>; 2], sensors: &[
             let beside = if right {
                 at(hi.x.0 + step / 4, lo.y.0 - tag_h)
             } else {
-                at(lo.x.0 - step / 4 - w, lo.y.0 - tag_h)
+                at(lo.x.0 - step / 4 - w, (lo.y.0 + hi.y.0) / 2 - tag_h / 2)
             };
             let x0 = if right { lo.x.0 } else { hi.x.0 - w };
-            vec![beside, at(x0, beside.0.y.0 - step - h)]
+            vec![beside, at(x0, beside.0.y.0.min(lo.y.0) - step - h)]
         } else {
             let x0 = if right { lo.x.0 } else { hi.x.0 - w };
             if centre.y > middle.y {

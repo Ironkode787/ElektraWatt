@@ -1443,8 +1443,10 @@ fn follow_mark(ctx: &mut Ctx<'_>, mark: Mark, at: MarkAt, pieces: &[(Anchor, Rec
 /// symbol: the lines level, one under the other in slot order, aligned at the edge they start from.
 ///
 /// - **Beside**, a quarter step off the square on its outer side: the way its texts run, the symbol's right turned and
-///   mirrored as the mark is (N-FL-6 sets it away from its cylinder's middle along the side). Beside a left or right
-///   side the tag stands above the square's top and the other lines under it; beside its top or its foot the lines run
+///   mirrored as the mark is (N-FL-6 sets it away from its cylinder's middle along the side). Beside a right side the
+///   tag stands above the square's top, beside a left side at the square's middle (so that the blocks of two
+///   neighbouring columns of Drive a cylinder meeting between them stand at different heights, doc 11 §7.1 rule 9),
+///   and the other lines under it; beside its top or its foot the lines run
 ///   away from the actuator (the way from the mark's foot to its top).
 /// - **Above** the square on the page, one step beyond the first place's top (past the texts beside the neighbouring
 ///   marks, whose tags rise above their squares), starting over the square's edge nearer its cylinder's middle and
@@ -1470,10 +1472,16 @@ fn sensor_mark_block(labels: &mut [Label], body: ew_drafting::Rect, orient: Orie
         } else {
             body.x1.saturating_add(gap)
         };
-        (
-            ew_drafting::Pt::new(x0, body.y0.saturating_sub(labels[first].size.1)),
-            left,
-        )
+        // A block running right lifts its tag above the square's top; one running left stands its tag at the square's
+        // middle, so that the blocks of two neighbouring columns meeting between them stand at different heights.
+        let y0 = if left {
+            body.y0
+                .saturating_add((body.y1.saturating_sub(body.y0)) / 2)
+                .saturating_sub(labels[first].size.1 / 2)
+        } else {
+            body.y0.saturating_sub(labels[first].size.1)
+        };
+        (ew_drafting::Pt::new(x0, y0), left)
     } else {
         let left = away.x.0 < 0;
         let y0 = if run.y.0 < 0 {
