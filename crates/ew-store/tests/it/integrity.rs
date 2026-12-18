@@ -498,11 +498,13 @@ fn a_damaged_definition_copy_whose_functions_end_fluid_lines_opens_read_only() {
     use ew_model::{ModelError, REFS_RESOLVE};
     use ew_schema::{AnyId, Kind};
     let files = fixture();
+    // The cylinders' copy by what it is, a fluid cylinder's definition, not by its key (which names its variant).
     let damaged = files
         .iter()
         .find(|(name, bytes)| {
             name.starts_with("lib/fndefs/")
-                && String::from_utf8_lossy(bytes).contains("\"key\": \"ew.fn.cylinder-double-acting\"")
+                && serde_json::from_slice::<serde_json::Value>(bytes)
+                    .is_ok_and(|d| d["category"][0] == "CylinderFluid")
         })
         .map(|(name, _)| name.as_str())
         .expect("the cylinder's definition copy");
