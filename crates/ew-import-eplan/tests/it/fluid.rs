@@ -71,9 +71,13 @@ fn func(definition: &str, points: Option<&str>) -> String {
 /// A PXF macro of `variants`: each its `MacroFuncType` and its function elements, inside a group as a maker nests them.
 fn pxf(version: &str, variants: &[(&str, String)]) -> String {
     let v: String = (variants.iter())
-        .map(|(t, f)| format!(r#"<MacroVariant VariantId="0" MacroFuncType="{t}"><O26>{f}</O26></MacroVariant>"#))
+        .map(|(t, f)| {
+            format!(r#"<MacroVariant VariantId="0" MacroFuncType="{t}"><O26>{f}</O26></MacroVariant>"#)
+        })
         .collect();
-    format!(r#"<?xml version="1.0" encoding="UTF-8"?><EplanPxfRoot Name="m" PxfVersion="{version}">{v}</EplanPxfRoot>"#)
+    format!(
+        r#"<?xml version="1.0" encoding="UTF-8"?><EplanPxfRoot Name="m" PxfVersion="{version}">{v}</EplanPxfRoot>"#
+    )
 }
 
 /// An EDZ of the part file `xml` and the macros `macros` (member name, text) under `items/macro/`.
@@ -87,7 +91,12 @@ fn edz(xml: &str, macros: &[(&str, &str)]) -> Vec<u8> {
 }
 
 fn read_with(bytes: &[u8], fndefs: &FndefMap) -> PartsRead {
-    read_parts(&ImportInput::new("p.edz", bytes.to_vec()).unwrap(), fndefs, &Limits::default()).unwrap()
+    read_parts(
+        &ImportInput::new("p.edz", bytes.to_vec()).unwrap(),
+        fndefs,
+        &Limits::default(),
+    )
+    .unwrap()
 }
 
 fn read(xml: &str, macros: &[(&str, &str)]) -> PartsRead {
@@ -97,13 +106,26 @@ fn read(xml: &str, macros: &[(&str, &str)]) -> PartsRead {
 /// The pieces of a part: each function definition's key, whether it is the main one, and its pins' designations.
 fn pieces(d: &PartDraft) -> Vec<(String, bool, Vec<String>)> {
     let pattern = d.body["cp_pattern"].as_array().cloned().unwrap_or_default();
-    let name = |i: &Value| pattern[i.as_u64().unwrap() as usize]["designation"].as_str().unwrap().to_owned();
-    (d.body["function_template"].as_array().cloned().unwrap_or_default().iter())
-        .map(|f| {
-            let pins = f["cps"].as_array().unwrap().iter().map(name).collect();
-            (f["fndef"]["key"].as_str().unwrap().to_owned(), f["main"] == true, pins)
-        })
-        .collect()
+    let name = |i: &Value| {
+        pattern[i.as_u64().unwrap() as usize]["designation"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    };
+    (d.body["function_template"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default()
+        .iter())
+    .map(|f| {
+        let pins = f["cps"].as_array().unwrap().iter().map(name).collect();
+        (
+            f["fndef"]["key"].as_str().unwrap().to_owned(),
+            f["main"] == true,
+            pins,
+        )
+    })
+    .collect()
 }
 
 fn pins(names: &[&str]) -> Vec<String> {
@@ -112,7 +134,10 @@ fn pins(names: &[&str]) -> Vec<String> {
 
 /// The kinds of the notes of EW-IMP-`code`.
 fn said(r: &PartsRead, code: u16) -> Vec<&'static str> {
-    (r.entries.iter()).filter(|e| e.code == Code::imp(code)).map(|e| e.say.kind).collect()
+    (r.entries.iter())
+        .filter(|e| e.code == Code::imp(code))
+        .map(|e| e.say.kind)
+        .collect()
 }
 
 fn codes(r: &PartsRead) -> Vec<Code> {
@@ -145,7 +170,9 @@ fn a_cylinder_takes_its_piece_from_its_macro_and_its_threads_from_its_part() {
         "",
     );
     let read = read(&xml, &[("acme/cy-32.EMS", &macro_text)]);
-    let [c] = read.drafts.as_slice() else { panic!("one part") };
+    let [c] = read.drafts.as_slice() else {
+        panic!("one part")
+    };
     assert_eq!(
         pieces(c),
         [("ew.fn.cylinder-double-acting".to_owned(), true, pins(&["1", "2"]))]
@@ -161,7 +188,11 @@ fn a_cylinder_takes_its_piece_from_its_macro_and_its_threads_from_its_part() {
     let said = said(&read, 208);
     assert_eq!(said, ["eplan-macro-read"]);
     let note = read.entries.iter().find(|e| e.code == Code::imp(208)).unwrap();
-    assert!(format!("{:?}", note.say).contains("\"CY-32.ems\""), "{:?}", note.say);
+    assert!(
+        format!("{:?}", note.say).contains("\"CY-32.ems\""),
+        "{:?}",
+        note.say
+    );
     // A line count that differs from the ports gives no safe order: no thread.
     let one_line = xml.replace("G1/8&#10;G1/8", "G1/8");
     let read = self::read(&one_line, &[("acme/cy-32.EMS", &macro_text)]);
@@ -174,7 +205,9 @@ fn a_cylinder_takes_its_piece_from_its_macro_and_its_threads_from_its_part() {
 /// variant that names one pilot and no solenoid; its points bind by name (rule 9).
 #[test]
 fn a_valve_takes_its_ports_coil_and_pilot_from_its_macro() {
-    let ports: String = (1..=5).map(|n| func("6002.2.1", Some(&format!("{n};")))).collect();
+    let ports: String = (1..=5)
+        .map(|n| func("6002.2.1", Some(&format!("{n};"))))
+        .collect();
     let solenoid = pxf(
         "1.23",
         &[(
@@ -200,15 +233,31 @@ fn a_valve_takes_its_ports_coil_and_pilot_from_its_macro() {
     );
     let xml = format!(
         "<partsmanagement>{}{}</partsmanagement>",
-        part("EXA.200", r#"P_ARTICLE_GROUPSYMBOLMACRO="$(MD_MACROS)\Acme\V1.ems""#, "", ""),
-        part("EXA.300", r#"P_ARTICLE_GROUPSYMBOLMACRO="$(MD_MACROS)\Acme\V2.ems""#, "", "")
+        part(
+            "EXA.200",
+            r#"P_ARTICLE_GROUPSYMBOLMACRO="$(MD_MACROS)\Acme\V1.ems""#,
+            "",
+            ""
+        ),
+        part(
+            "EXA.300",
+            r#"P_ARTICLE_GROUPSYMBOLMACRO="$(MD_MACROS)\Acme\V2.ems""#,
+            "",
+            ""
+        )
     );
     let read = read(&xml, &[("Acme/V1.ems", &solenoid), ("Acme/V2.ems", &piloted)]);
-    let [sol, pilot] = read.drafts.as_slice() else { panic!("two parts") };
+    let [sol, pilot] = read.drafts.as_slice() else {
+        panic!("two parts")
+    };
     assert_eq!(
         pieces(sol),
         [
-            ("ew.fn.valve-5-2-sol-spring".to_owned(), true, pins(&["1", "2", "3", "4", "5"])),
+            (
+                "ew.fn.valve-5-2-sol-spring".to_owned(),
+                true,
+                pins(&["1", "2", "3", "4", "5"])
+            ),
             ("ew.fn.valve-coil".to_owned(), false, pins(&["x1", "x2"])),
         ]
     );
@@ -240,7 +289,12 @@ fn a_row_of_two_definitions_makes_one_piece() {
     ]
     .concat();
     let macro_text = pxf("1.23", &[("8", body)]);
-    let xml = part("EXA.400", r#"P_ARTICLE_GROUPSYMBOLMACRO="$(MD_MACROS)\FC.ems""#, "", "");
+    let xml = part(
+        "EXA.400",
+        r#"P_ARTICLE_GROUPSYMBOLMACRO="$(MD_MACROS)\FC.ems""#,
+        "",
+        "",
+    );
     let read = read(&xml, &[("FC.ems", &macro_text)]);
     assert_eq!(
         pieces(&read.drafts[0]),
@@ -262,7 +316,10 @@ fn a_row_of_two_definitions_makes_one_piece() {
         .unwrap();
     let own = pxf(
         "1.23",
-        &[("8", [func("9.1.1", Some("P")), func("9.1.2", Some("P;R"))].concat())],
+        &[(
+            "8",
+            [func("9.1.1", Some("P")), func("9.1.2", Some("P;R"))].concat(),
+        )],
     );
     let read = read_with(&edz(&xml, &[("FC.ems", &own)]), &mine);
     assert_eq!(
@@ -334,7 +391,10 @@ fn a_tube_and_a_fitting_come_in_by_their_subgroup() {
     assert!(t.get("cp_pattern").is_none() && t.get("function_template").is_none());
     assert!(!codes(&read).contains(&Code::imp(202)));
     let read = self::read(&tube("GNYE"), &[]);
-    assert_eq!(read.drafts[0].body["sections"]["fluid"]["tube"]["colour"], json!(["GN", "YE"]));
+    assert_eq!(
+        read.drafts[0].body["sections"]["fluid"]["tube"]["colour"],
+        json!(["GN", "YE"])
+    );
     let read = self::read(&tube("7"), &[]);
     assert!(read.drafts[0].body.get("sections").is_none());
     let fitting = part(
@@ -358,7 +418,10 @@ fn a_macro_that_cannot_be_read_leaves_the_part_without_pieces() {
     let xml = part("EXA.700", MACRO_ATTR, "", "");
     let good = pxf("1.23", &[("8", func("5500.2.1", Some("1;2")))]);
     let old = pxf("1.22", &[("8", func("5500.2.1", Some("1;2")))]);
-    let empty = pxf("1.23", &[("8", func("5500.98.1", None).replace("A1381=\"5500\"", ""))]);
+    let empty = pxf(
+        "1.23",
+        &[("8", func("5500.98.1", None).replace("A1381=\"5500\"", ""))],
+    );
     let large = format!("{good}<!--{}-->", " ".repeat(ew_import_eplan_max_file() + 1));
     for (macros, kind) in [
         (vec![], "eplan-macro-absent"),

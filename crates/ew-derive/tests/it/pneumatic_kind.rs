@@ -239,13 +239,20 @@ fn a_sensor_whose_wires_wait_is_plugged_only_and_its_clamps_wait() {
     let pnp = def(
         ["SensingPosition", "ProximitySensor", "Pnp"],
         "pole",
-        &[("BN", "electrical", true), ("BK", "electrical", true), ("BU", "electrical", true)],
+        &[
+            ("BN", "electrical", true),
+            ("BK", "electrical", true),
+            ("BU", "electrical", true),
+        ],
     );
     let (p, read) = part(&[(mark, &[]), (pnp, &["BN", "BK", "BU"])], json!({}));
     let ready = ready_for(&p, &read);
     assert!(!ready.iter().any(|r| matches!(&r.state, Readiness::Lacks(l) if l.iter().any(|l| l.says == "part-says-sensor-plugged-only"))));
     assert_ne!(
-        ready.iter().find(|r| r.feature == Feature::ClampFit).map(|r| r.state.clone()),
+        ready
+            .iter()
+            .find(|r| r.feature == Feature::ClampFit)
+            .map(|r| r.state.clone()),
         Some(Readiness::NotHere(Has::Clamps))
     );
 }

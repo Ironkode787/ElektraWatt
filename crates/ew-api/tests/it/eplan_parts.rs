@@ -596,8 +596,12 @@ fn a_re_import_lays_the_file_s_cylinder_sizes_over_what_the_held_part_lacks() {
     without.item.sections.fluid = None;
     without.version = "1.0.5".into();
     let mut typed = held(&reg, "1002");
-    typed.item.sections.fluid =
-        Some(serde_json::from_value(json!({"cylinder": {"stroke": 250_000_000}, "ports": [{"designation": "1", "thread": "M5"}]})).unwrap());
+    typed.item.sections.fluid = Some(
+        serde_json::from_value(
+            json!({"cylinder": {"stroke": 250_000_000}, "ports": [{"designation": "1", "thread": "M5"}]}),
+        )
+        .unwrap(),
+    );
     typed.version = "1.0.5".into();
     reg.write(lib, &[LibDocument::Part(without), LibDocument::Part(typed)])
         .unwrap();
@@ -618,12 +622,21 @@ fn a_re_import_lays_the_file_s_cylinder_sizes_over_what_the_held_part_lacks() {
     assert_eq!(sizes("1001"), (Some(32), Some(100)), "the file's sizes");
     assert_eq!(sizes("1002"), (Some(40), Some(250)), "the typed stroke stays");
     // A thread typed stays; the file's fills a port that has none (doc 14 §5.2.1 rule 12).
-    let threads: Vec<(String, Option<String>)> = (held(&reg, "1002").item.sections.fluid.unwrap().ports.iter())
-        .map(|p| (p.designation.as_str().to_owned(), p.thread.as_ref().map(|t| t.as_str().to_owned())))
-        .collect();
+    let threads: Vec<(String, Option<String>)> =
+        (held(&reg, "1002").item.sections.fluid.unwrap().ports.iter())
+            .map(|p| {
+                (
+                    p.designation.as_str().to_owned(),
+                    p.thread.as_ref().map(|t| t.as_str().to_owned()),
+                )
+            })
+            .collect();
     assert_eq!(
         threads,
-        [("1".to_owned(), Some("M5".to_owned())), ("2".to_owned(), Some("G1/8".to_owned()))]
+        [
+            ("1".to_owned(), Some("M5".to_owned())),
+            ("2".to_owned(), Some("G1/8".to_owned()))
+        ]
     );
 }
 
@@ -635,9 +648,17 @@ fn an_imported_sensor_s_electrical_piece_takes_its_wires_by_name() {
     let root = Dir(ew_testdir::fresh_dir("eplan-sensor"));
     let tiers = common::tiers(&root.0);
     let mut reg = Registry::open(&tiers).unwrap();
-    let lib = (reg.create(&tiers.user.join("my-parts.ewlib"), eplan::USER_PARTS_KEY, "My parts", "NOASSERTION")).unwrap();
+    let lib = (reg.create(
+        &tiers.user.join("my-parts.ewlib"),
+        eplan::USER_PARTS_KEY,
+        "My parts",
+        "NOASSERTION",
+    ))
+    .unwrap();
     let wire = |name: &str| {
-        format!(r#"<functiontemplate connectionDesignation="{name}" connectiondescription="{name} wire" functiondefinition="1302.1.1"/>"#)
+        format!(
+            r#"<functiontemplate connectionDesignation="{name}" connectiondescription="{name} wire" functiondefinition="1302.1.1"/>"#
+        )
     };
     let xml = format!(
         r#"<part P_ARTICLE_PARTNR="SNS-1" P_ARTICLE_MANUFACTURER="Acme"><functiontemplate functiondefinition="603.99.1"/>{}{}{}</part>"#,
@@ -647,7 +668,8 @@ fn an_imported_sensor_s_electrical_piece_takes_its_wires_by_name() {
     );
     let input = ImportInput::new("p.xml", xml.into_bytes()).unwrap();
     let fndefs = eplan::fndef_map(None).unwrap();
-    let done = eplan::import_into_library(&mut reg, lib, &input, &fndefs, (None, true, false), false).unwrap();
+    let done =
+        eplan::import_into_library(&mut reg, lib, &input, &fndefs, (None, true, false), false).unwrap();
     let item = (done.import.parts.iter())
         .find_map(|d| match d {
             LibDocument::Part(p) => Some(p.item_id.as_uuid()),
@@ -738,13 +760,20 @@ fn an_imported_cylinder_s_ports_are_named_by_its_pins() {
     let root = Dir(ew_testdir::fresh_dir("eplan-ports"));
     let tiers = common::tiers(&root.0);
     let mut reg = Registry::open(&tiers).unwrap();
-    let lib = (reg.create(&tiers.user.join("my-parts.ewlib"), eplan::USER_PARTS_KEY, "My parts", "NOASSERTION")).unwrap();
+    let lib = (reg.create(
+        &tiers.user.join("my-parts.ewlib"),
+        eplan::USER_PARTS_KEY,
+        "My parts",
+        "NOASSERTION",
+    ))
+    .unwrap();
     let xml = r#"<part P_ARTICLE_PARTNR="CYL-1" P_ARTICLE_MANUFACTURER="Acme" P_ARTICLE_TYPENR="CY-32-100-X">
         <variant P_ARTICLE_VARIANT="1" P_ARTICLE_CONNECTIONDESIGNATION="G1/8&#10;G1/4">
         <functiontemplate connectionDesignation="1&#10;2" functiondefinition="5500.2.1"/></variant></part>"#;
     let input = ImportInput::new("p.xml", xml.as_bytes().to_vec()).unwrap();
     let fndefs = eplan::fndef_map(None).unwrap();
-    let done = eplan::import_into_library(&mut reg, lib, &input, &fndefs, (None, true, false), false).unwrap();
+    let done =
+        eplan::import_into_library(&mut reg, lib, &input, &fndefs, (None, true, false), false).unwrap();
     let item = (done.import.parts.iter())
         .find_map(|d| match d {
             LibDocument::Part(p) => Some(p.item_id.as_uuid()),

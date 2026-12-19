@@ -197,7 +197,9 @@ fn what_was_read_says_the_files_notes_on_its_part() {
     let tmp = Tmp::new("eplan-notes");
     let mut s = on_sample(&tmp);
     let file = tmp.0.join("sensor.xml");
-    let wire = |name: &str| format!(r#"<functiontemplate connectionDesignation="{name}" functiondefinition="1302.1.1"/>"#);
+    let wire = |name: &str| {
+        format!(r#"<functiontemplate connectionDesignation="{name}" functiondefinition="1302.1.1"/>"#)
+    };
     std::fs::write(
         &file,
         format!(
