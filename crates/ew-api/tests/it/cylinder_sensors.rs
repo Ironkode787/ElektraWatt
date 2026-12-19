@@ -1289,7 +1289,7 @@ fn sensors_made_in_parts_from_nothing_are_mounted_and_kept() {
     }
 }
 
-/// Rule 3, neighbouring marks: on the sample's page 201 with sensors on both cylinders, each plugged so that its mark
+/// Rule 3, neighbouring marks: on two neighbouring cylinders ([`own_cylinders`]) with sensors on both, each plugged so that its mark
 /// prints its tag, its input's address and the cross-reference to that input, every mark prints its three texts as
 /// one block, in their order and aligned on its outer side, each line nearer its own mark than any other, and the
 /// check finds no text on a text or on a symbol on the page: where the blocks of two marks meet between the
@@ -1297,7 +1297,7 @@ fn sensors_made_in_parts_from_nothing_are_mounted_and_kept() {
 #[test]
 fn neighbouring_marks_print_their_texts_as_blocks_at_their_own_marks() {
     let mut s = sample();
-    let cylinders = [device(&s, "-201M1"), device(&s, "-201M2")];
+    let cylinders = own_cylinders(&mut s);
     add(&mut s, &cylinders, json!(["retracted", "extended"]));
     let q = s.query();
     let sensors: Vec<Id<Device>> = (cylinders.iter())
@@ -1436,10 +1436,48 @@ fn gap((a0, a1): (Pt2, Pt2), (b0, b1): (Pt2, Pt2)) -> i64 {
     dx + dy
 }
 
-/// Sensors of one's own at retracted and extended on both of page 201's cylinders, each plugged into the next free
-/// input so that its mark prints its tag, its address and its cross-reference: the cylinders and the sensors.
+/// Two neighbouring cylinders of the test's own on a fluid page of its own, 202, in the page's location: the starter
+/// EW-GEN-CYL-1 placed one valve cell apart (as the sample's two stand) and turned as they are, ports down. A test of
+/// the marks stands on them, not on the sample's machine, whose cylinders carry long tags and sensors of their own.
+fn own_cylinders(s: &mut Session) -> [Id<Device>; 2] {
+    run(s, "page.create", json!({"kind": "fluid", "number": 202}));
+    let page = s.page_tables("202").expect("page 202").page;
+    let part = common::library_part(s, "EW-GEN-CYL-1");
+    let qet = s.query().pages().get(Id::from_uuid(page)).map(|p| p.grid) == Some(ew_units::Grid::QET_10PX);
+    let key = if qet {
+        "ew.iso.cylinder-double-acting@qet10"
+    } else {
+        "ew.iso.cylinder-double-acting"
+    };
+    let mut made = Vec::new();
+    for x in [74_083_333, 103_187_500] {
+        let copies = (s.starter_embed_part(part, key).expect("closure")).map_or_else(Vec::new, |e| e.copies);
+        let symbol = s.starter_symbol_copy(key).expect("the cylinder's symbol");
+        let at = s.slot_box(page, (x, 58_208_333), 1).expect("a point").0;
+        let before: Vec<Id<Device>> = s.query().devices().iter().map(|(id, _)| id).collect();
+        run(
+            s,
+            "device.place",
+            json!({"page": page.to_string(), "symbol": symbol.to_string(), "pos": [at.0, at.1],
+                "target": {"from_part": {"part": part.to_string(), "template": 0, "letter": "M"}}, "copies": copies}),
+        );
+        let q = s.query();
+        let cylinder = (q.devices().iter().map(|(id, _)| id))
+            .find(|id| !before.contains(id))
+            .expect("the cylinder");
+        let rep = main_rep(&q, cylinder).id;
+        drop(q);
+        run(s, "rep.transform", json!({"reps": [rep.to_string()], "rotate": 3}));
+        made.push(cylinder);
+    }
+    [made[0], made[1]]
+}
+
+/// Sensors of one's own at retracted and extended on both of the test's own cylinders ([`own_cylinders`]), each
+/// plugged into the next free input so that its mark prints its tag, its address and its cross-reference: the
+/// cylinders and the sensors.
 fn plugged_on_both(s: &mut Session) -> ([Id<Device>; 2], Vec<Id<Device>>) {
-    let cylinders = [device(s, "-201M1"), device(s, "-201M2")];
+    let cylinders = own_cylinders(s);
     add(s, &cylinders, json!(["retracted", "extended"]));
     let q = s.query();
     let sensors: Vec<Id<Device>> = (cylinders.iter())
@@ -1466,7 +1504,7 @@ fn meet(a: Box2, b: Box2) -> bool {
     a.0.x < b.1.x && b.0.x < a.1.x && a.0.y < b.1.y && b.0.y < a.1.y
 }
 
-/// Rule 3 over the turns and mirrors: with plugged sensors on both of page 201's cylinders, the first, the second and
+/// Rule 3 over the turns and mirrors: with plugged sensors on both of two neighbouring cylinders ([`own_cylinders`]), the first, the second and
 /// both of them mirrored or not and turned by each quarter, every mark prints its three texts as one block at a place
 /// of the rule, worked out here from the mark's square as it stands: beside the square on the side away from its
 /// cylinder's middle (a quarter step off; beside a right side with the tag above the square's top, beside a left side
@@ -1654,13 +1692,14 @@ pub(crate) fn page_runs(q: &Q, page: Id<ew_schema::Page>) -> Vec<(Uuid, String, 
         .collect()
 }
 
-/// Rule 3: a quarter turn of -201M1 puts the derived mark of its extended sensor on -201M2's body; N-FL-6 leaves it
+/// Rule 3: on two neighbouring cylinders ([`own_cylinders`]), a quarter turn of the first puts the derived mark of its
+/// extended sensor on the second's body; N-FL-6 leaves it
 /// there and EW-CORE-077 names it, telling the person to drag the mark (a mark has no connection points, yet the rule
 /// counts it); dragged to a free place, the mark stays there and the finding goes.
 #[test]
 fn a_mark_on_a_symbol_is_named_and_dragged_clear_stays() {
     let mut s = sample();
-    let m1 = device(&s, "-201M1");
+    let [m1, m2] = own_cylinders(&mut s);
     add(&mut s, &[m1], json!(["retracted", "extended"]));
     let q = s.query();
     let extended = (mounted(&q, m1).into_iter())
@@ -1684,7 +1723,7 @@ fn a_mark_on_a_symbol_is_named_and_dragged_clear_stays() {
     };
     let q = s.query();
     let name = tag(&q, extended);
-    let m2 = tag(&q, device(&s, "-201M2"));
+    let m2 = tag(&q, m2);
     let on = mark(&q, extended);
     drop(q);
     let found = on_symbols(&s);
