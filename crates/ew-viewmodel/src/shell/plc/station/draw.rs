@@ -592,7 +592,7 @@ impl Area<State> {
                 folio
             }
             Ok(Some(f)) if self.schematic_pages().iter().any(|(x, _)| x == f) => f.to_owned(),
-            Ok(Some(_)) => return failed(key!("error-bad-param"), &["folio"]),
+            Ok(Some(f)) => return failed(key!("reason-rack-not-schematic-page"), &[f]),
             Ok(None) => {
                 let shown = self
                     .page_rows()

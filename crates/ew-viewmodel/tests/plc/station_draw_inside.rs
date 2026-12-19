@@ -73,3 +73,18 @@ fn a_cpu_drawn_on_a_full_page_stands_inside_its_drawing_area() {
         }
     }
 }
+
+/// Draw on a page naming a page that is no schematic page is refused in words, not as a bad parameter: the sample's
+/// pneumatic page 201 takes no station's boxes.
+#[test]
+fn a_station_drawn_on_a_page_that_is_no_schematic_page_is_refused_in_words() {
+    let tmp = Tmp::new("station-draw-not-schematic");
+    let mut s = tmp.sample_in(Mode::Headless, true, "104");
+    done(&mut s, "plc.new_station", json!({}));
+    done(&mut s, "plc.rack_set", json!({"head": "EW-GEN-CPU-1"}));
+    done(&mut s, "plc.rack_create", json!({}));
+    assert_eq!(
+        crate::common::failed(&mut s, "plc.rack_next", json!({"step": "draw", "folio": "201"})),
+        "Page 201 is no schematic page to draw the station on: Draw on a page… lists them"
+    );
+}

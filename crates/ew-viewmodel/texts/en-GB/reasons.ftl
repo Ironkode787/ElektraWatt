@@ -722,6 +722,7 @@ reason-not-valve-terminal = That is no valve terminal
 reason-no-fluid-page-terminal = No fluid page to draw the valve terminal on: make one with New fluid page…
 reason-fluid-page-not-made = The fluid page could not be made: make one with Fluid ▸ Fluid page, then try again
 reason-rack-draw-page = Choose a schematic page to draw the station on: Draw on a page… lists them
+reason-rack-not-schematic-page = Page { $p0 } is no schematic page to draw the station on: Draw on a page… lists them
 reason-rack-no-bus-page = The bus-topology page could not be made: make one with New page and the type Bus topology
 reason-plc-station-of = It is a station of { $p0 }
 reason-plc-passive = A switch or a plug has no place in a PLC's configuration

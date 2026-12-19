@@ -684,6 +684,7 @@ reason-not-valve-terminal = Dat is geen ventieleiland
 reason-no-fluid-page-terminal = Geen fluïdumpagina om het ventieleiland op te tekenen: maak er een met Nieuwe fluïdumpagina…
 reason-fluid-page-not-made = De fluïdumpagina kon niet gemaakt worden: maak er een met Fluïdum ▸ Fluïdumpagina en probeer het opnieuw
 reason-rack-draw-page = Kies een schemapagina om het station op te tekenen: Op een pagina tekenen… toont ze
+reason-rack-not-schematic-page = Pagina { $p0 } is geen schemapagina om het station op te tekenen: Op een pagina tekenen… toont ze
 reason-rack-no-bus-page = De bustopologiepagina kon niet gemaakt worden: maak er een met Nieuwe pagina en het type Bustopologie
 reason-plc-station-of = Het is een station van { $p0 }
 reason-plc-passive = Een switch of een stekker doet niet mee in de configuratie van een PLC
