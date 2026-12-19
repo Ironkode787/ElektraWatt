@@ -1501,7 +1501,7 @@ says! {
         CollectionElementTwice { path } = "qet-collection-element-twice",
     }
 
-    /// The findings of the EPLAN imports (EW-IMP-201 to 207): the Data Portal parts files (EDZ, part XML) and the
+    /// The findings of the EPLAN imports (EW-IMP-201 to 210): the Data Portal parts files (EDZ, part XML) and the
     /// report spreadsheets. A designation or a name is the source's own.
     pub enum EplanSay {
         /// The Data Portal terms notice was shown before an EDZ import (EW-IMP-201).
@@ -1511,6 +1511,17 @@ says! {
         /// A valve part has coils and pilot ports that no valve function of its way names alone: it keeps the
         /// function of its row, with its solenoids as far as the coils go.
         ValveCoilsKept { part, coils, pilots } = "eplan-valve-coils-kept",
+        /// A part's pieces and ports are read from its schematic macro (`macro_file`, its file name): its part file
+        /// holds no function template (EW-IMP-208).
+        MacroRead { part, macro_file } = "eplan-macro-read",
+        /// A part names its schematic macro, which the file does not hold: it comes in without pieces (EW-IMP-209).
+        MacroAbsent { part, macro_file } = "eplan-macro-absent",
+        /// A part's schematic macro cannot be read (above a limit, no XML, of another PXF version or without a
+        /// function): it comes in without pieces (EW-IMP-209).
+        MacroUnreadable { part, macro_file } = "eplan-macro-unreadable",
+        /// A sensor part comes in as its cylinder sensor mark, plugged only, its wires `pins` held until a person
+        /// chooses its electrical piece (EW-IMP-210).
+        SensorMarkOnly { part, pins } = "eplan-sensor-mark-only",
         /// The EDZ is a ZIP archive, not a 7-Zip archive.
         EdzIsZip = "eplan-edz-is-zip",
         /// 3D model files of an EDZ are ignored.

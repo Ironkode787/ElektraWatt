@@ -110,6 +110,11 @@ fn pins(names: &[&str]) -> Vec<String> {
     names.iter().map(|s| (*s).to_owned()).collect()
 }
 
+/// The kinds of the notes of EW-IMP-`code`.
+fn said(r: &PartsRead, code: u16) -> Vec<&'static str> {
+    (r.entries.iter()).filter(|e| e.code == Code::imp(code)).map(|e| e.say.kind).collect()
+}
+
 fn codes(r: &PartsRead) -> Vec<Code> {
     r.entries.iter().map(|e| e.code).collect()
 }
@@ -153,6 +158,10 @@ fn a_cylinder_takes_its_piece_from_its_macro_and_its_threads_from_its_part() {
         })
     );
     assert!(!codes(&read).contains(&Code::imp(202)), "{:?}", read.entries);
+    let said = said(&read, 208);
+    assert_eq!(said, ["eplan-macro-read"]);
+    let note = read.entries.iter().find(|e| e.code == Code::imp(208)).unwrap();
+    assert!(format!("{:?}", note.say).contains("\"CY-32.ems\""), "{:?}", note.say);
     // A line count that differs from the ports gives no safe order: no thread.
     let one_line = xml.replace("G1/8&#10;G1/8", "G1/8");
     let read = self::read(&one_line, &[("acme/cy-32.EMS", &macro_text)]);
@@ -301,6 +310,9 @@ fn a_sensor_comes_in_as_its_mark_with_its_wires_held() {
         ])
     );
     assert!(!codes(&read).contains(&Code::imp(202)), "{:?}", read.entries);
+    assert_eq!(said(&read, 210), ["eplan-sensor-mark-only"]);
+    let note = read.entries.iter().find(|e| e.code == Code::imp(210)).unwrap();
+    assert!(format!("{:?}", note.say).contains("BK, BN, BU"), "{:?}", note.say);
 }
 
 /// Rule 1: a tube and a fitting by their product subgroup, without piece or pin: a tube's colour from its connection's
@@ -348,16 +360,19 @@ fn a_macro_that_cannot_be_read_leaves_the_part_without_pieces() {
     let old = pxf("1.22", &[("8", func("5500.2.1", Some("1;2")))]);
     let empty = pxf("1.23", &[("8", func("5500.98.1", None).replace("A1381=\"5500\"", ""))]);
     let large = format!("{good}<!--{}-->", " ".repeat(ew_import_eplan_max_file() + 1));
-    for macros in [
-        vec![],
-        vec![("Acme/CY-32.ems", old.as_str())],
-        vec![("Acme/CY-32.ems", "not xml")],
-        vec![("Acme/CY-32.ems", empty.as_str())],
-        vec![("Acme/CY-32.ems", large.as_str())],
+    for (macros, kind) in [
+        (vec![], "eplan-macro-absent"),
+        (vec![("Acme/CY-32.ems", old.as_str())], "eplan-macro-unreadable"),
+        (vec![("Acme/CY-32.ems", "not xml")], "eplan-macro-unreadable"),
+        (vec![("Acme/CY-32.ems", empty.as_str())], "eplan-macro-unreadable"),
+        (vec![("Acme/CY-32.ems", large.as_str())], "eplan-macro-unreadable"),
     ] {
         let read = read(&xml, &macros);
         assert_eq!(read.drafts.len(), 1);
         assert!(read.drafts[0].body.get("function_template").is_none());
+        assert_eq!(said(&read, 209), [kind]);
+        // A macro said by its part is no other member left unread.
+        assert!(said(&read, 4).is_empty(), "{:?}", read.entries);
     }
     let with = part(
         "EXA.800",

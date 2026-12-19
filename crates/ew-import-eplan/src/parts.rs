@@ -30,7 +30,7 @@ use crate::archive;
 pub const IMPORTER_ID: &str = "eplan";
 
 /// The importer's version, recorded in the report; bumped on every mapping change.
-pub const IMPORTER_VERSION: &str = "2";
+pub const IMPORTER_VERSION: &str = "3";
 
 /// The most report entries one read lists; the rest are counted (EW-IMP-001 in the stats, doc 14 §11).
 const MAX_ENTRIES: usize = 1_000;
@@ -1007,7 +1007,20 @@ fn pins(
         f.insert("cps".into(), json!(indices));
         template.push(Value::Object(f));
     }
-    // The pins no piece takes (a sensor's wires, rule 8), after the pieces'.
+    // The pins no piece takes (a sensor's wires, rule 8), after the pieces', and what to do with them (EW-IMP-210).
+    if !loose.is_empty() {
+        let pins: Vec<&str> = loose.iter().map(|(d, _)| d.as_str()).collect();
+        notes.push(
+            Code::imp(210),
+            Severity::Info,
+            EplanSay::SensorMarkOnly {
+                part: part(),
+                pins: ew_interop_api::Datum::from_file(pins.join(", ")),
+            },
+            Some(member),
+            Some(article.line),
+        );
+    }
     for (designation, extra) in loose {
         cps.push(cp(cps.len(), designation, extra));
     }
@@ -1247,6 +1260,22 @@ fn draft(
             let named = article.attr("P_ARTICLE_GROUPSYMBOLMACRO");
             // A part with templates never reads its macro (rule 2).
             let read = (own.is_empty() && !named.is_empty()).then(|| macros.functions(named));
+            if let Some((file, what)) = &read {
+                let (part, macro_file) = (
+                    ew_interop_api::Datum::from_file(pn),
+                    ew_interop_api::Datum::from_file(file),
+                );
+                let (code, severity, say) = match what {
+                    MacroRead::Found(_) => (208, Severity::Info, EplanSay::MacroRead { part, macro_file }),
+                    MacroRead::Absent => (209, Severity::Warning, EplanSay::MacroAbsent { part, macro_file }),
+                    MacroRead::Unreadable => (
+                        209,
+                        Severity::Warning,
+                        EplanSay::MacroUnreadable { part, macro_file },
+                    ),
+                };
+                notes.push(Code::imp(code), severity, say, Some(member), at);
+            }
             let templates = match &read {
                 Some((_, MacroRead::Found(t))) => t.as_slice(),
                 _ => own,
