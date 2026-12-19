@@ -574,6 +574,7 @@ parts-set-refused-line = Rij { $p0 } is geweigerd: { $p1 }
 parts-set-same-line = Rij { $p0 }, { $p1 }, is hetzelfde als het artikel dat u hebt: er wordt niets van geschreven.
 parts-set-changed-line = Rij { $p0 }, { $p1 }, wijzigt: { $p2 }.
 parts-set-like-unused = Rij { $p0 }, { $p1 }: Zoals wordt niet gebruikt, het artikel bestaat.
+parts-set-notes-line = Rij { $p0 }, { $p1 }: { $p2 }.
 parts-set-left-out-line = Rij { $p0 }, { $p1 }, laat cellen van het bestand weg: { $p2 }.
 parts-set-starter = een startartikel: maak er uw eigen van met Mijn eigen maken van { $p0 }, en lees de tabel opnieuw.
 parts-set-library = een artikel van { $p1 }: maak er uw eigen van met Mijn eigen maken van { $p0 }, en lees de tabel opnieuw.

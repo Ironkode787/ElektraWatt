@@ -234,6 +234,9 @@ pub struct SetRow {
     /// The filled cells of the row that its part does not hold (a field its kind has not, a cell another column
     /// wins over), each as the finding the import's report holds of the row ([`SetRow::left_out_said`] words them).
     pub left_out: Vec<Say>,
+    /// An EPLAN file's notes on the row's part (doc 14 §5.2.1: where its pieces came from, what it comes in without),
+    /// those of what its design leaves out left out; empty for a table's row ([`SetRow::notes_said`] words them).
+    pub notes: Vec<Say>,
 }
 
 impl PartsSet {
@@ -263,6 +266,14 @@ impl SetRow {
     /// The cells the row leaves out ([`SetRow::left_out`]) in the words of `lang` (`en-GB` or `nl-NL`), one sentence each.
     pub fn left_out_said(&self, lang: &str) -> Vec<String> {
         self.left_out
+            .iter()
+            .map(|say| crate::import::said(say, lang))
+            .collect()
+    }
+
+    /// The file's notes on the row's part ([`SetRow::notes`]) in the words of `lang`, one sentence each.
+    pub fn notes_said(&self, lang: &str) -> Vec<String> {
+        self.notes
             .iter()
             .map(|say| crate::import::said(say, lang))
             .collect()
@@ -956,6 +967,12 @@ impl Session {
                         .unwrap_or_default(),
                     like_unused: likes.iter().any(|n| *n == r.part_number.trim()),
                     left_out: r.left_out.clone(),
+                    notes: (import.report.entries.iter())
+                        .filter(|_| matches!(source, SetSource::Eplan { .. }))
+                        .filter(|e| e.code != crate::import::Code::DROPPED_BY_DESIGN)
+                        .filter(|e| e.location.as_ref().and_then(|l| l.line) == Some(r.line))
+                        .map(|e| e.say.clone())
+                        .collect(),
                     status,
                     pieces: (part.as_ref())
                         .map(|p| self.part_fndefs(&q, p))

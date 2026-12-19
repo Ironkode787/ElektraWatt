@@ -729,6 +729,51 @@ fn an_imported_sensor_s_electrical_piece_takes_its_wires_by_name() {
     assert_eq!(after.item.function_template, p.item.function_template);
 }
 
+/// An imported cylinder whose pins are the maker's 1 and 2 (doc 07 §5.14.1 rule 1): its table Ports has one row per
+/// port under the name its pins give, each with the thread its file gave, and no row A or B of its function's own
+/// names; made-up part.
+#[test]
+fn an_imported_cylinder_s_ports_are_named_by_its_pins() {
+    const PORTS: &str = "sections.fluid.ports";
+    let root = Dir(ew_testdir::fresh_dir("eplan-ports"));
+    let tiers = common::tiers(&root.0);
+    let mut reg = Registry::open(&tiers).unwrap();
+    let lib = (reg.create(&tiers.user.join("my-parts.ewlib"), eplan::USER_PARTS_KEY, "My parts", "NOASSERTION")).unwrap();
+    let xml = r#"<part P_ARTICLE_PARTNR="CYL-1" P_ARTICLE_MANUFACTURER="Acme" P_ARTICLE_TYPENR="CY-32-100-X">
+        <variant P_ARTICLE_VARIANT="1" P_ARTICLE_CONNECTIONDESIGNATION="G1/8&#10;G1/4">
+        <functiontemplate connectionDesignation="1&#10;2" functiondefinition="5500.2.1"/></variant></part>"#;
+    let input = ImportInput::new("p.xml", xml.as_bytes().to_vec()).unwrap();
+    let fndefs = eplan::fndef_map(None).unwrap();
+    let done = eplan::import_into_library(&mut reg, lib, &input, &fndefs, (None, true, false), false).unwrap();
+    let item = (done.import.parts.iter())
+        .find_map(|d| match d {
+            LibDocument::Part(p) => Some(p.item_id.as_uuid()),
+            _ => None,
+        })
+        .expect("the cylinder");
+    drop(reg);
+    let s = Session::libraries_only(
+        SessionOptions {
+            libraries: Some(common::tiers(&root.0)),
+            ..SessionOptions::default()
+        },
+        None,
+    );
+    let mut d = s.library_part_draft(lib, item).expect("its sheet");
+    let rows = |d: &ew_api::PartSheet| -> Vec<Vec<String>> {
+        let t = d.tables.iter().find(|t| t.path == PORTS).expect("Ports");
+        let at = |m: &str| t.columns.iter().position(|(c, _)| *c == m).unwrap();
+        (t.rows.iter())
+            .map(|r| vec![r[at("designation")].clone(), r[at("thread")].clone()])
+            .collect()
+    };
+    let expected = [["1", "G1/8"], ["2", "G1/4"]].map(|r| r.map(str::to_owned).to_vec());
+    assert_eq!(rows(&d), expected);
+    // The pieces follow a change, and the rows stay the pins'.
+    s.set_draft_field(&mut d, "pieces[0].pins[1]", "2").unwrap();
+    assert_eq!(rows(&d), expected);
+}
+
 /// Every function definition the shipped table names is one of the starter library; the user's own rows win over the
 /// shipped ones and are read from the configuration directory.
 #[test]

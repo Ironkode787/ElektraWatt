@@ -173,13 +173,19 @@ impl PartSheet {
     }
 }
 
-/// The ports piece `p` draws: its starter function's points of a fluid discipline, by their designations.
+/// The ports piece `p` draws: its starter function's points of a fluid discipline, each by the name the piece gives
+/// that pin, else by the point's designation (§5.14.1 rule 1: a cylinder whose pins are a maker's 1 and 2).
 fn fluid_ports(p: &PieceRow) -> Vec<String> {
     crate::output::starter_fndef_by_key(&p.what)
         .map(|d| {
-            (d.item.cps.iter())
-                .filter(|c| is_fluid(&c.discipline))
-                .map(|c| c.designation.as_str().to_owned())
+            (d.item.cps.iter().enumerate())
+                .filter(|(_, c)| is_fluid(&c.discipline))
+                .map(|(k, c)| {
+                    (p.pins.get(k).map(|n| n.trim()))
+                        .filter(|n| !n.is_empty())
+                        .unwrap_or(c.designation.as_str())
+                        .to_owned()
+                })
                 .collect()
         })
         .unwrap_or_default()

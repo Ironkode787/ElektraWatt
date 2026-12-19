@@ -189,3 +189,33 @@ fn an_older_script_s_parts_step_is_refused_with_the_way_into_parts() {
     assert!(s.import_set().is_none());
     s.shutdown();
 }
+
+/// What was read says, row by row, an EPLAN file's notes on its part after the row's status (doc 14 §5.2.1): an
+/// imported proximity switch's row says it comes in as its mark with its wires waiting (EW-IMP-210); made-up part.
+#[test]
+fn what_was_read_says_the_files_notes_on_its_part() {
+    let tmp = Tmp::new("eplan-notes");
+    let mut s = on_sample(&tmp);
+    let file = tmp.0.join("sensor.xml");
+    let wire = |name: &str| format!(r#"<functiontemplate connectionDesignation="{name}" functiondefinition="1302.1.1"/>"#);
+    std::fs::write(
+        &file,
+        format!(
+            r#"<part P_ARTICLE_PARTNR="SNS-1" P_ARTICLE_MANUFACTURER="Acme"><functiontemplate functiondefinition="603.99.1"/>{}{}{}</part>"#,
+            wire("BK"),
+            wire("BN"),
+            wire("BU")
+        ),
+    )
+    .unwrap();
+    done(&mut s, "parts.import", json!({"path": file.to_string_lossy()}));
+    s.wait_jobs();
+    let set = s.import_set().and_then(|i| i.set.clone()).expect("the set");
+    let sentence = ew_viewmodel::shell::parts::row_sentence(&set.rows[0]).expect("a sentence");
+    assert!(
+        sentence.contains("SNS-1: sensor part “SNS-1” comes in as its cylinder sensor mark")
+            && sentence.contains("its wires BK, BN, BU"),
+        "{sentence}"
+    );
+    s.shutdown();
+}

@@ -93,6 +93,14 @@ pub fn row_changes(row: &ew_api::parts_set::SetRow) -> Vec<(String, String, Stri
 pub fn row_sentence(row: &ew_api::parts_set::SetRow) -> Option<String> {
     let line = row.line.to_string();
     let base = row_status_sentence(row, &line);
+    // An EPLAN file's notes on its part (where its pieces came from, what it comes in without), after its status.
+    let notes = row.notes_said(strings::rule_language());
+    let notes = (!notes.is_empty())
+        .then(|| strings::format(key!("parts-set-notes-line"), &[&line, &row.number, &notes.join("; ")]));
+    let base = match (base, notes) {
+        (Some(b), Some(n)) => Some(format!("{b} {n}")),
+        (b, n) => b.or(n),
+    };
     // The cells of the file that its part does not hold, said rather than dropped: before the rest, which is long.
     let base = match (base, row_left_out_sentence(row, &line)) {
         (Some(b), Some(l)) => Some(format!("{b} {l}")),
