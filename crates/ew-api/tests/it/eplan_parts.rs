@@ -1040,3 +1040,25 @@ fn the_function_definition_table_names_starter_items_and_reads_the_users_rows() 
     std::fs::write(dir.0.join("imports").join(eplan::FNDEF_MAP_FILE), "not a table [").unwrap();
     assert!(eplan::fndef_map(Some(&dir.0)).is_err());
 }
+
+/// A note that counts says one in the singular, en-GB and nl-NL: a valve's coils and pilot ports (EW-IMP-202), an EDZ's
+/// 3D models (EW-IMP-204).
+#[test]
+fn a_note_of_one_coil_or_one_model_says_it_in_the_singular() {
+    use ew_interop_api::{Datum, EplanSay, Say};
+    let valve = |coils: usize, pilots: usize| {
+        Say::from(EplanSay::ValveCoilsKept {
+            part: Datum::from_file("V-1"),
+            coils: coils.into(),
+            pilots: pilots.into(),
+        })
+    };
+    let models = |count: usize| Say::from(EplanSay::EdzModelsIgnored { count: count.into() });
+    let said = ew_api::import::said;
+    assert!(said(&valve(1, 1), "en-GB").contains("has 1 coil and 1 pilot port,"));
+    assert!(said(&valve(2, 0), "en-GB").contains("has 2 coils and 0 pilot ports,"));
+    assert!(said(&valve(1, 1), "nl-NL").contains("heeft 1 spoel en 1 stuurpoort,"));
+    assert!(said(&models(1), "en-GB").starts_with("1 3D model file (.e3d) is ignored"));
+    assert!(said(&models(2), "en-GB").starts_with("2 3D model files (.e3d) are ignored"));
+    assert!(said(&models(1), "nl-NL").starts_with("1 3D-modelbestand (.e3d) genegeerd"));
+}
