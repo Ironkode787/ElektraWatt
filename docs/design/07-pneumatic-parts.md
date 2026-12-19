@@ -284,8 +284,9 @@ BN and BU) stand alone under Connection points, as any such pin does.
    kiezen…**, which opens What it is on the functions with electrical pins. Its Pins cell names the pins that wait:
    "its wires BK, BN, BU wait for it" / "zijn draden BK, BN, BU wachten erop", else nothing.
 2. The piece chosen there takes the pins that wait, each on the point of its function definition that has its name
-   where every one has such a point (a three-wire sensor's BN, BK and BU, whatever their order), else in their order;
-   its pin cells show them, a person may rename them as any, and a pin keeps the description its file gave it.
+   (a three-wire sensor's BN, BK and BU, whatever their order), or, where none has such a point, in their order; never
+   more than the piece has points: a pin that finds no point waits on, and the row of rule 1 names it again. Its pin
+   cells show them, a person may rename them as any, and a pin keeps the description its file gave it.
 3. Until then Ready for's Schematic is a lack: "Plugged only: its wires are drawn once it says its electrical piece."
    / "Alleen ingestoken: zijn draden worden getekend zodra het zijn elektrische deel noemt."; Clamp check and Ferrule
    choice say that no pin of it that takes a wire is named (§5.14.2 rule 1).

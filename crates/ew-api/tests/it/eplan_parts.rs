@@ -890,6 +890,58 @@ fn an_imported_sensor_s_electrical_piece_takes_its_wires_by_name() {
     assert_eq!(after.item.function_template, p.item.function_template);
 }
 
+/// Doc 07 §5.14.5 rule 2: a sensor with more wires than the piece chosen has points gives the piece those of its
+/// points' names, and the wire left over waits on, said by the card and kept by Save, never put in a cell beyond the
+/// piece's points; made-up part.
+#[test]
+fn a_wire_the_chosen_piece_has_no_point_for_waits_on() {
+    let root = Dir(ew_testdir::fresh_dir("eplan-sensor-four"));
+    let tiers = common::tiers(&root.0);
+    let mut reg = Registry::open(&tiers).unwrap();
+    let lib = (reg.create(
+        &tiers.user.join("my-parts.ewlib"),
+        eplan::USER_PARTS_KEY,
+        "My parts",
+        "NOASSERTION",
+    ))
+    .unwrap();
+    let wires: String = ["WH", "BK", "BN", "BU"]
+        .map(|n| format!(r#"<functiontemplate connectionDesignation="{n}" functiondefinition="1302.1.1"/>"#))
+        .concat();
+    let xml = format!(
+        r#"<part P_ARTICLE_PARTNR="SNS-4" P_ARTICLE_MANUFACTURER="Acme"><functiontemplate functiondefinition="603.99.1"/>{wires}</part>"#
+    );
+    let input = ImportInput::new("p.xml", xml.into_bytes()).unwrap();
+    let fndefs = eplan::fndef_map(None).unwrap();
+    let done =
+        eplan::import_into_library(&mut reg, lib, &input, &fndefs, (None, true, false), false).unwrap();
+    let item = (done.import.parts.iter())
+        .find_map(|d| match d {
+            LibDocument::Part(p) => Some(p.item_id.as_uuid()),
+            _ => None,
+        })
+        .expect("the sensor");
+    drop(reg);
+    let mut s = Session::libraries_only(
+        SessionOptions {
+            libraries: Some(common::tiers(&root.0)),
+            ..SessionOptions::default()
+        },
+        None,
+    );
+    let mut d = s.library_part_draft(lib, item).expect("its sheet");
+    d.add_piece();
+    s.set_draft_field(&mut d, "pieces[1].what", "ew.fn.proximity-sensor-pnp")
+        .unwrap();
+    assert_eq!(d.pieces[1].pins, ["BN", "BK", "BU"]);
+    assert_eq!(d.waiting_pins(), ["WH"]);
+    assert!(d.asks_electrical_piece());
+    let save = s.own_parts_save(&[&d]).expect("planned");
+    s.write_own_save(&save).expect("written");
+    let again = s.library_part_draft(lib, item).expect("saved");
+    assert_eq!(again.waiting_pins(), ["WH"]);
+}
+
 /// An imported cylinder whose pins are the maker's 1 and 2 (doc 07 §5.14.1 rule 1): its table Ports has one row per
 /// port under the name its pins give, each with the thread its file gave, and no row A or B of its function's own
 /// names; made-up part.

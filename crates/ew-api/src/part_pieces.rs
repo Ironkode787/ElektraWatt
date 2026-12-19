@@ -394,15 +394,23 @@ fn next_clamp(side: &ew_schema::Side, used: &[char]) -> ew_schema::ClampKey {
     ew_schema::ClampKey::Clamp(letter)
 }
 
-/// The cells of a piece whose points are `slots` holding `pins` each at the point of its name, where every pin has
-/// one (each point taken once); else `None`.
-fn by_name(pins: &[String], slots: &[String]) -> Option<Vec<String>> {
+/// The cells of a piece whose points are `slots` for the pins that wait, `pins` (doc 07 §5.14.5 rule 2): each pin on the
+/// point of its name (each point taken once); where no pin has one, the pins in their order; never more than the piece
+/// has points. A pin in no cell waits on.
+fn waiting_cells(pins: &[String], slots: &[String]) -> Vec<String> {
     let mut cells = vec![String::new(); slots.len()];
-    for p in pins {
-        let k = (0..slots.len()).find(|&k| cells[k].is_empty() && slots[k] == *p)?;
-        p.clone_into(&mut cells[k]);
+    let by_name = pins.iter().any(|p| slots.contains(p));
+    for (n, p) in pins.iter().enumerate() {
+        let k = if by_name {
+            (0..slots.len()).find(|&k| cells[k].is_empty() && slots[k] == *p)
+        } else {
+            (n < slots.len()).then_some(n)
+        };
+        if let Some(k) = k {
+            p.clone_into(&mut cells[k]);
+        }
     }
-    Some(cells)
+    cells
 }
 
 /// The names a pins' text gives (`A1, A2`): each trimmed, the empty ones left out.
@@ -856,14 +864,11 @@ impl Session {
                         }
                     }
                     t.clone_into(&mut row.what);
-                    // A piece chosen with no pin named takes the pins that wait (doc 07 §5.14.5 rule 2): each on the
-                    // point of its name where every one has such a point, else in their order.
+                    // A piece chosen with no pin named takes the pins that wait (doc 07 §5.14.5 rule 2), as many as it
+                    // has points; the others wait on.
                     let slots: Vec<String> = piece_pins(t).into_iter().map(|s| s.standard).collect();
                     if row.named().next().is_none() && !waiting.is_empty() && !slots.is_empty() {
-                        row.pins = match by_name(&waiting, &slots) {
-                            Some(cells) => cells,
-                            None => waiting,
-                        };
+                        row.pins = waiting_cells(&waiting, &slots);
                     }
                     if is_valve(t) {
                         draft.coils_follow(i, &before);
