@@ -636,7 +636,7 @@ impl Session {
         }
         let mut new = self.rehome(c, lib, kept)?;
         new.item.meta.extra.remove("source");
-        new.item.manufacturer = self.my_maker(lib, &maker, &mut kept.written)?;
+        new.item.manufacturer = self.my_maker(lib, &maker, &new.item.meta, &mut kept.written)?;
         let new = crate::part_new::finish(new, LibDocument::Part);
         kept.moves.push((c.id.as_uuid(), new.id.as_uuid()));
         kept.items.push(item);

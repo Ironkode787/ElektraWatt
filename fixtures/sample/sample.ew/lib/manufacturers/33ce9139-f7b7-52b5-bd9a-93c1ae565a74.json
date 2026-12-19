@@ -4,7 +4,8 @@
   "library_id": "019b76da-aa60-7000-8000-000000000260",
   "item_id": "0db8317e-667e-5f5c-b561-a38002a6ffd6",
   "version": "0.1.0",
-  "sha256": "sha256:cd9cb7403f78e95033392c3142d194f8ca9b0e49a4f3ee845b94e059727824bf",
+  "sha256": "sha256:8e2ba62fd140c84a9498b664ab8af593b30adbd90035934681d3fd706a81a19e",
+  "meta": {"licence": "CC0-1.0", "sources": ["ew.original"]},
   "key": "Example",
   "name": "Example"
 }

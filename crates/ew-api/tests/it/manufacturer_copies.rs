@@ -57,7 +57,7 @@ fn pages(s: &Session) -> Vec<ew_scene::page::PageView> {
 /// keeps a name in `key`.
 #[test]
 fn the_sample_holds_its_manufacturer_copy_and_no_reference_keeps_a_key() {
-    let (_, _, lib) = common::sample_records();
+    let (project, _, lib) = common::sample_records();
     let mut names: Vec<&str> = lib
         .iter()
         .filter_map(|d| match d {
@@ -79,8 +79,28 @@ fn the_sample_holds_its_manufacturer_copy_and_no_reference_keeps_a_key() {
         })
         .collect();
     assert!(!parts.is_empty());
-    for p in parts {
+    for p in &parts {
         assert!(p.item.manufacturer.extra.is_empty(), "{}", p.item.part_number);
+    }
+    // A maker made with a part in Parts (a record of the project's own) takes that part's licence and sources, as a
+    // shipped record needs them.
+    for d in &lib {
+        let LibDocument::Manufacturer(m) = d else {
+            continue;
+        };
+        if m.library_id.as_uuid() != project.id.as_uuid() {
+            continue;
+        }
+        let with = (parts.iter())
+            .find(|p| p.item.manufacturer.item == m.item_id)
+            .expect("a part of the maker");
+        assert_eq!(
+            (&m.item.meta.licence, &m.item.meta.sources),
+            (&with.item.meta.licence, &with.item.meta.sources),
+            "{}",
+            m.item.key.as_str()
+        );
+        assert!(m.item.meta.licence.is_some(), "{}", m.item.key.as_str());
     }
 }
 

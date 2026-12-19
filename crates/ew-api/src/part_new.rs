@@ -24,7 +24,7 @@ use ew_format::library_copy_hash;
 use ew_ids::{Id, Uuid, v5};
 use ew_library::starter;
 use ew_mltext::Ident;
-use ew_schema::{Kind, LibCopy, LibDocument, LibRef, Manufacturer, Part, Sha256, TemplateFn};
+use ew_schema::{ItemMeta, Kind, LibCopy, LibDocument, LibRef, Manufacturer, Part, Sha256, TemplateFn};
 use serde_json::{Value, json};
 
 use crate::part_editor::{BusRow, PartDraftError, PartSheet, bus_section, message, said};
@@ -475,7 +475,7 @@ impl Session {
         let mut value = serde_json::to_value(&part).map_err(bad)?;
         self.keep_named(&mut value, lib, kept)?;
         let mut part: Part = serde_json::from_value(value).map_err(bad)?;
-        part.manufacturer = self.my_maker(lib, &maker, &mut kept.written)?;
+        part.manufacturer = self.my_maker(lib, &maker, &part.meta, &mut kept.written)?;
         let copy = finish(
             LibCopy {
                 id: v5::lib_copy_id(lib, item),
@@ -494,12 +494,13 @@ impl Session {
         Ok((name, copy))
     }
 
-    /// The manufacturer named `maker` in library `lib`: its record there or among `written`, else a new one, added to
-    /// `written`.
+    /// The manufacturer named `maker` in library `lib`: its record there or among `written`, else a new one made with
+    /// the part whose facts are `with` ([`new_maker`]), added to `written`.
     pub(crate) fn my_maker(
         &self,
         lib: Uuid,
         maker: &str,
+        with: &ItemMeta,
         written: &mut Vec<LibDocument>,
     ) -> Result<LibRef, PartDraftError> {
         if let Some(r) = (self.libraries().documents(lib, Kind::Manufacturer).iter())
@@ -513,7 +514,7 @@ impl Session {
         {
             return Ok(r);
         }
-        let copy = new_maker(lib, maker)?;
+        let copy = new_maker(lib, maker, with)?;
         let r = lib_ref(lib, copy.item_id.as_uuid());
         written.push(LibDocument::Manufacturer(copy));
         Ok(r)
@@ -594,7 +595,7 @@ impl Session {
         // its licence; it has a new item ID and key, and the status of a new part of one's own. Nothing else of its
         // facts is carried: a fork's source, its confidence and its date are the other part's.
         let mut original = held.original.clone();
-        original.meta = ew_schema::ItemMeta {
+        original.meta = ItemMeta {
             licence: held.original.meta.licence.clone(),
             sources: held.original.meta.sources.clone(),
             ..Default::default()
@@ -631,7 +632,7 @@ impl Session {
         part.manufacturer = match held {
             Some(r) => r,
             None => {
-                let copy = new_maker(project, maker)?;
+                let copy = new_maker(project, maker, &part.meta)?;
                 let r = lib_ref(project, copy.item_id.as_uuid());
                 copies.push(
                     serde_json::to_value(LibDocument::Manufacturer(copy))
@@ -690,8 +691,10 @@ fn maker_named(c: &LibCopy<Manufacturer>, name: &str) -> bool {
             .is_some_and(|n| n.eq_ignore_ascii_case(name))
 }
 
-/// A new manufacturer record `name` in library `library`: item `v5(library, "manufacturer:<name>")`.
-fn new_maker(library: Uuid, name: &str) -> Result<LibCopy<Manufacturer>, PartDraftError> {
+/// A new manufacturer record `name` in library `library`: item `v5(library, "manufacturer:<name>")`. It is made
+/// together with a new part whose facts are `with`, and takes that part's licence and sources: the maker's name comes
+/// from the same place as the part.
+fn new_maker(library: Uuid, name: &str, with: &ItemMeta) -> Result<LibCopy<Manufacturer>, PartDraftError> {
     let key = Ident::from_input(name).map_err(|e| {
         PartDraftError::Field(crate::part_editor::said(
             "manufacturer",
@@ -708,7 +711,11 @@ fn new_maker(library: Uuid, name: &str) -> Result<LibCopy<Manufacturer>, PartDra
             version: "0.1.0".to_owned(),
             sha256: Sha256([0; 32]),
             item: Manufacturer {
-                meta: Default::default(),
+                meta: ItemMeta {
+                    licence: with.licence.clone(),
+                    sources: with.sources.clone(),
+                    ..Default::default()
+                },
                 key,
                 name: ew_mltext::MlText::neutral(name),
                 aliases: Vec::new(),
