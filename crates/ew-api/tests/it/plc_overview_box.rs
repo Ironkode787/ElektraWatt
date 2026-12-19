@@ -146,19 +146,20 @@ fn the_box_of_201k1_on_201_lists_its_channels_with_the_cells_of_its_valves() {
 }
 
 /// The printed cells of -201K1's rows: channel, address, symbol, function text, state, page. The sample's script puts
-/// the valves on the even outputs and names the two spare valves "Spare"; the odd outputs are deactivated. Its input
+/// the valves on the even outputs, the two cylinders' valves printing their cylinder's function text (Clamp, Eject),
+/// and names the two spare valves "Spare"; the odd outputs are deactivated. Its input
 /// module -201K1-K1 follows with -201M2's two sensors plugged into its first two inputs, the other six spare.
 const EXPECTED_ROWS: [[&str; 6]; 16] = [
-    ["0", "Q0.0", "", "", "used", "201-E4"],
+    ["0", "Q0.0", "", "Clamp", "used", "201-E4"],
     ["1", "Q0.1", "", "", "deactivated", ""],
-    ["2", "Q0.2", "", "", "used", "201-E6"],
+    ["2", "Q0.2", "", "Eject", "used", "201-E6"],
     ["3", "Q0.3", "", "", "deactivated", ""],
     ["4", "Q0.4", "", "Spare", "used", "201-E8"],
     ["5", "Q0.5", "", "", "deactivated", ""],
     ["6", "Q0.6", "", "Spare", "used", "201-E9"],
     ["7", "Q0.7", "", "", "deactivated", ""],
-    ["0", "I0.0", "", "-201M2 retracted", "used", "105.1-H0"],
-    ["1", "I0.1", "", "-201M2 extended", "used", "105.1-H0"],
+    ["0", "I0.0", "", "Eject retracted", "used", "105.1-H0"],
+    ["1", "I0.1", "", "Eject extended", "used", "105.1-H0"],
     ["2", "I0.2", "", "", "spare", "105.1-H0"],
     ["3", "I0.3", "", "", "spare", "105.1-H0"],
     ["4", "I0.4", "", "", "spare", "105.1-H0"],

@@ -48,5 +48,5 @@ data,+FLD-201B1,Device,,EW-GEN-CYS-1,+FLD
 data,+FLD-201B2,Device,,EW-GEN-CYS-1,+FLD
 data,+FLD-201B3,Device,,EW-GEN-CYS-1,+FLD
 data,+FLD-201B4,Device,,EW-GEN-CYS-1,+FLD
-data,+FLD-201M1,Device,,EW-GEN-CYL-3,+FLD
-data,+FLD-201M2,Device,,EW-GEN-CYL-3,+FLD
+data,+FLD-201M1,Device,Clamp,EW-GEN-CYL-3,+FLD
+data,+FLD-201M2,Device,Eject,EW-GEN-CYL-3,+FLD

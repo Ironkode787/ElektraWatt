@@ -736,7 +736,7 @@ fn a_sensor_plugs_into_the_input_module_of_the_terminal_that_drives_it() {
     let cells = card_cells(&s, page, &held);
     assert_eq!(cells.len(), 1, "{cells:?}");
     assert!(
-        cells[0].starts_with(&format!("{held} (")) && cells[0].ends_with(")\n-201M1 extended"),
+        cells[0].starts_with(&format!("{held} (")) && cells[0].ends_with(")\nClamp extended"),
         "{cells:?}"
     );
     assert_eq!(
@@ -1112,7 +1112,7 @@ fn the_window_shows_a_cylinder_s_sensors_and_sets_their_part() {
     // Its Function text row shows the automatic text it prints, inherited from its cylinder.
     let function = row("device/function_text");
     assert!(
-        matches!(&function.value, ew_api::output::RowValue::One { text, .. } if text == "-201M1 retracted"),
+        matches!(&function.value, ew_api::output::RowValue::One { text, .. } if text == "Clamp retracted"),
         "{:?}",
         function.value
     );

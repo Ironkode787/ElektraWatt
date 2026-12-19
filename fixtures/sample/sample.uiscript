@@ -1050,9 +1050,9 @@
 {"action":"select.set","params":{"refs":["tag:-201M2"]}}
 {"action":"props.set","params":{"row":"device/duty.load","value":"300"}}
 {"action":"select.set","params":{"refs":["tag:-201M1"]}}
-{"action":"props.set","params":{"row":"device/function_text","value":"Clamp the part"}}
+{"action":"props.set","params":{"row":"device/function_text","value":"Clamp"}}
 {"action":"select.set","params":{"refs":["tag:-201M2"]}}
-{"action":"props.set","params":{"row":"device/function_text","value":"Push the part off the conveyor"}}
+{"action":"props.set","params":{"row":"device/function_text","value":"Eject"}}
 {"action":"fluid.add_sensors","params":{"actuators":["tag:-201M1","tag:-201M2"]}}
 {"action":"plc.rack_editor","params":{"station":"tag:-201K1"}}
 {"action":"plc.rack_add","params":{"part":"EW-GEN-VTI-1"}}
