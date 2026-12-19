@@ -1053,7 +1053,12 @@
 {"action":"props.set","params":{"row":"device/function_text","value":"Clamp"}}
 {"action":"select.set","params":{"refs":["tag:-201M2"]}}
 {"action":"props.set","params":{"row":"device/function_text","value":"Eject"}}
+{"action":"command.run","params":{"cmd":"rep.text_set","params":{"rep":"019b76da-a90f-7000-8000-00000000010f","slot":0,"pos":[7672916,1322917],"angle":0}}}
+{"action":"command.run","params":{"cmd":"rep.text_set","params":{"rep":"019b76da-a90f-7000-8000-00000000010f","slot":1,"pos":[11244790,1322917],"angle":0}}}
+{"action":"command.run","params":{"cmd":"rep.text_set","params":{"rep":"019b76da-a912-7000-8000-000000000112","slot":0,"pos":[7672916,1322917],"angle":0}}}
+{"action":"command.run","params":{"cmd":"rep.text_set","params":{"rep":"019b76da-a912-7000-8000-000000000112","slot":1,"pos":[11244790,1322917],"angle":0}}}
 {"action":"fluid.add_sensors","params":{"actuators":["tag:-201M1","tag:-201M2"]}}
+{"action":"command.run","params":{"cmd":"rep.move","params":{"reps":["019b76da-aa23-7000-8000-000000000223","019b76da-aa24-7000-8000-000000000224","019b76da-aa25-7000-8000-000000000225","019b76da-aa26-7000-8000-000000000226"],"steps":[0,-1]}}}
 {"action":"plc.rack_editor","params":{"station":"tag:-201K1"}}
 {"action":"plc.rack_add","params":{"part":"EW-GEN-VTI-1"}}
 {"action":"fluid.plug_sensor","params":{"sensors":["tag:-201B3","tag:-201B4"],"station":"tag:-201K1"}}
