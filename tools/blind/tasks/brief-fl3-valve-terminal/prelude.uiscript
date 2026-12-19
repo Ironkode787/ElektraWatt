@@ -1,0 +1,2 @@
+{"$schema":"ew.uiscript/1","label":"brief-fl3-valve-terminal prelude"}
+{"action":"file.open","params":{"dir":"project"}}

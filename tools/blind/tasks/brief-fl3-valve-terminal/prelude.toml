@@ -1,0 +1,7 @@
+# The class of every step of `prelude.uiscript`, in order: setup only. The start project is a copy of the sample
+# (`task.toml`: `start = "sample"`), whose pneumatics page shows a valve terminal driving two cylinders: the example
+# beside which the tester draws the new station.
+
+[[step]]
+action = "file.open"
+class = "setup"

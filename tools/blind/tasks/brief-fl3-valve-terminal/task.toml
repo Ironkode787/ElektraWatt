@@ -1,0 +1,23 @@
+# A persona brief of M5's first round (plan section 7, step 1a): the job of a designer from another ECAD tool of
+# WP-S2.20's "Done means", on a copy of the sample's machine. `check-brief brief-fl3-valve-terminal` proves it runnable
+# by replaying `solution.uiscript` and deciding `acceptance.toml` on its exports.
+kind = "brief"
+grade = 3
+version = 1
+turn_budget = 120
+senses = ["text", "visual"]
+requires = [
+    "part: EW-GEN-VTM-2",
+    "part: EW-GEN-CYL-3",
+    "part: EW-GEN-FCV-1",
+    "part: EW-GEN-CYS-1",
+    "part: EW-GEN-AIR-1",
+    "action: fluid.drive",
+    "action: parts.new",
+    "action: fluid.air",
+    "action: lists.export",
+]
+areas = ["fluid power", "valve terminals", "drive a cylinder", "parts", "sensors", "air consumption", "panel layout", "lists"]
+task_id = "FL3"
+rounds = ["M5"]
+start = "sample"
