@@ -270,6 +270,39 @@ fn a_row_of_two_definitions_makes_one_piece() {
     );
 }
 
+/// Rule 8: a proximity switch is the cylinder sensor's mark alone, the main piece naming no pin; its wires (device
+/// connections) are pins no piece takes, each with its description.
+#[test]
+fn a_sensor_comes_in_as_its_mark_with_its_wires_held() {
+    let wire = |name: &str, description: &str| {
+        format!(
+            r#"<functiontemplate connectionDesignation="{name}" connectiondescription="{description}" functiondefinition="1302.1.1"/>"#
+        )
+    };
+    let templates = [
+        r#"<functiontemplate functiondefinition="603.99.1"/>"#.to_owned(),
+        wire("BK", "Out"),
+        wire("BN", "L+"),
+        wire("BU", "L-"),
+    ]
+    .concat();
+    let read = read(&part("EXA.900", "", "", &templates), &[]);
+    let s = &read.drafts[0].body;
+    assert_eq!(
+        pieces(&read.drafts[0]),
+        [("ew.fn.cylinder-sensor".to_owned(), true, Vec::new())]
+    );
+    assert_eq!(
+        s["cp_pattern"],
+        json!([
+            {"idx": 0, "designation": "BK", "eplan.description": "Out"},
+            {"idx": 1, "designation": "BN", "eplan.description": "L+"},
+            {"idx": 2, "designation": "BU", "eplan.description": "L-"},
+        ])
+    );
+    assert!(!codes(&read).contains(&Code::imp(202)), "{:?}", read.entries);
+}
+
 /// Rule 1: a tube and a fitting by their product subgroup, without piece or pin: a tube's colour from its connection's
 /// designation where it is a colour code; a fitting is an accessory with a fitting's section, its macro unread.
 #[test]

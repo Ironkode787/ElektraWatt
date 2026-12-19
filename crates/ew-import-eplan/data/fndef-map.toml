@@ -156,6 +156,13 @@ group = "1"
 id = "3"
 fndef = "ew.fn.plug-fluid"
 
+# A proximity switch is the mark of a mountable cylinder sensor, alone: no number of EPLAN's tells its electrical piece
+# (PNP or NPN, normally open or closed); its wires are held as pins no piece takes (rule 8).
+[[map]]
+category = "603"
+group = "99"
+fndef = "ew.fn.cylinder-sensor"
+
 [[map]]
 category = "6100"
 group = "1"
