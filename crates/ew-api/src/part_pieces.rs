@@ -280,6 +280,15 @@ pub fn piece_is_for(key: &str, kind: ew_derive::part_fields::PneuKind) -> bool {
         .is_some_and(|d| kind.is_for(d.item.category.0.as_str(), d.item.category.1.as_str()))
 }
 
+/// Whether the starter function of key `key` has electrical pins: a point of the electrical discipline a wire is drawn
+/// to, as a sensor's electrical piece has (doc 07 §5.14.5 rule 1); a mark, a piece of ports alone or a coil inside its
+/// valve has none.
+pub fn has_electrical_pins(key: &str) -> bool {
+    crate::output::starter_fndef_by_key(key).is_some_and(|d| {
+        (d.item.cps.iter()).any(|c| c.physical && c.discipline == ew_schema::Discipline::Electrical)
+    })
+}
+
 /// The solenoids the valve function of starter key `key` names ([`ew_derive::part_fields::solenoids_of`]); none for a
 /// function of no valve.
 fn solenoids_of_key(key: &str) -> Vec<String> {
@@ -459,6 +468,18 @@ impl PartSheet {
             .filter(|n| !named.iter().any(|m| m == n) && self.pins.iter().any(|p| p.name == *n))
             .map(str::to_owned)
             .collect()
+    }
+
+    /// Whether the card offers Its electrical piece: choose… (doc 07 §5.14.5 rule 1): pins wait for a piece and no row
+    /// is yet being chosen ([`PartSheet::piece_takes_wires`]).
+    pub fn asks_electrical_piece(&self) -> bool {
+        !self.waiting_pins().is_empty() && !self.pieces.iter().any(|p| p.what.is_empty())
+    }
+
+    /// Whether piece `i` (from 0) is the one chosen for the waiting pins: a row with nothing chosen while pins wait. Its
+    /// What it is offers the functions with electrical pins alone ([`has_electrical_pins`]).
+    pub fn piece_takes_wires(&self, i: usize) -> bool {
+        self.pieces.get(i).is_some_and(|p| p.what.is_empty()) && !self.waiting_pins().is_empty()
     }
 
     /// The pins follow the pieces or the levels: a pin a row names is kept with its index and what it carries, a new

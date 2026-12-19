@@ -147,7 +147,12 @@ is a second format, read as narrowly as the part file: a few attributes of one v
     a port's thread where the held port has none, a tube's colour where the held tube has none, a cylinder's sizes
     where the held cylinder has none: what a person typed stays. The file's pieces take the place of the held ones,
     as before, but a held piece on pins the file gives no piece stays, on those pins by their names: a sensor whose
-    electrical piece a person chose keeps it.
+    electrical piece a person chose keeps it. A black box is the import's own fallback, never a person's choice to
+    keep: a held black box whose pins the file's reading now gives another place (a piece, waiting wires, or no piece
+    at all for a tube or a fitting) goes, with the pins the import alone made; what a person chose (another function
+    on those pins, a clamp, a typed thread, a changed kind) stays. What a person typed on a pin (its clamp, its
+    sizes) goes over to the file's pin of the same name; a pin that goes with it is named in a note (EW-IMP-211), so
+    nothing typed is dropped without a word.
 
 **The fluid rows** of `fndef-map.toml` map EPLAN's fluid function definitions, by the numbers of EPLAN's published
 table of function definitions, to the starter set's where the two have the same connection points. A row may leave out
@@ -212,15 +217,17 @@ optional member `of`; a user's table without it reads as before. `IMPORTER_VERSI
 
 **Checks and lists.** EW-IMP-208 (info): a part's pieces are read from its schematic macro. EW-IMP-209 (warning): a
 part's schematic macro is not read, with why. EW-IMP-210 (info): a sensor comes in as its mark, plugged only, until a
-person chooses its electrical piece. EW-IMP-202 is said once per definition of a part, only where a named point
+person chooses its electrical piece. EW-IMP-211 (warning): a part read again loses pins a person typed on. EW-IMP-202 is said once per definition of a part, only where a named point
 becomes a generic pin, and for a valve whose actuation no function names alone. Their words, en-GB and nl-NL:
 
 | Note | en-GB | nl-NL |
 |---|---|---|
 | EW-IMP-208 | the pieces and ports of part “{part}” are read from its schematic macro “{macro}”: its part file holds no function template | de delen en poorten van artikel “{part}” zijn gelezen uit zijn schemamacro “{macro}”: het artikelbestand heeft geen functiesjabloon |
+| EW-IMP-208, no fluid variant | the pieces and ports of part “{part}” are read from the first variant of its schematic macro “{macro}”, which has no fluid variant: its part file holds no function template; check them in Parts | de delen en poorten van artikel “{part}” zijn gelezen uit de eerste variant van zijn schemamacro “{macro}”, die geen fluïdumvariant heeft: het artikelbestand bevat geen functiesjabloon; controleer ze in Artikelen |
 | EW-IMP-209, not in the file | part “{part}” names its schematic macro “{macro}”, which the file does not hold: it comes in without pieces; choose what it is in Parts | artikel “{part}” noemt zijn schemamacro “{macro}”, die het bestand niet bevat: het komt binnen zonder delen; kies in Artikelen wat het is |
 | EW-IMP-209, not readable | the schematic macro “{macro}” of part “{part}” cannot be read: it comes in without pieces; choose what it is in Parts | de schemamacro “{macro}” van artikel “{part}” kan niet worden gelezen: het komt binnen zonder delen; kies in Artikelen wat het is |
 | EW-IMP-210 | sensor part “{part}” comes in as its cylinder sensor mark, plugged only: its file does not say which electrical piece its wires {pins} are (PNP or NPN, normally open or closed); choose its electrical piece in Parts, and it takes those wires by their names | sensorartikel “{part}” komt binnen als zijn cilindersensormarkering, alleen ingestoken: het bestand zegt niet welk elektrisch deel zijn draden {pins} zijn (PNP of NPN, maakcontact of verbreekcontact); kies in Artikelen zijn elektrische deel, dan neemt het die draden op hun naam over |
+| EW-IMP-211 | part “{part}” read again no longer has its pins {pins}, on which clamp data was typed: the file gives them no place; type it again on the pins that take its wires | artikel “{part}” opnieuw gelezen heeft zijn aansluitingen {pins} niet meer, waarop klemgegevens waren ingevuld: het bestand geeft ze geen plaats; vul ze opnieuw in bij de aansluitingen die zijn draden nemen |
 | EW-IMP-202, a valve's actuation | valve part “{part}” has {coils} coils and {pilots} pilot ports, which no valve function of its way names alone: it keeps the function of its row, with its solenoids as far as the coils go; choose its valve function in Parts, or name it in a row of your own | ventielartikel “{part}” heeft {coils} spoelen en {pilots} stuurpoorten, die geen enkele ventielfunctie van zijn wegen alleen noemt: het houdt de functie van zijn regel, met zijn spoelnummers zover de spoelen reiken; kies in Artikelen zijn ventielfunctie, of noem die in een eigen regel |
 
 `{macro}` is the macro's file name, without its folders. In the window, What was read says for each row of an EPLAN

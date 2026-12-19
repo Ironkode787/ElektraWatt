@@ -1063,8 +1063,8 @@ fn colour(text: &str) -> Option<Value> {
 
 /// What a part's schematic macro gave (doc 14 §5.2.1 rule 3).
 enum MacroRead {
-    /// Its functions.
-    Found(Vec<Template>),
+    /// Its functions, and whether they are of its fluid variant (else of its first).
+    Found(Vec<Template>, bool),
     /// The archive does not hold it.
     Absent,
     /// It is above a limit, no XML, of another PXF version or without a function.
@@ -1077,7 +1077,7 @@ enum MacroRead {
 struct Macros {
     members: Vec<(String, Vec<u8>)>,
     over: Vec<String>,
-    read: BTreeMap<usize, Option<Vec<Template>>>,
+    read: BTreeMap<usize, Option<(Vec<Template>, bool)>>,
     named: Vec<String>,
 }
 
@@ -1120,7 +1120,7 @@ impl Macros {
                 .and_then(|t| crate::macro_fns::functions(&t))
         });
         match functions {
-            Some(t) => (file, MacroRead::Found(t.clone())),
+            Some((t, fluid)) => (file, MacroRead::Found(t.clone(), *fluid)),
             None => (file, MacroRead::Unreadable),
         }
     }
@@ -1266,7 +1266,14 @@ fn draft(
                     ew_interop_api::Datum::from_file(file),
                 );
                 let (code, severity, say) = match what {
-                    MacroRead::Found(_) => (208, Severity::Info, EplanSay::MacroRead { part, macro_file }),
+                    MacroRead::Found(_, true) => {
+                        (208, Severity::Info, EplanSay::MacroRead { part, macro_file })
+                    }
+                    MacroRead::Found(_, false) => (
+                        208,
+                        Severity::Info,
+                        EplanSay::MacroReadNotFluid { part, macro_file },
+                    ),
                     MacroRead::Absent => (209, Severity::Warning, EplanSay::MacroAbsent { part, macro_file }),
                     MacroRead::Unreadable => (
                         209,
@@ -1277,7 +1284,7 @@ fn draft(
                 notes.push(Code::imp(code), severity, say, Some(member), at);
             }
             let templates = match &read {
-                Some((_, MacroRead::Found(t))) => t.as_slice(),
+                Some((_, MacroRead::Found(t, _))) => t.as_slice(),
                 _ => own,
             };
             pins(article, templates, fndefs, notes, member, &mut body);

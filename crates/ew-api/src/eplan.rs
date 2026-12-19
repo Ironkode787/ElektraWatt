@@ -451,8 +451,50 @@ pub struct PartUpdates {
 /// them), the free properties, the size, the importer's own members and its provenance; of its pneumatic section (doc
 /// 14 §5.2.1 rule 12) a cylinder's piston and stroke, a port's thread and a tube's colour where the held part has none,
 /// so what a person typed stays. What the file does not carry (technical data, category, contacts, the other sections,
-/// the potential roles of unchanged pins) stays.
-fn merged(held: &Part, new: &Part) -> Part {
+/// the potential roles of unchanged pins) stays. A held black box is the import's own fallback, never kept over what
+/// the file's reading now gives its pins (a piece, waiting wires, no piece for a tube or a fitting); a pin a person typed
+/// clamp data on that goes is named in a note (rule 12, EW-IMP-211).
+fn merged(held: &Part, new: &Part) -> (Part, Vec<ReportEntry>) {
+    let out = merged_part(held, new);
+    let gone: Vec<&str> = (held.cp_pattern.iter())
+        .filter(|c| typed(c) && !out.cp_pattern.iter().any(|o| o.designation == c.designation))
+        .map(|c| c.designation.as_str())
+        .collect();
+    let mut notes = Vec::new();
+    if !gone.is_empty() {
+        notes.push(ReportEntry::new(
+            crate::import::Code::imp(211),
+            Severity::Warning,
+            ew_interop_api::EplanSay::TypedPinsDropped {
+                part: ew_interop_api::Datum::from_file(new.part_number.as_str()),
+                pins: ew_interop_api::Datum::from_file(gone.join(", ")),
+            },
+        ));
+    }
+    (out, notes)
+}
+
+/// Whether a person typed clamp data on pin `c`: what the import never writes on a pin.
+fn typed(c: &ew_schema::CpData) -> bool {
+    c.potential_role.is_some()
+        || c.level.is_some()
+        || c.side.is_some()
+        || c.clamp.is_some()
+        || c.clamp_type.is_some()
+        || c.csa_min.is_some()
+        || c.csa_max.is_some()
+        || c.max_conductors.is_some()
+        || c.twin_ferrule
+        || c.face.is_some()
+}
+
+/// Whether template entry `t` is the generic black box, the import's fallback for a function it does not know.
+fn black_box(t: &ew_schema::TemplateFn) -> bool {
+    crate::output::starter_fndef_key(t.fndef.item.as_uuid()) == Some(ew_schema::starter::FN_BLACKBOX)
+}
+
+/// [`merged`]'s part.
+fn merged_part(held: &Part, new: &Part) -> Part {
     let mut out = held.clone();
     if !new.description.is_empty() {
         out.description = new.description.clone();
@@ -469,13 +511,14 @@ fn merged(held: &Part, new: &Part) -> Part {
     if !new.cp_pattern.is_empty() {
         let mut cps = ew_schema::KeyedList::new();
         for cp in &new.cp_pattern {
-            let same = held
-                .cp_pattern
-                .iter()
-                .find(|h| h.idx == cp.idx && h.designation == cp.designation);
+            // What a person typed on a pin goes over to the file's pin of the same name, wherever it now stands.
+            let same = (held.cp_pattern.iter())
+                .find(|h| h.idx == cp.idx && h.designation == cp.designation)
+                .or_else(|| held.cp_pattern.iter().find(|h| h.designation == cp.designation));
             cps.insert(match same {
                 Some(h) => {
                     let mut kept = h.clone();
+                    kept.idx = cp.idx;
                     kept.extra.extend(cp.extra.clone());
                     kept
                 }
@@ -495,7 +538,7 @@ fn merged(held: &Part, new: &Part) -> Part {
                 .map(|c| c.idx)
         };
         let mut template = new.function_template.clone();
-        for t in &held.function_template {
+        for t in held.function_template.iter().filter(|t| !black_box(t)) {
             let names: Vec<&str> = (t.cps.iter())
                 .filter_map(|i| held.cp_pattern.iter().find(|c| c.idx == *i))
                 .map(|c| c.designation.as_str())
@@ -520,6 +563,19 @@ fn merged(held: &Part, new: &Part) -> Part {
         {
             out.sections.fluid.get_or_insert_with(Default::default).solenoids = fluid.solenoids.clone();
         }
+    } else if new.kind == PartKind::Tube || fluid.fitting.is_some() {
+        // A tube or a fitting has no piece: the held black box goes, with the pins it alone took.
+        let boxed: Vec<u16> = (held.function_template.iter().filter(|t| black_box(t)))
+            .flat_map(|t| t.cps.clone())
+            .collect();
+        out.function_template.retain(|t| !black_box(t));
+        let kept: Vec<u16> = out.function_template.iter().flat_map(|t| t.cps.clone()).collect();
+        let gone: Vec<u16> = boxed.into_iter().filter(|i| !kept.contains(i)).collect();
+        let mut cps = ew_schema::KeyedList::new();
+        for c in out.cp_pattern.iter().filter(|c| !gone.contains(&c.idx)) {
+            cps.insert(c.clone());
+        }
+        out.cp_pattern = cps;
     }
     if let Some(sizes) = fluid.cylinder {
         let kept = (out.sections.fluid.get_or_insert_with(Default::default).cylinder)
@@ -702,7 +758,7 @@ impl Session {
                 continue;
             };
             matched.push((number, held.id.as_uuid()));
-            let item = merged(&held.item, &new.item);
+            let item = merged_part(&held.item, &new.item);
             if item == held.item {
                 continue;
             }

@@ -12,24 +12,25 @@ use crate::parts::Template;
 /// EPLAN's fluid representation of a macro variant (`MacroFuncType`).
 const FLUID_VARIANT: &str = "8";
 
-/// The functions of the macro `text`, in document order, or `None` where it is no XML under the symbol import's
-/// limits, of another PXF version, or holds no function.
-pub(crate) fn functions(text: &str) -> Option<Vec<Template>> {
+/// The functions of the macro `text`, in document order, and whether they are of its fluid variant (else of its first,
+/// where it has none); `None` where it is no XML under the symbol import's limits, of another PXF version, or holds
+/// no function.
+pub(crate) fn functions(text: &str) -> Option<(Vec<Template>, bool)> {
     let doc = crate::pxf::xml(text.trim_start_matches('\u{feff}')).ok()?;
     let root = doc.root_element();
     if !root.has_tag_name("EplanPxfRoot") || root.attribute("PxfVersion") != Some("1.23") {
         return None;
     }
     let mut variants = root.children().filter(|n| n.has_tag_name("MacroVariant"));
-    let variant = (variants.clone())
-        .find(|v| v.attribute("MacroFuncType").map(str::trim) == Some(FLUID_VARIANT))
-        .or_else(|| variants.next())?;
+    let fluid =
+        (variants.clone()).find(|v| v.attribute("MacroFuncType").map(str::trim) == Some(FLUID_VARIANT));
+    let variant = fluid.or_else(|| variants.next())?;
     let out: Vec<Template> = variant
         .descendants()
         .filter(|n| n.has_tag_name("O17"))
         .filter_map(function)
         .collect();
-    (!out.is_empty()).then_some(out)
+    (!out.is_empty()).then_some((out, fluid.is_some()))
 }
 
 /// One function element: its definition from `A1381`, `A1382`, `A1383` (none empty), its points `A185` and their

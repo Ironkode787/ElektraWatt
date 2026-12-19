@@ -22,6 +22,10 @@ use serde::Serialize;
 use serde_json::{Map, Value, json};
 use sha2::Digest;
 
+/// How a source that does not carry the whole part lays it over the part held ([`Placer::merging`]): the held part,
+/// the source's; the merged and the notes on it.
+pub type Merge = fn(&Part, &Part) -> (Part, Vec<ReportEntry>);
+
 use crate::map::{ColumnMap, Member};
 use crate::table::{self, Cell, Sheet, SourceFormat};
 
@@ -1126,8 +1130,9 @@ pub struct Placer<'a> {
     /// (manufacturer key, pn_norm) → (line, the part as first read).
     seen: BTreeMap<(String, String), (u32, Part)>,
     report: ImportReport,
-    /// How a part the target holds takes what the source knows of it: the held part and the source's, the merged.
-    merge: Option<fn(&Part, &Part) -> Part>,
+    /// How a part the target holds takes what the source knows of it: the held part and the source's, the merged
+    /// and its notes, which the row's place is given.
+    merge: Option<Merge>,
 }
 
 impl<'a> Placer<'a> {
@@ -1152,9 +1157,10 @@ impl<'a> Placer<'a> {
     }
 
     /// A source that does not carry the whole part (EPLAN's) lays what it knows over the part the target holds with
-    /// `merge` (the held part, the source's) instead of replacing it: what a user added to the held part stays.
+    /// `merge` (the held part, the source's) instead of replacing it: what a user added to the held part stays; the
+    /// notes it gives stand at the row.
     #[must_use]
-    pub fn merging(mut self, merge: fn(&Part, &Part) -> Part) -> Placer<'a> {
+    pub fn merging(mut self, merge: Merge) -> Placer<'a> {
         self.merge = Some(merge);
         self
     }
@@ -1338,7 +1344,13 @@ impl<'a> Placer<'a> {
             self.seen.insert(dedupe, (line, part.clone()));
             let held = held_first.or_else(|| (target.existing)(item));
             let part = match (&held, self.merge) {
-                (Some(h), Some(merge)) => merge(&h.item, &part),
+                (Some(h), Some(merge)) => {
+                    let (merged, notes) = merge(&h.item, &part);
+                    for n in notes {
+                        self.report.push(n.at(self.at(line, Some(&name))));
+                    }
+                    merged
+                }
                 _ => part,
             };
             let (status, doc) = match held {

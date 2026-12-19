@@ -197,6 +197,11 @@ fn a_cylinder_takes_its_piece_from_its_macro_and_its_threads_from_its_part() {
     let one_line = xml.replace("G1/8&#10;G1/8", "G1/8");
     let read = self::read(&one_line, &[("acme/cy-32.EMS", &macro_text)]);
     assert!(read.drafts[0].body["sections"]["fluid"].get("ports").is_none());
+    // A macro without a fluid variant is read from its first, and the note says so.
+    let other = pxf("1.23", &[("1", func("5500.2.1", Some("1;2")))]);
+    let read = self::read(&xml, &[("acme/cy-32.EMS", &other)]);
+    assert_eq!(self::said(&read, 208), ["eplan-macro-read-not-fluid"]);
+    assert_eq!(pieces(&read.drafts[0])[0].2, pins(&["1", "2"]));
 }
 
 /// Rules 5 and 7: a solenoid valve's macro names its ports one connection at a time (6002), its coil on an electrical

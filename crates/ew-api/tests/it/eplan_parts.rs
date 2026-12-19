@@ -640,6 +640,116 @@ fn a_re_import_lays_the_file_s_cylinder_sizes_over_what_the_held_part_lacks() {
     );
 }
 
+/// Doc 14 §5.2.1 rule 12: parts an earlier importer left as black boxes, read again, come in as the file's reading
+/// gives them: the sensor its mark alone with its wires waiting (a clamp typed on a wire going over to it), the tube
+/// with no piece and no pin (the clamp typed on its pin named in a note, EW-IMP-211); a sensor whose black box a person
+/// replaced by a function keeps that function; made-up parts.
+#[test]
+fn a_re_import_repairs_the_black_boxes_an_earlier_import_left() {
+    let root = Dir(ew_testdir::fresh_dir("eplan-black-boxes"));
+    let tiers = LibraryTiers {
+        company: vec![root.0.join("company")],
+        ..common::tiers(&root.0)
+    };
+    let mut reg = Registry::open(&tiers).unwrap();
+    let lib = (reg.create(&root.0.join("company").join("mine.ewlib"), "mine", "Mine", "NOASSERTION")).unwrap();
+    let wires = |def: &str| {
+        ["BK", "BN", "BU"]
+            .map(|w| format!(r#"<functiontemplate connectionDesignation="{w}" functiondefinition="{def}"/>"#))
+            .concat()
+    };
+    let parts = |sensor: &str, wire: &str, tube: &str| {
+        format!(
+            r#"<partsmanagement>
+            <part P_ARTICLE_PARTNR="SNS-1" P_ARTICLE_MANUFACTURER="Acme">{sensor}{w}</part>
+            <part P_ARTICLE_PARTNR="SNS-2" P_ARTICLE_MANUFACTURER="Acme">{sensor}{w}</part>
+            <part P_ARTICLE_PARTNR="TUB-1" P_ARTICLE_MANUFACTURER="Acme" {tube}>
+                <functiontemplate connectionDesignation="BU" functiondefinition="4.1.15"/></part>
+            </partsmanagement>"#,
+            w = wires(wire)
+        )
+    };
+    // As the earlier importer left them: every template a black box, the tube a device with a pin.
+    let old = parts("", "9999.9.9", "");
+    let new = parts(
+        r#"<functiontemplate functiondefinition="603.99.1"/>"#,
+        "1302.1.1",
+        r#"P_ARTICLE_PRODUCTSUBGROUP="82""#,
+    );
+    let write = (None, true, false);
+    let fndefs = eplan::fndef_map(None).unwrap();
+    let input = |xml: &str| ImportInput::new("p.xml", xml.as_bytes().to_vec()).unwrap();
+    let first = eplan::import_into_library(&mut reg, lib, &input(&old), &fndefs, write, false).unwrap();
+    let held = |reg: &Registry, number: &str| -> ew_schema::LibCopy<ew_schema::Part> {
+        let item = (first.import.parts.iter())
+            .find_map(|d| match d {
+                LibDocument::Part(p) if p.item.part_number.as_str() == number => Some(p.item_id.as_uuid()),
+                _ => None,
+            })
+            .expect(number);
+        match reg.resolve(&LibRef {
+            library: Id::from_uuid(lib),
+            item: Id::from_uuid(item),
+            version_req: "*".into(),
+            extra: Default::default(),
+        }) {
+            Ok(LibDocument::Part(p)) => p,
+            other => panic!("{number}: {other:?}"),
+        }
+    };
+    let key = |t: &ew_schema::TemplateFn| {
+        [starter::FN_BLACKBOX, "ew.fn.cylinder-sensor", "ew.fn.proximity-sensor-pnp"]
+            .into_iter()
+            .find(|k| t.fndef.item.as_uuid() == Uuid::new_v5(&starter::LIBRARY, k.as_bytes()))
+            .unwrap_or("another")
+    };
+    assert!(
+        ["SNS-1", "SNS-2", "TUB-1"]
+            .iter()
+            .all(|n| held(&reg, n).item.function_template.iter().all(|t| key(t) == starter::FN_BLACKBOX)),
+        "the earlier import's black boxes"
+    );
+    // A person typed a clamp on a sensor's wire and on the tube's pin, and replaced SNS-2's black box by a function.
+    let clamp = |p: &mut ew_schema::LibCopy<ew_schema::Part>, pin: &str| {
+        let mut c = p.item.cp_pattern.iter().find(|c| c.designation.as_str() == pin).unwrap().clone();
+        c.max_conductors = Some(2);
+        p.item.cp_pattern.insert(c);
+        p.version = "1.0.5".into();
+    };
+    let mut sensor = held(&reg, "SNS-1");
+    clamp(&mut sensor, "BK");
+    let mut tube = held(&reg, "TUB-1");
+    clamp(&mut tube, "BU");
+    let mut chosen = held(&reg, "SNS-2");
+    chosen.item.function_template[0].fndef.item =
+        Id::from_uuid(Uuid::new_v5(&starter::LIBRARY, b"ew.fn.proximity-sensor-pnp"));
+    chosen.version = "1.0.5".into();
+    let docs = [sensor, tube, chosen].map(LibDocument::Part);
+    reg.write(lib, &docs).unwrap();
+    let again = eplan::import_into_library(&mut reg, lib, &input(&new), &fndefs, write, false).unwrap();
+    // The sensor: its mark alone, the wires no entry takes, the typed clamp on its wire.
+    let sensor = held(&reg, "SNS-1").item;
+    let entries: Vec<(&str, Vec<u16>)> = (sensor.function_template.iter())
+        .map(|t| (key(t), t.cps.clone()))
+        .collect();
+    assert_eq!(entries, [("ew.fn.cylinder-sensor", vec![])]);
+    let bk = sensor.cp_pattern.iter().find(|c| c.designation.as_str() == "BK").expect("BK");
+    assert_eq!(bk.max_conductors, Some(2));
+    assert_eq!(sensor.cp_pattern.iter().count(), 3);
+    // The tube: no piece, no pin, and a note names the pin typed on.
+    let tube = held(&reg, "TUB-1").item;
+    assert_eq!(tube.kind, ew_schema::PartKind::Tube);
+    assert!(tube.function_template.is_empty() && tube.cp_pattern.iter().next().is_none());
+    let note = (again.import.report.entries.iter())
+        .find(|e| e.code == ew_api::import::Code::imp(211))
+        .expect("the note on the typed pin");
+    assert!(format!("{:?}", note.say).contains("BU") && format!("{:?}", note.say).contains("TUB-1"));
+    // The function a person chose stays on the wires.
+    let chosen = held(&reg, "SNS-2").item;
+    let keys: Vec<&str> = chosen.function_template.iter().map(key).collect();
+    assert_eq!(keys, ["ew.fn.cylinder-sensor", "ew.fn.proximity-sensor-pnp"]);
+}
+
 /// An imported proximity switch (doc 14 §5.2.1 rule 8, doc 07 §5.14.5): its sheet shows the mark alone and its wires
 /// waiting; the electrical piece chosen with its cells empty takes them by their names (the three-wire PNP sensor's
 /// BN, BK, BU, whatever the file's order), and Save binds each to its point; made-up part.
@@ -692,7 +802,14 @@ fn an_imported_sensor_s_electrical_piece_takes_its_wires_by_name() {
     };
     assert_eq!(pieces(&d), [("ew.fn.cylinder-sensor".to_owned(), vec![])]);
     assert_eq!(d.waiting_pins(), ["BK", "BN", "BU"]);
+    // The card asks for its electrical piece while no row is being chosen; the row added for it lists the functions
+    // with electrical pins alone (doc 07 §5.14.5 rule 1).
+    assert!(d.asks_electrical_piece());
     d.add_piece();
+    assert!(!d.asks_electrical_piece() && d.piece_takes_wires(1) && !d.piece_takes_wires(0));
+    let electrical = ew_api::part_pieces::has_electrical_pins;
+    assert!(electrical("ew.fn.proximity-sensor-pnp") && electrical("ew.fn.coil"));
+    assert!(!electrical("ew.fn.cylinder-sensor") && !electrical("ew.fn.cylinder-double-acting"));
     s.set_draft_field(&mut d, "pieces[1].what", "ew.fn.proximity-sensor-pnp")
         .unwrap();
     assert_eq!(
