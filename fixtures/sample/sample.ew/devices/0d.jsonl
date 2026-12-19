@@ -1,2 +1,2 @@
-{"$k":"device","id":"019b76da-a90d-7000-8000-00000000010d","tag":{"letter":"M","counter":1},"structure":{"location":"019b76da-a805-7000-8000-000000000005"},"parts":[{"part":{"copy":"2d22fb88-e08a-5a83-8452-353d0e86e15f"},"qty":"1"}],"duty":{"cycles":"12","load":"250"}}
+{"$k":"device","id":"019b76da-a90d-7000-8000-00000000010d","tag":{"letter":"M","counter":1},"structure":{"location":"019b76da-a805-7000-8000-000000000005"},"parts":[{"part":{"copy":"2d22fb88-e08a-5a83-8452-353d0e86e15f"},"qty":"1"}],"duty":{"cycles":"12","load":"250"},"function_text":"Clamp the part"}
 {"$k":"function","id":"019b76da-a90e-7000-8000-00000000010e","device":"019b76da-a90d-7000-8000-00000000010d","def":"e6dcc0c7-eba6-5483-b2cf-c3302e12c007","template_entry":0}
