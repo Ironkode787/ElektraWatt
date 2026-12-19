@@ -11,7 +11,9 @@ use std::collections::BTreeMap;
 
 use common::{Tmp, at, click, done, empty_point};
 use ew_viewmodel::actions::{self, ACTIONS, MenuEntry, menu_model};
-use ew_viewmodel::command_bar::{self, ButtonKind, CommandSize, Group, Tab, command_bar_of, hud, next_step};
+use ew_viewmodel::command_bar::{
+    self, ButtonKind, CHECK_STEP, CommandSize, Group, Tab, command_bar_of, hud, next_step,
+};
 use ew_viewmodel::pointer::HOVER_SLOP_PT;
 use ew_viewmodel::shell::{Mode, Outcome, ShellModel};
 use ew_viewmodel::{help, strings};
@@ -175,9 +177,9 @@ fn the_registry_places_every_command_once_and_the_app_menu_holds_every_action_on
     }
     for tab in Tab::ALL {
         assert!(strings::lookup(tab.label_key().as_str()).is_some());
-        if let Some(id) = next_step(tab) {
+        for id in next_step(tab).into_iter().chain([CHECK_STEP]) {
             assert!(actions::find(id).is_some(), "{tab:?}'s next step {id}");
-            assert!(strings::lookup(&format!("next-step-{}", tab.word())).is_some());
+            assert!(strings::lookup(&command_bar::step_key(id)).is_some(), "{id}");
         }
     }
 
@@ -256,6 +258,28 @@ fn the_draw_tab_mirror_opens_its_two_directions() {
         other => panic!("Mirror is {other:?}"),
     }
     s.shutdown();
+}
+
+/// Check project stands at the right end of the command row of every tab, so that it is looked for in one place; the
+/// Check tab's own next step, Export PDF, stands beside it, to its left.
+#[test]
+fn check_project_ends_the_command_row_of_every_tab() {
+    let tmp = Tmp::new("cb-check-step");
+    let s = shell(&tmp);
+    for tab in Tab::ALL {
+        let steps: Vec<&str> = command_bar_of(&s, tab).steps.iter().map(|b| b.id).collect();
+        let own = next_step(tab);
+        assert_eq!(steps.last().copied(), Some(CHECK_STEP), "{tab:?}: {steps:?}");
+        assert_eq!(steps.len(), 1 + usize::from(own.is_some()), "{tab:?}: {steps:?}");
+        assert!(own.is_none_or(|id| steps[0] == id), "{tab:?}: {steps:?}");
+        // The one button of the check is the step: no tab's groups hold a second Check project.
+        let in_groups = command_bar_of(&s, tab)
+            .groups
+            .iter()
+            .flat_map(|g| &g.buttons)
+            .any(|b| b.id == CHECK_STEP);
+        assert!(!in_groups, "{tab:?} holds Check project twice");
+    }
 }
 
 /// `view.command_tab` switches the bar's tab and `view.command_bar` collapses it, toggles without a parameter and

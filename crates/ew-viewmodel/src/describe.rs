@@ -979,7 +979,7 @@ fn command_bar_lines(model: &Whole, lines: &mut Vec<String>) {
         let buttons: Vec<String> = g.buttons.iter().map(bar_button).collect();
         lines.push(format!("  group \"{}\" {}", g.label, buttons.join(", ")));
     }
-    if let Some(next) = &bar.next {
+    for next in &bar.steps {
         lines.push(format!("  next step {}", bar_button(next)));
     }
 }

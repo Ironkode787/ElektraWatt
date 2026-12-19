@@ -74,7 +74,12 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     // PLC ▸ Workspace: the PLC workspace and the PLC guide, small: the workspace switch in the tab row does the
     // same, and Select and Wire lead the tab.
     placed(
-        place(Group::PlcWorkspace, 1, CommandSize::Small, None),
+        place(
+            Group::PlcWorkspace,
+            1,
+            CommandSize::Small,
+            Some(key!("bar-plc-workspace")),
+        ),
         "app-window",
         act("plc.workspace", View, Menu::Plc, &[], always, None, |s, _| {
             s.act_discipline_workspace("PLC")
@@ -254,7 +259,12 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     ),
     // Fluid ▸ Workspace: the Fluid workspace and the fluid guide, small as PLC's.
     placed(
-        place(Group::FluidWorkspace, 1, CommandSize::Small, None),
+        place(
+            Group::FluidWorkspace,
+            1,
+            CommandSize::Small,
+            Some(key!("bar-fluid-workspace")),
+        ),
         "app-window",
         act("fluid.workspace", View, Menu::Fluid, &[], always, None, |s, _| {
             s.act_discipline_workspace("Fluid")

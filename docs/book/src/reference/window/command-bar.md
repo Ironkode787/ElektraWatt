@@ -358,8 +358,9 @@ Opens the guide to the Fluid workspace: [Work in the Fluid workspace](../../how-
 
 ### Check project
 
-Checks the project now and lists the findings in the Messages panel, with the change since the last check. See
-[Messages](panels.md#messages).
+Checks the project now and lists the findings in the Messages panel, with the change since the last check. Its button
+is the blue one at the right end of the command row, on every tab, so that it stands in the same place wherever you
+work; on the Check tab **Export PDF** stands beside it. See [Messages](panels.md#messages).
 
 ### Next finding
 

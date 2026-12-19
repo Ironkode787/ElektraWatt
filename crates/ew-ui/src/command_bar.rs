@@ -26,7 +26,7 @@ use ew_viewmodel::strings;
 use serde_json::{Value, json};
 
 use crate::app::Event;
-use crate::components::Tip as _;
+use crate::components::{Kind, Tip as _};
 use crate::icons::{self, IconId};
 use crate::theme::shares::SEARCH_SHARE;
 use crate::theme::{self, Density, Tokens};
@@ -84,10 +84,10 @@ struct RowLayout {
     more: Vec<usize>,
     /// The More button.
     more_rect: Option<Rect>,
-    /// The next step's rectangle.
-    next: Option<Rect>,
-    /// Whether the next step shows its label (it shows its icon alone where that keeps every group whole).
-    next_labelled: bool,
+    /// The rectangles of the steps at the right end ([`CommandBarModel::steps`]), in their order.
+    steps: Vec<Rect>,
+    /// Whether the steps show their labels (they show their icons alone where that keeps every group whole).
+    steps_labelled: bool,
 }
 
 /// The height of the bar for `t`: the tab row, the command row unless collapsed, the bottom line.
@@ -220,7 +220,7 @@ fn group_width(ui: &Ui, t: &Tokens, g: &GroupModel) -> f32 {
     right + 2.0 * t.space_2
 }
 
-/// The size of the next-step Primary button, with its label or (`labelled` false) its icon alone.
+/// The size of a step's button at the right end, with its label or (`labelled` false) its icon alone.
 fn next_size(ui: &Ui, t: &Tokens, b: &CommandButton, labelled: bool) -> Vec2 {
     let label = if labelled {
         t.space_icon + crate::components::text_width(ui, &b.bar_label, theme::font(&t.type_body_strong))
@@ -231,24 +231,30 @@ fn next_size(ui: &Ui, t: &Tokens, b: &CommandButton, labelled: bool) -> Vec2 {
 }
 
 /// Lays out the command row of `model` in `row` (doc 16a §5.2): `space.3` gutters, the groups left to right with a
-/// 1-px divider between them, the next step at the right end; where the groups do not fit beside the next step's
-/// label, it shows its icon alone first (so that no group folds at 1920 in a language of long words), and
+/// 1-px divider between them, the steps at the right end; where the groups do not fit beside the steps' labels,
+/// they show their icons alone first (so that no group folds at 1920 in a language of long words), and
 /// groups that still do not fit collapse from the right, a group that collapses last after the others.
 fn layout_row(ui: &Ui, t: &Tokens, model: &CommandBarModel, row: Rect) -> RowLayout {
     let cy = row.center().y;
     let natural: Vec<f32> = model.groups.iter().map(|g| group_width(ui, t, g)).collect();
     let divider = t.border_width;
     let whole = natural.iter().sum::<f32>() + divider * model.groups.len().saturating_sub(1) as f32;
-    let available_beside = |next: Option<Vec2>| {
-        let right = row.right() - t.space_3 - next.map_or(0.0, |s| s.x + t.space_4);
+    let sizes = |labelled: bool| -> Vec<Vec2> {
+        model
+            .steps
+            .iter()
+            .map(|b| next_size(ui, t, b, labelled))
+            .collect()
+    };
+    let available_beside = |steps: &[Vec2]| {
+        let width: f32 =
+            steps.iter().map(|s| s.x).sum::<f32>() + t.space_2 * steps.len().saturating_sub(1) as f32;
+        let right = row.right() - t.space_3 - if steps.is_empty() { 0.0 } else { width + t.space_4 };
         right - (row.left() + t.space_3)
     };
-    let labelled = model
-        .next
-        .as_ref()
-        .is_none_or(|b| whole <= available_beside(Some(next_size(ui, t, b, true))));
-    let next_size = model.next.as_ref().map(|b| next_size(ui, t, b, labelled));
-    let available = available_beside(next_size);
+    let labelled = whole <= available_beside(&sizes(true));
+    let step_sizes = sizes(labelled);
+    let available = available_beside(&step_sizes);
     let collapsed_w: Vec<f32> = model
         .groups
         .iter()
@@ -324,13 +330,24 @@ fn layout_row(ui: &Ui, t: &Tokens, model: &CommandBarModel, row: Rect) -> RowLay
         let size = menu_button_size(ui, t, strings::text(key!("commandbar-more")));
         Rect::from_min_size(pos2(x + divider + t.space_2, cy - size.y / 2.0), size)
     });
-    let next = next_size.map(|s| Rect::from_min_size(pos2(row.right() - t.space_3 - s.x, cy - s.y / 2.0), s));
+    // From the right: the last step at the row's end, the others beside it.
+    let mut right = row.right() - t.space_3;
+    let mut steps: Vec<Rect> = step_sizes
+        .iter()
+        .rev()
+        .map(|s| {
+            let r = Rect::from_min_size(pos2(right - s.x, cy - s.y / 2.0), *s);
+            right = r.left() - t.space_2;
+            r
+        })
+        .collect();
+    steps.reverse();
     RowLayout {
         groups,
         more,
         more_rect,
-        next,
-        next_labelled: labelled,
+        steps,
+        steps_labelled: labelled,
     }
 }
 
@@ -1334,14 +1351,27 @@ fn command_row(ui: &mut Ui, t: &Tokens, model: &CommandBarModel, row: Rect, even
             }
         });
     }
-    if let (Some(r), Some(b)) = (layout.next, &model.next) {
-        next_step(ui, t, b, r, layout.next_labelled, events);
+    for (i, (r, b)) in layout.steps.iter().zip(&model.steps).enumerate() {
+        // The last stands at the row's end and is the Primary one: Check project, on every tab.
+        let kind = if i + 1 == model.steps.len() {
+            Kind::Primary
+        } else {
+            Kind::Secondary
+        };
+        next_step(ui, t, b, *r, (kind, layout.steps_labelled), events);
     }
 }
 
-/// The tab's next step: the one Primary button of the chrome (doc 16a §5.2, §6.2), with its label or (`labelled`
-/// false) its icon alone, named by its label and with it in its tooltip either way.
-fn next_step(ui: &Ui, t: &Tokens, b: &CommandButton, rect: Rect, labelled: bool, events: &mut Vec<Event>) {
+/// A step at the row's end (doc 16a §5.2, §6.2): the one Primary button of the chrome or a Secondary one beside it,
+/// with its label or (`labelled` false) its icon alone, named by its label and with it in its tooltip either way.
+fn next_step(
+    ui: &Ui,
+    t: &Tokens,
+    b: &CommandButton,
+    rect: Rect,
+    (kind, labelled): (Kind, bool),
+    events: &mut Vec<Event>,
+) {
     let response = button_response(
         ui,
         Id::unique(("command-next", b.id)),
@@ -1357,15 +1387,26 @@ fn next_step(ui: &Ui, t: &Tokens, b: &CommandButton, rect: Rect, labelled: bool,
     .tip(tooltip(b));
     offer_help(&response, b);
     crate::components::focus_ring(ui, &response, t.radius_md);
-    let (fill, text) = if !b.enabled {
-        (t.border_subtle, t.text_disabled)
-    } else if response.hovered() {
-        (t.accent_hover, t.text_on_accent)
-    } else {
-        (t.accent, t.text_on_accent)
+    let (fill, text) = match (kind, b.enabled) {
+        (Kind::Primary, false) => (t.border_subtle, t.text_disabled),
+        (Kind::Primary, true) if response.hovered() => (t.accent_hover, t.text_on_accent),
+        (Kind::Primary, true) => (t.accent, t.text_on_accent),
+        (_, enabled) => {
+            let (fill, text, ..) = crate::components::button_look(t, kind, enabled);
+            (fill, text)
+        }
     };
     ui.painter()
         .rect_filled(rect, theme::radius(t.radius_md), fill.color32());
+    if kind != Kind::Primary {
+        ui.painter().rect_stroke(
+            rect,
+            theme::radius(t.radius_md),
+            theme::stroke(t.border_width, t.border_default),
+            egui::StrokeKind::Inside,
+        );
+        state_overlay(ui, t, &response, b.enabled, t.radius_md);
+    }
     let galley = ui.painter().layout_no_wrap(
         b.bar_label.clone(),
         theme::font(&t.type_body_strong),

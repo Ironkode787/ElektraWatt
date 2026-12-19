@@ -5,8 +5,8 @@
 # glossary. One message per key; `{ $p0 }`, `{ $p1 }`, ... are the arguments, always strings. The source language and
 # the fallback of every other.
 
-next-step-draw = Check project
-next-step-check = Export PDF
+step-messages-check = Check project
+step-file-export-pdf = Export PDF
 start-recent = Recent projects
 start-update-check = This version has no update check
 about-title = About ElektraWatt

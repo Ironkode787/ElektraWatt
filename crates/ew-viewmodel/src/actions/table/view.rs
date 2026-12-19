@@ -695,7 +695,12 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     ),
     // Output ▸ Workshop ▸ Workshop settings: the project's Properties at its Workshop rows (doc 13 §12).
     placed(
-        place(Group::Workshop, 9, CommandSize::Small, None),
+        place(
+            Group::Workshop,
+            9,
+            CommandSize::Small,
+            Some(key!("bar-workshop-settings")),
+        ),
         "file-settings",
         act(
             "workshop.settings",

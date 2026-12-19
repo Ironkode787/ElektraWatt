@@ -5,8 +5,8 @@
 # glossary. Every key of the en-GB file of the same name, with the same arguments; a message missing here falls back
 # to en-GB. Product and file names, rule IDs, command names, key caps, identifiers and units are not translated.
 
-next-step-draw = Project controleren
-next-step-check = PDF exporteren
+step-messages-check = Project controleren
+step-file-export-pdf = PDF exporteren
 start-recent = Recente projecten
 start-update-check = Deze versie zoekt niet naar updates
 about-title = Over ElektraWatt

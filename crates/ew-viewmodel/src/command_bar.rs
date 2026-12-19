@@ -183,7 +183,7 @@ pub enum Group {
     FluidLists,
     /// Fluid: the Fluid workspace and the fluid guide.
     FluidWorkspace,
-    /// Check: run the check scheme.
+    /// Check: Check project's place in the app menu; its button is the one at every tab's right end.
     Run,
     /// Check: the findings.
     Findings,
@@ -453,12 +453,20 @@ pub const MENUS: &[(&str, &[MenuEntry])] = &[(
     ],
 )];
 
-/// The tab's next step (doc 16a §5.2): the one Primary button at the right end of the command row.
+/// The action at the right end of every tab's command row, its one Primary button (doc 16a §5.2): the check is run
+/// from wherever the person works.
+pub const CHECK_STEP: &str = "messages.check";
+
+/// The key of the label of the step button of action `id` (`step-messages-check`).
+pub fn step_key(id: &str) -> String {
+    format!("step-{}", id.replace(['.', '_'], "-"))
+}
+
+/// The tab's own next step (doc 16a §5.2): a Secondary button beside [`CHECK_STEP`], to its left.
 pub fn next_step(tab: Tab) -> Option<&'static str> {
     match tab {
-        Tab::Draw => Some("messages.check"),
         Tab::Check => Some("file.export_pdf"),
-        Tab::Project | Tab::Page | Tab::Plc | Tab::Fluid | Tab::Output | Tab::View => None,
+        Tab::Project | Tab::Page | Tab::Draw | Tab::Plc | Tab::Fluid | Tab::Output | Tab::View => None,
     }
 }
 
@@ -538,8 +546,9 @@ pub struct CommandBarModel {
     pub workspaces: Vec<WorkspaceChoice>,
     /// The tab's groups that hold a command, left to right.
     pub groups: Vec<GroupModel>,
-    /// The tab's next step.
-    pub next: Option<CommandButton>,
+    /// The buttons at the right end, left to right: the tab's own next step where it has one (Secondary), then Check
+    /// project ([`CHECK_STEP`], Primary), which stands at the same place on every tab.
+    pub steps: Vec<CommandButton>,
     /// Over Parts, its two tabs in place of the project's (doc 07 §5.1): Part and Drawing, which is greyed with its
     /// reason while nothing is drawn.
     pub place_tabs: Option<PlaceTabs>,
@@ -751,12 +760,17 @@ pub fn command_bar_of(model: &Whole, tab: Tab) -> CommandBarModel {
             })
         })
         .collect();
-    let next = next_step(tab).and_then(actions::find).map(|meta| {
-        let mut b = button_of(meta, model, CommandSize::Small, None);
-        b.kind = ButtonKind::Plain;
-        b.bar_label = strings::text(Key::run_time(&format!("next-step-{}", tab.word()))).to_owned();
-        b
-    });
+    let steps = next_step(tab)
+        .into_iter()
+        .chain([CHECK_STEP])
+        .filter_map(actions::find)
+        .map(|meta| {
+            let mut b = button_of(meta, model, CommandSize::Small, None);
+            b.kind = ButtonKind::Plain;
+            b.bar_label = strings::text(Key::run_time(&step_key(meta.id))).to_owned();
+            b
+        })
+        .collect();
     CommandBarModel {
         tab,
         collapsed: model.lens::<start::State>().command_bar_collapsed(),
@@ -771,7 +785,7 @@ pub fn command_bar_of(model: &Whole, tab: Tab) -> CommandBarModel {
             .collect(),
         workspaces: workspace_choices(model),
         groups,
-        next,
+        steps,
         place_tabs: None,
     }
 }

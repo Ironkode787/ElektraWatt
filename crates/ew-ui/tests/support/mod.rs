@@ -624,7 +624,7 @@ pub fn availability_problems(harness: &Harness<'_, App>, surface: &str) -> Vec<S
         .quick
         .iter()
         .chain(bar.groups.iter().flat_map(|g| &g.buttons))
-        .chain(&bar.next);
+        .chain(&bar.steps);
     // A folded group's button bears the group's name, which a button of the group may share (Draw ▸ Annotate ▸
     // Annotate): the button that opens a group is not that button.
     let group_names: Vec<&str> = bar.groups.iter().map(|g| g.label.as_str()).collect();

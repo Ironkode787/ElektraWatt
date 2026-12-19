@@ -2271,9 +2271,9 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             ),
         ),
     ),
-    // Check ▸ Check project: its button, its menu item and the command search say the same name.
-    placed(
-        place(Group::Run, 1, CommandSize::Large, None),
+    // Check ▸ Check project: its menu item and the command search say the name of the button at the right end of
+    // every tab's command row (`command_bar::CHECK_STEP`), which is its place in the bar.
+    with_icon(
         "list-check",
         act(
             "messages.check",
@@ -2281,7 +2281,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             Menu::Check,
             &["F7"],
             project_open,
-            None,
+            grp(Group::Run),
             |s, _| s.act_messages_check(),
         ),
     ),
