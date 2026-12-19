@@ -40,12 +40,12 @@ fn the_sample_pages_changed_to_4_mm_route_every_wire() {
     shell.shutdown();
     let (session, _) = Session::open_read_only(&tmp.sample_copy(), "test").expect("the saved copy");
     let layout = session.layout_report(Some("104")).expect("104's layout");
-    // The cylinder sensors' wires aside: Change and fit runs -201B1's BU wire up along its own symbol.
+    // -201B1's BU wire aside: Change and fit runs it up along its own symbol.
     let through: Vec<&str> = layout[0]
         .through_texts
         .iter()
         .map(|t| t.connection.as_str())
-        .filter(|c| !c.starts_with("-201B"))
+        .filter(|c| *c != "-201B1:BU → -X1041:5/b")
         .collect();
     assert_eq!(through, Vec::<&str>::new(), "no wire through a text on 104");
 }
