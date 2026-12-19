@@ -277,7 +277,11 @@ fn an_offered_column_switched_on_stands_beside_the_column_before_it() {
     let tmp = Tmp::new("offered-beside");
     let mut s = tmp.sample_in(Mode::Headless, true, "201");
     done(&mut s, "navigator.show", json!({"kind": "actuators"}));
-    done(&mut s, "navigator.table", json!({"kind": "actuators", "on": true}));
+    done(
+        &mut s,
+        "navigator.table",
+        json!({"kind": "actuators", "on": true}),
+    );
     done(
         &mut s,
         "table.columns",
@@ -285,7 +289,9 @@ fn an_offered_column_switched_on_stands_beside_the_column_before_it() {
     );
     let columns = common::lines_with(&s, "  columns ");
     assert!(
-        columns.iter().any(|l| l.contains("\"Retracted input\" \"Retracted connected through\"")),
+        columns
+            .iter()
+            .any(|l| l.contains("\"Retracted input\" \"Retracted connected through\"")),
         "{columns:?}"
     );
     done(&mut s, "page.goto", json!({"folio": "931"}));
@@ -301,7 +307,10 @@ fn an_offered_column_switched_on_stands_beside_the_column_before_it() {
         .filter(|r| r.cells[0] == TICKED)
         .map(|r| r.key.clone())
         .collect();
-    let at = printed.iter().position(|k| k == "Retracted input").expect("Retracted input printed");
+    let at = printed
+        .iter()
+        .position(|k| k == "Retracted input")
+        .expect("Retracted input printed");
     assert_eq!(
         printed.get(at + 1).map(String::as_str),
         Some("Retracted connected through"),

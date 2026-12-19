@@ -368,16 +368,23 @@ mod tests {
                 continue;
             };
             let (a, b, d) = &c.item.category;
-            let entries: Vec<&str> = [a, b, d].iter().map(|e| e.as_str()).filter(|e| !e.is_empty()).collect();
+            let entries: Vec<&str> = [a, b, d]
+                .iter()
+                .map(|e| e.as_str())
+                .filter(|e| !e.is_empty())
+                .collect();
             let [.., before, last] = entries.as_slice() else {
                 continue;
             };
             if kind_words(before, last).is_none() {
-                let last_worded =
-                    segment_text(last).is_some() || LAST_ENTRY_WORDS.iter().any(|(e, _)| last.eq_ignore_ascii_case(e));
-                for entry in [(!last_worded).then_some(*last), segment_text(before).is_none().then_some(*before)]
-                    .into_iter()
-                    .flatten()
+                let last_worded = segment_text(last).is_some()
+                    || LAST_ENTRY_WORDS.iter().any(|(e, _)| last.eq_ignore_ascii_case(e));
+                for entry in [
+                    (!last_worded).then_some(*last),
+                    segment_text(before).is_none().then_some(*before),
+                ]
+                .into_iter()
+                .flatten()
                 {
                     raw.push(format!("{}: the entry {entry} has no words", item.key));
                 }

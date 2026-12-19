@@ -964,11 +964,16 @@ fn connected_through_follows_a_wire_through_its_junction() {
     };
     let (b1, _) = bu_wire("-201B1");
     let (b2, b2_pin) = bu_wire("-201B2");
-    let Some(ew_schema::Endpoint::Cp(clamp, idx)) = [&b2.a, &b2.b].into_iter().find(|e| **e != b2_pin).cloned()
+    let Some(ew_schema::Endpoint::Cp(clamp, idx)) =
+        [&b2.a, &b2.b].into_iter().find(|e| **e != b2_pin).cloned()
     else {
         panic!("-201B2's BU wire ends on a clamp");
     };
-    let corner = *b1.route.get(1).filter(|_| b1.route.len() > 2).expect("a corner of -201B1's BU wire");
+    let corner = *b1
+        .route
+        .get(1)
+        .filter(|_| b1.route.len() > 2)
+        .expect("a corner of -201B1's BU wire");
     let page = b1.page.expect("drawn on a page").to_string();
     drop(q);
     run(
@@ -983,7 +988,11 @@ fn connected_through_follows_a_wire_through_its_junction() {
     let through = (q.get::<ew_derive::ActuatorRows>(()).iter())
         .find(|r| r.device == m1)
         .and_then(|r| r.sensors.iter().find(|c| c.at == Some(SensorPosition::Retracted)))
-        .and_then(|c| c.through.text_for(&"en-GB".parse().expect("a language")).map(|w| w.to_string()))
+        .and_then(|c| {
+            c.through
+                .text_for(&"en-GB".parse().expect("a language"))
+                .map(|w| w.to_string())
+        })
         .expect("-201M1's retracted cell");
     assert_eq!(through, "through -X1041:3,4,5,8");
 }

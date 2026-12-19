@@ -380,7 +380,10 @@ fn every_navigator_column_and_badge_reads_in_both_locales() {
         ("Double-acting cylinder ", "Dubbelwerkende cilinder "),
         ("Earth connection ", "Aardverbinding "),
         ("Generic supply plate ", "Algemene aansluitplaat "),
-        ("Magnetic double-acting cylinder ", "Magnetische dubbelwerkende cilinder "),
+        (
+            "Magnetic double-acting cylinder ",
+            "Magnetische dubbelwerkende cilinder ",
+        ),
         ("NC pushbutton ", "NC-drukknop "),
         ("NO contact ", "NO-contact "),
         ("NO position switch ", "NO-positieschakelaar "),
