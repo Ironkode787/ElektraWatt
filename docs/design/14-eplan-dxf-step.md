@@ -135,7 +135,10 @@ is a second format, read as narrowly as the part file: a few attributes of one v
    nowhere in the window, as no imported pin's does.
 9. **Pins go to the points of their name.** Within a piece, where every pin's name is a point of its function
    definition, each pin is that point (a valve's 1 to 5 and 14, in whatever order the file gives them); else the pins
-   are its points in natural order (a cylinder's 1 and 2 are A and B). The pins keep the file's names.
+   are its points in natural order (a cylinder's 1 and 2 are A and B). The pins keep the file's names. A piece's entry
+   binds its pins to the points in order, so a point the file leaves unnamed before a named one (a valve's 3 between
+   its ports 1, 2 and 4) is a pin named as its function definition names it; rule 10's lines go to the ports the file
+   names.
 10. **Threads.** `P_ARTICLE_CONNECTIONDESIGNATION` of the part's first `<variant>`, one line per connection, gives the
     threads of a drawn fluid part's ports: the k-th line is the thread of the main piece's k-th port in the order of
     rule 9, written as `fluid.ports[] {designation: the pin's name, thread}`, where the lines are exactly as many as

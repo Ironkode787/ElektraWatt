@@ -948,12 +948,21 @@ fn pins(
         );
     }
     // Pins go to the points of their name, else natural order within a piece when its designations are numbered
-    // ("1", "2", "10"); lettered pins (L, N, PE, +, −) keep the file's order (rule 9).
-    for (fndef, _, group) in &mut groups {
-        match by_name(group, &(fndefs.points)(fndef)) {
+    // ("1", "2", "10"); lettered pins (L, N, PE, +, −) keep the file's order (rule 9). An entry binds its pins to the
+    // points by position: a point the file leaves unnamed before a named one becomes a pin named as the function
+    // definition names it (after the threads, which go to the ports the file names), so each pin stands on its point.
+    let mut gaps: Vec<Vec<(usize, String)>> = vec![Vec::new(); groups.len()];
+    for ((fndef, _, group), gap) in groups.iter_mut().zip(&mut gaps) {
+        let points = (fndefs.points)(fndef);
+        match by_name(group, &points) {
             Some(at) => {
                 let mut order: Vec<(usize, PinOf)> = at.into_iter().zip(std::mem::take(group)).collect();
                 order.sort_by_key(|(i, _)| *i);
+                let last = order.last().map_or(0, |(i, _)| *i);
+                *gap = (0..last)
+                    .filter(|k| !order.iter().any(|(i, _)| i == k))
+                    .map(|k| (k, points[k].clone()))
+                    .collect();
                 *group = order.into_iter().map(|(_, p)| p).collect();
             }
             None if group.iter().all(|(d, _)| d.chars().any(|c| c.is_ascii_digit())) => {
@@ -983,6 +992,11 @@ fn pins(
             .collect();
         if !ports.is_empty() {
             fluid.insert("ports".into(), Value::Array(ports));
+        }
+    }
+    for ((_, _, group), gap) in groups.iter_mut().zip(gaps) {
+        for (k, name) in gap {
+            group.insert(k, (name, Map::new()));
         }
     }
     let mut cps = Vec::new();

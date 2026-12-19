@@ -227,6 +227,37 @@ fn a_thread_line_ending_in_cr_lf_is_one_line() {
     assert_eq!(threads("EXA.120", valve, "G1/8&#13;&#10;G1/8&#13;&#10;M5"), None);
 }
 
+/// Rule 9 with a point the file leaves unnamed: a valve's ports 1, 2 and 4 stand on the points 1, 2 and 4 (port 4 not
+/// on point 3), the point between named as its function definition names it; the threads, one line per port the file
+/// names, go to those ports alone.
+#[test]
+fn a_pin_stands_on_the_point_of_its_name_past_an_unnamed_one() {
+    let xml = part(
+        "EXA.130",
+        "",
+        r#"P_ARTICLE_CONNECTIONDESIGNATION="G1/8&#10;G1/8&#10;M5""#,
+        r#"<functiontemplate connectionDesignation="4&#10;1&#10;2" functiondefinition="5100.7.1"/>"#,
+    );
+    let read = read(&xml, &[]);
+    let v = &read.drafts[0];
+    assert_eq!(
+        pieces(v)[0],
+        (
+            "ew.fn.valve-5-2-sol-spring".to_owned(),
+            true,
+            pins(&["1", "2", "3", "4"])
+        )
+    );
+    assert_eq!(
+        v.body["sections"]["fluid"]["ports"],
+        json!([
+            {"designation": "1", "thread": "G1/8"},
+            {"designation": "2", "thread": "G1/8"},
+            {"designation": "4", "thread": "M5"},
+        ])
+    );
+}
+
 /// Rules 5 and 7: a solenoid valve's macro names its ports one connection at a time (6002), its coil on an electrical
 /// valve definition (1100); frames, a distributor with unnamed points and an operating element without a point make
 /// nothing and say nothing. A piloted valve's pilot point (5103) is a pin of the valve, and the valve becomes the
