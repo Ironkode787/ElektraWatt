@@ -1,0 +1,22 @@
+# A persona brief of M5's first round (plan section 7, step 1a): the first-timer's sensors job of WP-S1.35 on a copy
+# of the sample's machine. `check-brief brief-fl1-cylinder-sensors` proves it runnable by replaying
+# `solution.uiscript` and deciding `acceptance.toml` on its exports.
+kind = "brief"
+grade = 2
+version = 1
+turn_budget = 60
+senses = ["text", "visual"]
+requires = [
+    "part: EW-GEN-CYS-1",
+    "part: EW-GEN-TRM-1",
+    "action: fluid.drive",
+    "action: fluid.plug_sensor",
+    "action: fluid.draw_sensor",
+    "action: tool.wire",
+    "action: layout.route",
+    "action: file.export_pdf",
+]
+areas = ["fluid power", "valve terminals", "sensors", "terminal strips", "wiring", "panel layout", "check", "save and export"]
+task_id = "FL1"
+rounds = ["M5"]
+start = "sample"

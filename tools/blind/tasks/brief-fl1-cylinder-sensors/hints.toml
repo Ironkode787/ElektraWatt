@@ -1,0 +1,10 @@
+# The hints, from where to look to what to do, in the user's words; `hint` gives them one at a time.
+
+[[hint]]
+text = "The valve terminal is on the pneumatics page 201; its spare valves stand at its third and fourth positions. A spare valve's right-click menu drives a cylinder for you, with its sensors."
+
+[[hint]]
+text = "Each new sensor's right-click menu connects it: draw it on page 104 above a free input of the card and put three terminals of the strip -X1041 between it, 24 V, the input and 0 V, as the clamp's sensors have; or plug it into a free input of the valve terminal. The new cylinder and its sensors stand on the machine: give them the location +FLD in their properties, as the clamp has."
+
+[[hint]]
+text = "Select each new tube and type its length, 3000 mm, in its properties. Then check the project: where the strip -X1041 no longer fits its rail on the panel layout page 902, drag the strip a little to the left along the rail and choose Route on that page. Save, and export the PDF from the Output menu."

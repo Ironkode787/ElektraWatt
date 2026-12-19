@@ -1,0 +1,56 @@
+# The acceptance list: the first-timer's job of WP-S1.35's "Done means" as items. `stop` decides each item
+# mechanically on the saved project; `check-brief` decides them on the reference solution. The sample's clamp and
+# ejector are -201M1 and -201M2, their sensors -201B1 to -201B4; anything else on folio 201 is the tester's.
+
+[[item]]
+id = "A1"
+kind = "hard"
+what = "A third cylinder is driven by a position of the valve terminal -201K1 that drove nothing before."
+how = "connections, pages"
+query = "SELECT v.target_tag FROM api_v1_valve_position v JOIN api_v1_device d ON d.tag = v.target_tag WHERE v.module_tag = '-201K1' AND v.target_tag NOT IN ('-201M1', '-201M2')"
+expect = ">= 1"
+
+[[item]]
+id = "A2"
+kind = "hard"
+what = "A new sensor on folio 201 is wired through a terminal of a strip to a channel of the input card."
+how = "connections, pages"
+query = "SELECT c.target FROM api_v1_plc_channel c JOIN api_v1_device d ON d.tag = c.target WHERE c.part_number = 'EW-GEN-DI-1' AND c.passed_terminals <> '[]' AND d.letter = 'B' AND d.main_folio = '201' AND d.tag NOT IN ('-201B1', '-201B2', '-201B3', '-201B4')"
+expect = ">= 1"
+
+[[item]]
+id = "A3"
+kind = "hard"
+what = "Another new sensor on folio 201 is plugged into an input of the valve terminal's input module."
+how = "connections"
+query = "SELECT c.target FROM api_v1_plc_channel c JOIN api_v1_device d ON d.tag = c.target WHERE c.station = '-201K1' AND c.kind = 'DI' AND d.letter = 'B' AND d.main_folio = '201' AND d.tag NOT IN ('-201B1', '-201B2', '-201B3', '-201B4')"
+expect = ">= 1"
+
+[[item]]
+id = "A4"
+kind = "hard"
+what = "Every tube of the machine carries a number."
+how = "connections"
+query = "SELECT id FROM api_v1_fluid_line WHERE tag IS NULL OR tag = ''"
+expect = "== 0"
+
+# `check-brief` decides this item by the check's exit (no error).
+[[item]]
+id = "A5"
+kind = "hard"
+what = "The check report has no error: every tube has its typed length, the panel layout still holds."
+how = "check"
+
+[[item]]
+id = "A6"
+kind = "hard"
+what = "Delivered: the tester saved the project and exported the PDF itself."
+how = "pdf, work, outcomes"
+
+[[item]]
+id = "A7"
+kind = "soft"
+what = "The new cylinder and its sensors are on the machine, in the field location the clamp and the ejector have, not in the cabinet."
+how = "pages"
+query = "SELECT tag FROM api_v1_device WHERE main_folio = '201' AND letter IN ('M', 'B') AND COALESCE(structure_location, '') <> '+FLD'"
+expect = "== 0"
