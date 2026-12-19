@@ -52,13 +52,19 @@ electrical page and wired through terminals to an input) or **plugged** (into an
    - **along the side**: the retracted mark centred on port A's coordinate along the side, the extended on port B's
      (one port: half a mark from the outline's far end); ports less than a mark and a grid step apart put the two at
      the outline's ends;
-   - **away from it**: the foot one grid step beyond the outline or beyond the actuator's texts on that side (its tag
-     and function text, each taken as a box at its slot as the fit of Drive a cylinder takes it
-     ([11-drive-cylinder](11-drive-cylinder.md) rule 11: an em high and 0.6 em per character wide, on the side of its
-     anchor its alignment and the turn put it; the place is derived without measuring the font), counted where the box
-     lies across the marks' span along the side: a text beside the outline lifts no mark), whichever lies further;
-     intermediate marks one row further out (the mark's height and a grid step), spread evenly between the retracted
-     and the extended place;
+   - **away from it**: the foot one grid step beyond the outline or beyond the actuator's texts that **run along that
+     side**, whichever lies further: its tag and function text, each taken as a box at its slot or where its override
+     puts it, as the fit of Drive a cylinder takes it ([11-drive-cylinder](11-drive-cylinder.md) rule 11: an em high
+     and 0.6 em per character wide, on the side of its anchor its alignment and the turn put it; the place is derived
+     without measuring the font), counted where the box lies across the marks' span along the side (a text beside the
+     outline lifts no mark) and its lines run parallel to the side (a level text over a lying cylinder, as Drive a
+     cylinder writes them, or one turned a quarter beside a standing cylinder). A text whose lines run away from the
+     side (the level tag and function text beside a standing cylinder) lifts no mark: it would lift the marks by its
+     length, past the actuator's own room and onto a neighbour one valve cell away, so the marks stand beside the
+     outline and the text, a label of the actuator, leaves its first place for them as any label does where something
+     stands ([06a](06a-texts-window.md) §5.3). The place is derived from the actuator alone, never from what else
+     stands on the page. Intermediate marks one row further out (the mark's height and a grid step), spread evenly
+     between the retracted and the extended place;
    - the square stands away from the actuator, its texts on its outer side along the side (the retracted mark's
      towards port A's end, the others' towards the other end; the mark mirrored for it), on the page's grid, with no
      line to the actuator;
@@ -87,8 +93,10 @@ electrical page and wired through terminals to an input) or **plugged** (into an
    - the block's place is derived as the mark's is, by the text placer at every drawing, and never stored; a text the
      person moved stays where it was put ([06a](06a-texts-window.md) §5.4), as a dragged mark does, and leaves the
      block: the other two stay together at the block's place, and a block is moved by moving each of its texts;
-   - a mark whose derived place lies on a neighbouring symbol after a turn is not solved by N-FL-6: the check names
-     it, EW-CORE-076 for its texts and EW-CORE-077 "Symbol on a symbol" for the mark itself (the measure's F7 counts a
+   - a mark whose derived place lies on another symbol (a neighbour drawn closer to the outline than a mark's height
+     and two grid steps, or one a turn brings there) is not solved by N-FL-6, and the mark never goes to another side:
+     the side opposite is port A's, where the actuator's tubes run. The check names it, EW-CORE-076 for its texts and
+     EW-CORE-077 "Symbol on a symbol" for the mark itself (the measure's F7 counts a
      cylinder sensor's mark, though a mark has no connection points), whose sentence leads with the mark and tells
      the person to drag it ("The mark of sensor +FLD-201B2 lies on +FLD-201M2. Drag the mark to a free place; it
      stays where it is put."); the dragged mark then keeps its place (rule 4).
