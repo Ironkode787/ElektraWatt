@@ -447,10 +447,11 @@ pub struct PartUpdates {
 }
 
 /// The held copy `held` with what the imported part `new` knows laid over it: the description, the numbers, the
-/// pins, the function template with the solenoids it names, the free properties, the size, the importer's own members
-/// and its provenance; of its pneumatic section (doc 14 §5.2) a cylinder's piston and stroke where the held part has
-/// none, so what a person typed stays. What the file does not carry (technical data, category, contacts, the other
-/// sections, the potential roles of unchanged pins) stays.
+/// pins, the function template with the solenoids it names (a held piece on pins the file gives no piece staying on
+/// them), the free properties, the size, the importer's own members and its provenance; of its pneumatic section (doc
+/// 14 §5.2.1 rule 12) a cylinder's piston and stroke, a port's thread and a tube's colour where the held part has none,
+/// so what a person typed stays. What the file does not carry (technical data, category, contacts, the other sections,
+/// the potential roles of unchanged pins) stays.
 fn merged(held: &Part, new: &Part) -> Part {
     let mut out = held.clone();
     if !new.description.is_empty() {
@@ -485,7 +486,30 @@ fn merged(held: &Part, new: &Part) -> Part {
     }
     let fluid = new.sections.fluid.clone().unwrap_or_default();
     if !new.function_template.is_empty() {
-        out.function_template = new.function_template.clone();
+        // A held piece on pins the file gives no piece stays, on those pins by their names (doc 14 §5.2.1 rule 12):
+        // the electrical piece a person chose for an imported sensor's wires.
+        let taken: Vec<u16> = new.function_template.iter().flat_map(|t| t.cps.clone()).collect();
+        let loose = |name: &str| {
+            (out.cp_pattern.iter())
+                .find(|c| c.designation.as_str() == name && !taken.contains(&c.idx))
+                .map(|c| c.idx)
+        };
+        let mut template = new.function_template.clone();
+        for t in &held.function_template {
+            let names: Vec<&str> = (t.cps.iter())
+                .filter_map(|i| held.cp_pattern.iter().find(|c| c.idx == *i))
+                .map(|c| c.designation.as_str())
+                .collect();
+            let cps: Option<Vec<u16>> = names.iter().map(|n| loose(n)).collect();
+            if let Some(cps) = cps.filter(|c| !c.is_empty()) {
+                template.push(ew_schema::TemplateFn {
+                    cps,
+                    main: false,
+                    ..t.clone()
+                });
+            }
+        }
+        out.function_template = template;
         // A valve's solenoids are its template's coils (doc 07 §5.14 rule 4): they come with the template.
         if !fluid.solenoids.is_empty()
             || out
@@ -502,6 +526,26 @@ fn merged(held: &Part, new: &Part) -> Part {
             .get_or_insert_with(Default::default);
         kept.piston = kept.piston.or(sizes.piston);
         kept.stroke = kept.stroke.or(sizes.stroke);
+    }
+    // A port's thread and a tube's colour where the held part has none: what a person typed stays (rule 12).
+    for port in &fluid.ports {
+        let ports = &mut out.sections.fluid.get_or_insert_with(Default::default).ports;
+        match ports
+            .iter_mut()
+            .find(|p| p.designation == port.designation && p.position.is_none())
+        {
+            Some(p) => p.thread = p.thread.take().or_else(|| port.thread.clone()),
+            None => ports.push(port.clone()),
+        }
+    }
+    if let Some(colour) = fluid.tube.and_then(|t| t.colour) {
+        let tube = (out.sections.fluid.get_or_insert_with(Default::default).tube)
+            .get_or_insert_with(Default::default);
+        tube.colour = tube.colour.take().or(Some(colour));
+    }
+    if fluid.fitting.is_some() {
+        (out.sections.fluid.get_or_insert_with(Default::default).fitting)
+            .get_or_insert_with(Default::default);
     }
     for f in &new.free_props {
         let f: FreeProp = f.clone();

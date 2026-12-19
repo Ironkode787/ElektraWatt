@@ -567,7 +567,8 @@ fn a_re_import_lays_the_file_s_cylinder_sizes_over_what_the_held_part_lacks() {
         <part P_ARTICLE_PARTNR="1001" P_ARTICLE_MANUFACTURER="Acme" P_ARTICLE_TYPENR="CY-32-100-X">
             <functiontemplate connectionDesignation="1&#10;2" functiondefinition="5500.2.1"/></part>
         <part P_ARTICLE_PARTNR="1002" P_ARTICLE_MANUFACTURER="Acme" P_ARTICLE_TYPENR="CY-40-200-X">
-            <functiontemplate connectionDesignation="1&#10;2" functiondefinition="5500.2.1"/></part>
+            <variant P_ARTICLE_VARIANT="1" P_ARTICLE_CONNECTIONDESIGNATION="G1/8&#10;G1/8">
+            <functiontemplate connectionDesignation="1&#10;2" functiondefinition="5500.2.1"/></variant></part>
         </partsmanagement>"#;
     let input = ImportInput::new("p.xml", xml.as_bytes().to_vec()).unwrap();
     let write = (None, true, false);
@@ -596,7 +597,7 @@ fn a_re_import_lays_the_file_s_cylinder_sizes_over_what_the_held_part_lacks() {
     without.version = "1.0.5".into();
     let mut typed = held(&reg, "1002");
     typed.item.sections.fluid =
-        Some(serde_json::from_value(json!({"cylinder": {"stroke": 250_000_000}})).unwrap());
+        Some(serde_json::from_value(json!({"cylinder": {"stroke": 250_000_000}, "ports": [{"designation": "1", "thread": "M5"}]})).unwrap());
     typed.version = "1.0.5".into();
     reg.write(lib, &[LibDocument::Part(without), LibDocument::Part(typed)])
         .unwrap();
@@ -616,6 +617,14 @@ fn a_re_import_lays_the_file_s_cylinder_sizes_over_what_the_held_part_lacks() {
     };
     assert_eq!(sizes("1001"), (Some(32), Some(100)), "the file's sizes");
     assert_eq!(sizes("1002"), (Some(40), Some(250)), "the typed stroke stays");
+    // A thread typed stays; the file's fills a port that has none (doc 14 §5.2.1 rule 12).
+    let threads: Vec<(String, Option<String>)> = (held(&reg, "1002").item.sections.fluid.unwrap().ports.iter())
+        .map(|p| (p.designation.as_str().to_owned(), p.thread.as_ref().map(|t| t.as_str().to_owned())))
+        .collect();
+    assert_eq!(
+        threads,
+        [("1".to_owned(), Some("M5".to_owned())), ("2".to_owned(), Some("G1/8".to_owned()))]
+    );
 }
 
 /// An imported proximity switch (doc 14 §5.2.1 rule 8, doc 07 §5.14.5): its sheet shows the mark alone and its wires
@@ -705,6 +714,19 @@ fn an_imported_sensor_s_electrical_piece_takes_its_wires_by_name() {
             ("BU", Some(&json!("BU wire")))
         ]
     );
+    // Read again, the file gives its wires no piece: the piece he chose stays on them (rule 12).
+    drop(s);
+    let mut reg = reg;
+    eplan::import_into_library(&mut reg, lib, &input, &fndefs, (None, true, false), false).unwrap();
+    let Ok(LibDocument::Part(after)) = reg.resolve(&LibRef {
+        library: Id::from_uuid(lib),
+        item: Id::from_uuid(item),
+        version_req: "*".into(),
+        extra: Default::default(),
+    }) else {
+        panic!("a part")
+    };
+    assert_eq!(after.item.function_template, p.item.function_template);
 }
 
 /// Every function definition the shipped table names is one of the starter library; the user's own rows win over the
