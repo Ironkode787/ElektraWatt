@@ -1,0 +1,51 @@
+// SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The functions of a part's schematic macro (doc 14 §5.2.1 rule 3): of a PXF 1.23 macro one variant's function
+//! elements, each as a template of the part file's shape. Nothing else of the macro is read: no graphic, position,
+//! text, other attribute or other variant. The drawing of a macro is the symbol import's (`pxf::read`).
+
+use roxmltree::Node;
+
+use crate::parts::Template;
+
+/// EPLAN's fluid representation of a macro variant (`MacroFuncType`).
+const FLUID_VARIANT: &str = "8";
+
+/// The functions of the macro `text`, in document order, or `None` where it is no XML under the symbol import's
+/// limits, of another PXF version, or holds no function.
+pub(crate) fn functions(text: &str) -> Option<Vec<Template>> {
+    let doc = crate::pxf::xml(text.trim_start_matches('\u{feff}')).ok()?;
+    let root = doc.root_element();
+    if !root.has_tag_name("EplanPxfRoot") || root.attribute("PxfVersion") != Some("1.23") {
+        return None;
+    }
+    let mut variants = root.children().filter(|n| n.has_tag_name("MacroVariant"));
+    let variant = (variants.clone())
+        .find(|v| v.attribute("MacroFuncType").map(str::trim) == Some(FLUID_VARIANT))
+        .or_else(|| variants.next())?;
+    let out: Vec<Template> = variant
+        .descendants()
+        .filter(|n| n.has_tag_name("O17"))
+        .filter_map(function)
+        .collect();
+    (!out.is_empty()).then_some(out)
+}
+
+/// One function element: its definition from `A1381`, `A1382`, `A1383` (none empty), its points `A185` and their
+/// descriptions `A186`, each split at `;`.
+fn function(n: Node<'_, '_>) -> Option<Template> {
+    let part = |a: &str| Some(n.attribute(a)?.trim().to_owned()).filter(|v| !v.is_empty());
+    let key = (part("A1381")?, part("A1382")?, part("A1383")?);
+    let split = |a: &str| -> Vec<String> {
+        n.attribute(a)
+            .map(|v| v.split(';').map(|s| s.trim().to_owned()).collect())
+            .unwrap_or_default()
+    };
+    Some(Template {
+        designations: split("A185"),
+        descriptions: split("A186"),
+        terminal_nrs: Vec::new(),
+        key: Some(key),
+    })
+}

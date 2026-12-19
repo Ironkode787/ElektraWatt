@@ -1508,9 +1508,9 @@ says! {
         TermsNoticeShown = "eplan-terms-notice-shown",
         /// A part's function definition is not in the function-definition table: its pins are generic.
         FnDefNotMapped { definition, part } = "eplan-fndef-not-mapped",
-        /// A valve part has another count of coils than its valve function names solenoids, and no variant of the
-        /// function names as many: the coils stay, with the function's solenoids as far as they go.
-        ValveCoilsKept { part, coils, solenoids } = "eplan-valve-coils-kept",
+        /// A valve part has coils and pilot ports that no valve function of its way names alone: it keeps the
+        /// function of its row, with its solenoids as far as the coils go.
+        ValveCoilsKept { part, coils, pilots } = "eplan-valve-coils-kept",
         /// The EDZ is a ZIP archive, not a 7-Zip archive.
         EdzIsZip = "eplan-edz-is-zip",
         /// 3D model files of an EDZ are ignored.

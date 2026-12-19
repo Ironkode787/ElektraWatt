@@ -12,6 +12,7 @@
 #![forbid(unsafe_code)]
 
 mod archive;
+mod macro_fns;
 mod parts;
 mod pxf;
 mod report;

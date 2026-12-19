@@ -62,9 +62,9 @@ pub enum FndefMapWhy {
     /// The text is not TOML.
     NotToml,
     /// The TOML is not the table's: a member other than `map`, a row member other than `category`, `group`, `id`,
-    /// `fndef` and `kind`, or a value that is no text.
+    /// `fndef`, `kind` and `of`, or a value that is no text.
     NotRows,
-    /// A row lacks a category, a group or a fndef, or gives an empty id.
+    /// A row lacks a category, a group or a fndef, gives an empty id, or an `of` that is no `"c.g.i"`.
     RowIncomplete,
     /// A row names a function definition `key` the program does not have.
     UnknownFndef(String),
@@ -93,6 +93,9 @@ struct Row {
     fndef: String,
     #[serde(default)]
     kind: Option<String>,
+    /// The definitions a maker draws this row's piece from, side by side, as `"c.g.i"` (doc 14 §5.2.1 rule 6).
+    #[serde(default)]
+    of: Vec<String>,
 }
 
 /// The file `fndef-map.toml`.
@@ -103,34 +106,56 @@ struct MapFile {
     map: Vec<toml::Spanned<Row>>,
 }
 
-/// What an EW function definition is to the fluid rules of the import (doc 14 §5.2): a directional valve's, whose
-/// part takes its coils, or a cylinder's, whose part's type gives its sizes.
+/// What an EW function definition is to the fluid rules of the import (doc 14 §5.2.1): a directional valve's, whose
+/// part takes its coils and its pilots, a cylinder's, whose part's type gives its sizes, a mark's, which takes no pin,
+/// or another fluid piece's.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum FluidFn {
     /// A directional valve.
     Valve {
         /// The solenoids its function names, in their order ("14", "12").
         solenoids: Vec<String>,
-        /// The other functions of its way and positions by their key, each with the solenoids it names: a
-        /// monostable valve's bistable variant and the other way round.
-        variants: Vec<(String, Vec<String>)>,
+        /// How many pilot ports its function names.
+        pilots: usize,
+        /// The other functions of its way and positions by their key, each with the solenoids and the count of pilot
+        /// ports it names: a monostable valve's bistable and piloted variants and the other way round.
+        variants: Vec<(String, Vec<String>, usize)>,
     },
     /// A cylinder.
     Cylinder,
+    /// A mark, which takes no pin (a cylinder sensor's).
+    Mark,
+    /// Another fluid piece (a flow control, a filter).
+    Other,
 }
+
+/// What a row of the function-definition table maps to: the EW function definition, the part kind, and the
+/// definitions (category, group, id) the row's piece is composed of (rule 6).
+type RowTo = (String, Option<String>, Vec<(String, String, String)>);
 
 /// Where a row of the function-definition table stands: EPLAN's category, group and id, `None` for a row without id.
 type RowAt = (String, String, Option<String>);
 
 /// EPLAN's function definitions (category, group, id) and the EW function definition each stands for (doc 14 §5.2):
 /// the table that ships ([`FndefMap::shipped`]) and, over it, the user's own rows ([`FndefMap::with_user`]); with what
-/// each EW function definition is to the fluid rules ([`FndefMap::fluid_by`]).
+/// each EW function definition is to the fluid rules ([`FndefMap::fluid_by`]) and its points by name
+/// ([`FndefMap::points_by`]).
 #[derive(Clone, Debug)]
 pub struct FndefMap {
     /// By category, group and id; a row without id under `None`.
-    rows: BTreeMap<RowAt, (String, Option<String>)>,
+    rows: BTreeMap<RowAt, RowTo>,
     /// What an EW function definition is to the fluid rules, by its key.
     fluid: fn(&str) -> Option<FluidFn>,
+    /// The designations of an EW function definition's points, in its order, by its key.
+    points: fn(&str) -> Vec<String>,
+}
+
+/// A definition written `"c.g.i"`, each part trimmed and none empty.
+fn definition_text(text: &str) -> Option<(String, String, String)> {
+    let mut parts = text.split('.').map(str::trim);
+    let key = (parts.next()?, parts.next()?, parts.next()?);
+    (parts.next().is_none() && !key.0.is_empty() && !key.1.is_empty() && !key.2.is_empty())
+        .then(|| (key.0.to_owned(), key.1.to_owned(), key.2.to_owned()))
 }
 
 impl FndefMap {
@@ -168,12 +193,23 @@ impl FndefMap {
             if !known(r.fndef.trim()) {
                 return Err(at(start, FndefMapWhy::UnknownFndef(r.fndef.trim().to_owned())));
             }
+            let of = (r.of.iter().map(|d| definition_text(d)))
+                .collect::<Option<Vec<_>>>()
+                .ok_or_else(|| at(start, FndefMapWhy::RowIncomplete))?;
             self.rows.insert(
                 (c.to_owned(), g.to_owned(), i.map(str::to_owned)),
-                (r.fndef.trim().to_owned(), r.kind.map(|k| k.trim().to_owned())),
+                (r.fndef.trim().to_owned(), r.kind.map(|k| k.trim().to_owned()), of),
             );
         }
         Ok(self)
+    }
+
+    /// This table, with `points` giving the designations of an EW function definition's points in its order (doc 14
+    /// §5.2.1 rule 9): the caller that knows the function definitions gives it.
+    #[must_use]
+    pub fn points_by(mut self, points: fn(&str) -> Vec<String>) -> FndefMap {
+        self.points = points;
+        self
     }
 
     /// This table, with `fluid` saying what an EW function definition is to the fluid rules (doc 14 §5.2): the caller
@@ -186,14 +222,14 @@ impl FndefMap {
 
     /// The EW function definition keys the table names, each once, in key order.
     pub fn fndef_keys(&self) -> Vec<&str> {
-        let mut keys: Vec<&str> = self.rows.values().map(|(k, _)| k.as_str()).collect();
+        let mut keys: Vec<&str> = self.rows.values().map(|(k, _, _)| k.as_str()).collect();
         keys.sort_unstable();
         keys.dedup();
         keys
     }
 
     /// The row of definition `key`: its own, else its category and group's row without id.
-    fn get(&self, key: &(String, String, String)) -> Option<&(String, Option<String>)> {
+    fn get(&self, key: &(String, String, String)) -> Option<&RowTo> {
         let (c, g, i) = key;
         (self.rows.get(&(c.clone(), g.clone(), Some(i.clone()))))
             .or_else(|| self.rows.get(&(c.clone(), g.clone(), None)))
@@ -206,6 +242,7 @@ impl Default for FndefMap {
         FndefMap {
             rows: BTreeMap::new(),
             fluid: |_| None,
+            points: |_| Vec::new(),
         }
     }
 }
@@ -213,13 +250,13 @@ impl Default for FndefMap {
 // -------------------------------------------------------------------------------------------------------------------
 // The XML, streamed
 
-/// One `functiontemplate`.
-#[derive(Default)]
-struct Template {
-    designations: Vec<String>,
-    descriptions: Vec<String>,
-    terminal_nrs: Vec<String>,
-    key: Option<(String, String, String)>,
+/// One `functiontemplate`, or one function of a schematic macro (doc 14 §5.2.1 rule 2).
+#[derive(Default, Clone)]
+pub(crate) struct Template {
+    pub(crate) designations: Vec<String>,
+    pub(crate) descriptions: Vec<String>,
+    pub(crate) terminal_nrs: Vec<String>,
+    pub(crate) key: Option<(String, String, String)>,
 }
 
 /// One `variant` (a part without one has a single, unnamed variant).
@@ -227,6 +264,8 @@ struct Template {
 struct Variant {
     name: String,
     templates: Vec<Template>,
+    /// Its `P_ARTICLE_CONNECTIONDESIGNATION`, one line per connection (rule 10).
+    connections: Vec<String>,
 }
 
 /// One `part` as the XML says it.
@@ -475,6 +514,7 @@ fn stream(
                 let v = Variant {
                     name: a.get("P_ARTICLE_VARIANT").cloned().unwrap_or_default(),
                     templates: Vec::new(),
+                    connections: list(a.get("P_ARTICLE_CONNECTIONDESIGNATION")),
                 };
                 if let Some(held) = variant.replace(v)
                     && let Some(p) = open.as_mut()
@@ -634,57 +674,171 @@ struct Unit {
     per_unit: i64,
 }
 
-/// The category of EPLAN's coil definitions, which in a valve's part are its coils (doc 14 §5.2).
-const COIL_CATEGORY: &str = "200";
+/// The categories of EPLAN's coil definitions (200) and of its electrical valve definitions (1100, a solenoid's
+/// electrical side as a maker's macro holds it), which in a valve's part are its coils (doc 14 §5.2.1 rule 5.4).
+const COIL_CATEGORIES: [&str; 2] = ["200", "1100"];
 
-/// The pins of the main variant: CPs in template order, one template function per function definition, and one per
-/// coil of a valve. A valve part's main function is its valve, whose solenoids its coils reach (doc 07 §5.14 rule 4,
-/// as Parts draws them); a cylinder part's type gives its sizes (doc 14 §5.2).
+/// The categories of EPLAN's device connections, of fluid power (6002) and of electrical engineering (1302), whose
+/// named points are the main piece's pins (rule 5.2).
+const DEVICE_CONNECTIONS: [&str; 2] = ["6002", "1302"];
+
+/// The category of EPLAN's operating elements, a valve's pilot where one names a point (rule 5.3).
+const PILOT_CATEGORY: &str = "5103";
+
+/// One pin: its designation and its extras.
+type PinOf = (String, Map<String, Value>);
+
+/// `templates` with the piece a row composes of several definitions (`of`) in the place of the first of them, once,
+/// where the part has a function of each (rule 6): its pins the named points of those functions, each name once, in
+/// their order.
+fn composed(templates: &[Template], fndefs: &FndefMap) -> Vec<Template> {
+    let mut out = templates.to_vec();
+    for ((c, g, i), (_, _, of)) in &fndefs.rows {
+        let is_of = |t: &Template| t.key.as_ref().is_some_and(|k| of.contains(k));
+        if of.is_empty() || !of.iter().all(|d| out.iter().any(|t| t.key.as_ref() == Some(d))) {
+            continue;
+        }
+        let mut piece = Template {
+            key: Some((c.clone(), g.clone(), i.clone().unwrap_or_default())),
+            ..Template::default()
+        };
+        for t in out.iter().filter(|t| is_of(t)) {
+            for (n, d) in t.designations.iter().enumerate() {
+                if !d.is_empty() && !piece.designations.contains(d) {
+                    piece.designations.push(d.clone());
+                    piece.descriptions.push(t.descriptions.get(n).cloned().unwrap_or_default());
+                    piece.terminal_nrs.push(t.terminal_nrs.get(n).cloned().unwrap_or_default());
+                }
+            }
+        }
+        let mut placed = false;
+        let mut rebuilt = Vec::with_capacity(out.len());
+        for t in out {
+            if !is_of(&t) {
+                rebuilt.push(t);
+            } else if !placed {
+                placed = true;
+                rebuilt.push(piece.clone());
+            }
+        }
+        out = rebuilt;
+    }
+    out
+}
+
+/// The named points of `t` as pins, each with its terminal number and description, within the pins one part
+/// (`held` so far) and one file may have; the others are counted into `skipped`.
+fn named_pins(t: &Template, held: &mut usize, notes: &mut Notes, skipped: &mut usize) -> Vec<PinOf> {
+    let mut out = Vec::new();
+    for (i, d) in t.designations.iter().enumerate() {
+        if d.is_empty() {
+            continue;
+        }
+        if notes.pins >= MAX_PINS_TOTAL || *held >= MAX_PINS {
+            *skipped += 1;
+            continue;
+        }
+        notes.pins += 1;
+        *held += 1;
+        let mut extra = Map::new();
+        if let Some(n) = t.terminal_nrs.get(i).filter(|n| !n.is_empty()) {
+            extra.insert("eplan.terminal_nr".into(), json!(n));
+        }
+        if let Some(n) = t.descriptions.get(i).filter(|n| !n.is_empty()) {
+            extra.insert("eplan.description".into(), json!(n));
+        }
+        out.push((d.clone(), extra));
+    }
+    out
+}
+
+/// `pins` in the order of the points of their names, where every pin's name is a point of `points` (each point taken
+/// once); else `None` (rule 9).
+fn by_name(pins: &[PinOf], points: &[String]) -> Option<Vec<usize>> {
+    let mut used = vec![false; points.len()];
+    let mut at = Vec::with_capacity(pins.len());
+    for (d, _) in pins {
+        let i = (0..points.len()).find(|&i| !used[i] && points[i] == *d)?;
+        used[i] = true;
+        at.push(i);
+    }
+    (!pins.is_empty()).then_some(at)
+}
+
+/// The pins of the main variant's functions (its templates, or its schematic macro's functions; doc 14 §5.2.1 rules 4
+/// to 10): one piece per function definition a row maps, the device connections and the pilot on the main piece,
+/// one piece per coil of a valve. A valve part's main piece is its valve, whose solenoids its coils reach (doc 07
+/// §5.14 rule 4, as Parts draws them); a cylinder part's type gives its sizes; the first variant's connection
+/// designations give the main piece's threads.
 fn pins(
     article: &Article,
+    templates: &[Template],
     fndefs: &FndefMap,
     notes: &mut Notes,
     member: &str,
     body: &mut Map<String, Value>,
 ) {
-    let Some(main) = article.variants.first() else {
-        return;
-    };
+    let part = || ew_interop_api::Datum::from_file(article.attr("P_ARTICLE_PARTNR"));
+    let templates = composed(templates, fndefs);
     let fluid_of = |t: &Template| {
-        let (fndef, _) = fndefs.get(t.key.as_ref()?)?;
+        let (fndef, _, _) = fndefs.get(t.key.as_ref()?)?;
         (fndefs.fluid)(fndef)
     };
-    let valve_part = (main.templates.iter()).any(|t| matches!(fluid_of(t), Some(FluidFn::Valve { .. })));
-    // The function definitions in order of first use, each with the pins of its templates.
-    /// The pins of one function definition: the definition, the part kind it makes, the pins with their extras.
-    type Group = (String, Option<String>, Vec<(String, Map<String, Value>)>);
+    let valve_part = (templates.iter()).any(|t| matches!(fluid_of(t), Some(FluidFn::Valve { .. })));
+    // The pieces in order of first use, each with its pins; the device connections' and the pilots' pins apart.
+    /// The pins of one piece: the definition, the part kind it makes, the pins with their extras.
+    type Group = (String, Option<String>, Vec<PinOf>);
     let mut groups: Vec<Group> = Vec::new();
-    let mut skipped = 0usize;
-    for t in &main.templates {
-        let coil = valve_part && t.key.as_ref().is_some_and(|k| k.0 == COIL_CATEGORY);
+    let (mut device, mut device_defs, mut pilots) = (Vec::new(), Vec::new(), Vec::new());
+    let mut said: Vec<String> = Vec::new();
+    let mut not_mapped = |named: String, notes: &mut Notes| {
+        // Said once per definition of a part.
+        if !said.contains(&named) {
+            notes.push(
+                Code::imp(202),
+                Severity::Warning,
+                EplanSay::FnDefNotMapped {
+                    definition: ew_interop_api::Datum::from_file(named.clone()),
+                    part: part(),
+                },
+                Some(member),
+                Some(article.line),
+            );
+            said.push(named);
+        }
+    };
+    let (mut held, mut skipped) = (0usize, 0usize);
+    for t in &templates {
+        let category = t.key.as_ref().map(|k| k.0.as_str());
+        let named = t
+            .key
+            .as_ref()
+            .map_or_else(|| "none".to_owned(), |k| format!("{}.{}.{}", k.0, k.1, k.2));
+        let found = named_pins(t, &mut held, notes, &mut skipped);
+        if category.is_some_and(|c| DEVICE_CONNECTIONS.contains(&c)) {
+            if !found.is_empty() {
+                device_defs.push(named);
+            }
+            device.extend(found);
+            continue;
+        }
+        if valve_part && category == Some(PILOT_CATEGORY) {
+            pilots.extend(found);
+            continue;
+        }
+        let coil = valve_part && category.is_some_and(|c| COIL_CATEGORIES.contains(&c));
         let (fndef, kind) = match t.key.as_ref().and_then(|k| fndefs.get(k)) {
             _ if coil => (starter::FN_VALVE_COIL.to_owned(), None),
-            Some((f, k)) => (f.clone(), k.clone()),
+            Some((f, k, _)) => (f.clone(), k.clone()),
+            // A frame, a graphic part, a junction: nothing, and nothing said (rule 5.1).
+            None if found.is_empty() => continue,
             None => {
-                let named = t
-                    .key
-                    .as_ref()
-                    .map_or_else(|| "none".to_owned(), |k| format!("{}.{}.{}", k.0, k.1, k.2));
-                notes.push(
-                    Code::imp(202),
-                    Severity::Warning,
-                    EplanSay::FnDefNotMapped {
-                        definition: ew_interop_api::Datum::from_file(named),
-                        part: ew_interop_api::Datum::from_file(article.attr("P_ARTICLE_PARTNR")),
-                    },
-                    Some(member),
-                    Some(article.line),
-                );
-                // A template whose EPLAN definition is not mapped: EW's generic black box.
+                not_mapped(named, notes);
+                // A function whose EPLAN definition is not mapped: EW's generic black box.
                 (starter::FN_BLACKBOX.to_owned(), None)
             }
         };
-        // Each coil is a function of its own.
+        // Each coil is a piece of its own.
         let slot = match groups.iter().position(|g| g.0 == fndef).filter(|_| !coil) {
             Some(i) => i,
             None => {
@@ -692,60 +846,68 @@ fn pins(
                 groups.len() - 1
             }
         };
-        for (i, d) in t.designations.iter().enumerate() {
-            if d.is_empty() {
-                continue;
-            }
-            if notes.pins >= MAX_PINS_TOTAL || groups.iter().map(|g| g.2.len()).sum::<usize>() >= MAX_PINS {
-                skipped += 1;
-                continue;
-            }
-            notes.pins += 1;
-            let mut extra = Map::new();
-            if let Some(n) = t.terminal_nrs.get(i).filter(|n| !n.is_empty()) {
-                extra.insert("eplan.terminal_nr".into(), json!(n));
-            }
-            if let Some(n) = t.descriptions.get(i).filter(|n| !n.is_empty()) {
-                extra.insert("eplan.description".into(), json!(n));
-            }
-            groups[slot].2.push((d.clone(), extra));
-        }
+        groups[slot].2.extend(found);
     }
     if skipped > 0 {
         notes.push(
             Code::LIMIT,
             Severity::Warning,
             EplanSay::PartPinsLimit {
-                part: ew_interop_api::Datum::from_file(article.attr("P_ARTICLE_PARTNR")),
+                part: part(),
                 skipped: skipped.into(),
             },
             Some(member),
             Some(article.line),
         );
     }
-    // The main function: a valve part's valve, as a valve made in Parts has it, else the first with pins.
-    let main_at = (groups.iter())
-        .position(|g| {
-            !g.2.is_empty() && valve_part && matches!((fndefs.fluid)(&g.0), Some(FluidFn::Valve { .. }))
-        })
-        .or_else(|| groups.iter().position(|g| !g.2.is_empty()));
+    // The main piece: a valve part's valve, as a valve made in Parts has it, else the first with pins, else the first
+    // a row maps (one whose pins are its device connections).
+    let mut main_at = (groups.iter())
+        .position(|g| valve_part && matches!((fndefs.fluid)(&g.0), Some(FluidFn::Valve { .. })))
+        .or_else(|| groups.iter().position(|g| !g.2.is_empty()))
+        .or_else(|| {
+            (groups.iter()).position(|g| g.0 != starter::FN_BLACKBOX && g.0 != starter::FN_VALVE_COIL)
+        });
+    // The device connections and the pilot are the main piece's pins, each name once; a mark takes none: they are pins
+    // of the part that no piece takes (rule 5.2). Without a main piece they are a black box's.
+    let pilot_count = pilots.len();
+    let mut loose: Vec<PinOf> = Vec::new();
+    match main_at {
+        Some(n) if (fndefs.fluid)(&groups[n].0) == Some(FluidFn::Mark) => loose = device,
+        Some(n) => {
+            for p in device.into_iter().chain(pilots) {
+                if !groups[n].2.iter().any(|q| q.0 == p.0) {
+                    groups[n].2.push(p);
+                }
+            }
+        }
+        None if !device.is_empty() => {
+            for named in device_defs {
+                not_mapped(named, notes);
+            }
+            groups.push((starter::FN_BLACKBOX.to_owned(), None, device));
+            main_at = Some(groups.len() - 1);
+        }
+        None => {}
+    }
     // A valve's solenoids are those of its function its coils reach, as Parts draws them (doc 07 §5.14 rule 4): a
-    // function that names another count gives way to the one variant that names as many (monostable, bistable);
-    // without one the coils stay and the notes say so.
+    // function that names another count of solenoids or pilots gives way to the one variant that names as many
+    // (monostable, bistable, piloted); without one the function stays and the notes say so (rule 7).
     let mut solenoids = Vec::new();
     if let Some(n) = main_at
         && let Some(FluidFn::Valve {
             solenoids: mut named,
+            pilots: own_pilots,
             variants,
         }) = (fndefs.fluid)(&groups[n].0)
     {
         let coils = (groups.iter())
             .filter(|g| g.0 == starter::FN_VALVE_COIL && !g.2.is_empty())
             .count();
-        if named.len() != coils {
-            let mut fits = variants.into_iter().filter(|(_, s)| s.len() == coils);
+        if named.len() != coils || own_pilots != pilot_count {
+            let mut fits = (variants.into_iter()).filter(|(_, s, p)| s.len() == coils && *p == pilot_count);
             match (fits.next(), fits.next()) {
-                (Some((key, s)), None) => {
+                (Some((key, s, _)), None) => {
                     groups[n].0 = key;
                     named = s;
                 }
@@ -753,9 +915,9 @@ fn pins(
                     Code::imp(202),
                     Severity::Warning,
                     EplanSay::ValveCoilsKept {
-                        part: ew_interop_api::Datum::from_file(article.attr("P_ARTICLE_PARTNR")),
+                        part: part(),
                         coils: coils.into(),
-                        solenoids: named.len().into(),
+                        pilots: pilot_count.into(),
                     },
                     Some(member),
                     Some(article.line),
@@ -779,16 +941,50 @@ fn pins(
             json!({"piston": nm(piston), "stroke": nm(stroke)}),
         );
     }
+    // Pins go to the points of their name, else natural order within a piece when its designations are numbered
+    // ("1", "2", "10"); lettered pins (L, N, PE, +, −) keep the file's order (rule 9).
+    for (fndef, _, group) in &mut groups {
+        match by_name(group, &(fndefs.points)(fndef)) {
+            Some(at) => {
+                let mut order: Vec<(usize, PinOf)> = at.into_iter().zip(std::mem::take(group)).collect();
+                order.sort_by_key(|(i, _)| *i);
+                *group = order.into_iter().map(|(_, p)| p).collect();
+            }
+            None if group.iter().all(|(d, _)| d.chars().any(|c| c.is_ascii_digit())) => {
+                group.sort_by(|a, b| ew_mltext::natural_cmp(&a.0, &b.0));
+            }
+            None => {}
+        }
+    }
+    // The threads of a drawn fluid piece's ports, one line per port of the main piece in that order, where the lines
+    // are exactly as many (rule 10).
+    let mut lines = article
+        .variants
+        .first()
+        .map(|v| v.connections.clone())
+        .unwrap_or_default();
+    while lines.last().is_some_and(String::is_empty) {
+        lines.pop();
+    }
+    if let Some(g) = main_at.map(|n| &groups[n])
+        && !matches!((fndefs.fluid)(&g.0), None | Some(FluidFn::Mark))
+        && !lines.is_empty()
+        && lines.len() == g.2.len()
+    {
+        let ports: Vec<Value> = (g.2.iter().zip(&lines))
+            .filter(|(_, l)| !l.is_empty())
+            .map(|((d, _), l)| json!({"designation": d, "thread": l}))
+            .collect();
+        if !ports.is_empty() {
+            fluid.insert("ports".into(), Value::Array(ports));
+        }
+    }
     let mut cps = Vec::new();
     let mut template = Vec::new();
     let mut kind = None;
-    for (n, (fndef, k, mut group)) in groups.into_iter().enumerate() {
-        // Natural order within a group of equal function definitions when its designations are numbered ("1", "2",
-        // "10"); lettered pins (L, N, PE, +, −) keep the template's order.
-        if group.iter().all(|(d, _)| d.chars().any(|c| c.is_ascii_digit())) {
-            group.sort_by(|a, b| ew_mltext::natural_cmp(&a.0, &b.0));
-        }
-        if group.is_empty() {
+    for (n, (fndef, k, group)) in groups.into_iter().enumerate() {
+        // A piece without pins is none, unless it is the main piece that takes none (a mark).
+        if group.is_empty() && !(Some(n) == main_at && (fndefs.fluid)(&fndef) == Some(FluidFn::Mark)) {
             continue;
         }
         if kind.is_none() {
@@ -796,13 +992,8 @@ fn pins(
         }
         let mut indices = Vec::new();
         for (designation, extra) in group {
-            let idx = cps.len();
-            indices.push(idx);
-            let mut cp = Map::new();
-            cp.insert("idx".into(), json!(idx));
-            cp.insert("designation".into(), json!(designation));
-            cp.extend(extra);
-            cps.push(Value::Object(cp));
+            indices.push(cps.len());
+            cps.push(cp(cps.len(), designation, extra));
         }
         let mut f = Map::new();
         f.insert("fndef".into(), builtin(&fndef));
@@ -812,7 +1003,11 @@ fn pins(
         f.insert("cps".into(), json!(indices));
         template.push(Value::Object(f));
     }
-    if cps.is_empty() {
+    // The pins no piece takes (a sensor's wires, rule 8), after the pieces'.
+    for (designation, extra) in loose {
+        cps.push(cp(cps.len(), designation, extra));
+    }
+    if template.is_empty() {
         return;
     }
     if !solenoids.is_empty() {
@@ -828,6 +1023,91 @@ fn pins(
     }
 }
 
+/// One pin of the CP pattern at `idx`.
+fn cp(idx: usize, designation: String, extra: Map<String, Value>) -> Value {
+    let mut cp = Map::new();
+    cp.insert("idx".into(), json!(idx));
+    cp.insert("designation".into(), json!(designation));
+    cp.extend(extra);
+    Value::Object(cp)
+}
+
+/// A tube's colour from a connection's designation, where it is a colour code as EW writes one (BU, GNYE).
+fn colour(text: &str) -> Option<Value> {
+    use ew_interop_api::ew_schema::IecColour;
+    let iec = |s: &str| s.parse::<IecColour>().is_ok().then(|| s.to_owned());
+    match text.len() {
+        _ if !text.is_ascii() => None,
+        2 => Some(json!([iec(text)?])),
+        4 => Some(json!([iec(&text[..2])?, iec(&text[2..])?])),
+        _ => None,
+    }
+}
+
+/// What a part's schematic macro gave (doc 14 §5.2.1 rule 3).
+enum MacroRead {
+    /// Its functions.
+    Found(Vec<Template>),
+    /// The archive does not hold it.
+    Absent,
+    /// It is above a limit, no XML, of another PXF version or without a function.
+    Unreadable,
+}
+
+/// The schematic macros of an EDZ: the members kept to be read, by name, and the names of those above the member
+/// limit; each macro's functions once read, and the members a part named.
+#[derive(Default)]
+struct Macros {
+    members: Vec<(String, Vec<u8>)>,
+    over: Vec<String>,
+    read: BTreeMap<usize, Option<Vec<Template>>>,
+    named: Vec<String>,
+}
+
+impl Macros {
+    /// Whether member `name` may be a schematic macro.
+    fn is_macro(name: &str) -> bool {
+        let lower = name.to_ascii_lowercase();
+        lower.ends_with(".ems") || lower.ends_with(".ema")
+    }
+
+    /// The macro `path` names (after `$(MD_MACROS)\`, `\` as `/`, letter case ignored): its file name without folders,
+    /// and what it gave.
+    fn functions(&mut self, path: &str) -> (String, MacroRead) {
+        let path = path.replace('\\', "/");
+        let path = path
+            .get(..13)
+            .filter(|p| p.eq_ignore_ascii_case("$(MD_MACROS)/"))
+            .map_or(path.as_str(), |_| &path[13..]);
+        let file = path.rsplit('/').next().unwrap_or(path).to_owned();
+        let wanted = format!("/{}", path.to_ascii_lowercase());
+        let is = |m: &str| {
+            let m = format!("/{}", m.to_ascii_lowercase());
+            m.ends_with(&wanted)
+        };
+        let Some(at) = self.members.iter().position(|(m, _)| is(m)) else {
+            let over = self.over.iter().find(|m| is(m)).cloned();
+            return match over {
+                Some(m) => {
+                    self.named.push(m);
+                    (file, MacroRead::Unreadable)
+                }
+                None => (file, MacroRead::Absent),
+            };
+        };
+        self.named.push(self.members[at].0.clone());
+        let data = &self.members[at].1;
+        let functions = self
+            .read
+            .entry(at)
+            .or_insert_with(|| crate::text(data).ok().and_then(|t| crate::macro_fns::functions(&t)));
+        match functions {
+            Some(t) => (file, MacroRead::Found(t.clone())),
+            None => (file, MacroRead::Unreadable),
+        }
+    }
+}
+
 /// One article as a draft, or `None` when it has no part number or no manufacturer (the placer rejects it).
 fn draft(
     article: &Article,
@@ -836,6 +1116,7 @@ fn draft(
     notes: &mut Notes,
     member: &str,
     sources: &[String],
+    macros: &mut Macros,
 ) -> PartDraft {
     let mut body = Map::new();
     let at = Some(article.line);
@@ -937,7 +1218,34 @@ fn draft(
     if !mech.is_empty() {
         body.insert("mech".into(), Value::Object(mech));
     }
-    pins(article, fndefs, notes, member, &mut body);
+    let own = article.variants.first().map_or(&[][..], |v| v.templates.as_slice());
+    match article.attr("P_ARTICLE_PRODUCTSUBGROUP") {
+        // A tube and a fitting by their product subgroup: no piece, no pin (doc 14 §5.2.1 rule 1).
+        "82" | "217" => {
+            body.insert("kind".into(), json!("tube"));
+            let colour = (own.iter())
+                .filter(|t| t.key.as_ref().is_some_and(|k| k.0 == "4"))
+                .flat_map(|t| &t.designations)
+                .find_map(|d| colour(d));
+            if let Some(c) = colour {
+                body.insert("sections".into(), json!({"fluid": {"tube": {"colour": c}}}));
+            }
+        }
+        "126" => {
+            body.insert("kind".into(), json!("accessory"));
+            body.insert("sections".into(), json!({"fluid": {"fitting": {}}}));
+        }
+        _ => {
+            let named = article.attr("P_ARTICLE_GROUPSYMBOLMACRO");
+            // A part with templates never reads its macro (rule 2).
+            let read = (own.is_empty() && !named.is_empty()).then(|| macros.functions(named));
+            let templates = match &read {
+                Some((_, MacroRead::Found(t))) => t.as_slice(),
+                _ => own,
+            };
+            pins(article, templates, fndefs, notes, member, &mut body);
+        }
+    }
     // Free properties, keyed by name composed (NFC), so that a name written with its accent as a character of its own
     // is the composed one's; a repeated name keeps its last value.
     let mut free: BTreeMap<String, &str> = BTreeMap::new();
@@ -1133,14 +1441,24 @@ pub fn read_parts(input: &ImportInput, fndefs: &FndefMap, limits: &Limits) -> Re
     };
     let sha = hex(input.sha256());
     let zip = bytes.starts_with(b"PK");
+    let part_file = |n: &str| n.to_ascii_lowercase().ends_with(".part.xml");
+    let mut macros = Macros::default();
+    // The members a part may name as its schematic macro are kept as long as the member limit allows (rule 3).
+    let mut ignored = 0usize;
     let (members, format): (Vec<(String, String)>, &'static str) = if is_edz(bytes) {
-        let (files, skipped) =
-            archive::read_matching(bytes, &|n| n.to_ascii_lowercase().ends_with(".part.xml")).map_err(
-                |e| match e {
-                    crate::ReadError::Key(k) => refusal(&k),
-                    crate::ReadError::Refused(e) => e,
-                },
-            )?;
+        let (files, skipped) = archive::read_matching(bytes, &|n, size| {
+            part_file(n) || (Macros::is_macro(n) && size <= crate::MAX_FILE)
+        })
+        .map_err(|e| match e {
+            crate::ReadError::Key(k) => refusal(&k),
+            crate::ReadError::Refused(e) => e,
+        })?;
+        let (files, kept): (Vec<_>, Vec<_>) = files.into_iter().partition(|(n, _)| part_file(n));
+        macros.members = kept;
+        macros.over = (skipped.iter())
+            .filter(|n| Macros::is_macro(n))
+            .cloned()
+            .collect();
         if zip {
             notes.push(Code::imp(203), Severity::Info, EplanSay::EdzIsZip, None, None);
         }
@@ -1157,17 +1475,7 @@ pub fn read_parts(input: &ImportInput, fndefs: &FndefMap, limits: &Limits) -> Re
                 None,
             );
         }
-        if skipped.len() > models {
-            notes.push(
-                Code::DROPPED_BY_DESIGN,
-                Severity::Info,
-                EplanSay::EdzMembersIgnored {
-                    count: (skipped.len() - models).into(),
-                },
-                None,
-                None,
-            );
-        }
+        ignored = skipped.len() - models;
         if files.is_empty() {
             return Err(ImportError::malformed(RefuseSay::EplanNoPartData, None));
         }
@@ -1227,6 +1535,7 @@ pub fn read_parts(input: &ImportInput, fndefs: &FndefMap, limits: &Limits) -> Re
                     &mut notes,
                     member.unwrap_or(""),
                     &sources,
+                    &mut macros,
                 )),
             }
             Ok(())
@@ -1242,6 +1551,22 @@ pub fn read_parts(input: &ImportInput, fndefs: &FndefMap, limits: &Limits) -> Re
                 None,
             ));
         }
+    }
+    // The members not read: those never kept and the macros kept that no part named; a macro named but above the
+    // member limit is said by its part (EW-IMP-209).
+    let named = |m: &String| macros.named.contains(m);
+    let ignored = ignored - macros.over.iter().filter(|m| named(m)).count()
+        + macros.members.iter().filter(|(m, _)| !named(m)).count();
+    if ignored > 0 {
+        notes.push(
+            Code::DROPPED_BY_DESIGN,
+            Severity::Info,
+            EplanSay::EdzMembersIgnored {
+                count: ignored.into(),
+            },
+            None,
+            None,
+        );
     }
     let format = if format == "parts-xml" && !management {
         "part-xml"

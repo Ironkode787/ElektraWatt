@@ -373,10 +373,14 @@ import-qet-collection-element-twice = { $path }: hetzelfde element als in een ee
 
 import-eplan-terms-notice-shown = de voorwaardenmelding van de EPLAN Data Portal is voor deze EDZ-import getoond
 import-eplan-fndef-not-mapped = de functiedefinitie “{ $definition }” van artikel “{ $part }” staat niet in de functiedefinitietabel: de pinnen zijn algemeen
-import-eplan-valve-coils-kept = ventielartikel “{ $part }” heeft { $coils } spoelen, zijn ventielfunctie { $solenoids }: de spoelen blijven, met de spoelnummers van de functie zover die reiken; een eigen regel in de functiedefinitietabel noemt een andere functie
+import-eplan-valve-coils-kept = ventielartikel “{ $part }” heeft { $coils } spoelen en { $pilots } stuurpoorten, die geen enkele ventielfunctie van zijn wegen alleen noemt: het houdt de functie van zijn regel, met zijn spoelnummers zover de spoelen reiken; kies in Artikelen zijn ventielfunctie, of noem die in een eigen regel
 import-eplan-edz-is-zip = de EDZ is een ZIP-archief, geen 7-Zip-archief
 import-eplan-edz-models-ignored = { $count } 3D-modelbestanden (.e3d) genegeerd: het STEP-model van het artikel wordt gebruikt
-import-eplan-edz-members-ignored = { $count } andere onderdelen van de EDZ worden niet gelezen (afbeeldingen en dergelijke)
+import-eplan-edz-members-ignored =
+    { $count ->
+        [one] 1 ander onderdeel van de EDZ wordt niet gelezen (een afbeelding of dergelijke)
+       *[other] { $count } andere onderdelen van de EDZ worden niet gelezen (afbeeldingen en dergelijke)
+    }
 import-eplan-length-unit-converted = lengten in “{ $file_unit }” worden omgerekend naar nanometers
 import-eplan-part-pins-limit = artikel “{ $part }” heeft meer pinnen dan één artikel of één bestand mag hebben: { $skipped } pinnen weggelaten
 import-eplan-part-ident-not-valid = het { $ident } “{ $value }” van artikel “{ $part }” is geen geldige identificatie: weggelaten

@@ -1,0 +1,341 @@
+// SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Fluid parts from a maker's files (doc 14 §5.2.1): the schematic macro a part without templates names, the product
+//! subgroup of a tube and a fitting, a piece of two functions, a valve's actuation, threads. Every file is made up in
+//! the shape a maker's EDZ has (a made-up maker, made-up numbers), never a maker's data.
+
+use ew_import_eplan::{FluidFn, FndefMap, PartsRead, read_parts};
+use ew_interop_api::{Code, ImportInput, Limits, PartDraft};
+use serde_json::{Value, json};
+
+use crate::reader::{Entry, zip_of};
+
+/// What the starter function definitions the tests meet are to the fluid rules, as `ew-api` tells it.
+fn fluid(key: &str) -> Option<FluidFn> {
+    let s = |s: &[&str]| s.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>();
+    let valve = |own: &[&str], pilots: usize, others: &[(&str, &[&str], usize)]| FluidFn::Valve {
+        solenoids: s(own),
+        pilots,
+        variants: (others.iter())
+            .map(|(k, o, p)| ((*k).to_owned(), s(o), *p))
+            .collect(),
+    };
+    match key {
+        "ew.fn.valve-5-2-sol-spring" => Some(valve(
+            &["14"],
+            0,
+            &[
+                ("ew.fn.valve-5-2-sol-sol", &["14", "12"], 0),
+                ("ew.fn.valve-5-2-pilot-spring", &[], 1),
+            ],
+        )),
+        "ew.fn.cylinder-double-acting" => Some(FluidFn::Cylinder),
+        "ew.fn.cylinder-sensor" => Some(FluidFn::Mark),
+        "ew.fn.flow-control-one-way" | "ew.fn.throttle" | "ew.fn.check-valve" => Some(FluidFn::Other),
+        _ => None,
+    }
+}
+
+/// The points of the starter function definitions the tests meet, in their order.
+fn points(key: &str) -> Vec<String> {
+    let p: &[&str] = match key {
+        "ew.fn.valve-5-2-sol-spring" => &["1", "2", "3", "4", "5"],
+        "ew.fn.valve-5-2-pilot-spring" => &["1", "2", "3", "4", "5", "14"],
+        "ew.fn.cylinder-double-acting" => &["A", "B"],
+        "ew.fn.flow-control-one-way" => &["2", "1"],
+        _ => &[],
+    };
+    p.iter().map(|s| (*s).to_owned()).collect()
+}
+
+fn table() -> FndefMap {
+    FndefMap::shipped().fluid_by(fluid).points_by(points)
+}
+
+/// A part of the maker "Acme Fluid": `attrs` on the part, `variant` on its variant, `templates` inside it.
+fn part(pn: &str, attrs: &str, variant: &str, templates: &str) -> String {
+    format!(
+        r#"<part P_ARTICLE_PARTNR="{pn}" P_ARTICLE_MANUFACTURER="Acme Fluid" {attrs}><variant P_ARTICLE_VARIANT="1" {variant}>{templates}</variant></part>"#
+    )
+}
+
+/// One function element of a macro: its definition and, where given, its points.
+fn func(definition: &str, points: Option<&str>) -> String {
+    let mut d = definition.split('.');
+    let (c, g, i) = (d.next().unwrap(), d.next().unwrap(), d.next().unwrap());
+    let points = points.map_or_else(String::new, |p| format!(r#" A185="{p}""#));
+    format!(r#"<O17 A1381="{c}" A1382="{g}" A1383="{i}"{points}><S40x1201 A762="0/0"/></O17>"#)
+}
+
+/// A PXF macro of `variants`: each its `MacroFuncType` and its function elements, inside a group as a maker nests them.
+fn pxf(version: &str, variants: &[(&str, String)]) -> String {
+    let v: String = (variants.iter())
+        .map(|(t, f)| format!(r#"<MacroVariant VariantId="0" MacroFuncType="{t}"><O26>{f}</O26></MacroVariant>"#))
+        .collect();
+    format!(r#"<?xml version="1.0" encoding="UTF-8"?><EplanPxfRoot Name="m" PxfVersion="{version}">{v}</EplanPxfRoot>"#)
+}
+
+/// An EDZ of the part file `xml` and the macros `macros` (member name, text) under `items/macro/`.
+fn edz(xml: &str, macros: &[(&str, &str)]) -> Vec<u8> {
+    let names: Vec<String> = (macros.iter()).map(|(n, _)| format!("items/macro/{n}")).collect();
+    let mut entries = vec![Entry::stored("items/partxml/p.part.xml", xml.as_bytes())];
+    for ((_, text), name) in macros.iter().zip(&names) {
+        entries.push(Entry::stored(name, text.as_bytes()));
+    }
+    zip_of(&entries, None)
+}
+
+fn read_with(bytes: &[u8], fndefs: &FndefMap) -> PartsRead {
+    read_parts(&ImportInput::new("p.edz", bytes.to_vec()).unwrap(), fndefs, &Limits::default()).unwrap()
+}
+
+fn read(xml: &str, macros: &[(&str, &str)]) -> PartsRead {
+    read_with(&edz(xml, macros), &table())
+}
+
+/// The pieces of a part: each function definition's key, whether it is the main one, and its pins' designations.
+fn pieces(d: &PartDraft) -> Vec<(String, bool, Vec<String>)> {
+    let pattern = d.body["cp_pattern"].as_array().cloned().unwrap_or_default();
+    let name = |i: &Value| pattern[i.as_u64().unwrap() as usize]["designation"].as_str().unwrap().to_owned();
+    (d.body["function_template"].as_array().cloned().unwrap_or_default().iter())
+        .map(|f| {
+            let pins = f["cps"].as_array().unwrap().iter().map(name).collect();
+            (f["fndef"]["key"].as_str().unwrap().to_owned(), f["main"] == true, pins)
+        })
+        .collect()
+}
+
+fn pins(names: &[&str]) -> Vec<String> {
+    names.iter().map(|s| (*s).to_owned()).collect()
+}
+
+fn codes(r: &PartsRead) -> Vec<Code> {
+    r.entries.iter().map(|e| e.code).collect()
+}
+
+const MACRO_ATTR: &str = r#"P_ARTICLE_GROUPSYMBOLMACRO="$(MD_MACROS)\Acme\CY-32.ems""#;
+
+/// Rules 2, 3, 9 and 10: a cylinder whose part file holds no template takes its piece from the macro it names, of the
+/// first fluid variant only (a variant of another type before it is passed over); its pins 1 and 2 on A and B in
+/// natural order, their threads from the connection designations, its sizes from its type; a graphic function says
+/// nothing.
+#[test]
+fn a_cylinder_takes_its_piece_from_its_macro_and_its_threads_from_its_part() {
+    let graphics = func("5500.98.1", None);
+    let cylinder = format!("{}{graphics}", func("5500.2.1", Some("1;2")));
+    let macro_text = pxf(
+        "1.23",
+        &[
+            ("1", func("1100.1.1", Some("x1;x2"))),
+            ("8", cylinder.clone()),
+            ("8", cylinder.clone()),
+            ("8", cylinder),
+        ],
+    );
+    let xml = part(
+        "EXA.100200",
+        &format!(r#"{MACRO_ATTR} P_ARTICLE_TYPENR="CY-32-100-XA""#),
+        r#"P_ARTICLE_CONNECTIONDESIGNATION="G1/8&#10;G1/8""#,
+        "",
+    );
+    let read = read(&xml, &[("acme/cy-32.EMS", &macro_text)]);
+    let [c] = read.drafts.as_slice() else { panic!("one part") };
+    assert_eq!(
+        pieces(c),
+        [("ew.fn.cylinder-double-acting".to_owned(), true, pins(&["1", "2"]))]
+    );
+    assert_eq!(
+        c.body["sections"]["fluid"],
+        json!({
+            "cylinder": {"piston": 32_000_000, "stroke": 100_000_000},
+            "ports": [{"designation": "1", "thread": "G1/8"}, {"designation": "2", "thread": "G1/8"}],
+        })
+    );
+    assert!(!codes(&read).contains(&Code::imp(202)), "{:?}", read.entries);
+    // A line count that differs from the ports gives no safe order: no thread.
+    let one_line = xml.replace("G1/8&#10;G1/8", "G1/8");
+    let read = self::read(&one_line, &[("acme/cy-32.EMS", &macro_text)]);
+    assert!(read.drafts[0].body["sections"]["fluid"].get("ports").is_none());
+}
+
+/// Rules 5 and 7: a solenoid valve's macro names its ports one connection at a time (6002), its coil on an electrical
+/// valve definition (1100); frames, a distributor with unnamed points and an operating element without a point make
+/// nothing and say nothing. A piloted valve's pilot point (5103) is a pin of the valve, and the valve becomes the
+/// variant that names one pilot and no solenoid; its points bind by name (rule 9).
+#[test]
+fn a_valve_takes_its_ports_coil_and_pilot_from_its_macro() {
+    let ports: String = (1..=5).map(|n| func("6002.2.1", Some(&format!("{n};")))).collect();
+    let solenoid = pxf(
+        "1.23",
+        &[(
+            "8",
+            [
+                func("5100.7.1", Some(";;;;")),
+                ports,
+                func("1100.1.1", Some("x1;x2")),
+                func("1303.1.1", None),
+                func("6003.1.1", None),
+                func("5900.2.1", Some(";;")),
+                func("5103.98.1", None),
+            ]
+            .concat(),
+        )],
+    );
+    let piloted = pxf(
+        "1.23",
+        &[(
+            "8",
+            [func("5100.7.6", Some("4;5;1;2;3")), func("5103.1.1", Some("14"))].concat(),
+        )],
+    );
+    let xml = format!(
+        "<partsmanagement>{}{}</partsmanagement>",
+        part("EXA.200", r#"P_ARTICLE_GROUPSYMBOLMACRO="$(MD_MACROS)\Acme\V1.ems""#, "", ""),
+        part("EXA.300", r#"P_ARTICLE_GROUPSYMBOLMACRO="$(MD_MACROS)\Acme\V2.ems""#, "", "")
+    );
+    let read = read(&xml, &[("Acme/V1.ems", &solenoid), ("Acme/V2.ems", &piloted)]);
+    let [sol, pilot] = read.drafts.as_slice() else { panic!("two parts") };
+    assert_eq!(
+        pieces(sol),
+        [
+            ("ew.fn.valve-5-2-sol-spring".to_owned(), true, pins(&["1", "2", "3", "4", "5"])),
+            ("ew.fn.valve-coil".to_owned(), false, pins(&["x1", "x2"])),
+        ]
+    );
+    assert_eq!(sol.body["sections"]["fluid"]["solenoids"], json!(["14"]));
+    assert_eq!(
+        pieces(pilot),
+        [(
+            "ew.fn.valve-5-2-pilot-spring".to_owned(),
+            true,
+            pins(&["1", "2", "3", "4", "5", "14"])
+        )]
+    );
+    assert!(pilot.body.get("sections").is_none());
+    assert!(!codes(&read).contains(&Code::imp(202)), "{:?}", read.entries);
+}
+
+/// Rule 6: a throttle beside a non-return valve is the one-way flow control of the shipped row's `of`, once, its pins
+/// the device connections' 1 and 2, bound by name; a user's row composes his own piece the same way; one of the two
+/// alone keeps its own row.
+#[test]
+fn a_row_of_two_definitions_makes_one_piece() {
+    let body = [
+        func("5101.1.9", Some(";")),
+        func("5101.1.10", Some(";")),
+        func("6002.2.1", Some("1;")),
+        func("6002.2.1", Some("2;")),
+        func("5900.2.1", Some(";;")),
+        func("6003.1.1", None),
+    ]
+    .concat();
+    let macro_text = pxf("1.23", &[("8", body)]);
+    let xml = part("EXA.400", r#"P_ARTICLE_GROUPSYMBOLMACRO="$(MD_MACROS)\FC.ems""#, "", "");
+    let read = read(&xml, &[("FC.ems", &macro_text)]);
+    assert_eq!(
+        pieces(&read.drafts[0]),
+        [("ew.fn.flow-control-one-way".to_owned(), true, pins(&["2", "1"]))]
+    );
+    // One of them alone is its own row.
+    let alone = pxf("1.23", &[("8", func("5101.1.9", Some("1;2")))]);
+    let read = self::read(&xml, &[("FC.ems", &alone)]);
+    assert_eq!(
+        pieces(&read.drafts[0]),
+        [("ew.fn.throttle".to_owned(), true, pins(&["1", "2"]))]
+    );
+    // A user's row of his own maker's numbering.
+    let mine = table()
+        .with_user(
+            "[[map]]\ncategory = \"9\"\ngroup = \"9\"\nid = \"9\"\nfndef = \"ew.fn.check-valve\"\nof = [\"9.1.1\", \"9.1.2\"]\n",
+            |_| true,
+        )
+        .unwrap();
+    let own = pxf(
+        "1.23",
+        &[("8", [func("9.1.1", Some("P")), func("9.1.2", Some("P;R"))].concat())],
+    );
+    let read = read_with(&edz(&xml, &[("FC.ems", &own)]), &mine);
+    assert_eq!(
+        pieces(&read.drafts[0]),
+        [("ew.fn.check-valve".to_owned(), true, pins(&["P", "R"]))]
+    );
+    assert!(
+        table()
+            .with_user(
+                "[[map]]\ncategory = \"9\"\ngroup = \"9\"\nfndef = \"ew.fn.check-valve\"\nof = [\"9.1\"]\n",
+                |_| true
+            )
+            .is_err()
+    );
+}
+
+/// Rule 1: a tube and a fitting by their product subgroup, without piece or pin: a tube's colour from its connection's
+/// designation where it is a colour code; a fitting is an accessory with a fitting's section, its macro unread.
+#[test]
+fn a_tube_and_a_fitting_come_in_by_their_subgroup() {
+    let tube = |colour: &str| {
+        part(
+            "EXA.500",
+            r#"P_ARTICLE_PRODUCTSUBGROUP="82""#,
+            "",
+            &format!(r#"<functiontemplate connectionDesignation="{colour}" functiondefinition="4.1.15"/>"#),
+        )
+    };
+    let read = read(&tube("BU"), &[]);
+    let t = &read.drafts[0].body;
+    assert_eq!(t["kind"], "tube");
+    assert_eq!(t["sections"]["fluid"]["tube"]["colour"], json!(["BU"]));
+    assert!(t.get("cp_pattern").is_none() && t.get("function_template").is_none());
+    assert!(!codes(&read).contains(&Code::imp(202)));
+    let read = self::read(&tube("GNYE"), &[]);
+    assert_eq!(read.drafts[0].body["sections"]["fluid"]["tube"]["colour"], json!(["GN", "YE"]));
+    let read = self::read(&tube("7"), &[]);
+    assert!(read.drafts[0].body.get("sections").is_none());
+    let fitting = part(
+        "EXA.600",
+        r#"P_ARTICLE_PRODUCTSUBGROUP="126" P_ARTICLE_GROUPSYMBOLMACRO="$(MD_MACROS)\F.ems""#,
+        "",
+        "",
+    );
+    let macro_text = pxf("1.23", &[("8", func("5900.1.2", Some("1;2")))]);
+    let read = self::read(&fitting, &[("F.ems", &macro_text)]);
+    let f = &read.drafts[0].body;
+    assert_eq!(f["kind"], "accessory");
+    assert_eq!(f["sections"], json!({"fluid": {"fitting": {}}}));
+    assert!(f.get("cp_pattern").is_none());
+}
+
+/// Rule 3: a macro that is not in the archive, of another PXF version, no XML, without a function, or above the member
+/// limit gives no piece, and the file still comes in; a part with templates never reads its macro.
+#[test]
+fn a_macro_that_cannot_be_read_leaves_the_part_without_pieces() {
+    let xml = part("EXA.700", MACRO_ATTR, "", "");
+    let good = pxf("1.23", &[("8", func("5500.2.1", Some("1;2")))]);
+    let old = pxf("1.22", &[("8", func("5500.2.1", Some("1;2")))]);
+    let empty = pxf("1.23", &[("8", func("5500.98.1", None).replace("A1381=\"5500\"", ""))]);
+    let large = format!("{good}<!--{}-->", " ".repeat(ew_import_eplan_max_file() + 1));
+    for macros in [
+        vec![],
+        vec![("Acme/CY-32.ems", old.as_str())],
+        vec![("Acme/CY-32.ems", "not xml")],
+        vec![("Acme/CY-32.ems", empty.as_str())],
+        vec![("Acme/CY-32.ems", large.as_str())],
+    ] {
+        let read = read(&xml, &macros);
+        assert_eq!(read.drafts.len(), 1);
+        assert!(read.drafts[0].body.get("function_template").is_none());
+    }
+    let with = part(
+        "EXA.800",
+        MACRO_ATTR,
+        "",
+        r#"<functiontemplate connectionDesignation="1&#10;2" functiondefinition="5500.1.1"/>"#,
+    );
+    let read = read(&with, &[("Acme/CY-32.ems", &good)]);
+    assert_eq!(pieces(&read.drafts[0])[0].0, "ew.fn.cylinder-single-acting");
+}
+
+fn ew_import_eplan_max_file() -> usize {
+    usize::try_from(ew_import_eplan::MAX_FILE).unwrap()
+}

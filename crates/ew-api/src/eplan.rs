@@ -38,25 +38,48 @@ pub const FNDEF_MAP_FILE: &str = "fndef-map.toml";
 /// The largest `fndef-map.toml` read (a table of a few hundred rows).
 const MAX_MAP_BYTES: u64 = 1024 * 1024;
 
-/// What starter function definition `key` is to the import's fluid rules (doc 14 §5.2): a valve's or a cylinder's, by
-/// the card of What is it? its category is for ([`ew_derive::part_fields::PneuKind::of_function`]); a valve's with
-/// the solenoids it names, and its variants: the other valve functions of its way and positions.
+/// What starter function definition `key` is to the import's fluid rules (doc 14 §5.2.1): a mark's, which has no
+/// point; else a valve's, a cylinder's or another fluid piece's, by the card of What is it? its category is for
+/// ([`ew_derive::part_fields::PneuKind::of_function`]); a valve's with the solenoids and the pilot ports it names, and
+/// its variants: the other valve functions of its way and positions.
 fn fluid_of(key: &str) -> Option<ew_import_eplan::FluidFn> {
     use ew_derive::part_fields::{PneuKind, solenoids_of};
+    use ew_import_eplan::FluidFn;
+    use ew_schema::Actuator;
+    let pilots = |d: &ew_schema::FnDef| {
+        (d.valve_model.iter())
+            .flat_map(|m| m.sections.iter())
+            .flat_map(|s| s.actuation.iter())
+            .filter(|a| matches!(a.actuator, Actuator::Pilot { .. }))
+            .count()
+    };
     let d = crate::output::starter_fndef_by_key(key)?;
     let c = &d.item.category;
+    if d.item.cps.is_empty() {
+        return Some(FluidFn::Mark);
+    }
     match PneuKind::of_function(c.0.as_str(), c.1.as_str())? {
-        PneuKind::Valve => Some(ew_import_eplan::FluidFn::Valve {
+        PneuKind::Valve => Some(FluidFn::Valve {
             solenoids: solenoids_of(&d.item),
+            pilots: pilots(&d.item),
             variants: (crate::output::starter_pinned_fndefs())
                 .filter(|(k, v)| *k != key && v.item.contact_kind == d.item.contact_kind)
                 .filter(|(_, v)| (&v.item.category.0, &v.item.category.1) == (&c.0, &c.1))
-                .map(|(k, v)| (k.to_owned(), solenoids_of(&v.item)))
+                .map(|(k, v)| (k.to_owned(), solenoids_of(&v.item), pilots(&v.item)))
                 .collect(),
         }),
-        PneuKind::Cylinder => Some(ew_import_eplan::FluidFn::Cylinder),
-        _ => None,
+        PneuKind::Cylinder => Some(FluidFn::Cylinder),
+        _ => Some(FluidFn::Other),
     }
+}
+
+/// The designations of starter function definition `key`'s points, in its order (doc 14 §5.2.1 rule 9).
+fn points_of(key: &str) -> Vec<String> {
+    crate::output::starter_fndef_by_key(key).map_or_else(Vec::new, |d| {
+        (d.item.cps.iter())
+            .map(|c| c.designation.as_str().to_owned())
+            .collect()
+    })
 }
 
 /// The table that maps EPLAN's function definitions: the shipped one, and over it the rows of
@@ -67,7 +90,7 @@ fn fluid_of(key: &str) -> Option<ew_import_eplan::FluidFn> {
 ///
 /// [`MapFileError`]: the file cannot be read, is above 1 MiB or is not a table of rows ([`fndef_map_file`]).
 pub fn fndef_map(config_dir: Option<&Path>) -> Result<FndefMap, MapFileError> {
-    let shipped = FndefMap::shipped().fluid_by(fluid_of);
+    let shipped = FndefMap::shipped().fluid_by(fluid_of).points_by(points_of);
     let Some(dir) = config_dir else {
         return Ok(shipped);
     };
@@ -113,6 +136,7 @@ pub fn fndef_map_file(path: &Path) -> Result<FndefMap, MapFileError> {
     let reg = library::Registry::starter_only();
     FndefMap::shipped()
         .fluid_by(fluid_of)
+        .points_by(points_of)
         .with_user(&text, |key| starter_fndef(&reg, key).is_some())
         .map_err(|error| MapFileError::FndefRows { file: name, error })
 }

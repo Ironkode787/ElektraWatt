@@ -248,7 +248,8 @@ fn a_valve_takes_its_coils_and_a_cylinder_its_sizes() {
             let s = |s: &[&str]| s.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>();
             let valve = |own: &[&str], others: &[(&str, &[&str])]| FluidFn::Valve {
                 solenoids: s(own),
-                variants: (others.iter()).map(|(k, o)| ((*k).to_owned(), s(o))).collect(),
+                pilots: 0,
+                variants: (others.iter()).map(|(k, o)| ((*k).to_owned(), s(o), 0)).collect(),
             };
             match k {
                 VALVE => Some(valve(&["14"], &[(BISTABLE, &["14", "12"])])),

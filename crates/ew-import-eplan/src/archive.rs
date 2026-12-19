@@ -58,12 +58,13 @@ fn entry_refused(say: RefuseSay) -> ReadError {
 pub(crate) type Members = (Vec<(String, Vec<u8>)>, Vec<String>);
 
 pub(crate) fn read(bytes: &[u8]) -> Result<Vec<(String, Vec<u8>)>, ReadError> {
-    read_matching(bytes, &|_| true).map(|(files, _)| files)
+    read_matching(bytes, &|_, _| true).map(|(files, _)| files)
 }
 
-/// The members `keep` names, and the names of the others, which are counted into the total and the ratio but never
-/// opened: a member above [`MAX_FILE`] that nobody reads (a 3D model, a picture) does not refuse the archive.
-pub(crate) fn read_matching(bytes: &[u8], keep: &dyn Fn(&str) -> bool) -> Result<Members, ReadError> {
+/// The members `keep` names by name and size, and the names of the others, which are counted into the total and the
+/// ratio but never opened: a member above [`MAX_FILE`] that nobody reads (a 3D model, a picture) does not refuse the
+/// archive.
+pub(crate) fn read_matching(bytes: &[u8], keep: &dyn Fn(&str, u64) -> bool) -> Result<Members, ReadError> {
     if bytes.len() as u64 > MAX_INPUT {
         return Err(OVER_INPUT.into());
     }
@@ -102,7 +103,7 @@ pub(crate) fn read_matching(bytes: &[u8], keep: &dyn Fn(&str) -> bool) -> Result
             return Err(twice(&name));
         }
         total = total.checked_add(file.size).ok_or(OVER_TOTAL)?;
-        if file.size > MAX_FILE && keep(&name) {
+        if file.size > MAX_FILE && keep(&name, file.size) {
             return Err(OVER_MEMBER.into());
         }
         if total > MAX_TOTAL {
@@ -116,7 +117,7 @@ pub(crate) fn read_matching(bytes: &[u8], keep: &dyn Fn(&str) -> bool) -> Result
     let mut skipped = Vec::new();
     reader
         .for_each_entries(|entry, stream| {
-            if !entry.is_directory && !keep(&entry.name.replace('\\', "/")) {
+            if !entry.is_directory && !keep(&entry.name.replace('\\', "/"), entry.size) {
                 skipped.push(entry.name.replace('\\', "/"));
             } else if !entry.is_directory {
                 let mut data = Vec::new();
@@ -150,7 +151,7 @@ fn u32_at(b: &[u8], at: usize) -> Result<usize, String> {
 }
 
 /// Stored and raw-deflate ZIP, including ordinary comments and data descriptors. ZIP64/encryption refused.
-fn zip(b: &[u8], keep: &dyn Fn(&str) -> bool) -> Result<Members, ReadError> {
+fn zip(b: &[u8], keep: &dyn Fn(&str, u64) -> bool) -> Result<Members, ReadError> {
     let end = (b.len().saturating_sub(65557)..b.len().saturating_sub(21))
         .rev()
         .find(|&i| {
@@ -206,7 +207,7 @@ fn zip(b: &[u8], keep: &dyn Fn(&str) -> bool) -> Result<Members, ReadError> {
             return Err(twice(&name));
         }
         total = total.checked_add(size as u64).ok_or(OVER_TOTAL)?;
-        let wanted = keep(&name);
+        let wanted = keep(&name, size as u64);
         if size as u64 > MAX_FILE && wanted {
             return Err(OVER_MEMBER.into());
         }
