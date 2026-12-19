@@ -168,6 +168,14 @@ impl Pieces {
         })
     }
 
+    /// Whether pin `idx` of `p` waits for a piece (doc 07 §5.14.5): the part has pieces and none takes it (an imported
+    /// sensor's wires beside its mark, which takes none; a box takes every pin).
+    pub fn waits(&self, p: &Part, idx: u16) -> bool {
+        !p.function_template.is_empty()
+            && !(p.function_template.iter().enumerate())
+                .any(|(k, t)| t.cps.contains(&idx) || (t.cps.is_empty() && self.wired_piece(p, k)))
+    }
+
     /// Whether template entry `k` of `p` is a piece whose pins take wires: its function has a wired electrical point,
     /// or cannot be read, or is a box's (whose pins are the part's own); not a piece of ports alone, a coil inside a
     /// valve, or a mark, which takes no pin.

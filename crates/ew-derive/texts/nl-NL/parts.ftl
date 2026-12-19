@@ -551,6 +551,7 @@ part-says-status = Een artikel dat niet meer wordt besteld, wordt als laatste aa
 part-says-pieces = Het wordt op geen schemapagina getekend tot het zegt waaruit het getekend wordt.
 part-says-contacts = Getekend in de contactspiegel onder zijn spoel.
 part-says-pins = De aansluitingen die een apparaat van het artikel heeft, op naam.
+part-says-sensor-plugged-only = Alleen ingestoken: zijn draden worden getekend zodra het zijn elektrische deel noemt.
 part-says-piece-pins-clamp = Zonder benoemde aansluitingen heeft een deel geen klemmen: de controle of een draad in zijn klem past slaat het over.
 part-says-piece-pins-ferrule = Zonder benoemde aansluitingen heeft een deel geen klemmen: de draadlijst kiest geen adereindhuls voor de draden erop.
 part-says-carries = De potentiaal die de aansluiting voert.

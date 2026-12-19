@@ -216,3 +216,36 @@ fn way_of_the_wires_waits_for_a_sensor_s_pins_to_be_named() {
         Some("No pin of it that takes a wire is named: this applies once one is.")
     );
 }
+
+/// §5.14.5 rule 3: a sensor of its mark alone, its wires waiting for its electrical piece (as an EDZ brings it), is
+/// plugged only, which Schematic says as a lack, and its clamps' readers say that no pin that takes a wire is named
+/// yet, not that they do not apply (§5.14.2 rule 1); its electrical piece named, both go.
+#[test]
+fn a_sensor_whose_wires_wait_is_plugged_only_and_its_clamps_wait() {
+    use ew_derive::part_fields::{Has, Readiness, ready_for};
+    let mark = def(["SensingPosition", "CylinderSensor", "Mark"], "pole", &[]);
+    let wires = json!({"cp_pattern": [
+        {"idx": 0, "designation": "BK"}, {"idx": 1, "designation": "BN"}, {"idx": 2, "designation": "BU"}
+    ]});
+    let (p, read) = part(&[(mark.clone(), &[])], wires);
+    assert_eq!(pneumatic_kind(&p, &read), Some(PneuKind::Sensor));
+    let ready = ready_for(&p, &read);
+    let state = |f: Feature| ready.iter().find(|r| r.feature == f).map(|r| r.state.clone());
+    assert_eq!(state(Feature::ClampFit), Some(Readiness::NotHere(Has::Clamps)));
+    assert!(
+        matches!(state(Feature::Placing), Some(Readiness::Lacks(l)) if l.iter().any(|l| l.says == "part-says-sensor-plugged-only")),
+        "{ready:?}"
+    );
+    let pnp = def(
+        ["SensingPosition", "ProximitySensor", "Pnp"],
+        "pole",
+        &[("BN", "electrical", true), ("BK", "electrical", true), ("BU", "electrical", true)],
+    );
+    let (p, read) = part(&[(mark, &[]), (pnp, &["BN", "BK", "BU"])], json!({}));
+    let ready = ready_for(&p, &read);
+    assert!(!ready.iter().any(|r| matches!(&r.state, Readiness::Lacks(l) if l.iter().any(|l| l.says == "part-says-sensor-plugged-only"))));
+    assert_ne!(
+        ready.iter().find(|r| r.feature == Feature::ClampFit).map(|r| r.state.clone()),
+        Some(Readiness::NotHere(Has::Clamps))
+    );
+}

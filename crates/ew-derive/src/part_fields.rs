@@ -226,7 +226,10 @@ impl Has {
                 p.kind,
                 K::Device | K::Terminal | K::Busbar | K::Accessory | K::Configured
             ),
-            Has::Clamps => p.cp_pattern.iter().any(|c| !pieces.is_port(p, c.idx)),
+            // A pin that waits for its piece is not named on one yet (doc 07 §5.14.2 rule 1).
+            Has::Clamps => {
+                (p.cp_pattern.iter()).any(|c| !pieces.is_port(p, c.idx) && !pieces.waits(p, c.idx))
+            }
             Has::Drawn => matches!(p.kind, K::Device | K::Terminal | K::Configured),
             Has::Wired => {
                 Has::Drawn.holds(p, pieces)
@@ -768,6 +771,17 @@ pub fn lacks_with_empty(p: &Part, pieces: &Pieces, empty: &[&str]) -> Vec<Lack> 
             }
         }
     }
+    // A sensor whose wires wait for its electrical piece is plugged only: no wire is drawn to it (doc 07 §5.14.5 rule 3).
+    if pneumatic_kind(p, pieces) == Some(PneuKind::Sensor)
+        && p.cp_pattern.iter().any(|c| pieces.waits(p, c.idx))
+    {
+        out.push(Lack {
+            feature: Feature::Placing,
+            without: Without::Skipped,
+            says: key!("part-says-sensor-plugged-only"),
+            fields: Vec::new(),
+        });
+    }
     out
 }
 
@@ -982,6 +996,15 @@ pub fn ready_for_with_empty(p: &Part, pieces: &Pieces, empty: &[&str]) -> Vec<Re
                 && !fields.contains(&field)
             {
                 fields.push(field);
+            }
+        }
+    }
+    // A part whose wires wait for their piece has no pin named that takes a wire yet: that, not that it does not
+    // apply (doc 07 §5.14.2 rule 1).
+    if p.cp_pattern.iter().any(|c| pieces.waits(p, c.idx)) {
+        for r in &mut out {
+            if r.state == Readiness::NotHere(Has::Wired) {
+                r.state = Readiness::NotHere(Has::Clamps);
             }
         }
     }
