@@ -4,7 +4,7 @@
   "library_id": "7202fd8b-1024-4bf1-9e99-670772eaa589",
   "item_id": "aa1b5cd2-1287-56cf-8ed5-d801591776b1",
   "version": "0.1.0",
-  "sha256": "sha256:084dab7bb1788f2cabe19c4d6fc143077d9e731524908cf0cb3c724221e8302c",
+  "sha256": "sha256:3c1ed849b596c1815e5499899cea91a94ab50a9839113161cfa5a708607f7ca1",
   "meta": {
     "key": "ew.iso.cylinder-double-acting-magnetic@qet10",
     "licence": "CC-BY-SA-4.0",
@@ -43,8 +43,8 @@
   "text_slots": [
     {"kind": "tag", "pos": [6614583, 4630208], "align": "middle_left", "visible": true},
     {"kind": "function_text", "pos": [6614583, 8598958], "align": "middle_left", "visible": true},
-    {"kind": {"cp_designation": 0}, "pos": [-661458, 1984375], "align": "bottom_right", "visible": true},
-    {"kind": {"cp_designation": 1}, "pos": [-661458, 9921875], "align": "bottom_right", "visible": true}
+    {"kind": {"cp_designation": 0}, "pos": [-661458, 3307292], "align": "top_right", "visible": true},
+    {"kind": {"cp_designation": 1}, "pos": [-661458, 11244792], "align": "top_right", "visible": true}
   ],
   "arrangements": [{"name": "full", "slots": [0, 1, 2, 3]}, {"name": "tag", "slots": [0]}, {"name": "ports", "slots": [1, 2, 3]}],
   "anchor": {"named": [2645833, 7937500]},
