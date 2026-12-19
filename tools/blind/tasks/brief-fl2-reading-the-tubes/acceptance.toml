@@ -1,0 +1,55 @@
+# The acceptance list: the fitter's job of WP-S1.36's "Done means" as items. The job is reading, so the hard items
+# say that the drawings were left as they were and that the tester exported the tube list; what he read is decided by
+# the checker from the hand-back (the soft items; no api_v1 view holds a tester's answer). The reference solution reads
+# the same pages: the pneumatics 201, the tube list 930, the cut list, the actuator list 931 and the sensors' pages
+# 104 and 105.1.
+
+[[item]]
+id = "A1"
+kind = "hard"
+what = "The drawings are left as they were: every tube keeps its number and its typed length."
+how = "connections"
+query = "SELECT id FROM api_v1_fluid_line WHERE tag IS NULL OR tag = '' OR COALESCE(length_source, '') <> 'manual'"
+expect = "== 0"
+
+# `check-brief` decides this item by the check's exit (no error).
+[[item]]
+id = "A2"
+kind = "hard"
+what = "The check report is still clean."
+how = "check"
+
+[[item]]
+id = "A3"
+kind = "hard"
+what = "The tester exported the list of the tubes as a file."
+how = "outcomes"
+actions = ["lists.export or navigator.export_table"]
+
+[[item]]
+id = "A4"
+kind = "soft"
+what = "The hand-back names every tube with its number, its size 6 x 4, its colour blue, its material PU and its cut length, and how much tube is taken from stores."
+how = "handback"
+infeasible = "decided by the checker from the hand-back: the tube list (930) and the cut list print each tube's number, size, colour, length and the order length, but no api_v1 view holds the tester's answer"
+
+[[item]]
+id = "A5"
+kind = "soft"
+what = "The hand-back says each tube is marked with its number at both ends and names, for each end, the device and port it goes to."
+how = "handback"
+infeasible = "decided by the checker from the hand-back: the tube list prints From and To with their ports, the pneumatics page the numbers at the lines; no api_v1 view holds the tester's answer"
+
+[[item]]
+id = "A6"
+kind = "soft"
+what = "The hand-back names the fitting at each tube end where the list gives one, and says where the list gives none."
+how = "handback"
+infeasible = "decided by the checker from the hand-back: the tube list's Fitting A and Fitting B columns are the source; no api_v1 view holds the tester's answer"
+
+[[item]]
+id = "A7"
+kind = "soft"
+what = "The hand-back says where each of the four sensors' cables ends: two through terminals of the strip to the input card, two plugged into the valve terminal's inputs, each with its input."
+how = "handback"
+infeasible = "decided by the checker from the hand-back: the cross-references at the sensors on the pneumatics page and the pages 104 and 105.1 show it; no api_v1 view holds the tester's answer"

@@ -1,0 +1,9 @@
+{"$schema":"ew.uiscript/1","label":"brief-fl2-reading-the-tubes reference solution"}
+{"action":"page.goto","params":{"folio":"201"}}
+{"action":"page.goto","params":{"folio":"930"}}
+{"action":"page.goto","params":{"folio":"913.3"}}
+{"action":"page.goto","params":{"folio":"931"}}
+{"action":"page.goto","params":{"folio":"104"}}
+{"action":"page.goto","params":{"folio":"105.1"}}
+{"action":"page.goto","params":{"folio":"930"}}
+{"action":"lists.export","params":{"path":"tube-list.csv"}}

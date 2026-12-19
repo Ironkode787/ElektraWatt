@@ -1,0 +1,16 @@
+# A persona brief of M5's first round (plan section 7, step 1a): the fitter's reading job of WP-S1.36's "Done means"
+# on a copy of the sample's machine. A job without drawing: the harness hands the tester no document outside the
+# window, so the fitter reads the drawing set's pages in the program, and the answers of the reading are decided by
+# the checker from the hand-back (the soft items). `check-brief brief-fl2-reading-the-tubes` proves it runnable.
+kind = "brief"
+grade = 1
+version = 1
+turn_budget = 40
+senses = ["text", "visual"]
+requires = [
+    "action: lists.export",
+]
+areas = ["fluid power", "lists", "page navigation", "cross-references"]
+task_id = "FL2"
+rounds = ["M5"]
+start = "sample"

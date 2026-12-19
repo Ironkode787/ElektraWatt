@@ -1,0 +1,10 @@
+# The hints, from where to look to what to do, in the user's words; `hint` gives them one at a time.
+
+[[hint]]
+text = "The lists are pages at the end of the drawing set, in the section Nomenclature of the page list: the tube list, the cut list and the actuator list are among them."
+
+[[hint]]
+text = "The tube list on page 930 gives each tube's number, both ends with their ports, size, colour, length and the fittings at end A and end B; the cut list says what to take from stores. On the pneumatics page 201, the small text beside each sensor names its input and the page where its cable is drawn."
+
+[[hint]]
+text = "Open page 930 and choose Export list… in the Output menu to save it as a file. Follow the sensors' cross-references to pages 104 and 105.1 to read the terminals and inputs, and write your answers in the hand-back."

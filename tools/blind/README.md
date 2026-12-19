@@ -12,6 +12,7 @@ live here. The method is doc 18 §3.17.
 | `HELP.md` | The protocol as the agent reads it (composed into the prompt, printed by `{blind} help`) |
 | `PLAYTESTER.md`, `HELP-VISUAL.md` | A visual run's (`--senses visual`) play-tester prompt and its harness help (front matter `prompt`, `version`): `compose` uses them in place of `BLIND_DRAFTER.md` and `HELP.md`, and `{blind} help` prints `HELP-VISUAL.md` alone |
 | `personas/first-timer.md` | The play-tester persona of part 4: an electrician new to ECAD, who reads every label and opens the guide when lost |
+| `personas/fitter.md` | A panel builder and machine fitter who reads the drawings and lists and never draws: M5's reading job (`brief-fl2-reading-the-tubes`) |
 | `tasks/<task>/` | A task: `task.md`, `prelude.uiscript`, and for the self-test `agent.jsonl`; a brief also `prelude.toml` (the class of each prelude step) |
 | `tasks/free/` | The free task: no oracle, no score |
 | `recordings/<name>/` | A blessed run: the replay inputs and the evidence, never the full transcript |

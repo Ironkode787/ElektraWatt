@@ -1,0 +1,6 @@
+# The class of every step of `prelude.uiscript`, in order: setup only. The start project is a copy of the sample
+# (`task.toml`: `start = "sample"`): its machine's drawings and lists are what the fitter reads.
+
+[[step]]
+action = "file.open"
+class = "setup"
