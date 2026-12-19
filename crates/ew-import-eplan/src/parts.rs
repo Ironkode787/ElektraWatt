@@ -706,8 +706,12 @@ fn composed(templates: &[Template], fndefs: &FndefMap) -> Vec<Template> {
             for (n, d) in t.designations.iter().enumerate() {
                 if !d.is_empty() && !piece.designations.contains(d) {
                     piece.designations.push(d.clone());
-                    piece.descriptions.push(t.descriptions.get(n).cloned().unwrap_or_default());
-                    piece.terminal_nrs.push(t.terminal_nrs.get(n).cloned().unwrap_or_default());
+                    piece
+                        .descriptions
+                        .push(t.descriptions.get(n).cloned().unwrap_or_default());
+                    piece
+                        .terminal_nrs
+                        .push(t.terminal_nrs.get(n).cloned().unwrap_or_default());
                 }
             }
         }
@@ -1097,10 +1101,11 @@ impl Macros {
         };
         self.named.push(self.members[at].0.clone());
         let data = &self.members[at].1;
-        let functions = self
-            .read
-            .entry(at)
-            .or_insert_with(|| crate::text(data).ok().and_then(|t| crate::macro_fns::functions(&t)));
+        let functions = self.read.entry(at).or_insert_with(|| {
+            crate::text(data)
+                .ok()
+                .and_then(|t| crate::macro_fns::functions(&t))
+        });
         match functions {
             Some(t) => (file, MacroRead::Found(t.clone())),
             None => (file, MacroRead::Unreadable),
@@ -1218,7 +1223,10 @@ fn draft(
     if !mech.is_empty() {
         body.insert("mech".into(), Value::Object(mech));
     }
-    let own = article.variants.first().map_or(&[][..], |v| v.templates.as_slice());
+    let own = article
+        .variants
+        .first()
+        .map_or(&[][..], |v| v.templates.as_slice());
     match article.attr("P_ARTICLE_PRODUCTSUBGROUP") {
         // A tube and a fitting by their product subgroup: no piece, no pin (doc 14 §5.2.1 rule 1).
         "82" | "217" => {

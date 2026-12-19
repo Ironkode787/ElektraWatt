@@ -618,6 +618,95 @@ fn a_re_import_lays_the_file_s_cylinder_sizes_over_what_the_held_part_lacks() {
     assert_eq!(sizes("1002"), (Some(40), Some(250)), "the typed stroke stays");
 }
 
+/// An imported proximity switch (doc 14 §5.2.1 rule 8, doc 07 §5.14.5): its sheet shows the mark alone and its wires
+/// waiting; the electrical piece chosen with its cells empty takes them by their names (the three-wire PNP sensor's
+/// BN, BK, BU, whatever the file's order), and Save binds each to its point; made-up part.
+#[test]
+fn an_imported_sensor_s_electrical_piece_takes_its_wires_by_name() {
+    let root = Dir(ew_testdir::fresh_dir("eplan-sensor"));
+    let tiers = common::tiers(&root.0);
+    let mut reg = Registry::open(&tiers).unwrap();
+    let lib = (reg.create(&tiers.user.join("my-parts.ewlib"), eplan::USER_PARTS_KEY, "My parts", "NOASSERTION")).unwrap();
+    let wire = |name: &str| {
+        format!(r#"<functiontemplate connectionDesignation="{name}" connectiondescription="{name} wire" functiondefinition="1302.1.1"/>"#)
+    };
+    let xml = format!(
+        r#"<part P_ARTICLE_PARTNR="SNS-1" P_ARTICLE_MANUFACTURER="Acme"><functiontemplate functiondefinition="603.99.1"/>{}{}{}</part>"#,
+        wire("BK"),
+        wire("BN"),
+        wire("BU")
+    );
+    let input = ImportInput::new("p.xml", xml.into_bytes()).unwrap();
+    let fndefs = eplan::fndef_map(None).unwrap();
+    let done = eplan::import_into_library(&mut reg, lib, &input, &fndefs, (None, true, false), false).unwrap();
+    let item = (done.import.parts.iter())
+        .find_map(|d| match d {
+            LibDocument::Part(p) => Some(p.item_id.as_uuid()),
+            _ => None,
+        })
+        .expect("the sensor");
+    drop(reg);
+    let s = Session::libraries_only(
+        SessionOptions {
+            libraries: Some(common::tiers(&root.0)),
+            ..SessionOptions::default()
+        },
+        None,
+    );
+    let mut d = s.library_part_draft(lib, item).expect("its sheet");
+    let pieces = |d: &ew_api::PartSheet| -> Vec<(String, Vec<String>)> {
+        (d.pieces.iter())
+            .map(|p| (p.what.clone(), p.named().map(str::to_owned).collect()))
+            .collect()
+    };
+    assert_eq!(pieces(&d), [("ew.fn.cylinder-sensor".to_owned(), vec![])]);
+    assert_eq!(d.waiting_pins(), ["BK", "BN", "BU"]);
+    d.add_piece();
+    s.set_draft_field(&mut d, "pieces[1].what", "ew.fn.proximity-sensor-pnp")
+        .unwrap();
+    assert_eq!(
+        pieces(&d)[1],
+        (
+            "ew.fn.proximity-sensor-pnp".to_owned(),
+            vec!["BN".to_owned(), "BK".to_owned(), "BU".to_owned()]
+        )
+    );
+    assert!(d.waiting_pins().is_empty());
+    let mut s = s;
+    let save = s.own_parts_save(&[&d]).expect("planned");
+    s.write_own_save(&save).expect("written");
+    let again = s.library_part_draft(lib, item).expect("saved");
+    assert_eq!(pieces(&again)[1], pieces(&d)[1]);
+    let reg = Registry::open(&tiers).unwrap();
+    let LibDocument::Part(p) = reg
+        .resolve(&LibRef {
+            library: Id::from_uuid(lib),
+            item: Id::from_uuid(item),
+            version_req: "*".into(),
+            extra: Default::default(),
+        })
+        .unwrap()
+    else {
+        panic!("a part")
+    };
+    let bound: Vec<(&str, Option<&serde_json::Value>)> = p.item.function_template[1]
+        .cps
+        .iter()
+        .map(|i| {
+            let c = p.item.cp_pattern.iter().find(|c| c.idx == *i).unwrap();
+            (c.designation.as_str(), c.extra.get("eplan.description"))
+        })
+        .collect();
+    assert_eq!(
+        bound,
+        [
+            ("BN", Some(&json!("BN wire"))),
+            ("BK", Some(&json!("BK wire"))),
+            ("BU", Some(&json!("BU wire")))
+        ]
+    );
+}
+
 /// Every function definition the shipped table names is one of the starter library; the user's own rows win over the
 /// shipped ones and are read from the configuration directory.
 #[test]

@@ -385,6 +385,17 @@ fn next_clamp(side: &ew_schema::Side, used: &[char]) -> ew_schema::ClampKey {
     ew_schema::ClampKey::Clamp(letter)
 }
 
+/// The cells of a piece whose points are `slots` holding `pins` each at the point of its name, where every pin has
+/// one (each point taken once); else `None`.
+fn by_name(pins: &[String], slots: &[String]) -> Option<Vec<String>> {
+    let mut cells = vec![String::new(); slots.len()];
+    for p in pins {
+        let k = (0..slots.len()).find(|&k| cells[k].is_empty() && slots[k] == *p)?;
+        p.clone_into(&mut cells[k]);
+    }
+    Some(cells)
+}
+
 /// The names a pins' text gives (`A1, A2`): each trimmed, the empty ones left out.
 fn split(text: &str) -> impl Iterator<Item = &str> {
     text.split([',', ' ']).map(str::trim).filter(|n| !n.is_empty())
@@ -429,18 +440,41 @@ impl PartSheet {
         out
     }
 
+    /// The pins that wait for a piece (doc 07 §5.14.5): those of the part as it opened that no entry of its template
+    /// took (an imported sensor's wires beside its mark), which no row names yet, in their order. None where an entry
+    /// other than a mark names no pin: it takes the whole pattern (a black box, doc 03 CP instantiation).
+    pub fn waiting_pins(&self) -> Vec<String> {
+        let template = &self.original.function_template;
+        let mark = |t: &TemplateFn| {
+            let key = t.fndef.extra.get("key").and_then(|v| v.as_str()).unwrap_or("");
+            crate::output::starter_fndef_by_key(key).is_some_and(|d| d.item.cps.is_empty())
+        };
+        if !self.drawn_as_pieces() || template.iter().any(|t| t.cps.is_empty() && !mark(t)) {
+            return Vec::new();
+        }
+        let named = self.named_pins();
+        (self.original.cp_pattern.iter())
+            .filter(|c| !template.iter().any(|t| t.cps.contains(&c.idx)))
+            .map(|c| c.designation.as_str())
+            .filter(|n| !named.iter().any(|m| m == n) && self.pins.iter().any(|p| p.name == *n))
+            .map(str::to_owned)
+            .collect()
+    }
+
     /// The pins follow the pieces or the levels: a pin a row names is kept with its index and what it carries, a new
-    /// name is a new pin, a pin no row names any more goes; the Connections table follows the pins, a new level's
-    /// clamps with the values the other levels' agree on ([`PartSheet::take_from_like`]).
+    /// name is a new pin, a pin no row names any more goes, a pin that waits for a piece stays
+    /// ([`PartSheet::waiting_pins`]); the Connections table follows the pins, a new level's clamps with the values the
+    /// other levels' agree on ([`PartSheet::take_from_like`]).
     fn pins_from_rows(&mut self) {
         let named = self.named_pins();
+        let waiting = self.waiting_pins();
         let mut next = self.pins.iter().map(|p| p.idx + 1).max().unwrap_or(0);
         // A new name takes the place of a pin no row names any more: a pin renamed in its cell keeps its index, so a
         // device's wires stay on it.
         let mut gone: std::collections::VecDeque<PinRow> = self
             .pins
             .iter()
-            .filter(|p| !named.contains(&p.name))
+            .filter(|p| !named.contains(&p.name) && !waiting.contains(&p.name))
             .cloned()
             .collect();
         let mut renamed: Vec<(String, String)> = Vec::new();
@@ -463,6 +497,7 @@ impl PartSheet {
                     }
                 },
             })
+            .chain(self.pins.iter().filter(|p| waiting.contains(&p.name)).cloned())
             .collect();
         self.pins = pins;
         // A pin renamed takes its row of Connections with it, as one renamed in the pins' list does
@@ -758,6 +793,7 @@ impl Session {
                 .then(|| draft.pieces.get(i).map(|r| self.piece_symbols(&r.what, "en")))
                 .flatten()
                 .unwrap_or_default();
+            let waiting = draft.waiting_pins();
             let row = draft.pieces.get_mut(i)?;
             // One pin's cell (`pins[1]`): a name with no space or comma, the cells before it kept, empty ones too.
             if let Some(k) = member.strip_prefix("pins[").and_then(|r| r.strip_suffix(']')) {
@@ -799,6 +835,15 @@ impl Session {
                         }
                     }
                     t.clone_into(&mut row.what);
+                    // A piece chosen with no pin named takes the pins that wait (doc 07 §5.14.5 rule 2): each on the
+                    // point of its name where every one has such a point, else in their order.
+                    let slots: Vec<String> = piece_pins(t).into_iter().map(|s| s.standard).collect();
+                    if row.named().next().is_none() && !waiting.is_empty() && !slots.is_empty() {
+                        row.pins = match by_name(&waiting, &slots) {
+                            Some(cells) => cells,
+                            None => waiting,
+                        };
+                    }
                     if is_valve(t) {
                         draft.coils_follow(i, &before);
                     }
