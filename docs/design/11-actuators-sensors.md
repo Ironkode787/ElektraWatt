@@ -194,7 +194,7 @@ the rows Retracted and Extended always, each "-201B1 · I0.3 (105-C4)", "-201B2 
 "-201B1 · not connected" (no tone of its own: a property row has none, EW-FL-017 warns) or "— add…" (Add sensors…
 with that position ticked: the topic's way to add, so no further link closes it); a row's "⋯" holds the sensor's
 input actions, Select sensor and Delete sensor. A sensor's Key rows gain **Mounted on** ("-201M1 · retracted", a
-link) and **Input** ("I0.3 (105-C4), wired", "I4.1 (plugged into -201K1)" as the Sensors rows and the list read it,
+link) and **Input** ("I0.3 (105-C4), wired", "I4.1 (plugged into -201K1)" as the Sensors rows read it,
 or "not connected" with the link Plug into an input…, Draw… in its "⋯"), whose "⋯" holds by its state Go to input,
 Plug into another input…, Wire instead…, Unplug, or Go to its symbol, Plug in instead…. The sensor's menu on its
 mark, its electrical symbol and its rows offers the same.
