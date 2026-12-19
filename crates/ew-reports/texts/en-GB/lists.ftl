@@ -392,6 +392,7 @@ cell-valve-reserved = valve, reserved
 cell-valve-not-fitted = valve, not fitted
 cell-blanking-plate = blanking plate
 cell-empty = empty
+cell-push-in-port = push-in port
 
 ## A finding's severity, a frozen value against its rule, an order code
 

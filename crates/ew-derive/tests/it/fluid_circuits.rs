@@ -772,6 +772,17 @@ fn the_open_ends_are_the_threaded_ports_without_a_fitting_and_the_rest_is_listed
     assert_eq!(listed, want);
     assert_eq!(tube_ends(&q, &[id(0xc02)]).0, [], "the tubes asked for alone");
     assert_eq!(tube_ends(&q, &[id(0xc02)]).1.len(), 1);
+    // The lists say where no fitting is needed: only a port whose data names a push-in size takes its tube itself.
+    let rows = q.get::<TubeRows>(());
+    let push_in = |c: u128| {
+        let r = rows.iter().find(|r| r.id == id(c)).expect("the tube");
+        (r.from.push_in, r.to.push_in)
+    };
+    assert_eq!(
+        [push_in(0xc00), push_in(0xc01), push_in(0xc02), push_in(0xc03)],
+        [(false, false), (false, true), (false, false), (false, false)],
+        "a threaded port, a push-in port, a tee at a port without data, a tee at a threaded port"
+    );
 
     let data = |thread: &str, od: i64, form: Option<&str>| -> FittingData {
         let mut v = json!({"port_thread": thread, "tube_od": od});

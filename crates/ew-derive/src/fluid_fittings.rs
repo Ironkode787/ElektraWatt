@@ -122,14 +122,14 @@ pub fn tube_ends(q: &Q, tubes: &[Id<Connection>]) -> (Vec<OpenEnd>, Vec<ListedEn
             let Some((line, at_a)) = tube_end_line(q, r, end) else {
                 continue;
             };
-            if end.fitting.is_some() {
+            // A push-in port takes the tube itself: no fitting is proposed, and the lists say so ([`TubeEnd::push_in`]).
+            if end.fitting.is_some() || end.push_in {
                 continue;
             }
             let has_part = |d: Id<Device>| q.devices().get(d).is_some_and(|d| !d.parts.is_empty());
             let module = q.devices().get(device).and_then(|d| d.parent);
             let data = port_data(q, f, &end.port);
             let why = match (&data, r.props.od.as_ref()) {
-                (Some(d), _) if d.push_in_od.is_some() => continue,
                 (None, _) if !has_part(device) && !module.is_some_and(has_part) => NotProposed::NoPart,
                 (
                     Some(FluidPortData {

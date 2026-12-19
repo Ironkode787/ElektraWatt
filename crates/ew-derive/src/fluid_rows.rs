@@ -72,6 +72,9 @@ pub struct TubeEnd {
     pub location_node: Option<Id<StructureNode>>,
     /// The fitting part at this end.
     pub fitting: Option<Id<Part>>,
+    /// Whether the port's data names a push-in size: the port takes the tube itself and needs no fitting (doc 11
+    /// §2.4 rule 8); false for a tee and where the port's data names none.
+    pub push_in: bool,
 }
 
 /// A tube's length (doc 11 §2.4 rule 5, §5.4), first match wins.
@@ -216,6 +219,9 @@ pub(crate) fn tube_end(q: &Q, at: EndpointKey, fitting: Option<Id<Part>>) -> Tub
                 location: device.map(|d| location_text(q, d)).unwrap_or_default(),
                 location_node: device.and_then(|d| q.get::<StructureOf>(d).node(Aspect::Location)),
                 fitting,
+                push_in: cp.is_some_and(|c| {
+                    crate::port_data(q, f, &c.designation).is_some_and(|d| d.push_in_od.is_some())
+                }),
             }
         }
         EndpointKey::Junction(j) => TubeEnd {
@@ -230,6 +236,7 @@ pub(crate) fn tube_end(q: &Q, at: EndpointKey, fitting: Option<Id<Part>>) -> Tub
                 .get(j)
                 .and_then(|j| q.get::<PageStructure>(j.page).node(Aspect::Location)),
             fitting,
+            push_in: false,
         },
     }
 }

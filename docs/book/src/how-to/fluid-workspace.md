@@ -143,7 +143,8 @@ station on PROFIBUS DP", "Valve terminal · multipin, wired"):
    "≈ 3 m" in grey.
 3. Type a length into **Length** (in mm, or with its unit: `2 m`, `35 cm`), and **Source** says it is typed; type a
    tube part into **Tube part** the same way. An empty cell goes back to the computed value. **Fitting A** and
-   **Fitting B** list the fittings that fit the port's thread and the tube, then **None**.
+   **Fitting B** list the fittings that fit the port's thread and the tube, then **None**; an end at a port that takes
+   the tube itself reads "push-in port": it needs none.
 4. **Propose fittings…** in the table's tool line puts a fitting on every open end of the marked tubes, or of every
    tube when none is marked. Its preview says how many ends get which fitting; change a group's fitting there, and
    **Apply** sets them all in one step.

@@ -39,6 +39,16 @@ fn copy_number(q: &Q, part: Option<Id<Part>>) -> String {
     .unwrap_or_default()
 }
 
+/// A tube end's Fitting cell: the fitting's part number; "push-in port" where none is set and the port takes the tube
+/// itself (nothing is needed there); else empty, a fitting still to be chosen (doc 11 §2.4 rule 8).
+fn fitting_cell(q: &Q, end: &TubeEnd) -> Cell {
+    if end.fitting.is_none() && end.push_in {
+        Cell::Text(in_languages(&text!("cell-push-in-port")))
+    } else {
+        Cell::ident(&copy_number(q, end.fitting))
+    }
+}
+
 /// Where a tube's length comes from in words.
 fn source_text(length: &ew_derive::TubeLength) -> MlText {
     ew_derive::text::in_languages(&ew_derive::text::tube_length_source(length))
@@ -142,18 +152,8 @@ fn tube_row(q: &Q, columns: &[ColumnDef], r: &TubeRow) -> Row {
         "length_source",
         ml_cell(source_text(&r.length)),
     );
-    put(
-        columns,
-        &mut cells,
-        "fitting_a",
-        Cell::ident(&copy_number(q, r.from.fitting)),
-    );
-    put(
-        columns,
-        &mut cells,
-        "fitting_b",
-        Cell::ident(&copy_number(q, r.to.fitting)),
-    );
+    put(columns, &mut cells, "fitting_a", fitting_cell(q, &r.from));
+    put(columns, &mut cells, "fitting_b", fitting_cell(q, &r.to));
     if r.location_change() {
         put(
             columns,
