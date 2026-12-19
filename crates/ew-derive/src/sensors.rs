@@ -560,7 +560,8 @@ pub fn sensor_mark_place(
         retracted.max(extended).saturating_add(half),
     );
     let mut reach = corners.iter().map(|p| away(*p)).max()?;
-    let tag = short_tag(q, actuator);
+    // The tag as the page prints it (its location where it differs from the page's).
+    let tag = (*q.get::<crate::DisplayedTag>((actuator, rep.page))).clone();
     let function = crate::printed_text(q, &auto_function_text(q, actuator)).to_owned();
     for (i, slot) in symbol.text_slots.iter().enumerate() {
         let content = match slot.kind {

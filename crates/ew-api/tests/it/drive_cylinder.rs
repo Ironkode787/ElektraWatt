@@ -679,3 +679,41 @@ fn neighbouring_columns_fit_on_pages_of_every_folio() {
         }
     }
 }
+
+/// Rules 9 and 11 and N-FL-6 measure a tag as the page prints it: the sample's cylinders stand in +FLD on a page of
+/// +CAB, so their tags print "+FLD-201M1" and "+FLD-201M2". With the machine's own sensors taken away, new sensors
+/// mounted on both cylinders and the spare valve driven beside them, the marks' text blocks and the new column clear
+/// those printed tags: no text lies on another text or on a symbol.
+#[test]
+fn marks_and_a_neighbour_column_clear_a_tag_printed_with_its_location() {
+    let mut s = common::sample();
+    let targets: Vec<Value> = ["-201B1", "-201B2", "-201B3", "-201B4"]
+        .iter()
+        .map(|t| json!({"kind": "device", "id": device(&s, t).to_string()}))
+        .collect();
+    run(&mut s, "edit.delete", json!({ "targets": targets }));
+    let own = own_parts(&mut s);
+    let cylinders = [device(&s, "-201M1"), device(&s, "-201M2")].map(|d| d.to_string());
+    run(
+        &mut s,
+        "sensor.add",
+        json!({"actuators": cylinders, "at": ["retracted", "extended"], "part": own.sensor.to_string()}),
+    );
+    let on_texts = |s: &Session| -> Vec<(String, String)> {
+        (drafting(s).into_iter())
+            .filter(|(rule, _)| ["EW-CORE-075", "EW-CORE-076", "EW-CORE-077"].contains(&rule.as_str()))
+            .collect()
+    };
+    assert_eq!(on_texts(&s), [], "the marks");
+    let cmd = DriveValve {
+        speed: SpeedParam::FlowControls,
+        speed_part: Some(own.flow_control),
+        sensors: vec![SensorPosition::Retracted, SensorPosition::Extended],
+        sensor_part: Some(own.sensor),
+        function: Some("Clamp 1".into()),
+        ..drive(device(&s, SPARE), Some(own.cylinder))
+    };
+    let any = s.drive_command(cmd).expect("composed");
+    s.execute(&any).expect("driven");
+    assert_eq!(on_texts(&s), [], "the column beside them");
+}

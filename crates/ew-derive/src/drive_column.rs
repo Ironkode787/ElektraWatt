@@ -21,7 +21,7 @@ use ew_schema::{
 use ew_units::{Angle2, Grid, Nm, Orient2, Pt2, Rect};
 
 use crate::{
-    FunctionCps, MainFunction, MainRep, Q, oriented_dir, page_grid, rep_point, short_tag, slot_shown,
+    FunctionCps, MainFunction, MainRep, Q, oriented_dir, page_grid, rep_point, slot_shown,
 };
 
 /// Rule 4: the least row the actuator's lowest point stands on without flow controls.
@@ -977,7 +977,8 @@ pub fn piece_text_places(
     let (b0, b1) = (body.min(), body.max());
     let left = b0.x.0 + b1.x.0 < lo + hi;
     let middle = b0.y.0 + (b1.y.0 - b0.y.0) / 2;
-    let tag = short_tag(q, device);
+    // The tag as the page prints it (its location where it differs from the page's), the text the fit measures.
+    let tag = (*q.get::<crate::DisplayedTag>((device, rep.page))).clone();
     let function = crate::printed_text(q, &crate::auto_function_text(q, device)).to_owned();
     let tframe = crate::text_frame(rep, symbol);
     let kinds: &[SlotKind] = if actuator {
@@ -1114,7 +1115,8 @@ pub fn rep_fit_items(
     let Some(device) = device else {
         return out;
     };
-    let tag = short_tag(q, device);
+    // The tag as the page prints it (its location where it differs from the page's), the text the fit measures.
+    let tag = (*q.get::<crate::DisplayedTag>((device, rep.page))).clone();
     let function = crate::printed_text(q, &crate::auto_function_text(q, device)).to_owned();
     // The name of symbol CP `idx`: its function CP's designation.
     let name = |idx: u16| -> String {
