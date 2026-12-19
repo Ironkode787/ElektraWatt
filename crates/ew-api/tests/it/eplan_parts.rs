@@ -652,7 +652,13 @@ fn a_re_import_repairs_the_black_boxes_an_earlier_import_left() {
         ..common::tiers(&root.0)
     };
     let mut reg = Registry::open(&tiers).unwrap();
-    let lib = (reg.create(&root.0.join("company").join("mine.ewlib"), "mine", "Mine", "NOASSERTION")).unwrap();
+    let lib = (reg.create(
+        &root.0.join("company").join("mine.ewlib"),
+        "mine",
+        "Mine",
+        "NOASSERTION",
+    ))
+    .unwrap();
     let wires = |def: &str| {
         ["BK", "BN", "BU"]
             .map(|w| format!(r#"<functiontemplate connectionDesignation="{w}" functiondefinition="{def}"/>"#))
@@ -698,20 +704,32 @@ fn a_re_import_repairs_the_black_boxes_an_earlier_import_left() {
         }
     };
     let key = |t: &ew_schema::TemplateFn| {
-        [starter::FN_BLACKBOX, "ew.fn.cylinder-sensor", "ew.fn.proximity-sensor-pnp"]
-            .into_iter()
-            .find(|k| t.fndef.item.as_uuid() == Uuid::new_v5(&starter::LIBRARY, k.as_bytes()))
-            .unwrap_or("another")
+        [
+            starter::FN_BLACKBOX,
+            "ew.fn.cylinder-sensor",
+            "ew.fn.proximity-sensor-pnp",
+        ]
+        .into_iter()
+        .find(|k| t.fndef.item.as_uuid() == Uuid::new_v5(&starter::LIBRARY, k.as_bytes()))
+        .unwrap_or("another")
     };
     assert!(
-        ["SNS-1", "SNS-2", "TUB-1"]
+        ["SNS-1", "SNS-2", "TUB-1"].iter().all(|n| held(&reg, n)
+            .item
+            .function_template
             .iter()
-            .all(|n| held(&reg, n).item.function_template.iter().all(|t| key(t) == starter::FN_BLACKBOX)),
+            .all(|t| key(t) == starter::FN_BLACKBOX)),
         "the earlier import's black boxes"
     );
     // A person typed a clamp on a sensor's wire and on the tube's pin, and replaced SNS-2's black box by a function.
     let clamp = |p: &mut ew_schema::LibCopy<ew_schema::Part>, pin: &str| {
-        let mut c = p.item.cp_pattern.iter().find(|c| c.designation.as_str() == pin).unwrap().clone();
+        let mut c = p
+            .item
+            .cp_pattern
+            .iter()
+            .find(|c| c.designation.as_str() == pin)
+            .unwrap()
+            .clone();
         c.max_conductors = Some(2);
         p.item.cp_pattern.insert(c);
         p.version = "1.0.5".into();
@@ -733,7 +751,11 @@ fn a_re_import_repairs_the_black_boxes_an_earlier_import_left() {
         .map(|t| (key(t), t.cps.clone()))
         .collect();
     assert_eq!(entries, [("ew.fn.cylinder-sensor", vec![])]);
-    let bk = sensor.cp_pattern.iter().find(|c| c.designation.as_str() == "BK").expect("BK");
+    let bk = sensor
+        .cp_pattern
+        .iter()
+        .find(|c| c.designation.as_str() == "BK")
+        .expect("BK");
     assert_eq!(bk.max_conductors, Some(2));
     assert_eq!(sensor.cp_pattern.iter().count(), 3);
     // The tube: no piece, no pin, and a note names the pin typed on.
