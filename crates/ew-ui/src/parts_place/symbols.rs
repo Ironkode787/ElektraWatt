@@ -165,6 +165,25 @@ pub(super) fn pieces_section(ui: &mut Ui, open: &OpenSheet, editable: bool, even
                     }
                     ui.end_row();
                 }
+                // A sensor's wires that wait for its electrical piece (doc 07 §5.14.5 rule 1): the row that chooses it,
+                // under the mark, its Pins cell naming them; the piece chosen there takes them by their names.
+                let waiting = d.waiting_pins();
+                if !waiting.is_empty() {
+                    let choose = strings::text(key!("parts-piece-electrical-choose"));
+                    if editable {
+                        if ui.link(choose).clicked() {
+                            events.push(Event::Action("parts.row", json!({ "table": "pieces" })));
+                            super::ask_added_row(ui.ctx(), "pieces", d.pieces.len());
+                        }
+                    } else {
+                        ui.label(RichText::new(choose).color(t.text_secondary.color32()));
+                    }
+                    ui.label(components::small_secondary(
+                        &t,
+                        strings::format(key!("parts-piece-wires-wait"), &[&waiting.join(", ")]),
+                    ));
+                    ui.end_row();
+                }
             });
     }
     if !d.pieces.is_empty() {
