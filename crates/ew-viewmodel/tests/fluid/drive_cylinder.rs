@@ -231,10 +231,10 @@ fn a_stand_alone_valve_that_cannot_take_a_column_is_refused_in_words() {
     done(&mut s, "preview.cancel", json!({}));
     drive(&mut s, "EW-GEN-VLV-2", 120.0);
     let words = failed(&mut s, "preview.apply", json!({}));
+    // The actuator the card offers first: the sample's own cylinder part where it has one.
     assert!(
-        words.ends_with(
-            " has one working port and EW-GEN-CYL-1 needs two: choose a single-acting actuator or a 5/2 or 5/3 valve"
-        ),
+        words.contains(" has one working port and EW-GEN-CYL-")
+            && words.ends_with(" needs two: choose a single-acting actuator or a 5/2 or 5/3 valve"),
         "{words}"
     );
 }
