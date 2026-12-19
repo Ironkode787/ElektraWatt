@@ -20,9 +20,7 @@ use ew_schema::{
 };
 use ew_units::{Angle2, Grid, Nm, Orient2, Pt2, Rect};
 
-use crate::{
-    FunctionCps, MainFunction, MainRep, Q, oriented_dir, page_grid, rep_point, slot_shown,
-};
+use crate::{FunctionCps, MainFunction, MainRep, Q, oriented_dir, page_grid, rep_point, slot_shown};
 
 /// Rule 4: the least row the actuator's lowest point stands on without flow controls.
 const ACTUATOR_ROW: i64 = 4;

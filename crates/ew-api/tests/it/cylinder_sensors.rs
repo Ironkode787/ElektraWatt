@@ -1470,7 +1470,11 @@ fn own_cylinders(s: &mut Session, apart: i64) -> [Id<Device>; 2] {
             .expect("the cylinder");
         let rep = main_rep(&q, cylinder).id;
         drop(q);
-        run(s, "rep.transform", json!({"reps": [rep.to_string()], "rotate": 3}));
+        run(
+            s,
+            "rep.transform",
+            json!({"reps": [rep.to_string()], "rotate": 3}),
+        );
         made.push(cylinder);
     }
     [made[0], made[1]]
@@ -1754,4 +1758,3 @@ fn a_mark_on_a_symbol_is_named_and_dragged_clear_stays() {
         "{found:?}"
     );
 }
-

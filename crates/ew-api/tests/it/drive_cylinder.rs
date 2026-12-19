@@ -679,4 +679,3 @@ fn neighbouring_columns_fit_on_pages_of_every_folio() {
         }
     }
 }
-
