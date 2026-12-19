@@ -216,7 +216,8 @@ fn what_was_read_says_the_files_notes_on_its_part() {
     let sentence = ew_viewmodel::shell::parts::row_sentence(&set.rows[0]).expect("a sentence");
     assert!(
         sentence.contains("SNS-1: sensor part “SNS-1” comes in as its cylinder sensor mark")
-            && sentence.contains("its wires BK, BN, BU"),
+            && sentence.contains("its wires BK, BN, BU")
+            && !sentence.contains("Plugged only"),
         "{sentence}"
     );
     s.shutdown();

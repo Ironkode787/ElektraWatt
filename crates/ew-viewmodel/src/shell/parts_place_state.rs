@@ -135,13 +135,17 @@ impl OpenSheet {
     /// (case aside) to those whose name holds it in either language, whose function is for what the text names (its
     /// category or its kind of contact, as the part dialog reads what a part is for), or whose starter symbol has a
     /// keyword that starts with it. On a pneumatic part the pieces its card is for come first (doc 07 §5.14 rule 2),
-    /// the card of the part's kind, else of the start it began from.
+    /// the card of the part's kind, else of the start it began from. The piece chosen for a sensor's waiting wires
+    /// lists the functions with electrical pins alone (doc 07 §5.14.5 rule 1).
     pub fn piece_choices(&self, piece: usize) -> Vec<PieceChoice> {
         let typed = (self.piece_filter.as_ref())
             .filter(|(p, _)| *p == piece)
             .map(|(_, t)| t.as_str())
             .unwrap_or_default();
         let mut choices = crate::shell::what_picker::filter_choices(typed, false);
+        if self.sheet.piece_takes_wires(piece) {
+            choices.retain(|c| ew_api::part_pieces::has_electrical_pins(&c.key));
+        }
         let card = (self.sheet.pneumatic_kind()).or_else(|| self.sheet.start.and_then(|s| s.kind));
         if let Some(kind) = card {
             choices.sort_by_key(|c| !ew_api::part_pieces::piece_is_for(&c.key, kind));

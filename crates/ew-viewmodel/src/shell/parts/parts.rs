@@ -137,7 +137,8 @@ fn row_left_out_sentence(row: &ew_api::parts_set::SetRow, line: &str) -> Option<
 
 /// What a new or a changed row's part lacks that a list or a check cannot do without (the declaration's readers that
 /// refuse the part or skip it, not those that take a default or only print), in its sheet's words; `None` where it
-/// lacks nothing of that.
+/// lacks nothing of that. A lack of no field (a sensor plugged only until its piece is chosen) is no field the file
+/// could give: its note says it (EW-IMP-210).
 fn row_lacks_sentence(row: &ew_api::parts_set::SetRow, line: &str) -> Option<String> {
     use ew_api::part_fields::Without;
     if !matches!(row.status, SetStatus::New | SetStatus::Changed) {
@@ -145,7 +146,7 @@ fn row_lacks_sentence(row: &ew_api::parts_set::SetRow, line: &str) -> Option<Str
     }
     let lacks: Vec<String> = ew_api::part_fields::lacks(row.part.as_ref()?, &row.pieces)
         .iter()
-        .filter(|l| matches!(l.without, Without::Refused | Without::Skipped))
+        .filter(|l| matches!(l.without, Without::Refused | Without::Skipped) && !l.fields.is_empty())
         .map(|l| strings::render(&l.text()))
         .collect();
     (!lacks.is_empty()).then(|| {

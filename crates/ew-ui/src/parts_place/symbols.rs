@@ -136,6 +136,11 @@ pub(super) fn pieces_section(ui: &mut Ui, open: &OpenSheet, editable: bool, even
                             events,
                         );
                         super::focus_added_row(&response, "pieces", i);
+                        // The row Its electrical piece: choose… added opens its list at once (doc 07 §5.14.5 rule 1).
+                        if ui.ctx().data(|m| m.get_temp::<usize>(open_piece())) == Some(i) {
+                            ui.ctx().data_mut(|m| m.remove::<usize>(open_piece()));
+                            egui::Popup::open_id(ui.ctx(), response.id.with("popup"));
+                        }
                         // The picture beside the sheet shows the piece as the list's active row draws it.
                         if let Some(key) = active {
                             ui.ctx().data_mut(|m| m.insert_temp(active_piece(), (i, key)));
@@ -166,14 +171,16 @@ pub(super) fn pieces_section(ui: &mut Ui, open: &OpenSheet, editable: bool, even
                     ui.end_row();
                 }
                 // A sensor's wires that wait for its electrical piece (doc 07 §5.14.5 rule 1): the row that chooses it,
-                // under the mark, its Pins cell naming them; the piece chosen there takes them by their names.
-                let waiting = d.waiting_pins();
-                if !waiting.is_empty() {
+                // under the mark, its Pins cell naming them, while no row is being chosen; one click adds the piece and
+                // opens its What it is on the functions with electrical pins, which takes them by their names.
+                if d.asks_electrical_piece() {
+                    let waiting = d.waiting_pins();
                     let choose = strings::text(key!("parts-piece-electrical-choose"));
                     if editable {
                         if ui.link(choose).clicked() {
                             events.push(Event::Action("parts.row", json!({ "table": "pieces" })));
                             super::ask_added_row(ui.ctx(), "pieces", d.pieces.len());
+                            ui.ctx().data_mut(|m| m.insert_temp(open_piece(), d.pieces.len()));
                         }
                     } else {
                         ui.label(RichText::new(choose).color(t.text_secondary.color32()));
@@ -205,6 +212,11 @@ pub(super) fn pieces_section(ui: &mut Ui, open: &OpenSheet, editable: bool, even
             super::ask_added_row(ui.ctx(), "pieces", d.pieces.len());
         }
     }
+}
+
+/// The memory key of the piece Its electrical piece: choose… added, whose What it is list opens as it is drawn.
+fn open_piece() -> egui::Id {
+    egui::Id::unique("parts-piece-open")
 }
 
 /// The memory key of the piece whose What it is list has a pneumatic piece's row active, with that piece's key: the
