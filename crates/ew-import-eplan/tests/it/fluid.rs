@@ -204,6 +204,29 @@ fn a_cylinder_takes_its_piece_from_its_macro_and_its_threads_from_its_part() {
     assert_eq!(pieces(&read.drafts[0])[0].2, pins(&["1", "2"]));
 }
 
+/// Rule 10 with Windows line breaks: `\r\n` between two threads is one break, so a cylinder's two lines bind to its two
+/// ports, and a valve's three lines for five ports give no thread (not one on every other port).
+#[test]
+fn a_thread_line_ending_in_cr_lf_is_one_line() {
+    let threads = |pn: &str, template: &str, lines: &str| {
+        let xml = part(
+            pn,
+            "",
+            &format!(r#"P_ARTICLE_CONNECTIONDESIGNATION="{lines}""#),
+            template,
+        );
+        let read = read(&xml, &[]);
+        (read.drafts[0].body.get("sections")).and_then(|s| s["fluid"].get("ports").cloned())
+    };
+    let cylinder = r#"<functiontemplate connectionDesignation="1&#10;2" functiondefinition="5500.2.1"/>"#;
+    assert_eq!(
+        threads("EXA.110", cylinder, "G1/8&#13;&#10;G1/4"),
+        Some(json!([{"designation": "1", "thread": "G1/8"}, {"designation": "2", "thread": "G1/4"}]))
+    );
+    let valve = r#"<functiontemplate connectionDesignation="1&#10;2&#10;3&#10;4&#10;5" functiondefinition="5100.7.1"/>"#;
+    assert_eq!(threads("EXA.120", valve, "G1/8&#13;&#10;G1/8&#13;&#10;M5"), None);
+}
+
 /// Rules 5 and 7: a solenoid valve's macro names its ports one connection at a time (6002), its coil on an electrical
 /// valve definition (1100); frames, a distributor with unnamed points and an operating element without a point make
 /// nothing and say nothing. A piloted valve's pilot point (5103) is a pin of the valve, and the valve becomes the

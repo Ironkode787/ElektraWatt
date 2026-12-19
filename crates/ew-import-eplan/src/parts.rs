@@ -336,11 +336,13 @@ fn attributes(
     Ok(out)
 }
 
-/// The values of a template attribute that lists one value per pin: split at line breaks and the pilcrow.
+/// The values of a template attribute that lists one value per pin: split at line breaks (`\r\n` one break) and the
+/// pilcrow.
 fn list(value: Option<&String>) -> Vec<String> {
     value
         .map(|v| {
-            v.split(['\n', '\r', '¶'])
+            v.replace("\r\n", "\n")
+                .split(['\n', '\r', '¶'])
                 .take(MAX_PINS + 1)
                 .map(|s| s.trim().to_owned())
                 .collect()
