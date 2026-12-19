@@ -135,7 +135,7 @@ impl Session {
     /// (`nl-NL`); `None` for no such block and one without a report kind of this build. A block that chooses no columns
     /// prints its kind's: the columns a list of its kind prints (`ReportKindDef::printed`, else every column), the columns
     /// of the kind's box of an embedded block (a legend made before 0.3 prints position, tag, quantity and part number,
-    /// doc 09 §2.2), the others unticked.
+    /// doc 09 §2.2), the others unticked, each after the column before it in the kind's order.
     pub fn block_look(&self, block: Uuid, lang: &str) -> Option<ListLook> {
         let q = self.query();
         let block: Id<ReportBlock> = Id::from_uuid(block);
@@ -213,16 +213,24 @@ impl Session {
                 }),
             }
         }
-        for def in &defs {
+        // A column the block does not print stands after the column before it in the kind's order (the first of the
+        // kind's columns listed above it), so that ticked it prints there: an offered column beside the one it goes with.
+        for (n, def) in defs.iter().enumerate() {
             if !columns.iter().any(|c| c.key == def.key) {
-                columns.push(ListColumn {
-                    key: def.key.clone(),
-                    label: words(&def.label),
-                    shown: false,
-                    heading: String::new(),
-                    width: def.weight,
-                    note: note(def),
-                });
+                let at = (defs[..n].iter().rev())
+                    .find_map(|d| columns.iter().position(|c| c.key == d.key))
+                    .map_or(0, |i| i + 1);
+                columns.insert(
+                    at,
+                    ListColumn {
+                        key: def.key.clone(),
+                        label: words(&def.label),
+                        shown: false,
+                        heading: String::new(),
+                        width: def.weight,
+                        note: note(def),
+                    },
+                );
             }
         }
         let added = b

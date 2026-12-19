@@ -983,9 +983,10 @@ impl Frame {
         Outcome::Done
     }
 
-    /// `table.columns {kind, show?, hide?, order?}`: the column chooser. `show` adds columns at the end, `hide`
-    /// removes them (the key column stays), `order` puts the listed columns first, in that order (showing them), the
-    /// other shown ones after them.
+    /// `table.columns {kind, show?, hide?, order?}`: the column chooser. `show` adds each column after the shown column
+    /// before it in the table's order (an offered column beside the one it goes with), `hide` removes them (the key
+    /// column stays), `order` puts the listed columns first, in that order (showing them), the other shown ones after
+    /// them.
     pub(crate) fn act_table_columns(&mut self, p: &Map<String, Value>) -> Outcome {
         let kind = or_return!(self.table_kind(p));
         let (show, hide, order) = match (
@@ -1024,7 +1025,11 @@ impl Frame {
                 return e;
             }
             if Some(k) != key_column.as_ref() && !current.contains(k) {
-                current.push(k.clone());
+                let n = keys.iter().position(|x| x == k).unwrap_or(keys.len());
+                let at = (keys[..n].iter().rev())
+                    .find_map(|x| current.iter().position(|c| c == x))
+                    .map_or(0, |i| i + 1);
+                current.insert(at, k.clone());
             }
         }
         for k in hide.iter().flatten() {

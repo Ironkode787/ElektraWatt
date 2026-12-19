@@ -718,7 +718,7 @@ like a person's and stays English.
 two strips' terminals 1 read apart; a block of one strip may leave the column out.
 
 **In the window.** On a page of a list, Output ▸ List columns… (the Output tab's Reports group) shows the caption, the
-legend and a row per column of the kind (its heading in the window's language), the printed ones first: a tick to print it, a heading of its
+legend and a row per column of the kind (its heading in the window's language), the printed ones in their order and each other one after the column before it in the kind's order: a tick to print it (a column ticked without an order prints after the ticked row above it), a heading of its
 own, its width and its order; under the table a line says what the column under the cursor holds and, for a value of a
 part, where it is typed and how many rows of the list lack it; Apply writes them in one undo step (`fields.set_many`). **A legend takes the same
 choice**: with a legend selected on its panel page, List columns… (also in the legend's context menu) shows

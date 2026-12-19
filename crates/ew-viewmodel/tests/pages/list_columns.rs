@@ -268,3 +268,43 @@ fn list_columns_on_a_continuation_page_names_the_list_by_its_first_page() {
         "{toast} (on {folio})"
     );
 }
+
+/// An offered column switched on stands beside the column it goes with, in the window and in the print: Retracted
+/// connected through shown in the Actuator table follows Retracted input there, and ticked without an order in List
+/// columns… of the sample's actuator list (931) it prints after Retracted input, not after the list's last column.
+#[test]
+fn an_offered_column_switched_on_stands_beside_the_column_before_it() {
+    let tmp = Tmp::new("offered-beside");
+    let mut s = tmp.sample_in(Mode::Headless, true, "201");
+    done(&mut s, "navigator.show", json!({"kind": "actuators"}));
+    done(&mut s, "navigator.table", json!({"kind": "actuators", "on": true}));
+    done(
+        &mut s,
+        "table.columns",
+        json!({"kind": "actuators", "show": ["retracted_through"]}),
+    );
+    let columns = common::lines_with(&s, "  columns ");
+    assert!(
+        columns.iter().any(|l| l.contains("\"Retracted input\" \"Retracted connected through\"")),
+        "{columns:?}"
+    );
+    done(&mut s, "page.goto", json!({"folio": "931"}));
+    done(&mut s, "report_block.columns", json!({}));
+    let mut table = form(&s).table.expect("the columns' table");
+    let through = (table.rows.iter())
+        .position(|r| r.key == "Retracted connected through")
+        .expect("its row");
+    table.rows[through].cells[0] = TICKED.to_owned();
+    done(&mut s, "report_block.columns", json!({"columns": param(&table)}));
+    done(&mut s, "report_block.columns", json!({}));
+    let printed: Vec<String> = (form(&s).table.expect("the table").rows.iter())
+        .filter(|r| r.cells[0] == TICKED)
+        .map(|r| r.key.clone())
+        .collect();
+    let at = printed.iter().position(|k| k == "Retracted input").expect("Retracted input printed");
+    assert_eq!(
+        printed.get(at + 1).map(String::as_str),
+        Some("Retracted connected through"),
+        "{printed:?}"
+    );
+}

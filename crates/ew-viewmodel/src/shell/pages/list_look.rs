@@ -322,18 +322,20 @@ impl Area<State> {
             && !self.in_form_of(COLUMNS)
         {
             self.form_target = Some(look.block);
+            // A printed column's order is its place among the printed ones.
+            let mut printed = 0;
             let rows = look
                 .columns
                 .iter()
-                .enumerate()
-                .map(|(i, c)| FormRow {
+                .map(|c| FormRow {
                     key: c.label.clone(),
                     cells: vec![
                         if c.shown { TICKED } else { "" }.to_owned(),
                         c.heading.clone(),
                         c.width.to_string(),
                         if c.shown {
-                            (i + 1).to_string()
+                            printed += 1;
+                            printed.to_string()
                         } else {
                             String::new()
                         },
@@ -403,8 +405,11 @@ impl Area<State> {
         let Some(table) = p.get("columns").and_then(Value::as_array) else {
             return self.commit_look(COLUMNS, edits, toast);
         };
-        // Each of the kind's columns by its row of the form: printed or not, its heading, width and order.
+        // Each of the kind's columns by its row of the form: printed or not, its heading, width and order. A ticked
+        // column without an order prints after the ticked row above it (the look lists a column it does not print after
+        // the column before it in the kind's order).
         let mut chosen: Vec<(u32, usize, Value)> = Vec::new();
+        let mut above = 0;
         for (i, c) in look.columns.iter().enumerate() {
             let cells = row_cells(table, i);
             let cell = |w: &str| {
@@ -432,7 +437,7 @@ impl Area<State> {
             };
             let order = cell(&words[3]);
             let place = if order.is_empty() {
-                u32::MAX
+                above
             } else {
                 match order.parse::<u32>() {
                     Ok(o) => o,
@@ -442,6 +447,7 @@ impl Area<State> {
                     }
                 }
             };
+            above = place;
             let mut column = json!({"key": c.key, "weight": weight});
             let heading = cell(&words[1]);
             if !heading.is_empty() {
