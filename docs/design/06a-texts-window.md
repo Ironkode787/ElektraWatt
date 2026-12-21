@@ -11,7 +11,8 @@ A chapter of [Drafting: routing wires, arranging parts and settling texts on a s
 `settle_labels(&DraftPage) -> Vec<Settled>` (each a label, its box, its rank down its list and whether it reads
 turned a quarter) is the one place where a label gets its place. It runs when the scene draws a page, inside `measure`, and inside the router and the
 placer. Its input is what is stored: the parts' bodies, the wires' routes, the fixed texts, the drawing area and
-the labels with their sizes and places. So a page looks the same on the canvas, in the PDF and in the plan.
+the labels with their sizes, places and kept places (§5.5). So a page looks the same on the canvas, in the PDF and in
+the plan.
 
 ### 5.2 The places of each kind of label
 
@@ -95,8 +96,11 @@ it lies on is tried at each of its other clear places in turn, and the label wit
 clear place; the first change that lowers the labels' cost on the page is kept, and while the label still lies on
 another, the next one it lay on is tried. The result does not depend on the order of the page's lists.
 
-A label leaves its first place only when something stands there, so a change elsewhere on the page does not move
-it.
+A label leaves its first place only when something stands there. That alone does not keep a page still: a label
+that is not at its first place is chosen again on every drawing against whatever was placed before it in the order,
+and the first place of a label not yet placed may push it on, so one new text, body or wire moved texts that nothing
+touched (on a full page many labels are off their first places). What keeps a page still is §5.5: a text of a symbol
+stays where it stood, and the kept texts are placed before every other label.
 
 **Contact test (`geom::texts_meet`).** Two text boxes (or a text box and a part body) meet whenever their closed
 rectangles touch or overlap (`a.x0 <= b.x1 && b.x0 <= a.x1 && a.y0 <= b.y1 && b.y0 <= a.y1`, i.e., `gap(a, b) == 0`),
@@ -131,6 +135,8 @@ it, and so does a name its author set in line already (the starter symbols). The
 
 - **A text the person moved** keeps its place and angle with its part (through a turn of the part, its place on the
   page beside it, [06](06-commands-connecting.md) §3.4), and is a fixed text to everything else.
+- **A kept text** (§5.5) stands where it was kept, beside its part as the part moves, until one of the four reasons of
+  §5.5 moves it.
 - **The pin texts of a drawn box** are as the scene draws them: inside the box, turned a quarter and reading from
   bottom to top on the upper and lower sides, horizontal on the left and right sides; a card drawn in one row prints
   its channels level in cells ([10](10-plc-and-bus.md) §3.6). The layout treats them as fixed texts and changes
@@ -141,8 +147,9 @@ it, and so does a name its author set in line already (the starter symbols). The
 **Where the placer may move a text.** The placer places only a text without a stored place: a slot text at
 its symbol's slot (the author's place is its first place, which it leaves only when something stands there, §5.3),
 and the texts the program derives (a strip's tag at its first terminal, a wire's number, a cable mark's tag and type
-line). A text with a stored place is never moved: a slot whose place the person set by dragging it, or the import set
-from its drawing (a slot override with a position), and every free text. The row offered two forms, a switch that
+line). A text with a set place is never moved: a slot whose place the person set by dragging it, or the import set
+from its drawing (a slot override with a position), and every free text. A text the program keeps (§5.5) stands at its
+kept place and is not chosen again. The row offered two forms, a switch that
 leaves a text where its symbol has it and the placer only for texts without a place; this is the second, for two
 reasons. The stored place already says, text by text, that a text stands where someone put it, so a switch would say
 it a second time, page-wide, and would also freeze the starter symbols' texts that the program places on a new symbol
@@ -154,20 +161,100 @@ keep each on its element, and only the texts the program derives are placed. *No
 symbol's texts kept at its slots whatever stands there drags each once; Reset text positions gives them back.
 
 *A data text on its own pin's line (decided 2026-11-22).* A symbol whose author set its make, type or rating
-on the line of one of its pins prints it through that pin's wire only where the text's place is stored. Without one the
+on the line of one of its pins prints it through that pin's wire only where the text's place is set. Without one the
 text gives way to the wire as every label does (§5.3: a wire stands at its first place), and nothing is added for it.
-A stored place stays the person's, whatever runs through it (the paragraph above): a script or an import that pins
+A set place stays the person's, whatever runs through it (the paragraph above): a script or an import that pins
 every text of a symbol where its author drew it keeps them there, and Reset text positions gives them to the placer.
 
-### 5.5 Derived, not stored
+### 5.5 A text stands where it stood
 
-Label places are computed, not stored, as the tag rule is. *Alternative: the layout stores a place for
-every label it settles.* That would make texts as stable as routes, but it needs a mark in the file to tell the
-program's place from the person's, a text command that takes many, and text moves in every tool that writes a
-route; and a part placed by hand would keep a colliding tag until a button is pressed. The present rule (a text
-is placed by the program unless the person moved it) stays, with one placer instead of nine steps. What is given
-up: a later version of the placer may place a text of an old drawing differently. The fixtures of §9 hold its
-results.
+A symbol's text has **one place, the one it stands at on the page**, and that place changes for four reasons only: its
+own symbol is drawn another way (rule 4), the edit sets something on it (rule 5), what kept it from its symbol's own
+place leaves (rule 6), or a person takes it (rule 7). A change elsewhere on the page is none of them. The rules speak
+of the place where a text *stood*, so a person never has to know which of the three kinds of rule 1 a text is.
+*State of the code:* specified; not built: until it is, every text without a set place is free.
+
+1. **Free, kept, set.** A *free* text has nothing stored: §5.2 and §5.3 place it. A *kept* text has the place the
+   program holds it at: the box it stood in, relative to its symbol's position, along the page's axes
+   (`Representation.kept_texts`, one box a slot, [06a-measure-model](06a-measure-model.md) §2.5). A *set* text has the
+   place or the angle a person or an import gave it (a slot override with `pos` or `angle`), and no edit of anything
+   else moves it. A set place wins over a kept one. The program's places are a list of their own, because a slot
+   override means "a person or an import wrote this" to everything that reads one: the cell a cross-reference prints,
+   the fit of a drive drawn from its valve, a valve in its cell, the turn of a symbol.
+2. **An edit elsewhere moves nothing.** After an edit in the window the program compares each page the edit changed as
+   it printed before and as it would print after, the whole edit with its normalisers as one. A text that stood before
+   is held at its place; a free one that §5.3 would now put elsewhere is kept there, with its block, in the same step;
+   the comparison repeats until none would move. The others stay free. A page is changed where one of its records
+   changed, and where a tag or a cross-reference it prints did (a contact placed on another page gives the coil a
+   line). Held and kept texts are placed before every other label, so **the newcomer gives way**: first the texts of
+   the symbols the edit left alone, then those of a symbol it moved, then those of a new one. A new symbol in a row
+   takes the place its row's kept texts have (the row rule), where that is clear.
+3. **Words that change stay at their symbol.** A text whose words grow or shrink (a renumbered tag, a contact list, the
+   other language) keeps the edge that faces its symbol: left of the body its right edge, right of it its left edge,
+   over or under it its alignment; its top stays, over the body its bottom. A block grows and shrinks as one text
+   does: a line that comes takes its place in the block's order and the lines after it move by a line, where that is
+   clear; else the lines stay and the new one takes a place of its own (§5.2). A box is stored, and not a point, for
+   this rule.
+4. **A symbol drawn another way has its texts placed anew:** turned, mirrored, another variant or symbol, its drawing
+   changed in Parts, a drawn box's outline changed, the page's grid changed, and a symbol that is new on its page
+   (pasted, duplicated, from a macro, moved to another page). Its kept places go, in every program that makes the edit
+   (normaliser `kept_texts`, [06](06-commands-connecting.md) §3.2). A page made by the edit itself (a copy of pages, a
+   page macro) keeps them, so the copy looks like its source. A symbol moved on its page takes its texts along as they
+   stand to it.
+5. **A covered text steps aside.** Where the edit sets something on a text that stood clear of it (a wire through it, a
+   body, a set text or a caption on it, the area's edge past it, a symbol so near that the text reads as that one's),
+   the text goes with its block to the first *clear* place of its list, its symbol's own place first, and is kept
+   there. It never goes onto another text, so no second text moves for it. With no clear place it stays, and the
+   checks name it (EW-CORE-070, -075, -076). What covered a text before the edit is no cause: the page is as the
+   person left it.
+6. **A text goes back to its symbol's own place** when the edit takes away what stood there: the thing is deleted or
+   moved off, or the symbol is moved off it. It is judged with every other text where it stands, so one going back
+   never sends another. A text whose own place was clear already is not sent there, and a drag of another text sends
+   none. Without this rule each symbol set down and adjusted would leave its neighbours' texts pushed out for good.
+7. **The person's hand.** A drag moves the text taken and no other: its block's other lines stay. A text set down on
+   another makes that one step aside (rule 5). *Put the text back* takes the place, the angle and the kept place from
+   every text of the selected symbols and leaves a hidden text hidden; it is offered where one of them is stored. All
+   of a page selected and put back is that page placed anew: the way back from whatever the order of past edits made
+   of it. Arrange and route places the texts of the symbols it moves anew; Route holds every text its wires do not
+   cover.
+8. **It is part of the edit.** The kept places are operations of the edit's own transaction: a preview shows them, one
+   Undo gives back the page as it printed, Redo and the journal repeat them, and nothing of their own appears in the
+   history. A list of changes (a preview's, the history's) does not name a symbol for a kept place alone. A gesture of
+   several commands is compared command by command. The **window** does this, with its headless twin; an `ew` command,
+   a script of commands and an import do not, because a page made by a program is laid out from its records whatever
+   the order of its lines. They obey the kept places they find, and the window's next edit starts from the page as it
+   prints then.
+9. **It is said where it is not seen.** When a text of a symbol the edit did not touch steps aside (rule 5), the edit's
+   outcome says so: "Moved the texts of -201B5 to a free place: something now stands where they stood." For the edit's
+   own symbols and wires nothing is said.
+10. **One reader.** `settle_labels` reads the kept place and puts the text there; the canvas, the PDF, `measure` with
+    its checks, `ew layout` and the router read its answer and never the stored list. A kept text at its symbol's own
+    place counts as standing there (its rank is 0). A plan starts from the page with every text held where it stands,
+    so that it is judged by the page that will be drawn; the texts of the symbols it moves are free in it.
+11. **Files.** The list is optional: a project without it opens and prints as before, and a symbol gets one only when a
+    window edit would move its text. An older program ignores it and places the text itself. In a merge
+    ([05](05-versions-git-ewz.md) §11.2) it goes slot by slot and never asks the person: where the two sides keep one
+    text at two places neither is kept, and the text is placed against what both sides drew. What two merged sides set
+    on a kept text is no edit: the checks name it.
+
+**What stays derived.** A wire's number, a tube's tag, a strip's designation and a cable mark's texts have no slot of a
+symbol that could keep a place. They are placed after every symbol's text and may move as their wire or their
+surroundings change.
+
+**What a person may notice.** A text that stood at the third place of its list, stepped aside for a wire and lost that
+wire again goes back only if its symbol's own place is clear; else it stays where it is. And only the texts an edit
+would have moved are stored, so a later version of the placer may still place a free text of an old drawing
+differently.
+
+*Alternatives weighed.* **Everything derived** (the rule until now): lean, and it promised a still page that §5.3
+cannot keep. **Every place stored,** as routes are: the first edit of an old page would write every symbol on it, and
+every later one more lines to merge; what a person sees is the same. **The kept place in the slot override's `pos`,
+marked as the program's:** every other reader of an override would have to ask for the mark, and a kept tag would
+change the cell a cross-reference prints. **Placing in order of age,** older symbols first: nothing to store, but a
+turned or deleted older symbol still moves the younger ones' texts, and every existing page changes once. **A covered
+text stays** until the person moves it: truest to "stands still", but a tag with a wire through it cannot be read, and
+on a full page each wire drawn would leave one to clean up; a draughtsman who draws a line through a text moves the
+text.
 
 The adapter is the scene's (`ew-scene`, `draft.rs`): it builds the page's `DraftPage` from
 what the Labels layer draws, and `Session::page_draft` adds the supply ranks and the page's kind; `role` is
@@ -312,7 +399,7 @@ draft); when nothing is left to apply the card closes with `toast-arrange-none-l
   the grid fixes a bend. A wire starts at a pin, a junction or a wire: a first click in free space is refused in
   those words (beside a pin the hint says the click missed it). Its way is `ew_drafting::route_wire`, the search of §3.6 against the occupancy of the
   page, so the tool and the Route command cannot disagree. A wire does not go round a tag that has another free
-  place (the tag steps aside when the wire is stored, because labels are derived), and a wire drawn to a pin that
+  place (the tag steps aside when the wire is stored, §5.5 rule 5), and a wire drawn to a pin that
   already has a wire may share that wire's run (§3.4). A route found between two clicks is marked `computed`; one with a fixed bend is the person's. A wire that ends
   on a wire is joined in the bevel form (§7.6).
 - **Connecting on placement and on a move** stays as it is: straight wires between pins in line, shown before the
@@ -453,7 +540,7 @@ a text", -076 "Text on a symbol" and -077 "Symbol on a symbol" (F7, a conflict w
 - **Proposing interruption points** for a wire with no good way (D-5): the plan names the wire; the person
   splits it.
 - **Moving a part to another page,** or making pages.
-- **Settings** for the numbers of §1.5, and stored places for the program's texts (§5.5).
+- **Settings** for the numbers of §1.5, and kept places for the texts that belong to no symbol's slot (§5.5).
 
 ---
 
@@ -497,7 +584,7 @@ No test pins the total of a growing set, a generated name or a path; each states
 
 | Row | Part | Tests |
 |---|---|---|
-| 1 | the text placer (§5) | Two parts whose tags' first places overlap (including flush contact and 1–2 tick overlaps): both tags are clear. A wire across a tag's first place (including a pin's wire): the tag slides clear rather than crossing the wire. A wire number on a short segment slides off the midpoint before collapsing, and a T-split trunk or chained bevel drop prints its lead wire number once. Horizontal and vertical cable marks stagger core designations at 1–2 step pitch and keep core boxes out of `m.line` so `CableTag` and `CableType` settle clear. A moved text and a box's pin texts are where they were. The measure counts a turn-back on a wire drawn round a caption. The name of a mark stacked under another stands in line beyond its arrow, and a mark alone keeps its author's place |
+| 1 | the text placer (§5) | Two parts whose tags' first places overlap (including flush contact and 1–2 tick overlaps): both tags are clear. A wire across a tag's first place (including a pin's wire): the tag slides clear rather than crossing the wire. A wire number on a short segment slides off the midpoint before collapsing, and a T-split trunk or chained bevel drop prints its lead wire number once. Horizontal and vertical cable marks stagger core designations at 1–2 step pitch and keep core boxes out of `m.line` so `CableTag` and `CableType` settle clear. A moved text and a box's pin texts are where they were. A page stands still (§5.5): on a page whose texts stand off their first places, a symbol, a wire or a text added clear of them moves none of them, and the newcomer's own text gives way; a wire through a kept text sends its block to its first clear place, and to none where none is clear; the wire taken away, the text is back at its symbol's own place; a longer tag left of its symbol grows to the left; a drag moves one line of a block; a turn forgets the kept places, and Undo gives back the page as it printed. The measure counts a turn-back on a wire drawn round a caption. The name of a mark stacked under another stands in line beyond its arrow, and a mark alone keeps its author's place |
 | 2 | the net router and its trunks (§3.4) | A potential wired from pin to pin over three parts is one line with two drops. A T junction moves onto the trunk and keeps its three wires and its sequence. A wire the person shaped is in no page-wide plan; a broken one is, flagged. The same page with its lists shuffled gives the same plan. A plan never changes which pin a wire ends at. A junction with two drops stands over one of them and its net has no fault. A tap may stand on a line across between a pin and the pins that face it |
 | 3 | the tracks (§3.5) | Two-pole device over a two-pole device of another pitch: one pole straight, one step, no crossing. Five sensors over pins two steps apart: five wires step in and none crosses |
 | 4 | the placer (§4, §1.6) | A sensor below a card whose pin faces up stands above it after the run. A circuit that stands above the trunk that feeds it stands below it after the run; an actuator below its valve stands above it. Two circuits whose drops cross change places, two whose drops do not cross keep theirs. A part with no wire does not move. `rules_kept` holds on every plan. A second run gives an empty plan. Unticking one part gives a plan in which it has not moved and nothing overlaps. One Undo restores every place and route. The marks of a strip, scattered, stand in stacks and their wires nest: one corner each, none crossing. The parts a potential feeds from pin to pin stand level under one rail. Field devices stand in a row over their terminals, the terminals in line over their pins, the supply's riser beside the row: no crossing. On a valve terminal the cylinders stand above in the valves' order, the service unit below, no tube crossing. A part wired by a hairpin stands at its host, off the pin's line. A strip is one row for A4, a hairpin is not bound by E4, and a chain may take the chain gap and open by a row's pull and no more. When every row of the preview is unticked the toast says that nothing is left to apply |
@@ -548,9 +635,10 @@ Nothing is ported from libavoid, ELK or OGDF.
 
 ## 11. Where this design is unsure
 
-1. **Texts derived, not stored** (§5.5). It is the lean choice and matches the tag rule; it means a text can stand
-   elsewhere after an upgrade of the placer. If stable texts turn out to matter more, the stored form is a later
-   step that adds a member and changes no rule here.
+1. **Only the texts an edit would have moved are kept** (§5.5). It leaves old pages and their files alone; it means a
+   free text can stand elsewhere after an upgrade of the placer, as before. If that turns out to matter, the step that
+   keeps a would-be mover can keep every text of a changed page, and no rule here changes. The other doubt is rule 6: a
+   text that goes back by itself is still a text that moves by itself, in view of the thing just taken away.
 2. **Shared runs** (§3.4). They follow the reference drawing's notation and make pin-to-pin potentials readable,
    but a reader must take the bevel as "two wires part here". If that is misread, the fallback is hops on their
    own tracks, which the tracks of §3.5 already give.

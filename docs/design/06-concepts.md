@@ -225,7 +225,8 @@ text_slots}` ([03](03-domain-model.md) §6). The editor exposes three independen
 
 **Text slots** (FR-SYM-011) render tag, function text, technical data, manufacturer, part number, CP designations,
 xref, PLC address and user properties. A **property arrangement** chooses which slots show (FR-SYM-012). Slot text
-is always derived; the representation stores only overrides of position, rotation, alignment and visibility. Text
+is always derived; the representation stores only a person's or an import's overrides of position, rotation, alignment
+and visibility, and the places the program keeps (below). Text
 height comes from the text style bound to the slot kind (FR-SYM-013, D-29), so dragging a label moves it but never
 resizes it. A text stays upright: turning or mirroring a symbol never turns its texts (owner, 2026-11-15), which keep
 the angle they have in the unturned symbol, read from the bottom or the right of the sheet (common drawing practice;
@@ -238,6 +239,12 @@ make room: it moves, upright, to the other side of its symbol, above or below wh
 below its symbol, and stays where it is when none of these is free. It never moves onto its own symbol; where a symbol
 turned by a half turn and a neighbour's tag or body meet, the tag moves off the body and takes no place on a body.
 
+**A text stands where it stood** (specified; not built). An edit elsewhere on the page moves no text of a symbol: a symbol, a wire or a text
+that joins the page gives way to the texts that stand there. A symbol's text changes its place when the symbol is
+turned, mirrored or drawn by another symbol, when something is set on the text (it steps aside to a clear place, with
+its block), when what stood at its symbol's own place for it leaves, or by a person's hand. The rules, and what the
+representation keeps for them (`kept_texts`), are in [06a](06a-texts-window.md) §5.5.
+
 With one symbol (or black box) selected, each of its texts can be grabbed (the pointer shows a grab
 hand over it) and dragged alone; the tag of a symbol that is not selected is grabbed the same way, the tag under the
 pointer winning over a symbol's body, and so is a pin's label (the text of a connection point's designation),
@@ -246,10 +253,12 @@ cross-reference follows it, as with nothing selected. This rule covers every tex
 alone, pin labels included: the anchor snaps to the fine grid (Alt: free), the Rotate key turns the text a quarter
 counter-clockwise while it is dragged (its box turns about its anchor; turned, the text takes its new angle's
 alignment, so the anchor that snaps is the one that prints that box, and the text lands where its ghost showed it), and the drop commits `rep.text_set {rep, slot, pos?, angle?, visible?}`, the
-representation's `SlotOverride` in symbol coordinates (one undo step). Hide text in the menu over a text sets
-`visible: false`; Put the text back, in the menu over a text (greyed with its reason while the texts stand where the
-symbol puts them) and in the symbol's menu (`rep.texts_reset {reps}`), removes the positions and angles of its overrides
-and keeps a hidden text hidden.
+representation's `SlotOverride` in symbol coordinates (one undo step). The other texts of the symbol stay where they
+are. Hide text in the menu over a text sets
+`visible: false`; Put the text back, in the menu over a text (greyed with its reason while no place of the symbol's
+texts is stored) and in the menu of the symbol and of a selection (`rep.texts_reset {reps}`), removes the positions and
+angles of its overrides and the places the program keeps for it, so its texts are placed anew, and keeps a hidden text
+hidden. All of a page selected and put back is that page's texts placed anew.
 
 ### 2.6 Devices, functions, main and auxiliary
 

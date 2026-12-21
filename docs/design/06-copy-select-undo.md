@@ -40,6 +40,9 @@ Paste (`edit.paste`, FR-DEV-029, FR-UI-036):
    copied: one end outside the selection").
 6. **IP names** are kept and may pair with points already in the target. The ghost lists new pairings so that an
    accidental star with a foreign "L-1" is visible before commit.
+7. **Texts of symbols.** A place a person or an import gave a text comes along; a place the program kept for it does not:
+   it was kept against the surroundings of the source, and the copy's texts are placed against the target's
+   ([06a](06a-texts-window.md) §5.5 rule 4).
 
 **Paste as representation** (paste special), specified and not built, creates new representations of the copied
 functions instead of new devices, for example to draw an existing device on an overview page.
@@ -143,7 +146,8 @@ command it commits is `page.copy` (`CopyPages`), whose parameters are the pages 
   it, and the card says so. So does a name with no source anywhere in the project whose copied points are all targets,
   whether or not the copy takes all of its points: a supply that comes in from outside the drawing (L, N, PE drawn as
   targets only) feeds the copy too, and Rename still gives the copy its own name where the person wants one.
-- **Parts** stay the project's copies. **Texts**, graphics and wire annotations come at their places; a text bound to the
+- **Parts** stay the project's copies. **Texts**, graphics and wire annotations come at their places, a symbol's texts
+  also where the program keeps them ([06a](06a-texts-window.md) §5.5), so the copy looks like its source; a text bound to the
   folio or the title shows the copy's. A free text whose whole text is the printed tag a copied device had before the
   copy, with or without its sign (the strip's name beside its first terminal, a cable's name at its cores, as an
   imported set writes them), prints the copy's tag in the same form, and one whose whole text is the name of a copied
@@ -282,6 +286,9 @@ One user gesture is one transaction (ARCH §5.3, G3). The history panel names ea
 | Zoom, pan, page change, selection, highlight | 0 | not model changes |
 
 Escape cancels any tool without a model change (FR-UI-016, NFR-UX-07).
+
+The places the program keeps for texts an edit would have moved ([06a](06a-texts-window.md) §5.5) belong to that edit's
+transaction: one undo gives back the page as it printed, texts included, and no step of their own appears.
 
 The "Coalescing" column above is built for one gesture: the arrow nudges of what is selected on a panel page, one
 way after each other (a held key), are one undo step; the shell folds them in the window and headless alike, and its

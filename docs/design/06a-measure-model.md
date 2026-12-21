@@ -35,8 +35,9 @@ A chapter of [Drafting: routing wires, arranging parts and settling texts on a s
    against parts, wires and other texts, the same function at every drawing of a page and inside the router, so
    a wire is never led round a text that could have stepped aside. A text the person moved stays. The pin texts
    of a drawn box are never touched.
-7. **The drawing is stored; texts are derived.** Routes, junction positions and part positions are stored and
-   change only by a command. Text positions are computed from them, unless the person moved the text.
+7. **The drawing is stored; a text stands where it stood.** Routes, junction positions and part positions are stored
+   and change only by a command. A text's position is computed from them, unless the person moved the text; and an edit
+   that would move a text it has nothing to do with stores the place where that text stood (§5.5).
 8. **His routes are his.** A route is marked when the program computed it. Only marked routes, unrouted wires and
    broken ones are routed again by a page-wide Route; a route the person shaped is replaced only when he selects
    the wire, or when it is broken and he ticks it in the preview.
@@ -48,7 +49,7 @@ A chapter of [Drafting: routing wires, arranging parts and settling texts on a s
     of it (the ordinary snap is half a step), at most 8 screen points further, and lets go beyond. Nothing is
     proposed or moved by the placer here.
 
-The format holds two optional members for it (§2.5). The crate `ew-drafting` holds everything in this document that
+The format holds three optional members for it (§2.5). The crate `ew-drafting` holds everything in this document that
 computes.
 
 ---
@@ -370,7 +371,8 @@ bridges; its labels are the texts the program may place, and its fixed texts the
 boxes, free texts, captions of structure boxes, a text the person moved). A part's `role` is what the rules of §1.6
 ask about it; parts of one `unit` move as one (§4.2); a part is `locked` when the person keeps it in place (§2.4) or
 it lies outside the command's scope. A wire's `computed` says the program computed its stored route (§2.4), and a
-label's places are points in order of preference or along its owner's wire (§5.2).
+label's places are points in order of preference or along its owner's wire (§5.2); a label the program keeps has the box
+it stands in as well (§5.5).
 
 What each thing of the page becomes:
 
@@ -403,7 +405,7 @@ What each thing of the page becomes:
 | A junction's wires, form (dot or bevel), wiring and sequence; which pin a wire ends at | never | never |
 | The way a bevel junction points | set to the routes that meet at it | the same |
 | A wire's route | when the wire is a job (§3.2) | the same, and every wire with an end on a moved part |
-| A label | by the text placer, always (§5) | the same |
+| A label | where a wire of the plan covers it: to a clear place (§5.5) | the same; the labels of a part that moves are placed anew |
 | A text the person moved; a fixed text | never | never (it moves with its part) |
 | A mark across wires | follows the wires it names (§3.10) | the same |
 
@@ -421,8 +423,8 @@ no member that could.
 - **A wire:** nothing to do. A route is the person's unless it is marked `computed`. The Wire tool marks a route
   it found between two clicked ends; it does not mark one with a bend the person fixed by a click. Dragging a
   segment or a bend clears the mark. Route and Arrange and route mark what they write.
-- **A text:** moving it. The stored slot override holds it; *Reset text positions* gives it back to
-  the program.
+- **A text:** moving it. The stored slot override holds it; *Put the text back* gives it back to
+  the program. A text left alone stands still too, until something is set on it (§5.5).
 
 No command of its own: Properties' row and the context menu's entry (`rep.keep_in_place`, a
 check that keeps the selected symbols, or lets them go when all are kept, with a toast that names them) both run
@@ -433,15 +435,19 @@ symbol's body while it is selected, painted with the panel pages' lock (`paint_l
 
 ### 2.5 The file format
 
-Two optional members, appended after the released members of their records, written only when true:
+Three optional members, appended after the released members of their records, the first two written only when true, the
+third only when it holds a text:
 
 | Member | Meaning | Where it is absent |
 |---|---|---|
 | `Connection.computed: bool` | the stored route was computed by the program and may be computed again | every stored route counts as the person's, so a page-wide Route touches only unrouted and broken wires until wires are routed anew |
 | `Representation.locked: bool` | the placer leaves the part where it stands | nothing is locked |
+| `Representation.kept_texts: [{slot, rect}]` | the box each named text of the symbol stood in when an edit elsewhere would have moved it, relative to the representation's position, along the page's axes; keyed by slot, sorted | every text without a set place is placed by the text placer |
 
-Both are additive (ADR-0011 amendment 6: an optional member without cascade semantics), so a project without them
-opens and saves unchanged. Text positions need no member (§5.5), nor do trunks or the kind of a page.
+All three are additive (ADR-0011 amendment 6: an optional member without cascade semantics), so a project without them
+opens and saves unchanged. `kept_texts` (specified; not built) is the program's: Properties and the field list do not show it, `fields.set`
+does not write it, and only the step of §5.5 rule 2 and the normaliser of its rule 4 change it. A text that belongs to
+no symbol's slot has no member (§5.5), nor have trunks or the kind of a page.
 
 ### 2.6 One command stores a plan
 

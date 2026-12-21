@@ -265,6 +265,12 @@ read into the command struct ([extensibility](17-extensibility.md) §2.1).
    - clamp pick for terminals;
    - solenoid binding of valve coils to channels ([PLC and bus](10-plc-and-bus.md));
    - the fluid normalisers ([fluid power](11-fluid-power.md)).
+
+   *Then the texts are held* ([06a](06a-texts-window.md) §5.5, ADR-0008 amendment 7; specified, not built). A front end that shows the page
+   as it is edited (the window, its headless twin) plugs in a step that reads the base and the candidate snapshot,
+   compares the pages the transaction changed as they print, and answers the places to keep; the engine adds them to the
+   same transaction. It is no normaliser: it reads the page as drawn, it runs once, and a session without it (an `ew`
+   command, a script, an import) or an external change skips it.
 3. **Validate.** Structural invariants, then prevent rules in the active mode (§4.6). The hook is
    `ew-api`'s shipped prevent hook over the base and the candidate snapshot, which refuses only violations the batch
    creates; its one rule is EW-TERM-002 (ADR-0009 amendment 5).
