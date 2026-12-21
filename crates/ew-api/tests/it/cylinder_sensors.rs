@@ -1137,6 +1137,15 @@ fn the_window_shows_a_cylinder_s_sensors_and_sets_their_part() {
         input.link.as_ref().map(|l| l.actions[0].0),
         Some("fluid.plug_sensor")
     );
+    // And Draw on an electrical page…, the other way, above it, as the sensor's menu offers them.
+    let drawn = row("device/derived.sensor_draw");
+    assert_eq!(words(drawn), "not drawn");
+    assert_eq!(
+        drawn.link.as_ref().map(|l| (l.label.english(), l.actions[0].0)),
+        Some(("Draw on an electrical page…".to_owned(), "fluid.draw_sensor"))
+    );
+    let at = |key: &str| rows.iter().position(|r| r.key == key).expect(key);
+    assert!(at("device/derived.sensor_draw") < at("device/derived.sensor_input"));
     // The facts and Plug into inputs of the driving station: the sensor takes its first free input.
     let facts = s.sensor_facts(b1.as_uuid()).expect("a mounted sensor");
     assert_eq!(
@@ -1154,6 +1163,10 @@ fn the_window_shows_a_cylinder_s_sensors_and_sets_their_part() {
         s.sensor_facts(b1.as_uuid()).map(|f| f.connection),
         Some(ew_api::output::SensorConnection::Plugged { channel, .. }) if channel == first.channel
     ));
+    // Plugged, it has its input: the Electrical symbol row goes.
+    let sheet = s.property_sheet(&[b1.as_uuid()]);
+    let mut keys = sheet.sections.iter().flat_map(|x| &x.rows).map(|r| r.key.as_str());
+    assert!(!keys.any(|k| k == "device/derived.sensor_draw"));
     assert_eq!(
         s.plug_into_station(&[b1.as_uuid()], first.station)
             .map(|_| ())

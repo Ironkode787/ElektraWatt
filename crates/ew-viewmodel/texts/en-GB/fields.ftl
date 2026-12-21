@@ -141,6 +141,7 @@ field-help-device-derived-solenoid-item = A solenoid of the valve: where its coi
 field-help-device-derived-driven-by = The valves that drive the actuator, through its tubes and any throttle on the way, with the PLC outputs of their solenoids. It follows the tubes: draw or change them to change it.
 field-help-device-derived-sensor-item = A sensor mounted on the actuator at this position, with the input it reaches: wired, plugged or not connected. Its menu draws it on an electrical page, plugs it into an input, selects or deletes it; an empty position adds one (Add sensors…).
 field-help-device-derived-mounted-on = The actuator the sensor is mounted on and the position it senses there. Click it to go to the actuator.
+field-help-device-derived-sensor-draw = Whether the sensor's electrical symbol is drawn. Draw on an electrical page… places it, to be connected there; the other way is Plug into an input… below.
 field-help-device-derived-sensor-input = The PLC input the sensor reaches: wired through its electrical symbol, or plugged into an input of a station. Its menu plugs it into another input, draws it instead or unplugs it.
 field-help-device-derived-air = The actuator's air and force: from its part's sizes, the pressure that reaches its ports and its duty.
 field-help-device-derived-air-why = Why the actuator has no force or air: no medium reaches its ports, it has no part, or its part gives no sizes. Its link chooses the part or opens it in Parts at the size it lacks.

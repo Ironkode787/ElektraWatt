@@ -1687,11 +1687,15 @@ props-solenoid = Solenoid { $p0 }
 # A cylinder's sensors and a sensor's mount and input (doc 11 §3.4).
 field-device-derived-driven-by = Driven by
 field-device-derived-mounted-on = Mounted on
+field-device-derived-sensor-draw = Electrical symbol
 field-device-derived-sensor-input = Input
 field-device-derived-sensor = Sensors
 sensor-row-add = — add…
 sensor-link-add = Add sensors…
+sensor-link-draw = Draw on an electrical page…
 sensor-link-plug = Plug into an input…
+sensor-draw-not-drawn = not drawn
+sensor-draw-none = its part has none
 sensor-link-go = Go to { $p0 }
 sensor-input-row-wired = { $p0 }, wired
 sensor-position-unknown = position

@@ -301,6 +301,7 @@ pub static DEVICE: Face = Face {
         // An actuator's valves; a cylinder sensor's actuator and its input (doc 11 §3.4).
         Line::key(At::Row("device/derived.driven_by")),
         Line::key(At::Row("device/derived.mounted_on")),
+        Line::key(At::Row("device/derived.sensor_draw")),
         Line::key(At::Row("device/derived.sensor_input")),
         // A terminal's printed label, its group and its bridge.
         Line::key(At::Row("device/derived.printed_label")),

@@ -1652,11 +1652,15 @@ props-solenoid = Magneetspoel { $p0 }
 # A cylinder's sensors and a sensor's mount and input (doc 11 §3.4).
 field-device-derived-driven-by = Aangestuurd door
 field-device-derived-mounted-on = Gemonteerd op
+field-device-derived-sensor-draw = Elektrisch symbool
 field-device-derived-sensor-input = Ingang
 field-device-derived-sensor = Sensoren
 sensor-row-add = — toevoegen…
 sensor-link-add = Sensoren toevoegen…
+sensor-link-draw = Op een elektrische pagina tekenen…
 sensor-link-plug = In een ingang steken…
+sensor-draw-not-drawn = niet getekend
+sensor-draw-none = zijn artikel heeft er geen
 sensor-link-go = Ga naar { $p0 }
 sensor-input-row-wired = { $p0 }, bedraad
 sensor-position-unknown = stand

@@ -171,6 +171,19 @@ fn sensors_are_plugged_drawn_one_after_another_and_plugged_in_instead() {
     done(&mut s, "fluid.add_sensors", json!({ "actuators": [m1] }));
     let ids: Vec<String> = sensors(&s).into_iter().map(|(_, id)| id).collect();
     let (b1, b2) = (ids[0].clone(), ids[1].clone());
+    // The sensor's own Properties offer both ways in its menu's order: Electrical symbol above Input, each with its link.
+    select(&mut s, "-201B1");
+    let keys: Vec<String> = s
+        .property_grid()
+        .sheet()
+        .expect("a sheet")
+        .sections
+        .iter()
+        .flat_map(|x| x.rows.iter().map(|r| r.key.clone()))
+        .collect();
+    let at = |key: &str| keys.iter().position(|k| k == key).unwrap_or_else(|| panic!("{key}: {keys:?}"));
+    assert!(at("device/derived.sensor_draw") < at("device/derived.sensor_input"));
+    select(&mut s, "-201M1");
     // A sensor row's entries, Go to (where its input or its symbol is drawn) left out.
     let menu = |s: &ShellModel, k: usize| -> Vec<&'static str> {
         s.row_menu(&format!("device/derived.sensor[{k}]"))

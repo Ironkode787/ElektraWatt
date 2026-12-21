@@ -101,3 +101,4 @@ change here.
 - text-change: The note of the members an EDZ does not read says "1 other member" in the singular.
 - behaviour-change: A tube end at a port that takes the tube itself (a push-in port) reads "push-in port" in its Fitting cell of the Tube table, the tube list and its exports ("steekaansluiting"), where it was empty like an end whose fitting is missing.
 - behaviour-change: Check project stands at the right end of the command row on every tab, not on Draw alone; on Check, Export PDF stands beside it. The PLC and Fluid workspace buttons and Workshop settings read "PLC", "Fluid" and "Settings" in the bar (their tooltips keep the full name).
+- behaviour-change: A mounted sensor that reaches no input has an **Electrical symbol** row in Properties with the link Draw on an electrical page…, above the Input row's Plug into an input…; drawing it was offered in menus alone.

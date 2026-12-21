@@ -254,8 +254,11 @@ the rows Retracted and Extended always, each "-201B1 · I0.3 (105-C4)", "-201B2 
 "-201B1 · not connected" (no tone of its own: a property row has none, EW-FL-017 warns) or "— add…" (Add sensors…
 with that position ticked: the topic's way to add, so no further link closes it); a row's "⋯" holds the sensor's
 input actions, Select sensor and Delete sensor. A sensor's Key rows gain **Mounted on** ("-201M1 · retracted", a
-link) and **Input** ("I0.3 (105-C4), wired", "I4.1 (plugged into -201K1)" as the Sensors rows read it,
-or "not connected" with the link Plug into an input…, Draw… in its "⋯"), whose "⋯" holds by its state Go to input,
+link), while it is not connected **Electrical symbol** ("not drawn" with the link Draw on an electrical page…, or
+where it is drawn with a link there; "its part has none" without a link), and **Input** ("I0.3 (105-C4), wired",
+"I4.1 (plugged into -201K1)" as the Sensors rows read it, or "not connected" with the link Plug into an input…): the
+two ways in the order of the sensor's menu, each on its own row, because a property row carries one link. Input's
+"⋯" holds by its state Go to input,
 Plug into another input…, Wire instead…, Unplug, or Go to its symbol, Plug in instead…. The sensor's menu on its
 mark, its electrical symbol and its rows offers the same. A mounted sensor's structure rows read its actuator's with
 "from -201M1" ("van -201M1") where an inherited row names its source, without Edit or Override (rule 14).

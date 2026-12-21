@@ -703,8 +703,8 @@ pub(super) fn duty_rows(q: &Q, device: Id<Device>) -> Vec<Built> {
 /// target it is, with their outputs, "-201K1-Q1 · 14 Q0.0 / 12 Q0.1"; "—" without) and a row per position held with
 /// Retracted and Extended always (`sensor[k]`, the topic Sensors): "-201B1 · I0.3 (105-C4)", a link to the sensor, or
 /// "— add…" whose link Add sensors… ticks that position; on a mounted sensor **Mounted on** ("-201M1 · retracted", a link
-/// to the actuator) and **Input** (its input in words, with Plug into an input… while it is not connected, else Go to
-/// where the input or its wiring is drawn).
+/// to the actuator), while it is not connected **Electrical symbol** ([`sensor_draw_row`]) and **Input** (its input in
+/// words, with Plug into an input… while it is not connected, else Go to where the input or its wiring is drawn).
 pub(super) fn sensor_rows(q: &Q, device: Id<Device>) -> Vec<Built> {
     use ew_schema::SensorPosition;
     let mut out = Vec::new();
@@ -843,6 +843,11 @@ pub(super) fn sensor_rows(q: &Q, device: Id<Device>) -> Vec<Built> {
         b.row.words = words;
         out.push(b);
         let input = ew_derive::sensor_input(q, device);
+        // A sensor that reaches no input offers its two ways in the order its menus do, each as a row's own link: Draw
+        // on an electrical page… (or Go to where it is drawn), then Plug into an input… on the Input row below.
+        if input.is_none() {
+            out.push(sensor_draw_row(q, device));
+        }
         let listed = crate::TextArg::Ml(ew_derive::input_words(q, device, input.as_ref()));
         // The list's words say a plugged input's way; the row says a wired one's too ("I0.3 (105-C4), wired").
         let words = vec![match &input {
@@ -897,4 +902,54 @@ pub(super) fn sensor_rows(q: &Q, device: Id<Device>) -> Vec<Built> {
         out.push(b);
     }
     out
+}
+
+/// A mounted sensor's **Electrical symbol** row while it reaches no input: "not drawn" with the link Draw on an
+/// electrical page…, where it is drawn a link to the place, or the words that its part has no electrical symbol; the
+/// entry its menus offer first, so that the Properties show both ways, this one above the Input row's Plug into an
+/// input….
+fn sensor_draw_row(q: &Q, device: Id<Device>) -> Built {
+    let id = device.as_uuid().to_string();
+    let (words, link) = match (
+        ew_derive::electrical_function(q, device),
+        ew_derive::electrical_place(q, device),
+    ) {
+        (None, _) => (text!("sensor-draw-none"), None),
+        (Some(_), None) => (
+            text!("sensor-draw-not-drawn"),
+            Some(super::RowLink {
+                label: text!("sensor-link-draw"),
+                actions: vec![(
+                    "fluid.draw_sensor",
+                    serde_json::json!({ "sensors": [id.clone()] }),
+                )],
+            }),
+        ),
+        (Some(_), Some(place)) => (
+            crate::Text::bare(crate::TextArg::Plain(place.clone())),
+            Some(super::RowLink {
+                label: text!("sensor-link-go", place.clone()),
+                actions: vec![("nav.goto", serde_json::json!({ "text": place }))],
+            }),
+        ),
+    };
+    let mut b = derived(DerivedRow {
+        kind: "device",
+        name: "sensor_draw",
+        label: text!("field-device-derived-sensor-draw").into(),
+        partner: None,
+        category: Category::Structure,
+        ty: FieldType::Text,
+        value: RowValue::One {
+            json: serde_json::json!({ "sensor": id }),
+            text: words.english(),
+        },
+        provenance: Provenance::Derived {
+            via: text!("via-sensor-mount"),
+        },
+        actions: Vec::new(),
+    });
+    b.row.words = vec![words];
+    b.row.link = link;
+    b
 }
