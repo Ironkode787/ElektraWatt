@@ -556,6 +556,10 @@ rule-ew-fl-021 = { $form ->
     .title = Ventieleiland niet heel getekend
     .hint = De delen van een ventieleiland staan elk op een eigen fluïdumpagina; Hier een deel beginnen op een positie in zijn weergave legt vast waar een deel begint.
 
+rule-ew-fl-022 = slangnummer { $number } staat op { $count } slangen: { $tubes }
+    .title = Slangnummerconflict
+    .hint = De snelle oplossing laat één slang het nummer houden en geeft elke andere het volgende vrije nummer van haar pagina.
+
 rule-ew-fl-024 = { $form ->
         [itself] { $sensor } is op zichzelf gemonteerd, dus de montage telt niet mee: verwijder die
        *[round] { $sensor } is gemonteerd op { $actuator }, dat zijn plaats van { $sensor } overneemt, dus de montage telt niet mee: verwijder die
@@ -1486,6 +1490,7 @@ fix-field-side = De veldzijde van { $p1 } op zijde { $p0 } zetten
 fix-drop-lost-choices = De keuzes zonder gat laten vallen
 fix-draw-valves = De ventielen in het ventieleiland tekenen
 fix-continue-drawing = De tekening voortzetten
+fix-number-tubes-anew = De andere opnieuw nummeren
 terminal-parts-no-folio = ; de sectie heeft na { $p0 } geen vrij paginanummer
 fix-plug-open-ports = Blindstoppen op de open poorten zetten
 fix-text-style-minimum = Op 1,2 mm zetten

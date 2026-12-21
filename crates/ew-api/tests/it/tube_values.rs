@@ -463,6 +463,67 @@ fn a_tee_drawn_into_a_tube_leaves_each_end_its_fitting_and_no_part_the_whole_len
     assert_eq!(fitted, [la, lb], "each end its own fitting");
 }
 
+/// The EW-FL-022 findings of a check while drawing.
+fn one_number(s: &Session) -> Vec<ew_api::checks::Finding> {
+    s.check(&ew_api::checks::PRE_DELIVERY, ew_api::checks::CheckMode::Online)
+        .findings
+        .into_iter()
+        .filter(|f| f.rule == "EW-FL-022")
+        .collect()
+}
+
+/// A new tube never takes a number a tube shows as its own, whichever page that tube is on. A number typed twice is
+/// found, both tubes named by their ends in both languages, and the quick fix leaves it to the first tube that has it
+/// as its own and numbers the other anew; the two lines of one tube may show one number.
+#[test]
+fn no_two_tubes_have_one_number() {
+    let mut k = Kit::new(2607);
+    let at: Vec<Uuid> = (0..4).map(|i| k.cylinder(0, 10 + 12 * i, 10)).collect();
+    let elsewhere = (k.cylinder(1, 10, 10), k.cylinder(1, 30, 10));
+    let first = k.tube(0, (at[0], 0), (at[1], 0)).0;
+    let other = k.tube(1, (elsewhere.0, 0), (elsewhere.1, 0)).0;
+    let tag = |k: &Kit, f: Uuid, idx: u16| k.row(&k.label(f, idx)).tag;
+    assert_eq!(tag(&k, at[0], 0), "201.1");
+    k.set(first, "number", json!({"frozen": "201.1"}));
+    k.set(other, "number", json!({"frozen": "201.2"}));
+    let second = k.tube(0, (at[2], 0), (at[3], 0)).0;
+    assert_eq!(tag(&k, at[2], 0), "201.3", "201.1 and 201.2 are shown by other tubes");
+    assert!(one_number(&k.s).is_empty());
+
+    k.set(second, "number", json!({"frozen": "201.2"}));
+    let found = one_number(&k.s);
+    let [f] = found.as_slice() else {
+        panic!("one finding: {found:#?}")
+    };
+    let en = ew_checks::render(f, "en-GB");
+    let nl = ew_checks::render(f, "nl-NL");
+    assert!(en.starts_with("tube number 201.2 is on 2 tubes: "), "{en}");
+    assert!(nl.starts_with("slangnummer 201.2 staat op 2 slangen: "), "{nl}");
+    for end in [(at[2], 0), (elsewhere.0, 0)].map(|(f, i)| k.label(f, i)) {
+        assert!(en.contains(&end) && nl.contains(&end), "{end}: {en}");
+    }
+    let fix = f.fix.clone().expect("a quick fix");
+    run(&mut k.s, &fix.command, fix.params).expect("numbered anew");
+    assert!(one_number(&k.s).is_empty());
+    let mut now = [tag(&k, at[2], 0), tag(&k, elsewhere.0, 0)];
+    now.sort();
+    assert!(
+        now == ["201.2", "201.3"] || now == ["201.2", "202.1"],
+        "one keeps it: {now:?}"
+    );
+}
+
+/// The two lines of one tube with one number are one tube with its number.
+#[test]
+fn the_two_lines_of_a_tube_may_show_one_number() {
+    let mut k = Kit::new(2608);
+    let (lines, _) = k.through_a_pair();
+    for l in lines {
+        k.set(l, "number", json!({"frozen": "A1"}));
+    }
+    assert!(one_number(&k.s).is_empty());
+}
+
 fn ew_model_end(f: Uuid) -> ew_schema::Endpoint {
     ew_schema::Endpoint::Cp(Id::from_uuid(f), 0)
 }

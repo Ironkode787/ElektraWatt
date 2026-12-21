@@ -302,6 +302,7 @@
       - [EW-FL-019](reference/rules/ew-fl-019.md)
       - [EW-FL-020](reference/rules/ew-fl-020.md)
       - [EW-FL-021](reference/rules/ew-fl-021.md)
+      - [EW-FL-022](reference/rules/ew-fl-022.md)
       - [EW-FL-024](reference/rules/ew-fl-024.md)
     - [EW-IEC81346](reference/rules/ew-iec81346.md)
       - [EW-NUM-001](reference/rules/ew-num-001.md)

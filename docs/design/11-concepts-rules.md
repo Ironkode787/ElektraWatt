@@ -216,7 +216,9 @@ made for tubes marks it; and fittings are proposed from the ports' threads, as a
    every fluid line of the project that holds no counter the lowest counter free on its page, in ID order, in the
    same undo step (N-FL-5 counts every fluid line as one of the transaction, §4.2); choosing None writes `none` and
    keeps the counters, which then print nothing, so that Per page again gives the same tags. A counter per project
-   is not built: it is a scheme of its own with its own counting rule.
+   is not built: it is a scheme of its own with its own counting rule. A counter is free on a page where no line of the
+   page holds it and no tube of the project shows what it would print as a number of its own (`Frozen`: 201.5 typed, or
+   kept from an import), and EW-FL-022 (§6) names two tubes that show one number all the same.
 5. **Lengths.** A tube's length is, in this order: **typed**, the sum of its lines' typed lengths when each of its
    lines has one; **estimate**, the length of the project's estimate that matches the locations of its two ends
    (`fluid.estimates`, §5.4); else **missing**. An end's location is its device's location, the one the tube list
@@ -654,7 +656,7 @@ deterministic, with ties broken by ID.
 | N-FL-2 | Valve added to a module, or moved between positions | Lowest free position, or the requested one. Keeps the child counter equal to the position. With "push" insert, later siblings shift; the preview lists every changed child tag and every binding that no longer matches the position map (EW-PLC-012). Frozen child tags do not move |
 | N-FL-3 | New valve child under a `PlcModule`, a valve moved within it, or a coil function added by N-FL-1 after a part change | A reference to normaliser N2 of [10](10-plc-and-bus.md) §3.3, the single implementation (in `ew-commands`), whose trigger includes these cases: it binds each coil to the channel the part's solenoid-position map assigns, if that channel is unbound (FR-PLC-051). Map semantics belong to [10](10-plc-and-bus.md). An explicit binding in the command (QET import "as drawn", macro value set) wins |
 | N-FL-4 | First tube from a valve working port to a `Consumer` port of another device | Adds `DeviceLink{Drives}` unless one exists |
-| N-FL-5 | Tube connection created | Assigns the tube counter when a line-tag scheme is active |
+| N-FL-5 | Tube connection created | Assigns the lowest free tube counter (§2.4 rule 4) when a line-tag scheme is active |
 | N-FL-6 | `senses` link created; an actuator's main representation moved, turned, mirrored, exchanged or put on another page | Puts its sensors' marks at their derived place, or moves them by the actuator's distance (§3.4 rules 3 and 4) |
 | N-FL-7 | A fluid line made, removed or given other ends or values; an interruption point made, removed or changed | Puts what is set on a tube back with the tube, on its lines (§2.4 rule 9) |
 

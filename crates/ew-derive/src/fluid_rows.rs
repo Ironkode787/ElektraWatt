@@ -216,19 +216,21 @@ impl TubeRow {
     }
 }
 
+/// Counter `counter` of page `page` as a tube prints it under the scheme `page_counter`: `{page}.{counter}`.
+pub fn counter_tag(page: Option<&Page>, counter: u32) -> String {
+    format!("{}.{counter}", page.map(folio_label).unwrap_or_default())
+}
+
 /// The line tag of a fluid connection (FR-FLU-011): a frozen tag; under the scheme `page_counter` an assigned
-/// counter printed as `{page}.{counter}`; else empty.
+/// counter ([`counter_tag`]); else empty.
 pub fn line_tag(q: &Q, c: &Connection) -> String {
     match &c.number {
         NumberSpec::Frozen(t) => t.as_str().to_owned(),
         NumberSpec::Assigned(a)
             if q.project().settings.fluid.line_tags == Some(LineTagScheme::PageCounter) =>
         {
-            let page = c
-                .page
-                .and_then(|p| q.table::<Page>().get(p).map(|p| folio_label(p)))
-                .unwrap_or_default();
-            format!("{page}.{}", a.counter)
+            let pages = q.table::<Page>();
+            counter_tag(c.page.and_then(|p| pages.get(p)).map(|p| &**p), a.counter)
         }
         _ => String::new(),
     }

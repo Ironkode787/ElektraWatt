@@ -84,6 +84,7 @@ static IMPLEMENTED: &[&dyn Rule] = &[
     &shipped::fluid_air::UnitFlow,
     &shipped::fluid_air::ValveFlow,
     &shipped::fluid::TerminalNotWhole,
+    &shipped::fluid_media::TubeNumberConflict,
     &shipped::fluid::MountGoesRound,
     &shipped::iolink::PortClassRule,
     &shipped::iolink::Limits,

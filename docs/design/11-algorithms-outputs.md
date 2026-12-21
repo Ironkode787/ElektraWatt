@@ -290,6 +290,7 @@ reports state that checks do not replace engineering verification (NFR-COMP-04).
 | EW-FL-019 | Air-preparation unit that passes more air than its nominal flow, leakage allowance included (§5.7 rule 10) | FR-FLU-044, FR-FLU-046 | o r | warning | 0.5.0 |
 | EW-FL-020 | Driving valve whose nominal flow is below the flow its actuator's speed needs (§5.7 rule 12) | FR-FLU-045, FR-FLU-046 | o | info | 0.5.0 |
 | EW-FL-021 | Valve terminal drawn as its positions with a box that leaves its page's drawing area, or drawn in parts that do not begin at 1 and rise ([11](11-valve-terminals.md) §3.2, *A terminal over several pages*, rule 13) | FR-FLU-047 | o r | warning, error at a release | 0.5.0 |
+| EW-FL-022 | One tube number on two tubes or more | FR-FLU-011 | o r | error | 0.5.0 |
 | EW-FL-024 | Mount that closes a round: a device mounted as a sensor on itself, or on one that takes its structure from it (ADR-0009 amendment 11) | FR-FLU-046 | o r | error | 1.0 |
 
 The core rule FR-CHK-022 ([02a](02a-requirements-core.md)) covers hand-drawn or imported overviews that disagree
@@ -395,6 +396,15 @@ first part begins later), onto new pages numbered as a card's further pages are.
 number left it offers none, and the message ends "; the section has no free page number after 203" ("; de sectie heeft na 203 geen vrij paginanummer"). Hint: "A valve
 terminal's parts each stand on a fluid page of their own; Start a part here on a position in its view sets where a
 part begins." Its station view's To do lists the finding with the fix as its button.
+
+**EW-FL-022** "Tube-number conflict" ("Slangnummerconflict", `120022`, conflict, scope project) is EW-POT-015 for
+tubes, on in every shipped scheme, one finding per number, its targets the lines that show it: "tube number 201.5 is on
+2 tubes: -201M1:A → -201M2:A and -201M3:A → -201M4:A" ("slangnummer 201.5 staat op 2 slangen: -201M1:A → -201M2:A en
+-201M3:A → -201M4:A"), the tubes by their ends since their number does not tell them apart. A tube shows the number of
+each of its lines, and its two lines may show the same. N-FL-5 never makes one; a number typed by a script, an import
+or a page renumbered under a number of one's own can. Its quick fix, offered under the scheme `page_counter`, is
+**Number the others anew** ("De andere opnieuw nummeren"): the first tube that has the number as its own keeps it, else
+the first, and each other one takes the next free number of its page.
 
 ---
 

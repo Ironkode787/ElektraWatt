@@ -554,6 +554,10 @@ rule-ew-fl-021 = { $form ->
     .title = Valve terminal not drawn whole
     .hint = A valve terminal's parts each stand on a fluid page of their own; Start a part here on a position in its view sets where a part begins.
 
+rule-ew-fl-022 = tube number { $number } is on { $count } tubes: { $tubes }
+    .title = Tube-number conflict
+    .hint = The quick fix lets one tube keep the number and gives each other one the next free number of its page.
+
 rule-ew-fl-024 = { $form ->
         [itself] { $sensor } is mounted on itself, so the mount counts for nothing: remove it
        *[round] { $sensor } is mounted on { $actuator }, which takes its place from { $sensor }, so the mount counts for nothing: remove it
@@ -1506,6 +1510,7 @@ fix-field-side = Set the field side of { $p1 } to side { $p0 }
 fix-drop-lost-choices = Drop the choices that find no hole
 fix-draw-valves = Draw its valves in the valve terminal
 fix-continue-drawing = Continue the drawing
+fix-number-tubes-anew = Number the others anew
 terminal-parts-no-folio = ; the section has no free page number after { $p0 }
 fix-plug-open-ports = Plug the open ports
 fix-text-style-minimum = Set to 1.2 mm
